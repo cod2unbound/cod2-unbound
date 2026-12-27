@@ -25,6 +25,7 @@ internal sealed partial class Window
     nint PlayerButton() => Button("Player", async () =>
     {
         if (PlayerOpen) { await LeavePlayerAsync(); return; }
+        if (!await LeaveAdvancedBindsAsync()) return;
         var card = new LinuxPlayerCard(app);
         await card.LoadAsync();
         playerCard = card;

@@ -19,6 +19,8 @@ internal sealed partial class Window
         {
             configStudio = app.Configs.Open(app.Settings.Engine);
             configModel = null;
+            expertPlayer = null;
+            expertDifferences = false;
             configOffset = 0;
             InvalidateCheckupMatches();
             checkupRules = null;
@@ -83,24 +85,24 @@ internal sealed partial class Window
                 if (!await LeaveAdvancedBindsAsync()) return;
                 studio.Focus(state.Profiles[index].Id);
                 configOffset = 0;
-            }), Space(), Button("Use for Next Game", () =>
+            }), Space(), Button("Use for Next Game", async () =>
             {
-                app.Configs.Select(studio, current!.Profile.Id);
-                return Task.CompletedTask;
+                if (await LeaveAdvancedBindsAsync()) app.Configs.Select(studio, current!.Profile.Id);
             }, "primary", edit && current is not null && !current.Profile.IsActive),
                 Button("Refresh", () => configTab == 5 ? ReadCheckupAsync(OpenStudio()) : Task.CompletedTask, "quiet")));
         }
         else body.Add(Text("Create a loadout or import a local config to get started.", "muted"));
 
-        Task NameAction(string action)
+        async Task NameAction(string action)
         {
             string name = configName.Trim();
             var others = state.Profiles.Where(p => action != "Rename" || p.Id != current?.Profile.Id);
             if (LoadoutName.Problem(name, others.Select(p => p.DisplayName), studio.IsReadOnly) is { } problem)
             {
                 Notice(problem);
-                return Task.CompletedTask;
+                return;
             }
+            if (!await LeaveAdvancedBindsAsync()) return;
             if (action == "Rename" && current is not null)
                 studio.Mutate(current.Profile.Id, store => store.Update(current.Profile.Id, current.Document, current.Version,
                     current.Metadata with { DisplayName = name }, "Renamed loadout"));
@@ -113,7 +115,6 @@ internal sealed partial class Window
             }
             configName = "";
             configOffset = 0;
-            return Task.CompletedTask;
         }
         body.Add(Row(Entry(configName, "Loadout name", value => configName = value),
             Button("New", () => NameAction("New"), "button", edit),
@@ -121,7 +122,8 @@ internal sealed partial class Window
             Button("Rename", () => NameAction("Rename"), "button", edit && current is not null),
             Button("Move to Trash", async () =>
             {
-                if (current is not null && await AskAsync("Move this loadout to Trash?", current.Profile.DisplayName, "Move to Trash"))
+                if (current is not null && await AskAsync("Move this loadout to Trash?", current.Profile.DisplayName, "Move to Trash") &&
+                    await LeaveAdvancedBindsAsync())
                     studio.Trash(current.Profile.Id, app.Configs.Profiles);
             }, "danger", ConfigStudioModel.DeleteBlock(state, current?.Profile.Id) is null)));
 
@@ -141,11 +143,11 @@ internal sealed partial class Window
             if (removed.Length == 0) body.Add(Text("No deleted loadouts.", "muted"));
             else body.Add(ConfigPages(removed.Length));
             foreach (var item in removed.Skip(configOffset).Take(8))
-                body.Add(Row(Text(item.Id), Space(), Button("Restore", () =>
+                body.Add(Row(Text(item.Id), Space(), Button("Restore", async () =>
                 {
+                    if (!await LeaveAdvancedBindsAsync()) return;
                     studio.RestoreTrash(item.Id, item.Handle, app.Configs.Profiles);
                     configTab = configOffset = 0;
-                    return Task.CompletedTask;
                 }, "button", edit)));
         }
         else if (configTab == 7) body.Add(CheckerPage(studio));
@@ -192,6 +194,7 @@ internal sealed partial class Window
         List<nint> rows = [Select([.. groups.Select(group => group.Title)], Array.FindIndex(groups, group => group.Id == configGroup), index =>
         {
             configGroup = groups[index].Id;
+            expertDifferences = false;
             expertFilter = ConfigExpertFilter.Group;
             configOffset = 0;
             configSearch = configQuery = "";
@@ -205,16 +208,28 @@ internal sealed partial class Window
             Task Search()
             {
                 configSearch = configQuery;
+                expertDifferences = false;
                 configOffset = 0;
                 return Task.CompletedTask;
             }
             rows.Add(Row(SearchEntry(configQuery, "Search all settings", value => configQuery = value, Search),
                 Button("Search", Search)));
         }
-        var specs = (guided ? model.Guided(configGroup).AsEnumerable() :
-            model.Expert(configGroup, expertFilter, configSearch, current.Document, current.Metadata)
-                .SelectMany(group => group.Rows)).Where(Supported).ToArray();
-        if (specs.Length == 0) rows.Add(Text("No matching settings.", "muted"));
+        ConfigSettingSpec[] specs;
+        if (!guided && expertDifferences && configSearch.Length == 0 && expertPlayer is { } player)
+        {
+            var editor = new LinuxExpertSettings(studio, model, current);
+            specs = [.. model.Specs.Where(spec => player.Values.ContainsKey(spec.Name) && Supported(spec) &&
+                editor.Compare(spec, player) != null)];
+            if (specs.Length == 0) rows.Add(Text("No differences in the settings available here.", "muted"));
+        }
+        else
+        {
+            specs = (guided ? model.Guided(configGroup).AsEnumerable() :
+                model.Expert(configGroup, expertFilter, configSearch, current.Document, current.Metadata)
+                    .SelectMany(group => group.Rows)).Where(Supported).ToArray();
+            if (specs.Length == 0) rows.Add(Text("No matching settings.", "muted"));
+        }
         if (specs.Length > 0) rows.Add(ConfigPages(specs.Length));
         foreach (var spec in specs.Skip(configOffset).Take(8))
         {

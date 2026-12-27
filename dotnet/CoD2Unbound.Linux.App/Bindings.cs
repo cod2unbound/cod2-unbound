@@ -273,6 +273,12 @@ internal sealed partial class Window
             }
             return 1;
         }
+        // A key pressed after switching back to the launcher must not replace a bind.
+        On(dialog, "focus-out-event", (CloseCallback)((_, _, _) =>
+        {
+            gtk_dialog_response(dialog, -6);
+            return 0;
+        }));
         On(dialog, "key-press-event", (CloseCallback)((_, ev, _) => Capture(BindingKeyboard(ev))));
         On(pad, "button-press-event", (CloseCallback)((_, ev, _) =>
         {

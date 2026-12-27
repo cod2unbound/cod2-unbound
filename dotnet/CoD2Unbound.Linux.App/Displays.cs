@@ -95,6 +95,7 @@ internal sealed partial class Window
         configTab = 1;
         configOffset = 0;
         expertFilter = ConfigExpertFilter.Group;
+        expertDifferences = false;
         configQuery = configSearch = setting;
         Navigate(LinuxPage.Configs);
     }

@@ -4,21 +4,20 @@ namespace CoD2Unbound.Linux.Tests;
 
 internal static class BindingEditorCases
 {
-    internal static Task RunAsync()
+    internal static async Task RunAsync()
     {
         var root = Directory.CreateTempSubdirectory("linux-advanced-binds-");
         try
         {
             var catalog = ConfigCatalog.LoadBundled();
             foreach (var edition in new[] { GameEdition.Original, GameEdition.Cod2x })
-                Exercise(Path.Join(root.FullName, edition.ToString()), edition, catalog);
+                await Exercise(Path.Join(root.FullName, edition.ToString()), edition, catalog);
         }
         finally { root.Delete(recursive: true); }
-        Console.WriteLine("PASS: Linux advanced bind review, approvals, locks, history and deletion in both editions");
-        return Task.CompletedTask;
+        Console.WriteLine("PASS: Linux advanced bind drafts, approvals, locks, history and deletion in both editions");
     }
 
-    private static void Exercise(string home, GameEdition edition, ConfigCatalog catalog)
+    private static async Task Exercise(string home, GameEdition edition, ConfigCatalog catalog)
     {
         bool running = false;
         var configs = new LinuxConfigStudio(home, () => running);
@@ -30,6 +29,8 @@ internal static class BindingEditorCases
         LinuxBindingEditor Open(string? id = null) => new(studio, catalog, defaults, id);
         var editor = Open();
         var original = Current().Version;
+        Check(await editor.CanLeaveAsync(() => throw new InvalidOperationException("Prompt for unedited bind")),
+            "No discard prompt before editing");
         Check(!editor.IsSaved && editor.Actions.Any(action => action.Name == "+forward") &&
             editor.Settings.Length > 0 && editor.Settings.All(spec => !spec.LauncherOwned), "Catalog choices");
         Reject<InvalidDataException>(() => editor.Review(), "Missing key");
@@ -53,6 +54,11 @@ internal static class BindingEditorCases
         Reject<ConfigChainException>(() => editor.Save(first), "Conflict without approval");
         Reject<ConfigProfileException>(() => editor.Save(custom, true), "Superseded preview");
         editor.Draft.Name = "Jump now";
+        editor.MarkEdited();
+        Check(!await editor.CanLeaveAsync(() => Task.FromResult(false)) && editor.Draft.Name == "Jump now" &&
+            original.Matches(Current().Version), "Cancel preserves the draft without touching the loadout");
+        Check(await editor.CanLeaveAsync(() => Task.FromResult(true)) && original.Matches(Current().Version),
+            "Discard permits leaving without saving");
         Reject<ConfigProfileException>(() => editor.Save(first, true), "Draft changed after review");
         Check(studio.ReadProfile("Main").Version.Matches(original), "No writes on preview or refusal");
 
@@ -61,6 +67,8 @@ internal static class BindingEditorCases
         Reject<ConfigProfileException>(() => editor.Save(approved, true), "Game running");
         running = false;
         Check(editor.Save(approved, true) is not null && editor.IsSaved, "Approved advanced bind");
+        Check(await editor.CanLeaveAsync(() => throw new InvalidOperationException("Prompt after save")),
+            "Committed bind no longer needs a prompt");
         Reject<ConfigProfileException>(() => editor.Save(approved, true), "Approval already used");
         Check(editor.Save(editor.Review()) is null, "No duplicate history for an unchanged draft");
         var entry = LinuxBindingEditor.Entries(Current()).Single();

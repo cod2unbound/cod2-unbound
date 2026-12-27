@@ -7,18 +7,24 @@ namespace CoD2Unbound.Linux;
 internal sealed class LinuxExpertSettings(ConfigStudioSession studio, ConfigStudioModel model, ConfigProfileRead target)
 {
     internal sealed record Difference(ConfigSettingSpec Spec, string Label, string Source);
-    private (Difference Review, ConfigProfileRead Source, string Value)? pending;
+    private (Difference Review, ConfigProfileRead? Source, string Value)? pending;
 
-    internal Difference? Compare(ConfigSettingSpec spec, ConfigProfileRead source)
+    internal Difference? Compare(ConfigSettingSpec spec, ConfigProfileRead source) =>
+        Compare(spec, source, null);
+
+    internal Difference? Compare(ConfigSettingSpec spec, LinuxSetupComparison player) =>
+        Compare(spec, null, player);
+
+    private Difference? Compare(ConfigSettingSpec spec, ConfigProfileRead? source, LinuxSetupComparison? player)
     {
         pending = null;
-        if (source.Profile.Id == target.Profile.Id || source.Document.Dialect != target.Document.Dialect ||
+        if (source?.Profile.Id == target.Profile.Id || (source?.Document.Dialect ?? player?.Dialect) != target.Document.Dialect ||
             !model.Specs.Contains(spec) || spec.LauncherOwned)
             return null;
         var mine = ConfigStudioModel.State(spec, target.Document, target.Metadata);
-        var other = ConfigStudioModel.Compare(spec, mine, source);
+        var other = ConfigStudioModel.Compare(spec, mine, source, player?.Values);
         if (other?.Value is not { } value || !Valid(spec, value)) return null;
-        var review = new Difference(spec, other.Display, source.Profile.DisplayName);
+        var review = new Difference(spec, other.Display, source?.Profile.DisplayName ?? player!.Player);
         pending = (review, source, value);
         return review;
     }
@@ -27,7 +33,7 @@ internal sealed class LinuxExpertSettings(ConfigStudioSession studio, ConfigStud
     {
         RequireCurrent();
         if (pending is not { } shown || !ReferenceEquals(shown.Review, review) ||
-            !shown.Source.Version.Matches(studio.ReadProfile(shown.Source.Profile.Id).Version))
+            shown.Source is { } source && !source.Version.Matches(studio.ReadProfile(source.Profile.Id).Version))
             throw new ConfigProfileException(ConfigProfileFailure.Conflict);
         pending = null;
         return model.TakeTheirs(studio, review.Spec, target.Version, shown.Value, review.Source, rules, policies, "the selected rules");

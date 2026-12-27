@@ -113,6 +113,7 @@ internal sealed partial class Window
                 configOffset = 0;
                 configQuery = configSearch = target.Id;
                 expertFilter = ConfigExpertFilter.Group;
+                expertDifferences = false;
                 focusSearch = true;
                 Navigate(LinuxPage.Configs);
                 break;

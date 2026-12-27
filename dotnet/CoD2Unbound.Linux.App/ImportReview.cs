@@ -20,6 +20,7 @@ internal sealed partial class Window
                 : $"Restore {action.Name} to the version before import? Later changes prevent Undo.", "Undo Import")) return;
             try
             {
+                if (!await LeaveAdvancedBindsAsync()) return;
                 studio.UndoImport(action.Receipt, action.Created, app.Configs.Profiles);
                 lastImport = null;
                 Notice("Import undone.");
@@ -167,6 +168,7 @@ internal sealed partial class Window
             }
             try
             {
+                if (!await LeaveAdvancedBindsAsync()) return;
                 var receipt = await LinuxConfigImportFiles.ApplyAsync(review, studio);
                 lastImport = new(studio.Dialect, receipt, existing == null, destination);
                 await Close();

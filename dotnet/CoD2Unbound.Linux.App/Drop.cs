@@ -52,7 +52,7 @@ internal sealed partial class Window
         UriDropWidget(card, () => OnFolderStep(setup), data => ReceiveFolderDrop(setup, data));
 
     bool AcceptFileDrop() => !closed && !quitting && app.Ready && !PlayerOpen && !jumpOpen &&
-        launcher.Desktop.Review is null && directoryImport is null;
+        launcher.Desktop.Review is null && (launcher.Desktop.Page != LinuxPage.Configs || directoryImport is null);
 
     nint EnableFileDrop(nint body) => AcceptFileDrop() ? UriDropWidget(body, AcceptFileDrop, ReceiveFileDrop) : body;
 

@@ -85,6 +85,7 @@ internal sealed partial class Window
                     "A change to this loadout was interrupted. Keeping the current files stores the interrupted change in the loadout’s recovery folder.",
                     "Keep Version on Disk"))
                 {
+                    if (!await LeaveAdvancedBindsAsync()) return;
                     studio.KeepDiskVersion();
                     Notice("Kept the version on disk.");
                 }

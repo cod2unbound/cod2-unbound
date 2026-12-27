@@ -26,6 +26,14 @@ internal sealed class LinuxBindingEditor
     internal ImmutableArray<ConfigSettingSpec> Settings { get; }
     internal ImmutableArray<ConfigBindingAction> Actions { get; }
     internal bool IsSaved { get; private set; }
+    private bool edited;
+
+    internal void MarkEdited() => edited = true;
+
+    // Cancel leaves the same editor and review in place. The owner releases
+    // them only after the user approves leaving the draft.
+    internal Task<bool> CanLeaveAsync(Func<Task<bool>> confirmDiscard) =>
+        edited ? confirmDiscard() : Task.FromResult(true);
 
     internal static ImmutableArray<LinuxAdvancedBinding> Entries(ConfigProfileRead profile) =>
         [.. ConfigChains.OwnedChains(profile).Select(chain =>
@@ -132,6 +140,7 @@ internal sealed class LinuxBindingEditor
     private ConfigHistoryEntry Apply(ConfigChainEdit edit, bool approved)
     {
         var result = studio.Mutate(profile.Profile.Id, store => ConfigChains.Apply(edit, store, approved));
+        edited = false;
         pending = null;
         IsSaved = edit.Chains.Any(chain => chain.Id == Draft.Id);
         // Keep the exact committed version even if another writer raced Studio's refresh.

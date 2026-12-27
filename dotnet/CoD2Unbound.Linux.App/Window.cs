@@ -180,6 +180,7 @@ internal sealed partial class Window
 
     void Render()
     {
+        SyncDirectoryNavigation();
         LibraryMapClosed();
         var old=shown;
         ApplyAppearance(app.Settings.Appearance);

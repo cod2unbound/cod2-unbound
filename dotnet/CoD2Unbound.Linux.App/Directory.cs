@@ -14,6 +14,7 @@ internal sealed partial class Window
     private sealed record DirectoryImport(LinuxActivation.Setup? Owner, ConfigDirectoryEntry Entry, ConfigImportSession Session);
     private DirectoryImport? directoryImport;
     private CancellationTokenSource? directoryRequest;
+    private LinuxActivation.Setup? directoryRequestOwner;
     private ConfigSetupFilter directoryFilter = ConfigSetupFilter.All;
     private ConfigSetupOrder directoryOrder;
     private string? directorySelection, directoryTeam, directoryEra;
@@ -22,11 +23,38 @@ internal sealed partial class Window
 
     private void CancelDirectory() => directoryRequest?.Cancel();
 
+    private bool DirectoryVisible(LinuxActivation.Setup? link) =>
+        !closed && !PlayerOpen && launcher.Desktop.Page == LinuxPage.Configs &&
+        ReferenceEquals(link, launcher.Desktop.Review) && (link is not null || configTab == DirectoryTab);
+
+    // Check once per navigation, including Jump and activation links. Returning to
+    // the same page must not revive the request that was in flight when we left.
+    private void SyncDirectoryNavigation()
+    {
+        if (directoryRequest is not null && !DirectoryVisible(directoryRequestOwner)) CancelDirectory();
+        if (directoryImport is not { } pending) return;
+        // A sidebar visit can return to the same local review. A new Configs tab
+        // or a dismissed external link no longer has a way back to that review.
+        if (pending.Owner is null ? configTab != DirectoryTab : !ReferenceEquals(pending.Owner, launcher.Desktop.Review))
+            ClearDirectoryImport();
+    }
+
+    private void ClearDirectoryImport()
+    {
+        if (directoryImport is { } pending && ReferenceEquals(shownImport, pending.Session))
+        {
+            shownImport = null;
+            newImportTarget = null;
+            confirmImport = importDetails = false;
+            configImportOffset = 0;
+        }
+        directoryImport = null;
+    }
+
     private Task CloseDirectoryReview()
     {
         if (directoryImport?.Owner is not null) CloseReview();
-        configImportOffset = 0;
-        directoryImport = null;
+        ClearDirectoryImport();
         return Task.CompletedTask;
     }
 
@@ -36,7 +64,7 @@ internal sealed partial class Window
         configTab = DirectoryTab;
         configOffset = 0;
         directorySelection = null;
-        directoryImport = null;
+        ClearDirectoryImport();
     }
 
     private Task LeaveDirectory(LinuxActivation.Setup? link)
@@ -47,21 +75,35 @@ internal sealed partial class Window
         return Task.CompletedTask;
     }
 
+    private async Task CompareDirectoryAsync(LinuxActivation.Setup? link, ConfigDirectoryEntry entry)
+    {
+        if (directoryRequest is not null || !ReferenceEquals(link, launcher.Desktop.Review)) return;
+        var studio = OpenStudio();
+        if (failedSetting != null || studio.State.Draft != null || studio.ReadActive() is not { } target)
+        {
+            Notice("Choose a loadout for your next game and finish any edits before comparing.");
+            return;
+        }
+        if (await LeaveAdvancedBindsAsync()) await StartDirectoryRequest(link, entry, target);
+    }
+
     // Only explicit actions fetch the index or a profile. No URL comes from the activating link.
-    private Task StartDirectoryRequest(LinuxActivation.Setup? link, ConfigDirectoryEntry? entry = null)
+    private Task StartDirectoryRequest(LinuxActivation.Setup? link, ConfigDirectoryEntry? entry = null,
+        ConfigProfileRead? compareWith = null)
     {
         if (directoryRequest is null)
         {
+            directoryRequestOwner = link;
             directoryRequest = new();
-            _ = ReadDirectoryAsync(link, entry, directoryRequest);
+            _ = ReadDirectoryAsync(link, entry, directoryRequest, compareWith);
         }
         return Task.CompletedTask;
     }
 
-    private async Task ReadDirectoryAsync(LinuxActivation.Setup? link, ConfigDirectoryEntry? entry, CancellationTokenSource request)
+    private async Task ReadDirectoryAsync(LinuxActivation.Setup? link, ConfigDirectoryEntry? entry,
+        CancellationTokenSource request, ConfigProfileRead? compareWith)
     {
-        bool Current() => !closed && ReferenceEquals(link, launcher.Desktop.Review) &&
-            launcher.Desktop.Page == LinuxPage.Configs && (link is not null || configTab == DirectoryTab);
+        bool Current() => !request.IsCancellationRequested && DirectoryVisible(link);
 
         try
         {
@@ -73,11 +115,34 @@ internal sealed partial class Window
                 if (directory.Discover.Popularity is { } popularity)
                     _ = ReadDirectoryCountsAsync(popularity);
             }
+            else if (compareWith is not null)
+            {
+                var player = await directory.ReadSetupSettingsAsync(entry.Id, compareWith.Document.Dialect, request.Token);
+                if (!Current() || (link?.Id ?? directorySelection) != entry.Id || jumpOpen || showHelp) return;
+                var studio = OpenStudio();
+                if (failedSetting != null || studio.Dialect != player.Dialect || studio.State.Draft != null ||
+                    studio.ReadActive() is not { } active || active.Profile.Id != compareWith.Profile.Id ||
+                    !active.Version.Matches(compareWith.Version))
+                {
+                    Notice("The loadout changed. Choose Compare again to see the current values.");
+                    return;
+                }
+                studio.Focus(active.Profile.Id);
+                expertPlayer = player;
+                expertComparison = null;
+                expertDifferences = true;
+                expertFilter = ConfigExpertFilter.Group;
+                configSearch = configQuery = "";
+                configTab = 1;
+                configOffset = 0;
+                installedProfiles = null;
+                if (link is not null) CloseReview();
+            }
             else
             {
                 var dialect = app.Settings.Engine == GameEdition.Original ? ConfigDialect.Stock : ConfigDialect.Cod2x;
                 var session = await directory.ReviewAsync(entry.Id, dialect, token: request.Token);
-                if (Current() && !request.IsCancellationRequested && (link?.Id ?? directorySelection) == entry.Id)
+                if (Current() && (link?.Id ?? directorySelection) == entry.Id)
                 {
                     directoryImport = new(link, entry, session);
                     configImportOffset = 0;
@@ -93,6 +158,7 @@ internal sealed partial class Window
         finally
         {
             directoryRequest = null;
+            directoryRequestOwner = null;
             request.Dispose();
             if (!closed && launcher.Desktop.Page == LinuxPage.Configs) Invalidate();
         }
@@ -277,7 +343,9 @@ internal sealed partial class Window
         body.Add(Text($"Published by {source.PublishedBy} · {source.RetrievedAt} · {entry.Platform}", "muted"));
         body.Add(Text(source.Changes));
         body.Add(Text(entry.SourceUrl.AbsoluteUri, "code"));
-        body.Add(Text($"Review downloads {entry.ByteCount:N0} bytes from {entry.ConfigUrl.Host} and verifies them against this listing."));
+        bool available = !launcher.Hosting.LoopbackOnly || PlayerDirectory.Discover.State.Snapshot?.Origin == ConfigDirectoryOrigin.Network;
+        body.Add(Text($"Compare and Review Setup each download {entry.ByteCount:N0} bytes from {entry.ConfigUrl.Host} and verify them against this listing."));
+        body.Add(Text("Compare shows differences from your next-game loadout in Expert. It won’t change any settings.", "muted"));
         body.Add(Row(DirectoryStar(entry.Id), Button("Copy Setup Link", () =>
         {
             nint clipboard = gtk_clipboard_get(gdk_atom_intern("CLIPBOARD", 0));
@@ -289,8 +357,8 @@ internal sealed partial class Window
             }
             else Notice("Couldn’t copy the setup link.");
             return Task.CompletedTask;
-        }, "quiet"), Space(), Button("Review Setup", () => StartDirectoryRequest(link, entry), "primary",
-            !launcher.Hosting.LoopbackOnly || PlayerDirectory.Discover.State.Snapshot?.Origin == ConfigDirectoryOrigin.Network)));
+        }, "quiet"), Space(), Button("Compare", () => CompareDirectoryAsync(link, entry), enabled: available),
+            Button("Review Setup", () => StartDirectoryRequest(link, entry), "primary", available)));
         return Card([.. body]);
     }
 }

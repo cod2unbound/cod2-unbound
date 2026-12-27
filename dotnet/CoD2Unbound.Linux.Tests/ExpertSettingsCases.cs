@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using CoD2Unbound.Core;
 
@@ -57,6 +58,26 @@ internal static class ExpertSettingsCases
         editor.Take(selected, rules, []);
         Require(Setting().Value == "4" && Current().Document.EffectiveSetting("m_filter") == "1");
         Require(other.Version.Matches(studio.ReadProfile("Other").Version));
+        var player = new LinuxSetupComparison(studio.Dialect, "Practice player", "Fixture",
+            ImmutableDictionary<string, string>.Empty.Add("sensitivity", "6").Add("m_filter", "0"));
+        editor = Open();
+        Require(editor.Compare(spec, player with { Values = player.Values.SetItem("sensitivity", "invalid") }) is null);
+        Require(editor.Compare(spec, player with { Dialect = studio.Dialect == ConfigDialect.Stock
+            ? ConfigDialect.Cod2x : ConfigDialect.Stock }) is null);
+        var playerValue = editor.Compare(spec, player)!;
+        Require(playerValue.Source == player.Player && Setting().Value == "4");
+        Open().Lock(spec, true);
+        Reject<ConfigProfileException>(() => editor.Take(playerValue, rules, []));
+        editor = Open();
+        playerValue = editor.Compare(spec, player)!;
+        Reject<InvalidOperationException>(() => editor.Take(playerValue, rules, []));
+        Open().Lock(spec, false);
+        editor = Open();
+        playerValue = editor.Compare(spec, player)!;
+        var taken = editor.Take(playerValue, rules, []);
+        Require(taken.Summary.Contains(player.Player, StringComparison.Ordinal) &&
+            Setting().Value == "6" && Current().Document.EffectiveSetting("m_filter") == "1");
+        Require(Open().Compare(spec, player) is null && studio.State.Profiles.Length == 3);
         Open().Reset(spec);
         Require(Setting().Raw is null);
         running = true;

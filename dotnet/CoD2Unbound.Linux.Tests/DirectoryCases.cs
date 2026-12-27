@@ -80,6 +80,13 @@ internal static class DirectoryCases
         }
         catch (ConfigDirectoryException error) when (error.Failure == ConfigDirectoryFailure.ProfileMismatch) { }
 
+        try
+        {
+            await directory.ReadSetupSettingsAsync(request.Id, studio.Dialect);
+            throw new InvalidDataException("Compared a mismatched setup.");
+        }
+        catch (ConfigDirectoryException error) when (error.Failure == ConfigDirectoryFailure.ProfileMismatch) { }
+
         source.Responses[entry.ConfigUrl] = bytes;
         source.Requests.Clear();
         var review = await directory.ReviewAsync(request.Id, studio.Dialect);
@@ -87,7 +94,11 @@ internal static class DirectoryCases
         Check(review.DestinationPlatform == ConfigImportPlatform.Linux && review.Origin.Credit == entry.Credit &&
             review.Target is ConfigImportTarget.NewLoadout && studio.State.Profiles.Length == 1, "Opening a setup only reviews it");
         var comparison = await directory.ReadSetupSettingsAsync(entry.Id, studio.Dialect);
-        Check(comparison.Count == 1 && comparison.ContainsKey("sensitivity"), "Only reviewed settings for comparison");
+        Check(comparison.Values.Count == 1 && comparison.Values.ContainsKey("sensitivity") &&
+            comparison.Player == entry.Player && comparison.Credit == entry.Credit && comparison.Dialect == studio.Dialect,
+            "Only reviewed settings for comparison, with the verified source");
+        Check(studio.State.Profiles.Length == 1 && studio.ReadActive()?.Document.EffectiveSetting("sensitivity") is null,
+            "Comparison makes no loadout changes");
         var existing = await directory.ReviewAsync(entry.Id, studio.Dialect, studio.State.Current);
         Check(existing.Target is ConfigImportTarget.Existing && studio.State.Profiles.Length == 1, "Review against current loadout");
         var sensitivity = review.Rows.Single(row => row.Title == "Set sensitivity");
@@ -95,7 +106,7 @@ internal static class DirectoryCases
         review.ReplaceSelection([sensitivity.Id]);
         var receipt = await LinuxConfigImportFiles.ApplyAsync(review, studio);
         var imported = studio.ReadProfile(receipt.ProfileId);
-        Check(imported.Metadata.Origin == review.Origin && imported.Document.EffectiveSetting("sensitivity") == comparison["sensitivity"] &&
+        Check(imported.Metadata.Origin == review.Origin && imported.Document.EffectiveSetting("sensitivity") == comparison.Values["sensitivity"] &&
             studio.ReadActive()?.Profile.Id == "Main", "Approved import keeps credit and active loadout");
 
         Publication("tampered");

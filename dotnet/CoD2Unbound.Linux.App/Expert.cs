@@ -9,6 +9,8 @@ internal sealed partial class Window
 {
     readonly Lazy<ConfigRules> expertRules = new(ConfigRules.LoadBundled);
     string? expertComparison;
+    LinuxSetupComparison? expertPlayer;
+    bool expertDifferences;
     ConfigExpertFilter expertFilter;
     nint firstNote;
 
@@ -17,24 +19,42 @@ internal sealed partial class Window
         var others = studio.State.Profiles.Where(p => p.Id != current.Profile.Id).ToArray();
         int index = Array.FindIndex(others, p => p.Id == expertComparison);
         if (index < 0) expertComparison = null;
-        nint Filter(string title, ConfigExpertFilter mode) => Button(title, () =>
+        if (expertPlayer?.Dialect != studio.Dialect)
         {
+            expertPlayer = null;
+            expertDifferences = false;
+        }
+        Task FilterBy(ConfigExpertFilter mode, bool differences = false)
+        {
+            expertDifferences = differences;
             expertFilter = mode;
             configOffset = 0;
             configQuery = configSearch = "";
             return Task.CompletedTask;
-        }, expertFilter == mode && configSearch == "" ? "selected" : "quiet");
-        return Row(Filter("By Group", ConfigExpertFilter.Group), Filter("Changed", ConfigExpertFilter.Changed),
+        }
+        nint Filter(string title, ConfigExpertFilter mode) => Button(title, () => FilterBy(mode),
+            !expertDifferences && expertFilter == mode && configSearch == "" ? "selected" : "quiet");
+        List<string> labels = ["None", ..others.Select(p => p.DisplayName)];
+        if (expertPlayer != null) labels.Add($"{expertPlayer.Player} · Player Setups");
+        var tools = Row(Filter("By Group", ConfigExpertFilter.Group), Filter("Changed", ConfigExpertFilter.Changed),
             Filter("Locked", ConfigExpertFilter.Locked), Button("Edit as Text", () =>
             {
                 EditLoadoutText(studio, current);
                 return Task.CompletedTask;
             }, "quiet"), Space(),
-            Text("Compare with"), Select(["None", ..others.Select(p => p.DisplayName)], index + 1, i =>
+            Text("Compare with"), Select([.. labels], expertPlayer == null ? index + 1 : labels.Count - 1, i =>
             {
+                if (i > others.Length) return Task.CompletedTask;
+                expertPlayer = null;
+                expertDifferences = false;
                 expertComparison = i == 0 ? null : others[i - 1].Id;
+                configOffset = 0;
                 return Task.CompletedTask;
             }));
+        if (expertPlayer is not { } player) return tools;
+        return Stack(tools, Row(Button("Differences", () => FilterBy(ConfigExpertFilter.Group, true),
+            expertDifferences ? "selected" : "quiet"), Text($"{player.Player} · {player.Credit}", "muted")),
+            Text($"Take Theirs copies one setting to {current.Profile.DisplayName}. History keeps the previous value.", "muted"));
     }
 
     nint ExpertActions(ConfigStudioSession studio, ConfigStudioModel model, ConfigProfileRead current,
@@ -58,10 +78,13 @@ internal sealed partial class Window
         List<nint> actions = [
             Button(setting.Locked ? "Unlock" : "Lock", () => Update(() => editor.Lock(spec, !setting.Locked)), "quiet", edit),
             Button("Restore Default", () => Update(() => editor.Reset(spec)), "quiet", change && setting.Changed)];
-        if (other != null && editor.Compare(spec, other) is { } difference)
+        var compared = expertPlayer is { } player ? editor.Compare(spec, player) :
+            other != null ? editor.Compare(spec, other) : null;
+        if (compared is { } difference)
         {
             actions.Add(Text($"{difference.Source}  ·  {difference.Label}", "muted"));
-            actions.Add(Button("Take Value", () => Update(() => editor.Take(difference, expertRules.Value, policies)), "button", change));
+            actions.Add(Button(expertPlayer != null ? "Take Theirs" : "Take Value",
+                () => Update(() => editor.Take(difference, expertRules.Value, policies)), "button", change));
         }
         string note = setting.Note ?? "";
         if (!LinuxExpertSettings.Visible(note))

@@ -67,6 +67,11 @@ internal sealed class LinuxConfigDirectoryStorage(LinuxSettingsFolder state) : I
     }
 }
 
+// A comparison holds the reviewed values and credit from the same signed
+// directory snapshot. Returning to Expert never triggers another fetch.
+internal sealed record LinuxSetupComparison(ConfigDialect Dialect, string Player, string Credit,
+    ImmutableDictionary<string, string> Values);
+
 // Use the pinned catalogue and its verified cache when offline. Tests supply a
 // separate fixture configuration and fetcher. A link can only open a review.
 internal sealed class LinuxConfigDirectory
@@ -101,13 +106,16 @@ internal sealed class LinuxConfigDirectory
         return snapshot is null ? [] : await directory.SavedAsync(snapshot, token).ConfigureAwait(false);
     }
 
-    internal async Task<IReadOnlyDictionary<string, string>> ReadSetupSettingsAsync(string id, ConfigDialect dialect,
+    internal async Task<LinuxSetupComparison> ReadSetupSettingsAsync(string id, ConfigDialect dialect,
         CancellationToken token = default)
     {
         var snapshot = await SnapshotAsync(token).ConfigureAwait(false)
             ?? throw new InvalidOperationException("The player directory isn’t available.");
+        var entry = snapshot.Index.Entries.FirstOrDefault(candidate => candidate.Id == id)
+            ?? throw new InvalidOperationException("This player is no longer in the directory.");
         var bundle = await directory.LoadProfileAsync(id, snapshot, dialect, imports, token).ConfigureAwait(false);
-        return ConfigExpertEdits.ReviewedSettings(bundle, imports);
+        return new(dialect, entry.Player, entry.Credit,
+            ConfigExpertEdits.ReviewedSettings(bundle, imports).ToImmutableDictionary(StringComparer.OrdinalIgnoreCase));
     }
 
     internal async Task<ConfigImportSession> ReviewAsync(string id, ConfigDialect dialect, ConfigProfileRead? active = null,

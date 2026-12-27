@@ -4,7 +4,7 @@ namespace CoD2Unbound.Linux;
 
 internal sealed partial class Window
 {
-    bool advancedOpen, advancedDeleting, advancedDirty, advancedRejected;
+    bool advancedOpen, advancedDeleting, advancedRejected;
     LinuxBindingEditor? advancedEditor;
     LinuxBindingReview? advancedReview;
     ConfigStudioSession? advancedStudio;
@@ -18,13 +18,13 @@ internal sealed partial class Window
         advancedStudio = null;
         advancedSource = null;
         advancedFolder = null;
-        advancedDeleting = advancedDirty = advancedRejected = false;
+        advancedDeleting = advancedRejected = false;
     }
 
     async Task<bool> LeaveAdvancedBindsAsync()
     {
-        if (advancedDirty && !await AskAsync("Discard changes to this bind?",
-            "The draft has not been saved to the loadout.", "Discard")) return false;
+        if (advancedEditor is { } editor && !await editor.CanLeaveAsync(() => AskAsync(
+            "Discard changes to this bind?", "The draft has not been saved to the loadout.", "Discard"))) return false;
         ResetAdvancedBinds();
         return true;
     }
@@ -72,9 +72,11 @@ internal sealed partial class Window
                 source.Document.Dialect != studio.Dialect || source.Profile.Id != current.Profile.Id ||
                 !source.Version.Matches(current.Version))
             {
-                ResetAdvancedBinds();
                 return Card(Text("The loadout changed. Reopen the bind to review the current version.", "warning"),
-                    Button("Reload Binds", () => ReadBindingsAsync(studio.Dialect)));
+                    Button("Reload Binds", async () =>
+                    {
+                        if (await LeaveAdvancedBindsAsync()) await ReadBindingsAsync(studio.Dialect);
+                    }));
             }
             if (studio.IsReadOnly) return Card(Text(ConfigProfileException.ReadOnlyWhilePlaying, "warning"),
                 Button("Back to Binds", async () => { if (await LeaveAdvancedBindsAsync()) advancedOpen = false; }));
@@ -140,12 +142,12 @@ internal sealed partial class Window
         Task Change(Action edit)
         {
             edit();
-            advancedDirty = true;
+            editor.MarkEdited();
             return Task.CompletedTask;
         }
         nint Field(string value, string hint, Action<string> assign) => Entry(value, hint, text =>
         {
-            advancedDirty = true;
+            editor.MarkEdited();
             if (GameSessionLog.Filter(text, [], "") != text || PlayerReport.Clean(text) != text.Trim())
             {
                 advancedRejected = true;
