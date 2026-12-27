@@ -73,6 +73,10 @@ void XModelSurfsSetData(const char *name, XModelSurfs *modelSurfs, Alloc_t Alloc
     Hunk_SetDataForFile(2, name, modelSurfs, Alloc);
 }
 
+#if COD2_RECONCILED && !defined(DEDICATED)
+extern void R_AskForModelMaterials(const XModel *model);
+#endif
+
 XModel *XModelPrecache(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
 {
     XModel *model;
@@ -80,6 +84,9 @@ XModel *XModelPrecache(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
 
     model = (XModel *)(Hunk_FindDataForFile(4, name));
     if (model) {
+#if COD2_RECONCILED && !defined(DEDICATED)
+        R_AskForModelMaterials(model);
+#endif
         return model;
     }
 
