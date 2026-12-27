@@ -165,6 +165,7 @@ import Foundation
         check(entries.contains { $0.data == Data("third server\n".utf8) && $0.name.hasPrefix("logs/servers/") } && !entries.contains { $0.name.contains("..") || $0.name.split(separator: "/").count > 4 },
               "a server's name can't lead out of its folder")
         check(files["logs/last-minute/last-minute-1.log"] == lastMinute && files["logs/last-minute/last-minute-2.log"] != nil, "what led up to an error goes in, word for word")
+        check(!CrashReports.all(in: input.home, since: .distantPast).contains { $0.path.contains("last-minute") }, "and is not taken for a crash report, which could be sent")
         let crash = files["logs/crash/cod2x_crash.20261219.4242.log"] ?? ""
         check(crash.contains("Reason: SIGSEGV") && crash.contains("Path: ~/Library/x") && crash.contains("frame 0 main"), "a crash report keeps its reason and frames")
         check(files["logs/crash/console_mp.log"] == "console from an older build\n", "an older build's console log goes in")

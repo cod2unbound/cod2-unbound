@@ -9,8 +9,6 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
-#include <sys/stat.h>
-#include <sys/wait.h>
 
 clientConnection_t clientConnections[1];
 clientStatic_t cls;
@@ -39,18 +37,18 @@ static void state(int value)
     clientConnections[0].state = value;
     frames(1, 4);
 }
-static void tell(char *place, size_t size) { snprintf(place, size, "%s", TELLING); }
+static void fill_in(char *place, size_t size) { snprintf(place, size, "%s", TELLING); }
 static void join(void)
 {
-    tell(clientConnections[0].serverMessage, sizeof(clientConnections[0].serverMessage));
-    tell(clientConnections[0].serverCommands[0], sizeof(clientConnections[0].serverCommands[0]));
-    tell(clientConnections[0].reliableCommands[0], sizeof(clientConnections[0].reliableCommands[0]));
-    tell(cls.servername, sizeof(cls.servername));
-    tell(legacy.cl_downloadName, sizeof(legacy.cl_downloadName));
-    tell(active.gameState.stringData, sizeof(active.gameState.stringData));
+    fill_in(clientConnections[0].serverMessage, sizeof(clientConnections[0].serverMessage));
+    fill_in(clientConnections[0].serverCommands[0], sizeof(clientConnections[0].serverCommands[0]));
+    fill_in(clientConnections[0].reliableCommands[0], sizeof(clientConnections[0].reliableCommands[0]));
+    fill_in(cls.servername, sizeof(cls.servername));
+    fill_in(legacy.cl_downloadName, sizeof(legacy.cl_downloadName));
+    fill_in(active.gameState.stringData, sizeof(active.gameState.stringData));
     state(CA_CONNECTING); state(CA_CHALLENGING); state(CA_CONNECTED);
     /* One file from the game, then one from the web. */
-    tell(clientConnections[0].downloadName, sizeof(clientConnections[0].downloadName));
+    fill_in(clientConnections[0].downloadName, sizeof(clientConnections[0].downloadName));
     legacy.cl_downloadSize = 5000;
     for (legacy.cl_downloadCount = 0; legacy.cl_downloadCount < 5000; legacy.cl_downloadCount += 1000) frames(1, 8);
     frames(1, 8);

@@ -207,6 +207,7 @@ internal static partial class Program
                 Equal(WindowsCrashReport.Example, files["logs/crash/" + CrashName]);
                 Equal(ReportLastMinute, files["logs/last-minute/last-minute-1.log"]);
                 Equal(true, files.ContainsKey("logs/last-minute/last-minute-2.log"));
+                Equal(false, WindowsCrashReport.IsReportName("last-minute-1.log")); // Only a crash report can be sent.
                 string old = files["logs/crash/" + OldCrashName];
                 Equal(true, old.Contains("Reason: 0xC0000005", StringComparison.Ordinal) && old.Contains(@"Path: ~\x", StringComparison.Ordinal) && old.Contains("frame 0 main", StringComparison.Ordinal));
                 Equal(GraphicsRecord, files["graphics/graphics-start-cod2x.txt"]);
