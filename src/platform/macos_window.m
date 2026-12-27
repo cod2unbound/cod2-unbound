@@ -50,8 +50,8 @@ static BOOL quitPending;
 - (instancetype)init
 {
     /* AppKit saves what the windows look like for its next start, on the main
-     * thread, half a minute after they last changed: one frame of 20 to 30 ms in
-     * the middle of play. The game never restores windows, so nothing is lost.
+     * thread, half a minute after they first appear: 5 to 11 ms in one frame, which
+     * then takes up to 30 ms. The game never restores windows, so nothing is lost.
      * A registered default lives in this process only and writes no file. */
     [NSUserDefaults.standardUserDefaults registerDefaults:@{ @"ApplePersistence" : @NO }];
     return [super init];
