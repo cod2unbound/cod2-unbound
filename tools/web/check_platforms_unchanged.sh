@@ -6,7 +6,7 @@
 #
 #   --head REV          revision to check (default HEAD; committed state only)
 #   --native-base REV   Mac and Windows reference (default: merge base of REV and origin/main)
-#   --browser-base REV  browser reference (default: merge base of REV and origin/web/next)
+#   --browser-base REV  browser reference (default: merge base of REV and origin/main)
 #   --out DIR           work folder (default output/platform-proof); kept between runs, so a
 #                       reference is built once and the checked revision builds incrementally
 #   --metal DIR         libd3d9metal and vkd3d prefix (include/, lib/) for the Metal clients;
@@ -59,7 +59,7 @@ mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd -P)
 HEAD_REV=$(git -C "$ROOT" rev-parse "$HEAD_REF^{commit}")
 [ -n "$NATIVE_BASE" ] || NATIVE_BASE=$(git -C "$ROOT" merge-base "$HEAD_REV" origin/main)
-[ -n "$BROWSER_BASE" ] || BROWSER_BASE=$(git -C "$ROOT" merge-base "$HEAD_REV" origin/web/next)
+[ -n "$BROWSER_BASE" ] || BROWSER_BASE=$(git -C "$ROOT" merge-base "$HEAD_REV" origin/main)
 NATIVE_BASE=$(git -C "$ROOT" rev-parse "$NATIVE_BASE^{commit}")
 BROWSER_BASE=$(git -C "$ROOT" rev-parse "$BROWSER_BASE^{commit}")
 FAILED=0
