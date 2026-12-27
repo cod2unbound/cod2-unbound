@@ -127,6 +127,14 @@ internal sealed class LinuxConnectionReview
             Step = LinuxConnectionStep.LookUp;
     }
 
+    // ServerAdmission chooses the client. A CoD2x client can join an Original host,
+    // so compare the refreshed host with the one the player chose.
+    internal bool ConfirmsHost(LinuxHostedView shown, LinuxHostedView latest) =>
+        Step == LinuxConnectionStep.Ready && shown.CanJoin && latest.CanJoin &&
+        latest.Observation > shown.Observation && ReferenceEquals(latest.Run, shown.Run) &&
+        latest.Id == shown.Id && latest.Engine == shown.Engine &&
+        latest.Address == shown.Address && shown.Address == Address;
+
     internal void ConfirmVersion(bool remember)
     {
         Require(LinuxConnectionStep.ConfirmVersion);

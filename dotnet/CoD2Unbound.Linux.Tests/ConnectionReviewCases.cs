@@ -89,7 +89,53 @@ internal static class ConnectionReviewCases
             Start(Stock, running with { TemporaryLoadout = true }).Step == LinuxConnectionStep.Blocked &&
             Start(Stock, running with { RunningEdition = null }).Step == LinuxConnectionStep.Blocked,
             "Existing game restrictions");
-        Console.WriteLine("PASS: Linux connection review, explicit consent, edition selection and server prompts");
+        CheckHostedJoin(running);
+        Console.WriteLine("PASS: Linux connection review, explicit consent, edition selection, hosted joins and server prompts");
+    }
+
+    private static void CheckHostedJoin(LinuxConnectionContext running)
+    {
+        var board = new LinuxHostedDashboard();
+        var host = new HostedServer("one", "Practice", GameEdition.Original, HostedReach.Network, 2, "", "",
+            HostedRules.Public, "sd", false, "", ["mp_toujane"], 28960);
+        var started = new HostedRunState(HostedPhase.Starting);
+        var state = new HostedRunState(HostedPhase.Running, new HostedStatus("mp_toujane", "sd", 2, [], null),
+            DateTimeOffset.UnixEpoch);
+        LinuxHostedView Poll(HostedRunState next)
+        {
+            Check(board.Observe(board.BeginPoll(), ImmutableDictionary<string, HostedRunState>.Empty.Add(host.Id, next)),
+                "Complete the host poll");
+            return board.View(host);
+        }
+        board.Started(host, started);
+        var shown = Poll(state);
+        var latest = Poll(state);
+        LinuxConnectionReview Review(LinuxConnectionContext context)
+        {
+            var review = new LinuxConnectionReview(new ServerAddress(shown.Address, null), UsageJoin.List, shown.Engine);
+            review.Confirm(context, Stock, alreadyLookedUp: true);
+            return review;
+        }
+        Check(Review(Context).ConfirmsHost(shown, latest), "Original joins the same Original host");
+        foreach (var context in new[] { Context with { Normal = GameEdition.Cod2x },
+            running with { RunningEdition = GameEdition.Cod2x } })
+        {
+            var review = Review(context);
+            Check(review.ConfirmsHost(shown, latest), "CoD2x joins a local Original host");
+            var plan = review.Take();
+            Check(plan.Edition == GameEdition.Cod2x && plan.Running == context.Running,
+                "Preserve the selected or running CoD2x client");
+        }
+        var pending = Review(Context);
+        Check(!pending.ConfirmsHost(shown, shown) &&
+            !pending.ConfirmsHost(shown, latest with { Engine = GameEdition.Cod2x }) &&
+            !pending.ConfirmsHost(shown, latest with { Address = "127.0.0.1:28961" }) &&
+            !pending.ConfirmsHost(shown, Poll(state with { Status = null })),
+            "Reject a missing poll, changed edition or address, or lost status");
+        board.Started(host, started);
+        var replacement = Poll(state);
+        Check(replacement.CanJoin && !pending.ConfirmsHost(shown, replacement),
+            "A restarted host with the same profile and address needs a fresh review");
     }
 
     private static LinuxConnectionReview Start(GameServer? server, LinuxConnectionContext context)

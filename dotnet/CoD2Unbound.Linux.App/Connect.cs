@@ -87,8 +87,7 @@ internal sealed partial class Window
                 // A server can stop or restart while the player reviews the connection.
                 await PollHosting();
                 var latest = dashboard.View(hosted);
-                if (!latest.CanJoin || latest.Run != localRun.Run || latest.Address != localRun.Address ||
-                    latest.Engine != edition)
+                if (!review.ConfirmsHost(localRun, latest))
                 {
                     Notice("The server changed. Check its status and try again.");
                     return;
