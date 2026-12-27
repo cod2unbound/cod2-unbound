@@ -130,6 +130,7 @@ internal sealed partial class Window
                         await LeaveHostingAsync() && await LinuxQuit.RequestAsync(launcher,AskQuitAsync))
                     {
                         closed=true;
+                        LibraryMapClosed();
                         await StopUpdatesAsync();
                         StopSteamWatch();
                         ServerStopRefresh();
@@ -179,6 +180,7 @@ internal sealed partial class Window
 
     void Render()
     {
+        LibraryMapClosed();
         var old=shown;
         ApplyAppearance(app.Settings.Appearance);
         inputs.Clear();

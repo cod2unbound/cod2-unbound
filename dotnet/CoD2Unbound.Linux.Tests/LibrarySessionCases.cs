@@ -121,6 +121,9 @@ internal static class LibrarySessionCases
         internal bool Wait { get; set; }
         internal bool Stopped { get; private set; }
 
+        public Task<RecordingAnswer?> ReadPlacesAsync(string recording, CancellationToken cancellationToken) =>
+            Task.FromResult<RecordingAnswer?>(null);
+
         public async Task<RecordingAnswer?> ReadAsync(string recording, bool header, CancellationToken cancellationToken)
         {
             if (header)

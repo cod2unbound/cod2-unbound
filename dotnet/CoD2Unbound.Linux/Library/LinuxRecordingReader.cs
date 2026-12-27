@@ -4,11 +4,13 @@ using CoD2Unbound.Core;
 
 namespace CoD2Unbound.Linux;
 
-/// <summary>Only the packaged demofacts helper interprets recording data. Never log its output.</summary>
+/// <summary>The packaged demofacts and mapplan helpers interpret the data. Never log their output.</summary>
 internal sealed class LinuxRecordingReader(string tool, TimeSpan? timeLimit = null,
-    Func<ProcessStartInfo, ILinuxChild>? spawn = null) : IRecordingReader
+    Func<ProcessStartInfo, ILinuxChild>? spawn = null) : IRecordingReader, IMapDrawer
 {
     internal static string InstalledTool => Path.Join(AppContext.BaseDirectory, "demofacts");
+
+    internal static string InstalledDrawer => Path.Join(AppContext.BaseDirectory, "mapplan");
 
     private FileStream OpenTool()
     {
@@ -38,28 +40,54 @@ internal sealed class LinuxRecordingReader(string tool, TimeSpan? timeLimit = nu
         }
     }
 
-    // Both files stay open until the child finishes. A rename cannot redirect it to another
-    // file, and neither a player's path nor the demo name needs to appear in the arguments.
+    public Task<RecordingAnswer?> ReadAsync(string recording, bool header, CancellationToken cancellationToken) =>
+        ReadDemoAsync(recording, header ? "--header" : null, cancellationToken);
+
+    public Task<RecordingAnswer?> ReadPlacesAsync(string recording, CancellationToken cancellationToken) =>
+        ReadDemoAsync(recording, "--places", cancellationToken);
+
+    private Task<RecordingAnswer?> ReadDemoAsync(string recording, string? option, CancellationToken token) =>
+        MediaLibrary.Accepts(Path.GetFileName(recording), MediaKind.Demo)
+            ? AskAsync(option, [recording], token) : Task.FromResult<RecordingAnswer?>(null);
+
+    public Task<RecordingAnswer?> DrawAsync(string map, IReadOnlyList<string> archives, CancellationToken cancellationToken)
+    {
+        const string prefix = "maps/mp/", suffix = ".d3dbsp";
+        if (!map.StartsWith(prefix, StringComparison.Ordinal) || !map.EndsWith(suffix, StringComparison.Ordinal) ||
+            map.Length - prefix.Length - suffix.Length is < 1 or > 56 ||
+            !map[prefix.Length..^suffix.Length].All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-') ||
+            archives.Count is 0 or > MapPlans.MostArchives ||
+            archives.Any(path => !path.EndsWith(".iwd", StringComparison.OrdinalIgnoreCase)))
+            return Task.FromResult<RecordingAnswer?>(null);
+        return AskAsync(map, archives, cancellationToken);
+    }
+
+    // Pin the executable and all inputs until the helper exits. A rename cannot
+    // redirect an open file, and the player's paths stay out of the arguments.
     private static string Pinned(FileStream file) => $"/proc/{Environment.ProcessId}/fd/{file.SafeFileHandle.DangerousGetHandle()}";
 
-    public async Task<RecordingAnswer?> ReadAsync(string recording, bool header, CancellationToken cancellationToken)
+    private async Task<RecordingAnswer?> AskAsync(string? option, IReadOnlyList<string> paths, CancellationToken cancellationToken)
     {
-        if (cancellationToken.IsCancellationRequested || !Path.IsPathFullyQualified(recording) ||
-            !MediaLibrary.Accepts(Path.GetFileName(recording), MediaKind.Demo))
+        if (cancellationToken.IsCancellationRequested || paths.Any(path => !Path.IsPathFullyQualified(path)))
             return null;
+        var inputs = new List<FileStream>();
         try
         {
             using var executable = OpenTool();
-            using var input = LinuxGameFiles.Open(Path.GetDirectoryName(recording)!, Path.GetFileName(recording));
             var start = new ProcessStartInfo(Pinned(executable))
             {
                 UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(tool)!,
                 RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true
             };
             start.Environment.Clear();
-            if (header)
-                start.ArgumentList.Add("--header");
-            start.ArgumentList.Add(Pinned(input));
+            if (option is not null) start.ArgumentList.Add(option);
+            foreach (string path in paths)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var input = LinuxGameFiles.Open(Path.GetDirectoryName(path)!, Path.GetFileName(path));
+                inputs.Add(input);
+                start.ArgumentList.Add(Pinned(input));
+            }
 
             using var ending = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             ending.CancelAfter(timeLimit ?? RecordingAnswer.TimeLimit);
@@ -100,5 +128,9 @@ internal sealed class LinuxRecordingReader(string tool, TimeSpan? timeLimit = nu
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception or
             InvalidOperationException or OperationCanceledException or ArgumentException) { return null; }
+        finally
+        {
+            foreach (var input in inputs) input.Dispose();
+        }
     }
 }

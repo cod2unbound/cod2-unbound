@@ -27,7 +27,7 @@ internal sealed record LinuxRecordingDetails(RecordingState State, RecordingPage
 }
 
 /// <summary>One Library page. Like RecordingHeaders, its members and Changed run on the presentation thread.</summary>
-internal sealed class LinuxLibrarySession : IDisposable
+internal sealed partial class LinuxLibrarySession : IDisposable
 {
     private readonly LinuxMediaFiles files;
     private readonly MediaLibrary library;
@@ -41,11 +41,15 @@ internal sealed class LinuxLibrarySession : IDisposable
     private int revision;
 
     internal LinuxLibrarySession(LinuxMediaFiles files, MediaLibrary library, ISettingsFolder records, Func<bool> gameRunning,
-        IRecordingReader? reader = null, TimeZoneInfo? timeZone = null)
+        IRecordingReader? reader = null, TimeZoneInfo? timeZone = null,
+        Func<string>? dataPath = null, string? home = null, IMapDrawer? drawer = null)
     {
         this.files = files;
         this.library = library;
         this.gameRunning = gameRunning;
+        this.dataPath = dataPath;
+        this.home = home;
+        this.drawer = drawer ?? new LinuxRecordingReader(LinuxRecordingReader.InstalledDrawer);
         zone = timeZone ?? TimeZoneInfo.Local;
         this.reader = reader ?? new LinuxRecordingReader(LinuxRecordingReader.InstalledTool);
         headers = new(new HeaderReader(this.reader, lifetime.Token), records, name => files.Existing(MediaKind.Demo, name));
@@ -58,10 +62,17 @@ internal sealed class LinuxLibrarySession : IDisposable
     {
         public bool Available => !lifetime.IsCancellationRequested && inner.Available;
 
-        public async Task<RecordingAnswer?> ReadAsync(string recording, bool header, CancellationToken cancellationToken)
+        public Task<RecordingAnswer?> ReadAsync(string recording, bool header, CancellationToken cancellationToken) =>
+            WithLifetime(token => inner.ReadAsync(recording, header, token), cancellationToken);
+
+        public Task<RecordingAnswer?> ReadPlacesAsync(string recording, CancellationToken cancellationToken) =>
+            WithLifetime(token => inner.ReadPlacesAsync(recording, token), cancellationToken);
+
+        private async Task<RecordingAnswer?> WithLifetime(Func<CancellationToken, Task<RecordingAnswer?>> read,
+            CancellationToken cancellationToken)
         {
             using var stop = CancellationTokenSource.CreateLinkedTokenSource(lifetime, cancellationToken);
-            try { return await inner.ReadAsync(recording, header, stop.Token); }
+            try { return await read(stop.Token); }
             catch (OperationCanceledException) when (stop.IsCancellationRequested) { return null; }
         }
     }
@@ -237,6 +248,10 @@ internal sealed class LinuxLibrarySession : IDisposable
         reading = null;
         Recording = null;
         old?.Cancel();
+        var map = mapReading;
+        mapReading = null;
+        map?.Cancel();
+        map?.Dispose();
     }
 
     internal void CloseRecording()
@@ -245,18 +260,27 @@ internal sealed class LinuxLibrarySession : IDisposable
         Changed?.Invoke();
     }
 
-    internal async Task<(GameEdition Edition, string Demo)> PrepareWatchAsync(CancellationToken token = default)
+    internal async Task<(GameEdition Edition, string Demo)> PrepareWatchAsync(CancellationToken token = default,
+        long? milliseconds = null)
     {
+        token.ThrowIfCancellationRequested();
         var file = SelectedDemo().File;
+        var shown = Recording;
         if (gameRunning())
             throw new IOException("Close the game before watching a recording.");
         if (Recording is { State: RecordingState.OtherVersion } unsupported)
             throw new IOException(unsupported.Notice);
+        if (milliseconds is { } time && (time < 0 || time > 0 &&
+            (shown?.Reading?.Facts is not { } facts || time > facts.Length || time > facts.Parts[^1].End)))
+            throw new IOException("Choose a time within this recording.");
+        if (!Matches(file))
+            throw new IOException("The selected recording changed. Choose it again.");
         string path = await files.StageOpenedDemoAsync(files.Existing(MediaKind.Demo, file.Name), token);
         using var input = files.OpenDemo(Path.GetFileName(path));
         var edition = await Task.Run(() => DemoRecording.ReadEdition(input), token);
         token.ThrowIfCancellationRequested();
-        if (Selected?.File != file || lifetime.IsCancellationRequested)
+        if (Selected?.File != file || lifetime.IsCancellationRequested || !Matches(file) ||
+            milliseconds is > 0 && !ReferenceEquals(Recording, shown))
             throw new IOException("The selected recording changed. Choose it again.");
         if (edition is null)
             throw new IOException("This file isn’t a complete Original 1.3 or CoD2x demo.");

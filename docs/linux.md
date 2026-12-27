@@ -34,7 +34,9 @@ builds. Record the output hashes before comparing runs.
 - Packaging needs GNU binutils, coreutils, findutils, grep, sed, awk and
   `desktop-file-validate` from desktop-file-utils. The format-specific
   tools used here are squashfs-tools 4.6.1 with zstd and Flatpak 1.14.6.
-  The Flatpak inspection example also uses the OSTree CLI.
+  The Flatpak build uses a C compiler, pkg-config and GLib development
+  headers to set the unsigned bundle’s timestamp to the commit time
+  before hashing it. The inspection example also uses the OSTree CLI.
 
 Prepare the following inputs before disabling network access. The commands
 below assume `inputs/archives`, `inputs/feed` and `inputs/runtime-x86_64`
@@ -117,14 +119,15 @@ for edition in plain codx; do
         -DCOD2_VKD3D_INCLUDE="$sdk/include"
     cmake --build "$dir" --parallel 3 --target cod2_linux cod2_lnxded
 done
-cmake --build build/linux-plain --parallel 3 --target cod2_demofacts
+cmake --build build/linux-plain --parallel 3 --target cod2_demofacts cod2_mapplan
 test -x build/linux-plain/demofacts
+test -x build/linux-plain/mapplan
 ```
 
 The build-tree executables use `LD_LIBRARY_PATH` to find the client SDK.
 The package scripts reject native executables containing `RPATH` or
-`RUNPATH`. The reader target is named `cod2_demofacts` and produces
-`demofacts` at the top of the Original build directory. For a server-only
+`RUNPATH`. The recording and map readers build as `demofacts` and
+`mapplan` at the top of the Original build directory. For a server-only
 build omit the client SDK and client flags, build `cod2_lnxded` twice with
 the same edition flags, then follow the [server packaging instructions](../scripts/linux/server/BUILD.md).
 
@@ -193,7 +196,7 @@ tar -xzf "$out/dedicated/$stem-server.tar.gz" -C "$check"
 (cd "$check/$stem-server" && sha256sum --strict -c SHA256SUMS)
 kit="$check/$stem"
 app="$kit/lib/cod2-unbound"
-for binary in "$app"/engine/{plain,codx}/{cod2_linux,cod2_lnxded} "$app/demofacts"; do
+for binary in "$app"/engine/{plain,codx}/{cod2_linux,cod2_lnxded} "$app"/{demofacts,mapplan}; do
     LD_LIBRARY_PATH="$app/lib" ldd "$binary" > "$check/dependencies"
     if grep -F -e 'not found' -e "$sdk" "$check/dependencies"; then exit 1; fi
 done
@@ -218,7 +221,7 @@ bundle="$check/bundle/files"
 test -f "$image/lib/cod2-unbound/appimage"
 test -f "$bundle/lib/cod2-unbound/flatpak"
 for prefix in "$image" "$bundle"; do
-    for binary in CoD2Unbound.Linux.App demofacts engine/{plain,codx}/{cod2_linux,cod2_lnxded}; do
+    for binary in CoD2Unbound.Linux.App demofacts mapplan engine/{plain,codx}/{cod2_linux,cod2_lnxded}; do
         cmp "$app/$binary" "$prefix/lib/cod2-unbound/$binary"
     done
 done

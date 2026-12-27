@@ -60,7 +60,7 @@ for edition in plain codx; do
     mkdir -p "$app/engine/$edition"
     for file in cod2_linux cod2_lnxded; do native "$build/$file" "$app/engine/$edition/$file"; done
 done
-native "$plain/demofacts" "$app/demofacts"
+for helper in demofacts mapplan; do native "$plain/$helper" "$app/$helper"; done
 install -m 644 "$root/LICENSE" "$here/README.md" "$stage/"
 touch "$app/archive"
 cd "$out"

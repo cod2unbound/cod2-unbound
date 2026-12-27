@@ -97,6 +97,7 @@ internal sealed partial class Window
             gtk_window_set_default_size(dialog, Math.Min(820, gtk_widget_get_allocated_width(win) - 48),
                 Math.Min(680, gtk_widget_get_allocated_height(win) - 80));
             nint back = gtk_dialog_add_button(dialog, "Players", -7);
+            gtk_dialog_add_button(dialog, "Show on the Map", 3);
             gtk_dialog_set_default_response(dialog, -7);
             // Bound widget counts even for unusually long or modded recordings.
             int pages = Math.Max((stats.Rounds.Length + 47) / 48, (stats.Weapons.Length + 11) / 12);
@@ -159,6 +160,7 @@ internal sealed partial class Window
                 gtk_widget_show_all(dialog);
                 gtk_widget_grab_focus(back);
                 int response = gtk_dialog_run(dialog);
+                if (response == 3) OpenRecordingMap((part.Id, player.Id));
                 if (response is not (1 or 2)) break;
                 page += response == 1 ? -1 : 1;
                 gtk_widget_destroy(scroll);

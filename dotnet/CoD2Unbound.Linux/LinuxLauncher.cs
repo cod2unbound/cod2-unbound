@@ -32,7 +32,8 @@ internal sealed class LinuxLauncher : IAsyncDisposable
         Hosting = hosting;
         Servers = servers;
         Updates = updates;
-        Library = new(session.Media, session.Library, session.Folders.State, () => Game.Running);
+        Library = new(session.Media, session.Library, session.Folders.State, () => Game.Running,
+            dataPath: () => session.Setup.DataPath, home: session.Home);
     }
 
     internal static async Task<LinuxLauncher> OpenAsync(LinuxLauncherSession session, string version,
@@ -90,7 +91,7 @@ internal sealed class LinuxLauncher : IAsyncDisposable
     internal async Task<GameStartState> WatchAsync(long? milliseconds, CancellationToken token = default)
     {
         RequireSetup();
-        var recording = await Library.PrepareWatchAsync(token);
+        var recording = await Library.PrepareWatchAsync(token, milliseconds);
         return await StartAsync(recording.Edition, token, demo: recording.Demo, milliseconds: milliseconds);
     }
 

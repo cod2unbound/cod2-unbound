@@ -28,6 +28,10 @@ internal sealed partial class Window
                         await LibraryOpenAsync(Path.GetFileName(path));
                     }, "primary"))));
 
+        if (libraryEventKind == MapSection && !libraryMatches && media.Selected is not null &&
+            media.Recording is { Page: { Parts.Length: > 0 } page, Reading.Facts: { Parts.Length: > 0 } facts } recording)
+            return LibraryMap(page, facts, recording.State == RecordingState.StopsEarly);
+
         nint Tab(string name, MediaKind? kind) => Button(name, () => LibraryTabAsync(kind),
             (libraryMatches ? kind is null : kind == media.Kind) ? "selected" : "quiet");
         List<nint> body = [Row(Text("Library", "title"), Space(),
@@ -228,14 +232,20 @@ internal sealed partial class Window
                 ? page.Parts.SelectMany(part => part.Rounds).FirstOrDefault(round => round.Id == selected) : null;
             libraryRound = chosen?.Id;
             int first = page.HasRounds ? 0 : 1;
-            libraryEventKind = Math.Max(first, libraryEventKind);
+            libraryEventKind = Math.Clamp(libraryEventKind, first, 2);
             string[] sections = ["Rounds", page.KillsTitle(libraryRound), "Players"];
-            details.Add(Select(sections[first..], libraryEventKind - first, index =>
+            var eventsMenu = Select(sections[first..], libraryEventKind - first, index =>
             {
                 libraryEventKind = index + first;
                 libraryEventPage = 0;
                 return Task.CompletedTask;
-            }));
+            });
+            Gtk.gtk_widget_set_hexpand(eventsMenu, true);
+            details.Add(Row(eventsMenu, Button("Map", () =>
+            {
+                OpenRecordingMap();
+                return Task.CompletedTask;
+            }, enabled: !page.Parts.IsEmpty && recording.Reading?.Facts is not null)));
             if (libraryEventKind == 0)
             {
                 var rounds = page.Parts.SelectMany(part => part.Rounds.Select(round => (part.MapName, Round: round))).ToArray();
@@ -246,6 +256,12 @@ internal sealed partial class Window
                     var summary = Text($"{map}  ·  Round {round.Id.Number}  ·  {round.Score}{why}  ·  {round.Length}");
                     RecordingAccessible(summary, round.Spoken);
                     details.Add(Row(summary, Space(),
+                        Button("Show on Map", () =>
+                        {
+                            libraryRound = round.Id;
+                            OpenRecordingMap();
+                            return Task.CompletedTask;
+                        }, "quiet"),
                         Button("Show Kills", () =>
                         {
                             libraryRound = round.Id;

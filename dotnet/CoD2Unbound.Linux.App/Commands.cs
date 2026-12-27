@@ -52,7 +52,7 @@ internal sealed partial class Window
             return 1;
         if(!app.Ready||launcher.Desktop.Review!=null)return 0;
         if(!jumpOpen && !showHelp && !PlayerOpen && launcher.Desktop.Page==LinuxPage.Library &&
-            !inputs.Contains(gtk_window_get_focus(win)) && LibraryKey(symbol,state)) return 1;
+            !inputs.Contains(gtk_window_get_focus(win)) && (RecordingMapKey(symbol,state,ev) || LibraryKey(symbol,state))) return 1;
         var command=LinuxShortcuts.Resolve(symbol,(state&4)!=0,(state&1)!=0,(state&8)!=0,
             inputs.Contains(gtk_window_get_focus(win)),false,Enabled);
         if(!command.HasValue)return 0;

@@ -51,6 +51,7 @@ await ReportCases.RunAsync();
 UpdateCases.Run();
 ConnectionReviewCases.Run();
 await LibrarySessionCases.RunAsync();
+await RecordingMapCases.RunAsync();
 HomeCases.Run();
 await SettingsSessionCases.RunAsync();
 await FileDialogCases.RunAsync();
