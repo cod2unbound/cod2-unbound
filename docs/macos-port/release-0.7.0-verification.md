@@ -12,6 +12,27 @@ made-up player key and local replacements for network services. The
 [package checks](../linux.md#check-the-packages) describe how to run
 the local sessions. A separate launcher check used the public list.
 
+## Linux desktop registration
+
+On `59f9ce56f` in Ubuntu 24.04, both the archive and the AppImage
+in extract-and-run mode handled five requests through GIO after the
+launcher reopened. A recording and a config opened their review panels.
+The two server links displayed the requested editions and addresses.
+A setup link showed its setup ID. Closing the launcher and removing
+the desktop entries succeeded. These checks stopped at review.
+
+A percent sign in the installation path prevented GIO from finding
+either handler. A trial installer in a copy of the archive passed all
+five requests from a path containing both `%` and `%U`. The updated
+[desktop test](../../tests/linux/desktop.py) exercises this case with
+`--registered`.
+
+The same revision's Flatpak installed twice in a temporary user account
+without dependencies. The exported desktop entry, file forwarding,
+permissions, icons and engine files passed inspection. Uninstall removed
+the entry each time. The guest blocked cache updates in nested namespaces
+and lacked the GNOME 50 runtime. Both launch attempts stopped there.
+
 ## Launcher follow-up
 
 The figures below belong to the named development revisions. Verify

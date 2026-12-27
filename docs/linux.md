@@ -238,7 +238,7 @@ again when changing the build environment.
 
 The first test uses synthetic archives and a temporary home. It runs setup,
 reopens the launcher and checks reviews for recordings, configurations and
-server links. The second test needs the Vulkan loader, a suitable driver
+server links. The local match test needs the Vulkan loader, a suitable driver
 and a read-only licensed stock game folder containing `main/`. It starts
 Original 1.3 through the launcher and joins a server on loopback with
 synthetic credentials. The last two runs exercise both packaged dedicated
@@ -247,6 +247,8 @@ servers independently.
 ```bash
 game=/path/to/read-only-game
 python3 -IB tests/linux/desktop.py "$kit" --output "$check/desktop"
+# Optional archive integration check with GIO, desktop-file-utils and shared-mime-info
+python3 -IB tests/linux/desktop.py "$kit" --registered --output "$check/registered"
 python3 -IB tests/linux/desktop_match.py "$kit" --data "$game" --output "$check/match"
 # On a machine with the hardware information required by CoD2x:
 python3 -IB tests/linux/desktop_match.py "$kit" --edition codx --data "$game" --output "$check/match-codx"

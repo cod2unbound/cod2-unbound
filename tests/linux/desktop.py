@@ -114,9 +114,10 @@ def exercise(exe):
     for i in range(16):
         with zipfile.ZipFile(game / f'main/iw_{i:02d}.iwd', 'w') as archive:
             archive.writestr('empty.txt', 'sample')
-    demo = home / 'Test recording.dm_1'
+    registered = os.environ.get('COD2_TEST_REGISTERED') == '1'
+    demo = home / ('Test 100%2B + Ω.dm_1' if registered else 'Test recording.dm_1')
     demo.write_bytes(b'Not a playable recording')
-    profile = home / 'Test profile.cfg'
+    profile = home / ('Test 100%2B + Ω.cfg' if registered else 'Test profile.cfg')
     profile.write_text('seta m_filter "1"\n')
 
     def page(name, *labels):
@@ -126,7 +127,8 @@ def exercise(exe):
         print(f'PASS: {name}', flush=True)
 
     def activate(uri):
-        sp.run([exe, '--', uri], check=True, timeout=18)
+        command = ['gio', 'open', uri] if registered else [exe, '--', uri]
+        sp.run(command, check=True, timeout=18)
 
     library = ('Open Recording…', 'Demos', 'Screenshots')
     configs = ('Import Profile…', 'Import Config…', 'Player Setups')
@@ -186,7 +188,16 @@ def exercise(exe):
                     controls.wait(app, *configs)
                     # Stop at the initial question. Do not query or join.
                     activate('cod2://127.0.0.1:28960')
-                    page('Link', 'Connect to Address', '127.0.0.1:28960', 'Review')
+                    page('Link', 'Connect to Address', '127.0.0.1:28960', 'Requested version · Original 1.3', 'Review')
+                    if registered:
+                        controls.wait(app, button='Cancel')
+                        controls.wait(app, 'Connect to Address…')
+                        activate('cod2x://127.0.0.1:28961')
+                        page('LinkCoD2x', 'Connect to Address', '127.0.0.1:28961', 'Requested version · CoD2x', 'Review')
+                        controls.wait(app, button='Cancel')
+                        controls.wait(app, 'Connect to Address…')
+                        activate('cod2unbound://setup/team-north-2')
+                        page('SetupLink', 'Player Setups', 'Shared setup · team-north-2', 'Cancel')
                 key('alt+F4')
                 if app.wait(timeout=15) != 0:
                     raise RuntimeError(f'Launcher exited with {app.returncode}')
@@ -203,6 +214,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('root', type=Path, help='extracted installation prefix with bin/cod2-unbound')
     parser.add_argument('--output', type=Path, required=True, help='new private results directory')
+    parser.add_argument('--registered', action='store_true',
+                        help='test archive registration and GIO handoff in the disposable profile')
     args = parser.parse_args()
     if sys.platform != 'linux' or {dev.name for dev in Path('/sys/class/net').iterdir()} != {'lo'}:
         parser.error('run in an isolated Linux environment with only the loopback interface')
@@ -227,10 +240,27 @@ def main():
                    XDG_STATE_HOME=str(home / '.local/state'), DOTNET_EnableDiagnostics='0',
                    COD2X_TEST_SERVICE_URL='http://127.0.0.1:9', COD2X_TEST_UPDATER_ADDRESS='127.0.0.1:9',
                    COD2X_TEST_UPDATER_URL='http://127.0.0.1:9/api/updater/check')
+        if args.registered:
+            # Exercise GIO executable lookup with both literal % and a field-code lookalike.
+            root = shutil.copytree(root, home / 'CoD2 100% = %U Ω', symlinks=True)
+            exe = root / 'bin/cod2-unbound'
+            env['COD2_TEST_REGISTERED'] = '1'
+            entry = Path(env['XDG_DATA_HOME']) / 'applications/com.cod2unbound.App.desktop'
+            sp.run([root / 'install-desktop.sh'], env=env, check=True, timeout=30)
+            sp.run(['desktop-file-validate', entry], env=env, check=True, timeout=10)
+            for mime in ('application/x-cod2-demo', 'text/x-cod2-config', 'x-scheme-handler/cod2',
+                         'x-scheme-handler/cod2x', 'x-scheme-handler/cod2unbound'):
+                info = sp.check_output(['gio', 'mime', mime], env=env, text=True, timeout=10)
+                if not info.partition('\n')[0].endswith(' ' + entry.name):
+                    raise RuntimeError(f'Unexpected GIO handler for {mime}: {info}')
         result = sp.run(['xvfb-run', '-a', '-s', '-screen 0 1440x900x24 -noreset -nolisten tcp -fbdir .',
                          'dbus-run-session', '--', sys.executable, '-IB', '-c',
                          'import runpy, sys; runpy.run_path(sys.argv[1])["exercise"](sys.argv[2])',
                          Path(__file__).resolve(), exe], cwd=out, env=env, stdin=sp.DEVNULL)
+        if args.registered:
+            sp.run([root / 'uninstall-desktop.sh'], env=env, check=True, timeout=30)
+            if entry.exists():
+                raise RuntimeError('Desktop entry survived removal')
         return result.returncode
 
 

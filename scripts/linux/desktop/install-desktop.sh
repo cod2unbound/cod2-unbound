@@ -43,7 +43,16 @@ render_entry() {
     done
     while IFS= read -r line; do
         case $line in
-            Exec=*) printf 'Exec="%s" -- %%u\n' "$encoded" ;;
+            Exec=*)
+                if [[ $executable == *%* && ${1:-} != legacy ]]; then
+                    # GIO checks the executable before expanding %% to %. Keep
+                    # the script constant. Paths and URIs are positional arguments.
+                    # shellcheck disable=SC2016
+                    printf '%s' 'Exec=/bin/sh -c "exec \\"\\$@\\"" cod2-unbound '
+                else
+                    printf 'Exec='
+                fi
+                printf '"%s" -- %%u\n' "$encoded" ;;
             *) printf '%s\n' "$line" ;;
         esac
     done < "$template"
@@ -60,7 +69,7 @@ done
 (( ${#assets[@]} > 1 )) || fail "No launcher icon found. Extract the complete archive."
 desktop=$data/$entry
 ours() {
-    [[ ! -L $desktop && -f $desktop ]] && cmp -s -- "$desktop" <(render_entry)
+    [[ ! -L $desktop && -f $desktop ]] && cmp -s -- "$desktop" <(render_entry "$@")
 }
 installed() {
     if $image; then
@@ -71,7 +80,8 @@ installed() {
 }
 
 if $remove; then
-    if ours; then
+    # Also accept the exact entry written before the GIO percent-path fix.
+    if ours || { [[ $executable == *%* ]] && ours legacy; }; then
         rm -- "$desktop"
     elif [[ -e $desktop || -L $desktop ]]; then
         fail "The desktop entry belongs to a different copy or has changed. Leaving it in place."
