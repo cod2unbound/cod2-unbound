@@ -397,7 +397,6 @@ extern unsigned char bg_itemlist[];
 extern void G_RegisterWeapon(int weapIndex);
 void *bg_itemlist_ptr __attribute__((aligned(4))) = (void *)bg_itemlist;
 void *bg_weaponInfoMem __attribute__((aligned(4))) = (void *)G_RegisterWeapon;
-char buf[64] __attribute__((aligned(4))) = { 0 };
 extern unsigned char cgArray[];
 void *cg __attribute__((aligned(4))) = (void *)cgArray;
 char cg_debug_ptr[64] __attribute__((aligned(4))) = { 0 };
