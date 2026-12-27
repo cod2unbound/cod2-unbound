@@ -202,7 +202,9 @@ void CG_KeepViewWeapons(viewWeapon_t *to) { memset(to, 0, VIEW_WEAPONS * sizeof(
 void CG_ReturnToViewWeapons(const viewWeapon_t *from) { weapon = from[1].last; }
 void CG_SkipViewWeapons(playerState_t *ps, int msec) { assert(ps == &cg->nextSnap->ps && msec >= 0 && msec <= 2 * SNAP_MSEC); }
 void CL_SystemInfoChanged(void) {}
+#if defined(COD2_CODX) && COD2_CODX
 int Cod2x_SetClientDvar(const char *name, const char *value) { (void)name, (void)value; return 0; }
+#endif
 void SND_PlayMusicAlias(const snd_alias_t *alias, snd_alias_system_t system) { (void)system; assert(alias == &looping); ++musics; }
 void XAnimClearTree(XAnimTree *tree) { (void)tree; }
 void CG_StopAllRumbles(void) {}

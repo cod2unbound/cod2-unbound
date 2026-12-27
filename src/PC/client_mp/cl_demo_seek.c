@@ -439,7 +439,7 @@ static int CL_DemoDvarsNow(char *to)
 
     for (int i = 0; i < seek.dvarCount; ++i) {
         const demoDvar_t *entry = &seek.dvars[i];
-        /* CoD2x's own two are not noted, and those the game module keeps itself are in its state. */
+        /* What was not noted: the game module keeps it in its own state, or takes it as it is. */
         const char *value = entry->changed ? entry->changed : Dvar_GetVariantString(entry->name);
         const int name = (int)strlen(entry->name) + 1, length = (int)strlen(value) + 1;
         if (entry->part != seek.start->file)
