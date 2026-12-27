@@ -7,6 +7,8 @@ namespace CoD2Unbound.Linux;
 internal sealed partial class Window
 {
     WindowsProfileCandidate? installedProfile;
+    ImmutableArray<WindowsProfileCandidate> setupProfiles = [];
+    int setupProfileIndex;
     SetupSession? setupWizard;
     string setupFolder="", nameDraft="", displayDraft="";
     SetupConfigDraft? draft;
@@ -26,6 +28,8 @@ internal sealed partial class Window
     {
         ClearSetupDraft();
         installedProfile=null;
+        setupProfiles=[];
+        setupProfileIndex=0;
         setupWizard=null;
         setupFolder=nameDraft=displayDraft="";
     }
@@ -44,7 +48,7 @@ internal sealed partial class Window
 
     async Task LoadSetupConfigAsync(ConfigImportInput source)
     {
-        if(source is not (ConfigImportInput.File or ConfigImportInput.Paste))throw new ArgumentException(nameof(source));
+        if(source is not (ConfigImportInput.File or ConfigImportInput.Paste or ConfigImportInput.Folder))throw new ArgumentException(nameof(source));
         var review=await LinuxConfigImportFiles.ReviewAsync(source,SetupDialect,"Main");
         if(setupWizard!=app.Setup || setupFolder!=app.Setup.Data.Path || app.Setup.Step!=SetupStep.Personalize)return;
         var incoming=SetupConfigDraft.Create(review,app.Configs.Store(app.Settings.Engine));
@@ -52,6 +56,43 @@ internal sealed partial class Window
         if(draft is not null)nameDraft=draft.RestoreName(nameDraft);
         ClearSetupDraft();
         draft=incoming;
+        setupProfiles=[];
+    }
+
+    async Task ChooseSetupProfileAsync()
+    {
+        if(await dialogs.PickFolderAsync("Choose a game, players or profile folder") is not {} folder)return;
+        var profiles=await FindInstalledProfilesAsync(folder);
+        if(setupWizard!=app.Setup || setupFolder!=app.Setup.Data.Path || app.Setup.Step!=SetupStep.Personalize)return;
+        setupProfiles=profiles.Profiles;
+        setupProfileIndex=0;
+        if(setupProfiles.IsEmpty)Notice("No multiplayer profiles found. Choose a different folder or a config file.");
+    }
+
+    Task ReviewSetupProfileAsync(WindowsProfileCandidate profile)
+    {
+        if(ProfileImportSource(profile) is {} source)return LoadSetupConfigAsync(source);
+        Notice("Choose a local profile folder.");
+        return Task.CompletedTask;
+    }
+
+    nint SetupName()
+    {
+        var label=Text("", "body");
+        var issue=Text("", "warning");
+        var colors=lightAppearance?PlayerLight:PlayerDark;
+        void Preview(string value)
+        {
+            nameDraft=value;
+            string? problem=SetupPlayer.NameProblem(value);
+            gtk_label_set_text(issue,problem??"");
+            string shown=string.IsNullOrWhiteSpace(value)?SetupPlayer.Unknown:value;
+            var runs=QuakeColors.Runs(shown);
+            gtk_label_set_markup(label,string.Concat(runs.Select(run=>
+                $"<span foreground='{colors[run.Code]}' weight='bold'>{System.Security.SecurityElement.Escape(run.Text)}</span>")));
+        }
+        Preview(nameDraft);
+        return Stack(Entry(nameDraft,SetupPlayer.Unknown,Preview),label,issue);
     }
 
     static string SetupRowDetail(ConfigImportRow row)
@@ -187,6 +228,14 @@ internal sealed partial class Window
                 Text("Finish installing Call of Duty 2 in Steam. Reopen this app or choose the completed game folder to give Flatpak access.", "muted"));
         bool watching = app.SteamWatch is not null;
         return Card(Row(Text("Steam library", "heading"), Space(),
+                Button("Install in Steam…", () =>
+                {
+                    if (launcher.Hosting.LoopbackOnly || gtk_show_uri_on_window(win, "steam://install/2630", 0, 0) == 0)
+                        Notice("Open Steam to install Call of Duty 2, then choose its game folder.");
+                    else if (app.SteamWatch is null)
+                        _ = WaitForSteamAsync(app.StartSteamWatch());
+                    return Task.CompletedTask;
+                }, "quiet", !launcher.Hosting.LoopbackOnly && app.Setup.Data.State != SetupDataState.Found),
                 Button(watching ? "Stop Watching" : "Watch Steam Library", () =>
                 {
                     StopSteamWatch();
@@ -195,7 +244,7 @@ internal sealed partial class Window
                 }, "quiet")),
             Text(watching ? "Checking for a new installation every few seconds. Stopping this check won’t interrupt Steam." :
                 steamWatchMessage.Length != 0 ? steamWatchMessage :
-                "Install Call of Duty 2 in Steam yourself. Watch Steam Library checks local folders without opening Steam or downloading anything.", "muted"));
+                "Install in Steam opens the Steam installation dialog. Watch Steam Library checks local folders without opening Steam or downloading anything.", "muted"));
     }
 
     nint SetupPage(nint banner)
@@ -259,18 +308,27 @@ internal sealed partial class Window
         {
             string[] modes=["borderless","exclusive","windowed"];
             if(!setupConfirming)
-                body.Add(Card(Text("Player name","heading"),Entry(nameDraft,SetupPlayer.Unknown,v=>nameDraft=v),Separator(),
+                body.Add(Card(Text("Player name","heading"),SetupName(),Separator(),
                     Row(Text("Display mode"),Space(),Select(["Borderless","Full screen","Windowed"],Array.IndexOf(modes,displayDraft),
                         i=>{displayDraft=modes[i];return Task.CompletedTask;})),
-                    Separator(),Row(Text("Bring your settings","heading"),Space(),Button("Choose Config…",async ()=>{
+                    Separator(),Row(Text("Bring your settings","heading"),Space(),
+                        Button("Choose Profile…",ChooseSetupProfileAsync),Button("Choose Config…",async ()=>{
                         if(await dialogs.OpenFileAsync("Choose a config",[".cfg"]) is {} path)
                             await LoadSetupConfigAsync(new ConfigImportInput.File(new Uri(path)));
                     }))));
-            if(draft is {} selection)body.Add(SetupImport(selection));
+            if(!setupProfiles.IsEmpty && !setupConfirming)
+            {
+                string[] names=[..setupProfiles.Select(p=>PlayerReport.Clean(GameSessionLog.Filter(p.Name,[],""))+
+                    (p.IsBackup?" · backup":""))];
+                body.Add(Card(Text("Choose a profile to review","heading"),
+                    Select(names,setupProfileIndex,i=>{setupProfileIndex=i;return Task.CompletedTask;}),
+                    Row(Button("Review Profile",()=>ReviewSetupProfileAsync(setupProfiles[setupProfileIndex])),
+                        Button("Cancel",()=>{setupProfiles=[];return Task.CompletedTask;},"quiet"))));
+            }
+            else if(draft is {} selection)body.Add(SetupImport(selection));
             else if(installedProfile is {} profile)
                 body.Add(Card(Text("Existing game profile","heading"),
-                    Row(Text(profile.Name),Space(),Button("Review Profile",()=>
-                        LoadSetupConfigAsync(new ConfigImportInput.File(new Uri(profile.ConfigPath))))),
+                    Row(Text(profile.Name),Space(),Button("Review Profile",()=>ReviewSetupProfileAsync(profile))),
                     Text("Review the settings before importing. The original profile stays in its folder.","muted")));
         }
         if(step==SetupStep.Ready)
@@ -280,7 +338,7 @@ internal sealed partial class Window
                     "borderless"=>"Borderless", _=>"Display unchanged" },"muted"),
                 Text(app.HasKeyDraft ? (app.DraftReplacesKey?"Replace the saved CD key":"Save your CD key") :
                     setup.HasStoredKey?"Keep the saved CD key":"CD key skipped. Add it later from your player card.","muted")));
-        bool reviewPending=step==SetupStep.Personalize && (draft is { Accepted:false } || setupPrevious is not null || setupConfirming);
+        bool reviewPending=step==SetupStep.Personalize && (!setupProfiles.IsEmpty || draft is { Accepted:false } || setupPrevious is not null || setupConfirming);
         async Task Advance()
         {
             switch(step)
@@ -356,6 +414,11 @@ internal sealed partial class Window
                 ResetSetupEditor();
                 await PrepareSetupAsync(setup);
                 setup.ReviewPersonalization(null);
+            },"quiet"));
+        if(step==SetupStep.Ready && !setup.CanCancel && launcher.Desktop.Review is null)
+            controls.Add(Button("Find a Server",async ()=>{
+                await Advance();
+                if(app.Ready && launcher.Desktop.Review is null)await HomeServers(ServerScope.All);
             },"quiet"));
         controls.Add(primary);
         var form=Box(true,12,[..body]);

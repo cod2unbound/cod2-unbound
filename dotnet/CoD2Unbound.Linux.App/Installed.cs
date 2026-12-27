@@ -20,15 +20,21 @@ internal sealed partial class Window
             Notice("Choose a game, players or profile folder.");
             return;
         }
+        installedProfiles = await FindInstalledProfilesAsync(folder);
+        installedReview = null;
+        configImportOffset = 0;
+    }
+
+    static async Task<WindowsProfileDiscovery> FindInstalledProfilesAsync(string folder)
+    {
+        if (ConfigImportLoader.IsCredentialFile(folder)) return new([], false, 0);
         var found = await LinuxInstalledProfiles.BrowseAsync(folder);
-        installedProfiles = found with
+        return found with
         {
             Profiles = [.. found.Profiles.Where(profile =>
                 !ConfigImportLoader.IsCredentialFile(profile.ConfigPath) &&
                 !profile.ConfigPath.Any(char.IsControl)).OrderBy(profile => profile.IsBackup)]
         };
-        installedReview = null;
-        configImportOffset = 0;
     }
 
     Task CloseInstalledAsync()
@@ -68,6 +74,16 @@ internal sealed partial class Window
         return Stack([.. body]);
     }
 
+    static ConfigImportInput.Folder? ProfileImportSource(WindowsProfileCandidate profile)
+    {
+        // Keep backups out of file activation. Config references resolve only beside the chosen file.
+        string? directory = Path.GetDirectoryName(profile.ConfigPath);
+        if (!Uri.TryCreate(directory, UriKind.Absolute, out var root) || !root.IsFile ||
+            root.Host.Length != 0 || root.LocalPath != directory || ConfigImportLoader.IsCredentialFile(profile.ConfigPath))
+            return null;
+        return new(root, Path.GetFileName(profile.ConfigPath));
+    }
+
     async Task ReviewInstalledAsync(ConfigStudioSession studio, WindowsProfileCandidate profile, string label)
     {
         if (studio.IsReadOnly)
@@ -75,10 +91,7 @@ internal sealed partial class Window
             Notice(ConfigProfileException.ReadOnlyWhilePlaying);
             return;
         }
-        // Keep backups out of file activation. Config references resolve only beside the chosen file.
-        string? directory = Path.GetDirectoryName(profile.ConfigPath);
-        if (!Uri.TryCreate(directory, UriKind.Absolute, out var root) || !root.IsFile ||
-            root.Host.Length != 0 || root.LocalPath != directory || ConfigImportLoader.IsCredentialFile(profile.ConfigPath))
+        if (ProfileImportSource(profile) is not {} source)
         {
             Notice("Choose a local profile folder.");
             return;
@@ -88,7 +101,6 @@ internal sealed partial class Window
         if (profile.IsBackup) name += " backup";
         var existing = studio.State.Profiles.Select(item => item.DisplayName);
         if (LoadoutName.Problem(name, existing, false) is not null) name = LoadoutName.CopyOf(name, existing);
-        var source = new ConfigImportInput.Folder(root, Path.GetFileName(profile.ConfigPath));
         try
         {
             var review = await LinuxConfigImportFiles.ReviewAsync(source, studio.Dialect, name);
