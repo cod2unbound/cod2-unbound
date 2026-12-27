@@ -91,6 +91,7 @@ internal sealed partial class Window
         gtk_entry_set_visibility(widget,!secret);
         gtk_entry_set_text(widget,initial);
         gtk_widget_set_hexpand(widget,true);
+        AttachSteamKeyboard(widget, secret);
         On(widget,"changed",(Click)((w,_)=>change(Marshal.PtrToStringUTF8(gtk_entry_get_text(w))??"")));
         return widget;
     }
