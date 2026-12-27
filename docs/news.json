@@ -1,6 +1,12 @@
 {
   "items": [
     {
+      "date": "2026-12-27",
+      "title": "See your matches from above",
+      "summary": "A recording in Library has a map now: everyone from above, with paths, kills and heat maps. Going back in a recording is quick at any point.",
+      "open": "updates"
+    },
+    {
       "date": "2026-12-26",
       "title": "Join codes for your friends",
       "summary": "Send eight characters instead of an address. See whether your server is in the public list, and read every player’s numbers in a recording.",
