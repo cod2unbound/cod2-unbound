@@ -4,6 +4,7 @@
 #endif
 #include "imports.h"
 #include "headers/PC/cgame_mp/cg_local.h"
+#include "PC/client_mp/cl_demo_seek.h"
 #include "bytematch.h"
 
 extern char **cg_dvar1;
@@ -792,6 +793,9 @@ void CG_SetInitialSnapshot(snapshot_t *snap_param)
         SND_SetListener(clientNum, clientViewOrigin, (vec3_t (*))(clientViewAxis));
     }
 
+#if COD2_RECONCILED && !defined(DEDICATED)
+    if (!CL_DemoSeekReturned())
+#endif
     SND_FadeAllSounds(1.0f, 0);
 
     CG_Respawn();

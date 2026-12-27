@@ -6,6 +6,7 @@
 #include "headers/PC/cgame_mp/cg_local.h"
 #include "PC/qcommon/demo_facts.h"
 #include "cl_demo_control.h"
+#include "cl_demo_places.h"
 #include "cl_demo_seek.h"
 #include "PC/cgame_mp/cg_demo_bar.h"
 
@@ -41,6 +42,7 @@ extern void Dvar_SetFromStringByName(const char *name, const char *value);
 extern const dvar_t *Dvar_SetFromStringByNameFromSource(const char *name, const char *value, DvarSetSource source);
 extern void CL_ReadDemoMessage(void);
 extern void CL_ClearConfigStringParts(void);
+extern void CL_SystemInfoChanged(void);
 extern void CL_ResetSkeletonCache(int val);
 extern void CL_SetADS(int ads);
 extern snd_alias_t *CL_PickSoundAlias(const char *aliasname);
@@ -60,14 +62,15 @@ extern void Com_ClientDObjClearAllSkel(void);
 extern void Con_ClearNotify(void);
 extern void Con_ClearSubtitles(void);
 extern void FX_FreeActive(void);
-extern void SND_FadeAllSounds(float volume, int fadetime);
+extern void R_ResetShadowCookies(void);
 extern void SND_StopSounds(snd_stopsounds_arg_t which);
-extern void SND_DeactivateChannelVolumes(int priority, int fademsec);
-extern void SND_DeactivateEnvironmentEffects(int priority, int fademsec);
 extern void SND_PlayMusicAlias(const snd_alias_t *pAlias, snd_alias_system_t system);
 extern void XAnimClearTree(XAnimTree *tree);
 #if COD2_FEATURE_RUMBLE
 extern void CG_StopAllRumbles(void);
+#endif
+#if defined(COD2_CODX) && COD2_CODX
+extern int Cod2x_SetClientDvar(const char *name, const char *value);
 #endif
 
 enum {
@@ -80,6 +83,9 @@ enum {
     FACTS_MESSAGES = 50,     /* read between two looks at the clock */
     FACTS_SLICE_MSEC = 3,    /* a frame */
     FACTS_WAIT_MSEC = COD2_HOSTED ? 100 : 5000,  /* the longest a jump waits; reading goes on in the frames after it */
+    PLACES_MSEC = 30000,     /* between two kept places: reading that much takes an old computer 0.02 s */
+    PLACE_AHEAD_MSEC = 1000, /* a place lies so far before the frames begin: two snapshots at the least */
+    PLACES_BYTES = (COD2_HOSTED ? 24 : 64) << 20, /* all of them, with the first and the one being read */
     ROUND_START_MSEC = 3000, /* later than this in a round, "previous" means its own start */
     MOST_DVARS = 4096
 };
@@ -88,11 +94,16 @@ demoSeekStage_t cl_demoSeekStage;
 int cl_demoSeekStepping;
 
 /* The client and the game module at one place of the recording. The game module's part holds pointers into the
- * loaded map, so it is good only until that is loaded again. Kept once, after the map's first message; a second
- * place could be kept the same way, at least two snapshots before the moment it is for. */
+ * loaded map, so it is good only until that is loaded again. The first is kept after the map's first message, and
+ * then one for about every half minute that is played or jumped over, as its difference from the first. What
+ * the settings were goes with each; the first has none. */
 typedef struct {
     int valid;
     int file;
+    int time; /* of the first snapshot after the first place; not used in the others */
+    char music[64];
+    sndLevels_t levels;
+    viewWeapon_t weapons[VIEW_WEAPONS];
     int serverMessageSequence, serverCommandSequence, lastExecutedServerCommand;
     char serverCommands[128][1024];
     struct clSnapshot_t snap;
@@ -123,6 +134,9 @@ static struct {
     int endTold;
 
     demoPlace_t *start;
+    demoPlaces_t places; /* of this map, after the start */
+    demoPlace_t *place;  /* the one being kept or read */
+    int refused;         /* the time of the last that found no room; trying costs as much as keeping */
     int newGame;
 
     demoDvar_t *dvars;
@@ -132,7 +146,8 @@ static struct {
     int part, target; /* server time of that map */
     int from, to, slice;
     int ambient;
-    char music[64];
+    int returned; /* to a place, and the game module has not taken a snapshot since */
+    char music[64]; /* what the recording plays at this moment */
 } seek;
 
 static void CL_DemoSeekGiveUp(void);
@@ -417,7 +432,49 @@ static void CL_DemoRestoreDvars(int file)
     }
 }
 
-/* ---- The place after the first message --------------------------------------------------------------- */
+/* The settings the recording has changed on this map, each with what it is now: name, value, name, value.
+ * Returns the length; written when there is somewhere to write to. */
+static int CL_DemoDvarsNow(char *to)
+{
+    int used = 0;
+
+    for (int i = 0; i < seek.dvarCount; ++i) {
+        const demoDvar_t *entry = &seek.dvars[i];
+        /* What was not noted: the game module keeps it in its own state, or takes it as it is. */
+        const char *value = entry->changed ? entry->changed : Dvar_GetVariantString(entry->name);
+        const int name = (int)strlen(entry->name) + 1, length = (int)strlen(value) + 1;
+        if (entry->part != seek.start->file)
+            continue;
+        if (to) {
+            to[used] = entry->changed != NULL;
+            memcpy(to + used + 1, entry->name, name);
+            memcpy(to + used + 1 + name, value, length);
+        }
+        used += 1 + name + length;
+    }
+    return used;
+}
+
+/* The recording sets them again, as it had when the place was kept. */
+static void CL_DemoSetDvars(const char *from, const char *end)
+{
+    while (from < end) {
+        const int changed = *from;
+        const char *name = from + 1, *value = name + strlen(name) + 1;
+        CL_DemoRememberDvar(name);
+        if (changed) {
+            Dvar_SetFromStringByName(name, value);
+            CL_DemoDvarChanged(name);
+        }
+#if defined(COD2_CODX) && COD2_CODX
+        else
+            Cod2x_SetClientDvar(name, value); /* takes only its own */
+#endif
+        from = value + strlen(value) + 1;
+    }
+}
+
+/* ---- Places to go back to ---------------------------------------------------------------------------- */
 
 static void CL_DemoKeepPlace(demoPlace_t *place)
 {
@@ -425,6 +482,9 @@ static void CL_DemoKeepPlace(demoPlace_t *place)
     const clientActive_t *cl = &clients[0];
 
     place->file = FS_FTell(conn->demofile);
+    memcpy(place->music, seek.music, sizeof(place->music));
+    SND_KeepLevels(&place->levels);
+    CG_KeepViewWeapons(place->weapons);
     place->serverMessageSequence = conn->serverMessageSequence;
     place->serverCommandSequence = conn->serverCommandSequence;
     place->lastExecutedServerCommand = conn->lastExecutedServerCommand;
@@ -450,13 +510,11 @@ static void CL_DemoReturnToPlace(const demoPlace_t *place)
 {
     clientConnection_t *conn = &clientConnections[0];
     clientActive_t *cl = &clients[0];
+    const int otherInfo = strcmp(cl->gameState.stringData + cl->gameState.stringOffsets[1],
+                                 place->gameState.stringData + place->gameState.stringOffsets[1]);
 
     SND_StopSounds((snd_stopsounds_arg_t)0);
-    SND_FadeAllSounds(1.0f, 0);
-    for (int priority = 3; priority >= 1; --priority)
-        SND_DeactivateChannelVolumes(priority, 0);
-    for (int priority = 2; priority >= 1; --priority)
-        SND_DeactivateEnvironmentEffects(priority, 0);
+    SND_ReturnToLevels(&place->levels);
     FX_FreeActive();
     for (int i = 0; i < 1024; ++i)
         CG_SafeDObjFree(i);
@@ -476,6 +534,8 @@ static void CL_DemoReturnToPlace(const demoPlace_t *place)
     cl->parseClientsNum = place->parseClientsNum;
     cl->serverId = place->serverId;
     cl->gameState = place->gameState;
+    if (otherInfo)
+        CL_SystemInfoChanged();
     memcpy(cl->snapshots, place->snapshots, sizeof(cl->snapshots));
     memcpy(cl->parseEntities, place->parseEntities, sizeof(cl->parseEntities));
     memcpy(cl->parseClients, place->parseClients, sizeof(cl->parseClients));
@@ -484,7 +544,6 @@ static void CL_DemoReturnToPlace(const demoPlace_t *place)
     *cgs = place->cgs;
     cg->snap = cg->nextSnap = NULL;
     cg->latestSnapshotNum = 0;
-    cgs->processedSnapshotNum = place->serverMessageSequence;
     memset(cg->iEntityLastType, 0, sizeof(cg->iEntityLastType));
     memset(cg->pEntityLastXModel, 0, sizeof(cg->pEntityLastXModel));
     memset(cg_entities, 0, 1024 * sizeof(*cg_entities));
@@ -496,6 +555,7 @@ static void CL_DemoReturnToPlace(const demoPlace_t *place)
         XAnimClearTree(cgs->corpseinfo[i].pXAnimTree);
         cgs->corpseinfo[i].dobjDirty = 1;
     }
+    CG_ReturnToViewWeapons(place->weapons);
     CG_InitLocalEntities();
     CG_InitMarkPolys();
     Com_ClientDObjClearAllSkel();
@@ -508,21 +568,88 @@ static void CL_DemoReturnToPlace(const demoPlace_t *place)
     CG_ParseCodinfo();
     CG_ParseFog();
     seek.ambient = 1;
-    seek.music[0] = '\0';
+    memcpy(seek.music, place->music, sizeof(seek.music));
+}
+
+/* One more, when the last is long enough ago. The message was read and the game module has not seen it yet. */
+static void CL_DemoKeepAnother(void)
+{
+    const clientConnection_t *conn = &clientConnections[0];
+    const int time = clients[0].snap.serverTime;
+    const char *last = conn->serverCommands[conn->lastExecutedServerCommand & 127];
+    char *settings;
+    int length;
+
+    if (!seek.start || !seek.start->valid || conn->state != CA_ACTIVE || conn->isTimeDemo || !cg->snap)
+        return;
+    if (!seek.places.limit) {
+        seek.places.limit = PLACES_BYTES - 2 * (int)sizeof(demoPlace_t) - (int)sizeof(seek);
+        seek.places.spacing = PLACES_MSEC;
+        seek.start->time = time;
+    }
+    if (time - seek.start->time < seek.places.spacing || !DemoPlaces_Wanted(&seek.places, time))
+        return;
+    if (seek.refused && time >= seek.refused && time - seek.refused < seek.places.spacing)
+        return;
+    if (*last == 'x' || *last == 'y') /* a long config string has come in part */
+        return;
+    if (!seek.place)
+        seek.place = calloc(1, sizeof(*seek.place));
+    length = CL_DemoDvarsNow(NULL);
+    settings = seek.place ? malloc(length + 1) : NULL;
+    seek.refused = time;
+    if (!settings)
+        return;
+    CL_DemoDvarsNow(settings);
+    CL_DemoKeepPlace(seek.place);
+    /* A return clears these. As they were in the first place they take no room. */
+    memcpy(seek.place->cg.activeSnapshots, seek.start->cg.activeSnapshots, sizeof(seek.place->cg.activeSnapshots));
+    memcpy(seek.place->cg.iEntityLastType, seek.start->cg.iEntityLastType, sizeof(seek.place->cg.iEntityLastType));
+    memcpy(seek.place->cg.pEntityLastXModel, seek.start->cg.pEntityLastXModel, sizeof(seek.place->cg.pEntityLastXModel));
+    seek.refused = DemoPlaces_Keep(&seek.places, time, seek.place, seek.start, sizeof(*seek.place), settings, length)
+                       ? 0 : time;
+    free(settings);
+}
+
+/* To the last place that leaves room for the frames before the target; without one, to the start of the map. */
+static void CL_DemoGoBack(const demoKept_t *kept)
+{
+    CL_DemoRestoreDvars(seek.start->file);
+    if (kept) {
+        DemoPlaces_Read(kept, seek.place, seek.start, sizeof(*seek.place));
+        CL_DemoReturnToPlace(seek.place);
+        seek.returned = 1;
+        CL_DemoSetDvars((const char *)kept->data + kept->difference, (const char *)kept->data + kept->bytes);
+    } else {
+        CL_DemoReturnToPlace(seek.start);
+        cgs->processedSnapshotNum = seek.start->serverMessageSequence;
+        seek.returned = 0;
+    }
+    clientConnections[0].state = CA_PRIMED;
+}
+
+static void CL_DemoForgetPlaces(void)
+{
+    if (seek.start)
+        seek.start->valid = 0;
+    DemoPlaces_Clear(&seek.places);
+    seek.places.limit = seek.refused = 0;
 }
 
 /* The game module was started: by a new game state, or again in the middle by a change of the display. */
 void CL_DemoNewGame(void)
 {
-    if (seek.start)
-        seek.start->valid = 0;
+    CL_DemoForgetPlaces();
     seek.newGame = clientConnections[0].demoplaying;
+    seek.returned = 0;
 }
 
 void CL_DemoMessageRead(void)
 {
-    if (!seek.newGame)
+    if (!seek.newGame) {
+        CL_DemoKeepAnother();
         return;
+    }
     seek.newGame = 0;
     if (clientConnections[0].state != CA_PRIMED || clients[0].snap.valid || clientConnections[0].isTimeDemo)
         return;
@@ -539,9 +666,18 @@ void CL_DemoSeekAmbient(void)
     seek.ambient = 1;
 }
 
+int CL_DemoSeekReturned(void)
+{
+    const int returned = seek.returned;
+
+    seek.returned = 0;
+    return returned;
+}
+
 void CL_DemoSeekMusic(const char *alias)
 {
-    I_strncpyz(seek.music, alias, sizeof(seek.music));
+    if (clientConnections[0].demoplaying)
+        I_strncpyz(seek.music, alias, sizeof(seek.music));
 }
 
 static void CL_DemoSeekEnd(void)
@@ -565,8 +701,10 @@ static void CL_DemoSeekEnd(void)
 #if COD2_FEATURE_RUMBLE
     CG_StopAllRumbles();
 #endif
+    /* How far shadows reach moves with the time between two drawn frames. The jump is none of that time: a long one
+     * would leave no player a shadow. */
+    R_ResetShadowCookies();
     seek.ambient = 0;
-    seek.music[0] = '\0';
     if (ambient)
         CG_StartAmbient();
     /* Only a looping piece is still playing at the target. */
@@ -590,7 +728,7 @@ static int CL_DemoSliceOver(void)
     return Sys_Milliseconds() - seek.slice >= 0;
 }
 
-/* Back to the start of this map, to the start of another one, or on from here. */
+/* Back in this map, to the start of another one, or on from here. */
 static int CL_DemoSeekBegin(void)
 {
     clientConnection_t *conn = &clientConnections[0];
@@ -598,12 +736,12 @@ static int CL_DemoSeekBegin(void)
     const demoPart_t *part = &seek.facts->parts[seek.part];
 
     if (CL_DemoPart() == seek.part) {
-        if (conn->state == CA_ACTIVE && cg->snap && seek.target >= cl->serverTime)
+        const demoKept_t *kept = DemoPlaces_Find(&seek.places, seek.target - FRAMES_MSEC - PLACE_AHEAD_MSEC);
+        if (conn->state == CA_ACTIVE && cg->snap && seek.target >= cl->serverTime &&
+            (!kept || kept->time <= cl->snap.serverTime))
             return 1;
         if (seek.start && seek.start->valid) {
-            CL_DemoRestoreDvars(seek.start->file);
-            CL_DemoReturnToPlace(seek.start);
-            conn->state = CA_PRIMED;
+            CL_DemoGoBack(kept);
             return 1;
         }
     }
@@ -661,6 +799,8 @@ static int CL_DemoSeekQuietly(int until)
         cl_demoSeekStepping = 1;
         *(void **)imp_bgs = &cg->bgs;
         CG_ProcessSnapshots();
+        if (cg->nextSnap && !(cg->nextSnap->snapFlags & 2))
+            CG_SkipViewWeapons(&cg->nextSnap->ps, cg->oldTime ? cg->time - cg->oldTime : 0);
         *(void **)imp_bgs = 0;
         cl_demoSeekStepping = 0;
         seek.skipped = 1;
@@ -911,7 +1051,9 @@ static void CL_DemoSeekGiveUp(void)
     if (seek.factsFile)
         FS_FCloseFile(seek.factsFile);
     DemoFacts_Close(seek.facts);
+    CL_DemoForgetPlaces();
     free(seek.start);
+    free(seek.place);
     memset(&seek, 0, sizeof(seek));
     seek.dvars = dvars;
     seek.dvarCount = count;

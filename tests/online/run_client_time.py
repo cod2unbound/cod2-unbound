@@ -59,7 +59,7 @@ if controlled and (ROOT / 'src/PC/client_mp/cl_demo_seek.c').exists() and not a.
     command = (ROOT / 'src/PC/cgame_mp/cg_servercmds_mp.c').read_text()
     command = re.search(r'^static void __attribute_regparm__\(2\) CG_SetClientDvarFromServer\([^;{]*\)\n\{.*?^\}\n', command, re.M | re.S)[0]
     (a.output / 'demo_settings_command.h').write_text(command)
-    for name, sources in [('demo_seek', []), ('demo_unpack', ['src/PC/qcommon/msg_mp.c', 'src/PC/qcommon/huffman.c']),
+    for name, sources in [('demo_places', []), ('demo_seek', []), ('demo_unpack', ['src/PC/qcommon/msg_mp.c', 'src/PC/qcommon/huffman.c']),
                           ('demo_settings', ['src/PC/universal/dvar.c', 'src/PC/qcommon/dvar_cmds.c'])]:
         exe = a.output / name
         # The wire format is unaligned by design, and `-1 << bits` is the engine's sign extension.

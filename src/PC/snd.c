@@ -695,6 +695,51 @@ void SND_SetEnvironmentEffects(int priority, const char *roomstring, float dryle
     SND_SetRoomtype(roomtype);
 }
 
+#if COD2_RECONCILED && !defined(DEDICATED)
+void SND_KeepLevels(sndLevels_t *levels)
+{
+    levels->all = g_snd.mastervol.goalvolume;
+    for (int i = 0; i < 4; ++i) {
+        for (int j = 0; j < 11; ++j)
+            levels->channels[i][j] = g_snd.channelVolGroups[i].channelvol[j].goalvolume;
+        levels->channelsSet[i] = g_snd.channelVolGroups[i].active;
+    }
+    for (int i = 0; i < 3; ++i) {
+        const snd_enveffect *effect = &g_snd.envEffects[i];
+        levels->echo[i].set = effect->active;
+        levels->echo[i].room = effect->roomtype;
+        levels->echo[i].dry = effect->drygoal;
+        levels->echo[i].wet = effect->wetgoal;
+    }
+}
+
+void SND_ReturnToLevels(const sndLevels_t *levels)
+{
+    if (!g_snd.Initialized2d)
+        return;
+    SND_FadeAllSounds(levels->all, 0);
+    for (int i = 3; i >= 1; --i)
+        SND_DeactivateChannelVolumes(i, 0);
+    for (int i = 0; i < 4; ++i)
+        if (levels->channelsSet[i])
+            SND_SetChannelVolumes(i, levels->channels[i], 0);
+    for (int i = 2; i >= 1; --i)
+        SND_DeactivateEnvironmentEffects(i, 0);
+    for (int i = 0; i < 3; ++i) {
+        const float dry = g_snd.effect->drylevel, wet = g_snd.effect->wetlevel;
+        if (!levels->echo[i].set)
+            continue;
+        g_snd.effect = &g_snd.envEffects[i];
+        *g_snd.effect = (snd_enveffect){
+            .roomtype = levels->echo[i].room, .active = 1,
+            .drylevel = dry, .drygoal = levels->echo[i].dry, .dryrate = levels->echo[i].dry - dry,
+            .wetlevel = wet, .wetgoal = levels->echo[i].wet, .wetrate = levels->echo[i].wet - wet,
+        };
+        SND_SetRoomtype(g_snd.effect->roomtype);
+    }
+}
+#endif
+
 void SND_UpdateReverbs(void)
 {
     int i;
