@@ -47,7 +47,7 @@ for case in ['transition-high', 'transition-low', 'transition-ordinary', 'transi
              'process-cubemap-due', 'process-cubemap-future', 'process-cubemap-before',
              'process-cubemap-incoming-due', 'process-cubemap-incoming-future',
              'process-normal-incoming-inactive', 'process-normal-incoming-backward',
-             'process-normal-incoming-restart',
+             'process-normal-incoming-restart', 'process-normal-incoming-restart-returned',
              'process-cubemap-incoming-replace-restart',
              'process-cubemap-incoming-replace-backward']:
     result = subprocess.run([str(exe), case], capture_output=True, text=True,

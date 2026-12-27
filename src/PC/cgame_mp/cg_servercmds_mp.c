@@ -857,6 +857,7 @@ void CG_MapRestart(qboolean savepersist)
     cg->mapRestart = 1;
 
     SND_StopSounds((snd_stopsounds_arg_t)0);
+    CL_DemoSeekMusic("");
     CG_StartAmbient();
 
     cg->latchVictorySound = 0;
@@ -1368,16 +1369,14 @@ void CG_ServerCommand(void)
         return;
     case 'o':
         if (CG_PlaySoundOnFirstClient()) {
-            if (cl_demoSeekStage != DEMO_SEEK_NONE)
-                CL_DemoSeekMusic(CG_Argv(1));
-            else
+            CL_DemoSeekMusic(CG_Argv(1));
+            if (cl_demoSeekStage == DEMO_SEEK_NONE)
                 SND_PlayMusicAlias(CL_PickSoundAlias(CG_Argv(1)), SASYS_CGAME);
         }
         return;
     case 'p':
         if (CG_PlaySoundOnFirstClient()) {
-            if (cl_demoSeekStage != DEMO_SEEK_NONE)
-                CL_DemoSeekMusic("");
+            CL_DemoSeekMusic("");
             SND_StopMusic(atoi(CG_Argv(1)));
         }
         return;

@@ -3,6 +3,7 @@
  * buffer that is written after every frame in which a saved setting changed, as Com_Frame does.
  * Whatever ends the playback, the file has to say what the player chose: also when the game is gone in the middle. */
 #undef NDEBUG
+#include "PC/client_mp/cl_demo_places.c"
 #include "PC/client_mp/cl_demo_seek.c"
 #include <assert.h>
 #include <ctype.h>
@@ -178,6 +179,8 @@ static void recording(void)
 int main(void)
 {
     demoPlace_t *place;
+    char *kept;
+    int length;
 
     Dvar_RegisterBool("r_drawSun", 0, SAVED);
     Dvar_RegisterInt("com_maxfps", 85, 0, 1000, SAVED);
@@ -238,6 +241,25 @@ int main(void)
     CL_DemoRestoreDvars(700);
     frame();
     is("rate", "15000"), is("r_drawSun", "1"), mine();
+    /* Back to a place later on that map: what the recording had set by then, and still none of it in the file. */
+    recording_sets("rate", "20000");
+    recording_sets("r_drawSun", "0");
+    recording_sets("com_maxfps", "99999"); /* refused */
+    kept = malloc(length = CL_DemoDvarsNow(NULL));
+    assert(CL_DemoDvarsNow(kept) == length);
+    recording_sets("rate", "1000");
+    recording_sets("cg_viewsize", "50");
+    CL_DemoRestoreDvars(700);
+    frame();
+    is("rate", "15000"), is("cg_viewsize", "87.5"), mine();
+    CL_DemoSetDvars(kept, kept + length);
+    frame();
+    free(kept);
+    is("rate", "20000"), is("r_drawSun", "0"), is("com_maxfps", "333"), is("cg_viewsize", "87.5"), mine();
+    CL_DemoRestoreDvars(700);
+    frame();
+    is("rate", "15000"), is("r_drawSun", "1"), is("com_maxfps", "333"), mine();
+
     recording_sets("rate", "20000");
     CL_DemoSeekGiveUp(); /* a jump that can't be made; the recording plays on */
     recording_sets("r_drawSun", "0");

@@ -9,6 +9,7 @@ extern void CL_AddDebugLine(const vec_t *, const vec_t *, const vec_t *, qboolea
 #endif
 #include "imports.h"
 #include "headers/PC/cgame_mp/cg_local.h"
+#include "PC/client_mp/cl_demo_seek.h"
 
 extern const dvar_t *cg_weaponCycleDelay;
 extern const dvar_t *loc_warnings;
@@ -38,6 +39,10 @@ extern XAnimParts *XAnimPrecache(const char *name, Alloc_t Alloc);
 extern void XAnimCreate(struct XAnim_s *anims, unsigned int animIndex, const char *name);
 extern XAnimTree *XAnimCreateTree(XAnim *anims, Alloc_t Alloc);
 extern void XAnimClearTreeGoalWeights(XAnimTree *tree, unsigned int animIndex, float blendTime);
+#if COD2_RECONCILED && !defined(DEDICATED)
+extern float XAnimGetTime(const XAnimTree *tree, unsigned int animIndex);
+extern float XAnimGetWeight(const XAnimTree_s *tree, unsigned int animIndex);
+#endif
 extern int XAnimSetGoalWeight(XAnimTree *tree, unsigned int animIndex, float goalWeight, float goalTime, float rate, unsigned int notifyName, unsigned int notifyType, int bRestart);
 extern void XAnimSetTime(XAnimTree *tree, unsigned int animIndex, float time);
 extern Bool XAnimIsLooped(const XAnim *anims, unsigned int animIndex);
@@ -2342,6 +2347,71 @@ static inline __attribute__((always_inline)) void CG_ResetViewWeaponAnimTree(byt
     activeAnim = *(int *)(((char *)psBytes + offsetof(playerState_t, ammoclip[0])) + clip * 4) ? 1 : 2;
     CG_SetWeaponXAnimWeights(tree, weapInfo, activeAnim);
 }
+
+#if COD2_RECONCILED && !defined(DEDICATED)
+/* What the weapons in hand are doing. Which movement one starts depends on the one it had last, and the view can
+ * hang on it, so a place in a recording has it too. */
+void CG_KeepViewWeapons(viewWeapon_t *to)
+{
+    for (int weapon = 1; weapon < VIEW_WEAPONS; ++weapon) {
+        const weaponInfo_t *info = &cg_weaponsArray[weapon];
+        struct XAnimTree_s *tree;
+
+        to[weapon] = (viewWeapon_t){ .last = -1, .playing = 1 }; /* as it is loaded */
+        if (weapon > BG_GetNumWeapons() || !info->viewModelDObj)
+            continue;
+        tree = DObjGetTree(info->viewModelDObj);
+        to[weapon].last = (short)info->iPrevAnim;
+        for (int i = 1; i < 0x15; ++i)
+            if (XAnimGetWeight(tree, i) == 1.0f) {
+                to[weapon].playing = (short)i;
+                to[weapon].time = XAnimGetTime(tree, i);
+            }
+    }
+}
+
+void CG_ReturnToViewWeapons(const viewWeapon_t *from)
+{
+    for (int weapon = 1; weapon < VIEW_WEAPONS && weapon <= BG_GetNumWeapons(); ++weapon) {
+        weaponInfo_t *info = &cg_weaponsArray[weapon];
+        struct XAnimTree_s *tree;
+
+        if (!info->viewModelDObj)
+            continue;
+        tree = DObjGetTree(info->viewModelDObj);
+        XAnimClearTreeGoalWeights(tree, 0, 0);
+        XAnimSetGoalWeight(tree, 0, 1.0f, 0.0f, info->viewModelAnimRates[0], 0, 1, 0);
+        CG_SetWeaponXAnimWeights(tree, info, from[weapon].playing);
+        XAnimSetTime(tree, from[weapon].playing, from[weapon].time);
+        info->iPrevAnim = from[weapon].last;
+    }
+}
+
+/* A snapshot that is only read takes them on as a frame does, without their sounds. */
+void CG_SkipViewWeapons(playerState_t *ps, int msec)
+{
+    const int weapon = BG_GetViewmodelWeaponIndex(ps);
+    weaponInfo_t *info;
+
+    if (ps->pm_type > 5) {
+        for (int i = 1; i <= BG_GetNumWeapons(); ++i) {
+            const int still = ps->ammoclip[BG_ClipForWeapon(i)] ? 1 : 2;
+            info = &cg_weaponsArray[i];
+            if (!info->viewModelDObj)
+                continue;
+            if (XAnimGetWeight(DObjGetTree(info->viewModelDObj), still) != 1.0f ||
+                XAnimGetTime(DObjGetTree(info->viewModelDObj), still) != 0.0f)
+                CG_ResetViewWeaponAnimTree((byte *)ps, i, info);
+        }
+        return;
+    }
+    info = &cg_weaponsArray[weapon];
+    if (weapon <= 0 || !info->viewModelDObj)
+        return;
+    CG_WeaponRunXModelAnims(ps, info);
+    DObjUpdateClientInfo(info->viewModelDObj, (float)msec * 0.001f);
+}
+#endif
 
 static inline __attribute__((always_inline)) void CG_PlayViewWeaponNotetrackSounds(weaponInfo_t *weapInfo)
 {
