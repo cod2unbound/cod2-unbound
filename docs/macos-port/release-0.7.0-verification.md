@@ -12,7 +12,28 @@ made-up player key and local replacements for network services. The
 [package checks](../linux.md#check-the-packages) describe how to run
 the local sessions. A separate launcher check used the public list.
 
-## Candidate after the 0.6.3 merge
+## Launcher follow-up
+
+The figures below belong to the named development revisions. Verify
+each new download against the SHA256SUMS shipped with that build.
+
+On `5fc5f194f` the archive, extracted AppImage and Flatpak checkout
+again passed all 18 same-edition private joins on Ubuntu, Debian and
+Arch. A second packaging run reproduced all four files byte for byte.
+The launcher finished 12 walkthroughs including setup to Servers,
+draft server export, Jump, screenshot zoom and report preview.
+
+Separate public refreshes returned 455 responses each. The filtered
+lists showed 246 Original 1.3 and 66 CoD2x entries. A selected server
+answered in each edition. Both Join actions stopped at the key prompt.
+This did not test authentication or public gameplay.
+
+Those private matches did not cover using the default CoD2x client to
+join a locally hosted Original server from Hosting. Review found that
+the launcher could reject this combination as a server change. Retest
+that path separately from same-edition matches.
+
+## Earlier candidate after the 0.6.3 merge
 
 Revision `eef26a555` produced these four x86-64 packages twice. The
 SHA-256 digests matched on the second packaging run.

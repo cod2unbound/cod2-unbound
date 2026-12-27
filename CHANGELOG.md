@@ -22,6 +22,9 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 - Linux setup can review an existing profile and open Servers when you
   finish. Server selection now follows the visible list. Hosting can export
   a draft configuration before saving it or starting a server.
+- Home can show a recent server without changing saved filters. Joining
+  an Original server from Hosting with CoD2x now checks that the same
+  server is still running after review.
 - The Linux launcher adds more Jump actions, a screenshot viewer with
   zoom and image copying, and a local preview for written problem reports.
 
