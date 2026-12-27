@@ -482,7 +482,8 @@ private struct KillsList: View {
             HStack(spacing: 12) {
                 Text(kill.time).monospacedDigit().foregroundStyle(palette.secondary).fixedSize().frame(width: columns.time, alignment: .leading)
                 name(kill.player).fontWeight(.semibold).frame(width: columns.player, alignment: .leading)
-                Text(weapon(kill)).lineLimit(1).truncationMode(.tail).frame(width: columns.weapon, alignment: .leading)
+                // Without a weapon the words are longer than the column: they go on in a second line of the row.
+                Text(weapon(kill)).lineLimit(kill.weaponMissing ? 2 : 1).truncationMode(.tail).frame(width: columns.weapon, alignment: .leading)
                 name(kill.killed).frame(width: columns.killed, alignment: .leading)
             }
             .accessibilityElement(children: .ignore)

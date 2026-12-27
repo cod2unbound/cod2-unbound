@@ -111,6 +111,7 @@ internal static partial class Program
                 var request = new ClientLaunchRequest(edition, new(), WindowsData, WindowsHome);
                 var plan = WindowsLaunchPlan.Client(request, binary, WorkingDirectory);
                 Equal(null, plan.Start.EnvironmentChanges[WindowsLaunchPlan.ServerJoinVariable]);
+                Equal("0", plan.Start.EnvironmentChanges[WindowsLaunchPlan.SafeModeQuestionVariable]);
                 Equal(false, plan.Start.EngineArguments.Contains("+connect"));
                 var join = WindowsLaunchPlan.Client(request with { Link = LaunchLink.Direct("localhost", "") }, binary, WorkingDirectory);
                 Sequence(new[] { "+connect", "localhost" }, join.Start.EngineArguments.TakeLast(2));

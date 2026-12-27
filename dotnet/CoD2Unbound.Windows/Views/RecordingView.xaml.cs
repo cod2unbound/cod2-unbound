@@ -22,7 +22,8 @@ public sealed partial class RecordingView : UserControl
     private RecordingPage.RoundId? round;
     private RecordingHeader? known;
     private Control? watchedFrom;
-    private bool contrast, canWatch = true, compact, stacked, reasons;
+    private bool contrast, canWatch = true, compact, stacked, reasons, wholeWords;
+    private int numbers = 6;
     private const double RoundsRoom = 170;
 
     public RecordingView()
@@ -150,7 +151,7 @@ public sealed partial class RecordingView : UserControl
     {
         double above = Trail.ActualHeight + Trail.Margin.Bottom + Header.ActualHeight + Header.Margin.Bottom +
             (State.Visibility == Visibility.Visible ? State.ActualHeight + State.Margin.Bottom : 0);
-        double needed = page is null ? 0 : ShowsMap ? above + (420 * TextScale) : above + (stacked ? RoundsRoom * TextScale + 12 : 0) + 230 * TextScale;
+        double needed = page is null ? 0 : ShowsMap ? above + 230 + (150 * TextScale) : above + (stacked ? RoundsRoom * TextScale + 12 : 0) + 230 * TextScale;
         Layout.Height = Math.Max(Room.ActualHeight, needed);
     }
 
@@ -187,9 +188,18 @@ public sealed partial class RecordingView : UserControl
         if (page is null || width <= 0)
             return;
         bool wasCompact = compact;
-        stacked = page.HasRounds && width < 640 * TextScale;
         double rounds = width < 900 ? 250 : 320;
-        compact = width - (page.HasRounds && !stacked ? rounds * TextScale : 0) < 640 * TextScale;
+        double number = 48 * TextScale + 12, names = 110 * TextScale + 60;
+        stacked = page.HasRounds && (width < 640 * TextScale || width - rounds * TextScale < names + 6 * number);
+        double side = width - (page.HasRounds && !stacked ? rounds * TextScale : 0);
+        compact = side < 640 * TextScale;
+        // With very large text the last numbers give way before the names do; the player's own page has them all.
+        int hadNumbers = numbers;
+        numbers = compact ? Math.Clamp((int)((side - names) / number), 1, 6) : 6;
+        // Without a weapon the column says so in full, as long as the names beside it keep some room.
+        bool hadWholeWords = wholeWords;
+        wholeWords = page.Parts.Any(part => part.Kills.Any(kill => kill.WeaponMissing)) &&
+            side - 92 - KillColumns().Where(column => column.IsAbsolute).Sum(column => column.Value) >= MissingWeapon * TextScale + 168 * TextScale;
         // A narrow list has no room for why a round ended; the words beside the open round say it.
         bool hadReasons = reasons;
         reasons = stacked || width >= 900;
@@ -206,9 +216,10 @@ public sealed partial class RecordingView : UserControl
         RightAlign(RoundsHeading, 2);
         ((TextBlock)RoundsHeading.Children[1]).HorizontalAlignment = HorizontalAlignment.Center;
         Headings(KillsHeading, KillColumns(), "Time", "Player", "Weapon", "Killed");
+        FitWeapon(KillsHeading);
         FitHeight();
         // Rows that are drawn already have the old widths.
-        if (wasCompact != compact && Kills.ItemsSource is not null && !FitPlayer())
+        if ((wasCompact != compact || hadNumbers != numbers || hadWholeWords != wholeWords) && Kills.ItemsSource is not null && !FitPlayer())
             FillSide();
         if (hadReasons != reasons && Rounds.ItemsSource is not null)
             FillRounds();
@@ -217,6 +228,10 @@ public sealed partial class RecordingView : UserControl
     private GridLength[] RoundColumns() => [new(1, GridUnitType.Star), new(90 * TextScale), new(56 * TextScale)];
     private GridLength[] KillColumns() => [new((page!.Length.Length > 5 ? 60 : 44) * TextScale), new(1, GridUnitType.Star),
         new(compact ? 1.7 : 1.4, GridUnitType.Star), new(1, GridUnitType.Star), compact ? new(40) : new(112 * TextScale + 36)];
+
+    /// <summary>The width of “Head shot · Weapon not recorded”.</summary>
+    private const double MissingWeapon = 216;
+    private void FitWeapon(Grid grid) => grid.ColumnDefinitions[2].MinWidth = wholeWords ? MissingWeapon * TextScale : 0;
 
     private void Headings(Grid grid, GridLength[] widths, params string[] labels)
     {
@@ -329,7 +344,7 @@ public sealed partial class RecordingView : UserControl
             case RoundRow row: ShowRound(grid, row); break;
             case KillRow row: ShowKill(grid, row, ReferenceEquals(row, sender.SelectedItem)); break;
             case ColumnsRow row:
-                var heads = RecordingPage.Columns(row.Part);
+                var heads = RecordingPage.Columns(row.Part).Take(numbers).ToArray();
                 SetColumns(grid, PlayerColumns(heads.Length));
                 Put(grid, 0, Cell("Player", "RecordingLabel", VerticalAlignment.Bottom));
                 for (int column = 0; column < heads.Length; column++)
@@ -383,6 +398,7 @@ public sealed partial class RecordingView : UserControl
     private void ShowKill(Grid grid, KillRow row, bool chosen)
     {
         SetColumns(grid, KillColumns());
+        FitWeapon(grid);
         var kill = row.Kill;
         var killer = PlayerName(kill.Player);
         killer.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
@@ -397,6 +413,8 @@ public sealed partial class RecordingView : UserControl
             if (!contrast)
                 missing.Foreground = ThemeBrush("tertiary", ActualTheme, false);
             weapon.Inlines.Add(missing);
+            // Too narrow for one line: the words go on in the next.
+            weapon.TextWrapping = TextWrapping.WrapWholeWords;
         }
         Put(grid, 2, weapon);
         Put(grid, 3, PlayerName(kill.Killed));
@@ -418,21 +436,14 @@ public sealed partial class RecordingView : UserControl
 
     private void ShowPlayer(Grid grid, PlayerRow row)
     {
-        var columns = RecordingPage.Columns(row.Part);
+        var columns = RecordingPage.Columns(row.Part).Take(numbers).ToArray();
         SetColumns(grid, PlayerColumns(columns.Length));
         var name = PlayerName(row.Player.Name);
         name.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
-        if (row.Player.MadeRecording)
-        {
-            var made = new Run { Text = "  made this recording", FontWeight = Microsoft.UI.Text.FontWeights.Normal };
-            if (!contrast)
-                made.Foreground = ThemeBrush("tertiary", ActualTheme, false);
-            name.Inlines.Add(made);
-        }
         var who = Columns(12, GridLength.Auto, new(1, GridUnitType.Star));
         if (TeamMark(row.Player.Team) is { } mark)
             Put(who, 0, mark);
-        Put(who, 1, name);
+        Put(who, 1, row.Player.MadeRecording ? WithMaker(name) : name);
         Put(grid, 0, who);
         for (int column = 0; column < columns.Length; column++)
         {
@@ -447,6 +458,35 @@ public sealed partial class RecordingView : UserControl
         if (!contrast)
             opens.Foreground = ThemeBrush("tertiary", ActualTheme, false);
         Put(grid, columns.Length + 1, opens);
+    }
+
+    /// <summary>The words go beside the name when there is room, else a shorter word goes below it, never a cut one.</summary>
+    private Grid WithMaker(TextBlock name)
+    {
+        var words = Cell("made this recording");
+        if (!contrast)
+            words.Foreground = ThemeBrush("tertiary", ActualTheme, false);
+        var both = Columns(8, GridLength.Auto, new(1, GridUnitType.Star));
+        both.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        both.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        both.VerticalAlignment = VerticalAlignment.Center;
+        var endless = new global::Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
+        name.Measure(endless);
+        words.Measure(endless);
+        double whole = Math.Ceiling(name.DesiredSize.Width + words.DesiredSize.Width) + 8;
+        Put(both, 0, name);
+        Put(both, 1, words);
+        both.SizeChanged += (_, args) =>
+        {
+            bool beside = args.NewSize.Width >= whole;
+            words.Text = beside ? "made this recording" : "recorded";
+            words.FontSize = beside ? name.FontSize : 12;
+            Grid.SetColumnSpan(name, beside ? 1 : 2);
+            Grid.SetRow(words, beside ? 0 : 1);
+            Grid.SetColumn(words, beside ? 1 : 0);
+            Grid.SetColumnSpan(words, beside ? 1 : 2);
+        };
+        return both;
     }
 
     private TextBlock Cell(string text, string? style = null, VerticalAlignment vertical = VerticalAlignment.Center,

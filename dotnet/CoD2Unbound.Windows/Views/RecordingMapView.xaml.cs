@@ -114,6 +114,10 @@ public sealed partial class RecordingMapView : UserControl
                     clock.Seek(first);
                 ShowState(failed: false);
                 Redraw(contrast);
+                // Who opened the map and waited gets its keys now; who went elsewhere stays there.
+                UpdateLayout();
+                if (XamlRoot is { } root && ReferenceEquals(FocusManager.GetFocusedElement(root), MapSide))
+                    _ = FocusMap();
             }
             for (int part = 0; part < recording.Parts.Length; part++)
             {
@@ -403,7 +407,7 @@ public sealed partial class RecordingMapView : UserControl
     // What the player does
 
     /// <summary>The map takes the keyboard, once it is there.</summary>
-    internal bool FocusMap() => Ready ? Surface.Focus(FocusState.Programmatic) : Side.Focus(FocusState.Programmatic);
+    internal bool FocusMap() => (Ready ? Surface : (Control)MapSide).Focus(FocusState.Programmatic);
 
     private void OnSized(object sender, SizeChangedEventArgs args)
     {
@@ -411,6 +415,16 @@ public sealed partial class RecordingMapView : UserControl
         narrow = args.NewSize.Width < 900 * scale;
         SidePanel.Width = (narrow ? 236 : 300) * Math.Min(scale, 1.4);
         KeysButton.Visibility = IsVisible(!narrow);
+        // Large text needs a second row, over the map and below it.
+        double room = args.NewSize.Width - SidePanel.Width - 12;
+        bool under = room < 410 * scale + 36;
+        Grid.SetRow(FloorPlate, under ? 1 : 0);
+        Grid.SetColumn(FloorPlate, under ? 0 : 3);
+        Grid.SetColumnSpan(FloorPlate, under ? 4 : 1);
+        bool below = room - 32 < 500 * scale;
+        Grid.SetRow(Actions, below ? 1 : 0);
+        Grid.SetColumn(Actions, below ? 0 : 2);
+        Grid.SetColumnSpan(Actions, below ? 3 : 1);
         if (Ready)
             Tell();
     }

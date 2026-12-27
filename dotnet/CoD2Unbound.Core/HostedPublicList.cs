@@ -6,6 +6,22 @@ namespace CoD2Unbound.Core;
 
 public enum HostedLookupState { Looking, Seen, NotSeen, NoAnswer }
 
+/// <summary>Where an address of a server holds, and what a screen reader calls the buttons that copy it and its code.
+/// HostingPlace in launcher/Hosting.swift says the same.</summary>
+public enum HostedPlace { Internet, Network, ThisComputer }
+
+public static class HostedPlaceNames
+{
+    private static string Name(HostedPlace place) => place switch
+    {
+        HostedPlace.Internet => "the internet",
+        HostedPlace.Network => "your network",
+        _ => "this PC"
+    };
+    public static string CopyCode(this HostedPlace place, string code) => $"Copy the join code for {Name(place)}, {code}";
+    public static string CopyAddress(this HostedPlace place, string address) => $"Copy the address on {Name(place)}, {address}";
+}
+
 /// <summary>
 /// Whether a public server shows up in the public list. It proves that the list reached the server, not that everybody
 /// can, and the words say no more than that. The list also shows which port the router gives the server, which can be

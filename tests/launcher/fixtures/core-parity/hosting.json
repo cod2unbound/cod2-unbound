@@ -3109,6 +3109,12 @@
         "packet" : ""
       }
     ],
+    "copies" : [
+      "Copy the join code for the internet, 7K2F-9QXM",
+      "Copy the address on the internet, 203.0.113.24:28960",
+      "Copy the join code for your network, 7K2F-9QXM",
+      "Copy the address on your network, 203.0.113.24:28960"
+    ],
     "looks" : [
       {
         "address" : "203.0.113.24:28960",
@@ -3445,7 +3451,7 @@
       "status" : null
     }
   ],
-  "swiftRevision" : "7747ecca724b161830ca2df06423aa26d3ee061f",
+  "swiftRevision" : "0d7107a10395e477721f29d4c49508df9fee874a",
   "updateHosting" : [
     {
       "confirmation" : null,
