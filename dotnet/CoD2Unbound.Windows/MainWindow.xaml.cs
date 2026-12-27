@@ -26,7 +26,7 @@ public sealed partial class MainWindow : Window
     private Func<Task>? pendingNavigation;
     private bool dispatchingNavigation;
     private bool loaded;
-    private (double Scale, int Width, int Height) sizedFor;
+    private (double Scale, ulong Screen, int Width, int Height) sizedFor;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer gameWatcher;
     private GameSessionState? lastGame;
     private string? lastMigrationProblem;
@@ -268,16 +268,27 @@ public sealed partial class MainWindow : Window
         double scale = Root.XamlRoot?.RasterizationScale ?? 1;
         if (AppWindow.Presenter is not OverlappedPresenter presenter)
             return;
-        var work = DisplayArea.GetFromWindowId(AppWindow.Id, startup ? DisplayAreaFallback.Primary : DisplayAreaFallback.Nearest).WorkArea;
-        if (!startup && sizedFor == (scale, work.Width, work.Height))
+        var screen = DisplayArea.GetFromWindowId(AppWindow.Id, startup ? DisplayAreaFallback.Primary : DisplayAreaFallback.Nearest);
+        var work = screen.WorkArea;
+        var now = (scale, screen.DisplayId.Value, work.Width, work.Height);
+        if (!startup && sizedFor == now)
             return;
-        sizedFor = (scale, work.Width, work.Height);
+        bool sameScreen = sizedFor.Screen == screen.DisplayId.Value;
+        sizedFor = now;
         presenter.PreferredMinimumWidth = Math.Min(Pixels(MinimumWidth), work.Width);
         presenter.PreferredMinimumHeight = Math.Min(Pixels(MinimumHeight), work.Height);
         if (startup)
         {
             int width = Math.Min(Pixels(1440), work.Width), height = Math.Min(Pixels(900), work.Height);
             AppWindow.MoveAndResize(new RectInt32(work.X + (work.Width - width) / 2, work.Y + (work.Height - height) / 2, width, height));
+        }
+        else if (sameScreen && presenter.State == OverlappedPresenterState.Restored &&
+            (AppWindow.Size.Width > work.Width || AppWindow.Size.Height > work.Height))
+        {
+            // The screen itself became smaller. A window on its way to another screen keeps its size.
+            int width = Math.Min(AppWindow.Size.Width, work.Width), height = Math.Min(AppWindow.Size.Height, work.Height);
+            AppWindow.MoveAndResize(new RectInt32(Math.Clamp(AppWindow.Position.X, work.X, work.X + work.Width - width),
+                Math.Clamp(AppWindow.Position.Y, work.Y, work.Y + work.Height - height), width, height));
         }
 
         int Pixels(int effectivePixels) => (int)Math.Ceiling(effectivePixels * scale);
