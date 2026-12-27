@@ -82,6 +82,12 @@ internal sealed partial class Window
         On(widget,"clicked",(Click)((_,_)=>Queue(click)));
         return widget;
     }
+    nint SearchEntry(string initial,string placeholder,Action<string> change,Func<Task> submit)
+    {
+        searchBox=Entry(initial,placeholder,change);
+        On(searchBox,"activate",(Click)((_,_)=>Queue(submit)));
+        return searchBox;
+    }
     nint Entry(string initial,string placeholder,Action<string> change,bool secret=false)
     {
         nint widget=gtk_entry_new();

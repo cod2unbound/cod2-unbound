@@ -58,10 +58,10 @@ internal sealed partial class Window
             {
                 await PollHosting();
                 var now = dashboard.View(hosted);
-                if (now.Run == view.Run && now.CanJoin && !launcher.Game.Running)
-                    await ServerJoinAsync(now.Address, now.Engine);
+                if (now.Run == view.Run && now.CanJoin && !launcher.Game.Quitting)
+                    await ReviewServerAsync(new(now.Address, null), UsageJoin.List, now.Engine, localRun: now);
                 else Notice("The server changed. Check its status and try again.");
-            }, "primary", view.CanJoin && !launcher.Game.Running),
+            }, "primary", view.CanJoin && !launcher.Game.Quitting),
                 Space(), Button("Edit Settings", async () =>
                 {
                     await SelectHostedAsync(profiles, profiles.Selected);

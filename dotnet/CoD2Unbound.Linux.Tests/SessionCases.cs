@@ -71,6 +71,12 @@ internal static class SessionCases
             Check(!await desktop.OpenNextAsync() && notices.Count == 2 && desktop.Import is null, "Unreadable config");
             Check(await desktop.OpenNextAsync() && desktop.Page == LinuxPage.Library, "Continue after failed import");
             desktop.CloseReview();
+            desktop.Receive(LinuxActivation.Paste("seta sensitivity 3.25\n"));
+            Check(await desktop.OpenNextAsync() && desktop.Page == LinuxPage.Configs &&
+                desktop.Review is LinuxActivation.Pasted && desktop.Import is { IsEmpty: false } &&
+                !desktop.Navigate(LinuxPage.Home), "Paste enters import review without navigating or applying");
+            desktop.CloseReview();
+            Check(desktop.Import is null, "Closing paste review clears the import");
             Check(desktop.Navigate(LinuxPage.Home), "Return to home");
             var library = new LauncherLibrary { Favorites = ["localhost:28960"] };
             Check(desktop.Search("localhost", library, [], [], _ => false).Single().Group == JumpGroup.Servers &&

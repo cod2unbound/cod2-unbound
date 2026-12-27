@@ -14,7 +14,7 @@ internal sealed partial class Window
     nint JumpPanel()
     {
         var studio = OpenStudio();
-        bool settings = launcher.Desktop.Page == LinuxPage.Configs && studio.State.Current != null && installedProfiles == null;
+        bool settings = ShowsLoadout;
         var catalog = configCatalog.Value;
         var model = configModel ??= new(catalog, studio.Dialect == ConfigDialect.Stock ?
             ConfigCatalogMode.Stock : ConfigCatalogMode.Cod2x, System.Globalization.CultureInfo.CurrentCulture);
@@ -77,22 +77,35 @@ internal sealed partial class Window
                 if (ServerAllowed(target.Id)) await ServerJoinAsync(target.Id);
                 break;
             case JumpGroup.Loadouts:
+                installedProfiles = null;
                 OpenStudio().Focus(target.Id);
                 configTab = configOffset = 0;
                 configModel = null;
                 Navigate(LinuxPage.Configs);
                 break;
             case JumpGroup.Settings:
-                if (target.Id == "About") aboutSection = AboutSection.Overview;
                 await SettingsPaneAsync(LinuxSettingsSession.Panes.IndexOf(target.Id));
+                if (target.Id == "About")
+                {
+                    aboutSection = target.Title switch
+                    {
+                        "Acknowledgements" => AboutSection.Credits,
+                        "Help" => AboutSection.Help,
+                        _ => AboutSection.Overview
+                    };
+                    settingsReportOpen = target.Title == "Review Problem Report…";
+                    if (aboutSection == AboutSection.Credits) await SelectCredit(0);
+                }
                 Navigate(LinuxPage.Settings);
                 break;
             case JumpGroup.Bindings:
+                installedProfiles = null;
                 await ReadBindingsAsync(OpenStudio().Dialect);
                 bindingQuery = bindingSearch = target.Id;
                 bindingVisual = advancedOpen = false;
                 configOffset = 0;
                 configTab = 4;
+                focusSearch = true;
                 Navigate(LinuxPage.Configs);
                 break;
             case JumpGroup.ConfigSettings:
@@ -100,6 +113,7 @@ internal sealed partial class Window
                 configOffset = 0;
                 configQuery = configSearch = target.Id;
                 expertFilter = ConfigExpertFilter.Group;
+                focusSearch = true;
                 Navigate(LinuxPage.Configs);
                 break;
             case JumpGroup.Actions:
@@ -107,5 +121,63 @@ internal sealed partial class Window
                 if (Enabled(command)) await Execute(command);
                 break;
         }
+    }
+
+    bool ShowsLoadout => launcher.Desktop.Page == LinuxPage.Configs && configStudio?.State.Current is not null &&
+        configTab != DirectoryTab && installedProfiles is null && failedSetting is null;
+
+    async Task FindInLoadoutAsync()
+    {
+        if (!ShowsLoadout) return;
+        if (configTab == 4)
+        {
+            if (!await LeaveAdvancedBindsAsync()) return;
+            advancedOpen = bindingVisual = false;
+            await ReadBindingsAsync(OpenStudio().Dialect);
+        }
+        else configTab = 1;
+        configOffset = 0;
+        focusSearch = true;
+    }
+
+    async Task OpenLoadoutToolAsync(ShellCommand action)
+    {
+        if (!await LeaveAdvancedBindsAsync()) return;
+        var studio = OpenStudio();
+        if (studio.State.Current is null) { Notice("Choose a loadout first."); return; }
+        installedProfiles = null;
+        configOffset = 0;
+        if (action == ShellCommand.History)
+        {
+            await ReadBindingsAsync(studio.Dialect);
+            configTab = 2;
+        }
+        else
+        {
+            checkupMatchId = null;
+            await ReadCheckupAsync(studio);
+            configTab = 5;
+        }
+        Navigate(LinuxPage.Configs);
+    }
+
+    async Task ClearRecentAsync()
+    {
+        if (!await AskAsync("Clear recent servers?", "This removes the recent list and dates played. Favorites stay saved.", "Clear Recent"))
+            return;
+        await launcher.Servers.ClearRecentAsync();
+        if (launcher.Servers.Scope == ServerScope.Recent) ServerScopeChanged(ServerScope.Recent);
+    }
+
+    [DllImport("libgtk-3.so.0")] static extern nint gtk_clipboard_wait_for_text(nint clipboard);
+
+    // Called only for an explicit Paste Config. GTK owns the clipboard, but
+    // the returned text must be released even if reading fails.
+    void PasteConfig()
+    {
+        nint clipboard = gtk_clipboard_get(gdk_atom_intern("CLIPBOARD", 0));
+        nint text = clipboard == 0 ? 0 : gtk_clipboard_wait_for_text(clipboard);
+        try { launcher.Desktop.Receive(LinuxActivation.Paste(Marshal.PtrToStringUTF8(text))); }
+        finally { if (text != 0) g_free(text); }
     }
 }

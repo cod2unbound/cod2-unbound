@@ -77,19 +77,23 @@ internal sealed class LinuxDesktop(LinuxLauncherSession app)
                 case LinuxActivation.Setup:
                     page = LinuxPage.Configs;
                     break;
-                case LinuxActivation.Config config:
+                case LinuxActivation.Config or LinuxActivation.Pasted:
                     var edition = app.Settings.Engine == GameEdition.Original ? ConfigDialect.Stock : ConfigDialect.Cod2x;
-                    string name = Path.GetFileNameWithoutExtension(config.Path);
                     try
                     {
-                        Import = await LinuxConfigImportFiles.ReviewAsync(
-                            new ConfigImportInput.File(new Uri(config.Path)), edition, name, token);
+                        if (item is LinuxActivation.Config config)
+                            Import = await LinuxConfigImportFiles.ReviewAsync(new ConfigImportInput.File(new Uri(config.Path)),
+                                edition, Path.GetFileNameWithoutExtension(config.Path), token);
+                        else
+                            Import = await LinuxConfigImportFiles.ReviewAsync(((LinuxActivation.Pasted)item).Input,
+                                edition, "Pasted config", token);
                     }
                     catch (Exception error) when (error is IOException or UnauthorizedAccessException or
                         ConfigImportException or ConfigImportSessionException or ArgumentException or FormatException)
                     {
                         pending.Dequeue();
-                        Notice?.Invoke("Couldn’t open this config. Choose a readable local .cfg file.");
+                        Notice?.Invoke(item is LinuxActivation.Pasted ? "Couldn’t review the pasted config. Paste plain config text." :
+                            "Couldn’t open this config. Choose a readable local .cfg file.");
                         return false;
                     }
                     page = LinuxPage.Configs;
@@ -167,21 +171,14 @@ internal sealed class LinuxDesktop(LinuxLauncherSession app)
             foreach (var server in library.Cache.Where(item => Valid(item.Address))
                 .Concat(library.Favorites.Concat(library.Recent).Where(Valid)
                 .Select(address => ServerBrowser.SavedServer(library, address))).DistinctBy(server => server.Address))
-                yield return JumpIndex.Server(server);
+                yield return LinuxJump.Server(server);
             foreach (var profile in profiles)
-                yield return JumpIndex.Loadout(profile);
+                yield return JumpIndex.Loadout(profile) with { SearchName = "loadout" };
             foreach (var entry in settingsAndBindings)
                 if (entry.Enabled) yield return entry;
             foreach (var item in Actions()) yield return item;
         }
 
-        IEnumerable<JumpTarget> Actions()
-        {
-            foreach (var item in LauncherShortcuts.All)
-                if (item.Command != ShellCommand.Jump && enabled(item.Command))
-                    yield return new(JumpGroup.Actions, item.Command.ToString(), item.Title, Keys: item.Keys);
-            foreach (var item in JumpIndex.GameActions(app.Game.State.Running, app.Game.State.Quitting))
-                if (item.Enabled && enabled(Enum.Parse<ShellCommand>(item.Id))) yield return item;
-        }
+        IEnumerable<JumpTarget> Actions() => LinuxJump.Actions(enabled, app.Game.State.Running, app.Game.State.Quitting);
     }
 }

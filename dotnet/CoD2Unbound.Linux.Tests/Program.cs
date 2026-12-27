@@ -47,6 +47,7 @@ await SessionCases.RunAsync();
 await LibraryCases.RunAsync();
 await InstanceCases.RunAsync();
 await ServerBrowserCases.RunAsync();
+ServerSelectionCases.Run();
 await ReportCases.RunAsync();
 UpdateCases.Run();
 ConnectionReviewCases.Run();

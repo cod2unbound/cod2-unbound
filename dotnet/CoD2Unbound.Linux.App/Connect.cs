@@ -12,10 +12,6 @@ internal sealed partial class Window
         ReviewServerAsync(new(address, null),
             launcher.Servers.Scope == ServerScope.Favorites ? UsageJoin.Favorite : UsageJoin.List, requested);
 
-    // Retain only the resolved address for a code across GTK rebuilds. In
-    // particular, never keep the raw entry or a pasted link in this field.
-    private string? serverCodeAddress;
-
     private static string ConnectWords((string Line, string? Meaning) words) =>
         words.Meaning is null ? words.Line : $"{words.Line} {words.Meaning}";
 
@@ -27,7 +23,7 @@ internal sealed partial class Window
     private Task JoinAsync(ServerLink link) => ReviewServerAsync(link.Target, UsageJoin.Link, link.Edition);
 
     private async Task ReviewServerAsync(ServerAddress target, UsageJoin source, GameEdition? requested,
-        bool fromCode = false)
+        bool fromCode = false, LinuxHostedView? localRun = null)
     {
         if (!ServerAllowed(target.Address))
         {
@@ -86,6 +82,18 @@ internal sealed partial class Window
             var ready = context.Running is null ? launcher.CheckServer(edition) : null;
             if (!ConfirmServerJoin(review, edition, ready, target.Password is not null || saved is not null ||
                 server?.PasswordRequired == true, fromCode)) return;
+            if (localRun is not null)
+            {
+                // A server can stop or restart while the player reviews the connection.
+                await PollHosting();
+                var latest = dashboard.View(hosted);
+                if (!latest.CanJoin || latest.Run != localRun.Run || latest.Address != localRun.Address ||
+                    latest.Engine != edition)
+                {
+                    Notice("The server changed. Check its status and try again.");
+                    return;
+                }
+            }
             try { Notice(await launcher.JoinAsync(review, ready) ?? "Connecting…"); }
             catch (Exception error) when (GameStartFailure(error))
             {
@@ -211,7 +219,14 @@ internal sealed partial class Window
                     if (details) body.AddRange(words.Exact.Select(line => Text(line, "muted")));
                 }
             }
-            int action = ServerQuestion("Connect to Address", Scroll(Card([.. body])), "Join", options: options);
+            string join = ready switch
+            {
+                { State.Report: { Status: ConfigReadyStatus.NeedsChanges, Fits: false }, Overrides.IsEmpty: true } => "Join Anyway",
+                { ProfileId: not null, Overrides.IsEmpty: true, ChosenProfile: { } chosen } =>
+                    $"Join with {ServerShort(chosen.DisplayName, 30)}",
+                _ => "Join"
+            };
+            int action = ServerQuestion("Connect to Address", Scroll(Card([.. body])), join, options: options);
             if (action == -3) return true;
             if (ready is null || action < 1) return false;
             switch (action)

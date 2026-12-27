@@ -99,38 +99,50 @@ internal sealed partial class Window
         }
     }
 
-    nint HostingExport(HostedServer saved)
+    nint HostingExport(HostedServer source)
     {
         var body = new List<nint>
         {
             Text("Export for another computer", "heading"),
-            Text($"Use the saved settings for {QuakeColors.Plain(saved.Name)} to create a folder with {HostingConfig.ConfigName}, Linux and Windows start commands and a readme. Game files, maps and mods stay here."),
+            Text(hostingDraft
+                ? "Use the settings in this form. This won’t save a profile or start a server."
+                : $"Use the saved settings for {QuakeColors.Plain(source.Name)}."),
+            Text($"The folder includes {HostingConfig.ConfigName}, Linux and Windows start commands and a readme. Game files, maps and mods stay here."),
             Text("Leave passwords out to put CHANGE_ME in their place.", "muted")
         };
-        if (saved.Rules == HostedRules.Zpam)
+        if (source.Rules == HostedRules.Zpam)
             body.Add(Toggle("Include zPAM match settings", hostingMatchExport, value =>
             {
                 hostingMatchExport = value;
                 return Task.CompletedTask;
             }));
-        body.Add(Row(Button("Export Without Passwords…", () => ExportHostedAsync(saved, false), "primary"),
-            Button("Include Passwords…", () => ExportHostedAsync(saved, true))));
+        body.Add(Row(Button("Export Without Passwords…", () => ExportHostedAsync(source, false), "primary"),
+            Button("Include Passwords…", () => ExportHostedAsync(source, true))));
         return Card([.. body]);
     }
 
-    async Task ExportHostedAsync(HostedServer saved, bool passwords)
+    async Task ExportHostedAsync(HostedServer source, bool passwords)
     {
+        // A new server can be exported without saving. Text entries may have
+        // changed since the panel opened, including the separately edited port.
+        if (hostingDraft)
+        {
+            if (ReadHostingForm() is not { } draft) return;
+            source = draft;
+        }
         if (passwords && !await AskAsync("Include passwords?", "The exported configuration will contain the server passwords in plain text. Anyone with the file can read them.", "Include Passwords")) return;
         if (await dialogs.PickFolderAsync("Choose where to export the server") is not { } parent) return;
+        hostingExportFailed = true;
+        hostingExportPath = null;
         await using var lease = await HostingLeaseAsync();
         await ReadHostedContentAsync();
         if (hostingContentFailed) return;
         var service = launcher.Hosting;
-        string? version = saved.Rules == HostedRules.Zpam && hostingMatchExport
-            ? service.Files.InstalledVersion(saved.ZpamLine) : null;
+        string? version = source.Rules == HostedRules.Zpam && hostingMatchExport
+            ? service.Files.InstalledVersion(source.ZpamLine) : null;
         var template = await service.Files.ReadTemplateAsync(version, default);
-        hostingExportPath = await service.Session.ExportAsync(saved, parent, template, null,
+        hostingExportPath = await service.Session.ExportAsync(source, parent, template, null,
             passwords, hostingMatchExport, content: hostingContent);
-        hostingExport = false;
+        hostingExportFailed = hostingExport = false;
     }
 }

@@ -14,7 +14,7 @@ internal sealed partial class Window
     [DllImport("libgtk-3.so.0")] static extern void gtk_widget_grab_focus(nint widget);
     readonly HashSet<nint> inputs=[];
     readonly HashSet<ushort> pressed=[];
-    bool showHelp,jumpOpen,fullscreen,minimized,playing;
+    bool showHelp,jumpOpen,hostedMenu,fullscreen,minimized,playing;
     string jumpText="";
     nint searchBox,jumpBox;
     LinuxPage? lastPage;
@@ -40,7 +40,7 @@ internal sealed partial class Window
         }
         if(symbol=="Escape"&&(jumpOpen||showHelp))
         {
-            showHelp=jumpOpen=false;Invalidate();return 1;
+            showHelp=jumpOpen=hostedMenu=false;Invalidate();return 1;
         }
         if(jumpOpen && gtk_window_get_focus(win)==jumpBox && symbol is "Down" or "Up")
         {
@@ -54,11 +54,11 @@ internal sealed partial class Window
         if(!jumpOpen && !showHelp && !PlayerOpen && launcher.Desktop.Page==LinuxPage.Library &&
             !inputs.Contains(gtk_window_get_focus(win)) && (RecordingMapKey(symbol,state,ev) || LibraryKey(symbol,state))) return 1;
         var command=LinuxShortcuts.Resolve(symbol,(state&4)!=0,(state&1)!=0,(state&8)!=0,
-            inputs.Contains(gtk_window_get_focus(win)),false,Enabled);
+            inputs.Contains(gtk_window_get_focus(win)),hostedMenu,Enabled);
         if(!command.HasValue)return 0;
         if(gdk_event_get_keycode(ev,out ushort code)==0||pressed.Add(code))
         {
-            if(command==ShellCommand.Find)gtk_widget_grab_focus(searchBox);
+            if(command==ShellCommand.Find && searchBox!=0)gtk_widget_grab_focus(searchBox);
             else Queue(()=>Execute(command.Value));
         }
         return 1;
@@ -74,10 +74,21 @@ internal sealed partial class Window
             ShellCommand.RejoinLastServer=>!launcher.Game.Running && launcher.Servers.Library.Recent.FirstOrDefault() is {} last && ServerAllowed(last),
             ShellCommand.ToggleSidebar or ShellCommand.Jump or ShellCommand.ShortcutHelp or ShellCommand.FullScreen or
             ShellCommand.Close or ShellCommand.Connect or ShellCommand.Help=>true,
-            ShellCommand.RefreshServers or ShellCommand.FilterServers=>browsing,
-            ShellCommand.Favorite or ShellCommand.CopyAddress=>browsing&&serverSelection!=null,
-            ShellCommand.Find=>searchBox!=0&&!jumpOpen&&!showHelp,
-            ShellCommand.Import=>!launcher.Game.Running,
+            ShellCommand.RefreshServers=>browsing||launcher.Desktop.Page!=LinuxPage.Servers,
+            ShellCommand.FilterServers=>browsing,
+            ShellCommand.Favorite or ShellCommand.CopyAddress=>browsing&&VisibleSelection!=null,
+            ShellCommand.JoinSelectedServer=>browsing&&VisibleSelection is {} target&&ServerAllowed(target)&&
+                serverPolling==null&&!launcher.Servers.Refreshing,
+            ShellCommand.Find=>(searchBox!=0||ShowsLoadout)&&!jumpOpen&&!showHelp,
+            ShellCommand.Import or ShellCommand.Paste=>!launcher.Game.Running && failedSetting==null,
+            ShellCommand.Checkup or ShellCommand.History=>configStudio?.State.Current!=null && failedSetting==null,
+            ShellCommand.GameDataFolder=>app.Setup.DataPath.Length!=0,
+            ShellCommand.MyFilesFolder or ShellCommand.LogsFolder or ShellCommand.CheckUpdates or
+                ShellCommand.ReleaseNotes or ShellCommand.ReportProblem=>true,
+            ShellCommand.ClearRecent=>!launcher.Servers.Library.Recent.IsEmpty,
+            ShellCommand.ContextMenu or ShellCommand.ExportHostedServer or ShellCommand.RevealHostedServer or
+                ShellCommand.DeleteHostedServer or ShellCommand.RevealHostedExport or ShellCommand.RetryHostedExport
+                =>CanRunHostedAction(action),
             ShellCommand.CloseGame=>launcher.Game.Running&&!launcher.Game.Quitting,
             _=>false
         };
@@ -86,15 +97,34 @@ internal sealed partial class Window
     {
         showHelp=action==ShellCommand.ShortcutHelp&&!showHelp;
         jumpOpen=action==ShellCommand.Jump&&!jumpOpen;
+        hostedMenu=action==ShellCommand.ContextMenu;
         jumpText="";
         jump.Update([]);
         if(LinuxShortcuts.Page(action) is {} next){Navigate(next);return;}
         switch(action)
         {
             case ShellCommand.Help:
-                aboutSection=AboutSection.Help;
-                await HomeSettings(6);
+            case ShellCommand.ReleaseNotes:
+            case ShellCommand.ReportProblem:
+                await SettingsPaneAsync(6);
+                aboutSection=action switch
+                {
+                    ShellCommand.Help=>AboutSection.Help,
+                    ShellCommand.ReleaseNotes=>AboutSection.Notes,
+                    _=>AboutSection.Overview
+                };
+                settingsReportOpen=action==ShellCommand.ReportProblem;
+                if (action==ShellCommand.ReleaseNotes) releaseVersion=null;
+                Navigate(LinuxPage.Settings);
                 break;
+            case ShellCommand.CheckUpdates:
+                await SettingsPaneAsync(4);
+                Navigate(LinuxPage.Settings);
+                break;
+            case ShellCommand.GameDataFolder:await dialogs.ShowFolderAsync(app.Setup.DataPath);break;
+            case ShellCommand.MyFilesFolder:await dialogs.ShowFolderAsync(app.Home);break;
+            case ShellCommand.LogsFolder:await dialogs.ShowFolderAsync(Path.Join(app.Folders.State.Root,"logs"));break;
+            case ShellCommand.ClearRecent:await ClearRecentAsync();break;
             case ShellCommand.Launch:await LaunchAsync();break;
             case ShellCommand.RejoinLastServer:await ServerJoinAsync(launcher.Servers.Library.Recent.First());break;
             case ShellCommand.CloseGame:if(launcher.Game.Running)await LaunchAsync();break;
@@ -106,22 +136,42 @@ internal sealed partial class Window
             case ShellCommand.Connect:ServerScopeChanged(ServerScope.All);serverConnect=true;Navigate(LinuxPage.Servers);break;
             case ShellCommand.FilterServers:serverFilters=!serverFilters;break;
             case ShellCommand.RefreshServers:
+                if(launcher.Desktop.Page!=LinuxPage.Servers)
+                {
+                    if(!await LeaveAdvancedBindsAsync())return;
+                    if(launcher.Servers.Scope==ServerScope.Hosting)ServerScopeChanged(ServerScope.All);
+                    Navigate(LinuxPage.Servers);
+                }
                 if(serverPolling!=null || launcher.Servers.Refreshing) ServerStopRefresh();
                 else ServerBeginRefresh();
                 break;
-            case ShellCommand.CopyAddress:if(serverSelection is {} address)await ServerCopyAsync(address);break;
-            case ShellCommand.Favorite:if(serverSelection is {} selected)await launcher.Servers.ToggleFavoriteAsync(selected);break;
+            case ShellCommand.JoinSelectedServer:if(VisibleSelection is {} rowAddress)await ServerJoinAsync(rowAddress);break;
+            case ShellCommand.CopyAddress:if(VisibleSelection is {} address)await ServerCopyAsync(address);break;
+            case ShellCommand.Favorite:if(VisibleSelection is {} selected)await launcher.Servers.ToggleFavoriteAsync(selected);break;
             case ShellCommand.Import:
                 if(await dialogs.OpenFileAsync("Import a config",[".cfg"]) is {} path)
                     launcher.Desktop.Receive(LinuxActivation.Parse([path]));
                 break;
-            case ShellCommand.Find:focusSearch=true;break;
+            case ShellCommand.Paste:PasteConfig();break;
+            case ShellCommand.Find:await FindInLoadoutAsync();break;
+            case ShellCommand.Checkup:
+            case ShellCommand.History:await OpenLoadoutToolAsync(action);break;
+            case ShellCommand.ExportHostedServer:
+            case ShellCommand.RevealHostedServer:
+            case ShellCommand.DeleteHostedServer:
+            case ShellCommand.RevealHostedExport:
+            case ShellCommand.RetryHostedExport:await RunHostedActionAsync(action);break;
         }
     }
     bool focusSearch;
     nint Panel(Func<nint> body)
     {
-        if(PlayerOpen||launcher.Desktop.Review!=null)jumpOpen=showHelp=false;
+        if(PlayerOpen||launcher.Desktop.Review!=null)jumpOpen=showHelp=hostedMenu=false;
+        if(hostedMenu)
+        {
+            if(CanRunHostedAction(ShellCommand.ContextMenu))return HostedActionsMenu();
+            hostedMenu=false;
+        }
         if(showHelp)
         {
             List<nint> keys=[Row(Text("Keyboard shortcuts","heading"),Space(),Button("Done",()=>Execute(ShellCommand.ShortcutHelp)))];

@@ -44,8 +44,9 @@ internal sealed partial class Window
             return Stack([.. body]);
         }
 
-        body.Add(Row(Entry(bindingQuery, "Find an action or key", value => bindingQuery = value),
-            Button("Search", () => { bindingSearch = bindingQuery; configOffset = 0; return Task.CompletedTask; }),
+        Task Search() { bindingSearch = bindingQuery; configOffset = 0; return Task.CompletedTask; }
+        body.Add(Row(SearchEntry(bindingQuery, "Find an action or key", value => bindingQuery = value, Search),
+            Button("Search", Search),
             Button("Clear", () => { bindingSearch = bindingQuery = ""; configOffset = 0; return Task.CompletedTask; }, "quiet")));
         foreach (var item in editor.Shared.Where(item => !item.Advanced))
         {

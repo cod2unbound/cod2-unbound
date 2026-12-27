@@ -105,22 +105,32 @@ internal sealed partial class Window
     {
         var content = HostingPresentation;
         var rotation = hosted.Maps;
-        var available = HostingCatalog.Maps.Concat(content.CustomMaps.Select(m => m.Map))
-            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var files = content.CustomMaps.ToDictionary(item => item.Map, item => item.File, StringComparer.OrdinalIgnoreCase);
+        var available = HostingCatalog.Maps.Concat(files.Keys).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        string MapChoice(string map)
+        {
+            string? origin = files.GetValueOrDefault(map) ?? MapCatalog.Region(map);
+            return ServerShort(content.MapTitle(map), 24) + (origin is null ? "" : " · " + ServerShort(origin, 22));
+        }
         var choices = available.Except(rotation, StringComparer.OrdinalIgnoreCase).ToArray();
         int selected = Math.Max(0, Array.IndexOf(choices, hostingMap));
         var settings = new List<nint> { Text("Maps, in order", "heading") };
         if (choices.Length != 0)
-            settings.Add(Row(Select([.. choices.Select(map => ServerShort(content.MapTitle(map), 38))], selected,
+        {
+            settings.Add(Row(Select([.. choices.Select(MapChoice)], selected,
                 i => { hostingMap = choices[i]; return Task.CompletedTask; }),
                 Button("Add Map", () => ChangeHosted(hosted with { Maps = rotation.Add(choices[selected]) }))));
+            if (files.TryGetValue(choices[selected], out var source))
+                settings.Add(Text($"From this server’s custom files · {source}", "muted"));
+        }
         for (int i = 0; i < rotation.Length; i++)
         {
             int at = i;
             string map = rotation[at];
-            bool known = available.Contains(HostingCatalog.StockMap(map), StringComparer.OrdinalIgnoreCase);
+            bool known = available.Contains(map) || available.Contains(HostingCatalog.StockMap(map.ToLowerInvariant()));
+            string origin = files.TryGetValue(map, out var file) ? $" · Custom · {file}" : known ? "" : " · unavailable";
             Task Move(int to) => ChangeHosted(hosted with { Maps = rotation.RemoveAt(at).Insert(to, map) });
-            settings.Add(Row(Text($"{at + 1}.  {content.MapTitle(map)}{(known ? "" : " · unavailable")}",
+            settings.Add(Row(Text($"{at + 1}.  {content.MapTitle(map)}{origin}",
                     known ? "body" : "warning"), Space(),
                 Button("Move Up", () => Move(at - 1), "quiet", at > 0),
                 Button("Move Down", () => Move(at + 1), "quiet", at + 1 < rotation.Length),

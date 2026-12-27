@@ -12,11 +12,22 @@ internal abstract record LinuxActivation
     internal sealed record Connect(ServerLink Link) : LinuxActivation;
     internal sealed record Setup(string Id) : LinuxActivation;
     internal sealed record Config(string Path) : LinuxActivation;
+    internal sealed record Pasted(ConfigImportInput.Paste Input) : LinuxActivation;
     internal sealed record Demo(string Path) : LinuxActivation;
     internal sealed record Invalid(string Message) : LinuxActivation;
 
     // Neither a private path nor a link containing a password belongs in diagnostics.
     public sealed override string ToString() => GetType().Name;
+
+    // Text comes only from the user's Paste Config action, never command-line arguments.
+    internal static LinuxActivation Paste(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return new Invalid("The clipboard has no config text to review.");
+        if (text.Length > new ConfigImportLimits().MaximumFileBytes)
+            return new Invalid("The pasted config exceeds the game’s 65,535-byte limit.");
+        try { return new Pasted(new([.. ConfigDocument.Encode(text)])); }
+        catch (ConfigEditException) { return new Invalid("The game can’t read some characters in the pasted config."); }
+    }
 
     // A desktop entry passes one %u as one argv element. Never split the input,
     // interpret it as a command, or accept a prefix and discard extra arguments.

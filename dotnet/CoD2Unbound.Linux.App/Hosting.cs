@@ -11,7 +11,7 @@ internal sealed partial class Window
     HostedContent hostingContent = HostedContent.None;
     string hostingPort = "";
     bool hostingDraft, hostingDirty, hostingLoadFailed, hostingContentFailed, hostingEditing, hostingRotation;
-    bool hostingFilesOpen, hostingExport, hostingMatchExport;
+    bool hostingFilesOpen, hostingExport, hostingMatchExport, hostingExportFailed;
     string? hostingExportPath;
 
     string HostingFolder => Path.Join(launcher.Hosting.Root, "servers", hosted.Id);
@@ -42,7 +42,7 @@ internal sealed partial class Window
         if (selected is not null) profiles.Select(selected.Id);
         hostingPort = hosted.Port.ToString(CultureInfo.InvariantCulture);
         hostingDraft = selected is null;
-        hostingDirty = hostingEditing = hostingRotation = hostingFilesOpen = hostingExport = false;
+        hostingDirty = hostingEditing = hostingRotation = hostingFilesOpen = hostingExport = hostingExportFailed = false;
         hostingMatchExport = true;
         hostingExportPath = null;
         hostingMap = null;
@@ -72,6 +72,7 @@ internal sealed partial class Window
     {
         hosted = edited;
         hostingDirty = true;
+        hostingExportFailed = false;
         hostingExportPath = null;
     }
 
@@ -84,34 +85,39 @@ internal sealed partial class Window
     ValueTask<FileStream> HostingLeaseAsync() =>
         LinuxGameSession.OpenLeaseAsync(launcher.Hosting.Root, ".hosting-start.lock", default);
 
-    async Task<bool> SaveHostedAsync(LinuxHostingProfiles profiles, bool start)
+    HostedServer? ReadHostingForm()
     {
         if (!int.TryParse(hostingPort, NumberStyles.None, CultureInfo.InvariantCulture, out int port) ||
             port is < 1025 or > 65535)
         {
             Notice("Choose a UDP port from 1025 to 65535.");
-            return false;
+            return null;
         }
         if (HostingConfig.Safe(hosted.Name, 64).Length == 0)
         {
             Notice("Enter a server name.");
-            return false;
+            return null;
         }
         if (HostingConfig.Password(hosted.JoinPassword) != hosted.JoinPassword ||
             HostingConfig.Password(hosted.AdminPassword) != hosted.AdminPassword)
         {
             Notice("Use up to 32 password characters with no spaces, quotes or semicolons.");
-            return false;
+            return null;
         }
+        return hosted with { Port = port };
+    }
+
+    async Task<bool> SaveHostedAsync(LinuxHostingProfiles profiles, bool start)
+    {
+        if (ReadHostingForm() is not { } server) return false;
         var service = launcher.Hosting;
-        var server = hosted with { Port = port };
         if (start && service.LoopbackOnly && server.Reach == HostedReach.Listed)
         {
             Notice("A public server can’t start in local-only mode.");
             return false;
         }
         if (start && server.Reach == HostedReach.Listed &&
-            !await AskAsync("Start a public server?", $"This server will announce itself on the public server list. Players can connect if your network allows UDP port {port}.", "Start Server"))
+            !await AskAsync("Start a public server?", $"This server will announce itself on the public server list. Players can connect if your network allows UDP port {server.Port}.", "Start Server"))
             return false;
 
         await using var lease = await HostingLeaseAsync();
@@ -228,30 +234,25 @@ internal sealed partial class Window
                 await SelectHostedAsync(profiles, profiles.Selected);
             }, "quiet")
         };
+        actions.Add(Button(hostingDraft ? "Write a server.cfg…" : "Export Server…", () =>
+        {
+            hostingExport = !hostingExport;
+            hostingMatchExport = true;
+            return Task.CompletedTask;
+        }, hostingExport ? "selected" : "quiet", !hostingContentFailed));
         if (!hostingDraft)
         {
-            actions.Add(Button("Export Server…", () =>
-            {
-                hostingExport = !hostingExport;
-                hostingMatchExport = true;
-                return Task.CompletedTask;
-            }, hostingExport ? "selected" : "quiet", !hostingContentFailed));
             actions.Add(Button("Server Folder", () => ShowHostedFolderAsync(HostingFolder), "quiet"));
             actions.Add(Button("Logs", () => ShowHostedFolderAsync(Path.Join(HostingFolder, "logs")), "quiet"));
             if (!HostingActive(view))
             {
                 actions.Add(Space());
-                actions.Add(Button("Delete Server", async () =>
-                {
-                    if (!await AskAsync("Delete server?", "The saved profile and any edits will be removed. Its files and logs will stay on this computer.", "Delete Server")) return;
-                    await using var lease = await HostingLeaseAsync();
-                    await profiles.DeleteAsync(hosted.Id);
-                    await SelectHostedAsync(profiles, profiles.Selected);
-                }, "danger"));
+                actions.Add(Button("Delete Server", () => RunHostedActionAsync(ShellCommand.DeleteHostedServer), "danger"));
             }
         }
         body.Add(Row([.. actions]));
-        if (hostingExport && profiles.Selected is { } saved) body.Add(HostingExport(saved));
+        if (hostingExport && (hostingDraft ? hosted : profiles.Selected) is { } source)
+            body.Add(HostingExport(source));
         if (hostingExportPath is { } path)
             body.Add(Row(Text("Exported " + Path.GetFileName(path), "success"), Space(),
                 Button("Show Export", () => dialogs.ShowFolderAsync(path))));
@@ -262,5 +263,61 @@ internal sealed partial class Window
     {
         if (LinuxGameFiles.IsDirectory(folder)) await dialogs.ShowFolderAsync(folder);
         else Notice("This folder is created when the server starts.");
+    }
+
+    bool CanRunHostedAction(ShellCommand command)
+    {
+        if (launcher.Desktop.Page != LinuxPage.Servers || launcher.Servers.Scope != ServerScope.Hosting ||
+            hostingProfiles is null || !hostingDraft && hostingProfiles.Selected?.Id != hosted.Id) return false;
+        return command switch
+        {
+            ShellCommand.ContextMenu => true,
+            ShellCommand.RevealHostedServer => !hostingDraft,
+            ShellCommand.DeleteHostedServer => !hostingDraft && !HostingActive(dashboard.View(hosted)),
+            ShellCommand.RevealHostedExport => hostingExportPath is not null,
+            ShellCommand.ExportHostedServer => !hostingContentFailed,
+            ShellCommand.RetryHostedExport => hostingExportFailed && !hostingContentFailed,
+            _ => false
+        };
+    }
+
+    nint HostedActionsMenu()
+    {
+        List<nint> options = [Row(Text(QuakeColors.Plain(hosted.Name), "heading"), Space(),
+            Button("Cancel", () => { hostedMenu = false; return Task.CompletedTask; }))];
+        foreach (var target in LinuxJump.HostingActions(CanRunHostedAction))
+        {
+            var command = Enum.Parse<ShellCommand>(target.Id);
+            options.Add(Row(Button(target.Title, () => Execute(command)), Space(), Text(target.Keys, "code")));
+        }
+        return Card([.. options]);
+    }
+
+    async Task RunHostedActionAsync(ShellCommand action)
+    {
+        if (!CanRunHostedAction(action) || hostingProfiles is not { } profiles) return;
+        switch (action)
+        {
+            case ShellCommand.ExportHostedServer:
+            case ShellCommand.RetryHostedExport:
+                // Retry always returns to review, including the choice about passwords.
+                hostingExport = true;
+                if (action == ShellCommand.ExportHostedServer) hostingMatchExport = true;
+                break;
+            case ShellCommand.RevealHostedServer:
+                await ShowHostedFolderAsync(HostingFolder);
+                break;
+            case ShellCommand.RevealHostedExport:
+                if (hostingExportPath is { } path) await dialogs.ShowFolderAsync(path);
+                break;
+            case ShellCommand.DeleteHostedServer:
+            {
+                if (!await AskAsync("Delete server?", "The saved profile and any edits will be removed. Its files and logs will stay on this computer.", "Delete Server")) return;
+                await using var lease = await HostingLeaseAsync();
+                await profiles.DeleteAsync(hosted.Id);
+                await SelectHostedAsync(profiles, profiles.Selected);
+                break;
+            }
+        }
     }
 }

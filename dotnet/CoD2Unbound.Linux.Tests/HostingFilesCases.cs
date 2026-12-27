@@ -15,6 +15,7 @@ internal static class HostingFilesCases
         var sandbox = Directory.CreateTempSubdirectory("launcher-hosting-");
         try
         {
+            await DraftExportAsync(sandbox.FullName);
             string root = Path.Join(sandbox.FullName, "hosting");
             string home = Path.Join(root, "servers", "one");
             string main = Path.Join(home, "main");
@@ -58,6 +59,9 @@ internal static class HostingFilesCases
             File.WriteAllText(unowned, "mine");
             var content = files.ReadContent(home);
             Check(content.MapArchives.Single().Name == "custom.iwd", "map discovery excludes managed archives");
+            var rotation = new HostedContentPresentation(HostedServer.New(), content);
+            Check(rotation.CustomMaps.Single() == ("mp_fixture", "custom.iwd") &&
+                MapCatalog.Region("mp_toujane") == "NORTH AFRICA", "rotation map archive and stock region");
             File.WriteAllText(archive, "updated");
             File.WriteAllText(Path.Join(main, "zpam.json"), """{"zpam":"zpam412.iwd"}""");
             await files.PrepareAsync("one", home, ZpamLine.Four, content, default);
@@ -98,6 +102,31 @@ internal static class HostingFilesCases
         }
         finally { sandbox.Delete(recursive: true); }
         Console.WriteLine("PASS Linux hosting private stages, package changes, custom archives and exclusive exports");
+    }
+
+    private static async Task DraftExportAsync(string sandbox)
+    {
+        var launcher = new LinuxHosting(Path.Join(sandbox, "draft"),
+            new LinuxProcessSupervisor([], Path.Join(sandbox, "unused")), loopbackOnly: true);
+        var profiles = new LinuxHostingProfiles(launcher);
+        await profiles.ReloadAsync();
+        var draft = profiles.NewDraft(GameEdition.Original) with
+        {
+            Name = "Practice", Port = 29922, GameType = "dm", Maps = ["mp_harbor"]
+        };
+        string path = await launcher.Session.ExportAsync(draft, Path.Join(sandbox, "draft-export"), null, null,
+            passwords: false, matchSettings: false, content: HostedContent.None);
+        string config = File.ReadAllText(Path.Join(path, HostingConfig.ConfigName));
+        Check(config.Contains("Practice", StringComparison.Ordinal) && config.Contains("CHANGE_ME", StringComparison.Ordinal) &&
+            config.Contains("gametype dm map mp_harbor", StringComparison.Ordinal) &&
+            File.ReadAllText(Path.Join(path, "start-linux.sh")).Contains("+set net_port 29922", StringComparison.Ordinal),
+            "draft export uses edited settings and port");
+        await profiles.ReloadAsync();
+        Check(profiles.Selected is null && profiles.Servers.IsEmpty &&
+            !File.Exists(Path.Join(launcher.Root, "hosted-servers.json")) &&
+            !Directory.Exists(Path.Join(launcher.Root, "servers", draft.Id)) &&
+            (await launcher.Session.SnapshotAsync()).IsEmpty, "export leaves the draft unsaved and stopped");
+        Console.WriteLine("PASS Linux server draft export without a saved profile or a server start");
     }
 
     private static async Task Install(LinuxHostingFiles files, string version)

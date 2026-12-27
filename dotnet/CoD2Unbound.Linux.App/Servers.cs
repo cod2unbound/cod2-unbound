@@ -7,7 +7,12 @@ namespace CoD2Unbound.Linux;
 
 internal sealed partial class Window
 {
-    private const int ServerPageSize = 8;
+    private const int ServerPageSize = LinuxServerSelection.PageSize;
+    private LinuxServerEntry? serverDraft;
+    private string? checkedAddress, keyboardRow;
+    private Func<bool>? finishWhileTyping;
+    private string? VisibleSelection => serverSelection is null ? null :
+        LinuxServerSelection.Resolve(launcher.Servers.Visible(), serverSelection, serverOffset).Row?.Address;
     private bool serverFilters, serverConnect;
     private int serverOffset;
     private string? serverSelection, serverStatus;
@@ -51,6 +56,8 @@ internal sealed partial class Window
         launcher.Servers.Scope = scope;
         serverOffset = 0;
         serverFilters = serverConnect = false;
+        serverDraft = null;
+        checkedAddress = keyboardRow = null;
         serverReadiness = null;
         serverSelection = null;
     }
@@ -74,6 +81,15 @@ internal sealed partial class Window
             return Stack([.. content]);
         }
         bool busy = serverPolling is not null || browser.Refreshing;
+        var rows = browser.Visible();
+        var selection = LinuxServerSelection.Resolve(rows, serverSelection, serverOffset);
+        serverOffset = selection.Offset;
+        if (selection.Row is null)
+        {
+            keyboardRow = null;
+            serverSelection = null;
+            serverReadiness = null;
+        }
         if (launcher.Hosting.LoopbackOnly)
             content.Add(Text("Offline mode. Only servers at 127.0.0.1 can be checked or joined.", "muted"));
         Task Search() { serverOffset = 0; return Task.CompletedTask; }
@@ -85,13 +101,17 @@ internal sealed partial class Window
                 serverFilters = !serverFilters;
                 return Task.CompletedTask;
             }, serverFilters ? "selected" : "button"),
-            Button("Connect to Address…", () => { serverConnect = !serverConnect; return Task.CompletedTask; },
+            Button("Connect to Address…", () => ToggleServerConnect(!serverConnect),
                 serverConnect ? "selected" : "button")));
-        if (serverConnect) content.Add(ServerConnectCard(busy));
+        nint refresh = Button(busy ? "Stop refreshing" : "Refresh", () =>
+        {
+            if (serverPolling is not null || browser.Refreshing) ServerStopRefresh();
+            else if (!busy) ServerBeginRefresh();
+            return Task.CompletedTask;
+        });
+        if (serverConnect) content.Add(ServerConnectCard(busy, refresh));
         if (serverFilters) content.Add(ServerFilterCard());
 
-        var rows = browser.Visible();
-        serverOffset = Math.Clamp(serverOffset, 0, Math.Max(0, rows.Length - 1) / ServerPageSize * ServerPageSize);
         var commands = new List<nint> { Text($"{rows.Length} of {browser.ScopedCount} servers", "muted"), Space() };
         if (browser.Filters.Count > 0 || !string.IsNullOrWhiteSpace(browser.Search))
             commands.Add(Button("Clear search and filters", async () =>
@@ -101,19 +121,8 @@ internal sealed partial class Window
                 serverOffset = 0;
             }, "quiet"));
         if (browser.Scope == ServerScope.Recent && browser.ScopedCount != 0)
-            commands.Add(Button("Clear Recent", async () =>
-            {
-                if (!await AskAsync("Clear recent servers?", "This removes the recent list and dates played. Favorites stay saved.", "Clear Recent"))
-                    return;
-                await browser.ClearRecentAsync();
-                ServerScopeChanged(ServerScope.Recent);
-            }, "quiet"));
-        commands.Add(Button(busy ? "Stop refreshing" : "Refresh", () =>
-        {
-            if (busy) ServerStopRefresh();
-            else ServerBeginRefresh();
-            return Task.CompletedTask;
-        }));
+            commands.Add(Button("Clear Recent", ClearRecentAsync, "quiet"));
+        commands.Add(refresh);
         content.Add(Row([.. commands]));
         if (serverStatus is not null)
         {
@@ -123,8 +132,8 @@ internal sealed partial class Window
         }
         if (browser.Library.CachedAt is { } updated)
             content.Add(Text($"Last list refresh · {updated.ToLocalTime():g}", "muted"));
-        if (serverSelection is { } address)
-            content.Add(ServerDetails(ServerBrowser.SavedServer(browser.Library, address), busy));
+        if (selection.Row is { } selectedServer)
+            content.Add(ServerDetails(selectedServer, busy));
         if (rows.IsEmpty)
         {
             var (heading, hint) = browser.Scope switch
@@ -162,23 +171,51 @@ internal sealed partial class Window
             if (server.PasswordRequired) detail += " · Password";
             if (server.PunkBuster) detail += " · PunkBuster";
             list.Add(Separator());
+            nint details = Button("Details", () => SelectServer(server.Address),
+                server.Address == serverSelection ? "selected" : "button");
+            bool canJoin = !busy && ServerAllowed(server.Address);
+            nint join = Button("Join", () => ServerJoinAsync(server.Address), "primary", canJoin);
+            nint star = ServerStar(server.Address);
+            ServerRowKeys(server.Address, details, join, star);
+            if (keyboardRow == server.Address)
+                On(canJoin ? join : details, "map", (Click)((widget, _) => gtk_widget_grab_focus(widget)));
             list.Add(Row(Stack(Text(name), Text(ServerShort(detail, 47), "muted")), Space(), Text(numbers, "code"),
-                Button("Details", () =>
-                {
-                    serverSelection = server.Address;
-                    serverReadiness = null;
-                    return Task.CompletedTask;
-                }, server.Address == serverSelection ? "selected" : "button"),
-                Button("Join", () => ServerJoinAsync(server.Address), "primary", !busy && ServerAllowed(server.Address)),
-                ServerStar(server.Address)));
+                details, join, star));
         }
+        keyboardRow = null;
         if (rows.Length > ServerPageSize)
-            list.Add(Row(Button("Previous", () => { serverOffset -= ServerPageSize; return Task.CompletedTask; }, enabled: serverOffset > 0),
+            list.Add(Row(Button("Previous", () => { serverOffset -= ServerPageSize; return SelectServer(null); }, enabled: serverOffset > 0),
                 Space(), Text($"{serverOffset + 1}–{Math.Min(rows.Length, serverOffset + ServerPageSize)} of {rows.Length}", "muted"), Space(),
-                Button("Next", () => { serverOffset += ServerPageSize; return Task.CompletedTask; },
+                Button("Next", () => { serverOffset += ServerPageSize; return SelectServer(null); },
                     enabled: serverOffset + ServerPageSize < rows.Length)));
         content.Add(Card([.. list]));
         return Stack([.. content]);
+    }
+
+    private Task SelectServer(string? address)
+    {
+        serverSelection = address;
+        serverReadiness = null;
+        return Task.CompletedTask;
+    }
+
+    // Only the three row controls take arrow keys. Leave text cursors, filters
+    // and ordinary button activation alone. Enter on the focused Join reviews it.
+    private void ServerRowKeys(string address, params nint[] buttons)
+    {
+        CloseCallback key = (_, ev, _) =>
+        {
+            if (working || closed || gdk_event_get_keyval(ev, out uint value) == 0 ||
+                gdk_event_get_state(ev, out uint state) == 0 || (state & 0x1C0000CD) != 0) return 0;
+            string? symbol = Marshal.PtrToStringUTF8(gdk_keyval_name(value));
+            if (symbol is not ("Up" or "Down")) return 0;
+            var result = LinuxServerSelection.Resolve(launcher.Servers.Visible(), address, serverOffset,
+                symbol == "Down" ? 1 : -1);
+            if (result.Row is { } row)
+                Queue(() => SelectServer(keyboardRow = row.Address));
+            return 1;
+        };
+        foreach (var button in buttons) On(button, "key-press-event", key);
     }
 
     private nint ServerStar(string address)
@@ -188,10 +225,18 @@ internal sealed partial class Window
             favorite ? "selected" : "quiet");
     }
 
-    private nint ServerConnectCard(bool busy)
+    private Task ToggleServerConnect(bool open)
     {
-        string input = serverSelection ?? "";
-        if (input == serverCodeAddress) input = JoinCode.For(input) ?? input;
+        serverConnect = open;
+        serverDraft = open && VisibleSelection is { } address
+            ? LinuxServerEntry.From(ServerConnectEntry.Parse(address, "")) : null;
+        checkedAddress = null;
+        return Task.CompletedTask;
+    }
+
+    private nint ServerConnectCard(bool busy, nint refresh)
+    {
+        string input = serverDraft?.Input ?? "";
         const string hint = "Links are hidden because they may include a password. Only Join uses the password.";
         static string Preview(string value)
         {
@@ -210,7 +255,8 @@ internal sealed partial class Window
         addressEntry = Entry(input, "Address or join code", value =>
         {
             // Editing a pasted link must not expose its password or send one to another endpoint.
-            input = value;
+            serverDraft = LinuxServerEntry.From(ServerConnectEntry.Parse(value, ""));
+            checkedAddress = null;
             hidden = value.Length != 0 && (hidden || value.Contains("://", StringComparison.Ordinal));
             gtk_entry_set_visibility(addressEntry, !hidden);
             gtk_entry_set_text(password, "");
@@ -222,7 +268,8 @@ internal sealed partial class Window
         Task WithAddress(Func<ServerAddress, ServerConnectEntry, Task> work, bool join = false)
         {
             string secret = join ? Marshal.PtrToStringUTF8(gtk_entry_get_text(password)) ?? "" : "";
-            var entry = ServerConnectEntry.Parse(input, secret);
+            string value = Marshal.PtrToStringUTF8(gtk_entry_get_text(addressEntry)) ?? "";
+            var entry = ServerConnectEntry.Parse(value, secret);
             if (entry.Target is not { } target || target.Password?.Length > 127)
             {
                 Notice(entry.PasswordProblem ?? (entry.Target?.Password?.Length > 127 ? "The password can contain up to 127 characters." :
@@ -235,40 +282,69 @@ internal sealed partial class Window
                 Notice("Only 127.0.0.1 is available in offline mode.");
                 return Task.CompletedTask;
             }
-            serverSelection = target.Address;
-            serverCodeAddress = entry.IsJoinCode ? target.Address : null;
-            serverReadiness = null;
+            serverDraft = LinuxServerEntry.From(entry);
             return work(target, entry);
         }
         Task Join() => WithAddress((target, entry) =>
             ReviewServerAsync(target, entry.Edition is null ? UsageJoin.TypedAddress : UsageJoin.Link,
                 entry.Edition, entry.IsJoinCode), join: true);
-        if (!busy)
+        void Submit()
         {
-            On(addressEntry, "activate", (Click)((_, _) => Queue(Join)));
-            On(password, "activate", (Click)((_, _) => Queue(Join)));
+            if (serverPolling is null && !launcher.Servers.Refreshing) Queue(Join);
+        }
+        On(addressEntry, "activate", (Click)((_, _) => Submit()));
+        On(password, "activate", (Click)((_, _) => Submit()));
+        nint joinButton = Button("Join…", Join, "primary", !busy);
+        nint check = Button("Check server", () => WithAddress((target, entry) =>
+        {
+            ServerBeginRefresh([target.Address], entry.IsJoinCode);
+            checkedAddress = target.Address;
+            return Task.CompletedTask;
+        }), enabled: !busy);
+        // Keep incomplete text in its existing GTK field during a background
+        // refresh. Rebuilding the list here would also destroy that field.
+        if (busy)
+        {
+            finishWhileTyping = () =>
+            {
+                nint focus = gtk_window_get_focus(win);
+                if (focus != addressEntry && focus != password) return false;
+                gtk_widget_set_sensitive(joinButton, true);
+                gtk_widget_set_sensitive(check, true);
+                gtk_button_set_label(refresh, "Show results");
+                if (serverProgress != 0) gtk_label_set_text(serverProgress, serverStatus ?? "");
+                return true;
+            };
+            On(addressEntry, "destroy", (Click)((_, _) => finishWhileTyping = null));
         }
         var card = new List<nint>
         {
             Text("Connect to Address", "heading"),
             Text("Accepts a join code, an address, a name with a port, or a cod2x:// or cod2:// link.", "muted"),
             destination, Row(addressEntry, password),
-            Row(Button("Join…", Join, "primary", !busy),
-                Button("Check server", () => WithAddress((target, entry) =>
-                {
-                    ServerBeginRefresh([target.Address], entry.IsJoinCode);
-                    return Task.CompletedTask;
-                }), enabled: !busy),
+            Row(joinButton, check,
                 Button("Add to Favorites", () => WithAddress((target, _) => launcher.Servers.AddFavoriteAsync(target.Address))),
-                Space(), Button("Cancel", () => { serverConnect = false; serverCodeAddress = null; return Task.CompletedTask; }, "quiet"))
+                Space(), Button("Cancel", () => ToggleServerConnect(false), "quiet"))
         };
+        if (!busy && checkedAddress is { } endpoint && serverDraft?.Address == endpoint)
+        {
+            var answer = ServerBrowser.SavedServer(launcher.Servers.Library, endpoint);
+            if (answer.HasReply && !launcher.Servers.Library.SilentAddresses.Contains(endpoint))
+            {
+                var reply = Text($"{endpoint} · {ServerShort(QuakeColors.Plain(answer.Name), 36)} · " +
+                    $"{MapCatalog.DisplayName(answer.Map)} · {answer.PlayerCount}/{answer.MaxPlayers} · {answer.Ping} ms" +
+                    (answer.PasswordRequired ? " · Password" : "") + (answer.PunkBuster ? " · PunkBuster" : ""), "muted");
+                On(addressEntry, "changed", (Click)((_, _) => gtk_label_set_text(reply, "")));
+                card.Add(reply);
+            }
+        }
         var recent = launcher.Servers.Library.Recent.Where(ServerAllowed).Take(4).ToArray();
         if (recent.Length > 0) card.Add(Text("RECENT ADDRESSES", "eyebrow"));
         foreach (var address in recent)
             card.Add(Button(address, () =>
             {
-                serverSelection = address;
-                serverReadiness = null;
+                serverDraft = LinuxServerEntry.From(ServerConnectEntry.Parse(address, ""));
+                checkedAddress = null;
                 return Task.CompletedTask;
             }, "quiet"));
         return Card([.. card]);
@@ -400,6 +476,7 @@ internal sealed partial class Window
             serverStatus = "Enter a local server address to check it.";
             return;
         }
+        checkedAddress = null;
         serverReadiness = null;
         serverStatus = addresses is null ? "Asking master servers and saved servers…" : "Checking servers…";
         serverPolling = new();
@@ -452,13 +529,14 @@ internal sealed partial class Window
                         : $"{answered} of {addresses.Length} servers answered.";
             }
         }
-        catch (OperationCanceledException) { serverStatus = "Refresh stopped."; }
-        catch (Exception) { serverStatus = "Couldn’t refresh servers. Check the connection and try again."; }
+        catch (OperationCanceledException) { checkedAddress = null; serverStatus = "Refresh stopped."; }
+        catch (Exception) { checkedAddress = null; serverStatus = "Couldn’t refresh servers. Check the connection and try again."; }
         finally
         {
             serverPolling = null;
             request.Dispose();
-            if (!closed && launcher.Desktop.Page == LinuxPage.Servers && launcher.Servers.Scope != ServerScope.Hosting)
+            if (!closed && launcher.Desktop.Page == LinuxPage.Servers && launcher.Servers.Scope != ServerScope.Hosting &&
+                finishWhileTyping?.Invoke() != true)
                 Invalidate();
         }
     }

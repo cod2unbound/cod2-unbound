@@ -35,7 +35,7 @@ internal sealed partial class Window
         {
             var studio = OpenStudio();
             if (failedSetting is { } failed) return SettingRecovery(studio, failed);
-            if (launcher.Desktop.Review is LinuxActivation.Config && launcher.Desktop.Import is { } review)
+            if (launcher.Desktop.Import is { } review)
                 return ConfigReview(studio, review);
             if (installedProfiles is { } profiles)
                 return InstalledProfilesPage(studio, profiles);
@@ -44,7 +44,7 @@ internal sealed partial class Window
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             return Card(Text("Configs", "title"), Text("Couldn’t read this loadout. Check folder access and try again.", "warning"),
-                launcher.Desktop.Review is LinuxActivation.Config ? Button("Cancel", ConfigCloseReview)
+                launcher.Desktop.Import is not null ? Button("Cancel", ConfigCloseReview)
                     : Button("Retry", () => Task.CompletedTask));
         }
     }
@@ -64,6 +64,7 @@ internal sealed partial class Window
         List<nint> body = [Row(Text("Configs", "title"), Space(),
             Button("Player Setups", OpenDirectoryAsync),
             Button("Import Profile…", PickInstalledAsync, enabled: edit),
+            Button("Paste Config", () => Execute(ShellCommand.Paste), enabled: edit),
             Button("Import Config…", async () =>
             {
                 if (await dialogs.OpenFileAsync("Import a config", [".cfg"]) is { } path)
@@ -200,12 +201,16 @@ internal sealed partial class Window
         if (!guided) rows.Add(ExpertTools(studio, current));
         var comparison = !guided && expertComparison != null ? studio.ReadProfile(expertComparison) : null;
         if (!guided)
-            rows.Add(Row(Entry(configQuery, "Search all settings", value => configQuery = value), Button("Search", () =>
+        {
+            Task Search()
             {
                 configSearch = configQuery;
                 configOffset = 0;
                 return Task.CompletedTask;
-            })));
+            }
+            rows.Add(Row(SearchEntry(configQuery, "Search all settings", value => configQuery = value, Search),
+                Button("Search", Search)));
+        }
         var specs = (guided ? model.Guided(configGroup).AsEnumerable() :
             model.Expert(configGroup, expertFilter, configSearch, current.Document, current.Metadata)
                 .SelectMany(group => group.Rows)).Where(Supported).ToArray();
