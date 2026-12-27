@@ -9,7 +9,7 @@ import {PrivateFolder} from './configs_files.mjs';
 // The log of the last game: what the game page writes while the game runs, and what the launcher reads afterwards.
 const source = new URL('../../src/web/launcher/src/', import.meta.url);
 const {SessionLog, logLimit} = await import(new URL('lib/session-log.ts', source));
-const {lastLog, crashReports, logEnd} = await import(new URL('lib/game-logs.ts', source));
+const {lastLog, crashReports, lastMinutes, logEnd} = await import(new URL('lib/game-logs.ts', source));
 const acknowledgements = readFileSync(new URL('lib/acknowledgements.ts', source), 'utf8');
 const read = bytes => new TextDecoder().decode(bytes);
 
@@ -119,6 +119,22 @@ test('a crash leaves a report, five at most, and a note to send it only after a 
   for (const report of older) assert.doesNotMatch(await report.text(), /hunter22/);
 });
 
+test('the last minute is kept at an error and after a crash, five at most, and is no crash report', async () => {
+  values.set('cod2:/:preferences', JSON.stringify({page: {crashReports: 'yes'}}));
+  const record = new GameRecord('cod2:/:');
+  record.open();
+  record.minute('');
+  for (let count = 0; count < 6; count++) { record.minute(`error ${count}\n`); await new Promise(done => setTimeout(done, 5)); }
+  record.stopped(new Error('unreachable'), true, 'the end\ncrash\n');
+  record.minute('too late');
+  await until(() => posted.at(-1).close);
+  await until(async () => (await crashReports(env)).length === 1);
+  const kept = await Promise.all((await lastMinutes(env)).map(file => file.text()));
+  assert.deepEqual(kept, ['the end\ncrash\n', 'error 5\n', 'error 4\n', 'error 3\n', 'error 2\n']);
+  assert.doesNotMatch(await (await crashReports(env))[0].text(), /the end/);
+  assert.doesNotMatch([...values.values()].join(), /the end|error 5/);
+});
+
 test('a browser without a log answers null, and a long log is shown from a whole line on', async () => {
   assert.equal(await lastLog({Cod2Fs: {opfsHomeDir: async () => { throw new DOMException('missing', 'NotFoundError'); }}}), null);
   assert.equal(await lastLog(env), null);
@@ -150,6 +166,7 @@ test('a problem report holds the logs, configs and hosted servers of this browse
   await put('main/players/active.txt', 'Main');
   await put('main/players/Main/config_mp.cfg', 'seta name "Vargr"\nseta sensitivity "2"\n');
   await put('logs/game.log', 'Morrow joined\nVargr2 joined\nplain line\n');
+  await put('logs/last-minute-2026-12-23T18-30-40.250Z.log', 'state active\nVargr2 adminword\n');
   await put('logs/crash-2026-12-23T18-30-40.250Z.txt', 'Reason: unreachable\n');
   const values = new Map([['cod2:/:hosting', JSON.stringify([{id: 'a1', name: 'Sunday Rifles', slots: 12}])]]);
   const settings = {
@@ -176,6 +193,7 @@ test('a problem report holds the logs, configs and hosted servers of this browse
     const all = execFileSync('unzip', ['-p', file]).toString();
     assert.match(all, /plain line/);
     assert.match(all, /server line/);
+    assert.match(all, /state active/);
     assert.match(all, /sensitivity "2"/);
     assert.match(all, /Reason: unreachable/);
     assert.match(all, /com_maxfps 125/);

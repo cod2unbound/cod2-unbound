@@ -21,7 +21,7 @@ with zipfile.ZipFile(path) as report:
     text = "\n".join(names) + "".join(report.read(name).decode("utf-8") for name in names)
 for secret in ("86d3", "adminword", "clientword", "letmein", "alice", "203.0.113.7"):
     assert secret not in text.lower(), secret
-assert "about-this-report.txt" in names and len(names) == 15, names
+assert "about-this-report.txt" in names and len(names) == 17, names
 print(f"PASS: a second ZIP reader opens the report ({len(names)} files) and finds no secret")
 PYTHON
 if [ -n "${COD2_PROBLEM_REPORT_MEASURE:-}" ]; then "$scratch/ProblemReportTests" "$scratch/measure" measure; fi

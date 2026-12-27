@@ -56,12 +56,16 @@ import Foundation
 
     """
 
+    static let lastMinute = "The last minute of the game, form 1\nedition cod2x\n12.345 connection seconds=10.000 snapshots=200 rate=20.0 late=1 dropped=0 clock=2 ping=40 players=12\n19.158 error server reason=server-closed\n"
     static let serverLog = "Client 3 connecting with 50 challenge ping from 203.0.113.7:28960\nrcon from 203.0.113.7\nBad rcon: adminword\nsaid letmein aloud\nnyx: gg\n"
 
     static func fixture(_ root: URL) throws -> ProblemReportInput {
         let home = root.appendingPathComponent("home")
         try write(gameLog, "logs/game-2026-12-19T12-00-00.000Z-AAAAAAAA.log", in: home)
         try write("older session\n", "logs/game-2026-12-18T12-00-00.000Z-BBBBBBBB.log", in: home)
+        // The second is not one that the game writes: it shows that the record passes the blanking like every log.
+        try write(lastMinute, "logs/last-minute-1.log", in: home)
+        try write("joinword 198.51.100.20:28960 /Users/alice/x vargr\n", "logs/last-minute-2.log", in: home)
         let servers = """
         [{"id":"one","name":"Iron Larks","joinPassword":"let me in","adminPassword":"adminword","port":28960,
           "downloadAddress":"https://host:hunter2@files.example/maps?token=hunter2","friendlyFire":true},
@@ -160,6 +164,7 @@ import Foundation
         check(files["logs/servers/Iron Larks 2/server-2026-12-19T12-00-00.000Z-CCCCCCCC.log"] == "second server\n", "a second server of the same name has its own folder")
         check(entries.contains { $0.data == Data("third server\n".utf8) && $0.name.hasPrefix("logs/servers/") } && !entries.contains { $0.name.contains("..") || $0.name.split(separator: "/").count > 4 },
               "a server's name can't lead out of its folder")
+        check(files["logs/last-minute/last-minute-1.log"] == lastMinute && files["logs/last-minute/last-minute-2.log"] != nil, "what led up to an error goes in, word for word")
         let crash = files["logs/crash/cod2x_crash.20261219.4242.log"] ?? ""
         check(crash.contains("Reason: SIGSEGV") && crash.contains("Path: ~/Library/x") && crash.contains("frame 0 main"), "a crash report keeps its reason and frames")
         check(files["logs/crash/console_mp.log"] == "console from an older build\n", "an older build's console log goes in")

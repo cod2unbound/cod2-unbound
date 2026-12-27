@@ -267,6 +267,8 @@ The game page loads `home-game-record.js` when the launcher started the game. A
 worker writes what the game says to `home/logs/game.log`, one file of at most
 4 MB that begins anew with each game, with keys, passwords and addresses
 blanked. A game that crashes leaves a short report beside it; five are kept.
+The game's own record of its last minute (`src/PC/qcommon/last_minute.c`) goes
+beside them at an error and after a crash, five as well.
 **Save Problem Report…** packs these with the settings into one file for the
 player to hand on. Nothing sends it.
 

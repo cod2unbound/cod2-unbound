@@ -4,7 +4,7 @@ import { configNames, configPasswords } from "../core/problem-report-blanker.ts"
 import type { PrivateWords } from "./crash-reports.ts"
 import { pageEnv } from "./env.ts"
 import { hostedSizes } from "./game-files.ts"
-import { crashReports, lastLog } from "./game-logs.ts"
+import { crashReports, lastLog, lastMinutes } from "./game-logs.ts"
 import { loadoutChoices } from "./loadouts.ts"
 import { reportLines } from "./report.ts"
 import type { ReportFacts } from "./report.ts"
@@ -88,14 +88,14 @@ export async function reportInput(
 ): Promise<ReportInput> {
   const { name: _name, extraOptions, ...preferences } = settings.preferences
   const { configName: _config, ...page } = settings.page
-  const [log, crashes, loadouts, sizes, { records, servers }, menus] = await Promise.all([
-    lastLog(env), crashReports(env), loadoutConfigs(env), archives(env), hosted(env), env.Cod2Fs.cod2xFiles.read().catch(() => null),
+  const [log, minutes, crashes, loadouts, sizes, { records, servers }, menus] = await Promise.all([
+    lastLog(env), lastMinutes(env), crashReports(env), loadoutConfigs(env), archives(env), hosted(env), env.Cod2Fs.cod2xFiles.read().catch(() => null),
   ])
   return {
     release: `CoD2 Unbound ${facts.version}`, system: `${facts.browser} on ${facts.system}`,
     details: [...reportLines(facts), `Render scale: ${preferences.renderScale}%`, `Display: ${facts.display}`, `Opened: ${preferences.display === "window" ? "in the tab" : "in full screen"}`, `What the browser says about the graphics: ${graphics}`, `CoD2x menus and icons installed: ${menus ? "yes" : "no"}`, ""].join("\n"),
     keyStored, archives: sizes, launchOptions: ownWords(settings),
-    logs: log ? [await read(log)] : [], crashes: await Promise.all(crashes.map(read)), servers, loadouts,
+    logs: log ? [await read(log)] : [], lastMinutes: await Promise.all(minutes.map(read)), crashes: await Promise.all(crashes.map(read)), servers, loadouts,
     // "advanced" is what the desktop launchers call the extra launch options, and what the blanking looks for.
     settings: [json("launcher-settings.json", { ...preferences, advanced: extraOptions, page }), json("hosted-servers.json", records)],
   }
