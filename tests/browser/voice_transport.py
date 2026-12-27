@@ -503,6 +503,45 @@ class ProxyRelay(LoopbackRelay):
             # Somebody who only looked keeps the connection.
             self.assertFalse(visitor.closed)
 
+    async def test_a_page_never_times_the_public_lists(self):
+        """The first question on a new connection takes as long as any other, however slow the lists are."""
+        with udp_socket() as master:
+            self.args.server, self.args.master = None, [master.getsockname()]
+            await self.start_matches()
+            asked = []
+
+            async def lists():
+                while True:
+                    _, sender = await self.loop.sock_recvfrom(master, 65535)
+                    asked.append(sender)
+                    self.loop.call_later(.6, master.sendto, server_directory.RESPONSE + b'\n\0\\EOF\0\0\0', sender)
+
+            answering = asyncio.create_task(lists())
+            try:
+                async with AsyncExitStack() as stack:
+                    host, match = await self.open_match(stack)
+                    # A page that leaves while it waits is no error, and holds up nobody.
+                    with self.assertNoLogs(level='ERROR'):
+                        _, gone = await asyncio.open_unix_connection(self.path)
+                        gone.write(('GET /route HTTP/1.1\r\nHost: localhost\r\nOrigin: %s\r\nX-Real-IP: 192.0.2.8\r\n'
+                                    'Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\n'
+                                    'Sec-WebSocket-Key: AAAAAAAAAAAAAAAAAAAAAA==\r\n'
+                                    'Sec-WebSocket-Protocol: cod2.route.v1\r\n\r\n' % self.origin).encode())
+                        await gone.drain()
+                        while not asked:
+                            await asyncio.sleep(.01)
+                        gone.close()
+                        page = await stack.enter_async_context(self.connect('192.0.2.9'))
+                        opened = self.loop.time()
+                        await page.send_bytes(relay.BrowserMatch.header(match) + relay.OOB + b'getinfo abc')
+                        frame = await host.receive_bytes(timeout=2)
+                        await host.send_bytes(frame[:6] + relay.OOB + b'infoResponse')
+                        await page.receive_bytes(timeout=2)
+                        self.assertLess(self.loop.time() - opened, .3)
+            finally:
+                answering.cancel()
+                await asyncio.gather(answering, return_exceptions=True)
+
     async def test_a_listed_match_is_in_the_sites_own_list_with_its_details(self):
         """The relay asks its own address then, which it refuses for any address that is on no list."""
         self.assertTrue(relay.own_address(LOCAL))
