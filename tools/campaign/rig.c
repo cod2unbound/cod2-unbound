@@ -1,6 +1,7 @@
 #include "probe.h"
 #include "rig.h"
 #include "actor_vm.h"
+#include "vehicle_view.h"
 #include "collision.h"
 
 extern XAnim *XAnimCreateAnims(const char *, int, Alloc_t);
@@ -214,26 +215,15 @@ int SpSceneModel(SpMission *mission, const SpPose *pose, int draw)
         return Character(mission,pose,a,draw);
     const char *name = SpRead(mission->world->records+slot,"model");
     if (!name || strncasecmp(name,"xmodel/",7)) return 1;
+    int vehicle = SpVehicleModel(mission,pose,name,draw);
+    if (vehicle) return vehicle > 0;
     struct XModel *model = CL_RegisterModel(name);
     if (!draw || !model) return 1;
     GfxEntity entity = {.reType = (refEntityType_t)1, .renderFxFlags = 0x80};
     memset(entity.materialRGBA,255,sizeof(entity.materialRGBA));
     memcpy(entity.origin,pose->origin,sizeof(entity.origin));
     memcpy(entity.lighting.origin,pose->origin,sizeof(entity.origin));
-    const SpRecord *record = mission->world->records+slot;
-    const char *target = SpRead(record,"aimtarget"), *point = SpRead(record,"turrettargetvec");
-    vec3_t aim, angles;
-    SpId id;
-    SpEntity *other = NULL;
-    if (target && sscanf(target,"%u %u",&id.slot,&id.generation) == 2)
-        other = SpResolve(mission->world->host,id);
-    if (other || (point && sscanf(point,"%f %f %f",&aim[0],&aim[1],&aim[2]) == 3)) {
-        for (int i = 0; i < 3; ++i)
-            aim[i] = (other ? other->pose.origin[i] : aim[i]) - pose->origin[i];
-        extern void vectoangles(const float *, float *);
-        vectoangles(aim,angles);
-        AnglesToAxis(angles,entity.axis);
-    } else AnglesToAxis(pose->angles,entity.axis);
+    AnglesToAxis(pose->angles,entity.axis);
     R_AddRefEntityToScene(&entity,(GfxModel){.model = model},NULL);
     return 1;
 }

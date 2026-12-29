@@ -1,6 +1,7 @@
 #include "probe.h"
 #include "mission.h"
 #include "actor.h"
+#include "turret.h"
 #include "actor_vm.h"
 #include <strings.h>
 
@@ -140,6 +141,7 @@ void ActorVMReady(SpWorld *w)
     if (!vm.collision(&vm.graph) || !ActorInit(&vm.squad, &vm.graph, 1024, 1, NULL))
         Failure("actor-world", 0);
     vm.squad.scripted = vm.scripted;
+    VehicleSquad(&vm.squad);
     if (getenv("COD2_CAMPAIGN_TRACE")) vm.squad.log = stderr;
     vm.spawn = SpAlloc(Host(), Host()->capacity*sizeof(Spawner));
     if (!vm.spawn || !ActorAdd(&vm.squad, Host()->entities[0].pose.id, NAV_ALLY, 1))

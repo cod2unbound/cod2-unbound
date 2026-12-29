@@ -4,6 +4,7 @@
 #include "arms.h"
 #include "collision.h"
 #include "rig.h"
+#include "vehicle_view.h"
 #include "PC/cgame_mp/cg_local.h"
 
 extern void BG_ClearWeaponDef(void);
@@ -494,7 +495,7 @@ int SpArmsCheck(int fixture)
 
 static void Effects(refdef_t *camera)
 {
-    if (!arms.pending && !arms.effects) return;
+    if (!arms.pending && !arms.effects && !SpVehicleFxActive()) return;
     extern FxImpactTable *CG_RegisterImpactEffects(const char *);
     extern EffectTemplate *FX_RegisterEffect(const char *);
     extern void FX_PlayEffect(EffectTemplate *, const float *, const float *);
@@ -502,6 +503,7 @@ static void Effects(refdef_t *camera)
     extern void R_UpdateEffectsNonBolt(void), R_UpdateEffectsBolt(void);
     FX_AdjustTime(camera->time);
     CL_FX_AdjustCamera(camera);
+    SpVehicleStartFx();
     for (unsigned i = 0; i < arms.pending; ++i) {
         Projectile *g = arms.burstsThisTick+i;
         WeaponDef *def = BG_GetWeaponDef(arms.engine[g->index]);

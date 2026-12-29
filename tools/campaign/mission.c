@@ -1,6 +1,7 @@
 /* The script worker's local levelWorld. No engine settings, files or network. */
 #include "probe.h"
 #include "mission.h"
+#include "vehicle.h"
 #include "actor_vm.h"
 #include "controls.h"
 #include "world.h"
@@ -291,6 +292,7 @@ void Scr_GetObjectField(unsigned cls, int n, int field)
         return;
     }
     SpEntity *e = Entity(cls, n);
+    if (VehicleField(e->pose.id,fields[field],0)) return;
     if (ActorVMField(e->pose.id, fields[field], 0)) return;
     if (field == 5 || field == 6)
         Scr_AddVector(field == 5 ? e->pose.origin : e->pose.angles);
@@ -312,6 +314,7 @@ int Scr_SetObjectField(unsigned cls, int n, int field)
         return 1;
     }
     SpEntity *e = Entity(cls, n);
+    if (VehicleField(e->pose.id,fields[field],1)) return 1;
     if (ActorVMField(e->pose.id, fields[field], 1)) return 1;
     if (!strcmp(kinds[field], "actor")) return 0;
     if (field == 5 || field == 6)
@@ -555,17 +558,14 @@ static void RandomInt(void)
 static void RandomFloat(void) { Scr_AddFloat((RandomBits() >> 8) * (1.f / 16777216) * Scr_GetFloat(0)); }
 static const char *gunModels[SP_WEAPONS], *projectileModels[SP_WEAPONS];
 
-static void SpawnEntity(int turret)
+static void Spawn(void)
 {
     const char *cls = Scr_GetString(0);
     SpEntity *e = Create();
     unsigned slot = e->pose.id.slot;
     records[slot] = (Record){0};
     Write(slot, "classname", Copy(cls));
-    if (turret) {
-        Write(slot,"weapon",Copy(Scr_GetString(2)));
-        SpBodyFor(&levelWorld,e->pose.id);
-    } else if (!strncasecmp(cls,"weapon_",7)) {
+    if (!strncasecmp(cls,"weapon_",7)) {
         const char *model = gunModels[SpWeaponIndex(&mission.live.inventory,cls+7)];
         if (model) {
             Write(slot,"model",model);
@@ -574,12 +574,10 @@ static void SpawnEntity(int turret)
         }
     }
     Scr_GetVector(1, e->pose.origin);
-    if (!turret && Scr_GetNumParam() > 2)
+    if (Scr_GetNumParam() > 2)
         Write(slot, "spawnflags", Copy(Scr_GetString(2)));
     Scr_AddEntityNum(slot, 0);
 }
-static void Spawn(void) { SpawnEntity(0); }
-static void SpawnTurret(void) { SpawnEntity(1); }
 static void Delete(scr_entref_t ref)
 {
     SpEntity *e = Entity(ref.classnum, ref.entnum);
@@ -698,26 +696,7 @@ static void NormalHealth(scr_entref_t ref)
     Write(ref.entnum, "health", Copy(value));
 }
 
-static void TurretLock(scr_entref_t ref) { Flag(ref,"turretusable","0"); }
 static void TurretMode(scr_entref_t ref) { Flag(ref, "mode", Copy(Scr_GetString(0))); }
-static void MountedGun(scr_entref_t ref)
-{
-    SpId parent = Entity(ref.classnum,ref.entnum)->parent;
-    if (!SpResolve(&host,parent)) return;
-    const char *cls = Read(parent.slot,"classname");
-    if (cls && !strcasecmp(cls,"misc_turret"))
-        Scr_AddEntityNum(parent.slot,0);
-}
-static void TurretOwner(scr_entref_t ref)
-{
-    Entity(ref.classnum, ref.entnum);
-    for (unsigned i = 0; i < host.count; ++i)
-        if (host.entities[i].parent.generation && host.entities[i].parent.slot == ref.entnum &&
-            SpResolve(&host, host.entities[i].parent)) {
-            Scr_AddEntityNum(i, 0);
-            return;
-        }
-}
 static void Alive(void)
 {
     if (Scr_GetType(0) != 1 || Scr_GetPointerType(0) != 0x15) {
@@ -809,6 +788,7 @@ static void Link(scr_entref_t ref)
     Write(ref.entnum, "parenttag", tag ? Copy(tag) : NULL);
     if (!SpLink(&host, child->pose.id, base->pose.id))
         Failure("link-cycle", ref.entnum);
+    VehicleLink(child->pose.id,base->pose.id,tag);
 }
 static void Unlink(scr_entref_t ref)
 {
@@ -965,50 +945,6 @@ static void ScriptShot(scr_entref_t ref)
     Stop("method shoot-weapon");
 }
 
-/* Script-directed bursts have their own trigger, independent of the
-   player's weapon. Keep the mounted gun's state in its saved record. */
-static void CheckMount(scr_entref_t ref, const char *why)
-{
-    Entity(ref.classnum,ref.entnum);
-    const char *cls = Read(ref.entnum,"classname");
-    if (!cls || strcasecmp(cls,"misc_turret")) Stop(why);
-}
-static void TurretFiring(scr_entref_t ref)
-{
-    CheckMount(ref,"method isfiringturret");
-    Scr_AddBool(Read(ref.entnum,"burst") != NULL);
-}
-static void BurstStart(scr_entref_t ref)
-{
-    CheckMount(ref,"method startfiring");
-    const char *name = Read(ref.entnum,"weapon");
-    if (!Read(ref.entnum,"burst") && name) {
-        int i = SpWeaponIndex(&mission.live.inventory,name);
-        if (i && shotAlias[i]) MissionSound(ref,shotAlias[i],NULL);
-    }
-    Flag(ref,"burst","1");
-}
-static void BurstStop(scr_entref_t ref)
-{
-    CheckMount(ref,"method stopfiring");
-    Flag(ref,"burst",NULL);
-}
-static void TurretTarget(scr_entref_t ref)
-{
-    CheckMount(ref,"method settargetentity");
-    scr_entref_t other = Scr_GetEntityRef(0);
-    SpId id = Entity(other.classnum,other.entnum)->pose.id;
-    char target[32];
-    snprintf(target,sizeof(target),"%u %u",id.slot,id.generation);
-    Flag(ref,"aimtarget",Copy(target));
-    Flag(ref,"turrettargetvec",NULL);
-}
-static void ClearTarget(scr_entref_t ref)
-{
-    CheckMount(ref,"method cleartargetentity");
-    Flag(ref,"aimtarget",NULL);
-    Flag(ref,"turrettargetvec",NULL);
-}
 static void MagicGrenade(scr_entref_t ref)
 {
     Entity(ref.classnum,ref.entnum);
@@ -1351,6 +1287,7 @@ static void SpawnVehicle(void)
     char height[32];
     snprintf(height,sizeof(height),"%.9g",e->pose.origin[2]);
     Write(n,"spawnheight",Copy(height));
+    VehicleSpawn(e->pose.id);
     e->visible = 1;
     Scr_AddEntityNum(n,0);
 }
@@ -1392,6 +1329,8 @@ static float SpeedOf(scr_entref_t ref)
     SpEntity *e = Entity(ref.classnum,ref.entnum);
     if (!ref.entnum)
         return hypotf(hypotf(host.state.velocity[0],host.state.velocity[1]),host.state.velocity[2]);
+    float speed;
+    if (VehicleSpeed(e->pose.id,&speed)) return speed;
     SpMotion *m = &levelWorld.bodies[e->pose.id.slot].move;
     if (!m->duration) return 0;
     float t = (float)(host.state.tick-m->start)/m->duration;
@@ -1542,15 +1481,6 @@ static void DetachAll(scr_entref_t ref)
     SpCastMember *a = Actor(ref);
     a->weapon = a->weaponTag = a->head = a->hat = NULL;
 }
-static void TurretPoint(scr_entref_t ref)
-{
-    vec3_t v;
-    Scr_GetVector(0,v);
-    char value[96];
-    snprintf(value,sizeof(value),"%.9g %.9g %.9g",v[0],v[1],v[2]);
-    Flag(ref,"aimtarget",NULL);
-    Flag(ref,"turrettargetvec",Copy(value));
-}
 /* The passenger tags describe the walkable portion of open trucks. Do
    not turn the entire vehicle bounding box into an invisible solid. */
 static void PassengerDeck(SpBody *body, const char *model)
@@ -1585,6 +1515,7 @@ static void AttachPath(scr_entref_t ref)
         e->pose.origin[2] = strtof(height,NULL);
         PassengerDeck(SpBodyFor(&levelWorld,e->pose.id), Read(ref.entnum,"model"));
     }
+    VehicleAttach(e->pose.id,node->pose.id);
     printf("path %u %u %s %.1f %.1f %.1f\n",host.state.tick,ref.entnum,
            Read(ref.entnum,"vehicletype"),e->pose.origin[0],e->pose.origin[1],e->pose.origin[2]);
 }
@@ -1598,6 +1529,8 @@ static void PotentialThreat(scr_entref_t ref)
 
 BuiltinFunction MissionFunction(const char *name)
 {
+    BuiltinFunction turret = TurretFunction(name);
+    if (turret) return turret;
     BuiltinFunction actor = ActorVMFunction(name);
     if (actor) return actor;
     static const struct { const char *name; void (*fn)(void); } table[] = {
@@ -1623,7 +1556,6 @@ BuiltinFunction MissionFunction(const char *name)
         {"getanimlength", Duration},
         {"soundexists", SoundExists},
         {"spawnvehicle", SpawnVehicle},
-        {"spawnturret", SpawnTurret},
         {"playloopedfx", LoopEffect},
         {"weaponfightdist", WeaponFight},
         {"weaponmaxdist", WeaponMax},
@@ -1675,6 +1607,8 @@ BuiltinFunction MissionFunction(const char *name)
 }
 BuiltinMethod MissionMethod(const char *name)
 {
+    BuiltinMethod vehicle = VehicleMethod(name);
+    if (vehicle) return vehicle;
     if (!strcmp(name, "getorigin")) return (BuiltinMethod)Origin;
     if (!strcmp(name, "getangles")) return (BuiltinMethod)Angles;
     if (!strcmp(name, "setorigin")) return (BuiltinMethod)SetOrigin;
@@ -1684,13 +1618,6 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "setplayerangles")) return (BuiltinMethod)SetAngles;
     if (!strcmp(name, "getentnum")) return (BuiltinMethod)EntNumber;
     if (!strcmp(name, "getvelocity")) return (BuiltinMethod)Velocity;
-    if (!strcmp(name, "getturret")) return (BuiltinMethod)MountedGun;
-    if (!strcmp(name, "isfiringturret")) return (BuiltinMethod)TurretFiring;
-    if (!strcmp(name, "startfiring")) return (BuiltinMethod)BurstStart;
-    if (!strcmp(name, "stopfiring")) return (BuiltinMethod)BurstStop;
-    if (!strcmp(name, "settargetentity") || !strcmp(name, "setturrettargetent")) return (BuiltinMethod)TurretTarget;
-    if (!strcmp(name, "cleartargetentity")) return (BuiltinMethod)ClearTarget;
-    if (!strcmp(name, "maketurretunusable")) return (BuiltinMethod)TurretLock;
     if (!strcmp(name, "setturretteam")) return (BuiltinMethod)SetTeam;
     if (!strcmp(name, "setvehicleteam")) return (BuiltinMethod)SetTeam;
     if (!strcmp(name, "orientmode")) return (BuiltinMethod)Orient;
@@ -1722,7 +1649,6 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "enablelinkto")) return (BuiltinMethod)EnableLink;
     if (!strcmp(name, "sethintstring")) return (BuiltinMethod)SetHint;
     if (!strcmp(name, "detachall")) return (BuiltinMethod)DetachAll;
-    if (!strcmp(name, "setturrettargetvec")) return (BuiltinMethod)TurretPoint;
     if (!strcmp(name, "attachpath")) return (BuiltinMethod)AttachPath;
     if (!strcmp(name, "setpotentialthreat")) return (BuiltinMethod)PotentialThreat;
     if (!strcmp(name, "enableaimassist")) return (BuiltinMethod)EnableAssist;
@@ -1739,7 +1665,6 @@ BuiltinMethod MissionMethod(const char *name)
     BuiltinMethod actor = ActorVMMethod(name);
     if (actor) return actor;
     if (!strcmp(name, "setmode")) return (BuiltinMethod)TurretMode;
-    if (!strcmp(name, "getturretowner")) return (BuiltinMethod)TurretOwner;
     if (!strcmp(name, "setnormalhealth")) return (BuiltinMethod)NormalHealth;
     if (!strcmp(name, "delete")) return (BuiltinMethod)Delete;
     if (!strcmp(name, "hide")) return (BuiltinMethod)Hide;
@@ -2028,6 +1953,7 @@ SpMission *MissionPrepare(void)
     levelWorld.bodies[0].health = 100;
     mission.live.world = &levelWorld;
     ActorVMReady(&levelWorld);
+    VehicleReady(&mission.live,lineTrace,tags,tagPose,tagCount);
     return &mission.live;
 }
 
@@ -2050,7 +1976,7 @@ void MissionRun(scr_func_t entry)
 
 int MissionPending(void)
 {
-    return FindNextSibling(scrVarPub.timeArrayId) || PendingMotion() || ActorVMPending();
+    return FindNextSibling(scrVarPub.timeArrayId) || PendingMotion() || ActorVMPending() || VehiclePending();
 }
 
 int MissionWaiting(void)

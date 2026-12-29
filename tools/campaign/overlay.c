@@ -117,6 +117,8 @@ static void DrawElement(const SpHud *e, unsigned tick)
     }
 }
 
+#include "vehicle_compass.inc"
+
 static void Objectives(const SpPresentation *ui, const SpFrame *f, int list)
 {
     float y = 44;
@@ -309,6 +311,7 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
         return;
     }
     if (!list) LookAt(mission->world,&f->state);
+    VehicleCompass(mission->world, f);
     Objectives(ui, f, list);
     const SpInventory *inv = &mission->inventory;
     if (inv->current && !inv->disabled) {

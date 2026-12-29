@@ -1,0 +1,213 @@
+/* Keep seats in model space. SpSyncLinks consumes world-space deltas, so
+   refresh those deltas after every change of the parent orientation. */
+#include "vehicle_internal.h"
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+
+extern void AnglesToAxis(const float *, float (*)[3]);
+
+const SpField riderFields[] = {
+    SP_FIELD(Rider,id,"slot+generation"), SP_FIELD(Rider,parent,"slot+generation"),
+    SP_FIELD(Rider,local,"vec3"), SP_FIELD(Rider,angle,"vec3"), SP_FIELD(Rider,yaw,"f32"),
+    SP_FIELD(Rider,absolute,"bool"), SP_FIELD(Rider,tag,"string128"), {0}
+};
+
+const float *VehicleTag(Fleet *f, SpId id, const char *tag)
+{
+    if (!SpResolve(f->world->host,id) || !tag || !*tag) return NULL;
+    const char *model = SpRead(f->world->records+id.slot,"model");
+    for (unsigned i = 0; model && i < f->tagCount; ++i)
+        if (!strcasecmp(f->tags[i].key,model) && !strcasecmp(f->tags[i].value,tag))
+            return f->poses[i][3];
+    return NULL;
+}
+
+void LocalPoint(const SpPose *base, const float local[3], float out[3])
+{
+    float axes[3][3];
+    AnglesToAxis(base->angles,axes);
+    for (int j = 0; j < 3; ++j)
+        out[j] = base->origin[j] + axes[0][j]*local[0] + axes[1][j]*local[1] + axes[2][j]*local[2];
+}
+
+static int Occupied(Fleet *f, SpId base, SpId who, const char *tag)
+{
+    /* A turret or barrel can carry several independently animated
+       crew members and props. Only seat tags reserve a place. */
+    if (!tag || (strncasecmp(tag,"tag_guy",7) && strcasecmp(tag,"tag_player") &&
+                 strcasecmp(tag,"tag_playerride") && strcasecmp(tag,"tag_mgguy"))) return 0;
+    for (unsigned i = 0; i < f->riderCount; ++i) {
+        Rider *r = f->riders[f->riderSlots[i]];
+        SpEntity *e = SpResolve(f->world->host,r->id);
+        if (e && r->id.generation != who.generation && e->parent.generation == base.generation &&
+            r->parent.generation == base.generation && !strcasecmp(tag,r->tag)) {
+            if (getenv("COD2_CAMPAIGN_TRACE"))
+                fprintf(stderr,"vehicle %u tag %s used by %u and %u (%s, %s)\n",base.slot,tag,
+                        r->id.slot,who.slot,SpRead(f->world->records+r->id.slot,"classname"),
+                        SpRead(f->world->records+who.slot,"classname"));
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int Ride(Fleet *f, SpId who, SpId base, const char *tag, int snap, int absolute)
+{
+    SpHost *h = f->world->host;
+    SpEntity *rider = SpResolve(h,who), *parent = SpResolve(h,base);
+    if (!rider || !parent || (tag && strlen(tag) >= sizeof(((Rider *)0)->tag)) ||
+        Occupied(f,base,who,tag)) return 0;
+    const float *point = VehicleTag(f,base,tag);
+    if (snap && tag && *tag && !point) return 0;
+    Rider *r = f->riders[who.slot];
+    if (!r) {
+        r = SpAlloc(h,sizeof(*r));
+        if (!r) return 0;
+        f->riders[who.slot] = r;
+        f->riderSlots[f->riderCount++] = who.slot;
+    }
+    if (!SpLink(h,who,base)) return 0;
+    *r = (Rider){.id=who,.parent=base,.absolute=absolute,.yaw=parent->pose.angles[1]};
+    if (tag) strcpy(r->tag,tag);
+    float axes[3][3];
+    AnglesToAxis(parent->pose.angles,axes);
+    for (int j = 0; j < 3; ++j) {
+        r->angle[j] = rider->pose.angles[j]-parent->pose.angles[j];
+        if (snap) r->local[j] = point ? point[j] : 0;
+        else for (int k = 0; k < 3; ++k)
+            r->local[j] += rider->relative[k]*axes[j][k];
+    }
+    LocalPoint(&parent->pose,r->local,rider->pose.origin);
+    return SpLink(h,who,base);
+}
+
+int LeaveRide(Fleet *f, SpId who, int place)
+{
+    SpHost *h = f->world->host;
+    SpEntity *e = SpResolve(h,who);
+    if (!e) return 0;
+    SpId base = e->parent;
+    SpEntity *parent = SpResolve(h,base);
+    Vehicle *v = FleetFind(f,base);
+    if (parent && place) {
+        const float *out = VehicleTag(f,base,"tag_detach");
+        float point[3];
+        LocalPoint(&parent->pose,out ? out : (float[3]){0,-100,0},point);
+        if (f->line && f->line(f->world,e->pose.origin,point,base).fraction < 1) return 0;
+        memcpy(e->pose.origin,point,sizeof(point));
+    }
+    if (v && v->owner.generation == who.generation) v->owner = (SpId){0};
+    if (f->riders[who.slot]) *f->riders[who.slot] = (Rider){0};
+    return SpLink(h,who,(SpId){0});
+}
+
+static void Camera(Fleet *f, SpEntity *e, SpEntity *base, Rider *r)
+{
+    SpHost *h = f->world->host;
+    Vehicle *v = FleetFind(f,base->pose.id);
+    float *a = e->pose.angles;
+    float yaw = base->pose.angles[1];
+    if (r->absolute) memcpy(a,base->pose.angles,sizeof(e->pose.angles));
+    else {
+        float limit = v && v->owner.generation == e->pose.id.generation ? 180 : 100;
+        float offset = remainderf(a[1]-r->yaw,360);
+        a[1] = yaw + fminf(limit,fmaxf(-limit,offset));
+        a[0] = fminf(65,fmaxf(-65,remainderf(a[0],360)));
+    }
+    r->yaw = yaw;
+    memcpy(h->state.player.feet,e->pose.origin,sizeof(h->state.player.feet));
+    memcpy(h->state.viewAngles,a,sizeof(h->state.viewAngles));
+    memcpy(h->state.eye,e->pose.origin,sizeof(h->state.eye));
+    h->state.eye[2] += 60;
+    h->state.player.yaw = a[1]*(float)(M_PI/180);
+}
+
+/* A short, unobstructed look may display the script's vehicle name.
+   The mission's own timed messages always have priority. */
+static void LookHint(Fleet *f)
+{
+    SpHost *h = f->world->host;
+    if (!f->mission || h->entities[0].parent.generation ||
+        f->mission->display.hintUntil > h->state.tick) return;
+    float axes[3][3], best = 1200;
+    AnglesToAxis(h->state.viewAngles,axes);
+    Vehicle *seen = NULL;
+    for (unsigned i = 0; i < f->count; ++i) {
+        Vehicle *v = f->bySlot[f->slots[i]];
+        SpEntity *e = SpResolve(h,v->id);
+        if (!*v->label || !e || !e->visible || f->world->bodies[v->id.slot].dead) continue;
+        float center[3], dot = 0, length = 0;
+        LocalPoint(&e->pose,(float[3]){0,0,45},center);
+        for (int j = 0; j < 3; ++j) {
+            float delta = center[j]-h->state.eye[j];
+            dot += delta*axes[0][j];
+            length += delta*delta;
+        }
+        if (dot <= 0 || dot >= best || length-dot*dot > 40*40) continue;
+        if (f->line && f->line(f->world,h->state.eye,center,v->id).fraction < 1) continue;
+        seen = v;
+        best = dot;
+    }
+    if (!seen) return;
+    SpPresentation *ui = &f->mission->display;
+    snprintf(ui->hint,sizeof(ui->hint),"%s",seen->label);
+    ui->hintUntil = h->state.tick+1;
+}
+
+void RidersStep(Fleet *f)
+{
+    SpHost *h = f->world->host;
+    for (unsigned i = 0; i < f->riderCount; ++i) {
+        Rider *r = f->riders[f->riderSlots[i]];
+        SpEntity *e = SpResolve(h,r->id), *base = SpResolve(h,r->parent);
+        if (!e || !base || e->parent.generation != r->parent.generation) {
+            Vehicle *v = FleetFind(f,r->parent);
+            if (v && v->owner.generation == r->id.generation) v->owner = (SpId){0};
+            *r = (Rider){0};
+            continue;
+        }
+        LocalPoint(&base->pose,r->local,e->pose.origin);
+        for (int j = 0; j < 3; ++j) {
+            e->relative[j] = e->pose.origin[j]-base->pose.origin[j];
+            if (r->id.slot) e->pose.angles[j] = base->pose.angles[j]+r->angle[j];
+        }
+        if (!r->id.slot) Camera(f,e,base,r);
+    }
+    SpSyncLinks(h);
+    LookHint(f);
+}
+
+int RideInit(Fleet *f)
+{
+    SpHost *h = f->world->host;
+    f->riders = SpAlloc(h,h->capacity*sizeof(*f->riders));
+    f->riderSlots = SpAlloc(h,h->capacity*sizeof(*f->riderSlots));
+    if (!f->riders || !f->riderSlots) return 0;
+    SpId base = f->world->vehicle;
+    if (!base.generation) return 1;
+    const char *tag = VehicleTag(f,base,"tag_player") ? "tag_player" : "";
+    return Ride(f,h->entities[0].pose.id,base,tag,1,0);
+}
+
+int VehicleUse(Fleet *f, Vehicle *v, SpId who, int forced)
+{
+    SpHost *h = f->world->host;
+    SpEntity *rider = SpResolve(h,who);
+    SpBody *b = SpBodyFor(f->world,v->id);
+    if (!rider || !b || b->dead) return 0;
+    if (v->owner.generation == who.generation && rider->parent.generation == v->id.generation) {
+        if (!LeaveRide(f,who,1)) return 0;
+        return SpEmit(h,v->id,"player exited vehicle");
+    }
+    const char *usable = SpRead(f->world->records+v->id.slot,"vehicleusable");
+    if ((!forced && usable && !strcmp(usable,"0")) || SpResolve(h,v->owner)) return 0;
+    const char *tag = VehicleTag(f,v->id,"tag_player") ? "tag_player" : "";
+    Vehicle *previous = FleetFind(f,rider->parent);
+    if (!Ride(f,who,v->id,tag,1,0)) return 0;
+    if (previous && previous->owner.generation == who.generation) previous->owner = (SpId){0};
+    v->owner = who;
+    return SpEmit(h,v->id,"trigger");
+}
