@@ -16,7 +16,7 @@ function(campaign_target name)
   target_link_options(${name} PRIVATE -Wl,-dead_strip)
 endfunction()
 
-campaign_target(campaign_map map.c view.c
+campaign_target(campaign_map map.c view.c host.c
   ${pc}/qcommon/com_bsp_load_obj.c ${pc}/qcommon/md4.c
   ${pc}/qcommon/cm_load_obj.c ${pc}/qcommon/cm_test.c ${pc}/qcommon/cm_mesh.c
   ${pc}/qcommon/cm_trace.c ${pc}/qcommon/cm_tracebox.c ${pc}/universal/com_math.c)
@@ -36,6 +36,8 @@ target_include_directories(campaign_script PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"
 include(CTest)
 if(BUILD_TESTING)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  campaign_target(campaign_host_test host.c host_test.c)
+  add_test(NAME lifetime COMMAND campaign_host_test)
   campaign_target(campaign_view_test view.c view_test.c)
   add_test(NAME projection COMMAND campaign_view_test)
   add_test(NAME campaign COMMAND "${Python3_EXECUTABLE}" -B

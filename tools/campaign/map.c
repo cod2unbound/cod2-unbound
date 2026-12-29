@@ -1,4 +1,4 @@
-/* One process per BSP. Its only file is a length-delimited stream on stdin. */
+/* Read one or more length-delimited BSPs from stdin in the same host. */
 #include "probe.h"
 #include <stdarg.h>
 
@@ -10,6 +10,8 @@ extern int CM_BoxTrace(trace_t *, const vec_t *, const vec_t *, const vec_t *,
 
 clipMap_t cm;
 void *imp_cm = &cm;
+extern void Com_UnloadBsp(void);
+static SpHost host;
 static TraceThreadInfo traces;
 static int length;
 static byte scratch[32 << 20] __attribute__((aligned(16)));
@@ -50,8 +52,14 @@ void *Z_MallocGarbageInternal(int size)
     return p;
 }
 void Z_FreeInternal(void *ptr) { free(ptr); }
-void *CM_Hunk_Alloc(int size, const char *name, int type) { return Z_MallocGarbageInternal(size); }
-void *CM_Hunk_AllocateTempMemoryHigh(int size, const char *name) { return Z_MallocGarbageInternal(size); }
+void *CM_Hunk_Alloc(int size, const char *name, int type)
+{
+    void *p = size >= 0 ? SpAlloc(&host, size) : NULL;
+    if (!p)
+        Com_Error(ERR_DROP, "Cannot allocate collision storage");
+    return p;
+}
+void *CM_Hunk_AllocateTempMemoryHigh(int size, const char *name) { return CM_Hunk_Alloc(size, name, 0); }
 void CM_Hunk_CheckTempMemoryClear(void) {}
 void CM_Hunk_CheckTempMemoryHighClear(void) {}
 void CM_Hunk_ClearTempMemory(void) {}
@@ -117,9 +125,30 @@ static int Command(Player *p, int key)
     return steps;
 }
 
-int main(int argc, char **argv)
+typedef struct { int key, accepted; } Control;
+
+static int Tick(SpHost *h)
 {
-    if (argc != 7)
+    Control *c = h->context;
+    c->accepted = Command(&h->state.player, c->key);
+    return 1;
+}
+
+static int Input(Player *player, int key)
+{
+    Control control = {key, 0};
+    host.state.player = *player;
+    host.context = &control;
+    if (!SpAdvance(&host, SP_TICK_MS, Tick, NULL, NULL))
+        Com_Error(ERR_DROP, "Local frame failed");
+    host.context = NULL;
+    *player = host.state.player;
+    return control.accepted;
+}
+
+static int RunMap(char **argv)
+{
+    if (!SpBegin(&host, 1, 1))
         return 2;
     long bytes = strtol(argv[1], NULL, 10);
     if (bytes < 320 || bytes > (192 << 20))
@@ -140,9 +169,9 @@ int main(int argc, char **argv)
     CM_LoadMapFromBsp("campaign", 0);
     traces.box_model = &cm.box_model;
     traces.box_brush = cm.box_brush;
-    traces.checkcount.partitions = Z_MallocGarbageInternal(cm.partitionCount * sizeof(unsigned short));
-    traces.checkcount.edges = Z_MallocGarbageInternal(cm.edgeCount * sizeof(int));
-    traces.checkcount.verts = Z_MallocGarbageInternal(cm.vertCount * sizeof(int));
+    traces.checkcount.partitions = CM_Hunk_Alloc(cm.partitionCount * sizeof(unsigned short), "partitions", 0);
+    traces.checkcount.edges = CM_Hunk_Alloc(cm.edgeCount * sizeof(int), "edges", 0);
+    traces.checkcount.verts = CM_Hunk_Alloc(cm.vertCount * sizeof(int), "verts", 0);
 
     int show = !strcmp(argv[6], "interactive");
     int grounded = 0, steps = 0, offset = 0;
@@ -170,23 +199,47 @@ int main(int argc, char **argv)
     if (show) {
         int key;
         while ((key = getchar()) != EOF && key != 'q') {
-            steps += Command(&player, key);
+            steps += Input(&player, key);
             Draw(map, &player, 1);
         }
     } else if (grounded && !strcmp(argv[6], "auto")) {
         /* Try each direction from the same spawn until one is open. */
         for (const char *k = "wasd"; *k && !steps; ++k)
-            steps = Command(&player, *k);
+            steps = Input(&player, *k);
     } else if (grounded) {
         for (const char *k = argv[6]; *k; ++k)
-            steps += Command(&player, *k);
+            steps += Input(&player, *k);
     }
-    Frame after = Draw(map, &player, 0);
+    host.state.player = player;
+    SpFrame *snapshot = SpFreeze(&host);
+    if (!snapshot)
+        return 2;
+    Frame after = Draw(map, &snapshot->state.player, 0);
+    printf("{\"ticks\":%u,", snapshot->state.tick);
+    free(snapshot);
     float distance = hypotf(player.feet[0] - start.feet[0], player.feet[1] - start.feet[1]);
-    printf("{\"search_z\":%d,\"landing_z_delta\":%.3f,", offset, start.feet[2] - startZ);
+    printf("\"search_z\":%d,\"landing_z_delta\":%.3f,", offset, start.feet[2] - startZ);
     printf("\"brushes\":%u,\"surfaces\":%d,\"grounded\":%d,\"steps\":%d,"
            "\"distance\":%.3f,\"pixels\":[%d,%d],\"frames\":[%u,%u]}\n",
            cm.numBrushes, map->lumps[7].filelen / 16, grounded, steps, distance,
            before.pixels, after.pixels, before.hash, after.hash);
+    return 0;
+}
+
+
+int main(int argc, char **argv)
+{
+    if (argc < 7 || (argc - 1) % 6)
+        return 2;
+    for (int i = 0; i < argc - 1; i += 6) {
+        int result = RunMap(argv + i);
+        Com_UnloadBsp();
+        memset(&cm, 0, sizeof(cm));
+        memset(&traces, 0, sizeof(traces));
+        TempMemoryReset();
+        SpEnd(&host);
+        if (result)
+            return result;
+    }
     return 0;
 }

@@ -15,7 +15,24 @@ ctest --test-dir output/campaign --output-on-failure
 ```
 
 The option defaults to off. Only this separate CMake project defines it.
-The two tests use synthetic geometry, scripts and archives.
+The tests use synthetic geometry, scripts, archives and host events.
+
+The local host runs one simulation tick per 50 ms of unpaused time.
+Callbacks consume immutable value snapshots. A frame taken with SpFreeze
+belongs to the caller until freed, even across a map change. The callback
+in SpAdvance borrows its frame for the call only. Start with a zeroed
+SpHost. SpEnd releases all map blocks while retaining the generation
+counter, so old handles cannot resolve into the next map. The field tables
+describe logical save values. There is no save file yet.
+
+To check map lifetime with local data, run
+
+```sh
+python3 -B tools/campaign/test_transition.py output/campaign "$GAME"
+```
+
+This checks two maps and a return visit in one process against three
+isolated runs, including their tick counts, travel and frame hashes.
 
 Set `GAME` to the folder containing `main/`. To check the full stock set,
 including the movie and slideshow stages, run
