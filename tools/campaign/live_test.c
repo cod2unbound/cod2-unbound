@@ -130,8 +130,10 @@ int main(void)
     assert(!mission->display.shock && SpShockSensitivity(&mission->display) == 1);
     assert(!mission->display.sunOverride && !mission->display.sunColor[2]);
     assert(mission->stop && !strcmp(mission->stop, "function reached"));
-    assert(flying[0].index == 1 && flying[0].until == 66 && flying[0].origin[2] == 80);
-    assert(flying[0].velocity[0] > 0 && flying[0].velocity[2] > 0);
+    assert(flying[0].index == 1 && flying[0].until == 86 && flying[0].origin[2] == 56);
+    assert(flying[0].velocity[0] == -60 && !flying[0].velocity[1] && flying[0].velocity[2] == 40);
+    assert(flying[1].index == 1 && flying[1].until == 66 && flying[1].origin[2] == 80);
+    assert(flying[1].velocity[0] > 0 && flying[1].velocity[2] > 0);
     assert(h->entities[0].pose.origin[0] == 60);
     assert(mission->world->blockedButtons == (SP_BLOCK_STAND|SP_CAMERA_CUT|0x240));
     assert(!*mission->display.music && mission->display.musicSerial == 2 && mission->display.musicFadeMs == 750);

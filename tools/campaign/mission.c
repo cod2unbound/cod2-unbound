@@ -1928,6 +1928,7 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "dropweapon")) return (BuiltinMethod)DropWeapon;
     if (!strcmp(name, "checkgrenadethrowpos")) return (BuiltinMethod)CheckThrow;
     if (!strcmp(name, "throwgrenade")) return (BuiltinMethod)ReleaseGrenade;
+    if (!strcmp(name, "magicgrenademanual")) return CallsManualGrenade(&mission.live);
     if (!strcmp(name, "magicgrenade")) return (BuiltinMethod)MagicGrenade;
     if (!strcmp(name, "shoot")) return (BuiltinMethod)ScriptShot;
     if (!strcmp(name, "setlookattext")) return (BuiltinMethod)LookAtText;
@@ -2108,8 +2109,7 @@ int MissionTick(SpHost *h)
     for (unsigned i = 1; i < h->count; ++i) {
         SpCastMember *a = mission.live.actors[i];
         if (!a || !SpResolve(h,a->id)) continue;
-        if (a->motion.duration) AdvanceTrack(h,i,a,&a->motion);
-        if (a->face.duration) AdvanceTrack(h,i,a,&a->face);
+        CallsTickTracks(h,i,a,AdvanceTrack);
     }
     for (unsigned i = 0; i < SP_SOUNDS; ++i) {
         SpSound *sound = &mission.live.display.sounds[i];
@@ -2136,7 +2136,7 @@ int MissionTick(SpHost *h)
         if (getenv("COD2_CAMPAIGN_TRACE")) fprintf(stderr,"Notify %u %u %s %s\n",h->state.tick,event->source.slot,event->name,Read(event->source.slot,"targetname") ?: "-");
         unsigned count = 0;
         if (trigger) {
-            Scr_AddEntityNum(0, 0);
+            Scr_AddEntityNum(SpResolve(h,event->attacker) ? event->attacker.slot : 0, 0);
             count = 1;
         } else if (event->amount > 0) {
             React(event);

@@ -129,6 +129,28 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(result[:5], [b'1',b'smoke',b'890',b'2.5',b'1'])
         self.assertEqual((len(result), result[5+21], result[-1]), (51, b'0.5', b'0.2'))
 
+    def test_empty_random_selection_reports_caller(self):
+        payload = sweep.script_input({'maps/demo.gsc': b"""
+            main() { choose(); }
+            choose() { randomint(0); }
+        """})
+        result = subprocess.run([BUILD/'campaign_script','maps/demo'],input=payload,
+                                capture_output=True,timeout=10)
+        self.assertIn(b'failed random-limit',result.stdout)
+        self.assertIn(b'maps/demo.gsc:2 caller',result.stderr)
+        self.assertIn(b'maps/demo.gsc:3',result.stderr)
+
+    def test_walk_approach(self):
+        import argparse
+        import calls_walk
+        self.assertEqual(calls_walk.via_node('12/crouch'), (12,1))
+        self.assertEqual(calls_walk.via_node('19'), (19,0))
+        for bad in ('-1', '0', '65536', '12/run'):
+            with self.assertRaises(argparse.ArgumentTypeError):
+                calls_walk.via_node(bad)
+        seen = calls_walk.report(['walk-via 10 12','walk-via 16 19'])
+        self.assertEqual(seen['via_reached'], [12,19])
+
     def test_walk_result(self):
         import calls_walk
         result = calls_walk.report(['walk-goal 3 2 TASK', 'walk-trigger 5 1',
@@ -146,6 +168,10 @@ class ScriptTests(unittest.TestCase):
         done = calls_walk.report(['walk-goal 3 2 TASK', 'objective-state 4 1 done',
                                   'objective-state 5 2 done','walk-end 5 approach 60 1 4 5 1 2 3 9 10'])
         self.assertEqual((done['done_tick'], done['reason']), (5, 'completed'))
+        win = calls_walk.report(['walk-goal 1 1 REACH', 'walk-destination next',
+                                 'walk-end 8 mission-success 60 1 4 5 1 2 3 9 10'])
+        self.assertEqual((win['reason'],win['destination']), ('mission-success','next'))
+        self.assertNotIn('done_tick',win)
         hit = calls_walk.report(['walk-clearance 95 0 1 1 0 2',
                                  'walk-end 100 obstructed 20 1 0 120 0 5 7 -1 -1'])
         self.assertEqual(hit['stalled_ticks'], 95)
@@ -242,6 +268,24 @@ class ScriptTests(unittest.TestCase):
                 b"tag xmodel/camera tag_view_cam 1 0 0 0 1 0 0 0 1 0 0 60\n"
                 b"tag xmodel/camera tag_guy_feet 1 0 0 0 1 0 0 0 1 0 0 0\n")
         row = sweep.run_script(BUILD/'campaign_script', 'demo', data+sweep.script_input({'maps/demo.gsc': body}))
+        self.assertEqual(row['result'], 'stopped function complete')
+
+    def test_two_actors_end_in_one_tick(self):
+        body = b"""
+        #using_animtree("fixture");
+        main() {
+            view = spawn("script_model",(0,0,0));
+            actor = spawn("script_model",(0,0,0));
+            view setflaggedanimknobrestart("camera", %sync);
+            actor setflaggedanimknobrestart("body", %sync);
+            view waittillmatch("camera", "end");
+            actor waittillmatch("body", "end");
+            if (gettime() != 100) bad_clock();
+            complete();
+        }
+        """
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', b'clip sync 2 20 0\n'+
+                               sweep.script_input({'maps/demo.gsc': body}), ticks=10)
         self.assertEqual(row['result'], 'stopped function complete')
 
     def test_animation_callback(self):
@@ -650,6 +694,7 @@ class ScriptTests(unittest.TestCase):
                 if (isdefined(a checkgrenadethrowpos((0,0,80), "min time", (5000,0,80)))) too_far();
                 v = a checkgrenadethrowpos((0,0,80), "min energy", (300,0,80));
                 if (!isdefined(v)) missed_arc();
+                a magicgrenademanual((12,34,56), (-60,0,40), 4);
                 a throwgrenade();
                 if (a.grenadeammo != 0) missed_release();
                 pickup = a dropweapon(a.weapon, "right", 95);

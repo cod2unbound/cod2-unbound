@@ -229,6 +229,7 @@ static int RunMap(char **argv)
     traces.checkcount.verts = CM_Hunk_Alloc(cm.vertCount * sizeof(int), "verts", 0);
 
     SpVehicleGroundProvider(VehicleTerrain);
+    SpVehicleContactProvider(CallsVehicleContacts);
     if (!strncmp(argv[6],"walk:maps/",10)) {
         extern int CallsWalk(const void *, size_t, const char *);
         return CallsWalk(map,length,argv[6]+5);

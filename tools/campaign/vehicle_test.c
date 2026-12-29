@@ -323,6 +323,7 @@ static void Driver(void)
         assert(Drive(&f,v) && GunsStep(&f));
     }
     assert(v->speed < 0 && h.state.viewAngles[0] == -30);
+    assert(VehicleScriptSpeed(v) == -v->speed*INCHES_PER_MPH);
     f.line = Trace;
     obstruction = 1;
     assert(Drive(&f,v) && v->blocked && !v->speed);

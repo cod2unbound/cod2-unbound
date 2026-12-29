@@ -84,11 +84,17 @@ def report(lines):
     if post:
         result['defensive_node'] = int(post)
     result['triggers'] = list(dict.fromkeys(s.split(' ', 2)[2] for s in lines if s.startswith('walk-trigger ')))
+    via = [int(s.split()[2]) for s in lines if s.startswith('walk-via ')]
+    if via:
+        result['via_reached'] = via
     clearance = next((s.split()[1:] for s in lines if s.startswith('walk-clearance ')), None)
     if clearance:
         result.update(stalled_ticks=int(clearance[0]), linked_to=int(clearance[1]),
                       ahead=dict(zip(('stand', 'crouch', 'prone', 'raised'),
                                      (('open', 'world', 'entity')[int(v)] for v in clearance[2:]))))
+    destination = next((s.split()[1] for s in lines if s.startswith('walk-destination ')), None)
+    if destination and destination != '-':
+        result['destination'] = destination
     if goal:
         result.update(first_tick=int(goal[1]), objective_id=int(goal[2]), objective=goal[3])
     if end:
@@ -116,10 +122,19 @@ def report(lines):
     return result
 
 
-def walk(exe, name, data, climbs, payload, ticks, recover=False):
+def via_node(text):
+    number, _, posture = text.partition('/')
+    if not number.isdecimal() or not 1 <= int(number) <= 65535 or posture not in ('', 'crouch', 'prone'):
+        raise argparse.ArgumentTypeError('Expected a node slot, optionally followed by /crouch or /prone.')
+    return int(number), ('', 'crouch', 'prone').index(posture)
+
+
+def walk(exe, name, data, climbs, payload, ticks, recover=False, via=()):
+    route = f'walk {ticks} {int(recover)} {len(via)}\n'
+    route += ''.join(f'via {slot} {stance}\n' for slot, stance in via)
     command = [exe, str(len(data)), '0', '0', '0', '0', 'walk:maps/'+name]
     try:
-        proc = subprocess.run(command, input=data+f'walk {ticks} {int(recover)}\n'.encode()+climbs+sweep.entity_input(data)+payload,
+        proc = subprocess.run(command, input=data+route.encode()+climbs+sweep.entity_input(data)+payload,
                               capture_output=True, timeout=180)
     except subprocess.TimeoutExpired as e:
         return {'reason': 'timeout', 'exit': 124, 'tail': (e.stdout or b'')[-256:].decode('ascii', 'replace')}
@@ -142,7 +157,11 @@ def main():
     parser.add_argument('--ticks', type=int, default=2400)
     parser.add_argument('--map', action='append')
     parser.add_argument('--recover', action='store_true', help='Try low passages and low obstacles when stalled.')
+    parser.add_argument('--via', action='append', type=via_node, default=[], metavar='SLOT[/STANCE]',
+                        help='Approach a path node first. Repeat to follow a route on one map.')
     args = parser.parse_args()
+    if args.via and (len(args.map or []) != 1 or len(args.via) > 64):
+        parser.error('Use up to 64 approach nodes with one map.')
     members = sweep.catalogue(sweep.require_archives(args.data/'main'))
     maps = {m[1]: item for path, item in members.items() if (m := sweep.MAP.fullmatch(path))}
     if not 1 <= args.ticks <= 72000 or set(args.map or [])-maps.keys():
@@ -155,7 +174,7 @@ def main():
             row = {'reason': 'presentation'}
         else:
             data = sweep.read_member(maps[name], 192*sweep.MIB)
-            row = walk(args.build/'campaign_map', name, data, climbs, payload, args.ticks, args.recover)
+            row = walk(args.build/'campaign_map', name, data, climbs, payload, args.ticks, args.recover, args.via)
             bad |= bool(row['exit'] or row.get('stop_count') or row['reason'] == 'worker-error')
         print(json.dumps(dict(name=name, **row)), flush=True)
         print(name, row['reason'], row.get('tick', ''), row.get('stops', [])[:1], file=sys.stderr, flush=True)

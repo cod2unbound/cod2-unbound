@@ -52,6 +52,7 @@ typedef struct {
     unsigned tagCount, riderCount, *riderSlots;
     Rider **riders;
     SpWorld *world;
+    int (*contacts)(SpWorld *, SpId, unsigned, const float *, const float *);
     SpLineTrace line;
     Waypoint **points;
     Vehicle **bySlot;
@@ -62,6 +63,7 @@ typedef struct {
 } Fleet;
 
 int DeferVehicleEvents(Fleet *, unsigned);
+float VehicleScriptSpeed(const Vehicle *);
 int Drive(Fleet *, Vehicle *);
 int DamageStep(Fleet *, Vehicle *);
 int VehicleHealth(Fleet *, Vehicle *);

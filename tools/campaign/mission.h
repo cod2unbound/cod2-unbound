@@ -43,6 +43,7 @@ void CallsAttachment(const SpCastMember *, int);
 int CallsTag(const SpEntity *, const SpCastMember *, const char *, const char *, vec3_t *);
 void CallsCheckThrow(SpMission *,SpCastMember *,SpLineTrace);
 int CallsRelease(SpMission *,SpCastMember *);
+BuiltinMethod CallsManualGrenade(SpMission *);
 void CallsMagicBullet(SpMission *,SpLineTrace);
 void CallsAimedShot(SpMission *,SpCastMember *,int,SpLineTrace);
 void CallsAddTracer(const float *,const float *);
@@ -53,6 +54,8 @@ int CallsCompanion(SpCastMember *, const char *);
 int CallsCameraPose(const SpCastMember *, const char *, float (*)[3]);
 int CallsCameraClip(const char *);
 void CallsReadCamera(const SpClip *,unsigned);
+void CallsTickTracks(SpHost *, unsigned, SpCastMember *,
+                     void (*)(SpHost *,unsigned,SpCastMember *,SpTrack *));
 void CallsCycleOffset(void);
 void CallsCustomAnim(scr_entref_t);
 void CallsSunStart(SpPresentation *);

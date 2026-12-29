@@ -523,6 +523,7 @@ int SpScene(int check)
     SpSetLineTrace(SpLine);
     SpSetMaskedLine(SpLineMask);
     SpVehicleGroundProvider(VehicleTerrain);
+    SpVehicleContactProvider(CallsVehicleContacts);
     SpMission *mission = SpMissionStart(script);
     if (!mission || !mission->world->start.generation)
         return 1;

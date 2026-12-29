@@ -182,3 +182,23 @@ int CallsCameraPose(const SpCastMember *a, const char *tag, float (*out)[3])
     }
     return 1;
 }
+
+/* Let a thread woken by one actor subscribe to another actor's end on
+   the same tick. Resume only after the sending track has been updated,
+   since a listener can replace the clip or delete the entity. */
+void CallsTickTracks(SpHost *h, unsigned i, SpCastMember *a,
+                     void (*advance)(SpHost *,unsigned,SpCastMember *,SpTrack *))
+{
+    extern void Scr_RunCurrentThreads(void);
+    SpTrack *tracks[] = {&a->motion,&a->face};
+    for (int j = 0; j < 2; ++j) {
+        SpTrack *t = tracks[j];
+        if (!t->duration) continue;
+        int ended = t->notify && h->state.tick-t->began >= t->duration;
+        advance(h,i,a,t);
+        if (ended) {
+            Scr_RunCurrentThreads();
+            if (!SpResolve(h,a->id)) break;
+        }
+    }
+}

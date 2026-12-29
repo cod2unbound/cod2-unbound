@@ -250,6 +250,7 @@ int RouteStep(Fleet *f, Vehicle *v)
             } else if (horizontal > 0) {
                 a[1] = TurnToward(a[1],yaw,step);
             }
+            if (f->contacts && !f->contacts(f->world,v->id,v->hull,o,to)) return 0;
             memcpy(o,to,sizeof(to));
             v->distance += travel;
             budget -= travel;

@@ -12,12 +12,15 @@ typedef struct { const char *name; float center[3]; } SpWheel;
 SP_API unsigned SpVehicleWheels(SpWorld *, SpId, SpWheel [32]);
 SP_API const char *SpGunFlash(SpWorld *, SpId);
 SP_API const char *SpGunSound(SpWorld *, SpId);
+typedef int (*SpVehicleContacts)(SpWorld *, SpId, unsigned, const float *, const float *);
+SP_API void SpVehicleContactProvider(SpVehicleContacts);
 SP_API void SpVehicleGroundProvider(const char *(*)(SpWorld *,const float *));
 SP_API void SpVehicleInput(int, int, int, int, float, float);
 SP_API int SpVehicleViewFor(SpWorld *, SpId, SpVehicleView *);
 #ifndef CAMPAIGN_ACTOR_BINDINGS
 const char *VehicleTerrain(SpWorld *,const float *);
 int SpVehicleDriveProbe(const char *);
+int CallsVehicleContacts(SpWorld *, SpId, unsigned, const float *, const float *);
 int VehicleClip(SpWorld *, SpId, SpId, trace_t *, const float *, const float *,
                 const float *, const float *, int);
 #endif
