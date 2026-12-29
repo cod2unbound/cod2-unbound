@@ -274,15 +274,12 @@ enum GameLink {
 }
 
 /// The command line each engine takes. `main` (src/unix/linux_common.c) joins the arguments with spaces.
-/// CoD2x (`Com_Cod2xParseCommandLine`, src/PC/qcommon/common.c) refuses a line of 1,024 bytes or more with
-/// "Command line too long" and runs at most 32 commands; the original 1.3 (`Com_Init`, same file) runs at
-/// most 31 `+` commands and silently merges the rest into the last one. Its 4,096-byte buffer is kept
-/// under 3,900 bytes. Only `+` starts a command in what the launcher writes: values are quoted and can't
-/// hold one (`GameSettings.safeValue`).
+/// Leave room in the 4,096-byte buffer for the dedicated prefix and other startup text.
+/// Original reserves the first slot for text before the first plus sign. CoD2x skips that text.
 enum EngineCommandLine {
     struct Limits: Equatable { let commands: Int; let bytes: Int }
     static func limits(for engine: GameEngine) -> Limits {
-        engine == .cod2x ? Limits(commands: 32, bytes: 1023) : Limits(commands: 31, bytes: 3899)
+        Limits(commands: engine == .cod2x ? 32 : 31, bytes: 3899)
     }
     /// What is too long for `engine`, in a sentence with the fix; nil when it fits. inEditor: shown under Extra
     /// launch options itself, so the fix doesn't say where they are.
@@ -397,6 +394,9 @@ struct GameLaunchPlan {
     /// `largestStartProblem` passes nil, to count the arguments itself.
     init(settings: GameSettings, dataPath: String, homePath: String, link: LaunchLink? = nil, demo: String? = nil, demoTime: Int? = nil, forwarded: [String] = [], configStudio: ConfigStudioLaunch? = nil, connection: ConfigConnectionLaunch? = nil,
          loadout: ((String) -> String?)? = nil, metal: Bool = false, engine: GameEngine? = .cod2x) throws {
+        if let message = GameDataFolder.pathProblem(dataPath) ?? GameDataFolder.pathProblem(homePath) {
+            throw LauncherError(message: message)
+        }
         guard GameSettings.safeValue(dataPath), GameSettings.safeValue(homePath) else { throw LauncherError(message: "Game paths contain unsupported characters.") }
         // The engine plays its three intro films when com_introPlayed is false and then records them as
         // played. Only a plain launch to the game menu shows them: a server link, a demo or forwarded
@@ -615,11 +615,11 @@ enum PathDisplay {
 /// now, because its drive isn't connected or it moved: Home then says so and offers Choose Folder…, rather
 /// than first-run setup starting over and offering to download the game again.
 enum GameDataFolder {
-    // FS_BuildOSPath_Internal allows 255 bytes. Reserve two slashes, the longest
+    // FS_BuildOSPath_Internal allows 1,023 bytes. Reserve two slashes, the longest
     // built-in search directory (devraw_shared/taiwanese, 23 bytes), and 70 bytes
     // for the original game's longest archive member path. Startup's generated
     // localization and config names fit in 64-byte buffers, including their NUL.
-    static let maximumPathBytes = 255 - 2 - 23 - 70
+    static let maximumPathBytes = 1023 - 2 - 23 - 70
     static let pathTooLongMessage = "This folder’s path is too long for the game. Move or copy the Call of Duty 2 folder to a shorter path, such as your home folder."
 
     static func pathProblem(_ path: String) -> String? {
@@ -1559,7 +1559,8 @@ struct GameSettings: Codable, Sendable, Equatable {
         return (name, value)
     }
     static func safeValue(_ value: String) -> Bool {
-        value.utf8.count <= 512 && !value.unicodeScalars.contains { $0.value < 32 || $0.value == 127 || "\";\\+".unicodeScalars.contains($0) }
+        value.utf8.count <= (value.hasPrefix("/") ? GameDataFolder.maximumPathBytes : 512)
+            && !value.unicodeScalars.contains { $0.value < 32 || $0.value == 127 || "\";\\+".unicodeScalars.contains($0) }
     }
     func dvars() throws -> [(String, String)] {
         guard DisplayResolution(resolution) != nil, ["exclusive", "borderless", "spaces", "windowed"].contains(fullscreen),
@@ -1581,7 +1582,7 @@ struct GameSettings: Codable, Sendable, Equatable {
                 throw LauncherError(message: "Advanced options use one “dvar value” per line. Paths, passwords and the renderer’s settings are managed separately.")
             }
             let value = pair.1
-            guard Self.safeValue(value) else { throw LauncherError(message: "Dvar values cannot contain quotes, separators or control characters.") }
+            guard value.utf8.count <= 512, Self.safeValue(value) else { throw LauncherError(message: "Dvar values cannot contain quotes, separators or control characters.") }
             pairs.removeAll { $0.0 == name }; pairs.append((name, value))
         }
         guard pairs.reduce(0, { $0 + $1.0.utf8.count + $1.1.utf8.count + 12 }) < 2500 else { throw LauncherError(message: "Advanced options exceed the engine's startup limit.") }

@@ -187,7 +187,7 @@ void FS_FreeFile(void *buffer) { (void)buffer; }
 int fs_loadStack;
 char fs_gamedir[256];
 FUZZ_DVAR(fs_homepath);
-void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath) { (void)base; (void)game; (void)qpath; ospath[0] = '\0'; }
+void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath, size_t capacity) { (void)base; (void)game; (void)qpath; (void)capacity; ospath[0] = '\0'; }
 FILE *FS_FileOpen(const char *path, const char *mode) { (void)path; (void)mode; return NULL; }
 int FS_FileClose(FILE *stream) { (void)stream; return 0; }
 void *Hunk_AllocateTempMemoryInternal(int size) { (void)size; abort(); }

@@ -345,7 +345,7 @@ BOOL FindNextFileA(HANDLE hFindFile, LPWIN32_FIND_DATAA lpFindFileData);
 
 typedef struct {
     DIR *dir;
-    char dirpath[512];
+    char dirpath[COD2_OSPATH];
     char pattern[260];
     int find_dirs;
 } FFState;
@@ -368,8 +368,10 @@ HANDLE FindFirstFileA(LPCSTR lpFileName, LPWIN32_FIND_DATAA lpFindFileData)
     slash = strrchr(lpFileName, '/');
     if (slash) {
         int dirlen = (int)(slash - lpFileName);
-        if (dirlen >= (int)sizeof(state->dirpath))
-            dirlen = (int)sizeof(state->dirpath) - 1;
+        if (dirlen >= (int)sizeof(state->dirpath)) {
+            free(state);
+            return (HANDLE)-1;
+        }
         memcpy(state->dirpath, lpFileName, dirlen);
         state->dirpath[dirlen] = '\0';
         strncpy(state->pattern, slash + 1, sizeof(state->pattern) - 1);
@@ -429,7 +431,7 @@ BOOL FindNextFileA(HANDLE hFindFile, LPWIN32_FIND_DATAA lpFindFileData)
         if (fnmatch(state->pattern, entry->d_name, FNM_CASEFOLD) != 0)
             continue;
 
-        snprintf(fullpath, sizeof(fullpath), "%s/%s", state->dirpath, entry->d_name);
+        if (snprintf(fullpath, sizeof(fullpath), "%s/%s", state->dirpath, entry->d_name) >= sizeof(fullpath)) continue;
         memset(lpFindFileData, 0, sizeof(_WIN32_FIND_DATAA));
 
         if (stat(fullpath, &st) == 0) {

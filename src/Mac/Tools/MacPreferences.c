@@ -70,7 +70,7 @@ static void write_launcher_setting(const char *folder, const char *value)
 #define PREFS_FILE ".cod2/preferences"
 #define MAX_LINE 1024
 
-static char prefs_path[512] = { 0 };
+static char prefs_path[COD2_OSPATH] = { 0 };
 
 static void ensure_prefs_path(void)
 {
@@ -84,10 +84,13 @@ static void ensure_prefs_path(void)
     if (!home)
         home = ".";
 #endif
-    snprintf(prefs_path, sizeof(prefs_path), "%s/%s", home, PREFS_FILE);
+    if (snprintf(prefs_path, sizeof(prefs_path), "%s/%s", home, PREFS_FILE) >= sizeof(prefs_path)) {
+        prefs_path[0] = 0;
+        return;
+    }
 
     {
-        char dir[512];
+        char dir[COD2_OSPATH];
         snprintf(dir, sizeof(dir), "%s/%s", home, PREFS_DIR);
         mkdir(dir, 0755);
     }

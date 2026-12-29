@@ -93,12 +93,16 @@ OSStatus MacFolders_GetDataFolderItemPath(const char *inItem, char *outPath, int
     if (error != noErr)
         return error;
 
+    if (inMaxPath <= 0) return -50;
     error = FSRefMakePath(&ref, (UInt8 *)outPath, inMaxPath);
     if (error != noErr)
         return error;
 
-    if (inItem[0] != '/' && inItem[0] != '\\') {
-        size_t len = strlen(outPath);
+    size_t len = strlen(outPath);
+    int separator = inItem[0] != '/' && inItem[0] != '\\';
+    if (len + separator >= (size_t)inMaxPath || strlen(inItem) >= (size_t)inMaxPath - len - separator)
+        return -50;
+    if (separator) {
         outPath[len] = '/';
         outPath[len + 1] = '\0';
     }

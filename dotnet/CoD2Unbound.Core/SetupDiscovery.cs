@@ -7,7 +7,8 @@ namespace CoD2Unbound.Core;
 
 public static partial class SetupDiscovery
 {
-    private const int MaximumDataPathBytes = 160;
+    // Reserve two slashes, the longest built-in directory and the longest original archive member.
+    private const int MaximumDataPathBytes = 1023 - 2 - 23 - 70;
     private const string DataPathTooLong =
         "This folder’s path is too long for the game. Move or copy the Call of Duty 2 folder to a shorter path, such as your home folder.";
 

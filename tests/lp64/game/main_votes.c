@@ -12,6 +12,8 @@ extern void CalculateRanks(void);
 extern void CheckVote(void);
 extern void ExitLevel(void);
 level_locals_t level;
+static client_t slots[8];
+serverStatic_t svs = { .clients = slots };
 static gclient_t clients[8];
 static dvar_t maxclients, abstain;
 const dvar_t *g_maxclients = &maxclients;

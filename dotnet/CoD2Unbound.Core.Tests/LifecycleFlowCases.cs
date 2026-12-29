@@ -391,7 +391,7 @@ internal static partial class Program
         Check("A long saved game folder blocks a new client or hosted server", () =>
         {
             const string message = "This folder’s path is too long for the game. Move or copy the Call of Duty 2 folder to a shorter path, such as your home folder.";
-            string dataPath = "C:/" + new string('a', 158);
+            string dataPath = "C:/" + string.Concat(Enumerable.Repeat(new string('a', 150) + "/", 6)) + new string('b', 20);
             var files = new MemoryPlatform(dataPath);
             foreach (string archive in GameArchives.Required)
                 files.PutFile(archive);

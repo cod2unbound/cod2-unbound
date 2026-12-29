@@ -59,6 +59,26 @@ else:
         server[:end]))
     start = footers[-1].end()
 (out / 'server_anim_init_source.h').write_text(server[start:end])
+# Keep the real placement traces and the code that applies their fractions.
+# Older movement baselines predate this test and may not have either routine.
+if a.baseline:
+    (out / 'gun_helpers.h').write_text('')
+else:
+    misc = (ROOT / 'src/PC/game_mp/g_misc_mp.c').read_text()
+    players = (ROOT / 'src/PC/cgame_mp/cg_players_mp.c').read_text()
+    helpers = '#define TEST_GUN_PLACEMENT 1\n'
+    for name in ('GMisc_VectorCopy', 'GMisc_Vec3Lerp'):
+        start = misc.index('static inline void ' + name + '(')
+        helpers += misc[start:misc.index('\n}', start) + 2] + '\n'
+    for name in ('GMISC_TURRET_PLACEMENT_MASK', 'GMISC_DEFAULT_VIEWHEIGHT'):
+        helpers += 'enum { ' + re.search(name + r' = \w+', misc)[0] + ' };\n'
+    (out / 'gun_helpers.h').write_text(helpers)
+    start = misc.index('    GMisc_VectorCopy(ent->client->ps.origin, start);')
+    end = misc.index('    BG_PlayerStateToEntityState(', start)
+    (out / 'gun_server.h').write_text(misc[start:end])
+    start = players.index('            float start[3], end[3];', players.index('void CG_PlayerTurretPositionAndBlend('))
+    end = players.index('\n        }\n    }\n}', start)
+    (out / 'gun_observer.h').write_text(players[start:end] + '\n')
 snappath = 'src/PC/win32/win_shared.c'
 snap = subprocess.check_output(['git', 'show', f'{a.baseline}:{snappath}'], cwd=ROOT, text=True) if a.baseline else (ROOT / snappath).read_text()
 start = snap.index('void Sys_SnapVector(float *v)\n{')

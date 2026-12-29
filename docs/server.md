@@ -303,6 +303,12 @@ On macOS, allow incoming connections for the actual dedicated executable when
 the application firewall prompts. In System Settings → Network → Firewall →
 Options, add/allow the executable as needed; do not disable the whole firewall.
 Apple describes the controls in [Allow incoming connections](https://support.apple.com/en-gb/guide/mac-help/mh34041/26/mac/26).
+
+The game can also ask to accept incoming connections on your Mac. If you choose
+**Deny** for the game, **Join Game → Local** can stay empty because the firewall
+blocks replies to the search. Favorites and connecting by address still work.
+You can allow incoming connections for the game in the same firewall options.
+
 For routed LANs/cloud machines, allow the selected UDP port in the host/network
 firewall and restrict who can reach rcon.
 

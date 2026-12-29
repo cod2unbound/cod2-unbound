@@ -2818,7 +2818,8 @@ static void Com_Freeze_f(void)
 
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 static const char *com_cod2xCommandLine;
-static char com_cod2xCommandLineCopy[1024];
+/* Allow both full roots, the launch options and the dedicated prefix. */
+static char com_cod2xCommandLineCopy[4096 + sizeof("+set dedicated 2 ")];
 
 /* The command line as CoD2x splits it: '+', a new line or ',' starts a command,
    and the text before the first one is dropped. Quotes protect separators, \"
@@ -2833,7 +2834,7 @@ static void Com_Cod2xParseCommandLine(char *commandLine)
     com_numConsoleLines = 0;
     com_cod2xCommandLine = commandLine;
     if (strlen(commandLine) >= sizeof(com_cod2xCommandLineCopy)) {
-        Com_Error(1, "Command line too long: %s", commandLine);
+        Com_Error(1, "The launch options are too long. Shorten the folder paths or remove some options.");
         return;
     }
     strcpy(com_cod2xCommandLineCopy, commandLine);

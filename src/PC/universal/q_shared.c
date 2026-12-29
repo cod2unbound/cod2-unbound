@@ -666,7 +666,7 @@ void Info_SetValueForKey_Big(char *s, const char *key, const char *value)
         return;
 
     len = Com_sprintf(newi, 8192, "\\%s\\%s", key, cleanValue);
-    if (len <= 0) {
+    if (len <= 0 || len >= (int)sizeof(newi)) {
 #if COD2_RECONCILED
         Com_Printf("\025Info buffer length exceeded, not including key/value pair in response\n");
 #else
@@ -679,7 +679,9 @@ void Info_SetValueForKey_Big(char *s, const char *key, const char *value)
     /* Upstream allows 8192 characters; the caller must also own the NUL. */
     if (strlen(newi) + strlen(s) > 8192 || strlen(newi) + strlen(s) >= capacity) {
 #else
-    if (strlen(newi) + strlen(s) > 1024) {
+    /* System info travels as a big config string. The 1.3 reader and writer
+     * each have 8192 bytes including the terminator. Ordinary info is smaller. */
+    if (strlen(newi) + strlen(s) >= 8192) {
 #endif
 #if COD2_RECONCILED
         Com_Printf("\025Info string length exceeded\nkey: '%s'\nvalue: '%s'\nInfo string:\n%s\n", key, value, s);

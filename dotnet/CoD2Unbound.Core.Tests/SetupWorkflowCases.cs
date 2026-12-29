@@ -320,13 +320,33 @@ internal static partial class Program
             Equal<string?>(null, SetupDiscovery.VirtualStoreCopy(@"C:\Local", @"\\server\share\Call of Duty 2"));
         });
 
-        Check("Setup refuses game folders over 160 UTF-8 bytes and keeps the saved folder", () =>
+        Check("Setup refuses game folders over 928 UTF-8 bytes and keeps the saved folder", () =>
         {
             const string message = "This folder’s path is too long for the game. Move or copy the Call of Duty 2 folder to a shorter path, such as your home folder.";
             var files = new ArchiveFiles();
             var storage = new MemoryPlatform("C:/home");
-            string atLimit = "C:/" + new string('é', 78) + "a";
+            static string AtLength(int bytes)
+            {
+                string root = "C:/";
+                while (bytes - root.Length > 180)
+                    root += new string('x', 150) + "/";
+                int remaining = bytes - root.Length;
+                return root + new string('é', remaining / 2) + new string('a', remaining % 2);
+            }
+            foreach (int length in new[] { 160, 200, 255, 400, 900 })
+            {
+                string path = AtLength(length);
+                foreach (string archive in GameArchives.Required) files.Present.Add((path, archive));
+                var candidate = new SetupSession(files, storage, storage, path, false, step: SetupStep.Data);
+                Equal(SetupDataState.Found, candidate.Data.State);
+            }
+            string atLimit = AtLength(928);
             string overLimit = atLimit + "b";
+            foreach (var edition in new[] { GameEdition.Original, GameEdition.Cod2x })
+            {
+                var plan = GameLaunchPlan.Client(new ClientLaunchRequest(edition, new GameSettings(), atLimit, "C:/home"));
+                Equal(true, plan.Arguments.Contains("\"" + atLimit + "\""));
+            }
             foreach (string archive in GameArchives.Required)
             {
                 files.Present.Add((atLimit, archive));

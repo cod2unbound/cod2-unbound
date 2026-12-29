@@ -1,0 +1,223 @@
+"""Run the isolated map and script probes on local stock archives, without extraction."""
+import argparse
+from collections import Counter
+import json
+from pathlib import Path
+import re
+import struct
+import subprocess
+import sys
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from tools.game_data import require_archives
+
+MAP = re.compile(r'maps/([a-z0-9_-]+)\.d3dbsp')
+SCRIPT = re.compile(r'[a-z0-9_/-]+\.gsc')
+NONCODE = re.compile(rb'//[^\n]*|/\*.*?\*/|"(?:[^"\\]|\\.)*"', re.S)
+INCLUDE = re.compile(rb'#include\s+([\w/\\]+)', re.I)
+FUNCTION = re.compile(rb'\b(\w+)\s*\([\w,\s]*\)\s*\{')
+MIB = 1024 * 1024
+
+
+def catalogue(archives):
+    """Later numbered patches win. Never search mod folders or loose files."""
+    members = {}
+    for path in sorted(archives):
+        if not re.fullmatch(r'iw_\d\d\.iwd', path.name.lower()):
+            continue
+        with zipfile.ZipFile(path) as archive:
+            for info in archive.infolist():
+                key = info.filename.lower().replace('\\', '/')
+                if MAP.fullmatch(key) or SCRIPT.fullmatch(key):
+                    members[key] = path, info
+    return members
+
+
+def read_member(item, limit):
+    path, info = item
+    if info.file_size > limit:
+        raise ValueError('oversized member')
+    with zipfile.ZipFile(path) as archive:
+        return archive.read(info)
+
+
+def script_input(sources):
+    # The compiler asks its native resolver before linking imported GSC
+    # functions. Reserve those names so the real linker can resolve them.
+    code = {name: NONCODE.sub(b' ', src).lower() for name, src in sources.items()}
+    defined = {name: set(FUNCTION.findall(text)) for name, text in code.items()}
+    symbols, external = set(), set()
+    for name, text in code.items():
+        local = defined[name].copy()
+        for path in INCLUDE.findall(text):
+            exported = defined.get(path.decode().replace('\\', '/') + '.gsc', set())
+            symbols.update(exported)
+            local.update(exported)
+        # Native lookup is cached across files. A script-local helper can
+        # share a name with a native used in a different source file.
+        external.update(set(re.findall(rb'(?<![:\w])(\w+)\s*\(', text)) - local)
+    symbols -= external
+    parts = [b'symbol ' + name + b'\n' for name in sorted(symbols)]
+    for name, source in sources.items():
+        parts.extend([f'file {name} {len(source)}\n'.encode(), source])
+    return b''.join(parts) + b'end\n'
+
+
+def load_scripts(members):
+    sources = {}
+    total = 0
+    paths = sorted({path for name, (path, _) in members.items() if SCRIPT.fullmatch(name)})
+    for path in paths:
+        with zipfile.ZipFile(path) as archive:
+            for name, (owner, info) in members.items():
+                if path != owner or not SCRIPT.fullmatch(name) or '/mp/' in name:
+                    continue
+                total += info.file_size
+                if total > 32*MIB or info.file_size > 4*MIB:
+                    raise ValueError('script catalogue too large')
+                sources[name] = archive.read(info)
+    return script_input(sources)
+
+
+def map_info(data):
+    if len(data) < 320 or data[:8] != b'IBSP\x04\0\0\0':
+        raise ValueError('invalid BSP header')
+    size, offset = struct.unpack_from('<ii', data, 8 + 37*8)
+    if size < 0 or offset < 320 or offset + size > len(data):
+        raise ValueError('invalid entity lump')
+    classes = Counter()
+    starts = []
+    for body in re.findall(rb'\{([^{}]*)\}', data[offset:offset+size]):
+        fields = dict(re.findall(rb'"([^"]+)"\s*"([^"]*)"', body))
+        kind = fields.get(b'classname', b'').lower()
+        classes[kind] += 1
+        if kind == b'info_player_start':
+            xyz = fields.get(b'origin', b'').split()
+            angles = fields.get(b'angles', b'').split()
+            yaw = angles[1] if len(angles) == 3 else fields.get(b'angle', b'0')
+            if len(xyz) == 3:
+                starts.append([float(v) for v in [*xyz, yaw]])
+    counts = {prefix: sum(n for k, n in classes.items() if k.startswith(prefix.encode()))
+              for prefix in ('actor_', 'node_', 'script_vehicle', 'misc_turret', 'trigger_')}
+    counts['starts'] = len(starts)
+    return counts, starts
+
+
+def mp_bindings():
+    """Name overlap only. Even a matching MP callback may need a new contract."""
+    result = set()
+    for unit in ('g_scr_main_mp', 'g_client_script_cmd_mp', 'g_hudelem_mp', 'g_scr_mover_mp'):
+        text = (ROOT / 'src/PC/game_mp' / (unit + '.c')).read_text()
+        for name, kind in re.findall(r'\{\s*"([\w]+)",\s*\(Builtin(Function|Method)\)', text):
+            result.add(f'{kind} {name}'.lower())
+    return result
+
+
+def run_script(exe, name, payload):
+    result = subprocess.run([exe, 'maps/' + name], input=payload, capture_output=True, timeout=30)
+    lines = result.stdout.decode('ascii', 'replace').splitlines()
+    needs = sorted({line[6:] for line in lines if line.startswith('needs ')})
+    stops = [line for line in lines if line.startswith(('failed ', 'stopped ', 'yielded-or-returned'))]
+    return dict(compiled='compiled' in lines, files=sum(s.startswith('loaded ') for s in lines),
+                requests=needs, missing=[s[8:] for s in lines if s.startswith('missing ')],
+                result=stops[-1] if stops else f'process exit {result.returncode}', exit=result.returncode)
+
+
+def run_map(exe, data, start, route):
+    args = [exe, str(len(data)), *map(str, start), route]
+    if route == 'interactive':
+        print('Move with W A S D, turn with J L, quit with Q. Press Return after a command.', flush=True)
+        with subprocess.Popen(args, stdin=subprocess.PIPE) as child:
+            try:
+                child.stdin.write(data)
+                child.stdin.flush()
+                for line in sys.stdin:
+                    keys = re.sub('[^wasdjlq]', '', line.lower())
+                    child.stdin.write(keys.encode())
+                    child.stdin.flush()
+                    if 'q' in keys:
+                        break
+            finally:
+                child.stdin.close()
+            return {'exit': child.wait(timeout=30)}
+    result = subprocess.run(args, input=data, capture_output=True, timeout=30)
+    if result.returncode:
+        return {'exit': result.returncode, 'error': result.stderr.decode('ascii', 'replace')[:200]}
+    return dict(json.loads(result.stdout), exit=0)
+
+
+def inspect(build, name, member, payload, route):
+    row = {'name': name, 'presentation': name.startswith(('movie_', 'slideshow_'))}
+    try:
+        row['script'] = run_script(build/'campaign_script', name, payload)
+    except subprocess.TimeoutExpired:
+        row['script'] = {'exit': 124, 'result': 'timeout'}
+    stop = row['script']['result']
+    if stop.startswith('stopped '):
+        stop = 'VM stopped at unavailable ' + stop[8:]
+    print(f'{name}: {stop}', file=sys.stderr, flush=True)
+    try:
+        data = read_member(member, 192*MIB)
+        row['entities'], starts = map_info(data)
+        if not starts:
+            raise ValueError('no player start')
+        row['map'] = run_map(build/'campaign_map', data, starts[0], route)
+    except subprocess.TimeoutExpired:
+        row['map'] = {'exit': 124, 'error': 'timeout'}
+    except (ValueError, zipfile.BadZipFile, OSError) as exc:
+        row['map'] = {'exit': 2, 'error': str(exc)}
+    return row
+
+
+def passed(row):
+    """Movement requires a grounded before/after pair, not just a successful load."""
+    scene, script = row['map'], row['script']
+    return (not scene['exit'] and not script['exit'] and script['compiled'] and
+            script['result'].startswith(('stopped ', 'yielded-or-returned')) and
+            scene['grounded'] and scene['steps'] > 0 and scene['distance'] > 0 and
+            min(scene['pixels']) > 0 and scene['frames'][0] != scene['frames'][1])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--build', type=Path, required=True)
+    parser.add_argument('--data', type=Path, required=True, help='Game folder containing main/')
+    parser.add_argument('--map', help='One map basename. Default: every single-player BSP')
+    control = parser.add_mutually_exclusive_group()
+    control.add_argument('--check', action='store_true', help='Require stand, walk, draw and VM entry')
+    parser.add_argument('--expect', type=int, help='Fail if the installed map count differs')
+    control.add_argument('--route', help='Sequence of wasd (walk) and jl (turn)')
+    control.add_argument('--walk', action='store_true', help='Interactive terminal view of one map')
+    args = parser.parse_args()
+    if args.walk and not args.map:
+        parser.error('--walk needs --map')
+    if args.route is not None and not re.fullmatch('[wasdjl]{0,1024}', args.route):
+        parser.error('use up to 1024 movement commands')
+    route = 'interactive' if args.walk else 'auto' if args.route is None else args.route
+    members = catalogue(require_archives(args.data/'main'))
+    maps = {m[1]: item for path, item in members.items() if (m := MAP.fullmatch(path))}
+    if not maps or (args.map and args.map not in maps):
+        parser.error('campaign map not found in stock archives')
+    payload = load_scripts(members)
+    mp = mp_bindings()
+    bad = args.expect is not None and len(maps) != args.expect
+    if bad:
+        print(f'Found {len(maps)} campaign maps, expected {args.expect}', file=sys.stderr)
+    for name in sorted(maps) if not args.map else [args.map]:
+        row = inspect(args.build.resolve(), name, maps[name], payload, route)
+        script = row['script']
+        requests = set(script.pop('requests', []))
+        script['mp_name_matches'] = sorted(requests & mp)
+        script['unmatched'] = sorted(requests - mp)
+        if args.check and not passed(row):
+            print(f'{name}: check failed', file=sys.stderr)
+            bad = True
+        print(json.dumps(row, sort_keys=True), flush=True)
+        bad |= bool(row['map']['exit'] or row['script']['exit'])
+    return int(bad)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

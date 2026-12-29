@@ -26,7 +26,7 @@ suites = [
     ('ui_text_color', 'src/PC/ui_mp/ui_shared_mp.c', ['Item_TextColor']),
     ('setviewpos', 'src/PC/game_mp/g_cmds_mp.c', ['Cmd_SetViewpos_f']),
     ('callvote', 'src/PC/game_mp/g_cmds_mp.c', ['Cmd_CallVote_f', 'Cmd_Vote_f']),
-    ('infostring', 'src/PC/universal/q_shared.c', ['Info_RemoveKey', 'Info_RemoveKey_Big']),
+    ('infostring', 'src/PC/universal/q_shared.c', []),
     ('pure_iwds', 'src/PC/qcommon/files.c', ['FS_PureServerSetLoadedIwds']),
     ('timeout', 'src/PC/client_mp/cl_main_mp.c', ['CL_SetupForNewServerMap', 'CL_WatchFileRequest', 'CL_Frame']),
     ('map_loading', 'src/PC/client_mp/cl_main_mp.c', ['CL_ConnectionlessPacket']),
@@ -66,6 +66,9 @@ with tempfile.TemporaryDirectory(prefix='ws14-online-') as tmp:
         if name == 'mantle':
             source = source[:source.index('#if COD2_HOSTED\n#include "bg_mantle/01.inc"')]
         functions = [] if names else [source]
+        if name == 'infostring':
+            # Link the actual server builder and message reader/writer with the shared accessors.
+            functions = []
         if name == 'lan_query':
             # The whole network file, then the client's refresh that uses it.
             client_source = (root / 'src/PC/client_mp/cl_main_mp.c').read_text()
@@ -123,6 +126,12 @@ with tempfile.TemporaryDirectory(prefix='ws14-online-') as tmp:
                         '-o', str(obj)], check=True, cwd=root)
         exe = out / name
         extra_objects = []
+        if name == 'infostring':
+            for unit in (path, 'src/PC/qcommon/dvar_cmds.c', 'src/PC/qcommon/msg_mp.c'):
+                unit_obj = out / (Path(unit).stem + '.o')
+                subprocess.run([*flags, '-c', str(root / unit), '-o', str(unit_obj)], check=True, cwd=root)
+                extra_objects.append(str(unit_obj))
+            extra_objects.append('-Wl,-dead_strip')
         if name == 'scheduled_fx':
             memory_obj = out / 'fx_memory.o'
             subprocess.run([*flags, '-c', str(root / 'src/PC/EffectsCore/FxMemMgr.c'),

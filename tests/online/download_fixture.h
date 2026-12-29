@@ -60,8 +60,8 @@ void CL_AddReliableCommand(const char *s) { strcat(commands, s); strcat(commands
 char *Dvar_GetString(const char *name) { (void)name; return homePath; }
 char *MSG_ReadString(msg_t *msg) { (void)msg; return "https://example.test/main/map.iwd"; }
 int MSG_ReadLong(msg_t *msg) { (void)msg; return reads++ ? redirectFlags : 100; }
-void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *out)
-{ snprintf(out, 256, "%s/%s/%s", base, game, qpath); }
+void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *out, size_t capacity)
+{ snprintf(out, capacity, "%s/%s/%s", base, game, qpath); }
 int DL_BeginDownload(const char *to, const char *url, int debug)
 { (void)debug; strcpy(local, to); strcpy(remote, url); event("begin"); downloadStatus = DL_STATUS_IN_PROGRESS; return !beginFails; }
 void DL_DownloadLoop(void) { event("poll"); }

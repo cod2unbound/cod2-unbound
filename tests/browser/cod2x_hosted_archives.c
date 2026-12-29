@@ -12,7 +12,7 @@
 
 /* ---- The engine around it ------------------------------------------------------------------------------- */
 
-char fs_gamedir[256], lastValidBase[256], lastValidGame[256];
+char fs_gamedir[256], lastValidBase[COD2_OSPATH], lastValidGame[256];
 searchpath_t *fs_searchpaths;
 int fs_loadStack, fs_fakeChkSum, fs_checksumFeed, com_fileAccessed, cl_connectedToPureServer;
 fileHandleData_t fsh[74];

@@ -46,7 +46,7 @@ enum snd_alias_members_t {
 };
 
 struct directory_t {
-    char path[256];
+    char path[COD2_OSPATH];
     char gamedir[256];
 };
 

@@ -8870,7 +8870,7 @@ struct outPacket_t {
 };
 
 struct pack_t {
-    char iwdFilename[256];
+    char iwdFilename[COD2_OSPATH];
     char iwdBasename[256];
     char iwdGamename[256];
     unzFile handle;
@@ -10570,7 +10570,11 @@ struct clientStatic_t {
 
     qboolean wwwDlDisconnected;
     char downloadName[256];
-    char downloadTempName[256];
+#if defined(COD2_X64)
+    char downloadTempName[COD2_OSPATH];
+#else
+    char downloadTempName[256]; /* Original clientStatic_t layout. */
+#endif
     char originalDownloadName[64];
     qboolean downloadRestart;
     int downloadFlags;
