@@ -1758,6 +1758,7 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "dropweapon")) return (BuiltinMethod)DropWeapon;
     if (!strcmp(name, "checkgrenadethrowpos")) return (BuiltinMethod)CheckThrow;
     if (!strcmp(name, "throwgrenade")) return (BuiltinMethod)ReleaseGrenade;
+    if (!strcmp(name, "magicgrenademanual")) return CallsManualGrenade(&mission.live);
     if (!strcmp(name, "magicgrenade")) return (BuiltinMethod)MagicGrenade;
     if (!strcmp(name, "shoot")) return (BuiltinMethod)ScriptShot;
     if (!strcmp(name, "setlookattext")) return (BuiltinMethod)LookAtText;

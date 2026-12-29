@@ -80,7 +80,11 @@ establish player survival or progress.
   calculation, release offset and bounce timing are unknown. The
   trajectory check uses line segments to pick a free arc and the
   in-flight collision check uses a two-unit box. The search stops at
-  the fuse or ten seconds, whichever comes first.
+  the fuse or ten seconds, whichever comes first. Manual throws use
+  the supplied velocity and fuse directly, independently of any throw
+  being prepared for an animation. They use the actor's grenade type.
+  Whether a scripted manual launch consumes ordinary ammunition is
+  unknown. The probe treats it as a separate scripted effect.
 
 ## Walking the first objective
 

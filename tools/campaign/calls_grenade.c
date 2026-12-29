@@ -67,17 +67,20 @@ void CallsCheckThrow(SpMission *m, SpCastMember *a, SpLineTrace trace)
     else Scr_AddUndefined();
 }
 
-int CallsRelease(SpMission *m, SpCastMember *a)
+static int Launch(SpMission *m, SpCastMember *a, float seconds)
 {
     float speed, fuse;
     int gravity;
     if (!a->grenade || !m->projectiles || !m->throwProfile ||
         !m->throwProfile(a->grenade,&speed,&fuse,&gravity) || !(fuse > 0 && fuse < 3600)) return 0;
+    if (seconds > 0) fuse = seconds;
+    unsigned ticks = (unsigned)ceilf(fuse/(SP_TICK_MS*.001f));
+    if (ticks > UINT32_MAX-m->world->host->state.tick) return 0;
     for (unsigned i = 0; i < SP_PROJECTILES; ++i) {
         SpProjectile *g = m->projectiles+i;
         if (g->index || g->id.generation) continue;
         g->index = a->grenade;
-        g->until = m->world->host->state.tick+(unsigned)ceilf(fuse/(SP_TICK_MS*.001f));
+        g->until = m->world->host->state.tick+ticks;
         memcpy(g->origin,a->release,sizeof(g->origin));
         memcpy(g->velocity,a->velocity,sizeof(g->velocity));
         printf("release %u %u %s\n",m->world->host->state.tick,a->id.slot,m->inventory.items[g->index].name);
@@ -85,4 +88,41 @@ int CallsRelease(SpMission *m, SpCastMember *a)
         return 1;
     }
     return 0;
+}
+
+int CallsRelease(SpMission *m, SpCastMember *a)
+{
+    return Launch(m,a,0);
+}
+
+static SpMission *grenadeMission;
+extern float Scr_GetFloat(unsigned);
+extern unsigned Scr_GetNumParam(void);
+
+/* Manual throws supply initial velocity, not a target. Preserve any
+   simultaneous animation throw awaiting its release note. */
+static void Manual(scr_entref_t ref)
+{
+    SpWorld *w = grenadeMission->world;
+    SpHost *h = w->host;
+    if (ref.classnum || ref.entnum >= h->count || !h->entities[ref.entnum].pose.id.generation)
+        Failure("manual-grenade-source",ref.entnum);
+    SpRecord *r = w->records+ref.entnum;
+    const char *gun = SpRead(r,"grenadeweapon");
+    SpCastMember shot = {.id=h->entities[ref.entnum].pose.id};
+    shot.grenade = gun ? SpWeaponIndex(&grenadeMission->inventory,gun) : 0;
+    Scr_GetVector(0,shot.release);
+    Scr_GetVector(1,shot.velocity);
+    float fuse = Scr_GetNumParam() > 2 ? Scr_GetFloat(2) : 0;
+    if (!(fuse >= 0 && fuse <= 72000)) Failure("manual-grenade-fuse",ref.entnum);
+    for (int j = 0; j < 3; ++j)
+        if (!isfinite(shot.release[j]) || !isfinite(shot.velocity[j]))
+            Failure("manual-grenade-vector",ref.entnum);
+    if (!Launch(grenadeMission,&shot,fuse)) Stop("method magicgrenademanual-unavailable");
+}
+
+BuiltinMethod CallsManualGrenade(SpMission *m)
+{
+    grenadeMission = m;
+    return (BuiltinMethod)Manual;
 }

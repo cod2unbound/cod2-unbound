@@ -641,6 +641,7 @@ class ScriptTests(unittest.TestCase):
                 if (isdefined(a checkgrenadethrowpos((0,0,80), "min time", (5000,0,80)))) too_far();
                 v = a checkgrenadethrowpos((0,0,80), "min energy", (300,0,80));
                 if (!isdefined(v)) missed_arc();
+                a magicgrenademanual((12,34,56), (-60,0,40), 4);
                 a throwgrenade();
                 if (a.grenadeammo != 0) missed_release();
                 pickup = a dropweapon(a.weapon, "right", 95);
