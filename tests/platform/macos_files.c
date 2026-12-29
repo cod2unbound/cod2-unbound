@@ -167,6 +167,11 @@ static void check_pack(const char *root, const char *name)
         packed.pack = &pack; packed.next = (intptr_t)fs_searchpaths;
         fs_searchpaths = &packed;
         expect_game_file("SUBDIR/FROMPACK.CFG", "ARCHIVE");
+        pack.referenced = 1;
+        char previous[sizeof(pack.iwdFilename)];
+        memcpy(previous, pack.iwdFilename, sizeof(previous));
+        FS_ClearIwdReferences();
+        CHECK(!pack.referenced && !memcmp(previous, pack.iwdFilename, sizeof(previous)));
         fs_searchpaths = (searchpath_t *)packed.next;
         unzClose(pack.handle);
     }

@@ -1906,6 +1906,8 @@ void Com_WriteLocalizedSoundAliasFiles(void)
     FILE *file;
 
     FS_BuildOSPath(Com_ImportedDvarString(imp_fs_homepath), "../source_data/string_resources/subtitle.st", "", stringEdExternalFileName, sizeof(stringEdExternalFileName));
+    if (!stringEdExternalFileName[0])
+        return;
     stringEdExternalFileName[strlen(stringEdExternalFileName) - 1] = '\0';
 
     file = FS_FileOpen(stringEdExternalFileName, "r+");

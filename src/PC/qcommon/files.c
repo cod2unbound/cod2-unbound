@@ -106,7 +106,8 @@ extern int Com_sprintf(char *dest, int destsize, const char *fmt, ...);
 static inline __attribute__((always_inline)) void FS_SV_BuildOSPath(const char *base, const char *filename, char *ospath, size_t ospathSize)
 {
     FS_BuildOSPath(base, filename, "", ospath, ospathSize);
-    ospath[strlen(ospath) - 1] = '\0';
+    if (ospath[0])
+        ospath[strlen(ospath) - 1] = '\0';
 }
 
 fileHandle_t FS_SV_FOpenFileWrite(const char *filename)
@@ -410,6 +411,8 @@ int FS_SV_Rename(const char *from, const char *to)
         FS_BuildOSPath(homepath_dvar->current.string, to, "", to_ospath, sizeof(to_ospath));
     }
 
+    if (!from_ospath[0] || !to_ospath[0])
+        return 0;
     from_ospath[strlen(from_ospath) - 1] = '\0';
     to_ospath[strlen(to_ospath) - 1] = '\0';
 
@@ -1362,6 +1365,8 @@ qboolean FS_CompareIwds(char *needediwds, int len, qboolean dlstring)
                 char *iwdFile = va("%s.iwd", iwdName);
                 const dvar_t *homepath_dvar = fs_homepath;
                 FS_BuildOSPath(homepath_dvar->current.string, iwdFile, "", testpath, sizeof(testpath));
+                if (!testpath[0])
+                    return 0;
                 testpath[strlen(testpath) - 1] = '\0';
 
                 {
@@ -1399,6 +1404,8 @@ qboolean FS_CompareIwds(char *needediwds, int len, qboolean dlstring)
                 char *iwdFile = va("%s.iwd", iwdName);
                 const dvar_t *homepath_dvar = fs_homepath;
                 FS_BuildOSPath(homepath_dvar->current.string, iwdFile, "", testpath, sizeof(testpath));
+                if (!testpath[0])
+                    return 0;
                 testpath[strlen(testpath) - 1] = '\0';
 
                 {

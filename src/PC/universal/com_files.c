@@ -516,22 +516,10 @@ Bool FS_RegisterDvars(void)
 
 void FS_ClearIwdReferences(void)
 {
-#if defined(COD2_X64)
-    searchpath_t *search;
-
-    for (search = fs_searchpaths; search; search = (searchpath_t *)search->next) {
+    for (searchpath_t *search = fs_searchpaths; search; search = (searchpath_t *)(uintptr_t)search->next) {
         if (search->pack)
             search->pack->referenced = 0;
     }
-#else
-    byte *search;
-
-    for (search = (byte *)fs_searchpaths; search; search = *(byte **)search) {
-        byte *pack = *(byte **)(search + 4);
-        if (pack)
-            *(byte *)(pack + 0x310) = 0;
-    }
-#endif
 }
 
 const char *GetBspExtension(void)
@@ -1917,6 +1905,8 @@ static void FS_AddIwdFilesForGameDirectory(const char *path, const char *pszGame
     int i;
 
     FS_BuildOSPath_Internal(path, pszGameFolder, "", iwdfile, sizeof(iwdfile), 0);
+    if (!iwdfile[0])
+        return;
     iwdfile[strlen(iwdfile) - 1] = '\0';
 
     iwdfiles = Sys_ListFiles(iwdfile, "iwd", NULL, &numfiles, 0);
@@ -2100,6 +2090,8 @@ static void __attribute_regparm__(3)
 
     if (bLanguageDirectory) {
         FS_BuildOSPath_Internal(path, szGameFolder, "", ospath, sizeof(ospath), 0);
+        if (!ospath[0])
+            return;
         ospath[strlen(ospath) - 1] = '\0';
         if (!Sys_DirectoryHasContents(ospath)) {
             return;

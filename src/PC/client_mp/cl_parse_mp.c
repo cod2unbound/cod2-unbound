@@ -375,11 +375,14 @@ static int CL_SaveDownloadBlock(clientConnection_t *conn, const byte *data, int 
     conn->download = 0;
     home = Dvar_GetString("fs_homepath");
     FS_BuildOSPath(home, conn->downloadTempName, "", stage, sizeof(stage));
+    if (!stage[0]) return 0;
     stage[strlen(stage) - 1] = 0;
     if (ok && conn->downloadCount == conn->downloadSize) {
         FS_BuildOSPath(home, conn->downloadName, "", destination, sizeof(destination));
-        destination[strlen(destination) - 1] = 0;
-        if (DL_InstallArchive(stage, destination)) return 1;
+        if (destination[0]) {
+            destination[strlen(destination) - 1] = 0;
+            if (DL_InstallArchive(stage, destination)) return 1;
+        }
     }
     remove(stage);
     return 0;
