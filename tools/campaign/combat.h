@@ -7,4 +7,5 @@ int CombatTrace(SpSquad *, SpRayHit *, const float *, const float *, SpId, SpMis
 float CombatAccuracy(const WeaponDef *, float, int);
 int CombatDamage(const WeaponDef *, float, int, int, int);
 int CombatBlast(SpSquad *, const float *, float, float, float, SpId, int);
+int CombatBlastExcept(SpSquad *, const float *, float, float, float, SpId, int, SpId);
 #endif
