@@ -2030,7 +2030,7 @@ and their reviewed commit.
     {
       "label": "Browser console toggle and menu keyboard input",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "c90c7b1893f9e47ee33abbdc00dc94be15ea0ef8",
       "dependencies": [
         "src/platform/macos_input_policy.h",
         "src/platform/macos_system.c",
