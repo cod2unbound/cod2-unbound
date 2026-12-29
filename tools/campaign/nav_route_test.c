@@ -1,0 +1,70 @@
+#include "nav.h"
+#undef NDEBUG
+#include <assert.h>
+
+static int Door(void *context, const float *a, const float *b, int stance)
+{
+    return *(int *)context && b[1] > 0;
+}
+
+int main(void)
+{
+    SpHost h = {0};
+    SpWorld w = {.host = &h};
+    assert(SpBegin(&h, 8, 1));
+    NavNode nodes[] = {
+        {.pos={0,0,0}, .count=3}, {.pos={40,40,0}, .first=3, .count=1, .cover=1},
+        {.pos={40,-40,0}, .first=4, .count=1}, {.pos={80,0,0}, .first=5}
+    };
+    NavLink links[] = {{2,2}, {1,2}, {3,8}, {3,2}, {3,2}};
+    int closed = 0;
+    Nav g = {.world=&w, .count=4, .edges=5, .nodes=nodes, .links=links,
+             .trace=Door, .context=&closed};
+    for (int i = 0; i < 4; i++) {
+        nodes[i].id = SpSpawn(&h)->pose.id;
+        nodes[i].teams = NAV_BOTH;
+        nodes[i].stance = NAV_ANY;
+    }
+    NavAgent a = {SpSpawn(&h)->pose.id, NAV_ALLY, NAV_ANY, -1};
+    NavAgent b = {SpSpawn(&h)->pose.id, NAV_AXIS, NAV_ANY, -1};
+    double cost;
+    assert(NavNext(&g, 0, 3, a, &cost) == 1 && cost == 4);
+    assert(NavNext(&g, 3, 0, a, NULL) < 0 && NavNext(&g, 4, 3, a, NULL) < 0);
+    assert(NavNext(&g, 2, 2, a, &cost) == 2 && cost == 0);
+    assert(NavClaim(&g, 1, a) && !NavClaim(&g, 1, b) && !NavClaim(&g, 2, a));
+    assert(NavNext(&g, 0, 3, b, NULL) == 2);
+    NavRelease(&g, a.who);
+    assert(NavClaim(&g, 1, b));
+    assert(SpRemove(&h, b.who) && SpSpawn(&h)->pose.id.slot == b.who.slot);
+    assert(NavClaim(&g, 1, a));
+    closed = 1;
+    NavCheckLinks(&g);
+    assert(!NavOpen(&g, 0, 1, a) && NavNext(&g, 0, 3, a, NULL) == 2);
+    links[0].blocked = 1;
+    assert(NavNext(&g, 0, 3, a, &cost) == 3 && cost == 8);
+    closed = 0;
+    NavCheckLinks(&g);
+    assert(NavNext(&g, 0, 3, a, NULL) == 1);
+    nodes[1].teams = NAV_AXIS;
+    assert(NavNext(&g, 0, 3, a, NULL) == 3);
+    nodes[1].teams = NAV_BOTH;
+    nodes[1].stance = NAV_PRONE;
+    a.stances = NAV_STAND;
+    assert(NavNext(&g, 0, 3, a, NULL) == 3);
+    a.stances = NAV_ANY;
+    float center[] = {20,20,-10};
+    assert(NavBadPlace(&g, "blast", center, 5, 20, NAV_ALLY, 2));
+    assert(NavNext(&g, 0, 3, a, NULL) == 3);
+    h.state.tick = 2;
+    assert(NavNext(&g, 0, 3, a, NULL) == 1);
+    assert(NavBadPlace(&g, "blast", center, 5, 20, NAV_AXIS, 10));
+    assert(NavNext(&g, 0, 3, a, NULL) == 1 && NavForget(&g, "blast"));
+    float base[] = {20,0,-10}, north[] = {0,1,0}, south[] = {0,-1,0};
+    assert(NavArc(&g, "sector", base, 30, 20, NAV_ALLY, 2, north, 10, 10));
+    assert(!NavOpen(&g, 0, 1, a));
+    assert(NavArc(&g, "sector", base, 30, 20, NAV_ALLY, 2, south, 10, 10));
+    assert(NavOpen(&g, 0, 1, a));
+    assert(NavBadPlace(&g, "sector", base, 10, 20, NAV_ALLY, 2));
+    assert(!NavOpen(&g, 0, 3, a));
+    SpEnd(&h);
+}

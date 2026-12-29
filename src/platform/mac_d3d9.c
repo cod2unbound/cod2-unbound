@@ -33,7 +33,7 @@ typedef int32_t HRESULT;
 extern SDL_Window *sdl_gl_window;
 extern int MacDisplay_Initialize(void);
 extern void *MacDisplay_CreateD3D9Window(void);
-extern void *MacD3D9View_Layer(SDL_Window *window, int renderWidth, int renderHeight);
+extern void *MacD3D9View_Layer(SDL_Window *window, int renderWidth, int renderHeight, int hdr);
 extern const void *Dvar_RegisterBool(const char *name, unsigned char value, unsigned short flags);
 extern unsigned char Dvar_GetBool(const char *name);
 extern int Dvar_GetInt(const char *name);
@@ -41,6 +41,12 @@ extern int Dvar_GetInt(const char *name);
 /* The window's Metal layer and the back buffer it is fitted to. */
 static void *metalLayer;
 static uint32_t layerWidth, layerHeight;
+static int hostHDR;
+
+uint32_t MacD3D9_SceneFilter(void)
+{
+    return D3D9METAL_SCENE_UPSCALE;
+}
 
 /* The host table. The window handle is the SDL window, and a default-size back
  * buffer is the size the layer was last fitted to. */
@@ -125,9 +131,8 @@ void *Win_D3D9_Direct3DCreate9(void)
             mkdir(cache, 0755);
         }
         {
-            /* The library's switches (its mtld3d.conf). It presents in HDR where the
-             * display can; the game's picture is not made for that and is shown as it
-             * is. With anti-aliasing the scene's samples are resolved by a copy of the
+            /* The library's switches (its mtld3d.conf). The host opts into HDR only
+             * at launch. With anti-aliasing the scene's samples are resolved by a copy of the
              * whole target (rb_scenetarget.c); the library takes that copy as the
              * resolve itself instead of resolving and then copying. A shader or
              * pipeline seen for the first time is built before its draw runs: built in
@@ -143,8 +148,10 @@ void *Win_D3D9_Direct3DCreate9(void)
              * MTLD3D_CONFIG still holds. */
             static char config[2048];
             const char *given = getenv("MTLD3D_CONFIG");
+            hostHDR = Dvar_GetInt("r_hdr");
             snprintf(config, sizeof config,
-                     "color.hdr.enable=false;render.directResolve=true;shader.asyncCompile=false%s%s%s",
+                     "color.hdr.enable=%s;render.directResolve=true;shader.asyncCompile=false%s%s%s",
+                     hostHDR ? "true" : "false",
                      Dvar_GetInt("r_gpuSync") ? ";present.maxFrameLatency=2" : "", given && *given ? ";" : "",
                      given ? given : "");
             setenv("MTLD3D_CONFIG", config, 1);
@@ -207,7 +214,7 @@ static void *ConfigureWindow(int width, int height, int fullscreen, int refresh)
         applied[3] = refresh;
     }
     Host_UpdateMode();
-    metalLayer = MacD3D9View_Layer(sdl_gl_window, width, height);
+    metalLayer = MacD3D9View_Layer(sdl_gl_window, width, height, hostHDR);
     if (!metalLayer) {
         fprintf(stderr, "Couldn't create the window's Metal layer\n");
         return NULL;

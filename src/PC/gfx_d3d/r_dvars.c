@@ -496,6 +496,9 @@ void R_RegisterDvars(void)
      * The launcher sets it (Settings > Display); it is not saved to a config. Takes a
      * vid_restart, and needs r_sceneTarget 1. */
     ri.Dvar_RegisterInt("r_renderScale", 100, 50, 100, 0);
+    /* Spatial scaling only. Never enlarge the HUD or an already full-size scene. */
+    ri.Dvar_RegisterInt("r_metalFX", 0, 0, 1, 0);
+    ri.Dvar_RegisterInt("r_hdr", 0, 0, 1, 0);
 #elif COD2_RENDER_SCALE
     ri.Dvar_RegisterInt("r_renderScale", 100, 50, 100, 0); /* as above, without r_sceneTarget */
 #endif

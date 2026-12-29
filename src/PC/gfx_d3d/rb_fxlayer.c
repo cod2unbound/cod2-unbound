@@ -148,7 +148,6 @@ enum { MARK_FAR = 0x40, MARK_NEAR = 0x80, MARK_ANY = 0xc0 };
 /* The engine draws the view weapon into depths 0 to 0.2 (rb_backend.c: RB_SetDepthRange);
  * the world's nearest surface lies beyond that. */
 #define WEAPON_DEPTH 0.2
-#define NEAR_EVEN "1.03" /* a block's depths count as one surface within this ratio */
 enum { LEVELS = 3, DIRECT = -1 }; /* the picture's size (0), a half (1) and a quarter (2); or no layer */
 
 extern void RB_ClearAllStreamSources(void);
@@ -399,8 +398,8 @@ static void *CompileShader(const char *name, const char *source)
 
 /* Depth of a block of the scene's texels (2 by 2 for a half, 4 by 4 for a quarter):
  * the farthest, so an effect is drawn wherever any pixel of the block would show it,
- * or the nearest, for the layer's second picture (RB_FxLayer_NearBegin). That picture
- * is only wanted where a block holds two surfaces. Where its depths are all but equal
+ * or the nearest, for the layer's second picture (RB_FxLayer_NearBegin). A sprite
+ * can cut a sloping surface within a block. Where its depths are all but equal
  * the nearest is written as 0, in front of everything, and the depth test turns every
  * effect away there before it costs anything: drawn everywhere, the second picture
  * cost as much as the first.
@@ -410,6 +409,14 @@ static void *ReduceShader(int level, int nearest)
 {
     char source[8192];
     int count = 1 << level, x, y, used;
+    /* DX7 has a hard depth test. Even a shallow slope through a sprite needs
+     * both samples or the whole block takes the smoke at its far edge. Keep
+     * the wider tolerance for DX9, where particles fade into the surface. */
+    const char *depth = "z";
+    if (nearest)
+        depth = Dvar_GetInt("r_rendererInUse") == 2
+                    ? "lerp(n, 0.0, step(1.0 - n, (1.0 - z) * 1.0001))"
+                    : "lerp(n, 0.0, step(1.0 - n, (1.0 - z) * 1.03))";
     used = snprintf(source, sizeof source,
                     "sampler depthMap : register(s0);\n"
                     "struct Out { float4 color : COLOR0; float depth : DEPTH; };\n"
@@ -432,7 +439,7 @@ static void *ReduceShader(int level, int nearest)
              "    o.color = 0;\n"
              "    return o;\n"
              "}\n",
-             nearest ? "lerp(n, 0.0, step(1.0 - n, (1.0 - z) * " NEAR_EVEN "))" : "z");
+             depth);
     return CompileShader(nearest ? "fxlayer_reduce_near" : "fxlayer_reduce", source);
 }
 

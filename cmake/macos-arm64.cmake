@@ -164,7 +164,7 @@ if(COD2_MAC_D3D9)
   target_sources(cod2_macos PRIVATE src/platform/mac_d3d9.c src/platform/mac_d3d9_view.m src/PC/gfx_d3d/rb_fxlayer.c src/PC/gfx_d3d/rb_scenetarget.c src/PC/gfx_d3d/rb_prepare.c)
   set_property(SOURCE src/platform/mac_d3d9_view.m APPEND PROPERTY COMPILE_OPTIONS -fobjc-arc)
   target_compile_definitions(cod2_macos PRIVATE COD2_WIN32_D3D9=1 COD2_MAC_D3D9=1)
-  set_property(SOURCE src/platform/mac_d3d9.c APPEND PROPERTY INCLUDE_DIRECTORIES
+  set_property(SOURCE src/platform/mac_d3d9.c src/platform/mac_d3d9_view.m APPEND PROPERTY INCLUDE_DIRECTORIES
     "${COD2_D3D9METAL_DIR}/include" "${COD2_D3D9_VKD3D_DIR}/include")
   target_link_libraries(cod2_macos PRIVATE "${COD2_D3D9METAL_DIR}/lib/libd3d9metal.dylib"
     "${COD2_D3D9_VKD3D_DIR}/lib/libvkd3d-shader.1.dylib" "-framework QuartzCore" "-framework Metal")
