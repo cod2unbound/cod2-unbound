@@ -18,7 +18,7 @@ extern struct clientStatic_t cls;
 extern refexport_t re;
 extern clipMap_t cm;
 extern void Com_LoadBsp(const char *), Com_UnloadBsp(void);
-extern void CM_LoadMap(const char *, int *);
+extern void CM_LoadMap(const char *, int *), CM_LinkWorld(void);
 extern void Mantle_CreateAnims(void *(*)(int)), *Hunk_AllocXAnimServer(int);
 extern void AnglesToAxis(const float *, vec3_t *);
 extern void CL_ResetSkeletonCache(int);
@@ -518,7 +518,7 @@ int SpScene(int check)
         char *tail;
         unsigned long ticks = strtoul(limit,&tail,10);
         if (!ticks || ticks > 72000 || *tail || view.fixture || (input && ticks < end)) return 2;
-        end = ticks;
+        end = (unsigned)ticks;
         view.driving = view.training = 1;
         view.sparse = getenv("COD2_CAMPAIGN_SPARSE") != NULL;
     }
@@ -527,6 +527,7 @@ int SpScene(int check)
     SDL_SetWindowTitle(sdl_gl_window, "Campaign");
     Com_LoadBsp(path);
     CM_LoadMap(path, &checksum);
+    CM_LinkWorld();
     extern const dheader_t *Com_GetBsp(int *, unsigned *);
     int bytes = 0;
     const dheader_t *bsp = Com_GetBsp(&bytes, NULL);
@@ -548,6 +549,17 @@ int SpScene(int check)
     SpWorld *world = mission->world;
     SpHost *host = world->host;
     host->context = &player;
+    const char *ray = check ? getenv("COD2_CAMPAIGN_SHOT_RAY") : NULL;
+    if (ray) {
+        vec3_t from, to, point = {0};
+        trace_t hit = {0};
+        if (sscanf(ray,"%f %f %f %f %f %f",from,from+1,from+2,to,to+1,to+2) != 6 ||
+            !isfinite(NavDistance2(from,to))) return 2;
+        SpTrace(world,&hit,from,to,point,point,0x2806831);
+        fprintf(stderr,"Campaign shot ray %.3f of %.3f flags %#x contents %#x models %d\n",
+                hit.fraction*sqrtf(NavDistance2(from,to)),sqrtf(NavDistance2(from,to)),
+                hit.surfaceFlags,hit.contents,cm.numStaticModels);
+    }
     Mantle_CreateAnims(Hunk_AllocXAnimServer);
     re.LoadWorld(path, NULL);
     Opening(mission);

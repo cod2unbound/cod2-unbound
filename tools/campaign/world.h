@@ -44,6 +44,7 @@ int SpGravity(SpWorld *, SpId, const float *, float, float);
 int SpHurt(SpWorld *, SpId, int);
 int SpHurtBy(SpWorld *, SpId, int, SpId);
 int SpAdvanceMovers(SpWorld *);
+const char *SpUseHint(SpWorld *);
 int SpCheckTriggers(SpWorld *, int, SpContact);
 int SpWorldTick(SpWorld *, int, SpContact);
 #endif

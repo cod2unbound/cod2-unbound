@@ -35,6 +35,26 @@ establish player survival or progress.
   Replaying the same local input recreates the read-only tables. A
   checkpoint from a different format must be rejected.
 
+## Checking a shot against the map
+
+The native window links the installed static models after loading the map.
+Point traces for shots and sight check their collision triangles between
+the world and moving brush passes. Player movement still uses the map
+hulls. The headless script worker loads only the BSP and cannot verify
+a shot against a static prop.
+
+For a reproducible check, set `COD2_CAMPAIGN_SHOT_RAY` to six space-separated
+numbers (start and end in world units) for a silent `play.py --check` run.
+It logs the first obstruction at map start, before any player input or
+character hit tests. It does not fire a weapon or affect the driver.
+In Moscow, a recorded yard shot at tick 9342 ran from
+`-806.56 -1223.41 111.93` to `-149.718781 -1194.731693 60.186226`.
+The snow-covered truck has a solid surface at 166.023 units. The native
+trace stops at 165.897 after its contact offset, with contents 1 and
+surface flags 0xd00000. The soldier was 659.5 units away. This verifies
+the map and model collision data. Any additional penetration rules of
+the original executable remain unverified.
+
 ## Approximations and unknown original values
 
 * A moving vehicle enters a vehicle-enabled brush (observed flag 16)
