@@ -260,6 +260,10 @@ static void ReadSources(void)
             MissionShotAlias(key,model);
             continue;
         }
+        if (sscanf(line, "projectile %47s %127s", key, model) == 2) {
+            MissionProjectile(key,model);
+            continue;
+        }
         if (sscanf(line, "gun %47s %127s", key, model) == 2) {
             MissionGun(key,model);
             continue;

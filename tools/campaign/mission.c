@@ -552,7 +552,7 @@ static void RandomInt(void)
     Scr_AddInt((int)(((uint64_t)RandomBits() * n) >> 32));
 }
 static void RandomFloat(void) { Scr_AddFloat((RandomBits() >> 8) * (1.f / 16777216) * Scr_GetFloat(0)); }
-static const char *gunModels[SP_WEAPONS];
+static const char *gunModels[SP_WEAPONS], *projectileModels[SP_WEAPONS];
 
 static void SpawnEntity(int turret)
 {
@@ -925,6 +925,13 @@ static void Velocity(scr_entref_t r)
 {
     if (r.entnum || r.classnum) Stop("method nonplayer-velocity");
     Scr_AddVector(host.state.velocity);
+}
+
+void MissionProjectile(const char *name, const char *model)
+{
+    int index = SpWeaponIndex(&mission.live.inventory, name);
+    if (!index) Failure("projectile-model",0);
+    projectileModels[index] = Copy(model);
 }
 
 void MissionGun(const char *name, const char *model)
@@ -1799,7 +1806,9 @@ static void SyncProjectiles(void)
             g->id = e->pose.id;
             records[g->id.slot] = (Record){0};
             Write(g->id.slot,"classname","grenade");
-            Write(g->id.slot,"model",gunModels[g->index] ? gunModels[g->index] : "");
+            const char *model = projectileModels[g->index];
+            if (!model) model = gunModels[g->index];
+            Write(g->id.slot,"model",model ? model : "");
             SpBodyFor(&levelWorld,g->id);
         }
         memcpy(e->pose.origin,g->origin,sizeof(g->origin));

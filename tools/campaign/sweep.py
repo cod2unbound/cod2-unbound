@@ -157,6 +157,9 @@ def weapon_input(members):
         model = fields.get(b'worldModel', b'')
         if re.fullmatch(rb'xmodel/[a-zA-Z0-9_-]{1,96}', model):
             rows.append(b'gun ' + name.encode() + b' ' + model + b'\n')
+        projectile = fields.get(b'projectileModel', b'')
+        if re.fullmatch(rb'xmodel/[a-zA-Z0-9_-]{1,96}', projectile):
+            rows.append(b'projectile ' + name.encode() + b' ' + projectile + b'\n')
         sound = fields.get(b'fireSound', b'')
         if re.fullmatch(rb'[a-zA-Z0-9_-]{1,63}', sound):
             rows.append(b'shot ' + name.encode() + b' ' + sound + b'\n')

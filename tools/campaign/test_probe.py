@@ -261,7 +261,7 @@ class ScriptTests(unittest.TestCase):
                 b'classname\0trigger_once\0targetname\0sensor\0model\0*1\0origin\00020 0 0\0\0'
                 b'classname\0worldspawn\0\0')
         setup = f'entities {len(blob)}\n'.encode() + blob
-        setup += b'weapon dummy 2 4 4 4\ngun dummy xmodel/prop_test\n'
+        setup += b'weapon dummy 2 4 4 4\ngun dummy xmodel/prop_test\nprojectile dummy xmodel/flying_test\n'
         payload = sweep.script_input({'maps/demo.gsc': b"""
             main() {
                 e = getent("lift", "targetname");
@@ -287,7 +287,7 @@ class ScriptTests(unittest.TestCase):
                 e waittill("damage", amount, attacker, dir, point, kind);
                 if (amount != 5 || attacker != level.player || kind != "MOD_MELEE") wrong_attacker();
                 g = getent("grenade", "classname");
-                if (!isdefined(g) || g.model != "xmodel/prop_test" || g.origin != (20,0,0)) wrong_projectile();
+                if (!isdefined(g) || g.model != "xmodel/flying_test" || g.origin != (20,0,0)) wrong_projectile();
                 if (!g istouching(getent("sensor", "targetname"))) wrong_contact();
                 e disableaimassist();
                 e setcandamage(false);
