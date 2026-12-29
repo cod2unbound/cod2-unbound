@@ -24,6 +24,8 @@ typedef struct {
     uint32_t sequence;
     SpId source;
     char name[48];
+    SpId attacker;
+    int amount;
 } SpCommand;
 typedef struct {
     uint32_t tick, seed, sequence, nextGeneration, remainder;

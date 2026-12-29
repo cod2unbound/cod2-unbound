@@ -237,11 +237,19 @@ static int Animate(SpHost *h, SpId id, SpMotion *m, float *out, const char *done
 
 int SpHurt(SpWorld *w, SpId id, int damage)
 {
+    return SpHurtBy(w,id,damage,(SpId){0});
+}
+
+int SpHurtBy(SpWorld *w, SpId id, int damage, SpId attacker)
+{
     SpBody *b = SpBodyFor(w, id);
     if (!b || b->dead || b->damageable < 0 || damage <= 0)
         return 0;
     if (!SpEmit(w->host, id, "damage"))
         return 0;
+    SpCommand *event = &w->host->queue[w->host->pending-1];
+    event->amount = damage;
+    event->attacker = attacker;
     if (b->trigger == SP_DAMAGE && !SpEmit(w->host, id, "trigger"))
         return 0;
     if (b->health > 0 && (b->health -= damage) <= 0) {

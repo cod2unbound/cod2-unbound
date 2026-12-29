@@ -233,7 +233,8 @@ class ScriptTests(unittest.TestCase):
                 e notsolid();
                 button waittill("trigger");
                 if (gettime() != 200) held();
-                e waittill("damage");
+                e waittill("damage", amount, attacker);
+                if (amount != 5 || attacker != level.player) wrong_attacker();
                 e disableaimassist();
                 e setcandamage(false);
                 if (gettime() != 250) late_damage();

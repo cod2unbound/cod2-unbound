@@ -43,8 +43,9 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--record', action='store_true', help='Save the Moscow check as a sequence of game frames')
     mode.add_argument('--loadout', action='store_true', help='Use a separate grenade test script on the Moscow map')
+    mode.add_argument('--training', type=Path, help='Continue the Moscow check with a local input trace')
     args = parser.parse_args()
-    if (args.record or args.loadout) and not (args.check and args.map == 'moscow'):
+    if (args.record or args.loadout or args.training) and not (args.check and args.map == 'moscow'):
         parser.error('recording and the loadout fixture require --check on moscow')
     if not os.environ.get('COD2_MAC_SHADER_CACHE') or os.environ.get('COD2_MAC_APPROXIMATE_SHADERS'):
         parser.error('prepare the native shader cache first')
@@ -65,8 +66,24 @@ def main():
     cmd = [str(args.client.resolve()), str(game)]
     if args.skip and not (args.check and args.map.startswith(('movie_', 'slideshow_'))):
         parser.error('--skip requires --check and a presentation stage')
-    for name in ('COD2_CAMPAIGN_RECORD', 'COD2_CAMPAIGN_LOADOUT', 'COD2_CAMPAIGN_SKIP'):
+    for name in ('COD2_CAMPAIGN_RECORD', 'COD2_CAMPAIGN_LOADOUT', 'COD2_CAMPAIGN_SKIP', 'COD2_CAMPAIGN_TRAINING'):
         env.pop(name, None)
+    if args.training:
+        rows = []
+        last = 1242
+        for line in args.training.read_text().splitlines():
+            if not line.strip() or line.lstrip().startswith('#'):
+                continue
+            tick, dx, dy, keys = line.split()
+            t, x, y = int(tick), int(dx), int(dy)
+            if not (last < t <= 30000 and abs(x) <= 3600 and abs(y) <= 1800 and
+                    1 <= len(keys) <= 16 and set(keys) <= set('.wasdxczefqrgh1234ynb')):
+                parser.error('invalid training trace')
+            rows.append(f'{t} {x} {y} {keys};')
+            last = t
+        if not rows or len(rows) > 1024:
+            parser.error('expected 1 to 1024 training inputs')
+        env['COD2_CAMPAIGN_TRAINING'] = ''.join(rows)
     if args.record:
         env['COD2_CAMPAIGN_RECORD'] = '1'
     if args.loadout:

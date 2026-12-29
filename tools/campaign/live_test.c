@@ -17,13 +17,13 @@ static int Step(SpHost *h)
     h->entities[0].pose.origin[0] = 10 * h->state.tick;
     SpBody *lift = mission->world->bodies+2;
     if (h->state.tick == 5) {
-        assert(lift->damageable == 1 && SpHurt(mission->world,lift->id,5));
+        assert(lift->damageable == 1 && SpHurtBy(mission->world,lift->id,5,h->entities[0].pose.id));
         assert(!strcmp(SpRead(mission->world->records+2,"aimassist"),"1"));
     }
     if (h->state.tick == 6) {
         assert(!strcmp(mission->display.menu,"invert_axis1"));
         mission->display.answer = 1;
-        assert(lift->damageable == -1 && !SpHurt(mission->world,lift->id,5));
+        assert(lift->damageable == -1 && !SpHurtBy(mission->world,lift->id,5,h->entities[0].pose.id));
         assert(!strcmp(SpRead(mission->world->records+2,"aimassist"),"0"));
     }
     return SpWorldTick(mission->world, h->state.tick != 3, Contact) && SpMissionTick(h);

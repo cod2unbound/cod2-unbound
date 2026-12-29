@@ -29,7 +29,7 @@ extern void R_ScreenshotCommand(GfxScreenshotType);
 extern int R_HasPendingScreenshot(void);
 
 typedef struct {
-    int check, steps, list, failed, record, fixture;
+    int check, steps, list, failed, record, fixture, training;
     SpMission *mission;
     GfxBrushModel **brushes;
     unsigned numBrushes;
@@ -88,6 +88,8 @@ static void DrawScene(const SpFrame *frame, void *ctx)
     }
     if (!SpPlaySounds(view->mission)) view->failed = 1;
     SND_Update();
+    if (view->training && s->tick % 20 && s->tick != 163 && s->tick != 820 &&
+        !R_HasPendingScreenshot() && !*view->mission->display.menu) return;
     re.BeginFrame();
     re.ClearScene();
     CL_ResetSkeletonCache(0);
@@ -239,6 +241,50 @@ static int Replay(unsigned tick, int fixture)
     return 1;
 }
 
+/* A training trace is a sequence of button states and relative mouse
+   movements. Feed the same SDL queue, never a world or script value. */
+static int Training(const char **cursor, unsigned tick)
+{
+    static char held[17] = ".";
+    static const char keys[] = "wasdxczefqrgh1234ynb";
+    static const int codes[] = {
+        SDL_SCANCODE_W,SDL_SCANCODE_A,SDL_SCANCODE_S,SDL_SCANCODE_D,
+        SDL_SCANCODE_SPACE,SDL_SCANCODE_C,SDL_SCANCODE_Z,SDL_SCANCODE_E,
+        -SDL_BUTTON_LEFT,SDL_SCANCODE_Q,SDL_SCANCODE_R,SDL_SCANCODE_G,
+        -SDL_BUTTON_RIGHT,SDL_SCANCODE_1,SDL_SCANCODE_2,SDL_SCANCODE_3,
+        SDL_SCANCODE_4,SDL_SCANCODE_Y,SDL_SCANCODE_N,SDL_SCANCODE_B};
+    if (!**cursor) return 1;
+    unsigned when;
+    int x,y,bytes = 0;
+    char next[17];
+    if (sscanf(*cursor,"%u %d %d %16[a-z1-4.];%n",&when,&x,&y,next,&bytes) != 4 ||
+        !bytes || when < tick) return 0;
+    if (when > tick) return 1;
+    *cursor += bytes;
+    for (unsigned i = 0; i < sizeof(keys); ++i) {
+        SDL_Event event = {0};
+        if (!keys[i]) {
+            event.type = SDL_MOUSEMOTION;
+            event.motion.xrel = x;
+            event.motion.yrel = y;
+        } else {
+            int down = strchr(next,keys[i]) != NULL;
+            if (down == (strchr(held,keys[i]) != NULL)) continue;
+            if (codes[i] < 0) {
+                event.type = down ? SDL_MOUSEBUTTONDOWN : SDL_MOUSEBUTTONUP;
+                event.button.button = -codes[i];
+            } else {
+                event.type = down ? SDL_KEYDOWN : SDL_KEYUP;
+                event.key.keysym.scancode = codes[i];
+            }
+        }
+        event.window.windowID = UINT32_MAX;
+        if (SDL_PushEvent(&event) != 1) return 0;
+    }
+    strcpy(held,next);
+    return 1;
+}
+
 static int Input(SpPlayer *player, SpPresentation *ui, int check, Uint8 *keys)
 {
     SpInput *in = &player->input;
@@ -317,6 +363,17 @@ int SpScene(int check)
     View view = {.check = check, .record = check && getenv("COD2_CAMPAIGN_RECORD"),
                  .fixture = check && getenv("COD2_CAMPAIGN_LOADOUT")};
     unsigned end = view.fixture ? 220 : 1450;
+    const char *input = check ? getenv("COD2_CAMPAIGN_TRAINING") : NULL;
+    if (input && *input) {
+        view.training = 1;
+        const char *p = input;
+        while (*p) {
+            unsigned next;
+            if (sscanf(p,"%u",&next) != 1 || next > 30000 || !(p = strchr(p,';'))) return 1;
+            end = next+1;
+            ++p;
+        }
+    }
     if (!sdl_gl_window)
         return 1;
     SDL_SetWindowTitle(sdl_gl_window, "Campaign");
@@ -385,7 +442,8 @@ int SpScene(int check)
         last = check || elapsed > 200 ? now : last + SP_TICK_MS;
         if (check && host->state.tick >= end && (!R_HasPendingScreenshot() || host->state.tick >= end+24))
             break;
-        if (check && !Replay(host->state.tick, view.fixture)) {
+        if (check && (!Replay(host->state.tick, view.fixture) ||
+                      (view.training && !Training(&input,host->state.tick)))) {
             ok = 0;
             break;
         }
@@ -402,7 +460,7 @@ int SpScene(int check)
         }
     }
     if (check && (host->state.tick < end || R_HasPendingScreenshot())) ok = 0;
-    if (check && !view.fixture && (view.distance < 30 || !view.steps ||
+    if (check && !view.fixture && !view.training && (view.distance < 30 || !view.steps ||
                   fabsf(host->state.viewAngles[1] + 159) > .05f ||
                   fabsf(host->state.viewAngles[0] + .4f) > .05f))
         ok = 0;

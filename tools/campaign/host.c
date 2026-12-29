@@ -18,7 +18,8 @@ const SpField spEntityFields[] = {
 };
 const SpField spCommandFields[] = {
     SP_FIELD(SpCommand, sequence, "u32"), SP_FIELD(SpCommand, source, "slot+generation"),
-    SP_FIELD(SpCommand, name, "string48"), {0}
+    SP_FIELD(SpCommand, name, "string48"), SP_FIELD(SpCommand, attacker, "slot+generation"),
+    SP_FIELD(SpCommand, amount, "i32"), {0}
 };
 
 struct SpBlock {

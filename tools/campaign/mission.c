@@ -1390,6 +1390,10 @@ void MissionWait(unsigned thread, unsigned when)
 void MissionNotifyWait(unsigned thread, unsigned name)
 {
     Scr_SetThreadNotifyName(thread, name);
+    if (name && getenv("COD2_CAMPAIGN_WAITS") && GetVarType(Scr_GetSelf(thread)) >= 19) {
+        if (scrVmPub.function_frame) MissionLocation(scrVmPub.function_frame->fs.pos);
+        fprintf(stderr,"waiting %u %u %s\n",host.state.tick,thread,SL_ConvertToString(name));
+    }
     if (name && !observed && GetVarType(Scr_GetSelf(thread)) >= 19) {
         printf("wait notify %u %s\n", host.state.tick, SL_ConvertToString(name));
         observed = 1;
@@ -1487,9 +1491,19 @@ int MissionTick(SpHost *h)
         unsigned name = SL_GetString_(event->name, 0, 0xf);
         int trigger = !strcmp(event->name, "trigger");
         if (getenv("COD2_CAMPAIGN_TRACE")) fprintf(stderr,"Notify %u %u %s %s\n",h->state.tick,event->source.slot,event->name,Read(event->source.slot,"targetname") ?: "-");
-        if (trigger)
+        unsigned count = 0;
+        if (trigger) {
             Scr_AddEntityNum(0, 0);
-        Scr_NotifyNum(event->source.slot, 0, name, trigger);
+            count = 1;
+        } else if (event->amount > 0) {
+            if (SpResolve(h,event->attacker)) {
+                Scr_AddEntityNum(event->attacker.slot,0);
+                ++count;
+            }
+            Scr_AddInt(event->amount);
+            ++count;
+        }
+        Scr_NotifyNum(event->source.slot, 0, name, count);
         SL_RemoveRefToString(name);
     }
     Scr_RunCurrentThreads();

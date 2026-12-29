@@ -247,7 +247,7 @@ static SpId Targets(SpWorld *w, SpId surface, trace_t *hit, const float *from,
         trace_t contact = {.fraction = hit->fraction};
         CM_TransformedBoxTrace(&contact,from,to,point,point,b->brush,-1,p->origin,p->angles);
         if (contact.startsolid || contact.fraction < hit->fraction)
-            SpHurt(w,b->id,damage);
+            SpHurtBy(w,b->id,damage,w->host->entities[0].pose.id);
     }
     return surface;
 }
@@ -271,7 +271,7 @@ static void Fire(SpWorld *world, WeaponDef *def)
     for (int i = 0; i < 3; i++)
         spot[i] = s->eye[i] + (end[i]-s->eye[i])*hit.fraction;
     if (surface.generation)
-        SpHurt(world, surface, def->damage);
+        SpHurtBy(world,surface,def->damage,world->host->entities[0].pose.id);
     else if (arms.hole) {
         const float color[4] = {1,1,1,1};
         MarkPoly *last = cg->activeMarkPolys.nextMark;
