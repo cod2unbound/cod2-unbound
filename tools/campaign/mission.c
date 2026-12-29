@@ -1328,6 +1328,17 @@ static void UseTree(scr_entref_t ref)
     Flag(ref,"animtree",Copy(value));
 }
 
+static void FlaggedAll(scr_entref_t ref)
+{
+    /* The mask is a parent, not a second clip. The physical track
+       restarts at frame zero and owns both notes and completion. */
+    const char *root = MissionNode(2)->name;
+    if (strcmp(root,"root") && strcmp(root,"body")) Stop("animation unsupported-mask");
+    SpCastMember *a = Actor(ref);
+    if (!strcmp(root,"root")) a->face = (SpTrack){0};
+    PlayClip(ref,MissionClip(1),Scr_GetString(0),Scr_GetNumParam() > 5 ? Scr_GetFloat(5) : 1);
+}
+
 static void Flagged(scr_entref_t ref)
 {
     const char *notify = Scr_GetString(0);
@@ -1705,6 +1716,7 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "clearanim")) return (BuiltinMethod)ClearAnim;
     if (!strcmp(name, "stopanimscripted")) return (BuiltinMethod)StopAnim;
     if (!strcmp(name, "useanimtree")) return (BuiltinMethod)UseTree;
+    if (!strcmp(name, "setflaggedanimknoballrestart")) return (BuiltinMethod)FlaggedAll;
     if (!strcmp(name, "setflaggedanim")) return (BuiltinMethod)Flagged;
     if (!strcmp(name, "setflaggedanimknobrestart")) return (BuiltinMethod)Flagged;
     if (!strcmp(name, "setflaggedanimknob")) return (BuiltinMethod)Flagged;

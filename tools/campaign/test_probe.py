@@ -186,6 +186,9 @@ class ScriptTests(unittest.TestCase):
             e animscripted("motion", (0,0,0), (0,0,0), %wave);
             e waittillmatch("motion", "dialog");
             if (gettime() != 150) bad_time();
+            e setflaggedanimknoballrestart("reload", %wave, %root, 1, .2, 2);
+            e waittillmatch("reload", "dialog");
+            if (gettime() != 200) bad_rate();
             complete();
         }
         """
