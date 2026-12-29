@@ -5,6 +5,7 @@
 #include "calls_sound.h"
 #include "collision.h"
 #include "player.h"
+#include "calls_flight.h"
 #include "save_state.h"
 #include "vehicle.h"
 
@@ -22,6 +23,60 @@ typedef struct {
     float distance, closest;
     const char *reason;
 } Walker;
+
+typedef struct {
+    char name[48];
+    float speed, fuse, parallel[23], perpendicular[23];
+    int burst;
+} ThrowDef;
+static ThrowDef definitions[SP_WEAPONS];
+static unsigned throwCount;
+static Walker *active;
+static SpProjectile projectiles[SP_PROJECTILES];
+
+static int LoadThrows(void)
+{
+    if (scanf("%u",&throwCount) != 1 || throwCount >= SP_WEAPONS) return 0;
+    for (unsigned i = 0; i < throwCount; ++i) {
+        ThrowDef *d = definitions+i;
+        if (scanf("%47s%f%f%d",d->name,&d->speed,&d->fuse,&d->burst) != 4 ||
+            !(d->speed > 0 && d->speed <= 100000 && d->fuse >= 0 && d->fuse < 3600)) return 0;
+        for (int j = 0; j < 46; ++j) {
+            float *v = j < 23 ? d->parallel+j : d->perpendicular+(j-23);
+            if (scanf("%f",v) != 1 || !isfinite(*v) || fabsf(*v) > 4) return 0;
+        }
+    }
+    return getchar() == '\n';
+}
+
+static const ThrowDef *Definition(int index)
+{
+    const char *name = active->m->inventory.items[index].name;
+    for (unsigned i = 0; i < throwCount; ++i)
+        if (!strcmp(definitions[i].name,name)) return definitions+i;
+    return NULL;
+}
+
+static int Throw(int index, const float *from, const float *to, float fuse)
+{
+    const ThrowDef *d = Definition(index);
+    return d && CallsLaunch(active->m,index,from,to,fuse,d->speed,d->fuse,active->player.ps.gravity);
+}
+
+static int Flights(SpHost *h)
+{
+    for (int i = 0; i < SP_PROJECTILES; ++i) {
+        SpProjectile *g = projectiles+i;
+        if (!g->index) continue;
+        const ThrowDef *d = Definition(g->index);
+        if (!d) return 0;
+        if (h->state.tick >= g->until) {
+            if (d->burst && !SpEmit(h,h->entities[0].pose.id,"grenade_exploded")) return 0;
+            g->index = 0;
+        } else CallsAdvanceFlight(&active->player,g,i,d->parallel,d->perpendicular);
+    }
+    return 1;
+}
 
 static int VisibleGoal(const SpObjective *o)
 {
@@ -219,7 +274,7 @@ static int Move(SpHost *h)
     SpVehicleInput(in->forward,in->right,in->buttons&1,in->use,in->pitch,in->yaw);
     float old[3];
     memcpy(old,h->entities[0].pose.origin,sizeof(old));
-    if (!SpPlayerStep(&w->player)) return 0;
+    if (!SpPlayerStep(&w->player) || !Flights(h)) return 0;
     for (unsigned i = 0; i < h->pending; ++i) {
         if (strcmp(h->queue[i].name,"trigger")) continue;
         SpBody *b = SpBodyFor(m->world,h->queue[i].source);
@@ -241,7 +296,7 @@ int CallsWalk(const void *map, size_t length, const char *script)
     unsigned ticks;
     char line[64];
     if (!fgets(line,sizeof(line),stdin) || sscanf(line,"walk %u",&ticks) != 1 ||
-        !ticks || ticks > 72000 || !CallsLoadMantles() || !SpCampaignActors(map,length,NavCollision)) return 2;
+        !ticks || ticks > 72000 || !CallsLoadMantles() || !LoadThrows() || !SpCampaignActors(map,length,NavCollision)) return 2;
     SpSetLineTrace(SpLine);
     SpSetMaskedLine(SpLineMask);
     Walker w = {.m=SpMissionStart(script),.first=-1,.post=-1,.avoid=-1,.lastGoal=-1,.node=-1,.goal=-1,.from=-1,.closest=1e9f};
@@ -249,6 +304,10 @@ int CallsWalk(const void *map, size_t length, const char *script)
     w.g = SpCampaignGraph();
     SpHost *h = w.m->world->host;
     w.m->contact = SpContactBrush;
+    w.m->projectileContact = SpContactProjectile;
+    w.m->projectiles = projectiles;
+    w.m->throwTo = Throw;
+    active = &w;
     BG_RegisterDvars();
     SpPlayerInit(&w.player,w.m->world);
     h->context = &w;

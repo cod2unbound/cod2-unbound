@@ -1,5 +1,6 @@
 """Observe the first live objective using collision, controls and real script ticks."""
 import argparse
+import re
 import io
 import json
 import struct
@@ -51,6 +52,27 @@ def climb_input(members):
         data.append(f'climb {name} {len(rows)-1} {rate}\n')
         data.extend(' '.join(f'{v:.9g}' for v in point)+'\n' for point in rows)
     return ''.join(data).encode('ascii')
+
+
+def flight_input(members):
+    """Match the weapon loader's surface order and times in seconds."""
+    surfaces = ('Default Bark Brick Carpet Cloth Concrete Dirt Flesh Foliage Glass Grass '
+                'Gravel Ice Metal Mud Paper Plaster Rock Sand Snow Water Wood Asphalt').split()
+    rows = []
+    for key in sorted(members):
+        if not re.fullmatch(r'weapons/sp/[a-z0-9_-]{1,47}', key):
+            continue
+        data = sweep.read_member(members[key], 8201).split(b'\\')
+        fields = dict(zip(data[1::2], data[2::2]))
+        if not fields.get(b'projectileSpeed') or not float(fields[b'projectileSpeed']):
+            continue
+        speed, fuse = (float(fields.get(k) or 0) for k in (b'projectileSpeed', b'fuseTime'))
+        burst = any(fields.get(k) for k in (b'projExplosionEffect', b'projExplosionSound'))
+        values = [float(fields.get((axis+name+'Bounce').encode()) or 0)
+                  for axis in ('parallel', 'perpendicular') for name in surfaces]
+        rows.append(f"{key.split('/')[-1]} {speed:g} {fuse:g} {int(burst or float(fields.get(b'explosionRadius') or 0) > 0)} "
+                    + ' '.join(f'{v:.9g}' for v in values)+'\n')
+    return (str(len(rows))+'\n'+''.join(rows)).encode('ascii')
 
 
 def report(lines):
@@ -119,7 +141,7 @@ def main():
     maps = {m[1]: item for path, item in members.items() if (m := sweep.MAP.fullmatch(path))}
     if not 1 <= args.ticks <= 72000 or set(args.map or [])-maps.keys():
         parser.error('Choose an installed map and a tick limit between 1 and 72000.')
-    climbs = climb_input(members)
+    climbs = climb_input(members) + flight_input(members)
     payload = sweep.load_scripts(members)
     bad = False
     for name in sorted(args.map or maps):
