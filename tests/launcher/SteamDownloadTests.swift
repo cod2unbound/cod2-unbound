@@ -427,7 +427,11 @@ import Foundation
         require(Array(arguments.prefix(7)) == ["-app", "2630", "-depot", "2631", "2632", "2633", "2636"] && arguments.contains("-qr")
                 && arguments.firstIndex(of: "-dir").map { arguments[$0 + 1] } == target.path, "the tool was asked for German, by code, into the chosen folder: \(arguments)")
         model.nextSetup()
-        require(model.setupStep == .key && model.steam.phase == .off, "Continue goes on to the CD key")
+        require(model.setupStep == .data && !model.setupError.isEmpty && model.setupCheck?.problem != nil,
+                "Four-byte download fixtures must fail the game archive check with a visible reason")
+        try ArchiveFixture.folder(target, localized: "main/localized_german_iw00.iwd")
+        model.nextSetup()
+        require(model.setupStep == .key && model.steam.phase == .off, "Continue goes on to the CD key after the files are repaired")
         let remembered = try String(contentsOf: model.home.appendingPathComponent("data-path.txt"), encoding: .utf8)
         require(remembered.trimmingCharacters(in: .newlines) == model.dataPath, "and the folder is remembered")
         model.backSetup()

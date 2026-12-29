@@ -46,6 +46,7 @@ struct SetupView: View {
             SetupBar(model: model, focus: $focus)
                 .padding(.bottom, 22).padding(.horizontal, 24)
         }
+        .disabled(model.discs?.busy == true)
         .background { SetupBackdrop().ignoresSafeArea() }
         .task(id: model.step * 8 + (model.replacingKey ? 1 : 0) + (model.shaderBusy ? 2 : 0) + (model.steamActive ? 4 : 0)) {
             // The new step must be mounted before its focus target can accept focus.
@@ -82,13 +83,17 @@ struct SetupView: View {
             switch model.setupStep {
             case .welcome: welcome
             case .data:
-                if model.steamActive {
+                if let selection = model.discs {
+                    head("Install from discs", "Choose your DVD or add the folders from your CDs. Setup copies only game archives.")
+                    discPanel(selection)
+                } else if model.steamActive {
                     head(model.steamHeading.title, model.steamHeading.detail)
                     steamPanel
                 } else {
                     head(model.dataPath.isEmpty || !model.dataError.isEmpty ? "Find your game data" : "Game data found",
-                         "Choose the Call of Duty 2 folder from your own copy. CoD2 Unbound uses the files where they are; nothing is copied.")
+                         "Choose an installed copy to use it where it is, or copy the game from your discs.")
                     dataPanel
+                    if !model.dataError.isEmpty { discButton }
                 }
             case .key: head("Enter your CD key", "The 20-character key that came with your game. It unlocks multiplayer on official and CoD2x servers.")
                 keyPanel
@@ -196,7 +201,35 @@ struct SetupView: View {
         }
     }
 
+    private func discPanel(_ selection: DiscSelection) -> some View {
+        let missing = selection.plan?.missing ?? GameArchives.names
+        let detail = missing.isEmpty ? GameFilesWords.about(selection.plan?.bytes ?? 0) :
+            missing == ["iw_15.iwd"] ? "Add the version 1.3 folder with iw_15.iwd." : "Add another disc or a folder from your copy."
+        return panel {
+            group {
+                row("opticaldisc", "\(16 - missing.count) of 16 game archives found", detail, control: true) {
+                    Button("Add Disc…") { model.pickDisc() }.glassAction().controlSize(.large)
+                }
+                divider()
+                row("folder", "Save to", selection.destination.map { PathDisplay.short($0.path) } ?? "Choose a folder for the new copy.", control: true) {
+                    Button("Choose Folder…") { model.pickDisc(destination: true) }.glassAction().controlSize(.large)
+                }
+            }
+            HStack {
+                if selection.busy { ProgressView().controlSize(.small); Text("Checking game files…") }
+                Spacer()
+                Button("Cancel") { model.discs = nil; model.setupError = "" }.glassAction().actionControlSize()
+                Button("Install", action: model.installDiscs).glassAction().actionControlSize()
+                    .disabled(!missing.isEmpty || selection.destination == nil)
+            }.padding(6)
+        }
+    }
+
     // MARK: Game data
+    private var discButton: some View {
+        Button("Install from Discs…") { model.pickDisc() }.glassAction().actionControlSize()
+    }
+
     @ViewBuilder private var dataPanel: some View {
         if !model.dataError.isEmpty {
             panel {
@@ -222,18 +255,32 @@ struct SetupView: View {
                     note("Used where it is. Nothing is copied or changed. Configs, demos and screenshots get their own folder. The files are checked in the background; you can go on.")
                         .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
                 }
-                cornered { Button("Choose a Different Folder…", action: model.pickData).glassAction().controlSize(.large).focused($focus, equals: .folder) }
+                group {
+                    row("checkmark.shield", "Check this Mac", model.setupCheck?.detail ?? "Check graphics, free space and the game files before saving.",
+                        negative: model.setupCheck?.problem != nil, control: true) {
+                        Button(model.setupCheck == nil ? "Check this Mac" : "Check Again") { model.checkThisMac() }.glassAction().controlSize(.large)
+                    }
+                }
+                cornered {
+                    HStack(spacing: 10) {
+                        Button("Choose a Different Folder…", action: model.pickData).glassAction().actionControlSize().focused($focus, equals: .folder)
+                        discButton
+                    }
+                }
             }
             .dropZone(model: model, targeted: $dropTarget)
         } else {
             panel {
-                VStack(spacing: 10) {
+                VStack(spacing: 8) {
                     Image(systemName: "folder").font(.system(size: 34, weight: .light)).foregroundStyle(palette.accent).accessibilityHidden(true)
                     Text("Drag your Call of Duty 2 folder here").font(.system(size: 15, weight: .semibold)).foregroundStyle(palette.text)
                     Text("It’s the folder that contains “main”. Windows or Mac 1.3 data both work.").font(.system(size: 12)).foregroundStyle(palette.secondary)
-                    Button("Choose Folder…", action: model.pickData).glassAction().actionControlSize().focused($focus, equals: .folder).padding(.top, 6)
+                    HStack(spacing: 10) {
+                        Button("Choose Folder…", action: model.pickData).glassAction().actionControlSize().focused($focus, equals: .folder)
+                        discButton
+                    }.padding(.top, 6)
                 }
-                .frame(maxWidth: .infinity).padding(.vertical, 28).padding(.horizontal, 20)
+                .frame(maxWidth: .infinity).padding(.vertical, 16).padding(.horizontal, 20)
                 .background(palette.well, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .strokeBorder(dropTarget ? palette.accent : palette.wellStroke, style: StrokeStyle(lineWidth: dropTarget ? 2 : 1, dash: [6, 4])))

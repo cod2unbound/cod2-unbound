@@ -38,3 +38,13 @@ without importing a config.
 - Profile discovery is a launcher operation. Enumerate `main/players/<name>/config_mp.cfg`, the `config_mp*.cfg` and `.cfg.bak` variants, and the recognized `backup`, `backups` and `Raptr` subfolders in retail and Steam candidates and user-selected folders. Include loose `main/config_mp.cfg` and `main/config_mp_server.cfg` if present. Read bounded `main/players/active.txt` to mark the active profile. For legacy installs in protected folders, also examine the corresponding drive-relative install path under `LocalAppData\VirtualStore`. Deduplicate paths, identify the source and active or backup status, and reject links that leave the selected source. Feed the candidates into the core's config import and review. Copy only the selected files after the user confirms. Create or activate a profile in the Unbound home only if requested. The engine excludes old loose configs, profiles and demos from its licensed data search.
 
 Use `tools/windows/check-paths.sh` after `tools/windows/build-matrix.sh` to exercise disposable offline Wine discovery and credential fixtures.
+
+## Comparing Windows graphics drivers
+
+For a local comparison, start the Windows client with the process environment
+variable `COD2_D3D9ON12=1`. Leave it unset for the reference run. Both editions
+use the ordinary Direct3D 9 entry point by default. A missing optional entry
+point or a null interface falls back to that same path. The log says which
+entry point returned the interface. Check the actual driver separately.
+Compare the same map, viewpoint, display mode and settings before offering
+this option in the launcher.

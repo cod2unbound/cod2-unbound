@@ -46,6 +46,8 @@ internal static unsafe class WindowsHardware
         }
     }
 
+    internal static bool Direct3DAvailable() => ReadAdapter() is { IsEmpty: false };
+
     private static ImmutableArray<byte>? ReadAdapter()
     {
         nint direct3D;

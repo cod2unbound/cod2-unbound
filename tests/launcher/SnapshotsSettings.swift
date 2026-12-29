@@ -44,7 +44,7 @@ extension Snapshots {
         "settings-display-scale": ["Preview: the game fills the display", "Graphics", "Render scale", "Draws the 3D picture with fewer pixels, then scales it up to fit.",
                                    "Sharper scaling", "HDR", "These settings apply to every loadout."],
         "settings-display-opengl": ["Graphics", "Render scale", "Needs Metal. OpenGL always draws the 3D picture at full size.", "Sharper scaling", "HDR", "These settings apply to every loadout."],
-        "settings-game-data": ["Show in Finder", "Change…", "Replace…", "Rebuild", "Set Up Again…", "Game versions installed"],
+        "settings-game-data": ["Check this Mac", "Show Data Folder", "Show in Finder", "Change…", "Replace…", "Rebuild", "Set Up Again…", "Game versions installed"],
         "settings-game-files-never": ["Not checked yet. The check reads every file, about 4 GB", "Verify Game Files"],
         "settings-game-files-checking": ["Cancel"],
         "settings-game-files-waiting": ["Waits while the game runs", "Cancel"],

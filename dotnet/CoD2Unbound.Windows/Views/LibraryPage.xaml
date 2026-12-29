@@ -31,6 +31,7 @@
                 <SelectorBarItem x:Name="ScreenshotsSection" AutomationProperties.AutomationId="ScreenshotsSection" Text="Screenshots" AccessKey="T" />
             </SelectorBar>
             <TextBox x:Name="Search" Grid.Column="1" Width="160" HorizontalAlignment="Right"
+                     VerticalAlignment="Center" VerticalContentAlignment="Center"
                      PlaceholderText="Find a file" TextChanged="OnSearch" PreviewKeyDown="OnSearchKeyDown" Visibility="Collapsed"
                      AutomationProperties.Name="Find a file"
                      AutomationProperties.AcceleratorKey="Ctrl+F" AccessKey="F" MaxLength="256" />
@@ -42,7 +43,7 @@
                     <TextBlock Text="Delete Summaries…" VerticalAlignment="Center" />
                 </StackPanel>
             </Button>
-            <Button x:Name="ShowFolder" Grid.Column="2" Visibility="Collapsed"
+            <Button x:Name="ShowFolder" Grid.Column="2" VerticalAlignment="Center" Visibility="Collapsed"
                     Click="OnShowFolder" AccessKey="O" AutomationProperties.Name="Show in File Explorer">
                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                     <FontIcon FontFamily="{StaticResource FluentRegular}" Glyph="{StaticResource FluentFolder}" FontSize="16" />
