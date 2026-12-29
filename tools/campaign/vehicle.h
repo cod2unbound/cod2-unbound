@@ -10,6 +10,7 @@ typedef struct {
 } SpVehicleView;
 typedef struct { const char *name; float center[3]; } SpWheel;
 SP_API unsigned SpVehicleWheels(SpWorld *, SpId, SpWheel [32]);
+SP_API int SpPlayerAtGun(SpWorld *);
 SP_API const char *SpGunFlash(SpWorld *, SpId);
 SP_API const char *SpGunSound(SpWorld *, SpId);
 typedef int (*SpVehicleContacts)(SpWorld *, SpId, unsigned, const float *, const float *);

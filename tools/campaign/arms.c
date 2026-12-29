@@ -609,7 +609,7 @@ void SpArmsZoom(refdef_t *camera)
 {
     playerState_t *ps = &arms.frame;
     int id = BG_GetViewmodelWeaponIndex(ps);
-    if (id && arms.guns[id].object) {
+    if (id && arms.guns[id].object && !SpPlayerAtGun(arms.mission->world)) {
         WeaponDef *def = BG_GetWeaponDef(id);
         if (def->fAdsZoomFov > 0) {
             camera->fov_x += ps->fWeaponPosFrac * (def->fAdsZoomFov-camera->fov_x);
@@ -627,7 +627,7 @@ void SpArmsDraw(refdef_t *camera)
     cg->frametime = SP_TICK_MS;
     cg->predictedPlayerState = *ps;
     cg->refdef = *camera;
-    if (id && arms.guns[id].object) {
+    if (id && arms.guns[id].object && !SpPlayerAtGun(arms.mission->world)) {
         SpArmsZoom(camera);
         CG_WeaponRunXModelAnims(ps, &cg_weaponsArray[id]);
         SpRigDraw(&arms.guns[id], camera->vieworg, ps->viewangles, 1, 0);

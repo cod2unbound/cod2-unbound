@@ -6,6 +6,13 @@
 #include "drive.h"
 #include <math.h>
 #include <string.h>
+#include <strings.h>
+
+int SpDriveArmor(const char *model)
+{
+    return model && (!strcasecmp(model,"xmodel/vehicle_panzer_ii") ||
+                     !strcasecmp(model,"xmodel/german_artillery_flak88"));
+}
 
 float SpDriveRange(const float *fog, float cull)
 {
@@ -24,6 +31,28 @@ int SpInFrame(const float *eye, const float *axis, const float *point, float x, 
             local[i] += axis[3*i+j]*(point[j]-eye[j]);
     return local[0] > 4 && fabsf(local[1]) < local[0]*tanf(x*(M_PI/360)) &&
            fabsf(local[2]) < local[0]*tanf(y*(M_PI/360));
+}
+
+/* Turning the sight does not steer the hull. Match the walking probe's
+   recovery manoeuvre with keyboard controls, alternating the side on
+   each attempt. The driver owns this state, never the mission. */
+void SpDriveTank(SpDetour *d, unsigned now, unsigned stuck, float heading, SpControls *out)
+{
+    if (!d->began && stuck >= 14) {
+        d->began = now;
+        ++d->attempts;
+    }
+    if (d->began) {
+        unsigned age = now-d->began;
+        if (age < 88) {
+            strcpy(out->keys,age < 22 ? "s" : age >= 46 ? "w" : d->attempts & 1 ? "d" : "a");
+            return;
+        }
+        d->began = 0;
+    }
+    float turn = remainderf(out->yaw-heading,360);
+    strcpy(out->keys,fabsf(turn) > 40 ? "" : "w");
+    if (fabsf(turn) > 5) strcat(out->keys,turn < 0 ? "d" : "a");
 }
 
 void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)

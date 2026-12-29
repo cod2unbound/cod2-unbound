@@ -121,6 +121,20 @@ int SpVehicleViewFor(SpWorld *w, SpId id, SpVehicleView *view)
     return 1;
 }
 
+/* A passenger link alone does not give the player control of a gun. */
+int SpPlayerAtGun(SpWorld *w)
+{
+    if (!w || fleet.world != w) return 0;
+    SpEntity *player = w->host->entities;
+    SpId parent = player->parent;
+    if (!SpResolve(w->host,parent)) return 0;
+    Gun *g = GunFor(&fleet,parent);
+    if (!g) return 0;
+    Vehicle *v = FleetFind(&fleet,parent);
+    return v ? v->owner.generation == player->pose.id.generation :
+               g->mounted && g->owner.generation == player->pose.id.generation;
+}
+
 const char *SpGunFlash(SpWorld *w, SpId id)
 {
     Gun *g = w && fleet.world == w ? GunFor(&fleet,id) : NULL;

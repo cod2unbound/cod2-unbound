@@ -3,6 +3,7 @@
    from the squad's internal awareness. */
 #include "probe.h"
 #include "drive.h"
+#include "vehicle.h"
 #include "actor_vm.h"
 #include "collision.h"
 #include "overlay.h"
@@ -15,6 +16,7 @@ static struct {
     Nav *graph;
     refdef_t camera;
     SpTactics tactics;
+    SpDetour detour;
     SpLeg legs[256];
     unsigned count, current, stuck, lastPlan;
     int node, from, goal, avoid;
@@ -72,8 +74,30 @@ static void Observe(SpMission *m, SpObservation *o)
     SpId me = h->entities[0].pose.id;
     float range = SpDriveRange(m->fog,m->cullDistance);
     float best = range*range;
+    SpEntity *tank = SpResolve(h,w->vehicle);
+    int driving = tank && tank == SpResolve(h,h->entities[0].parent) && SpPlayerAtGun(w);
     for (unsigned i = 1; i < h->count; ++i) {
         const SpEntity *e = h->entities+i;
+        /* From the tank, look for visible opposing armour and artillery.
+           A distant infantryman is not a reason to stop the formation. */
+        if (driving) {
+            SpVehicleView v;
+            if (!e->visible || !SpDriveArmor(SpRead(w->records+i,"model")) ||
+                !SpVehicleViewFor(w,e->pose.id,&v) || v.wreck) continue;
+            vec3_t q = {e->pose.origin[0],e->pose.origin[1],e->pose.origin[2]+36};
+            float d = NavDistance2(c->vieworg,q);
+            if (d >= best || !SpInFrame(c->vieworg,c->viewaxis[0],q,c->fov_x,c->fov_y) ||
+                SpLineMask(w,c->vieworg,q,me,0x00801803).fraction < 1 ||
+                !CM_PointTraceStaticModelsComplete(c->vieworg,q,0x00801803) ||
+                SpVisibility(c->vieworg,q) < .2f) continue;
+            SpRayHit hit = {.fraction=1};
+            if (SpWeaponTrace(&hit,c->vieworg,q,me,0)) continue;
+            best = d;
+            o->seen = 1;
+            o->aimYaw = Bearing(c->vieworg,q);
+            o->aimPitch = atan2f(c->vieworg[2]-q[2],hypotf(q[0]-c->vieworg[0],q[1]-c->vieworg[1]))*(180/M_PI);
+            continue;
+        }
         const SpCastMember *a = m->actors[i];
         if (!e->visible || !a || a->id.generation != e->pose.id.generation ||
             !a->body || !strcasestr(a->body,"character_german")) continue;
@@ -117,6 +141,9 @@ static int Compass(SpMission *m, const float *p, float *to)
             SpEntity *e = SpResolve(h,o->entity);
             q = e && e->visible ? e->pose.origin : NULL;
         }
+        /* Follow the moving compass dot instead of the original rally point. */
+        if (SpResolve(h,m->world->vehicle) && strstr(o->text,"FOLLOW_TANK") && (o->markers & 1))
+            q = o->points[0];
         for (int k = 0; !q && k < 32; ++k)
             if (o->markers & (1u<<k)) q = o->points[k];
         if (!q) continue;
@@ -202,12 +229,18 @@ static void Steer(const float *p, const float *to, unsigned now, SpControls *out
 
 static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
 {
+    SpHost *h = m->world->host;
+    SpEntity *tank = SpResolve(h,m->world->vehicle);
+    if (tank && tank != SpResolve(h,h->entities[0].parent)) tank = NULL;
     while (driver.current < driver.count) {
         SpLeg *leg = driver.legs+driver.current;
         if (leg->ticks) {
             out->yaw = leg->point[0];
             out->pitch = leg->point[1];
             strcpy(out->keys,leg->keys);
+            char *fire = strchr(out->keys,'f');
+            if (fire && !SpPlayerAtGun(m->world))
+                memmove(fire,fire+1,strlen(fire));
             if (!--leg->ticks) ++driver.current;
             return;
         }
@@ -226,7 +259,12 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
             return;
         }
         strcpy(out->keys,"w");
-        Steer(p,dest,now,out);
+        if (tank) out->yaw = Bearing(p,dest);
+        else Steer(p,dest,now,out);
+    }
+    if (tank) {
+        SpDriveTank(&driver.detour,now,driver.stuck,tank->pose.angles[1],out);
+        return;
     }
     if (driver.stuck >= 8) {
         strcat(out->keys,(now/16)%2 ? "a" : "d");
@@ -253,7 +291,10 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
         if (e->used && e->alpha > 0 && (!strcmp(e->shader,"overlay_low_health") ||
             !strcmp(e->text,"GAME_GET_TO_COVER"))) o.warning = 1;
     }
-    if (inv->current && !inv->disabled) {
+    if (SpPlayerAtGun(m->world)) {
+        /* The mount supplies its own ammunition and controls its cooldown. */
+        o.armed = o.clip = 1;
+    } else if (inv->current && !inv->disabled) {
         o.armed = 1;
         o.clip = inv->items[inv->current].clip;
         o.reserve = inv->items[inv->current].reserve;

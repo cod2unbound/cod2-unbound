@@ -226,7 +226,10 @@ int GunShot(Fleet *f, Gun *g, const float *from, const float *to)
 {
     SpHost *h = f->world->host;
     Vehicle *v = FleetFind(f,g->id);
+    /* Use the operator for friendly-fire checks. A vehicle shell is
+       attributed to the firing vehicle by damage listeners. */
     SpId shooter = v && v->owner.generation ? v->owner : g->owner;
+    SpId attacker = v || !shooter.generation ? g->id : shooter;
     SpSoldier *a = Soldier(f,shooter);
     if (a && !ActorSafe(f->squad,a,from,to)) return 1;
     if (f->line) {
@@ -247,7 +250,7 @@ int GunShot(Fleet *f, Gun *g, const float *from, const float *to)
     SpSoldier *victim = Soldier(f,g->target);
     if (victim) {
         unsigned first = h->pending;
-        if (!ActorDamageBy(f->squad,victim,damage,shooter.generation ? shooter : g->id)) return 0;
+        if (!ActorDamageBy(f->squad,victim,damage,attacker)) return 0;
         SpCommand *hit = h->queue+first;
         memcpy(hit->point,to,sizeof(hit->point));
         float length = sqrtf(NavDistance2(from,to));
@@ -256,7 +259,7 @@ int GunShot(Fleet *f, Gun *g, const float *from, const float *to)
     }
     if (!target->damageable) return 1;
     unsigned first = h->pending;
-    if (!SpHurtBy(f->world,g->target,damage,shooter.generation ? shooter : g->id)) return 0;
+    if (!SpHurtBy(f->world,g->target,damage,attacker)) return 0;
     SpCommand *hit = h->queue+first;
     memcpy(hit->point,to,sizeof(hit->point));
     float length = sqrtf(NavDistance2(from,to));

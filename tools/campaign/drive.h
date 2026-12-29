@@ -26,6 +26,9 @@ typedef struct {
     int used, planted;
 } SpTactics;
 
+typedef struct { unsigned began, attempts; } SpDetour;
+void SpDriveTank(SpDetour *, unsigned, unsigned, float, SpControls *);
+int SpDriveArmor(const char *);
 float SpDriveRange(const float *, float);
 int SpInFrame(const float *, const float *, const float *, float, float);
 void SpReact(SpTactics *, const SpObservation *, SpControls *);

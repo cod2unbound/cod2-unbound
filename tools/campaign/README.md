@@ -300,7 +300,13 @@ For a known route, give `--route FILE` a private text file. Use up to
   the given number of input ticks. A negative pitch looks up.
 
 Use `.` for no extra keys, `c` for crouch, `z` for prone and `x` to jump.
-Other controls use the training letters. Firing belongs to the driver.
+Other controls use the training letters. A timed `look` accepts `f` to
+fire a mounted gun along the sight. On foot the driver controls fire.
+In the tank the driver checks the visible Panzer II and Flak 88 models
+near their centre, estimated at 36 units above the model origin. It
+steers the hull separately from the sight and
+uses the moving formation marker. It reverses and turns around obstacles.
+The recovery timing and steering thresholds are test choices.
 Combat can interrupt a leg. Compass navigation resumes after the last leg.
 The steering distances, aim samples, fire cadence, fog threshold, recovery
 and withdrawal delays are test choices. They do not set game rules.

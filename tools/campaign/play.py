@@ -89,7 +89,7 @@ def drive_route(lines):
             else:
                 raise ValueError
             if (not all(math.isfinite(v) and abs(v) <= 1e6 for v in (x, y, z))
-                    or not 1 <= len(keys) <= 8 or set(keys) - set('.wasdxczegqrh12bvj')
+                    or not 1 <= len(keys) <= 8 or set(keys) - set('.wasdxczegqrh12bvj' + ('f' if ticks else '')) or keys.count('f') > 1
                     or len(result) >= 256):
                 raise ValueError
         except ValueError as exc:

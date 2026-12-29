@@ -43,5 +43,26 @@ int main(void)
     o.reply = 'n';
     SpReact(&t,&o,&c);
     CHECK(!strcmp(c.keys,"n"));
+    CHECK(SpDriveArmor("xmodel/vehicle_panzer_ii"));
+    CHECK(SpDriveArmor("xmodel/german_artillery_flak88"));
+    CHECK(!SpDriveArmor(NULL) && !SpDriveArmor("xmodel/vehicle_crusader2"));
+    CHECK(!SpDriveArmor("xmodel/vehicle_panzer_ii_destroyed"));
+    SpDetour d = {0};
+    c = (SpControls){0,-175,""};
+    SpDriveTank(&d,10,0,175,&c);
+    CHECK(!strcmp(c.keys,"wa"));
+    SpDriveTank(&d,11,0,-85,&c);
+    CHECK(!strcmp(c.keys,"d"));
+    SpDriveTank(&d,25,14,-175,&c);
+    CHECK(!strcmp(c.keys,"s"));
+    SpDriveTank(&d,47,0,-175,&c);
+    CHECK(!strcmp(c.keys,"d"));
+    SpDriveTank(&d,71,0,-175,&c);
+    CHECK(!strcmp(c.keys,"w"));
+    SpDriveTank(&d,113,0,-175,&c);
+    CHECK(!d.began && !strcmp(c.keys,"w"));
+    SpDriveTank(&d,127,14,-175,&c);
+    SpDriveTank(&d,149,0,-175,&c);
+    CHECK(!strcmp(c.keys,"a"));
     return 0;
 }

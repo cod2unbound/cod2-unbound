@@ -33,7 +33,8 @@ class ScriptTests(unittest.TestCase):
     def test_drive_input(self):
         self.assertEqual(play.drive_route(['via 3 c', 'look 8 -90 0 w', 'go 1 2 3 12 .']),
                          '3 0 0 0 0 14 c;0 8 -90.0 0.0 0 14 w;0 0 1.0 2.0 3.0 12.0 .;')
-        for bad in ['via 0 z','via 65536 c','via 2 f','go nan 1 2 12 .','look 0 1 2 .',
+        self.assertIn(' f;', play.drive_route(['look 4 -90 0 f']))
+        for bad in ['look 1 0 0 ff', 'via 0 z','via 65536 c','via 2 f','go nan 1 2 12 .','look 0 1 2 .',
                     'look 5 1 90 .','go 0 0 0 1 ;','via 1 ccccccccc']:
             with self.assertRaises(ValueError):
                 play.drive_route([bad])

@@ -288,6 +288,14 @@ static void Driver(void)
     assert(Drive(&f,v) && GunsStep(&f));
     assert(v->speed > 0 && h.entities[1].pose.origin[0] > 0 && h.entities[1].pose.angles[1] == -3);
     assert(h.state.viewAngles[1] == 0 && g->firing && w.bodies[2].health == 980);
+    int credited = 0;
+    for (unsigned i = 0; i < h.pending; ++i) {
+        const SpCommand *event = h.queue+i;
+        if (strcmp(event->name,"damage")) continue;
+        assert(event->attacker.generation == v->id.generation);
+        ++credited;
+    }
+    assert(credited == 1);
     const SpPair wheel = {"target","tag_wheel_back_right"};
     const float axle[1][4][3] = {{[3]={0,-50,20}}};
     f.tags = &wheel;
