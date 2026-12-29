@@ -152,6 +152,8 @@ class ScriptTests(unittest.TestCase):
             if (e gettagorigin("tag_flash") != (12,9,4)) bad_muzzle();
             e detach("xmodel/sidearm");
             if (getanimlength(%wave) != .25) bad_length();
+            d = getcycleoriginoffset((0,90,0),%wave);
+            if (distance(d,(-2,1,3)) > .001) bad_cycle();
             e animscripted("done", p, (0,0,0), %wave);
             e setanim(%scripted_look_straight, 1, 0);
             e setflaggedanimknobrestart("face_done_test", %talk, 1, 0, 1);

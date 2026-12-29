@@ -42,6 +42,7 @@ void CallsAimedShot(SpMission *,SpCastMember *,int,SpLineTrace);
 void CallsAddTracer(const float *,const float *);
 int CallsShotData(const char *);
 int MissionShotIndex(const char *);
+void CallsCycleOffset(void);
 void CallsSunStart(SpPresentation *);
 void CallsSetSun(void);
 void CallsResetSun(void);

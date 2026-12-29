@@ -59,3 +59,24 @@ void CallsNotesStart(SpMission *mission)
 {
     if (used) mission->note = Note;
 }
+
+extern void Scr_GetVector(unsigned, float *), Scr_AddVector(const float *);
+extern void AnglesToAxis(const float *,vec3_t *);
+
+/* Return one cycle of displacement in the requested world orientation.
+   The first key may itself be translated and turned. */
+void CallsCycleOffset(void)
+{
+    vec3_t angles, axis[3], origin[3], delta = {0}, local = {0};
+    Scr_GetVector(0,angles);
+    const SpClip *clip = MissionClip(1);
+    AnglesToAxis((vec3_t){0,clip->start[3],0},origin);
+    AnglesToAxis(angles,axis);
+    for (int j = 0; j < 3; ++j)
+        for (int k = 0; k < 3; ++k)
+            local[j] += (clip->finish[k]-clip->start[k])*origin[j][k];
+    for (int j = 0; j < 3; ++j)
+        for (int k = 0; k < 3; ++k)
+            delta[k] += local[j]*axis[j][k];
+    Scr_AddVector(delta);
+}

@@ -1591,7 +1591,7 @@ BuiltinFunction MissionFunction(const char *name)
         {"setmissioncvar", SetCvar},
         {"getkeybinding", CallsBinding},
         {"getweaponmodel", WeaponModel},
-        {"getanimlength", Duration},
+        {"getcycleoriginoffset", CallsCycleOffset}, {"getanimlength", Duration},
         {"soundexists", SoundExists},
         {"spawnvehicle", SpawnVehicle},
         {"playloopedfx", LoopEffect},
