@@ -7,7 +7,7 @@
 
 enum { SP_PROJECTILES = 16 };
 typedef struct {
-    SpId id;
+    SpId id, owner;
     int index;
     unsigned until;
     float origin[3], velocity[3];
@@ -19,12 +19,13 @@ typedef struct {
     SpWorld *world;
     SpContact contact, projectileContact;
     SpProjectile *projectiles;
-    int (*throwTo)(int, const float *, const float *, float);
+    int (*throwTo)(SpId, int, const float *, const float *, float);
     const char *(*note)(const char *animation, unsigned index, float *fraction);
     const char *checkpoint;
     unsigned checkpointTick, checkpointId;
     int deferred; /* 1 captures a candidate, 2 publishes that same candidate. */
     SpCastMember **actors;
+    int (*tracePose)(const SpPose *, const SpCastMember *, int, const float *, const float *, float *);
     SpInventory inventory;
     SpPresentation display;
     const char *hands;

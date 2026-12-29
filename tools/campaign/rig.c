@@ -67,23 +67,9 @@ int SpRigCreate(SpRig *rig, int handle, const char **models, const char **tags, 
     return rig->object != NULL;
 }
 
-int SpRigDraw(SpRig *rig, const float *origin, const float *angles, int firstPerson, int rootMotion)
+static void Transform(SpRig *rig, GfxEntity *out, const float *angles, int rootMotion)
 {
-    if (!rig->object)
-        return 0;
-    int bits[4] = {-1,-1,-1,-1};
-    if (rig->tree)
-        DObjUpdateClientInfo(rig->object, SP_TICK_MS * .001f);
-    if (!CL_DObjCreateSkelForBones(rig->object, bits, 0)) {
-        DObjCalcAnim(rig->object, bits);
-        DObjCalcSkel(rig->object, bits);
-    }
-    GfxEntity entity = {.renderFxFlags = firstPerson ? 0x8c : 0x80};
-    memset(entity.materialRGBA, 255, sizeof(entity.materialRGBA));
-    memcpy(entity.origin, origin, sizeof(entity.origin));
-    memcpy(entity.lighting.origin, origin, sizeof(entity.lighting.origin));
-    if (!firstPerson)
-        entity.lighting.origin[2] += 24;
+    GfxEntity entity = *out;
     AnglesToAxis(angles, entity.axis);
     if (rootMotion && rig->tree) {
         extern float XAnimGetTime(const XAnimTree *,unsigned);
@@ -101,6 +87,27 @@ int SpRigDraw(SpRig *rig, const float *origin, const float *angles, int firstPer
         memcpy(entity.lighting.origin,entity.origin,sizeof(entity.origin));
         entity.lighting.origin[2] += 24;
     }
+    *out = entity;
+}
+
+int SpRigDraw(SpRig *rig, const float *origin, const float *angles, int firstPerson, int rootMotion)
+{
+    if (!rig->object)
+        return 0;
+    int bits[4] = {-1,-1,-1,-1};
+    if (rig->tree)
+        DObjUpdateClientInfo(rig->object, SP_TICK_MS * .001f);
+    if (!CL_DObjCreateSkelForBones(rig->object, bits, 0)) {
+        DObjCalcAnim(rig->object, bits);
+        DObjCalcSkel(rig->object, bits);
+    }
+    GfxEntity entity = {.renderFxFlags = firstPerson ? 0x8c : 0x80};
+    memset(entity.materialRGBA, 255, sizeof(entity.materialRGBA));
+    memcpy(entity.origin, origin, sizeof(entity.origin));
+    memcpy(entity.lighting.origin, origin, sizeof(entity.lighting.origin));
+    if (!firstPerson)
+        entity.lighting.origin[2] += 24;
+    Transform(rig,&entity,angles,rootMotion);
     GfxEntity *skin = R_AddRefEntityToScene(&entity, (GfxModel){.obj = rig->object}, NULL);
     if (skin)
         R_SkinGfxEntityDelayed(skin);
@@ -132,6 +139,113 @@ static ActorView *FindActor(SpMission *mission, SpId id)
             empty = view;
     }
     return empty;
+}
+
+static void Settle(SpMission *mission, SpPose *pose, const SpCastMember *a, int posture, SpEntity *e)
+{
+    SpPose p = *pose;
+    /* Path nodes can be above ground. Settle the visual root on a
+       walkable surface without shifting attached riders or jumps. */
+    if (posture != NAV_AIR && posture != NAV_CLIMB && a->head && !e->parent.generation && (!a->scripted || fabsf(a->finish[2]) < 8)) {
+        vec3_t to, mins = {-4,-4,0}, maxs = {4,4,8};
+        memcpy(to,p.origin,sizeof(to));
+        to[2] -= 72;
+        trace_t hit;
+        SpTrace(mission->world,&hit,p.origin,to,mins,maxs,0x02810011);
+        if (!hit.startsolid && hit.fraction < 1 && hit.normal[2] > .65f)
+            p.origin[2] -= hit.fraction*72;
+    }
+    *pose = p;
+}
+
+/* Evaluate collision at simulation time, even on a replay with no renderer.
+   Only clip definitions are cached. The skeleton and model bindings belong
+   to this trace and never borrow a previous frame's skinning buffers. */
+static SpMission *level;
+static int TracePose(const SpPose *pose, const SpCastMember *a, int rifle,
+                     const float *from, const float *to, float *fraction)
+{
+    extern void DObjCreate(DObjModel_s *,unsigned,XAnimTree *,char *,unsigned);
+    extern void DObjFree(DObj *), DObjCreateSkel(const DObj *,char *,int);
+    extern void DObjTraceline(DObj *,float *,float *,unsigned char *,DObjTrace *);
+    extern void XAnimSetTime(XAnimTree *,unsigned,float);
+    extern void *imp_bulletPriorityMap, *imp_riflePriorityMap;
+    SpPose p = *pose;
+    SpEntity *e = level->world->host->entities+p.id.slot;
+    int posture = SpActorPosture(p.id);
+    Settle(level,&p,a,posture,e);
+    float delta[3], length = 0, projection = 0;
+    for (int j = 0; j < 3; ++j) {
+        delta[j] = to[j]-from[j];
+        length += delta[j]*delta[j];
+        projection += delta[j]*(p.origin[j]-from[j]);
+    }
+    float t = length ? fminf(*fraction,fmaxf(0,projection/length)) : 0;
+    for (int j = 0; j < 3; ++j)
+        if (fabsf(from[j]+delta[j]*t-p.origin[j]) > 112+fabsf(a->finish[j])) return 0;
+    const char *clip = a->motion.animation;
+    if (!clip && a->head) clip = a->weapon ? "patrolstand_idle" : "standunarmed_idle_loop";
+    SpRig rig = {0};
+    if (clip) {
+        typedef struct Entry { const char *clip; XAnim *anims; XAnimTree *tree; struct Entry *next; } Entry;
+        static Entry *cache;
+        Entry *entry = cache;
+        while (entry && strcmp(entry->clip,clip)) entry = entry->next;
+        if (!entry) {
+            if (!XAnimPrecache(clip,Hunk_AllocXAnimPrecache)) return 0;
+            entry = Hunk_AllocXAnimClient(sizeof(*entry));
+            entry->clip = clip;
+            entry->anims = XAnimCreateAnims("collision",2,Hunk_AllocXAnimClient);
+            XAnimBlend(entry->anims,0,"root",1,1,0);
+            XAnimCreate(entry->anims,1,clip);
+            entry->tree = XAnimCreateTree(entry->anims,Hunk_AllocXAnimClient);
+            entry->next = cache;
+            cache = entry;
+        }
+        rig.anims = entry->anims;
+        rig.tree = entry->tree;
+        SpRigPlay(&rig,1,1,0);
+        unsigned elapsed = level->world->host->state.tick-a->motion.began;
+        float time = a->motion.duration ? (float)elapsed/a->motion.duration : 0;
+        XAnimSetTime(rig.tree,1,a->motion.loop ? time-floorf(time) : fminf(1,time));
+    }
+    DObjModel_s parts[3] = {0};
+    int count = 0;
+    const char *names[] = {a->body,a->head,a->hat};
+    for (int i = 0; i < 3; ++i)
+        if (names[i]) parts[count++].model = CL_RegisterModel(names[i]);
+    DObj object = {0};
+    DObjCreate(parts,count,rig.tree,(char *)&object,0);
+    rig.object = &object;
+    _Alignas(16) char bones[sizeof(DSkel)+128*sizeof(DObjAnimMat)];
+    DObjCreateSkel(&object,bones,1);
+    int bits[4] = {-1,-1,-1,-1};
+    DObjCalcAnim(&object,bits);
+    DObjCalcSkel(&object,bits);
+    GfxEntity entity = {0};
+    memcpy(entity.origin,p.origin,sizeof(p.origin));
+    Transform(&rig,&entity,p.angles,a->motion.animation && a->scripted);
+    vec3_t start = {0}, end = {0};
+    for (int i = 0; i < 3; i++)
+        for (int j = 0; j < 3; j++) {
+            start[i] += entity.axis[i][j]*(from[j]-entity.origin[j]);
+            end[i] += entity.axis[i][j]*(to[j]-entity.origin[j]);
+        }
+    DObjTrace hit = {.fraction=*fraction};
+    unsigned char priority[256] = {0};
+    memcpy(priority,rifle ? imp_riflePriorityMap : imp_bulletPriorityMap,HITLOC_NUM);
+    DObjTraceline(&object,start,end,priority,&hit);
+    DObjFree(&object);
+    if (rig.tree) XAnimClearTree(rig.tree);
+    if (hit.fraction >= *fraction || !hit.partGroup || hit.partGroup >= HITLOC_NUM) return 0;
+    *fraction = hit.fraction;
+    return hit.partGroup;
+}
+
+void SpRigCollision(SpMission *mission)
+{
+    level = mission;
+    mission->tracePose = TracePose;
 }
 
 static int Character(SpMission *mission, const SpPose *pose, const SpCastMember *a, int draw)
@@ -191,17 +305,7 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
     if (draw) {
         SpPose p = *pose;
         if (!a->motion.animation && walking) p.angles[1] = direction;
-        /* Path nodes can be above ground. Settle the visual root on a
-           walkable surface without shifting attached riders or jumps. */
-        if (posture != NAV_AIR && posture != NAV_CLIMB && a->head && !e->parent.generation && (!a->scripted || fabsf(a->finish[2]) < 8)) {
-            vec3_t to, mins = {-4,-4,0}, maxs = {4,4,8};
-            memcpy(to,p.origin,sizeof(to));
-            to[2] -= 72;
-            trace_t hit;
-            SpTrace(mission->world,&hit,p.origin,to,mins,maxs,0x02810011);
-            if (!hit.startsolid && hit.fraction < 1 && hit.normal[2] > .65f)
-                p.origin[2] -= hit.fraction*72;
-        }
+        Settle(mission,&p,a,posture,e);
         SpRigDraw(&v->rig,p.origin,p.angles,0,a->motion.animation && a->scripted);
     }
     return 1;

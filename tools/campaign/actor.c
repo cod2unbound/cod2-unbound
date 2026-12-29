@@ -135,7 +135,12 @@ void ActorHear(SpSquad *s, int sourceTeam, const float *pos, float radius)
 
 int ActorDamage(SpSquad *s, SpSoldier *a, int damage)
 {
-    if (!SpHurt(s->nav->world, a->agent.who, damage))
+    return ActorDamageBy(s,a,damage,(SpId){0});
+}
+
+int ActorDamageBy(SpSquad *s, SpSoldier *a, int damage, SpId attacker)
+{
+    if (!SpHurtBy(s->nav->world, a->agent.who, damage, attacker))
         return 0;
     if (!Alive(s, a)) {
         Release(s, a);

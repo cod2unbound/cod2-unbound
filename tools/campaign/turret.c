@@ -245,7 +245,15 @@ int GunShot(Fleet *f, Gun *g, const float *from, const float *to)
     int damage = g->target.slot ? g->def.damage : g->def.playerDamage;
     if (damage <= 0) return 1;
     SpSoldier *victim = Soldier(f,g->target);
-    if (victim) return ActorDamage(f->squad,victim,damage);
+    if (victim) {
+        unsigned first = h->pending;
+        if (!ActorDamageBy(f->squad,victim,damage,shooter.generation ? shooter : g->id)) return 0;
+        SpCommand *hit = h->queue+first;
+        memcpy(hit->point,to,sizeof(hit->point));
+        float length = sqrtf(NavDistance2(from,to));
+        if (length > 0) for (int j = 0; j < 3; ++j) hit->direction[j] = (to[j]-from[j])/length;
+        return 1;
+    }
     if (!target->damageable) return 1;
     unsigned first = h->pending;
     if (!SpHurtBy(f->world,g->target,damage,shooter.generation ? shooter : g->id)) return 0;

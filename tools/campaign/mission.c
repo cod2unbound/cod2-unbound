@@ -73,6 +73,8 @@ const SpField spCastFields[] = {
 };
 static SpHost host;
 static Mission mission;
+
+SpMission *MissionLive(void) { return &mission.live; }
 static Record *records;
 static int observed;
 static const char *fields[1024] = {"classname", "targetname", "target", "model", "script_noteworthy",
@@ -965,7 +967,7 @@ static void MagicGrenade(scr_entref_t ref)
     float fuse = Scr_GetNumParam() > 2 ? Scr_GetFloat(2) : 0;
     if (!mission.live.throwTo || !index || ammo <= 0 || !(fuse >= 0 && fuse < 3600))
         Stop("method magicgrenade-unavailable");
-    if (!mission.live.throwTo(index,from,to,fuse)) Stop("method magicgrenade-capacity");
+    if (!mission.live.throwTo(host.entities[ref.entnum].pose.id,index,from,to,fuse)) Stop("method magicgrenade-capacity");
     char left[16];
     snprintf(left,sizeof(left),"%d",ammo-1);
     Write(ref.entnum,"grenadeammo",Copy(left));

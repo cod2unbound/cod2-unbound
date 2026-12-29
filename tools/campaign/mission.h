@@ -29,6 +29,7 @@ BuiltinMethod MissionDisplayMethod(const char *);
 void MissionWeapon(const char *, int, int, int, int);
 void MissionWeapons(SpInventory *);
 BuiltinMethod MissionWeaponMethod(const char *);
+SpMission *MissionLive(void);
 SpMission *MissionPrepare(void);
 void MissionRun(scr_func_t entry);
 int MissionTick(SpHost *);

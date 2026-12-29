@@ -2,6 +2,7 @@
 #define CAMPAIGN_RIG_H
 #include "live.h"
 const char *SpAnimationNote(const char *, unsigned, float *);
+void SpRigCollision(SpMission *);
 int SpSceneModel(SpMission *, const SpPose *, int);
 /* Models and animation data are rebuilt from names at load time. */
 typedef struct {
