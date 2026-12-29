@@ -260,7 +260,9 @@ int SpArmsInput(SpPlayer *p)
     }
     if (inv->disabled)
         p->input.buttons &= 0x700;
-    if (p->input.use && !p->scene->using && !inv->disabled && !Pickup(p))
+    /* One press acts on the displayed prompt. Do not also swap the
+       equipped weapon for a drop at the player's feet. */
+    if (p->input.use && !p->scene->using && !inv->disabled && !SpUseHint(p->scene) && !Pickup(p))
         return 0;
     memset(ps->weapons, 0, sizeof(ps->weapons));
     for (int i = 1; i <= inv->count; ++i) {

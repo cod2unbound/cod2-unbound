@@ -311,6 +311,17 @@ int SpWorldTick(SpWorld *w, int use, SpContact contact)
     return SpAdvanceMovers(w) && SpCheckTriggers(w, use, contact);
 }
 
+const char *SpUseHint(SpWorld *w)
+{
+    for (unsigned i = 1; i < w->host->count; ++i) {
+        SpBody *b = w->bodies+i;
+        if (b->trigger != SP_USE || !b->inside || b->dead || b->fired || !SpResolve(w->host,b->id)) continue;
+        const char *hint = SpRead(w->records+i,"hintstring");
+        if (hint && *hint) return hint;
+    }
+    return NULL;
+}
+
 int SpCheckTriggers(SpWorld *w, int use, SpContact contact)
 {
     SpHost *h = w->host;
