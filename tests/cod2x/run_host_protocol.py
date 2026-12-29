@@ -97,6 +97,12 @@ def main():
             names += ['SV_Cod2xTempBanned', 'SV_Cod2xAdmitConnect']
         for name in names + ['SV_DirectConnect']:
             generated += function(client, name)
+        # export-begin: app
+        if 'void SV_Invitation_f(void)' in client:
+            generated += '#define TEST_INVITATION 1\n'
+            generated += 'static void DropGuest(client_t *guest, const char *why) { (void)why; guest->state = 1; }\n'
+            generated += function(client, 'SV_Invitation_f').replace('SV_DropClient(', 'DropGuest(')
+        # export-end
         if 'enum { SV_MAX_CHALLENGE' in main:
             generated += re.search(r'^enum \{ SV_MAX_CHALLENGE[^\n]*', main, re.M)[0] + '\n'
         for name in ('SVC_Info', 'SVC_Status', 'SVC_GameCompleteStatus'):

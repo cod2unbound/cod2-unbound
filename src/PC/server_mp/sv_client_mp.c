@@ -1899,6 +1899,37 @@ static int SV_Cod2xAdmitConnect(netadr_t from, const char *userinfo)
 }
 #endif
 
+#if COD2_X64 && defined(DEDICATED) && !defined(COD2_ENGINE_ONLY)
+#include "PC/qcommon/private_invite.h"
+
+/* Admin commands are serialized with admission and disconnection. Invalidate
+ * the invitation first, so even a retry already on its way cannot rejoin. */
+void SV_Invitation_f(void)
+{
+    const char *id = SV_Cmd_Argv(1);
+    if (!svs.clients || SV_Cmd_Argc() != 2 || !Invite_Valid(id))
+        return;
+    if (!I_stricmp(SV_Cmd_Argv(0), "inviteOpen")) {
+        if (sv_invitation.id[0] && strcmp(id, sv_invitation.id))
+            return;
+        memcpy(sv_invitation.id, id, sizeof(sv_invitation.id));
+        Com_Printf("Invitation open\n");
+        return;
+    }
+    if (sv_invitation.id[0] && strcmp(id, sv_invitation.id))
+        return;
+    sv_invitation.id[0] = 0;
+    Com_Printf("Invitation closed\n");
+    for (int i = 0; i < 64; ++i) {
+        if (!sv_invitation.guest[i])
+            continue;
+        sv_invitation.guest[i] = 0;
+        if (i < sv_maxclients->current.integer && svs.clients[i].state >= 2)
+            SV_DropClient(&svs.clients[i], "The host ended the invitation.");
+    }
+}
+#endif
+
 void SV_DirectConnect(netadr_t from)
 {
     char userinfo[1024];
@@ -1922,6 +1953,13 @@ void SV_DirectConnect(netadr_t from)
     Com_DPrintf("SV_DirectConnect()\n");
 #endif
 
+#if COD2_X64 && defined(DEDICATED) && !defined(COD2_ENGINE_ONLY)
+    int invited = !I_stricmp(SV_Cmd_Argv(0), "invited");
+    if (invited && (SV_Cmd_Argc() != 3 || !sv_invitation.id[0] || strcmp(SV_Cmd_Argv(2), sv_invitation.id))) {
+        NET_OutOfBandPrint(NS_SERVER, from, "error\nThis invitation has ended. Ask the host for a new one.");
+        return;
+    }
+#endif
     I_strncpyz(userinfo, SV_Cmd_Argv(1), sizeof(userinfo));
 
     version = atoi(Info_ValueForKey(userinfo, "protocol"));
@@ -2113,6 +2151,9 @@ setup_client:
 
     Com_Printf("Going from CS_FREE to CS_CONNECTED for %s (num %i guid %i)\n", cl->name, clientNum, cl->guid);
 
+#if COD2_X64 && defined(DEDICATED) && !defined(COD2_ENGINE_ONLY)
+    sv_invitation.guest[clientNum] = (unsigned char)invited;
+#endif
     cl->state = 2;
     cl->lastPacketTime = svs->time;
     cl->lastConnectTime = svs->time;

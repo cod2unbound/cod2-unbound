@@ -41,7 +41,16 @@ const char *Dvar_InfoString(int bit) { (void)bit; return ""; }
 void I_strncpyz(char *dest, const char *src, int size) { snprintf(dest, size, "%s", src); }
 void Info_SetValueForKey(char *s, const char *key, const char *value) { (void)s; (void)key; (void)value; }
 Bool NET_OutOfBandData(netsrc_t sock, netadr_t adr, unsigned char *data, int len)
-{ (void)sock; (void)adr; (void)data; (void)len; return 1; }
+{
+    (void)sock; (void)adr;
+    assert(len > 0 && len < sizeof(packet));
+    memcpy(packet, data, len);
+    packet[len] = 0;
+    return 1;
+}
+#if COD2_X64 && !defined(DEDICATED) && !defined(COD2_ENGINE_ONLY)
+#include "PC/qcommon/private_invite.h"
+#endif
 #include "challenge_resend_source.h"
 int main(void)
 {
@@ -64,5 +73,19 @@ int main(void)
     CL_CheckForResend();
     assert(sent == 2 && authorizations == 2);
     puts("online: getchallenge carries the quoted 1.3 CD-key digest every 2000 ms");
+#if COD2_X64 && !defined(DEDICATED) && !defined(COD2_ENGINE_ONLY)
+    setenv("COD2_PRIVATE_INVITE", "192.0.2.1:28960/11111111111111111111111111111111", 1);
+    connection.serverAddress = (netadr_t){NA_IP, {192, 0, 2, 1}, 0x2071};
+    connection.state = CA_CHALLENGING;
+    cls.realtime += 2000;
+    CL_CheckForResend();
+    assert(!strcmp(packet, "invited \"\" 11111111111111111111111111111111"));
+    connection.serverAddress.port++;
+    cls.realtime += 2000;
+    CL_CheckForResend();
+    assert(!strcmp(packet, "connect \"\""));
+    unsetenv("COD2_PRIVATE_INVITE");
+    puts("online: invitation goes to its exact endpoint only");
+#endif
     return 0;
 }
