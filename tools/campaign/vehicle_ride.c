@@ -42,6 +42,37 @@ void VehicleJolt(Vehicle *v, const SpPose *pose, unsigned tick, const float *poi
     v->impulse[2] = -strength*fminf(1,fmaxf(-1,left/46));
 }
 
+float VehicleRoadOffset(Fleet *f, const Vehicle *v)
+{
+    const float *p = f->world->host->entities[v->id.slot].pose.origin;
+    float high[] = {p[0],p[1],p[2]+32}, low[] = {p[0],p[1],p[2]-1024};
+    SpRayHit hit = f->line(f->world,high,low,v->id);
+    /* Some desert routes cross deep valleys. Extend only a clear
+       trace, never a solid start or a steep first contact. */
+    if (hit.fraction == 1) {
+        low[2] = p[2]-4096;
+        hit = f->line(f->world,high,low,v->id);
+    }
+    return hit.fraction > 0 && hit.fraction < 1 && hit.normal[2] > .6f ?
+           32-(high[2]-low[2])*hit.fraction : 0;
+}
+
+static float Road(Fleet *f, const Vehicle *v)
+{
+    if (!v || v->owner.generation || v->grounded || v->parkedBelowNode || v->wreck || !f->line) return 0;
+    if (strcmp(v->def->kind,"tank") && (!v->distance || strcmp(v->def->kind,"4_wheel"))) return 0;
+    return VehicleRoadOffset(f,v);
+}
+
+/* Suspension bounce is cosmetic. Apply the road height to physical
+   queries while retaining the route position for script notifications. */
+SpPose VehicleBody(Fleet *f, SpId id)
+{
+    SpPose body = f->world->host->entities[id.slot].pose;
+    body.origin[2] += Road(f,FleetFind(f,id));
+    return body;
+}
+
 void VehicleSuspension(Fleet *f, const Vehicle *v, float *offset)
 {
     unsigned tick = f->world->host->state.tick;
@@ -52,13 +83,7 @@ void VehicleSuspension(Fleet *f, const Vehicle *v, float *offset)
     /* Ground routes use raised markers. Keep the route coordinates for
        script waits but lower the body and every seat by the same amount.
        Player driving resolves the wheel contacts separately. */
-    if (!v->distance || v->owner.generation || v->grounded || v->wreck || !f->line ||
-        (strcmp(v->def->kind,"tank") && strcmp(v->def->kind,"4_wheel"))) return;
-    const float *p = f->world->host->entities[v->id.slot].pose.origin;
-    float high[] = {p[0],p[1],p[2]+32}, low[] = {p[0],p[1],p[2]-1024};
-    SpRayHit hit = f->line(f->world,high,low,v->id);
-    if (hit.fraction > 0 && hit.fraction < 1 && hit.normal[2] > .6f)
-        offset[0] += 32-1056*hit.fraction;
+    offset[0] += Road(f,v);
 }
 
 void LocalPoint(const SpPose *base, const float local[3], float out[3])

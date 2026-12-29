@@ -108,8 +108,6 @@ int SpVehicleViewFor(SpWorld *w, SpId id, SpVehicleView *view)
                             .burning=v->burning,.compass=v->compass && !v->wreck,.speed=v->speed,.distance=v->distance,
                             .scroll=d->scroll,.sound=d->sound,.silent=v->silent};
     VehicleSuspension(&fleet,v,view->suspension);
-    view->parked = !v->wreck && !v->running && !v->grounded && !v->distance &&
-                   !v->owner.generation && !strcmp(d->kind,"tank");
     float shift = d->maximum*(d->shift > 0 ? d->shift : 1);
     view->rpm = shift > 0 ? fminf(1,fabsf(v->speed)/shift) : 0;
     Gun *g = GunFor(&fleet,id);

@@ -33,8 +33,7 @@ typedef struct {
     SpWheel wheels[32];
     unsigned count, tags[32], turret, barrel;
     float trail, lastYaw, lastGun, left, right;
-    int spinning, parked;
-    float marker[3], height;
+    int spinning;
 } Chassis;
 
 typedef struct {
@@ -220,24 +219,6 @@ int SpVehicleModel(SpMission *mission, const SpPose *pose, const char *name, int
     GfxEntity e = {.renderFxFlags=0x80};
     memset(e.materialRGBA,255,sizeof(e.materialRGBA));
     memcpy(e.origin,pose->origin,sizeof(e.origin));
-    /* A parked tank marker can be hundreds of inches above its pad.
-       Only settle its visual root. Scripts still own the exact marker. */
-    if (v.parked) {
-        if (!car->parked || memcmp(car->marker,pose->origin,sizeof(car->marker))) {
-            memcpy(car->marker,pose->origin,sizeof(car->marker));
-            car->parked = 1;
-            vec3_t from, to, point = {0};
-            memcpy(from,pose->origin,sizeof(from));
-            memcpy(to,pose->origin,sizeof(to));
-            from[2] += 32;
-            to[2] -= 1024;
-            trace_t hit;
-            SpTrace(world,&hit,from,to,point,point,0x02810011);
-            car->height = hit.fraction < 1 && !hit.startsolid && hit.normal[2] > .6f ?
-                          from[2]-1056*hit.fraction : pose->origin[2];
-        }
-        e.origin[2] = car->height;
-    }
     memcpy(e.lighting.origin,e.origin,sizeof(e.origin));
     e.lighting.origin[2] += 24;
     AnglesToAxis(pose->angles,e.axis);

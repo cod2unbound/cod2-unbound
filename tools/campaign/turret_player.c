@@ -73,7 +73,8 @@ static SpId Intersect(Fleet *f, Gun *g, const float *from, const float *dir, flo
         Vehicle *v = FleetFind(f,b->id);
         if (!v && !b->damageable && (!f->squad || !ActorFor(f->squad,b->id))) continue;
         float center[3], near = 0, far = *range;
-        LocalPoint(&e->pose,(float[3]){0,0,36},center);
+        SpPose body = VehicleBody(f,b->id);
+        LocalPoint(&body,(float[3]){0,0,36},center);
         for (int j = 0; j < 3; ++j) {
             float radius = j == 2 ? 36 : v ? 64 : 15;
             float d = center[j]-from[j];

@@ -115,6 +115,10 @@ attempt. These are control choices for the test window.
   default speed, acceleration and turn limits for missing definitions.
 * Hull footprint and suspension probes, slope and step limits, reverse
   speed, the sight height and the clearance required to exit.
+  The estimated ground search extends from 1,024 to 4,096 units only
+  when the first trace is clear. A route can be over 1,700 units above
+  the valley floor in Libya. The body, seats, gun and wreck use the
+  road height. Path waits still use the authored route coordinates.
 * Passenger pitch and yaw limits, interaction distances, the fallback
   gunner position and approach tolerance when a model lacks seat tags.
 * A friendly gunner offering the seat uses an estimated 96-unit reach,

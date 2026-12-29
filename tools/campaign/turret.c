@@ -200,7 +200,7 @@ int GunAim(Gun *g, const float *from, const float *to)
    barrel beyond the trunnion, without swinging the hull or the sight. */
 void GunMuzzle(Fleet *f, Gun *g, float *out)
 {
-    SpPose base = f->world->host->entities[g->id.slot].pose;
+    SpPose base = VehicleBody(f,g->id);
     const float *flash = VehicleTag(f,g->id,"tag_flash");
     const float *ring = VehicleTag(f,g->id,"tag_turret");
     const float *barrel = VehicleTag(f,g->id,"tag_barrel");
@@ -308,8 +308,13 @@ static int Think(Fleet *f, Gun *g)
         memcpy(g->base,e->pose.angles,sizeof(g->base));
     float pivot[3], muzzle[3], aim[3];
     const float *tag = VehicleTag(f,g->id,vehicle ? "tag_turret" : "tag_pivot");
-    LocalPoint(&e->pose,tag ? tag : (float[3]){0,0,12},pivot);
-    for (int j = 0; j < 3; ++j) aim[j] = g->offset[j]+(enemy ? enemy->pose.origin[j] : 0);
+    SpPose body = VehicleBody(f,g->id);
+    LocalPoint(&body,tag ? tag : (float[3]){0,0,12},pivot);
+    memcpy(aim,g->offset,sizeof(aim));
+    if (enemy) {
+        SpPose target = VehicleBody(f,g->target);
+        for (int j = 0; j < 3; ++j) aim[j] += target.origin[j];
+    }
     int aligned = GunAim(g,pivot,aim);
     if (aligned && !g->aligned && !SpEmit(h,g->id,"turret_on_target")) return 0;
     g->aligned = aligned;

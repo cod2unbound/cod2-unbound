@@ -87,7 +87,7 @@ static void Observe(SpMission *m, SpObservation *o)
             SpVehicleView v;
             if (!e->visible || !SpDriveArmor(SpRead(w->records+i,"model")) ||
                 !SpVehicleViewFor(w,e->pose.id,&v) || v.wreck) continue;
-            vec3_t q = {e->pose.origin[0],e->pose.origin[1],e->pose.origin[2]+36};
+            vec3_t q = {e->pose.origin[0],e->pose.origin[1],e->pose.origin[2]+v.suspension[0]+36};
             float d = NavDistance2(c->vieworg,q);
             if (d >= best || !SpInFrame(c->vieworg,c->viewaxis[0],q,c->fov_x,c->fov_y) ||
                 SpLineMask(w,c->vieworg,q,me,0x00801803).fraction < 1 ||
