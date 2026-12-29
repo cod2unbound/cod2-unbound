@@ -56,6 +56,30 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(old, self.file.read_bytes())
         self.assertFalse((self.file.parent/'previous.sp').exists())
 
+    def test_confirmation_is_post_commit_and_replayed(self):
+        self.payload = sweep.script_input({'maps/demo.gsc': b"""
+            main() {
+                savegame("start");
+                if (issavesuccessful()) premature();
+                wait .05;
+                if (!issavesuccessful()) missing_first_commit();
+                wait .05;
+                savegame("second");
+                if (issavesuccessful()) stale_commit();
+                wait .05;
+                if (!issavesuccessful()) missing_second_commit();
+                changelevel("next", false);
+            }
+        """})
+        before = replay.lines(self.call('save', '...'))
+        self.assertIn('saved 0 1', before)
+        self.assertIn('saved 2 1', before)
+        self.assertIn('transition 3 next', before)
+        after = replay.lines(self.call('load', '.'))
+        self.assertIn('restored 2', after)
+        self.assertIn('transition 3 next', after)
+        self.assertEqual(replay.frames(before)[2:], replay.frames(after))
+
     def test_reject_incompatible(self):
         replay.lines(self.call('save'))
         before = self.file.read_bytes()

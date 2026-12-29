@@ -2,17 +2,6 @@
    References in render state and orders use the host's slot and generation. */
 #include "save_state.h"
 
-static void (*captureObstacles)(SpBuffer *, const Nav *);
-
-int SpBindActorSave(const void *bsp, size_t bytes, int (*collision)(Nav *),
-                    void (*capture)(SpBuffer *, const Nav *))
-{
-    if (!capture || !SpCampaignActors(bsp, bytes, collision))
-        return 0;
-    captureObstacles = capture;
-    return 1;
-}
-
 static int SaveSoldiers(SpBuffer *out, const void *object, const SpField *field)
 {
     const SpSquad *s = object;
@@ -24,14 +13,14 @@ static int SaveSoldiers(SpBuffer *out, const void *object, const SpField *field)
     return 1;
 }
 
-void SpCaptureActors(SpBuffer *out)
+void SpCaptureActors(SpBuffer *out, SpCaptureBrushes captureObstacles)
 {
-    SpNumber(out, captureObstacles != NULL);
-    if (!captureObstacles)
+    SpNumber(out, vm.collision != NULL);
+    if (!vm.collision)
         return;
     const Nav *g = &vm.graph;
     const SpSquad *s = &vm.squad;
-    if (!vm.spawn || !g->world || s->nav != g || vm.pending > SP_COMMANDS ||
+    if (!captureObstacles || !vm.spawn || !g->world || s->nav != g || vm.pending > SP_COMMANDS ||
         g->dangerCount > sizeof(g->dangers)/sizeof(g->dangers[0])) {
         out->failed = 1;
         return;

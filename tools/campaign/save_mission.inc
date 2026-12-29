@@ -3,7 +3,7 @@
 #include "save_state.h"
 static unsigned saveSkill = 1;
 static int saving, outcome;
-static const char *lastRequest;
+static const char *lastRequest, *written;
 static const unsigned char *profileSettings;
 static const char *destination;
 
@@ -72,6 +72,18 @@ int SpCheckpointRequested(void)
     return 1;
 }
 
+/* A request takes effect after publication, never during its own tick. */
+void SpCheckpointCommitted(void)
+{
+    if (mission.live.checkpointTick == host.state.tick)
+        written = lastRequest;
+}
+
+static int CheckpointSucceeded(void)
+{
+    return written && written == mission.live.checkpoint;
+}
+
 static int MissionArray(SpBuffer *out, const void *obj, const SpField *field)
 {
     const Mission *m = obj;
@@ -131,7 +143,7 @@ static int Weapons(SpBuffer *out, const void *object, const SpField *field)
     return 1;
 }
 
-unsigned SpCaptureVM(SpBuffer *out)
+unsigned SpCaptureVM(SpBuffer *out, SpCaptureBrushes brushes)
 {
     SpFields(out, &mission, spMissionFields, MissionArray);
     SpNumber(out, mission.messages);
@@ -152,6 +164,6 @@ unsigned SpCaptureVM(SpBuffer *out)
     SpFields(out, &m->inventory, spInventoryFields, Weapons);
     SpFields(out, &m->display, spPresentationFields, DisplayField);
     SpNumber(out, m->display.skip);
-    SpCaptureActors(out);
+    SpCaptureActors(out, brushes);
     return SpArchiveThreads(out);
 }

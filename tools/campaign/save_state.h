@@ -8,13 +8,14 @@ typedef int (*SpNested)(SpBuffer *, const void *, const SpField *);
 void SpFields(SpBuffer *, const void *, const SpField *, SpNested);
 void SpWords(SpBuffer *, const void *, unsigned);
 void SpCaptureObstacles(SpBuffer *, const Nav *);
-void SpCaptureActors(SpBuffer *);
-SP_API int SpBindActorSave(const void *, size_t, int (*)(Nav *),
-                           void (*)(SpBuffer *, const Nav *));
+typedef void (*SpCaptureBrushes)(SpBuffer *, const Nav *);
+void SpCaptureActors(SpBuffer *, SpCaptureBrushes);
+void SpCaptureArms(SpBuffer *);
 unsigned SpArchiveThreads(SpBuffer *);
 SP_API int SpConfigureSave(unsigned skill, const unsigned char *settings);
 SP_API int SpMissionOutcome(void);
 SP_API const char *SpMissionDestination(void);
-SP_API unsigned SpCaptureVM(SpBuffer *);
+SP_API unsigned SpCaptureVM(SpBuffer *, SpCaptureBrushes);
 SP_API int SpCheckpointRequested(void);
+SP_API void SpCheckpointCommitted(void);
 #endif

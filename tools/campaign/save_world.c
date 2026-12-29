@@ -1,6 +1,5 @@
 #include "probe.h"
-#include "player.h"
-#include "save_state.h"
+#include "save_capture.h"
 
 extern const SpField spMotionFields[];
 
@@ -86,5 +85,8 @@ unsigned SpCapture(SpBuffer *out, const SpMission *m, const SpPlayer *player)
     SpFields(out, m->world, spWorldFields, WorldField);
     SpFields(out, player, spPlayerFields, PlayerField);
     SpFields(out, &player->ps, animation, NULL);
-    return SpCaptureVM(out);
+#ifdef CAMPAIGN_WINDOW
+    SpCaptureArms(out);
+#endif
+    return SpCaptureVM(out, SpCaptureObstacles);
 }

@@ -1,16 +1,15 @@
 /* One candidate mission per process, as for the normal script worker.
-   A restore replays only the small local input alphabet. No file offset,
+   A restore replays only the validated local controls. No file offset,
    string, script value or entity reference becomes a live engine pointer. */
 #include "probe.h"
-#include "player.h"
+#include "save_input.h"
 #include "collision.h"
-#include "save_state.h"
+#include "actor_vm.h"
 #include "save_worker.h"
 #include "progress.h"
 #include <CommonCrypto/CommonDigest.h>
 
 extern void BG_RegisterDvars(void);
-extern unsigned SpCapture(SpBuffer *, const SpMission *, const SpPlayer *);
 enum { MAX_TICKS = 72000 };
 static const char keys[] = ".wasdjlcpxek";
 typedef struct {
@@ -43,7 +42,7 @@ static void Events(const SpFrame *frame, void *ctx)
         SpFields(&s->events, frame->events + i, spCommandFields, NULL);
 }
 
-static int Advance(Session *s, unsigned char key)
+static void Controls(Session *s, unsigned char key)
 {
     SpInput *in = &s->player.input;
     in->forward = key == 'w' ? 127 : key == 's' ? -127 : 0;
@@ -54,6 +53,10 @@ static int Advance(Session *s, unsigned char key)
         in->buttons |= 1;
     in->use = key == 'e';
     in->yaw += key == 'j' ? 15 : key == 'l' ? -15 : 0;
+}
+
+static int Advance(Session *s)
+{
     return SpAdvance(s->mission->world->host, SP_TICK_MS, Step, Events, s) && !s->events.failed;
 }
 
@@ -65,19 +68,23 @@ static void Digest(const SpBuffer *b)
         printf("%02x", hash[i]);
 }
 
-static SpResult Restore(Session *s, SpSave *save)
+static SpResult Restore(Session *s, SpSave *save, int *pending)
 {
-    for (size_t i = 0; i < save->inputs.size; ++i) {
-        if (!Advance(s, save->inputs.data[i]))
+    unsigned ticks = SpWord(save->state.data);
+    for (unsigned i = 1; i <= ticks; ++i) {
+        SpLocalInput command;
+        if (SpReadInput(&save->inputs, i, &command) != SP_OK ||
+            command.selected || command.reply || (command.committed && !*pending))
+            return SP_DAMAGED;
+        /* Replay successful script saves without republishing old files. */
+        if (command.committed)
+            SpCheckpointCommitted();
+        s->player.input = command.input;
+        if (!Advance(s))
             return SP_DIVERGED;
-        SpCheckpointRequested();
+        *pending = SpCheckpointRequested();
     }
-    SpBuffer state = {0};
-    SpCapture(&state, s->mission, &s->player);
-    int match = !state.failed && state.size == save->state.size &&
-                !memcmp(state.data, save->state.data, state.size);
-    SpClear(&state);
-    return match ? SP_OK : SP_DIVERGED;
+    return SpVerifyCheckpoint(save, s->mission, &s->player);
 }
 
 static SpResult Run(Session *s, const char *home, SpSave *save, const char *route,
@@ -92,18 +99,19 @@ static SpResult Run(Session *s, const char *home, SpSave *save, const char *rout
         return SP_IO;
     Events(opening, s);
     free(opening);
-    int openingRequest = SpCheckpointRequested() && !save->state.size;
+    int openingRequest = SpCheckpointRequested(), committed = 0;
     if (save->state.size) {
-        SpResult r = Restore(s, save);
+        SpResult r = Restore(s, save, &openingRequest);
         if (r != SP_OK)
             return r;
+        committed = openingRequest;
         printf("restored %u\n", host->state.tick);
-    }
-    if (publish && (checkpoint == UINT32_MAX || (!checkpoint && openingRequest))) {
-        unsigned waits = SpCapture(&save->state, s->mission, &s->player);
-        SpResult r = SpPublish(home, save);
+    } else if (publish && (checkpoint == UINT32_MAX || (!checkpoint && openingRequest))) {
+        unsigned waits;
+        SpResult r = SpFinishCheckpoint(home, save, s->mission, &s->player, &waits);
         if (r != SP_OK)
             return r;
+        committed = openingRequest;
         printf("saved 0 %u\n", waits);
     }
     for (; *route; ++route) {
@@ -115,38 +123,48 @@ static SpResult Run(Session *s, const char *home, SpSave *save, const char *rout
                 return SP_DIVERGED;
             continue;
         }
-        if (!Advance(s, *route))
+        Controls(s, *route);
+        SpLocalInput input = {.input = s->player.input, .committed = committed};
+        SpResult r = SpRecordInput(&save->inputs, host->state.tick+1, &input);
+        if (r != SP_OK)
+            return r;
+        if (!Advance(s))
             return SP_DIVERGED;
-        SpBytes(&save->inputs, route, 1);
+        committed = 0;
         int requested = SpCheckpointRequested();
-        save->state.size = 0;
-        unsigned waits = SpCapture(&save->state, s->mission, &s->player);
-        if (save->state.failed || save->inputs.failed || save->inputs.size != host->state.tick)
-            return SP_IO;
+        int outcome = s->profile ? SpMissionOutcome() : 0;
+        SpPresentation *d = &s->mission->display;
+        int transition = s->profile && d->transition && (!*d->movie || *route == 'k');
+        int writing = publish && !outcome && !transition &&
+                      (host->state.tick == checkpoint || (!checkpoint && requested));
+        unsigned waits;
+        if (writing) {
+            r = SpFinishCheckpoint(home, save, s->mission, &s->player, &waits);
+            if (r != SP_OK)
+                return r;
+            committed = requested;
+        } else {
+            save->state.size = 0;
+            waits = SpCapture(&save->state, s->mission, &s->player);
+            if (save->state.failed)
+                return SP_IO;
+        }
         printf("frame %u %u %s ", host->state.tick, waits, s->mission->stop ? "stopped" : "live");
         Digest(&save->state);
         putchar(' ');
         Digest(&s->events);
         putchar('\n');
-        if (s->profile) {
-            int outcome = SpMissionOutcome();
-            SpPresentation *d = &s->mission->display;
-            if (outcome) {
-                printf("outcome %s %s\n", outcome > 0 ? "success" : "failure",
-                       outcome > 0 ? SpMissionDestination() : "-");
-                break;
-            }
-            if (d->transition && (!*d->movie || *route == 'k')) {
-                printf("outcome transition %s\n", *d->nextMap ? d->nextMap : "-");
-                break;
-            }
+        if (outcome) {
+            printf("outcome %s %s\n", outcome > 0 ? "success" : "failure",
+                   outcome > 0 ? SpMissionDestination() : "-");
+            break;
         }
-        if (publish && (host->state.tick == checkpoint || (!checkpoint && requested))) {
-            SpResult r = SpPublish(home, save);
-            if (r != SP_OK)
-                return r;
+        if (transition) {
+            printf("outcome transition %s\n", *d->nextMap ? d->nextMap : "-");
+            break;
+        }
+        if (writing)
             printf("saved %u %u\n", host->state.tick, waits);
-        }
     }
     return SP_OK;
 }
@@ -156,7 +174,7 @@ static SpResult Run(Session *s, const char *home, SpSave *save, const char *rout
 int SpCheckpointWorker(const void *bsp, size_t length)
 {
     int collision = bsp != NULL;
-    if (bsp && !SpBindActorSave(bsp, length, NavCollision, SpCaptureObstacles))
+    if (bsp && !SpCampaignActors(bsp, length, NavCollision))
         return 2;
     const char *home = getenv("COD2_CAMPAIGN_HOME");
     char line[MAX_TICKS+128], route[MAX_TICKS+1], mode[16], script[64];
@@ -187,16 +205,11 @@ int SpCheckpointWorker(const void *bsp, size_t length)
             goto done;
         if (save.progress.size != (profile ? SP_PROGRESS_BYTES : 4) ||
             (!profile && !save.state.size) || (skill = SpWord(save.progress.data)) > 3 ||
-            save.inputs.size > MAX_TICKS - strlen(route) ||
-            (save.state.size && (save.state.size < 4 || SpWord(save.state.data) != save.inputs.size))) {
+            (save.state.size && (SpCheckInputs(&save) != SP_OK ||
+                                 SpWord(save.state.data) > MAX_TICKS - strlen(route)))) {
             r = SP_DAMAGED;
             goto done;
         }
-        for (size_t i = 0; i < save.inputs.size; ++i)
-            if (!save.inputs.data[i] || !strchr(keys, save.inputs.data[i])) {
-                r = SP_DAMAGED;
-                goto done;
-            }
     } else
         SpNumber(&save.progress, skill);
     snprintf(script, sizeof(script), "maps/%s", save.map);

@@ -1138,7 +1138,7 @@ static void Touching(scr_entref_t ref)
 
 /* The host can consume a request. Queueing it alone is never proof a
    durable save was written. */
-static void Saved(void) { Scr_AddBool(0); }
+static void Saved(void) { Scr_AddBool(CheckpointSucceeded()); }
 static void Checkpoint(void)
 {
     mission.live.checkpoint = Copy(Scr_GetString(0));

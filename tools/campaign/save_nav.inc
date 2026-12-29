@@ -1,4 +1,3 @@
-#ifndef CAMPAIGN_WINDOW
 /* Keep private brush ownership and the dirty bit in the collision module. */
 #include "save_state.h"
 
@@ -15,4 +14,3 @@ void SpCaptureObstacles(SpBuffer *out, const Nav *g)
     for (unsigned i = 0; i < list->count; ++i)
         SpFields(out, list->items+i, fields, NULL);
 }
-#endif

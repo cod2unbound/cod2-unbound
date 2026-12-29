@@ -60,7 +60,8 @@ int main(int argc, char **argv)
             r = SP_MISSING;
             goto done;
         }
-        printf("profile %s %u %u %zu\n", missing ? "-" : save.map, p.skill, p.finished, save.inputs.size);
+        printf("profile %s %u %u %u\n", missing ? "-" : save.map, p.skill, p.finished,
+               save.state.size >= 4 ? SpWord(save.state.data) : 0);
         for (unsigned i = 0; i < SP_STAGES; ++i)
             printf("stage %s %d %u\n", order.stages[i].name, SpUnlocked(&order, &p, i), p.best[i]);
         r = SP_OK;

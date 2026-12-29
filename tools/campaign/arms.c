@@ -466,3 +466,5 @@ void SpArmsDraw(refdef_t *camera)
         R_AddRefEntityToScene(&ent, (GfxModel){.model = arms.models[g->index]}, NULL);
     }
 }
+
+#include "save_arms.inc"
