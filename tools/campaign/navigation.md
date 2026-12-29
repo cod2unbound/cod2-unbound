@@ -25,8 +25,8 @@ stage. A named stop still counts as a stop. See the per-map result and
 the requests in `calls`. The experimental worker opts in with
 `SpActorSweep`. The normal map worker and the window instead call
 `SpCampaignActors`. They share the soldier registry and path orders,
-while leaving automatic combat decisions off. The script-only worker
-has no collision map.
+and the window also loads weapon definitions and the local combat script.
+The script-only worker has no collision map.
 
 The third run loads the Duhoc assault map and instantiates each actor
 record, including each spawner, once at its authored origin. The first
@@ -95,11 +95,27 @@ choices. These are test inputs, pending measurements against gameplay.
   within 320 units. A claim requires an occluded eye when a threat is
   known. The default approach distance is 180, the goal radius 24, the
   minimum following radius 36 and movement six units per 50 ms tick.
-* The initial seed is 1. The host's linear recurrence spaces shots six
+* In the headless stress test the initial seed is 1. The host's linear
+  recurrence spaces shots six
   to nine ticks apart. The stress run staggers the first shot by slot
   modulo six. Health defaults to 100. A clear shot deals 20 and pain
   interrupts three ticks. Friendly bodies block the shot along its
   segment. There is no weapon spread, damage falloff or animation.
+* In the window, the installed weapon files supply damage, range, body
+  multipliers, melee damage and explosion values. The accuracy curve
+  currently spans 8,192 units. A miss offsets the target by 32 units.
+  The firing and aim heights for standing, crouching and prone actors
+  are 57/47, 37/32 and 16/14. Grenade clearance and flight time,
+  the three-tick flinch and the fallback body dimensions in `combat.c`
+  still need reference measurements. The player uses those regions.
+  Visible soldiers use the bones of their current models and clips.
+  The test uses the nearest exposed point on a stance box for blast
+  damage, an approximation at corners and behind low walls.
+* The window runs the installed difficulty, pain and death scripts.
+  Weapon lists supply clip sizes and burst timing. The combat adapter
+  uses the rifle reload clips for each stance. The exact choice of
+  reload clip, aiming blend, helmet release pose and corpse lifetime
+  have not been verified. A launched object stops at its first contact.
 * In the script experiment actor spawn flag bit 0 selects a spawner.
   The default count is one. A negative count allows repeated spawns.
   Active and passive participants share a 1,024-entry budget. Spawner
@@ -155,4 +171,5 @@ memory, weapon and animation state. These bindings stop with the requested
 name. Other missing natives use the compiler's ordinary named stop slots.
 A script can define its own fields. A lexical occurrence of a field name
 does not by itself establish an engine-owned field or its semantics.
-No vehicle route, animation or player-visible combat is enabled here.
+The headless navigation stress test runs without rendering. See the
+[campaign window](README.md#campaign-window) for live combat.

@@ -146,7 +146,12 @@ void ActorHear(SpSquad *s, int sourceTeam, const float *pos, float radius)
 
 int ActorDamage(SpSquad *s, SpSoldier *a, int damage)
 {
-    if (!SpHurt(s->nav->world, a->agent.who, damage))
+    return ActorDamageBy(s,a,damage,(SpId){0});
+}
+
+int ActorDamageBy(SpSquad *s, SpSoldier *a, int damage, SpId attacker)
+{
+    if (!SpHurtBy(s->nav->world, a->agent.who, damage, attacker))
         return 0;
     if (!Alive(s, a)) {
         Release(s, a);
@@ -476,7 +481,11 @@ static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
     if (a->anchor < 0)
         return "no-start-node";
     if (goal != a->goal) {
-        a->next = -1;
+        /* A moving leader can cross several node boundaries while a
+           follower is on one link. Finish that link before replanning,
+           unless the leader has doubled back to our starting node. */
+        if (a->order != ACT_FOLLOW || goal == a->anchor)
+            a->next = -1;
         a->goal = goal;
     }
     const char *climb = MountLadder(s,a,goal);
@@ -542,8 +551,17 @@ static int Think(SpSquad *s, SpSoldier *a)
     if (enemy) {
         Eye(Pos(s, enemy), enemy->stance, target);
         Eye(Pos(s, a), a->stance, eye);
+        /* Follow the opponent during the aim and recovery periods too.
+           Only the combat adapter owns facing during these decisions. */
+        if (s->engage && !a->pacifist && (target[0] != eye[0] || target[1] != eye[1]))
+            Host(s)->entities[a->agent.who.slot].pose.angles[1] =
+                atan2f(target[1]-eye[1],target[0]-eye[0])*57.29578f;
         if (!a->pacifist && tick >= a->fireAt) {
-            if (ActorSafe(s, a, eye, target)) {
+            if (s->engage) {
+                if (ActorSafe(s,a,eye,target)) s->engage(a->agent.who);
+                else Log(s,a,"hold-fire");
+                if (!Alive(s,enemy)) enemy = NULL;
+            } else if (ActorSafe(s, a, eye, target)) {
                 s->seed = s->seed*1664525u+1013904223u;
                 a->fireAt = tick+6+(s->seed >> 30);
                 s->shots++;

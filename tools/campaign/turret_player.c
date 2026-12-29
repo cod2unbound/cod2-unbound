@@ -33,6 +33,14 @@ int TryUse(Fleet *f)
         return 1;
     }
     if (h->entities[0].parent.generation) return 1;
+    /* A use volume has already claimed this press in SpCheckTriggers.
+       Boarding its objective as well would let the player drive it away. */
+    for (unsigned i = 0; i < h->pending; ++i) {
+        const SpCommand *event = &h->queue[i];
+        if (strcmp(event->name,"trigger")) continue;
+        SpBody *body = SpBodyFor(f->world,event->source);
+        if (body && body->trigger == SP_USE) return 1;
+    }
     float best = 96*96;
     for (unsigned i = 0; i < f->gunCount; ++i) {
         Gun *g = f->guns[f->gunSlots[i]];

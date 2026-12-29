@@ -1,6 +1,7 @@
 #include "probe.h"
 #include "mission.h"
 #include "actor.h"
+#include "combat.h"
 #include "turret.h"
 #include "actor_vm.h"
 #include <strings.h>
@@ -184,15 +185,18 @@ int ActorVMTick(void)
     int stance = vm.graph.world->playerStance;
     if (player) player->stance = stance == 1 ? NAV_PRONE : stance == 2 ? NAV_CROUCH : NAV_STAND;
     if (!vm.scripted) return ActorTick(&vm.squad);
-    /* Only follow script orders during the non-combat opening. Keep
-       original script flags intact across the soldier update. */
+    /* Preserve temporary script restrictions across the decision. Never
+       route a live soldier through the benchmark's fixed-damage shortcut. */
+    vm.squad.engage = MissionEngage;
     int flags[1024][2];
     for (unsigned i = 0; i < vm.squad.count; ++i) {
         SpSoldier *a = vm.squad.soldiers+i;
         SpEntity *e = SpResolve(h,a->agent.who);
         flags[i][0] = a->passive;
         flags[i][1] = a->pacifist;
-        a->pacifist = 1;
+        int armed = e && !a->passive && !a->pacifist && MissionArmed(a->agent.who);
+        const char *hold = e ? SpRead(vm.graph.world->records+a->agent.who.slot,"holdfire") : NULL;
+        a->pacifist = !armed || (hold && atoi(hold));
         if (MissionAnimating(a->agent.who)) {
             a->anchor = a->next = -1;
             a->hopRise = a->hopStep = 0;
@@ -200,7 +204,7 @@ int ActorVMTick(void)
         }
         int follows = player && player != a && player->friendlyChain.generation &&
                       player->agent.team == a->agent.team;
-        if (a->order == ACT_AUTO && !follows) {
+        if (a->order == ACT_AUTO && !armed && !follows) {
             /* Clearing the preference must release the last reservation
                even though the actor will skip Think during this tick. */
             if (a->cover >= 0) ActorOrder(&vm.squad,a,ACT_AUTO,-1,NULL,(SpId){0});
@@ -215,6 +219,14 @@ int ActorVMTick(void)
     }
     return ok;
 }
+int SpActorAiming(SpId id)
+{
+    SpSoldier *a = ActorFor(&vm.squad,id);
+    if (!a || a->passive || a->pacifist || !a->target.generation || !MissionArmed(id)) return 0;
+    SpBody *target = SpBodyFor(vm.graph.world,a->target);
+    return target && !target->dead && !vm.graph.world->bodies[id.slot].dead;
+}
+
 int SpActorPosture(SpId id)
 {
     SpSoldier *a = ActorFor(&vm.squad,id);
@@ -381,7 +393,7 @@ int ActorVMField(SpId id, const char *name, int set)
                 Damage(a, body->health-hp);
             } else body->health = hp;
         }
-    } else if (a->passive)
+    } else if (a->passive && strcmp(name,"ignoreme"))
         return 0;
     else if (!strcmp(name, "goalradius")) Number(&a->radius, set);
     else if (!strcmp(name, "maxsightdistsqrd")) Number(&a->sight2, set);
@@ -526,37 +538,145 @@ static void RadiusDamage(void)
     float radius = Scr_GetFloat(1), inner = Scr_GetFloat(2), outer = Scr_GetFloat(3);
     if (!(radius > 0 && radius <= 1e6f && inner >= 0 && inner < 2147483648.f &&
           outer >= 0 && outer < 2147483648.f)) Failure("blast-range",0);
-    SpHost *h = Host();
-    Nav *g = &vm.graph;
-    for (unsigned i = 0; i < h->count; ++i) {
-        SpBody *b = g->world->bodies+i;
-        if (b->dead || b->damageable < 0 || !SpResolve(h,b->id)) continue;
-        SpSoldier *a = ActorFor(&vm.squad,b->id);
-        if (!a && !b->damageable && b->trigger != SP_DAMAGE) continue;
-        const float *p = h->entities[i].pose.origin;
-        float point[3];
-        memcpy(point,p,sizeof(point));
-        if (a) {
-            float height = a->stance == NAV_PRONE ? 30 : a->stance == NAV_CROUCH ? 50 : 72;
-            for (int j = 0; j < 2; j++)
-                point[j] = fminf(p[j]+15,fmaxf(p[j]-15,origin[j]));
-            point[2] = fminf(p[2]+height,fmaxf(p[2],origin[2]));
-        }
-        float distance = sqrtf(NavDistance2(point,origin));
-        if (distance > radius || (distance > 0 && g->trace && g->trace(g->context,origin,point,0)))
-            continue;
-        int amount = (int)(inner+(outer-inner)*(distance/radius));
-        if (amount <= 0) continue;
-        unsigned first = h->pending;
-        if (a ? !ActorDamage(&vm.squad,a,amount) : !SpHurt(g->world,b->id,amount))
-            Failure("blast-damage",i);
-        SpCommand *event = h->queue+first;
-        event->blast = 1;
-        memcpy(event->point,point,sizeof(point));
-        for (int j = 0; j < 3; j++)
-            event->direction[j] = distance > 0 ? (point[j]-origin[j])/distance : 0;
-        Defer(b->id,first);
+    unsigned first = Host()->pending;
+    if (!CombatBlast(&vm.squad,origin,radius,inner,outer,(SpId){0},0))
+        Failure("blast-damage",0);
+    Defer((SpId){0},first);
+}
+
+int SpWeaponTrace(SpRayHit *hit, const float *from, const float *to, SpId ignore, int rifle)
+{
+    return vm.collision && vm.scripted ? CombatTrace(&vm.squad,hit,from,to,ignore,MissionLive(),rifle) : 0;
+}
+
+void SpGunNoise(SpId source, const float *origin)
+{
+    if (!vm.collision) return;
+    SpSoldier *a = ActorFor(&vm.squad,source);
+    if (a) ActorHear(&vm.squad,a->agent.team,origin,640);
+}
+
+int SpWeaponHit(SpId id, SpId shooter, int weapon, const WeaponDef *gun, int part, int melee,
+                const float *from, const float *to, float fraction)
+{
+    SpSoldier *a = ActorFor(&vm.squad,id);
+    SpBody *b = SpBodyFor(vm.graph.world,id);
+    if (!a || !b || b->dead || b->damageable < 0) return 1;
+    float length = sqrtf(NavDistance2(from,to));
+    int amount = CombatDamage(gun,length*fraction,part,melee,!id.slot);
+    if (!amount) return 1;
+    unsigned first = Host()->pending;
+    if (!ActorDamageBy(&vm.squad,a,amount,shooter)) return 0;
+    SpCommand *event = Host()->queue+first;
+    event->weapon = weapon;
+    event->location = part;
+    event->melee = melee;
+    for (int j = 0; j < 3; j++) {
+        float d = to[j]-from[j];
+        event->point[j] = from[j]+d*fraction;
+        event->direction[j] = length ? d/length : 0;
     }
+    fprintf(stderr,"Hit %u %u -> %u %s location %d distance %.1f damage %d health %d\n",
+            Host()->state.tick,shooter.slot,id.slot,gun->szInternalName,part,length*fraction,amount,b->health);
+    return 1;
+}
+
+int SpWeaponBlast(const SpProjectile *g, const WeaponDef *gun)
+{
+    return CombatBlast(&vm.squad,g->origin,gun->iExplosionRadius,gun->iExplosionInnerDamage,
+                       gun->iExplosionOuterDamage,g->owner,g->index);
+}
+
+static void CampaignPause(scr_entref_t ref)
+{
+    float delay = Scr_GetFloat(0);
+    if (!(delay >= 0 && delay < 3600)) Failure("combat-delay",ref.entnum);
+    Soldier(ref)->fireAt = Host()->state.tick + (unsigned)fmaxf(1,ceilf(delay*1000/SP_TICK_MS));
+}
+
+static int FiringLine(SpSoldier *a, float *from, float *to)
+{
+    SpSoldier *b = ActorFor(&vm.squad,a->target);
+    if (!b || !ActorVisible(&vm.squad,a,b)) return 0;
+    SpPose *pose = &Host()->entities[a->agent.who.slot].pose;
+    memcpy(from,pose->origin,sizeof(vec3_t));
+    memcpy(to,Host()->entities[b->agent.who.slot].pose.origin,sizeof(vec3_t));
+    from[2] += a->stance == NAV_STAND ? 57 : a->stance == NAV_CROUCH ? 37 : 16;
+    to[2] += b->stance == NAV_STAND ? 47 : b->stance == NAV_CROUCH ? 32 : 14;
+    return ActorSafe(&vm.squad,a,from,to);
+}
+
+static const WeaponDef *WeaponFor(SpMission *m, unsigned slot, const char *key, int *index)
+{
+    const char *name = SpRead(m->world->records+slot,key);
+    *index = name ? SpWeaponIndex(&m->inventory,name) : 0;
+    return *index && m->definition ? m->definition(*index) : NULL;
+}
+
+static void CampaignShot(scr_entref_t ref)
+{
+    SpSoldier *a = Soldier(ref);
+    SpMission *m = MissionLive();
+    vec3_t from, end;
+    int index;
+    const WeaponDef *gun = WeaponFor(m,ref.entnum,"weapon",&index);
+    if (!gun || !m->line || !FiringLine(a,from,end)) {
+        Scr_AddBool(0);
+        return;
+    }
+    float distance = sqrtf(NavDistance2(from,end));
+    float chance = CombatAccuracy(gun,distance,!a->target.slot)*Scr_GetFloat(0);
+    vm.squad.seed = vm.squad.seed*1664525u+1013904223u;
+    if ((vm.squad.seed >> 8)*(1.f/16777216) >= chance) {
+        // Pass a miss beside the silhouette, still checking for obstructions.
+        float side = vm.squad.seed & 1 ? 32 : -32;
+        float yaw = Host()->entities[ref.entnum].pose.angles[1]*(M_PI/180);
+        end[0] -= sinf(yaw)*side;
+        end[1] += cosf(yaw)*side;
+    }
+    SpRayHit ray = m->line(m->world,from,end,a->agent.who);
+    int part = SpWeaponTrace(&ray,from,end,a->agent.who,gun->bRifleBullet);
+    if (part) {
+        SpSoldier *other = ActorFor(&vm.squad,ray.surface);
+        if (!other || other->agent.team == a->agent.team || other->agent.team == ACT_NEUTRAL) {
+            Scr_AddBool(0);
+            return;
+        }
+        if (!SpWeaponHit(ray.surface,a->agent.who,index,gun,part,0,from,end,ray.fraction))
+            Failure("combat-hit",ref.entnum);
+    }
+    if (gun->szFireSound && *gun->szFireSound) MissionSound(ref,gun->szFireSound,NULL);
+    ++vm.squad.shots;
+    SpGunNoise(a->agent.who,from);
+    fprintf(stderr,"Burst %u %u -> %u %s chance %.3f hit %d\n",Host()->state.tick,
+            ref.entnum,a->target.slot,gun->szInternalName,chance,part);
+    Scr_AddBool(1);
+}
+
+static void CampaignThrow(scr_entref_t ref)
+{
+    SpSoldier *a = Soldier(ref);
+    SpMission *m = MissionLive();
+    vec3_t from, to;
+    int index;
+    const WeaponDef *gun = WeaponFor(m,ref.entnum,"grenadeweapon",&index);
+    if (!gun || gun->iExplosionRadius <= 0 || !FiringLine(a,from,to) ||
+        Host()->entities[a->target.slot].parent.generation) {
+        Scr_AddBool(0);
+        return;
+    }
+    const float *point = Host()->entities[a->target.slot].pose.origin;
+    float radius = gun->iExplosionRadius;
+    for (unsigned i = 0; i < vm.squad.count; ++i) {
+        SpSoldier *b = vm.squad.soldiers+i;
+        SpBody *body = SpBodyFor(m->world,b->agent.who);
+        if (body && !body->dead && b->agent.team == a->agent.team &&
+            NavDistance2(point,Host()->entities[b->agent.who.slot].pose.origin) <= radius*radius) {
+            Scr_AddBool(0);
+            return;
+        }
+    }
+    Scr_AddBool(m->tryThrow && m->tryThrow(a->agent.who,index,from,point));
 }
 
 static void Arc(void) { Danger(1); }
@@ -754,6 +874,24 @@ static void ClosestEnemy(scr_entref_t ref)
     if (isfinite(nearest)) Scr_AddFloat(nearest);
 }
 
+static void MotionAngle(scr_entref_t ref)
+{
+    SpSoldier *a = Soldier(ref);
+    const SpPose *pose = &Entity(ref)->pose;
+    const float *dest = NULL;
+    if (!a->arrived) {
+        if (a->next >= 0) dest = vm.graph.nodes[a->next].pos;
+        else if (a->order == ACT_POSITION) dest = a->position;
+        else if (a->order == ACT_FOLLOW) {
+            SpEntity *leader = SpResolve(Host(),a->follow);
+            if (leader) dest = leader->pose.origin;
+        } else if (a->goal >= 0) dest = vm.graph.nodes[a->goal].pos;
+    }
+    float dx = dest ? dest[0]-pose->origin[0] : 0;
+    float dy = dest ? dest[1]-pose->origin[1] : 0;
+    Scr_AddFloat(dx || dy ? remainderf(atan2f(dy,dx)*(180/M_PI)-pose->angles[1],360) : 0);
+}
+
 #define ACTOR_STOP(group, name) static void Missing_##name(scr_entref_t ref) { Stop("method " #name); }
 #include "actor_calls.inc"
 #undef ACTOR_STOP
@@ -787,10 +925,11 @@ BuiltinMethod ActorVMMethod(const char *name)
         {"traversemode", TraverseMode},
         {"nearnode", NearNode}, {"isingoal", InGoal}, {"allowedstances", Allowed},
         {"isstanceallowed", CanStance}, {"getstance", GetStance}, {"cansee", See},
+        {"campaignpause", CampaignPause}, {"campaignshot", CampaignShot}, {"campaignthrow", CampaignThrow},
         {"canshoot", Shoot}, {"clearenemy", ClearEnemy}, {"getorigin", Origin},
         {"disconnectpaths", Disconnect}, {"connectpaths", Connect},
         {"dodamage", DoDamage}, {"geteye", GetEye}, {"maymovetopoint", MayMove},
-        {"getclosestenemysqdist", ClosestEnemy},
+        {"getclosestenemysqdist", ClosestEnemy}, {"getmotionangle", MotionAngle},
 #define ACTOR_STOP(group, name) {#name, Missing_##name},
 #include "actor_calls.inc"
 #undef ACTOR_STOP

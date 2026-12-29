@@ -167,6 +167,7 @@ int SpPlayerStep(SpPlayer *p)
     if (p->input.use && !p->scene->using && !SpEmit(h, pose->id, "use"))
         return 0;
     h->state.grounded = grounded;
+    p->scene->look = SpLookAtBrush;
     return SpCheckTriggers(p->scene, p->input.use, SpContactBrush);
 }
 
