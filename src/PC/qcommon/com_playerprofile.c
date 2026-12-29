@@ -120,7 +120,7 @@ int Com_BuildPlayerProfilePath(char *path, int pathSize, const char *format, ...
     va_list vargs;
 
     if (com_playerProfile->current.string[0] == '\0') {
-        Com_Error(0, "Tried to use a player profile before it was set.  This is probably a menu bug.\n");
+        Com_Error(0, "No player is selected. Choose a player in the launcher and try again.\n");
     }
 
     va_start(vargs, format);
@@ -215,8 +215,6 @@ void Com_InitPlayerProfiles(void)
     const char *bufPtr;
     const char *profileName;
     int dirCount;
-    int found;
-    char configFile[64];
 
     ui_playerProfileAlreadyChosen = Dvar_RegisterInt("ui_playerProfileAlreadyChosen", 0, 0, 1, 0x1200);
     {
@@ -234,27 +232,34 @@ void Com_InitPlayerProfiles(void)
     return;
 #endif
 
-    if (FS_ReadFile("players/active.txt", &buf) < 0) {
-
-#if defined(COD2_X64)
-        Com_ExecStartupConfigs(0);
-#else
-        extern void Dvar_SetInt(const dvar_t *dvar, int value);
-        Com_NewPlayerProfile("default");
-        FS_WriteFile("players/active.txt", "default", 7);
-        Com_SetPlayerProfileAndExec("default");
-        Dvar_SetInt(ui_playerProfileAlreadyChosen, 1);
-#endif
-        return;
+    if (FS_ReadFile("players/active.txt", &buf) >= 0) {
+        bufPtr = (const char *)buf;
+        profileName = Com_Parse(&bufPtr);
+        FS_FreeFile(buf);
+    } else {
+        profileName = "";
     }
 
-    bufPtr = (const char *)buf;
-    profileName = Com_Parse(&bufPtr);
-    FS_FreeFile(buf);
-
-    found = Com_PlayerProfileExists(profileName);
-
-    if (!found) {
+    if (!Com_PlayerProfileExists(profileName)) {
+#ifndef DEDICATED
+        /* A direct start has no launcher to create the first player. Leave an existing
+         * choice to the profile menu, ignoring hidden folders just as that menu does. */
+        const char **dirs = FS_ListFiles("players", "/", 1, &dirCount, 3);
+        int i;
+        for (i = 0; i < dirCount && dirs[i][0] == '.'; ++i) {}
+        FS_FreeFileList(dirs, 3);
+        if (i == dirCount) {
+            extern void Dvar_SetInt(const dvar_t *dvar, int value);
+            if (!Com_NewPlayerProfile("default") || !Com_PlayerProfileExists("default") ||
+                !FS_WriteFile("players/active.txt", "default", 7)) {
+                Com_Error(0, "Could not save a new player. Check that you can write to the players folder.\n");
+                return;
+            }
+            Com_SetPlayerProfileAndExec("default");
+            Dvar_SetInt(ui_playerProfileAlreadyChosen, 1);
+            return;
+        }
+#endif
         Com_ExecStartupConfigs(0);
         return;
     }

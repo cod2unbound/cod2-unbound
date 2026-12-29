@@ -10,12 +10,14 @@ char fs_gamedir[256] = "main";
 void *imp_fs_gamedir = fs_gamedir;
 static char created[256], removed[256], active[64], exec[64];
 static char selected[64], execOS[256];
-static int disconnected, resets;
+static int disconnected, resets, empty, made, readOnly;
+static const char *selection = "Two\nignored";
+static const char *error;
 void FS_BuildOSPath(const char *, const char *, const char *, char *);
 int I_stricmp(const char *a, const char *b) { return strcasecmp(a, b); }
 int I_strnicmp(const char *a, const char *b, size_t n) { return strncasecmp(a, b, n); }
 void I_strncpyz(char *out, const char *s, int n) { snprintf(out, n, "%s", s); }
-void Com_Error(int code, const char *fmt, ...) { (void)code; (void)fmt; abort(); }
+void Com_Error(int code, const char *fmt, ...) { CHECK(code == 0 && readOnly); error = fmt; }
 void Com_Printf(const char *fmt, ...) { (void)fmt; }
 int Com_sprintf(char *out, int n, const char *fmt, ...)
 {
@@ -48,14 +50,16 @@ const dvar_t *Dvar_RegisterString(const char *n, const char *v, unsigned int fla
 void Dvar_ChangeResetValue(const dvar_t *var, DvarValue value) { ((dvar_t *)var)->reset = value; }
 const char **FS_ListFiles(const char *path, const char *extension, int behavior, int *count, int alloc)
 {
+    static const char *fresh[] = {".hidden", "default", 0};
+    if (empty) { *count = 1 + made; return fresh; }
     static const char *names[] = {"One", "Two", 0}; (void)path; (void)extension; (void)behavior; (void)alloc; *count = 2; return names;
 }
 void FS_FreeFileList(const char **list, int alloc) { (void)list; (void)alloc; }
-int FS_ReadFile(const char *path, void **out) { CHECK(!strcmp(path, "players/active.txt")); *out = strdup("Two\nignored"); return 11; }
+int FS_ReadFile(const char *path, void **out) { CHECK(!strcmp(path, "players/active.txt")); if (!selection) return -1; *out = strdup(selection); return (int)strlen(selection); }
 void FS_FreeFile(void *out) { free(out); }
 const char *Com_Parse(const char **cursor) { static char token[64]; sscanf(*cursor, "%63s", token); return token; }
-qboolean FS_WriteFile(const char *path, const void *data, int n) { CHECK(!strcmp(path, "players/active.txt")); memcpy(active, data, n); active[n] = 0; return 1; }
-qboolean FS_CreatePath(char *path) { snprintf(created, sizeof(created), "%s", path); return 0; }
+qboolean FS_WriteFile(const char *path, const void *data, int n) { CHECK(!strcmp(path, "players/active.txt")); if (readOnly) return 0; memcpy(active, data, n); active[n] = 0; return 1; }
+qboolean FS_CreatePath(char *path) { made = !readOnly; snprintf(created, sizeof(created), "%s", path); return 0; }
 qboolean Sys_RemoveDirTree(const char *path) { snprintf(removed, sizeof(removed), "%s", path); return 1; }
 Bool Com_NewPlayerProfile(const char *);
 #include "profiles_source.h"
@@ -120,5 +124,26 @@ int main(void)
                 cases[i].game ? cases[i].game : "(null)", cases[i].expected, path);
         CHECK(!strcmp(path, cases[i].expected));
     }
+    strcpy(fs_gamedir, "main");
+    selection = NULL;
+    Dvar_SetString(&profile, "");
+    active[0] = 0;
+    Com_InitPlayerProfiles();
+    CHECK(!active[0] && !exec[0]); /* Existing players, no selection. */
+    empty = 1;
+    for (int stale = 0; stale <= 1; ++stale) {
+        made = chosen.current.integer = 0;
+        selection = stale ? "Gone" : NULL;
+        active[0] = 0;
+        Com_InitPlayerProfiles();
+        CHECK(made && !strcmp(created, "/writable/main/players/default/"));
+        CHECK(!strcmp(active, "default") && !strcmp(exec, "players/default/config_mp.cfg"));
+        CHECK(chosen.current.integer == 1 && !strcmp(profile.current.string, "default"));
+    }
+    made = 0;
+    readOnly = 1;
+    active[0] = 0;
+    Com_InitPlayerProfiles();
+    CHECK(error && strstr(error, "players folder") && !active[0]);
     FINISH("profiles");
 }
