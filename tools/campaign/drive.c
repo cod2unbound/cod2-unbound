@@ -38,7 +38,7 @@ int SpDriveCoast(const float *previous, const float *p, const float *to)
    Keep the ordinary height test on authored climbs and vaults. */
 int SpDriveAtNode(const Nav *g, const float *p, const float *q, float r, const NavLink *edge)
 {
-    if (hypotf(q[0]-p[0],q[1]-p[1]) > r) return 0;
+    if (hypot(q[0]-p[0],q[1]-p[1]) > r) return 0;
     if (fabsf(p[2]-q[2]) < 72) return 1;
     if (q[2] < p[2] || q[2]-p[2] > 240 || (edge && (edge->ladder || edge->wallHop))) return 0;
     return !g->trace(g->context,p,q,NAV_STAND);

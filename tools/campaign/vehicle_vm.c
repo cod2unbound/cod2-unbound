@@ -334,7 +334,7 @@ static void NormalizedMovement(scr_entref_t ref)
     if (ref.classnum || ref.entnum) Stop("method getnormalizedmovement");
     float move[3] = {0};
     if (fleet.input.active) {
-        float scale = fmaxf(127,hypotf(fleet.input.forward,fleet.input.right));
+        float scale = fmaxf(127,(float)hypot(fleet.input.forward,fleet.input.right));
         move[0] = fleet.input.forward/scale;
         move[1] = fleet.input.right/scale;
     }

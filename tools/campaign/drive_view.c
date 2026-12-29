@@ -59,7 +59,13 @@ void SpDriveCamera(const refdef_t *camera)
 
 static float Bearing(const float *a, const float *b)
 {
-    return atan2f(b[1]-a[1],b[0]-a[0])*(180/M_PI);
+    return (float)atan2(b[1]-a[1],b[0]-a[0])*(float)(180/M_PI);
+}
+
+static float Elevation(const float *eye, const float *point)
+{
+    double distance = hypot(point[0]-eye[0],point[1]-eye[1]);
+    return (float)atan2(eye[2]-point[2],distance)*(float)(180/M_PI);
 }
 
 /* Only return a screen direction after the ray actually intersects the
@@ -92,7 +98,7 @@ static void Observe(SpMission *m, SpObservation *o)
             o->armorRange = sqrtf(d);
             o->seen = 1;
             o->aimYaw = Bearing(c->vieworg,q);
-            o->aimPitch = atan2f(c->vieworg[2]-q[2],hypotf(q[0]-c->vieworg[0],q[1]-c->vieworg[1]))*(180/M_PI);
+            o->aimPitch = Elevation(c->vieworg,q);
             continue;
         }
         const SpCastMember *a = m->actors[i];
@@ -114,7 +120,7 @@ static void Observe(SpMission *m, SpObservation *o)
             best = d;
             o->seen = 1;
             o->aimYaw = Bearing(c->vieworg,q);
-            o->aimPitch = atan2f(c->vieworg[2]-q[2],hypotf(q[0]-c->vieworg[0],q[1]-c->vieworg[1]))*(180/M_PI);
+            o->aimPitch = Elevation(c->vieworg,q);
             break;
         }
     }
@@ -155,7 +161,7 @@ static int Compass(SpMission *m, const float *p, float *to)
 
 static int Near(const float *p, const float *q, float r)
 {
-    return hypotf(q[0]-p[0],q[1]-p[1]) <= r && fabsf(p[2]-q[2]) < 72;
+    return hypot(q[0]-p[0],q[1]-p[1]) <= r && fabsf(p[2]-q[2]) < 72;
 }
 
 /* Find an entry point reachable on foot and the connected point nearest

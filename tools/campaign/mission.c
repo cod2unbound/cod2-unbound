@@ -1540,11 +1540,14 @@ static void AimAtPos(scr_entref_t ref)
     float point[3];
     Scr_GetVector(0,point);
     float x = point[0]-pose->origin[0], y = point[1]-pose->origin[1];
-    float yaw = x || y ? atan2f(y,x)*(180/M_PI) : pose->angles[1];
+    /* As for vehicle steering, round the double angle once. This
+       direction also controls the duration returned to the script. */
+    float yaw = x || y ? (float)atan2(y,x)*(float)(180/M_PI) : pose->angles[1];
     float turn = fabsf(remainderf(yaw-pose->angles[1],360));
     pose->angles[1] = yaw;
     float height = point[2]-pose->origin[2]-EyeHeight(ref.entnum);
-    float tilt = fminf(1,fmaxf(-1,atan2f(height,hypotf(x,y))*(4/M_PI)));
+    float angle = (float)atan2(height,hypot(x,y));
+    float tilt = fminf(1,fmaxf(-1,angle*(float)(4/M_PI)));
     a->directions[1] = fmaxf(0,tilt);
     a->directions[2] = 1-fabsf(tilt);
     a->directions[3] = fmaxf(0,-tilt);
