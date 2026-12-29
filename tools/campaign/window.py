@@ -109,3 +109,32 @@ class Campaign:
         if name == 'credits':
             return None
         return self.choose('continue')
+
+
+def check_profile(campaign, launch):
+    """Observe the actual briefing handoff and a fresh, saved and restored level."""
+    intro, skill = campaign.choose('new 1')
+    text = launch(intro, skill)
+    end = re.search(r'^Briefing ended at tick \d+, \d+ rendered, next ([a-z0-9_]+)\s*$', text, re.M)
+    if not end:
+        raise ValueError('The opening briefing did not finish.')
+    stage, skill = campaign.advance(intro, end[1], skill)
+    if stage != 'moscow':
+        raise ValueError('Expected Moscow after the opening briefing.')
+    if 'Campaign pause and resume checked at tick 0' not in launch(stage, skill):
+        raise ValueError('Pause did not return to the opening frame.')
+    tick = int(campaign.profile()[0].split()[-1])
+    if not tick:
+        raise ValueError('The Moscow route did not save a checkpoint.')
+    text = launch(*campaign.choose('continue'))
+    if (f'Checkpoint tick {tick} verified' not in text or
+            f'Campaign pause and resume checked at tick {tick}' not in text):
+        raise ValueError('Continue did not return to the saved frame.')
+    save = campaign.home/'campaign-local/current.sp'
+    before = save.read_bytes()
+    text = launch(*campaign.choose('credits'))
+    if 'Drive end 150' not in text or save.read_bytes() != before:
+        raise ValueError('Credits did not run independently of the campaign.')
+    if campaign.choose('restart') != (stage, skill) or int(campaign.profile()[0].split()[-1]):
+        raise ValueError('Restart did not return to the beginning of the selected level.')
+    print(f'PASS campaign profile, pause, continue at tick {tick}, credits and restart')

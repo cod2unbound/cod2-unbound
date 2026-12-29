@@ -100,10 +100,18 @@ def drive_route(lines):
     return ''.join(result)
 
 
+def run_client(cmd, home, payload, env, **options):
+    (home/'.cod2').mkdir()
+    (home/'.cod2/preferences').write_text('codkey=000000000000000086D3\n')
+    print('Campaign output', home, file=sys.stderr, flush=True)
+    return subprocess.run(cmd, input=payload, cwd=home, env=env, **options)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--skill', type=int, choices=range(4), help='Starting difficulty, 0 to 3')
     parser.add_argument('--map', help='Start a stage directly, outside menu progress')
+    parser.add_argument('--check-profile', action='store_true', help='Check a new private campaign and its checkpoint silently')
     parser.add_argument('--menu', action='store_true', help='Start at the campaign menu')
     parser.add_argument('--workers', type=Path, help='Headless build with the menu and progress workers')
     parser.add_argument('--client', type=Path, required=True, help='Native campaign executable')
@@ -121,6 +129,8 @@ def main():
     parser.add_argument('--resume', metavar='RUN', help='Resume a verified checkpoint from a prior run directory under --output')
     mode.add_argument('--vehicle', action='store_true', help='Drive the tank in a separate silent test mission')
     args = parser.parse_args()
+    if args.check_profile:
+        args.menu = args.check = True
     if args.menu and (args.map or args.skill is not None or args.resume or args.training or
                       args.loadout or args.skip or args.vehicle or args.record or args.drive is not None):
         parser.error('choose either the campaign menu or a direct stage')
@@ -158,7 +168,11 @@ def main():
         if not args.loadout and not args.vehicle:
             stock = progress.stock(game)
         if use_menu:
-            profile = args.output.resolve() / 'window-profile'
+            if args.check_profile:
+                args.output.mkdir(parents=True, exist_ok=True)
+                profile = Path(tempfile.mkdtemp(prefix='check-', dir=args.output.resolve()))
+            else:
+                profile = args.output.resolve() / 'window-profile'
             if profile.is_symlink():
                 parser.error('choose a private campaign profile')
             workers = args.workers or args.client.resolve().parent / 'campaign'
@@ -214,11 +228,33 @@ def main():
     if args.check:
         env.update(SDL_AUDIODRIVER='dummy', COD2_SETUP_NONINTERACTIVE='1', COD2_CRASH_NOPOPUP='1')
         cmd.append('--check')
+    if args.check_profile:
+        env.pop('COD2_CAMPAIGN_MENU')
+
+        def launch(stage, skill):
+            folder = Path(tempfile.mkdtemp(prefix='stage-', dir=home))
+            local = dict(env, HOME=str(folder), CFFIXED_USER_HOME=str(folder), COD2_CAMPAIGN_HOME=str(folder),
+                         COD2_CAMPAIGN_MAP=stage, COD2_CAMPAIGN_SKILL=skill)
+            if campaign.credits:
+                local.update(COD2_CAMPAIGN_CREDITS='1', COD2_CAMPAIGN_DRIVE='150')
+            else:
+                local['COD2_CAMPAIGN_PROFILE'] = str(campaign.home)
+            data = campaign.manifest() + campaign.payload(stage)
+            result = run_client(cmd, folder, data, local, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, timeout=180)
+            text = result.stdout.decode('utf8', 'replace')
+            print(text, file=sys.stderr, flush=True)
+            if result.returncode:
+                raise ValueError(f'{stage} stopped with exit code {result.returncode}.')
+            return text
+
+        try:
+            window.check_profile(campaign, launch)
+        except (OSError, KeyError, ValueError, subprocess.TimeoutExpired) as exc:
+            parser.error(str(exc))
+        return 0
     while True:
-        (home/'.cod2').mkdir()
-        (home/'.cod2/preferences').write_text('codkey=000000000000000086D3\n')
-        print('Campaign output', home, file=sys.stderr, flush=True)
-        rc = subprocess.run(cmd, input=payload, cwd=home, env=env).returncode
+        rc = run_client(cmd, home, payload, env).returncode
         if args.check or rc not in (20, 21, 22, 23, 24):
             break
         if campaign:
