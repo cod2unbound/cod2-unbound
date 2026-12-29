@@ -1,0 +1,102 @@
+"""Campaign state machine tests use synthetic map names and a private profile."""
+from pathlib import Path
+import struct
+import sys
+import tempfile
+import unittest
+import zlib
+
+import progress
+
+BUILD = Path(sys.argv.pop(1)).resolve()
+IDENTITY = bytes(range(32))
+
+
+def synthetic():
+    script = []
+    maps = {'movie_victory', 'credits'}
+    for chapter in range(10):
+        script.append(f'createMission({chapter}, "intro{chapter}");')
+        maps.add(f'intro{chapter}')
+        if chapter:
+            prior = 0 if chapter == 3 else chapter-1
+            script.append(f'addPreReq({prior});')
+            if chapter == 4:
+                script.append('addPreReq(2);')
+        for level in range(3 if chapter < 7 else 2):
+            name = f'map{chapter}_{level}'
+            maps.add(name)
+            script.append(f'addLevel("{name}", false);')
+    return progress.order('\n'.join(script).encode(), maps)
+
+
+class ProgressTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(dir=BUILD)
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        self.stages = synthetic()
+        self.marker = self.home/'multiplayer'
+        self.marker.write_bytes(b'untouched')
+        self.file = self.home/'campaign-local/current.sp'
+
+    def call(self, *args, **kwargs):
+        return progress.profile(BUILD, self.home, self.stages, IDENTITY, *args, **kwargs)
+
+    def test_whole_campaign(self):
+        self.assertIn('profile - 1 0 0', self.call())
+        with self.assertRaises(ValueError):
+            self.call('continue')
+        for skill in range(4):
+            self.call('new', skill=skill)
+            for i, stage in enumerate(self.stages):
+                self.assertIn(f'profile {stage.name} {skill} 0 0', self.call('restart'))
+                self.call('complete', stage.name)
+                if i < 38:
+                    self.assertIn(f'profile {self.stages[i+1].name} {skill} 0 0', self.call('continue'))
+            self.assertIn(f'profile credits {skill} 1 0', self.call())
+            with self.assertRaises(ValueError):
+                self.call('continue')
+            self.file.unlink()
+        self.assertEqual(self.marker.read_bytes(), b'untouched')
+
+    def test_branches_and_difficulty(self):
+        self.call('new', skill=3)
+        for stage in self.stages[:4]:
+            self.call('complete', stage.name)
+        status = self.call()
+        self.assertIn('stage intro1 1 0', status)
+        self.assertIn('stage intro3 1 0', status)
+        self.assertIn('stage intro4 0 0', status)
+        self.call('select', 'intro3', 2)
+        for stage in self.stages[12:16]:
+            self.call('complete', stage.name)
+        self.assertIn('profile intro1 2 0 0', self.call())
+        self.call('select', 'map0_0', 0)
+        self.call('complete', 'map0_0')
+        self.assertIn('stage map0_0 1 4', self.call())
+        self.assertIn('stage map3_0 1 3', self.call())
+
+    def test_wrong_map_locked_and_invalid_skill(self):
+        self.call('new')
+        old = self.file.read_bytes()
+        for args in [('select', 'intro1'), ('select', 'map0_1'), ('select', 'credits'),
+                     ('select', 'missing'), ('complete', 'map0_0'), ('new', '-', 4)]:
+            with self.assertRaises(ValueError):
+                self.call(*args)
+            self.assertEqual(self.file.read_bytes(), old)
+        # Recomputed CRC cannot legitimize an impossible completion history.
+        b = bytearray(old[:-4])
+        b[104+12+6] = 4
+        self.file.write_bytes(b + struct.pack('<I', zlib.crc32(b)))
+        with self.assertRaisesRegex(ValueError, 'damaged'):
+            self.call('continue')
+
+    def test_archive_validation(self):
+        for text in [b'', b'createMission(0,"intro");', b'addLevel("unused");']:
+            with self.assertRaises(ValueError):
+                progress.order(text, set())
+
+
+if __name__ == '__main__':
+    unittest.main()

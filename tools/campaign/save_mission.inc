@@ -2,12 +2,14 @@
    needs to duplicate the mission layout or export pointers into its arena. */
 #include "save_state.h"
 static unsigned saveSkill = 1;
-static int saving, checkpointRequested;
+static int saving, checkpointRequested, outcome;
+static const unsigned char *profileSettings;
 
-int SpConfigureSave(unsigned skill)
+int SpConfigureSave(unsigned skill, const unsigned char *settings)
 {
     if (skill > 3 || host.entities)
         return 0;
+    profileSettings = settings;
     saveSkill = skill;
     saving = 1;
     return 1;
@@ -19,8 +21,35 @@ static int RegisterSkill(void)
     static const char *const digits[] = {"0", "1", "2", "3"};
     mission.difficulty = names[saveSkill];
     FindSetting("g_gameskill", 1)->value = digits[saveSkill];
+    if (profileSettings) {
+        char key[24], value[51];
+        for (int i = 0; i < 10; ++i) {
+            snprintf(key, sizeof(key), "mis_%02d", i+1);
+            snprintf(value, sizeof(value), "%u", profileSettings[i]);
+            FindSetting(key, 1)->value = Copy(value);
+        }
+        memcpy(value, profileSettings+10, 50);
+        value[50] = 0;
+        FindSetting("mis_difficulty", 1)->value = Copy(value);
+    }
     return saveSkill;
 }
+
+static void MissionWon(void)
+{
+    if (!saving)
+        Stop("function missionsuccess");
+    outcome = 1;
+}
+
+static void MissionLost(void)
+{
+    if (!saving)
+        Stop("function missionfailed");
+    outcome = -1;
+}
+
+int SpMissionOutcome(void) { return outcome; }
 
 static void RequestCheckpoint(void)
 {
@@ -96,6 +125,7 @@ unsigned SpCaptureVM(SpBuffer *out)
 {
     SpFields(out, &mission, spMissionFields, MissionArray);
     SpNumber(out, mission.messages);
+    SpNumber(out, outcome);
     SpString(out, mission.live.stop);
     SpString(out, mission.live.hands);
     const SpMission *m = &mission.live;

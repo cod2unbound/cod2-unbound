@@ -10,11 +10,11 @@
 extern void BG_RegisterDvars(void);
 extern unsigned SpCapture(SpBuffer *, const SpMission *, const SpPlayer *);
 enum { MAX_TICKS = 72000 };
-static const char keys[] = ".wasdjlcpxe";
+static const char keys[] = ".wasdjlcpxek";
 typedef struct {
     SpMission *mission;
     SpPlayer player;
-    int collision;
+    int collision, profile;
     SpBuffer events;
 } Session;
 
@@ -87,13 +87,14 @@ static SpResult Run(Session *s, const char *home, SpSave *save, const char *rout
         return SP_IO;
     Events(opening, s);
     free(opening);
+    int openingRequest = SpCheckpointRequested() && !save->state.size;
     if (save->state.size) {
         SpResult r = Restore(s, save);
         if (r != SP_OK)
             return r;
         printf("restored %u\n", host->state.tick);
     }
-    if (publish && checkpoint == UINT32_MAX) {
+    if (publish && (checkpoint == UINT32_MAX || (!checkpoint && openingRequest))) {
         unsigned waits = SpCapture(&save->state, s->mission, &s->player);
         SpResult r = SpPublish(home, save);
         if (r != SP_OK)
@@ -114,6 +115,18 @@ static SpResult Run(Session *s, const char *home, SpSave *save, const char *rout
         putchar(' ');
         Digest(&s->events);
         putchar('\n');
+        if (s->profile) {
+            int outcome = SpMissionOutcome();
+            SpPresentation *d = &s->mission->display;
+            if (outcome) {
+                printf("outcome %s -\n", outcome > 0 ? "success" : "failure");
+                break;
+            }
+            if (d->transition && (!*d->movie || *route == 'k')) {
+                printf("outcome transition %s\n", *d->nextMap ? d->nextMap : "-");
+                break;
+            }
+        }
         if (publish && (host->state.tick == checkpoint || (!checkpoint && requested))) {
             SpResult r = SpPublish(home, save);
             if (r != SP_OK)
@@ -140,8 +153,9 @@ int SpCheckpointWorker(int collision)
         route[0] = 0;
     if (strspn(route, keys) != strlen(route))
         return 2;
-    int load = !strcmp(mode, "load") || !strcmp(mode, "previous") || !strcmp(mode, "continue");
-    int publish = !strcmp(mode, "save") || !strcmp(mode, "continue");
+    int profile = !strcmp(mode, "profile");
+    int load = profile || !strcmp(mode, "load") || !strcmp(mode, "previous") || !strcmp(mode, "continue");
+    int publish = profile || !strcmp(mode, "save") || !strcmp(mode, "continue");
     if (checkpoint == UINT32_MAX && load) return 2;
     if (!load && !publish && strcmp(mode, "run"))
         return 2;
@@ -164,11 +178,16 @@ int SpCheckpointWorker(int collision)
     } else
         SpNumber(&save.progress, skill);
     snprintf(script, sizeof(script), "maps/%s", save.map);
-    if (!SpConfigureSave(skill)) {
+    unsigned char settings[60];
+    if (profile && (save.progress.size != 51 || fread(settings, 1, sizeof(settings), stdin) != sizeof(settings))) {
         r = SP_DAMAGED;
         goto done;
     }
-    Session session = {.collision = collision};
+    if (!SpConfigureSave(skill, profile ? settings : NULL)) {
+        r = SP_DAMAGED;
+        goto done;
+    }
+    Session session = {.collision = collision, .profile = profile};
     session.mission = SpMissionStart(script);
     if (!session.mission) {
         r = SP_DIVERGED;

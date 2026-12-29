@@ -1,0 +1,50 @@
+"""Exercise installed menu routes and a real briefing handoff without a window."""
+import contextlib
+import io
+from pathlib import Path
+import sys
+import tempfile
+
+import progress
+
+
+def check(build, game):
+    stock = progress.stock(game)
+    _, files, _, stages, identity = stock
+    choices, skills = progress.actions(build, files, stages)
+    assert len(choices) == 27 and len(skills) == 4
+    with tempfile.TemporaryDirectory(dir=build) as tmp:
+        home = Path(tmp)
+        def run(action, route='', checkpoint=0):
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                progress.play(build, home, stock, action, None, 3, route, checkpoint)
+            return output.getvalue().splitlines()
+        def step(*args):
+            return progress.profile(build, home, stages, identity, *args)
+        assert not (home/'campaign-local').exists()
+        before = run('new', '...', 2)
+        assert 'saved 2 0' in before
+        saved = (home/'campaign-local/current.sp').read_bytes()
+        after = run('restart', '.')
+        assert 'restored 2' in after and before[-1] == after[-1]
+        assert (home/'campaign-local/current.sp').read_bytes() == saved
+        advance = run('continue', 'k')
+        assert f'selected {stages[1].name} 3 0' in advance
+        # The following events exercise the order and unlock controller
+        # independently. They do not claim that a mission has been played.
+        for stage in stages[1:]:
+            status = step()
+            assert f'profile {stage.name} 3 0 0' in status
+            assert f'stage {stage.name} 1 0' in status
+            step('complete', stage.name)
+        finished = step()
+        assert 'profile credits 3 1 0' in finished
+        for target in choices:
+            assert f'selected {target} 0 0' in step('select', target, 0)
+        print('PASS 27 menu targets, four difficulties, briefing checkpoint, restart and skip')
+        print('PASS 39-stage order with controller events, credits and replay')
+
+
+if __name__ == '__main__':
+    check(Path(sys.argv[1]).resolve(), Path(sys.argv[2]))

@@ -83,3 +83,4 @@ if(BUILD_TESTING)
 endif()
 
 include(save.cmake)
+include(progress.cmake)

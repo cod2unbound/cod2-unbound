@@ -596,6 +596,7 @@ BuiltinFunction MissionFunction(const char *name)
         {"ambientplay", Ambient},
         {"setculldist", Cull},
         {"getdifficulty", Difficulty}, {"savegame", RequestCheckpoint},
+        {"missionsuccess", MissionWon}, {"missionfailed", MissionLost},
         {"assert", AssertTrue},
         {"assertex", AssertTrue},
         {"randomint", RandomInt},
