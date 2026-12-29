@@ -25,9 +25,12 @@ def run(records, body, extra=b'', actors=False):
 
 class Vehicles(unittest.TestCase):
     def test_scripted_flyover_fires_along_limited_barrel(self):
-        rows = [dict(classname='misc_turret',targetname='mount'),
+        rows = [dict(classname='info_player_start', origin='0 300 0'),
+                dict(classname='node_pathnode', origin='0 0 0'),
+                dict(classname='node_cover_crouch', origin='60 0 0'),
+                dict(classname='misc_turret',targetname='mount'),
                 dict(classname='script_model',targetname='far',origin='0 300 12',health='10')]
-        result = run(rows, b'''
+        body = b'''
         main() {
             g = getent("mount","targetname");
             t = getent("far","targetname");
@@ -48,8 +51,11 @@ class Vehicles(unittest.TestCase):
             if (g getturrettarget() != t || t.health != 10) wrong_target();
             complete();
         }
-        ''')
-        self.assertIn(b'stopped function complete',result[1],result)
+        '''
+        for actors in (False, True):
+            with self.subTest(actors=actors):
+                result = run(rows, body, actors=actors)
+                self.assertIn(b'stopped function complete',result[1],result)
 
     def test_motor_parameters_and_wheel_name(self):
         vehicle = b'vehicle dummy tank 20 15 90 90 90 15 15 30 -\n'
