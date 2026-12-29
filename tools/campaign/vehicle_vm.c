@@ -97,7 +97,7 @@ int SpVehicleViewFor(SpWorld *w, SpId id, SpVehicleView *view)
     const VehicleDef *d = v->def;
     *view = (SpVehicleView){.hull=v->hull,.wheels=v->wheels,.wreck=v->wreck,
                             .burning=v->burning,.compass=v->compass && !v->wreck,.speed=v->speed,.distance=v->distance,
-                            .scroll=d->scroll,.sound=d->sound};
+                            .scroll=d->scroll,.sound=d->sound,.silent=v->silent};
     view->parked = !v->wreck && !v->running && !v->grounded && !v->distance &&
                    !v->owner.generation && !strcmp(d->kind,"tank");
     float shift = d->maximum*(d->shift > 0 ? d->shift : 1);
@@ -341,6 +341,8 @@ static const char *Label(unsigned arg)
     return Scr_GetType(arg) == 3 ? Scr_GetIString(arg) : Scr_GetString(arg);
 }
 
+static void StartMotor(scr_entref_t ref) { Car(ref)->silent = 0; }
+static void StopMotor(scr_entref_t ref) { Car(ref)->silent = 1; }
 static void MarkVehicle(scr_entref_t ref) { Car(ref)->compass = 1; }
 static void UnmarkVehicle(scr_entref_t ref) { Car(ref)->compass = 0; }
 
@@ -353,6 +355,7 @@ static void LookAt(scr_entref_t ref)
 BuiltinMethod VehicleMethod(const char *name)
 {
     static const struct { const char *name; void (*fn)(scr_entref_t); } methods[] = {
+        {"startenginesound",StartMotor}, {"stopenginesound",StopMotor},
         {"addvehicletocompass",MarkVehicle}, {"removevehiclefromcompass",UnmarkVehicle},
         {"getwheelsurface",WheelSurface},
         {"freevehicle",FreeVehicle}, {"useby",Use}, {"getvehicleowner",Owner}, {"setvehiclelookattext",LookAt},

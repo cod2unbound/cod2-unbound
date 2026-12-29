@@ -41,6 +41,26 @@ class Vehicles(unittest.TestCase):
             self.assertNotEqual(run(records, body, vehicle+bad)[0], 0)
         self.assertNotEqual(run(records, body, motor)[0], 0)
 
+    def test_gun_target_follows_entity_lifetime(self):
+        rows = [dict(classname='misc_turret', targetname='gun'),
+                dict(classname='script_origin', targetname='mark', origin='120 0 0')]
+        result = run(rows, b'''
+        main() {
+            g = getent("gun","targetname");
+            t = getent("mark","targetname");
+            if (isdefined(g getturrettarget())) initial_target();
+            g settargetentity(t);
+            if (g getturrettarget() != t) wrong();
+            g cleartargetentity();
+            if (isdefined(g getturrettarget())) retained();
+            g setturrettargetent(t);
+            t delete();
+            if (isdefined(g getturrettarget())) stale();
+            complete();
+        }
+        ''')
+        self.assertIn(b'stopped function complete', result[1], result)
+
     def test_soldier_reserves_walks_and_leaves(self):
         records = [dict(classname='info_player_start', origin='0 300 0'),
                    dict(classname='node_pathnode', origin='0 0 0'),

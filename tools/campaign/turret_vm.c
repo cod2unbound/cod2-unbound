@@ -130,6 +130,13 @@ static void Target(scr_entref_t ref)
     if (Scr_GetNumParam() > 1 && Scr_GetType(1)) Scr_GetVector(1,g->offset);
 }
 
+static void GetTarget(scr_entref_t ref)
+{
+    Gun *g = Get(ref);
+    if (SpResolve(level->world->host,g->target) && !level->world->bodies[g->target.slot].dead)
+        Scr_AddEntityNum(g->target.slot,0);
+}
+
 static void Clear(scr_entref_t ref)
 {
     Gun *g = Get(ref);
@@ -180,6 +187,7 @@ BuiltinMethod TurretMethod(const char *name)
         {"startfiring",StartFire}, {"stopfiring",StopFire},
         {"useturret",Use}, {"canuseturret",CanUse}, {"stopuseturret",Release},
         {"getturret",Current}, {"getturretowner",Owner}, {"isfiringturret",Firing},
+        {"getturrettarget",GetTarget},
         {"isturretready",Ready}, {"fireturret",Request}, {"setturrettargetent",Target},
         {"settargetentity",Target}, {"cleartargetentity",Clear}, {"clearturrettarget",Clear},
         {"setturrettargetvec",GunPoint}, {"maketurretusable",Enable}, {"maketurretunusable",Disable}, {0}

@@ -24,7 +24,7 @@ typedef struct {
     float speed, cruise, override, rate, waitSpeed, look, distance;
     int running, blocked, grounded;
     unsigned hull, wheels, burnTick;
-    int wreck, tracked, burning, fullHealth, compass;
+    int wreck, tracked, burning, fullHealth, compass, silent;
     SpId owner;
     char label[160];
     const VehicleDef *def;

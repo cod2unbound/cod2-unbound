@@ -324,7 +324,7 @@ void SpVehicleSounds(SpWorld *world, const SpFrame *frame, int check)
         SpVehicleView v;
         if (!car || car->id.generation != pose->id.generation ||
             !SpVehicleViewFor(world,pose->id,&v) || v.wreck) continue;
-        Motor(pose,&v,check);
+        if (!v.silent) Motor(pose,&v,check);
         int spinning = fabsf(remainderf(v.turret-car->lastGun,360)) > .1f;
         if (spinning || car->spinning)
             Sound(v.sound[spinning ? 4 : 5],pose->id,pose->origin,check,spinning);

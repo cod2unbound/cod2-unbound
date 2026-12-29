@@ -4,7 +4,7 @@
 
 typedef struct {
     unsigned hull, wheels;
-    int wreck, burning, parked, compass;
+    int wreck, burning, parked, compass, silent;
     float speed, distance, scroll, rpm, turret, barrel;
     const char (*sound)[64];
 } SpVehicleView;
