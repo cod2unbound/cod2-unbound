@@ -380,6 +380,9 @@ static void Throw(SpPlayer *p, int id)
 
 static void Grenades(SpPlayer *p)
 {
+    /* A skipped draw must never append a new tick to a full burst list.
+       Each live projectile can contribute at most one burst this tick. */
+    arms.pending = 0;
     SpHost *h = p->scene->host;
     for (int i = 0; i < SP_PROJECTILES; ++i) {
         Projectile *g = arms.grenades+i;
@@ -521,6 +524,16 @@ static void Effects(refdef_t *camera)
     arms.pending = 0;
     R_UpdateEffectsNonBolt();
     R_UpdateEffectsBolt();
+}
+
+void SpArmsDiscardBursts(void)
+{
+    arms.pending = 0;
+}
+
+int SpArmsBurstPending(void)
+{
+    return arms.pending != 0;
 }
 
 void SpArmsDraw(refdef_t *camera)

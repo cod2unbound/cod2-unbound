@@ -178,8 +178,17 @@ Press Esc to quit.
 
 For a presentation, add `--map slideshow_earlygrad` or `--map movie_eastern`.
 Press Space, Return, Esc or a mouse button to skip. Each launch runs one
-stage. A transition logs the next stage and exits. The program does not
-write a save or automatically launch the next map.
+stage. A transition logs the next stage and exits.
+
+When the script requests a checkpoint, the window saves it under the
+private run directory printed at launch. To continue, pass the previous
+run directory name to `--resume` with the same `--output` and map.
+For example, add `--resume campaign-abc12345` using your run's name.
+The new process checks the local archives, replays recorded controls,
+compares the restored state and resumes only on an exact match.
+Later checkpoints go into the new run directory. Keep both runs private.
+See [Campaign checkpoints](save.md) for the format and the separate
+headless progression tool.
 
 The launch script creates a private home under the output directory.
 Use `--check` to run a silent test and check its shader log with

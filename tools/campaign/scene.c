@@ -6,6 +6,7 @@
 #include "rig.h"
 #include "collision.h"
 #include "overlay.h"
+#include "save_input.h"
 extern int SpBriefing(SpMission *, int, int);
 #include <SDL.h>
 
@@ -32,6 +33,8 @@ extern int R_HasPendingScreenshot(void);
 
 typedef struct {
     int check, steps, list, failed, record, fixture, training, capture;
+    int restoring, resumed;
+    unsigned resumeTick;
     SpMission *mission;
     GfxBrushModel **brushes;
     unsigned numBrushes;
@@ -90,8 +93,12 @@ static void DrawScene(const SpFrame *frame, void *ctx)
     }
     if (!SpPlaySounds(view->mission)) view->failed = 1;
     SND_Update();
+    if (view->restoring) {
+        SpArmsDiscardBursts();
+        return;
+    }
     if (view->training && !view->capture && s->tick % 20 && s->tick != 163 && s->tick != 820 &&
-        !R_HasPendingScreenshot() && !*view->mission->display.menu) return;
+        !R_HasPendingScreenshot() && !*view->mission->display.menu && !SpArmsBurstPending()) return;
     re.BeginFrame();
     re.ClearScene();
     CL_ResetSkeletonCache(0);
@@ -116,7 +123,8 @@ static void DrawScene(const SpFrame *frame, void *ctx)
     re.EndView(0);
     re.DoneRenderingViews();
     SpOverlayDraw(view->mission, frame, view->list, 0);
-    int capture = view->fixture ? (s->tick == 107 || s->tick == 184) :
+    int capture = view->resumed ? (s->tick == view->resumeTick+1 || s->tick == view->resumeTick+50) :
+                  view->fixture ? (s->tick == 107 || s->tick == 184) :
                   view->record ? (s->tick >= 80 && s->tick <= 1232 && !(s->tick % 4)) :
                   (s->tick == 163 || s->tick == 820 || view->capture);
     if (view->check && capture) {
@@ -289,7 +297,81 @@ static int Training(const char **cursor, unsigned tick, int *capture)
     return 1;
 }
 
-static int Input(SpPlayer *player, SpPresentation *ui, int check, Uint8 *keys)
+/* Record the same input the player movement and script host consume.
+   Restores run in a fresh process. Nothing is published until the shared
+   checkpoint verifier accepts the entire reconstructed state. */
+typedef struct {
+    SpSave save;
+    const char *home;
+    int requested, committed, disabled, failed;
+} Journal;
+
+static int JournalStart(Journal *j, const char *map)
+{
+    j->home = getenv("COD2_CAMPAIGN_HOME");
+    const char *resume = getenv("COD2_CAMPAIGN_RESUME");
+    SpSave *s = &j->save;
+    unsigned skill = 1;
+    if (!j->home || strlen(map) >= sizeof(s->map) ||
+        fread(s->content,1,SP_CONTENT_BYTES,stdin) != SP_CONTENT_BYTES) return 0;
+    strcpy(s->map,map);
+    if (resume) {
+        SpResult r = SpReadSave(resume,0,map,s->content,s);
+        if (r == SP_OK) r = SpCheckInputs(s);
+        if (r != SP_OK || s->progress.size != 4 || (skill = SpWord(s->progress.data)) > 3) {
+            fprintf(stderr,"Cannot resume campaign. %s\n",SpMessage(r == SP_OK ? SP_DAMAGED : r));
+            return 0;
+        }
+    } else SpNumber(&s->progress,skill);
+    return SpConfigureSave(skill,NULL);
+}
+
+static void Publish(Journal *j, SpMission *m, SpPlayer *player)
+{
+    j->committed = 0;
+    if (!j->requested) return;
+    SpResult r = SpFinishCheckpoint(j->home,&j->save,m,player,NULL);
+    j->committed = r == SP_OK;
+    if (!j->committed) j->failed = 1;
+    fprintf(stderr,"Checkpoint tick %u %s\n",m->world->host->state.tick,
+            r == SP_OK ? "saved" : SpMessage(r));
+}
+
+static int Restore(Journal *j, View *view, SpPlayer *player)
+{
+    SpMission *m = view->mission;
+    SpPresentation *ui = &m->display;
+    unsigned ticks = SpWord(j->save.state.data);
+    view->restoring = 1;
+    for (unsigned i = 1; i <= ticks; ++i) {
+        SpLocalInput saved;
+        if (SpReadInput(&j->save.inputs,i,&saved) != SP_OK ||
+            (saved.committed && !j->requested) || saved.selected > m->inventory.count ||
+            (saved.selected && !m->inventory.items[saved.selected].owned)) return 0;
+        if (saved.committed) SpCheckpointCommitted();
+        if (saved.reply) {
+            int offset = !strcmp(ui->menu,"moscow_difficulty") ? 2 : 0;
+            if (!*ui->menu || !SpMenuInput(ui,saved.reply-1+offset) || !*ui->reply) return 0;
+        }
+        m->inventory.selected = saved.selected;
+        player->input = saved.input;
+        if (!SpAdvance(m->world->host,SP_TICK_MS,Move,DrawScene,view) || view->failed) return 0;
+        j->requested = SpCheckpointRequested();
+    }
+    SpResult r = SpVerifyCheckpoint(&j->save,m,player);
+    if (r != SP_OK) {
+        fprintf(stderr,"Checkpoint tick %u rejected. %s\n",ticks,SpMessage(r));
+        return 0;
+    }
+    view->restoring = 0;
+    j->committed = j->requested;
+    view->resumed = 1;
+    view->resumeTick = ticks;
+    fprintf(stderr,"Checkpoint tick %u verified\n",ticks);
+    return 1;
+}
+
+static int Input(SpPlayer *player, SpPresentation *ui, int check, Uint8 *keys, int *reply)
 {
     SpInput *in = &player->input;
     static int attack, aim;
@@ -328,6 +410,7 @@ static int Input(SpPlayer *player, SpPresentation *ui, int check, Uint8 *keys)
         for (int i = 0; i < 4; ++i)
             if (keys[SDL_SCANCODE_1+i]) key = i+2;
         if (!SpMenuInput(ui,key)) return 0;
+        if (*ui->reply) *reply = key < 2 ? key+1 : key-1;
         attack = aim = 0;
     }
     in->forward = (keys[SDL_SCANCODE_W] - keys[SDL_SCANCODE_S]) * 127;
@@ -390,6 +473,9 @@ int SpScene(int check)
     const dheader_t *bsp = Com_GetBsp(&bytes, NULL);
     if (bytes <= 0 || !SpCampaignActors(bsp, bytes, NavCollision))
         return 1;
+    int briefing = !strncmp(map, "movie_", 6) || !strncmp(map, "slideshow_", 10);
+    Journal journal = {.disabled = briefing || view.fixture};
+    if (!journal.disabled && !JournalStart(&journal,map)) return 1;
     SpSetLineTrace(SpLine);
     SpMission *mission = SpMissionStart(script);
     if (!mission || !mission->world->start.generation)
@@ -397,7 +483,6 @@ int SpScene(int check)
     view.mission = mission;
     mission->contact = SpContactBrush;
     mission->note = SpAnimationNote;
-    int briefing = !strncmp(map, "movie_", 6) || !strncmp(map, "slideshow_", 10);
     SpWorld *world = mission->world;
     SpHost *host = world->host;
     host->context = &player;
@@ -431,6 +516,20 @@ int SpScene(int check)
         re.Shutdown(1);
         return result;
     }
+    if (!journal.disabled) {
+        SpSyncLinks(host);
+        SpFrame *opening = SpFreeze(host);
+        if (!opening) return 1;
+        free(opening);
+        journal.requested = SpCheckpointRequested();
+        if (journal.save.state.size) {
+            if (!Restore(&journal,&view,&player)) {
+                fprintf(stderr,"Campaign resume could not reconstruct the checkpoint.\n");
+                return 1;
+            }
+            end = host->state.tick + 100;
+        } else Publish(&journal,mission,&player);
+    }
     if (!check && SDL_SetRelativeMouseMode(SDL_TRUE))
         fprintf(stderr, "Mouse capture failed: %s\n", SDL_GetError());
     Uint8 keys[SDL_NUM_SCANCODES] = {0};
@@ -450,13 +549,23 @@ int SpScene(int check)
         last = check || elapsed > 200 ? now : last + SP_TICK_MS;
         if (check && host->state.tick >= end && (!R_HasPendingScreenshot() || host->state.tick >= end+24))
             break;
-        if (check && (!Replay(host->state.tick, view.fixture) ||
+        if (check && !view.resumed && (!Replay(host->state.tick, view.fixture) ||
                       (view.training && !Training(&input,host->state.tick,&view.capture)))) {
             ok = 0;
             break;
         }
-        if (!Input(&player, &mission->display, check, keys))
+        int reply = 0;
+        if (!Input(&player, &mission->display, check, keys, &reply))
             break;
+        if (!journal.disabled) {
+            SpLocalInput saved = {player.input,mission->inventory.selected,reply,journal.committed};
+            SpResult r = SpRecordInput(&journal.save.inputs,host->state.tick+1,&saved);
+            if (r != SP_OK) {
+                fprintf(stderr,"Campaign recording suspended. %s\n",SpMessage(r));
+                journal.disabled = 1;
+                if (check) ok = 0;
+            }
+        }
         if (check && host->state.tick%10 == 0)
             fprintf(stderr,"State %u forward %d locked %d disabled %d weapon %d current %d aim %d reload %d\n",
                     host->state.tick,player.input.forward,mission->inventory.frozen,mission->inventory.disabled,
@@ -466,13 +575,19 @@ int SpScene(int check)
             ok = 0;
             break;
         }
+        if (!journal.disabled) {
+            journal.requested = SpCheckpointRequested();
+            Publish(&journal,mission,&player);
+        }
     }
+    if (check && journal.failed) ok = 0;
+    SpDiscard(&journal.save);
     if (check && (host->state.tick < end || R_HasPendingScreenshot())) ok = 0;
-    if (check && !view.fixture && !view.training && (view.distance < 30 || !view.steps ||
+    if (check && !view.resumed && !view.fixture && !view.training && (view.distance < 30 || !view.steps ||
                   fabsf(host->state.viewAngles[1] + 159) > .05f ||
                   fabsf(host->state.viewAngles[0] + .4f) > .05f))
         ok = 0;
-    if (check && !strcmp(map,"moscow") && !SpArmsCheck(view.fixture)) ok = 0;
+    if (check && !view.resumed && !strcmp(map,"moscow") && !SpArmsCheck(view.fixture)) ok = 0;
     if (!check)
         SDL_SetRelativeMouseMode(SDL_FALSE);
     SpMissionFinish();
