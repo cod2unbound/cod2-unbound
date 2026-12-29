@@ -2106,11 +2106,6 @@ int MissionTick(SpHost *h)
         SL_RemoveRefToString(name);
     }
     if (!ActorVMTick()) return 0;
-    for (unsigned i = 1; i < h->count; ++i) {
-        SpCastMember *a = mission.live.actors[i];
-        if (!a || !SpResolve(h,a->id)) continue;
-        CallsTickTracks(h,i,a,AdvanceTrack);
-    }
     for (unsigned i = 0; i < SP_SOUNDS; ++i) {
         SpSound *sound = &mission.live.display.sounds[i];
         if (!sound->source.generation || !sound->due || sound->due > h->state.tick)
@@ -2166,6 +2161,15 @@ int MissionTick(SpHost *h)
         }
         Scr_NotifyNum(event->source.slot, 0, name, count);
         SL_RemoveRefToString(name);
+    }
+    /* As in G_RunFrame, finish trigger scripts before advancing animation
+       notes. Entering a new area can remove the previous area's cast on
+       the very tick a note would otherwise wake one of their listeners. */
+    Scr_RunCurrentThreads();
+    for (unsigned i = 1; i < h->count; ++i) {
+        SpCastMember *a = mission.live.actors[i];
+        if (!a || !SpResolve(h,a->id)) continue;
+        CallsTickTracks(h,i,a,AdvanceTrack);
     }
     Scr_RunCurrentThreads();
     return 1;

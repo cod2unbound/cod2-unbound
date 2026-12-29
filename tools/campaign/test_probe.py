@@ -346,6 +346,33 @@ class ScriptTests(unittest.TestCase):
                                events + sweep.script_input({'maps/demo.gsc': body}))
         self.assertEqual(row['result'], 'stopped function complete')
 
+    def test_trigger_cleanup_before_same_tick_note(self):
+        body = b"""
+        #using_animtree("fixture");
+        main() {
+            actor = spawn("script_model",(0,0,0));
+            actor setmodel("xmodel/test");
+            marker = getent("sensor","targetname");
+            actor thread listen();
+            actor animscripted("motion",(0,0,0),(0,0,0),%wave);
+            marker waittill("trigger");
+            actor delete();
+            wait .05;
+            if (isdefined(level.called)) late_note();
+            complete();
+        }
+        listen() {
+            self waittillmatch("motion","dialog");
+            self hide();
+            level.called = true;
+        }
+        """
+        blob = b'classname\0trigger_radius\0targetname\0sensor\0radius\00080\0height\00064\0\0'
+        setup = f'entities {len(blob)}\n'.encode() + blob
+        setup += b'clip wave 4 20 0\nnotes 10\n\1dialog\0\1\0'
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', setup + sweep.script_input({'maps/demo.gsc': body}))
+        self.assertEqual(row['result'], 'stopped function complete')
+
     def test_animation_timing_and_attachment(self):
         script = b"""
         #using_animtree("fixture");
