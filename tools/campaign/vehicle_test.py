@@ -1,0 +1,61 @@
+"""Small independent missions using the real compiler, waits and entity IDs."""
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+
+import sweep
+
+BUILD = Path(sys.argv.pop(1))
+
+
+def run(records, body, extra=b''):
+    data = bytearray()
+    for record in records:
+        for key, value in record.items():
+            data.extend(f'{key}\0{value}\0'.encode())
+        data.append(0)
+    payload = f'entities {len(data)}\n'.encode() + data + extra
+    payload += sweep.script_input({'maps/demo.gsc': body})
+    result = subprocess.run([BUILD/'campaign_script', 'maps/demo'], input=payload,
+                            capture_output=True, timeout=10)
+    return result.returncode, result.stdout.splitlines(), result.stderr
+
+
+class Vehicles(unittest.TestCase):
+    def test_junction_speed_and_notifications(self):
+        records = [dict(classname='script_vehicle', targetname='truck', origin='0 0 0'),
+                   dict(classname='info_vehicle_node', targetname='a', target='b', origin='60 0 0', speed=10),
+                   dict(classname='info_vehicle_node', targetname='b', origin='120 0 0'),
+                   dict(classname='info_vehicle_node_rotate', targetname='c', origin='60 100 0', angles='0 90 0')]
+        result = run(records, b'''
+        main() {
+            all = getallvehiclenodes();
+            if (all.size != 3) bad_count();
+            v = getent("truck","targetname");
+            a = getvehiclenode("a","targetname");
+            c = getvehiclenode("c","targetname");
+            v attachpath(a);
+            v setswitchnode(a,c);
+            v setwaitnode(a);
+            v startpath();
+            v setwaitspeed(2);
+            v waittill("reached_wait_speed");
+            v setspeed(0,0);
+            wait .1;
+            here = v.origin;
+            wait .1;
+            if (here != v.origin || v getspeedmph() != 0) rolling();
+            v resumespeed(20);
+            v waittill("reached_wait_node");
+            v waittill("reached_end_node");
+            if (v.origin != c.origin || v getspeed() != 0) missed();
+            complete();
+        }
+        ''')
+        self.assertEqual(result[0], 0, result)
+        self.assertIn(b'stopped function complete', result[1], result)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,6 +1,7 @@
 /* The script worker's local levelWorld. No engine settings, files or network. */
 #include "probe.h"
 #include "mission.h"
+#include "vehicle.h"
 #include "actor_vm.h"
 #include "controls.h"
 #include "world.h"
@@ -1214,6 +1215,8 @@ static float SpeedOf(scr_entref_t ref)
     SpEntity *e = Entity(ref.classnum,ref.entnum);
     if (!ref.entnum)
         return hypotf(hypotf(host.state.velocity[0],host.state.velocity[1]),host.state.velocity[2]);
+    float speed;
+    if (VehicleSpeed(e->pose.id,&speed)) return speed;
     SpMotion *m = &levelWorld.bodies[e->pose.id.slot].move;
     if (!m->duration) return 0;
     float t = (float)(host.state.tick-m->start)/m->duration;
@@ -1360,6 +1363,7 @@ static void AttachPath(scr_entref_t ref)
         e->pose.origin[2] = strtof(height,NULL);
         PassengerDeck(SpBodyFor(&levelWorld,e->pose.id), Read(ref.entnum,"model"));
     }
+    VehicleAttach(e->pose.id,node->pose.id);
     printf("path %u %u %s %.1f %.1f %.1f\n",host.state.tick,ref.entnum,
            Read(ref.entnum,"vehicletype"),e->pose.origin[0],e->pose.origin[1],e->pose.origin[2]);
 }
@@ -1446,6 +1450,8 @@ BuiltinFunction MissionFunction(const char *name)
 }
 BuiltinMethod MissionMethod(const char *name)
 {
+    BuiltinMethod vehicle = VehicleMethod(name);
+    if (vehicle) return vehicle;
     if (!strcmp(name, "getorigin")) return (BuiltinMethod)Origin;
     if (!strcmp(name, "getangles")) return (BuiltinMethod)Angles;
     if (!strcmp(name, "setorigin")) return (BuiltinMethod)SetOrigin;
@@ -1771,6 +1777,7 @@ SpMission *MissionPrepare(void)
     levelWorld.bodies[0].health = 100;
     mission.live.world = &levelWorld;
     ActorVMReady(&levelWorld);
+    VehicleReady(&mission.live,lineTrace);
     return &mission.live;
 }
 
@@ -1792,7 +1799,7 @@ void MissionRun(scr_func_t entry)
 
 int MissionPending(void)
 {
-    return FindNextSibling(scrVarPub.timeArrayId) || PendingMotion() || ActorVMPending();
+    return FindNextSibling(scrVarPub.timeArrayId) || PendingMotion() || ActorVMPending() || VehiclePending();
 }
 
 int MissionWaiting(void)
