@@ -527,7 +527,9 @@ static int Think(SpSquad *s, SpSoldier *a)
         Log(s, a, "flinch");
         return 1;
     }
-    SpSoldier *enemy = Acquire(s, a);
+    /* During a scripted ceasefire an automatic chain follower must
+       stay with the squad instead of pursuing a visible opponent. */
+    SpSoldier *enemy = s->scripted && a->pacifist && a->order == ACT_AUTO ? NULL : Acquire(s,a);
     float eye[3], target[3];
     if (enemy) {
         Eye(Pos(s, enemy), enemy->stance, target);
@@ -576,8 +578,17 @@ static int Think(SpSquad *s, SpSoldier *a)
         break;
     }
     case ACT_AUTO:
-        if (!enemy && tick >= a->listenUntil)
-            Release(s, a);
+        if (!enemy && tick >= a->listenUntil) {
+            /* The player's mark can change while a soldier is en route.
+               Resolve one reachable destination and follow normal links. */
+            int chain = CallsChainPoint(s,a);
+            if (a->cover != chain) Release(s,a);
+            if (chain >= 0) {
+                node = chain;
+                radius = a->radius;
+                break;
+            }
+        }
         if (enemy && a->cover < 0 && (tick+a->agent.who.slot)%10 == 0) {
             int best = ActorCover(s, a, target);
             if (best >= 0 && NavClaim(s->nav, best, a->agent)) {

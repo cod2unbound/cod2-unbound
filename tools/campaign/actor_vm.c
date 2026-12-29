@@ -196,7 +196,15 @@ int ActorVMTick(void)
             a->hopRise = a->hopStep = 0;
             a->passive = 1;
         }
-        if (a->order == ACT_AUTO || (e && e->parent.generation)) a->passive = 1;
+        int follows = player && player != a && player->friendlyChain.generation &&
+                      player->agent.team == a->agent.team;
+        if (a->order == ACT_AUTO && !follows) {
+            /* Clearing the preference must release the last reservation
+               even though the actor will skip Think during this tick. */
+            if (a->cover >= 0) ActorOrder(&vm.squad,a,ACT_AUTO,-1,NULL,(SpId){0});
+            a->passive = 1;
+        }
+        if (e && e->parent.generation) a->passive = 1;
     }
     int ok = ActorTick(&vm.squad);
     for (unsigned i = 0; i < vm.squad.count; ++i) {

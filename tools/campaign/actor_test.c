@@ -61,8 +61,16 @@ static uint64_t Run(FILE *log)
     w.bodies[nodes[1].id.slot].target = nodes[3].id;
     w.bodies[nodes[3].id.slot].target = nodes[1].id;
     assert(ActorCover(s, a, NULL) == 3);
+    assert(CallsChainPoint(s,a) == 3 && CallsChainPoint(s,b) < 0);
+    friend[0] = 50;
+    assert(CallsChainPoint(s,a) == 1);
+    friend[0] = 100;
+    nodes[3].disabled = 1;
+    assert(CallsChainPoint(s,a) == 1);
+    nodes[3].disabled = 0;
     assert(ActorCover(s, a, threat) == 2);
     player->friendlyChain.generation++;
+    assert(CallsChainPoint(s,a) < 0);
     assert(ActorCover(s, a, NULL) == 2);
     player->friendlyChain = (SpId){0};
     nodes[3].cover = 0;
@@ -168,6 +176,11 @@ static void CrowdedStart(void)
     NavRelease(&g,h.entities[0].pose.id);
     assert(ActorTick(&squad) && a->next == 1 && h.entities[1].pose.origin[0] == 36);
     assert(nodes[1].owner.slot == 1 && a->cover == 1);
+    assert(ActorOrder(&squad,a,ACT_AUTO,-1,NULL,(SpId){0}));
+    squad.soldiers[1].friendlyChain = nodes[1].id;
+    assert(ActorTick(&squad) && a->cover == 1 && h.entities[1].pose.origin[0] == 42);
+    squad.soldiers[1].friendlyChain = (SpId){0};
+    assert(ActorTick(&squad) && a->cover == -1 && h.entities[1].pose.origin[0] == 42);
     SpEnd(&h);
 }
 

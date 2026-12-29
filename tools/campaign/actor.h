@@ -33,6 +33,7 @@ int ActorDamage(SpSquad *, SpSoldier *, int);
 int ActorVisible(SpSquad *, SpSoldier *, SpSoldier *);
 int ActorSafe(SpSquad *, SpSoldier *, const float *, const float *);
 int ActorCover(SpSquad *, SpSoldier *, const float *);
+int CallsChainPoint(SpSquad *, SpSoldier *);
 int ActorTick(SpSquad *);
 int ActorBenchmark(Nav *, unsigned, FILE *);
 #endif
