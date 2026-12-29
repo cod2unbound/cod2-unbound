@@ -140,17 +140,21 @@ static int Crosses(const NavDanger *d, const float *a, const float *b)
     return x*x+y*y <= r2;
 }
 
-static int Pass(const Nav *g, unsigned from, const NavLink *e, NavAgent a)
+int NavSafeSegment(const Nav *g, const float *from, const float *to, int team)
 {
-    if (e->blocked || e->collision || !NavAllowed(g, e->to, a))
-        return 0;
     for (unsigned k = 0; k < g->dangerCount; ++k) {
         const NavDanger *d = g->dangers+k;
-        if ((a.team & d->teams) && d->expires > g->world->host->state.tick &&
-            Crosses(d, g->nodes[from].pos, g->nodes[e->to].pos))
+        if ((team & d->teams) && d->expires > g->world->host->state.tick &&
+            Crosses(d, from, to))
             return 0;
     }
     return 1;
+}
+
+static int Pass(const Nav *g, unsigned from, const NavLink *e, NavAgent a)
+{
+    return !e->blocked && !e->collision && NavAllowed(g, e->to, a) &&
+           NavSafeSegment(g, g->nodes[from].pos, g->nodes[e->to].pos, a.team);
 }
 
 int NavOpen(const Nav *g, unsigned from, unsigned to, NavAgent a)

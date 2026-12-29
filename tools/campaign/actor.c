@@ -98,12 +98,13 @@ int ActorOrder(SpSquad *s, SpSoldier *a, int order, int node, const float *point
                                    !isfinite(point[2]))) ||
         (order == ACT_NODE && !NavAllowed(s->nav, node, a->agent)))
         return 0;
-    if (order == ACT_COVER) {
+    if (order == ACT_COVER || (order == ACT_NODE && s->nav->nodes[node].cover)) {
         if (!NavClaim(s->nav, node, a->agent))
             return 0;
         a->cover = node;
     } else
         Release(s, a);
+    a->agent.avoid = -1;
     a->order = order;
     a->follow = follow;
     a->goal = order == ACT_NODE || order == ACT_COVER ? node : -1;
@@ -243,7 +244,8 @@ int ActorCover(SpSquad *s, SpSoldier *a, const float *threat)
 static int Clear(SpSquad *s, SpSoldier *a, const float *p)
 {
     float *from = Pos(s, a);
-    if (!s->nav->trace || s->nav->trace(s->nav->context, from, p, a->stance))
+    if (!s->nav->trace || !NavSafeSegment(s->nav, from, p, a->agent.team) ||
+        s->nav->trace(s->nav->context, from, p, a->stance))
         return 0;
     for (unsigned i = 0; i < s->count; i++) {
         SpSoldier *b = s->soldiers+i;
@@ -286,6 +288,21 @@ static int Walk(SpSquad *s, SpSoldier *a, const float *to)
     return 1;
 }
 
+static int Occupied(SpSquad *s, SpSoldier *a, int node)
+{
+    const float *p = s->nav->nodes[node].pos;
+    for (unsigned i = 0; i < s->count; i++) {
+        SpSoldier *b = s->soldiers+i;
+        if (b == a || !Alive(s, b))
+            continue;
+        float *q = Pos(s, b);
+        float dx = p[0]-q[0], dy = p[1]-q[1];
+        if (fabsf(p[2]-q[2]) < 72 && dx*dx+dy*dy < 30*30)
+            return 1;
+    }
+    return 0;
+}
+
 static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
 {
     Nav *g = s->nav;
@@ -302,6 +319,10 @@ static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
         a->goal = goal;
     }
     NavNode *from = g->nodes+a->anchor;
+    if (a->agent.avoid >= 0 && !Occupied(s, a, a->agent.avoid))
+        a->agent.avoid = -1;
+    if (a->next >= 0 && a->next != goal && Occupied(s, a, a->next))
+        a->agent.avoid = a->next;
     if (a->next >= 0 && !NavOpen(g, a->anchor, a->next, a->agent)) {
         Log(s, a, "replan");
         a->next = -1;
@@ -314,6 +335,11 @@ static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
         a->next = NavNext(g, a->anchor, goal, a->agent, NULL);
         if (a->next < 0)
             return "no-route";
+    }
+    if (a->next != goal && Occupied(s, a, a->next)) {
+        a->agent.avoid = a->next;
+        a->next = -1;
+        return "occupied";
     }
     NavNode *dest = g->nodes+a->next;
     a->stance = NavStance(dest->stance & a->agent.stances);
@@ -399,6 +425,14 @@ static int Think(SpSquad *s, SpSoldier *a)
             Release(s, a);
             Log(s, a, "unavailable");
             return 1;
+        }
+        if (s->nav->nodes[node].cover && a->cover != node) {
+            if (!NavClaim(s->nav, node, a->agent)) {
+                Log(s, a, "contested");
+                return 1;
+            }
+            a->cover = node;
+            Log(s, a, "reclaim");
         }
         to = s->nav->nodes[node].pos;
     }

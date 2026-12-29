@@ -57,6 +57,7 @@ int NavForget(Nav *, const char *);
 int NavNearest(const Nav *, const float *, NavAgent);
 int NavNext(Nav *, unsigned, unsigned, NavAgent, double *);
 int NavAllowed(const Nav *, unsigned, NavAgent);
+int NavSafeSegment(const Nav *, const float *, const float *, int);
 int NavOpen(const Nav *, unsigned, unsigned, NavAgent);
 float NavDistance2(const float *, const float *);
 int NavStance(int mask);

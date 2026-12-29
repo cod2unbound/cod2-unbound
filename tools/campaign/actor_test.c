@@ -40,7 +40,7 @@ static uint64_t Run(FILE *log)
     SpSoldier *c = ActorAdd(s, h.entities[3].pose.id, NAV_AXIS, 1);
     assert(a && b && c && player);
     float *pos = h.entities[1].pose.origin, *friend = h.entities[0].pose.origin;
-    friend[0] = 50;
+    friend[0] = 100;
     h.entities[2].pose.origin[0] = 200;
     h.entities[3].pose.origin[0] = 300;
     assert(!ActorVisible(s, a, b) && ActorTick(s) && !a->target.generation);
@@ -66,7 +66,8 @@ static uint64_t Run(FILE *log)
     assert(a->arrived && a->stance == NAV_CROUCH && pos[1] == 60);
     assert(ActorDamage(s, a, 85) && !ActorDamage(s, a, 1));
     assert(!strcmp(h.queue[h.pending-1].name, "death") && !nodes[2].owner.generation);
-    assert(ActorOrder(s, b, ACT_COVER, 2, NULL, (SpId){0}));
+    assert(ActorOrder(s, b, ACT_NODE, 2, NULL, (SpId){0}));
+    assert(!ActorOrder(s, c, ACT_NODE, 2, NULL, (SpId){0}));
     assert(ActorOrder(s, b, ACT_AUTO, -1, NULL, (SpId){0}) && !nodes[2].owner.generation);
 
     SpSoldier *d = ActorAdd(s, h.entities[8].pose.id, NAV_ALLY, 0);
@@ -86,6 +87,29 @@ static uint64_t Run(FILE *log)
     assert(d->arrived && h.entities[8].pose.origin[0] > 70);
     assert(ActorOrder(s, d, ACT_POSITION, -1, nodes[0].pos, (SpId){0}));
     assert(ActorOrder(s, d, ACT_NODE, 3, NULL, (SpId){0}));
+    /* A living teammate stands halfway along the direct route. */
+    friend[0] = 60;
+    d->anchor = d->next = -1;
+    memset(h.entities[8].pose.origin, 0, sizeof(pos[0])*3);
+    int detour = 0;
+    for (unsigned i = 0; i < 50; i++) {
+        assert(ActorTick(s));
+        float *p = h.entities[8].pose.origin;
+        assert(NavDistance2(p, friend) >= 30*30);
+        detour |= p[1] != 0;
+    }
+    assert(detour && h.entities[8].pose.origin[0] > 80);
+    /* Without an intermediate waypoint the local detour must suffice. */
+    links[0] = (NavLink){.to=3, .cost=120};
+    nodes[0].count = 1;
+    d->anchor = d->next = -1;
+    memset(h.entities[8].pose.origin, 0, sizeof(pos[0])*3);
+    assert(ActorOrder(s, d, ACT_NODE, 3, NULL, (SpId){0}));
+    for (unsigned i = 0; i < 50; i++) {
+        assert(ActorTick(s));
+        assert(NavDistance2(h.entities[8].pose.origin, friend) >= 30*30);
+    }
+    assert(d->arrived);
     SpEnd(&h);
     return s->digest;
 }
