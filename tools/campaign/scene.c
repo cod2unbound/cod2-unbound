@@ -1,6 +1,7 @@
 /* One local scene. Only a published frame crosses into presentation. */
 #include "probe.h"
 #include "actor_vm.h"
+#include "vehicle_view.h"
 #include "player.h"
 #include "arms.h"
 #include "rig.h"
@@ -47,6 +48,7 @@ static int Move(SpHost *host)
 {
     SpPlayer *player = host->context;
     int first = player->ps.eventSequence;
+    SpVehicleInput(player->input.forward,player->input.right,player->input.buttons&1,player->input.use,player->input.pitch,player->input.yaw);
     if (!SpArmsInput(player) || !SpPlayerStep(player) || !SpArmsEvents(player, first))
         return 0;
     if (!SpMissionTick(host))
@@ -78,6 +80,7 @@ static void DrawScene(const SpFrame *frame, void *ctx)
     camera.blurRadius = view->mission->display.blur;
     memcpy(camera.vieworg, s->eye, sizeof(camera.vieworg));
     AnglesToAxis(s->viewAngles, camera.viewaxis);
+    SpVehicleCamera(view->mission->world,&camera);
     cls.frametime = SP_TICK_MS;
     cls.realtime = camera.time;
     SND_SetListener(0, camera.vieworg, camera.viewaxis);
@@ -96,6 +99,7 @@ static void DrawScene(const SpFrame *frame, void *ctx)
         fprintf(stderr,"Campaign sound schedule failed at tick %u\n",s->tick);
         view->failed = 1;
     }
+    if (!view->restoring) SpVehicleSounds(view->mission->world,frame,view->check);
     SND_Update();
     if (view->restoring) {
         SpArmsDiscardBursts();
@@ -120,6 +124,7 @@ static void DrawScene(const SpFrame *frame, void *ctx)
         AnglesToAxis(pose->angles, entity.axis);
         R_AddRefEntityToScene(&entity, model, NULL);
     }
+    SpVehicleEffects(view->mission->world,frame);
     SpArmsDraw(&camera);
     extern void CG_AddMarks(void);
     CG_AddMarks();
@@ -469,6 +474,7 @@ int SpScene(int check)
     SpPlayer player;
     View view = {.check = check, .record = check && getenv("COD2_CAMPAIGN_RECORD"),
                  .fixture = check && getenv("COD2_CAMPAIGN_LOADOUT")};
+    if (SpVehicleCheck(check)) view.fixture = 1;
     unsigned end = view.fixture ? 220 : 1450;
     const char *input = check ? getenv("COD2_CAMPAIGN_TRAINING") : NULL;
     if (input && *input) {
@@ -495,6 +501,7 @@ int SpScene(int check)
     Journal journal = {.disabled = briefing || view.fixture};
     if (!journal.disabled && !JournalStart(&journal,map)) return 1;
     SpSetLineTrace(SpLine);
+    SpVehicleGroundProvider(VehicleTerrain);
     SpMission *mission = SpMissionStart(script);
     if (!mission || !mission->world->start.generation)
         return 1;
@@ -575,6 +582,7 @@ int SpScene(int check)
         int reply = 0;
         if (!Input(&player, &mission->display, check, keys, &reply))
             break;
+        SpVehicleControls(&player);
         SpLocalInput saved = {.input = player.input, .selected = mission->inventory.selected,
                               .reply = reply, .committed = journal.committed};
         memset(view.soundTicks,0,sizeof(view.soundTicks));
@@ -610,6 +618,7 @@ int SpScene(int check)
     if (check && !view.resumed && !strcmp(map,"moscow") && !SpArmsCheck(view.fixture)) ok = 0;
     if (!check)
         SDL_SetRelativeMouseMode(SDL_FALSE);
+    if (!SpVehicleProof(world)) ok = 0;
     SpMissionFinish();
     SND_Shutdown();
     re.Shutdown(1);

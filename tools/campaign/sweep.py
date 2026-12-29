@@ -9,6 +9,7 @@ import struct
 import subprocess
 import sys
 import zipfile
+import vehicle_data
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -31,7 +32,7 @@ def catalogue(archives):
         with zipfile.ZipFile(path) as archive:
             for info in archive.infolist():
                 key = info.filename.lower().replace('\\', '/')
-                if MAP.fullmatch(key) or SCRIPT.fullmatch(key) or key == 'radiant/keys.txt' or key.startswith(('xmodel/', 'xmodelparts/', 'weapons/sp/', 'xanim/')):
+                if MAP.fullmatch(key) or SCRIPT.fullmatch(key) or vehicle_data.VEHICLE.fullmatch(key) or key == 'radiant/keys.txt' or key.startswith(('xmodel/', 'xmodelparts/', 'weapons/sp/', 'xanim/')):
                     members[key] = path, info
     return members
 
@@ -186,7 +187,7 @@ def load_scripts(members):
         raw = read_member(members['radiant/keys.txt'], MIB)
         for kind, field in re.findall(rb'(?mi)^\s*(string|float|int|vector)\s+(\w+)', NONCODE.sub(b' ', raw)):
             fields.append(b'field ' + kind.lower() + b' ' + field.lower() + b'\n')
-    return weapon_input(members) + model_tags(members) + b''.join(fields) + script_input(sources)
+    return vehicle_data.definitions(members) + weapon_input(members) + model_tags(members) + b''.join(fields) + script_input(sources)
 
 
 def entity_text(data):

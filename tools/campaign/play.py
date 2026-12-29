@@ -9,6 +9,7 @@ import sys
 import tempfile
 
 import sweep
+import vehicle_window
 
 
 def catalogue(game, stage, loadout=False):
@@ -71,6 +72,7 @@ def main():
     mode.add_argument('--loadout', action='store_true', help='Use a separate grenade test script on the Moscow map')
     mode.add_argument('--training', type=Path, help='Continue the Moscow check with a local input trace')
     mode.add_argument('--resume', metavar='RUN', help='Resume a verified checkpoint from a prior run directory under --output')
+    mode.add_argument('--vehicle', action='store_true', help='Drive the tank in a separate silent test mission')
     args = parser.parse_args()
     if (args.record or args.loadout or args.training) and not (args.check and args.map == 'moscow'):
         parser.error('recording, loadout and training require --check on moscow')
@@ -84,8 +86,8 @@ def main():
                 training, extra_frames = training_input(lines)
         if not sweep.MAP.fullmatch(f'maps/{args.map}.d3dbsp'):
             parser.error('invalid map name')
-        payload = catalogue(game, args.map, args.loadout)
-        if not args.loadout and not args.map.startswith(('slideshow_', 'movie_')):
+        payload = vehicle_window.fixture(game, args) if args.vehicle else catalogue(game, args.map, args.loadout)
+        if not args.loadout and not args.vehicle and not args.map.startswith(('slideshow_', 'movie_')):
             import progress
             payload = progress.stock(game)[4] + payload
         elif args.resume:
@@ -110,6 +112,7 @@ def main():
         if not re.fullmatch(r'campaign-[a-zA-Z0-9_-]+', args.resume) or prior.is_symlink() or not prior.is_dir():
             parser.error('expected a prior campaign run directory under --output')
         env['COD2_CAMPAIGN_RESUME'] = str(prior)
+    vehicle_window.configure(env, args)
     if args.training:
         env['COD2_CAMPAIGN_TRAINING'] = training
     if args.record:

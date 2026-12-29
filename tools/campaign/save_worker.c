@@ -5,6 +5,7 @@
 #include "save_input.h"
 #include "collision.h"
 #include "actor_vm.h"
+#include "vehicle.h"
 #include "save_worker.h"
 #include "progress.h"
 #include <CommonCrypto/CommonDigest.h>
@@ -25,6 +26,7 @@ static int Step(SpHost *host)
     Session *s = host->context;
     SpPlayer *p = &s->player;
     SpInventory *inv = &s->mission->inventory;
+    SpVehicleInput(p->input.forward,p->input.right,p->input.buttons&1,p->input.use,p->input.pitch,p->input.yaw);
     inv->buttons = p->input.buttons;
     inv->use = p->input.use;
     if (inv->frozen) {

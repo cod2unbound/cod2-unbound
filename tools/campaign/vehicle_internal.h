@@ -1,0 +1,83 @@
+#ifndef CAMPAIGN_VEHICLE_INTERNAL_H
+#define CAMPAIGN_VEHICLE_INTERNAL_H
+#include "live.h"
+#include "actor.h"
+
+#define INCHES_PER_MPH 17.6f
+#define STEP_SECONDS (SP_TICK_MS / 1000.f)
+
+typedef struct {
+    char name[64], kind[32], weapon[64];
+    float left, right, up, down, traverse;
+    float maximum, acceleration, turn, scroll, shift;
+    char sound[6][64];
+} VehicleDef;
+
+typedef struct {
+    SpId id, next;
+    float speed, look;
+    int rotate;
+} Waypoint;
+
+typedef struct {
+    SpId id, node, waitNode, junction, detour;
+    float speed, cruise, override, rate, waitSpeed, look, distance;
+    int running, blocked, grounded;
+    unsigned hull, wheels, burnTick;
+    int wreck, tracked, burning, fullHealth, compass, silent;
+    SpId owner;
+    char label[160];
+    const VehicleDef *def;
+} Vehicle;
+
+typedef struct {
+    SpId id, parent;
+    float local[3], angle[3], yaw;
+    int absolute;
+    char tag[128];
+} Rider;
+
+typedef struct {
+    unsigned pending;
+    SpCommand deferred[SP_COMMANDS];
+    struct { int forward, right, attack, use, previous, active; float pitch, yaw; } input;
+    SpMission *mission;
+    SpSquad *squad;
+    struct Gun **guns;
+    const struct GunDef *weapons;
+    unsigned *gunSlots, gunCount, gunDefs;
+    const SpPair *tags;
+    const float (*poses)[4][3];
+    unsigned tagCount, riderCount, *riderSlots;
+    Rider **riders;
+    SpWorld *world;
+    SpLineTrace line;
+    Waypoint **points;
+    Vehicle **bySlot;
+    unsigned *slots;
+    unsigned count, nodes, unresolved;
+    const VehicleDef *defs;
+    unsigned numDefs;
+} Fleet;
+
+int DeferVehicleEvents(Fleet *, unsigned);
+int Drive(Fleet *, Vehicle *);
+int DamageStep(Fleet *, Vehicle *);
+int VehicleHealth(Fleet *, Vehicle *);
+const float *VehicleTag(Fleet *, SpId, const char *);
+void LocalPoint(const SpPose *, const float *, float *);
+int RideInit(Fleet *);
+int Ride(Fleet *, SpId, SpId, const char *, int, int);
+int LeaveRide(Fleet *, SpId, int);
+void RidersStep(Fleet *);
+int VehicleUse(Fleet *, Vehicle *, SpId, int);
+extern const SpField vehicleFields[], riderFields[];
+int FleetInit(Fleet *, SpWorld *, SpLineTrace, const VehicleDef *, unsigned);
+Vehicle *FleetAdd(Fleet *, SpId);
+Waypoint *FleetPoint(Fleet *, SpId);
+Vehicle *FleetFind(Fleet *, SpId);
+int RouteAttach(Fleet *, Vehicle *, SpId);
+int RouteStep(Fleet *, Vehicle *);
+float Approach(float, float, float);
+float TurnToward(float, float, float);
+#endif
