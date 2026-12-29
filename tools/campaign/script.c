@@ -237,6 +237,9 @@ static void ReadSources(void)
             float *v = item->start;
             int extra = sscanf(line,"clip %*s %*d %*d %*d %f %f %f %f",v,v+1,v+2,v+3);
             if (extra > 0 && (extra != 4 || !isfinite(v[0]+v[1]+v[2]+v[3]))) Failure("clip-origin",clips);
+            float *finish = item->finish;
+            if (extra == 4 && sscanf(line,"clip %*s %*d %*d %*d %*f %*f %*f %*f %f %f %f %f",finish,finish+1,finish+2,finish+3) == 4 &&
+                !isfinite(finish[0]+finish[1]+finish[2]+finish[3])) Failure("clip-end",clips);
             continue;
         }
         float fight, distance;

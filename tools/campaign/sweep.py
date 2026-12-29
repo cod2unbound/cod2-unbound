@@ -85,20 +85,22 @@ def bind_pose(data, roots, index):
 
 
 def root_start(member, frames):
-    """First rotation and translation of a version 14 root-motion track."""
-    def first(fmt):
+    """Read both endpoints of a version 14 root-motion track."""
+    def endpoints(fmt):
         count, = struct.unpack('<H', member.read(2))
         if not count:
-            return (0.,) * len(fmt)
+            return [(0.,) * len(fmt)] * 2
         if 1 < count < frames:
             member.read(count * (1 if frames <= 256 else 2))
         size = struct.calcsize('<'+fmt)
-        values = struct.unpack('<'+fmt, member.read(size))
-        member.read((count-1)*size)
-        return values
-    z, = first('h')
-    x, y, height = first('fff')
-    return x, y, height, math.degrees(2*math.asin(max(-1., z/32767)))
+        values = member.read(count*size)
+        return (struct.unpack_from('<'+fmt, values, i) for i in (0, (count-1)*size))
+    rotations = tuple(endpoints('h'))
+    points = endpoints('fff')
+    result = []
+    for (z,), point in zip(rotations, points):
+        result.extend((*point, math.degrees(2*math.asin(max(-1., z/32767)))))
+    return result
 
 
 def model_tags(members):

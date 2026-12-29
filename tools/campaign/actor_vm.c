@@ -137,6 +137,8 @@ void ActorVMReady(SpWorld *w)
         Failure(error, 0);
     if (!vm.collision(&vm.graph) || !ActorInit(&vm.squad, &vm.graph, 1024, 1, NULL))
         Failure("actor-world", 0);
+    vm.squad.scripted = vm.scripted;
+    if (getenv("COD2_CAMPAIGN_TRACE")) vm.squad.log = stderr;
     vm.spawn = SpAlloc(Host(), Host()->capacity*sizeof(Spawner));
     if (!vm.spawn || !ActorAdd(&vm.squad, Host()->entities[0].pose.id, NAV_ALLY, 1))
         Failure("actor-storage", 0);
@@ -179,6 +181,10 @@ int ActorVMTick(void)
         flags[i][0] = a->passive;
         flags[i][1] = a->pacifist;
         a->pacifist = 1;
+        if (MissionAnimating(a->agent.who)) {
+            a->anchor = a->next = -1;
+            a->passive = 1;
+        }
         if (a->order == ACT_AUTO || (e && e->parent.generation)) a->passive = 1;
     }
     int ok = ActorTick(&vm.squad);
@@ -427,6 +433,8 @@ static void Goal(scr_entref_t ref, int order)
     if (order == ACT_POSITION) Scr_GetVector(0, v);
     if (order == ACT_FOLLOW) id = Entity(Scr_GetEntityRef(0))->pose.id;
     int ok = ActorOrder(&vm.squad, a, order, n, order == ACT_POSITION ? v : NULL, id);
+    if (getenv("COD2_CAMPAIGN_TRACE"))
+        fprintf(stderr,"Order %u %u %d %d %.1f %.1f %.1f\n",Host()->state.tick,ref.entnum,order,n,a->position[0],a->position[1],a->position[2]);
     if (order == ACT_COVER) Scr_AddBool(ok);
     else if (!ok) Failure("actor-goal", ref.entnum);
 }

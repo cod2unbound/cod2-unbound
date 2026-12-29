@@ -3,7 +3,8 @@
 #include "host.h"
 typedef struct {
     SpId id;
-    float rate;
+    float rate, finish[4];
+    int scripted;
     const char *body, *head, *hat, *weapon, *weaponTag, *animation, *notify;
     unsigned began, duration, nextNote;
     int loop;

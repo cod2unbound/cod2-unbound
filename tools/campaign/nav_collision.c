@@ -36,6 +36,12 @@ static int Trace(void *context, const float *from, const float *to, int stance)
     int mask = stance ? 0x02810011 : 0x02802001;
     trace_t hit;
     CM_BoxTrace(&hit, from, to, mins, maxs, 0, mask);
+    /* Authored feet can sit a few units inside sloping ground. Recheck
+       with the ordinary step clearance, keeping the full torso and head. */
+    if (stance && Hit(&hit)) {
+        mins[2] = 18;
+        CM_BoxTrace(&hit, from, to, mins, maxs, 0, mask);
+    }
     if (Hit(&hit))
         return 1;
     for (unsigned i = 0; i < list->count; i++) {
