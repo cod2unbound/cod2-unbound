@@ -1,0 +1,14 @@
+/* Only campaign movement translation units use these services. */
+#define BG_AnimUpdatePlayerStateConditions SpBG_AnimUpdatePlayerStateConditions
+#define BG_AnimScriptEvent SpBG_AnimScriptEvent
+#define BG_AnimScriptAnimation SpBG_AnimScriptAnimation
+#define BG_UpdateConditionValue SpBG_UpdateConditionValue
+#define BG_PlayAnim SpBG_PlayAnim
+#define PM_AdjustAimSpreadScale SpPM_AdjustAimSpreadScale
+#define PM_UpdateAimDownSightFlag SpPM_UpdateAimDownSightFlag
+#define PM_UpdateAimDownSightLerp SpPM_UpdateAimDownSightLerp
+#define PM_Weapon SpPM_Weapon
+#define PM_ResetWeaponState SpPM_ResetWeaponState
+#define PM_ExitAimDownSight SpPM_ExitAimDownSight
+#define PM_WeaponAmmoAvailable SpPM_WeaponAmmoAvailable
+#define PM_InteruptWeaponWithProneMove SpPM_InteruptWeaponWithProneMove
