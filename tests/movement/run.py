@@ -79,6 +79,15 @@ else:
     start = players.index('            float start[3], end[3];', players.index('void CG_PlayerTurretPositionAndBlend('))
     end = players.index('\n        }\n    }\n}', start)
     (out / 'gun_observer.h').write_text(players[start:end] + '\n')
+    # Turret clients receive a snapped position, then interpolate between snapshots.
+    conversion = (ROOT / 'src/PC/bgame/bg_misc.c').read_text()
+    start = conversion.index('    s->pos.trBase[0] = ps->origin[0];')
+    end = conversion.index('    s->apos.trType', start)
+    (out / 'gun_snapshot.h').write_text(conversion[start:end])
+    entities = (ROOT / 'src/PC/cgame_mp/cg_ents_mp.c').read_text()
+    start = entities.index('    cent->lerpOrigin[0] = current[0]', entities.index('static void CG_InterpolateEntityPosition('))
+    end = entities.index('    BG_EvaluateTrajectory(&cent->currentState.apos', start)
+    (out / 'gun_interpolate.h').write_text(entities[start:end])
 snappath = 'src/PC/win32/win_shared.c'
 snap = subprocess.check_output(['git', 'show', f'{a.baseline}:{snappath}'], cwd=ROOT, text=True) if a.baseline else (ROOT / snappath).read_text()
 start = snap.index('void Sys_SnapVector(float *v)\n{')

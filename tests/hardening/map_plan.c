@@ -493,24 +493,29 @@ int main(int argc, char **argv)
     alarm(0); /* the others keep their own time while this one waits */
     assert(!pipe(pipes));
     fflush(stdout);
+    /* Keep the same random streams and file counts even in a one-job turn. */
+    const char *budget = getenv("COD2_TEST_JOBS");
+    int maxActive = budget ? atoi(budget) : processes, started = 0;
+    assert(maxActive > 0);
     for (i = 0; i < processes; ++i) {
-        pid_t child = fork();
+        for (; started < processes && started - i < maxActive; ++started) {
+            pid_t child = fork();
 
-        assert(child >= 0);
-        if (!child) {
-            tally_t mine = { 0 };
-            long n, share = files / processes + (i < files % processes);
+            assert(child >= 0);
+            if (!child) {
+                tally_t mine = { 0 };
+                long n, share = files / processes + (started < files % processes);
 
-            dice ^= (uint64_t)(i + 1) * 0x9E3779B97F4A7C15ull;
-            for (n = 0; n < share; ++n) /* the maps given take a second each, so only one file in 40 is of them */
-                OneFile(maps, Roll(40) ? 1 : count, zips, &mine);
-            _exit(write(pipes[1], &mine, sizeof(mine)) == (ssize_t)sizeof(mine) ? 0 : 3);
+                dice ^= (uint64_t)(started + 1) * 0x9E3779B97F4A7C15ull;
+                for (n = 0; n < share; ++n) /* the maps given take a second each, so only one file in 40 is of them */
+                    OneFile(maps, Roll(40) ? 1 : count, zips, &mine);
+                _exit(write(pipes[1], &mine, sizeof(mine)) == (ssize_t)sizeof(mine) ? 0 : 3);
+            }
         }
-    }
-    for (i = 0; i < processes; ++i) {
         int status;
 
-        wait(&status);
+        if (wait(&status) < 0)
+            return 1;
         if (status) {
             printf("a process ended with status 0x%x\n", status);
             failed = 1;
@@ -520,9 +525,9 @@ int main(int argc, char **argv)
         for (k = 0; k < (int)(sizeof(part) / sizeof(long)); ++k)
             ((long *)&all)[k] += ((long *)&part)[k];
     }
-    printf("map_plan: %ld files (%ld unchanged, %ld in an archive, the map found in %ld) from %d maps in %d processes, %.0f s: "
+    printf("map_plan: %ld files (%ld unchanged, %ld in an archive, the map found in %ld) from %d maps in %d processes (up to %d at once), %.0f s: "
            "drawn %ld, damaged %ld, other version %ld, no start %ld, limit %ld, too long %ld\n",
-           all.files, all.same, all.archives, all.found, count, processes, difftime(time(NULL), start), all.ends[PLAN_DONE],
+           all.files, all.same, all.archives, all.found, count, processes, maxActive, difftime(time(NULL), start), all.ends[PLAN_DONE],
            all.ends[PLAN_DAMAGED], all.ends[PLAN_OTHER], all.ends[PLAN_NO_START], all.ends[PLAN_LIMIT], all.ends[PLAN_LATE]);
     return failed || all.files != files;
 }

@@ -135,6 +135,7 @@ A private OpenGL or Metal context, no window; hosted runners have none.
 
 Private inputs that never enter the repository.
 
+- `cod2x/`: `movie_packs.py` ([recording archive comparison](cod2x/movie_packs.md))
 - `collision/`: `maps.py`
 - `fixes13/`: `reference.py`
 - `hud/`: `ownerdraw-reference.py`, `reference.py`

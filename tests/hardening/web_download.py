@@ -39,6 +39,9 @@ import subprocess
 import sys
 import zipfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.worker_limit import workers  # noqa: E402
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from web_fault_server import FaultServer  # noqa: E402
 
@@ -296,6 +299,22 @@ def main():
     out = (args.output or args.build / 'web-download-test').resolve() / label
     out.mkdir(parents=True, exist_ok=True)
 
+    size = 600 * 1024
+    real = archive_bytes(1022, size)
+    other = archive_bytes(1023, size)
+    compressed = archive_bytes(1024, size, text=True)
+    assert len(real) == len(other) == len(compressed)
+    table = cases(len(real))
+    for name in args.case or []:
+        if name not in table:
+            parser.error(f'unknown case: {name}')
+    chosen = [n for n in (args.case or list(table))
+              if codx or not (table[n][4] if len(table[n]) > 4 else {}).get('codx')]
+    if not chosen:
+        parser.error(f'no cases selected for {label}')
+    if args.case and len(chosen) != len(args.case):
+        parser.error(f'case unavailable for {label}: ' + ', '.join(n for n in args.case if n not in chosen))
+
     text = (subprocess.check_output(['git', 'show', f'{args.baseline}:{SOURCE}'], cwd=ROOT, text=True)
             if args.baseline else (ROOT / SOURCE).read_text())
     driver = out / 'driver.o'
@@ -323,14 +342,6 @@ def main():
                        check=True)
         programs[projection] = exe
 
-    size = 600 * 1024
-    real = archive_bytes(1022, size)
-    other = archive_bytes(1023, size)
-    text = archive_bytes(1024, size, text=True)
-    assert len(real) == len(other) == len(text)
-    table = cases(len(real))
-    chosen = [n for n in (args.case or list(table))
-              if codx or not (table[n][4] if len(table[n]) > 4 else {}).get('codx')]
     cert, key = certificate(out)
     victim_bytes = b'a file of the player\'s own, outside the download\n'
     outside = out / 'elsewhere'
@@ -339,7 +350,7 @@ def main():
     others = {}
     for projection in programs:
         for name in chosen:
-            files[f'{projection}-{name}.iwd'] = text if (table[name][4] if len(table[name]) > 4 else {}).get('text') else real
+            files[f'{projection}-{name}.iwd'] = compressed if (table[name][4] if len(table[name]) > 4 else {}).get('text') else real
             others[f'{projection}-{name}.iwd'] = other
 
     results = {}
@@ -400,9 +411,11 @@ def main():
                 result['stderr'] = done.stderr[-3000:]
             return projection, name, result
 
-        with ThreadPoolExecutor(max_workers=8) as pool:
-            for projection, name, result in pool.map(lambda job: run(*job),
-                                                     [(p, n) for p in programs for n in chosen]):
+        # Start the 30-second timeouts first so short cases can fill the other slots.
+        jobs = [(p, n) for p in programs for n in chosen]
+        jobs.sort(key=lambda job: table[job[1]][0] != 'stall')
+        with ThreadPoolExecutor(max_workers=workers(8)) as pool:
+            for projection, name, result in pool.map(lambda job: run(*job), jobs):
                 problems = table[name][3](result)
                 if result['exit']:
                     problems.append(f"exit {result['exit']}: {result.get('stderr', '')[-400:]}")

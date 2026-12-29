@@ -16,6 +16,7 @@ python3 "$root/tools/abi/audit.py" "$database" --output "$output/functions.json"
 python3 "$root/tools/abi/callback_tables.py" "$database" --audit "$output/functions.json" \
     --baseline "$root/tools/abi/callback-baseline.json" --output "$output/callbacks.json"
 python3 "$root/tools/abi/test_bit_conversions.py"
+python3 "$root/tools/abi/test_clang_cache.py"
 python3 "$root/tools/abi/astdump_strict.py" "$database"
 if [ ! -e "$binary" ]; then
     echo "SKIP retail import ABI check: missing private STABS input: $binary"

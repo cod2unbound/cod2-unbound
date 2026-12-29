@@ -171,6 +171,7 @@ jobs:
           python3 tools/abi/test_audit.py
           python3 tools/abi/test_imports.py
           python3 tools/abi/test_bit_conversions.py
+          python3 tools/abi/test_clang_cache.py
       - name: Full CoD2x fixtures
         timeout-minutes: 5
         if: ${{ !cancelled() }}

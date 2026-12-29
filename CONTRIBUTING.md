@@ -98,7 +98,8 @@ Run the launcher capture suite when the change affects the Mac launcher.
 The optional x86 comparison (`tools/ci/compare-x86.sh`) checks the compiled
 Linux i386 differences against the same record. Upstream `410342a` still
 fails to compile in seven files with GCC 14, so the script reports the
-available objects and marks the link check incomplete.
+available objects and marks the link check incomplete. See
+[the i386 check results and remaining requirements](docs/macos-port/i386-checks.md).
 To run it on a Mac, use Docker with `--platform linux/amd64`, an `ubuntu:24.04`
 image with the packages from the `x86-reference` job in
 `.github/workflows/ci.yml`, and `bash tools/ci/compare-x86.sh` inside it; see
