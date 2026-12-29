@@ -2,6 +2,7 @@
 #include "probe.h"
 #include "actor_vm.h"
 #include "vehicle_view.h"
+#include "calls_sound.h"
 #include "player.h"
 #include "arms.h"
 #include "rig.h"
@@ -79,7 +80,11 @@ static void DrawScene(const SpFrame *frame, void *ctx)
     camera.zNear = 4;
     camera.blurRadius = view->mission->display.blur;
     memcpy(camera.vieworg, s->eye, sizeof(camera.vieworg));
-    AnglesToAxis(s->viewAngles, camera.viewaxis);
+    float viewAngles[3];
+    memcpy(viewAngles,s->viewAngles,sizeof(viewAngles));
+    camera.blurRadius = fmaxf(camera.blurRadius,SpShockView(&view->mission->display,s->tick,viewAngles));
+    SpShake(&view->mission->display,s->tick,s->eye,viewAngles);
+    AnglesToAxis(viewAngles, camera.viewaxis);
     SpVehicleCamera(view->mission->world,&camera);
     cls.frametime = SP_TICK_MS;
     cls.realtime = camera.time;
@@ -99,6 +104,7 @@ static void DrawScene(const SpFrame *frame, void *ctx)
         fprintf(stderr,"Campaign sound schedule failed at tick %u\n",s->tick);
         view->failed = 1;
     }
+    if (!view->restoring && !CallsMix(view->mission)) view->failed = 1;
     if (!view->restoring) SpVehicleSounds(view->mission->world,frame,view->check);
     SND_Update();
     if (view->restoring) {
@@ -107,6 +113,8 @@ static void DrawScene(const SpFrame *frame, void *ctx)
     }
     if (view->training && !view->capture && s->tick % 20 && s->tick != 163 && s->tick != 820 &&
         !R_HasPendingScreenshot() && !*view->mission->display.menu && !SpArmsBurstPending(camera.time)) return;
+    if (view->mission->display.sunOverride) re.SetSunLightOverride(view->mission->display.sunColor);
+    else re.ResetSunLightOverride();
     re.BeginFrame();
     re.ClearScene();
     CL_ResetSkeletonCache(0);
@@ -127,6 +135,8 @@ static void DrawScene(const SpFrame *frame, void *ctx)
         R_AddRefEntityToScene(&entity, model, NULL);
     }
     SpVehicleEffects(view->mission->world,frame);
+    extern void CallsDrawTracers(const SpPresentation *,unsigned,const refdef_t *);
+    CallsDrawTracers(&view->mission->display,s->tick,&camera);
     extern void CG_AddMarks(void);
     CG_AddMarks();
     re.RenderScene(&camera);
@@ -271,13 +281,14 @@ static int Training(const char **cursor, unsigned tick, int *capture)
 {
     *capture = 0;
     static char held[17] = ".";
-    static const char keys[] = "wasdxczefqrgh1234ynb";
+    static const char keys[] = "wasdxczefqrgh1234ynbvj";
     static const int codes[] = {
         SDL_SCANCODE_W,SDL_SCANCODE_A,SDL_SCANCODE_S,SDL_SCANCODE_D,
         SDL_SCANCODE_SPACE,SDL_SCANCODE_C,SDL_SCANCODE_Z,SDL_SCANCODE_E,
         -SDL_BUTTON_LEFT,SDL_SCANCODE_Q,SDL_SCANCODE_R,SDL_SCANCODE_G,
         -SDL_BUTTON_RIGHT,SDL_SCANCODE_1,SDL_SCANCODE_2,SDL_SCANCODE_3,
-        SDL_SCANCODE_4,SDL_SCANCODE_Y,SDL_SCANCODE_N,SDL_SCANCODE_B};
+        SDL_SCANCODE_4,SDL_SCANCODE_Y,SDL_SCANCODE_N,SDL_SCANCODE_B,
+        SDL_SCANCODE_V,SDL_SCANCODE_F};
     if (!**cursor) return 1;
     unsigned when;
     int x,y,bytes = 0;
@@ -422,8 +433,9 @@ static int Input(SpPlayer *player, SpPresentation *ui, int check, Uint8 *keys, i
         if (event.type == SDL_MOUSEWHEEL && (!check || event.wheel.windowID == UINT32_MAX))
             SpChooseWeapon(-1);
         if (event.type == SDL_MOUSEMOTION && !*ui->menu && (check ? event.motion.windowID == UINT32_MAX : SDL_GetRelativeMouseMode())) {
-            in->yaw -= event.motion.xrel * .1f;
-            in->pitch = fminf(85, fmaxf(-85, in->pitch + event.motion.yrel * (ui->inverted ? -.1f : .1f)));
+            float scale = .1f*SpShockSensitivity(ui);
+            in->yaw -= event.motion.xrel * scale;
+            in->pitch = fminf(85, fmaxf(-85, in->pitch + event.motion.yrel * (ui->inverted ? -scale : scale)));
         }
         if (!check && event.type == SDL_WINDOWEVENT) {
             if (event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
@@ -447,6 +459,7 @@ static int Input(SpPlayer *player, SpPresentation *ui, int check, Uint8 *keys, i
     in->right = (keys[SDL_SCANCODE_D] - keys[SDL_SCANCODE_A]) * 127;
     in->buttons = (keys[SDL_SCANCODE_SPACE] ? 0x400 : 0) |
                   (keys[SDL_SCANCODE_C] ? 0x200 : 0) | (keys[SDL_SCANCODE_Z] ? 0x100 : 0);
+    in->buttons |= (keys[SDL_SCANCODE_V] ? 0x40 : 0) | (keys[SDL_SCANCODE_F] ? 0x80 : 0);
     in->buttons |= (keys[SDL_SCANCODE_B] ? 4 : 0) | (attack ? 1 : 0) | (aim ? 0x1000 : 0) |
                    (keys[SDL_SCANCODE_R] ? 0x10 : 0) | (keys[SDL_SCANCODE_G] ? 0x10000 : 0) |
                    (keys[SDL_SCANCODE_Q] ? 0x20000 : 0);
@@ -508,6 +521,7 @@ int SpScene(int check)
     Journal journal = {.disabled = briefing || view.fixture};
     if (!journal.disabled && !JournalStart(&journal,map)) return 1;
     SpSetLineTrace(SpLine);
+    SpSetMaskedLine(SpLineMask);
     SpVehicleGroundProvider(VehicleTerrain);
     SpMission *mission = SpMissionStart(script);
     if (!mission || !mission->world->start.generation)

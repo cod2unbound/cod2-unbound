@@ -16,6 +16,9 @@ import shlex
 import subprocess
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.worker_limit import workers  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 HERE = ROOT / 'tests/fuzz'
 
@@ -119,7 +122,7 @@ def build_target(name, spec, database, out, libfuzzer, jobs):
             obj.with_suffix('.log'))
         return obj
 
-    with ThreadPoolExecutor(max_workers=jobs) as pool:
+    with ThreadPoolExecutor(max_workers=workers(jobs)) as pool:
         objects = list(pool.map(compile_engine, sources))
     harness = objdir / 'harness.o'
     run([compiler, *common, *instrument, '-I' + str(HERE), '-Wno-unused-parameter',

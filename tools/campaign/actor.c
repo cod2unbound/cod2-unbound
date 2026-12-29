@@ -80,6 +80,7 @@ SpSoldier *ActorAdd(SpSquad *s, SpId id, int team, int passive)
     *a = (SpSoldier){.agent={id, team, NAV_ANY, -1}, .passive=passive,
                      .stance=NAV_STAND, .cover=-1, .goal=-1, .anchor=-1, .next=-1,
                      .sight2=900*900, .radius=24};
+    body->contents = 0x02000000;
     if (body->health <= 0)
         body->health = 100;
     Log(s, a, "spawn");
@@ -95,13 +96,23 @@ static void Release(SpSquad *s, SpSoldier *a)
 
 int ActorOrder(SpSquad *s, SpSoldier *a, int order, int node, const float *point, SpId follow)
 {
+    /* A script may assign a crouched destination while the actor still
+       has a temporary standing order. Keep the goal without reserving or
+       entering the node until the current stance restriction is lifted. */
+    NavAgent requested = a->agent;
+    if (s->scripted) requested.stances = NAV_ANY;
     if (!Alive(s, a) || order < ACT_AUTO || order > ACT_COVER ||
         (order == ACT_FOLLOW && !SpResolve(Host(s), follow)) ||
         (order == ACT_POSITION && (!point || !isfinite(point[0]) || !isfinite(point[1]) ||
                                    !isfinite(point[2]))) ||
-        (order == ACT_NODE && !NavAllowed(s->nav, node, a->agent)))
+        (order == ACT_NODE && !NavAdmits(s->nav, node, requested)))
         return 0;
-    if (order == ACT_COVER || (order == ACT_NODE && s->nav->nodes[node].cover)) {
+    /* setgoalnode is an order, while usecovernode requests an immediate
+       reservation. Think retries a waiting order after the owner leaves. */
+    if (order == ACT_NODE && !NavAllowed(s->nav,node,a->agent)) {
+        if (!s->scripted) return 0;
+        Release(s,a);
+    } else if (order == ACT_COVER || (order == ACT_NODE && s->nav->nodes[node].cover)) {
         if (!NavClaim(s->nav, node, a->agent))
             return 0;
         a->cover = node;
@@ -280,7 +291,8 @@ static int ClearHull(SpSquad *s, SpSoldier *a, const float *p, int stance)
         return 0;
     for (unsigned i = 0; i < s->count; i++) {
         SpSoldier *b = s->soldiers+i;
-        if (a == b || b->noclip || !Alive(s, b))
+        if (a == b || b->noclip || !Alive(s, b) ||
+            !(s->nav->world->bodies[b->agent.who.slot].contents & 0x02000000))
             continue;
         float *q = Pos(s, b);
         float x = p[0]-q[0], y = p[1]-q[1];
@@ -329,7 +341,8 @@ static int Occupied(SpSquad *s, SpSoldier *a, int node)
     const float *p = s->nav->nodes[node].pos;
     for (unsigned i = 0; i < s->count; i++) {
         SpSoldier *b = s->soldiers+i;
-        if (b == a || b->noclip || !Alive(s, b))
+        if (b == a || b->noclip || !Alive(s, b) ||
+            !(s->nav->world->bodies[b->agent.who.slot].contents & 0x02000000))
             continue;
         float *q = Pos(s, b);
         float dx = p[0]-q[0], dy = p[1]-q[1];
@@ -531,7 +544,9 @@ static int Think(SpSquad *s, SpSoldier *a)
         Log(s, a, "flinch");
         return 1;
     }
-    SpSoldier *enemy = Acquire(s, a);
+    /* During a scripted ceasefire an automatic chain follower must
+       stay with the squad instead of pursuing a visible opponent. */
+    SpSoldier *enemy = s->scripted && a->pacifist && a->order == ACT_AUTO ? NULL : Acquire(s,a);
     float eye[3], target[3];
     if (enemy) {
         Eye(Pos(s, enemy), enemy->stance, target);
@@ -584,8 +599,17 @@ static int Think(SpSquad *s, SpSoldier *a)
         break;
     }
     case ACT_AUTO:
-        if (!enemy && tick >= a->listenUntil)
-            Release(s, a);
+        if (!enemy && tick >= a->listenUntil) {
+            /* The player's mark can change while a soldier is en route.
+               Resolve one reachable destination and follow normal links. */
+            int chain = CallsChainPoint(s,a);
+            if (a->cover != chain) Release(s,a);
+            if (chain >= 0) {
+                node = chain;
+                radius = a->radius;
+                break;
+            }
+        }
         if (enemy && a->cover < 0 && (tick+a->agent.who.slot)%10 == 0) {
             int best = ActorCover(s, a, target);
             if (best >= 0 && NavClaim(s->nav, best, a->agent)) {

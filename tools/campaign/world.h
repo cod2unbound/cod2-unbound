@@ -9,12 +9,14 @@ typedef struct {
     unsigned start, duration;
     float accelerate, decelerate, gravity;
 } SpMotion;
+/* The high bits of the saved local control mask have no usercmd binding. */
+enum { SP_BLOCK_STAND = 1u<<29, SP_CAMERA_CUT = 1u<<30 };
 enum SpTrigger { SP_NONE, SP_TOUCH, SP_ONCE, SP_USE, SP_DAMAGE, SP_LOOK };
 typedef struct {
     SpId id, target, nextTarget;
     SpMotion move, turn;
     unsigned brush;
-    int solid, trigger, inside, fired, health, dead, damageable;
+    int contents, solid, trigger, inside, fired, health, dead, damageable;
     float radius, height;
     /* A walkable passenger deck, in vehicle-local coordinates. */
     float deckMin[2], deckMax[2], deckZ;
@@ -28,6 +30,7 @@ typedef struct {
     unsigned starts, targets, triggers, brushes;
     unsigned blockedButtons;
     int (*look)(const SpBody *, const SpPose *, const SpClock *);
+    int healthShield;
     int using, playerStance; /* PM_GetEffectiveStance after collision */
 } SpWorld;
 extern const SpField spBodyFields[], spWorldFields[];

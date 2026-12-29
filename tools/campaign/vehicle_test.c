@@ -74,7 +74,8 @@ static void Seats(void)
     const char map[] =
         "{\"classname\" \"script_vehicle\" \"model\" \"test\" \"script_noteworthy\" \"startinside\"}"
         "{\"classname\" \"actor_ally_demo\"}"
-        "{\"classname\" \"actor_ally_demo\"}";
+        "{\"classname\" \"actor_ally_demo\"}"
+        "{\"classname\" \"script_origin\"}";
     assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
     assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,Trace,NULL,0));
     const SpPair tags[] = {{"test","tag_player"},{"test","tag_guy1"},{"test","tag_detach"}};
@@ -87,6 +88,9 @@ static void Seats(void)
     Vehicle *v = FleetFind(&f,w.vehicle);
     assert(v && VehicleUse(&f,v,player,1));
     assert(Ride(&f,one,v->id,"tag_guy1",1,0) && !Ride(&f,two,v->id,"tag_guy1",1,0));
+    SpId anchor = h.entities[4].pose.id;
+    assert(Ride(&f,anchor,v->id,"tag_guy1",0,0));
+    assert(!Ride(&f,two,v->id,"tag_guy1",1,0));
     h.entities[1].pose.origin[0] = 100;
     h.entities[1].pose.angles[1] = 90;
     h.entities[0].pose.angles[0] = 85;

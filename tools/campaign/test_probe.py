@@ -98,17 +98,207 @@ class ScriptTests(unittest.TestCase):
         self.assertIn('method act', row['requests'])
         self.assertIn('animation-tree', row['requests'])
 
+    def test_mantle_track(self):
+        import calls_walk
+        import struct
+        raw = struct.pack('<HHHBhHHBB6f', 14, 3, 0, 2, 30, 0, 2, 0, 2, 0, 0, 0, 16, 0, 24)
+        rate, points = calls_walk.climb_track(raw)
+        self.assertEqual((rate, points[1]), (30, (8, 0, 12)))
+        with self.assertRaises(ValueError):
+            calls_walk.climb_track(raw[:14]+b'\0'+raw[15:])
+
+    def test_trajectory_input(self):
+        import calls_walk
+        with tempfile.TemporaryDirectory(dir=BUILD) as folder:
+            archive = Path(folder)/'iw_00.iwd'
+            with zipfile.ZipFile(archive, 'w') as package:
+                package.writestr('weapons/sp/smoke', rb'WEAPONFILE\projectileSpeed\890\fuseTime\2.5'
+                                 rb'\parallelWoodBounce\0.5\perpendicularAsphaltBounce\0.2\projExplosionEffect\puff')
+            result = calls_walk.flight_input(sweep.catalogue([archive])).split()
+        self.assertEqual(result[:5], [b'1',b'smoke',b'890',b'2.5',b'1'])
+        self.assertEqual((len(result), result[5+21], result[-1]), (51, b'0.5', b'0.2'))
+
+    def test_walk_result(self):
+        import calls_walk
+        result = calls_walk.report(['walk-goal 3 2 TASK', 'walk-trigger 5 1',
+                                    'blocked 12 function later',
+                                    'walk-end 14 at-marker 60 1 4 5 1 2 3 9 10'])
+        self.assertEqual(result['contacts'], 1)
+        self.assertEqual(result['reason'], 'at-marker')
+        self.assertEqual(result['objective'], 'TASK')
+        self.assertEqual(result['stop_count'], 1)
+        self.assertEqual(calls_walk.report([])['reason'], 'worker-error')
+        late = calls_walk.report(['walk-post 1 4']+['blocked 5 method one']*12+
+                                 ['tick 1025','failed runtime - 0'])
+        self.assertEqual((late['tick'], late['defensive_node']), (1025, 4))
+        self.assertEqual(late['stops'][-1], 'failed runtime - 0')
+        done = calls_walk.report(['walk-goal 3 2 TASK', 'objective-state 4 1 done',
+                                  'objective-state 5 2 done','walk-end 5 approach 60 1 4 5 1 2 3 9 10'])
+        self.assertEqual((done['done_tick'], done['reason']), (5, 'completed'))
+        hit = calls_walk.report(['walk-clearance 95 0 1 1 0 2',
+                                 'walk-end 100 obstructed 20 1 0 120 0 5 7 -1 -1'])
+        self.assertEqual(hit['stalled_ticks'], 95)
+        self.assertEqual(hit['ahead'], dict(stand='world', crouch='world', prone='open', raised='entity'))
+
+    def test_binding_labels(self):
+        row = self.probe(b"""
+        main() {
+            a = getkeybinding("+forward");
+            if (a["key1"] != &"W" || a["key2"] != &"KEY_UNBOUND" || a["count"] != 1) wrong_key();
+            b = getkeybinding("+unused");
+            if (b["key1"] != &"KEY_UNBOUND" || b["key2"] != &"KEY_UNBOUND" || b["count"]) wrong_empty();
+            complete();
+        }
+        """)
+        self.assertEqual(row['result'], 'stopped function complete')
+
+    def test_sight(self):
+        data = b'sight test 0 100\n' + b'15 .5\n'*17
+        body = b"""
+        main() {
+            smoke = loadfx("test");
+            playfx(smoke,(50,0,0));
+            playfx(smoke,(100,0,0));
+            if (getfxvisibility((0,0,0),(200,0,0)) != .25) bad_opacity();
+            if (getfxvisibility((0,0,0),(60,0,0)) != 1) bad_short_trace();
+            if (getfxvisibility((0,30,0),(200,30,0)) != 1) bad_miss();
+            wait .1;
+            if (getfxvisibility((0,0,0),(200,0,0)) != 1) bad_expiry();
+        }
+        """
+        row = sweep.run_script(BUILD/'campaign_script','demo',data+sweep.script_input({'maps/demo.gsc':body}))
+        self.assertEqual(row['result'],'returned')
+
+    def test_aim_layers_keep_the_flagged_clock(self):
+        body = b"""
+        #using_animtree("fixture");
+        main() {
+            e = spawn("script_model",(0,0,0));
+            e setmodel("xmodel/test");
+            e setanim(%combat_up, .1);
+            e setanim(%combat_straight, .5);
+            e setanim(%combat_down, .4);
+            e setanimknobrestart(%combat_directions, 1, 0, 1);
+            e setflaggedanimknobrestart("aim", %test_up, 1, 0, 1);
+            e setanimknobrestart(%test_straight, 1, 0, 1);
+            e setanimknobrestart(%test_down, 1, 0, 1);
+            e waittillmatch("aim", "end");
+            complete();
+        }
+        """
+        clips = b"".join(b"clip test_"+d+b" 4 20 0\n" for d in (b"up",b"straight",b"down"))
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', clips+sweep.script_input({'maps/demo.gsc': body}))
+        self.assertEqual(row['result'], 'stopped function complete')
+
+    def test_two_hands(self):
+        row = self.probe(b"""
+        main() {
+            e = spawn("script_model",(0,0,0));
+            e attach("rifle", "tag_weapon_left");
+            e attach("smoke", "tag_weapon_right");
+            if (e getattachsize() != 2 || e getattachmodelname(1) != "smoke") bad_model();
+            e detach("smoke", "tag_weapon_right");
+            if (e getattachsize() != 1 || e getattachtagname(0) != "tag_weapon_left") bad_hand();
+            e detachall();
+            if (e getattachsize()) bad_clear();
+            complete();
+        }
+        """)
+        self.assertEqual(row['result'], 'stopped function complete')
+
+    def test_camera_track_holds_last_pose(self):
+        import calls_data
+        import io
+        tracks = []
+        rig = (b'\0\0tag_origin\0tag_view_cam\0tag_guy_feet\0'+bytes(4)
+               +struct.pack('<HH6f', 0, 2, 1, 2, 3, 5, 6, 7)+bytes(4)+b'\0')
+        calls_data.animation_notes(io.BytesIO(rig), 3, 2, tracks)
+        self.assertEqual(len(tracks), 1)
+        body = b"""
+        #using_animtree("fixture");
+        main() {
+            cam = spawn("script_model",(10,0,0));
+            cam setmodel("xmodel/camera");
+            cam setflaggedanimknobrestart("flip", %turn);
+            if (cam gettagorigin("tag_guy_feet") != (11,2,3)) bad_first();
+            cam waittillmatch("flip","end");
+            wait .10;
+            if (cam gettagorigin("tag_guy_feet") != (15,6,7)) bad_last();
+            complete();
+        }
+        """
+        data = (b"clip turn 1 20 0\n"+tracks[0]+
+                b"tag xmodel/camera tag_view_cam 1 0 0 0 1 0 0 0 1 0 0 60\n"
+                b"tag xmodel/camera tag_guy_feet 1 0 0 0 1 0 0 0 1 0 0 0\n")
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', data+sweep.script_input({'maps/demo.gsc': body}))
+        self.assertEqual(row['result'], 'stopped function complete')
+
+    def test_animation_callback(self):
+        body = b"""
+        main() {
+            e = spawn("script_model",(0,0,0));
+            e animcustom(::move);
+            e waittill("moved");
+            if (e.origin != (4,5,6) || gettime() != 50) bad_move();
+            complete();
+        }
+        move() {
+            wait .05;
+            self.origin = (4,5,6);
+            self notify("moved");
+        }
+        """
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', sweep.script_input({'maps/demo.gsc': body}))
+        self.assertEqual(row['result'], 'stopped function complete')
+
+    def test_note_library(self):
+        import io
+        import calls_data
+        events = b'\1dialog\0\2\0'
+        data = b'\0\1joint\0\1\0\0\0\0\0' + events
+        self.assertEqual(calls_data.animation_notes(io.BytesIO(data), 1, 5), events)
+        for end in range(len(data)):
+            with self.assertRaises(ValueError):
+                calls_data.animation_notes(io.BytesIO(data[:end]), 1, 5)
+        body = b"""
+        #using_animtree("fixture");
+        main() {
+            if (!animhasnotetrack(%wave, "dialog") || animhasnotetrack("wave", "other")) bad_notes();
+            e = spawn("script_model",(0,0,0));
+            e setmodel("xmodel/test");
+            e setanimrestart(%wave);
+            wait .05;
+            e animscripted("motion", (0,0,0), (0,0,0), %wave);
+            e waittillmatch("motion", "dialog");
+            if (gettime() != 150) bad_time();
+            e setflaggedanimknoballrestart("reload", %wave, %root, 1, .2, 2);
+            e waittillmatch("reload", "dialog");
+            if (gettime() != 200) bad_rate();
+            complete();
+        }
+        """
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', b'clip wave 4 20 0\nnotes 10\n' +
+                               events + sweep.script_input({'maps/demo.gsc': body}))
+        self.assertEqual(row['result'], 'stopped function complete')
+
     def test_animation_timing_and_attachment(self):
         script = b"""
         #using_animtree("fixture");
         main() {
             e = spawn("script_model", (10,0,0));
             e setmodel("xmodel/test");
+            old = e setcontents(1);
+            if (old || e setcontents(old) != 1) wrong_contents();
             part = getpartname("xmodel/test", 0);
             if (part != "tag_seat") wrong_part();
             p = e gettagorigin(part);
             if (p != (12,3,4)) bad_tag();
+            e attach("xmodel/sidearm","tag_weapon_right");
+            if (e gettagorigin("tag_flash") != (12,9,4)) bad_muzzle();
+            e detach("xmodel/sidearm");
             if (getanimlength(%wave) != .25) bad_length();
+            d = getcycleoriginoffset((0,90,0),%wave);
+            if (distance(d,(-2,1,3)) > .001) bad_cycle();
             e animscripted("done", p, (0,0,0), %wave);
             e setanim(%scripted_look_straight, 1, 0);
             e setflaggedanimknobrestart("face_done_test", %talk, 1, 0, 1);
@@ -123,6 +313,8 @@ class ScriptTests(unittest.TestCase):
         }"""
         payload = (b'clip talk 2 20 0 0 0 0 0 0 0 0 0\n'
                    b'clip wave 5 20 0 0 0 0 0 1 2 3 0\n'
+                   b'tag xmodel/test tag_weapon_right 0 1 0 -1 0 0 0 0 1 2 3 4\n'
+                   b'tag xmodel/sidearm tag_flash 1 0 0 0 1 0 0 0 1 6 0 0\n'
                    b'tag xmodel/test tag_seat 1 0 0 0 1 0 0 0 1 2 3 4\n'
                    + sweep.script_input({'maps/demo.gsc': script}))
         row = sweep.run_script(BUILD/'campaign_script', 'demo', payload)
@@ -157,6 +349,37 @@ class ScriptTests(unittest.TestCase):
         row = self.probe(b'main() { x = 1; }')
         self.assertEqual(row['result'], 'returned')
         self.assertIsNone(row['first_wait'])
+
+    def test_sound_bank_and_completion(self):
+        bank = (b'bank all_sp\nalias common 2\nbank !demo !outside\nalias omitted 1\n'
+                b'bank other demo\nalias local 3\nbank other\nalias wrong 1\n')
+        body = b"""
+            main() {
+                if (!soundexists("LOCAL") || !soundexists("common") ||
+                    soundexists("omitted") || soundexists("wrong")) wrong_bank();
+                level.player playsound("local", "finish");
+                level.player waittill("finish");
+                if (gettime() != 150) bad_duration();
+                done();
+            }"""
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', bank+sweep.script_input({'maps/demo.gsc': body}), ticks=10)
+        self.assertEqual(row['result'], 'stopped function done')
+
+    def test_long_sweep_checks_late_children_and_idle_ticks(self):
+        def run(body):
+            payload = sweep.script_input({'maps/demo.gsc': body})
+            return sweep.run_script(BUILD/'campaign_script', 'demo', payload, ticks=600)
+        idle = run(b'main() { level waittill("outside"); }')
+        self.assertEqual(idle['tick'], 600)
+        self.assertTrue(sweep.live_through(idle, 600))
+        self.assertFalse(sweep.live_through(idle, 601))
+        late = run(b'main() { wait 30; absent(); }')
+        self.assertEqual(late['result'], 'stopped function absent')
+        self.assertFalse(sweep.live_through(late, 600))
+        child = run(b'main() { thread later(); wait 31; } later() { wait 6; thread fork(); } fork() { missing(); }')
+        self.assertEqual(child['blocked'], ['120 function missing'])
+        self.assertEqual(child['tick'], 600)
+        self.assertFalse(sweep.live_through(child, 600))
 
     def test_notify_payload_and_endon(self):
         row = self.probe(b'''
@@ -313,18 +536,51 @@ class ScriptTests(unittest.TestCase):
                 b'classname\0worldspawn\0\0'
                 b'classname\0actor_axis_test\0weapon\0dummy\0targetname\0guard\0\0')
         setup = f'entities {len(blob)}\n'.encode() + blob
-        setup += b'weapon dummy 2 4 4 4\ngun dummy xmodel/prop_test\nprojectile dummy xmodel/flying_test\n'
+        setup += b'tag xmodel/guard tag_weapon_right 1 0 0 0 1 0 0 0 1 0 0 40\n'
+        setup += b'tag xmodel/prop_test tag_flash 1 0 0 0 1 0 0 0 1 12 0 0\n'
+        setup += b'shock nearby generic .1 .1 .75 .05 .1 0 .25 2.5 1 .5 1 .5 .1\n'
+        setup += b'rumble test 100 200 0\n2\n0 1\n1 0\n2\n0 0\n1 0\n'
+        setup += b'weapon dummy 2 4 4 4\ngun dummy xmodel/prop_test\nprojectile dummy xmodel/flying_test\nshot dummy test_voice\nballistics dummy 90 40 400 800 0\n'
         payload = sweep.script_input({'maps/demo.gsc': b"""
             main() {
                 e = getent("lift", "targetname");
                 thread check_world_damage();
+                earthquake(.5, .5, (0,0,0), 200);
+                earthquake(.1, .5, (0,0,0), 200);
+                objective_add(1,"active",&"FIRST");
+                objective_add(2,"active",&"SECOND");
+                objective_additionalcurrent(1);
+                objective_current(2);
+                objective_additionalcurrent(2);
+                objective_ring(2);
+                objective_additionalposition(2,0,(1,2,3));
+                objective_additionalposition(2,1,(4,5,6));
+                objective_additionalposition(2,0,(0,0,0));
+                objective_string_nomessage(2,&"LEFT",7);
+                e playlooprumble("test");
+                level.player playrumble("test");
+                level.player stoprumble("test");
+                bullettracer((0,0,20),(300,0,20));
+                level.player viewkick(127,level.player.origin);
+                level.player shellshock("nearby",.25);
+                setsunlight(1,2,3.7);
                 musicplay("test_score");
                 level.player playsoundasmaster("test_voice", "spoken", true);
+                guard = getent("guard","targetname");
+                guard setmodel("xmodel/guard");
+                guard attach("xmodel/prop_test","tag_weapon_right");
+                guard shoot(1,(500,0,40));
+                level.player allowleanleft(false);
+                level.player allowleanright(true);
+                level.player dontinterpolate();
+                level.player allowstand(false);
                 level.player allowprone(false);
                 level.player allowcrouch(false);
                 if (!soundexists("test_voice") || soundexists("no_voice")) wrong_alias();
                 level.player setreverb("snd_enveffectsprio_level", "stonecorridor", 1, .25, .75);
                 level.player deactivatereverb("snd_enveffectsprio_shellshock", .1);
+                e setsoundblend("rain_null","rain",.25);
+                e setsoundblend("rain_null","rain",.75);
                 e enableaimassist();
                 e setcandamage(true);
                 e moveto((40,0,0), .15);
@@ -352,6 +608,8 @@ class ScriptTests(unittest.TestCase):
                 choices[1] = g;
                 if (getclosestent((22,0,0),choices) != g) wrong_nearest();
                 if (physicstrace((10,0,80),(30,8,0)) != (15,2,60)) wrong_ground();
+                if (sighttracepassed((0,0,80),(0,0,0),false,level.player)) bad_sight();
+                if (!bullettracepassed((0,0,80),(0,0,0),false,level.player)) bad_bullet();
                 hit = bullettrace((0,0,80),(0,0,0),false,level.player);
                 if (hit["position"] != (0,0,60) || hit["normal"] != (0,0,1) || hit["entity"] != e) wrong_trace();
                 e rotatevelocity((0,100,0), .05);
@@ -363,6 +621,8 @@ class ScriptTests(unittest.TestCase):
                 if (isdefined(refill)) stale_pickup();
                 if (e.angles != (0,5,0)) wrong_rotation();
                 if (gettime() != 300) early();
+                e stoprumble("test");
+                resetsunlight();
                 level.player allowprone(true);
                 musicstop(.75);
                 if (!isdefined(level.damaged)) missed_world_damage();
@@ -370,6 +630,13 @@ class ScriptTests(unittest.TestCase):
                 if (!a.dropweapon) missing_flag();
                 a.dropweapon = false;
                 if (a.dropweapon) wrong_flag();
+                a.grenadeweapon = "dummy";
+                a.grenadeammo = 1;
+                if (isdefined(a checkgrenadethrowpos((0,0,80), "min time", (5000,0,80)))) too_far();
+                v = a checkgrenadethrowpos((0,0,80), "min energy", (300,0,80));
+                if (!isdefined(v)) missed_arc();
+                a throwgrenade();
+                if (a.grenadeammo != 0) missed_release();
                 pickup = a dropweapon(a.weapon, "right", 95);
                 if (pickup.classname != "weapon_dummy" || pickup.model != "xmodel/prop_test") wrong_drop();
                 reached();

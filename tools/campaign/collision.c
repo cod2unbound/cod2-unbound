@@ -107,10 +107,15 @@ SpId SpTrace(SpWorld *w, trace_t *hit, const float *from, const float *to,
 
 SpRayHit SpLine(SpWorld *w, const float *from, const float *to, SpId ignore)
 {
+    return SpLineMask(w,from,to,ignore,0x2806831);
+}
+
+SpRayHit SpLineMask(SpWorld *w, const float *from, const float *to, SpId ignore, int mask)
+{
     trace_t hit = {0};
     const vec3_t point = {0};
     SpRayHit ray = {0};
-    ray.surface = Trace(w,&hit,from,to,point,point,0x2806831,ignore);
+    ray.surface = Trace(w,&hit,from,to,point,point,mask,ignore);
     ray.fraction = hit.startsolid ? 0 : hit.fraction;
     memcpy(ray.normal,hit.normal,sizeof(ray.normal));
     return ray;

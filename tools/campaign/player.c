@@ -75,6 +75,19 @@ int SpPlayerStep(SpPlayer *p)
     SpHost *h = p->scene->host;
     SpPose *pose = &h->entities[0].pose;
     playerState_t *ps = &p->ps;
+    unsigned blocked = p->scene->blockedButtons;
+    if (blocked & SP_CAMERA_CUT) {
+        /* A cut can change the support and viewing transform even when
+           the old and new world origins happen to coincide. */
+        p->scene->blockedButtons &= ~SP_CAMERA_CUT;
+        p->support = (SpId){0};
+        ps->viewHeightLerpTime = 0;
+        ps->viewHeightLerpPosAdj = ps->leanf = 0;
+        ps->viewHeightCurrent = ps->viewHeightTarget;
+        memset(ps->delta_angles, 0, sizeof(ps->delta_angles));
+        p->input.pitch = pose->angles[0];
+        p->input.yaw = pose->angles[1];
+    }
     /* A script may teleport the player or turn the camera after Pmove. */
     if (memcmp(ps->origin, pose->origin, sizeof(ps->origin))) {
         memcpy(ps->origin, pose->origin, sizeof(ps->origin));
@@ -104,7 +117,12 @@ int SpPlayerStep(SpPlayer *p)
     pm.cmd.rightmove = seat ? 0 : p->input.right;
     pm.cmd.weapon = p->input.weapon;
     pm.cmd.offHandIndex = p->input.offhand;
-    pm.cmd.buttons = seat ? 0 : p->input.buttons & ~p->scene->blockedButtons;
+    pm.cmd.buttons = seat ? 0 : p->input.buttons & ~blocked;
+    if (!seat && (blocked & SP_BLOCK_STAND)) {
+        pm.cmd.buttons &= ~0x400;
+        if (!(pm.cmd.buttons & 0x300))
+            pm.cmd.buttons |= !(blocked & 0x200) ? 0x200 : !(blocked & 0x100) ? 0x100 : 0;
+    }
     pm.cmd.angles[0] = (int)(p->input.pitch * (65536.f / 360)) & 65535;
     pm.cmd.angles[1] = (int)(fmodf(p->input.yaw, 360) * (65536.f / 360)) & 65535;
     memcpy(pm.mins, ps->mins, sizeof(pm.mins));

@@ -25,8 +25,6 @@ extern void Scr_SetThreadWaitTime(unsigned, unsigned), Scr_SetThreadNotifyName(u
 extern scrVarPub_t scrVarPub;
 
 typedef struct { const char *key, *value; int saved; } Setting;
-typedef struct { const char *kind, *name; } Asset;
-typedef struct { int resource; unsigned tick; SpId owner; const char *tag; float vectors[3][3]; } SpEffect;
 typedef SpPair Pair;
 typedef SpRecord Record;
 static SpWorld levelWorld;
@@ -53,8 +51,14 @@ const SpField spCastFields[] = {
     SP_FIELD(SpCastMember, body, "string"), SP_FIELD(SpCastMember, head, "string"),
     SP_FIELD(SpCastMember, hat, "string"), SP_FIELD(SpCastMember, weapon, "string"),
     SP_FIELD(SpCastMember, weaponTag, "string"),
+    SP_FIELD(SpCastMember, prop, "string"), SP_FIELD(SpCastMember, propTag, "string"),
+    SP_FIELD(SpCastMember, headTag, "string"), SP_FIELD(SpCastMember, hatTag, "string"),
     SP_FIELD(SpCastMember, finish, "f32[4]"), SP_FIELD(SpCastMember, scripted, "bool"),
     SP_FIELD(SpCastMember, lookWeight, "f32"), SP_FIELD(SpCastMember, painWeight, "f32"),
+    SP_FIELD(SpCastMember, directions, "f32[4]"),
+    SP_FIELD(SpCastMember, grenade, "weapon-id"),
+    SP_FIELD(SpCastMember, release, "vec3"), SP_FIELD(SpCastMember, velocity, "vec3"),
+    SP_FIELD(SpCastMember, straight, "string"), SP_FIELD(SpCastMember, down, "string"),
     SP_FIELD(SpCastMember, motion.animation, "string"),
     SP_FIELD(SpCastMember, motion.notify, "string"),
     SP_FIELD(SpCastMember, motion.began, "u32"),
@@ -555,16 +559,6 @@ static void MusicStop(void)
     ui->musicFadeMs = (unsigned)(seconds*1000 + .5f);
     ++ui->musicSerial;
 }
-static void AllowButton(scr_entref_t ref, unsigned button)
-{
-    if (ref.classnum || ref.entnum) Failure("player-control",ref.entnum);
-    if (Scr_GetInt(0)) levelWorld.blockedButtons &= ~button;
-    else levelWorld.blockedButtons |= button;
-}
-static void AllowProne(scr_entref_t ref) { AllowButton(ref,0x100); }
-static void AllowCrouch(scr_entref_t ref) { AllowButton(ref,0x200); }
-static void AllowJump(scr_entref_t ref) { AllowButton(ref,0x400); }
-
 static void Ambient(void) { mission.ambient = Copy(Scr_GetString(0)); }
 static void Cull(void) { mission.live.cullDistance = Scr_GetFloat(0); }
 static void Difficulty(void) { Scr_AddString(mission.difficulty); }
@@ -790,26 +784,26 @@ static void PartName(void)
     Scr_AddString(tags[i].value);
 }
 
+const vec3_t *MissionFindTag(const char *model, const char *tag)
+{
+    for (unsigned i = 0; model && tag && i < tagCount; ++i)
+        if (!strcasecmp(tags[i].key,model) && !strcasecmp(tags[i].value,tag)) return tagPose[i];
+    return NULL;
+}
 static void TagPose(scr_entref_t ref, int angles)
 {
     SpEntity *e = Entity(ref.classnum,ref.entnum);
     const char *model = Read(ref.entnum,"model"), *tag = Scr_GetString(0);
     SpCastMember *a = mission.live.actors[ref.entnum];
-    vec3_t base[4], result[4], orientation;
-    AnglesToAxis(e->pose.angles,base);
-    memcpy(base[3],e->pose.origin,sizeof(vec3_t));
-    int part = FindPart(model,tag,0);
-    if (part < 0 && a && a->id.generation == e->pose.id.generation && a->head) {
-        int root = FindPart(a->head,NULL,0);
-        int joint = root >= 0 ? FindPart(a->body,tags[root].value,0) : -1;
-        if (joint >= 0) {
-            part = FindPart(a->head,tag,0);
-            MatrixMultiply43(tagPose[joint],base,result);
-            memcpy(base,result,sizeof(base));
-        }
+    vec3_t result[4], orientation;
+    if (!CallsTag(e,a,model,tag,result)) {
+        int root = a && a->id.generation == e->pose.id.generation ? FindPart(a->head,NULL,0) : -1;
+        int part = root >= 0 ? FindPart(a->head,tag,0) : -1;
+        vec3_t joint[4];
+        if (part < 0 || !CallsTag(e,a,a->body,tags[root].value,joint))
+            Stop("method missing-model-tag");
+        MatrixMultiply43(tagPose[part],joint,result);
     }
-    if (part < 0) Stop("method missing-model-tag");
-    MatrixMultiply43(tagPose[part],base,result);
     if (angles) AxisToAngles(result,orientation);
     Scr_AddVector(angles ? orientation : result[3]);
 }
@@ -983,6 +977,8 @@ void MissionGun(const char *name, const char *model)
     gunModels[index] = Copy(model);
 }
 
+static SpLineTrace lineTrace;
+int MissionShotIndex(const char *name) { return SpWeaponIndex(&mission.live.inventory,name); }
 static const char *shotAlias[SP_WEAPONS];
 void MissionShotAlias(const char *name, const char *alias)
 {
@@ -995,16 +991,35 @@ void MissionShotAlias(const char *name, const char *alias)
    and assigns the impact separately with dodamage. */
 static void ScriptShot(scr_entref_t ref)
 {
-    if (Scr_GetNumParam()) Stop("method shoot-target");
+    if (Scr_GetNumParam() && Scr_GetNumParam() != 2) Stop("method shoot-target");
     SpCastMember *a = Actor(ref);
     if (a->weapon) {
         for (int i = 1; i <= mission.live.inventory.count; ++i)
             if (gunModels[i] && shotAlias[i] && !strcasecmp(gunModels[i],a->weapon)) {
+                if (Scr_GetNumParam()) CallsAimedShot(&mission.live,a,i,lineTrace);
                 MissionSound(ref,shotAlias[i],NULL);
                 return;
             }
     }
     Stop("method shoot-weapon");
+}
+
+static void CheckThrow(scr_entref_t ref)
+{
+    CallsCheckThrow(&mission.live,Actor(ref),lineTrace);
+}
+
+static void ReleaseGrenade(scr_entref_t ref)
+{
+    SpCastMember *a = Actor(ref);
+    const char *count = Read(ref.entnum,"grenadeammo");
+    int ammo = count ? atoi(count) : 0;
+    SpProjectile *g = SpFreeProjectile(mission.live.projectiles);
+    if (!g || ammo <= 0 || !CallsRelease(&mission.live,a)) Stop("method throwgrenade-unavailable");
+    g->owner = a->id;
+    char left[16];
+    snprintf(left,sizeof(left),"%d",ammo-1);
+    Write(ref.entnum,"grenadeammo",Copy(left));
 }
 
 static void MagicGrenade(scr_entref_t ref)
@@ -1020,7 +1035,9 @@ static void MagicGrenade(scr_entref_t ref)
     float fuse = Scr_GetNumParam() > 2 ? Scr_GetFloat(2) : 0;
     if (!mission.live.throwTo || !index || ammo <= 0 || !(fuse >= 0 && fuse < 3600))
         Stop("method magicgrenade-unavailable");
-    if (!mission.live.throwTo(host.entities[ref.entnum].pose.id,index,from,to,fuse)) Stop("method magicgrenade-capacity");
+    SpProjectile *g = SpFreeProjectile(mission.live.projectiles);
+    if (!g || !mission.live.throwTo(index,from,to,fuse)) Stop("method magicgrenade-capacity");
+    g->owner = host.entities[ref.entnum].pose.id;
     char left[16];
     snprintf(left,sizeof(left),"%d",ammo-1);
     Write(ref.entnum,"grenadeammo",Copy(left));
@@ -1065,23 +1082,41 @@ static void WeaponModel(void)
     Scr_AddString(model ? model : "");
 }
 
+static void AttachSize(scr_entref_t ref) { CallsAttachment(Actor(ref),0); }
+static void AttachName(scr_entref_t ref) { CallsAttachment(Actor(ref),1); }
+static void AttachTag(scr_entref_t ref) { CallsAttachment(Actor(ref),2); }
+
 static void Attach(scr_entref_t ref)
 {
     SpCastMember *a = Actor(ref);
     const char *model = Copy(Scr_GetString(0));
     const char *tag = Scr_GetNumParam() > 1 ? Scr_GetString(1) : "";
     if (!strncasecmp(tag,"tag_weapon",10)) {
-        a->weapon = model;
-        a->weaponTag = Copy(tag);
-    } else if (strstr(model,"head_")) a->head = model;
-    else a->hat = model;
+        if (a->weapon && a->weaponTag && strcasecmp(tag,a->weaponTag)) {
+            a->prop = model;
+            a->propTag = Copy(tag);
+        } else {
+            a->weapon = model;
+            a->weaponTag = Copy(tag);
+        }
+    } else if (strstr(model,"head_")) {
+        a->head = model;
+        a->headTag = Copy(tag);
+    } else {
+        a->hat = model;
+        a->hatTag = Copy(tag);
+    }
 }
 
 static void Detach(scr_entref_t ref)
 {
     SpCastMember *a = Actor(ref);
     const char *model = Scr_GetString(0);
-    if (a->weapon && !strcasecmp(model,a->weapon)) a->weapon = NULL;
+    const char *tag = Scr_GetNumParam() > 1 ? Scr_GetString(1) : NULL;
+    if (a->prop && !strcasecmp(model,a->prop) && (!tag || !strcasecmp(tag,a->propTag)))
+        a->prop = a->propTag = NULL;
+    if (a->weapon && !strcasecmp(model,a->weapon) && (!tag || !strcasecmp(tag,a->weaponTag)))
+        a->weapon = a->weaponTag = NULL;
     if (a->head && !strcasecmp(model,a->head)) a->head = NULL;
     if (a->hat && !strcasecmp(model,a->hat)) a->hat = NULL;
 }
@@ -1227,7 +1262,6 @@ static void SoundExists(void)
     Scr_AddBool(aliasLookup(Scr_GetString(0)));
 }
 
-static SpLineTrace lineTrace;
 void SpSetLineTrace(SpLineTrace fn) { lineTrace = fn; }
 
 static void ArrayKey(const char *text)
@@ -1314,6 +1348,7 @@ static void PhysicsTrace(void)
     Scr_AddVector(point);
 }
 
+static void MagicBullet(void) { CallsMagicBullet(&mission.live,lineTrace); }
 static void BulletTrace(void)
 {
     if (!lineTrace) Stop("function bullettrace-no-map");
@@ -1343,26 +1378,6 @@ static void BulletTrace(void)
     }
 }
 
-static void Binding(void)
-{
-    extern unsigned SL_GetString_(const char *, unsigned, int);
-    extern void Scr_AddArrayStringIndexed(unsigned), SL_RemoveRefToString(unsigned);
-    const char *keyName = SpBinding(Scr_GetString(0));
-    Scr_MakeArray();
-    if (keyName) {
-        Scr_AddString(keyName);
-        Scr_AddArray();
-        unsigned key = SL_GetString_("key1",0,0xf);
-        Scr_AddString(keyName);
-        Scr_AddArrayStringIndexed(key);
-        SL_RemoveRefToString(key);
-    }
-    unsigned count = SL_GetString_("count", 0, 0xf);
-    Scr_AddInt(keyName != NULL);
-    Scr_AddArrayStringIndexed(count);
-    SL_RemoveRefToString(count);
-}
-
 static void PushPlayer(scr_entref_t ref)
 {
     Flag(ref, "pushplayer", Scr_GetInt(0) ? "1" : "0");
@@ -1389,6 +1404,7 @@ static void PlayClip(scr_entref_t ref, const SpClip *clip, const char *notify, f
 {
     SpCastMember *a = Actor(ref);
     a->scripted = 0;
+    a->straight = a->down = NULL;
     PlayTrack(ref,&a->motion,clip,notify,rate);
 }
 
@@ -1428,23 +1444,27 @@ static void SetAnim(scr_entref_t ref)
             !strncmp(a->motion.animation,"minorpain_",10) && a->painWeight >= Scr_GetFloat(1)) return;
         a->painWeight = Scr_GetFloat(1);
     }
+    if (!strncmp(node->name,"combat_",7) && CallsDirection(Actor(ref),node->name,Scr_GetFloat(1))) return;
     if (!strcmp(node->name,"scripted_look_straight") || !strcmp(node->name,"scripted_talking")) {
         Actor(ref)->lookWeight = Scr_GetFloat(1);
         return;
     }
-    PlayClip(ref,MissionClip(0),NULL,Scr_GetNumParam() > 3 ? Scr_GetFloat(3) : 1);
+    const SpClip *clip = MissionClip(0);
+    if (CallsCompanion(Actor(ref),clip->name)) return;
+    PlayClip(ref,clip,NULL,Scr_GetNumParam() > 3 ? Scr_GetFloat(3) : 1);
 }
 static void TalkAnim(scr_entref_t ref)
 {
-    const SpClip *clip = MissionClip(0);
+    const SpClip *clip = MissionNode(0);
     if (!strncmp(clip->name,"generic_talker_",15))
-        PlayTrack(ref,&Actor(ref)->face,clip,NULL,Scr_GetNumParam() > 3 ? Scr_GetFloat(3) : 1);
+        PlayTrack(ref,&Actor(ref)->face,MissionClip(0),NULL,Scr_GetNumParam() > 3 ? Scr_GetFloat(3) : 1);
     else SetAnim(ref);
 }
 static void ClearAnim(scr_entref_t ref)
 {
     SpCastMember *a = Actor(ref);
     const char *name = MissionNode(0)->name;
+    if (CallsDirection(a,name,0)) return;
     if (!strcmp(name,"scripted_look_straight") || !strcmp(name,"scripted_talking")) a->lookWeight = 0;
     if (a->face.animation && !strcmp(name,a->face.animation)) a->face = (SpTrack){0};
     if (a->motion.animation && !strcmp(name,a->motion.animation)) {
@@ -1463,6 +1483,17 @@ static void UseTree(scr_entref_t ref)
     char value[24];
     snprintf(value,sizeof(value),"%d",Scr_GetInt(0));
     Flag(ref,"animtree",Copy(value));
+}
+
+static void FlaggedAll(scr_entref_t ref)
+{
+    /* The mask is a parent, not a second clip. The physical track
+       restarts at frame zero and owns both notes and completion. */
+    const char *root = MissionNode(2)->name;
+    if (strcmp(root,"root") && strcmp(root,"body")) Stop("animation unsupported-mask");
+    SpCastMember *a = Actor(ref);
+    if (!strcmp(root,"root")) a->face = (SpTrack){0};
+    PlayClip(ref,MissionClip(1),Scr_GetString(0),Scr_GetNumParam() > 5 ? Scr_GetFloat(5) : 1);
 }
 
 static void Flagged(scr_entref_t ref)
@@ -1682,6 +1713,7 @@ static void DetachAll(scr_entref_t ref)
 {
     SpCastMember *a = Actor(ref);
     a->weapon = a->weaponTag = a->head = a->hat = NULL;
+    a->prop = a->propTag = a->headTag = a->hatTag = NULL;
 }
 /* The passenger tags describe the walkable portion of open trucks. Do
    not turn the entire vehicle bounding box into an invisible solid. */
@@ -1753,9 +1785,9 @@ BuiltinFunction MissionFunction(const char *name)
         {"getdebugcvar", GetCvar},
         {"getdebugcvarint", GetCvarInt},
         {"setmissioncvar", SetCvar},
-        {"getkeybinding", Binding},
+        {"getkeybinding", CallsBinding},
         {"getweaponmodel", WeaponModel},
-        {"getanimlength", Duration},
+        {"getcycleoriginoffset", CallsCycleOffset}, {"getanimlength", Duration},
         {"soundexists", SoundExists},
         {"spawnvehicle", SpawnVehicle},
         {"playloopedfx", LoopEffect},
@@ -1793,7 +1825,8 @@ BuiltinFunction MissionFunction(const char *name)
         {"int", IntValue},
         {"println", PrintLine},
         {"print", PrintLine},
-        {"playfx", PlayEffect}, {"playfxontag", EffectOnTag},
+        {"magicbullet", MagicBullet}, {"sighttracepassed", CallsSightPassed}, {"bullettracepassed", CallsBulletPassed},
+        {"getfxvisibility", CallsSight}, {"playfx", PlayEffect}, {"playfxontag", EffectOnTag},
         {"getent", GetEnt}, {"getentarray", GetEntArray}, {"isdefined", Defined},
         {"setsavedcvar", SetSaved}, {"setcvar", SetCvar}, {"getcvar", GetCvar},
         {"getclosestent", ClosestEnt}, {"animhasnotetrack", HasNote}, {"bullettrace", BulletTrace},
@@ -1825,17 +1858,22 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "setvehicleteam")) return (BuiltinMethod)SetTeam;
     if (!strcmp(name, "orientmode")) return (BuiltinMethod)Orient;
     if (!strcmp(name, "teleport")) return (BuiltinMethod)SetOrigin;
+    if (!strcmp(name, "getattachsize")) return (BuiltinMethod)AttachSize;
+    if (!strcmp(name, "getattachmodelname")) return (BuiltinMethod)AttachName;
+    if (!strcmp(name, "getattachtagname")) return (BuiltinMethod)AttachTag;
     if (!strcmp(name, "attach")) return (BuiltinMethod)Attach;
     if (!strcmp(name, "detach")) return (BuiltinMethod)Detach;
     if (!strcmp(name, "pushplayer")) return (BuiltinMethod)PushPlayer;
     if (!strcmp(name, "gettagorigin")) return (BuiltinMethod)TagOrigin;
     if (!strcmp(name, "gettagangles")) return (BuiltinMethod)TagAngles;
+    if (!strcmp(name, "animcustom")) return (BuiltinMethod)CallsCustomAnim;
     if (!strcmp(name, "animscripted")) return (BuiltinMethod)AnimScripted;
     if (!strcmp(name, "setanimknobrestart")) return (BuiltinMethod)TalkAnim;
-    if (!strcmp(name, "setanim")) return (BuiltinMethod)SetAnim;
+    if (!strcmp(name, "setanim") || !strcmp(name, "setanimrestart")) return (BuiltinMethod)SetAnim;
     if (!strcmp(name, "clearanim")) return (BuiltinMethod)ClearAnim;
     if (!strcmp(name, "stopanimscripted")) return (BuiltinMethod)StopAnim;
     if (!strcmp(name, "useanimtree")) return (BuiltinMethod)UseTree;
+    if (!strcmp(name, "setflaggedanimknoballrestart")) return (BuiltinMethod)FlaggedAll;
     if (!strcmp(name, "setflaggedanim")) return (BuiltinMethod)Flagged;
     if (!strcmp(name, "setflaggedanimknobrestart")) return (BuiltinMethod)Flagged;
     if (!strcmp(name, "setflaggedanimknob")) return (BuiltinMethod)Flagged;
@@ -1857,12 +1895,13 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "enableaimassist")) return (BuiltinMethod)EnableAssist;
     if (!strcmp(name, "disableaimassist")) return (BuiltinMethod)DisableAssist;
     if (!strcmp(name, "dropweapon")) return (BuiltinMethod)DropWeapon;
+    if (!strcmp(name, "checkgrenadethrowpos")) return (BuiltinMethod)CheckThrow;
+    if (!strcmp(name, "throwgrenade")) return (BuiltinMethod)ReleaseGrenade;
     if (!strcmp(name, "magicgrenade")) return (BuiltinMethod)MagicGrenade;
     if (!strcmp(name, "shoot")) return (BuiltinMethod)ScriptShot;
     if (!strcmp(name, "setlookattext")) return (BuiltinMethod)LookAtText;
-    if (!strcmp(name, "allowprone")) return (BuiltinMethod)AllowProne;
-    if (!strcmp(name, "allowcrouch")) return (BuiltinMethod)AllowCrouch;
-    if (!strcmp(name, "allowjump")) return (BuiltinMethod)AllowJump;
+    BuiltinMethod control = CallsPlayerMethod(name, &levelWorld);
+    if (control) return control;
     if (!strcmp(name, "setcandamage")) return (BuiltinMethod)Damageable;
     BuiltinMethod weapon = MissionWeaponMethod(name);
     if (weapon) return weapon;
@@ -2005,7 +2044,8 @@ static void AdvanceTrack(SpHost *h, unsigned i, SpCastMember *a, SpTrack *track)
         track->duration = 0;
         if (track == &a->motion && levelWorld.bodies[i].dead)
             h->entities[i].visible = 0;
-        track->animation = NULL;
+        /* The player stays on the last camera pose between successive clips. */
+        if (!CallsCameraClip(track->animation)) track->animation = NULL;
     }
 }
 
@@ -2158,8 +2198,10 @@ SpMission *MissionPrepare(void)
         }
         Write(i, "team", Team(i));
     }
+    levelWorld.healthShield = 1;
     levelWorld.bodies[0].health = 100;
     mission.live.world = &levelWorld;
+    CallsSightStart(&levelWorld,&mission.effectCount,mission.effects,mission.assets);
     ActorVMReady(&levelWorld);
     VehicleReady(&mission.live,lineTrace,tags,tagPose,tagCount);
     return &mission.live;

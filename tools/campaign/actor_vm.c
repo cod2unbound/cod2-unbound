@@ -38,6 +38,8 @@ static struct {
 
 /* Installed while the BSP is resident. NavLoad copies the graph into
    the level arena before the client releases the original map. */
+Nav *SpCampaignGraph(void) { return &vm.graph; }
+
 int SpCampaignActors(const void *bsp, size_t bytes, int (*collision)(Nav *))
 {
     if (!bsp || !collision || vm.collision || !NavHeader(bsp, bytes)) return 0;
@@ -200,7 +202,15 @@ int ActorVMTick(void)
             a->hopRise = a->hopStep = 0;
             a->passive = 1;
         }
-        if ((a->order == ACT_AUTO && !armed) || (e && e->parent.generation)) a->passive = 1;
+        int follows = player && player != a && player->friendlyChain.generation &&
+                      player->agent.team == a->agent.team;
+        if (a->order == ACT_AUTO && !armed && !follows) {
+            /* Clearing the preference must release the last reservation
+               even though the actor will skip Think during this tick. */
+            if (a->cover >= 0) ActorOrder(&vm.squad,a,ACT_AUTO,-1,NULL,(SpId){0});
+            a->passive = 1;
+        }
+        if (e && e->parent.generation) a->passive = 1;
     }
     int ok = ActorTick(&vm.squad);
     for (unsigned i = 0; i < vm.squad.count; ++i) {
@@ -228,7 +238,7 @@ void SpTraceSoldiers(SpRayHit *hit, const float *from, const float *to, SpId ign
         SpId id = a->agent.who;
         if (a->noclip || id.generation == ignore.generation) continue;
         SpBody *b = SpBodyFor(vm.graph.world,id);
-        if (!b || b->dead) continue;
+        if (!b || b->dead || !(b->contents & 0x02000000)) continue;
         const float *p = Host()->entities[id.slot].pose.origin;
         float height = a->stance == NAV_PRONE ? 30 : a->stance == NAV_CROUCH ? 50 : 72;
         float low[] = {p[0]-15,p[1]-15,p[2]}, high[] = {p[0]+15,p[1]+15,p[2]+height};
@@ -298,6 +308,25 @@ static void Defer(SpId id, unsigned first)
     h->pending = first;
 }
 
+void ActorVMImpact(SpId id, SpId shooter, int amount, const float *from, const float *point)
+{
+    if (!vm.collision) return;
+    SpBody *b = SpBodyFor(vm.graph.world,id);
+    if (!b || b->dead || b->damageable < 0) return;
+    SpSoldier *a = ActorFor(&vm.squad,id);
+    if (!a && !b->damageable && b->trigger != SP_DAMAGE) return;
+    unsigned first = Host()->pending;
+    if (a ? !ActorDamage(&vm.squad,a,amount) : !SpHurtBy(vm.graph.world,id,amount,shooter))
+        Failure("shot-damage",id.slot);
+    SpCommand *event = Host()->queue+first;
+    event->attacker = shooter;
+    memcpy(event->point,point,sizeof(event->point));
+    float length = sqrtf(NavDistance2(point,from));
+    if (length)
+        for (int j = 0; j < 3; ++j) event->direction[j] = (point[j]-from[j])/length;
+    Defer(id,first);
+}
+
 static void Damage(SpSoldier *a, int damage)
 {
     unsigned first = Host()->pending;
@@ -348,7 +377,10 @@ int ActorVMField(SpId id, const char *name, int set)
         if (!set) Scr_AddInt(body->health);
         else {
             int hp = Scr_GetInt(0);
-            if (hp < 0 || body->dead) Failure("actor-health", id.slot);
+            /* A shield thread can write its last health sample after the
+               death event has been queued. Only a spawn creates a new life. */
+            if (body->dead) return 1;
+            if (hp < 0) Failure("actor-health", id.slot);
             if (hp < body->health) {
                 Damage(a, body->health-hp);
             } else body->health = hp;
@@ -448,8 +480,12 @@ static void DoSpawn(scr_entref_t ref)
     SpRecord *r = vm.graph.world->records+id.slot;
     r->fields = SpAlloc(Host(), source->count*sizeof(SpPair));
     if (!r->fields) Failure("spawn-fields", ref.entnum);
-    r->count = source->count;
-    memcpy(r->fields, source->fields, r->count*sizeof(SpPair));
+    /* Map targets name the spawner. Copying that identity would let a
+       wave route its next spawn request to an already living soldier. */
+    r->count = 0;
+    for (unsigned i = 0; i < source->count; ++i)
+        if (strcasecmp(source->fields[i].key,"targetname"))
+            r->fields[r->count++] = source->fields[i];
     if (!ActorAdd(&vm.squad, id, p->team, 0))
         Failure("spawn-actor", ref.entnum);
     if (p->remaining > 0) p->remaining--;
@@ -780,18 +816,20 @@ static void Connect(scr_entref_t ref) { PathState(ref, 0); }
 
 static void DoDamage(scr_entref_t ref)
 {
-    SpSoldier *a = ActorFor(&vm.squad, Entity(ref)->pose.id);
+    SpId id = Entity(ref)->pose.id;
+    SpSoldier *a = ActorFor(&vm.squad,id);
     if (Scr_GetNumParam() != 2) Stop("method dodamage");
     float amount = Scr_GetFloat(0), point[3];
     Scr_GetVector(1, point);
+    /* Breakout repeats the kill with the player's remaining health,
+       which can already be zero after the previous mortar. */
+    SpBody *body = SpBodyFor(vm.graph.world,id);
+    if (!body || body->dead || body->damageable < 0 || (!a && !body->damageable)) return;
     if (!(amount >= 1 && amount < 2147483648.f)) Stop("method dodamage");
     if (a) {
         Damage(a, (int)amount);
         return;
     }
-    SpId id = Entity(ref)->pose.id;
-    SpBody *body = SpBodyFor(vm.graph.world,id);
-    if (!body || body->damageable <= 0 || body->dead) return;
     unsigned first = Host()->pending;
     if (!SpHurt(vm.graph.world,id,(int)amount)) Failure("prop-damage",id.slot);
     Defer(id,first);

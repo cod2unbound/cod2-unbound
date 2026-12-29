@@ -69,16 +69,23 @@ void LocalPoint(const SpPose *base, const float local[3], float out[3])
         out[j] = base->origin[j] + axes[0][j]*local[0] + axes[1][j]*local[1] + axes[2][j]*local[2];
 }
 
+/* A sound or effect anchor follows a tag without taking its seat. */
+static int IsAnchor(Fleet *f, SpId id)
+{
+    const char *cls = SpRead(f->world->records+id.slot,"classname");
+    return cls && !strcmp(cls,"script_origin");
+}
+
 static int Occupied(Fleet *f, SpId base, SpId who, const char *tag)
 {
     /* A turret or barrel can carry several independently animated
        crew members and props. Only seat tags reserve a place. */
-    if (!tag || (strncasecmp(tag,"tag_guy",7) && strcasecmp(tag,"tag_player") &&
+    if (!tag || IsAnchor(f,who) || (strncasecmp(tag,"tag_guy",7) && strcasecmp(tag,"tag_player") &&
                  strcasecmp(tag,"tag_playerride") && strcasecmp(tag,"tag_mgguy"))) return 0;
     for (unsigned i = 0; i < f->riderCount; ++i) {
         Rider *r = f->riders[f->riderSlots[i]];
         SpEntity *e = SpResolve(f->world->host,r->id);
-        if (e && r->id.generation != who.generation && e->parent.generation == base.generation &&
+        if (e && r->id.generation != who.generation && !IsAnchor(f,r->id) && e->parent.generation == base.generation &&
             r->parent.generation == base.generation && !strcasecmp(tag,r->tag)) {
             if (getenv("COD2_CAMPAIGN_TRACE"))
                 fprintf(stderr,"vehicle %u tag %s used by %u and %u (%s, %s)\n",base.slot,tag,
@@ -146,7 +153,20 @@ static void Camera(Fleet *f, SpEntity *e, SpEntity *base, Rider *r)
     Vehicle *v = FleetFind(f,base->pose.id);
     float *a = e->pose.angles;
     float yaw = base->pose.angles[1];
-    if (r->absolute) memcpy(a,base->pose.angles,sizeof(e->pose.angles));
+    if (r->absolute && f->mission && f->mission->camera && *r->tag) {
+        extern void AxisToAngles(float (*)[3],float *);
+        extern void MatrixMultiply(const float (*)[3],const float (*)[3],float (*)[3]);
+        SpCastMember *actor = f->mission->actors[r->parent.slot];
+        float local[4][3], parent[3][3], world[3][3];
+        if (actor && actor->id.generation == r->parent.generation &&
+            f->mission->camera(actor,r->tag,local)) {
+            LocalPoint(&base->pose,local[3],e->pose.origin);
+            for (int j = 0; j < 3; ++j) e->relative[j] = e->pose.origin[j]-base->pose.origin[j];
+            AnglesToAxis(base->pose.angles,parent);
+            MatrixMultiply(local,parent,world);
+            AxisToAngles(world,a);
+        } else memcpy(a,base->pose.angles,sizeof(e->pose.angles));
+    } else if (r->absolute) memcpy(a,base->pose.angles,sizeof(e->pose.angles));
     else {
         float limit = v && v->owner.generation == e->pose.id.generation ? 180 : 100;
         float offset = remainderf(a[1]-r->yaw,360);

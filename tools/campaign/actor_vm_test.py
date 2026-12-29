@@ -23,6 +23,7 @@ class TestActors(unittest.TestCase):
                 data.extend(f'{k}\0{v}\0'.encode())
             data.append(0)
         payload = f'entities {len(data)}\n'.encode() + data
+        payload += b'weapon rifle 1 4 4 4\nballistics rifle 80 20 100 200 1\n'
         payload += sweep.script_input({'maps/demo.gsc': body})
         result = subprocess.run([BUILD/'campaign_actor_vm_test'], input=payload,
                                 capture_output=True, timeout=10)
@@ -40,6 +41,8 @@ class TestActors(unittest.TestCase):
             a = sp[0] dospawn();
             if (!isai(a) || a.team != "allies" || sp[0].count != 0) bad_spawn();
             if (isdefined(sp[0] dospawn())) duplicate();
+            wave = getentarray("wave", "targetname");
+            if (wave.size != 1 || wave[0] != sp[0]) cloned_wave();
             ai = getaiarray("allies");
             if (ai.size != 1 || ai[0] != a || !issentient(level.player)) bad_list();
             n = getnode("safe","targetname");
@@ -155,6 +158,42 @@ class TestActors(unittest.TestCase):
         }
         """, b'function complete')
 
+    def test_shield_and_overlapping_damage(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a dodamage(120,a.origin);
+            a dodamage(120,a.origin);
+            a.health = 150;
+            if (a.health != -20 || isalive(a)) duplicate_hit();
+            level.player enablehealthshield(true);
+            level.player dodamage(120,level.player.origin);
+            if (level.player.health != 1) shield();
+            level.player setnormalhealth(1);
+            level.player enablehealthshield(false);
+            level.player dodamage(100,level.player.origin);
+            if (level.player.health > 0) survived();
+            level.player dodamage(level.player.health,level.player.origin);
+            complete();
+        }
+        """, b'function complete')
+
+    def test_directed_bullets(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            magicbullet("rifle", (0,0,45), (50,0,45));
+            if (a.health != 100) hit_shooter();
+            magicbullet("rifle", (-165,0,45), (30,0,45));
+            if (a.health != 50) wrong_falloff();
+            magicbullet("rifle", (-30,0,45), (30,0,45));
+            if (isalive(a)) survived();
+            complete();
+        }
+        """, b'function complete')
+
     def test_trace_actor_bounds(self):
         self.run_script(b"""
         main() {
@@ -165,6 +204,12 @@ class TestActors(unittest.TestCase):
             if (hit["entity"] != a || hit["fraction"] != .25 || hit["normal"] != (-1,0,0)) missed();
             hit = bullettrace((-30,0,45),(30,0,45),true,a);
             if (hit["fraction"] != 1) ignored_self();
+            old = a setcontents(0);
+            hit = bullettrace((-30,0,45),(30,0,45),true,level.player);
+            if (hit["fraction"] != 1 || !old) still_solid();
+            cleared = a setcontents(old);
+            hit = bullettrace((-30,0,45),(30,0,45),true,level.player);
+            if (cleared || hit["entity"] != a) not_restored();
             hit = bullettrace((0,0,80),(0,0,90),true,level.player);
             if (hit["fraction"] != 1) missed_height();
             a setlookattext("Soldier","Medic");

@@ -10,6 +10,7 @@ import subprocess
 import sys
 import zipfile
 import vehicle_data
+import calls_data
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -32,7 +33,9 @@ def catalogue(archives):
         with zipfile.ZipFile(path) as archive:
             for info in archive.infolist():
                 key = info.filename.lower().replace('\\', '/')
-                if MAP.fullmatch(key) or SCRIPT.fullmatch(key) or vehicle_data.VEHICLE.fullmatch(key) or key == 'radiant/keys.txt' or key.startswith(('xmodel/', 'xmodelparts/', 'weapons/sp/', 'xanim/')):
+                if key.startswith('soundaliases/') and not key.endswith('.csv'):
+                    continue
+                if MAP.fullmatch(key) or SCRIPT.fullmatch(key) or vehicle_data.VEHICLE.fullmatch(key) or key == 'radiant/keys.txt' or key.startswith(('soundaliases/', 'rumble/', 'fx/', 'shock/', 'xmodel/', 'xmodelparts/', 'weapons/sp/', 'xanim/')):
                     members[key] = path, info
     return members
 
@@ -114,12 +117,17 @@ def model_tags(members):
                     continue
                 if re.fullmatch(r'xanim/[a-z0-9_-]{1,120}', name) and info.file_size >= 9:
                     with archive.open(info) as member:
-                        version, count, _, flags, rate = struct.unpack('<HHHBh', member.read(9))
+                        version, count, bones, flags, rate = struct.unpack('<HHHBh', member.read(9))
                         delta = root_start(member, count+(flags & 1)) if version == 14 and (flags & 2) else (0,0,0,0)
+                        if version == 14 and count and rate > 0:
+                            cameras = []
+                            notes = calls_data.animation_notes(member, bones, count+(flags & 1), cameras)
                     if version == 14 and count and rate > 0:
                         frames = count - 1 + (flags & 1)
                         start = ' '.join(f'{v:.9g}' for v in delta)
                         clips.append(f'clip {name[6:]} {frames} {rate} {flags & 1} {start}\n'.encode())
+                        clips.extend(cameras)
+                        clips.append(f'notes {len(notes)}\n'.encode() + notes)
                 elif name.startswith('xmodel/'):
                     with archive.open(info) as member:
                         header = member.read(128)
@@ -159,6 +167,9 @@ def weapon_input(members):
             raise ValueError('invalid weapon limits')
         name = key.split('/')[-1]
         rows.append(f'weapon {name} {kind} {counts[0]} {counts[1]} {counts[2]}\n'.encode())
+        keys = (b'damage', b'minDamage', b'maxDamageRange', b'minDamageRange', b'hipSpreadStandMin')
+        values = ' '.join(f'{float(fields.get(k) or 0):.9g}' for k in keys)
+        rows.append(f'ballistics {name} {values}\n'.encode())
         model = fields.get(b'worldModel', b'')
         if re.fullmatch(rb'xmodel/[a-zA-Z0-9_-]{1,96}', model):
             rows.append(b'gun ' + name.encode() + b' ' + model + b'\n')
@@ -193,7 +204,7 @@ def load_scripts(members, combat=False):
         raw = read_member(members['radiant/keys.txt'], MIB)
         for kind, field in re.findall(rb'(?mi)^\s*(string|float|int|vector)\s+(\w+)', NONCODE.sub(b' ', raw)):
             fields.append(b'field ' + kind.lower() + b' ' + field.lower() + b'\n')
-    return vehicle_data.definitions(members) + weapon_input(members) + model_tags(members) + b''.join(fields) + script_input(sources)
+    return calls_data.shock_bank(members, read_member) + calls_data.sight_profiles(members) + calls_data.rumble_bank(members, read_member) + calls_data.sound_bank(members) + vehicle_data.definitions(members) + weapon_input(members) + model_tags(members) + b''.join(fields) + script_input(sources)
 
 
 def entity_text(data):
@@ -246,7 +257,9 @@ def mp_bindings():
     return result
 
 
-def run_script(exe, name, payload, bsp=None):
+def run_script(exe, name, payload, bsp=None, ticks=None):
+    if ticks is not None:
+        payload = f'sweep {ticks}\n'.encode() + payload
     command = [exe, 'maps/' + name]
     if bsp is not None:
         command = [exe, str(len(bsp)), '0', '0', '0', '0', 'script:maps/' + name]
@@ -291,11 +304,11 @@ def run_map(exe, data, start, route):
     return dict(json.loads(result.stdout), exit=0)
 
 
-def inspect(build, name, member, payload, route):
+def inspect(build, name, member, payload, route, ticks=None):
     row = {'name': name, 'presentation': name.startswith(('movie_', 'slideshow_'))}
     try:
         data = read_member(member, 192*MIB)
-        row['script'] = run_script(build/'campaign_map', name, entity_input(data) + payload, data)
+        row['script'] = run_script(build/'campaign_map', name, entity_input(data) + payload, data, ticks)
     except (ValueError, zipfile.BadZipFile, OSError) as exc:
         row['script'] = {'exit': 2, 'result': str(exc)}
         row['map'] = {'exit': 2, 'error': str(exc)}
@@ -327,6 +340,11 @@ def passed(row):
             min(scene['pixels']) > 0 and scene['frames'][0] != scene['frames'][1])
 
 
+def live_through(script, ticks):
+    return (not script['exit'] and script['compiled'] and script['tick'] == ticks and
+            script['result'] in ('waiting', 'returned') and not script['blocked'])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build', type=Path, required=True)
@@ -334,11 +352,17 @@ def main():
     parser.add_argument('--map', help='One map basename. Default: every single-player BSP')
     control = parser.add_mutually_exclusive_group()
     control.add_argument('--check', action='store_true', help='Require stand, walk, draw and VM entry')
+    parser.add_argument('--ticks', type=int, help='Observe exactly this many ticks, including idle waits')
+    parser.add_argument('--require-live', action='store_true', help='Reject any stopped thread through --ticks')
     parser.add_argument('--require-wait', action='store_true', help='Fail if any script has no observed suspension')
     parser.add_argument('--expect', type=int, help='Fail if the installed map count differs')
     control.add_argument('--route', help='Sequence of wasd (walk) and jl (turn)')
     control.add_argument('--walk', action='store_true', help='Interactive terminal view of one map')
     args = parser.parse_args()
+    if args.ticks is not None and not 1 <= args.ticks <= 72000:
+        parser.error('use 1 to 72000 ticks')
+    if args.require_live and args.ticks is None:
+        parser.error('--require-live needs --ticks')
     if args.walk and not args.map:
         parser.error('--walk needs --map')
     if args.route is not None and not re.fullmatch('[wasdjl]{0,1024}', args.route):
@@ -354,7 +378,7 @@ def main():
     if bad:
         print(f'Found {len(maps)} campaign maps, expected {args.expect}', file=sys.stderr)
     for name in sorted(maps) if not args.map else [args.map]:
-        row = inspect(args.build.resolve(), name, maps[name], payload, route)
+        row = inspect(args.build.resolve(), name, maps[name], payload, route, args.ticks)
         script = row['script']
         requests = set(script.pop('requests', []))
         script['mp_name_matches'] = sorted(requests & mp)
@@ -363,6 +387,10 @@ def main():
             if not row['map']['starts_checked'] == row['entities']['starts'] == script.get('starts'):
                 print(f'{name}: player start count mismatch', file=sys.stderr)
                 bad = True
+        if args.require_live and not live_through(script, args.ticks):
+            print(f"{name}: live check failed at tick {script.get('tick')}, "
+                  f"{len(script.get('blocked', []))} stopped children", file=sys.stderr)
+            bad = True
         if args.require_wait and not script.get('first_wait'):
             print(f'{name}: no VM wait observed', file=sys.stderr)
             bad = True

@@ -8,6 +8,7 @@
 const SpField spBodyFields[] = {
     SP_FIELD(SpBody, id, "slot+generation"), SP_FIELD(SpBody, target, "slot+generation"),
     SP_FIELD(SpBody, nextTarget, "slot+generation"), SP_FIELD(SpBody, move, "motion"),
+    SP_FIELD(SpBody, contents, "mask"),
     SP_FIELD(SpBody, turn, "motion"), SP_FIELD(SpBody, solid, "bool"),
     SP_FIELD(SpBody, brush, "u32"), SP_FIELD(SpBody, trigger, "i32"),
     SP_FIELD(SpBody, deckMin, "vec2"), SP_FIELD(SpBody, deckMax, "vec2"),
@@ -24,7 +25,7 @@ const SpField spMotionFields[] = {
 };
 const SpField spWorldFields[] = {
     SP_FIELD(SpWorld, start, "slot+generation"), SP_FIELD(SpWorld, vehicle, "slot+generation"),
-    SP_FIELD(SpWorld, blockedButtons, "mask"),
+    SP_FIELD(SpWorld, blockedButtons, "mask"), SP_FIELD(SpWorld, healthShield, "bool"),
     SP_FIELD(SpWorld, playerStance, "i32"),
     SP_FIELD(SpWorld, using, "bool"), SP_FIELD(SpWorld, records, "string-pairs[]"),
     SP_FIELD(SpWorld, bodies, "body[]"), {0}
@@ -166,6 +167,7 @@ int SpPrepare(SpWorld *w, SpHost *h, SpRecord *records, const char *map)
         if (model[0] == '*' && (b->trigger || volume || !strcmp(cls, "script_brushmodel"))) {
             b->brush = (unsigned)strtoul(model + 1, NULL, 10);
             b->solid = !b->trigger && !volume;
+            if (b->solid) b->contents = 1;
             ++w->brushes;
         }
         e->visible = *model && !b->trigger && !strncmp(cls, "script_", 7);
@@ -269,6 +271,10 @@ int SpHurtBy(SpWorld *w, SpId id, int damage, SpId attacker)
     SpBody *b = SpBodyFor(w, id);
     if (!b || b->dead || b->damageable < 0 || damage <= 0)
         return 0;
+    /* A lethal first hit can leave the player one point. Mission
+       hazards explicitly drop this protection around scripted kills. */
+    if (!id.slot && w->healthShield && b->health > 1 && damage >= b->health)
+        damage = b->health-1;
     if (!SpEmit(w->host, id, "damage"))
         return 0;
     SpCommand *event = &w->host->queue[w->host->pending-1];

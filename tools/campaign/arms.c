@@ -4,6 +4,7 @@
 #include "arms.h"
 #include "actor_vm.h"
 #include "collision.h"
+#include "calls_flight.h"
 #include "rig.h"
 #include "vehicle_view.h"
 #include "PC/cgame_mp/cg_local.h"
@@ -106,29 +107,23 @@ static int PickupIndex(SpWorld *world, unsigned slot)
 
 /* A scripted throw specifies two world points. Choose a flight time in
    whole simulation steps and account for the gravity step before motion. */
-static int ThrowTo(SpId owner, int index, const float *from, const float *to, float fuse)
+static int ThrowTo(int index, const float *from, const float *to, float fuse)
 {
     if (!Load(index)) return 0;
     WeaponDef *def = BG_GetWeaponDef(arms.engine[index]);
-    float distance = hypotf(to[0]-from[0],to[1]-from[1]);
-    if (def->iProjectileSpeed <= 0) return 0;
-    float dt = SP_TICK_MS*.001f;
-    float time = dt*fmaxf(5,ceilf(distance/(.8f*def->iProjectileSpeed*dt)));
-    SpHost *h = arms.mission->world->host;
-    SpPlayer *player = h->context;
-    for (unsigned i = 0; i < SP_PROJECTILES; ++i) {
-        Projectile *g = arms.grenades+i;
-        if (g->index || g->id.generation) continue;
-        g->owner = owner;
-        g->index = index;
-        g->until = h->state.tick+(unsigned)ceilf((fuse > 0 ? fuse : def->iFuseTime*.001f)/dt);
-        memcpy(g->origin,from,sizeof(g->origin));
-        for (int j = 0; j < 3; ++j) g->velocity[j] = (to[j]-from[j])/time;
-        g->velocity[2] += .5f*player->ps.gravity*(time+dt);
-        fprintf(stderr,"Script throw %s tick %u flight %.2f\n",def->szInternalName,h->state.tick,time);
-        return 1;
-    }
-    return 0;
+    SpPlayer *p = arms.mission->world->host->context;
+    return CallsLaunch(arms.mission,index,from,to,fuse,def->iProjectileSpeed,
+                       def->iFuseTime*.001f,p->ps.gravity);
+}
+
+static int ThrowProfile(int index, float *speed, float *fuse, int *gravity)
+{
+    if (!Load(index)) return 0;
+    WeaponDef *def = BG_GetWeaponDef(arms.engine[index]);
+    *speed = def->iProjectileSpeed;
+    *fuse = def->iFuseTime*.001f;
+    *gravity = ((SpPlayer *)arms.mission->world->host->context)->ps.gravity;
+    return 1;
 }
 
 /* Test the actual ballistic arc, not just sight to the intended victim.
@@ -154,7 +149,10 @@ static int TryThrow(SpId owner, int index, const float *from, const float *to)
         if (hit.startsolid || (hit.fraction < 1 && t+dt < time)) return 0;
         memcpy(previous,point,sizeof(previous));
     }
-    return ThrowTo(owner,index,from,to,0);
+    SpProjectile *g = SpFreeProjectile(arms.grenades);
+    if (!g || !ThrowTo(index,from,to,0)) return 0;
+    g->owner = owner;
+    return 1;
 }
 
 int SpArmsInit(SpMission *mission)
@@ -166,6 +164,7 @@ int SpArmsInit(SpMission *mission)
     mission->projectiles = arms.grenades;
     mission->throwTo = ThrowTo;
     mission->tryThrow = TryThrow;
+    mission->throwProfile = ThrowProfile;
     mission->projectileContact = SpContactProjectile;
     arms.inv = &mission->inventory;
     BG_ClearWeaponDef();
@@ -472,30 +471,7 @@ static int Grenades(SpPlayer *p)
             g->index = 0;
             continue;
         }
-        vec3_t to, mins = {-1,-1,-1}, maxs = {1,1,1};
-        float dt = SP_TICK_MS * .001f;
-        g->velocity[2] -= p->ps.gravity * dt;
-        for (int j = 0; j < 3; j++)
-            to[j] = g->origin[j] + dt*g->velocity[j];
-        trace_t tr = {0};
-        SpTrace(p->scene, &tr, g->origin, to, mins, maxs, 0x2806831);
-        float speed = 0;
-        for (int j = 0; j < 3; j++) {
-            g->origin[j] += tr.fraction*(to[j]-g->origin[j]);
-            if (tr.fraction < 1) speed += g->velocity[j]*tr.normal[j];
-        }
-        if (getenv("COD2_CAMPAIGN_TRACE") && (fabsf(g->velocity[0])+fabsf(g->velocity[1]) > 150))
-            fprintf(stderr,"Flight %u %d %.1f %.1f %.1f %.2f\n",h->state.tick,i,
-                    g->origin[0],g->origin[1],g->origin[2],tr.fraction);
-        if (tr.fraction < 1) {
-            unsigned surface = (tr.surfaceFlags >> 20) & 31;
-            if (surface >= 23) surface = 0;
-            for (int j = 0; j < 3; j++) {
-                float normal = tr.normal[j]*speed;
-                g->velocity[j] = (g->velocity[j]-normal)*def->parallelBounce[surface]
-                               - normal*def->perpendicularBounce[surface];
-            }
-        }
+        CallsAdvanceFlight(p,g,i,def->parallelBounce,def->perpendicularBounce);
     }
     return 1;
 }

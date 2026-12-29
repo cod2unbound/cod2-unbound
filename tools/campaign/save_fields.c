@@ -19,7 +19,7 @@ void SpFields(SpBuffer *out, const void *object, const SpField *fields, SpNested
         {"tick",1}, {"order",1}, {"node",1}, {"mask",1}, {"vec2[2]",4},
         {"f32[4]",4}, {"bits128",4},
         {"u32",1}, {"i32",1}, {"bool",1}, {"f32",1}, {"weapon-id",1},
-        {"vec2",2}, {"slot+generation",2}, {"weapon-id[2]",2}, {"vec3",3},
+        {"vec2",2}, {"slot+generation",2}, {"weapon-id[2]",2}, {"vec3",3}, {"vec3[32]",96},
         {"i32[3]",3}, {"i32[4]",4}, {"i32[6]",6}, {"f32[7]",7}, {"i32[128]",128}, {0}
     };
     for (const SpField *f = fields; f->name && !out->failed; ++f) {

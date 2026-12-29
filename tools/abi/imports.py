@@ -10,6 +10,7 @@ import argparse
 import bisect
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 import json
 import hashlib
 from pathlib import Path
@@ -17,6 +18,9 @@ import re
 import shlex
 import subprocess
 import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.worker_limit import workers  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/datagen'))
@@ -76,6 +80,16 @@ def source_sites(files):
                            access=classification(line[:match.start()]))
 
 
+@lru_cache(maxsize=8192)
+def source_marker(directory, filename):
+    # The same SDK headers occur in hundreds of compiler inputs. Classify
+    # each marker once, instead of checking its path on every source line.
+    path = (Path(directory) / filename).resolve()
+    if not path.is_relative_to(ROOT / 'src') or path.name in ('import_pointers.c', 'generated_syms.h'):
+        return None
+    return str(path.relative_to(ROOT))
+
+
 def preprocess(entry, placeholder_names=()):
     args = entry.get('arguments') or shlex.split(entry['command'])
     args = list(args)
@@ -91,26 +105,24 @@ def preprocess(entry, placeholder_names=()):
     path, number = None, 0
     sites = []
     storage = []
-    storage_token = re.compile(r'\b(' + '|'.join(re.escape(n) for n in placeholder_names) + r')\b') if placeholder_names else None
+    names = set(placeholder_names)
+    # Placeholder names come from a single word capture in PLACEHOLDER.
+    # Exact word lookup avoids trying every symbol against every token.
+    word = re.compile(r'\w+')
     for line in result.stdout.splitlines():
-        directive = LINE.match(line)
-        if directive:
+        if line.startswith('#') and (directive := LINE.match(line)):
             number = int(directive[1])
-            candidate = Path(directive[2])
-            if not candidate.is_absolute():
-                candidate = Path(entry['directory']) / candidate
-            path = candidate.resolve()
+            path = source_marker(entry['directory'], directive[2])
             continue
-        if path and path.is_relative_to(ROOT / 'src') and path.name not in ('import_pointers.c', 'generated_syms.h'):
-            if not line.lstrip().startswith('extern '):
+        if path and not line.lstrip().startswith('extern '):
+            if 'imp_' in line:
                 for match in TOKEN.finditer(line):
-                    sites.append(dict(file=str(path.relative_to(ROOT)), line=number,
-                                      column=match.start() + 1, symbol=match[1],
-                                      access=classification(line[:match.start()])))
-                if storage_token and '/stubs/' not in str(path):
-                    for match in storage_token.finditer(line):
-                        storage.append(dict(file=str(path.relative_to(ROOT)), line=number,
-                                            symbol=match[1], source=line.strip()))
+                    sites.append(dict(file=path, line=number, column=match.start() + 1,
+                                      symbol=match[1], access=classification(line[:match.start()])))
+            if names and '/stubs/' not in path:
+                for match in word.finditer(line):
+                    if match[0] in names:
+                        storage.append(dict(file=path, line=number, symbol=match[0], source=line.strip()))
         number += 1
     return sites, storage
 
@@ -229,7 +241,7 @@ def main():
         active = []
         active_storage = []
         placeholder_names = [s['symbol'] for s in storage if not s['generic_name']]
-        with ThreadPoolExecutor(max_workers=4) as pool:
+        with ThreadPoolExecutor(max_workers=workers(4)) as pool:
             for sites, storage_sites in pool.map(lambda e: preprocess(e, placeholder_names), entries):
                 active.extend(sites)
                 active_storage.extend(storage_sites)
