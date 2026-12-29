@@ -1119,6 +1119,17 @@ static void ArrayKey(const char *text)
     SL_RemoveRefToString(key);
 }
 
+static void PhysicsTrace(void)
+{
+    if (!lineTrace) Stop("function physicstrace-no-map");
+    vec3_t from, to, point;
+    Scr_GetVector(0,from);
+    Scr_GetVector(1,to);
+    SpRayHit hit = lineTrace(&levelWorld,from,to,(SpId){0});
+    for (int j = 0; j < 3; ++j) point[j] = from[j]+(to[j]-from[j])*hit.fraction;
+    Scr_AddVector(point);
+}
+
 static void BulletTrace(void)
 {
     if (!lineTrace) Stop("function bullettrace-no-map");
@@ -1595,6 +1606,7 @@ BuiltinFunction MissionFunction(const char *name)
         {"getent", GetEnt}, {"getentarray", GetEntArray}, {"isdefined", Defined},
         {"setsavedcvar", SetSaved}, {"setcvar", SetCvar}, {"getcvar", GetCvar},
         {"getclosestent", ClosestEnt}, {"animhasnotetrack", HasNote}, {"bullettrace", BulletTrace},
+        {"physicstrace", PhysicsTrace},
         {"getcvarint", GetCvarInt}, {"getcvarfloat", GetCvarFloat}, {"gettime", GetTime},
         {"tolower", Lower}, {"setexpfog", ExpFog}, {"setcullfog", CullFog},
         {"precachemodel", Model}, {"precacheitem", Item}, {"precacheshellshock", Shock},
