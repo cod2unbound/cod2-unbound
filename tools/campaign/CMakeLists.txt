@@ -49,7 +49,7 @@ set_source_files_properties(save_vm.c PROPERTIES COMPILE_DEFINITIONS
   "Scr_SetThreadWaitTime=MissionWait;Scr_SetThreadNotifyName=MissionNotifyWait")
 # Keep the script compiler's private services and storage out of the
 # renderer's symbol namespace. Both clients use this exact library.
-add_library(campaign_vm SHARED script.c mission.c inventory.c loadout.c presentation.c host.c world.c
+add_library(campaign_vm SHARED calls_sound.c script.c mission.c inventory.c loadout.c presentation.c host.c world.c
   ${pc}/universal/com_math.c
   ${pc}/script/scr_main.c ${pc}/script/scr_compiler.c ${pc}/script/scr_yacc.c
   ${pc}/script/scr_parsetree.c save_vm.c ${pc}/script/scr_variable.c

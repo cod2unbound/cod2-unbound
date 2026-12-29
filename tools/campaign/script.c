@@ -3,6 +3,7 @@
 #include "probe.h"
 #include "mission.h"
 #include "vehicle.h"
+#include "calls_sound.h"
 #include <setjmp.h>
 #include <stdarg.h>
 
@@ -225,7 +226,7 @@ void MissionLocation(const char *pos)
 
 static unsigned sweepTicks;
 
-static void ReadSources(void)
+static void ReadSources(const char *map)
 {
     char line[512];
     size_t total = 0;
@@ -240,7 +241,7 @@ static void ReadSources(void)
                 Failure("sweep-ticks", 0);
             continue;
         }
-        if (VehicleDefinition(line)) continue;
+        if (CallsSoundData(line,map) || VehicleDefinition(line)) continue;
         char kind[16], key[128], model[128];
         int group, clip, maximum, initial;
         if (sscanf(line, "weapon %47[a-zA-Z0-9_-] %d %d %d %d", key, &group, &clip, &maximum, &initial) == 5) {
@@ -401,8 +402,9 @@ SpMission *SpMissionStart(const char *script)
     if (result)
         return result == 1 ? live : NULL;
     setvbuf(stdout, NULL, _IOLBF, 0);
-    MissionInit(script + (strncmp(script, "maps/", 5) ? 0 : 5));
-    ReadSources();
+    const char *map = script + (strncmp(script, "maps/", 5) ? 0 : 5);
+    MissionInit(map);
+    ReadSources(map);
     Scr_Init();
     Scr_InitSystem(1);
     Scr_BeginLoadScripts();
@@ -417,6 +419,7 @@ SpMission *SpMissionStart(const char *script)
         Failure("entry", 0);
     puts("compiled");
     live = MissionPrepare();
+    CallsSoundStart(live);
     MissionRun(entry);
     return live;
 }
@@ -434,7 +437,7 @@ int SpMissionTick(SpHost *host)
 
 static int SweepTick(SpHost *host)
 {
-    return SpWorldTick(live->world, 0, live->contact) && SpMissionTick(host);
+    return CallsSoundStep(live) && SpWorldTick(live->world, 0, live->contact) && SpMissionTick(host);
 }
 
 int SpMissionSweepMap(const char *script, SpContact contact)

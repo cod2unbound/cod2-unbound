@@ -109,6 +109,21 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(row['result'], 'returned')
         self.assertIsNone(row['first_wait'])
 
+    def test_sound_bank_and_completion(self):
+        bank = (b'bank all_sp\nalias common 2\nbank !demo !outside\nalias omitted 1\n'
+                b'bank other demo\nalias local 3\nbank other\nalias wrong 1\n')
+        body = b"""
+            main() {
+                if (!soundexists("LOCAL") || !soundexists("common") ||
+                    soundexists("omitted") || soundexists("wrong")) wrong_bank();
+                level.player playsound("local", "finish");
+                level.player waittill("finish");
+                if (gettime() != 150) bad_duration();
+                done();
+            }"""
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', bank+sweep.script_input({'maps/demo.gsc': body}), ticks=10)
+        self.assertEqual(row['result'], 'stopped function done')
+
     def test_long_sweep_checks_late_children_and_idle_ticks(self):
         def run(body):
             payload = sweep.script_input({'maps/demo.gsc': body})
@@ -289,6 +304,8 @@ class ScriptTests(unittest.TestCase):
                 if (!soundexists("test_voice") || soundexists("no_voice")) wrong_alias();
                 level.player setreverb("snd_enveffectsprio_level", "stonecorridor", 1, .25, .75);
                 level.player deactivatereverb("snd_enveffectsprio_shellshock", .1);
+                e setsoundblend("rain_null","rain",.25);
+                e setsoundblend("rain_null","rain",.75);
                 e enableaimassist();
                 e setcandamage(true);
                 e moveto((40,0,0), .15);

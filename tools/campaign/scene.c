@@ -2,6 +2,7 @@
 #include "probe.h"
 #include "actor_vm.h"
 #include "vehicle_view.h"
+#include "calls_sound.h"
 #include "player.h"
 #include "arms.h"
 #include "rig.h"
@@ -95,7 +96,8 @@ static void DrawScene(const SpFrame *frame, void *ctx)
             ++view->steps;
     }
     if (!SpPlaySounds(view->mission)) view->failed = 1;
-    SpVehicleSounds(view->mission->world,frame,view->check);
+    if (!view->restoring && !CallsMix(view->mission)) view->failed = 1;
+    if (!view->restoring) SpVehicleSounds(view->mission->world,frame,view->check);
     SND_Update();
     if (view->restoring) {
         SpArmsDiscardBursts();

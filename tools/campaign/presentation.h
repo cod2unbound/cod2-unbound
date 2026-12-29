@@ -2,7 +2,7 @@
 #define CAMPAIGN_PRESENTATION_H
 #include "host.h"
 
-enum { SP_HUD = 128, SP_OBJECTIVES = 32, SP_SOUNDS = 64 };
+enum { SP_BLENDS = 512, SP_HUD = 128, SP_OBJECTIVES = 32, SP_SOUNDS = 64 };
 typedef struct {
     int used, foreground;
     float x, y, width, height, scale, sort, color[3], alpha;
@@ -27,6 +27,11 @@ typedef struct {
     int master;
 } SpSound;
 typedef struct {
+    SpId source;
+    char low[128], high[128];
+    float amount;
+} SpBlend;
+typedef struct {
     char room[64];
     float dry, wet;
     unsigned serial, fadeMs;
@@ -38,6 +43,7 @@ typedef struct {
     SpHud hud[SP_HUD];
     SpObjective objectives[SP_OBJECTIVES];
     SpSound sounds[SP_SOUNDS];
+    SpBlend blends[SP_BLENDS];
     int current, skip, transition;
     char menu[48];
     char reply[48];
@@ -47,5 +53,5 @@ typedef struct {
     unsigned hintUntil;
     char hint[512], movie[96], nextMap[96];
 } SpPresentation;
-extern const SpField spPresentationFields[], spHudFields[], spObjectiveFields[], spSoundFields[];
+extern const SpField spBlendFields[], spPresentationFields[], spHudFields[], spObjectiveFields[], spSoundFields[];
 #endif

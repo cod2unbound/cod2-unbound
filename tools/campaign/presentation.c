@@ -1,6 +1,7 @@
 #include "probe.h"
 #include "mission.h"
 #include "presentation.h"
+#include "calls_sound.h"
 #include <strings.h>
 
 extern void Scr_SetClassMap(int), Scr_AddClassField(int, const char *, unsigned);
@@ -18,6 +19,7 @@ extern scr_entref_t Scr_GetEntityRef(unsigned);
     SP_FIELD(SpPresentation, reverb[n].dry, "f32"), SP_FIELD(SpPresentation, reverb[n].wet, "f32"), \
     SP_FIELD(SpPresentation, reverb[n].serial, "u32"), SP_FIELD(SpPresentation, reverb[n].fadeMs, "u32")
 const SpField spPresentationFields[] = {
+    SP_FIELD(SpPresentation, blends, "blend[]"),
     SP_FIELD(SpPresentation, music, "string128"), SP_FIELD(SpPresentation, musicSerial, "u32"),
     SP_FIELD(SpPresentation, musicFadeMs, "u32"),
     REVERB_FIELDS(0), REVERB_FIELDS(1),
@@ -53,6 +55,10 @@ const SpField spObjectiveFields[] = {
     SP_FIELD(SpObjective, argument, "string64"),
     SP_FIELD(SpObjective, icon, "string96"), SP_FIELD(SpObjective, location, "vec3"),
     SP_FIELD(SpObjective, positioned, "bool"), SP_FIELD(SpObjective, entity, "slot+generation"), {0}
+};
+const SpField spBlendFields[] = {
+    SP_FIELD(SpBlend, source, "slot+generation"), SP_FIELD(SpBlend, low, "string128"),
+    SP_FIELD(SpBlend, high, "string128"), SP_FIELD(SpBlend, amount, "f32"), {0}
 };
 const SpField spSoundFields[] = {
     SP_FIELD(SpSound, source, "slot+generation"), SP_FIELD(SpSound, alias, "string128"),
@@ -395,6 +401,7 @@ BuiltinFunction MissionDisplayFunction(const char *name)
 }
 BuiltinMethod MissionDisplayMethod(const char *name)
 {
+    if (!strcmp(name, "setsoundblend")) return (BuiltinMethod)CallsBlend;
     if (!strcmp(name, "setreverb")) return (BuiltinMethod)Reverb;
     if (!strcmp(name, "deactivatereverb")) return (BuiltinMethod)Deactivate;
     if (!strcmp(name, "openmenu")) return (BuiltinMethod)OpenMenu;
