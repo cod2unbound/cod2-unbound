@@ -605,6 +605,19 @@ int SpArmsBurstPending(int time)
     return arms.pending || arms.fxCursor != SpEffectCount() || time <= arms.effectEnd;
 }
 
+void SpArmsZoom(refdef_t *camera)
+{
+    playerState_t *ps = &arms.frame;
+    int id = BG_GetViewmodelWeaponIndex(ps);
+    if (id && arms.guns[id].object) {
+        WeaponDef *def = BG_GetWeaponDef(id);
+        if (def->fAdsZoomFov > 0) {
+            camera->fov_x += ps->fWeaponPosFrac * (def->fAdsZoomFov-camera->fov_x);
+            camera->fov_y = atanf(tanf(camera->fov_x*(float)M_PI/360)*camera->height/camera->width)*360/(float)M_PI;
+        }
+    }
+}
+
 void SpArmsDraw(refdef_t *camera)
 {
     playerState_t *ps = &arms.frame;
@@ -615,11 +628,7 @@ void SpArmsDraw(refdef_t *camera)
     cg->predictedPlayerState = *ps;
     cg->refdef = *camera;
     if (id && arms.guns[id].object) {
-        WeaponDef *def = BG_GetWeaponDef(id);
-        if (def->fAdsZoomFov > 0) {
-            camera->fov_x += ps->fWeaponPosFrac * (def->fAdsZoomFov-camera->fov_x);
-            camera->fov_y = atanf(tanf(camera->fov_x*(float)M_PI/360)*camera->height/camera->width)*360/(float)M_PI;
-        }
+        SpArmsZoom(camera);
         CG_WeaponRunXModelAnims(ps, &cg_weaponsArray[id]);
         SpRigDraw(&arms.guns[id], camera->vieworg, ps->viewangles, 1, 0);
     }

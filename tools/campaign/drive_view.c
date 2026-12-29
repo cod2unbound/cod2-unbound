@@ -1,0 +1,279 @@
+/* Observation and steering for the local SDL test. No notifications,
+   teleportation, script variables, hidden trigger searches or aim targets
+   from the squad's internal awareness. */
+#include "probe.h"
+#include "drive.h"
+#include "actor_vm.h"
+#include "collision.h"
+#include "overlay.h"
+#include "arms.h"
+#include <strings.h>
+
+extern void CM_LinkWorld(void);
+extern int CM_PointTraceStaticModelsComplete(const float *, const float *, int);
+static struct {
+    Nav *graph;
+    refdef_t camera;
+    SpTactics tactics;
+    SpLeg legs[256];
+    unsigned count, current, stuck, lastPlan;
+    int node, from, goal, avoid;
+    vec3_t previous, planned;
+    int walking;
+} driver;
+
+int SpDriveStart(Nav *g)
+{
+    driver.graph = g;
+    driver.node = driver.from = driver.goal = driver.avoid = -1;
+    const char *p = getenv("COD2_CAMPAIGN_ROUTE");
+    while (p && *p) {
+        if (driver.count == 256) return 0;
+        SpLeg *leg = driver.legs+driver.count++;
+        int bytes = 0;
+        unsigned slot = 0;
+        if (sscanf(p,"%u %u %f %f %f %f %11[.a-z1-4];%n",&slot,&leg->ticks,
+                   leg->point,leg->point+1,leg->point+2,&leg->radius,leg->keys,&bytes) != 7 ||
+            !bytes || !isfinite(leg->point[0]+leg->point[1]+leg->point[2]+leg->radius)) return 0;
+        p += bytes;
+        if (slot) {
+            unsigned i = 0;
+            while (i < g->count && g->nodes[i].id.slot != slot) ++i;
+            if (i == g->count) {
+                fprintf(stderr,"Not a path node: %u\n",slot);
+                return 0;
+            }
+            memcpy(leg->point,g->nodes[i].pos,sizeof(vec3_t));
+        }
+    }
+    CM_LinkWorld();
+    return 1;
+}
+
+void SpDriveCamera(const refdef_t *camera)
+{
+    driver.camera = *camera;
+    SpArmsZoom(&driver.camera);
+}
+
+static float Bearing(const float *a, const float *b)
+{
+    return atan2f(b[1]-a[1],b[0]-a[0])*(180/M_PI);
+}
+
+/* Only return a screen direction after the ray actually intersects the
+   rendered uniform. The nearest animated body wins, including friends. */
+static void Observe(SpMission *m, SpObservation *o)
+{
+    const refdef_t *c = &driver.camera;
+    if (!c->width || !o->armed || o->reply) return;
+    SpWorld *w = m->world;
+    SpHost *h = w->host;
+    SpId me = h->entities[0].pose.id;
+    float range = SpDriveRange(m->fog,m->cullDistance);
+    float best = range*range;
+    for (unsigned i = 1; i < h->count; ++i) {
+        const SpEntity *e = h->entities+i;
+        const SpCastMember *a = m->actors[i];
+        if (!e->visible || !a || a->id.generation != e->pose.id.generation ||
+            !a->body || !strcasestr(a->body,"character_german")) continue;
+        const float *p = e->pose.origin;
+        /* Test several parts of the silhouette, including a crouching
+           or prone soldier. Never infer visibility from the origin. */
+        static const float heights[] = {61,46,36,22,13};
+        for (unsigned k = 0; k < sizeof(heights)/sizeof(*heights); ++k) {
+            vec3_t q = {p[0],p[1],p[2]+heights[k]};
+            float d = NavDistance2(c->vieworg,q);
+            if (d >= best || !SpInFrame(c->vieworg,c->viewaxis[0],q,c->fov_x,c->fov_y)) continue;
+            if (SpLineMask(w,c->vieworg,q,me,0x00801803).fraction < 1 ||
+                !CM_PointTraceStaticModelsComplete(c->vieworg,q,0x00801803) ||
+                SpVisibility(c->vieworg,q) < .2f) continue;
+            SpRayHit hit = {.fraction=1};
+            if (!SpWeaponTrace(&hit,c->vieworg,q,me,0) || hit.surface.generation != a->id.generation) continue;
+            best = d;
+            o->seen = 1;
+            o->aimYaw = Bearing(c->vieworg,q);
+            o->aimPitch = atan2f(c->vieworg[2]-q[2],hypotf(q[0]-c->vieworg[0],q[1]-c->vieworg[1]))*(180/M_PI);
+            break;
+        }
+    }
+}
+
+/* The compass gives a bearing, not a range or a floor number. Project
+   that bearing onto the local graph and refresh as the player moves. */
+static int Compass(SpMission *m, const float *p, float *to)
+{
+    const SpPresentation *ui = &m->display;
+    SpHost *h = m->world->host;
+    for (int j = -1; j < SP_OBJECTIVES; ++j) {
+        int i = j < 0 ? ui->current : j;
+        if (i < 0 || i >= SP_OBJECTIVES) continue;
+        const SpObjective *o = ui->objectives+i;
+        if ((j >= 0 && !o->additional && o->ringUntil <= h->state.tick) ||
+            !*o->state || !strcmp(o->state,"invisible") || !strcmp(o->state,"empty") ||
+            !strcmp(o->state,"done")) continue;
+        const float *q = o->positioned ? o->location : NULL;
+        if (o->entity.generation) {
+            SpEntity *e = SpResolve(h,o->entity);
+            q = e && e->visible ? e->pose.origin : NULL;
+        }
+        for (int k = 0; !q && k < 32; ++k)
+            if (o->markers & (1u<<k)) q = o->points[k];
+        if (!q) continue;
+        float a = Bearing(h->state.eye,q)*(M_PI/180);
+        to[0] = p[0]+768*cosf(a);
+        to[1] = p[1]+768*sinf(a);
+        to[2] = p[2];
+        return 1;
+    }
+    return 0;
+}
+
+static int Near(const float *p, const float *q, float r)
+{
+    return hypotf(q[0]-p[0],q[1]-p[1]) <= r && fabsf(p[2]-q[2]) < 72;
+}
+
+/* Find an entry point reachable on foot and the connected point nearest
+   the desired bearing. Use the existing weighted route between them. */
+static void Plan(Nav *g, NavAgent agent, const float *p, const float *to, unsigned now)
+{
+    int queue[8192], root[8192];
+    unsigned tail = 0;
+    driver.node = driver.from = driver.goal = -1;
+    driver.lastPlan = now;
+    memcpy(driver.planned,to,sizeof(vec3_t));
+    if (g->count > 8192) return;
+    for (unsigned i = 0; i < g->count; ++i) {
+        const float *q = g->nodes[i].pos;
+        root[i] = -1;
+        if (NavDistance2(p,q) > 240*240 || !NavAllowed(g,i,agent) ||
+            (!Near(p,q,22) && g->trace(g->context,p,q,NAV_STAND))) continue;
+        root[i] = i;
+        queue[tail++] = i;
+    }
+    float best = 1e30f;
+    for (unsigned k = 0; k < tail; ++k) {
+        int i = queue[k];
+        const NavNode *n = g->nodes+i;
+        float d = NavDistance2(n->pos,to);
+        if (d < best) {
+            driver.node = root[i];
+            driver.goal = i;
+            best = d;
+        }
+        for (unsigned j = 0; j < n->count; ++j) {
+            unsigned next = g->links[n->first+j].to;
+            if (root[next] >= 0 || !NavOpen(g,i,next,agent)) continue;
+            root[next] = root[i];
+            queue[tail++] = next;
+        }
+    }
+}
+
+static void Steer(const float *p, const float *to, unsigned now, SpControls *out)
+{
+    Nav *g = driver.graph;
+    NavAgent a = {g->world->host->entities[0].pose.id,NAV_ALLY,NAV_ANY,driver.avoid};
+    if (driver.stuck == 16) {
+        driver.avoid = a.avoid = driver.node;
+        driver.lastPlan = 0;
+    }
+    if (!Near(p,to,64) && g->trace(g->context,p,to,NAV_STAND)) {
+        if (!driver.lastPlan || NavDistance2(driver.planned,to) > 256*256 ||
+            (driver.node < 0 && now-driver.lastPlan >= 20) ||
+            (driver.node >= 0 && !NavAllowed(g,driver.node,a))) Plan(g,a,p,to,now);
+        while (driver.node >= 0 && Near(p,g->nodes[driver.node].pos,24)) {
+            int next = driver.node == driver.goal ? -1 : NavNext(g,driver.node,driver.goal,a,NULL);
+            driver.from = driver.node;
+            driver.node = next;
+        }
+        if (driver.node >= 0) {
+            to = g->nodes[driver.node].pos;
+            const NavLink *edge = NavEdge(g,driver.from,driver.node);
+            if (edge && edge->ladder) out->pitch = to[2] > p[2] ? -55 : 55;
+            if (edge && edge->wallHop) strcat(out->keys,"x");
+            else if (edge && edge->stances && !(edge->stances & NAV_STAND))
+                strcat(out->keys,edge->stances & NAV_CROUCH ? "c" : "z");
+        }
+    } else driver.lastPlan = 0;
+    out->yaw = Bearing(p,to);
+}
+
+static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
+{
+    while (driver.current < driver.count) {
+        SpLeg *leg = driver.legs+driver.current;
+        if (leg->ticks) {
+            out->yaw = leg->point[0];
+            out->pitch = leg->point[1];
+            strcpy(out->keys,leg->keys);
+            if (!--leg->ticks) ++driver.current;
+            return;
+        }
+        if (!Near(p,leg->point,leg->radius)) {
+            strcpy(out->keys,"w");
+            if (strcmp(leg->keys,".")) strcat(out->keys,leg->keys);
+            out->yaw = Bearing(p,leg->point);
+            break;
+        }
+        fprintf(stderr,"Drive leg %u reached at %u\n",++driver.current,now);
+    }
+    if (driver.current == driver.count) {
+        vec3_t dest;
+        if (!Compass(m,p,dest)) {
+            out->yaw += 4;
+            return;
+        }
+        strcpy(out->keys,"w");
+        Steer(p,dest,now,out);
+    }
+    if (driver.stuck >= 8) {
+        strcat(out->keys,(now/16)%2 ? "a" : "d");
+        if (!(driver.stuck%12)) strcat(out->keys,"x");
+        else if (!strpbrk(out->keys,"cz")) strcat(out->keys,driver.stuck%48 < 24 ? "c" : "z");
+    }
+}
+
+void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
+{
+    SpHost *h = m->world->host;
+    const float *p = h->entities[0].pose.origin;
+    unsigned now = h->state.tick;
+    const SpInventory *inv = &m->inventory;
+    SpObservation o = {.tick=now,.pitch=player->input.pitch,.yaw=player->input.yaw};
+    SpControls out = {0,o.yaw,""};
+    if (*m->display.menu)
+        o.reply = !strcmp(m->display.menu,"moscow_difficulty") ? '1'+m->display.skill : 'n';
+    const char *hint = SpUseHint(m->world);
+    o.use = hint != NULL;
+    o.plant = hint && strcasestr(hint,"PLANT");
+    for (int i = 0; i < SP_HUD; ++i) {
+        const SpHud *e = m->display.hud+i;
+        if (e->used && e->alpha > 0 && (!strcmp(e->shader,"overlay_low_health") ||
+            !strcmp(e->text,"GAME_GET_TO_COVER"))) o.warning = 1;
+    }
+    if (inv->current && !inv->disabled) {
+        o.armed = 1;
+        o.clip = inv->items[inv->current].clip;
+        o.reserve = inv->items[inv->current].reserve;
+        o.reloading = inv->reloading;
+    }
+    driver.stuck = driver.walking && NavDistance2(p,driver.previous) < 1 ? driver.stuck+1 : 0;
+    memcpy(driver.previous,p,sizeof(vec3_t));
+    Observe(m,&o);
+    if (!o.reply && !o.warning && (!o.use || driver.tactics.used) && (!o.seen || (!o.clip && !o.reserve)) && now >= driver.tactics.retreat &&
+        now >= driver.tactics.cover && !inv->frozen) Travel(m,p,now,&out);
+    if (o.armed && !o.clip && !o.reserve && !o.reply && !o.use)
+        strcpy(out.keys,inv->selected == inv->slots[0] ? "2" : "1");
+    SpReact(&driver.tactics,&o,&out);
+    driver.walking = strchr(out.keys,'w') != NULL;
+    float scale = fmaxf(.01f,.1f*SpShockSensitivity(&m->display));
+    int dx = (int)lroundf(remainderf(o.yaw-out.yaw,360)/scale);
+    int dy = (int)lroundf((out.pitch-o.pitch)/(m->display.inverted ? -scale : scale));
+    snprintf(line,size,"%u %d %d %s;",now,dx,dy,*out.keys ? out.keys : ".");
+    if (!(now%20) || o.seen || o.use || o.warning)
+        fprintf(stderr,"Drive %u at %.1f %.1f %.1f leg %u node %d stuck %u look %.1f %.1f keys %s seen %d warning %d ammo %d/%d hint %s\n",
+                now,p[0],p[1],p[2],driver.current,driver.node,driver.stuck,out.yaw,out.pitch,
+                *out.keys ? out.keys : ".",o.seen,o.warning,o.clip,o.reserve,hint ? hint : "-");
+}
