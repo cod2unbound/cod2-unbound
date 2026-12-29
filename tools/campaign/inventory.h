@@ -1,0 +1,20 @@
+#ifndef CAMPAIGN_INVENTORY_H
+#define CAMPAIGN_INVENTORY_H
+#include "host.h"
+enum { SP_WEAPONS = 128, SP_PRIMARY = 1, SP_FRAG, SP_SMOKE, SP_EQUIPMENT };
+typedef struct {
+    char name[48];
+    int kind, capacity, maximum, initial;
+    int owned, clip, reserve;
+} SpWeapon;
+typedef struct {
+    SpWeapon items[SP_WEAPONS];
+    int count, slots[2], selected, offhand, current;
+    int frozen, disabled, buttons, use, aiming, reloading;
+} SpInventory;
+
+extern const SpField spWeaponFields[], spInventoryFields[];
+int SpWeaponIndex(const SpInventory *, const char *);
+int SpGive(SpInventory *, int);
+void SpTake(SpInventory *, int);
+#endif

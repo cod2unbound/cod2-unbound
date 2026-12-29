@@ -1,0 +1,28 @@
+#ifndef CAMPAIGN_MISSION_H
+#define CAMPAIGN_MISSION_H
+#include "host.h"
+void MissionInit(const char *map);
+void MissionRead(unsigned bytes);
+void MissionTag(const char *, const char *);
+void MissionField(const char *, const char *);
+void MissionBind(void);
+#include "live.h"
+void MissionPresentation(SpPresentation *, SpHost *);
+void MissionHudField(int, int, int);
+void MissionFades(void);
+BuiltinFunction MissionDisplayFunction(const char *);
+BuiltinMethod MissionDisplayMethod(const char *);
+void MissionWeapon(const char *, int, int, int, int);
+void MissionWeapons(SpInventory *);
+BuiltinMethod MissionWeaponMethod(const char *);
+SpMission *MissionPrepare(void);
+void MissionRun(scr_func_t entry);
+int MissionTick(SpHost *);
+int MissionPending(void);
+int MissionWaiting(void);
+void MissionStats(void);
+BuiltinFunction MissionFunction(const char *);
+BuiltinMethod MissionMethod(const char *);
+_Noreturn void Failure(const char *, unsigned);
+_Noreturn void Stop(const char *);
+#endif

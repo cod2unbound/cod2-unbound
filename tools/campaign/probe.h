@@ -5,10 +5,7 @@
 #include <math.h>
 #include <stdlib.h>
 
-typedef struct {
-    vec3_t feet;
-    float yaw;
-} Player;
+#include "host.h"
 
 typedef struct {
     int pixels;
