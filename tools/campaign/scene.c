@@ -175,7 +175,7 @@ static void DrawScene(const SpFrame *frame, void *ctx)
 }
 
 /* Test events stay on our own SDL queue, never the system input stream. */
-static int Replay(unsigned tick, int fixture)
+static int Replay(unsigned tick, int fixture, int checkMark)
 {
     typedef struct { unsigned tick; int key, down, dx, dy; } Action;
     static const Action throws[] = {
@@ -261,7 +261,16 @@ static int Replay(unsigned tick, int fixture)
         {1220, -SDL_BUTTON_RIGHT, 0},
         {1240, SDL_SCANCODE_N, 1},
         {1242, SDL_SCANCODE_N, 0},
+        /* The first two rounds now stop on static models. The renderer
+           projects marks onto world surfaces, so test one shot into
+           the ground after the range, then return to the same aim. */
+        {1300, 0, 0, 0, 600},
+        {1302, -SDL_BUTTON_LEFT, 1},
+        {1304, -SDL_BUTTON_LEFT, 0},
+        {1310, 0, 0, 0, -600},
     };
+    /* A supplied recording owns every input after the mouse prompt. */
+    if (!checkMark && tick > 1242) return 1;
     const Action *route = fixture ? throws : walk;
     unsigned count = (fixture ? sizeof(throws) : sizeof(walk)) / sizeof(Action);
     for (unsigned i = 0; i < count; ++i) {
@@ -556,6 +565,7 @@ int SpScene(int check)
         view.driving = view.training = 1;
         view.sparse = getenv("COD2_CAMPAIGN_SPARSE") != NULL;
     }
+    int checkMark = check && !view.training && !view.fixture && !strcmp(map,"moscow");
     if (!sdl_gl_window)
         return 1;
     SDL_SetWindowTitle(sdl_gl_window, "Campaign");
@@ -670,7 +680,7 @@ int SpScene(int check)
             const char *row = command;
             if (!Training(&row,host->state.tick,&view.capture)) { ok = 0; break; }
             if (host->state.tick && !(host->state.tick%400)) view.capture = 1;
-        } else if (check && ((!view.resumed && !Replay(host->state.tick,view.fixture)) ||
+        } else if (check && ((!view.resumed && !Replay(host->state.tick,view.fixture,checkMark)) ||
                              (view.training && !Training(&input,host->state.tick,&view.capture)))) {
             ok = 0;
             break;
