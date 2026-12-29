@@ -13,6 +13,8 @@ import { checkLook } from "@/components/controls"
 import type { LibraryProps } from "@/components/library-door"
 import { DropToAdd } from "@/components/library-drop"
 import { FileName, listHead, listRow, MapScene, RecordedName, usePicture } from "@/components/library-parts"
+import { RecordingLink } from "@/components/recording-link"
+import { watchPrefix } from "@/lib/recording-link"
 import { RecordingView } from "@/components/library-recording"
 import { RenameSheet, ScreenshotSheet, StatisticsSheet } from "@/components/library-sheets"
 import { Banner, Empty, Group, Row, Status } from "@/components/parts"
@@ -101,7 +103,10 @@ function useFreshLists() {
 export function LibraryPage({ launcher, onWatch }: LibraryProps) {
   const { matchSummaries: summariesOn } = useStore(launcher.settings, () => launcher.settings.preferences)
   const state = useStore(library)
-  const { tab, recording } = libraryRoute(useHash())
+  const hash = useHash()
+  const { tab, recording } = libraryRoute(hash)
+  const setup = useStore(launcher.setup)
+  const page = useStore(launcher.page)
   const { demos, screenshots, matches, status } = state
   const showsMatches = features.matchSummaries || matches.length > 0
   const tabs: readonly LibraryTab[] = showsMatches ? ["matches", "demos", "screenshots"] : ["demos", "screenshots"]
@@ -280,6 +285,8 @@ export function LibraryPage({ launcher, onWatch }: LibraryProps) {
           )}
         </main>
       )}
+      {hash.startsWith(watchPrefix) && !setup.open && !page.settingsOpen && !page.sheet &&
+        <RecordingLink key={hash} hash={hash} library={library} />}
       <DropToAdd
         onFiles={dropped => {
           if (shown !== "demos" || recording !== null) location.hash = tabHash("demos")

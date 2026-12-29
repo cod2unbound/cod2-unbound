@@ -323,7 +323,7 @@ export function createLauncher() {
         let crashed = false
         try { crashed = sessionStorage.getItem(`${GameLaunch.scope}stopped`) !== null } catch { /* No storage, no notice. */ }
         const question = owed()
-        if (question && !crashed && !setup.state.open && !page.state.settingsOpen && page.state.sheet === null && !crashes.state.status) page.set({ sheet: question })
+        if (question && !location.hash.startsWith("#library/watch=") && !crashed && !setup.state.open && !page.state.settingsOpen && page.state.sheet === null && !crashes.state.status) page.set({ sheet: question })
       }, 1500)
       follow()
       trim()

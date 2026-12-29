@@ -447,3 +447,39 @@ test('recordings dropped on another page are handed over once, and nothing else 
     delete globalThis.location;
   }
 });
+
+test('recording links show the exact HTTPS host and reject local, hidden and ambiguous destinations before a request', async () => {
+  const {watchPrefix, recordingLink, fetchRecording, recordingSites} = await lib('recording-link');
+  const hash = address => watchPrefix + encodeURIComponent(address);
+  const good = 'https://league.example/cup/final%201.dm_1';
+  const signal = new AbortController().signal;
+  assert.deepEqual(recordingLink(hash(good)), {address: good, name: 'final 1.dm_1', host: 'league.example'});
+  const calls = [];
+  const request = async (url, options) => { calls.push({url, options}); return new Response('demo'); };
+  for (const address of ['http://league.example/a.dm_1', 'https://league.example/a.dm_1?x', 'https://league.example/a.dm_1#x',
+    ...['127.0.0.1','[::1]','0x7f000001','localhost','foo.local','sub.localhost','foo.home.arpa','name@league.example',
+      'league.example:8080', 'example.com/..', 'example.com/%2e%2e', 'example.com/%2f', 'example.com/%00'].map(host => 'https://' + host + '/a.dm_1'),
+    'https://league.example/file.zip', 'https://league.example/a%ZZ.dm_1']) {
+    assert.equal(recordingLink(hash(address)), null, address);
+    await assert.rejects(fetchRecording(hash(address), signal, request));
+  }
+  assert.equal(recordingLink(watchPrefix+'%'),null);
+  assert.deepEqual(calls, []);
+  const file = await fetchRecording(hash(good), signal, request);
+  assert.equal(file.name, 'final 1.dm_1');
+  assert.equal(await file.text(), 'demo');
+  assert.equal(calls[0].url, good);
+  assert.equal(calls[0].options.mode, 'cors');
+  assert.equal(calls[0].options.credentials, 'omit');
+  assert.equal(calls[0].options.redirect, 'error');
+  assert.equal(calls[0].options.referrerPolicy, 'no-referrer');
+  assert.deepEqual(recordingSites(), ['league.example']);
+  for (const response of [new Response(''), new Response('no',{status:404}), new Response('demo',{headers:{'content-length':2**30}})])
+    await assert.rejects(fetchRecording(hash(good),signal,async()=>response));
+  const chunk = new Uint8Array(1024*1024);
+  let cancelled = false;
+  await assert.rejects(fetchRecording(hash(good), signal, async()=>new Response(new ReadableStream({
+    pull(controller) { controller.enqueue(chunk); }, cancel() { cancelled=true; },
+  }))), /too large/);
+  assert(cancelled);
+});

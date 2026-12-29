@@ -9,6 +9,7 @@ import { SeeWhatsSent } from "@/components/questions"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { deleteMatchesTitle } from "@/core/matches"
+import { recordingSites } from "@/lib/recording-link"
 import { contacts } from "@/lib/contacts.ts"
 import { features } from "@/lib/features.ts"
 import { keyDecided, keyLooksRight } from "@/lib/key-words.ts"
@@ -125,6 +126,7 @@ export function Privacy({ launcher }: { launcher: Launcher }) {
       </Section>
       <Section title="What CoD2 Unbound contacts">
         <Group>
+          <Row title="Recording links" detail={`Only when you choose Open Recording. The site sees your internet address and the launcher’s site. No cookies or recordings are sent. Sites asked in this tab: ${recordingSites().join(", ") || "none"}.`} />
           {contacts(sends).map(({ who, when }) => (
             <div key={who} className="flex min-h-10 items-center gap-3.5 px-5 py-2.25">
               <span className="w-47.5 shrink-0 text-sm">{who}</span>
