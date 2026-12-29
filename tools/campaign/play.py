@@ -11,6 +11,8 @@ import tempfile
 
 import sweep
 import vehicle_window
+import progress
+import window
 
 
 def catalogue(game, stage, loadout=False):
@@ -98,10 +100,20 @@ def drive_route(lines):
     return ''.join(result)
 
 
+def run_client(cmd, home, payload, env, **options):
+    (home/'.cod2').mkdir()
+    (home/'.cod2/preferences').write_text('codkey=000000000000000086D3\n')
+    print('Campaign output', home, file=sys.stderr, flush=True)
+    return subprocess.run(cmd, input=payload, cwd=home, env=env, **options)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--skill', type=int, choices=range(4), help='Starting difficulty, 0 to 3')
-    parser.add_argument('--map', default='moscow', help='Campaign stage name')
+    parser.add_argument('--map', help='Start a stage directly, outside menu progress')
+    parser.add_argument('--check-profile', action='store_true', help='Check a new private campaign and its checkpoint silently')
+    parser.add_argument('--menu', action='store_true', help='Start at the campaign menu')
+    parser.add_argument('--workers', type=Path, help='Headless build with the menu and progress workers')
     parser.add_argument('--client', type=Path, required=True, help='Native campaign executable')
     parser.add_argument('--data', type=Path, required=True, help='Local game folder')
     parser.add_argument('--check', action='store_true', help='Walk a fixed route silently and save two pictures')
@@ -117,6 +129,13 @@ def main():
     parser.add_argument('--resume', metavar='RUN', help='Resume a verified checkpoint from a prior run directory under --output')
     mode.add_argument('--vehicle', action='store_true', help='Drive the tank in a separate silent test mission')
     args = parser.parse_args()
+    if args.check_profile:
+        args.menu = args.check = True
+    if args.menu and (args.map or args.skill is not None or args.resume or args.training or
+                      args.loadout or args.skip or args.vehicle or args.record or args.drive is not None):
+        parser.error('choose either the campaign menu or a direct stage')
+    use_menu = args.menu or not (args.check or args.map or args.resume or args.skill is not None or args.vehicle)
+    args.map = args.map or 'moscow'
     if (args.route or args.sparse) and args.drive is None:
         parser.error('--route and --sparse require --drive')
     if args.drive is not None and (not args.check or not 1 <= args.drive <= 72000 or args.vehicle
@@ -124,13 +143,17 @@ def main():
         parser.error('--drive requires --check, a gameplay stage and 1 to 72000 ticks')
     if (args.record or args.loadout or args.training) and not (args.check and args.map == 'moscow'):
         parser.error('recording, loadout and training require --check on moscow')
-    if not os.environ.get('COD2_MAC_SHADER_CACHE') or os.environ.get('COD2_MAC_APPROXIMATE_SHADERS'):
+    if sys.platform == 'darwin' and (not os.environ.get('COD2_MAC_SHADER_CACHE') or
+                                     os.environ.get('COD2_MAC_APPROXIMATE_SHADERS')):
         parser.error('prepare the native shader cache first')
     if args.resume and (args.record or args.loadout or args.vehicle):
         parser.error('checkpoint replay needs a gameplay stage')
     if args.resume and args.skill is not None:
         parser.error('the checkpoint already contains the difficulty')
     game = args.data.resolve()
+    if args.output.resolve().is_relative_to(game):
+        parser.error('choose a private output folder outside the game')
+    campaign = None
     extra_frames = 0
     try:
         if args.route:
@@ -141,13 +164,26 @@ def main():
                 training, extra_frames = training_input(lines)
         if not sweep.MAP.fullmatch(f'maps/{args.map}.d3dbsp'):
             parser.error('invalid map name')
-        payload = vehicle_window.fixture(game, args) if args.vehicle else catalogue(game, args.map, args.loadout)
-        if not args.loadout and not args.vehicle and not args.map.startswith(('slideshow_', 'movie_')):
-            import progress
+        stock = None
+        if not args.loadout and not args.vehicle:
             stock = progress.stock(game)
-            payload = stock[4] + payload
-        elif args.resume:
-            parser.error('only gameplay stages have a local checkpoint')
+        if use_menu:
+            if args.check_profile:
+                args.output.mkdir(parents=True, exist_ok=True)
+                profile = Path(tempfile.mkdtemp(prefix='check-', dir=args.output.resolve()))
+            else:
+                profile = args.output.resolve() / 'window-profile'
+            if profile.is_symlink():
+                parser.error('choose a private campaign profile')
+            workers = args.workers or args.client.resolve().parent / 'campaign'
+            campaign = window.Campaign(workers.resolve(), profile, stock)
+            payload = campaign.manifest()
+        else:
+            payload = vehicle_window.fixture(game, args) if args.vehicle else catalogue(game, args.map, args.loadout)
+            if stock and not args.map.startswith(('slideshow_', 'movie_')):
+                payload = stock[4] + payload
+            elif args.resume:
+                parser.error('only gameplay stages have a local checkpoint')
     except (OSError, KeyError, ValueError, subprocess.TimeoutExpired) as exc:
         parser.error(str(exc))
     args.output.mkdir(parents=True, exist_ok=True)
@@ -163,7 +199,10 @@ def main():
         parser.error('--skip requires --check and a presentation stage')
     for name in ('COD2_CAMPAIGN_RECORD', 'COD2_CAMPAIGN_LOADOUT', 'COD2_CAMPAIGN_SKIP', 'COD2_CAMPAIGN_TRAINING'):
         env.pop(name, None)
-    env.pop('COD2_CAMPAIGN_RESUME', None)
+    for key in ('COD2_CAMPAIGN_RESUME', 'COD2_CAMPAIGN_MENU', 'COD2_CAMPAIGN_PROFILE', 'COD2_CAMPAIGN_CREDITS'):
+        env.pop(key, None)
+    if campaign:
+        env['COD2_CAMPAIGN_MENU'] = '1'
     if args.resume:
         prior = args.output.resolve() / args.resume
         if not re.fullmatch(r'campaign-[a-zA-Z0-9_-]+', args.resume) or prior.is_symlink() or not prior.is_dir():
@@ -189,18 +228,72 @@ def main():
     if args.check:
         env.update(SDL_AUDIODRIVER='dummy', COD2_SETUP_NONINTERACTIVE='1', COD2_CRASH_NOPOPUP='1')
         cmd.append('--check')
+    if args.check_profile:
+        env.pop('COD2_CAMPAIGN_MENU')
+
+        def launch(stage, skill):
+            folder = Path(tempfile.mkdtemp(prefix='stage-', dir=home))
+            local = dict(env, HOME=str(folder), CFFIXED_USER_HOME=str(folder), COD2_CAMPAIGN_HOME=str(folder),
+                         COD2_CAMPAIGN_MAP=stage, COD2_CAMPAIGN_SKILL=skill)
+            if campaign.credits:
+                local.update(COD2_CAMPAIGN_CREDITS='1', COD2_CAMPAIGN_DRIVE='150')
+            else:
+                local['COD2_CAMPAIGN_PROFILE'] = str(campaign.home)
+            data = campaign.manifest() + campaign.payload(stage)
+            result = run_client(cmd, folder, data, local, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, timeout=180)
+            text = result.stdout.decode('utf8', 'replace')
+            print(text, file=sys.stderr, flush=True)
+            if result.returncode:
+                raise ValueError(f'{stage} stopped with exit code {result.returncode}.')
+            return text
+
+        try:
+            window.check_profile(campaign, launch)
+        except (OSError, KeyError, ValueError, subprocess.TimeoutExpired) as exc:
+            parser.error(str(exc))
+        return 0
     while True:
-        (home/'.cod2').mkdir()
-        (home/'.cod2/preferences').write_text('codkey=000000000000000086D3\n')
-        print('Campaign output', home, file=sys.stderr, flush=True)
-        rc = subprocess.run(cmd, input=payload, cwd=home, env=env).returncode
-        if args.check or rc not in (20, 21):
+        rc = run_client(cmd, home, payload, env).returncode
+        if args.check or rc not in (20, 21, 22, 23, 24):
             break
-        if rc == 20:
+        if campaign:
+            try:
+                if rc == 24:
+                    launch = campaign.choose((home/'selection').read_text(encoding='ascii').strip())
+                elif rc == 22:
+                    launch = None
+                elif rc == 21:
+                    target, skill = (home/'next-stage').read_text(encoding='ascii').split()
+                    launch = campaign.advance(env['COD2_CAMPAIGN_MAP'], target, skill)
+                elif campaign.credits:
+                    launch = ('credits', '1')
+                else:
+                    launch = campaign.choose('restart' if rc == 23 else 'continue')
+                for key in ('COD2_CAMPAIGN_MENU', 'COD2_CAMPAIGN_PROFILE', 'COD2_CAMPAIGN_CREDITS'):
+                    env.pop(key, None)
+                if launch:
+                    stage, skill = launch
+                    env.update(COD2_CAMPAIGN_MAP=stage, COD2_CAMPAIGN_SKILL=skill)
+                    if campaign.credits:
+                        env['COD2_CAMPAIGN_CREDITS'] = '1'
+                    else:
+                        env['COD2_CAMPAIGN_PROFILE'] = str(campaign.home)
+                    payload = campaign.manifest() + campaign.payload(stage)
+                else:
+                    env['COD2_CAMPAIGN_MENU'] = '1'
+                    payload = campaign.manifest()
+            except (OSError, KeyError, ValueError, subprocess.TimeoutExpired) as exc:
+                parser.error(str(exc))
+        elif rc == 23:
+            env.pop('COD2_CAMPAIGN_RESUME', None)
+        elif rc == 20:
             # A second death before another save must still use the
             # checkpoint we started from. With no save, replay the opening.
             if (home/'campaign-local/current.sp').is_file():
                 env['COD2_CAMPAIGN_RESUME'] = str(home)
+        elif rc != 21:
+            return 0 if rc == 22 else 1
         else:
             stage, skill = (home/'next-stage').read_text(encoding='ascii').split()
             if stage not in {s.name for s in stock[3]} or skill not in ('0', '1', '2', '3'):
@@ -214,7 +307,7 @@ def main():
         env.update(HOME=str(home), CFFIXED_USER_HOME=str(home), COD2_CAMPAIGN_HOME=str(home))
     if args.check and not rc and not args.drive and not args.map.startswith(('movie_', 'slideshow_')):
         shots = sorted((home/'main/screenshots').glob('shot*.jpg'))
-        count = 289 if args.record else (0 if args.resume and args.training else 2) + extra_frames
+        count = 6 if campaign else 289 if args.record else (0 if args.resume and args.training else 2) + extra_frames
         if (count < 2 or len(shots) != count or any(p.stat().st_size < 1024 for p in shots)
                 or shots[0].read_bytes() == shots[-1].read_bytes()):
             parser.error(f'expected {count} game captures with distinct first and last frames')

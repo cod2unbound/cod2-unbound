@@ -19,6 +19,12 @@ class ScriptTests(unittest.TestCase):
         payload = sweep.script_input({'maps/demo.gsc': text, **extras})
         return sweep.run_script(BUILD/'campaign_script', 'demo', payload)
 
+    def test_timeline_includes_idle_frames(self):
+        data = sweep.script_input({'maps/demo.gsc': b'main() { wait .1; }'})
+        result = sweep.run_script(BUILD/'campaign_script', 'demo', data, ticks=4, timeline=True)
+        self.assertEqual([x.split()[0] for x in result['timeline']], ['1', '2', '3', '4'])
+        self.assertEqual(result['result'], 'returned')
+
     def test_nonprefixed_attachment_from_model_parts(self):
         with tempfile.TemporaryDirectory(dir=BUILD) as root:
             archive = Path(root)/'iw_00.iwd'
@@ -69,7 +75,7 @@ class ScriptTests(unittest.TestCase):
                 return SimpleNamespace(returncode=21)
             return SimpleNamespace(returncode=0)
         with tempfile.TemporaryDirectory(dir=BUILD) as root:
-            argv = ['play.py','--data',root,'--output',root,'--client','fixture','--skill','2']
+            argv = ['play.py','--data',str(Path(root)/'game'),'--output',root,'--client','fixture','--skill','2']
             with patch.object(sys,'argv',argv), patch.dict(os.environ, {'COD2_MAC_SHADER_CACHE':root}), \
                  patch.object(play,'catalogue',return_value=b'local'), \
                  patch.object(progress,'stock',return_value=(None,None,None,[SimpleNamespace(name='second')],b'id')), \

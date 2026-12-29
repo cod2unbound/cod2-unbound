@@ -93,7 +93,12 @@ void CallsCustomAnim(scr_entref_t ref)
     extern void Scr_FreeThread(int);
     if (scrVmPub.outparamcount != 1 || scrVmPub.top->type != 9)
         Failure("animcustom-function",ref.entnum);
+#ifdef SCR_CODEPOS_ENC
     scr_func_t entry = scrVmPub.top->u.codePosValue;
+#else
+    extern scrVarPub_t scrVarPub;
+    scr_func_t entry = scrVmPub.top->u.codePosValue - scrVarPub.programBuffer;
+#endif
     Scr_FreeThread(Scr_ExecEntThreadNum(ref.entnum,ref.classnum,entry,0));
 }
 

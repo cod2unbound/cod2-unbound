@@ -1,3 +1,4 @@
+#include "location.h"
 #include "progress.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,7 +22,7 @@ int main(int argc, char **argv)
     const char *home = getenv("COD2_CAMPAIGN_HOME");
     SpOrder order = {0};
     unsigned char content[SP_CONTENT_BYTES];
-    if (argc != 5 || !home || *home != '/' || !Catalogue(&order) ||
+    if (argc != 5 || !SpAbsolute(home) || !Catalogue(&order) ||
         fread(content, 1, sizeof(content), stdin) != sizeof(content))
         return 2;
     const char *action = argv[1], *name = argv[2];
@@ -43,6 +44,13 @@ int main(int argc, char **argv)
             fprintf(stderr, "That mission is locked or the difficulty is unavailable.\n");
             SpDiscard(&save);
             return 2;
+        }
+    } else if (!strcmp(action, "restart_level")) {
+        /* Drop only this level's checkpoint. Keep the chosen skill and
+           the best completed ranks when starting it again. */
+        if (missing || p.finished) {
+            r = SP_MISSING;
+            goto done;
         }
     } else if (!strcmp(action, "complete")) {
         /* The final mission queues a film before requesting credits.

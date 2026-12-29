@@ -72,12 +72,18 @@ int SpClient(const char *data, const char *home, int check)
     CL_InitOnceForAllClients();
     CL_Init();
     BG_RegisterDvars();
+#if COD2_LINUX_D3D9
+    fprintf(stderr, "Campaign graphics: DXVK Native, installed Direct3D 9 shaders\n");
+#elif COD2_WINDOWS_NATIVE
+    fprintf(stderr, "Campaign graphics: Direct3D 9, installed HLSL shaders\n");
+#else
     const char *cache = getenv("COD2_MAC_SHADER_CACHE");
     if (!cache || !*cache) {
         fprintf(stderr, "Prepare the native shader cache before starting the campaign.\n");
         return 2;
     }
     fprintf(stderr, "Campaign shader cache: %s\n", cache);
+#endif
     CL_InitRenderer();
     SND_Init();
     Com_InitDObj();

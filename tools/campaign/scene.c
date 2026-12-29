@@ -10,8 +10,11 @@
 #include "overlay.h"
 #include "drive.h"
 #include "save_input.h"
+#include "progress.h"
+#include "window_menu.h"
 extern int SpBriefing(SpMission *, int, int);
-#include <SDL.h>
+#include <SDL_events.h>
+#include <SDL_timer.h>
 
 extern SDL_Window *sdl_gl_window;
 extern struct clientStatic_t cls;
@@ -172,7 +175,7 @@ static void DrawScene(const SpFrame *frame, void *ctx)
 }
 
 /* Test events stay on our own SDL queue, never the system input stream. */
-static int Replay(unsigned tick, int fixture)
+static int Replay(unsigned tick, int fixture, int checkMark)
 {
     typedef struct { unsigned tick; int key, down, dx, dy; } Action;
     static const Action throws[] = {
@@ -258,7 +261,16 @@ static int Replay(unsigned tick, int fixture)
         {1220, -SDL_BUTTON_RIGHT, 0},
         {1240, SDL_SCANCODE_N, 1},
         {1242, SDL_SCANCODE_N, 0},
+        /* The first two rounds now stop on static models. The renderer
+           projects marks onto world surfaces, so test one shot into
+           the ground after the range, then return to the same aim. */
+        {1300, 0, 0, 0, 600},
+        {1302, -SDL_BUTTON_LEFT, 1},
+        {1304, -SDL_BUTTON_LEFT, 0},
+        {1310, 0, 0, 0, -600},
     };
+    /* A supplied recording owns every input after the mouse prompt. */
+    if (!checkMark && tick > 1242) return 1;
     const Action *route = fixture ? throws : walk;
     unsigned count = (fixture ? sizeof(throws) : sizeof(walk)) / sizeof(Action);
     for (unsigned i = 0; i < count; ++i) {
@@ -333,14 +345,16 @@ static int Training(const char **cursor, unsigned tick, int *capture)
    checkpoint verifier accepts the entire reconstructed state. */
 typedef struct {
     SpSave save;
+    unsigned char settings[70];
     const char *home;
     int requested, committed, disabled, failed;
 } Journal;
 
 static int JournalStart(Journal *j, const char *map)
 {
-    j->home = getenv("COD2_CAMPAIGN_HOME");
-    const char *resume = getenv("COD2_CAMPAIGN_RESUME");
+    const char *profile = getenv("COD2_CAMPAIGN_PROFILE");
+    j->home = profile ? profile : getenv("COD2_CAMPAIGN_HOME");
+    const char *resume = profile ? profile : getenv("COD2_CAMPAIGN_RESUME");
     SpSave *s = &j->save;
     const char *selected = getenv("COD2_CAMPAIGN_SKILL");
     if (selected && (strlen(selected) != 1 || *selected < '0' || *selected > '3')) return 0;
@@ -350,13 +364,14 @@ static int JournalStart(Journal *j, const char *map)
     strcpy(s->map,map);
     if (resume) {
         SpResult r = SpReadSave(resume,0,map,s->content,s);
-        if (r == SP_OK) r = SpCheckInputs(s);
-        if (r != SP_OK || s->progress.size != 4 || (skill = SpWord(s->progress.data)) > 3) {
+        if (r == SP_OK && (!profile || s->state.size)) r = SpCheckInputs(s);
+        if (r != SP_OK || s->progress.size != (profile ? SP_PROGRESS_BYTES : 4) || (skill = SpWord(s->progress.data)) > 3) {
             fprintf(stderr,"Cannot resume campaign. %s\n",SpMessage(r == SP_OK ? SP_DAMAGED : r));
             return 0;
         }
     } else SpNumber(&s->progress,skill);
-    return SpConfigureSave(skill,NULL);
+    if (profile && fread(j->settings,1,sizeof(j->settings),stdin) != sizeof(j->settings)) return 0;
+    return SpConfigureSave(skill,profile ? j->settings : NULL);
 }
 
 static void Publish(Journal *j, SpMission *m, SpPlayer *player)
@@ -423,9 +438,21 @@ static int Input(SpPlayer *player, SpPresentation *ui, int check, Uint8 *keys, i
     SpInput *in = &player->input;
     static int attack, aim;
     SDL_Event event;
+    int click = -1;
+    if (!check && *ui->menu && SDL_GetRelativeMouseMode()) SDL_SetRelativeMouseMode(SDL_FALSE);
     while (SDL_PollEvent(&event)) {
-        if (event.type == SDL_QUIT || (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE))
-            return 0;
+        if (event.type == SDL_QUIT) return 0;
+        if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE && !event.key.repeat) {
+            attack = aim = 0;
+            memset(keys,0,SDL_NUM_SCANCODES);
+            return check ? 0 : 2;
+        }
+        if (!check && *ui->menu && event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_LEFT) {
+            int w,h;
+            SDL_GetWindowSize(sdl_gl_window,&w,&h);
+            if (w && h) click = SpPromptHit(ui,event.button.x*640/w,event.button.y*480/h);
+            continue;
+        }
         if (event.type == SDL_KEYDOWN || event.type == SDL_KEYUP) {
             unsigned key = event.key.keysym.scancode;
             if (key < SDL_NUM_SCANCODES && (!check || event.key.windowID == UINT32_MAX))
@@ -457,7 +484,9 @@ static int Input(SpPlayer *player, SpPresentation *ui, int check, Uint8 *keys, i
         int key = keys[SDL_SCANCODE_Y] ? 0 : keys[SDL_SCANCODE_N] ? 1 : -1;
         for (int i = 0; i < 4; ++i)
             if (keys[SDL_SCANCODE_1+i]) key = i+2;
+        if (click >= 0) key = click;
         if (!SpMenuInput(ui,key)) return 0;
+        if (!check && *ui->reply) SDL_SetRelativeMouseMode(SDL_TRUE);
         if (*ui->reply) *reply = key < 2 ? key+1 : key-1;
         attack = aim = 0;
     }
@@ -489,6 +518,20 @@ static void Opening(const SpMission *mission)
 
 int SpScene(int check)
 {
+    int menu = getenv("COD2_CAMPAIGN_MENU") != NULL;
+    int managed = getenv("COD2_CAMPAIGN_PROFILE") != NULL;
+    int credits = getenv("COD2_CAMPAIGN_CREDITS") != NULL;
+    if ((menu || managed || credits) && !SpWindowRead()) return 1;
+    if (menu) {
+        if (!sdl_gl_window) return 1;
+        SDL_SetWindowTitle(sdl_gl_window,"Campaign");
+        SpOverlayInit();
+        re.EndRegistration();
+        int result = SpWindowMenu(0,check);
+        SND_Shutdown();
+        re.Shutdown(1);
+        return result;
+    }
     const char *map = getenv("COD2_CAMPAIGN_MAP");
     char path[96], script[80];
     if (!map || !*map || strlen(map) > 64 ||
@@ -522,6 +565,7 @@ int SpScene(int check)
         view.driving = view.training = 1;
         view.sparse = getenv("COD2_CAMPAIGN_SPARSE") != NULL;
     }
+    int checkMark = check && !view.training && !view.fixture && !strcmp(map,"moscow");
     if (!sdl_gl_window)
         return 1;
     SDL_SetWindowTitle(sdl_gl_window, "Campaign");
@@ -536,6 +580,7 @@ int SpScene(int check)
     int briefing = !strncmp(map, "movie_", 6) || !strncmp(map, "slideshow_", 10);
     Journal journal = {.disabled = briefing || view.fixture};
     if (!journal.disabled && !JournalStart(&journal,map)) return 1;
+    if (credits) journal.disabled = 1;
     SpSetLineTrace(SpLine);
     SpSetMaskedLine(SpLineMask);
     SpVehicleGroundProvider(VehicleTerrain);
@@ -603,6 +648,11 @@ int SpScene(int check)
             if (!view.training) end = host->state.tick + 100;
         } else Publish(&journal,mission,&player);
     }
+    if (check && managed) {
+        unsigned tick = host->state.tick;
+        if (SpWindowMenu(1,1) != SP_MENU_RESUME || host->state.tick != tick) return 1;
+        fprintf(stderr,"Campaign pause and resume checked at tick %u\n",tick);
+    }
     if (view.driving && (host->state.tick >= end || !SpDriveStart(SpCampaignGraph()))) return 2;
     if (!check && SDL_SetRelativeMouseMode(SDL_TRUE))
         fprintf(stderr, "Mouse capture failed: %s\n", SDL_GetError());
@@ -629,14 +679,21 @@ int SpScene(int check)
             const char *row = command;
             if (!Training(&row,host->state.tick,&view.capture)) { ok = 0; break; }
             if (host->state.tick && !(host->state.tick%400)) view.capture = 1;
-        } else if (check && ((!view.resumed && !Replay(host->state.tick,view.fixture)) ||
+        } else if (check && ((!view.resumed && !Replay(host->state.tick,view.fixture,checkMark)) ||
                              (view.training && !Training(&input,host->state.tick,&view.capture)))) {
             ok = 0;
             break;
         }
         int reply = 0;
-        if (!Input(&player, &mission->display, check, keys, &reply))
-            break;
+        int inputResult = Input(&player, &mission->display, check, keys, &reply);
+        if (!inputResult) break;
+        if (inputResult == 2) {
+            result = SpWindowMenu(1,0);
+            if (result != SP_MENU_RESUME) break;
+            result = 0;
+            last = SDL_GetTicks();
+            continue;
+        }
         SpVehicleControls(&player);
         SpLocalInput saved = {.input = player.input, .selected = mission->inventory.selected,
                               .reply = reply, .committed = journal.committed};
@@ -671,14 +728,11 @@ int SpScene(int check)
                     if (fclose(out)) ok = 0;
                 }
             }
-            if (!check && *next && strcmp(next,"-")) {
-                FILE *out = fopen("next-stage","wx");
-                if (!out) ok = 0;
-                else {
-                    if (fprintf(out,"%s %d\n",next,mission->display.skill) < 0) ok = 0;
-                    if (fclose(out)) ok = 0;
-                }
-                result = 21;
+            if (!check) {
+                if (credits || (managed && !SpMissionOutcome() && strcmp(map,"credits")))
+                    result = SP_MENU_RETURN;
+                else if (managed || (*next && strcmp(next,"-")))
+                    result = SpWindowNext(next,mission->display.skill);
             }
             end = host->state.tick;
             break;
