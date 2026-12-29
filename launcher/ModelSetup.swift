@@ -606,10 +606,12 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
     private func previewSetup(_ screen: String) -> Bool {
         guard screen.hasPrefix("setup-") else { return false }
         onboard = true
+        discs = nil
         if previewSteam(screen) { return true }
         switch screen {
         case "setup-welcome": setupStep = .welcome
         case "setup-data": setupStep = .data; dataPath = ""
+        case "setup-discs": setupStep = .data; dataPath = ""; discs = DiscSelection()
         case "setup-data-found": setupStep = .data
         case "setup-data-bottle":
             setupStep = .data

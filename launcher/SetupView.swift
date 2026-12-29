@@ -93,7 +93,7 @@ struct SetupView: View {
                     head(model.dataPath.isEmpty || !model.dataError.isEmpty ? "Find your game data" : "Game data found",
                          "Choose an installed copy to use it where it is, or copy the game from your discs.")
                     dataPanel
-                    Button("Install from Discs…") { model.pickDisc() }.glassAction().actionControlSize()
+                    if !model.dataError.isEmpty { discButton }
                 }
             case .key: head("Enter your CD key", "The 20-character key that came with your game. It unlocks multiplayer on official and CoD2x servers.")
                 keyPanel
@@ -226,6 +226,10 @@ struct SetupView: View {
     }
 
     // MARK: Game data
+    private var discButton: some View {
+        Button("Install from Discs…") { model.pickDisc() }.glassAction().actionControlSize()
+    }
+
     @ViewBuilder private var dataPanel: some View {
         if !model.dataError.isEmpty {
             panel {
@@ -257,18 +261,26 @@ struct SetupView: View {
                         Button(model.setupCheck == nil ? "Check this Mac" : "Check Again") { model.checkThisMac() }.glassAction().controlSize(.large)
                     }
                 }
-                cornered { Button("Choose a Different Folder…", action: model.pickData).glassAction().controlSize(.large).focused($focus, equals: .folder) }
+                cornered {
+                    HStack(spacing: 10) {
+                        Button("Choose a Different Folder…", action: model.pickData).glassAction().actionControlSize().focused($focus, equals: .folder)
+                        discButton
+                    }
+                }
             }
             .dropZone(model: model, targeted: $dropTarget)
         } else {
             panel {
-                VStack(spacing: 10) {
+                VStack(spacing: 8) {
                     Image(systemName: "folder").font(.system(size: 34, weight: .light)).foregroundStyle(palette.accent).accessibilityHidden(true)
                     Text("Drag your Call of Duty 2 folder here").font(.system(size: 15, weight: .semibold)).foregroundStyle(palette.text)
                     Text("It’s the folder that contains “main”. Windows or Mac 1.3 data both work.").font(.system(size: 12)).foregroundStyle(palette.secondary)
-                    Button("Choose Folder…", action: model.pickData).glassAction().actionControlSize().focused($focus, equals: .folder).padding(.top, 6)
+                    HStack(spacing: 10) {
+                        Button("Choose Folder…", action: model.pickData).glassAction().actionControlSize().focused($focus, equals: .folder)
+                        discButton
+                    }.padding(.top, 6)
                 }
-                .frame(maxWidth: .infinity).padding(.vertical, 28).padding(.horizontal, 20)
+                .frame(maxWidth: .infinity).padding(.vertical, 16).padding(.horizontal, 20)
                 .background(palette.well, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .strokeBorder(dropTarget ? palette.accent : palette.wellStroke, style: StrokeStyle(lineWidth: dropTarget ? 2 : 1, dash: [6, 4])))
