@@ -100,7 +100,7 @@ int SpNext(const SpOrder *order, SpProgress *p, const char *completed)
 
 SpResult SpDecodeProgress(const SpOrder *order, const SpSave *save, SpProgress *out)
 {
-    if (save->progress.size != 12 + SP_STAGES)
+    if (save->progress.size != SP_PROGRESS_BYTES)
         return SP_DAMAGED;
     const unsigned char *b = save->progress.data;
     SpProgress p = {.skill = SpWord(b), .stage = SpWord(b+4), .finished = SpWord(b+8)};

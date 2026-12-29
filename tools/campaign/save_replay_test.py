@@ -65,6 +65,26 @@ class ReplayTests(unittest.TestCase):
         self.assertNotIn(b'compiled', result.stdout)
         self.assertEqual(self.file.read_bytes(), before)
 
+    def test_wrong_schema_and_missing_snapshot(self):
+        replay.lines(self.call('save'))
+        good = self.file.read_bytes()
+        # A standalone save needs a snapshot even at tick zero. Only a
+        # campaign profile can name the start of an unplayed stage.
+        missing = bytearray(good[:108])
+        struct.pack_into('<II', missing, 96, 0, 0)
+        extra = bytearray(good[:-4])
+        extra.insert(108, 0)
+        struct.pack_into('<I', extra, 92, 5)
+        older = bytearray(good[:-4])
+        struct.pack_into('<I', older, 8, 0)
+        for data, reason in [(missing, b'damaged'), (extra, b'damaged'), (older, b'version')]:
+            with self.subTest(reason=reason, size=len(data)):
+                self.file.write_bytes(data + struct.pack('<I', zlib.crc32(data)))
+                result = self.call('load', '')
+                self.assertEqual(result.returncode, 2)
+                self.assertIn(reason, result.stderr)
+                self.assertNotIn(b'compiled', result.stdout)
+
     def test_damaged_payload_with_valid_checksum(self):
         replay.lines(self.call('save'))
         good = self.file.read_bytes()

@@ -2,7 +2,8 @@
 #define CAMPAIGN_PROGRESS_H
 #include "save.h"
 
-enum { SP_STAGES = 39, SP_CHAPTERS = 10, SP_VICTORY = 37, SP_CREDITS = 38 };
+enum { SP_STAGES = 39, SP_CHAPTERS = 10, SP_VICTORY = 37, SP_CREDITS = 38,
+       SP_PROGRESS_BYTES = 12 + SP_STAGES };
 typedef struct {
     char name[SP_MAP_BYTES];
     unsigned chapter, level, requires;

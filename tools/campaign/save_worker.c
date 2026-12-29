@@ -5,6 +5,7 @@
 #include "player.h"
 #include "save_state.h"
 #include "save_worker.h"
+#include "progress.h"
 #include <CommonCrypto/CommonDigest.h>
 
 extern void BG_RegisterDvars(void);
@@ -180,7 +181,8 @@ int SpCheckpointWorker(int collision)
         r = SpReadSave(home, recover || !strcmp(mode, "previous"), save.map, save.content, &save);
         if (r != SP_OK)
             goto done;
-        if (save.progress.size < 4 || (skill = SpWord(save.progress.data)) > 3 ||
+        if (save.progress.size != (profile ? SP_PROGRESS_BYTES : 4) ||
+            (!profile && !save.state.size) || (skill = SpWord(save.progress.data)) > 3 ||
             save.inputs.size > MAX_TICKS - strlen(route) ||
             (save.state.size && (save.state.size < 4 || SpWord(save.state.data) != save.inputs.size))) {
             r = SP_DAMAGED;
@@ -195,7 +197,7 @@ int SpCheckpointWorker(int collision)
         SpNumber(&save.progress, skill);
     snprintf(script, sizeof(script), "maps/%s", save.map);
     unsigned char settings[60];
-    if (profile && (save.progress.size != 51 || fread(settings, 1, sizeof(settings), stdin) != sizeof(settings))) {
+    if (profile && fread(settings, 1, sizeof(settings), stdin) != sizeof(settings)) {
         r = SP_DAMAGED;
         goto done;
     }
