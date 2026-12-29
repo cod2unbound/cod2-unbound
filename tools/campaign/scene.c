@@ -37,6 +37,7 @@ typedef struct {
     int check, steps, list, failed, record, fixture, training, capture;
     int restoring, resumed;
     unsigned resumeTick;
+    uint16_t soundTicks[SP_SOUNDS];
     SpMission *mission;
     GfxBrushModel **brushes;
     unsigned numBrushes;
@@ -84,7 +85,7 @@ static void DrawScene(const SpFrame *frame, void *ctx)
     cls.frametime = SP_TICK_MS;
     cls.realtime = camera.time;
     SND_SetListener(0, camera.vieworg, camera.viewaxis);
-    for (unsigned i = 0; i < frame->commands; i++) {
+    for (unsigned i = 0; !view->restoring && i < frame->commands; i++) {
         const char *name = frame->events[i].name;
         if (strncmp(name, "step_", 5))
             continue;
@@ -95,7 +96,10 @@ static void DrawScene(const SpFrame *frame, void *ctx)
         if (playback > 0)
             ++view->steps;
     }
-    if (!SpPlaySounds(view->mission)) view->failed = 1;
+    if (!SpPlaySounds(view->mission,view->soundTicks,view->restoring)) {
+        fprintf(stderr,"Campaign sound schedule failed at tick %u\n",s->tick);
+        view->failed = 1;
+    }
     if (!view->restoring && !CallsMix(view->mission)) view->failed = 1;
     if (!view->restoring) SpVehicleSounds(view->mission->world,frame,view->check);
     SND_Update();
@@ -360,6 +364,7 @@ static int Restore(Journal *j, View *view, SpPlayer *player)
     SpPresentation *ui = &m->display;
     unsigned ticks = SpWord(j->save.state.data);
     view->restoring = 1;
+    SpArmsReplaying(1);
     for (unsigned i = 1; i <= ticks; ++i) {
         SpLocalInput saved;
         if (SpReadInput(&j->save.inputs,i,&saved) != SP_OK ||
@@ -373,6 +378,7 @@ static int Restore(Journal *j, View *view, SpPlayer *player)
         }
         m->inventory.selected = saved.selected;
         player->input = saved.input;
+        memcpy(view->soundTicks,saved.soundTicks,sizeof(view->soundTicks));
         if (!SpAdvance(m->world->host,SP_TICK_MS,Move,DrawScene,view) || view->failed) return 0;
         j->requested = SpCheckpointRequested();
     }
@@ -382,6 +388,7 @@ static int Restore(Journal *j, View *view, SpPlayer *player)
         return 0;
     }
     view->restoring = 0;
+    SpArmsReplaying(0);
     j->committed = j->requested;
     view->resumed = 1;
     view->resumeTick = ticks;
@@ -578,15 +585,9 @@ int SpScene(int check)
         if (!Input(&player, &mission->display, check, keys, &reply))
             break;
         SpVehicleControls(&player);
-        if (!journal.disabled) {
-            SpLocalInput saved = {player.input,mission->inventory.selected,reply,journal.committed};
-            SpResult r = SpRecordInput(&journal.save.inputs,host->state.tick+1,&saved);
-            if (r != SP_OK) {
-                fprintf(stderr,"Campaign recording suspended. %s\n",SpMessage(r));
-                journal.disabled = 1;
-                if (check) ok = 0;
-            }
-        }
+        SpLocalInput saved = {.input = player.input, .selected = mission->inventory.selected,
+                              .reply = reply, .committed = journal.committed};
+        memset(view.soundTicks,0,sizeof(view.soundTicks));
         if (check && host->state.tick%10 == 0)
             fprintf(stderr,"State %u forward %d locked %d disabled %d weapon %d current %d aim %d reload %d\n",
                     host->state.tick,player.input.forward,mission->inventory.frozen,mission->inventory.disabled,
@@ -597,6 +598,14 @@ int SpScene(int check)
             break;
         }
         if (!journal.disabled) {
+            memcpy(saved.soundTicks,view.soundTicks,sizeof(saved.soundTicks));
+            SpResult r = SpRecordInput(&journal.save.inputs,host->state.tick,&saved);
+            if (r != SP_OK) {
+                fprintf(stderr,"Campaign recording suspended. %s\n",SpMessage(r));
+                journal.disabled = 1;
+                if (check) ok = 0;
+                continue;
+            }
             journal.requested = SpCheckpointRequested();
             Publish(&journal,mission,&player);
         }

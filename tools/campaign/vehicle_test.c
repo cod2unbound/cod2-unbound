@@ -78,6 +78,17 @@ static void Seats(void)
     assert(h.state.eye[0] == 100 && h.state.eye[1] == 10 && h.state.eye[2] == 64);
     assert(h.state.viewAngles[1] == 90 && h.state.viewAngles[0] == 65);
     assert(h.entities[2].pose.origin[0] == 92 && h.entities[2].pose.angles[1] == 90);
+    VehicleJolt(v,&h.entities[1].pose,h.state.tick,(float[3]){100,0,64},.5f);
+    ++h.state.tick;
+    RidersStep(&f);
+    assert(h.entities[1].pose.origin[2] == 0 && h.entities[2].pose.origin[2] < 2);
+    VehicleJolt(v,&h.entities[1].pose,h.state.tick,(float[3]){77,33,64},3);
+    ++h.state.tick;
+    RidersStep(&f);
+    assert(h.entities[2].pose.angles[0] > 0 && h.entities[2].pose.angles[2] < 0);
+    h.state.tick += 24;
+    RidersStep(&f);
+    assert(h.entities[2].pose.origin[2] == 2 && !h.entities[2].pose.angles[0] && !h.entities[2].pose.angles[2]);
     obstruction = 1;
     assert(!LeaveRide(&f,player,1) && h.entities[0].parent.generation);
     obstruction = 0;

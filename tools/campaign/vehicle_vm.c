@@ -8,6 +8,7 @@
 extern scr_entref_t Scr_GetEntityRef(unsigned);
 extern unsigned Scr_GetNumParam(void);
 extern float Scr_GetFloat(unsigned);
+extern void Scr_GetVector(unsigned,float *);
 extern int Scr_GetType(unsigned), Scr_GetInt(unsigned);
 extern void Scr_AddInt(int);
 extern const char *Scr_GetString(unsigned), *Scr_GetIString(unsigned);
@@ -98,6 +99,7 @@ int SpVehicleViewFor(SpWorld *w, SpId id, SpVehicleView *view)
     *view = (SpVehicleView){.hull=v->hull,.wheels=v->wheels,.wreck=v->wreck,
                             .burning=v->burning,.compass=v->compass && !v->wreck,.speed=v->speed,.distance=v->distance,
                             .scroll=d->scroll,.sound=d->sound,.silent=v->silent};
+    VehicleSuspension(v,w->host->state.tick,view->suspension);
     view->parked = !v->wreck && !v->running && !v->grounded && !v->distance &&
                    !v->owner.generation && !strcmp(d->kind,"tank");
     float shift = d->maximum*(d->shift > 0 ? d->shift : 1);
@@ -180,7 +182,8 @@ int VehiclePending(void)
     }
     for (unsigned i = 0; i < fleet.gunCount; ++i) {
         Gun *g = fleet.guns[fleet.gunSlots[i]];
-        if (g->owner.generation || g->requested) return 1;
+        if (g->owner.generation || g->requested ||
+            (g->fireOrder > 0 && (g->aimPoint || SpResolve(fleet.world->host,g->target)))) return 1;
     }
     return 0;
 }
@@ -233,6 +236,17 @@ static Vehicle *Car(scr_entref_t ref)
     Vehicle *v = FleetAdd(&fleet,Id(ref));
     if (!v) Failure("vehicle-class",ref.entnum);
     return v;
+}
+
+static void JoltBody(scr_entref_t ref)
+{
+    Vehicle *v = Car(ref);
+    SpHost *h = fleet.world->host;
+    float point[3], strength = Scr_GetFloat(1);
+    Scr_GetVector(0,point);
+    if (!isfinite(strength) || !isfinite(point[0]) || !isfinite(point[1]) || !isfinite(point[2]))
+        Failure("vehicle-jolt",ref.entnum);
+    VehicleJolt(v,&h->entities[v->id.slot].pose,h->state.tick,point,fminf(12,fmaxf(-12,strength)));
 }
 
 static SpId RoutePointArg(unsigned arg)
@@ -370,7 +384,7 @@ BuiltinMethod VehicleMethod(const char *name)
         {"makevehicleusable",Unlock},
         {"startenginesound",StartMotor}, {"stopenginesound",StopMotor},
         {"addvehicletocompass",MarkVehicle}, {"removevehiclefromcompass",UnmarkVehicle},
-        {"getwheelsurface",WheelSurface},
+        {"getwheelsurface",WheelSurface}, {"joltbody",JoltBody},
         {"freevehicle",FreeVehicle}, {"useby",Use}, {"getvehicleowner",Owner}, {"setvehiclelookattext",LookAt},
         {"playerlinktodelta",Delta}, {"playerlinktoabsolute",Absolute},
         {"startpath",Start}, {"setspeed",Speed}, {"resumespeed",Resume},

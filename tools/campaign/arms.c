@@ -239,9 +239,12 @@ int SpArmsInput(SpPlayer *p)
     return 1;
 }
 
+static int replaying;
+void SpArmsReplaying(int active) { replaying = active; }
+
 static void Sound(const char *name, const float *origin)
 {
-    if (!name || !*name)
+    if (replaying || !name || !*name)
         return;
     const snd_alias_t *alias = Com_PickSoundAlias(name);
     int id = alias ? SND_PlaySoundAlias(alias, 0, origin, 0, SASYS_CGAME) : 0;

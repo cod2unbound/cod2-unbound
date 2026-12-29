@@ -254,8 +254,10 @@ class ScriptTests(unittest.TestCase):
                 gun = spawnturret("misc_turret", (0,0,8), "demo_weapon");
                 gun maketurretunusable();
                 if (gun isfiringturret()) bad_initial_state();
-                gun settargetentity(base);
+                target = spawn("script_model", (300,0,20));
+                gun settargetentity(target);
                 gun startfiring();
+                gun waittill("turret_fire");
                 if (!gun isfiringturret()) bad_start();
                 gun stopfiring();
                 gun cleartargetentity();

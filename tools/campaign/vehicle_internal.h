@@ -23,7 +23,8 @@ typedef struct {
     SpId id, node, waitNode, junction, detour;
     float speed, cruise, override, rate, waitSpeed, look, distance;
     int running, blocked, grounded;
-    unsigned hull, wheels, burnTick;
+    unsigned hull, wheels, burnTick, joltTick;
+    float impulse[3];
     int wreck, tracked, burning, fullHealth, compass, silent;
     SpId owner;
     char label[160];
@@ -66,6 +67,8 @@ int DamageStep(Fleet *, Vehicle *);
 int VehicleHealth(Fleet *, Vehicle *);
 const float *VehicleTag(Fleet *, SpId, const char *);
 void LocalPoint(const SpPose *, const float *, float *);
+void VehicleJolt(Vehicle *, const SpPose *, unsigned, const float *, float);
+void VehicleSuspension(const Vehicle *, unsigned, float *);
 int RideInit(Fleet *);
 int Ride(Fleet *, SpId, SpId, const char *, int, int);
 int LeaveRide(Fleet *, SpId, int);
