@@ -132,7 +132,8 @@ static void DrawScene(const SpFrame *frame, void *ctx)
     re.EndView(0);
     re.DoneRenderingViews();
     SpOverlayDraw(view->mission, frame, view->list, 0);
-    int capture = view->resumed ? (s->tick == view->resumeTick+1 || s->tick == view->resumeTick+50) :
+    int capture = view->training ? (view->capture || (!view->resumed && (s->tick == 163 || s->tick == 820))) :
+                  view->resumed ? (s->tick == view->resumeTick+1 || s->tick == view->resumeTick+50) :
                   view->fixture ? (s->tick == 107 || s->tick == 184) :
                   view->record ? (s->tick >= 80 && s->tick <= 1232 && !(s->tick % 4)) :
                   (s->tick == 163 || s->tick == 820 || view->capture);
@@ -554,7 +555,7 @@ int SpScene(int check)
                 fprintf(stderr,"Campaign resume could not reconstruct the checkpoint.\n");
                 return 1;
             }
-            end = host->state.tick + 100;
+            if (!view.training) end = host->state.tick + 100;
         } else Publish(&journal,mission,&player);
     }
     if (!check && SDL_SetRelativeMouseMode(SDL_TRUE))
@@ -576,7 +577,7 @@ int SpScene(int check)
         last = check || elapsed > 200 ? now : last + SP_TICK_MS;
         if (check && host->state.tick >= end && (!R_HasPendingScreenshot() || host->state.tick >= end+24))
             break;
-        if (check && !view.resumed && (!Replay(host->state.tick, view.fixture) ||
+        if (check && ((!view.resumed && !Replay(host->state.tick,view.fixture)) ||
                       (view.training && !Training(&input,host->state.tick,&view.capture)))) {
             ok = 0;
             break;
@@ -632,6 +633,11 @@ int SpScene(int check)
             journal.requested = SpCheckpointRequested();
             Publish(&journal,mission,&player);
         }
+    }
+    if (check && view.training && (mission->stop || mission->blocked)) {
+        fprintf(stderr,"Campaign trace interrupted: %s\n",
+                mission->stop ? mission->stop : mission->firstBlocked);
+        ok = 0;
     }
     if (check && journal.failed) ok = 0;
     if (check && result == 20) ok = 0;

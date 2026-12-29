@@ -72,13 +72,15 @@ def main():
     mode.add_argument('--record', action='store_true', help='Save the Moscow check as a sequence of game frames')
     mode.add_argument('--loadout', action='store_true', help='Use a separate grenade test script on the Moscow map')
     mode.add_argument('--training', type=Path, help='Continue the Moscow check with a local input trace')
-    mode.add_argument('--resume', metavar='RUN', help='Resume a verified checkpoint from a prior run directory under --output')
+    parser.add_argument('--resume', metavar='RUN', help='Resume a verified checkpoint from a prior run directory under --output')
     mode.add_argument('--vehicle', action='store_true', help='Drive the tank in a separate silent test mission')
     args = parser.parse_args()
     if (args.record or args.loadout or args.training) and not (args.check and args.map == 'moscow'):
         parser.error('recording, loadout and training require --check on moscow')
     if not os.environ.get('COD2_MAC_SHADER_CACHE') or os.environ.get('COD2_MAC_APPROXIMATE_SHADERS'):
         parser.error('prepare the native shader cache first')
+    if args.resume and (args.record or args.loadout or args.vehicle):
+        parser.error('checkpoint replay needs a gameplay stage')
     if args.resume and args.skill is not None:
         parser.error('the checkpoint already contains the difficulty')
     game = args.data.resolve()
@@ -154,8 +156,8 @@ def main():
         env.update(HOME=str(home), CFFIXED_USER_HOME=str(home), COD2_CAMPAIGN_HOME=str(home))
     if args.check and not rc and not args.map.startswith(('movie_', 'slideshow_')):
         shots = sorted((home/'main/screenshots').glob('shot*.jpg'))
-        count = 289 if args.record else 2 + extra_frames
-        if (len(shots) != count or any(p.stat().st_size < 1024 for p in shots)
+        count = 289 if args.record else (0 if args.resume and args.training else 2) + extra_frames
+        if (count < 2 or len(shots) != count or any(p.stat().st_size < 1024 for p in shots)
                 or shots[0].read_bytes() == shots[-1].read_bytes()):
             parser.error(f'expected {count} game captures with distinct first and last frames')
     return rc
