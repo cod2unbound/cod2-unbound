@@ -137,6 +137,25 @@ class TestActors(unittest.TestCase):
         }
         """, b'function complete')
 
+    def test_shield_and_overlapping_damage(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a dodamage(120,a.origin);
+            a dodamage(120,a.origin);
+            if (a.health != -20) duplicate_hit();
+            level.player enablehealthshield(true);
+            level.player dodamage(120,level.player.origin);
+            if (level.player.health != 1) shield();
+            level.player setnormalhealth(1);
+            level.player enablehealthshield(false);
+            level.player dodamage(100,level.player.origin);
+            if (level.player.health > 0) survived();
+            complete();
+        }
+        """, b'function complete')
+
     def test_trace_actor_bounds(self):
         self.run_script(b"""
         main() {

@@ -673,6 +673,10 @@ static void DoDamage(scr_entref_t ref)
     Scr_GetVector(1, point);
     if (!(amount >= 1 && amount < 2147483648.f)) Stop("method dodamage");
     if (a) {
+        /* Death notifications are deferred until the next VM dispatch.
+           More than one blast can reach the same body in this tick. */
+        SpBody *target = SpBodyFor(vm.graph.world,a->agent.who);
+        if (!target || target->dead || target->damageable < 0) return;
         Damage(a, (int)amount);
         return;
     }

@@ -2008,6 +2008,7 @@ SpMission *MissionPrepare(void)
         }
         Write(i, "team", Team(i));
     }
+    levelWorld.healthShield = 1;
     levelWorld.bodies[0].health = 100;
     mission.live.world = &levelWorld;
     CallsSightStart(&levelWorld,&mission.effectCount,mission.effects,mission.assets);

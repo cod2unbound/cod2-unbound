@@ -17,6 +17,11 @@ static void AllowJump(scr_entref_t ref) { AllowButton(ref,0x400); }
 static void AllowStand(scr_entref_t ref) { AllowButton(ref,SP_BLOCK_STAND); }
 static void AllowLeft(scr_entref_t ref) { AllowButton(ref,0x40); }
 static void AllowRight(scr_entref_t ref) { AllowButton(ref,0x80); }
+static void HealthShield(scr_entref_t ref)
+{
+    if (ref.classnum || ref.entnum) Failure("player-control",ref.entnum);
+    controlWorld->healthShield = !!Scr_GetInt(0);
+}
 static void DontInterpolate(scr_entref_t ref)
 {
     if (ref.classnum || ref.entnum) Failure("player-control",ref.entnum);
@@ -32,6 +37,7 @@ BuiltinMethod CallsPlayerMethod(const char *name, SpWorld *scene)
     if (!strcmp(name,"allowstand")) return (BuiltinMethod)AllowStand;
     if (!strcmp(name,"allowleanleft")) return (BuiltinMethod)AllowLeft;
     if (!strcmp(name,"allowleanright")) return (BuiltinMethod)AllowRight;
+    if (!strcmp(name,"enablehealthshield")) return (BuiltinMethod)HealthShield;
     if (!strcmp(name,"dontinterpolate")) return (BuiltinMethod)DontInterpolate;
     return NULL;
 }
