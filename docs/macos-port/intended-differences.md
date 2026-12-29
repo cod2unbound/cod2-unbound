@@ -1164,8 +1164,8 @@ and their reviewed commit.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "568d5bdcec8b4c0b119c567e3584a5046486ab96",
-  "wasm_reviewed": "568d5bdcec8b4c0b119c567e3584a5046486ab96",
+  "reviewed": "abf03658cdc9264ced3c9f897adb4fcf31a16a92",
+  "wasm_reviewed": "abf03658cdc9264ced3c9f897adb4fcf31a16a92",
   "wasm_source_reviews": [
     {
       "label": "Browser whole view at odd display sizes",
@@ -2267,7 +2267,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x client controls, identity and match host",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "568d5bdcec8b4c0b119c567e3584a5046486ab96",
+      "reviewed": "abf03658cdc9264ced3c9f897adb4fcf31a16a92",
       "dependencies": [
         "src/web/seams/cod2x_runtime/01.inc",
         "src/PC/cgame_mp/cg_cod2x_spectator.c",
