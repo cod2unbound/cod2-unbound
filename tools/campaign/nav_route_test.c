@@ -59,5 +59,12 @@ int main(void)
     assert(NavNext(&g, 0, 3, a, NULL) == 1);
     assert(NavBadPlace(&g, "blast", center, 5, 20, NAV_AXIS, 10));
     assert(NavNext(&g, 0, 3, a, NULL) == 1 && NavForget(&g, "blast"));
+    float base[] = {20,0,-10}, north[] = {0,1,0}, south[] = {0,-1,0};
+    assert(NavArc(&g, "sector", base, 30, 20, NAV_ALLY, 2, north, 10, 10));
+    assert(!NavOpen(&g, 0, 1, a));
+    assert(NavArc(&g, "sector", base, 30, 20, NAV_ALLY, 2, south, 10, 10));
+    assert(NavOpen(&g, 0, 1, a));
+    assert(NavBadPlace(&g, "sector", base, 10, 20, NAV_ALLY, 2));
+    assert(!NavOpen(&g, 0, 3, a));
     SpEnd(&h);
 }

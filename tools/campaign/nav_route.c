@@ -10,6 +10,7 @@ const SpField navLinkFields[] = {SP_FIELD(NavLink, blocked, "bool"), {0}};
 const SpField navDangerFields[] = {
     SP_FIELD(NavDanger, name, "string64"), SP_FIELD(NavDanger, pos, "vec3"),
     SP_FIELD(NavDanger, radius, "f32"), SP_FIELD(NavDanger, height, "f32"),
+    SP_FIELD(NavDanger, planes, "vec2[2]"),
     SP_FIELD(NavDanger, teams, "mask"), SP_FIELD(NavDanger, expires, "tick"), {0}
 };
 
@@ -80,12 +81,30 @@ int NavBadPlace(Nav *g, const char *name, const float *pos, float radius, float 
     if (g->dangerCount == sizeof(g->dangers)/sizeof(*g->dangers))
         return 0;
     NavDanger *d = &g->dangers[g->dangerCount++];
+    *d = (NavDanger){0};
     strcpy(d->name, name);
     memcpy(d->pos, pos, sizeof(d->pos));
     d->radius = radius;
     d->height = height;
     d->teams = teams;
     d->expires = now+ticks;
+    return 1;
+}
+
+int NavArc(Nav *g, const char *name, const float *pos, float radius, float height, int teams,
+           unsigned ticks, const float *forward, float left, float right)
+{
+    if (!isfinite(forward[0]) || !isfinite(forward[1]) || (!forward[0] && !forward[1]) ||
+        !(left >= 0 && right >= 0 && left+right > 0 && left+right <= 180) ||
+        !NavBadPlace(g, name, pos, radius, height, teams, ticks))
+        return 0;
+    NavDanger *d = g->dangers+g->dangerCount-1;
+    float yaw = atan2f(forward[1], forward[0]);
+    float l = yaw+left*(float)(M_PI/180), r = yaw-right*(float)(M_PI/180);
+    d->planes[0][0] = sinf(l);
+    d->planes[0][1] = -cosf(l);
+    d->planes[1][0] = -sinf(r);
+    d->planes[1][1] = cosf(r);
     return 1;
 }
 
@@ -104,6 +123,14 @@ static int Crosses(const NavDanger *d, const float *a, const float *b)
             return 0;
     } else if (z < 0 || z > d->height)
         return 0;
+    for (unsigned i = 0; i < 2; i++) {
+        const float *normal = d->planes[i];
+        float offset = x*normal[0]+y*normal[1], slope = dx*normal[0]+dy*normal[1];
+        if (slope > 0) lo = fmaxf(lo, -offset/slope);
+        else if (slope < 0) hi = fminf(hi, -offset/slope);
+        else if (offset < 0) return 0;
+        if (hi < lo) return 0;
+    }
     float dot = x*dx+y*dy, len = dx*dx+dy*dy;
     if (lo == 0 && x*x+y*y <= r2 && dot >= 0 && (len || hi < 1))
         return 0;

@@ -90,6 +90,25 @@ class TestActors(unittest.TestCase):
         }
         ''', b'function complete')
 
+    def test_perception_damage_and_arc(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            if (!(a cansee(level.player)) || a getclosestenemysqdist() != 90000) blind();
+            if (a geteye() != (0,0,60) || !(a maymovetopoint((50,0,0)))) blocked();
+            a dodamage(10, a.origin);
+            if (a.health != 90) wrong_health();
+            badplace_arc("sector", 1, (20,-20,0), 50, 72, (0,1,0), 10, 10, "axis");
+            a setgoalpos((60,0,0));
+            wait .3;
+            if (a.origin != (0,0,0)) ignored_arc();
+            badplace_delete("sector");
+            a waittill("goal");
+            complete();
+        }
+        """, b'function complete')
+
     def test_named_stops(self):
         self.run_script(b'main() { sp=getspawnerarray(); a=sp[0] dospawn(); a reacquirestep(); }',
                         b'method reacquirestep')

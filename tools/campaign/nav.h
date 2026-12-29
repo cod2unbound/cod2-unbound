@@ -18,7 +18,7 @@ typedef struct {
 } NavLink;
 typedef struct {
     char name[64];
-    float pos[3], radius, height;
+    float pos[3], radius, height, planes[2][2];
     unsigned expires;
     int teams;
 } NavDanger;
@@ -52,6 +52,7 @@ extern const SpField navNodeFields[], navLinkFields[], navDangerFields[];
 int NavClaim(Nav *, unsigned, NavAgent);
 void NavRelease(Nav *, SpId);
 int NavBadPlace(Nav *, const char *, const float *, float, float, int, unsigned);
+int NavArc(Nav *, const char *, const float *, float, float, int, unsigned, const float *, float, float);
 int NavForget(Nav *, const char *);
 int NavNearest(const Nav *, const float *, NavAgent);
 int NavNext(Nav *, unsigned, unsigned, NavAgent, double *);
