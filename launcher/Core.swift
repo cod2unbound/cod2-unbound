@@ -1501,6 +1501,13 @@ struct GameSettings: Codable, Sendable, Equatable {
     var appearance = LauncherAppearance.system
     /// General › Refresh the server list when Servers opens. Off by default: nothing is contacted until Refresh.
     var refreshServersOnOpen = false
+    /// nil follows the system. "off" disables capture. A device UID stays on this Mac.
+    var microphone: String?
+    var microphoneEnvironment: String? {
+        guard let microphone else { return nil }
+        return microphone.hasPrefix("uid:") && microphone.utf8.count > 4 && microphone.utf8.count <= 4096 &&
+            !microphone.utf8.contains(0) ? microphone : "off"
+    }
     /// Updates › Check for updates automatically: once a day while the launcher is open.
     var checkUpdatesAutomatically = true
     /// “Don’t ask again” choices by key (`DismissibleWarning`); Advanced › Reset Warnings clears them.
@@ -1550,6 +1557,8 @@ struct GameSettings: Codable, Sendable, Equatable {
         // ship-settings: launcher preferences; a value this version doesn't know keeps the default.
         hideWhilePlaying = (try? c.decodeIfPresent(Bool.self, forKey: .hideWhilePlaying)) ?? d.hideWhilePlaying
         appearance = (try? c.decodeIfPresent(LauncherAppearance.self, forKey: .appearance)) ?? d.appearance
+        do { microphone = try c.decodeIfPresent(String.self, forKey: .microphone) }
+        catch { microphone = "off" }
         refreshServersOnOpen = (try? c.decodeIfPresent(Bool.self, forKey: .refreshServersOnOpen)) ?? d.refreshServersOnOpen
         checkUpdatesAutomatically = (try? c.decodeIfPresent(Bool.self, forKey: .checkUpdatesAutomatically)) ?? d.checkUpdatesAutomatically
         dismissedWarnings = (try? c.decodeIfPresent(Set<String>.self, forKey: .dismissedWarnings)) ?? d.dismissedWarnings

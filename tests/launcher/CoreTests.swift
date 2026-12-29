@@ -79,6 +79,14 @@ import Foundation
         precondition(reset.introFilmsPlayed && reset.crashReportsAsked, "Reset Settings brought back the intro films or the crash report question")
         var expectedReset = GameSettings(); expectedReset.introFilmsPlayed = true; expectedReset.crashReportsAsked = true
         precondition(reset == expectedReset && !reset.sendCrashReports && reset.fps == 250 && reset.advanced.isEmpty)
+        var input = GameSettings()
+        precondition(input.microphoneEnvironment == nil)
+        for choice in ["uid:Desk Δ", "off", "uid:", "uid:bad\0input", "unknown"] {
+            input.microphone = choice
+            let saved = try JSONDecoder().decode(GameSettings.self, from: JSONEncoder().encode(input))
+            precondition(saved.microphoneEnvironment == (choice == "uid:Desk Δ" ? choice : "off"))
+            precondition(saved.reset(to: GameSettings()).microphone == nil)
+        }
         var startup = GameSettings()
         startup.advanced = "fs_cdpath /Game\nfs_copyfiles 0\nfs_restrict 0\nloc_language 1\ndedicated 0\ncom_hunkMegs 512"
         let startupNames = try startup.launchDvars(migrated: true).map { $0.0.lowercased() }

@@ -275,6 +275,7 @@ struct ProblemReportBlanker {
             return Dictionary(uniqueKeysWithValues: object.keys.sorted().map { ($0, self.value(object[$0]!, key: $0)) })
         }
         guard let text = value as? String, !text.isEmpty else { return value }
+        if key.lowercased() == "microphone" { counts.names += 1; return Self.nameMark }
         if key.range(of: "password|token|secret", options: [.regularExpression, .caseInsensitive]) != nil { counts.passwords += 1; return Self.passwordMark }
         return text.components(separatedBy: "\n").map { line in
             // A name such as “No password” is only words; an option that sets one is not.

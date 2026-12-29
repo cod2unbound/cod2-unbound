@@ -994,6 +994,7 @@ struct MediaEntry: Identifiable {
             process.currentDirectoryURL = home
             var environment = ProcessInfo.processInfo.environment
             environment["HOME"] = NSHomeDirectory()
+            environment["COD2_VOICE_INPUT"] = gameEngine == .original ? settings.microphoneEnvironment : nil
             environment.removeValue(forKey: "COD2_SETUP_CD_KEY")
             environment["SDL_VIDEO_MAC_FULLSCREEN_SPACES"] = settings.fullscreen == "spaces" ? "1" : "0"
             if !approximate { environment["COD2_MAC_SHADER_CACHE"] = home.appendingPathComponent("shaders").path }

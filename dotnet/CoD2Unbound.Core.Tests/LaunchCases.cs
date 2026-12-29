@@ -16,6 +16,21 @@ internal static partial class Program
     {
         using var file = Fixtures("launch");
         var root = file.RootElement;
+        Check("microphone choice stays out of launch arguments and only reaches Original", () =>
+        {
+            foreach (var edition in Enum.GetValues<GameEdition>())
+            foreach (var choice in new string?[] { null, "off", "name:Desk Δ", "name:", "name:bad\0input" })
+            {
+                var settings = GameSettingsJson.Decode(GameSettingsJson.Encode(new GameSettings { Microphone = choice }));
+                Equal(choice, settings.Microphone);
+                var request = new ClientLaunchRequest(edition, settings, WindowsData, WindowsHome);
+                var binary = new GameBinary(edition, EngineRole.Client, BinaryPath);
+                var plan = WindowsLaunchPlan.Client(request, binary, WorkingDirectory);
+                Equal(edition == GameEdition.Cod2x || choice is null ? null : choice == "name:Desk Δ" ? choice : "off",
+                    plan.Start.EnvironmentChanges["COD2_VOICE_INPUT"]);
+                Equal(false, plan.Start.EngineArguments.Any(arg => arg.Contains("Desk Δ", StringComparison.Ordinal)));
+            }
+        });
         var culture = CultureInfo.GetCultureInfo("en-US");
         CultureInfo.CurrentCulture = culture;
         Check("advanced chain basename", () => Equal(root.String("chain"), ConfigStudioLaunch.ChainBasename("Daily.Stage")));

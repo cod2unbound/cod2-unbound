@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import CoreAudio
 
 // Owner: ship-settings. The Settings window's seven panes, built against the SettingsWin board: General,
 // Display, Game Data, Privacy, Updates, Advanced and About. Every change saves itself (no Save button).
@@ -40,6 +41,7 @@ struct GeneralPane: View {
                     FormRow("Hide CoD2 Unbound while the game is running", detail: "It comes back when you quit the game.", isOn: $model.settings.hideWhilePlaying)
                 }
             }
+            if model.originalAvailable { VoiceInputRow(model: model) }
             FormSection("Launcher") {
                 FormGroup {
                     FormRow("Appearance") {
@@ -85,6 +87,63 @@ struct GeneralPane: View {
         } else {
             Text(CoD2xFiles.engineTitle).font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.text)
             Button("View Release") { NSWorkspace.shared.open(AppUpdate.releases) }.quietAction()
+        }
+    }
+}
+
+/// Read device properties only. Permission and capture belong to the game when the player talks.
+private struct VoiceInputRow: View {
+    @ObservedObject var model: LauncherModel
+    @State private var inputs: [(String, String)] = []
+    private var options: [(String, String)] {
+        var choices = [("", "System default"), ("off", "Off")] + inputs
+        if let saved = model.settings.microphone, !choices.contains(where: { $0.0 == saved }) {
+            choices.append((saved, "Unavailable microphone"))
+        }
+        return choices
+    }
+    var body: some View {
+        FormSection("Voice chat · Original 1.3") {
+            FormGroup {
+                FormRow("Microphone", detail: "Applies the next time you start the game. If your microphone is missing, voice input stays off until it returns.") {
+                    PopUpButton("Microphone", selection: Binding(get: { model.settings.microphone ?? "" },
+                        set: { model.settings.microphone = $0.isEmpty ? nil : $0 }), options: options)
+                        .frame(maxWidth: 225)
+                }
+            }
+        }
+        .task {
+            guard !model.snapshot else { return }
+            while !Task.isCancelled {
+                let found = await Task.detached(priority: .utility) { Self.devices() }.value
+                if !inputs.elementsEqual(found, by: ==) { inputs = found }
+                try? await Task.sleep(for: .seconds(3))
+            }
+        }
+    }
+
+    nonisolated private static func devices() -> [(String, String)] {
+        func property(_ selector: AudioObjectPropertySelector, input: Bool = false) -> AudioObjectPropertyAddress {
+            AudioObjectPropertyAddress(mSelector: selector, mScope: input ? kAudioDevicePropertyScopeInput : kAudioObjectPropertyScopeGlobal,
+                                       mElement: kAudioObjectPropertyElementMain)
+        }
+        func string(_ device: AudioDeviceID, _ selector: AudioObjectPropertySelector) -> String? {
+            var key = property(selector), value: Unmanaged<CFString>?
+            var size = UInt32(MemoryLayout.size(ofValue: value))
+            guard AudioObjectGetPropertyData(device, &key, 0, nil, &size, &value) == noErr, let value else { return nil }
+            return value.takeRetainedValue() as String
+        }
+        var key = property(kAudioHardwarePropertyDevices), size: UInt32 = 0
+        let system = AudioObjectID(kAudioObjectSystemObject)
+        guard AudioObjectGetPropertyDataSize(system, &key, 0, nil, &size) == noErr, size > 0 else { return [] }
+        var devices = [AudioDeviceID](repeating: 0, count: Int(size) / MemoryLayout<AudioDeviceID>.stride)
+        guard AudioObjectGetPropertyData(system, &key, 0, nil, &size, &devices) == noErr else { return [] }
+        return devices.compactMap { device in
+            var streams = property(kAudioDevicePropertyStreams, input: true), bytes: UInt32 = 0
+            guard AudioObjectGetPropertyDataSize(device, &streams, 0, nil, &bytes) == noErr, bytes > 0,
+                  let uid = string(device, kAudioDevicePropertyDeviceUID), !uid.isEmpty,
+                  let name = string(device, kAudioObjectPropertyName) else { return nil }
+            return ("uid:" + uid, name)
         }
     }
 }

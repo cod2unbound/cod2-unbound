@@ -65,6 +65,7 @@ public sealed record WindowsLaunchPlan(EngineProcessStart Start, bool PlaysIntro
         {
             EnvironmentChanges = CrashConsent(request.Edition == GameEdition.Cod2x && request.Settings.SendCoD2xReports)
                 .Add(ServerJoinVariable, join)
+                .Add("COD2_VOICE_INPUT", request.Edition == GameEdition.Original ? VoiceInput(request.Settings.Microphone) : null)
                 .Add(SafeModeQuestionVariable, "0")
                 .Add(ConfigureKeepVariable, keep.Length == 0 ? null : keep)
         };
@@ -88,6 +89,11 @@ public sealed record WindowsLaunchPlan(EngineProcessStart Start, bool PlaysIntro
         };
         return new(start, false);
     }
+
+    // A missing choice follows Windows. Never turn a broken choice into permission to use another input.
+    private static string? VoiceInput(string? choice) => choice is null ? null :
+        choice.StartsWith("name:", StringComparison.Ordinal) && choice.Length is > 5 and <= 1024 && !choice.Contains('\0')
+            ? choice : "off";
 
     private static ImmutableDictionary<string, string?> CrashConsent(bool enabled) =>
         ImmutableDictionary<string, string?>.Empty.Add(CrashReporting.ConsentVariable, enabled ? "1" : null);
