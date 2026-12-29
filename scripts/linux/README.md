@@ -15,12 +15,13 @@ The launcher can switch between Original 1.3 and CoD2x. The server browser
 and hosting controls are under Servers. Hosting a listed server makes it public.
 
 The x86-64 build uses the system graphics driver. It needs a Vulkan 1.3
-adapter with the features required by DXVK Native, GTK 3, librsvg, fontconfig,
-OpenGL, X11 libraries, libcurl, ICU, OpenSSL, zlib, a C++ runtime and a desktop
-session with audio. The archive built on Ubuntu 24.04 requires glibc 2.38
+adapter with descriptor indexing and the other features required by DXVK Native,
+GTK 3, librsvg, fontconfig, OpenGL, X11 libraries, libcurl, ICU, OpenSSL,
+zlib, a C++ runtime and a desktop session with audio. The archive built on Ubuntu 24.04 requires glibc 2.38
 or newer. Files built on other distributions may differ. The launcher includes
 the .NET runtime. CoD2x checks machine information, which can be incomplete
-in a virtual machine.
+in a virtual machine. If you started Linux from live media, install Linux
+before playing CoD2x. You can still try Original 1.3 from a live system.
 
 ## Set up and join a game
 

@@ -10,8 +10,10 @@ and [server guide](../scripts/linux/server/README.md) for running the packages.
 
 The client uses SDL for its window, sound and input. DXVK Native presents
 Direct3D 9 frames through Vulkan. The client checks for a 64-bit loader and
-Vulkan 1.3 or later. Device features and driver support also matter. Check
-the adapter and driver with `vulkaninfo --summary` on the target machine.
+Vulkan 1.3 or later with descriptor indexing. It checks each adapter until
+it finds a match. DXVK then filters and ranks the devices. Check
+the adapter and driver with `vulkaninfo --summary` and use the full
+`vulkaninfo` output for features. See [older graphics chips](linux-graphics.md).
 
 For a first run on a PC or Steam Deck, use the [20-minute checklist](linux-quick-check.md).
 
@@ -329,7 +331,11 @@ then checks the dedicated server's reply on loopback before connecting.
 It requires a snapshot, an active player on the server and clean shutdowns.
 Inspect the three screenshots separately for visual correctness. Keep the
 screenshots, logs and profiles private. The CoD2x version requires access to
-hardware information that can be unavailable in a container.
+hardware information that can be unavailable in a container. The check exits
+with 0 for success, 77 for unsupported graphics and 1 for a runtime fault.
+Run `python3 -B tests/linux/client_outcomes.py` to check the result codes
+and dialog cleanup. Run `python3 -B tests/linux/cod2x_disk.py` on x86-64
+Linux to check disk identity using synthetic mounts.
 
 ## Checking graphics, input and sound
 
@@ -344,6 +350,8 @@ export COD2_PREFIX="$CMAKE_PREFIX_PATH"
 export LD_LIBRARY_PATH="$COD2_PREFIX/lib"
 export PKG_CONFIG_PATH="$COD2_PREFIX/lib/pkgconfig"
 export DXVK_CONFIG="dxvk.numCompilerThreads = 2"
+bash tests/linux/vulkan.sh
+python3 -B tests/linux/present_latency.py
 bash tests/linux/gamepad.sh
 for test in gamma input; do
     xvfb-run -a -s '-screen 0 1280x720x24 -noreset -nolisten tcp' \
@@ -357,6 +365,25 @@ for edition in plain codx; do
     python3 -IB tests/linux/audio.py --compile-db "$db" --driver pulseaudio
 done
 ```
+
+With `developer 1`, look for one `Linux mouse` line when gameplay first
+requests capture. It shows the video driver, SDL2 relative mode, the SDL3
+game window’s relative mode (`unknown` if unavailable), the game’s raw input
+path and SDL’s system scaling hint. The window flag confirms SDL’s state.
+It cannot confirm a compositor lock or identify the physical device.
+On Wayland, SDL normally uses [unaccelerated relative motion](https://wayland.app/protocols/relative-pointer-unstable-v1).
+A touchpad still goes through [touchpad processing](https://wayland.freedesktop.org/libinput/doc/latest/pointer-acceleration.html#pointer-acceleration-on-touchpads)
+before the game sees pointer movement. Gestures and typing can affect it.
+
+The client requests one back buffer. [DXVK Native 3.1.1](https://github.com/doitsujin/dxvk/blob/v3.1.1/src/d3d9/d3d9_swapchain.cpp#L1061-L1072)
+therefore sets a default latency limit of two frames, regardless of the
+number of swapchain images. The default adaptive `r_gpuSync` also checks
+the previous draw’s GPU event before issuing the next one. That event
+precedes gamma and presentation. [Mailbox mode](https://github.com/doitsujin/dxvk/blob/v3.1.1/src/dxvk/dxvk_presenter.cpp#L1216-L1244)
+skips the wait for display. The latency test runs the engine waits against
+a simulated clock, GPU and mailbox. It compares default, two and one frame
+from input sampling through submission, GPU completion and the next
+simulated refresh. It cannot measure a real display’s delay.
 
 The timing test measures the frame loop without rendering. Its wake times
 describe the current machine. The gamma test sends all 256 channel values

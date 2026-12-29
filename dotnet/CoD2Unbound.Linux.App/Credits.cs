@@ -99,7 +99,7 @@ internal sealed partial class Window
         Row(Button("Open Game Data", () => SettingsPaneAsync(2))),
         Separator(),
         Text("Graphics", "heading"),
-        Text("Start from an X11 or Wayland desktop. The game needs a 64-bit Vulkan loader and a graphics driver supporting Vulkan 1.3 or later."),
+        Text("Start from an X11 or Wayland desktop. The game needs a 64-bit Vulkan loader and Vulkan 1.3 or later with descriptor indexing. Update your graphics driver or try another graphics chip."),
         Row(Button("Open Display Settings", () => SettingsPaneAsync(1))),
         Separator(),
         Text("Reporting a problem", "heading"),
