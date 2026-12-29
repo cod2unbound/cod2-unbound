@@ -47,6 +47,12 @@ static int Contact(const SpBody *b, const SpPose *pose, const float *point)
     return point[0] == pose->origin[0];
 }
 
+static int GrenadeSweep(const SpBody *b, const SpPose *pose, const float *from, const float *to)
+{
+    assert(b->brush == 3 && from[0] == -20 && to[0] == 20);
+    return 1;
+}
+
 static int Step(SpHost *h)
 {
     h->entities[0].pose.origin[0] = 10 * h->state.tick;
@@ -57,6 +63,8 @@ static int Step(SpHost *h)
         assert(SpHurt(mission->world,h->entities[0].pose.id,7));
         mission->projectiles[0].index = 1;
         mission->projectiles[0].origin[0] = 20;
+        mission->flight[0].from[0] = -20;
+        mission->flight[0].damage = 63;
         assert(!strcmp(SpRead(mission->world->records+2,"aimassist"),"1"));
     }
     if (h->state.tick == 6) {
@@ -134,6 +142,7 @@ int main(void)
     mission->throwProfile = Profile;
     mission->throwTo = ScriptThrow;
     mission->projectileContact = Contact;
+    mission->grenadeSweep = GrenadeSweep;
     SpHost *h = mission->world->host;
     assert(SpAdvance(h, 6 * SP_TICK_MS, Step, NULL, NULL));
     assert(!mission->display.rumbles[0].def);

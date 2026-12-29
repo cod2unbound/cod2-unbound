@@ -121,6 +121,10 @@ the original executable remain unverified.
   Treat both manual and targeted map throws as separate from carried
   ammunition. Trainyard repeatedly names the first surviving soldier
   as the owner of throws from map points, even after his third throw.
+  For `enablegrenadetouchdamage`, follow this tree's
+  `G_GrenadeTouchTriggerDamage` as an estimate. Trace the centre of
+  each flight segment against enabled damage brushes. The grenade
+  itself activates the brush, with the weapon's inner explosion damage.
 
 ## Walking the first objective
 

@@ -281,8 +281,10 @@ int SpHurtBy(SpWorld *w, SpId id, int damage, SpId attacker)
     SpCommand *event = &w->host->queue[w->host->pending-1];
     event->amount = damage;
     event->attacker = attacker;
-    if (b->trigger == SP_DAMAGE && !SpEmit(w->host, id, "trigger"))
-        return 0;
+    if (b->trigger == SP_DAMAGE) {
+        if (!SpEmit(w->host, id, "trigger")) return 0;
+        w->host->queue[w->host->pending-1].attacker = attacker;
+    }
     if (b->health > 0 && (b->health -= damage) <= 0) {
         b->dead = 1;
         b->solid = w->host->entities[id.slot].visible = 0;

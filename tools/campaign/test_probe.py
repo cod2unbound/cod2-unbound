@@ -145,8 +145,8 @@ class ScriptTests(unittest.TestCase):
                 package.writestr('weapons/sp/smoke', rb'WEAPONFILE\projectileSpeed\890\fuseTime\2.5'
                                  rb'\parallelWoodBounce\0.5\perpendicularAsphaltBounce\0.2\projExplosionEffect\puff')
             result = calls_walk.flight_input(sweep.catalogue([archive])).split()
-        self.assertEqual(result[:5], [b'1',b'smoke',b'890',b'2.5',b'1'])
-        self.assertEqual((len(result), result[5+21], result[-1]), (51, b'0.5', b'0.2'))
+        self.assertEqual(result[:6], [b'1',b'smoke',b'890',b'2.5',b'1',b'0'])
+        self.assertEqual((len(result), result[6+21], result[-1]), (52, b'0.5', b'0.2'))
 
     def test_empty_random_selection_reports_caller(self):
         payload = sweep.script_input({'maps/demo.gsc': b"""
@@ -691,7 +691,9 @@ class ScriptTests(unittest.TestCase):
                 b'classname\0script_brushmodel\0targetname\0lift\0model\0*2\0\0'
                 b'classname\0trigger_once\0targetname\0sensor\0model\0*1\0origin\00020 0 0\0\0'
                 b'classname\0worldspawn\0\0'
-                b'classname\0actor_axis_test\0weapon\0dummy\0targetname\0guard\0\0')
+                b'classname\0actor_axis_test\0weapon\0dummy\0targetname\0guard\0\0'
+                b'classname\0trigger_damage\0targetname\0alarm\0model\0*3\0\0'
+                b'classname\0trigger_damage\0targetname\0quiet\0model\0*4\0\0')
         setup = f'entities {len(blob)}\n'.encode() + blob
         setup += b'tag xmodel/guard tag_weapon_right 1 0 0 0 1 0 0 0 1 0 0 40\n'
         setup += b'tag xmodel/prop_test tag_flash 1 0 0 0 1 0 0 0 1 12 0 0\n'
@@ -702,6 +704,8 @@ class ScriptTests(unittest.TestCase):
             main() {
                 e = getent("lift", "targetname");
                 thread check_world_damage();
+                getent("alarm","targetname") thread watch_grenade(true);
+                getent("quiet","targetname") thread watch_grenade(false);
                 blast = loadfx("fx/test.efx");
                 playfx(blast, (3,4,5));
                 playfx(blast, (8,9,10), (0,-3,0));
@@ -777,6 +781,7 @@ class ScriptTests(unittest.TestCase):
                 setblur(5, .1);
                 level.player waittill("menuresponse", menu, reply);
                 if (menu != "invert_axis1" || reply != "try_invert") bad_response();
+                if (!isdefined(level.crossed) || !isdefined(level.source)) missed_grenade();
                 if (isdefined(g) || isdefined(getent("grenade","classname"))) stale_grenade();
                 if (isdefined(refill)) stale_pickup();
                 if (e.angles != (0,5,0)) wrong_rotation();
@@ -805,6 +810,19 @@ class ScriptTests(unittest.TestCase):
                 pickup = a dropweapon(a.weapon, "right", 95);
                 if (pickup.classname != "weapon_dummy" || pickup.model != "xmodel/prop_test") wrong_drop();
                 reached();
+            }
+            watch_grenade(enabled) {
+                self enablegrenadetouchdamage();
+                if (!enabled) self disablegrenadetouchdamage();
+                self thread watch_source();
+                self waittill("damage", amount, source);
+                if (!enabled || amount != 63 || source.classname != "grenade") bad_grenade_damage();
+                level.crossed = true;
+            }
+            watch_source() {
+                self waittill("trigger", who);
+                if (who.classname != "grenade") wrong_grenade_source();
+                level.source = true;
             }
             check_world_damage() {
                 level.player waittill("damage", amount, attacker, dir, point, kind);

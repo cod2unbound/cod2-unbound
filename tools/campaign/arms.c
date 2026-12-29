@@ -171,6 +171,7 @@ int SpArmsInit(SpMission *mission)
     mission->tryThrow = TryThrow;
     mission->throwProfile = ThrowProfile;
     mission->projectileContact = SpContactProjectile;
+    mission->grenadeSweep = SpGrenadeSweep;
     arms.inv = &mission->inventory;
     BG_ClearWeaponDef();
     arms.hole = CL_RegisterMaterial("decal_bullethole1", 7);
@@ -478,6 +479,8 @@ static int Grenades(SpPlayer *p)
             g->index = 0;
             continue;
         }
+        memcpy(arms.mission->flight[i].from,g->origin,sizeof(g->origin));
+        arms.mission->flight[i].damage = def->iExplosionInnerDamage;
         CallsAdvanceFlight(p,g,i,def->parallelBounce,def->perpendicularBounce);
     }
     return 1;

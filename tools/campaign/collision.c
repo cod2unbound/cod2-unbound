@@ -84,6 +84,16 @@ int SpContactProjectile(const SpBody *b, const SpPose *pose, const float *point)
     return Contact(b,pose,point,(vec3_t){-1,-1,-1},(vec3_t){1,1,1});
 }
 
+/* G_GrenadeTouchTriggerDamage tests the segment, not the bounce hull. */
+int SpGrenadeSweep(const SpBody *b, const SpPose *pose, const float *from, const float *to)
+{
+    if (!b->brush || b->brush >= (unsigned)cm.numSubModels) return 0;
+    trace_t hit = {.fraction=1};
+    const vec3_t point = {0};
+    CM_TransformedBoxTrace(&hit,from,to,point,point,b->brush,-1,pose->origin,pose->angles);
+    return hit.startsolid || hit.fraction < 1;
+}
+
 extern void AnglesToAxis(const float *, vec3_t *);
 
 static void DeckTrace(trace_t *hit, const SpBody *b, const SpPose *pose,

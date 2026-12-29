@@ -1748,6 +1748,15 @@ static void LookAtText(scr_entref_t ref)
     }
 }
 static void SetHint(scr_entref_t ref) { Flag(ref,"hintstring",Copy(Scr_GetType(0)==3 ? Scr_GetIString(0) : Scr_GetString(0))); }
+static void GrenadeTouch(scr_entref_t ref, const char *enabled)
+{
+    Entity(ref.classnum,ref.entnum);
+    if (levelWorld.bodies[ref.entnum].trigger != SP_DAMAGE)
+        Stop("method grenade-touch-target");
+    Write(ref.entnum,"grenadetouchdamage",enabled);
+}
+static void EnableGrenadeTouch(scr_entref_t ref) { GrenadeTouch(ref,"1"); }
+static void DisableGrenadeTouch(scr_entref_t ref) { GrenadeTouch(ref,NULL); }
 
 static void StartTransform(int angles)
 {
@@ -1945,6 +1954,8 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "makevehicleunusable")) return (BuiltinMethod)VehicleLock;
     if (!strcmp(name, "enablelinkto")) return (BuiltinMethod)EnableLink;
     if (!strcmp(name, "sethintstring")) return (BuiltinMethod)SetHint;
+    if (!strcmp(name, "enablegrenadetouchdamage")) return (BuiltinMethod)EnableGrenadeTouch;
+    if (!strcmp(name, "disablegrenadetouchdamage")) return (BuiltinMethod)DisableGrenadeTouch;
     if (!strcmp(name, "detachall")) return (BuiltinMethod)DetachAll;
     if (!strcmp(name, "attachpath")) return (BuiltinMethod)AttachPath;
     if (!strcmp(name, "setpotentialthreat")) return (BuiltinMethod)PotentialThreat;
@@ -2042,6 +2053,8 @@ static void SyncProjectiles(void)
     if (!mission.live.projectiles) return;
     for (unsigned i = 0; i < SP_PROJECTILES; ++i) {
         SpProjectile *g = mission.live.projectiles+i;
+        int damage = mission.live.flight[i].damage;
+        mission.live.flight[i].damage = 0;
         SpEntity *e = SpResolve(&host,g->id);
         if (!g->index) {
             if (e) Delete((scr_entref_t){.entnum = g->id.slot});
@@ -2063,6 +2076,14 @@ static void SyncProjectiles(void)
             SpBodyFor(&levelWorld,g->id);
         }
         memcpy(e->pose.origin,g->origin,sizeof(g->origin));
+        if (damage <= 0 || !mission.live.grenadeSweep) continue;
+        for (unsigned j = 1; j < host.count; ++j) {
+            SpBody *b = levelWorld.bodies+j;
+            if (b->trigger != SP_DAMAGE || b->dead || b->fired || b->damageable < 0 ||
+                !SpResolve(&host,b->id) || !Read(j,"grenadetouchdamage")) continue;
+            if (mission.live.grenadeSweep(b,&host.entities[j].pose,mission.live.flight[i].from,g->origin)
+                && !SpHurtBy(&levelWorld,b->id,damage,g->id)) Failure("grenade-touch",j);
+        }
     }
 }
 
@@ -2158,6 +2179,11 @@ int MissionTick(SpHost *h)
         if (trigger) {
             Scr_AddEntityNum(SpResolve(h,event->attacker) ? event->attacker.slot : 0, 0);
             count = 1;
+        } else if (event->amount > 0 && levelWorld.bodies[event->source.slot].trigger == SP_DAMAGE &&
+                   SpResolve(h,event->attacker) && !strcmp(Read(event->attacker.slot,"classname") ?: "","grenade")) {
+            Scr_AddEntityNum(event->attacker.slot,0);
+            Scr_AddInt(event->amount);
+            count = 2;
         } else if (event->amount > 0) {
             React(event);
             /* Script health changes have no shooter. Keep the same five

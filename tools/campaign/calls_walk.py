@@ -71,6 +71,7 @@ def flight_input(members):
         values = [float(fields.get((axis+name+'Bounce').encode()) or 0)
                   for axis in ('parallel', 'perpendicular') for name in surfaces]
         rows.append(f"{key.split('/')[-1]} {speed:g} {fuse:g} {int(burst or float(fields.get(b'explosionRadius') or 0) > 0)} "
+                    + str(int(fields.get(b'explosionInnerDamage') or 0)) + ' '
                     + ' '.join(f'{v:.9g}' for v in values)+'\n')
     return (str(len(rows))+'\n'+''.join(rows)).encode('ascii')
 
