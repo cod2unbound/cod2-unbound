@@ -16,6 +16,11 @@ extern scr_entref_t Scr_GetEntityRef(unsigned);
 const SpField spPresentationFields[] = {
     SP_FIELD(SpPresentation, hud, "element[]"), SP_FIELD(SpPresentation, objectives, "objective[]"),
     SP_FIELD(SpPresentation, sounds, "sound[]"), SP_FIELD(SpPresentation, current, "i32"),
+    SP_FIELD(SpPresentation, skip, "bool"), SP_FIELD(SpPresentation, menu, "string48"),
+    SP_FIELD(SpPresentation, answer, "i32"), SP_FIELD(SpPresentation, inverted, "bool"),
+    SP_FIELD(SpPresentation, blur, "f32"), SP_FIELD(SpPresentation, blurFrom, "f32"),
+    SP_FIELD(SpPresentation, blurTo, "f32"), SP_FIELD(SpPresentation, blurStart, "u32"),
+    SP_FIELD(SpPresentation, blurTicks, "u32"),
     SP_FIELD(SpPresentation, hintUntil, "u32"), SP_FIELD(SpPresentation, hint, "string512"),
     SP_FIELD(SpPresentation, transition, "bool"), SP_FIELD(SpPresentation, movie, "string96"), SP_FIELD(SpPresentation, nextMap, "string96"), {0}
 };
@@ -145,8 +150,36 @@ static void Fade(scr_entref_t ref)
     e->duration = (unsigned)ceilf(seconds*20);
     e->from = e->target = e->alpha;
 }
+static void OpenMenu(scr_entref_t ref)
+{
+    const char *name = Scr_GetString(0);
+    if (ref.entnum || ref.classnum || (strcmp(name,"invert_axis1") && strcmp(name,"invert_axis2"))) {
+        fprintf(stderr,"Unsupported campaign menu %s\n",name);
+        Stop("method openmenu");
+    }
+    STORE(ui->menu,name);
+    ui->answer = 0;
+    printf("Menu %s tick %u\n",name,host->state.tick);
+}
+static void Blur(void)
+{
+    float radius = Scr_GetFloat(0), seconds = Scr_GetFloat(1);
+    if (!(radius >= 0 && radius <= 128 && seconds >= 0 && seconds <= 3600))
+        Failure("blur",0);
+    ui->blurFrom = ui->blur;
+    ui->blurTo = radius;
+    ui->blurStart = host->state.tick;
+    ui->blurTicks = (unsigned)ceilf(seconds*20);
+    if (!ui->blurTicks) ui->blur = radius;
+}
 void MissionFades(void)
 {
+    if (ui->blurTicks) {
+        unsigned elapsed = host->state.tick-ui->blurStart;
+        float t = fminf(1,(float)elapsed/ui->blurTicks);
+        ui->blur = ui->blurFrom + t*(ui->blurTo-ui->blurFrom);
+        if (elapsed >= ui->blurTicks) ui->blurTicks = 0;
+    }
     for (int i = 0; i < SP_HUD; ++i) {
         SpHud *e = &ui->hud[i];
         if (!e->used || !e->duration) continue;
@@ -237,7 +270,7 @@ BuiltinFunction MissionDisplayFunction(const char *name)
 {
     static const struct { const char *name; void (*fn)(void); } table[] = {
         {"newhudelem",NewHud}, {"newclienthudelem",NewHud},
-        {"objective_add",AddObjective}, {"objective_current",Current}, {"objective_state",State},
+        {"setblur",Blur}, {"objective_add",AddObjective}, {"objective_current",Current}, {"objective_state",State},
         {"objective_string",String}, {"objective_icon",Icon}, {"objective_delete",RemoveObjective},
         {"objective_position",MoveObjective}, {"objective_onentity",MoveObjective},
         {"iprintln",Hint}, {"iprintlnbold",Hint}, {"cinematic",Cinematic}, {"changelevel",ChangeLevel}, {0}
@@ -248,6 +281,7 @@ BuiltinFunction MissionDisplayFunction(const char *name)
 }
 BuiltinMethod MissionDisplayMethod(const char *name)
 {
+    if (!strcmp(name, "openmenu")) return (BuiltinMethod)OpenMenu;
     if (!strcmp(name, "destroy")) return (BuiltinMethod)Destroy;
     if (!strcmp(name, "setshader")) return (BuiltinMethod)SetShader;
     if (!strcmp(name, "settext")) return (BuiltinMethod)SetText;

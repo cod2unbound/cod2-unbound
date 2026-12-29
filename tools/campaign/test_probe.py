@@ -237,7 +237,10 @@ class ScriptTests(unittest.TestCase):
                 e disableaimassist();
                 e setcandamage(false);
                 if (gettime() != 250) late_damage();
-                wait .05;
+                level.player openmenu("invert_axis1");
+                setblur(5, .1);
+                level.player waittill("menuresponse", menu, reply);
+                if (menu != "invert_axis1" || reply != "try_invert") bad_response();
                 if (gettime() != 300) early();
                 reached();
             }"""})

@@ -157,6 +157,19 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
     if (ui->hintUntil > f->state.tick)
         Text(Local(ui->hint), 320, 365, .65f, light, 1);
     if (presentation) return;
+    if (*ui->menu) {
+        const float shade[] = {.04f,.04f,.03f,.90f};
+        Rect(113,181,414,118,shade,white);
+        const char *prompt = !strcmp(ui->menu,"invert_axis1")
+                             ? "MOSCOW_AXIS_OPTION_MENU1_ALL" : "MOSCOW_AXIS_OPTION_MENU2_ALL";
+        Text(Local(prompt),320,226,.78f,light,1);
+        char answer[128];
+        snprintf(answer,sizeof(answer),"[Y]  %s",Local("MENU_YES"));
+        Text(answer,259,269,.76f,gold,1);
+        snprintf(answer,sizeof(answer),"[N]  %s",Local("MENU_NO"));
+        Text(answer,381,269,.76f,gold,1);
+        return;
+    }
     Objectives(ui, f, list);
     const SpInventory *inv = &mission->inventory;
     if (inv->current && !inv->disabled) {

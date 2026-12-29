@@ -1417,6 +1417,20 @@ int MissionTick(SpHost *h)
 {
     Scr_IncTime();
     MissionFades();
+    SpPresentation *ui = &mission.live.display;
+    if (*ui->menu && ui->answer) {
+        int toggle = (ui->answer > 0) == !strcmp(ui->menu,"invert_axis1");
+        if (toggle) ui->inverted = !ui->inverted;
+        const char *response = toggle ? "try_invert" : "accept_normal";
+        unsigned name = SL_GetString_("menuresponse",0,0xf);
+        printf("Menu response %s %s tick %u\n",ui->menu,response,h->state.tick);
+        Scr_AddString(response);
+        Scr_AddString(ui->menu);
+        ui->menu[0] = 0;
+        ui->answer = 0;
+        Scr_NotifyNum(0,0,name,2);
+        SL_RemoveRefToString(name);
+    }
     if (!ActorVMTick()) return 0;
     for (unsigned i = 1; i < h->count; ++i) {
         SpCastMember *a = mission.live.actors[i];

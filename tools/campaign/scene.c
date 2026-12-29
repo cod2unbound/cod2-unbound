@@ -69,6 +69,7 @@ static void DrawScene(const SpFrame *frame, void *ctx)
     camera.fov_x = atanf(tanf((float)M_PI / 6) * camera.width / camera.height) * (360 / (float)M_PI);
     camera.time = s->tick * SP_TICK_MS;
     camera.zNear = 4;
+    camera.blurRadius = view->mission->display.blur;
     memcpy(camera.vieworg, s->eye, sizeof(camera.vieworg));
     AnglesToAxis(s->viewAngles, camera.viewaxis);
     cls.frametime = SP_TICK_MS;
@@ -213,6 +214,8 @@ static int Replay(unsigned tick, int fixture)
         {1210, -SDL_BUTTON_LEFT, 1},
         {1212, -SDL_BUTTON_LEFT, 0},
         {1220, -SDL_BUTTON_RIGHT, 0},
+        {1240, SDL_SCANCODE_N, 1},
+        {1242, SDL_SCANCODE_N, 0},
     };
     const Action *route = fixture ? throws : walk;
     unsigned count = (fixture ? sizeof(throws) : sizeof(walk)) / sizeof(Action);
@@ -236,7 +239,7 @@ static int Replay(unsigned tick, int fixture)
     return 1;
 }
 
-static int Input(SpPlayer *player, int check, Uint8 *keys)
+static int Input(SpPlayer *player, SpPresentation *ui, int check, Uint8 *keys)
 {
     SpInput *in = &player->input;
     static int attack, aim;
@@ -256,9 +259,9 @@ static int Input(SpPlayer *player, int check, Uint8 *keys)
         }
         if (event.type == SDL_MOUSEWHEEL && (!check || event.wheel.windowID == UINT32_MAX))
             SpChooseWeapon(-1);
-        if (event.type == SDL_MOUSEMOTION && (check ? event.motion.windowID == UINT32_MAX : SDL_GetRelativeMouseMode())) {
+        if (event.type == SDL_MOUSEMOTION && !*ui->menu && (check ? event.motion.windowID == UINT32_MAX : SDL_GetRelativeMouseMode())) {
             in->yaw -= event.motion.xrel * .1f;
-            in->pitch = fminf(85, fmaxf(-85, in->pitch + event.motion.yrel * .1f));
+            in->pitch = fminf(85, fmaxf(-85, in->pitch + event.motion.yrel * (ui->inverted ? -.1f : .1f)));
         }
         if (!check && event.type == SDL_WINDOWEVENT) {
             if (event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
@@ -269,6 +272,11 @@ static int Input(SpPlayer *player, int check, Uint8 *keys)
             if (event.window.event == SDL_WINDOWEVENT_FOCUS_GAINED)
                 SDL_SetRelativeMouseMode(SDL_TRUE);
         }
+    }
+    if (*ui->menu) {
+        if (keys[SDL_SCANCODE_Y]) ui->answer = 1;
+        if (keys[SDL_SCANCODE_N]) ui->answer = -1;
+        attack = aim = 0;
     }
     in->forward = (keys[SDL_SCANCODE_W] - keys[SDL_SCANCODE_S]) * 127;
     in->right = (keys[SDL_SCANCODE_D] - keys[SDL_SCANCODE_A]) * 127;
@@ -381,7 +389,7 @@ int SpScene(int check)
             ok = 0;
             break;
         }
-        if (!Input(&player, check, keys))
+        if (!Input(&player, &mission->display, check, keys))
             break;
         if (check && host->state.tick%10 == 0)
             fprintf(stderr,"State %u forward %d locked %d disabled %d weapon %d current %d aim %d reload %d\n",

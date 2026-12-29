@@ -21,6 +21,8 @@ static int Step(SpHost *h)
         assert(!strcmp(SpRead(mission->world->records+2,"aimassist"),"1"));
     }
     if (h->state.tick == 6) {
+        assert(!strcmp(mission->display.menu,"invert_axis1"));
+        mission->display.answer = 1;
         assert(lift->damageable == -1 && !SpHurt(mission->world,lift->id,5));
         assert(!strcmp(SpRead(mission->world->records+2,"aimassist"),"0"));
     }
@@ -36,5 +38,6 @@ int main(void)
     assert(mission->stop && !strcmp(mission->stop, "function reached"));
     assert(h->entities[0].pose.origin[0] == 60);
     assert(mission->world->bodies[2].solid == 0);
+    assert(mission->display.inverted && !*mission->display.menu && mission->display.blur == 2.5f);
     SpMissionFinish();
 }
