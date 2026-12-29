@@ -35,6 +35,9 @@ target_include_directories(campaign_script PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"
 
 include(CTest)
 if(BUILD_TESTING)
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
   campaign_target(campaign_view_test view.c view_test.c)
   add_test(NAME projection COMMAND campaign_view_test)
+  add_test(NAME campaign COMMAND "${Python3_EXECUTABLE}" -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/test_probe.py" "$<TARGET_FILE_DIR:campaign_map>")
 endif()
