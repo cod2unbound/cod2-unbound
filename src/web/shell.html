@@ -1557,9 +1557,47 @@
     // between pointer release and the game opening its menu. Once capture
     // works, keep free movement in menus and captured movement in play.
     let usedPointerLock = false;
+    // A captured cursor can jump across the window in one report. Hold
+    // only a clear outlier after several small movements. A second fast
+    // report confirms a flick, so deliver both to SDL in their original order.
+    const recentMotion = [];
+    let pendingMotion, replayMotion;
+    function clearMotion() {
+      recentMotion.length = 0;
+      pendingMotion = null;
+    }
     window.addEventListener('mousemove', event => {
-      if (usedPointerLock && gameWantsMouse && event.target === canvas && document.pointerLockElement !== canvas)
+      if (event === replayMotion || event.target !== canvas) return;
+      if (!gameWantsMouse) {
+        clearMotion();
+        if (document.pointerLockElement === canvas) event.stopPropagation();
+        return;
+      }
+      if (document.pointerLockElement !== canvas) {
+        clearMotion();
+        if (usedPointerLock) event.stopPropagation();
+        return;
+      }
+      const now = event.timeStamp;
+      const size = Math.max(Math.abs(event.movementX || 0), Math.abs(event.movementY || 0));
+      if (!size) return;
+      while (recentMotion.length && now - recentMotion[0].at > 100) recentMotion.shift();
+      if (pendingMotion) {
+        const previous = pendingMotion;
+        pendingMotion = null;
+        if (now - previous.timeStamp <= 40 && size >= 64) {
+          replayMotion = new MouseEvent('mousemove', previous);
+          canvas.dispatchEvent(replayMotion);
+          replayMotion = null;
+          clearMotion();
+        }
+      }
+      if (size >= 384 && recentMotion.length >= 3 && recentMotion.every(m => size > 8 * m.size)) {
+        pendingMotion = event;
         event.stopPropagation();
+        return;
+      }
+      recentMotion.push({at:now, size});
     }, {capture:true, passive:true, signal:inputEvents.signal});
 
     window.addEventListener('keydown', event => startCard.press(event), {capture:true, signal:inputEvents.signal});
@@ -1667,6 +1705,7 @@
       tellFreesMouse(locked && recordingCamera);
       const openedMenu = hadPointerLock && !locked && !gameWantsMouse && !!document.fullscreenElement;
       escapeReleaseArmed = !escapePressed && (locked || openedMenu);
+      clearMotion();
       if (locked) usedPointerLock = true;
       else {
         releaseSideButtons();

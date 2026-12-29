@@ -2002,9 +2002,13 @@ void Com_ExecStartupConfigs(const char *configFile)
     Cbuf_AddText("exec default_mp.cfg\n");
 #endif
     Cbuf_AddText("exec language.cfg\n");
+#if COD2_HOSTED
+#include "common/14.inc"
+#else
     if (configFile)
         Cbuf_AddText(va("exec %s\n", configFile));
     Cbuf_Execute();
+#endif
 #if COD2_HOSTED
     FS_LoadProfileLimits(configFile);
 #endif
@@ -3261,6 +3265,10 @@ void Com_Init_Try_Block_Function(char *commandLine)
     Com_Printf("-----------------------------------\n");
     Com_Printf("CoD2x %s loaded\n", COD2X_RELEASE);
     Com_Printf("-----------------------------------\n");
+#endif
+#if COD2_HOSTED && !COD2_CODX
+    extern void Dvar_ReportDeferred(void);
+    Dvar_ReportDeferred();
 #endif
 #if COD2_APPLE_SDK
     {
