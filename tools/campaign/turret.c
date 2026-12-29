@@ -1,6 +1,8 @@
 /* One reservation spans the walk to the gun and the time on it.
    Fire decisions use the muzzle and the current, limited orientation. */
+#include "probe.h"
 #include "turret.h"
+#include "combat.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -222,6 +224,35 @@ void GunMuzzle(Fleet *f, Gun *g, float *out)
     LocalPoint(&gun,tip,out);
 }
 
+static int DamageHit(Fleet *f, Gun *g, SpId id, SpId source, const float *from, const float *to)
+{
+    SpHost *h = f->world->host;
+    SpBody *target = SpBodyFor(f->world,id);
+    if (!target || target->dead || target->damageable < 0) return 1;
+    int damage = id.slot ? g->def.damage : g->def.playerDamage;
+    if (damage <= 0) return 1;
+    SpSoldier *victim = Soldier(f,id);
+    if (victim) {
+        unsigned first = h->pending;
+        if (!ActorDamageBy(f->squad,victim,damage,source)) return 0;
+        SpCommand *hit = h->queue+first;
+        memcpy(hit->point,to,sizeof(hit->point));
+        float length = sqrtf(NavDistance2(from,to));
+        if (length > 0) for (int j = 0; j < 3; ++j) hit->direction[j] = (to[j]-from[j])/length;
+        return 1;
+    }
+    if (!target->damageable) return 1;
+    unsigned first = h->pending;
+    if (!SpHurtBy(f->world,id,damage,source)) return 0;
+    SpCommand *hit = h->queue+first;
+    memcpy(hit->point,to,sizeof(hit->point));
+    float length = sqrtf(NavDistance2(from,to));
+    if (length > 0) for (int j = 0; j < 3; ++j) hit->direction[j] = (to[j]-from[j])/length;
+    /* Guns run after the vehicle pass. Consume a wheel impact before
+       this frame's events are published and the damage point is lost. */
+    Vehicle *struck = FleetFind(f,id);
+    return !struck || DamageStep(f,struck);
+}
 int GunShot(Fleet *f, Gun *g, const float *from, const float *to)
 {
     SpHost *h = f->world->host;
@@ -229,7 +260,14 @@ int GunShot(Fleet *f, Gun *g, const float *from, const float *to)
     SpId shooter = v && v->owner.generation ? v->owner : g->owner;
     SpSoldier *a = Soldier(f,shooter);
     if (a && !ActorSafe(f->squad,a,from,to)) return 1;
-    if (f->line) {
+    /* A script can deliberately aim beside a soldier to get splash
+       damage. The tracked entity gives the bearing, not the victim. */
+    SpMission *m = f->mission;
+    int index = v && f->line && m && m->definition && Soldier(f,g->target) ?
+                SpWeaponIndex(&m->inventory,g->def.name) : 0;
+    const WeaponDef *gun = index ? m->definition(index) : NULL;
+    int shell = gun && gun->iProjectileSpeed > 0 && gun->iExplosionRadius > 0;
+    if (!shell && f->line) {
         SpRayHit hit = f->line(f->world,from,to,g->id);
         if (hit.fraction < 1 && hit.surface.generation != g->target.generation) return 1;
         if (hit.fraction < 1 && !hit.surface.generation) return 1;
@@ -240,31 +278,26 @@ int GunShot(Fleet *f, Gun *g, const float *from, const float *to)
     for (int j = 0; j < 3; ++j) c->direction[j] = to[j]-from[j];
     g->next = h->state.tick+g->def.cooldown;
     g->firing = 1;
-    SpBody *target = SpBodyFor(f->world,g->target);
-    if (!target || target->dead || target->damageable < 0) return 1;
-    int damage = g->target.slot ? g->def.damage : g->def.playerDamage;
-    if (damage <= 0) return 1;
-    SpSoldier *victim = Soldier(f,g->target);
-    if (victim) {
-        unsigned first = h->pending;
-        if (!ActorDamageBy(f->squad,victim,damage,shooter.generation ? shooter : g->id)) return 0;
-        SpCommand *hit = h->queue+first;
-        memcpy(hit->point,to,sizeof(hit->point));
-        float length = sqrtf(NavDistance2(from,to));
-        if (length > 0) for (int j = 0; j < 3; ++j) hit->direction[j] = (to[j]-from[j])/length;
-        return 1;
-    }
-    if (!target->damageable) return 1;
-    unsigned first = h->pending;
-    if (!SpHurtBy(f->world,g->target,damage,shooter.generation ? shooter : g->id)) return 0;
-    SpCommand *hit = h->queue+first;
-    memcpy(hit->point,to,sizeof(hit->point));
-    float length = sqrtf(NavDistance2(from,to));
-    if (length > 0) for (int j = 0; j < 3; ++j) hit->direction[j] = (to[j]-from[j])/length;
-    /* Guns run after the vehicle pass. Consume a wheel impact before
-       this frame's events are published and the damage point is lost. */
-    Vehicle *struck = FleetFind(f,g->target);
-    return !struck || DamageStep(f,struck);
+    SpId source = shooter.generation ? shooter : g->id;
+    if (!shell) return DamageHit(f,g,g->target,source,from,to);
+
+    float distance = sqrtf(NavDistance2(from,to));
+    if (!(distance > 0)) return 1;
+    float end[3], point[3];
+    for (int j = 0; j < 3; ++j)
+        end[j] = from[j]+(to[j]-from[j])*(g->def.range/distance);
+    SpRayHit hit = f->line(f->world,from,end,g->id);
+    CombatTrace(f->squad,&hit,from,end,source,m,0);
+    if (hit.fraction >= 1) return 1;
+    for (int j = 0; j < 3; ++j)
+        point[j] = from[j]+hit.fraction*(end[j]-from[j]);
+    if (getenv("COD2_CAMPAIGN_TRACE"))
+        fprintf(stderr,"Shell %u %u aimed %u hit %u at %.1f %.1f %.1f\n",h->state.tick,
+                g->id.slot,g->target.slot,hit.surface.generation ? hit.surface.slot : UINT32_MAX,
+                point[0],point[1],point[2]);
+    if (hit.surface.generation && !DamageHit(f,g,hit.surface,source,from,point)) return 0;
+    return CombatBlastExcept(f->squad,point,gun->iExplosionRadius,gun->iExplosionInnerDamage,
+                             gun->iExplosionOuterDamage,source,index,hit.surface);
 }
 
 static int Think(Fleet *f, Gun *g)

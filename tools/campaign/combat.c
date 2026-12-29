@@ -106,11 +106,19 @@ int CombatDamage(const WeaponDef *gun, float distance, int part, int melee, int 
 int CombatBlast(SpSquad *s, const float *origin, float radius, float inner, float outer,
                 SpId source, int weapon)
 {
+    return CombatBlastExcept(s,origin,radius,inner,outer,source,weapon,(SpId){0});
+}
+
+/* A missile's direct victim has already taken its impact damage. */
+int CombatBlastExcept(SpSquad *s, const float *origin, float radius, float inner, float outer,
+                      SpId source, int weapon, SpId direct)
+{
     Nav *g = s->nav;
     SpHost *h = g->world->host;
     if (!(radius > 0) || !(inner > 0 || outer > 0)) return 1;
     for (unsigned i = 0; i < h->count; ++i) {
         SpBody *b = g->world->bodies+i;
+        if (direct.generation && b->id.generation == direct.generation) continue;
         if (b->dead || b->damageable < 0 || !SpResolve(h,b->id)) continue;
         SpSoldier *a = ActorFor(s,b->id);
         if (!a && !b->damageable && b->trigger != SP_DAMAGE) continue;

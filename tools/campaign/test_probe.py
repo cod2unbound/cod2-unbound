@@ -37,10 +37,13 @@ class ScriptTests(unittest.TestCase):
             self.assertIn(b'tag xmodel/demo hatch_left 1 0 0 0 1 0 0 0 1 3 5 7\n', tags)
 
     def test_drive_input(self):
+        self.assertEqual(play.drive_route(['compass 5522', 'look 8 0 0 c']),
+                         '0 5522 0 0 0 0 .;0 8 0.0 0.0 0 14 c;')
         self.assertEqual(play.drive_route(['via 3 c', 'look 8 -90 0 w', 'go 1 2 3 12 .']),
                          '3 0 0 0 0 14 c;0 8 -90.0 0.0 0 14 w;0 0 1.0 2.0 3.0 12.0 .;')
         for bad in ['via 0 z','via 65536 c','via 2 f','go nan 1 2 12 .','look 0 1 2 .',
-                    'look 5 1 90 .','go 0 0 0 1 ;','via 1 ccccccccc']:
+                    'look 5 1 90 .','go 0 0 0 1 ;','via 1 ccccccccc',
+                    'compass 0', 'compass 72001', 'compass 1 f']:
             with self.assertRaises(ValueError):
                 play.drive_route([bad])
         with self.assertRaises(ValueError):
@@ -352,6 +355,33 @@ class ScriptTests(unittest.TestCase):
                                events + sweep.script_input({'maps/demo.gsc': body}))
         self.assertEqual(row['result'], 'stopped function complete')
 
+    def test_trigger_cleanup_before_same_tick_note(self):
+        body = b"""
+        #using_animtree("fixture");
+        main() {
+            actor = spawn("script_model",(0,0,0));
+            actor setmodel("xmodel/test");
+            marker = getent("sensor","targetname");
+            actor thread listen();
+            actor animscripted("motion",(0,0,0),(0,0,0),%wave);
+            marker waittill("trigger");
+            actor delete();
+            wait .05;
+            if (isdefined(level.called)) late_note();
+            complete();
+        }
+        listen() {
+            self waittillmatch("motion","dialog");
+            self hide();
+            level.called = true;
+        }
+        """
+        blob = b'classname\0trigger_radius\0targetname\0sensor\0radius\00080\0height\00064\0\0'
+        setup = f'entities {len(blob)}\n'.encode() + blob
+        setup += b'clip wave 4 20 0\nnotes 10\n\1dialog\0\1\0'
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', setup + sweep.script_input({'maps/demo.gsc': body}))
+        self.assertEqual(row['result'], 'stopped function complete')
+
     def test_animation_timing_and_attachment(self):
         script = b"""
         #using_animtree("fixture");
@@ -511,6 +541,35 @@ class ScriptTests(unittest.TestCase):
         row = self.probe(b'main() { level endon("quit"); next_call(); }')
         self.assertEqual(row['result'], 'stopped function next_call')
         self.assertIsNone(row['first_wait'])
+
+    def test_trigger_listeners_keep_authored_fields_through_delete(self):
+        body = b"""
+        main() {
+            t = getent("gate","targetname");
+            t.script_wave = 7;
+            t thread read_gate();
+            t thread remove_gate();
+            t notify("crossed");
+            wait .05;
+            if (!isdefined(level.seen)) missing_listener();
+            complete();
+        }
+        remove_gate() {
+            self waittill("crossed");
+            self delete();
+        }
+        read_gate() {
+            self waittill("crossed");
+            if (isdefined(self)) wrong_order();
+            level.seen = "wave" + self.script_wave;
+            if (level.seen != "wave7" || self.script_label != "west") wrong_field();
+        }
+        """
+        blob = (b'classname\0trigger_multiple\0targetname\0gate\0'
+                b'script_wave\0003\0script_label\0west\0\0')
+        setup = f'entities {len(blob)}\n'.encode() + blob + b'field int script_wave\nfield string script_label\n'
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', setup + sweep.script_input({'maps/demo.gsc': body}))
+        self.assertEqual(row['result'], 'stopped function complete')
 
     def test_authored_struct_and_node_types(self):
         payload = sweep.script_input({'maps/demo.gsc': b"""

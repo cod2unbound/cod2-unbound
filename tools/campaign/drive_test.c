@@ -9,18 +9,27 @@ int main(void)
     CHECK(SpDriveRange((float[]){10,500,1},900) == 500);
     float eye[] = {2,3,4}, axis[] = {0,1,0,-1,0,0,0,0,1};
     float p[] = {2,13,4};
-    CHECK(SpInFrame(eye,axis,p,90,60));
+    CHECK(SpInFrame(eye,axis,p,90,60,0));
+    CHECK(SpInFrame(eye,axis,p,90,60,.9f));
+    p[0] = 6;
+    p[2] = 8;
+    CHECK(SpInFrame(eye,axis,p,90,60,0));
+    CHECK(!SpInFrame(eye,axis,p,90,60,.9f));
+    p[2] = 4;
     p[0] = 9;
-    CHECK(!SpInFrame(eye,axis,p,45,60));
+    CHECK(!SpInFrame(eye,axis,p,45,60,0));
     p[2] = 11;
-    CHECK(!SpInFrame(eye,axis,p,90,60));
+    CHECK(!SpInFrame(eye,axis,p,90,60,0));
     p[1] = -20;
-    CHECK(!SpInFrame(eye,axis,p,90,60));
+    CHECK(!SpInFrame(eye,axis,p,90,60,0));
     SpTactics t = {0};
     SpObservation o = {.tick=100,.armed=1,.seen=1,.aimPitch=5,.aimYaw=63,.clip=8,.reserve=20};
     SpControls c = {0,12,"w"};
     SpReact(&t,&o,&c);
     CHECK(!strcmp(c.keys,"hf") && c.yaw == 63 && c.pitch == 5);
+    c = (SpControls){0,12,"z"};
+    SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"zhf"));
     o.seen = 0;
     c = (SpControls){0,45,"w"};
     SpReact(&t,&o,&c);
@@ -51,5 +60,21 @@ int main(void)
     o.reply = 'n';
     SpReact(&t,&o,&c);
     CHECK(!strcmp(c.keys,"n"));
+    t = (SpTactics){0};
+    o = (SpObservation){.tick=100,.armed=1,.seen=1,.clip=25};
+    for (unsigned i=0; i<32; ++i,++o.tick) {
+        CHECK(!SpReposition(&t,&o));
+        SpReact(&t,&o,&c);
+    }
+    CHECK(SpReposition(&t,&o));
+    o.seen = 0;
+    SpReact(&t,&o,&c);
+    o.tick += 15;
+    CHECK(SpReposition(&t,&o));
+    ++o.tick;
+    CHECK(!SpReposition(&t,&o));
+    o.warning = 1;
+    t.fire = 32;
+    CHECK(!SpReposition(&t,&o));
     return 0;
 }

@@ -10,7 +10,7 @@ BUILD = Path(sys.argv.pop(1))
 
 
 class TestActors(unittest.TestCase):
-    def run_script(self, body, stop):
+    def run_script(self, body, stop, clips=b''):
         records = [
             ('info_player_start', '0 300 0', {}),
             ('node_pathnode', '0 0 0', {}),
@@ -24,11 +24,36 @@ class TestActors(unittest.TestCase):
             data.append(0)
         payload = f'entities {len(data)}\n'.encode() + data
         payload += b'weapon rifle 1 4 4 4\nballistics rifle 80 20 100 200 1\n'
-        payload += sweep.script_input({'maps/demo.gsc': body})
+        payload += clips + sweep.script_input({'maps/demo.gsc': body})
         result = subprocess.run([BUILD/'campaign_actor_vm_test'], input=payload,
                                 capture_output=True, timeout=10)
         self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
         self.assertIn(b'stopped ' + stop, result.stdout.splitlines(), (result.stdout, result.stderr))
+
+    def test_position_order_finishes_current_idle_cycle(self):
+        self.run_script(b'''
+        #using_animtree("fixture");
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a setmodel("xmodel/test");
+            a.cycles = 0;
+            a thread count_cycles();
+            a animscripted("idle", (0,0,0), (0,0,0), %rest);
+            wait .25;
+            if (a.cycles != 1) no_loop();
+            a setgoalpos((60,0,0));
+            wait .6;
+            if (a.cycles != 2) wrong_cycle_count();
+            complete();
+        }
+        count_cycles() {
+            for (;;) {
+                self waittillmatch("idle","end");
+                self.cycles++;
+            }
+        }
+        ''', b'function complete', b'clip rest 4 20 1\n')
 
     def test_spawn_cover_and_goal_notify(self):
         self.run_script(b'''

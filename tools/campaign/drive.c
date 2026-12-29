@@ -16,14 +16,28 @@ float SpDriveRange(const float *fog, float cull)
     return fog[1] > fog[0] ? fminf(range,fog[1]) : range;
 }
 
-int SpInFrame(const float *eye, const float *axis, const float *point, float x, float y)
+int SpInFrame(const float *eye, const float *axis, const float *point, float x, float y, float lens)
 {
     float local[3] = {0};
     for (int i = 0; i < 3; ++i)
         for (int j = 0; j < 3; ++j)
             local[i] += axis[3*i+j]*(point[j]-eye[j]);
+    float halfHeight = local[0]*tanf(y*(M_PI/360));
     return local[0] > 4 && fabsf(local[1]) < local[0]*tanf(x*(M_PI/360)) &&
-           fabsf(local[2]) < local[0]*tanf(y*(M_PI/360));
+           fabsf(local[2]) < halfHeight && (!lens || hypotf(local[1],local[2]) < halfHeight*lens);
+}
+
+/* A visible figure may be behind a gun shield or a gap too narrow to
+   fire through. Break a long burst and change position, using only
+   the time spent shooting and the player's on-screen warning. */
+int SpReposition(SpTactics *t, const SpObservation *o)
+{
+    if (o->warning || o->tick < t->cover || o->use) {
+        t->advance = 0;
+        return 0;
+    }
+    if (t->fire >= 32) t->advance = o->tick+16;
+    return o->tick < t->advance;
 }
 
 void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)

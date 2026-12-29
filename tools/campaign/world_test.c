@@ -16,8 +16,88 @@ static int Count(SpHost *h, const char *event)
     return n;
 }
 
+static float Reach(SpWorld *w, const SpBody *b, const SpPose *pose)
+{
+    assert(b->brush == 3);
+    return -100;
+}
+
+static void OneUse(void)
+{
+    const char map[] =
+        "{\"classname\" \"trigger_use_touch\" \"radius\" \"8\" \"height\" \"64\" \"hintstring\" \"FIRST\"}"
+        "{\"classname\" \"trigger_use_touch\" \"radius\" \"8\" \"height\" \"64\" \"hintstring\" \"SECOND\"}"
+        "{\"classname\" \"trigger_use\" \"model\" \"*3\" \"hintstring\" \"REACH\"}";
+    SpHost h = {0};
+    SpRecord records[4] = {0};
+    SpWorld w;
+    assert(SpBegin(&h, 4, 1) && SpSpawn(&h));
+    assert(SpParse(&h, records, map, sizeof(map)));
+    assert(SpPrepare(&w, &h, records, "demo"));
+    w.useScore = Reach;
+    assert(SpCheckTriggers(&w, 0, NULL));
+    assert(!strcmp(SpUseHint(&w), "FIRST"));
+    assert(SpCheckTriggers(&w, 1, NULL) && SpCheckTriggers(&w, 1, NULL));
+    assert(h.pending == 1 && h.queue[0].source.slot == 1);
+    h.entities[0].pose.origin[0] = 50;
+    assert(SpCheckTriggers(&w, 0, NULL) && !w.bodies[3].inside);
+    assert(!strcmp(SpUseHint(&w), "REACH"));
+    assert(SpCheckTriggers(&w, 1, NULL) && h.pending == 2 && h.queue[1].source.slot == 3);
+    SpEnd(&h);
+}
+
+static int Crossing(const SpBody *b, const SpPose *pose, const float *point)
+{
+    return b->brush == 3 && point[0] > pose->origin[0];
+}
+
+static void SustainedContact(void)
+{
+    const char map[] =
+        "{\"classname\" \"trigger_multiple\" \"model\" \"*3\"}"
+        "{\"classname\" \"trigger_once\" \"model\" \"*3\"}";
+    SpHost h = {0};
+    SpRecord records[4] = {0};
+    SpWorld w;
+    assert(SpBegin(&h, 4, 1) && SpSpawn(&h));
+    assert(SpParse(&h, records, map, sizeof(map)));
+    assert(SpPrepare(&w, &h, records, "demo"));
+    h.entities[0].pose.origin[0] = 1;
+    assert(SpCheckTriggers(&w, 0, Crossing) && h.pending == 2);
+    ++h.state.tick;
+    assert(SpCheckTriggers(&w, 0, Crossing) && h.pending == 3 && h.queue[2].source.slot == 1);
+    h.entities[0].pose.origin[0] = -1;
+    ++h.state.tick;
+    assert(SpCheckTriggers(&w, 0, Crossing) && h.pending == 3);
+    SpEnd(&h);
+}
+
+static void FriendlyChain(void)
+{
+    const char map[] =
+        "{\"classname\" \"trigger_friendlychain\" \"model\" \"*3\" \"origin\" \"50 0 0\"}";
+    SpHost h = {0};
+    SpRecord records[4] = {0};
+    SpWorld w;
+    assert(SpBegin(&h, 4, 1) && SpSpawn(&h));
+    assert(SpParse(&h, records, map, sizeof(map)));
+    assert(SpPrepare(&w, &h, records, "demo"));
+    assert(SpCheckTriggers(&w, 0, Crossing) && !h.pending);
+    for (unsigned i = 1; i <= 2; ++i) {
+        h.entities[0].pose.origin[0] = 51;
+        assert(SpCheckTriggers(&w, 0, Crossing) && SpCheckTriggers(&w, 0, Crossing));
+        assert(h.pending == i && Count(&h, "trigger") == (int)i);
+        h.entities[0].pose.origin[0] = 49;
+        assert(SpCheckTriggers(&w, 0, Crossing) && h.pending == i);
+    }
+    SpEnd(&h);
+}
+
 int main(void)
 {
+    OneUse();
+    FriendlyChain();
+    SustainedContact();
     const char map[] =
         "{\"classname\" \"info_player_start\" \"origin\" \"0 0 0\"}"
         "{\"classname\" \"trigger_radius\" \"radius\" \"8\" \"height\" \"10\" \"target\" \"lift\"}"
