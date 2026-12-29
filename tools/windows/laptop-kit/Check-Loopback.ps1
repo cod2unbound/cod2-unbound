@@ -547,11 +547,12 @@ function Invoke-KitLaunchShortcut([ValidateSet('row','tab','search','settings')]
             $focus.SetFocus()
             $settingsWindow = Open-KitSettings $app
             if ($timed) {
+                [long]$foregroundDelay = 0
                 [long]$actualDelay = 0
                 $sent = [KitDesktop]::PressAfterSettingsClose($app, $settingsWindow, $SettingsCloseDelay,
-                    $Rejoin.IsPresent, [ref]$actualDelay)
+                    $Rejoin.IsPresent, [ref]$foregroundDelay, [ref]$actualDelay)
                 $stamp = if ($null -ne $sent) { $sent.ToString('O') }
-                "Requested delay $SettingsCloseDelay ms, observed $actualDelay ms, sent $($null -ne $sent), UTC $stamp" |
+                "Foreground after $foregroundDelay ms, requested delay $SettingsCloseDelay ms, press after $actualDelay ms from close, sent $($null -ne $sent), UTC $stamp" |
                     Set-Content -LiteralPath (Join-Path $Results 'shortcut.txt')
                 if ($null -eq $sent) { throw 'The launcher was not foreground at the scheduled press.' }
             } else {

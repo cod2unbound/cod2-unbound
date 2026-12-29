@@ -926,6 +926,8 @@ The 25 December review at `18001a45` found one changed dependency, the game page
 
 The 25 December review at `4bfefaea` found two changed dependencies, the page and `common.c`. Their changes concern a page that is left and a hosted server that ends with an error. The links and the startup arguments are unchanged.
 
+The 29 December review at `8546c28e0` compared the merged game and launcher with `1f04bbda9`. Only the stylesheet changed among these dependencies. It anchors the host panel to the top corner. All 58 game link and startup argument tests passed.
+
 ## Browser retail menu controls
 
 Both editions use the native menu logic with the browser's 32-bit layouts. This covers list drawing and selection, scrollbar hit regions, text wrapping, field editing, key bindings and menu scripts. Reading a floating-point list identifier as an integer left the server and map lists with a count of zero. The same 25-row test exercises the Mac and wasm32 handlers. In Chrome, five wheel steps down and one up selected the fifth server, and Server Info queried that server. The saved map index followed wheel and arrow input in Start New Server.
@@ -1386,7 +1388,7 @@ and their reviewed commit.
     {
       "label": "Browser game links and startup arguments",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "dc42bf194ac4c77398fa5e6eb591dcbc4a062c06",
+      "reviewed": "0ca3890e186d7af20dd859255d00ad93022059b7",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1649,7 +1651,7 @@ and their reviewed commit.
     {
       "label": "Browser pixel centers and R32F texture mapping",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
+      "reviewed": "0ca3890e186d7af20dd859255d00ad93022059b7",
       "dependencies": [
         "src/Mac/DirectX_9/CDirect3DDevice.c",
         "src/PC/gfx_d3d/rb_backend.c",
@@ -1663,7 +1665,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x film controls",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
+      "reviewed": "0ca3890e186d7af20dd859255d00ad93022059b7",
       "dependencies": [
         "src/PC/gfx_d3d/r_cod2x_film.c",
         "src/PC/gfx_d3d/r_init.c",
@@ -2102,7 +2104,7 @@ and their reviewed commit.
     {
       "label": "Browser sun sprites and flares",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
+      "reviewed": "0ca3890e186d7af20dd859255d00ad93022059b7",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/common_types.h",
@@ -2387,7 +2389,7 @@ and their reviewed commit.
     {
       "label": "Browser render scale",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
+      "reviewed": "0ca3890e186d7af20dd859255d00ad93022059b7",
       "dependencies": [
         "src/web/seams/r_rendertarget/03.inc",
         "src/web/seams/rb_backend/01.inc",

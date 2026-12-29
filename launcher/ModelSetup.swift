@@ -98,6 +98,7 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
     var setupCanContinue: Bool {
         switch setupStep {
         case .welcome, .ready, .crash, .usage: return true
+        case .data where discs != nil: return false
         case .data where steam.phase == .offer: return !steamRoomShort
         case .data where steam.phase == .done: return !dataPath.isEmpty
         case .data where steamActive: return false
@@ -157,13 +158,13 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
     private func lookAtFoundData() {
         guard !dataPath.isEmpty, dataError.isEmpty, !steamActive, GameDataFolder.pathProblem(dataPath) == nil, currentGameData() != nil else { return }
         attemptedDataPath = dataPath
-        _ = refuseIncompleteData(dataPath)
+        if !refuseIncompleteData(dataPath) { checkThisMac() }
     }
     /// Why a folder can't be chosen for the game. The one in use stays accepted wherever it lies.
     /// `inUse`: the page goes on showing the folder in use, so the refused one is named.
     func gameFolderProblem(_ path: String, inUse: Bool = false) -> String? {
         if let problem = GameDataFolder.pathProblem(path) { return problem }
-        if path == confirmedDataPath, FileManager.default.fileExists(atPath: setupCompletionFile.path) { return nil }
+        if path == confirmedDataPath, SetupProgress.completed(setupCompletionFile) { return nil }
         return inOwnFolder(path) ? inUse ? OwnFolder.message(chosen: path) : OwnFolder.message : nil
     }
     /// The launcher's folder, those of its older versions and the app: what an uninstall moves.
@@ -193,6 +194,7 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
     }
     @discardableResult func chooseData(_ url: URL) -> Bool {
         guard url.isFileURL, !shaderBusy else { return false }
+        setupCheck = nil
         attemptedDataPath = url.path; dataLook = nil
         if Self.steamDownloadUnfinished(url.path) {
             dataArchivesFound = 0
@@ -210,6 +212,7 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
             if setupChosenGameFolder != url || dataPath != valid { setupSuggestedProfile = nil }
             setupChosenGameFolder = url
             dataPath = valid; dataError = ""; setupError = ""
+            checkThisMac()
             return true
         }
         let survey = GameArchives.survey(url.path)
@@ -229,12 +232,41 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
         recordUsage(.errorShown(.badGameData))
         return false
     }
+    var setupProgress: SetupProgress { SetupProgress(gameFolder: dataPath, shadersReady: !approximate, keySaved: keyVerified) }
+    @discardableResult func checkThisMac() -> Bool {
+        let result = snapshot ? SetupCheck(problem: nil) : SetupCheck.inspect(home: home, game: dataPath, metal: settings.renderer == .metal)
+        setupCheck = result
+        return result.problem == nil
+    }
     var setupCompletionFile: URL { home.appendingPathComponent(".launcher-setup-complete") }
+    // Older launchers take the existence of the completion file as consent to leave Setup.
+    // Keep an unfinished first run under another name until the settings are saved.
+    var setupPendingFile: URL { home.appendingPathComponent(".launcher-setup-in-progress") }
+
+    private func saveSetupStep(_ stage: SetupProgress.Stage) throws {
+        guard !snapshot, onboard, !canCancelSetup, !dataPath.isEmpty,
+              !SetupProgress.completed(setupCompletionFile) else { return }
+        var saved = setupProgress
+        saved.through = stage
+        try PrivateFile.write(JSONEncoder().encode(saved), to: setupPendingFile)
+    }
+
+    func resumeSetup(_ saved: SetupProgress) {
+        onboard = true
+        guard saved.gameFolder == dataPath, currentGameData() != nil, gameFolderProblem(dataPath) == nil,
+              checkThisMac() else { setupStep = .data; lookAtFoundData(); return }
+        // Never start a shader build on launch. Confirm the key step again if the cache went away.
+        if saved.through == .shaders, !saved.keySaved || keyVerified, !saved.shadersReady || !approximate {
+            enterYours()
+        } else {
+            setupStep = .key
+        }
+    }
 
     /// Validate the active folder again. A new selection still goes through LauncherFindData.
     func currentGameData() -> String? {
         guard !dataPath.isEmpty else { return nil }
-        if dataPath == confirmedDataPath, FileManager.default.fileExists(atPath: setupCompletionFile.path) {
+        if dataPath == confirmedDataPath, SetupProgress.completed(setupCompletionFile) {
             return GameDataFolder.rememberedCopy(dataPath, setupComplete: true)
         }
         return LauncherFindData(dataPath)
@@ -290,7 +322,11 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
                 }
                 attemptedDataPath = dataPath
                 if !steamActive, refuseIncompleteData(dataPath) { return }
-                if !snapshot { try rememberData() }
+                guard checkThisMac() else {
+                    if steamActive { setupError = setupCheck?.detail ?? "Check your game files." }
+                    return
+                }
+                if !snapshot { try rememberData(); try saveSetupStep(.game) }
                 dataChanged = dataChanged || dataPath != confirmedDataPath
                 confirmedDataPath = dataPath
                 gameFolderAccepted()
@@ -305,8 +341,10 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
                     if !snapshot { try KeyStore.save(keyInput, at: preferences) }
                     keyInput = ""; keyVerified = true; replacingKey = false
                 }
+                try saveSetupStep(.key)
                 enterShaders()
             case .shaders:
+                try saveSetupStep(.shaders)
                 if shaderFailed { recordUsage(.setupStepSkipped(.shaders)) }
                 enterYours()
             case .yours:
@@ -337,6 +375,10 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
     func backSetup() {
         guard setupStep != .welcome, !shaderBusy else { return }
         setupError = ""
+        if setupStep == .data, let discs {
+            if !discs.busy { self.discs = nil }
+            return
+        }
         if setupStep == .data, steamActive { backFromSteam(); return }
         if setupStep == .yours { useSetupDefaults() }
         let steps = setupSteps
@@ -472,11 +514,14 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
     // MARK: Finishing, Set Up Again and Cancel
     func saveSetupCompletion() throws {
         try writeLauncherSettings(settings)
-        try PrivateFile.write(Data("prepared\n".utf8), to: setupCompletionFile)
+        try PrivateFile.write(JSONEncoder().encode(setupProgress), to: setupCompletionFile)
+        // An interruption here is harmless. A complete record always wins on startup.
+        _ = unlink(setupPendingFile.path)
     }
 
     func finishSetup(findServer: Bool = false) {
         guard !shaderBusy, !dataPath.isEmpty else { return }
+        guard checkThisMac() else { setupStep = .data; return }
         do {
             try commitSetupConfig()
             if !snapshot { try saveSetupCompletion() }
@@ -512,6 +557,9 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
         if GameDataFolder.pathProblem(dataPath) != nil {
             showLongGameDataPath(dataPath)
             next = .data
+        } else if requested != .welcome && requested != .data && !checkThisMac() {
+            // Repair shortcuts can enter Setup after the ordinary folder check.
+            next = .data
         } else {
             next = requested
             if next == .data { lookAtFoundData() }
@@ -521,7 +569,8 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
         if next == .shaders && approximate { prepareShaders() }
     }
     func cancelSetup() {
-        guard let destination = setupReturnPage else { return }
+        guard discs?.busy != true, let destination = setupReturnPage else { return }
+        discs = nil
         if steamActive { leaveSteam() }
         dataPath = confirmedDataPath; keyInput = ""; replacingKey = false
         useSetupDefaults(); setupSuggestedProfile = nil; setupChosenGameFolder = nil
@@ -557,10 +606,12 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
     private func previewSetup(_ screen: String) -> Bool {
         guard screen.hasPrefix("setup-") else { return false }
         onboard = true
+        discs = nil
         if previewSteam(screen) { return true }
         switch screen {
         case "setup-welcome": setupStep = .welcome
         case "setup-data": setupStep = .data; dataPath = ""
+        case "setup-discs": setupStep = .data; dataPath = ""; discs = DiscSelection()
         case "setup-data-found": setupStep = .data
         case "setup-data-bottle":
             setupStep = .data

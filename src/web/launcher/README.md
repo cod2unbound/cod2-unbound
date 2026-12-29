@@ -41,9 +41,14 @@ when the two differ, and the build runs that check first. Change colours,
 radii or type in the design system, copy its file here, then run
 `node scripts/tokens.mjs`.
 
+The build parses every TypeScript module and declaration to reject explicit
+`any` types. Use `unknown` at a boundary and check it before use. The compiler
+also checks side-effect imports, switch fallthrough and missing return paths.
+
 The token generator expresses design lengths in rem at the default root size.
 Use scale utilities and named theme values in the screens. The build checks
-for pixel lengths, arbitrary values and inline styles in the app, including
+for physical CSS edges, inline spacing utilities that assume a direction,
+pixel lengths, arbitrary values and inline styles in the app, including
 the generated token CSS. Keep the upstream files in `src/components/ui/`
 unchanged. Apply variants at the call site. Vite compiles the class merging
 rules for this theme so a custom size can override a component default
@@ -236,6 +241,27 @@ They are asked without cookies, a referrer or redirects. A server that does not
 allow other pages to read its files can't be used by link; the page then offers
 to open it in a new tab and to choose the saved file. `cod2unbound.com` has to
 allow the page's address, too, for the mirror and for sharing.
+
+## Share a recording from a league site
+
+Append `#library/watch=` and `encodeURIComponent(recordingURL)` to the launcher's
+address. For example, `#library/watch=https%3A%2F%2Fleague.example%2Ffinal.dm_1`.
+The fragment stays in the browser. A link names one HTTPS file ending in
+`.dm_1` on a multi-label DNS name using the standard port. IP literals,
+local names, credentials, query strings, fragments and ambiguous paths are
+refused. These are checks on the name. The browser resolves DNS and applies
+its own network restrictions.
+
+Library shows the site and file name. If Setup is open, it waits. Only **Open Recording**
+allows a direct request to that site. It sees the player's network address,
+browser request headers and the launcher's origin. The browser sends no
+cookies, referrer or recordings, follows no redirects and requires CORS.
+The site can allow the launcher's origin with `Access-Control-Allow-Origin`.
+Settings → Privacy lists the sites asked in this tab, without file names.
+The limit is 128 MiB and one minute. Library checks the recording header,
+saves it as for a dropped file and opens its page. For a site that doesn't
+share files across origins, download the file and drop it on Library.
+There is no upload or proxy.
 
 ## Review downloaded maps and mods
 

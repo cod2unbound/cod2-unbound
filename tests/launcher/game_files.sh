@@ -15,7 +15,8 @@ $clang -c "$root/src/PC/qcommon/cod2x_url.c" -o "$scratch/url.o"
 /usr/bin/xcrun swiftc -j 1 -swift-version 6 -strict-concurrency=complete -warnings-as-errors -O -parse-as-library \
     -target arm64-apple-macos26 -sdk "$sdk" -import-objc-header "$root/launcher/NativeSetup.h" \
     "$root/launcher/Core.swift" "$root/launcher/Presentation.swift" "$root/launcher/Hosting.swift" "$root/launcher/HostingCustom.swift" \
-    "$root/launcher/GameFilesCheck.swift" "$root/tests/launcher/ArchiveFixture.swift" "$root/tests/launcher/GameFilesTests.swift" \
+    "$root/launcher/GameFilesCheck.swift" "$root/launcher/SetupCheck.swift" "$root/launcher/DiscInstall.swift" \
+    "$root/tests/launcher/DiscInstallTests.swift" "$root/tests/launcher/ArchiveFixture.swift" "$root/tests/launcher/GameFilesTests.swift" \
     "$scratch/setup.o" "$scratch/shaders.o" "$scratch/url.o" -framework AppKit -lz -o "$scratch/GameFilesTests"
 if [ "${1:-}" = --data ]; then
     "$scratch/GameFilesTests" --data "${2:?usage: game_files.sh --data <game folder>}"

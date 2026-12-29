@@ -267,6 +267,8 @@ public static partial class GameFilesCheck
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
+    public static bool IsGameArchive(string name) => GameArchive().IsMatch("main/" + name);
+
     [GeneratedRegex(@"\Amain/(iw_(0[0-9]|1[0-5])|localized_[a-z]+_iw[0-9][0-9])\.iwd\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex GameArchive();
 }

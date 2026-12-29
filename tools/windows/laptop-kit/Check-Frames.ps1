@@ -96,18 +96,22 @@ function Invoke-KitDemoFrames([string]$Edition, [string]$Renderer) {
                 $basename = "$label-$sample"
                 $tga = Join-Path $gameHome "main\screenshots\$basename.tga"
                 Wait-KitCondition {
-                    (Test-Path -LiteralPath $tga) -and (Get-Item -LiteralPath $tga).Length -ge 921618
+                    [KitFrames]::IsComplete($tga)
                 } 28 "demo picture $basename" | Out-Null
                 Copy-Item -LiteralPath $tga -Destination $entry.Evidence
+                $compared = $false
                 foreach ($source in 'windows','wine') {
                     $reference = Join-Path $inputRoot "$basename-$source.png"
                     if (-not (Test-Path -LiteralPath $reference)) { continue }
                     $pair = Join-Path $entry.Evidence "$basename-$source-pair.png"
-                    $metrics = [KitFrames]::Compare($tga, $reference, $pair)
+                    try { $metrics = [KitFrames]::Compare($tga, $reference, $pair) }
+                    catch [NotSupportedException] { throw $_.Exception.GetBaseException() }
                     $detail = if ($source -eq 'windows') { 'Windows software adapter' } else { 'Wine with DXVK' }
                     "$basename against $detail. $metrics. Sky, fog, water, edges and texture filtering can change with the adapter. Use the side-by-side picture for the visual verdict." |
                         Add-Content -LiteralPath (Join-Path $entry.Evidence 'comparison.txt') -Encoding UTF8
+                    $compared = $true
                 }
+                if (!$compared) { throw [NotSupportedException]::new("This kit has no reference picture for $basename.") }
             }
         } finally {
             $trace.End = [Diagnostics.Stopwatch]::GetTimestamp()

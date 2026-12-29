@@ -669,6 +669,21 @@ function Invoke-KitHostingExport([IntPtr]$App, [string]$Destination) {
         Set-Content -LiteralPath (Join-Path $Results 'hosting-export.txt') -Encoding UTF8
 }
 
+# The dialog action can be enabled before the finished review has been laid out.
+# Wait for the body and action to be visible in the same places on two polls.
+function Test-KitReviewLayout($Window, [hashtable]$Last) {
+    $previous = $Last.Layout
+    $Last.Layout = $null
+    $action = Find-KitControl $Window 'Use This Config' -Name
+    $details = Find-KitControl $Window 'Show details' -Name
+    if (!$action -or !$details) { return $false }
+    $button = $action.Current.BoundingRectangle
+    $body = $details.Current.BoundingRectangle
+    if ($button.Width -le 0 -or $button.Height -le 0 -or $body.Width -le 0 -or $body.Height -le 0) { return $false }
+    $Last.Layout = @($button,$body)
+    return $previous -and $button.Equals($previous[0]) -and $body.Equals($previous[1])
+}
+
 function Invoke-KitSetupConfigPictures {
     Initialize-KitLauncherDesktop
     $exe = Get-KitStartTarget
@@ -732,13 +747,16 @@ function Invoke-KitSetupConfigPictures {
                     Invoke-KitControl $window 'SetupConfigUseProfile' -AllowOffscreen
                     $sheet = Wait-KitCondition {
                         foreach ($handle in [KitDesktop]::VisibleProcessWindows($run.Process.Id)) {
-                            if (Find-KitControl $handle "Couldn't read it" -Name -AllowOffscreen) {
+                            if ((Find-KitControl $handle "Couldn't read it" -Name -AllowOffscreen) -or
+                                (Find-KitControl $handle 'Nothing to import' -Name -AllowOffscreen)) {
                                 throw 'The review sheet could not read the kit profile.'
                             }
                             if (Find-KitControl $handle 'Use This Config' -Name -AllowOffscreen) { return $handle }
                         }
                     } 35 'the kit profile review to finish reading'
                     Focus-KitPictureWindow $sheet $run.Process.Id
+                    $last = @{ Layout=$null }
+                    Wait-KitCondition { Test-KitReviewLayout $sheet $last } 12 'the visible, stable review' | Out-Null
                     Save-KitWindow $sheet (Join-Path $pictures 'review-sheet.png')
                     Invoke-KitControl $sheet 'Use This Config' -Name -AllowOffscreen
                     Wait-KitCondition { Find-KitControl $window 'SetupConfigReady' -AllowOffscreen } 12 'the reviewed config badge' | Out-Null
