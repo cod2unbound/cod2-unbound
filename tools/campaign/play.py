@@ -82,7 +82,7 @@ def main():
     rc = subprocess.run(cmd, input=payload, cwd=home, env=env).returncode
     if args.check and not rc and not args.map.startswith(('movie_', 'slideshow_')):
         shots = sorted((home/'main/screenshots').glob('shot*.jpg'))
-        count = 234 if args.record else 2
+        count = 289 if args.record else 2
         if (len(shots) != count or any(p.stat().st_size < 1024 for p in shots)
                 or shots[0].read_bytes() == shots[-1].read_bytes()):
             parser.error(f'expected {count} game captures with distinct first and last frames')

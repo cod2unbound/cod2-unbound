@@ -112,7 +112,7 @@ static void DrawScene(const SpFrame *frame, void *ctx)
     re.DoneRenderingViews();
     SpOverlayDraw(view->mission, frame, view->list, 0);
     int capture = view->fixture ? (s->tick == 24 || s->tick == 80) :
-                  view->record ? (s->tick >= 80 && s->tick <= 1012 && !(s->tick % 4)) :
+                  view->record ? (s->tick >= 80 && s->tick <= 1232 && !(s->tick % 4)) :
                   (s->tick == 163 || s->tick == 820);
     if (view->check && capture) {
         if (R_HasPendingScreenshot()) view->failed = 1;
@@ -205,6 +205,14 @@ static int Replay(unsigned tick, int fixture)
         {969, 0, 0, -150, 0},
         {977, 0, 0, 150, 0},
         {993, SDL_SCANCODE_W, 0},
+        {1136, 0, 0, 540, -91},
+        {1140, -SDL_BUTTON_RIGHT, 1},
+        {1164, -SDL_BUTTON_LEFT, 1},
+        {1166, -SDL_BUTTON_LEFT, 0},
+        {1204, 0, 0, 0, 67},
+        {1210, -SDL_BUTTON_LEFT, 1},
+        {1212, -SDL_BUTTON_LEFT, 0},
+        {1220, -SDL_BUTTON_RIGHT, 0},
     };
     const Action *route = fixture ? throws : walk;
     unsigned count = (fixture ? sizeof(throws) : sizeof(walk)) / sizeof(Action);
@@ -300,7 +308,7 @@ int SpScene(int check)
     SpPlayer player;
     View view = {.check = check, .record = check && getenv("COD2_CAMPAIGN_RECORD"),
                  .fixture = check && getenv("COD2_CAMPAIGN_LOADOUT")};
-    unsigned end = view.fixture ? 220 : 1220;
+    unsigned end = view.fixture ? 220 : 1450;
     if (!sdl_gl_window)
         return 1;
     SDL_SetWindowTitle(sdl_gl_window, "Campaign");
@@ -387,8 +395,8 @@ int SpScene(int check)
     }
     if (check && (host->state.tick < end || R_HasPendingScreenshot())) ok = 0;
     if (check && !view.fixture && (view.distance < 30 || !view.steps ||
-                  fabsf(host->state.viewAngles[1] + 105) > .05f ||
-                  fabsf(host->state.viewAngles[0] - 2) > .05f))
+                  fabsf(host->state.viewAngles[1] + 159) > .05f ||
+                  fabsf(host->state.viewAngles[0] + .4f) > .05f))
         ok = 0;
     if (check && !strcmp(map,"moscow") && !SpArmsCheck(view.fixture)) ok = 0;
     if (!check)

@@ -644,6 +644,11 @@ static void Alive(void)
     Scr_AddBool(!b->dead && b->health > 0);
 }
 
+/* The targeting volume belongs to the controller assist system. Mouse
+   input remains direct, even when a script enables that volume. */
+static void EnableAssist(scr_entref_t ref) { Flag(ref,"aimassist","1"); }
+static void DisableAssist(scr_entref_t ref) { Flag(ref,"aimassist","0"); }
+
 static void Damageable(scr_entref_t ref)
 {
     SpBodyFor(&levelWorld, Entity(ref.classnum, ref.entnum)->pose.id)->damageable = Scr_GetInt(0) ? 1 : -1;
@@ -1337,6 +1342,8 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "setturrettargetvec")) return (BuiltinMethod)TurretPoint;
     if (!strcmp(name, "attachpath")) return (BuiltinMethod)AttachPath;
     if (!strcmp(name, "setpotentialthreat")) return (BuiltinMethod)PotentialThreat;
+    if (!strcmp(name, "enableaimassist")) return (BuiltinMethod)EnableAssist;
+    if (!strcmp(name, "disableaimassist")) return (BuiltinMethod)DisableAssist;
     if (!strcmp(name, "setcandamage")) return (BuiltinMethod)Damageable;
     BuiltinMethod weapon = MissionWeaponMethod(name);
     if (weapon) return weapon;

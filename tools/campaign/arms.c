@@ -207,6 +207,49 @@ static void Sound(const char *name, const float *origin)
     fprintf(stderr, "Weapon sound %s playback %d\n", name, id);
 }
 
+/* Script models are not part of the BSP. Clip the shot in local model
+   space and keep the nearest surface. Damage triggers are transparent
+   and only receive the part of the shot before that surface. */
+static SpId Targets(SpWorld *w, SpId surface, trace_t *hit, const float *from,
+                    const float *to, int damage)
+{
+    extern void CM_TraceStaticModel(cStaticModel_t *, trace_t *, const float *, const float *, int);
+    extern clipMap_t cm;
+    extern int CM_TransformedBoxTrace(trace_t *, const float *, const float *, const float *,
+                                      const float *, clipHandle_t, int, const float *, const float *);
+    for (unsigned i = 1; i < w->host->count; ++i) {
+        SpBody *b = w->bodies+i;
+        SpEntity *e = w->host->entities+i;
+        if (b->damageable <= 0 || !e->visible || b->dead || b->brush || !SpResolve(w->host,b->id))
+            continue;
+        const char *name = SpRead(w->records+i,"model");
+        if (!name || strncasecmp(name,"xmodel/",7)) continue;
+        cStaticModel_t model = {.xmodel = CL_RegisterModel(name)};
+        if (!model.xmodel) continue;
+        vec3_t axis[3];
+        AnglesToAxis(e->pose.angles,axis);
+        memcpy(model.origin,e->pose.origin,sizeof(vec3_t));
+        for (int j = 0; j < 3; ++j)
+            for (int k = 0; k < 3; ++k)
+                model.invAxis[j][k] = axis[k][j];
+        float fraction = hit->fraction;
+        CM_TraceStaticModel(&model,hit,from,to,0x2806831);
+        if (hit->fraction < fraction) surface = b->id;
+    }
+    const vec3_t point = {0};
+    for (unsigned i = 1; i < w->host->count; ++i) {
+        SpBody *b = w->bodies+i;
+        if (b->trigger != SP_DAMAGE || !b->brush || b->brush >= (unsigned)cm.numSubModels ||
+            b->dead || !SpResolve(w->host,b->id)) continue;
+        SpPose *p = &w->host->entities[i].pose;
+        trace_t contact = {.fraction = hit->fraction};
+        CM_TransformedBoxTrace(&contact,from,to,point,point,b->brush,-1,p->origin,p->angles);
+        if (contact.startsolid || contact.fraction < hit->fraction)
+            SpHurt(w,b->id,damage);
+    }
+    return surface;
+}
+
 static void Fire(SpWorld *world, WeaponDef *def)
 {
     const SpClock *s = &world->host->state;
@@ -216,6 +259,8 @@ static void Fire(SpWorld *world, WeaponDef *def)
         end[i] = s->eye[i] + forward[i]*8192;
     trace_t hit;
     SpId surface = SpTrace(world, &hit, s->eye, end, point, point, 0x2806831);
+    if (!hit.startsolid)
+        surface = Targets(world,surface,&hit,s->eye,end,def->damage);
     Sound(*def->szFireSoundPlayer ? def->szFireSoundPlayer : def->szFireSound, s->eye);
     ++arms.shots;
     fprintf(stderr, "Shot tick %u fraction %.4f\n", s->tick, hit.fraction);
@@ -376,6 +421,7 @@ void SpArmsDraw(refdef_t *camera)
         if (!g->index || !arms.models[g->index])
             continue;
         GfxEntity ent = {.reType = (refEntityType_t)1, .renderFxFlags = 0x80};
+        memset(ent.materialRGBA,255,sizeof(ent.materialRGBA));
         memcpy(ent.origin, g->origin, sizeof(ent.origin));
         memcpy(ent.lighting.origin, g->origin, sizeof(ent.origin));
         AnglesToAxis((vec3_t){0,0,0}, ent.axis);

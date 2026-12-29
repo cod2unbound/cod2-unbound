@@ -221,6 +221,8 @@ class ScriptTests(unittest.TestCase):
         payload = sweep.script_input({'maps/demo.gsc': b"""
             main() {
                 e = getent("lift", "targetname");
+                e enableaimassist();
+                e setcandamage(true);
                 e moveto((40,0,0), .15);
                 button = getent("button", "targetname");
                 button waittill("trigger", who);
@@ -231,7 +233,11 @@ class ScriptTests(unittest.TestCase):
                 e notsolid();
                 button waittill("trigger");
                 if (gettime() != 200) held();
-                wait .1;
+                e waittill("damage");
+                e disableaimassist();
+                e setcandamage(false);
+                if (gettime() != 250) late_damage();
+                wait .05;
                 if (gettime() != 300) early();
                 reached();
             }"""})
