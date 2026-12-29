@@ -47,9 +47,54 @@ static void Replay(SpPose *poses)
     SpEnd(&h);
 }
 
+static void Seats(void)
+{
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    Fleet f;
+    const char map[] =
+        "{\"classname\" \"script_vehicle\" \"model\" \"test\" \"script_noteworthy\" \"startinside\"}"
+        "{\"classname\" \"actor_ally_demo\"}"
+        "{\"classname\" \"actor_ally_demo\"}";
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,Trace,NULL,0));
+    const SpPair tags[] = {{"test","tag_player"},{"test","tag_guy1"},{"test","tag_detach"}};
+    const float poses[3][4][3] = {{[3]={10,0,4}},{[3]={0,8,2}},{[3]={0,-90,0}}};
+    f.tags = tags;
+    f.poses = poses;
+    f.tagCount = 3;
+    assert(RideInit(&f));
+    SpId player = h.entities[0].pose.id, one = h.entities[2].pose.id, two = h.entities[3].pose.id;
+    Vehicle *v = FleetFind(&f,w.vehicle);
+    assert(v && VehicleUse(&f,v,player,1));
+    assert(Ride(&f,one,v->id,"tag_guy1",1,0) && !Ride(&f,two,v->id,"tag_guy1",1,0));
+    h.entities[1].pose.origin[0] = 100;
+    h.entities[1].pose.angles[1] = 90;
+    h.entities[0].pose.angles[0] = 85;
+    RidersStep(&f);
+    assert(h.state.eye[0] == 100 && h.state.eye[1] == 10 && h.state.eye[2] == 64);
+    assert(h.state.viewAngles[1] == 90 && h.state.viewAngles[0] == 65);
+    assert(h.entities[2].pose.origin[0] == 92 && h.entities[2].pose.angles[1] == 90);
+    obstruction = 1;
+    assert(!LeaveRide(&f,player,1) && h.entities[0].parent.generation);
+    obstruction = 0;
+    assert(VehicleUse(&f,v,player,1) && !h.entities[0].parent.generation);
+    assert(h.entities[0].pose.origin[0] == 190);
+    assert(Ride(&f,one,v->id,"tag_turret",0,0));
+    assert(Ride(&f,two,v->id,"tag_turret",0,0));
+    assert(SpRemove(&h,one) && SpSpawn(&h));
+    assert(Ride(&f,two,v->id,"tag_guy1",1,0));
+    assert(SpRemove(&h,v->id) && SpSpawn(&h));
+    RidersStep(&f);
+    assert(!h.entities[two.slot].parent.generation);
+    SpEnd(&h);
+}
+
 int main(void)
 {
     SpPose a[32], b[32];
+    Seats();
     Replay(a);
     Replay(b);
     assert(!memcmp(a,b,sizeof(a)));

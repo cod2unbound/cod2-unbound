@@ -7,6 +7,9 @@
 extern scr_entref_t Scr_GetEntityRef(unsigned);
 extern unsigned Scr_GetNumParam(void);
 extern float Scr_GetFloat(unsigned);
+extern int Scr_GetType(unsigned);
+extern const char *Scr_GetString(unsigned), *Scr_GetIString(unsigned);
+extern void Scr_AddEntityNum(int,int);
 
 static Fleet fleet;
 static VehicleDef definitions[128];
@@ -27,10 +30,16 @@ int VehicleDefinition(const char *line)
     return 1;
 }
 
-void VehicleReady(SpMission *m, SpLineTrace trace)
+void VehicleReady(SpMission *m, SpLineTrace trace, const SpPair *tags,
+                  const float (*poses)[4][3], unsigned count)
 {
     if (!FleetInit(&fleet,m->world,trace,definitions,definitionCount))
         Failure("vehicle-map",0);
+    fleet.tags = tags;
+    fleet.poses = poses;
+    fleet.tagCount = count;
+    fleet.mission = m;
+    if (!RideInit(&fleet)) Failure("vehicle-seats",0);
     printf("vehicles %u nodes %u unresolved %u\n",fleet.count,fleet.nodes,fleet.unresolved);
 }
 
@@ -61,6 +70,7 @@ int VehicleTick(void)
 {
     for (unsigned i = 0; i < fleet.count; ++i)
         if (!RouteStep(&fleet,fleet.bySlot[fleet.slots[i]])) return 0;
+    RidersStep(&fleet);
     return 1;
 }
 
@@ -124,9 +134,51 @@ static void Switch(scr_entref_t ref)
 static void WaitNode(scr_entref_t ref) { Car(ref)->waitNode = RoutePointArg(0); }
 static void WaitSpeed(scr_entref_t ref) { Car(ref)->waitSpeed = Number(0); }
 
+void VehicleLink(SpId child, SpId parent, const char *tag)
+{
+    if (FleetFind(&fleet,parent) && !Ride(&fleet,child,parent,tag,0,0))
+        Failure("vehicle-seat",child.slot);
+}
+
+static void PlayerLink(scr_entref_t ref, int absolute)
+{
+    SpId child = Id(ref), parent = Id(Scr_GetEntityRef(0));
+    const char *tag = Scr_GetNumParam() > 1 && Scr_GetType(1) ? Scr_GetString(1) : NULL;
+    if (child.slot || !Ride(&fleet,child,parent,tag,1,absolute))
+        Stop("method playerlink-missing-seat");
+}
+
+static void Delta(scr_entref_t ref) { PlayerLink(ref,0); }
+static void Absolute(scr_entref_t ref) { PlayerLink(ref,1); }
+static void Use(scr_entref_t ref)
+{
+    if (!VehicleUse(&fleet,Car(ref),Id(Scr_GetEntityRef(0)),1))
+        Stop("method vehicle-seat-unavailable");
+}
+
+static void Owner(scr_entref_t ref)
+{
+    Vehicle *v = Car(ref);
+    SpEntity *e = SpResolve(fleet.world->host,v->owner);
+    if (e && e->parent.generation == v->id.generation) Scr_AddEntityNum(v->owner.slot,0);
+}
+
+static const char *Label(unsigned arg)
+{
+    return Scr_GetType(arg) == 3 ? Scr_GetIString(arg) : Scr_GetString(arg);
+}
+
+static void LookAt(scr_entref_t ref)
+{
+    Vehicle *v = Car(ref);
+    snprintf(v->label,sizeof(v->label),"%s %s",Label(0),Label(1));
+}
+
 BuiltinMethod VehicleMethod(const char *name)
 {
     static const struct { const char *name; void (*fn)(scr_entref_t); } methods[] = {
+        {"useby",Use}, {"getvehicleowner",Owner}, {"setvehiclelookattext",LookAt},
+        {"playerlinktodelta",Delta}, {"playerlinktoabsolute",Absolute},
         {"startpath",Start}, {"setspeed",Speed}, {"resumespeed",Resume},
         {"setswitchnode",Switch}, {"setwaitnode",WaitNode}, {"setwaitspeed",WaitSpeed}, {0}
     };

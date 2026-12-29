@@ -749,6 +749,7 @@ static void Link(scr_entref_t ref)
     Write(ref.entnum, "parenttag", tag ? Copy(tag) : NULL);
     if (!SpLink(&host, child->pose.id, base->pose.id))
         Failure("link-cycle", ref.entnum);
+    VehicleLink(child->pose.id,base->pose.id,tag);
 }
 static void Unlink(scr_entref_t ref)
 {
@@ -1777,7 +1778,7 @@ SpMission *MissionPrepare(void)
     levelWorld.bodies[0].health = 100;
     mission.live.world = &levelWorld;
     ActorVMReady(&levelWorld);
-    VehicleReady(&mission.live,lineTrace);
+    VehicleReady(&mission.live,lineTrace,tags,tagPose,tagCount);
     return &mission.live;
 }
 

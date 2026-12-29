@@ -13,6 +13,7 @@ import vehicle_data
 def main(build, game):
     members = sweep.catalogue(sweep.require_archives(game/'main'))
     definitions = vehicle_data.definitions(members)
+    tags = sweep.model_tags(members)
     totals = collections.Counter()
     for path, item in sorted(members.items()):
         match = sweep.MAP.fullmatch(path)
@@ -28,7 +29,21 @@ def main(build, game):
         vehicles = sum(r.get(b'classname') == b'script_vehicle' for r in records)
         stage = match[1]
         script = f'main() {{ n = getallvehiclenodes(); if (n.size != {len(nodes)}) wrong(); wait .05; }}'
-        payload = sweep.entity_input(data) + definitions + sweep.script_input({f'maps/{stage}.gsc': script.encode()})
+        if stage in ('libya', '88ridge', 'rhine'):
+            lookup = '"player_lvt","targetname"' if stage == 'rhine' else '"startinside","script_noteworthy"'
+            script = script[:-1] + f"""
+                v = getent({lookup});
+                p = level.player;
+                if (distance(p.origin,v gettagorigin("tag_player")) > .05) bad_seat();
+                v useby(p);
+                if (v getvehicleowner() != p) bad_owner();
+                v rotateto((0,160,0),.2);
+                wait .3;
+                if (distance(p.origin,v gettagorigin("tag_player")) > .05) slipped();
+                v useby(p);
+                if (isdefined(v getvehicleowner())) stuck();
+            }}"""
+        payload = sweep.entity_input(data) + definitions + tags + sweep.script_input({f'maps/{stage}.gsc': script.encode()})
         result = subprocess.run([build/'campaign_script', 'maps/'+stage], input=payload,
                                 capture_output=True, timeout=30)
         expected = f'vehicles {vehicles} nodes {len(nodes)} unresolved {len(broken)}'.encode()

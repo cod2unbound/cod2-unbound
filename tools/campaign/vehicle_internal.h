@@ -20,10 +20,24 @@ typedef struct {
     SpId id, node, waitNode, junction, detour;
     float speed, cruise, override, rate, waitSpeed, look, distance;
     int running, blocked;
+    SpId owner;
+    char label[160];
     const VehicleDef *def;
 } Vehicle;
 
 typedef struct {
+    SpId id, parent;
+    float local[3], angle[3], yaw;
+    int absolute;
+    char tag[128];
+} Rider;
+
+typedef struct {
+    SpMission *mission;
+    const SpPair *tags;
+    const float (*poses)[4][3];
+    unsigned tagCount, riderCount, *riderSlots;
+    Rider **riders;
     SpWorld *world;
     SpLineTrace line;
     Waypoint **points;
@@ -34,7 +48,14 @@ typedef struct {
     unsigned numDefs;
 } Fleet;
 
-extern const SpField vehicleFields[];
+const float *VehicleTag(Fleet *, SpId, const char *);
+void LocalPoint(const SpPose *, const float *, float *);
+int RideInit(Fleet *);
+int Ride(Fleet *, SpId, SpId, const char *, int, int);
+int LeaveRide(Fleet *, SpId, int);
+void RidersStep(Fleet *);
+int VehicleUse(Fleet *, Vehicle *, SpId, int);
+extern const SpField vehicleFields[], riderFields[];
 int FleetInit(Fleet *, SpWorld *, SpLineTrace, const VehicleDef *, unsigned);
 Vehicle *FleetAdd(Fleet *, SpId);
 Waypoint *FleetPoint(Fleet *, SpId);

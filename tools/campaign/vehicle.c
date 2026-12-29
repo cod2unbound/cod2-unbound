@@ -13,6 +13,7 @@ const SpField vehicleFields[] = {
     SP_FIELD(Vehicle,cruise,"f32"), SP_FIELD(Vehicle,override,"f32"),
     SP_FIELD(Vehicle,rate,"f32"), SP_FIELD(Vehicle,waitSpeed,"f32"),
     SP_FIELD(Vehicle,look,"f32"), SP_FIELD(Vehicle,distance,"f32"),
+    SP_FIELD(Vehicle,owner,"slot+generation"), SP_FIELD(Vehicle,label,"string"),
     SP_FIELD(Vehicle,running,"bool"), SP_FIELD(Vehicle,blocked,"bool"), {0}
 };
 
