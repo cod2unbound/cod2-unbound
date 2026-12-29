@@ -299,18 +299,17 @@ function Save-KitHarborGlow([IntPtr]$Window, [string]$GameHome, [string]$Log, [s
     [KitDesktop]::SendGameConsole($Window, 'r_glow 1; r_glow; wait 5; screenshot harbor-glow-on')
     $shot = Join-Path $GameHome 'main\screenshots\harbor-glow-on.tga'
     Wait-KitCondition {
-        (Test-Path -LiteralPath $shot) -and (Get-Item -LiteralPath $shot).Length -ge 921618
+        [KitFrames]::IsComplete($shot)
     } 10 'the Harbor glow-on picture' | Out-Null
     $witness = Get-Content -LiteralPath $Log | Select-Object -Skip $start | Where-Object { $_ -match '^"r_glow" is: "1(?:\^7)?"' }
     if (-not $witness) { throw 'The game did not apply the Harbor glow-on setting.' }
     $witness | Add-Content -LiteralPath (Join-Path $Results 'harbor-graphics.txt')
     Copy-Item -LiteralPath $shot -Destination $Results
 
-    if (-not ('KitFrames' -as [type])) {
-        Add-Type -Path (Join-Path $Kit 'Compare-Frames.cs') -ReferencedAssemblies System.Drawing
-    }
-    $off = [KitFrames]::MeasureHarbor((Join-Path $Results 'water-3.tga'))
-    $on = [KitFrames]::MeasureHarbor($shot)
+    try {
+        $off = [KitFrames]::MeasureHarbor((Join-Path $Results 'water-3.tga'))
+        $on = [KitFrames]::MeasureHarbor($shot)
+    } catch [NotSupportedException] { throw $_.Exception.GetBaseException() }
     $wallIncrease = $on[0] - $off[0]
     $maximumIncrease = 3
     [ordered]@{
@@ -329,6 +328,9 @@ function Invoke-KitHarborWater([string]$Edition, [string]$Renderer) {
     Stop-KitIfNoGame
     Wait-KitCooling
     Initialize-KitDesktop
+    if (-not ('KitFrames' -as [type])) {
+        Add-Type -Path (Join-Path $Kit 'Compare-Frames.cs') -ReferencedAssemblies System.Drawing
+    }
     $gameHome = Join-Path $Private 'game'
     New-TestProfile $gameHome
     # The editions apply different first-run defaults for these effects.
@@ -376,7 +378,7 @@ function Invoke-KitHarborWater([string]$Edition, [string]$Renderer) {
             Focus-KitWindow $window
             [KitDesktop]::SendGameConsole($window,"screenshot $name")
             Wait-KitCondition {
-                (Test-Path -LiteralPath $shot) -and (Get-Item -LiteralPath $shot).Length -ge 921618
+                [KitFrames]::IsComplete($shot)
             } 10 "the $name picture" | Out-Null
             Copy-Item -LiteralPath $shot -Destination $Results
             if ($name -eq 'water-3') { Save-KitHarborGlow $window $gameHome $log $Renderer }

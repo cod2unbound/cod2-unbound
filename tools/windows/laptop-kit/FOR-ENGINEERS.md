@@ -80,6 +80,15 @@ differences can be legitimate. Review the paired PNG and console before
 calling a graphics fault.
 
 
+The kit asks for 640 × 480. If the driver selects a larger 4:3 mode,
+the Harbor wall sample scales with the capture. The demo comparison averages
+blocks of source pixels at the reference size and records both sizes. It
+keeps the original TGA. An incompatible aspect ratio or a smaller capture
+gets a skip with the reason. Compare the saved pictures by hand in that case.
+
+Run `tests\packaging\windows_kit_frames.ps1` from the checkout in Windows
+PowerShell to check the picture measurements without a game or desktop.
+
 ## Part B — Extras, when you have them
 
 Each group can be done another day. Record the screen resolution and scaling, keyboard layout and sound devices you use. Run the same command with `-Extras` at the end and choose a group by number. Take notes as you go, restore any Windows settings you change, and pack the extra results the same way.
