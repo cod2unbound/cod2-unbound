@@ -508,6 +508,12 @@ public sealed partial class SetupPage : Page
             var previous = Setup.Step;
             try
             {
+                if (previous == SetupStep.Data && session.CheckThisPC(Setup.Data.Path).Problem is not null)
+                {
+                    Setup.CheckDataAgain();
+                    await RefreshAsync();
+                    return;
+                }
                 if (previous == SetupStep.Ready)
                 {
                     if (await session.CommitSetupAsync())

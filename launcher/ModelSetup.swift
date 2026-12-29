@@ -157,13 +157,13 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
     private func lookAtFoundData() {
         guard !dataPath.isEmpty, dataError.isEmpty, !steamActive, GameDataFolder.pathProblem(dataPath) == nil, currentGameData() != nil else { return }
         attemptedDataPath = dataPath
-        _ = refuseIncompleteData(dataPath)
+        if !refuseIncompleteData(dataPath) { checkThisMac() }
     }
     /// Why a folder can't be chosen for the game. The one in use stays accepted wherever it lies.
     /// `inUse`: the page goes on showing the folder in use, so the refused one is named.
     func gameFolderProblem(_ path: String, inUse: Bool = false) -> String? {
         if let problem = GameDataFolder.pathProblem(path) { return problem }
-        if path == confirmedDataPath, FileManager.default.fileExists(atPath: setupCompletionFile.path) { return nil }
+        if path == confirmedDataPath, SetupProgress.completed(setupCompletionFile) { return nil }
         return inOwnFolder(path) ? inUse ? OwnFolder.message(chosen: path) : OwnFolder.message : nil
     }
     /// The launcher's folder, those of its older versions and the app: what an uninstall moves.
@@ -193,6 +193,7 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
     }
     @discardableResult func chooseData(_ url: URL) -> Bool {
         guard url.isFileURL, !shaderBusy else { return false }
+        setupCheck = nil
         attemptedDataPath = url.path; dataLook = nil
         if Self.steamDownloadUnfinished(url.path) {
             dataArchivesFound = 0
@@ -210,6 +211,7 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
             if setupChosenGameFolder != url || dataPath != valid { setupSuggestedProfile = nil }
             setupChosenGameFolder = url
             dataPath = valid; dataError = ""; setupError = ""
+            checkThisMac()
             return true
         }
         let survey = GameArchives.survey(url.path)
@@ -229,12 +231,18 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
         recordUsage(.errorShown(.badGameData))
         return false
     }
+    var setupProgress: SetupProgress { SetupProgress(gameFolder: dataPath, shadersReady: !approximate, keySaved: keyVerified) }
+    @discardableResult func checkThisMac() -> Bool {
+        let result = snapshot ? SetupCheck(problem: nil) : SetupCheck.inspect(home: home, game: dataPath, metal: settings.renderer == .metal)
+        setupCheck = result
+        return result.problem == nil
+    }
     var setupCompletionFile: URL { home.appendingPathComponent(".launcher-setup-complete") }
 
     /// Validate the active folder again. A new selection still goes through LauncherFindData.
     func currentGameData() -> String? {
         guard !dataPath.isEmpty else { return nil }
-        if dataPath == confirmedDataPath, FileManager.default.fileExists(atPath: setupCompletionFile.path) {
+        if dataPath == confirmedDataPath, SetupProgress.completed(setupCompletionFile) {
             return GameDataFolder.rememberedCopy(dataPath, setupComplete: true)
         }
         return LauncherFindData(dataPath)
@@ -290,6 +298,7 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
                 }
                 attemptedDataPath = dataPath
                 if !steamActive, refuseIncompleteData(dataPath) { return }
+                guard checkThisMac() else { return }
                 if !snapshot { try rememberData() }
                 dataChanged = dataChanged || dataPath != confirmedDataPath
                 confirmedDataPath = dataPath
@@ -472,7 +481,7 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
     // MARK: Finishing, Set Up Again and Cancel
     func saveSetupCompletion() throws {
         try writeLauncherSettings(settings)
-        try PrivateFile.write(Data("prepared\n".utf8), to: setupCompletionFile)
+        try PrivateFile.write(JSONEncoder().encode(setupProgress), to: setupCompletionFile)
     }
 
     func finishSetup(findServer: Bool = false) {

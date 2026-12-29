@@ -171,6 +171,22 @@ internal sealed class WindowsFiles : IGameFiles, IGameFileSource
         }
     }
 
+    // Ask for permission to add a file or create a missing directory, without making a probe file.
+    internal static bool CanSave(string path)
+    {
+        var folder = new DirectoryInfo(path);
+        uint access = 2; // FILE_ADD_FILE
+        while (!folder.Exists)
+        {
+            if (File.Exists(folder.FullName) || folder.Parent is not { } parent)
+                return false;
+            folder = parent;
+            access = 4; // FILE_ADD_SUBDIRECTORY
+        }
+        using var handle = CreateFile(folder.FullName, access, FileShare.ReadWrite | FileShare.Delete, 0, 3, 0x02000000, 0);
+        return !handle.IsInvalid;
+    }
+
     private static SafeFileHandle OpenHandle(string path, bool directory, FileShare share = FileShare.ReadWrite | FileShare.Delete)
     {
         const uint genericRead = 0x80000000;

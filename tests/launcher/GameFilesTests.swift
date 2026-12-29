@@ -11,6 +11,7 @@ import Foundation
         let arguments = CommandLine.arguments
         if arguments.count == 3, arguments[1] == "--data" { return try measure(arguments[2]) }
         let scratch = URL(fileURLWithPath: arguments[1])
+        try setup(scratch)
         try archives(scratch.appendingPathComponent("a"))
         try control(scratch.appendingPathComponent("b"))
         try remembered(scratch.appendingPathComponent("c"), scratch.appendingPathComponent("home"))
@@ -18,6 +19,26 @@ import Foundation
         print("game files: \(passed) passed, \(failures) failed")
         if failures > 0 { exit(1) }
         print("PASS")
+    }
+
+    static func setup(_ scratch: URL) throws {
+        let files = FileManager.default, game = scratch.appendingPathComponent("disc"), home = scratch.appendingPathComponent("private")
+        try ArchiveFixture.folder(game)
+        try files.setAttributes([.posixPermissions: 0o555], ofItemAtPath: game.path)
+        defer { try? files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: game.path) }
+        let check = SetupCheck.inspect(home: home, game: game.path, metal: false)
+        expect(check.problem == nil && !files.fileExists(atPath: home.path), "read-only game passes without a write")
+        expect(SetupCheck.destination(game, bytes: 1, download: true) != nil, "download needs a writable folder")
+        expect(SetupCheck.destination(home, bytes: .max, download: true) != nil, "download needs space")
+        expect(SetupCheck.inspect(home: home, game: scratch.path, metal: false).problem != nil, "missing game refused")
+        let marker = scratch.appendingPathComponent("progress")
+        try Data("prepared\n".utf8).write(to: marker)
+        expect(SetupProgress.completed(marker), "earlier setup stays complete")
+        let state = SetupProgress(gameFolder: game.path, shadersReady: false, keySaved: false)
+        try JSONEncoder().encode(state).write(to: marker)
+        expect(SetupProgress.completed(marker) && state.needsSetup, "completion preserves a deliberate skip")
+        try Data("unfinished".utf8).write(to: marker)
+        expect(!SetupProgress.completed(marker), "partial record needs repair")
     }
 
     static func measure(_ folder: String) throws {

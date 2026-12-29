@@ -10,6 +10,20 @@ internal static partial class Program
 {
     private static void GameFilesCases()
     {
+        Check("setup checks the destination separately from the game and remembers skips", () =>
+        {
+            var game = new GameFilesLook([], [], [new GameFile("main/localized_french_iw00.iwd", 1, default)]);
+            SetupCheck Look(bool system = true, bool graphics = true, bool write = true, long free = 1_048_576) =>
+                SetupCheck.Inspect(system, graphics, write, free, game);
+            Equal("French", Look().Language);
+            Equal(true, Look(system: false).Problem is not null && Look(graphics: false).Problem is not null);
+            Equal(true, Look(write: false).Problem is not null && Look(free: 1).Problem is not null);
+            Equal(true, SetupCheck.Inspect(true, true, true, long.MaxValue, null).Problem is not null);
+            Equal(true, SetupProgress.Completed(new SetupProgress("game", false).Encode()));
+            Equal(true, SetupProgress.Completed([.. "prepared\n"u8]));
+            Equal(false, SetupProgress.Completed([.. "partial"u8]));
+            Equal(false, SetupProgress.Completed(null));
+        });
         using var document = Fixtures("game-files");
         var fixture = document.RootElement;
         byte[] whole = fixture.GetProperty("archives").EnumerateArray().First().Bytes("bytes");

@@ -234,6 +234,12 @@ struct SteamWork {
         }
         refreshSteamRoom()
         guard !steamRoomShort else { steam.phase = .offer; return }
+        if !snapshot, let problem = SetupCheck.inspect(home: home, game: nil, metal: settings.renderer == .metal).problem
+            ?? SetupCheck.destination(URL(fileURLWithPath: steam.folder), bytes: steamRoomNeeded, download: true) {
+            steam.phase = .offer
+            setupError = problem
+            return
+        }
         setupError = ""
         steam.qr = nil; steam.reachingSteam = false; steam.detailsShown = false; steam.log = []
         steam.currentFile = ""; steam.secondsLeft = nil; steam.doneBytes = 0

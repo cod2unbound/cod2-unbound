@@ -111,6 +111,12 @@ public sealed partial class SetupPage
         }
         AcceptFolders(panel);
         StepContent.Children.Add(panel);
+        if (found)
+        {
+            var check = session.CheckThisPC(data.Path);
+            StepContent.Children.Add(GlassPanel(6, 12, Group(Row("sync", "Check this PC", check.Detail,
+                negative: check.Problem is not null, trailing: Action("Check Again", (_, _) => CheckDataAgainAsync())))));
+        }
     }
 
     /// <summary>A button in the panel's corner sits two in from the group's edge (the Mac's cornered()).</summary>
@@ -355,7 +361,7 @@ public sealed partial class SetupPage
                     steamWatch = null;
                     steamCopy = installed;
                     Setup.ChooseData(installed.DataPath);
-                    if (await Setup.ContinueAsync())
+                    if (session.CheckThisPC(installed.DataPath).Problem is null && await Setup.ContinueAsync())
                         session.AcceptSetupFolder();
                     await RefreshAsync();
                 });

@@ -7,6 +7,22 @@ internal sealed partial class WindowsLauncherSession
 {
     private SetupSession? priorSetup;
 
+    internal SetupCheck CheckThisPC(string game)
+    {
+        try
+        {
+            var drive = new DriveInfo(Path.GetPathRoot(folder.Root)!);
+            return SetupCheck.Inspect(OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041),
+                WindowsHardware.Direct3DAvailable(), WindowsFiles.CanSave(folder.Root) && WindowsFiles.CanSave(HomePath),
+                drive.AvailableFreeSpace, string.IsNullOrEmpty(game) || GameArchives.Required.Any(name => !files.IsRegularFile(game, name))
+                    ? null : LookAtFiles(game));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return new("Check that the drive for your files is connected.");
+        }
+    }
+
     internal bool ReviewingSetup => priorSetup is not null;
     internal bool SetupActive => !SetupComplete || ReviewingSetup;
     internal ImmutableArray<GameInstallation> SetupCopies { get; private set; } = [];
@@ -42,6 +58,8 @@ internal sealed partial class WindowsLauncherSession
 
     internal async Task<bool> CommitSetupAsync()
     {
+        if (CheckThisPC(Setup.DataPath).Problem is { } problem)
+            throw new IOException(problem);
         await using var lease = await WindowsGameSessionHost.OpenLeaseAsync(HomePath, ".launcher-start.lock", default);
         RequireStopped();
         if (!await Setup.ContinueAsync(applyReview: ApplyReviewAsync))

@@ -149,7 +149,7 @@ internal sealed partial class WindowsLauncherSession
                 await UpdateSettingsAsync(Settings.Working with { WindowsRenderer = WindowsRenderMode.DirectX7 });
             await folder.DeleteAsync(RendererFile, default);
         }
-        SetupComplete = await folder.ReadAsync(SetupSession.CompletionFile, default) is not null;
+        SetupComplete = SetupProgress.Completed(await folder.ReadAsync(SetupSession.CompletionFile, default));
         await Reports.InitializeAsync(Settings.Working, SetupComplete);
         if (Reports.Usage.Available && Reports.Usage.Consent != Settings.Working.UsageConsent)
             await UpdateSettingsAsync(Settings.Working.WithUsageConsent(Reports.Usage.Consent));

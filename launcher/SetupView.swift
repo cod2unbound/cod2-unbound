@@ -222,6 +222,12 @@ struct SetupView: View {
                     note("Used where it is. Nothing is copied or changed. Configs, demos and screenshots get their own folder. The files are checked in the background; you can go on.")
                         .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
                 }
+                group {
+                    row("checkmark.shield", "Check this Mac", model.setupCheck?.detail ?? "Check graphics, free space and the game files before saving.",
+                        negative: model.setupCheck?.problem != nil, control: true) {
+                        Button(model.setupCheck == nil ? "Check this Mac" : "Check Again") { model.checkThisMac() }.glassAction().controlSize(.large)
+                    }
+                }
                 cornered { Button("Choose a Different Folder…", action: model.pickData).glassAction().controlSize(.large).focused($focus, equals: .folder) }
             }
             .dropZone(model: model, targeted: $dropTarget)

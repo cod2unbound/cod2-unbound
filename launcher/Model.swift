@@ -219,6 +219,7 @@ struct MediaEntry: Identifiable {
     @Published var dataLook: GameFilesLook?
     @Published var attemptedDataPath = ""
     @Published var setupError = ""
+    @Published var setupCheck: SetupCheck?
     @Published var replacingKey = false
     @Published var setupReturnPage: LauncherPage?
     var confirmedDataPath = ""
@@ -519,7 +520,7 @@ struct MediaEntry: Identifiable {
         }
         mainDisplay = MainDisplay.current()
         LauncherMigrate()
-        let setupComplete = FileManager.default.fileExists(atPath: setupCompletionFile.path)
+        let setupComplete = SetupProgress.completed(setupCompletionFile)
         settings = defaultSettings
         // A completed setup without saved settings used the old Mac default.
         if setupComplete { settings.fullscreen = "borderless" }
@@ -576,7 +577,7 @@ struct MediaEntry: Identifiable {
         shaderCount = approximate ? 0 : Self.shaderTotal
         readPlayerName()
         // ship-shell: a finished setup isn't asked again for a skipped CD key or approximate shaders.
-        onboard = dataPath.isEmpty || (!setupComplete && (!keyVerified || approximate))
+        onboard = dataPath.isEmpty || (!setupComplete && setupProgress.needsSetup)
         // The remembered game folder isn't there (an external drive not connected): Home says so, and Launch
         // offers Choose Folder… (LaunchProblem.dataMissing).
         if found == nil, !dataPath.isEmpty {
