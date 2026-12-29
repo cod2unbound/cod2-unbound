@@ -46,9 +46,36 @@ static void OneUse(void)
     SpEnd(&h);
 }
 
+static int Crossing(const SpBody *b, const SpPose *pose, const float *point)
+{
+    return b->brush == 3 && point[0] > pose->origin[0];
+}
+
+static void FriendlyChain(void)
+{
+    const char map[] =
+        "{\"classname\" \"trigger_friendlychain\" \"model\" \"*3\" \"origin\" \"50 0 0\"}";
+    SpHost h = {0};
+    SpRecord records[4] = {0};
+    SpWorld w;
+    assert(SpBegin(&h, 4, 1) && SpSpawn(&h));
+    assert(SpParse(&h, records, map, sizeof(map)));
+    assert(SpPrepare(&w, &h, records, "demo"));
+    assert(SpCheckTriggers(&w, 0, Crossing) && !h.pending);
+    for (unsigned i = 1; i <= 2; ++i) {
+        h.entities[0].pose.origin[0] = 51;
+        assert(SpCheckTriggers(&w, 0, Crossing) && SpCheckTriggers(&w, 0, Crossing));
+        assert(h.pending == i && Count(&h, "trigger") == (int)i);
+        h.entities[0].pose.origin[0] = 49;
+        assert(SpCheckTriggers(&w, 0, Crossing) && h.pending == i);
+    }
+    SpEnd(&h);
+}
+
 int main(void)
 {
     OneUse();
+    FriendlyChain();
     const char map[] =
         "{\"classname\" \"info_player_start\" \"origin\" \"0 0 0\"}"
         "{\"classname\" \"trigger_radius\" \"radius\" \"8\" \"height\" \"10\" \"target\" \"lift\"}"

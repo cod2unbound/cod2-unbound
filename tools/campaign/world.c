@@ -148,7 +148,8 @@ int SpPrepare(SpWorld *w, SpHost *h, SpRecord *records, const char *map)
             (!strcmp(Value(r, "script_noteworthy"), "startinside") ||
              (!strcmp(map, "rhine") && !strcmp(name, "player_lvt"))))
             w->vehicle = b->id;
-        if (!strcmp(cls, "trigger_multiple") || !strcmp(cls, "trigger_radius"))
+        if (!strcmp(cls, "trigger_multiple") || !strcmp(cls, "trigger_radius") ||
+            !strcmp(cls, "trigger_friendlychain"))
             b->trigger = SP_TOUCH;
         else if (!strcmp(cls, "trigger_once"))
             b->trigger = SP_ONCE;
