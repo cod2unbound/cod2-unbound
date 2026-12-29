@@ -170,6 +170,20 @@ class ProgressTests(unittest.TestCase):
         self.assertIn('selected map0_1 3 0', self.call('complete', 'map0_0'))
         self.assertIn('stage map0_0 1 4', self.call())
 
+    def test_direct_session_has_unplayed_levels(self):
+        script = sweep.script_input({'maps/demo.gsc': b"""
+            main() {
+                slots = getcvar("mis_difficulty");
+                if (slots[16] != "0" || slots[49] != "0" || slots.size != 50) bad_slots();
+                wait .1;
+            }
+        """})
+        result = save_sweep.worker(BUILD, self.home, 'demo', script, 'run', '..')
+        lines = save_sweep.lines(result)
+        self.assertNotIn('stopped function bad_slots', lines)
+        self.assertEqual(len(save_sweep.frames(lines)), 2)
+        self.assertTrue(all(' live ' in frame for frame in save_sweep.frames(lines)))
+
     def test_failure_retains_the_checkpoint(self):
         self.call('new', skill=2)
         script = sweep.script_input({'maps/intro0.gsc': b"""

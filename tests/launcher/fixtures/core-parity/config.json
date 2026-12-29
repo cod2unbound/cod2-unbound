@@ -1293,7 +1293,7 @@
       "missingGroups" : true,
       "unknownSchema" : true
     },
-    "revision" : "3d488ee0f470967906c98fe5b11d9f692dccda15",
+    "revision" : "cbdae3ed16528c04e6297f64f74cc4cbb11c49ee",
     "schemaVersion" : 1,
     "settingCount" : 855,
     "settings" : [
@@ -3557,7 +3557,7 @@
       "spelling" : "command"
     }
   ],
-  "swiftRevision" : "abf03658cdc9264ced3c9f897adb4fcf31a16a92",
+  "swiftRevision" : "d849719e9f966b960969fda017308dbcdc8c1283",
   "tokenizations" : [
     {
       "bytes" : "c2V0ICAgeCAvKi8gInRoaXMiAEE=",

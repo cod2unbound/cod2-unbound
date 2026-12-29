@@ -321,11 +321,28 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
     if (ui->hintUntil > f->state.tick)
         Text(Local(ui->hint), 320, 365, .65f, light, 1);
     if (presentation) return;
+    if (mission->world->bodies[0].dead) {
+        const float red[] = {.35f,0,0,.7f};
+        Rect(0,0,640,480,red,white);
+        return;
+    }
     if (*ui->menu) {
         DrawPrompt(ui);
         return;
     }
-    if (!list) LookAt(mission->world,&f->state);
+    if (!list) {
+        LookAt(mission->world,&f->state);
+        SpWorld *w = mission->world;
+        for (unsigned i = 1; i < w->host->count; ++i) {
+            SpBody *b = w->bodies+i;
+            if (b->trigger != SP_USE || !b->inside || b->dead || !SpResolve(w->host,b->id)) continue;
+            const char *hint = SpRead(w->records+i,"hintstring");
+            if (hint && *hint) {
+                Text(Local(hint),320,325,.65f,light,1);
+                break;
+            }
+        }
+    }
     VehicleCompass(mission->world, f);
     Objectives(ui, f, list);
     const SpInventory *inv = &mission->inventory;
@@ -371,6 +388,20 @@ int SpPlaySounds(SpMission *mission, uint16_t *delays, int replay)
         fprintf(stderr,"Reverb %d %s %u ms\n",i+1,*e->room ? e->room : "off",e->fadeMs);
     }
     SpHost *h = mission->world->host;
+    /* The mixer retires a spatial loop when we stop refreshing its
+       entity. Hidden models can still emit sound, including a charge
+       placed in place of its original use hint. */
+    for (unsigned i = 0; !replay && i < h->count; ++i) {
+        const SpPose *pose = &h->entities[i].pose;
+        if (!pose->id.generation) continue;
+        const char *name = SpRead(mission->world->records+i,"loopsound");
+        if (!name || !*name) continue;
+        const snd_alias_t *alias = Com_PickSoundAlias(name);
+        if (!alias || !(alias->flags & 1)) continue;
+        SND_PlaySoundAlias(alias,i,pose->origin,0,SASYS_CGAME);
+        if (getenv("COD2_CAMPAIGN_TRACE") && !(h->state.tick%20))
+            fprintf(stderr,"Loop %s tick %u source %u\n",name,h->state.tick,i);
+    }
     for (int i = 0; i < SP_SOUNDS; ++i) {
         SpSound *sound = mission->display.sounds+i;
         int queued = sound->source.generation && !sound->due;

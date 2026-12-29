@@ -154,6 +154,8 @@ int SpPrepare(SpWorld *w, SpHost *h, SpRecord *records, const char *map)
             b->trigger = SP_ONCE;
         else if (!strcmp(cls, "trigger_use") || !strcmp(cls, "trigger_use_touch"))
             b->trigger = SP_USE;
+        else if (!strcmp(cls, "trigger_lookat"))
+            b->trigger = SP_LOOK;
         else if (!strcmp(cls, "trigger_damage"))
             b->trigger = SP_DAMAGE;
         b->radius = strtof(Value(r, "radius"), NULL);
@@ -320,10 +322,13 @@ int SpCheckTriggers(SpWorld *w, int use, SpContact contact)
             continue;
         SpPose *pose = &h->entities[i].pose;
         const float *o = pose->origin;
-        int inside = b->brush ? contact && contact(b, pose, p) :
+        int inside = b->trigger == SP_LOOK ? w->look && w->look(b,pose,&h->state) :
+            b->brush ? contact && contact(b, pose, p) :
             b->radius > 0 && hypotf(p[0]-o[0], p[1]-o[1]) <= b->radius &&
             p[2] <= o[2]+b->height && p[2]+72 >= o[2];
-        if (inside && (b->trigger == SP_USE ? use && !w->using : !b->inside)) {
+        /* Look volumes are polled while aimed. A script can begin
+           listening after the player has already turned toward one. */
+        if (inside && (b->trigger == SP_USE ? use && !w->using : b->trigger == SP_LOOK || !b->inside)) {
             if (!SpEmit(h, b->id, "trigger"))
                 return 0;
             b->fired = b->trigger == SP_ONCE;

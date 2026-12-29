@@ -69,7 +69,7 @@ inspection. The compiler controls establish which objects change.
 | Voice monitoring (issue 5) | [win_voice.c](../../src/PC/win32/win_voice.c), `Voice_Playback` | The mixer read the microphone mute setting at startup only. | Apply a change while playing. This controls hearing your own microphone. It leaves speech sent to teammates alone. | The playback fixture toggles the setting in both directions. The capture fixture compares the monitor and recording streams. |
 | First player on a direct start (issue 1261) | [com_playerprofile.c](../../src/PC/qcommon/com_playerprofile.c), `Com_InitPlayerProfiles` | With no active player the client could try to read a profile before one was selected. | When the players folder has no visible profiles, create and select default. Explain a write failure and leave existing players to the selection menu. | The profiles fixture covers missing and stale selections, hidden folders, existing players and a read-only folder. |
 | Test clients and votes (issue 881) | [g_main_mp.c](../../src/PC/game_mp/g_main_mp.c), `CalculateRanks` | A test client counted as a player who never votes. | Count only connected players who can vote, keeping test clients on the scoreboard. | The votes fixture runs a restart with one player and one test client, then repeats the vote with a player in that slot. |
-| Custom map lists (issue 1203) | [q_shared.c](../../src/PC/universal/q_shared.c), `Info_SetValueForKey_Big` | Original dropped fields past 1,024 bytes when building system info. | Use the existing big game-state string capacity of 8,191 bytes plus its terminator. Ordinary info and the wire format stay the same. | In the online infostring fixture six sample maps fit at 947 bytes. Seven lost a field before the fix. Ten now round-trip all fields at 1,283 bytes. A join with an unmodified 1.3 client remains to be checked. |
+| Custom map lists (issue 1203) | [q_shared.c](../../src/PC/universal/q_shared.c), `Info_SetValueForKey_Big` | Original dropped fields past 1,024 bytes when building system info. | Use the existing big game-state string capacity of 8,191 bytes plus its terminator. Ordinary info and the wire format stay the same. | In the online infostring fixture six sample maps fit at 947 bytes. Seven lost a field before the fix. Ten now round-trip all fields at 1,283 bytes. On a local Original server with ten test archives, the previous limit produced an iwd sum/name mismatch before the first download. The Mac Original client now downloads all ten byte for byte and joins Toujane. The archives contain inert map entries to exercise the list and transfer. An unmodified 1.3 client remains to be checked. |
 | Long game folders (issue 848) | [com_files.c](../../src/PC/universal/com_files.c), [files.c](../../src/PC/qcommon/files.c), [mac_common.c](../../src/Mac/Main/mac_common.c) | A complete file path could contain only 255 bytes. A folder could open successfully and later fail on a longer map or settings name. | Store up to 1,023 bytes plus the terminator for a complete path. Check each destination before writing and explain how to shorten an overlong path. Relative game names and network fields keep their existing limits. | [Native files](../../tests/platform/run_files.py) reads and writes files and reopens archives at five root lengths from 160 through 900 bytes. [Profiles](../../tests/fidelity/profiles.c) checks short buffers and both sides of the limit. |
 | Saving preferences in a long home folder (issue 848) | [MacPreferences.c](../../src/Mac/Tools/MacPreferences.c), `MacPreferences_PutString` | With a longer path limit the old temporary name could lose its suffix and overwrite the preferences before copying them. | On Mac, Windows and Linux, reserve room for the whole suffix. Skip the write if the preferences path does not fit. | The file fixture updates one setting at 519, 520 and 900 bytes, checks another setting and a neighboring file, and checks that a 1,024-byte path leaves the working folder alone. |
 | Order of overlapping surfaces | [`r_material_order.h`](../../src/PC/gfx_d3d/r_material_order.h), `MaterialDraw_Update`; [`r_material.c`](../../src/PC/gfx_d3d/r_material.c), `Material_Sort`; [`r_model_load_obj.c`](../../src/PC/gfx_d3d/r_model_load_obj.c), `R_AskForModelMaterials`; [`xmodel.c`](../../src/PC/xanim/xmodel.c), `XModelPrecache`; [`cm_load.c`](../../src/PC/qcommon/cm_load.c), `CM_LoadMap`; [`sv_init_mp.c`](../../src/PC/server_mp/sv_init_mp.c), `SV_SpawnServer` | Orders materials by their sort key and then by the address of their technique set, again after every frame that loaded something. Two that are equal in both keep the order the sort leaves them in. The sort is not stable, and the Mac game was built with another one than the Windows game. So the surface on top depends on the system, on how the map was reached and on what was loaded since. | Every system uses the sort of the Windows game, over the steps in which a player who joins a server loads the map, and keeps that order from the first picture on. Hosting gives the same order as joining. In the original, a hosted match has an order of its own, and it can change during a match. The DirectX 9 and DirectX 7 looks load different effects, so a few surfaces lie the other way round between the two. | Read from the Windows renderer and replayed: all 391 materials of Toujane stand in the same place. In 40 views of four maps, in both looks, a wall in the south of Toujane had 10,165 and 9,874 points that differ clearly from the original's picture and now has 1,848 and 1,383; no view got worse by more than three points. 21 loads each of Downtown and Carentan, by hosting, joining, a renderer restart, a map change and a change of the look, gave one order for each look, and the browser gave the Mac's order. The 15 stock maps have 389 pairs of overlapping materials that are equal in this way. [Issue 280](https://github.com/cod2unbound/cod2-unbound/issues/280), [issue 1211](https://github.com/cod2unbound/cod2-unbound/issues/1211) |
@@ -149,7 +149,7 @@ inspection. The compiler controls establish which objects change.
 | Favourites before their answer | [`ui_main_mp.c`](../../src/PC/ui_mp/ui_main_mp.c), `UI_BuildServerDisplayList` (the Mac and Windows copy) | Join Game › Favorites judges every favourite, also one that has not answered yet, by the filters. A Refresh builds the list at once, before any favourite is asked, so a favourite whose row is still empty (a new one) or held no players at the last refresh is rejected by "show empty servers" off and marked done, and the client never asks it: it stays off the list even when it has players. A favourite listed on an old answer that now answers with nobody on it stays listed, and the player total adds every favourite's old or empty player number on each pass, also for servers that have not answered. The Mac 1.3 game does the same. | A favourite that has not answered stays to be asked and is judged on its answer; one a filter rejects leaves the list. The player total counts a server once it has answered. Internet and Local lists are unchanged: they already skip servers that have not answered. | `tests/lp64/ui/favorites.py` compiles the function out of the source with the address and undefined-behaviour sanitizers and drives a Refresh with controlled answers: against `ac5ec7ac` four of six cases fail (the new favourite is never asked, the total counts old numbers, a now-empty or silent favourite stays listed), and all pass after the change in both editions. Mac Metal game windows, both editions, with three dedicated servers on this Mac (two players, empty, one player) and "show empty servers" off: before the change Refresh printed `0 servers listed in browser with 0 players` and `2` then `3 servers not listed`, and the list stayed empty; with the change `1 servers listed in browser with 2 players` for the first two favourites and `2 servers listed in browser with 3 players` once the third was added, the empty server staying hidden. |
 | Voice encoder switches | [`encode.c`](../../src/PC/groupvoice/encode.c), `Encode_SetOptions` | Passes a one-byte `char` to the Speex encoder for its voice-activity and transmission switches, where the encoder reads four bytes. The extra three bytes are whatever sits beside the variable; the low byte is 1, so both switches read as on. The Mac build already passed an `int`. | Passes an `int` on every build. Both switches stay on, as before, and the encoder no longer reads past the variable. | The Speex encoder reads both options with `*(int *)ptr` (`nb_celp.c`, `sb_celp.c`). The Windows programs cross-compile in the `cod2-build-win` container with the same warnings as before. |
 | Movie folder listing | [`cod2x_policy.c`](../../src/PC/qcommon/cod2x_policy.c), `Cod2x_ConfigGame`, used by `FS_BuildOSPath_Internal` | CoD2x edition: during playback of a recording the movie folder of the game folder is added to the search path, and every file of that folder except an archive is read from main. The folder's own listing asks for an empty path, which fell under the same rule, so the game listed main instead of movie and never loaded the archives kept there. CoD2x 1.4.6.8 applies the rule only when a file is opened, so it lists movie. | An empty path keeps the movie folder: the archives a recording needs are loaded from there, as in CoD2x. Other files of the folder are still read from main. | `tests/cod2x/test_policy.c` checks the empty path; it fails against `ac5ec7ac` and passes after the change. Mac Metal, CoD2x edition: a recording made on a custom map kept only in the game folder's `movie` folder stopped with `Couldn't load maps/mp/mp_e052m.d3dbsp` before the change, and played after it, the search path listing the archive as loaded from the movie folder. |
-| Mounted gun floor placement | [`g_misc_mp.c`](../../src/PC/game_mp/g_misc_mp.c), `G_PlayerTurretPositionAndBlend`, and [`cg_players_mp.c`](../../src/PC/cgame_mp/cg_players_mp.c), `CG_PlayerTurretPositionAndBlend` | Uses a downward trace that stops on other players. A player moving under the gunner can lift them above the ground and leave them there after moving away. | The server and observing clients exclude player bodies from that trace. The ground and other solid surfaces still support the gunner. | Mac Metal with the original shader path, both editions: two local clients and a dedicated server tested the same gun on Toujane. In the 0.5.1 build the gunner rose from 158.125 to 218.125 units and stayed there after the second player moved away. With the change the gunner remained at 158.125 before, during and after contact. The observing client also showed the corrected placement. |
+| Mounted gun floor placement | [`g_misc_mp.c`](../../src/PC/game_mp/g_misc_mp.c), `G_PlayerTurretPositionAndBlend`, and [`cg_players_mp.c`](../../src/PC/cgame_mp/cg_players_mp.c), `CG_PlayerTurretPositionAndBlend` | Uses a downward trace that stops on other players. A player moving under the gunner can lift them above the ground and leave them there after moving away. | The server and observing clients exclude player bodies from that trace. The ground and other solid surfaces still support the gunner. | Mac Metal with the original shader path, both editions: two local clients and a dedicated server tested the same gun on Toujane. In the 0.5.1 build the gunner rose from 158.125 to 218.125 units and stayed there after the second player moved away. With the change the gunner remained at 158.125 before, during and after contact. The observing client also showed the corrected placement. A separate Mac Original test restored the old trace mask on one side at a time. With the old server rule the current observer followed the lift and stayed at 218.000 after separation (server 218.125). With the corrected server a third player using the old rule briefly drew the gunner at 197.000 for three samples during overlap, then returned to 158.125. With both sides corrected every sample stayed at 158.125. These tests used local builds and a scripted overlap, without a retail executable. |
 
 ## Input hardening
 
@@ -283,7 +283,7 @@ closes the output pipes, waits for a new frame and checks for a normal exit.
 | Entry | Source and functions | Original behavior | CoD2 Unbound and player impact | Evidence |
 | --- | --- | --- | --- | --- |
 | Recording pause, speed and step (issue 1139) | [`cl_demo_control.c`](../../src/PC/client_mp/cl_demo_control.c), `CL_DemoControlAdvance`; [`cl_cgame_mp.c`](../../src/PC/client_mp/cl_cgame_mp.c), `CL_SetCGameTime`; [`cl_main_mp.c`](../../src/PC/client_mp/cl_main_mp.c), `CL_Frame`, `CL_Disconnect`; [`cg_draw_mp.c`](../../src/PC/cgame_mp/cg_draw_mp.c), `CG_DrawDisconnect`; [`snd.c`](../../src/PC/snd.c), `SND_Update` | Demo playback uses the client clock. | After the first recording control, playback tracks an independent target server time with fractional milliseconds. `demo_pause` toggles playback, `demo_speed` selects 0.1× through 4×, and `demo_step` advances one snapshot and pauses. Sound follows speeds from 0.5× to 2× and is silent at the other speeds. Pausing holds the picture and sound channels without a connection warning. | The client-clock and timeout tests cover the recording clock, round reset and live packet handling. Whole-recording Mac OpenGL traces match the prior build with the controls unused. Paused pictures taken ten seconds apart are identical on Mac OpenGL and Metal. The clock stays paused after stepping across a round restart on Metal. These checks cover both editions. |
-| Jumping in a recording (issue 1139) | [`cl_demo_seek.c`](../../src/PC/client_mp/cl_demo_seek.c), `CL_DemoSeek`, `CL_DemoSeekFrame`, `CL_DemoHoldAtEnd`, `CL_DemoStartAt`; [`cl_cgame_mp.c`](../../src/PC/client_mp/cl_cgame_mp.c), `CL_SetCGameTime`, `CL_GetServerCommand`; [`cl_main_mp.c`](../../src/PC/client_mp/cl_main_mp.c), `CL_PlayDemo_f`, `CL_ReadDemoMessage`; [`msg_mp.c`](../../src/PC/qcommon/msg_mp.c), `MSG_UnpackByTable`; one-line checks in [`cg_ents_mp.c`](../../src/PC/cgame_mp/cg_ents_mp.c), [`cg_event_mp.c`](../../src/PC/cgame_mp/cg_event_mp.c), [`cg_main_mp.c`](../../src/PC/cgame_mp/cg_main_mp.c), [`cg_marks_mp.c`](../../src/PC/cgame_mp/cg_marks_mp.c), [`cg_servercmds_mp.c`](../../src/PC/cgame_mp/cg_servercmds_mp.c), [`cg_view_mp.c`](../../src/PC/cgame_mp/cg_view_mp.c), [`cg_newDraw_mp.c`](../../src/PC/cgame_mp/cg_newDraw_mp.c), [`Fxexport.c`](../../src/PC/EffectsCore/Fxexport.c), [`r_scene.c`](../../src/PC/gfx_d3d/r_scene.c), [`snd.c`](../../src/PC/snd.c), [`cl_keys_mp.c`](../../src/PC/client_mp/cl_keys_mp.c), [`cl_scrn_mp.c`](../../src/PC/client_mp/cl_scrn_mp.c) (`SCR_UpdateScreen`) and [`cl_parse_mp.c`](../../src/PC/client_mp/cl_parse_mp.c) | A recording plays from its first message to its last and then returns to the menu. | `demo_seek <milliseconds>` goes to that time of the recording, forward or back and over a map change; `demo_round next` and `demo_round previous` go to a round's start; `demo <name> <milliseconds>` starts there. Every message up to the target is read and every snapshot taken without being drawn. For a jump back an earlier state is put back first. One is kept for about every half minute that is played or jumped over ([`cl_demo_places.c`](../../src/PC/client_mp/cl_demo_places.c)), as its difference from the state after the map's first message; a jump goes to the last one that leaves room for the frames before the target, and without one to that first state. All of them together take at most 64 MB, in the browser 24 MB. When they no longer fit, every other one goes. A kept state has the client, the game module, the settings the recording has changed, the music it plays, the loudness and echo it has set, and what each weapon in hand is doing ([`cg_weapons.c`](../../src/PC/cgame_mp/cg_weapons.c), `CG_KeepViewWeapons`). Which movement a weapon starts depends on the one it had last, and the view can turn with it. No frame is drawn from inside a jump, also when an item is loaded that the recording's own list leaves out; such a frame ended by clearing state the jump still needed. The last thirty seconds run as frames that are not drawn, because only a frame moves a player's legs: before, a player who had been running for longer than five seconds stood at another point of the step than in straight playback. The last five seconds run with effects and kill lines, without sound. Bullet holes and other marks are as old as the round, so each is noted once with the snapshot it came with (`CL_DemoMark`), and the newest 1,024, all the game shows, are made again five seconds before the target. An effect that a jump leaves out still gives its marks ([`FxScheduler.c`](../../src/PC/EffectsCore/FxScheduler.c), `FxScheduler_PlayEffect`), by the distance from the recording player. At most 32,768 are kept for a map, 2 MB of the 64; then the older half goes. A muzzle flash can still be lit after a jump and out in straight playback, or the other way round: it starts with the first frame after its shot, so its start differs by up to a frame between two straight playbacks as well. Escape stops a long jump where it is. Once a control has been used, the last picture stays at the end, and a damaged recording stops at its last good moment with one line in the console. A new map inside a recording starts the playback clock afresh; before, a controlled clock kept the old map's time. The Mac and Windows builds have this; the 32-bit builds do not. | The `demo_seek` and `demo_unpack` tests cover every kind of jump, both ends, damaged and overlong recordings and the table for unpacking. The `demo_places` test covers what is kept: any state comes back word for word, the room is never passed, and what is thinned out still reaches from the start to the end. On Metal, in both editions, 14 recordings were compared at 50 moments each, a jump against straight playback. Positions, entities, config strings, scores, clock and sound levels are equal, whether the jump begins at a kept state or at the start of the map, and so are the weapon in hand and the movement it plays. The view is equal to within half a degree. Players and bodies are equal too: 353 players and 222 bodies at 80 moments of two recordings stand at the same point of their movement as in a straight playback that runs through to the moment. The straight playback has to be one without a stop, because a stopped picture moves the legs a little; an earlier comparison stopped at every moment and found 341 of 3,640 players different. Before issue 1257 the weapon was held up to 1.9 degrees differently, against 0.15 degrees between two straight playbacks. A return now restores the shared weapon and scope idle clock from nearby frames already watched. Skipped snapshots missed its advances and longer frames round them differently. The clock test checks an exact and an in-between time and a new map. A new picture comparison is still due. Marks at 78 moments: 8,004 in straight playback, of which 27 are missing after a jump and 39 are others, all where the game has no room for more; before, 6,706 were missing. Bob, sway and compass follow the length of the frames, and the camera's shake starts at a random phase; those differ between two straight playbacks as well. How far shadows reach follows the time between two drawn frames. It starts afresh at the end of a jump (`R_ResetShadowCookies`), because a long jump counted as one frame and left the players without shadows. Marks and entities can lie at other addresses. The game notes when a part of the HUD was last shown as it draws it, and a jump draws nothing, so these times can differ after a jump, and a part that fades can be seen a little longer or shorter. 400 random jumps and 60 damaged recordings with the address sanitizer gave no report from this code. A recording played without any control gives the same line of numbers for every frame as the build before. |
+| Jumping in a recording (issue 1139) | [`cl_demo_seek.c`](../../src/PC/client_mp/cl_demo_seek.c), `CL_DemoSeek`, `CL_DemoSeekFrame`, `CL_DemoHoldAtEnd`, `CL_DemoStartAt`; [`cl_cgame_mp.c`](../../src/PC/client_mp/cl_cgame_mp.c), `CL_SetCGameTime`, `CL_GetServerCommand`; [`cl_main_mp.c`](../../src/PC/client_mp/cl_main_mp.c), `CL_PlayDemo_f`, `CL_ReadDemoMessage`; [`msg_mp.c`](../../src/PC/qcommon/msg_mp.c), `MSG_UnpackByTable`; one-line checks in [`cg_ents_mp.c`](../../src/PC/cgame_mp/cg_ents_mp.c), [`cg_event_mp.c`](../../src/PC/cgame_mp/cg_event_mp.c), [`cg_main_mp.c`](../../src/PC/cgame_mp/cg_main_mp.c), [`cg_marks_mp.c`](../../src/PC/cgame_mp/cg_marks_mp.c), [`cg_servercmds_mp.c`](../../src/PC/cgame_mp/cg_servercmds_mp.c), [`cg_view_mp.c`](../../src/PC/cgame_mp/cg_view_mp.c), [`cg_newDraw_mp.c`](../../src/PC/cgame_mp/cg_newDraw_mp.c), [`Fxexport.c`](../../src/PC/EffectsCore/Fxexport.c), [`r_scene.c`](../../src/PC/gfx_d3d/r_scene.c), [`snd.c`](../../src/PC/snd.c), [`cl_keys_mp.c`](../../src/PC/client_mp/cl_keys_mp.c), [`cl_scrn_mp.c`](../../src/PC/client_mp/cl_scrn_mp.c) (`SCR_UpdateScreen`) and [`cl_parse_mp.c`](../../src/PC/client_mp/cl_parse_mp.c) | A recording plays from its first message to its last and then returns to the menu. | `demo_seek <milliseconds>` goes to that time of the recording, forward or back and over a map change; `demo_round next` and `demo_round previous` go to a round's start; `demo <name> <milliseconds>` starts there. Every message up to the target is read and every snapshot taken without being drawn. For a jump back an earlier state is put back first. One is kept for about every half minute that is played or jumped over ([`cl_demo_places.c`](../../src/PC/client_mp/cl_demo_places.c)), as its difference from the state after the map's first message; a jump goes to the last one that leaves room for the frames before the target, and without one to that first state. All of them together take at most 64 MB, in the browser 24 MB. When they no longer fit, every other one goes. A kept state has the client, the game module, the settings the recording has changed, the music it plays, the loudness and echo it has set, and what each weapon in hand is doing ([`cg_weapons.c`](../../src/PC/cgame_mp/cg_weapons.c), `CG_KeepViewWeapons`). Which movement a weapon starts depends on the one it had last, and the view can turn with it. No frame is drawn from inside a jump, also when an item is loaded that the recording's own list leaves out; such a frame ended by clearing state the jump still needed. The last thirty seconds run as frames that are not drawn, because only a frame moves a player's legs: before, a player who had been running for longer than five seconds stood at another point of the step than in straight playback. The last five seconds run with effects and kill lines, without sound. Bullet holes and other marks are as old as the round, so each is noted once with the snapshot it came with (`CL_DemoMark`), and the newest 1,024, all the game shows, are made again five seconds before the target. An effect that a jump leaves out still gives its marks ([`FxScheduler.c`](../../src/PC/EffectsCore/FxScheduler.c), `FxScheduler_PlayEffect`), by the distance from the recording player. At most 32,768 are kept for a map, 2 MB of the 64; then the older half goes. A muzzle flash can still be lit after a jump and out in straight playback, or the other way round: it starts with the first frame after its shot, so its start differs by up to a frame between two straight playbacks as well. Escape stops a long jump where it is. Once a control has been used, the last picture stays at the end, and a damaged recording stops at its last good moment with one line in the console. A new map inside a recording starts the playback clock afresh; before, a controlled clock kept the old map's time. The Mac and Windows builds have this; the 32-bit builds do not. | The `demo_seek` and `demo_unpack` tests cover every kind of jump, both ends, damaged and overlong recordings and the table for unpacking. The `demo_places` test covers what is kept: any state comes back word for word, the room is never passed, and what is thinned out still reaches from the start to the end. On Metal, in both editions, 14 recordings were compared at 50 moments each, a jump against straight playback. Positions, entities, config strings, scores, clock and sound levels are equal, whether the jump begins at a kept state or at the start of the map, and so are the weapon in hand and the movement it plays. The view is equal to within half a degree. Players and bodies are equal too: 353 players and 222 bodies at 80 moments of two recordings stand at the same point of their movement as in a straight playback that runs through to the moment. The straight playback has to be one without a stop, because a stopped picture moves the legs a little; an earlier comparison stopped at every moment and found 341 of 3,640 players different. Before issue 1257 the weapon was held up to 1.9 degrees differently, against 0.15 degrees between two straight playbacks. A return now restores the shared weapon and scope idle clock from nearby frames already watched. Skipped snapshots missed its advances and longer frames round them differently. The clock test checks an exact and an in-between time and a new map. In the same bomb recording on Mac Metal with game shaders, at 51,980 ms the idle clock after a jump was 27,163 ms behind straight playback before the fix. Now the clock and all three weapon angles match. At 35,888 ms the clock matches and the angles differ by at most 0.00030 degrees. At those two times the mean absolute difference per colour channel across the 800 × 600 pictures fell from 3.91 to 2.29 and from 10.81 to 6.03 out of 255. The earlier series did not identify which frame had the largest angle error. Marks at 78 moments: 8,004 in straight playback, of which 27 are missing after a jump and 39 are others, all where the game has no room for more; before, 6,706 were missing. Bob, sway and compass follow the length of the frames, and the camera's shake starts at a random phase; those differ between two straight playbacks as well. How far shadows reach follows the time between two drawn frames. It starts afresh at the end of a jump (`R_ResetShadowCookies`), because a long jump counted as one frame and left the players without shadows. Marks and entities can lie at other addresses. The game notes when a part of the HUD was last shown as it draws it, and a jump draws nothing, so these times can differ after a jump, and a part that fades can be seen a little longer or shorter. 400 random jumps and 60 damaged recordings with the address sanitizer gave no report from this code. A recording played without any control gives the same line of numbers for every frame as the build before. |
 | The player's settings while a recording plays | [`cl_demo_seek.c`](../../src/PC/client_mp/cl_demo_seek.c), `CL_DemoRememberDvar`, `CL_DemoDvarChanged`, `CL_DemoSavedValue`, `CL_DemoSeekReset`; [`cg_servercmds_mp.c`](../../src/PC/cgame_mp/cg_servercmds_mp.c), `CG_SetClientDvarFromServer`; [`dvar_cmds.c`](../../src/PC/qcommon/dvar_cmds.c), `Dvar_WriteVariables` | A server can set a setting of the player's game, and the command that does it is part of the recording. Watching the recording sets it again, the game saves it, and it stays after the recording. | The recording still sets it for as long as it plays. The player's file keeps the value from before, also while the recording plays, so a crash or a closed tab in the middle changes nothing. On leaving, the setting itself goes back as well. A setting that the player changes while watching stays changed. On a server nothing is different. The Mac, Windows and browser builds have this; the 32-bit builds do not and get two functions that do nothing in [`cl_demo_seek.h`](../../src/PC/client_mp/cl_demo_seek.h). | The `demo_settings` test runs the real server command, settings and writer: during playback, after leaving, after quitting without another frame, over a map change, after a jump back to the start and to a kept state, for a value outside a setting's limits and for a setting that waits for a restart. |
 | Recording cameras (issue 1139) | [`cg_demo_camera.c`](../../src/PC/cgame_mp/cg_demo_camera.c), `CL_DemoCameraAllowed`, `CG_DemoCameraUpdate`; [`cg_view_mp.c`](../../src/PC/cgame_mp/cg_view_mp.c), `CG_OffsetThirdPersonView`; [`cg_players_mp.c`](../../src/PC/cgame_mp/cg_players_mp.c), `CG_Player`, `CG_PlayerFloatSprite` | Playback opens from the recording player's viewpoint. | `demo_camera` selects the recording player, follow camera or free camera. `demo_follow` switches players. Follow uses the third-person wall trace and holds its view if the player is absent. When a new map begins without the followed player, the picture is the recording player's until they are seen there, and a line says so; the same line is said when a free camera's place lies outside the new map. Free camera moves within map bounds on wall time, including while paused. Both camera controls require local recording playback. A player whose eyes are closer than 40 units to such a camera is not drawn. Neither is an icon over a player within 64 units of it. | The `demo_camera` hardening test covers command refusal in connected, recording, and timedemo states, pointer capture, free movement at all six playback speeds, map bounds, a followed player leaving and reappearing, a new map without them, and icons near the camera. On Mac OpenGL a recording of two maps was watched before and after with a player of the first map followed and with a free camera outside the first map's limits. |
 | Recording control bar (issue 1139) | [`cg_demo_bar.c`](../../src/PC/cgame_mp/cg_demo_bar.c), [`cg_demo_bar_layout.c`](../../src/PC/cgame_mp/cg_demo_bar_layout.c); [`cl_keys_mp.c`](../../src/PC/client_mp/cl_keys_mp.c), `CL_KeyEvent`; [`cl_demo_control.c`](../../src/PC/client_mp/cl_demo_control.c), `CL_DemoLeave_f`; [`cl_input.c`](../../src/PC/client_mp/cl_input.c), `CL_MouseEvent`; [`cl_scrn_mp.c`](../../src/PC/client_mp/cl_scrn_mp.c), `SCR_UpdateFrame`; [`cg_draw_mp.c`](../../src/PC/cgame_mp/cg_draw_mp.c), `CG_Draw2D`; [`cg_hudelem_mp.c`](../../src/PC/cgame_mp/cg_hudelem_mp.c), `CG_Draw2dHudElems`; [`ui_shared_mp.c`](../../src/PC/ui_mp/ui_shared_mp.c), `Menu_Paint` | A recording has no controls. Almost any key opens the main menu over it, and at its end the game goes back to the menu. | Moving the mouse shows a bar with a time line, the rounds, kills and bombs on it, and the controls; it goes after three seconds and is never in a screenshot. While it is there, what the HUD draws in the lower part of the screen is left out. Until a control is used every key does what it did. After that the bar's keys work with the bar hidden too, other keys no longer open the menu, and at the end the last picture stays with "Watch Again" and "Leave". "Leave" is `demo_leave`: it quits a game that was started with the recording on its command line, and otherwise goes to the main menu as a recording's own end does, without the error box `disconnect` puts there. Escape, the console and the function keys never change. The pictures are the game's own, looked up by name; without them plain fills are drawn. | The `demo_bar` hardening test covers the places, the marks and the keys. A scripted player used every control by mouse and by key in all three cameras, over rounds, a change of maps, the end and a damaged recording, in both editions. Playback with the bar unused matches the build without it pose for pose. |
@@ -328,6 +328,7 @@ left as they are on purpose.
 | Depth buffer size in a window | [`r_rendertarget.c`](../../src/PC/gfx_d3d/r_rendertarget.c), `R_InitRenderTargets` | In a window, makes the depth buffers as large as the whole desktop. | Makes them as large as the picture. No visible effect. | Direct3D needs a depth buffer at least as large as the picture; both are, and the buffers are made again whenever the size changes. The smaller one uses less graphics memory. |
 | Vertex layout a shader cannot use | [`rb_shade.c`](../../src/PC/gfx_d3d/rb_shade.c), `RB_DrawSingleTechnique` | Stops the game with a fatal error that names the vertex type, shader and material. | Leaves that draw out and writes the same three names to the console once per material. | A faulty material in a custom map or mod costs one surface instead of the match, and the log still names it. |
 | Renderer setting default | [`r_dvars.c`](../../src/PC/gfx_d3d/r_dvars.c), `r_rendererPreference` | Defaults to `none`, which picks Direct3D 9 when the card can run it, else Direct3D 7. | Defaults to `dx9`, which picks the same renderer in both cases. Only the startup line that gives the reason differs. | Same result. |
+| Full screen refresh rate | [`r_dvars.c`](../../src/PC/gfx_d3d/r_dvars.c) and [`r_init.c`](../../src/PC/gfx_d3d/r_init.c) | A temporary list containing only 60 Hz discarded the saved refresh rate before the display modes were read. | Native clients register the rate against the display list. When full screen needs a different rate for the chosen size, the menu shows the selected rate. | The display fixture covers 50, 60 and 75 Hz across two sizes and a video restart. |
 | Full screen setting | [`r_dvars.c`](../../src/PC/gfx_d3d/r_dvars.c), `r_fullscreen` | The renderer marks it read-only, so the console refuses a change while the game runs. | Can be changed from the console and applies at the next `vid_restart`. Saved as in the original. | Lets a player leave full screen without restarting the game. |
 | Window position and detail range settings | [`r_dvars.c`](../../src/PC/gfx_d3d/r_dvars.c), `vid_xpos`, `vid_ypos`, `r_lodScale` | Position from -4096 to 4096; detail scale from 1 to 4. | Original 1.3 has the same defaults and ranges. The CoD2x edition uses CoD2x's: position from -100000 to 100000, detail scale from 0 to 1 and saved. | Follows each edition's own reference. |
 | Second renderer thread setting | [`r_dvars.c`](../../src/PC/gfx_d3d/r_dvars.c) | Registers `r_smp_backend`, on, for a second renderer thread that runs only when `r_smp_backend_allowed` is on. | Does not register it. `r_smp_backend_allowed` stays off. No effect on the picture. | The renderer runs on one thread here. |
@@ -639,6 +640,8 @@ The browser shares the native port's Windows 1.3 texture tiers. At a 256 MB text
 ## Browser display modes and archived graphics settings
 
 Fresh browser profiles start windowed at native resolution with manual texture quality enabled. Stock and CoD2x saved all five preset-managed settings, four texture settings, resolution and window mode across separate Chrome processes. Both rendered at the selected 1024×768 after restart. A separate dimension-selection test covered all eighteen fixed modes and native device-pixel sizing. In-game soft-particle rendering remains tracked in #614.
+
+While the browser holds the mouse, a single jump of at least 384 pixels and more than eight times every movement in the last 100 ms is held back after at least three samples. Another movement of at least 64 pixels within 40 ms sends both in order. A pause or a new capture starts fresh. This rejects an isolated jump like the one injected into a Chromium capture for issue 890. A single genuine movement with the same pattern is indistinguishable.
 
 When the page receives Escape, the browser shell passes the first press to the game and filters auto-repeat. With Keyboard Lock granted in Chrome, a short press and a press with ten injected repeats each opened the pause menu once in both editions. Firefox consumed Escape and left fullscreen. Losing pointer lock opened the pause menu once, and the game restored windowed mode in the saved profile. These tests used automated keyboard input. The browser's physical hold-to-exit gesture still needs a separate check.
 
@@ -957,11 +960,20 @@ The hosted CoD2x playback test checks that no upload marker is created and Quit 
 
 ## Switching editions with a large profile
 
-Both editions use the same local player profile. Original 1.3 has room
-for 1,280 console variables in total. CoD2x has room for 4,096. A profile
-with 1,350 extra settings survived a save and reload in CoD2x in Safari
-but exceeded the limit in Original. On paired sites the startup message
-now points back to CoD2x. The page leaves the profile and both limits alone.
+Both editions use the same local player profile (issue 1276). Original
+has 1,280 slots and CoD2x has 4,096. Original keeps unregistered settings
+from the generated file apart until the game or a command needs them.
+The console counts those left aside. Saving puts their original lines
+back in the same profile. Both editions read large files a few lines at
+a time so the 64 KiB command buffer cannot drop an entire profile.
+The browser tests load 2,400 extra settings, register one late, read a
+command alias and check two consecutive saves and a switch of profile.
+
+The browser review at `a4bb7b3b4` covers the profile reader and writer,
+late settings and captured mouse input. Across both patch settings and
+both browser editions, the shared display code still gives the browser
+the same list of modes. The only changes in the shared settings code
+are in the browser builds. The file writer is included there alone.
 
 ## Browser touch controls
 
@@ -1185,8 +1197,8 @@ and their reviewed commit.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "abf03658cdc9264ced3c9f897adb4fcf31a16a92",
-  "wasm_reviewed": "abf03658cdc9264ced3c9f897adb4fcf31a16a92",
+  "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
+  "wasm_reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
   "wasm_source_reviews": [
     {
       "label": "Browser whole view at odd display sizes",
@@ -1302,7 +1314,7 @@ and their reviewed commit.
     {
       "label": "Browser confirmation of recommended settings changes",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
       "dependencies": [
         "src/Mac/Main/mac_main.c",
         "src/PC/qcommon/common.c"
@@ -1314,7 +1326,7 @@ and their reviewed commit.
     {
       "label": "Browser GPU and memory detection for recommended settings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
       "dependencies": [
         "src/Mac/Main/mac_main.c",
         "src/PC/qcommon/common.c"
@@ -1391,7 +1403,7 @@ and their reviewed commit.
     {
       "label": "Browser game links and startup arguments",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
+      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1540,7 +1552,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer loading stages",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
+      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
       "dependencies": [
         "src/PC/cgame_mp/cg_main_mp.c",
         "src/PC/cgame_mp/cg_registergraphics_new.c",
@@ -1575,7 +1587,7 @@ and their reviewed commit.
     {
       "label": "Browser display modes and archived graphics settings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
+      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
@@ -1668,7 +1680,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x film controls",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
       "dependencies": [
         "src/PC/gfx_d3d/r_cod2x_film.c",
         "src/PC/gfx_d3d/r_init.c",
@@ -1685,7 +1697,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x profile and archive selection",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
+      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
       "dependencies": [
         "src/PC/qcommon/cod2x_policy.h",
         "src/PC/universal/com_files.c",
@@ -1815,7 +1827,7 @@ and their reviewed commit.
     {
       "label": "Browser screen text callbacks, renderer export slots and recording label",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
       "dependencies": [
         "src/PC/gfx_d3d/r_font.c",
         "src/PC/gfx_d3d/r_init.c",
@@ -2030,7 +2042,7 @@ and their reviewed commit.
     {
       "label": "Browser console toggle and menu keyboard input",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "c90c7b1893f9e47ee33abbdc00dc94be15ea0ef8",
+      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
       "dependencies": [
         "src/platform/macos_input_policy.h",
         "src/platform/macos_system.c",
@@ -2088,7 +2100,7 @@ and their reviewed commit.
     {
       "label": "Browser renderer commands and sun settings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
+      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
@@ -2126,7 +2138,7 @@ and their reviewed commit.
     {
       "label": "Browser shared registration declarations",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
+      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
@@ -2149,7 +2161,7 @@ and their reviewed commit.
     {
       "label": "Browser language selection",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
+      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
@@ -2166,7 +2178,7 @@ and their reviewed commit.
     {
       "label": "Browser game memory reservation",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
+      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
@@ -2196,7 +2208,7 @@ and their reviewed commit.
     {
       "label": "Browser dvar declarations",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
+      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
@@ -2212,7 +2224,7 @@ and their reviewed commit.
     {
       "label": "Browser offhand HUD opacity",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
+      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/cgame_mp/cg_newDraw_mp.c",
@@ -2225,7 +2237,7 @@ and their reviewed commit.
     {
       "label": "Browser server list and cached flags",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
+      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/cod2_feature_config.h",
@@ -2333,7 +2345,7 @@ and their reviewed commit.
     {
       "label": "Browser match summaries",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
+      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
       "dependencies": [
         "src/web/match_history.c",
         "src/web/seams/common/10.inc",
@@ -2351,7 +2363,7 @@ and their reviewed commit.
     {
       "label": "Browser last minute of a game",
       "base": "80d4c83f5cbe397e5587920f5703c61376dc0736",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
       "dependencies": [
         "src/web/last_minute.c",
         "src/PC/qcommon/last_minute.c",
@@ -2366,7 +2378,7 @@ and their reviewed commit.
     {
       "label": "Browser recording player",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
+      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
       "dependencies": [
         "src/headers/cod2_host.h",
         "src/web/seams/cl_demo_seek/01.inc",
@@ -2392,7 +2404,7 @@ and their reviewed commit.
     {
       "label": "Browser render scale",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
       "dependencies": [
         "src/web/seams/r_rendertarget/03.inc",
         "src/web/seams/rb_backend/01.inc",

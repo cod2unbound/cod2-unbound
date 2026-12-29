@@ -54,7 +54,7 @@ const SpField spCastFields[] = {
     SP_FIELD(SpCastMember, prop, "string"), SP_FIELD(SpCastMember, propTag, "string"),
     SP_FIELD(SpCastMember, headTag, "string"), SP_FIELD(SpCastMember, hatTag, "string"),
     SP_FIELD(SpCastMember, finish, "f32[4]"), SP_FIELD(SpCastMember, scripted, "bool"),
-    SP_FIELD(SpCastMember, lookWeight, "f32"),
+    SP_FIELD(SpCastMember, lookWeight, "f32"), SP_FIELD(SpCastMember, painWeight, "f32"),
     SP_FIELD(SpCastMember, directions, "f32[4]"),
     SP_FIELD(SpCastMember, grenade, "weapon-id"),
     SP_FIELD(SpCastMember, release, "vec3"), SP_FIELD(SpCastMember, velocity, "vec3"),
@@ -77,6 +77,8 @@ const SpField spCastFields[] = {
 };
 static SpHost host;
 static Mission mission;
+
+SpMission *MissionLive(void) { return &mission.live; }
 static Record *records;
 static int observed;
 static const char *fields[1024] = {"classname", "targetname", "target", "model", "script_noteworthy",
@@ -270,6 +272,7 @@ void MissionBind(void)
     MissionField("string", "grenadeweapon");
     MissionField("int", "grenadeammo");
     MissionField("int", "dropweapon");
+    MissionField("int", "holdfire");
     MissionField("string", "anim_gunhand");
     MissionField("string", "anim_guninhand");
     MissionField("int", "anim_prevputguninhandtime");
@@ -447,9 +450,41 @@ static void Set(int saved)
 }
 static void SetCvar(void) { Set(0); }
 static void SetSaved(void) { Set(1); }
+
+/* Keep campaign awards in the same private, replayed settings as the
+   mission flags. Only a successful transition publishes them to disk. */
+static void GiveAchievement(void)
+{
+    const char *name = Scr_GetString(0);
+    char key[96];
+    if (!*name || strspn(name,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != strlen(name) ||
+        snprintf(key,sizeof(key),"award.%s",name) >= (int)sizeof(key)) {
+        Stop("function invalid-achievement");
+        return;
+    }
+    Setting *v = FindSetting(key,1);
+    v->value = "1";
+    v->saved = 1;
+    printf("Campaign achievement %s at tick %u\n",name,host.state.tick);
+}
+
+const char *SpMissionAward(unsigned index)
+{
+    for (unsigned i = 0; i < mission.variables; ++i) {
+        const Setting *v = mission.settings+i;
+        if (v->saved && !strncmp(v->key,"award.",6) && !index--) return v->key+6;
+    }
+    return NULL;
+}
 static const char *Value(void)
 {
-    Setting *v = FindSetting(Scr_GetString(0), 0);
+    const char *name = Scr_GetString(0);
+    Setting *v = FindSetting(name, 0);
+    /* A window without a menu profile starts with the same ten pages
+       of five unplayed levels as progress.settings. The end script
+       indexes this string before its first setSavedCvar. */
+    if (!v && !strcasecmp(name,"mis_difficulty"))
+        return "0000000000" "0000000000" "0000000000" "0000000000" "0000000000";
     return v ? v->value : "";
 }
 static void GetCvar(void) { Scr_AddString(Value()); }
@@ -682,6 +717,30 @@ static void EffectOnTag(void)
     memcpy(fx->vectors[0], e->pose.origin, sizeof(vec3_t));
 }
 
+/* The presentation cursor is local to the client. A restored VM keeps
+   its sight history, without playing a second copy of past explosions. */
+unsigned SpEffectCount(void) { return mission.effectCount; }
+
+const char *SpNextEffect(unsigned *cursor, float *origin, float *direction)
+{
+    if (*cursor >= mission.effectCount) return NULL;
+    unsigned capacity = sizeof(mission.effects)/sizeof(mission.effects[0]);
+    if (mission.effectCount-*cursor > capacity) *cursor = mission.effectCount-capacity;
+    const SpEffect *fx = mission.effects + (*cursor)++ % capacity;
+    memcpy(origin,fx->vectors[0],sizeof(vec3_t));
+    memcpy(direction,fx->vectors[1],sizeof(vec3_t));
+    SpEntity *e = SpResolve(&host,fx->owner);
+    vec3_t transform[4];
+    if (e && fx->tag && CallsTag(e,mission.live.actors[fx->owner.slot],
+                                 Read(fx->owner.slot,"model"),fx->tag,transform)) {
+        memcpy(origin,transform[3],sizeof(vec3_t));
+        memcpy(direction,transform[0],sizeof(vec3_t));
+    }
+    float length = sqrtf(direction[0]*direction[0]+direction[1]*direction[1]+direction[2]*direction[2]);
+    for (int i = 0; i < 3; ++i) direction[i] = length ? direction[i]/length : i == 2;
+    return mission.assets[fx->resource-1].name;
+}
+
 static void NormalHealth(scr_entref_t ref)
 {
     SpEntity *e = Entity(ref.classnum, ref.entnum);
@@ -736,6 +795,25 @@ void MissionTag(const char *model, const char *tag, const float transform[4][3])
 }
 extern void AnglesToAxis(const float *, vec3_t *), AxisToAngles(vec3_t *, float *);
 extern void MatrixMultiply43(const float (*)[3], const float (*)[3], float (*)[3]);
+/* The model catalogue retains part order from the first LOD. The head
+   is a separate rig whose root is bound to the matching body joint. */
+static int FindPart(const char *model, const char *name, int index)
+{
+    if (!model || index < 0) return -1;
+    for (unsigned i = 0; i < tagCount; ++i) {
+        if (strcasecmp(tags[i].key,model)) continue;
+        if (name ? !strcasecmp(tags[i].value,name) : index-- == 0) return (int)i;
+    }
+    return -1;
+}
+
+static void PartName(void)
+{
+    int i = FindPart(Scr_GetString(0),NULL,Scr_GetInt(1));
+    if (i < 0) Stop("function missing-model-part");
+    Scr_AddString(tags[i].value);
+}
+
 const vec3_t *MissionFindTag(const char *model, const char *tag)
 {
     for (unsigned i = 0; model && tag && i < tagCount; ++i)
@@ -745,9 +823,17 @@ const vec3_t *MissionFindTag(const char *model, const char *tag)
 static void TagPose(scr_entref_t ref, int angles)
 {
     SpEntity *e = Entity(ref.classnum,ref.entnum);
+    const char *model = Read(ref.entnum,"model"), *tag = Scr_GetString(0);
+    SpCastMember *a = mission.live.actors[ref.entnum];
     vec3_t result[4], orientation;
-    if (!CallsTag(e,mission.live.actors[ref.entnum],Read(ref.entnum,"model"),Scr_GetString(0),result))
-        Stop("method missing-model-tag");
+    if (!CallsTag(e,a,model,tag,result)) {
+        int root = a && a->id.generation == e->pose.id.generation ? FindPart(a->head,NULL,0) : -1;
+        int part = root >= 0 ? FindPart(a->head,tag,0) : -1;
+        vec3_t joint[4];
+        if (part < 0 || !CallsTag(e,a,a->body,tags[root].value,joint))
+            Stop("method missing-model-tag");
+        MatrixMultiply43(tagPose[part],joint,result);
+    }
     if (angles) AxisToAngles(result,orientation);
     Scr_AddVector(angles ? orientation : result[3]);
 }
@@ -958,7 +1044,9 @@ static void ReleaseGrenade(scr_entref_t ref)
     SpCastMember *a = Actor(ref);
     const char *count = Read(ref.entnum,"grenadeammo");
     int ammo = count ? atoi(count) : 0;
-    if (ammo <= 0 || !CallsRelease(&mission.live,a)) Stop("method throwgrenade-unavailable");
+    SpProjectile *g = SpFreeProjectile(mission.live.projectiles);
+    if (!g || ammo <= 0 || !CallsRelease(&mission.live,a)) Stop("method throwgrenade-unavailable");
+    g->owner = a->id;
     char left[16];
     snprintf(left,sizeof(left),"%d",ammo-1);
     Write(ref.entnum,"grenadeammo",Copy(left));
@@ -977,7 +1065,9 @@ static void MagicGrenade(scr_entref_t ref)
     float fuse = Scr_GetNumParam() > 2 ? Scr_GetFloat(2) : 0;
     if (!mission.live.throwTo || !index || ammo <= 0 || !(fuse >= 0 && fuse < 3600))
         Stop("method magicgrenade-unavailable");
-    if (!mission.live.throwTo(index,from,to,fuse)) Stop("method magicgrenade-capacity");
+    SpProjectile *g = SpFreeProjectile(mission.live.projectiles);
+    if (!g || !mission.live.throwTo(index,from,to,fuse)) Stop("method magicgrenade-capacity");
+    g->owner = host.entities[ref.entnum].pose.id;
     char left[16];
     snprintf(left,sizeof(left),"%d",ammo-1);
     Write(ref.entnum,"grenadeammo",Copy(left));
@@ -1071,7 +1161,64 @@ static const char *Role(unsigned i)
     return path;
 }
 
-static scr_func_t *roles, initActor;
+static scr_func_t *roles, initActor, engage, react;
+extern scr_thread_t Scr_ExecEntThreadNum(int, int, scr_func_t, unsigned);
+
+void MissionLoadFight(void)
+{
+    extern unsigned Scr_LoadScript(const char *);
+    extern scr_func_t Scr_GetFunctionHandle(const char *,const char *);
+    if (!Scr_LoadScript("campaign/fight")) Failure("fight-script",0);
+    engage = Scr_GetFunctionHandle("campaign/fight","engage");
+    react = Scr_GetFunctionHandle("campaign/fight","react");
+    if (!engage || !react) Failure("fight-entry",0);
+}
+
+int MissionArmed(SpId id)
+{
+    SpCastMember *a = mission.live.actors[id.slot];
+    const char *gun = Read(id.slot,"weapon");
+    return engage && mission.live.definition && a && a->id.generation == id.generation &&
+           a->weapon && gun && SpWeaponIndex(&mission.live.inventory,gun) &&
+           host.entities[id.slot].visible && !host.entities[id.slot].parent.generation &&
+           !MissionAnimating(id);
+}
+
+void MissionEngage(SpId id)
+{
+    Scr_FreeThread(Scr_ExecEntThreadNum(id.slot,0,engage,0));
+}
+
+static void React(SpCommand *event)
+{
+    static const char *locations[HITLOC_NUM] = {
+        "none","helmet","head","neck","torso_upper","torso_lower",
+        "right_arm_upper","left_arm_upper","right_arm_lower","left_arm_lower",
+        "right_hand","left_hand","right_leg_upper","left_leg_upper",
+        "right_leg_lower","left_leg_lower","right_foot","left_foot","gun"
+    };
+    unsigned slot = event->source.slot;
+    SpCastMember *a = mission.live.actors[slot];
+    if (!react || !slot || !a || a->id.generation != event->source.generation ||
+        !ActorKind(slot) || !event->weapon || event->weapon > mission.live.inventory.count) return;
+    SpEntity *e = host.entities+slot;
+    /* Several projectiles may hit before the VM drains its queue. Only
+       the last hit produced the death event and may drop the weapon. */
+    int fatal = levelWorld.bodies[slot].dead;
+    if (fatal)
+        for (SpCommand *later = event+1; later < host.queue+host.pending; ++later)
+            if (later->source.generation == event->source.generation && later->amount > 0) return;
+    float yaw = atan2f(event->direction[1],event->direction[0])*(180/M_PI)-e->pose.angles[1];
+    if (fatal) e->visible = 1;
+    Scr_AddBool(fatal);
+    Scr_AddVector(event->direction);
+    Scr_AddFloat(remainderf(yaw,360));
+    Scr_AddInt(event->amount);
+    Scr_AddString(locations[event->location]);
+    Scr_AddString(mission.live.inventory.items[event->weapon].name);
+    Scr_FreeThread(Scr_ExecEntThreadNum(slot,0,react,6));
+}
+
 void MissionLoadRoles(void)
 {
     extern unsigned Scr_LoadScript(const char *);
@@ -1158,6 +1305,37 @@ static void ArrayKey(const char *text)
 
 /* A dropped gun becomes an ordinary pickup. Sweep the free flight in
    simulation steps, then use the existing saved mover to reach first contact. */
+static void LaunchItem(SpEntity *item, const float *velocity, SpId ignore)
+{
+    const float *origin = item->pose.origin;
+    vec3_t from, to;
+    memcpy(from,origin,sizeof(from));
+    for (unsigned tick = 1; tick <= 100; ++tick) {
+        float t = tick*SP_TICK_MS*.001f;
+        for (int j = 0; j < 3; ++j) to[j] = origin[j]+t*velocity[j];
+        to[2] -= 400*t*t;
+        SpRayHit hit = lineTrace(&levelWorld,from,to,ignore);
+        if (hit.fraction < 1 || tick == 100) {
+            for (int j = 0; j < 3; ++j)
+                to[j] = from[j]+(to[j]-from[j])*hit.fraction+hit.normal[j];
+            if (!SpMove(&levelWorld,item->pose.id,0,to,t,0,0))
+                Failure("launch-motion",item->pose.id.slot);
+            levelWorld.bodies[item->pose.id.slot].move.gravity = 800;
+            break;
+        }
+        memcpy(from,to,sizeof(from));
+    }
+}
+
+static void Launch(scr_entref_t ref)
+{
+    SpEntity *e = Entity(ref.classnum,ref.entnum);
+    if (!lineTrace) Stop("method launch-no-map");
+    vec3_t velocity;
+    Scr_GetVector(0,velocity);
+    LaunchItem(e,velocity,e->pose.id);
+}
+
 static void DropWeapon(scr_entref_t ref)
 {
     SpEntity *actor = Entity(ref.classnum,ref.entnum);
@@ -1181,23 +1359,7 @@ static void DropWeapon(scr_entref_t ref)
     origin[2] += 42;
     item->pose.angles[1] = yaw;
     item->pose.angles[2] = 90;
-    vec3_t from, to;
-    memcpy(from,origin,sizeof(from));
-    for (unsigned tick = 1; tick <= 100; ++tick) {
-        float t = tick*SP_TICK_MS*.001f;
-        for (int j = 0; j < 3; ++j) to[j] = origin[j]+t*velocity[j];
-        to[2] -= 400*t*t;
-        SpRayHit hit = lineTrace(&levelWorld,from,to,actor->pose.id);
-        if (hit.fraction < 1 || tick == 100) {
-            for (int j = 0; j < 3; ++j)
-                to[j] = from[j]+(to[j]-from[j])*hit.fraction+hit.normal[j];
-            if (!SpMove(&levelWorld,item->pose.id,0,to,t,0,0))
-                Failure("dropweapon-motion",ref.entnum);
-            levelWorld.bodies[item->pose.id.slot].move.gravity = 800;
-            break;
-        }
-        memcpy(from,to,sizeof(from));
-    }
+    LaunchItem(item,velocity,actor->pose.id);
     SpCastMember *a = Actor(ref);
     if (a->weapon && !strcasecmp(a->weapon,gunModels[index]))
         a->weapon = a->weaponTag = NULL;
@@ -1305,6 +1467,13 @@ static void AnimScripted(scr_entref_t ref)
 static void SetAnim(scr_entref_t ref)
 {
     const SpClip *node = MissionNode(0);
+    if (!strcmp(node->name,"minor_pain")) return;
+    if (!strncmp(node->name,"minorpain_",10)) {
+        SpCastMember *a = Actor(ref);
+        if (a->motion.began == host.state.tick && a->motion.animation &&
+            !strncmp(a->motion.animation,"minorpain_",10) && a->painWeight >= Scr_GetFloat(1)) return;
+        a->painWeight = Scr_GetFloat(1);
+    }
     if (!strncmp(node->name,"combat_",7) && CallsDirection(Actor(ref),node->name,Scr_GetFloat(1))) return;
     if (!strcmp(node->name,"scripted_look_straight") || !strcmp(node->name,"scripted_talking")) {
         Actor(ref)->lookWeight = Scr_GetFloat(1);
@@ -1424,7 +1593,8 @@ static float SpeedOf(scr_entref_t ref)
     if (!ref.entnum)
         return hypotf(hypotf(host.state.velocity[0],host.state.velocity[1]),host.state.velocity[2]);
     float speed;
-    if (VehicleSpeed(e->pose.id,&speed)) return speed;
+    /* Scripts scale the drive animation by speed, including in reverse. */
+    if (VehicleSpeed(e->pose.id,&speed)) return fabsf(speed);
     SpMotion *m = &levelWorld.bodies[e->pose.id.slot].move;
     if (!m->duration) return 0;
     float t = (float)(host.state.tick-m->start)/m->duration;
@@ -1668,7 +1838,7 @@ BuiltinFunction MissionFunction(const char *name)
         {"ambientplay", Ambient}, {"musicplay", MusicPlay}, {"musicstop", MusicStop},
         {"setculldist", Cull},
         {"getdifficulty", Difficulty},
-        {"missionsuccess", MissionWon}, {"missionfailed", MissionLost},
+        {"giveachievement", GiveAchievement}, {"missionsuccess", MissionWon}, {"missionfailed", MissionLost},
         {"assert", AssertTrue},
         {"assertex", AssertTrue},
         {"randomint", RandomInt},
@@ -1691,7 +1861,7 @@ BuiltinFunction MissionFunction(const char *name)
         {"getent", GetEnt}, {"getentarray", GetEntArray}, {"isdefined", Defined},
         {"setsavedcvar", SetSaved}, {"setcvar", SetCvar}, {"getcvar", GetCvar},
         {"getclosestent", ClosestEnt}, {"animhasnotetrack", HasNote}, {"bullettrace", BulletTrace},
-        {"physicstrace", PhysicsTrace},
+        {"physicstrace", PhysicsTrace}, {"getpartname", PartName},
         {"getcvarint", GetCvarInt}, {"getcvarfloat", GetCvarFloat}, {"gettime", GetTime},
         {"tolower", Lower}, {"setexpfog", ExpFog}, {"setcullfog", CullFog},
         {"precachemodel", Model}, {"precacheitem", Item}, {"precacheshellshock", Shock},
@@ -1758,6 +1928,7 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "dropweapon")) return (BuiltinMethod)DropWeapon;
     if (!strcmp(name, "checkgrenadethrowpos")) return (BuiltinMethod)CheckThrow;
     if (!strcmp(name, "throwgrenade")) return (BuiltinMethod)ReleaseGrenade;
+    if (!strcmp(name, "magicgrenademanual")) return CallsManualGrenade(&mission.live);
     if (!strcmp(name, "magicgrenade")) return (BuiltinMethod)MagicGrenade;
     if (!strcmp(name, "shoot")) return (BuiltinMethod)ScriptShot;
     if (!strcmp(name, "setlookattext")) return (BuiltinMethod)LookAtText;
@@ -1792,6 +1963,7 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "rotateroll")) return (BuiltinMethod)Roll;
     if (!strcmp(name, "moveto")) return (BuiltinMethod)MoveTo;
     if (!strcmp(name, "rotatevelocity")) return (BuiltinMethod)RotateVelocity;
+    if (!strcmp(name, "launch")) return (BuiltinMethod)Launch;
     if (!strcmp(name, "movegravity")) return (BuiltinMethod)MoveGravity;
     if (!strcmp(name, "movevelocity")) return (BuiltinMethod)MoveVelocity;
     if (!strcmp(name, "rotateto")) return (BuiltinMethod)RotateTo;
@@ -1902,6 +2074,8 @@ static void AdvanceTrack(SpHost *h, unsigned i, SpCastMember *a, SpTrack *track)
         track->nextNote = 0;
     } else {
         track->duration = 0;
+        if (track == &a->motion && levelWorld.bodies[i].dead)
+            h->entities[i].visible = 0;
         /* The player stays on the last camera pose between successive clips. */
         if (!CallsCameraClip(track->animation)) track->animation = NULL;
     }
@@ -1935,8 +2109,7 @@ int MissionTick(SpHost *h)
     for (unsigned i = 1; i < h->count; ++i) {
         SpCastMember *a = mission.live.actors[i];
         if (!a || !SpResolve(h,a->id)) continue;
-        if (a->motion.duration) AdvanceTrack(h,i,a,&a->motion);
-        if (a->face.duration) AdvanceTrack(h,i,a,&a->face);
+        CallsTickTracks(h,i,a,AdvanceTrack);
     }
     for (unsigned i = 0; i < SP_SOUNDS; ++i) {
         SpSound *sound = &mission.live.display.sounds[i];
@@ -1963,12 +2136,13 @@ int MissionTick(SpHost *h)
         if (getenv("COD2_CAMPAIGN_TRACE")) fprintf(stderr,"Notify %u %u %s %s\n",h->state.tick,event->source.slot,event->name,Read(event->source.slot,"targetname") ?: "-");
         unsigned count = 0;
         if (trigger) {
-            Scr_AddEntityNum(0, 0);
+            Scr_AddEntityNum(SpResolve(h,event->attacker) ? event->attacker.slot : 0, 0);
             count = 1;
         } else if (event->amount > 0) {
+            React(event);
             /* Script health changes have no shooter. Keep the same five
                arguments so a damage listener can always inspect cause. */
-            Scr_AddString(event->blast ? "MOD_EXPLOSIVE" :
+            Scr_AddString(event->blast ? (event->weapon ? "MOD_GRENADE_SPLASH" : "MOD_EXPLOSIVE") :
                           !event->attacker.generation ? "MOD_UNKNOWN" :
                           event->melee ? "MOD_MELEE" : "MOD_RIFLE_BULLET");
             Scr_AddVector(event->point);

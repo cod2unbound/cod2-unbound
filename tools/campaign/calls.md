@@ -37,6 +37,10 @@ establish player survival or progress.
 
 ## Approximations and unknown original values
 
+* A moving vehicle enters a vehicle-enabled brush (observed flag 16)
+  when the swept bounds cross it from outside. This uses a yaw-aligned
+  hull expanded into world axes or the wreck collision fallback. The
+  precise original bounds, flag combinations, roll and pitch are unknown.
 * The headless sound clock uses the first matching alias variant, English
   when installed or the first available locale, and the nominal PCM byte
   rate. It rounds up to whole ticks. Variant choice, pitch and precise
@@ -76,7 +80,11 @@ establish player survival or progress.
   calculation, release offset and bounce timing are unknown. The
   trajectory check uses line segments to pick a free arc and the
   in-flight collision check uses a two-unit box. The search stops at
-  the fuse or ten seconds, whichever comes first.
+  the fuse or ten seconds, whichever comes first. Manual throws use
+  the supplied velocity and fuse directly, independently of any throw
+  being prepared for an animation. They use the actor's grenade type.
+  Whether a scripted manual launch consumes ordinary ammunition is
+  unknown. The probe treats it as a separate scripted effect.
 
 ## Walking the first objective
 
@@ -90,7 +98,11 @@ python3 -B tools/campaign/calls_walk.py --build "$BUILD" --data "$DATA" \
 ```
 
 The driver steers toward the nearest marker of the first active or
-current objective. It checks the hull before joining the [navigation
+current objective. When following a tank formation it follows the lead
+vehicle's updated point and can back up to steer around an obstacle.
+Near a planting prompt it approaches the live use brush, presses Use on
+contact and backs away from the charge. The walker estimates the safe
+distance and time to wait. It checks the hull before joining the [navigation
 graph](navigation.md) and follows open links. The movement code handles
 ordinary input, including stance, jumps, ladders and the use button.
 The worker reads root translations for the ten climb animations from
@@ -104,7 +116,10 @@ in world units, closest marker distance, observed trigger contacts,
 path steps and final position. A moving or replaced marker can make the
 closest distance differ from the final distance to the initial target.
 Scripted rides and forced movement count toward travel. `done_tick`
-records a script confirmation. Reaching a marker, losing control or
+records a script confirmation. A mission that ends without changing
+the objective state reports `mission-success` and its requested destination
+separately. The probe uses a fresh direct session on medium difficulty
+and does not write progress. Reaching a marker, losing control or
 reaching the time limit does not count as completion. A worker error or
 stopped script makes the command fail. Films and slides are identified
 as presentations and tested by the opening check.
@@ -116,6 +131,19 @@ and passing above an obstacle. These are measurements at the final tick.
 Pass `--recover` to try the lower stances or a jump when the shorter
 hull tests permit it. Compare contacts and distance with the ordinary run.
 A clear 32-unit test does not guarantee a route to the marker.
+
+To approach through a low opening, give one map a sequence of path
+node entity slots. Each slot must exist in the loaded graph. The probe
+holds the requested stance and walks toward each mark, then resumes
+compass navigation. Inspect `via_reached` separately from trigger contacts.
+For example, the following route enters the Trainyard pipe on the
+locally audited map.
+
+```sh
+python3 -B tools/campaign/calls_walk.py --build "$BUILD" --data "$DATA" \
+    --map trainyard --ticks 2700 --via 4361/crouch --via 4132/crouch \
+    --via 4133/crouch --via 4134/crouch
+```
 
 This is a route probe. It does not choose weapons, fight, answer menus
 or solve mission puzzles. The steering distances, delays before

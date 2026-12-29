@@ -1,5 +1,5 @@
-/* Check the same wreck trace used by the local player. The fixture has
-   no inline model, so a call to the BSP service is unexpected. */
+/* The trigger fixture has one inline brush. The wreck fixture checks
+   the same bounds trace used by the local player without an inline model. */
 #include "probe.h"
 #include "vehicle.h"
 #undef NDEBUG
@@ -10,11 +10,39 @@ int CM_TransformedBoxTrace(trace_t *hit, const float *from, const float *to,
                           const float *mins, const float *maxs, clipHandle_t brush,
                           int mask, const float *origin, const float *angles)
 {
-    abort();
+    assert(brush == 1 && mins[0] == -70 && maxs[2] == 70);
+    hit->startsolid = from[0] >= -70;
+    hit->fraction = hit->startsolid ? 0 : to[0] >= -70 ? .5f : 1;
+    return 0;
+}
+
+static void Crossings(void)
+{
+    const char map[] =
+        "{\"classname\" \"script_vehicle\"}"
+        "{\"classname\" \"trigger_multiple\" \"model\" \"*1\" \"spawnflags\" \"16\"}"
+        "{\"classname\" \"trigger_multiple\" \"model\" \"*1\"}"
+        "{\"classname\" \"trigger_once\" \"model\" \"*1\" \"spawnflags\" \"24\"}";
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test"));
+    cm.numSubModels = 2;
+    SpId id = h.entities[1].pose.id;
+    vec3_t a = {-200,0,0}, b = {200,0,0}, c = {0,0,0};
+    assert(CallsVehicleContacts(&w,id,0,a,b) && h.pending == 2);
+    assert(h.queue[0].source.slot == 2 && h.queue[0].attacker.generation == id.generation);
+    assert(h.queue[1].source.slot == 4 && w.bodies[4].fired);
+    assert(CallsVehicleContacts(&w,id,0,c,b) && h.pending == 2);
+    assert(CallsVehicleContacts(&w,id,0,a,c) && h.pending == 3 && !w.bodies[2].inside);
+    SpEnd(&h);
+    cm.numSubModels = 0;
 }
 
 int main(void)
 {
+    Crossings();
     SpMission *m = SpMissionStart("maps/demo");
     assert(m && !m->stop);
     SpWorld *w = m->world;

@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 import sweep
@@ -36,6 +37,52 @@ class ScriptTests(unittest.TestCase):
                     ['1243 0 -12'], ['1243 0 2000 p'], ['-1 0 0 e'], ['30001 0 0 e']):
             with self.assertRaises(ValueError):
                 play.training_input(bad)
+
+    def test_death_reuses_last_living_checkpoint_then_changes_map(self):
+        import os
+        import progress
+        from types import SimpleNamespace
+        runs = []
+        def launch(cmd, *, input, cwd, env):
+            self.assertEqual(env['HOME'], str(cwd))
+            self.assertEqual(env['CFFIXED_USER_HOME'], str(cwd))
+            self.assertTrue((cwd/'.cod2/preferences').is_file())
+            runs.append((cwd, env.copy(), input))
+            if len(runs) == 1:
+                (cwd/'campaign-local').mkdir()
+                (cwd/'campaign-local/current.sp').touch()
+            if len(runs) < 3:
+                return SimpleNamespace(returncode=20)
+            if len(runs) == 3:
+                (cwd/'next-stage').write_text('second 3\n')
+                return SimpleNamespace(returncode=21)
+            return SimpleNamespace(returncode=0)
+        with tempfile.TemporaryDirectory(dir=BUILD) as root:
+            argv = ['play.py','--data',root,'--output',root,'--client','fixture','--skill','2']
+            with patch.object(sys,'argv',argv), patch.dict(os.environ, {'COD2_MAC_SHADER_CACHE':root}), \
+                 patch.object(play,'catalogue',return_value=b'local'), \
+                 patch.object(progress,'stock',return_value=(None,None,None,[SimpleNamespace(name='second')],b'id')), \
+                 patch.object(subprocess,'run',side_effect=launch):
+                self.assertEqual(play.main(),0)
+        self.assertEqual(len(set(run[0] for run in runs)),4)
+        self.assertEqual(runs[0][1]['COD2_CAMPAIGN_SKILL'],'2')
+        for _, env, payload in runs[1:3]:
+            self.assertEqual(env['COD2_CAMPAIGN_RESUME'],str(runs[0][0]))
+            self.assertEqual(payload,b'idlocal')
+        self.assertNotIn('COD2_CAMPAIGN_RESUME',runs[-1][1])
+        self.assertEqual(runs[-1][1]['COD2_CAMPAIGN_MAP'],'second')
+        self.assertEqual(runs[-1][1]['COD2_CAMPAIGN_SKILL'],'3')
+
+    def test_standalone_mission_ranks(self):
+        row = self.probe(b"""
+            main() {
+                ranks = getcvar("mis_difficulty");
+                if (ranks.size != 50 || ranks[0] != "0" || ranks[49] != "0") bad_ranks();
+                setsavedcvar("mis_difficulty", "123");
+                if (getcvar("MIS_DIFFICULTY") != "123") lost_update();
+                reached();
+            }""")
+        self.assertEqual(row['result'], 'stopped function reached')
 
     def test_execution_is_distinct_from_binding(self):
         row = self.probe(b'other() { not_reached(); } main() { first(); second(); }')
@@ -82,6 +129,28 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(result[:5], [b'1',b'smoke',b'890',b'2.5',b'1'])
         self.assertEqual((len(result), result[5+21], result[-1]), (51, b'0.5', b'0.2'))
 
+    def test_empty_random_selection_reports_caller(self):
+        payload = sweep.script_input({'maps/demo.gsc': b"""
+            main() { choose(); }
+            choose() { randomint(0); }
+        """})
+        result = subprocess.run([BUILD/'campaign_script','maps/demo'],input=payload,
+                                capture_output=True,timeout=10)
+        self.assertIn(b'failed random-limit',result.stdout)
+        self.assertIn(b'maps/demo.gsc:2 caller',result.stderr)
+        self.assertIn(b'maps/demo.gsc:3',result.stderr)
+
+    def test_walk_approach(self):
+        import argparse
+        import calls_walk
+        self.assertEqual(calls_walk.via_node('12/crouch'), (12,1))
+        self.assertEqual(calls_walk.via_node('19'), (19,0))
+        for bad in ('-1', '0', '65536', '12/run'):
+            with self.assertRaises(argparse.ArgumentTypeError):
+                calls_walk.via_node(bad)
+        seen = calls_walk.report(['walk-via 10 12','walk-via 16 19'])
+        self.assertEqual(seen['via_reached'], [12,19])
+
     def test_walk_result(self):
         import calls_walk
         result = calls_walk.report(['walk-goal 3 2 TASK', 'walk-trigger 5 1',
@@ -99,6 +168,10 @@ class ScriptTests(unittest.TestCase):
         done = calls_walk.report(['walk-goal 3 2 TASK', 'objective-state 4 1 done',
                                   'objective-state 5 2 done','walk-end 5 approach 60 1 4 5 1 2 3 9 10'])
         self.assertEqual((done['done_tick'], done['reason']), (5, 'completed'))
+        win = calls_walk.report(['walk-goal 1 1 REACH', 'walk-destination next',
+                                 'walk-end 8 mission-success 60 1 4 5 1 2 3 9 10'])
+        self.assertEqual((win['reason'],win['destination']), ('mission-success','next'))
+        self.assertNotIn('done_tick',win)
         hit = calls_walk.report(['walk-clearance 95 0 1 1 0 2',
                                  'walk-end 100 obstructed 20 1 0 120 0 5 7 -1 -1'])
         self.assertEqual(hit['stalled_ticks'], 95)
@@ -197,6 +270,24 @@ class ScriptTests(unittest.TestCase):
         row = sweep.run_script(BUILD/'campaign_script', 'demo', data+sweep.script_input({'maps/demo.gsc': body}))
         self.assertEqual(row['result'], 'stopped function complete')
 
+    def test_two_actors_end_in_one_tick(self):
+        body = b"""
+        #using_animtree("fixture");
+        main() {
+            view = spawn("script_model",(0,0,0));
+            actor = spawn("script_model",(0,0,0));
+            view setflaggedanimknobrestart("camera", %sync);
+            actor setflaggedanimknobrestart("body", %sync);
+            view waittillmatch("camera", "end");
+            actor waittillmatch("body", "end");
+            if (gettime() != 100) bad_clock();
+            complete();
+        }
+        """
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', b'clip sync 2 20 0\n'+
+                               sweep.script_input({'maps/demo.gsc': body}), ticks=10)
+        self.assertEqual(row['result'], 'stopped function complete')
+
     def test_animation_callback(self):
         body = b"""
         main() {
@@ -253,7 +344,10 @@ class ScriptTests(unittest.TestCase):
             e setmodel("xmodel/test");
             old = e setcontents(1);
             if (old || e setcontents(old) != 1) wrong_contents();
-            p = e gettagorigin("tag_seat");
+            if (getpartname("xmodel/test", 0) != "tag_weapon_right") wrong_root();
+            part = getpartname("xmodel/test", 1);
+            if (part != "tag_seat") wrong_part();
+            p = e gettagorigin(part);
             if (p != (12,3,4)) bad_tag();
             e attach("xmodel/sidearm","tag_weapon_right");
             if (e gettagorigin("tag_flash") != (12,9,4)) bad_muzzle();
@@ -507,6 +601,9 @@ class ScriptTests(unittest.TestCase):
             main() {
                 e = getent("lift", "targetname");
                 thread check_world_damage();
+                blast = loadfx("fx/test.efx");
+                playfx(blast, (3,4,5));
+                playfx(blast, (8,9,10), (0,-3,0));
                 earthquake(.5, .5, (0,0,0), 200);
                 earthquake(.1, .5, (0,0,0), 200);
                 objective_add(1,"active",&"FIRST");
@@ -597,6 +694,7 @@ class ScriptTests(unittest.TestCase):
                 if (isdefined(a checkgrenadethrowpos((0,0,80), "min time", (5000,0,80)))) too_far();
                 v = a checkgrenadethrowpos((0,0,80), "min energy", (300,0,80));
                 if (!isdefined(v)) missed_arc();
+                a magicgrenademanual((12,34,56), (-60,0,40), 4);
                 a throwgrenade();
                 if (a.grenadeammo != 0) missed_release();
                 pickup = a dropweapon(a.weapon, "right", 95);

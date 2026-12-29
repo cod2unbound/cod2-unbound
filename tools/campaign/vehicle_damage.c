@@ -23,6 +23,21 @@ int VehicleHealth(Fleet *f, Vehicle *v)
     if (!b->health) b->health = 1000;
     v->fullHealth = b->health;
     b->damageable = 1;
+    const char *model = SpRead(w->records+v->id.slot,"model");
+    /* Keep the display model on the vehicle. Only the collision adapter
+       consumes the optional hull, so the renderer still sees the model. */
+    for (unsigned i = 1; model && i < w->host->count; ++i) {
+        const SpRecord *r = w->records+i;
+        const char *cls = SpRead(r,"classname"), *key = SpRead(r,"targetname");
+        const char *brush = SpRead(r,"model");
+        if (!cls || strcmp(cls,"script_vehicle_collmap") || !key || strcasecmp(key,model) ||
+            !brush || *brush != '*') continue;
+        char *end;
+        unsigned long num = strtoul(brush+1,&end,10);
+        if (!num || num > 65535 || *end) continue;
+        v->hull = (unsigned)num;
+        break;
+    }
     return 1;
 }
 
@@ -55,7 +70,6 @@ static void Wreck(Fleet *f, Vehicle *v, SpBody *b)
 {
     SpWorld *w = f->world;
     SpHost *h = w->host;
-    const char *model = SpRead(w->records+v->id.slot,"model");
     v->wreck = 1;
     v->speed = 0;
     v->running = 0;
@@ -64,20 +78,6 @@ static void Wreck(Fleet *f, Vehicle *v, SpBody *b)
     b->damageable = -1;
     b->move.duration = b->turn.duration = 0;
     h->entities[v->id.slot].visible = 1;
-    /* Keep the display model on the vehicle. Only the collision adapter
-       consumes the optional hull, so the renderer still sees the model. */
-    for (unsigned i = 1; model && i < h->count; ++i) {
-        const SpRecord *r = w->records+i;
-        const char *cls = SpRead(r,"classname"), *key = SpRead(r,"targetname");
-        const char *brush = SpRead(r,"model");
-        if (!cls || strcmp(cls,"script_vehicle_collmap") || !key || strcasecmp(key,model) ||
-            !brush || *brush != '*') continue;
-        char *end;
-        unsigned long num = strtoul(brush+1,&end,10);
-        if (!num || num > 65535 || *end) continue;
-        v->hull = (unsigned)num;
-        break;
-    }
     for (unsigned i = 0; i < f->riderCount; ++i) {
         Rider *r = f->riders[f->riderSlots[i]];
         if (r->parent.generation != v->id.generation || !SpResolve(h,r->id)) continue;

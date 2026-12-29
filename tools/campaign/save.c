@@ -90,7 +90,7 @@ const char *SpMessage(SpResult r)
 #define TEMP "pending.sp"
 #define BACKUP "backup.sp"
 enum {
-    VERSION = 26, MAP = 12, CONTENT = MAP + SP_MAP_BYTES,
+    VERSION = 29, MAP = 12, CONTENT = MAP + SP_MAP_BYTES,
     LENGTHS = CONTENT + SP_CONTENT_BYTES, HEADER = LENGTHS + 12
 };
 static const unsigned char magic[8] = {'S','P','L','O','C','A','L',0};

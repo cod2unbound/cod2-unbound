@@ -22,7 +22,7 @@ typedef struct {
 typedef struct {
     SpId id, node, waitNode, junction, detour;
     float speed, cruise, override, rate, waitSpeed, look, distance;
-    int running, blocked, grounded;
+    int running, blocked, grounded, parkedBelowNode;
     unsigned hull, wheels, burnTick, joltTick;
     float impulse[3];
     int wreck, tracked, burning, fullHealth, compass, silent;
@@ -52,6 +52,7 @@ typedef struct {
     unsigned tagCount, riderCount, *riderSlots;
     Rider **riders;
     SpWorld *world;
+    int (*contacts)(SpWorld *, SpId, unsigned, const float *, const float *);
     SpLineTrace line;
     Waypoint **points;
     Vehicle **bySlot;
@@ -62,6 +63,7 @@ typedef struct {
 } Fleet;
 
 int DeferVehicleEvents(Fleet *, unsigned);
+float VehicleScriptSpeed(const Vehicle *);
 int Drive(Fleet *, Vehicle *);
 int DamageStep(Fleet *, Vehicle *);
 int VehicleHealth(Fleet *, Vehicle *);

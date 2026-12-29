@@ -21,6 +21,11 @@ typedef struct {
     unsigned planTick, progressTick, duckUntil;
     int duck, recover;
     float planned[3], progress[3];
+    float prompt[3], retreat[3];
+    unsigned retreatUntil, detourTick, detours;
+    SpId useTarget;
+    unsigned viaCount, viaIndex;
+    struct { unsigned slot, buttons; const float *point; } via[64];
     float distance, closest;
     const char *reason;
 } Walker;
@@ -108,6 +113,10 @@ static const float *Target(Walker *w, const SpObjective *o)
     const float *p = h->entities[0].pose.origin;
     SpEntity *e = SpResolve(h,o->entity);
     const float *best = e ? e->pose.origin : o->positioned && !o->entity.generation ? o->location : NULL;
+    /* The lead tank is updated every tick. The original waypoint stays
+       on the compass after the formation has left it. */
+    if (SpResolve(h,w->m->world->vehicle) && strstr(o->text,"FOLLOW_TANK") &&
+        (o->markers & 1)) return o->points[0];
     for (int i = 0; i < 32; ++i)
         if ((o->markers & (1u<<i)) && (!best || NavDistance2(p,best) > NavDistance2(p,o->points[i])))
             best = o->points[i];
@@ -227,12 +236,34 @@ static void Steer(Walker *w, const float *dest)
         in->right = turn < -5 ? 127 : turn > 5 ? -127 : 0;
     }
     in->yaw = angle;
-    if (d < 80) in->use = h->state.tick%10 == 0;
+    if (d < 80 && !vehicle && !SpResolve(h,h->entities[0].parent))
+        in->use = h->state.tick%10 == 0;
     if (hypotf(dest[0]-p[0],dest[1]-p[1]) < 22 && fabsf(dest[2]-p[2]) < 80) {
         w->reason = "at-marker";
         return;
     }
     in->forward = vehicle && fabsf(remainderf(angle-vehicle->pose.angles[1],360)) > 40 ? 0 : 127;
+    if (vehicle) {
+        /* Back clear of the obstacle before turning the long hull. Try
+           the other side on the next failed approach. */
+        if (!w->detourTick && w->stuck >= 14) {
+            w->detourTick = tick;
+            ++w->detours;
+        }
+        if (w->detourTick) {
+            unsigned age = tick-w->detourTick;
+            if (age < 22) {
+                in->forward = -127;
+                in->right = 0;
+            } else if (age < 22+24) {
+                in->forward = 0;
+                in->right = (w->detours&1) ? 127 : -127;
+            } else if (age < 22+24+42) {
+                in->forward = 127;
+                in->right = 0;
+            } else w->detourTick = 0;
+        }
+    }
     if (w->stuck >= 12 && !vehicle) {
         w->reason = "obstructed";
         in->right = (tick/16)%2 ? 90 : -90;
@@ -276,6 +307,100 @@ static const float *Defend(Walker *w, const float *dest)
     return w->post >= 0 ? w->g->nodes[w->post].pos : dest;
 }
 
+/* Look for a live planting prompt near the objective. Its brush can
+   be offset from the compass and from the model's rotation pivot. */
+static const float *ApproachUse(Walker *w, const float *dest)
+{
+    extern clipMap_t cm;
+    extern void AnglesToAxis(const float *, vec3_t *);
+    SpWorld *world = w->m->world;
+    SpHost *h = world->host;
+    const float *p = h->entities[0].pose.origin;
+    if (h->state.tick < w->retreatUntil) return w->retreat;
+    w->useTarget = (SpId){0};
+    if (SpResolve(h,h->entities[0].parent) || NavDistance2(p,dest) > 512*512) return dest;
+    float best = 384*384;
+    for (unsigned i = 1; i < h->count; ++i) {
+        SpBody *b = world->bodies+i;
+        if (b->trigger != SP_USE || b->dead || b->fired || !SpResolve(h,b->id) ||
+            !b->brush || b->brush >= (unsigned)cm.numSubModels) continue;
+        const char *hint = SpRead(world->records+i,"hintstring");
+        if (!hint || !strstr(hint,"PLANTEXPLOSIVES")) continue;
+        SpPose *pose = &h->entities[i].pose;
+        cmodel_t *m = cm.cmodels+b->brush;
+        vec3_t axis[3], center;
+        AnglesToAxis(pose->angles,axis);
+        for (int j = 0; j < 3; ++j) {
+            center[j] = pose->origin[j];
+            for (int k = 0; k < 3; ++k)
+                center[j] += axis[k][j]*(m->mins[k]+m->maxs[k])*.5f;
+        }
+        float d = NavDistance2(p,center);
+        if (d >= best || NavDistance2(center,dest) > 384*384) continue;
+        best = d;
+        w->useTarget = b->id;
+        memcpy(w->prompt,center,sizeof(center));
+    }
+    return w->useTarget.generation ? w->prompt : dest;
+}
+
+static void Plant(Walker *w)
+{
+    SpWorld *world = w->m->world;
+    SpHost *h = world->host;
+    SpBody *b = SpBodyFor(world,w->useTarget);
+    const float *p = h->entities[0].pose.origin;
+    if (!b || h->state.tick < w->retreatUntil) return;
+    SpInput *in = &w->player.input;
+    in->use = 0;
+    if (!b->inside) {
+        if (Near(p,w->prompt,28)) in->forward = 127;
+        return;
+    }
+    in->forward = in->right = 0;
+    in->use = !world->using;
+}
+
+static void Withdraw(Walker *w)
+{
+    SpHost *h = w->m->world->host;
+    const float *p = h->entities[0].pose.origin;
+    float dx = p[0]-w->prompt[0], dy = p[1]-w->prompt[1];
+    float d = fmaxf(hypotf(dx,dy),1);
+    w->retreat[0] = p[0]+216*dx/d;
+    w->retreat[1] = p[1]+216*dy/d;
+    w->retreat[2] = p[2];
+    w->retreatUntil = h->state.tick+140;
+    w->useTarget = (SpId){0};
+}
+
+/* Optional approach through named map slots. The target must belong to
+   the audited graph. Only controls cross the boundary into the world. */
+static int ApproachNodes(Walker *w)
+{
+    SpHost *h = w->m->world->host;
+    const float *p = h->entities[0].pose.origin;
+    while (w->viaIndex < w->viaCount) {
+        const float *q = w->via[w->viaIndex].point;
+        if (Near(p,q,14)) {
+            printf("walk-via %u %u\n",h->state.tick,w->via[w->viaIndex].slot);
+            ++w->viaIndex;
+            continue;
+        }
+        SpInput *in = &w->player.input;
+        if (!w->via[w->viaIndex].buttons && !Near(p,q,64)) {
+            Steer(w,q);
+            return 1;
+        }
+        in->yaw = atan2f(q[1]-p[1],q[0]-p[0])*(180/M_PI);
+        in->buttons = w->via[w->viaIndex].buttons;
+        in->forward = 127;
+        w->reason = w->stuck >= 12 ? "obstructed" : "via-node";
+        return 1;
+    }
+    return 0;
+}
+
 static int Move(SpHost *h)
 {
     Walker *w = h->context;
@@ -302,7 +427,10 @@ static int Move(SpHost *h)
     else if (*ui->menu) w->reason = "menu";
     else if (dest) {
         w->closest = fminf(w->closest,sqrtf(NavDistance2(h->entities[0].pose.origin,dest)));
-        Steer(w,Defend(w,dest));
+        if (!ApproachNodes(w)) {
+            Steer(w,ApproachUse(w,Defend(w,dest)));
+            if (w->useTarget.generation) Plant(w);
+        }
         if (w->post >= 0 && !strcmp(w->reason,"at-marker")) w->reason = "at-cover";
     }
     else w->reason = index < 0 ? "no-objective" : "no-marker";
@@ -317,6 +445,7 @@ static int Move(SpHost *h)
         SpBody *b = SpBodyFor(m->world,h->queue[i].source);
         if (b && b->trigger && b->trigger != SP_DAMAGE) {
             ++w->triggers;
+            if (b->id.generation == w->useTarget.generation) Withdraw(w);
             const char *name = SpRead(m->world->records+b->id.slot,"targetname");
             printf("walk-trigger %u %u %s\n",h->state.tick,b->id.slot,name ? name : "-");
         }
@@ -333,14 +462,33 @@ int CallsWalk(const void *map, size_t length, const char *script)
     unsigned ticks;
     int recover = 0;
     char line[64];
-    if (!fgets(line,sizeof(line),stdin) || sscanf(line,"walk %u %d",&ticks,&recover) < 1 ||
-        !ticks || ticks > 72000 || !CallsLoadMantles() || !LoadThrows() || !SpCampaignActors(map,length,NavCollision)) return 2;
+    unsigned count = 0, slots[64], stances[64];
+    if (!fgets(line,sizeof(line),stdin) || sscanf(line,"walk %u %d %u",&ticks,&recover,&count) < 1 ||
+        !ticks || ticks > 72000 || count > 64) return 2;
+    for (unsigned i = 0; i < count; ++i)
+        if (!fgets(line,sizeof(line),stdin) || sscanf(line,"via %u %u",slots+i,stances+i) != 2 ||
+            !slots[i] || slots[i] > 65535 || stances[i] > 2) return 2;
+    if (!CallsLoadMantles() || !LoadThrows() || !SpCampaignActors(map,length,NavCollision)) return 2;
+    if (!SpConfigureSave(1,NULL)) return 2;
     SpSetLineTrace(SpLine);
     SpSetMaskedLine(SpLineMask);
     Walker w = {.m=SpMissionStart(script),.first=-1,.post=-1,.avoid=-1,.lastGoal=-1,.node=-1,.goal=-1,.from=-1,.closest=1e9f};
     if (!w.m) return 2;
     w.recover = recover;
     w.g = SpCampaignGraph();
+    w.viaCount = count;
+    for (unsigned j = 0; j < count; ++j) {
+        unsigned i = 0;
+        while (i < w.g->count && w.g->nodes[i].id.slot != slots[j]) ++i;
+        if (i == w.g->count) {
+            fprintf(stderr,"Not a path node: %u\n",slots[j]);
+            SpMissionFinish();
+            return 2;
+        }
+        w.via[j].point = w.g->nodes[i].pos;
+        w.via[j].slot = slots[j];
+        w.via[j].buttons = stances[j] == 1 ? 0x200 : stances[j] == 2 ? 0x100 : 0;
+    }
     SpHost *h = w.m->world->host;
     w.m->contact = SpContactBrush;
     w.m->projectileContact = SpContactProjectile;
@@ -359,7 +507,12 @@ int CallsWalk(const void *map, size_t length, const char *script)
             if (!strcmp(o->state,"done")) { w.reason = "completed"; break; }
             if (!*o->state) { w.reason = "removed"; break; }
         }
-        if (SpMissionOutcome() || w.m->display.transition) { w.reason = "outcome"; break; }
+        if (SpMissionOutcome()) {
+            w.reason = SpMissionOutcome() > 0 ? "mission-success" : "mission-failed";
+            printf("walk-destination %s\n",SpMissionDestination());
+            break;
+        }
+        if (w.m->display.transition) { w.reason = "transition"; break; }
         if (h->state.paused) { w.reason = "paused"; break; }
         if (w.m->world->bodies[0].dead) { w.reason = "dead"; break; }
     }

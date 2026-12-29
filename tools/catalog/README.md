@@ -1,6 +1,6 @@
 # Config Studio catalog
 
-The committed resource describes **source revision `3d488ee0`** (0.5.2), including the CoD2x 1.4.6.8 client dvars, the CoD2x packet and snapshot defaults,
+The committed resource describes **source revision `cbdae3ed`**, including the CoD2x 1.4.6.8 client dvars, the CoD2x packet and snapshot defaults,
 the restored renderer mode/refresh registration sites and startup privacy freeze for local match summaries. This tool uses Python's standard library
 and Clang's preprocessor. It reads source; it neither builds nor runs the game,
 and consumes no game data, player profiles, reference binary or private tools.
@@ -8,7 +8,7 @@ and consumes no game data, player profiles, reference binary or private tools.
 ```sh
 python3 -m unittest discover -s tools/catalog -v
 python3 tools/catalog/catalog.py generate \
-  --source-root /path/to/source-export --source-revision 3d488ee0f470967906c98fe5b11d9f692dccda15 \
+  --source-root /path/to/source-export --source-revision cbdae3ed16528c04e6297f64f74cc4cbb11c49ee \
   --output launcher/Resources/ConfigCatalog.json
 python3 tools/catalog/catalog.py check \
   --source-root /path/to/source-export --catalog launcher/Resources/ConfigCatalog.json --mode stock

@@ -63,8 +63,11 @@ qboolean FS_WriteConfigAtomically(const char *filename, void (*writeConfig)(file
     I_strncpyz(entry->name, filename, sizeof(entry->name));
     writeConfig(handle);
 #if !(defined(COD2_CODX) && COD2_CODX)
-    if (!strcmp(path, limitsPath))
+    if (!strcmp(path, limitsPath)) {
+        extern void Dvar_WriteDeferred(FILE *);
         Profile_WriteLimits(&savedLimits, stream);
+        Dvar_WriteDeferred(stream);
+    }
 #endif
     int failed = ferror(stream);
     if (FS_FileClose(stream))

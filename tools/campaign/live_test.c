@@ -78,6 +78,13 @@ int main(void)
     assert(!SpShockView(&mission->display,10,reset) && !reset[0]);
     assert(SpShockSensitivity(&mission->display) == .5f);
     float start[3], end[3];
+    unsigned cursor = 0;
+    assert(SpEffectCount() == 2);
+    assert(!strcmp(SpNextEffect(&cursor,start,end),"fx/test.efx"));
+    assert(start[0] == 3 && start[2] == 5 && end[2] == 1);
+    assert(!strcmp(SpNextEffect(&cursor,start,end),"fx/test.efx"));
+    assert(start[0] == 8 && start[2] == 10 && end[1] == -1 && !end[2]);
+    assert(!SpNextEffect(&cursor,start,end) && cursor == 2);
     assert(mission->display.tracerCount == 2);
     assert(mission->display.tracers[1].from[0] == 12 && mission->display.tracers[1].to[0] == 500);
     const SpTracer *tr = mission->display.tracers;
@@ -123,8 +130,10 @@ int main(void)
     assert(!mission->display.shock && SpShockSensitivity(&mission->display) == 1);
     assert(!mission->display.sunOverride && !mission->display.sunColor[2]);
     assert(mission->stop && !strcmp(mission->stop, "function reached"));
-    assert(flying[0].index == 1 && flying[0].until == 66 && flying[0].origin[2] == 80);
-    assert(flying[0].velocity[0] > 0 && flying[0].velocity[2] > 0);
+    assert(flying[0].index == 1 && flying[0].until == 86 && flying[0].origin[2] == 56);
+    assert(flying[0].velocity[0] == -60 && !flying[0].velocity[1] && flying[0].velocity[2] == 40);
+    assert(flying[1].index == 1 && flying[1].until == 66 && flying[1].origin[2] == 80);
+    assert(flying[1].velocity[0] > 0 && flying[1].velocity[2] > 0);
     assert(h->entities[0].pose.origin[0] == 60);
     assert(mission->world->blockedButtons == (SP_BLOCK_STAND|SP_CAMERA_CUT|0x240));
     assert(!*mission->display.music && mission->display.musicSerial == 2 && mission->display.musicFadeMs == 750);
