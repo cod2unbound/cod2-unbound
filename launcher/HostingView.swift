@@ -351,10 +351,10 @@ private struct HostingForm: View {
 
     @ViewBuilder private func problem(_ current: HostedServer) -> some View {
         switch hosting.phase(current.id) {
-        case .failed(let message): Banner(.error, title: "The server couldn’t start", message: message)
+        case .failed(let message): Banner(.error, title: "The server couldn’t start", message: "\(message) (\(UsageError.hosting.code))")
         case .portBusy(let next):
             Banner(.error, title: "The server couldn’t start: port \(String(current.port)) is already in use.",
-                   message: "Another server or a running game is using it. The next free port is \(String(next)).") {
+                   message: "Another server or a running game is using it. The next free port is \(String(next)). (\(UsageError.hosting.code))") {
                 Button("Use \(String(next)) and Start") { if let saved = hosting.saveDraft() ?? hosting.selected { main.pressed(saved.id); hosting.start(saved, port: next) } }
                     .prominentAction().controlSize(.large)
             }

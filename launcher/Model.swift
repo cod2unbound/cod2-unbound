@@ -260,6 +260,8 @@ struct MediaEntry: Identifiable {
     var steamWork = SteamWork()
     var steamTool = DepotTool.pinned
     var steamTimings = SteamTimings()
+    /// Only the category, for the current session’s report.
+    var lastProblem: UsageError?
     /// A join link that arrived during setup: Connect to Address opens with it when setup ends.
     var pendingJoinAddress: String?
     /// The player chose Quit Launcher Only or Quit Both, so quitting no longer asks.

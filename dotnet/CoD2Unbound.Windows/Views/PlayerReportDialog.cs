@@ -27,13 +27,15 @@ internal sealed class PlayerReportDialog : ContentDialog
     private PlayerReport? shown;
     private Uri? issue;
 
-    internal PlayerReportDialog(PlayerReport draft, IReadOnlyDictionary<ReportFact, string> facts, PlayerReportSender sender)
+    internal PlayerReportDialog(PlayerReport draft, IReadOnlyDictionary<ReportFact, string> facts, PlayerReportSender sender, string? lastProblem = null)
     {
         DefaultStyleKey = typeof(ContentDialog);
         DefaultButton = ContentDialogButton.Primary;
         this.WithWidth("ProblemReportSheetWidth");
         (this.sender, Typed) = (sender, draft);
 
+        if (lastProblem is not null)
+            form.Children.Add(new TextBlock { Text = lastProblem, IsTextSelectionEnabled = true, TextWrapping = TextWrapping.Wrap });
         AddText(ReportWords.What, 84);
         AddText(ReportWords.Before, 64);
         AddText(ReportWords.Expected, 64);

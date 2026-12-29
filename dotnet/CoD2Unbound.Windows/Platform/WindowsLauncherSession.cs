@@ -272,7 +272,13 @@ internal sealed partial class WindowsLauncherSession
     }
 
     internal void Opened(UsagePage page) => Record(UsageEvent.Page(page));
-    internal void ShowError(UsageProblem kind) => Record(UsageEvent.Problem(kind));
+    internal string? LastProblem { get; private set; }
+
+    internal void ShowError(UsageProblem kind)
+    {
+        LastProblem = UsageEvent.ProblemLine(kind);
+        Record(UsageEvent.Problem(kind));
+    }
 
     internal async Task SetUsageAsync(bool enabled, UsageSource source)
     {

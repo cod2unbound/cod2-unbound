@@ -393,6 +393,7 @@ struct ProblemReportInput: Sendable {
     var renderScale: Int
     var menusInstalled: Bool
     var keyStored: Bool
+    var lastProblem: String? = nil
 }
 
 enum ProblemReportFailure: Error, Equatable, Sendable {
@@ -527,6 +528,7 @@ enum ProblemReportBuilder {
     /// `facts.txt`: what Copy Version Info copies, then the graphics and the game files as they are now.
     static func facts(_ input: ProblemReportInput) -> String {
         var lines = input.details.lines
+        if let problem = input.lastProblem { lines.append(problem) }
         lines += ["Renderer: \(input.renderer) · Render scale: \(input.renderScale)%", "CoD2x menus and icons installed: \(input.menusInstalled ? "yes" : "no")",
                   "CD key stored: \(input.keyStored ? "yes" : "no")", ""]
         let main = URL(fileURLWithPath: input.dataPath).appendingPathComponent("main")

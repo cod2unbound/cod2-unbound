@@ -18,6 +18,14 @@ internal static partial class Program
 
     private static void UsageCases()
     {
+        Check("problem numbers are unique and agree across launchers", () =>
+        {
+            var problems = Enum.GetValues<UsageProblem>();
+            Equal(problems.Length, problems.Select(UsageEvent.ProblemCode).Distinct().Count());
+            Equal("E101", UsageEvent.ProblemCode(UsageProblem.GameStart));
+            Equal("Last error this session · E206 · a hosted server could not run", UsageEvent.ProblemLine(UsageProblem.Hosting));
+            Equal("E404", UsageEvent.ProblemCode(UsageProblem.SaveSetup));
+        });
         Usage("nothing recorded or written before an answer", async () =>
         {
             var f = new UsageFixture();

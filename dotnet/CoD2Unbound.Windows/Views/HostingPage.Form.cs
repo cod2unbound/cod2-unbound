@@ -178,7 +178,8 @@ public sealed partial class HostingPage
                 {
                     IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Error,
                     Title = state.Phase == HostedPhase.PortBusy ? $"The server couldn’t start: port {server.Port} is already in use." : "The server couldn’t start",
-                    Message = retryPort is null ? state.Problem : $"Another server or a running game is using it. The next free port is {state.NextPort}.",
+                    Message = (retryPort is null ? state.Problem : $"Another server or a running game is using it. The next free port is {state.NextPort}.") +
+                        $" ({UsageEvent.ProblemCode(UsageProblem.Hosting)})",
                     ActionButton = retryPort
                 });
             Content.Children.Add(validation);
