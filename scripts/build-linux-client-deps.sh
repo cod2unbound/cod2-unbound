@@ -114,6 +114,8 @@ cp -R Vulkan-Headers-vulkan-sdk-1.4.363.0/include/{vulkan,vk_video} \
 cp -L vkd3d-build/.libs/libvkd3d-shader.so.1 "$prefix/lib/"
 ln -s libvkd3d-shader.so.1 "$prefix/lib/libvkd3d-shader.so"
 cp vkd3d-2.1/include/{vkd3d_shader.h,vkd3d_types.h} "$prefix/include/"
+# Keep the exact, verified shader library source with the SDK for redistribution.
+cp vkd3d-2.1.tar.xz "$prefix/licenses/"
 cp SDL3-3.4.10/LICENSE.txt "$prefix/licenses/SDL3-LICENSE.txt"
 cp sdl2-compat-2.32.72/LICENSE.txt "$prefix/licenses/sdl2-compat-LICENSE.txt"
 for name in COPYING LICENSE AUTHORS; do
@@ -192,5 +194,5 @@ C
 ./probe
 cd "$prefix"
 sha256sum lib/libSDL3.so.0 lib/libSDL2-2.0.so.0 lib/libvkd3d-shader.so.1 \
-    lib/libdxvk_d3d9.so.0 licenses/*.txt | tee installed.sha256
+    lib/libdxvk_d3d9.so.0 licenses/*.txt licenses/vkd3d-2.1.tar.xz | tee installed.sha256
 echo "Linux client dependencies ready in $prefix (DXVK Native $dxvk)"

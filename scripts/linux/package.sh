@@ -40,6 +40,8 @@ install -m 644 ./*.dll ./*.json ./*.so "$app/"
 mkdir "$app/Assets" "$app/notices"
 install -m 644 Assets/*.svg Assets/*.png Assets/*.ttf Assets/*.txt "$app/Assets/"
 install -m 644 notices/*.txt "$app/notices/"
+install -m 644 "$sdk/licenses/vkd3d-2.1.tar.xz" "$root/scripts/build-linux-client-deps.sh" "$app/notices/"
+(cd "$app/notices" && echo "7510146aff2adfb4ae07ab890701a607e5ff7c66e57100cfc9f630ec92eeda6a  vkd3d-2.1.tar.xz" | sha256sum --strict -c -)
 for lib in libSDL2-2.0.so.0 libSDL3.so.0 libdxvk_d3d9.so.0 libvkd3d-shader.so.1; do
     install -m 644 "$sdk/lib/$lib" "$app/lib/$lib"
 done

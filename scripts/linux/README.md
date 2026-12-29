@@ -188,8 +188,13 @@ sharing it.
 
 ## Notices
 
-See LICENSE and `lib/cod2-unbound/notices` for component notices. The MIT
-license covers the project's original contributions. Upstream opencod2
+See LICENSE and `lib/cod2-unbound/notices` for component notices. This
+software is based in part on the work of the Independent JPEG Group.
+The notices folder includes the source for the separate vkd3d shader
+library and its build script. For the AppImage runtime and its libraries,
+run the image with `--appimage-help` to see the license and source links.
+
+The MIT license covers the project's original contributions. Upstream opencod2
 has no declared license. Call of Duty is a trademark of Activision. This
 independent project is unaffiliated with Activision, Infinity Ward or Aspyr.
 Retail game files are not included.
