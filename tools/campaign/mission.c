@@ -190,6 +190,8 @@ static void PushField(unsigned field, const char *s)
         Scr_AddString(s);
 }
 
+#include "save_mission.inc"
+
 static void InitLevel(void)
 {
     unsigned *objects = Allocate(host.count * sizeof(unsigned));
@@ -218,7 +220,7 @@ static void InitLevel(void)
     }
     Scr_AddEntityNum(0, 0);
     Scr_SetStructField(scrVarPub.levelId, SL_GetCanonicalString("player"));
-    Scr_AddInt(1);
+    Scr_AddInt(RegisterSkill());
     Scr_SetStructField(scrVarPub.levelId, SL_GetCanonicalString("gameskill"));
 }
 
@@ -593,7 +595,7 @@ BuiltinFunction MissionFunction(const char *name)
         {"precacherumble", Rumble},
         {"ambientplay", Ambient},
         {"setculldist", Cull},
-        {"getdifficulty", Difficulty},
+        {"getdifficulty", Difficulty}, {"savegame", RequestCheckpoint},
         {"assert", AssertTrue},
         {"assertex", AssertTrue},
         {"randomint", RandomInt},
