@@ -257,8 +257,9 @@ or `seta` as copied from a shortcut or the console, are kept as typed, reject co
 and the complete startup is limited to the engine's 31 commands/3900 bytes;
 startup paths/credentials and upcoming renderer options are reserved. Native
 Spaces sets `SDL_VIDEO_MAC_FULLSCREEN_SPACES=1`. Anisotropic filtering maps to
-`r_anisotropy`. The current release uses Classic OpenGL. Renderer choices, render
-scale, MetalFX and HDR are not shown until they are available.
+`r_anisotropy`. On Metal, a render scale below Full adjusts texture detail and offers
+Sharper scaling (MetalFX) before the HUD. HDR uses the display’s available range.
+Both switches start off. OpenGL keeps the choices for the next Metal launch.
 
 <!-- MARK: - ship-configs -->
 Deleting a loadout (Loadout › Delete Loadout…, More Actions or the row's context menu) asks
