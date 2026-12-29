@@ -1034,6 +1034,9 @@ test('startup checks thread isolation and WebGL before fetching the engine or co
   const code = shell.slice(shell.indexOf('    function checkGraphics('),shell.indexOf('      const source = URL.createObjectURL('));
   const globals = {
     crypto, GameLaunch:launch, keepRecord() {}, currentBuild:async()=>true, engineRecord:'js.wasm',
+    matchMedia:query => ({matches:query === '(pointer: coarse)'}), sessionStorage,
+    canvas:{}, Module:{}, inputEvents:new AbortController(), gameCommand() {}, acceptsGameInput() {},
+    TouchControls:{install({scope}) { return scope; }},
     verifiedFile:async name=>requests.push(name),
     crossOriginIsolated:false,
     document:{
@@ -1064,10 +1067,13 @@ test('startup checks thread isolation and WebGL before fetching the engine or co
   sessionStorage.getItem = read;
   const first = await boot();
   assert.equal(first.address,'192.0.2.2:28960');
+  assert.equal(globals.touchCapture,undefined);
+  sessionStorage.setItem(first.scope + 'touch','1');
   assert.match(location.hash, /^#launch=/);
   // A quota failure while loading the archives leads to a page reload.
   globals.GameLaunch = page();
   const next = await boot();
+  assert.equal(globals.touchCapture,first.scope);
   assert.deepEqual([...next.args],['+connect','192.0.2.2:28960']);
   next.commit();
   assert.equal(released,3);
