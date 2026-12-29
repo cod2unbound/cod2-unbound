@@ -1083,21 +1083,18 @@ static void MagicGrenade(scr_entref_t ref)
 {
     Entity(ref.classnum,ref.entnum);
     const char *gun = Read(ref.entnum,"grenadeweapon");
-    const char *count = Read(ref.entnum,"grenadeammo");
-    int ammo = count ? atoi(count) : 0;
     int index = gun ? SpWeaponIndex(&mission.live.inventory,gun) : 0;
     vec3_t from,to;
     Scr_GetVector(0,from);
     Scr_GetVector(1,to);
     float fuse = Scr_GetNumParam() > 2 ? Scr_GetFloat(2) : 0;
-    if (!mission.live.throwTo || !index || ammo <= 0 || !(fuse >= 0 && fuse < 3600))
+    /* Trainyard repeatedly credits the first surviving soldier for
+       throws from map points. Only his own animation spends ammo. */
+    if (!mission.live.throwTo || !index || !(fuse >= 0 && fuse < 3600))
         Stop("method magicgrenade-unavailable");
     SpProjectile *g = SpFreeProjectile(mission.live.projectiles);
     if (!g || !mission.live.throwTo(index,from,to,fuse)) Stop("method magicgrenade-capacity");
     g->owner = host.entities[ref.entnum].pose.id;
-    char left[16];
-    snprintf(left,sizeof(left),"%d",ammo-1);
-    Write(ref.entnum,"grenadeammo",Copy(left));
 }
 
 static void ClosestEnt(void)
