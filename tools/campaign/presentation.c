@@ -22,7 +22,13 @@ extern scr_entref_t Scr_GetEntityRef(unsigned);
     SP_FIELD(SpPresentation, quakes[n].tick, "u32"), SP_FIELD(SpPresentation, quakes[n].origin, "vec3"), \
     SP_FIELD(SpPresentation, quakes[n].scale, "f32"), SP_FIELD(SpPresentation, quakes[n].ms, "f32"), \
     SP_FIELD(SpPresentation, quakes[n].radius, "f32")
+const SpField spRumbleFields[] = {
+    SP_FIELD(SpRumble, def, "u32"), SP_FIELD(SpRumble, tick, "u32"),
+    SP_FIELD(SpRumble, loop, "bool"), SP_FIELD(SpRumble, source, "slot+generation"),
+    SP_FIELD(SpRumble, origin, "vec3"), {0}
+};
 const SpField spPresentationFields[] = {
+    SP_FIELD(SpPresentation, rumbles, "rumble[]"),
     QUAKE_FIELDS(0), QUAKE_FIELDS(1), QUAKE_FIELDS(2), QUAKE_FIELDS(3),
     SP_FIELD(SpPresentation, blends, "blend[]"),
     SP_FIELD(SpPresentation, music, "string128"), SP_FIELD(SpPresentation, musicSerial, "u32"),
@@ -92,6 +98,7 @@ void MissionPresentation(SpPresentation *data, SpHost *h)
     ui = data;
     host = h;
     CallsObjectivesStart(ui);
+    CallsRumbleStart(ui,host);
     CallsShakeStart(ui,host);
     ui->current = -1;
     ui->skill = 1;
@@ -398,7 +405,7 @@ BuiltinFunction MissionDisplayFunction(const char *name)
 {
     static const struct { const char *name; void (*fn)(void); } table[] = {
         {"newhudelem",NewHud}, {"newclienthudelem",NewHud},
-        {"earthquake",CallsEarthquake}, {"setblur",Blur}, {"objective_add",AddObjective}, {"objective_current",CallsCurrent},
+        {"playrumbleonpos",CallsRumbleAt}, {"earthquake",CallsEarthquake}, {"setblur",Blur}, {"objective_add",AddObjective}, {"objective_current",CallsCurrent},
         {"objective_additionalcurrent",CallsAdditional}, {"objective_additionalposition",CallsMarker},
         {"objective_string_nomessage",String}, {"objective_state",State},
         {"objective_string",String}, {"objective_icon",Icon}, {"objective_delete",RemoveObjective},
@@ -411,6 +418,9 @@ BuiltinFunction MissionDisplayFunction(const char *name)
 }
 BuiltinMethod MissionDisplayMethod(const char *name)
 {
+    if (!strcmp(name,"playrumble")) return (BuiltinMethod)CallsRumble;
+    if (!strcmp(name,"playlooprumble")) return (BuiltinMethod)CallsLoopRumble;
+    if (!strcmp(name,"stoprumble")) return (BuiltinMethod)CallsStopRumble;
     if (!strcmp(name, "setsoundblend")) return (BuiltinMethod)CallsBlend;
     if (!strcmp(name, "setreverb")) return (BuiltinMethod)Reverb;
     if (!strcmp(name, "deactivatereverb")) return (BuiltinMethod)Deactivate;

@@ -60,11 +60,17 @@ int main(void)
     assert(mission->display.current == 2 && obj->additional && !obj[-1].additional);
     assert(obj->markers == 2 && obj->points[1][2] == 6);
     assert(!strcmp(obj->text,"LEFT") && !strcmp(obj->argument,"7") && !mission->display.hintUntil);
+    assert(mission->display.rumbles[0].loop && !mission->display.rumbles[1].def);
     float near[3] = {0}, half[3] = {0}, edge[3] = {0}, late[3] = {0};
-    SpShake(&mission->display,1,(float[]){0,0,0},near);
-    SpShake(&mission->display,1,(float[]){100,0,0},half);
-    SpShake(&mission->display,1,(float[]){200,0,0},edge);
-    SpShake(&mission->display,10,(float[]){0,0,0},late);
+    float looping[3] = {0};
+    SpShake(&mission->display,13,(float[]){0,0,0},looping);
+    assert(looping[0] > 3 && looping[0] < 4);
+    static SpPresentation quakes;
+    memcpy(quakes.quakes,mission->display.quakes,sizeof(quakes.quakes));
+    SpShake(&quakes,1,(float[]){0,0,0},near);
+    SpShake(&quakes,1,(float[]){100,0,0},half);
+    SpShake(&quakes,1,(float[]){200,0,0},edge);
+    SpShake(&quakes,10,(float[]){0,0,0},late);
     assert(near[0] > 3 && near[0] < 3.2f);
     for (int i = 0; i < 3; ++i)
         assert(half[i]*2 == near[i] && !edge[i] && !late[i]);
@@ -83,6 +89,7 @@ int main(void)
     mission->projectileContact = Contact;
     SpHost *h = mission->world->host;
     assert(SpAdvance(h, 6 * SP_TICK_MS, Step, NULL, NULL));
+    assert(!mission->display.rumbles[0].def);
     assert(mission->stop && !strcmp(mission->stop, "function reached"));
     assert(h->entities[0].pose.origin[0] == 60);
     assert(mission->world->blockedButtons == (SP_BLOCK_STAND|SP_CAMERA_CUT|0x240));

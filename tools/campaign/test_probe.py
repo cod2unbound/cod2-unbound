@@ -333,6 +333,7 @@ class ScriptTests(unittest.TestCase):
                 b'classname\0worldspawn\0\0'
                 b'classname\0actor_axis_test\0weapon\0dummy\0targetname\0guard\0\0')
         setup = f'entities {len(blob)}\n'.encode() + blob
+        setup += b'rumble test 100 200 0\n2\n0 1\n1 0\n2\n0 0\n1 0\n'
         setup += b'weapon dummy 2 4 4 4\ngun dummy xmodel/prop_test\nprojectile dummy xmodel/flying_test\n'
         payload = sweep.script_input({'maps/demo.gsc': b"""
             main() {
@@ -349,6 +350,9 @@ class ScriptTests(unittest.TestCase):
                 objective_additionalposition(2,1,(4,5,6));
                 objective_additionalposition(2,0,(0,0,0));
                 objective_string_nomessage(2,&"LEFT",7);
+                e playlooprumble("test");
+                level.player playrumble("test");
+                level.player stoprumble("test");
                 musicplay("test_score");
                 level.player playsoundasmaster("test_voice", "spoken", true);
                 level.player allowleanleft(false);
@@ -400,6 +404,7 @@ class ScriptTests(unittest.TestCase):
                 if (isdefined(refill)) stale_pickup();
                 if (e.angles != (0,5,0)) wrong_rotation();
                 if (gettime() != 300) early();
+                e stoprumble("test");
                 level.player allowprone(true);
                 musicstop(.75);
                 if (!isdefined(level.damaged)) missed_world_damage();

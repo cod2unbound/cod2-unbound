@@ -250,7 +250,7 @@ static void ReadSources(const char *map)
                 Failure("sweep-ticks", 0);
             continue;
         }
-        if (CallsSoundData(line,map) || VehicleDefinition(line)) continue;
+        if (CallsRumbleData(line) || CallsSoundData(line,map) || VehicleDefinition(line)) continue;
         char kind[16], key[128], model[128];
         int group, clip, maximum, initial;
         if (sscanf(line, "weapon %47[a-zA-Z0-9_-] %d %d %d %d", key, &group, &clip, &maximum, &initial) == 5) {

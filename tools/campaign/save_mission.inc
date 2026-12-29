@@ -138,6 +138,13 @@ static int DisplayField(SpBuffer *out, const void *object, const SpField *field)
     } else if (!strcmp(field->type, "objective[]")) {
         for (unsigned i = 0; i < SP_OBJECTIVES; ++i)
             SpFields(out, d->objectives+i, spObjectiveFields, NULL);
+    } else if (!strcmp(field->type, "rumble[]")) {
+        for (int i = 0; i < SP_RUMBLES; ++i)
+            if (d->rumbles[i].def) {
+                SpNumber(out, i);
+                SpFields(out, d->rumbles+i, spRumbleFields, NULL);
+            }
+        SpNumber(out, UINT32_MAX);
     } else if (!strcmp(field->type, "blend[]")) {
         for (int i = 0; i < SP_BLENDS; ++i)
             if (d->blends[i].source.generation) {

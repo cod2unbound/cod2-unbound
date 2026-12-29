@@ -62,6 +62,8 @@ void SpShake(const SpPresentation *ui, unsigned tick, const float *eye, float *a
             rumble = r;
         }
     }
+    float feedback = CallsRumbleLevel(ui,tick,eye);
+    if (feedback > size) size = rumble = feedback;
     if (!size) return;
     double phase = tick*(double)SP_TICK_MS*M_PI/600;
     float amount = fminf(1,size)*rumble;

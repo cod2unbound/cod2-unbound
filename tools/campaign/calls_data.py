@@ -117,3 +117,31 @@ def animation_notes(member, bones, frames):
         result.append(data[pos:end+3])
         pos = end+3
     return bytes([count])+b''.join(result)
+
+
+def rumble_bank(members, read):
+    """Send only definitions used by the campaign script resolver."""
+    rows = []
+    for name in ('damage_light', 'damage_heavy', 'tank_rumble', 'artillery_quake'):
+        key = 'rumble/'+name
+        if key not in members:
+            continue
+        parts = read(members[key], 4096).decode('ascii').split('\\')
+        if parts[0] != 'RUMBLE' or len(parts) % 2 != 1:
+            raise ValueError('bad rumble definition')
+        data = dict(zip(parts[1::2], parts[2::2]))
+        ms = float(data['duration'])*1000
+        distance = float(data['effectiveDistance'])
+        local = int(data['noDistanceFallOff'])
+        rows.append(f'rumble {name} {ms:g} {distance:g} {local}\n')
+        for side in ('low', 'high'):
+            path = data[side+'RumbleFile'].lower()
+            if not re.fullmatch(r'[a-z0-9_]+\.rmb', path):
+                raise ValueError('invalid rumble channel name')
+            fields = read(members['rumble/'+path], 4096).decode('ascii').split()
+            if len(fields) < 2 or fields[0] != 'RUMBLEGRAPHFILE' or len(fields) != 2+2*int(fields[1]):
+                raise ValueError('invalid rumble curve')
+            rows.append(f'{int(fields[1])}\n')
+            for x, y in zip(fields[2::2], fields[3::2]):
+                rows.append(f'{float(x):.9g} {float(y):.9g}\n')
+    return ''.join(rows).encode('ascii')
