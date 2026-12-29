@@ -87,6 +87,7 @@ tools/tests/test_32bit_compile.py
 tools/tests/test_bench_state.py
 tools/tests/test_browser_source_review.py
 tools/tests/test_config_directory_sign.py
+tools/tests/test_export_review.py
 tools/tests/test_verification.py
 tools/tests/test_recording_reader_in_app.py
 tools/tests/test_release_content.py
