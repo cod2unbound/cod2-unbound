@@ -18,6 +18,18 @@ int SpDriveAtNode(const Nav *g, const float *p, const float *q, float r, const N
     return !g->trace(g->context,p,q,NAV_STAND);
 }
 
+/* A second selection while the old weapon is lowering cancels the
+   switch. Keep walking if both carried weapons are empty. */
+int SpDriveSwap(const SpInventory *inv)
+{
+    if (!inv->current || inv->current != inv->selected) return 0;
+    int slot = inv->current == inv->slots[0] ? 1 : 0;
+    int id = inv->slots[slot];
+    if (!id || id == inv->current || !inv->items[id].owned ||
+        (!inv->items[id].clip && !inv->items[id].reserve)) return 0;
+    return slot+1;
+}
+
 int SpDriveArmor(const char *model)
 {
     return model && (!strcasecmp(model,"xmodel/vehicle_panzer_ii") ||
@@ -106,6 +118,10 @@ void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)
         t->lastSeen = now;
         out->pitch = o->aimPitch;
         out->yaw = o->aimYaw;
+        /* Leave space to coast to a stop and stay outside the blast.
+           Only a target already visible through the sight supplies range. */
+        if (!low && o->driving && o->armorRange > 0 && o->armorRange < 1200)
+            strcpy(out->keys,o->armorRange < 480 ? "s" : "");
         if (!low && !o->driving) {
             int crouch = strchr(out->keys,'c') != NULL, prone = strchr(out->keys,'z') != NULL;
             strcpy(out->keys,prone ? "z" : crouch ? "c" : "");

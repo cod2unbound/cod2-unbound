@@ -4,6 +4,7 @@
 /* Silent test only. Route instructions are optional. A timed instruction
    spends ticks on controls, never on changing simulation time. */
 #include "nav.h"
+#include "inventory.h"
 typedef struct {
     float point[3], radius;
     unsigned ticks, node;
@@ -14,6 +15,7 @@ typedef struct {
     float pitch, yaw;
     int warning, plant, use, clip, reserve, reloading, armed;
     int seen, driving;
+    float armorRange;
     float aimPitch, aimYaw;
     char reply;
 } SpObservation;
@@ -29,6 +31,7 @@ typedef struct {
 typedef struct { unsigned began, attempts; } SpDetour;
 void SpDriveTank(SpDetour *, unsigned, unsigned, float, SpControls *);
 int SpDriveAtNode(const Nav *, const float *, const float *, float, const NavLink *);
+int SpDriveSwap(const SpInventory *);
 int SpDriveArmor(const char *);
 float SpDriveRange(const float *, float);
 int SpInFrame(const float *, const float *, const float *, float, float);

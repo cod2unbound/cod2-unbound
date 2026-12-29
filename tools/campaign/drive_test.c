@@ -9,6 +9,16 @@ static int Floor(void *context, const float *from, const float *to, int stance)
 
 int main(void)
 {
+    SpInventory inv = {.selected=1,.current=1,.slots={1,2}};
+    inv.items[1].owned = inv.items[2].owned = 1;
+    CHECK(!SpDriveSwap(&inv));
+    inv.items[2].reserve = 10;
+    CHECK(SpDriveSwap(&inv) == 2);
+    inv.selected = 2;
+    CHECK(!SpDriveSwap(&inv));
+    inv.items[1].clip = 1;
+    inv.current = 2;
+    CHECK(SpDriveSwap(&inv) == 1);
     int blocked = 0;
     Nav graph = {.trace=Floor,.context=&blocked};
     float feet[] = {0,0,0}, mark[] = {1,1,107};
@@ -81,6 +91,18 @@ int main(void)
     c = (SpControls){0,12,"s"};
     SpReact(&t,&o,&c);
     CHECK(!strcmp(c.keys,"shf"));
+    o.armorRange = 880;
+    c = (SpControls){0,12,"wa"};
+    SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"h"));
+    o.armorRange = 380;
+    c = (SpControls){0,12,"w"};
+    SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"shf"));
+    o.seen = 0;
+    c = (SpControls){0,12,"wa"};
+    SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"wa"));
     SpDetour d = {0};
     c = (SpControls){0,-175,""};
     SpDriveTank(&d,10,0,175,&c);

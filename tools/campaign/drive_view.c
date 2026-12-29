@@ -88,6 +88,7 @@ static void Observe(SpMission *m, SpObservation *o)
             SpRayHit hit = {.fraction=1};
             if (SpWeaponTrace(&hit,c->vieworg,q,me,0)) continue;
             best = d;
+            o->armorRange = sqrtf(d);
             o->seen = 1;
             o->aimYaw = Bearing(c->vieworg,q);
             o->aimPitch = atan2f(c->vieworg[2]-q[2],hypotf(q[0]-c->vieworg[0],q[1]-c->vieworg[1]))*(180/M_PI);
@@ -136,9 +137,9 @@ static int Compass(SpMission *m, const float *p, float *to)
             SpEntity *e = SpResolve(h,o->entity);
             q = e && e->visible ? e->pose.origin : NULL;
         }
-        /* Follow the moving compass dot instead of the original rally point. */
-        if (SpResolve(h,m->world->vehicle) && strstr(o->text,"FOLLOW_TANK") && (o->markers & 1))
-            q = o->points[0];
+        /* In a tank, steer toward the live compass dots. The original
+           rally point remains on the HUD after the column moves on. */
+        if (SpResolve(h,m->world->vehicle) && o->markers) q = NULL;
         for (int k = 0; !q && k < 32; ++k)
             if (o->markers & (1u<<k)) q = o->points[k];
         if (!q) continue;
@@ -306,8 +307,10 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
     if (!o.reply && !o.warning && (!o.use || driver.tactics.used) &&
         (o.driving || !o.seen || (!o.clip && !o.reserve)) && !o.reloading && now >= driver.tactics.retreat &&
         now >= driver.tactics.cover && !inv->frozen) Travel(m,p,now,&out);
-    if (o.armed && !o.clip && !o.reserve && !o.reply && !o.use)
-        strcpy(out.keys,inv->selected == inv->slots[0] ? "2" : "1");
+    if (o.armed && !o.clip && !o.reserve && !o.reply && !o.use) {
+        int slot = SpDriveSwap(inv);
+        if (slot) strcpy(out.keys,slot == 2 ? "2" : "1");
+    }
     SpReact(&driver.tactics,&o,&out);
     /* A use prompt may be reached just outside the requested radius.
        Finish the approach before backing up, or the next leg of the
