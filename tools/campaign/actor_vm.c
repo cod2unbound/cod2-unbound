@@ -753,6 +753,13 @@ static void Goal(scr_entref_t ref, int order)
         return;
     }
     int ok = ActorOrder(&vm.squad, a, order, n, order == ACT_POSITION ? v : NULL, id);
+    if (ok && order == ACT_POSITION && MissionAnimating(a->agent.who)) {
+        /* A script can end its idle thread and order the actor to the
+           next mark. Finish this cycle, including notes and its normal
+           end notification, without reserving the actor for another. */
+        SpCastMember *member = MissionLive()->actors[ref.entnum];
+        member->motion.loop = 0;
+    }
     if (getenv("COD2_CAMPAIGN_TRACE"))
         fprintf(stderr,"Order %u %u %d %d %.1f %.1f %.1f\n",Host()->state.tick,ref.entnum,order,n,a->position[0],a->position[1],a->position[2]);
     if (order == ACT_COVER) Scr_AddBool(ok);

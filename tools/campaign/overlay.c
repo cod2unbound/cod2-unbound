@@ -156,14 +156,23 @@ static void DrawElement(const SpHud *e, unsigned tick)
     if (!strcasecmp(e->alignX,"right")) x -= w;
     if (!strcasecmp(e->alignY,"middle") || !strcasecmp(e->alignY,"center")) y -= h*.5f;
     if (!strcasecmp(e->alignY,"bottom")) y -= h;
-    Rect(x,y,w,h,rgba,CL_RegisterMaterial(e->shader,7));
+    /* Loaded materials have lowercase names, but lookup compares bytes.
+       Keep the script spelling in the HUD and canonicalize both layers
+       before registration so each clock frame reuses the same handles. */
+    char name[sizeof(e->shader) + sizeof("needle")];
+    size_t len = 0;
+    for (; len < sizeof(e->shader) && e->shader[len]; ++len) {
+        char ch = e->shader[len];
+        name[len] = ch >= 'A' && ch <= 'Z' ? ch + ('a'-'A') : ch;
+    }
+    name[len] = 0;
+    Rect(x,y,w,h,rgba,CL_RegisterMaterial(name,7));
     if (e->clockPeriod) {
         extern void CG_DrawRotatedPicPhysical(float,float,float,float,float,const float *,MaterialHandle);
         unsigned left = tick < e->clockEnd ? e->clockEnd-tick : 0;
-        char needle[144];
-        snprintf(needle,sizeof(needle),"%sneedle",e->shader);
+        memcpy(name+len,"needle",sizeof("needle"));
         CG_DrawRotatedPicPhysical(x*sx,y*sy,w*sx,h*sy,360.f*(left%e->clockPeriod)/e->clockPeriod,
-                                  rgba,CL_RegisterMaterial(needle,7));
+                                  rgba,CL_RegisterMaterial(name,7));
     }
 }
 

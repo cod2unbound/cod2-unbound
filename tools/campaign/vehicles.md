@@ -127,8 +127,12 @@ attempt. These are control choices for the test window.
 * Default health, wheel hit radius, slowdown, ignition point, burn damage
   and duration, and wreck dimensions when a model has no matching brush.
 * Fallback weapon range, turn and burst timing, hit boxes and direct hit
-  damage when an authored value is missing. Cannon fire uses a direct
-  trace. Shell flight and splash damage need separate evidence.
+  damage when an authored value is missing. In the native client a cannon
+  tracking a soldier traces the offset bearing to the first body or wall.
+  The impact uses the weapon's blast radius and damage falloff. The
+  direct victim is excluded from splash. This is still an instantaneous
+  trace. Flight time, blast exposure and shots at vehicles or fixed
+  coordinates need comparison with original play.
 * A scripted aircraft gun uses the same arc settings through methods
   and fields. In `auto_nonai` an explicit fire request shoots along the
   limited barrel even when it cannot point at the assigned target. The

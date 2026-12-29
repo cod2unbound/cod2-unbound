@@ -83,6 +83,11 @@ def drive_route(lines):
                 x, y, z, radius = map(float, (a, b, c, r))
                 if not 1 <= radius <= 256:
                     raise ValueError
+            elif words[0] == 'compass':
+                _, until = words
+                ticks, radius, keys = int(until), 0, '.'
+                if not 1 <= ticks <= 72000:
+                    raise ValueError
             elif words[0] == 'look':
                 _, length, yaw, pitch, keys = words
                 ticks, x, y = int(length), float(yaw), float(pitch)
@@ -120,7 +125,9 @@ def main():
     parser.add_argument('--skip', action='store_true', help='Exercise skipping a briefing in check mode')
     parser.add_argument('--output', type=Path, required=True, help='Private output directory')
     parser.add_argument('--drive', type=int, metavar='TICKS', help='React to live combat until this tick')
-    parser.add_argument('--sparse', action='store_true', help='Draw only capture frames during a drive')
+    drawing = parser.add_mutually_exclusive_group()
+    drawing.add_argument('--sparse', action='store_true', help='Draw only capture frames during a drive')
+    drawing.add_argument('--headless', action='store_true', help='Drive without a window or screenshots')
     parser.add_argument('--route', type=Path, help='Optional waypoints for --drive')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--record', action='store_true', help='Save the Moscow check as a sequence of game frames')
@@ -136,8 +143,8 @@ def main():
         parser.error('choose either the campaign menu or a direct stage')
     use_menu = args.menu or not (args.check or args.map or args.resume or args.skill is not None or args.vehicle)
     args.map = args.map or 'moscow'
-    if (args.route or args.sparse) and args.drive is None:
-        parser.error('--route and --sparse require --drive')
+    if (args.route or args.sparse or args.headless) and args.drive is None:
+        parser.error('--route, --sparse and --headless require --drive')
     if args.drive is not None and (not args.check or not 1 <= args.drive <= 72000 or args.vehicle
                                    or args.loadout or args.record or args.map.startswith(('movie_', 'slideshow_'))):
         parser.error('--drive requires --check, a gameplay stage and 1 to 72000 ticks')
@@ -209,12 +216,14 @@ def main():
             parser.error('expected a prior campaign run directory under --output')
         env['COD2_CAMPAIGN_RESUME'] = str(prior)
     vehicle_window.configure(env, args)
-    for key in ('COD2_CAMPAIGN_DRIVE', 'COD2_CAMPAIGN_ROUTE', 'COD2_CAMPAIGN_SPARSE'):
+    for key in ('COD2_CAMPAIGN_DRIVE', 'COD2_CAMPAIGN_ROUTE', 'COD2_CAMPAIGN_SPARSE', 'COD2_CAMPAIGN_HEADLESS'):
         env.pop(key, None)
     if args.drive:
         env['COD2_CAMPAIGN_DRIVE'] = str(args.drive)
         if args.sparse:
             env['COD2_CAMPAIGN_SPARSE'] = '1'
+        if args.headless:
+            env.update(COD2_CAMPAIGN_HEADLESS='1', SDL_VIDEODRIVER='dummy')
         if args.route:
             env['COD2_CAMPAIGN_ROUTE'] = route
     if args.training:

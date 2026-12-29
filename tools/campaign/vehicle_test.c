@@ -1,3 +1,4 @@
+#include "probe.h"
 #include "vehicle_internal.h"
 #include "turret.h"
 #undef NDEBUG
@@ -298,6 +299,58 @@ static void HighRoad(void)
     SpEnd(&h);
 }
 
+static const WeaponDef *Shell(int index)
+{
+    static const WeaponDef def = {.iExplosionRadius=120,.iExplosionInnerDamage=60,.iExplosionOuterDamage=30,
+                                  .iProjectileSpeed=9000};
+    return index == 1 ? &def : NULL;
+}
+
+static SpRayHit Wall(SpWorld *world, const float *a, const float *b, SpId ignore)
+{
+    float t = (300-a[0])/(b[0]-a[0]);
+    return (SpRayHit){.fraction=t >= 0 && t < 1 ? t : 1};
+}
+
+static void ShellImpact(void)
+{
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    Fleet f;
+    SpSquad squad;
+    const char map[] =
+        "{\"classname\" \"script_vehicle\" \"model\" \"demo\" \"vehicletype\" \"heavy\"}"
+        "{\"classname\" \"actor_axis_demo\" \"origin\" \"240 0 0\"}";
+    const VehicleDef def = {.kind="tank",.name="heavy",.weapon="cannon"};
+    const GunDef cannon = {.name="cannon",.damage=20,.range=1000};
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,Wall,&def,1));
+    Nav nav = {.world=&w,.trace=Clear};
+    assert(ActorInit(&squad,&nav,8,1,NULL));
+    f.squad = &squad;
+    SpId target = h.entities[2].pose.id;
+    assert(ActorAdd(&squad,target,NAV_AXIS,1));
+    assert(RideInit(&f) && GunsInit(&f,&cannon,1));
+    SpMission live = {.world=&w,.definition=Shell};
+    live.inventory.count = 1;
+    strcpy(live.inventory.items[1].name,"cannon");
+    f.mission = &live;
+    Gun *g = GunAdd(&f,h.entities[1].pose.id);
+    assert(g);
+    g->target = target;
+    float muzzle[] = {50,0,42};
+    /* Aim wide, then just off the shoulder, then at the torso. */
+    assert(GunShot(&f,g,muzzle,(float[3]){240,180,42}));
+    assert(w.bodies[2].health == 100 && g->target.generation == target.generation);
+    assert(GunShot(&f,g,muzzle,(float[3]){240,45,42}));
+    int health = w.bodies[2].health;
+    assert(health < 70 && health > 40);
+    assert(GunShot(&f,g,muzzle,(float[3]){240,0,42}));
+    assert(w.bodies[2].health == health-20);
+    SpEnd(&h);
+}
+
 static void Driver(void)
 {
     SpHost h = {0};
@@ -380,6 +433,7 @@ int main(void)
     SpPose a[32], b[32];
     RaisedMarker();
     HighRoad();
+    ShellImpact();
     Driver();
     Mounts();
     Damage();

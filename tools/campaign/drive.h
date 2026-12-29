@@ -24,7 +24,7 @@ typedef struct {
     char keys[17];
 } SpControls;
 typedef struct {
-    unsigned retreat, cover, lastSeen, lastUse, fire, walk;
+    unsigned retreat, cover, lastSeen, lastUse, fire, walk, advance;
     unsigned sidestep, attempts, rounds;
     int clip;
     float bearing, elevation;
@@ -43,7 +43,8 @@ int SpDriveAtNode(const Nav *, const float *, const float *, float, const NavLin
 int SpDriveSwap(const SpInventory *);
 int SpDriveArmor(const char *);
 float SpDriveRange(const float *, float);
-int SpInFrame(const float *, const float *, const float *, float, float);
+int SpInFrame(const float *, const float *, const float *, float, float, float);
+int SpReposition(SpTactics *, const SpObservation *);
 void SpReact(SpTactics *, const SpObservation *, SpControls *);
 #ifdef CAMPAIGN_WINDOW
 #include "live.h"

@@ -188,6 +188,7 @@ int SpPlayerStep(SpPlayer *p)
         return 0;
     h->state.grounded = grounded;
     p->scene->look = SpLookAtBrush;
+    p->scene->useScore = SpUseScore;
     return SpCheckTriggers(p->scene, p->input.use, SpContactBrush);
 }
 

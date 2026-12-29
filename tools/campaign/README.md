@@ -335,6 +335,12 @@ For Moscow, `--training FILE` can play an existing input prefix. The
 driver takes over one tick after the last row. A verified `--resume`
 is a separate leg and must be reported as such.
 
+`--headless` runs the same client with SDL events and no video device.
+It keeps the 1280×720 camera, model bones, collision, sound timing and
+local input. It skips skins, drawing, visual effects and screenshots.
+Use it to explore routes, then repeat with drawing for picture evidence.
+Like `--sparse`, it requires `--check --drive`. Choose one or the other.
+
 By default the driver follows the compass bearing through the path graph.
 If 64 uninterrupted steps gain less than 128 units, it tries another
 path around the current node. These are estimates for the test driver.
@@ -343,7 +349,8 @@ away after planting. The health overlay and cover warning make it back
 up, duck and stay low. A sighting needs a rendered enemy uniform inside
 the current view, a clear line through the map and static models, enough
 visibility through fog and smoke, and an unobstructed ray to the animated
-body. This approximates a player's view. It samples several heights and
+body. Through a scope it checks only the inner 90% of the lens diameter,
+an estimate to keep the dark rim out of the scan. It samples several heights and
 can miss a moving pose or a soldier partly behind cover. It cannot
 identify unrecognized uniforms. The driver uses neither an enemy's
 remaining health nor the directions of unseen attacks.
@@ -368,6 +375,9 @@ For a known route, give `--route FILE` a private text file. Use up to
   range, three units per step and a turn over 60 degrees.
 * `look TICKS YAW PITCH KEYS` faces a direction and holds controls for
   the given number of input ticks. A negative pitch looks up.
+* `compass UNTIL` follows the compass through the path graph until the
+  specified mission tick (1 to 72000). Combat counts toward this deadline.
+  The next leg starts when the driver is free to move again.
 
 Use `.` for no extra keys, `c` for crouch, `z` for prone and `x` to jump.
 Other controls use the training letters. A timed `look` accepts `f` to
@@ -379,7 +389,8 @@ firing off to the side. It follows updated objective dots and reverses
 around obstacles. For a visible gun or tank it uses estimated braking
 and retreat distances of 1,200 and 480 units to leave room for a blast.
 The recovery timing and steering thresholds are test choices.
-Combat can interrupt a leg. Compass navigation resumes after the last leg.
+Combat pauses a leg and keeps its crouch or prone stance while firing.
+Compass navigation resumes after the last leg.
 The steering distances, aim samples, fire cadence, fog threshold, recovery
 and withdrawal delays are test choices. They do not set game rules.
 
@@ -387,3 +398,5 @@ Use `--sparse` to draw only requested frames while exploring routes.
 Movement, scripts, weapon traces and sound scheduling still run every
 tick. Skipped particle bursts and animation draws make these captures
 unsuitable for visual comparisons. Leave it off for visual checks.
+The renderer can take more than one frame to save a capture. Use the
+tick printed after `Wrote screenshots/...` to locate the saved view.

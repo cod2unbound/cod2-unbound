@@ -13,13 +13,14 @@
 static struct {
     Nav *graph;
     refdef_t camera;
+    float lens;
     SpTactics tactics;
     SpDetour detour;
     SpWalkProgress progress;
     SpLeg legs[256];
-    unsigned count, current, stuck, lastPlan;
+    unsigned count, current, stuck, lastPlan, sample;
     int node, from, goal, avoid;
-    vec3_t previous, planned;
+    vec3_t previous, anchor, planned;
     int walking;
 } driver;
 
@@ -54,7 +55,7 @@ int SpDriveStart(Nav *g)
 void SpDriveCamera(const refdef_t *camera)
 {
     driver.camera = *camera;
-    SpArmsZoom(&driver.camera);
+    driver.lens = SpArmsZoom(&driver.camera);
 }
 
 static float Bearing(const float *a, const float *b)
@@ -78,6 +79,11 @@ static void Observe(SpMission *m, SpObservation *o)
     SpHost *h = w->host;
     SpId me = h->entities[0].pose.id;
     float range = SpDriveRange(m->fog,m->cullDistance);
+    /* A distant wave can consume every magazine without threatening the
+       approach. Engage at about 5% of the picture height for a standing
+       silhouette. Looking through a scope naturally extends this range. */
+    if (!o->warning && c->fov_y > 0)
+        range = fminf(range,32.f/(.05f*tanf(c->fov_y*(M_PI/360))));
     float best = range*range;
     for (unsigned i = 1; i < h->count; ++i) {
         const SpEntity *e = h->entities+i;
@@ -89,7 +95,7 @@ static void Observe(SpMission *m, SpObservation *o)
                 !SpVehicleViewFor(w,e->pose.id,&v) || v.wreck) continue;
             vec3_t q = {e->pose.origin[0],e->pose.origin[1],e->pose.origin[2]+v.suspension[0]+36};
             float d = NavDistance2(c->vieworg,q);
-            if (d >= best || !SpInFrame(c->vieworg,c->viewaxis[0],q,c->fov_x,c->fov_y) ||
+            if (d >= best || !SpInFrame(c->vieworg,c->viewaxis[0],q,c->fov_x,c->fov_y,driver.lens) ||
                 SpLineMask(w,c->vieworg,q,me,0x00801803).fraction < 1 ||
                 SpVisibility(c->vieworg,q) < .2f) continue;
             SpRayHit hit = {.fraction=1};
@@ -112,7 +118,7 @@ static void Observe(SpMission *m, SpObservation *o)
         for (unsigned k = 0; k < sizeof(heights)/sizeof(*heights); ++k) {
             vec3_t q = {p[0],p[1],p[2]+heights[k]};
             float d = NavDistance2(c->vieworg,q);
-            if (d >= best || !SpInFrame(c->vieworg,c->viewaxis[0],q,c->fov_x,c->fov_y)) continue;
+            if (d >= best || !SpInFrame(c->vieworg,c->viewaxis[0],q,c->fov_x,c->fov_y,driver.lens)) continue;
             if (SpLineMask(w,c->vieworg,q,me,0x00801803).fraction < 1 ||
                 SpVisibility(c->vieworg,q) < .2f) continue;
             SpRayHit hit = {.fraction=1};
@@ -241,7 +247,12 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
     if (tank && tank != SpResolve(h,h->entities[0].parent)) tank = NULL;
     while (driver.current < driver.count) {
         SpLeg *leg = driver.legs+driver.current;
-        if (leg->ticks) {
+        /* Radius zero reserves a stretch of ordinary compass navigation.
+           Its deadline is in mission ticks, including time spent fighting. */
+        if (!leg->radius) {
+            if (now < leg->ticks) break;
+            driver.lastPlan = 0;
+        } else if (leg->ticks) {
             out->yaw = leg->point[0];
             out->pitch = leg->point[1];
             strcpy(out->keys,leg->keys);
@@ -253,7 +264,7 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
         }
         int reached = leg->node ? SpDriveAtNode(driver.graph,p,leg->point,leg->radius,NULL)
                                 : Near(p,leg->point,leg->radius);
-        if (!reached) {
+        if (leg->radius && !reached) {
             int coast = !tank && !strcmp(leg->keys,".") && SpDriveCoast(driver.previous,p,leg->point);
             strcpy(out->keys,coast ? "" : "w");
             if (strcmp(leg->keys,".")) strcat(out->keys,leg->keys);
@@ -262,7 +273,7 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
         }
         fprintf(stderr,"Drive leg %u reached at %u\n",++driver.current,now);
     }
-    if (driver.current == driver.count) {
+    if (driver.current == driver.count || !driver.legs[driver.current].radius) {
         vec3_t dest;
         if (!Compass(m,p,dest)) {
             out->yaw += 4;
@@ -313,10 +324,23 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
         o.reloading = inv->reloading;
         o.canTopUp = SpArmsCanTopUp(inv->current);
     }
-    SpDriveFacing(&o,h->state.viewAngles);
+    if (now) SpDriveFacing(&o,h->state.viewAngles);
     SpControls out = {0,o.yaw,""};
-    driver.stuck = driver.walking && NavDistance2(p,driver.previous) < 1 ? driver.stuck+1 : 0;
+    /* Judge horizontal progress across several steps. A jump or a
+       repeated slide back down a ledge can move the camera each tick. */
+    if (!driver.walking || hypotf(p[0]-driver.anchor[0],p[1]-driver.anchor[1]) >= 12) {
+        driver.sample = now;
+        memcpy(driver.anchor,p,sizeof(vec3_t));
+    }
+    driver.stuck = now-driver.sample;
     Observe(m,&o);
+    if (!o.mounted && SpReposition(&driver.tactics,&o)) o.seen = 0;
+    /* Aiming pauses travel. Keep the requested stance while firing
+       instead of standing up in the doorway where we spotted someone. */
+    if (o.seen && driver.current < driver.count) {
+        const char *stance = strpbrk(driver.legs[driver.current].keys,"cz");
+        if (stance) out.keys[0] = *stance;
+    }
     if (!o.reply && (o.driving || !o.warning) && (!o.use || driver.tactics.used) &&
         (o.driving || !o.seen || (!o.clip && !o.reserve)) && !o.reloading &&
         now >= driver.tactics.retreat && (o.driving || now >= driver.tactics.cover) && !inv->frozen) Travel(m,p,now,&out);
@@ -332,7 +356,7 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
         if (!leg->ticks && Near(p,leg->point,160)) ++driver.current;
     }
     driver.walking = strchr(out.keys,'w') != NULL;
-    if (!driver.walking || o.driving || driver.current < driver.count)
+    if (!driver.walking || o.driving || (driver.current < driver.count && driver.legs[driver.current].radius))
         driver.progress.steps = 0;
     float scale = fmaxf(.01f,.1f*SpShockSensitivity(&m->display));
     int dx = (int)lroundf(remainderf(o.yaw-out.yaw,360)/scale);

@@ -28,6 +28,36 @@ int SpContactBrush(const SpBody *b, const SpPose *pose, const float *point)
     return Contact(b,pose,point,(vec3_t){-15,-15,0},(vec3_t){15,15,72});
 }
 
+/* Use the native Player_GetUseList range, view preference and solid
+   trace for trigger_use. Linked brushes move and turn with their parent. */
+float SpUseScore(SpWorld *w, const SpBody *b, const SpPose *pose)
+{
+    extern void AnglesToAxis(const float *,vec3_t *);
+    if (!b->brush || b->brush >= (unsigned)cm.numSubModels) return INFINITY;
+    const cmodel_t *model = cm.cmodels+b->brush;
+    const SpClock *s = &w->host->state;
+    vec3_t axis[3], center, delta;
+    AnglesToAxis(pose->angles,axis);
+    for (int j = 0; j < 3; ++j) {
+        center[j] = pose->origin[j];
+        for (int k = 0; k < 3; ++k)
+            center[j] += axis[k][j]*(model->mins[k]+model->maxs[k])*.5f;
+        delta[j] = center[j]-s->eye[j];
+    }
+    float distance = hypotf(hypotf(delta[0],delta[1]),delta[2]);
+    if (distance > 128) return INFINITY;
+    float height = 0;
+    for (int k = 0; k < 3; ++k)
+        height += fabsf(axis[k][2])*(model->maxs[k]-model->mins[k])*.5f;
+    if (fabsf(delta[2]) > 96+height) return INFINITY;
+    if (SpLineMask(w,s->eye,center,w->host->entities[0].pose.id,0x11).fraction < 1)
+        return INFINITY;
+    AnglesToAxis(s->viewAngles,axis);
+    float dot = 0;
+    for (int k = 0; k < 3; ++k) dot += axis[0][k]*delta[k];
+    return distance-128*(1+(distance > 0 ? dot/distance : 0));
+}
+
 int SpLookAtBrush(const SpBody *b, const SpPose *pose, const SpClock *clock)
 {
     extern void AngleVectors(const float *,float *,float *,float *);
