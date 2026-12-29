@@ -75,9 +75,10 @@ static void Observe(SpMission *m, SpObservation *o)
         if (!e->visible || !a || a->id.generation != e->pose.id.generation ||
             !a->body || !strcasestr(a->body,"character_german")) continue;
         const float *p = e->pose.origin;
-        /* Test several parts of the silhouette, including a crouching
-           or prone soldier. Never infer visibility from the origin. */
-        static const float heights[] = {61,46,36,22,13};
+        /* Test the silhouette, including crouching or prone soldiers.
+           The rendered feet can settle below an elevated path node.
+           Continue down through the visible pose in that case. */
+        static const float heights[] = {61,46,36,22,13,0,-13,-26,-39,-52};
         for (unsigned k = 0; k < sizeof(heights)/sizeof(*heights); ++k) {
             vec3_t q = {p[0],p[1],p[2]+heights[k]};
             float d = NavDistance2(c->vieworg,q);
@@ -258,11 +259,19 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
     driver.stuck = driver.walking && NavDistance2(p,driver.previous) < 1 ? driver.stuck+1 : 0;
     memcpy(driver.previous,p,sizeof(vec3_t));
     Observe(m,&o);
-    if (!o.reply && !o.warning && (!o.use || driver.tactics.used) && (!o.seen || (!o.clip && !o.reserve)) && now >= driver.tactics.retreat &&
+    if (!o.reply && !o.warning && (!o.use || driver.tactics.used) &&
+        (!o.seen || (!o.clip && !o.reserve)) && !o.reloading && now >= driver.tactics.retreat &&
         now >= driver.tactics.cover && !inv->frozen) Travel(m,p,now,&out);
     if (o.armed && !o.clip && !o.reserve && !o.reply && !o.use)
         strcpy(out.keys,inv->selected == inv->slots[0] ? "2" : "1");
     SpReact(&driver.tactics,&o,&out);
+    /* A use prompt may be reached just outside the requested radius.
+       Finish the approach before backing up, or the next leg of the
+       test walks straight back to the lit charge. */
+    if (o.plant && out.keys[0] == 'e' && driver.current < driver.count) {
+        const SpLeg *leg = driver.legs+driver.current;
+        if (!leg->ticks && Near(p,leg->point,160)) ++driver.current;
+    }
     driver.walking = strchr(out.keys,'w') != NULL;
     float scale = fmaxf(.01f,.1f*SpShockSensitivity(&m->display));
     int dx = (int)lroundf(remainderf(o.yaw-out.yaw,360)/scale);
