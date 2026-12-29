@@ -717,6 +717,30 @@ static void EffectOnTag(void)
     memcpy(fx->vectors[0], e->pose.origin, sizeof(vec3_t));
 }
 
+/* The presentation cursor is local to the client. A restored VM keeps
+   its sight history, without playing a second copy of past explosions. */
+unsigned SpEffectCount(void) { return mission.effectCount; }
+
+const char *SpNextEffect(unsigned *cursor, float *origin, float *direction)
+{
+    if (*cursor >= mission.effectCount) return NULL;
+    unsigned capacity = sizeof(mission.effects)/sizeof(mission.effects[0]);
+    if (mission.effectCount-*cursor > capacity) *cursor = mission.effectCount-capacity;
+    const SpEffect *fx = mission.effects + (*cursor)++ % capacity;
+    memcpy(origin,fx->vectors[0],sizeof(vec3_t));
+    memcpy(direction,fx->vectors[1],sizeof(vec3_t));
+    SpEntity *e = SpResolve(&host,fx->owner);
+    vec3_t transform[4];
+    if (e && fx->tag && CallsTag(e,mission.live.actors[fx->owner.slot],
+                                 Read(fx->owner.slot,"model"),fx->tag,transform)) {
+        memcpy(origin,transform[3],sizeof(vec3_t));
+        memcpy(direction,transform[0],sizeof(vec3_t));
+    }
+    float length = sqrtf(direction[0]*direction[0]+direction[1]*direction[1]+direction[2]*direction[2]);
+    for (int i = 0; i < 3; ++i) direction[i] = length ? direction[i]/length : i == 2;
+    return mission.assets[fx->resource-1].name;
+}
+
 static void NormalHealth(scr_entref_t ref)
 {
     SpEntity *e = Entity(ref.classnum, ref.entnum);

@@ -388,6 +388,20 @@ int SpPlaySounds(SpMission *mission, uint16_t *delays, int replay)
         fprintf(stderr,"Reverb %d %s %u ms\n",i+1,*e->room ? e->room : "off",e->fadeMs);
     }
     SpHost *h = mission->world->host;
+    /* The mixer retires a spatial loop when we stop refreshing its
+       entity. Hidden models can still emit sound, including a charge
+       placed in place of its original use hint. */
+    for (unsigned i = 0; !replay && i < h->count; ++i) {
+        const SpPose *pose = &h->entities[i].pose;
+        if (!pose->id.generation) continue;
+        const char *name = SpRead(mission->world->records+i,"loopsound");
+        if (!name || !*name) continue;
+        const snd_alias_t *alias = Com_PickSoundAlias(name);
+        if (!alias || !(alias->flags & 1)) continue;
+        SND_PlaySoundAlias(alias,i,pose->origin,0,SASYS_CGAME);
+        if (getenv("COD2_CAMPAIGN_TRACE") && !(h->state.tick%20))
+            fprintf(stderr,"Loop %s tick %u source %u\n",name,h->state.tick,i);
+    }
     for (int i = 0; i < SP_SOUNDS; ++i) {
         SpSound *sound = mission->display.sounds+i;
         int queued = sound->source.generation && !sound->due;

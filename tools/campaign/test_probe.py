@@ -557,6 +557,9 @@ class ScriptTests(unittest.TestCase):
             main() {
                 e = getent("lift", "targetname");
                 thread check_world_damage();
+                blast = loadfx("fx/test.efx");
+                playfx(blast, (3,4,5));
+                playfx(blast, (8,9,10), (0,-3,0));
                 earthquake(.5, .5, (0,0,0), 200);
                 earthquake(.1, .5, (0,0,0), 200);
                 objective_add(1,"active",&"FIRST");

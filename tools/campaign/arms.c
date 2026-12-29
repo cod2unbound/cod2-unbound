@@ -38,7 +38,7 @@ static struct {
     WeaponDef *definitions[SP_WEAPONS];
     struct XModel *models[SP_WEAPONS];
     Projectile grenades[SP_PROJECTILES], burstsThisTick[SP_PROJECTILES];
-    unsigned pending, effects;
+    unsigned pending, effects, fxCursor;
     int effectEnd;
     FxImpactTable *impacts;
     MaterialHandle hole;
@@ -541,7 +541,8 @@ int SpArmsCheck(int fixture)
 
 static void Effects(refdef_t *camera)
 {
-    if (!arms.pending && !arms.effects && !SpVehicleFxActive()) return;
+    if (!arms.pending && !arms.effects && !SpVehicleFxActive() &&
+        arms.fxCursor == SpEffectCount() && camera->time > arms.effectEnd) return;
     extern FxImpactTable *CG_RegisterImpactEffects(const char *);
     extern EffectTemplate *FX_RegisterEffect(const char *);
     extern float FX_GetEffectLength(EffectTemplate *);
@@ -551,6 +552,19 @@ static void Effects(refdef_t *camera)
     FX_AdjustTime(camera->time);
     CL_FX_AdjustCamera(camera);
     SpVehicleStartFx();
+    vec3_t origin, direction;
+    const char *name;
+    while ((name = SpNextEffect(&arms.fxCursor,origin,direction))) {
+        EffectTemplate *effect = FX_RegisterEffect(name);
+        if (!effect) continue;
+        FX_PlayEffect(effect,origin,direction);
+        float life = FX_GetEffectLength(effect);
+        if (life > 0 && life < 3600000 && camera->time+life > arms.effectEnd)
+            arms.effectEnd = camera->time+(int)ceilf(life);
+        if (getenv("COD2_CAMPAIGN_TRACE"))
+            fprintf(stderr,"Effect %s tick %d at %.1f %.1f %.1f\n",name,camera->time/SP_TICK_MS,
+                    origin[0],origin[1],origin[2]);
+    }
     for (unsigned i = 0; i < arms.pending; ++i) {
         Projectile *g = arms.burstsThisTick+i;
         WeaponDef *def = BG_GetWeaponDef(arms.engine[g->index]);
@@ -582,12 +596,13 @@ static void Effects(refdef_t *camera)
 
 void SpArmsDiscardBursts(void)
 {
+    arms.fxCursor = SpEffectCount();
     arms.pending = 0;
 }
 
 int SpArmsBurstPending(int time)
 {
-    return arms.pending || time <= arms.effectEnd;
+    return arms.pending || arms.fxCursor != SpEffectCount() || time <= arms.effectEnd;
 }
 
 void SpArmsDraw(refdef_t *camera)
