@@ -5,6 +5,7 @@
 #include <ctype.h>
 #include <strings.h>
 
+extern scr_entref_t Scr_GetEntityRef(unsigned);
 extern void Scr_AddStruct(void), Scr_FreeEntityNum(int, int);
 extern void Scr_SetClassMap(int), Scr_AddClassField(int, const char *, unsigned);
 extern void Scr_AllocGameVariable(void), Scr_IncTime(void), Scr_RunCurrentThreads(void);
@@ -32,15 +33,15 @@ typedef struct {
     SpEffect effects[2048];
     unsigned effectCount, messages;
     unsigned variables, resources;
-    float fog[7];
+    SpMission live;
     const char *viewModel, *ambient, *difficulty;
-    float cullDistance;
+
 } Mission;
 const SpField spMissionFields[] = {
     SP_FIELD(Mission, settings, "key,value,saved[]"), SP_FIELD(Mission, assets, "kind,name[]"),
     SP_FIELD(Mission, effects, "resource,tick,origin,forward,up[]"),
     SP_FIELD(Mission, ambient, "string"), SP_FIELD(Mission, difficulty, "string"),
-    SP_FIELD(Mission, cullDistance, "f32"), SP_FIELD(Mission, fog, "f32[7]"), SP_FIELD(Mission, viewModel, "string"), {0}
+    SP_FIELD(Mission, live.cullDistance, "f32"), SP_FIELD(Mission, live.fog, "f32[7]"), SP_FIELD(Mission, viewModel, "string"), {0}
 };
 static SpHost host;
 static Mission mission;
@@ -149,6 +150,7 @@ void MissionInit(const char *map)
     if (!SpBegin(&host, 32768, 1))
         Failure("host", 0);
     records = Allocate(host.capacity * sizeof(*records));
+    MissionWeapons(&mission.live.inventory);
     mission.difficulty = "medium";
     FindSetting("g_gameskill", 1)->value = "1";
     Create();
@@ -224,6 +226,7 @@ void MissionBind(void)
 {
     Scr_AllocGameVariable();
     Scr_SetClassMap(0);
+    MissionPresentation(&mission.live.display, &host);
     for (unsigned i = 0; i < fieldCount; ++i)
         Scr_AddClassField(0, fields[i], i);
 }
@@ -237,6 +240,10 @@ static SpEntity *Entity(unsigned cls, unsigned n)
 
 void Scr_GetObjectField(unsigned cls, int n, int field)
 {
+    if (cls == 1) {
+        MissionHudField(n, field, 0);
+        return;
+    }
     SpEntity *e = Entity(cls, n);
     if (field == 5 || field == 6)
         Scr_AddVector(field == 5 ? e->pose.origin : e->pose.angles);
@@ -253,6 +260,10 @@ void Scr_GetObjectField(unsigned cls, int n, int field)
 
 int Scr_SetObjectField(unsigned cls, int n, int field)
 {
+    if (cls == 1) {
+        MissionHudField(n, field, 1);
+        return 1;
+    }
     SpEntity *e = Entity(cls, n);
     if (field == 5 || field == 6)
         Scr_GetVector(0, field == 5 ? e->pose.origin : e->pose.angles);
@@ -321,7 +332,7 @@ static void Fog(int exponential)
 {
     if (Scr_GetNumParam() != (exponential ? 5 : 6))
         Failure("fog-arguments", Scr_GetNumParam());
-    float *f = mission.fog;
+    float *f = mission.live.fog;
     f[0] = exponential ? 0 : Scr_GetFloat(0);
     f[1] = exponential ? 1 : Scr_GetFloat(1);
     f[2] = exponential ? Scr_GetFloat(0) : 1;
@@ -357,7 +368,7 @@ static void ViewModel(scr_entref_t ref)
 {
     if (ref.entnum || ref.classnum)
         Failure("player", ref.entnum);
-    mission.viewModel = Copy(Scr_GetString(0));
+    mission.live.hands = mission.viewModel = Copy(Scr_GetString(0));
 }
 
 static void GetNodeArray(void) { Lookup(1, 1); }
@@ -366,7 +377,7 @@ static void Turret(void) { Register("turret", Scr_GetString(0)); }
 static void Vehicle(void) { Register("vehicle", Scr_GetString(0)); }
 static void Rumble(void) { Register("rumble", Scr_GetString(0)); }
 static void Ambient(void) { mission.ambient = Copy(Scr_GetString(0)); }
-static void Cull(void) { mission.cullDistance = Scr_GetFloat(0); }
+static void Cull(void) { mission.live.cullDistance = Scr_GetFloat(0); }
 static void Difficulty(void) { Scr_AddString(mission.difficulty); }
 static void AssertTrue(void)
 {
@@ -480,12 +491,48 @@ static void PlayEffect(void)
         Scr_GetVector(i, fx->vectors[i-1]);
 }
 
+static void NormalHealth(scr_entref_t ref)
+{
+    SpEntity *e = Entity(ref.classnum, ref.entnum);
+    SpBody *b = SpBodyFor(&levelWorld, e->pose.id);
+    float fraction = Scr_GetFloat(0);
+    if (!(fraction >= 0 && fraction <= 1))
+        Failure("normal-health", ref.entnum);
+    const char *limit = Read(ref.entnum, "maxhealth");
+    int maximum = limit ? atoi(limit) : 100;
+    b->health = (int)lroundf(maximum * fraction);
+    char value[24];
+    snprintf(value, sizeof(value), "%d", b->health);
+    Write(ref.entnum, "health", Copy(value));
+}
+
+static void TurretMode(scr_entref_t ref) { Flag(ref, "mode", Copy(Scr_GetString(0))); }
+static void TurretOwner(scr_entref_t ref)
+{
+    Entity(ref.classnum, ref.entnum);
+    for (unsigned i = 0; i < host.count; ++i)
+        if (host.entities[i].parent.generation && host.entities[i].parent.slot == ref.entnum &&
+            SpResolve(&host, host.entities[i].parent)) {
+            Scr_AddEntityNum(i, 0);
+            return;
+        }
+}
+static void Alive(void)
+{
+    if (!Scr_GetType(0)) {
+        Scr_AddBool(0);
+        return;
+    }
+    scr_entref_t ref = Scr_GetEntityRef(0);
+    SpBody *b = SpBodyFor(&levelWorld, Entity(ref.classnum, ref.entnum)->pose.id);
+    Scr_AddBool(!b->dead && b->health > 0);
+}
+
 static void IgnoreGoals(scr_entref_t ref)
 {
     Flag(ref, "ignoregoals", Scr_GetInt(0) ? "1" : "0");
 }
 
-extern scr_entref_t Scr_GetEntityRef(unsigned);
 static Pair tags[32768];
 static unsigned tagCount;
 void MissionTag(const char *model, const char *tag)
@@ -539,7 +586,7 @@ static void RotateTo(scr_entref_t ref) { Motion(ref, 1); }
 BuiltinFunction MissionFunction(const char *name)
 {
     static const struct { const char *name; void (*fn)(void); } table[] = {
-        {"getnodearray", GetNodeArray},
+        {"isalive", Alive}, {"getnodearray", GetNodeArray},
         {"getnode", GetNode},
         {"precacheturret", Turret},
         {"precachevehicle", Vehicle},
@@ -575,10 +622,13 @@ BuiltinFunction MissionFunction(const char *name)
     for (int i = 0; table[i].name; ++i)
         if (!strcmp(table[i].name, name))
             return (BuiltinFunction)table[i].fn;
-    return NULL;
+    return MissionDisplayFunction(name);
 }
 BuiltinMethod MissionMethod(const char *name)
 {
+    if (!strcmp(name, "setmode")) return (BuiltinMethod)TurretMode;
+    if (!strcmp(name, "getturretowner")) return (BuiltinMethod)TurretOwner;
+    if (!strcmp(name, "setnormalhealth")) return (BuiltinMethod)NormalHealth;
     if (!strcmp(name, "delete")) return (BuiltinMethod)Delete;
     if (!strcmp(name, "hide")) return (BuiltinMethod)Hide;
     if (!strcmp(name, "show")) return (BuiltinMethod)Show;
@@ -595,7 +645,9 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "unlink")) return (BuiltinMethod)Unlink;
     if (!strcmp(name, "moveto")) return (BuiltinMethod)MoveTo;
     if (!strcmp(name, "rotateto")) return (BuiltinMethod)RotateTo;
-    return !strcmp(name, "setviewmodel") ? (BuiltinMethod)ViewModel : NULL;
+    if (!strcmp(name, "setviewmodel")) return (BuiltinMethod)ViewModel;
+    BuiltinMethod fn = MissionWeaponMethod(name);
+    return fn ? fn : MissionDisplayMethod(name);
 }
 
 /* Observe the VM's own stack registrations. An endon watcher has another
@@ -617,11 +669,21 @@ void MissionNotifyWait(unsigned thread, unsigned name)
 }
 extern void Scr_NotifyNum(int, int, unsigned, unsigned), SL_RemoveRefToString(unsigned);
 extern unsigned SL_GetString_(const char *, unsigned, int);
-static int Tick(SpHost *h)
+int MissionTick(SpHost *h)
 {
     Scr_IncTime();
-    if (!SpWorldTick(&levelWorld, 0, NULL))
-        return 0;
+    MissionFades();
+    for (unsigned i = 0; i < SP_SOUNDS; ++i) {
+        SpSound *sound = &mission.live.display.sounds[i];
+        if (!sound->source.generation || !sound->due || sound->due > h->state.tick)
+            continue;
+        if (*sound->notify && SpResolve(h, sound->source)) {
+            unsigned name = SL_GetString_(sound->notify, 0, 0xf);
+            Scr_NotifyNum(sound->source.slot, 0, name, 0);
+            SL_RemoveRefToString(name);
+        }
+        *sound = (SpSound){0};
+    }
     for (unsigned i = 0; i < h->pending; ++i) {
         SpCommand *event = h->queue + i;
         if (!SpResolve(h, event->source))
@@ -645,9 +707,9 @@ void MissionStats(void)
             printf(" %.9g", pose->origin[i]);
         for (int i = 0; i < 3; i++)
             printf(" %.9g", pose->angles[i]);
-        printf(" %.9g", mission.cullDistance);
+        printf(" %.9g", mission.live.cullDistance);
         for (int i = 0; i < 7; i++)
-            printf(" %.9g", mission.fog[i]);
+            printf(" %.9g", mission.live.fog[i]);
         puts("");
     }
     printf("spawn %s %u %u %u\n", levelWorld.vehicle.generation ? "vehicle" : "foot",
@@ -663,19 +725,34 @@ static int PendingMotion(void)
     }
     return 0;
 }
-void MissionRun(scr_func_t entry)
+SpMission *MissionPrepare(void)
 {
     if (!SpPrepare(&levelWorld, &host, records, FindSetting("mapname", 0)->value))
         Failure("world", 0);
+    mission.live.world = &levelWorld;
+    return &mission.live;
+}
+
+void MissionRun(scr_func_t entry)
+{
     InitLevel();
     Scr_FreeThread(Scr_ExecThread(entry, 0));
     Scr_RunCurrentThreads();
-    while ((FindNextSibling(scrVarPub.timeArrayId) || PendingMotion()) && host.state.tick < 100)
-        if (!SpAdvance(&host, SP_TICK_MS, Tick, NULL, NULL))
-            Failure("tick", host.state.tick);
-    int waiting = FindNextSibling(scrVarPub.timeArrayId) || FindNextSibling(scrVarPub.pauseArrayId);
-    MissionStats();
-    Scr_ShutdownSystem(1, 1);
+}
+
+int MissionPending(void)
+{
+    return FindNextSibling(scrVarPub.timeArrayId) || PendingMotion();
+}
+
+int MissionWaiting(void)
+{
+    return MissionPending() || FindNextSibling(scrVarPub.pauseArrayId);
+}
+
+void SpMissionFinish(void)
+{
+    if (!mission.live.stop)
+        Scr_ShutdownSystem(1, 1);
     SpEnd(&host);
-    puts(waiting ? "waiting" : "returned");
 }

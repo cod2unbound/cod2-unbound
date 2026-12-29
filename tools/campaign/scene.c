@@ -1,6 +1,7 @@
 /* One local scene. Only a published frame crosses into presentation. */
 #include "probe.h"
 #include "player.h"
+#include "live.h"
 #include <SDL.h>
 
 extern SDL_Window *sdl_gl_window;
@@ -35,6 +36,8 @@ static int Move(SpHost *host)
     SpPlayer *player = host->context;
     int first = player->ps.eventSequence;
     if (!SpPlayerStep(player))
+        return 0;
+    if (!SpMissionTick(host))
         return 0;
     for (int i = first; i < player->ps.eventSequence; i++) {
         int event = player->ps.events[i & 3];
@@ -155,62 +158,47 @@ static int Input(SpPlayer *player, int check, Uint8 *keys)
     return 1;
 }
 
-/* The VM runs in isolation. Transfer values only, before the first tick. */
-static int Opening(SpPose *player)
+static void Opening(const SpMission *mission)
 {
-    const char *line = getenv("COD2_CAMPAIGN_OPENING");
-    if (!line)
-        return 1;
-    float v[14];
-    for (unsigned i = 0; i < 14; i++) {
-        char *end;
-        v[i] = strtof(line, &end);
-        if (end == line || !isfinite(v[i]) || fabsf(v[i]) > 1000000)
-            return 0;
-        line = end;
+    const float *f = mission->fog;
+    if (mission->cullDistance > 0)
+        re.SetCullDist(mission->cullDistance);
+    if (f[1] > f[0]) {
+        re.SetFog(1, f[0], f[1], (int)lroundf(f[3]*255), (int)lroundf(f[4]*255),
+                  (int)lroundf(f[5]*255), f[2]);
+        re.SwitchFog(1, 0, (int)lroundf(f[6]*1000));
     }
-    if (*line || v[6] < 0 || v[13] < 0)
-        return 0;
-    memcpy(player->origin, v, sizeof(player->origin));
-    memcpy(player->angles, v+3, sizeof(player->angles));
-    if (v[6] > 0)
-        re.SetCullDist(v[6]);
-    if (v[8] > v[7]) {
-        for (unsigned i = 9; i <= 12; i++)
-            if (v[i] < 0 || v[i] > 1)
-                return 0;
-        re.SetFog(1, v[7], v[8], (int)lroundf(v[10]*255), (int)lroundf(v[11]*255), (int)lroundf(v[12]*255), v[9]);
-        re.SwitchFog(1, 0, (int)lroundf(v[13]*1000));
-    }
-    return 1;
 }
 
 int SpScene(int check)
 {
-    const char *path = "maps/moscow.d3dbsp";
+    const char *map = getenv("COD2_CAMPAIGN_MAP");
+    char path[96], script[80];
+    if (!map || !*map || strlen(map) > 64 ||
+        strspn(map, "abcdefghijklmnopqrstuvwxyz0123456789_-") != strlen(map))
+        return 1;
+    snprintf(script, sizeof(script), "maps/%s", map);
+    snprintf(path, sizeof(path), "%s.d3dbsp", script);
     int checksum;
-    SpHost host = {0};
-    SpWorld world;
     SpPlayer player;
     View view = {.check = check};
-    if (!sdl_gl_window || !SpBegin(&host, 32768, 1))
+    if (!sdl_gl_window)
         return 1;
     SDL_SetWindowTitle(sdl_gl_window, "Campaign");
     Com_LoadBsp(path);
     CM_LoadMap(path, &checksum);
-    SpRecord *records = SpAlloc(&host, host.capacity * sizeof(*records));
-    if (!records || !SpSpawn(&host) || !SpParse(&host, records, cm.entityString, cm.numEntityChars) ||
-        !SpPrepare(&world, &host, records, "moscow") || !world.start.generation)
+    SpMission *mission = SpMissionStart(script);
+    if (!mission || !mission->world->start.generation)
         return 1;
-
-    host.context = &player;
+    SpWorld *world = mission->world;
+    SpHost *host = world->host;
+    host->context = &player;
     Mantle_CreateAnims(Hunk_AllocXAnimServer);
     re.LoadWorld(path, NULL);
-    if (!Opening(&host.entities[0].pose))
-        return 1;
-    SpPlayerInit(&player, &world);
+    Opening(mission);
+    SpPlayerInit(&player, world);
     view.numBrushes = cm.numSubModels;
-    view.brushes = SpAlloc(&host, view.numBrushes * sizeof(*view.brushes));
+    view.brushes = SpAlloc(host, view.numBrushes * sizeof(*view.brushes));
     if (!view.brushes)
         return 1;
     for (unsigned i = 1; i < view.numBrushes; i++)
@@ -220,39 +208,44 @@ int SpScene(int check)
     re.EndRegistration();
     Com_UnloadBsp();
     fprintf(stderr, "Campaign ready: %s %dx%d, %u entities, %u triggers\n",
-            path, cls.vidConfig.width, cls.vidConfig.height, host.count, world.triggers);
+            path, cls.vidConfig.width, cls.vidConfig.height, host->count, world->triggers);
     if (!check && SDL_SetRelativeMouseMode(SDL_TRUE))
         fprintf(stderr, "Mouse capture failed: %s\n", SDL_GetError());
     Uint8 keys[SDL_NUM_SCANCODES] = {0};
     Uint32 last = SDL_GetTicks();
     int ok = 1;
+    int logged = 0;
     for (;;) {
+        if (mission->stop && !logged) {
+            fprintf(stderr, "Mission stopped at tick %u: %s\n", host->state.tick, mission->stop);
+            logged = 1;
+        }
         Uint32 now = SDL_GetTicks(), elapsed = now - last;
         if (elapsed < SP_TICK_MS) {
             SDL_Delay(1);
             continue;
         }
         last = check || elapsed > 200 ? now : last + SP_TICK_MS;
-        if (check && host.state.tick >= 38 && (!R_HasPendingScreenshot() || host.state.tick >= 60))
+        if (check && host->state.tick >= 38 && (!R_HasPendingScreenshot() || host->state.tick >= 60))
             break;
-        if (check && !Replay(host.state.tick)) {
+        if (check && !Replay(host->state.tick)) {
             ok = 0;
             break;
         }
         if (!Input(&player, check, keys))
             break;
-        if (!SpAdvance(&host, SP_TICK_MS, Move, DrawScene, &view)) {
+        if (!SpAdvance(host, SP_TICK_MS, Move, DrawScene, &view)) {
             ok = 0;
             break;
         }
     }
-    if (check && (host.state.tick < 38 || view.distance < 30 || !view.steps || R_HasPendingScreenshot() ||
-                  fabsf(host.state.viewAngles[1] - 105) > .05f ||
-                  fabsf(host.state.viewAngles[0] - 2) > .05f))
+    if (check && (host->state.tick < 38 || view.distance < 30 || !view.steps || R_HasPendingScreenshot() ||
+                  fabsf(host->state.viewAngles[1] - 105) > .05f ||
+                  fabsf(host->state.viewAngles[0] - 2) > .05f))
         ok = 0;
     if (!check)
         SDL_SetRelativeMouseMode(SDL_FALSE);
-    SpEnd(&host);
+    SpMissionFinish();
     SND_Shutdown();
     re.Shutdown(1);
     return ok ? 0 : 1;

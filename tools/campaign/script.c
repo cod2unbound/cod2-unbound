@@ -36,19 +36,25 @@ static void Location(const char *pos);
 static const char *types[24] = {"undefined", "object", "string", "localized string", "vector", "float", "int"};
 void *imp_var_typename = types;
 
+static jmp_buf boundary;
+static SpMission *live;
+
 _Noreturn void Stop(const char *reason)
 {
-    MissionStats();
     if (scrVmPub.function_frame) Location(scrVmPub.function_frame->fs.pos);
     printf("stopped %s\n", reason);
-    exit(0);
+    if (live) {
+        live->stop = reason;
+        longjmp(boundary, 1);
+    }
+    longjmp(boundary, 2);
 }
 
 _Noreturn void Failure(const char *stage, unsigned int offset)
 {
     MissionStats();
     printf("failed %s %s %u\n", stage, scrParserPub.scriptfilename ? scrParserPub.scriptfilename : "-", offset);
-    exit(2);
+    longjmp(boundary, 2);
 }
 
 void CompileError(unsigned int pos, const char *fmt, ...) { Failure("compile", pos); }
@@ -169,6 +175,11 @@ static void ReadSources(void)
         if (!strcmp(line, "end\n"))
             return;
         char kind[16], key[128], model[128];
+        int group, clip, maximum, initial;
+        if (sscanf(line, "weapon %47[a-zA-Z0-9_-] %d %d %d %d", key, &group, &clip, &maximum, &initial) == 5) {
+            MissionWeapon(key, group, clip, maximum, initial);
+            continue;
+        }
         if (sscanf(line, "tag %127s %127s", model, key) == 2) {
             MissionTag(model, key);
             continue;
@@ -253,26 +264,59 @@ BuiltinMethod Scr_GetMethod(const char **name, int *type)
     return slot < 0 ? NULL : fn ? fn : methods[slot];
 }
 
-int main(int argc, char **argv)
+SpMission *SpMissionStart(const char *script)
 {
-    if (argc != 2)
-        return 2;
+    if (live)
+        return NULL;
+    int result = setjmp(boundary);
+    if (result)
+        return result == 1 ? live : NULL;
     setvbuf(stdout, NULL, _IOLBF, 0);
-    MissionInit(argv[1] + (strncmp(argv[1], "maps/", 5) ? 0 : 5));
+    MissionInit(script + (strncmp(script, "maps/", 5) ? 0 : 5));
     ReadSources();
     Scr_Init();
     Scr_InitSystem(1);
     Scr_BeginLoadScripts();
     MissionBind();
-    if (!Scr_LoadScript(argv[1]))
+    if (!Scr_LoadScript(script))
         Failure("map-script", 0);
     scrVarPub.endScriptBuffer = program + currentPos;
     scrCompilePub.script_loading = 0;
-    scr_func_t entry = Scr_GetFunctionHandle(argv[1], "main");
+    scr_func_t entry = Scr_GetFunctionHandle(script, "main");
     if (!entry)
         Failure("entry", 0);
     puts("compiled");
-    fflush(stdout);
+    live = MissionPrepare();
     MissionRun(entry);
+    return live;
+}
+
+int SpMissionTick(SpHost *host)
+{
+    if (!live || host != live->world->host)
+        return 0;
+    if (live->stop)
+        return 1;
+    int result = setjmp(boundary);
+    return result ? result == 1 : MissionTick(host);
+}
+
+static int SweepTick(SpHost *host)
+{
+    return SpWorldTick(live->world, 0, NULL) && SpMissionTick(host);
+}
+
+int SpMissionSweep(const char *script)
+{
+    if (!SpMissionStart(script))
+        return 2;
+    SpHost *host = live->world->host;
+    while (!live->stop && MissionPending() && host->state.tick < 100)
+        if (!SpAdvance(host, SP_TICK_MS, SweepTick, NULL, NULL))
+            return 2;
+    MissionStats();
+    if (!live->stop)
+        puts(MissionWaiting() ? "waiting" : "returned");
+    SpMissionFinish();
     return 0;
 }

@@ -30,7 +30,7 @@ def catalogue(archives):
         with zipfile.ZipFile(path) as archive:
             for info in archive.infolist():
                 key = info.filename.lower().replace('\\', '/')
-                if MAP.fullmatch(key) or SCRIPT.fullmatch(key) or key == 'radiant/keys.txt' or key.startswith(('xmodel/', 'xmodelparts/')):
+                if MAP.fullmatch(key) or SCRIPT.fullmatch(key) or key == 'radiant/keys.txt' or key.startswith(('xmodel/', 'xmodelparts/', 'weapons/sp/')):
                     members[key] = path, info
     return members
 
@@ -91,6 +91,25 @@ def model_tags(members):
                     for name, lod in models.items() for tag in parts.get(lod, []))
 
 
+def weapon_input(members):
+    """Pass only the inventory limits. The client loads the actual weapon definitions."""
+    rows = []
+    for key in sorted(members):
+        if not re.fullmatch(r'weapons/sp/[a-z0-9_-]{1,47}', key):
+            continue
+        data = read_member(members[key], 8201).split(b'\\')
+        if data[0] != b'WEAPONFILE':
+            raise ValueError('bad weapon header')
+        fields = dict(zip(data[1::2], data[2::2]))
+        kind = {b'Frag Grenade': 2, b'Smoke Grenade': 3}.get(fields.get(b'offhandClass'),
+                1 if fields.get(b'weaponSlot') == b'primary' else 4)
+        counts = [int(fields.get(k) or 0) for k in (b'clipSize', b'maxAmmo', b'startAmmo')]
+        if any(n < 0 or n > 65535 for n in counts):
+            raise ValueError('invalid weapon limits')
+        rows.append('weapon {} {} {} {} {}\n'.format(key.split('/')[-1], kind, *counts).encode())
+    return b''.join(rows)
+
+
 def load_scripts(members):
     sources = {}
     total = 0
@@ -109,7 +128,7 @@ def load_scripts(members):
         raw = read_member(members['radiant/keys.txt'], MIB)
         for kind, field in re.findall(rb'(?mi)^\s*(string|float|int|vector)\s+(\w+)', NONCODE.sub(b' ', raw)):
             fields.append(b'field ' + kind.lower() + b' ' + field.lower() + b'\n')
-    return model_tags(members) + b''.join(fields) + script_input(sources)
+    return weapon_input(members) + model_tags(members) + b''.join(fields) + script_input(sources)
 
 
 def entity_text(data):
@@ -170,7 +189,9 @@ def run_script(exe, name, payload):
     def metric(prefix, default=None):
         return next((s[len(prefix):] for s in lines if s.startswith(prefix)), default)
     spawn = metric('spawn ', 'unknown 0 0 0').split()
-    return dict(opening=metric('opening ', ''), spawn=spawn[0], starts=int(spawn[1]), target_links=int(spawn[2]),
+    return dict(movie=metric('movie '), transition=metric('transition '), objective=metric('objective '),
+                sounds=sum(s.startswith('sound ') for s in lines),
+                shaders=sum(s.startswith('shader ') for s in lines), opening=metric('opening ', ''), spawn=spawn[0], starts=int(spawn[1]), target_links=int(spawn[2]),
                 triggers=int(spawn[3]), first_wait=metric('wait '), tick=int(metric('tick ', 0)),
                 resources=int(metric('resources ', 0)), compiled='compiled' in lines, files=sum(s.startswith('loaded ') for s in lines),
                 requests=needs, missing=[s[8:] for s in lines if s.startswith('missing ')],

@@ -1,6 +1,7 @@
 """Small synthetic cases. The licensed sweep is a separate, explicit check."""
 from pathlib import Path
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -174,6 +175,83 @@ class ScriptTests(unittest.TestCase):
             }""")
         self.assertEqual(row['result'], 'stopped function reached')
         self.assertEqual(row['tick'], 4)
+
+    def test_live_shared_world(self):
+        blob = (b'classname\0trigger_use\0targetname\0button\0radius\00080\0height\00064\0\0'
+                b'classname\0script_brushmodel\0targetname\0lift\0model\0*2\0\0'
+                b'classname\0trigger_once\0targetname\0sensor\0model\0*1\0origin\00020 0 0\0\0')
+        setup = f'entities {len(blob)}\n'.encode() + blob
+        payload = sweep.script_input({'maps/demo.gsc': b"""
+            main() {
+                e = getent("lift", "targetname");
+                e moveto((40,0,0), .15);
+                button = getent("button", "targetname");
+                button waittill("trigger", who);
+                if (who != level.player || who.origin != (10,0,0)) bad_contact();
+                getent("sensor", "targetname") waittill("trigger");
+                e waittill("movedone");
+                if (gettime() != 150 || e.origin != (40,0,0)) late();
+                e notsolid();
+                button waittill("trigger");
+                if (gettime() != 200) held();
+                wait .1;
+                if (gettime() != 300) early();
+                reached();
+            }"""})
+        subprocess.run([BUILD/'campaign_live_test'], input=setup + payload, check=True, timeout=10)
+
+    def test_weapon_slots_and_ammunition(self):
+        weapons = (b'weapon rifle 1 5 30 25\nweapon sidearm 1 8 40 40\n'
+                   b'weapon throwable 2 4 4 4\n')
+        payload = sweep.script_input({'maps/demo.gsc': b"""
+            main() {
+                p = level.player;
+                p giveweapon("Rifle");
+                p giveweapon("sidearm");
+                p giveweapon("throwable");
+                if (!p hasweapon("rifle") || !p switchtoweapon("sidearm")) missing();
+                if (p getweaponslotweapon("primaryb") != "sidearm") slot();
+                if (p getweaponslotammo("primary") != 20) reserve();
+                p setweaponslotclipammo("primary", 900);
+                if (p getweaponclipammo("rifle") != 5) capacity();
+                p setweaponclipammo("throwable", -1);
+                if (p getweaponclipammo("throwable") != 0) negative();
+                p takeweapon("rifle");
+                if (p switchtoweapon("rifle")) stale();
+                p takeallweapons();
+                if (p hasweapon("sidearm") || p hasweapon("throwable")) leaked();
+                wait .05;
+            }"""})
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', weapons+payload)
+        self.assertEqual(row['result'], 'returned')
+
+    def test_hud_fade_and_transition(self):
+        row = self.probe(b"""
+            main() {
+                e = newhudelem();
+                e.alpha = 0;
+                e.x = 320;
+                e setshader("fixture", 400, 200);
+                e fadeovertime(.20);
+                e.alpha = 1;
+                wait .1;
+                if (e.alpha != .5 || e.x != 320) bad_midpoint();
+                wait .1;
+                if (e.alpha != 1) bad_finish();
+                e settext(&"FIXTURE_TEXT");
+                e destroy();
+                objective_add(1,"active",&"FIXTURE_GOAL",(10,20,30));
+                objective_current(1);
+                objective_state(1,"done");
+                objective_delete(1);
+                cinematic("fixture");
+                changelevel("next",false);
+            }""")
+        self.assertEqual(row['result'], 'returned')
+        self.assertEqual(row['tick'], 4)
+        self.assertEqual(row['movie'], '4 fixture')
+        self.assertEqual(row['transition'], '4 next')
+        self.assertEqual(row['objective'], '4 1 active FIXTURE_GOAL')
 
     def test_mp_name_overlap(self):
         found = sweep.mp_bindings()

@@ -8,12 +8,15 @@ if(NOT COD2_CAMPAIGN)
 endif()
 get_filename_component(root "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 set(pc "${root}/src/PC")
-function(campaign_target name)
-  add_executable(${name} ${ARGN})
+function(campaign_settings name)
   target_include_directories(${name} PRIVATE "${root}/src" "${root}/src/headers" "${root}")
   target_compile_definitions(${name} PRIVATE COD2_X64=1 COD2_CAMPAIGN=1)
   target_compile_options(${name} PRIVATE -Wno-duplicate-decl-specifier -Wno-typedef-redefinition -fcommon -fwrapv -ffp-contract=off -fno-strict-aliasing)
   target_link_options(${name} PRIVATE -Wl,-dead_strip)
+endfunction()
+function(campaign_target name)
+  add_executable(${name} ${ARGN})
+  campaign_settings(${name})
 endfunction()
 
 # The headless player uses the production registration defaults. Only the
@@ -44,16 +47,27 @@ endforeach()
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/slots.inc" CONTENT "${slots}")
 set_source_files_properties(${pc}/script/scr_vm.c PROPERTIES COMPILE_DEFINITIONS
   "Scr_SetThreadWaitTime=MissionWait;Scr_SetThreadNotifyName=MissionNotifyWait")
-campaign_target(campaign_script script.c mission.c host.c world.c
+# Keep the script compiler's private services and storage out of the
+# renderer's symbol namespace. Both clients use this exact library.
+add_library(campaign_vm SHARED script.c mission.c inventory.c loadout.c presentation.c host.c world.c
   ${pc}/universal/com_math.c
   ${pc}/script/scr_main.c ${pc}/script/scr_compiler.c ${pc}/script/scr_yacc.c
   ${pc}/script/scr_parsetree.c ${pc}/script/scr_vm.c ${pc}/script/scr_variable.c
   ${pc}/script/scr_stringlist.c ${pc}/script/scr_memorytree.c ${pc}/script/scr_tempmemory.c)
-target_include_directories(campaign_script PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+campaign_settings(campaign_vm)
+set_target_properties(campaign_vm PROPERTIES C_VISIBILITY_PRESET hidden C_STANDARD 11)
+target_include_directories(campaign_vm PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+if(NOT CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+  return()
+endif()
+campaign_target(campaign_script worker.c)
+target_link_libraries(campaign_script PRIVATE campaign_vm)
 
 include(CTest)
 if(BUILD_TESTING)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  campaign_target(campaign_live_test live_test.c host.c world.c)
+  target_link_libraries(campaign_live_test PRIVATE campaign_vm)
   campaign_target(campaign_player_test ${movement} player_test.c)
   target_include_directories(campaign_player_test PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
   add_test(NAME player COMMAND campaign_player_test)
