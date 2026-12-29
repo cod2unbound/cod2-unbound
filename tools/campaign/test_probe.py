@@ -73,6 +73,17 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(runs[-1][1]['COD2_CAMPAIGN_MAP'],'second')
         self.assertEqual(runs[-1][1]['COD2_CAMPAIGN_SKILL'],'3')
 
+    def test_standalone_mission_ranks(self):
+        row = self.probe(b"""
+            main() {
+                ranks = getcvar("mis_difficulty");
+                if (ranks.size != 50 || ranks[0] != "0" || ranks[49] != "0") bad_ranks();
+                setsavedcvar("mis_difficulty", "123");
+                if (getcvar("MIS_DIFFICULTY") != "123") lost_update();
+                reached();
+            }""")
+        self.assertEqual(row['result'], 'stopped function reached')
+
     def test_execution_is_distinct_from_binding(self):
         row = self.probe(b'other() { not_reached(); } main() { first(); second(); }')
         self.assertTrue(row['compiled'])

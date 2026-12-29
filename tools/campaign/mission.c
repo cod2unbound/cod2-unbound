@@ -478,7 +478,13 @@ const char *SpMissionAward(unsigned index)
 }
 static const char *Value(void)
 {
-    Setting *v = FindSetting(Scr_GetString(0), 0);
+    const char *name = Scr_GetString(0);
+    Setting *v = FindSetting(name, 0);
+    /* A window without a menu profile starts with the same ten pages
+       of five unplayed levels as progress.settings. The end script
+       indexes this string before its first setSavedCvar. */
+    if (!v && !strcasecmp(name,"mis_difficulty"))
+        return "0000000000" "0000000000" "0000000000" "0000000000" "0000000000";
     return v ? v->value : "";
 }
 static void GetCvar(void) { Scr_AddString(Value()); }
