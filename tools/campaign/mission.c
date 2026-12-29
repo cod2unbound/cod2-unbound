@@ -655,6 +655,14 @@ static void NormalHealth(scr_entref_t ref)
 
 static void TurretLock(scr_entref_t ref) { Flag(ref,"turretusable","0"); }
 static void TurretMode(scr_entref_t ref) { Flag(ref, "mode", Copy(Scr_GetString(0))); }
+static void MountedGun(scr_entref_t ref)
+{
+    SpId parent = Entity(ref.classnum,ref.entnum)->parent;
+    if (!SpResolve(&host,parent)) return;
+    const char *cls = Read(parent.slot,"classname");
+    if (cls && !strcasecmp(cls,"misc_turret"))
+        Scr_AddEntityNum(parent.slot,0);
+}
 static void TurretOwner(scr_entref_t ref)
 {
     Entity(ref.classnum, ref.entnum);
@@ -1567,6 +1575,7 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "setplayerangles")) return (BuiltinMethod)SetAngles;
     if (!strcmp(name, "getentnum")) return (BuiltinMethod)EntNumber;
     if (!strcmp(name, "getvelocity")) return (BuiltinMethod)Velocity;
+    if (!strcmp(name, "getturret")) return (BuiltinMethod)MountedGun;
     if (!strcmp(name, "isfiringturret")) return (BuiltinMethod)TurretFiring;
     if (!strcmp(name, "startfiring")) return (BuiltinMethod)BurstStart;
     if (!strcmp(name, "stopfiring")) return (BuiltinMethod)BurstStop;

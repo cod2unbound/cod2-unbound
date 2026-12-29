@@ -231,6 +231,11 @@ class ScriptTests(unittest.TestCase):
                 if (gun isfiringturret()) bad_stop();
                 gun setmodel("xmodel/test");
                 gun linkto(base);
+                crew = spawn("script_model", (0,0,9));
+                crew linkto(gun);
+                if (crew getturret() != gun || gun getturretowner() != crew) bad_crew();
+                crew unlink();
+                if (isdefined(crew getturret()) || isdefined(gun getturret())) bad_release();
                 base moveto((40,10,20), .2);
                 base waittill("movedone");
                 wait .05;
