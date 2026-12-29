@@ -39,9 +39,12 @@ function(campaign_settings name)
     target_include_directories(${name} PRIVATE "${root}/src/win32/shims" "${root}/src/win32/sdl2/include")
     target_compile_definitions(${name} PRIVATE COD2_WINDOWS_NATIVE=1 _GNU_SOURCE=1)
     target_compile_options(${name} PRIVATE -ffunction-sections -fdata-sections)
+    target_compile_options(${name} PRIVATE "$<$<CONFIG:Debug>:-O2>")
     # PE section collection still resolves imports from discarded functions.
     # Eliminate those paths before the final link, as for the native probes.
-    set_property(TARGET ${name} PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
+    target_compile_options(${name} PRIVATE -flto=1)
+    target_link_options(${name} PRIVATE -flto=1)
+    target_link_options(${name} PRIVATE "$<$<CONFIG:Debug>:-O2>")
     target_link_libraries(${name} PRIVATE winpthread winmm)
     target_link_options(${name} PRIVATE -static -static-libgcc -Wl,--gc-sections -Wl,--stack,16777216)
   elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -75,9 +78,13 @@ set(movement player.c movement_services.c calls_mantle.c unarmed.c
   ${pc}/bgame/bg_pmove.c ${pc}/bgame/bg_slidemove.c ${pc}/bgame/bg_jump.c
   ${pc}/bgame/bg_misc.c ${pc}/bgame/bg_mantle.c ${pc}/universal/q_shared.c
   ${pc}/win32/win_shared.c host.c world.c ${pc}/universal/com_math.c)
+set(campaign_mesh "${pc}/qcommon/cm_mesh.c")
+if(MINGW)
+  set(campaign_mesh campaign_mesh.c)
+endif()
 campaign_target(campaign_map ${movement} calls_walk.c map.c view.c collision.c
   ${pc}/qcommon/com_bsp_load_obj.c ${pc}/qcommon/md4.c
-  ${pc}/qcommon/cm_load_obj.c ${pc}/qcommon/cm_test.c ${pc}/qcommon/cm_mesh.c
+  ${pc}/qcommon/cm_load_obj.c ${pc}/qcommon/cm_test.c ${campaign_mesh}
   ${pc}/qcommon/cm_trace.c ${pc}/qcommon/cm_tracebox.c)
 
 target_include_directories(campaign_map PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
@@ -99,6 +106,7 @@ add_library(campaign_vm ${campaign_vm_type} calls_grenade.c calls_aim.c calls_ta
   ${pc}/script/scr_stringlist.c ${pc}/script/scr_memorytree.c ${pc}/script/scr_tempmemory.c)
 campaign_settings(campaign_vm)
 if(EMSCRIPTEN)
+  target_sources(campaign_vm PRIVATE wasm_parser.c)
   # Static WebAssembly links share the math and world objects. Give
   # compiler services their own names so map errors still reach map.c.
   foreach(symbol Com_Error Com_Printf Com_DPrintf Com_sprintf va Z_FreeInternal

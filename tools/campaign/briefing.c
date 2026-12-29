@@ -1,7 +1,8 @@
 #include "probe.h"
 #include "overlay.h"
 #include "window_menu.h"
-#include <SDL.h>
+#include <SDL_events.h>
+#include <SDL_timer.h>
 
 extern refexport_t re;
 extern struct clientStatic_t cls;

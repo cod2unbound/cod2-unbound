@@ -7,7 +7,7 @@
 #include "collision.h"
 #include "overlay.h"
 #include "arms.h"
-#include <strings.h>
+#include "find_text.h"
 
 extern void CM_LinkWorld(void);
 extern int CM_PointTraceStaticModelsComplete(const float *, const float *, int);
@@ -76,7 +76,7 @@ static void Observe(SpMission *m, SpObservation *o)
         const SpEntity *e = h->entities+i;
         const SpCastMember *a = m->actors[i];
         if (!e->visible || !a || a->id.generation != e->pose.id.generation ||
-            !a->body || !strcasestr(a->body,"character_german")) continue;
+            !a->body || !SpFindText(a->body,"character_german")) continue;
         const float *p = e->pose.origin;
         /* Test several parts of the silhouette, including a crouching
            or prone soldier. Never infer visibility from the origin. */
@@ -247,7 +247,7 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
         o.reply = !strcmp(m->display.menu,"moscow_difficulty") ? '1'+m->display.skill : 'n';
     const char *hint = SpUseHint(m->world);
     o.use = hint != NULL;
-    o.plant = hint && strcasestr(hint,"PLANT");
+    o.plant = hint && SpFindText(hint,"PLANT");
     for (int i = 0; i < SP_HUD; ++i) {
         const SpHud *e = m->display.hud+i;
         if (e->used && e->alpha > 0 && (!strcmp(e->shader,"overlay_low_health") ||

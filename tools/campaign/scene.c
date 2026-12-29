@@ -13,7 +13,8 @@
 #include "progress.h"
 #include "window_menu.h"
 extern int SpBriefing(SpMission *, int, int);
-#include <SDL.h>
+#include <SDL_events.h>
+#include <SDL_timer.h>
 
 extern SDL_Window *sdl_gl_window;
 extern struct clientStatic_t cls;
