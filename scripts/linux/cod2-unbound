@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+self=$(readlink -f -- "$0")
+app=$(dirname -- "$(dirname -- "$self")")/lib/cod2-unbound
+case $app in
+    *:*|*';'*) echo "Move CoD2 Unbound to a path without colons or semicolons." >&2; exit 1 ;;
+esac
+# The launcher, display probe and both games use the same SDL runtime.
+export LD_LIBRARY_PATH="$app/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+exec "$app/CoD2Unbound.Linux.App" "$@"

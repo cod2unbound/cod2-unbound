@@ -8,6 +8,9 @@
 #include <signal.h>
 #include <sys/ucontext.h>
 #endif
+#if COD2_LINUX_CLIENT
+#include <signal.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -251,6 +254,11 @@ void Sys_OpenURL(const char *url, int activate)
     extern void Cbuf_ExecuteText(int exec_when, const char *text);
     if (MacLaunch_OpenURL(url) && activate)
         Cbuf_ExecuteText(2, "quit\n");
+#elif COD2_LINUX_CLIENT
+    extern void Cbuf_ExecuteText(int exec_when, const char *text);
+    if (url && (!strncmp(url, "https://", 8) || !strncmp(url, "http://", 7)) &&
+        Linux_OpenAddress(url) && activate)
+        Cbuf_ExecuteText(2, "quit\n");
 #else
     char cmd[1100];
     (void)activate;
@@ -308,6 +316,11 @@ int main(int argc, char **argv)
     int i;
     int offset;
 
+#if COD2_LINUX_CLIENT
+    /* The launcher can quit while the game stays open. A diagnostic written
+       to its closed pipe must fail like a write to a full log, not kill us. */
+    signal(SIGPIPE, SIG_IGN);
+#endif
     cmdLine[0] = '\0';
     offset = 0;
 #if defined(__APPLE__) && defined(COD2_X64) && !defined(DEDICATED) && (!defined(COD2_ENGINE_ONLY) || (defined(COD2_CODX) && COD2_CODX))

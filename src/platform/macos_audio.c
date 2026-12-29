@@ -1,6 +1,6 @@
 #include "macos_audio.h"
 
-#if (defined(__APPLE__) && defined(COD2_X64)) || COD2_WINDOWS_NATIVE || COD2_HOSTED
+#if (defined(__APPLE__) && defined(COD2_X64)) || COD2_WINDOWS_NATIVE || COD2_LINUX_CLIENT || COD2_HOSTED
 #if defined(__APPLE__)
 #include <AudioToolbox/AudioToolbox.h>
 #include <CoreAudio/CoreAudio.h>
