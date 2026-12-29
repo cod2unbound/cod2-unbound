@@ -285,6 +285,8 @@ static int Think(Fleet *f, Gun *g)
         g->target = (SpId){0};
     }
     if (!enemy && !g->aimPoint) {
+        if (!vehicle && !g->owner.generation && !g->requested)
+            CallsGunRest(f,g,0);
         if (!g->requested || h->state.tick < g->next) return 1;
         float muzzle[3];
         GunMuzzle(f,g,muzzle);

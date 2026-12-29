@@ -1,4 +1,4 @@
-campaign_target(campaign_vehicle_test host.c world.c vehicle.c vehicle_ride.c vehicle_damage.c vehicle_drive.c turret.c turret_player.c actor.c nav_route.c vehicle_test.c ${pc}/universal/com_math.c)
+campaign_target(campaign_vehicle_test host.c world.c vehicle.c vehicle_ride.c vehicle_damage.c vehicle_drive.c turret.c calls_turret.c turret_player.c actor.c calls_chain.c nav_route.c vehicle_test.c ${pc}/universal/com_math.c)
 campaign_target(campaign_vehicle_clip_test host.c world.c vehicle_clip_test.c vehicle_collision.c)
 target_link_libraries(campaign_vehicle_clip_test PRIVATE campaign_vm)
 add_test(NAME vehicles COMMAND campaign_vehicle_test)
