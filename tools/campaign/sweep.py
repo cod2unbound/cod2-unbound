@@ -165,6 +165,9 @@ def weapon_input(members):
             raise ValueError('invalid weapon limits')
         name = key.split('/')[-1]
         rows.append(f'weapon {name} {kind} {counts[0]} {counts[1]} {counts[2]}\n'.encode())
+        keys = (b'damage', b'minDamage', b'maxDamageRange', b'minDamageRange', b'hipSpreadStandMin')
+        values = ' '.join(f'{float(fields.get(k) or 0):.9g}' for k in keys)
+        rows.append(f'ballistics {name} {values}\n'.encode())
         model = fields.get(b'worldModel', b'')
         if re.fullmatch(rb'xmodel/[a-zA-Z0-9_-]{1,96}', model):
             rows.append(b'gun ' + name.encode() + b' ' + model + b'\n')

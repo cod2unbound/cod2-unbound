@@ -70,7 +70,8 @@ int main(void)
     assert(!SpShockView(&mission->display,10,reset) && !reset[0]);
     assert(SpShockSensitivity(&mission->display) == .5f);
     float start[3], end[3];
-    assert(mission->display.tracerCount == 1);
+    assert(mission->display.tracerCount == 2);
+    assert(mission->display.tracers[1].from[0] == 12 && mission->display.tracers[1].to[0] == 500);
     const SpTracer *tr = mission->display.tracers;
     assert(SpTracerSegment(tr,0,start,end) && !start[0] && end[0] > 159 && end[0] < 161);
     assert(SpTracerSegment(tr,1,start,end) && start[0] == 225 && end[0] == 300);

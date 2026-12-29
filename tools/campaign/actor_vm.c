@@ -294,6 +294,25 @@ static void Defer(SpId id, unsigned first)
     h->pending = first;
 }
 
+void ActorVMImpact(SpId id, SpId shooter, int amount, const float *from, const float *point)
+{
+    if (!vm.collision) return;
+    SpBody *b = SpBodyFor(vm.graph.world,id);
+    if (!b || b->dead || b->damageable < 0) return;
+    SpSoldier *a = ActorFor(&vm.squad,id);
+    if (!a && !b->damageable && b->trigger != SP_DAMAGE) return;
+    unsigned first = Host()->pending;
+    if (a ? !ActorDamage(&vm.squad,a,amount) : !SpHurtBy(vm.graph.world,id,amount,shooter))
+        Failure("shot-damage",id.slot);
+    SpCommand *event = Host()->queue+first;
+    event->attacker = shooter;
+    memcpy(event->point,point,sizeof(event->point));
+    float length = sqrtf(NavDistance2(point,from));
+    if (length)
+        for (int j = 0; j < 3; ++j) event->direction[j] = (point[j]-from[j])/length;
+    Defer(id,first);
+}
+
 static void Damage(SpSoldier *a, int damage)
 {
     unsigned first = Host()->pending;

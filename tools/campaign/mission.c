@@ -915,6 +915,8 @@ void MissionGun(const char *name, const char *model)
     gunModels[index] = Copy(model);
 }
 
+static SpLineTrace lineTrace;
+int MissionShotIndex(const char *name) { return SpWeaponIndex(&mission.live.inventory,name); }
 static const char *shotAlias[SP_WEAPONS];
 void MissionShotAlias(const char *name, const char *alias)
 {
@@ -927,11 +929,12 @@ void MissionShotAlias(const char *name, const char *alias)
    and assigns the impact separately with dodamage. */
 static void ScriptShot(scr_entref_t ref)
 {
-    if (Scr_GetNumParam()) Stop("method shoot-target");
+    if (Scr_GetNumParam() && Scr_GetNumParam() != 2) Stop("method shoot-target");
     SpCastMember *a = Actor(ref);
     if (a->weapon) {
         for (int i = 1; i <= mission.live.inventory.count; ++i)
             if (gunModels[i] && shotAlias[i] && !strcasecmp(gunModels[i],a->weapon)) {
+                if (Scr_GetNumParam()) CallsAimedShot(&mission.live,a,i,lineTrace);
                 MissionSound(ref,shotAlias[i],NULL);
                 return;
             }
@@ -1102,7 +1105,6 @@ static void SoundExists(void)
     Scr_AddBool(aliasLookup(Scr_GetString(0)));
 }
 
-static SpLineTrace lineTrace;
 void SpSetLineTrace(SpLineTrace fn) { lineTrace = fn; }
 
 static void ArrayKey(const char *text)

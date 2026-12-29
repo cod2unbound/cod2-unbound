@@ -13,12 +13,20 @@ void CallsTracersStart(SpPresentation *data, SpHost *level)
     host = level;
 }
 
-void CallsTracer(void)
+void CallsAddTracer(const float *from, const float *to)
 {
     SpTracer *t = &ui->tracers[ui->tracerCount++ % SP_TRACERS];
     t->began = host->state.tick;
-    Scr_GetVector(0,t->from);
-    Scr_GetVector(1,t->to);
+    memcpy(t->from,from,sizeof(t->from));
+    memcpy(t->to,to,sizeof(t->to));
+}
+
+void CallsTracer(void)
+{
+    float from[3], to[3];
+    Scr_GetVector(0,from);
+    Scr_GetVector(1,to);
+    CallsAddTracer(from,to);
 }
 
 int SpTracerSegment(const SpTracer *tr, unsigned tick, float *start, float *end)

@@ -355,9 +355,11 @@ class ScriptTests(unittest.TestCase):
                 b'classname\0worldspawn\0\0'
                 b'classname\0actor_axis_test\0weapon\0dummy\0targetname\0guard\0\0')
         setup = f'entities {len(blob)}\n'.encode() + blob
+        setup += b'tag xmodel/guard tag_weapon_right 1 0 0 0 1 0 0 0 1 0 0 40\n'
+        setup += b'tag xmodel/prop_test tag_flash 1 0 0 0 1 0 0 0 1 12 0 0\n'
         setup += b'shock nearby generic .1 .1 .75 .05 .1 0 .25 2.5 1 .5 1 .5 .1\n'
         setup += b'rumble test 100 200 0\n2\n0 1\n1 0\n2\n0 0\n1 0\n'
-        setup += b'weapon dummy 2 4 4 4\ngun dummy xmodel/prop_test\nprojectile dummy xmodel/flying_test\n'
+        setup += b'weapon dummy 2 4 4 4\ngun dummy xmodel/prop_test\nprojectile dummy xmodel/flying_test\nshot dummy test_voice\nballistics dummy 90 40 400 800 0\n'
         payload = sweep.script_input({'maps/demo.gsc': b"""
             main() {
                 e = getent("lift", "targetname");
@@ -383,6 +385,10 @@ class ScriptTests(unittest.TestCase):
                 setsunlight(1,2,3.7);
                 musicplay("test_score");
                 level.player playsoundasmaster("test_voice", "spoken", true);
+                guard = getent("guard","targetname");
+                guard setmodel("xmodel/guard");
+                guard attach("xmodel/prop_test","tag_weapon_right");
+                guard shoot(1,(500,0,40));
                 level.player allowleanleft(false);
                 level.player allowleanright(true);
                 level.player dontinterpolate();
