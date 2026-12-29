@@ -1,6 +1,9 @@
 /* One local scene. Only a published frame crosses into presentation. */
 #include "probe.h"
+#include "actor_vm.h"
 #include "player.h"
+#include "rig.h"
+#include "collision.h"
 #include "overlay.h"
 extern int SpBriefing(SpMission *, int, int);
 #include <SDL.h>
@@ -88,10 +91,14 @@ static void DrawScene(const SpFrame *frame, void *ctx)
     CL_ResetSkeletonCache(0);
     for (unsigned i = 0; i < frame->count; i++) {
         const SpPose *pose = frame->poses + i;
-        if (!pose->model || pose->model >= view->numBrushes || !view->brushes[pose->model])
+        unsigned brush = view->mission->world->bodies[pose->id.slot].brush;
+        if (!brush) {
+            if (!SpSceneModel(view->mission,pose,1)) view->failed = 1;
             continue;
+        }
+        if (brush >= view->numBrushes || !view->brushes[brush]) continue;
         GfxEntity entity = {.reType = (refEntityType_t)3, .renderFxFlags = 0x40};
-        GfxModel model = {.bmodel = view->brushes[pose->model]};
+        GfxModel model = {.bmodel = view->brushes[brush]};
         memcpy(entity.origin, pose->origin, sizeof(entity.origin));
         AnglesToAxis(pose->angles, entity.axis);
         R_AddRefEntityToScene(&entity, model, NULL);
@@ -191,10 +198,17 @@ int SpScene(int check)
     SDL_SetWindowTitle(sdl_gl_window, "Campaign");
     Com_LoadBsp(path);
     CM_LoadMap(path, &checksum);
+    extern const dheader_t *Com_GetBsp(int *, unsigned *);
+    int bytes = 0;
+    const dheader_t *bsp = Com_GetBsp(&bytes, NULL);
+    if (bytes <= 0 || !SpCampaignActors(bsp, bytes, NavCollision))
+        return 1;
     SpMission *mission = SpMissionStart(script);
     if (!mission || !mission->world->start.generation)
         return 1;
     view.mission = mission;
+    mission->contact = SpContactBrush;
+    mission->note = SpAnimationNote;
     int briefing = !strncmp(map, "movie_", 6) || !strncmp(map, "slideshow_", 10);
     SpWorld *world = mission->world;
     SpHost *host = world->host;
@@ -210,7 +224,11 @@ int SpScene(int check)
     for (unsigned i = 1; i < view.numBrushes; i++)
         view.brushes[i] = re.RegisterInlineModel(i);
     SpOverlayInit();
+    for (unsigned i = 1; i < host->count; ++i)
+        if (!briefing && host->entities[i].visible && !SpSceneModel(mission,&host->entities[i].pose,0))
+            return 1;
     re.FinishLoadingModels();
+
     Com_LoadSoundAliases(path, "all_sp", SASYS_CGAME);
     re.EndRegistration();
     Com_UnloadBsp();

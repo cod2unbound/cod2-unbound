@@ -12,6 +12,7 @@ extern void FS_InitFilesystem(void), Com_InitHunkMemory(void), FxMem_Init(void);
 extern void Sys_Init(void), Scr_Init(void), XAnimInit(void), DObjInit(void);
 extern void CL_InitOnceForAllClients(void), CL_InitRenderer(void), SND_Init(void);
 extern const dvar_t *cg_marks;
+extern void Com_InitDObj(void);
 extern int FX_InitSystem(int);
 extern void BG_RegisterDvars(void), CL_Init(void);
 extern int Sys_SystemMemoryMB(void);
@@ -79,6 +80,7 @@ int SpClient(const char *data, const char *home, int check)
     fprintf(stderr, "Campaign shader cache: %s\n", cache);
     CL_InitRenderer();
     SND_Init();
+    Com_InitDObj();
     /* The renderer visits decals even in a scene with no combat. */
     cg_marks = Dvar_RegisterBool("cg_marks", 0, 0x1001);
     FX_InitSystem(1);
