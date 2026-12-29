@@ -103,7 +103,7 @@ int Decode_Sample(char *buffer, int maxLength, short *out, int frame_size)
         return 0;
 
     count = frame_size * 2;
-#if (defined(__APPLE__) && defined(COD2_X64)) || COD2_HOSTED
+#if (defined(__APPLE__) && defined(COD2_X64)) || COD2_LINUX_CLIENT || COD2_HOSTED
     /* count is PCM bytes; Speex writes frame_size float samples. */
     for (i = 0; i < frame_size; i++) {
 #else

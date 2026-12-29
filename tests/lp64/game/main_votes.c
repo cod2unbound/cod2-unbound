@@ -20,7 +20,7 @@ const dvar_t *g_maxclients = &maxclients;
 const dvar_t *g_voteAbstainWeight = &abstain;
 const dvar_t *g_banIPs;
 static int commandCount, messageCount, configCount, logCount;
-static int exitMode, sortCount;
+static int exitMode, sortCount, useLibcSort;
 static int (*rankCompare)(const void *, const void *);
 static char command[128], message[128];
 
@@ -108,18 +108,15 @@ int FS_Write(const void *buffer, int length, fileHandle_t handle)
     ++logCount;
     return length;
 }
-/* The sort is a seam so the exact production static comparator can be exercised. Revisions
- * before the original's own sort call qsort instead (--baseline). */
-void RankSort(void *base, size_t count, size_t size, int (*compare)(const void *, const void *))
+/* Inspect the unsorted slots and comparator separately from the host sort. */
+void CaptureRankSort(void *base, size_t count, size_t size, int (*compare)(const void *, const void *))
 {
     assert(base == level.sortedClients && count == (size_t)level.numConnectedClients);
     assert(size == sizeof(int) && level.bUpdateScoresForIntermission == 0);
     rankCompare = compare;
     ++sortCount;
-}
-void qsort(void *base, size_t count, size_t size, int (*compare)(const void *, const void *))
-{
-    RankSort(base, count, size, compare);
+    if (useLibcSort)
+        qsort(base, count, size, compare);
 }
 static void Reset(void)
 {
@@ -131,7 +128,7 @@ static void Reset(void)
     maxclients.current.integer = 4;
     abstain.current.value = 0.5f;
     commandCount = messageCount = configCount = logCount = sortCount = 0;
-    exitMode = 0;
+    exitMode = useLibcSort = 0;
     rankCompare = NULL;
     command[0] = message[0] = 0;
 }
@@ -179,6 +176,38 @@ static void RankComparator(void)
     clients[0].sess.connected = CON_CONNECTING; Pair(1, -1);
     clients[1].sess.connected = CON_CONNECTING; Pair(1, 1);
 }
+static void RankSort(void)
+{
+    Reset();
+    useLibcSort = 1;
+    for (int i = 0; i < 8; ++i) {
+        clients[i].sess.connected = CON_CONNECTED;
+        clients[i].sess.cs.team = TEAM_FREE;
+        clients[i].sess.score = 10;
+    }
+    clients[0].sess.deaths = 4;
+    clients[1].sess.cs.team = TEAM_SPECTATOR;
+    clients[2].sess.connected = CON_CONNECTING;
+    clients[3].sess.deaths = 2;
+    clients[4].sess.connected = CON_DISCONNECTED;
+    clients[5].sess.cs.team = TEAM_SPECTATOR;
+    clients[5].sess.score = 50;
+    clients[6].sess.deaths = 2;
+    clients[7].sess.score = 11;
+    clients[7].sess.deaths = 8;
+    CalculateRanks();
+    assert(sortCount == 1 && level.bUpdateScoresForIntermission == 1);
+    assert(level.numConnectedClients == 7 && level.numVotingClients == 4);
+    const int *slots = level.sortedClients;
+    printf("libc rank order:");
+    for (int i = 0; i < level.numConnectedClients; ++i)
+        printf(" %d", slots[i]);
+    puts("");
+    assert(slots[0] == 7 && slots[3] == 0);
+    /* Equal scores and deaths give no guarantee of stable order. */
+    assert((slots[1] == 3 && slots[2] == 6) || (slots[1] == 6 && slots[2] == 3));
+    assert(slots[4] == 1 && slots[5] == 5 && slots[6] == 2);
+}
 static void BeginVote(void)
 {
     Reset();
@@ -216,6 +245,21 @@ static void VoteEarly(void)
 }
 static void VoteExpiry(void)
 {
+    /* Five abstentions times the stored 0.2f round to 1 in single precision.
+       Promoting the weight before multiplication gives just over 1, so
+       Linux and Windows fail this vote, while the Mac passes it. */
+    BeginVote(); level.time = 2000; level.numVotingClients = 7;
+    level.voteYes = 2; abstain.current.value = 0.2f;
+    assert(5.0 * abstain.current.value > 1.0);
+    CheckVote();
+#if (defined(__linux__) || defined(_WIN32)) && !defined(__EMSCRIPTEN__)
+    Result(0);
+#else
+    Result(1);
+#endif
+    BeginVote(); level.time = 2000; level.numVotingClients = 8;
+    level.voteYes = 3; abstain.current.value = 0.2f;
+    CheckVote(); Result(1); /* Three yes beats either rounded value. */
     BeginVote(); level.time = 2000; level.numVotingClients = 8;
     level.voteYes = 3; level.voteNo = 1;
     CheckVote(); Result(0); /* Strict >: three yes versus one no + ceil(4/2). */
@@ -263,23 +307,28 @@ static void ExitSetup(void)
     clients[1].sess.connected = CON_CONNECTING;
     clients[2].sess.connected = CON_DISCONNECTED;
 }
-static void ExitComplete(void)
+static void ExitComplete(int logging)
 {
-    ExitSetup(); ExitLevel();
-    assert(logCount == 1);
+    ExitSetup();
+    if (!logging)
+        level.logFile = 0;
+    /* The server decides whether to rotate when it runs the queued command.
+       ExitLevel always queues it before clearing scores in either edition. */
+    ExitLevel();
+    assert(commandCount == 1 && logCount == logging);
     assert(level.teamScores[TEAM_FREE] == 33 && level.teamScores[TEAM_SPECTATOR] == 34);
     for (int i = 0; i < 8; ++i) {
         assert(clients[i].sess.score == ((i == 0 || i == 3) ? 0 : 70 + i));
         assert(clients[i].sess.deaths == 90 + i);
         assert(clients[i].sess.connected == (i == 2 ? CON_DISCONNECTED : i < 4 ? CON_CONNECTING : CON_CONNECTED));
     }
-    assert(commandCount == 1);
 }
 int main(int argc, char **argv)
 {
     assert(argc == 2);
     if (!strcmp(argv[1], "rank-counts")) RankCounts();
     else if (!strcmp(argv[1], "rank-comparator")) RankComparator();
+    else if (!strcmp(argv[1], "rank-sort")) RankSort();
     else if (!strcmp(argv[1], "vote-execute")) VoteExecute();
     else if (!strcmp(argv[1], "vote-early")) VoteEarly();
     else if (!strcmp(argv[1], "vote-expiry")) VoteExpiry();
@@ -287,7 +336,8 @@ int main(int argc, char **argv)
     else if (!strcmp(argv[1], "vote-rollover-expired")) VoteRolloverExpired();
     else if (!strcmp(argv[1], "vote-rollover-schedule-early")) VoteRolloverSchedule(1);
     else if (!strcmp(argv[1], "vote-rollover-schedule-expiry")) VoteRolloverSchedule(0);
-    else if (!strcmp(argv[1], "exit-level")) ExitComplete();
+    else if (!strcmp(argv[1], "exit-level")) ExitComplete(1);
+    else if (!strcmp(argv[1], "exit-no-log")) ExitComplete(0);
 #if MAIN_VOTES_ALLOCATOR
     else if (!strcmp(argv[1], "allocator")) Allocator();
 #endif

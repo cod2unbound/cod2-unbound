@@ -15,8 +15,9 @@ engine to native macOS arm64. It runs directly on Apple silicon, with raw mouse
 input, native audio and a Metal renderer. Bring a licensed copy of Call of
 Duty 2: no game content is included. Since 0.5 it also runs on x64 PCs with
 Windows 10 (22H2) or Windows 11, with the same launcher and both editions.
-Since 0.6 it also runs in a browser, with nothing to install. Linux is next on
-the [roadmap](docs/ROADMAP.md).
+Since 0.6 it also runs in a browser, with nothing to install. The Linux x86-64
+port is in testing. See the [build guide](docs/linux.md) and
+[what has been verified](docs/macos-port/release-0.7.0-verification.md).
 Until 0.3.6 the app was called CoD2 Silicon.
 
 **To play on Mac:** download the disk image from

@@ -3,7 +3,7 @@
 #include "cod2_feature_config.h"
 #include "ui_console_mode.h"
 
-#if COD2_FEATURE_GAMEPAD
+#if COD2_FEATURE_GAMEPAD && !COD2_LINUX_CLIENT
 
 extern uiInfo_t *uiInfo;
 

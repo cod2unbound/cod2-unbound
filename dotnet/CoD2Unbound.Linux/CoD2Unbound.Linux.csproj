@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- Both desktop hosts use the same managed socket implementation. -->
+    <Compile Include="../CoD2Unbound.Windows/Platform/WindowsUdpTransport.cs" Link="Game/DesktopUdpTransport.cs" />
+    <ProjectReference Include="../CoD2Unbound.Core/CoD2Unbound.Core.csproj" />
+    <InternalsVisibleTo Include="CoD2Unbound.Linux.Tests" />
+    <InternalsVisibleTo Include="CoD2Unbound.Linux.App" />
+  </ItemGroup>
+</Project>

@@ -493,7 +493,7 @@ static GfxRenderTargetId RB_ApplyGlowFilter(GfxRenderTargetId srcRenderTarget, G
 
     g_TotalFilterPasses += passCount;
 
-#if COD2_MAC_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
+#if COD2_MAC_D3D9 || COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     /* Direct3D resolve and filter targets keep the top row first. */
     RB_ApplyFilterPasses(&filter, 0);
 #else
@@ -613,7 +613,7 @@ void RB_GaussianFilterImage(float radius, GfxRenderTargetId renderTargetId)
 {
     GfxImageFilter filter;
     int passCount;
-#if !(COD2_MAC_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9))
+#if !(COD2_MAC_D3D9 || COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9))
     int passIndex;
 #endif
     r_backEndGlobals_t *be;
@@ -622,7 +622,7 @@ void RB_GaussianFilterImage(float radius, GfxRenderTargetId renderTargetId)
 #if COD2_RECONCILED
     float scaledRadiusY;
 #endif
-#if !(COD2_MAC_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9))
+#if !(COD2_MAC_D3D9 || COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9))
     int oddPassCount;
 #endif
 
@@ -669,7 +669,7 @@ void RB_GaussianFilterImage(float radius, GfxRenderTargetId renderTargetId)
     }
     filter.passCount = passCount;
 
-#if COD2_MAC_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
+#if COD2_MAC_D3D9 || COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     /* StretchRect and the Direct3D filter targets keep the top row first. */
     RB_ApplyFilterPasses(&filter, 0);
 #else

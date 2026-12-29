@@ -46,6 +46,7 @@ subprocess.run([*flags, str(ROOT / 'tests/platform/macos_files.c'),
                 str(ROOT / 'src/PC/zlib/unzip.c'), str(ROOT / 'src/Mac/Main/mac_common.c'),
                 str(ROOT / 'src/PC/qcommon/files.c'), str(ROOT / 'src/PC/universal/com_shared.c'),
                 str(ROOT / 'src/PC/qcommon/dl_main.c'), str(ROOT / 'src/Mac/Tools/MacFiles.c'),
+                str(ROOT / 'src/Mac/Tools/MacPreferences.c'),
                 str(out / 'fileaccess.o'), '-lz', '-lcurl', '-framework', 'CoreFoundation',
                 '-framework', 'CoreServices', '-Wl,-dead_strip',
                 '-o', str(out / 'files')], cwd=ROOT, check=True)
@@ -77,6 +78,28 @@ print('fixture directory=' + str(fixture), flush=True)
 print('fixture filesystem case_sensitive=' + str(sensitive), flush=True)
 # Use absolute paths independent of the length of the build directory.
 with tempfile.TemporaryDirectory(prefix='ospath-') as scratch:
+    # Each process caches its first path. A truncated temporary name used to
+    # open the destination itself at 519 bytes, or a neighbor beyond that.
+    for length in (519, 520, 900, 1024):
+        home = Path(scratch).resolve() / str(length)
+        remaining = length - len(os.fsencode(home / '.cod2/preferences'))
+        while remaining > 120:
+            home /= 'p' * 100
+            remaining -= 101
+        home /= 'x' * (remaining - 1)
+        prefs = home / '.cod2/preferences'
+        assert len(os.fsencode(prefs)) == length
+        if length < 1024:
+            prefs.parent.mkdir(parents=True)
+            prefs.write_text('sound=1\ndisplay=1\n')
+        neighbor = Path(str(prefs)[:-1]) if length == 520 else Path(scratch) / '.tmp'
+        neighbor.write_text('untouched')
+        subprocess.run([str(out / 'files'), '--preferences', str(home)], cwd=scratch, env=fixture_env, check=True)
+        assert neighbor.read_text() == 'untouched'
+        if length < 1024:
+            assert prefs.read_text() == 'sound=1\ndisplay=2\n'
+            assert list(prefs.parent.glob('preferences*')) == [prefs]
+    print('preference paths: 519, 520, 900 and 1024 bytes', flush=True)
     roots = []
     for length in (160, 200, 255, 400, 900):
         root = Path(scratch).resolve() / str(length)

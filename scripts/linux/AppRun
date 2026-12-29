@@ -1,0 +1,18 @@
+#!/bin/sh
+# Works both on the read-only AppImage mount and after --appimage-extract.
+# Keep the caller's working directory and pass file names and URIs unchanged.
+set -eu
+prefix=$(CDPATH='' cd -P -- "$(dirname -- "$0")" && pwd -P)/usr
+if [ "$#" = 1 ]; then
+    case "$1" in
+        --install-desktop|--uninstall-desktop)
+            : "${APPIMAGE:?Run the AppImage itself for desktop integration}"
+            export COD2_DESKTOP_IMAGE="$APPIMAGE"
+            if [ "$1" = --uninstall-desktop ]; then
+                exec "$prefix/install-desktop.sh" --remove
+            fi
+            exec "$prefix/install-desktop.sh" ;;
+    esac
+fi
+export XDG_DATA_DIRS="$prefix/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+exec "$prefix/bin/cod2-unbound" "$@"

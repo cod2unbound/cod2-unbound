@@ -79,7 +79,7 @@ int Sys_SystemMemoryMB(void)
 #if !COD2_HOSTED
 void Sys_DetectVideoCard(int descLimit, char *description)
 {
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#if COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     extern void Win_D3D9_DetectVideoCard(int descLimit, char *description);
     Win_D3D9_DetectVideoCard(descLimit, description);
 #else

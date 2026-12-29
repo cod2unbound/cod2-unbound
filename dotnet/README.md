@@ -1,7 +1,7 @@
 # CoD2 Unbound launcher core
 
 The solution contains a platform-neutral class library and a headless parity test
-executable. The Windows launcher and a future Linux launcher can reference
+executable. The Windows launcher and Linux platform library reference
 `CoD2Unbound.Core` directly.
 
 ## Build and test
@@ -37,6 +37,46 @@ and a failing exit status. [Ed25519 API proposal](https://github.com/dotnet/runt
 deterministic compilation. The catalogue reader uses source-generated JSON metadata.
 The existing bundled settings and commands catalogue is embedded directly from
 `launcher/Resources/ConfigCatalog.json`.
+
+## Linux platform checks
+
+The container command also runs `CoD2Unbound.Linux.Tests` as an ordinary
+user. This suite is separate from the portable solution because the folder
+and process adapters use Linux file descriptors, file locks and `/proc`.
+The SDK container runs on x86-64 or ARM64. The game target is x86-64.
+
+The default checks use temporary folders, synthetic archives and test
+processes. They cover discovery, setup and saved choices, private settings,
+loadout recovery, desktop links, media, hosting and game launch reservations.
+The browser and update tests use in-memory replies. The report tests inspect
+the local ZIP and check that private information stays out.
+They do not require a graphical desktop or a game installation.
+
+To exercise the native desktop file dialogs, supply a Linux build
+of the test executable to `bash tests/linux/portal.sh /path/to/CoD2Unbound.Linux.Tests`.
+This requires a C compiler, pkg-config, GIO Unix development headers,
+dbus-run-session and timeout. The fixture starts a private bus with its own
+portal service. It checks paths, filters, returned file descriptors and
+cancellation. A desktop session is still needed to check the system picker.
+
+The optional client and server exercises require a disposable Linux home,
+a clean read-only game folder, an isolated loopback network and the test
+environment described in [the Linux checks](../docs/linux.md). Run each
+in a fresh home. Place the Linux `demofacts` helper beside the test executable
+for the recording check. Keep game data and recordings outside the build.
+
+The join check starts a local dedicated server, adds it to Favorites and
+opens a desktop link. The launcher must wait for confirmation before starting
+the client. The check polls the hosted player list twice and verifies that
+both processes stop. Use the same edition for the two executables.
+
+```sh
+suite=/absolute/CoD2Unbound.Linux.Tests
+python3 -B tests/linux/launcher.py "$suite" client plain /absolute/client --data /absolute/game --output /absolute/first
+python3 -B tests/linux/launcher.py "$suite" server codx /absolute/server --data /absolute/game --output /absolute/second
+python3 -B tests/linux/launcher.py "$suite" join plain /absolute/client --server /absolute/server --data /absolute/game --output /absolute/third
+"$suite" --check-recording /absolute/recording.dm_1 mp_toujane
+```
 
 ## Toolchain checked on 2026-11-21
 
