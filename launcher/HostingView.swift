@@ -757,11 +757,11 @@ private struct HostingRunning: View {
                 FormWideRow("Private invitation", detail: "For friends on your network. Stop sharing to disconnect these guests. Direct links and join codes still work.") {
                     if let id = hosting.invitations[server.id] {
                         let invite = PrivateInvitation(address: address, engine: hosting.asStarted(server).engine, id: id)
-                        HostingCopyButton(hosting: hosting, title: "Copy Invitation", text: invite?.url)
-                        Button("Stop Sharing") { hosting.changeInvitation(server) }.glassAction()
+                        HostingCopyButton(hosting: hosting, title: "Copy invitation", text: invite?.url)
+                        Button("Stop sharing") { hosting.changeInvitation(server) }.glassAction()
                             .disabled(hosting.changingInvitation.contains(server.id))
                     } else {
-                        Button("Create Invitation") { hosting.changeInvitation(server) }.glassAction()
+                        Button("Create invitation") { hosting.changeInvitation(server) }.glassAction()
                             .disabled(hosting.phase(server.id) == .starting || hosting.changingInvitation.contains(server.id) || JoinCode.code(for: address) == nil)
                     }
                 }

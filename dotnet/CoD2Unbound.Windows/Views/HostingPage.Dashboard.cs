@@ -242,7 +242,7 @@ public sealed partial class HostingPage
             string? local = addresses.Network.FirstOrDefault();
             if (lastPhase == HostedPhase.Running && (shown is not null || local is not null && JoinCode.For(local) is not null))
             {
-                var change = page.Action(shown is null ? "Create Invitation" : "Stop Sharing", async () =>
+                var change = page.Action(shown is null ? "Create invitation" : "Stop sharing", async () =>
                 {
                     if (!await page.hosting.ChangeInvitationAsync(server.Id, shown))
                         page.Notify("The server didn’t confirm the invitation change. Try again.");
@@ -253,7 +253,7 @@ public sealed partial class HostingPage
                     ? PrivateInvitation.Create(local, server.Engine, group.ToString("N")) : null;
                 joinRows.Children.Add(FormRow("Private invitation",
                     Caption("For friends on your network. Stop sharing to disconnect these guests. Direct links and join codes still work."),
-                    invite is null ? change : Buttons(CopyButton("Copy Invitation", invite.Url), change)));
+                    invite is null ? change : Buttons(CopyButton("Copy invitation", invite.Url), change)));
             }
             if (wifi)
                 joinRows.Children.Add(FormRow("This PC is on Wi-Fi", Caption("A network cable is steadier for your players."),

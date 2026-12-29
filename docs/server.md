@@ -169,13 +169,13 @@ server.
 **Copy Link** and the join code give friends the server address. Anyone who
 knows it can still try to join under your usual server settings.
 
-For a group you can disconnect together, choose **Create Invitation** and
-then **Copy Invitation**. Send it to friends on your network. They can open
+For a group you can disconnect together, choose **Create invitation** and
+then **Copy invitation**. Send it to friends on your network. They can open
 it in CoD2 Unbound on Mac or Windows, check the address and game version,
 and choose **Join**. Close a running game first. Give friends any server
 password separately.
 
-**Stop Sharing** disconnects only the players who joined with that invitation.
+**Stop sharing** disconnects only the players who joined with that invitation.
 The server keeps running. The old invitation stops working, even after you
 create a new one. To restrict direct access too, use a server password.
 
