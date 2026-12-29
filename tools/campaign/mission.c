@@ -259,6 +259,8 @@ void MissionBind(void)
     MissionField("float", "radius");
     MissionField("string", "anim_movement");
     MissionField("string", "weapon");
+    MissionField("string", "grenadeweapon");
+    MissionField("int", "grenadeammo");
     MissionField("string", "anim_gunhand");
     MissionField("string", "anim_guninhand");
     MissionField("int", "anim_prevputguninhandtime");
@@ -295,7 +297,7 @@ void Scr_GetObjectField(unsigned cls, int n, int field)
             PushField(field, v);
         else if (field == 3)
             Scr_AddString("");
-        else if (field >= 7 && field < 10)
+        else if ((field >= 7 && field < 10) || !strcmp(fields[field],"grenadeammo"))
             Scr_AddInt(0);
     }
 }
@@ -898,6 +900,57 @@ static void ScriptShot(scr_entref_t ref)
     Stop("method shoot-weapon");
 }
 
+static void MagicGrenade(scr_entref_t ref)
+{
+    Entity(ref.classnum,ref.entnum);
+    const char *gun = Read(ref.entnum,"grenadeweapon");
+    const char *count = Read(ref.entnum,"grenadeammo");
+    int ammo = count ? atoi(count) : 0;
+    int index = gun ? SpWeaponIndex(&mission.live.inventory,gun) : 0;
+    vec3_t from,to;
+    Scr_GetVector(0,from);
+    Scr_GetVector(1,to);
+    float fuse = Scr_GetNumParam() > 2 ? Scr_GetFloat(2) : 0;
+    if (!mission.live.throwTo || !index || ammo <= 0 || !(fuse >= 0 && fuse < 3600))
+        Stop("method magicgrenade-unavailable");
+    if (!mission.live.throwTo(index,from,to,fuse)) Stop("method magicgrenade-capacity");
+    char left[16];
+    snprintf(left,sizeof(left),"%d",ammo-1);
+    Write(ref.entnum,"grenadeammo",Copy(left));
+}
+
+static void ClosestEnt(void)
+{
+    extern unsigned Scr_GetObject(unsigned), GetArraySize(unsigned), FindArrayVariable(unsigned,int);
+    extern unsigned Scr_GetEntityIdRef(unsigned);
+    extern VariableUnion *GetVariableValueAddress(unsigned);
+    vec3_t point;
+    Scr_GetVector(0,point);
+    if (Scr_GetPointerType(1) != 22) Stop("function getclosestent-array");
+    unsigned array = Scr_GetObject(1), n = GetArraySize(array);
+    float nearest = INFINITY;
+    SpId best = {0};
+    for (unsigned i = 0; i < n; ++i) {
+        unsigned entry = FindArrayVariable(array,i);
+        if (!entry || GetVarType(entry) != 1) continue;
+        unsigned object = GetVariableValueAddress(entry)->pointerValue;
+        if (GetVarType(object) != 21) continue;
+        unsigned slot = Scr_GetEntityIdRef(object);
+        if (slot >= host.count) continue;
+        SpPose *pose = &host.entities[slot].pose;
+        float d = 0;
+        for (int j = 0; j < 3; ++j) {
+            float delta = pose->origin[j]-point[j];
+            d += delta*delta;
+        }
+        if (pose->id.generation && d < nearest) {
+            best = pose->id;
+            nearest = d;
+        }
+    }
+    if (best.generation) Scr_AddEntityNum(best.slot,0);
+}
+
 static void WeaponModel(void)
 {
     const char *name = Scr_GetString(0);
@@ -1440,7 +1493,7 @@ BuiltinFunction MissionFunction(const char *name)
         {"playfx", PlayEffect}, {"playfxontag", EffectOnTag},
         {"getent", GetEnt}, {"getentarray", GetEntArray}, {"isdefined", Defined},
         {"setsavedcvar", SetSaved}, {"setcvar", SetCvar}, {"getcvar", GetCvar},
-        {"animhasnotetrack", HasNote}, {"bullettrace", BulletTrace},
+        {"getclosestent", ClosestEnt}, {"animhasnotetrack", HasNote}, {"bullettrace", BulletTrace},
         {"getcvarint", GetCvarInt}, {"getcvarfloat", GetCvarFloat}, {"gettime", GetTime},
         {"tolower", Lower}, {"setexpfog", ExpFog}, {"setcullfog", CullFog},
         {"precachemodel", Model}, {"precacheitem", Item}, {"precacheshellshock", Shock},
@@ -1498,6 +1551,7 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "setpotentialthreat")) return (BuiltinMethod)PotentialThreat;
     if (!strcmp(name, "enableaimassist")) return (BuiltinMethod)EnableAssist;
     if (!strcmp(name, "disableaimassist")) return (BuiltinMethod)DisableAssist;
+    if (!strcmp(name, "magicgrenade")) return (BuiltinMethod)MagicGrenade;
     if (!strcmp(name, "shoot")) return (BuiltinMethod)ScriptShot;
     if (!strcmp(name, "setcandamage")) return (BuiltinMethod)Damageable;
     BuiltinMethod weapon = MissionWeaponMethod(name);

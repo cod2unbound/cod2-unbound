@@ -19,6 +19,7 @@ typedef struct {
     SpWorld *world;
     SpContact contact, projectileContact;
     SpProjectile *projectiles;
+    int (*throwTo)(int, const float *, const float *, float);
     const char *(*note)(const char *animation, unsigned index, float *fraction);
     const char *checkpoint;
     unsigned checkpointTick;

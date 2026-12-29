@@ -259,6 +259,10 @@ class ScriptTests(unittest.TestCase):
                 if (gettime() != 250) late_damage();
                 refill = spawn("weapon_dummy", (50,0,0));
                 if (refill.model != "xmodel/prop_test") wrong_refill();
+                choices = [];
+                choices[0] = refill;
+                choices[1] = g;
+                if (getclosestent((22,0,0),choices) != g) wrong_nearest();
                 hit = bullettrace((0,0,80),(0,0,0),false,level.player);
                 if (hit["position"] != (0,0,60) || hit["normal"] != (0,0,1) || hit["entity"] != e) wrong_trace();
                 e rotatevelocity((0,100,0), .05);
