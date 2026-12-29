@@ -289,7 +289,8 @@ class ScriptTests(unittest.TestCase):
             e setmodel("xmodel/test");
             old = e setcontents(1);
             if (old || e setcontents(old) != 1) wrong_contents();
-            part = getpartname("xmodel/test", 0);
+            if (getpartname("xmodel/test", 0) != "tag_weapon_right") wrong_root();
+            part = getpartname("xmodel/test", 1);
             if (part != "tag_seat") wrong_part();
             p = e gettagorigin(part);
             if (p != (12,3,4)) bad_tag();
