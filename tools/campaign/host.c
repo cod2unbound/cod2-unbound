@@ -11,6 +11,7 @@ const SpField spClockFields[] = {
 const SpField spEntityFields[] = {
     SP_FIELD(SpEntity, pose.id, "slot+generation"), SP_FIELD(SpEntity, pose.model, "u32"),
     SP_FIELD(SpEntity, pose.origin, "vec3"), SP_FIELD(SpEntity, pose.angles, "vec3"),
+    SP_FIELD(SpEntity, parent, "slot+generation"), SP_FIELD(SpEntity, relative, "vec3"),
     SP_FIELD(SpEntity, visible, "bool"), {0}
 };
 const SpField spCommandFields[] = {
@@ -83,6 +84,44 @@ SpEntity *SpResolve(SpHost *h, SpId id)
     return e->pose.id.generation == id.generation ? e : NULL;
 }
 
+int SpLink(SpHost *h, SpId child, SpId parent)
+{
+    SpEntity *e = SpResolve(h, child), *base = SpResolve(h, parent);
+    if (!e || (!base && parent.generation))
+        return 0;
+    for (SpEntity *p = base; p; p = SpResolve(h, p->parent))
+        if (p == e)
+            return 0;
+    e->parent = parent;
+    for (int j = 0; j < 3; j++)
+        e->relative[j] = base ? e->pose.origin[j] - base->pose.origin[j] : 0;
+    return 1;
+}
+
+void SpSyncLinks(SpHost *h)
+{
+    /* Resolve from the root regardless of slot order. SpLink rejects cycles. */
+    for (unsigned i = 0; i < h->count; i++) {
+        SpEntity *e = &h->entities[i];
+        if (!e->parent.generation)
+            continue;
+        float offset[3] = {0};
+        SpEntity *root = e;
+        while (root->parent.generation) {
+            SpEntity *next = SpResolve(h, root->parent);
+            if (!next) {
+                root->parent = (SpId){0};
+                break;
+            }
+            for (int j = 0; j < 3; j++)
+                offset[j] += root->relative[j];
+            root = next;
+        }
+        for (int j = 0; j < 3; j++)
+            e->pose.origin[j] = root->pose.origin[j] + offset[j];
+    }
+}
+
 int SpRemove(SpHost *h, SpId id)
 {
     SpEntity *e = SpResolve(h, id);
@@ -139,6 +178,7 @@ int SpAdvance(SpHost *h, unsigned elapsed, SpStep step, SpPresent present, void 
         h->state.tick++;
         if (step && !step(h))
             return 0;
+        SpSyncLinks(h);
         SpFrame *f = SpFreeze(h);
         if (!f)
             return 0;

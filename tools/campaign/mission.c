@@ -4,6 +4,7 @@
 #include <ctype.h>
 #include <strings.h>
 
+extern void Scr_AddStruct(void), Scr_FreeEntityNum(int, int);
 extern void Scr_SetClassMap(int), Scr_AddClassField(int, const char *, unsigned);
 extern void Scr_AllocGameVariable(void), Scr_IncTime(void), Scr_RunCurrentThreads(void);
 extern void Scr_FreeThread(int), Scr_ShutdownSystem(int, int);
@@ -20,24 +21,30 @@ extern scrVarPub_t scrVarPub;
 
 typedef struct { const char *key, *value; int saved; } Setting;
 typedef struct { const char *kind, *name; } Asset;
+typedef struct { int resource; unsigned tick; float vectors[3][3]; } SpEffect;
 typedef struct { const char *key, *value; } Pair;
 typedef struct { Pair *fields; unsigned count; } Record;
 typedef struct {
     Setting settings[512];
     Asset assets[8192];
+    SpEffect effects[2048];
+    unsigned effectCount, messages;
     unsigned variables, resources;
     float fog[7];
-    const char *viewModel;
+    const char *viewModel, *ambient, *difficulty;
+    float cullDistance;
 } Mission;
 const SpField spMissionFields[] = {
     SP_FIELD(Mission, settings, "key,value,saved[]"), SP_FIELD(Mission, assets, "kind,name[]"),
-    SP_FIELD(Mission, fog, "f32[7]"), SP_FIELD(Mission, viewModel, "string"), {0}
+    SP_FIELD(Mission, effects, "resource,tick,origin,forward,up[]"),
+    SP_FIELD(Mission, ambient, "string"), SP_FIELD(Mission, difficulty, "string"),
+    SP_FIELD(Mission, cullDistance, "f32"), SP_FIELD(Mission, fog, "f32[7]"), SP_FIELD(Mission, viewModel, "string"), {0}
 };
 static SpHost host;
 static Mission mission;
 static Record *records;
 static int observed;
-static const char *fields[] = {"classname", "targetname", "target", "model", "script_noteworthy",
+static const char *fields[1024] = {"classname", "targetname", "target", "model", "script_noteworthy",
                                "origin", "angles", "spawnflags", "count", "health"};
 
 static void *Allocate(size_t size)
@@ -155,16 +162,82 @@ void MissionInit(const char *map)
     if (!SpBegin(&host, 32768, 1))
         Failure("host", 0);
     records = Allocate(host.capacity * sizeof(*records));
+    mission.difficulty = "medium";
+    FindSetting("g_gameskill", 1)->value = "1";
     Create();
     Write(0, "classname", "player");
     FindSetting("mapname", 1)->value = map;
+}
+
+extern unsigned SL_GetCanonicalString(const char *);
+extern void Scr_SetStructField(unsigned, unsigned);
+extern scrVmPub_t scrVmPub;
+static unsigned fieldCount = 10;
+static const char *kinds[1024] = {"string", "string", "string", "string", "string",
+                                   "vector", "vector", "int", "int", "int"};
+
+void MissionField(const char *kind, const char *name)
+{
+    for (unsigned i = 0; i < fieldCount; ++i)
+        if (!strcasecmp(fields[i], name))
+            return;
+    if (fieldCount >= 1024)
+        Failure("field-limit", fieldCount);
+    fields[fieldCount] = Copy(name);
+    kinds[fieldCount++] = Copy(kind);
+}
+
+static void PushField(unsigned field, const char *s)
+{
+    if (!strcmp(kinds[field], "int"))
+        Scr_AddInt(atoi(s));
+    else if (!strcmp(kinds[field], "float"))
+        Scr_AddFloat(strtof(s, NULL));
+    else if (!strcmp(kinds[field], "vector")) {
+        float v[3] = {0};
+        sscanf(s, "%f %f %f", v, v+1, v+2);
+        Scr_AddVector(v);
+    } else
+        Scr_AddString(s);
+}
+
+static void InitLevel(void)
+{
+    unsigned *objects = Allocate(host.count * sizeof(unsigned));
+    Scr_MakeArray();
+    for (unsigned i = 1; i < host.count; ++i) {
+        const char *cls = Read(i, "classname");
+        if (!cls || strcmp(cls, "script_struct"))
+            continue;
+        Scr_AddStruct();
+        objects[i] = scrVmPub.top->u.pointerValue;
+        Scr_AddArray();
+    }
+    Scr_SetStructField(scrVarPub.levelId, SL_GetCanonicalString("struct"));
+    for (unsigned i = 1; i < host.count; ++i) {
+        if (!objects[i])
+            continue;
+        for (unsigned j = 0; j < records[i].count; ++j) {
+            Pair pair = records[i].fields[j];
+            for (unsigned f = 0; f < fieldCount; ++f)
+                if (!strcasecmp(pair.key, fields[f])) {
+                    PushField(f, pair.value);
+                    Scr_SetStructField(objects[i], SL_GetCanonicalString(fields[f]));
+                    break;
+                }
+        }
+    }
+    Scr_AddEntityNum(0, 0);
+    Scr_SetStructField(scrVarPub.levelId, SL_GetCanonicalString("player"));
+    Scr_AddInt(1);
+    Scr_SetStructField(scrVarPub.levelId, SL_GetCanonicalString("gameskill"));
 }
 
 void MissionBind(void)
 {
     Scr_AllocGameVariable();
     Scr_SetClassMap(0);
-    for (unsigned i = 0; i < sizeof(fields)/sizeof(*fields); ++i)
+    for (unsigned i = 0; i < fieldCount; ++i)
         Scr_AddClassField(0, fields[i], i);
 }
 
@@ -182,10 +255,12 @@ void Scr_GetObjectField(unsigned cls, int n, int field)
         Scr_AddVector(field == 5 ? e->pose.origin : e->pose.angles);
     else {
         const char *v = Read(n, fields[field]);
-        if (field >= 7)
-            Scr_AddInt(v ? atoi(v) : 0);
-        else if (v)
-            Scr_AddString(v);
+        if (v)
+            PushField(field, v);
+        else if (field == 3)
+            Scr_AddString("");
+        else if (field >= 7 && field < 10)
+            Scr_AddInt(0);
     }
 }
 
@@ -199,7 +274,7 @@ int Scr_SetObjectField(unsigned cls, int n, int field)
     return 1;
 }
 
-static void Lookup(int array)
+static void Lookup(int array, int nodes)
 {
     unsigned args = Scr_GetNumParam();
     if (args != 2 && !(array && !args))
@@ -211,6 +286,10 @@ static void Lookup(int array)
         Scr_MakeArray();
     for (unsigned i = 0; i < host.count; ++i) {
         if (!host.entities[i].pose.id.generation)
+            continue;
+        const char *cls = Read(i, "classname");
+        if (!cls || nodes != (!strncmp(cls, "node_", 5) ? 1 :
+                             !strncmp(cls, "info_vehicle_node", 17) ? 2 : 0))
             continue;
         const char *value = key ? Read(i, key) : NULL;
         if (key && (!value || strcmp(value, name)))
@@ -224,8 +303,8 @@ static void Lookup(int array)
     }
 }
 
-static void GetEnt(void) { Lookup(0); }
-static void GetEntArray(void) { Lookup(1); }
+static void GetEnt(void) { Lookup(0, 0); }
+static void GetEntArray(void) { Lookup(1, 0); }
 static void Defined(void) { Scr_AddBool(Scr_GetType(0) != 0); }
 static void Set(int saved)
 {
@@ -294,9 +373,198 @@ static void ViewModel(scr_entref_t ref)
     mission.viewModel = Copy(Scr_GetString(0));
 }
 
+static void GetNodeArray(void) { Lookup(1, 1); }
+static void GetNode(void) { Lookup(0, 1); }
+static void Turret(void) { Register("turret", Scr_GetString(0)); }
+static void Vehicle(void) { Register("vehicle", Scr_GetString(0)); }
+static void Rumble(void) { Register("rumble", Scr_GetString(0)); }
+static void Ambient(void) { mission.ambient = Copy(Scr_GetString(0)); }
+static void Cull(void) { mission.cullDistance = Scr_GetFloat(0); }
+static void Difficulty(void) { Scr_AddString(mission.difficulty); }
+static void AssertTrue(void)
+{
+    if (!Scr_GetInt(0))
+        Failure("assertion", host.state.tick);
+}
+static unsigned RandomBits(void)
+{
+    host.state.seed = 1664525u * host.state.seed + 1013904223u;
+    return host.state.seed;
+}
+static void RandomInt(void)
+{
+    int n = Scr_GetInt(0);
+    if (n <= 0)
+        Failure("random-limit", 0);
+    Scr_AddInt((int)(((uint64_t)RandomBits() * n) >> 32));
+}
+static void RandomFloat(void) { Scr_AddFloat((RandomBits() >> 8) * (1.f / 16777216) * Scr_GetFloat(0)); }
+static void Spawn(void)
+{
+    const char *cls = Scr_GetString(0);
+    SpEntity *e = Create();
+    unsigned slot = e->pose.id.slot;
+    records[slot] = (Record){0};
+    Write(slot, "classname", Copy(cls));
+    Scr_GetVector(1, e->pose.origin);
+    if (Scr_GetNumParam() > 2)
+        Write(slot, "spawnflags", Copy(Scr_GetString(2)));
+    Scr_AddEntityNum(slot, 0);
+}
+static void Delete(scr_entref_t ref)
+{
+    SpEntity *e = Entity(ref.classnum, ref.entnum);
+    if (!ref.entnum || !SpRemove(&host, e->pose.id))
+        Failure("delete", ref.entnum);
+    Scr_FreeEntityNum(ref.entnum, ref.classnum);
+}
+static void Hide(scr_entref_t ref) { Entity(ref.classnum, ref.entnum)->visible = 0; }
+static void Show(scr_entref_t ref) { Entity(ref.classnum, ref.entnum)->visible = 1; }
+static void Flag(scr_entref_t ref, const char *name, const char *value)
+{
+    Entity(ref.classnum, ref.entnum);
+    Write(ref.entnum, name, value);
+}
+static void Solid(scr_entref_t ref) { Flag(ref, "solid", "1"); }
+static void NotSolid(scr_entref_t ref) { Flag(ref, "solid", "0"); }
+static void Disconnect(scr_entref_t ref) { Flag(ref, "paths", "0"); }
+static void Connect(scr_entref_t ref) { Flag(ref, "paths", "1"); }
+
+extern void vectoangles(const float *, float *), AngleVectors(const float *, float *, float *, float *);
+static void VehicleNode(void) { Lookup(0, 2); }
+static void VehicleNodes(void) { Lookup(1, 2); }
+static void ToAngles(void)
+{
+    vec3_t v, angles;
+    Scr_GetVector(0, v);
+    vectoangles(v, angles);
+    Scr_AddVector(angles);
+}
+static void Axis(int n)
+{
+    vec3_t angles, axes[3];
+    Scr_GetVector(0, angles);
+    AngleVectors(angles, axes[0], axes[1], axes[2]);
+    Scr_AddVector(axes[n]);
+}
+static void Forward(void) { Axis(0); }
+static void Right(void) { Axis(1); }
+static void Up(void) { Axis(2); }
+static void Cos(void) { Scr_AddFloat(cosf(Scr_GetFloat(0) * (float)(M_PI / 180))); }
+static void Sin(void) { Scr_AddFloat(sinf(Scr_GetFloat(0) * (float)(M_PI / 180))); }
+static void IntValue(void)
+{
+    if (Scr_GetType(0) == 2) {
+        Scr_AddInt(atoi(Scr_GetString(0)));
+        return;
+    }
+    float f = Scr_GetFloat(0);
+    if (!isfinite(f) || f < -2147483648.f || f >= 2147483648.f)
+        Failure("int-range", 0);
+    Scr_AddInt((int)f);
+}
+static void PrintLine(void)
+{
+    /* Count diagnostic output without writing script data to the test log. */
+    ++mission.messages;
+}
+static void SetModel(scr_entref_t ref)
+{
+    SpEntity *e = Entity(ref.classnum, ref.entnum);
+    const char *name = Scr_GetString(0);
+    e->pose.model = *name ? Register("model", name) : 0;
+    Write(ref.entnum, "model", Copy(name));
+    e->visible = *name != 0;
+}
+static void Shadow(scr_entref_t ref) { Flag(ref, "shadowhint", Copy(Scr_GetString(0))); }
+static void LoopSound(scr_entref_t ref) { Flag(ref, "loopsound", Copy(Scr_GetString(0))); }
+static void StopLoop(scr_entref_t ref) { Flag(ref, "loopsound", NULL); }
+static void PlayEffect(void)
+{
+    int id = Scr_GetInt(0);
+    if (id < 1 || (unsigned)id > mission.resources || strcmp(mission.assets[id-1].kind, "fx"))
+        Failure("effect-id", id);
+    if (mission.effectCount == 2048 || Scr_GetNumParam() < 2 || Scr_GetNumParam() > 4)
+        Failure("effect", mission.effectCount);
+    SpEffect *fx = &mission.effects[mission.effectCount++];
+    fx->resource = id;
+    fx->tick = host.state.tick;
+    for (unsigned i = 1; i < Scr_GetNumParam(); ++i)
+        Scr_GetVector(i, fx->vectors[i-1]);
+}
+
+static void IgnoreGoals(scr_entref_t ref)
+{
+    Flag(ref, "ignoregoals", Scr_GetInt(0) ? "1" : "0");
+}
+
+extern scr_entref_t Scr_GetEntityRef(unsigned);
+static Pair tags[32768];
+static unsigned tagCount;
+void MissionTag(const char *model, const char *tag)
+{
+    if (tagCount == 32768)
+        Failure("tag-limit", tagCount);
+    tags[tagCount++] = (Pair){Copy(model), Copy(tag)};
+}
+static void Link(scr_entref_t ref)
+{
+    SpEntity *child = Entity(ref.classnum, ref.entnum);
+    scr_entref_t other = Scr_GetEntityRef(0);
+    SpEntity *base = Entity(other.classnum, other.entnum);
+    if (Scr_GetNumParam() > 2)
+        Stop("method linkto-offset");
+    const char *tag = Scr_GetNumParam() == 2 ? Scr_GetString(1) : NULL;
+    if (tag && *tag) {
+        const char *model = Read(other.entnum, "model");
+        unsigned i = 0;
+        while (model && i < tagCount &&
+               (strcasecmp(tags[i].key, model) || strcasecmp(tags[i].value, tag)))
+            ++i;
+        if (!model || i == tagCount)
+            Stop("method linkto-missing-tag");
+    }
+    /* Without an explicit offset the world pose is retained. The tag is
+       required by the animation consumer when the parent starts moving. */
+    Write(ref.entnum, "parenttag", tag ? Copy(tag) : NULL);
+    if (!SpLink(&host, child->pose.id, base->pose.id))
+        Failure("link-cycle", ref.entnum);
+}
+static void Unlink(scr_entref_t ref)
+{
+    SpSyncLinks(&host);
+    SpLink(&host, Entity(ref.classnum, ref.entnum)->pose.id, (SpId){0});
+}
+
 BuiltinFunction MissionFunction(const char *name)
 {
     static const struct { const char *name; void (*fn)(void); } table[] = {
+        {"getnodearray", GetNodeArray},
+        {"getnode", GetNode},
+        {"precacheturret", Turret},
+        {"precachevehicle", Vehicle},
+        {"precacherumble", Rumble},
+        {"ambientplay", Ambient},
+        {"setculldist", Cull},
+        {"getdifficulty", Difficulty},
+        {"assert", AssertTrue},
+        {"assertex", AssertTrue},
+        {"randomint", RandomInt},
+        {"randomfloat", RandomFloat},
+        {"spawnstruct", Scr_AddStruct},
+        {"spawn", Spawn},
+        {"getvehiclenode", VehicleNode},
+        {"getvehiclenodearray", VehicleNodes},
+        {"vectortoangles", ToAngles},
+        {"anglestoforward", Forward},
+        {"anglestoright", Right},
+        {"anglestoup", Up},
+        {"cos", Cos},
+        {"sin", Sin},
+        {"int", IntValue},
+        {"println", PrintLine},
+        {"print", PrintLine},
+        {"playfx", PlayEffect},
         {"getent", GetEnt}, {"getentarray", GetEntArray}, {"isdefined", Defined},
         {"setsavedcvar", SetSaved}, {"setcvar", SetCvar}, {"getcvar", GetCvar},
         {"getcvarint", GetCvarInt}, {"getcvarfloat", GetCvarFloat}, {"gettime", GetTime},
@@ -311,6 +579,20 @@ BuiltinFunction MissionFunction(const char *name)
 }
 BuiltinMethod MissionMethod(const char *name)
 {
+    if (!strcmp(name, "delete")) return (BuiltinMethod)Delete;
+    if (!strcmp(name, "hide")) return (BuiltinMethod)Hide;
+    if (!strcmp(name, "show")) return (BuiltinMethod)Show;
+    if (!strcmp(name, "solid")) return (BuiltinMethod)Solid;
+    if (!strcmp(name, "notsolid")) return (BuiltinMethod)NotSolid;
+    if (!strcmp(name, "disconnectpaths")) return (BuiltinMethod)Disconnect;
+    if (!strcmp(name, "connectpaths")) return (BuiltinMethod)Connect;
+    if (!strcmp(name, "setmodel")) return (BuiltinMethod)SetModel;
+    if (!strcmp(name, "setshadowhint")) return (BuiltinMethod)Shadow;
+    if (!strcmp(name, "playloopsound")) return (BuiltinMethod)LoopSound;
+    if (!strcmp(name, "stoploopsound")) return (BuiltinMethod)StopLoop;
+    if (!strcmp(name, "setturretignoregoals")) return (BuiltinMethod)IgnoreGoals;
+    if (!strcmp(name, "linkto")) return (BuiltinMethod)Link;
+    if (!strcmp(name, "unlink")) return (BuiltinMethod)Unlink;
     return !strcmp(name, "setviewmodel") ? (BuiltinMethod)ViewModel : NULL;
 }
 
@@ -343,6 +625,7 @@ void MissionStats(void)
 }
 void MissionRun(scr_func_t entry)
 {
+    InitLevel();
     Scr_FreeThread(Scr_ExecThread(entry, 0));
     Scr_RunCurrentThreads();
     while (FindNextSibling(scrVarPub.timeArrayId) && host.state.tick < 100)

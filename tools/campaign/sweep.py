@@ -30,7 +30,7 @@ def catalogue(archives):
         with zipfile.ZipFile(path) as archive:
             for info in archive.infolist():
                 key = info.filename.lower().replace('\\', '/')
-                if MAP.fullmatch(key) or SCRIPT.fullmatch(key):
+                if MAP.fullmatch(key) or SCRIPT.fullmatch(key) or key == 'radiant/keys.txt' or key.startswith(('xmodel/', 'xmodelparts/')):
                     members[key] = path, info
     return members
 
@@ -65,6 +65,32 @@ def script_input(sources):
     return b''.join(parts) + b'end\n'
 
 
+def model_tags(members):
+    """Match the first model LOD to its named attachment points, without extraction."""
+    parts, models = {}, {}
+    for path in sorted({path for path, _ in members.values()}):
+        with zipfile.ZipFile(path) as archive:
+            for name, (owner, info) in members.items():
+                if path != owner or info.is_dir():
+                    continue
+                if name.startswith('xmodel/'):
+                    with archive.open(info) as member:
+                        header = member.read(128)
+                    if header[:2] == b'\x14\0' and b'\0' in header[31:]:
+                        models[name] = header[31:].split(b'\0', 1)[0].lower()
+                elif name.startswith('xmodelparts/') and 6 <= info.file_size < MIB:
+                    buf = archive.read(info)
+                    version, children, roots = struct.unpack_from('<HHH', buf)
+                    if version != 20 or children + roots > 127:
+                        continue
+                    names = buf[6 + 19*children:].split(b'\0', children + roots)
+                    if len(names) == children + roots + 1:
+                        parts[name[12:].encode()] = [tag.lower() for tag in names[:-1]
+                                                      if re.fullmatch(rb'tag_[a-zA-Z0-9_]+', tag)]
+    return b''.join(b'tag ' + name.encode() + b' ' + tag + b'\n'
+                    for name, lod in models.items() for tag in parts.get(lod, []))
+
+
 def load_scripts(members):
     sources = {}
     total = 0
@@ -78,7 +104,12 @@ def load_scripts(members):
                 if total > 32*MIB or info.file_size > 4*MIB:
                     raise ValueError('script catalogue too large')
                 sources[name] = archive.read(info)
-    return script_input(sources)
+    fields = []
+    if 'radiant/keys.txt' in members:
+        raw = read_member(members['radiant/keys.txt'], MIB)
+        for kind, field in re.findall(rb'(?mi)^\s*(string|float|int|vector)\s+(\w+)', NONCODE.sub(b' ', raw)):
+            fields.append(b'field ' + kind.lower() + b' ' + field.lower() + b'\n')
+    return model_tags(members) + b''.join(fields) + script_input(sources)
 
 
 def entity_text(data):

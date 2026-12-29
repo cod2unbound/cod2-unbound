@@ -32,12 +32,14 @@ scr_classStruct_t g_classMap[5];
 jmp_buf g_script_error[33];
 int g_script_error_level, yy_init = 1, currentPos, cod2_native_trace_enabled;
 char g_EndPos, ch_buf[0x4002];
+static void Location(const char *pos);
 static const char *types[24] = {"undefined", "object", "string", "localized string", "vector", "float", "int"};
 void *imp_var_typename = types;
 
 _Noreturn void Stop(const char *reason)
 {
     MissionStats();
+    if (scrVmPub.function_frame) Location(scrVmPub.function_frame->fs.pos);
     printf("stopped %s\n", reason);
     exit(0);
 }
@@ -51,7 +53,7 @@ _Noreturn void Failure(const char *stage, unsigned int offset)
 
 void CompileError(unsigned int pos, const char *fmt, ...) { Failure("compile", pos); }
 void CompileError2(const char *pos, const char *fmt, ...) { Failure("link", 0); }
-void RuntimeError(const char *pos, unsigned int n, const char *msg, const char *dialog) { fprintf(stderr, "VM: %s\n", msg); Failure("runtime", n); }
+void RuntimeError(const char *pos, unsigned int n, const char *msg, const char *dialog) { Location(pos); fprintf(stderr, "VM: %s\n", msg); Failure("runtime", n); }
 void Com_Error(errorParm_t code, const char *fmt, ...) { Failure("engine", code); }
 void Com_Printf(const char *fmt, ...) {}
 void Com_DPrintf(const char *fmt, ...) {}
@@ -106,8 +108,7 @@ void *Hunk_ReallocateTempMemoryInternal(int size)
 void *Hunk_AllocLowInternal(int size) { return Hunk_ReallocateTempMemoryInternal(size); }
 int Hunk_SetMark(void) { return 0; }
 void Scr_InitOpcodeLookup(void) {}
-void AddOpcodePos(unsigned int pos, int type) {}
-void RemoveOpcodePos(void) {}
+
 void AddThreadStartOpcodePos(unsigned int pos) {}
 void Scr_PrintPrevCodePos(print_msg_type_t type, const char *pos, unsigned int index) {}
 int Scr_GetSourceBuffer(const char *pos) { return 0; }
@@ -130,6 +131,35 @@ static struct { char file[128]; char *text; } sources[2048];
 static char imports[4096][128];
 static unsigned files, symbols;
 
+static struct { int offset; unsigned pos; const char *source; } locations[524288];
+static unsigned locationCount;
+
+void AddOpcodePos(unsigned int pos, int type)
+{
+    if (locationCount < 524288 && pos < (4u << 20) && scrParserPub.sourceBuf) {
+        locations[locationCount].offset = currentPos;
+        locations[locationCount].pos = pos;
+        locations[locationCount++].source = scrParserPub.sourceBuf;
+    }
+}
+void RemoveOpcodePos(void) { if (locationCount) --locationCount; }
+static void Location(const char *pos)
+{
+    for (unsigned j = locationCount; j; --j) {
+        if (locations[j-1].offset > pos - program)
+            continue;
+        for (unsigned i = 0; i < files; i++) {
+            if (locations[j-1].source != sources[i].text)
+                continue;
+            unsigned line = 1;
+            for (unsigned k = 0; k < locations[j-1].pos && sources[i].text[k]; ++k)
+                line += sources[i].text[k] == '\n';
+            fprintf(stderr, "%s:%u ", sources[i].file, line);
+            return;
+        }
+    }
+}
+
 static void ReadSources(void)
 {
     char line[256];
@@ -138,6 +168,15 @@ static void ReadSources(void)
         unsigned length;
         if (!strcmp(line, "end\n"))
             return;
+        char kind[16], key[128], model[128];
+        if (sscanf(line, "tag %127s %127s", model, key) == 2) {
+            MissionTag(model, key);
+            continue;
+        }
+        if (sscanf(line, "field %15s %127s", kind, key) == 2) {
+            MissionField(kind, key);
+            continue;
+        }
         if (sscanf(line, "entities %u", &length) == 1) {
             MissionRead(length);
             continue;

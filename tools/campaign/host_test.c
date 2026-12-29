@@ -49,6 +49,24 @@ int main(void)
         assert(frame->poses[0].origin[0] == 45 && frame->poses[0].id.generation == first.generation);
         free(frame);
     }
+    assert(SpBegin(&h, 3, 5));
+    SpEntity *child = SpSpawn(&h), *base = SpSpawn(&h), *root = SpSpawn(&h);
+    child->pose.origin[0] = 4;
+    assert(SpLink(&h, child->pose.id, base->pose.id));
+    assert(SpLink(&h, base->pose.id, root->pose.id));
+    assert(!SpLink(&h, root->pose.id, child->pose.id));
+    root->pose.origin[0] = 15;
+    SpSyncLinks(&h);
+    assert(child->pose.origin[0] == 19);
+    assert(SpRemove(&h, base->pose.id));
+    base = SpSpawn(&h);
+    base->pose.origin[0] = 100;
+    SpSyncLinks(&h);
+    assert(child->pose.origin[0] == 19 && !child->parent.generation);
+    assert(SpLink(&h, child->pose.id, base->pose.id));
+    base->pose.origin[0] += 2;
+    SpSyncLinks(&h);
+    assert(child->pose.origin[0] == 21);
     SpEnd(&h);
     assert(!h.blocks && !SpAdvance(&h, 50, tick, NULL, NULL));
 }

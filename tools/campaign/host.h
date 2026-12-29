@@ -17,6 +17,8 @@ typedef struct {
 typedef struct {
     SpPose pose;
     int visible;
+    SpId parent;
+    float relative[3];
 } SpEntity;
 typedef struct {
     uint32_t sequence;
@@ -55,6 +57,8 @@ int SpBegin(SpHost *, unsigned capacity, uint32_t seed);
 void SpEnd(SpHost *);
 SpEntity *SpSpawn(SpHost *);
 SpEntity *SpResolve(SpHost *, SpId);
+int SpLink(SpHost *, SpId, SpId);
+void SpSyncLinks(SpHost *);
 int SpRemove(SpHost *, SpId);
 int SpEmit(SpHost *, SpId, const char *);
 SpFrame *SpFreeze(SpHost *);

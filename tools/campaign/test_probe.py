@@ -115,6 +115,37 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(row['result'], 'stopped function next_call')
         self.assertIsNone(row['first_wait'])
 
+    def test_authored_struct_and_node_types(self):
+        payload = sweep.script_input({'maps/demo.gsc': b"""
+            main() {
+                if (level.struct.size != 1 || level.struct[0].cost != 23) bad_struct();
+                n = getnodearray("entry", "targetname");
+                if (n.size != 1 || n[0].cost != 42) bad_node();
+                if (level.player != getent("player", "classname")) bad_player();
+                wait .05;
+            }"""})
+        blob = (b'classname\0script_struct\0cost\00023\0\0'
+                b'classname\0node_pathnode\0targetname\0entry\0cost\00042\0\0')
+        setup = f'entities {len(blob)}\n'.encode() + blob + b'field int cost\n'
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', setup + payload)
+        self.assertEqual(row['result'], 'returned')
+        self.assertEqual(row['first_wait'], 'time 0 1')
+
+    def test_tag_attachment_requires_model_data(self):
+        payload = sweep.script_input({'maps/demo.gsc': b"""
+            main() {
+                a = spawn("script_model", (0,0,0));
+                a setmodel("xmodel/test");
+                b = spawn("script_origin", (0,0,1));
+                b linkto(a, "tag_demo");
+                wait .05;
+                b unlink();
+            }"""})
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', payload)
+        self.assertEqual(row['result'], 'stopped method linkto-missing-tag')
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', b'tag xmodel/test tag_demo\n' + payload)
+        self.assertEqual(row['result'], 'returned')
+
     def test_mp_name_overlap(self):
         found = sweep.mp_bindings()
         self.assertTrue({'function getent', 'method giveweapon', 'method moveto', 'method settext'} <= found)
