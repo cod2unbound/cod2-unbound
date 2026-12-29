@@ -25,7 +25,8 @@ void LinuxGraphics_Error(void)
     const char *message = videoError ? videoError :
         "The game could not start Vulkan graphics. Check the display mode and the Vulkan driver for your GPU.";
     fprintf(stderr, "%s\n", message);
-    if (SDL_WasInit(SDL_INIT_VIDEO))
+    const char *quiet = SDL_getenv("COD2_SETUP_NONINTERACTIVE");
+    if ((!quiet || strcmp(quiet, "1")) && SDL_WasInit(SDL_INIT_VIDEO))
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Graphics initialization failed", message, sdl_gl_window);
 }
 
@@ -41,7 +42,8 @@ void *Win_D3D9_Direct3DCreate9(void)
     videoError = LinuxVulkan_CheckDriver();
     if (videoError)
         return NULL;
-    IDirect3D9 *d3d = Direct3DCreate9(D3D_SDK_VERSION);
+    extern IDirect3D9 *LinuxDXVK_Create(void);
+    IDirect3D9 *d3d = LinuxDXVK_Create();
     if (!d3d || !IDirect3D9_GetAdapterCount(d3d)) {
         if (d3d)
             IDirect3D9_Release(d3d);
@@ -58,13 +60,19 @@ void Win_D3D9_DetectVideoCard(int limit, char *description)
     if (limit <= 0)
         return;
     IDirect3D9 *d3d = Win_D3D9_Direct3DCreate9();
+    /* This is the first graphics check, before CoD2x reads the machine
+     * identity. Report a refusal here, without retrying during renderer init. */
+    if (!d3d) {
+        extern void Sys_DirectXFatalError(void);
+        Sys_DirectXFatalError();
+        return;
+    }
     D3DADAPTER_IDENTIFIER9 adapter;
     const char *name = "Vulkan adapter unavailable";
-    if (d3d && SUCCEEDED(IDirect3D9_GetAdapterIdentifier(d3d, D3DADAPTER_DEFAULT, 0, &adapter)))
+    if (SUCCEEDED(IDirect3D9_GetAdapterIdentifier(d3d, D3DADAPTER_DEFAULT, 0, &adapter)))
         name = adapter.Description;
     snprintf(description, limit, "%s", name);
-    if (d3d)
-        IDirect3D9_Release(d3d);
+    IDirect3D9_Release(d3d);
 }
 
 void *Win_D3D9_PrepareWindow(int width, int height, int fullscreen, int refresh)
