@@ -10,6 +10,7 @@
 #include "imports.h"
 #include "headers/PC/cgame_mp/cg_local.h"
 #include "bytematch.h"
+#include "cg_cod2x_spectator.h"
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "../qcommon/cod2x.h"
 #include "../qcommon/cod2x_features.h"
@@ -539,8 +540,7 @@ static void CG_Obituary(centity_t *cent)
 
 void CG_EntityEvent(centity_t *cent, int event)
 {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
-    extern void CG_Cod2xHeadEvent(const centity_t *, int);
+#if COD2X_HEAD_ICONS
     CG_Cod2xHeadEvent(cent, event);
 #endif
 #if defined(COD2_X64) && defined(__APPLE__) && defined(__aarch64__)

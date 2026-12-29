@@ -23,8 +23,7 @@ int CG_Cod2xHeadHidesNation(const centity_t *cent);
 #endif
 float CG_Cod2xHeadIconScale(void);
 int CG_Cod2xHeadOffset(void);
-#if COD2X_SPECTATOR
 void CG_Cod2xHeadEvent(const centity_t *cent, int event);
-#endif
+int CG_Cod2xHeadOffhand(int client);
 #endif
 #endif
