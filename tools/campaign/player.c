@@ -70,6 +70,25 @@ void SpPlayerInit(SpPlayer *p, SpWorld *scene)
     ps->stats[0] = 100;
 }
 
+/* A dismount marker can start above the passenger. Preserve the
+   horizontal motion, but stop the descending hull at a walkable floor.
+   Update the link too, since the script may wait before detaching. */
+static void LowerPassenger(SpPlayer *p, const SpEntity *parent, int mask)
+{
+    SpEntity *rider = p->scene->host->entities;
+    float *to = rider->pose.origin;
+    playerState_t *ps = &p->ps;
+    if (to[2] >= ps->origin[2]) return;
+    const char *kind = SpRead(p->scene->records+parent->pose.id.slot,"classname");
+    if (!kind || strcmp(kind,"script_origin")) return;
+    vec3_t from = {to[0],to[1],ps->origin[2]};
+    trace_t hit;
+    SpTrace(p->scene,&hit,from,to,ps->mins,ps->maxs,mask);
+    if (hit.startsolid || hit.allsolid || hit.fraction >= 1 || hit.normal[2] < .7f) return;
+    to[2] = from[2]+hit.fraction*(to[2]-from[2]);
+    rider->relative[2] = to[2]-parent->pose.origin[2];
+}
+
 int SpPlayerStep(SpPlayer *p)
 {
     SpHost *h = p->scene->host;
@@ -103,14 +122,15 @@ int SpPlayerStep(SpPlayer *p)
         return 0;
     SpEntity *seat = SpResolve(h, h->entities[0].parent);
     SpEntity *base = SpResolve(h, p->support);
-    if (seat)
-        memcpy(ps->origin, pose->origin, sizeof(ps->origin));
-    else if (base)
-        for (int i = 0; i < 3; i++)
-            ps->origin[i] += base->pose.origin[i] - p->supportOrigin[i];
     pmove_t pm = {0};
     pm.ps = ps;
     pm.tracemask = 0x02810011;
+    if (seat) {
+        LowerPassenger(p,seat,pm.tracemask);
+        memcpy(ps->origin, pose->origin, sizeof(ps->origin));
+    } else if (base)
+        for (int i = 0; i < 3; i++)
+            ps->origin[i] += base->pose.origin[i] - p->supportOrigin[i];
     pm.oldcmd = p->previous;
     pm.cmd.serverTime = ps->commandTime + SP_TICK_MS;
     pm.cmd.forwardmove = seat ? 0 : p->input.forward;
