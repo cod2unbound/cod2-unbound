@@ -124,7 +124,7 @@ These are the behaviors in the map-backed worker.
 | Spawner | `setspawnerteam`, `dospawn`, `stalingradspawn` | Change the team or create a soldier from the template. Both spawn calls consume one positive count. Neither checks visibility or crowding yet. An exhausted source returns undefined. |
 | Node or brush | `disconnectpaths`, `connectpaths` | Disable or enable the node, or impose or release a navigation block on a brush. Solid geometry still blocks movement. |
 | Player | `setfriendlychain` | Give allies a preferred chain of cover marks. Only reachable and safe positions qualify. Passing undefined clears the preference. |
-| Soldier | `setgoalnode`, `setgoalpos`, `setgoalentity` | Route to a node, position or moving entity. Notify `goal` upon arrival. Node orders reserve cover when applicable. A group can share a destination with a script arrival radius. |
+| Soldier | `setgoalnode`, `setgoalpos`, `setgoalentity` | Route to a node, position or moving entity. Notify `goal` upon arrival. A scripted node order waits for occupied cover, then claims it when available. A group can share a destination with a script arrival radius. |
 | Soldier | `usecovernode`, `findbestcovernode` | Try to claim a specific place or find nearby reachable cover, checking occlusion against a visible opponent. The search accepts no preference arguments yet. |
 | Soldier | `setgoalvolume` | Restrict arrival to the named volume in addition to the goal radius. A new destination or undefined clears it. |
 | Soldier | `traversemode` | Switch between gravity and an authored crossing without collision. Both transitions clear the old path. |

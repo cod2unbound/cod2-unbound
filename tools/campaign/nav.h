@@ -60,6 +60,7 @@ int NavForget(Nav *, const char *);
 int NavNearest(const Nav *, const float *, NavAgent);
 int NavNext(Nav *, unsigned, unsigned, NavAgent, double *);
 int NavNextWithin(Nav *, unsigned, unsigned, NavAgent, float, double *);
+int NavAdmits(const Nav *, unsigned, NavAgent);
 int NavAllowed(const Nav *, unsigned, NavAgent);
 int NavSafeSegment(const Nav *, const float *, const float *, int);
 int NavOpen(const Nav *, unsigned, unsigned, NavAgent);

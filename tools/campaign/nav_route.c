@@ -33,15 +33,21 @@ static int Same(SpId a, SpId b)
     return a.slot == b.slot && a.generation == b.generation;
 }
 
-int NavAllowed(const Nav *g, unsigned i, NavAgent a)
+int NavAdmits(const Nav *g, unsigned i, NavAgent a)
 {
     if (i >= g->count || i == (unsigned)a.avoid)
         return 0;
     NavNode *n = g->nodes+i;
     int permitted = a.team == NAV_NEUTRAL ? n->teams == NAV_BOTH : (n->teams & a.team) != 0;
     return !n->disabled && permitted && (n->stance & a.stances) &&
-           SpResolve(g->world->host, n->id) &&
-           (Same(n->owner, a.who) || !SpResolve(g->world->host, n->owner));
+           SpResolve(g->world->host, n->id);
+}
+
+int NavAllowed(const Nav *g, unsigned i, NavAgent a)
+{
+    if (!NavAdmits(g,i,a)) return 0;
+    SpId owner = g->nodes[i].owner;
+    return Same(owner,a.who) || !SpResolve(g->world->host,owner);
 }
 
 void NavRelease(Nav *g, SpId who)

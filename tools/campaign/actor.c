@@ -99,9 +99,14 @@ int ActorOrder(SpSquad *s, SpSoldier *a, int order, int node, const float *point
         (order == ACT_FOLLOW && !SpResolve(Host(s), follow)) ||
         (order == ACT_POSITION && (!point || !isfinite(point[0]) || !isfinite(point[1]) ||
                                    !isfinite(point[2]))) ||
-        (order == ACT_NODE && !NavAllowed(s->nav, node, a->agent)))
+        (order == ACT_NODE && !NavAdmits(s->nav, node, a->agent)))
         return 0;
-    if (order == ACT_COVER || (order == ACT_NODE && s->nav->nodes[node].cover)) {
+    /* setgoalnode is an order, while usecovernode requests an immediate
+       reservation. Think retries a waiting order after the owner leaves. */
+    if (order == ACT_NODE && !NavAllowed(s->nav,node,a->agent)) {
+        if (!s->scripted) return 0;
+        Release(s,a);
+    } else if (order == ACT_COVER || (order == ACT_NODE && s->nav->nodes[node].cover)) {
         if (!NavClaim(s->nav, node, a->agent))
             return 0;
         a->cover = node;
