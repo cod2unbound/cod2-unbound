@@ -361,6 +361,9 @@ For a known route, give `--route FILE` a private text file. Use up to
   feet, as printed in the Drive lines. Radius is horizontal, from 1 to 256.
 * `look TICKS YAW PITCH KEYS` faces a direction and holds controls for
   the given number of input ticks. A negative pitch looks up.
+* `compass UNTIL` follows the compass through the path graph until the
+  specified mission tick (1 to 72000). Combat counts toward this deadline.
+  The next leg starts when the driver is free to move again.
 
 Use `.` for no extra keys, `c` for crouch, `z` for prone and `x` to jump.
 Other controls use the training letters. Firing belongs to the driver.

@@ -83,6 +83,11 @@ def drive_route(lines):
                 x, y, z, radius = map(float, (a, b, c, r))
                 if not 1 <= radius <= 256:
                     raise ValueError
+            elif words[0] == 'compass':
+                _, until = words
+                ticks, radius, keys = int(until), 0, '.'
+                if not 1 <= ticks <= 72000:
+                    raise ValueError
             elif words[0] == 'look':
                 _, length, yaw, pitch, keys = words
                 ticks, x, y = int(length), float(yaw), float(pitch)

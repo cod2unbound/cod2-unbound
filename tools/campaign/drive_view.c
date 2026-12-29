@@ -207,14 +207,18 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
 {
     while (driver.current < driver.count) {
         SpLeg *leg = driver.legs+driver.current;
-        if (leg->ticks) {
+        /* Radius zero reserves a stretch of ordinary compass navigation.
+           Its deadline is in mission ticks, including time spent fighting. */
+        if (!leg->radius) {
+            if (now < leg->ticks) break;
+            driver.lastPlan = 0;
+        } else if (leg->ticks) {
             out->yaw = leg->point[0];
             out->pitch = leg->point[1];
             strcpy(out->keys,leg->keys);
             if (!--leg->ticks) ++driver.current;
             return;
-        }
-        if (!Near(p,leg->point,leg->radius)) {
+        } else if (!Near(p,leg->point,leg->radius)) {
             strcpy(out->keys,"w");
             if (strcmp(leg->keys,".")) strcat(out->keys,leg->keys);
             out->yaw = Bearing(p,leg->point);
@@ -222,7 +226,7 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
         }
         fprintf(stderr,"Drive leg %u reached at %u\n",++driver.current,now);
     }
-    if (driver.current == driver.count) {
+    if (driver.current == driver.count || !driver.legs[driver.current].radius) {
         vec3_t dest;
         if (!Compass(m,p,dest)) {
             out->yaw += 4;

@@ -37,10 +37,13 @@ class ScriptTests(unittest.TestCase):
             self.assertIn(b'tag xmodel/demo hatch_left 1 0 0 0 1 0 0 0 1 3 5 7\n', tags)
 
     def test_drive_input(self):
+        self.assertEqual(play.drive_route(['compass 5522', 'look 8 0 0 c']),
+                         '0 5522 0 0 0 0 .;0 8 0.0 0.0 0 14 c;')
         self.assertEqual(play.drive_route(['via 3 c', 'look 8 -90 0 w', 'go 1 2 3 12 .']),
                          '3 0 0 0 0 14 c;0 8 -90.0 0.0 0 14 w;0 0 1.0 2.0 3.0 12.0 .;')
         for bad in ['via 0 z','via 65536 c','via 2 f','go nan 1 2 12 .','look 0 1 2 .',
-                    'look 5 1 90 .','go 0 0 0 1 ;','via 1 ccccccccc']:
+                    'look 5 1 90 .','go 0 0 0 1 ;','via 1 ccccccccc',
+                    'compass 0', 'compass 72001', 'compass 1 f']:
             with self.assertRaises(ValueError):
                 play.drive_route([bad])
         with self.assertRaises(ValueError):
