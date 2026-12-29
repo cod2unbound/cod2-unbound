@@ -51,6 +51,27 @@ static int Crossing(const SpBody *b, const SpPose *pose, const float *point)
     return b->brush == 3 && point[0] > pose->origin[0];
 }
 
+static void SustainedContact(void)
+{
+    const char map[] =
+        "{\"classname\" \"trigger_multiple\" \"model\" \"*3\"}"
+        "{\"classname\" \"trigger_once\" \"model\" \"*3\"}";
+    SpHost h = {0};
+    SpRecord records[4] = {0};
+    SpWorld w;
+    assert(SpBegin(&h, 4, 1) && SpSpawn(&h));
+    assert(SpParse(&h, records, map, sizeof(map)));
+    assert(SpPrepare(&w, &h, records, "demo"));
+    h.entities[0].pose.origin[0] = 1;
+    assert(SpCheckTriggers(&w, 0, Crossing) && h.pending == 2);
+    ++h.state.tick;
+    assert(SpCheckTriggers(&w, 0, Crossing) && h.pending == 3 && h.queue[2].source.slot == 1);
+    h.entities[0].pose.origin[0] = -1;
+    ++h.state.tick;
+    assert(SpCheckTriggers(&w, 0, Crossing) && h.pending == 3);
+    SpEnd(&h);
+}
+
 static void FriendlyChain(void)
 {
     const char map[] =
@@ -76,6 +97,7 @@ int main(void)
 {
     OneUse();
     FriendlyChain();
+    SustainedContact();
     const char map[] =
         "{\"classname\" \"info_player_start\" \"origin\" \"0 0 0\"}"
         "{\"classname\" \"trigger_radius\" \"radius\" \"8\" \"height\" \"10\" \"target\" \"lift\"}"

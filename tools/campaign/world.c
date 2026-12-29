@@ -354,9 +354,11 @@ int SpCheckTriggers(SpWorld *w, int use, SpContact contact)
             b->brush ? contact && contact(b, pose, p) :
             b->radius > 0 && hypotf(p[0]-o[0], p[1]-o[1]) <= b->radius &&
             p[2] <= o[2]+b->height && p[2]+72 >= o[2];
-        /* Look volumes are polled while aimed. A script can begin
-           listening after the player has already turned toward one. */
-        if (inside && b->trigger != SP_USE && (b->trigger == SP_LOOK || !b->inside)) {
+        /* G_TouchTriggers calls Touch_Multi on each overlapping frame.
+           An objective may begin listening only after its defenders die,
+           while the player is still inside. Keep chain crossings on entry. */
+        if (inside && b->trigger != SP_USE && (!b->inside || b->trigger == SP_LOOK ||
+            (b->trigger == SP_TOUCH && !strcmp(Value(w->records+i,"classname"),"trigger_multiple")))) {
             if (!SpEmit(h, b->id, "trigger"))
                 return 0;
             b->fired = b->trigger == SP_ONCE;
