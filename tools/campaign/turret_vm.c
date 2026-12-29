@@ -193,6 +193,8 @@ static void StopFire(scr_entref_t ref)
     g->requested = g->firing = 0;
 }
 
+static void RestorePitch(scr_entref_t ref) { CallsGunRest(level,Get(ref),1); }
+
 static void Request(scr_entref_t ref) { Get(ref)->requested = 1; }
 static void Enable(scr_entref_t ref) { Get(ref)->disabled = 0; }
 static void Disable(scr_entref_t ref) { Get(ref)->disabled = 1; }
@@ -212,6 +214,7 @@ BuiltinFunction TurretFunction(const char *name)
 BuiltinMethod TurretMethod(const char *name)
 {
     static const struct { const char *name; void (*fn)(scr_entref_t); } methods[] = {
+        {"restoredefaultdroppitch",RestorePitch},
         {"startfiring",StartFire}, {"stopfiring",StopFire},
         {"useturret",Use}, {"canuseturret",CanUse}, {"stopuseturret",Release},
         {"getturret",Current}, {"getturretowner",Owner}, {"isfiringturret",Firing},

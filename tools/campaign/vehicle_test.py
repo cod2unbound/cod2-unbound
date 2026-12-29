@@ -41,6 +41,22 @@ class Vehicles(unittest.TestCase):
             self.assertNotEqual(run(records, body, vehicle+bad)[0], 0)
         self.assertNotEqual(run(records, body, motor)[0], 0)
 
+    def test_portable_gun_drop_pitch(self):
+        rows = [dict(classname='misc_turret', targetname='gun', angles='5 0 0')]
+        result = run(rows, b'''
+        main() {
+            g = getent("gun","targetname");
+            g setdefaultdroppitch(-8);
+            wait .05;
+            if (g.angles[0] != -3) no_drop();
+            g restoredefaultdroppitch();
+            wait .05;
+            if (g.angles[0] != 5) not_restored();
+            complete();
+        }
+        ''')
+        self.assertIn(b'stopped function complete', result[1], result)
+
     def test_gun_target_follows_entity_lifetime(self):
         rows = [dict(classname='misc_turret', targetname='gun'),
                 dict(classname='script_origin', targetname='mark', origin='120 0 0')]
