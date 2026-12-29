@@ -49,6 +49,7 @@ static int Trace(void *context, const float *from, const float *to, int stance)
     Obstacles *list = context;
     vec3_t start, end;
     int airborne = stance & NAV_AIR;
+    int climb = stance & NAV_CLIMB;
     stance &= NAV_ANY;
     if (stance && !airborne && list->graph->groundMarks) {
         Feet(from,start);
@@ -56,7 +57,9 @@ static int Trace(void *context, const float *from, const float *to, int stance)
         from = start;
         to = end;
     }
-    float width = stance ? 15 : 0;
+    /* A climbing actor faces the rungs with hands and feet on the
+       surface. Sweep the torso separately from the walking hull. */
+    float width = climb ? 6 : stance ? 15 : 0;
     float height = stance == NAV_STAND ? 72 : stance == NAV_CROUCH ? 50 : stance ? 30 : 0;
     vec3_t mins = {-width, -width, 0}, maxs = {width, width, height};
     int mask = stance ? 0x02810011 : 0x02802001;

@@ -153,10 +153,13 @@ const char *NavLoad(Nav *out, SpWorld *w, const unsigned char *p, size_t len)
                 return "link destination";
             seen[to] = i+1;
             link->to = to;
-            if (script && !strcasecmp(script,"wall_hop") && target &&
+            if (script && target &&
                 !strcmp(n->type,"Negotiation Begin") && !strcmp(g.nodes[to].type,"Negotiation End")) {
                 const char *name = SpRead(w->records+g.nodes[to].id.slot,"targetname");
-                link->wallHop = name && !strcasecmp(name,target);
+                if (name && !strcasecmp(name,target)) {
+                    link->wallHop = !strcasecmp(script,"wall_hop");
+                    link->ladder = !strcasecmp(script,"ladder_up") && g.nodes[to].pos[2] > n->pos[2];
+                }
             }
             uint32_t bits = LongWord(rows+2);
             memcpy(&link->cost, &bits, sizeof(bits));

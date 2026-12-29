@@ -276,11 +276,33 @@ void NavHopPoint(const float *a, const float *b, int rise, int step, float *out)
     out[2] += 4*t*(1-t)*rise;
 }
 
+void NavClimbPoint(const float *a, const float *b, int step, float *out)
+{
+    /* Climb the face before crossing the lip. A straight line cuts
+       through both the rungs and the floor at the top. */
+    int crest = NAV_CLIMB_STEPS-8;
+    float t = fmaxf(0,(step-crest)/8.f);
+    for (int j = 0; j < 2; j++) out[j] = a[j]+(b[j]-a[j])*t;
+    out[2] = a[2]+(b[2]-a[2])*fminf(1,step/(float)crest);
+}
+
 void NavCheckLink(Nav *g, const NavNode *from, NavLink *e)
 {
     NavNode *to = g->nodes+e->to;
     e->clearance = e->stances = 0;
     e->collision = g->trace(g->context,from->pos,to->pos,NavStance(to->stance));
+    if (g->groundMarks && e->ladder) {
+        float a[3], b[3];
+        memcpy(a,from->pos,sizeof(a));
+        e->stances = NAV_STAND|NAV_CROUCH;
+        for (int step = 1; step <= NAV_CLIMB_STEPS; ++step) {
+            NavClimbPoint(from->pos,to->pos,step,b);
+            e->collision = g->trace(g->context,a,b,NAV_CLIMB|NAV_AIR|NAV_CROUCH);
+            if (e->collision) break;
+            memcpy(a,b,sizeof(a));
+        }
+        return;
+    }
     if (!g->groundMarks || !e->collision) return;
     if (e->wallHop) {
         for (int rise = 4; rise <= 64; rise += 4) {

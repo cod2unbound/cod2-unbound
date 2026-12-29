@@ -186,6 +186,23 @@ static void Traversal(void)
     assert(!edge.collision && edge.stances == NAV_CROUCH);
     a->agent.stances = NAV_STAND;
     assert(!NavOpen(&g,0,1,a->agent));
+    edge.ladder = 1;
+    nodes[1].pos[2] = 144;
+    ceiling = 1;
+    NavCheckLinks(&g);
+    assert(edge.collision && !NavOpen(&g,0,1,a->agent));
+    ceiling = 0;
+    NavCheckLinks(&g);
+    assert(!edge.collision && NavOpen(&g,0,1,a->agent));
+    h.entities[1].pose.origin[0] = 6;
+    a->anchor = a->next = -1;
+    a->radius = 1;
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    for (int i = 0; i < NAV_CLIMB_STEPS+2; ++i) {
+        assert(ActorTick(&squad));
+        if (i == 14) assert(h.entities[1].pose.origin[0] == 0 && h.entities[1].pose.origin[2] == 72);
+    }
+    assert(a->arrived && !a->hopStep);
     SpEnd(&h);
 }
 

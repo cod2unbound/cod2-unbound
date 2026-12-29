@@ -207,7 +207,9 @@ int SpActorPosture(SpId id)
 {
     SpSoldier *a = ActorFor(&vm.squad,id);
     if (!a) return NAV_STAND;
-    return a->hopStep ? NAV_AIR : a->stance;
+    if (!a->hopStep) return a->stance;
+    const NavLink *edge = NavEdge(&vm.graph,a->anchor,a->next);
+    return edge && edge->ladder ? NAV_CLIMB : NAV_AIR;
 }
 
 /* Clip the same segment against live character bounds after tracing map

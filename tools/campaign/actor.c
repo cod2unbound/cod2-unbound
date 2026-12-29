@@ -333,20 +333,61 @@ static int Occupied(SpSquad *s, SpSoldier *a, int node)
     return 0;
 }
 
-static const char *Hop(SpSquad *s, SpSoldier *a)
+static const char *Traverse(SpSquad *s, SpSoldier *a)
 {
     Nav *g = s->nav;
     float next[3];
-    NavHopPoint(g->nodes[a->anchor].pos,g->nodes[a->next].pos,a->hopRise,a->hopStep+1,next);
-    if (!ClearHull(s,a,next,NAV_CROUCH|NAV_AIR)) return "blocked-hop";
+    const NavLink *edge = NavEdge(g,a->anchor,a->next);
+    if (!edge) return "no-edge";
+    int climb = edge->ladder;
+    const float *from = g->nodes[a->anchor].pos, *to = g->nodes[a->next].pos;
+    if (climb) {
+        NavClimbPoint(from,to,a->hopStep+1,next);
+        Host(s)->entities[a->agent.who.slot].pose.angles[1] =
+            atan2f(to[1]-from[1],to[0]-from[0])*57.29578f;
+    } else NavHopPoint(from,to,a->hopRise,a->hopStep+1,next);
+    if (!ClearHull(s,a,next,NAV_CROUCH|NAV_AIR|(climb ? NAV_CLIMB : 0)))
+        return climb ? "blocked-ladder" : "blocked-hop";
     memcpy(Pos(s,a),next,sizeof(next));
     s->moves++;
-    if (++a->hopStep == NAV_HOP_STEPS) {
+    if (++a->hopStep == (climb ? NAV_CLIMB_STEPS : NAV_HOP_STEPS)) {
         a->anchor = a->next;
         a->next = -1;
         a->hopStep = a->hopRise = 0;
     }
-    return "wall-hop";
+    return climb ? "ladder-up" : "wall-hop";
+}
+
+/* A placement animation can leave the actor at a scripted mark beside
+   the actual ladder. Approach the first rung with the climbing hull
+   when the next authored edge leads up toward the assigned goal. */
+static const char *MountLadder(SpSquad *s, SpSoldier *a, int goal)
+{
+    Nav *g = s->nav;
+    float *p = Pos(s,a);
+    if (!s->scripted || g->nodes[goal].pos[2] < p[2]+64) return NULL;
+    for (unsigned i = 0; i < g->count; ++i) {
+        NavNode *begin = g->nodes+i;
+        float d2 = NavDistance2(begin->pos,p);
+        if (d2 > 32*32) continue;
+        for (unsigned j = 0; j < begin->count; j++) {
+            const NavLink *link = g->links+begin->first+j;
+            if (!link->ladder || !NavAllowed(g,i,a->agent) || !NavOpen(g,i,link->to,a->agent) ||
+                NavNext(g,i,goal,a->agent,NULL) != (int)link->to) continue;
+            if (d2 > .01f) {
+                float next[3], step = fminf(1,6/sqrtf(d2));
+                for (int k = 0; k < 3; k++) next[k] = p[k]+(begin->pos[k]-p[k])*step;
+                if (!ClearHull(s,a,next,NAV_CLIMB|NAV_AIR|NAV_CROUCH)) return "blocked-mount";
+                memcpy(p,next,sizeof(next));
+                s->moves++;
+                return "approach-ladder";
+            }
+            a->anchor = i;
+            a->next = link->to;
+            return Traverse(s,a);
+        }
+    }
+    return NULL;
 }
 
 static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
@@ -371,6 +412,8 @@ static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
         a->next = -1;
         a->goal = goal;
     }
+    const char *climb = MountLadder(s,a,goal);
+    if (climb) return climb;
     NavNode *from = g->nodes+a->anchor;
     if (a->agent.avoid >= 0 && !Occupied(s, a, a->agent.avoid))
         a->agent.avoid = -1;
@@ -397,9 +440,9 @@ static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
     NavNode *dest = g->nodes+a->next;
     const NavLink *edge = NavEdge(g,a->anchor,a->next);
     if (!edge) return "no-edge";
-    if (edge->clearance) {
+    if (edge->clearance || edge->ladder) {
         a->hopRise = edge->clearance;
-        return Hop(s,a);
+        return Traverse(s,a);
     }
     a->stance = NavStance((edge->stances ? edge->stances : dest->stance) & a->agent.stances);
     if (!Walk(s, a, dest->pos))
@@ -416,7 +459,7 @@ static int Think(SpSquad *s, SpSoldier *a)
     unsigned tick = Host(s)->state.tick;
     if (a->hopStep) {
         if (a->anchor < 0 || a->next < 0) return 0;
-        Log(s,a,Hop(s,a));
+        Log(s,a,Traverse(s,a));
         return 1;
     }
     if (tick < a->painUntil) {
