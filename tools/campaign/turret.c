@@ -321,6 +321,14 @@ static int Think(Fleet *f, Gun *g)
     if (!FleetFind(f,g->id)) memcpy(e->pose.angles,g->angles,sizeof(g->angles));
     GunMuzzle(f,g,muzzle);
     unsigned tick = h->state.tick;
+    /* A pilot can fire during a pass even when the target is beyond
+       the mount's traverse. The shot must follow the actual barrel. */
+    const SpRecord *record = f->world->records+g->id.slot;
+    const char *mode = SpRead(record,"mode");
+    if (g->requested && mode && !strcasecmp(mode,"auto_nonai") && tick >= g->next) {
+        g->requested = 0;
+        return GunDirected(f,g,muzzle,Number(record,"aispread",0,180));
+    }
     if (!aligned || tick < g->next || tick < g->pauseEnd) return 1;
     if (!g->requested && (g->fireOrder < 0 || (!g->fireOrder && !(g->mounted && g->owner.slot)))) return 1;
     if (!g->burstEnd) g->burstEnd = tick+g->burst;

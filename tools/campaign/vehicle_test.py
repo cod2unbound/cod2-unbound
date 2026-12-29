@@ -24,6 +24,33 @@ def run(records, body, extra=b'', actors=False):
 
 
 class Vehicles(unittest.TestCase):
+    def test_scripted_flyover_fires_along_limited_barrel(self):
+        rows = [dict(classname='misc_turret',targetname='mount'),
+                dict(classname='script_model',targetname='far',origin='0 300 12',health='10')]
+        result = run(rows, b'''
+        main() {
+            g = getent("mount","targetname");
+            t = getent("far","targetname");
+            g setleftarc(6);
+            g setrightarc(8);
+            g settoparc(4);
+            g setbottomarc(7);
+            if (g.leftarc != 6 || g.rightarc != 8 || g.toparc != 4 || g.bottomarc != 7) wrong_arc();
+            g setconvergencetime(0);
+            g setaispread(.5);
+            g setmode("auto_nonai");
+            g settargetentity(t);
+            wait .2;
+            if (g isfiringturret()) early_fire();
+            g shootturret();
+            wait .05;
+            if (!g isfiringturret() || g.angles[1] != 6) wrong_shot();
+            if (g getturrettarget() != t || t.health != 10) wrong_target();
+            complete();
+        }
+        ''')
+        self.assertIn(b'stopped function complete',result[1],result)
+
     def test_motor_parameters_and_wheel_name(self):
         vehicle = b'vehicle dummy tank 20 15 90 90 90 15 15 30 -\n'
         motor = b'motor dummy 2.5 0.1 idle idle2 low high - -\n'

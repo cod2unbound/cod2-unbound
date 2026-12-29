@@ -129,6 +129,13 @@ attempt. These are control choices for the test window.
 * Fallback weapon range, turn and burst timing, hit boxes and direct hit
   damage when an authored value is missing. Cannon fire uses a direct
   trace. Shell flight and splash damage need separate evidence.
+* A scripted aircraft gun uses the same arc settings through methods
+  and fields. In `auto_nonai` an explicit fire request shoots along the
+  limited barrel even when it cannot point at the assigned target. The
+  spread is estimated as independent pitch and yaw offsets in degrees.
+  The player hit box uses estimated heights of 30, 50 and 72 units.
+  Only zero convergence time has been checked. A nonzero delay stops
+  the probe for investigation.
 * Wheel radii inferred from bind height, the tread clock scale, dust
   and track spacing, fire appearance and the crossfade between engine
   recordings. The map and weapon records supply the actual sound names.

@@ -787,6 +787,14 @@ static void NormalHealth(scr_entref_t ref)
 }
 
 static void TurretMode(scr_entref_t ref) { Flag(ref, "mode", Copy(Scr_GetString(0))); }
+static void TurretSpread(scr_entref_t ref)
+{
+    float spread = Scr_GetFloat(0);
+    if (!(spread >= 0 && spread <= 180)) Stop("method turret-spread");
+    char value[32];
+    snprintf(value,sizeof(value),"%.9g",spread);
+    Flag(ref,"aispread",Copy(value));
+}
 static void Alive(void)
 {
     if (Scr_GetType(0) != 1 || Scr_GetPointerType(0) != 0x15) {
@@ -2083,6 +2091,7 @@ BuiltinMethod MissionMethod(const char *name)
     BuiltinMethod actor = ActorVMMethod(name);
     if (actor) return actor;
     if (!strcmp(name, "setmode")) return (BuiltinMethod)TurretMode;
+    if (!strcmp(name, "setaispread")) return (BuiltinMethod)TurretSpread;
     if (!strcmp(name, "setnormalhealth")) return (BuiltinMethod)NormalHealth;
     if (!strcmp(name, "delete")) return (BuiltinMethod)Delete;
     if (!strcmp(name, "hide")) return (BuiltinMethod)Hide;

@@ -30,6 +30,7 @@ int GunsStep(Fleet *);
 int TryUse(Fleet *);
 int PlayerGun(Fleet *, Gun *);
 int GunForward(Fleet *, Gun *, const float *);
+int GunDirected(Fleet *, Gun *, const float *, float);
 int GunAim(Gun *, const float *, const float *);
 void GunMuzzle(Fleet *, Gun *, float *);
 int GunShot(Fleet *, Gun *, const float *, const float *);

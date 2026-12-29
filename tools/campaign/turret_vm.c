@@ -229,6 +229,16 @@ static void StopFire(scr_entref_t ref)
 static void RestorePitch(scr_entref_t ref) { CallsGunRest(level,Get(ref),1); }
 
 static void Request(scr_entref_t ref) { Get(ref)->requested = 1; }
+static void Left(scr_entref_t ref) { TurretField(Get(ref),"leftarc",1); }
+static void Right(scr_entref_t ref) { TurretField(Get(ref),"rightarc",1); }
+static void Top(scr_entref_t ref) { TurretField(Get(ref),"toparc",1); }
+static void Bottom(scr_entref_t ref) { TurretField(Get(ref),"bottomarc",1); }
+static void Convergence(scr_entref_t ref)
+{
+    Get(ref);
+    /* A zero delay uses the current aim from the first shot. */
+    if (Scr_GetFloat(0) != 0) Stop("method turret-convergence-delay");
+}
 static void Enable(scr_entref_t ref) { Get(ref)->disabled = 0; }
 static void Disable(scr_entref_t ref) { Get(ref)->disabled = 1; }
 
@@ -248,6 +258,8 @@ BuiltinMethod TurretMethod(const char *name)
 {
     static const struct { const char *name; void (*fn)(scr_entref_t); } methods[] = {
         {"restoredefaultdroppitch",RestorePitch},
+        {"setleftarc",Left}, {"setrightarc",Right}, {"settoparc",Top}, {"setbottomarc",Bottom},
+        {"setconvergencetime",Convergence},
         {"startfiring",StartFire}, {"stopfiring",StopFire},
         {"useturret",Use}, {"canuseturret",CanUse}, {"stopuseturret",Release},
         {"getturret",Current}, {"getturretowner",Owner}, {"isfiringturret",Firing},
