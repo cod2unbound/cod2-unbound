@@ -192,3 +192,5 @@ int NavCollision(Nav *g)
     NavCheckLinks(g);
     return 1;
 }
+
+#include "save_nav.inc"

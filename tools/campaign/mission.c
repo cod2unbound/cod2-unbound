@@ -220,6 +220,8 @@ static void PushField(unsigned field, const char *s)
         Scr_AddString(s);
 }
 
+#include "save_mission.inc"
+
 static void InitLevel(void)
 {
     unsigned *objects = Allocate(host.count * sizeof(unsigned));
@@ -1420,7 +1422,7 @@ static void Touching(scr_entref_t ref)
 
 /* The host can consume a request. Queueing it alone is never proof a
    durable save was written. */
-static void Saved(void) { Scr_AddBool(0); }
+static void Saved(void) { Scr_AddBool(CheckpointSucceeded()); }
 static void Checkpoint(void)
 {
     mission.live.checkpoint = Copy(Scr_GetString(0));
@@ -1556,6 +1558,7 @@ BuiltinFunction MissionFunction(const char *name)
         {"ambientplay", Ambient},
         {"setculldist", Cull},
         {"getdifficulty", Difficulty},
+        {"missionsuccess", MissionWon}, {"missionfailed", MissionLost},
         {"assert", AssertTrue},
         {"assertex", AssertTrue},
         {"randomint", RandomInt},
@@ -1930,6 +1933,7 @@ SpMission *MissionPrepare(void)
 
 void MissionRun(scr_func_t entry)
 {
+    RegisterSkill();
     InitLevel();
     /* Entries and AI roles have handles now. Drop the compiler's function
        dictionaries before the large entity and thread arrays are created. */

@@ -1,5 +1,6 @@
 /* Read one or more length-delimited BSPs from stdin in the same host. */
 #include "probe.h"
+#include "save_worker.h"
 #include "collision.h"
 #include "live.h"
 #include "player.h"
@@ -226,6 +227,7 @@ static int RunMap(char **argv)
     traces.checkcount.edges = CM_Hunk_Alloc(cm.edgeCount * sizeof(int), "edges", 0);
     traces.checkcount.verts = CM_Hunk_Alloc(cm.vertCount * sizeof(int), "verts", 0);
 
+    if (!strcmp(argv[6], "nav:checkpoint")) return SpCheckpointWorker(map, length);
     if (!strncmp(argv[6],"script:maps/",12)) {
         if (!SpCampaignActors(map, length, NavCollision)) return 2;
         SpSetLineTrace(SpLine);
@@ -322,6 +324,7 @@ static int RunMap(char **argv)
 
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "checkpoint")) return SpCheckpointWorker(NULL, 0);
     if (argc < 7 || (argc - 1) % 6)
         return 2;
     for (int i = 0; i < argc - 1; i += 6) {

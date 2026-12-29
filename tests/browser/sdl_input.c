@@ -243,6 +243,20 @@ int main(void)
     assert(!movement['I']);
     puts("PASS active movement bindings including arrows, punctuation and keypad");
     checkMotion(1);
+    cod2_web_touch_motion(9, -7);
+    assert(SDL_PumpInputEvents() == 1 && moves == 2);
+    catchers = 8;
+    cod2_web_touch_chat('x');
+    cod2_web_touch_chat(13);
+    assert(SDL_PumpInputEvents() == 0);
+    catchers = 16;
+    expectedKey = 13;
+    edges = charCount = 0;
+    cod2_web_touch_chat('x');
+    cod2_web_touch_chat(10);
+    cod2_web_touch_chat(13);
+    assert(SDL_PumpInputEvents() == 3 && edges == 2 && charCount == 1 && chars[0] == 'x');
+    catchers = 0;
 #if defined(COD2_CODX) && COD2_CODX
     dvar_t enabled = {0};
     webMouseEnabled = &enabled;

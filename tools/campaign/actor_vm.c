@@ -646,3 +646,5 @@ BuiltinMethod ActorVMMethod(const char *name)
             return (BuiltinMethod)registry[i].call;
     return NULL;
 }
+
+#include "save_actor.inc"
