@@ -2,11 +2,12 @@
    Timing is in simulation ticks, including completion of spoken lines. */
 #include "probe.h"
 #include "overlay.h"
+#include "window_menu.h"
 #include "controls.h"
 #include "actor_vm.h"
 #include "collision.h"
 extern void AngleVectors(const float *, float *, float *, float *);
-#include <strings.h>
+#include "find_text.h"
 
 extern refexport_t re;
 extern struct clientStatic_t cls;
@@ -75,6 +76,54 @@ static void Rect(float x, float y, float w, float h, const float *color, Materia
 {
     if (material)
         re.DrawStretchPic(x*sx, y*sy, w*sx, h*sy, 0,0,1,1, color, material);
+}
+
+static void MenuArt(const char *name, float x, float y, float w, float h)
+{
+    if (name && *name && *name != '-')
+        Rect(x,y,w,h,light,CL_RegisterMaterial(name,7));
+}
+
+int SpMenuRight(const char *preview)
+{
+    return preview && *preview && *preview != '-' ? 378 : 560;
+}
+
+void SpMenuDraw(const char *title, const char *const *labels, const int *enabled, int count, int cursor,
+                const char *top, const char *bottom, const char *preview)
+{
+    const float muted[] = {.7f,.71f,.67f,1}, selected[] = {.26f,.28f,.22f,.95f};
+    const float panel[] = {.045f,.055f,.04f,.88f};
+    float start = SpMenuTop(count), height = 66+30*count;
+    int right = SpMenuRight(preview), picture = right < 560;
+    if (picture && height < 215) height = 215;
+    float y0 = (480-height)*.5f;
+    MenuArt(top,0,0,640,320);
+    MenuArt(bottom,0,320,640,160);
+    Rect(0,0,640,480,(float[]){0,0,0,.24f},white);
+    Rect(70,y0,500,height,panel,white);
+    Rect(70,y0,500,2,gold,white);
+    Text(Local(title),320,y0+30,.97f,gold,1);
+    if (picture) {
+        float w = 151, h = w*sx/sy*.75f;
+        float y = fminf(240-h*.5f+20,y0+height-h-12);
+        Rect(394,y-2,w+4,h+4,muted,white);
+        MenuArt(preview,396,y,w,h);
+    }
+    for (int i = 0; i < count; ++i) {
+        float y = start+30*i;
+        if (i == cursor) {
+            Rect(80,y,right-80,29,selected,white);
+            Rect(80,y,3,29,gold,white);
+        }
+        const char *label = Local(labels[i]);
+        float scale = .8f;
+        float width = font ? re.TextWidth(label,4096,font)*scale*sy : 0;
+        float limit = (right-112-(enabled[i] ? 0 : 75))*sx;
+        if (width > limit) scale *= limit/width;
+        Text(label,98,y+20,scale,!enabled[i] ? muted : i == cursor ? gold : light,0);
+        if (!enabled[i]) Text(Local("MENU_LOCKED"),right-42,y+20,.59f,muted,1);
+    }
 }
 
 static void DrawElement(const SpHud *e, unsigned tick)
@@ -222,18 +271,18 @@ static Prompt *PromptFor(const char *name)
                 } else if (!p->title) p->title = label;
                 continue;
             }
-            const char *reply = strcasestr(action,"\"scriptmenuresponse\"");
+            const char *reply = SpFindText(action,"\"scriptmenuresponse\"");
             if (!reply) continue;
             Choice c = {.label = label};
             if (n < 2) {
-                c.toggle = strcasestr(action,"\"toggle ui_mousepitch\"") != NULL;
+                c.toggle = SpFindText(action,"\"toggle ui_mousepitch\"") != NULL;
                 c.reply = c.toggle ? "try_invert" : "accept_normal";
             } else if (n == 2) {
                 c.reply = !strcasecmp(label,"MENU_YES") ? "yes" : "no";
             } else {
                 static const char *skills[] = {"difficultyeasy","difficultymedium","difficultyhard","difficultyfu"};
                 for (int k = 0; k < 4; ++k)
-                    if (strcasestr(action,skills[k])) c.skill = k+1;
+                    if (SpFindText(action,skills[k])) c.skill = k+1;
                 if (!c.skill) return NULL;
                 c.reply = "choose_skill";
             }
@@ -250,6 +299,16 @@ static Prompt *PromptFor(const char *name)
     p->name = names[n];
     fprintf(stderr,"Loaded %s with %d replies\n",path,p->count);
     return p;
+}
+
+int SpPromptHit(SpPresentation *ui, int x, int y)
+{
+    Prompt *p = PromptFor(ui->menu);
+    if (!p || y < 263 || y >= 295) return -1;
+    for (int k = 0; k < p->count; ++k)
+        if (fabsf(x - (320+(k-(p->count-1)*.5f)*115)) < 56)
+            return p->count == 2 ? k : k+2;
+    return -1;
 }
 
 int SpMenuInput(SpPresentation *ui, int key)

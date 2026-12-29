@@ -1,6 +1,8 @@
 #include "probe.h"
 #include "overlay.h"
-#include <SDL.h>
+#include "window_menu.h"
+#include <SDL_events.h>
+#include <SDL_timer.h>
 
 extern refexport_t re;
 extern struct clientStatic_t cls;
@@ -79,7 +81,9 @@ int SpBriefing(SpMission *mission, int check, int skipCheck)
         if (!film && ui->transition) {
             fprintf(stderr, "Briefing %s at tick %u, %d rendered, next %s\n",
                     skip ? "skipped" : "ended", host->state.tick, frames, *ui->nextMap ? ui->nextMap : "(end)");
-            return check && (frames < 2 || (skipCheck && !skip));
+            if (check) return frames < 2 || (skipCheck && !skip);
+            const char *selected = getenv("COD2_CAMPAIGN_SKILL");
+            return SpWindowNext(ui->nextMap,selected ? (unsigned)(*selected-'0') : 1);
         }
     }
 }

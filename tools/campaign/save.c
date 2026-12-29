@@ -5,10 +5,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef _WIN32
 #include <sys/file.h>
+#endif
 #include <sys/stat.h>
 #include <unistd.h>
-#include <zlib.h>
+#include "checksum.h"
 
 void SpBytes(SpBuffer *b, const void *src, size_t n)
 {
@@ -106,29 +108,18 @@ static int ValidMap(const char *s)
     return 1;
 }
 
-/* Open only fixed leaf names below a real, caller-supplied profile root.
-   Serialize publishers on the directory so a stale temporary is harmless. */
-static int Directory(const char *home, int create)
-{
-    int flags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC;
-    int root = open(home, flags);
-    if (root < 0)
-        return -1;
-    if (create && mkdirat(root, PROFILE, 0700) && errno != EEXIST) {
-        close(root);
-        return -1;
-    }
-    int dir = openat(root, PROFILE, flags);
-    int err = errno;
-    close(root);
-    errno = err;
-    return dir;
-}
+#if defined(_WIN32)
+#include "save_windows.inc"
+#elif defined(__EMSCRIPTEN__)
+#include "save_node.inc"
+#else
+#include "save_posix.inc"
+#endif
 
-static SpResult ReadAt(int dir, const char *name, const char *map,
+static SpResult ReadAt(SaveDir *dir, const char *name, const char *map,
                        const unsigned char *content, SpSave *out, const SpBuffer *expected)
 {
-    int fd = openat(dir, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+    int fd = OpenSave(dir, name);
     if (fd < 0)
         return errno == ENOENT ? SP_MISSING : SP_IO;
     struct stat st;
@@ -159,7 +150,7 @@ static SpResult ReadAt(int dir, const char *name, const char *map,
         result = SP_VERSION;
         goto done;
     }
-    if (crc32(0, p, size - 4) != SpWord(p + size - 4) || !ValidMap((char *)p + MAP))
+    if (SpChecksum(p, size - 4) != SpWord(p + size - 4) || !ValidMap((char *)p + MAP))
         goto done;
     size_t a = SpWord(p + LENGTHS), b = SpWord(p + LENGTHS + 4), c = SpWord(p + LENGTHS + 8);
     size_t room = size - HEADER - 4;
@@ -202,51 +193,22 @@ done:
 SpResult SpReadSave(const char *home, int previous, const char *map,
                     const unsigned char *content, SpSave *out)
 {
-    int dir = Directory(home, 0);
-    if (dir < 0)
+    SaveDir dir;
+    if (!Directory(&dir, home, 0))
         return errno == ENOENT ? SP_MISSING : SP_IO;
-    SpResult result = ReadAt(dir, previous ? PREVIOUS : CURRENT, map, content, out, NULL);
-    close(dir);
+    SpResult result = ReadAt(&dir, previous ? PREVIOUS : CURRENT, map, content, out, NULL);
+    CloseDir(&dir);
     return result;
 }
 
-static int Replace(int dir, const SpBuffer *file, int recover)
+static int Replace(SaveDir *dir, const SpBuffer *file, int recover)
 {
-    if (flock(dir, LOCK_EX))
-        return 0;
     SpResult prior = ReadAt(dir, CURRENT, NULL, NULL, NULL, NULL);
     /* Recovery may only republish the exact generation just replayed.
        A concurrent publisher may have rotated it while the VM was running. */
     if (prior == SP_IO || (recover && ReadAt(dir, PREVIOUS, NULL, NULL, NULL, file) != SP_OK))
         return 0;
-    unlinkat(dir, TEMP, 0);
-    int fd = openat(dir, TEMP, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
-    if (fd < 0)
-        return 0;
-    size_t n = 0;
-    while (n < file->size) {
-        ssize_t sent = write(fd, file->data + n, file->size - n);
-        if (sent < 0 && errno == EINTR)
-            continue;
-        if (sent <= 0)
-            break;
-        n += sent;
-    }
-    int ok = n == file->size && !fsync(fd);
-    if (close(fd))
-        ok = 0;
-    if (ok && !recover && prior == SP_OK) {
-        unlinkat(dir, BACKUP, 0);
-        ok = !linkat(dir, CURRENT, dir, BACKUP, 0) && !renameat(dir, BACKUP, dir, PREVIOUS);
-        unlinkat(dir, BACKUP, 0);
-    }
-    if (ok)
-        ok = !renameat(dir, TEMP, dir, CURRENT);
-    if (!ok)
-        unlinkat(dir, TEMP, 0);
-    else
-        (void)fsync(dir);
-    return ok;
+    return Store(dir, file, !recover && prior == SP_OK);
 }
 
 static SpResult Publish(const char *home, const SpSave *save, int recover)
@@ -266,11 +228,13 @@ static SpResult Publish(const char *home, const SpSave *save, int recover)
     }
     for (int i = 0; i < 3; ++i)
         SpBytes(&file, parts[i]->data, parts[i]->size);
-    SpNumber(&file, crc32(0, file.data, file.size));
-    int dir = file.failed ? -1 : Directory(home, 1);
-    int ok = dir >= 0 && Replace(dir, &file, recover);
-    if (dir >= 0)
-        close(dir);
+    SpNumber(&file, SpChecksum(file.data, file.size));
+    SaveDir dir;
+    int ok = !file.failed && Directory(&dir, home, 1);
+    if (ok) {
+        ok = Replace(&dir, &file, recover);
+        CloseDir(&dir);
+    }
     SpClear(&file);
     return ok ? SP_OK : SP_IO;
 }

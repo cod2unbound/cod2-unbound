@@ -233,14 +233,16 @@ int RouteStep(Fleet *f, Vehicle *v)
             float step = turn*STEP_SECONDS*(travel/(v->speed*STEP_SECONDS*INCHES_PER_MPH));
             /* Lead into the outgoing bearing over the node's lookahead
                interval, while still crossing the exact notification point. */
-            float yaw = atan2f(delta[1],delta[0])*(float)(180/M_PI);
+            /* Round the double result to float once. Host atan2f routines
+               can disagree by one ULP on a moving passenger's bearing. */
+            float yaw = (float)atan2((double)delta[1],(double)delta[0])*(float)(180/M_PI);
             float lead = v->speed*INCHES_PER_MPH*v->look;
             SpId outgoing = p->id.generation == v->junction.generation ? v->detour : p->next;
             if (horizontal > 0 && length < lead && FleetPoint(f,outgoing)) {
                 const float *next = h->entities[outgoing.slot].pose.origin;
                 float dx = next[0]-dest->origin[0], dy = next[1]-dest->origin[1];
                 if (dx || dy) {
-                    float bearing = atan2f(dy,dx)*(float)(180/M_PI);
+                    float bearing = (float)atan2((double)dy,(double)dx)*(float)(180/M_PI);
                     yaw += remainderf(bearing-yaw,360)*.5f*(1-length/lead);
                 }
             }

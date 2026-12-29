@@ -1,0 +1,12 @@
+#!/bin/sh
+# The Python drivers invoke the same worker names for all builds.
+set -eu
+case "@campaign_runtime@" in
+  wine)
+    case "${COD2_CAMPAIGN_HOME-}" in
+      /*) export COD2_CAMPAIGN_HOME="Z:$COD2_CAMPAIGN_HOME" ;;
+    esac
+    exec wine "$0.exe" "$@" ;;
+  node) exec node "$0.js" "$@" ;;
+esac
+exit 2

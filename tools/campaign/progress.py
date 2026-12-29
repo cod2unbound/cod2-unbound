@@ -69,6 +69,8 @@ def stock(game):
             for info in archive.infolist():
                 key = info.filename.lower().replace('\\', '/')
                 identity.update(key.encode('utf8') + b'\0' + struct.pack('<IQ', info.CRC, info.file_size))
+                if key.startswith('materials/'):
+                    members[key] = path, info
                 if key.startswith('ui/') and key.endswith(('.menu', '.h')):
                     menus[key] = path, info
     script = sweep.read_member(members['maps/_endmission.gsc'], sweep.MIB)

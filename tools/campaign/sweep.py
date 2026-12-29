@@ -257,7 +257,9 @@ def mp_bindings():
     return result
 
 
-def run_script(exe, name, payload, bsp=None, ticks=None):
+def run_script(exe, name, payload, bsp=None, ticks=None, timeline=False):
+    if timeline:
+        payload = b'timeline\n' + payload
     if ticks is not None:
         payload = f'sweep {ticks}\n'.encode() + payload
     command = [exe, 'maps/' + name]
@@ -271,7 +273,7 @@ def run_script(exe, name, payload, bsp=None, ticks=None):
     def metric(prefix, default=None):
         return next((s[len(prefix):] for s in lines if s.startswith(prefix)), default)
     spawn = metric('spawn ', 'unknown 0 0 0').split()
-    return dict(movie=metric('movie '), transition=metric('transition '), objective=metric('objective '),
+    report = dict(movie=metric('movie '), transition=metric('transition '), objective=metric('objective '),
                 sounds=sum(s.startswith('sound ') for s in lines),
                 shaders=sum(s.startswith('shader ') for s in lines), opening=metric('opening ', ''), spawn=spawn[0], starts=int(spawn[1]), target_links=int(spawn[2]),
                 triggers=int(spawn[3]), first_wait=metric('wait '), tick=int(metric('tick ', 0)),
@@ -279,6 +281,10 @@ def run_script(exe, name, payload, bsp=None, ticks=None):
                 requests=needs, blocked=[s[8:] for s in lines if s.startswith('blocked ')],
                 missing=[s[8:] for s in lines if s.startswith('missing ')],
                 result=stops[-1] if stops else f'process exit {result.returncode}', exit=result.returncode)
+
+    if timeline:
+        report['timeline'] = [s[9:] for s in lines if s.startswith('timeline ')]
+    return report
 
 
 def run_map(exe, data, start, route):
@@ -304,11 +310,11 @@ def run_map(exe, data, start, route):
     return dict(json.loads(result.stdout), exit=0)
 
 
-def inspect(build, name, member, payload, route, ticks=None):
+def inspect(build, name, member, payload, route, ticks=None, timeline=False):
     row = {'name': name, 'presentation': name.startswith(('movie_', 'slideshow_'))}
     try:
         data = read_member(member, 192*MIB)
-        row['script'] = run_script(build/'campaign_map', name, entity_input(data) + payload, data, ticks)
+        row['script'] = run_script(build/'campaign_map', name, entity_input(data) + payload, data, ticks, timeline)
     except (ValueError, zipfile.BadZipFile, OSError) as exc:
         row['script'] = {'exit': 2, 'result': str(exc)}
         row['map'] = {'exit': 2, 'error': str(exc)}
@@ -353,6 +359,7 @@ def main():
     control = parser.add_mutually_exclusive_group()
     control.add_argument('--check', action='store_true', help='Require stand, walk, draw and VM entry')
     parser.add_argument('--ticks', type=int, help='Observe exactly this many ticks, including idle waits')
+    parser.add_argument('--timeline', action='store_true', help='Record the ordered events and script clock at each tick')
     parser.add_argument('--require-live', action='store_true', help='Reject any stopped thread through --ticks')
     parser.add_argument('--require-wait', action='store_true', help='Fail if any script has no observed suspension')
     parser.add_argument('--expect', type=int, help='Fail if the installed map count differs')
@@ -361,6 +368,8 @@ def main():
     args = parser.parse_args()
     if args.ticks is not None and not 1 <= args.ticks <= 72000:
         parser.error('use 1 to 72000 ticks')
+    if args.timeline and args.ticks is None:
+        parser.error('--timeline needs --ticks')
     if args.require_live and args.ticks is None:
         parser.error('--require-live needs --ticks')
     if args.walk and not args.map:
@@ -378,8 +387,11 @@ def main():
     if bad:
         print(f'Found {len(maps)} campaign maps, expected {args.expect}', file=sys.stderr)
     for name in sorted(maps) if not args.map else [args.map]:
-        row = inspect(args.build.resolve(), name, maps[name], payload, route, args.ticks)
+        row = inspect(args.build.resolve(), name, maps[name], payload, route, args.ticks, args.timeline)
         script = row['script']
+        if args.timeline and len(script.get('timeline', [])) != args.ticks:
+            print(f'{name}: incomplete timeline', file=sys.stderr)
+            bad = True
         requests = set(script.pop('requests', []))
         script['mp_name_matches'] = sorted(requests & mp)
         script['unmatched'] = sorted(requests - mp)
