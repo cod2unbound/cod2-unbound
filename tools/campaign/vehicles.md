@@ -73,7 +73,9 @@ step. A mission can also use the same interaction to take or leave a
 fixed mount. The saved gun state includes the current limits.
 
 When a passenger starts an animation at a seat tag, that transform
-replaces the earlier link offset. On a scripted climb the player can
+replaces the earlier link offset. The final movement of an exit clip
+also updates the offset before the script detaches the passenger.
+On a scripted climb the player can
 still supply movement while attached. The rope script controls travel.
 The host estimates normalized input from forward and right commands,
 limiting diagonal length to one. The original scaling is unverified.

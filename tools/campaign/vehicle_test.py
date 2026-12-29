@@ -121,6 +121,18 @@ class Vehicles(unittest.TestCase):
             a unlink();
             a waittillmatch("ride","end");
             if (a.origin != (122,3,4)) wrong_exit();
+            a linkto(v,"tag_seat");
+            a animscripted("exit",v gettagorigin("tag_seat"),(0,0,0),%ride);
+            a waittillmatch("exit","end");
+            a unlink();
+            if (a.origin != (122,3,4)) lost_exit_on_unlink();
+            a linkto(v,"tag_seat");
+            a animscripted("later",v gettagorigin("tag_seat"),(0,0,0),%ride);
+            a waittillmatch("later","end");
+            v.origin = (120,0,0);
+            wait .05;
+            a unlink();
+            if (a.origin != (132,3,4)) lost_exit_on_move();
             complete();
         }
         ''', b'tag xmodel/demo tag_seat 1 0 0 0 1 0 0 0 1 2 3 4\nclip ride 3 20 0 0 0 0 0 10 0 0 0\n')
