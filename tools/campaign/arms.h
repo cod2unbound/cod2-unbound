@@ -1,0 +1,12 @@
+#ifndef CAMPAIGN_ARMS_H
+#define CAMPAIGN_ARMS_H
+#include "live.h"
+#include "player.h"
+
+int SpArmsInit(SpMission *);
+int SpArmsCheck(int);
+int SpArmsInput(SpPlayer *);
+int SpArmsEvents(SpPlayer *, int);
+void SpArmsDraw(refdef_t *);
+void SpChooseWeapon(int);
+#endif

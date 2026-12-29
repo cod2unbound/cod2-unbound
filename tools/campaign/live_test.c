@@ -6,6 +6,11 @@
 #include <string.h>
 
 static SpMission *mission;
+static SpRayHit Cast(SpWorld *world, const float *from, const float *to, SpId ignore)
+{
+    assert(from[2] == 80 && to[2] == 0 && ignore.generation && ignore.slot == 0);
+    return (SpRayHit){world->host->entities[2].pose.id,.25f,{0,0,1}};
+}
 static int Contact(const SpBody *b, const SpPose *pose, const float *point)
 {
     assert(b->brush == 1);
@@ -15,17 +20,41 @@ static int Contact(const SpBody *b, const SpPose *pose, const float *point)
 static int Step(SpHost *h)
 {
     h->entities[0].pose.origin[0] = 10 * h->state.tick;
+    SpBody *lift = mission->world->bodies+2;
+    if (h->state.tick == 5) {
+        assert(lift->damageable == 1 && SpHurtBy(mission->world,lift->id,5,h->entities[0].pose.id));
+        h->queue[h->pending-1].melee = 1;
+        mission->projectiles[0].index = 1;
+        mission->projectiles[0].origin[0] = 20;
+        assert(!strcmp(SpRead(mission->world->records+2,"aimassist"),"1"));
+    }
+    if (h->state.tick == 6) {
+        mission->projectiles[0].index = 0;
+        SpEntity *refill = h->entities+h->count-1;
+        assert(refill->visible && refill->pose.origin[0] == 50);
+        assert(SpEmit(h,refill->pose.id,"item_taken"));
+        assert(!strcmp(mission->display.menu,"invert_axis1"));
+        strcpy(mission->display.reply,"try_invert");
+        mission->display.inverted = 1;
+        assert(lift->damageable == -1 && !SpHurtBy(mission->world,lift->id,5,h->entities[0].pose.id));
+        assert(!strcmp(SpRead(mission->world->records+2,"aimassist"),"0"));
+    }
     return SpWorldTick(mission->world, h->state.tick != 3, Contact) && SpMissionTick(h);
 }
 
 int main(void)
 {
+    SpSetLineTrace(Cast);
     mission = SpMissionStart("maps/demo");
     assert(mission && !mission->stop);
+    SpProjectile flying[SP_PROJECTILES] = {0};
+    mission->projectiles = flying;
+    mission->projectileContact = Contact;
     SpHost *h = mission->world->host;
     assert(SpAdvance(h, 6 * SP_TICK_MS, Step, NULL, NULL));
     assert(mission->stop && !strcmp(mission->stop, "function reached"));
     assert(h->entities[0].pose.origin[0] == 60);
     assert(mission->world->bodies[2].solid == 0);
+    assert(mission->display.inverted && !*mission->display.menu && mission->display.blur == 2.5f);
     SpMissionFinish();
 }

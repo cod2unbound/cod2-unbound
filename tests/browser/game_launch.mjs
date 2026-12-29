@@ -508,6 +508,37 @@ test('Jump back in follows the last active map and mode on the same server after
   }
 });
 
+test('after a second admission Recent uses the active peer without borrowing the selected listing', () => {
+  const first = '127.0.0.1:28960', second = '127.0.0.1:28961';
+  const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
+  for (const edition of ['stock','cod2x']) for (const cached of [false,true]) {
+    const {page,localStorage,location} = tab();
+    const launcher = page(), key = launcher.scope + 'recentInfo';
+    const original = {name:'Maple',map:'mp_leningrad',mode:'dm',extended:edition === 'cod2x',when:1};
+    const other = {...original,name:'Birch',map:'mp_brecourt'};
+    localStorage.setItem(key, JSON.stringify({[first]:original,...cached && {[second]:other}}));
+    launcher.launch(first,{},edition);
+    const GameLaunch = page(), gameLaunch = GameLaunch.consume();
+    assert.equal(gameLaunch.args.at(-1),first);
+    const client = runInNewContext('({' + state + '})', {GameLaunch, gameLaunch, Module:{}, failed:false,
+      joinedServer:null, performance, enableBackgroundHost() {}, transport:{}, voiceInput:{reset() {}},
+      canvas:{focus() {}}, overlay:{style:{display:'none'}}});
+    client.clientState(8,first,false,false,original.map,original.mode);
+    for (const phase of [0,3,4,5,6,7]) client.clientState(phase,null,phase === 5);
+    assert.deepEqual([...launcher.readList('recent')],[first]);
+    client.clientState(8,second,false,false,'mp_downtown','tdm');
+    const info = JSON.parse(localStorage.getItem(key));
+    assert.deepEqual(info[first],original);
+    assert.deepEqual(info[second],cached ? {...other,map:'mp_downtown',mode:'tdm'} : undefined);
+    const recent = launcher.readList('recent');
+    assert.deepEqual([...recent],[second,first]);
+    location.href = gameLaunch.home;
+    page().launch(recent[0],{},edition);
+    assert.equal(location.pathname,'/original/' + edition + '/cod2.html');
+    assert.equal(page().consume().args.at(-1),second);
+  }
+});
+
 test('paired Launch always opens the preferred game menu without a server command', () => {
   for (const edition of ['stock','cod2x']) {
     const {page,location} = tab();
@@ -1003,6 +1034,9 @@ test('startup checks thread isolation and WebGL before fetching the engine or co
   const code = shell.slice(shell.indexOf('    function checkGraphics('),shell.indexOf('      const source = URL.createObjectURL('));
   const globals = {
     crypto, GameLaunch:launch, keepRecord() {}, currentBuild:async()=>true, engineRecord:'js.wasm',
+    matchMedia:query => ({matches:query === '(pointer: coarse)'}), sessionStorage,
+    canvas:{}, Module:{}, inputEvents:new AbortController(), gameCommand() {}, acceptsGameInput() {},
+    TouchControls:{install({scope}) { return scope; }},
     verifiedFile:async name=>requests.push(name),
     crossOriginIsolated:false,
     document:{
@@ -1033,10 +1067,13 @@ test('startup checks thread isolation and WebGL before fetching the engine or co
   sessionStorage.getItem = read;
   const first = await boot();
   assert.equal(first.address,'192.0.2.2:28960');
+  assert.equal(globals.touchCapture,undefined);
+  sessionStorage.setItem(first.scope + 'touch','1');
   assert.match(location.hash, /^#launch=/);
   // A quota failure while loading the archives leads to a page reload.
   globals.GameLaunch = page();
   const next = await boot();
+  assert.equal(globals.touchCapture,first.scope);
   assert.deepEqual([...next.args],['+connect','192.0.2.2:28960']);
   next.commit();
   assert.equal(released,3);
@@ -1064,6 +1101,8 @@ test('fatal startup offers a reload and distinguishes memory from permanent stor
   const code = shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    const loadError'));
   for (const [failure, expected] of [[new DOMException('Full','QuotaExceededError'),/storage is full/],
       [new Error("Failed to execute 'write' on 'FileSystemSyncAccessHandle': No space available for this operation"),/storage is full/],
+      ["Error during initialization:\nCan't create dvar 'example': 1280 dvars already exist\n",/too many settings for Original 1\.3.*smaller config/],
+      ["Can't create dvar 'example': 4096 dvars already exist",/4096 dvars already exist/],
       ['Aborted(Cannot enlarge memory arrays)',/out of memory/],
       [new DOMException('SharedArrayBuffer transfer requires self.crossOriginIsolated', 'DataCloneError'),/shared memory/],
       ['Error during initialization: EXE_ERR_INVALID_CD_KEY',/Multiplayer Options/],
@@ -1090,6 +1129,18 @@ test('fatal startup offers a reload and distinguishes memory from permanent stor
 });
 
 const startupMessageCode = shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    // The browser made no file.'));
+// export-begin: app
+test('a large shared profile offers the other edition without exposing a setting name', () => {
+  const error = "Error during initialization:\nCan't create dvar 'example': 1280 dvars already exist\n";
+  const show = scope => runInNewContext(startupMessageCode + '\nstartupMessage(error)', {
+    error,gameLaunch:{home,scope},GameLaunch:{scope:'cod2:/stock/:'}
+  });
+  assert.doesNotMatch(show('cod2:/stock/:'),/CoD2x/);
+  const message = show('cod2:/:');
+  assert.equal(message,'This config has too many settings for Original 1.3. Choose CoD2x on Home or use a smaller config.');
+});
+// export-end
+
 test('a start that can keep no file says whether the disk is full, never the browser\u2019s own words', async () => {
   const code = shell.slice(shell.indexOf('    // The browser made no file.'), shell.indexOf('    const loadError'));
   const full = 'This browser has no room left for CoD2 Unbound. Free some space on this computer, then launch again.';

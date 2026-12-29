@@ -306,6 +306,13 @@ static int Occupied(SpSquad *s, SpSoldier *a, int node)
 static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
 {
     Nav *g = s->nav;
+    /* A short final approach to an authored animation mark need not
+       retrace an old waypoint after the actor leaves a moving vehicle. */
+    if (s->scripted && NavDistance2(Pos(s,a),to) < 192*192 && Clear(s,a,to) &&
+        Walk(s,a,to)) {
+        a->anchor = a->next = -1;
+        return "approach-mark";
+    }
     if (goal < 0)
         goal = NavNearest(g, to, a->agent);
     if (goal < 0)
@@ -441,8 +448,17 @@ static int Think(SpSquad *s, SpSoldier *a)
     else if (NavDistance2(Pos(s, a), to) <= radius*radius) {
         if (node >= 0)
             a->stance = NavStance(s->nav->nodes[node].stance & a->agent.stances);
-        if (!a->arrived && a->order != ACT_AUTO && !SpEmit(Host(s), a->agent.who, "goal"))
-            return 0;
+        if (!a->arrived && a->order != ACT_AUTO) {
+            /* A scripted mark includes its facing. Apply it once before
+               goal wakes the script, leaving later animation turns alone. */
+            if (node >= 0 && a->order == ACT_NODE) {
+                SpEntity *mark = SpResolve(Host(s),s->nav->nodes[node].id);
+                SpEntity *actor = SpResolve(Host(s),a->agent.who);
+                if (mark && actor)
+                    memcpy(actor->pose.angles,mark->pose.angles,sizeof(actor->pose.angles));
+            }
+            if (!SpEmit(Host(s), a->agent.who, "goal")) return 0;
+        }
         a->arrived = 1;
         Log(s, a, "arrived");
     } else {

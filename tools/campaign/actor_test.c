@@ -89,6 +89,7 @@ static uint64_t Run(FILE *log)
     assert(ActorOrder(s, d, ACT_NODE, 3, NULL, (SpId){0}));
     /* A living teammate stands halfway along the direct route. */
     friend[0] = 60;
+    h.entities[7].pose.angles[1] = 180;
     d->anchor = d->next = -1;
     memset(h.entities[8].pose.origin, 0, sizeof(pos[0])*3);
     int detour = 0;
@@ -102,6 +103,7 @@ static uint64_t Run(FILE *log)
     /* Without an intermediate waypoint the local detour must suffice. */
     links[0] = (NavLink){.to=3, .cost=120};
     nodes[0].count = 1;
+    h.entities[7].pose.angles[1] = 180;
     d->anchor = d->next = -1;
     memset(h.entities[8].pose.origin, 0, sizeof(pos[0])*3);
     assert(ActorOrder(s, d, ACT_NODE, 3, NULL, (SpId){0}));
@@ -109,7 +111,9 @@ static uint64_t Run(FILE *log)
         assert(ActorTick(s));
         assert(NavDistance2(h.entities[8].pose.origin, friend) >= 30*30);
     }
-    assert(d->arrived);
+    assert(d->arrived && h.entities[8].pose.angles[1] == 180);
+    h.entities[8].pose.angles[1] = 90;
+    assert(ActorTick(s) && h.entities[8].pose.angles[1] == 90);
     SpEnd(&h);
     return s->digest;
 }

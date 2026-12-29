@@ -1,8 +1,9 @@
 /* Read one or more length-delimited BSPs from stdin in the same host. */
 #include "probe.h"
 #include "collision.h"
+#include "live.h"
 #include "player.h"
-#include "nav.h"
+#include "actor_vm.h"
 #include <stdarg.h>
 
 extern void Com_LoadBsp(const char *);
@@ -218,6 +219,11 @@ static int RunMap(char **argv)
     traces.checkcount.edges = CM_Hunk_Alloc(cm.edgeCount * sizeof(int), "edges", 0);
     traces.checkcount.verts = CM_Hunk_Alloc(cm.vertCount * sizeof(int), "verts", 0);
 
+    if (!strncmp(argv[6],"script:maps/",12)) {
+        if (!SpCampaignActors(map, length, NavCollision)) return 2;
+        SpSetLineTrace(SpLine);
+        return SpMissionSweepMap(argv[6]+7,SpContactBrush);
+    }
     SpWorld scene;
     SpRecord *records = SpAlloc(&host, host.capacity * sizeof(*records));
     if (!records || !SpSpawn(&host) || !SpParse(&host, records, cm.entityString, cm.numEntityChars) ||
@@ -245,6 +251,11 @@ static int RunMap(char **argv)
         }
     }
 
+    if (!strncmp(argv[6], "tracefrom:", 10)) {
+        memcpy(host.entities[0].pose.origin,player.feet,sizeof(player.feet));
+        host.entities[0].pose.angles[1] = player.yaw*(180/(float)M_PI);
+        return Replay(&scene,argv[6]+10);
+    }
     if (!strncmp(argv[6], "trace:", 6))
         return Replay(&scene, argv[6] + 6);
     int show = !strcmp(argv[6], "interactive");

@@ -26,6 +26,12 @@ const SpField spPlayerFields[] = {
     SP_FIELD(SpPlayer, ps.proneDirection, "f32"), SP_FIELD(SpPlayer, ps.proneDirectionPitch, "f32"),
     SP_FIELD(SpPlayer, ps.proneTorsoPitch, "f32"), SP_FIELD(SpPlayer, ps.viewHeightLerpTarget, "i32"),
     SP_FIELD(SpPlayer, ps.viewHeightLerpDown, "bool"), SP_FIELD(SpPlayer, ps.viewHeightLerpPosAdj, "f32"),
+    SP_FIELD(SpPlayer, ps.weapon, "weapon-id"), SP_FIELD(SpPlayer, ps.offHandIndex, "weapon-id"),
+    SP_FIELD(SpPlayer, ps.weaponstate, "i32"), SP_FIELD(SpPlayer, ps.weaponTime, "i32"),
+    SP_FIELD(SpPlayer, ps.weaponDelay, "i32"), SP_FIELD(SpPlayer, ps.grenadeTimeLeft, "i32"),
+    SP_FIELD(SpPlayer, ps.weapAnim, "i32"), SP_FIELD(SpPlayer, ps.fWeaponPosFrac, "f32"),
+    SP_FIELD(SpPlayer, ps.aimSpreadScale, "f32"), SP_FIELD(SpPlayer, ps.weaponrechamber, "bits128"),
+    SP_FIELD(SpPlayer, ps.weaponRestrictKickTime, "i32"), SP_FIELD(SpPlayer, ps.eventParms, "i32[4]"),
     SP_FIELD(SpPlayer, ps.eventSequence, "i32"), SP_FIELD(SpPlayer, ps.events, "i32[4]"), {0}
 };
 static SpWorld *active;
@@ -95,6 +101,8 @@ int SpPlayerStep(SpPlayer *p)
     pm.cmd.serverTime = ps->commandTime + SP_TICK_MS;
     pm.cmd.forwardmove = seat ? 0 : p->input.forward;
     pm.cmd.rightmove = seat ? 0 : p->input.right;
+    pm.cmd.weapon = p->input.weapon;
+    pm.cmd.offHandIndex = p->input.offhand;
     pm.cmd.buttons = seat ? 0 : p->input.buttons;
     pm.cmd.angles[0] = (int)(p->input.pitch * (65536.f / 360)) & 65535;
     pm.cmd.angles[1] = (int)(fmodf(p->input.yaw, 360) * (65536.f / 360)) & 65535;
