@@ -89,6 +89,29 @@ never applies arbitrary saved instructions, IDs or offsets to live
 memory. Restore time grows with elapsed mission time. A mismatch fails
 the candidate and leaves any existing worker alone.
 
+## Native integration
+
+The optional native target links the same checkpoint functions as the
+headless worker. Include `save_input.h` after the engine types. Call
+`SpConfigureSave` before mission startup and supply the same verified map,
+content identity and profile section for writing and reading. Record
+`SpLocalInput` with `SpRecordInput` once per simulation tick, starting at
+one, before applying movement. Use the catalogue slot and the index of
+the chosen reply. Rebuild engine weapon indices locally. `committed`
+reports a successful script request on the preceding tick.
+
+After freezing the frame, consume `SpCheckpointRequested`. On a request,
+call `SpFinishCheckpoint` with the private home, save, mission, player and
+an optional wait count. Only a successful publication acknowledges the
+request to the script. On a fresh load, check `SpReadSave` and
+`SpCheckInputs` before starting the candidate. Consume opening and later
+requests at the same boundaries. Use `SpReadInput` and the normal control
+handlers to advance each tick. For an acknowledged request in the journal,
+call `SpCheckpointCommitted` before the next tick without writing another
+file. Only activate the candidate if `SpVerifyCheckpoint` succeeds.
+The example worker in `save_worker.c` drives this lifecycle. The window
+event loop belongs to the native client.
+
 ## Verification
 
 ```sh
@@ -106,7 +129,7 @@ Those events test the controller independently of playthroughs.
 The replay sweep compares a control process, a process that publishes
 a checkpoint and a third process that loads it. It checks every later
 state and event digest and the script output between frames. Each record
-includes the number of archived waits, the first unsupported call, and
+includes the number of archived waits, the first mission stop, the count and first cause of blocked child threads, and
 how many compared ticks had a live VM. A stopped VM can still have
 suspended children while the player and world keep moving. Add
 `--require-live` to fail on such stops. Use `--map NAME --scripted` to
@@ -115,8 +138,8 @@ run. The separate `--fixture` run uses the installed geometry and entity
 records with a synthetic script on each map. It requires a timer, a
 notification and a moving platform to resume and reach a transition.
 On Moscow the fixture also saves between a soldier health change and the
-next tick's death notification with an active hazard. Its rows are explicitly marked `fixture`. They measure the VM and map
-integration independently of the installed mission scripts.
+next tick's death notification with an active hazard. Its rows are
+explicitly marked `fixture`. They measure the VM and map integration independently of the installed mission scripts.
 
 The data-free tests cover timers, notifications, cancellation,
 a moving parent, slot reuse, fades, objectives, inventory, pause, failure,

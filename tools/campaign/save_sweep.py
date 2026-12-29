@@ -51,7 +51,12 @@ def compare(build, home, name, data, scripts, scripted=False, fixture=False):
         route = '.' * 100
     at = 0 if not fixture and name.startswith('movie_') else 2
     skill = 3 if fixture else 1
-    control = lines(worker(build, home, name, payload, 'run', route, bsp=data, skill=skill))
+    # Authored saves affect issavesuccessful() on the next tick. Give
+    # their uninterrupted control a private slot so it sees the same result.
+    with tempfile.TemporaryDirectory(dir=home) as tmp:
+        mode = 'save' if scripted or fixture else 'run'
+        control = lines(worker(build, Path(tmp), name, payload, mode, route, bsp=data, skill=skill))
+        control = [s for s in control if not s.startswith('saved ')]
     requested = 0 if scripted or fixture else at or 0xffffffff
     before = lines(worker(build, home, name, payload, 'save', route, requested, bsp=data, skill=skill))
     if [s for s in before if not s.startswith('saved ')] != control:
@@ -69,7 +74,9 @@ def compare(build, home, name, data, scripts, scripted=False, fixture=False):
     if fixture and ('transition 6 next' not in after or int(saved[0].split()[2]) < 4 or
                     any(s.split()[3] != 'live' for s in frames(before))):
         raise ValueError('synthetic wait or transition failed')
-    return dict(name=name, scripts='fixture' if fixture else 'stock', checkpoint=at, waits=int(saved[0].split()[2]),
+    blocked = [s for s in before if s.startswith('blocked ')]
+    return dict(name=name, blocked=len(blocked), first_blocked=next(iter(blocked), None),
+                scripts='fixture' if fixture else 'stock', checkpoint=at, waits=int(saved[0].split()[2]),
                 matched=len(route)-at, stop=next((s for s in before if s.startswith('stopped ')), None),
                 live_ticks=sum(s.split()[3] == 'live' for s in frames(after)),
                 trace=hashlib.sha256('\n'.join(frames(after)).encode()).hexdigest())
