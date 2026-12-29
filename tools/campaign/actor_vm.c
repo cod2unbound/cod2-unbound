@@ -136,6 +136,7 @@ void ActorVMReady(SpWorld *w)
     const char *error = NavLoad(&vm.graph, w, vm.data, vm.bytes);
     if (error)
         Failure(error, 0);
+    vm.graph.groundMarks = vm.scripted;
     if (!vm.collision(&vm.graph) || !ActorInit(&vm.squad, &vm.graph, 1024, 1, NULL))
         Failure("actor-world", 0);
     vm.squad.scripted = vm.scripted;

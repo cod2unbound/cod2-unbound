@@ -30,6 +30,7 @@ typedef struct {
 typedef int (*NavTrace)(void *, const float *, const float *, int stance);
 typedef struct {
     SpWorld *world;
+    int groundMarks; /* Scripted combatants stand below elevated path markers. */
     NavTrace trace; /* stance zero is a point sight test */
     void *context;
     int (*changed)(void *);
