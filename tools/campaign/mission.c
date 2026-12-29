@@ -1206,26 +1206,6 @@ static void BulletTrace(void)
     }
 }
 
-static void Binding(void)
-{
-    extern unsigned SL_GetString_(const char *, unsigned, int);
-    extern void Scr_AddArrayStringIndexed(unsigned), SL_RemoveRefToString(unsigned);
-    const char *keyName = SpBinding(Scr_GetString(0));
-    Scr_MakeArray();
-    if (keyName) {
-        Scr_AddString(keyName);
-        Scr_AddArray();
-        unsigned key = SL_GetString_("key1",0,0xf);
-        Scr_AddString(keyName);
-        Scr_AddArrayStringIndexed(key);
-        SL_RemoveRefToString(key);
-    }
-    unsigned count = SL_GetString_("count", 0, 0xf);
-    Scr_AddInt(keyName != NULL);
-    Scr_AddArrayStringIndexed(count);
-    SL_RemoveRefToString(count);
-}
-
 static void PushPlayer(scr_entref_t ref)
 {
     Flag(ref, "pushplayer", Scr_GetInt(0) ? "1" : "0");
@@ -1609,7 +1589,7 @@ BuiltinFunction MissionFunction(const char *name)
         {"getdebugcvar", GetCvar},
         {"getdebugcvarint", GetCvarInt},
         {"setmissioncvar", SetCvar},
-        {"getkeybinding", Binding},
+        {"getkeybinding", CallsBinding},
         {"getweaponmodel", WeaponModel},
         {"getanimlength", Duration},
         {"soundexists", SoundExists},

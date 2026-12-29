@@ -82,6 +82,18 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(result['stop_count'], 1)
         self.assertEqual(calls_walk.report([])['reason'], 'worker-error')
 
+    def test_binding_labels(self):
+        row = self.probe(b"""
+        main() {
+            a = getkeybinding("+forward");
+            if (a["key1"] != &"W" || a["key2"] != &"KEY_UNBOUND" || a["count"] != 1) wrong_key();
+            b = getkeybinding("+unused");
+            if (b["key1"] != &"KEY_UNBOUND" || b["key2"] != &"KEY_UNBOUND" || b["count"]) wrong_empty();
+            complete();
+        }
+        """)
+        self.assertEqual(row['result'], 'stopped function complete')
+
     def test_sight(self):
         data = b'sight test 0 100\n' + b'15 .5\n'*17
         body = b"""

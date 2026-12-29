@@ -54,3 +54,37 @@ BuiltinMethod CallsPlayerMethod(const char *name, SpWorld *scene)
     if (!strcmp(name,"dontinterpolate")) return (BuiltinMethod)DontInterpolate;
     return NULL;
 }
+
+#include "controls.h"
+extern scrVmPub_t scrVmPub;
+extern const char *Scr_GetString(unsigned);
+extern unsigned SL_GetString_(const char *, unsigned, int);
+extern void Scr_MakeArray(void), Scr_AddString(const char *), Scr_AddArray(void);
+extern void Scr_AddArrayStringIndexed(unsigned), SL_RemoveRefToString(unsigned);
+
+static void KeyField(const char *name, const char *label)
+{
+    unsigned key = SL_GetString_(name,0,0xf);
+    Scr_AddString(label ? label : "KEY_UNBOUND");
+    /* scr_vm represents localized strings with the same string table
+       reference, distinguished by the type used for comparison. */
+    scrVmPub.top->type = 3;
+    Scr_AddArrayStringIndexed(key);
+    SL_RemoveRefToString(key);
+}
+
+void CallsBinding(void)
+{
+    const char *label = SpBinding(Scr_GetString(0));
+    Scr_MakeArray();
+    if (label) {
+        Scr_AddString(label);
+        Scr_AddArray();
+    }
+    KeyField("key1",label);
+    KeyField("key2",NULL);
+    unsigned count = SL_GetString_("count",0,0xf);
+    Scr_AddInt(label != NULL);
+    Scr_AddArrayStringIndexed(count);
+    SL_RemoveRefToString(count);
+}

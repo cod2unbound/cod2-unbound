@@ -75,6 +75,7 @@ int MissionWaiting(void);
 void MissionStats(void);
 BuiltinFunction MissionFunction(const char *);
 BuiltinMethod MissionMethod(const char *);
+void CallsBinding(void);
 BuiltinMethod CallsPlayerMethod(const char *, SpWorld *);
 _Noreturn void Failure(const char *, unsigned);
 _Noreturn void Stop(const char *);
