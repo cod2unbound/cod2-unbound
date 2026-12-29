@@ -630,6 +630,7 @@ struct MediaEntry: Identifiable {
                     guard let data = currentGameData() ?? LauncherFindData(nil) else { throw LauncherError(message: "Game data is missing or incomplete.") }
                     if let problem = GameDataFolder.pathProblem(data) { throw LauncherError(message: problem) }
                     dataPath = data
+                    guard checkThisMac() else { throw LauncherError(message: setupCheck?.detail ?? "Check your game files.") }
                     if !KeyStore.hasValidKey(at: preferences) {
                         try KeyStore.save(ProcessInfo.processInfo.environment["COD2_SETUP_CD_KEY"] ?? "", at: preferences)
                     }

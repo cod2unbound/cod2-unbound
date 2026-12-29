@@ -475,7 +475,7 @@ extension Snapshots {
     /// Labels a screen must expose, so an empty or unbuilt tree can't pass.
     static let labels: [String: [String]] = [
         "setup-welcome": ["Welcome to CoD2 Unbound", "Get Started"],
-        "setup-data": ["Choose Folder…", "Download from Steam…", "Other ways to get the files"],
+        "setup-data": ["Choose Folder…", "Install from Discs…", "Download from Steam…", "Other ways to get the files"],
         "setup-data-unfinished": ["Choose Folder…", "An unfinished Steam download", "Finish the Download…"],
         "setup-steam-unfinished": ["Your Steam download isn’t finished", "Finish the Download…", "Choose Folder…"],
         "setup-steam": ["Download your copy from Steam", "Language", "Change…", "Signed out when it ends", "~/Games/CoD2, 212 GB free on this Mac"],
@@ -495,7 +495,7 @@ extension Snapshots {
         "sheet-usage-question": ["Send usage data to CoD2 Unbound?", "Don’t Send", "Send Usage Data", "See What’s Sent…", "Where it goes"],
         "sheet-usage-preview": ["What is sent", "Screens", "This Mac, your country", "The exact text of one event", "Copy", "Done"],
         "sheet-crash-reports-question": ["Send crash reports to CoD2 Unbound?", "Don’t Send", "Send Crash Reports", "See What’s Sent…"],
-        "setup-data-found": ["Choose a Different Folder…", "Game data found"],
+        "setup-data-found": ["Choose a Different Folder…", "Game data found", "Check this Mac"],
         "setup-data-bottle": ["Choose a Different Folder…", "Game data found", "Juniper"],
         "setup-data-error": ["Choose Folder…", "4 of 16 game archives found"],
         "setup-data-missing": ["Choose Folder…", "13 of 16 game archives found", "Check Again"],

@@ -491,6 +491,7 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
 
     func finishSetup(findServer: Bool = false) {
         guard !shaderBusy, !dataPath.isEmpty else { return }
+        guard checkThisMac() else { setupStep = .data; return }
         do {
             try commitSetupConfig()
             if !snapshot { try saveSetupCompletion() }
@@ -525,6 +526,9 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
         let next: SetupStep
         if GameDataFolder.pathProblem(dataPath) != nil {
             showLongGameDataPath(dataPath)
+            next = .data
+        } else if requested != .welcome && requested != .data && !checkThisMac() {
+            // Repair shortcuts can enter Setup after the ordinary folder check.
             next = .data
         } else {
             next = requested
