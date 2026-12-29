@@ -3,7 +3,7 @@
 #include "collision.h"
 #include "live.h"
 #include "player.h"
-#include "nav.h"
+#include "actor_vm.h"
 #include <stdarg.h>
 
 extern void Com_LoadBsp(const char *);
@@ -219,8 +219,10 @@ static int RunMap(char **argv)
     traces.checkcount.edges = CM_Hunk_Alloc(cm.edgeCount * sizeof(int), "edges", 0);
     traces.checkcount.verts = CM_Hunk_Alloc(cm.vertCount * sizeof(int), "verts", 0);
 
-    if (!strncmp(argv[6],"script:maps/",12))
+    if (!strncmp(argv[6],"script:maps/",12)) {
+        if (!SpCampaignActors(map, length, NavCollision)) return 2;
         return SpMissionSweepMap(argv[6]+7,SpContactBrush);
+    }
     SpWorld scene;
     SpRecord *records = SpAlloc(&host, host.capacity * sizeof(*records));
     if (!records || !SpSpawn(&host) || !SpParse(&host, records, cm.entityString, cm.numEntityChars) ||

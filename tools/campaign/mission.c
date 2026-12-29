@@ -46,8 +46,7 @@ const SpField spMissionFields[] = {
     SP_FIELD(Mission, live.cullDistance, "f32"), SP_FIELD(Mission, live.fog, "f32[7]"), SP_FIELD(Mission, viewModel, "string"), {0}
 };
 const SpField spCastFields[] = {
-    SP_FIELD(SpCastMember, id, "slot+generation"), SP_FIELD(SpCastMember, goalEntity, "slot+generation"),
-    SP_FIELD(SpCastMember, goal, "vec3"), SP_FIELD(SpCastMember, hasGoal, "bool"),
+    SP_FIELD(SpCastMember, id, "slot+generation"),
     SP_FIELD(SpCastMember, body, "string"), SP_FIELD(SpCastMember, head, "string"),
     SP_FIELD(SpCastMember, hat, "string"), SP_FIELD(SpCastMember, weapon, "string"),
     SP_FIELD(SpCastMember, weaponTag, "string"),
@@ -382,56 +381,6 @@ static SpCastMember *Actor(scr_entref_t ref)
     }
     return *slot;
 }
-static void Goal(scr_entref_t ref)
-{
-    SpCastMember *a = Actor(ref);
-    Scr_GetVector(0, a->goal);
-    a->goalEntity = (SpId){0};
-    a->hasGoal = 1;
-}
-static void GoalEntity(scr_entref_t ref)
-{
-    SpCastMember *a = Actor(ref);
-    scr_entref_t other = Scr_GetEntityRef(0);
-    a->goalEntity = Entity(other.classnum,other.entnum)->pose.id;
-    a->hasGoal = 1;
-}
-static void InGoal(scr_entref_t ref)
-{
-    SpCastMember *a = Actor(ref);
-    SpEntity *target = SpResolve(&host, a->goalEntity);
-    const float *v = target ? target->pose.origin : a->goal;
-    const float *p = host.entities[ref.entnum].pose.origin;
-    const char *radius = Read(ref.entnum,"goalradius");
-    Scr_AddBool(a->hasGoal && hypotf(hypotf(v[0]-p[0],v[1]-p[1]),v[2]-p[2]) <=
-                (radius ? strtof(radius,NULL) : 0));
-}
-
-static void Actors(int kind, int teamFilter)
-{
-    unsigned count = Scr_GetNumParam();
-    const char *team = teamFilter && count ? Scr_GetString(0) : NULL;
-    const char *value = !teamFilter && count == 2 ? Scr_GetString(0) : NULL;
-    const char *key = value ? Scr_GetString(1) : NULL;
-    Scr_MakeArray();
-    for (unsigned i = 1; i < host.count; ++i) {
-        if (!host.entities[i].pose.id.generation || ActorKind(i) != kind || levelWorld.bodies[i].dead)
-            continue;
-        if (team && strcasecmp(team, Team(i))) continue;
-        if (key && (!Read(i,key) || strcmp(value,Read(i,key)))) continue;
-        Scr_AddEntityNum(i,0);
-        Scr_AddArray();
-    }
-}
-static void AIArray(void) { Actors(1,1); }
-static void SpawnerArray(void) { Actors(2,0); }
-static void SpawnerTeamArray(void) { Actors(2,1); }
-static void IsAI(void)
-{
-    if (Scr_GetType(0) != 1 || Scr_GetPointerType(0) != 0x15) { Scr_AddBool(0); return; }
-    scr_entref_t ref = Scr_GetEntityRef(0);
-    Scr_AddBool(!ref.classnum && ref.entnum < host.count && ActorKind(ref.entnum) == 1);
-}
 static void IsPlayer(void)
 {
     if (Scr_GetType(0) != 1 || Scr_GetPointerType(0) != 0x15) { Scr_AddBool(0); return; }
@@ -575,6 +524,7 @@ static void Flag(scr_entref_t ref, const char *name, const char *value)
 }
 static void Solid(scr_entref_t ref) { SpBodyFor(&levelWorld, Entity(ref.classnum, ref.entnum)->pose.id)->solid = 1; }
 static void NotSolid(scr_entref_t ref) { SpBodyFor(&levelWorld, Entity(ref.classnum, ref.entnum)->pose.id)->solid = 0; }
+void MissionPaths(scr_entref_t ref, int disabled) { Flag(ref, "paths", disabled ? "0" : "1"); }
 static void Disconnect(scr_entref_t ref) { Flag(ref, "paths", "0"); }
 static void Connect(scr_entref_t ref) { Flag(ref, "paths", "1"); }
 
@@ -872,12 +822,6 @@ static void Velocity(scr_entref_t r)
     Scr_AddVector(host.state.velocity);
 }
 
-static void Sentient(void)
-{
-    if (Scr_GetType(0) != 1 || Scr_GetPointerType(0) != 0x15) { Scr_AddBool(0); return; }
-    scr_entref_t ref = Scr_GetEntityRef(0);
-    Scr_AddBool(!ref.classnum && ref.entnum < host.count && (!ref.entnum || ActorKind(ref.entnum) == 1));
-}
 static const char *gunModels[SP_WEAPONS];
 
 void MissionGun(const char *name, const char *model)
@@ -962,40 +906,25 @@ static void Dress(unsigned n)
     printf("actor %u %s %s %s\n", n, a->body ? a->body : "-", a->head ? a->head : "-", a->weapon ? a->weapon : "-");
 }
 
-static void SpawnActor(scr_entref_t ref)
+void MissionDressSpawn(unsigned source, SpId id, const char *team)
 {
-    SpEntity *base = Entity(ref.classnum,ref.entnum);
-    if (ActorKind(ref.entnum) != 2) Stop("method dospawn-nonspawner");
-    const char *count = Read(ref.entnum,"count");
-    int left = count ? atoi(count) : 1;
-    if (!left) return;
-    if (left > 0) {
-        char value[24];
-        snprintf(value,sizeof(value),"%d",left-1);
-        Write(ref.entnum,"count",Copy(value));
-    }
-    SpEntity *e = Create();
-    unsigned n = e->pose.id.slot;
-    Record *r = records+ref.entnum;
-    records[n] = (Record){.fields = Allocate(r->count*sizeof(Pair)), .count = r->count};
-    memcpy(records[n].fields,r->fields,r->count*sizeof(Pair));
+    unsigned n = id.slot;
+    SpEntity *e = SpResolve(&host,id);
+    if (!e) Failure("spawn-lifetime",n);
     Write(n,"spawnflags","0");
-    Write(n,"team",Team(n));
+    Write(n,"team",team);
     Write(n,"health","100");
-    memcpy(e->pose.origin,base->pose.origin,sizeof(vec3_t));
-    memcpy(e->pose.angles,base->pose.angles,sizeof(vec3_t));
     e->visible = 1;
     SpBodyFor(&levelWorld,e->pose.id)->health = 100;
     Actor((scr_entref_t){.entnum=n});
-    roles[n] = roles[ref.entnum];
+    roles[n] = roles[source];
     Dress(n);
     extern void Scr_NotifyNum(int, int, unsigned, unsigned), SL_RemoveRefToString(unsigned);
     extern unsigned SL_GetString_(const char *, unsigned, int);
     unsigned name = SL_GetString_("spawned",0,0xf);
     Scr_AddEntityNum(n,0);
-    Scr_NotifyNum(ref.entnum,0,name,1);
+    Scr_NotifyNum(source,0,name,1);
     SL_RemoveRefToString(name);
-    Scr_AddEntityNum(n,0);
 }
 static void Orient(scr_entref_t ref)
 {
@@ -1173,14 +1102,6 @@ static void Eye(scr_entref_t ref)
     eye[2] += pose && !strcmp(pose,"prone") ? 11 : pose && !strcmp(pose,"crouch") ? 40 : 60;
     Scr_AddVector(!ref.entnum && host.state.tick ? host.state.eye : eye);
 }
-static void StanceAllowed(scr_entref_t ref)
-{
-    Entity(ref.classnum,ref.entnum);
-    const char *name = Scr_GetString(0);
-    const char *v = Read(ref.entnum,!strcmp(name,"stand") ? "allowstand" :
-                          !strcmp(name,"crouch") ? "allowcrouch" : "allowprone");
-    Scr_AddBool(!v || atoi(v));
-}
 static void AnimMode(scr_entref_t ref) { Flag(ref,"animmode",Copy(Scr_GetString(0))); }
 
 static void Touching(scr_entref_t ref)
@@ -1212,17 +1133,6 @@ static void Checkpoint(void)
     printf("checkpoint requested %u %s\n",host.state.tick,mission.live.checkpoint);
 }
 
-static void AllowedStances(scr_entref_t ref)
-{
-    const char *names[] = {"stand","crouch","prone"};
-    const char *fields[] = {"allowstand","allowcrouch","allowprone"};
-    for (int i = 0; i < 3; ++i) {
-        int allow = 0;
-        for (unsigned j = 0; j < Scr_GetNumParam(); ++j)
-            if (!strcasecmp(names[i],Scr_GetString(j))) allow = 1;
-        Flag(ref,fields[i],allow ? "1" : "0");
-    }
-}
 static void FakeAI(scr_entref_t ref)
 {
     Actor(ref);
@@ -1329,7 +1239,6 @@ BuiltinFunction MissionFunction(const char *name)
         {"getdebugcvar", GetCvar},
         {"getdebugcvarint", GetCvarInt},
         {"setmissioncvar", SetCvar},
-        {"issentient", Sentient},
         {"getkeybinding", Binding},
         {"getweaponmodel", WeaponModel},
         {"getanimlength", Duration},
@@ -1340,8 +1249,7 @@ BuiltinFunction MissionFunction(const char *name)
         {"savegame", Checkpoint},
         {"getstartorigin", StartOrigin},
         {"getstartangles", StartAngles},
-        {"getaiarray", AIArray}, {"getspawnerarray", SpawnerArray}, {"getspawnerteamarray", SpawnerTeamArray},
-        {"isai", IsAI}, {"isplayer", IsPlayer},
+        {"isplayer", IsPlayer},
         {"isalive", Alive}, {"getnodearray", GetNodeArray}, {"getallnodes", GetNodeArray},
         {"getnode", GetNode},
         {"precacheturret", Turret},
@@ -1382,8 +1290,6 @@ BuiltinFunction MissionFunction(const char *name)
 }
 BuiltinMethod MissionMethod(const char *name)
 {
-    BuiltinMethod actor = ActorVMMethod(name);
-    if (actor) return actor;
     if (!strcmp(name, "getorigin")) return (BuiltinMethod)Origin;
     if (!strcmp(name, "getangles")) return (BuiltinMethod)Angles;
     if (!strcmp(name, "setorigin")) return (BuiltinMethod)SetOrigin;
@@ -1393,13 +1299,8 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "setplayerangles")) return (BuiltinMethod)SetAngles;
     if (!strcmp(name, "getentnum")) return (BuiltinMethod)EntNumber;
     if (!strcmp(name, "getvelocity")) return (BuiltinMethod)Velocity;
-    if (!strcmp(name, "setspawnerteam")) return (BuiltinMethod)SetTeam;
     if (!strcmp(name, "setturretteam")) return (BuiltinMethod)SetTeam;
     if (!strcmp(name, "setvehicleteam")) return (BuiltinMethod)SetTeam;
-    if (!strcmp(name, "setgoalpos")) return (BuiltinMethod)Goal;
-    if (!strcmp(name, "setgoalentity") || !strcmp(name, "setgoalnode")) return (BuiltinMethod)GoalEntity;
-    if (!strcmp(name, "isingoal")) return (BuiltinMethod)InGoal;
-    if (!strcmp(name, "dospawn")) return (BuiltinMethod)SpawnActor;
     if (!strcmp(name, "orientmode")) return (BuiltinMethod)Orient;
     if (!strcmp(name, "teleport")) return (BuiltinMethod)SetOrigin;
     if (!strcmp(name, "attach")) return (BuiltinMethod)Attach;
@@ -1420,10 +1321,8 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "getspeedmph")) return (BuiltinMethod)SpeedMph;
     if (!strcmp(name, "issuppressed")) return (BuiltinMethod)Suppressed;
     if (!strcmp(name, "geteye")) return (BuiltinMethod)Eye;
-    if (!strcmp(name, "isstanceallowed")) return (BuiltinMethod)StanceAllowed;
     if (!strcmp(name, "animmode")) return (BuiltinMethod)AnimMode;
     if (!strcmp(name, "istouching")) return (BuiltinMethod)Touching;
-    if (!strcmp(name, "allowedstances")) return (BuiltinMethod)AllowedStances;
     if (!strcmp(name, "makefakeai")) return (BuiltinMethod)FakeAI;
     if (!strcmp(name, "makevehicleunusable")) return (BuiltinMethod)VehicleLock;
     if (!strcmp(name, "enablelinkto")) return (BuiltinMethod)EnableLink;
@@ -1433,6 +1332,8 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "attachpath")) return (BuiltinMethod)AttachPath;
     if (!strcmp(name, "setpotentialthreat")) return (BuiltinMethod)PotentialThreat;
     if (!strcmp(name, "setcandamage")) return (BuiltinMethod)Damageable;
+    BuiltinMethod actor = ActorVMMethod(name);
+    if (actor) return actor;
     if (!strcmp(name, "setmode")) return (BuiltinMethod)TurretMode;
     if (!strcmp(name, "getturretowner")) return (BuiltinMethod)TurretOwner;
     if (!strcmp(name, "setnormalhealth")) return (BuiltinMethod)NormalHealth;

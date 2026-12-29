@@ -63,7 +63,6 @@ if(NOT CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
 endif()
 campaign_target(campaign_script worker.c)
 target_link_libraries(campaign_script PRIVATE campaign_vm)
-target_link_libraries(campaign_map PRIVATE campaign_vm)
 
 include(CTest)
 if(BUILD_TESTING)

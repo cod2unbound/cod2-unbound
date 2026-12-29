@@ -2,11 +2,11 @@
 #define CAMPAIGN_CAST_H
 #include "host.h"
 typedef struct {
-    SpId id, goalEntity;
-    float goal[3], rate;
+    SpId id;
+    float rate;
     const char *body, *head, *hat, *weapon, *weaponTag, *animation, *notify;
     unsigned began, duration, nextNote;
-    int hasGoal, loop;
+    int loop;
 } SpCastMember;
 extern const SpField spCastFields[];
 #endif
