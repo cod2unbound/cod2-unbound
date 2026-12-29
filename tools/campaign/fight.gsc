@@ -116,6 +116,14 @@ react(weapon, part, amount, yaw, direction, fatal)
     // Grenades have projectile definitions but no rifle animation entry.
     if (part == "none" && !isdefined(anim.aiweapon[tolower(weapon)]))
         anim.aiweapon[tolower(weapon)]["type"] = "explosive";
+    // PlayHitAnimation and playDeathAnim are normally entered after
+    // initAnimTree has transferred the current cover pose to pain.
+    if (!isdefined(self.anim_painspecial))
+    {
+        self.anim_painspecial = "none";
+        if (!fatal && isdefined(self.anim_special))
+            self.anim_painspecial = self.anim_special;
+    }
     self.damageWeapon = weapon;
     self.damageLocation = part;
     self.damageTaken = amount;

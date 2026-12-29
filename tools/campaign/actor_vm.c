@@ -829,6 +829,24 @@ static void ClosestEnemy(scr_entref_t ref)
     if (isfinite(nearest)) Scr_AddFloat(nearest);
 }
 
+static void MotionAngle(scr_entref_t ref)
+{
+    SpSoldier *a = Soldier(ref);
+    const SpPose *pose = &Entity(ref)->pose;
+    const float *dest = NULL;
+    if (!a->arrived) {
+        if (a->next >= 0) dest = vm.graph.nodes[a->next].pos;
+        else if (a->order == ACT_POSITION) dest = a->position;
+        else if (a->order == ACT_FOLLOW) {
+            SpEntity *leader = SpResolve(Host(),a->follow);
+            if (leader) dest = leader->pose.origin;
+        } else if (a->goal >= 0) dest = vm.graph.nodes[a->goal].pos;
+    }
+    float dx = dest ? dest[0]-pose->origin[0] : 0;
+    float dy = dest ? dest[1]-pose->origin[1] : 0;
+    Scr_AddFloat(dx || dy ? remainderf(atan2f(dy,dx)*(180/M_PI)-pose->angles[1],360) : 0);
+}
+
 #define ACTOR_STOP(group, name) static void Missing_##name(scr_entref_t ref) { Stop("method " #name); }
 #include "actor_calls.inc"
 #undef ACTOR_STOP
@@ -866,7 +884,7 @@ BuiltinMethod ActorVMMethod(const char *name)
         {"canshoot", Shoot}, {"clearenemy", ClearEnemy}, {"getorigin", Origin},
         {"disconnectpaths", Disconnect}, {"connectpaths", Connect},
         {"dodamage", DoDamage}, {"geteye", GetEye}, {"maymovetopoint", MayMove},
-        {"getclosestenemysqdist", ClosestEnemy},
+        {"getclosestenemysqdist", ClosestEnemy}, {"getmotionangle", MotionAngle},
 #define ACTOR_STOP(group, name) {#name, Missing_##name},
 #include "actor_calls.inc"
 #undef ACTOR_STOP

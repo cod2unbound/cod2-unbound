@@ -104,7 +104,9 @@ class ScriptTests(unittest.TestCase):
         main() {
             e = spawn("script_model", (10,0,0));
             e setmodel("xmodel/test");
-            p = e gettagorigin("tag_seat");
+            part = getpartname("xmodel/test", 0);
+            if (part != "tag_seat") wrong_part();
+            p = e gettagorigin(part);
             if (p != (12,3,4)) bad_tag();
             if (getanimlength(%wave) != .25) bad_length();
             e animscripted("done", p, (0,0,0), %wave);

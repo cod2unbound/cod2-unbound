@@ -771,21 +771,47 @@ void MissionTag(const char *model, const char *tag, const float transform[4][3])
 }
 extern void AnglesToAxis(const float *, vec3_t *), AxisToAngles(vec3_t *, float *);
 extern void MatrixMultiply43(const float (*)[3], const float (*)[3], float (*)[3]);
+/* The model catalogue retains part order from the first LOD. The head
+   is a separate rig whose root is bound to the matching body joint. */
+static int FindPart(const char *model, const char *name, int index)
+{
+    if (!model || index < 0) return -1;
+    for (unsigned i = 0; i < tagCount; ++i) {
+        if (strcasecmp(tags[i].key,model)) continue;
+        if (name ? !strcasecmp(tags[i].value,name) : index-- == 0) return (int)i;
+    }
+    return -1;
+}
+
+static void PartName(void)
+{
+    int i = FindPart(Scr_GetString(0),NULL,Scr_GetInt(1));
+    if (i < 0) Stop("function missing-model-part");
+    Scr_AddString(tags[i].value);
+}
+
 static void TagPose(scr_entref_t ref, int angles)
 {
     SpEntity *e = Entity(ref.classnum,ref.entnum);
     const char *model = Read(ref.entnum,"model"), *tag = Scr_GetString(0);
-    for (unsigned i = 0; model && i < tagCount; ++i) {
-        if (strcasecmp(tags[i].key,model) || strcasecmp(tags[i].value,tag)) continue;
-        vec3_t base[4], result[4], orientation;
-        AnglesToAxis(e->pose.angles,base);
-        memcpy(base[3],e->pose.origin,sizeof(vec3_t));
-        MatrixMultiply43(tagPose[i],base,result);
-        if (angles) AxisToAngles(result,orientation);
-        Scr_AddVector(angles ? orientation : result[3]);
-        return;
+    SpCastMember *a = mission.live.actors[ref.entnum];
+    vec3_t base[4], result[4], orientation;
+    AnglesToAxis(e->pose.angles,base);
+    memcpy(base[3],e->pose.origin,sizeof(vec3_t));
+    int part = FindPart(model,tag,0);
+    if (part < 0 && a && a->id.generation == e->pose.id.generation && a->head) {
+        int root = FindPart(a->head,NULL,0);
+        int joint = root >= 0 ? FindPart(a->body,tags[root].value,0) : -1;
+        if (joint >= 0) {
+            part = FindPart(a->head,tag,0);
+            MatrixMultiply43(tagPose[joint],base,result);
+            memcpy(base,result,sizeof(base));
+        }
     }
-    Stop("method missing-model-tag");
+    if (part < 0) Stop("method missing-model-tag");
+    MatrixMultiply43(tagPose[part],base,result);
+    if (angles) AxisToAngles(result,orientation);
+    Scr_AddVector(angles ? orientation : result[3]);
 }
 static void TagOrigin(scr_entref_t ref) { TagPose(ref,0); }
 static void TagAngles(scr_entref_t ref) { TagPose(ref,1); }
@@ -1215,6 +1241,37 @@ static void ArrayKey(const char *text)
 
 /* A dropped gun becomes an ordinary pickup. Sweep the free flight in
    simulation steps, then use the existing saved mover to reach first contact. */
+static void LaunchItem(SpEntity *item, const float *velocity, SpId ignore)
+{
+    const float *origin = item->pose.origin;
+    vec3_t from, to;
+    memcpy(from,origin,sizeof(from));
+    for (unsigned tick = 1; tick <= 100; ++tick) {
+        float t = tick*SP_TICK_MS*.001f;
+        for (int j = 0; j < 3; ++j) to[j] = origin[j]+t*velocity[j];
+        to[2] -= 400*t*t;
+        SpRayHit hit = lineTrace(&levelWorld,from,to,ignore);
+        if (hit.fraction < 1 || tick == 100) {
+            for (int j = 0; j < 3; ++j)
+                to[j] = from[j]+(to[j]-from[j])*hit.fraction+hit.normal[j];
+            if (!SpMove(&levelWorld,item->pose.id,0,to,t,0,0))
+                Failure("launch-motion",item->pose.id.slot);
+            levelWorld.bodies[item->pose.id.slot].move.gravity = 800;
+            break;
+        }
+        memcpy(from,to,sizeof(from));
+    }
+}
+
+static void Launch(scr_entref_t ref)
+{
+    SpEntity *e = Entity(ref.classnum,ref.entnum);
+    if (!lineTrace) Stop("method launch-no-map");
+    vec3_t velocity;
+    Scr_GetVector(0,velocity);
+    LaunchItem(e,velocity,e->pose.id);
+}
+
 static void DropWeapon(scr_entref_t ref)
 {
     SpEntity *actor = Entity(ref.classnum,ref.entnum);
@@ -1238,23 +1295,7 @@ static void DropWeapon(scr_entref_t ref)
     origin[2] += 42;
     item->pose.angles[1] = yaw;
     item->pose.angles[2] = 90;
-    vec3_t from, to;
-    memcpy(from,origin,sizeof(from));
-    for (unsigned tick = 1; tick <= 100; ++tick) {
-        float t = tick*SP_TICK_MS*.001f;
-        for (int j = 0; j < 3; ++j) to[j] = origin[j]+t*velocity[j];
-        to[2] -= 400*t*t;
-        SpRayHit hit = lineTrace(&levelWorld,from,to,actor->pose.id);
-        if (hit.fraction < 1 || tick == 100) {
-            for (int j = 0; j < 3; ++j)
-                to[j] = from[j]+(to[j]-from[j])*hit.fraction+hit.normal[j];
-            if (!SpMove(&levelWorld,item->pose.id,0,to,t,0,0))
-                Failure("dropweapon-motion",ref.entnum);
-            levelWorld.bodies[item->pose.id.slot].move.gravity = 800;
-            break;
-        }
-        memcpy(from,to,sizeof(from));
-    }
+    LaunchItem(item,velocity,actor->pose.id);
     SpCastMember *a = Actor(ref);
     if (a->weapon && !strcasecmp(a->weapon,gunModels[index]))
         a->weapon = a->weaponTag = NULL;
@@ -1756,7 +1797,7 @@ BuiltinFunction MissionFunction(const char *name)
         {"getent", GetEnt}, {"getentarray", GetEntArray}, {"isdefined", Defined},
         {"setsavedcvar", SetSaved}, {"setcvar", SetCvar}, {"getcvar", GetCvar},
         {"getclosestent", ClosestEnt}, {"animhasnotetrack", HasNote}, {"bullettrace", BulletTrace},
-        {"physicstrace", PhysicsTrace},
+        {"physicstrace", PhysicsTrace}, {"getpartname", PartName},
         {"getcvarint", GetCvarInt}, {"getcvarfloat", GetCvarFloat}, {"gettime", GetTime},
         {"tolower", Lower}, {"setexpfog", ExpFog}, {"setcullfog", CullFog},
         {"precachemodel", Model}, {"precacheitem", Item}, {"precacheshellshock", Shock},
@@ -1851,6 +1892,7 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "rotateroll")) return (BuiltinMethod)Roll;
     if (!strcmp(name, "moveto")) return (BuiltinMethod)MoveTo;
     if (!strcmp(name, "rotatevelocity")) return (BuiltinMethod)RotateVelocity;
+    if (!strcmp(name, "launch")) return (BuiltinMethod)Launch;
     if (!strcmp(name, "movegravity")) return (BuiltinMethod)MoveGravity;
     if (!strcmp(name, "movevelocity")) return (BuiltinMethod)MoveVelocity;
     if (!strcmp(name, "rotateto")) return (BuiltinMethod)RotateTo;
