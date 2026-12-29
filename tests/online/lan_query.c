@@ -22,11 +22,11 @@ static ssize_t test_sendto(int fd, const void *data, size_t size, int flags, con
 #undef COD2_CLIENT_AUTOBIND
 #define COD2_CLIENT_AUTOBIND 1
 static int binds, reads;
-static struct sockaddr_in bound;
+static struct sockaddr_in boundAddress;
 static int test_bind(int fd, const struct sockaddr *address, socklen_t len)
 {
-    assert(fd == 5 && len == sizeof(bound));
-    memcpy(&bound, address, len);
+    assert(fd == 5 && len == sizeof(boundAddress));
+    memcpy(&boundAddress, address, len);
     ++binds;
     return 0;
 }
@@ -162,7 +162,7 @@ static void outbound_client(void)
     assert(!waitingForSend && !binds);
     assert(!Sys_GetPacket(&peer, &message) && reads == 1);
     NET_SetHosting(1);
-    assert(binds == 1 && !waitingForSend && ntohs(bound.sin_port) == 28960);
+    assert(binds == 1 && !waitingForSend && ntohs(boundAddress.sin_port) == 28960);
     NET_SetHosting(1);
     assert(binds == 1);
     NET_SetHosting(0);
@@ -171,7 +171,7 @@ static void outbound_client(void)
     selected = "127.0.0.1";
     selectedPort = 28961;
     NET_Config(1);
-    assert(binds == 2 && !waitingForSend && bound.sin_addr.s_addr == inet_addr(selected) && ntohs(bound.sin_port) == 28961);
+    assert(binds == 2 && !waitingForSend && boundAddress.sin_addr.s_addr == inet_addr(selected) && ntohs(boundAddress.sin_port) == 28961);
     NET_SetHosting(1);
     NET_SetHosting(0);
     assert(binds == 2);
