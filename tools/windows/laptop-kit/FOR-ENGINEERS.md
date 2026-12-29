@@ -236,7 +236,8 @@ Windows appearance, notifications and default apps as they are.
 - `launcher-settings-launch-after-close` checks the same shortcut while focus
   is on the sidebar's Settings item after closing the separate Settings window.
   It also tests Ctrl+Enter and Ctrl+Shift+Enter at 0, 50, 100, 250 and 500 ms
-  after Settings disappears. Each trial saves the observed press time with
+  after the launcher regains focus. Each trial saves the time from Settings
+  disappearing to focus returning and the total time to the key press with
   the launcher's trace and checks the game command from the launcher process.
 - `match-cod2x-join-anyway` saves the competitive server reply and the readiness
   panel for a private loadout that needs one change, then checks that the player

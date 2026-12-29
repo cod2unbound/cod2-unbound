@@ -133,7 +133,7 @@ public static class KitDesktop {
         if (window != IntPtr.Zero) PostMessage(window, 0x0010, IntPtr.Zero, IntPtr.Zero);
     }
 
-    public static DateTimeOffset? PressAfterSettingsClose(IntPtr main, IntPtr settings, int delay, bool rejoin, out long actualDelay)
+    public static DateTimeOffset? PressAfterSettingsClose(IntPtr main, IntPtr settings, int delay, bool rejoin, out long foregroundDelay, out long actualDelay)
     {
         var timer = Stopwatch.StartNew();
         CloseOwnedWindow(settings);
@@ -143,7 +143,10 @@ public static class KitDesktop {
             Thread.Sleep(1);
         }
         timer.Restart();
-        while (timer.ElapsedMilliseconds < delay) Thread.Sleep(1);
+        // Closing the window and returning keyboard focus are separate events.
+        while (GetForegroundWindow() != main && timer.ElapsedMilliseconds < 12000) Thread.Sleep(1);
+        foregroundDelay = timer.ElapsedMilliseconds;
+        while (timer.ElapsedMilliseconds - foregroundDelay < delay) Thread.Sleep(1);
         actualDelay = timer.ElapsedMilliseconds;
         if (GetForegroundWindow() != main) return null;
 
