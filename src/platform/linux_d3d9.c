@@ -60,13 +60,19 @@ void Win_D3D9_DetectVideoCard(int limit, char *description)
     if (limit <= 0)
         return;
     IDirect3D9 *d3d = Win_D3D9_Direct3DCreate9();
+    /* This is the first graphics check, before CoD2x reads the machine
+     * identity. Report a refusal here, without retrying during renderer init. */
+    if (!d3d) {
+        extern void Sys_DirectXFatalError(void);
+        Sys_DirectXFatalError();
+        return;
+    }
     D3DADAPTER_IDENTIFIER9 adapter;
     const char *name = "Vulkan adapter unavailable";
-    if (d3d && SUCCEEDED(IDirect3D9_GetAdapterIdentifier(d3d, D3DADAPTER_DEFAULT, 0, &adapter)))
+    if (SUCCEEDED(IDirect3D9_GetAdapterIdentifier(d3d, D3DADAPTER_DEFAULT, 0, &adapter)))
         name = adapter.Description;
     snprintf(description, limit, "%s", name);
-    if (d3d)
-        IDirect3D9_Release(d3d);
+    IDirect3D9_Release(d3d);
 }
 
 void *Win_D3D9_PrepareWindow(int width, int height, int fullscreen, int refresh)
