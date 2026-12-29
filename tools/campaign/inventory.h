@@ -10,7 +10,7 @@ typedef struct {
 typedef struct {
     SpWeapon items[SP_WEAPONS];
     int count, slots[2], selected, offhand, current;
-    int frozen, disabled, buttons, use, aiming, reloading;
+    int frozen, disabled, buttons, use, aiming, reloading, weaponState;
 } SpInventory;
 
 extern const SpField spWeaponFields[], spInventoryFields[];

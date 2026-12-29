@@ -7,7 +7,7 @@ void SpCaptureObstacles(SpBuffer *out, const Nav *g)
     static const SpField fields[] = {
         SP_FIELD(Brush, id, "slot+generation"), SP_FIELD(Brush, origin, "vec3"),
         SP_FIELD(Brush, angles, "vec3"), SP_FIELD(Brush, solid, "bool"),
-        SP_FIELD(Brush, closed, "bool"), {0}
+        SP_FIELD(Brush, closed, "bool"), SP_FIELD(Brush, brush, "u32"), {0}
     };
     const Obstacles *list = g->context;
     SpNumber(out, list->dirty);

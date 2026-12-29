@@ -1,7 +1,12 @@
 /* One local scene. Only a published frame crosses into presentation. */
 #include "probe.h"
+#include "actor_vm.h"
 #include "player.h"
-#include "live.h"
+#include "arms.h"
+#include "rig.h"
+#include "collision.h"
+#include "overlay.h"
+extern int SpBriefing(SpMission *, int, int);
 #include <SDL.h>
 
 extern SDL_Window *sdl_gl_window;
@@ -24,7 +29,8 @@ extern void R_ScreenshotCommand(GfxScreenshotType);
 extern int R_HasPendingScreenshot(void);
 
 typedef struct {
-    int check, steps;
+    int check, steps, list, failed, record, fixture;
+    SpMission *mission;
     GfxBrushModel **brushes;
     unsigned numBrushes;
     float start[3];
@@ -35,7 +41,7 @@ static int Move(SpHost *host)
 {
     SpPlayer *player = host->context;
     int first = player->ps.eventSequence;
-    if (!SpPlayerStep(player))
+    if (!SpArmsInput(player) || !SpPlayerStep(player) || !SpArmsEvents(player, first))
         return 0;
     if (!SpMissionTick(host))
         return 0;
@@ -79,25 +85,39 @@ static void DrawScene(const SpFrame *frame, void *ctx)
         if (playback > 0)
             ++view->steps;
     }
+    if (!SpPlaySounds(view->mission)) view->failed = 1;
     SND_Update();
     re.BeginFrame();
     re.ClearScene();
     CL_ResetSkeletonCache(0);
     for (unsigned i = 0; i < frame->count; i++) {
         const SpPose *pose = frame->poses + i;
-        if (!pose->model || pose->model >= view->numBrushes || !view->brushes[pose->model])
+        unsigned brush = view->mission->world->bodies[pose->id.slot].brush;
+        if (!brush) {
+            if (!SpSceneModel(view->mission,pose,1)) view->failed = 1;
             continue;
+        }
+        if (brush >= view->numBrushes || !view->brushes[brush]) continue;
         GfxEntity entity = {.reType = (refEntityType_t)3, .renderFxFlags = 0x40};
-        GfxModel model = {.bmodel = view->brushes[pose->model]};
+        GfxModel model = {.bmodel = view->brushes[brush]};
         memcpy(entity.origin, pose->origin, sizeof(entity.origin));
         AnglesToAxis(pose->angles, entity.axis);
         R_AddRefEntityToScene(&entity, model, NULL);
     }
+    SpArmsDraw(&camera);
+    extern void CG_AddMarks(void);
+    CG_AddMarks();
     re.RenderScene(&camera);
     re.EndView(0);
     re.DoneRenderingViews();
-    if (view->check && (s->tick == 6 || s->tick == 30))
-        R_ScreenshotCommand(R_SCREENSHOT_JPG);
+    SpOverlayDraw(view->mission, frame, view->list, 0);
+    int capture = view->fixture ? (s->tick == 107 || s->tick == 184) :
+                  view->record ? (s->tick >= 80 && s->tick <= 1232 && !(s->tick % 4)) :
+                  (s->tick == 163 || s->tick == 820);
+    if (view->check && capture) {
+        if (R_HasPendingScreenshot()) view->failed = 1;
+        else R_ScreenshotCommand(R_SCREENSHOT_JPG);
+    }
     re.EndFrame();
     if (view->check) {
         if (s->tick == 1)
@@ -109,40 +129,140 @@ static void DrawScene(const SpFrame *frame, void *ctx)
 }
 
 /* Test events stay on our own SDL queue, never the system input stream. */
-static int Replay(unsigned tick)
+static int Replay(unsigned tick, int fixture)
 {
-    SDL_Event event = {0};
-    if (tick == 10 || tick == 30) {
-        event.type = tick == 10 ? SDL_KEYDOWN : SDL_KEYUP;
-        event.key.keysym.scancode = SDL_SCANCODE_W;
-    } else if (tick == 24) {
-        event.type = SDL_MOUSEMOTION;
-        event.motion.xrel = -150;
-        event.motion.yrel = 20;
-    } else {
-        return 1;
+    typedef struct { unsigned tick; int key, down, dx, dy; } Action;
+    static const Action throws[] = {
+        {20, SDL_SCANCODE_G, 1}, {30, SDL_SCANCODE_G, 0},
+        {64, SDL_SCANCODE_Q, 1}, {74, SDL_SCANCODE_Q, 0},
+    };
+    static const Action walk[] = {
+        {165, 0, 0, -100, 0},
+        {168, SDL_SCANCODE_W, 1},
+        {213, 0, 0, -530, 0},
+        {230, SDL_SCANCODE_W, 0},
+        {410, SDL_SCANCODE_W, 1},
+        {410, 0, 0, -820, 0},
+        {418, 0, 0, 300, 0},
+        {426, 0, 0, -300, 0},
+        {434, 0, 0, -150, 0},
+        {442, 0, 0, 150, 0},
+        {450, 0, 0, 300, 0},
+        {458, 0, 0, -600, 0},
+        {466, 0, 0, 600, 0},
+        {474, 0, 0, 300, 0},
+        {482, 0, 0, 150, 0},
+        {490, 0, 0, 150, 0},
+        {498, 0, 0, 150, 0},
+        {506, 0, 0, -600, 0},
+        {514, 0, 0, 300, 0},
+        {522, 0, 0, -150, 0},
+        {530, 0, 0, -900, 0},
+        {538, 0, 0, -150, 0},
+        {546, 0, 0, 150, 0},
+        {554, 0, 0, 150, 0},
+        {562, SDL_SCANCODE_W, 0},
+        {573, SDL_SCANCODE_W, 1},
+        {573, 0, 0, 1050, 0},
+        {589, 0, 0, 300, 0},
+        {597, 0, 0, -750, 0},
+        {605, 0, 0, 300, 0},
+        {613, 0, 0, -150, 0},
+        {621, 0, 0, -1050, 0},
+        {629, 0, 0, 150, 0},
+        {645, 0, 0, 150, 0},
+        {653, SDL_SCANCODE_W, 0},
+        {654, 0, 0, -270, 150},
+        {659, SDL_SCANCODE_E, 1},
+        {661, SDL_SCANCODE_E, 0},
+        {674, 0, 0, 1980, -110},
+        {682, -SDL_BUTTON_RIGHT, 1},
+        {695, -SDL_BUTTON_RIGHT, 0},
+        {701, -SDL_BUTTON_LEFT, 1},
+        {703, -SDL_BUTTON_LEFT, 0},
+        {732, SDL_SCANCODE_R, 1},
+        {734, SDL_SCANCODE_R, 0},
+        {742, 0, 0, 0, -20},
+        {792, SDL_SCANCODE_1, 1},
+        {794, SDL_SCANCODE_1, 0},
+        {827, -SDL_BUTTON_LEFT, 1},
+        {829, -SDL_BUTTON_LEFT, 0},
+        {843, SDL_SCANCODE_TAB, 1},
+        {862, SDL_SCANCODE_TAB, 0},
+        {865, SDL_SCANCODE_W, 1},
+        {865, 0, 0, 90, 0},
+        {873, 0, 0, -300, 0},
+        {881, 0, 0, 300, 0},
+        {889, 0, 0, 150, 0},
+        {897, 0, 0, 600, 0},
+        {905, 0, 0, 450, 0},
+        {913, 0, 0, -450, 0},
+        {929, 0, 0, 150, 0},
+        {937, 0, 0, -150, 0},
+        {945, 0, 0, -600, 0},
+        {953, 0, 0, -150, 0},
+        {961, 0, 0, 150, 0},
+        {969, 0, 0, -150, 0},
+        {977, 0, 0, 150, 0},
+        {993, SDL_SCANCODE_W, 0},
+        {1136, 0, 0, 540, -91},
+        {1140, -SDL_BUTTON_RIGHT, 1},
+        {1164, -SDL_BUTTON_LEFT, 1},
+        {1166, -SDL_BUTTON_LEFT, 0},
+        {1204, 0, 0, 0, 67},
+        {1210, -SDL_BUTTON_LEFT, 1},
+        {1212, -SDL_BUTTON_LEFT, 0},
+        {1220, -SDL_BUTTON_RIGHT, 0},
+    };
+    const Action *route = fixture ? throws : walk;
+    unsigned count = (fixture ? sizeof(throws) : sizeof(walk)) / sizeof(Action);
+    for (unsigned i = 0; i < count; ++i) {
+        if (route[i].tick != tick) continue;
+        SDL_Event event = {0};
+        if (!route[i].key) {
+            event.type = SDL_MOUSEMOTION;
+            event.motion.xrel = route[i].dx;
+            event.motion.yrel = route[i].dy;
+        } else if (route[i].key < 0) {
+            event.type = route[i].down ? SDL_MOUSEBUTTONDOWN : SDL_MOUSEBUTTONUP;
+            event.button.button = -route[i].key;
+        } else {
+            event.type = route[i].down ? SDL_KEYDOWN : SDL_KEYUP;
+            event.key.keysym.scancode = route[i].key;
+        }
+        event.window.windowID = UINT32_MAX;
+        if (SDL_PushEvent(&event) != 1) return 0;
     }
-    return SDL_PushEvent(&event) == 1;
+    return 1;
 }
 
 static int Input(SpPlayer *player, int check, Uint8 *keys)
 {
     SpInput *in = &player->input;
+    static int attack, aim;
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
         if (event.type == SDL_QUIT || (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE))
             return 0;
         if (event.type == SDL_KEYDOWN || event.type == SDL_KEYUP) {
             unsigned key = event.key.keysym.scancode;
-            if (key < SDL_NUM_SCANCODES && (!check || !event.key.windowID))
+            if (key < SDL_NUM_SCANCODES && (!check || event.key.windowID == UINT32_MAX))
                 keys[key] = event.type == SDL_KEYDOWN;
         }
-        if (event.type == SDL_MOUSEMOTION && (check ? !event.motion.windowID : SDL_GetRelativeMouseMode())) {
+        if ((event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP) &&
+            (!check || event.button.windowID == UINT32_MAX)) {
+            if (event.button.button == SDL_BUTTON_LEFT) attack = event.type == SDL_MOUSEBUTTONDOWN;
+            if (event.button.button == SDL_BUTTON_RIGHT) aim = event.type == SDL_MOUSEBUTTONDOWN;
+        }
+        if (event.type == SDL_MOUSEWHEEL && (!check || event.wheel.windowID == UINT32_MAX))
+            SpChooseWeapon(-1);
+        if (event.type == SDL_MOUSEMOTION && (check ? event.motion.windowID == UINT32_MAX : SDL_GetRelativeMouseMode())) {
             in->yaw -= event.motion.xrel * .1f;
             in->pitch = fminf(85, fmaxf(-85, in->pitch + event.motion.yrel * .1f));
         }
         if (!check && event.type == SDL_WINDOWEVENT) {
             if (event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
+                attack = aim = 0;
                 memset(keys, 0, SDL_NUM_SCANCODES);
                 SDL_SetRelativeMouseMode(SDL_FALSE);
             }
@@ -154,6 +274,11 @@ static int Input(SpPlayer *player, int check, Uint8 *keys)
     in->right = (keys[SDL_SCANCODE_D] - keys[SDL_SCANCODE_A]) * 127;
     in->buttons = (keys[SDL_SCANCODE_SPACE] ? 0x400 : 0) |
                   (keys[SDL_SCANCODE_C] ? 0x200 : 0) | (keys[SDL_SCANCODE_Z] ? 0x100 : 0);
+    in->buttons |= (attack ? 1 : 0) | (aim ? 0x1000 : 0) |
+                   (keys[SDL_SCANCODE_R] ? 0x10 : 0) | (keys[SDL_SCANCODE_G] ? 0x10000 : 0) |
+                   (keys[SDL_SCANCODE_Q] ? 0x20000 : 0);
+    if (keys[SDL_SCANCODE_1]) SpChooseWeapon(0);
+    if (keys[SDL_SCANCODE_2]) SpChooseWeapon(1);
     in->use = keys[SDL_SCANCODE_E];
     return 1;
 }
@@ -181,15 +306,26 @@ int SpScene(int check)
     snprintf(path, sizeof(path), "%s.d3dbsp", script);
     int checksum;
     SpPlayer player;
-    View view = {.check = check};
+    View view = {.check = check, .record = check && getenv("COD2_CAMPAIGN_RECORD"),
+                 .fixture = check && getenv("COD2_CAMPAIGN_LOADOUT")};
+    unsigned end = view.fixture ? 220 : 1450;
     if (!sdl_gl_window)
         return 1;
     SDL_SetWindowTitle(sdl_gl_window, "Campaign");
     Com_LoadBsp(path);
     CM_LoadMap(path, &checksum);
+    extern const dheader_t *Com_GetBsp(int *, unsigned *);
+    int bytes = 0;
+    const dheader_t *bsp = Com_GetBsp(&bytes, NULL);
+    if (bytes <= 0 || !SpCampaignActors(bsp, bytes, NavCollision))
+        return 1;
     SpMission *mission = SpMissionStart(script);
     if (!mission || !mission->world->start.generation)
         return 1;
+    view.mission = mission;
+    mission->contact = SpContactBrush;
+    mission->note = SpAnimationNote;
+    int briefing = !strncmp(map, "movie_", 6) || !strncmp(map, "slideshow_", 10);
     SpWorld *world = mission->world;
     SpHost *host = world->host;
     host->context = &player;
@@ -203,12 +339,25 @@ int SpScene(int check)
         return 1;
     for (unsigned i = 1; i < view.numBrushes; i++)
         view.brushes[i] = re.RegisterInlineModel(i);
+    SpOverlayInit();
+    if (!briefing && !SpArmsInit(mission))
+        return 1;
+    for (unsigned i = 1; i < host->count; ++i)
+        if (!briefing && host->entities[i].visible && !SpSceneModel(mission,&host->entities[i].pose,0))
+            return 1;
     re.FinishLoadingModels();
     Com_LoadSoundAliases(path, "all_sp", SASYS_CGAME);
     re.EndRegistration();
     Com_UnloadBsp();
     fprintf(stderr, "Campaign ready: %s %dx%d, %u entities, %u triggers\n",
             path, cls.vidConfig.width, cls.vidConfig.height, host->count, world->triggers);
+    if (briefing) {
+        int result = SpBriefing(mission, check, check && getenv("COD2_CAMPAIGN_SKIP"));
+        SpMissionFinish();
+        SND_Shutdown();
+        re.Shutdown(1);
+        return result;
+    }
     if (!check && SDL_SetRelativeMouseMode(SDL_TRUE))
         fprintf(stderr, "Mouse capture failed: %s\n", SDL_GetError());
     Uint8 keys[SDL_NUM_SCANCODES] = {0};
@@ -221,28 +370,35 @@ int SpScene(int check)
             logged = 1;
         }
         Uint32 now = SDL_GetTicks(), elapsed = now - last;
-        if (elapsed < SP_TICK_MS) {
+        if (!check && elapsed < SP_TICK_MS) {
             SDL_Delay(1);
             continue;
         }
         last = check || elapsed > 200 ? now : last + SP_TICK_MS;
-        if (check && host->state.tick >= 38 && (!R_HasPendingScreenshot() || host->state.tick >= 60))
+        if (check && host->state.tick >= end && (!R_HasPendingScreenshot() || host->state.tick >= end+24))
             break;
-        if (check && !Replay(host->state.tick)) {
+        if (check && !Replay(host->state.tick, view.fixture)) {
             ok = 0;
             break;
         }
         if (!Input(&player, check, keys))
             break;
-        if (!SpAdvance(host, SP_TICK_MS, Move, DrawScene, &view)) {
+        if (check && host->state.tick%10 == 0)
+            fprintf(stderr,"State %u forward %d locked %d disabled %d weapon %d current %d aim %d reload %d\n",
+                    host->state.tick,player.input.forward,mission->inventory.frozen,mission->inventory.disabled,
+                    mission->inventory.selected,mission->inventory.current,mission->inventory.aiming,mission->inventory.reloading);
+        view.list = keys[SDL_SCANCODE_TAB];
+        if (!SpAdvance(host, SP_TICK_MS, Move, DrawScene, &view) || view.failed) {
             ok = 0;
             break;
         }
     }
-    if (check && (host->state.tick < 38 || view.distance < 30 || !view.steps || R_HasPendingScreenshot() ||
-                  fabsf(host->state.viewAngles[1] - 105) > .05f ||
-                  fabsf(host->state.viewAngles[0] - 2) > .05f))
+    if (check && (host->state.tick < end || R_HasPendingScreenshot())) ok = 0;
+    if (check && !view.fixture && (view.distance < 30 || !view.steps ||
+                  fabsf(host->state.viewAngles[1] + 159) > .05f ||
+                  fabsf(host->state.viewAngles[0] + .4f) > .05f))
         ok = 0;
+    if (check && !strcmp(map,"moscow") && !SpArmsCheck(view.fixture)) ok = 0;
     if (!check)
         SDL_SetRelativeMouseMode(SDL_FALSE);
     SpMissionFinish();

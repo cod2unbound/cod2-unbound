@@ -28,7 +28,7 @@ const SpField spHudFields[] = {
     SP_FIELD(SpHud, alignX, "string16"), SP_FIELD(SpHud, alignY, "string16"),
     SP_FIELD(SpHud, horizontal, "string20"), SP_FIELD(SpHud, vertical, "string20"),
     SP_FIELD(SpHud, font, "string24"), SP_FIELD(SpHud, shader, "string128"),
-    SP_FIELD(SpHud, text, "string512"), {0}
+    SP_FIELD(SpHud, text, "string512"), SP_FIELD(SpHud, label, "string512"), {0}
 };
 const SpField spObjectiveFields[] = {
     SP_FIELD(SpObjective, state, "string16"), SP_FIELD(SpObjective, text, "string512"),
@@ -42,7 +42,7 @@ const SpField spSoundFields[] = {
 static SpPresentation *ui;
 static SpHost *host;
 static const char *const names[] = {"x", "y", "fontscale", "sort", "alpha", "color", "foreground",
-                                   "alignx", "aligny", "horzalign", "vertalign", "font"};
+                                   "alignx", "aligny", "horzalign", "vertalign", "font", "label"};
 static void Store(char *out, size_t size, const char *text)
 {
     if (strlen(text) >= size)
@@ -98,6 +98,9 @@ void MissionHudField(int n, int field, int set)
     } else if (field == 6) {
         if (set) e->foreground = Scr_GetInt(0);
         else Scr_AddBool(e->foreground);
+    } else if (field == 12) {
+        if (set) STORE(e->label, Scr_GetType(0) ? Text(0) : "");
+        else if (*e->label) Scr_AddString(e->label);
     } else {
         char *values[] = {e->alignX, e->alignY, e->horizontal, e->vertical, e->font};
         size_t sizes[] = {sizeof(e->alignX), sizeof(e->alignY), sizeof(e->horizontal), sizeof(e->vertical), sizeof(e->font)};

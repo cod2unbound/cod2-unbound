@@ -9,7 +9,7 @@ typedef struct {
     float from, target;
     unsigned start, duration;
     char alignX[16], alignY[16], horizontal[20], vertical[20], font[24];
-    char shader[128], text[512];
+    char shader[128], text[512], label[512];
 } SpHud;
 typedef struct {
     char state[16], text[512], icon[96];

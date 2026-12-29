@@ -2,7 +2,7 @@
 #define CAMPAIGN_PLAYER_H
 #include "world.h"
 typedef struct {
-    int forward, right, buttons, use;
+    int forward, right, buttons, use, weapon, offhand;
     float pitch, yaw;
 } SpInput;
 typedef struct {

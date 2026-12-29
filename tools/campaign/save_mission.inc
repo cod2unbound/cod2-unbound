@@ -2,7 +2,8 @@
    needs to duplicate the mission layout or export pointers into its arena. */
 #include "save_state.h"
 static unsigned saveSkill = 1;
-static int saving, checkpointRequested, outcome;
+static int saving, outcome;
+static const char *lastRequest;
 static const unsigned char *profileSettings;
 static const char *destination;
 
@@ -16,12 +17,12 @@ int SpConfigureSave(unsigned skill, const unsigned char *settings)
     return 1;
 }
 
-static int RegisterSkill(void)
+static void RegisterSkill(void)
 {
     static const char *const names[] = {"easy", "medium", "hard", "fu"};
     static const char *const digits[] = {"0", "1", "2", "3"};
     if (!saving)
-        return 1;
+        return;
     mission.difficulty = names[saveSkill];
     FindSetting("g_gameskill", 1)->value = digits[saveSkill];
     if (profileSettings) {
@@ -35,7 +36,6 @@ static int RegisterSkill(void)
         value[50] = 0;
         FindSetting("mis_difficulty", 1)->value = Copy(value);
     }
-    return saveSkill;
 }
 
 static void MissionWon(void)
@@ -64,18 +64,12 @@ static void MissionLost(void)
 int SpMissionOutcome(void) { return outcome; }
 const char *SpMissionDestination(void) { return destination ? destination : "-"; }
 
-static void RequestCheckpoint(void)
-{
-    if (!saving)
-        Stop("function savegame");
-    checkpointRequested = 1;
-}
-
 int SpCheckpointRequested(void)
 {
-    int requested = checkpointRequested;
-    checkpointRequested = 0;
-    return requested;
+    if (!mission.live.checkpoint || lastRequest == mission.live.checkpoint)
+        return 0;
+    lastRequest = mission.live.checkpoint;
+    return 1;
 }
 
 static int MissionArray(SpBuffer *out, const void *obj, const SpField *field)
@@ -94,11 +88,14 @@ static int MissionArray(SpBuffer *out, const void *obj, const SpField *field)
             SpString(out, m->assets[i].kind);
             SpString(out, m->assets[i].name);
         }
-    } else if (!strcmp(field->type, "resource,tick,origin,forward,up[]")) {
+    } else if (!strcmp(field->type, "resource,tick,owner,tag,origin,forward,up[]")) {
         SpNumber(out, m->effectCount);
-        for (unsigned i = 0; i < m->effectCount; ++i) {
+        for (unsigned i = 0; i < m->effectCount && i < 2048; ++i) {
             SpNumber(out, m->effects[i].resource);
             SpNumber(out, m->effects[i].tick);
+            SpNumber(out, m->effects[i].owner.slot);
+            SpNumber(out, m->effects[i].owner.generation);
+            SpString(out, m->effects[i].tag);
             SpWords(out, m->effects[i].vectors, 9);
         }
     } else
@@ -144,6 +141,14 @@ unsigned SpCaptureVM(SpBuffer *out)
     SpString(out, mission.live.stop);
     SpString(out, mission.live.hands);
     const SpMission *m = &mission.live;
+    SpNumber(out, m->blocked);
+    SpString(out, m->firstBlocked);
+    for (unsigned i = 0; i < host.count; ++i)
+        if (m->actors && m->actors[i]) {
+            SpNumber(out, i);
+            SpFields(out, m->actors[i], spCastFields, NULL);
+        }
+    SpNumber(out, UINT32_MAX);
     SpFields(out, &m->inventory, spInventoryFields, Weapons);
     SpFields(out, &m->display, spPresentationFields, DisplayField);
     SpNumber(out, m->display.skip);

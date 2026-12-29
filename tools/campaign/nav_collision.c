@@ -11,10 +11,12 @@ typedef struct {
     SpId id;
     float origin[3], angles[3];
     int solid, closed;
+    unsigned brush;
 } Brush;
 
 typedef struct {
     SpWorld *world;
+    Nav *graph;
     unsigned count;
     int dirty;
     Brush items[];
@@ -36,6 +38,12 @@ static int Trace(void *context, const float *from, const float *to, int stance)
     int mask = stance ? 0x02810011 : 0x02802001;
     trace_t hit;
     CM_BoxTrace(&hit, from, to, mins, maxs, 0, mask);
+    /* Authored feet can sit a few units inside sloping ground. Recheck
+       with the ordinary step clearance, keeping the full torso and head. */
+    if (stance && Hit(&hit)) {
+        mins[2] = 18;
+        CM_BoxTrace(&hit, from, to, mins, maxs, 0, mask);
+    }
     if (Hit(&hit))
         return 1;
     for (unsigned i = 0; i < list->count; i++) {
@@ -76,30 +84,63 @@ static int BlockBrush(void *context, SpId id, int closed)
     return 0;
 }
 
+/* Rechecking every path in a large map for every step of a moving door
+   can stall the player. Cover both old and new bounds, including the
+   actor hull. A rotated brush uses a conservative radius about its pivot. */
+static void Include(float *lo, float *hi, const Brush *item)
+{
+    cmodel_t *m = cm.cmodels+item->brush;
+    float r = 0;
+    for (int i = 0; i < 3; ++i)
+        r += fmaxf(fabsf(m->mins[i]),fabsf(m->maxs[i]));
+    int turn = item->angles[0] || item->angles[1] || item->angles[2];
+    for (int i = 0; i < 3; ++i) {
+        float a = item->origin[i] + (turn ? -r : m->mins[i]);
+        float b = item->origin[i] + (turn ? r : m->maxs[i]);
+        lo[i] = fminf(lo[i], a - (i == 2 ? 74 : 17));
+        hi[i] = fmaxf(hi[i], b + 17);
+    }
+}
+
 static int Changed(void *context)
 {
     Obstacles *list = context;
+    float lo[3] = {INFINITY, INFINITY, INFINITY}, hi[3] = {-INFINITY,-INFINITY,-INFINITY};
     int changed = list->dirty;
     list->dirty = 0;
     for (unsigned i = 0; i < list->count; i++) {
         Brush *item = list->items+i;
         SpBody *b = SpBodyFor(list->world, item->id);
-        int solid = b && (b->solid || item->closed);
-        if (solid != item->solid) {
-            item->solid = solid;
-            changed = 1;
-        }
-        if (!solid)
-            continue;
+        int solid = b && b->brush && b->brush < (unsigned)cm.numSubModels &&
+                    (b->solid || item->closed);
         SpPose *pose = &list->world->host->entities[item->id.slot].pose;
-        if (memcmp(item->origin, pose->origin, sizeof(item->origin)) ||
-            memcmp(item->angles, pose->angles, sizeof(item->angles))) {
-            memcpy(item->origin, pose->origin, sizeof(item->origin));
-            memcpy(item->angles, pose->angles, sizeof(item->angles));
-            changed = 1;
+        if (solid == item->solid && (!solid ||
+            (!memcmp(item->origin,pose->origin,sizeof(item->origin)) &&
+             !memcmp(item->angles,pose->angles,sizeof(item->angles)) && item->brush == b->brush)))
+            continue;
+        if (item->solid) Include(lo,hi,item);
+        item->solid = solid;
+        if (!solid) continue;
+        item->brush = b->brush;
+        memcpy(item->origin,pose->origin,sizeof(item->origin));
+        memcpy(item->angles,pose->angles,sizeof(item->angles));
+        Include(lo,hi,item);
+    }
+    Nav *g = list->graph;
+    if (!g || changed || lo[0] > hi[0]) return changed;
+    for (unsigned i = 0; i < g->count; ++i) {
+        NavNode *from = g->nodes+i;
+        for (unsigned j = 0; j < from->count; ++j) {
+            NavLink *edge = g->links+from->first+j;
+            NavNode *to = g->nodes+edge->to;
+            int k = 0;
+            while (k < 3 && fmaxf(from->pos[k],to->pos[k]) >= lo[k] &&
+                   fminf(from->pos[k],to->pos[k]) <= hi[k]) ++k;
+            if (k == 3)
+                edge->collision = Trace(list,from->pos,to->pos,NavStance(to->stance));
         }
     }
-    return changed;
+    return 0;
 }
 
 int NavCollision(Nav *g)
@@ -120,6 +161,7 @@ int NavCollision(Nav *g)
     g->blockBrush = BlockBrush;
     g->changed = Changed;
     Changed(list);
+    list->graph = g;
     g->trace = Trace;
     g->context = list;
     NavCheckLinks(g);

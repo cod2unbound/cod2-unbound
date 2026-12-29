@@ -52,6 +52,8 @@ static int PlayerField(SpBuffer *out, const void *object, const SpField *field)
         SpNumber(out, in->right);
         SpNumber(out, in->buttons);
         SpNumber(out, in->use);
+        SpNumber(out, in->weapon);
+        SpNumber(out, in->offhand);
         SpWords(out, &in->pitch, 1);
         SpWords(out, &in->yaw, 1);
     } else
@@ -63,12 +65,9 @@ static const SpField animation[] = {
     SP_FIELD(playerState_t, legsTimer, "i32"), SP_FIELD(playerState_t, legsAnim, "i32"),
     SP_FIELD(playerState_t, torsoTimer, "i32"), SP_FIELD(playerState_t, torsoAnim, "i32"),
     SP_FIELD(playerState_t, legsAnimDuration, "i32"), SP_FIELD(playerState_t, torsoAnimDuration, "i32"),
-    SP_FIELD(playerState_t, weapAnim, "i32"), SP_FIELD(playerState_t, weapon, "i32"),
-    SP_FIELD(playerState_t, weaponTime, "i32"), SP_FIELD(playerState_t, weaponDelay, "i32"),
-    SP_FIELD(playerState_t, weaponstate, "i32"), SP_FIELD(playerState_t, fWeaponPosFrac, "f32"),
     SP_FIELD(playerState_t, damageTimer, "i32"), SP_FIELD(playerState_t, stats, "i32[6]"),
     SP_FIELD(playerState_t, ammo, "i32[128]"), SP_FIELD(playerState_t, ammoclip, "i32[128]"),
-    SP_FIELD(playerState_t, weapons, "i32[4]"), SP_FIELD(playerState_t, eventParms, "i32[4]"),
+    SP_FIELD(playerState_t, weapons, "i32[4]"),
     SP_FIELD(playerState_t, eFlags, "i32"), SP_FIELD(playerState_t, oldEventSequence, "i32"), {0}
 };
 

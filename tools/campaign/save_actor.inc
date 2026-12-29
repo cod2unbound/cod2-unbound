@@ -4,14 +4,11 @@
 
 static void (*captureObstacles)(SpBuffer *, const Nav *);
 
-int SpBindActorSave(const unsigned char *paths, size_t bytes, int (*collision)(Nav *),
+int SpBindActorSave(const void *bsp, size_t bytes, int (*collision)(Nav *),
                     void (*capture)(SpBuffer *, const Nav *))
 {
-    if (!collision || !capture || vm.collision)
+    if (!capture || !SpCampaignActors(bsp, bytes, collision))
         return 0;
-    vm.data = paths;
-    vm.bytes = bytes;
-    vm.collision = collision;
     captureObstacles = capture;
     return 1;
 }
@@ -39,6 +36,8 @@ void SpCaptureActors(SpBuffer *out)
         out->failed = 1;
         return;
     }
+    SpNumber(out, vm.scripted);
+    SpNumber(out, s->scripted);
     SpFields(out, s, squadFields, SaveSoldiers);
     SpNumber(out, s->decisions);
     SpNumber(out, s->shots);

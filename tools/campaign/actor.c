@@ -306,6 +306,13 @@ static int Occupied(SpSquad *s, SpSoldier *a, int node)
 static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
 {
     Nav *g = s->nav;
+    /* A short final approach to an authored animation mark need not
+       retrace an old waypoint after the actor leaves a moving vehicle. */
+    if (s->scripted && NavDistance2(Pos(s,a),to) < 192*192 && Clear(s,a,to) &&
+        Walk(s,a,to)) {
+        a->anchor = a->next = -1;
+        return "approach-mark";
+    }
     if (goal < 0)
         goal = NavNearest(g, to, a->agent);
     if (goal < 0)

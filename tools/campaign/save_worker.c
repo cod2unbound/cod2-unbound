@@ -3,6 +3,7 @@
    string, script value or entity reference becomes a live engine pointer. */
 #include "probe.h"
 #include "player.h"
+#include "collision.h"
 #include "save_state.h"
 #include "save_worker.h"
 #include "progress.h"
@@ -155,15 +156,8 @@ static SpResult Run(Session *s, const char *home, SpSave *save, const char *rout
 int SpCheckpointWorker(const void *bsp, size_t length)
 {
     int collision = bsp != NULL;
-    if (bsp) {
-        if (!NavHeader(bsp, length))
-            return 2;
-        const dheader_t *map = bsp;
-        size_t bytes = map->lumps[38].filelen;
-        const byte *paths = bytes ? (const byte *)bsp + map->lumps[38].fileofs : NULL;
-        if (!SpBindActorSave(paths, bytes, NavCollision, SpCaptureObstacles))
-            return 2;
-    }
+    if (bsp && !SpBindActorSave(bsp, length, NavCollision, SpCaptureObstacles))
+        return 2;
     const char *home = getenv("COD2_CAMPAIGN_HOME");
     char line[MAX_TICKS+128], route[MAX_TICKS+1], mode[16], script[64];
     SpSave save = {0};
@@ -221,8 +215,10 @@ int SpCheckpointWorker(const void *bsp, size_t length)
         r = SP_DIVERGED;
         goto done;
     }
-    if (collision)
+    if (collision) {
+        session.mission->contact = SpContactBrush;
         BG_RegisterDvars();
+    }
     SpPlayerInit(&session.player, session.mission->world);
     session.mission->world->host->context = &session;
     r = Run(&session, home, &save, route, checkpoint, publish && !recover);

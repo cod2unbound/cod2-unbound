@@ -3,7 +3,7 @@ import sweep
 
 SOURCE = b'''
 main() {
-    if (getdifficulty() != "fu" || getcvarint("g_gameskill") != 3 || level.gameskill != 3)
+    if (getdifficulty() != "fu" || getcvarint("g_gameskill") != 3)
         wrong_skill();
     setsavedcvar("local", "34");
     a = spawn("script_origin", (0,0,0));

@@ -2,6 +2,7 @@
 #include "probe.h"
 #include "mission.h"
 #include "actor_vm.h"
+#include "controls.h"
 #include "world.h"
 #include <ctype.h>
 #include <strings.h>
@@ -13,7 +14,7 @@ extern void Scr_AllocGameVariable(void), Scr_IncTime(void), Scr_RunCurrentThread
 extern void Scr_FreeThread(int), Scr_ShutdownSystem(int, int);
 extern scr_thread_t Scr_ExecThread(scr_func_t, unsigned);
 extern unsigned Scr_GetNumParam(void), Scr_GetSelf(unsigned), FindNextSibling(unsigned);
-extern int Scr_GetInt(unsigned), Scr_GetType(unsigned), GetVarType(unsigned);
+extern int Scr_GetInt(unsigned), Scr_GetType(unsigned), GetVarType(unsigned), Scr_GetPointerType(unsigned);
 extern float Scr_GetFloat(unsigned);
 extern const char *Scr_GetString(unsigned), *Scr_GetIString(unsigned), *SL_ConvertToString(unsigned);
 extern void Scr_GetVector(unsigned, float *), Scr_AddVector(const float *);
@@ -24,7 +25,7 @@ extern scrVarPub_t scrVarPub;
 
 typedef struct { const char *key, *value; int saved; } Setting;
 typedef struct { const char *kind, *name; } Asset;
-typedef struct { int resource; unsigned tick; float vectors[3][3]; } SpEffect;
+typedef struct { int resource; unsigned tick; SpId owner; const char *tag; float vectors[3][3]; } SpEffect;
 typedef SpPair Pair;
 typedef SpRecord Record;
 static SpWorld levelWorld;
@@ -39,10 +40,22 @@ typedef struct {
 
 } Mission;
 const SpField spMissionFields[] = {
+    SP_FIELD(Mission, live.checkpoint, "string"), SP_FIELD(Mission, live.checkpointTick, "u32"),
     SP_FIELD(Mission, settings, "key,value,saved[]"), SP_FIELD(Mission, assets, "kind,name[]"),
-    SP_FIELD(Mission, effects, "resource,tick,origin,forward,up[]"),
+    SP_FIELD(Mission, effects, "resource,tick,owner,tag,origin,forward,up[]"),
     SP_FIELD(Mission, ambient, "string"), SP_FIELD(Mission, difficulty, "string"),
     SP_FIELD(Mission, live.cullDistance, "f32"), SP_FIELD(Mission, live.fog, "f32[7]"), SP_FIELD(Mission, viewModel, "string"), {0}
+};
+const SpField spCastFields[] = {
+    SP_FIELD(SpCastMember, id, "slot+generation"),
+    SP_FIELD(SpCastMember, body, "string"), SP_FIELD(SpCastMember, head, "string"),
+    SP_FIELD(SpCastMember, hat, "string"), SP_FIELD(SpCastMember, weapon, "string"),
+    SP_FIELD(SpCastMember, weaponTag, "string"),
+    SP_FIELD(SpCastMember, animation, "string"), SP_FIELD(SpCastMember, notify, "string"),
+    SP_FIELD(SpCastMember, nextNote, "u32"),
+    SP_FIELD(SpCastMember, finish, "f32[4]"), SP_FIELD(SpCastMember, scripted, "bool"),
+    SP_FIELD(SpCastMember, began, "u32"), SP_FIELD(SpCastMember, duration, "u32"),
+    SP_FIELD(SpCastMember, rate, "f32"), SP_FIELD(SpCastMember, loop, "bool"), {0}
 };
 static SpHost host;
 static Mission mission;
@@ -150,12 +163,16 @@ void MissionInit(const char *map)
 {
     if (!SpBegin(&host, 32768, 1))
         Failure("host", 0);
+    mission.live.actors = Allocate(host.capacity * sizeof(SpCastMember *));
     records = Allocate(host.capacity * sizeof(*records));
     MissionWeapons(&mission.live.inventory);
     mission.difficulty = "medium";
     FindSetting("g_gameskill", 1)->value = "1";
     Create();
     Write(0, "classname", "player");
+    Write(0, "team", "allies");
+    Write(0, "health", "100");
+    Write(0, "maxhealth", "100");
     FindSetting("mapname", 1)->value = map;
 }
 
@@ -221,12 +238,22 @@ static void InitLevel(void)
     }
     Scr_AddEntityNum(0, 0);
     Scr_SetStructField(scrVarPub.levelId, SL_GetCanonicalString("player"));
-    Scr_AddInt(RegisterSkill());
-    Scr_SetStructField(scrVarPub.levelId, SL_GetCanonicalString("gameskill"));
+    Scr_AddBool(0);
+    Scr_SetStructField(scrVarPub.animId, SL_GetCanonicalString("chatinitialized"));
 }
 
 void MissionBind(void)
 {
+    MissionField("string", "type");
+    MissionField("string", "team");
+    MissionField("float", "radius");
+    MissionField("string", "anim_movement");
+    MissionField("string", "weapon");
+    MissionField("string", "anim_gunhand");
+    MissionField("string", "anim_guninhand");
+    MissionField("int", "anim_prevputguninhandtime");
+    MissionField("int", "anim_suppressingenemy");
+    MissionField("string", "anim_pose");
     Scr_AllocGameVariable();
     Scr_SetClassMap(0);
     MissionPresentation(&mission.live.display, &host);
@@ -274,8 +301,25 @@ int Scr_SetObjectField(unsigned cls, int n, int field)
     if (!strcmp(kinds[field], "actor")) return 0;
     if (field == 5 || field == 6)
         Scr_GetVector(0, field == 5 ? e->pose.origin : e->pose.angles);
-    else
-        Write(n, fields[field], Scr_GetType(0) ? Copy(Scr_GetString(0)) : NULL);
+    else if (!Scr_GetType(0))
+        Write(n, fields[field], NULL);
+    else if (!strcmp(kinds[field],"int")) {
+        char number[32];
+        int value = Scr_GetInt(0);
+        snprintf(number,sizeof(number),"%d",value);
+        Write(n,fields[field],Copy(number));
+        if (field == 9) levelWorld.bodies[n].health = value;
+    } else if (!strcmp(kinds[field],"float") || !strcmp(kinds[field],"vector")) {
+        char number[96];
+        if (*kinds[field] == 'f') snprintf(number,sizeof(number),"%.9g",Scr_GetFloat(0));
+        else {
+            vec3_t v;
+            Scr_GetVector(0,v);
+            snprintf(number,sizeof(number),"%.9g %.9g %.9g",v[0],v[1],v[2]);
+        }
+        Write(n,fields[field],Copy(number));
+    } else
+        Write(n,fields[field],Copy(Scr_GetString(0)));
     return 1;
 }
 
@@ -308,9 +352,54 @@ static void Lookup(int array, int nodes)
     }
 }
 
+/* A map actor with the spawner bit is a template, never a live person. */
+static int ActorKind(unsigned slot)
+{
+    const char *cls = Read(slot, "classname");
+    if (!cls || strncmp(cls, "actor_", 6))
+        return 0;
+    const char *flags = Read(slot, "spawnflags");
+    return flags && (atoi(flags)&1) ? 2 : 1;
+}
+
+static const char *Team(unsigned slot)
+{
+    const char *team = Read(slot, "team");
+    if (team) return team;
+    const char *cls = Read(slot, "classname");
+    if (!strncmp(cls, "actor_ally_", 11)) return "allies";
+    if (!strncmp(cls, "actor_axis_", 11)) return "axis";
+    return "neutral";
+}
+
+static SpCastMember *Actor(scr_entref_t ref)
+{
+    SpEntity *e = Entity(ref.classnum, ref.entnum);
+    SpCastMember **slot = mission.live.actors + ref.entnum;
+    if (!*slot || (*slot)->id.generation != e->pose.id.generation) {
+        *slot = Allocate(sizeof(SpCastMember));
+        (*slot)->id = e->pose.id;
+        (*slot)->body = Read(ref.entnum, "model");
+        (*slot)->rate = 1;
+        Write(ref.entnum, "anim_movement", "stop");
+    }
+    return *slot;
+}
+static void IsPlayer(void)
+{
+    if (Scr_GetType(0) != 1 || Scr_GetPointerType(0) != 0x15) { Scr_AddBool(0); return; }
+    scr_entref_t ref = Scr_GetEntityRef(0);
+    Scr_AddBool(!ref.classnum && !ref.entnum);
+}
+
 static void GetEnt(void) { Lookup(0, 0); }
 static void GetEntArray(void) { Lookup(1, 0); }
-static void Defined(void) { Scr_AddBool(Scr_GetType(0) != 0); }
+static void Defined(void)
+{
+    int type = Scr_GetType(0);
+    /* A script may still have a reference to a removed entity. */
+    Scr_AddBool(type != 0 && (type != 1 || Scr_GetPointerType(0) != 0x14));
+}
 static void Set(int saved)
 {
     Setting *v = FindSetting(Scr_GetString(0), 1);
@@ -368,6 +457,7 @@ static int Register(const char *kind, const char *name)
 static void Model(void) { Register("model", Scr_GetString(0)); }
 static void Item(void) { Register("item", Scr_GetString(0)); }
 static void Shock(void) { Register("shellshock", Scr_GetString(0)); }
+static void Menu(void) { Register("menu", Scr_GetString(0)); }
 static void Shader(void) { Register("shader", Scr_GetString(0)); }
 static void Localized(void) { Register("string", Scr_GetIString(0)); }
 static void Fx(void) { Scr_AddInt(Register("fx", Scr_GetString(0))); }
@@ -419,7 +509,13 @@ static void Spawn(void)
 static void Delete(scr_entref_t ref)
 {
     SpEntity *e = Entity(ref.classnum, ref.entnum);
-    if (!ref.entnum || !SpRemove(&host, e->pose.id))
+    extern void Scr_NotifyNum(int, int, unsigned, unsigned), SL_RemoveRefToString(unsigned);
+    extern unsigned SL_GetString_(const char *, unsigned, int);
+    if (!ref.entnum) Failure("delete-player",0);
+    unsigned death = SL_GetString_("death",0,0xf);
+    Scr_NotifyNum(ref.entnum,ref.classnum,death,0);
+    SL_RemoveRefToString(death);
+    if (!SpRemove(&host, e->pose.id))
         Failure("delete", ref.entnum);
     Scr_FreeEntityNum(ref.entnum, ref.classnum);
 }
@@ -432,6 +528,7 @@ static void Flag(scr_entref_t ref, const char *name, const char *value)
 }
 static void Solid(scr_entref_t ref) { SpBodyFor(&levelWorld, Entity(ref.classnum, ref.entnum)->pose.id)->solid = 1; }
 static void NotSolid(scr_entref_t ref) { SpBodyFor(&levelWorld, Entity(ref.classnum, ref.entnum)->pose.id)->solid = 0; }
+void MissionPaths(scr_entref_t ref, int disabled) { Flag(ref, "paths", disabled ? "0" : "1"); }
 static void Disconnect(scr_entref_t ref) { Flag(ref, "paths", "0"); }
 static void Connect(scr_entref_t ref) { Flag(ref, "paths", "1"); }
 
@@ -479,6 +576,7 @@ static void SetModel(scr_entref_t ref)
     const char *name = Scr_GetString(0);
     e->pose.model = *name ? Register("model", name) : 0;
     Write(ref.entnum, "model", Copy(name));
+    if (ActorKind(ref.entnum) == 1) Actor(ref)->body = Read(ref.entnum,"model");
     e->visible = *name != 0;
 }
 static void Shadow(scr_entref_t ref) { Flag(ref, "shadowhint", Copy(Scr_GetString(0))); }
@@ -489,13 +587,26 @@ static void PlayEffect(void)
     int id = Scr_GetInt(0);
     if (id < 1 || (unsigned)id > mission.resources || strcmp(mission.assets[id-1].kind, "fx"))
         Failure("effect-id", id);
-    if (mission.effectCount == 2048 || Scr_GetNumParam() < 2 || Scr_GetNumParam() > 4)
+    if (Scr_GetNumParam() < 2 || Scr_GetNumParam() > 4)
         Failure("effect", mission.effectCount);
-    SpEffect *fx = &mission.effects[mission.effectCount++];
+    SpEffect *fx = &mission.effects[mission.effectCount++ % 2048];
+    *fx = (SpEffect){0};
     fx->resource = id;
     fx->tick = host.state.tick;
     for (unsigned i = 1; i < Scr_GetNumParam(); ++i)
         Scr_GetVector(i, fx->vectors[i-1]);
+}
+
+static void EffectOnTag(void)
+{
+    int id = Scr_GetInt(0);
+    scr_entref_t ref = Scr_GetEntityRef(1);
+    SpEntity *e = Entity(ref.classnum, ref.entnum);
+    if (id < 1 || (unsigned)id > mission.resources || strcmp(mission.assets[id-1].kind,"fx"))
+        Failure("effect-id", id);
+    SpEffect *fx = &mission.effects[mission.effectCount++ % 2048];
+    *fx = (SpEffect){.resource = id, .tick = host.state.tick, .owner = e->pose.id, .tag = Copy(Scr_GetString(2))};
+    memcpy(fx->vectors[0], e->pose.origin, sizeof(vec3_t));
 }
 
 static void NormalHealth(scr_entref_t ref)
@@ -526,7 +637,7 @@ static void TurretOwner(scr_entref_t ref)
 }
 static void Alive(void)
 {
-    if (!Scr_GetType(0)) {
+    if (Scr_GetType(0) != 1 || Scr_GetPointerType(0) != 0x15) {
         Scr_AddBool(0);
         return;
     }
@@ -535,27 +646,62 @@ static void Alive(void)
     Scr_AddBool(!b->dead && b->health > 0);
 }
 
+/* The targeting volume belongs to the controller assist system. Mouse
+   input remains direct, even when a script enables that volume. */
+static void EnableAssist(scr_entref_t ref) { Flag(ref,"aimassist","1"); }
+static void DisableAssist(scr_entref_t ref) { Flag(ref,"aimassist","0"); }
+
+static void Damageable(scr_entref_t ref)
+{
+    SpBodyFor(&levelWorld, Entity(ref.classnum, ref.entnum)->pose.id)->damageable = Scr_GetInt(0) ? 1 : -1;
+}
+
 static void IgnoreGoals(scr_entref_t ref)
 {
     Flag(ref, "ignoregoals", Scr_GetInt(0) ? "1" : "0");
 }
 
 static Pair tags[32768];
+static vec3_t tagPose[32768][4];
 static unsigned tagCount;
-void MissionTag(const char *model, const char *tag)
+void MissionTag(const char *model, const char *tag, const float transform[4][3])
 {
     if (tagCount == 32768)
         Failure("tag-limit", tagCount);
+    memcpy(tagPose[tagCount],transform,sizeof(tagPose[0]));
     tags[tagCount++] = (Pair){Copy(model), Copy(tag)};
 }
+extern void AnglesToAxis(const float *, vec3_t *), AxisToAngles(vec3_t *, float *);
+extern void MatrixMultiply43(const float (*)[3], const float (*)[3], float (*)[3]);
+static void TagPose(scr_entref_t ref, int angles)
+{
+    SpEntity *e = Entity(ref.classnum,ref.entnum);
+    const char *model = Read(ref.entnum,"model"), *tag = Scr_GetString(0);
+    for (unsigned i = 0; model && i < tagCount; ++i) {
+        if (strcasecmp(tags[i].key,model) || strcasecmp(tags[i].value,tag)) continue;
+        vec3_t base[4], result[4], orientation;
+        AnglesToAxis(e->pose.angles,base);
+        memcpy(base[3],e->pose.origin,sizeof(vec3_t));
+        MatrixMultiply43(tagPose[i],base,result);
+        if (angles) AxisToAngles(result,orientation);
+        Scr_AddVector(angles ? orientation : result[3]);
+        return;
+    }
+    Stop("method missing-model-tag");
+}
+static void TagOrigin(scr_entref_t ref) { TagPose(ref,0); }
+static void TagAngles(scr_entref_t ref) { TagPose(ref,1); }
 static void Link(scr_entref_t ref)
 {
     SpEntity *child = Entity(ref.classnum, ref.entnum);
     scr_entref_t other = Scr_GetEntityRef(0);
     SpEntity *base = Entity(other.classnum, other.entnum);
-    if (Scr_GetNumParam() > 2)
-        Stop("method linkto-offset");
-    const char *tag = Scr_GetNumParam() == 2 ? Scr_GetString(1) : NULL;
+    unsigned args = Scr_GetNumParam();
+    const char *tag = args >= 2 && Scr_GetType(1) ? Scr_GetString(1) : NULL;
+    vec3_t parent[4], anchor[4];
+    AnglesToAxis(base->pose.angles,parent);
+    memcpy(parent[3],base->pose.origin,sizeof(vec3_t));
+    memcpy(anchor,parent,sizeof(parent));
     if (tag && *tag) {
         const char *model = Read(other.entnum, "model");
         unsigned i = 0;
@@ -564,6 +710,16 @@ static void Link(scr_entref_t ref)
             ++i;
         if (!model || i == tagCount)
             Stop("method linkto-missing-tag");
+        MatrixMultiply43(tagPose[i],parent,anchor);
+    }
+    if (args > 2) {
+        vec3_t offset[4], orientation = {0}, result[4];
+        if (args > 3) Scr_GetVector(3,orientation);
+        AnglesToAxis(orientation,offset);
+        Scr_GetVector(2,offset[3]);
+        MatrixMultiply43(offset,anchor,result);
+        memcpy(child->pose.origin,result[3],sizeof(vec3_t));
+        AxisToAngles(result,child->pose.angles);
     }
     /* Without an explicit offset the world pose is retained. The tag is
        required by the animation consumer when the parent starts moving. */
@@ -577,32 +733,544 @@ static void Unlink(scr_entref_t ref)
     SpLink(&host, Entity(ref.classnum, ref.entnum)->pose.id, (SpId){0});
 }
 
-static void Motion(scr_entref_t ref, int turn)
+static void Motion(scr_entref_t ref, int turn, int axis)
 {
     vec3_t to;
-    Scr_GetVector(0, to);
+    SpPose *pose = &Entity(ref.classnum, ref.entnum)->pose;
+    if (axis < 0)
+        Scr_GetVector(0, to);
+    else {
+        memcpy(to, turn ? pose->angles : pose->origin, sizeof(to));
+        to[axis] += Scr_GetFloat(0);
+    }
     float t = Scr_GetFloat(1);
     float accel = Scr_GetNumParam() > 2 ? Scr_GetFloat(2) : 0;
     float decel = Scr_GetNumParam() > 3 ? Scr_GetFloat(3) : 0;
     if (!SpMove(&levelWorld, Entity(ref.classnum, ref.entnum)->pose.id, turn, to, t, accel, decel))
         Failure("motion", ref.entnum);
 }
-static void MoveTo(scr_entref_t ref) { Motion(ref, 0); }
-static void RotateTo(scr_entref_t ref) { Motion(ref, 1); }
+static void MoveTo(scr_entref_t ref) { Motion(ref, 0, -1); }
+static void RotateTo(scr_entref_t ref) { Motion(ref, 1, -1); }
+static void MoveX(scr_entref_t ref) { Motion(ref, 0, 0); }
+static void MoveY(scr_entref_t ref) { Motion(ref, 0, 1); }
+static void MoveZ(scr_entref_t ref) { Motion(ref, 0, 2); }
+static void Pitch(scr_entref_t ref) { Motion(ref, 1, 0); }
+static void Yaw(scr_entref_t ref) { Motion(ref, 1, 1); }
+static void Roll(scr_entref_t ref) { Motion(ref, 1, 2); }
+
+static void Origin(scr_entref_t r) { Scr_AddVector(Entity(r.classnum, r.entnum)->pose.origin); }
+static void Angles(scr_entref_t r) { Scr_AddVector(Entity(r.classnum, r.entnum)->pose.angles); }
+static void SetOrigin(scr_entref_t r) { Scr_GetVector(0, Entity(r.classnum,r.entnum)->pose.origin); }
+static void SetAngles(scr_entref_t r) { Scr_GetVector(0, Entity(r.classnum,r.entnum)->pose.angles); }
+static void EntNumber(scr_entref_t r) { Scr_AddInt(Entity(r.classnum,r.entnum)->pose.id.slot); }
+static void PlayerAngles(scr_entref_t r) { Scr_AddVector(Entity(r.classnum, r.entnum)->pose.angles); }
+static float Dot(const float *a, const float *b)
+{
+    return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+}
+static float Dist2(int dims)
+{
+    vec3_t a,b;
+    Scr_GetVector(0,a);
+    Scr_GetVector(1,b);
+    float d = 0;
+    for (int j = 0; j < dims; ++j) d += (a[j]-b[j])*(a[j]-b[j]);
+    return d;
+}
+static void Distance(void) { Scr_AddFloat(sqrtf(Dist2(3))); }
+static void Distance2D(void) { Scr_AddFloat(sqrtf(Dist2(2))); }
+static void DistanceSquared(void) { Scr_AddFloat(Dist2(3)); }
+static void Length(void) { vec3_t v; Scr_GetVector(0,v); Scr_AddFloat(sqrtf(Dot(v,v))); }
+static void Normalize(void)
+{
+    vec3_t v;
+    Scr_GetVector(0,v);
+    float length = sqrtf(Dot(v,v));
+    if (length > 0) for (int j = 0; j < 3; j++) v[j] /= length;
+    Scr_AddVector(v);
+}
+static void Product(void) { vec3_t a,b; Scr_GetVector(0,a); Scr_GetVector(1,b); Scr_AddFloat(Dot(a,b)); }
+static void AbsValue(void) { Scr_AddFloat(fabsf(Scr_GetFloat(0))); }
+static void FloatRange(void)
+{
+    float a=Scr_GetFloat(0), b=Scr_GetFloat(1);
+    Scr_AddFloat(a + (RandomBits() >> 8) * (1.f / 16777216) * (b-a));
+}
+static void IntRange(void)
+{
+    int a=Scr_GetInt(0), b=Scr_GetInt(1);
+    if (b <= a) Failure("random-range",0);
+    Scr_AddInt((int)(a + (int64_t)(((uint64_t)RandomBits() * ((int64_t)b-a)) >> 32)));
+}
+
+static void Substr(void) { Scr_AddBool(strstr(Scr_GetString(0), Scr_GetString(1)) != NULL); }
+static void StringType(void) { Scr_AddBool(Scr_GetType(0) == 2); }
+static void Split(void)
+{
+    char *text = strdup(Scr_GetString(0)), *save = NULL;
+    if (!text) Failure("split",0);
+    const char *separator = Scr_GetString(1);
+    Scr_MakeArray();
+    for (char *p = strtok_r(text,separator,&save); p; p = strtok_r(NULL,separator,&save)) {
+        Scr_AddString(p);
+        Scr_AddArray();
+    }
+    free(text);
+}
+static void LengthSquared(void) { vec3_t v; Scr_GetVector(0,v); Scr_AddFloat(Dot(v,v)); }
+static void FreshStart(void) { Scr_AddBool(0); }
+static void WorldNorth(void)
+{
+    const char *yaw = host.count > 1 ? Read(1,"northyaw") : NULL;
+    Scr_AddFloat(yaw ? strtof(yaw,NULL) : 0);
+}
+static void SetTeam(scr_entref_t r) { Flag(r,"team",Copy(Scr_GetString(0))); }
+static void Velocity(scr_entref_t r)
+{
+    if (r.entnum || r.classnum) Stop("method nonplayer-velocity");
+    Scr_AddVector(host.state.velocity);
+}
+
+static const char *gunModels[SP_WEAPONS];
+
+void MissionGun(const char *name, const char *model)
+{
+    int index = SpWeaponIndex(&mission.live.inventory, name);
+    if (!index) Failure("gun-model", 0);
+    gunModels[index] = Copy(model);
+}
+
+static void WeaponModel(void)
+{
+    const char *name = Scr_GetString(0);
+    const char *model = gunModels[SpWeaponIndex(&mission.live.inventory,name)];
+    Scr_AddString(model ? model : "");
+}
+
+static void Attach(scr_entref_t ref)
+{
+    SpCastMember *a = Actor(ref);
+    const char *model = Copy(Scr_GetString(0));
+    const char *tag = Scr_GetNumParam() > 1 ? Scr_GetString(1) : "";
+    if (!strncasecmp(tag,"tag_weapon",10)) {
+        a->weapon = model;
+        a->weaponTag = Copy(tag);
+    } else if (strstr(model,"head_")) a->head = model;
+    else a->hat = model;
+}
+
+static void Detach(scr_entref_t ref)
+{
+    SpCastMember *a = Actor(ref);
+    const char *model = Scr_GetString(0);
+    if (a->weapon && !strcasecmp(model,a->weapon)) a->weapon = NULL;
+    if (a->head && !strcasecmp(model,a->head)) a->head = NULL;
+    if (a->hat && !strcasecmp(model,a->hat)) a->hat = NULL;
+}
+
+static const char *Role(unsigned i)
+{
+    static char path[128];
+    const char *name = Read(i,"classname")+6;
+    if (strlen(name) > 112 || strspn(name,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") != strlen(name))
+        Failure("actor-name", i);
+    snprintf(path,sizeof(path),"aitype/%s",name);
+    return path;
+}
+
+static scr_func_t *roles, initActor;
+void MissionLoadRoles(void)
+{
+    extern unsigned Scr_LoadScript(const char *);
+    extern scr_func_t Scr_GetFunctionHandle(const char *,const char *);
+    roles = Allocate(host.capacity*sizeof(*roles));
+    for (unsigned i = 1; i < host.count; ++i)
+        if (ActorKind(i)) {
+            if (Scr_LoadScript(Role(i))) roles[i] = Scr_GetFunctionHandle(Role(i),"main");
+            if (!initActor && Scr_LoadScript("animscripts/init"))
+                initActor = Scr_GetFunctionHandle("animscripts/init","main");
+        }
+}
+
+static void Dress(unsigned n)
+{
+    extern scr_thread_t Scr_ExecEntThreadNum(int, int, scr_func_t, unsigned);
+    scr_func_t entry = roles[n];
+    if (entry)
+        Scr_FreeThread(Scr_ExecEntThreadNum(n,0,entry,0));
+    SpCastMember *a = mission.live.actors[n];
+    const char *gun = Read(n,"weapon");
+    if (gun && !a->weapon) {
+        a->weapon = gunModels[SpWeaponIndex(&mission.live.inventory,gun)];
+        a->weaponTag = "tag_weapon_right";
+    }
+    Write(n,"anim_prevputguninhandtime","-1");
+    Write(n,"anim_suppressingenemy","0");
+    Write(n,"anim_pose","stand");
+    Write(n,"anim_gunhand",a->weapon ? "right" : "none");
+    Write(n,"anim_guninhand",a->weapon ? a->weapon : "");
+    entry = initActor;
+    if (entry)
+        Scr_FreeThread(Scr_ExecEntThreadNum(n,0,entry,0));
+    printf("actor %u %s %s %s\n", n, a->body ? a->body : "-", a->head ? a->head : "-", a->weapon ? a->weapon : "-");
+}
+
+void MissionDressSpawn(unsigned source, SpId id, const char *team)
+{
+    unsigned n = id.slot;
+    SpEntity *e = SpResolve(&host,id);
+    if (!e) Failure("spawn-lifetime",n);
+    Write(n,"spawnflags","0");
+    Write(n,"team",team);
+    Write(n,"health","100");
+    e->visible = 1;
+    SpBodyFor(&levelWorld,e->pose.id)->health = 100;
+    Actor((scr_entref_t){.entnum=n});
+    roles[n] = roles[source];
+    Dress(n);
+    extern void Scr_NotifyNum(int, int, unsigned, unsigned), SL_RemoveRefToString(unsigned);
+    extern unsigned SL_GetString_(const char *, unsigned, int);
+    unsigned name = SL_GetString_("spawned",0,0xf);
+    Scr_AddEntityNum(n,0);
+    Scr_NotifyNum(source,0,name,1);
+    SL_RemoveRefToString(name);
+}
+static void Orient(scr_entref_t ref)
+{
+    SpEntity *e = Entity(ref.classnum,ref.entnum);
+    const char *mode = Scr_GetString(0);
+    if (!strcasecmp(mode,"face angle")) e->pose.angles[1] = Scr_GetFloat(1);
+    Flag(ref,"orientmode",Copy(mode));
+}
+
+static void Binding(void)
+{
+    extern unsigned SL_GetString_(const char *, unsigned, int);
+    extern void Scr_AddArrayStringIndexed(unsigned), SL_RemoveRefToString(unsigned);
+    const char *keyName = SpBinding(Scr_GetString(0));
+    Scr_MakeArray();
+    if (keyName) {
+        Scr_AddString(keyName);
+        Scr_AddArray();
+        unsigned key = SL_GetString_("key1",0,0xf);
+        Scr_AddString(keyName);
+        Scr_AddArrayStringIndexed(key);
+        SL_RemoveRefToString(key);
+    }
+    unsigned count = SL_GetString_("count", 0, 0xf);
+    Scr_AddInt(keyName != NULL);
+    Scr_AddArrayStringIndexed(count);
+    SL_RemoveRefToString(count);
+}
+
+static void PushPlayer(scr_entref_t ref)
+{
+    Flag(ref, "pushplayer", Scr_GetInt(0) ? "1" : "0");
+}
+
+static void Duration(void)
+{
+    const SpClip *clip = MissionClip(0);
+    Scr_AddFloat((float)clip->frames / clip->rate);
+}
+static void PlayClip(scr_entref_t ref, const SpClip *clip, const char *notify, float rate)
+{
+    SpCastMember *a = Actor(ref);
+    if (!isfinite(rate) || rate < 0 || rate > 64) Failure("animation-rate",ref.entnum);
+    a->animation = clip->name;
+    a->scripted = 0;
+    a->notify = notify && *notify ? Copy(notify) : NULL;
+    a->rate = rate;
+    a->loop = clip->loop;
+    a->began = host.state.tick;
+    a->nextNote = 0;
+    a->duration = rate > 0 ? (unsigned)fmin(2147483647.,fmax(1.,ceil(20.*clip->frames/(clip->rate*rate)))) : 0;
+    printf("animation %u %u %s %u %d\n",host.state.tick,ref.entnum,a->animation,a->duration,a->loop);
+}
+static void AnimScripted(scr_entref_t ref)
+{
+    SpEntity *e = Entity(ref.classnum,ref.entnum);
+    const SpClip *clip = MissionClip(3);
+    if (Scr_GetType(1)) Scr_GetVector(1,e->pose.origin);
+    if (Scr_GetType(2)) Scr_GetVector(2,e->pose.angles);
+    PlayClip(ref,clip,Scr_GetString(0),Scr_GetNumParam() > 5 && Scr_GetType(5) ? Scr_GetFloat(5) : 1);
+    SpCastMember *a = Actor(ref);
+    a->scripted = 1;
+    memcpy(a->finish,clip->finish,sizeof(a->finish));
+}
+static void SetAnim(scr_entref_t ref)
+{
+    PlayClip(ref,MissionClip(0),NULL,Scr_GetNumParam() > 3 ? Scr_GetFloat(3) : 1);
+}
+static void StopAnim(scr_entref_t ref)
+{
+    SpCastMember *a = Actor(ref);
+    a->animation = a->notify = NULL;
+    a->duration = 0;
+}
+static void UseTree(scr_entref_t ref)
+{
+    char value[24];
+    snprintf(value,sizeof(value),"%d",Scr_GetInt(0));
+    Flag(ref,"animtree",Copy(value));
+}
+
+static void Flagged(scr_entref_t ref)
+{
+    PlayClip(ref,MissionClip(1),Scr_GetString(0),Scr_GetNumParam() > 4 ? Scr_GetFloat(4) : 1);
+}
+
+static void SpawnVehicle(void)
+{
+    SpEntity *e = Create();
+    unsigned n = e->pose.id.slot;
+    records[n] = (Record){0};
+    Write(n,"classname","script_vehicle");
+    Write(n,"model",Copy(Scr_GetString(0)));
+    if (Scr_GetType(1)) Write(n,"targetname",Copy(Scr_GetString(1)));
+    Write(n,"vehicletype",Copy(Scr_GetString(2)));
+    Scr_GetVector(3,e->pose.origin);
+    Scr_GetVector(4,e->pose.angles);
+    char height[32];
+    snprintf(height,sizeof(height),"%.9g",e->pose.origin[2]);
+    Write(n,"spawnheight",Copy(height));
+    e->visible = 1;
+    Scr_AddEntityNum(n,0);
+}
+static void DropPitch(scr_entref_t ref)
+{
+    char pitch[32];
+    snprintf(pitch,sizeof(pitch),"%.9g",Scr_GetFloat(0));
+    Flag(ref,"defaultdroppitch",Copy(pitch));
+}
+
+static void LoopEffect(void)
+{
+    int id = Scr_GetInt(0);
+    if (id < 1 || (unsigned)id > mission.resources || strcmp(mission.assets[id-1].kind,"fx"))
+        Failure("effect-id",id);
+    SpEntity *e = Create();
+    unsigned n = e->pose.id.slot;
+    records[n] = (Record){0};
+    Write(n,"classname","loopfx");
+    Write(n,"effect",mission.assets[id-1].name);
+    char number[32];
+    snprintf(number,sizeof(number),"%.9g",Scr_GetFloat(1));
+    Write(n,"delay",Copy(number));
+    Scr_GetVector(2,e->pose.origin);
+    if (Scr_GetNumParam() > 3 && Scr_GetType(3)) {
+        snprintf(number,sizeof(number),"%.9g",Scr_GetFloat(3));
+        Write(n,"radius",Copy(number));
+    }
+    if (Scr_GetNumParam() > 4) {
+        vec3_t direction;
+        Scr_GetVector(4,direction);
+        vectoangles(direction,e->pose.angles);
+    }
+    Scr_AddEntityNum(n,0);
+}
+
+static float SpeedOf(scr_entref_t ref)
+{
+    SpEntity *e = Entity(ref.classnum,ref.entnum);
+    if (!ref.entnum)
+        return hypotf(hypotf(host.state.velocity[0],host.state.velocity[1]),host.state.velocity[2]);
+    SpMotion *m = &levelWorld.bodies[e->pose.id.slot].move;
+    if (!m->duration) return 0;
+    float t = (float)(host.state.tick-m->start)/m->duration;
+    float fraction = t < m->accelerate ? t/m->accelerate :
+                     t > 1-m->decelerate ? (1-t)/m->decelerate : 1;
+    float distance = hypotf(hypotf(m->to[0]-m->from[0],m->to[1]-m->from[1]),m->to[2]-m->from[2]);
+    return fraction*distance*20/(m->duration*(1-.5f*(m->accelerate+m->decelerate)));
+}
+static void Speed(scr_entref_t ref) { Scr_AddFloat(SpeedOf(ref)); }
+static void SpeedMph(scr_entref_t ref) { Scr_AddFloat(SpeedOf(ref)/17.6f); }
+
+static float ranges[SP_WEAPONS][2];
+void MissionRange(const char *name, float fight, float distance)
+{
+    int index = SpWeaponIndex(&mission.live.inventory,name);
+    if (!index || !isfinite(fight) || !isfinite(distance)) Failure("weapon-range",0);
+    ranges[index][0] = fight;
+    ranges[index][1] = distance;
+}
+static void WeaponFight(void) { Scr_AddFloat(ranges[SpWeaponIndex(&mission.live.inventory,Scr_GetString(0))][0]); }
+static void WeaponMax(void) { Scr_AddFloat(ranges[SpWeaponIndex(&mission.live.inventory,Scr_GetString(0))][1]); }
+
+static void Suppressed(scr_entref_t ref)
+{
+    Entity(ref.classnum,ref.entnum);
+    const char *until = Read(ref.entnum,"suppresseduntil");
+    Scr_AddBool(until && strtoul(until,NULL,10) > host.state.tick);
+}
+static void Eye(scr_entref_t ref)
+{
+    SpEntity *e = Entity(ref.classnum,ref.entnum);
+    vec3_t eye;
+    memcpy(eye,e->pose.origin,sizeof(eye));
+    const char *pose = Read(ref.entnum,"anim_pose");
+    eye[2] += pose && !strcmp(pose,"prone") ? 11 : pose && !strcmp(pose,"crouch") ? 40 : 60;
+    Scr_AddVector(!ref.entnum && host.state.tick ? host.state.eye : eye);
+}
+static void AnimMode(scr_entref_t ref) { Flag(ref,"animmode",Copy(Scr_GetString(0))); }
+
+static void Touching(scr_entref_t ref)
+{
+    scr_entref_t other = Scr_GetEntityRef(0);
+    SpEntity *a = Entity(ref.classnum,ref.entnum);
+    SpEntity *b = Entity(other.classnum,other.entnum);
+    if (levelWorld.bodies[ref.entnum].trigger) {
+        SpEntity *temp = b;
+        b = a;
+        a = temp;
+    }
+    SpBody *body = SpBodyFor(&levelWorld,b->pose.id);
+    const float *p = a->pose.origin, *o = b->pose.origin;
+    if (body->brush) {
+        if (mission.live.contact) Scr_AddBool(mission.live.contact(body,&b->pose,p));
+        else Scr_AddBool(!a->pose.id.slot && body->inside);
+    } else {
+        float radius = body->radius > 0 ? body->radius : 30;
+        float height = body->height > 0 ? body->height : 72;
+        Scr_AddBool(hypotf(p[0]-o[0],p[1]-o[1]) <= radius && p[2] <= o[2]+height && p[2]+72 >= o[2]);
+    }
+}
+
+/* The host can consume a request. Queueing it alone is never proof a
+   durable save was written. */
+static void Saved(void) { Scr_AddBool(0); }
+static void Checkpoint(void)
+{
+    mission.live.checkpoint = Copy(Scr_GetString(0));
+    mission.live.checkpointTick = host.state.tick;
+    printf("checkpoint requested %u %s\n",host.state.tick,mission.live.checkpoint);
+}
+
+static void FakeAI(scr_entref_t ref)
+{
+    Actor(ref);
+    Flag(ref,"fakeai","1");
+}
+static void VehicleLock(scr_entref_t ref) { Flag(ref,"vehicleusable","0"); }
+static void EnableLink(scr_entref_t ref) { Flag(ref,"linkenabled","1"); }
+static void SetHint(scr_entref_t ref) { Flag(ref,"hintstring",Copy(Scr_GetType(0)==3 ? Scr_GetIString(0) : Scr_GetString(0))); }
+
+static void StartTransform(int angles)
+{
+    vec3_t origin,rotation,base[4],offset[4],result[4];
+    Scr_GetVector(0,origin);
+    Scr_GetVector(1,rotation);
+    const float *start = MissionClip(2)->start;
+    AnglesToAxis(rotation,base);
+    memcpy(base[3],origin,sizeof(origin));
+    AnglesToAxis((vec3_t){0,start[3],0},offset);
+    memcpy(offset[3],start,sizeof(vec3_t));
+    MatrixMultiply43(offset,base,result);
+    if (angles) AxisToAngles(result,rotation);
+    Scr_AddVector(angles ? rotation : result[3]);
+}
+static void StartOrigin(void) { StartTransform(0); }
+static void StartAngles(void) { StartTransform(1); }
+static void DetachAll(scr_entref_t ref)
+{
+    SpCastMember *a = Actor(ref);
+    a->weapon = a->weaponTag = a->head = a->hat = NULL;
+}
+static void TurretPoint(scr_entref_t ref)
+{
+    vec3_t v;
+    Scr_GetVector(0,v);
+    char value[96];
+    snprintf(value,sizeof(value),"%.9g %.9g %.9g",v[0],v[1],v[2]);
+    Flag(ref,"turrettargetvec",Copy(value));
+}
+/* The passenger tags describe the walkable portion of open trucks. Do
+   not turn the entire vehicle bounding box into an invisible solid. */
+static void PassengerDeck(SpBody *body, const char *model)
+{
+    unsigned seats = 0;
+    int player = 0;
+    for (unsigned i = 0; model && i < tagCount; ++i) {
+        if (strcasecmp(tags[i].key, model)) continue;
+        const float *p = tagPose[i][3];
+        if (!strcasecmp(tags[i].value, "tag_player")) {
+            body->deckZ = p[2];
+            player = 1;
+        }
+        if (strncasecmp(tags[i].value, "tag_guy", 7)) continue;
+        for (int j = 0; j < 2; ++j) {
+            if (!seats || p[j] < body->deckMin[j]) body->deckMin[j] = p[j];
+            if (!seats || p[j] > body->deckMax[j]) body->deckMax[j] = p[j];
+        }
+        ++seats;
+    }
+    body->deck = player && seats >= 4;
+}
+static void AttachPath(scr_entref_t ref)
+{
+    SpEntity *e = Entity(ref.classnum,ref.entnum);
+    scr_entref_t arg = Scr_GetEntityRef(0);
+    SpEntity *node = Entity(arg.classnum,arg.entnum);
+    SpBodyFor(&levelWorld,e->pose.id)->target = node->pose.id;
+    const char *height = Read(ref.entnum,"spawnheight");
+    const char *ride = Read(ref.entnum,"script_vehicleride");
+    if (height && ride && atoi(ride)) {
+        e->pose.origin[2] = strtof(height,NULL);
+        PassengerDeck(SpBodyFor(&levelWorld,e->pose.id), Read(ref.entnum,"model"));
+    }
+    printf("path %u %u %s %.1f %.1f %.1f\n",host.state.tick,ref.entnum,
+           Read(ref.entnum,"vehicletype"),e->pose.origin[0],e->pose.origin[1],e->pose.origin[2]);
+}
+
+static void PotentialThreat(scr_entref_t ref)
+{
+    char value[32];
+    snprintf(value,sizeof(value),"%.9g",Scr_GetFloat(0));
+    Flag(ref,"potentialthreat",Copy(value));
+}
 
 BuiltinFunction MissionFunction(const char *name)
 {
     BuiltinFunction actor = ActorVMFunction(name);
     if (actor) return actor;
     static const struct { const char *name; void (*fn)(void); } table[] = {
-        {"isalive", Alive}, {"getnodearray", GetNodeArray},
+        {"distance", Distance},
+        {"distance2d", Distance2D},
+        {"distancesquared", DistanceSquared},
+        {"length", Length},
+        {"vectornormalize", Normalize},
+        {"vectordot", Product},
+        {"abs", AbsValue},
+        {"randomfloatrange", FloatRange},
+        {"randomintrange", IntRange},
+        {"issubstr", Substr},
+        {"isstring", StringType},
+        {"strtok", Split},
+        {"lengthsquared", LengthSquared},
+        {"issaverecentlyloaded", FreshStart},
+        {"getnorthyaw", WorldNorth},
+        {"getdebugcvar", GetCvar},
+        {"getdebugcvarint", GetCvarInt},
+        {"setmissioncvar", SetCvar},
+        {"getkeybinding", Binding},
+        {"getweaponmodel", WeaponModel},
+        {"getanimlength", Duration},
+        {"spawnvehicle", SpawnVehicle},
+        {"playloopedfx", LoopEffect},
+        {"weaponfightdist", WeaponFight},
+        {"weaponmaxdist", WeaponMax},
+        {"savegame", Checkpoint}, {"issavesuccessful", Saved},
+        {"getstartorigin", StartOrigin},
+        {"getstartangles", StartAngles},
+        {"isplayer", IsPlayer},
+        {"isalive", Alive}, {"getnodearray", GetNodeArray}, {"getallnodes", GetNodeArray},
         {"getnode", GetNode},
         {"precacheturret", Turret},
         {"precachevehicle", Vehicle},
         {"precacherumble", Rumble},
         {"ambientplay", Ambient},
         {"setculldist", Cull},
-        {"getdifficulty", Difficulty}, {"savegame", RequestCheckpoint},
+        {"getdifficulty", Difficulty},
         {"missionsuccess", MissionWon}, {"missionfailed", MissionLost},
         {"assert", AssertTrue},
         {"assertex", AssertTrue},
@@ -611,7 +1279,7 @@ BuiltinFunction MissionFunction(const char *name)
         {"spawnstruct", Scr_AddStruct},
         {"spawn", Spawn},
         {"getvehiclenode", VehicleNode},
-        {"getvehiclenodearray", VehicleNodes},
+        {"getvehiclenodearray", VehicleNodes}, {"getallvehiclenodes", VehicleNodes},
         {"vectortoangles", ToAngles},
         {"anglestoforward", Forward},
         {"anglestoright", Right},
@@ -621,13 +1289,13 @@ BuiltinFunction MissionFunction(const char *name)
         {"int", IntValue},
         {"println", PrintLine},
         {"print", PrintLine},
-        {"playfx", PlayEffect},
+        {"playfx", PlayEffect}, {"playfxontag", EffectOnTag},
         {"getent", GetEnt}, {"getentarray", GetEntArray}, {"isdefined", Defined},
         {"setsavedcvar", SetSaved}, {"setcvar", SetCvar}, {"getcvar", GetCvar},
         {"getcvarint", GetCvarInt}, {"getcvarfloat", GetCvarFloat}, {"gettime", GetTime},
         {"tolower", Lower}, {"setexpfog", ExpFog}, {"setcullfog", CullFog},
         {"precachemodel", Model}, {"precacheitem", Item}, {"precacheshellshock", Shock},
-        {"precacheshader", Shader}, {"precachestring", Localized}, {"loadfx", Fx}, {0}
+        {"precachemenu", Menu}, {"precacheshader", Shader}, {"precachestring", Localized}, {"loadfx", Fx}, {0}
     };
     for (int i = 0; table[i].name; ++i)
         if (!strcmp(table[i].name, name))
@@ -636,6 +1304,52 @@ BuiltinFunction MissionFunction(const char *name)
 }
 BuiltinMethod MissionMethod(const char *name)
 {
+    if (!strcmp(name, "getorigin")) return (BuiltinMethod)Origin;
+    if (!strcmp(name, "getangles")) return (BuiltinMethod)Angles;
+    if (!strcmp(name, "setorigin")) return (BuiltinMethod)SetOrigin;
+    if (!strcmp(name, "setangles")) return (BuiltinMethod)SetAngles;
+    if (!strcmp(name, "getentitynumber")) return (BuiltinMethod)EntNumber;
+    if (!strcmp(name, "getplayerangles")) return (BuiltinMethod)PlayerAngles;
+    if (!strcmp(name, "setplayerangles")) return (BuiltinMethod)SetAngles;
+    if (!strcmp(name, "getentnum")) return (BuiltinMethod)EntNumber;
+    if (!strcmp(name, "getvelocity")) return (BuiltinMethod)Velocity;
+    if (!strcmp(name, "setturretteam")) return (BuiltinMethod)SetTeam;
+    if (!strcmp(name, "setvehicleteam")) return (BuiltinMethod)SetTeam;
+    if (!strcmp(name, "orientmode")) return (BuiltinMethod)Orient;
+    if (!strcmp(name, "teleport")) return (BuiltinMethod)SetOrigin;
+    if (!strcmp(name, "attach")) return (BuiltinMethod)Attach;
+    if (!strcmp(name, "detach")) return (BuiltinMethod)Detach;
+    if (!strcmp(name, "pushplayer")) return (BuiltinMethod)PushPlayer;
+    if (!strcmp(name, "gettagorigin")) return (BuiltinMethod)TagOrigin;
+    if (!strcmp(name, "gettagangles")) return (BuiltinMethod)TagAngles;
+    if (!strcmp(name, "animscripted")) return (BuiltinMethod)AnimScripted;
+    if (!strcmp(name, "setanim")) return (BuiltinMethod)SetAnim;
+    if (!strcmp(name, "clearanim")) return (BuiltinMethod)StopAnim;
+    if (!strcmp(name, "stopanimscripted")) return (BuiltinMethod)StopAnim;
+    if (!strcmp(name, "useanimtree")) return (BuiltinMethod)UseTree;
+    if (!strcmp(name, "setflaggedanim")) return (BuiltinMethod)Flagged;
+    if (!strcmp(name, "setflaggedanimknob")) return (BuiltinMethod)Flagged;
+    if (!strcmp(name, "setanimknob")) return (BuiltinMethod)SetAnim;
+    if (!strcmp(name, "setdefaultdroppitch")) return (BuiltinMethod)DropPitch;
+    if (!strcmp(name, "getspeed")) return (BuiltinMethod)Speed;
+    if (!strcmp(name, "getspeedmph")) return (BuiltinMethod)SpeedMph;
+    if (!strcmp(name, "issuppressed")) return (BuiltinMethod)Suppressed;
+    if (!strcmp(name, "geteye")) return (BuiltinMethod)Eye;
+    if (!strcmp(name, "animmode")) return (BuiltinMethod)AnimMode;
+    if (!strcmp(name, "istouching")) return (BuiltinMethod)Touching;
+    if (!strcmp(name, "makefakeai")) return (BuiltinMethod)FakeAI;
+    if (!strcmp(name, "makevehicleunusable")) return (BuiltinMethod)VehicleLock;
+    if (!strcmp(name, "enablelinkto")) return (BuiltinMethod)EnableLink;
+    if (!strcmp(name, "sethintstring")) return (BuiltinMethod)SetHint;
+    if (!strcmp(name, "detachall")) return (BuiltinMethod)DetachAll;
+    if (!strcmp(name, "setturrettargetvec")) return (BuiltinMethod)TurretPoint;
+    if (!strcmp(name, "attachpath")) return (BuiltinMethod)AttachPath;
+    if (!strcmp(name, "setpotentialthreat")) return (BuiltinMethod)PotentialThreat;
+    if (!strcmp(name, "enableaimassist")) return (BuiltinMethod)EnableAssist;
+    if (!strcmp(name, "disableaimassist")) return (BuiltinMethod)DisableAssist;
+    if (!strcmp(name, "setcandamage")) return (BuiltinMethod)Damageable;
+    BuiltinMethod weapon = MissionWeaponMethod(name);
+    if (weapon) return weapon;
     BuiltinMethod actor = ActorVMMethod(name);
     if (actor) return actor;
     if (!strcmp(name, "setmode")) return (BuiltinMethod)TurretMode;
@@ -655,11 +1369,16 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "setturretignoregoals")) return (BuiltinMethod)IgnoreGoals;
     if (!strcmp(name, "linkto")) return (BuiltinMethod)Link;
     if (!strcmp(name, "unlink")) return (BuiltinMethod)Unlink;
+    if (!strcmp(name, "movex")) return (BuiltinMethod)MoveX;
+    if (!strcmp(name, "movey")) return (BuiltinMethod)MoveY;
+    if (!strcmp(name, "movez")) return (BuiltinMethod)MoveZ;
+    if (!strcmp(name, "rotatepitch")) return (BuiltinMethod)Pitch;
+    if (!strcmp(name, "rotateyaw")) return (BuiltinMethod)Yaw;
+    if (!strcmp(name, "rotateroll")) return (BuiltinMethod)Roll;
     if (!strcmp(name, "moveto")) return (BuiltinMethod)MoveTo;
     if (!strcmp(name, "rotateto")) return (BuiltinMethod)RotateTo;
     if (!strcmp(name, "setviewmodel")) return (BuiltinMethod)ViewModel;
-    BuiltinMethod fn = MissionWeaponMethod(name);
-    return fn ? fn : MissionDisplayMethod(name);
+    return MissionDisplayMethod(name);
 }
 
 /* Observe the VM's own stack registrations. An endon watcher has another
@@ -681,11 +1400,64 @@ void MissionNotifyWait(unsigned thread, unsigned name)
 }
 extern void Scr_NotifyNum(int, int, unsigned, unsigned), SL_RemoveRefToString(unsigned);
 extern unsigned SL_GetString_(const char *, unsigned, int);
+int MissionAnimating(SpId id)
+{
+    SpCastMember *a = mission.live.actors[id.slot];
+    return a && a->id.generation == id.generation && a->scripted && a->duration;
+}
+
+static void Land(SpPose *pose, const float *offset)
+{
+    vec3_t axis[3];
+    AnglesToAxis(pose->angles,axis);
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+            pose->origin[i] += axis[j][i]*offset[j];
+    pose->angles[1] += offset[3];
+}
+
 int MissionTick(SpHost *h)
 {
     Scr_IncTime();
     MissionFades();
     if (!ActorVMTick()) return 0;
+    for (unsigned i = 1; i < h->count; ++i) {
+        SpCastMember *a = mission.live.actors[i];
+        if (!a || !a->duration || !SpResolve(h,a->id)) continue;
+        unsigned age = h->state.tick - a->began;
+        if (a->notify && mission.live.note) {
+            for (;;) {
+                float fraction;
+                const char *event = mission.live.note(a->animation,a->nextNote,&fraction);
+                if (!event || !strcmp(event,"end") || fraction*a->duration > age) break;
+                ++a->nextNote;
+                unsigned name = SL_GetString_(a->notify,0,0xf);
+                Scr_AddString(event);
+                Scr_NotifyNum(i,0,name,1);
+                SL_RemoveRefToString(name);
+                printf("notetrack %u %u %s %s\n",h->state.tick,i,a->animation,event);
+            }
+        }
+        if (age < a->duration) continue;
+        if (a->scripted && !a->loop) {
+            Land(&h->entities[i].pose,a->finish);
+            a->scripted = 0;
+        }
+        if (a->notify) {
+            unsigned name = SL_GetString_(a->notify,0,0xf);
+            if (getenv("COD2_CAMPAIGN_TRACE")) fprintf(stderr,"End %u %u %s %s\n",h->state.tick,i,a->animation,a->notify);
+            Scr_AddString("end");
+            Scr_NotifyNum(i,0,name,1);
+            SL_RemoveRefToString(name);
+        }
+        if (a->loop) {
+            a->began += a->duration;
+            a->nextNote = 0;
+        } else {
+            a->duration = 0;
+            a->animation = NULL;
+        }
+    }
     for (unsigned i = 0; i < SP_SOUNDS; ++i) {
         SpSound *sound = &mission.live.display.sounds[i];
         if (!sound->source.generation || !sound->due || sound->due > h->state.tick)
@@ -703,6 +1475,7 @@ int MissionTick(SpHost *h)
             continue;
         unsigned name = SL_GetString_(event->name, 0, 0xf);
         int trigger = !strcmp(event->name, "trigger");
+        if (getenv("COD2_CAMPAIGN_TRACE")) fprintf(stderr,"Notify %u %u %s %s\n",h->state.tick,event->source.slot,event->name,Read(event->source.slot,"targetname") ?: "-");
         if (trigger)
             Scr_AddEntityNum(0, 0);
         Scr_NotifyNum(event->source.slot, 0, name, trigger);
@@ -732,6 +1505,8 @@ void MissionStats(void)
 static int PendingMotion(void)
 {
     for (unsigned i = 1; i < host.count; ++i) {
+        SpCastMember *a = mission.live.actors[i];
+        if (a && a->notify && a->duration && SpResolve(&host,a->id)) return 1;
         SpBody *b = levelWorld.bodies + i;
         if (!b->dead && (b->move.duration || b->turn.duration) && SpResolve(&host, b->id))
             return 1;
@@ -742,6 +1517,33 @@ SpMission *MissionPrepare(void)
 {
     if (!SpPrepare(&levelWorld, &host, records, FindSetting("mapname", 0)->value))
         Failure("world", 0);
+    for (unsigned i = 1; i < host.count; ++i) {
+        const char *cls = Read(i,"classname");
+        if (cls && !strncmp(cls,"node_",5) && !Read(i,"type")) {
+            if (!Read(i,"radius")) Write(i,"radius","0");
+            char *label = Copy(cls+5);
+            for (char *c = label; *c; ++c) {
+                if (*c == '_') *c = ' ';
+                else if (c == label || c[-1] == ' ') *c = toupper((unsigned char)*c);
+            }
+            Write(i,"type",label);
+        }
+        if (cls && !strcmp(cls,"script_vehicle")) {
+            char height[32];
+            snprintf(height,sizeof(height),"%.9g",host.entities[i].pose.origin[2]);
+            Write(i,"spawnheight",Copy(height));
+        }
+        if (ActorKind(i) == 2 && !Read(i,"count")) Write(i,"count","1");
+        if (ActorKind(i) != 1) continue;
+        host.entities[i].visible = 1;
+        Actor((scr_entref_t){.entnum=i});
+        if (!Read(i,"health")) {
+            Write(i,"health","100");
+            levelWorld.bodies[i].health = 100;
+        }
+        Write(i, "team", Team(i));
+    }
+    levelWorld.bodies[0].health = 100;
     mission.live.world = &levelWorld;
     ActorVMReady(&levelWorld);
     return &mission.live;
@@ -749,7 +1551,17 @@ SpMission *MissionPrepare(void)
 
 void MissionRun(scr_func_t entry)
 {
+    RegisterSkill();
     InitLevel();
+    /* Entries and AI roles have handles now. Drop the compiler's function
+       dictionaries before the large entity and thread arrays are created. */
+    extern scrCompilePub_t scrCompilePub;
+    extern void ClearObject(unsigned), RemoveRefToObject(unsigned);
+    ClearObject(scrCompilePub.scripts);
+    RemoveRefToObject(scrCompilePub.scripts);
+    scrCompilePub.scripts = 0;
+    for (unsigned i = 1; i < host.count; ++i)
+        if (ActorKind(i) == 1) Dress(i);
     Scr_FreeThread(Scr_ExecThread(entry, 0));
     Scr_RunCurrentThreads();
 }

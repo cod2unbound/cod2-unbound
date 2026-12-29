@@ -29,9 +29,23 @@ static struct {
     Nav graph;
     SpSquad squad;
     Spawner *spawn;
+    int scripted;
     unsigned serial, pending;
     SpCommand deferred[SP_COMMANDS];
 } vm;
+
+/* Installed while the BSP is resident. NavLoad copies the graph into
+   the level arena before the client releases the original map. */
+int SpCampaignActors(const void *bsp, size_t bytes, int (*collision)(Nav *))
+{
+    if (!bsp || !collision || vm.collision || !NavHeader(bsp, bytes)) return 0;
+    const dheader_t *map = bsp;
+    vm.bytes = map->lumps[38].filelen;
+    vm.data = vm.bytes ? (const unsigned char *)bsp + map->lumps[38].fileofs : NULL;
+    vm.collision = collision;
+    vm.scripted = 1;
+    return 1;
+}
 
 int SpActorSweep(const char *script, const unsigned char *data, size_t bytes, int (*collision)(Nav *))
 {
@@ -109,6 +123,7 @@ void ActorVMBind(void)
     if (!vm.collision) return;
     for (unsigned i = 0; fields[i]; i++)
         MissionField("actor", fields[i]);
+    if (vm.scripted) return;
     for (unsigned i = 0; unsupported[i]; i++)
         MissionField("actor", unsupported[i]);
 }
@@ -122,6 +137,8 @@ void ActorVMReady(SpWorld *w)
         Failure(error, 0);
     if (!vm.collision(&vm.graph) || !ActorInit(&vm.squad, &vm.graph, 1024, 1, NULL))
         Failure("actor-world", 0);
+    vm.squad.scripted = vm.scripted;
+    if (getenv("COD2_CAMPAIGN_TRACE")) vm.squad.log = stderr;
     vm.spawn = SpAlloc(Host(), Host()->capacity*sizeof(Spawner));
     if (!vm.spawn || !ActorAdd(&vm.squad, Host()->entities[0].pose.id, NAV_ALLY, 1))
         Failure("actor-storage", 0);
@@ -154,7 +171,28 @@ int ActorVMTick(void)
     memcpy(h->queue, vm.deferred, vm.pending*sizeof(SpCommand));
     h->pending += vm.pending;
     vm.pending = 0;
-    return ActorTick(&vm.squad);
+    if (!vm.scripted) return ActorTick(&vm.squad);
+    /* Only follow script orders during the non-combat opening. Keep
+       original script flags intact across the soldier update. */
+    int flags[1024][2];
+    for (unsigned i = 0; i < vm.squad.count; ++i) {
+        SpSoldier *a = vm.squad.soldiers+i;
+        SpEntity *e = SpResolve(h,a->agent.who);
+        flags[i][0] = a->passive;
+        flags[i][1] = a->pacifist;
+        a->pacifist = 1;
+        if (MissionAnimating(a->agent.who)) {
+            a->anchor = a->next = -1;
+            a->passive = 1;
+        }
+        if (a->order == ACT_AUTO || (e && e->parent.generation)) a->passive = 1;
+    }
+    int ok = ActorTick(&vm.squad);
+    for (unsigned i = 0; i < vm.squad.count; ++i) {
+        vm.squad.soldiers[i].passive = flags[i][0];
+        vm.squad.soldiers[i].pacifist = flags[i][1];
+    }
+    return ok;
 }
 int ActorVMPending(void)
 {
@@ -209,6 +247,7 @@ int ActorVMField(SpId id, const char *name, int set)
     unsigned i = 0;
     while (fields[i] && strcmp(fields[i], name)) i++;
     if (!fields[i]) {
+        if (vm.scripted) return 0;
         unsigned j = 0;
         while (unsupported[j] && strcmp(unsupported[j], name)) j++;
         if (!unsupported[j]) return 0;
@@ -349,6 +388,8 @@ static void DoSpawn(scr_entref_t ref)
     if (!ActorAdd(&vm.squad, id, p->team, 0))
         Failure("spawn-actor", ref.entnum);
     if (p->remaining > 0) p->remaining--;
+    if (vm.scripted)
+        MissionDressSpawn(ref.entnum, id, p->team == NAV_ALLY ? "allies" : "axis");
     PushId(id);
 }
 
@@ -392,6 +433,8 @@ static void Goal(scr_entref_t ref, int order)
     if (order == ACT_POSITION) Scr_GetVector(0, v);
     if (order == ACT_FOLLOW) id = Entity(Scr_GetEntityRef(0))->pose.id;
     int ok = ActorOrder(&vm.squad, a, order, n, order == ACT_POSITION ? v : NULL, id);
+    if (getenv("COD2_CAMPAIGN_TRACE"))
+        fprintf(stderr,"Order %u %u %d %d %.1f %.1f %.1f\n",Host()->state.tick,ref.entnum,order,n,a->position[0],a->position[1],a->position[2]);
     if (order == ACT_COVER) Scr_AddBool(ok);
     else if (!ok) Failure("actor-goal", ref.entnum);
 }
@@ -408,7 +451,8 @@ static void InGoal(scr_entref_t ref)
 {
     SpSoldier *a = Soldier(ref);
     float point[3];
-    Scr_GetVector(0, point);
+    if (Scr_GetNumParam()) Scr_GetVector(0, point);
+    else memcpy(point, Entity(ref)->pose.origin, sizeof(point));
     SpEntity *e = SpResolve(Host(), a->follow);
     const float *to = a->order == ACT_POSITION ? a->position : e ? e->pose.origin :
                       a->goal >= 0 ? vm.graph.nodes[a->goal].pos : NULL;
@@ -471,6 +515,10 @@ static void PathState(scr_entref_t ref, int disabled)
     int n = NodeIndex(id);
     if (n < 0 && vm.graph.blockBrush && vm.graph.blockBrush(vm.graph.context, id, disabled))
         return;
+    if (n < 0 && vm.scripted) {
+        MissionPaths(ref, disabled);
+        return;
+    }
     if (n < 0)
         Stop(disabled ? "method disconnectpaths" : "method connectpaths");
     vm.graph.nodes[n].disabled = disabled;
