@@ -1,0 +1,5 @@
+if(BUILD_TESTING)
+  campaign_target(campaign_save_test save.c save_test.c)
+  target_link_libraries(campaign_save_test PRIVATE z)
+  add_test(NAME checkpoint_storage COMMAND campaign_save_test)
+endif()
