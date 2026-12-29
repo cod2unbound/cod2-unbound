@@ -38,6 +38,7 @@ static dvar_t dvars[4], voiceEnabled;
 const dvar_t *cl_voice = &voiceEnabled;
 static int dvarCount, now = 1000, muted, captureAvailable, captureCalls, mixerCalls, driverCalls;
 static int driverAvailable = 1;
+static int monitorMuted;
 static kbutton_t kb[28];
 static recordingSample_t captureSample;
 
@@ -109,7 +110,7 @@ int mixerGetRecordSource(char *source) { mixerCalls++; strcpy(source, "test"); r
 int mixerSetRecordSource(const char *source) { (void)source; mixerCalls++; return 1; }
 int mixerGetRecordLevel(const char *source) { (void)source; mixerCalls++; return 1234; }
 int mixerSetRecordLevel(const char *source, int level) { (void)source; (void)level; mixerCalls++; return 0; }
-int mixerSetMicrophoneMute(int mute) { (void)mute; mixerCalls++; return 0; }
+int mixerSetMicrophoneMute(int mute) { monitorMuted = mute; mixerCalls++; return 0; }
 
 #include "client_receive.h"
 
@@ -225,12 +226,19 @@ int main(int argc, char **argv)
     captureAvailable = 1;
     dvarCount = 0;
     Voice_Init();
-    assert(g_voice_initialized && mixerCalls == 5);
+    assert(g_voice_initialized && mixerCalls == 5 && monitorMuted);
+    dvars[0].current.enabled = 0;
+    Voice_Playback();
+    Voice_Playback();
+    assert(!monitorMuted && mixerCalls == 6);
+    dvars[0].current.enabled = 1;
+    Voice_Playback();
+    assert(monitorMuted && mixerCalls == 7);
     ClientVoicePacket_t local = {0};
     Voice_GetLocalVoiceData(&local);
     assert(captureCalls == 3);
     Voice_Shutdown();
-    assert(captureCalls == 5 && mixerCalls == 8);
+    assert(captureCalls == 5 && mixerCalls == 10);
     puts("PASS successful-capture control: original mixer setup, record start/frame/stop and teardown call counts");
     return 0;
 }

@@ -222,6 +222,9 @@ void Cod2x_ReportError(const char *kind, const char *message)
 #if defined(COD2_CODX) && COD2_CODX && __has_include("PC/server_mp/cod2x_host_protocol.h")
 #include "PC/server_mp/cod2x_host_protocol.h"
 #endif
+#if COD2_X64 && defined(DEDICATED) && !defined(COD2_ENGINE_ONLY)
+#include "PC/qcommon/private_invite.h"
+#endif
 #include "host_protocol_source.h"
 
 static void Verify(int ok, const char *what)
@@ -577,8 +580,52 @@ static void admission_bans(void)
 #endif
 }
 
+#if defined(TEST_INVITATION) && !defined(COD2_ENGINE_ONLY)
+static void invitations(int host)
+{
+    const char *first = "11111111111111111111111111111111", *next = "22222222222222222222222222222222";
+    prepare_connect(host, 118, host, hwid, remote);
+    const char *info = argv[1];
+    argv[0] = "inviteOpen"; argv[1] = first;
+    SV_Invitation_f();
+    argc = 3; argv[0] = "invited"; argv[1] = info; argv[2] = next;
+    SV_DirectConnect(remote);
+    Verify(!connects && strstr(packet, "invitation has ended"), "unknown invitation refused");
+    argv[2] = first;
+    SV_DirectConnect(remote);
+    Verify(connects == 1 && sv_invitation.guest[0] && !strstr(clients[0].userinfo, first), "admitted guest, no invitation in userinfo");
+    clients[1].state = 4;
+    argc = 2; argv[0] = "inviteClose"; argv[1] = next;
+    SV_Invitation_f();
+    Verify(clients[0].state == 2, "stale close leaves current guest");
+    argv[1] = first;
+    SV_Invitation_f();
+    Verify(clients[0].state == 1 && clients[1].state == 4, "only guests leave");
+    argv[0] = "inviteOpen"; argv[1] = next;
+    SV_Invitation_f();
+    argc = 3; argv[0] = "invited"; argv[1] = info; argv[2] = first;
+    SV_DirectConnect(remote);
+    Verify(connects == 1 && strstr(packet, "invitation has ended"), "old invitation stays closed");
+    argv[2] = next;
+    SV_DirectConnect(remote);
+    Verify(connects == 2 && sv_invitation.guest[0], "fresh invitation works");
+    argc = 2; argv[0] = "connect";
+    SV_DirectConnect(remote);
+    Verify(connects == 3 && !sv_invitation.guest[0], "direct reconnect clears membership");
+    argv[0] = "inviteClose"; argv[1] = next;
+    SV_Invitation_f();
+    Verify(clients[0].state == 2 && clients[1].state == 4, "direct player in reused slot stays");
+}
+#endif
+
 int main(void)
 {
+#if defined(TEST_INVITATION) && !defined(COD2_ENGINE_ONLY)
+    invitations(0);
+#if defined(COD2_CODX) && COD2_CODX
+    invitations(COD2X_REVISION);
+#endif
+#endif
     challenge_forwarding();
     authorization_replies();
     admission_bans();

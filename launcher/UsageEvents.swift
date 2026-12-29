@@ -33,7 +33,7 @@ enum UsageScreen: String, Codable, Sendable {
     case settingsAdvanced = "Settings › Advanced", settingsAbout = "Settings › About"
 }
 
-enum UsageError: String, Codable, Sendable {
+enum UsageError: String, Codable, Sendable, CaseIterable {
     case gameCouldNotStart = "the game couldn’t start", gameEndedUnexpectedly = "the game closed unexpectedly"
     case badGameData = "game data could not be used", shaderBuild = "shaders could not be prepared"
     case serverAddress = "invalid server address", serverLink = "server link could not be delivered"
@@ -45,6 +45,35 @@ enum UsageError: String, Codable, Sendable {
     case updateCheck = "update check failed", updateInstall = "update installation failed"
     case saveSettings = "settings could not be saved", saveSetup = "setup could not be saved"
     case steam = "Steam download failed"
+
+    /// Stable support numbers, shared with UsageEvents.cs. Never send these
+    /// or the text the player saw as additional usage data.
+    var code: String {
+        switch self {
+        case .gameCouldNotStart: "E101"
+        case .gameEndedUnexpectedly: "E102"
+        case .badGameData: "E103"
+        case .shaderBuild: "E104"
+        case .steam: "E105"
+        case .serverAddress: "E201"
+        case .serverLink: "E202"
+        case .serverList: "E203"
+        case .serverJoin: "E204"
+        case .serverVersion: "E205"
+        case .hosting: "E206"
+        case .directory: "E301"
+        case .importConfig: "E302"
+        case .checkConfig: "E303"
+        case .saveLoadout: "E304"
+        case .share: "E305"
+        case .withdraw: "E306"
+        case .updateCheck: "E401"
+        case .updateInstall: "E402"
+        case .saveSettings: "E403"
+        case .saveSetup: "E404"
+        }
+    }
+    var reportLine: String { "Last error this session · \(code) · \(rawValue)" }
 }
 
 /// Version strings come from the signed bundle or the project's release feed.

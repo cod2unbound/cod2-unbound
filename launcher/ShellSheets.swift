@@ -95,7 +95,7 @@ struct GameCouldNotStartSheet: View {
     @State private var reporting = false
     var body: some View {
         let problem = model.launchProblem ?? .other(reason)
-        SheetScaffold(icon: .symbol("exclamationmark.triangle", negative: true), title: "The game couldn’t start", message: reason, width: problem.offersFolder ? 620 : 560,
+        SheetScaffold(icon: .symbol("exclamationmark.triangle", negative: true), title: "The game couldn’t start", message: "\(reason) (\(UsageError.gameCouldNotStart.code))", width: problem.offersFolder ? 620 : 560,
                       actions: [.cancel { model.dismissSheet(); model.launchProblem = nil }]
                           + (problem.offersFolder ? [SheetAction(title: "Choose Folder…") { model.fixLaunchProblem(choosingFolder: true) }] : [])
                           + [.primary(problem.fixTitle) { model.fixLaunchProblem() }]) {

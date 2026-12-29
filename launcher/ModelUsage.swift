@@ -91,7 +91,10 @@ import Foundation
 
     // MARK: Model events
 
-    func recordUsage(_ event: UsageEvent) { if booted && !snapshot { usageData.record(event) } }
+    func recordUsage(_ event: UsageEvent) {
+        if case .errorShown(let kind) = event { lastProblem = kind }
+        if booted && !snapshot { usageData.record(event) }
+    }
 
     func recordUsageGameStart(engine: GameEngine, renderer: GameRenderer) {
         usageGameStart = nil

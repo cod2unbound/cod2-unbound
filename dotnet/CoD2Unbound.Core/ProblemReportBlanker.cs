@@ -159,6 +159,11 @@ public sealed partial class ProblemReportBlanker
 
     private string JsonText(string text, string key)
     {
+        if (key.Equals("microphone", StringComparison.OrdinalIgnoreCase))
+        {
+            Counts = Counts with { Names = Counts.Names + 1 };
+            return NameMark;
+        }
         if (SecretKey().IsMatch(key))
         {
             Counts = Counts with { Passwords = Counts.Passwords + 1 };

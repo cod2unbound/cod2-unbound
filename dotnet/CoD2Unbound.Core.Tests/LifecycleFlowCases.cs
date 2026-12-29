@@ -469,9 +469,24 @@ internal static partial class Program
             Equal(UpdateBlock.ServersRunning, ReleasePackage.Block(false, true));
             Equal(true, session.NextMapAsync(server.Id).GetAwaiter().GetResult());
             Equal(TimeSpan.FromMilliseconds(550), clock.GetElapsedTime(0));
+            Equal(true, session.ChangeInvitationAsync(server.Id, null).GetAwaiter().GetResult());
+            var firstGroup = Sync(session.SnapshotAsync())[server.Id].Invitation;
+            Equal(true, firstGroup.HasValue);
+            Equal(false, session.ChangeInvitationAsync(server.Id, null).GetAwaiter().GetResult());
+            Equal(false, session.ChangeInvitationAsync(server.Id, Guid.NewGuid()).GetAwaiter().GetResult());
+            Equal(true, session.ChangeInvitationAsync(server.Id, firstGroup).GetAwaiter().GetResult());
+            Equal(null, Sync(session.SnapshotAsync())[server.Id].Invitation);
+            Equal(false, process.Exited.IsCompleted);
+            Equal(true, session.ChangeInvitationAsync(server.Id, null).GetAwaiter().GetResult());
+            session.PollAsync().GetAwaiter().GetResult();
+            var fresh = Sync(session.SnapshotAsync())[server.Id].Invitation;
+            Equal(true, fresh.HasValue && fresh != firstGroup);
+            Equal(false, session.ChangeInvitationAsync(server.Id, firstGroup).GetAwaiter().GetResult());
             process.Complete(2);
             session.PollAsync().GetAwaiter().GetResult();
             Equal(HostedPhase.Failed, Sync(session.SnapshotAsync())[server.Id].Phase);
+            Equal(null, Sync(session.SnapshotAsync())[server.Id].Invitation);
+            Equal(false, session.ChangeInvitationAsync(server.Id, fresh).GetAwaiter().GetResult());
             Equal(false, session.NextMapAsync(server.Id).GetAwaiter().GetResult());
             Equal("C:/exports/test-server", Sync(session.ExportAsync(server, "C:/exports", null, null, false, false)));
             Equal(true, hostingFiles.Export!.ContainsKey(HostingConfig.ConfigName));
@@ -614,6 +629,10 @@ internal static partial class Program
         {
             Equal("127.0.0.1", exchange.Endpoint.Host);
             string command = Encoding.Latin1.GetString(exchange.Request.AsSpan()[4..]);
+            if (command.Contains(" inviteOpen ", StringComparison.Ordinal))
+                return Task.FromResult(new UdpReplies([[.. WireParser.Marker, .. "print\nInvitation open\n"u8]]));
+            if (command.Contains(" inviteClose ", StringComparison.Ordinal))
+                return Task.FromResult(new UdpReplies([[.. WireParser.Marker, .. "print\nInvitation closed\n"u8]]));
             if (command != "getstatus")
                 return Task.FromResult(new UdpReplies([]));
             return Task.FromResult(new UdpReplies([[.. WireParser.Marker, .. "statusResponse\n\\mapname\\mp_toujane\\g_gametype\\dm\n"u8]]));

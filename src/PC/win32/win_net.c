@@ -14,6 +14,9 @@
 
 static qboolean usingSocks;
 static qboolean networkingEnabled;
+#if COD2_CLIENT_AUTOBIND
+static qboolean hosting, waitingForSend, automaticPort;
+#endif
 static const dvar_t *net_noudp;
 static const dvar_t *net_noipx;
 static const dvar_t *net_socksEnabled;
@@ -397,6 +400,11 @@ qboolean Sys_GetPacket(netadr_t *net_from, msg_t *net_message)
             continue;
         }
 
+#if COD2_CLIENT_AUTOBIND
+        /* Winsock cannot receive on a socket that has yet to send or bind. */
+        if (net_socket == ip_socket && waitingForSend)
+            continue;
+#endif
         fromlen = 16;
         ret = recvfrom(net_socket, net_message->data, net_message->maxsize, 0, &from, &fromlen);
 
@@ -548,6 +556,9 @@ void Sys_SendPacket(int length, const void *data, netadr_t to)
     }
 
     if (ret != -1) {
+#if COD2_CLIENT_AUTOBIND
+        waitingForSend = 0;
+#endif
 #if defined(COD2_X64)
         return 1;
 #else
@@ -601,6 +612,13 @@ void NET_OpenIP(void)
 
     ip = Dvar_RegisterString("net_ip", "localhost", 0x1020);
     port = Dvar_RegisterInt("net_port", 28960, 0, 65535, 0x1020);
+#if COD2_CLIENT_AUTOBIND
+    /* A chosen interface, port or proxy must still be honoured, especially
+     * an explicitly loopback-only run. Never widen its bind. */
+    automaticPort = !net_socksEnabled->current.enabled && port->current.integer == 28960 &&
+                    ip->current.string && !I_stricmp(ip->current.string, "localhost");
+    waitingForSend = 0;
+#endif
 
     for (i = 0; i < 10; i++) {
         int boundPort;
@@ -610,6 +628,11 @@ void NET_OpenIP(void)
         _true = 1;
         sock_i = 1;
 
+#if COD2_CLIENT_AUTOBIND
+        if (!hosting && automaticPort)
+            Com_Printf("Opening an outbound UDP socket\n");
+        else
+#endif
         if (!s) {
             Com_Printf("Opening IP socket: localhost:%i\n", boundPort);
         } else {
@@ -672,6 +695,13 @@ void NET_OpenIP(void)
         }
 #endif
 
+#if COD2_CLIENT_AUTOBIND
+        if (!hosting && automaticPort) {
+            ip_socket = newsocket;
+            waitingForSend = 1;
+            goto do_local_address;
+        }
+#endif
         {
             struct sockaddr_in address;
 
@@ -1203,6 +1233,23 @@ check_start:
 #endif
     }
 }
+
+#if COD2_CLIENT_AUTOBIND
+/* Switch once per listen-server lifetime, never during a map rotation.
+ * A dedicated server opens its ordinary socket at startup. */
+void NET_SetHosting(qboolean active)
+{
+    if (hosting == active)
+        return;
+    hosting = active;
+    if (!networkingEnabled || !automaticPort)
+        return;
+    NET_Config(0);
+    if (!active)
+        Dvar_SetInt(Dvar_RegisterInt("net_port", 28960, 0, 65535, 0x1020), 28960);
+    NET_Config(1);
+}
+#endif
 
 void NET_Init(void)
 {

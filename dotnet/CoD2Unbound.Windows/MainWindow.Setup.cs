@@ -90,7 +90,8 @@ public sealed partial class MainWindow
             bool saveReport = false;
             var help = new HyperlinkButton { Content = ProblemReportWords.Action, Padding = new Thickness(0) };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(help, "GameStartSaveReport");
-            var question = Caption("Need help with this?");
+            var kind = problem.Kind is LaunchRecoveryKind.Folder or LaunchRecoveryKind.Files ? UsageProblem.GameData : UsageProblem.GameStart;
+            var question = Caption($"Need help with this? ({UsageEvent.ProblemCode(kind)})");
             question.VerticalAlignment = VerticalAlignment.Center;
             content.Children.Add(Buttons(question, help));
             var dialog = new ContentDialog

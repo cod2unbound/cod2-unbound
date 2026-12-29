@@ -58,6 +58,8 @@ public sealed partial record GameSettings
     public bool HideWhilePlaying { get; init; } = true;
     public LauncherAppearance Appearance { get; init; } = LauncherAppearance.System;
     public bool RefreshServersOnOpen { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Microphone { get; init; }
     public bool CheckUpdatesAutomatically { get; init; } = true;
     public ImmutableHashSet<string> DismissedWarnings { get; init; } = [];
     public bool IntroFilmsPlayed { get; init; }

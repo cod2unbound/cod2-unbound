@@ -192,6 +192,18 @@ import Network
         let saved030 = Data(#"[{"adminPassword":"abcdefgh23456789","engine":"cod2x","friendlyFire":false,"gameType":"tdm","id":"one","joinPassword":"","maps":["mp_toujane"],"matchMode":"sd:comp","name":"Old Server","players":12,"port":28960,"reach":"network","rules":"public"},{"adminPassword":"x","engine":"original","friendlyFire":true,"gameType":"dm","id":"two","joinPassword":"pw","maps":["mp_carentan"],"matchMode":"sd:comp","name":"Second","players":8,"port":28961,"reach":"listed","rules":"zpam"}]"#.utf8)
         let old = try JSONDecoder().decode([HostedServer].self, from: saved030)
         require(old.count == 2 && old[0].name == "Old Server" && old[1].reach == .listed && old[1].rules == .zpam, "a list saved by 0.3.0 loads whole")
+        require(!old[0].voiceChat, "existing servers keep voice off")
+        var voice = HostedServer.new(engine: .original)
+        require(HostingConfig.serverConfig(voice).contains("set sv_voice \"0\""), "voice is opt-in")
+        voice.voiceChat = true
+        let savedVoice = try JSONDecoder().decode(HostedServer.self, from: JSONEncoder().encode(voice))
+        require(savedVoice.voiceChat && HostingConfig.serverConfig(savedVoice).contains("set sv_voice \"1\""), "voice survives a restart")
+        voice.rules = .zpam
+        let templateVoice = "set sv_voice 0\nseta SV_VOICE 0\nmap mp_toujane\n"
+        let enabled = HostingConfig.serverConfig(voice, zpamTemplate: templateVoice)
+        require(enabled.hasPrefix("set sv_voice \"1\"") && !enabled.contains("SV_VOICE"), "the template cannot undo the host choice")
+        voice.engine = .cod2x
+        require(HostingConfig.serverConfig(voice, zpamTemplate: templateVoice).hasPrefix("set sv_voice \"0\""), "switching to CoD2x keeps voice off")
         var object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(old[0])) as! [String: Any]
         object["releasedCoD2x"] = true
         let extra = try JSONDecoder().decode(HostedServer.self, from: JSONSerialization.data(withJSONObject: object))
@@ -852,6 +864,7 @@ import Network
             #!/usr/bin/python3
             import os, socket, sys, time
             port, parent, last = int(sys.argv[sys.argv.index("net_port") + 1]), os.getppid(), 0
+            group = None
             names = {n: b"Player number %d of twenty" % n for n in range(20)}
             names[7], names[9] = b" all", b"Andr\\xe9"
             mark, server = b"\\xff" * 4, socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -873,6 +886,12 @@ import Network
                     for number, name in names.items():
                         text += b"%3d %5d %4d %6d %s^7%s%7d %-22s%5d %5d\\n" % (number, 0, 40, 0, name, b" " * (16 - len(name)), 50, b"127.0.0.1:28970", 1, 25000)
                     text += b"\\n"
+                elif b" inviteOpen " in command:
+                    requested = command.split()[-1]
+                    if not group or group == requested:
+                        group, text = requested, b"Invitation open\\n"
+                elif b" inviteClose " in command and command.split()[-1] == group:
+                    group, text = None, b"Invitation closed\\n"
                 elif b" tempBanClient " in command: names.pop(int(command.split()[-1]))
                 for start in range(0, max(1, len(text)), 1294): server.sendto(mark + b"print\\n" + text[start:start + 1294], peer)
 
@@ -918,8 +937,18 @@ import Network
             require(model.localAddress(edited).hasSuffix(":\(saved.port)"), "its address is the one it runs on: \(model.localAddress(edited))")
             model.kick(model.statuses[saved.id]!.players[0], from: edited)
             try await wait("a kick after the edit") { model.statuses[saved.id]?.players.count == 17 }
+            model.changeInvitation(edited)
+            model.changeInvitation(edited)
+            try await wait("the server to confirm the invitation") { model.invitations[saved.id] != nil }
+            let previous = model.invitations[saved.id]
+            model.changeInvitation(edited)
+            try await wait("the invitation to end") { model.invitations[saved.id] == nil }
+            require(model.isRunning(saved.id), "closing the invitation stopped the host")
+            model.changeInvitation(edited)
+            try await wait("a different invitation") { model.invitations[saved.id] != nil && model.invitations[saved.id] != previous }
             model.stopAllAndWait()
             try await wait("the server to end") { !model.isRunning(saved.id) }
+            require(model.invitations[saved.id] == nil, "invitation survived the server process")
             require(model.asStarted(edited) == edited, "the next start takes the edit")
         }
 
@@ -935,6 +964,7 @@ import Network
                 model.newServer(engine: engine)
                 model.draft?.port = engine == .cod2x ? 28991 : 28992
                 model.draft?.name = "Hosting test"
+                model.draft?.voiceChat = true
                 model.start(model.saveDraft()!)
                 return model
             }
@@ -959,6 +989,27 @@ import Network
             if case .running = phase {} else { require(false, "\(engine): running, not \(phase)") }
             let hostname = HostingNetwork.exchange(port: server.port, command: "getinfo x") ?? ""
             require(hostname.contains("Hosting test"), "\(engine): the name from server.cfg is in use: \(hostname)")
+            let voice = HostingNetwork.exchange(port: port, command: "rcon \(server.adminPassword) sv_voice") ?? ""
+            let expected = engine == .original ? "1" : "0"
+            require(voice.contains("\"sv_voice\" is: \"\(expected)^7\""), "\(engine) voice setting: \(voice)")
+            try await Task.sleep(for: .milliseconds(700))
+            @MainActor func change() async throws -> String? {
+                model.changeInvitation(server)
+                for _ in 0..<70 where model.changingInvitation.contains(server.id) {
+                    try await Task.sleep(for: .milliseconds(100))
+                }
+                return model.invitations[server.id]
+            }
+            guard let group = try await change() else { require(false, "server did not open invitation"); return }
+            let closed = try await change()
+            require(closed == nil && model.isRunning(server.id), "invitation did not close independently")
+            let reopened = try await change()
+            require(reopened != nil && reopened != group, "new invitation reused the old group")
+            let stale = HostingNetwork.exchange(port: port, command: "invited \"\" \(group)") ?? ""
+            require(stale.contains("invitation has ended"), "expired invitation reached admission")
+            let ended = try await change()
+            require(ended == nil && model.isRunning(server.id), "second invitation did not close")
+            print("PASS: \(engine) sv_voice \(expected), private invitation closed, host running, new group and old link refused")
             await MainActor.run { model.nextMap(server) }
             var rotated = false
             for _ in 0..<40 where !rotated {

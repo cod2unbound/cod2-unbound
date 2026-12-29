@@ -164,7 +164,8 @@ struct ProblemReportSheet: View {
         flushSettings()
         return ProblemReportInput(home: home, dataPath: dataPath, archives: GameArchives.names, details: reportDetails,
                                   renderer: settings.renderer == .metal ? "Metal" : "OpenGL", renderScale: settings.renderer == .metal ? settings.renderScale : 100,
-                                  menusInstalled: CoD2xFiles.status(home: home, dataPath: dataPath).installed, keyStored: keyVerified)
+                                  menusInstalled: CoD2xFiles.status(home: home, dataPath: dataPath).installed, keyStored: keyVerified,
+                                  lastProblem: lastProblem?.reportLine)
     }
     #if COD2_LAUNCHER_SNAPSHOTS
     /// The review harness's states of the sheet (SheetReport boards), over Home.

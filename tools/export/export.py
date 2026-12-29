@@ -128,6 +128,17 @@ def without_comments(text):
     return re.sub(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', blank, text, flags=re.S)
 
 
+# Test harnesses may name edition options in either profile. Renderer names
+# and edition references left in plain engine comments still need review.
+RENDERER = re.compile(r"\bMetal\b|(?i:MetalFX|D3D9Metal|MTLD3D)")
+
+
+def review_line(path, line, engine):
+    if path.startswith(("src/", "tests/")) and RENDERER.search(line):
+        return True
+    return path.startswith("src/") and any(pattern.search(line) for pattern in engine)
+
+
 def filter_records(text, kept):
     try:
         records = json.loads(text)
@@ -166,7 +177,7 @@ def main():
     kept_names = {os.path.basename(f) for f in files}
     left_out = {os.path.basename(f) for f in tracked} - kept_names
 
-    results, dropped, problems = {}, [], []
+    results, dropped, problems, warnings = {}, [], [], []
     for path in files:
         if any(p.search(path) for p in names):
             problems.append(f"{path}: forbidden name in exported path")
@@ -207,6 +218,9 @@ def main():
                     code = without_comments(text).splitlines() if path.endswith(C_FAMILY) else text.splitlines()
                 if number <= len(code) and any(p.search(code[number - 1]) for p in engine):
                     problems.append(f"{path}:{number}: {line.strip()[:110]}")
+                    continue
+            if review_line(path, line, engine):
+                warnings.append(f"{path}:{number}: {line.strip()[:110]}")
         results[path] = text.encode("latin1")
 
     changed, missing = [], []
@@ -239,6 +253,8 @@ def main():
         for path in changed: print(f"  changed  {path}")
         for path in missing: print(f"  new      {path}")
         for path in gone: print(f"  gone     {path}")
+    for warning in warnings:
+        print(f"  REVIEW NAME  {warning}", file=sys.stderr)
     for problem in problems:
         print(f"  NOT NEUTRAL  {problem}")
     if problems:
