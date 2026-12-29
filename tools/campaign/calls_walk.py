@@ -84,6 +84,11 @@ def report(lines):
     if post:
         result['defensive_node'] = int(post)
     result['triggers'] = list(dict.fromkeys(s.split(' ', 2)[2] for s in lines if s.startswith('walk-trigger ')))
+    clearance = next((s.split()[1:] for s in lines if s.startswith('walk-clearance ')), None)
+    if clearance:
+        result.update(stalled_ticks=int(clearance[0]), linked_to=int(clearance[1]),
+                      ahead=dict(zip(('stand', 'crouch', 'prone', 'raised'),
+                                     (('open', 'world', 'entity')[int(v)] for v in clearance[2:]))))
     if goal:
         result.update(first_tick=int(goal[1]), objective_id=int(goal[2]), objective=goal[3])
     if end:
@@ -111,10 +116,10 @@ def report(lines):
     return result
 
 
-def walk(exe, name, data, climbs, payload, ticks):
+def walk(exe, name, data, climbs, payload, ticks, recover=False):
     command = [exe, str(len(data)), '0', '0', '0', '0', 'walk:maps/'+name]
     try:
-        proc = subprocess.run(command, input=data+f'walk {ticks}\n'.encode()+climbs+sweep.entity_input(data)+payload,
+        proc = subprocess.run(command, input=data+f'walk {ticks} {int(recover)}\n'.encode()+climbs+sweep.entity_input(data)+payload,
                               capture_output=True, timeout=180)
     except subprocess.TimeoutExpired as e:
         return {'reason': 'timeout', 'exit': 124, 'tail': (e.stdout or b'')[-256:].decode('ascii', 'replace')}
@@ -136,6 +141,7 @@ def main():
     parser.add_argument('--data', type=Path, required=True)
     parser.add_argument('--ticks', type=int, default=2400)
     parser.add_argument('--map', action='append')
+    parser.add_argument('--recover', action='store_true', help='Try low passages and low obstacles when stalled.')
     args = parser.parse_args()
     members = sweep.catalogue(sweep.require_archives(args.data/'main'))
     maps = {m[1]: item for path, item in members.items() if (m := sweep.MAP.fullmatch(path))}
@@ -149,7 +155,7 @@ def main():
             row = {'reason': 'presentation'}
         else:
             data = sweep.read_member(maps[name], 192*sweep.MIB)
-            row = walk(args.build/'campaign_map', name, data, climbs, payload, args.ticks)
+            row = walk(args.build/'campaign_map', name, data, climbs, payload, args.ticks, args.recover)
             bad |= bool(row['exit'] or row.get('stop_count') or row['reason'] == 'worker-error')
         print(json.dumps(dict(name=name, **row)), flush=True)
         print(name, row['reason'], row.get('tick', ''), row.get('stops', [])[:1], file=sys.stderr, flush=True)

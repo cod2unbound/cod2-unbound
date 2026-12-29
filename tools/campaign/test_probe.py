@@ -71,6 +71,17 @@ class ScriptTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             calls_walk.climb_track(raw[:14]+b'\0'+raw[15:])
 
+    def test_trajectory_input(self):
+        import calls_walk
+        with tempfile.TemporaryDirectory(dir=BUILD) as folder:
+            archive = Path(folder)/'iw_00.iwd'
+            with zipfile.ZipFile(archive, 'w') as package:
+                package.writestr('weapons/sp/smoke', rb'WEAPONFILE\projectileSpeed\890\fuseTime\2.5'
+                                 rb'\parallelWoodBounce\0.5\perpendicularAsphaltBounce\0.2\projExplosionEffect\puff')
+            result = calls_walk.flight_input(sweep.catalogue([archive])).split()
+        self.assertEqual(result[:5], [b'1',b'smoke',b'890',b'2.5',b'1'])
+        self.assertEqual((len(result), result[5+21], result[-1]), (51, b'0.5', b'0.2'))
+
     def test_walk_result(self):
         import calls_walk
         result = calls_walk.report(['walk-goal 3 2 TASK', 'walk-trigger 5 1',
@@ -81,6 +92,17 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(result['objective'], 'TASK')
         self.assertEqual(result['stop_count'], 1)
         self.assertEqual(calls_walk.report([])['reason'], 'worker-error')
+        late = calls_walk.report(['walk-post 1 4']+['blocked 5 method one']*12+
+                                 ['tick 1025','failed runtime - 0'])
+        self.assertEqual((late['tick'], late['defensive_node']), (1025, 4))
+        self.assertEqual(late['stops'][-1], 'failed runtime - 0')
+        done = calls_walk.report(['walk-goal 3 2 TASK', 'objective-state 4 1 done',
+                                  'objective-state 5 2 done','walk-end 5 approach 60 1 4 5 1 2 3 9 10'])
+        self.assertEqual((done['done_tick'], done['reason']), (5, 'completed'))
+        hit = calls_walk.report(['walk-clearance 95 0 1 1 0 2',
+                                 'walk-end 100 obstructed 20 1 0 120 0 5 7 -1 -1'])
+        self.assertEqual(hit['stalled_ticks'], 95)
+        self.assertEqual(hit['ahead'], dict(stand='world', crouch='world', prone='open', raised='entity'))
 
     def test_binding_labels(self):
         row = self.probe(b"""

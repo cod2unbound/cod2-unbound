@@ -18,7 +18,8 @@ typedef struct {
     int first, node, from, goal;
     unsigned began, stuck, triggers, edges;
     int lastGoal, avoid, post;
-    unsigned planTick, progressTick;
+    unsigned planTick, progressTick, duckUntil;
+    int duck, recover;
     float planned[3], progress[3];
     float distance, closest;
     const char *reason;
@@ -158,6 +159,19 @@ static void Plan(Walker *w, NavAgent a, const float *p, const float *dest)
     }
 }
 
+/* Probe a short section of the route at player height, allowing a
+   normal step. Let Pmove decide whether the requested posture works. */
+static int Ahead(Walker *w, const float *p, float yaw, float low, float high)
+{
+    float angle = yaw*((float)M_PI/180);
+    vec3_t to = {p[0]+32*cosf(angle),p[1]+32*sinf(angle),p[2]};
+    vec3_t mins = {-15,-15,low}, maxs = {15,15,high};
+    trace_t hit = {0};
+    SpId id = SpTrace(w->m->world,&hit,p,to,mins,maxs,0x02810011);
+    if (!hit.startsolid && !hit.allsolid && hit.fraction == 1) return 0;
+    return id.generation ? 2 : 1;
+}
+
 static void Steer(Walker *w, const float *dest)
 {
     SpHost *h = w->m->world->host;
@@ -221,7 +235,20 @@ static void Steer(Walker *w, const float *dest)
     in->forward = vehicle && fabsf(remainderf(angle-vehicle->pose.angles[1],360)) > 40 ? 0 : 127;
     if (w->stuck >= 12 && !vehicle) {
         w->reason = "obstructed";
-        in->right = (h->state.tick/16)%2 ? 90 : -90;
+        in->right = (tick/16)%2 ? 90 : -90;
+        if (w->recover && w->stuck%12 == 0 && !SpResolve(h,h->entities[0].parent) &&
+            Ahead(w,p,angle,18,70)) {
+            if (!Ahead(w,p,angle,18,50) || !Ahead(w,p,angle,18,30)) {
+                w->duck = !Ahead(w,p,angle,18,50) ? 0x200 : 0x100;
+                w->duckUntil = tick+40;
+            } else if (h->state.grounded && !Ahead(w,p,angle,39,109)) {
+                in->buttons |= 0x400;
+            }
+        }
+    }
+    if (tick < w->duckUntil && !(in->buttons & 0x400)) {
+        in->buttons = (in->buttons & ~0x300) | w->duck;
+        in->right = 0;
     }
 }
 
@@ -304,13 +331,15 @@ static int Move(SpHost *h)
 int CallsWalk(const void *map, size_t length, const char *script)
 {
     unsigned ticks;
+    int recover = 0;
     char line[64];
-    if (!fgets(line,sizeof(line),stdin) || sscanf(line,"walk %u",&ticks) != 1 ||
+    if (!fgets(line,sizeof(line),stdin) || sscanf(line,"walk %u %d",&ticks,&recover) < 1 ||
         !ticks || ticks > 72000 || !CallsLoadMantles() || !LoadThrows() || !SpCampaignActors(map,length,NavCollision)) return 2;
     SpSetLineTrace(SpLine);
     SpSetMaskedLine(SpLineMask);
     Walker w = {.m=SpMissionStart(script),.first=-1,.post=-1,.avoid=-1,.lastGoal=-1,.node=-1,.goal=-1,.from=-1,.closest=1e9f};
     if (!w.m) return 2;
+    w.recover = recover;
     w.g = SpCampaignGraph();
     SpHost *h = w.m->world->host;
     w.m->contact = SpContactBrush;
@@ -335,6 +364,12 @@ int CallsWalk(const void *map, size_t length, const char *script)
         if (w.m->world->bodies[0].dead) { w.reason = "dead"; break; }
     }
     const float *p = h->entities[0].pose.origin;
+    if (!w.m->stop) {
+        printf("walk-clearance %u %u %d %d %d %d\n",w.stuck,
+               SpResolve(h,h->entities[0].parent) ? h->entities[0].parent.slot : 0,
+               Ahead(&w,p,w.player.input.yaw,18,70),Ahead(&w,p,w.player.input.yaw,18,50),
+               Ahead(&w,p,w.player.input.yaw,18,30),Ahead(&w,p,w.player.input.yaw,39,109));
+    }
     printf("walk-end %u %s %.1f %u %u %.1f %.1f %.1f %.1f %d %d\n",h->state.tick,
            w.m->stop ? "stopped" : w.reason,w.distance,w.triggers,w.edges,
            w.closest == 1e9f ? -1 : w.closest,p[0],p[1],p[2],w.node,w.goal);
