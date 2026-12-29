@@ -21,7 +21,8 @@ function(campaign_native_client)
   endforeach()
   add_executable(campaign_client EXCLUDE_FROM_ALL ${sources}
     "${dir}/entry.c" "${dir}/client.c" "${dir}/scene.c" "${dir}/host.c"
-    "${dir}/player.c" "${dir}/world.c" "${dir}/collision.c" "${dir}/unarmed.c")
+    "${dir}/player.c" "${dir}/world.c" "${dir}/collision.c" "${dir}/unarmed.c"
+    "${dir}/overlay.c" "${dir}/briefing.c")
   set_property(SOURCE "${dir}/host.c" APPEND PROPERTY COMPILE_OPTIONS -std=gnu11)
   add_dependencies(campaign_client cod2_datagen)
   foreach(prop INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS COMPILE_FEATURES

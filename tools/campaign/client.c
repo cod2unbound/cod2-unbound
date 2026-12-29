@@ -2,6 +2,7 @@
    implementation keeps the error buffer and clock scale private. */
 #include "PC/qcommon/common.c"
 
+extern void SEH_UpdateLanguageInfo(void);
 extern void Sys_InitMainThread(void), Sys_InitStreamThread(void), Dvar_Init(void);
 extern void Swap_Init(void), Cbuf_Init(void), Cmd_Init(void), CL_InitKeyCommands(void);
 extern void Dvar_SetFromStringByName(const char *, const char *);
@@ -59,6 +60,7 @@ int SpClient(const char *data, const char *home, int check)
     Settings(data, home, check);
     CL_InitKeyCommands();
     FS_InitFilesystem();
+    SEH_UpdateLanguageInfo();
     CL_SwitchToLocalClient(0);
     Com_InitHunkMemory();
     FxMem_Init();

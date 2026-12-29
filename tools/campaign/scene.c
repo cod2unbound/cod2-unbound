@@ -1,7 +1,8 @@
 /* One local scene. Only a published frame crosses into presentation. */
 #include "probe.h"
 #include "player.h"
-#include "live.h"
+#include "overlay.h"
+extern int SpBriefing(SpMission *, int, int);
 #include <SDL.h>
 
 extern SDL_Window *sdl_gl_window;
@@ -24,7 +25,8 @@ extern void R_ScreenshotCommand(GfxScreenshotType);
 extern int R_HasPendingScreenshot(void);
 
 typedef struct {
-    int check, steps;
+    int check, steps, list, failed;
+    SpMission *mission;
     GfxBrushModel **brushes;
     unsigned numBrushes;
     float start[3];
@@ -79,6 +81,7 @@ static void DrawScene(const SpFrame *frame, void *ctx)
         if (playback > 0)
             ++view->steps;
     }
+    if (!SpPlaySounds(view->mission)) view->failed = 1;
     SND_Update();
     re.BeginFrame();
     re.ClearScene();
@@ -96,6 +99,7 @@ static void DrawScene(const SpFrame *frame, void *ctx)
     re.RenderScene(&camera);
     re.EndView(0);
     re.DoneRenderingViews();
+    SpOverlayDraw(view->mission, frame, view->list, 0);
     if (view->check && (s->tick == 6 || s->tick == 30))
         R_ScreenshotCommand(R_SCREENSHOT_JPG);
     re.EndFrame();
@@ -190,6 +194,8 @@ int SpScene(int check)
     SpMission *mission = SpMissionStart(script);
     if (!mission || !mission->world->start.generation)
         return 1;
+    view.mission = mission;
+    int briefing = !strncmp(map, "movie_", 6) || !strncmp(map, "slideshow_", 10);
     SpWorld *world = mission->world;
     SpHost *host = world->host;
     host->context = &player;
@@ -203,12 +209,20 @@ int SpScene(int check)
         return 1;
     for (unsigned i = 1; i < view.numBrushes; i++)
         view.brushes[i] = re.RegisterInlineModel(i);
+    SpOverlayInit();
     re.FinishLoadingModels();
     Com_LoadSoundAliases(path, "all_sp", SASYS_CGAME);
     re.EndRegistration();
     Com_UnloadBsp();
     fprintf(stderr, "Campaign ready: %s %dx%d, %u entities, %u triggers\n",
             path, cls.vidConfig.width, cls.vidConfig.height, host->count, world->triggers);
+    if (briefing) {
+        int result = SpBriefing(mission, check, check && getenv("COD2_CAMPAIGN_SKIP"));
+        SpMissionFinish();
+        SND_Shutdown();
+        re.Shutdown(1);
+        return result;
+    }
     if (!check && SDL_SetRelativeMouseMode(SDL_TRUE))
         fprintf(stderr, "Mouse capture failed: %s\n", SDL_GetError());
     Uint8 keys[SDL_NUM_SCANCODES] = {0};
@@ -234,7 +248,8 @@ int SpScene(int check)
         }
         if (!Input(&player, check, keys))
             break;
-        if (!SpAdvance(host, SP_TICK_MS, Move, DrawScene, &view)) {
+        view.list = keys[SDL_SCANCODE_TAB];
+        if (!SpAdvance(host, SP_TICK_MS, Move, DrawScene, &view) || view.failed) {
             ok = 0;
             break;
         }

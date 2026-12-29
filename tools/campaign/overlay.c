@@ -1,0 +1,191 @@
+/* The renderer consumes script values only after the tick is complete.
+   Timing is in simulation ticks, including completion of spoken lines. */
+#include "probe.h"
+#include "overlay.h"
+#include <strings.h>
+
+extern refexport_t re;
+extern struct clientStatic_t cls;
+extern const char *SEH_StringEd_GetString(const char *);
+extern MaterialHandle CL_RegisterMaterial(const char *, int);
+extern snd_alias_t *Com_PickSoundAlias(const char *);
+extern int SND_PlaySoundAlias(const snd_alias_t *, int, const float *, int, snd_alias_system_t);
+extern int ROQ_PlayCinematic(const char *, int, int, int, int, int);
+extern e_status ROQ_RunCinematicFromHandle(int), ROQ_StopCinematicFromHandle(int);
+extern void ROQ_DrawCinematicFromHandle(int);
+extern cin_cache cinTable[];
+
+static FontHandle font;
+static MaterialHandle white;
+static float sx, sy;
+static const float gold[] = {1,.86f,.52f,1}, light[] = {1,1,1,1};
+void SpOverlayInit(void)
+{
+    font = re.RegisterFont("fonts/normalFont", 3);
+    white = CL_RegisterMaterial("white", 7);
+    sx = cls.vidConfig.width / 640.f;
+    sy = cls.vidConfig.height / 480.f;
+}
+
+static const char *Local(const char *text)
+{
+    if (!text || !*text) return "";
+    const char *translated = SEH_StringEd_GetString(text);
+    return translated && *translated ? translated : text;
+}
+
+static void Text(const char *text, float x, float y, float scale, const float *color, int centered)
+{
+    if (!font || !*text)
+        return;
+    float w = re.TextWidth(text, 4096, font)*scale*sy;
+    if (w > 600*sx) {
+        scale *= 600*sx/w;
+        w = 600*sx;
+    }
+    re.DrawText(text, 4096, font, x*sx - (centered ? w*.5f : 0), y*sy, scale*sy, scale*sy, color, 3);
+}
+
+static void Rect(float x, float y, float w, float h, const float *color, MaterialHandle material)
+{
+    if (material)
+        re.DrawStretchPic(x*sx, y*sy, w*sx, h*sy, 0,0,1,1, color, material);
+}
+
+static void DrawElement(const SpHud *e)
+{
+    float rgba[] = {e->color[0], e->color[1], e->color[2], e->alpha};
+    float x=e->x, y=e->y, w=e->width, h=e->height;
+    if (!strcasecmp(e->horizontal,"center")) x += 320;
+    if (!strcasecmp(e->horizontal,"right")) x += 640;
+    if (!strcasecmp(e->vertical,"middle") || !strcasecmp(e->vertical,"center")) y += 240;
+    if (!strcasecmp(e->vertical,"bottom")) y += 480;
+    int center = !strcasecmp(e->alignX, "center");
+    if (*e->text) {
+        Text(Local(e->text), x, y, e->scale*.48f, rgba, center);
+        return;
+    }
+    if (!*e->shader || w <= 0 || h <= 0)
+        return;
+    if (center) x -= w*.5f;
+    if (!strcasecmp(e->alignX,"right")) x -= w;
+    if (!strcasecmp(e->alignY,"middle") || !strcasecmp(e->alignY,"center")) y -= h*.5f;
+    if (!strcasecmp(e->alignY,"bottom")) y -= h;
+    Rect(x,y,w,h,rgba,CL_RegisterMaterial(e->shader,7));
+}
+
+static void Objectives(const SpPresentation *ui, const SpFrame *f, int list)
+{
+    float y = 44;
+    for (int i = 0; i < SP_OBJECTIVES; ++i) {
+        const SpObjective *o = &ui->objectives[i];
+        if (!*o->state || !strcmp(o->state, "invisible") || !strcmp(o->state, "empty"))
+            continue;
+        int current = ui->current == i && strcmp(o->state, "done");
+        if (!current && !list)
+            continue;
+        Text(Local(o->text), 24, y, .63f, current ? gold : light, 0);
+        y += 18;
+        if (!current || !o->positioned) continue;
+        const float *point = o->location;
+        if (o->entity.generation) {
+            point = NULL;
+            for (unsigned j = 0; j < f->count; ++j)
+                if (f->poses[j].id.slot == o->entity.slot && f->poses[j].id.generation == o->entity.generation)
+                    point = f->poses[j].origin;
+            if (!point) continue;
+        }
+        float bearing = atan2f(point[1]-f->state.eye[1],point[0]-f->state.eye[0])-f->state.player.yaw;
+        float radius = 30;
+        for (int j = 0; j < 32; ++j) {
+            float a = j*(float)M_PI/16;
+            Rect(55-radius*sinf(a)*sy/sx, 421-radius*cosf(a), 1, j%8 ? 1 : 3, light, white);
+        }
+        Text("N",55-21*cosf(f->state.player.yaw)*sy/sx,425-21*sinf(f->state.player.yaw),.45f,light,1);
+        Rect(53-radius*sinf(bearing)*sy/sx,418-radius*cosf(bearing),4,6,gold,white);
+    }
+}
+
+void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentation)
+{
+    SpPresentation *ui = &mission->display;
+    const SpHud *ordered[SP_HUD];
+    int count = 0;
+    for (int i = 0; i < SP_HUD; ++i) {
+        const SpHud *e = &ui->hud[i];
+        if (!e->used || e->alpha <= 0) continue;
+        int j = count++;
+        while (j > 0 && ordered[j-1]->sort > e->sort) {
+            ordered[j] = ordered[j-1];
+            --j;
+        }
+        ordered[j] = e;
+    }
+    for (int i = 0; i < count; ++i)
+        DrawElement(ordered[i]);
+    if (ui->hintUntil > f->state.tick)
+        Text(Local(ui->hint), 320, 365, .65f, light, 1);
+    if (presentation) return;
+    Objectives(ui, f, list);
+    const SpInventory *inv = &mission->inventory;
+    if (inv->current && !inv->disabled) {
+        const SpWeapon *w = &inv->items[inv->current];
+        char ammo[64];
+        snprintf(ammo,sizeof(ammo),"%d  /  %d",w->clip,w->reserve);
+        Text(ammo,584,444,.68f,light,1);
+        if (!inv->aiming) {
+            Rect(314,239.5f,4,1,light,white);
+            Rect(322,239.5f,4,1,light,white);
+            Rect(319.5f,232,1,5,light,white);
+            Rect(319.5f,243,1,5,light,white);
+        }
+    }
+}
+
+int SpPlaySounds(SpMission *mission)
+{
+    SpHost *h = mission->world->host;
+    for (int i = 0; i < SP_SOUNDS; ++i) {
+        SpSound *sound = mission->display.sounds+i;
+        if (!sound->source.generation || sound->due)
+            continue;
+        SpEntity *e = SpResolve(h, sound->source);
+        if (!e) {
+            *sound = (SpSound){0};
+            continue;
+        }
+        const snd_alias_t *alias = Com_PickSoundAlias(sound->alias);
+        const float *origin = sound->source.slot ? e->pose.origin : h->state.eye;
+        int ms = alias ? SND_PlaySoundAlias(alias, sound->source.slot, origin, 0, SASYS_CGAME) : 0;
+        fprintf(stderr, "Sound %s tick %u duration %d ms\n", sound->alias, h->state.tick, ms);
+        if (!*sound->notify)
+            *sound = (SpSound){0};
+        else if (ms > 0)
+            sound->due = h->state.tick + (ms+SP_TICK_MS-1)/SP_TICK_MS;
+        else
+            return 0;
+    }
+    return 1;
+}
+
+/* Return 1 during playback, 0 at the requested transition, -1 on failure. */
+int SpFilm(SpPresentation *ui, int skip, int check, int draw)
+{
+    static int handle = -1;
+    static long decoded;
+    if (handle < 0) {
+        handle = ROQ_PlayCinematic(ui->movie, 0,0,640,480,check ? 8 : 0);
+        if (handle < 0) return -1;
+        fprintf(stderr, "Film %s opened\n", ui->movie);
+    }
+    e_status status = skip ? ROQ_StopCinematicFromHandle(handle) : ROQ_RunCinematicFromHandle(handle);
+    if (!skip && status != FMV_EOF && status != FMV_IDLE) {
+        if (cinTable[handle].numQuads > decoded)
+            decoded = cinTable[handle].numQuads;
+        if (draw) ROQ_DrawCinematicFromHandle(handle);
+        return 1;
+    }
+    fprintf(stderr, "Film %s %s decoded %ld\n", ui->movie, skip ? "skipped" : "ended", decoded);
+    handle = -1;
+    return skip || decoded > 0 ? 0 : -1;
+}
