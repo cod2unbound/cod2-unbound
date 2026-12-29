@@ -306,6 +306,11 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
     if (ui->hintUntil > f->state.tick)
         Text(Local(ui->hint), 320, 365, .65f, light, 1);
     if (presentation) return;
+    if (mission->world->bodies[0].dead) {
+        const float red[] = {.35f,0,0,.7f};
+        Rect(0,0,640,480,red,white);
+        return;
+    }
     if (*ui->menu) {
         DrawPrompt(ui);
         return;

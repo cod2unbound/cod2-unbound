@@ -320,7 +320,9 @@ static int JournalStart(Journal *j, const char *map)
     j->home = getenv("COD2_CAMPAIGN_HOME");
     const char *resume = getenv("COD2_CAMPAIGN_RESUME");
     SpSave *s = &j->save;
-    unsigned skill = 1;
+    const char *selected = getenv("COD2_CAMPAIGN_SKILL");
+    if (selected && (strlen(selected) != 1 || *selected < '0' || *selected > '3')) return 0;
+    unsigned skill = selected ? (unsigned)(*selected-'0') : 1;
     if (!j->home || strlen(map) >= sizeof(s->map) ||
         fread(s->content,1,SP_CONTENT_BYTES,stdin) != SP_CONTENT_BYTES) return 0;
     strcpy(s->map,map);
@@ -560,7 +562,7 @@ int SpScene(int check)
     Uint8 keys[SDL_NUM_SCANCODES] = {0};
     Uint32 last = SDL_GetTicks();
     int ok = 1;
-    int logged = 0;
+    int logged = 0, result = 0;
     for (;;) {
         if (mission->stop && !logged) {
             fprintf(stderr, "Mission stopped at tick %u: %s\n", host->state.tick, mission->stop);
@@ -595,6 +597,29 @@ int SpScene(int check)
             ok = 0;
             break;
         }
+        /* Stop before publishing another checkpoint. Replay in a new
+           process, using only the last confirmed, living input prefix. */
+        if (!journal.disabled && (world->bodies[0].dead || SpMissionOutcome() < 0)) {
+            fprintf(stderr,"Campaign restart at tick %u (%s)\n",host->state.tick,
+                    world->bodies[0].dead ? "player died" : "mission failed");
+            result = 20;
+            break;
+        }
+        if (!journal.disabled && (SpMissionOutcome() > 0 || mission->display.transition)) {
+            const char *next = SpMissionOutcome() > 0 ? SpMissionDestination() : mission->display.nextMap;
+            fprintf(stderr,"Campaign transition at tick %u to %s\n",host->state.tick,next);
+            if (!check && *next && strcmp(next,"-")) {
+                FILE *out = fopen("next-stage","wx");
+                if (!out) ok = 0;
+                else {
+                    if (fprintf(out,"%s %d\n",next,mission->display.skill) < 0) ok = 0;
+                    if (fclose(out)) ok = 0;
+                }
+                result = 21;
+            }
+            end = host->state.tick;
+            break;
+        }
         if (!journal.disabled) {
             memcpy(saved.soundTicks,view.soundTicks,sizeof(saved.soundTicks));
             SpResult r = SpRecordInput(&journal.save.inputs,host->state.tick,&saved);
@@ -609,6 +634,7 @@ int SpScene(int check)
         }
     }
     if (check && journal.failed) ok = 0;
+    if (check && result == 20) ok = 0;
     SpDiscard(&journal.save);
     if (check && (host->state.tick < end || R_HasPendingScreenshot())) ok = 0;
     if (check && !view.resumed && !view.fixture && !view.training && (view.distance < 30 || !view.steps ||
@@ -622,5 +648,5 @@ int SpScene(int check)
     SpMissionFinish();
     SND_Shutdown();
     re.Shutdown(1);
-    return ok ? 0 : 1;
+    return ok ? result : 1;
 }
