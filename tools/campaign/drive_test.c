@@ -2,8 +2,25 @@
 #include <string.h>
 #include <stdio.h>
 #define CHECK(x) do { if (!(x)) { fprintf(stderr,"driver failed at line %d\n",__LINE__); return 1; } } while (0)
+static int Floor(void *context, const float *from, const float *to, int stance)
+{
+    return stance != NAV_STAND || to[2] <= from[2] || *(int *)context;
+}
+
 int main(void)
 {
+    int blocked = 0;
+    Nav graph = {.trace=Floor,.context=&blocked};
+    float feet[] = {0,0,0}, mark[] = {1,1,107};
+    CHECK(SpDriveAtNode(&graph,feet,mark,24,NULL));
+    CHECK(!SpDriveAtNode(&graph,mark,feet,24,NULL));
+    CHECK(!SpDriveAtNode(&graph,feet,mark,24,&(NavLink){.ladder=1}));
+    CHECK(!SpDriveAtNode(&graph,feet,mark,24,&(NavLink){.wallHop=1}));
+    blocked = 1;
+    CHECK(!SpDriveAtNode(&graph,feet,mark,24,NULL));
+    blocked = 0;
+    mark[0] = 50;
+    CHECK(!SpDriveAtNode(&graph,feet,mark,24,NULL));
     CHECK(SpDriveRange((float[]){0,1,.001f},2000) > 1600);
     CHECK(SpDriveRange((float[]){0,1,.001f},900) == 900);
     CHECK(SpDriveRange((float[]){10,500,1},900) == 500);

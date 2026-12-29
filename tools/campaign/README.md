@@ -294,6 +294,9 @@ For a known route, give `--route FILE` a private text file. Use up to
 256 lines, with `#` for comments. These are control instructions only.
 
 * `via SLOT KEYS` walks directly to a node in the installed graph.
+  A marker above the player can count as reached within the estimated
+  240-unit approach range if a standing hull has a clear path up to it.
+  Automatic routes keep the usual height check on ladder and vault links.
 * `go X Y Z RADIUS KEYS` approaches a point on foot. Use the player's
   feet, as printed in the Drive lines. Radius is horizontal, from 1 to 256.
 * `look TICKS YAW PITCH KEYS` faces a direction and holds controls for

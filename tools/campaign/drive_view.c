@@ -45,6 +45,7 @@ int SpDriveStart(Nav *g)
                 fprintf(stderr,"Not a path node: %u\n",slot);
                 return 0;
             }
+            leg->node = slot;
             memcpy(leg->point,g->nodes[i].pos,sizeof(vec3_t));
         }
     }
@@ -208,7 +209,8 @@ static void Steer(const float *p, const float *to, unsigned now, SpControls *out
         if (!driver.lastPlan || NavDistance2(driver.planned,to) > 256*256 ||
             (driver.node < 0 && now-driver.lastPlan >= 20) ||
             (driver.node >= 0 && !NavAllowed(g,driver.node,a))) Plan(g,a,p,to,now);
-        while (driver.node >= 0 && Near(p,g->nodes[driver.node].pos,24)) {
+        while (driver.node >= 0 && SpDriveAtNode(g,p,g->nodes[driver.node].pos,24,
+                                               NavEdge(g,driver.from,driver.node))) {
             int next = driver.node == driver.goal ? -1 : NavNext(g,driver.node,driver.goal,a,NULL);
             driver.from = driver.node;
             driver.node = next;
@@ -242,7 +244,9 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
             if (!--leg->ticks) ++driver.current;
             return;
         }
-        if (!Near(p,leg->point,leg->radius)) {
+        int reached = leg->node ? SpDriveAtNode(driver.graph,p,leg->point,leg->radius,NULL)
+                                : Near(p,leg->point,leg->radius);
+        if (!reached) {
             strcpy(out->keys,"w");
             if (strcmp(leg->keys,".")) strcat(out->keys,leg->keys);
             out->yaw = Bearing(p,leg->point);

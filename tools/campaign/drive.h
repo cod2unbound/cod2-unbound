@@ -6,7 +6,7 @@
 #include "nav.h"
 typedef struct {
     float point[3], radius;
-    unsigned ticks;
+    unsigned ticks, node;
     char keys[12];
 } SpLeg;
 typedef struct {
@@ -28,6 +28,7 @@ typedef struct {
 
 typedef struct { unsigned began, attempts; } SpDetour;
 void SpDriveTank(SpDetour *, unsigned, unsigned, float, SpControls *);
+int SpDriveAtNode(const Nav *, const float *, const float *, float, const NavLink *);
 int SpDriveArmor(const char *);
 float SpDriveRange(const float *, float);
 int SpInFrame(const float *, const float *, const float *, float, float);
