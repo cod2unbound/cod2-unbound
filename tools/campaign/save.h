@@ -13,6 +13,10 @@ typedef struct {
     char map[SP_MAP_BYTES];
     unsigned char content[SP_CONTENT_BYTES];
     SpBuffer progress, inputs, state;
+    /* One unconfirmed script request, never part of the on-disk envelope. */
+    SpBuffer staged;
+    unsigned stagedId, stagedSkill;
+    size_t stagedInputs;
 } SpSave;
 typedef enum {
     SP_OK, SP_MISSING, SP_DAMAGED, SP_VERSION, SP_MAP, SP_CONTENT, SP_IO, SP_DIVERGED, SP_CHOICE

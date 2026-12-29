@@ -330,10 +330,20 @@ static void Publish(Journal *j, SpMission *m, SpPlayer *player)
 {
     j->committed = 0;
     if (!j->requested) return;
+    if (m->deferred == 1) {
+        SpResult r = SpStageCheckpoint(&j->save,m,player);
+        if (r != SP_OK) j->failed = 1;
+        else j->committed = 2;
+        fprintf(stderr,"Checkpoint tick %u %s\n",m->checkpointTick,
+                r == SP_OK ? "staged" : SpMessage(r));
+        return;
+    }
+    unsigned tick = j->save.stagedId == m->checkpointId && j->save.staged.size ?
+                    SpWord(j->save.staged.data) : m->checkpointTick;
     SpResult r = SpFinishCheckpoint(j->home,&j->save,m,player,NULL);
     j->committed = r == SP_OK;
     if (!j->committed) j->failed = 1;
-    fprintf(stderr,"Checkpoint tick %u %s\n",m->world->host->state.tick,
+    fprintf(stderr,"Checkpoint tick %u %s\n",tick,
             r == SP_OK ? "saved" : SpMessage(r));
 }
 
@@ -348,7 +358,8 @@ static int Restore(Journal *j, View *view, SpPlayer *player)
         if (SpReadInput(&j->save.inputs,i,&saved) != SP_OK ||
             (saved.committed && !j->requested) || saved.selected > m->inventory.count ||
             (saved.selected && !m->inventory.items[saved.selected].owned)) return 0;
-        if (saved.committed) SpCheckpointCommitted();
+        if (saved.committed == 2 && !SpCheckpointStaged()) return 0;
+        if (saved.committed == 1) SpCheckpointCommitted();
         if (saved.reply) {
             int offset = !strcmp(ui->menu,"moscow_difficulty") ? 2 : 0;
             if (!*ui->menu || !SpMenuInput(ui,saved.reply-1+offset) || !*ui->reply) return 0;

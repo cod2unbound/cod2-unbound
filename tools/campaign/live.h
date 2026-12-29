@@ -22,7 +22,8 @@ typedef struct {
     int (*throwTo)(int, const float *, const float *, float);
     const char *(*note)(const char *animation, unsigned index, float *fraction);
     const char *checkpoint;
-    unsigned checkpointTick;
+    unsigned checkpointTick, checkpointId;
+    int deferred; /* 1 captures a candidate, 2 publishes that same candidate. */
     SpCastMember **actors;
     SpInventory inventory;
     SpPresentation display;

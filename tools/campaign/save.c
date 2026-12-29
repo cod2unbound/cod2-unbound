@@ -65,6 +65,7 @@ void SpDiscard(SpSave *save)
     SpClear(&save->progress);
     SpClear(&save->inputs);
     SpClear(&save->state);
+    SpClear(&save->staged);
     *save = (SpSave){0};
 }
 
@@ -89,7 +90,7 @@ const char *SpMessage(SpResult r)
 #define TEMP "pending.sp"
 #define BACKUP "backup.sp"
 enum {
-    VERSION = 7, MAP = 12, CONTENT = MAP + SP_MAP_BYTES,
+    VERSION = 8, MAP = 12, CONTENT = MAP + SP_MAP_BYTES,
     LENGTHS = CONTENT + SP_CONTENT_BYTES, HEADER = LENGTHS + 12
 };
 static const unsigned char magic[8] = {'S','P','L','O','C','A','L',0};

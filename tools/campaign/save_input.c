@@ -16,7 +16,7 @@ static int Valid(const SpLocalInput *record)
            isfinite(in->pitch) && fabsf(in->pitch) <= 360 &&
            isfinite(in->yaw) && fabsf(in->yaw) <= 1000000 &&
            (unsigned)record->selected < SP_WEAPONS && (unsigned)record->reply <= 4 &&
-           (unsigned)record->committed <= 1;
+           (unsigned)record->committed <= 2;
 }
 
 SpResult SpRecordInput(SpBuffer *journal, unsigned tick, const SpLocalInput *record)

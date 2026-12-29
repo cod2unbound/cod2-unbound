@@ -7,11 +7,12 @@
    Reply is zero, a yes/no button (1/2), or a difficulty button (1..4). */
 typedef struct {
     SpInput input;
-    int selected, reply, committed;
+    int selected, reply, committed; /* 0 none, 1 published or restored, 2 staged */
 } SpLocalInput;
 SpResult SpRecordInput(SpBuffer *, unsigned tick, const SpLocalInput *);
 SpResult SpReadInput(const SpBuffer *, unsigned tick, SpLocalInput *);
 SpResult SpCheckInputs(const SpSave *);
+SpResult SpStageCheckpoint(SpSave *, const SpMission *, const SpPlayer *);
 SpResult SpFinishCheckpoint(const char *home, SpSave *, const SpMission *, const SpPlayer *, unsigned *waits);
 SpResult SpVerifyCheckpoint(const SpSave *, const SpMission *, const SpPlayer *);
 #endif

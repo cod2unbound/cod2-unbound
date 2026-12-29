@@ -41,6 +41,7 @@ typedef struct {
 } Mission;
 const SpField spMissionFields[] = {
     SP_FIELD(Mission, live.checkpoint, "string"), SP_FIELD(Mission, live.checkpointTick, "u32"),
+    SP_FIELD(Mission, live.checkpointId, "u32"), SP_FIELD(Mission, live.deferred, "i32"),
     SP_FIELD(Mission, settings, "key,value,saved[]"), SP_FIELD(Mission, assets, "kind,name[]"),
     SP_FIELD(Mission, effects, "resource,tick,owner,tag,origin,forward,up[]"),
     SP_FIELD(Mission, ambient, "string"), SP_FIELD(Mission, difficulty, "string"),
@@ -914,7 +915,6 @@ static void Split(void)
     free(text);
 }
 static void LengthSquared(void) { vec3_t v; Scr_GetVector(0,v); Scr_AddFloat(Dot(v,v)); }
-static void FreshStart(void) { Scr_AddBool(0); }
 static void WorldNorth(void)
 {
     const char *yaw = host.count > 1 ? Read(1,"northyaw") : NULL;
@@ -1469,12 +1469,36 @@ static void Touching(scr_entref_t ref)
 
 /* The host can consume a request. Queueing it alone is never proof a
    durable save was written. */
-static void Saved(void) { Scr_AddBool(CheckpointSucceeded()); }
+static void Saved(void) { Scr_AddBool(CheckpointSucceeded() || CheckpointPrepared()); }
 static void Checkpoint(void)
 {
+    ++mission.live.checkpointId;
+    mission.live.deferred = 0;
     mission.live.checkpoint = Copy(Scr_GetString(0));
     mission.live.checkpointTick = host.state.tick;
     printf("checkpoint requested %u %s\n",host.state.tick,mission.live.checkpoint);
+}
+
+static void PrepareSave(void)
+{
+    Checkpoint();
+    mission.live.deferred = 1;
+    Scr_AddInt(mission.live.checkpointId);
+}
+static void CommitSave(void)
+{
+    SpMission *m = &mission.live;
+    if (m->deferred != 1 || Scr_GetInt(0) != (int)m->checkpointId || !CheckpointPrepared())
+        return;
+    /* A fresh request token distinguishes publication from the original capture. */
+    m->checkpoint = Copy(m->checkpoint);
+    m->checkpointTick = host.state.tick;
+    m->deferred = 2;
+}
+static void RecentlyLoaded(void)
+{
+    /* A staged request can only be acknowledged here by a verified reload. */
+    Scr_AddBool(mission.live.deferred == 1 && CheckpointSucceeded());
 }
 
 static void FakeAI(scr_entref_t ref)
@@ -1590,7 +1614,6 @@ BuiltinFunction MissionFunction(const char *name)
         {"isstring", StringType},
         {"strtok", Split},
         {"lengthsquared", LengthSquared},
-        {"issaverecentlyloaded", FreshStart},
         {"getnorthyaw", WorldNorth},
         {"getdebugcvar", GetCvar},
         {"getdebugcvarint", GetCvarInt},
@@ -1605,6 +1628,8 @@ BuiltinFunction MissionFunction(const char *name)
         {"weaponfightdist", WeaponFight},
         {"weaponmaxdist", WeaponMax},
         {"savegame", Checkpoint}, {"issavesuccessful", Saved},
+        {"savegamenocommit", PrepareSave}, {"commitsave", CommitSave},
+        {"issaverecentlyloaded", RecentlyLoaded},
         {"getstartorigin", StartOrigin},
         {"getstartangles", StartAngles},
         {"isplayer", IsPlayer},

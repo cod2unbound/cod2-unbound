@@ -111,8 +111,8 @@ static SpResult Restore(Session *s, SpSave *save, int *pending)
             command.selected || (command.committed && !*pending) || !Answer(s, command.reply))
             return SP_DAMAGED;
         /* Replay successful script saves without republishing old files. */
-        if (command.committed)
-            SpCheckpointCommitted();
+        if (command.committed == 2 && !SpCheckpointStaged()) return SP_DIVERGED;
+        if (command.committed == 1) SpCheckpointCommitted();
         s->player.input = command.input;
         if (!Advance(s))
             return SP_DIVERGED;
@@ -140,6 +140,10 @@ static SpResult Run(Session *s, const char *home, SpSave *save, const char *rout
             return r;
         committed = openingRequest;
         printf("restored %u\n", host->state.tick);
+    } else if (publish && !checkpoint && openingRequest && s->mission->deferred == 1) {
+        SpResult r = SpStageCheckpoint(save,s->mission,&s->player);
+        if (r != SP_OK) return r;
+        committed = 2;
     } else if (publish && (checkpoint == UINT32_MAX || (!checkpoint && openingRequest))) {
         unsigned waits;
         SpResult r = SpFinishCheckpoint(home, save, s->mission, &s->player, &waits);
@@ -182,6 +186,12 @@ static SpResult Run(Session *s, const char *home, SpSave *save, const char *rout
         int writing = publish && !outcome && !transition &&
                       (host->state.tick == checkpoint || (!checkpoint && requested));
         unsigned waits;
+        if (writing && !checkpoint && s->mission->deferred == 1) {
+            r = SpStageCheckpoint(save,s->mission,&s->player);
+            if (r != SP_OK) return r;
+            committed = 2;
+            writing = 0;
+        }
         if (writing) {
             r = SpFinishCheckpoint(home, save, s->mission, &s->player, &waits);
             if (r != SP_OK)

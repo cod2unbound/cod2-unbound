@@ -17,5 +17,6 @@ SP_API int SpMissionOutcome(void);
 SP_API const char *SpMissionDestination(void);
 SP_API unsigned SpCaptureVM(SpBuffer *, SpCaptureBrushes);
 SP_API int SpCheckpointRequested(void);
+SP_API int SpCheckpointStaged(void);
 SP_API void SpCheckpointCommitted(void);
 #endif
