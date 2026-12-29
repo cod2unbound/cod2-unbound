@@ -17,13 +17,28 @@ static UINT WINAPI TestGetRawInputData(HRAWINPUT input, UINT command, LPVOID dat
     return sizeof(nextRecord);
 }
 
+static HWND gameWindow, registeredWindow;
+static int registrations;
+
+static BOOL WINAPI TestRegisterRawInputDevices(const RAWINPUTDEVICE *devices, UINT count, UINT size)
+{
+    assert(count == 1 && size == sizeof(*devices));
+    assert(devices->usUsagePage == 1 && devices->usUsage == 2);
+    assert(devices->dwFlags == 0);
+    registeredWindow = devices->hwndTarget;
+    ++registrations;
+    return TRUE;
+}
+
+#define RegisterRawInputDevices TestRegisterRawInputDevices
 #define GetRawInputData TestGetRawInputData
 #include "../../src/win32/win_rawmouse.c"
 #undef GetRawInputData
+#undef RegisterRawInputDevices
 
 void *Win_GameWindow(void)
 {
-    return NULL;
+    return gameWindow;
 }
 
 static void Feed(DWORD type, USHORT flags, LONG x, LONG y)
@@ -67,6 +82,28 @@ int main(void)
     MacRawMouse_SetActive(1);
     Feed(RIM_TYPEMOUSE, MOUSE_MOVE_RELATIVE, 12, -9);
     ExpectMotion(12, -9, 4);
+
+    /* The main-window hook must forget motion queued before focus was
+       lost, ignore background movement and resume on the first new report. */
+    mode = 2;
+    gameWindow = (HWND)(UINT_PTR)1;
+    MacRawMouse_SetActive(1);
+    assert(registrations == 1 && registeredWindow == gameWindow);
+    Win_RawMouseHook(NULL, gameWindow, WM_INPUT, 0, (Sint64)(UINT_PTR)&nextRecord);
+    MacRawMouse_SetActive(0);
+    Win_RawMouseHook(NULL, gameWindow, WM_INPUT, 0, (Sint64)(UINT_PTR)&nextRecord);
+    ExpectMotion(0, 0, 6);
+    MacRawMouse_SetActive(1);
+    assert(registrations == 1);
+    Win_RawMouseHook(NULL, gameWindow, WM_INPUT, 0, (Sint64)(UINT_PTR)&nextRecord);
+    ExpectMotion(12, -9, 7);
+
+    MacRawMouse_SetActive(0);
+    gameWindow = (HWND)(UINT_PTR)2;
+    MacRawMouse_SetActive(1);
+    assert(registrations == 2 && registeredWindow == gameWindow);
+    Win_RawMouseHook(NULL, gameWindow, WM_INPUT, 0, (Sint64)(UINT_PTR)&nextRecord);
+    ExpectMotion(12, -9, 8);
 
     DeleteCriticalSection(&mouseLock);
     puts("PASS raw mouse records");
