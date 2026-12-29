@@ -7,9 +7,9 @@ extern int CM_BoxTrace(trace_t *, const float *, const float *, const float *, c
 extern int CM_TransformedBoxTrace(trace_t *, const float *, const float *, const float *,
                                   const float *, clipHandle_t, int, const float *, const float *);
 
-int SpContactBrush(const SpBody *b, const SpPose *pose, const float *point)
+static int Contact(const SpBody *b, const SpPose *pose, const float *point,
+                   const float *mins, const float *maxs)
 {
-    static const float mins[3] = {-15,-15,0}, maxs[3] = {15,15,72};
     trace_t hit = {0};
     if (!b->brush || b->brush >= (unsigned)cm.numSubModels)
         return 0;
@@ -17,6 +17,16 @@ int SpContactBrush(const SpBody *b, const SpPose *pose, const float *point)
     CM_TransformedBoxTrace(&hit, point, point, mins, maxs, b->brush, -1,
                            pose->origin, pose->angles);
     return hit.startsolid || hit.allsolid;
+}
+
+int SpContactBrush(const SpBody *b, const SpPose *pose, const float *point)
+{
+    return Contact(b,pose,point,(vec3_t){-15,-15,0},(vec3_t){15,15,72});
+}
+
+int SpContactProjectile(const SpBody *b, const SpPose *pose, const float *point)
+{
+    return Contact(b,pose,point,(vec3_t){-1,-1,-1},(vec3_t){1,1,1});
 }
 
 extern void AnglesToAxis(const float *, vec3_t *);

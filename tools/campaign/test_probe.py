@@ -218,6 +218,7 @@ class ScriptTests(unittest.TestCase):
                 b'classname\0script_brushmodel\0targetname\0lift\0model\0*2\0\0'
                 b'classname\0trigger_once\0targetname\0sensor\0model\0*1\0origin\00020 0 0\0\0')
         setup = f'entities {len(blob)}\n'.encode() + blob
+        setup += b'weapon dummy 2 4 4 4\ngun dummy xmodel/prop_test\n'
         payload = sweep.script_input({'maps/demo.gsc': b"""
             main() {
                 e = getent("lift", "targetname");
@@ -233,8 +234,11 @@ class ScriptTests(unittest.TestCase):
                 e notsolid();
                 button waittill("trigger");
                 if (gettime() != 200) held();
-                e waittill("damage", amount, attacker);
-                if (amount != 5 || attacker != level.player) wrong_attacker();
+                e waittill("damage", amount, attacker, dir, point, kind);
+                if (amount != 5 || attacker != level.player || kind != "MOD_MELEE") wrong_attacker();
+                g = getent("grenade", "classname");
+                if (!isdefined(g) || g.model != "xmodel/prop_test" || g.origin != (20,0,0)) wrong_projectile();
+                if (!g istouching(getent("sensor", "targetname"))) wrong_contact();
                 e disableaimassist();
                 e setcandamage(false);
                 if (gettime() != 250) late_damage();
@@ -242,6 +246,7 @@ class ScriptTests(unittest.TestCase):
                 setblur(5, .1);
                 level.player waittill("menuresponse", menu, reply);
                 if (menu != "invert_axis1" || reply != "try_invert") bad_response();
+                if (isdefined(g) || isdefined(getent("grenade","classname"))) stale_grenade();
                 if (gettime() != 300) early();
                 reached();
             }"""})

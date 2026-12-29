@@ -1127,7 +1127,10 @@ static void Touching(scr_entref_t ref)
     SpBody *body = SpBodyFor(&levelWorld,b->pose.id);
     const float *p = a->pose.origin, *o = b->pose.origin;
     if (body->brush) {
-        if (mission.live.contact) Scr_AddBool(mission.live.contact(body,&b->pose,p));
+        const char *cls = Read(a->pose.id.slot,"classname");
+        if (mission.live.projectileContact && cls && !strcmp(cls,"grenade"))
+            Scr_AddBool(mission.live.projectileContact(body,&b->pose,p));
+        else if (mission.live.contact) Scr_AddBool(mission.live.contact(body,&b->pose,p));
         else Scr_AddBool(!a->pose.id.slot && body->inside);
     } else {
         float radius = body->radius > 0 ? body->radius : 30;
@@ -1419,9 +1422,39 @@ static void Land(SpPose *pose, const float *offset)
     pose->angles[1] += offset[3];
 }
 
+/* Expose the actual flying prop to getentarray and istouching. The
+   renderer owns its model, and the script VM owns its entity lifetime. */
+static void SyncProjectiles(void)
+{
+    if (!mission.live.projectiles) return;
+    for (unsigned i = 0; i < SP_PROJECTILES; ++i) {
+        SpProjectile *g = mission.live.projectiles+i;
+        SpEntity *e = SpResolve(&host,g->id);
+        if (!g->index) {
+            if (e) Delete((scr_entref_t){.entnum = g->id.slot});
+            g->id = (SpId){0};
+            continue;
+        }
+        if (!e && g->id.generation) {
+            *g = (SpProjectile){0};
+            continue;
+        }
+        if (!e) {
+            e = Create();
+            g->id = e->pose.id;
+            records[g->id.slot] = (Record){0};
+            Write(g->id.slot,"classname","grenade");
+            Write(g->id.slot,"model",gunModels[g->index] ? gunModels[g->index] : "");
+            SpBodyFor(&levelWorld,g->id);
+        }
+        memcpy(e->pose.origin,g->origin,sizeof(g->origin));
+    }
+}
+
 int MissionTick(SpHost *h)
 {
     Scr_IncTime();
+    SyncProjectiles();
     MissionFades();
     SpPresentation *ui = &mission.live.display;
     if (*ui->menu && *ui->reply) {
@@ -1504,6 +1537,10 @@ int MissionTick(SpHost *h)
             count = 1;
         } else if (event->amount > 0) {
             if (SpResolve(h,event->attacker)) {
+                Scr_AddString(event->melee ? "MOD_MELEE" : "MOD_RIFLE_BULLET");
+                Scr_AddVector(event->point);
+                Scr_AddVector(event->direction);
+                count += 3;
                 Scr_AddEntityNum(event->attacker.slot,0);
                 ++count;
             }
