@@ -1191,7 +1191,7 @@ and their reviewed commit.
     {
       "label": "Browser whole view at odd display sizes",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/gfx_d3d/r_scene.c",
@@ -1204,7 +1204,7 @@ and their reviewed commit.
     {
       "label": "Browser icons at odd display sizes and the menu over a recording",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/gfx_d3d/rb_state.c",
@@ -1220,7 +1220,7 @@ and their reviewed commit.
     {
       "label": "Browser stream playback and Web Audio",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/win32/snd_driver.c",
@@ -1257,7 +1257,7 @@ and their reviewed commit.
     {
       "label": "Browser legacy effect channel scale",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/EffectsCore/FxTemplate.c",
@@ -1271,7 +1271,7 @@ and their reviewed commit.
     {
       "label": "Browser player profile storage",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/web/dvar_register.h",
         "src/Mac/Main/mac_common.c",
@@ -1287,7 +1287,7 @@ and their reviewed commit.
     {
       "label": "Browser executable and library random seed initialization",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/PC/universal/com_math.c",
         "src/PC/client_mp/cl_main_mp.c",
@@ -1391,7 +1391,7 @@ and their reviewed commit.
     {
       "label": "Browser game links and startup arguments",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1413,7 +1413,7 @@ and their reviewed commit.
     {
       "label": "Browser retail menu controls",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1431,7 +1431,7 @@ and their reviewed commit.
     {
       "label": "Browser menu field declarations",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/common_types.h",
         "src/PC/ui_mp/ui_shared_mp.c",
@@ -1444,7 +1444,7 @@ and their reviewed commit.
     {
       "label": "Browser voice settings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/PC/snd.c",
         "src/web/dvar_register.h",
@@ -1460,7 +1460,7 @@ and their reviewed commit.
     {
       "label": "Browser speech codec",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/com_random.h",
@@ -1489,7 +1489,7 @@ and their reviewed commit.
     {
       "label": "Browser voice capture and relay",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/win32/win_voice.c",
@@ -1511,7 +1511,7 @@ and their reviewed commit.
     {
       "label": "Browser scripted HUD drawing",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/universal/win_sort.h",
@@ -1527,7 +1527,7 @@ and their reviewed commit.
     {
       "label": "Browser host scripted HUD fields",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/script/scr_vm.c",
@@ -1540,7 +1540,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer loading stages",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/PC/cgame_mp/cg_main_mp.c",
         "src/PC/cgame_mp/cg_registergraphics_new.c",
@@ -1555,7 +1555,7 @@ and their reviewed commit.
     {
       "label": "Browser host chat recipients and status replies",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/PC/game_mp/g_main_mp.c",
         "src/PC/qcommon/files.c",
@@ -1575,7 +1575,7 @@ and their reviewed commit.
     {
       "label": "Browser display modes and archived graphics settings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
@@ -1598,7 +1598,7 @@ and their reviewed commit.
     {
       "label": "Browser arena game modes",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/PC/ui_mp/ui_main_mp.c",
         "src/headers/cod2_platform.h",
@@ -1613,7 +1613,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x map-change callbacks",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/web/seams/sv_ccmds_mp/01.inc",
@@ -1685,7 +1685,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x profile and archive selection",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/PC/qcommon/cod2x_policy.h",
         "src/PC/universal/com_files.c",
@@ -1723,7 +1723,7 @@ and their reviewed commit.
     {
       "label": "Browser Gaussian and glow pass construction",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/web/seams/r_rendertarget/01.inc",
@@ -1751,7 +1751,7 @@ and their reviewed commit.
     {
       "label": "Browser visibility-plane caches",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/common_types.h",
@@ -1764,7 +1764,7 @@ and their reviewed commit.
     {
       "label": "Browser DX9 outdoor height map",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/web/seams/rb_shade/01.inc",
@@ -1784,7 +1784,7 @@ and their reviewed commit.
     {
       "label": "Browser program images and automatic texture detail",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/PC/gfx_d3d/r_rendertarget.c",
         "src/PC/gfx_d3d/r_texturemem.c",
@@ -1800,7 +1800,7 @@ and their reviewed commit.
     {
       "label": "Browser post-sun and saved-screen image ownership",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/web/seams/r_rendertarget/01.inc",
@@ -1841,7 +1841,7 @@ and their reviewed commit.
     {
       "label": "Browser static 2D textures",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/cod2_host.h",
@@ -1890,7 +1890,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer event dispatch",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1908,7 +1908,7 @@ and their reviewed commit.
     {
       "label": "Browser moving platforms and looped effect dispatch",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1940,7 +1940,7 @@ and their reviewed commit.
     {
       "label": "Browser graphics device and texture memory",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/Mac/Tools/MacDisplay.c",
@@ -2066,7 +2066,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer compass markers",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/cod2_platform.h"
       ],
@@ -2077,7 +2077,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer scoreboard",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/cod2_platform.h"
       ],
@@ -2088,7 +2088,7 @@ and their reviewed commit.
     {
       "label": "Browser renderer commands and sun settings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
@@ -2107,7 +2107,7 @@ and their reviewed commit.
     {
       "label": "Browser sun sprites and flares",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/common_types.h",
@@ -2126,7 +2126,7 @@ and their reviewed commit.
     {
       "label": "Browser shared registration declarations",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
@@ -2149,7 +2149,7 @@ and their reviewed commit.
     {
       "label": "Browser language selection",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
@@ -2166,7 +2166,7 @@ and their reviewed commit.
     {
       "label": "Browser game memory reservation",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
@@ -2182,7 +2182,7 @@ and their reviewed commit.
     {
       "label": "Browser local automatic recordings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/client_mp/cl_main_mp.c",
@@ -2196,7 +2196,7 @@ and their reviewed commit.
     {
       "label": "Browser dvar declarations",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
@@ -2212,7 +2212,7 @@ and their reviewed commit.
     {
       "label": "Browser offhand HUD opacity",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/cgame_mp/cg_newDraw_mp.c",
@@ -2225,7 +2225,7 @@ and their reviewed commit.
     {
       "label": "Browser server list and cached flags",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/cod2_feature_config.h",
@@ -2249,7 +2249,7 @@ and their reviewed commit.
     {
       "label": "Browser menu macro expansion",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/botlib/l_script.c",
@@ -2333,7 +2333,7 @@ and their reviewed commit.
     {
       "label": "Browser match summaries",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/web/match_history.c",
         "src/web/seams/common/10.inc",
@@ -2366,7 +2366,7 @@ and their reviewed commit.
     {
       "label": "Browser recording player",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a6543ebc513a647d0b38414defcd02b4bc97f627",
+      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
       "dependencies": [
         "src/headers/cod2_host.h",
         "src/web/seams/cl_demo_seek/01.inc",
