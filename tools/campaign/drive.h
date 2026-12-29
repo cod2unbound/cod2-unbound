@@ -27,7 +27,7 @@ typedef struct {
 } SpTactics;
 
 float SpDriveRange(const float *, float);
-int SpInFrame(const float *, const float *, const float *, float, float);
+int SpInFrame(const float *, const float *, const float *, float, float, float);
 int SpReposition(SpTactics *, const SpObservation *);
 void SpReact(SpTactics *, const SpObservation *, SpControls *);
 #ifdef CAMPAIGN_WINDOW

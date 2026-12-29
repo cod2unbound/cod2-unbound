@@ -12,6 +12,7 @@
 static struct {
     Nav *graph;
     refdef_t camera;
+    float lens;
     SpTactics tactics;
     SpLeg legs[256];
     unsigned count, current, stuck, lastPlan, sample;
@@ -50,7 +51,7 @@ int SpDriveStart(Nav *g)
 void SpDriveCamera(const refdef_t *camera)
 {
     driver.camera = *camera;
-    SpArmsZoom(&driver.camera);
+    driver.lens = SpArmsZoom(&driver.camera);
 }
 
 static float Bearing(const float *a, const float *b)
@@ -87,7 +88,7 @@ static void Observe(SpMission *m, SpObservation *o)
         for (unsigned k = 0; k < sizeof(heights)/sizeof(*heights); ++k) {
             vec3_t q = {p[0],p[1],p[2]+heights[k]};
             float d = NavDistance2(c->vieworg,q);
-            if (d >= best || !SpInFrame(c->vieworg,c->viewaxis[0],q,c->fov_x,c->fov_y)) continue;
+            if (d >= best || !SpInFrame(c->vieworg,c->viewaxis[0],q,c->fov_x,c->fov_y,driver.lens)) continue;
             if (SpLineMask(w,c->vieworg,q,me,0x00801803).fraction < 1 ||
                 SpVisibility(c->vieworg,q) < .2f) continue;
             SpRayHit hit = {.fraction=1};
@@ -274,6 +275,12 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
     driver.stuck = now-driver.sample;
     Observe(m,&o);
     if (SpReposition(&driver.tactics,&o)) o.seen = 0;
+    /* Aiming pauses travel. Keep the requested stance while firing
+       instead of standing up in the doorway where we spotted someone. */
+    if (o.seen && driver.current < driver.count) {
+        const char *stance = strpbrk(driver.legs[driver.current].keys,"cz");
+        if (stance) out.keys[0] = *stance;
+    }
     if (!o.reply && !o.warning && (!o.use || driver.tactics.used) &&
         (!o.seen || (!o.clip && !o.reserve)) && !o.reloading && now >= driver.tactics.retreat &&
         now >= driver.tactics.cover && !inv->frozen) Travel(m,p,now,&out);

@@ -285,7 +285,8 @@ away after planting. The health overlay and cover warning make it back
 up, duck and stay low. A sighting needs a rendered enemy uniform inside
 the current view, a clear line through the map and static models, enough
 visibility through fog and smoke, and an unobstructed ray to the animated
-body. This approximates a player's view. It samples several heights and
+body. Through a scope it checks only the inner 90% of the lens diameter,
+an estimate to keep the dark rim out of the scan. It samples several heights and
 can miss a moving pose or a soldier partly behind cover. It cannot
 identify unrecognized uniforms. The driver uses neither an enemy's
 remaining health nor the directions of unseen attacks.
@@ -301,7 +302,8 @@ For a known route, give `--route FILE` a private text file. Use up to
 
 Use `.` for no extra keys, `c` for crouch, `z` for prone and `x` to jump.
 Other controls use the training letters. Firing belongs to the driver.
-Combat can interrupt a leg. Compass navigation resumes after the last leg.
+Combat pauses a leg and keeps its crouch or prone stance while firing.
+Compass navigation resumes after the last leg.
 The steering distances, aim samples, fire cadence, fog threshold, recovery
 and withdrawal delays are test choices. They do not set game rules.
 
@@ -309,3 +311,5 @@ Use `--sparse` to draw only requested frames while exploring routes.
 Movement, scripts, weapon traces and sound scheduling still run every
 tick. Skipped particle bursts and animation draws make these captures
 unsuitable for visual comparisons. Leave it off for visual checks.
+The renderer can take more than one frame to save a capture. Use the
+tick printed after `Wrote screenshots/...` to locate the saved view.

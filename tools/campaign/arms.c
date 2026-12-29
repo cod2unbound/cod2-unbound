@@ -612,7 +612,9 @@ int SpArmsBurstPending(int time)
     return arms.pending || arms.fxCursor != SpEffectCount() || time <= arms.effectEnd;
 }
 
-void SpArmsZoom(refdef_t *camera)
+/* Return the clear radius in half-screen heights. The outside of a
+   zoomed scope is black even though the scene extends behind it. */
+float SpArmsZoom(refdef_t *camera)
 {
     playerState_t *ps = &arms.frame;
     int id = BG_GetViewmodelWeaponIndex(ps);
@@ -622,7 +624,10 @@ void SpArmsZoom(refdef_t *camera)
             camera->fov_x += ps->fWeaponPosFrac * (def->fAdsZoomFov-camera->fov_x);
             camera->fov_y = atanf(tanf(camera->fov_x*(float)M_PI/360)*camera->height/camera->width)*360/(float)M_PI;
         }
+        if (ps->fWeaponPosFrac > 0 && cg_weaponsArray[id].hADSOverlay)
+            return .9f*fminf(def->overlayWidth,def->overlayHeight)/480;
     }
+    return 0;
 }
 
 /* The scope is a screen overlay. At full zoom the back of the physical
