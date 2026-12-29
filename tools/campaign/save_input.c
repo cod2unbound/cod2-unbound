@@ -11,7 +11,9 @@ static int Valid(const SpLocalInput *record)
     const SpInput *in = &record->input;
     return in->forward >= -127 && in->forward <= 127 && in->right >= -127 && in->right <= 127 &&
            !(in->buttons & ~LOCAL_BUTTONS) && (unsigned)in->use <= 1 &&
-           isfinite(in->pitch) && fabsf(in->pitch) <= 90 &&
+           /* A vehicle start may express a small negative pitch as 359.x.
+              Preserve its exact bits for the first movement command. */
+           isfinite(in->pitch) && fabsf(in->pitch) <= 360 &&
            isfinite(in->yaw) && fabsf(in->yaw) <= 1000000 &&
            (unsigned)record->selected < SP_WEAPONS && (unsigned)record->reply <= 4 &&
            (unsigned)record->committed <= 1;

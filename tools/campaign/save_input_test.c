@@ -17,12 +17,15 @@ int main(void)
     assert(SpCheckInputs(&save) == SP_DAMAGED);
     record.input.pitch = NAN;
     assert(SpRecordInput(&save.inputs, 2, &record) == SP_DAMAGED);
-    record.input.pitch = 1;
+    record.input.pitch = 361;
+    assert(SpRecordInput(&save.inputs, 2, &record) == SP_DAMAGED);
+    record.input.pitch = 359.915f;
     record.input.buttons |= 2;
     assert(SpRecordInput(&save.inputs, 2, &record) == SP_DAMAGED);
     record.input.buttons &= ~2;
     assert(SpRecordInput(&save.inputs, 2, &record) == SP_OK);
     assert(SpCheckInputs(&save) == SP_OK);
+    assert(SpReadInput(&save.inputs, 2, &out) == SP_OK && out.input.pitch == 359.915f);
     assert(SpReadInput(&save.inputs, 1, &out) == SP_OK);
     assert(out.input.forward == -127 && out.input.right == 127 && out.input.use == 1);
     assert(out.input.pitch == -83.5f && out.input.yaw == 602.125f);
