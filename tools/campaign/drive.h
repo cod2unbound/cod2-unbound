@@ -23,6 +23,8 @@ typedef struct {
 } SpControls;
 typedef struct {
     unsigned retreat, cover, lastSeen, lastUse, fire, walk, advance;
+    unsigned scan, crouchUntil;
+    float scanYaw;
     int used, planted;
 } SpTactics;
 
