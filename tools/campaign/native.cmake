@@ -21,7 +21,7 @@ function(campaign_native_client)
   get_target_property(sources ${client} SOURCES)
   list(FILTER sources EXCLUDE REGEX "/(unix/linux_common|PC/qcommon/common|PC/bgame/bg_(pmove|jump|mantle|weapons))\\.c$")
   if(MINGW)
-    list(FILTER sources EXCLUDE REGEX "/PC/qcommon/cm_mesh[.]c$")
+    list(FILTER sources EXCLUDE REGEX "/(PC/qcommon/cm_mesh|win32/win_key)[.]c$")
     list(APPEND sources "${dir}/campaign_mesh.c")
   endif()
   # Isolate callbacks for weapon and player animation services without
