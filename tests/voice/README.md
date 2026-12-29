@@ -320,6 +320,10 @@ selects one), and fails on any sanitizer report:
   for permission, and the player can still hear other players.
 - `winvoice_mic_mute`: 1 (the default) plays nothing back to the player; 0
   plays back exactly the samples that are sent; sending is the same either way.
+- The selected input replays eight decoded frames of the synthetic mode 5
+  Speex recording from `fixtures.json`. Every sample at the recording callback
+  must match while the monitor is on, off and back on. Every sample heard
+  through the monitor must match the corresponding sample sent to the game.
 
 Only the compiler runs at background priority: the run sleeps more than it
 computes, and background priority coalesces its timers by about a tenth of a
