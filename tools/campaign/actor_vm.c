@@ -227,12 +227,17 @@ int SpActorAiming(SpId id)
     return target && !target->dead && !vm.graph.world->bodies[id.slot].dead;
 }
 
-int SpActorPosture(SpId id)
+int SpActorPosture(SpId id, float *windowTime)
 {
+    *windowTime = -1;
     SpSoldier *a = ActorFor(&vm.squad,id);
     if (!a) return NAV_STAND;
     if (!a->hopStep) return a->stance;
     const NavLink *edge = NavEdge(&vm.graph,a->anchor,a->next);
+    if (edge && edge->window) {
+        *windowTime = (float)a->hopStep/NAV_WINDOW_STEPS;
+        return NAV_WINDOW;
+    }
     return edge && edge->ladder ? NAV_CLIMB : NAV_AIR;
 }
 

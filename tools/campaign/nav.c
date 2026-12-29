@@ -158,6 +158,7 @@ const char *NavLoad(Nav *out, SpWorld *w, const unsigned char *p, size_t len)
                 const char *name = SpRead(w->records+g.nodes[to].id.slot,"targetname");
                 if (name && !strcasecmp(name,target)) {
                     link->wallHop = !strcasecmp(script,"wall_hop");
+                    link->window = !strcasecmp(script,"window_2");
                     link->ladder = !strcasecmp(script,"ladder_up") && g.nodes[to].pos[2] > n->pos[2];
                 }
             }

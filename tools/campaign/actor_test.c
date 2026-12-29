@@ -314,6 +314,24 @@ static void Traversal(void)
         if (i == 14) assert(h.entities[1].pose.origin[0] == 0 && h.entities[1].pose.origin[2] == 72);
     }
     assert(a->arrived && !a->hopStep);
+    edge.ladder = 0;
+    edge.window = 1;
+    nodes[1].pos[2] = 0;
+    a->agent.stances = NAV_ANY;
+    ceiling = 1;
+    NavCheckLinks(&g);
+    assert(edge.collision && !NavOpen(&g,0,1,a->agent));
+    ceiling = 0;
+    NavCheckLinks(&g);
+    assert(!edge.collision && edge.clearance >= 24);
+    h.entities[1].pose.origin[0] = h.entities[1].pose.origin[2] = 0;
+    a->anchor = a->next = -1;
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    for (int i = 1; i <= NAV_WINDOW_STEPS; ++i) {
+        assert(ActorTick(&squad));
+        if (i == NAV_WINDOW_STEPS/2) assert(h.entities[1].pose.origin[2] >= 24);
+    }
+    assert(!a->hopStep && NavDistance2(h.entities[1].pose.origin,nodes[1].pos) < .01f);
     SpEnd(&h);
 }
 

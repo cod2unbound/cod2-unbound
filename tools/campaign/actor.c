@@ -359,22 +359,24 @@ static const char *Traverse(SpSquad *s, SpSoldier *a)
     const NavLink *edge = NavEdge(g,a->anchor,a->next);
     if (!edge) return "no-edge";
     int climb = edge->ladder;
+    int steps = climb ? NAV_CLIMB_STEPS : edge->window ? NAV_WINDOW_STEPS : NAV_HOP_STEPS;
     const float *from = g->nodes[a->anchor].pos, *to = g->nodes[a->next].pos;
     if (climb) {
         NavClimbPoint(from,to,a->hopStep+1,next);
         Host(s)->entities[a->agent.who.slot].pose.angles[1] =
             atan2f(to[1]-from[1],to[0]-from[0])*57.29578f;
-    } else NavHopPoint(from,to,a->hopRise,a->hopStep+1,next);
-    if (!ClearHull(s,a,next,NAV_CROUCH|NAV_AIR|(climb ? NAV_CLIMB : 0)))
+    } else NavHopPoint(from,to,a->hopRise,a->hopStep+1,steps,next);
+    int hull = NAV_CROUCH|NAV_AIR|(climb ? NAV_CLIMB : edge->window ? NAV_WINDOW : 0);
+    if (!ClearHull(s,a,next,hull))
         return climb ? "blocked-ladder" : "blocked-hop";
     memcpy(Pos(s,a),next,sizeof(next));
     s->moves++;
-    if (++a->hopStep == (climb ? NAV_CLIMB_STEPS : NAV_HOP_STEPS)) {
+    if (++a->hopStep == steps) {
         a->anchor = a->next;
         a->next = -1;
         a->hopStep = a->hopRise = 0;
     }
-    return climb ? "ladder-up" : "wall-hop";
+    return climb ? "ladder-up" : edge->window ? "window-climb" : "wall-hop";
 }
 
 /* A placement animation can leave the actor at a scripted mark beside

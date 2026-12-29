@@ -68,6 +68,11 @@ mission's actual waves.
   up to 72 units below an elevated mark. The script and path search still
   use the authored position. This lets a soldier pass under a low ceiling
   at the same height as the displayed model.
+* A matching `window_2` start and end use the installed `windowclimb`
+  clip and the script's 1.6 second crossing. Only that crossing drops
+  the player clip bit from the crouched sweep. The window frame and
+  solid movers still block it. The swept arc and its rise are estimates.
+  The player continues to use the normal movement mask.
 * At each tick, changes to a solid brush's pose or solidity trigger
   a check of links near the old and new bounds. Manual closures, claims
   and team danger zones are checked separately. A soldier whose next edge closes returns toward

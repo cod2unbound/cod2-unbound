@@ -4,7 +4,7 @@
 
 enum { NAV_ALLY = 1, NAV_AXIS = 2, NAV_BOTH = 3, NAV_NEUTRAL = 4 };
 enum { NAV_STAND = 1, NAV_CROUCH = 2, NAV_PRONE = 4, NAV_ANY = 7, NAV_AIR = 8, NAV_CLIMB = 16,
-       NAV_HOP_STEPS = 20, NAV_CLIMB_STEPS = 36 };
+       NAV_WINDOW = 32, NAV_HOP_STEPS = 20, NAV_CLIMB_STEPS = 36, NAV_WINDOW_STEPS = 32 };
 typedef struct {
     SpId id, owner;
     float pos[3];
@@ -16,7 +16,7 @@ typedef struct {
     unsigned to;
     float cost;
     int blocked, collision;
-    int wallHop, clearance, stances, ladder; /* authored traversal and derived hull tests */
+    int wallHop, clearance, stances, ladder, window; /* authored traversal and derived hull tests */
 } NavLink;
 typedef struct {
     char name[64];
@@ -70,6 +70,6 @@ int NavCollision(Nav *);
 const NavLink *NavEdge(const Nav *, unsigned, unsigned);
 void NavCheckLink(Nav *, const NavNode *, NavLink *);
 void NavClimbPoint(const float *, const float *, int, float *);
-void NavHopPoint(const float *, const float *, int, int, float *);
+void NavHopPoint(const float *, const float *, int, int, int, float *);
 void NavCheckLinks(Nav *);
 #endif
