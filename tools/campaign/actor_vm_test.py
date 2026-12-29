@@ -15,7 +15,7 @@ class TestActors(unittest.TestCase):
             ('info_player_start', '0 300 0', {}),
             ('node_pathnode', '0 0 0', {}),
             ('node_cover_crouch', '60 0 0', {'targetname': 'safe', 'radius': '18'}),
-            ('actor_axis_demo', '0 0 0', {'spawnflags': '1', 'count': '1'}),
+            ('actor_axis_demo', '0 0 0', {'spawnflags': '1', 'count': '1', 'targetname': 'wave'}),
         ]
         data = bytearray()
         for cls, origin, extra in records:
@@ -34,6 +34,8 @@ class TestActors(unittest.TestCase):
         main() {
             sp = getspawnerteamarray("axis");
             if (sp.size != 1 || isai(sp[0])) bad_source();
+            wave = getentarray(sp[0].targetname, "targetname");
+            if (wave.size != 1 || wave[0] != sp[0]) missing_wave();
             sp[0] setspawnerteam("allies");
             a = sp[0] dospawn();
             if (!isai(a) || a.team != "allies" || sp[0].count != 0) bad_spawn();
@@ -43,6 +45,8 @@ class TestActors(unittest.TestCase):
             n = getnode("safe","targetname");
             nodes = getallnodes();
             if (nodes.size != 2 || n.type != "Cover Crouch" || n.radius != 18) bad_node();
+            level.player setfriendlychain(n);
+            level.player setfriendlychain(undefined);
             a allowedstances("crouch", "stand");
             if (a isstanceallowed("prone")) bad_stance();
             a.goalradius = 4;

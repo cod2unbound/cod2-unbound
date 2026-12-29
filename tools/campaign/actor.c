@@ -6,6 +6,7 @@ const SpField soldierFields[] = {
     SP_FIELD(SpSoldier, agent.who, "slot+generation"), SP_FIELD(SpSoldier, agent.team, "mask"),
     SP_FIELD(SpSoldier, agent.stances, "mask"), SP_FIELD(SpSoldier, agent.avoid, "node"),
     SP_FIELD(SpSoldier, target, "slot+generation"), SP_FIELD(SpSoldier, follow, "slot+generation"),
+    SP_FIELD(SpSoldier, friendlyChain, "slot+generation"),
     SP_FIELD(SpSoldier, order, "order"), SP_FIELD(SpSoldier, goal, "node"),
     SP_FIELD(SpSoldier, cover, "node"), SP_FIELD(SpSoldier, anchor, "node"),
     SP_FIELD(SpSoldier, hopStep, "i32"), SP_FIELD(SpSoldier, hopRise, "i32"),
@@ -218,24 +219,45 @@ static SpSoldier *Acquire(SpSquad *s, SpSoldier *a)
     return target;
 }
 
+/* A level can give the player a chain of preferred cover marks. Only
+   rank reachable, safe cover. A malformed target cycle ends at count. */
+static int Preferred(SpSquad *s, SpId first, SpId candidate)
+{
+    for (unsigned i = 0; first.generation && i < s->nav->count; i++) {
+        SpBody *mark = SpBodyFor(s->nav->world, first);
+        if (!mark) break;
+        if (first.slot == candidate.slot && first.generation == candidate.generation)
+            return 1;
+        first = mark->target;
+    }
+    return 0;
+}
+
 int ActorCover(SpSquad *s, SpSoldier *a, const float *threat)
 {
     Nav *g = s->nav;
     int start = NavNearest(g, Pos(s, a), a->agent);
     int best = -1;
     float limit = 320*320;
+    SpSoldier *player = ActorFor(s, Host(s)->entities[0].pose.id);
+    SpId chain = player && player->agent.team == a->agent.team ? player->friendlyChain : (SpId){0};
+    int preferred = 0;
     if (start < 0 || !g->trace)
         return -1;
     for (unsigned i = 0; i < g->count; i++) {
         NavNode *n = g->nodes+i;
         float d = NavDistance2(n->pos, Pos(s, a));
-        if (!n->cover || d >= limit || !NavAllowed(g, i, a->agent))
+        if (!n->cover || d >= 320*320 || !NavAllowed(g, i, a->agent))
+            continue;
+        int linked = Preferred(s, chain, n->id);
+        if (linked < preferred || (linked == preferred && d >= limit))
             continue;
         float eye[3];
         Eye(n->pos, NavStance(n->stance & a->agent.stances), eye);
         if (threat && !g->trace(g->context, threat, eye, 0))
             continue;
         if (NavNext(g, start, i, a->agent, NULL) >= 0) {
+            preferred = linked;
             limit = d;
             best = i;
         }

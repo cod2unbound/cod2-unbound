@@ -7,7 +7,7 @@ enum { ACT_NEUTRAL = 4, ACT_ALL_TEAMS = NAV_BOTH | ACT_NEUTRAL };
 enum ActorOrder { ACT_AUTO, ACT_HOLD, ACT_NODE, ACT_POSITION, ACT_FOLLOW, ACT_COVER };
 typedef struct {
     NavAgent agent;
-    SpId target, follow;
+    SpId target, follow, friendlyChain;
     int order, goal, cover, anchor, next, stance, hopStep, hopRise;
     int passive, pacifist, ignoreMe, arrived;
     float position[3], heard[3], radius, sight2;

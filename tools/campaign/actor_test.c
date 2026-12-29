@@ -56,6 +56,16 @@ static uint64_t Run(FILE *log)
     wall = 2;
     float threat[] = {200,0,60};
     assert(ActorCover(s, a, threat) == 2);
+    nodes[3].cover = 1;
+    player->friendlyChain = nodes[1].id;
+    w.bodies[nodes[1].id.slot].target = nodes[3].id;
+    w.bodies[nodes[3].id.slot].target = nodes[1].id;
+    assert(ActorCover(s, a, NULL) == 3);
+    assert(ActorCover(s, a, threat) == 2);
+    player->friendlyChain.generation++;
+    assert(ActorCover(s, a, NULL) == 2);
+    player->friendlyChain = (SpId){0};
+    nodes[3].cover = 0;
     assert(ActorOrder(s, a, ACT_COVER, 2, NULL, (SpId){0}));
     assert(!ActorOrder(s, b, ACT_COVER, 2, NULL, (SpId){0}));
     assert(ActorDamage(s, a, 15) && ActorTick(s) && pos[0] == 6);

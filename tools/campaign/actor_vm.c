@@ -457,6 +457,14 @@ static void Goal(scr_entref_t ref, int order)
     if (order == ACT_COVER) Scr_AddBool(ok);
     else if (!ok) Failure("actor-goal", ref.entnum);
 }
+static void FriendlyChain(scr_entref_t ref)
+{
+    SpSoldier *player = ActorFor(&vm.squad, Entity(ref)->pose.id);
+    if (!player || ref.entnum != 0)
+        Failure("friendly-chain-player", ref.entnum);
+    player->friendlyChain = Scr_GetNumParam() && Scr_GetType(0)
+        ? vm.graph.nodes[NodeArg()].id : (SpId){0};
+}
 static void GoalNode(scr_entref_t ref) { Goal(ref, ACT_NODE); }
 static void GoalPosition(scr_entref_t ref) { Goal(ref, ACT_POSITION); }
 static void GoalEntity(scr_entref_t ref) { Goal(ref, ACT_FOLLOW); }
@@ -619,6 +627,7 @@ BuiltinMethod ActorVMMethod(const char *name)
     if (!vm.collision) return NULL;
     static const struct { const char *name; void (*call)(scr_entref_t); } registry[] = {
         {"setspawnerteam", SpawnTeam}, {"dospawn", DoSpawn},
+        {"setfriendlychain", FriendlyChain},
         {"setgoalnode", GoalNode}, {"setgoalpos", GoalPosition}, {"setgoalentity", GoalEntity},
         {"usecovernode", UseCover}, {"findbestcovernode", BestCover},
         {"nearnode", NearNode}, {"isingoal", InGoal}, {"allowedstances", Allowed},
