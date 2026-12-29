@@ -224,20 +224,24 @@ static void Number(float *value, int set)
         Scr_AddFloat(*value);
 }
 
-static void Damage(SpSoldier *a, int damage)
+static void Defer(SpId id, unsigned first)
 {
-    SpId id = a->agent.who;
     /* A VM setter can run after this tick's notification pass.
        Keep its events until the next pass, before frame freeze
        can consume them without waking the script. */
     SpHost *h = Host();
-    unsigned first = h->pending;
-    if (!ActorDamage(&vm.squad, a, damage)) Failure("actor-damage", id.slot);
     unsigned count = h->pending-first;
     if (vm.pending+count > SP_COMMANDS) Failure("actor-events", id.slot);
     memcpy(vm.deferred+vm.pending, h->queue+first, count*sizeof(SpCommand));
     vm.pending += count;
     h->pending = first;
+}
+
+static void Damage(SpSoldier *a, int damage)
+{
+    unsigned first = Host()->pending;
+    if (!ActorDamage(&vm.squad,a,damage)) Failure("actor-damage",a->agent.who.slot);
+    Defer(a->agent.who,first);
 }
 
 int ActorVMField(SpId id, const char *name, int set)
@@ -529,11 +533,20 @@ static void Connect(scr_entref_t ref) { PathState(ref, 0); }
 static void DoDamage(scr_entref_t ref)
 {
     SpSoldier *a = ActorFor(&vm.squad, Entity(ref)->pose.id);
-    if (!a || Scr_GetNumParam() != 2) Stop("method dodamage");
+    if (Scr_GetNumParam() != 2) Stop("method dodamage");
     float amount = Scr_GetFloat(0), point[3];
     Scr_GetVector(1, point);
     if (!(amount >= 1 && amount < 2147483648.f)) Stop("method dodamage");
-    Damage(a, (int)amount);
+    if (a) {
+        Damage(a, (int)amount);
+        return;
+    }
+    SpId id = Entity(ref)->pose.id;
+    SpBody *body = SpBodyFor(vm.graph.world,id);
+    if (!body || body->damageable <= 0 || body->dead) return;
+    unsigned first = Host()->pending;
+    if (!SpHurt(vm.graph.world,id,(int)amount)) Failure("prop-damage",id.slot);
+    Defer(id,first);
 }
 static void GetEye(scr_entref_t ref)
 {

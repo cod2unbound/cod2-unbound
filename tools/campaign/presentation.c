@@ -242,20 +242,24 @@ static void RemoveObjective(void)
     ui->objectives[i] = (SpObjective){0};
     if (ui->current == i) ui->current = -1;
 }
-static void Sound(scr_entref_t ref)
+void MissionSound(scr_entref_t ref, const char *alias, const char *notify)
 {
     if (ref.classnum || ref.entnum >= host->count) Failure("sound-entity", ref.entnum);
     for (int i = 0; i < SP_SOUNDS; ++i) {
         SpSound *s = ui->sounds+i;
         if (s->source.generation) continue;
         s->source = host->entities[ref.entnum].pose.id;
-        STORE(s->alias, Scr_GetString(0));
-        if (Scr_GetNumParam() > 1 && Scr_GetType(1))
-            STORE(s->notify, Scr_GetString(1));
+        STORE(s->alias, alias);
+        if (notify) STORE(s->notify, notify);
         printf("sound %u %s\n", host->state.tick, s->alias);
         return;
     }
     Stop("method playsound-queue-full");
+}
+static void Sound(scr_entref_t ref)
+{
+    const char *notify = Scr_GetNumParam() > 1 && Scr_GetType(1) ? Scr_GetString(1) : NULL;
+    MissionSound(ref,Scr_GetString(0),notify);
 }
 static void Cinematic(void)
 {

@@ -247,6 +247,10 @@ static void ReadSources(void)
             MissionRange(key,fight,distance);
             continue;
         }
+        if (sscanf(line, "shot %47s %63s", key, model) == 2) {
+            MissionShotAlias(key,model);
+            continue;
+        }
         if (sscanf(line, "gun %47s %127s", key, model) == 2) {
             MissionGun(key,model);
             continue;

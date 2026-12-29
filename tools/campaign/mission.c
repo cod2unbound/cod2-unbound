@@ -862,6 +862,30 @@ void MissionGun(const char *name, const char *model)
     gunModels[index] = Copy(model);
 }
 
+static const char *shotAlias[SP_WEAPONS];
+void MissionShotAlias(const char *name, const char *alias)
+{
+    int index = SpWeaponIndex(&mission.live.inventory,name);
+    if (!index) Failure("shot-alias",0);
+    shotAlias[index] = Copy(alias);
+}
+
+/* During a scripted demonstration the scene supplies the firing clip
+   and assigns the impact separately with dodamage. */
+static void ScriptShot(scr_entref_t ref)
+{
+    if (Scr_GetNumParam()) Stop("method shoot-target");
+    SpCastMember *a = Actor(ref);
+    if (a->weapon) {
+        for (int i = 1; i <= mission.live.inventory.count; ++i)
+            if (gunModels[i] && shotAlias[i] && !strcasecmp(gunModels[i],a->weapon)) {
+                MissionSound(ref,shotAlias[i],NULL);
+                return;
+            }
+    }
+    Stop("method shoot-weapon");
+}
+
 static void WeaponModel(void)
 {
     const char *name = Scr_GetString(0);
@@ -1412,6 +1436,7 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "setpotentialthreat")) return (BuiltinMethod)PotentialThreat;
     if (!strcmp(name, "enableaimassist")) return (BuiltinMethod)EnableAssist;
     if (!strcmp(name, "disableaimassist")) return (BuiltinMethod)DisableAssist;
+    if (!strcmp(name, "shoot")) return (BuiltinMethod)ScriptShot;
     if (!strcmp(name, "setcandamage")) return (BuiltinMethod)Damageable;
     BuiltinMethod weapon = MissionWeaponMethod(name);
     if (weapon) return weapon;
