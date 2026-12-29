@@ -246,6 +246,21 @@ def main():
             exe = root / 'bin/cod2-unbound'
             env['COD2_TEST_REGISTERED'] = '1'
             entry = Path(env['XDG_DATA_HOME']) / 'applications/com.cod2unbound.App.desktop'
+            # Fail after the first assets are published. A retry must work
+            # without manual cleanup, even with copied AppImage assets.
+            if os.geteuid() != 0:
+                entry.parent.mkdir(parents=True, mode=0o500)
+                marker = root / 'lib/cod2-unbound/appimage'
+                marker.touch(exist_ok=False)
+                try:
+                    failed = sp.run([root / 'install-desktop.sh'], env=dict(env, COD2_DESKTOP_IMAGE=str(exe)),
+                                    stderr=sp.PIPE, timeout=30)
+                    if failed.returncode == 0 or any(p.is_file() or p.is_symlink()
+                                                     for p in entry.parent.parent.rglob('*')):
+                        raise RuntimeError('Failed desktop registration left files behind')
+                finally:
+                    marker.unlink()
+                    entry.parent.chmod(0o700)
             sp.run([root / 'install-desktop.sh'], env=env, check=True, timeout=30)
             sp.run(['desktop-file-validate', entry], env=env, check=True, timeout=10)
             for mime in ('application/x-cod2-demo', 'text/x-cod2-config', 'x-scheme-handler/cod2',

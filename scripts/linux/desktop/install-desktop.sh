@@ -74,9 +74,9 @@ ours() {
 installed() {
     if $image; then
         [[ ! -L $data/$1 && -f $data/$1 ]] && cmp -s -- "$data/$1" "$root/share/$1"
-        return
+    else
+        [[ -L $data/$1 && $(readlink -- "$data/$1") == "$root/share/$1" ]]
     fi
-    [[ -L $data/$1 && $(readlink -- "$data/$1") == "$root/share/$1" ]]
 }
 
 if $remove; then
@@ -102,29 +102,45 @@ else
             installed "$asset" || fail "An existing desktop asset would be replaced: $asset"
         fi
     done
+    # An incomplete AppImage registration has no desktop entry to identify
+    # its copies on the next attempt. Undo only assets created by this run.
+    created=()
+    tmp=
+    cleanup() {
+        local asset
+        if [[ -n $tmp ]]; then rm -f -- "$tmp"; fi
+        if ! ours; then
+            for asset in "${created[@]}"; do
+                if installed "$asset"; then rm -- "$data/$asset"; fi
+            done
+        fi
+    }
+    trap cleanup EXIT
     mkdir -p -- "$data/applications"
     for asset in "${assets[@]}"; do
         if ! installed "$asset"; then
             mkdir -p -- "$data/${asset%/*}"
             if $image; then
                 tmp=$(mktemp "$data/${asset%/*}/.cod2.XXXXXXXX")
-                trap 'rm -f -- "$tmp"' EXIT
                 install -m 0644 "$root/share/$asset" "$tmp"
                 ln -T -- "$tmp" "$data/$asset"
+                created+=("$asset")
                 rm -- "$tmp"
-                trap - EXIT
+                tmp=
             else
                 ln -sT -- "$root/share/$asset" "$data/$asset"
+                created+=("$asset")
             fi
         fi
     done
     if ! ours; then
         tmp=$(mktemp "$data/applications/.$id.XXXXXXXX")
-        trap 'rm -f -- "$tmp"' EXIT
         render_entry > "$tmp"
         chmod 644 "$tmp"
         ln -T -- "$tmp" "$desktop"
+        rm -- "$tmp"
     fi
+    trap - EXIT
 fi
 
 if command -v update-mime-database >/dev/null; then
