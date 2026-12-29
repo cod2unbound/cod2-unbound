@@ -353,6 +353,13 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /* Keep the launcher at least 51 rem wide and 30 rem tall after rotating
+     a phone. The game has its own viewport and full-size touch targets. */
+  html.touch-launcher {
+    font-size: min(100%, 1.95vw, 3.33dvh);
+    text-size-adjust: 100%;
+    -webkit-text-size-adjust: 100%;
+  }
   html {
     @apply bg-background;
   }

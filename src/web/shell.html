@@ -77,6 +77,7 @@
   <script src="game_config.js"></script>
   <script src="game_transport.js"></script>
   <script src="game_host.js"></script>
+  <script src="touch_controls.js"></script>
   <script src="voice_input.js"></script>
   <script src="cod2_fs.js"></script>
   <script>
@@ -1372,6 +1373,7 @@
     };
 
     let gameWantsMouse = false;
+    let touchCapture;
     let rawMouse = false;
     let movementBindings;
     let captureAttempt = null;
@@ -1519,6 +1521,7 @@
       if (wanted && rawChanged && document.pointerLockElement === canvas) changeCapture();
       globalThis.cod2HostPanel?.show();
       movementBindings = wanted ? movement : undefined;
+      if (touchCapture) return touchCapture(wanted);
       if (wanted && captureAttempt?.escape) return waitForMovement();
       if (wanted && captureAttempt?.menu) {
         const {activation, selectionKey, pointerId} = captureAttempt;
@@ -1751,7 +1754,7 @@
       if (active && acceptsGameInput() && !document.hidden) enterFullscreen();
     }
     function askForMouse() {
-      if (document.pointerLockElement || captureAttempt) return;
+      if (touchCapture || document.pointerLockElement || captureAttempt) return;
       waitForMovement();
       if (captureAttempt) requestCapture(captureAttempt, rawMouse);
     }
@@ -2124,6 +2127,11 @@
         verifiedFile('cod2.js', js), verifiedFile('cod2.wasm', wasm)
       ]);
       gameLaunch = GameLaunch.prepare();
+      if (gameLaunch && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches &&
+          !matchMedia('(hover: hover)').matches && sessionStorage.getItem(gameLaunch.scope + 'touch') === '1') {
+        touchCapture = TouchControls.install({scope:gameLaunch.scope, canvas, module:Module,
+          command:gameCommand, accepts:acceptsGameInput, signal:inputEvents.signal});
+      }
       // export-begin: app
       if (gameLaunch) keepRecord();
       // export-end
