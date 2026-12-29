@@ -138,6 +138,9 @@ static int DisplayField(SpBuffer *out, const void *object, const SpField *field)
     } else if (!strcmp(field->type, "objective[]")) {
         for (unsigned i = 0; i < SP_OBJECTIVES; ++i)
             SpFields(out, d->objectives+i, spObjectiveFields, NULL);
+    } else if (!strcmp(field->type, "tracer[]")) {
+        for (unsigned i = 0; i < SP_TRACERS && i < d->tracerCount; ++i)
+            SpFields(out, d->tracers+i, spTracerFields, NULL);
     } else if (!strcmp(field->type, "rumble[]")) {
         for (int i = 0; i < SP_RUMBLES; ++i)
             if (d->rumbles[i].def) {

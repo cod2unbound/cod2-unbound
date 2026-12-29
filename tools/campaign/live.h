@@ -39,6 +39,7 @@ typedef struct {
     float fraction, normal[3];
 } SpRayHit;
 typedef SpRayHit (*SpLineTrace)(SpWorld *,const float *,const float *,SpId);
+SP_API int SpTracerSegment(const SpTracer *,unsigned,float *,float *);
 SP_API void SpShake(const SpPresentation *, unsigned, const float *, float *);
 typedef SpRayHit (*SpMaskedLine)(SpWorld *,const float *,const float *,SpId,int);
 SP_API void SpSetMaskedLine(SpMaskedLine);

@@ -33,6 +33,8 @@ void CallsSight(void);
 void CallsSightPassed(void);
 void CallsBulletPassed(void);
 void CallsEarthquake(void);
+void CallsTracersStart(SpPresentation *, SpHost *);
+void CallsTracer(void);
 int CallsRumbleData(const char *);
 void CallsRumbleStart(SpPresentation *, SpHost *);
 void CallsRumble(scr_entref_t);

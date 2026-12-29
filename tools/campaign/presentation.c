@@ -27,7 +27,11 @@ const SpField spRumbleFields[] = {
     SP_FIELD(SpRumble, loop, "bool"), SP_FIELD(SpRumble, source, "slot+generation"),
     SP_FIELD(SpRumble, origin, "vec3"), {0}
 };
+const SpField spTracerFields[] = {
+    SP_FIELD(SpTracer, began, "u32"), SP_FIELD(SpTracer, from, "vec3"), SP_FIELD(SpTracer, to, "vec3"), {0}
+};
 const SpField spPresentationFields[] = {
+    SP_FIELD(SpPresentation, tracerCount, "u32"), SP_FIELD(SpPresentation, tracers, "tracer[]"),
     SP_FIELD(SpPresentation, rumbles, "rumble[]"),
     QUAKE_FIELDS(0), QUAKE_FIELDS(1), QUAKE_FIELDS(2), QUAKE_FIELDS(3),
     SP_FIELD(SpPresentation, blends, "blend[]"),
@@ -98,6 +102,7 @@ void MissionPresentation(SpPresentation *data, SpHost *h)
     ui = data;
     host = h;
     CallsObjectivesStart(ui);
+    CallsTracersStart(ui,host);
     CallsRumbleStart(ui,host);
     CallsShakeStart(ui,host);
     ui->current = -1;
@@ -405,7 +410,7 @@ BuiltinFunction MissionDisplayFunction(const char *name)
 {
     static const struct { const char *name; void (*fn)(void); } table[] = {
         {"newhudelem",NewHud}, {"newclienthudelem",NewHud},
-        {"playrumbleonpos",CallsRumbleAt}, {"earthquake",CallsEarthquake}, {"setblur",Blur}, {"objective_add",AddObjective}, {"objective_current",CallsCurrent},
+        {"bullettracer",CallsTracer}, {"playrumbleonpos",CallsRumbleAt}, {"earthquake",CallsEarthquake}, {"setblur",Blur}, {"objective_add",AddObjective}, {"objective_current",CallsCurrent},
         {"objective_additionalcurrent",CallsAdditional}, {"objective_additionalposition",CallsMarker},
         {"objective_string_nomessage",String}, {"objective_state",State},
         {"objective_string",String}, {"objective_icon",Icon}, {"objective_delete",RemoveObjective},

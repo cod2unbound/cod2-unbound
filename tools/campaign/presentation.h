@@ -2,7 +2,7 @@
 #define CAMPAIGN_PRESENTATION_H
 #include "host.h"
 
-enum { SP_RUMBLES = 64, SP_BLENDS = 512, SP_HUD = 128, SP_OBJECTIVES = 32, SP_SOUNDS = 64 };
+enum { SP_TRACERS = 128, SP_RUMBLES = 64, SP_BLENDS = 512, SP_HUD = 128, SP_OBJECTIVES = 32, SP_SOUNDS = 64 };
 typedef struct {
     int used, foreground;
     float x, y, width, height, scale, sort, color[3], alpha;
@@ -49,6 +49,12 @@ typedef struct {
     float origin[3];
 } SpRumble;
 typedef struct {
+    unsigned began;
+    float from[3], to[3];
+} SpTracer;
+typedef struct {
+    unsigned tracerCount;
+    SpTracer tracers[SP_TRACERS];
     SpRumble rumbles[SP_RUMBLES];
     SpQuake quakes[4];
     SpReverb reverb[2];
@@ -67,5 +73,5 @@ typedef struct {
     unsigned hintUntil;
     char hint[512], movie[96], nextMap[96];
 } SpPresentation;
-extern const SpField spRumbleFields[], spBlendFields[], spPresentationFields[], spHudFields[], spObjectiveFields[], spSoundFields[];
+extern const SpField spTracerFields[], spRumbleFields[], spBlendFields[], spPresentationFields[], spHudFields[], spObjectiveFields[], spSoundFields[];
 #endif

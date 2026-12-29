@@ -63,6 +63,12 @@ int main(void)
     SpSetAliasLookup(HasAlias);
     mission = SpMissionStart("maps/demo");
     assert(mission && !mission->stop);
+    float start[3], end[3];
+    assert(mission->display.tracerCount == 1);
+    const SpTracer *tr = mission->display.tracers;
+    assert(SpTracerSegment(tr,0,start,end) && !start[0] && end[0] > 159 && end[0] < 161);
+    assert(SpTracerSegment(tr,1,start,end) && start[0] == 225 && end[0] == 300);
+    assert(!SpTracerSegment(tr,2,start,end));
     const SpObjective *obj = mission->display.objectives+2;
     assert(mission->display.current == 2 && obj->additional && !obj[-1].additional);
     assert(obj->markers == 2 && obj->points[1][2] == 6);

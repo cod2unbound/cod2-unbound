@@ -370,6 +370,7 @@ class ScriptTests(unittest.TestCase):
                 e playlooprumble("test");
                 level.player playrumble("test");
                 level.player stoprumble("test");
+                bullettracer((0,0,20),(300,0,20));
                 musicplay("test_score");
                 level.player playsoundasmaster("test_voice", "spoken", true);
                 level.player allowleanleft(false);

@@ -130,6 +130,8 @@ static void DrawScene(const SpFrame *frame, void *ctx)
         R_AddRefEntityToScene(&entity, model, NULL);
     }
     SpVehicleEffects(view->mission->world,frame);
+    extern void CallsDrawTracers(const SpPresentation *,unsigned,const refdef_t *);
+    CallsDrawTracers(&view->mission->display,s->tick,&camera);
     SpArmsDraw(&camera);
     extern void CG_AddMarks(void);
     CG_AddMarks();
