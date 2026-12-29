@@ -23,6 +23,12 @@ export function checkSource(path, text) {
     if (path !== 'src/components/secret-input.tsx' && /\btype=(?:"password"|\{[^}]*"password")/.test(line)) {
       throw Error(`${path}:${index + 1} has a password field of its own. Use SecretInput.`);
     }
+    if (/\.css$/.test(path) && /(?:^|[;{])\s*(?:(?:margin|padding|border)-)?(?:left|right|top|bottom)(?:-(?:width|color|style))?\s*:/.test(line)) {
+      throw Error(`${path}:${index + 1} needs a logical CSS property.`);
+    }
+    if (/(?:^|[\s"'\x60:])-?(?:(?:pl|pr|ml|mr|scroll-pl|scroll-pr|scroll-ml|scroll-mr|left|right)-(?:\d|auto|full|px)|text-(?:left|right)\b)/.test(line)) {
+      throw Error(`${path}:${index + 1} needs an inline start or end utility.`);
+    }
     for (const [pattern, problem] of checks) {
       const match = pattern.exec(line);
       if (match) throw Error(`${path}:${index + 1} has a ${problem} (${match[0].trim()}). Use a scale utility or theme token.`);

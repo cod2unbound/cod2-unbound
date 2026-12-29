@@ -332,6 +332,7 @@ export class Setup {
     if (this.state.steps[next] === 'ready') return this.summary();
     this.show(next);
     if (this.at === 'yours') this.lookForProfiles();
+    return undefined;
   }
   async next() {
     if (this.state.busy) return;
@@ -367,6 +368,7 @@ export class Setup {
     this.set({problem: 'This browser couldn’t save your answer, so nothing is sent. Choose Don’t Send to go on, or allow site storage and try again.'});
     // A no needs nothing to be saved: without an answer nothing is sent either.
     if (!yes) this.forward();
+    return undefined;
   }
 
   dataReady(message: string, files: ReadyFiles) {

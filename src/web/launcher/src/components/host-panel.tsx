@@ -290,7 +290,7 @@ function LetIn({ state, onOpen }: { state: HostState; onOpen: (listed: boolean, 
         <Row tight title="Your own address stays private" detail="Players connect through CoD2 Unbound." />
       </Group>
       <DialogFooter className={dialogFooter}>
-        <span className="mr-auto text-xs text-tertiary">Your match goes on either way.</span>
+        <span className="me-auto text-xs text-tertiary">Your match goes on either way.</span>
         <DialogClose render={<Button size="md" className={sheetButton} />}>Cancel</DialogClose>
         <Button variant="prominent" size="md" className={sheetProminent} disabled={opening || !fits} onClick={() => onOpen(listed, password)}>
           {opening ? "Opening…" : state.problem ? "Try Again" : "Let Others Join"}
@@ -335,7 +335,7 @@ function Manage({ state, actions, onStop }: { state: HostState; actions: HostAct
         </Section>
       )}
       <DialogFooter className={dialogFooter}>
-        <Button size="md" variant="danger" className={cn(sheetButton, "mr-auto")} onClick={onStop}>Stop Sharing</Button>
+        <Button size="md" variant="danger" className={cn(sheetButton, "me-auto")} onClick={onStop}>Stop Sharing</Button>
         <Button size="md" className={sheetButton} disabled={!state.rotation || state.rotating} onClick={actions.nextMap}>Next Map</Button>
         <DialogClose render={<Button size="md" variant="prominent" className={sheetProminent} />}>Done</DialogClose>
       </DialogFooter>

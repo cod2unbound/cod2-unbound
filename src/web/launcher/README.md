@@ -41,9 +41,14 @@ when the two differ, and the build runs that check first. Change colours,
 radii or type in the design system, copy its file here, then run
 `node scripts/tokens.mjs`.
 
+The build parses every TypeScript module and declaration to reject explicit
+`any` types. Use `unknown` at a boundary and check it before use. The compiler
+also checks side-effect imports, switch fallthrough and missing return paths.
+
 The token generator expresses design lengths in rem at the default root size.
 Use scale utilities and named theme values in the screens. The build checks
-for pixel lengths, arbitrary values and inline styles in the app, including
+for physical CSS edges, inline spacing utilities that assume a direction,
+pixel lengths, arbitrary values and inline styles in the app, including
 the generated token CSS. Keep the upstream files in `src/components/ui/`
 unchanged. Apply variants at the call site. Vite compiles the class merging
 rules for this theme so a custom size can override a component default
