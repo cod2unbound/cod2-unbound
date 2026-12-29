@@ -59,6 +59,7 @@ typedef HRESULT (*CreateTextureFn)(void *, unsigned, unsigned, unsigned, DWORD, 
 typedef HRESULT (*GetSurfaceFn)(void *, DWORD, void **);
 
 extern int Dvar_GetInt(const char *name);
+extern DWORD MacD3D9_SceneFilter(void);
 
 static void *s_device;
 static void *s_sceneColor;              /* made here: the scene's multisampled colour */
@@ -241,6 +242,16 @@ void RB_SceneTarget_ResolveToTexture(void)
 {
     if (s_sceneColor && !s_plain && s_resolved)
         ((StretchRectFn)VT(s_device)[DEV_StretchRect])(s_device, s_sceneColor, NULL, s_resolved, NULL, 2);
+}
+
+/* The library can encode a whole-surface spatial upscale between passes.
+ * The ordinary stretch remains the fallback if the device refuses the copy. */
+int RB_SceneTarget_Upscale(void)
+{
+    if (!s_scaled || !Dvar_GetInt("r_metalFX"))
+        return 0;
+    return ((StretchRectFn)VT(s_device)[DEV_StretchRect])(s_device, s_resolved, NULL, s_backBuffer, NULL,
+                                                         MacD3D9_SceneFilter()) >= 0;
 }
 
 /* A render-target texture of this size and format, kept in `slot` and made again when

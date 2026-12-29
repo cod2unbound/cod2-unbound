@@ -138,8 +138,10 @@ get_target_property(MACOS_FX_TEST_SOURCES macos_dedicated_fx_test SOURCES)
 add_executable(macos_client_fx_test ${MACOS_FX_TEST_SOURCES})
 target_link_options(macos_client_fx_test PRIVATE -Wl,-dead_strip)
 add_test(NAME client_fx COMMAND macos_client_fx_test)
+# export-begin: app
 add_executable(macos_scene_scale_test scene_scale.c)
 add_test(NAME scene_scale COMMAND macos_scene_scale_test)
+# export-end
 add_executable(macos_app_hide_test app_hide.m "${PORT_ROOT}/src/platform/macos_window.m")
 target_link_libraries(macos_app_hide_test PRIVATE SDL2::SDL2 "-framework AppKit")
 add_test(NAME app_hide COMMAND macos_app_hide_test)

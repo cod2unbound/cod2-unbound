@@ -1,4 +1,5 @@
 /* Exercise the Metal scene target's COM calls without a window or a GPU. */
+#undef NDEBUG
 #include <assert.h>
 #include <math.h>
 #include <stdint.h>
@@ -9,8 +10,17 @@
 
 static unsigned writes, refs;
 static float bias[16];
+static int spatial, copies;
+static void *source, *target;
 
-int Dvar_GetInt(const char *name) { return !strcmp(name, "r_sceneTarget"); }
+int Dvar_GetInt(const char *name) { return !strcmp(name, "r_metalFX") ? spatial : !strcmp(name, "r_sceneTarget"); }
+DWORD MacD3D9_SceneFilter(void) { return 123; }
+static HRESULT stretch(void *device, void *from, const void *src, void *to, const void *dst, DWORD filter)
+{
+    assert(device == source && from == source && to == target);
+    assert(!src && !dst && filter == 123);
+    return ++copies == 1 ? 0 : -1;
+}
 static DWORD retain(void *obj) { (void)obj; return ++refs; }
 static DWORD release(void *obj) { (void)obj; return --refs; }
 static HRESULT sampler(void *device, DWORD index, DWORD state, DWORD bits)
@@ -24,7 +34,7 @@ static HRESULT sampler(void *device, DWORD index, DWORD state, DWORD bits)
 
 static void check(int w, int h, float expected)
 {
-    void *ops[70] = { [1] = retain, [2] = release, [69] = sampler };
+    void *ops[70] = { [1] = retain, [2] = release, [34] = stretch, [69] = sampler };
     void **vt = ops;
     void *back = &ops, *depth = &w, *color = back;
     int width = 1920, height = 1080;
@@ -41,6 +51,14 @@ static void check(int w, int h, float expected)
     assert(writes == (w == 1920 ? 0 : 32));
     for (int i = 0; i < 16; ++i)
         assert(bias[i] == 0);
+    source = &vt;
+    target = back;
+    spatial = copies = 0;
+    assert(!RB_SceneTarget_Upscale() && copies == 0);
+    spatial = 1;
+    assert(RB_SceneTarget_Upscale() == (w != 1920));
+    assert(!RB_SceneTarget_Upscale()); /* rejected copy falls back to the old draw */
+    assert(copies == (w == 1920 ? 0 : 2));
     RB_SceneTarget_Release();
     assert(refs == 0 && depth == &w);
 }
@@ -51,5 +69,5 @@ int main(void)
     check(960, 540, -1);
     check(1286, 724, log2f(1286.0f / 1920));
     check(1920, 1080, 0);
-    puts("PASS scene mip bias and native-size HUD");
+    puts("PASS scene mip bias, spatial scaling, fallback and native-size HUD");
 }
