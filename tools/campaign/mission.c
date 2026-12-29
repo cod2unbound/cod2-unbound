@@ -614,6 +614,31 @@ static void Spawn(void)
         Write(slot, "spawnflags", Copy(Scr_GetString(2)));
     Scr_AddEntityNum(slot, 0);
 }
+/* Radiant script fields live in the host records while the entity is
+   active. Another listener woken by this same notify can still hold the
+   VM object after delete. Keep its dynamic values on that object, never
+   on the next occupant of the slot. Native methods stay unavailable. */
+static void RetainScriptFields(unsigned slot)
+{
+    extern unsigned Scr_GetEntityId(int,int), GetVariable(unsigned,unsigned), FindVariable(unsigned,unsigned);
+    Record *r = records+slot;
+    for (unsigned j = 0; j < r->count; ++j) {
+        Pair pair = r->fields[j];
+        if (!pair.value || strncasecmp(pair.key,"script_",7)) continue;
+        for (unsigned f = 0; f < fieldCount; ++f) {
+            if (strcasecmp(pair.key,fields[f])) continue;
+            unsigned object = Scr_GetEntityId(slot,0);
+            unsigned key = SL_GetCanonicalString(fields[f]);
+            if (!FindVariable(object,key)) {
+                GetVariable(object,key);
+                PushField(f,pair.value);
+                Scr_SetStructField(object,key);
+            }
+            break;
+        }
+    }
+}
+
 static void Delete(scr_entref_t ref)
 {
     SpEntity *e = Entity(ref.classnum, ref.entnum);
@@ -623,6 +648,7 @@ static void Delete(scr_entref_t ref)
     unsigned death = SL_GetString_("death",0,0xf);
     Scr_NotifyNum(ref.entnum,ref.classnum,death,0);
     SL_RemoveRefToString(death);
+    RetainScriptFields(ref.entnum);
     if (!SpRemove(&host, e->pose.id))
         Failure("delete", ref.entnum);
     Scr_FreeEntityNum(ref.entnum, ref.classnum);

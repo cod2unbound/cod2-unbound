@@ -539,6 +539,35 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(row['result'], 'stopped function next_call')
         self.assertIsNone(row['first_wait'])
 
+    def test_trigger_listeners_keep_authored_fields_through_delete(self):
+        body = b"""
+        main() {
+            t = getent("gate","targetname");
+            t.script_wave = 7;
+            t thread read_gate();
+            t thread remove_gate();
+            t notify("crossed");
+            wait .05;
+            if (!isdefined(level.seen)) missing_listener();
+            complete();
+        }
+        remove_gate() {
+            self waittill("crossed");
+            self delete();
+        }
+        read_gate() {
+            self waittill("crossed");
+            if (isdefined(self)) wrong_order();
+            level.seen = "wave" + self.script_wave;
+            if (level.seen != "wave7" || self.script_label != "west") wrong_field();
+        }
+        """
+        blob = (b'classname\0trigger_multiple\0targetname\0gate\0'
+                b'script_wave\0003\0script_label\0west\0\0')
+        setup = f'entities {len(blob)}\n'.encode() + blob + b'field int script_wave\nfield string script_label\n'
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', setup + sweep.script_input({'maps/demo.gsc': body}))
+        self.assertEqual(row['result'], 'stopped function complete')
+
     def test_authored_struct_and_node_types(self):
         payload = sweep.script_input({'maps/demo.gsc': b"""
             main() {
