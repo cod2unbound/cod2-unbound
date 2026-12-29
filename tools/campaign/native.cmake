@@ -46,6 +46,12 @@ function(campaign_native_client)
     get_property(value TARGET ${client} PROPERTY ${prop})
     set_property(TARGET campaign_client PROPERTY ${prop} "${value}")
   endforeach()
+  if(client STREQUAL "cod2_linux")
+    # The native Linux target enables cancellation cleanup on these C
+    # frames with a predicate specific to its own target name.
+    set_property(SOURCE src/platform/macos_threads.c src/Mac/DirectX_9/COpenGLVAO.c
+      APPEND PROPERTY COMPILE_OPTIONS "$<$<STREQUAL:$<TARGET_PROPERTY:NAME>,campaign_client>:-fexceptions>")
+  endif()
   if(NOT APPLE)
     file(STRINGS "${CMAKE_SOURCE_DIR}/RELEASE_VERSION" version LIMIT_COUNT 1)
     set_property(SOURCE "${dir}/entry.c" APPEND PROPERTY COMPILE_DEFINITIONS COD2_RELEASE_VERSION="${version}")

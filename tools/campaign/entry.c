@@ -43,6 +43,9 @@ int main(int argc, char **argv)
 #ifdef __APPLE__
     Mac_RaiseOpenFileLimit();
 #endif
+#if COD2_LINUX_CLIENT
+    signal(SIGPIPE, SIG_IGN);
+#endif
     Linux_FixupDataPointers();
     return SpClient(argv[1], home, argc == 3);
 #endif
