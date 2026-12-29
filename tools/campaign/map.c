@@ -82,7 +82,14 @@ char *TempMalloc(int size)
     used += size;
     return (char *)scratch + used - size;
 }
-void *Sys_GetValue(int slot) { return slot == 3 ? &traces : NULL; }
+void *Sys_GetValue(int slot)
+{
+    /* The shared mantle checks format diagnostic text even when the
+       probe discards it. One local worker owns the engine's va buffers. */
+    static va_info_t strings;
+    if (slot == 1) return &strings;
+    return slot == 3 ? &traces : NULL;
+}
 
 static trace_t Sweep(const vec3_t from, const vec3_t to)
 {

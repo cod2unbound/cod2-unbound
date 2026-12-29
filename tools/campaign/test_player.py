@@ -7,9 +7,11 @@ import sys
 import sweep
 
 
-def trace(build, data, route):
-    start = sweep.map_info(data)[1][0]
-    command = [build/'campaign_map', str(len(data)), *map(str, start), 'trace:' + route]
+def trace(build, data, route, start=None):
+    mode = 'tracefrom:' if start is not None else 'trace:'
+    if start is None:
+        start = sweep.map_info(data)[1][0]
+    command = [build/'campaign_map', str(len(data)), *map(str, start), mode + route]
     result = subprocess.run(command, input=data, stdout=subprocess.PIPE, timeout=30, check=True)
     ticks = [tuple(map(float, s.split())) for s in result.stdout.splitlines()]
     if len(ticks) != len(route) or any(t[0] != i or len(t) != 11 or
@@ -21,6 +23,12 @@ def trace(build, data, route):
 def main(build, game):
     members = sweep.catalogue(sweep.require_archives(game/'main'))
     data = sweep.read_member(members['maps/moscow.d3dbsp'], 192*sweep.MIB)
+    # Approach the low wall without pressing jump. Even a failed ledge
+    # search formats a diagnostic through the shared thread-local buffer.
+    ledge = (-871, -49, -53, 0)
+    if trace(build, data, 'w'*20, ledge) != trace(build, data, 'w'*20, ledge):
+        raise ValueError('ledge approach diverged')
+    print('PASS ledge approach')
     for route in ['.'*20, '.'*12 + 'w'*32 + '.'*12, '.'*12 + 'j'*6 + 'w'*8,
                   '.'*12 + 'c'*18 + '.'*18, '.'*12 + 'x' + '.'*28,
                   '.'*12 + 'p'*32 + '.'*32, '.'*12 + 'w'*6 + '.'*10 + 'p'*32 + '.'*32]:
