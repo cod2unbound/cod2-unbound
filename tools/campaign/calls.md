@@ -37,6 +37,10 @@ establish player survival or progress.
 
 ## Approximations and unknown original values
 
+* A moving vehicle enters a vehicle-enabled brush (observed flag 16)
+  when the swept bounds cross it from outside. This uses a yaw-aligned
+  hull expanded into world axes or the wreck collision fallback. The
+  precise original bounds, flag combinations, roll and pitch are unknown.
 * The headless sound clock uses the first matching alias variant, English
   when installed or the first available locale, and the nominal PCM byte
   rate. It rounds up to whole ticks. Variant choice, pitch and precise

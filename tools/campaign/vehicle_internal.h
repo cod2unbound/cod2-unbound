@@ -52,6 +52,7 @@ typedef struct {
     unsigned tagCount, riderCount, *riderSlots;
     Rider **riders;
     SpWorld *world;
+    int (*contacts)(SpWorld *, SpId, unsigned, const float *, const float *);
     SpLineTrace line;
     Waypoint **points;
     Vehicle **bySlot;

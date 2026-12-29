@@ -66,6 +66,7 @@ int Drive(Fleet *f, Vehicle *v)
         } else {
             v->blocked = 0;
             v->grounded = 1;
+            if (f->contacts && !f->contacts(f->world,v->id,v->hull,pose->origin,next.origin)) return 0;
             *pose = next;
             v->distance += distance;
         }

@@ -1962,7 +1962,7 @@ int MissionTick(SpHost *h)
         if (getenv("COD2_CAMPAIGN_TRACE")) fprintf(stderr,"Notify %u %u %s %s\n",h->state.tick,event->source.slot,event->name,Read(event->source.slot,"targetname") ?: "-");
         unsigned count = 0;
         if (trigger) {
-            Scr_AddEntityNum(0, 0);
+            Scr_AddEntityNum(SpResolve(h,event->attacker) ? event->attacker.slot : 0, 0);
             count = 1;
         } else if (event->amount > 0) {
             /* Script health changes have no shooter. Keep the same five

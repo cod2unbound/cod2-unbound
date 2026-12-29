@@ -15,6 +15,13 @@ extern const char *Scr_GetString(unsigned), *Scr_GetIString(unsigned);
 extern void Scr_AddEntityNum(int,int);
 
 static Fleet fleet;
+static SpVehicleContacts contacts;
+
+void SpVehicleContactProvider(SpVehicleContacts query)
+{
+    contacts = query;
+}
+
 static const char *(*surfaceAt)(SpWorld *,const float *);
 
 void SpVehicleGroundProvider(const char *(*query)(SpWorld *,const float *))
@@ -62,6 +69,7 @@ void VehicleReady(SpMission *m, SpLineTrace trace, const SpPair *tags,
 {
     if (!FleetInit(&fleet,m->world,trace,definitions,definitionCount))
         Failure("vehicle-map",0);
+    fleet.contacts = contacts;
     fleet.tags = tags;
     fleet.poses = poses;
     fleet.tagCount = count;

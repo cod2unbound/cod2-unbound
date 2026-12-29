@@ -23,7 +23,7 @@ function(campaign_native_client)
     "${dir}/entry.c" "${dir}/client.c" "${dir}/scene.c" "${dir}/host.c"
     "${dir}/player.c" "${dir}/world.c" "${dir}/collision.c" "${dir}/unarmed.c"
     "${dir}/rig.c" "${dir}/arms.c" "${dir}/overlay.c" "${dir}/briefing.c" "${dir}/inventory.c" "${dir}/nav_collision.c" "${dir}/nav.c" "${dir}/nav_route.c")
-  target_sources(campaign_client PRIVATE "${dir}/vehicle_collision.c" "${dir}/vehicle_view.c" "${dir}/calls_mix.c" "${dir}/calls_streak.c" "${dir}/vehicle_terrain.c")
+  target_sources(campaign_client PRIVATE "${dir}/calls_vehicle.c" "${dir}/vehicle_collision.c" "${dir}/vehicle_view.c" "${dir}/calls_mix.c" "${dir}/calls_streak.c" "${dir}/vehicle_terrain.c")
   set_property(SOURCE "${dir}/host.c" APPEND PROPERTY COMPILE_OPTIONS -std=gnu11)
   target_sources(campaign_client PRIVATE "${dir}/save.c" "${dir}/save_fields.c" "${dir}/save_world.c"
     "${dir}/save_input.c" "${dir}/save_native.c")
