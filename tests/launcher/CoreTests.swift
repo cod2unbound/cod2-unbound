@@ -124,6 +124,11 @@ import Foundation
         }
         let fitsOriginal = (0...40).last { roomy($0, .original) }!, fitsCoD2x = (0...40).last { roomy($0, .cod2x) }!
         precondition(fitsCoD2x == fitsOriginal + 1, "CoD2x runs one command more than the original")
+        crowded.hdrEnabled = true
+        crowded.sharperScaling = true
+        precondition(roomy(fitsOriginal - 2, .original) && !roomy(fitsOriginal - 1, .original))
+        crowded.hdrEnabled = false
+        crowded.sharperScaling = false
         crowded.advanced = lines(fitsCoD2x + 1)
         precondition((try? crowded.launchConfig(migrated: false)) != nil, "the options alone are valid")
         precondition(GameLaunchPlan.largestStartProblem(settings: crowded, dataPath: "/Game", homePath: "/Home", migrated: false, engine: .cod2x, metal: true)?
@@ -215,6 +220,20 @@ import Foundation
         let scaledGLPlan = try GameLaunchPlan(settings: scaled, dataPath: "/Game", homePath: "/Home")
         let fullPlan = try GameLaunchPlan(settings: GameSettings(), dataPath: "/Game", homePath: "/Home", metal: true)
         precondition(scaledGLPlan.arguments == fullPlan.arguments, "Full or OpenGL: the command line is unchanged")
+
+        precondition(!olderSettings.hdrEnabled && !olderSettings.sharperScaling)
+        scaled.sharperScaling = true
+        scaled.hdrEnabled = true
+        let restored = try JSONDecoder().decode(GameSettings.self, from: JSONEncoder().encode(scaled))
+        let both = flat(try restored.launchDvars(migrated: true, metal: true))
+        precondition(both == scaledMigrated + ["r_metalFX 1", "r_hdr 1"])
+        precondition(restored.metalDvars(metal: false).isEmpty)
+        scaled.renderScale = 100
+        precondition(flat(scaled.metalDvars(metal: true)) == ["r_hdr 1"])
+        scaled.hdrEnabled = false
+        precondition(scaled.metalDvars(metal: true).isEmpty)
+        scaled.renderScale = 67
+        precondition(flat(scaled.metalDvars(metal: true)) == ["r_renderScale 67", "r_metalFX 1"])
 
         // Original 1.3 joins stock 1.3 servers only; CoD2x joins both.
         var codx = stock; codx.fields["shortversion"] = "1.4.6.8"

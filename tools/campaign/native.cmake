@@ -1,0 +1,36 @@
+# Opt into a separate native executable without adding any sources, options
+# or dependencies to the regular client and server targets.
+if(NOT COD2_CAMPAIGN OR NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+  return()
+endif()
+add_subdirectory("${CMAKE_CURRENT_LIST_DIR}" "${CMAKE_BINARY_DIR}/campaign" EXCLUDE_FROM_ALL)
+function(campaign_native_client)
+  if(NOT TARGET cod2_macos OR COD2_FEATURE_CFLAGS MATCHES "COD2_CODX=1")
+    message(FATAL_ERROR "The campaign window needs a plain native Mac configuration")
+  endif()
+  set(dir "${CMAKE_CURRENT_FUNCTION_LIST_DIR}")
+  get_target_property(sources cod2_macos SOURCES)
+  list(FILTER sources EXCLUDE REGEX "/(unix/linux_common|PC/qcommon/common|PC/bgame/bg_(pmove|jump|mantle))\\.c$")
+  # Isolate callbacks for weapon and player animation services without
+  # setting any file properties on the multiplayer sources.
+  foreach(unit pmove jump mantle)
+    set(file "${CMAKE_BINARY_DIR}/campaign_${unit}.c")
+    file(GENERATE OUTPUT "${file}" CONTENT
+      "#include \"unarmed.h\"\n#include \"PC/bgame/bg_${unit}.c\"\n")
+    list(APPEND sources "${file}")
+  endforeach()
+  add_executable(campaign_client EXCLUDE_FROM_ALL ${sources}
+    "${dir}/entry.c" "${dir}/client.c" "${dir}/scene.c" "${dir}/host.c"
+    "${dir}/player.c" "${dir}/world.c" "${dir}/collision.c" "${dir}/unarmed.c")
+  set_property(SOURCE "${dir}/host.c" APPEND PROPERTY COMPILE_OPTIONS -std=gnu11)
+  add_dependencies(campaign_client cod2_datagen)
+  foreach(prop INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS COMPILE_FEATURES
+               LINK_OPTIONS LINK_LIBRARIES BUILD_RPATH)
+    get_property(value TARGET cod2_macos PROPERTY ${prop})
+    set_property(TARGET campaign_client PROPERTY ${prop} "${value}")
+  endforeach()
+  target_link_libraries(campaign_client PRIVATE campaign_vm)
+  target_include_directories(campaign_client PRIVATE "${dir}")
+  target_compile_definitions(campaign_client PRIVATE COD2_CAMPAIGN=1 CAMPAIGN_WINDOW=1)
+endfunction()
+cmake_language(DEFER CALL campaign_native_client)

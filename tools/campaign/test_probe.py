@@ -1,6 +1,7 @@
 """Small synthetic cases. The licensed sweep is a separate, explicit check."""
 from pathlib import Path
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -46,6 +47,211 @@ class ScriptTests(unittest.TestCase):
         self.assertNotEqual(row['exit'], 0)
         self.assertFalse(row['compiled'])
         self.assertEqual(row['missing'], ['maps/absent.gsc'])
+
+    def test_wait_returns_and_clock(self):
+        row = self.probe(b'main() { wait .10; if (gettime() == 100) right_time(); wrong_time(); }')
+        self.assertEqual(row['result'], 'stopped function right_time')
+        self.assertEqual(row['first_wait'], 'time 0 2')
+        self.assertEqual(row['tick'], 2)
+        row = self.probe(b'main() { x = 1; }')
+        self.assertEqual(row['result'], 'returned')
+        self.assertIsNone(row['first_wait'])
+
+    def test_notify_payload_and_endon(self):
+        row = self.probe(b'''
+        main() {
+            level thread listener();
+            level thread cancelled();
+            wait .05;
+            level notify("done", 42);
+            wait .1;
+            if (level.value == 42) complete();
+            missed();
+        }
+        listener() { level waittill("done", n); level.value = n; }
+        cancelled() { level endon("done"); wait .1; leaked(); }
+        ''')
+        self.assertEqual(row['result'], 'stopped function complete')
+        self.assertEqual(row['tick'], 3)
+        row = self.probe(b'main() { level waittill("outside"); unreachable(); }')
+        self.assertEqual(row['result'], 'waiting')
+        self.assertEqual(row['first_wait'], 'notify 0 outside')
+
+    def test_settings_and_resource_identity(self):
+        row = self.probe(b'''
+        main() {
+            if (getcvar("local") != "") leaked();
+            setsavedcvar("local", "34");
+            if (getcvarint("LOCAL") != 34) lost();
+            setcullfog(10,100,0,1,.5,2);
+            setexpfog(.002,.3,.2,0,0);
+            precachemodel("tree");
+            precacheitem("kit");
+            precacheshellshock("impact");
+            a = loadfx("test");
+            if (a != loadfx("test") || a == loadfx("other")) bad_id();
+            wait .05;
+        }
+        ''')
+        self.assertEqual(row['result'], 'returned')
+        self.assertEqual(row['first_wait'], 'time 0 1')
+        self.assertEqual(row['resources'], 5)
+
+    def test_entity_lookup(self):
+        row = self.probe(b'''
+        main() {
+            if (isdefined(getent("absent", "targetname"))) fake();
+            arr = getentarray("player", "classname");
+            if (arr.size != 1 || arr[0].classname != "player") bad_player();
+            if (arr[0] != getent("player", "classname")) bad_ref();
+            arr[0].origin = (4,5,6);
+            if (arr[0].origin != (4,5,6)) stale();
+            found();
+        }
+        ''')
+        self.assertEqual(row['result'], 'stopped function found')
+
+    def test_endon_is_not_a_wait(self):
+        row = self.probe(b'main() { level endon("quit"); next_call(); }')
+        self.assertEqual(row['result'], 'stopped function next_call')
+        self.assertIsNone(row['first_wait'])
+
+    def test_authored_struct_and_node_types(self):
+        payload = sweep.script_input({'maps/demo.gsc': b"""
+            main() {
+                if (level.struct.size != 1 || level.struct[0].cost != 23) bad_struct();
+                n = getnodearray("entry", "targetname");
+                if (n.size != 1 || n[0].cost != 42) bad_node();
+                if (level.player != getent("player", "classname")) bad_player();
+                wait .05;
+            }"""})
+        blob = (b'classname\0script_struct\0cost\00023\0\0'
+                b'classname\0node_pathnode\0targetname\0entry\0cost\00042\0\0')
+        setup = f'entities {len(blob)}\n'.encode() + blob + b'field int cost\n'
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', setup + payload)
+        self.assertEqual(row['result'], 'returned')
+        self.assertEqual(row['first_wait'], 'time 0 1')
+
+    def test_opening_carries_authored_view_and_fog(self):
+        blob = (b'classname\0info_player_start\0origin\x00' b'16 32 64\0'
+                b'angles\x00' b'0 45 0\0\0')
+        setup = f'entities {len(blob)}\n'.encode() + blob
+        payload = sweep.script_input({'maps/demo.gsc': b"""
+            main() {
+                setculldist(1200);
+                setexpfog(.125, .25, .75, .5, 1);
+                wait .05;
+                unavailable();
+            }"""})
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', setup + payload)
+        self.assertEqual(row['result'], 'stopped function unavailable')
+        self.assertEqual(row['first_wait'], 'time 0 1')
+        self.assertEqual(list(map(float, row['opening'].split())),
+                         [16, 32, 64, 0, 45, 0, 1200, 0, 1, .125, .25, .75, .5, 1])
+
+    def test_tag_attachment_requires_model_data(self):
+        payload = sweep.script_input({'maps/demo.gsc': b"""
+            main() {
+                a = spawn("script_model", (0,0,0));
+                a setmodel("xmodel/test");
+                b = spawn("script_origin", (0,0,1));
+                b linkto(a, "tag_demo");
+                wait .05;
+                b unlink();
+            }"""})
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', payload)
+        self.assertEqual(row['result'], 'stopped method linkto-missing-tag')
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', b'tag xmodel/test tag_demo\n' + payload)
+        self.assertEqual(row['result'], 'returned')
+
+    def test_mover_completion_reaches_waiter(self):
+        row = self.probe(b"""
+            main() {
+                e = spawn("script_origin", (0,0,0));
+                e moveto((40,10,20), .2, .05, .05);
+                e waittill("movedone");
+                if (e.origin != (40,10,20)) bad_position();
+                reached();
+            }""")
+        self.assertEqual(row['result'], 'stopped function reached')
+        self.assertEqual(row['tick'], 4)
+
+    def test_live_shared_world(self):
+        blob = (b'classname\0trigger_use\0targetname\0button\0radius\00080\0height\00064\0\0'
+                b'classname\0script_brushmodel\0targetname\0lift\0model\0*2\0\0'
+                b'classname\0trigger_once\0targetname\0sensor\0model\0*1\0origin\00020 0 0\0\0')
+        setup = f'entities {len(blob)}\n'.encode() + blob
+        payload = sweep.script_input({'maps/demo.gsc': b"""
+            main() {
+                e = getent("lift", "targetname");
+                e moveto((40,0,0), .15);
+                button = getent("button", "targetname");
+                button waittill("trigger", who);
+                if (who != level.player || who.origin != (10,0,0)) bad_contact();
+                getent("sensor", "targetname") waittill("trigger");
+                e waittill("movedone");
+                if (gettime() != 150 || e.origin != (40,0,0)) late();
+                e notsolid();
+                button waittill("trigger");
+                if (gettime() != 200) held();
+                wait .1;
+                if (gettime() != 300) early();
+                reached();
+            }"""})
+        subprocess.run([BUILD/'campaign_live_test'], input=setup + payload, check=True, timeout=10)
+
+    def test_weapon_slots_and_ammunition(self):
+        weapons = (b'weapon rifle 1 5 30 25\nweapon sidearm 1 8 40 40\n'
+                   b'weapon throwable 2 4 4 4\n')
+        payload = sweep.script_input({'maps/demo.gsc': b"""
+            main() {
+                p = level.player;
+                p giveweapon("Rifle");
+                p giveweapon("sidearm");
+                p giveweapon("throwable");
+                if (!p hasweapon("rifle") || !p switchtoweapon("sidearm")) missing();
+                if (p getweaponslotweapon("primaryb") != "sidearm") slot();
+                if (p getweaponslotammo("primary") != 20) reserve();
+                p setweaponslotclipammo("primary", 900);
+                if (p getweaponclipammo("rifle") != 5) capacity();
+                p setweaponclipammo("throwable", -1);
+                if (p getweaponclipammo("throwable") != 0) negative();
+                p takeweapon("rifle");
+                if (p switchtoweapon("rifle")) stale();
+                p takeallweapons();
+                if (p hasweapon("sidearm") || p hasweapon("throwable")) leaked();
+                wait .05;
+            }"""})
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', weapons+payload)
+        self.assertEqual(row['result'], 'returned')
+
+    def test_hud_fade_and_transition(self):
+        row = self.probe(b"""
+            main() {
+                e = newhudelem();
+                e.alpha = 0;
+                e.x = 320;
+                e setshader("fixture", 400, 200);
+                e fadeovertime(.20);
+                e.alpha = 1;
+                wait .1;
+                if (e.alpha != .5 || e.x != 320) bad_midpoint();
+                wait .1;
+                if (e.alpha != 1) bad_finish();
+                e settext(&"FIXTURE_TEXT");
+                e destroy();
+                objective_add(1,"active",&"FIXTURE_GOAL",(10,20,30));
+                objective_current(1);
+                objective_state(1,"done");
+                objective_delete(1);
+                cinematic("fixture");
+                changelevel("next",false);
+            }""")
+        self.assertEqual(row['result'], 'returned')
+        self.assertEqual(row['tick'], 4)
+        self.assertEqual(row['movie'], '4 fixture')
+        self.assertEqual(row['transition'], '4 next')
+        self.assertEqual(row['objective'], '4 1 active FIXTURE_GOAL')
 
     def test_mp_name_overlap(self):
         found = sweep.mp_bindings()

@@ -1,0 +1,316 @@
+--- a/native/d3d9metal/src/lib.rs
++++ b/native/d3d9metal/src/lib.rs
+@@ -82,6 +82,12 @@
+     buffers
+ }
+
++/// Update the headroom of the attachment on this host layer, if present.
++#[unsafe(no_mangle)]
++pub extern "C" fn d3d9metal_set_edr_headroom(layer: usize, peak: f32) {
++    mtld3d_unix::set_edr_headroom(layer, peak);
++}
++
+ /// The native runtime's dispatcher, called in process where Wine's would be.
+ ///
+ /// Every thunk but the logger's runs between the host's `blocking_begin` and
+--- a/native/include/d3d9metal.h
++++ b/native/include/d3d9metal.h
+@@ -134,6 +134,14 @@
+  */
+ unsigned d3d9metal_take_gpu_time(uint64_t *busy_ns);
+
++/* Whole BGRA8 resolved scene to whole BGRA8 back buffer before drawing 2D.
++ * Pass this as the StretchRect filter with null rectangles. */
++#define D3D9METAL_SCENE_UPSCALE 0x4d465853u
++
++/* Extended-linear RGBA16Float host layers only. Publish the current display
++ * headroom (1 for SDR). Ignored while the layer has no device. */
++void d3d9metal_set_edr_headroom(uintptr_t layer, float peak);
++
+ #ifdef __cplusplus
+ }
+ #endif
+--- a/unix/shared/src/commands.rs
++++ b/unix/shared/src/commands.rs
+@@ -637,6 +637,8 @@
+     /// pipeline's raw handle. Mip fields select endpoints. Region fields carry
+     /// destination extent. Other fields are zero.
+     TransferDepth = 8,
++    /// Native host only: enlarge a resolved colour texture before the HUD.
++    SceneUpscale = 9,
+ }
+
+ /// Fixed-size blit command struct.
+--- a/unix/shared/src/lib.rs
++++ b/unix/shared/src/lib.rs
+@@ -28,6 +28,9 @@
+ pub mod trig;
+ pub mod tsc;
+ pub mod upload_feedback;
++
++/// Native-host StretchRect filter for a whole, opaque scene.
++pub const SCENE_UPSCALE: u32 = u32::from_be_bytes(*b"MFXS");
+
+ pub use commands::{
+     BlitCommand, BlitCommandType, Command, CommandType, CopyBufferToBufferInfo,
+--- a/unix/unix/src/encoder/ops.rs
++++ b/unix/unix/src/encoder/ops.rs
+@@ -741,6 +741,34 @@
+         }
+         return;
+     }
++    // The host resolves MSAA first. Preserve the copy's ordering and lifetime
++    // through the existing inter-pass blit list, including a trailing copy when
++    // a frame has no HUD. No wait or CPU readback is needed.
++    if filter == mtld3d_shared::SCENE_UPSCALE
++        && src_info.mip_level == 0 && dst_info.mip_level == 0
++        && surface_slice(src_info).is_none() && surface_slice(dst_info).is_none()
++        && src_info.sample_count <= 1 && dst_info.sample_count <= 1
++        && src_dims.0 < dst_dims.0 && src_dims.1 < dst_dims.1
++        && src_region.w == src_dims.0 && src_region.h == src_dims.1
++        && dst_region.w == dst_dims.0 && dst_region.h == dst_dims.1
++        && [src_info.format, dst_info.format].into_iter().all(|format| {
++            map_for_encoder(format, enc).is_some_and(|m| m.metal_pixel_format() == PixelFormat::Bgra8Unorm)
++        })
++    {
++        enc.flush_pending_clears();
++        enc.end_current_pass("scene_upscale");
++        let mut copy = BlitCommand::copy_texture_to_texture_full_mip(
++            src_handle, dst_handle, 0, dst_dims.0, dst_dims.1,
++        );
++        copy.cmd = mtld3d_shared::BlitCommandType::SceneUpscale as u32;
++        enc.push_stretch_rect_blit(copy);
++        return;
++    }
++    let filter = if filter == mtld3d_shared::SCENE_UPSCALE {
++        mtld3d_types::D3DTEXF_LINEAR
++    } else {
++        filter
++    };
+     if render_quad {
+         // Render-quad path (a size change and/or a format conversion): render
+         // the source onto a quad covering the destination rect. The
+--- a/unix/unix/src/lib.rs
++++ b/unix/unix/src/lib.rs
+@@ -103,6 +103,9 @@
+     unsafe { handler(args) }
+ }
+
++#[cfg(feature = "native-host")]
++pub use metal::set_edr_headroom;
++
+ /// GPU busy time of the buffers finished since the last call, for the native host's own records.
+ ///
+ /// `(nanoseconds, buffers)`; a count of zero is no measurement.
+--- a/unix/unix/src/metal.rs
++++ b/unix/unix/src/metal.rs
+@@ -37,6 +37,8 @@
+ pub use gamma::set_gamma_ramp;
+ #[cfg(feature = "native-host")]
+ use host_layer as macdrv;
++#[cfg(feature = "native-host")]
++pub use host_layer::set_edr_headroom;
+ pub use layer::{LayerAttachRequest, PresentPacing};
+ pub use macdrv::{
+     attach_metal_layer, declare_latency_critical_activity, detach_metal_layer,
+--- a/unix/unix/src/metal/command.rs
++++ b/unix/unix/src/metal/command.rs
+@@ -554,6 +554,7 @@
+     stamp: SubmitStamp,
+     ring: &'a mut UploadRing,
+     planes: &'a mut PlanePool,
++    upscale: &'a UpscaleCache,
+ }
+
+ /// Processes a frame into its command buffers and commits them.
+@@ -702,6 +703,7 @@
+     let mut ctx = EncodeContext {
+         device: &device,
+         stamp: stamp.upload(),
++        upscale: record.upscale(),
+         ring,
+         planes,
+     };
+@@ -955,6 +957,12 @@
+         .filter(|att| att.gamma_active())
+         .map_or(0, |att| att.layer());
+
++    if hdr && current > 1.0 {
++        mtld3d_shared::log_once_info!(
++            target: LOG_TARGET,
++            "present: HDR drawable with {current:.2}x headroom",
++        );
++    }
+     let presented = if hdr {
+         match route {
+             PresentRoute::Upscale => encode_hdr_present_upscaled(
+@@ -2357,11 +2365,29 @@
+     for (i, cmd) in blits.iter().enumerate() {
+         mtld3d_shared::crumb!("blit:cmd", u64::from(cmd.cmd), i as u64);
+         match BlitCommandType::from_repr(cmd.cmd) {
+-            Some(BlitCommandType::TransferDepth) => {
++            Some(BlitCommandType::TransferDepth | BlitCommandType::SceneUpscale) => {
+                 if let Some(encoder) = blit.take() {
+                     encoder.endEncoding();
+                 }
+-                if !super::depth_transfer::encode(cmd_buf, cmd, ctx.planes, &ctx.stamp) {
++                if cmd.cmd == BlitCommandType::SceneUpscale as u32 {
++                    // SAFETY: the same retained texture handles and lifetime as
++                    // CopyTextureToTexture. Both name whole BGRA8 render targets.
++                    let source = unsafe { MetalHandle::<MTLTextureKind>::new(cmd.src_handle) };
++                    // SAFETY: the destination is retained through submission too.
++                    let target = unsafe { MetalHandle::<MTLTextureKind>::new(cmd.dst_handle) };
++                    let (Some(src), Some(dst)) = (source.into_retained(), target.into_retained()) else {
++                        return false;
++                    };
++                    // Gamma and HDR belong to the final present, after the HUD.
++                    if encode_sdr_upscaled(cmd_buf, ctx.upscale, &src, &dst, 0) {
++                        mtld3d_shared::log_once_info!(target: LOG_TARGET, "scene: MetalFX spatial upscale");
++                    } else {
++                        mtld3d_shared::log_once_warn!(target: LOG_TARGET, "scene: MetalFX unavailable, using linear stretch");
++                        if !encode_present_copy(cmd_buf, &src, &dst, 0) {
++                            return false;
++                        }
++                    }
++                } else if !super::depth_transfer::encode(cmd_buf, cmd, ctx.planes, &ctx.stamp) {
+                     return false;
+                 }
+                 if i + 1 < blits.len() {
+--- a/unix/unix/src/metal/command/tests.rs
++++ b/unix/unix/src/metal/command/tests.rs
+@@ -877,6 +877,7 @@
+     let mut ctx = EncodeContext {
+         device: &device,
+         stamp: SubmitStamp::new(params).upload(),
++        upscale: record.upscale(),
+         ring: &mut ring,
+         planes: &mut planes,
+     };
+@@ -1445,6 +1446,7 @@
+         let mut ctx = EncodeContext {
+             device: &device,
+             stamp: SubmitStamp::new(&params),
++            upscale: &super::UpscaleCache::new(),
+             ring: &mut ring,
+             planes: &mut planes,
+         };
+--- a/unix/unix/src/metal/host_layer.rs
++++ b/unix/unix/src/metal/host_layer.rs
+@@ -30,7 +30,7 @@
+ //!   resizes the drawable to follow the layer's bounds, as in the Wine build.
+ //!   The host keeps the layer alive and in place for as long as a device
+ //!   presents into it, and resizes it from whichever thread it likes.
+-//! - The layer reports SDR, a backing scale of 1 and no occlusion: the
++//! - The host supplies EDR headroom, with a backing scale of 1 and no occlusion: the
+ //!   display, the cursor and the window's visibility are the host's.
+ //! - Nothing runs on the main thread, so there is no main-thread hop for a
+ //!   caller to deadlock on.
+@@ -108,7 +108,7 @@
+     if hdr_enable {
+         mtld3d_shared::log_once_info!(
+             target: LOG_TARGET,
+-            "present: color.hdr.enable on a native host: the host's layer stays SDR",
++            "present: the native host controls EDR on its layer",
+         );
+     }
+     if software_cursor.resolve(false) {
+@@ -117,7 +117,7 @@
+             "cursor: cursor.software on a native host: the host draws its own cursor",
+         );
+     }
+-    configure_layer(&layer, &device);
++    configure_layer(&layer, &device, hdr_enable);
+     let layer_addr = Retained::as_ptr(&layer) as usize;
+     let panel_hz = host.display_modes().first().map_or(60, |&(_, _, hz)| hz);
+     let min_duration = min_present_duration(f64::from(panel_hz), &pacing);
+@@ -251,14 +251,12 @@
+ /// The display reconciliation of a native host, against the host's first display mode.
+ ///
+ /// The host owns the window and its screen, so the display-derived state is
+-/// what a layer with no screen has: SDR at headroom 1, never occluded, a
++/// published by the host. A native layer is never marked occluded and has a
+ /// backing scale of 1. What a `Reset` changed is the pacing, so the throttle
+ /// is derived again from the pacing the record now holds.
+ fn refresh_attachment_on_main(att: &Arc<Attachment>) {
+     att.end_headroom_refresh();
+-    att.set_hdr_active(false);
+     att.set_window_occluded(false);
+-    att.set_headroom(1.0);
+     att.set_backing_scale(1);
+     let panel_hz = mtld3d_core::native_host::get()
+         .and_then(|host| host.display_modes().first().map(|&(_, _, hz)| hz))
+@@ -267,15 +265,27 @@
+     att.set_min_present_duration(min_present_duration(f64::from(panel_hz), &pacing));
+ }
+
++/// The host reads NSScreen on the main thread. The presenter sees only the
++/// published number and the pixel format of the drawable it actually acquired.
++pub fn set_edr_headroom(layer: usize, peak: f32) {
++    if let Some(att) = attachment::find_by_layer(layer) {
++        att.set_hdr_active(peak > 1.0);
++        att.set_headroom(if peak.is_finite() { peak.max(1.0) } else { 1.0 });
++    }
++}
++
+ /// Configure a host layer for the device, in an explicit transaction on the calling thread.
+ fn configure_layer(
+     layer: &CAMetalLayer,
+     device: &objc2::runtime::ProtocolObject<dyn objc2_metal::MTLDevice>,
++    host_edr: bool,
+ ) {
+     CATransaction::begin();
+     CATransaction::setDisableActions(true);
+     layer.setDevice(Some(device));
+-    layer.setPixelFormat(objc2_metal::MTLPixelFormat::BGRA8Unorm);
++    if !host_edr || layer.pixelFormat() != objc2_metal::MTLPixelFormat::RGBA16Float {
++        layer.setPixelFormat(objc2_metal::MTLPixelFormat::BGRA8Unorm);
++    }
+     layer.setOpaque(true);
+     // Nothing reads the drawable: every guest read of the frame goes to the
+     // back-buffer texture, and present writes it through render passes.
+--- a/windows/core/src/passes.rs
++++ b/windows/core/src/passes.rs
+@@ -7074,7 +7074,7 @@
+     texture_view_to_base: &FxHashMap<MetalHandle<MTLTextureKind>, MetalHandle<MTLTextureKind>>,
+ ) -> BlitEffect {
+     match BlitCommandType::from_repr(blit.cmd) {
+-        Some(BlitCommandType::CopyTextureToTexture) => {
++        Some(BlitCommandType::CopyTextureToTexture | BlitCommandType::SceneUpscale) => {
+             if handle_names_texture(blit.src_handle, target.texture, texture_view_to_base) {
+                 BlitEffect::Reads
+             } else if handle_names_texture(blit.dst_handle, target.texture, texture_view_to_base)
+@@ -7262,6 +7262,7 @@
+             | BlitCommandType::CopyBufferToStencil
+             | BlitCommandType::TransferDepth
+             | BlitCommandType::CopyTextureToTexture
++            | BlitCommandType::SceneUpscale
+             | BlitCommandType::GenerateMipmaps,
+         )
+         | None => true,
+@@ -7286,7 +7287,11 @@
+ /// `BlitCommandType` a compile error here, forcing the author to classify it.
+ const fn blit_read_texture(blit: &BlitCommand) -> Option<MetalHandle<MTLTextureKind>> {
+     let handle = match BlitCommandType::from_repr(blit.cmd) {
+-        Some(BlitCommandType::CopyTextureToTexture | BlitCommandType::TransferDepth) => {
++        Some(
++            BlitCommandType::CopyTextureToTexture
++            | BlitCommandType::SceneUpscale
++            | BlitCommandType::TransferDepth,
++        ) => {
+             blit.src_handle
+         }
+         Some(BlitCommandType::GenerateMipmaps) => blit.dst_handle,
+--- a/windows/d3d9/src/device.rs
++++ b/windows/d3d9/src/device.rs
+@@ -9330,7 +9330,10 @@
+         return D3DERR_INVALIDCALL;
+     }
+     // StretchRect accepts only the NONE/POINT/LINEAR texture filters.
+-    if !matches!(filter, D3DTEXF_NONE | D3DTEXF_POINT | D3DTEXF_LINEAR) {
++    // Only the native host can request a spatial upscale, for a whole surface.
++    let scene = cfg!(target_os = "macos") && filter == mtld3d_shared::SCENE_UPSCALE
++        && src_rect.is_null() && dst_rect.is_null();
++    if !scene && !matches!(filter, D3DTEXF_NONE | D3DTEXF_POINT | D3DTEXF_LINEAR) {
+         mtld3d_shared::log_once_warn!(
+             target: crate::LOG_TARGET,
+             "reject StretchRect: invalid filter {filter} → INVALIDCALL"

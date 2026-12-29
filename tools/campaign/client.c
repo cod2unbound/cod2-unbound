@@ -1,0 +1,84 @@
+/* Own the startup order and error boundary in this target only. The common
+   implementation keeps the error buffer and clock scale private. */
+#include "PC/qcommon/common.c"
+
+extern void Sys_InitMainThread(void), Sys_InitStreamThread(void), Dvar_Init(void);
+extern void Swap_Init(void), Cbuf_Init(void), Cmd_Init(void), CL_InitKeyCommands(void);
+extern void Dvar_SetFromStringByName(const char *, const char *);
+extern const dvar_t *Dvar_RegisterFloat(const char *, float, float, float, int);
+extern const dvar_t *Dvar_RegisterBool(const char *, int, int);
+extern void FS_InitFilesystem(void), Com_InitHunkMemory(void), FxMem_Init(void);
+extern void Sys_Init(void), Scr_Init(void), XAnimInit(void), DObjInit(void);
+extern void CL_InitOnceForAllClients(void), CL_InitRenderer(void), SND_Init(void);
+extern const dvar_t *cg_marks;
+extern int FX_InitSystem(int);
+extern void BG_RegisterDvars(void), CL_Init(void);
+extern int Sys_SystemMemoryMB(void);
+extern int SpScene(int check);
+
+static void Settings(const char *data, const char *home, int check)
+{
+    Dvar_SetFromStringByName("fs_basepath", data);
+    Dvar_SetFromStringByName("fs_homepath", home);
+    Dvar_SetFromStringByName("r_fullscreen", "0");
+    Dvar_SetFromStringByName("r_mode", "1280x720");
+    Dvar_SetFromStringByName("r_vsync", "1");
+    Dvar_SetFromStringByName("cl_voice", "0");
+    Dvar_SetFromStringByName("snd_volume", check ? "0" : "0.5");
+    Dvar_RegisterInt("sys_sysMB", Sys_SystemMemoryMB(), 0, 65536, 0);
+    com_dedicated = (dvar_t *)Dvar_RegisterInt("dedicated", 0, 0, 0, 0x1040);
+    com_maxfps = Dvar_RegisterInt("com_maxfps", 0, 0, 1000, 0x1001);
+    com_developer = Dvar_RegisterInt("developer", 0, 0, 2, 0x1000);
+    com_developer_script = Dvar_RegisterBool("developer_script", 0, 0x1000);
+    com_logfile = Dvar_RegisterInt("logfile", 0, 0, 2, 0x1000);
+    com_statmon = Dvar_RegisterBool("com_statmon", 0, 0x1000);
+    com_timescale = Dvar_RegisterFloat("timescale", 1, .001f, 1000, 0x1088);
+    com_fixedtime = Dvar_RegisterInt("fixedtime", 0, 0, 1000, 0x1080);
+    com_viewlog = Dvar_RegisterInt("viewlog", 0, 0, 2, 0x1080);
+    sv_paused = Dvar_RegisterInt("sv_paused", 0, 0, 2, 0x1040);
+    cl_paused = Dvar_RegisterInt("cl_paused", 0, 0, 2, 0x1040);
+    com_sv_running = Dvar_RegisterBool("sv_running", 0, 0x1040);
+    com_animCheck = Dvar_RegisterBool("com_animCheck", 0, 0x1000);
+    com_codeTimeScale = 1;
+    com_timescaleValue = 1;
+}
+
+int SpClient(const char *data, const char *home, int check)
+{
+    Sys_InitMainThread();
+    if (setjmp(*(jmp_buf *)Sys_GetValue(2))) {
+        fprintf(stderr, "Campaign stopped: %s\n", com_errorMessage);
+        return 1;
+    }
+    Dvar_Init();
+    Sys_Milliseconds();
+    Sys_InitStreamThread();
+    Swap_Init();
+    Cbuf_Init();
+    Cmd_Init();
+    Settings(data, home, check);
+    CL_InitKeyCommands();
+    FS_InitFilesystem();
+    CL_SwitchToLocalClient(0);
+    Com_InitHunkMemory();
+    FxMem_Init();
+    Sys_Init();
+    Scr_Init();
+    XAnimInit();
+    DObjInit();
+    CL_InitOnceForAllClients();
+    CL_Init();
+    BG_RegisterDvars();
+    const char *cache = getenv("COD2_MAC_SHADER_CACHE");
+    if (!cache || !*cache) {
+        fprintf(stderr, "Prepare the native shader cache before starting the campaign.\n");
+        return 2;
+    }
+    fprintf(stderr, "Campaign shader cache: %s\n", cache);
+    CL_InitRenderer();
+    SND_Init();
+    /* The renderer visits decals even in a scene with no combat. */
+    cg_marks = Dvar_RegisterBool("cg_marks", 0, 0x1001);
+    FX_InitSystem(1);
+    return SpScene(check);
+}

@@ -1,0 +1,297 @@
+#include "world.h"
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+
+const SpField spBodyFields[] = {
+    SP_FIELD(SpBody, id, "slot+generation"), SP_FIELD(SpBody, target, "slot+generation"),
+    SP_FIELD(SpBody, nextTarget, "slot+generation"), SP_FIELD(SpBody, move, "motion"),
+    SP_FIELD(SpBody, turn, "motion"), SP_FIELD(SpBody, solid, "bool"),
+    SP_FIELD(SpBody, brush, "u32"), SP_FIELD(SpBody, trigger, "i32"),
+    SP_FIELD(SpBody, radius, "f32"), SP_FIELD(SpBody, height, "f32"),
+    SP_FIELD(SpBody, inside, "bool"), SP_FIELD(SpBody, fired, "bool"),
+    SP_FIELD(SpBody, health, "i32"), SP_FIELD(SpBody, dead, "bool"), {0}
+};
+const SpField spMotionFields[] = {
+    SP_FIELD(SpMotion, from, "vec3"), SP_FIELD(SpMotion, to, "vec3"),
+    SP_FIELD(SpMotion, start, "u32"), SP_FIELD(SpMotion, duration, "u32"),
+    SP_FIELD(SpMotion, accelerate, "f32"), SP_FIELD(SpMotion, decelerate, "f32"), {0}
+};
+const SpField spWorldFields[] = {
+    SP_FIELD(SpWorld, start, "slot+generation"), SP_FIELD(SpWorld, vehicle, "slot+generation"),
+    SP_FIELD(SpWorld, using, "bool"), SP_FIELD(SpWorld, records, "string-pairs[]"),
+    SP_FIELD(SpWorld, bodies, "body[]"), {0}
+};
+
+const char *SpRead(const SpRecord *r, const char *name)
+{
+    for (unsigned i = 0; i < r->count; i++)
+        if (!strcasecmp(r->fields[i].key, name))
+            return r->fields[i].value;
+    return NULL;
+}
+
+static char *Quoted(char **p)
+{
+    while (**p && (unsigned char)**p <= ' ')
+        ++*p;
+    if (**p != '"')
+        return NULL;
+    char *start = ++*p;
+    char *end = strchr(start, '"');
+    if (!end)
+        return NULL;
+    *end = 0;
+    *p = end + 1;
+    return start;
+}
+
+/* The collision loader already checked the lump limits. Do not edit the
+   renderer's copy, even while tokenizing the strings. */
+int SpParse(SpHost *h, SpRecord *records, const char *text, size_t length)
+{
+    if (!length || length > (16u << 20))
+        return 0;
+    char *p = SpAlloc(h, length + 1);
+    if (!p)
+        return 0;
+    memcpy(p, text, length);
+    for (;;) {
+        while (*p && (unsigned char)*p <= ' ')
+            p++;
+        if (!*p)
+            return 1;
+        if (*p++ != '{')
+            return 0;
+        SpPair pairs[512];
+        unsigned count = 0;
+        for (;;) {
+            while (*p && (unsigned char)*p <= ' ')
+                p++;
+            if (*p == '}') {
+                p++;
+                break;
+            }
+            if (count == 512 || !(pairs[count].key = Quoted(&p)) ||
+                !(pairs[count].value = Quoted(&p)))
+                return 0;
+            count++;
+        }
+        SpEntity *e = SpSpawn(h);
+        if (!e)
+            return 0;
+        SpRecord *r = records + e->pose.id.slot;
+        r->fields = SpAlloc(h, count * sizeof(*pairs));
+        if (!r->fields)
+            return 0;
+        memcpy(r->fields, pairs, count * sizeof(*pairs));
+        r->count = count;
+    }
+}
+
+static const char *Value(const SpRecord *r, const char *name)
+{
+    const char *value = SpRead(r, name);
+    return value ? value : "";
+}
+
+static unsigned Bucket(const char *s)
+{
+    unsigned v = 0;
+    while (*s)
+        v = v * 31 + (unsigned char)*s++;
+    return v % 4096;
+}
+
+int SpPrepare(SpWorld *w, SpHost *h, SpRecord *records, const char *map)
+{
+    *w = (SpWorld){.host = h, .records = records};
+    w->bodies = SpAlloc(h, h->capacity * sizeof(SpBody));
+    unsigned *chain = SpAlloc(h, h->capacity * sizeof(unsigned));
+    unsigned buckets[4096] = {0};
+    if (!w->bodies || !chain || !h->count)
+        return 0;
+    for (unsigned i = h->count - 1; i; i--) {
+        SpRecord *r = records + i;
+        SpEntity *e = &h->entities[i];
+        SpBody *b = &w->bodies[i];
+        b->id = e->pose.id;
+        const char *cls = Value(r, "classname"), *name = Value(r, "targetname");
+        const char *model = Value(r, "model");
+        float *o = e->pose.origin, *a = e->pose.angles;
+        sscanf(Value(r, "origin"), "%f %f %f", o, o+1, o+2);
+        if (sscanf(Value(r, "angles"), "%f %f %f", a, a+1, a+2) != 3)
+            a[1] = strtof(Value(r, "angle"), NULL);
+        if (*name) {
+            unsigned key = Bucket(name);
+            chain[i] = buckets[key];
+            for (unsigned j = chain[i]; j; j = chain[j])
+                if (!strcmp(name, Value(records+j, "targetname"))) {
+                    b->nextTarget = h->entities[j].pose.id;
+                    break;
+                }
+            buckets[key] = i;
+        }
+        if (!strcmp(cls, "info_player_start")) {
+            w->starts++;
+            w->start = b->id;
+        }
+        if (!strcmp(cls, "script_vehicle") &&
+            (!strcmp(Value(r, "script_noteworthy"), "startinside") ||
+             (!strcmp(map, "rhine") && !strcmp(name, "player_lvt"))))
+            w->vehicle = b->id;
+        if (!strcmp(cls, "trigger_multiple") || !strcmp(cls, "trigger_radius"))
+            b->trigger = SP_TOUCH;
+        else if (!strcmp(cls, "trigger_once"))
+            b->trigger = SP_ONCE;
+        else if (!strcmp(cls, "trigger_use") || !strcmp(cls, "trigger_use_touch"))
+            b->trigger = SP_USE;
+        else if (!strcmp(cls, "trigger_damage"))
+            b->trigger = SP_DAMAGE;
+        b->radius = strtof(Value(r, "radius"), NULL);
+        b->height = strtof(Value(r, "height"), NULL);
+        b->health = atoi(Value(r, "health"));
+        if (b->trigger)
+            ++w->triggers;
+        if (model[0] == '*' && (b->trigger || !strcmp(cls, "script_brushmodel"))) {
+            b->brush = (unsigned)strtoul(model + 1, NULL, 10);
+            b->solid = !b->trigger;
+            ++w->brushes;
+        }
+        e->visible = *model && !b->trigger && !strncmp(cls, "script_", 7);
+        e->pose.model = b->brush;
+    }
+    for (unsigned i = 1; i < h->count; ++i) {
+        const char *target = Value(records+i, "target");
+        if (!*target)
+            continue;
+        for (unsigned j = buckets[Bucket(target)]; j; j = chain[j])
+            if (!strcmp(target, Value(records+j, "targetname"))) {
+                w->bodies[i].target = h->entities[j].pose.id;
+                ++w->targets;
+                break;
+            }
+    }
+    w->bodies[0].id = h->entities[0].pose.id;
+    SpEntity *spawn = SpResolve(h, w->vehicle.generation ? w->vehicle : w->start);
+    if (spawn) {
+        SpPose *player = &h->entities[0].pose;
+        memcpy(player->origin, spawn->pose.origin, sizeof(player->origin));
+        memcpy(player->angles, spawn->pose.angles, sizeof(player->angles));
+        memcpy(h->state.player.feet, player->origin, sizeof(player->origin));
+        h->state.player.yaw = player->angles[1] * (float)(M_PI / 180);
+        if (w->vehicle.generation)
+            return SpLink(h, player->id, w->vehicle);
+    }
+    return 1;
+}
+
+SpBody *SpBodyFor(SpWorld *w, SpId id)
+{
+    if (!SpResolve(w->host, id))
+        return NULL;
+    SpBody *b = w->bodies + id.slot;
+    if (b->id.generation != id.generation)
+        *b = (SpBody){.id = id};
+    return b;
+}
+
+int SpMove(SpWorld *w, SpId id, int turn, const float *to, float time, float accel, float decel)
+{
+    SpBody *b = SpBodyFor(w, id);
+    if (!b || !(time > 0 && time <= 3600 && accel >= 0 && decel >= 0 && accel+decel <= time))
+        return 0;
+    SpPose *pose = &w->host->entities[id.slot].pose;
+    SpMotion *m = turn ? &b->turn : &b->move;
+    m->start = w->host->state.tick;
+    m->duration = (unsigned)ceilf(time * 20);
+    m->accelerate = accel / time;
+    m->decelerate = decel / time;
+    memcpy(m->from, turn ? pose->angles : pose->origin, sizeof(m->from));
+    memcpy(m->to, to, sizeof(m->to));
+    return 1;
+}
+
+static int Animate(SpHost *h, SpId id, SpMotion *m, float *out, const char *done)
+{
+    if (!m->duration)
+        return 1;
+    unsigned age = h->state.tick - m->start;
+    if (age >= m->duration) {
+        memcpy(out, m->to, sizeof(m->to));
+        m->duration = 0;
+        return SpEmit(h, id, done);
+    }
+    float t = (float)age / m->duration, a = m->accelerate, d = m->decelerate;
+    float area = 1 - (a+d)*.5f;
+    float distance = t < a ? .5f*t*t/a :
+                     t > 1-d ? area - .5f*(1-t)*(1-t)/d : t - a*.5f;
+    for (int i = 0; i < 3; i++)
+        out[i] = m->from[i] + (m->to[i] - m->from[i]) * (distance / area);
+    return 1;
+}
+
+int SpHurt(SpWorld *w, SpId id, int damage)
+{
+    SpBody *b = SpBodyFor(w, id);
+    if (!b || b->dead || damage <= 0)
+        return 0;
+    if (!SpEmit(w->host, id, "damage"))
+        return 0;
+    if (b->trigger == SP_DAMAGE && !SpEmit(w->host, id, "trigger"))
+        return 0;
+    if (b->health > 0 && (b->health -= damage) <= 0) {
+        b->dead = 1;
+        b->solid = w->host->entities[id.slot].visible = 0;
+        return SpEmit(w->host, id, "death");
+    }
+    return 1;
+}
+
+int SpAdvanceMovers(SpWorld *w)
+{
+    SpHost *h = w->host;
+    for (unsigned i = 1; i < h->count; i++) {
+        SpEntity *e = &h->entities[i];
+        SpBody *b = SpBodyFor(w, e->pose.id);
+        if (!b || b->dead)
+            continue;
+        if (!Animate(h, b->id, &b->move, e->pose.origin, "movedone") ||
+            !Animate(h, b->id, &b->turn, e->pose.angles, "rotatedone"))
+            return 0;
+    }
+    SpSyncLinks(h);
+    return 1;
+}
+
+int SpWorldTick(SpWorld *w, int use, SpContact contact)
+{
+    return SpAdvanceMovers(w) && SpCheckTriggers(w, use, contact);
+}
+
+int SpCheckTriggers(SpWorld *w, int use, SpContact contact)
+{
+    SpHost *h = w->host;
+    const float *p = h->entities[0].pose.origin;
+    memcpy(h->state.player.feet, p, sizeof(h->state.player.feet));
+    for (unsigned i = 1; i < h->count; i++) {
+        SpBody *b = w->bodies + i;
+        if (!b->trigger || b->dead || b->fired || b->trigger == SP_DAMAGE || !SpResolve(h, b->id))
+            continue;
+        SpPose *pose = &h->entities[i].pose;
+        const float *o = pose->origin;
+        int inside = b->brush ? contact && contact(b, pose, p) :
+            b->radius > 0 && hypotf(p[0]-o[0], p[1]-o[1]) <= b->radius &&
+            p[2] <= o[2]+b->height && p[2]+72 >= o[2];
+        if (inside && (b->trigger == SP_USE ? use && !w->using : !b->inside)) {
+            if (!SpEmit(h, b->id, "trigger"))
+                return 0;
+            b->fired = b->trigger == SP_ONCE;
+        }
+        b->inside = inside;
+    }
+    w->using = use;
+    return 1;
+}

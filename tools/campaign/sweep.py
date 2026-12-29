@@ -30,7 +30,7 @@ def catalogue(archives):
         with zipfile.ZipFile(path) as archive:
             for info in archive.infolist():
                 key = info.filename.lower().replace('\\', '/')
-                if MAP.fullmatch(key) or SCRIPT.fullmatch(key):
+                if MAP.fullmatch(key) or SCRIPT.fullmatch(key) or key == 'radiant/keys.txt' or key.startswith(('xmodel/', 'xmodelparts/', 'weapons/sp/')):
                     members[key] = path, info
     return members
 
@@ -65,6 +65,51 @@ def script_input(sources):
     return b''.join(parts) + b'end\n'
 
 
+def model_tags(members):
+    """Match the first model LOD to its named attachment points, without extraction."""
+    parts, models = {}, {}
+    for path in sorted({path for path, _ in members.values()}):
+        with zipfile.ZipFile(path) as archive:
+            for name, (owner, info) in members.items():
+                if path != owner or info.is_dir():
+                    continue
+                if name.startswith('xmodel/'):
+                    with archive.open(info) as member:
+                        header = member.read(128)
+                    if header[:2] == b'\x14\0' and b'\0' in header[31:]:
+                        models[name] = header[31:].split(b'\0', 1)[0].lower()
+                elif name.startswith('xmodelparts/') and 6 <= info.file_size < MIB:
+                    buf = archive.read(info)
+                    version, children, roots = struct.unpack_from('<HHH', buf)
+                    if version != 20 or children + roots > 127:
+                        continue
+                    names = buf[6 + 19*children:].split(b'\0', children + roots)
+                    if len(names) == children + roots + 1:
+                        parts[name[12:].encode()] = [tag.lower() for tag in names[:-1]
+                                                      if re.fullmatch(rb'tag_[a-zA-Z0-9_]+', tag)]
+    return b''.join(b'tag ' + name.encode() + b' ' + tag + b'\n'
+                    for name, lod in models.items() for tag in parts.get(lod, []))
+
+
+def weapon_input(members):
+    """Pass only the inventory limits. The client loads the actual weapon definitions."""
+    rows = []
+    for key in sorted(members):
+        if not re.fullmatch(r'weapons/sp/[a-z0-9_-]{1,47}', key):
+            continue
+        data = read_member(members[key], 8201).split(b'\\')
+        if data[0] != b'WEAPONFILE':
+            raise ValueError('bad weapon header')
+        fields = dict(zip(data[1::2], data[2::2]))
+        kind = {b'Frag Grenade': 2, b'Smoke Grenade': 3}.get(fields.get(b'offhandClass'),
+                1 if fields.get(b'weaponSlot') == b'primary' else 4)
+        counts = [int(fields.get(k) or 0) for k in (b'clipSize', b'maxAmmo', b'startAmmo')]
+        if any(n < 0 or n > 65535 for n in counts):
+            raise ValueError('invalid weapon limits')
+        rows.append('weapon {} {} {} {} {}\n'.format(key.split('/')[-1], kind, *counts).encode())
+    return b''.join(rows)
+
+
 def load_scripts(members):
     sources = {}
     total = 0
@@ -78,18 +123,39 @@ def load_scripts(members):
                 if total > 32*MIB or info.file_size > 4*MIB:
                     raise ValueError('script catalogue too large')
                 sources[name] = archive.read(info)
-    return script_input(sources)
+    fields = []
+    if 'radiant/keys.txt' in members:
+        raw = read_member(members['radiant/keys.txt'], MIB)
+        for kind, field in re.findall(rb'(?mi)^\s*(string|float|int|vector)\s+(\w+)', NONCODE.sub(b' ', raw)):
+            fields.append(b'field ' + kind.lower() + b' ' + field.lower() + b'\n')
+    return weapon_input(members) + model_tags(members) + b''.join(fields) + script_input(sources)
 
 
-def map_info(data):
+def entity_text(data):
     if len(data) < 320 or data[:8] != b'IBSP\x04\0\0\0':
         raise ValueError('invalid BSP header')
     size, offset = struct.unpack_from('<ii', data, 8 + 37*8)
     if size < 0 or offset < 320 or offset + size > len(data):
         raise ValueError('invalid entity lump')
+    return data[offset:offset+size]
+
+
+def entity_input(data):
+    parts = []
+    for body in re.findall(rb'\{([^{}]*)\}', entity_text(data)):
+        for key, value in re.findall(rb'"([^"]+)"\s*"([^"]*)"', body):
+            if b'\0' in key + value:
+                raise ValueError('NUL in entity field')
+            parts.extend((key, b'\0', value, b'\0'))
+        parts.append(b'\0')
+    blob = b''.join(parts)
+    return f'entities {len(blob)}\n'.encode() + blob
+
+
+def map_info(data):
     classes = Counter()
     starts = []
-    for body in re.findall(rb'\{([^{}]*)\}', data[offset:offset+size]):
+    for body in re.findall(rb'\{([^{}]*)\}', entity_text(data)):
         fields = dict(re.findall(rb'"([^"]+)"\s*"([^"]*)"', body))
         kind = fields.get(b'classname', b'').lower()
         classes[kind] += 1
@@ -119,8 +185,15 @@ def run_script(exe, name, payload):
     result = subprocess.run([exe, 'maps/' + name], input=payload, capture_output=True, timeout=30)
     lines = result.stdout.decode('ascii', 'replace').splitlines()
     needs = sorted({line[6:] for line in lines if line.startswith('needs ')})
-    stops = [line for line in lines if line.startswith(('failed ', 'stopped ', 'yielded-or-returned'))]
-    return dict(compiled='compiled' in lines, files=sum(s.startswith('loaded ') for s in lines),
+    stops = [line for line in lines if line.startswith(('failed ', 'stopped ', 'waiting', 'returned'))]
+    def metric(prefix, default=None):
+        return next((s[len(prefix):] for s in lines if s.startswith(prefix)), default)
+    spawn = metric('spawn ', 'unknown 0 0 0').split()
+    return dict(movie=metric('movie '), transition=metric('transition '), objective=metric('objective '),
+                sounds=sum(s.startswith('sound ') for s in lines),
+                shaders=sum(s.startswith('shader ') for s in lines), opening=metric('opening ', ''), spawn=spawn[0], starts=int(spawn[1]), target_links=int(spawn[2]),
+                triggers=int(spawn[3]), first_wait=metric('wait '), tick=int(metric('tick ', 0)),
+                resources=int(metric('resources ', 0)), compiled='compiled' in lines, files=sum(s.startswith('loaded ') for s in lines),
                 requests=needs, missing=[s[8:] for s in lines if s.startswith('missing ')],
                 result=stops[-1] if stops else f'process exit {result.returncode}', exit=result.returncode)
 
@@ -151,7 +224,12 @@ def run_map(exe, data, start, route):
 def inspect(build, name, member, payload, route):
     row = {'name': name, 'presentation': name.startswith(('movie_', 'slideshow_'))}
     try:
-        row['script'] = run_script(build/'campaign_script', name, payload)
+        data = read_member(member, 192*MIB)
+        row['script'] = run_script(build/'campaign_script', name, entity_input(data) + payload)
+    except (ValueError, zipfile.BadZipFile, OSError) as exc:
+        row['script'] = {'exit': 2, 'result': str(exc)}
+        row['map'] = {'exit': 2, 'error': str(exc)}
+        return row
     except subprocess.TimeoutExpired:
         row['script'] = {'exit': 124, 'result': 'timeout'}
     stop = row['script']['result']
@@ -159,7 +237,6 @@ def inspect(build, name, member, payload, route):
         stop = 'VM stopped at unavailable ' + stop[8:]
     print(f'{name}: {stop}', file=sys.stderr, flush=True)
     try:
-        data = read_member(member, 192*MIB)
         row['entities'], starts = map_info(data)
         if not starts:
             raise ValueError('no player start')
@@ -175,7 +252,7 @@ def passed(row):
     """Movement requires a grounded before/after pair, not just a successful load."""
     scene, script = row['map'], row['script']
     return (not scene['exit'] and not script['exit'] and script['compiled'] and
-            script['result'].startswith(('stopped ', 'yielded-or-returned')) and
+            script['result'].startswith(('stopped ', 'waiting', 'returned')) and
             scene['grounded'] and scene['steps'] > 0 and scene['distance'] > 0 and
             min(scene['pixels']) > 0 and scene['frames'][0] != scene['frames'][1])
 
@@ -187,6 +264,7 @@ def main():
     parser.add_argument('--map', help='One map basename. Default: every single-player BSP')
     control = parser.add_mutually_exclusive_group()
     control.add_argument('--check', action='store_true', help='Require stand, walk, draw and VM entry')
+    parser.add_argument('--require-wait', action='store_true', help='Fail if any script has no observed suspension')
     parser.add_argument('--expect', type=int, help='Fail if the installed map count differs')
     control.add_argument('--route', help='Sequence of wasd (walk) and jl (turn)')
     control.add_argument('--walk', action='store_true', help='Interactive terminal view of one map')
@@ -211,6 +289,13 @@ def main():
         requests = set(script.pop('requests', []))
         script['mp_name_matches'] = sorted(requests & mp)
         script['unmatched'] = sorted(requests - mp)
+        if args.check and row.get('entities') and not row['map']['exit']:
+            if not row['map']['starts_checked'] == row['entities']['starts'] == script.get('starts'):
+                print(f'{name}: player start count mismatch', file=sys.stderr)
+                bad = True
+        if args.require_wait and not script.get('first_wait'):
+            print(f'{name}: no VM wait observed', file=sys.stderr)
+            bad = True
         if args.check and not passed(row):
             print(f'{name}: check failed', file=sys.stderr)
             bad = True

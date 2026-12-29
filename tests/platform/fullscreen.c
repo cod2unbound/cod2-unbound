@@ -10,6 +10,8 @@
 #include <math.h>
 
 extern SDL_Window *sdl_gl_window;
+extern void PostDisplayWake(void);
+extern void MacDisplay_PumpVisibility(void);
 
 static void CheckDisplay(CGDisplayModeRef actual, CGDisplayModeRef expected)
 {
@@ -73,6 +75,28 @@ int main(int argc, char **argv)
     printf("fullscreen flags=0x%x\n", SDL_GetWindowFlags(sdl_gl_window));
     assert(SDL_GetWindowFlags(sdl_gl_window) & SDL_WINDOW_FULLSCREEN);
     if (mode == MAC_FULLSCREEN) {
+        /* A sleeping display can lose exclusive mode without a focus pair. */
+        if ((SDL_GetWindowFlags(sdl_gl_window) & SDL_WINDOW_FULLSCREEN_DESKTOP) == SDL_WINDOW_FULLSCREEN) {
+            CGDisplayModeRef exclusive = CGDisplayCopyDisplayMode(CGMainDisplayID());
+            assert(SDL_SetWindowFullscreen(sdl_gl_window, SDL_WINDOW_FULLSCREEN_DESKTOP) == 0);
+            SDL_Delay(300); SDL_PumpEvents();
+            assert((SDL_GetWindowFlags(sdl_gl_window) & SDL_WINDOW_FULLSCREEN_DESKTOP) == SDL_WINDOW_FULLSCREEN_DESKTOP);
+            PostDisplayWake();
+            for (int i = 0; i < 50; ++i) {
+                SDL_Delay(20); SDL_PumpEvents();
+                MacDisplay_PumpVisibility();
+                if ((SDL_GetWindowFlags(sdl_gl_window) & SDL_WINDOW_FULLSCREEN_DESKTOP) == SDL_WINDOW_FULLSCREEN)
+                    break;
+            }
+            assert((SDL_GetWindowFlags(sdl_gl_window) & SDL_WINDOW_FULLSCREEN_DESKTOP) == SDL_WINDOW_FULLSCREEN);
+            CGDisplayModeRef awake = CGDisplayCopyDisplayMode(CGMainDisplayID());
+            CheckDisplay(awake, exclusive);
+            CGDisplayModeRelease(awake);
+            CGDisplayModeRelease(exclusive);
+            puts("exclusive display mode restored after simulated wake");
+        } else {
+            puts("SKIP wake: no exclusive display mode");
+        }
         SDL_MinimizeWindow(sdl_gl_window);
         SDL_Delay(1000); SDL_PumpEvents();
         CGDisplayModeRef minimized = CGDisplayCopyDisplayMode(CGMainDisplayID());
