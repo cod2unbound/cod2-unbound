@@ -950,6 +950,24 @@ The game reserves 160 MiB by default in Original 1.3 and a fixed 512 MiB in CoD2
 
 The hosted CoD2x playback test checks that no upload marker is created and Quit returns immediately. Both editions can record and replay a local match. CoD2x also accepts server-selected automatic recording and registers the upload URL and timeout. Browser recordings stay in the profile under the active game directory. After Disconnect, select the same mod again before playing its demos. Browser builds have no upload transport and create no upload markers. Native clients retain their existing transfer behavior.
 
+## Switching editions with a large profile
+
+Both editions use the same local player profile. Original 1.3 has room
+for 1,280 console variables in total. CoD2x has room for 4,096. A profile
+with 1,350 extra settings survived a save and reload in CoD2x in Safari
+but exceeded the limit in Original. On paired sites the startup message
+now points back to CoD2x. The page leaves the profile and both limits alone.
+
+## Browser touch controls
+
+On phones and tablets without a mouse, **Try it anyway** opts the current
+tab into touch play (issue 867). Menu taps position the cursor before the
+press. During play the page sends fixed button actions and relative motion
+through the game’s normal input paths. The SDL event handler delivers text
+from the phone keyboard only while public chat has the input focus. The
+layout is saved with the launcher’s settings. A touch device still needs
+WebGL 2 and space for the game files.
+
 ## Browser CoD2x client controls
 
 The CoD2x edition in the browser takes the same client controls as the desktop. A new connection turns the mouse on again after a server set `m_enable` to 0, and the console says when a server's CoD2x changes start, end or belong to an older version. `increase`, `decrease`, `sensitivity_MG`, `cg_thirdPersonMode`, `cg_debugBullets`, `m_debug` and the cheat-protected `player_` pose settings work. A command keeps `//` inside a web address, and a cached model surface that is in no list yet is left alone. The Original edition is unchanged.
@@ -960,13 +978,20 @@ These parts of the desktop's CoD2x edition stay out of the browser:
 
 | Part | Reason |
 | --- | --- |
+| Automatic league uploads | Recordings stay in the player’s browser. The browser build has no league upload service. |
 | Notice of a newer CoD2x | The page is always the current version, and the desktop's request sends details of the machine |
 | vMix control for broadcasts | It is plain HTTP to a machine at home, which an `https` page normally may not reach |
 | `sv_master1` to `sv_master3` and the `getIp` query | The relay announces matches and knows the address, so the page has nothing to ask |
 | `sv_rateLimiter` for queries and `rcon` | The relay limits queries and passes no `rcon` |
 | zPAM version choice and updates, server update check | The desktop does this only on dedicated servers, and a page never runs one |
 
-Six tests, `tests/browser/cod2x_*.c`, and the pose test run the browser's code as wasm32. They fail on the revision before the change. The controls have not been seen in a running browser yet, including whether the bullet and pose lines are drawn.
+Preparing and releasing a grenade now update the same spectator state in
+both CoD2x clients (issue 511). An unmatched preparation expires after five
+seconds. The stable revision 6 still draws no spectator weapon overlay.
+The event and head icon tests exercise these transitions separately from
+the revision check.
+
+The tests in `tests/browser/cod2x_*.c` and the pose test run the browser's code as wasm32. They fail on the revision before the change. The controls have not been seen in a running browser yet, including whether the bullet and pose lines are drawn.
 
 The radar draws its map image in the browser's own function. In DX7 the image moves by 1/256 of a pixel when its upper and lower edge both fall on the middle of a pixel, because WebGL fills the other row in that case.
 
@@ -1155,8 +1180,8 @@ and their reviewed commit.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
-  "wasm_reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
+  "reviewed": "568d5bdcec8b4c0b119c567e3584a5046486ab96",
+  "wasm_reviewed": "568d5bdcec8b4c0b119c567e3584a5046486ab96",
   "wasm_source_reviews": [
     {
       "label": "Browser whole view at odd display sizes",
@@ -1361,7 +1386,7 @@ and their reviewed commit.
     {
       "label": "Browser game links and startup arguments",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
+      "reviewed": "dc42bf194ac4c77398fa5e6eb591dcbc4a062c06",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1510,7 +1535,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer loading stages",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
+      "reviewed": "dc42bf194ac4c77398fa5e6eb591dcbc4a062c06",
       "dependencies": [
         "src/PC/cgame_mp/cg_main_mp.c",
         "src/PC/cgame_mp/cg_registergraphics_new.c",
@@ -1545,7 +1570,7 @@ and their reviewed commit.
     {
       "label": "Browser display modes and archived graphics settings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
+      "reviewed": "dc42bf194ac4c77398fa5e6eb591dcbc4a062c06",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
@@ -1860,7 +1885,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer event dispatch",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
+      "reviewed": "568d5bdcec8b4c0b119c567e3584a5046486ab96",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -2000,12 +2025,13 @@ and their reviewed commit.
     {
       "label": "Browser console toggle and menu keyboard input",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
+      "reviewed": "dc42bf194ac4c77398fa5e6eb591dcbc4a062c06",
       "dependencies": [
         "src/platform/macos_input_policy.h",
         "src/platform/macos_system.c",
         "src/PC/client_mp/cl_console_mp.c",
         "src/web/shell.html",
+        "src/web/touch_controls.js",
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
         "src/web/dvar_register.h",
@@ -2257,9 +2283,10 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x client controls, identity and match host",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
+      "reviewed": "568d5bdcec8b4c0b119c567e3584a5046486ab96",
       "dependencies": [
         "src/web/seams/cod2x_runtime/01.inc",
+        "src/PC/cgame_mp/cg_cod2x_spectator.c",
         "src/web/seams/linux_input/01.inc",
         "src/web/seams/linux_input/02.inc",
         "src/PC/cgame_mp/cg_view_mp.c",
@@ -2334,7 +2361,7 @@ and their reviewed commit.
     {
       "label": "Browser recording player",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
+      "reviewed": "568d5bdcec8b4c0b119c567e3584a5046486ab96",
       "dependencies": [
         "src/headers/cod2_host.h",
         "src/web/seams/cl_demo_seek/01.inc",
@@ -2479,6 +2506,8 @@ and their reviewed commit.
     }
   ],
   "entries": [
+    {"id": "Touch look and chat entry", "source": "src/web/seams/linux_input/01.inc"},
+    {"id": "Chat input while the phone keyboard is open", "source": "src/web/seams/linux_input/07.inc"},
     {"id": "Complete paths when visiting directory entries", "source": "src/Mac/Tools/MacFiles.c"},
     {"id": "Room for a folder separator and item", "source": "src/Mac/Tools/MacFolders.c"},
     {"id": "First player on a direct start", "source": "src/PC/qcommon/com_playerprofile.c"},

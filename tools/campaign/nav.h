@@ -1,0 +1,66 @@
+#ifndef CAMPAIGN_NAV_H
+#define CAMPAIGN_NAV_H
+#include "world.h"
+
+enum { NAV_ALLY = 1, NAV_AXIS = 2, NAV_BOTH = 3 };
+enum { NAV_STAND = 1, NAV_CROUCH = 2, NAV_PRONE = 4, NAV_ANY = 7 };
+typedef struct {
+    SpId id, owner;
+    float pos[3];
+    const char *type;
+    unsigned first, count, flags;
+    int teams, stance, cover, disabled;
+} NavNode;
+typedef struct {
+    unsigned to;
+    float cost;
+    int blocked, collision;
+} NavLink;
+typedef struct {
+    char name[64];
+    float pos[3], radius, height, planes[2][2];
+    unsigned expires;
+    int teams;
+} NavDanger;
+typedef struct {
+    SpId who;
+    int team, stances;
+    int avoid; /* temporary occupied destination, or -1 */
+} NavAgent;
+typedef int (*NavTrace)(void *, const float *, const float *, int stance);
+typedef struct {
+    SpWorld *world;
+    NavTrace trace; /* stance zero is a point sight test */
+    void *context;
+    int (*changed)(void *);
+    int (*blockBrush)(void *, SpId, int);
+    NavDanger dangers[64];
+    unsigned dangerCount;
+    NavNode *nodes;
+    NavLink *links;
+    unsigned count, edges;
+    unsigned char *pairs;
+    size_t pairBytes;
+    struct NavSearch *search;
+} Nav;
+
+/* Returns a diagnostic or NULL. Storage belongs to the level. */
+const char *NavLoad(Nav *, SpWorld *, const unsigned char *, size_t);
+int NavHeader(const void *, size_t);
+int NavProbe(SpWorld *, const void *, size_t, const char *);
+extern const SpField navNodeFields[], navLinkFields[], navDangerFields[];
+int NavClaim(Nav *, unsigned, NavAgent);
+void NavRelease(Nav *, SpId);
+int NavBadPlace(Nav *, const char *, const float *, float, float, int, unsigned);
+int NavArc(Nav *, const char *, const float *, float, float, int, unsigned, const float *, float, float);
+int NavForget(Nav *, const char *);
+int NavNearest(const Nav *, const float *, NavAgent);
+int NavNext(Nav *, unsigned, unsigned, NavAgent, double *);
+int NavAllowed(const Nav *, unsigned, NavAgent);
+int NavSafeSegment(const Nav *, const float *, const float *, int);
+int NavOpen(const Nav *, unsigned, unsigned, NavAgent);
+float NavDistance2(const float *, const float *);
+int NavStance(int mask);
+int NavCollision(Nav *);
+void NavCheckLinks(Nav *);
+#endif

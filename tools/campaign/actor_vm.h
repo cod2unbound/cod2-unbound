@@ -1,0 +1,18 @@
+#ifndef CAMPAIGN_ACTOR_VM_H
+#define CAMPAIGN_ACTOR_VM_H
+#include "nav.h"
+#include "live.h"
+
+/* Opt-in only. Collision stays in the map process, outside the VM library. */
+SP_API int SpCampaignActors(const void *, size_t, int (*)(Nav *));
+SP_API int SpActorSweep(const char *, const unsigned char *, size_t, int (*)(Nav *));
+#if defined(CAMPAIGN_ACTOR_BINDINGS)
+void ActorVMBind(void);
+void ActorVMReady(SpWorld *);
+int ActorVMField(SpId, const char *, int);
+int ActorVMTick(void);
+int ActorVMPending(void);
+BuiltinFunction ActorVMFunction(const char *);
+BuiltinMethod ActorVMMethod(const char *);
+#endif
+#endif

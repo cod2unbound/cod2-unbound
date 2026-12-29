@@ -1,7 +1,10 @@
 /* Read one or more length-delimited BSPs from stdin in the same host. */
 #include "probe.h"
+#include "save_worker.h"
 #include "collision.h"
+#include "live.h"
 #include "player.h"
+#include "actor_vm.h"
 #include <stdarg.h>
 
 extern void Com_LoadBsp(const char *);
@@ -15,7 +18,7 @@ void *imp_cm = &cm;
 extern void Com_UnloadBsp(void);
 static SpHost host;
 static TraceThreadInfo traces;
-static int length;
+static int length, navigation;
 static byte scratch[32 << 20] __attribute__((aligned(16)));
 static size_t used;
 
@@ -42,7 +45,13 @@ int FS_FOpenFileRead(const char *name, int *handle, int unique)
     *handle = 1;
     return length;
 }
-int FS_Read(void *buf, int size, int handle) { return (int)fread(buf, 1, size, stdin); }
+int FS_Read(void *buf, int size, int handle)
+{
+    int n = (int)fread(buf, 1, size, stdin);
+    if (navigation && !NavHeader(buf, n))
+        Com_Error(ERR_DROP, "Invalid path directory");
+    return n;
+}
 void FS_FCloseFile(fileHandle_t handle) {}
 void Com_Memset(void *dst, int c, int size) { memset(dst, c, size); }
 void Com_Memcpy(void *dst, const void *src, int size) { memcpy(dst, src, size); }
@@ -201,6 +210,7 @@ static int RunMap(char **argv)
         else
             player.feet[i] = value;
     }
+    navigation = !strncmp(argv[6], "nav:", 4);
     Com_LoadBsp("campaign");
     const dheader_t *map = Com_GetBsp(NULL, NULL);
     CM_LoadMapFromBsp("campaign", 0);
@@ -210,11 +220,19 @@ static int RunMap(char **argv)
     traces.checkcount.edges = CM_Hunk_Alloc(cm.edgeCount * sizeof(int), "edges", 0);
     traces.checkcount.verts = CM_Hunk_Alloc(cm.vertCount * sizeof(int), "verts", 0);
 
+    if (!strcmp(argv[6], "nav:checkpoint")) return SpCheckpointWorker(map, length);
+    if (!strncmp(argv[6],"script:maps/",12)) {
+        if (!SpCampaignActors(map, length, NavCollision)) return 2;
+        SpSetLineTrace(SpLine);
+        return SpMissionSweepMap(argv[6]+7,SpContactBrush);
+    }
     SpWorld scene;
     SpRecord *records = SpAlloc(&host, host.capacity * sizeof(*records));
     if (!records || !SpSpawn(&host) || !SpParse(&host, records, cm.entityString, cm.numEntityChars) ||
         !SpPrepare(&scene, &host, records, ""))
         Com_Error(ERR_DROP, "Cannot parse map entities");
+    if (navigation)
+        return NavProbe(&scene, map, length, argv[6]+4);
     unsigned checked = 0, clear = 0, supported = 0;
     for (unsigned i = 1; i < host.count; ++i) {
         const char *cls = SpRead(records+i, "classname");
@@ -235,6 +253,11 @@ static int RunMap(char **argv)
         }
     }
 
+    if (!strncmp(argv[6], "tracefrom:", 10)) {
+        memcpy(host.entities[0].pose.origin,player.feet,sizeof(player.feet));
+        host.entities[0].pose.angles[1] = player.yaw*(180/(float)M_PI);
+        return Replay(&scene,argv[6]+10);
+    }
     if (!strncmp(argv[6], "trace:", 6))
         return Replay(&scene, argv[6] + 6);
     int show = !strcmp(argv[6], "interactive");
@@ -294,6 +317,7 @@ static int RunMap(char **argv)
 
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "checkpoint")) return SpCheckpointWorker(NULL, 0);
     if (argc < 7 || (argc - 1) % 6)
         return 2;
     for (int i = 0; i < argc - 1; i += 6) {

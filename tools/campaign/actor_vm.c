@@ -1,0 +1,625 @@
+#include "probe.h"
+#include "mission.h"
+#include "actor.h"
+#include "actor_vm.h"
+#include <strings.h>
+
+extern unsigned Scr_GetNumParam(void);
+extern int Scr_GetInt(unsigned), Scr_GetType(unsigned);
+extern float Scr_GetFloat(unsigned);
+extern const char *Scr_GetString(unsigned);
+extern scr_entref_t Scr_GetEntityRef(unsigned);
+extern void Scr_GetVector(unsigned, float *), Scr_AddVector(const float *);
+extern void Scr_AddInt(int), Scr_AddBool(int), Scr_AddFloat(float), Scr_AddString(const char *);
+extern void Scr_MakeArray(void), Scr_AddArray(void), Scr_AddEntityNum(int, int);
+
+typedef struct {
+    SpId id;
+    int team, remaining;
+} Spawner;
+const SpField actorSpawnerFields[] = {
+    SP_FIELD(Spawner, id, "slot+generation"), SP_FIELD(Spawner, team, "mask"),
+    SP_FIELD(Spawner, remaining, "i32"), {0}
+};
+
+static struct {
+    const unsigned char *data;
+    size_t bytes;
+    int (*collision)(Nav *);
+    Nav graph;
+    SpSquad squad;
+    Spawner *spawn;
+    int scripted;
+    unsigned serial, pending;
+    SpCommand deferred[SP_COMMANDS];
+} vm;
+
+/* Installed while the BSP is resident. NavLoad copies the graph into
+   the level arena before the client releases the original map. */
+int SpCampaignActors(const void *bsp, size_t bytes, int (*collision)(Nav *))
+{
+    if (!bsp || !collision || vm.collision || !NavHeader(bsp, bytes)) return 0;
+    const dheader_t *map = bsp;
+    vm.bytes = map->lumps[38].filelen;
+    vm.data = vm.bytes ? (const unsigned char *)bsp + map->lumps[38].fileofs : NULL;
+    vm.collision = collision;
+    vm.scripted = 1;
+    return 1;
+}
+
+int SpActorSweep(const char *script, const unsigned char *data, size_t bytes, int (*collision)(Nav *))
+{
+    if (!collision || vm.collision)
+        return 2;
+    vm.data = data;
+    vm.bytes = bytes;
+    vm.collision = collision;
+    return SpMissionSweep(script);
+}
+
+static SpHost *Host(void) { return vm.graph.world->host; }
+static SpEntity *Entity(scr_entref_t ref)
+{
+    if (ref.classnum || ref.entnum >= Host()->count || !Host()->entities[ref.entnum].pose.id.generation)
+        Failure("actor-entity", ref.entnum);
+    return Host()->entities+ref.entnum;
+}
+static SpSoldier *Soldier(scr_entref_t ref)
+{
+    SpSoldier *a = ActorFor(&vm.squad, Entity(ref)->pose.id);
+    if (!a || a->passive)
+        Failure("soldier", ref.entnum);
+    return a;
+}
+static int NodeIndex(SpId id)
+{
+    for (unsigned i = 0; i < vm.graph.count; i++)
+        if (vm.graph.nodes[i].id.generation == id.generation)
+            return (int)i;
+    return -1;
+}
+static int NodeArg(void)
+{
+    int node = NodeIndex(Entity(Scr_GetEntityRef(0))->pose.id);
+    if (node < 0)
+        Failure("path-node", 0);
+    return node;
+}
+static int Team(const char *name)
+{
+    if (!strcasecmp(name, "axis")) return NAV_AXIS;
+    if (!strcasecmp(name, "allies")) return NAV_ALLY;
+    Stop("actor team");
+}
+static int Stance(const char *name)
+{
+    if (!strcasecmp(name, "stand")) return NAV_STAND;
+    if (!strcasecmp(name, "crouch")) return NAV_CROUCH;
+    if (!strcasecmp(name, "prone")) return NAV_PRONE;
+    Stop("actor stance");
+}
+static void PushId(SpId id)
+{
+    if (SpResolve(Host(), id))
+        Scr_AddEntityNum(id.slot, 0);
+}
+
+static const char *const fields[] = {
+    "type", "team", "node", "covernode", "enemy", "goalradius", "maxsightdistsqrd",
+    "pacifist", "ignoreme", "radius", "height", "health", "count", "animscript",
+    NULL
+};
+static const char *const unsupported[] = {
+    "baseaccuracy", "accuracy", "suppressionwait", "grenadeawareness", "pathenemyfightdist",
+    "pathenemylookahead", "keepclaimednodeingoal", "followmin", "followmax", "allowdeath",
+    "lastenemysightpos", "currentgoal", "grenadeweapon", "grenadeammo", "weapon",
+    "accuracystationarymod", "combattime", "damageweapon", "damagelocation", "damagedir",
+    "damageyaw", "favoriteenemy", "followmode", "goalheight", "grenade", "holdfire",
+    "ignoresightpos", "keepclaimednode", "lastenemysighttime", "lastshoottime", "movemode",
+    "secondaryweapon", "suppressed", "suppressedtime", "threatbias", NULL
+};
+void ActorVMBind(void)
+{
+    if (!vm.collision) return;
+    for (unsigned i = 0; fields[i]; i++)
+        MissionField("actor", fields[i]);
+    if (vm.scripted) return;
+    for (unsigned i = 0; unsupported[i]; i++)
+        MissionField("actor", unsupported[i]);
+}
+
+void ActorVMReady(SpWorld *w)
+{
+    if (!vm.collision)
+        return;
+    const char *error = NavLoad(&vm.graph, w, vm.data, vm.bytes);
+    if (error)
+        Failure(error, 0);
+    if (!vm.collision(&vm.graph) || !ActorInit(&vm.squad, &vm.graph, 1024, 1, NULL))
+        Failure("actor-world", 0);
+    vm.squad.scripted = vm.scripted;
+    if (getenv("COD2_CAMPAIGN_TRACE")) vm.squad.log = stderr;
+    vm.spawn = SpAlloc(Host(), Host()->capacity*sizeof(Spawner));
+    if (!vm.spawn || !ActorAdd(&vm.squad, Host()->entities[0].pose.id, NAV_ALLY, 1))
+        Failure("actor-storage", 0);
+    for (unsigned i = 1; i < Host()->count; i++) {
+        const char *cls = SpRead(w->records+i, "classname");
+        if (!cls || strncmp(cls, "actor_", 6))
+            continue;
+        int team = !strncmp(cls, "actor_axis_", 11) ? NAV_AXIS :
+                   !strncmp(cls, "actor_ally_", 11) ? NAV_ALLY : 0;
+        if (!team)
+            Failure("actor-class", i);
+        const char *flags = SpRead(w->records+i, "spawnflags");
+        const char *count = SpRead(w->records+i, "count");
+        SpId id = Host()->entities[i].pose.id;
+        if (flags && (strtoul(flags, NULL, 10) & 1))
+            vm.spawn[i] = (Spawner){id, team, count ? atoi(count) : 1};
+        else if (!ActorAdd(&vm.squad, id, team, 0))
+            Failure("actor-capacity", i);
+    }
+}
+
+int ActorVMTick(void)
+{
+    if (!vm.collision)
+        return 1;
+    SpHost *h = Host();
+    if (h->pending+vm.pending > SP_COMMANDS)
+        return 0;
+    memmove(h->queue+vm.pending, h->queue, h->pending*sizeof(SpCommand));
+    memcpy(h->queue, vm.deferred, vm.pending*sizeof(SpCommand));
+    h->pending += vm.pending;
+    vm.pending = 0;
+    if (!vm.scripted) return ActorTick(&vm.squad);
+    /* Only follow script orders during the non-combat opening. Keep
+       original script flags intact across the soldier update. */
+    int flags[1024][2];
+    for (unsigned i = 0; i < vm.squad.count; ++i) {
+        SpSoldier *a = vm.squad.soldiers+i;
+        SpEntity *e = SpResolve(h,a->agent.who);
+        flags[i][0] = a->passive;
+        flags[i][1] = a->pacifist;
+        a->pacifist = 1;
+        if (MissionAnimating(a->agent.who)) {
+            a->anchor = a->next = -1;
+            a->passive = 1;
+        }
+        if (a->order == ACT_AUTO || (e && e->parent.generation)) a->passive = 1;
+    }
+    int ok = ActorTick(&vm.squad);
+    for (unsigned i = 0; i < vm.squad.count; ++i) {
+        vm.squad.soldiers[i].passive = flags[i][0];
+        vm.squad.soldiers[i].pacifist = flags[i][1];
+    }
+    return ok;
+}
+int ActorVMPending(void)
+{
+    if (!vm.collision)
+        return 0;
+    for (unsigned i = 0; i < vm.squad.count; i++) {
+        SpSoldier *a = vm.squad.soldiers+i;
+        SpBody *b = SpBodyFor(vm.graph.world, a->agent.who);
+        if (b && !b->dead && !a->arrived && a->order >= ACT_NODE)
+            return 1;
+    }
+    return vm.pending != 0;
+}
+
+static Spawner *Source(SpId id)
+{
+    Spawner *p = vm.spawn+id.slot;
+    return p->id.generation == id.generation ? p : NULL;
+}
+
+static void Number(float *value, int set)
+{
+    if (set) {
+        float v = Scr_GetFloat(0);
+        if (!(v >= 0 && v <= 1e12f))
+            Failure("actor-number", 0);
+        *value = v;
+    } else
+        Scr_AddFloat(*value);
+}
+
+static void Defer(SpId id, unsigned first)
+{
+    /* A VM setter can run after this tick's notification pass.
+       Keep its events until the next pass, before frame freeze
+       can consume them without waking the script. */
+    SpHost *h = Host();
+    unsigned count = h->pending-first;
+    if (vm.pending+count > SP_COMMANDS) Failure("actor-events", id.slot);
+    memcpy(vm.deferred+vm.pending, h->queue+first, count*sizeof(SpCommand));
+    vm.pending += count;
+    h->pending = first;
+}
+
+static void Damage(SpSoldier *a, int damage)
+{
+    unsigned first = Host()->pending;
+    if (!ActorDamage(&vm.squad,a,damage)) Failure("actor-damage",a->agent.who.slot);
+    Defer(a->agent.who,first);
+}
+
+int ActorVMField(SpId id, const char *name, int set)
+{
+    if (!vm.collision)
+        return 0;
+    unsigned i = 0;
+    while (fields[i] && strcmp(fields[i], name)) i++;
+    if (!fields[i]) {
+        if (vm.scripted) return 0;
+        unsigned j = 0;
+        while (unsupported[j] && strcmp(unsupported[j], name)) j++;
+        if (!unsupported[j]) return 0;
+    }
+    SpSoldier *a = ActorFor(&vm.squad, id);
+    Spawner *sp = Source(id);
+    int index = NodeIndex(id);
+    SpBody *body = SpBodyFor(vm.graph.world, id);
+    if (index >= 0) {
+        if (!strcmp(name, "radius")) Number(&body->radius, set);
+        else if (!strcmp(name, "height")) Number(&body->height, set);
+        else if (!set && !strcmp(name, "type")) Scr_AddString(vm.graph.nodes[index].type);
+        else if (!set && !strcmp(name, "animscript")) {
+            const char *v = SpRead(vm.graph.world->records+id.slot, name);
+            if (v) Scr_AddString(v);
+        } else if (!strcmp(name, "type") || !strcmp(name, "animscript"))
+            Stop("field node read-only");
+        else return 0;
+        return 1;
+    }
+    if (!sp && !a)
+        return 0;
+    if (!strcmp(name, "team")) {
+        int *team = sp ? &sp->team : &a->agent.team;
+        if (set) *team = Team(Scr_GetString(0));
+        else Scr_AddString(*team == NAV_ALLY ? "allies" : "axis");
+    } else if (sp && !strcmp(name, "count")) {
+        if (set) sp->remaining = Scr_GetInt(0);
+        else Scr_AddInt(sp->remaining);
+    } else if (!a)
+        return 0;
+    else if (!strcmp(name, "health")) {
+        if (!set) Scr_AddInt(body->health);
+        else {
+            int hp = Scr_GetInt(0);
+            if (hp < 0 || body->dead) Failure("actor-health", id.slot);
+            if (hp < body->health) {
+                Damage(a, body->health-hp);
+            } else body->health = hp;
+        }
+    } else if (a->passive)
+        return 0;
+    else if (!strcmp(name, "goalradius")) Number(&a->radius, set);
+    else if (!strcmp(name, "maxsightdistsqrd")) Number(&a->sight2, set);
+    else if (!strcmp(name, "pacifist") || !strcmp(name, "ignoreme")) {
+        int *flag = !strcmp(name, "pacifist") ? &a->pacifist : &a->ignoreMe;
+        if (set) *flag = !!Scr_GetInt(0);
+        else Scr_AddBool(*flag);
+    } else if (!set && !strcmp(name, "enemy"))
+        PushId(a->target);
+    else if (!set && (!strcmp(name, "node") || !strcmp(name, "covernode"))) {
+        int n = !strcmp(name, "node") ? a->anchor : a->cover;
+        if (n >= 0) PushId(vm.graph.nodes[n].id);
+    } else if (!fields[i] || !strcmp(name, "node") || !strcmp(name, "covernode") || !strcmp(name, "enemy")) {
+        static char stop[96];
+        snprintf(stop, sizeof(stop), "field actor.%s", name);
+        Stop(stop);
+    } else return 0;
+    return 1;
+}
+
+static void AllNodes(void)
+{
+    Scr_MakeArray();
+    for (unsigned i = 0; i < vm.graph.count; ++i) {
+        SpId id = vm.graph.nodes[i].id;
+        if (SpResolve(Host(), id)) {
+            PushId(id);
+            Scr_AddArray();
+        }
+    }
+}
+
+static void List(int spawners, int team)
+{
+    Scr_MakeArray();
+    for (unsigned i = 1; i < Host()->count; ++i) {
+        SpId id = Host()->entities[i].pose.id;
+        if (!id.generation) continue;
+        if (spawners) {
+            Spawner *p = Source(id);
+            if (!p || !(p->team & team)) continue;
+        } else {
+            SpSoldier *a = ActorFor(&vm.squad, id);
+            if (!a || !(a->agent.team & team) || SpBodyFor(vm.graph.world, id)->dead) continue;
+        }
+        PushId(id);
+        Scr_AddArray();
+    }
+}
+static void AllAI(void)
+{
+    int teams = 0;
+    for (unsigned i = 0; i < Scr_GetNumParam(); i++)
+        teams |= Team(Scr_GetString(i));
+    List(0, teams ? teams : NAV_BOTH);
+}
+static void AllSpawners(void)
+{
+    if (Scr_GetNumParam()) Stop("function getspawnerarray");
+    List(1, NAV_BOTH);
+}
+static void TeamSpawners(void) { List(1, Team(Scr_GetString(0))); }
+static void IsAI(void)
+{
+    SpSoldier *a = Scr_GetType(0) == 1 ? ActorFor(&vm.squad, Entity(Scr_GetEntityRef(0))->pose.id) : NULL;
+    Scr_AddBool(a && !a->passive);
+}
+static void IsSentient(void)
+{
+    Scr_AddBool(Scr_GetType(0) == 1 && ActorFor(&vm.squad, Entity(Scr_GetEntityRef(0))->pose.id));
+}
+
+static void SpawnTeam(scr_entref_t ref)
+{
+    Spawner *p = Source(Entity(ref)->pose.id);
+    if (!p) Failure("spawner", ref.entnum);
+    p->team = Team(Scr_GetString(0));
+}
+static void DoSpawn(scr_entref_t ref)
+{
+    SpEntity *from = Entity(ref);
+    Spawner *p = Source(from->pose.id);
+    if (!p) Failure("spawner", ref.entnum);
+    if (Scr_GetNumParam()) Stop("method dospawn");
+    if (!p->remaining) return;
+    SpEntity *e = SpSpawn(Host());
+    if (!e) Failure("spawn-limit", ref.entnum);
+    SpId id = e->pose.id;
+    e->pose = from->pose;
+    e->pose.id = id;
+    SpRecord *source = vm.graph.world->records+ref.entnum;
+    SpRecord *r = vm.graph.world->records+id.slot;
+    r->fields = SpAlloc(Host(), source->count*sizeof(SpPair));
+    if (!r->fields) Failure("spawn-fields", ref.entnum);
+    r->count = source->count;
+    memcpy(r->fields, source->fields, r->count*sizeof(SpPair));
+    if (!ActorAdd(&vm.squad, id, p->team, 0))
+        Failure("spawn-actor", ref.entnum);
+    if (p->remaining > 0) p->remaining--;
+    if (vm.scripted)
+        MissionDressSpawn(ref.entnum, id, p->team == NAV_ALLY ? "allies" : "axis");
+    PushId(id);
+}
+
+static void Danger(int arc)
+{
+    const char *name = Scr_GetString(0);
+    float duration = Scr_GetFloat(1), pos[3];
+    Scr_GetVector(2, pos);
+    int teams = 0;
+    for (unsigned i = arc ? 8 : 5; i < Scr_GetNumParam(); i++)
+        teams |= Team(Scr_GetString(i));
+    char key[64];
+    if (!*name) {
+        snprintf(key, sizeof(key), "#%u", ++vm.serial);
+        name = key;
+    }
+    if (duration != -1 && !(duration > 0 && duration < 1e7f))
+        Failure("badplace-duration", 1);
+    unsigned ticks = duration == -1 ? UINT32_MAX-Host()->state.tick : (unsigned)ceilf(duration*20);
+    if (!teams) teams = NAV_BOTH;
+    if (arc) {
+        float forward[3];
+        Scr_GetVector(5, forward);
+        if (!NavArc(&vm.graph, name, pos, Scr_GetFloat(3), Scr_GetFloat(4), teams, ticks,
+                    forward, Scr_GetFloat(6), Scr_GetFloat(7)))
+            Stop("function badplace_arc");
+    } else if (!NavBadPlace(&vm.graph, name, pos, Scr_GetFloat(3), Scr_GetFloat(4), teams, ticks))
+        Failure("badplace-cylinder", 0);
+}
+static void Arc(void) { Danger(1); }
+static void DangerCylinder(void) { Danger(0); }
+static void Forget(void) { NavForget(&vm.graph, Scr_GetString(0)); }
+
+static void Goal(scr_entref_t ref, int order)
+{
+    SpSoldier *a = Soldier(ref);
+    float v[3];
+    SpId id = {0};
+    int n = -1;
+    if (order == ACT_NODE || order == ACT_COVER) n = NodeArg();
+    if (order == ACT_POSITION) Scr_GetVector(0, v);
+    if (order == ACT_FOLLOW) id = Entity(Scr_GetEntityRef(0))->pose.id;
+    int ok = ActorOrder(&vm.squad, a, order, n, order == ACT_POSITION ? v : NULL, id);
+    if (getenv("COD2_CAMPAIGN_TRACE"))
+        fprintf(stderr,"Order %u %u %d %d %.1f %.1f %.1f\n",Host()->state.tick,ref.entnum,order,n,a->position[0],a->position[1],a->position[2]);
+    if (order == ACT_COVER) Scr_AddBool(ok);
+    else if (!ok) Failure("actor-goal", ref.entnum);
+}
+static void GoalNode(scr_entref_t ref) { Goal(ref, ACT_NODE); }
+static void GoalPosition(scr_entref_t ref) { Goal(ref, ACT_POSITION); }
+static void GoalEntity(scr_entref_t ref) { Goal(ref, ACT_FOLLOW); }
+static void UseCover(scr_entref_t ref) { Goal(ref, ACT_COVER); }
+static void NearNode(scr_entref_t ref)
+{
+    SpSoldier *a = Soldier(ref);
+    Scr_AddBool(NavDistance2(Entity(ref)->pose.origin, vm.graph.nodes[NodeArg()].pos) <= a->radius*a->radius);
+}
+static void InGoal(scr_entref_t ref)
+{
+    SpSoldier *a = Soldier(ref);
+    float point[3];
+    if (Scr_GetNumParam()) Scr_GetVector(0, point);
+    else memcpy(point, Entity(ref)->pose.origin, sizeof(point));
+    SpEntity *e = SpResolve(Host(), a->follow);
+    const float *to = a->order == ACT_POSITION ? a->position : e ? e->pose.origin :
+                      a->goal >= 0 ? vm.graph.nodes[a->goal].pos : NULL;
+    Scr_AddBool(to && NavDistance2(point, to) <= a->radius*a->radius);
+}
+static void BestCover(scr_entref_t ref)
+{
+    SpSoldier *a = Soldier(ref);
+    if (Scr_GetNumParam()) Stop("method findbestcovernode");
+    SpEntity *enemy = SpResolve(Host(), a->target);
+    float eye[3];
+    if (enemy) {
+        memcpy(eye, enemy->pose.origin, sizeof(eye));
+        eye[2] += 60;
+    }
+    int n = ActorCover(&vm.squad, a, enemy ? eye : NULL);
+    if (n >= 0) PushId(vm.graph.nodes[n].id);
+}
+static void Allowed(scr_entref_t ref)
+{
+    SpSoldier *a = Soldier(ref);
+    int stances = 0;
+    for (unsigned i = 0; i < Scr_GetNumParam(); i++)
+        stances |= Stance(Scr_GetString(i));
+    a->agent.stances = stances ? stances : NAV_ANY;
+    a->stance = NavStance(a->agent.stances);
+}
+static void CanStance(scr_entref_t ref)
+{
+    Scr_AddBool(Soldier(ref)->agent.stances & Stance(Scr_GetString(0)));
+}
+static void GetStance(scr_entref_t ref)
+{
+    SpSoldier *a = ActorFor(&vm.squad, Entity(ref)->pose.id);
+    if (!a) Stop("method getstance");
+    int stance = a->stance;
+    Scr_AddString(stance == NAV_STAND ? "stand" : stance == NAV_CROUCH ? "crouch" : "prone");
+}
+static void See(scr_entref_t ref)
+{
+    SpSoldier *b = ActorFor(&vm.squad, Entity(Scr_GetEntityRef(0))->pose.id);
+    if (!b || Scr_GetNumParam() != 1) Stop("method cansee");
+    Scr_AddBool(ActorVisible(&vm.squad, Soldier(ref), b));
+}
+static void Shoot(scr_entref_t ref)
+{
+    float point[3], origin[3];
+    Scr_GetVector(0, point);
+    if (Scr_GetNumParam() != 2) Stop("method canshoot");
+    Scr_GetVector(1, origin);
+    for (int i = 0; i < 3; i++)
+        origin[i] += Entity(ref)->pose.origin[i];
+    Scr_AddBool(ActorSafe(&vm.squad, Soldier(ref), origin, point));
+}
+static void ClearEnemy(scr_entref_t ref) { Soldier(ref)->target = (SpId){0}; }
+static void Origin(scr_entref_t ref) { Scr_AddVector(Entity(ref)->pose.origin); }
+static void PathState(scr_entref_t ref, int disabled)
+{
+    SpId id = Entity(ref)->pose.id;
+    int n = NodeIndex(id);
+    if (n < 0 && vm.graph.blockBrush && vm.graph.blockBrush(vm.graph.context, id, disabled))
+        return;
+    if (n < 0 && vm.scripted) {
+        MissionPaths(ref, disabled);
+        return;
+    }
+    if (n < 0)
+        Stop(disabled ? "method disconnectpaths" : "method connectpaths");
+    vm.graph.nodes[n].disabled = disabled;
+}
+static void Disconnect(scr_entref_t ref) { PathState(ref, 1); }
+static void Connect(scr_entref_t ref) { PathState(ref, 0); }
+
+static void DoDamage(scr_entref_t ref)
+{
+    SpSoldier *a = ActorFor(&vm.squad, Entity(ref)->pose.id);
+    if (Scr_GetNumParam() != 2) Stop("method dodamage");
+    float amount = Scr_GetFloat(0), point[3];
+    Scr_GetVector(1, point);
+    if (!(amount >= 1 && amount < 2147483648.f)) Stop("method dodamage");
+    if (a) {
+        Damage(a, (int)amount);
+        return;
+    }
+    SpId id = Entity(ref)->pose.id;
+    SpBody *body = SpBodyFor(vm.graph.world,id);
+    if (!body || body->damageable <= 0 || body->dead) return;
+    unsigned first = Host()->pending;
+    if (!SpHurt(vm.graph.world,id,(int)amount)) Failure("prop-damage",id.slot);
+    Defer(id,first);
+}
+static void GetEye(scr_entref_t ref)
+{
+    SpEntity *e = Entity(ref);
+    SpSoldier *a = ActorFor(&vm.squad, e->pose.id);
+    if (!a) Stop("method geteye");
+    float eye[3];
+    memcpy(eye, e->pose.origin, sizeof(eye));
+    eye[2] += a->stance == NAV_STAND ? 60 : a->stance == NAV_CROUCH ? 38 : 20;
+    Scr_AddVector(eye);
+}
+static void MayMove(scr_entref_t ref)
+{
+    float point[3];
+    Scr_GetVector(0, point);
+    SpSoldier *a = Soldier(ref);
+    Scr_AddBool(!vm.graph.trace(vm.graph.context, Entity(ref)->pose.origin, point, a->stance));
+}
+static void ClosestEnemy(scr_entref_t ref)
+{
+    SpSoldier *a = Soldier(ref);
+    float nearest = INFINITY;
+    for (unsigned i = 0; i < vm.squad.count; i++) {
+        SpSoldier *b = vm.squad.soldiers+i;
+        SpBody *body = SpBodyFor(vm.graph.world, b->agent.who);
+        if (!body || body->dead || b->ignoreMe || a->agent.team == b->agent.team)
+            continue;
+        float *p = Host()->entities[b->agent.who.slot].pose.origin;
+        nearest = fminf(nearest, NavDistance2(Entity(ref)->pose.origin, p));
+    }
+    if (isfinite(nearest)) Scr_AddFloat(nearest);
+}
+
+#define ACTOR_STOP(group, name) static void Missing_##name(scr_entref_t ref) { Stop("method " #name); }
+#include "actor_calls.inc"
+#undef ACTOR_STOP
+
+BuiltinFunction ActorVMFunction(const char *name)
+{
+    if (!vm.collision) return NULL;
+    static const struct { const char *name; void (*call)(void); } registry[] = {
+        {"getallnodes", AllNodes}, {"getaiarray", AllAI}, {"getspawnerarray", AllSpawners},
+        {"getspawnerteamarray", TeamSpawners}, {"isai", IsAI}, {"issentient", IsSentient},
+        {"badplace_arc", Arc}, {"badplace_cylinder", DangerCylinder}, {"badplace_delete", Forget}, {0}
+    };
+    for (unsigned i = 0; registry[i].name; i++)
+        if (!strcmp(name, registry[i].name))
+            return (BuiltinFunction)registry[i].call;
+    return NULL;
+}
+
+BuiltinMethod ActorVMMethod(const char *name)
+{
+    if (!vm.collision) return NULL;
+    static const struct { const char *name; void (*call)(scr_entref_t); } registry[] = {
+        {"setspawnerteam", SpawnTeam}, {"dospawn", DoSpawn},
+        {"setgoalnode", GoalNode}, {"setgoalpos", GoalPosition}, {"setgoalentity", GoalEntity},
+        {"usecovernode", UseCover}, {"findbestcovernode", BestCover},
+        {"nearnode", NearNode}, {"isingoal", InGoal}, {"allowedstances", Allowed},
+        {"isstanceallowed", CanStance}, {"getstance", GetStance}, {"cansee", See},
+        {"canshoot", Shoot}, {"clearenemy", ClearEnemy}, {"getorigin", Origin},
+        {"disconnectpaths", Disconnect}, {"connectpaths", Connect},
+        {"dodamage", DoDamage}, {"geteye", GetEye}, {"maymovetopoint", MayMove},
+        {"getclosestenemysqdist", ClosestEnemy},
+#define ACTOR_STOP(group, name) {#name, Missing_##name},
+#include "actor_calls.inc"
+#undef ACTOR_STOP
+        {0}
+    };
+    for (unsigned i = 0; registry[i].name; i++)
+        if (!strcmp(name, registry[i].name))
+            return (BuiltinMethod)registry[i].call;
+    return NULL;
+}
+
+#include "save_actor.inc"

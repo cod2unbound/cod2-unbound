@@ -9,7 +9,7 @@ typedef struct {
     float from, target;
     unsigned start, duration;
     char alignX[16], alignY[16], horizontal[20], vertical[20], font[24];
-    char shader[128], text[512];
+    char shader[128], text[512], label[512];
 } SpHud;
 typedef struct {
     char state[16], text[512], icon[96];
@@ -27,6 +27,11 @@ typedef struct {
     SpObjective objectives[SP_OBJECTIVES];
     SpSound sounds[SP_SOUNDS];
     int current, skip, transition;
+    char menu[48];
+    char reply[48];
+    int inverted, skill, recommended;
+    float blur, blurFrom, blurTo;
+    unsigned blurStart, blurTicks;
     unsigned hintUntil;
     char hint[512], movie[96], nextMap[96];
 } SpPresentation;

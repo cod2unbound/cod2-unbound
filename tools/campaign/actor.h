@@ -1,0 +1,36 @@
+#ifndef CAMPAIGN_ACTOR_H
+#define CAMPAIGN_ACTOR_H
+#include "nav.h"
+#include <stdio.h>
+
+enum ActorOrder { ACT_AUTO, ACT_HOLD, ACT_NODE, ACT_POSITION, ACT_FOLLOW, ACT_COVER };
+typedef struct {
+    NavAgent agent;
+    SpId target, follow;
+    int order, goal, cover, anchor, next, stance;
+    int passive, pacifist, ignoreMe, arrived;
+    float position[3], heard[3], radius, sight2;
+    unsigned listenUntil, painUntil, fireAt;
+} SpSoldier;
+typedef struct {
+    Nav *nav;
+    int scripted;
+    SpSoldier *soldiers;
+    unsigned count, capacity, seed;
+    FILE *log;
+    uint64_t digest;
+    unsigned decisions, shots, moves, deaths;
+} SpSquad;
+extern const SpField soldierFields[], squadFields[];
+int ActorInit(SpSquad *, Nav *, unsigned, unsigned, FILE *);
+SpSoldier *ActorAdd(SpSquad *, SpId, int, int);
+SpSoldier *ActorFor(SpSquad *, SpId);
+int ActorOrder(SpSquad *, SpSoldier *, int, int, const float *, SpId);
+void ActorHear(SpSquad *, int, const float *, float);
+int ActorDamage(SpSquad *, SpSoldier *, int);
+int ActorVisible(SpSquad *, SpSoldier *, SpSoldier *);
+int ActorSafe(SpSquad *, SpSoldier *, const float *, const float *);
+int ActorCover(SpSquad *, SpSoldier *, const float *);
+int ActorTick(SpSquad *);
+int ActorBenchmark(Nav *, unsigned, FILE *);
+#endif

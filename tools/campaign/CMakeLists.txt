@@ -45,16 +45,18 @@ foreach(i RANGE 0 1023)
   string(APPEND slots "SLOT(${i})\n")
 endforeach()
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/slots.inc" CONTENT "${slots}")
-set_source_files_properties(${pc}/script/scr_vm.c PROPERTIES COMPILE_DEFINITIONS
+set_source_files_properties(save_vm.c PROPERTIES COMPILE_DEFINITIONS
   "Scr_SetThreadWaitTime=MissionWait;Scr_SetThreadNotifyName=MissionNotifyWait")
 # Keep the script compiler's private services and storage out of the
 # renderer's symbol namespace. Both clients use this exact library.
 add_library(campaign_vm SHARED script.c mission.c inventory.c loadout.c presentation.c host.c world.c
   ${pc}/universal/com_math.c
   ${pc}/script/scr_main.c ${pc}/script/scr_compiler.c ${pc}/script/scr_yacc.c
-  ${pc}/script/scr_parsetree.c ${pc}/script/scr_vm.c ${pc}/script/scr_variable.c
+  ${pc}/script/scr_parsetree.c save_vm.c ${pc}/script/scr_variable.c
   ${pc}/script/scr_stringlist.c ${pc}/script/scr_memorytree.c ${pc}/script/scr_tempmemory.c)
 campaign_settings(campaign_vm)
+include(nav.cmake)
+include(save.cmake)
 set_target_properties(campaign_vm PROPERTIES C_VISIBILITY_PRESET hidden C_STANDARD 11)
 target_include_directories(campaign_vm PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 if(NOT CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
@@ -66,6 +68,8 @@ target_link_libraries(campaign_script PRIVATE campaign_vm)
 include(CTest)
 if(BUILD_TESTING)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  include(nav_tests.cmake)
+  campaign_save_tests()
   campaign_target(campaign_live_test live_test.c host.c world.c)
   target_link_libraries(campaign_live_test PRIVATE campaign_vm)
   campaign_target(campaign_player_test ${movement} player_test.c)
@@ -80,3 +84,5 @@ if(BUILD_TESTING)
   add_test(NAME campaign COMMAND "${Python3_EXECUTABLE}" -B
     "${CMAKE_CURRENT_SOURCE_DIR}/test_probe.py" "$<TARGET_FILE_DIR:campaign_map>")
 endif()
+
+include(progress.cmake)

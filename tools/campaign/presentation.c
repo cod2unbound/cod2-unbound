@@ -16,6 +16,12 @@ extern scr_entref_t Scr_GetEntityRef(unsigned);
 const SpField spPresentationFields[] = {
     SP_FIELD(SpPresentation, hud, "element[]"), SP_FIELD(SpPresentation, objectives, "objective[]"),
     SP_FIELD(SpPresentation, sounds, "sound[]"), SP_FIELD(SpPresentation, current, "i32"),
+    SP_FIELD(SpPresentation, skip, "bool"), SP_FIELD(SpPresentation, menu, "string48"),
+    SP_FIELD(SpPresentation, reply, "string48"), SP_FIELD(SpPresentation, inverted, "bool"),
+    SP_FIELD(SpPresentation, skill, "i32"), SP_FIELD(SpPresentation, recommended, "i32"),
+    SP_FIELD(SpPresentation, blur, "f32"), SP_FIELD(SpPresentation, blurFrom, "f32"),
+    SP_FIELD(SpPresentation, blurTo, "f32"), SP_FIELD(SpPresentation, blurStart, "u32"),
+    SP_FIELD(SpPresentation, blurTicks, "u32"),
     SP_FIELD(SpPresentation, hintUntil, "u32"), SP_FIELD(SpPresentation, hint, "string512"),
     SP_FIELD(SpPresentation, transition, "bool"), SP_FIELD(SpPresentation, movie, "string96"), SP_FIELD(SpPresentation, nextMap, "string96"), {0}
 };
@@ -28,7 +34,7 @@ const SpField spHudFields[] = {
     SP_FIELD(SpHud, alignX, "string16"), SP_FIELD(SpHud, alignY, "string16"),
     SP_FIELD(SpHud, horizontal, "string20"), SP_FIELD(SpHud, vertical, "string20"),
     SP_FIELD(SpHud, font, "string24"), SP_FIELD(SpHud, shader, "string128"),
-    SP_FIELD(SpHud, text, "string512"), {0}
+    SP_FIELD(SpHud, text, "string512"), SP_FIELD(SpHud, label, "string512"), {0}
 };
 const SpField spObjectiveFields[] = {
     SP_FIELD(SpObjective, state, "string16"), SP_FIELD(SpObjective, text, "string512"),
@@ -42,7 +48,7 @@ const SpField spSoundFields[] = {
 static SpPresentation *ui;
 static SpHost *host;
 static const char *const names[] = {"x", "y", "fontscale", "sort", "alpha", "color", "foreground",
-                                   "alignx", "aligny", "horzalign", "vertalign", "font"};
+                                   "alignx", "aligny", "horzalign", "vertalign", "font", "label"};
 static void Store(char *out, size_t size, const char *text)
 {
     if (strlen(text) >= size)
@@ -59,6 +65,7 @@ void MissionPresentation(SpPresentation *data, SpHost *h)
     ui = data;
     host = h;
     ui->current = -1;
+    ui->skill = 1;
     Scr_SetClassMap(1);
     for (unsigned i = 0; i < sizeof(names)/sizeof(*names); ++i)
         Scr_AddClassField(1, names[i], i);
@@ -98,6 +105,9 @@ void MissionHudField(int n, int field, int set)
     } else if (field == 6) {
         if (set) e->foreground = Scr_GetInt(0);
         else Scr_AddBool(e->foreground);
+    } else if (field == 12) {
+        if (set) STORE(e->label, Scr_GetType(0) ? Text(0) : "");
+        else if (*e->label) Scr_AddString(e->label);
     } else {
         char *values[] = {e->alignX, e->alignY, e->horizontal, e->vertical, e->font};
         size_t sizes[] = {sizeof(e->alignX), sizeof(e->alignY), sizeof(e->horizontal), sizeof(e->vertical), sizeof(e->font)};
@@ -142,8 +152,37 @@ static void Fade(scr_entref_t ref)
     e->duration = (unsigned)ceilf(seconds*20);
     e->from = e->target = e->alpha;
 }
+static void OpenMenu(scr_entref_t ref)
+{
+    const char *name = Scr_GetString(0);
+    if (ref.entnum || ref.classnum || (strcmp(name,"invert_axis1") && strcmp(name,"invert_axis2") &&
+        strcmp(name,"moscow_skill") && strcmp(name,"moscow_difficulty"))) {
+        fprintf(stderr,"Unsupported campaign menu %s\n",name);
+        Stop("method openmenu");
+    }
+    STORE(ui->menu,name);
+    ui->reply[0] = 0;
+    printf("Menu %s tick %u\n",name,host->state.tick);
+}
+static void Blur(void)
+{
+    float radius = Scr_GetFloat(0), seconds = Scr_GetFloat(1);
+    if (!(radius >= 0 && radius <= 128 && seconds >= 0 && seconds <= 3600))
+        Failure("blur",0);
+    ui->blurFrom = ui->blur;
+    ui->blurTo = radius;
+    ui->blurStart = host->state.tick;
+    ui->blurTicks = (unsigned)ceilf(seconds*20);
+    if (!ui->blurTicks) ui->blur = radius;
+}
 void MissionFades(void)
 {
+    if (ui->blurTicks) {
+        unsigned elapsed = host->state.tick-ui->blurStart;
+        float t = fminf(1,(float)elapsed/ui->blurTicks);
+        ui->blur = ui->blurFrom + t*(ui->blurTo-ui->blurFrom);
+        if (elapsed >= ui->blurTicks) ui->blurTicks = 0;
+    }
     for (int i = 0; i < SP_HUD; ++i) {
         SpHud *e = &ui->hud[i];
         if (!e->used || !e->duration) continue;
@@ -203,20 +242,24 @@ static void RemoveObjective(void)
     ui->objectives[i] = (SpObjective){0};
     if (ui->current == i) ui->current = -1;
 }
-static void Sound(scr_entref_t ref)
+void MissionSound(scr_entref_t ref, const char *alias, const char *notify)
 {
     if (ref.classnum || ref.entnum >= host->count) Failure("sound-entity", ref.entnum);
     for (int i = 0; i < SP_SOUNDS; ++i) {
         SpSound *s = ui->sounds+i;
         if (s->source.generation) continue;
         s->source = host->entities[ref.entnum].pose.id;
-        STORE(s->alias, Scr_GetString(0));
-        if (Scr_GetNumParam() > 1 && Scr_GetType(1))
-            STORE(s->notify, Scr_GetString(1));
+        STORE(s->alias, alias);
+        if (notify) STORE(s->notify, notify);
         printf("sound %u %s\n", host->state.tick, s->alias);
         return;
     }
     Stop("method playsound-queue-full");
+}
+static void Sound(scr_entref_t ref)
+{
+    const char *notify = Scr_GetNumParam() > 1 && Scr_GetType(1) ? Scr_GetString(1) : NULL;
+    MissionSound(ref,Scr_GetString(0),notify);
 }
 static void Cinematic(void)
 {
@@ -234,7 +277,7 @@ BuiltinFunction MissionDisplayFunction(const char *name)
 {
     static const struct { const char *name; void (*fn)(void); } table[] = {
         {"newhudelem",NewHud}, {"newclienthudelem",NewHud},
-        {"objective_add",AddObjective}, {"objective_current",Current}, {"objective_state",State},
+        {"setblur",Blur}, {"objective_add",AddObjective}, {"objective_current",Current}, {"objective_state",State},
         {"objective_string",String}, {"objective_icon",Icon}, {"objective_delete",RemoveObjective},
         {"objective_position",MoveObjective}, {"objective_onentity",MoveObjective},
         {"iprintln",Hint}, {"iprintlnbold",Hint}, {"cinematic",Cinematic}, {"changelevel",ChangeLevel}, {0}
@@ -245,6 +288,7 @@ BuiltinFunction MissionDisplayFunction(const char *name)
 }
 BuiltinMethod MissionDisplayMethod(const char *name)
 {
+    if (!strcmp(name, "openmenu")) return (BuiltinMethod)OpenMenu;
     if (!strcmp(name, "destroy")) return (BuiltinMethod)Destroy;
     if (!strcmp(name, "setshader")) return (BuiltinMethod)SetShader;
     if (!strcmp(name, "settext")) return (BuiltinMethod)SetText;

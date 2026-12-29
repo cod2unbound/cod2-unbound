@@ -40,10 +40,25 @@ static const dvar_t *style, *stateStyle[2], *visible[2], *fadeRadius, *fadeAlpha
 static const dvar_t *threshold, *outline, *glow, *core, *teamColor[2], *health, *healthColor, *healthAlpha;
 #endif
 static const dvar_t *head[3][4], *nameScale, *weaponScale, *iconScale, *headOffset, *maxDistance;
+static struct { int weapon, time; } offhand[64];
+
+void CG_Cod2xHeadEvent(const centity_t *c, int event)
+{
+    int n = c->nextState.number;
+    if ((unsigned)n >= 64) return;
+    if (event == 0xa5) { offhand[n].weapon = c->nextState.eventParm; offhand[n].time = cg->time; }
+    if (event == 0xa6) offhand[n].weapon = 0;
+}
+int CG_Cod2xHeadOffhand(int client)
+{
+    if ((unsigned)client >= 64 || cg->time < offhand[client].time ||
+        (unsigned)cg->time - (unsigned)offhand[client].time >= 5000) return 0;
+    return offhand[client].weapon;
+}
+
 #if COD2X_SPECTATOR
 static Cod2xXraySettings settings;
 static int viewer = -1, teams[4], infoSeen;
-static struct { int weapon, time; } offhand[64];
 
 static float Dot(const float *a, const float *b) { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2]; }
 static float Delta(const float *p, float *d)
@@ -226,13 +241,6 @@ int CG_Cod2xHeadHidesName(int n)
     int values[4];
     return (unsigned)n < 64 && HeadInfo(&cg_entities[n], values) && values[1];
 }
-void CG_Cod2xHeadEvent(const centity_t *c, int event)
-{
-    int n = c->nextState.number;
-    if ((unsigned)n >= 64) return;
-    if (event == 0xa5) { offhand[n].weapon = c->nextState.eventParm; offhand[n].time = cg->time; }
-    if (event == 0xa6) offhand[n].weapon = 0;
-}
 static float FadeBox(float x, float y, float width, float height)
 {
     float radius = settings.fadeRadius;
@@ -294,8 +302,8 @@ void CG_Cod2xHeadDraw(void)
             }
         }
         int weapon = c->currentState.weapon;
-        int client = c->currentState.clientNum;
-        if (offhand[client].weapon && cg->time >= offhand[client].time && cg->time - offhand[client].time < 5000) weapon = offhand[client].weapon;
+        int held = CG_Cod2xHeadOffhand(c->currentState.clientNum);
+        if (held) weapon = held;
         else if ((c->currentState.eFlags & (0x300 | 0x4000)) || (ci->clientConditions[3][0] & ((1<<18)|(1<<19)))) weapon = 0;
         WeaponDef *def = weapon > 0 && weapon <= BG_GetNumWeapons() ? BG_GetWeaponDef(weapon) : NULL;
         for (int e = 0; e < 4; ++e) {

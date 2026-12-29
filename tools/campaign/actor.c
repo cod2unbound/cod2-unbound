@@ -1,0 +1,484 @@
+#include "actor.h"
+#include <math.h>
+#include <string.h>
+
+const SpField soldierFields[] = {
+    SP_FIELD(SpSoldier, agent.who, "slot+generation"), SP_FIELD(SpSoldier, agent.team, "mask"),
+    SP_FIELD(SpSoldier, agent.stances, "mask"), SP_FIELD(SpSoldier, agent.avoid, "node"),
+    SP_FIELD(SpSoldier, target, "slot+generation"), SP_FIELD(SpSoldier, follow, "slot+generation"),
+    SP_FIELD(SpSoldier, order, "order"), SP_FIELD(SpSoldier, goal, "node"),
+    SP_FIELD(SpSoldier, cover, "node"), SP_FIELD(SpSoldier, anchor, "node"),
+    SP_FIELD(SpSoldier, next, "node"), SP_FIELD(SpSoldier, stance, "mask"),
+    SP_FIELD(SpSoldier, passive, "bool"), SP_FIELD(SpSoldier, pacifist, "bool"),
+    SP_FIELD(SpSoldier, ignoreMe, "bool"), SP_FIELD(SpSoldier, arrived, "bool"),
+    SP_FIELD(SpSoldier, position, "vec3"), SP_FIELD(SpSoldier, heard, "vec3"),
+    SP_FIELD(SpSoldier, radius, "f32"), SP_FIELD(SpSoldier, sight2, "f32"),
+    SP_FIELD(SpSoldier, listenUntil, "tick"), SP_FIELD(SpSoldier, painUntil, "tick"),
+    SP_FIELD(SpSoldier, fireAt, "tick"), {0}
+};
+const SpField squadFields[] = {
+    SP_FIELD(SpSquad, soldiers, "soldier[]"), SP_FIELD(SpSquad, seed, "u32"), {0}
+};
+
+static SpHost *Host(SpSquad *s) { return s->nav->world->host; }
+static float *Pos(SpSquad *s, SpSoldier *a) { return Host(s)->entities[a->agent.who.slot].pose.origin; }
+static int Alive(SpSquad *s, SpSoldier *a)
+{
+    SpBody *b = SpBodyFor(s->nav->world, a->agent.who);
+    return b && !b->dead;
+}
+
+static void Log(SpSquad *s, SpSoldier *a, const char *action)
+{
+    char line[384];
+    SpId id = a->agent.who;
+    const float *p = Pos(s, a);
+    int n = snprintf(line, sizeof(line), "%u %u.%u %s order=%d target=%u.%u goal=%d cover=%d "
+                     "edge=%d/%d stance=%d xyz=%a,%a,%a hp=%d seed=%u\n",
+                     Host(s)->state.tick, id.slot, id.generation, action, a->order,
+                     a->target.slot, a->target.generation, a->goal, a->cover, a->anchor, a->next,
+                     a->stance, p[0], p[1], p[2], s->nav->world->bodies[id.slot].health, s->seed);
+    if (n < 0 || (size_t)n >= sizeof(line))
+        return;
+    if (s->log)
+        fwrite(line, 1, n, s->log);
+    for (int i = 0; i < n; i++)
+        s->digest = (s->digest ^ (unsigned char)line[i]) * UINT64_C(1099511628211);
+    s->decisions++;
+}
+
+int ActorInit(SpSquad *s, Nav *g, unsigned capacity, unsigned seed, FILE *log)
+{
+    if (!capacity || capacity > g->world->host->capacity)
+        return 0;
+    *s = (SpSquad){.nav=g, .capacity=capacity, .seed=seed, .log=log,
+                   .digest=UINT64_C(14695981039346656037)};
+    s->soldiers = SpAlloc(g->world->host, capacity*sizeof(SpSoldier));
+    return s->soldiers != NULL;
+}
+
+SpSoldier *ActorFor(SpSquad *s, SpId id)
+{
+    if (!SpResolve(Host(s), id))
+        return NULL;
+    for (unsigned i = 0; i < s->count; i++)
+        if (s->soldiers[i].agent.who.generation == id.generation)
+            return s->soldiers+i;
+    return NULL;
+}
+
+SpSoldier *ActorAdd(SpSquad *s, SpId id, int team, int passive)
+{
+    SpBody *body = SpBodyFor(s->nav->world, id);
+    if (!body || body->dead || ActorFor(s, id) || s->count == s->capacity ||
+        (team != NAV_AXIS && team != NAV_ALLY))
+        return NULL;
+    SpSoldier *a = &s->soldiers[s->count++];
+    *a = (SpSoldier){.agent={id, team, NAV_ANY, -1}, .passive=passive,
+                     .stance=NAV_STAND, .cover=-1, .goal=-1, .anchor=-1, .next=-1,
+                     .sight2=900*900, .radius=24};
+    if (body->health <= 0)
+        body->health = 100;
+    Log(s, a, "spawn");
+    return a;
+}
+
+static void Release(SpSquad *s, SpSoldier *a)
+{
+    if (a->cover >= 0)
+        NavRelease(s->nav, a->agent.who);
+    a->cover = -1;
+}
+
+int ActorOrder(SpSquad *s, SpSoldier *a, int order, int node, const float *point, SpId follow)
+{
+    if (!Alive(s, a) || order < ACT_AUTO || order > ACT_COVER ||
+        (order == ACT_FOLLOW && !SpResolve(Host(s), follow)) ||
+        (order == ACT_POSITION && (!point || !isfinite(point[0]) || !isfinite(point[1]) ||
+                                   !isfinite(point[2]))) ||
+        (order == ACT_NODE && !NavAllowed(s->nav, node, a->agent)))
+        return 0;
+    if (order == ACT_COVER || (order == ACT_NODE && s->nav->nodes[node].cover)) {
+        if (!NavClaim(s->nav, node, a->agent))
+            return 0;
+        a->cover = node;
+    } else
+        Release(s, a);
+    a->agent.avoid = -1;
+    a->order = order;
+    a->follow = follow;
+    a->goal = order == ACT_NODE || order == ACT_COVER ? node : -1;
+    if (point)
+        memcpy(a->position, point, sizeof(a->position));
+    a->next = -1;
+    a->arrived = 0;
+    Log(s, a, "order");
+    return 1;
+}
+
+void ActorHear(SpSquad *s, int sourceTeam, const float *pos, float radius)
+{
+    for (unsigned i = 0; i < s->count; i++) {
+        SpSoldier *a = s->soldiers+i;
+        if (a->passive || a->agent.team == sourceTeam || !Alive(s, a) ||
+            NavDistance2(Pos(s, a), pos) > radius*radius)
+            continue;
+        memcpy(a->heard, pos, sizeof(a->heard));
+        a->listenUntil = Host(s)->state.tick+40;
+        Log(s, a, "heard");
+    }
+}
+
+int ActorDamage(SpSquad *s, SpSoldier *a, int damage)
+{
+    if (!SpHurt(s->nav->world, a->agent.who, damage))
+        return 0;
+    if (!Alive(s, a)) {
+        Release(s, a);
+        s->deaths++;
+        Log(s, a, "death");
+    } else {
+        a->painUntil = Host(s)->state.tick+3;
+        Log(s, a, "pain");
+    }
+    return 1;
+}
+
+static void Eye(const float *feet, int stance, float *eye)
+{
+    memcpy(eye, feet, 3*sizeof(float));
+    eye[2] += stance == NAV_STAND ? 60 : stance == NAV_CROUCH ? 38 : 20;
+}
+
+int ActorVisible(SpSquad *s, SpSoldier *a, SpSoldier *b)
+{
+    if (!s->nav->trace || !Alive(s, a) || !Alive(s, b) ||
+        NavDistance2(Pos(s, a), Pos(s, b)) > a->sight2)
+        return 0;
+    float eye[3], target[3];
+    Eye(Pos(s, a), a->stance, eye);
+    Eye(Pos(s, b), b->stance, target);
+    return !s->nav->trace(s->nav->context, eye, target, 0);
+}
+
+/* Clip the shot to the friend's vertical extent, then test the nearest
+   horizontal point on that part of the ray. Include the local player. */
+int ActorSafe(SpSquad *s, SpSoldier *a, const float *from, const float *to)
+{
+    if (!s->nav->trace || s->nav->trace(s->nav->context, from, to, 0))
+        return 0;
+    float x = to[0]-from[0], y = to[1]-from[1], z = to[2]-from[2];
+    float length = x*x+y*y;
+    for (unsigned i = 0; i < s->count; i++) {
+        SpSoldier *b = s->soldiers+i;
+        if (a == b || b->agent.team != a->agent.team || !Alive(s, b))
+            continue;
+        float *p = Pos(s, b);
+        float lo = 0, hi = 1, bottom = p[2]-from[2], top = bottom+72;
+        if (z) {
+            lo = fmaxf(lo, fminf(bottom/z, top/z));
+            hi = fminf(hi, fmaxf(bottom/z, top/z));
+            if (lo > hi)
+                continue;
+        } else if (bottom > 0 || top < 0)
+            continue;
+        float dx = p[0]-from[0], dy = p[1]-from[1];
+        float t = length ? fminf(hi, fmaxf(lo, (dx*x+dy*y)/length)) : lo;
+        dx -= t*x;
+        dy -= t*y;
+        if (dx*dx+dy*dy <= 15*15)
+            return 0;
+    }
+    return 1;
+}
+
+static SpSoldier *Acquire(SpSquad *s, SpSoldier *a)
+{
+    SpSoldier *target = NULL;
+    float best = a->sight2;
+    for (unsigned i = 0; i < s->count; i++) {
+        SpSoldier *b = s->soldiers+i;
+        if (b->agent.team == a->agent.team || b->ignoreMe || !Alive(s, b))
+            continue;
+        float d = NavDistance2(Pos(s, a), Pos(s, b));
+        if (d > best || (target && d == best && target->agent.who.slot < b->agent.who.slot))
+            continue;
+        if (ActorVisible(s, a, b)) {
+            target = b;
+            best = d;
+        }
+    }
+    SpId id = target ? target->agent.who : (SpId){0};
+    if (id.generation != a->target.generation) {
+        a->target = id;
+        Log(s, a, target ? "acquire" : "lost");
+    }
+    return target;
+}
+
+int ActorCover(SpSquad *s, SpSoldier *a, const float *threat)
+{
+    Nav *g = s->nav;
+    int start = NavNearest(g, Pos(s, a), a->agent);
+    int best = -1;
+    float limit = 320*320;
+    if (start < 0 || !g->trace)
+        return -1;
+    for (unsigned i = 0; i < g->count; i++) {
+        NavNode *n = g->nodes+i;
+        float d = NavDistance2(n->pos, Pos(s, a));
+        if (!n->cover || d >= limit || !NavAllowed(g, i, a->agent))
+            continue;
+        float eye[3];
+        Eye(n->pos, NavStance(n->stance & a->agent.stances), eye);
+        if (threat && !g->trace(g->context, threat, eye, 0))
+            continue;
+        if (NavNext(g, start, i, a->agent, NULL) >= 0) {
+            limit = d;
+            best = i;
+        }
+    }
+    return best;
+}
+
+static int Clear(SpSquad *s, SpSoldier *a, const float *p)
+{
+    float *from = Pos(s, a);
+    if (!s->nav->trace || !NavSafeSegment(s->nav, from, p, a->agent.team) ||
+        s->nav->trace(s->nav->context, from, p, a->stance))
+        return 0;
+    for (unsigned i = 0; i < s->count; i++) {
+        SpSoldier *b = s->soldiers+i;
+        if (a == b || !Alive(s, b))
+            continue;
+        float *q = Pos(s, b);
+        float x = p[0]-q[0], y = p[1]-q[1];
+        if (fabsf(p[2]-q[2]) < 72 && x*x+y*y < 30*30 &&
+            NavDistance2(p, q) <= NavDistance2(from, q))
+            return 0;
+    }
+    return 1;
+}
+
+static int Walk(SpSquad *s, SpSoldier *a, const float *to)
+{
+    float *p = Pos(s, a), next[3], d = sqrtf(NavDistance2(p, to));
+    if (d == 0)
+        return 1;
+    float scale = fminf(1, 6/d);
+    for (int k = 0; k < 3; k++)
+        next[k] = p[k]+(to[k]-p[k])*scale;
+    if (!Clear(s, a, next)) {
+        float dx = next[0]-p[0], dy = next[1]-p[1];
+        if (dx == 0 && dy == 0)
+            return 0;
+        next[2] = p[2];
+        next[0] = p[0]-dy;
+        next[1] = p[1]+dx;
+        if (!Clear(s, a, next)) {
+            next[0] = p[0]+dy;
+            next[1] = p[1]-dx;
+            if (!Clear(s, a, next))
+                return 0;
+        }
+        Log(s, a, "sidestep");
+    }
+    memcpy(p, next, sizeof(next));
+    s->moves++;
+    return 1;
+}
+
+static int Occupied(SpSquad *s, SpSoldier *a, int node)
+{
+    const float *p = s->nav->nodes[node].pos;
+    for (unsigned i = 0; i < s->count; i++) {
+        SpSoldier *b = s->soldiers+i;
+        if (b == a || !Alive(s, b))
+            continue;
+        float *q = Pos(s, b);
+        float dx = p[0]-q[0], dy = p[1]-q[1];
+        if (fabsf(p[2]-q[2]) < 72 && dx*dx+dy*dy < 30*30)
+            return 1;
+    }
+    return 0;
+}
+
+static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
+{
+    Nav *g = s->nav;
+    /* A short final approach to an authored animation mark need not
+       retrace an old waypoint after the actor leaves a moving vehicle. */
+    if (s->scripted && NavDistance2(Pos(s,a),to) < 192*192 && Clear(s,a,to) &&
+        Walk(s,a,to)) {
+        a->anchor = a->next = -1;
+        return "approach-mark";
+    }
+    if (goal < 0)
+        goal = NavNearest(g, to, a->agent);
+    if (goal < 0)
+        return "no-goal-node";
+    if (a->anchor < 0)
+        a->anchor = NavNearest(g, Pos(s, a), a->agent);
+    if (a->anchor < 0)
+        return "no-start-node";
+    if (goal != a->goal) {
+        a->next = -1;
+        a->goal = goal;
+    }
+    NavNode *from = g->nodes+a->anchor;
+    if (a->agent.avoid >= 0 && !Occupied(s, a, a->agent.avoid))
+        a->agent.avoid = -1;
+    if (a->next >= 0 && a->next != goal && Occupied(s, a, a->next))
+        a->agent.avoid = a->next;
+    if (a->next >= 0 && !NavOpen(g, a->anchor, a->next, a->agent)) {
+        Log(s, a, "replan");
+        a->next = -1;
+    }
+    if (a->next < 0 && NavDistance2(Pos(s, a), from->pos) > .01f)
+        return Walk(s, a, from->pos) ? "approach-anchor" : "blocked-anchor";
+    if (a->anchor == goal)
+        return Walk(s, a, to) ? "approach-goal" : "blocked-goal";
+    if (a->next < 0) {
+        a->next = NavNext(g, a->anchor, goal, a->agent, NULL);
+        if (a->next < 0)
+            return "no-route";
+    }
+    if (a->next != goal && Occupied(s, a, a->next)) {
+        a->agent.avoid = a->next;
+        a->next = -1;
+        return "occupied";
+    }
+    NavNode *dest = g->nodes+a->next;
+    a->stance = NavStance(dest->stance & a->agent.stances);
+    if (!Walk(s, a, dest->pos))
+        return "blocked-step";
+    if (NavDistance2(Pos(s, a), dest->pos) <= .01f) {
+        a->anchor = a->next;
+        a->next = -1;
+    }
+    return "advance";
+}
+
+static int Think(SpSquad *s, SpSoldier *a)
+{
+    unsigned tick = Host(s)->state.tick;
+    if (tick < a->painUntil) {
+        Log(s, a, "flinch");
+        return 1;
+    }
+    SpSoldier *enemy = Acquire(s, a);
+    float eye[3], target[3];
+    if (enemy) {
+        Eye(Pos(s, enemy), enemy->stance, target);
+        Eye(Pos(s, a), a->stance, eye);
+        if (!a->pacifist && tick >= a->fireAt) {
+            if (ActorSafe(s, a, eye, target)) {
+                s->seed = s->seed*1664525u+1013904223u;
+                a->fireAt = tick+6+(s->seed >> 30);
+                s->shots++;
+                Log(s, a, "fire");
+                ActorHear(s, a->agent.team, Pos(s, a), 640);
+                if (!ActorDamage(s, enemy, 20))
+                    return 0;
+                if (!Alive(s, enemy))
+                    enemy = NULL;
+            } else
+                Log(s, a, "hold-fire");
+        }
+    }
+    const float *to = NULL;
+    int node = -1;
+    float radius = a->radius;
+    switch (a->order) {
+    case ACT_NODE:
+    case ACT_COVER:
+        node = a->goal;
+        radius = .1f;
+        break;
+    case ACT_POSITION:
+        to = a->position;
+        break;
+    case ACT_FOLLOW: {
+        radius = fmaxf(radius, 36);
+        SpEntity *e = SpResolve(Host(s), a->follow);
+        if (e)
+            to = e->pose.origin;
+        else
+            ActorOrder(s, a, ACT_HOLD, -1, NULL, (SpId){0});
+        break;
+    }
+    case ACT_AUTO:
+        if (!enemy && tick >= a->listenUntil)
+            Release(s, a);
+        if (enemy && a->cover < 0 && (tick+a->agent.who.slot)%10 == 0) {
+            int best = ActorCover(s, a, target);
+            if (best >= 0 && NavClaim(s->nav, best, a->agent)) {
+                a->cover = best;
+                Log(s, a, "claim");
+            }
+        }
+        if (a->cover >= 0) {
+            node = a->cover;
+            radius = .1f;
+        } else if (enemy) {
+            to = Pos(s, enemy);
+            radius = 180;
+        } else if (tick < a->listenUntil)
+            to = a->heard;
+        break;
+    }
+    if (node >= 0) {
+        if (!NavAllowed(s->nav, node, a->agent)) {
+            Release(s, a);
+            Log(s, a, "unavailable");
+            return 1;
+        }
+        if (s->nav->nodes[node].cover && a->cover != node) {
+            if (!NavClaim(s->nav, node, a->agent)) {
+                Log(s, a, "contested");
+                return 1;
+            }
+            a->cover = node;
+            Log(s, a, "reclaim");
+        }
+        to = s->nav->nodes[node].pos;
+    }
+    if (!to)
+        Log(s, a, "hold");
+    else if (NavDistance2(Pos(s, a), to) <= radius*radius) {
+        if (node >= 0)
+            a->stance = NavStance(s->nav->nodes[node].stance & a->agent.stances);
+        if (!a->arrived && a->order != ACT_AUTO) {
+            /* A scripted mark includes its facing. Apply it once before
+               goal wakes the script, leaving later animation turns alone. */
+            if (node >= 0 && a->order == ACT_NODE) {
+                SpEntity *mark = SpResolve(Host(s),s->nav->nodes[node].id);
+                SpEntity *actor = SpResolve(Host(s),a->agent.who);
+                if (mark && actor)
+                    memcpy(actor->pose.angles,mark->pose.angles,sizeof(actor->pose.angles));
+            }
+            if (!SpEmit(Host(s), a->agent.who, "goal")) return 0;
+        }
+        a->arrived = 1;
+        Log(s, a, "arrived");
+    } else {
+        a->arrived = 0;
+        const char *action = Advance(s, a, to, node);
+        Log(s, a, action);
+    }
+    return 1;
+}
+
+int ActorTick(SpSquad *s)
+{
+    if (s->nav->changed && s->nav->changed(s->nav->context))
+        NavCheckLinks(s->nav);
+    for (unsigned i = 0; i < s->count; i++) {
+        SpSoldier *a = s->soldiers+i;
+        if (!Alive(s, a))
+            Release(s, a);
+        else if (!a->passive && !Think(s, a))
+            return 0;
+    }
+    return !s->log || !ferror(s->log);
+}

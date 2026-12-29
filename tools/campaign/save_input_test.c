@@ -1,0 +1,48 @@
+#include "probe.h"
+#include "save_input.h"
+#undef NDEBUG
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+int main(void)
+{
+    SpSave save = {0};
+    SpLocalInput record = {.input = {.forward = -127, .right = 127, .use = 1,
+        .buttons = 0x11005, .pitch = -83.5f, .yaw = 602.125f, .weapon = 57, .offhand = 19},
+        .selected = 14, .reply = 2, .committed = 1}, out = {0};
+    SpNumber(&save.state, 2);
+    assert(SpRecordInput(&save.inputs, 2, &record) == SP_DAMAGED);
+    assert(SpRecordInput(&save.inputs, 1, &record) == SP_OK);
+    assert(SpCheckInputs(&save) == SP_DAMAGED);
+    record.input.pitch = NAN;
+    assert(SpRecordInput(&save.inputs, 2, &record) == SP_DAMAGED);
+    record.input.pitch = 361;
+    assert(SpRecordInput(&save.inputs, 2, &record) == SP_DAMAGED);
+    record.input.pitch = 359.915f;
+    record.input.buttons |= 2;
+    assert(SpRecordInput(&save.inputs, 2, &record) == SP_DAMAGED);
+    record.input.buttons &= ~2;
+    assert(SpRecordInput(&save.inputs, 2, &record) == SP_OK);
+    assert(SpCheckInputs(&save) == SP_OK);
+    assert(SpReadInput(&save.inputs, 2, &out) == SP_OK && out.input.pitch == 359.915f);
+    assert(SpReadInput(&save.inputs, 1, &out) == SP_OK);
+    assert(out.input.forward == -127 && out.input.right == 127 && out.input.use == 1);
+    assert(out.input.pitch == -83.5f && out.input.yaw == 602.125f);
+    assert(out.input.buttons == 0x11005 && out.committed && out.reply == 2 && out.selected == 14);
+    assert(!out.input.weapon && !out.input.offhand);
+    for (unsigned i = 0; i < 32; i += 4) {
+        unsigned char previous[4];
+        memcpy(previous, save.inputs.data+i, 4);
+        memset(save.inputs.data+i, 255, 4);
+        if (i != 0 && i != 4) {
+            assert(SpCheckInputs(&save) == SP_DAMAGED);
+            assert(SpReadInput(&save.inputs, 1, &out) == SP_DAMAGED && out.input.pitch == -83.5f);
+        }
+        memcpy(save.inputs.data+i, previous, 4);
+    }
+    save.inputs.size--;
+    assert(SpCheckInputs(&save) == SP_DAMAGED);
+    SpDiscard(&save);
+    puts("PASS native control recording, menu replies, bounds and invalid command rejection");
+}

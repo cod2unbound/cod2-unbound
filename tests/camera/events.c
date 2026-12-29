@@ -200,7 +200,14 @@ static void LocalActions(void)
     int flags[] = { 0, 0x40, 0x400000, 0x800000, 0xc00000 };
     for (unsigned i = 0; i < sizeof(flags) / sizeof(flags[0]); ++i) for (int remote = 0; remote < 2; ++remote) {
         Reset(); next_snapshot.ps.pm_flags = flags[i]; entities[3].nextState.number += remote;
-        CG_EntityEvent(&entities[3], 0xa5); CG_EntityEvent(&entities[3], 0xa6);
+        CG_EntityEvent(&entities[3], 0xa5);
+#if defined(COD2_CODX) && COD2_CODX
+        assert(head_count == 1);
+#endif
+        CG_EntityEvent(&entities[3], 0xa6);
+#if defined(COD2_CODX) && COD2_CODX
+        assert(head_count == 2);
+#endif
         int wanted = !remote && (flags[i] & 0xc00000) != 0;
         assert(prep_count == wanted && use_count == wanted);
     }
@@ -304,12 +311,7 @@ static void Cod2xObituary(void)
         entities[3].nextState.dmgFlags = 0x00030001;
         Obit(0x80 | 8, 4, 5);
         assert(death_count == 1 && extended_count == 2);
-        /* The browser has no spectator overlays yet, and does not tell them. */
-#if defined(COD2_X64)
         assert(head_count == 1);
-#else
-        assert(head_count == 0);
-#endif
         assert(!strcmp(death_icon, version == 7 ? "synthetic-weapon" : "killiconheadshot"));
         assert(death_width == (version == 7 ? 2.8f : 1.4f));
         for (int i = 0; i < 4; ++i) {

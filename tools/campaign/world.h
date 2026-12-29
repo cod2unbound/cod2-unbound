@@ -7,15 +7,18 @@ typedef struct { SpPair *fields; unsigned count; } SpRecord;
 typedef struct {
     float from[3], to[3];
     unsigned start, duration;
-    float accelerate, decelerate;
+    float accelerate, decelerate, gravity;
 } SpMotion;
 enum SpTrigger { SP_NONE, SP_TOUCH, SP_ONCE, SP_USE, SP_DAMAGE };
 typedef struct {
     SpId id, target, nextTarget;
     SpMotion move, turn;
     unsigned brush;
-    int solid, trigger, inside, fired, health, dead;
+    int solid, trigger, inside, fired, health, dead, damageable;
     float radius, height;
+    /* A walkable passenger deck, in vehicle-local coordinates. */
+    float deckMin[2], deckMax[2], deckZ;
+    int deck;
 } SpBody;
 typedef struct {
     SpHost *host;
@@ -32,7 +35,9 @@ const char *SpRead(const SpRecord *, const char *);
 int SpPrepare(SpWorld *, SpHost *, SpRecord *, const char *);
 SpBody *SpBodyFor(SpWorld *, SpId);
 int SpMove(SpWorld *, SpId, int, const float *, float, float, float);
+int SpGravity(SpWorld *, SpId, const float *, float, float);
 int SpHurt(SpWorld *, SpId, int);
+int SpHurtBy(SpWorld *, SpId, int, SpId);
 int SpAdvanceMovers(SpWorld *);
 int SpCheckTriggers(SpWorld *, int, SpContact);
 int SpWorldTick(SpWorld *, int, SpContact);

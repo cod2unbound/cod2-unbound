@@ -10,10 +10,10 @@ function(campaign_native_client)
   endif()
   set(dir "${CMAKE_CURRENT_FUNCTION_LIST_DIR}")
   get_target_property(sources cod2_macos SOURCES)
-  list(FILTER sources EXCLUDE REGEX "/(unix/linux_common|PC/qcommon/common|PC/bgame/bg_(pmove|jump|mantle))\\.c$")
+  list(FILTER sources EXCLUDE REGEX "/(unix/linux_common|PC/qcommon/common|PC/bgame/bg_(pmove|jump|mantle|weapons))\\.c$")
   # Isolate callbacks for weapon and player animation services without
   # setting any file properties on the multiplayer sources.
-  foreach(unit pmove jump mantle)
+  foreach(unit pmove jump mantle weapons)
     set(file "${CMAKE_BINARY_DIR}/campaign_${unit}.c")
     file(GENERATE OUTPUT "${file}" CONTENT
       "#include \"unarmed.h\"\n#include \"PC/bgame/bg_${unit}.c\"\n")
@@ -21,15 +21,18 @@ function(campaign_native_client)
   endforeach()
   add_executable(campaign_client EXCLUDE_FROM_ALL ${sources}
     "${dir}/entry.c" "${dir}/client.c" "${dir}/scene.c" "${dir}/host.c"
-    "${dir}/player.c" "${dir}/world.c" "${dir}/collision.c" "${dir}/unarmed.c")
+    "${dir}/player.c" "${dir}/world.c" "${dir}/collision.c" "${dir}/unarmed.c"
+    "${dir}/rig.c" "${dir}/arms.c" "${dir}/overlay.c" "${dir}/briefing.c" "${dir}/inventory.c" "${dir}/nav_collision.c" "${dir}/nav.c" "${dir}/nav_route.c")
   set_property(SOURCE "${dir}/host.c" APPEND PROPERTY COMPILE_OPTIONS -std=gnu11)
+  target_sources(campaign_client PRIVATE "${dir}/save.c" "${dir}/save_fields.c" "${dir}/save_world.c"
+    "${dir}/save_input.c" "${dir}/save_native.c")
   add_dependencies(campaign_client cod2_datagen)
   foreach(prop INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS COMPILE_FEATURES
                LINK_OPTIONS LINK_LIBRARIES BUILD_RPATH)
     get_property(value TARGET cod2_macos PROPERTY ${prop})
     set_property(TARGET campaign_client PROPERTY ${prop} "${value}")
   endforeach()
-  target_link_libraries(campaign_client PRIVATE campaign_vm)
+  target_link_libraries(campaign_client PRIVATE campaign_vm z)
   target_include_directories(campaign_client PRIVATE "${dir}")
   target_compile_definitions(campaign_client PRIVATE COD2_CAMPAIGN=1 CAMPAIGN_WINDOW=1)
 endfunction()
