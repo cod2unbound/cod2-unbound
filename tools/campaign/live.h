@@ -54,7 +54,15 @@ typedef struct {
     unsigned blocked;
 } SpMission;
 
+#ifdef _WIN32
+#ifdef campaign_vm_EXPORTS
+#define SP_API __declspec(dllexport)
+#else
+#define SP_API __declspec(dllimport)
+#endif
+#else
 #define SP_API __attribute__((visibility("default")))
+#endif
 SP_API unsigned SpEffectCount(void);
 SP_API const char *SpNextEffect(unsigned *,float *,float *);
 SP_API int SpTracerSegment(const SpTracer *,unsigned,float *,float *);

@@ -31,7 +31,6 @@ void *const imp_scrVarPub = &scrVarPub;
 void *imp_scrVmPub = &scrVmPub, *imp_scrCompilePub = &scrCompilePub;
 void *imp_scrParserPub = &scrParserPub, *imp_scrAnimPub = &scrAnimPub;
 void *imp_scrCompileGlob = scrCompileGlob;
-scr_classStruct_t g_classMap[5];
 jmp_buf g_script_error[33];
 int g_script_error_level, yy_init = 1, currentPos, cod2_native_trace_enabled;
 char g_EndPos, ch_buf[0x4002];

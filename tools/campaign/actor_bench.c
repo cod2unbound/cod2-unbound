@@ -1,7 +1,9 @@
 #include "actor.h"
 #include <inttypes.h>
 #include <string.h>
+#ifndef _WIN32
 #include <sys/resource.h>
+#endif
 #include <time.h>
 
 static int Step(SpHost *host)
@@ -44,12 +46,19 @@ int ActorBenchmark(Nav *g, unsigned ticks, FILE *log)
             worst = ms;
     }
     h->context = NULL;
+    long peak = 0;
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
     struct rusage usage;
     if (getrusage(RUSAGE_SELF, &usage))
         return 2;
+    peak = usage.ru_maxrss;
+#ifdef __linux__
+    peak *= 1024;
+#endif
+#endif
     printf("{\"actors\":%u,\"ticks\":%u,\"decisions\":%u,\"shots\":%u,\"moves\":%u,"
            "\"deaths\":%u,\"digest\":\"%016" PRIx64 "\",\"mean_ms\":%.4f,\"max_ms\":%.4f,"
            "\"peak_rss_bytes\":%ld}\n", squad.count, ticks, squad.decisions, squad.shots,
-           squad.moves, squad.deaths, squad.digest, sum/ticks, worst, usage.ru_maxrss);
+           squad.moves, squad.deaths, squad.digest, sum/ticks, worst, peak);
     return 0;
 }
