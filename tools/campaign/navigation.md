@@ -127,6 +127,7 @@ These are the behaviors in the map-backed worker.
 | Soldier | `setgoalnode`, `setgoalpos`, `setgoalentity` | Route to a node, position or moving entity. Notify `goal` upon arrival. Node orders reserve cover when applicable. A group can share a destination with a script arrival radius. |
 | Soldier | `usecovernode`, `findbestcovernode` | Try to claim a specific place or find nearby reachable cover, checking occlusion against a visible opponent. The search accepts no preference arguments yet. |
 | Soldier | `setgoalvolume` | Restrict arrival to the named volume in addition to the goal radius. A new destination or undefined clears it. |
+| Soldier | `traversemode` | Switch between gravity and an authored crossing without collision. Both transitions clear the old path. |
 | Soldier | `nearnode`, `isingoal`, `maymovetopoint` | Test node proximity, a point against the goal radius, or a straight trace at the current stance. |
 | Soldier | `allowedstances`, `isstanceallowed`, `getstance` | Replace the stance mask, test a stance or read the current one. |
 | Soldier | `cansee`, `canshoot` | Trace sight to another participant or test a target point from a supplied offset, including friendly bodies. |
@@ -137,8 +138,17 @@ These are the behaviors in the map-backed worker.
 | Soldier fields | `enemy`, `node`, `covernode` | Read current target, route anchor and claim as live references. |
 | Soldier fields | `team`, `health`, `goalradius`, `maxsightdistsqrd`, `pacifist`, `ignoreme` | Set or read affiliation, health, arrival and sight limits, withholding fire and exclusion from targeting. Health loss emits damage and, if lethal, death. |
 
+In the scripted window, soldiers crowded around a shared starting node
+can join an open walking link from the side after a clear hull sweep.
+When two junctions are occupied a walking route can round a corner
+after checking the sweep to its successor. Movement still checks other
+actors on every step. Ladders and jumps require their starting point.
+When a script accepts a radius around a goal and its exact node has no route,
+the search can finish at the cheapest reachable node inside that area.
+The normal arrival test still decides when to send the goal event.
+
 [actor_calls.inc](actor_calls.inc) enumerates named stops by class for
-reacquisition and traversal, specialized spawning, aiming, grenades and
+reacquisition, specialized spawning, aiming, grenades and
 weapon actions, animation-driven motion and turret use. The unsupported
 field list in [actor_vm.c](actor_vm.c) covers unimplemented combat tuning,
 memory, weapon and animation state. These bindings stop with the requested

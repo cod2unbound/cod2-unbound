@@ -216,6 +216,11 @@ static void Place(Search *s, int at, int node)
 
 int NavNext(Nav *g, unsigned start, unsigned goal, NavAgent a, double *cost)
 {
+    return NavNextWithin(g,start,goal,a,0,cost);
+}
+
+int NavNextWithin(Nav *g, unsigned start, unsigned goal, NavAgent a, float radius, double *cost)
+{
     if (start >= g->count || !NavAllowed(g, goal, a))
         return -1;
     if (!g->search)
@@ -225,7 +230,7 @@ int NavNext(Nav *g, unsigned start, unsigned goal, NavAgent a, double *cost)
         return -1;
     for (unsigned i = 0; i < g->count; ++i)
         s[i] = (Search){.cost = DBL_MAX, .at = -1};
-    int count = 1;
+    int count = 1, nearby = -1;
     Place(s, 0, start);
     s[start].first = start;
     s[start].cost = 0;
@@ -236,6 +241,11 @@ int NavNext(Nav *g, unsigned start, unsigned goal, NavAgent a, double *cost)
                 *cost = s[u].cost;
             return s[u].first;
         }
+        /* Preserve the route to the precise mark whenever it exists.
+           Otherwise the first settled point in its area is cheapest. */
+        if (radius > 0 && nearby < 0 && u != (int)start &&
+            NavDistance2(g->nodes[u].pos,g->nodes[goal].pos) <= radius*radius)
+            nearby = u;
         int k = 0;
         while (2*k+1 < count) {
             int child = 2*k+1;
@@ -264,6 +274,10 @@ int NavNext(Nav *g, unsigned start, unsigned goal, NavAgent a, double *cost)
             }
             Place(s, at, v);
         }
+    }
+    if (nearby >= 0) {
+        if (cost) *cost = s[nearby].cost;
+        return s[nearby].first;
     }
     return -1;
 }
