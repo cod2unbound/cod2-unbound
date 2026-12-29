@@ -894,6 +894,8 @@ The 25 December review at `18001a45` found one changed dependency, the game page
 
 The 25 December review at `4bfefaea` found two changed dependencies, the page and `common.c`. Their changes concern a page that is left and a hosted server that ends with an error. The links and the startup arguments are unchanged.
 
+The 29 December review at `6ef63782d` found one change in the listed dependencies. The stylesheet anchors the host panel to the top corner. The game link and startup argument tests still pass, and the sources that handle both are unchanged.
+
 ## Browser retail menu controls
 
 Both editions use the native menu logic with the browser's 32-bit layouts. This covers list drawing and selection, scrollbar hit regions, text wrapping, field editing, key bindings and menu scripts. Reading a floating-point list identifier as an integer left the server and map lists with a count of zero. The same 25-row test exercises the Mac and wasm32 handlers. In Chrome, five wheel steps down and one up selected the fifth server, and Server Info queried that server. The saved map index followed wheel and arrow input in Start New Server.
@@ -1329,7 +1331,7 @@ and their reviewed commit.
     {
       "label": "Browser game links and startup arguments",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "6ef63782d22abe41f57fb4401413ed42c1af7e6c",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
