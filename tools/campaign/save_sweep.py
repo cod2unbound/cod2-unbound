@@ -16,7 +16,7 @@ def worker(build, home, name, payload, mode, route, at=0, skill=1, bsp=b'', iden
     command = [build/'campaign_map']
     if bsp:
         command.extend([str(len(bsp)), '0', '0', '0', '0'])
-    command.append('checkpoint')
+    command.append('nav:checkpoint' if bsp else 'checkpoint')
     header = f'{name} {mode} {skill} {at} {route or "-"}\n'.encode('ascii')
     if identity is None:
         digest = hashlib.sha256(bsp)

@@ -152,8 +152,18 @@ static SpResult Run(Session *s, const char *home, SpSave *save, const char *rout
 
 /* The trusted local driver supplies the archive identity and a catalogue
    independently of the checkpoint. A '-' route requests validation only. */
-int SpCheckpointWorker(int collision)
+int SpCheckpointWorker(const void *bsp, size_t length)
 {
+    int collision = bsp != NULL;
+    if (bsp) {
+        if (!NavHeader(bsp, length))
+            return 2;
+        const dheader_t *map = bsp;
+        size_t bytes = map->lumps[38].filelen;
+        const byte *paths = bytes ? (const byte *)bsp + map->lumps[38].fileofs : NULL;
+        if (!SpBindActorSave(paths, bytes, NavCollision, SpCaptureObstacles))
+            return 2;
+    }
     const char *home = getenv("COD2_CAMPAIGN_HOME");
     char line[MAX_TICKS+128], route[MAX_TICKS+1], mode[16], script[64];
     SpSave save = {0};

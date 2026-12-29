@@ -71,7 +71,10 @@ The state section uses ordered logical field tables. Bump the version
 when their encoding changes. Entities retain slot and generation. Script
 variables, strings, thread locals, wait stacks, code offsets, clocks,
 random seed, motion, inventory, player, HUD and objectives are captured
-at a finished tick. No engine address or padded struct is a disk format.
+at a finished tick. When a BSP is present, the worker also registers the
+soldier module's spawners, squad, orders and pending events, path claims,
+hazards and brush state. The geometry is rebuilt from the same local map.
+No engine address or padded struct is a disk format.
 The end of map initialization is tick zero. Some movies have only this
 one waiting frame.
 
@@ -109,7 +112,8 @@ require an authored save and at least one following tick in a 100-tick
 run. The separate `--fixture` run uses the installed geometry and entity
 records with a synthetic script on each map. It requires a timer, a
 notification and a moving platform to resume and reach a transition.
-Its rows are explicitly marked `fixture`. They measure the VM and map
+On Moscow the fixture also saves between a soldier health change and the
+next tick's death notification with an active hazard. Its rows are explicitly marked `fixture`. They measure the VM and map
 integration independently of the installed mission scripts.
 
 The data-free tests cover timers, notifications, cancellation,

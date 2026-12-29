@@ -16,6 +16,8 @@ main() {
     level.player giveweapon("fixture");
     level thread cancelled();
     level thread signal();
+    if (getcvar("mapname") == "moscow")
+        level thread soldier_test();
     hud = newhudelem();
     hud.alpha = 0;
     hud fadeovertime(.20);
@@ -32,6 +34,8 @@ main() {
         wrong_time();
     if (hud.alpha != 1 || !level.player hasweapon("fixture") || level.value != 42)
         lost_state();
+    if (getcvar("mapname") == "moscow" && !isdefined(level.saw_death))
+        missed_death();
     objective_state(1, "done");
     wait .05;
     level.next = randomint(999);
@@ -45,6 +49,23 @@ cancelled() {
     leaked();
 }
 watcher() { level waittill("done", n); level.value = n; }
+
+// Save on the tick a health setter queues a notification for the next tick.
+soldier_test() {
+    sources = getspawnerarray();
+    source = sources[0];
+    source.count = 1;
+    unit = source dospawn();
+    unit.pacifist = true;
+    badplace_cylinder("zone", -1, (10,0,0), 16, 64, "axis");
+    wait .10;
+    unit.health = 0;
+    unit waittill("death");
+    if (source.count != 0 || isalive(unit))
+        missed_death();
+    badplace_delete("zone");
+    level.saw_death = true;
+}
 '''
 
 

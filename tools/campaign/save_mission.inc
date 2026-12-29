@@ -20,6 +20,8 @@ static int RegisterSkill(void)
 {
     static const char *const names[] = {"easy", "medium", "hard", "fu"};
     static const char *const digits[] = {"0", "1", "2", "3"};
+    if (!saving)
+        return 1;
     mission.difficulty = names[saveSkill];
     FindSetting("g_gameskill", 1)->value = digits[saveSkill];
     if (profileSettings) {
@@ -145,5 +147,6 @@ unsigned SpCaptureVM(SpBuffer *out)
     SpFields(out, &m->inventory, spInventoryFields, Weapons);
     SpFields(out, &m->display, spPresentationFields, DisplayField);
     SpNumber(out, m->display.skip);
+    SpCaptureActors(out);
     return SpArchiveThreads(out);
 }
