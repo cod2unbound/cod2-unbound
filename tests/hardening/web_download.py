@@ -39,6 +39,9 @@ import subprocess
 import sys
 import zipfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.worker_limit import workers  # noqa: E402
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from web_fault_server import FaultServer  # noqa: E402
 
@@ -400,7 +403,7 @@ def main():
                 result['stderr'] = done.stderr[-3000:]
             return projection, name, result
 
-        with ThreadPoolExecutor(max_workers=8) as pool:
+        with ThreadPoolExecutor(max_workers=workers(8)) as pool:
             for projection, name, result in pool.map(lambda job: run(*job),
                                                      [(p, n) for p in programs for n in chosen]):
                 problems = table[name][3](result)

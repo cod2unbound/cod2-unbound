@@ -12,6 +12,10 @@ from pathlib import Path
 import re
 import shlex
 import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.worker_limit import workers  # noqa: E402
 
 
 def sdk_compare(entry, original, current):
@@ -67,7 +71,7 @@ def main():
     if options.compile_commands:
         entries = [e for e in json.loads(options.compile_commands.read_text())
                    if e['file'] in sources and e['file'].endswith('.c')]
-        with ThreadPoolExecutor(max_workers=4) as pool:
+        with ThreadPoolExecutor(max_workers=workers(4)) as pool:
             results = list(pool.map(lambda e: sdk_compare(e, *sources[e['file']]), entries))
         sdk_failures = [(e['file'], result) for e, result in zip(entries, results) if result]
         print(f'{len(entries)} actual SDK commands with COD2_X64 removed; '

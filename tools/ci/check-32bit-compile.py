@@ -18,6 +18,9 @@ import sys
 import tempfile
 import time
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.worker_limit import workers  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 SYSTEM = Path(__file__).resolve().parent / 'i386'
 FOLDERS = ('PC', 'Mac', 'stubs', 'blobs', 'unix')   # as the native Linux target in CMakeLists.txt
@@ -74,7 +77,7 @@ def check(root, paths, known=KNOWN):
         names = Path(folder) / 'imports/libc.h'
         names.parent.mkdir()
         names.write_text((root / 'src/imports/libc.h').read_text().replace('\nint errno();\n', '\n'))
-        with ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as pool:
+        with ThreadPoolExecutor(workers(min(8, os.cpu_count() or 1))) as pool:
             results = list(pool.map(lambda job: compile_file(root, folder, job[0], job[2]), jobs))
     failed, broken = [], set()
     for (path, version, _), reasons in zip(jobs, results):

@@ -18,6 +18,9 @@ import shlex
 import subprocess
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.worker_limit import workers  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/datagen'))
 from stabs import Database, Unsupported  # noqa: E402
@@ -229,7 +232,7 @@ def main():
         active = []
         active_storage = []
         placeholder_names = [s['symbol'] for s in storage if not s['generic_name']]
-        with ThreadPoolExecutor(max_workers=4) as pool:
+        with ThreadPoolExecutor(max_workers=workers(4)) as pool:
             for sites, storage_sites in pool.map(lambda e: preprocess(e, placeholder_names), entries):
                 active.extend(sites)
                 active_storage.extend(storage_sites)

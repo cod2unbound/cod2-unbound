@@ -21,6 +21,7 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.game_data import require_archives
+from tools.worker_limit import workers
 
 ROOT = Path(__file__).resolve().parents[2]
 TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'download_block', 'download_parse',
@@ -150,7 +151,7 @@ def compile_and_run(name, generated, sources=(), run_args=(), options=(), librar
     isolated_keys = ('HOME', 'CFFIXED_USER_HOME', 'TMPDIR', 'COD2X_TEST_SERVICE_URL',
                      'COD2X_TEST_UPDATER_ADDRESS', 'COD2X_TEST_UPDATER_URL')
     env = {key: os.environ[key] for key in isolated_keys if key in os.environ}
-    env.update(ASAN_OPTIONS='symbolize=0', PATH='/usr/bin:/bin')
+    env.update(COD2_TEST_JOBS=str(workers(os.cpu_count() or 1)), ASAN_OPTIONS='symbolize=0', PATH='/usr/bin:/bin')
     result = subprocess.run([str(exe), *run_args], env=env)
     if result.returncode:
         print(f'FAIL {name}', flush=True)

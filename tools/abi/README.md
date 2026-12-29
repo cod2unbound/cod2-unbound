@@ -88,3 +88,11 @@ Outputs and caches belong under ignored `build-macos/`; never commit generated
 ASTs or local licensed-reference output. To rerun a single stage, each Python
 tool supports `--help`. `audit.py --target cod2_macos.dir` limits the compile
 database commands; the default checks every listed native project command.
+
+## Sharing a test run
+
+Set `COD2_TEST_JOBS` to the number of workers available **inside one
+command**. It caps explicit `--jobs` too. A runner launching three checks
+side by side on three cores sets it to `1` for each one. The two large
+hardening tests still visit the same input streams, in smaller batches.
+Without a limit the stand-alone tools retain their own defaults.

@@ -15,6 +15,10 @@ from pathlib import Path
 import re
 import shlex
 import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.worker_limit import workers  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = Path(__file__).with_name('raw-offsets.json')
@@ -103,7 +107,7 @@ def inventory(database, base=None):
                 source = old.stdout
         _, active = active_lines(entry, source if base else None)
         return path, source, active
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    with ThreadPoolExecutor(max_workers=workers(3)) as pool:
         for path, source, active in pool.map(scan, entries.values()):
             for line, text in candidates(source).items():
                 if line in active:

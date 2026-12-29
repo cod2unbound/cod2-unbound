@@ -1,6 +1,11 @@
 import json, shlex, subprocess, sys, re
 from concurrent.futures import ThreadPoolExecutor
 import argparse
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.worker_limit import workers  # noqa: E402
+
 p = argparse.ArgumentParser(description="Reject numeric conversions of type-punned float/integer bits")
 p.add_argument('database')
 p.add_argument('--jobs', type=int, default=3)
@@ -51,7 +56,7 @@ def run(e):
     if p.wait():
         raise RuntimeError('Clang AST failed for ' + f)
     return out
-with ThreadPoolExecutor(a.jobs) as ex:
+with ThreadPoolExecutor(workers(a.jobs)) as ex:
     res = list(ex.map(run, db))
 seen = set()
 for r in res:

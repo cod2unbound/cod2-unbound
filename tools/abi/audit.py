@@ -15,6 +15,9 @@ import shlex
 import subprocess
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.worker_limit import workers  # noqa: E402
+
 
 def canonical(typ, aliases):
     for _ in range(12):
@@ -234,7 +237,7 @@ def main():
     for p in sorted((root / 'src').rglob('*.h')):
         headers.update(p.read_bytes())
     results = []
-    with ProcessPoolExecutor(max_workers=options.jobs) as executor:
+    with ProcessPoolExecutor(max_workers=workers(options.jobs)) as executor:
         futures = [executor.submit(summarize, c, root, cache, headers.hexdigest()) for c in commands]
         for i, future in enumerate(as_completed(futures), 1):
             results.append(future.result())
