@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=CoD2 Unbound
+GenericName=Multiplayer Game
+Comment=Play Call of Duty 2 multiplayer with your own game files
+Exec=cod2-unbound -- %u
+Icon=com.cod2unbound.App
+Terminal=false
+StartupNotify=false
+Categories=Game;ActionGame;
+Keywords=CoD2;CoD2x;Call of Duty;Multiplayer;FPS;
+MimeType=x-scheme-handler/cod2;x-scheme-handler/cod2x;x-scheme-handler/cod2unbound;text/x-cod2-config;application/x-cod2-demo;

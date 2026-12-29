@@ -10,6 +10,62 @@
 #include "win32/win_paths.h"
 #endif
 
+#if defined(__linux__) && defined(COD2_X64) && !defined(DEDICATED)
+#include <fcntl.h>
+#include <unistd.h>
+
+/* The desktop launcher owns a separate XDG setting. A missing setting there
+ * means the user skipped setup or removed it, even if an old install exists. */
+static const char *launcher_folder(const char *key)
+{
+    return strcmp(key, "codkey") == 0 ? getenv("COD2_UNBOUND_CONFIG_ROOT") : NULL;
+}
+
+static int read_launcher_setting(const char *folder, char *value, int capacity)
+{
+    char line[28];
+    struct stat info;
+    int dir, fd, valid;
+    if (*folder != '/' || capacity < 21)
+        return 0;
+    dir = open(folder, O_RDONLY | O_CLOEXEC | O_DIRECTORY | O_NOFOLLOW);
+    if (dir < 0)
+        return 0;
+    fd = openat(dir, "multiplayer", O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOFOLLOW);
+    close(dir);
+    if (fd < 0)
+        return 0;
+    valid = fstat(fd, &info) == 0 && S_ISREG(info.st_mode) && info.st_uid == geteuid()
+        && !(info.st_mode & 077) && info.st_size == sizeof(line)
+        && read(fd, line, sizeof(line)) == sizeof(line) && memcmp(line, "codkey=", 7) == 0 && line[27] == '\n';
+    close(fd);
+    if (valid) {
+        memcpy(value, line + 7, 20);
+        value[20] = 0;
+    }
+    return valid;
+}
+
+static void write_launcher_setting(const char *folder, const char *value)
+{
+    char temporary[64];
+    int dir, fd;
+    if (*folder != '/' || strlen(value) != 20)
+        return;
+    dir = open(folder, O_RDONLY | O_CLOEXEC | O_DIRECTORY | O_NOFOLLOW);
+    if (dir < 0)
+        return;
+    snprintf(temporary, sizeof(temporary), ".multiplayer-%ld.tmp", (long)getpid());
+    fd = openat(dir, temporary, O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC, 0600);
+    if (fd >= 0) {
+        int ok = dprintf(fd, "codkey=%s\n", value) == 28 && fsync(fd) == 0;
+        if (close(fd) != 0 || !ok || renameat(dir, temporary, dir, "multiplayer") != 0)
+            unlinkat(dir, temporary, 0);
+    }
+    close(dir);
+}
+#endif
+
 #define PREFS_DIR ".cod2"
 #define PREFS_FILE ".cod2/preferences"
 #define MAX_LINE 1024
@@ -46,6 +102,14 @@ unsigned char MacPreferences_GetString(const char *inKey, char *outString, int i
     char line[MAX_LINE];
     int keylen;
 
+#if defined(__linux__) && defined(COD2_X64) && !defined(DEDICATED)
+    const char *folder = launcher_folder(inKey);
+    if (folder) {
+        if (read_launcher_setting(folder, outString, inMaxString))
+            return 1;
+        goto use_default;
+    }
+#endif
     ensure_prefs_path();
     keylen = strlen(inKey);
 
@@ -88,12 +152,28 @@ use_default:
 void MacPreferences_PutString(const char *inKey, const char *inString)
 {
     FILE *f;
+#if COD2_APPLE_SDK
+    /* A truncated suffix can make the temporary file the original. */
+    char tmppath[sizeof(prefs_path) + sizeof(".tmp") - 1];
+#else
     char tmppath[520];
+#endif
     char line[MAX_LINE];
     int keylen;
     int found = 0;
 
+#if defined(__linux__) && defined(COD2_X64) && !defined(DEDICATED)
+    const char *folder = launcher_folder(inKey);
+    if (folder) {
+        write_launcher_setting(folder, inString);
+        return;
+    }
+#endif
     ensure_prefs_path();
+#if COD2_APPLE_SDK
+    if (!prefs_path[0])
+        return;
+#endif
     keylen = strlen(inKey);
 
     snprintf(tmppath, sizeof(tmppath), "%s.tmp", prefs_path);

@@ -4,7 +4,7 @@
 #if COD2X_FILM
 #include <string.h>
 #include <stdatomic.h>
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#if COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
 #include "win32/win_film.h"
 extern const char *RB_Cod2xFilm_D3D9(const Cod2xFilmPass *pass);
 #endif
@@ -71,7 +71,7 @@ void R_Cod2xFilm_Apply(const Cod2xFilmPass *pass)
 {
     if (failed)
         return;
-#if COD2_MAC_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
+#if COD2_MAC_D3D9 || COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     const char *error = RB_Cod2xFilm_D3D9(pass);
 #else
     const char *error = Cod2xFilm_GLApply(pass);
@@ -84,7 +84,7 @@ void R_Cod2xFilm_Apply(const Cod2xFilmPass *pass)
 
 void R_Cod2xFilm_Release(void)
 {
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#if COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     Win_D3D9_ReleaseFilm();
 #elif !COD2_MAC_D3D9
     Cod2xFilm_GLRelease();

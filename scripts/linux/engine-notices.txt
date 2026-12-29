@@ -1,0 +1,12 @@
+The MIT license covers CoD2 Unbound’s original changes after commit 410342a.
+The upstream opencod2 code has no declared license and remains under its
+authors’ rights. Existing third-party copyrights and licenses still apply.
+
+This software is based in part on the work of the Independent JPEG Group.
+See the accompanying engine-third-party.txt for the Speex and zlib notices.
+
+The desktop packages include libvkd3d-shader as a separate shared library
+under the GNU Lesser General Public License, version 2.1 or later. Its
+license, authors and original source archive are in lib/cod2-unbound/notices.
+The build script in that directory records the source checksums, headers
+and compiler options used to build the library.

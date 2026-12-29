@@ -176,6 +176,39 @@ static unsigned char g_buttonDown[GAMEPAD_BUTTON_STATES];
 
 static int g_gamepadActiveDevice;
 
+#if COD2_LINUX_CLIENT
+/* Do not write defaults to the profile. A saved AUX binding, including an
+ * explicit empty binding, always takes precedence in CL_ExecuteKeyBinding. */
+const char *CL_Gamepad_DefaultBinding(int key)
+{
+    static const char *const defaults[] = {
+        "+gostand", "+stance", "+usereload", "+melee",
+        "weapprev", "weapnext", "toggleconsole", "togglemenu",
+        "+breath_binoculars", "+holdbreath", "+frag", "+smoke",
+        "weapprev", "weapnext", "+speed", "+attack"
+    };
+    return key >= K_BUTTON_A && key <= K_BUTTON_RTRIG ? defaults[key - K_AUX1] : NULL;
+}
+
+static int Gamepad_Enabled(void)
+{
+    extern SDL_Window *sdl_gl_window;
+    return cl_gamepadEnable->current.enabled && sdl_gl_window &&
+           (SDL_GetWindowFlags(sdl_gl_window) & SDL_WINDOW_INPUT_FOCUS);
+}
+
+static void Gamepad_ReleaseButtons(void)
+{
+    for (int key = K_BUTTON_A; key <= K_BUTTON_RTRIG; ++key) {
+        if (g_buttonDown[key]) {
+            Sys_QueEvent(0, SE_KEY, g_buttonDown[key], 0, 0, NULL);
+            g_buttonDown[key] = 0;
+        }
+    }
+    g_gamepadActiveDevice = 0;
+}
+#endif
+
 int CL_Gamepad_IsConnected(void)
 {
     int i;
@@ -228,7 +261,14 @@ static void Gamepad_Open(int joystickIndex)
     }
     for (i = 0; i < GAMEPAD_MAX_PADS; ++i) {
         if (!g_pads[i]) {
+#if COD2_LINUX_CLIENT
+            SDL_GameController *previous = Gamepad_ActivePad();
+#endif
             g_pads[i] = gc;
+#if COD2_LINUX_CLIENT
+            if (previous && previous != Gamepad_ActivePad())
+                Gamepad_ReleaseButtons();
+#endif
             g_padInstance[i] = id;
             Com_Printf("Gamepad connected: %s\n", SDL_GameControllerName(gc));
             return;
@@ -242,8 +282,14 @@ static void Gamepad_CloseByInstance(int instanceId)
     int i;
     for (i = 0; i < GAMEPAD_MAX_PADS; ++i) {
         if (g_pads[i] && g_padInstance[i] == instanceId) {
+#if COD2_LINUX_CLIENT
+            if (g_pads[i] == Gamepad_ActivePad())
+                Gamepad_ReleaseButtons();
+            Com_Printf("Gamepad disconnected\n");
+#else
             Com_Printf("Gamepad disconnected: %s\n",
                        SDL_GameControllerName(g_pads[i]));
+#endif
             SDL_GameControllerClose(g_pads[i]);
             g_pads[i] = NULL;
             g_padInstance[i] = -1;
@@ -284,6 +330,7 @@ void CL_Gamepad_Init(void)
     for (i = 0; i < n; ++i)
         Gamepad_Open(i);
 
+#if !COD2_LINUX_CLIENT
     Cbuf_AddText("bind AUX1 \"+gostand\"\n");
     Cbuf_AddText("bind AUX2 \"+stance\"\n");
     Cbuf_AddText("bind AUX3 \"+usereload\"\n");
@@ -300,6 +347,7 @@ void CL_Gamepad_Init(void)
     Cbuf_AddText("bind AUX14 \"weapnext\"\n");
     Cbuf_AddText("bind AUX15 \"+speed\"\n");
     Cbuf_AddText("bind AUX16 \"+attack\"\n");
+#endif
 }
 
 void CL_Gamepad_ApplyButtonConfig(const char *preset)
@@ -341,6 +389,9 @@ void CL_Gamepad_Shutdown(void)
     int i;
     if (!g_gamepadInit)
         return;
+#if COD2_LINUX_CLIENT
+    Gamepad_ReleaseButtons();
+#endif
     for (i = 0; i < GAMEPAD_MAX_PADS; ++i) {
         if (g_pads[i]) {
             SDL_GameControllerClose(g_pads[i]);
@@ -453,6 +504,19 @@ static void Gamepad_SendKey(int key, int down)
 {
     if (key <= 0 || key >= GAMEPAD_BUTTON_STATES)
         return;
+#if COD2_LINUX_CLIENT
+    /* Release the key that was pressed, even if a menu opened or closed. */
+    if (!!g_buttonDown[key] == down)
+        return;
+    int eventKey = down ? key : g_buttonDown[key];
+    if (down && (Gamepad_KeyCatchers() & (1 | 8 | 0x10))) {
+        int nav = Gamepad_NavRemap(key);
+        if (nav)
+            eventKey = nav;
+    }
+    g_buttonDown[key] = down ? (unsigned char)eventKey : 0;
+    Sys_QueEvent(0, SE_KEY, eventKey, down, 0, NULL);
+#else
     if (g_buttonDown[key] == (unsigned char)down)
         return;
     g_buttonDown[key] = (unsigned char)down;
@@ -463,6 +527,7 @@ static void Gamepad_SendKey(int key, int down)
             key = nav;
     }
     Sys_QueEvent(0, SE_KEY, key, down, 0, 0);
+#endif
 }
 
 void CL_Gamepad_Frame(void)
@@ -473,8 +538,17 @@ void CL_Gamepad_Frame(void)
     float sens, look;
     int dx, dy;
 
+#if COD2_LINUX_CLIENT
+    if (!g_gamepadInit)
+        return;
+    if (!Gamepad_Enabled()) {
+        Gamepad_ReleaseButtons();
+        return;
+    }
+#else
     if (!g_gamepadInit || !cl_gamepadEnable->current.enabled)
         return;
+#endif
 
     gc = Gamepad_ActivePad();
     if (!gc)
@@ -535,7 +609,11 @@ void CL_Gamepad_Move(usercmd_t *cmd)
     float mx, my;
     int side, forward;
 
+#if COD2_LINUX_CLIENT
+    if (!g_gamepadInit || !Gamepad_Enabled())
+#else
     if (!g_gamepadInit || !cl_gamepadEnable->current.enabled)
+#endif
         return;
     if (Gamepad_KeyCatchers() & (1 | 8 | 0x10))
         return;

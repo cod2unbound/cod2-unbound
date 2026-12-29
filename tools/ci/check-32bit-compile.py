@@ -55,6 +55,11 @@ def compile_file(root, headers, path, defines):
                '-Wno-error=incompatible-pointer-types', '-Wno-error=return-type', '-DSDL_DISABLE_IMMINTRIN_H',
                '-DCOD2_GIT_HASH=""', f'-I{headers}', '-Isrc/PC/speex', '-Isrc', '-Isrc/headers', '-I.',
                '-Isrc/win32/sdl2/include', *defines, path]
+    # A Linux host's stdint.h pulls in architecture-specific glibc headers
+    # which may exist only for x86-64. Use Clang's target headers alongside
+    # the declarations in tools/ci/i386, even without an i386 sysroot.
+    if sys.platform == 'linux':
+        command.insert(1, '-nostdlibinc')
     result = subprocess.run(command, cwd=root, capture_output=True, text=True, errors='replace')
     lines = result.stderr.splitlines()
     reasons = [line for line in lines if OURS.search(line)]
