@@ -341,6 +341,18 @@ static const char *Label(unsigned arg)
     return Scr_GetType(arg) == 3 ? Scr_GetIString(arg) : Scr_GetString(arg);
 }
 
+static void Unlock(scr_entref_t ref)
+{
+    /* The mission's makevehicleunusable writes this record flag.
+       No flag is the ordinary usable state. */
+    SpRecord *r = fleet.world->records+Car(ref)->id.slot;
+    for (unsigned i = 0; i < r->count; ++i)
+        if (!strcasecmp(r->fields[i].key,"vehicleusable")) {
+            r->fields[i].value = "1";
+            return;
+        }
+}
+
 static void StartMotor(scr_entref_t ref) { Car(ref)->silent = 0; }
 static void StopMotor(scr_entref_t ref) { Car(ref)->silent = 1; }
 static void MarkVehicle(scr_entref_t ref) { Car(ref)->compass = 1; }
@@ -355,6 +367,7 @@ static void LookAt(scr_entref_t ref)
 BuiltinMethod VehicleMethod(const char *name)
 {
     static const struct { const char *name; void (*fn)(scr_entref_t); } methods[] = {
+        {"makevehicleusable",Unlock},
         {"startenginesound",StartMotor}, {"stopenginesound",StopMotor},
         {"addvehicletocompass",MarkVehicle}, {"removevehiclefromcompass",UnmarkVehicle},
         {"getwheelsurface",WheelSurface},

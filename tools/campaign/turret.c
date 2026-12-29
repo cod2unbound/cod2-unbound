@@ -284,7 +284,13 @@ static int Think(Fleet *f, Gun *g)
         enemy = NULL;
         g->target = (SpId){0};
     }
-    if (!enemy && !g->aimPoint && !g->requested) return 1;
+    if (!enemy && !g->aimPoint) {
+        if (!g->requested || h->state.tick < g->next) return 1;
+        float muzzle[3];
+        GunMuzzle(f,g,muzzle);
+        g->requested = 0;
+        return GunForward(f,g,muzzle);
+    }
     if (e->parent.generation || FleetFind(f,g->id))
         memcpy(g->base,e->pose.angles,sizeof(g->base));
     float pivot[3], muzzle[3], aim[3];

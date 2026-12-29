@@ -60,6 +60,21 @@ class VehicleCheckpoints(unittest.TestCase):
         self.resume(rows, script, '.'*15, 3)
         self.resume(rows, script, '.'*15, 11)
 
+    def test_locked_vehicle_reopens_for_use(self):
+        rows = [dict(classname='script_vehicle', targetname='truck', model='xmodel/truck', origin='100 0 0')]
+        self.resume(rows, b'''
+        main() {
+            v = getent("truck","targetname");
+            v makevehicleunusable();
+            wait .1;
+            if (isdefined(v getvehicleowner())) locked();
+            v makevehicleusable();
+            v waittill("trigger");
+            if (v getvehicleowner() != level.player) wrong();
+            changelevel("next",false);
+        }
+        ''', 'e..e...', 1)
+
     def test_mounted_cooldown_and_exit(self):
         rows = [dict(classname='misc_turret', targetname='gun', origin='36 0 0')]
         self.resume(rows, b'''

@@ -176,8 +176,15 @@ static void Request(scr_entref_t ref) { Get(ref)->requested = 1; }
 static void Enable(scr_entref_t ref) { Get(ref)->disabled = 0; }
 static void Disable(scr_entref_t ref) { Get(ref)->disabled = 1; }
 
+static void Active(void)
+{
+    Gun *g = Get(Scr_GetEntityRef(0));
+    Scr_AddBool(SpResolve(level->world->host,g->owner) != NULL);
+}
+
 BuiltinFunction TurretFunction(const char *name)
 {
+    if (!strcmp(name,"isturretactive")) return (BuiltinFunction)Active;
     return !strcmp(name,"spawnturret") ? (BuiltinFunction)Spawn : NULL;
 }
 
@@ -187,7 +194,7 @@ BuiltinMethod TurretMethod(const char *name)
         {"startfiring",StartFire}, {"stopfiring",StopFire},
         {"useturret",Use}, {"canuseturret",CanUse}, {"stopuseturret",Release},
         {"getturret",Current}, {"getturretowner",Owner}, {"isfiringturret",Firing},
-        {"getturrettarget",GetTarget},
+        {"getturrettarget",GetTarget}, {"shootturret",Request},
         {"isturretready",Ready}, {"fireturret",Request}, {"setturrettargetent",Target},
         {"settargetentity",Target}, {"cleartargetentity",Clear}, {"clearturrettarget",Clear},
         {"setturrettargetvec",GunPoint}, {"maketurretusable",Enable}, {"maketurretunusable",Disable}, {0}

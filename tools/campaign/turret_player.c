@@ -91,7 +91,7 @@ int PlayerGun(Fleet *f, Gun *g)
     SpPose *base = &h->entities[g->id.slot].pose, *player = &h->entities[0].pose;
     Vehicle *v = FleetFind(f,g->id);
     if (v) memcpy(g->base,base->angles,sizeof(g->base));
-    float goal[3] = {f->input.pitch,f->input.yaw,0}, dir[3], aim[3];
+    float goal[3] = {f->input.pitch,f->input.yaw,0}, dir[3];
     AngleVectors(goal,dir,NULL,NULL);
     GunAim(g,(float[3]){0},dir);
     memcpy(player->angles,g->angles,sizeof(g->angles));
@@ -107,6 +107,13 @@ int PlayerGun(Fleet *f, Gun *g)
     if (v) h->state.eye[2] += 18;
     g->firing = 0;
     if (!f->input.attack || h->state.tick < g->next) return 1;
+    return GunForward(f,g,muzzle);
+}
+
+/* Untargeted scripted shots follow the barrel, just like local fire. */
+int GunForward(Fleet *f, Gun *g, const float *muzzle)
+{
+    float dir[3], aim[3];
     AngleVectors(g->angles,dir,NULL,NULL);
     float range = g->def.range;
     g->target = Intersect(f,g,muzzle,dir,&range);

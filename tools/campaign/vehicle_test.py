@@ -56,6 +56,8 @@ class Vehicles(unittest.TestCase):
             g setturrettargetent(t);
             t delete();
             if (isdefined(g getturrettarget())) stale();
+            g shootturret();
+            g waittill("turret_fire");
             complete();
         }
         ''')
@@ -77,12 +79,12 @@ class Vehicles(unittest.TestCase):
             a.health = 90;
             a useturret(g);
             a useturret(g);
-            if (b canuseturret(g)) double_claim();
+            if (!isturretactive(g) || b canuseturret(g)) double_claim();
             a waittill("turret_active");
             if (a getturret() != g || g getturretowner() != a) no_owner();
             if (a.origin != (60,0,0)) did_not_walk();
             a stopuseturret();
-            if (isdefined(g getturretowner()) || !(b canuseturret(g))) retained();
+            if (isturretactive(g) || isdefined(g getturretowner()) || !(b canuseturret(g))) retained();
             complete();
         }
         ''', actors=True)
