@@ -147,12 +147,21 @@ static unsigned ClipId(const char *name)
     return clips;
 }
 
-const SpClip *MissionClip(unsigned arg)
+const SpClip *MissionNode(unsigned arg)
 {
     scr_anim_t anim = Scr_GetAnim(arg,NULL);
-    if (!anim.index || anim.index > clips || !library[anim.index].rate)
-        Stop("animation missing-clip");
+    if (!anim.index || anim.index > clips) Stop("animation missing-node");
     return library + anim.index;
+}
+
+const SpClip *MissionClip(unsigned arg)
+{
+    const SpClip *clip = MissionNode(arg);
+    if (!clip->rate) {
+        fprintf(stderr,"Missing clip %s\n",clip->name);
+        Stop("animation missing-clip");
+    }
+    return clip;
 }
 
 void Scr_ResetAnimRefs(void) {}

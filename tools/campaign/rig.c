@@ -111,8 +111,8 @@ extern void Com_SafeClientDObjFree(int), XAnimClearTree(XAnimTree *);
 typedef struct {
     SpRig rig;
     SpId id;
-    const char *models[4], *clip, *tag;
-    unsigned began;
+    const char *models[4], *clip, *face, *tag;
+    unsigned began, faceBegan;
     float previous[3], direction;
 } ActorView;
 
@@ -151,30 +151,40 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
     float distance2 = dx*dx+dy*dy;
     int walking = same && !e->parent.generation && distance2 > .01f && distance2 < 16*16;
     float direction = walking ? atan2f(dy,dx)*(180/(float)M_PI) : v->direction;
-    const char *clip = a->animation;
+    const char *clip = a->motion.animation;
     if (!clip && a->head) {
         if (a->weapon) clip = walking ? "patrolwalk_swagger" : "patrolstand_idle";
         else clip = walking ? "standunarmed_walk_plain" : "standunarmed_idle_loop";
     }
-    if (!v->rig.object || !same ||
+    const char *face = clip && a->lookWeight > 0 ? a->face.animation : NULL;
+    int changed = 0;
+    if (!v->rig.object || !same || v->face != face ||
         v->tag != a->weaponTag || memcmp(v->models,parts,sizeof(parts)) || v->clip != clip) {
         if (v->rig.tree) XAnimClearTree(v->rig.tree);
         if (v->rig.object) Com_SafeClientDObjFree(handle);
-        *v = (ActorView){.id = a->id, .clip = clip, .tag = a->weaponTag, .began = a->began};
+        *v = (ActorView){.id = a->id, .clip = clip, .tag = a->weaponTag, .began = a->motion.began};
         memcpy(v->models,parts,sizeof(parts));
         fprintf(stderr,"Rig %u %s %s %s %s %s\n",a->id.slot,a->body,a->head ? a->head : "-",
                 a->hat ? a->hat : "-",a->weapon ? a->weapon : "-",clip ? clip : "-");
-        if (!SpRigCreate(&v->rig,handle,parts,tags,count,&clip,clip ? 1 : 0)) return 0;
-        if (a->animation && a->rate != 1) SpRigPlay(&v->rig,1,a->rate,0);
-    } else if (clip && v->began != a->began) {
-        v->began = a->began;
-        SpRigPlay(&v->rig,1,a->rate,0);
+        const char *layers[] = {clip,face};
+        if (!SpRigCreate(&v->rig,handle,parts,tags,count,layers,face ? 2 : clip ? 1 : 0)) return 0;
+        v->face = face;
+        changed = 1;
+        if (a->motion.animation && a->motion.rate != 1) SpRigPlay(&v->rig,1,a->motion.rate,0);
+    } else if (clip && v->began != a->motion.began) {
+        changed = 1;
+        v->began = a->motion.began;
+        SpRigPlay(&v->rig,1,a->motion.rate,0);
+    }
+    if (face && (changed || v->faceBegan != a->face.began)) {
+        v->faceBegan = a->face.began;
+        XAnimSetGoalWeight(v->rig.tree,2,a->lookWeight,0,a->face.rate,0,1,1);
     }
     memcpy(v->previous,pose->origin,sizeof(v->previous));
     v->direction = direction;
     if (draw) {
         SpPose p = *pose;
-        if (!a->animation && walking) p.angles[1] = direction;
+        if (!a->motion.animation && walking) p.angles[1] = direction;
         /* Path nodes can be above ground. Settle the visual root on a
            walkable surface without shifting attached riders or jumps. */
         if (a->head && !e->parent.generation && (!a->scripted || fabsf(a->finish[2]) < 8)) {
@@ -186,7 +196,7 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
             if (!hit.startsolid && hit.fraction < 1 && hit.normal[2] > .65f)
                 p.origin[2] -= hit.fraction*72;
         }
-        SpRigDraw(&v->rig,p.origin,p.angles,0,a->animation && a->scripted);
+        SpRigDraw(&v->rig,p.origin,p.angles,0,a->motion.animation && a->scripted);
     }
     return 1;
 }

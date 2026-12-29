@@ -9,6 +9,7 @@ void MissionField(const char *, const char *);
 void MissionBind(void);
 void MissionPaths(scr_entref_t, int);
 typedef struct { char name[128]; int frames, rate, loop; float start[4], finish[4]; } SpClip;
+const SpClip *MissionNode(unsigned arg);
 const SpClip *MissionClip(unsigned arg);
 void MissionLoadRoles(void);
 int MissionAnimating(SpId);

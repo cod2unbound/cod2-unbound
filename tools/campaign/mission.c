@@ -51,11 +51,23 @@ const SpField spCastFields[] = {
     SP_FIELD(SpCastMember, body, "string"), SP_FIELD(SpCastMember, head, "string"),
     SP_FIELD(SpCastMember, hat, "string"), SP_FIELD(SpCastMember, weapon, "string"),
     SP_FIELD(SpCastMember, weaponTag, "string"),
-    SP_FIELD(SpCastMember, animation, "string"), SP_FIELD(SpCastMember, notify, "string"),
-    SP_FIELD(SpCastMember, nextNote, "u32"),
     SP_FIELD(SpCastMember, finish, "f32[4]"), SP_FIELD(SpCastMember, scripted, "bool"),
-    SP_FIELD(SpCastMember, began, "u32"), SP_FIELD(SpCastMember, duration, "u32"),
-    SP_FIELD(SpCastMember, rate, "f32"), SP_FIELD(SpCastMember, loop, "bool"), {0}
+    SP_FIELD(SpCastMember, lookWeight, "f32"),
+    SP_FIELD(SpCastMember, motion.animation, "string"),
+    SP_FIELD(SpCastMember, motion.notify, "string"),
+    SP_FIELD(SpCastMember, motion.began, "u32"),
+    SP_FIELD(SpCastMember, motion.duration, "u32"),
+    SP_FIELD(SpCastMember, motion.nextNote, "u32"),
+    SP_FIELD(SpCastMember, motion.rate, "f32"),
+    SP_FIELD(SpCastMember, motion.loop, "bool"),
+    SP_FIELD(SpCastMember, face.animation, "string"),
+    SP_FIELD(SpCastMember, face.notify, "string"),
+    SP_FIELD(SpCastMember, face.began, "u32"),
+    SP_FIELD(SpCastMember, face.duration, "u32"),
+    SP_FIELD(SpCastMember, face.nextNote, "u32"),
+    SP_FIELD(SpCastMember, face.rate, "f32"),
+    SP_FIELD(SpCastMember, face.loop, "bool"),
+    {0}
 };
 static SpHost host;
 static Mission mission;
@@ -378,7 +390,7 @@ static SpCastMember *Actor(scr_entref_t ref)
         *slot = Allocate(sizeof(SpCastMember));
         (*slot)->id = e->pose.id;
         (*slot)->body = Read(ref.entnum, "model");
-        (*slot)->rate = 1;
+        (*slot)->motion.rate = 1;
         Write(ref.entnum, "anim_movement", "stop");
     }
     return *slot;
@@ -1059,20 +1071,40 @@ static void Duration(void)
     const SpClip *clip = MissionClip(0);
     Scr_AddFloat((float)clip->frames / clip->rate);
 }
+static void PlayTrack(scr_entref_t ref, SpTrack *track, const SpClip *clip, const char *notify, float rate)
+{
+    if (!isfinite(rate) || rate < 0 || rate > 64) Failure("animation-rate",ref.entnum);
+    track->animation = clip->name;
+    track->notify = notify && *notify ? Copy(notify) : NULL;
+    track->rate = rate;
+    track->loop = clip->loop;
+    track->began = host.state.tick;
+    track->nextNote = 0;
+    track->duration = rate > 0 ? (unsigned)fmin(2147483647.,fmax(1.,ceil(20.*clip->frames/(clip->rate*rate)))) : 0;
+    printf("animation %u %u %s %u %d\n",host.state.tick,ref.entnum,track->animation,track->duration,track->loop);
+}
 static void PlayClip(scr_entref_t ref, const SpClip *clip, const char *notify, float rate)
 {
     SpCastMember *a = Actor(ref);
-    if (!isfinite(rate) || rate < 0 || rate > 64) Failure("animation-rate",ref.entnum);
-    a->animation = clip->name;
     a->scripted = 0;
-    a->notify = notify && *notify ? Copy(notify) : NULL;
-    a->rate = rate;
-    a->loop = clip->loop;
-    a->began = host.state.tick;
-    a->nextNote = 0;
-    a->duration = rate > 0 ? (unsigned)fmin(2147483647.,fmax(1.,ceil(20.*clip->frames/(clip->rate*rate)))) : 0;
-    printf("animation %u %u %s %u %d\n",host.state.tick,ref.entnum,a->animation,a->duration,a->loop);
+    PlayTrack(ref,&a->motion,clip,notify,rate);
 }
+
+static void HasNote(void)
+{
+    const char *clip = Scr_GetType(0) == 2 ? Scr_GetString(0) : MissionClip(0)->name;
+    const char *wanted = Scr_GetString(1);
+    if (!mission.live.note) Stop("function animhasnotetrack-no-library");
+    for (unsigned i = 0; ; ++i) {
+        float fraction;
+        const char *note = mission.live.note(clip,i,&fraction);
+        if (!note || !strcasecmp(note,wanted)) {
+            Scr_AddBool(note != NULL);
+            return;
+        }
+    }
+}
+
 static void AnimScripted(scr_entref_t ref)
 {
     SpEntity *e = Entity(ref.classnum,ref.entnum);
@@ -1086,13 +1118,29 @@ static void AnimScripted(scr_entref_t ref)
 }
 static void SetAnim(scr_entref_t ref)
 {
+    const SpClip *node = MissionNode(0);
+    if (!strcmp(node->name,"scripted_look_straight")) {
+        Actor(ref)->lookWeight = Scr_GetFloat(1);
+        return;
+    }
     PlayClip(ref,MissionClip(0),NULL,Scr_GetNumParam() > 3 ? Scr_GetFloat(3) : 1);
+}
+static void ClearAnim(scr_entref_t ref)
+{
+    SpCastMember *a = Actor(ref);
+    const char *name = MissionNode(0)->name;
+    if (!strcmp(name,"scripted_look_straight")) a->lookWeight = 0;
+    if (a->face.animation && !strcmp(name,a->face.animation)) a->face = (SpTrack){0};
+    if (a->motion.animation && !strcmp(name,a->motion.animation)) {
+        a->motion = (SpTrack){0};
+        a->scripted = 0;
+    }
 }
 static void StopAnim(scr_entref_t ref)
 {
     SpCastMember *a = Actor(ref);
-    a->animation = a->notify = NULL;
-    a->duration = 0;
+    a->motion.animation = a->motion.notify = NULL;
+    a->motion.duration = 0;
 }
 static void UseTree(scr_entref_t ref)
 {
@@ -1103,7 +1151,12 @@ static void UseTree(scr_entref_t ref)
 
 static void Flagged(scr_entref_t ref)
 {
-    PlayClip(ref,MissionClip(1),Scr_GetString(0),Scr_GetNumParam() > 4 ? Scr_GetFloat(4) : 1);
+    const char *notify = Scr_GetString(0);
+    float rate = Scr_GetNumParam() > 4 ? Scr_GetFloat(4) : 1;
+    const SpClip *clip = MissionClip(1);
+    if (!strncmp(notify,"face_done_",10))
+        PlayTrack(ref,&Actor(ref)->face,clip,notify,rate);
+    else PlayClip(ref,clip,notify,rate);
 }
 
 static void SpawnVehicle(void)
@@ -1380,7 +1433,7 @@ BuiltinFunction MissionFunction(const char *name)
         {"playfx", PlayEffect}, {"playfxontag", EffectOnTag},
         {"getent", GetEnt}, {"getentarray", GetEntArray}, {"isdefined", Defined},
         {"setsavedcvar", SetSaved}, {"setcvar", SetCvar}, {"getcvar", GetCvar},
-        {"bullettrace", BulletTrace},
+        {"animhasnotetrack", HasNote}, {"bullettrace", BulletTrace},
         {"getcvarint", GetCvarInt}, {"getcvarfloat", GetCvarFloat}, {"gettime", GetTime},
         {"tolower", Lower}, {"setexpfog", ExpFog}, {"setcullfog", CullFog},
         {"precachemodel", Model}, {"precacheitem", Item}, {"precacheshellshock", Shock},
@@ -1413,10 +1466,11 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "gettagangles")) return (BuiltinMethod)TagAngles;
     if (!strcmp(name, "animscripted")) return (BuiltinMethod)AnimScripted;
     if (!strcmp(name, "setanim")) return (BuiltinMethod)SetAnim;
-    if (!strcmp(name, "clearanim")) return (BuiltinMethod)StopAnim;
+    if (!strcmp(name, "clearanim")) return (BuiltinMethod)ClearAnim;
     if (!strcmp(name, "stopanimscripted")) return (BuiltinMethod)StopAnim;
     if (!strcmp(name, "useanimtree")) return (BuiltinMethod)UseTree;
     if (!strcmp(name, "setflaggedanim")) return (BuiltinMethod)Flagged;
+    if (!strcmp(name, "setflaggedanimknobrestart")) return (BuiltinMethod)Flagged;
     if (!strcmp(name, "setflaggedanimknob")) return (BuiltinMethod)Flagged;
     if (!strcmp(name, "setanimknob")) return (BuiltinMethod)SetAnim;
     if (!strcmp(name, "setdefaultdroppitch")) return (BuiltinMethod)DropPitch;
@@ -1500,7 +1554,7 @@ extern unsigned SL_GetString_(const char *, unsigned, int);
 int MissionAnimating(SpId id)
 {
     SpCastMember *a = mission.live.actors[id.slot];
-    return a && a->id.generation == id.generation && a->scripted && a->duration;
+    return a && a->id.generation == id.generation && a->scripted && a->motion.duration;
 }
 
 static void Land(SpPose *pose, const float *offset)
@@ -1542,6 +1596,43 @@ static void SyncProjectiles(void)
     }
 }
 
+static void AdvanceTrack(SpHost *h, unsigned i, SpCastMember *a, SpTrack *track)
+{
+    unsigned age = h->state.tick - track->began;
+    if (track->notify && mission.live.note) {
+        for (;;) {
+            float fraction;
+            const char *event = mission.live.note(track->animation,track->nextNote,&fraction);
+            if (!event || !strcmp(event,"end") || fraction*track->duration > age) break;
+            ++track->nextNote;
+            unsigned name = SL_GetString_(track->notify,0,0xf);
+            Scr_AddString(event);
+            Scr_NotifyNum(i,0,name,1);
+            SL_RemoveRefToString(name);
+            printf("notetrack %u %u %s %s\n",h->state.tick,i,track->animation,event);
+        }
+    }
+    if (age < track->duration) return;
+    if (track == &a->motion && a->scripted && !track->loop) {
+        Land(&h->entities[i].pose,a->finish);
+        a->scripted = 0;
+    }
+    if (track->notify) {
+        unsigned name = SL_GetString_(track->notify,0,0xf);
+        if (getenv("COD2_CAMPAIGN_TRACE")) fprintf(stderr,"End %u %u %s %s\n",h->state.tick,i,track->animation,track->notify);
+        Scr_AddString("end");
+        Scr_NotifyNum(i,0,name,1);
+        SL_RemoveRefToString(name);
+    }
+    if (track->loop) {
+        track->began += track->duration;
+        track->nextNote = 0;
+    } else {
+        track->duration = 0;
+        track->animation = NULL;
+    }
+}
+
 int MissionTick(SpHost *h)
 {
     Scr_IncTime();
@@ -1569,40 +1660,9 @@ int MissionTick(SpHost *h)
     if (!ActorVMTick()) return 0;
     for (unsigned i = 1; i < h->count; ++i) {
         SpCastMember *a = mission.live.actors[i];
-        if (!a || !a->duration || !SpResolve(h,a->id)) continue;
-        unsigned age = h->state.tick - a->began;
-        if (a->notify && mission.live.note) {
-            for (;;) {
-                float fraction;
-                const char *event = mission.live.note(a->animation,a->nextNote,&fraction);
-                if (!event || !strcmp(event,"end") || fraction*a->duration > age) break;
-                ++a->nextNote;
-                unsigned name = SL_GetString_(a->notify,0,0xf);
-                Scr_AddString(event);
-                Scr_NotifyNum(i,0,name,1);
-                SL_RemoveRefToString(name);
-                printf("notetrack %u %u %s %s\n",h->state.tick,i,a->animation,event);
-            }
-        }
-        if (age < a->duration) continue;
-        if (a->scripted && !a->loop) {
-            Land(&h->entities[i].pose,a->finish);
-            a->scripted = 0;
-        }
-        if (a->notify) {
-            unsigned name = SL_GetString_(a->notify,0,0xf);
-            if (getenv("COD2_CAMPAIGN_TRACE")) fprintf(stderr,"End %u %u %s %s\n",h->state.tick,i,a->animation,a->notify);
-            Scr_AddString("end");
-            Scr_NotifyNum(i,0,name,1);
-            SL_RemoveRefToString(name);
-        }
-        if (a->loop) {
-            a->began += a->duration;
-            a->nextNote = 0;
-        } else {
-            a->duration = 0;
-            a->animation = NULL;
-        }
+        if (!a || !SpResolve(h,a->id)) continue;
+        if (a->motion.duration) AdvanceTrack(h,i,a,&a->motion);
+        if (a->face.duration) AdvanceTrack(h,i,a,&a->face);
     }
     for (unsigned i = 0; i < SP_SOUNDS; ++i) {
         SpSound *sound = &mission.live.display.sounds[i];
@@ -1671,7 +1731,7 @@ static int PendingMotion(void)
 {
     for (unsigned i = 1; i < host.count; ++i) {
         SpCastMember *a = mission.live.actors[i];
-        if (a && a->notify && a->duration && SpResolve(&host,a->id)) return 1;
+        if (a && ((a->motion.notify && a->motion.duration) || (a->face.notify && a->face.duration)) && SpResolve(&host,a->id)) return 1;
         SpBody *b = levelWorld.bodies + i;
         if (!b->dead && (b->move.duration || b->turn.duration) && SpResolve(&host, b->id))
             return 1;

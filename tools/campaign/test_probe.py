@@ -52,13 +52,19 @@ class ScriptTests(unittest.TestCase):
             if (p != (12,3,4)) bad_tag();
             if (getanimlength(%wave) != .25) bad_length();
             e animscripted("done", p, (0,0,0), %wave);
+            e setanim(%scripted_look_straight, 1, 0);
+            e setflaggedanimknobrestart("face_done_test", %talk, 1, 0, 1);
+            e waittillmatch("face_done_test", "end");
+            if (gettime() != 100) bad_face_time();
+            e clearanim(%scripted_look_straight, 0);
             e waittillmatch("done", "end");
             if (e.origin != (13,5,7)) root_motion_missing();
             e delete();
             if (isdefined(e) || isalive(e)) stale_reference();
             reached();
         }"""
-        payload = (b'clip wave 5 20 0 0 0 0 0 1 2 3 0\n'
+        payload = (b'clip talk 2 20 0 0 0 0 0 0 0 0 0\n'
+                   b'clip wave 5 20 0 0 0 0 0 1 2 3 0\n'
                    b'tag xmodel/test tag_seat 1 0 0 0 1 0 0 0 1 2 3 4\n'
                    + sweep.script_input({'maps/demo.gsc': script}))
         row = sweep.run_script(BUILD/'campaign_script', 'demo', payload)
