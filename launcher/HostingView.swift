@@ -754,6 +754,17 @@ private struct HostingRunning: View {
                 FormWideRow("Invite link", detail: "Opens CoD2 Unbound on a friend’s Mac on your network. The password is not in the link.") {
                     HostingCopyButton(hosting: hosting, title: "Copy Link", text: (try? LaunchLink.direct(address))?.url)
                 }
+                FormWideRow("Private invitation", detail: "For friends on your network. Stop sharing to disconnect these guests. Direct links and join codes still work.") {
+                    if let id = hosting.invitations[server.id] {
+                        let invite = PrivateInvitation(address: address, engine: hosting.asStarted(server).engine, id: id)
+                        HostingCopyButton(hosting: hosting, title: "Copy Invitation", text: invite?.url)
+                        Button("Stop Sharing") { hosting.changeInvitation(server) }.glassAction()
+                            .disabled(hosting.changingInvitation.contains(server.id))
+                    } else {
+                        Button("Create Invitation") { hosting.changeInvitation(server) }.glassAction()
+                            .disabled(hosting.phase(server.id) == .starting || hosting.changingInvitation.contains(server.id) || JoinCode.code(for: address) == nil)
+                    }
+                }
                 if hosting.onWiFi {
                     FormWideRow("This Mac is on Wi-Fi", detail: "AirDrop and Handoff can make players freeze for a moment. A network cable is steadier.") {
                         Button("Why") { NSWorkspace.shared.open(HostingCatalog.wifiGuide) }.glassAction().controlSize(.large).help("Opens the server guide on GitHub")

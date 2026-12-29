@@ -140,7 +140,34 @@ enum UsageJoinSource: String, Codable, Sendable {
     case list = "from the list", favorite = "from a favourite", link = "from a link", typedAddress = "from a typed address"
 }
 
+/// Shared with ServerLink.cs. A separate path keeps older clients from
+/// silently joining a server directly when an invitation has ended.
+struct PrivateInvitation: Sendable, Equatable {
+    let address: String
+    let engine: GameEngine
+    let id: String
+    var environment: String { address + "/" + id }
+    var url: String { "cod2x://invite/" + engine.rawValue + "/" + environment }
+
+    init?(address: String, engine: GameEngine, id: String) {
+        guard let code = JoinCode.code(for: address), JoinCode.read(code) == .server(address),
+              id.utf8.count == 32, id.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else { return nil }
+        self.address = address
+        self.engine = engine
+        self.id = id
+    }
+
+    init?(_ text: String) {
+        let prefix = "cod2x://invite/"
+        guard text.utf8.count <= 100, text.hasPrefix(prefix) else { return nil }
+        let pieces = text.dropFirst(prefix.count).split(separator: "/", omittingEmptySubsequences: false)
+        guard pieces.count == 3, let engine = GameEngine(rawValue: String(pieces[0])) else { return nil }
+        self.init(address: String(pieces[1]), engine: engine, id: String(pieces[2]))
+    }
+}
+
 struct LaunchLink: Sendable {
+    var invitation: PrivateInvitation?
     var address: String
     var password: String
     var url: String
@@ -580,6 +607,7 @@ struct JoinRequest: Identifiable, Sendable {
     var loadout: String?
     var source = UsageJoinSource.list
     var anyway = false
+    var invitation: PrivateInvitation?
     var id: String { address }
 }
 
