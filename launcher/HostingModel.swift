@@ -55,6 +55,10 @@ enum ZPAMState: Equatable {
     /// The running server whose settings are shown instead of its running page.
     @Published var editing: String?
     @Published private(set) var phases: [String: Phase] = [:]
+    @Published private(set) var invitations: [String: String] = [:]
+    @Published private(set) var changingInvitation: Set<String> = []
+    // If the reply is lost, retry the same command. Never share an unconfirmed link.
+    private var opening: [String: String] = [:]
     @Published private(set) var statuses: [String: HostedStatus] = [:]
     @Published private(set) var logs: [String: [String]] = [:]
     @Published private(set) var zpam: [ZPAMLine: ZPAMState] = [.four: .unknown, .three: .unknown]
@@ -320,6 +324,9 @@ enum ZPAMState: Equatable {
     private func ended(_ id: String, status: Int32, signalled: Bool) {
         processes[id] = nil
         started[id] = nil
+        invitations[id] = nil
+        opening[id] = nil
+        changingInvitation.remove(id)
         sessionLogs[id] = nil
         statuses[id] = nil
         lookups[id] = nil
@@ -406,6 +413,33 @@ enum ZPAMState: Equatable {
             }
         }
     }
+    func changeInvitation(_ server: HostedServer) {
+        let id = server.id
+        guard case .running(let since) = phase(id), !changingInvitation.contains(id),
+              !HostingConfig.password(asStarted(server).adminPassword).isEmpty else { return }
+        let create = invitations[id] == nil
+        let group = invitations[id] ?? opening[id] ?? UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: "")
+        if create { opening[id] = group }
+        changingInvitation.insert(id)
+        admin(server) { [weak self] command in
+            guard await self?.follows(id, since) == true else { return }
+            let answer = await command((create ? "inviteOpen " : "inviteClose ") + group)
+            let confirmed = answer?.hasPrefix(create ? "print\nInvitation open\n" : "print\nInvitation closed\n") == true
+            await self?.invitationChanged(id, since: since, group: create ? group : nil, confirmed: confirmed)
+        }
+    }
+
+    private func invitationChanged(_ id: String, since: Date, group: String?, confirmed: Bool) {
+        guard follows(id, since) else { return }
+        changingInvitation.remove(id)
+        guard confirmed else {
+            notify("The server didn’t confirm the invitation change. Try again.")
+            return
+        }
+        opening[id] = nil
+        invitations[id] = group
+    }
+
     func nextMap(_ server: HostedServer) { admin(server) { _ = await $0("map_rotate") } }
     func kick(_ player: HostedStatus.Player, from server: HostedServer) {
         let server = asStarted(server), port = server.port, shown = statuses[server.id]?.players ?? [], key = "\(server.id) \(player.id) \(player.name)"

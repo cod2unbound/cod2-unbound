@@ -24,6 +24,8 @@ internal sealed partial class WindowsLauncherSession
         try { await Settings.FlushAsync(); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         string details = (await ReadProblemReportAsync()).Details;
+        if (LastProblem is { } problem)
+            details += "\n" + problem;
         return new(HomePath, new(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.UserName, Environment.MachineName),
             Setup.DataPath, details, Setup.HasStoredKey);
     }

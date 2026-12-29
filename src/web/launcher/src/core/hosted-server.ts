@@ -27,6 +27,7 @@ export interface HostedServer {
   readonly port: number
   /** The mod's folder, empty for none. */
   readonly mod: string
+  readonly voiceChat: boolean
   readonly allowDownload: boolean
   readonly downloadAddress: string
 }
@@ -48,6 +49,7 @@ export const newHostedServer = (id: string = crypto.randomUUID(), engine: GameEd
   maps: ["mp_toujane", "mp_carentan", "mp_burgundy"],
   port: defaultServerPort,
   mod: "",
+  voiceChat: false,
   allowDownload: true,
   downloadAddress: "",
 })
@@ -82,14 +84,16 @@ function serverFrom(value: JsonValue): HostedServer | null {
   const [friendlyFire, maps, allowDownload] = [member(value, "friendlyFire"), member(value, "maps"), member(value, "allowDownload") ?? true]
   if (!id || name === null || joinPassword === null || adminPassword === null || gameType === null || matchMode === null) return null
   if (players === null || port === null || typeof friendlyFire !== "boolean" || typeof allowDownload !== "boolean") return null
+  const voiceChat = member(value, "voiceChat") ?? false
+  if (typeof voiceChat !== "boolean") return null
   if (engine !== "original" && engine !== "cod2x") return null
   if (reach !== "network" && reach !== "listed") return null
   if (rules !== "public" && rules !== "zpam") return null
   if (!Array.isArray(maps) || !maps.every((map: JsonValue) => typeof map === "string")) return null
-  // A list from before custom files has none of the last three.
+  // Older lists have neither the voice setting nor the custom file options.
   return {
     id, name, engine, reach, players, joinPassword, adminPassword, rules, gameType, friendlyFire, matchMode, maps, port,
-    mod: text("mod") ?? "", allowDownload, downloadAddress: text("downloadAddress") ?? "",
+    voiceChat, mod: text("mod") ?? "", allowDownload, downloadAddress: text("downloadAddress") ?? "",
   }
 }
 

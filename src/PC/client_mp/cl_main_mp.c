@@ -12,6 +12,9 @@
 #include "../qcommon/match_summary.h"
 #include "../qcommon/last_minute.h"
 #include "cl_demo_control.h"
+#if COD2_X64 && !defined(DEDICATED) && !defined(COD2_ENGINE_ONLY)
+#include "PC/qcommon/private_invite.h"
+#endif
 #include "cl_demo_seek.h"
 #if COD2_RECONCILED
 extern int com_runningStartCommands;
@@ -2268,7 +2271,6 @@ void CL_CheckForResend(void)
         Com_Error(1, "CoD2x: connect userinfo is too large");
         return;
     }
-    NET_OutOfBandData(NS_CLIENT1, conn->serverAddress, (unsigned char *)data, infoLen);
 #else
     infoLen = strlen(info);
     data[0] = 'c';
@@ -2284,7 +2286,21 @@ void CL_CheckForResend(void)
     data[9 + infoLen] = '"';
     data[10 + infoLen] = '\0';
 
+#if COD2_X64 && !defined(DEDICATED) && !defined(COD2_ENGINE_ONLY)
+    infoLen += 10;
+#else
     NET_OutOfBandData(NS_CLIENT1, conn->serverAddress, (unsigned char *)data, infoLen + 10);
+#endif
+#endif
+#if COD2_X64 && !defined(DEDICATED) && !defined(COD2_ENGINE_ONLY)
+    infoLen = Invite_Connect(data, infoLen, sizeof(data), conn->serverAddress);
+    if (!infoLen) {
+        Com_Error(1, "This invitation is invalid. Ask the host for a new one.");
+        return;
+    }
+#endif
+#if (defined(COD2_CODX) && COD2_CODX) || (COD2_X64 && !defined(DEDICATED) && !defined(COD2_ENGINE_ONLY))
+    NET_OutOfBandData(NS_CLIENT1, conn->serverAddress, (unsigned char *)data, infoLen);
 #endif
     *(int *)imp_dvar_modifiedFlags &= ~2;
 }

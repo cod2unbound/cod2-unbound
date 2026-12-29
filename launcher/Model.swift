@@ -262,6 +262,8 @@ struct MediaEntry: Identifiable {
     var steamWork = SteamWork()
     var steamTool = DepotTool.pinned
     var steamTimings = SteamTimings()
+    /// Only the category, for the current session’s report.
+    var lastProblem: UsageError?
     /// A join link that arrived during setup: Connect to Address opens with it when setup ends.
     var pendingJoinAddress: String?
     /// The player chose Quit Launcher Only or Quit Both, so quitting no longer asks.
@@ -627,7 +629,9 @@ struct MediaEntry: Identifiable {
             do { try configStudio?.initialize(settings: settings, forwarded: forwardedArguments) }
             catch { notice = error.localizedDescription }
         }
-        if let url = args.first(where: { $0.hasPrefix("cod2x://") }) { openLink(url) }
+        if let url = args.first(where: { $0.hasPrefix("cod2x://") }) {
+            if PrivateInvitation(url) != nil { receiveLink(url) } else { openLink(url) }
+        }
         studio.loadCatalog()
         refreshMatchSummaries()
         if ProcessInfo.processInfo.environment["COD2_SETUP_NONINTERACTIVE"] != "1" { refreshShaders() }
@@ -828,6 +832,9 @@ struct MediaEntry: Identifiable {
         catch { notice = error.localizedDescription; recordUsage(.errorShown(.serverAddress)) }
     }
     func openLink(_ link: LaunchLink) throws {
+        if link.invitation != nil, activeGamePID != nil {
+            throw LauncherError(message: "Close the game before joining a private invitation.")
+        }
         try serverConnection.select(address: link.address)
         if let pid = activeGamePID {
             // Startup overrides cannot be applied to an already running game.
@@ -962,7 +969,8 @@ struct MediaEntry: Identifiable {
             // A folder that went missing (its drive was disconnected) gets the sheet with Choose Folder…, not a game
             // that starts without its files.
             if let problem = LaunchProblem.data(at: dataPath, complete: currentGameData() != nil) { throw LauncherError(message: problem.message) }
-            let gameEngine = chosenEngine
+            let invitation = demo == nil ? pendingLink?.invitation : nil
+            let gameEngine = invitation?.engine ?? chosenEngine
             let renderer = gameEngine.renderer(settings.renderer, in: gameBundle)
             let executable = gameEngine.executable(in: gameBundle, renderer: renderer)
             guard FileManager.default.isExecutableFile(atPath: executable.path) else { throw LauncherError(message: "The game helper is missing. Rebuild or reinstall this app.") }
@@ -1004,6 +1012,8 @@ struct MediaEntry: Identifiable {
             process.currentDirectoryURL = home
             var environment = ProcessInfo.processInfo.environment
             environment["HOME"] = NSHomeDirectory()
+            environment["COD2_PRIVATE_INVITE"] = invitation?.environment
+            environment["COD2_VOICE_INPUT"] = gameEngine == .original ? settings.microphoneEnvironment : nil
             environment.removeValue(forKey: "COD2_SETUP_CD_KEY")
             environment["SDL_VIDEO_MAC_FULLSCREEN_SPACES"] = settings.fullscreen == "spaces" ? "1" : "0"
             if !approximate { environment["COD2_MAC_SHADER_CACHE"] = home.appendingPathComponent("shaders").path }

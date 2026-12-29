@@ -18,6 +18,23 @@ static ssize_t test_sendto(int fd, const void *data, size_t size, int flags, con
 #define freeifaddrs test_freeifaddrs
 #define sendto test_sendto
 
+/* Exercise the Windows client socket lifecycle with no actual network. */
+#undef COD2_CLIENT_AUTOBIND
+#define COD2_CLIENT_AUTOBIND 1
+static int binds, reads;
+static struct sockaddr_in boundAddress;
+static int test_bind(int fd, const struct sockaddr *address, socklen_t len)
+{
+    assert(fd == 5 && len == sizeof(boundAddress));
+    memcpy(&boundAddress, address, len);
+    ++binds;
+    return 0;
+}
+#define bind test_bind
+#define socket(domain, type, protocol) 5
+#define setsockopt(fd, level, option, data, size) 0
+#define recvfrom(fd, data, size, flags, from, len) (++reads, errno = 10035, -1)
+
 static clientStatic_t test_client;
 #undef cls
 #define cls test_client
@@ -27,15 +44,28 @@ void Com_Memset(void *to, const int value, int size) { memset(to, value, (size_t
 #undef getifaddrs
 #undef freeifaddrs
 #undef sendto
+#undef bind
+#undef socket
+#undef setsockopt
+#undef recvfrom
 
 static int printed;
 void Com_Printf(const char *fmt, ...) { printed += !strncmp(fmt, "Sys_SendPacket", 14); }
 void Com_Error(int code, const char *fmt, ...) { (void)code; (void)fmt; abort(); }
-const dvar_t *Dvar_RegisterBool(const char *name, qboolean value, int flags) { (void)name; (void)value; (void)flags; abort(); }
-const dvar_t *Dvar_RegisterString(const char *name, const char *value, int flags) { (void)name; (void)value; (void)flags; abort(); }
+static dvar_t disabled, number, address;
+static const char *selected = "localhost";
+static int selectedPort = 28960;
+const dvar_t *Dvar_RegisterBool(const char *name, qboolean value, int flags)
+{ (void)name; (void)flags; assert(!value); return &disabled; }
+const dvar_t *Dvar_RegisterString(const char *name, const char *value, int flags)
+{ (void)flags; address.current.string = !strcmp(name, "net_ip") ? selected : value; return &address; }
 const dvar_t *Dvar_RegisterInt(const char *name, int value, int min, int max, int flags)
-{ (void)name; (void)value; (void)min; (void)max; (void)flags; abort(); }
-void Dvar_SetInt(const dvar_t *dvar, int value) { (void)dvar; (void)value; abort(); }
+{
+    (void)min; (void)max; (void)flags;
+    number.current.integer = !strcmp(name, "net_port") ? selectedPort : value;
+    return &number;
+}
+void Dvar_SetInt(const dvar_t *dvar, int value) { assert(dvar == &number); selectedPort = value; }
 const char *NET_AdrToString(netadr_t adr) { (void)adr; return ""; }
 int WSAStartup(int version, void *data) { (void)version; (void)data; return 0; }
 int WSAGetLastError(void) { return errno; }
@@ -121,8 +151,37 @@ static void test_check(const char *name, const nic_t *nics, int count, const cha
     failures += !ok;
 }
 
+static void outbound_client(void)
+{
+    netadr_t peer = { .type = NA_IP, .ip = {127, 0, 0, 1}, .port = htons(28960) };
+    msg_t message = {0};
+    NET_Init();
+    assert(ip_socket == 5 && !binds && waitingForSend);
+    assert(!Sys_GetPacket(&peer, &message) && !reads);
+    assert(Sys_SendPacket(15, "outbound packet", peer));
+    assert(!waitingForSend && !binds);
+    assert(!Sys_GetPacket(&peer, &message) && reads == 1);
+    NET_SetHosting(1);
+    assert(binds == 1 && !waitingForSend && ntohs(boundAddress.sin_port) == 28960);
+    NET_SetHosting(1);
+    assert(binds == 1);
+    NET_SetHosting(0);
+    assert(binds == 1 && waitingForSend);
+    NET_Config(0);
+    selected = "127.0.0.1";
+    selectedPort = 28961;
+    NET_Config(1);
+    assert(binds == 2 && !waitingForSend && boundAddress.sin_addr.s_addr == inet_addr(selected) && ntohs(boundAddress.sin_port) == 28961);
+    NET_SetHosting(1);
+    NET_SetHosting(0);
+    assert(binds == 2);
+    NET_Config(0);
+    puts("PASS outbound UDP, listen server, return to client and explicit loopback bind");
+}
+
 int main(void)
 {
+    outbound_client();
     enum { lan = IFF_UP | IFF_BROADCAST };
     const nic_t two[] = { { "192.168.1.5", "192.168.1.255", lan }, { "10.1.2.3", "10.1.3.255", lan } };
     const nic_t same[] = { two[0], { "192.168.1.6", "192.168.1.255", lan }, two[1] };
