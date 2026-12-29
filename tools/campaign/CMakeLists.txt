@@ -28,7 +28,7 @@ foreach(declaration IN LISTS vars)
   string(APPEND storage "${declaration}\n")
 endforeach()
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/movement_vars.inc" CONTENT "${storage}")
-set(movement player.c movement_services.c unarmed.c
+set(movement player.c movement_services.c calls_mantle.c unarmed.c
   ${pc}/bgame/bg_pmove.c ${pc}/bgame/bg_slidemove.c ${pc}/bgame/bg_jump.c
   ${pc}/bgame/bg_misc.c ${pc}/bgame/bg_mantle.c ${pc}/universal/q_shared.c
   ${pc}/win32/win_shared.c host.c world.c ${pc}/universal/com_math.c)

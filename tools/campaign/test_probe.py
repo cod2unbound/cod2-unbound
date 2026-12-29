@@ -62,6 +62,15 @@ class ScriptTests(unittest.TestCase):
         self.assertIn('method act', row['requests'])
         self.assertIn('animation-tree', row['requests'])
 
+    def test_mantle_track(self):
+        import calls_walk
+        import struct
+        raw = struct.pack('<HHHBhHHBB6f', 14, 3, 0, 2, 30, 0, 2, 0, 2, 0, 0, 0, 16, 0, 24)
+        rate, points = calls_walk.climb_track(raw)
+        self.assertEqual((rate, points[1]), (30, (8, 0, 12)))
+        with self.assertRaises(ValueError):
+            calls_walk.climb_track(raw[:14]+b'\0'+raw[15:])
+
     def test_walk_result(self):
         import calls_walk
         result = calls_walk.report(['walk-goal 3 2 TASK', 'walk-trigger 5 1',

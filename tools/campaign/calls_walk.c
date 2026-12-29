@@ -9,6 +9,7 @@
 #include "vehicle.h"
 
 extern void BG_RegisterDvars(void);
+extern int CallsLoadMantles(void);
 typedef struct {
     SpMission *m;
     SpPlayer player;
@@ -213,7 +214,7 @@ int CallsWalk(const void *map, size_t length, const char *script)
     unsigned ticks;
     char line[64];
     if (!fgets(line,sizeof(line),stdin) || sscanf(line,"walk %u",&ticks) != 1 ||
-        !ticks || ticks > 72000 || !SpCampaignActors(map,length,NavCollision)) return 2;
+        !ticks || ticks > 72000 || !CallsLoadMantles() || !SpCampaignActors(map,length,NavCollision)) return 2;
     SpSetLineTrace(SpLine);
     SpSetMaskedLine(SpLineMask);
     Walker w = {.m=SpMissionStart(script),.first=-1,.avoid=-1,.lastGoal=-1,.node=-1,.goal=-1,.from=-1,.closest=1e9f};

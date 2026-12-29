@@ -1,12 +1,56 @@
 """Observe the first live objective using collision, controls and real script ticks."""
 import argparse
+import io
 import json
+import struct
 import os
 from pathlib import Path
 import subprocess
 import sys
 
 import sweep
+
+
+def climb_track(raw):
+    """Expand sparse root keys for Pmove, without extracting any animation files."""
+    data = io.BytesIO(raw)
+    version, frames, _, flags, rate = struct.unpack('<HHHBh', data.read(9))
+    if version != 14 or flags != 2 or not 1 <= frames <= 257 or not 1 <= rate <= 1000:
+        raise ValueError('invalid mantle animation')
+
+    def keys(fmt):
+        count, = struct.unpack('<H', data.read(2))
+        if count > frames:
+            raise ValueError('invalid mantle key count')
+        indices = list(range(count))
+        if 1 < count < frames:
+            indices = list(struct.unpack('<'+('B' if frames <= 256 else 'H')*count,
+                                         data.read(count*(1 if frames <= 256 else 2))))
+        if count > 1 and (indices[0] or indices[-1] != frames-1 or sorted(set(indices)) != indices):
+            raise ValueError('invalid mantle key indices')
+        return [(i, struct.unpack('<'+fmt, data.read(struct.calcsize('<'+fmt)))) for i in indices]
+
+    if any(v != (0,) for _, v in keys('h')):
+        raise ValueError('unexpected mantle rotation')
+    points = keys('fff')
+    if len(points) < 2:
+        raise ValueError('missing mantle motion')
+    rows = []
+    for (a, v), (b, w) in zip(points, points[1:]):
+        for i in range(a, b):
+            rows.append(tuple(x+(y-x)*(i-a)/(b-a) for x, y in zip(v, w)))
+    return rate, rows+[points[-1][1]]
+
+
+def climb_input(members):
+    names = [f'mp_mantle_up_{i}' for i in range(57, 20, -6)]
+    names += ['mp_mantle_over_high', 'mp_mantle_over_mid', 'player_mantle_over_low']
+    data = []
+    for name in names:
+        rate, rows = climb_track(sweep.read_member(members['xanim/'+name], sweep.MIB))
+        data.append(f'climb {name} {len(rows)-1} {rate}\n')
+        data.extend(' '.join(f'{v:.9g}' for v in point)+'\n' for point in rows)
+    return ''.join(data).encode('ascii')
 
 
 def report(lines):
@@ -39,10 +83,10 @@ def report(lines):
     return result
 
 
-def walk(exe, name, data, payload, ticks):
+def walk(exe, name, data, climbs, payload, ticks):
     command = [exe, str(len(data)), '0', '0', '0', '0', 'walk:maps/'+name]
     try:
-        proc = subprocess.run(command, input=data+f'walk {ticks}\n'.encode()+sweep.entity_input(data)+payload,
+        proc = subprocess.run(command, input=data+f'walk {ticks}\n'.encode()+climbs+sweep.entity_input(data)+payload,
                               capture_output=True, timeout=180)
     except subprocess.TimeoutExpired as e:
         return {'reason': 'timeout', 'exit': 124, 'tail': (e.stdout or b'')[-256:].decode('ascii', 'replace')}
@@ -69,6 +113,7 @@ def main():
     maps = {m[1]: item for path, item in members.items() if (m := sweep.MAP.fullmatch(path))}
     if not 1 <= args.ticks <= 72000 or set(args.map or [])-maps.keys():
         parser.error('Choose an installed map and a tick limit between 1 and 72000.')
+    climbs = climb_input(members)
     payload = sweep.load_scripts(members)
     bad = False
     for name in sorted(args.map or maps):
@@ -76,7 +121,7 @@ def main():
             row = {'reason': 'presentation'}
         else:
             data = sweep.read_member(maps[name], 192*sweep.MIB)
-            row = walk(args.build/'campaign_map', name, data, payload, args.ticks)
+            row = walk(args.build/'campaign_map', name, data, climbs, payload, args.ticks)
             bad |= bool(row['exit'] or row.get('stop_count') or row['reason'] == 'worker-error')
         print(json.dumps(dict(name=name, **row)), flush=True)
         print(name, row['reason'], row.get('tick', ''), row.get('stops', [])[:1], file=sys.stderr, flush=True)

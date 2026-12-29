@@ -40,10 +40,3 @@ int CG_PointContents(const float *p, int n, int m) { abort(); }
 int SV_PointContents(const float *p, int n, int m) { abort(); }
 void G_PlayerEvent(int n, int event) { abort(); }
 WeaponDef *BG_GetWeaponDef(int n) { abort(); }
-static void MissingClip(void)
-{
-    fprintf(stderr, "Mantle requires animation data\n");
-    exit(3);
-}
-int XAnimGetLengthMsec(const XAnim *a, unsigned i) { MissingClip(); return 0; }
-void XAnimGetAbsDelta(const XAnim *a, unsigned i, float *r, float *d, float t) { MissingClip(); }
