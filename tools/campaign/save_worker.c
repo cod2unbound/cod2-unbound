@@ -6,6 +6,7 @@
 #include "collision.h"
 #include "actor_vm.h"
 #include "vehicle.h"
+#include "calls_sound.h"
 #include "save_worker.h"
 #include "progress.h"
 #include <CommonCrypto/CommonDigest.h>
@@ -24,6 +25,7 @@ typedef struct {
 static int Step(SpHost *host)
 {
     Session *s = host->context;
+    if (!CallsSoundStep(s->mission)) return 0;
     SpPlayer *p = &s->player;
     SpInventory *inv = &s->mission->inventory;
     SpVehicleInput(p->input.forward,p->input.right,p->input.buttons&1,p->input.use,p->input.pitch,p->input.yaw);
@@ -288,8 +290,10 @@ int SpCheckpointWorker(const void *bsp, size_t length)
     Session session = {.collision = collision, .profile = profile};
     if (profile)
         memcpy(session.choices, settings+60, sizeof(session.choices));
-    if (collision)
+    if (collision) {
         SpSetLineTrace(SpLine);
+        SpSetMaskedLine(SpLineMask);
+    }
     session.mission = SpMissionStart(script);
     if (!session.mission) {
         r = SP_DIVERGED;

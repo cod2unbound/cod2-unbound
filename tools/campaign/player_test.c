@@ -76,6 +76,20 @@ int main(void)
         if (tick >= 50) assert(world.playerStance == 0);
     }
     assert(uses == 2);
+    player.input.buttons = 0x440;
+    world.blockedButtons = SP_BLOCK_STAND | 0x40;
+    for (int i = 0; i < 16; ++i) assert(SpAdvance(&h, SP_TICK_MS, Step, NULL, NULL));
+    assert(!player.ps.leanf && world.playerStance == 2 && h.state.grounded);
+    world.blockedButtons = SP_BLOCK_STAND | 0x200;
+    for (int i = 0; i < 16; ++i) assert(SpAdvance(&h, SP_TICK_MS, Step, NULL, NULL));
+    assert(player.ps.leanf < 0 && world.playerStance == 1);
+    player.input.buttons = 0x80;
+    world.blockedButtons = SP_CAMERA_CUT | 0x80;
+    assert(SpAdvance(&h, SP_TICK_MS, Step, NULL, NULL));
+    assert(!player.ps.leanf && world.blockedButtons == 0x80);
+    world.blockedButtons = 0;
+    for (int i = 0; i < 16; ++i) assert(SpAdvance(&h, SP_TICK_MS, Step, NULL, NULL));
+    assert(player.ps.leanf > 0 && world.playerStance == 0);
     SpEnd(&h);
 }
 

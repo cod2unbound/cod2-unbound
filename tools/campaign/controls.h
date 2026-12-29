@@ -12,7 +12,7 @@ static inline const char *SpBinding(const char *action)
         {"+activate","E"}, {"+use","E"}, {"+frag","G"}, {"+smoke","Q"},
         {"weapnext","MWHEELDOWN"}, {"weapprev","MWHEELUP"}, {"+speed","MOUSE2"},
         {"+forward","W"}, {"+back","S"}, {"+moveleft","A"}, {"+moveright","D"},
-        {"+scores","TAB"}, {"+smokegrenade","Q"}, {"+fraggrenade","G"},
+        {"+leanleft","V"}, {"+leanright","F"}, {"+scores","TAB"}, {"+smokegrenade","Q"}, {"+fraggrenade","G"},
         {"gocrouch","C"}, {"goprone","Z"}, {NULL}
     };
     for (unsigned i = 0; names[i][0]; ++i)

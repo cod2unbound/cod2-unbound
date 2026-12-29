@@ -48,6 +48,28 @@ class CompileTest(unittest.TestCase):
         self.assertEqual(self.broken('broken a;\nother b;\n', known)[0], list(compile32.VERSIONS))
         self.assertEqual(self.broken('int a;\n', known), ([], ['src/a.c']))
 
+    def test_only_the_five_reviewed_layout_checks_are_known(self):
+        path = 'src/PC/game_mp/g_main_mp.c'
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / path).parent.mkdir(parents=True)
+            (root / 'src/imports').mkdir()
+            (root / 'src/imports/libc.h').write_text('')
+            source = (ROOT / path).read_text()
+            start = source.index('COD2_ASSERT_FIELD(struct bgs_t, anim_user,')
+            end = source.index(';', source.index('COD2_ASSERT_FIELD(struct bgs_t, AllocXAnim,')) + 1
+            header = ('#define GLUE_(a,b) a##b\n#define GLUE(a,b) GLUE_(a,b)\n'
+                      '#define COD2_ASSERT_FIELD(t,f,o) typedef char GLUE(cod2_off_assert_,__LINE__)[-1]\n')
+            body = header + source[start:end] + '\n'
+            (root / path).write_text(body)
+            self.assertEqual(compile32.check(root, [path]), ([], []))
+            for bad in [body + 'COD2_ASSERT_FIELD(struct bgs_t, extra, 1);\n',
+                        body.replace('740328', '740324')]:
+                (root / path).write_text(bad)
+                failed, _ = compile32.check(root, [path])
+                self.assertEqual([version for _, version, _ in failed], list(compile32.VERSIONS))
+                self.assertTrue(all(len(errors) == 1 for _, _, errors in failed))
+
 
 if __name__ == '__main__':
     unittest.main()

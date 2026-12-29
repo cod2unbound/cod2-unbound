@@ -319,6 +319,24 @@ static float place_observer(float z, int legacy)
     return gunner.lerpOrigin[2];
 }
 
+static float snapshot_height(float z)
+{
+    playerState_t state = {0}, *ps = &state;
+    entityState_t entity = {0}, *s = &entity;
+    int snap = 1;
+    ps->origin[2] = z;
+#include "gun_snapshot.h"
+    return s->pos.trBase[2];
+}
+
+static float between_snapshots(float previous, float received, float f)
+{
+    vec3_t current = {90, 0, previous}, next = {90, 0, received};
+    struct { vec3_t lerpOrigin; } observer, *cent = &observer;
+#include "gun_interpolate.h"
+    return cent->lerpOrigin[2];
+}
+
 static void pass_gunner(int jumping)
 {
     static dvar_t disabled = {0}; mantle_enable = &disabled;
@@ -328,6 +346,7 @@ static void pass_gunner(int jumping)
     ps.gravity = 800; ps.commandTime = pm.cmd.serverTime = 1000;
     pm.handler = 1; pm.tracemask = 0x2810011;
     float fixed = 0, legacy = 0;
+    float previous = 0, largestGap = 0;
     int under = 0, observerRaised = 0;
     for (int i = 0; i < 120; ++i) {
         pm.oldcmd = pm.cmd;
@@ -342,12 +361,32 @@ static void pass_gunner(int jumping)
         legacy = place_server(legacy, 1);
         close_float(fixed, 0);
         close_float(place_observer(fixed, 0), 0);
-        if (place_observer(fixed, 1) > 0) ++observerRaised;
+        /* At a snapshot and halfway to it, a fixed observer follows the
+         * old server's transmitted height, including its lingering lift. */
+        float received = snapshot_height(legacy);
+        close_float(received, truncf(legacy));
+        close_float(place_observer(between_snapshots(previous, received, 0.5f), 0),
+                    (previous + received) * 0.5f);
+        close_float(place_observer(between_snapshots(previous, received, 1), 0), received);
+        previous = received;
+
+        /* The other pairing disagrees only while the body is underneath. */
+        float oldView = place_observer(snapshot_height(fixed), 1);
+        if (fabsf(ps.origin[0] - 90) <= ps.maxs[0]) {
+            close_float(oldView, ps.origin[2] + ps.maxs[2]);
+            ++observerRaised;
+        } else {
+            close_float(oldView, fixed);
+        }
+        largestGap = fmaxf(largestGap, oldView - fixed);
         close_float(place_observer(legacy, 0), legacy);
     }
     assert(under > 0 && observerRaised == under && ps.origin[0] > 120);
     assert(legacy > 0);
     close_float(place_observer(fixed, 1), 0);
+    assert(previous > 0 && largestGap > 0);
+    printf("mixed masks: new observer ends at server height %g, old observer lifted for %d samples by up to %g, ends at 0\n",
+           previous, observerRaised, largestGap);
     walker = NULL;
     printf("PASS %s under gun: %d body samples, fixed height 0, old mask left %g\n",
            jumping ? "jump" : "walk", under, legacy);

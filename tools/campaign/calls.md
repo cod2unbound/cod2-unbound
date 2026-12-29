@@ -1,0 +1,125 @@
+# Campaign script checks
+
+The probe reads the installed archives in place. Do not copy the resulting
+catalogue into a source release. It includes local asset names, sound
+metadata, model transforms, animation notes and script input.
+
+## Checking all threads
+
+Run this against a [headless build](README.md) with the local data root in
+`DATA`. Run the test from the checkout used to build the worker. They share
+a private input format.
+
+```sh
+python3 -B tools/campaign/sweep.py --build "$BUILD" --data "$DATA" \
+    --expect 39 --check --require-wait --ticks 600 --require-live > opening.jsonl
+```
+
+At 20 ticks per second this observes 30 seconds in each level. The host
+keeps advancing if the entry function returns, or if all remaining
+threads wait for an event. A normal return from a film is valid. A stopped
+fork, early exit or fatal worker error fails the check. A level can kill a
+stationary player before the end of this window. A live VM does not
+establish player survival or progress.
+
+## Reading the results
+
+* `script.tick` measures simulated time. `script.result` is the state of
+  the entry thread. `script.blocked` contains independent stopped threads,
+  including the offending call and tick.
+* Set `COD2_CAMPAIGN_WAITS=1` for script locations at waits. Use
+  `COD2_CAMPAIGN_TRACE=1` for movement and attachment diagnostics. Keep
+  traces private. A missing tag still stops the caller when neither the
+  body nor its attached weapon supplies a transform.
+* The [checkpoint format](save.md) stores ongoing effects and controls.
+  Replaying the same local input recreates the read-only tables. A
+  checkpoint from a different format must be rejected.
+
+## Approximations and unknown original values
+
+* The headless sound clock uses the first matching alias variant, English
+  when installed or the first available locale, and the nominal PCM byte
+  rate. It rounds up to whole ticks. Variant choice, pitch and precise
+  mixer timing may differ. The window uses the native mixer.
+* Sight uses the local sight and bullet collision masks, with an optional
+  character pass. Sight-blocking particle groups use the first size and
+  opacity curves sampled at 17 points, midpoint delay and lifetime, and a
+  sphere centered at the emission point. Random particle motion, looping
+  emitters and exact per-particle coverage remain unmeasured. The sight
+  threshold is provisional.
+* The weapon and hand use their composed bind transforms. The script
+  worker has no animated skeleton. Authored note tracks still advance at
+  the clip rate. The muzzle may differ from its rendered position.
+* Camera shake and tracer motion use this client's existing conventions.
+  Rumble uses the stronger channel for view feedback. There is no physical
+  controller output. Shell shock uses profile times for a blur envelope,
+  kick, reverb and mouse response. The blur scale, kick phase and exact
+  sound mix are estimates.
+* The shield leaves one point of health on a lethal hit from above one
+  point. The original threshold and recovery interval are unknown.
+  Scripted kills can explicitly disable the shield.
+* Each objective can have 32 extra marker slots. The ring expands for one
+  second, matching the repeated cue interval. Its original appearance and
+  duration are unknown.
+* For scripted shots the probe uses the installed minimum spread and
+  damage ranges. The spread distribution and how often the original
+  deliberately misses are unknown. The squad follows reachable points
+  relative to the player. Its search interval and spacing are estimates.
+* On staged soldiers the upper clip supplies the note clock for the
+  three aiming directions. Their weights are applied on each draw.
+  The original blend curves and tree masks are unknown. The landing
+  camera interpolates the three-joint rig at the script clock and holds
+  the final sample through the pause between clips. Other animated
+  attachments still use their bind pose. The attachment
+  queries enumerate head, hat, weapon and second hand in rig order.
+* A grenade flight advances in 50 ms steps. The original launch
+  calculation, release offset and bounce timing are unknown. The
+  trajectory check uses line segments to pick a free arc and the
+  in-flight collision check uses a two-unit box. The search stops at
+  the fuse or ten seconds, whichever comes first.
+
+## Walking the first objective
+
+Use the same build and data as the opening check. This exercises the
+first visible objective in each playable level. Use repeated `--map`
+options to limit a run.
+
+```sh
+python3 -B tools/campaign/calls_walk.py --build "$BUILD" --data "$DATA" \
+    --ticks 1800 > first-objectives.jsonl
+```
+
+The driver steers toward the nearest marker of the first active or
+current objective. It checks the hull before joining the [navigation
+graph](navigation.md) and follows open links. The movement code handles
+ordinary input, including stance, jumps, ladders and the use button.
+The worker reads root translations for the ten climb animations from
+the local installation. While in a vehicle it supplies driving controls.
+An objective to hold an area can send the player from the starting
+marker to a nearby cover node. The driver never sets an objective,
+moves the player directly or sends trigger events.
+
+The output includes the first objective, simulated ticks, total distance
+in world units, closest marker distance, observed trigger contacts,
+path steps and final position. A moving or replaced marker can make the
+closest distance differ from the final distance to the initial target.
+Scripted rides and forced movement count toward travel. `done_tick`
+records a script confirmation. Reaching a marker, losing control or
+reaching the time limit does not count as completion. A worker error or
+stopped script makes the command fail. Films and slides are identified
+as presentations and tested by the opening check.
+
+When a run stalls, check `linked_to` for a parent and `ahead` for a
+short hull test in the direction of travel. It distinguishes world geometry
+and live entities, with separate tests for standing, crouching, crawling
+and passing above an obstacle. These are measurements at the final tick.
+Pass `--recover` to try the lower stances or a jump when the shorter
+hull tests permit it. Compare contacts and distance with the ordinary run.
+A clear 32-unit test does not guarantee a route to the marker.
+
+This is a route probe. It does not choose weapons, fight, answer menus
+or solve mission puzzles. The steering distances, delays before
+replanning and choice of cover are test decisions. The driver uses
+the same launch and bounce calculation as the client for scripted
+grenades. Its headless representation supplies flight, contacts and
+expiry events. It has no client audio or burst renderer.

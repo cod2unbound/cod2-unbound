@@ -11,6 +11,10 @@ import hashlib
 import json
 from pathlib import Path
 import shlex
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.worker_limit import workers  # noqa: E402
 
 from audit import summarize
 
@@ -40,7 +44,7 @@ def main():
     for p in sorted((root / 'src').rglob('*.h')):
         digest.update(p.read_bytes())
     results = []
-    with ProcessPoolExecutor(max_workers=4) as pool:
+    with ProcessPoolExecutor(max_workers=workers(4)) as pool:
         futures = [pool.submit(summarize, e, root, cache, digest.hexdigest()) for e in entries]
         for f in futures:
             results.append(f.result())

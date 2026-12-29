@@ -16,6 +16,8 @@ ctest --test-dir output/campaign --output-on-failure
 
 The option defaults to off. The window has its own build below.
 The tests use synthetic geometry, scripts, archives and host events.
+See [campaign script checks](calls.md) for the 600-tick sweep, the
+first-objective walker and the list of approximations.
 
 The local host runs one simulation tick per 50 ms of unpaused time.
 Callbacks consume immutable value snapshots. A frame taken with SpFreeze
@@ -99,7 +101,7 @@ The status line on stderr names the first unavailable call reached by the VM.
   actually suspended, including child threads. A notify wait names the
   event. A timed wait gives the current and due ticks. An endon handler
   alone does not count. `tick` is the frame reached at the last stop.
-  The worker advances timed threads for up to 100 ticks, then reports
+  By default the worker advances timed threads for up to 100 ticks, then reports
   `waiting` or `returned`. The two workers have independent map state.
   `target_links` counts resolved target fields. `triggers` counts supported
   trigger classes. The timer drives mover completion events even when all
@@ -107,6 +109,11 @@ The status line on stderr names the first unavailable call reached by the VM.
   spawn point. The separate `campaign_script` executable runs synthetic
   scripts without a BSP and has no inline brush geometry.
   Add `--require-wait` to fail on a map without an observed suspension.
+  Use `--ticks 600 --require-live` to advance the world for 30 seconds,
+  including idle frames after a script returns or waits for contact.
+  This fails on an early exit, a main script stop or any blocked child.
+  A completed film script can return while the host continues ticking.
+  This checks the observation window only, not objective completion.
 * `script.mp_name_matches` and `script.unmatched` partition compile-time
   requests by name and kind against the four stock multiplayer dispatch
   tables' source files. A match needs a behavior check. An unmatched entry
@@ -167,7 +174,7 @@ python3 -B tools/campaign/play.py \
 ```
 
 The default stage is `moscow`. Use WASD to move, the mouse to look, Space
-to jump, C to crouch and Z to go prone. Hold Tab to see the objectives.
+to jump, C to crouch and Z to go prone. Hold V to lean left or F to lean right. Hold Tab to see the objectives.
 Follow the recruits to the weapons table. Press E to use or pick up a
 weapon, left mouse to fire, right mouse to aim and R to reload. Use 1,
 2 or the wheel to switch weapons. Press B for a melee attack. G throws
@@ -205,6 +212,7 @@ Use `--check` to run a silent test and check its shader log with
   prompt. Supply up to 1,024 lines of `tick dx dy keys` in tick order
   between 1243 and 30000. Mouse deltas are in tenths of a degree. Keys
   stay held until the next row. Use lower-case movement and action keys,
+  with `v` and `j` for left and right lean,
   `x` for jump, `f` for fire, `h` for aim and `.` for release. Include `p`
   on a row to capture one additional frame after applying that input.
   The trace feeds the local SDL queue. The simulation runs every tick,

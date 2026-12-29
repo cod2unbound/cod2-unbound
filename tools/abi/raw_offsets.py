@@ -10,11 +10,16 @@ that arbitrary pointer arithmetic is valid. See the WS38 report for its scope.
 import argparse
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 import json
 from pathlib import Path
 import re
 import shlex
 import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.worker_limit import workers  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = Path(__file__).with_name('raw-offsets.json')
@@ -47,6 +52,11 @@ def candidates(source):
             if any(p.search(line) for p in PATTERNS) or (buffer_pattern and buffer_pattern.search(line))}
 
 
+@lru_cache(maxsize=4096)
+def marker_path(name):
+    return Path(name).resolve() if not name.startswith('<') else None
+
+
 def active_lines(entry, source_text=None):
     args = entry.get('arguments') or shlex.split(entry['command'])
     command = []
@@ -69,13 +79,13 @@ def active_lines(entry, source_text=None):
     if proc.returncode:
         raise RuntimeError(f"Preprocessing failed: {entry['file']}\n{proc.stderr}")
     selected, file, number = set(), None, 0
+    marker = re.compile(r'# (\d+) "([^"]+)"')
     for line in proc.stdout.splitlines():
-        marker = re.match(r'# (\d+) "([^"]+)"', line)
-        if marker:
-            number = int(marker[1])
-            file = Path(marker[2]).resolve() if not marker[2].startswith('<') else None
-        else:
-            if file == source and line.strip():
+        if line.startswith('# ') and (match := marker.match(line)):
+            number = int(match[1])
+            file = marker_path(match[2])
+        elif file == source:
+            if line.strip():
                 selected.add(number)
             number += 1
     return source, selected
@@ -103,7 +113,7 @@ def inventory(database, base=None):
                 source = old.stdout
         _, active = active_lines(entry, source if base else None)
         return path, source, active
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    with ThreadPoolExecutor(max_workers=workers(3)) as pool:
         for path, source, active in pool.map(scan, entries.values()):
             for line, text in candidates(source).items():
                 if line in active:

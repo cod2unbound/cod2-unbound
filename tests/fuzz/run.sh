@@ -7,7 +7,7 @@
 #   tests/fuzz/run.sh [BUILD_DIR] [SMOKE_SECONDS]
 #
 # BUILD_DIR defaults to build-macos, SMOKE_SECONDS to 30. Set SMOKE_SECONDS=0 to
-# replay regressions only. A crash makes a target exit non-zero and stops the
+# replay regressions and fixed seeds only. A crash makes a target exit non-zero and stops the
 # script; the offending input is written under BUILD_DIR/fuzz/crashes/.
 #
 # Longer campaigns (minutes to hours), reproducible from their seed:
@@ -23,9 +23,12 @@
 #   build-macos/fuzz/oob -max_total_time=3600 build-macos/fuzz/seeds/oob
 set -eu
 
-root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
 build=${1:-"$root/build-macos"}
 smoke=${2:-30}
+case $smoke in
+    *[!0-9]*) echo "SMOKE_SECONDS must be a non-negative integer" >&2; exit 2 ;;
+esac
 cd "$root"
 
 if [ ! -f "$build/compile_commands.json" ]; then
@@ -41,12 +44,18 @@ mkdir -p "$crashes"
 
 echo "== building targets =="
 python3 tests/fuzz/build.py --build "$build"
+if [ "$smoke" -eq 0 ]; then
+    # Never replay a previous campaign's mutable corpus in the fixed run.
+    seeds=$(mktemp -d "$out/fixed.XXXXXXXX")
+    trap 'rm -r "$seeds"' EXIT
+fi
 python3 tests/fuzz/make_seeds.py "$seeds"
 
-targets=$(cd tests/fuzz/targets && ls *.c | sed 's/\.c$//')
-
 status=0
-for target in $targets; do
+for source in tests/fuzz/targets/*.c; do
+    [ -f "$source" ] || { echo "missing fuzz targets" >&2; exit 2; }
+    target=${source##*/}
+    target=${target%.c}
     exe="$out/$target"
     [ -x "$exe" ] || { echo "missing target $exe" >&2; exit 2; }
 
@@ -58,7 +67,14 @@ for target in $targets; do
         echo "  (none)"
     fi
 
-    if [ "$smoke" -gt 0 ]; then
+    if [ "$smoke" -eq 0 ]; then
+        echo "== $target: fixed seeds =="
+        set -- "$seeds/$target"/*
+        for input do
+            [ -f "$input" ] || { echo "missing seed for $target" >&2; exit 2; }
+        done
+        "$exe" -artifact_prefix="$crashes/$target-" "$@" || status=1
+    elif [ "$smoke" -gt 0 ]; then
         echo "== $target: ${smoke}s smoke campaign =="
         maxlen=$(cat "$out/$target.max_len" 2>/dev/null || echo 4096)
         "$exe" -seed=1 -max_total_time="$smoke" -max_len="$maxlen" \
