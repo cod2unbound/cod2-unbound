@@ -112,6 +112,10 @@ static SpResult Restore(Session *s, SpSave *save, int *pending)
         if (SpReadInput(&save->inputs, i, &command) != SP_OK ||
             command.selected || (command.committed && !*pending) || !Answer(s, command.reply))
             return SP_DAMAGED;
+        /* A headless worker has no mixer. A recorded voice delay here is
+           not a possible input from this host. */
+        for (unsigned slot = 0; slot < SP_SOUNDS; ++slot)
+            if (command.soundTicks[slot]) return SP_DAMAGED;
         /* Replay successful script saves without republishing old files. */
         if (command.committed == 2 && !SpCheckpointStaged()) return SP_DIVERGED;
         if (command.committed == 1) SpCheckpointCommitted();
