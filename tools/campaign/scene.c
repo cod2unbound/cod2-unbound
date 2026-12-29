@@ -386,6 +386,7 @@ int SpScene(int check)
     const dheader_t *bsp = Com_GetBsp(&bytes, NULL);
     if (bytes <= 0 || !SpCampaignActors(bsp, bytes, NavCollision))
         return 1;
+    SpSetLineTrace(SpLine);
     SpMission *mission = SpMissionStart(script);
     if (!mission || !mission->world->start.generation)
         return 1;

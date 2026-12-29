@@ -56,8 +56,8 @@ static void DeckTrace(trace_t *hit, const SpBody *b, const SpPose *pose,
 }
 
 /* Preserve the world fraction while clipping against each live brush. */
-SpId SpTrace(SpWorld *w, trace_t *hit, const float *from, const float *to,
-             const float *mins, const float *maxs, int mask)
+static SpId Trace(SpWorld *w, trace_t *hit, const float *from, const float *to,
+                  const float *mins, const float *maxs, int mask, SpId ignore)
 {
     SpId surface = {0};
     CM_BoxTrace(hit, from, to, mins, maxs, 0, mask);
@@ -66,7 +66,7 @@ SpId SpTrace(SpWorld *w, trace_t *hit, const float *from, const float *to,
         if (!b->deck && (!b->solid || !b->brush || b->brush >= (unsigned)cm.numSubModels))
             continue;
         SpEntity *e = SpResolve(w->host, b->id);
-        if (!e)
+        if (!e || (ignore.slot == i && ignore.generation == b->id.generation))
             continue;
         float old = hit->fraction;
         if (b->deck) {
@@ -79,4 +79,21 @@ SpId SpTrace(SpWorld *w, trace_t *hit, const float *from, const float *to,
             surface = b->id;
     }
     return surface;
+}
+
+SpId SpTrace(SpWorld *w, trace_t *hit, const float *from, const float *to,
+             const float *mins, const float *maxs, int mask)
+{
+    return Trace(w,hit,from,to,mins,maxs,mask,(SpId){0});
+}
+
+SpRayHit SpLine(SpWorld *w, const float *from, const float *to, SpId ignore)
+{
+    trace_t hit = {0};
+    const vec3_t point = {0};
+    SpRayHit ray = {0};
+    ray.surface = Trace(w,&hit,from,to,point,point,0x2806831,ignore);
+    ray.fraction = hit.startsolid ? 0 : hit.fraction;
+    memcpy(ray.normal,hit.normal,sizeof(ray.normal));
+    return ray;
 }

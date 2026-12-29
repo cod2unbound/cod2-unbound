@@ -6,6 +6,11 @@
 #include <string.h>
 
 static SpMission *mission;
+static SpRayHit Cast(SpWorld *world, const float *from, const float *to, SpId ignore)
+{
+    assert(from[2] == 80 && to[2] == 0 && ignore.generation && ignore.slot == 0);
+    return (SpRayHit){world->host->entities[2].pose.id,.25f,{0,0,1}};
+}
 static int Contact(const SpBody *b, const SpPose *pose, const float *point)
 {
     assert(b->brush == 1);
@@ -39,6 +44,7 @@ static int Step(SpHost *h)
 
 int main(void)
 {
+    SpSetLineTrace(Cast);
     mission = SpMissionStart("maps/demo");
     assert(mission && !mission->stop);
     SpProjectile flying[SP_PROJECTILES] = {0};

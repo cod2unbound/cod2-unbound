@@ -32,6 +32,12 @@ typedef struct {
 } SpMission;
 
 #define SP_API __attribute__((visibility("default")))
+typedef struct {
+    SpId surface;
+    float fraction, normal[3];
+} SpRayHit;
+typedef SpRayHit (*SpLineTrace)(SpWorld *,const float *,const float *,SpId);
+SP_API void SpSetLineTrace(SpLineTrace);
 SP_API SpMission *SpMissionStart(const char *script);
 SP_API int SpMissionTick(SpHost *);
 SP_API void SpMissionFinish(void);

@@ -756,10 +756,17 @@ static void Motion(scr_entref_t ref, int turn, int axis)
     float t = Scr_GetFloat(1);
     float accel = Scr_GetNumParam() > 2 ? Scr_GetFloat(2) : 0;
     float decel = Scr_GetNumParam() > 3 ? Scr_GetFloat(3) : 0;
-    if (!SpMove(&levelWorld, Entity(ref.classnum, ref.entnum)->pose.id, turn, to, t, accel, decel))
+    if (axis == -2) {
+        float area = t - .5f*(accel+decel);
+        for (int i = 0; i < 3; ++i)
+            to[i] = (turn ? pose->angles[i] : pose->origin[i]) + to[i]*area;
+    }
+    if (!SpMove(&levelWorld, pose->id, turn, to, t, accel, decel))
         Failure("motion", ref.entnum);
 }
 static void MoveTo(scr_entref_t ref) { Motion(ref, 0, -1); }
+static void RotateVelocity(scr_entref_t ref) { Motion(ref, 1, -2); }
+static void MoveVelocity(scr_entref_t ref) { Motion(ref, 0, -2); }
 static void RotateTo(scr_entref_t ref) { Motion(ref, 1, -1); }
 static void MoveX(scr_entref_t ref) { Motion(ref, 0, 0); }
 static void MoveY(scr_entref_t ref) { Motion(ref, 0, 1); }
@@ -949,6 +956,46 @@ static void Orient(scr_entref_t ref)
     const char *mode = Scr_GetString(0);
     if (!strcasecmp(mode,"face angle")) e->pose.angles[1] = Scr_GetFloat(1);
     Flag(ref,"orientmode",Copy(mode));
+}
+
+static SpLineTrace lineTrace;
+void SpSetLineTrace(SpLineTrace fn) { lineTrace = fn; }
+
+static void ArrayKey(const char *text)
+{
+    extern unsigned SL_GetString_(const char *, unsigned, int);
+    extern void Scr_AddArrayStringIndexed(unsigned), SL_RemoveRefToString(unsigned);
+    unsigned key = SL_GetString_(text,0,0xf);
+    Scr_AddArrayStringIndexed(key);
+    SL_RemoveRefToString(key);
+}
+
+static void BulletTrace(void)
+{
+    if (!lineTrace) Stop("function bullettrace-no-map");
+    vec3_t from,to,position;
+    Scr_GetVector(0,from);
+    Scr_GetVector(1,to);
+    if (Scr_GetInt(2)) Stop("function bullettrace-characters");
+    SpId ignore = {0};
+    if (Scr_GetNumParam() > 3 && Scr_GetType(3)) {
+        scr_entref_t ref = Scr_GetEntityRef(3);
+        ignore = Entity(ref.classnum,ref.entnum)->pose.id;
+    }
+    SpRayHit hit = lineTrace(&levelWorld,from,to,ignore);
+    for (int j = 0; j < 3; ++j)
+        position[j] = from[j]+(to[j]-from[j])*hit.fraction;
+    Scr_MakeArray();
+    Scr_AddFloat(hit.fraction);
+    ArrayKey("fraction");
+    Scr_AddVector(position);
+    ArrayKey("position");
+    Scr_AddVector(hit.normal);
+    ArrayKey("normal");
+    if (SpResolve(&host,hit.surface)) {
+        Scr_AddEntityNum(hit.surface.slot,0);
+        ArrayKey("entity");
+    }
 }
 
 static void Binding(void)
@@ -1302,6 +1349,7 @@ BuiltinFunction MissionFunction(const char *name)
         {"playfx", PlayEffect}, {"playfxontag", EffectOnTag},
         {"getent", GetEnt}, {"getentarray", GetEntArray}, {"isdefined", Defined},
         {"setsavedcvar", SetSaved}, {"setcvar", SetCvar}, {"getcvar", GetCvar},
+        {"bullettrace", BulletTrace},
         {"getcvarint", GetCvarInt}, {"getcvarfloat", GetCvarFloat}, {"gettime", GetTime},
         {"tolower", Lower}, {"setexpfog", ExpFog}, {"setcullfog", CullFog},
         {"precachemodel", Model}, {"precacheitem", Item}, {"precacheshellshock", Shock},
@@ -1386,6 +1434,8 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "rotateyaw")) return (BuiltinMethod)Yaw;
     if (!strcmp(name, "rotateroll")) return (BuiltinMethod)Roll;
     if (!strcmp(name, "moveto")) return (BuiltinMethod)MoveTo;
+    if (!strcmp(name, "rotatevelocity")) return (BuiltinMethod)RotateVelocity;
+    if (!strcmp(name, "movevelocity")) return (BuiltinMethod)MoveVelocity;
     if (!strcmp(name, "rotateto")) return (BuiltinMethod)RotateTo;
     if (!strcmp(name, "setviewmodel")) return (BuiltinMethod)ViewModel;
     return MissionDisplayMethod(name);
