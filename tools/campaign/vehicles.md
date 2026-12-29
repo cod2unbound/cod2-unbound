@@ -1,0 +1,92 @@
+# Campaign vehicles and mounted guns
+
+These services belong to the separate campaign build. They use the local
+map entities, model attachments, vehicle definitions and mounted weapon
+definitions. The archive reader takes the last numbered stock patch, checks
+the records and passes bounded text rows to the same VM as the map scripts.
+
+## Playing and checking
+
+Drive the hull with W and S, steer with A and D, aim with the mouse and
+fire with the primary attack button. Use the normal use key to leave or
+take a free mount. A crew member reserves the gun during the approach.
+An order to leave, injury or death releases it. A rider on a moving deck
+can be a passenger without controlling the vehicle.
+
+Build the probes as described in [the campaign instructions](README.md).
+With `BUILD` set to the probe build directory and `GAME` to the local game
+directory containing `main`, run the following checks from the project root.
+
+```sh
+ctest --test-dir "$BUILD" --output-on-failure
+python3 -B tools/campaign/sweep.py --build "$BUILD" --data "$GAME" --check --require-wait --expect 39
+python3 -B tools/campaign/vehicle_sweep.py "$BUILD" "$GAME"
+```
+
+The first sweep runs the original scripts. A first wait is an opening
+milestone. The JSON also records where each stage stopped afterward.
+The vehicle sweep runs independent test scripts on the original maps.
+It counts all nodes, checks each route map by driving a vehicle to a
+named successor and waiting for the arrival, and checks the player
+attachment and release on the Rhine, Libya and 88 Ridge. The last two
+have a player Crusader. The driving check loads each collision map twice,
+replays the same commands and compares the per-tick results and gun events.
+
+For the silent window test, prepare the regular native campaign client
+and real shader cache first. Set `CLIENT` to that executable and `OUT` to
+a private test directory. Use the same screen reservation as the other
+native window checks.
+
+```sh
+python3 -B tools/campaign/play.py --check --vehicle --map libya --client "$CLIENT" --data "$GAME" --output "$OUT"
+```
+
+Use `88ridge` for the other opening. The fixture takes the driver's seat,
+steers and fires in an isolated mission. The first image shows the vehicle
+from outside. The second uses the player camera. The check requires wheel
+updates, ground marks, dust, an active engine channel, cannon playback
+and travel. Its script uses an 8192-inch draw distance to keep the large
+outdoor stages within the client scene budget. It leaves the system
+volume alone.
+
+## State and limits
+
+The host advances at 50 ms intervals. Positions use world inches. Speeds
+on routes use miles per hour. A crossing consumes the remaining distance
+of the tick, including short links. A speed of zero holds the vehicle
+until an order resumes travel. Wait nodes and junctions are per vehicle.
+A deleted or recycled handle cannot act as the old node, rider or gun.
+
+The stock data has six links without a vehicle node at the other end.
+The audit reports their target names. Four lead to missing names on
+88 Ridge and El Alamein. Two name script origins on the Rhine and
+Duhoc Defend. The simulation treats those links as terminals. It rejects
+a self-link or an ambiguous destination and bounds coincident cycles.
+
+Vehicle damage uses the world's health and death event. Tagged wheel hits
+impair travel. On destruction the crew gets out and the wreck remains
+solid. A matching inline hull takes precedence over the fallback box.
+Only moving or articulated vehicles use the skinned model cache.
+A stationary tank can be authored well above the terrain. The scene
+places the parked model on the ground while preserving its marker for
+scripts. The driver settles the hull with four contact traces before
+the normal drop limit takes effect. Wheel rotations, the tread material
+clock, particle effects and sound channels are rebuilt for presentation.
+These native handles do not belong in a saved game.
+
+## Values still to verify against original play
+
+* Route interpolation, lookahead and coasting through short segments,
+  default speed, acceleration and turn limits for missing definitions.
+* Hull footprint and suspension probes, slope and step limits, reverse
+  speed, the sight height and the clearance required to exit.
+* Passenger pitch and yaw limits, interaction distances, the fallback
+  gunner position and approach tolerance when a model lacks seat tags.
+* Default health, wheel hit radius, slowdown, ignition point, burn damage
+  and duration, and wreck dimensions when a model has no matching brush.
+* Fallback weapon range, turn and burst timing, hit boxes and direct hit
+  damage when an authored value is missing. Cannon fire uses a direct
+  trace. Shell flight and splash damage need separate evidence.
+* Wheel radii inferred from bind height, the tread clock scale, dust
+  and track spacing, fire appearance and the crossfade between engine
+  recordings. The map and weapon records supply the actual sound names.

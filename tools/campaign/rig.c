@@ -1,5 +1,6 @@
 #include "probe.h"
 #include "rig.h"
+#include "vehicle_view.h"
 #include "collision.h"
 
 extern XAnim *XAnimCreateAnims(const char *, int, Alloc_t);
@@ -209,6 +210,8 @@ int SpSceneModel(SpMission *mission, const SpPose *pose, int draw)
         return Character(mission,pose,a,draw);
     const char *name = SpRead(mission->world->records+slot,"model");
     if (!name || strncasecmp(name,"xmodel/",7)) return 1;
+    int vehicle = SpVehicleModel(mission,pose,name,draw);
+    if (vehicle) return vehicle > 0;
     struct XModel *model = CL_RegisterModel(name);
     if (!draw || !model) return 1;
     GfxEntity entity = {.reType = (refEntityType_t)1, .renderFxFlags = 0x80};

@@ -97,6 +97,8 @@ int SpVehicleViewFor(SpWorld *w, SpId id, SpVehicleView *view)
     *view = (SpVehicleView){.hull=v->hull,.wheels=v->wheels,.wreck=v->wreck,
                             .burning=v->burning,.speed=v->speed,.distance=v->distance,
                             .scroll=d->scroll,.sound=d->sound};
+    view->parked = !v->wreck && !v->running && !v->grounded && !v->distance &&
+                   !v->owner.generation && !strcmp(d->kind,"tank");
     float shift = d->maximum*(d->shift > 0 ? d->shift : 1);
     view->rpm = shift > 0 ? fminf(1,fabsf(v->speed)/shift) : 0;
     Gun *g = GunFor(&fleet,id);
@@ -106,6 +108,12 @@ int SpVehicleViewFor(SpWorld *w, SpId id, SpVehicleView *view)
         view->barrel = remainderf(g->angles[0]-pose->angles[0],360);
     }
     return 1;
+}
+
+const char *SpGunFlash(SpWorld *w, SpId id)
+{
+    Gun *g = w && fleet.world == w ? GunFor(&fleet,id) : NULL;
+    return g && *g->def.flash && strcmp(g->def.flash,"-") ? g->def.flash : NULL;
 }
 
 const char *SpGunSound(SpWorld *w, SpId id)

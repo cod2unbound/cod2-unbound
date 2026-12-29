@@ -8,6 +8,7 @@ import sys
 import tempfile
 
 import sweep
+import vehicle_window
 
 
 def catalogue(game, stage, loadout=False):
@@ -44,6 +45,7 @@ def main():
     mode.add_argument('--record', action='store_true', help='Save the Moscow check as a sequence of game frames')
     mode.add_argument('--loadout', action='store_true', help='Use a separate grenade test script on the Moscow map')
     mode.add_argument('--training', type=Path, help='Continue the Moscow check with a local input trace')
+    mode.add_argument('--vehicle', action='store_true', help='Drive the tank in a separate silent test mission')
     args = parser.parse_args()
     if (args.record or args.loadout or args.training) and not (args.check and args.map == 'moscow'):
         parser.error('recording and the loadout fixture require --check on moscow')
@@ -53,7 +55,7 @@ def main():
     try:
         if not sweep.MAP.fullmatch(f'maps/{args.map}.d3dbsp'):
             parser.error('invalid map name')
-        payload = catalogue(game, args.map, args.loadout)
+        payload = vehicle_window.fixture(game, args) if args.vehicle else catalogue(game, args.map, args.loadout)
     except (OSError, KeyError, ValueError, subprocess.TimeoutExpired) as exc:
         parser.error(str(exc))
     args.output.mkdir(parents=True, exist_ok=True)
@@ -68,6 +70,7 @@ def main():
         parser.error('--skip requires --check and a presentation stage')
     for name in ('COD2_CAMPAIGN_RECORD', 'COD2_CAMPAIGN_LOADOUT', 'COD2_CAMPAIGN_SKIP', 'COD2_CAMPAIGN_TRAINING'):
         env.pop(name, None)
+    vehicle_window.configure(env, args)
     if args.training:
         rows = []
         last = 1242

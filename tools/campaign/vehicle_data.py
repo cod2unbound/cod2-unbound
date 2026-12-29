@@ -70,5 +70,8 @@ def mounts(members):
                     raise ValueError('invalid mount parameter')
                 if not values[5]:
                     values[5] = float(data.get('minDamageRange') or data.get('enemyCrosshairRange') or 4096)
-                rows.append(' '.join(['mount', name[11:], alias, *(f'{x:.9g}' for x in values)]))
+                flash = (data.get('worldFlashEffect') or '-').lower()
+                if flash != '-' and not re.fullmatch(r'fx/[a-z_0-9/]{1,55}\.efx', flash):
+                    raise ValueError('invalid mount flash')
+                rows.append(' '.join(['mount', name[11:], alias, *(f'{x:.9g}' for x in values), flash]))
     return ''.join(line + '\n' for line in rows).encode('ascii')

@@ -4,7 +4,7 @@
 #include "actor.h"
 
 typedef struct GunDef {
-    char name[64], sound[64];
+    char name[64], sound[64], flash[64];
     float left, right, up, down, rate, range;
     unsigned cooldown;
     int damage, playerDamage;

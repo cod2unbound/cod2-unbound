@@ -22,9 +22,10 @@ int TurretDefinition(const char *line)
     GunDef d = {0};
     float interval, damage, player;
     char extra;
-    if (count == 256 ||
-        sscanf(line,"mount %63s %63s %f %f %f %f %f %f %f %f %f %c",d.name,d.sound,
-               &d.left,&d.right,&d.up,&d.down,&d.rate,&d.range,&interval,&damage,&player,&extra) != 11 ||
+    int fields = sscanf(line,"mount %63s %63s %f %f %f %f %f %f %f %f %f %63s %c",d.name,d.sound,
+                        &d.left,&d.right,&d.up,&d.down,&d.rate,&d.range,&interval,&damage,&player,d.flash,&extra);
+    if (count == 256 || (fields != 11 && fields != 12) ||
+        (*d.flash && strcmp(d.flash,"-") && (strncmp(d.flash,"fx/",3) || strstr(d.flash,".."))) ||
         !(d.left >= 0 && d.left <= 180 && d.right >= 0 && d.right <= 180 &&
           d.up >= 0 && d.up <= 90 && d.down >= 0 && d.down <= 90 && d.rate > 0 &&
           d.rate <= 10000 && d.range >= 0 && d.range <= 100000 && interval >= 0 &&

@@ -1,7 +1,7 @@
 /* One local scene. Only a published frame crosses into presentation. */
 #include "probe.h"
 #include "actor_vm.h"
-#include "vehicle.h"
+#include "vehicle_view.h"
 #include "player.h"
 #include "arms.h"
 #include "rig.h"
@@ -74,6 +74,7 @@ static void DrawScene(const SpFrame *frame, void *ctx)
     camera.blurRadius = view->mission->display.blur;
     memcpy(camera.vieworg, s->eye, sizeof(camera.vieworg));
     AnglesToAxis(s->viewAngles, camera.viewaxis);
+    SpVehicleCamera(view->mission->world,&camera);
     cls.frametime = SP_TICK_MS;
     cls.realtime = camera.time;
     SND_SetListener(0, camera.vieworg, camera.viewaxis);
@@ -89,6 +90,7 @@ static void DrawScene(const SpFrame *frame, void *ctx)
             ++view->steps;
     }
     if (!SpPlaySounds(view->mission)) view->failed = 1;
+    SpVehicleSounds(view->mission->world,frame,view->check);
     SND_Update();
     if (view->training && s->tick % 20 && s->tick != 163 && s->tick != 820 &&
         !R_HasPendingScreenshot() && !*view->mission->display.menu) return;
@@ -109,6 +111,7 @@ static void DrawScene(const SpFrame *frame, void *ctx)
         AnglesToAxis(pose->angles, entity.axis);
         R_AddRefEntityToScene(&entity, model, NULL);
     }
+    SpVehicleEffects(view->mission->world,frame);
     SpArmsDraw(&camera);
     extern void CG_AddMarks(void);
     CG_AddMarks();
@@ -366,6 +369,7 @@ int SpScene(int check)
     SpPlayer player;
     View view = {.check = check, .record = check && getenv("COD2_CAMPAIGN_RECORD"),
                  .fixture = check && getenv("COD2_CAMPAIGN_LOADOUT")};
+    if (SpVehicleCheck(check)) view.fixture = 1;
     unsigned end = view.fixture ? 220 : 1450;
     const char *input = check ? getenv("COD2_CAMPAIGN_TRAINING") : NULL;
     if (input && *input) {
@@ -389,6 +393,7 @@ int SpScene(int check)
     if (bytes <= 0 || !SpCampaignActors(bsp, bytes, NavCollision))
         return 1;
     SpSetLineTrace(SpLine);
+    SpVehicleGroundProvider(VehicleTerrain);
     SpMission *mission = SpMissionStart(script);
     if (!mission || !mission->world->start.generation)
         return 1;
@@ -454,6 +459,7 @@ int SpScene(int check)
         }
         if (!Input(&player, &mission->display, check, keys))
             break;
+        SpVehicleControls(&player);
         if (check && host->state.tick%10 == 0)
             fprintf(stderr,"State %u forward %d locked %d disabled %d weapon %d current %d aim %d reload %d\n",
                     host->state.tick,player.input.forward,mission->inventory.frozen,mission->inventory.disabled,
@@ -472,6 +478,7 @@ int SpScene(int check)
     if (check && !strcmp(map,"moscow") && !SpArmsCheck(view.fixture)) ok = 0;
     if (!check)
         SDL_SetRelativeMouseMode(SDL_FALSE);
+    if (!SpVehicleProof(world)) ok = 0;
     SpMissionFinish();
     SND_Shutdown();
     re.Shutdown(1);

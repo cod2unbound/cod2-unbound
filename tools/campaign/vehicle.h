@@ -4,12 +4,13 @@
 
 typedef struct {
     unsigned hull, wheels;
-    int wreck, burning;
+    int wreck, burning, parked;
     float speed, distance, scroll, rpm, turret, barrel;
     const char (*sound)[64];
 } SpVehicleView;
 typedef struct { const char *name; float center[3]; } SpWheel;
 SP_API unsigned SpVehicleWheels(SpWorld *, SpId, SpWheel [32]);
+SP_API const char *SpGunFlash(SpWorld *, SpId);
 SP_API const char *SpGunSound(SpWorld *, SpId);
 SP_API void SpVehicleGroundProvider(const char *(*)(SpWorld *,const float *));
 SP_API void SpVehicleInput(int, int, int, int, float, float);
