@@ -16,7 +16,7 @@ typedef struct {
     Nav *g;
     int first, node, from, goal;
     unsigned began, stuck, triggers, edges;
-    int lastGoal, avoid;
+    int lastGoal, avoid, post;
     unsigned planTick, progressTick;
     float planned[3], progress[3];
     float distance, closest;
@@ -101,7 +101,6 @@ static void Steer(Walker *w, const float *dest)
     Nav *g = w->g;
     NavAgent a = {h->entities[0].pose.id,NAV_ALLY,NAV_ANY,-1};
     float d = sqrtf(NavDistance2(p,dest));
-    w->closest = fminf(w->closest,d);
     if (getenv("COD2_CAMPAIGN_WALK") && h->state.tick%20 == 0)
         fprintf(stderr,"walk %u %.0f %.0f %.0f -> %.0f %.0f %.0f node %d goal %d stuck %u\n",
                 h->state.tick,p[0],p[1],p[2],dest[0],dest[1],dest[2],w->node,w->goal,w->stuck);
@@ -161,6 +160,30 @@ static void Steer(Walker *w, const float *dest)
     }
 }
 
+/* A hold marker can be inside the starting bunker. Once there, look
+   for an allied cover position on the perimeter, using the same audited
+   graph and collision tests as the approach. Never synthesize a touch. */
+static const float *Defend(Walker *w, const float *dest)
+{
+    const char *text = w->m->display.objectives[w->first].text;
+    SpHost *h = w->m->world->host;
+    const float *p = h->entities[0].pose.origin;
+    if (!strstr(text,"_HOLD_") || SpResolve(h,w->m->world->vehicle)) return dest;
+    if (w->post < 0 && Near(p,dest,48)) {
+        NavAgent a = {h->entities[0].pose.id,NAV_ALLY,NAV_ANY,-1};
+        float best = 768*768;
+        for (unsigned i = 0; i < w->g->count; ++i) {
+            NavNode *n = w->g->nodes+i;
+            float d = NavDistance2(n->pos,dest);
+            if (!n->cover || d < 256*256 || d >= best || !NavAllowed(w->g,i,a)) continue;
+            best = d;
+            w->post = i;
+        }
+        if (w->post >= 0) printf("walk-post %u %d\n",h->state.tick,w->post);
+    }
+    return w->post >= 0 ? w->g->nodes[w->post].pos : dest;
+}
+
 static int Move(SpHost *h)
 {
     Walker *w = h->context;
@@ -185,7 +208,11 @@ static int Move(SpHost *h)
         printf("walk-target %u %.1f %.1f %.1f\n",h->state.tick,dest[0],dest[1],dest[2]);
     if (m->inventory.frozen) w->reason = "controls-locked";
     else if (*ui->menu) w->reason = "menu";
-    else if (dest) Steer(w,dest);
+    else if (dest) {
+        w->closest = fminf(w->closest,sqrtf(NavDistance2(h->entities[0].pose.origin,dest)));
+        Steer(w,Defend(w,dest));
+        if (w->post >= 0 && !strcmp(w->reason,"at-marker")) w->reason = "at-cover";
+    }
     else w->reason = index < 0 ? "no-objective" : "no-marker";
     m->inventory.buttons = in->buttons;
     m->inventory.use = in->use;
@@ -217,7 +244,7 @@ int CallsWalk(const void *map, size_t length, const char *script)
         !ticks || ticks > 72000 || !CallsLoadMantles() || !SpCampaignActors(map,length,NavCollision)) return 2;
     SpSetLineTrace(SpLine);
     SpSetMaskedLine(SpLineMask);
-    Walker w = {.m=SpMissionStart(script),.first=-1,.avoid=-1,.lastGoal=-1,.node=-1,.goal=-1,.from=-1,.closest=1e9f};
+    Walker w = {.m=SpMissionStart(script),.first=-1,.post=-1,.avoid=-1,.lastGoal=-1,.node=-1,.goal=-1,.from=-1,.closest=1e9f};
     if (!w.m) return 2;
     w.g = SpCampaignGraph();
     SpHost *h = w.m->world->host;

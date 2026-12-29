@@ -57,7 +57,10 @@ def report(lines):
     goal = next((s.split(' ', 3) for s in lines if s.startswith('walk-goal ')), None)
     stops = [s for s in lines if s.startswith(('stopped ', 'blocked ', 'failed '))]
     end = next((s.split() for s in lines if s.startswith('walk-end ')), None)
-    result = {'stops': stops[:8], 'stop_count': len(stops)}
+    result = {'stops': stops if len(stops) <= 8 else stops[:7]+stops[-1:], 'stop_count': len(stops)}
+    post = next((s.split()[2] for s in lines if s.startswith('walk-post ')), None)
+    if post:
+        result['defensive_node'] = int(post)
     result['triggers'] = list(dict.fromkeys(s.split(' ', 2)[2] for s in lines if s.startswith('walk-trigger ')))
     if goal:
         result.update(first_tick=int(goal[1]), objective_id=int(goal[2]), objective=goal[3])
@@ -67,6 +70,9 @@ def report(lines):
                       node=int(end[10]), goal_node=int(end[11]))
     else:
         result['reason'] = 'worker-error'
+        tick = next((s.split()[1] for s in reversed(lines) if s.startswith('tick ')), None)
+        if tick:
+            result['tick'] = int(tick)
     target = next((s.split()[2:] for s in lines if s.startswith('walk-target ')), None)
     if target:
         result['target'] = list(map(float, target))
