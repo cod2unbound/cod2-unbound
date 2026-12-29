@@ -391,8 +391,12 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
         SpRigPlay(&v->rig,1,a->motion.rate,0);
     }
     if (aimed) {
-        for (int i = 1; i <= 3; ++i)
-            XAnimSetGoalWeight(v->rig.tree,i,a->directions[0]*a->directions[i],0,a->motion.rate,0,1,changed);
+        for (int i = 1; i <= 3; ++i) {
+            int look = a->scripted && i > 1;
+            XAnimSetGoalWeight(v->rig.tree,i,a->directions[0]*a->directions[i],0,
+                               look ? a->face.rate : a->motion.rate,0,1,changed);
+            if (look) XAnimSetTime(v->rig.tree,i,ClipTime(&a->face,mission->world->host->state.tick));
+        }
     }
     if (face && (changed || v->faceBegan != a->face.began)) {
         v->faceBegan = a->face.began;

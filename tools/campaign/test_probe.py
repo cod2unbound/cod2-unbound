@@ -382,6 +382,32 @@ class ScriptTests(unittest.TestCase):
         row = sweep.run_script(BUILD/'campaign_script', 'demo', setup + sweep.script_input({'maps/demo.gsc': body}))
         self.assertEqual(row['result'], 'stopped function complete')
 
+    def test_scripted_look_preserves_body_and_face_notes(self):
+        body = b"""
+        #using_animtree("fixture");
+        main() {
+            e = spawn("script_model",(0,0,0));
+            e setmodel("xmodel/test");
+            e animscripted("motion",(0,0,0),(0,0,0),%wave);
+            wait .05;
+            e setflaggedanimknobrestart("face_done_test",%talk_left,1,.2,1);
+            e setanimknobrestart(%talk_right,1,.2,1);
+            e setanim(%scripted,.01,.3,1);
+            e setanim(%scripted_look_left,.7,.05);
+            e setanim(%scripted_look_right,.3,.05);
+            e waittillmatch("face_done_test","end");
+            if (gettime() != 150) bad_face_time();
+            e clearanim(%scripted_look_right,.05);
+            e clearanim(%scripted_look_left,.05);
+            e waittillmatch("motion","end");
+            if (gettime() != 250) bad_body_time();
+            complete();
+        }
+        """
+        setup = b'clip wave 5 20 0\nclip talk_left 2 20 0\nclip talk_right 2 20 0\n'
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', setup + sweep.script_input({'maps/demo.gsc': body}))
+        self.assertEqual(row['result'], 'stopped function complete')
+
     def test_animation_timing_and_attachment(self):
         script = b"""
         #using_animtree("fixture");

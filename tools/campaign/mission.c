@@ -1500,7 +1500,8 @@ static void SetAnim(scr_entref_t ref)
             !strncmp(a->motion.animation,"minorpain_",10) && a->painWeight >= Scr_GetFloat(1)) return;
         a->painWeight = Scr_GetFloat(1);
     }
-    if (!strncmp(node->name,"combat_",7) && CallsDirection(Actor(ref),node->name,Scr_GetFloat(1))) return;
+    if ((!strncmp(node->name,"combat_",7) || !strncmp(node->name,"scripted",8)) &&
+        CallsDirection(Actor(ref),node->name,Scr_GetFloat(1))) return;
     if (!strcmp(node->name,"scripted_look_straight") || !strcmp(node->name,"scripted_talking")) {
         Actor(ref)->lookWeight = Scr_GetFloat(1);
         return;
