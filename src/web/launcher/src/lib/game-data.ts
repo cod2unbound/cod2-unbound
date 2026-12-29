@@ -38,7 +38,10 @@ export function downloadSize(count: number) {
 
 async function downloadHome(env: DataEnvironment) {
   try { return await env.Cod2Fs.opfsHomeDir(false); }
-  catch (error) { if (!error || typeof error !== 'object' || !('name' in error) || error.name !== 'NotFoundError') throw error; }
+  catch (error) {
+    if (!error || typeof error !== 'object' || !('name' in error) || error.name !== 'NotFoundError') throw error;
+    return undefined;
+  }
 }
 
 // Setup caches the installation separately. Match its one- and two-level

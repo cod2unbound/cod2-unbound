@@ -1,8 +1,8 @@
 # Offline campaign tools for macOS
 
 The headless probe tests the player's own stock archives. It runs in a
-terminal and never starts the game, opens a socket, reads a profile or writes
-game files. No game assets are included. Use a trusted local installation.
+terminal and never starts the game, opens a socket, reads the multiplayer profile
+or writes game files. No game assets are included. Use a trusted local installation.
 
 ## Build and test
 
@@ -23,7 +23,8 @@ belongs to the caller until freed, even across a map change. The callback
 in SpAdvance borrows its frame for the call only. Start with a zeroed
 SpHost. SpEnd releases all map blocks while retaining the generation
 counter, so old handles cannot resolve into the next map. The field tables
-describe logical save values. There is no save file yet.
+describe logical save values. See [Campaign checkpoints and menus](save.md)
+for the private profile, archive menu reader and replay tests.
 
 To check map lifetime with local data, run
 

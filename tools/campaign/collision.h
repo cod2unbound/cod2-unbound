@@ -1,6 +1,8 @@
 #ifndef CAMPAIGN_COLLISION_H
 #define CAMPAIGN_COLLISION_H
-#include "world.h"
+#include "live.h"
+SpRayHit SpLine(SpWorld *,const float *,const float *,SpId);
+int SpContactProjectile(const SpBody *, const SpPose *, const float *);
 int SpContactBrush(const SpBody *, const SpPose *, const float *);
 SpId SpTrace(SpWorld *, trace_t *, const float *, const float *, const float *, const float *, int);
 #endif

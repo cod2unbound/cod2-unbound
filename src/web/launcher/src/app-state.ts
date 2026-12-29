@@ -19,7 +19,7 @@ import { browserName, displaySize, systemName } from "@/lib/report.ts"
 import { loadPart } from "@/lib/load-part.ts"
 import { crashService, usageService } from "@/lib/services.ts"
 import { LauncherSettings } from "@/lib/settings.ts"
-import { browserCheck, firstVisit, phone, Setup, type Question } from "@/lib/setup.ts"
+import { browserCheck, firstVisit, phone, touchEnabled, Setup, type Question } from "@/lib/setup.ts"
 import { UsageData } from "@/lib/usage-data.ts"
 import { usageFacts, type JoinSource } from "@/lib/usage-events.ts"
 import { recordEnd, recordStart, watchUsage } from "@/lib/usage-watch.ts"
@@ -275,7 +275,8 @@ export function createLauncher() {
       look()
     },
     unsupported: browserCheck(),
-    phone: phone(),
+    phone: phone() && !touchEnabled(),
+    touch: touchEnabled(),
     checkUpdate,
     /** The page behind the starting card: only what Home draws, with nothing asked of the network. */
     showBehindStart() {
@@ -323,7 +324,7 @@ export function createLauncher() {
         let crashed = false
         try { crashed = sessionStorage.getItem(`${GameLaunch.scope}stopped`) !== null } catch { /* No storage, no notice. */ }
         const question = owed()
-        if (question && !crashed && !setup.state.open && !page.state.settingsOpen && page.state.sheet === null && !crashes.state.status) page.set({ sheet: question })
+        if (question && !location.hash.startsWith("#library/watch=") && !crashed && !setup.state.open && !page.state.settingsOpen && page.state.sheet === null && !crashes.state.status) page.set({ sheet: question })
       }, 1500)
       follow()
       trim()

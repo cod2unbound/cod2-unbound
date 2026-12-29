@@ -14,6 +14,7 @@ typedef struct {
 } SpSoldier;
 typedef struct {
     Nav *nav;
+    int scripted;
     SpSoldier *soldiers;
     unsigned count, capacity, seed;
     FILE *log;

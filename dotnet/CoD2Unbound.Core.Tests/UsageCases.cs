@@ -669,6 +669,15 @@ internal static partial class Program
             Equal(2L, UsageHardware.DedicatedGraphicsMemoryGb(2 * gib + 1));
             Equal(1L << 34, UsageHardware.DedicatedGraphicsMemoryGb(ulong.MaxValue));
         });
+        Check("Display shows each edition’s Windows preference only with two hardware chips", () =>
+        {
+            string? Choices(params string[] names) => WindowsGraphicsFacts.ChipChoices(names, "Lake", "Ridge",
+                [("Original 1.3", "Other=1;GpuPreference=1;"), ("CoD2x", "GpuPreference=2;")]);
+            Equal<string?>(null, Choices("Lake", "lake", "Microsoft Basic Render Driver", "Microsoft Basic Display Adapter"));
+            Equal("Original 1.3 · Power saving · Lake\nCoD2x · High performance · Ridge", Choices("Lake", "Ridge"));
+            Equal("CoD2x · Let Windows decide", WindowsGraphicsFacts.ChipChoices(["Lake", "Ridge"], null, null, [("CoD2x", null)]));
+            Equal("CoD2x · Check in Windows", WindowsGraphicsFacts.ChipChoices(["Lake", "Ridge"], null, null, [("CoD2x", "GpuPreference=9;")]));
+        });
         Check("Windows usage hardware takes the first DXGI hardware adapter in performance order", () =>
         {
             var software = new WindowsGraphicsFacts.Adapter("Microsoft Basic Display Adapter", 0, null, false);

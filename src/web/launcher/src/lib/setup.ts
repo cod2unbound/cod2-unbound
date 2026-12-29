@@ -142,7 +142,8 @@ const gameSize = 3.7e9;
 export function browserCheck(env: SetupEnvironment = pageEnv) {
   let webgl = false;
   try { webgl = !!env.document.createElement('canvas').getContext('webgl2'); } catch { /* Reported below. */ }
-  const pointer = typeof env.document.body?.requestPointerLock === 'function' ||
+  const touch = touchEnabled(env);
+  const pointer = touch || typeof env.document.body?.requestPointerLock === 'function' ||
     typeof env.Element?.prototype?.requestPointerLock === 'function';
   const storage = !!env.navigator.storage?.getDirectory || env.document.body.dataset.storage === 'direct';
   // Loadouts, settings and names are written with it. Its own row says so where only that is missing.
@@ -151,6 +152,7 @@ export function browserCheck(env: SetupEnvironment = pageEnv) {
   return [
     {t: '3D graphics', d: webgl ? 'WebGL 2, which the game draws with.' :
       'The game draws with WebGL 2. It is turned off or missing in this browser.', ok: webgl, state: webgl ? 'Found' : 'Missing'},
+    touch ? {t: 'Touch controls', d: 'Drag to move and look around.', ok: true, state: 'On'} :
     {t: 'Keyboard and mouse', d: 'A mouse the page can capture, so looking around works as in the game.',
       ok: pointer, state: pointer ? 'Found' : 'Missing'},
     {t: 'Saving your settings', d: saves ? 'Files this page can write, for your loadouts and your name.' :
@@ -187,6 +189,11 @@ export const roomNeeded = (allowed: number | null) => allowed !== null && allowe
 export function phone(env: SetupEnvironment = pageEnv) {
   const query = (q: string) => env.matchMedia?.(q).matches;
   return !!query('(pointer: coarse)') && !query('(any-pointer: fine)') && !query('(hover: hover)');
+}
+
+export function touchEnabled(env: SetupEnvironment = pageEnv) {
+  try { return phone(env) && env.sessionStorage.getItem(env.GameLaunch.scope + 'touch') === '1'; }
+  catch { return false; }
 }
 
 export class Setup {
@@ -332,6 +339,7 @@ export class Setup {
     if (this.state.steps[next] === 'ready') return this.summary();
     this.show(next);
     if (this.at === 'yours') this.lookForProfiles();
+    return undefined;
   }
   async next() {
     if (this.state.busy) return;
@@ -367,6 +375,7 @@ export class Setup {
     this.set({problem: 'This browser couldn’t save your answer, so nothing is sent. Choose Don’t Send to go on, or allow site storage and try again.'});
     // A no needs nothing to be saved: without an answer nothing is sent either.
     if (!yes) this.forward();
+    return undefined;
   }
 
   dataReady(message: string, files: ReadyFiles) {

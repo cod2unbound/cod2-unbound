@@ -42,6 +42,49 @@ class ScriptTests(unittest.TestCase):
         self.assertIn('method act', row['requests'])
         self.assertIn('animation-tree', row['requests'])
 
+    def test_animation_timing_and_attachment(self):
+        script = b"""
+        #using_animtree("fixture");
+        main() {
+            e = spawn("script_model", (10,0,0));
+            e setmodel("xmodel/test");
+            p = e gettagorigin("tag_seat");
+            if (p != (12,3,4)) bad_tag();
+            if (getanimlength(%wave) != .25) bad_length();
+            e animscripted("done", p, (0,0,0), %wave);
+            e setanim(%scripted_look_straight, 1, 0);
+            e setflaggedanimknobrestart("face_done_test", %talk, 1, 0, 1);
+            e waittillmatch("face_done_test", "end");
+            if (gettime() != 100) bad_face_time();
+            e clearanim(%scripted_look_straight, 0);
+            e waittillmatch("done", "end");
+            if (e.origin != (13,5,7)) root_motion_missing();
+            e delete();
+            if (isdefined(e) || isalive(e)) stale_reference();
+            reached();
+        }"""
+        payload = (b'clip talk 2 20 0 0 0 0 0 0 0 0 0\n'
+                   b'clip wave 5 20 0 0 0 0 0 1 2 3 0\n'
+                   b'tag xmodel/test tag_seat 1 0 0 0 1 0 0 0 1 2 3 4\n'
+                   + sweep.script_input({'maps/demo.gsc': script}))
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', payload)
+        self.assertEqual(row['result'], 'stopped function reached')
+        self.assertEqual(row['tick'], 5)
+
+    def test_unavailable_fork_does_not_return_to_its_caller(self):
+        row = self.probe(b"""
+        main() {
+            thread worker();
+            wait .05;
+            if (isdefined(level.leaked)) bad_result();
+            finished();
+        }
+        worker() { helper(); level.leaked = true; }
+        helper() { unknown_service(); }
+        """)
+        self.assertEqual(row['blocked'], ['0 function unknown_service'])
+        self.assertEqual(row['result'], 'stopped function finished')
+
     def test_missing_source_is_a_failure(self):
         row = self.probe(b'main() { maps\\absent::other(); }')
         self.assertNotEqual(row['exit'], 0)
@@ -181,9 +224,12 @@ class ScriptTests(unittest.TestCase):
                 b'classname\0script_brushmodel\0targetname\0lift\0model\0*2\0\0'
                 b'classname\0trigger_once\0targetname\0sensor\0model\0*1\0origin\00020 0 0\0\0')
         setup = f'entities {len(blob)}\n'.encode() + blob
+        setup += b'weapon dummy 2 4 4 4\ngun dummy xmodel/prop_test\n'
         payload = sweep.script_input({'maps/demo.gsc': b"""
             main() {
                 e = getent("lift", "targetname");
+                e enableaimassist();
+                e setcandamage(true);
                 e moveto((40,0,0), .15);
                 button = getent("button", "targetname");
                 button waittill("trigger", who);
@@ -194,7 +240,26 @@ class ScriptTests(unittest.TestCase):
                 e notsolid();
                 button waittill("trigger");
                 if (gettime() != 200) held();
-                wait .1;
+                e waittill("damage", amount, attacker, dir, point, kind);
+                if (amount != 5 || attacker != level.player || kind != "MOD_MELEE") wrong_attacker();
+                g = getent("grenade", "classname");
+                if (!isdefined(g) || g.model != "xmodel/prop_test" || g.origin != (20,0,0)) wrong_projectile();
+                if (!g istouching(getent("sensor", "targetname"))) wrong_contact();
+                e disableaimassist();
+                e setcandamage(false);
+                if (gettime() != 250) late_damage();
+                refill = spawn("weapon_dummy", (50,0,0));
+                if (refill.model != "xmodel/prop_test") wrong_refill();
+                hit = bullettrace((0,0,80),(0,0,0),false,level.player);
+                if (hit["position"] != (0,0,60) || hit["normal"] != (0,0,1) || hit["entity"] != e) wrong_trace();
+                e rotatevelocity((0,100,0), .05);
+                level.player openmenu("invert_axis1");
+                setblur(5, .1);
+                level.player waittill("menuresponse", menu, reply);
+                if (menu != "invert_axis1" || reply != "try_invert") bad_response();
+                if (isdefined(g) || isdefined(getent("grenade","classname"))) stale_grenade();
+                if (isdefined(refill)) stale_pickup();
+                if (e.angles != (0,5,0)) wrong_rotation();
                 if (gettime() != 300) early();
                 reached();
             }"""})
@@ -206,16 +271,23 @@ class ScriptTests(unittest.TestCase):
         payload = sweep.script_input({'maps/demo.gsc': b"""
             main() {
                 p = level.player;
+                if (p ismeleeing() || p isfiring() || p isthrowinggrenade()) busy();
                 p giveweapon("Rifle");
                 p giveweapon("sidearm");
                 p giveweapon("throwable");
                 if (!p hasweapon("rifle") || !p switchtoweapon("sidearm")) missing();
                 if (p getweaponslotweapon("primaryb") != "sidearm") slot();
+                if (p playerads() != 0) ads();
                 if (p getweaponslotammo("primary") != 20) reserve();
                 p setweaponslotclipammo("primary", 900);
                 if (p getweaponclipammo("rifle") != 5) capacity();
                 p setweaponclipammo("throwable", -1);
                 if (p getweaponclipammo("throwable") != 0) negative();
+                if (p getfractionmaxammo("throwable") != 0) empty();
+                p givemaxammo("throwable");
+                if (p getfractionmaxammo("throwable") != 1) refill();
+                p givemaxammo("rifle");
+                if (p getweaponslotammo("primary") != 30) maxammo();
                 p takeweapon("rifle");
                 if (p switchtoweapon("rifle")) stale();
                 p takeallweapons();
@@ -238,6 +310,8 @@ class ScriptTests(unittest.TestCase):
                 if (e.alpha != .5 || e.x != 320) bad_midpoint();
                 wait .1;
                 if (e.alpha != 1) bad_finish();
+                e.label = &"FIXTURE_LABEL";
+                if (e.label != "FIXTURE_LABEL") bad_label();
                 e settext(&"FIXTURE_TEXT");
                 e destroy();
                 objective_add(1,"active",&"FIXTURE_GOAL",(10,20,30));

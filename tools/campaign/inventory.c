@@ -10,8 +10,8 @@ const SpField spInventoryFields[] = {
     SP_FIELD(SpInventory, selected, "weapon-id"), SP_FIELD(SpInventory, offhand, "weapon-id"),
     SP_FIELD(SpInventory, current, "weapon-id"), SP_FIELD(SpInventory, frozen, "bool"),
     SP_FIELD(SpInventory, disabled, "bool"), SP_FIELD(SpInventory, buttons, "i32"),
-    SP_FIELD(SpInventory, use, "bool"), SP_FIELD(SpInventory, aiming, "bool"),
-    SP_FIELD(SpInventory, reloading, "bool"), {0}
+    SP_FIELD(SpInventory, use, "bool"), SP_FIELD(SpInventory, ads, "f32"), SP_FIELD(SpInventory, aiming, "bool"),
+    SP_FIELD(SpInventory, reloading, "bool"), SP_FIELD(SpInventory, weaponState, "i32"), {0}
 };
 
 int SpWeaponIndex(const SpInventory *inv, const char *name)

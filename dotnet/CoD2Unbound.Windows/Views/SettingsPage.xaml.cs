@@ -104,6 +104,8 @@ public sealed partial class SettingsPage : Page
         if (detached)
             return;
         Fields.Children.Clear();
+        graphicsChip = null;
+        graphicsChoices = null;
         fillServerDownloads = null;
         updateCard = null;
         updateReason = null;
@@ -271,8 +273,14 @@ public sealed partial class SettingsPage : Page
             Buttons(SettingStatus(hasKey ? CdKey.LooksRight : "Missing", hasKey), changeKey), SystemIcon("SystemPermissions", 14));
         Fields.Children.Add(filesBanner);
         Group("Your files");
+        Row("Check this PC", "Check graphics, free space and the game files.", Action("Check this PC", () =>
+        {
+            var check = session.CheckThisPC(data.Path);
+            ShowFeedback(check.Detail, check.Problem is null ? InfoBarSeverity.Success : InfoBarSeverity.Error);
+            return Task.CompletedTask;
+        }));
         Row("Loadouts, demos and screenshots", session.HomePath,
-            Action("Show in File Explorer", () => OpenAsync(session.HomePath)), Fluent("Document", 14));
+            Action("Show Data Folder", () => OpenAsync(session.HomePath)), Fluent("Document", 14));
         ServerDownloadsRow();
         var versions = new StackPanel { Spacing = 4 };
         AddEdition(GameEdition.Cod2x, "CoD2x 1.4.6.8");

@@ -1,0 +1,528 @@
+/* Campaign inventory is indexed by stable catalogue name. Engine weapon
+   indices are allocated lazily and never persisted. */
+#include "probe.h"
+#include "arms.h"
+#include "collision.h"
+#include "rig.h"
+#include "PC/cgame_mp/cg_local.h"
+
+extern void BG_ClearWeaponDef(void);
+extern WeaponDef *BG_LoadWeaponDefInternal(const char *, const char *), *BG_GetWeaponDef(int);
+extern int BG_SetupWeaponDef(WeaponDef *, void (*)(int)), BG_GetViewmodelWeaponIndex(const playerState_t *);
+extern weaponInfo_t cg_weaponsArray[];
+extern void CG_WeaponRunXModelAnims(playerState_t *, weaponInfo_t *);
+extern void AngleVectors(const float *, float *, float *, float *);
+extern void CG_ImpactMark(MaterialHandle, const float *, const float *, float, const float *, float);
+extern MaterialHandle CL_RegisterMaterial(const char *, int);
+extern snd_alias_t *Com_PickSoundAlias(const char *);
+extern int SND_PlaySoundAlias(const snd_alias_t *, int, const float *, int, snd_alias_system_t);
+extern int XAnimGetLengthMsec(const XAnim *, unsigned);
+extern GfxEntity *R_AddRefEntityToScene(const GfxEntity *, GfxModel, const centity_t *);
+extern struct XModel *CL_RegisterModel(const char *);
+extern void AnglesToAxis(const float *, vec3_t *);
+
+typedef SpProjectile Projectile;
+const SpField spProjectileFields[] = {
+    SP_FIELD(Projectile, id, "slot+generation"),
+    SP_FIELD(Projectile, index, "weapon-id"), SP_FIELD(Projectile, until, "u32"),
+    SP_FIELD(Projectile, origin, "vec3"), SP_FIELD(Projectile, velocity, "vec3"), {0}
+};
+static struct {
+    SpMission *mission;
+    SpInventory *inv;
+    int engine[SP_WEAPONS], catalogue[SP_WEAPONS];
+    SpRig guns[SP_WEAPONS];
+    struct XModel *models[SP_WEAPONS];
+    Projectile grenades[SP_PROJECTILES], burstsThisTick[SP_PROJECTILES];
+    unsigned pending, effects;
+    FxImpactTable *impacts;
+    MaterialHandle hole;
+    playerState_t frame;
+    unsigned shots, marks, throws, bursts, aimed, reloaded;
+} arms;
+
+static int Load(int index)
+{
+    if (!index || arms.engine[index])
+        return 1;
+    SpWeapon *item = arms.inv->items + index;
+    WeaponDef *def = BG_LoadWeaponDefInternal("sp", item->name);
+    if (!def || *def->szAltWeaponName || def->iClipSize != item->capacity) {
+        fprintf(stderr, "Campaign weapon unavailable: %s\n", item->name);
+        return 0;
+    }
+    int id = BG_SetupWeaponDef(def, NULL);
+    if (id <= 0 || id >= SP_WEAPONS)
+        return 0;
+    arms.engine[index] = id;
+    arms.catalogue[id] = index;
+    if (*def->szWorldModel)
+        arms.models[index] = CL_RegisterModel(def->szWorldModel);
+    fprintf(stderr, "Weapon %s index %d clip %d\n", item->name, id, def->iClipSize);
+    if (!*def->szGunXModel || !*def->szXAnims[1])
+        return 1;
+    char hands[128], gun[128];
+    snprintf(hands, sizeof(hands), "xmodel/%s", def->szHandXModel);
+    snprintf(gun, sizeof(gun), "xmodel/%s", def->szGunXModel);
+    const char *models[] = {arms.mission->hands && item->kind == SP_PRIMARY ? arms.mission->hands : hands, gun};
+    const char *tags[] = {NULL, "tag_weapon"};
+    const char *clips[22];
+    for (int i = 0; i < 22; ++i)
+        clips[i] = def->szXAnims[i+1];
+    SpRig *rig = &arms.guns[id];
+    if (!SpRigCreate(rig, 1024+id, models, tags, 2, clips, 22))
+        return 0;
+    weaponInfo_t *info = &cg_weaponsArray[id];
+    info->viewModelDObj = rig->object;
+    info->tree = rig->tree;
+    info->iPrevAnim = -1;
+    int durations[23] = {[4]=def->iHoldFireTime, [7]=def->iMeleeTime, [8]=def->iReloadTime,
+        [9]=def->iReloadEmptyTime, [10]=def->iReloadStartTime, [11]=def->iReloadEndTime,
+        [12]=def->iRaiseTime, [13]=def->iDropTime, [16]=def->quickRaiseTime, [17]=def->quickDropTime};
+    for (unsigned i = 0; i < 23; i++)
+        info->viewModelAnimRates[i] = durations[i] ? (float)XAnimGetLengthMsec(rig->anims, i)/durations[i] : 1;
+    return 1;
+}
+
+static int PickupIndex(SpWorld *world, unsigned slot)
+{
+    const char *name = SpRead(&world->records[slot], "classname");
+    return name && !strncmp(name, "weapon_", 7) ? SpWeaponIndex(arms.inv, name+7) : 0;
+}
+
+int SpArmsInit(SpMission *mission)
+{
+    arms.mission = mission;
+    mission->projectiles = arms.grenades;
+    mission->projectileContact = SpContactProjectile;
+    arms.inv = &mission->inventory;
+    BG_ClearWeaponDef();
+    arms.hole = CL_RegisterMaterial("decal_bullethole1", 7);
+    SpWorld *world = mission->world;
+    for (int i = 1; i <= arms.inv->count; ++i)
+        if (arms.inv->items[i].owned && !Load(i))
+            return 0;
+    for (unsigned i = 1; i < world->host->count; ++i) {
+        int index = PickupIndex(world, i);
+        if (!index || !world->host->entities[i].pose.id.generation)
+            continue;
+        const char *model = SpRead(&world->records[i], "model");
+        if (model && !arms.models[index])
+            arms.models[index] = CL_RegisterModel(model);
+        world->host->entities[i].visible = 1;
+    }
+    return 1;
+}
+
+void SpChooseWeapon(int slot)
+{
+    SpInventory *inv = arms.inv;
+    if (slot < 0)
+        slot = inv->selected == inv->slots[0];
+    if (!inv->frozen && !inv->disabled && inv->slots[slot])
+        inv->selected = inv->slots[slot];
+}
+
+static int Pickup(SpPlayer *p)
+{
+    SpHost *h = p->scene->host;
+    float nearest = 80;
+    int best = 0, index = 0;
+    for (unsigned i = 1; i < h->count; i++) {
+        SpEntity *e = &h->entities[i];
+        if (!e->visible)
+            continue;
+        int n = PickupIndex(p->scene, i);
+        if (!n) continue;
+        SpWeapon *item = arms.inv->items+n;
+        if (item->owned && ((item->kind != SP_FRAG && item->kind != SP_SMOKE) ||
+                            item->clip >= item->capacity || !item->initial))
+            continue;
+        const float *o = e->pose.origin, *eye = h->state.eye;
+        float d = hypotf(hypotf(o[0]-eye[0], o[1]-eye[1]), o[2]-eye[2]);
+        if (d >= nearest)
+            continue;
+        vec3_t point = {0};
+        trace_t hit;
+        SpTrace(p->scene, &hit, eye, o, point, point, 0x2806831);
+        if (hit.fraction < .95f)
+            continue;
+        nearest = d;
+        best = i;
+        index = n;
+    }
+    if (!index)
+        return 1;
+    if (!Load(index))
+        return 0;
+    SpInventory *inv = arms.inv;
+    if (inv->items[index].kind == SP_PRIMARY && inv->slots[0] && inv->slots[1])
+        SpTake(inv, inv->selected);
+    SpWeapon *item = inv->items+index;
+    if (item->owned) {
+        item->clip += item->initial;
+        if (item->clip > item->capacity) item->clip = item->capacity;
+    } else if (!SpGive(inv, index)) {
+        return 0;
+    }
+    if (inv->items[index].kind == SP_PRIMARY)
+        inv->selected = index;
+    h->entities[best].visible = 0;
+    fprintf(stderr, "Pickup %s tick %u\n", inv->items[index].name, h->state.tick);
+    SpId pickup = h->entities[best].pose.id;
+    if (!SpEmit(h, pickup, "trigger")) return 0;
+    if ((item->kind == SP_FRAG || item->kind == SP_SMOKE) && !SpEmit(h,pickup,"item_taken"))
+        return 0;
+    return SpEmit(h, h->entities[0].pose.id, "weapon_taken");
+}
+
+int SpArmsInput(SpPlayer *p)
+{
+    SpInventory *inv = arms.inv;
+    playerState_t *ps = &p->ps;
+    inv->buttons = p->input.buttons;
+    inv->use = p->input.use;
+    if (inv->frozen) {
+        p->input.forward = p->input.right = p->input.buttons = p->input.use = 0;
+        p->input.yaw = ps->viewangles[1];
+        p->input.pitch = ps->viewangles[0];
+    }
+    if (inv->disabled)
+        p->input.buttons &= 0x700;
+    if (p->input.use && !p->scene->using && !inv->disabled && !Pickup(p))
+        return 0;
+    memset(ps->weapons, 0, sizeof(ps->weapons));
+    for (int i = 1; i <= inv->count; ++i) {
+        SpWeapon *w = &inv->items[i];
+        if (!w->owned)
+            continue;
+        if (!Load(i))
+            return 0;
+        int id = arms.engine[i];
+        WeaponDef *def = BG_GetWeaponDef(id);
+        ps->weapons[id >> 5] |= 1u << (id & 31);
+        ps->ammo[def->iAmmoIndex] = w->reserve;
+        ps->ammoclip[def->iClipIndex] = w->clip;
+    }
+    ps->weaponslots[1] = arms.engine[inv->slots[0]];
+    ps->weaponslots[2] = arms.engine[inv->slots[1]];
+    p->input.weapon = inv->disabled ? 0 : arms.engine[inv->selected];
+    p->input.offhand = arms.engine[inv->offhand];
+    return 1;
+}
+
+static void Sound(const char *name, const float *origin)
+{
+    if (!name || !*name)
+        return;
+    const snd_alias_t *alias = Com_PickSoundAlias(name);
+    int id = alias ? SND_PlaySoundAlias(alias, 0, origin, 0, SASYS_CGAME) : 0;
+    fprintf(stderr, "Weapon sound %s playback %d\n", name, id);
+}
+
+/* Script models are not part of the BSP. Clip the shot in local model
+   space and keep the nearest surface. Damage triggers are transparent
+   and only receive the part of the shot before that surface. */
+static void Strike(SpWorld *w, SpId target, int damage, int melee,
+                   const float *from, const float *to, float fraction)
+{
+    SpHost *h = w->host;
+    unsigned first = h->pending;
+    if (!SpHurtBy(w,target,damage,h->entities[0].pose.id)) return;
+    SpCommand *event = h->queue+first;
+    event->melee = melee;
+    float length = 0;
+    for (int j = 0; j < 3; ++j) {
+        float d = to[j]-from[j];
+        event->point[j] = from[j]+d*fraction;
+        event->direction[j] = d;
+        length += d*d;
+    }
+    if (length > 0) {
+        length = sqrtf(length);
+        for (int j = 0; j < 3; ++j) event->direction[j] /= length;
+    }
+}
+
+static SpId Targets(SpWorld *w, SpId surface, trace_t *hit, const float *from,
+                    const float *to, int damage, int melee)
+{
+    extern void CM_TraceStaticModel(cStaticModel_t *, trace_t *, const float *, const float *, int);
+    extern clipMap_t cm;
+    extern int CM_TransformedBoxTrace(trace_t *, const float *, const float *, const float *,
+                                      const float *, clipHandle_t, int, const float *, const float *);
+    for (unsigned i = 1; i < w->host->count; ++i) {
+        SpBody *b = w->bodies+i;
+        SpEntity *e = w->host->entities+i;
+        if (b->damageable <= 0 || !e->visible || b->dead || b->brush || !SpResolve(w->host,b->id))
+            continue;
+        const char *name = SpRead(w->records+i,"model");
+        if (!name || strncasecmp(name,"xmodel/",7)) continue;
+        cStaticModel_t model = {.xmodel = CL_RegisterModel(name)};
+        if (!model.xmodel) continue;
+        vec3_t axis[3];
+        AnglesToAxis(e->pose.angles,axis);
+        memcpy(model.origin,e->pose.origin,sizeof(vec3_t));
+        for (int j = 0; j < 3; ++j)
+            for (int k = 0; k < 3; ++k)
+                model.invAxis[j][k] = axis[k][j];
+        float fraction = hit->fraction;
+        CM_TraceStaticModel(&model,hit,from,to,0x2806831);
+        if (hit->fraction < fraction) surface = b->id;
+    }
+    const vec3_t point = {0};
+    for (unsigned i = 1; i < w->host->count; ++i) {
+        SpBody *b = w->bodies+i;
+        if (b->trigger != SP_DAMAGE || !b->brush || b->brush >= (unsigned)cm.numSubModels ||
+            b->dead || !SpResolve(w->host,b->id)) continue;
+        SpPose *p = &w->host->entities[i].pose;
+        trace_t contact = {.fraction = hit->fraction};
+        CM_TransformedBoxTrace(&contact,from,to,point,point,b->brush,-1,p->origin,p->angles);
+        if (contact.startsolid || contact.fraction < hit->fraction)
+            Strike(w,b->id,damage,melee,from,to,contact.fraction);
+    }
+    return surface;
+}
+
+static void Fire(SpWorld *world, WeaponDef *def)
+{
+    const SpClock *s = &world->host->state;
+    vec3_t forward, end, point = {0}, spot;
+    AngleVectors(s->viewAngles, forward, NULL, NULL);
+    for (int i = 0; i < 3; i++)
+        end[i] = s->eye[i] + forward[i]*8192;
+    trace_t hit;
+    SpId surface = SpTrace(world, &hit, s->eye, end, point, point, 0x2806831);
+    if (!hit.startsolid)
+        surface = Targets(world,surface,&hit,s->eye,end,def->damage,0);
+    Sound(*def->szFireSoundPlayer ? def->szFireSoundPlayer : def->szFireSound, s->eye);
+    ++arms.shots;
+    fprintf(stderr, "Shot tick %u fraction %.4f\n", s->tick, hit.fraction);
+    if (hit.fraction >= 1 || hit.startsolid)
+        return;
+    for (int i = 0; i < 3; i++)
+        spot[i] = s->eye[i] + (end[i]-s->eye[i])*hit.fraction;
+    if (surface.generation)
+        Strike(world,surface,def->damage,0,s->eye,end,hit.fraction);
+    else if (arms.hole) {
+        const float color[4] = {1,1,1,1};
+        MarkPoly *last = cg->activeMarkPolys.nextMark;
+        CG_ImpactMark(arms.hole, spot, hit.normal, 0, color, 2);
+        if (last != cg->activeMarkPolys.nextMark) ++arms.marks;
+    }
+}
+
+static void Melee(SpWorld *world, WeaponDef *def)
+{
+    const SpClock *s = &world->host->state;
+    vec3_t forward,end,point = {0};
+    AngleVectors(s->viewAngles,forward,NULL,NULL);
+    for (int j = 0; j < 3; ++j) end[j] = s->eye[j]+forward[j]*64;
+    trace_t hit;
+    SpId surface = SpTrace(world,&hit,s->eye,end,point,point,0x2806831);
+    if (!hit.startsolid) {
+        surface = Targets(world,surface,&hit,s->eye,end,def->iMeleeDamage,1);
+        if (surface.generation)
+            Strike(world,surface,def->iMeleeDamage,1,s->eye,end,hit.fraction);
+    }
+    fprintf(stderr,"Melee tick %u target %u fraction %.4f\n",s->tick,surface.slot,hit.fraction);
+}
+
+static void Throw(SpPlayer *p, int id)
+{
+    WeaponDef *def = BG_GetWeaponDef(id);
+    SpClock *s = &p->scene->host->state;
+    for (unsigned n = 0; n < SP_PROJECTILES; ++n) {
+        Projectile *g = arms.grenades+n;
+        if (g->index || g->id.generation)
+            continue;
+        g->index = arms.catalogue[id];
+        int time = p->ps.grenadeTimeLeft > 0 ? p->ps.grenadeTimeLeft : def->iFuseTime;
+        g->until = s->tick + (time + SP_TICK_MS-1)/SP_TICK_MS;
+        memcpy(g->origin, s->eye, sizeof(g->origin));
+        AngleVectors(s->viewAngles, g->velocity, NULL, NULL);
+        for (int j = 0; j < 3; j++)
+            g->velocity[j] = g->velocity[j]*def->iProjectileSpeed + s->velocity[j];
+        g->velocity[2] += def->iProjectileSpeedUp;
+        Sound(def->szFireSound, s->eye);
+        ++arms.throws;
+        fprintf(stderr, "Throw %s tick %u fuse %d\n", def->szInternalName, s->tick, time);
+        return;
+    }
+}
+
+static void Grenades(SpPlayer *p)
+{
+    SpHost *h = p->scene->host;
+    for (int i = 0; i < SP_PROJECTILES; ++i) {
+        Projectile *g = arms.grenades+i;
+        if (!g->index)
+            continue;
+        WeaponDef *def = BG_GetWeaponDef(arms.engine[g->index]);
+        if (h->state.tick >= g->until) {
+            if (!def->iExplosionRadius && !*def->szProjExplosionEffect && !*def->szProjExplosionSound) {
+                g->index = 0;
+                continue;
+            }
+            ++arms.bursts;
+            fprintf(stderr, "Burst %s tick %u\n", def->szInternalName, h->state.tick);
+            arms.burstsThisTick[arms.pending++] = *g;
+            Sound(*def->szProjExplosionSound ? def->szProjExplosionSound : "grenade_explode_default", g->origin);
+            SpEmit(h, h->entities[0].pose.id, "grenade_exploded");
+            g->index = 0;
+            continue;
+        }
+        vec3_t to, mins = {-1,-1,-1}, maxs = {1,1,1};
+        float dt = SP_TICK_MS * .001f;
+        g->velocity[2] -= p->ps.gravity * dt;
+        for (int j = 0; j < 3; j++)
+            to[j] = g->origin[j] + dt*g->velocity[j];
+        trace_t tr = {0};
+        SpTrace(p->scene, &tr, g->origin, to, mins, maxs, 0x2806831);
+        float speed = 0;
+        for (int j = 0; j < 3; j++) {
+            g->origin[j] += tr.fraction*(to[j]-g->origin[j]);
+            if (tr.fraction < 1) speed += g->velocity[j]*tr.normal[j];
+        }
+        if (tr.fraction < 1) {
+            unsigned surface = (tr.surfaceFlags >> 20) & 31;
+            if (surface >= 23) surface = 0;
+            for (int j = 0; j < 3; j++) {
+                float normal = tr.normal[j]*speed;
+                g->velocity[j] = (g->velocity[j]-normal)*def->parallelBounce[surface]
+                               - normal*def->perpendicularBounce[surface];
+            }
+        }
+    }
+}
+
+int SpArmsEvents(SpPlayer *p, int first)
+{
+    SpHost *h = p->scene->host;
+    SpInventory *inv = arms.inv;
+    playerState_t *ps = &p->ps;
+    if (ps->offHandIndex) inv->offhand = arms.catalogue[ps->offHandIndex];
+    int previous = inv->current;
+    inv->current = arms.catalogue[ps->weapon];
+    if (previous != inv->current)
+        fprintf(stderr,"Equipped %s tick %u\n", inv->items[inv->current].name,h->state.tick);
+    inv->weaponState = ps->weaponstate;
+    inv->ads = ps->fWeaponPosFrac;
+    inv->aiming = inv->ads > .5f;
+    inv->reloading = ps->weaponstate >= 5 && ps->weaponstate <= 9;
+    if (inv->aiming) ++arms.aimed;
+    if (inv->reloading) ++arms.reloaded;
+    for (int i = 1; i <= inv->count; ++i) {
+        SpWeapon *item = inv->items+i;
+        if (!item->owned)
+            continue;
+        WeaponDef *def = BG_GetWeaponDef(arms.engine[i]);
+        item->clip = ps->ammoclip[def->iClipIndex];
+        item->reserve = ps->ammo[def->iAmmoIndex];
+    }
+    if (inv->current && h->state.tick % 10 == 0) {
+        const SpWeapon *w = inv->items+inv->current;
+        fprintf(stderr,"Ammo %u %s clip %d reserve %d\n",h->state.tick,w->name,w->clip,w->reserve);
+    }
+    Grenades(p);
+    for (int i = first; i < ps->eventSequence; i++) {
+        int event = ps->events[i & 3];
+        WeaponDef *def = BG_GetWeaponDef(ps->weapon);
+        const char *notify = NULL;
+        if (event == 0x9e || event == 0xa0) {
+            Fire(p->scene, def);
+            notify = "weapon_fired";
+        } else if (event == 0x96 || event == 0x97) {
+            Sound(*def->szReloadSoundPlayer ? def->szReloadSoundPlayer : def->szReloadSound, h->state.eye);
+            notify = "reload";
+        } else if (event == 0xa3) {
+            Sound(def->meleeSwipeSound,h->state.eye);
+        } else if (event == 0xa4) {
+            Melee(p->scene,def);
+            notify = "melee";
+        } else if (event == 0xa6) {
+            Throw(p, ps->eventParms[i & 3]);
+            notify = "grenade_fire";
+        }
+        if (notify && !SpEmit(h, h->entities[0].pose.id, notify))
+            return 0;
+    }
+    arms.frame = *ps;
+    return 1;
+}
+
+int SpArmsCheck(int fixture)
+{
+    fprintf(stderr,"Weapons checked: %u shots, %u marks, %u throws, %u bursts, %u aim ticks, %u reload ticks\n",
+            arms.shots,arms.marks,arms.throws,arms.bursts,arms.aimed,arms.reloaded);
+    if (fixture) return arms.throws >= 2 && arms.bursts >= 2 && arms.effects == arms.bursts;
+    return arms.shots && arms.marks && arms.aimed && arms.reloaded;
+}
+
+static void Effects(refdef_t *camera)
+{
+    if (!arms.pending && !arms.effects) return;
+    extern FxImpactTable *CG_RegisterImpactEffects(const char *);
+    extern EffectTemplate *FX_RegisterEffect(const char *);
+    extern void FX_PlayEffect(EffectTemplate *, const float *, const float *);
+    extern void FX_AdjustTime(int), CL_FX_AdjustCamera(refdef_t *);
+    extern void R_UpdateEffectsNonBolt(void), R_UpdateEffectsBolt(void);
+    FX_AdjustTime(camera->time);
+    CL_FX_AdjustCamera(camera);
+    for (unsigned i = 0; i < arms.pending; ++i) {
+        Projectile *g = arms.burstsThisTick+i;
+        WeaponDef *def = BG_GetWeaponDef(arms.engine[g->index]);
+        EffectTemplate *effect = NULL;
+        if (*def->szProjExplosionEffect)
+            effect = FX_RegisterEffect(def->szProjExplosionEffect);
+        else {
+            if (!arms.impacts) arms.impacts = CG_RegisterImpactEffects(getenv("COD2_CAMPAIGN_MAP"));
+            /* The grenade impact row has 23 surface columns. Air bursts
+               have no surface and use its default entry. */
+            if (arms.impacts && arms.impacts->table)
+                effect = ((EffectTemplate **)arms.impacts->table)[9*23];
+        }
+        if (effect) {
+            FX_PlayEffect(effect,g->origin,(vec3_t){0,0,1});
+            ++arms.effects;
+            fprintf(stderr,"Burst effect %s at %d ms\n",def->szInternalName,camera->time);
+        }
+    }
+    arms.pending = 0;
+    R_UpdateEffectsNonBolt();
+    R_UpdateEffectsBolt();
+}
+
+void SpArmsDraw(refdef_t *camera)
+{
+    playerState_t *ps = &arms.frame;
+    int id = BG_GetViewmodelWeaponIndex(ps);
+    cg->time = camera->time;
+    cg->clientFrame++;
+    cg->frametime = SP_TICK_MS;
+    cg->predictedPlayerState = *ps;
+    cg->refdef = *camera;
+    if (id && arms.guns[id].object) {
+        WeaponDef *def = BG_GetWeaponDef(id);
+        if (def->fAdsZoomFov > 0) {
+            camera->fov_x += ps->fWeaponPosFrac * (def->fAdsZoomFov-camera->fov_x);
+            camera->fov_y = atanf(tanf(camera->fov_x*(float)M_PI/360)*camera->height/camera->width)*360/(float)M_PI;
+        }
+        CG_WeaponRunXModelAnims(ps, &cg_weaponsArray[id]);
+        SpRigDraw(&arms.guns[id], camera->vieworg, ps->viewangles, 1, 0);
+    }
+    Effects(camera);
+    for (int i = 0; i < SP_PROJECTILES; ++i) {
+        Projectile *g = arms.grenades+i;
+        if (!g->index || !arms.models[g->index])
+            continue;
+        GfxEntity ent = {.reType = (refEntityType_t)1, .renderFxFlags = 0x80};
+        memset(ent.materialRGBA,255,sizeof(ent.materialRGBA));
+        memcpy(ent.origin, g->origin, sizeof(ent.origin));
+        memcpy(ent.lighting.origin, g->origin, sizeof(ent.origin));
+        AnglesToAxis((vec3_t){0,0,0}, ent.axis);
+        R_AddRefEntityToScene(&ent, (GfxModel){.model = arms.models[g->index]}, NULL);
+    }
+}
+
+#include "save_arms.inc"

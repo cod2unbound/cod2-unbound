@@ -705,6 +705,8 @@ private struct HostingRunning: View {
                 tile(server.engine == .cod2x ? "CoD2x" : "Original 1.3", suffix: "", server.rules.title)
                 tile(String(server.port), suffix: "", "UDP port", numeral: true)
             }
+            // Let the tallest value set the row height without taking space from the log.
+            .fixedSize(horizontal: false, vertical: true)
             if let line = HostingCustom.runningLine(server, hosting.content(server.id)) {
                 Label(line, systemImage: "square.on.square").font(.system(size: 13)).foregroundStyle(palette.secondary)
                     .padding(.horizontal, 6).fixedSize(horizontal: false, vertical: true)
@@ -909,7 +911,7 @@ private struct HostingRunning: View {
             .lineLimit(1).minimumScaleFactor(0.6)
             Text(caption).font(StudioTypography.help).foregroundStyle(palette.tertiary).lineLimit(1)
         }
-        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background(palette.panel, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(palette.panelStroke, lineWidth: 1))
         .accessibilityElement(children: .ignore).accessibilityLabel("\(value)\(suffix) \(caption)").accessibilityAddTraits(.isStaticText)

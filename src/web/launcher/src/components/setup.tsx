@@ -180,7 +180,7 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
               <Group inGlass>
                 <Row tight icon={<FolderIcon aria-hidden />} strong title="Your Call of Duty 2 files" detail={state.filesHere ? "Already in this browser. They aren’t copied again." : "From a folder on this computer. About 3.7 GB, kept in this browser."} />
                 <Row tight icon={<KeyRoundIcon aria-hidden />} strong title="Your CD key" detail="For multiplayer servers. Kept encrypted in this browser." />
-                <Row tight icon={<KeyboardIcon aria-hidden />} strong title="A keyboard and a mouse" detail="The game plays as it does on a PC. Phones and tablets can’t run it." />
+                <Row tight icon={<KeyboardIcon aria-hidden />} strong title={launcher.touch ? "Touch controls" : "A keyboard and a mouse"} detail={launcher.touch ? "Turn your device sideways. Drag to move and look around." : "The game plays as it does on a PC."} />
               </Group>
             </div>
             <span className="flex items-center gap-2 pbs-1.5 text-xs text-muted-foreground">

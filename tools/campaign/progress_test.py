@@ -1,0 +1,232 @@
+"""Campaign state machine tests use synthetic map names and a private profile."""
+from pathlib import Path
+import struct
+import sys
+import tempfile
+import unittest
+import zlib
+
+import progress
+import save_sweep
+import sweep
+
+BUILD = Path(sys.argv.pop(1)).resolve()
+IDENTITY = bytes(range(32))
+
+
+def synthetic():
+    script = []
+    maps = {'movie_victory', 'credits'}
+    for chapter in range(10):
+        script.append(f'createMission({chapter}, "intro{chapter}");')
+        maps.add(f'intro{chapter}')
+        if chapter:
+            prior = 0 if chapter == 3 else chapter-1
+            script.append(f'addPreReq({prior});')
+            if chapter == 4:
+                script.append('addPreReq(2);')
+        for level in range(3 if chapter < 7 else 2):
+            name = f'map{chapter}_{level}'
+            maps.add(name)
+            script.append(f'addLevel("{name}", false);')
+    return progress.order('\n'.join(script).encode(), maps)
+
+
+class ProgressTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(dir=BUILD)
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        self.stages = synthetic()
+        self.marker = self.home/'multiplayer'
+        self.marker.write_bytes(b'untouched')
+        self.file = self.home/'campaign-local/current.sp'
+
+    def call(self, *args, **kwargs):
+        return progress.profile(BUILD, self.home, self.stages, IDENTITY, *args, **kwargs)
+
+    def test_whole_campaign(self):
+        self.assertIn('profile - 1 0 0', self.call())
+        with self.assertRaises(ValueError):
+            self.call('continue')
+        for skill in range(4):
+            self.call('new', skill=skill)
+            for i, stage in enumerate(self.stages):
+                self.assertIn(f'profile {stage.name} {skill} 0 0', self.call('restart'))
+                self.call('complete', stage.name)
+                if i < 38:
+                    self.assertIn(f'profile {self.stages[i+1].name} {skill} 0 0', self.call('continue'))
+            self.assertIn(f'profile credits {skill} 1 0', self.call())
+            with self.assertRaises(ValueError):
+                self.call('continue')
+            self.file.unlink()
+        self.assertEqual(self.marker.read_bytes(), b'untouched')
+
+    def test_replaying_finished_chapters(self):
+        self.call('new', skill=3)
+        for stage in self.stages:
+            self.call('complete', stage.name)
+        self.call('new', skill=0)
+        for stage in self.stages:
+            self.assertIn(f'profile {stage.name} 0 0 0', self.call('continue'))
+            self.call('complete', stage.name)
+        self.assertIn('stage map0_0 1 4', self.call())
+        self.assertIn('profile credits 0 1 0', self.call())
+
+    def test_branches_and_difficulty(self):
+        self.call('new', skill=3)
+        for stage in self.stages[:4]:
+            self.call('complete', stage.name)
+        status = self.call()
+        self.assertIn('stage intro1 1 0', status)
+        self.assertIn('stage intro3 1 0', status)
+        self.assertIn('stage intro4 0 0', status)
+        self.call('select', 'intro3', 2)
+        for stage in self.stages[12:16]:
+            self.call('complete', stage.name)
+        self.assertIn('profile intro1 2 0 0', self.call())
+        self.call('select', 'map0_0', 0)
+        self.call('complete', 'map0_0')
+        self.assertIn('stage map0_0 1 4', self.call())
+        self.assertIn('stage map3_0 1 3', self.call())
+
+    def test_wrong_map_locked_and_invalid_skill(self):
+        self.call('new')
+        old = self.file.read_bytes()
+        for args in [('select', 'intro1'), ('select', 'map0_1'), ('select', 'credits'),
+                     ('select', 'missing'), ('complete', 'map0_0'), ('new', '-', 4)]:
+            with self.assertRaises(ValueError):
+                self.call(*args)
+            self.assertEqual(self.file.read_bytes(), old)
+        # Recomputed CRC cannot legitimize an impossible completion history.
+        b = bytearray(old[:-4])
+        b[104+12+6] = 4
+        self.file.write_bytes(b + struct.pack('<I', zlib.crc32(b)))
+        with self.assertRaisesRegex(ValueError, 'damaged'):
+            self.call('continue')
+
+    def test_script_success_after_restart(self):
+        self.call('select', 'map0_0', 2)
+        script = sweep.script_input({'maps/map0_0.gsc': b"""
+            main() {
+                wait .05;
+                savegame("before_end");
+                wait .10;
+                missionsuccess("map0_1", false);
+            }
+        """})
+        def run(route):
+            payload = progress.settings(self.stages, self.call('restart')) + script
+            return save_sweep.lines(save_sweep.worker(BUILD, self.home, 'map0_0', payload,
+                                                      'profile', route, identity=IDENTITY))
+        self.assertIn('saved 1 1', run('.'))
+        after = run('...')
+        self.assertIn('restored 1', after)
+        self.assertIn('outcome success map0_1', after)
+        with self.assertRaises(ValueError):
+            self.call('complete', 'map0_0', target='map0_2')
+        self.assertIn('stage map0_1 0 0', self.call())
+        target = after[-1].split()[-1]
+        self.assertIn('selected map0_1 2 0', self.call('complete', 'map0_0', target=target))
+        self.assertIn('stage map0_0 1 3', self.call())
+
+    def test_training_choice_during_a_checkpoint(self):
+        self.call('select', 'map0_0', 0)
+        script = sweep.script_input({'maps/map0_0.gsc': b"""
+            main() {
+                if (getdifficulty() != "easy") wrong_initial();
+                level.player openmenu("invert_axis1");
+                level.player waittill("menuresponse", menu, reply);
+                if (reply != "try_invert") bad_choice();
+                level.player openmenu("moscow_difficulty");
+                savegame("prompt");
+                level.player waittill("menuresponse", menu, reply);
+                if (reply != "choose_skill" || getdifficulty() != "fu") wrong_skill();
+                savegame("new_skill");
+                wait .1;
+                if (getcvarint("g_gameskill") != 3) wrong_dvar();
+                missionsuccess("map0_1", false);
+            }
+        """})
+        def run(route):
+            settings = progress.settings(self.stages, self.call('restart'))
+            choices = bytes([1, 2, 2, 1, 3, 4, 5, 6, 7, 8])
+            payload = settings[:-10] + choices + script
+            return save_sweep.worker(BUILD, self.home, 'map0_0', payload, 'profile', route, identity=IDENTITY)
+        self.assertIn(b'choice is not available', run('4').stderr)
+        before = save_sweep.lines(run('y'))
+        self.assertIn('prompt moscow_difficulty', before)
+        self.assertIn('saved 1 1', before)
+        self.assertIn('profile map0_0 0 0 1', self.call('continue'))
+        after = save_sweep.lines(run('4..'))
+        self.assertIn('restored 1', after)
+        self.assertIn('saved 2 1', after)
+        self.assertIn('profile map0_0 3 0 2', self.call('continue'))
+        final = save_sweep.lines(run('..'))
+        self.assertIn('restored 2', final)
+        self.assertIn('difficulty 3', final)
+        self.assertIn('outcome success map0_1', final)
+        self.assertEqual(save_sweep.frames(after)[1:], save_sweep.frames(final))
+        self.assertIn('selected map0_1 3 0', self.call('complete', 'map0_0'))
+        self.assertIn('stage map0_0 1 4', self.call())
+
+    def test_failure_retains_the_checkpoint(self):
+        self.call('new', skill=2)
+        script = sweep.script_input({'maps/intro0.gsc': b"""
+            main() {
+                if (getcvarint("mis_01") != 1 || getcvarint("mis_02") != 0) bad_unlock();
+                if (getcvarint("g_gameskill") != 2) bad_skill();
+                wait .05;
+                savegame("auto");
+                wait .10;
+                missionfailed();
+            }
+        """})
+        def run(route):
+            payload = progress.settings(self.stages, self.call('restart')) + script
+            return save_sweep.lines(save_sweep.worker(BUILD, self.home, 'intro0', payload,
+                                                      'profile', route, identity=IDENTITY))
+        before = run('....')
+        self.assertIn('saved 1 1', before)
+        self.assertIn('outcome failure -', before)
+        stored = self.file.read_bytes()
+        restored = run('..')
+        self.assertIn('restored 1', restored)
+        self.assertEqual(save_sweep.frames(before)[1:], save_sweep.frames(restored))
+        self.assertIn('outcome failure -', restored)
+        self.assertEqual(self.file.read_bytes(), stored)
+        self.assertIn('stage intro1 0 0', self.call())
+
+    def test_recover_verifies_before_replacing(self):
+        self.call('new', skill=2)
+        script = sweep.script_input({'maps/intro0.gsc': b'main() { wait 1; }'})
+        def run(mode, route, at, source=script):
+            status = self.call('recover' if mode == 'recover' else 'continue')
+            payload = progress.settings(self.stages, status) + source
+            return save_sweep.worker(BUILD, self.home, 'intro0', payload, mode, route,
+                                     at=at, identity=IDENTITY)
+        save_sweep.lines(run('profile', '..', 1))
+        good = self.file.read_bytes()
+        save_sweep.lines(run('profile', '..', 2))
+        backup = self.file.parent/'previous.sp'
+        self.assertEqual(backup.read_bytes(), good)
+        self.file.write_bytes(b'broken')
+        with self.assertRaisesRegex(ValueError, 'damaged'):
+            self.call('continue')
+        changed = sweep.script_input({'maps/intro0.gsc': b'main() { wait 2; }'})
+        self.assertNotEqual(run('recover', '', 0, changed).returncode, 0)
+        self.assertEqual(self.file.read_bytes(), b'broken')
+        self.assertEqual(backup.read_bytes(), good)
+        self.assertIn('restored 1', save_sweep.lines(run('recover', '', 0)))
+        self.assertEqual(self.file.read_bytes(), good)
+        self.assertEqual(backup.read_bytes(), good)
+        self.assertIn('profile intro0 2 0 1', self.call('continue'))
+
+    def test_archive_validation(self):
+        for text in [b'', b'createMission(0,"intro");', b'addLevel("unused");']:
+            with self.assertRaises(ValueError):
+                progress.order(text, set())
+
+
+if __name__ == '__main__':
+    unittest.main()

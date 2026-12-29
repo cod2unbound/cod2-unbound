@@ -80,6 +80,15 @@ differences can be legitimate. Review the paired PNG and console before
 calling a graphics fault.
 
 
+The kit asks for 640 × 480. If the driver selects a larger 4:3 mode,
+the Harbor wall sample scales with the capture. The demo comparison averages
+blocks of source pixels at the reference size and records both sizes. It
+keeps the original TGA. An incompatible aspect ratio or a smaller capture
+gets a skip with the reason. Compare the saved pictures by hand in that case.
+
+Run `tests\packaging\windows_kit_frames.ps1` from the checkout in Windows
+PowerShell to check the picture measurements without a game or desktop.
+
 ## Part B — Extras, when you have them
 
 Each group can be done another day. Record the screen resolution and scaling, keyboard layout and sound devices you use. Run the same command with `-Extras` at the end and choose a group by number. Take notes as you go, restore any Windows settings you change, and pack the extra results the same way.
@@ -126,6 +135,26 @@ Use your own Call of Duty 2 version 1.3 disc installation with its original prog
 - **Try other game locations.** Try Steam with CoD2 installed only in a second Steam library. On a lab PC without Steam, test the 32-bit and 64-bit disc install entries separately and together, then try with no valid game files. The 32-bit entry should win when both point to valid installs, and missing game files should get a clear message. Changing the lab entries needs an administrator. Game processes should open as an ordinary user.
 - **Try other Windows folders.** On a spare account with a protected disc install, put a distinctive test profile or loose configuration in its matching `VirtualStore` folder before running. On Toujane use /writeconfig kit-saves.cfg, F12, /record kit-saves and /stoprecord. Check the temporary folder shown in PowerShell before the kit closes. All three files should be there, and the old profile should stay hidden. Try a user folder with spaces and accented characters, game and test paths longer than 260 characters with spaces, accents and a `+`, with Windows’ usual long-path setting. Try OneDrive moving Documents and Desktop, or redirected LocalAppData if available. The game should use Windows’ LocalAppData location and leave the disc files, VirtualStore, Documents and Desktop as they were.
 - **Install for everyone.** Type `A` at the prompt only on a lab PC with administrator approval. **User Account Control** can ask **Do you want to allow this app from an unknown publisher to make changes to your device?** Approve for this Setup and its uninstall. Setup should use **Program Files**, add shared **Start** entries, and remove them when you confirm uninstall. Note the Windows Security, Defender and signing messages you see.
+
+## Two graphics chips
+
+In a normal Windows PowerShell window, use the assembled kit directory and
+set `$GamePath` to the folder containing the game's `main` folder. Disconnect
+from the internet and wait until the kit is idle. Both checks use temporary
+profiles, the kit's sample key and loopback. Keep the results private.
+
+* For the installed Test build, run
+  `.\Compare-Graphics.ps1 -Check Preference -GamePath $GamePath`.
+  Compare both editions in Display with Windows graphics settings, then
+  return to Display. The command records the preferences before and after
+  and starts both installed clients. Check each `engine-adapter.txt` against
+  the choice. Repeat after an in-place Test update to check persistence.
+* To compare the portable clients, run
+  `.\Compare-Graphics.ps1 -Check On12 -GamePath $GamePath`.
+  Compare each edition's default and requested pictures, adapter and
+  `stderr.txt` under `results\graphics-*`. A fallback message means the
+  requested path was unavailable. A loaded module or a returned interface
+  alone cannot prove which driver presented the frames.
 
 ## If something goes wrong
 
@@ -236,7 +265,8 @@ Windows appearance, notifications and default apps as they are.
 - `launcher-settings-launch-after-close` checks the same shortcut while focus
   is on the sidebar's Settings item after closing the separate Settings window.
   It also tests Ctrl+Enter and Ctrl+Shift+Enter at 0, 50, 100, 250 and 500 ms
-  after Settings disappears. Each trial saves the observed press time with
+  after the launcher regains focus. Each trial saves the time from Settings
+  disappearing to focus returning and the total time to the key press with
   the launcher's trace and checks the game command from the launcher process.
 - `match-cod2x-join-anyway` saves the competitive server reply and the readiness
   panel for a private loadout that needs one change, then checks that the player

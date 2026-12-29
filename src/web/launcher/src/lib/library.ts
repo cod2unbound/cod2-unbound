@@ -322,7 +322,7 @@ export class Library {
   }
 
   /** Copies recordings of the player's own into the Library, each under a name that the game can play. */
-  async add(files: readonly File[]): Promise<void> {
+  async add(files: readonly File[]): Promise<readonly string[]> {
     const added: string[] = []
     const problems: string[] = []
     for (const file of files) {
@@ -337,6 +337,7 @@ export class Library {
         ...(added.length > 0 ? [{ tone: "ok" as const, text: `Added ${listed(added)}. Your own files stay where they are.` }] : []),
       ],
     })
+    return added
   }
 
   async #addOne(file: File): Promise<{ readonly name: string } | { readonly name: null; readonly problem: string }> {

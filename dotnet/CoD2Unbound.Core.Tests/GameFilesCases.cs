@@ -10,9 +10,47 @@ internal static partial class Program
 {
     private static void GameFilesCases()
     {
+        Check("setup checks the destination separately from the game and remembers skips", () =>
+        {
+            var game = new GameFilesLook([], [], [new GameFile("main/localized_french_iw00.iwd", 1, default)]);
+            SetupCheck Look(bool system = true, bool graphics = true, bool write = true, long free = 1_048_576) =>
+                SetupCheck.Inspect(system, graphics, write, free, game);
+            Equal("French", Look().Language);
+            Equal(true, Look(system: false).Problem is not null && Look(graphics: false).Problem is not null);
+            Equal(true, Look(write: false).Problem is not null && Look(free: 1).Problem is not null);
+            Equal(true, SetupCheck.Inspect(true, true, true, long.MaxValue, null).Problem is not null);
+            Equal(true, SetupProgress.Completed(new SetupProgress("game", false).Encode()));
+            var saved = new SetupProgress("C:/chosen copy", true);
+            Equal(saved, SetupProgress.Read(saved.Encode()));
+            Equal(false, SetupProgress.Completed(new SetupProgress("bad\npath", true).Encode()));
+            Equal(true, SetupProgress.Completed([.. "prepared\n"u8]));
+            Equal(false, SetupProgress.Completed([.. "partial"u8]));
+            Equal(false, SetupProgress.Completed(null));
+        });
+        if (OperatingSystem.IsWindows())
+            Check("setup checks a deep writable destination without creating a test file", () =>
+            {
+                var root = Directory.CreateTempSubdirectory("cod2-destination-");
+                try
+                {
+                    string path = root.FullName;
+                    for (int i = 0; i < 4; i++)
+                        path = Path.Join(path, new string('d', 100));
+                    Directory.CreateDirectory(path);
+                    Equal(true, Windows.Platform.WindowsFiles.CanSave(path));
+                    Equal(true, Windows.Platform.WindowsFiles.CanSave(path, directory: true));
+                    Equal(true, Windows.Platform.WindowsFiles.CanSave(Path.Join(path, "missing")));
+                    Equal(false, Directory.EnumerateFileSystemEntries(path).Any());
+                    string file = Path.Join(path, "file");
+                    File.WriteAllText(file, "occupied");
+                    Equal(false, Windows.Platform.WindowsFiles.CanSave(Path.Join(file, "missing")));
+                }
+                finally { root.Delete(recursive: true); }
+            });
         using var document = Fixtures("game-files");
         var fixture = document.RootElement;
         byte[] whole = fixture.GetProperty("archives").EnumerateArray().First().Bytes("bytes");
+        DiscInstallCases(whole);
         foreach (var row in fixture.GetProperty("archives").EnumerateArray())
             Check($"game file check matches the Mac: {row.String("name")}", () =>
                 Equal((row.GetProperty("look").GetBoolean(), row.GetProperty("full").GetBoolean()), Verdict(row.Bytes("bytes"), whole)));

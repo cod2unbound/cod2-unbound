@@ -219,6 +219,8 @@ struct MediaEntry: Identifiable {
     @Published var dataLook: GameFilesLook?
     @Published var attemptedDataPath = ""
     @Published var setupError = ""
+    @Published var discs: DiscSelection?
+    @Published var setupCheck: SetupCheck?
     @Published var replacingKey = false
     @Published var setupReturnPage: LauncherPage?
     var confirmedDataPath = ""
@@ -521,7 +523,7 @@ struct MediaEntry: Identifiable {
         }
         mainDisplay = MainDisplay.current()
         LauncherMigrate()
-        let setupComplete = FileManager.default.fileExists(atPath: setupCompletionFile.path)
+        let setupComplete = SetupProgress.completed(setupCompletionFile)
         settings = defaultSettings
         // A completed setup without saved settings used the old Mac default.
         if setupComplete { settings.fullscreen = "borderless" }
@@ -550,8 +552,12 @@ struct MediaEntry: Identifiable {
         followEngine()
         studio.checkup.matchSummariesEnabled = settings.matchSummariesEnabled
         if let data = try? Data(contentsOf: home.appendingPathComponent("launcher-library.json")), let value = try? JSONDecoder().decode(LauncherLibrary.self, from: data) { library = value; servers = value.cache }
-        let remembered = (try? String(contentsOf: home.appendingPathComponent("data-path.txt"), encoding: .utf8))?
+        var remembered = (try? String(contentsOf: home.appendingPathComponent("data-path.txt"), encoding: .utf8))?
             .trimmingCharacters(in: .whitespacesAndNewlines)
+        if setupComplete, remembered?.isEmpty != false, let saved = SetupProgress.read(setupCompletionFile),
+           saved.gameFolder.hasPrefix("/"), GameSettings.safeValue(saved.gameFolder) {
+            remembered = saved.gameFolder
+        }
         let override = ProcessInfo.processInfo.environment["COD2_SETUP_GAME_DIR"]?.isEmpty == false
         let found = (override ? nil : GameDataFolder.rememberedCopy(remembered, setupComplete: setupComplete)) ?? LauncherFindData(nil)
         let unfinished = found == nil && (!setupComplete || remembered.map(LauncherSteamDownloadUnfinished) == true)
@@ -578,7 +584,7 @@ struct MediaEntry: Identifiable {
         shaderCount = approximate ? 0 : Self.shaderTotal
         readPlayerName()
         // ship-shell: a finished setup isn't asked again for a skipped CD key or approximate shaders.
-        onboard = dataPath.isEmpty || (!setupComplete && (!keyVerified || approximate))
+        onboard = dataPath.isEmpty || (!setupComplete && setupProgress.needsSetup)
         // The remembered game folder isn't there (an external drive not connected): Home says so, and Launch
         // offers Choose Folder… (LaunchProblem.dataMissing).
         if found == nil, !dataPath.isEmpty {
@@ -588,6 +594,9 @@ struct MediaEntry: Identifiable {
         }
         // Show the detected folder before asking for a key, so it can be reviewed or changed.
         step = 0
+        if !setupComplete, !override, let pending = SetupProgress.read(setupPendingFile), pending.through != nil {
+            resumeSetup(pending)
+        }
     }
     var releaseVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.6.3" }
     var version: String { Bundle.main.object(forInfoDictionaryKey: "CoD2BuildVersion") as? String ?? releaseVersion }
@@ -632,6 +641,7 @@ struct MediaEntry: Identifiable {
                     guard let data = currentGameData() ?? LauncherFindData(nil) else { throw LauncherError(message: "Game data is missing or incomplete.") }
                     if let problem = GameDataFolder.pathProblem(data) { throw LauncherError(message: problem) }
                     dataPath = data
+                    guard checkThisMac() else { throw LauncherError(message: setupCheck?.detail ?? "Check your game files.") }
                     if !KeyStore.hasValidKey(at: preferences) {
                         try KeyStore.save(ProcessInfo.processInfo.environment["COD2_SETUP_CD_KEY"] ?? "", at: preferences)
                     }

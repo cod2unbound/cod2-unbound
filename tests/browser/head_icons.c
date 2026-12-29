@@ -4,6 +4,7 @@
 #include <stdio.h>
 
 cg_t cgArray[1];
+int CG_DemoCameraAtIcon(const float origin[3]) { return 0; }
 scr_const_t scr_const;
 unsigned char cgsArray[sizeof(cgs_t)] __attribute__((aligned(16)));
 static Material icon;
@@ -68,6 +69,22 @@ int main(void)
     minimum.current.value = .02f;
 #if COD2_CODX
     CG_Cod2xSpectatorInit();
+    actor.nextState.number = 63;
+    actor.nextState.eventParm = 12;
+    cg->time = 100;
+    CG_Cod2xHeadEvent(&actor, 0xa5);
+    assert(CG_Cod2xHeadOffhand(63) == 12 && !CG_Cod2xHeadOffhand(0));
+    cg->time = 5099;
+    assert(CG_Cod2xHeadOffhand(63) == 12);
+    cg->time++;
+    assert(!CG_Cod2xHeadOffhand(63));
+    CG_Cod2xHeadEvent(&actor, 0xa5);
+    actor.nextState.number = 64;
+    CG_Cod2xHeadEvent(&actor, 0xa6);
+    assert(CG_Cod2xHeadOffhand(63) == 12 && !CG_Cod2xHeadOffhand(64));
+    actor.nextState.number = 63;
+    CG_Cod2xHeadEvent(&actor, 0xa6);
+    assert(!CG_Cod2xHeadOffhand(63));
     assert(iconScaleVar.current.value == 1 && iconOffsetVar.current.value == 0);
 #endif
     /* The viewer and the other player must both have valid team records. */

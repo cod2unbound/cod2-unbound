@@ -10,14 +10,17 @@ const SpField spBodyFields[] = {
     SP_FIELD(SpBody, nextTarget, "slot+generation"), SP_FIELD(SpBody, move, "motion"),
     SP_FIELD(SpBody, turn, "motion"), SP_FIELD(SpBody, solid, "bool"),
     SP_FIELD(SpBody, brush, "u32"), SP_FIELD(SpBody, trigger, "i32"),
+    SP_FIELD(SpBody, deckMin, "vec2"), SP_FIELD(SpBody, deckMax, "vec2"),
+    SP_FIELD(SpBody, deckZ, "f32"), SP_FIELD(SpBody, deck, "bool"),
     SP_FIELD(SpBody, radius, "f32"), SP_FIELD(SpBody, height, "f32"),
     SP_FIELD(SpBody, inside, "bool"), SP_FIELD(SpBody, fired, "bool"),
-    SP_FIELD(SpBody, health, "i32"), SP_FIELD(SpBody, dead, "bool"), {0}
+    SP_FIELD(SpBody, health, "i32"), SP_FIELD(SpBody, dead, "bool"), SP_FIELD(SpBody, damageable, "i32"), {0}
 };
 const SpField spMotionFields[] = {
     SP_FIELD(SpMotion, from, "vec3"), SP_FIELD(SpMotion, to, "vec3"),
     SP_FIELD(SpMotion, start, "u32"), SP_FIELD(SpMotion, duration, "u32"),
-    SP_FIELD(SpMotion, accelerate, "f32"), SP_FIELD(SpMotion, decelerate, "f32"), {0}
+    SP_FIELD(SpMotion, accelerate, "f32"), SP_FIELD(SpMotion, decelerate, "f32"),
+    SP_FIELD(SpMotion, gravity, "f32"), {0}
 };
 const SpField spWorldFields[] = {
     SP_FIELD(SpWorld, start, "slot+generation"), SP_FIELD(SpWorld, vehicle, "slot+generation"),
@@ -207,10 +210,24 @@ int SpMove(SpWorld *w, SpId id, int turn, const float *to, float time, float acc
     SpMotion *m = turn ? &b->turn : &b->move;
     m->start = w->host->state.tick;
     m->duration = (unsigned)ceilf(time * 20);
+    m->gravity = 0;
     m->accelerate = accel / time;
     m->decelerate = decel / time;
     memcpy(m->from, turn ? pose->angles : pose->origin, sizeof(m->from));
     memcpy(m->to, to, sizeof(m->to));
+    return 1;
+}
+
+int SpGravity(SpWorld *w, SpId id, const float *velocity, float time, float gravity)
+{
+    SpEntity *e = SpResolve(w->host,id);
+    if (!e || !(time > 0 && time <= 3600)) return 0;
+    float to[3];
+    for (unsigned j = 0; j < 3; ++j)
+        to[j] = e->pose.origin[j] + time*velocity[j];
+    to[2] -= .5f*gravity*time*time;
+    if (!SpMove(w,id,0,to,time,0,0)) return 0;
+    w->bodies[id.slot].move.gravity = gravity;
     return 1;
 }
 
@@ -230,16 +247,28 @@ static int Animate(SpHost *h, SpId id, SpMotion *m, float *out, const char *done
                      t > 1-d ? area - .5f*(1-t)*(1-t)/d : t - a*.5f;
     for (int i = 0; i < 3; i++)
         out[i] = m->from[i] + (m->to[i] - m->from[i]) * (distance / area);
+    if (m->gravity) {
+        float duration = .001f*SP_TICK_MS*m->duration;
+        out[2] += .5f*m->gravity*duration*duration*t*(1-t);
+    }
     return 1;
 }
 
 int SpHurt(SpWorld *w, SpId id, int damage)
 {
+    return SpHurtBy(w,id,damage,(SpId){0});
+}
+
+int SpHurtBy(SpWorld *w, SpId id, int damage, SpId attacker)
+{
     SpBody *b = SpBodyFor(w, id);
-    if (!b || b->dead || damage <= 0)
+    if (!b || b->dead || b->damageable < 0 || damage <= 0)
         return 0;
     if (!SpEmit(w->host, id, "damage"))
         return 0;
+    SpCommand *event = &w->host->queue[w->host->pending-1];
+    event->amount = damage;
+    event->attacker = attacker;
     if (b->trigger == SP_DAMAGE && !SpEmit(w->host, id, "trigger"))
         return 0;
     if (b->health > 0 && (b->health -= damage) <= 0) {

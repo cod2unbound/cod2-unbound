@@ -149,13 +149,17 @@ internal sealed partial class WindowsLauncherSession
                 await UpdateSettingsAsync(Settings.Working with { WindowsRenderer = WindowsRenderMode.DirectX7 });
             await folder.DeleteAsync(RendererFile, default);
         }
-        SetupComplete = await folder.ReadAsync(SetupSession.CompletionFile, default) is not null;
+        var progress = SetupProgress.Read(await folder.ReadAsync(SetupSession.CompletionFile, default));
+        SetupComplete = progress is not null;
         await Reports.InitializeAsync(Settings.Working, SetupComplete);
         if (Reports.Usage.Available && Reports.Usage.Consent != Settings.Working.UsageConsent)
             await UpdateSettingsAsync(Settings.Working.WithUsageConsent(Reports.Usage.Consent));
         string? remembered = await folder.ReadAsync(SetupSession.DataPathFile, default) is { } path
             ? Encoding.UTF8.GetString(path.AsSpan()).Trim()
             : null;
+        // A later choice in Settings wins. If migration lost the path, recover the confirmed copy.
+        if (string.IsNullOrEmpty(remembered) && progress is not null && Path.IsPathFullyQualified(progress.GameFolder))
+            remembered = progress.GameFolder;
         bool hasKey = SetupSession.KeyTail(await credentials.ReadAsync(SetupSession.KeySecret, default)) is not null;
         Setup = SetupComplete && !string.IsNullOrEmpty(remembered)
             ? new SetupSession(files, folder, credentials, remembered, hasKey, step: SetupStep.Complete,
@@ -338,6 +342,23 @@ internal sealed partial class WindowsLauncherSession
         string? name = await ReadRawPlayerNameAsync();
         return (name ?? SetupPlayer.Unknown, loadout?.DisplayName,
             Setup.HasStoredKey ? "CD key looks right" : "No CD key stored");
+    }
+
+    internal string? GraphicsChipChoices()
+    {
+        try
+        {
+            var names = WindowsGraphicsFacts.AdapterNames();
+            if (names.Length < 2)
+                return null;
+            using var preferences = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\DirectX\UserGpuPreferences");
+            var clients = inventory.Installed.Where(binary => binary.Role == EngineRole.Client)
+                .Select(binary => (binary.Edition == GameEdition.Cod2x ? "CoD2x" : "Original 1.3",
+                    preferences?.GetValue(binary.Path, null, Microsoft.Win32.RegistryValueOptions.DoNotExpandEnvironmentNames) as string));
+            return WindowsGraphicsFacts.ChipChoices(names, WindowsGraphicsFacts.Read(1).Name, WindowsGraphicsFacts.Read().Name, clients);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException
+                                      or DllNotFoundException or EntryPointNotFoundException) { return null; }
     }
 
     internal bool ClientIsRunning => Game.State.Running || !inventory.FindRunning(EngineRole.Client, default).IsEmpty;

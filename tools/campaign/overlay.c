@@ -1,0 +1,339 @@
+/* The renderer consumes script values only after the tick is complete.
+   Timing is in simulation ticks, including completion of spoken lines. */
+#include "probe.h"
+#include "overlay.h"
+#include "controls.h"
+#include <strings.h>
+
+extern refexport_t re;
+extern struct clientStatic_t cls;
+extern const char *SEH_StringEd_GetString(const char *);
+extern MaterialHandle CL_RegisterMaterial(const char *, int);
+extern snd_alias_t *Com_PickSoundAlias(const char *);
+extern int SND_PlaySoundAlias(const snd_alias_t *, int, const float *, int, snd_alias_system_t);
+extern int ROQ_PlayCinematic(const char *, int, int, int, int, int);
+extern e_status ROQ_RunCinematicFromHandle(int), ROQ_StopCinematicFromHandle(int);
+extern void ROQ_DrawCinematicFromHandle(int);
+extern cin_cache cinTable[];
+
+static FontHandle font;
+static MaterialHandle white;
+static float sx, sy;
+static const float gold[] = {1,.86f,.52f,1}, light[] = {1,1,1,1};
+void SpOverlayInit(void)
+{
+    font = re.RegisterFont("fonts/normalFont", 3);
+    white = CL_RegisterMaterial("white", 7);
+    sx = cls.vidConfig.width / 640.f;
+    sy = cls.vidConfig.height / 480.f;
+}
+
+static const char *Local(const char *text)
+{
+    if (!text || !*text) return "";
+    const char *translated = SEH_StringEd_GetString(text);
+    return translated && *translated ? translated : text;
+}
+
+static void Text(const char *text, float x, float y, float scale, const float *color, int centered)
+{
+    if (!font || !*text)
+        return;
+    char line[1024];
+    if (strstr(text, "[{")) {
+        snprintf(line,sizeof(line),"%s",text);
+        for (char *p = line; (p = strstr(p,"[{")) != NULL; ) {
+            char *end = strstr(p+2,"}]");
+            if (!end) break;
+            *end = 0;
+            const char *key = SpBinding(p+2);
+            if (!key) key = Local("KEY_UNBOUND");
+            size_t n = strlen(key);
+            if ((size_t)(p-line)+n+strlen(end+2) >= sizeof(line)) {
+                *end = '}';
+                break;
+            }
+            memmove(p+n,end+2,strlen(end+2)+1);
+            memcpy(p,key,n);
+            p += n;
+        }
+        text = line;
+    }
+    float w = re.TextWidth(text, 4096, font)*scale*sy;
+    if (w > 600*sx) {
+        scale *= 600*sx/w;
+        w = 600*sx;
+    }
+    re.DrawText(text, 4096, font, x*sx - (centered ? w*.5f : 0), y*sy, scale*sy, scale*sy, color, 3);
+}
+
+static void Rect(float x, float y, float w, float h, const float *color, MaterialHandle material)
+{
+    if (material)
+        re.DrawStretchPic(x*sx, y*sy, w*sx, h*sy, 0,0,1,1, color, material);
+}
+
+static void DrawElement(const SpHud *e)
+{
+    float rgba[] = {e->color[0], e->color[1], e->color[2], e->alpha};
+    float x=e->x, y=e->y, w=e->width, h=e->height;
+    if (!strcasecmp(e->horizontal,"center")) x += 320;
+    if (!strcasecmp(e->horizontal,"right")) x += 640;
+    if (!strcasecmp(e->vertical,"middle") || !strcasecmp(e->vertical,"center")) y += 240;
+    if (!strcasecmp(e->vertical,"bottom")) y += 480;
+    int center = !strcasecmp(e->alignX, "center");
+    if (*e->text || *e->label) {
+        const char *label = Local(e->label), *value = Local(e->text);
+        char line[1024];
+        const char *replace = strstr(label,"&&1");
+        if (replace)
+            snprintf(line,sizeof(line),"%.*s%s%s",(int)(replace-label),label,value,replace+3);
+        else
+            snprintf(line,sizeof(line),"%s%s%s",label,*label && *value ? " " : "",value);
+        float scale = e->scale*.48f;
+        if (!strcasecmp(e->alignY,"middle") || !strcasecmp(e->alignY,"center")) y += 7*scale;
+        if (!strcasecmp(e->alignX,"right")) x -= re.TextWidth(line,4096,font)*scale*sy/sx;
+        Text(line, x, y, scale, rgba, center);
+        return;
+    }
+    if (!*e->shader || w <= 0 || h <= 0)
+        return;
+    if (center) x -= w*.5f;
+    if (!strcasecmp(e->alignX,"right")) x -= w;
+    if (!strcasecmp(e->alignY,"middle") || !strcasecmp(e->alignY,"center")) y -= h*.5f;
+    if (!strcasecmp(e->alignY,"bottom")) y -= h;
+    Rect(x,y,w,h,rgba,CL_RegisterMaterial(e->shader,7));
+}
+
+static void Objectives(const SpPresentation *ui, const SpFrame *f, int list)
+{
+    float y = 44;
+    for (int i = 0; i < SP_OBJECTIVES; ++i) {
+        const SpObjective *o = &ui->objectives[i];
+        if (!*o->state || !strcmp(o->state, "invisible") || !strcmp(o->state, "empty"))
+            continue;
+        int current = ui->current == i && strcmp(o->state, "done");
+        if (!current && !list)
+            continue;
+        Text(Local(o->text), 24, y, .63f, current ? gold : light, 0);
+        y += 18;
+        if (!current || !o->positioned) continue;
+        const float *point = o->location;
+        if (o->entity.generation) {
+            point = NULL;
+            for (unsigned j = 0; j < f->count; ++j)
+                if (f->poses[j].id.slot == o->entity.slot && f->poses[j].id.generation == o->entity.generation)
+                    point = f->poses[j].origin;
+            if (!point) continue;
+        }
+        float bearing = atan2f(point[1]-f->state.eye[1],point[0]-f->state.eye[0])-f->state.player.yaw;
+        float radius = 30;
+        for (int j = 0; j < 32; ++j) {
+            float a = j*(float)M_PI/16;
+            Rect(55-radius*sinf(a)*sy/sx, 421-radius*cosf(a), 1, j%8 ? 1 : 3, light, white);
+        }
+        Text("N",55-21*cosf(f->state.player.yaw)*sy/sx,425-21*sinf(f->state.player.yaw),.45f,light,1);
+        Rect(53-radius*sinf(bearing)*sy/sx,418-radius*cosf(bearing),4,6,gold,white);
+    }
+}
+
+/* Parse through the engine's menu reader. Only recognized training
+   choices are data for the VM. Never dispatch an archive console script. */
+typedef struct {
+    const char *label, *reply;
+    int toggle, skill;
+} Choice;
+typedef struct {
+    const char *name, *title, *suggested[4], *current[4];
+    Choice choices[4];
+    int count;
+} Prompt;
+static Prompt prompts[4];
+static Prompt *PromptFor(const char *name)
+{
+    static const char *names[] = {"invert_axis1","invert_axis2","moscow_skill","moscow_difficulty"};
+    unsigned n = 0;
+    while (n < 4 && strcmp(name,names[n])) ++n;
+    if (n == 4) return NULL;
+    Prompt *p = prompts+n;
+    if (p->name) return p;
+    extern MenuList *UI_LoadMenu(const char *,int);
+    extern void String_Init(void), Menu_Setup(displayContextDef_t *);
+    static displayContextDef_t dc;
+    static int initialized;
+    if (!initialized) {
+        String_Init();
+        Menu_Setup(&dc);
+        initialized = 1;
+    }
+    char path[80];
+    snprintf(path,sizeof(path),"ui/scriptmenus/%s.menu",names[n]);
+    MenuList *list = UI_LoadMenu(path,3);
+    if (!list) return NULL;
+    for (int i = 0; i < list->menuCount; ++i) {
+        menuDef_t *menu = list->menus[i];
+        if (!menu->window.name || strcasecmp(menu->window.name,name)) continue;
+        for (int j = 0; j < menu->itemCount; ++j) {
+            itemDef_t *item = menu->items[j];
+            if (!item->text || item->text[0] != '@') continue;
+            const char *label = item->text+1, *action = item->action;
+            if (!action) {
+                if (item->dvarTest && item->enableDvar) {
+                    const char *key = strpbrk(item->enableDvar,"0123");
+                    if (key && !strcasecmp(item->dvarTest,"ui_moscow_rec_skill"))
+                        p->suggested[*key-'0'] = label;
+                    if (key && !strcasecmp(item->dvarTest,"g_gameskill"))
+                        p->current[*key-'0'] = label;
+                } else if (!p->title) p->title = label;
+                continue;
+            }
+            const char *reply = strcasestr(action,"\"scriptmenuresponse\"");
+            if (!reply) continue;
+            Choice c = {.label = label};
+            if (n < 2) {
+                c.toggle = strcasestr(action,"\"toggle ui_mousepitch\"") != NULL;
+                c.reply = c.toggle ? "try_invert" : "accept_normal";
+            } else if (n == 2) {
+                c.reply = !strcasecmp(label,"MENU_YES") ? "yes" : "no";
+            } else {
+                static const char *skills[] = {"difficultyeasy","difficultymedium","difficultyhard","difficultyfu"};
+                for (int k = 0; k < 4; ++k)
+                    if (strcasestr(action,skills[k])) c.skill = k+1;
+                if (!c.skill) return NULL;
+                c.reply = "choose_skill";
+            }
+            char expected[64];
+            snprintf(expected,sizeof(expected),"\"scriptmenuresponse\" \"%s\"",c.reply);
+            if (strncasecmp(reply,expected,strlen(expected))) return NULL;
+            int k = c.skill ? c.skill-1 : !strcasecmp(label,"MENU_NO");
+            if (p->choices[k].reply) return NULL;
+            p->choices[k] = c;
+            p->count++;
+        }
+    }
+    if (!p->title || p->count != (n == 3 ? 4 : 2)) return NULL;
+    p->name = names[n];
+    fprintf(stderr,"Loaded %s with %d replies\n",path,p->count);
+    return p;
+}
+
+int SpMenuInput(SpPresentation *ui, int key)
+{
+    Prompt *p = PromptFor(ui->menu);
+    if (!p) {
+        fprintf(stderr,"Cannot read training menu %s\n",ui->menu);
+        return 0;
+    }
+    if (key < 0 || (key < 2) != (p->count == 2)) return 1;
+    int k = key < 2 ? key : key-2;
+    if (k >= p->count) return 0;
+    Choice c = p->choices[k];
+    if (c.toggle) ui->inverted = !ui->inverted;
+    if (c.skill) ui->skill = c.skill-1;
+    snprintf(ui->reply,sizeof(ui->reply),"%s",c.reply);
+    return 1;
+}
+
+static void DrawPrompt(SpPresentation *ui)
+{
+    Prompt *p = PromptFor(ui->menu);
+    if (!p) return;
+    const float shade[] = {.04f,.04f,.03f,.90f};
+    Rect(80,161,480,158,shade,white);
+    Text(Local(p->title),320,202,.78f,light,1);
+    Text(Local(p->suggested[ui->recommended]),320,226,.68f,light,1);
+    Text(Local(p->current[ui->skill]),320,246,.68f,light,1);
+    for (int k = 0; k < p->count; ++k) {
+        char label[144];
+        snprintf(label,sizeof(label),"[%c]  %s",p->count == 2 ? "YN"[k] : '1'+k,Local(p->choices[k].label));
+        Text(label,320+(k-(p->count-1)*.5f)*115,283,.7f,gold,1);
+    }
+}
+
+void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentation)
+{
+    SpPresentation *ui = &mission->display;
+    const SpHud *ordered[SP_HUD];
+    int count = 0;
+    for (int i = 0; i < SP_HUD; ++i) {
+        const SpHud *e = &ui->hud[i];
+        if (!e->used || e->alpha <= 0) continue;
+        int j = count++;
+        while (j > 0 && ordered[j-1]->sort > e->sort) {
+            ordered[j] = ordered[j-1];
+            --j;
+        }
+        ordered[j] = e;
+    }
+    for (int i = 0; i < count; ++i)
+        DrawElement(ordered[i]);
+    if (ui->hintUntil > f->state.tick)
+        Text(Local(ui->hint), 320, 365, .65f, light, 1);
+    if (presentation) return;
+    if (*ui->menu) {
+        DrawPrompt(ui);
+        return;
+    }
+    Objectives(ui, f, list);
+    const SpInventory *inv = &mission->inventory;
+    if (inv->current && !inv->disabled) {
+        const SpWeapon *w = &inv->items[inv->current];
+        char ammo[64];
+        snprintf(ammo,sizeof(ammo),"%d  /  %d",w->clip,w->reserve);
+        Text(ammo,584,444,.68f,light,1);
+        if (!inv->aiming) {
+            Rect(314,239.5f,4,1,light,white);
+            Rect(322,239.5f,4,1,light,white);
+            Rect(319.5f,232,1,5,light,white);
+            Rect(319.5f,243,1,5,light,white);
+        }
+    }
+}
+
+int SpPlaySounds(SpMission *mission)
+{
+    SpHost *h = mission->world->host;
+    for (int i = 0; i < SP_SOUNDS; ++i) {
+        SpSound *sound = mission->display.sounds+i;
+        if (!sound->source.generation || sound->due)
+            continue;
+        SpEntity *e = SpResolve(h, sound->source);
+        if (!e) {
+            *sound = (SpSound){0};
+            continue;
+        }
+        const snd_alias_t *alias = Com_PickSoundAlias(sound->alias);
+        const float *origin = sound->source.slot ? e->pose.origin : h->state.eye;
+        int ms = alias ? SND_PlaySoundAlias(alias, sound->source.slot, origin, 0, SASYS_CGAME) : 0;
+        fprintf(stderr, "Sound %s tick %u duration %d ms\n", sound->alias, h->state.tick, ms);
+        if (!*sound->notify)
+            *sound = (SpSound){0};
+        else if (ms > 0)
+            sound->due = h->state.tick + (ms+SP_TICK_MS-1)/SP_TICK_MS;
+        else
+            return 0;
+    }
+    return 1;
+}
+
+/* Return 1 during playback, 0 at the requested transition, -1 on failure. */
+int SpFilm(SpPresentation *ui, int skip, int check, int draw)
+{
+    static int handle = -1;
+    static long decoded;
+    if (handle < 0) {
+        handle = ROQ_PlayCinematic(ui->movie, 0,0,640,480,check ? 8 : 0);
+        if (handle < 0) return -1;
+        fprintf(stderr, "Film %s opened\n", ui->movie);
+    }
+    e_status status = skip ? ROQ_StopCinematicFromHandle(handle) : ROQ_RunCinematicFromHandle(handle);
+    if (!skip && status != FMV_EOF && status != FMV_IDLE) {
+        if (cinTable[handle].numQuads > decoded)
+            decoded = cinTable[handle].numQuads;
+        if (draw) ROQ_DrawCinematicFromHandle(handle);
+        return 1;
+    }
+    fprintf(stderr, "Film %s %s decoded %ld\n", ui->movie, skip ? "skipped" : "ended", decoded);
+    handle = -1;
+    return skip || decoded > 0 ? 0 : -1;
+}
