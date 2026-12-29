@@ -9,6 +9,12 @@ engage()
     gun = anim.aiweapon[tolower(self.weapon)];
     if (!isdefined(gun) || self.weapon == "none")
         return;
+    range = weaponmaxdist(self.weapon);
+    if (range > 0 && distance(self.origin,self.enemy.origin) > range)
+    {
+        self.campaignTarget = undefined;
+        return;
+    }
     stance = self getstance();
     if (stance == "crouch")
         clips = self animscripts\weaponlist::crouchAimShootAnims();
@@ -76,19 +82,24 @@ engage()
     accuracy = self.accuracy;
     if (self.enemy == level.player && isdefined(anim.missTime))
     {
+        // The actor's playerInvul thread owns miss timing and recovery.
         if (self.anim_missTime > 0)
-            self.anim_missTime -= delay * 20;
-        else if (gun["type"] != "bolt")
-            accuracy = self.baseAccuracy * level.axis_accuracy * anim.difficultyBasedAccuracy;
+            accuracy = 0;
+        if (gun["type"] == "bolt" && isdefined(level.hurtTime) &&
+            gettime() < level.hurtTime + anim.minimumBoltPlayerProtectionTime)
+            accuracy = 0;
         if (level.player.invul || maps\_utility::flag("player_is_invulnerable"))
             accuracy = 0;
     }
+    if (isdefined(self.campaignLastOrigin) && self.campaignLastOrigin != self.origin)
+        accuracy *= anim.runAccuracyMult;
+    self.campaignLastOrigin = self.origin;
     if (!self campaignshot(accuracy))
         return;
     self setanim(clips["shoot_straight"],1,0);
     self.bulletsInClip--;
     self.campaignBurst--;
-    if (gun["type"] == "bolt" && self.enemy == level.player && isdefined(anim.accuracyIncreaseBolt))
+    if (accuracy > 0 && gun["type"] == "bolt" && self.enemy == level.player && isdefined(anim.accuracyIncreaseBolt))
     {
         limit = self.baseAccuracy * level.axis_accuracy * anim.difficultyBasedAccuracy;
         self.accuracy += anim.accuracyIncreaseBolt * self.baseAccuracy;
