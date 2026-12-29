@@ -66,13 +66,14 @@ static void Spawn(void)
     SpHost *h = level->world->host;
     if (strcmp(Scr_GetString(0),"misc_turret")) Stop("function spawnturret-class");
     const char *type = Scr_GetString(2);
-    SpPair *pairs = SpAlloc(h,2*sizeof(*pairs));
+    SpPair *pairs = SpAlloc(h,3*sizeof(*pairs));
     char *weapon = SpAlloc(h,strlen(type)+1);
     SpEntity *e = SpSpawn(h);
     if (!e || !pairs || !weapon) Failure("turret-spawn",0);
     pairs[0] = (SpPair){"classname","misc_turret"};
     pairs[1] = (SpPair){"weaponinfo",strcpy(weapon,type)};
-    level->world->records[e->pose.id.slot] = (SpRecord){pairs,2};
+    pairs[2] = (SpPair){"weapon",weapon};
+    level->world->records[e->pose.id.slot] = (SpRecord){pairs,3};
     Scr_GetVector(1,e->pose.origin);
     SpBodyFor(level->world,e->pose.id);
     if (!GunAdd(level,e->pose.id)) Failure("turret-spawn",e->pose.id.slot);
@@ -99,13 +100,33 @@ static void Release(scr_entref_t ref)
 static void Current(scr_entref_t ref)
 {
     Gun *g = MannedBy(level,Id(ref));
-    if (g && g->mounted) Scr_AddEntityNum(g->id.slot,0);
+    if (g && g->mounted) {
+        Scr_AddEntityNum(g->id.slot,0);
+        return;
+    }
+    /* A scene may link a performer directly to a gun without giving the
+       performer an AI order or control of a vehicle. */
+    SpId parent = level->world->host->entities[ref.entnum].parent;
+    if (GunFor(level,parent) && !FleetFind(level,parent)) Scr_AddEntityNum(parent.slot,0);
 }
 
 static void Owner(scr_entref_t ref)
 {
     Gun *g = Get(ref);
-    if (g->mounted && SpResolve(level->world->host,g->owner)) Scr_AddEntityNum(g->owner.slot,0);
+    SpHost *h = level->world->host;
+    if (g->mounted && SpResolve(h,g->owner)) {
+        Scr_AddEntityNum(g->owner.slot,0);
+        return;
+    }
+    if (FleetFind(level,g->id)) return;
+    for (unsigned i = 0; i < h->count; ++i) {
+        SpEntity *e = h->entities+i;
+        if (e->pose.id.generation && e->parent.slot == g->id.slot &&
+            e->parent.generation == g->id.generation) {
+            Scr_AddEntityNum(i,0);
+            return;
+        }
+    }
 }
 
 static void Firing(scr_entref_t ref)

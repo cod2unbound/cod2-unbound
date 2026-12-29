@@ -180,7 +180,8 @@ int VehiclePending(void)
     }
     for (unsigned i = 0; i < fleet.gunCount; ++i) {
         Gun *g = fleet.guns[fleet.gunSlots[i]];
-        if (g->owner.generation || g->requested) return 1;
+        if (g->owner.generation || g->requested ||
+            (g->fireOrder > 0 && (g->aimPoint || SpResolve(fleet.world->host,g->target)))) return 1;
     }
     return 0;
 }
