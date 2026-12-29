@@ -71,7 +71,7 @@ SpSoldier *ActorAdd(SpSquad *s, SpId id, int team, int passive)
 {
     SpBody *body = SpBodyFor(s->nav->world, id);
     if (!body || body->dead || ActorFor(s, id) || s->count == s->capacity ||
-        (team != NAV_AXIS && team != NAV_ALLY))
+        (team != NAV_AXIS && team != NAV_ALLY && team != ACT_NEUTRAL))
         return NULL;
     SpSoldier *a = &s->soldiers[s->count++];
     *a = (SpSoldier){.agent={id, team, NAV_ANY, -1}, .passive=passive,
@@ -194,11 +194,12 @@ int ActorSafe(SpSquad *s, SpSoldier *a, const float *from, const float *to)
 
 static SpSoldier *Acquire(SpSquad *s, SpSoldier *a)
 {
+    if (a->agent.team == ACT_NEUTRAL) return NULL;
     SpSoldier *target = NULL;
     float best = a->sight2;
     for (unsigned i = 0; i < s->count; i++) {
         SpSoldier *b = s->soldiers+i;
-        if (b->agent.team == a->agent.team || b->ignoreMe || !Alive(s, b))
+        if (b->agent.team == ACT_NEUTRAL || b->agent.team == a->agent.team || b->ignoreMe || !Alive(s, b))
             continue;
         float d = NavDistance2(Pos(s, a), Pos(s, b));
         if (d > best || (target && d == best && target->agent.who.slot < b->agent.who.slot))

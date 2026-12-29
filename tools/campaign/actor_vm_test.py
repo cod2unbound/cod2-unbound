@@ -51,6 +51,10 @@ class TestActors(unittest.TestCase):
             if (a.origin != n.origin || a getstance() != "crouch") bad_arrival();
             a setgoalentity(level.player);
             if (isdefined(a.covernode)) leaked();
+            a.team = "neutral";
+            neutral = getaiarray("neutral");
+            if (neutral.size != 1 || neutral[0] != a || a.team != "neutral") missing_neutral();
+            if (getaiarray("allies").size) wrong_team();
             complete();
         }
         ''', b'function complete')

@@ -89,6 +89,7 @@ static int Team(const char *name)
 {
     if (!strcasecmp(name, "axis")) return NAV_AXIS;
     if (!strcasecmp(name, "allies")) return NAV_ALLY;
+    if (!strcasecmp(name, "neutral")) return ACT_NEUTRAL;
     Stop("actor team");
 }
 static int Stance(const char *name)
@@ -277,7 +278,7 @@ int ActorVMField(SpId id, const char *name, int set)
     if (!strcmp(name, "team")) {
         int *team = sp ? &sp->team : &a->agent.team;
         if (set) *team = Team(Scr_GetString(0));
-        else Scr_AddString(*team == NAV_ALLY ? "allies" : "axis");
+        else Scr_AddString(*team == ACT_NEUTRAL ? "neutral" : *team == NAV_ALLY ? "allies" : "axis");
     } else if (sp && !strcmp(name, "count")) {
         if (set) sp->remaining = Scr_GetInt(0);
         else Scr_AddInt(sp->remaining);
@@ -347,12 +348,12 @@ static void AllAI(void)
     int teams = 0;
     for (unsigned i = 0; i < Scr_GetNumParam(); i++)
         teams |= Team(Scr_GetString(i));
-    List(0, teams ? teams : NAV_BOTH);
+    List(0, teams ? teams : ACT_ALL_TEAMS);
 }
 static void AllSpawners(void)
 {
     if (Scr_GetNumParam()) Stop("function getspawnerarray");
-    List(1, NAV_BOTH);
+    List(1, ACT_ALL_TEAMS);
 }
 static void TeamSpawners(void) { List(1, Team(Scr_GetString(0))); }
 static void IsAI(void)
@@ -393,7 +394,7 @@ static void DoSpawn(scr_entref_t ref)
         Failure("spawn-actor", ref.entnum);
     if (p->remaining > 0) p->remaining--;
     if (vm.scripted)
-        MissionDressSpawn(ref.entnum, id, p->team == NAV_ALLY ? "allies" : "axis");
+        MissionDressSpawn(ref.entnum, id, p->team == ACT_NEUTRAL ? "neutral" : p->team == NAV_ALLY ? "allies" : "axis");
     PushId(id);
 }
 
@@ -572,7 +573,8 @@ static void ClosestEnemy(scr_entref_t ref)
     for (unsigned i = 0; i < vm.squad.count; i++) {
         SpSoldier *b = vm.squad.soldiers+i;
         SpBody *body = SpBodyFor(vm.graph.world, b->agent.who);
-        if (!body || body->dead || b->ignoreMe || a->agent.team == b->agent.team)
+        if (!body || body->dead || b->ignoreMe || a->agent.team == ACT_NEUTRAL ||
+            b->agent.team == ACT_NEUTRAL || a->agent.team == b->agent.team)
             continue;
         float *p = Host()->entities[b->agent.who.slot].pose.origin;
         nearest = fminf(nearest, NavDistance2(Entity(ref)->pose.origin, p));
