@@ -30,6 +30,25 @@ class TestActors(unittest.TestCase):
         self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
         self.assertIn(b'stopped ' + stop, result.stdout.splitlines(), (result.stdout, result.stderr))
 
+    def test_friendly_gunner_offers_and_withdraws_use(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            sp[0] setspawnerteam("allies");
+            a = sp[0] dospawn();
+            if (a.useable) already_offered();
+            a.useable = true;
+            a setcursorhint("HINT_NONE");
+            a sethintstring(&"TAKE_OVER");
+            wait .05;
+            if (!a.useable) lost_offer();
+            a.useable = false;
+            a sethintstring("");
+            if (a.useable) still_offered();
+            complete();
+        }
+        """, b'function complete')
+
     def test_look_forward_tracks_the_current_facing_without_an_enemy(self):
         self.run_script(b"""
         main() {

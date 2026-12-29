@@ -111,6 +111,9 @@ These native handles do not belong in a saved game.
   speed, the sight height and the clearance required to exit.
 * Passenger pitch and yaw limits, interaction distances, the fallback
   gunner position and approach tolerance when a model lacks seat tags.
+* A friendly gunner offering the seat uses an estimated 96-unit reach,
+  72-unit height and a 45-degree half-angle. The player must see the
+  soldier's torso, estimated at 40 units above the feet.
 * Default health, wheel hit radius, slowdown, ignition point, burn damage
   and duration, and wreck dimensions when a model has no matching brush.
 * Fallback weapon range, turn and burst timing, hit boxes and direct hit

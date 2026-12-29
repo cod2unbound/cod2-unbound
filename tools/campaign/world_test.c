@@ -5,7 +5,8 @@
 
 static int Looking(const SpBody *b, const SpPose *pose, const SpClock *clock)
 {
-    return b->brush == 2 && clock->viewAngles[1] == 90;
+    return b->trigger == SP_USE ? clock->viewAngles[1] == 45 :
+           b->brush == 2 && clock->viewAngles[1] == 90;
 }
 
 static int Count(SpHost *h, const char *event)
@@ -71,6 +72,27 @@ int main(void)
     assert(Count(&h, "damage") == 2 && Count(&h, "death") == 1);
     assert(h.queue[h.pending-1].attacker.generation == h.entities[0].pose.id.generation);
     assert(!w.bodies[lift.slot].solid);
+    /* A moving gunner offers use only in reach and in view. Holding
+       the key does not repeat it, and the offer ends on death. */
+    SpBody *gunner = w.bodies+7;
+    SpPair fields[] = {{"classname","actor_ally_demo"},{"hintstring","TAKE_OVER"}};
+    records[7] = (SpRecord){.fields=fields,.count=2};
+    gunner->trigger = SP_USE;
+    gunner->radius = 96;
+    gunner->height = 72;
+    h.entities[7].pose.origin[0] = h.entities[0].pose.origin[0]+97;
+    h.state.viewAngles[1] = 45;
+    assert(SpCheckTriggers(&w,0,NULL) && !SpUseHint(&w));
+    h.entities[7].pose.origin[0] -= 47;
+    h.state.viewAngles[1] = 0;
+    assert(SpCheckTriggers(&w,0,NULL) && !SpUseHint(&w));
+    h.state.viewAngles[1] = 45;
+    assert(SpCheckTriggers(&w,0,NULL) && !strcmp(SpUseHint(&w),"TAKE_OVER"));
+    unsigned first = h.pending;
+    assert(SpCheckTriggers(&w,1,NULL) && SpCheckTriggers(&w,1,NULL));
+    assert(h.pending == first+1 && h.queue[first].source.slot == 7);
+    gunner->dead = 1;
+    assert(!SpUseHint(&w));
     assert(!SpParse(&h, records, "{\"unclosed", 10));
     SpEnd(&h);
 }

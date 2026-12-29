@@ -340,6 +340,9 @@ int SpCheckTriggers(SpWorld *w, int use, SpContact contact)
             b->brush ? contact && contact(b, pose, p) :
             b->radius > 0 && hypotf(p[0]-o[0], p[1]-o[1]) <= b->radius &&
             p[2] <= o[2]+b->height && p[2]+72 >= o[2];
+        if (inside && b->trigger == SP_USE && !b->brush &&
+            !strncmp(Value(w->records+i,"classname"),"actor_",6))
+            inside = w->look && w->look(b,pose,&h->state);
         /* Look volumes are polled while aimed. A script can begin
            listening after the player has already turned toward one. */
         if (inside && (b->trigger == SP_USE ? use && !w->using : b->trigger == SP_LOOK || !b->inside)) {

@@ -1846,6 +1846,12 @@ static void LookAtText(scr_entref_t ref)
     }
 }
 static void SetHint(scr_entref_t ref) { Flag(ref,"hintstring",Copy(Scr_GetType(0)==3 ? Scr_GetIString(0) : Scr_GetString(0))); }
+static void CursorHint(scr_entref_t ref)
+{
+    /* HINT_NONE leaves only the separate text prompt visible. */
+    if (strcasecmp(Scr_GetString(0),"HINT_NONE")) Stop("method setcursorhint-icon");
+    Flag(ref,"cursorhint","HINT_NONE");
+}
 
 static void StartTransform(int angles)
 {
@@ -2047,6 +2053,7 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "makevehicleunusable")) return (BuiltinMethod)VehicleLock;
     if (!strcmp(name, "enablelinkto")) return (BuiltinMethod)EnableLink;
     if (!strcmp(name, "sethintstring")) return (BuiltinMethod)SetHint;
+    if (!strcmp(name, "setcursorhint")) return (BuiltinMethod)CursorHint;
     if (!strcmp(name, "detachall")) return (BuiltinMethod)DetachAll;
     if (!strcmp(name, "attachpath")) return (BuiltinMethod)AttachPath;
     if (!strcmp(name, "setpotentialthreat")) return (BuiltinMethod)PotentialThreat;

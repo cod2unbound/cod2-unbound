@@ -31,9 +31,25 @@ int SpContactBrush(const SpBody *b, const SpPose *pose, const float *point)
 int SpLookAtBrush(const SpBody *b, const SpPose *pose, const SpClock *clock)
 {
     extern void AngleVectors(const float *,float *,float *,float *);
-    if (!b->brush || b->brush >= (unsigned)cm.numSubModels) return 0;
     vec3_t end, forward, point = {0};
     AngleVectors(clock->viewAngles,forward,NULL,NULL);
+    if (!b->brush && b->trigger == SP_USE) {
+        float dot = 0, distance2 = 0;
+        for (int j = 0; j < 3; ++j) {
+            end[j] = pose->origin[j]+(j == 2 ? 40 : 0);
+            float d = end[j]-clock->eye[j];
+            dot += d*forward[j];
+            distance2 += d*d;
+        }
+        if (dot <= 0 || 2*dot*dot < distance2) return 0;
+        trace_t wall = {0};
+        CM_BoxTrace(&wall,clock->eye,end,point,point,0,0x02802001);
+#ifdef CAMPAIGN_WINDOW
+        CM_PointTraceStaticModels(&wall,clock->eye,end,0x02802001);
+#endif
+        return !wall.startsolid && wall.fraction == 1;
+    }
+    if (!b->brush || b->brush >= (unsigned)cm.numSubModels) return 0;
     for (int j = 0; j < 3; ++j) end[j] = clock->eye[j]+forward[j]*8192;
     trace_t hit = {.fraction=1};
     CM_TransformedBoxTrace(&hit,clock->eye,end,point,point,b->brush,-1,pose->origin,pose->angles);

@@ -112,7 +112,7 @@ static void PushId(SpId id)
 
 static const char *const fields[] = {
     "type", "team", "node", "covernode", "enemy", "goalradius", "maxsightdistsqrd",
-    "pacifist", "ignoreme", "radius", "height", "health", "count", "animscript", "lookforward",
+    "pacifist", "ignoreme", "radius", "height", "health", "count", "animscript", "lookforward", "useable",
     NULL
 };
 static const char *const unsupported[] = {
@@ -419,7 +419,16 @@ int ActorVMField(SpId id, const char *name, int set)
         else Scr_AddInt(sp->remaining);
     } else if (!a)
         return 0;
-    else if (!strcmp(name, "lookforward")) {
+    else if (id.slot && !strcmp(name, "useable")) {
+        /* A gunner can offer the player the seat. The script waits for
+           a real use press on the soldier before releasing the mount. */
+        if (set) {
+            body->trigger = Scr_GetInt(0) ? SP_USE : SP_NONE;
+            body->inside = 0;
+            body->radius = 96;
+            body->height = 72;
+        } else Scr_AddBool(body->trigger == SP_USE);
+    } else if (!strcmp(name, "lookforward")) {
         if (set) Stop("field lookforward read-only");
         vec3_t forward;
         AngleVectors(Host()->entities[id.slot].pose.angles,forward,NULL,NULL);
