@@ -15,7 +15,10 @@ int main(void)
     assert(sizeof(svs.challenges[0].clientPBguid) == 33);
     assert(offsetof(serverStatic_t, sv_lastTimeMasterServerCommunicated) > offsetof(serverStatic_t, authorizeAddress));
     assert(sizeof(cls.globalServers) == 20000 * 148);
-    assert(sizeof(clientStatic_t) == 3000008);
+    /* Only the native staging path grew. Network names keep their original limits. */
+    assert(sizeof(cls.downloadName) == 256 && sizeof(cls.originalDownloadName) == 64);
+    assert(sizeof(cls.downloadTempName) == 1024);
+    assert(sizeof(clientStatic_t) == 3000008 - 256 + 1024);
     assert(sizeof(serverStatic_t) == 119096); /* Native pointers/alignment. */
     assert(sizeof(g_largeLocalBuf) == 0x100000);
     LargeLocal allocations[8];
