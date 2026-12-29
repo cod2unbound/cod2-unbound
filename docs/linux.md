@@ -13,6 +13,8 @@ Direct3D 9 frames through Vulkan. The client checks for a 64-bit loader and
 Vulkan 1.3 or later. Device features and driver support also matter. Check
 the adapter and driver with `vulkaninfo --summary` on the target machine.
 
+For a first run on a PC or Steam Deck, use the [20-minute checklist](linux-quick-check.md).
+
 ## Prepare the offline build
 
 Use a clean checkout and a fresh Linux x86-64 build environment. The examples
@@ -196,6 +198,9 @@ tar -xzf "$out/dedicated/$stem-server.tar.gz" -C "$check"
 (cd "$check/$stem-server" && sha256sum --strict -c SHA256SUMS)
 kit="$check/$stem"
 app="$kit/lib/cod2-unbound"
+cmp "$inputs/archives/vkd3d-2.1.tar.xz" "$app/notices/vkd3d-2.1.tar.xz"
+cmp scripts/build-linux-client-deps.sh "$app/notices/build-linux-client-deps.sh"
+cmp scripts/linux/engine-notices.txt "$app/notices/opencod2.txt"
 for binary in "$app"/engine/{plain,codx}/{cod2_linux,cod2_lnxded} "$app"/{demofacts,mapplan}; do
     LD_LIBRARY_PATH="$app/lib" ldd "$binary" > "$check/dependencies"
     if grep -F -e 'not found' -e "$sdk" "$check/dependencies"; then exit 1; fi

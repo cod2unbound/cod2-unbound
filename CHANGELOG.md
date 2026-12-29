@@ -46,6 +46,10 @@ was called CoD2 Silicon, and the entries from before then still use that name.
   archives and explains how to repair them. Stopping keeps the last result.
 - The Linux launcher asks before discarding edits to an advanced bind when
   you switch loadouts. Switching windows cancels key capture.
+- On Linux, stopping a hosted server keeps a config you edited or replaced.
+  Log cleanup leaves unrelated files alone.
+- If Linux desktop registration fails while adding the launcher, it removes
+  the icons and file associations it just added so you can try again.
 
 ## [0.6.3] - 2026-12-27
 

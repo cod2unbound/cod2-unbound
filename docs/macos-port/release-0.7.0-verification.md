@@ -3,7 +3,11 @@
 **Linux candidate, 27 December 2026. Release checks are incomplete.**
 Both editions reached local play through the launcher in three Linux
 guests. CoD2x needed a test environment with firmware information.
-Physical Linux PC and Steam Deck checks remain open.
+Physical Linux PC and Steam Deck checks remain open. Start with the
+[20-minute hardware checklist](../linux-quick-check.md).
+
+The shared release version is still 0.6.3. The Linux launcher and package
+names use 0.7.0 for testing. The Linux entry in the changelog is unreleased.
 
 The tests used x86-64 Linux containers on an Apple silicon Mac. Xvfb or
 Weston provided the display and Mesa lavapipe rendered in software.
@@ -23,8 +27,10 @@ the desktop entries succeeded. These checks stopped at review.
 
 A percent sign in the installation path prevented GIO from finding
 either handler. A trial installer in a copy of the archive passed all
-five requests from a path containing both `%` and `%U`. The updated
-[desktop test](../../tests/linux/desktop.py) exercises this case with
+five requests from a path containing both `%` and `%U`.
+At `1acdc04d3` the archive and AppImage in extract-and-run mode both
+passed all five handoffs after restart from a path containing percent signs.
+The updated [desktop test](../../tests/linux/desktop.py) exercises this case with
 `--registered`.
 
 The same revision's Flatpak installed twice in a temporary user account
