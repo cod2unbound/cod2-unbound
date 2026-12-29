@@ -324,7 +324,15 @@ int SpPlaySounds(SpMission *mission)
             *sound = (SpSound){0};
         else if (ms > 0)
             sound->due = h->state.tick + (ms+SP_TICK_MS-1)/SP_TICK_MS;
-        else
+        else if (alias) {
+            /* The mixer can decline a distant sound or a busy channel.
+               There is no active voice to wait on. Deliver completion at
+               the next script boundary, never from inside the renderer. */
+            float d = hypotf(hypotf(origin[0]-h->state.eye[0],origin[1]-h->state.eye[1]),
+                             origin[2]-h->state.eye[2]);
+            fprintf(stderr,"No playback %s at %.1f (range %.1f)\n",sound->alias,d,alias->fDistMax);
+            sound->due = h->state.tick+1;
+        } else
             return 0;
     }
     return 1;
