@@ -10,6 +10,7 @@ typedef struct {
 typedef struct {
     SpWeapon items[SP_WEAPONS];
     int count, slots[2], selected, offhand, current;
+    float ads;
     int frozen, disabled, buttons, use, aiming, reloading, weaponState;
 } SpInventory;
 

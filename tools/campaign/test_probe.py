@@ -271,6 +271,7 @@ class ScriptTests(unittest.TestCase):
                 p giveweapon("throwable");
                 if (!p hasweapon("rifle") || !p switchtoweapon("sidearm")) missing();
                 if (p getweaponslotweapon("primaryb") != "sidearm") slot();
+                if (p playerads() != 0) ads();
                 if (p getweaponslotammo("primary") != 20) reserve();
                 p setweaponslotclipammo("primary", 900);
                 if (p getweaponclipammo("rifle") != 5) capacity();

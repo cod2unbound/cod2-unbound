@@ -110,6 +110,7 @@ static void Disable(scr_entref_t r) { PlayerInventory(r)->disabled = 1; }
 static void Enable(scr_entref_t r) { PlayerInventory(r)->disabled = 0; }
 static void Attack(scr_entref_t r) { Scr_AddBool(PlayerInventory(r)->buttons & 1); }
 static void Use(scr_entref_t r) { Scr_AddBool(PlayerInventory(r)->use); }
+static void Ads(scr_entref_t r) { Scr_AddFloat(PlayerInventory(r)->ads); }
 static void Aim(scr_entref_t r) { Scr_AddBool(PlayerInventory(r)->aiming); }
 static void IsFiring(scr_entref_t r) { Scr_AddBool(PlayerInventory(r)->weaponState == 3); }
 static void IsMeleeing(scr_entref_t r)
@@ -137,7 +138,7 @@ BuiltinMethod MissionWeaponMethod(const char *name)
         {"getweaponslotammo", GetSlotAmmo}, {"freezecontrols", Freeze},
         {"disableweapons", Disable}, {"enableweapons", Enable},
         {"attackbuttonpressed", Attack}, {"usebuttonpressed", Use},
-        {"isfiring", IsFiring}, {"ismeleeing", IsMeleeing}, {"isthrowinggrenade", IsThrowing},
+        {"playerads", Ads}, {"isfiring", IsFiring}, {"ismeleeing", IsMeleeing}, {"isthrowinggrenade", IsThrowing},
         {"isads", Aim}, {"isreloading", Reload}, {0}
     };
     for (int i = 0; table[i].name; ++i)

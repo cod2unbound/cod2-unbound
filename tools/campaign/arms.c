@@ -407,7 +407,8 @@ int SpArmsEvents(SpPlayer *p, int first)
     if (previous != inv->current)
         fprintf(stderr,"Equipped %s tick %u\n", inv->items[inv->current].name,h->state.tick);
     inv->weaponState = ps->weaponstate;
-    inv->aiming = ps->fWeaponPosFrac > .5f;
+    inv->ads = ps->fWeaponPosFrac;
+    inv->aiming = inv->ads > .5f;
     inv->reloading = ps->weaponstate >= 5 && ps->weaponstate <= 9;
     if (inv->aiming) ++arms.aimed;
     if (inv->reloading) ++arms.reloaded;

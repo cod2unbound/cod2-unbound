@@ -764,6 +764,13 @@ static void Motion(scr_entref_t ref, int turn, int axis)
     if (!SpMove(&levelWorld, pose->id, turn, to, t, accel, decel))
         Failure("motion", ref.entnum);
 }
+static void MoveGravity(scr_entref_t ref)
+{
+    vec3_t velocity;
+    Scr_GetVector(0,velocity);
+    if (!SpGravity(&levelWorld,Entity(ref.classnum,ref.entnum)->pose.id,velocity,Scr_GetFloat(1),800))
+        Failure("gravity-motion",ref.entnum);
+}
 static void MoveTo(scr_entref_t ref) { Motion(ref, 0, -1); }
 static void RotateVelocity(scr_entref_t ref) { Motion(ref, 1, -2); }
 static void MoveVelocity(scr_entref_t ref) { Motion(ref, 0, -2); }
@@ -1435,6 +1442,7 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "rotateroll")) return (BuiltinMethod)Roll;
     if (!strcmp(name, "moveto")) return (BuiltinMethod)MoveTo;
     if (!strcmp(name, "rotatevelocity")) return (BuiltinMethod)RotateVelocity;
+    if (!strcmp(name, "movegravity")) return (BuiltinMethod)MoveGravity;
     if (!strcmp(name, "movevelocity")) return (BuiltinMethod)MoveVelocity;
     if (!strcmp(name, "rotateto")) return (BuiltinMethod)RotateTo;
     if (!strcmp(name, "setviewmodel")) return (BuiltinMethod)ViewModel;
