@@ -32,7 +32,7 @@ def catalogue(archives):
         with zipfile.ZipFile(path) as archive:
             for info in archive.infolist():
                 key = info.filename.lower().replace('\\', '/')
-                if MAP.fullmatch(key) or SCRIPT.fullmatch(key) or key == 'radiant/keys.txt' or key.startswith(('xmodel/', 'xmodelparts/', 'weapons/sp/', 'xanim/')):
+                if MAP.fullmatch(key) or SCRIPT.fullmatch(key) or vehicle_data.VEHICLE.fullmatch(key) or key == 'radiant/keys.txt' or key.startswith(('xmodel/', 'xmodelparts/', 'weapons/sp/', 'xanim/')):
                     members[key] = path, info
     return members
 

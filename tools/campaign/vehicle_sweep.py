@@ -1,6 +1,7 @@
 """Audit every stock route with the campaign compiler and independent counts."""
 import collections
 import json
+import math
 from pathlib import Path
 import re
 import subprocess
@@ -8,6 +9,36 @@ import sys
 
 import sweep
 import vehicle_data
+
+
+def route_exercise(nodes):
+    named = {n[b'targetname']: n for n in nodes}
+    counts = collections.Counter(n[b'targetname'] for n in nodes)
+    links = []
+    for a in nodes:
+        b = named.get(a.get(b'target'))
+        if not b or counts[a[b'targetname']] != 1 or counts[b[b'targetname']] != 1:
+            continue
+        length = math.dist(tuple(map(float, a[b'origin'].split())), tuple(map(float, b[b'origin'].split())))
+        if length > 1:
+            links.append((abs(length-100), a[b'targetname'], b[b'targetname']))
+    _, start, end = min(links)
+    if not all(re.fullmatch(rb'[A-Za-z0-9_]+', name) for name in (start, end)):
+        raise ValueError('unsafe node name in test input')
+    return f"""
+        cars = getentarray("script_vehicle","classname");
+        car = cars[0];
+        here = getvehiclenode("{start.decode()}","targetname");
+        next = getvehiclenode("{end.decode()}","targetname");
+        car attachpath(here);
+        car setorigin(here.origin);
+        car setwaitnode(next);
+        car setspeed(10,0);
+        car startpath();
+        car waittill("reached_wait_node");
+        if (distance(car.origin,next.origin) > 9) wrong_link();
+        car freevehicle();
+    """
 
 
 def main(build, game):
@@ -43,6 +74,8 @@ def main(build, game):
                 v useby(p);
                 if (isdefined(v getvehicleowner())) stuck();
             }}"""
+        if nodes:
+            script = script[:-1] + route_exercise(nodes) + '}'
         payload = sweep.entity_input(data) + definitions + tags + sweep.script_input({f'maps/{stage}.gsc': script.encode()})
         result = subprocess.run([build/'campaign_script', 'maps/'+stage], input=payload,
                                 capture_output=True, timeout=30)
@@ -53,6 +86,7 @@ def main(build, game):
             body = b'''
                 main() {
                     v = getent("startinside","script_noteworthy");
+                    if (!isdefined(v getwheelsurface("back_left"))) no_ground();
                     v useby(level.player);
                     v waittill("turret_fire");
                     v waittill("turret_fire");
@@ -60,8 +94,8 @@ def main(build, game):
                 }
             '''
             payload = sweep.entity_input(data) + definitions + tags + sweep.script_input({f'maps/{stage}.gsc': body})
-            cmd = [build/'campaign_vehicle_drive_test', 'maps/'+stage]
-            runs = [subprocess.run(cmd, input=payload, capture_output=True, timeout=30) for _ in range(2)]
+            cmd = [build/'campaign_map', str(len(data)), '0', '0', '0', '0', 'drive:maps/'+stage]
+            runs = [subprocess.run(cmd, input=data+payload, capture_output=True, timeout=30) for _ in range(2)]
             for run in runs:
                 if run.returncode or run.stdout.count(b'drive ') != 50:
                     raise ValueError((stage, run.stdout[-512:], run.stderr[-512:]))

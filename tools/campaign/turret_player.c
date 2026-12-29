@@ -100,11 +100,10 @@ int PlayerGun(Fleet *f, Gun *g)
     if (!v) memcpy(base->angles,g->angles,sizeof(g->angles));
     SpPose barrel = *base;
     memcpy(barrel.angles,g->angles,sizeof(g->angles));
-    const float *tag = VehicleTag(f,g->id,"tag_flash");
     float muzzle[3];
-    LocalPoint(&barrel,tag ? tag : (float[3]){30,0,12},muzzle);
+    GunMuzzle(f,g,muzzle);
     const float *sight = VehicleTag(f,g->id,v ? "tag_turret" : "tag_aim");
-    LocalPoint(&barrel,sight ? sight : (float[3]){0,0,16},h->state.eye);
+    LocalPoint(v ? base : &barrel,sight ? sight : (float[3]){0,0,16},h->state.eye);
     if (v) h->state.eye[2] += 18;
     g->firing = 0;
     if (!f->input.attack || h->state.tick < g->next) return 1;

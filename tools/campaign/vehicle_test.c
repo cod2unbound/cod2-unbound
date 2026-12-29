@@ -3,6 +3,7 @@
 #undef NDEBUG
 #include <assert.h>
 #include <string.h>
+#include <math.h>
 
 static int obstruction;
 static SpRayHit Trace(SpWorld *w, const float *from, const float *to, SpId ignore)
@@ -217,6 +218,21 @@ static void Driver(void)
     assert(Drive(&f,v) && GunsStep(&f));
     assert(v->speed > 0 && h.entities[1].pose.origin[0] > 0 && h.entities[1].pose.angles[1] == -3);
     assert(h.state.viewAngles[1] == 0 && g->firing && w.bodies[2].health == 980);
+    const SpPair mounts[] = {{"demo","tag_turret"},{"demo","tag_barrel"},{"demo","tag_flash"}};
+    const float poses[3][4][3] = {{[3]={10,0,20}},{[3]={20,0,20}},{[3]={40,0,20}}};
+    f.tags = mounts;
+    f.poses = poses;
+    f.tagCount = 3;
+    SpPose old = h.entities[1].pose;
+    h.entities[1].pose = (SpPose){.id=v->id};
+    g->angles[1] = 90;
+    g->angles[0] = -30;
+    float muzzle[3];
+    GunMuzzle(&f,g,muzzle);
+    assert(fabsf(muzzle[0]-10) < .001f && fabsf(muzzle[1]-27.32051f) < .001f &&
+           fabsf(muzzle[2]-30) < .001f);
+    g->angles[1] = g->angles[0] = 0;
+    h.entities[1].pose = old;
     f.input.pitch = -85;
     f.input.yaw = 90;
     ++h.state.tick;

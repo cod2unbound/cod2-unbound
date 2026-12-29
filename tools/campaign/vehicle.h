@@ -5,11 +5,18 @@
 typedef struct {
     unsigned hull, wheels;
     int wreck, burning;
-    float speed, distance;
+    float speed, distance, scroll, rpm, turret, barrel;
+    const char (*sound)[64];
 } SpVehicleView;
+typedef struct { const char *name; float center[3]; } SpWheel;
+SP_API unsigned SpVehicleWheels(SpWorld *, SpId, SpWheel [32]);
+SP_API const char *SpGunSound(SpWorld *, SpId);
+SP_API void SpVehicleGroundProvider(const char *(*)(SpWorld *,const float *));
 SP_API void SpVehicleInput(int, int, int, int, float, float);
 SP_API int SpVehicleViewFor(SpWorld *, SpId, SpVehicleView *);
 #ifndef CAMPAIGN_ACTOR_BINDINGS
+const char *VehicleTerrain(SpWorld *,const float *);
+int SpVehicleDriveProbe(const char *);
 int VehicleClip(SpWorld *, SpId, SpId, trace_t *, const float *, const float *,
                 const float *, const float *, int);
 #endif

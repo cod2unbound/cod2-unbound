@@ -8,11 +8,14 @@ extern void AngleVectors(const float *, float *, float *, float *);
 
 static int Ground(Fleet *f, Vehicle *v, const float at[3], float *z)
 {
-    float high[3] = {at[0],at[1],at[2]+48}, low[3] = {at[0],at[1],at[2]-96};
+    /* The two startinside markers sit above the terrain. Settle the
+       initial pose once, then apply the normal drop limit at every step. */
+    float drop = v->grounded ? 32 : 256;
+    float high[3] = {at[0],at[1],at[2]+48}, low[3] = {at[0],at[1],at[2]-drop-1};
     SpRayHit hit = f->line(f->world,high,low,v->id);
     if (!(hit.fraction > 0 && hit.fraction < 1 && hit.normal[2] >= .6f)) return 0;
-    *z = high[2]-144*hit.fraction;
-    return fabsf(*z-at[2]) <= 32;
+    *z = high[2]-(49+drop)*hit.fraction;
+    return *z-at[2] <= 32 && at[2]-*z <= drop;
 }
 
 static int Traverse(Fleet *f, Vehicle *v, SpPose *old, SpPose *next)
@@ -56,12 +59,13 @@ int Drive(Fleet *f, Vehicle *v)
         AngleVectors(next.angles,forward,NULL,NULL);
         float distance = v->speed*STEP_SECONDS*INCHES_PER_MPH;
         for (int j = 0; j < 3; ++j) next.origin[j] += distance*forward[j];
-        if ((distance || turn) && !Traverse(f,v,pose,&next)) {
+        if ((distance || turn || !v->grounded) && !Traverse(f,v,pose,&next)) {
             if (!v->blocked && !SpEmit(h,v->id,"path_blocked")) return 0;
             v->blocked = 1;
             v->speed = 0;
         } else {
             v->blocked = 0;
+            v->grounded = 1;
             *pose = next;
             v->distance += distance;
         }

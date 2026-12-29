@@ -14,12 +14,30 @@ extern const char *Scr_GetString(unsigned), *Scr_GetIString(unsigned);
 extern void Scr_AddEntityNum(int,int);
 
 static Fleet fleet;
+static const char *(*surfaceAt)(SpWorld *,const float *);
+
+void SpVehicleGroundProvider(const char *(*query)(SpWorld *,const float *))
+{
+    surfaceAt = query;
+}
+
 static VehicleDef definitions[128];
 static unsigned definitionCount;
 
 int VehicleDefinition(const char *line)
 {
     if (TurretDefinition(line)) return 1;
+    if (!strncmp(line,"motor ",6)) {
+        if (!definitionCount) Failure("motor-order",0);
+        VehicleDef *d = definitions+definitionCount-1;
+        char name[64], extra;
+        if (sscanf(line,"motor %63s %f %f %63s %63s %63s %63s %63s %63s %c",
+                   name,&d->scroll,&d->shift,d->sound[0],d->sound[1],d->sound[2],
+                   d->sound[3],d->sound[4],d->sound[5],&extra) != 9 || strcmp(name,d->name) ||
+            !(d->scroll >= 0 && d->scroll <= 10000 && d->shift >= 0 && d->shift <= 10000))
+            Failure("motor-definition",definitionCount);
+        return 1;
+    }
     if (strncmp(line,"vehicle ",8)) return 0;
     VehicleDef d = {0};
     char extra;
@@ -75,9 +93,39 @@ int SpVehicleViewFor(SpWorld *w, SpId id, SpVehicleView *view)
     if (!w || fleet.world != w || !view) return 0;
     Vehicle *v = FleetFind(&fleet,id);
     if (!v) return 0;
+    const VehicleDef *d = v->def;
     *view = (SpVehicleView){.hull=v->hull,.wheels=v->wheels,.wreck=v->wreck,
-                            .burning=v->burning,.speed=v->speed,.distance=v->distance};
+                            .burning=v->burning,.speed=v->speed,.distance=v->distance,
+                            .scroll=d->scroll,.sound=d->sound};
+    float shift = d->maximum*(d->shift > 0 ? d->shift : 1);
+    view->rpm = shift > 0 ? fminf(1,fabsf(v->speed)/shift) : 0;
+    Gun *g = GunFor(&fleet,id);
+    if (g) {
+        const SpPose *pose = &w->host->entities[id.slot].pose;
+        view->turret = remainderf(g->angles[1]-pose->angles[1],360);
+        view->barrel = remainderf(g->angles[0]-pose->angles[0],360);
+    }
     return 1;
+}
+
+const char *SpGunSound(SpWorld *w, SpId id)
+{
+    Gun *g = w && fleet.world == w ? GunFor(&fleet,id) : NULL;
+    return g ? g->def.sound : NULL;
+}
+
+unsigned SpVehicleWheels(SpWorld *w, SpId id, SpWheel out[32])
+{
+    if (!w || fleet.world != w || !FleetFind(&fleet,id)) return 0;
+    const char *model = SpRead(w->records+id.slot,"model");
+    unsigned n = 0;
+    for (unsigned i = 0; model && i < fleet.tagCount && n < 32; ++i) {
+        const SpPair *tag = fleet.tags+i;
+        if (strcasecmp(tag->key,model) || !strstr(tag->value,"wheel")) continue;
+        out[n].name = tag->value;
+        memcpy(out[n++].center,fleet.poses[i][3],sizeof(float)*3);
+    }
+    return n;
 }
 
 /* A setter can run after the VM's notification pass. The host freezes
@@ -130,6 +178,11 @@ int VehiclePending(void)
 
 void SpVehicleInput(int forward, int right, int attack, int use, float pitch, float yaw)
 {
+    if (fleet.mission && fleet.mission->inventory.frozen) {
+        fleet.input.active = fleet.input.use = 0;
+        fleet.input.previous = use;
+        return;
+    }
     fleet.input.forward = forward;
     fleet.input.right = right;
     fleet.input.attack = attack;
@@ -250,6 +303,23 @@ static void FreeVehicle(scr_entref_t ref)
     if (SpResolve(fleet.world->host,v->owner)) LeaveRide(&fleet,v->owner,0);
 }
 
+static void WheelSurface(scr_entref_t ref)
+{
+    extern void Scr_AddString(const char *);
+    Vehicle *v = Car(ref);
+    const char *side = Scr_GetString(0);
+    if (strcmp(side,"back_left") && strcmp(side,"back_right") &&
+        strcmp(side,"front_left") && strcmp(side,"front_right"))
+        Failure("vehicle-wheel",v->id.slot);
+    char tag[32];
+    snprintf(tag,sizeof(tag),"tag_wheel_%s",side);
+    const float *wheel = VehicleTag(&fleet,v->id,tag);
+    const SpPose *pose = &fleet.world->host->entities[v->id.slot].pose;
+    float at[3];
+    LocalPoint(pose,wheel ? wheel : (float[3]){0},at);
+    Scr_AddString(surfaceAt ? surfaceAt(fleet.world,at) : "default");
+}
+
 static void Owner(scr_entref_t ref)
 {
     Vehicle *v = Car(ref);
@@ -271,6 +341,7 @@ static void LookAt(scr_entref_t ref)
 BuiltinMethod VehicleMethod(const char *name)
 {
     static const struct { const char *name; void (*fn)(scr_entref_t); } methods[] = {
+        {"getwheelsurface",WheelSurface},
         {"freevehicle",FreeVehicle}, {"useby",Use}, {"getvehicleowner",Owner}, {"setvehiclelookattext",LookAt},
         {"playerlinktodelta",Delta}, {"playerlinktoabsolute",Absolute},
         {"startpath",Start}, {"setspeed",Speed}, {"resumespeed",Resume},

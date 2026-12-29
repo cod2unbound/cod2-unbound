@@ -3,14 +3,16 @@ import math
 import re
 import zipfile
 
+VEHICLE = re.compile(r'vehicles/([a-z0-9_-]{1,63})')
+
 
 def definitions(members):
     latest = {}
     for path in sorted({path for path, _ in members.values()}):
         with zipfile.ZipFile(path) as archive:
-            for info in archive.infolist():
-                match = re.fullmatch(r'vehicles/([a-z0-9_-]{1,63})', info.filename.lower())
-                if not match:
+            for key, (owner, info) in members.items():
+                match = VEHICLE.fullmatch(key)
+                if owner != path or not match:
                     continue
                 if info.file_size > 65536:
                     raise ValueError('oversized vehicle definition')
@@ -30,7 +32,17 @@ def definitions(members):
                 weapon = data.get('turretWeapon') or '-'
                 if not re.fullmatch(r'[a-zA-Z0-9_-]{1,63}', weapon):
                     raise ValueError('invalid vehicle weapon')
-                latest[name] = ' '.join(['vehicle', name, kind, *(f'{x:.9g}' for x in values), weapon])
+                audio = [data.get(key) or '-' for key in ('lowIdleSnd', 'highIdleSnd',
+                         'lowEngineSnd', 'highEngineSnd', 'turretSpinSnd', 'turretStopSnd')]
+                if any(not re.fullmatch(r'[a-zA-Z0-9_-]{1,63}', alias) for alias in audio):
+                    raise ValueError('invalid vehicle sound')
+                scale = float(data['texureScrollScale']) if data.get('texureScroll') == '1' else 0
+                shift = float(data.get('engineSndSpeed') or 0)
+                if not 0 <= scale <= 10000 or not 0 <= shift <= 10000:
+                    raise ValueError('invalid vehicle motion')
+                row = ' '.join(['vehicle', name, kind, *(f'{x:.9g}' for x in values), weapon])
+                motor = ' '.join(['motor', name, f'{scale:.9g}', f'{shift:.9g}', *audio])
+                latest[name] = row + '\n' + motor
     return ''.join(line + '\n' for line in latest.values()).encode('ascii') + mounts(members)
 
 

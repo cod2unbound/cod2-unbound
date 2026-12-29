@@ -17,7 +17,8 @@ const SpField vehicleFields[] = {
     SP_FIELD(Vehicle,wreck,"bool"), SP_FIELD(Vehicle,burning,"bool"),
     SP_FIELD(Vehicle,burnTick,"u32"), SP_FIELD(Vehicle,fullHealth,"i32"),
     SP_FIELD(Vehicle,owner,"slot+generation"), SP_FIELD(Vehicle,label,"string"),
-    SP_FIELD(Vehicle,running,"bool"), SP_FIELD(Vehicle,blocked,"bool"), {0}
+    SP_FIELD(Vehicle,running,"bool"), SP_FIELD(Vehicle,blocked,"bool"),
+    SP_FIELD(Vehicle,grounded,"bool"), {0}
 };
 
 static int Parameter(const SpRecord *r, const char *key, float *value)

@@ -24,6 +24,23 @@ def run(records, body, extra=b'', actors=False):
 
 
 class Vehicles(unittest.TestCase):
+    def test_motor_parameters_and_wheel_name(self):
+        vehicle = b'vehicle dummy tank 20 15 90 90 90 15 15 30 -\n'
+        motor = b'motor dummy 2.5 0.1 idle idle2 low high - -\n'
+        body = b'''
+        main() {
+            v = getent("truck","targetname");
+            if (v getwheelsurface("back_left") != "default") wrong();
+            complete();
+        }
+        '''
+        records = [dict(classname='script_vehicle', targetname='truck', vehicletype='dummy')]
+        result = run(records, body, vehicle+motor)
+        self.assertIn(b'stopped function complete', result[1], result)
+        for bad in (motor.replace(b'2.5', b'nan'), motor.replace(b'dummy', b'other'), motor+b'motor x\n'):
+            self.assertNotEqual(run(records, body, vehicle+bad)[0], 0)
+        self.assertNotEqual(run(records, body, motor)[0], 0)
+
     def test_soldier_reserves_walks_and_leaves(self):
         records = [dict(classname='info_player_start', origin='0 300 0'),
                    dict(classname='node_pathnode', origin='0 0 0'),

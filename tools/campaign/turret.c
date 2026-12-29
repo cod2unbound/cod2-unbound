@@ -52,6 +52,7 @@ Gun *GunAdd(Fleet *f, SpId id)
     }
     if (g->id.generation == id.generation) return g;
     *g = (Gun){.id=id};
+    if (!v && SpRead(r,"model")) e->visible = 1;
     memcpy(g->base,e->pose.angles,sizeof(g->base));
     memcpy(g->angles,g->base,sizeof(g->angles));
     g->def = (GunDef){.left=45,.right=45,.up=40,.down=40,.rate=90,.range=4096,
@@ -194,6 +195,32 @@ int GunAim(Gun *g, const float *from, const float *to)
            NavDistance2(from,to) <= g->def.range*g->def.range;
 }
 
+/* The turret turns around its ring. Elevation changes the length of
+   barrel beyond the trunnion, without swinging the hull or the sight. */
+void GunMuzzle(Fleet *f, Gun *g, float *out)
+{
+    SpPose base = f->world->host->entities[g->id.slot].pose;
+    const float *flash = VehicleTag(f,g->id,"tag_flash");
+    const float *ring = VehicleTag(f,g->id,"tag_turret");
+    const float *barrel = VehicleTag(f,g->id,"tag_barrel");
+    if (!flash || !ring || !barrel || !FleetFind(f,g->id)) {
+        memcpy(base.angles,g->angles,sizeof(g->angles));
+        LocalPoint(&base,flash ? flash : (float[3]){0,0,12},out);
+        return;
+    }
+    SpPose pivot = base, gun = base;
+    LocalPoint(&base,ring,pivot.origin);
+    pivot.angles[1] = g->angles[1];
+    float arm[3], tip[3];
+    for (int j = 0; j < 3; ++j) {
+        arm[j] = barrel[j]-ring[j];
+        tip[j] = flash[j]-barrel[j];
+    }
+    LocalPoint(&pivot,arm,gun.origin);
+    memcpy(gun.angles,g->angles,sizeof(g->angles));
+    LocalPoint(&gun,tip,out);
+}
+
 int GunShot(Fleet *f, Gun *g, const float *from, const float *to)
 {
     SpHost *h = f->world->host;
@@ -219,7 +246,13 @@ int GunShot(Fleet *f, Gun *g, const float *from, const float *to)
     SpSoldier *victim = Soldier(f,g->target);
     if (victim) return ActorDamage(f->squad,victim,damage);
     if (!target->damageable) return 1;
-    return SpHurtBy(f->world,g->target,damage,shooter.generation ? shooter : g->id);
+    unsigned first = h->pending;
+    if (!SpHurtBy(f->world,g->target,damage,shooter.generation ? shooter : g->id)) return 0;
+    SpCommand *hit = h->queue+first;
+    memcpy(hit->point,to,sizeof(hit->point));
+    float length = sqrtf(NavDistance2(from,to));
+    if (length > 0) for (int j = 0; j < 3; ++j) hit->direction[j] = (to[j]-from[j])/length;
+    return 1;
 }
 
 static int Think(Fleet *f, Gun *g)
@@ -251,14 +284,14 @@ static int Think(Fleet *f, Gun *g)
     if (e->parent.generation || FleetFind(f,g->id))
         memcpy(g->base,e->pose.angles,sizeof(g->base));
     float pivot[3], muzzle[3], aim[3];
-    const float *tag = VehicleTag(f,g->id,"tag_flash");
+    const float *tag = VehicleTag(f,g->id,vehicle ? "tag_turret" : "tag_pivot");
     LocalPoint(&e->pose,tag ? tag : (float[3]){0,0,12},pivot);
     for (int j = 0; j < 3; ++j) aim[j] = g->offset[j]+(enemy ? enemy->pose.origin[j] : 0);
     int aligned = GunAim(g,pivot,aim);
     if (aligned && !g->aligned && !SpEmit(h,g->id,"turret_on_target")) return 0;
     g->aligned = aligned;
     if (!FleetFind(f,g->id)) memcpy(e->pose.angles,g->angles,sizeof(g->angles));
-    memcpy(muzzle,pivot,sizeof(muzzle));
+    GunMuzzle(f,g,muzzle);
     unsigned tick = h->state.tick;
     if (!aligned || tick < g->next || tick < g->pauseEnd) return 1;
     if (!g->requested && (g->fireOrder < 0 || (!g->fireOrder && !(g->mounted && g->owner.slot)))) return 1;

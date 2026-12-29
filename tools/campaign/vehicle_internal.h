@@ -9,7 +9,8 @@
 typedef struct {
     char name[64], kind[32], weapon[64];
     float left, right, up, down, traverse;
-    float maximum, acceleration, turn;
+    float maximum, acceleration, turn, scroll, shift;
+    char sound[6][64];
 } VehicleDef;
 
 typedef struct {
@@ -21,7 +22,7 @@ typedef struct {
 typedef struct {
     SpId id, node, waitNode, junction, detour;
     float speed, cruise, override, rate, waitSpeed, look, distance;
-    int running, blocked;
+    int running, blocked, grounded;
     unsigned hull, wheels, burnTick;
     int wreck, tracked, burning, fullHealth;
     SpId owner;

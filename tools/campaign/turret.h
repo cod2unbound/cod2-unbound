@@ -29,6 +29,7 @@ int GunsStep(Fleet *);
 int TryUse(Fleet *);
 int PlayerGun(Fleet *, Gun *);
 int GunAim(Gun *, const float *, const float *);
+void GunMuzzle(Fleet *, Gun *, float *);
 int GunShot(Fleet *, Gun *, const float *, const float *);
 #ifdef CAMPAIGN_ACTOR_BINDINGS
 int TurretDefinition(const char *);
