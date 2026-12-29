@@ -40,6 +40,13 @@ static int Traverse(Fleet *f, Vehicle *v, SpPose *old, SpPose *next)
     return 1;
 }
 
+/* Script speed is a magnitude, like the speed of a player or mover.
+   Keep the signed velocity for travel, gears and track scrolling. */
+float VehicleScriptSpeed(const Vehicle *v)
+{
+    return fabsf(v->speed)*INCHES_PER_MPH;
+}
+
 int Drive(Fleet *f, Vehicle *v)
 {
     SpHost *h = f->world->host;

@@ -94,7 +94,7 @@ int VehicleSpeed(SpId id, float *speed)
 {
     Vehicle *v = FleetFind(&fleet,id);
     if (!v || (!v->running && !v->owner.generation)) return 0;
-    *speed = v->speed*INCHES_PER_MPH;
+    *speed = VehicleScriptSpeed(v);
     return 1;
 }
 

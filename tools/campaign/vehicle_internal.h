@@ -63,6 +63,7 @@ typedef struct {
 } Fleet;
 
 int DeferVehicleEvents(Fleet *, unsigned);
+float VehicleScriptSpeed(const Vehicle *);
 int Drive(Fleet *, Vehicle *);
 int DamageStep(Fleet *, Vehicle *);
 int VehicleHealth(Fleet *, Vehicle *);
