@@ -17,7 +17,16 @@ const SpField spPlayerFields[] = {
     SP_FIELD(SpPlayer, ps.viewHeightTarget, "i32"), SP_FIELD(SpPlayer, ps.viewHeightLerpTime, "i32"),
     SP_FIELD(SpPlayer, ps.leanf, "f32"), SP_FIELD(SpPlayer, ps.mantleState, "mantle"),
     SP_FIELD(SpPlayer, previous, "usercmd"), SP_FIELD(SpPlayer, support, "slot+generation"),
-    SP_FIELD(SpPlayer, supportOrigin, "vec3"), {0}
+    SP_FIELD(SpPlayer, input, "local-command"), SP_FIELD(SpPlayer, supportOrigin, "vec3"),
+    SP_FIELD(SpPlayer, ps.pm_type, "i32"), SP_FIELD(SpPlayer, ps.bobCycle, "i32"),
+    SP_FIELD(SpPlayer, ps.gravity, "i32"), SP_FIELD(SpPlayer, ps.speed, "i32"),
+    SP_FIELD(SpPlayer, ps.mins, "vec3"), SP_FIELD(SpPlayer, ps.maxs, "vec3"),
+    SP_FIELD(SpPlayer, ps.jumpTime, "i32"), SP_FIELD(SpPlayer, ps.jumpOriginZ, "f32"),
+    SP_FIELD(SpPlayer, ps.vLadderVec, "vec3"), SP_FIELD(SpPlayer, ps.movementDir, "i32"),
+    SP_FIELD(SpPlayer, ps.proneDirection, "f32"), SP_FIELD(SpPlayer, ps.proneDirectionPitch, "f32"),
+    SP_FIELD(SpPlayer, ps.proneTorsoPitch, "f32"), SP_FIELD(SpPlayer, ps.viewHeightLerpTarget, "i32"),
+    SP_FIELD(SpPlayer, ps.viewHeightLerpDown, "bool"), SP_FIELD(SpPlayer, ps.viewHeightLerpPosAdj, "f32"),
+    SP_FIELD(SpPlayer, ps.eventSequence, "i32"), SP_FIELD(SpPlayer, ps.events, "i32[4]"), {0}
 };
 static SpWorld *active;
 static bgs_t localState;

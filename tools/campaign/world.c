@@ -9,6 +9,8 @@ const SpField spBodyFields[] = {
     SP_FIELD(SpBody, id, "slot+generation"), SP_FIELD(SpBody, target, "slot+generation"),
     SP_FIELD(SpBody, nextTarget, "slot+generation"), SP_FIELD(SpBody, move, "motion"),
     SP_FIELD(SpBody, turn, "motion"), SP_FIELD(SpBody, solid, "bool"),
+    SP_FIELD(SpBody, brush, "u32"), SP_FIELD(SpBody, trigger, "i32"),
+    SP_FIELD(SpBody, radius, "f32"), SP_FIELD(SpBody, height, "f32"),
     SP_FIELD(SpBody, inside, "bool"), SP_FIELD(SpBody, fired, "bool"),
     SP_FIELD(SpBody, health, "i32"), SP_FIELD(SpBody, dead, "bool"), {0}
 };
