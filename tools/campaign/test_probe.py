@@ -99,6 +99,10 @@ class ScriptTests(unittest.TestCase):
         done = calls_walk.report(['walk-goal 3 2 TASK', 'objective-state 4 1 done',
                                   'objective-state 5 2 done','walk-end 5 approach 60 1 4 5 1 2 3 9 10'])
         self.assertEqual((done['done_tick'], done['reason']), (5, 'completed'))
+        win = calls_walk.report(['walk-goal 1 1 REACH', 'walk-destination next',
+                                 'walk-end 8 mission-success 60 1 4 5 1 2 3 9 10'])
+        self.assertEqual((win['reason'],win['destination']), ('mission-success','next'))
+        self.assertNotIn('done_tick',win)
         hit = calls_walk.report(['walk-clearance 95 0 1 1 0 2',
                                  'walk-end 100 obstructed 20 1 0 120 0 5 7 -1 -1'])
         self.assertEqual(hit['stalled_ticks'], 95)

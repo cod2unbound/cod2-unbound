@@ -94,7 +94,11 @@ python3 -B tools/campaign/calls_walk.py --build "$BUILD" --data "$DATA" \
 ```
 
 The driver steers toward the nearest marker of the first active or
-current objective. It checks the hull before joining the [navigation
+current objective. When following a tank formation it follows the lead
+vehicle's updated point and can back up to steer around an obstacle.
+Near a planting prompt it approaches the live use brush, presses Use on
+contact and backs away from the charge. The walker estimates the safe
+distance and time to wait. It checks the hull before joining the [navigation
 graph](navigation.md) and follows open links. The movement code handles
 ordinary input, including stance, jumps, ladders and the use button.
 The worker reads root translations for the ten climb animations from
@@ -108,7 +112,10 @@ in world units, closest marker distance, observed trigger contacts,
 path steps and final position. A moving or replaced marker can make the
 closest distance differ from the final distance to the initial target.
 Scripted rides and forced movement count toward travel. `done_tick`
-records a script confirmation. Reaching a marker, losing control or
+records a script confirmation. A mission that ends without changing
+the objective state reports `mission-success` and its requested destination
+separately. The probe uses a fresh direct session on medium difficulty
+and does not write progress. Reaching a marker, losing control or
 reaching the time limit does not count as completion. A worker error or
 stopped script makes the command fail. Films and slides are identified
 as presentations and tested by the opening check.

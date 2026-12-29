@@ -89,6 +89,9 @@ def report(lines):
         result.update(stalled_ticks=int(clearance[0]), linked_to=int(clearance[1]),
                       ahead=dict(zip(('stand', 'crouch', 'prone', 'raised'),
                                      (('open', 'world', 'entity')[int(v)] for v in clearance[2:]))))
+    destination = next((s.split()[1] for s in lines if s.startswith('walk-destination ')), None)
+    if destination and destination != '-':
+        result['destination'] = destination
     if goal:
         result.update(first_tick=int(goal[1]), objective_id=int(goal[2]), objective=goal[3])
     if end:
