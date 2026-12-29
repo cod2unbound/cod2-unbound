@@ -4,6 +4,8 @@
 #include <assert.h>
 #include <stdio.h>
 extern void MacWindow_SetBorderless(int enabled);
+extern void MacWindow_WatchDisplayWake(int enabled);
+extern int MacWindow_TakeDisplayWake(SDL_Window *window);
 int main(void)
 {
     @autoreleasepool {
@@ -19,6 +21,17 @@ int main(void)
         [NSApp unhide:nil];
         [NSApp activateIgnoringOtherApps:YES];
         SDL_Delay(200); SDL_PumpEvents();
+        NSNotificationCenter *workspace = NSWorkspace.sharedWorkspace.notificationCenter;
+        MacWindow_WatchDisplayWake(1);
+        assert(!MacWindow_TakeDisplayWake(window));
+        [workspace postNotificationName:NSWorkspaceScreensDidWakeNotification object:nil];
+        [workspace postNotificationName:NSWorkspaceScreensDidWakeNotification object:nil];
+        assert(MacWindow_TakeDisplayWake(window));
+        assert(!MacWindow_TakeDisplayWake(window));
+        [workspace postNotificationName:NSWorkspaceScreensDidWakeNotification object:nil];
+        MacWindow_WatchDisplayWake(0);
+        [workspace postNotificationName:NSWorkspaceScreensDidWakeNotification object:nil];
+        assert(!MacWindow_TakeDisplayWake(window));
         MacWindow_SetBorderless(1);
         [NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidResignKeyNotification object:wm.info.cocoa.window];
         assert(!NSApp.hidden);
