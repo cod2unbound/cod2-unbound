@@ -28,6 +28,8 @@ typedef struct {
     unsigned sidestep, attempts, rounds;
     int clip;
     float bearing, elevation;
+    float armorYaw, armorRange;
+    unsigned armorSince;
     int used, planted;
 } SpTactics;
 

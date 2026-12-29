@@ -131,6 +131,26 @@ static void Reposition(SpTactics *t, const SpObservation *o, SpControls *out)
     if (o->tick < t->sidestep) strcat(out->keys,t->attempts & 1 ? "d" : "a");
 }
 
+/* The sight is above the barrel. If a target stays in the same part
+   of the sight while stopped, try the upper hull before driving on. */
+static void EngageArmor(SpTactics *t, const SpObservation *o, SpControls *out)
+{
+    if (!t->armorRange || o->tick-t->lastSeen > 4 ||
+        fabsf(o->armorRange-t->armorRange) > 128 ||
+        fabsf(remainderf(o->aimYaw-t->armorYaw,360)) > 5) {
+        t->armorYaw = o->aimYaw;
+        t->armorRange = o->armorRange;
+        t->armorSince = o->tick;
+    }
+    unsigned age = o->tick-t->armorSince;
+    if (o->armorRange < 480) strcpy(out->keys,"s");
+    else if (age < 192) {
+        out->keys[0] = 0;
+        float rise = age < 64 ? 0 : age < 128 ? 28 : 48;
+        out->pitch -= (float)atan2(rise,o->armorRange)*(float)(180/M_PI);
+    }
+}
+
 void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)
 {
     unsigned now = o->tick;
@@ -174,7 +194,7 @@ void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)
         /* Leave space to coast to a stop and stay outside the blast.
            Only a target already visible through the sight supplies range. */
         if (!low && o->driving && o->armorRange > 0 && o->armorRange < 1200)
-            strcpy(out->keys,o->armorRange < 480 ? "s" : "");
+            EngageArmor(t,o,out);
         if (!low && !o->driving) {
             int crouch = strchr(out->keys,'c') != NULL, prone = strchr(out->keys,'z') != NULL;
             strcpy(out->keys,prone ? "z" : crouch ? "c" : "");

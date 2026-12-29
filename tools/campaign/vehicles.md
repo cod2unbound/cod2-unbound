@@ -105,6 +105,12 @@ These native handles do not belong in a saved game.
 
 ## Values still to verify against original play
 
+The test driver tries higher aim when the sight clears a ridge but the
+gun does not. Its estimates are 28 and 48 units of rise after 64 and
+128 ticks, then moving again at 192 ticks. A change of five degrees or
+128 units of range, or losing sight for over four ticks, restarts the
+attempt. These are control choices for the test window.
+
 * Route interpolation, lookahead and coasting through short segments,
   default speed, acceleration and turn limits for missing definitions.
 * Hull footprint and suspension probes, slope and step limits, reverse

@@ -140,6 +140,25 @@ int main(void)
     c = (SpControls){0,12,"s"};
     SpReact(&t,&o,&c);
     CHECK(!strcmp(c.keys,"shf"));
+    /* A stationary target beyond a ridge can be visible above the
+       muzzle. Try a higher aim, then move. Reset on a new bearing. */
+    SpTactics ridge = {0};
+    SpObservation armor = o;
+    armor.armorRange = 620;
+    armor.aimPitch = 7.4f;
+    for (int i = 0; i <= 192; ++i) {
+        armor.tick++;
+        c = (SpControls){0,12,"wa"};
+        SpReact(&ridge,&armor,&c);
+        if (i == 0) CHECK(c.pitch == armor.aimPitch && !strchr(c.keys,'w'));
+        if (i == 80) CHECK(c.pitch < 6 && c.pitch > 4);
+        if (i == 144) CHECK(c.pitch < 4);
+        if (i == 192) CHECK(!strncmp(c.keys,"wa",2));
+    }
+    armor.aimYaw += 20;
+    c = (SpControls){0,12,"wa"};
+    SpReact(&ridge,&armor,&c);
+    CHECK(c.pitch == armor.aimPitch && !strchr(c.keys,'w'));
     o.armorRange = 880;
     c = (SpControls){0,12,"wa"};
     SpReact(&t,&o,&c);
