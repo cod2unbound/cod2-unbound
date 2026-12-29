@@ -17,6 +17,9 @@ extern void CG_WeaponRunXModelAnims(playerState_t *, weaponInfo_t *);
 extern void AngleVectors(const float *, float *, float *, float *);
 extern void CG_ImpactMark(MaterialHandle, const float *, const float *, float, const float *, float);
 extern MaterialHandle CL_RegisterMaterial(const char *, int);
+extern MaterialHandle CL_RegisterMaterialNoMip(const char *, int);
+extern void CG_DrawFrameOverlay(float, float, float, float, const float *, MaterialHandle);
+extern refexport_t re;
 extern snd_alias_t *Com_PickSoundAlias(const char *);
 extern int SND_PlaySoundAlias(const snd_alias_t *, int, const float *, int, snd_alias_system_t);
 extern int XAnimGetLengthMsec(const XAnim *, unsigned);
@@ -88,6 +91,8 @@ static int Load(int index)
     if (!SpRigCreate(rig, 1024+id, models, tags, 2, clips, 22))
         return 0;
     weaponInfo_t *info = &cg_weaponsArray[id];
+    info->hADSOverlay = def->szOverlayMaterial && *def->szOverlayMaterial ?
+        CL_RegisterMaterialNoMip(def->szOverlayMaterial,7) : NULL;
     info->viewModelDObj = rig->object;
     info->tree = rig->tree;
     info->iPrevAnim = -1;
@@ -620,6 +625,30 @@ void SpArmsZoom(refdef_t *camera)
     }
 }
 
+/* The scope is a screen overlay. At full zoom the back of the physical
+   sight would cover the entire view. Use the SP weapon's own artwork,
+   size and transition fractions, leaving animation time running. */
+void SpArmsReticle(const refdef_t *camera)
+{
+    playerState_t *ps = &arms.frame;
+    int id = BG_GetViewmodelWeaponIndex(ps);
+    if (!id || !arms.guns[id].object || ps->fWeaponPosFrac <= 0) return;
+    MaterialHandle material = cg_weaponsArray[id].hADSOverlay;
+    if (!material) return;
+    const WeaponDef *def = BG_GetWeaponDef(id);
+    float fade = cg->playerEntity.bPositionToADS ? def->fAdsZoomInFrac : def->fAdsZoomOutFrac;
+    float alpha = ps->fWeaponPosFrac >= 1 ? 1 :
+        fade > 0 ? 1-(1-ps->fWeaponPosFrac)/fade : 0;
+    if (alpha <= .01f) return;
+    float scale = camera->height / 480.f;
+    float w = def->overlayWidth*scale, h = def->overlayHeight*scale;
+    if (w <= 0 || h <= 0) return;
+    float x = (camera->width-w)*.5f, y = (camera->height-h)*.5f;
+    const float color[] = {1,1,1,alpha};
+    re.DrawStretchPic(x,y,w,h,0,0,1,1,color,material);
+    CG_DrawFrameOverlay(x,x+w,y,y+h,color,material);
+}
+
 void SpArmsDraw(refdef_t *camera)
 {
     playerState_t *ps = &arms.frame;
@@ -632,7 +661,10 @@ void SpArmsDraw(refdef_t *camera)
     if (id && arms.guns[id].object) {
         SpArmsZoom(camera);
         CG_WeaponRunXModelAnims(ps, &cg_weaponsArray[id]);
-        SpRigDraw(&arms.guns[id], camera->vieworg, ps->viewangles, 1, 0);
+        if (ps->fWeaponPosFrac == 0) cg->playerEntity.bPositionToADS = 1;
+        if (ps->fWeaponPosFrac == 1) cg->playerEntity.bPositionToADS = 0;
+        if (!cg_weaponsArray[id].hADSOverlay || ps->fWeaponPosFrac < 1)
+            SpRigDraw(&arms.guns[id], camera->vieworg, ps->viewangles, 1, 0);
     }
     Effects(camera);
     for (int i = 0; i < SP_PROJECTILES; ++i) {

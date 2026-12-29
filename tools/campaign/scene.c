@@ -148,6 +148,7 @@ static void DrawScene(const SpFrame *frame, void *ctx)
     re.RenderScene(&camera);
     re.EndView(0);
     re.DoneRenderingViews();
+    SpArmsReticle(&camera);
     SpOverlayDraw(view->mission, frame, view->list, 0);
     int capture = view->training ? (view->capture || (!view->resumed && (s->tick == 163 || s->tick == 820))) :
                   view->resumed ? (s->tick == view->resumeTick+1 || s->tick == view->resumeTick+50) :
