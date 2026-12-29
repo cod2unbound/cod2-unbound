@@ -4,7 +4,7 @@
 #include "save_input.h"
 #include <string.h>
 
-enum { RECORD_BYTES = 32, MAX_TICKS = 72000, LOCAL_BUTTONS = 0x31711 };
+enum { RECORD_BYTES = 32, MAX_TICKS = 72000, LOCAL_BUTTONS = 0x31715 };
 
 static int Valid(const SpLocalInput *record)
 {

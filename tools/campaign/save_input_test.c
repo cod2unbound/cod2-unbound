@@ -9,7 +9,7 @@ int main(void)
 {
     SpSave save = {0};
     SpLocalInput record = {.input = {.forward = -127, .right = 127, .use = 1,
-        .buttons = 0x11001, .pitch = -83.5f, .yaw = 602.125f, .weapon = 57, .offhand = 19},
+        .buttons = 0x11005, .pitch = -83.5f, .yaw = 602.125f, .weapon = 57, .offhand = 19},
         .selected = 14, .reply = 2, .committed = 1}, out = {0};
     SpNumber(&save.state, 2);
     assert(SpRecordInput(&save.inputs, 2, &record) == SP_DAMAGED);
@@ -18,12 +18,15 @@ int main(void)
     record.input.pitch = NAN;
     assert(SpRecordInput(&save.inputs, 2, &record) == SP_DAMAGED);
     record.input.pitch = 1;
+    record.input.buttons |= 2;
+    assert(SpRecordInput(&save.inputs, 2, &record) == SP_DAMAGED);
+    record.input.buttons &= ~2;
     assert(SpRecordInput(&save.inputs, 2, &record) == SP_OK);
     assert(SpCheckInputs(&save) == SP_OK);
     assert(SpReadInput(&save.inputs, 1, &out) == SP_OK);
     assert(out.input.forward == -127 && out.input.right == 127 && out.input.use == 1);
     assert(out.input.pitch == -83.5f && out.input.yaw == 602.125f);
-    assert(out.input.buttons == 0x11001 && out.committed && out.reply == 2 && out.selected == 14);
+    assert(out.input.buttons == 0x11005 && out.committed && out.reply == 2 && out.selected == 14);
     assert(!out.input.weapon && !out.input.offhand);
     for (unsigned i = 0; i < 32; i += 4) {
         unsigned char previous[4];
