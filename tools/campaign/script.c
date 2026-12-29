@@ -52,6 +52,7 @@ _Noreturn void Stop(const char *reason)
 
 _Noreturn void Failure(const char *stage, unsigned int offset)
 {
+    if (!strcmp(stage,"assertion")) Location(scrVmPub.function_frame->fs.pos);
     MissionStats();
     printf("failed %s %s %u\n", stage, scrParserPub.scriptfilename ? scrParserPub.scriptfilename : "-", offset);
     longjmp(boundary, 2);
@@ -59,7 +60,16 @@ _Noreturn void Failure(const char *stage, unsigned int offset)
 
 void CompileError(unsigned int pos, const char *fmt, ...) { Failure("compile", pos); }
 void CompileError2(const char *pos, const char *fmt, ...) { Failure("link", 0); }
-void RuntimeError(const char *pos, unsigned int n, const char *msg, const char *dialog) { Location(pos); fprintf(stderr, "VM: %s\n", msg); Failure("runtime", n); }
+void RuntimeError(const char *pos, unsigned int n, const char *msg, const char *dialog)
+{
+    for (int i = 1; i < scrVmPub.function_count; ++i) {
+        Location(scrVmPub.function_frame_start[i].fs.pos);
+        fprintf(stderr, "caller %d\n", i);
+    }
+    Location(pos);
+    fprintf(stderr, "VM: %s\n", msg);
+    Failure("runtime", n);
+}
 void Com_Error(errorParm_t code, const char *fmt, ...) { Failure("engine", code); }
 void Com_Printf(const char *fmt, ...) {}
 void Com_DPrintf(const char *fmt, ...) {}
@@ -113,22 +123,59 @@ void *Hunk_ReallocateTempMemoryInternal(int size)
 }
 void *Hunk_AllocLowInternal(int size) { return Hunk_ReallocateTempMemoryInternal(size); }
 int Hunk_SetMark(void) { return 0; }
+/* Compiler scratch is a separate static arena and does not own bytecode. */
+void Hunk_ClearToMark(int mark) { Hunk_ClearTempMemoryHigh(); }
 void Scr_InitOpcodeLookup(void) {}
 
 void AddThreadStartOpcodePos(unsigned int pos) {}
 void Scr_PrintPrevCodePos(print_msg_type_t type, const char *pos, unsigned int index) {}
 int Scr_GetSourceBuffer(const char *pos) { return 0; }
 void dbg_end_probe(int probe) {}
+extern const char *SL_ConvertToString(unsigned);
+extern scr_anim_t Scr_GetAnim(unsigned, XAnimTree *);
+static char treeNames[256][128];
+static unsigned treeCount, clips;
+static SpClip library[16384];
+
+static unsigned ClipId(const char *name)
+{
+    for (unsigned i = 1; i <= clips; ++i)
+        if (!strcasecmp(library[i].name,name)) return i;
+    if (clips == 16383 || strlen(name) >= sizeof(library[0].name))
+        Failure("animation-capacity", clips);
+    strcpy(library[++clips].name,name);
+    return clips;
+}
+
+const SpClip *MissionClip(unsigned arg)
+{
+    scr_anim_t anim = Scr_GetAnim(arg,NULL);
+    if (!anim.index || anim.index > clips || !library[anim.index].rate)
+        Stop("animation missing-clip");
+    return library + anim.index;
+}
+
 void Scr_ResetAnimRefs(void) {}
 void Scr_UsingTree(const char *name, unsigned int pos)
 {
-    scrAnimPub.animTreeIndex = 1;
+    unsigned i = 1;
+    while (i <= treeCount && strcasecmp(treeNames[i],name)) ++i;
+    if (i > treeCount) {
+        if (i >= 256 || strlen(name) >= sizeof(treeNames[0])) Failure("animation-tree", i);
+        strcpy(treeNames[++treeCount],name);
+    }
+    scrAnimPub.animTreeIndex = i;
     puts("needs animation-tree");
 }
 void Scr_EmitAnimation(char *pos, unsigned int name, unsigned int src)
 {
-    memset(pos, 0, 4);
+    unsigned index = ClipId(SL_ConvertToString(name));
+    unsigned packed = ((unsigned)scrAnimPub.animTreeIndex << 16) | index;
+    memcpy(pos, &packed, 4);
 }
+/* This VM owns names and timing. A render tree lives only on the client. */
+XAnim *XAnimGetAnims(const XAnimTree *tree) { Stop("animation client-tree"); }
+const char *XAnimGetAnimTreeDebugName(const XAnim *anims) { return "campaign"; }
 XAnim *Scr_GetAnims(int index) { Stop("animation"); return NULL; }
 const char *XAnimGetAnimDebugName(const XAnim *anims, unsigned int index) { return ""; }
 /* An in-memory catalogue from the driver. Includes are linked by the
@@ -168,7 +215,7 @@ static void Location(const char *pos)
 
 static void ReadSources(void)
 {
-    char line[256];
+    char line[512];
     size_t total = 0;
     while (fgets(line, sizeof(line), stdin)) {
         unsigned length;
@@ -180,8 +227,39 @@ static void ReadSources(void)
             MissionWeapon(key, group, clip, maximum, initial);
             continue;
         }
-        if (sscanf(line, "tag %127s %127s", model, key) == 2) {
-            MissionTag(model, key);
+        if (sscanf(line,"clip %127s %d %d %d",key,&clip,&maximum,&initial) == 4) {
+            if (clip < 0 || clip > 65535 || maximum <= 0 || maximum > 32767 || (unsigned)initial > 1)
+                Failure("clip", clips);
+            SpClip *item = library + ClipId(key);
+            item->frames = clip;
+            item->rate = maximum;
+            item->loop = initial;
+            float *v = item->start;
+            int extra = sscanf(line,"clip %*s %*d %*d %*d %f %f %f %f",v,v+1,v+2,v+3);
+            if (extra > 0 && (extra != 4 || !isfinite(v[0]+v[1]+v[2]+v[3]))) Failure("clip-origin",clips);
+            continue;
+        }
+        float fight, distance;
+        if (sscanf(line,"range %47s %f %f",key,&fight,&distance) == 3) {
+            MissionRange(key,fight,distance);
+            continue;
+        }
+        if (sscanf(line, "gun %47s %127s", key, model) == 2) {
+            MissionGun(key,model);
+            continue;
+        }
+        int skip = 0;
+        if (sscanf(line, "tag %127s %127s %n", model, key, &skip) == 2) {
+            vec3_t transform[4] = {{1,0,0},{0,1,0},{0,0,1}};
+            char *p = line + skip;
+            if (*p) for (int i = 0; i < 12; ++i) {
+                char *next;
+                float value = strtof(p,&next);
+                if (p == next || !isfinite(value)) Failure("tag-transform", i);
+                transform[i/3][i%3] = value;
+                p = next;
+            }
+            MissionTag(model, key, transform);
             continue;
         }
         if (sscanf(line, "field %15s %127s", kind, key) == 2) {
@@ -224,8 +302,28 @@ char *Scr_AddSourceBuffer(const char *name, const char *file, const char *pos, u
    at run time, even when many functions are referenced but never executed. */
 static char native[1024][144];
 static unsigned count;
-#define SLOT(i) static void Fn##i(void) { Stop(native[i]); } \
-                static void Method##i(scr_entref_t ref) { Stop(native[i]); }
+
+/* As with endon, unwind the entire local call chain. An unsupported
+   native in a fork never returns invented data to its caller, and the
+   independent script which launched it can keep running. */
+static void Unsupported(const char *reason)
+{
+    extern unsigned GetSafeParentLocalId(unsigned);
+    int top = scrVmPub.function_count;
+    int first = top;
+    while (first > 1 && GetSafeParentLocalId(scrVmPub.function_frame_start[first].fs.localId))
+        --first;
+    if (!live || first <= 1)
+        Stop(reason);
+    if (!live->blocked++) live->firstBlocked = reason;
+    Location(scrVmPub.function_frame->fs.pos);
+    fprintf(stderr,"fork stopped at %u: %s\n",live->world->host->state.tick,reason);
+    printf("blocked %u %s\n",live->world->host->state.tick,reason);
+    for (int i = first; i <= top; ++i)
+        scrVmPub.function_frame_start[i].fs.pos = &g_EndPos;
+}
+#define SLOT(i) static void Fn##i(void) { Unsupported(native[i]); } \
+                static void Method##i(scr_entref_t ref) { Unsupported(native[i]); }
 #include "slots.inc"
 #undef SLOT
 #define SLOT(i) (BuiltinFunction)Fn##i,
@@ -280,6 +378,7 @@ SpMission *SpMissionStart(const char *script)
     MissionBind();
     if (!Scr_LoadScript(script))
         Failure("map-script", 0);
+    MissionLoadRoles();
     scrVarPub.endScriptBuffer = program + currentPos;
     scrCompilePub.script_loading = 0;
     scr_func_t entry = Scr_GetFunctionHandle(script, "main");
@@ -303,13 +402,14 @@ int SpMissionTick(SpHost *host)
 
 static int SweepTick(SpHost *host)
 {
-    return SpWorldTick(live->world, 0, NULL) && SpMissionTick(host);
+    return SpWorldTick(live->world, 0, live->contact) && SpMissionTick(host);
 }
 
-int SpMissionSweep(const char *script)
+int SpMissionSweepMap(const char *script, SpContact contact)
 {
     if (!SpMissionStart(script))
         return 2;
+    live->contact = contact;
     SpHost *host = live->world->host;
     while (!live->stop && MissionPending() && host->state.tick < 100)
         if (!SpAdvance(host, SP_TICK_MS, SweepTick, NULL, NULL))
@@ -319,4 +419,9 @@ int SpMissionSweep(const char *script)
         puts(MissionWaiting() ? "waiting" : "returned");
     SpMissionFinish();
     return 0;
+}
+
+int SpMissionSweep(const char *script)
+{
+    return SpMissionSweepMap(script,NULL);
 }

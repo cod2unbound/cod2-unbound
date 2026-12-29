@@ -42,6 +42,42 @@ class ScriptTests(unittest.TestCase):
         self.assertIn('method act', row['requests'])
         self.assertIn('animation-tree', row['requests'])
 
+    def test_animation_timing_and_attachment(self):
+        script = b"""
+        #using_animtree("fixture");
+        main() {
+            e = spawn("script_model", (10,0,0));
+            e setmodel("xmodel/test");
+            p = e gettagorigin("tag_seat");
+            if (p != (12,3,4)) bad_tag();
+            if (getanimlength(%wave) != .25) bad_length();
+            e animscripted("done", p, (0,0,0), %wave);
+            e waittill("done");
+            e delete();
+            if (isdefined(e) || isalive(e)) stale_reference();
+            reached();
+        }"""
+        payload = (b'clip wave 5 20 0\n'
+                   b'tag xmodel/test tag_seat 1 0 0 0 1 0 0 0 1 2 3 4\n'
+                   + sweep.script_input({'maps/demo.gsc': script}))
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', payload)
+        self.assertEqual(row['result'], 'stopped function reached')
+        self.assertEqual(row['tick'], 5)
+
+    def test_unavailable_fork_does_not_return_to_its_caller(self):
+        row = self.probe(b"""
+        main() {
+            thread worker();
+            wait .05;
+            if (isdefined(level.leaked)) bad_result();
+            finished();
+        }
+        worker() { helper(); level.leaked = true; }
+        helper() { unknown_service(); }
+        """)
+        self.assertEqual(row['blocked'], ['0 function unknown_service'])
+        self.assertEqual(row['result'], 'stopped function finished')
+
     def test_missing_source_is_a_failure(self):
         row = self.probe(b'main() { maps\\absent::other(); }')
         self.assertNotEqual(row['exit'], 0)
