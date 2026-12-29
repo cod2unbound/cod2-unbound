@@ -36,7 +36,7 @@ extern int R_HasPendingScreenshot(void);
 
 typedef struct {
     int check, steps, list, failed, record, fixture, training, capture;
-    int restoring, resumed, driving, sparse;
+    int restoring, resumed, driving, sparse, headless;
     unsigned resumeTick;
     uint16_t soundTicks[SP_SOUNDS];
     SpMission *mission;
@@ -66,6 +66,17 @@ static int Move(SpHost *host)
             return 0;
     }
     return 1;
+}
+
+static void LogView(View *view, const SpClock *s)
+{
+    if (view->check) {
+        if (s->tick == 1)
+            memcpy(view->start, s->eye, sizeof(view->start));
+        view->distance = hypotf(s->eye[0] - view->start[0], s->eye[1] - view->start[1]);
+        fprintf(stderr, "tick %u eye %.2f %.2f %.2f yaw %.2f travel %.2f sounds %d\n",
+                s->tick, s->eye[0], s->eye[1], s->eye[2], s->viewAngles[1], view->distance, view->steps);
+    }
 }
 
 static void DrawScene(const SpFrame *frame, void *ctx)
@@ -113,7 +124,8 @@ static void DrawScene(const SpFrame *frame, void *ctx)
         return;
     }
     if (view->driving) SpDriveCamera(&camera);
-    if (view->sparse && !view->capture && !R_HasPendingScreenshot()) {
+    if (view->headless || (view->sparse && !view->capture && !R_HasPendingScreenshot())) {
+        LogView(view,s);
         SpArmsDiscardBursts();
         return;
     }
@@ -163,13 +175,7 @@ static void DrawScene(const SpFrame *frame, void *ctx)
         else R_ScreenshotCommand(R_SCREENSHOT_JPG);
     }
     re.EndFrame();
-    if (view->check) {
-        if (s->tick == 1)
-            memcpy(view->start, s->eye, sizeof(view->start));
-        view->distance = hypotf(s->eye[0] - view->start[0], s->eye[1] - view->start[1]);
-        fprintf(stderr, "tick %u eye %.2f %.2f %.2f yaw %.2f travel %.2f sounds %d\n",
-                s->tick, s->eye[0], s->eye[1], s->eye[2], s->viewAngles[1], view->distance, view->steps);
-    }
+    LogView(view,s);
 }
 
 /* Test events stay on our own SDL queue, never the system input stream. */
@@ -488,7 +494,17 @@ static void Opening(const SpMission *mission)
     }
 }
 
-int SpScene(int check)
+/* Menu parsing still runs to interpret the player's training choices.
+   The reader also asks the renderer for each decorative background. */
+static MaterialHandle NoMaterial(const char *name, int flags, int track)
+{
+    (void)name;
+    (void)flags;
+    (void)track;
+    return NULL;
+}
+
+int SpScene(int check, int headless)
 {
     const char *map = getenv("COD2_CAMPAIGN_MAP");
     char path[96], script[80];
@@ -523,9 +539,19 @@ int SpScene(int check)
         view.driving = view.training = 1;
         view.sparse = getenv("COD2_CAMPAIGN_SPARSE") != NULL;
     }
-    if (!sdl_gl_window)
-        return 1;
-    SDL_SetWindowTitle(sdl_gl_window, "Campaign");
+    if (headless) {
+        if (!view.driving || SDL_InitSubSystem(SDL_INIT_EVENTS)) return 1;
+        /* Keep bones and collision in XModelLoad, without loading skins.
+           The camera has the same field of view as the window check. */
+        re.XModelAllowReadSurface = 0;
+        re.RegisterMaterial = NoMaterial;
+        cls.vidConfig.width = 1280;
+        cls.vidConfig.height = 720;
+        view.headless = 1;
+    } else {
+        if (!sdl_gl_window) return 1;
+        SDL_SetWindowTitle(sdl_gl_window, "Campaign");
+    }
     Com_LoadBsp(path);
     CM_LoadMap(path, &checksum);
     CM_LinkWorld();
@@ -535,6 +561,7 @@ int SpScene(int check)
     if (bytes <= 0 || !SpCampaignActors(bsp, bytes, NavCollision))
         return 1;
     int briefing = !strncmp(map, "movie_", 6) || !strncmp(map, "slideshow_", 10);
+    if (headless && briefing) return 2;
     Journal journal = {.disabled = briefing || view.fixture};
     if (!journal.disabled && !JournalStart(&journal,map)) return 1;
     SpSetLineTrace(SpLine);
@@ -562,25 +589,26 @@ int SpScene(int check)
                 hit.surfaceFlags,hit.contents,cm.numStaticModels);
     }
     Mantle_CreateAnims(Hunk_AllocXAnimServer);
-    re.LoadWorld(path, NULL);
+    if (!headless) re.LoadWorld(path, NULL);
     Opening(mission);
     SpPlayerInit(&player, world);
-    view.numBrushes = cm.numSubModels;
-    view.brushes = SpAlloc(host, view.numBrushes * sizeof(*view.brushes));
-    if (!view.brushes)
-        return 1;
-    for (unsigned i = 1; i < view.numBrushes; i++)
-        view.brushes[i] = re.RegisterInlineModel(i);
-    SpOverlayInit();
+    if (!headless) {
+        view.numBrushes = cm.numSubModels;
+        view.brushes = SpAlloc(host, view.numBrushes * sizeof(*view.brushes));
+        if (!view.brushes) return 1;
+        for (unsigned i = 1; i < view.numBrushes; i++)
+            view.brushes[i] = re.RegisterInlineModel(i);
+        SpOverlayInit();
+    }
     if (!briefing && !SpArmsInit(mission))
         return 1;
     for (unsigned i = 1; i < host->count; ++i)
         if (!briefing && host->entities[i].visible && !SpSceneModel(mission,&host->entities[i].pose,NULL))
             return 1;
-    re.FinishLoadingModels();
+    if (!headless) re.FinishLoadingModels();
     Com_LoadSoundAliases(path, "all_sp", SASYS_CGAME);
     SpSetAliasLookup(HasAlias);
-    re.EndRegistration();
+    if (!headless) re.EndRegistration();
     Com_UnloadBsp();
     fprintf(stderr, "Campaign ready: %s %dx%d, %u entities, %u triggers\n",
             path, cls.vidConfig.width, cls.vidConfig.height, host->count, world->triggers);
@@ -719,6 +747,6 @@ int SpScene(int check)
     if (!SpVehicleProof(world)) ok = 0;
     SpMissionFinish();
     SND_Shutdown();
-    re.Shutdown(1);
+    if (!headless) re.Shutdown(1);
     return ok ? result : 1;
 }

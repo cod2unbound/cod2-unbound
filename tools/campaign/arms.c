@@ -624,7 +624,7 @@ float SpArmsZoom(refdef_t *camera)
             camera->fov_x += ps->fWeaponPosFrac * (def->fAdsZoomFov-camera->fov_x);
             camera->fov_y = atanf(tanf(camera->fov_x*(float)M_PI/360)*camera->height/camera->width)*360/(float)M_PI;
         }
-        if (ps->fWeaponPosFrac > 0 && cg_weaponsArray[id].hADSOverlay)
+        if (ps->fWeaponPosFrac > 0 && def->szOverlayMaterial && *def->szOverlayMaterial)
             return .9f*fminf(def->overlayWidth,def->overlayHeight)/480;
     }
     return 0;

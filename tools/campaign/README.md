@@ -279,6 +279,12 @@ For Moscow, `--training FILE` can play an existing input prefix. The
 driver takes over one tick after the last row. A verified `--resume`
 is a separate leg and must be reported as such.
 
+`--headless` runs the same client with SDL events and no video device.
+It keeps the 1280×720 camera, model bones, collision, sound timing and
+local input. It skips skins, drawing, visual effects and screenshots.
+Use it to explore routes, then repeat with drawing for picture evidence.
+Like `--sparse`, it requires `--check --drive`. Choose one or the other.
+
 By default the driver follows the compass bearing through the path graph.
 It can use a door or plant a charge when the use hint appears. It backs
 away after planting. The health overlay and cover warning make it back
