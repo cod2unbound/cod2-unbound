@@ -19,6 +19,7 @@ if (retrying()) {
 
 function mount() {
   const launcher = createLauncher()
+  if (launcher.touch) document.documentElement.classList.add("touch-launcher")
   const root = createRoot(document.getElementById("launcher")!)
 
   /* `?host` is the panel over a running game: who can join the match in this tab, and why a server is gone. The page is transparent, and the

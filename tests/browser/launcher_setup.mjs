@@ -827,3 +827,27 @@ test('a refused folder is named for what it is: not the game, an older copy, or 
   assert.deepEqual(await look(cut.slice(1)), ['Some game files are missing or damaged', '15 of 16 game archives found']);
   assert.deepEqual(await look(cut.slice(0, 15)), ['Some game files are missing or damaged', '15 of 16 game archives found'], 'an older copy with a fault of its own');
 });
+
+test('touch is a choice for this tab, never a way past graphics or storage checks', async () => {
+  const {phone, touchEnabled} = await import(new URL('launcher/src/lib/setup.ts', root));
+  const {env} = page();
+  env.matchMedia = query => ({matches: query === '(pointer: coarse)'});
+  env.document.createElement = () => ({getContext: () => ({})});
+  env.FileSystemFileHandle = {prototype: {createWritable() {}}};
+  env.navigator.storage.getDirectory = () => {};
+  assert(phone(env));
+  assert(!touchEnabled(env));
+  assert.equal(browserCheck(env).find(row => !row.ok).t, 'Keyboard and mouse');
+  env.sessionStorage.setItem(env.GameLaunch.scope + 'touch', '1');
+  assert(touchEnabled(env));
+  assert.equal(browserCheck(env), null);
+  delete env.navigator.storage.getDirectory;
+  assert.equal(browserCheck(env).find(row => !row.ok).t, 'Room for the game');
+  env.document.createElement = () => ({getContext: () => null});
+  assert.equal(browserCheck(env).find(row => !row.ok).t, '3D graphics');
+  env.matchMedia = query => ({matches: query !== '(hover: hover)'});
+  assert(!touchEnabled(env));
+  env.matchMedia = query => ({matches: query === '(pointer: coarse)'});
+  env.sessionStorage.getItem = () => { throw Error('unavailable'); };
+  assert(!touchEnabled(env));
+});
