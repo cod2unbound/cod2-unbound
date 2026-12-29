@@ -2,6 +2,7 @@ using CoD2Unbound.Core;
 using System.Collections.Immutable;
 using System.IO.Compression;
 using System.Runtime.CompilerServices;
+using System.Text;
 
 namespace CoD2Unbound.Linux.Tests;
 
@@ -42,7 +43,12 @@ internal static class SteamCases
         await Refused(() => install.RunAsync(existing, language, progress));
         await Refused(() => install.RunAsync(link, language, progress));
         await Refused(() => install.RunAsync(Path.Join(games, "../outside"), language, progress));
-        await Refused(() => install.RunAsync(Path.Join(games, new string('a', 161)), language, progress));
+        string parent = Path.Join(scratch, string.Join('/', Enumerable.Repeat(new string('p', 200), 4)));
+        string destination = Path.Join(parent, new string('a', 928 - Encoding.UTF8.GetByteCount(parent) - 1));
+        var deep = new LinuxSteamInstall(parent, state, simulation, _ => room);
+        Check((await deep.OfferAsync(destination, language)).HasRoom, "Full-length download folder");
+        await Refused(() => deep.RunAsync(destination + "b", language, progress));
+        Check(!Directory.Exists(parent), "An overlong destination leaves no folders behind");
         var library = Path.Join(scratch, "steamapps", "common");
         await Refused(() => new LinuxSteamInstall(library, state, simulation, _ => room)
             .RunAsync(Path.Join(library, "CoD2"), language, progress));

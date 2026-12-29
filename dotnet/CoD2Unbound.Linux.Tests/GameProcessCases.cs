@@ -93,6 +93,19 @@ internal static class GameProcessCases
         };
         Check(string.Join(' ', dedicated.EngineArguments).Contains("+set dedicated 1 ") &&
             dedicated.EnvironmentChanges["COD2_CAPTURE_SERVER_CONSOLE"] == "1", "Local server stays unlisted");
+        string longRoot = string.Concat(Enumerable.Repeat("/" + new string('a', 231), 4));
+        foreach (var edition in new[] { GameEdition.Original, GameEdition.Cod2x })
+        {
+            var engine = server with { Edition = edition };
+            var longPlan = LinuxProcessSupervisor.Dedicated(engine, longRoot, longRoot, 28960, false,
+                "192.168.100.100", new string('m', 32));
+            Check(Encoding.UTF8.GetByteCount("+set dedicated 1 " + string.Join(' ', longPlan.EngineArguments)) == 2048 &&
+                longPlan.EngineArguments[^1] == HostingConfig.ConfigName, "Long server plan keeps the last option");
+            await ExpectAsync<LaunchPlanException>(() => Task.FromResult(
+                LinuxProcessSupervisor.Dedicated(engine, longRoot + "b", data, 28960, false, "127.0.0.1", null)));
+            await ExpectAsync<LaunchPlanException>(() => Task.FromResult(
+                LinuxProcessSupervisor.Dedicated(engine, home, longRoot + "b", 28960, false, "127.0.0.1", null)));
+        }
         string config = Path.Join(home, "main/server.cfg");
         var failure = new LinuxProcessSupervisor([server], logs, _ =>
         {

@@ -1,5 +1,6 @@
 using CoD2Unbound.Core;
 using System.IO.Compression;
+using System.Text;
 using System.Text.Json;
 
 namespace CoD2Unbound.Linux.Tests;
@@ -104,8 +105,16 @@ internal static class GameDiscoveryCases
         Check(copies.Length == expected.Length && expected.ToHashSet(StringComparer.Ordinal)
             .SetEquals(copies.Select(copy => copy.DataPath)), "Prefix, library, mount and link handling");
         Check(Inspect(partial) == SetupDataState.Damaged, "Incomplete copy");
-        Check(Inspect(longPath) == SetupDataState.PathTooLong, "UTF-8 path length");
-        Check(SetupDiscovery.FirstCompleteOverlongCopy(files, copies)?.DataPath == longPath, "Overlong copy recovery");
+        Check(Inspect(longPath) == SetupDataState.Found, "A game beyond the old path limit is usable");
+        string parent = Path.Join(root, string.Join('/', Enumerable.Repeat(new string('p', 200), 4)));
+        string leaf = "界" + new string('a', 928 - Encoding.UTF8.GetByteCount(parent + "/界"));
+        string atLimit = Install(parent, leaf);
+        string overLimit = Install(parent, leaf + "b");
+        var mountedCopies = new LinuxGameDiscovery(home, [atLimit, overLimit])
+            .DiscoverAsync(default).AsTask().GetAwaiter().GetResult();
+        Check(Inspect(atLimit) == SetupDataState.Found && Inspect(overLimit) == SetupDataState.PathTooLong,
+            "The path limit counts UTF-8 bytes");
+        Check(SetupDiscovery.FirstCompleteOverlongCopy(files, mountedCopies)?.DataPath == overLimit, "Overlong copy recovery");
         Check(Inspect(mounted) == SetupDataState.Found, "Mounted copy");
         Folder(mounted, ".DepotDownloader");
         Check(Inspect(mounted) == SetupDataState.UnfinishedSteam, "Download marker");

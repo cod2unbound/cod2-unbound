@@ -193,6 +193,8 @@ public sealed partial record GameLaunchPlan(ImmutableArray<string> Arguments, La
     public static GameLaunchPlan Dedicated(GameEdition edition, string dataPath, string homePath, int port, bool listed,
         string bind = "0.0.0.0", string? mod = null)
     {
+        if ((SetupDiscovery.DataPathProblem(dataPath) ?? SetupDiscovery.DataPathProblem(homePath)) is { } pathProblem)
+            throw new LaunchPlanException(pathProblem);
         if (!dataPath.StartsWith('/') || !homePath.StartsWith('/') ||
             dataPath.AsSpan().ContainsAny("\"+;\n\r") || homePath.AsSpan().ContainsAny("\"+;\n\r"))
             throw new LaunchPlanException("The game or server folder has a quote, plus sign or semicolon in its path, which the game can’t read. Move it and try again.");

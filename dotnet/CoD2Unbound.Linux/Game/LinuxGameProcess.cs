@@ -25,12 +25,10 @@ internal sealed class LinuxProcessSupervisor(IEnumerable<GameBinary> binaries, s
             throw new LaunchPlanException("Choose a valid IPv4 address and port.", "hosting.invalidEndpoint");
 
         var plan = GameLaunchPlan.Dedicated(binary.Edition, data, home, port, listed && !IPAddress.IsLoopback(ip), ip.ToString(), mod);
-        // The native dedicated entry point prepends this before copying into its 2048-byte buffer.
+        // The dedicated entry point prepends this command before the engine parses the options.
         string[] full = ["+set", "dedicated", "1", .. plan.Arguments];
         if (EngineCommandLine.Problem(full, binary.Edition) is { } problem)
             throw new LaunchPlanException(problem);
-        if (Encoding.UTF8.GetByteCount(string.Join(' ', full)) > 2047)
-            throw new LaunchPlanException("Shorten the server or game folder path before starting the server.");
         return new(binary.Path, home, home, plan.Arguments, [])
         {
             EnvironmentChanges = ImmutableDictionary<string, string?>.Empty.Add("COD2_CAPTURE_SERVER_CONSOLE", "1")
