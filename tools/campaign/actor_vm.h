@@ -6,6 +6,7 @@
 /* Opt-in only. Collision stays in the map process, outside the VM library. */
 SP_API int SpActorPosture(SpId id);
 SP_API void SpTraceSoldiers(SpRayHit *, const float *, const float *, SpId);
+SP_API Nav *SpCampaignGraph(void);
 SP_API int SpCampaignActors(const void *, size_t, int (*)(Nav *));
 SP_API int SpActorSweep(const char *, const unsigned char *, size_t, int (*)(Nav *));
 #if defined(CAMPAIGN_ACTOR_BINDINGS)

@@ -62,6 +62,17 @@ class ScriptTests(unittest.TestCase):
         self.assertIn('method act', row['requests'])
         self.assertIn('animation-tree', row['requests'])
 
+    def test_walk_result(self):
+        import calls_walk
+        result = calls_walk.report(['walk-goal 3 2 TASK', 'walk-trigger 5 1',
+                                    'blocked 12 function later',
+                                    'walk-end 14 at-marker 60 1 4 5 1 2 3 9 10'])
+        self.assertEqual(result['contacts'], 1)
+        self.assertEqual(result['reason'], 'at-marker')
+        self.assertEqual(result['objective'], 'TASK')
+        self.assertEqual(result['stop_count'], 1)
+        self.assertEqual(calls_walk.report([])['reason'], 'worker-error')
+
     def test_sight(self):
         data = b'sight test 0 100\n' + b'15 .5\n'*17
         body = b"""

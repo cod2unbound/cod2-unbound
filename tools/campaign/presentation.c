@@ -358,7 +358,13 @@ static void AddObjective(void)
     if (Scr_GetNumParam() > 3 && Scr_GetType(3)) Position(obj, 3);
     printf("objective %u %d %s %s\n", host->state.tick, i, obj->state, obj->text);
 }
-static void State(void) { SpObjective *obj = ui->objectives+ObjectiveIndex(); STORE(obj->state, Scr_GetString(1)); }
+static void State(void)
+{
+    int index = ObjectiveIndex();
+    SpObjective *obj = ui->objectives+index;
+    STORE(obj->state, Scr_GetString(1));
+    printf("objective-state %u %d %s\n",host->state.tick,index,obj->state);
+}
 static void String(void)
 {
     SpObjective *obj = ui->objectives+ObjectiveIndex();

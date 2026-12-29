@@ -229,6 +229,10 @@ static int RunMap(char **argv)
     traces.checkcount.verts = CM_Hunk_Alloc(cm.vertCount * sizeof(int), "verts", 0);
 
     SpVehicleGroundProvider(VehicleTerrain);
+    if (!strncmp(argv[6],"walk:maps/",10)) {
+        extern int CallsWalk(const void *, size_t, const char *);
+        return CallsWalk(map,length,argv[6]+5);
+    }
     if (!strncmp(argv[6],"drive:maps/",11)) return SpVehicleDriveProbe(argv[6]+6);
     if (!strcmp(argv[6], "nav:checkpoint")) return SpCheckpointWorker(map, length);
     if (!strncmp(argv[6],"script:maps/",12)) {

@@ -32,7 +32,7 @@ set(movement player.c movement_services.c unarmed.c
   ${pc}/bgame/bg_pmove.c ${pc}/bgame/bg_slidemove.c ${pc}/bgame/bg_jump.c
   ${pc}/bgame/bg_misc.c ${pc}/bgame/bg_mantle.c ${pc}/universal/q_shared.c
   ${pc}/win32/win_shared.c host.c world.c ${pc}/universal/com_math.c)
-campaign_target(campaign_map ${movement} map.c view.c collision.c
+campaign_target(campaign_map ${movement} calls_walk.c map.c view.c collision.c
   ${pc}/qcommon/com_bsp_load_obj.c ${pc}/qcommon/md4.c
   ${pc}/qcommon/cm_load_obj.c ${pc}/qcommon/cm_test.c ${pc}/qcommon/cm_mesh.c
   ${pc}/qcommon/cm_trace.c ${pc}/qcommon/cm_tracebox.c)

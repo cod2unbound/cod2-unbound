@@ -37,6 +37,8 @@ static struct {
 
 /* Installed while the BSP is resident. NavLoad copies the graph into
    the level arena before the client releases the original map. */
+Nav *SpCampaignGraph(void) { return &vm.graph; }
+
 int SpCampaignActors(const void *bsp, size_t bytes, int (*collision)(Nav *))
 {
     if (!bsp || !collision || vm.collision || !NavHeader(bsp, bytes)) return 0;
