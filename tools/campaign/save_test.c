@@ -1,0 +1,92 @@
+#include "save.h"
+#undef NDEBUG
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <zlib.h>
+
+static const char file[] = "campaign-local/current.sp";
+static void Write(const char *name, const void *p, size_t n)
+{
+    FILE *f = fopen(name, "wb");
+    assert(f && fwrite(p, 1, n, f) == n && !fclose(f));
+}
+
+static void Check(unsigned char *p, size_t n, SpResult expected, SpSave *live)
+{
+    Write(file, p, n);
+    unsigned char *old = live->state.data;
+    assert(SpReadSave(".", 0, "demo", NULL, live) == expected);
+    assert(live->state.data == old && SpWord(old) == 7);
+}
+
+int main(void)
+{
+    char dir[] = "profile-test-XXXXXX";
+    assert(mkdtemp(dir) && !chdir(dir));
+    SpSave save = {.map = "demo", .content = {1}}, live = {0};
+    SpNumber(&save.progress, 1);
+    SpNumber(&save.state, 7);
+    SpBytes(&save.inputs, "abc", 3);
+    Write("multiplayer", "unchanged", 9);
+    assert(SpReadSave(".", 0, NULL, NULL, &live) == SP_MISSING);
+    assert(SpPublish(".", &save) == SP_OK);
+    save.state.data[0] = 9;
+    assert(SpPublish(".", &save) == SP_OK);
+    assert(SpReadSave(".", 0, "demo", save.content, &live) == SP_OK && SpWord(live.state.data) == 9);
+    assert(SpReadSave(".", 1, "demo", save.content, &live) == SP_OK && SpWord(live.state.data) == 7);
+    assert(SpReadSave(".", 0, "other", NULL, &live) == SP_MAP);
+    save.content[3] = 1;
+    assert(SpReadSave(".", 0, "demo", save.content, &live) == SP_CONTENT);
+    assert(SpWord(live.state.data) == 7);
+    /* Fail before replacing either generation, even with a complete temp file. */
+    assert(!mkdir("campaign-local/backup.sp", 0700));
+    assert(SpPublish(".", &save) == SP_IO);
+    assert(!rmdir("campaign-local/backup.sp"));
+    save.state.failed = 1;
+    assert(SpPublish(".", &save) == SP_IO);
+    save.state.failed = 0;
+    unsigned char p[512];
+    FILE *f = fopen(file, "rb");
+    assert(f);
+    size_t n = fread(p, 1, sizeof(p), f);
+    assert(feof(f) && !fclose(f) && n == 119 && p[n-8] == 9);
+    for (size_t i = 0; i < n; i++)
+        Check(p, i, SP_DAMAGED, &live);
+    for (size_t i = 0; i < n; i++) {
+        p[i] ^= 1;
+        Check(p, n, i >= 8 && i < 12 ? SP_VERSION : SP_DAMAGED, &live);
+        p[i] ^= 1;
+    }
+    p[n] = 0;
+    Check(p, n+1, SP_DAMAGED, &live);
+    for (unsigned i = 0; i < 5; i++) {
+        unsigned char bad[512];
+        memcpy(bad, p, n);
+        if (i < 3)
+            memset(bad + 92 + i*4, 255, 4);
+        else if (i == 3)
+            memset(bad + 12, 'x', 48);
+        else
+            bad[12] = '/';
+        uint32_t crc = crc32(0, bad, n-4);
+        for (int j = 0; j < 4; j++)
+            bad[n-4+j] = crc >> (8*j);
+        Check(bad, n, SP_DAMAGED, &live);
+    }
+    assert(SpPublish(".", &save) == SP_OK);
+    assert(SpReadSave(".", 1, NULL, NULL, &live) == SP_OK && SpWord(live.state.data) == 7);
+    assert(!unlink(file) && !symlink("../multiplayer", file));
+    assert(SpPublish(".", &save) == SP_IO && SpReadSave(".", 0, NULL, NULL, &live) == SP_IO);
+    f = fopen("multiplayer", "rb");
+    assert(f && fread(p, 1, sizeof(p), f) == 9 && !memcmp(p, "unchanged", 9) && !fclose(f));
+    SpDiscard(&save);
+    SpDiscard(&live);
+    assert(!unlink(file) && !unlink("campaign-local/previous.sp") && !unlink("multiplayer"));
+    assert(!rmdir("campaign-local") && !chdir("..") && !rmdir(dir));
+    puts("PASS atomic save, previous generation, isolation and damaged files");
+    return 0;
+}
