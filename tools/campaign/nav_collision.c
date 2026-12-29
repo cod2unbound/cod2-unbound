@@ -10,12 +10,13 @@ extern int CM_TransformedBoxTrace(trace_t *, const float *, const float *, const
 typedef struct {
     SpId id;
     float origin[3], angles[3];
-    int solid;
+    int solid, closed;
 } Brush;
 
 typedef struct {
     SpWorld *world;
     unsigned count;
+    int dirty;
     Brush items[];
 } Obstacles;
 
@@ -39,7 +40,8 @@ static int Trace(void *context, const float *from, const float *to, int stance)
         return 1;
     for (unsigned i = 0; i < list->count; i++) {
         SpBody *b = SpBodyFor(list->world, list->items[i].id);
-        if (!b || !b->solid || !b->brush || b->brush >= (unsigned)cm.numSubModels)
+        if (!b || (!b->solid && !(stance && list->items[i].closed)) ||
+            !b->brush || b->brush >= (unsigned)cm.numSubModels)
             continue;
         SpPose *pose = &list->world->host->entities[b->id.slot].pose;
         cmodel_t *model = cm.cmodels+b->brush;
@@ -60,14 +62,29 @@ static int Trace(void *context, const float *from, const float *to, int stance)
     return 0;
 }
 
+static int BlockBrush(void *context, SpId id, int closed)
+{
+    Obstacles *list = context;
+    for (unsigned i = 0; i < list->count; i++) {
+        Brush *item = list->items+i;
+        if (item->id.generation == id.generation && item->id.slot == id.slot) {
+            list->dirty |= item->closed != closed;
+            item->closed = closed;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static int Changed(void *context)
 {
     Obstacles *list = context;
-    int changed = 0;
+    int changed = list->dirty;
+    list->dirty = 0;
     for (unsigned i = 0; i < list->count; i++) {
         Brush *item = list->items+i;
         SpBody *b = SpBodyFor(list->world, item->id);
-        int solid = b && b->solid;
+        int solid = b && (b->solid || item->closed);
         if (solid != item->solid) {
             item->solid = solid;
             changed = 1;
@@ -100,6 +117,7 @@ int NavCollision(Nav *g)
             list->items[list->count++].id = b->id;
         }
     }
+    g->blockBrush = BlockBrush;
     g->changed = Changed;
     Changed(list);
     g->trace = Trace;

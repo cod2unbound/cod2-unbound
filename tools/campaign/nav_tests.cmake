@@ -1,0 +1,12 @@
+campaign_target(campaign_nav_test host.c world.c nav.c nav_route.c nav_test.c)
+add_test(NAME navigation COMMAND campaign_nav_test)
+campaign_target(campaign_route_test host.c world.c nav_route.c nav_route_test.c)
+add_test(NAME routes COMMAND campaign_route_test)
+campaign_target(campaign_actor_test host.c world.c nav_route.c actor.c actor_test.c)
+add_test(NAME soldiers COMMAND campaign_actor_test)
+campaign_target(campaign_actor_vm_test actor_vm_test.c)
+target_link_libraries(campaign_actor_vm_test PRIVATE campaign_vm)
+add_test(NAME soldier_scripts COMMAND "${Python3_EXECUTABLE}" -B
+  "${CMAKE_CURRENT_SOURCE_DIR}/actor_vm_test.py" "$<TARGET_FILE_DIR:campaign_actor_vm_test>")
+campaign_target(campaign_optimal_test host.c world.c nav_route.c nav_optimal_test.c)
+add_test(NAME shortest_paths COMMAND campaign_optimal_test)

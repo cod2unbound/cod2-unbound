@@ -33,6 +33,7 @@ typedef struct {
     NavTrace trace; /* stance zero is a point sight test */
     void *context;
     int (*changed)(void *);
+    int (*blockBrush)(void *, SpId, int);
     NavDanger dangers[64];
     unsigned dangerCount;
     NavNode *nodes;

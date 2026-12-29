@@ -1,5 +1,6 @@
 #include "probe.h"
 #include "actor.h"
+#include "actor_vm.h"
 
 int NavProbe(SpWorld *w, const void *bsp, size_t bytes, const char *mode)
 {
@@ -9,6 +10,8 @@ int NavProbe(SpWorld *w, const void *bsp, size_t bytes, const char *mode)
     Nav g;
     size_t size = map->lumps[38].filelen;
     const unsigned char *data = size ? (const unsigned char *)bsp + map->lumps[38].fileofs : NULL;
+    if (!strncmp(mode, "script:", 7))
+        return SpActorSweep(mode+7, data, size, NavCollision);
     const char *error = NavLoad(&g, w, data, size);
     if (error) {
         fprintf(stderr, "navigation: %s\n", error);

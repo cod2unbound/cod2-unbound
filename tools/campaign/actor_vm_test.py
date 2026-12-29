@@ -1,0 +1,101 @@
+"""Run a synthetic two-node mission through the actual compiler and VM."""
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+
+import sweep
+
+BUILD = Path(sys.argv.pop(1))
+
+
+class TestActors(unittest.TestCase):
+    def run_script(self, body, stop):
+        records = [
+            ('info_player_start', '0 300 0', {}),
+            ('node_pathnode', '0 0 0', {}),
+            ('node_cover_crouch', '60 0 0', {'targetname': 'safe', 'radius': '18'}),
+            ('actor_axis_demo', '0 0 0', {'spawnflags': '1', 'count': '1'}),
+        ]
+        data = bytearray()
+        for cls, origin, extra in records:
+            for k, v in dict(classname=cls, origin=origin, **extra).items():
+                data.extend(f'{k}\0{v}\0'.encode())
+            data.append(0)
+        payload = f'entities {len(data)}\n'.encode() + data
+        payload += sweep.script_input({'maps/demo.gsc': body})
+        result = subprocess.run([BUILD/'campaign_actor_vm_test'], input=payload,
+                                capture_output=True, timeout=10)
+        self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
+        self.assertIn(b'stopped ' + stop, result.stdout.splitlines(), (result.stdout, result.stderr))
+
+    def test_spawn_cover_and_goal_notify(self):
+        self.run_script(b'''
+        main() {
+            sp = getspawnerteamarray("axis");
+            if (sp.size != 1 || isai(sp[0])) bad_source();
+            sp[0] setspawnerteam("allies");
+            a = sp[0] dospawn();
+            if (!isai(a) || a.team != "allies" || sp[0].count != 0) bad_spawn();
+            if (isdefined(sp[0] dospawn())) duplicate();
+            ai = getaiarray("allies");
+            if (ai.size != 1 || ai[0] != a || !issentient(level.player)) bad_list();
+            n = getnode("safe","targetname");
+            nodes = getallnodes();
+            if (nodes.size != 2 || n.type != "Cover Crouch" || n.radius != 18) bad_node();
+            a allowedstances("crouch", "stand");
+            if (a isstanceallowed("prone")) bad_stance();
+            a.goalradius = 4;
+            if (!(a usecovernode(n)) || a.covernode != n) bad_claim();
+            a waittill("goal");
+            if (a.origin != n.origin || a getstance() != "crouch") bad_arrival();
+            a setgoalentity(level.player);
+            if (isdefined(a.covernode)) leaked();
+            complete();
+        }
+        ''', b'function complete')
+
+    def test_death_notify(self):
+        self.run_script(b'''
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a thread kill_later();
+            a waittill("death");
+            ai = getaiarray();
+            if (isalive(a) || ai.size) ghost();
+            complete();
+        }
+        kill_later() { wait .05; self.health = 0; }
+        ''', b'function complete')
+
+    def test_script_hazard_and_block(self):
+        self.run_script(b'''
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a.pacifist = true;
+            n = getnode("safe", "targetname");
+            a setgoalnode(n);
+            n disconnectpaths();
+            wait .10;
+            if (a.origin != (0,0,0)) ignored_block();
+            n connectpaths();
+            badplace_cylinder("x", -1, (30,0,0), 12, 72, "axis");
+            wait .10;
+            if (a.origin != (0,0,0)) ignored_hazard();
+            badplace_delete("x");
+            a waittill("goal");
+            complete();
+        }
+        ''', b'function complete')
+
+    def test_named_stops(self):
+        self.run_script(b'main() { sp=getspawnerarray(); a=sp[0] dospawn(); a reacquirestep(); }',
+                        b'method reacquirestep')
+        self.run_script(b'main() { sp=getspawnerarray(); a=sp[0] dospawn(); a.baseaccuracy=.7; }',
+                        b'field actor.baseaccuracy')
+
+
+if __name__ == '__main__':
+    unittest.main()
