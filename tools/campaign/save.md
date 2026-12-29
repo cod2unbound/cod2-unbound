@@ -105,6 +105,12 @@ how many compared ticks had a live VM. A stopped VM can still have
 suspended children while the player and world keep moving. Add
 `--require-live` to fail on such stops. Use `--map NAME --scripted` to
 require an authored save and at least one following tick in a 100-tick
-run. The data-free tests cover timers, notifications, cancellation,
+run. The separate `--fixture` run uses the installed geometry and entity
+records with a synthetic script on each map. It requires a timer, a
+notification and a moving platform to resume and reach a transition.
+Its rows are explicitly marked `fixture`. They measure the VM and map
+integration independently of the installed mission scripts.
+
+The data-free tests cover timers, notifications, cancellation,
 a moving parent, slot reuse, fades, objectives, inventory, pause, failure,
 damaged saves and branch unlocks.

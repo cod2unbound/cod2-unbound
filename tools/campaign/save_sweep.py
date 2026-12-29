@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 
+import save_fixture
 import sweep
 
 
@@ -43,14 +44,16 @@ def stream(output, marker):
     return [s for s in output[start:] if not s.startswith('saved ')]
 
 
-def compare(build, home, name, data, scripts, scripted=False):
+def compare(build, home, name, data, scripts, scripted=False, fixture=False):
     payload = sweep.entity_input(data) + scripts
     route = '.wjl.e..'
     if scripted:
         route = '.' * 100
-    at = 0 if name.startswith('movie_') else 2
-    control = lines(worker(build, home, name, payload, 'run', route, bsp=data))
-    before = lines(worker(build, home, name, payload, 'save', route, 0 if scripted else at or 0xffffffff, bsp=data))
+    at = 0 if not fixture and name.startswith('movie_') else 2
+    skill = 3 if fixture else 1
+    control = lines(worker(build, home, name, payload, 'run', route, bsp=data, skill=skill))
+    requested = 0 if scripted or fixture else at or 0xffffffff
+    before = lines(worker(build, home, name, payload, 'save', route, requested, bsp=data, skill=skill))
     if [s for s in before if not s.startswith('saved ')] != control:
         raise ValueError('publishing the checkpoint changed the run')
     saved = [s for s in before if s.startswith('saved ')]
@@ -59,11 +62,14 @@ def compare(build, home, name, data, scripts, scripted=False):
         saved = saved[-1:]
     if len(saved) != 1 or int(saved[0].split()[1]) != at or not int(saved[0].split()[2]):
         raise ValueError(f'no archived wait at tick {at}: {saved}')
-    after = lines(worker(build, home, name, payload, 'load', route[at:], bsp=data))
+    after = lines(worker(build, home, name, payload, 'load', route[at:], bsp=data, skill=skill))
     if (f'restored {at}' not in after or len(frames(before)) != len(route) or at >= len(route) or
             stream(before, saved[0]) != stream(after, f'restored {at}')):
         raise ValueError('state or event stream differs')
-    return dict(name=name, checkpoint=at, waits=int(saved[0].split()[2]),
+    if fixture and ('transition 6 next' not in after or int(saved[0].split()[2]) < 4 or
+                    any(s.split()[3] != 'live' for s in frames(before))):
+        raise ValueError('synthetic wait or transition failed')
+    return dict(name=name, scripts='fixture' if fixture else 'stock', checkpoint=at, waits=int(saved[0].split()[2]),
                 matched=len(route)-at, stop=next((s for s in before if s.startswith('stopped ')), None),
                 live_ticks=sum(s.split()[3] == 'live' for s in frames(after)),
                 trace=hashlib.sha256('\n'.join(frames(after)).encode()).hexdigest())
@@ -74,20 +80,24 @@ def main():
     parser.add_argument('build', type=Path)
     parser.add_argument('game', type=Path)
     parser.add_argument('--map')
-    parser.add_argument('--scripted', action='store_true', help='Use the script checkpoint during the first 100 ticks')
+    options = parser.add_mutually_exclusive_group()
+    options.add_argument('--fixture', action='store_true',
+                        help='Use synthetic VM waits with real map geometry and entity records')
+    options.add_argument('--scripted', action='store_true', help='Use the script checkpoint during the first 100 ticks')
     parser.add_argument('--require-live', action='store_true', help='Fail if an unsupported call stops the VM')
     args = parser.parse_args()
     members = sweep.catalogue(sweep.require_archives(args.game/'main'))
     maps = {m[1]: item for path, item in members.items() if (m := sweep.MAP.fullmatch(path))}
     if len(maps) != 39 or (args.map and args.map not in maps):
         parser.error('expected the 39 stock stages')
-    scripts = sweep.load_scripts(members)
+    scripts = None if args.fixture else sweep.load_scripts(members)
     bad = 0
     with tempfile.TemporaryDirectory(dir=args.build) as tmp:
         for name in sorted(maps) if not args.map else [args.map]:
             try:
                 data = sweep.read_member(maps[name], 192*sweep.MIB)
-                row = compare(args.build, Path(tmp), name, data, scripts, args.scripted)
+                source = save_fixture.scenario(name) if args.fixture else scripts
+                row = compare(args.build, Path(tmp), name, data, source, args.scripted, args.fixture)
                 if args.require_live and row['live_ticks'] != row['matched']:
                     bad += 1
             except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
