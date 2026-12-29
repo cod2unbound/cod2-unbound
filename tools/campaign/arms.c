@@ -103,11 +103,22 @@ static int ThrowTo(int index, const float *from, const float *to, float fuse)
                        def->iFuseTime*.001f,p->ps.gravity);
 }
 
+static int ThrowProfile(int index, float *speed, float *fuse, int *gravity)
+{
+    if (!Load(index)) return 0;
+    WeaponDef *def = BG_GetWeaponDef(arms.engine[index]);
+    *speed = def->iProjectileSpeed;
+    *fuse = def->iFuseTime*.001f;
+    *gravity = ((SpPlayer *)arms.mission->world->host->context)->ps.gravity;
+    return 1;
+}
+
 int SpArmsInit(SpMission *mission)
 {
     arms.mission = mission;
     mission->projectiles = arms.grenades;
     mission->throwTo = ThrowTo;
+    mission->throwProfile = ThrowProfile;
     mission->projectileContact = SpContactProjectile;
     arms.inv = &mission->inventory;
     BG_ClearWeaponDef();

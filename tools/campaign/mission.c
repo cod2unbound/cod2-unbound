@@ -56,6 +56,8 @@ const SpField spCastFields[] = {
     SP_FIELD(SpCastMember, finish, "f32[4]"), SP_FIELD(SpCastMember, scripted, "bool"),
     SP_FIELD(SpCastMember, lookWeight, "f32"),
     SP_FIELD(SpCastMember, directions, "f32[4]"),
+    SP_FIELD(SpCastMember, grenade, "weapon-id"),
+    SP_FIELD(SpCastMember, release, "vec3"), SP_FIELD(SpCastMember, velocity, "vec3"),
     SP_FIELD(SpCastMember, straight, "string"), SP_FIELD(SpCastMember, down, "string"),
     SP_FIELD(SpCastMember, motion.animation, "string"),
     SP_FIELD(SpCastMember, motion.notify, "string"),
@@ -946,6 +948,22 @@ static void ScriptShot(scr_entref_t ref)
     Stop("method shoot-weapon");
 }
 
+static void CheckThrow(scr_entref_t ref)
+{
+    CallsCheckThrow(&mission.live,Actor(ref),lineTrace);
+}
+
+static void ReleaseGrenade(scr_entref_t ref)
+{
+    SpCastMember *a = Actor(ref);
+    const char *count = Read(ref.entnum,"grenadeammo");
+    int ammo = count ? atoi(count) : 0;
+    if (ammo <= 0 || !CallsRelease(&mission.live,a)) Stop("method throwgrenade-unavailable");
+    char left[16];
+    snprintf(left,sizeof(left),"%d",ammo-1);
+    Write(ref.entnum,"grenadeammo",Copy(left));
+}
+
 static void MagicGrenade(scr_entref_t ref)
 {
     Entity(ref.classnum,ref.entnum);
@@ -1738,6 +1756,8 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "enableaimassist")) return (BuiltinMethod)EnableAssist;
     if (!strcmp(name, "disableaimassist")) return (BuiltinMethod)DisableAssist;
     if (!strcmp(name, "dropweapon")) return (BuiltinMethod)DropWeapon;
+    if (!strcmp(name, "checkgrenadethrowpos")) return (BuiltinMethod)CheckThrow;
+    if (!strcmp(name, "throwgrenade")) return (BuiltinMethod)ReleaseGrenade;
     if (!strcmp(name, "magicgrenade")) return (BuiltinMethod)MagicGrenade;
     if (!strcmp(name, "shoot")) return (BuiltinMethod)ScriptShot;
     if (!strcmp(name, "setlookattext")) return (BuiltinMethod)LookAtText;

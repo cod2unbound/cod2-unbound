@@ -17,6 +17,8 @@ typedef struct {
     float lookWeight;
     /* Parent and child weights, with the flagged up clip as the clock. */
     float directions[4];
+    int grenade;
+    float release[3], velocity[3];
     const char *straight, *down;
 } SpCastMember;
 extern const SpField spCastFields[];

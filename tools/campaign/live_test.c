@@ -6,6 +6,14 @@
 #include <string.h>
 
 static SpMission *mission;
+static int Profile(int index, float *speed, float *fuse, int *gravity)
+{
+    assert(index == 1);
+    *speed = 900;
+    *fuse = 3;
+    *gravity = 800;
+    return 1;
+}
 static int HasAlias(const char *name) { return !strcmp(name,"test_voice"); }
 static SpRayHit Cast(SpWorld *world, const float *from, const float *to, SpId ignore)
 {
@@ -107,6 +115,7 @@ int main(void)
     assert(rooms[1].serial && rooms[1].fadeMs == 100 && !*rooms[1].room);
     SpProjectile flying[SP_PROJECTILES] = {0};
     mission->projectiles = flying;
+    mission->throwProfile = Profile;
     mission->projectileContact = Contact;
     SpHost *h = mission->world->host;
     assert(SpAdvance(h, 6 * SP_TICK_MS, Step, NULL, NULL));
@@ -114,6 +123,8 @@ int main(void)
     assert(!mission->display.shock && SpShockSensitivity(&mission->display) == 1);
     assert(!mission->display.sunOverride && !mission->display.sunColor[2]);
     assert(mission->stop && !strcmp(mission->stop, "function reached"));
+    assert(flying[0].index == 1 && flying[0].until == 66 && flying[0].origin[2] == 80);
+    assert(flying[0].velocity[0] > 0 && flying[0].velocity[2] > 0);
     assert(h->entities[0].pose.origin[0] == 60);
     assert(mission->world->blockedButtons == (SP_BLOCK_STAND|SP_CAMERA_CUT|0x240));
     assert(!*mission->display.music && mission->display.musicSerial == 2 && mission->display.musicFadeMs == 750);

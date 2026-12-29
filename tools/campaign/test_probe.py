@@ -543,6 +543,13 @@ class ScriptTests(unittest.TestCase):
                 if (!a.dropweapon) missing_flag();
                 a.dropweapon = false;
                 if (a.dropweapon) wrong_flag();
+                a.grenadeweapon = "dummy";
+                a.grenadeammo = 1;
+                if (isdefined(a checkgrenadethrowpos((0,0,80), "min time", (5000,0,80)))) too_far();
+                v = a checkgrenadethrowpos((0,0,80), "min energy", (300,0,80));
+                if (!isdefined(v)) missed_arc();
+                a throwgrenade();
+                if (a.grenadeammo != 0) missed_release();
                 pickup = a dropweapon(a.weapon, "right", 95);
                 if (pickup.classname != "weapon_dummy" || pickup.model != "xmodel/prop_test") wrong_drop();
                 reached();

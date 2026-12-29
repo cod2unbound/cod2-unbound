@@ -63,6 +63,16 @@ static int Throw(int index, const float *from, const float *to, float fuse)
     return d && CallsLaunch(active->m,index,from,to,fuse,d->speed,d->fuse,active->player.ps.gravity);
 }
 
+static int ThrowProfile(int index, float *speed, float *fuse, int *gravity)
+{
+    const ThrowDef *d = Definition(index);
+    if (!d) return 0;
+    *speed = d->speed;
+    *fuse = d->fuse;
+    *gravity = active->player.ps.gravity;
+    return 1;
+}
+
 static int Flights(SpHost *h)
 {
     for (int i = 0; i < SP_PROJECTILES; ++i) {
@@ -307,6 +317,7 @@ int CallsWalk(const void *map, size_t length, const char *script)
     w.m->projectileContact = SpContactProjectile;
     w.m->projectiles = projectiles;
     w.m->throwTo = Throw;
+    w.m->throwProfile = ThrowProfile;
     active = &w;
     BG_RegisterDvars();
     SpPlayerInit(&w.player,w.m->world);
