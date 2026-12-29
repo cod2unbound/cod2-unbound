@@ -16,6 +16,8 @@ extern void CalculateRanks(void);
 enum { TIME = 15, TEXT = 16, YES = 17, NO = 18, SPECTATOR = 3 };
 
 level_locals_t level;
+static client_t slots[8];
+serverStatic_t svs = { .clients = slots };
 gentity_t g_entities[1024];
 static gclient_t clients[8];
 static dvar_t on, oldVoting, abstain;
@@ -139,6 +141,30 @@ static void Passes(void)
     assert(executions == 1);
 }
 
+static void TestClient(void)
+{
+    Setup();
+    clients[2].sess.connected = CON_DISCONNECTED;
+    slots[1].bIsTestClient = 1;
+    CalculateRanks();
+    assert(level.numConnectedClients == 3 && level.numVotingClients == 1);
+    Call(0, "map_restart");
+    Pass(50);
+    Ended("GAME_VOTEPASSED");
+    Pass(3050);
+    assert(executions == 1);
+    /* A player taking over the same slot counts again. */
+    slots[1].bIsTestClient = 0;
+    CalculateRanks();
+    assert(level.numVotingClients == 2);
+    Call(0, "map_restart");
+    Pass(50);
+    assert(level.voteTime && shown[TIME][0] && executions == 1);
+    Vote(1, "no");
+    Pass(50);
+    Ended("GAME_VOTEFAILED");
+}
+
 static void Fails(void)
 {
     Setup();
@@ -260,7 +286,7 @@ static void ByScript(void)
 int main(int argc, char **argv)
 {
     static const struct { const char *name; void (*run)(void); } cases[] = {
-        {"pass", Passes}, {"fail", Fails}, {"abstain", Abstains},
+        {"test-client", TestClient}, {"pass", Passes}, {"fail", Fails}, {"abstain", Abstains},
         {"one-vote-each", OneVoteEach}, {"refused", Refused}, {"by-script", ByScript}};
     assert(argc == 2);
     for (unsigned int i = 0; i < sizeof(cases) / sizeof(*cases); ++i)

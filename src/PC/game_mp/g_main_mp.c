@@ -79,8 +79,8 @@ extern struct bgs_t level_bgs;
 extern struct bgs_t *bgs;
 extern struct level_locals_t level;
 extern gentity_t g_entities[];
-#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 extern serverStatic_t svs;
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 static const dvar_t *sv_playerBroadcastLimit;
 #endif
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
@@ -484,11 +484,10 @@ void CalculateRanks(void)
             level.sortedClients[level.numConnectedClients] = i;
             level.numConnectedClients++;
 
-            if (level.clients[i].sess.cs.team != TEAM_SPECTATOR) {
-                if (level.clients[i].sess.connected == CON_CONNECTED) {
-                    level.numVotingClients++;
-                }
-            }
+            /* A test client plays and appears on the scoreboard, but cannot cast a vote. */
+            if (level.clients[i].sess.cs.team != TEAM_SPECTATOR &&
+                level.clients[i].sess.connected == CON_CONNECTED && !svs.clients[i].bIsTestClient)
+                level.numVotingClients++;
         }
     }
 

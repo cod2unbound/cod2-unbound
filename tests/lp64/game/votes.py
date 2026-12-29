@@ -3,4 +3,4 @@
 import production_unit
 
 production_unit.run(__doc__, ['src/PC/game_mp/g_cmds_mp.c', 'src/PC/game_mp/g_main_mp.c'], 'tests/lp64/game/votes.c',
-                    ['pass', 'fail', 'abstain', 'one-vote-each', 'refused', 'by-script'])
+                    ['test-client', 'pass', 'fail', 'abstain', 'one-vote-each', 'refused', 'by-script'])
