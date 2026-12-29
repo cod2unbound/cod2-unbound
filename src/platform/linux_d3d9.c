@@ -114,7 +114,9 @@ void Win_D3D9_PresentParameters(const int *words, void *window, void *out)
     present->SwapEffect = (D3DSWAPEFFECT)words[6];
     present->hDeviceWindow = (HWND)window;
     present->Windowed = 1;
-    present->EnableAutoDepthStencil = 1;
+    /* R_InitRenderTargets supplies the depth surface bound by RB_SetRenderTarget.
+     * Asking DXVK for another one wastes a full-size allocation on every reset. */
+    present->EnableAutoDepthStencil = FALSE;
     present->AutoDepthStencilFormat = (D3DFORMAT)words[8];
     present->Flags = words[9];
     present->PresentationInterval = words[11];
