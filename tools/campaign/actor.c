@@ -468,7 +468,11 @@ static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
     if (a->anchor < 0)
         return "no-start-node";
     if (goal != a->goal) {
-        a->next = -1;
+        /* A moving leader can cross several node boundaries while a
+           follower is on one link. Finish that link before replanning,
+           unless the leader has doubled back to our starting node. */
+        if (a->order != ACT_FOLLOW || goal == a->anchor)
+            a->next = -1;
         a->goal = goal;
     }
     const char *climb = MountLadder(s,a,goal);

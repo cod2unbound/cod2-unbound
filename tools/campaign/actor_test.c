@@ -86,9 +86,16 @@ static uint64_t Run(FILE *log)
     friend[1] = 0;
     assert(ActorOrder(s, d, ACT_FOLLOW, -1, NULL, player->agent.who));
     assert(ActorTick(s) && d->next == 1);
+    /* Crossing a nearest-node boundary must not send the follower
+       back to the beginning of a link on each change of goal. */
+    friend[0] = 85;
+    assert(ActorTick(s) && d->goal == 1 && h.entities[8].pose.origin[0] == 12);
+    friend[0] = 120;
+    assert(ActorTick(s) && d->goal == 3 && h.entities[8].pose.origin[0] == 18);
     wall = 3;
     NavCheckLinks(&g);
-    assert(ActorTick(s) && h.entities[8].pose.origin[0] == 0);
+    for (int i = 0; i < 3; ++i) assert(ActorTick(s));
+    assert(h.entities[8].pose.origin[0] == 0);
     assert(ActorTick(s) && d->next == 2 && h.entities[8].pose.origin[1] == 6);
     wall = 0;
     NavCheckLinks(&g);
