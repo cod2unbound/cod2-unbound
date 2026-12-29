@@ -267,6 +267,7 @@ class ScriptTests(unittest.TestCase):
                 e = getent("lift", "targetname");
                 thread check_world_damage();
                 musicplay("test_score");
+                level.player playsoundasmaster("test_voice", "spoken", true);
                 level.player allowprone(false);
                 level.player allowcrouch(false);
                 if (!soundexists("test_voice") || soundexists("no_voice")) wrong_alias();
@@ -336,6 +337,7 @@ class ScriptTests(unittest.TestCase):
                 if (p getweaponslotweapon("primaryb") != "sidearm") slot();
                 if (p playerads() != 0 || p meleebuttonpressed()) idle_input();
                 if (p getweaponslotammo("primary") != 20) reserve();
+                if (p getammocount("rifle") != 25 || p getammocount("throwable") != 4) ammo_count();
                 p setweaponslotclipammo("primary", 900);
                 if (p getweaponclipammo("rifle") != 5) capacity();
                 p setweaponclipammo("throwable", -1);

@@ -84,6 +84,11 @@ static void Ammo(scr_entref_t ref, int i, int clip, int set)
         *value = n < 0 ? 0 : n > max ? max : n;
     }
 }
+static void AmmoCount(scr_entref_t ref)
+{
+    SpWeapon *w = PlayerInventory(ref)->items + Index();
+    Scr_AddInt(w->owned ? w->clip + (w->kind == SP_PRIMARY ? w->reserve : 0) : 0);
+}
 static void FractionMax(scr_entref_t ref)
 {
     SpWeapon *w = PlayerInventory(ref)->items + Index();
@@ -129,7 +134,7 @@ static void Reload(scr_entref_t r) { Scr_AddBool(PlayerInventory(r)->reloading);
 BuiltinMethod MissionWeaponMethod(const char *name)
 {
     static const struct { const char *name; void (*fn)(scr_entref_t); } table[] = {
-        {"getfractionmaxammo", FractionMax}, {"givemaxammo", GiveMax},
+        {"getammocount", AmmoCount}, {"getfractionmaxammo", FractionMax}, {"givemaxammo", GiveMax},
         {"giveweapon", Give}, {"takeweapon", Take}, {"takeallweapons", TakeAll},
         {"switchtoweapon", Switch}, {"switchtooffhand", Offhand}, {"hasweapon", Has},
         {"getcurrentweapon", Current}, {"getcurrentoffhand", GetOffhand},

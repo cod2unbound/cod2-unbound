@@ -50,6 +50,7 @@ int main(void)
     SpSetAliasLookup(HasAlias);
     mission = SpMissionStart("maps/demo");
     assert(mission && !mission->stop);
+    assert(mission->display.sounds[0].master && !strcmp(mission->display.sounds[0].notify,"spoken"));
     assert(mission->world->blockedButtons == 0x300);
     assert(!strcmp(mission->display.music,"test_score") && mission->display.musicSerial == 1);
     const SpReverb *rooms = mission->display.reverb;

@@ -56,7 +56,8 @@ const SpField spObjectiveFields[] = {
 };
 const SpField spSoundFields[] = {
     SP_FIELD(SpSound, source, "slot+generation"), SP_FIELD(SpSound, alias, "string128"),
-    SP_FIELD(SpSound, notify, "string128"), SP_FIELD(SpSound, due, "u32"), {0}
+    SP_FIELD(SpSound, notify, "string128"), SP_FIELD(SpSound, due, "u32"),
+    SP_FIELD(SpSound, master, "bool"), {0}
 };
 static SpPresentation *ui;
 static SpHost *host;
@@ -338,19 +339,29 @@ static void RemoveObjective(void)
     ui->objectives[i] = (SpObjective){0};
     if (ui->current == i) ui->current = -1;
 }
-void MissionSound(scr_entref_t ref, const char *alias, const char *notify)
+static void QueueSound(scr_entref_t ref, const char *alias, const char *notify, int master)
 {
     if (ref.classnum || ref.entnum >= host->count) Failure("sound-entity", ref.entnum);
     for (int i = 0; i < SP_SOUNDS; ++i) {
         SpSound *s = ui->sounds+i;
         if (s->source.generation) continue;
         s->source = host->entities[ref.entnum].pose.id;
+        s->master = master;
         STORE(s->alias, alias);
         if (notify) STORE(s->notify, notify);
         printf("sound %u %s\n", host->state.tick, s->alias);
         return;
     }
     Stop("method playsound-queue-full");
+}
+void MissionSound(scr_entref_t ref, const char *alias, const char *notify)
+{
+    QueueSound(ref,alias,notify,0);
+}
+static void MasterSound(scr_entref_t ref)
+{
+    const char *notify = Scr_GetNumParam() > 1 && Scr_GetType(1) ? Scr_GetString(1) : NULL;
+    QueueSound(ref,Scr_GetString(0),notify,1);
 }
 static void Sound(scr_entref_t ref)
 {
@@ -395,6 +406,7 @@ BuiltinMethod MissionDisplayMethod(const char *name)
     if (!strcmp(name, "settext")) return (BuiltinMethod)SetText;
     if (!strcmp(name, "fadeovertime")) return (BuiltinMethod)Fade;
     if (!strcmp(name, "iprintln") || !strcmp(name, "iprintlnbold")) return (BuiltinMethod)HintPlayer;
+    if (!strcmp(name, "playsoundasmaster")) return (BuiltinMethod)MasterSound;
     if (!strcmp(name, "playsound")) return (BuiltinMethod)Sound;
     return NULL;
 }

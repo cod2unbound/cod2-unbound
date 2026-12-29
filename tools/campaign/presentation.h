@@ -24,6 +24,7 @@ typedef struct {
     SpId source;
     char alias[128], notify[128];
     unsigned due;
+    int master;
 } SpSound;
 typedef struct {
     char room[64];

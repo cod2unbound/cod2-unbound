@@ -65,9 +65,9 @@ previous generation. This rolls back the private profile together with
 its checkpoint. The tool verifies that generation in a fresh worker
 before writing anything and keeps the backup intact.
 
-Version 6 includes the current stance and control restrictions, cover
+Version 7 includes the current stance and control restrictions, cover
 chain and volume references, traversal state, HUD timing, room effects,
-music requests and damage event fields. The window uses the same
+music requests, master voice priority and damage event fields. The window uses the same
 checkpoint routines with a dedicated run directory. Its starting skill
 and input history belong to one stage. The profile tool tracks unlocks
 and chapter order separately.

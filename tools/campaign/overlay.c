@@ -13,6 +13,7 @@ extern struct clientStatic_t cls;
 extern const char *SEH_StringEd_GetString(const char *);
 extern MaterialHandle CL_RegisterMaterial(const char *, int);
 extern snd_alias_t *Com_PickSoundAlias(const char *);
+extern int SND_PlaySoundAliasAsMaster(const snd_alias_t *, int, const float *, int, snd_alias_system_t);
 extern int SND_PlaySoundAlias(const snd_alias_t *, int, const float *, int, snd_alias_system_t);
 extern int ROQ_PlayCinematic(const char *, int, int, int, int, int);
 extern e_status ROQ_RunCinematicFromHandle(int), ROQ_StopCinematicFromHandle(int);
@@ -363,7 +364,9 @@ int SpPlaySounds(SpMission *mission)
         }
         const snd_alias_t *alias = Com_PickSoundAlias(sound->alias);
         const float *origin = sound->source.slot ? e->pose.origin : h->state.eye;
-        int ms = alias ? SND_PlaySoundAlias(alias, sound->source.slot, origin, 0, SASYS_CGAME) : 0;
+        int ms = !alias ? 0 : sound->master ?
+            SND_PlaySoundAliasAsMaster(alias,sound->source.slot,origin,0,SASYS_CGAME) :
+            SND_PlaySoundAlias(alias,sound->source.slot,origin,0,SASYS_CGAME);
         fprintf(stderr, "Sound %s tick %u duration %d ms\n", sound->alias, h->state.tick, ms);
         if (!*sound->notify)
             *sound = (SpSound){0};
