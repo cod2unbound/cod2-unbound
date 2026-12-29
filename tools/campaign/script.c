@@ -55,7 +55,8 @@ _Noreturn void Stop(const char *reason)
 
 _Noreturn void Failure(const char *stage, unsigned int offset)
 {
-    if (!strcmp(stage,"assertion")) MissionLocation(scrVmPub.function_frame->fs.pos);
+    if (scrVmPub.function_frame && (!strcmp(stage,"assertion") || !strcmp(stage,"spawner") ||
+        !strcmp(stage,"actor-health"))) MissionLocation(scrVmPub.function_frame->fs.pos);
     MissionStats();
     printf("failed %s %s %u\n", stage, scrParserPub.scriptfilename ? scrParserPub.scriptfilename : "-", offset);
     longjmp(boundary, 2);

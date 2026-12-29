@@ -41,6 +41,8 @@ class TestActors(unittest.TestCase):
             a = sp[0] dospawn();
             if (!isai(a) || a.team != "allies" || sp[0].count != 0) bad_spawn();
             if (isdefined(sp[0] dospawn())) duplicate();
+            wave = getentarray("wave", "targetname");
+            if (wave.size != 1 || wave[0] != sp[0]) cloned_wave();
             ai = getaiarray("allies");
             if (ai.size != 1 || ai[0] != a || !issentient(level.player)) bad_list();
             n = getnode("safe","targetname");

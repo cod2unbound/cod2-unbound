@@ -373,7 +373,10 @@ int ActorVMField(SpId id, const char *name, int set)
         if (!set) Scr_AddInt(body->health);
         else {
             int hp = Scr_GetInt(0);
-            if (hp < 0 || body->dead) Failure("actor-health", id.slot);
+            if (hp < 0 || body->dead) {
+                fprintf(stderr,"Health %u %d -> %d dead=%d\n",id.slot,body->health,hp,body->dead);
+                Failure("actor-health", id.slot);
+            }
             if (hp < body->health) {
                 Damage(a, body->health-hp);
             } else body->health = hp;
@@ -473,8 +476,12 @@ static void DoSpawn(scr_entref_t ref)
     SpRecord *r = vm.graph.world->records+id.slot;
     r->fields = SpAlloc(Host(), source->count*sizeof(SpPair));
     if (!r->fields) Failure("spawn-fields", ref.entnum);
-    r->count = source->count;
-    memcpy(r->fields, source->fields, r->count*sizeof(SpPair));
+    /* Map targets name the spawner. Copying that identity would let a
+       wave route its next spawn request to an already living soldier. */
+    r->count = 0;
+    for (unsigned i = 0; i < source->count; ++i)
+        if (strcasecmp(source->fields[i].key,"targetname"))
+            r->fields[r->count++] = source->fields[i];
     if (!ActorAdd(&vm.squad, id, p->team, 0))
         Failure("spawn-actor", ref.entnum);
     if (p->remaining > 0) p->remaining--;
