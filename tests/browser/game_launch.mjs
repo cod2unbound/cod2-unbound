@@ -508,6 +508,37 @@ test('Jump back in follows the last active map and mode on the same server after
   }
 });
 
+test('after a second admission Recent uses the active peer without borrowing the selected listing', () => {
+  const first = '127.0.0.1:28960', second = '127.0.0.1:28961';
+  const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
+  for (const edition of ['stock','cod2x']) for (const cached of [false,true]) {
+    const {page,localStorage,location} = tab();
+    const launcher = page(), key = launcher.scope + 'recentInfo';
+    const original = {name:'Maple',map:'mp_leningrad',mode:'dm',extended:edition === 'cod2x',when:1};
+    const other = {...original,name:'Birch',map:'mp_brecourt'};
+    localStorage.setItem(key, JSON.stringify({[first]:original,...cached && {[second]:other}}));
+    launcher.launch(first,{},edition);
+    const GameLaunch = page(), gameLaunch = GameLaunch.consume();
+    assert.equal(gameLaunch.args.at(-1),first);
+    const client = runInNewContext('({' + state + '})', {GameLaunch, gameLaunch, Module:{}, failed:false,
+      joinedServer:null, performance, enableBackgroundHost() {}, transport:{}, voiceInput:{reset() {}},
+      canvas:{focus() {}}, overlay:{style:{display:'none'}}});
+    client.clientState(8,first,false,false,original.map,original.mode);
+    for (const phase of [0,3,4,5,6,7]) client.clientState(phase,null,phase === 5);
+    assert.deepEqual([...launcher.readList('recent')],[first]);
+    client.clientState(8,second,false,false,'mp_downtown','tdm');
+    const info = JSON.parse(localStorage.getItem(key));
+    assert.deepEqual(info[first],original);
+    assert.deepEqual(info[second],cached ? {...other,map:'mp_downtown',mode:'tdm'} : undefined);
+    const recent = launcher.readList('recent');
+    assert.deepEqual([...recent],[second,first]);
+    location.href = gameLaunch.home;
+    page().launch(recent[0],{},edition);
+    assert.equal(location.pathname,'/original/' + edition + '/cod2.html');
+    assert.equal(page().consume().args.at(-1),second);
+  }
+});
+
 test('paired Launch always opens the preferred game menu without a server command', () => {
   for (const edition of ['stock','cod2x']) {
     const {page,location} = tab();
