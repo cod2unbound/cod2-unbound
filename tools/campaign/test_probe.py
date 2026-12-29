@@ -264,6 +264,7 @@ class ScriptTests(unittest.TestCase):
         payload = sweep.script_input({'maps/demo.gsc': b"""
             main() {
                 e = getent("lift", "targetname");
+                if (!soundexists("test_voice") || soundexists("no_voice")) wrong_alias();
                 e enableaimassist();
                 e setcandamage(true);
                 e moveto((40,0,0), .15);

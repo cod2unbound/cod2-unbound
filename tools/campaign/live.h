@@ -39,6 +39,7 @@ typedef struct {
 } SpRayHit;
 typedef SpRayHit (*SpLineTrace)(SpWorld *,const float *,const float *,SpId);
 SP_API void SpSetLineTrace(SpLineTrace);
+SP_API void SpSetAliasLookup(int (*lookup)(const char *));
 SP_API SpMission *SpMissionStart(const char *script);
 SP_API int SpMissionTick(SpHost *);
 SP_API void SpMissionFinish(void);

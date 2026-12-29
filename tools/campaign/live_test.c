@@ -6,6 +6,7 @@
 #include <string.h>
 
 static SpMission *mission;
+static int HasAlias(const char *name) { return !strcmp(name,"test_voice"); }
 static SpRayHit Cast(SpWorld *world, const float *from, const float *to, SpId ignore)
 {
     assert(from[2] == 80 && to[2] == 0 && ignore.generation && ignore.slot == 0);
@@ -45,6 +46,7 @@ static int Step(SpHost *h)
 int main(void)
 {
     SpSetLineTrace(Cast);
+    SpSetAliasLookup(HasAlias);
     mission = SpMissionStart("maps/demo");
     assert(mission && !mission->stop);
     SpProjectile flying[SP_PROJECTILES] = {0};

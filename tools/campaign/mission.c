@@ -1112,6 +1112,14 @@ static void Orient(scr_entref_t ref)
     Flag(ref,"orientmode",Copy(mode));
 }
 
+static int (*aliasLookup)(const char *);
+void SpSetAliasLookup(int (*lookup)(const char *)) { aliasLookup = lookup; }
+static void SoundExists(void)
+{
+    if (!aliasLookup) Stop("function soundexists-no-library");
+    Scr_AddBool(aliasLookup(Scr_GetString(0)));
+}
+
 static SpLineTrace lineTrace;
 void SpSetLineTrace(SpLineTrace fn) { lineTrace = fn; }
 
@@ -1516,6 +1524,7 @@ BuiltinFunction MissionFunction(const char *name)
         {"getkeybinding", Binding},
         {"getweaponmodel", WeaponModel},
         {"getanimlength", Duration},
+        {"soundexists", SoundExists},
         {"spawnvehicle", SpawnVehicle},
         {"spawnturret", SpawnTurret},
         {"playloopedfx", LoopEffect},

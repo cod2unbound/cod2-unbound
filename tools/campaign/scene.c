@@ -21,6 +21,8 @@ extern void CL_ResetSkeletonCache(int);
 extern GfxEntity *R_AddRefEntityToScene(const GfxEntity *, GfxModel, const centity_t *);
 extern void Com_LoadSoundAliases(const char *, const char *, snd_alias_system_t);
 extern snd_alias_t *Com_PickSoundAlias(const char *);
+extern snd_alias_list_t *Com_FindSoundAlias(const char *);
+static int HasAlias(const char *name) { return Com_FindSoundAlias(name) != NULL; }
 extern const char *Com_SurfaceTypeToName(int);
 extern void SND_SetListener(int, const float *, vec3_t *);
 extern void SND_Update(void), SND_Shutdown(void);
@@ -417,6 +419,7 @@ int SpScene(int check)
             return 1;
     re.FinishLoadingModels();
     Com_LoadSoundAliases(path, "all_sp", SASYS_CGAME);
+    SpSetAliasLookup(HasAlias);
     re.EndRegistration();
     Com_UnloadBsp();
     fprintf(stderr, "Campaign ready: %s %dx%d, %u entities, %u triggers\n",
