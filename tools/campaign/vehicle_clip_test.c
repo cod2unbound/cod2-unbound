@@ -1,5 +1,5 @@
-/* Check the same wreck trace used by the local player. The fixture has
-   no inline model, so a call to the BSP service is unexpected. */
+/* The trigger fixture has one inline brush. The wreck fixture checks
+   the same bounds trace used by the local player without an inline model. */
 #include "probe.h"
 #include "vehicle.h"
 #undef NDEBUG
@@ -13,6 +13,7 @@ int CM_TransformedBoxTrace(trace_t *hit, const float *from, const float *to,
     assert(brush == 1 && mins[0] == -70 && maxs[2] == 70);
     hit->startsolid = from[0] >= -70;
     hit->fraction = hit->startsolid ? 0 : to[0] >= -70 ? .5f : 1;
+    return 0;
 }
 
 static void Crossings(void)
