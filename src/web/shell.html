@@ -605,6 +605,14 @@
         document.hasFocus() && !document.hidden && document.pointerLockElement === canvas);
     function startupMessage(reason) {
       const message = String(reason?.message || reason);
+      if (/Can't create dvar '[^\r\n]*': 1280 dvars already exist/.test(message)) {
+        // The two editions can use the same profile, but only one has room for 4,096 settings.
+        // export-begin: app
+        if (gameLaunch?.home && gameLaunch.scope !== GameLaunch.scope)
+          return 'This config has too many settings for Original 1.3. Choose CoD2x on Home or use a smaller config.';
+        // export-end
+        return 'This config has too many settings for Original 1.3. Remove unused settings or use a smaller config.';
+      }
       if (!globalThis.crossOriginIsolated && /SharedArrayBuffer|crossOriginIsolated/.test(message))
         return 'The game needs shared memory. Open the game page directly. If this continues, the host must enable cross-origin isolation.';
       if (reason?.name === 'QuotaExceededError' || /quota exceeded|disk full|no space (?:left|available)/i.test(message))

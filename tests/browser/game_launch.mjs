@@ -1101,6 +1101,8 @@ test('fatal startup offers a reload and distinguishes memory from permanent stor
   const code = shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    const loadError'));
   for (const [failure, expected] of [[new DOMException('Full','QuotaExceededError'),/storage is full/],
       [new Error("Failed to execute 'write' on 'FileSystemSyncAccessHandle': No space available for this operation"),/storage is full/],
+      ["Error during initialization:\nCan't create dvar 'example': 1280 dvars already exist\n",/too many settings for Original 1\.3.*smaller config/],
+      ["Can't create dvar 'example': 4096 dvars already exist",/4096 dvars already exist/],
       ['Aborted(Cannot enlarge memory arrays)',/out of memory/],
       [new DOMException('SharedArrayBuffer transfer requires self.crossOriginIsolated', 'DataCloneError'),/shared memory/],
       ['Error during initialization: EXE_ERR_INVALID_CD_KEY',/Multiplayer Options/],
@@ -1127,6 +1129,18 @@ test('fatal startup offers a reload and distinguishes memory from permanent stor
 });
 
 const startupMessageCode = shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    // The browser made no file.'));
+// export-begin: app
+test('a large shared profile offers the other edition without exposing a setting name', () => {
+  const error = "Error during initialization:\nCan't create dvar 'example': 1280 dvars already exist\n";
+  const show = scope => runInNewContext(startupMessageCode + '\nstartupMessage(error)', {
+    error,gameLaunch:{home,scope},GameLaunch:{scope:'cod2:/stock/:'}
+  });
+  assert.doesNotMatch(show('cod2:/stock/:'),/CoD2x/);
+  const message = show('cod2:/:');
+  assert.equal(message,'This config has too many settings for Original 1.3. Choose CoD2x on Home or use a smaller config.');
+});
+// export-end
+
 test('a start that can keep no file says whether the disk is full, never the browser\u2019s own words', async () => {
   const code = shell.slice(shell.indexOf('    // The browser made no file.'), shell.indexOf('    const loadError'));
   const full = 'This browser has no room left for CoD2 Unbound. Free some space on this computer, then launch again.';
