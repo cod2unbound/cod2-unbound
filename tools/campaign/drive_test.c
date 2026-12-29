@@ -51,5 +51,21 @@ int main(void)
     o.reply = 'n';
     SpReact(&t,&o,&c);
     CHECK(!strcmp(c.keys,"n"));
+    t = (SpTactics){0};
+    o = (SpObservation){.tick=100,.armed=1,.seen=1,.clip=25};
+    for (unsigned i=0; i<32; ++i,++o.tick) {
+        CHECK(!SpReposition(&t,&o));
+        SpReact(&t,&o,&c);
+    }
+    CHECK(SpReposition(&t,&o));
+    o.seen = 0;
+    SpReact(&t,&o,&c);
+    o.tick += 15;
+    CHECK(SpReposition(&t,&o));
+    ++o.tick;
+    CHECK(!SpReposition(&t,&o));
+    o.warning = 1;
+    t.fire = 32;
+    CHECK(!SpReposition(&t,&o));
     return 0;
 }

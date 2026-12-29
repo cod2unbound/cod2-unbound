@@ -22,12 +22,13 @@ typedef struct {
     char keys[17];
 } SpControls;
 typedef struct {
-    unsigned retreat, cover, lastSeen, lastUse, fire, walk;
+    unsigned retreat, cover, lastSeen, lastUse, fire, walk, advance;
     int used, planted;
 } SpTactics;
 
 float SpDriveRange(const float *, float);
 int SpInFrame(const float *, const float *, const float *, float, float);
+int SpReposition(SpTactics *, const SpObservation *);
 void SpReact(SpTactics *, const SpObservation *, SpControls *);
 #ifdef CAMPAIGN_WINDOW
 #include "live.h"

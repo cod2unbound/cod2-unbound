@@ -26,6 +26,19 @@ int SpInFrame(const float *eye, const float *axis, const float *point, float x, 
            fabsf(local[2]) < local[0]*tanf(y*(M_PI/360));
 }
 
+/* A visible figure may be behind a gun shield or a gap too narrow to
+   fire through. Break a long burst and change position, using only
+   the time spent shooting and the player's on-screen warning. */
+int SpReposition(SpTactics *t, const SpObservation *o)
+{
+    if (o->warning || o->tick < t->cover || o->use) {
+        t->advance = 0;
+        return 0;
+    }
+    if (t->fire >= 32) t->advance = o->tick+16;
+    return o->tick < t->advance;
+}
+
 void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)
 {
     unsigned now = o->tick;

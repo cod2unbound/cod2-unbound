@@ -14,7 +14,7 @@ static struct {
     refdef_t camera;
     SpTactics tactics;
     SpLeg legs[256];
-    unsigned count, current, stuck, lastPlan;
+    unsigned count, current, stuck, lastPlan, sample;
     int node, from, goal, avoid;
     vec3_t previous, planned;
     int walking;
@@ -265,9 +265,15 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
         o.reserve = inv->items[inv->current].reserve;
         o.reloading = inv->reloading;
     }
-    driver.stuck = driver.walking && NavDistance2(p,driver.previous) < 1 ? driver.stuck+1 : 0;
-    memcpy(driver.previous,p,sizeof(vec3_t));
+    /* Judge horizontal progress across several steps. A jump or a
+       repeated slide back down a ledge can move the camera each tick. */
+    if (!driver.walking || hypotf(p[0]-driver.previous[0],p[1]-driver.previous[1]) >= 12) {
+        driver.sample = now;
+        memcpy(driver.previous,p,sizeof(vec3_t));
+    }
+    driver.stuck = now-driver.sample;
     Observe(m,&o);
+    if (SpReposition(&driver.tactics,&o)) o.seen = 0;
     if (!o.reply && !o.warning && (!o.use || driver.tactics.used) &&
         (!o.seen || (!o.clip && !o.reserve)) && !o.reloading && now >= driver.tactics.retreat &&
         now >= driver.tactics.cover && !inv->frozen) Travel(m,p,now,&out);
