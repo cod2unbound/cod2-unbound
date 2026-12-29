@@ -53,8 +53,19 @@ _Noreturn void Stop(const char *reason)
     longjmp(boundary, 2);
 }
 
+static void CallSite(const char *pos)
+{
+    for (int i = 1; i < scrVmPub.function_count; ++i) {
+        MissionLocation(scrVmPub.function_frame_start[i].fs.pos);
+        fprintf(stderr, "caller %d\n", i);
+    }
+    MissionLocation(pos);
+}
+
 _Noreturn void Failure(const char *stage, unsigned int offset)
 {
+    if (scrVmPub.function_frame && !strcmp(stage,"random-limit"))
+        CallSite(scrVmPub.function_frame->fs.pos);
     if (scrVmPub.function_frame && (!strcmp(stage,"assertion") || !strcmp(stage,"spawner") ||
         !strcmp(stage,"actor-health"))) MissionLocation(scrVmPub.function_frame->fs.pos);
     MissionStats();
@@ -66,11 +77,7 @@ void CompileError(unsigned int pos, const char *fmt, ...) { Failure("compile", p
 void CompileError2(const char *pos, const char *fmt, ...) { Failure("link", 0); }
 void RuntimeError(const char *pos, unsigned int n, const char *msg, const char *dialog)
 {
-    for (int i = 1; i < scrVmPub.function_count; ++i) {
-        MissionLocation(scrVmPub.function_frame_start[i].fs.pos);
-        fprintf(stderr, "caller %d\n", i);
-    }
-    MissionLocation(pos);
+    CallSite(pos);
     fprintf(stderr, "VM: %s\n", msg);
     Failure("runtime", n);
 }

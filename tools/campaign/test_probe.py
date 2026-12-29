@@ -82,6 +82,17 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(result[:5], [b'1',b'smoke',b'890',b'2.5',b'1'])
         self.assertEqual((len(result), result[5+21], result[-1]), (51, b'0.5', b'0.2'))
 
+    def test_empty_random_selection_reports_caller(self):
+        payload = sweep.script_input({'maps/demo.gsc': b"""
+            main() { choose(); }
+            choose() { randomint(0); }
+        """})
+        result = subprocess.run([BUILD/'campaign_script','maps/demo'],input=payload,
+                                capture_output=True,timeout=10)
+        self.assertIn(b'failed random-limit',result.stdout)
+        self.assertIn(b'maps/demo.gsc:2 caller',result.stderr)
+        self.assertIn(b'maps/demo.gsc:3',result.stderr)
+
     def test_walk_approach(self):
         import argparse
         import calls_walk
