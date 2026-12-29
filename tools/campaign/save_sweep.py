@@ -36,17 +36,32 @@ def frames(output):
     return [s for s in output if s.startswith('frame ')]
 
 
-def compare(build, home, name, data, scripts):
+def stream(output, marker):
+    # Include VM events that could be emitted and removed within one tick.
+    # The frame lines carry digests of the world and the host command queue.
+    start = output.index(marker)+1
+    return [s for s in output[start:] if not s.startswith('saved ')]
+
+
+def compare(build, home, name, data, scripts, scripted=False):
     payload = sweep.entity_input(data) + scripts
     route = '.wjl.e..'
+    if scripted:
+        route = '.' * 100
     at = 0 if name.startswith('movie_') else 2
-    before = lines(worker(build, home, name, payload, 'save', route, at or 0xffffffff, bsp=data))
+    control = lines(worker(build, home, name, payload, 'run', route, bsp=data))
+    before = lines(worker(build, home, name, payload, 'save', route, 0 if scripted else at or 0xffffffff, bsp=data))
+    if [s for s in before if not s.startswith('saved ')] != control:
+        raise ValueError('publishing the checkpoint changed the run')
     saved = [s for s in before if s.startswith('saved ')]
+    if scripted and saved:
+        at = int(saved[-1].split()[1])
+        saved = saved[-1:]
     if len(saved) != 1 or int(saved[0].split()[1]) != at or not int(saved[0].split()[2]):
         raise ValueError(f'no archived wait at tick {at}: {saved}')
     after = lines(worker(build, home, name, payload, 'load', route[at:], bsp=data))
-    if (f'restored {at}' not in after or len(frames(before)) != len(route) or
-            frames(before)[at:] != frames(after)):
+    if (f'restored {at}' not in after or len(frames(before)) != len(route) or at >= len(route) or
+            stream(before, saved[0]) != stream(after, f'restored {at}')):
         raise ValueError('state or event stream differs')
     return dict(name=name, checkpoint=at, waits=int(saved[0].split()[2]),
                 matched=len(route)-at, stop=next((s for s in before if s.startswith('stopped ')), None),
@@ -59,6 +74,8 @@ def main():
     parser.add_argument('build', type=Path)
     parser.add_argument('game', type=Path)
     parser.add_argument('--map')
+    parser.add_argument('--scripted', action='store_true', help='Use the script checkpoint during the first 100 ticks')
+    parser.add_argument('--require-live', action='store_true', help='Fail if an unsupported call stops the VM')
     args = parser.parse_args()
     members = sweep.catalogue(sweep.require_archives(args.game/'main'))
     maps = {m[1]: item for path, item in members.items() if (m := sweep.MAP.fullmatch(path))}
@@ -70,7 +87,9 @@ def main():
         for name in sorted(maps) if not args.map else [args.map]:
             try:
                 data = sweep.read_member(maps[name], 192*sweep.MIB)
-                row = compare(args.build, Path(tmp), name, data, scripts)
+                row = compare(args.build, Path(tmp), name, data, scripts, args.scripted)
+                if args.require_live and row['live_ticks'] != row['matched']:
+                    bad += 1
             except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
                 row = dict(name=name, error=str(exc))
                 bad += 1
