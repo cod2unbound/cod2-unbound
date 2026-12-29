@@ -403,6 +403,8 @@ static void Set(int saved)
     Setting *v = FindSetting(Scr_GetString(0), 1);
     v->value = Copy(Scr_GetString(1));
     v->saved |= saved;
+    if (!strcasecmp(v->key,"ui_moscow_rec_skill") && (unsigned)atoi(v->value) < 4)
+        mission.live.display.recommended = atoi(v->value);
 }
 static void SetCvar(void) { Set(0); }
 static void SetSaved(void) { Set(1); }
@@ -1422,16 +1424,21 @@ int MissionTick(SpHost *h)
     Scr_IncTime();
     MissionFades();
     SpPresentation *ui = &mission.live.display;
-    if (*ui->menu && ui->answer) {
-        int toggle = (ui->answer > 0) == !strcmp(ui->menu,"invert_axis1");
-        if (toggle) ui->inverted = !ui->inverted;
-        const char *response = toggle ? "try_invert" : "accept_normal";
+    if (*ui->menu && *ui->reply) {
+        const char *response = ui->reply;
+        if (!strcmp(response,"choose_skill")) {
+            static const char *names[] = {"easy","medium","hard","fu"};
+            static const char *values[] = {"0","1","2","3"};
+            if ((unsigned)ui->skill >= 4) Failure("skill",ui->skill);
+            mission.difficulty = names[ui->skill];
+            FindSetting("g_gameskill",1)->value = values[ui->skill];
+        }
         unsigned name = SL_GetString_("menuresponse",0,0xf);
         printf("Menu response %s %s tick %u\n",ui->menu,response,h->state.tick);
         Scr_AddString(response);
         Scr_AddString(ui->menu);
         ui->menu[0] = 0;
-        ui->answer = 0;
+        ui->reply[0] = 0;
         Scr_NotifyNum(0,0,name,2);
         SL_RemoveRefToString(name);
     }

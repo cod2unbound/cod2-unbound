@@ -28,7 +28,8 @@ typedef struct {
     SpSound sounds[SP_SOUNDS];
     int current, skip, transition;
     char menu[48];
-    int answer, inverted;
+    char reply[48];
+    int inverted, skill, recommended;
     float blur, blurFrom, blurTo;
     unsigned blurStart, blurTicks;
     unsigned hintUntil;

@@ -17,7 +17,8 @@ const SpField spPresentationFields[] = {
     SP_FIELD(SpPresentation, hud, "element[]"), SP_FIELD(SpPresentation, objectives, "objective[]"),
     SP_FIELD(SpPresentation, sounds, "sound[]"), SP_FIELD(SpPresentation, current, "i32"),
     SP_FIELD(SpPresentation, skip, "bool"), SP_FIELD(SpPresentation, menu, "string48"),
-    SP_FIELD(SpPresentation, answer, "i32"), SP_FIELD(SpPresentation, inverted, "bool"),
+    SP_FIELD(SpPresentation, reply, "string48"), SP_FIELD(SpPresentation, inverted, "bool"),
+    SP_FIELD(SpPresentation, skill, "i32"), SP_FIELD(SpPresentation, recommended, "i32"),
     SP_FIELD(SpPresentation, blur, "f32"), SP_FIELD(SpPresentation, blurFrom, "f32"),
     SP_FIELD(SpPresentation, blurTo, "f32"), SP_FIELD(SpPresentation, blurStart, "u32"),
     SP_FIELD(SpPresentation, blurTicks, "u32"),
@@ -64,6 +65,7 @@ void MissionPresentation(SpPresentation *data, SpHost *h)
     ui = data;
     host = h;
     ui->current = -1;
+    ui->skill = 1;
     Scr_SetClassMap(1);
     for (unsigned i = 0; i < sizeof(names)/sizeof(*names); ++i)
         Scr_AddClassField(1, names[i], i);
@@ -153,12 +155,13 @@ static void Fade(scr_entref_t ref)
 static void OpenMenu(scr_entref_t ref)
 {
     const char *name = Scr_GetString(0);
-    if (ref.entnum || ref.classnum || (strcmp(name,"invert_axis1") && strcmp(name,"invert_axis2"))) {
+    if (ref.entnum || ref.classnum || (strcmp(name,"invert_axis1") && strcmp(name,"invert_axis2") &&
+        strcmp(name,"moscow_skill") && strcmp(name,"moscow_difficulty"))) {
         fprintf(stderr,"Unsupported campaign menu %s\n",name);
         Stop("method openmenu");
     }
     STORE(ui->menu,name);
-    ui->answer = 0;
+    ui->reply[0] = 0;
     printf("Menu %s tick %u\n",name,host->state.tick);
 }
 static void Blur(void)

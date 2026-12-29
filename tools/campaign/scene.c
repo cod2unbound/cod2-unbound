@@ -320,8 +320,10 @@ static int Input(SpPlayer *player, SpPresentation *ui, int check, Uint8 *keys)
         }
     }
     if (*ui->menu) {
-        if (keys[SDL_SCANCODE_Y]) ui->answer = 1;
-        if (keys[SDL_SCANCODE_N]) ui->answer = -1;
+        int key = keys[SDL_SCANCODE_Y] ? 0 : keys[SDL_SCANCODE_N] ? 1 : -1;
+        for (int i = 0; i < 4; ++i)
+            if (keys[SDL_SCANCODE_1+i]) key = i+2;
+        if (!SpMenuInput(ui,key)) return 0;
         attack = aim = 0;
     }
     in->forward = (keys[SDL_SCANCODE_W] - keys[SDL_SCANCODE_S]) * 127;
@@ -331,8 +333,8 @@ static int Input(SpPlayer *player, SpPresentation *ui, int check, Uint8 *keys)
     in->buttons |= (attack ? 1 : 0) | (aim ? 0x1000 : 0) |
                    (keys[SDL_SCANCODE_R] ? 0x10 : 0) | (keys[SDL_SCANCODE_G] ? 0x10000 : 0) |
                    (keys[SDL_SCANCODE_Q] ? 0x20000 : 0);
-    if (keys[SDL_SCANCODE_1]) SpChooseWeapon(0);
-    if (keys[SDL_SCANCODE_2]) SpChooseWeapon(1);
+    if (!*ui->menu && keys[SDL_SCANCODE_1]) SpChooseWeapon(0);
+    if (!*ui->menu && keys[SDL_SCANCODE_2]) SpChooseWeapon(1);
     in->use = keys[SDL_SCANCODE_E];
     return 1;
 }
