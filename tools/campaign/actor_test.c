@@ -165,6 +165,11 @@ static void Traversal(void)
     }
     assert(!a->hopStep && NavDistance2(h.entities[1].pose.origin,nodes[1].pos) < .01f);
     assert(ActorTick(&squad) && a->arrived);
+    w.bodies[nodes[1].id.slot].radius = 45;
+    a->radius = 45;
+    h.entities[1].pose.origin[0] = 30;
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    assert(ActorTick(&squad) && a->arrived && h.entities[1].pose.origin[0] == 30);
     ceiling = 2;
     edge.wallHop = 0;
     NavCheckLinks(&g);

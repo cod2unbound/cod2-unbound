@@ -427,7 +427,14 @@ static int Think(SpSquad *s, SpSoldier *a)
     case ACT_NODE:
     case ACT_COVER:
         node = a->goal;
-        radius = .1f;
+        /* A group can share a scripted destination with a radius. Exact
+           cover slots and marks without an arrival area still require
+           the soldier to reach the point. */
+        if (!s->scripted || a->order == ACT_COVER || node < 0 ||
+            s->nav->world->bodies[s->nav->nodes[node].id.slot].radius <= 0)
+            radius = .1f;
+        else
+            radius = fmaxf(.1f,a->radius);
         break;
     case ACT_POSITION:
         to = a->position;
