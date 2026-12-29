@@ -47,6 +47,15 @@ int main(void)
     CHECK(SpDriveArmor("xmodel/german_artillery_flak88"));
     CHECK(!SpDriveArmor(NULL) && !SpDriveArmor("xmodel/vehicle_crusader2"));
     CHECK(!SpDriveArmor("xmodel/vehicle_panzer_ii_destroyed"));
+    /* Looking off to the side must not throw away steering or braking. */
+    o = (SpObservation){.tick=110,.armed=1,.driving=1,.seen=1,.aimPitch=5,.aimYaw=63,.clip=1};
+    t = (SpTactics){0};
+    c = (SpControls){0,12,"wd"};
+    SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"wdhf") && c.yaw == 63 && c.pitch == 5);
+    c = (SpControls){0,12,"s"};
+    SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"shf"));
     SpDetour d = {0};
     c = (SpControls){0,-175,""};
     SpDriveTank(&d,10,0,175,&c);

@@ -13,7 +13,7 @@ typedef struct {
     unsigned tick;
     float pitch, yaw;
     int warning, plant, use, clip, reserve, reloading, armed;
-    int seen;
+    int seen, driving;
     float aimPitch, aimYaw;
     char reply;
 } SpObservation;

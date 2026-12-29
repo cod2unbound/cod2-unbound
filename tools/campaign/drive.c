@@ -91,7 +91,7 @@ void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)
         t->lastSeen = now;
         out->pitch = o->aimPitch;
         out->yaw = o->aimYaw;
-        if (!low) {
+        if (!low && !o->driving) {
             int crouch = strchr(out->keys,'c') != NULL, prone = strchr(out->keys,'z') != NULL;
             strcpy(out->keys,prone ? "z" : crouch ? "c" : "");
         }

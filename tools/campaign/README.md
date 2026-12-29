@@ -304,8 +304,8 @@ Other controls use the training letters. A timed `look` accepts `f` to
 fire a mounted gun along the sight. On foot the driver controls fire.
 In the tank the driver checks the visible Panzer II and Flak 88 models
 near their centre, estimated at 36 units above the model origin. It
-steers the hull separately from the sight and
-uses the moving formation marker. It reverses and turns around obstacles.
+keeps steering toward the moving formation marker while aiming and
+firing off to the side. It reverses and turns around obstacles.
 The recovery timing and steering thresholds are test choices.
 Combat can interrupt a leg. Compass navigation resumes after the last leg.
 The steering distances, aim samples, fire cadence, fog threshold, recovery

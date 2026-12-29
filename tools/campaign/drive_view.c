@@ -74,13 +74,11 @@ static void Observe(SpMission *m, SpObservation *o)
     SpId me = h->entities[0].pose.id;
     float range = SpDriveRange(m->fog,m->cullDistance);
     float best = range*range;
-    SpEntity *tank = SpResolve(h,w->vehicle);
-    int driving = tank && tank == SpResolve(h,h->entities[0].parent) && SpPlayerAtGun(w);
     for (unsigned i = 1; i < h->count; ++i) {
         const SpEntity *e = h->entities+i;
         /* From the tank, look for visible opposing armour and artillery.
            A distant infantryman is not a reason to stop the formation. */
-        if (driving) {
+        if (o->driving) {
             SpVehicleView v;
             if (!e->visible || !SpDriveArmor(SpRead(w->records+i,"model")) ||
                 !SpVehicleViewFor(w,e->pose.id,&v) || v.wreck) continue;
@@ -293,6 +291,8 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
     }
     if (SpPlayerAtGun(m->world)) {
         /* The mount supplies its own ammunition and controls its cooldown. */
+        SpEntity *tank = SpResolve(h,m->world->vehicle);
+        o.driving = tank && tank == SpResolve(h,h->entities[0].parent);
         o.armed = o.clip = 1;
     } else if (inv->current && !inv->disabled) {
         o.armed = 1;
@@ -303,7 +303,8 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
     driver.stuck = driver.walking && NavDistance2(p,driver.previous) < 1 ? driver.stuck+1 : 0;
     memcpy(driver.previous,p,sizeof(vec3_t));
     Observe(m,&o);
-    if (!o.reply && !o.warning && (!o.use || driver.tactics.used) && (!o.seen || (!o.clip && !o.reserve)) && now >= driver.tactics.retreat &&
+    if (!o.reply && !o.warning && (!o.use || driver.tactics.used) &&
+        (o.driving || !o.seen || (!o.clip && !o.reserve)) && now >= driver.tactics.retreat &&
         now >= driver.tactics.cover && !inv->frozen) Travel(m,p,now,&out);
     if (o.armed && !o.clip && !o.reserve && !o.reply && !o.use)
         strcpy(out.keys,inv->selected == inv->slots[0] ? "2" : "1");
