@@ -35,6 +35,8 @@ void CallsBulletPassed(void);
 void CallsEarthquake(void);
 void CallsTracersStart(SpPresentation *, SpHost *);
 void CallsTracer(void);
+const vec3_t *MissionFindTag(const char *,const char *);
+int CallsTag(const SpEntity *, const SpCastMember *, const char *, const char *, vec3_t *);
 void CallsSunStart(SpPresentation *);
 void CallsSetSun(void);
 void CallsResetSun(void);

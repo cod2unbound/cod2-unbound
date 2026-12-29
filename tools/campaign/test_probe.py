@@ -114,6 +114,9 @@ class ScriptTests(unittest.TestCase):
             e setmodel("xmodel/test");
             p = e gettagorigin("tag_seat");
             if (p != (12,3,4)) bad_tag();
+            e attach("xmodel/sidearm","tag_weapon_right");
+            if (e gettagorigin("tag_flash") != (12,9,4)) bad_muzzle();
+            e detach("xmodel/sidearm");
             if (getanimlength(%wave) != .25) bad_length();
             e animscripted("done", p, (0,0,0), %wave);
             e setanim(%scripted_look_straight, 1, 0);
@@ -129,6 +132,8 @@ class ScriptTests(unittest.TestCase):
         }"""
         payload = (b'clip talk 2 20 0 0 0 0 0 0 0 0 0\n'
                    b'clip wave 5 20 0 0 0 0 0 1 2 3 0\n'
+                   b'tag xmodel/test tag_weapon_right 0 1 0 -1 0 0 0 0 1 2 3 4\n'
+                   b'tag xmodel/sidearm tag_flash 1 0 0 0 1 0 0 0 1 6 0 0\n'
                    b'tag xmodel/test tag_seat 1 0 0 0 1 0 0 0 1 2 3 4\n'
                    + sweep.script_input({'maps/demo.gsc': script}))
         row = sweep.run_script(BUILD/'campaign_script', 'demo', payload)

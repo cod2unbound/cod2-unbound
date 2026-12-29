@@ -730,21 +730,20 @@ void MissionTag(const char *model, const char *tag, const float transform[4][3])
 }
 extern void AnglesToAxis(const float *, vec3_t *), AxisToAngles(vec3_t *, float *);
 extern void MatrixMultiply43(const float (*)[3], const float (*)[3], float (*)[3]);
+const vec3_t *MissionFindTag(const char *model, const char *tag)
+{
+    for (unsigned i = 0; model && tag && i < tagCount; ++i)
+        if (!strcasecmp(tags[i].key,model) && !strcasecmp(tags[i].value,tag)) return tagPose[i];
+    return NULL;
+}
 static void TagPose(scr_entref_t ref, int angles)
 {
     SpEntity *e = Entity(ref.classnum,ref.entnum);
-    const char *model = Read(ref.entnum,"model"), *tag = Scr_GetString(0);
-    for (unsigned i = 0; model && i < tagCount; ++i) {
-        if (strcasecmp(tags[i].key,model) || strcasecmp(tags[i].value,tag)) continue;
-        vec3_t base[4], result[4], orientation;
-        AnglesToAxis(e->pose.angles,base);
-        memcpy(base[3],e->pose.origin,sizeof(vec3_t));
-        MatrixMultiply43(tagPose[i],base,result);
-        if (angles) AxisToAngles(result,orientation);
-        Scr_AddVector(angles ? orientation : result[3]);
-        return;
-    }
-    Stop("method missing-model-tag");
+    vec3_t result[4], orientation;
+    if (!CallsTag(e,mission.live.actors[ref.entnum],Read(ref.entnum,"model"),Scr_GetString(0),result))
+        Stop("method missing-model-tag");
+    if (angles) AxisToAngles(result,orientation);
+    Scr_AddVector(angles ? orientation : result[3]);
 }
 static void TagOrigin(scr_entref_t ref) { TagPose(ref,0); }
 static void TagAngles(scr_entref_t ref) { TagPose(ref,1); }
