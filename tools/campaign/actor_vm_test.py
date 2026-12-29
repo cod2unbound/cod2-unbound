@@ -98,6 +98,26 @@ class TestActors(unittest.TestCase):
         kill_later() { wait .05; self.health = 0; }
         ''', b'function complete')
 
+    def test_order_during_death_notification(self):
+        self.run_script(b'''
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a thread last_order();
+            a waittill("death");
+            if (isalive(a) || isdefined(a.covernode)) ghost();
+            complete();
+        }
+        last_order() {
+            wait .05;
+            n = getnode("safe","targetname");
+            self.health = 0;
+            self setgoalnode(n);
+            self setgoalpos((60,0,0));
+            if (self usecovernode(n)) claimed();
+        }
+        ''', b'function complete')
+
     def test_scripted_crossing_restores_collision(self):
         self.run_script(b'''
         main() {
