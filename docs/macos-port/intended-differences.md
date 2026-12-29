@@ -929,6 +929,14 @@ The game reserves 160 MiB by default in Original 1.3 and a fixed 512 MiB in CoD2
 
 The hosted CoD2x playback test checks that no upload marker is created and Quit returns immediately. Both editions can record and replay a local match. CoD2x also accepts server-selected automatic recording and registers the upload URL and timeout. Browser recordings stay in the profile under the active game directory. After Disconnect, select the same mod again before playing its demos. Browser builds have no upload transport and create no upload markers. Native clients retain their existing transfer behavior.
 
+## Switching editions with a large profile
+
+Both editions use the same local player profile. Original 1.3 has room
+for 1,280 console variables in total. CoD2x has room for 4,096. A profile
+with 1,350 extra settings survived a save and reload in CoD2x in Safari
+but exceeded the limit in Original. On paired sites the startup message
+now points back to CoD2x. The page leaves the profile and both limits alone.
+
 ## Browser touch controls
 
 On phones and tablets without a mouse, **Try it anyway** opts the current
@@ -1357,7 +1365,7 @@ and their reviewed commit.
     {
       "label": "Browser game links and startup arguments",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "568d5bdcec8b4c0b119c567e3584a5046486ab96",
+      "reviewed": "dc42bf194ac4c77398fa5e6eb591dcbc4a062c06",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1506,7 +1514,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer loading stages",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "568d5bdcec8b4c0b119c567e3584a5046486ab96",
+      "reviewed": "dc42bf194ac4c77398fa5e6eb591dcbc4a062c06",
       "dependencies": [
         "src/PC/cgame_mp/cg_main_mp.c",
         "src/PC/cgame_mp/cg_registergraphics_new.c",
@@ -1541,7 +1549,7 @@ and their reviewed commit.
     {
       "label": "Browser display modes and archived graphics settings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "568d5bdcec8b4c0b119c567e3584a5046486ab96",
+      "reviewed": "dc42bf194ac4c77398fa5e6eb591dcbc4a062c06",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
@@ -1996,7 +2004,7 @@ and their reviewed commit.
     {
       "label": "Browser console toggle and menu keyboard input",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "568d5bdcec8b4c0b119c567e3584a5046486ab96",
+      "reviewed": "dc42bf194ac4c77398fa5e6eb591dcbc4a062c06",
       "dependencies": [
         "src/platform/macos_input_policy.h",
         "src/platform/macos_system.c",
