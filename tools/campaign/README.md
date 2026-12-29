@@ -245,3 +245,9 @@ The Moscow route covers the firing range, the obstacle course, the
 basement, the ladder and the smoke crossing. At the street gate the
 mission waits for the deaths of three defenders. Watch for soldiers
 behind the halftrack as you cross. Friendly fire can end the mission.
+
+After the grenade at the sandbags, turn right from the gate and follow
+the route through the two ruined houses. Approach the marked launcher
+from the courtyard. Press E at the prompt and move back before the
+timer runs out. The script selects the next mission. Local awards for
+a completed stage are listed in `awards.txt` in its run directory.
