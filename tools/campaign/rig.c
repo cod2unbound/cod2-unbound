@@ -182,12 +182,19 @@ static ActorView *FindActor(SpMission *mission, SpId id)
     return empty;
 }
 
+static int Human(SpMission *mission, const SpCastMember *a)
+{
+    /* Some winter uniforms include the face and helmet in one model. */
+    const char *name = SpRead(mission->world->records+a->id.slot,"classname");
+    return a->head || (name && !strncmp(name,"actor_",6));
+}
+
 static void Settle(SpMission *mission, SpPose *pose, const SpCastMember *a, int posture, SpEntity *e)
 {
     SpPose p = *pose;
     /* Path nodes can be above ground. Settle the visual root on a
        walkable surface without shifting attached riders or jumps. */
-    if (posture != NAV_AIR && posture != NAV_CLIMB && a->head && !e->parent.generation && (!a->scripted || fabsf(a->finish[2]) < 8)) {
+    if (posture != NAV_AIR && posture != NAV_CLIMB && Human(mission,a) && !e->parent.generation && (!a->scripted || fabsf(a->finish[2]) < 8)) {
         vec3_t to, mins = {-4,-4,0}, maxs = {4,4,8};
         memcpy(to,p.origin,sizeof(to));
         to[2] -= 72;
@@ -224,7 +231,7 @@ static int TracePose(const SpPose *pose, const SpCastMember *a, int rifle,
     for (int j = 0; j < 3; ++j)
         if (fabsf(from[j]+delta[j]*t-p.origin[j]) > 112+fabsf(a->finish[j])) return 0;
     const char *clip = a->motion.animation;
-    if (!clip && a->head) clip = a->weapon ? "patrolstand_idle" : "standunarmed_idle_loop";
+    if (!clip && Human(level,a)) clip = a->weapon ? "patrolstand_idle" : "standunarmed_idle_loop";
     SpRig rig = {0};
     if (clip) {
         typedef struct Entry { const char *clip; XAnim *anims; XAnimTree *tree; struct Entry *next; } Entry;
@@ -332,7 +339,7 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
     float direction = walking ? atan2f(dy,dx)*(180/(float)M_PI) : v->direction;
     int posture = SpActorPosture(pose->id);
     const char *clip = a->motion.animation;
-    if (!clip && a->head) {
+    if (!clip && Human(mission,a)) {
         if (posture == NAV_CLIMB) clip = "ladder_climbup";
         else if (posture == NAV_AIR) clip = "traverse_wallhop";
         else if (posture == NAV_CROUCH && walking) clip = "crouchwalk_loop";
