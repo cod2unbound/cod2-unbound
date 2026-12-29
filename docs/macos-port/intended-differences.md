@@ -905,7 +905,7 @@ The 25 December review at `18001a45` found one changed dependency, the game page
 
 The 25 December review at `4bfefaea` found two changed dependencies, the page and `common.c`. Their changes concern a page that is left and a hosted server that ends with an error. The links and the startup arguments are unchanged.
 
-The 29 December review at `6ef63782d` found one change in the listed dependencies. The stylesheet anchors the host panel to the top corner. The game link and startup argument tests still pass, and the sources that handle both are unchanged.
+The 29 December review at `8546c28e0` compared the merged game and launcher with `1f04bbda9`. Only the stylesheet changed among these dependencies. It anchors the host panel to the top corner. All 58 game link and startup argument tests passed.
 
 ## Browser retail menu controls
 
@@ -1342,7 +1342,7 @@ and their reviewed commit.
     {
       "label": "Browser game links and startup arguments",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
+      "reviewed": "8546c28e09d0df801a4070bba25130d61c71957b",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
