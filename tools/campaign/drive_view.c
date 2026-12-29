@@ -290,7 +290,6 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
     unsigned now = h->state.tick;
     const SpInventory *inv = &m->inventory;
     SpObservation o = {.tick=now,.pitch=player->input.pitch,.yaw=player->input.yaw};
-    SpControls out = {0,o.yaw,""};
     if (*m->display.menu)
         o.reply = !strcmp(m->display.menu,"moscow_difficulty") ? '1'+m->display.skill : 'n';
     const char *hint = SpUseHint(m->world);
@@ -313,6 +312,8 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
         o.reserve = inv->items[inv->current].reserve;
         o.reloading = inv->reloading;
     }
+    SpDriveFacing(&o,h->state.viewAngles);
+    SpControls out = {0,o.yaw,""};
     driver.stuck = driver.walking && NavDistance2(p,driver.previous) < 1 ? driver.stuck+1 : 0;
     Observe(m,&o);
     if (!o.reply && !o.warning && (!o.use || driver.tactics.used) &&

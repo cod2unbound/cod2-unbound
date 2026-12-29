@@ -9,6 +9,15 @@ static int Floor(void *context, const float *from, const float *to, int stance)
 
 int main(void)
 {
+    /* A prone turn can stop short even after the requested yaw has
+       reached the target. A turret instead tracks the commanded aim. */
+    SpObservation onFoot = {.pitch=5,.yaw=118}, atGun = onFoot;
+    atGun.mounted = 1;
+    const float view[] = {-4,8.13f,0};
+    SpDriveFacing(&onFoot,view);
+    SpDriveFacing(&atGun,view);
+    CHECK(onFoot.yaw == view[1] && onFoot.pitch == view[0]);
+    CHECK(atGun.yaw == 118 && atGun.pitch == 5);
     SpInventory inv = {.selected=1,.current=1,.slots={1,2}};
     inv.items[1].owned = inv.items[2].owned = 1;
     CHECK(!SpDriveSwap(&inv));

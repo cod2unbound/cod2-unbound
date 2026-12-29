@@ -350,6 +350,9 @@ remaining health nor the directions of unseen attacks.
 If three rounds leave a soldier in the same part of the sight, the
 driver steps sideways to try another angle. The two-degree tolerance,
 40-tick sighting gap and ten steps are estimates for testing on foot.
+On foot, mouse turns start from the view after movement limits, including
+the restricted turn when prone. A mounted gun keeps its requested aim
+while the barrel catches up.
 
 For a known route, give `--route FILE` a private text file. Use up to
 256 lines, with `#` for comments. These are control instructions only.

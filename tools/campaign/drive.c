@@ -8,6 +8,16 @@
 #include <string.h>
 #include <strings.h>
 
+void SpDriveFacing(SpObservation *o, const float *view)
+{
+    /* Pmove can limit a prone turn and keep the offset after standing.
+       Move the mouse from the resulting view. A mounted gun slews
+       toward a separate command, so keep its requested direction. */
+    if (o->mounted) return;
+    o->pitch = view[0];
+    o->yaw = view[1];
+}
+
 /* Alternating forward and reverse headings can move on every tick
    without getting anywhere. Count only uninterrupted automatic walks. */
 int SpDriveLoop(SpWalkProgress *walk, const float *p, int walking)
