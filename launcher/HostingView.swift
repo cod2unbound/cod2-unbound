@@ -297,6 +297,9 @@ private struct HostingForm: View {
                             FormWideRow("Who can join", detail: current.reach.detail) {
                                 PopUpButton("Who can join", selection: server.reach, options: HostedServer.Reach.allCases.map { ($0, $0.title) })
                             }
+                            if current.engine == .original {
+                                FormRow("Voice chat", detail: "Let players talk to each other on this server.", isOn: server.voiceChat)
+                            }
                             FormRow("Players") {
                                 PopUpButton("Players", selection: server.players, options: [2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 32].map { ($0, "\($0)") })
                             }

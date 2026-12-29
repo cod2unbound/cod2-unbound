@@ -192,6 +192,18 @@ import Network
         let saved030 = Data(#"[{"adminPassword":"abcdefgh23456789","engine":"cod2x","friendlyFire":false,"gameType":"tdm","id":"one","joinPassword":"","maps":["mp_toujane"],"matchMode":"sd:comp","name":"Old Server","players":12,"port":28960,"reach":"network","rules":"public"},{"adminPassword":"x","engine":"original","friendlyFire":true,"gameType":"dm","id":"two","joinPassword":"pw","maps":["mp_carentan"],"matchMode":"sd:comp","name":"Second","players":8,"port":28961,"reach":"listed","rules":"zpam"}]"#.utf8)
         let old = try JSONDecoder().decode([HostedServer].self, from: saved030)
         require(old.count == 2 && old[0].name == "Old Server" && old[1].reach == .listed && old[1].rules == .zpam, "a list saved by 0.3.0 loads whole")
+        require(!old[0].voiceChat, "existing servers keep voice off")
+        var voice = HostedServer.new(engine: .original)
+        require(HostingConfig.serverConfig(voice).contains("set sv_voice \"0\""), "voice is opt-in")
+        voice.voiceChat = true
+        let savedVoice = try JSONDecoder().decode(HostedServer.self, from: JSONEncoder().encode(voice))
+        require(savedVoice.voiceChat && HostingConfig.serverConfig(savedVoice).contains("set sv_voice \"1\""), "voice survives a restart")
+        voice.rules = .zpam
+        let templateVoice = "set sv_voice 0\nseta SV_VOICE 0\nmap mp_toujane\n"
+        let enabled = HostingConfig.serverConfig(voice, zpamTemplate: templateVoice)
+        require(enabled.hasPrefix("set sv_voice \"1\"") && !enabled.contains("SV_VOICE"), "the template cannot undo the host choice")
+        voice.engine = .cod2x
+        require(HostingConfig.serverConfig(voice, zpamTemplate: templateVoice).hasPrefix("set sv_voice \"0\""), "switching to CoD2x keeps voice off")
         var object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(old[0])) as! [String: Any]
         object["releasedCoD2x"] = true
         let extra = try JSONDecoder().decode(HostedServer.self, from: JSONSerialization.data(withJSONObject: object))

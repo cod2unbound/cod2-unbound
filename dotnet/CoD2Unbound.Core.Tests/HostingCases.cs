@@ -18,6 +18,17 @@ internal static partial class Program
     {
         using var fixture = Fixtures("hosting");
         var root = fixture.RootElement;
+        Check("voice is opt-in, persists and stays off on CoD2x even with a template", () =>
+        {
+            var server = HostedServer.New(edition: GameEdition.Original);
+            Equal(true, HostingConfig.Render(server).Contains("set sv_voice \"0\""));
+            var saved = HostedServerJson.Read(HostedServerJson.Write([server with { VoiceChat = true }]).AsSpan()).Single();
+            Equal(true, saved.VoiceChat && HostingConfig.Render(saved).Contains("set sv_voice \"1\""));
+            const string template = "set sv_voice 0\nseta SV_VOICE 0\nmap mp_toujane\n";
+            var match = saved with { Rules = HostedRules.Zpam };
+            Equal(true, HostingConfig.Render(match, template).StartsWith("set sv_voice \"1\"", StringComparison.Ordinal));
+            Equal(true, HostingConfig.Render(match with { Engine = GameEdition.Cod2x }, template).StartsWith("set sv_voice \"0\"", StringComparison.Ordinal));
+        });
         var listing = root.Bytes("listing");
         var release = ZpamRelease.Newest(ZpamLine.Three, listing)!;
         Check("the firewall sentence says what the question is for and that joining needs no Allow", () =>

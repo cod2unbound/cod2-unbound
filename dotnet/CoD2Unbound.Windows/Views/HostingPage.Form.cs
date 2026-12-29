@@ -40,6 +40,8 @@ public sealed partial class HostingPage
         private readonly ComboBox type;
         private readonly ComboBox match;
         private readonly ToggleSwitch friendly;
+        private readonly ToggleSwitch voice;
+        private readonly StackPanel voiceRow;
         private readonly List<string> maps;
         private readonly Grid mapRows = new() { RowSpacing = 12, ColumnSpacing = 10, Padding = new Thickness(12) };
         private readonly MapPreviews previews;
@@ -121,6 +123,13 @@ public sealed partial class HostingPage
                 HostingCatalog.MatchModes.IndexOf((server.MatchMode, HostingCatalog.MatchModeTitle(server.MatchMode))));
             friendly = new() { Style = StyleFor("InlineSwitch"), IsOn = server.FriendlyFire };
             AutomationProperties.SetName(friendly, "Friendly fire");
+            voice = new() { Style = StyleFor("InlineSwitch"), IsOn = server.VoiceChat };
+            AutomationProperties.SetName(voice, "Voice chat");
+            voiceRow = new StackPanel { Children =
+            {
+                new Border { Style = StyleFor("CardDivider"), Height = 1 },
+                FormRow("Voice chat", Caption("Let players talk to each other on this server."), voice)
+            } };
             maps = [.. HostingConfig.Maps(server)];
 
             start = page.Action("Start Server", () => PersistAsync(startServer: true), "R");
@@ -182,6 +191,7 @@ public sealed partial class HostingPage
                 FormRow("Players", null, slots),
                 FormRow("Password to join", Caption("Leave empty for an open server."), join),
                 FormRow("Admin password", Caption("For controlling the server from inside the game. Kept on this PC."), admin));
+            settings.Children.Add(voiceRow);
             publicRules = GroupRows(FormRow("Game type", null, type), FormRow("Friendly fire", null, friendly));
             var matchSettings = GroupRows(FormRow("Rules", rulesHelp, rules), CustomRows(), publicRules, zpamRows);
             var serverColumn = new StackPanel { Spacing = 6, Children = { GroupTitle("Server"), Card(settings), PlayerDownloads() } };
@@ -248,6 +258,7 @@ public sealed partial class HostingPage
             rulesHelp.Text = Competitive ? "Match rules, ready-up and strict settings for every player."
                 : "The game’s own rules, for casual play.";
             shownZpam = null;
+            voiceRow.Visibility = IsVisible(SelectedIndex(edition) == (int)GameEdition.Original);
             publicRules.Visibility = IsVisible(!Competitive);
             zpamRows.Visibility = IsVisible(Competitive);
             RenderCustom();
@@ -507,6 +518,7 @@ public sealed partial class HostingPage
             GameType = gameType,
             MatchMode = HostingCatalog.MatchModes[match.SelectedIndex].Id,
             FriendlyFire = friendly.IsOn,
+            VoiceChat = voice.IsOn,
             Maps = [.. maps],
             Mod = mod,
             AllowDownload = allowDownload.IsOn,
