@@ -1,5 +1,5 @@
 import { cn } from "cn"
-import { LinkIcon, TriangleAlertIcon } from "lucide-react"
+import { RadioTowerIcon, LinkIcon, TriangleAlertIcon } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 
 import { ConfirmDialog } from "@/components/confirm"
@@ -89,6 +89,21 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
   const open = state.phase === "open"
   const others = state.players.filter(player => !player.host).length
   const wide = sheet || ask
+  const over = overLine(state)
+  const [expanded, setExpanded] = useState(true)
+  const [held, setHeld] = useState(false)
+  const [pinned, setPinned] = useState(false)
+  const alert = state.notice === "lost" || state.keysSilent
+  // Roster polls must not keep restarting the timer. A manual choice lasts until sharing changes.
+  useEffect(() => {
+    setExpanded(true)
+    setPinned(false)
+  }, [open, alert, state.notice])
+  useEffect(() => {
+    if (pinned || held || wide || over || !expanded) return
+    const timer = setTimeout(() => setExpanded(false), 5000)
+    return () => clearTimeout(timer)
+  }, [open, alert, state.notice, pinned, held, wide, over, expanded])
 
   // The player asked for a server that others can reach: say at once that they can't.
   useEffect(() => { if (state.startFailed) setSheet(true) }, [state.startFailed])
@@ -106,7 +121,6 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
     setSheet(false)
     actions.stop()
   }
-  const over = overLine(state)
   const line = over ? over
     : open
     ? [whoCanJoin(state.keysSilent).bar, state.status && `${state.players.length} of ${state.status.limit} players`].filter(Boolean).join(" · ")
@@ -116,20 +130,27 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
           : "Only you can play in this match. Others can’t join this version of the game in a browser."
   return (
     <>
-      {/* In a window narrower than the bar, its buttons stay in view and the words are cut. */}
       <div className="flex justify-end">
-        <div ref={bar} className={cn("mx-auto w-max shrink-0 p-4", wide && "invisible")}>
-          <div role="group" aria-label="Who can join this match" className="glass flex h-11 items-center gap-3 rounded-capsule bg-glass-solid pe-1 ps-3 shadow-none!">
-            {state.notice === "lost" || over ? <TriangleAlertIcon aria-hidden className="size-4 text-brand" /> : <Mark size={24} />}
-            <span role="status" className="text-control">{line}</span>
-            {over ? <Button size="md" onClick={actions.dismiss}>OK</Button> : open ? (
-              <div className="flex gap-1">
-                <CopyButton size="md" text={state.link} label="Copy Link" />
-                <Button size="md" aria-haspopup="dialog" onClick={() => setSheet(true)}>Manage…</Button>
-              </div>
-            ) : (
-              <Button size="md" aria-haspopup="dialog" disabled={!state.available} onClick={() => setSheet(true)}>Let Others Join…</Button>
-            )}
+        <div ref={bar} className={cn("w-max max-w-80 shrink-0 p-3", wide && "invisible")}>
+          <div role="group" aria-label="Who can join this match"
+            onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)}
+            className="glass flex flex-col items-end gap-1 rounded-panel bg-glass-solid p-1 shadow-none!">
+            {(expanded || over) && <span role="status" className="px-3 py-1 text-end text-control">{line}</span>}
+            <div className="flex items-center gap-1">
+              {over ? <Button size="md" onClick={actions.dismiss}>OK</Button> : (
+                <>
+                  <Button size="icon" variant="icon" aria-label={expanded ? "Hide match controls" : "Show match controls"}
+                    aria-expanded={expanded} onClick={() => { setPinned(true); setExpanded(!expanded) }}>
+                    {alert ? <TriangleAlertIcon aria-hidden className="text-brand" /> : <RadioTowerIcon aria-hidden />}
+                  </Button>
+                  {open && <CopyButton size="md" text={state.link} label="Copy Link" />}
+                  {expanded && <Button size="md" aria-haspopup="dialog" disabled={!open && !state.available}
+                    onFocus={() => setPinned(true)} onClick={() => setSheet(true)}>
+                    {open ? "Manage…" : "Let Others Join…"}
+                  </Button>}
+                </>
+              )}
+            </div>
           </div>
         </div>
       </div>
