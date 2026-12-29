@@ -1,6 +1,6 @@
-# Offline campaign probe for macOS
+# Offline campaign tools for macOS
 
-This developer build tests the player's own stock archives. It runs in a
+The headless probe tests the player's own stock archives. It runs in a
 terminal and never starts the game, opens a socket, reads a profile or writes
 game files. No game assets are included. Use a trusted local installation.
 
@@ -14,7 +14,7 @@ cmake --build output/campaign -j3
 ctest --test-dir output/campaign --output-on-failure
 ```
 
-The option defaults to off. Only this separate CMake project defines it.
+The option defaults to off. The window has its own build below.
 The tests use synthetic geometry, scripts, archives and host events.
 
 The local host runs one simulation tick per 50 ms of unpaused time.
@@ -39,7 +39,7 @@ including the movie and slideshow stages, run
 
 ```sh
 python3 -B tools/campaign/sweep.py --build output/campaign --data "$GAME" \
-  --check --expect 39 > output/campaign/results.jsonl
+  --check --require-wait --expect 39 > output/campaign/results.jsonl
 ```
 
 The driver reads numbered `iw_??.iwd` files in order, giving later archives
@@ -133,3 +133,44 @@ and gravity are provisional. Weapons and animation playback are absent in
 the worker. A required mantle clip stops the trace with a diagnostic.
 These comparisons measure repeatability and collision behavior. They do
 not establish timing parity with another executable.
+
+## Moscow window
+
+This developer target needs the headless build above, CMake 3.19 or later,
+the Mac client build dependencies and the native shader cache for the local
+game files. Configure a separate plain client build. The project include
+adds one excluded target. An ordinary game build never includes this file.
+
+```sh
+cmake -S . -B output/campaign-window -DCOD2_X64=ON -DCOD2_FEATURE_CFLAGS= \
+  -DCOD2_CAMPAIGN=ON -DCMAKE_BUILD_TYPE=Debug \
+  -DCMAKE_PROJECT_INCLUDE="$PWD/tools/campaign/native.cmake"
+cmake --build output/campaign-window --target campaign_client -j3
+```
+
+Set `GAME` to the game folder, `COD2_SHADER_HOME` to a private folder
+outside the checkout and `SHADERGEN` to the built `cod2-shadergen` program.
+Keep game data, shader caches and pictures out of source control.
+
+```sh
+python3 -B tools/macos/game_window.py prepare --output output/campaign-run \
+  --data "$GAME" --shadergen "$SHADERGEN" > output/campaign-shaders.sh
+. output/campaign-shaders.sh
+python3 -B tools/campaign/play.py --build output/campaign \
+  --client output/campaign-window/campaign_client --data "$GAME" --output output/campaign-run
+```
+
+Use WASD to move, the mouse to look, Space to jump, C to crouch, Z for
+prone and E to use. Press Esc to quit. The launch script creates a private
+home under the output directory. With `--check` it uses a silent audio
+device, walks a fixed route, captures two game frames and exits. Check
+the shader log with `tools/macos/game_window.py check --output
+output/campaign-run LOG`.
+
+The VM runs the map entry in its own process. It passes the player's pose,
+cull distance and fog through a one-way handoff. The window uses the
+shared renderer, collision map, local movement, brush poses and mixer.
+The current stop on Moscow is `giveweapon`. You can explore the opening
+without a weapon. Further script execution, combat, AI, cinematics and
+saving are outside this build. Runtime changes in the window do not
+resume the stopped VM.
