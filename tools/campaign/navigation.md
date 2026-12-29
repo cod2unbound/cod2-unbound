@@ -22,9 +22,11 @@ independent all-pairs calculation.
 The second sweep runs the real compiler, clock and level scripts in a
 worker with BSP collision. It requires a real VM suspension on every
 stage. A named stop still counts as a stop. See the per-map result and
-the requests in `calls`. The normal script-only worker and the window
-do not enable this experiment. A host opts in with `SpActorSweep`. This
-keeps the renderer independent of the test's provisional decisions.
+the requests in `calls`. The experimental worker opts in with
+`SpActorSweep`. The normal map worker and the window instead call
+`SpCampaignActors`. They share the soldier registry and path orders,
+while leaving automatic combat decisions off. The script-only worker
+has no collision map.
 
 The third run loads the Duhoc assault map and instantiates each actor
 record, including each spawner, once at its authored origin. The first
@@ -54,14 +56,21 @@ mission's actual waves.
 * A route uses Dijkstra's algorithm. Equal distances settle in node index
   order. The original costs can differ from straight-line distances.
   A direct trace uses the destination stance and sweeps from origin to
-  origin. A failed trace disables that directed edge without changing
-  its cost or endpoints. A clear trace cannot prove floor support.
+  origin. Scripted soldiers can crouch under low obstacles. An authored
+  wall hop also checks the arc of the moving hull before committing to
+  the traversal. An obstructed edge keeps its cost and endpoints and
+  stays unavailable until the geometry clears. A clear trace cannot
+  prove floor support.
   Stairs, drops, ladders, mantle and scripted negotiation can require a
   different traversal. The audit does not infer extra links or adjust
   heights. Static prop models without brush collision are outside it.
+  During scripted play the walking hull starts on nearby walkable ground,
+  up to 72 units below an elevated mark. The script and path search still
+  use the authored position. This lets a soldier pass under a low ceiling
+  at the same height as the displayed model.
 * At each tick, changes to a solid brush's pose or solidity trigger
-  another audit. Manual closures, claims and team danger zones are
-  checked separately. A soldier whose next edge closes returns toward
+  a check of links near the old and new bounds. Manual closures, claims
+  and team danger zones are checked separately. A soldier whose next edge closes returns toward
   the previous anchor before replanning. Local avoidance tries either
   side of an occupied step. Body and claim references include the slot
   generation. Health, death and notifications belong to the shared world.
@@ -113,7 +122,8 @@ These are the behaviors in the map-backed worker.
 | Level | `badplace_cylinder`, `badplace_arc`, `badplace_delete` | Add or replace named danger, create independent unnamed danger or remove by name. Durations use seconds, with -1 lasting until removal. Arcs accept left and right angles in degrees about a horizontal direction, up to 180 degrees total. |
 | Spawner | `setspawnerteam`, `dospawn` | Change the team of future soldiers or create a separate soldier and consume one positive count. An exhausted source returns undefined. |
 | Node or brush | `disconnectpaths`, `connectpaths` | Disable or enable the node, or impose or release a navigation block on a brush. Solid geometry still blocks movement. |
-| Soldier | `setgoalnode`, `setgoalpos`, `setgoalentity` | Route to a node, position or moving entity. Notify `goal` upon arrival. Node orders reserve cover when applicable. |
+| Player | `setfriendlychain` | Give allies a preferred chain of cover marks. Only reachable and safe positions qualify. Passing undefined clears the preference. |
+| Soldier | `setgoalnode`, `setgoalpos`, `setgoalentity` | Route to a node, position or moving entity. Notify `goal` upon arrival. Node orders reserve cover when applicable. A group can share a destination with a script arrival radius. |
 | Soldier | `usecovernode`, `findbestcovernode` | Try to claim a specific place or find nearby reachable cover, checking occlusion against a visible opponent. The search accepts no preference arguments yet. |
 | Soldier | `nearnode`, `isingoal`, `maymovetopoint` | Test node proximity, a point against the goal radius, or a straight trace at the current stance. |
 | Soldier | `allowedstances`, `isstanceallowed`, `getstance` | Replace the stance mask, test a stance or read the current one. |
