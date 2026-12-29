@@ -6,7 +6,12 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
-#include <zlib.h>
+#include "checksum.h"
+#ifdef _WIN32
+#include <direct.h>
+#include <process.h>
+#define mkdir(p, mode) _mkdir(p)
+#endif
 
 static const char file[] = "campaign-local/current.sp";
 static void Write(const char *name, const void *p, size_t n)
@@ -25,8 +30,14 @@ static void Check(unsigned char *p, size_t n, SpResult expected, SpSave *live)
 
 int main(void)
 {
+#ifdef _WIN32
+    char dir[64];
+    snprintf(dir, sizeof(dir), "profile-test-%d", _getpid());
+    assert(!mkdir(dir, 0700) && !chdir(dir));
+#else
     char dir[] = "profile-test-XXXXXX";
     assert(mkdtemp(dir) && !chdir(dir));
+#endif
     SpSave save = {.map = "demo", .content = {1}}, live = {0};
     SpNumber(&save.progress, 1);
     SpNumber(&save.state, 7);
@@ -72,20 +83,31 @@ int main(void)
             memset(bad + 12, 'x', 48);
         else
             bad[12] = '/';
-        uint32_t crc = crc32(0, bad, n-4);
+        uint32_t crc = SpChecksum(bad, n-4);
         for (int j = 0; j < 4; j++)
             bad[n-4+j] = crc >> (8*j);
         Check(bad, n, SP_DAMAGED, &live);
     }
     assert(SpPublish(".", &save) == SP_OK);
     assert(SpReadSave(".", 1, NULL, NULL, &live) == SP_OK && SpWord(live.state.data) == 7);
-    assert(!unlink(file) && !symlink("../multiplayer", file));
+    assert(!unlink(file));
+#ifdef _WIN32
+    /* Creating symlinks requires a privilege ordinary players may lack. */
+    assert(!mkdir(file, 0700));
+#else
+    assert(!symlink("../multiplayer", file));
+#endif
     assert(SpPublish(".", &save) == SP_IO && SpReadSave(".", 0, NULL, NULL, &live) == SP_IO);
     f = fopen("multiplayer", "rb");
     assert(f && fread(p, 1, sizeof(p), f) == 9 && !memcmp(p, "unchanged", 9) && !fclose(f));
     SpDiscard(&save);
     SpDiscard(&live);
-    assert(!unlink(file) && !unlink("campaign-local/previous.sp") && !unlink("multiplayer"));
+#ifdef _WIN32
+    assert(!rmdir(file));
+#else
+    assert(!unlink(file));
+#endif
+    assert(!unlink("campaign-local/previous.sp") && !unlink("multiplayer"));
     assert(!rmdir("campaign-local") && !chdir("..") && !rmdir(dir));
     puts("PASS atomic save, previous generation, isolation and damaged files");
     return 0;

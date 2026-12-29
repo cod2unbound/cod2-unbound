@@ -1,3 +1,4 @@
+#include "location.h"
 /* One candidate mission per process, as for the normal script worker.
    A restore replays only the validated local controls. No file offset,
    string, script value or entity reference becomes a live engine pointer. */
@@ -9,7 +10,7 @@
 #include "calls_sound.h"
 #include "save_worker.h"
 #include "progress.h"
-#include <CommonCrypto/CommonDigest.h>
+#include "tools/shadergen/sha256.h"
 
 extern void BG_RegisterDvars(void);
 enum { MAX_TICKS = 72000 };
@@ -100,10 +101,9 @@ static int Advance(Session *s)
 
 static void Digest(const SpBuffer *b)
 {
-    unsigned char hash[CC_SHA256_DIGEST_LENGTH];
-    CC_SHA256(b->data, (CC_LONG)b->size, hash);
-    for (size_t i = 0; i < sizeof(hash); ++i)
-        printf("%02x", hash[i]);
+    char hash[65];
+    Sha256_Hex(b->data, b->size, hash);
+    fputs(hash, stdout);
 }
 
 static SpResult Restore(Session *s, SpSave *save, int *pending)
@@ -245,7 +245,7 @@ int SpCheckpointWorker(const void *bsp, size_t length)
     char line[MAX_TICKS+128], route[MAX_TICKS+1], mode[16], script[64];
     SpSave save = {0};
     unsigned skill, checkpoint;
-    if (!home || home[0] != '/' || !fgets(line, sizeof(line), stdin) ||
+    if (!SpAbsolute(home) || !fgets(line, sizeof(line), stdin) ||
         sscanf(line, "%47[a-z0-9_-] %15s %u %u %72000s", save.map, mode, &skill, &checkpoint, route) != 5 ||
         fread(save.content, 1, SP_CONTENT_BYTES, stdin) != SP_CONTENT_BYTES)
         return 2;
