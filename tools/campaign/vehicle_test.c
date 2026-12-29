@@ -68,9 +68,10 @@ static void Replay(SpPose *poses)
 static void RaisedMarker(void)
 {
     const char map[] =
-        "{\"classname\" \"script_vehicle\" \"origin\" \"0 0 270\" \"vehicletype\" \"tracked\"}"
+        "{\"classname\" \"script_vehicle\" \"origin\" \"0 0 270\" \"model\" \"demo\" \"vehicletype\" \"tracked\"}"
         "{\"classname\" \"info_vehicle_node\" \"targetname\" \"a\" \"origin\" \"0 0 270\" \"target\" \"b\"}"
-        "{\"classname\" \"info_vehicle_node\" \"targetname\" \"b\" \"origin\" \"100 0 270\"}";
+        "{\"classname\" \"info_vehicle_node\" \"targetname\" \"b\" \"origin\" \"100 0 270\"}"
+        "{\"classname\" \"trigger_use\" \"radius\" \"48\" \"height\" \"64\"}";
     SpHost h = {0};
     SpRecord r[8] = {0};
     SpWorld w;
@@ -83,6 +84,14 @@ static void RaisedMarker(void)
     assert(h.entities[1].pose.origin[2] == 1 && h.entities[2].pose.origin[2] == 270);
     assert(RouteStep(&f,v) && h.entities[1].pose.origin[2] == 1);
     f.line = Trace;
+    assert(RideInit(&f) && GunsInit(&f,NULL,0));
+    assert(SpCheckTriggers(&w,1,NULL) && h.pending == 1 && h.queue[0].source.slot == 4);
+    assert(TryUse(&f) && !v->owner.generation && !h.entities[0].parent.generation && h.pending == 1);
+    h.pending = 0;
+    assert(SpCheckTriggers(&w,0,NULL));
+    h.entities[0].pose.origin[0] = 60;
+    assert(SpCheckTriggers(&w,1,NULL) && TryUse(&f) && v->owner.generation);
+    assert(TryUse(&f) && !v->owner.generation);
     v->running = 1;
     assert(RouteStep(&f,v) && h.entities[1].pose.origin[0] > 0);
     assert(h.entities[1].pose.origin[2] == 270 && fabsf(v->distance-h.entities[1].pose.origin[0]) < .001f);

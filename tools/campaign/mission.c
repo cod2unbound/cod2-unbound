@@ -1593,7 +1593,8 @@ static float SpeedOf(scr_entref_t ref)
     if (!ref.entnum)
         return hypotf(hypotf(host.state.velocity[0],host.state.velocity[1]),host.state.velocity[2]);
     float speed;
-    if (VehicleSpeed(e->pose.id,&speed)) return speed;
+    /* Scripts scale the drive animation by speed, including in reverse. */
+    if (VehicleSpeed(e->pose.id,&speed)) return fabsf(speed);
     SpMotion *m = &levelWorld.bodies[e->pose.id.slot].move;
     if (!m->duration) return 0;
     float t = (float)(host.state.tick-m->start)/m->duration;
