@@ -265,6 +265,7 @@ void MissionBind(void)
     MissionField("string", "weapon");
     MissionField("string", "grenadeweapon");
     MissionField("int", "grenadeammo");
+    MissionField("int", "dropweapon");
     MissionField("string", "anim_gunhand");
     MissionField("string", "anim_guninhand");
     MissionField("int", "anim_prevputguninhandtime");
@@ -548,9 +549,8 @@ static void RandomInt(void)
 static void RandomFloat(void) { Scr_AddFloat((RandomBits() >> 8) * (1.f / 16777216) * Scr_GetFloat(0)); }
 static const char *gunModels[SP_WEAPONS], *projectileModels[SP_WEAPONS];
 
-static void Spawn(void)
+static SpEntity *SpawnClass(const char *cls)
 {
-    const char *cls = Scr_GetString(0);
     SpEntity *e = Create();
     unsigned slot = e->pose.id.slot;
     records[slot] = (Record){0};
@@ -563,6 +563,13 @@ static void Spawn(void)
             SpBodyFor(&levelWorld,e->pose.id);
         }
     }
+    return e;
+}
+
+static void Spawn(void)
+{
+    SpEntity *e = SpawnClass(Scr_GetString(0));
+    unsigned slot = e->pose.id.slot;
     Scr_GetVector(1, e->pose.origin);
     if (Scr_GetNumParam() > 2)
         Write(slot, "spawnflags", Copy(Scr_GetString(2)));
@@ -1041,6 +1048,7 @@ void MissionLoadRoles(void)
 static void Dress(unsigned n)
 {
     extern scr_thread_t Scr_ExecEntThreadNum(int, int, scr_func_t, unsigned);
+    if (!Read(n,"dropweapon")) Write(n,"dropweapon","1");
     scr_func_t entry = roles[n];
     if (entry)
         Scr_FreeThread(Scr_ExecEntThreadNum(n,0,entry,0));
@@ -1107,6 +1115,55 @@ static void ArrayKey(const char *text)
     unsigned key = SL_GetString_(text,0,0xf);
     Scr_AddArrayStringIndexed(key);
     SL_RemoveRefToString(key);
+}
+
+/* A dropped gun becomes an ordinary pickup. Sweep the free flight in
+   simulation steps, then use the existing saved mover to reach first contact. */
+static void DropWeapon(scr_entref_t ref)
+{
+    SpEntity *actor = Entity(ref.classnum,ref.entnum);
+    unsigned n = Scr_GetNumParam();
+    if (!ref.entnum || !ActorKind(ref.entnum) || (n && n != 3))
+        Stop("method dropweapon-arguments");
+    const char *gun = n ? Scr_GetString(0) : Read(ref.entnum,"weapon");
+    const char *hand = n ? Scr_GetString(1) : "right";
+    float speed = n ? Scr_GetFloat(2) : 0;
+    int index = gun ? SpWeaponIndex(&mission.live.inventory,gun) : 0;
+    if (!index || !gunModels[index] || !lineTrace || !(speed >= 0 && speed <= 10000))
+        Stop("method dropweapon-unavailable");
+    char cls[64];
+    snprintf(cls,sizeof(cls),"weapon_%s",mission.live.inventory.items[index].name);
+    SpEntity *item = SpawnClass(cls);
+    float yaw = actor->pose.angles[1] + (!strcasecmp(hand,"left") ? 45 : -45);
+    float radians = yaw * (float)(M_PI/180);
+    vec3_t velocity = {speed*cosf(radians),speed*sinf(radians),speed*.5f};
+    float *origin = item->pose.origin;
+    memcpy(origin,actor->pose.origin,sizeof(vec3_t));
+    origin[2] += 42;
+    item->pose.angles[1] = yaw;
+    item->pose.angles[2] = 90;
+    vec3_t from, to;
+    memcpy(from,origin,sizeof(from));
+    for (unsigned tick = 1; tick <= 100; ++tick) {
+        float t = tick*SP_TICK_MS*.001f;
+        for (int j = 0; j < 3; ++j) to[j] = origin[j]+t*velocity[j];
+        to[2] -= 400*t*t;
+        SpRayHit hit = lineTrace(&levelWorld,from,to,actor->pose.id);
+        if (hit.fraction < 1 || tick == 100) {
+            for (int j = 0; j < 3; ++j)
+                to[j] = from[j]+(to[j]-from[j])*hit.fraction+hit.normal[j];
+            if (!SpMove(&levelWorld,item->pose.id,0,to,t,0,0))
+                Failure("dropweapon-motion",ref.entnum);
+            levelWorld.bodies[item->pose.id.slot].move.gravity = 800;
+            break;
+        }
+        memcpy(from,to,sizeof(from));
+    }
+    SpCastMember *a = Actor(ref);
+    if (a->weapon && !strcasecmp(a->weapon,gunModels[index]))
+        a->weapon = a->weaponTag = NULL;
+    printf("Drop %u %u %s\n",host.state.tick,ref.entnum,cls);
+    Scr_AddEntityNum(item->pose.id.slot,0);
 }
 
 static void PhysicsTrace(void)
@@ -1655,6 +1712,7 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "setpotentialthreat")) return (BuiltinMethod)PotentialThreat;
     if (!strcmp(name, "enableaimassist")) return (BuiltinMethod)EnableAssist;
     if (!strcmp(name, "disableaimassist")) return (BuiltinMethod)DisableAssist;
+    if (!strcmp(name, "dropweapon")) return (BuiltinMethod)DropWeapon;
     if (!strcmp(name, "magicgrenade")) return (BuiltinMethod)MagicGrenade;
     if (!strcmp(name, "shoot")) return (BuiltinMethod)ScriptShot;
     if (!strcmp(name, "setlookattext")) return (BuiltinMethod)LookAtText;

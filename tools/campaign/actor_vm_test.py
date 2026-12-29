@@ -77,6 +77,26 @@ class TestActors(unittest.TestCase):
         kill_later() { wait .05; self.health = 0; }
         ''', b'function complete')
 
+    def test_scripted_crossing_restores_collision(self):
+        self.run_script(b'''
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a.pacifist = true;
+            badplace_cylinder("x", -1, (30,0,0), 12, 72, "axis");
+            a.goalradius = 1;
+            a traversemode("noclip");
+            a setgoalpos((60,0,0));
+            a waittill("goal");
+            if (a.origin != (60,0,0)) missed_mark();
+            a traversemode("gravity");
+            a setgoalpos((0,0,0));
+            wait 1;
+            if (a.origin != (60,0,0)) ignored_hazard();
+            complete();
+        }
+        ''', b'function complete')
+
     def test_script_hazard_and_block(self):
         self.run_script(b'''
         main() {

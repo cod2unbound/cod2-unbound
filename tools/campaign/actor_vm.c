@@ -222,7 +222,7 @@ void SpTraceSoldiers(SpRayHit *hit, const float *from, const float *to, SpId ign
     for (unsigned i = 0; i < vm.squad.count; i++) {
         const SpSoldier *a = vm.squad.soldiers+i;
         SpId id = a->agent.who;
-        if (id.generation == ignore.generation) continue;
+        if (a->noclip || id.generation == ignore.generation) continue;
         SpBody *b = SpBodyFor(vm.graph.world,id);
         if (!b || b->dead) continue;
         const float *p = Host()->entities[id.slot].pose.origin;
@@ -599,6 +599,17 @@ static void BestCover(scr_entref_t ref)
     int n = ActorCover(&vm.squad, a, enemy ? eye : NULL);
     if (n >= 0) PushId(vm.graph.nodes[n].id);
 }
+static void TraverseMode(scr_entref_t ref)
+{
+    SpSoldier *a = Soldier(ref);
+    const char *mode = Scr_GetString(0);
+    if (strcmp(mode,"noclip") && strcmp(mode,"gravity"))
+        Failure("traverse-mode",ref.entnum);
+    a->noclip = !strcmp(mode,"noclip");
+    /* An authored crossing may finish on the other side of a wall. */
+    a->anchor = a->next = -1;
+    a->hopRise = a->hopStep = 0;
+}
 static void Allowed(scr_entref_t ref)
 {
     SpSoldier *a = Soldier(ref);
@@ -735,6 +746,7 @@ BuiltinMethod ActorVMMethod(const char *name)
         {"setfriendlychain", FriendlyChain},
         {"setgoalnode", GoalNode}, {"setgoalpos", GoalPosition}, {"setgoalentity", GoalEntity},
         {"usecovernode", UseCover}, {"findbestcovernode", BestCover},
+        {"traversemode", TraverseMode},
         {"nearnode", NearNode}, {"isingoal", InGoal}, {"allowedstances", Allowed},
         {"isstanceallowed", CanStance}, {"getstance", GetStance}, {"cansee", See},
         {"canshoot", Shoot}, {"clearenemy", ClearEnemy}, {"getorigin", Origin},
