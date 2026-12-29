@@ -311,15 +311,31 @@ int SpWorldTick(SpWorld *w, int use, SpContact contact)
     return SpAdvanceMovers(w) && SpCheckTriggers(w, use, contact);
 }
 
-const char *SpUseHint(SpWorld *w)
+/* A single press belongs to one target. Keep physical contact separate
+   from reach so that istouching still reports the actual brush overlap. */
+static unsigned UseTarget(SpWorld *w)
 {
+    float best = INFINITY;
+    unsigned target = 0;
     for (unsigned i = 1; i < w->host->count; ++i) {
         SpBody *b = w->bodies+i;
-        if (b->trigger != SP_USE || !b->inside || b->dead || b->fired || !SpResolve(w->host,b->id)) continue;
-        const char *hint = SpRead(w->records+i,"hintstring");
-        if (hint && *hint) return hint;
+        if (b->trigger != SP_USE || b->dead || b->fired || !SpResolve(w->host,b->id)) continue;
+        float score = b->inside ? -256 : INFINITY;
+        if (b->brush && w->useScore && !strcmp(Value(w->records+i,"classname"),"trigger_use"))
+            score = w->useScore(w,b,&w->host->entities[i].pose);
+        if (score < best) {
+            best = score;
+            target = i;
+        }
     }
-    return NULL;
+    return target;
+}
+
+const char *SpUseHint(SpWorld *w)
+{
+    unsigned i = UseTarget(w);
+    const char *hint = i ? SpRead(w->records+i,"hintstring") : NULL;
+    return hint && *hint ? hint : NULL;
 }
 
 int SpCheckTriggers(SpWorld *w, int use, SpContact contact)
@@ -339,12 +355,16 @@ int SpCheckTriggers(SpWorld *w, int use, SpContact contact)
             p[2] <= o[2]+b->height && p[2]+72 >= o[2];
         /* Look volumes are polled while aimed. A script can begin
            listening after the player has already turned toward one. */
-        if (inside && (b->trigger == SP_USE ? use && !w->using : b->trigger == SP_LOOK || !b->inside)) {
+        if (inside && b->trigger != SP_USE && (b->trigger == SP_LOOK || !b->inside)) {
             if (!SpEmit(h, b->id, "trigger"))
                 return 0;
             b->fired = b->trigger == SP_ONCE;
         }
         b->inside = inside;
+    }
+    if (use && !w->using) {
+        unsigned i = UseTarget(w);
+        if (i && !SpEmit(h,w->bodies[i].id,"trigger")) return 0;
     }
     w->using = use;
     return 1;

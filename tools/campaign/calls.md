@@ -85,6 +85,12 @@ the original executable remain unverified.
 * Each objective can have 32 extra marker slots. The ring expands for one
   second, matching the repeated cue interval. Its original appearance and
   duration are unknown.
+* The player can reach a `trigger_use` brush with a clear line from the
+  eye to its centre. The 128-unit range, view preference, 96-unit vertical
+  search and solid trace come from this tree's `Player_GetUseList`.
+  These are estimates for single player. A `trigger_use_touch` still
+  requires physical contact. Each press operates one target, chosen
+  the same way as the on-screen prompt.
 * For scripted shots the probe uses the installed minimum spread and
   damage ranges. The spread distribution and how often the original
   deliberately misses are unknown. The squad follows reachable points

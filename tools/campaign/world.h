@@ -22,7 +22,7 @@ typedef struct {
     float deckMin[2], deckMax[2], deckZ;
     int deck;
 } SpBody;
-typedef struct {
+typedef struct SpWorld {
     SpHost *host;
     SpBody *bodies;
     SpRecord *records;
@@ -30,6 +30,7 @@ typedef struct {
     unsigned starts, targets, triggers, brushes;
     unsigned blockedButtons;
     int (*look)(const SpBody *, const SpPose *, const SpClock *);
+    float (*useScore)(struct SpWorld *, const SpBody *, const SpPose *);
     int healthShield;
     int using, playerStance; /* PM_GetEffectiveStance after collision */
 } SpWorld;

@@ -16,8 +16,39 @@ static int Count(SpHost *h, const char *event)
     return n;
 }
 
+static float Reach(SpWorld *w, const SpBody *b, const SpPose *pose)
+{
+    assert(b->brush == 3);
+    return -100;
+}
+
+static void OneUse(void)
+{
+    const char map[] =
+        "{\"classname\" \"trigger_use_touch\" \"radius\" \"8\" \"height\" \"64\" \"hintstring\" \"FIRST\"}"
+        "{\"classname\" \"trigger_use_touch\" \"radius\" \"8\" \"height\" \"64\" \"hintstring\" \"SECOND\"}"
+        "{\"classname\" \"trigger_use\" \"model\" \"*3\" \"hintstring\" \"REACH\"}";
+    SpHost h = {0};
+    SpRecord records[4] = {0};
+    SpWorld w;
+    assert(SpBegin(&h, 4, 1) && SpSpawn(&h));
+    assert(SpParse(&h, records, map, sizeof(map)));
+    assert(SpPrepare(&w, &h, records, "demo"));
+    w.useScore = Reach;
+    assert(SpCheckTriggers(&w, 0, NULL));
+    assert(!strcmp(SpUseHint(&w), "FIRST"));
+    assert(SpCheckTriggers(&w, 1, NULL) && SpCheckTriggers(&w, 1, NULL));
+    assert(h.pending == 1 && h.queue[0].source.slot == 1);
+    h.entities[0].pose.origin[0] = 50;
+    assert(SpCheckTriggers(&w, 0, NULL) && !w.bodies[3].inside);
+    assert(!strcmp(SpUseHint(&w), "REACH"));
+    assert(SpCheckTriggers(&w, 1, NULL) && h.pending == 2 && h.queue[1].source.slot == 3);
+    SpEnd(&h);
+}
+
 int main(void)
 {
+    OneUse();
     const char map[] =
         "{\"classname\" \"info_player_start\" \"origin\" \"0 0 0\"}"
         "{\"classname\" \"trigger_radius\" \"radius\" \"8\" \"height\" \"10\" \"target\" \"lift\"}"
