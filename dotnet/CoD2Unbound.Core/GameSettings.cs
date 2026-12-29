@@ -174,9 +174,9 @@ public sealed partial record GameSettings
         return (name, value);
     }
 
-    internal static bool SafeValue(string value) => SafeEngineText(value) && !value.Contains('\\');
+    internal static bool SafeValue(string value) => Encoding.UTF8.GetByteCount(value) <= 512 && SafeEngineText(value) && !value.Contains('\\');
 
-    internal static bool SafeEngineText(string value) => Encoding.UTF8.GetByteCount(value) <= 512 &&
+    internal static bool SafeEngineText(string value) => Encoding.UTF8.GetByteCount(value) <= 1023 &&
         !value.Any(character => character is < ' ' or '\x7f' or '"' or ';' or '+');
 
     private static string Bit(bool value) => value ? "1" : "0";

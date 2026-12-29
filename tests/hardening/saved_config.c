@@ -39,7 +39,7 @@ fileHandleData_t fsh[74];
 searchpath_t *fs_searchpaths;
 char fs_gamedir[256] = "lampmod";
 int fs_numServerIwds, fs_serverIwds[1024], fs_fakeChkSum, com_fileAccessed, fs_checksumFeed;
-char lastValidBase[256], lastValidGame[256];
+char lastValidBase[COD2_OSPATH], lastValidGame[256];
 const char *fs_defaultConfigName = "default_mp.cfg";
 static dvar_t home, zero, profile, game;
 const dvar_t *fs_homepath = &home, *fs_basepath = &home, *fs_cdpath = &zero, *fs_debug = &zero, *fs_restrict = &zero;

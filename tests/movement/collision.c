@@ -270,6 +270,90 @@ static void backward_frames(void)
     puts("PASS full PmoveSingle backward-command displacement and independent velocity/yaw expectations");
 }
 
+#include "gun_helpers.h"
+#ifdef TEST_GUN_PLACEMENT
+
+/* Stand in for the world and one moving body. The control restores only
+ * the old body bit, independently for a server and an observing client. */
+static const playerState_t *walker;
+static int legacyBody;
+static void placement_trace(void *result, const float *start, const float *end, int mask)
+{
+    assert(start[2] > end[2] && (mask & 1));
+    float surface = 0;
+    if (((mask & 0x2000000) || legacyBody) &&
+        fabsf(start[0] - walker->origin[0]) <= walker->maxs[0] &&
+        fabsf(start[1] - walker->origin[1]) <= walker->maxs[1] &&
+        walker->origin[2] <= start[2])
+        surface = walker->origin[2] + walker->maxs[2];
+    float fraction = fminf(1, fmaxf(0, (start[2] - surface) / (start[2] - end[2])));
+    memcpy(result, &fraction, sizeof(fraction));
+}
+
+static float place_server(float z, int legacy)
+{
+    struct client { playerState_t ps; } gunner = {0};
+    struct { struct client *client; } entity = {&gunner}, *ent = &entity;
+    vec3_t start, end, endPos;
+    trace_t trace;
+    legacyBody = legacy;
+    gunner.ps.viewHeightCurrent = 60;
+    gunner.ps.origin[0] = 90;
+    gunner.ps.origin[2] = z;
+#define G_TraceCapsule(t, a, mins, maxs, b, skip, mask) placement_trace(t, a, b, mask)
+#include "gun_server.h"
+#undef G_TraceCapsule
+    return gunner.ps.origin[2];
+}
+
+static float place_observer(float z, int legacy)
+{
+    struct observer { vec3_t lerpOrigin; } gunner = {{90, 0, z}}, gun = {{90, 0, 120}};
+    struct observer *cent = &gunner, *pTurretCEnt = &gun;
+    float cg_pmove_mins[3] = {0};
+    legacyBody = legacy;
+#define CG_TraceCapsule(t, a, mins, maxs, b, skip, mask) placement_trace(t, a, b, mask)
+#include "gun_observer.h"
+#undef CG_TraceCapsule
+    (void)traceBounds;
+    return gunner.lerpOrigin[2];
+}
+
+static void pass_gunner(int jumping)
+{
+    static dvar_t disabled = {0}; mantle_enable = &disabled;
+    testWorld = 4; ladderSurface = 0;
+    playerState_t ps; pmove_t pm; pml_t pml; init(&ps, &pm, &pml, 60);
+    walker = &ps;
+    ps.gravity = 800; ps.commandTime = pm.cmd.serverTime = 1000;
+    pm.handler = 1; pm.tracemask = 0x2810011;
+    float fixed = 0, legacy = 0;
+    int under = 0, observerRaised = 0;
+    for (int i = 0; i < 120; ++i) {
+        pm.oldcmd = pm.cmd;
+        pm.cmd.serverTime += 10;
+        pm.cmd.buttons = jumping && i == 28 ? 0x400 : 0;
+        PmoveSingle(&pm);
+        if (fabsf(ps.origin[0] - 90) <= ps.maxs[0]) {
+            assert(jumping ? ps.origin[2] > 1 : ps.origin[2] == 0);
+            ++under;
+        }
+        fixed = place_server(fixed, 0);
+        legacy = place_server(legacy, 1);
+        close_float(fixed, 0);
+        close_float(place_observer(fixed, 0), 0);
+        if (place_observer(fixed, 1) > 0) ++observerRaised;
+        close_float(place_observer(legacy, 0), legacy);
+    }
+    assert(under > 0 && observerRaised == under && ps.origin[0] > 120);
+    assert(legacy > 0);
+    close_float(place_observer(fixed, 1), 0);
+    walker = NULL;
+    printf("PASS %s under gun: %d body samples, fixed height 0, old mask left %g\n",
+           jumping ? "jump" : "walk", under, legacy);
+}
+#endif
+
 int main(int argc, char **argv)
 {
 #ifdef GAMEPLAY_MATRIX
@@ -280,6 +364,9 @@ int main(int argc, char **argv)
     if (all || !strcmp(argv[1], "step")) step_drop();
     if (all || !strcmp(argv[1], "mantle")) mantle();
     if (all || !strcmp(argv[1], "jump")) jump();
+#ifdef TEST_GUN_PLACEMENT
+    if (all) { pass_gunner(0); pass_gunner(1); }
+#endif
 #if COD2_RECONCILED
     if (all || !strcmp(argv[1], "friction")) friction_flags();
     if (all || !strcmp(argv[1], "friction_type4")) friction_type4();

@@ -942,32 +942,42 @@ final class QuietApplication: NSApplication {
         let suffix = "drive_c/Program Files/Call of Duty 2"
         let longer = prefix.appendingPathComponent(String(repeating: "b", count: 218 - prefix.path.utf8.count - suffix.utf8.count - 2))
             .appendingPathComponent(suffix)
+        let paths = home.appendingPathComponent("path-lengths")
         func atLength(_ length: Int, ending: String) -> URL {
-            home.appendingPathComponent(String(repeating: "x", count: length - home.path.utf8.count - ending.utf8.count - 1) + ending)
+            var folder = paths.appendingPathComponent(String(length))
+            while length - folder.path.utf8.count > 180 {
+                folder.appendPathComponent(String(repeating: "x", count: 150))
+            }
+            let count = length - folder.path.utf8.count - ending.utf8.count - 1
+            let result = folder.appendingPathComponent(String(repeating: "x", count: count) + ending)
+            precondition(result.path.utf8.count == length)
+            return result
         }
-        let limit = atLength(160, ending: "a")
-        let over = atLength(161, ending: "界")
-        precondition(limit.path.utf8.count == 160 && over.path.utf8.count == 161 && over.path.count < 161)
+        let accepted = [160, 200, 255, 400, 900].map { atLength($0, ending: "a") }
+        let limit = atLength(928, ending: "a")
+        let over = atLength(929, ending: "界")
+        precondition(over.path.count < 929)
         let files = FileManager.default
-        for folder in [limit, over, longer] {
+        for folder in accepted + [limit, over, longer] {
             let main = folder.appendingPathComponent("main")
             try files.createDirectory(at: main, withIntermediateDirectories: true)
             for archive in GameArchives.names { try ArchiveFixture.archive().write(to: main.appendingPathComponent(archive)) }
         }
-        defer { for folder in [limit, over, prefix] { try? files.removeItem(at: folder) } }
+        defer { for folder in [paths, prefix] { try? files.removeItem(at: folder) } }
         let model = LauncherModel()
         let saved = model.home.appendingPathComponent("data-path.txt")
         let complete = model.home.appendingPathComponent(".launcher-setup-complete")
         defer { try? files.removeItem(at: saved); try? files.removeItem(at: complete) }
         model.setupStep = .data
-        precondition(model.attemptedDataPath == longer.path && model.dataArchivesFound == 16
-                     && model.dataError == message && model.dataPath.isEmpty && !model.setupCanContinue,
-                     "A complete automatic match at 218 bytes must appear in Setup's error state")
-        model.nextSetup()
+        precondition(model.dataPath == longer.path && model.dataError.isEmpty,
+                     "Setup must accept an automatic match at 218 bytes")
         precondition(!files.fileExists(atPath: saved.path) && !files.fileExists(atPath: complete.path))
-        precondition(model.chooseData(limit) && model.setupCanContinue, "A complete 160-byte path must be accepted")
+        for folder in accepted + [limit] {
+            precondition(model.chooseData(folder) && model.setupCanContinue,
+                         "Setup must accept a complete folder at \(folder.path.utf8.count) bytes")
+        }
         precondition(!model.chooseData(over) && model.dataError == message && !model.setupCanContinue,
-                     "Setup must refuse 161 UTF-8 bytes even when the path has fewer characters")
+                     "Setup must refuse 929 UTF-8 bytes even when the path has fewer characters")
         precondition(model.chooseData(limit))
         model.nextSetup()
         let expected = try Data(contentsOf: saved)
@@ -996,10 +1006,10 @@ final class QuietApplication: NSApplication {
         model.chooseSteamFolder(over)
         precondition(model.steam.folder == destination && model.setupError == message)
 
-        try Data((longer.path + "\n").utf8).write(to: saved)
+        try Data((over.path + "\n").utf8).write(to: saved)
         try Data().write(to: complete)
         let installed = LauncherModel()
-        precondition(!installed.onboard && installed.dataPath == longer.path)
+        precondition(!installed.onboard && installed.dataPath == over.path)
         installed.launch()
         precondition(installed.launchProblem?.message == message && installed.launchProblem?.fixTitle == "Choose Folder…"
                      && installed.engine == nil, "Launch must offer to replace a legacy long path before starting the game")
@@ -1009,7 +1019,7 @@ final class QuietApplication: NSApplication {
         try Data((inside.path + "\n").utf8).write(to: saved)
         let older = LauncherModel()
         precondition(older.dataPath == inside.path && older.gameFolderProblem(inside.path) == nil && older.currentGameData() == inside.path)
-        print("PASS: Setup and Settings enforce the 160-byte game folder limit and Launch offers to replace an older long path.")
+        print("PASS: Setup and Settings enforce the 928-byte game folder limit and Launch offers to replace an older long path.")
     }
 
     /// Setup's quick look with Check Again, the check in the background, Settings' row and Home's chip.
@@ -1154,7 +1164,7 @@ final class QuietApplication: NSApplication {
             precondition(LauncherFindData(nil) == copy.path, "Setup must find the bottle copy")
             let model = LauncherModel()
             precondition(model.onboard)
-            if copy.path.utf8.count <= 160 {
+            if GameDataFolder.pathProblem(copy.path) == nil {
                 precondition(model.dataPath == copy.path)
             } else {
                 precondition(model.attemptedDataPath == copy.path && model.dataArchivesFound == 16 && model.dataPath.isEmpty)

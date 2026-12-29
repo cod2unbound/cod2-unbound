@@ -1,0 +1,232 @@
+/* Compile one map with the engine VM. A missing native is a stop, never a
+   fabricated result that lets the script proceed down the wrong branch. */
+#include "probe.h"
+#include <setjmp.h>
+#include <stdarg.h>
+
+extern void Scr_Init(void);
+extern void Scr_InitSystem(int);
+extern void Scr_BeginLoadScripts(void);
+extern unsigned int Scr_LoadScript(const char *);
+extern scr_func_t Scr_GetFunctionHandle(const char *, const char *);
+extern scr_thread_t Scr_ExecThread(scr_func_t, unsigned int);
+
+scrVarPub_t scrVarPub;
+scrCompilePub_t scrCompilePub;
+scrParserPub_t scrParserPub;
+scrAnimPub_t scrAnimPub;
+scrMemTreePub_t scrMemTreePub;
+scrVmPub_t scrVmPub;
+#define STORAGE(name) unsigned char name[sizeof(name##_t)] __attribute__((aligned(16)))
+STORAGE(scrMemTreeGlob);
+STORAGE(scrStringGlob);
+STORAGE(scrVmGlob);
+STORAGE(scrCompileGlob);
+unsigned char scrVarGlob[1048608] __attribute__((aligned(16)));
+void *const imp_scrVarPub = &scrVarPub;
+void *imp_scrVmPub = &scrVmPub, *imp_scrCompilePub = &scrCompilePub;
+void *imp_scrParserPub = &scrParserPub, *imp_scrAnimPub = &scrAnimPub;
+void *imp_scrCompileGlob = scrCompileGlob;
+scr_classStruct_t g_classMap[5];
+jmp_buf g_script_error[33];
+int g_script_error_level, yy_init = 1, currentPos, cod2_native_trace_enabled;
+char g_EndPos, ch_buf[0x4002];
+static const char *types[24] = {"undefined", "object", "string", "localized string", "vector", "float", "int"};
+void *imp_var_typename = types;
+
+static void Stop(const char *reason)
+{
+    printf("stopped %s\n", reason);
+    exit(0);
+}
+
+static void Failure(const char *stage, unsigned int offset)
+{
+    printf("failed %s %s %u\n", stage, scrParserPub.scriptfilename ? scrParserPub.scriptfilename : "-", offset);
+    exit(2);
+}
+
+void CompileError(unsigned int pos, const char *fmt, ...) { Failure("compile", pos); }
+void CompileError2(const char *pos, const char *fmt, ...) { Failure("link", 0); }
+void RuntimeError(const char *pos, unsigned int n, const char *msg, const char *dialog) { Failure("runtime", n); }
+void Com_Error(errorParm_t code, const char *fmt, ...) { Failure("engine", code); }
+void Com_Printf(const char *fmt, ...) {}
+void Com_DPrintf(const char *fmt, ...) {}
+int Com_sprintf(char *buf, int size, const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    int ret = vsnprintf(buf, size, fmt, ap);
+    va_end(ap);
+    return ret;
+}
+char *va(const char *fmt, ...)
+{
+    static char text[4096];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(text, sizeof(text), fmt, ap);
+    va_end(ap);
+    return text;
+}
+
+static char program[16 << 20] __attribute__((aligned(16)));
+static byte parser[32 << 20] __attribute__((aligned(16)));
+static size_t used;
+void *Z_MallocInternal(int size)
+{
+    void *p = size >= 0 ? calloc(1, size ? size : 1) : NULL;
+    if (!p)
+        Failure("allocation", 0);
+    return p;
+}
+void *Z_TryMallocInternal(int size) { return Z_MallocInternal(size); }
+void *Z_VirtualAllocInternal(int size) { return Z_MallocInternal(size); }
+void Z_VirtualFreeInternal(void *p) { free(p); }
+void Z_FreeInternal(void *p) { free(p); }
+void *Hunk_AllocInternal(int size) { return Z_MallocInternal(size); }
+void *Hunk_AllocateTempMemoryHighInternal(int size)
+{
+    size_t bytes = ((size_t)size + 15) & ~(size_t)15;
+    if (size < 0 || bytes > sizeof(parser) - used)
+        Failure("parse-space", 0);
+    used += bytes;
+    return parser + used - bytes;
+}
+void Hunk_ClearTempMemoryHigh(void) { memset(parser, 0, used); used = 0; }
+void *Hunk_ReallocateTempMemoryInternal(int size)
+{
+    if ((unsigned)size > sizeof(program))
+        Failure("code-space", 0);
+    return program;
+}
+void *Hunk_AllocLowInternal(int size) { return Hunk_ReallocateTempMemoryInternal(size); }
+int Hunk_SetMark(void) { return 0; }
+void Scr_InitOpcodeLookup(void) {}
+void AddOpcodePos(unsigned int pos, int type) {}
+void RemoveOpcodePos(void) {}
+void AddThreadStartOpcodePos(unsigned int pos) {}
+void Scr_PrintPrevCodePos(print_msg_type_t type, const char *pos, unsigned int index) {}
+int Scr_GetSourceBuffer(const char *pos) { return 0; }
+void dbg_end_probe(int probe) {}
+void Scr_ResetAnimRefs(void) {}
+void Scr_UsingTree(const char *name, unsigned int pos)
+{
+    scrAnimPub.animTreeIndex = 1;
+    puts("needs animation-tree");
+}
+void Scr_EmitAnimation(char *pos, unsigned int name, unsigned int src)
+{
+    memset(pos, 0, 4);
+}
+XAnim *Scr_GetAnims(int index) { Stop("animation"); return NULL; }
+const char *XAnimGetAnimDebugName(const XAnim *anims, unsigned int index) { return ""; }
+void Scr_GetObjectField(unsigned int cls, int ent, int offset) { Stop("field-read"); }
+int Scr_SetObjectField(unsigned int cls, int ent, int offset) { Stop("field-write"); return 0; }
+
+/* An in-memory catalogue from the driver. Includes are linked by the
+   compiler. Never intercept an imported script function as a native. */
+static struct { char file[128]; char *text; } sources[2048];
+static char imports[4096][128];
+static unsigned files, symbols;
+
+static void ReadSources(void)
+{
+    char line[256];
+    size_t total = 0;
+    while (fgets(line, sizeof(line), stdin)) {
+        unsigned length;
+        if (!strcmp(line, "end\n"))
+            return;
+        if (symbols < 4096 && sscanf(line, "symbol %127[a-zA-Z0-9_]", imports[symbols]) == 1) {
+            symbols++;
+            continue;
+        }
+        if (files >= 2048 || sscanf(line, "file %127[a-zA-Z0-9_./-] %u", sources[files].file, &length) != 2 ||
+            length > (4 << 20) || (total += length) > (32 << 20))
+            Failure("catalogue", files);
+        sources[files].text = Z_MallocInternal(length + 2);
+        if (fread(sources[files].text, 1, length, stdin) != length)
+            Failure("source", files);
+        files++;
+    }
+    Failure("input", 0);
+}
+
+char *Scr_AddSourceBuffer(const char *name, const char *file, const char *pos, unsigned char archive)
+{
+    for (unsigned i = 0; i < files; i++) {
+        if (!strcmp(file, sources[i].file)) {
+            printf("loaded %s\n", file);
+            scrParserPub.sourceBuf = sources[i].text;
+            return sources[i].text;
+        }
+    }
+    printf("missing %s\n", file);
+    return NULL;
+}
+
+/* Each VM binding needs its own address to identify the first call reached
+   at run time, even when many functions are referenced but never executed. */
+static char native[1024][144];
+static unsigned count;
+#define SLOT(i) static void Fn##i(void) { Stop(native[i]); } \
+                static void Method##i(scr_entref_t ref) { Stop(native[i]); }
+#include "slots.inc"
+#undef SLOT
+#define SLOT(i) (BuiltinFunction)Fn##i,
+static BuiltinFunction functions[] = {
+#include "slots.inc"
+};
+#undef SLOT
+#define SLOT(i) (BuiltinMethod)Method##i,
+static BuiltinMethod methods[] = {
+#include "slots.inc"
+};
+#undef SLOT
+
+static int Bind(const char *kind, const char *name, int *type)
+{
+    *type = 0;
+    for (unsigned i = 0; i < symbols; ++i)
+        if (!strcmp(name, imports[i]))
+            return -1;
+    if (count >= 1024)
+        Failure("bindings", count);
+    snprintf(native[count], sizeof(native[count]), "%s %s", kind, name);
+    printf("needs %s\n", native[count]);
+    return count++;
+}
+BuiltinFunction Scr_GetFunction(const char **name, int *type)
+{
+    int slot = Bind("function", *name, type);
+    return slot < 0 ? NULL : functions[slot];
+}
+BuiltinMethod Scr_GetMethod(const char **name, int *type)
+{
+    int slot = Bind("method", *name, type);
+    return slot < 0 ? NULL : methods[slot];
+}
+
+int main(int argc, char **argv)
+{
+    if (argc != 2)
+        return 2;
+    setvbuf(stdout, NULL, _IOLBF, 0);
+    ReadSources();
+    Scr_Init();
+    Scr_InitSystem(1);
+    Scr_BeginLoadScripts();
+    if (!Scr_LoadScript(argv[1]))
+        Failure("map-script", 0);
+    scrVarPub.endScriptBuffer = program + currentPos;
+    scrCompilePub.script_loading = 0;
+    scr_func_t entry = Scr_GetFunctionHandle(argv[1], "main");
+    if (!entry)
+        Failure("entry", 0);
+    puts("compiled");
+    fflush(stdout);
+    Scr_ExecThread(entry, 0);
+    puts("yielded-or-returned");
+    return 0;
+}

@@ -103,7 +103,7 @@ static void RemoveDirectoryEntries(const char *path)
 {
     DIR *directory = opendir(path);
     struct dirent *entry;
-    char child[512];
+    char child[COD2_OSPATH];
     struct stat status;
 
     if (!directory)
@@ -111,7 +111,7 @@ static void RemoveDirectoryEntries(const char *path)
     while ((entry = readdir(directory)) != NULL) {
         if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, ".."))
             continue;
-        snprintf(child, sizeof(child), "%s/%s", path, entry->d_name);
+        if (snprintf(child, sizeof(child), "%s/%s", path, entry->d_name) >= sizeof(child)) continue;
         if (stat(child, &status) == 0 && S_ISDIR(status.st_mode)) {
             RemoveDirectoryEntries(child);
             rmdir(child);
@@ -178,6 +178,7 @@ int MacFiles_access(const char *inPath, int inMode)
     char *dst;
     char c;
 
+    if (strlen(inPath) >= sizeof(tempPath)) return -1;
     src = inPath;
     dst = tempPath;
 

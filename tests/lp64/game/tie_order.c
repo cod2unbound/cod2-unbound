@@ -8,6 +8,8 @@
 
 extern void CalculateRanks(void);
 level_locals_t level;
+static client_t slots[64];
+serverStatic_t svs = { .clients = slots };
 static gclient_t clients[64];
 
 /* The digits are the keys. The order is what the sort of Windows 1.3 (0x57ac90) itself made of them. */

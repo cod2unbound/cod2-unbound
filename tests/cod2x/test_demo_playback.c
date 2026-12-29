@@ -39,9 +39,9 @@ int FS_Write(const void *data, int length, int handle)
 }
 const dvar_t *fs_homepath;
 char fs_gamedir[256];
-void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath)
+void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath, size_t capacity)
 {
-    snprintf(ospath, 256, "%s/%s/%s", base, game, qpath);
+    snprintf(ospath, capacity, "%s/%s/%s", base, game, qpath);
 }
 const dvar_t *Dvar_FindVar(const char *name)
 {

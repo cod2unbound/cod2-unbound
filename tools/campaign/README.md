@@ -1,0 +1,82 @@
+# Offline campaign probe for macOS
+
+This developer build tests the player's own stock archives. It runs in a
+terminal and never starts the game, opens a socket, reads a profile or writes
+game files. No game assets are included. Use a trusted local installation.
+
+## Build and test
+
+From the repository root, with CMake, Clang and Python 3 installed, run
+
+```sh
+cmake -S tools/campaign -B output/campaign -DCOD2_CAMPAIGN=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build output/campaign -j3
+ctest --test-dir output/campaign --output-on-failure
+```
+
+The option defaults to off. Only this separate CMake project defines it.
+The two tests use synthetic geometry, scripts and archives.
+
+Set `GAME` to the folder containing `main/`. To check the full stock set,
+including the movie and slideshow stages, run
+
+```sh
+python3 -B tools/campaign/sweep.py --build output/campaign --data "$GAME" \
+  --check --expect 39 > output/campaign/results.jsonl
+```
+
+The driver reads numbered `iw_??.iwd` files in order, giving later archives
+precedence. Only top-level `maps/*.d3dbsp` entries are selected. Each map
+gets a fresh script worker and a fresh map worker. A worker failure leaves
+the rest of the sweep runnable. No archive member is extracted to disk.
+The script worker and noninteractive map worker have 30-second limits.
+
+To walk in a single map, take a basename from the results and run
+
+```sh
+python3 -B tools/campaign/sweep.py --build output/campaign --data "$GAME" --map "$MAP" --walk
+```
+
+Type W, A, S or D to walk, J or L to turn, and Q to quit. Press Return after
+a command or sequence. Each movement asks for four steps of four units.
+For reproducible headless input use `--route wwwjwd`, or `--route ''` to
+stand still. With no input option the probe tries forward, left, back and
+right until one direction allows movement.
+
+## Reading the results
+
+Each noninteractive stdout line is one JSON record. Keep the results local.
+The status line on stderr names the first unavailable call reached by the VM.
+
+* `map` reports brush and surface counts, grounded state, accepted steps,
+  horizontal displacement, covered pixels and frame hashes before and after.
+  The first player start is tested for static support with a 512-unit trace.
+  If necessary the probe searches up and down by up to 144 units. `search_z`
+  reports the initial height adjustment and `landing_z_delta` the final
+  height relative to the authored start. A fallback can land on another floor.
+* The 192 by 108 CPU view draws world model zero with a depth buffer,
+  near-plane clipping, normals and lightmaps. The terminal shows a reduced
+  grayscale view. This measures geometry only. It omits surface textures,
+  models, moving objects, gameplay, audio and cinematic playback. The walker
+  uses the engine capsule tracer with a simple step and floor test. It does
+  not reproduce the single-player movement rules.
+* `entities` counts class prefixes in the map text. A spawner is not a live
+  actor. `presentation` flags a movie or slideshow container. Walking in its
+  placeholder geometry says nothing about playback.
+* `script.files` counts source loads. The engine compiles the map entry and
+  its dependencies and starts `main`. Animation references use placeholders.
+  Native callbacks stop at the first call instead of returning invented
+  values. A yield or return is recorded separately. No mission is advanced
+  past a wait. The two workers do not share world state.
+* `script.mp_name_matches` and `script.unmatched` partition compile-time
+  requests by name and kind against the four stock multiplayer dispatch
+  tables' source files. A match needs a behavior check. An unmatched entry
+  can be a script helper or an unused branch. The driver uses a lexical
+  scan to reserve included helper names before native lookup, so these lists
+  are leads for investigation. `animation-tree` is a marker, not a native.
+* A missing source, timeout, malformed map or worker error fails the run.
+  `--check` also requires script entry, stationary support, movement and two
+  nonempty, different frames. An explicitly logged native stop is expected.
+  `--expect` checks the total inventory even with a map filter. Without it
+  a partial installation only tests the maps present. No archives gives
+  the repository's skip status 77.

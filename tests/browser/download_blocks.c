@@ -1,6 +1,7 @@
 /* Run the game's direct download parser against the dedicated server's
  * 2 KiB block sequence. Only temporary files, no sockets or game archives. */
 #include <assert.h>
+#define COD2_OSPATH 1024
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -49,7 +50,7 @@ static byte payload[2048];
 #define Dvar_GetString(name) ""
 #define DL_CancelDownload() ((void)0)
 #define Sys_OpenURL(url, mode) abort()
-#define FS_BuildOSPath(home, name, extra, path) abort()
+#define FS_BuildOSPath(home, name, extra, path, capacity) abort()
 #define DL_BeginDownload(path, url, debug) (abort(), 0)
 #define MSG_ReadData(msg,data,n) (assert((n) <= 2048), (msg)->readcount += (n))
 #define Com_Printf(...) ((void)0)

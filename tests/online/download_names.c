@@ -31,8 +31,8 @@ char *va(const char *format, ...)
     va_list args; va_start(args, format); vsnprintf(text, sizeof(text), format, args); va_end(args);
     return text;
 }
-void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *out)
-{ snprintf(out, 256, "%s/%s/%s", base, game, qpath); }
+void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *out, size_t capacity)
+{ snprintf(out, capacity, "%s/%s/%s", base, game, qpath); }
 FILE *FS_FileOpen(const char *path, const char *mode)
 { (void)path; (void)mode; return collision ? (FILE *)(uintptr_t)1 : NULL; }
 int FS_FileClose(FILE *f) { (void)f; return 0; }
