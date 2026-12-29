@@ -101,9 +101,9 @@ def menu(build, files, name):
     return records
 
 
-def profile(build, home, stages, identity, action='status', name='-', skill=1):
+def profile(build, home, stages, identity, action='status', name='-', skill=1, target='-'):
     table = ''.join(f'{s.name} {s.chapter} {s.level} {s.requires}\n' for s in stages)
-    result = subprocess.run([build/'campaign_progress', action, name, str(skill)],
+    result = subprocess.run([build/'campaign_progress', action, name, str(skill), target],
                             env=dict(os.environ, COD2_CAMPAIGN_HOME=str(home.resolve())),
                             input=table.encode('ascii')+identity, capture_output=True, timeout=10)
     if result.returncode:
@@ -174,8 +174,8 @@ def settings(stages, status):
 def play(build, home, stock_data, action, selected, skill, route, checkpoint):
     members, files, maps, stages, identity = stock_data
     choices, skills = actions(build, files, stages)
-    def update(*args):
-        return profile(build, home, stages, identity, *args)
+    def update(*args, **kwargs):
+        return profile(build, home, stages, identity, *args, **kwargs)
     if action == 'select' and selected not in choices:
         raise ValueError('Choose a mission from the list.')
     if action in ('new', 'select'):
@@ -218,7 +218,7 @@ def play(build, home, stock_data, action, selected, skill, route, checkpoint):
         if event == 'failure':
             print('Mission failed. Restart from the last checkpoint.')
         elif event == 'success':
-            print(update('complete', name)[0])
+            print(update('complete', name, target=target)[0])
         elif event == 'transition' and name.startswith(('movie_', 'slideshow_')):
             index = next(i for i, stage in enumerate(stages) if stage.name == name)
             if target != stages[index+1].name and not (name == 'movie_victory' and target == '-'):

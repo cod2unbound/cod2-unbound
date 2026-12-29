@@ -4,6 +4,7 @@
 static unsigned saveSkill = 1;
 static int saving, checkpointRequested, outcome;
 static const unsigned char *profileSettings;
+static const char *destination;
 
 int SpConfigureSave(unsigned skill, const unsigned char *settings)
 {
@@ -39,6 +40,15 @@ static void MissionWon(void)
 {
     if (!saving)
         Stop("function missionsuccess");
+    if (Scr_GetNumParam()) {
+        const char *name = Scr_GetString(0);
+        if (!*name || strlen(name) >= SP_MAP_BYTES ||
+            strspn(name, "abcdefghijklmnopqrstuvwxyz0123456789_-") != strlen(name)) {
+            Stop("invalid mission destination");
+            return;
+        }
+        destination = Copy(name);
+    }
     outcome = 1;
 }
 
@@ -50,6 +60,7 @@ static void MissionLost(void)
 }
 
 int SpMissionOutcome(void) { return outcome; }
+const char *SpMissionDestination(void) { return destination ? destination : "-"; }
 
 static void RequestCheckpoint(void)
 {
@@ -126,6 +137,8 @@ unsigned SpCaptureVM(SpBuffer *out)
     SpFields(out, &mission, spMissionFields, MissionArray);
     SpNumber(out, mission.messages);
     SpNumber(out, outcome);
+    if (outcome > 0)
+        SpString(out, destination);
     SpString(out, mission.live.stop);
     SpString(out, mission.live.hands);
     const SpMission *m = &mission.live;

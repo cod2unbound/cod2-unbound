@@ -105,6 +105,31 @@ class ProgressTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'damaged'):
             self.call('continue')
 
+    def test_script_success_after_restart(self):
+        self.call('select', 'map0_0', 2)
+        script = sweep.script_input({'maps/map0_0.gsc': b"""
+            main() {
+                wait .05;
+                savegame("before_end");
+                wait .10;
+                missionsuccess("map0_1", false);
+            }
+        """})
+        def run(route):
+            payload = progress.settings(self.stages, self.call('restart')) + script
+            return save_sweep.lines(save_sweep.worker(BUILD, self.home, 'map0_0', payload,
+                                                      'profile', route, identity=IDENTITY))
+        self.assertIn('saved 1 1', run('.'))
+        after = run('...')
+        self.assertIn('restored 1', after)
+        self.assertIn('outcome success map0_1', after)
+        with self.assertRaises(ValueError):
+            self.call('complete', 'map0_0', target='map0_2')
+        self.assertIn('stage map0_1 0 0', self.call())
+        target = after[-1].split()[-1]
+        self.assertIn('selected map0_1 2 0', self.call('complete', 'map0_0', target=target))
+        self.assertIn('stage map0_0 1 3', self.call())
+
     def test_failure_retains_the_checkpoint(self):
         self.call('new', skill=2)
         script = sweep.script_input({'maps/intro0.gsc': b"""

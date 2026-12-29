@@ -127,7 +127,8 @@ static SpResult Run(Session *s, const char *home, SpSave *save, const char *rout
             int outcome = SpMissionOutcome();
             SpPresentation *d = &s->mission->display;
             if (outcome) {
-                printf("outcome %s -\n", outcome > 0 ? "success" : "failure");
+                printf("outcome %s %s\n", outcome > 0 ? "success" : "failure",
+                       outcome > 0 ? SpMissionDestination() : "-");
                 break;
             }
             if (d->transition && (!*d->movie || *route == 'k')) {

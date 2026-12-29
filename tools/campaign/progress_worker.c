@@ -21,7 +21,7 @@ int main(int argc, char **argv)
     const char *home = getenv("COD2_CAMPAIGN_HOME");
     SpOrder order = {0};
     unsigned char content[SP_CONTENT_BYTES];
-    if (argc != 4 || !home || *home != '/' || !Catalogue(&order) ||
+    if (argc != 5 || !home || *home != '/' || !Catalogue(&order) ||
         fread(content, 1, sizeof(content), stdin) != sizeof(content))
         return 2;
     const char *action = argv[1], *name = argv[2];
@@ -45,7 +45,13 @@ int main(int argc, char **argv)
             return 2;
         }
     } else if (!strcmp(action, "complete")) {
-        if (missing || !SpNext(&order, &p, name)) {
+        /* The final mission queues a film before requesting credits.
+           Finishing credits returns to the menu, never to an arbitrary map. */
+        const char *target = argv[4];
+        if (missing || !SpNext(&order, &p, name) ||
+            (strcmp(target, "-") && strcmp(target, order.stages[p.stage].name) &&
+             !(p.stage == SP_VICTORY && !strcmp(target, "credits")) &&
+             !(p.finished && !strcmp(target, "training")))) {
             r = SP_MAP;
             goto done;
         }

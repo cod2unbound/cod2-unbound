@@ -9,6 +9,7 @@ void SpWords(SpBuffer *, const void *, unsigned);
 unsigned SpArchiveThreads(SpBuffer *);
 SP_API int SpConfigureSave(unsigned skill, const unsigned char *settings);
 SP_API int SpMissionOutcome(void);
+SP_API const char *SpMissionDestination(void);
 SP_API unsigned SpCaptureVM(SpBuffer *);
 SP_API int SpCheckpointRequested(void);
 #endif
