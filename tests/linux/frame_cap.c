@@ -32,6 +32,11 @@ static int Com_EventLoop(void)
 
 static void NET_Sleep(int msec) { assert(!effective && !msec); }
 
+static void LastMinute_Frame(int now, int rawMsec)
+{
+    assert(now == com_frameTime && rawMsec == now - com_lastFrameTime);
+}
+
 static void MatchSummary_Frame(int elapsed, int budget, int fps)
 {
     assert(fps == effective && budget == expected && elapsed >= budget);
