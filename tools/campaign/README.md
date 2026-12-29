@@ -113,3 +113,23 @@ The status line on stderr names the first unavailable call reached by the VM.
   `--expect` checks the total inventory even with a map filter. Without it
   a partial installation only tests the maps present. No archives gives
   the repository's skip status 77.
+
+## Local player
+
+Run `python3 -B tools/campaign/test_player.py BUILD GAME` with the probe
+build directory and the game folder containing `main`. Seven fixed Moscow
+routes compare every tick of two independent runs. They check walking on
+a slope, turning, jumping, crouching and both blocked and successful prone
+transitions. The player CTest uses a lift, a low ceiling and a use trigger.
+The shared movement fixtures in `tests/movement/run.py` cover ladders,
+step drops and mantle motion with synthetic services.
+
+The map worker accepts `trace:` followed by one command per 50 ms tick in
+place of a walker route. Use `wasd`, `jl` for left and right turns, `x` to
+jump, `c` to crouch, `p` for prone, `e` to use and `.` to wait. Each line
+gives tick, eye XYZ, velocity XYZ, yaw, eye height, ground contact and flags.
+The player passes local input directly to the shared movement code. Speed
+and gravity are provisional. Weapons and animation playback are absent in
+the worker. A required mantle clip stops the trace with a diagnostic.
+These comparisons measure repeatability and collision behavior. They do
+not establish timing parity with another executable.

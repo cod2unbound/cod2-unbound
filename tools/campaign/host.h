@@ -29,6 +29,8 @@ typedef struct {
     uint32_t tick, seed, sequence, nextGeneration, remainder;
     int paused;
     Player player;
+    float eye[3], viewAngles[3], velocity[3];
+    int grounded;
 } SpClock;
 /* Fields stored as values. Map allocations and the published frame are
    reconstructed, never serialized as addresses or host struct bytes. */

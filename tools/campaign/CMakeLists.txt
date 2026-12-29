@@ -16,10 +16,25 @@ function(campaign_target name)
   target_link_options(${name} PRIVATE -Wl,-dead_strip)
 endfunction()
 
-campaign_target(campaign_map map.c view.c host.c world.c collision.c
+# The headless player uses the production registration defaults. Only the
+# storage normally owned by the client needs a local definition.
+file(STRINGS "${pc}/bgame/bg_misc.c" vars REGEX "^extern const dvar_t [*]")
+set(storage "")
+foreach(declaration IN LISTS vars)
+  string(REGEX REPLACE "^extern " "" declaration "${declaration}")
+  string(APPEND storage "${declaration}\n")
+endforeach()
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/movement_vars.inc" CONTENT "${storage}")
+set(movement player.c movement_services.c
+  ${pc}/bgame/bg_pmove.c ${pc}/bgame/bg_slidemove.c ${pc}/bgame/bg_jump.c
+  ${pc}/bgame/bg_misc.c ${pc}/bgame/bg_mantle.c ${pc}/universal/q_shared.c
+  ${pc}/win32/win_shared.c host.c world.c ${pc}/universal/com_math.c)
+campaign_target(campaign_map ${movement} map.c view.c collision.c
   ${pc}/qcommon/com_bsp_load_obj.c ${pc}/qcommon/md4.c
   ${pc}/qcommon/cm_load_obj.c ${pc}/qcommon/cm_test.c ${pc}/qcommon/cm_mesh.c
-  ${pc}/qcommon/cm_trace.c ${pc}/qcommon/cm_tracebox.c ${pc}/universal/com_math.c)
+  ${pc}/qcommon/cm_trace.c ${pc}/qcommon/cm_tracebox.c)
+
+target_include_directories(campaign_map PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 
 # One identifiable stop callback per slot in the engine's native table.
 set(slots "")
@@ -39,6 +54,9 @@ target_include_directories(campaign_script PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"
 include(CTest)
 if(BUILD_TESTING)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  campaign_target(campaign_player_test ${movement} player_test.c)
+  target_include_directories(campaign_player_test PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+  add_test(NAME player COMMAND campaign_player_test)
   campaign_target(campaign_world_test host.c world.c world_test.c)
   add_test(NAME world COMMAND campaign_world_test)
   campaign_target(campaign_host_test host.c host_test.c)

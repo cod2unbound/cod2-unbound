@@ -248,7 +248,7 @@ int SpHurt(SpWorld *w, SpId id, int damage)
     return 1;
 }
 
-int SpWorldTick(SpWorld *w, int use, SpContact contact)
+int SpAdvanceMovers(SpWorld *w)
 {
     SpHost *h = w->host;
     for (unsigned i = 1; i < h->count; i++) {
@@ -261,6 +261,17 @@ int SpWorldTick(SpWorld *w, int use, SpContact contact)
             return 0;
     }
     SpSyncLinks(h);
+    return 1;
+}
+
+int SpWorldTick(SpWorld *w, int use, SpContact contact)
+{
+    return SpAdvanceMovers(w) && SpCheckTriggers(w, use, contact);
+}
+
+int SpCheckTriggers(SpWorld *w, int use, SpContact contact)
+{
+    SpHost *h = w->host;
     const float *p = h->entities[0].pose.origin;
     memcpy(h->state.player.feet, p, sizeof(h->state.player.feet));
     for (unsigned i = 1; i < h->count; i++) {

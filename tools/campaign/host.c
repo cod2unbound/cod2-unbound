@@ -6,7 +6,9 @@ const SpField spClockFields[] = {
     SP_FIELD(SpClock, tick, "u32"), SP_FIELD(SpClock, seed, "u32"),
     SP_FIELD(SpClock, sequence, "u32"), SP_FIELD(SpClock, nextGeneration, "u32"),
     SP_FIELD(SpClock, remainder, "u32"), SP_FIELD(SpClock, paused, "bool"),
-    SP_FIELD(SpClock, player.feet, "vec3"), SP_FIELD(SpClock, player.yaw, "f32"), {0}
+    SP_FIELD(SpClock, player.feet, "vec3"), SP_FIELD(SpClock, player.yaw, "f32"),
+    SP_FIELD(SpClock, eye, "vec3"), SP_FIELD(SpClock, viewAngles, "vec3"),
+    SP_FIELD(SpClock, velocity, "vec3"), SP_FIELD(SpClock, grounded, "bool"), {0}
 };
 const SpField spEntityFields[] = {
     SP_FIELD(SpEntity, pose.id, "slot+generation"), SP_FIELD(SpEntity, pose.model, "u32"),

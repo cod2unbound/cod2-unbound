@@ -1,6 +1,7 @@
 /* Read one or more length-delimited BSPs from stdin in the same host. */
 #include "probe.h"
 #include "collision.h"
+#include "player.h"
 #include <stdarg.h>
 
 extern void Com_LoadBsp(const char *);
@@ -147,6 +148,41 @@ static int Input(Player *player, int key)
     return control.accepted;
 }
 
+extern void BG_RegisterDvars(void);
+static int PlayerTick(SpHost *h)
+{
+    return SpPlayerStep(h->context);
+}
+static int Replay(SpWorld *scene, const char *route)
+{
+    static int initialized;
+    if (!initialized) {
+        BG_RegisterDvars();
+        initialized = 1;
+    }
+    SpPlayer p;
+    SpPlayerInit(&p, scene);
+    host.context = &p;
+    for (; *route; route++) {
+        char key = *route;
+        p.input.forward = key == 'w' ? 127 : key == 's' ? -127 : 0;
+        p.input.right = key == 'd' ? 127 : key == 'a' ? -127 : 0;
+        p.input.buttons = key == 'c' ? 0x200 : key == 'p' ? 0x100 : key == 'x' ? 0x400 : 0;
+        p.input.use = key == 'e';
+        p.input.yaw += key == 'j' ? 15 : key == 'l' ? -15 : 0;
+        if (!SpAdvance(&host, SP_TICK_MS, PlayerTick, NULL, NULL))
+            return 3;
+        float eye[3];
+        SpPlayerEye(&p, eye);
+        printf("%u %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %d %d\n",
+               host.state.tick, eye[0], eye[1], eye[2], p.ps.velocity[0], p.ps.velocity[1],
+               p.ps.velocity[2], p.ps.viewangles[1], p.ps.viewHeightCurrent,
+               p.ps.groundEntityNum != 1023, p.ps.pm_flags);
+    }
+    host.context = NULL;
+    return 0;
+}
+
 static int RunMap(char **argv)
 {
     if (!SpBegin(&host, 32768, 1))
@@ -199,6 +235,8 @@ static int RunMap(char **argv)
         }
     }
 
+    if (!strncmp(argv[6], "trace:", 6))
+        return Replay(&scene, argv[6] + 6);
     int show = !strcmp(argv[6], "interactive");
     int grounded = 0, steps = 0, offset = 0;
     float startZ = player.feet[2];

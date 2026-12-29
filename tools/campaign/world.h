@@ -33,5 +33,7 @@ int SpPrepare(SpWorld *, SpHost *, SpRecord *, const char *);
 SpBody *SpBodyFor(SpWorld *, SpId);
 int SpMove(SpWorld *, SpId, int, const float *, float, float, float);
 int SpHurt(SpWorld *, SpId, int);
+int SpAdvanceMovers(SpWorld *);
+int SpCheckTriggers(SpWorld *, int, SpContact);
 int SpWorldTick(SpWorld *, int, SpContact);
 #endif
