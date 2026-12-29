@@ -74,6 +74,19 @@ int CombatTrace(SpSquad *s, SpRayHit *hit, const float *from, const float *to, S
     return part;
 }
 
+void CombatMiss(const float *from, float *end, int stance, int right)
+{
+    /* A weapon can turn independently of the model. Offset perpendicular
+       to the firing line, allowing for the length of a prone body. */
+    float x = end[0]-from[0], y = end[1]-from[1];
+    float length = sqrtf(x*x+y*y);
+    float side = (right ? 1 : -1)*(stance == NAV_PRONE ? 48 : 32);
+    if (length > 0) {
+        end[0] -= (y/length)*side;
+        end[1] += (x/length)*side;
+    } else end[0] += side;
+}
+
 float CombatAccuracy(const WeaponDef *gun, float distance, int player)
 {
     const vec2_t *points = gun->accuracyGraphKnots[player];

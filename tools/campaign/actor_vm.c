@@ -627,15 +627,14 @@ static void CampaignShot(scr_entref_t ref)
     float distance = sqrtf(NavDistance2(from,end));
     float chance = CombatAccuracy(gun,distance,!a->target.slot)*Scr_GetFloat(0);
     vm.squad.seed = vm.squad.seed*1664525u+1013904223u;
-    if ((vm.squad.seed >> 8)*(1.f/16777216) >= chance) {
-        // Pass a miss beside the silhouette, still checking for obstructions.
-        float side = vm.squad.seed & 1 ? 32 : -32;
-        float yaw = Host()->entities[ref.entnum].pose.angles[1]*(M_PI/180);
-        end[0] -= sinf(yaw)*side;
-        end[1] += cosf(yaw)*side;
-    }
+    int miss = (vm.squad.seed >> 8)*(1.f/16777216) >= chance;
+    if (miss)
+        CombatMiss(from,end,ActorFor(&vm.squad,a->target)->stance,vm.squad.seed & 1);
     SpRayHit ray = m->line(m->world,from,end,a->agent.who);
     int part = SpWeaponTrace(&ray,from,end,a->agent.who,gun->bRifleBullet);
+    /* At point-blank range even the offset segment can start inside
+       the intended target. A scripted miss can still hit a bystander. */
+    if (miss && ray.surface.generation == a->target.generation) part = 0;
     if (part) {
         SpSoldier *other = ActorFor(&vm.squad,ray.surface);
         if (!other || other->agent.team == a->agent.team || other->agent.team == ACT_NEUTRAL) {

@@ -103,7 +103,8 @@ choices. These are test inputs, pending measurements against gameplay.
   segment. There is no weapon spread, damage falloff or animation.
 * In the window, the installed weapon files supply damage, range, body
   multipliers, melee damage and explosion values. The accuracy curve
-  currently spans 8,192 units. A miss offsets the target by 32 units.
+  currently spans 8,192 units. A miss aims 32 units to the side of
+  the target, or 48 units for a prone target.
   The firing and aim heights for standing, crouching and prone actors
   are 57/47, 37/32 and 16/14. Grenade clearance and flight time,
   the three-tick flinch and the fallback body dimensions in `combat.c`

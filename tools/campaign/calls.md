@@ -96,8 +96,10 @@ the original executable remain unverified.
   for single player. An objective can start listening while the player
   is already inside, after the last defender falls.
 * For scripted shots the probe uses the installed minimum spread and
-  damage ranges. The spread distribution and how often the original
-  deliberately misses are unknown. The squad follows reachable points
+  damage ranges. Deliberate misses pass 32 units to either side of the
+  firing line, or 48 for a prone target. These offsets are estimates.
+  The original spread distribution and miss rate are unknown.
+  The squad follows reachable points
   relative to the player. Its search interval and spacing are estimates.
 * On staged soldiers the upper clip supplies the note clock for the
   three aiming directions. Their weights are applied on each draw.

@@ -27,6 +27,22 @@ int main(void)
     h.entities[2].pose.origin[0] = 180;
     vec3_t from = {0,0,64}, to = {200,0,64};
     SpRayHit hit = {.fraction=.3f};
+    /* A shooter facing east turns its weapon south. A miss must pass
+       beside the player even when the actor's body has not turned. */
+    for (int side = 0; side < 2; ++side) {
+        vec3_t muzzle = {0,600,57}, aim = {0,0,47};
+        SpRayHit miss = {.fraction=1};
+        CombatMiss(muzzle,aim,NAV_STAND,side);
+        assert(!CombatTrace(&squad,&miss,muzzle,aim,near,NULL,0));
+        float prone[3] = {0,0,14};
+        ActorFor(&squad,self)->stance = NAV_PRONE;
+        CombatMiss(muzzle,prone,NAV_PRONE,side);
+        assert(!CombatTrace(&squad,&miss,muzzle,prone,near,NULL,0));
+        ActorFor(&squad,self)->stance = NAV_STAND;
+    }
+    vec3_t above = {0,0,140}, below = {0,0,47};
+    CombatMiss(above,below,NAV_STAND,1);
+    assert(below[0] > 0 && below[1] == 0 && below[2] == 47);
     assert(!CombatTrace(&squad,&hit,from,to,self,NULL,0) && hit.fraction == .3f);
     hit.fraction = 1;
     assert(CombatTrace(&squad,&hit,from,to,self,NULL,0) == HITLOC_HEAD && hit.surface.slot == 1);
