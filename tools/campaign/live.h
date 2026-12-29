@@ -1,0 +1,18 @@
+#ifndef CAMPAIGN_LIVE_H
+#define CAMPAIGN_LIVE_H
+#include "world.h"
+
+/* A single VM owns the level for the lifetime of this process. The player
+   and the VM take turns writing to it before the host freezes each frame. */
+typedef struct {
+    SpWorld *world;
+    float fog[7], cullDistance;
+    const char *stop;
+} SpMission;
+
+#define SP_API __attribute__((visibility("default")))
+SP_API SpMission *SpMissionStart(const char *script);
+SP_API int SpMissionTick(SpHost *);
+SP_API void SpMissionFinish(void);
+SP_API int SpMissionSweep(const char *script);
+#endif

@@ -32,15 +32,15 @@ typedef struct {
     SpEffect effects[2048];
     unsigned effectCount, messages;
     unsigned variables, resources;
-    float fog[7];
+    SpMission live;
     const char *viewModel, *ambient, *difficulty;
-    float cullDistance;
+
 } Mission;
 const SpField spMissionFields[] = {
     SP_FIELD(Mission, settings, "key,value,saved[]"), SP_FIELD(Mission, assets, "kind,name[]"),
     SP_FIELD(Mission, effects, "resource,tick,origin,forward,up[]"),
     SP_FIELD(Mission, ambient, "string"), SP_FIELD(Mission, difficulty, "string"),
-    SP_FIELD(Mission, cullDistance, "f32"), SP_FIELD(Mission, fog, "f32[7]"), SP_FIELD(Mission, viewModel, "string"), {0}
+    SP_FIELD(Mission, live.cullDistance, "f32"), SP_FIELD(Mission, live.fog, "f32[7]"), SP_FIELD(Mission, viewModel, "string"), {0}
 };
 static SpHost host;
 static Mission mission;
@@ -321,7 +321,7 @@ static void Fog(int exponential)
 {
     if (Scr_GetNumParam() != (exponential ? 5 : 6))
         Failure("fog-arguments", Scr_GetNumParam());
-    float *f = mission.fog;
+    float *f = mission.live.fog;
     f[0] = exponential ? 0 : Scr_GetFloat(0);
     f[1] = exponential ? 1 : Scr_GetFloat(1);
     f[2] = exponential ? Scr_GetFloat(0) : 1;
@@ -366,7 +366,7 @@ static void Turret(void) { Register("turret", Scr_GetString(0)); }
 static void Vehicle(void) { Register("vehicle", Scr_GetString(0)); }
 static void Rumble(void) { Register("rumble", Scr_GetString(0)); }
 static void Ambient(void) { mission.ambient = Copy(Scr_GetString(0)); }
-static void Cull(void) { mission.cullDistance = Scr_GetFloat(0); }
+static void Cull(void) { mission.live.cullDistance = Scr_GetFloat(0); }
 static void Difficulty(void) { Scr_AddString(mission.difficulty); }
 static void AssertTrue(void)
 {
@@ -617,11 +617,9 @@ void MissionNotifyWait(unsigned thread, unsigned name)
 }
 extern void Scr_NotifyNum(int, int, unsigned, unsigned), SL_RemoveRefToString(unsigned);
 extern unsigned SL_GetString_(const char *, unsigned, int);
-static int Tick(SpHost *h)
+int MissionTick(SpHost *h)
 {
     Scr_IncTime();
-    if (!SpWorldTick(&levelWorld, 0, NULL))
-        return 0;
     for (unsigned i = 0; i < h->pending; ++i) {
         SpCommand *event = h->queue + i;
         if (!SpResolve(h, event->source))
@@ -645,9 +643,9 @@ void MissionStats(void)
             printf(" %.9g", pose->origin[i]);
         for (int i = 0; i < 3; i++)
             printf(" %.9g", pose->angles[i]);
-        printf(" %.9g", mission.cullDistance);
+        printf(" %.9g", mission.live.cullDistance);
         for (int i = 0; i < 7; i++)
-            printf(" %.9g", mission.fog[i]);
+            printf(" %.9g", mission.live.fog[i]);
         puts("");
     }
     printf("spawn %s %u %u %u\n", levelWorld.vehicle.generation ? "vehicle" : "foot",
@@ -663,19 +661,34 @@ static int PendingMotion(void)
     }
     return 0;
 }
-void MissionRun(scr_func_t entry)
+SpMission *MissionPrepare(void)
 {
     if (!SpPrepare(&levelWorld, &host, records, FindSetting("mapname", 0)->value))
         Failure("world", 0);
+    mission.live.world = &levelWorld;
+    return &mission.live;
+}
+
+void MissionRun(scr_func_t entry)
+{
     InitLevel();
     Scr_FreeThread(Scr_ExecThread(entry, 0));
     Scr_RunCurrentThreads();
-    while ((FindNextSibling(scrVarPub.timeArrayId) || PendingMotion()) && host.state.tick < 100)
-        if (!SpAdvance(&host, SP_TICK_MS, Tick, NULL, NULL))
-            Failure("tick", host.state.tick);
-    int waiting = FindNextSibling(scrVarPub.timeArrayId) || FindNextSibling(scrVarPub.pauseArrayId);
-    MissionStats();
-    Scr_ShutdownSystem(1, 1);
+}
+
+int MissionPending(void)
+{
+    return FindNextSibling(scrVarPub.timeArrayId) || PendingMotion();
+}
+
+int MissionWaiting(void)
+{
+    return MissionPending() || FindNextSibling(scrVarPub.pauseArrayId);
+}
+
+void SpMissionFinish(void)
+{
+    if (!mission.live.stop)
+        Scr_ShutdownSystem(1, 1);
     SpEnd(&host);
-    puts(waiting ? "waiting" : "returned");
 }

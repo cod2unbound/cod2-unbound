@@ -136,7 +136,7 @@ not establish timing parity with another executable.
 
 ## Moscow window
 
-This developer target needs the headless build above, CMake 3.19 or later,
+This developer target needs CMake 3.19 or later,
 the Mac client build dependencies and the native shader cache for the local
 game files. Configure a separate plain client build. The project include
 adds one excluded target. An ordinary game build never includes this file.
@@ -156,7 +156,7 @@ Keep game data, shader caches and pictures out of source control.
 python3 -B tools/macos/game_window.py prepare --output output/campaign-run \
   --data "$GAME" --shadergen "$SHADERGEN" > output/campaign-shaders.sh
 . output/campaign-shaders.sh
-python3 -B tools/campaign/play.py --build output/campaign \
+python3 -B tools/campaign/play.py \
   --client output/campaign-window/campaign_client --data "$GAME" --output output/campaign-run
 ```
 
@@ -167,10 +167,10 @@ device, walks a fixed route, captures two game frames and exits. Check
 the shader log with `tools/macos/game_window.py check --output
 output/campaign-run LOG`.
 
-The VM runs the map entry in its own process. It passes the player's pose,
-cull distance and fog through a one-way handoff. The window uses the
-shared renderer, collision map, local movement, brush poses and mixer.
-The current stop on Moscow is `giveweapon`. You can explore the opening
-without a weapon. Further script execution, combat, AI, cinematics and
-saving are outside this build. Runtime changes in the window do not
-resume the stopped VM.
+The driver streams a catalogue of local scripts and entity fields to the
+client. The VM library owns the level and isolates its private compiler
+state from the renderer. The player advances movers, traces collision and
+queues contacts. The VM delivers those events and resumes waits before
+the host publishes each frame. An unsupported native logs a stop. You
+can still explore the world after the script stops. The sweep uses the
+same VM entry and tick functions with no player input or brush contact.

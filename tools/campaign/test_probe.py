@@ -1,6 +1,7 @@
 """Small synthetic cases. The licensed sweep is a separate, explicit check."""
 from pathlib import Path
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -174,6 +175,30 @@ class ScriptTests(unittest.TestCase):
             }""")
         self.assertEqual(row['result'], 'stopped function reached')
         self.assertEqual(row['tick'], 4)
+
+    def test_live_shared_world(self):
+        blob = (b'classname\0trigger_use\0targetname\0button\0radius\00080\0height\00064\0\0'
+                b'classname\0script_brushmodel\0targetname\0lift\0model\0*2\0\0'
+                b'classname\0trigger_once\0targetname\0sensor\0model\0*1\0origin\00020 0 0\0\0')
+        setup = f'entities {len(blob)}\n'.encode() + blob
+        payload = sweep.script_input({'maps/demo.gsc': b"""
+            main() {
+                e = getent("lift", "targetname");
+                e moveto((40,0,0), .15);
+                button = getent("button", "targetname");
+                button waittill("trigger", who);
+                if (who != level.player || who.origin != (10,0,0)) bad_contact();
+                getent("sensor", "targetname") waittill("trigger");
+                e waittill("movedone");
+                if (gettime() != 150 || e.origin != (40,0,0)) late();
+                e notsolid();
+                button waittill("trigger");
+                if (gettime() != 200) held();
+                wait .1;
+                if (gettime() != 300) early();
+                reached();
+            }"""})
+        subprocess.run([BUILD/'campaign_live_test'], input=setup + payload, check=True, timeout=10)
 
     def test_mp_name_overlap(self):
         found = sweep.mp_bindings()

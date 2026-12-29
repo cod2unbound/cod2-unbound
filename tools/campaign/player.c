@@ -68,6 +68,17 @@ int SpPlayerStep(SpPlayer *p)
     SpHost *h = p->scene->host;
     SpPose *pose = &h->entities[0].pose;
     playerState_t *ps = &p->ps;
+    /* A script may teleport the player or turn the camera after Pmove. */
+    if (memcmp(ps->origin, pose->origin, sizeof(ps->origin))) {
+        memcpy(ps->origin, pose->origin, sizeof(ps->origin));
+        memset(ps->velocity, 0, sizeof(ps->velocity));
+        p->support = (SpId){0};
+    }
+    if (memcmp(ps->viewangles, pose->angles, sizeof(ps->viewangles))) {
+        p->input.pitch = pose->angles[0];
+        p->input.yaw = pose->angles[1];
+        memset(ps->delta_angles, 0, sizeof(ps->delta_angles));
+    }
     if (!SpAdvanceMovers(p->scene))
         return 0;
     SpEntity *seat = SpResolve(h, h->entities[0].parent);
@@ -120,7 +131,14 @@ int SpPlayerStep(SpPlayer *p)
     SpPlayerEye(p, h->state.eye);
     memcpy(h->state.viewAngles, ps->viewangles, sizeof(h->state.viewAngles));
     memcpy(h->state.velocity, ps->velocity, sizeof(h->state.velocity));
-    h->state.grounded = ps->groundEntityNum != 1023;
+    int grounded = ps->groundEntityNum != 1023;
+    if (!grounded && h->state.grounded && ps->velocity[2] > 0 && !SpEmit(h, pose->id, "jump"))
+        return 0;
+    if (grounded && !h->state.grounded && h->state.tick > 1 && !SpEmit(h, pose->id, "land"))
+        return 0;
+    if (p->input.use && !p->scene->using && !SpEmit(h, pose->id, "use"))
+        return 0;
+    h->state.grounded = grounded;
     return SpCheckTriggers(p->scene, p->input.use, SpContactBrush);
 }
 

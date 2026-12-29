@@ -6,7 +6,12 @@ void MissionRead(unsigned bytes);
 void MissionTag(const char *, const char *);
 void MissionField(const char *, const char *);
 void MissionBind(void);
+#include "live.h"
+SpMission *MissionPrepare(void);
 void MissionRun(scr_func_t entry);
+int MissionTick(SpHost *);
+int MissionPending(void);
+int MissionWaiting(void);
 void MissionStats(void);
 BuiltinFunction MissionFunction(const char *);
 BuiltinMethod MissionMethod(const char *);
