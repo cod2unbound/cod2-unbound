@@ -96,3 +96,12 @@ command**. It caps explicit `--jobs` too. A runner launching three checks
 side by side on three cores sets it to `1` for each one. The two large
 hardening tests still visit the same input streams, in smaller batches.
 Without a limit the stand-alone tools retain their own defaults.
+
+To reuse the results of the two Clang audits between runs, set
+`COD2_ABI_CACHE` to a private, ignored directory outside the temporary
+report folder. Use a separate directory per checkout. Remove it when
+retiring the build. Each lookup re-runs the preprocessor and checks the
+compiler identification, arguments, working directory, checker and the
+contents of the dependency files, including system headers. On a miss
+Clang generates the full syntax tree. The function check still compares
+all translation units and the callback checker reads a fresh report.
