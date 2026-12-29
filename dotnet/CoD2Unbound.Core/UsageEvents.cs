@@ -60,6 +60,34 @@ public sealed record UsageEvent(UsageKind Kind, int Choice = 0, int Other = 0, i
         new(UsageKind.GameStarted, (int)game, (int)renderer, (int)mode);
     internal static UsageEvent End(bool crashed, int minutes) => new(UsageKind.GameEnded, crashed ? 1 : 0, Number: minutes);
     public static UsageEvent Join(UsageJoin source, GameEdition game) => new(UsageKind.ServerJoined, (int)source, (int)game);
+    // Shared with UsageEvents.swift. Keep support numbers independent of enum order
+    // and of the existing usage data payload.
+    public static string ProblemCode(UsageProblem kind) => kind switch
+    {
+        UsageProblem.GameStart => "E101",
+        UsageProblem.GameExit => "E102",
+        UsageProblem.GameData => "E103",
+        UsageProblem.Address => "E201",
+        UsageProblem.ServerLink => "E202",
+        UsageProblem.ServerList => "E203",
+        UsageProblem.Join => "E204",
+        UsageProblem.ServerVersion => "E205",
+        UsageProblem.Hosting => "E206",
+        UsageProblem.Directory => "E301",
+        UsageProblem.Import => "E302",
+        UsageProblem.Check => "E303",
+        UsageProblem.SaveLoadout => "E304",
+        UsageProblem.Share => "E305",
+        UsageProblem.Withdraw => "E306",
+        UsageProblem.UpdateCheck => "E401",
+        UsageProblem.UpdateInstall => "E402",
+        UsageProblem.SaveSettings => "E403",
+        UsageProblem.SaveSetup => "E404",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind))
+    };
+
+    public static string ProblemLine(UsageProblem kind) => $"Last error this session · {ProblemCode(kind)} · {Problems[(int)kind]}";
+
     public static UsageEvent Problem(UsageProblem kind) => new(UsageKind.ErrorShown, (int)kind);
     public static UsageEvent Update(UsageKind kind, string from, string to) => new(kind, First: Version(from), Second: Version(to));
     public static UsageEvent? Catalogue(UsageKind kind, ConfigDirectorySnapshot snapshot, string candidate) =>

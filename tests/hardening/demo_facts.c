@@ -1036,29 +1036,34 @@ static int random_changes(long files, int processes, int count, char **paths)
     for (i = 0; i <= count + 2; ++i)
         prepare(&seeds[i]);
     fflush(stdout);
+    /* Keep the same random streams and file counts even in a one-job turn. */
+    const char *budget = getenv("COD2_TEST_JOBS");
+    int maxActive = budget ? atoi(budget) : processes, started = 0;
+    assert(maxActive > 0);
     for (i = 0; i < processes; ++i) {
-        pid_t child = fork();
-        assert(child >= 0);
-        if (!child) {
-            tally_t mine = { 0 };
-            long n, share = files / processes + (i < files % processes);
-            int k;
-            dice ^= (uint64_t)(i + 1) * 0x9E3779B97F4A7C15ull;
-            for (n = 0; n < share; ++n) {
-                /* A reader that hangs on a file is a failure too. */
-                alarm(20);
-                one_file(&seeds[roll((uint32_t)count + 3)], &mine);
+        for (; started < processes && started - i < maxActive; ++started) {
+            pid_t child = fork();
+            assert(child >= 0);
+            if (!child) {
+                tally_t mine = { 0 };
+                long n, share = files / processes + (started < files % processes);
+                int k;
+                dice ^= (uint64_t)(started + 1) * 0x9E3779B97F4A7C15ull;
+                for (n = 0; n < share; ++n) {
+                    /* A reader that hangs on a file is a failure too. */
+                    alarm(20);
+                    one_file(&seeds[roll((uint32_t)count + 3)], &mine);
+                }
+                if (write(pipes[1], &mine, sizeof(mine)) != (ssize_t)sizeof(mine))
+                    _exit(3);
+                for (k = 0; k < 3; ++k)
+                    close(k);
+                _exit(0);
             }
-            if (write(pipes[1], &mine, sizeof(mine)) != (ssize_t)sizeof(mine))
-                _exit(3);
-            for (k = 0; k < 3; ++k)
-                close(k);
-            _exit(0);
         }
-    }
-    for (i = 0; i < processes; ++i) {
         int status;
-        wait(&status);
+        if (wait(&status) < 0)
+            return 1;
         if (status) {
             printf("a process ended with status 0x%x\n", status);
             failed = 1;
@@ -1072,9 +1077,9 @@ static int random_changes(long files, int processes, int count, char **paths)
         for (int k = 0; k <= DEMO_STOP_VERSION; ++k)
             all.stopped[k] += part.stopped[k];
     }
-    printf("demo_facts: %ld files (%ld unchanged as a control, %ld messages, %ld also written as JSON) from %d recordings in %d processes, "
+    printf("demo_facts: %ld files (%ld unchanged as a control, %ld messages, %ld also written as JSON) from %d recordings in %d processes (up to %d at once), "
            "%.0f s: end marker %ld, cut %ld, damaged %ld, limit %ld, not a recording %ld, other version %ld\n",
-           all.files, all.controls, all.messages, all.json, count + 3, processes, difftime(time(NULL), begun), all.stopped[DEMO_STOP_END],
+           all.files, all.controls, all.messages, all.json, count + 3, processes, maxActive, difftime(time(NULL), begun), all.stopped[DEMO_STOP_END],
            all.stopped[DEMO_STOP_CUT], all.stopped[DEMO_STOP_DAMAGED], all.stopped[DEMO_STOP_LIMIT],
            all.stopped[DEMO_STOP_NOT_A_DEMO], all.stopped[DEMO_STOP_VERSION]);
     return failed || all.files != files;

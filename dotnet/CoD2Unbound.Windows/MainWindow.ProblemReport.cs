@@ -47,7 +47,7 @@ public sealed partial class MainWindow
         }
         StartupTrace.Mark($"problem report owner={(fromSettings ? "settings" : "main")}");
         using var sender = PlayerReportDialog.CreateSender();
-        var form = new PlayerReportDialog(reportDraft ?? new() { Facts = report.Facts }, report.Facts, sender) { XamlRoot = ownerRoot, RequestedTheme = DialogTheme };
+        var form = new PlayerReportDialog(reportDraft ?? new() { Facts = report.Facts }, report.Facts, sender, session.LastProblem) { XamlRoot = ownerRoot, RequestedTheme = DialogTheme };
         await ShowShellSheetAsync(form);
         await form.SettledAsync();
         reportDraft = form.Sent || form.Typed.IsEmpty ? null : form.Typed;

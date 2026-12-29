@@ -11,6 +11,7 @@ enum HostingParity {
         open.friendlyFire = true
         var match = HostedServer.new(id: "two", name: "Scrim Room", engine: .original)
         match.rules = .zpam
+        match.voiceChat = true
         match.reach = .listed
         match.matchMode = "sd:comp_mr15"
         match.maps = ["mp_dawnville", "mp_matmata"]

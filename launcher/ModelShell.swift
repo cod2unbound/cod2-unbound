@@ -244,6 +244,13 @@ enum PlayerNameRules {
     /// A join link (`cod2x://host:port`, CoD2x's command links, or a pasted `cod2://` one) opens Connect to
     /// Address with the address filled in. It never starts the game by itself.
     func receiveLink(_ text: String) {
+        if PrivateInvitation(text) != nil {
+            showMainWindow()
+            if onboard { pendingJoinAddress = text; return }
+            dismissSheet()
+            connectToAddress(text, source: .link)
+            return
+        }
         // Unattended runs (the hand-off tests) keep the direct join they automate.
         if ProcessInfo.processInfo.environment["COD2_SETUP_NONINTERACTIVE"] == "1" { openLink(text); return }
         showMainWindow()

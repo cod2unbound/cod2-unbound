@@ -227,7 +227,8 @@ internal sealed partial class WindowsLauncherSession
     internal async Task<GameStartState> JoinAsync(ServerAddress address, GameEdition? edition = null, UsageJoin source = UsageJoin.List,
         GameServer? observation = null, ServerLaunchLoadout? loadout = null)
     {
-        var result = await LaunchAsync(LaunchLink.Direct(address.Address, address.Password ?? ""), edition, serverLoadout: loadout);
+        var result = await LaunchAsync(LaunchLink.Direct(address.Address, address.Password ?? "") with
+            { Invitation = address.Invitation }, edition, serverLoadout: loadout);
         if (result == GameStartState.Started)
             await RecordJoinAsync(address.Address, edition ?? Settings.Working.Engine, source, observation);
         return result;
@@ -275,7 +276,13 @@ internal sealed partial class WindowsLauncherSession
     }
 
     internal void Opened(UsagePage page) => Record(UsageEvent.Page(page));
-    internal void ShowError(UsageProblem kind) => Record(UsageEvent.Problem(kind));
+    internal string? LastProblem { get; private set; }
+
+    internal void ShowError(UsageProblem kind)
+    {
+        LastProblem = UsageEvent.ProblemLine(kind);
+        Record(UsageEvent.Problem(kind));
+    }
 
     internal async Task SetUsageAsync(bool enabled, UsageSource source)
     {

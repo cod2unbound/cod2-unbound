@@ -24,6 +24,7 @@
 #include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -71,6 +72,10 @@ static int record_quit;
 /* Owned by the worker thread, which is the only one to call Core Audio
  * functions that can wait. */
 static double record_next_attempt;
+/* Read at worker startup, immutable until shutdown. An explicit choice must
+ * never silently fall back to another microphone. */
+static char record_choice[4097];
+static const char *record_device;
 #if RECORD_SDL
 static SDL_AudioDeviceID record_queue;
 static int record_audio_initialized;
@@ -186,17 +191,17 @@ static void RecordCloseDevice(void)
 static int RecordOpenDevice(void)
 {
 #if RECORD_SDL
-    /* The 1.3 DirectSound capture format. SDL converts from the default
-     * Windows input endpoint before the shared Speex path takes the samples. */
+    /* The 1.3 DirectSound capture format. SDL converts from the selected
+     * input before the shared Speex path takes the samples. */
     SDL_AudioSpec format = {
         .freq = g_sound_recordFrequency, .format = AUDIO_S16SYS, .channels = 1,
         .samples = 256, .callback = RecordInput
     };
-    record_queue = SDL_OpenAudioDevice(NULL, SDL_TRUE, &format, NULL, 0);
+    record_queue = SDL_OpenAudioDevice(record_device, SDL_TRUE, &format, NULL, 0);
     if (!record_queue) {
         static int reported;
         if (!reported) {
-            fprintf(stderr, "Voice chat: the microphone could not be opened (%s).\n", SDL_GetError());
+            fputs("Voice chat: the microphone could not be opened.\n", stderr);
             reported = 1;
         }
         return 0;
@@ -215,6 +220,12 @@ static int RecordOpenDevice(void)
     format.mBytesPerFrame = format.mBytesPerPacket = 2;
     format.mFramesPerPacket = 1;
     OSStatus status = AudioQueueNewInput(&format, RecordInput, NULL, NULL, NULL, 0, &record_queue);
+    if (status == noErr && record_device) {
+        CFStringRef uid = CFStringCreateWithCString(NULL, record_device, kCFStringEncodingUTF8);
+        status = uid ? AudioQueueSetProperty(record_queue, kAudioQueueProperty_CurrentDevice, &uid, sizeof(uid)) : -1;
+        if (uid)
+            CFRelease(uid);
+    }
     if (status == noErr) {
         pthread_mutex_lock(&record_mutex);
         record_running = 1;
@@ -266,7 +277,7 @@ static void *RecordWorker(void *unused)
     (void)unused;
 #if !RECORD_SDL
     /* The first call into the audio hardware layer can itself be slow. */
-    record_listening = AudioObjectAddPropertyListener(kAudioObjectSystemObject, &record_default_input,
+    record_listening = !record_device && AudioObjectAddPropertyListener(kAudioObjectSystemObject, &record_default_input,
                                                       RecordDefaultInputChanged, NULL) == noErr;
 #endif
     pthread_mutex_lock(&record_mutex);
@@ -371,18 +382,34 @@ int DSOUNDRecord_Init(int initialize, const void *handle)
     (void)handle;
     g_currently_recording = 0;
 #if RECORD_SDL
+    const char *choice = SDL_getenv("COD2_VOICE_INPUT");
+    const char prefix[] = "name:";
+#else
+    const char *choice = getenv("COD2_VOICE_INPUT");
+    const char prefix[] = "uid:";
+#endif
+    record_device = NULL;
+    if (choice && *choice) {
+        if (strncmp(choice, prefix, sizeof(prefix) - 1) || !choice[sizeof(prefix) - 1])
+            return 0; /* Off, or an invalid selection. Receiving voice still works. */
+        if (strlen(choice) >= sizeof(record_choice))
+            return 0;
+        strcpy(record_choice, choice);
+        record_device = record_choice + sizeof(prefix) - 1;
+    }
+#if RECORD_SDL
     if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0)
         return 0;
     record_audio_initialized = 1;
 #endif
     RecordStartWorker();
-#if RECORD_SDL
     if (!record_thread_started) {
+#if RECORD_SDL
         SDL_QuitSubSystem(SDL_INIT_AUDIO);
         record_audio_initialized = 0;
+#endif
         return 0;
     }
-#endif
     g_recording_initialized = 1;
     return 1;
 }

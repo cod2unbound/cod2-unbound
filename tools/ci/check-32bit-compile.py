@@ -18,6 +18,9 @@ import sys
 import tempfile
 import time
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.worker_limit import workers  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 SYSTEM = Path(__file__).resolve().parent / 'i386'
 FOLDERS = ('PC', 'Mac', 'stubs', 'blobs', 'unix')   # as the native Linux target in CMakeLists.txt
@@ -61,8 +64,31 @@ def compile_file(root, headers, path, defines):
     lines = result.stderr.splitlines()
     reasons = [line for line in lines if OURS.search(line)]
     if result.returncode:
-        reasons += [line for line in lines if re.search(r'\berror: ', line)] or lines[:3]
+        errors = [line for line in lines if re.search(r'\berror: ', line)]
+        reasons += errors or lines[:3] or [f'clang exited {result.returncode} without diagnostics']
     return reasons
+
+
+# Only these five assertions fail in the original game initialization file.
+# Match their declarations, since the diagnostic includes the line number
+# in the generated typedef and new assertions can fail in the same file.
+BGS_OFFSETS = dict(anim_user=740328, GetXModel=740332, CreateDObj=740336,
+                   SafeDObjFree=740340, AllocXAnim=740344)
+
+
+def reviewed_error(root, path, reason, pattern):
+    if not re.search(pattern, reason):
+        return False
+    if path != 'src/PC/game_mp/g_main_mp.c':
+        return True
+    location = re.match(re.escape(path) + r':(\d+):', reason)
+    if not location:
+        return False
+    line = (root / path).read_text().splitlines()[int(location[1]) - 1].strip()
+    if 'cod2_off_assert_' in reason:
+        field = re.fullmatch(r'COD2_ASSERT_FIELD\(struct bgs_t,\s*(\w+),\s*(\d+)\);', line)
+        return bool(field and BGS_OFFSETS.get(field[1]) == int(field[2]))
+    return line == 'extern const char *SL_ConvertToString(unsigned short index);'
 
 
 def check(root, paths, known=KNOWN):
@@ -79,14 +105,14 @@ def check(root, paths, known=KNOWN):
         names = Path(folder) / 'imports/libc.h'
         names.parent.mkdir()
         names.write_text((root / 'src/imports/libc.h').read_text().replace('\nint errno();\n', '\n'))
-        with ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as pool:
+        with ThreadPoolExecutor(workers(min(8, os.cpu_count() or 1))) as pool:
             results = list(pool.map(lambda job: compile_file(root, folder, job[0], job[2]), jobs))
     failed, broken = [], set()
     for (path, version, _), reasons in zip(jobs, results):
         if reasons:
             broken.add(path)
         if path in known:
-            reasons = [reason for reason in reasons if not re.search(known[path][0], reason)]
+            reasons = [reason for reason in reasons if not reviewed_error(root, path, reason, known[path][0])]
         if reasons:
             failed.append((path, version, reasons))
     return failed, sorted(path for path in paths if path in known and path not in broken)

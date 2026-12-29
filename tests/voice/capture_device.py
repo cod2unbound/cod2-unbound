@@ -24,7 +24,7 @@ SANITIZERS = {
     'thread': ['-fsanitize=thread'],
 }
 CASES = ['permission_refused', 'slow_open', 'linger', 'open_failure', 'device_lost',
-         'default_input_changed', 'mute', 'passed']
+         'default_input_changed', 'mute', 'chosen_input', 'recorded_input', 'passed']
 
 
 def load_flags(database):
@@ -48,6 +48,13 @@ def main():
     if out.is_relative_to(ROOT):
         parser.error('Keep evidence outside the repository')
     out.mkdir(parents=True, exist_ok=False)
+    # Replay eight frames from the independent synthetic codec recording.
+    # This never asks for permission, opens a device or plays through speakers.
+    fixtures = json.loads((ROOT / 'tests/voice/fixtures.json').read_text())
+    recording = next(row for row in fixtures['decode'] if row['mode'] == 5 and not row['loss'] and not row['enhancement'])
+    pcm = [max(-32768, min(32767, round(sample))) for frame in recording['expected'] for sample in frame['pcm']]
+    assert len(pcm) == 1280 and min(pcm) < -1000 and max(pcm) > 1000
+    (out / 'selected_pcm.h').write_text('static const int16_t clip[] = {' + ','.join(map(str, pcm)) + '};\n')
     flags, evidence = load_flags(args.compile_db)
     (out / 'flags.json').write_text(json.dumps(evidence, indent=2) + '\n')
     env = dict(os.environ, TMPDIR=str(out), CLANG_MODULE_CACHE_PATH=str(out / 'clang-cache'),
@@ -63,8 +70,8 @@ def main():
         obj, exe = out / f'record-{name}.o', out / f'capture-{name}'
         steps = [
             ('compile', flags + extra + ['-I', str(ROOT / SOURCE.parent), '-c', str(source), '-o', str(obj)]),
-            ('link', flags + extra + ['-UNDEBUG', '-Wno-shorten-64-to-32', str(ROOT / 'tests/voice/capture_device.c'),
-                                      str(obj), '-o', str(exe)]),
+            ('link', flags + extra + ['-UNDEBUG', '-Wno-shorten-64-to-32', '-I', str(out), str(ROOT / 'tests/voice/capture_device.c'),
+                                      str(obj), '-framework', 'CoreFoundation', '-o', str(exe)]),
             ('run', [str(exe)]),
         ]
         row = {}

@@ -23,9 +23,11 @@ struct ConnectSheet: View {
         if let typed = model.previewTyped { _address = State(initialValue: typed) }
         #endif
     }
+    private var invitation: PrivateInvitation? { PrivateInvitation(address.trimmingCharacters(in: .whitespacesAndNewlines)) }
     private var code: JoinCode.Reading { JoinCode.read(address) }
     private var parsed: (address: String, password: String?)? {
-        switch code {
+        if let invitation { return (invitation.address, nil) }
+        return switch code {
         case .server(let server): (server, nil)
         case .wrong: nil
         case .none: ServerAddressInput.parse(address)
@@ -44,14 +46,17 @@ struct ConnectSheet: View {
             }
             LauncherTextField("Server password", text: $password, prompt: "Password, only if the server needs one", shape: .capsule, secure: true,
                               invalid: passwordProblem != nil)
-            FormGroup {
-                FormRow("Add to Favorites", isOn: $addFavorite)
+            if let invitation {
+                explained("Private invitation · \(invitation.engine.versionName) · \(invitation.address)",
+                          "Join starts a new game. The host can disconnect everyone who joins with this invitation.", palette.secondary)
+            } else {
+                FormGroup { FormRow("Add to Favorites", isOn: $addFavorite) }
             }
             if let passwordProblem {
                 Label(passwordProblem, systemImage: "exclamationmark.triangle").font(.system(size: 12)).foregroundStyle(palette.negative)
                     .fixedSize(horizontal: false, vertical: true).padding(.leading, 8)
             }
-            recent
+            if invitation == nil { recent }
         } note: {
             Text("Accepts a join code, an address, a name with a port, or a cod2x:// or cod2:// link.")
         }
@@ -156,9 +161,12 @@ struct ConnectSheet: View {
         } else {
             target = parsed.address
         }
-        if addFavorite, !model.isFavorite(target) { model.favorite(target) } else if addFavorite { model.saveLibrary() }
+        if invitation == nil, addFavorite {
+            if !model.isFavorite(target) { model.favorite(target) } else { model.saveLibrary() }
+        }
         model.dismissSheet()
-        model.join(target, password: password.isEmpty ? nil : password)
+        model.join(target, password: password.isEmpty && invitation == nil ? nil : password,
+                   source: invitation == nil ? nil : .link, invitation: invitation)
     }
 }
 

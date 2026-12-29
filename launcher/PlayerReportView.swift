@@ -92,6 +92,9 @@ struct ReportProblemSheet: View {
                                  + [SheetAction(title: busy ? "Sending…" : refusal?.why.canRetry == true ? "Try Again" : "Send Report", role: .primary, enabled: !busy) { if let report = checked() { send(report) } }]) {
             ScrollViewReader { scroll in
                 VStack(alignment: .leading, spacing: 14) {
+                    if let problem = model.lastProblem {
+                        Text(problem.reportLine).font(.system(size: 13)).foregroundStyle(palette.secondary).textSelection(.enabled)
+                    }
                     words(.what, height: 72)
                     words(.before, height: 54)
                     words(.expected, height: 38)

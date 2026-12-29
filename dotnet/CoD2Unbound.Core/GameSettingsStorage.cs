@@ -73,6 +73,7 @@ public static class GameSettingsJson
             {
                 "light" => LauncherAppearance.Light, "dark" => LauncherAppearance.Dark, _ => defaults.Appearance
             }),
+            Microphone = Read<string?>("microphone", null, value => value.ValueKind == JsonValueKind.String ? value.GetString() : "off"),
             RefreshServersOnOpen = Read("refreshServersOnOpen", defaults.RefreshServersOnOpen, value => value.GetBoolean(), lenient: true),
             CheckUpdatesAutomatically = Read("checkUpdatesAutomatically", defaults.CheckUpdatesAutomatically, value => value.GetBoolean(), lenient: true),
             DismissedWarnings = Read("dismissedWarnings", defaults.DismissedWarnings,

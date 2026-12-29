@@ -164,6 +164,31 @@ The Hosting page says when this Mac is on Wi-Fi. In order of effect:
 The same pauses reach a player who is on Wi-Fi on their own Mac, on any
 server.
 
+### Playing with friends on your network
+
+**Copy Link** and the join code give friends the server address. Anyone who
+knows it can still try to join under your usual server settings.
+
+For a group you can disconnect together, choose **Create invitation** and
+then **Copy invitation**. Send it to friends on your network. They can open
+it in CoD2 Unbound on Mac or Windows, check the address and game version,
+and choose **Join**. Close a running game first. Give friends any server
+password separately.
+
+**Stop sharing** disconnects only the players who joined with that invitation.
+The server keeps running. The old invitation stops working, even after you
+create a new one. To restrict direct access too, use a server password.
+
+### Voice chat on Original 1.3
+
+Turn on **Voice chat** before starting the server. Players need Original 1.3
+to talk. CoD2x keeps voice chat off.
+
+Choose a microphone in **Settings › General** before starting the game.
+**System default** follows changes to your computer’s input. If you choose a
+specific microphone and unplug it, the game waits for it to return. **Off**
+lets you listen without using a microphone.
+
 ### Letting players in from the internet
 
 People on your network join with the address the Hosting page shows. For

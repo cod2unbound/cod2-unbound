@@ -6,14 +6,22 @@ JSON output includes all project declarations, unprototyped calls and casts.
 An optional reviewed baseline makes the command fail on new ABI mismatches.
 """
 import argparse
+from bisect import bisect_left
 from concurrent.futures import ProcessPoolExecutor, as_completed
+from functools import lru_cache
+import gc
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shlex
 import subprocess
 import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.abi import clang_cache
+from tools.worker_limit import workers  # noqa: E402
 
 
 def canonical(typ, aliases):
@@ -46,7 +54,7 @@ def abi_type(typ, aliases):
     return 'aggregate:' + re.sub(r'\s+', ' ', typ)
 
 
-def compiler_args(entry):
+def base_args(entry):
     args = entry.get('arguments') or shlex.split(entry['command'])
     result, skip = [], False
     for arg in args:
@@ -57,20 +65,32 @@ def compiler_args(entry):
             skip = True
         elif arg not in ('-c', '-MD', '-MMD', entry['file']):
             result.append(arg)
-    return result + ['-w', '-fsyntax-only', '-Xclang', '-ast-dump=json', entry['file']]
+    return result + [entry['file']]
+
+
+def compiler_args(entry):
+    return base_args(entry) + ['-w', '-fsyntax-only', '-Xclang', '-ast-dump=json']
 
 
 def summarize(entry, root, cache, header_digest):
     path = Path(entry['file'])
     args = compiler_args(entry)
-    digest = hashlib.sha256((str(args) + header_digest).encode() + path.read_bytes()).hexdigest()
-    cached = cache / (digest + '.json')
-    if cached.exists():
-        return json.loads(cached.read_text())
+    cached = clang_cache.cache_file(cache, base_args(entry), entry['directory'], header_digest)
+    if cached and cached.exists():
+        return json.loads(cached.read_bytes())
     proc = subprocess.run(args, cwd=entry['directory'], capture_output=True)
     if proc.returncode:
         return {'file': str(path), 'error': proc.stderr.decode(errors='replace')}
-    tree = json.loads(proc.stdout)
+    # A parsed JSON tree has no cycles. Walking the growing tree at every
+    # collection costs substantial time on translation units with SDK headers.
+    enabled = gc.isenabled()
+    gc.disable()
+    try:
+        tree = json.loads(proc.stdout)
+    finally:
+        if enabled:
+            gc.enable()
+    del proc
     aliases = {}
     for n in tree.get('inner', []):
         if n['kind'] == 'TypedefDecl':
@@ -79,6 +99,10 @@ def summarize(entry, root, cache, header_digest):
     records, unproto, indirect, casts = [], [], [], []
     files = {}
     last_file = str(path)
+
+    @lru_cache(maxsize=None)
+    def classify(typ):
+        return abi_type(typ, aliases)
 
     def location(node, inherited, include_system=False):
         nonlocal last_file
@@ -92,13 +116,16 @@ def summarize(entry, root, cache, header_digest):
             return None
         if file not in files:
             try:
-                files[file] = Path(file).read_text(errors='replace')
+                source = Path(file).read_text(errors='replace')
             except OSError:
-                files[file] = ''
-        offset = loc.get('offset', 0)
-        line = loc.get('line', files[file].count('\n', 0, offset) + 1)
-        return {'file': str(file) if system else str(Path(file).relative_to(root)),
-                'line': line, 'system': system}
+                source = ''
+            relative = str(file) if system else str(Path(file).relative_to(root))
+            files[file] = relative, [m.start() for m in re.finditer('\n', source)]
+        relative, breaks = files[file]
+        line = loc.get('line')
+        if line is None:
+            line = bisect_left(breaks, loc.get('offset', 0)) + 1
+        return {'file': relative, 'line': line, 'system': system}
 
     def refs(node):
         if node.get('referencedDecl', {}).get('kind') == 'FunctionDecl':
@@ -128,7 +155,7 @@ def summarize(entry, root, cache, header_digest):
                                 definition=any(p['kind'] == 'CompoundStmt' for p in children),
                                 variadic=node.get('variadic', False),
                                 unprototyped=typ.endswith('()'),
-                                abi=[abi_type(ret, aliases)] + [abi_type(p, aliases) for p in params]))
+                                abi=[classify(ret)] + [classify(p) for p in params]))
         if kind == 'CallExpr' and loc and children:
             targets = list(refs(children[0]))
             if targets:
@@ -169,9 +196,10 @@ def summarize(entry, root, cache, header_digest):
                 top(child)
 
     top(tree)
+    del tree
     result = {'file': str(path), 'declarations': records, 'unprototyped_calls': unproto,
               'indirect_calls': indirect, 'function_casts': casts}
-    cached.write_text(json.dumps(result))
+    clang_cache.save(cached, result)
     return result
 
 
@@ -187,10 +215,11 @@ def mismatches(declarations):
             # SDK headers are authoritative for imported APIs (qsort, malloc,
             # memcpy, etc.) even though their definitions are in system dylibs.
             definitions = [d for d in ds if d.get('system')]
+        # SDK-only symbols can have hundreds of identical declarations.
+        # Compare every project declaration, without the quadratic SDK cross product.
+        project = [d for d in ds if not d.get('system')]
         for definition in definitions:
-            for declaration in ds:
-                if declaration.get('system'):
-                    continue
+            for declaration in project:
                 reasons = []
                 if declaration['unprototyped'] and not declaration['definition']:
                     continue  # Calls through these are reported separately.
@@ -227,19 +256,27 @@ def main():
     commands = [c for c in commands if c['file'].endswith(('.c', '.cpp', '.m'))
                 and options.target in c.get('command', str(c.get('arguments', [])))
                 and Path(c['file']).is_relative_to(root / 'src')]
-    cache = options.cache or options.output.parent / 'audit-cache'
+    if not commands:
+        parser.error('no matching project translation units in compile database')
+    cache = options.cache or Path(os.environ.get('COD2_ABI_CACHE', options.output.parent / 'audit-cache'))
     cache.mkdir(parents=True, exist_ok=True)
-    headers = hashlib.sha256()
-    headers.update(Path(__file__).read_bytes())
-    for p in sorted((root / 'src').rglob('*.h')):
-        headers.update(p.read_bytes())
+    checker = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    jobs = workers(options.jobs)
     results = []
-    with ProcessPoolExecutor(max_workers=options.jobs) as executor:
-        futures = [executor.submit(summarize, c, root, cache, headers.hexdigest()) for c in commands]
-        for i, future in enumerate(as_completed(futures), 1):
-            results.append(future.result())
+
+    def collect(summaries):
+        for i, result in enumerate(summaries, 1):
+            results.append(result)
             if i % 50 == 0:
                 print(f'{i}/{len(commands)} translation units', flush=True)
+
+    if jobs == 1:
+        # A serial turn need not pickle every SDK declaration to another process.
+        collect(summarize(c, root, cache, checker) for c in commands)
+    else:
+        with ProcessPoolExecutor(max_workers=jobs) as executor:
+            futures = [executor.submit(summarize, c, root, cache, checker) for c in commands]
+            collect(future.result() for future in as_completed(futures))
     declarations = [d for r in results for d in r.get('declarations', [])]
     findings = mismatches(declarations)
     floating_calls = [c for r in results for c in r.get('unprototyped_calls', [])
@@ -250,7 +287,24 @@ def main():
               **{k: [d for r in results for d in r.get(k, [])]
                  for k in ('unprototyped_calls', 'indirect_calls', 'function_casts')}}
     options.output.parent.mkdir(parents=True, exist_ok=True)
-    options.output.write_text(json.dumps(report, indent=2) + '\n')
+    # Keep every record. Avoid building a second, pretty-printed copy of
+    # several hundred MB in memory.
+    with options.output.open('w') as stream:
+        stream.write('{')
+        for index, (name, value) in enumerate(report.items()):
+            if index:
+                stream.write(',\n')
+            stream.write(json.dumps(name) + ':')
+            if not isinstance(value, list):
+                stream.write(json.dumps(value))
+                continue
+            stream.write('[')
+            for start in range(0, len(value), 4096):
+                if start:
+                    stream.write(',\n')
+                stream.write(json.dumps(value[start:start + 4096])[1:-1])
+            stream.write(']')
+        stream.write('}\n')
     baseline = set(json.loads(options.baseline.read_text())) if options.baseline else set()
     new = [f for f in findings if finding_key(f) not in baseline]
     print(f"{len(commands)} TUs; {len(report['errors'])} errors; {len(findings)} mismatches; {len(new)} new")

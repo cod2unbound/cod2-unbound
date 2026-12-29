@@ -116,6 +116,17 @@ check('Files that a server cannot take are refused before they are copied', asyn
     assert.equal((await files.inspectArchive('pack.iwd', new Blob([changed]))).names.size, 0);
   }
 });
+check('Older servers keep voice off and only Original can enable it', () => {
+  const {voiceChat, ...old} = newHostedServer('voice', 'original');
+  assert.equal(voiceChat, false);
+  const [restored] = readHostedServers(text(JSON.stringify([old])));
+  assert.equal(restored.voiceChat, false);
+  assert.throws(() => readHostedServers(text(JSON.stringify([{...old, voiceChat: '1'}]))), SyntaxError);
+  const enabled = {...restored, voiceChat: true};
+  assert.match(config.serverConfig(enabled), /^set sv_voice "1"/m);
+  assert.match(config.serverConfig({...enabled, engine: 'cod2x'}), /^set sv_voice "0"/m);
+});
+
 check('A server follows its files when they come and go', () => {
   const plain = {...newHostedServer('one'), gameType: 'unbtdm', maps: ['mp_unbound_yard', 'mp_decoy']};
   assert.match(plain.adminPassword, /^[a-z2-9]{16}$/);

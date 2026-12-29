@@ -3,6 +3,9 @@ import Foundation
 
 @main @MainActor enum UsageDataTests {
     static func main() async throws {
+        precondition(Set(UsageError.allCases.map(\.code)).count == UsageError.allCases.count)
+        precondition(UsageError.hosting.reportLine == "Last error this session · E206 · a hosted server could not run")
+        precondition(UsageError.gameCouldNotStart.code == "E101" && UsageError.saveSetup.code == "E404")
         let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         let endpoint = try require(UsageEndpoint(key: "phc_fixture", override: ProcessInfo.processInfo.environment["COD2_USAGE_URL"]))
         try check(UsageEndpoint(key: "", override: endpoint.url.absoluteString) == nil, "missing key")

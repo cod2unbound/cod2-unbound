@@ -663,6 +663,10 @@ void SV_RemoveOperatorCommands(void)
     Cmd_RemoveCommand("gameCompleteStatus");
     Cmd_RemoveCommand("devmap");
     Cmd_RemoveCommand("killserver");
+#if COD2_X64 && defined(DEDICATED) && !defined(COD2_ENGINE_ONLY)
+    Cmd_RemoveCommand("inviteOpen");
+    Cmd_RemoveCommand("inviteClose");
+#endif
     Cmd_RemoveCommand("say");
     Cmd_RemoveCommand("tell");
     Cmd_RemoveCommand("scriptUsage");
@@ -745,6 +749,11 @@ void SV_AddOperatorCommands(void)
     if (com_dedicated->current.integer) {
 #else
     if (*(int *)((byte *)com_dedicated + 8)) {
+#endif
+#if COD2_X64 && defined(DEDICATED) && !defined(COD2_ENGINE_ONLY)
+        extern void SV_Invitation_f(void);
+        Cmd_AddCommand("inviteOpen", SV_Invitation_f);
+        Cmd_AddCommand("inviteClose", SV_Invitation_f);
 #endif
         Cmd_AddCommand("say", (void (*)(void))SV_ConSay_f);
         Cmd_AddCommand("tell", (void (*)(void))SV_ConTell_f);

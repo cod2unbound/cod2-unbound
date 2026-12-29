@@ -37,6 +37,8 @@ public sealed partial class HostingPage
         private readonly ScrollViewer tail;
         private readonly TextBlock full = Caption("Server is full.");
         private HostedJoinAddresses? lastAddresses;
+        private Guid? lastInvitation;
+        private HostedPhase? lastPhase;
         private bool lastWifi;
         private HostedLookup? lastLookup;
         private int inlineLimit = 6;
@@ -197,10 +199,14 @@ public sealed partial class HostingPage
         {
             var (addresses, wifi) = page.hosting.JoinAddresses(server);
             var lookup = page.hosting.Listing(server).Lookup;
-            if (lastAddresses is not null && addresses.Network.SequenceEqual(lastAddresses.Network) && wifi == lastWifi && lookup == lastLookup)
+            var state = page.State(server);
+            if (lastAddresses is not null && addresses.Network.SequenceEqual(lastAddresses.Network) && wifi == lastWifi &&
+                lookup == lastLookup && lastInvitation == state.Invitation && lastPhase == state.Phase)
                 return;
             if (lastLookup is { } before && before.State != lookup.State)
                 Announce(joinRows, lookup.Title(Time(lookup)), "HostingPublicList");
+            lastInvitation = state.Invitation;
+            lastPhase = state.Phase;
             lastAddresses = addresses;
             lastWifi = wifi;
             lastLookup = lookup;
@@ -231,6 +237,23 @@ public sealed partial class HostingPage
                 joinRows.Children.Add(FormRow("Invite link", Caption(
                     "Opens CoD2 Unbound on a friend’s PC on your network. The password is not in the link."),
                     CopyButton("Copy Link", link)));
+            }
+            var shown = lastInvitation;
+            string? local = addresses.Network.FirstOrDefault();
+            if (lastPhase == HostedPhase.Running && (shown is not null || local is not null && JoinCode.For(local) is not null))
+            {
+                var change = page.Action(shown is null ? "Create invitation" : "Stop sharing", async () =>
+                {
+                    if (!await page.hosting.ChangeInvitationAsync(server.Id, shown))
+                        page.Notify("The server didn’t confirm the invitation change. Try again.");
+                    if (IsOpen())
+                        ShowAddresses();
+                });
+                var invite = shown is { } group && local is not null
+                    ? PrivateInvitation.Create(local, server.Engine, group.ToString("N")) : null;
+                joinRows.Children.Add(FormRow("Private invitation",
+                    Caption("For friends on your network. Stop sharing to disconnect these guests. Direct links and join codes still work."),
+                    invite is null ? change : Buttons(CopyButton("Copy invitation", invite.Url), change)));
             }
             if (wifi)
                 joinRows.Children.Add(FormRow("This PC is on Wi-Fi", Caption("A network cable is steadier for your players."),

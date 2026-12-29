@@ -714,7 +714,7 @@ static int ZPAM_DownloadMissing(const ZpamJob *job, char *fetched, char *error, 
             continue;
         snprintf(part, sizeof(part), "%s.part", path);
         if (remove(part) && errno != ENOENT) {
-            snprintf(error, size, "Could not clear temporary file for %s", file->name);
+            snprintf(error, size, "Could not clear temporary file for %.476s", file->name);
             return 0;
         }
         if (!Cod2x_HttpDownload(file->url, part, "PK", &progress, reason, sizeof(reason)))

@@ -23,6 +23,7 @@ public sealed record HostedServer(string Id, string Name, GameEdition Engine, Ho
     private readonly string mod = "";
     private readonly string downloadAddress = "";
 
+    public bool VoiceChat { get; init; }
     public string Mod { get => mod; init => mod = value ?? ""; }
     [JsonIgnore]
     public bool AllowDownload { get => SavedAllowDownload ?? true; init => SavedAllowDownload = value; }

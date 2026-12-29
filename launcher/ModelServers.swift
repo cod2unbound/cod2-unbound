@@ -473,7 +473,7 @@ extension GameServer {
     /// Every launch on a server comes here. What would stop the player there is asked first (`asksFirst`), then a
     /// locked server's password (filled in when it was remembered); then the game starts, and the version check
     /// happens in `admit(_:)` on the way. `anyway`: the player chose Try Anyway on a server that needs PunkBuster.
-    func join(_ address: String, password: String? = nil, loadout: String? = nil, source: UsageJoinSource? = nil, anyway: Bool = false) {
+    func join(_ address: String, password: String? = nil, loadout: String? = nil, source: UsageJoinSource? = nil, anyway: Bool = false, invitation: PrivateInvitation? = nil) {
         let context = usageDismissedJoinContext
         usageDismissedJoinContext = nil
         guard let canonical = try? LaunchLink.canonicalAddress(address) else { notice = "This server address isn’t valid."; recordUsage(.errorShown(.serverAddress)); return }
@@ -481,7 +481,7 @@ extension GameServer {
             ? (page == .servers && serverScope == .hosting && context == nil ? .list : Self.usageJoinSource(address: canonical, pendingAddress: context?.address, pendingSource: context?.source))
             : (serverScope == .favorites ? .favorite : .list))
         let server = knownServer(canonical)
-        if asksFirst(JoinRequest(address: canonical, password: password, loadout: loadout, source: how, anyway: anyway)) { return }
+        if asksFirst(JoinRequest(address: canonical, password: password, loadout: loadout, source: how, anyway: anyway, invitation: invitation)) { return }
         if let server, server.password, password == nil {
             if let loadout { try? useLoadoutForServer(loadout, address: server.address) }
             // The game version is asked first: its answer can be no, and then no password is needed.
@@ -496,6 +496,7 @@ extension GameServer {
         }
         do {
             var link = try LaunchLink.direct(server?.address ?? canonical, password: password ?? "")
+            link.invitation = invitation
             link.usageSource = how; link.anyway = anyway
             try serverConnection.select(address: link.address)
             if let loadout { try useLoadoutForServer(loadout, address: link.address) }
@@ -519,7 +520,7 @@ extension GameServer {
     /// Try Anyway, and Save and Join once the key is stored: the same join goes on.
     func goOn(_ request: JoinRequest, anyway: Bool = false) {
         dismissSheet()
-        join(request.address, password: request.password, loadout: request.loadout, source: request.source, anyway: anyway || request.anyway)
+        join(request.address, password: request.password, loadout: request.loadout, source: request.source, anyway: anyway || request.anyway, invitation: request.invitation)
     }
     /// Save and Join: stores the key where Settings stores it. The error to show in the sheet, or nil when the join goes on.
     func saveKeyAndJoin(_ key: String, _ request: JoinRequest) -> String? {
@@ -543,9 +544,19 @@ extension GameServer {
         }
         // A server the launcher hasn't heard from is asked once, whichever version the game starts with.
         if !unattended, !checkedAddresses.contains(address), knownServer(address) == nil { lookUp(address, for: link); return false }
-        if asksFirst(JoinRequest(address: address, password: link.password.isEmpty ? nil : link.password, source: link.usageSource, anyway: link.anyway)) {
+        if asksFirst(JoinRequest(address: address, password: link.password.isEmpty && link.invitation == nil ? nil : link.password,
+                                source: link.usageSource, anyway: link.anyway, invitation: link.invitation)) {
             pendingLink = nil; fastPlay = false
             return false
+        }
+        if let invitation = link.invitation {
+            guard address == invitation.address, installedEngines.contains(invitation.engine) else {
+                pendingLink = nil; fastPlay = false
+                notice = "This invitation needs a matching game version and server address."
+                return false
+            }
+            stampLaunch(address)
+            return true
         }
         switch normalEngine.check(server: knownServer(address), lookedUp: checkedAddresses.contains(address)) {
         case .go:

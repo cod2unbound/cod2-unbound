@@ -140,7 +140,34 @@ enum UsageJoinSource: String, Codable, Sendable {
     case list = "from the list", favorite = "from a favourite", link = "from a link", typedAddress = "from a typed address"
 }
 
+/// Shared with ServerLink.cs. A separate path keeps older clients from
+/// silently joining a server directly when an invitation has ended.
+struct PrivateInvitation: Sendable, Equatable {
+    let address: String
+    let engine: GameEngine
+    let id: String
+    var environment: String { address + "/" + id }
+    var url: String { "cod2x://invite/" + engine.rawValue + "/" + environment }
+
+    init?(address: String, engine: GameEngine, id: String) {
+        guard let code = JoinCode.code(for: address), JoinCode.read(code) == .server(address),
+              id.utf8.count == 32, id.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else { return nil }
+        self.address = address
+        self.engine = engine
+        self.id = id
+    }
+
+    init?(_ text: String) {
+        let prefix = "cod2x://invite/"
+        guard text.utf8.count <= 100, text.hasPrefix(prefix) else { return nil }
+        let pieces = text.dropFirst(prefix.count).split(separator: "/", omittingEmptySubsequences: false)
+        guard pieces.count == 3, let engine = GameEngine(rawValue: String(pieces[0])) else { return nil }
+        self.init(address: String(pieces[1]), engine: engine, id: String(pieces[2]))
+    }
+}
+
 struct LaunchLink: Sendable {
+    var invitation: PrivateInvitation?
     var address: String
     var password: String
     var url: String
@@ -580,6 +607,7 @@ struct JoinRequest: Identifiable, Sendable {
     var loadout: String?
     var source = UsageJoinSource.list
     var anyway = false
+    var invitation: PrivateInvitation?
     var id: String { address }
 }
 
@@ -1501,6 +1529,13 @@ struct GameSettings: Codable, Sendable, Equatable {
     var appearance = LauncherAppearance.system
     /// General › Refresh the server list when Servers opens. Off by default: nothing is contacted until Refresh.
     var refreshServersOnOpen = false
+    /// nil follows the system. "off" disables capture. A device UID stays on this Mac.
+    var microphone: String?
+    var microphoneEnvironment: String? {
+        guard let microphone else { return nil }
+        return microphone.hasPrefix("uid:") && microphone.utf8.count > 4 && microphone.utf8.count <= 4096 &&
+            !microphone.utf8.contains(0) ? microphone : "off"
+    }
     /// Updates › Check for updates automatically: once a day while the launcher is open.
     var checkUpdatesAutomatically = true
     /// “Don’t ask again” choices by key (`DismissibleWarning`); Advanced › Reset Warnings clears them.
@@ -1550,6 +1585,8 @@ struct GameSettings: Codable, Sendable, Equatable {
         // ship-settings: launcher preferences; a value this version doesn't know keeps the default.
         hideWhilePlaying = (try? c.decodeIfPresent(Bool.self, forKey: .hideWhilePlaying)) ?? d.hideWhilePlaying
         appearance = (try? c.decodeIfPresent(LauncherAppearance.self, forKey: .appearance)) ?? d.appearance
+        do { microphone = try c.decodeIfPresent(String.self, forKey: .microphone) }
+        catch { microphone = "off" }
         refreshServersOnOpen = (try? c.decodeIfPresent(Bool.self, forKey: .refreshServersOnOpen)) ?? d.refreshServersOnOpen
         checkUpdatesAutomatically = (try? c.decodeIfPresent(Bool.self, forKey: .checkUpdatesAutomatically)) ?? d.checkUpdatesAutomatically
         dismissedWarnings = (try? c.decodeIfPresent(Set<String>.self, forKey: .dismissedWarnings)) ?? d.dismissedWarnings
