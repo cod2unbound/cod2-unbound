@@ -55,7 +55,7 @@ int main(void)
     const SpBlend *rain = mission->display.blends;
     assert(rain->source.slot == 2 && rain->amount == .75f && !rain[1].source.generation);
     assert(!strcmp(rain->low,"rain_null") && !strcmp(rain->high,"rain"));
-    assert(mission->world->blockedButtons == 0x300);
+    assert(mission->world->blockedButtons == (SP_BLOCK_STAND|SP_CAMERA_CUT|0x340));
     assert(!strcmp(mission->display.music,"test_score") && mission->display.musicSerial == 1);
     const SpReverb *rooms = mission->display.reverb;
     assert(rooms[0].serial && rooms[0].fadeMs == 750 && rooms[0].wet == .25f);
@@ -68,7 +68,7 @@ int main(void)
     assert(SpAdvance(h, 6 * SP_TICK_MS, Step, NULL, NULL));
     assert(mission->stop && !strcmp(mission->stop, "function reached"));
     assert(h->entities[0].pose.origin[0] == 60);
-    assert(mission->world->blockedButtons == 0x200);
+    assert(mission->world->blockedButtons == (SP_BLOCK_STAND|SP_CAMERA_CUT|0x240));
     assert(!*mission->display.music && mission->display.musicSerial == 2 && mission->display.musicFadeMs == 750);
     assert(mission->world->bodies[2].solid == 0);
     assert(mission->display.inverted && !*mission->display.menu && mission->display.blur == 2.5f);

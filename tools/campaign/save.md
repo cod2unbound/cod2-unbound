@@ -65,6 +65,8 @@ previous generation. This rolls back the private profile together with
 its checkpoint. The tool verifies that generation in a fresh worker
 before writing anything and keeps the backup intact.
 
+Version 13 reserves two bits in the saved player control mask for the
+stand restriction and pending camera cut. Local inputs can include lean.
 Version 12 includes spatial sound blends, vehicle suspension impulses,
 vehicle and turret state, the current stance and control restrictions, cover
 chain and volume references, traversal state, HUD timing, room effects,

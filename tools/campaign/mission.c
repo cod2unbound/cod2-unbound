@@ -525,16 +525,6 @@ static void MusicStop(void)
     ui->musicFadeMs = (unsigned)(seconds*1000 + .5f);
     ++ui->musicSerial;
 }
-static void AllowButton(scr_entref_t ref, unsigned button)
-{
-    if (ref.classnum || ref.entnum) Failure("player-control",ref.entnum);
-    if (Scr_GetInt(0)) levelWorld.blockedButtons &= ~button;
-    else levelWorld.blockedButtons |= button;
-}
-static void AllowProne(scr_entref_t ref) { AllowButton(ref,0x100); }
-static void AllowCrouch(scr_entref_t ref) { AllowButton(ref,0x200); }
-static void AllowJump(scr_entref_t ref) { AllowButton(ref,0x400); }
-
 static void Ambient(void) { mission.ambient = Copy(Scr_GetString(0)); }
 static void Cull(void) { mission.live.cullDistance = Scr_GetFloat(0); }
 static void Difficulty(void) { Scr_AddString(mission.difficulty); }
@@ -1668,9 +1658,8 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "magicgrenade")) return (BuiltinMethod)MagicGrenade;
     if (!strcmp(name, "shoot")) return (BuiltinMethod)ScriptShot;
     if (!strcmp(name, "setlookattext")) return (BuiltinMethod)LookAtText;
-    if (!strcmp(name, "allowprone")) return (BuiltinMethod)AllowProne;
-    if (!strcmp(name, "allowcrouch")) return (BuiltinMethod)AllowCrouch;
-    if (!strcmp(name, "allowjump")) return (BuiltinMethod)AllowJump;
+    BuiltinMethod control = CallsPlayerMethod(name, &levelWorld);
+    if (control) return control;
     if (!strcmp(name, "setcandamage")) return (BuiltinMethod)Damageable;
     BuiltinMethod weapon = MissionWeaponMethod(name);
     if (weapon) return weapon;

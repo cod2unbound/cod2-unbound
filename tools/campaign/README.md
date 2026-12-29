@@ -172,7 +172,7 @@ python3 -B tools/campaign/play.py \
 ```
 
 The default stage is `moscow`. Use WASD to move, the mouse to look, Space
-to jump, C to crouch and Z to go prone. Hold Tab to see the objectives.
+to jump, C to crouch and Z to go prone. Hold V to lean left or F to lean right. Hold Tab to see the objectives.
 Follow the recruits to the weapons table. Press E to use or pick up a
 weapon, left mouse to fire, right mouse to aim and R to reload. Use 1,
 2 or the wheel to switch weapons. Press B for a melee attack. G throws
@@ -210,6 +210,7 @@ Use `--check` to run a silent test and check its shader log with
   prompt. Supply up to 1,024 lines of `tick dx dy keys` in tick order
   between 1243 and 30000. Mouse deltas are in tenths of a degree. Keys
   stay held until the next row. Use lower-case movement and action keys,
+  with `v` and `j` for left and right lean,
   `x` for jump, `f` for fire, `h` for aim and `.` for release. Include `p`
   on a row to capture one additional frame after applying that input.
   The trace feeds the local SDL queue. The simulation runs every tick,

@@ -339,6 +339,10 @@ class ScriptTests(unittest.TestCase):
                 thread check_world_damage();
                 musicplay("test_score");
                 level.player playsoundasmaster("test_voice", "spoken", true);
+                level.player allowleanleft(false);
+                level.player allowleanright(true);
+                level.player dontinterpolate();
+                level.player allowstand(false);
                 level.player allowprone(false);
                 level.player allowcrouch(false);
                 if (!soundexists("test_voice") || soundexists("no_voice")) wrong_alias();
