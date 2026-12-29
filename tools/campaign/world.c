@@ -8,6 +8,7 @@
 const SpField spBodyFields[] = {
     SP_FIELD(SpBody, id, "slot+generation"), SP_FIELD(SpBody, target, "slot+generation"),
     SP_FIELD(SpBody, nextTarget, "slot+generation"), SP_FIELD(SpBody, move, "motion"),
+    SP_FIELD(SpBody, contents, "mask"),
     SP_FIELD(SpBody, turn, "motion"), SP_FIELD(SpBody, solid, "bool"),
     SP_FIELD(SpBody, brush, "u32"), SP_FIELD(SpBody, trigger, "i32"),
     SP_FIELD(SpBody, deckMin, "vec2"), SP_FIELD(SpBody, deckMax, "vec2"),
@@ -164,6 +165,7 @@ int SpPrepare(SpWorld *w, SpHost *h, SpRecord *records, const char *map)
         if (model[0] == '*' && (b->trigger || volume || !strcmp(cls, "script_brushmodel"))) {
             b->brush = (unsigned)strtoul(model + 1, NULL, 10);
             b->solid = !b->trigger && !volume;
+            if (b->solid) b->contents = 1;
             ++w->brushes;
         }
         e->visible = *model && !b->trigger && !strncmp(cls, "script_", 7);

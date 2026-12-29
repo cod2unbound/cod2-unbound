@@ -80,6 +80,7 @@ SpSoldier *ActorAdd(SpSquad *s, SpId id, int team, int passive)
     *a = (SpSoldier){.agent={id, team, NAV_ANY, -1}, .passive=passive,
                      .stance=NAV_STAND, .cover=-1, .goal=-1, .anchor=-1, .next=-1,
                      .sight2=900*900, .radius=24};
+    body->contents = 0x02000000;
     if (body->health <= 0)
         body->health = 100;
     Log(s, a, "spawn");
@@ -280,7 +281,8 @@ static int ClearHull(SpSquad *s, SpSoldier *a, const float *p, int stance)
         return 0;
     for (unsigned i = 0; i < s->count; i++) {
         SpSoldier *b = s->soldiers+i;
-        if (a == b || b->noclip || !Alive(s, b))
+        if (a == b || b->noclip || !Alive(s, b) ||
+            !(s->nav->world->bodies[b->agent.who.slot].contents & 0x02000000))
             continue;
         float *q = Pos(s, b);
         float x = p[0]-q[0], y = p[1]-q[1];
@@ -329,7 +331,8 @@ static int Occupied(SpSquad *s, SpSoldier *a, int node)
     const float *p = s->nav->nodes[node].pos;
     for (unsigned i = 0; i < s->count; i++) {
         SpSoldier *b = s->soldiers+i;
-        if (b == a || b->noclip || !Alive(s, b))
+        if (b == a || b->noclip || !Alive(s, b) ||
+            !(s->nav->world->bodies[b->agent.who.slot].contents & 0x02000000))
             continue;
         float *q = Pos(s, b);
         float dx = p[0]-q[0], dy = p[1]-q[1];

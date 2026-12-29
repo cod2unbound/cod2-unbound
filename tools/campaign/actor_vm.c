@@ -234,7 +234,7 @@ void SpTraceSoldiers(SpRayHit *hit, const float *from, const float *to, SpId ign
         SpId id = a->agent.who;
         if (a->noclip || id.generation == ignore.generation) continue;
         SpBody *b = SpBodyFor(vm.graph.world,id);
-        if (!b || b->dead) continue;
+        if (!b || b->dead || !(b->contents & 0x02000000)) continue;
         const float *p = Host()->entities[id.slot].pose.origin;
         float height = a->stance == NAV_PRONE ? 30 : a->stance == NAV_CROUCH ? 50 : 72;
         float low[] = {p[0]-15,p[1]-15,p[2]}, high[] = {p[0]+15,p[1]+15,p[2]+height};

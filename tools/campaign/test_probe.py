@@ -132,6 +132,8 @@ class ScriptTests(unittest.TestCase):
         main() {
             e = spawn("script_model", (10,0,0));
             e setmodel("xmodel/test");
+            old = e setcontents(1);
+            if (old || e setcontents(old) != 1) wrong_contents();
             p = e gettagorigin("tag_seat");
             if (p != (12,3,4)) bad_tag();
             e attach("xmodel/sidearm","tag_weapon_right");

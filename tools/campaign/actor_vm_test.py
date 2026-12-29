@@ -185,6 +185,12 @@ class TestActors(unittest.TestCase):
             if (hit["entity"] != a || hit["fraction"] != .25 || hit["normal"] != (-1,0,0)) missed();
             hit = bullettrace((-30,0,45),(30,0,45),true,a);
             if (hit["fraction"] != 1) ignored_self();
+            old = a setcontents(0);
+            hit = bullettrace((-30,0,45),(30,0,45),true,level.player);
+            if (hit["fraction"] != 1 || !old) still_solid();
+            cleared = a setcontents(old);
+            hit = bullettrace((-30,0,45),(30,0,45),true,level.player);
+            if (cleared || hit["entity"] != a) not_restored();
             hit = bullettrace((0,0,80),(0,0,90),true,level.player);
             if (hit["fraction"] != 1) missed_height();
             a setlookattext("Soldier","Medic");

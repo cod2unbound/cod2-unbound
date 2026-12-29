@@ -16,7 +16,7 @@ typedef struct {
     SpId id, target, nextTarget;
     SpMotion move, turn;
     unsigned brush;
-    int solid, trigger, inside, fired, health, dead, damageable;
+    int contents, solid, trigger, inside, fired, health, dead, damageable;
     float radius, height;
     /* A walkable passenger deck, in vehicle-local coordinates. */
     float deckMin[2], deckMax[2], deckZ;
