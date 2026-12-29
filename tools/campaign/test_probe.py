@@ -18,6 +18,17 @@ class ScriptTests(unittest.TestCase):
         payload = sweep.script_input({'maps/demo.gsc': text, **extras})
         return sweep.run_script(BUILD/'campaign_script', 'demo', payload)
 
+    def test_nonprefixed_attachment_from_model_parts(self):
+        with tempfile.TemporaryDirectory(dir=BUILD) as root:
+            archive = Path(root)/'iw_00.iwd'
+            with zipfile.ZipFile(archive, 'w') as package:
+                package.writestr('xmodel/demo', struct.pack('<H', 20)+bytes(29)+b'demo_lod\0')
+                package.writestr('xmodelparts/demo_lod',
+                                 struct.pack('<HHHB3f3h', 20, 1, 1, 0, 3, 5, 7, 0, 0, 0)
+                                 + b'root\0hatch_left\0')
+            tags = sweep.model_tags(sweep.catalogue([archive]))
+            self.assertIn(b'tag xmodel/demo hatch_left 1 0 0 0 1 0 0 0 1 3 5 7\n', tags)
+
     def test_training_input(self):
         self.assertEqual(play.training_input(['# aim','1243 120 -20 h','1256 0 0 hfp']),
                          ('1243 120 -20 h;1256 0 0 hfp;',1))

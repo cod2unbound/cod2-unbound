@@ -132,8 +132,12 @@ def model_tags(members):
                         continue
                     names = buf[6 + 19*children:].split(b'\0', children + roots)
                     if len(names) == children + roots + 1:
-                        parts[name[12:].encode()] = [tag.lower() + b' ' + bind_pose(buf, roots, i)
-                                                      for i, tag in enumerate(names[:-1]) if re.fullmatch(rb'tag_[a-zA-Z0-9_]+', tag)]
+                        # Script attachments also name animated bones such as
+                        # hatches and ramps. The VM accepts one token per name.
+                        parts[name[12:].encode()] = [
+                            tag.lower() + b' ' + bind_pose(buf, roots, i)
+                            for i, tag in enumerate(names[:-1]) if re.fullmatch(rb'[a-zA-Z0-9_.-]{1,127}', tag)
+                        ]
     return b''.join(clips) + b''.join(b'tag ' + name.encode() + b' ' + tag + b'\n'
                     for name, lod in models.items() for tag in parts.get(lod, []))
 
