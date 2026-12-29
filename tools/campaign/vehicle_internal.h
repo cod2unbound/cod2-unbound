@@ -68,7 +68,7 @@ int VehicleHealth(Fleet *, Vehicle *);
 const float *VehicleTag(Fleet *, SpId, const char *);
 void LocalPoint(const SpPose *, const float *, float *);
 void VehicleJolt(Vehicle *, const SpPose *, unsigned, const float *, float);
-void VehicleSuspension(const Vehicle *, unsigned, float *);
+void VehicleSuspension(Fleet *, const Vehicle *, float *);
 int RideInit(Fleet *);
 int Ride(Fleet *, SpId, SpId, const char *, int, int);
 int LeaveRide(Fleet *, SpId, int);

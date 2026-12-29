@@ -66,6 +66,12 @@ of the tick, including short links. A speed of zero holds the vehicle
 until an order resumes travel. Wait nodes and junctions are per vehicle.
 A deleted or recycled handle cannot act as the old node, rider or gun.
 
+Route markers can sit above the road. A downward trace places moving
+trucks and tracked vehicles on the road and applies the same height
+offset to the riders. The script still sees the route coordinates. An
+active scripted clip controls the model during loading or unloading.
+Between clips the chassis renderer controls its wheels and suspension.
+
 The stock data has six links without a vehicle node at the other end.
 The audit reports their target names. Four lead to missing names on
 88 Ridge and El Alamein. Two name script origins on the Rhine and
