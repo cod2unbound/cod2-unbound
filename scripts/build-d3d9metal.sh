@@ -44,13 +44,17 @@ if [[ $(/usr/bin/shasum -a 256 "$cache/$archive" | /usr/bin/awk '{print $1}') !=
     printf 'Checksum mismatch: %s. Remove it and retry.\n' "$cache/$archive" >&2
     exit 1
 fi
-stamp="mtld3d-$commit production cargo-$cargo_version macos-26.0 v3"
+# Local changes to this exact archive let the host enlarge just the 3D
+# picture and publish display headroom. Include them in the install stamp.
+patch_file=$(cd "$(dirname "$0")" && pwd -P)/patches/d3d9metal-scene.patch
+stamp="mtld3d-$commit production cargo-$cargo_version macos-26.0 v4 $(/usr/bin/shasum -a 256 "$patch_file" | /usr/bin/awk '{print $1}')"
 if [[ -f "$prefix/.complete" && $(cat "$prefix/.complete") == "$stamp" ]]; then
     exit 0
 fi
 source="$cache/mtld3d-$commit"
 rm -rf "$prefix" "$source"
 tar -xf "$cache/$archive" -C "$cache"
+/usr/bin/patch --batch --forward -p1 -d "$source" < "$patch_file"
 # Full speed by default; COD2_BUILD_BACKGROUND=1 keeps builds on efficiency cores.
 run() {
     if [[ ${COD2_BUILD_BACKGROUND:-0} == 1 ]]; then

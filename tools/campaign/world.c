@@ -10,9 +10,11 @@ const SpField spBodyFields[] = {
     SP_FIELD(SpBody, nextTarget, "slot+generation"), SP_FIELD(SpBody, move, "motion"),
     SP_FIELD(SpBody, turn, "motion"), SP_FIELD(SpBody, solid, "bool"),
     SP_FIELD(SpBody, brush, "u32"), SP_FIELD(SpBody, trigger, "i32"),
+    SP_FIELD(SpBody, deckMin, "vec2"), SP_FIELD(SpBody, deckMax, "vec2"),
+    SP_FIELD(SpBody, deckZ, "f32"), SP_FIELD(SpBody, deck, "bool"),
     SP_FIELD(SpBody, radius, "f32"), SP_FIELD(SpBody, height, "f32"),
     SP_FIELD(SpBody, inside, "bool"), SP_FIELD(SpBody, fired, "bool"),
-    SP_FIELD(SpBody, health, "i32"), SP_FIELD(SpBody, dead, "bool"), {0}
+    SP_FIELD(SpBody, health, "i32"), SP_FIELD(SpBody, dead, "bool"), SP_FIELD(SpBody, damageable, "i32"), {0}
 };
 const SpField spMotionFields[] = {
     SP_FIELD(SpMotion, from, "vec3"), SP_FIELD(SpMotion, to, "vec3"),
@@ -236,7 +238,7 @@ static int Animate(SpHost *h, SpId id, SpMotion *m, float *out, const char *done
 int SpHurt(SpWorld *w, SpId id, int damage)
 {
     SpBody *b = SpBodyFor(w, id);
-    if (!b || b->dead || damage <= 0)
+    if (!b || b->dead || b->damageable < 0 || damage <= 0)
         return 0;
     if (!SpEmit(w->host, id, "damage"))
         return 0;

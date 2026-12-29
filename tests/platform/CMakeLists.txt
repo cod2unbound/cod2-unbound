@@ -138,13 +138,17 @@ get_target_property(MACOS_FX_TEST_SOURCES macos_dedicated_fx_test SOURCES)
 add_executable(macos_client_fx_test ${MACOS_FX_TEST_SOURCES})
 target_link_options(macos_client_fx_test PRIVATE -Wl,-dead_strip)
 add_test(NAME client_fx COMMAND macos_client_fx_test)
+# export-begin: app
+add_executable(macos_scene_scale_test scene_scale.c)
+add_test(NAME scene_scale COMMAND macos_scene_scale_test)
+# export-end
 add_executable(macos_app_hide_test app_hide.m "${PORT_ROOT}/src/platform/macos_window.m")
 target_link_libraries(macos_app_hide_test PRIVATE SDL2::SDL2 "-framework AppKit")
 add_test(NAME app_hide COMMAND macos_app_hide_test)
 add_test(NAME smoke_windowed COMMAND macos_platform_smoke)
 add_test(NAME smoke_borderless COMMAND macos_platform_smoke --borderless)
 add_test(NAME smoke_fullscreen COMMAND macos_platform_smoke --fullscreen)
-add_executable(macos_fullscreen_test fullscreen.c
+add_executable(macos_fullscreen_test fullscreen.c display_wake.m
   "${PORT_ROOT}/src/platform/macos_display.c" "${PORT_ROOT}/src/platform/macos_system.c")
 target_link_libraries(macos_fullscreen_test PRIVATE SDL2::SDL2 ${OPENGL_FRAMEWORK} "-framework CoreGraphics")
 foreach(target macos_platform_smoke macos_hardware_test macos_fullscreen_test macos_gamma_test)

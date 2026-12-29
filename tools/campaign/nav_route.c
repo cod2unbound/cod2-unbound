@@ -1,0 +1,272 @@
+#include "nav.h"
+#include <float.h>
+#include <math.h>
+#include <string.h>
+
+const SpField navNodeFields[] = {
+    SP_FIELD(NavNode, owner, "slot+generation"), SP_FIELD(NavNode, disabled, "bool"), {0}
+};
+const SpField navLinkFields[] = {SP_FIELD(NavLink, blocked, "bool"), {0}};
+const SpField navDangerFields[] = {
+    SP_FIELD(NavDanger, name, "string64"), SP_FIELD(NavDanger, pos, "vec3"),
+    SP_FIELD(NavDanger, radius, "f32"), SP_FIELD(NavDanger, height, "f32"),
+    SP_FIELD(NavDanger, planes, "vec2[2]"),
+    SP_FIELD(NavDanger, teams, "mask"), SP_FIELD(NavDanger, expires, "tick"), {0}
+};
+
+float NavDistance2(const float *a, const float *b)
+{
+    float x = a[0]-b[0], y = a[1]-b[1], z = a[2]-b[2];
+    return x*x + y*y + z*z;
+}
+
+int NavStance(int mask)
+{
+    return mask & NAV_STAND ? NAV_STAND : mask & NAV_CROUCH ? NAV_CROUCH : mask & NAV_PRONE;
+}
+
+static int Same(SpId a, SpId b)
+{
+    return a.slot == b.slot && a.generation == b.generation;
+}
+
+int NavAllowed(const Nav *g, unsigned i, NavAgent a)
+{
+    if (i >= g->count || i == (unsigned)a.avoid)
+        return 0;
+    NavNode *n = g->nodes+i;
+    return !n->disabled && (n->teams & a.team) && (n->stance & a.stances) &&
+           SpResolve(g->world->host, n->id) &&
+           (Same(n->owner, a.who) || !SpResolve(g->world->host, n->owner));
+}
+
+void NavRelease(Nav *g, SpId who)
+{
+    for (unsigned i = 0; i < g->count; i++)
+        if (Same(g->nodes[i].owner, who))
+            g->nodes[i].owner = (SpId){0};
+}
+
+int NavClaim(Nav *g, unsigned i, NavAgent a)
+{
+    if (!NavAllowed(g, i, a) || !g->nodes[i].cover || !SpResolve(g->world->host, a.who))
+        return 0;
+    NavRelease(g, a.who);
+    g->nodes[i].owner = a.who;
+    return 1;
+}
+
+int NavForget(Nav *g, const char *name)
+{
+    for (unsigned i = 0; i < g->dangerCount; i++)
+        if (!strcmp(g->dangers[i].name, name)) {
+            g->dangers[i] = g->dangers[--g->dangerCount];
+            return 1;
+        }
+    return 0;
+}
+
+int NavBadPlace(Nav *g, const char *name, const float *pos, float radius, float height,
+                int teams, unsigned ticks)
+{
+    unsigned now = g->world->host->state.tick;
+    if (!name || !*name || strlen(name) >= sizeof(g->dangers[0].name) || !ticks ||
+        ticks > UINT32_MAX-now || !(radius > 0 && radius <= 1e6f && height > 0 && height <= 1e6f) ||
+        !(teams & NAV_BOTH) || !isfinite(pos[0]) || !isfinite(pos[1]) || !isfinite(pos[2]))
+        return 0;
+    NavForget(g, name);
+    for (unsigned i = g->dangerCount; i; i--)
+        if (g->dangers[i-1].expires <= now)
+            g->dangers[i-1] = g->dangers[--g->dangerCount];
+    if (g->dangerCount == sizeof(g->dangers)/sizeof(*g->dangers))
+        return 0;
+    NavDanger *d = &g->dangers[g->dangerCount++];
+    *d = (NavDanger){0};
+    strcpy(d->name, name);
+    memcpy(d->pos, pos, sizeof(d->pos));
+    d->radius = radius;
+    d->height = height;
+    d->teams = teams;
+    d->expires = now+ticks;
+    return 1;
+}
+
+int NavArc(Nav *g, const char *name, const float *pos, float radius, float height, int teams,
+           unsigned ticks, const float *forward, float left, float right)
+{
+    if (!isfinite(forward[0]) || !isfinite(forward[1]) || (!forward[0] && !forward[1]) ||
+        !(left >= 0 && right >= 0 && left+right > 0 && left+right <= 180) ||
+        !NavBadPlace(g, name, pos, radius, height, teams, ticks))
+        return 0;
+    NavDanger *d = g->dangers+g->dangerCount-1;
+    float yaw = atan2f(forward[1], forward[0]);
+    float l = yaw+left*(float)(M_PI/180), r = yaw-right*(float)(M_PI/180);
+    d->planes[0][0] = sinf(l);
+    d->planes[0][1] = -cosf(l);
+    d->planes[1][0] = -sinf(r);
+    d->planes[1][1] = cosf(r);
+    return 1;
+}
+
+/* Intersect the height slab first, then the remaining segment with the
+   disk. A soldier already inside can retreat in an outward direction. */
+static int Crosses(const NavDanger *d, const float *a, const float *b)
+{
+    float x = a[0]-d->pos[0], y = a[1]-d->pos[1], z = a[2]-d->pos[2];
+    float dx = b[0]-a[0], dy = b[1]-a[1], dz = b[2]-a[2];
+    float lo = 0, hi = 1, r2 = d->radius*d->radius;
+    if (dz) {
+        float p = -z/dz, q = (d->height-z)/dz;
+        lo = fmaxf(lo, fminf(p, q));
+        hi = fminf(hi, fmaxf(p, q));
+        if (hi < lo)
+            return 0;
+    } else if (z < 0 || z > d->height)
+        return 0;
+    for (unsigned i = 0; i < 2; i++) {
+        const float *normal = d->planes[i];
+        float offset = x*normal[0]+y*normal[1], slope = dx*normal[0]+dy*normal[1];
+        if (slope > 0) lo = fmaxf(lo, -offset/slope);
+        else if (slope < 0) hi = fminf(hi, -offset/slope);
+        else if (offset < 0) return 0;
+        if (hi < lo) return 0;
+    }
+    float dot = x*dx+y*dy, len = dx*dx+dy*dy;
+    if (lo == 0 && x*x+y*y <= r2 && dot >= 0 && (len || hi < 1))
+        return 0;
+    float t = len ? fminf(hi, fmaxf(lo, -dot/len)) : lo;
+    x += t*dx;
+    y += t*dy;
+    return x*x+y*y <= r2;
+}
+
+int NavSafeSegment(const Nav *g, const float *from, const float *to, int team)
+{
+    for (unsigned k = 0; k < g->dangerCount; ++k) {
+        const NavDanger *d = g->dangers+k;
+        if ((team & d->teams) && d->expires > g->world->host->state.tick &&
+            Crosses(d, from, to))
+            return 0;
+    }
+    return 1;
+}
+
+static int Pass(const Nav *g, unsigned from, const NavLink *e, NavAgent a)
+{
+    return !e->blocked && !e->collision && NavAllowed(g, e->to, a) &&
+           NavSafeSegment(g, g->nodes[from].pos, g->nodes[e->to].pos, a.team);
+}
+
+int NavOpen(const Nav *g, unsigned from, unsigned to, NavAgent a)
+{
+    if (from >= g->count)
+        return 0;
+    NavNode *n = g->nodes+from;
+    for (unsigned j = 0; j < n->count; ++j) {
+        NavLink *e = g->links+n->first+j;
+        if (e->to == to)
+            return Pass(g, from, e, a);
+    }
+    return 0;
+}
+
+int NavNearest(const Nav *g, const float *p, NavAgent a)
+{
+    int best = -1;
+    float cost = FLT_MAX;
+    for (unsigned i = 0; i < g->count; i++) {
+        float d = NavDistance2(p, g->nodes[i].pos);
+        if (d < cost && NavAllowed(g, i, a)) {
+            cost = d;
+            best = (int)i;
+        }
+    }
+    return best;
+}
+
+/* One indexed heap per map, reused across soldiers. No heuristic assumes
+   the serialized costs match the entity origins. Equal costs settle in
+   node order, independent of the order of the links in each row. */
+typedef struct NavSearch {
+    double cost;
+    int at, first, heap;
+} Search;
+
+static int Before(Search *s, int i, int j)
+{
+    return s[i].cost < s[j].cost || (s[i].cost == s[j].cost && i < j);
+}
+
+static void Place(Search *s, int at, int node)
+{
+    s[at].heap = node;
+    s[node].at = at;
+}
+
+int NavNext(Nav *g, unsigned start, unsigned goal, NavAgent a, double *cost)
+{
+    if (start >= g->count || !NavAllowed(g, goal, a))
+        return -1;
+    if (!g->search)
+        g->search = SpAlloc(g->world->host, g->count*sizeof(Search));
+    Search *s = g->search;
+    if (!s)
+        return -1;
+    for (unsigned i = 0; i < g->count; ++i)
+        s[i] = (Search){.cost = DBL_MAX, .at = -1};
+    int count = 1;
+    Place(s, 0, start);
+    s[start].first = start;
+    s[start].cost = 0;
+    while (count) {
+        int u = s[0].heap, last = s[--count].heap;
+        if (u == (int)goal) {
+            if (cost)
+                *cost = s[u].cost;
+            return s[u].first;
+        }
+        int k = 0;
+        while (2*k+1 < count) {
+            int child = 2*k+1;
+            if (child+1 < count && Before(s, s[child+1].heap, s[child].heap))
+                child++;
+            if (!Before(s, s[child].heap, last))
+                break;
+            Place(s, k, s[child].heap);
+            k = child;
+        }
+        if (count)
+            Place(s, k, last);
+        NavNode *n = g->nodes+u;
+        for (unsigned j = 0; j < n->count; ++j) {
+            NavLink *e = g->links+n->first+j;
+            int v = e->to;
+            double alt = s[u].cost+e->cost;
+            if (alt >= s[v].cost || !Pass(g, u, e, a))
+                continue;
+            s[v].cost = alt;
+            s[v].first = u == (int)start ? v : s[u].first;
+            int at = s[v].at < 0 ? count++ : s[v].at;
+            while (at && Before(s, v, s[(at-1)/2].heap)) {
+                Place(s, at, s[(at-1)/2].heap);
+                at = (at-1)/2;
+            }
+            Place(s, at, v);
+        }
+    }
+    return -1;
+}
+
+/* Rerun after changing brush poses or solidity. Keep script blocks
+   independent so clearing a door cannot override a collision result. */
+void NavCheckLinks(Nav *g)
+{
+    for (unsigned i = 0; i < g->count; i++) {
+        NavNode *from = g->nodes+i;
+        for (unsigned j = 0; j < from->count; j++) {
+            NavLink *e = g->links+from->first+j;
+            NavNode *to = g->nodes+e->to;
+            e->collision = g->trace(g->context, from->pos, to->pos, NavStance(to->stance));
+        }
+    }
+}

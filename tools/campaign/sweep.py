@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter
 import json
+import math
 from pathlib import Path
 import re
 import struct
@@ -30,7 +31,7 @@ def catalogue(archives):
         with zipfile.ZipFile(path) as archive:
             for info in archive.infolist():
                 key = info.filename.lower().replace('\\', '/')
-                if MAP.fullmatch(key) or SCRIPT.fullmatch(key) or key == 'radiant/keys.txt' or key.startswith(('xmodel/', 'xmodelparts/', 'weapons/sp/')):
+                if MAP.fullmatch(key) or SCRIPT.fullmatch(key) or key == 'radiant/keys.txt' or key.startswith(('xmodel/', 'xmodelparts/', 'weapons/sp/', 'xanim/')):
                     members[key] = path, info
     return members
 
@@ -65,15 +66,60 @@ def script_input(sources):
     return b''.join(parts) + b'end\n'
 
 
+def bind_pose(data, roots, index):
+    """Compose the tag's parent chain, starting at an identity root."""
+    result = [(1., 0., 0.), (0., 1., 0.), (0., 0., 1.), (0., 0., 0.)]
+    while index >= roots:
+        parent, tx, ty, tz, a, b, c = struct.unpack_from('<B3f3h', data, 6 + 19*(index-roots))
+        if parent >= index:
+            raise ValueError('invalid model hierarchy')
+        w = round(math.sqrt(max(0, 32767**2-a*a-b*b-c*c)))
+        x, y, z, w = (v / math.hypot(a, b, c, w) for v in (a, b, c, w))
+        rows = ((1-2*(y*y+z*z), 2*(x*y-z*w), 2*(x*z+y*w)),
+                (2*(x*y+z*w), 1-2*(x*x+z*z), 2*(y*z-x*w)),
+                (2*(x*z-y*w), 2*(y*z+x*w), 1-2*(x*x+y*y)))
+        result = [tuple(sum(r*s for r, s in zip(row, point)) + (t if i == 3 else 0)
+                        for row, t in zip(rows, (tx, ty, tz))) for i, point in enumerate(result)]
+        index = parent
+    return ' '.join(f'{v:.9g}' for point in result for v in point).encode()
+
+
+def root_start(member, frames):
+    """Read both endpoints of a version 14 root-motion track."""
+    def endpoints(fmt):
+        count, = struct.unpack('<H', member.read(2))
+        if not count:
+            return [(0.,) * len(fmt)] * 2
+        if 1 < count < frames:
+            member.read(count * (1 if frames <= 256 else 2))
+        size = struct.calcsize('<'+fmt)
+        values = member.read(count*size)
+        return (struct.unpack_from('<'+fmt, values, i) for i in (0, (count-1)*size))
+    rotations = tuple(endpoints('h'))
+    points = endpoints('fff')
+    result = []
+    for (z,), point in zip(rotations, points):
+        result.extend((*point, math.degrees(2*math.asin(max(-1., z/32767)))))
+    return result
+
+
 def model_tags(members):
     """Match the first model LOD to its named attachment points, without extraction."""
-    parts, models = {}, {}
+    parts, models, clips = {}, {}, []
     for path in sorted({path for path, _ in members.values()}):
         with zipfile.ZipFile(path) as archive:
             for name, (owner, info) in members.items():
                 if path != owner or info.is_dir():
                     continue
-                if name.startswith('xmodel/'):
+                if re.fullmatch(r'xanim/[a-z0-9_-]{1,120}', name) and info.file_size >= 9:
+                    with archive.open(info) as member:
+                        version, count, _, flags, rate = struct.unpack('<HHHBh', member.read(9))
+                        delta = root_start(member, count+(flags & 1)) if version == 14 and (flags & 2) else (0,0,0,0)
+                    if version == 14 and count and rate > 0:
+                        frames = count - 1 + (flags & 1)
+                        start = ' '.join(f'{v:.9g}' for v in delta)
+                        clips.append(f'clip {name[6:]} {frames} {rate} {flags & 1} {start}\n'.encode())
+                elif name.startswith('xmodel/'):
                     with archive.open(info) as member:
                         header = member.read(128)
                     if header[:2] == b'\x14\0' and b'\0' in header[31:]:
@@ -85,9 +131,9 @@ def model_tags(members):
                         continue
                     names = buf[6 + 19*children:].split(b'\0', children + roots)
                     if len(names) == children + roots + 1:
-                        parts[name[12:].encode()] = [tag.lower() for tag in names[:-1]
-                                                      if re.fullmatch(rb'tag_[a-zA-Z0-9_]+', tag)]
-    return b''.join(b'tag ' + name.encode() + b' ' + tag + b'\n'
+                        parts[name[12:].encode()] = [tag.lower() + b' ' + bind_pose(buf, roots, i)
+                                                      for i, tag in enumerate(names[:-1]) if re.fullmatch(rb'tag_[a-zA-Z0-9_]+', tag)]
+    return b''.join(clips) + b''.join(b'tag ' + name.encode() + b' ' + tag + b'\n'
                     for name, lod in models.items() for tag in parts.get(lod, []))
 
 
@@ -106,7 +152,13 @@ def weapon_input(members):
         counts = [int(fields.get(k) or 0) for k in (b'clipSize', b'maxAmmo', b'startAmmo')]
         if any(n < 0 or n > 65535 for n in counts):
             raise ValueError('invalid weapon limits')
-        rows.append('weapon {} {} {} {} {}\n'.format(key.split('/')[-1], kind, *counts).encode())
+        name = key.split('/')[-1]
+        rows.append(f'weapon {name} {kind} {counts[0]} {counts[1]} {counts[2]}\n'.encode())
+        model = fields.get(b'worldModel', b'')
+        if re.fullmatch(rb'xmodel/[a-zA-Z0-9_-]{1,96}', model):
+            rows.append(b'gun ' + name.encode() + b' ' + model + b'\n')
+        fight, maximum = (float(fields.get(k) or 0) for k in (b'fightDist', b'maxDist'))
+        rows.append(f'range {name} {fight} {maximum}\n'.encode())
     return b''.join(rows)
 
 
@@ -181,8 +233,12 @@ def mp_bindings():
     return result
 
 
-def run_script(exe, name, payload):
-    result = subprocess.run([exe, 'maps/' + name], input=payload, capture_output=True, timeout=30)
+def run_script(exe, name, payload, bsp=None):
+    command = [exe, 'maps/' + name]
+    if bsp is not None:
+        command = [exe, str(len(bsp)), '0', '0', '0', '0', 'script:maps/' + name]
+        payload = bsp + payload
+    result = subprocess.run(command, input=payload, capture_output=True, timeout=30)
     lines = result.stdout.decode('ascii', 'replace').splitlines()
     needs = sorted({line[6:] for line in lines if line.startswith('needs ')})
     stops = [line for line in lines if line.startswith(('failed ', 'stopped ', 'waiting', 'returned'))]
@@ -194,7 +250,8 @@ def run_script(exe, name, payload):
                 shaders=sum(s.startswith('shader ') for s in lines), opening=metric('opening ', ''), spawn=spawn[0], starts=int(spawn[1]), target_links=int(spawn[2]),
                 triggers=int(spawn[3]), first_wait=metric('wait '), tick=int(metric('tick ', 0)),
                 resources=int(metric('resources ', 0)), compiled='compiled' in lines, files=sum(s.startswith('loaded ') for s in lines),
-                requests=needs, missing=[s[8:] for s in lines if s.startswith('missing ')],
+                requests=needs, blocked=[s[8:] for s in lines if s.startswith('blocked ')],
+                missing=[s[8:] for s in lines if s.startswith('missing ')],
                 result=stops[-1] if stops else f'process exit {result.returncode}', exit=result.returncode)
 
 
@@ -225,7 +282,7 @@ def inspect(build, name, member, payload, route):
     row = {'name': name, 'presentation': name.startswith(('movie_', 'slideshow_'))}
     try:
         data = read_member(member, 192*MIB)
-        row['script'] = run_script(build/'campaign_script', name, entity_input(data) + payload)
+        row['script'] = run_script(build/'campaign_map', name, entity_input(data) + payload, data)
     except (ValueError, zipfile.BadZipFile, OSError) as exc:
         row['script'] = {'exit': 2, 'result': str(exc)}
         row['map'] = {'exit': 2, 'error': str(exc)}

@@ -4,6 +4,7 @@
 #define BG_AnimScriptAnimation SpBG_AnimScriptAnimation
 #define BG_UpdateConditionValue SpBG_UpdateConditionValue
 #define BG_PlayAnim SpBG_PlayAnim
+#ifndef CAMPAIGN_WINDOW
 #define PM_AdjustAimSpreadScale SpPM_AdjustAimSpreadScale
 #define PM_UpdateAimDownSightFlag SpPM_UpdateAimDownSightFlag
 #define PM_UpdateAimDownSightLerp SpPM_UpdateAimDownSightLerp
@@ -12,3 +13,4 @@
 #define PM_ExitAimDownSight SpPM_ExitAimDownSight
 #define PM_WeaponAmmoAvailable SpPM_WeaponAmmoAvailable
 #define PM_InteruptWeaponWithProneMove SpPM_InteruptWeaponWithProneMove
+#endif
