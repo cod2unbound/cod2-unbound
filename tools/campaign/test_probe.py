@@ -243,6 +243,7 @@ class ScriptTests(unittest.TestCase):
         payload = sweep.script_input({'maps/demo.gsc': b"""
             main() {
                 p = level.player;
+                if (p ismeleeing() || p isfiring() || p isthrowinggrenade()) busy();
                 p giveweapon("Rifle");
                 p giveweapon("sidearm");
                 p giveweapon("throwable");

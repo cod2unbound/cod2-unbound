@@ -1138,6 +1138,9 @@ static void Touching(scr_entref_t ref)
     }
 }
 
+/* The host can consume a request. Queueing it alone is never proof a
+   durable save was written. */
+static void Saved(void) { Scr_AddBool(0); }
 static void Checkpoint(void)
 {
     mission.live.checkpoint = Copy(Scr_GetString(0));
@@ -1258,7 +1261,7 @@ BuiltinFunction MissionFunction(const char *name)
         {"playloopedfx", LoopEffect},
         {"weaponfightdist", WeaponFight},
         {"weaponmaxdist", WeaponMax},
-        {"savegame", Checkpoint},
+        {"savegame", Checkpoint}, {"issavesuccessful", Saved},
         {"getstartorigin", StartOrigin},
         {"getstartangles", StartAngles},
         {"isplayer", IsPlayer},
@@ -1344,6 +1347,8 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "attachpath")) return (BuiltinMethod)AttachPath;
     if (!strcmp(name, "setpotentialthreat")) return (BuiltinMethod)PotentialThreat;
     if (!strcmp(name, "setcandamage")) return (BuiltinMethod)Damageable;
+    BuiltinMethod weapon = MissionWeaponMethod(name);
+    if (weapon) return weapon;
     BuiltinMethod actor = ActorVMMethod(name);
     if (actor) return actor;
     if (!strcmp(name, "setmode")) return (BuiltinMethod)TurretMode;
@@ -1372,8 +1377,7 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "moveto")) return (BuiltinMethod)MoveTo;
     if (!strcmp(name, "rotateto")) return (BuiltinMethod)RotateTo;
     if (!strcmp(name, "setviewmodel")) return (BuiltinMethod)ViewModel;
-    BuiltinMethod fn = MissionWeaponMethod(name);
-    return fn ? fn : MissionDisplayMethod(name);
+    return MissionDisplayMethod(name);
 }
 
 /* Observe the VM's own stack registrations. An endon watcher has another

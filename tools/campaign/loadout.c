@@ -111,6 +111,17 @@ static void Enable(scr_entref_t r) { PlayerInventory(r)->disabled = 0; }
 static void Attack(scr_entref_t r) { Scr_AddBool(PlayerInventory(r)->buttons & 1); }
 static void Use(scr_entref_t r) { Scr_AddBool(PlayerInventory(r)->use); }
 static void Aim(scr_entref_t r) { Scr_AddBool(PlayerInventory(r)->aiming); }
+static void IsFiring(scr_entref_t r) { Scr_AddBool(PlayerInventory(r)->weaponState == 3); }
+static void IsMeleeing(scr_entref_t r)
+{
+    int state = PlayerInventory(r)->weaponState;
+    Scr_AddBool(state == 10 || state == 11);
+}
+static void IsThrowing(scr_entref_t r)
+{
+    int state = PlayerInventory(r)->weaponState;
+    Scr_AddBool(state >= 12 && state <= 16);
+}
 static void Reload(scr_entref_t r) { Scr_AddBool(PlayerInventory(r)->reloading); }
 
 BuiltinMethod MissionWeaponMethod(const char *name)
@@ -126,6 +137,7 @@ BuiltinMethod MissionWeaponMethod(const char *name)
         {"getweaponslotammo", GetSlotAmmo}, {"freezecontrols", Freeze},
         {"disableweapons", Disable}, {"enableweapons", Enable},
         {"attackbuttonpressed", Attack}, {"usebuttonpressed", Use},
+        {"isfiring", IsFiring}, {"ismeleeing", IsMeleeing}, {"isthrowinggrenade", IsThrowing},
         {"isads", Aim}, {"isreloading", Reload}, {0}
     };
     for (int i = 0; table[i].name; ++i)
