@@ -240,7 +240,9 @@ def mp_bindings():
     return result
 
 
-def run_script(exe, name, payload, bsp=None):
+def run_script(exe, name, payload, bsp=None, ticks=None):
+    if ticks is not None:
+        payload = f'sweep {ticks}\n'.encode() + payload
     command = [exe, 'maps/' + name]
     if bsp is not None:
         command = [exe, str(len(bsp)), '0', '0', '0', '0', 'script:maps/' + name]
@@ -285,11 +287,11 @@ def run_map(exe, data, start, route):
     return dict(json.loads(result.stdout), exit=0)
 
 
-def inspect(build, name, member, payload, route):
+def inspect(build, name, member, payload, route, ticks=None):
     row = {'name': name, 'presentation': name.startswith(('movie_', 'slideshow_'))}
     try:
         data = read_member(member, 192*MIB)
-        row['script'] = run_script(build/'campaign_map', name, entity_input(data) + payload, data)
+        row['script'] = run_script(build/'campaign_map', name, entity_input(data) + payload, data, ticks)
     except (ValueError, zipfile.BadZipFile, OSError) as exc:
         row['script'] = {'exit': 2, 'result': str(exc)}
         row['map'] = {'exit': 2, 'error': str(exc)}
@@ -321,6 +323,11 @@ def passed(row):
             min(scene['pixels']) > 0 and scene['frames'][0] != scene['frames'][1])
 
 
+def live_through(script, ticks):
+    return (not script['exit'] and script['compiled'] and script['tick'] == ticks and
+            script['result'] in ('waiting', 'returned') and not script['blocked'])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build', type=Path, required=True)
@@ -328,11 +335,17 @@ def main():
     parser.add_argument('--map', help='One map basename. Default: every single-player BSP')
     control = parser.add_mutually_exclusive_group()
     control.add_argument('--check', action='store_true', help='Require stand, walk, draw and VM entry')
+    parser.add_argument('--ticks', type=int, help='Observe exactly this many ticks, including idle waits')
+    parser.add_argument('--require-live', action='store_true', help='Reject any stopped thread through --ticks')
     parser.add_argument('--require-wait', action='store_true', help='Fail if any script has no observed suspension')
     parser.add_argument('--expect', type=int, help='Fail if the installed map count differs')
     control.add_argument('--route', help='Sequence of wasd (walk) and jl (turn)')
     control.add_argument('--walk', action='store_true', help='Interactive terminal view of one map')
     args = parser.parse_args()
+    if args.ticks is not None and not 1 <= args.ticks <= 72000:
+        parser.error('use 1 to 72000 ticks')
+    if args.require_live and args.ticks is None:
+        parser.error('--require-live needs --ticks')
     if args.walk and not args.map:
         parser.error('--walk needs --map')
     if args.route is not None and not re.fullmatch('[wasdjl]{0,1024}', args.route):
@@ -348,7 +361,7 @@ def main():
     if bad:
         print(f'Found {len(maps)} campaign maps, expected {args.expect}', file=sys.stderr)
     for name in sorted(maps) if not args.map else [args.map]:
-        row = inspect(args.build.resolve(), name, maps[name], payload, route)
+        row = inspect(args.build.resolve(), name, maps[name], payload, route, args.ticks)
         script = row['script']
         requests = set(script.pop('requests', []))
         script['mp_name_matches'] = sorted(requests & mp)
@@ -357,6 +370,10 @@ def main():
             if not row['map']['starts_checked'] == row['entities']['starts'] == script.get('starts'):
                 print(f'{name}: player start count mismatch', file=sys.stderr)
                 bad = True
+        if args.require_live and not live_through(script, args.ticks):
+            print(f"{name}: live check failed at tick {script.get('tick')}, "
+                  f"{len(script.get('blocked', []))} stopped children", file=sys.stderr)
+            bad = True
         if args.require_wait and not script.get('first_wait'):
             print(f'{name}: no VM wait observed', file=sys.stderr)
             bad = True

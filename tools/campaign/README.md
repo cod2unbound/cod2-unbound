@@ -99,7 +99,7 @@ The status line on stderr names the first unavailable call reached by the VM.
   actually suspended, including child threads. A notify wait names the
   event. A timed wait gives the current and due ticks. An endon handler
   alone does not count. `tick` is the frame reached at the last stop.
-  The worker advances timed threads for up to 100 ticks, then reports
+  By default the worker advances timed threads for up to 100 ticks, then reports
   `waiting` or `returned`. The two workers have independent map state.
   `target_links` counts resolved target fields. `triggers` counts supported
   trigger classes. The timer drives mover completion events even when all
@@ -107,6 +107,11 @@ The status line on stderr names the first unavailable call reached by the VM.
   spawn point. The separate `campaign_script` executable runs synthetic
   scripts without a BSP and has no inline brush geometry.
   Add `--require-wait` to fail on a map without an observed suspension.
+  Use `--ticks 600 --require-live` to advance the world for 30 seconds,
+  including idle frames after a script returns or waits for contact.
+  This fails on an early exit, a main script stop or any blocked child.
+  A completed film script can return while the host continues ticking.
+  This checks the observation window only, not objective completion.
 * `script.mp_name_matches` and `script.unmatched` partition compile-time
   requests by name and kind against the four stock multiplayer dispatch
   tables' source files. A match needs a behavior check. An unmatched entry

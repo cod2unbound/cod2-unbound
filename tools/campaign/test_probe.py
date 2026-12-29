@@ -109,6 +109,22 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(row['result'], 'returned')
         self.assertIsNone(row['first_wait'])
 
+    def test_long_sweep_checks_late_children_and_idle_ticks(self):
+        def run(body):
+            payload = sweep.script_input({'maps/demo.gsc': body})
+            return sweep.run_script(BUILD/'campaign_script', 'demo', payload, ticks=600)
+        idle = run(b'main() { level waittill("outside"); }')
+        self.assertEqual(idle['tick'], 600)
+        self.assertTrue(sweep.live_through(idle, 600))
+        self.assertFalse(sweep.live_through(idle, 601))
+        late = run(b'main() { wait 30; absent(); }')
+        self.assertEqual(late['result'], 'stopped function absent')
+        self.assertFalse(sweep.live_through(late, 600))
+        child = run(b'main() { thread later(); wait 31; } later() { wait 6; thread fork(); } fork() { missing(); }')
+        self.assertEqual(child['blocked'], ['120 function missing'])
+        self.assertEqual(child['tick'], 600)
+        self.assertFalse(sweep.live_through(child, 600))
+
     def test_notify_payload_and_endon(self):
         row = self.probe(b'''
         main() {

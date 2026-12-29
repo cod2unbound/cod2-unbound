@@ -223,6 +223,8 @@ void MissionLocation(const char *pos)
     }
 }
 
+static unsigned sweepTicks;
+
 static void ReadSources(void)
 {
     char line[512];
@@ -231,6 +233,13 @@ static void ReadSources(void)
         unsigned length;
         if (!strcmp(line, "end\n"))
             return;
+        if (!strncmp(line, "sweep ", 6)) {
+            char end;
+            if (sweepTicks || sscanf(line+6, "%u%c", &sweepTicks, &end) != 2 ||
+                end != '\n' || !sweepTicks || sweepTicks > 72000)
+                Failure("sweep-ticks", 0);
+            continue;
+        }
         if (VehicleDefinition(line)) continue;
         char kind[16], key[128], model[128];
         int group, clip, maximum, initial;
@@ -434,7 +443,10 @@ int SpMissionSweepMap(const char *script, SpContact contact)
         return 2;
     live->contact = contact;
     SpHost *host = live->world->host;
-    while (!live->stop && MissionPending() && host->state.tick < 100)
+    /* An explicit observation window includes ticks with only notify
+       listeners. Contacts, sound completions and idle actors still run. */
+    unsigned limit = sweepTicks ? sweepTicks : 100;
+    while (!live->stop && host->state.tick < limit && (sweepTicks || MissionPending()))
         if (!SpAdvance(host, SP_TICK_MS, SweepTick, NULL, NULL))
             return 2;
     MissionStats();
