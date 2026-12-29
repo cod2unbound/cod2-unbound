@@ -338,6 +338,8 @@ class ScriptTests(unittest.TestCase):
             main() {
                 e = getent("lift", "targetname");
                 thread check_world_damage();
+                earthquake(.5, .5, (0,0,0), 200);
+                earthquake(.1, .5, (0,0,0), 200);
                 musicplay("test_score");
                 level.player playsoundasmaster("test_voice", "spoken", true);
                 level.player allowleanleft(false);

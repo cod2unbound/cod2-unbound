@@ -37,6 +37,11 @@ typedef struct {
     unsigned serial, fadeMs;
 } SpReverb;
 typedef struct {
+    unsigned tick;
+    float origin[3], scale, ms, radius;
+} SpQuake;
+typedef struct {
+    SpQuake quakes[4];
     SpReverb reverb[2];
     char music[128];
     unsigned musicSerial, musicFadeMs;

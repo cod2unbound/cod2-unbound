@@ -24,6 +24,8 @@ void MissionGun(const char *, const char *);
 void MissionPresentation(SpPresentation *, SpHost *);
 void MissionHudField(int, int, int);
 void MissionFades(void);
+void CallsShakeStart(SpPresentation *, SpHost *);
+void CallsEarthquake(void);
 BuiltinFunction MissionDisplayFunction(const char *);
 BuiltinMethod MissionDisplayMethod(const char *);
 void MissionWeapon(const char *, int, int, int, int);

@@ -65,6 +65,8 @@ previous generation. This rolls back the private profile together with
 its checkpoint. The tool verifies that generation in a fresh worker
 before writing anything and keeps the backup intact.
 
+Version 15 includes the four active camera shakes. Their phase follows the
+simulation clock and stays independent of the number of frames drawn.
 Version 14 includes scripted collision changes for actors.
 Version 13 reserves two bits in the saved player control mask for the
 stand restriction and pending camera cut. Local inputs can include lean.

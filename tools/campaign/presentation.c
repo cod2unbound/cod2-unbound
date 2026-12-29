@@ -18,7 +18,12 @@ extern scr_entref_t Scr_GetEntityRef(unsigned);
     SP_FIELD(SpPresentation, reverb[n].room, "string64"), \
     SP_FIELD(SpPresentation, reverb[n].dry, "f32"), SP_FIELD(SpPresentation, reverb[n].wet, "f32"), \
     SP_FIELD(SpPresentation, reverb[n].serial, "u32"), SP_FIELD(SpPresentation, reverb[n].fadeMs, "u32")
+#define QUAKE_FIELDS(n) \
+    SP_FIELD(SpPresentation, quakes[n].tick, "u32"), SP_FIELD(SpPresentation, quakes[n].origin, "vec3"), \
+    SP_FIELD(SpPresentation, quakes[n].scale, "f32"), SP_FIELD(SpPresentation, quakes[n].ms, "f32"), \
+    SP_FIELD(SpPresentation, quakes[n].radius, "f32")
 const SpField spPresentationFields[] = {
+    QUAKE_FIELDS(0), QUAKE_FIELDS(1), QUAKE_FIELDS(2), QUAKE_FIELDS(3),
     SP_FIELD(SpPresentation, blends, "blend[]"),
     SP_FIELD(SpPresentation, music, "string128"), SP_FIELD(SpPresentation, musicSerial, "u32"),
     SP_FIELD(SpPresentation, musicFadeMs, "u32"),
@@ -84,6 +89,7 @@ void MissionPresentation(SpPresentation *data, SpHost *h)
 {
     ui = data;
     host = h;
+    CallsShakeStart(ui,host);
     ui->current = -1;
     ui->skill = 1;
     Scr_SetClassMap(1);
@@ -390,7 +396,7 @@ BuiltinFunction MissionDisplayFunction(const char *name)
 {
     static const struct { const char *name; void (*fn)(void); } table[] = {
         {"newhudelem",NewHud}, {"newclienthudelem",NewHud},
-        {"setblur",Blur}, {"objective_add",AddObjective}, {"objective_current",Current}, {"objective_state",State},
+        {"earthquake",CallsEarthquake}, {"setblur",Blur}, {"objective_add",AddObjective}, {"objective_current",Current}, {"objective_state",State},
         {"objective_string",String}, {"objective_icon",Icon}, {"objective_delete",RemoveObjective},
         {"objective_position",MoveObjective}, {"objective_onentity",MoveObjective},
         {"iprintln",Hint}, {"iprintlnbold",Hint}, {"cinematic",Cinematic}, {"changelevel",ChangeLevel}, {0}

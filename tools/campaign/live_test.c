@@ -56,6 +56,14 @@ int main(void)
     SpSetAliasLookup(HasAlias);
     mission = SpMissionStart("maps/demo");
     assert(mission && !mission->stop);
+    float near[3] = {0}, half[3] = {0}, edge[3] = {0}, late[3] = {0};
+    SpShake(&mission->display,1,(float[]){0,0,0},near);
+    SpShake(&mission->display,1,(float[]){100,0,0},half);
+    SpShake(&mission->display,1,(float[]){200,0,0},edge);
+    SpShake(&mission->display,10,(float[]){0,0,0},late);
+    assert(near[0] > 3 && near[0] < 3.2f);
+    for (int i = 0; i < 3; ++i)
+        assert(half[i]*2 == near[i] && !edge[i] && !late[i]);
     assert(mission->display.sounds[0].master && !strcmp(mission->display.sounds[0].notify,"spoken"));
     const SpBlend *rain = mission->display.blends;
     assert(rain->source.slot == 2 && rain->amount == .75f && !rain[1].source.generation);

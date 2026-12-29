@@ -80,7 +80,10 @@ static void DrawScene(const SpFrame *frame, void *ctx)
     camera.zNear = 4;
     camera.blurRadius = view->mission->display.blur;
     memcpy(camera.vieworg, s->eye, sizeof(camera.vieworg));
-    AnglesToAxis(s->viewAngles, camera.viewaxis);
+    float viewAngles[3];
+    memcpy(viewAngles,s->viewAngles,sizeof(viewAngles));
+    SpShake(&view->mission->display,s->tick,s->eye,viewAngles);
+    AnglesToAxis(viewAngles, camera.viewaxis);
     SpVehicleCamera(view->mission->world,&camera);
     cls.frametime = SP_TICK_MS;
     cls.realtime = camera.time;
