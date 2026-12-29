@@ -316,3 +316,7 @@ done:
         fprintf(stderr, "%s\n", SpMessage(r));
     return r == SP_OK ? 0 : 2;
 }
+
+#ifdef SP_BROWSER
+#include "browser/session.inc"
+#endif
