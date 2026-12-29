@@ -35,6 +35,7 @@ void CallsSightStart(SpWorld *, unsigned *, const SpEffect *, const Asset *);
 int CallsSightData(const char *);
 void CallsSight(void);
 void CallsSightPassed(void);
+SpId MissionTraceIgnore(void);
 void CallsBulletPassed(void);
 void CallsEarthquake(void);
 void CallsTracersStart(SpPresentation *, SpHost *);

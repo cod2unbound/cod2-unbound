@@ -37,7 +37,8 @@ static SpRayHit Cast(SpWorld *world, const float *from, const float *to, SpId ig
 }
 static SpRayHit Masked(SpWorld *w, const float *a, const float *b, SpId ignore, int mask)
 {
-    assert(a[2] == 80 && b[2] == 0 && ignore.generation && ignore.slot == 0);
+    assert(a[2] == 80 && b[2] == 0 && ignore.slot == 0);
+    assert((a[0] == 10) == !ignore.generation);
     assert(mask == 0x00801803 || mask == 0x00802831);
     return (SpRayHit){.fraction=mask == 0x00801803 ? .75f : 1};
 }

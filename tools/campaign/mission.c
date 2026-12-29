@@ -1412,6 +1412,16 @@ static void PhysicsTrace(void)
 }
 
 static void MagicBullet(void) { CallsMagicBullet(&mission.live,lineTrace); }
+SpId MissionTraceIgnore(void)
+{
+    if (Scr_GetNumParam() <= 3 || !Scr_GetType(3)) return (SpId){0};
+    /* A spawn marker can be a script struct. It has a position but
+       no collision body to exclude, including at the player slot. */
+    if (Scr_GetType(3) == 1 && Scr_GetPointerType(3) == 0x13) return (SpId){0};
+    scr_entref_t ref = Scr_GetEntityRef(3);
+    return Entity(ref.classnum,ref.entnum)->pose.id;
+}
+
 static void BulletTrace(void)
 {
     if (!lineTrace) Stop("function bullettrace-no-map");
@@ -1419,11 +1429,7 @@ static void BulletTrace(void)
     Scr_GetVector(0,from);
     Scr_GetVector(1,to);
     int characters = Scr_GetInt(2);
-    SpId ignore = {0};
-    if (Scr_GetNumParam() > 3 && Scr_GetType(3)) {
-        scr_entref_t ref = Scr_GetEntityRef(3);
-        ignore = Entity(ref.classnum,ref.entnum)->pose.id;
-    }
+    SpId ignore = MissionTraceIgnore();
     SpRayHit hit = lineTrace(&levelWorld,from,to,ignore);
     if (characters) SpTraceSoldiers(&hit,from,to,ignore);
     for (int j = 0; j < 3; ++j)

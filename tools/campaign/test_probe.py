@@ -746,6 +746,12 @@ class ScriptTests(unittest.TestCase):
                 if (physicstrace((10,0,80),(30,8,0)) != (15,2,60)) wrong_ground();
                 if (sighttracepassed((0,0,80),(0,0,0),false,level.player)) bad_sight();
                 if (!bullettracepassed((0,0,80),(0,0,0),false,level.player)) bad_bullet();
+                marker = spawnstruct();
+                marker.origin = (10,0,0);
+                if (!bullettracepassed((10,0,80),marker.origin,false,marker)) blocked_marker();
+                if (sighttracepassed((10,0,80),marker.origin,false,marker)) clear_marker();
+                trace = bullettrace((10,0,80),marker.origin,false,marker);
+                if (trace["entity"] != e) ignored_brush();
                 hit = bullettrace((0,0,80),(0,0,0),false,level.player);
                 if (hit["position"] != (0,0,60) || hit["normal"] != (0,0,1) || hit["entity"] != e) wrong_trace();
                 e rotatevelocity((0,100,0), .05);

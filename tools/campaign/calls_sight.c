@@ -3,9 +3,7 @@
 #include "probe.h"
 #include "mission.h"
 #include "actor_vm.h"
-extern int Scr_GetInt(unsigned), Scr_GetType(unsigned);
-extern unsigned Scr_GetNumParam(void);
-extern scr_entref_t Scr_GetEntityRef(unsigned);
+extern int Scr_GetInt(unsigned);
 extern void Scr_AddBool(int);
 #include <strings.h>
 
@@ -105,12 +103,7 @@ static void Passed(int sight)
     Scr_GetVector(0,a);
     Scr_GetVector(1,b);
     int characters = Scr_GetInt(2);
-    SpId ignore = {0};
-    if (Scr_GetNumParam() > 3 && Scr_GetType(3)) {
-        scr_entref_t ref = Scr_GetEntityRef(3);
-        if (ref.classnum || ref.entnum >= scene->host->count) Failure("trace-ignore",ref.entnum);
-        ignore = scene->host->entities[ref.entnum].pose.id;
-    }
+    SpId ignore = MissionTraceIgnore();
     int mask = (sight ? 0x00801803 : 0x00802831) | (characters ? 0x02000000 : 0);
     SpRayHit hit = masked(scene,a,b,ignore,mask);
     if (characters) SpTraceSoldiers(&hit,a,b,ignore);
