@@ -67,6 +67,7 @@ function configLines(server: HostedServer, passwords: boolean, content: HostedCo
 
   add("sv_hostname", safeValue(server.name, 64), "The name players see in the server list")
   add("sv_maxclients", String(Math.min(Math.max(server.players, 2), 64)), "How many players can be on the server at once")
+  add("sv_voice", server.engine === "original" && server.voiceChat ? "1" : "0", "Voice chat for Original 1.3 players")
   add("g_password", join !== "" && !passwords ? "CHANGE_ME" : join, "Password to join, empty for an open server")
   add("rcon_password", passwords ? safePassword(server.adminPassword) : "CHANGE_ME",
     "Admin password, for controlling the server from inside the game. Empty turns that off")
