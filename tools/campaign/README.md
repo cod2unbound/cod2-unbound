@@ -259,3 +259,53 @@ the route through the two ruined houses. Approach the marked launcher
 from the courtyard. Press E at the prompt and move back before the
 timer runs out. The script selects the next mission. Local awards for
 a completed stage are listed in `awards.txt` in its run directory.
+
+### Reactive input check
+
+With the same native test build, shader setup and private output directory,
+run a live stage for up to 2,500 ticks.
+
+```sh
+python3 -B tools/campaign/play.py --check --map cityhall --drive 2500 \
+  --client output/campaign-window/campaign_client --data "$GAME" --output output/campaign-run
+```
+
+This is a test of the window program. It uses its own SDL queue, keeps
+the mixer silent and stops at death, a transition or the given absolute
+tick (1 to 72,000). Reaching the limit is a successful observation only.
+Look for `objective-state ... done` or `Campaign transition` in the log
+before claiming progress. The test never continues after a death.
+For Moscow, `--training FILE` can play an existing input prefix. The
+driver takes over one tick after the last row. A verified `--resume`
+is a separate leg and must be reported as such.
+
+By default the driver follows the compass bearing through the path graph.
+It can use a door or plant a charge when the use hint appears. It backs
+away after planting. The health overlay and cover warning make it back
+up, duck and stay low. A sighting needs a rendered enemy uniform inside
+the current view, a clear line through the map and static models, enough
+visibility through fog and smoke, and an unobstructed ray to the animated
+body. This approximates a player's view. It samples several heights and
+can miss a moving pose or a soldier partly behind cover. It cannot
+identify unrecognized uniforms. The driver uses neither an enemy's
+remaining health nor the directions of unseen attacks.
+
+For a known route, give `--route FILE` a private text file. Use up to
+256 lines, with `#` for comments. These are control instructions only.
+
+* `via SLOT KEYS` walks directly to a node in the installed graph.
+* `go X Y Z RADIUS KEYS` approaches a point on foot. Use the player's
+  feet, as printed in the Drive lines. Radius is horizontal, from 1 to 256.
+* `look TICKS YAW PITCH KEYS` faces a direction and holds controls for
+  the given number of input ticks. A negative pitch looks up.
+
+Use `.` for no extra keys, `c` for crouch, `z` for prone and `x` to jump.
+Other controls use the training letters. Firing belongs to the driver.
+Combat can interrupt a leg. Compass navigation resumes after the last leg.
+The steering distances, aim samples, fire cadence, fog threshold, recovery
+and withdrawal delays are test choices. They do not set game rules.
+
+Use `--sparse` to draw only requested frames while exploring routes.
+Movement, scripts, weapon traces and sound scheduling still run every
+tick. Skipped particle bursts and animation draws make these captures
+unsuitable for visual comparisons. Leave it off for visual checks.

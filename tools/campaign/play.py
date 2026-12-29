@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run a local campaign stage with its scripts in the native client."""
 import argparse
+import math
 import re
 import os
 from pathlib import Path
@@ -59,6 +60,44 @@ def training_input(lines):
     return ''.join(rows), frames
 
 
+def drive_route(lines):
+    """Bounded player waypoints and timed views. No script or console input."""
+    result = []
+    for n, line in enumerate(lines, 1):
+        words = line.partition('#')[0].split()
+        if not words:
+            continue
+        slot = ticks = 0
+        radius = 14
+        x = y = z = 0
+        try:
+            if words[0] == 'via':
+                _, number, keys = words
+                slot = int(number)
+                if not 1 <= slot <= 65535:
+                    raise ValueError
+            elif words[0] == 'go':
+                _, a, b, c, r, keys = words
+                x, y, z, radius = map(float, (a, b, c, r))
+                if not 1 <= radius <= 256:
+                    raise ValueError
+            elif words[0] == 'look':
+                _, length, yaw, pitch, keys = words
+                ticks, x, y = int(length), float(yaw), float(pitch)
+                if not (1 <= ticks <= 72000 and abs(x) <= 360 and abs(y) <= 85):
+                    raise ValueError
+            else:
+                raise ValueError
+            if (not all(math.isfinite(v) and abs(v) <= 1e6 for v in (x, y, z))
+                    or not 1 <= len(keys) <= 8 or set(keys) - set('.wasdxczegqrh12bvj')
+                    or len(result) >= 256):
+                raise ValueError
+        except ValueError as exc:
+            raise ValueError(f'invalid drive instruction on line {n}') from exc
+        result.append(f'{slot} {ticks} {x} {y} {z} {radius} {keys};')
+    return ''.join(result)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--skill', type=int, choices=range(4), help='Starting difficulty, 0 to 3')
@@ -68,6 +107,9 @@ def main():
     parser.add_argument('--check', action='store_true', help='Walk a fixed route silently and save two pictures')
     parser.add_argument('--skip', action='store_true', help='Exercise skipping a briefing in check mode')
     parser.add_argument('--output', type=Path, required=True, help='Private output directory')
+    parser.add_argument('--drive', type=int, metavar='TICKS', help='React to live combat until this tick')
+    parser.add_argument('--sparse', action='store_true', help='Draw only capture frames during a drive')
+    parser.add_argument('--route', type=Path, help='Optional waypoints for --drive')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--record', action='store_true', help='Save the Moscow check as a sequence of game frames')
     mode.add_argument('--loadout', action='store_true', help='Use a separate grenade test script on the Moscow map')
@@ -75,6 +117,11 @@ def main():
     parser.add_argument('--resume', metavar='RUN', help='Resume a verified checkpoint from a prior run directory under --output')
     mode.add_argument('--vehicle', action='store_true', help='Drive the tank in a separate silent test mission')
     args = parser.parse_args()
+    if (args.route or args.sparse) and args.drive is None:
+        parser.error('--route and --sparse require --drive')
+    if args.drive is not None and (not args.check or not 1 <= args.drive <= 72000 or args.vehicle
+                                   or args.loadout or args.record or args.map.startswith(('movie_', 'slideshow_'))):
+        parser.error('--drive requires --check, a gameplay stage and 1 to 72000 ticks')
     if (args.record or args.loadout or args.training) and not (args.check and args.map == 'moscow'):
         parser.error('recording, loadout and training require --check on moscow')
     if not os.environ.get('COD2_MAC_SHADER_CACHE') or os.environ.get('COD2_MAC_APPROXIMATE_SHADERS'):
@@ -86,6 +133,9 @@ def main():
     game = args.data.resolve()
     extra_frames = 0
     try:
+        if args.route:
+            with args.route.open(encoding='ascii') as lines:
+                route = drive_route(lines)
         if args.training:
             with args.training.open(encoding='ascii') as lines:
                 training, extra_frames = training_input(lines)
@@ -120,6 +170,14 @@ def main():
             parser.error('expected a prior campaign run directory under --output')
         env['COD2_CAMPAIGN_RESUME'] = str(prior)
     vehicle_window.configure(env, args)
+    for key in ('COD2_CAMPAIGN_DRIVE', 'COD2_CAMPAIGN_ROUTE', 'COD2_CAMPAIGN_SPARSE'):
+        env.pop(key, None)
+    if args.drive:
+        env['COD2_CAMPAIGN_DRIVE'] = str(args.drive)
+        if args.sparse:
+            env['COD2_CAMPAIGN_SPARSE'] = '1'
+        if args.route:
+            env['COD2_CAMPAIGN_ROUTE'] = route
     if args.training:
         env['COD2_CAMPAIGN_TRAINING'] = training
     if args.record:
@@ -154,7 +212,7 @@ def main():
                 payload = stock[4] + payload
         home = Path(tempfile.mkdtemp(prefix='campaign-', dir=args.output.resolve()))
         env.update(HOME=str(home), CFFIXED_USER_HOME=str(home), COD2_CAMPAIGN_HOME=str(home))
-    if args.check and not rc and not args.map.startswith(('movie_', 'slideshow_')):
+    if args.check and not rc and not args.drive and not args.map.startswith(('movie_', 'slideshow_')):
         shots = sorted((home/'main/screenshots').glob('shot*.jpg'))
         count = 289 if args.record else (0 if args.resume and args.training else 2) + extra_frames
         if (count < 2 or len(shots) != count or any(p.stat().st_size < 1024 for p in shots)

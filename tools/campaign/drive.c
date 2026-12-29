@@ -1,0 +1,75 @@
+/* Policy for the check window. Deliberately independent of the VM,
+   the actor list, combat results and the player's numerical health. */
+#ifdef CAMPAIGN_WINDOW
+#include "probe.h"
+#endif
+#include "drive.h"
+#include <math.h>
+#include <string.h>
+
+float SpDriveRange(const float *fog, float cull)
+{
+    float range = cull > 0 ? fminf(cull,8192) : 8192;
+    /* In exponential fog the end field is a placeholder. Use the same
+       minimum transmission as the campaign smoke visibility check. */
+    if (fog[2] > 0 && fog[2] < 1) return fminf(range,-logf(.2f)/fog[2]);
+    return fog[1] > fog[0] ? fminf(range,fog[1]) : range;
+}
+
+int SpInFrame(const float *eye, const float *axis, const float *point, float x, float y)
+{
+    float local[3] = {0};
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+            local[i] += axis[3*i+j]*(point[j]-eye[j]);
+    return local[0] > 4 && fabsf(local[1]) < local[0]*tanf(x*(M_PI/360)) &&
+           fabsf(local[2]) < local[0]*tanf(y*(M_PI/360));
+}
+
+void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)
+{
+    unsigned now = o->tick;
+    if (o->reply) {
+        *out = (SpControls){o->pitch,o->yaw,{o->reply,0}};
+        return;
+    }
+    if (!o->use) t->planted = 0;
+    if (o->warning) t->cover = now+14;
+    if (now < t->retreat) {
+        *out = (SpControls){0,o->yaw,"s"};
+        return;
+    }
+    if (o->use && !t->planted && (!t->used || now-t->lastUse >= 12)) {
+        t->used = 1;
+        t->lastUse = now;
+        *out = (SpControls){o->pitch,o->yaw,"e"};
+        if (o->plant) {
+            t->planted = 1;
+            t->retreat = now+28;
+        }
+        return;
+    }
+    int low = now < t->cover;
+    int reload = o->armed && o->reserve && !o->reloading &&
+                 (!o->clip || (!o->seen && o->clip < 4 && now-t->lastSeen > 12));
+    if (low) {
+        /* Back away while ducking, then stay low until the warning clears. */
+        if (!t->walk) t->walk = now+9;
+        *out = (SpControls){0,o->yaw,"z"};
+        if (now < t->walk) strcpy(out->keys,"sc");
+    } else t->walk = 0;
+    if (o->seen && o->armed && o->clip && !o->reloading) {
+        t->lastSeen = now;
+        out->pitch = o->aimPitch;
+        out->yaw = o->aimYaw;
+        if (!low) {
+            int crouch = strchr(out->keys,'c') != NULL, prone = strchr(out->keys,'z') != NULL;
+            strcpy(out->keys,prone ? "z" : crouch ? "c" : "");
+        }
+        /* Release regularly so a semi-automatic weapon can fire again. */
+        strcat(out->keys,t->fire++ % 3 == 2 ? "h" : "hf");
+    } else {
+        t->fire = 0;
+        if (reload && !strchr(out->keys,'r')) strcat(out->keys,"r");
+    }
+}

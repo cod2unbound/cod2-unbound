@@ -55,6 +55,7 @@ typedef struct {
 } SpMission;
 
 #define SP_API __attribute__((visibility("default")))
+SP_API float SpVisibility(const float *, const float *);
 SP_API unsigned SpEffectCount(void);
 SP_API const char *SpNextEffect(unsigned *,float *,float *);
 SP_API int SpTracerSegment(const SpTracer *,unsigned,float *,float *);

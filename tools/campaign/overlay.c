@@ -301,6 +301,17 @@ static void LookAt(SpWorld *w, const SpClock *s)
     Text(Local(SpRead(record,"lookatrole")),320,295,.53f,light,1);
 }
 
+const char *SpUseHint(SpWorld *w)
+{
+    for (unsigned i = 1; i < w->host->count; ++i) {
+        SpBody *b = w->bodies+i;
+        if (b->trigger != SP_USE || !b->inside || b->dead || !SpResolve(w->host,b->id)) continue;
+        const char *hint = SpRead(w->records+i,"hintstring");
+        if (hint && *hint) return hint;
+    }
+    return NULL;
+}
+
 void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentation)
 {
     SpPresentation *ui = &mission->display;
@@ -332,16 +343,8 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
     }
     if (!list) {
         LookAt(mission->world,&f->state);
-        SpWorld *w = mission->world;
-        for (unsigned i = 1; i < w->host->count; ++i) {
-            SpBody *b = w->bodies+i;
-            if (b->trigger != SP_USE || !b->inside || b->dead || !SpResolve(w->host,b->id)) continue;
-            const char *hint = SpRead(w->records+i,"hintstring");
-            if (hint && *hint) {
-                Text(Local(hint),320,325,.65f,light,1);
-                break;
-            }
-        }
+        const char *hint = SpUseHint(mission->world);
+        if (hint) Text(Local(hint),320,325,.65f,light,1);
     }
     VehicleCompass(mission->world, f);
     Objectives(ui, f, list);
