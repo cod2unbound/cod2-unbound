@@ -88,14 +88,27 @@ typedef HRESULT(WINAPI *D3DCompileFn)(LPCVOID data, SIZE_T size, LPCSTR name, co
                                       UINT flags2, ID3DBlob **code, ID3DBlob **messages);
 
 #if COD2_WINDOWS_NATIVE
+/* D3D9ON12_ARGS from the Windows SDK. The cross compiler's D3D9 headers
+ * predate this optional export. A null device lets Windows choose it. */
+typedef struct {
+    BOOL enabled;
+    IUnknown *device;
+    IUnknown *queues[2];
+    UINT queueCount;
+    UINT nodeMask;
+} WinD3D9On12Args;
+typedef IDirect3D9 *(WINAPI *Direct3DCreate9On12Fn)(UINT, WinD3D9On12Args *, UINT);
+
 static IDirect3D9 *Win_D3D9_CreateInterface(void)
 #else
 void *Win_D3D9_Direct3DCreate9(void)
 #endif
 {
+    static HMODULE module;
     static Direct3DCreate9Fn create;
     if (!create) {
-        HMODULE module = LoadLibraryA("d3d9.dll");
+        if (!module)
+            module = LoadLibraryA("d3d9.dll");
         if (module)
             create = (Direct3DCreate9Fn)(void *)GetProcAddress(module, "Direct3DCreate9");
         if (!create) {
@@ -103,6 +116,21 @@ void *Win_D3D9_Direct3DCreate9(void)
             return NULL;
         }
     }
+#if COD2_WINDOWS_NATIVE
+    /* Opt in for a driver comparison only. Keep the default and older Windows
+     * installations on the ordinary path, including the adapter probe. */
+    const char *request = getenv("COD2_D3D9ON12");
+    if (request && strcmp(request, "1") == 0) {
+        Direct3DCreate9On12Fn layered = (Direct3DCreate9On12Fn)(void *)GetProcAddress(module, "Direct3DCreate9On12");
+        WinD3D9On12Args args = { .enabled = TRUE };
+        IDirect3D9 *d3d = layered ? layered(D3D_SDK_VERSION, &args, 1) : NULL;
+        if (d3d) {
+            fputs("Direct3DCreate9On12 returned an interface\n", stderr);
+            return d3d;
+        }
+        fputs("Direct3D 9 on 12 unavailable, using Direct3D 9\n", stderr);
+    }
+#endif
     return create(D3D_SDK_VERSION);
 }
 
