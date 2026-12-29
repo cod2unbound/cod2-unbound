@@ -377,8 +377,9 @@ For a known route, give `--route FILE` a private text file. Use up to
   the given number of input ticks. A negative pitch looks up.
 * `aim TICKS X Y Z KEYS` turns from the current camera toward a fixed
   point. Use `h` to settle the sight and `hf` to shoot at a stationary
-  prop on foot. Each tick uses ordinary mouse and key input. A wall,
-  a moving soldier or weapon spread can still spoil the shot.
+  prop on foot. Each tick uses ordinary mouse and key input. The driver
+  holds fire while a soldier crosses the line to the point. The timer
+  keeps running. Movement and weapon spread can still spoil a shot.
 * `compass UNTIL` follows the compass through the path graph until the
   specified mission tick (1 to 72000). Combat counts toward this deadline.
   The next leg starts when the driver is free to move again.

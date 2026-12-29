@@ -265,8 +265,14 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
             }
             strcpy(out->keys,leg->keys);
             char *fire = strchr(out->keys,'f');
-            if (fire && leg->radius > 0 && !SpPlayerAtGun(m->world))
-                memmove(fire,fire+1,strlen(fire));
+            if (fire) {
+                /* The point is scenery. Hold fire when a soldier crosses
+                   the sight, but let the timed input keep running. */
+                SpRayHit hit = {.fraction=1};
+                int blocked = leg->radius > 0 ? !SpPlayerAtGun(m->world) :
+                    SpWeaponTrace(&hit,driver.camera.vieworg,leg->point,h->entities[0].pose.id,0);
+                if (blocked) memmove(fire,fire+1,strlen(fire));
+            }
             if (!--leg->ticks) ++driver.current;
             return;
         }
