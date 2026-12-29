@@ -1,6 +1,7 @@
 /* The script worker's local levelWorld. No engine settings, files or network. */
 #include "probe.h"
 #include "mission.h"
+#include "actor_vm.h"
 #include "world.h"
 #include <ctype.h>
 #include <strings.h>
@@ -227,6 +228,7 @@ void MissionBind(void)
     Scr_AllocGameVariable();
     Scr_SetClassMap(0);
     MissionPresentation(&mission.live.display, &host);
+    ActorVMBind();
     for (unsigned i = 0; i < fieldCount; ++i)
         Scr_AddClassField(0, fields[i], i);
 }
@@ -245,6 +247,7 @@ void Scr_GetObjectField(unsigned cls, int n, int field)
         return;
     }
     SpEntity *e = Entity(cls, n);
+    if (ActorVMField(e->pose.id, fields[field], 0)) return;
     if (field == 5 || field == 6)
         Scr_AddVector(field == 5 ? e->pose.origin : e->pose.angles);
     else {
@@ -265,6 +268,8 @@ int Scr_SetObjectField(unsigned cls, int n, int field)
         return 1;
     }
     SpEntity *e = Entity(cls, n);
+    if (ActorVMField(e->pose.id, fields[field], 1)) return 1;
+    if (!strcmp(kinds[field], "actor")) return 0;
     if (field == 5 || field == 6)
         Scr_GetVector(0, field == 5 ? e->pose.origin : e->pose.angles);
     else
@@ -585,6 +590,8 @@ static void RotateTo(scr_entref_t ref) { Motion(ref, 1); }
 
 BuiltinFunction MissionFunction(const char *name)
 {
+    BuiltinFunction actor = ActorVMFunction(name);
+    if (actor) return actor;
     static const struct { const char *name; void (*fn)(void); } table[] = {
         {"isalive", Alive}, {"getnodearray", GetNodeArray},
         {"getnode", GetNode},
@@ -626,6 +633,8 @@ BuiltinFunction MissionFunction(const char *name)
 }
 BuiltinMethod MissionMethod(const char *name)
 {
+    BuiltinMethod actor = ActorVMMethod(name);
+    if (actor) return actor;
     if (!strcmp(name, "setmode")) return (BuiltinMethod)TurretMode;
     if (!strcmp(name, "getturretowner")) return (BuiltinMethod)TurretOwner;
     if (!strcmp(name, "setnormalhealth")) return (BuiltinMethod)NormalHealth;
@@ -673,6 +682,7 @@ int MissionTick(SpHost *h)
 {
     Scr_IncTime();
     MissionFades();
+    if (!ActorVMTick()) return 0;
     for (unsigned i = 0; i < SP_SOUNDS; ++i) {
         SpSound *sound = &mission.live.display.sounds[i];
         if (!sound->source.generation || !sound->due || sound->due > h->state.tick)
@@ -730,6 +740,7 @@ SpMission *MissionPrepare(void)
     if (!SpPrepare(&levelWorld, &host, records, FindSetting("mapname", 0)->value))
         Failure("world", 0);
     mission.live.world = &levelWorld;
+    ActorVMReady(&levelWorld);
     return &mission.live;
 }
 
@@ -742,7 +753,7 @@ void MissionRun(scr_func_t entry)
 
 int MissionPending(void)
 {
-    return FindNextSibling(scrVarPub.timeArrayId) || PendingMotion();
+    return FindNextSibling(scrVarPub.timeArrayId) || PendingMotion() || ActorVMPending();
 }
 
 int MissionWaiting(void)
