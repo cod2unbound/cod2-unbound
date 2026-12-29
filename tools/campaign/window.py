@@ -1,0 +1,94 @@
+"""Campaign window controller. Only typed choices cross the process boundary."""
+import re
+
+import progress
+import sweep
+
+
+def labels(build, menus, stages):
+    choices, skills = progress.actions(build, menus, stages)
+    main = progress.menu(build, menus, 'ui/main.menu')
+    chapters = progress.menu(build, menus, 'ui/mission_select/mission_select.menu')['mission_select']
+    buttons = {key: label for key, label, _ in main['main_text']}
+    if not any(key == 'backtogame' and '"close" "main"' in action.lower()
+               for key, _, action in main['main_text']):
+        raise ValueError('Missing Back to Game action.')
+    fields = [buttons[k] for k in ('resume', 'newgame', 'campaign', 'credit', 'quit', 'backtogame', 'restart')]
+    for key in ('yes', 'no'):
+        fields.append(next(label for name, label, _ in main['restart_popmenu'] if name == key))
+    fields += [skills[i] for i in range(4)]
+    for page in range(1, 11):
+        title = next((label for _, label, action in chapters
+                      if label and f'"open" "mission_select_{page:02}"' in action.lower()), None)
+        fields.append(title)
+    if any(not label or not re.fullmatch('@[A-Za-z0-9_]{1,95}', label)
+           for label in [*fields, *choices.values()]):
+        raise ValueError('Invalid campaign menu label.')
+    return fields, choices
+
+
+class Campaign:
+    def __init__(self, build, home, stock):
+        self.build, self.home = build, home
+        self.members, menus, self.maps, self.stages, self.identity = stock
+        self.fields, self.choices = labels(build, menus, self.stages)
+        self.prompts = progress.replies(build, menus)
+        self.home.mkdir(parents=True, exist_ok=True)
+        self.scripts = None
+        self.credits = False
+
+    def profile(self, *args, **kwargs):
+        return progress.profile(self.build, self.home, self.stages, self.identity, *args, **kwargs)
+
+    def manifest(self):
+        status = self.profile()
+        _, name, skill, finished, _ = status[0].split()
+        unlocked = {line.split()[1] for line in status[1:] if line.split()[2] == '1'}
+        rows = [f'{int(name != "-" and finished == "0")} {skill} {len(self.choices)}']
+        rows += [label[1:] for label in self.fields]
+        for target, label in self.choices.items():
+            stage = next(s for s in self.stages if s.name == target)
+            rows.append(f'{stage.page} {int(target in unlocked)} {label[1:]}')
+        return ('\n'.join(rows)+'\n').encode('ascii')
+
+    def choose(self, selection):
+        self.credits = selection == 'credits'
+        if self.credits:
+            return 'credits', '1'
+        if selection == 'continue':
+            pass
+        elif selection == 'restart':
+            self.profile('restart_level')
+        elif match := re.fullmatch(r'new ([0-3])', selection):
+            self.profile('new', skill=int(match[1]))
+        elif match := re.fullmatch(r'select ([0-9]{1,2}) ([0-3])', selection):
+            index = int(match[1])
+            if index >= len(self.choices):
+                raise ValueError('Unknown mission.')
+            self.profile('select', list(self.choices)[index], int(match[2]))
+        else:
+            raise ValueError('Unknown campaign choice.')
+        _, name, skill, _, _ = self.profile('continue')[0].split()
+        return name, skill
+
+    def payload(self, name):
+        if self.scripts is None:
+            self.scripts = sweep.load_scripts(self.members, combat=True)
+        bsp = sweep.read_member(self.maps[name], 192*sweep.MIB)
+        prefix = b''
+        if not name.startswith(('movie_', 'slideshow_')):
+            prefix = self.identity
+            if not self.credits:
+                status = self.profile('continue')
+                if status[0].split()[1] != name:
+                    raise ValueError('The selected mission changed.')
+                prefix += progress.settings(self.stages, status, self.prompts)
+        return prefix + sweep.entity_input(bsp) + self.scripts
+
+    def advance(self, name, target, skill):
+        if self.credits:
+            return None
+        self.profile('complete', name, skill=int(skill), target=target)
+        if name == 'credits':
+            return None
+        return self.choose('continue')
