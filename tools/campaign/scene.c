@@ -112,7 +112,7 @@ static void DrawScene(const SpFrame *frame, void *ctx)
     re.DoneRenderingViews();
     SpOverlayDraw(view->mission, frame, view->list, 0);
     int capture = view->fixture ? (s->tick == 24 || s->tick == 80) :
-                  view->record ? (s->tick >= 80 && s->tick <= 860 && !(s->tick % 4)) :
+                  view->record ? (s->tick >= 80 && s->tick <= 1012 && !(s->tick % 4)) :
                   (s->tick == 163 || s->tick == 820);
     if (view->check && capture) {
         if (R_HasPendingScreenshot()) view->failed = 1;
@@ -187,6 +187,24 @@ static int Replay(unsigned tick, int fixture)
         {794, SDL_SCANCODE_1, 0},
         {827, -SDL_BUTTON_LEFT, 1},
         {829, -SDL_BUTTON_LEFT, 0},
+        {843, SDL_SCANCODE_TAB, 1},
+        {862, SDL_SCANCODE_TAB, 0},
+        {865, SDL_SCANCODE_W, 1},
+        {865, 0, 0, 90, 0},
+        {873, 0, 0, -300, 0},
+        {881, 0, 0, 300, 0},
+        {889, 0, 0, 150, 0},
+        {897, 0, 0, 600, 0},
+        {905, 0, 0, 450, 0},
+        {913, 0, 0, -450, 0},
+        {929, 0, 0, 150, 0},
+        {937, 0, 0, -150, 0},
+        {945, 0, 0, -600, 0},
+        {953, 0, 0, -150, 0},
+        {961, 0, 0, 150, 0},
+        {969, 0, 0, -150, 0},
+        {977, 0, 0, 150, 0},
+        {993, SDL_SCANCODE_W, 0},
     };
     const Action *route = fixture ? throws : walk;
     unsigned count = (fixture ? sizeof(throws) : sizeof(walk)) / sizeof(Action);
@@ -282,7 +300,7 @@ int SpScene(int check)
     SpPlayer player;
     View view = {.check = check, .record = check && getenv("COD2_CAMPAIGN_RECORD"),
                  .fixture = check && getenv("COD2_CAMPAIGN_LOADOUT")};
-    unsigned end = view.fixture ? 220 : 865;
+    unsigned end = view.fixture ? 220 : 1220;
     if (!sdl_gl_window)
         return 1;
     SDL_SetWindowTitle(sdl_gl_window, "Campaign");
@@ -369,7 +387,7 @@ int SpScene(int check)
     }
     if (check && (host->state.tick < end || R_HasPendingScreenshot())) ok = 0;
     if (check && !view.fixture && (view.distance < 30 || !view.steps ||
-                  fabsf(host->state.viewAngles[1] + 81) > .05f ||
+                  fabsf(host->state.viewAngles[1] + 105) > .05f ||
                   fabsf(host->state.viewAngles[0] - 2) > .05f))
         ok = 0;
     if (check && !strcmp(map,"moscow") && !SpArmsCheck(view.fixture)) ok = 0;

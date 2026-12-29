@@ -2,6 +2,7 @@
    Timing is in simulation ticks, including completion of spoken lines. */
 #include "probe.h"
 #include "overlay.h"
+#include "controls.h"
 #include <strings.h>
 
 extern refexport_t re;
@@ -38,6 +39,26 @@ static void Text(const char *text, float x, float y, float scale, const float *c
 {
     if (!font || !*text)
         return;
+    char line[1024];
+    if (strstr(text, "[{")) {
+        snprintf(line,sizeof(line),"%s",text);
+        for (char *p = line; (p = strstr(p,"[{")) != NULL; ) {
+            char *end = strstr(p+2,"}]");
+            if (!end) break;
+            *end = 0;
+            const char *key = SpBinding(p+2);
+            if (!key) key = Local("KEY_UNBOUND");
+            size_t n = strlen(key);
+            if ((size_t)(p-line)+n+strlen(end+2) >= sizeof(line)) {
+                *end = '}';
+                break;
+            }
+            memmove(p+n,end+2,strlen(end+2)+1);
+            memcpy(p,key,n);
+            p += n;
+        }
+        text = line;
+    }
     float w = re.TextWidth(text, 4096, font)*scale*sy;
     if (w > 600*sx) {
         scale *= 600*sx/w;
