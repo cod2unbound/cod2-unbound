@@ -858,6 +858,9 @@ const char *__attribute_regparm__(2) Dvar_ValueToString(const dvar_t *dvar, Dvar
 
 #if COD2_HOSTED
 #include "dvar/01.inc"
+#if !COD2_CODX
+#include "dvar/02.inc"
+#endif
 #elif COD2_WINDOWS_NATIVE
 static int Dvar_IsCDKeyField(const dvar_t *dvar)
 {
@@ -1051,7 +1054,11 @@ static inline __attribute__((always_inline)) const dvar_t *Dvar_FindVar_inl(cons
         }
     }
 
+#if COD2_HOSTED && !COD2_CODX
+    return Dvar_ClaimDeferred(dvarName);
+#else
     return 0;
+#endif
 }
 
 static inline __attribute__((always_inline)) void Dvar_GetUnpackedColor_inl(const dvar_t *dvar, vec_t *expandedColor)
@@ -1110,6 +1117,9 @@ static void __attribute_regparm__(2) Dvar_SetLatchedValue(const dvar_t *dvar, Dv
 
 void Dvar_Shutdown(void)
 {
+#if COD2_HOSTED && !COD2_CODX
+    Dvar_ClearDeferred();
+#endif
     dvar_t *dvar;
 
     for (dvar = sortedDvars; dvar; dvar = *(dvar_t **)&dvar->next) {
@@ -1203,7 +1213,11 @@ const dvar_t *Dvar_FindVar(const char *dvarName)
         }
     }
 
+#if COD2_HOSTED && !COD2_CODX
+    return Dvar_ClaimDeferred(dvarName);
+#else
     return 0;
+#endif
 }
 
 const char *Dvar_GetVariantString(const char *dvarName)
@@ -1926,6 +1940,10 @@ static const dvar_t *Dvar_RegisterVariant_impl(
         return NULL;
     }
 
+#if COD2_HOSTED && !COD2_CODX
+    if (!(flags & DVAR_FLAG_EXTERNAL))
+        Dvar_ClaimDeferred(dvarName);
+#endif
     hash = Dvar_GenerateHashValue(dvarName);
     newFlags = (unsigned short)flags;
 

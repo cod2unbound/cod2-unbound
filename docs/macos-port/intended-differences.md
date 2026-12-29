@@ -957,11 +957,14 @@ The hosted CoD2x playback test checks that no upload marker is created and Quit 
 
 ## Switching editions with a large profile
 
-Both editions use the same local player profile. Original 1.3 has room
-for 1,280 console variables in total. CoD2x has room for 4,096. A profile
-with 1,350 extra settings survived a save and reload in CoD2x in Safari
-but exceeded the limit in Original. On paired sites the startup message
-now points back to CoD2x. The page leaves the profile and both limits alone.
+Both editions use the same local player profile (issue 1276). Original
+has 1,280 slots and CoD2x has 4,096. Original keeps unregistered settings
+from the generated file apart until the game or a command needs them.
+The console counts those left aside. Saving puts their original lines
+back in the same profile. Both editions read large files a few lines at
+a time so the 64 KiB command buffer cannot drop an entire profile.
+The browser tests load 2,400 extra settings, register one late, read a
+command alias and check two consecutive saves and a switch of profile.
 
 ## Browser touch controls
 
