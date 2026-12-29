@@ -157,6 +157,9 @@ def weapon_input(members):
         model = fields.get(b'worldModel', b'')
         if re.fullmatch(rb'xmodel/[a-zA-Z0-9_-]{1,96}', model):
             rows.append(b'gun ' + name.encode() + b' ' + model + b'\n')
+        sound = fields.get(b'fireSound', b'')
+        if re.fullmatch(rb'[a-zA-Z0-9_-]{1,63}', sound):
+            rows.append(b'shot ' + name.encode() + b' ' + sound + b'\n')
         fight, maximum = (float(fields.get(k) or 0) for k in (b'fightDist', b'maxDist'))
         rows.append(f'range {name} {fight} {maximum}\n'.encode())
     return b''.join(rows)

@@ -8,7 +8,7 @@ static inline const char *SpBinding(const char *action)
 {
     static const char *names[][2] = {
         {"+moveup","SPACE"}, {"+gostand","SPACE"}, {"+prone","Z"}, {"+movedown","C"},
-        {"+attack","MOUSE1"}, {"+speed_throw","MOUSE2"}, {"+reload","R"},
+        {"+melee","B"}, {"+attack","MOUSE1"}, {"+speed_throw","MOUSE2"}, {"+reload","R"},
         {"+activate","E"}, {"+use","E"}, {"+frag","G"}, {"+smoke","Q"},
         {"weapnext","MWHEELDOWN"}, {"weapprev","MWHEELUP"}, {"+speed","MOUSE2"},
         {"+forward","W"}, {"+back","S"}, {"+moveleft","A"}, {"+moveright","D"},

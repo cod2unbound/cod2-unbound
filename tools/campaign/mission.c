@@ -51,11 +51,23 @@ const SpField spCastFields[] = {
     SP_FIELD(SpCastMember, body, "string"), SP_FIELD(SpCastMember, head, "string"),
     SP_FIELD(SpCastMember, hat, "string"), SP_FIELD(SpCastMember, weapon, "string"),
     SP_FIELD(SpCastMember, weaponTag, "string"),
-    SP_FIELD(SpCastMember, animation, "string"), SP_FIELD(SpCastMember, notify, "string"),
-    SP_FIELD(SpCastMember, nextNote, "u32"),
     SP_FIELD(SpCastMember, finish, "f32[4]"), SP_FIELD(SpCastMember, scripted, "bool"),
-    SP_FIELD(SpCastMember, began, "u32"), SP_FIELD(SpCastMember, duration, "u32"),
-    SP_FIELD(SpCastMember, rate, "f32"), SP_FIELD(SpCastMember, loop, "bool"), {0}
+    SP_FIELD(SpCastMember, lookWeight, "f32"),
+    SP_FIELD(SpCastMember, motion.animation, "string"),
+    SP_FIELD(SpCastMember, motion.notify, "string"),
+    SP_FIELD(SpCastMember, motion.began, "u32"),
+    SP_FIELD(SpCastMember, motion.duration, "u32"),
+    SP_FIELD(SpCastMember, motion.nextNote, "u32"),
+    SP_FIELD(SpCastMember, motion.rate, "f32"),
+    SP_FIELD(SpCastMember, motion.loop, "bool"),
+    SP_FIELD(SpCastMember, face.animation, "string"),
+    SP_FIELD(SpCastMember, face.notify, "string"),
+    SP_FIELD(SpCastMember, face.began, "u32"),
+    SP_FIELD(SpCastMember, face.duration, "u32"),
+    SP_FIELD(SpCastMember, face.nextNote, "u32"),
+    SP_FIELD(SpCastMember, face.rate, "f32"),
+    SP_FIELD(SpCastMember, face.loop, "bool"),
+    {0}
 };
 static SpHost host;
 static Mission mission;
@@ -380,7 +392,7 @@ static SpCastMember *Actor(scr_entref_t ref)
         *slot = Allocate(sizeof(SpCastMember));
         (*slot)->id = e->pose.id;
         (*slot)->body = Read(ref.entnum, "model");
-        (*slot)->rate = 1;
+        (*slot)->motion.rate = 1;
         Write(ref.entnum, "anim_movement", "stop");
     }
     return *slot;
@@ -405,6 +417,8 @@ static void Set(int saved)
     Setting *v = FindSetting(Scr_GetString(0), 1);
     v->value = Copy(Scr_GetString(1));
     v->saved |= saved;
+    if (!strcasecmp(v->key,"ui_moscow_rec_skill") && (unsigned)atoi(v->value) < 4)
+        mission.live.display.recommended = atoi(v->value);
 }
 static void SetCvar(void) { Set(0); }
 static void SetSaved(void) { Set(1); }
@@ -494,6 +508,8 @@ static void RandomInt(void)
     Scr_AddInt((int)(((uint64_t)RandomBits() * n) >> 32));
 }
 static void RandomFloat(void) { Scr_AddFloat((RandomBits() >> 8) * (1.f / 16777216) * Scr_GetFloat(0)); }
+static const char *gunModels[SP_WEAPONS];
+
 static void Spawn(void)
 {
     const char *cls = Scr_GetString(0);
@@ -501,6 +517,14 @@ static void Spawn(void)
     unsigned slot = e->pose.id.slot;
     records[slot] = (Record){0};
     Write(slot, "classname", Copy(cls));
+    if (!strncasecmp(cls,"weapon_",7)) {
+        const char *model = gunModels[SpWeaponIndex(&mission.live.inventory,cls+7)];
+        if (model) {
+            Write(slot,"model",model);
+            e->visible = 1;
+            SpBodyFor(&levelWorld,e->pose.id);
+        }
+    }
     Scr_GetVector(1, e->pose.origin);
     if (Scr_GetNumParam() > 2)
         Write(slot, "spawnflags", Copy(Scr_GetString(2)));
@@ -746,10 +770,24 @@ static void Motion(scr_entref_t ref, int turn, int axis)
     float t = Scr_GetFloat(1);
     float accel = Scr_GetNumParam() > 2 ? Scr_GetFloat(2) : 0;
     float decel = Scr_GetNumParam() > 3 ? Scr_GetFloat(3) : 0;
-    if (!SpMove(&levelWorld, Entity(ref.classnum, ref.entnum)->pose.id, turn, to, t, accel, decel))
+    if (axis == -2) {
+        float area = t - .5f*(accel+decel);
+        for (int i = 0; i < 3; ++i)
+            to[i] = (turn ? pose->angles[i] : pose->origin[i]) + to[i]*area;
+    }
+    if (!SpMove(&levelWorld, pose->id, turn, to, t, accel, decel))
         Failure("motion", ref.entnum);
 }
+static void MoveGravity(scr_entref_t ref)
+{
+    vec3_t velocity;
+    Scr_GetVector(0,velocity);
+    if (!SpGravity(&levelWorld,Entity(ref.classnum,ref.entnum)->pose.id,velocity,Scr_GetFloat(1),800))
+        Failure("gravity-motion",ref.entnum);
+}
 static void MoveTo(scr_entref_t ref) { Motion(ref, 0, -1); }
+static void RotateVelocity(scr_entref_t ref) { Motion(ref, 1, -2); }
+static void MoveVelocity(scr_entref_t ref) { Motion(ref, 0, -2); }
 static void RotateTo(scr_entref_t ref) { Motion(ref, 1, -1); }
 static void MoveX(scr_entref_t ref) { Motion(ref, 0, 0); }
 static void MoveY(scr_entref_t ref) { Motion(ref, 0, 1); }
@@ -831,13 +869,35 @@ static void Velocity(scr_entref_t r)
     Scr_AddVector(host.state.velocity);
 }
 
-static const char *gunModels[SP_WEAPONS];
-
 void MissionGun(const char *name, const char *model)
 {
     int index = SpWeaponIndex(&mission.live.inventory, name);
     if (!index) Failure("gun-model", 0);
     gunModels[index] = Copy(model);
+}
+
+static const char *shotAlias[SP_WEAPONS];
+void MissionShotAlias(const char *name, const char *alias)
+{
+    int index = SpWeaponIndex(&mission.live.inventory,name);
+    if (!index) Failure("shot-alias",0);
+    shotAlias[index] = Copy(alias);
+}
+
+/* During a scripted demonstration the scene supplies the firing clip
+   and assigns the impact separately with dodamage. */
+static void ScriptShot(scr_entref_t ref)
+{
+    if (Scr_GetNumParam()) Stop("method shoot-target");
+    SpCastMember *a = Actor(ref);
+    if (a->weapon) {
+        for (int i = 1; i <= mission.live.inventory.count; ++i)
+            if (gunModels[i] && shotAlias[i] && !strcasecmp(gunModels[i],a->weapon)) {
+                MissionSound(ref,shotAlias[i],NULL);
+                return;
+            }
+    }
+    Stop("method shoot-weapon");
 }
 
 static void WeaponModel(void)
@@ -943,6 +1003,46 @@ static void Orient(scr_entref_t ref)
     Flag(ref,"orientmode",Copy(mode));
 }
 
+static SpLineTrace lineTrace;
+void SpSetLineTrace(SpLineTrace fn) { lineTrace = fn; }
+
+static void ArrayKey(const char *text)
+{
+    extern unsigned SL_GetString_(const char *, unsigned, int);
+    extern void Scr_AddArrayStringIndexed(unsigned), SL_RemoveRefToString(unsigned);
+    unsigned key = SL_GetString_(text,0,0xf);
+    Scr_AddArrayStringIndexed(key);
+    SL_RemoveRefToString(key);
+}
+
+static void BulletTrace(void)
+{
+    if (!lineTrace) Stop("function bullettrace-no-map");
+    vec3_t from,to,position;
+    Scr_GetVector(0,from);
+    Scr_GetVector(1,to);
+    if (Scr_GetInt(2)) Stop("function bullettrace-characters");
+    SpId ignore = {0};
+    if (Scr_GetNumParam() > 3 && Scr_GetType(3)) {
+        scr_entref_t ref = Scr_GetEntityRef(3);
+        ignore = Entity(ref.classnum,ref.entnum)->pose.id;
+    }
+    SpRayHit hit = lineTrace(&levelWorld,from,to,ignore);
+    for (int j = 0; j < 3; ++j)
+        position[j] = from[j]+(to[j]-from[j])*hit.fraction;
+    Scr_MakeArray();
+    Scr_AddFloat(hit.fraction);
+    ArrayKey("fraction");
+    Scr_AddVector(position);
+    ArrayKey("position");
+    Scr_AddVector(hit.normal);
+    ArrayKey("normal");
+    if (SpResolve(&host,hit.surface)) {
+        Scr_AddEntityNum(hit.surface.slot,0);
+        ArrayKey("entity");
+    }
+}
+
 static void Binding(void)
 {
     extern unsigned SL_GetString_(const char *, unsigned, int);
@@ -973,20 +1073,40 @@ static void Duration(void)
     const SpClip *clip = MissionClip(0);
     Scr_AddFloat((float)clip->frames / clip->rate);
 }
+static void PlayTrack(scr_entref_t ref, SpTrack *track, const SpClip *clip, const char *notify, float rate)
+{
+    if (!isfinite(rate) || rate < 0 || rate > 64) Failure("animation-rate",ref.entnum);
+    track->animation = clip->name;
+    track->notify = notify && *notify ? Copy(notify) : NULL;
+    track->rate = rate;
+    track->loop = clip->loop;
+    track->began = host.state.tick;
+    track->nextNote = 0;
+    track->duration = rate > 0 ? (unsigned)fmin(2147483647.,fmax(1.,ceil(20.*clip->frames/(clip->rate*rate)))) : 0;
+    printf("animation %u %u %s %u %d\n",host.state.tick,ref.entnum,track->animation,track->duration,track->loop);
+}
 static void PlayClip(scr_entref_t ref, const SpClip *clip, const char *notify, float rate)
 {
     SpCastMember *a = Actor(ref);
-    if (!isfinite(rate) || rate < 0 || rate > 64) Failure("animation-rate",ref.entnum);
-    a->animation = clip->name;
     a->scripted = 0;
-    a->notify = notify && *notify ? Copy(notify) : NULL;
-    a->rate = rate;
-    a->loop = clip->loop;
-    a->began = host.state.tick;
-    a->nextNote = 0;
-    a->duration = rate > 0 ? (unsigned)fmin(2147483647.,fmax(1.,ceil(20.*clip->frames/(clip->rate*rate)))) : 0;
-    printf("animation %u %u %s %u %d\n",host.state.tick,ref.entnum,a->animation,a->duration,a->loop);
+    PlayTrack(ref,&a->motion,clip,notify,rate);
 }
+
+static void HasNote(void)
+{
+    const char *clip = Scr_GetType(0) == 2 ? Scr_GetString(0) : MissionClip(0)->name;
+    const char *wanted = Scr_GetString(1);
+    if (!mission.live.note) Stop("function animhasnotetrack-no-library");
+    for (unsigned i = 0; ; ++i) {
+        float fraction;
+        const char *note = mission.live.note(clip,i,&fraction);
+        if (!note || !strcasecmp(note,wanted)) {
+            Scr_AddBool(note != NULL);
+            return;
+        }
+    }
+}
+
 static void AnimScripted(scr_entref_t ref)
 {
     SpEntity *e = Entity(ref.classnum,ref.entnum);
@@ -1000,13 +1120,29 @@ static void AnimScripted(scr_entref_t ref)
 }
 static void SetAnim(scr_entref_t ref)
 {
+    const SpClip *node = MissionNode(0);
+    if (!strcmp(node->name,"scripted_look_straight")) {
+        Actor(ref)->lookWeight = Scr_GetFloat(1);
+        return;
+    }
     PlayClip(ref,MissionClip(0),NULL,Scr_GetNumParam() > 3 ? Scr_GetFloat(3) : 1);
+}
+static void ClearAnim(scr_entref_t ref)
+{
+    SpCastMember *a = Actor(ref);
+    const char *name = MissionNode(0)->name;
+    if (!strcmp(name,"scripted_look_straight")) a->lookWeight = 0;
+    if (a->face.animation && !strcmp(name,a->face.animation)) a->face = (SpTrack){0};
+    if (a->motion.animation && !strcmp(name,a->motion.animation)) {
+        a->motion = (SpTrack){0};
+        a->scripted = 0;
+    }
 }
 static void StopAnim(scr_entref_t ref)
 {
     SpCastMember *a = Actor(ref);
-    a->animation = a->notify = NULL;
-    a->duration = 0;
+    a->motion.animation = a->motion.notify = NULL;
+    a->motion.duration = 0;
 }
 static void UseTree(scr_entref_t ref)
 {
@@ -1017,7 +1153,12 @@ static void UseTree(scr_entref_t ref)
 
 static void Flagged(scr_entref_t ref)
 {
-    PlayClip(ref,MissionClip(1),Scr_GetString(0),Scr_GetNumParam() > 4 ? Scr_GetFloat(4) : 1);
+    const char *notify = Scr_GetString(0);
+    float rate = Scr_GetNumParam() > 4 ? Scr_GetFloat(4) : 1;
+    const SpClip *clip = MissionClip(1);
+    if (!strncmp(notify,"face_done_",10))
+        PlayTrack(ref,&Actor(ref)->face,clip,notify,rate);
+    else PlayClip(ref,clip,notify,rate);
 }
 
 static void SpawnVehicle(void)
@@ -1127,7 +1268,10 @@ static void Touching(scr_entref_t ref)
     SpBody *body = SpBodyFor(&levelWorld,b->pose.id);
     const float *p = a->pose.origin, *o = b->pose.origin;
     if (body->brush) {
-        if (mission.live.contact) Scr_AddBool(mission.live.contact(body,&b->pose,p));
+        const char *cls = Read(a->pose.id.slot,"classname");
+        if (mission.live.projectileContact && cls && !strcmp(cls,"grenade"))
+            Scr_AddBool(mission.live.projectileContact(body,&b->pose,p));
+        else if (mission.live.contact) Scr_AddBool(mission.live.contact(body,&b->pose,p));
         else Scr_AddBool(!a->pose.id.slot && body->inside);
     } else {
         float radius = body->radius > 0 ? body->radius : 30;
@@ -1292,6 +1436,7 @@ BuiltinFunction MissionFunction(const char *name)
         {"playfx", PlayEffect}, {"playfxontag", EffectOnTag},
         {"getent", GetEnt}, {"getentarray", GetEntArray}, {"isdefined", Defined},
         {"setsavedcvar", SetSaved}, {"setcvar", SetCvar}, {"getcvar", GetCvar},
+        {"animhasnotetrack", HasNote}, {"bullettrace", BulletTrace},
         {"getcvarint", GetCvarInt}, {"getcvarfloat", GetCvarFloat}, {"gettime", GetTime},
         {"tolower", Lower}, {"setexpfog", ExpFog}, {"setcullfog", CullFog},
         {"precachemodel", Model}, {"precacheitem", Item}, {"precacheshellshock", Shock},
@@ -1324,10 +1469,11 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "gettagangles")) return (BuiltinMethod)TagAngles;
     if (!strcmp(name, "animscripted")) return (BuiltinMethod)AnimScripted;
     if (!strcmp(name, "setanim")) return (BuiltinMethod)SetAnim;
-    if (!strcmp(name, "clearanim")) return (BuiltinMethod)StopAnim;
+    if (!strcmp(name, "clearanim")) return (BuiltinMethod)ClearAnim;
     if (!strcmp(name, "stopanimscripted")) return (BuiltinMethod)StopAnim;
     if (!strcmp(name, "useanimtree")) return (BuiltinMethod)UseTree;
     if (!strcmp(name, "setflaggedanim")) return (BuiltinMethod)Flagged;
+    if (!strcmp(name, "setflaggedanimknobrestart")) return (BuiltinMethod)Flagged;
     if (!strcmp(name, "setflaggedanimknob")) return (BuiltinMethod)Flagged;
     if (!strcmp(name, "setanimknob")) return (BuiltinMethod)SetAnim;
     if (!strcmp(name, "setdefaultdroppitch")) return (BuiltinMethod)DropPitch;
@@ -1347,6 +1493,7 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "setpotentialthreat")) return (BuiltinMethod)PotentialThreat;
     if (!strcmp(name, "enableaimassist")) return (BuiltinMethod)EnableAssist;
     if (!strcmp(name, "disableaimassist")) return (BuiltinMethod)DisableAssist;
+    if (!strcmp(name, "shoot")) return (BuiltinMethod)ScriptShot;
     if (!strcmp(name, "setcandamage")) return (BuiltinMethod)Damageable;
     BuiltinMethod weapon = MissionWeaponMethod(name);
     if (weapon) return weapon;
@@ -1376,6 +1523,9 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "rotateyaw")) return (BuiltinMethod)Yaw;
     if (!strcmp(name, "rotateroll")) return (BuiltinMethod)Roll;
     if (!strcmp(name, "moveto")) return (BuiltinMethod)MoveTo;
+    if (!strcmp(name, "rotatevelocity")) return (BuiltinMethod)RotateVelocity;
+    if (!strcmp(name, "movegravity")) return (BuiltinMethod)MoveGravity;
+    if (!strcmp(name, "movevelocity")) return (BuiltinMethod)MoveVelocity;
     if (!strcmp(name, "rotateto")) return (BuiltinMethod)RotateTo;
     if (!strcmp(name, "setviewmodel")) return (BuiltinMethod)ViewModel;
     return MissionDisplayMethod(name);
@@ -1393,6 +1543,10 @@ void MissionWait(unsigned thread, unsigned when)
 void MissionNotifyWait(unsigned thread, unsigned name)
 {
     Scr_SetThreadNotifyName(thread, name);
+    if (name && getenv("COD2_CAMPAIGN_WAITS") && GetVarType(Scr_GetSelf(thread)) >= 19) {
+        if (scrVmPub.function_frame) MissionLocation(scrVmPub.function_frame->fs.pos);
+        fprintf(stderr,"waiting %u %u %s\n",host.state.tick,thread,SL_ConvertToString(name));
+    }
     if (name && !observed && GetVarType(Scr_GetSelf(thread)) >= 19) {
         printf("wait notify %u %s\n", host.state.tick, SL_ConvertToString(name));
         observed = 1;
@@ -1403,7 +1557,7 @@ extern unsigned SL_GetString_(const char *, unsigned, int);
 int MissionAnimating(SpId id)
 {
     SpCastMember *a = mission.live.actors[id.slot];
-    return a && a->id.generation == id.generation && a->scripted && a->duration;
+    return a && a->id.generation == id.generation && a->scripted && a->motion.duration;
 }
 
 static void Land(SpPose *pose, const float *offset)
@@ -1416,47 +1570,102 @@ static void Land(SpPose *pose, const float *offset)
     pose->angles[1] += offset[3];
 }
 
+/* Expose the actual flying prop to getentarray and istouching. The
+   renderer owns its model, and the script VM owns its entity lifetime. */
+static void SyncProjectiles(void)
+{
+    if (!mission.live.projectiles) return;
+    for (unsigned i = 0; i < SP_PROJECTILES; ++i) {
+        SpProjectile *g = mission.live.projectiles+i;
+        SpEntity *e = SpResolve(&host,g->id);
+        if (!g->index) {
+            if (e) Delete((scr_entref_t){.entnum = g->id.slot});
+            g->id = (SpId){0};
+            continue;
+        }
+        if (!e && g->id.generation) {
+            *g = (SpProjectile){0};
+            continue;
+        }
+        if (!e) {
+            e = Create();
+            g->id = e->pose.id;
+            records[g->id.slot] = (Record){0};
+            Write(g->id.slot,"classname","grenade");
+            Write(g->id.slot,"model",gunModels[g->index] ? gunModels[g->index] : "");
+            SpBodyFor(&levelWorld,g->id);
+        }
+        memcpy(e->pose.origin,g->origin,sizeof(g->origin));
+    }
+}
+
+static void AdvanceTrack(SpHost *h, unsigned i, SpCastMember *a, SpTrack *track)
+{
+    unsigned age = h->state.tick - track->began;
+    if (track->notify && mission.live.note) {
+        for (;;) {
+            float fraction;
+            const char *event = mission.live.note(track->animation,track->nextNote,&fraction);
+            if (!event || !strcmp(event,"end") || fraction*track->duration > age) break;
+            ++track->nextNote;
+            unsigned name = SL_GetString_(track->notify,0,0xf);
+            Scr_AddString(event);
+            Scr_NotifyNum(i,0,name,1);
+            SL_RemoveRefToString(name);
+            printf("notetrack %u %u %s %s\n",h->state.tick,i,track->animation,event);
+        }
+    }
+    if (age < track->duration) return;
+    if (track == &a->motion && a->scripted && !track->loop) {
+        Land(&h->entities[i].pose,a->finish);
+        a->scripted = 0;
+    }
+    if (track->notify) {
+        unsigned name = SL_GetString_(track->notify,0,0xf);
+        if (getenv("COD2_CAMPAIGN_TRACE")) fprintf(stderr,"End %u %u %s %s\n",h->state.tick,i,track->animation,track->notify);
+        Scr_AddString("end");
+        Scr_NotifyNum(i,0,name,1);
+        SL_RemoveRefToString(name);
+    }
+    if (track->loop) {
+        track->began += track->duration;
+        track->nextNote = 0;
+    } else {
+        track->duration = 0;
+        track->animation = NULL;
+    }
+}
+
 int MissionTick(SpHost *h)
 {
     Scr_IncTime();
+    SyncProjectiles();
     MissionFades();
+    SpPresentation *ui = &mission.live.display;
+    if (*ui->menu && *ui->reply) {
+        const char *response = ui->reply;
+        if (!strcmp(response,"choose_skill")) {
+            static const char *names[] = {"easy","medium","hard","fu"};
+            static const char *values[] = {"0","1","2","3"};
+            if ((unsigned)ui->skill >= 4) Failure("skill",ui->skill);
+            mission.difficulty = names[ui->skill];
+            FindSetting("g_gameskill",1)->value = values[ui->skill];
+        }
+        unsigned name = SL_GetString_("menuresponse",0,0xf);
+        printf("Menu response %s %s tick %u\n",ui->menu,response,h->state.tick);
+        Scr_AddString(response);
+        Scr_AddString(ui->menu);
+        ui->menu[0] = 0;
+        ui->reply[0] = 0;
+        Scr_NotifyNum(0,0,name,2);
+        SL_RemoveRefToString(name);
+    }
     if (!ActorVMTick()) return 0;
     for (unsigned i = 1; i < h->count; ++i) {
         SpCastMember *a = mission.live.actors[i];
-        if (!a || !a->duration || !SpResolve(h,a->id)) continue;
-        unsigned age = h->state.tick - a->began;
-        if (a->notify && mission.live.note) {
-            for (;;) {
-                float fraction;
-                const char *event = mission.live.note(a->animation,a->nextNote,&fraction);
-                if (!event || !strcmp(event,"end") || fraction*a->duration > age) break;
-                ++a->nextNote;
-                unsigned name = SL_GetString_(a->notify,0,0xf);
-                Scr_AddString(event);
-                Scr_NotifyNum(i,0,name,1);
-                SL_RemoveRefToString(name);
-                printf("notetrack %u %u %s %s\n",h->state.tick,i,a->animation,event);
-            }
-        }
-        if (age < a->duration) continue;
-        if (a->scripted && !a->loop) {
-            Land(&h->entities[i].pose,a->finish);
-            a->scripted = 0;
-        }
-        if (a->notify) {
-            unsigned name = SL_GetString_(a->notify,0,0xf);
-            if (getenv("COD2_CAMPAIGN_TRACE")) fprintf(stderr,"End %u %u %s %s\n",h->state.tick,i,a->animation,a->notify);
-            Scr_AddString("end");
-            Scr_NotifyNum(i,0,name,1);
-            SL_RemoveRefToString(name);
-        }
-        if (a->loop) {
-            a->began += a->duration;
-            a->nextNote = 0;
-        } else {
-            a->duration = 0;
-            a->animation = NULL;
-        }
+        if (!a || !SpResolve(h,a->id)) continue;
+        if (a->motion.duration) AdvanceTrack(h,i,a,&a->motion);
+        if (a->face.duration) AdvanceTrack(h,i,a,&a->face);
     }
     for (unsigned i = 0; i < SP_SOUNDS; ++i) {
         SpSound *sound = &mission.live.display.sounds[i];
@@ -1473,12 +1682,31 @@ int MissionTick(SpHost *h)
         SpCommand *event = h->queue + i;
         if (!SpResolve(h, event->source))
             continue;
+        if (!strcmp(event->name,"item_taken")) {
+            /* Infinite supplies watch the pickup entity's lifetime. */
+            Delete((scr_entref_t){.entnum = event->source.slot});
+            continue;
+        }
         unsigned name = SL_GetString_(event->name, 0, 0xf);
         int trigger = !strcmp(event->name, "trigger");
         if (getenv("COD2_CAMPAIGN_TRACE")) fprintf(stderr,"Notify %u %u %s %s\n",h->state.tick,event->source.slot,event->name,Read(event->source.slot,"targetname") ?: "-");
-        if (trigger)
+        unsigned count = 0;
+        if (trigger) {
             Scr_AddEntityNum(0, 0);
-        Scr_NotifyNum(event->source.slot, 0, name, trigger);
+            count = 1;
+        } else if (event->amount > 0) {
+            if (SpResolve(h,event->attacker)) {
+                Scr_AddString(event->melee ? "MOD_MELEE" : "MOD_RIFLE_BULLET");
+                Scr_AddVector(event->point);
+                Scr_AddVector(event->direction);
+                count += 3;
+                Scr_AddEntityNum(event->attacker.slot,0);
+                ++count;
+            }
+            Scr_AddInt(event->amount);
+            ++count;
+        }
+        Scr_NotifyNum(event->source.slot, 0, name, count);
         SL_RemoveRefToString(name);
     }
     Scr_RunCurrentThreads();
@@ -1506,7 +1734,7 @@ static int PendingMotion(void)
 {
     for (unsigned i = 1; i < host.count; ++i) {
         SpCastMember *a = mission.live.actors[i];
-        if (a && a->notify && a->duration && SpResolve(&host,a->id)) return 1;
+        if (a && ((a->motion.notify && a->motion.duration) || (a->face.notify && a->face.duration)) && SpResolve(&host,a->id)) return 1;
         SpBody *b = levelWorld.bodies + i;
         if (!b->dead && (b->move.duration || b->turn.duration) && SpResolve(&host, b->id))
             return 1;

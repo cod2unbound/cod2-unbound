@@ -2,17 +2,21 @@
 #define CAMPAIGN_MISSION_H
 #include "host.h"
 void MissionInit(const char *map);
+void MissionLocation(const char *);
 void MissionRead(unsigned bytes);
 void MissionTag(const char *, const char *, const float (*)[3]);
 void MissionField(const char *, const char *);
 void MissionBind(void);
 void MissionPaths(scr_entref_t, int);
 typedef struct { char name[128]; int frames, rate, loop; float start[4], finish[4]; } SpClip;
+const SpClip *MissionNode(unsigned arg);
 const SpClip *MissionClip(unsigned arg);
 void MissionLoadRoles(void);
 int MissionAnimating(SpId);
 void MissionDressSpawn(unsigned, SpId, const char *);
 void MissionRange(const char *,float,float);
+void MissionShotAlias(const char *,const char *);
+void MissionSound(scr_entref_t,const char *,const char *);
 void MissionGun(const char *, const char *);
 #include "live.h"
 void MissionPresentation(SpPresentation *, SpHost *);

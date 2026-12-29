@@ -27,6 +27,11 @@ typedef struct {
     SpObjective objectives[SP_OBJECTIVES];
     SpSound sounds[SP_SOUNDS];
     int current, skip, transition;
+    char menu[48];
+    char reply[48];
+    int inverted, skill, recommended;
+    float blur, blurFrom, blurTo;
+    unsigned blurStart, blurTicks;
     unsigned hintUntil;
     char hint[512], movie[96], nextMap[96];
 } SpPresentation;

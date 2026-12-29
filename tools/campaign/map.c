@@ -223,6 +223,7 @@ static int RunMap(char **argv)
     if (!strcmp(argv[6], "nav:checkpoint")) return SpCheckpointWorker(map, length);
     if (!strncmp(argv[6],"script:maps/",12)) {
         if (!SpCampaignActors(map, length, NavCollision)) return 2;
+        SpSetLineTrace(SpLine);
         return SpMissionSweepMap(argv[6]+7,SpContactBrush);
     }
     SpWorld scene;

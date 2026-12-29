@@ -137,6 +137,119 @@ static void Objectives(const SpPresentation *ui, const SpFrame *f, int list)
     }
 }
 
+/* Parse through the engine's menu reader. Only recognized training
+   choices are data for the VM. Never dispatch an archive console script. */
+typedef struct {
+    const char *label, *reply;
+    int toggle, skill;
+} Choice;
+typedef struct {
+    const char *name, *title, *suggested[4], *current[4];
+    Choice choices[4];
+    int count;
+} Prompt;
+static Prompt prompts[4];
+static Prompt *PromptFor(const char *name)
+{
+    static const char *names[] = {"invert_axis1","invert_axis2","moscow_skill","moscow_difficulty"};
+    unsigned n = 0;
+    while (n < 4 && strcmp(name,names[n])) ++n;
+    if (n == 4) return NULL;
+    Prompt *p = prompts+n;
+    if (p->name) return p;
+    extern MenuList *UI_LoadMenu(const char *,int);
+    extern void String_Init(void), Menu_Setup(displayContextDef_t *);
+    static displayContextDef_t dc;
+    static int initialized;
+    if (!initialized) {
+        String_Init();
+        Menu_Setup(&dc);
+        initialized = 1;
+    }
+    char path[80];
+    snprintf(path,sizeof(path),"ui/scriptmenus/%s.menu",names[n]);
+    MenuList *list = UI_LoadMenu(path,3);
+    if (!list) return NULL;
+    for (int i = 0; i < list->menuCount; ++i) {
+        menuDef_t *menu = list->menus[i];
+        if (!menu->window.name || strcasecmp(menu->window.name,name)) continue;
+        for (int j = 0; j < menu->itemCount; ++j) {
+            itemDef_t *item = menu->items[j];
+            if (!item->text || item->text[0] != '@') continue;
+            const char *label = item->text+1, *action = item->action;
+            if (!action) {
+                if (item->dvarTest && item->enableDvar) {
+                    const char *key = strpbrk(item->enableDvar,"0123");
+                    if (key && !strcasecmp(item->dvarTest,"ui_moscow_rec_skill"))
+                        p->suggested[*key-'0'] = label;
+                    if (key && !strcasecmp(item->dvarTest,"g_gameskill"))
+                        p->current[*key-'0'] = label;
+                } else if (!p->title) p->title = label;
+                continue;
+            }
+            const char *reply = strcasestr(action,"\"scriptmenuresponse\"");
+            if (!reply) continue;
+            Choice c = {.label = label};
+            if (n < 2) {
+                c.toggle = strcasestr(action,"\"toggle ui_mousepitch\"") != NULL;
+                c.reply = c.toggle ? "try_invert" : "accept_normal";
+            } else if (n == 2) {
+                c.reply = !strcasecmp(label,"MENU_YES") ? "yes" : "no";
+            } else {
+                static const char *skills[] = {"difficultyeasy","difficultymedium","difficultyhard","difficultyfu"};
+                for (int k = 0; k < 4; ++k)
+                    if (strcasestr(action,skills[k])) c.skill = k+1;
+                if (!c.skill) return NULL;
+                c.reply = "choose_skill";
+            }
+            char expected[64];
+            snprintf(expected,sizeof(expected),"\"scriptmenuresponse\" \"%s\"",c.reply);
+            if (strncasecmp(reply,expected,strlen(expected))) return NULL;
+            int k = c.skill ? c.skill-1 : !strcasecmp(label,"MENU_NO");
+            if (p->choices[k].reply) return NULL;
+            p->choices[k] = c;
+            p->count++;
+        }
+    }
+    if (!p->title || p->count != (n == 3 ? 4 : 2)) return NULL;
+    p->name = names[n];
+    fprintf(stderr,"Loaded %s with %d replies\n",path,p->count);
+    return p;
+}
+
+int SpMenuInput(SpPresentation *ui, int key)
+{
+    Prompt *p = PromptFor(ui->menu);
+    if (!p) {
+        fprintf(stderr,"Cannot read training menu %s\n",ui->menu);
+        return 0;
+    }
+    if (key < 0 || (key < 2) != (p->count == 2)) return 1;
+    int k = key < 2 ? key : key-2;
+    if (k >= p->count) return 0;
+    Choice c = p->choices[k];
+    if (c.toggle) ui->inverted = !ui->inverted;
+    if (c.skill) ui->skill = c.skill-1;
+    snprintf(ui->reply,sizeof(ui->reply),"%s",c.reply);
+    return 1;
+}
+
+static void DrawPrompt(SpPresentation *ui)
+{
+    Prompt *p = PromptFor(ui->menu);
+    if (!p) return;
+    const float shade[] = {.04f,.04f,.03f,.90f};
+    Rect(80,161,480,158,shade,white);
+    Text(Local(p->title),320,202,.78f,light,1);
+    Text(Local(p->suggested[ui->recommended]),320,226,.68f,light,1);
+    Text(Local(p->current[ui->skill]),320,246,.68f,light,1);
+    for (int k = 0; k < p->count; ++k) {
+        char label[144];
+        snprintf(label,sizeof(label),"[%c]  %s",p->count == 2 ? "YN"[k] : '1'+k,Local(p->choices[k].label));
+        Text(label,320+(k-(p->count-1)*.5f)*115,283,.7f,gold,1);
+    }
+}
+
 void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentation)
 {
     SpPresentation *ui = &mission->display;
@@ -157,6 +270,10 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
     if (ui->hintUntil > f->state.tick)
         Text(Local(ui->hint), 320, 365, .65f, light, 1);
     if (presentation) return;
+    if (*ui->menu) {
+        DrawPrompt(ui);
+        return;
+    }
     Objectives(ui, f, list);
     const SpInventory *inv = &mission->inventory;
     if (inv->current && !inv->disabled) {

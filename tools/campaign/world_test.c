@@ -45,6 +45,12 @@ int main(void)
     }
     assert(h.state.player.feet[2] == 60);
     assert(Count(&h, "movedone") == 1 && Count(&h, "rotatedone") == 1);
+    float velocity[3] = {20,0,40};
+    assert(SpGravity(&w,lift,velocity,.2f,800));
+    h.state.tick += 2;
+    assert(SpAdvanceMovers(&w) && h.entities[3].pose.origin[0] == 2 && h.entities[3].pose.origin[2] == 60);
+    h.state.tick += 2;
+    assert(SpAdvanceMovers(&w) && h.entities[3].pose.origin[2] == 52);
     assert(SpHurt(&w, lift, 6) && SpHurt(&w, lift, 4) && !SpHurt(&w, lift, 4));
     assert(Count(&h, "damage") == 2 && Count(&h, "death") == 1);
     assert(!w.bodies[lift.slot].solid);

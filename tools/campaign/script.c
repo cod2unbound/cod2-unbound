@@ -32,7 +32,7 @@ scr_classStruct_t g_classMap[5];
 jmp_buf g_script_error[33];
 int g_script_error_level, yy_init = 1, currentPos, cod2_native_trace_enabled;
 char g_EndPos, ch_buf[0x4002];
-static void Location(const char *pos);
+
 static const char *types[24] = {"undefined", "object", "string", "localized string", "vector", "float", "int"};
 void *imp_var_typename = types;
 
@@ -41,7 +41,7 @@ static SpMission *live;
 
 _Noreturn void Stop(const char *reason)
 {
-    if (scrVmPub.function_frame) Location(scrVmPub.function_frame->fs.pos);
+    if (scrVmPub.function_frame) MissionLocation(scrVmPub.function_frame->fs.pos);
     printf("stopped %s\n", reason);
     if (live) {
         live->stop = reason;
@@ -52,7 +52,7 @@ _Noreturn void Stop(const char *reason)
 
 _Noreturn void Failure(const char *stage, unsigned int offset)
 {
-    if (!strcmp(stage,"assertion")) Location(scrVmPub.function_frame->fs.pos);
+    if (!strcmp(stage,"assertion")) MissionLocation(scrVmPub.function_frame->fs.pos);
     MissionStats();
     printf("failed %s %s %u\n", stage, scrParserPub.scriptfilename ? scrParserPub.scriptfilename : "-", offset);
     longjmp(boundary, 2);
@@ -63,10 +63,10 @@ void CompileError2(const char *pos, const char *fmt, ...) { Failure("link", 0); 
 void RuntimeError(const char *pos, unsigned int n, const char *msg, const char *dialog)
 {
     for (int i = 1; i < scrVmPub.function_count; ++i) {
-        Location(scrVmPub.function_frame_start[i].fs.pos);
+        MissionLocation(scrVmPub.function_frame_start[i].fs.pos);
         fprintf(stderr, "caller %d\n", i);
     }
-    Location(pos);
+    MissionLocation(pos);
     fprintf(stderr, "VM: %s\n", msg);
     Failure("runtime", n);
 }
@@ -147,12 +147,21 @@ static unsigned ClipId(const char *name)
     return clips;
 }
 
-const SpClip *MissionClip(unsigned arg)
+const SpClip *MissionNode(unsigned arg)
 {
     scr_anim_t anim = Scr_GetAnim(arg,NULL);
-    if (!anim.index || anim.index > clips || !library[anim.index].rate)
-        Stop("animation missing-clip");
+    if (!anim.index || anim.index > clips) Stop("animation missing-node");
     return library + anim.index;
+}
+
+const SpClip *MissionClip(unsigned arg)
+{
+    const SpClip *clip = MissionNode(arg);
+    if (!clip->rate) {
+        fprintf(stderr,"Missing clip %s\n",clip->name);
+        Stop("animation missing-clip");
+    }
+    return clip;
 }
 
 void Scr_ResetAnimRefs(void) {}
@@ -196,7 +205,7 @@ void AddOpcodePos(unsigned int pos, int type)
     }
 }
 void RemoveOpcodePos(void) { if (locationCount) --locationCount; }
-static void Location(const char *pos)
+void MissionLocation(const char *pos)
 {
     for (unsigned j = locationCount; j; --j) {
         if (locations[j-1].offset > pos - program)
@@ -245,6 +254,10 @@ static void ReadSources(void)
         float fight, distance;
         if (sscanf(line,"range %47s %f %f",key,&fight,&distance) == 3) {
             MissionRange(key,fight,distance);
+            continue;
+        }
+        if (sscanf(line, "shot %47s %63s", key, model) == 2) {
+            MissionShotAlias(key,model);
             continue;
         }
         if (sscanf(line, "gun %47s %127s", key, model) == 2) {
@@ -319,7 +332,7 @@ static void Unsupported(const char *reason)
     if (!live || first <= 1)
         Stop(reason);
     if (!live->blocked++) live->firstBlocked = reason;
-    Location(scrVmPub.function_frame->fs.pos);
+    MissionLocation(scrVmPub.function_frame->fs.pos);
     fprintf(stderr,"fork stopped at %u: %s\n",live->world->host->state.tick,reason);
     printf("blocked %u %s\n",live->world->host->state.tick,reason);
     for (int i = first; i <= top; ++i)

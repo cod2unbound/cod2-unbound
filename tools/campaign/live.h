@@ -5,11 +5,20 @@
 #include "presentation.h"
 #include "cast.h"
 
+enum { SP_PROJECTILES = 16 };
+typedef struct {
+    SpId id;
+    int index;
+    unsigned until;
+    float origin[3], velocity[3];
+} SpProjectile;
+
 /* A single VM owns the level for the lifetime of this process. The player
    and the VM take turns writing to it before the host freezes each frame. */
 typedef struct {
     SpWorld *world;
-    SpContact contact;
+    SpContact contact, projectileContact;
+    SpProjectile *projectiles;
     const char *(*note)(const char *animation, unsigned index, float *fraction);
     const char *checkpoint;
     unsigned checkpointTick;
@@ -23,6 +32,12 @@ typedef struct {
 } SpMission;
 
 #define SP_API __attribute__((visibility("default")))
+typedef struct {
+    SpId surface;
+    float fraction, normal[3];
+} SpRayHit;
+typedef SpRayHit (*SpLineTrace)(SpWorld *,const float *,const float *,SpId);
+SP_API void SpSetLineTrace(SpLineTrace);
 SP_API SpMission *SpMissionStart(const char *script);
 SP_API int SpMissionTick(SpHost *);
 SP_API void SpMissionFinish(void);
