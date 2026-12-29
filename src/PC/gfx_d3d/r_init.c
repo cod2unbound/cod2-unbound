@@ -1184,6 +1184,8 @@ static Bool R_InitNativeDisplayModes(void)
     int requestedRefresh = 60;
     int selectedRefresh;
     char *text = dx.modeText;
+    /* The previous enum can point into modeText. Read it before rebuilding. */
+    sscanf(ri.Dvar_GetVariantString("r_displayRefresh"), "%i", &requestedRefresh);
 #endif
 
 #if COD2_MAC_D3D9
@@ -1279,7 +1281,6 @@ static Bool R_InitNativeDisplayModes(void)
      * selected panel's native pixels, including Retina sizes absent from SDL's
      * point-size modes. Keep that domain. Refresh rates need an explicit update
      * because re-registering an enum does not replace its domain. */
-    sscanf(ri.Dvar_EnumToString((dvar_t *)r_displayRefresh), "%i", &requestedRefresh);
     r_displayRefresh = ri.Dvar_RegisterEnum("r_displayRefresh", dx.refreshRateNameTable, defaultRefresh, 0x2021);
     ri.Dvar_UpdateEnumDomain(r_displayRefresh, dx.refreshRateNameTable);
     selectedRefresh = defaultRefresh;
@@ -1442,7 +1443,19 @@ static Bool R_InitNativeHardware(void)
 
         sscanf(ri.Dvar_EnumToString((dvar_t *)r_mode), "%ix%i", &width, &height);
         sscanf(ri.Dvar_EnumToString((dvar_t *)r_displayRefresh), "%i Hz", &refresh);
-        refresh = R_ChooseNativeRefresh(width, height, refresh);
+        int requestedRefresh = refresh;
+        refresh = R_ChooseNativeRefresh(width, height, requestedRefresh);
+        /* The menu lists rates across all sizes. A different size may have
+         * forced a fallback. Keep a window's future fullscreen choice intact. */
+        if (fullscreen && refresh != requestedRefresh) {
+            for (int i = 0; dx.refreshRateNameTable[i]; ++i) {
+                int hz;
+                if (sscanf(dx.refreshRateNameTable[i], "%i", &hz) == 1 && hz == refresh) {
+                    ri.Dvar_SetInt(r_displayRefresh, i);
+                    break;
+                }
+            }
+        }
         ri.Printf(0, "Game window successfully created.\n");
         dx.multiSampleType = (D3DMULTISAMPLE_TYPE)0;
         dx.multiSampleQuality = 0;

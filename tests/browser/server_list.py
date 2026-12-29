@@ -121,10 +121,12 @@ def main():
         header.writelines(functions([*flags, '-DCOD2_PORT_DEBUG=0'], controls,
                                     'LerpColor Item_TextField_Paint'))
     if args.wasm:
+        with (out / 'profile_settings_source.h').open('w') as header:
+            header.writelines(functions(flags, 'src/PC/qcommon/common.c', 'Com_ExecStartupConfigs'))
         flags += ['-sSINGLE_FILE=1', '-sWASM_ASYNC_COMPILATION=0', '-sASSERTIONS=1']
     else:
         flags += ['-fsanitize=address,undefined']
-    for test in ('browser/server_list', 'browser/host_commands', 'browser/connect_screen',
+    for test in ('browser/profile_settings', 'browser/server_list', 'browser/host_commands', 'browser/connect_screen',
                  'browser/download_screen', 'lp64/ui/listbox_test',
                  'browser/listbox_scroll', 'browser/menu_pointer', 'browser/menu_text',
                  'browser/menu_refresh', 'fixes13/locale_fonts', 'browser/language',
@@ -134,7 +136,9 @@ def main():
                  'fixes13/numeric_fields'):
         exe = out / (Path(test).name + ('.js' if args.wasm else ''))
         extra = []
-        if test == 'browser/language':
+        if test == 'browser/profile_settings' and not args.wasm:
+            continue
+        if test in ('browser/language', 'browser/profile_settings'):
             extra.append('src/PC/universal/dvar.c')
             # Only link the dvar functions used by the language fixture.
             if not args.wasm:
