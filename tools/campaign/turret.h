@@ -25,6 +25,7 @@ Gun *MannedBy(Fleet *, SpId);
 int GunCanUse(Fleet *, Gun *, SpId);
 int GunUse(Fleet *, Gun *, SpId);
 int GunRelease(Fleet *, Gun *);
+void CallsGunRest(Fleet *, Gun *, int restore);
 int GunsStep(Fleet *);
 int TryUse(Fleet *);
 int PlayerGun(Fleet *, Gun *);

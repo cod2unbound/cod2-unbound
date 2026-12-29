@@ -274,7 +274,7 @@ static const snd_alias_t *Loop(const char *name)
     return alias && (alias->flags & 1) ? alias : NULL;
 }
 
-static int Compatible(const snd_alias_t *a, const snd_alias_t *b)
+int SpCompatibleLoops(const snd_alias_t *a, const snd_alias_t *b)
 {
     /* The mixer reports a fatal error for an incompatible blend. */
     return a && b && Com_GetSoundFileName(a) == Com_GetSoundFileName(b) &&
@@ -293,7 +293,7 @@ static void Motor(const SpPose *pose, const SpVehicleView *v, int check)
     float blend = moving ? v->rpm : 1;
     const snd_alias_t *alias = high && (!low || blend >= .5f || !low->fVolMax) ? high : low;
     if (!alias) return;
-    if (Compatible(low,high)) {
+    if (SpCompatibleLoops(low,high)) {
         SND_PlayBlendedSoundAliases(low,high,blend,pose->id.slot,pose->origin,0,SASYS_CGAME);
         alias = low;
     } else SND_PlaySoundAlias(alias,pose->id.slot,pose->origin,0,SASYS_CGAME);
@@ -320,7 +320,7 @@ void SpVehicleSounds(SpWorld *world, const SpFrame *frame, int check)
             scene.shots += Sound(SpGunSound(world,c->source),c->source,c->point,check,0);
     }
     if (!scene.bySlot) {
-        if (scene.guns) SND_UpdateLoopingSounds();
+        SND_UpdateLoopingSounds();
         return;
     }
     for (unsigned i = 0; i < frame->count; ++i) {

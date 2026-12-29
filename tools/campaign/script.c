@@ -3,6 +3,8 @@
 #include "probe.h"
 #include "mission.h"
 #include "vehicle.h"
+#include "calls_sound.h"
+#include "calls_notes.h"
 #include <setjmp.h>
 #include <stdarg.h>
 
@@ -53,7 +55,8 @@ _Noreturn void Stop(const char *reason)
 
 _Noreturn void Failure(const char *stage, unsigned int offset)
 {
-    if (!strcmp(stage,"assertion")) MissionLocation(scrVmPub.function_frame->fs.pos);
+    if (scrVmPub.function_frame && (!strcmp(stage,"assertion") || !strcmp(stage,"spawner") ||
+        !strcmp(stage,"actor-health"))) MissionLocation(scrVmPub.function_frame->fs.pos);
     MissionStats();
     printf("failed %s %s %u\n", stage, scrParserPub.scriptfilename ? scrParserPub.scriptfilename : "-", offset);
     longjmp(boundary, 2);
@@ -223,15 +226,37 @@ void MissionLocation(const char *pos)
     }
 }
 
-static void ReadSources(void)
+static unsigned sweepTicks;
+
+static void ReadSources(const char *map)
 {
     char line[512];
     size_t total = 0;
+    const SpClip *previous = NULL;
     while (fgets(line, sizeof(line), stdin)) {
         unsigned length;
+        if (sscanf(line,"camera %u",&length) == 1) {
+            if (!previous) Failure("camera-without-clip",0);
+            CallsReadCamera(previous,length);
+            continue;
+        }
+        if (sscanf(line,"notes %u",&length) == 1) {
+            if (!previous) Failure("notes-without-clip",0);
+            CallsReadNotes(previous,length);
+            previous = NULL;
+            continue;
+        }
+        previous = NULL;
         if (!strcmp(line, "end\n"))
             return;
-        if (VehicleDefinition(line)) continue;
+        if (!strncmp(line, "sweep ", 6)) {
+            char end;
+            if (sweepTicks || sscanf(line+6, "%u%c", &sweepTicks, &end) != 2 ||
+                end != '\n' || !sweepTicks || sweepTicks > 72000)
+                Failure("sweep-ticks", 0);
+            continue;
+        }
+        if (CallsShotData(line) || CallsShockData(line) || CallsSightData(line) || CallsRumbleData(line) || CallsSoundData(line,map) || VehicleDefinition(line)) continue;
         char kind[16], key[128], model[128];
         int group, clip, maximum, initial;
         if (sscanf(line, "weapon %47[a-zA-Z0-9_-] %d %d %d %d", key, &group, &clip, &maximum, &initial) == 5) {
@@ -242,6 +267,7 @@ static void ReadSources(void)
             if (clip < 0 || clip > 65535 || maximum <= 0 || maximum > 32767 || (unsigned)initial > 1)
                 Failure("clip", clips);
             SpClip *item = library + ClipId(key);
+            previous = item;
             item->frames = clip;
             item->rate = maximum;
             item->loop = initial;
@@ -392,8 +418,9 @@ SpMission *SpMissionStart(const char *script)
     if (result)
         return result == 1 ? live : NULL;
     setvbuf(stdout, NULL, _IOLBF, 0);
-    MissionInit(script + (strncmp(script, "maps/", 5) ? 0 : 5));
-    ReadSources();
+    const char *map = script + (strncmp(script, "maps/", 5) ? 0 : 5);
+    MissionInit(map);
+    ReadSources(map);
     Scr_Init();
     Scr_InitSystem(1);
     Scr_BeginLoadScripts();
@@ -408,6 +435,8 @@ SpMission *SpMissionStart(const char *script)
         Failure("entry", 0);
     puts("compiled");
     live = MissionPrepare();
+    CallsNotesStart(live);
+    CallsSoundStart(live);
     MissionRun(entry);
     return live;
 }
@@ -425,7 +454,7 @@ int SpMissionTick(SpHost *host)
 
 static int SweepTick(SpHost *host)
 {
-    return SpWorldTick(live->world, 0, live->contact) && SpMissionTick(host);
+    return CallsSoundStep(live) && SpWorldTick(live->world, 0, live->contact) && SpMissionTick(host);
 }
 
 int SpMissionSweepMap(const char *script, SpContact contact)
@@ -434,7 +463,10 @@ int SpMissionSweepMap(const char *script, SpContact contact)
         return 2;
     live->contact = contact;
     SpHost *host = live->world->host;
-    while (!live->stop && MissionPending() && host->state.tick < 100)
+    /* An explicit observation window includes ticks with only notify
+       listeners. Contacts, sound completions and idle actors still run. */
+    unsigned limit = sweepTicks ? sweepTicks : 100;
+    while (!live->stop && host->state.tick < limit && (sweepTicks || MissionPending()))
         if (!SpAdvance(host, SP_TICK_MS, SweepTick, NULL, NULL))
             return 2;
     MissionStats();

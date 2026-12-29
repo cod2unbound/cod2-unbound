@@ -47,7 +47,7 @@ def training_input(lines):
         except ValueError as exc:
             raise ValueError(f'expected tick dx dy keys on line {number}') from exc
         if not (last < t <= 30000 and abs(x) <= 3600 and abs(y) <= 1800 and
-                1 <= len(keys) <= 16 and set(keys) <= set('.wasdxczefqrgh1234ynbp')):
+                1 <= len(keys) <= 16 and set(keys) <= set('.wasdxczefqrgh1234ynbvjp')):
             raise ValueError(f'invalid training input on line {number}')
         rows.append(f'{t} {x} {y} {keys};')
         if len(rows) > 1024:

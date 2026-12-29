@@ -1,6 +1,7 @@
 #include "probe.h"
 #include "mission.h"
 #include "presentation.h"
+#include "calls_sound.h"
 #include <strings.h>
 
 extern void Scr_SetClassMap(int), Scr_AddClassField(int, const char *, unsigned);
@@ -17,7 +18,28 @@ extern scr_entref_t Scr_GetEntityRef(unsigned);
     SP_FIELD(SpPresentation, reverb[n].room, "string64"), \
     SP_FIELD(SpPresentation, reverb[n].dry, "f32"), SP_FIELD(SpPresentation, reverb[n].wet, "f32"), \
     SP_FIELD(SpPresentation, reverb[n].serial, "u32"), SP_FIELD(SpPresentation, reverb[n].fadeMs, "u32")
+#define QUAKE_FIELDS(n) \
+    SP_FIELD(SpPresentation, quakes[n].tick, "u32"), SP_FIELD(SpPresentation, quakes[n].origin, "vec3"), \
+    SP_FIELD(SpPresentation, quakes[n].scale, "f32"), SP_FIELD(SpPresentation, quakes[n].ms, "f32"), \
+    SP_FIELD(SpPresentation, quakes[n].radius, "f32")
+const SpField spRumbleFields[] = {
+    SP_FIELD(SpRumble, def, "u32"), SP_FIELD(SpRumble, tick, "u32"),
+    SP_FIELD(SpRumble, loop, "bool"), SP_FIELD(SpRumble, source, "slot+generation"),
+    SP_FIELD(SpRumble, origin, "vec3"), {0}
+};
+const SpField spTracerFields[] = {
+    SP_FIELD(SpTracer, began, "u32"), SP_FIELD(SpTracer, from, "vec3"), SP_FIELD(SpTracer, to, "vec3"), {0}
+};
 const SpField spPresentationFields[] = {
+    SP_FIELD(SpPresentation, sunOverride, "bool"), SP_FIELD(SpPresentation, sunColor, "vec3"),
+    SP_FIELD(SpPresentation, kickStart, "u32"), SP_FIELD(SpPresentation, kickPitch, "f32"),
+    SP_FIELD(SpPresentation, kickRoll, "f32"),
+    SP_FIELD(SpPresentation, shock, "u32"), SP_FIELD(SpPresentation, shockStart, "u32"),
+    SP_FIELD(SpPresentation, shockTicks, "u32"), SP_FIELD(SpPresentation, shockSerial, "u32"),
+    SP_FIELD(SpPresentation, tracerCount, "u32"), SP_FIELD(SpPresentation, tracers, "tracer[]"),
+    SP_FIELD(SpPresentation, rumbles, "rumble[]"),
+    QUAKE_FIELDS(0), QUAKE_FIELDS(1), QUAKE_FIELDS(2), QUAKE_FIELDS(3),
+    SP_FIELD(SpPresentation, blends, "blend[]"),
     SP_FIELD(SpPresentation, music, "string128"), SP_FIELD(SpPresentation, musicSerial, "u32"),
     SP_FIELD(SpPresentation, musicFadeMs, "u32"),
     REVERB_FIELDS(0), REVERB_FIELDS(1),
@@ -52,7 +74,14 @@ const SpField spObjectiveFields[] = {
     SP_FIELD(SpObjective, state, "string16"), SP_FIELD(SpObjective, text, "string512"),
     SP_FIELD(SpObjective, argument, "string64"),
     SP_FIELD(SpObjective, icon, "string96"), SP_FIELD(SpObjective, location, "vec3"),
+    SP_FIELD(SpObjective, ringUntil, "u32"),
+    SP_FIELD(SpObjective, additional, "bool"), SP_FIELD(SpObjective, markers, "mask"),
+    SP_FIELD(SpObjective, points, "vec3[32]"),
     SP_FIELD(SpObjective, positioned, "bool"), SP_FIELD(SpObjective, entity, "slot+generation"), {0}
+};
+const SpField spBlendFields[] = {
+    SP_FIELD(SpBlend, source, "slot+generation"), SP_FIELD(SpBlend, low, "string128"),
+    SP_FIELD(SpBlend, high, "string128"), SP_FIELD(SpBlend, amount, "f32"), {0}
 };
 const SpField spSoundFields[] = {
     SP_FIELD(SpSound, source, "slot+generation"), SP_FIELD(SpSound, alias, "string128"),
@@ -78,6 +107,12 @@ void MissionPresentation(SpPresentation *data, SpHost *h)
 {
     ui = data;
     host = h;
+    CallsObjectivesStart(ui,host);
+    CallsShockStart(ui,host);
+    CallsSunStart(ui);
+    CallsTracersStart(ui,host);
+    CallsRumbleStart(ui,host);
+    CallsShakeStart(ui,host);
     ui->current = -1;
     ui->skill = 1;
     Scr_SetClassMap(1);
@@ -265,6 +300,7 @@ static void Tween(unsigned start, unsigned *ticks, const float *from, const floa
 }
 void MissionFades(void)
 {
+    CallsShockTick();
     if (ui->blurTicks) {
         unsigned elapsed = host->state.tick-ui->blurStart;
         float t = fminf(1,(float)elapsed/ui->blurTicks);
@@ -322,8 +358,13 @@ static void AddObjective(void)
     if (Scr_GetNumParam() > 3 && Scr_GetType(3)) Position(obj, 3);
     printf("objective %u %d %s %s\n", host->state.tick, i, obj->state, obj->text);
 }
-static void Current(void) { ui->current = ObjectiveIndex(); }
-static void State(void) { SpObjective *obj = ui->objectives+ObjectiveIndex(); STORE(obj->state, Scr_GetString(1)); }
+static void State(void)
+{
+    int index = ObjectiveIndex();
+    SpObjective *obj = ui->objectives+index;
+    STORE(obj->state, Scr_GetString(1));
+    printf("objective-state %u %d %s\n",host->state.tick,index,obj->state);
+}
 static void String(void)
 {
     SpObjective *obj = ui->objectives+ObjectiveIndex();
@@ -384,7 +425,10 @@ BuiltinFunction MissionDisplayFunction(const char *name)
 {
     static const struct { const char *name; void (*fn)(void); } table[] = {
         {"newhudelem",NewHud}, {"newclienthudelem",NewHud},
-        {"setblur",Blur}, {"objective_add",AddObjective}, {"objective_current",Current}, {"objective_state",State},
+        {"setsunlight",CallsSetSun}, {"resetsunlight",CallsResetSun},
+        {"bullettracer",CallsTracer}, {"playrumbleonpos",CallsRumbleAt}, {"earthquake",CallsEarthquake}, {"setblur",Blur}, {"objective_add",AddObjective}, {"objective_current",CallsCurrent},
+        {"objective_additionalcurrent",CallsAdditional}, {"objective_additionalposition",CallsMarker},
+        {"objective_ring",CallsRing}, {"objective_string_nomessage",String}, {"objective_state",State},
         {"objective_string",String}, {"objective_icon",Icon}, {"objective_delete",RemoveObjective},
         {"objective_position",MoveObjective}, {"objective_onentity",MoveObjective},
         {"iprintln",Hint}, {"iprintlnbold",Hint}, {"cinematic",Cinematic}, {"changelevel",ChangeLevel}, {0}
@@ -395,6 +439,12 @@ BuiltinFunction MissionDisplayFunction(const char *name)
 }
 BuiltinMethod MissionDisplayMethod(const char *name)
 {
+    if (!strcmp(name,"viewkick")) return (BuiltinMethod)CallsKick;
+    if (!strcmp(name,"shellshock")) return (BuiltinMethod)CallsShock;
+    if (!strcmp(name,"playrumble")) return (BuiltinMethod)CallsRumble;
+    if (!strcmp(name,"playlooprumble")) return (BuiltinMethod)CallsLoopRumble;
+    if (!strcmp(name,"stoprumble")) return (BuiltinMethod)CallsStopRumble;
+    if (!strcmp(name, "setsoundblend")) return (BuiltinMethod)CallsBlend;
     if (!strcmp(name, "setreverb")) return (BuiltinMethod)Reverb;
     if (!strcmp(name, "deactivatereverb")) return (BuiltinMethod)Deactivate;
     if (!strcmp(name, "openmenu")) return (BuiltinMethod)OpenMenu;

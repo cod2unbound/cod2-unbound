@@ -28,11 +28,11 @@ foreach(declaration IN LISTS vars)
   string(APPEND storage "${declaration}\n")
 endforeach()
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/movement_vars.inc" CONTENT "${storage}")
-set(movement player.c movement_services.c unarmed.c
+set(movement player.c movement_services.c calls_mantle.c unarmed.c
   ${pc}/bgame/bg_pmove.c ${pc}/bgame/bg_slidemove.c ${pc}/bgame/bg_jump.c
   ${pc}/bgame/bg_misc.c ${pc}/bgame/bg_mantle.c ${pc}/universal/q_shared.c
   ${pc}/win32/win_shared.c host.c world.c ${pc}/universal/com_math.c)
-campaign_target(campaign_map ${movement} map.c view.c collision.c
+campaign_target(campaign_map ${movement} calls_walk.c map.c view.c collision.c
   ${pc}/qcommon/com_bsp_load_obj.c ${pc}/qcommon/md4.c
   ${pc}/qcommon/cm_load_obj.c ${pc}/qcommon/cm_test.c ${pc}/qcommon/cm_mesh.c
   ${pc}/qcommon/cm_trace.c ${pc}/qcommon/cm_tracebox.c)
@@ -49,7 +49,7 @@ set_source_files_properties(save_vm.c PROPERTIES COMPILE_DEFINITIONS
   "Scr_SetThreadWaitTime=MissionWait;Scr_SetThreadNotifyName=MissionNotifyWait")
 # Keep the script compiler's private services and storage out of the
 # renderer's symbol namespace. Both clients use this exact library.
-add_library(campaign_vm SHARED script.c mission.c inventory.c loadout.c presentation.c host.c world.c
+add_library(campaign_vm SHARED calls_grenade.c calls_aim.c calls_tags.c calls_sun.c calls_shock.c calls_tracer.c calls_sight.c calls_rumble.c calls_objectives.c calls_shake.c calls_player.c calls_notes.c calls_sound.c script.c mission.c inventory.c loadout.c presentation.c host.c world.c
   ${pc}/universal/com_math.c
   ${pc}/script/scr_main.c ${pc}/script/scr_compiler.c ${pc}/script/scr_yacc.c
   ${pc}/script/scr_parsetree.c save_vm.c ${pc}/script/scr_variable.c
