@@ -1103,8 +1103,15 @@ static void MagicGrenade(scr_entref_t ref)
     Scr_GetVector(0,from);
     Scr_GetVector(1,to);
     float fuse = Scr_GetNumParam() > 2 ? Scr_GetFloat(2) : 0;
-    if (!mission.live.throwTo || !index || ammo <= 0 || !(fuse >= 0 && fuse < 3600))
+    if (!mission.live.throwTo || !index || !count || ammo < 0 || !(fuse >= 0 && fuse < 3600))
         Stop("method magicgrenade-unavailable");
+    /* A living soldier may have spent the last grenade in combat
+       before a later order. Do not invent a projectile or a debt. */
+    if (!ammo) {
+        if (getenv("COD2_CAMPAIGN_TRACE"))
+            fprintf(stderr,"Grenade empty %u actor %u weapon %s\n",host.state.tick,ref.entnum,gun);
+        return;
+    }
     SpProjectile *g = SpFreeProjectile(mission.live.projectiles);
     if (!g || !mission.live.throwTo(index,from,to,fuse)) Stop("method magicgrenade-capacity");
     g->owner = host.entities[ref.entnum].pose.id;

@@ -23,6 +23,16 @@ static int Profile(int index, float *speed, float *fuse, int *gravity)
     *gravity = 800;
     return 1;
 }
+static int launches;
+static int ThrowTo(int index, const float *from, const float *to, float fuse)
+{
+    assert(index == 1 && from[2] == 80 && to[0] == 300 && fuse == 2);
+    ++launches;
+    SpProjectile *g = SpFreeProjectile(mission->projectiles);
+    if (!g) return 0;
+    g->index = index;
+    return 1;
+}
 static int HasAlias(const char *name) { return !strcmp(name,"test_voice"); }
 static SpRayHit Cast(SpWorld *world, const float *from, const float *to, SpId ignore)
 {
@@ -134,6 +144,7 @@ int main(void)
     mission->projectiles = flying;
     mission->propTag = MovingTag;
     mission->throwProfile = Profile;
+    mission->throwTo = ThrowTo;
     mission->projectileContact = Contact;
     SpHost *h = mission->world->host;
     assert(SpAdvance(h, 6 * SP_TICK_MS, Step, NULL, NULL));
@@ -145,6 +156,8 @@ int main(void)
     assert(flying[0].velocity[0] == -60 && !flying[0].velocity[1] && flying[0].velocity[2] == 40);
     assert(flying[1].index == 1 && flying[1].until == 66 && flying[1].origin[2] == 80);
     assert(flying[1].velocity[0] > 0 && flying[1].velocity[2] > 0);
+    assert(launches == 1 && flying[2].index == 1 && flying[2].owner.generation);
+    assert(!flying[3].index);
     assert(h->entities[0].pose.origin[0] == 60);
     assert(mission->world->blockedButtons == (SP_BLOCK_STAND|SP_CAMERA_CUT|0x240));
     assert(!*mission->display.music && mission->display.musicSerial == 2 && mission->display.musicFadeMs == 750);

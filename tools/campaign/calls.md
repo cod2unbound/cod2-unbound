@@ -125,6 +125,10 @@ the original executable remain unverified.
   being prepared for an animation. They use the actor's grenade type.
   Whether a scripted manual launch consumes ordinary ammunition is
   unknown. The probe treats it as a separate scripted effect.
+  For a target-directed throw, the estimate is one grenade per launch.
+  A soldier with an empty pouch cannot launch one. The order ends and
+  the script can try again after resupply. Decoy Trenches selects a
+  living soldier without first checking the ammunition count.
 
 ## Walking the first objective
 

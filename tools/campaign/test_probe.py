@@ -780,6 +780,11 @@ class ScriptTests(unittest.TestCase):
                 a magicgrenademanual((12,34,56), (-60,0,40), 4);
                 a throwgrenade();
                 if (a.grenadeammo != 0) missed_release();
+                a magicgrenade((0,0,80), (300,0,80), 2);
+                if (a.grenadeammo != 0) empty_throw();
+                a.grenadeammo++;
+                a magicgrenade((0,0,80), (300,0,80), 2);
+                if (a.grenadeammo != 0) missed_aimed_throw();
                 pickup = a dropweapon(a.weapon, "right", 95);
                 if (pickup.classname != "weapon_dummy" || pickup.model != "xmodel/prop_test") wrong_drop();
                 reached();
