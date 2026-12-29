@@ -2,6 +2,7 @@
    Timing is in simulation ticks, including completion of spoken lines. */
 #include "probe.h"
 #include "overlay.h"
+#include "window_menu.h"
 #include "controls.h"
 #include "actor_vm.h"
 #include "collision.h"
@@ -75,6 +76,29 @@ static void Rect(float x, float y, float w, float h, const float *color, Materia
 {
     if (material)
         re.DrawStretchPic(x*sx, y*sy, w*sx, h*sy, 0,0,1,1, color, material);
+}
+
+void SpMenuDraw(const char *title, const char **labels, const int *enabled, int count, int cursor)
+{
+    const float muted[] = {.66f,.69f,.64f,1}, selected[] = {.22f,.25f,.19f,1};
+    const float panel[] = {.075f,.09f,.07f,1};
+    Rect(96,48,448,65+30*count,panel,white);
+    Rect(96,48,448,2,gold,white);
+    Text(Local(title),320,83,.93f,gold,1);
+    for (int i = 0; i < count; ++i) {
+        float y = 103+30*i;
+        if (i == cursor) {
+            Rect(107,y,426,29,selected,white);
+            Rect(107,y,3,29,gold,white);
+        }
+        const char *label = Local(labels[i]);
+        float scale = .69f;
+        float width = font ? re.TextWidth(label,4096,font)*scale*sy : 0;
+        float limit = (enabled[i] ? 390 : 300)*sx;
+        if (width > limit) scale *= limit/width;
+        Text(label,125,y+20,scale,!enabled[i] ? muted : i == cursor ? gold : light,0);
+        if (!enabled[i]) Text(Local("MENU_LOCKED"),483,y+20,.49f,muted,1);
+    }
 }
 
 static void DrawElement(const SpHud *e, unsigned tick)
@@ -184,6 +208,14 @@ typedef struct {
     int count;
 } Prompt;
 static Prompt prompts[4];
+static const char *FindAction(const char *action, const char *word)
+{
+    size_t length = strlen(word);
+    for (; *action; ++action)
+        if (!strncasecmp(action,word,length)) return action;
+    return NULL;
+}
+
 static Prompt *PromptFor(const char *name)
 {
     static const char *names[] = {"invert_axis1","invert_axis2","moscow_skill","moscow_difficulty"};
@@ -222,18 +254,18 @@ static Prompt *PromptFor(const char *name)
                 } else if (!p->title) p->title = label;
                 continue;
             }
-            const char *reply = strcasestr(action,"\"scriptmenuresponse\"");
+            const char *reply = FindAction(action,"\"scriptmenuresponse\"");
             if (!reply) continue;
             Choice c = {.label = label};
             if (n < 2) {
-                c.toggle = strcasestr(action,"\"toggle ui_mousepitch\"") != NULL;
+                c.toggle = FindAction(action,"\"toggle ui_mousepitch\"") != NULL;
                 c.reply = c.toggle ? "try_invert" : "accept_normal";
             } else if (n == 2) {
                 c.reply = !strcasecmp(label,"MENU_YES") ? "yes" : "no";
             } else {
                 static const char *skills[] = {"difficultyeasy","difficultymedium","difficultyhard","difficultyfu"};
                 for (int k = 0; k < 4; ++k)
-                    if (strcasestr(action,skills[k])) c.skill = k+1;
+                    if (FindAction(action,skills[k])) c.skill = k+1;
                 if (!c.skill) return NULL;
                 c.reply = "choose_skill";
             }
@@ -250,6 +282,16 @@ static Prompt *PromptFor(const char *name)
     p->name = names[n];
     fprintf(stderr,"Loaded %s with %d replies\n",path,p->count);
     return p;
+}
+
+int SpPromptHit(SpPresentation *ui, int x, int y)
+{
+    Prompt *p = PromptFor(ui->menu);
+    if (!p || y < 263 || y >= 295) return -1;
+    for (int k = 0; k < p->count; ++k)
+        if (fabsf(x - (320+(k-(p->count-1)*.5f)*115)) < 56)
+            return p->count == 2 ? k : k+2;
+    return -1;
 }
 
 int SpMenuInput(SpPresentation *ui, int key)
