@@ -18,7 +18,12 @@ static void ArchiveValue(SpBuffer *out, unsigned type, VariableUnion value)
 
 static void ArchiveWait(SpBuffer *out, const VariableStackBuffer *stack)
 {
+#ifdef SCR_CODEPOS_ENC
     SpNumber(out, SCR_CODEPOS_ENC(stack->pos));
+#else
+    SpNumber(out, stack->pos == &g_EndPos ? UINT32_MAX :
+                  stack->pos ? (uintptr_t)stack->pos - (uintptr_t)scrVarPub.programBuffer : 0);
+#endif
     SpNumber(out, stack->localId);
     SpNumber(out, stack->time);
     SpNumber(out, stack->size);

@@ -4,6 +4,8 @@ import struct
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+import window
 import zlib
 
 import progress
@@ -44,6 +46,48 @@ class ProgressTests(unittest.TestCase):
 
     def call(self, *args, **kwargs):
         return progress.profile(BUILD, self.home, self.stages, IDENTITY, *args, **kwargs)
+
+    def test_window_artwork_from_installed_materials(self):
+        with patch.object(sweep, 'read_member', return_value=(
+                b'#define MISSION_01_IMAGE "winter"\r\n'
+                b'#define MISSION_01_BACKGROUND_BOTTOM missing\n'
+                b'#define MISSION_01_LEVEL_01_IMAGE ../path\n'
+                b'#define MISSION_01_LEVEL_02_IMAGE valid\n')):
+            art = window.artwork({'materials/winter', 'materials/valid'},
+                                 {'ui/mission_select/missiondefs.menu': object()})
+        self.assertEqual(art, {'MISSION_01_IMAGE': 'winter', 'MISSION_01_LEVEL_02_IMAGE': 'valid'})
+
+    def test_window_choices_and_checkpoint_ownership(self):
+        # The first button of a chapter selects its introduction.
+        buttons = {s.name: '@LABEL' for s in self.stages if s.page and s.level != 1}
+        stock = (None, {}, {}, self.stages, IDENTITY)
+        with patch.object(window, 'labels', return_value=(['@LABEL']*23, buttons)), \
+             patch.object(progress, 'replies', return_value={}):
+            menu = window.Campaign(BUILD, self.home, stock)
+        self.assertEqual(menu.manifest().splitlines()[0], b'0 1 27')
+        self.assertEqual(menu.choose('new 3'), ('intro0', '3'))
+        self.assertEqual(menu.advance('intro0', 'map0_0', '3'), ('map0_0', '3'))
+        self.assertEqual(menu.manifest().splitlines()[0], b'1 3 27')
+        old = self.file.read_bytes()
+        for choice in ('new 4', 'select 1 0', 'select 27 1', 'continue;quit'):
+            with self.assertRaises(ValueError):
+                menu.choose(choice)
+            self.assertEqual(self.file.read_bytes(), old)
+        self.assertEqual(menu.choose('credits'), ('credits', '1'))
+        self.assertIsNone(menu.advance('credits', 'training', '1'))
+        self.assertEqual(self.file.read_bytes(), old)
+        self.assertEqual(menu.choose('continue'), ('map0_0', '3'))
+        self.assertEqual(menu.advance('map0_0', 'map0_1', '2'), ('map0_1', '2'))
+        self.assertEqual(menu.choose('select 1 0'), ('map0_1', '0'))
+        script = sweep.script_input({'maps/map0_1.gsc': b'main() { wait .05; savegame("here"); wait .1; }'})
+        payload = progress.settings(self.stages, self.call('continue')) + script
+        result = save_sweep.worker(BUILD, self.home, 'map0_1', payload, 'profile', '.', identity=IDENTITY)
+        self.assertIn('saved 1 1', save_sweep.lines(result))
+        self.assertEqual(menu.choose('continue'), ('map0_1', '0'))
+        self.assertIn('profile map0_1 0 0 1', self.call())
+        self.assertEqual(menu.choose('restart'), ('map0_1', '0'))
+        self.assertIn('profile map0_1 0 0 0', self.call())
+        self.assertIn('stage map0_0 1 3', self.call())
 
     def test_whole_campaign(self):
         self.assertIn('profile - 1 0 0', self.call())

@@ -58,3 +58,14 @@ int main(void)
     reset();
     return 0;
 }
+
+#ifndef __APPLE__
+/* The headless UI fixture supplies the rest of the rune table. */
+int ___tolower(int c) { return tolower((unsigned char)c); }
+int ___toupper(int c) { return toupper((unsigned char)c); }
+#endif
+
+#ifdef __EMSCRIPTEN__
+/* The offline parser has no demo camera or console restrictions. */
+int CL_AllowDemoCameraSetting(const dvar_t *dvar) { (void)dvar; return 1; }
+#endif

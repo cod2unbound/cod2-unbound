@@ -31,7 +31,6 @@ void *const imp_scrVarPub = &scrVarPub;
 void *imp_scrVmPub = &scrVmPub, *imp_scrCompilePub = &scrCompilePub;
 void *imp_scrParserPub = &scrParserPub, *imp_scrAnimPub = &scrAnimPub;
 void *imp_scrCompileGlob = scrCompileGlob;
-scr_classStruct_t g_classMap[5];
 jmp_buf g_script_error[33];
 int g_script_error_level, yy_init = 1, currentPos, cod2_native_trace_enabled;
 char g_EndPos, ch_buf[0x4002];
@@ -234,6 +233,7 @@ void MissionLocation(const char *pos)
 }
 
 static unsigned sweepTicks;
+static int timeline;
 
 static void ReadSources(const char *map)
 {
@@ -256,6 +256,10 @@ static void ReadSources(const char *map)
         previous = NULL;
         if (!strcmp(line, "end\n"))
             return;
+        if (!strcmp(line, "timeline\n")) {
+            timeline = 1;
+            continue;
+        }
         if (!strncmp(line, "sweep ", 6)) {
             char end;
             if (sweepTicks || sscanf(line+6, "%u%c", &sweepTicks, &end) != 2 ||
@@ -467,6 +471,24 @@ static int SweepTick(SpHost *host)
     return CallsSoundStep(live) && SpWorldTick(live->world, 0, live->contact) && SpMissionTick(host);
 }
 
+/* Compare the observable script clock and ordered notifications at
+   every boundary, independently of native pointers and struct padding. */
+static void Timeline(const SpFrame *f, void *context)
+{
+    const SpPresentation *ui = context;
+    printf("timeline %u %u %u %u %u %u %d %d %d", f->state.tick, f->count,
+           f->state.seed, f->state.sequence, scrVarPub.time, live->blocked,
+           MissionWaiting(), ui->current, ui->transition);
+    for (unsigned i = 0; i < SP_OBJECTIVES; ++i)
+        if (*ui->objectives[i].state)
+            printf(" o%u=%s", i, ui->objectives[i].state);
+    for (unsigned i = 0; i < f->commands; ++i) {
+        const SpCommand *e = &f->events[i];
+        printf(" %u.%u=%s", e->source.slot, e->source.generation, e->name);
+    }
+    putchar('\n');
+}
+
 int SpMissionSweepMap(const char *script, SpContact contact)
 {
     if (!SpMissionStart(script))
@@ -477,7 +499,7 @@ int SpMissionSweepMap(const char *script, SpContact contact)
        listeners. Contacts, sound completions and idle actors still run. */
     unsigned limit = sweepTicks ? sweepTicks : 100;
     while (!live->stop && host->state.tick < limit && (sweepTicks || MissionPending()))
-        if (!SpAdvance(host, SP_TICK_MS, SweepTick, NULL, NULL))
+        if (!SpAdvance(host, SP_TICK_MS, SweepTick, timeline ? Timeline : NULL, &live->display))
             return 2;
     MissionStats();
     if (!live->stop)

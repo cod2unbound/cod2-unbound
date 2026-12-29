@@ -21,7 +21,8 @@ int CallsSoundData(char *line, const char *map)
         spec[strcspn(spec,"\r\n")] = 0;
         int exclude = *spec == '!';
         included = !*spec || !strcmp(spec,"all_sp") || exclude;
-        for (char *word; (word = strsep(&spec," ")); )
+        char *save = NULL;
+        for (char *word = strtok_r(spec," ",&save); word; word = strtok_r(NULL," ",&save))
             if (!strcasecmp(word+(*word == '!'),map)) included = !exclude;
         bank = 1;
         return 1;

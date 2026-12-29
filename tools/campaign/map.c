@@ -219,6 +219,10 @@ static int RunMap(char **argv)
             player.feet[i] = value;
     }
     navigation = !strncmp(argv[6], "nav:", 4);
+#ifdef SP_BROWSER
+    if (!freopen("/stage", "rb", stdin)) return 2;
+    navigation = 1;
+#endif
     Com_LoadBsp("campaign");
     const dheader_t *map = Com_GetBsp(NULL, NULL);
     CM_LoadMapFromBsp("campaign", 0);
@@ -230,6 +234,10 @@ static int RunMap(char **argv)
 
     SpVehicleGroundProvider(VehicleTerrain);
     SpVehicleContactProvider(CallsVehicleContacts);
+#ifdef SP_BROWSER
+    extern int SpBrowserOpen(const dheader_t *, int);
+    return SpBrowserOpen(map, length);
+#endif
     if (!strncmp(argv[6],"walk:maps/",10)) {
         extern int CallsWalk(const void *, size_t, const char *);
         return CallsWalk(map,length,argv[6]+5);
@@ -333,6 +341,10 @@ static int RunMap(char **argv)
 
 int main(int argc, char **argv)
 {
+#ifdef SP_BROWSER
+    /* Keep the same world alive between calls from the page. */
+    return argc == 7 ? RunMap(argv) : 2;
+#else
     if (argc == 2 && !strcmp(argv[1], "checkpoint")) return SpCheckpointWorker(NULL, 0);
     if (argc < 7 || (argc - 1) % 6)
         return 2;
@@ -347,4 +359,5 @@ int main(int argc, char **argv)
             return result;
     }
     return 0;
+#endif
 }
