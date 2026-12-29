@@ -117,6 +117,59 @@ class TestActors(unittest.TestCase):
         }
         """, b'function complete')
 
+    def test_trace_actor_bounds(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a.pacifist = true;
+            hit = bullettrace((-30,0,45),(30,0,45),true,level.player);
+            if (hit["entity"] != a || hit["fraction"] != .25 || hit["normal"] != (-1,0,0)) missed();
+            hit = bullettrace((-30,0,45),(30,0,45),true,a);
+            if (hit["fraction"] != 1) ignored_self();
+            hit = bullettrace((0,0,80),(0,0,90),true,level.player);
+            if (hit["fraction"] != 1) missed_height();
+            a setlookattext("Soldier","Medic");
+            a.health = 0;
+            hit = bullettrace((-30,0,45),(30,0,45),true,level.player);
+            if (hit["fraction"] != 1) hit_dead();
+            complete();
+        }
+        """, b'function complete')
+
+    def test_forced_spawn_and_goal_volume(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] stalingradspawn();
+            if (!isai(a) || sp[0].count != 0) bad_forced_spawn();
+            a.pacifist = true;
+            a setgoalpos((60,0,0));
+            a.goalradius = 100;
+            a setgoalvolume(getnode("safe","targetname"));
+            if (a isingoal()) outside();
+            a waittill("goal");
+            if (!(a isingoal()) || a.origin[0] < 42) early();
+            a setgoalvolume(undefined);
+            if (!(a isingoal((0,0,0)))) uncleared();
+            complete();
+        }
+        """, b'function complete')
+
+    def test_blast_falloff_and_damage_event(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a.pacifist = true;
+            radiusdamage((65,0,45),100,80,20);
+            if (a.health != 50 || level.player.health != 100) bad_falloff();
+            a waittill("damage", amount, attacker, dir, point, cause);
+            if (amount != 50 || cause != "MOD_EXPLOSIVE" || point != (15,0,45)) bad_blast();
+            complete();
+        }
+        """, b'function complete')
+
     def test_named_stops(self):
         self.run_script(b'main() { sp=getspawnerarray(); a=sp[0] dospawn(); a reacquirestep(); }',
                         b'method reacquirestep')

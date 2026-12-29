@@ -6,7 +6,10 @@
 const SpField navNodeFields[] = {
     SP_FIELD(NavNode, owner, "slot+generation"), SP_FIELD(NavNode, disabled, "bool"), {0}
 };
-const SpField navLinkFields[] = {SP_FIELD(NavLink, blocked, "bool"), {0}};
+const SpField navLinkFields[] = {
+    SP_FIELD(NavLink, blocked, "bool"), SP_FIELD(NavLink, stances, "mask"),
+    SP_FIELD(NavLink, wallHop, "bool"), SP_FIELD(NavLink, clearance, "i32"), {0}
+};
 const SpField navDangerFields[] = {
     SP_FIELD(NavDanger, name, "string64"), SP_FIELD(NavDanger, pos, "vec3"),
     SP_FIELD(NavDanger, radius, "f32"), SP_FIELD(NavDanger, height, "f32"),

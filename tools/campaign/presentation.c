@@ -18,6 +18,8 @@ extern scr_entref_t Scr_GetEntityRef(unsigned);
     SP_FIELD(SpPresentation, reverb[n].dry, "f32"), SP_FIELD(SpPresentation, reverb[n].wet, "f32"), \
     SP_FIELD(SpPresentation, reverb[n].serial, "u32"), SP_FIELD(SpPresentation, reverb[n].fadeMs, "u32")
 const SpField spPresentationFields[] = {
+    SP_FIELD(SpPresentation, music, "string128"), SP_FIELD(SpPresentation, musicSerial, "u32"),
+    SP_FIELD(SpPresentation, musicFadeMs, "u32"),
     REVERB_FIELDS(0), REVERB_FIELDS(1),
     SP_FIELD(SpPresentation, hud, "element[]"), SP_FIELD(SpPresentation, objectives, "objective[]"),
     SP_FIELD(SpPresentation, sounds, "sound[]"), SP_FIELD(SpPresentation, current, "i32"),

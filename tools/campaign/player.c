@@ -104,7 +104,7 @@ int SpPlayerStep(SpPlayer *p)
     pm.cmd.rightmove = seat ? 0 : p->input.right;
     pm.cmd.weapon = p->input.weapon;
     pm.cmd.offHandIndex = p->input.offhand;
-    pm.cmd.buttons = seat ? 0 : p->input.buttons;
+    pm.cmd.buttons = seat ? 0 : p->input.buttons & ~p->scene->blockedButtons;
     pm.cmd.angles[0] = (int)(p->input.pitch * (65536.f / 360)) & 65535;
     pm.cmd.angles[1] = (int)(fmodf(p->input.yaw, 360) * (65536.f / 360)) & 65535;
     memcpy(pm.mins, ps->mins, sizeof(pm.mins));

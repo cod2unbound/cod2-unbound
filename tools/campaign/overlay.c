@@ -3,6 +3,9 @@
 #include "probe.h"
 #include "overlay.h"
 #include "controls.h"
+#include "actor_vm.h"
+#include "collision.h"
+extern void AngleVectors(const float *, float *, float *, float *);
 #include <strings.h>
 
 extern refexport_t re;
@@ -264,6 +267,22 @@ static void DrawPrompt(SpPresentation *ui)
     }
 }
 
+static void LookAt(SpWorld *w, const SpClock *s)
+{
+    float forward[3], to[3];
+    AngleVectors(s->viewAngles,forward,NULL,NULL);
+    for (int i = 0; i < 3; i++) to[i] = s->eye[i]+forward[i]*512;
+    SpId player = w->host->entities[0].pose.id;
+    SpRayHit hit = {.fraction=1};
+    SpTraceSoldiers(&hit,s->eye,to,player);
+    if (!hit.surface.generation) return;
+    SpRecord *record = w->records+hit.surface.slot;
+    const char *name = SpRead(record,"lookatname");
+    if (!name || !*name || SpLine(w,s->eye,to,player).fraction < hit.fraction) return;
+    Text(Local(name),320,278,.63f,gold,1);
+    Text(Local(SpRead(record,"lookatrole")),320,295,.53f,light,1);
+}
+
 void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentation)
 {
     SpPresentation *ui = &mission->display;
@@ -288,6 +307,7 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
         DrawPrompt(ui);
         return;
     }
+    if (!list) LookAt(mission->world,&f->state);
     Objectives(ui, f, list);
     const SpInventory *inv = &mission->inventory;
     if (inv->current && !inv->disabled) {
@@ -308,7 +328,21 @@ extern void SND_SetEnvironmentEffects(int, const char *, float, float, int);
 extern void SND_DeactivateEnvironmentEffects(int, int);
 int SpPlaySounds(SpMission *mission)
 {
-    static unsigned applied[2];
+    static unsigned applied[2], musicSerial;
+    const SpPresentation *ui = &mission->display;
+    if (ui->musicSerial != musicSerial) {
+        extern void SND_PlayMusicAlias(const snd_alias_t *, snd_alias_system_t);
+        extern void SND_StopMusic(int);
+        if (*ui->music) {
+            const snd_alias_t *alias = Com_PickSoundAlias(ui->music);
+            if (!alias) {
+                fprintf(stderr,"Missing campaign music alias %s\n",ui->music);
+                return 0;
+            }
+            SND_PlayMusicAlias(alias,SASYS_CGAME);
+        } else SND_StopMusic(ui->musicFadeMs);
+        musicSerial = ui->musicSerial;
+    }
     for (int i = 0; i < 2; ++i) {
         const SpReverb *e = mission->display.reverb+i;
         if (applied[i] == e->serial) continue;

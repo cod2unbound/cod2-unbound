@@ -6,7 +6,7 @@ const SpField soldierFields[] = {
     SP_FIELD(SpSoldier, agent.who, "slot+generation"), SP_FIELD(SpSoldier, agent.team, "mask"),
     SP_FIELD(SpSoldier, agent.stances, "mask"), SP_FIELD(SpSoldier, agent.avoid, "node"),
     SP_FIELD(SpSoldier, target, "slot+generation"), SP_FIELD(SpSoldier, follow, "slot+generation"),
-    SP_FIELD(SpSoldier, friendlyChain, "slot+generation"),
+    SP_FIELD(SpSoldier, friendlyChain, "slot+generation"), SP_FIELD(SpSoldier, volume, "slot+generation"),
     SP_FIELD(SpSoldier, order, "order"), SP_FIELD(SpSoldier, goal, "node"),
     SP_FIELD(SpSoldier, cover, "node"), SP_FIELD(SpSoldier, anchor, "node"),
     SP_FIELD(SpSoldier, hopStep, "i32"), SP_FIELD(SpSoldier, hopRise, "i32"),
@@ -109,6 +109,7 @@ int ActorOrder(SpSquad *s, SpSoldier *a, int order, int node, const float *point
     a->agent.avoid = -1;
     a->order = order;
     a->follow = follow;
+    a->volume = (SpId){0};
     a->goal = order == ACT_NODE || order == ACT_COVER ? node : -1;
     if (point)
         memcpy(a->position, point, sizeof(a->position));
@@ -508,7 +509,8 @@ static int Think(SpSquad *s, SpSoldier *a)
     }
     if (!to)
         Log(s, a, "hold");
-    else if (NavDistance2(Pos(s, a), to) <= radius*radius) {
+    else if (NavDistance2(Pos(s, a), to) <= radius*radius &&
+               (!a->volume.generation || (s->inVolume && s->inVolume(a->volume,Pos(s,a))))) {
         if (node >= 0)
             a->stance = NavStance(s->nav->nodes[node].stance & a->agent.stances);
         if (!a->arrived && a->order != ACT_AUTO) {

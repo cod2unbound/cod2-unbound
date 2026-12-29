@@ -167,6 +167,7 @@ int ActorVMTick(void)
     if (!vm.collision)
         return 1;
     SpHost *h = Host();
+    vm.squad.inVolume = MissionInVolume;
     if (h->pending+vm.pending > SP_COMMANDS)
         return 0;
     memmove(h->queue+vm.pending, h->queue, h->pending*sizeof(SpCommand));
@@ -207,6 +208,43 @@ int SpActorPosture(SpId id)
     SpSoldier *a = ActorFor(&vm.squad,id);
     if (!a) return NAV_STAND;
     return a->hopStep ? NAV_AIR : a->stance;
+}
+
+/* Clip the same segment against live character bounds after tracing map
+   brushes. Endpoints inside a hull and parallel rays need no division. */
+void SpTraceSoldiers(SpRayHit *hit, const float *from, const float *to, SpId ignore)
+{
+    if (!vm.collision) return;
+    for (unsigned i = 0; i < vm.squad.count; i++) {
+        const SpSoldier *a = vm.squad.soldiers+i;
+        SpId id = a->agent.who;
+        if (id.generation == ignore.generation) continue;
+        SpBody *b = SpBodyFor(vm.graph.world,id);
+        if (!b || b->dead) continue;
+        const float *p = Host()->entities[id.slot].pose.origin;
+        float height = a->stance == NAV_PRONE ? 30 : a->stance == NAV_CROUCH ? 50 : 72;
+        float low[] = {p[0]-15,p[1]-15,p[2]}, high[] = {p[0]+15,p[1]+15,p[2]+height};
+        float enter = 0, leave = hit->fraction, side = 0;
+        int axis = 0;
+        for (int j = 0; j < 3; j++) {
+            float d = to[j]-from[j];
+            if (!d) {
+                if (from[j] < low[j] || from[j] > high[j]) leave = -1;
+                continue;
+            }
+            float near = ((d > 0 ? low[j] : high[j])-from[j])/d;
+            float far = ((d > 0 ? high[j] : low[j])-from[j])/d;
+            if (near > enter) {
+                enter = near;
+                axis = j;
+                side = d > 0 ? -1 : 1;
+            }
+            leave = fminf(leave,far);
+        }
+        if (enter > leave || enter >= hit->fraction) continue;
+        *hit = (SpRayHit){.fraction=enter,.surface=id};
+        hit->normal[axis] = side;
+    }
 }
 
 int ActorVMPending(void)
@@ -438,6 +476,49 @@ static void Danger(int arc)
     } else if (!NavBadPlace(&vm.graph, name, pos, Scr_GetFloat(3), Scr_GetFloat(4), teams, ticks))
         Failure("badplace-cylinder", 0);
 }
+/* Scripted explosions use a linear falloff to the closest point of the
+   standing, crouched or prone hull. Solid cover blocks the blast. */
+static void RadiusDamage(void)
+{
+    if (Scr_GetNumParam() != 4) Stop("function radiusdamage-arguments");
+    float origin[3];
+    Scr_GetVector(0,origin);
+    float radius = Scr_GetFloat(1), inner = Scr_GetFloat(2), outer = Scr_GetFloat(3);
+    if (!(radius > 0 && radius <= 1e6f && inner >= 0 && inner < 2147483648.f &&
+          outer >= 0 && outer < 2147483648.f)) Failure("blast-range",0);
+    SpHost *h = Host();
+    Nav *g = &vm.graph;
+    for (unsigned i = 0; i < h->count; ++i) {
+        SpBody *b = g->world->bodies+i;
+        if (b->dead || b->damageable < 0 || !SpResolve(h,b->id)) continue;
+        SpSoldier *a = ActorFor(&vm.squad,b->id);
+        if (!a && !b->damageable && b->trigger != SP_DAMAGE) continue;
+        const float *p = h->entities[i].pose.origin;
+        float point[3];
+        memcpy(point,p,sizeof(point));
+        if (a) {
+            float height = a->stance == NAV_PRONE ? 30 : a->stance == NAV_CROUCH ? 50 : 72;
+            for (int j = 0; j < 2; j++)
+                point[j] = fminf(p[j]+15,fmaxf(p[j]-15,origin[j]));
+            point[2] = fminf(p[2]+height,fmaxf(p[2],origin[2]));
+        }
+        float distance = sqrtf(NavDistance2(point,origin));
+        if (distance > radius || (distance > 0 && g->trace && g->trace(g->context,origin,point,0)))
+            continue;
+        int amount = (int)(inner+(outer-inner)*(distance/radius));
+        if (amount <= 0) continue;
+        unsigned first = h->pending;
+        if (a ? !ActorDamage(&vm.squad,a,amount) : !SpHurt(g->world,b->id,amount))
+            Failure("blast-damage",i);
+        SpCommand *event = h->queue+first;
+        event->blast = 1;
+        memcpy(event->point,point,sizeof(point));
+        for (int j = 0; j < 3; j++)
+            event->direction[j] = distance > 0 ? (point[j]-origin[j])/distance : 0;
+        Defer(b->id,first);
+    }
+}
+
 static void Arc(void) { Danger(1); }
 static void DangerCylinder(void) { Danger(0); }
 static void Forget(void) { NavForget(&vm.graph, Scr_GetString(0)); }
@@ -474,6 +555,12 @@ static void NearNode(scr_entref_t ref)
     SpSoldier *a = Soldier(ref);
     Scr_AddBool(NavDistance2(Entity(ref)->pose.origin, vm.graph.nodes[NodeArg()].pos) <= a->radius*a->radius);
 }
+static void GoalVolume(scr_entref_t ref)
+{
+    SpSoldier *a = Soldier(ref);
+    a->volume = Scr_GetType(0) ? Entity(Scr_GetEntityRef(0))->pose.id : (SpId){0};
+    a->arrived = 0;
+}
 static void InGoal(scr_entref_t ref)
 {
     SpSoldier *a = Soldier(ref);
@@ -483,7 +570,8 @@ static void InGoal(scr_entref_t ref)
     SpEntity *e = SpResolve(Host(), a->follow);
     const float *to = a->order == ACT_POSITION ? a->position : e ? e->pose.origin :
                       a->goal >= 0 ? vm.graph.nodes[a->goal].pos : NULL;
-    Scr_AddBool(to && NavDistance2(point, to) <= a->radius*a->radius);
+    Scr_AddBool(to && NavDistance2(point, to) <= a->radius*a->radius &&
+                (!a->volume.generation || MissionInVolume(a->volume,point)));
 }
 static void BestCover(scr_entref_t ref)
 {
@@ -612,6 +700,7 @@ BuiltinFunction ActorVMFunction(const char *name)
 {
     if (!vm.collision) return NULL;
     static const struct { const char *name; void (*call)(void); } registry[] = {
+        {"radiusdamage", RadiusDamage},
         {"getallnodes", AllNodes}, {"getaiarray", AllAI}, {"getspawnerarray", AllSpawners},
         {"getspawnerteamarray", TeamSpawners}, {"isai", IsAI}, {"issentient", IsSentient},
         {"badplace_arc", Arc}, {"badplace_cylinder", DangerCylinder}, {"badplace_delete", Forget}, {0}
@@ -627,6 +716,9 @@ BuiltinMethod ActorVMMethod(const char *name)
     if (!vm.collision) return NULL;
     static const struct { const char *name; void (*call)(scr_entref_t); } registry[] = {
         {"setspawnerteam", SpawnTeam}, {"dospawn", DoSpawn},
+        /* The forced variant uses the same template and count. We do
+           not yet reject ordinary spawns on visibility or occupancy. */
+        {"stalingradspawn", DoSpawn}, {"setgoalvolume", GoalVolume},
         {"setfriendlychain", FriendlyChain},
         {"setgoalnode", GoalNode}, {"setgoalpos", GoalPosition}, {"setgoalentity", GoalEntity},
         {"usecovernode", UseCover}, {"findbestcovernode", BestCover},

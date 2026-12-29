@@ -26,6 +26,7 @@ typedef struct {
     SpRecord *records;
     SpId start, vehicle;
     unsigned starts, targets, triggers, brushes;
+    unsigned blockedButtons;
     int using, playerStance; /* PM_GetEffectiveStance after collision */
 } SpWorld;
 extern const SpField spBodyFields[], spWorldFields[];

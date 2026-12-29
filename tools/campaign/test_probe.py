@@ -258,13 +258,17 @@ class ScriptTests(unittest.TestCase):
     def test_live_shared_world(self):
         blob = (b'classname\0trigger_use\0targetname\0button\0radius\00080\0height\00064\0\0'
                 b'classname\0script_brushmodel\0targetname\0lift\0model\0*2\0\0'
-                b'classname\0trigger_once\0targetname\0sensor\0model\0*1\0origin\00020 0 0\0\0')
+                b'classname\0trigger_once\0targetname\0sensor\0model\0*1\0origin\00020 0 0\0\0'
+                b'classname\0worldspawn\0\0')
         setup = f'entities {len(blob)}\n'.encode() + blob
         setup += b'weapon dummy 2 4 4 4\ngun dummy xmodel/prop_test\n'
         payload = sweep.script_input({'maps/demo.gsc': b"""
             main() {
                 e = getent("lift", "targetname");
                 thread check_world_damage();
+                musicplay("test_score");
+                level.player allowprone(false);
+                level.player allowcrouch(false);
                 if (!soundexists("test_voice") || soundexists("no_voice")) wrong_alias();
                 level.player setreverb("snd_enveffectsprio_level", "stonecorridor", 1, .25, .75);
                 level.player deactivatereverb("snd_enveffectsprio_shellshock", .1);
@@ -305,12 +309,15 @@ class ScriptTests(unittest.TestCase):
                 if (isdefined(refill)) stale_pickup();
                 if (e.angles != (0,5,0)) wrong_rotation();
                 if (gettime() != 300) early();
+                level.player allowprone(true);
+                musicstop(.75);
                 if (!isdefined(level.damaged)) missed_world_damage();
                 reached();
             }
             check_world_damage() {
                 level.player waittill("damage", amount, attacker, dir, point, kind);
-                if (amount != 7 || isdefined(attacker) || kind != "MOD_UNKNOWN") bad_world_damage();
+                if (amount != 7 || attacker == level.player || attacker.classname != "worldspawn" ||
+                    kind != "MOD_UNKNOWN") bad_world_damage();
                 level.damaged = true;
             }"""})
         subprocess.run([BUILD/'campaign_live_test'], input=setup + payload, check=True, timeout=10)

@@ -117,14 +117,16 @@ These are the behaviors in the map-backed worker.
 | Receiver | Names | Behavior |
 | --- | --- | --- |
 | Level | `getnode`, `getnodearray`, `getallnodes` | Find a unique matching node, all matches or every live graph node. |
+| Level | `bullettrace`, `radiusdamage` | Clip a ray to standing, crouched or prone bounds if requested. Scripted blasts check cover and use linear falloff. |
 | Level | `getspawnerarray`, `getspawnerteamarray`, `getaiarray` | List sources or live soldiers separately. Team arguments select allies, axis or both. |
 | Level | `isai`, `issentient`, `isalive` | Test soldier identity, participation including the player, or living health. |
 | Level | `badplace_cylinder`, `badplace_arc`, `badplace_delete` | Add or replace named danger, create independent unnamed danger or remove by name. Durations use seconds, with -1 lasting until removal. Arcs accept left and right angles in degrees about a horizontal direction, up to 180 degrees total. |
-| Spawner | `setspawnerteam`, `dospawn` | Change the team of future soldiers or create a separate soldier and consume one positive count. An exhausted source returns undefined. |
+| Spawner | `setspawnerteam`, `dospawn`, `stalingradspawn` | Change the team or create a soldier from the template. Both spawn calls consume one positive count. Neither checks visibility or crowding yet. An exhausted source returns undefined. |
 | Node or brush | `disconnectpaths`, `connectpaths` | Disable or enable the node, or impose or release a navigation block on a brush. Solid geometry still blocks movement. |
 | Player | `setfriendlychain` | Give allies a preferred chain of cover marks. Only reachable and safe positions qualify. Passing undefined clears the preference. |
 | Soldier | `setgoalnode`, `setgoalpos`, `setgoalentity` | Route to a node, position or moving entity. Notify `goal` upon arrival. Node orders reserve cover when applicable. A group can share a destination with a script arrival radius. |
 | Soldier | `usecovernode`, `findbestcovernode` | Try to claim a specific place or find nearby reachable cover, checking occlusion against a visible opponent. The search accepts no preference arguments yet. |
+| Soldier | `setgoalvolume` | Restrict arrival to the named volume in addition to the goal radius. A new destination or undefined clears it. |
 | Soldier | `nearnode`, `isingoal`, `maymovetopoint` | Test node proximity, a point against the goal radius, or a straight trace at the current stance. |
 | Soldier | `allowedstances`, `isstanceallowed`, `getstance` | Replace the stance mask, test a stance or read the current one. |
 | Soldier | `cansee`, `canshoot` | Trace sight to another participant or test a target point from a supplied offset, including friendly bodies. |

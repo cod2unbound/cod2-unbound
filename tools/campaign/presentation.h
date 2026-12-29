@@ -32,6 +32,8 @@ typedef struct {
 } SpReverb;
 typedef struct {
     SpReverb reverb[2];
+    char music[128];
+    unsigned musicSerial, musicFadeMs;
     SpHud hud[SP_HUD];
     SpObjective objectives[SP_OBJECTIVES];
     SpSound sounds[SP_SOUNDS];
