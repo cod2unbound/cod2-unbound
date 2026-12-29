@@ -9,6 +9,7 @@ const SpField soldierFields[] = {
     SP_FIELD(SpSoldier, friendlyChain, "slot+generation"), SP_FIELD(SpSoldier, volume, "slot+generation"),
     SP_FIELD(SpSoldier, order, "order"), SP_FIELD(SpSoldier, goal, "node"),
     SP_FIELD(SpSoldier, cover, "node"), SP_FIELD(SpSoldier, anchor, "node"),
+    SP_FIELD(SpSoldier, noclip, "bool"),
     SP_FIELD(SpSoldier, hopStep, "i32"), SP_FIELD(SpSoldier, hopRise, "i32"),
     SP_FIELD(SpSoldier, next, "node"), SP_FIELD(SpSoldier, stance, "mask"),
     SP_FIELD(SpSoldier, passive, "bool"), SP_FIELD(SpSoldier, pacifist, "bool"),
@@ -274,7 +275,7 @@ static int ClearHull(SpSquad *s, SpSoldier *a, const float *p, int stance)
         return 0;
     for (unsigned i = 0; i < s->count; i++) {
         SpSoldier *b = s->soldiers+i;
-        if (a == b || !Alive(s, b))
+        if (a == b || b->noclip || !Alive(s, b))
             continue;
         float *q = Pos(s, b);
         float x = p[0]-q[0], y = p[1]-q[1];
@@ -287,7 +288,7 @@ static int ClearHull(SpSquad *s, SpSoldier *a, const float *p, int stance)
 
 static int Clear(SpSquad *s, SpSoldier *a, const float *p)
 {
-    return ClearHull(s,a,p,a->stance);
+    return a->noclip || ClearHull(s,a,p,a->stance);
 }
 
 static int Walk(SpSquad *s, SpSoldier *a, const float *to)
@@ -323,7 +324,7 @@ static int Occupied(SpSquad *s, SpSoldier *a, int node)
     const float *p = s->nav->nodes[node].pos;
     for (unsigned i = 0; i < s->count; i++) {
         SpSoldier *b = s->soldiers+i;
-        if (b == a || !Alive(s, b))
+        if (b == a || b->noclip || !Alive(s, b))
             continue;
         float *q = Pos(s, b);
         float dx = p[0]-q[0], dy = p[1]-q[1];
@@ -393,6 +394,10 @@ static const char *MountLadder(SpSquad *s, SpSoldier *a, int goal)
 static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
 {
     Nav *g = s->nav;
+    if (a->noclip) {
+        Walk(s,a,to);
+        return "noclip";
+    }
     /* A short final approach to an authored animation mark need not
        retrace an old waypoint after the actor leaves a moving vehicle. */
     if (s->scripted && NavDistance2(Pos(s,a),to) < 192*192 && Clear(s,a,to) &&
