@@ -105,6 +105,8 @@ static void DrawElement(const SpHud *e)
     Rect(x,y,w,h,rgba,CL_RegisterMaterial(e->shader,7));
 }
 
+#include "vehicle_compass.inc"
+
 static void Objectives(const SpPresentation *ui, const SpFrame *f, int list)
 {
     float y = 44;
@@ -274,6 +276,7 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
         DrawPrompt(ui);
         return;
     }
+    VehicleCompass(mission->world, f);
     Objectives(ui, f, list);
     const SpInventory *inv = &mission->inventory;
     if (inv->current && !inv->disabled) {

@@ -42,12 +42,14 @@ class VehicleCheckpoints(unittest.TestCase):
             a = getvehiclenode("a","targetname");
             b = getvehiclenode("b","targetname");
             level.player playerlinktodelta(v);
+            v addvehicletocompass();
             v attachpath(a);
             v setswitchnode(a,b);
             v setspeed(20,0);
             v startpath();
             v waittill("reached_end_node");
             if (v.origin != b.origin || level.player.origin != v.origin) slipped();
+            v removevehiclefromcompass();
             v.health = 0;
             v waittill("death");
             changelevel("next",false);

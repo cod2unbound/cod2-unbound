@@ -34,7 +34,7 @@ replays the same commands and compares the per-tick results and gun events.
 A separate drive saves midway and checks every later frame and command
 through the second shot in a fresh worker. The checkpoint tests also cover
 a switched route, an attached rider, pending destruction, a mounted gun's
-cooldown and an exit. Version 6 captures controls, seat and gun owners,
+cooldown and an exit. Version 7 captures compass markers, controls, seat and gun owners,
 movement, damage, weapon timing, slot order and deferred notifications.
 The worker reconstructs immutable route and attachment data from the
 verified inputs as described in [the checkpoint notes](save.md).
@@ -50,7 +50,8 @@ python3 -B tools/campaign/play.py --check --vehicle --map libya --client "$CLIEN
 
 Use `88ridge` for the other opening. The fixture takes the driver's seat,
 steers and fires in an isolated mission. The first image shows the vehicle
-from outside. The second uses the player camera. The check requires wheel
+from outside. The second uses the player camera. Nearby vehicles marked
+by the fixture appear on the existing objective compass. The check requires wheel
 updates, ground marks, dust, an active engine channel, cannon playback
 and travel. Its script uses an 8192-inch draw distance to keep the large
 outdoor stages within the client scene budget. It leaves the system

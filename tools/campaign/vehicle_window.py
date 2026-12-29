@@ -12,6 +12,11 @@ def fixture(game, args):
         main() {
             setculldist(8192);
             v = getent("startinside","script_noteworthy");
+            cars = getentarray("script_vehicle","classname");
+            for (i = 0; i < cars.size; i++) {
+                if (cars[i] != v && distance(cars[i].origin,v.origin) < 2000)
+                    cars[i] addvehicletocompass();
+            }
             v useby(level.player);
             v waittill("turret_fire");
             v waittill("turret_fire");

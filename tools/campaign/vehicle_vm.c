@@ -96,7 +96,7 @@ int SpVehicleViewFor(SpWorld *w, SpId id, SpVehicleView *view)
     if (!v) return 0;
     const VehicleDef *d = v->def;
     *view = (SpVehicleView){.hull=v->hull,.wheels=v->wheels,.wreck=v->wreck,
-                            .burning=v->burning,.speed=v->speed,.distance=v->distance,
+                            .burning=v->burning,.compass=v->compass && !v->wreck,.speed=v->speed,.distance=v->distance,
                             .scroll=d->scroll,.sound=d->sound};
     view->parked = !v->wreck && !v->running && !v->grounded && !v->distance &&
                    !v->owner.generation && !strcmp(d->kind,"tank");
@@ -341,6 +341,9 @@ static const char *Label(unsigned arg)
     return Scr_GetType(arg) == 3 ? Scr_GetIString(arg) : Scr_GetString(arg);
 }
 
+static void MarkVehicle(scr_entref_t ref) { Car(ref)->compass = 1; }
+static void UnmarkVehicle(scr_entref_t ref) { Car(ref)->compass = 0; }
+
 static void LookAt(scr_entref_t ref)
 {
     Vehicle *v = Car(ref);
@@ -350,6 +353,7 @@ static void LookAt(scr_entref_t ref)
 BuiltinMethod VehicleMethod(const char *name)
 {
     static const struct { const char *name; void (*fn)(scr_entref_t); } methods[] = {
+        {"addvehicletocompass",MarkVehicle}, {"removevehiclefromcompass",UnmarkVehicle},
         {"getwheelsurface",WheelSurface},
         {"freevehicle",FreeVehicle}, {"useby",Use}, {"getvehicleowner",Owner}, {"setvehiclelookattext",LookAt},
         {"playerlinktodelta",Delta}, {"playerlinktoabsolute",Absolute},
