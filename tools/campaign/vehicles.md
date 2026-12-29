@@ -31,6 +31,13 @@ named successor and waiting for the arrival, and checks the player
 attachment and release on the Rhine, Libya and 88 Ridge. The last two
 have a player Crusader. The driving check loads each collision map twice,
 replays the same commands and compares the per-tick results and gun events.
+A separate drive saves midway and checks every later frame and command
+through the second shot in a fresh worker. The checkpoint tests also cover
+a switched route, an attached rider, pending destruction, a mounted gun's
+cooldown and an exit. Version 6 captures controls, seat and gun owners,
+movement, damage, weapon timing, slot order and deferred notifications.
+The worker reconstructs immutable route and attachment data from the
+verified inputs as described in [the checkpoint notes](save.md).
 
 For the silent window test, prepare the regular native campaign client
 and real shader cache first. Set `CLIENT` to that executable and `OUT` to

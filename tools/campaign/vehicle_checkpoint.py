@@ -1,0 +1,89 @@
+"""Check every later state and command in a fresh VM with the same controls."""
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+import save_sweep as replay
+import sweep
+
+BUILD = Path(sys.argv.pop(1)).resolve()
+
+
+class VehicleCheckpoints(unittest.TestCase):
+    def resume(self, records, script, route, at, extra=b''):
+        data = bytearray()
+        for row in records:
+            for k, v in row.items():
+                data.extend(f'{k}\0{v}\0'.encode())
+            data.append(0)
+        payload = f'entities {len(data)}\n'.encode() + data + extra
+        payload += sweep.script_input({'maps/demo.gsc': script})
+        with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
+            def invoke(mode, commands, tick=0):
+                return replay.lines(replay.worker(BUILD, Path(tmp), 'demo', payload, mode, commands, tick))
+            control = invoke('run', route)
+            saved = invoke('save', route, at)
+            self.assertEqual(replay.frames(saved), replay.frames(control))
+            self.assertFalse(any(s.startswith(('stopped ', 'blocked ')) for s in saved), saved[-8:])
+            marker, = [s for s in saved if s.startswith(f'saved {at} ')]
+            self.assertGreater(int(marker.split()[2]), 0)
+            loaded = invoke('load', route[at:])
+            self.assertEqual(replay.stream(saved, marker), replay.stream(loaded, f'restored {at}'))
+            self.assertTrue(any(s.startswith('transition ') and s.endswith(' next') for s in loaded), loaded[-8:])
+
+    def test_junction_rider_and_queued_destruction(self):
+        rows = [dict(classname='script_vehicle', targetname='truck', health=200),
+                dict(classname='info_vehicle_node', targetname='a', origin='100 0 0'),
+                dict(classname='info_vehicle_node', targetname='b', origin='100 80 0')]
+        script = b'''
+        main() {
+            v = getent("truck","targetname");
+            a = getvehiclenode("a","targetname");
+            b = getvehiclenode("b","targetname");
+            level.player playerlinktodelta(v);
+            v attachpath(a);
+            v setswitchnode(a,b);
+            v setspeed(20,0);
+            v startpath();
+            v waittill("reached_end_node");
+            if (v.origin != b.origin || level.player.origin != v.origin) slipped();
+            v.health = 0;
+            v waittill("death");
+            changelevel("next",false);
+        }
+        '''
+        self.resume(rows, script, '.'*15, 3)
+        self.resume(rows, script, '.'*15, 11)
+
+    def test_mounted_cooldown_and_exit(self):
+        rows = [dict(classname='misc_turret', targetname='gun', origin='36 0 0')]
+        self.resume(rows, b'''
+        main() {
+            g = getent("gun","targetname");
+            level.player useturret(g);
+            g waittill("turret_fire");
+            g waittill("turret_fire");
+            level.player waittill("turret_deactivate");
+            if (isdefined(g getturretowner())) occupied();
+            changelevel("next",false);
+        }
+        ''', 'kkk.e..', 1)
+
+    def test_tank_hull_and_turret(self):
+        rows = [dict(classname='script_vehicle', vehicletype='demo', targetname='tank',
+                     script_noteworthy='startinside', origin='0 0 0')]
+        self.resume(rows, b'''
+        main() {
+            v = getent("tank","targetname");
+            v useby(level.player);
+            v waittill("turret_fire");
+            v waittill("turret_fire");
+            if (distance(v.origin,(0,0,0)) < 10) stationary();
+            changelevel("next",false);
+        }
+        ''', 'wwwwdkjwk...', 6, b'vehicle demo tank 25 15 60 180 180 40 40 90 gun\n')
+
+
+if __name__ == '__main__':
+    unittest.main()

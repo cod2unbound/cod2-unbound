@@ -4,3 +4,5 @@ target_link_libraries(campaign_vehicle_clip_test PRIVATE campaign_vm)
 add_test(NAME vehicles COMMAND campaign_vehicle_test)
 add_test(NAME vehicle_scripts COMMAND "${Python3_EXECUTABLE}" -B
     "${CMAKE_CURRENT_SOURCE_DIR}/vehicle_test.py" "$<TARGET_FILE_DIR:campaign_map>")
+add_test(NAME vehicle_checkpoints COMMAND "${Python3_EXECUTABLE}" -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/vehicle_checkpoint.py" "$<TARGET_FILE_DIR:campaign_map>")

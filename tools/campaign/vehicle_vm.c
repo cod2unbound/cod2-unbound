@@ -21,6 +21,7 @@ void SpVehicleGroundProvider(const char *(*query)(SpWorld *,const float *))
     surfaceAt = query;
 }
 
+#include "vehicle_save.inc"
 static VehicleDef definitions[128];
 static unsigned definitionCount;
 

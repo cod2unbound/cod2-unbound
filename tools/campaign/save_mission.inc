@@ -165,5 +165,6 @@ unsigned SpCaptureVM(SpBuffer *out, SpCaptureBrushes brushes)
     SpFields(out, &m->inventory, spInventoryFields, Weapons);
     SpFields(out, &m->display, spPresentationFields, DisplayField);
     SpCaptureActors(out, brushes);
+    SpCaptureVehicles(out);
     return SpArchiveThreads(out);
 }

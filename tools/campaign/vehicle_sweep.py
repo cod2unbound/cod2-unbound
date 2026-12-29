@@ -6,7 +6,9 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 
+import save_sweep as replay
 import sweep
 import vehicle_data
 
@@ -39,6 +41,24 @@ def route_exercise(nodes):
         if (distance(car.origin,next.origin) > 9) wrong_link();
         car freevehicle();
     """
+
+
+def driver_checkpoint(build, stage, data, payload):
+    controls = 'w'*8 + 'k' + 'w'*7 + 'd'*5 + 'j' + 'w'*30 + 'k...'
+    at = 16
+    with tempfile.TemporaryDirectory(dir=build) as tmp:
+        def run(mode, route, checkpoint=0):
+            return replay.lines(replay.worker(build, Path(tmp), stage, payload, mode, route,
+                                              checkpoint, bsp=data))
+        control = run('run', controls)
+        saved = run('save', controls, at)
+        marker, = [s for s in saved if s.startswith(f'saved {at} ')]
+        restored = run('load', controls[at:])
+        if (replay.frames(control) != replay.frames(saved) or
+                replay.stream(saved, marker) != replay.stream(restored, f'restored {at}') or
+                not any(s.endswith(' second_shot') for s in restored) or
+                any(s.startswith(('stopped ', 'blocked ')) for s in saved)):
+            raise ValueError(f'{stage} differs across tank checkpoint')
 
 
 def main(build, game):
@@ -101,7 +121,8 @@ def main(build, game):
                     raise ValueError((stage, run.stdout[-512:], run.stderr[-512:]))
             if runs[0].stdout != runs[1].stdout:
                 raise ValueError(f'{stage} diverged on replay')
-            totals.update(driver_replays=1)
+            driver_checkpoint(build, stage, data, payload)
+            totals.update(driver_replays=1, driver_checkpoints=1)
         totals.update(maps=1, routes=bool(nodes), vehicles=vehicles, nodes=len(nodes), unresolved=len(broken))
         print(json.dumps(dict(stage=stage, nodes=len(nodes), vehicles=vehicles, unresolved=broken)))
     print(dict(totals), file=sys.stderr)

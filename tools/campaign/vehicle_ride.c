@@ -12,7 +12,7 @@ extern void AnglesToAxis(const float *, float (*)[3]);
 const SpField riderFields[] = {
     SP_FIELD(Rider,id,"slot+generation"), SP_FIELD(Rider,parent,"slot+generation"),
     SP_FIELD(Rider,local,"vec3"), SP_FIELD(Rider,angle,"vec3"), SP_FIELD(Rider,yaw,"f32"),
-    SP_FIELD(Rider,absolute,"bool"), SP_FIELD(Rider,tag,"string"), {0}
+    SP_FIELD(Rider,absolute,"bool"), SP_FIELD(Rider,tag,"string128"), {0}
 };
 
 const float *VehicleTag(Fleet *f, SpId id, const char *tag)

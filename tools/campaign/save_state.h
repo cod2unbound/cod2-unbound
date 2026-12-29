@@ -11,6 +11,7 @@ void SpCaptureObstacles(SpBuffer *, const Nav *);
 typedef void (*SpCaptureBrushes)(SpBuffer *, const Nav *);
 void SpCaptureActors(SpBuffer *, SpCaptureBrushes);
 void SpCaptureArms(SpBuffer *);
+void SpCaptureVehicles(SpBuffer *);
 unsigned SpArchiveThreads(SpBuffer *);
 SP_API int SpConfigureSave(unsigned skill, const unsigned char *settings);
 SP_API int SpMissionOutcome(void);

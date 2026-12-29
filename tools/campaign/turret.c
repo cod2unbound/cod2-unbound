@@ -15,6 +15,7 @@ const SpField gunFields[] = {
     SP_FIELD(Gun,mounted,"bool"), SP_FIELD(Gun,disabled,"bool"), SP_FIELD(Gun,health,"i32"),
     SP_FIELD(Gun,firing,"bool"), SP_FIELD(Gun,aimPoint,"bool"), SP_FIELD(Gun,aligned,"bool"),
     SP_FIELD(Gun,fireOrder,"i32"), SP_FIELD(Gun,requested,"bool"), SP_FIELD(Gun,next,"u32"),
+    SP_FIELD(Gun,burst,"u32"), SP_FIELD(Gun,pause,"u32"),
     SP_FIELD(Gun,burstEnd,"u32"), SP_FIELD(Gun,pauseEnd,"u32"), {0}
 };
 
