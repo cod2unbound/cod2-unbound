@@ -80,3 +80,16 @@ void CallsCycleOffset(void)
             delta[k] += local[j]*axis[j][k];
     Scr_AddVector(delta);
 }
+
+/* The VM stores a function parameter as a program offset in this 64-bit
+   host. Enter it as an entity thread so waits and endons keep their self. */
+void CallsCustomAnim(scr_entref_t ref)
+{
+    extern scrVmPub_t scrVmPub;
+    extern scr_thread_t Scr_ExecEntThreadNum(int,int,scr_func_t,unsigned);
+    extern void Scr_FreeThread(int);
+    if (scrVmPub.outparamcount != 1 || scrVmPub.top->type != 9)
+        Failure("animcustom-function",ref.entnum);
+    scr_func_t entry = scrVmPub.top->u.codePosValue;
+    Scr_FreeThread(Scr_ExecEntThreadNum(ref.entnum,ref.classnum,entry,0));
+}

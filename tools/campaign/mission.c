@@ -1667,6 +1667,7 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "pushplayer")) return (BuiltinMethod)PushPlayer;
     if (!strcmp(name, "gettagorigin")) return (BuiltinMethod)TagOrigin;
     if (!strcmp(name, "gettagangles")) return (BuiltinMethod)TagAngles;
+    if (!strcmp(name, "animcustom")) return (BuiltinMethod)CallsCustomAnim;
     if (!strcmp(name, "animscripted")) return (BuiltinMethod)AnimScripted;
     if (!strcmp(name, "setanimknobrestart")) return (BuiltinMethod)TalkAnim;
     if (!strcmp(name, "setanim") || !strcmp(name, "setanimrestart")) return (BuiltinMethod)SetAnim;

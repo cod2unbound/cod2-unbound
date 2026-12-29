@@ -111,6 +111,24 @@ class ScriptTests(unittest.TestCase):
         row = sweep.run_script(BUILD/'campaign_script','demo',data+sweep.script_input({'maps/demo.gsc':body}))
         self.assertEqual(row['result'],'returned')
 
+    def test_animation_callback(self):
+        body = b"""
+        main() {
+            e = spawn("script_model",(0,0,0));
+            e animcustom(::move);
+            e waittill("moved");
+            if (e.origin != (4,5,6) || gettime() != 50) bad_move();
+            complete();
+        }
+        move() {
+            wait .05;
+            self.origin = (4,5,6);
+            self notify("moved");
+        }
+        """
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', sweep.script_input({'maps/demo.gsc': body}))
+        self.assertEqual(row['result'], 'stopped function complete')
+
     def test_note_library(self):
         import io
         import calls_data

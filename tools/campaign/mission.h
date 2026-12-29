@@ -43,6 +43,7 @@ void CallsAddTracer(const float *,const float *);
 int CallsShotData(const char *);
 int MissionShotIndex(const char *);
 void CallsCycleOffset(void);
+void CallsCustomAnim(scr_entref_t);
 void CallsSunStart(SpPresentation *);
 void CallsSetSun(void);
 void CallsResetSun(void);
