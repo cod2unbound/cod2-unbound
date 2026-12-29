@@ -111,7 +111,7 @@ static void DrawScene(const SpFrame *frame, void *ctx)
     re.EndView(0);
     re.DoneRenderingViews();
     SpOverlayDraw(view->mission, frame, view->list, 0);
-    int capture = view->fixture ? (s->tick == 24 || s->tick == 80) :
+    int capture = view->fixture ? (s->tick == 107 || s->tick == 184) :
                   view->record ? (s->tick >= 80 && s->tick <= 1232 && !(s->tick % 4)) :
                   (s->tick == 163 || s->tick == 820);
     if (view->check && capture) {

@@ -36,7 +36,9 @@ static struct {
     int engine[SP_WEAPONS], catalogue[SP_WEAPONS];
     SpRig guns[SP_WEAPONS];
     struct XModel *models[SP_WEAPONS];
-    Projectile grenades[16];
+    Projectile grenades[16], burstsThisTick[16];
+    unsigned pending, effects;
+    FxImpactTable *impacts;
     MaterialHandle hole;
     playerState_t frame;
     unsigned shots, marks, throws, bursts, aimed, reloaded;
@@ -312,7 +314,8 @@ static void Grenades(SpPlayer *p)
         if (h->state.tick >= g->until) {
             ++arms.bursts;
             fprintf(stderr, "Burst %s tick %u\n", def->szInternalName, h->state.tick);
-            Sound(def->szProjExplosionSound, g->origin);
+            arms.burstsThisTick[arms.pending++] = *g;
+            Sound(*def->szProjExplosionSound ? def->szProjExplosionSound : "grenade_explode_default", g->origin);
             SpEmit(h, h->entities[0].pose.id, "grenade_exploded");
             g->index = 0;
             continue;
@@ -394,8 +397,42 @@ int SpArmsCheck(int fixture)
 {
     fprintf(stderr,"Weapons checked: %u shots, %u marks, %u throws, %u bursts, %u aim ticks, %u reload ticks\n",
             arms.shots,arms.marks,arms.throws,arms.bursts,arms.aimed,arms.reloaded);
-    if (fixture) return arms.throws >= 2 && arms.bursts >= 2;
+    if (fixture) return arms.throws >= 2 && arms.bursts >= 2 && arms.effects == arms.bursts;
     return arms.shots && arms.marks && arms.aimed && arms.reloaded;
+}
+
+static void Effects(refdef_t *camera)
+{
+    if (!arms.pending && !arms.effects) return;
+    extern FxImpactTable *CG_RegisterImpactEffects(const char *);
+    extern EffectTemplate *FX_RegisterEffect(const char *);
+    extern void FX_PlayEffect(EffectTemplate *, const float *, const float *);
+    extern void FX_AdjustTime(int), CL_FX_AdjustCamera(refdef_t *);
+    extern void R_UpdateEffectsNonBolt(void), R_UpdateEffectsBolt(void);
+    FX_AdjustTime(camera->time);
+    CL_FX_AdjustCamera(camera);
+    for (unsigned i = 0; i < arms.pending; ++i) {
+        Projectile *g = arms.burstsThisTick+i;
+        WeaponDef *def = BG_GetWeaponDef(arms.engine[g->index]);
+        EffectTemplate *effect = NULL;
+        if (*def->szProjExplosionEffect)
+            effect = FX_RegisterEffect(def->szProjExplosionEffect);
+        else {
+            if (!arms.impacts) arms.impacts = CG_RegisterImpactEffects(getenv("COD2_CAMPAIGN_MAP"));
+            /* The grenade impact row has 23 surface columns. Air bursts
+               have no surface and use its default entry. */
+            if (arms.impacts && arms.impacts->table)
+                effect = ((EffectTemplate **)arms.impacts->table)[9*23];
+        }
+        if (effect) {
+            FX_PlayEffect(effect,g->origin,(vec3_t){0,0,1});
+            ++arms.effects;
+            fprintf(stderr,"Burst effect %s at %d ms\n",def->szInternalName,camera->time);
+        }
+    }
+    arms.pending = 0;
+    R_UpdateEffectsNonBolt();
+    R_UpdateEffectsBolt();
 }
 
 void SpArmsDraw(refdef_t *camera)
@@ -416,6 +453,7 @@ void SpArmsDraw(refdef_t *camera)
         CG_WeaponRunXModelAnims(ps, &cg_weaponsArray[id]);
         SpRigDraw(&arms.guns[id], camera->vieworg, ps->viewangles, 1, 0);
     }
+    Effects(camera);
     for (int i = 0; i < 16; ++i) {
         Projectile *g = arms.grenades+i;
         if (!g->index || !arms.models[g->index])
