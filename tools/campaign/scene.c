@@ -508,6 +508,7 @@ int SpScene(int check)
     Journal journal = {.disabled = briefing || view.fixture};
     if (!journal.disabled && !JournalStart(&journal,map)) return 1;
     SpSetLineTrace(SpLine);
+    SpSetMaskedLine(SpLineMask);
     SpVehicleGroundProvider(VehicleTerrain);
     SpMission *mission = SpMissionStart(script);
     if (!mission || !mission->world->start.generation)

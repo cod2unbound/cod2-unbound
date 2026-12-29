@@ -234,6 +234,7 @@ static int RunMap(char **argv)
     if (!strncmp(argv[6],"script:maps/",12)) {
         if (!SpCampaignActors(map, length, NavCollision)) return 2;
         SpSetLineTrace(SpLine);
+        SpSetMaskedLine(SpLineMask);
         return SpMissionSweepMap(argv[6]+7,SpContactBrush);
     }
     SpWorld scene;

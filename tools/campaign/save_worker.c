@@ -290,8 +290,10 @@ int SpCheckpointWorker(const void *bsp, size_t length)
     Session session = {.collision = collision, .profile = profile};
     if (profile)
         memcpy(session.choices, settings+60, sizeof(session.choices));
-    if (collision)
+    if (collision) {
         SpSetLineTrace(SpLine);
+        SpSetMaskedLine(SpLineMask);
+    }
     session.mission = SpMissionStart(script);
     if (!session.mission) {
         r = SP_DIVERGED;

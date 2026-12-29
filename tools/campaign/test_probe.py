@@ -62,6 +62,23 @@ class ScriptTests(unittest.TestCase):
         self.assertIn('method act', row['requests'])
         self.assertIn('animation-tree', row['requests'])
 
+    def test_sight(self):
+        data = b'sight test 0 100\n' + b'15 .5\n'*17
+        body = b"""
+        main() {
+            smoke = loadfx("test");
+            playfx(smoke,(50,0,0));
+            playfx(smoke,(100,0,0));
+            if (getfxvisibility((0,0,0),(200,0,0)) != .25) bad_opacity();
+            if (getfxvisibility((0,0,0),(60,0,0)) != 1) bad_short_trace();
+            if (getfxvisibility((0,30,0),(200,30,0)) != 1) bad_miss();
+            wait .1;
+            if (getfxvisibility((0,0,0),(200,0,0)) != 1) bad_expiry();
+        }
+        """
+        row = sweep.run_script(BUILD/'campaign_script','demo',data+sweep.script_input({'maps/demo.gsc':body}))
+        self.assertEqual(row['result'],'returned')
+
     def test_note_library(self):
         import io
         import calls_data
@@ -393,6 +410,8 @@ class ScriptTests(unittest.TestCase):
                 choices[1] = g;
                 if (getclosestent((22,0,0),choices) != g) wrong_nearest();
                 if (physicstrace((10,0,80),(30,8,0)) != (15,2,60)) wrong_ground();
+                if (sighttracepassed((0,0,80),(0,0,0),false,level.player)) bad_sight();
+                if (!bullettracepassed((0,0,80),(0,0,0),false,level.player)) bad_bullet();
                 hit = bullettrace((0,0,80),(0,0,0),false,level.player);
                 if (hit["position"] != (0,0,60) || hit["normal"] != (0,0,1) || hit["entity"] != e) wrong_trace();
                 e rotatevelocity((0,100,0), .05);

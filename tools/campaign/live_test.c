@@ -18,6 +18,12 @@ static SpRayHit Cast(SpWorld *world, const float *from, const float *to, SpId ig
     assert((from[0] == 10) == !ignore.generation);
     return (SpRayHit){world->host->entities[2].pose.id,.25f,{0,0,1}};
 }
+static SpRayHit Masked(SpWorld *w, const float *a, const float *b, SpId ignore, int mask)
+{
+    assert(a[2] == 80 && b[2] == 0 && ignore.generation && ignore.slot == 0);
+    assert(mask == 0x00801803 || mask == 0x00802831);
+    return (SpRayHit){.fraction=mask == 0x00801803 ? .75f : 1};
+}
 static int Contact(const SpBody *b, const SpPose *pose, const float *point)
 {
     assert(b->brush == 1);
@@ -52,6 +58,7 @@ static int Step(SpHost *h)
 
 int main(void)
 {
+    SpSetMaskedLine(Masked);
     SpSetLineTrace(Cast);
     SpSetAliasLookup(HasAlias);
     mission = SpMissionStart("maps/demo");

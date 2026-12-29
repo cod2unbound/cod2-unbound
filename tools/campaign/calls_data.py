@@ -145,3 +145,54 @@ def rumble_bank(members, read):
             for x, y in zip(fields[2::2], fields[3::2]):
                 rows.append(f'{float(x):.9g} {float(y):.9g}\n')
     return ''.join(rows).encode('ascii')
+
+
+def sight_profiles(members):
+    """Sample the opacity and size curves of sight-blocking particle groups."""
+    def scalar(block, key, default):
+        line = re.search(r'(?im)^\s*'+key+r'[ \t]+([^\r\n]+)', block)
+        if not line:
+            return default
+        values = list(map(float, line[1].split()))
+        return sum(values)/len(values)
+
+    def curve(block, key):
+        data = re.search(r'(?i)\b'+key+r'\s*\{([^}]*)\}', block)
+        raw = data and re.search(r'(?i)curve\s*\[([^]]*)\]', data[1])
+        if not raw:
+            raise ValueError('missing sight curve')
+        scale = scalar(data[1], 'scale', 1)
+        values = list(map(float, raw[1].split()))
+        points = []
+        for x, y in zip(values[::2], values[1::2]):
+            if points and x <= points[-1][0]:
+                continue
+            points.append((x, y*scale))
+            if x == 1:
+                break
+        if not points or points[0][0] != 0 or points[-1][0] != 1:
+            raise ValueError('incomplete sight curve')
+        for index in range(17):
+            t = index/16
+            for (a, v), (b, w) in zip(points, points[1:]):
+                if t <= b:
+                    yield v+(w-v)*(t-a)/(b-a)
+                    break
+
+    rows = []
+    for path in sorted({p for k, (p, _) in members.items() if k.startswith('fx/')}):
+        with zipfile.ZipFile(path) as archive:
+            for name, (owner, info) in members.items():
+                if owner != path or not re.fullmatch(r'fx/[a-z0-9_/-]{1,120}\.efx', name):
+                    continue
+                if info.file_size > 1 << 20:
+                    raise ValueError('oversized effect')
+                source = archive.read(info).decode('latin1')
+                for group in re.findall(r'(?ims)^particle\s*\{(.*?)^\}', source):
+                    if not re.search(r'(?i)\bblocksSight\b', group):
+                        continue
+                    life, delay = scalar(group, 'life', 0), scalar(group, 'delay', 0)
+                    rows.append(f'sight {name[3:-4]} {delay:g} {life:g}\n')
+                    for radius, alpha in zip(curve(group, 'size'), curve(group, 'alpha')):
+                        rows.append(f'{radius:.8g} {alpha:.8g}\n')
+    return ''.join(rows).encode('ascii')

@@ -25,8 +25,6 @@ extern void Scr_SetThreadWaitTime(unsigned, unsigned), Scr_SetThreadNotifyName(u
 extern scrVarPub_t scrVarPub;
 
 typedef struct { const char *key, *value; int saved; } Setting;
-typedef struct { const char *kind, *name; } Asset;
-typedef struct { int resource; unsigned tick; SpId owner; const char *tag; float vectors[3][3]; } SpEffect;
 typedef SpPair Pair;
 typedef SpRecord Record;
 static SpWorld levelWorld;
@@ -1649,7 +1647,8 @@ BuiltinFunction MissionFunction(const char *name)
         {"int", IntValue},
         {"println", PrintLine},
         {"print", PrintLine},
-        {"playfx", PlayEffect}, {"playfxontag", EffectOnTag},
+        {"sighttracepassed", CallsSightPassed}, {"bullettracepassed", CallsBulletPassed},
+        {"getfxvisibility", CallsSight}, {"playfx", PlayEffect}, {"playfxontag", EffectOnTag},
         {"getent", GetEnt}, {"getentarray", GetEntArray}, {"isdefined", Defined},
         {"setsavedcvar", SetSaved}, {"setcvar", SetCvar}, {"getcvar", GetCvar},
         {"getclosestent", ClosestEnt}, {"animhasnotetrack", HasNote}, {"bullettrace", BulletTrace},
@@ -2011,6 +2010,7 @@ SpMission *MissionPrepare(void)
     }
     levelWorld.bodies[0].health = 100;
     mission.live.world = &levelWorld;
+    CallsSightStart(&levelWorld,&mission.effectCount,mission.effects,mission.assets);
     ActorVMReady(&levelWorld);
     VehicleReady(&mission.live,lineTrace,tags,tagPose,tagCount);
     return &mission.live;
