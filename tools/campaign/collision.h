@@ -2,6 +2,7 @@
 #define CAMPAIGN_COLLISION_H
 #include "live.h"
 SpRayHit SpLine(SpWorld *,const float *,const float *,SpId);
+int SpLookAtBrush(const SpBody *,const SpPose *,const SpClock *);
 int SpContactProjectile(const SpBody *, const SpPose *, const float *);
 int SpContactBrush(const SpBody *, const SpPose *, const float *);
 SpId SpTrace(SpWorld *, trace_t *, const float *, const float *, const float *, const float *, int);

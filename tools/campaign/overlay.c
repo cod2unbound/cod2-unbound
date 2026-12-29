@@ -315,7 +315,19 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
         DrawPrompt(ui);
         return;
     }
-    if (!list) LookAt(mission->world,&f->state);
+    if (!list) {
+        LookAt(mission->world,&f->state);
+        SpWorld *w = mission->world;
+        for (unsigned i = 1; i < w->host->count; ++i) {
+            SpBody *b = w->bodies+i;
+            if (b->trigger != SP_USE || !b->inside || b->dead || !SpResolve(w->host,b->id)) continue;
+            const char *hint = SpRead(w->records+i,"hintstring");
+            if (hint && *hint) {
+                Text(Local(hint),320,325,.65f,light,1);
+                break;
+            }
+        }
+    }
     VehicleCompass(mission->world, f);
     Objectives(ui, f, list);
     const SpInventory *inv = &mission->inventory;

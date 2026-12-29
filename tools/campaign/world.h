@@ -9,7 +9,7 @@ typedef struct {
     unsigned start, duration;
     float accelerate, decelerate, gravity;
 } SpMotion;
-enum SpTrigger { SP_NONE, SP_TOUCH, SP_ONCE, SP_USE, SP_DAMAGE };
+enum SpTrigger { SP_NONE, SP_TOUCH, SP_ONCE, SP_USE, SP_DAMAGE, SP_LOOK };
 typedef struct {
     SpId id, target, nextTarget;
     SpMotion move, turn;
@@ -27,6 +27,7 @@ typedef struct {
     SpId start, vehicle;
     unsigned starts, targets, triggers, brushes;
     unsigned blockedButtons;
+    int (*look)(const SpBody *, const SpPose *, const SpClock *);
     int using, playerStance; /* PM_GetEffectiveStance after collision */
 } SpWorld;
 extern const SpField spBodyFields[], spWorldFields[];

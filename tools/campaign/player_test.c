@@ -6,6 +6,7 @@
 
 extern void BG_RegisterDvars(void);
 int CM_PointContents(const float *point, clipHandle_t model) { return 0; }
+int SpLookAtBrush(const SpBody *b, const SpPose *pose, const SpClock *clock) { abort(); }
 int SpContactBrush(const SpBody *b, const SpPose *pose, const float *point) { abort(); }
 void Com_Printf(const char *fmt, ...) {}
 
