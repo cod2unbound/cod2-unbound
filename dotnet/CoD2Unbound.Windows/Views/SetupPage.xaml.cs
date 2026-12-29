@@ -95,7 +95,7 @@ public sealed partial class SetupPage : Page
         (SetupTitle.Text, SetupDescription.Text) = step switch
         {
             SetupStep.Data => (Setup.Data.State == SetupDataState.Found ? "Game data found" : "Find your game data",
-                "Choose the Call of Duty 2 folder from your own copy. CoD2 Unbound uses the files where they are; nothing is copied."),
+                "Choose an installed copy to use it where it is, or copy the game from your discs."),
             SetupStep.Key => ("Enter your CD key",
                 "The 20-character key that came with your game. It unlocks multiplayer on official and CoD2x servers."),
             SetupStep.Personalize => ("Make it yours", "Your own config if you have one, your name, and how the game fills your screen. Skip this and you start with the game’s defaults."),
@@ -461,7 +461,7 @@ public sealed partial class SetupPage : Page
     {
         SetupNext.IsEnabled = Setup.Step switch
         {
-            SetupStep.Data => Setup.Data.State == SetupDataState.Found,
+            SetupStep.Data => discPlan is null && Setup.Data.State == SetupDataState.Found,
             SetupStep.Key => Setup.KeyReady(keyEditor?.Value ?? ""),
             SetupStep.Personalize => nameEditor?.Valid == true && (configDraft?.Accepted ?? !wantsConfig),
             _ => true
@@ -480,6 +480,12 @@ public sealed partial class SetupPage : Page
     private async void OnSetupBack(object sender, RoutedEventArgs args) => await shell.RunAsync(async () =>
     {
         StopSteamWatch();
+        if (discPlan is not null)
+        {
+            LeaveDiscs();
+            await RefreshAsync();
+            return;
+        }
         if (keyEditor is not null)
             keyEditor.Value = "";
         Setup.KeepStoredKey();
@@ -579,6 +585,7 @@ public sealed partial class SetupPage : Page
         if (!session.CancelSetup())
             return;
         StopSteamWatch();
+        LeaveDiscs();
         if (keyEditor is not null)
             keyEditor.Value = "";
         await shell.ReturnFromSetupAsync(cancelDestination);

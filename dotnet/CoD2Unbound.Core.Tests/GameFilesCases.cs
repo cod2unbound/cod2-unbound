@@ -27,6 +27,7 @@ internal static partial class Program
         using var document = Fixtures("game-files");
         var fixture = document.RootElement;
         byte[] whole = fixture.GetProperty("archives").EnumerateArray().First().Bytes("bytes");
+        DiscInstallCases(whole);
         foreach (var row in fixture.GetProperty("archives").EnumerateArray())
             Check($"game file check matches the Mac: {row.String("name")}", () =>
                 Equal((row.GetProperty("look").GetBoolean(), row.GetProperty("full").GetBoolean()), Verdict(row.Bytes("bytes"), whole)));

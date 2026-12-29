@@ -26,6 +26,11 @@ public sealed partial class SetupPage
 
     private void RenderData()
     {
+        if (discPlan is { } plan)
+        {
+            RenderDiscs(plan);
+            return;
+        }
         var data = Setup.Data;
         var copies = session.SetupCopies;
         if (steamCopy is { } installed && !copies.Any(copy => WindowsLauncherSession.SamePath(copy.DataPath, installed.DataPath)))
@@ -111,6 +116,7 @@ public sealed partial class SetupPage
         }
         AcceptFolders(panel);
         StepContent.Children.Add(panel);
+        StepContent.Children.Add(Cornered(Action("Install from Discs…", AddDisc)));
         if (found)
         {
             var check = session.CheckThisPC(data.Path);

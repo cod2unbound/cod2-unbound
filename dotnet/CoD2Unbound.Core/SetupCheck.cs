@@ -28,7 +28,7 @@ public sealed record SetupCheck(string? Problem, string? Language = null)
 {
     public string Detail => Problem ?? "This PC is ready." + (Language is null ? "" : $" Game language: {Language}.");
 
-    public static SetupCheck Inspect(bool supported, bool graphics, bool writable, long free, GameFilesLook? game)
+    public static SetupCheck Inspect(bool supported, bool graphics, bool writable, long free, GameFilesLook? game, bool requireGame = true)
     {
         if (!supported)
             return new("This version needs Windows 10 version 2004 or later.");
@@ -38,6 +38,8 @@ public sealed record SetupCheck(string? Problem, string? Language = null)
             return new("Allow changes in the launcher’s data folder.");
         if (free < 1_048_576)
             return new("Make room on the drive that holds the launcher’s data.");
+        if (!requireGame)
+            return new(Problem: null);
         if (game is null || !game.Missing.IsEmpty || !game.Damaged.IsEmpty)
             return new("Choose a folder with all 16 readable game archives.");
         var languages = game.Files.Select(file => file.Name.ToLowerInvariant())

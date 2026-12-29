@@ -7,7 +7,7 @@ internal sealed partial class WindowsLauncherSession
 {
     private SetupSession? priorSetup;
 
-    internal SetupCheck CheckThisPC(string game)
+    internal SetupCheck CheckThisPC(string? game)
     {
         try
         {
@@ -15,7 +15,7 @@ internal sealed partial class WindowsLauncherSession
             return SetupCheck.Inspect(OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041),
                 WindowsHardware.Direct3DAvailable(), WindowsFiles.CanSave(folder.Root) && WindowsFiles.CanSave(HomePath),
                 drive.AvailableFreeSpace, string.IsNullOrEmpty(game) || GameArchives.Required.Any(name => !files.IsRegularFile(game, name))
-                    ? null : LookAtFiles(game));
+                    ? null : LookAtFiles(game), requireGame: game is not null);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
         {

@@ -172,10 +172,10 @@ internal sealed class WindowsFiles : IGameFiles, IGameFileSource
     }
 
     // Ask for permission to add a file or create a missing directory, without making a probe file.
-    internal static bool CanSave(string path)
+    internal static bool CanSave(string path, bool directory = false)
     {
         var folder = new DirectoryInfo(path);
-        uint access = 2; // FILE_ADD_FILE
+        uint access = directory ? 4u : 2u; // FILE_ADD_SUBDIRECTORY or FILE_ADD_FILE
         while (!folder.Exists)
         {
             if (File.Exists(folder.FullName) || folder.Parent is not { } parent)
