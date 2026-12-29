@@ -1367,7 +1367,7 @@ and their reviewed commit.
     {
       "label": "Browser game links and startup arguments",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "dc42bf194ac4c77398fa5e6eb591dcbc4a062c06",
+      "reviewed": "0ca3890e186d7af20dd859255d00ad93022059b7",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1630,7 +1630,7 @@ and their reviewed commit.
     {
       "label": "Browser pixel centers and R32F texture mapping",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
+      "reviewed": "0ca3890e186d7af20dd859255d00ad93022059b7",
       "dependencies": [
         "src/Mac/DirectX_9/CDirect3DDevice.c",
         "src/PC/gfx_d3d/rb_backend.c",
@@ -1644,7 +1644,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x film controls",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
+      "reviewed": "0ca3890e186d7af20dd859255d00ad93022059b7",
       "dependencies": [
         "src/PC/gfx_d3d/r_cod2x_film.c",
         "src/PC/gfx_d3d/r_init.c",
@@ -2083,7 +2083,7 @@ and their reviewed commit.
     {
       "label": "Browser sun sprites and flares",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
+      "reviewed": "0ca3890e186d7af20dd859255d00ad93022059b7",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/common_types.h",
@@ -2368,7 +2368,7 @@ and their reviewed commit.
     {
       "label": "Browser render scale",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
+      "reviewed": "0ca3890e186d7af20dd859255d00ad93022059b7",
       "dependencies": [
         "src/web/seams/r_rendertarget/03.inc",
         "src/web/seams/rb_backend/01.inc",
