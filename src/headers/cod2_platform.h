@@ -21,6 +21,14 @@
 #define COD2_WINDOWS_NATIVE 0
 #endif
 
+/* The default Windows client gets its UDP port from its first send.
+ * Only hosting needs a well-known port for incoming connections. */
+#if COD2_WINDOWS_NATIVE && !defined(DEDICATED)
+#define COD2_CLIENT_AUTOBIND 1
+#else
+#define COD2_CLIENT_AUTOBIND 0
+#endif
+
 /* Engine paths, named for what they are rather than for the builds that take
  * them. Shared code tests these names and never a platform, so a new platform
  * is one line here; tools/web/name_capabilities.py rewrites platform pairs into

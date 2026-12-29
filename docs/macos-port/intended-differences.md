@@ -64,7 +64,8 @@ inspection. The compiler controls establish which objects change.
 
 | Entry | Source and functions | Upstream | CoD2 Unbound and player impact | Evidence |
 | --- | --- | --- | --- | --- |
-| Private invitations (issue 1121) | [cl_main_mp.c](../../src/PC/client_mp/cl_main_mp.c), [sv_main_mp.c](../../src/PC/server_mp/sv_main_mp.c), [sv_client_mp.c](../../src/PC/server_mp/sv_client_mp.c), [sv_ccmds_mp.c](../../src/PC/server_mp/sv_ccmds_mp.c) | Direct joins have no group a host can dismiss. | The desktop app can send a separate invited join to one address. Dedicated servers check it before ordinary admission and can drop that group without stopping play. Direct access still follows server settings. |
+| Windows client UDP port (issues 81, 1151) | [win_net.c](../../src/PC/win32/win_net.c), [sv_init_mp.c](../../src/PC/server_mp/sv_init_mp.c) | Binds a server port at startup, even before joining. | The default Windows client lets Winsock assign an outgoing port on first send. Starting a listen server binds the hosting port. Dedicated servers, explicit network settings and proxies keep their existing binds. | The LAN query fixture checks the socket transitions. The Windows prompt still needs a clean account check. |
+| Private invitations (issue 1121) | [cl_main_mp.c](../../src/PC/client_mp/cl_main_mp.c), [sv_main_mp.c](../../src/PC/server_mp/sv_main_mp.c), [sv_client_mp.c](../../src/PC/server_mp/sv_client_mp.c), [sv_ccmds_mp.c](../../src/PC/server_mp/sv_ccmds_mp.c) | Direct joins have no group a host can dismiss. | The desktop app can send a separate invited join to one address. Dedicated servers check it before ordinary admission and can drop that group without stopping play. Direct access still follows server settings. | The host protocol and challenge resend fixtures exercise the separate join. |
 | Voice monitoring (issue 5) | [win_voice.c](../../src/PC/win32/win_voice.c), `Voice_Playback` | The mixer read the microphone mute setting at startup only. | Apply a change while playing. This controls hearing your own microphone. It leaves speech sent to teammates alone. | The playback fixture toggles the setting in both directions. The capture fixture compares the monitor and recording streams. |
 | First player on a direct start (issue 1261) | [com_playerprofile.c](../../src/PC/qcommon/com_playerprofile.c), `Com_InitPlayerProfiles` | With no active player the client could try to read a profile before one was selected. | When the players folder has no visible profiles, create and select default. Explain a write failure and leave existing players to the selection menu. | The profiles fixture covers missing and stale selections, hidden folders, existing players and a read-only folder. |
 | Test clients and votes (issue 881) | [g_main_mp.c](../../src/PC/game_mp/g_main_mp.c), `CalculateRanks` | A test client counted as a player who never votes. | Count only connected players who can vote, keeping test clients on the scoreboard. | The votes fixture runs a restart with one player and one test client, then repeats the vote with a player in that slot. |
@@ -1136,8 +1137,8 @@ and their reviewed commit.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
-  "wasm_reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
+  "reviewed": "1607376b3c59748757a4b6f79686d40833c4136c",
+  "wasm_reviewed": "1607376b3c59748757a4b6f79686d40833c4136c",
   "wasm_source_reviews": [
     {
       "label": "Browser whole view at odd display sizes",
@@ -2460,6 +2461,7 @@ and their reviewed commit.
     }
   ],
   "entries": [
+    {"id": "Voice monitoring (issue 5)", "source": "src/PC/win32/win_voice.c"},
     {"id": "Complete paths when visiting directory entries", "source": "src/Mac/Tools/MacFiles.c"},
     {"id": "Room for a folder separator and item", "source": "src/Mac/Tools/MacFolders.c"},
     {"id": "First player on a direct start", "source": "src/PC/qcommon/com_playerprofile.c"},
