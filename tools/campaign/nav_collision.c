@@ -48,7 +48,9 @@ static int Trace(void *context, const float *from, const float *to, int stance)
 {
     Obstacles *list = context;
     vec3_t start, end;
-    if (stance && list->graph->groundMarks) {
+    int airborne = stance & NAV_AIR;
+    stance &= NAV_ANY;
+    if (stance && !airborne && list->graph->groundMarks) {
         Feet(from,start);
         Feet(to,end);
         from = start;
@@ -62,7 +64,7 @@ static int Trace(void *context, const float *from, const float *to, int stance)
     CM_BoxTrace(&hit, from, to, mins, maxs, 0, mask);
     /* Authored feet can sit a few units inside sloping ground. Recheck
        with the ordinary step clearance, keeping the full torso and head. */
-    if (stance && Hit(&hit)) {
+    if (stance && !airborne && Hit(&hit)) {
         mins[2] = 18;
         CM_BoxTrace(&hit, from, to, mins, maxs, 0, mask);
     }
@@ -119,7 +121,7 @@ static void Include(float *lo, float *hi, const Brush *item)
     for (int i = 0; i < 3; ++i) {
         float a = item->origin[i] + (turn ? -r : m->mins[i]);
         float b = item->origin[i] + (turn ? r : m->maxs[i]);
-        lo[i] = fminf(lo[i], a - (i == 2 ? 74 : 17));
+        lo[i] = fminf(lo[i], a - (i == 2 ? 138 : 17));
         /* A marker can be up to 72 units above the walking surface. */
         hi[i] = fmaxf(hi[i], b + (i == 2 ? 74 : 17));
     }
@@ -160,7 +162,7 @@ static int Changed(void *context)
             while (k < 3 && fmaxf(from->pos[k],to->pos[k]) >= lo[k] &&
                    fminf(from->pos[k],to->pos[k]) <= hi[k]) ++k;
             if (k == 3)
-                edge->collision = Trace(list,from->pos,to->pos,NavStance(to->stance));
+                NavCheckLink(g,from,edge);
         }
     }
     return 0;

@@ -153,11 +153,12 @@ int NavSafeSegment(const Nav *g, const float *from, const float *to, int team)
 
 static int Pass(const Nav *g, unsigned from, const NavLink *e, NavAgent a)
 {
-    return !e->blocked && !e->collision && NavAllowed(g, e->to, a) &&
+    return !e->blocked && !e->collision && (!e->stances || (e->stances & a.stances)) &&
+           NavAllowed(g, e->to, a) &&
            NavSafeSegment(g, g->nodes[from].pos, g->nodes[e->to].pos, a.team);
 }
 
-int NavOpen(const Nav *g, unsigned from, unsigned to, NavAgent a)
+const NavLink *NavEdge(const Nav *g, unsigned from, unsigned to)
 {
     if (from >= g->count)
         return 0;
@@ -165,9 +166,15 @@ int NavOpen(const Nav *g, unsigned from, unsigned to, NavAgent a)
     for (unsigned j = 0; j < n->count; ++j) {
         NavLink *e = g->links+n->first+j;
         if (e->to == to)
-            return Pass(g, from, e, a);
+            return e;
     }
-    return 0;
+    return NULL;
+}
+
+int NavOpen(const Nav *g, unsigned from, unsigned to, NavAgent a)
+{
+    const NavLink *e = NavEdge(g,from,to);
+    return e && Pass(g,from,e,a);
 }
 
 int NavNearest(const Nav *g, const float *p, NavAgent a)
@@ -257,6 +264,46 @@ int NavNext(Nav *g, unsigned start, unsigned goal, NavAgent a, double *cost)
     return -1;
 }
 
+/* Evaluate exactly the same samples during planning and movement. A
+   declared wall hop can only cross on a fully swept, clear arc. */
+void NavHopPoint(const float *a, const float *b, int rise, int step, float *out)
+{
+    float t = (float)step/NAV_HOP_STEPS;
+    for (int i = 0; i < 3; ++i) out[i] = a[i] + (b[i]-a[i])*t;
+    out[2] += 4*t*(1-t)*rise;
+}
+
+void NavCheckLink(Nav *g, const NavNode *from, NavLink *e)
+{
+    NavNode *to = g->nodes+e->to;
+    e->clearance = e->stances = 0;
+    e->collision = g->trace(g->context,from->pos,to->pos,NavStance(to->stance));
+    if (!g->groundMarks || !e->collision) return;
+    if (e->wallHop) {
+        for (int rise = 4; rise <= 64; rise += 4) {
+            float a[3], b[3];
+            memcpy(a,from->pos,sizeof(a));
+            int k = 1;
+            for (; k <= NAV_HOP_STEPS; k++) {
+                NavHopPoint(from->pos,to->pos,rise,k,b);
+                if (g->trace(g->context,a,b,NAV_CROUCH|NAV_AIR)) break;
+                memcpy(a,b,sizeof(a));
+            }
+            if (k > NAV_HOP_STEPS) {
+                e->collision = 0;
+                e->clearance = rise;
+                e->stances = NAV_STAND|NAV_CROUCH;
+                return;
+            }
+        }
+        return;
+    }
+    if ((to->stance & NAV_CROUCH) && !g->trace(g->context,from->pos,to->pos,NAV_CROUCH)) {
+        e->stances = NAV_CROUCH;
+        e->collision = 0;
+    }
+}
+
 /* Rerun after changing brush poses or solidity. Keep script blocks
    independent so clearing a door cannot override a collision result. */
 void NavCheckLinks(Nav *g)
@@ -265,8 +312,7 @@ void NavCheckLinks(Nav *g)
         NavNode *from = g->nodes+i;
         for (unsigned j = 0; j < from->count; j++) {
             NavLink *e = g->links+from->first+j;
-            NavNode *to = g->nodes+e->to;
-            e->collision = g->trace(g->context, from->pos, to->pos, NavStance(to->stance));
+            NavCheckLink(g,from,e);
         }
     }
 }

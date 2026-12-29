@@ -3,7 +3,7 @@
 #include "world.h"
 
 enum { NAV_ALLY = 1, NAV_AXIS = 2, NAV_BOTH = 3 };
-enum { NAV_STAND = 1, NAV_CROUCH = 2, NAV_PRONE = 4, NAV_ANY = 7 };
+enum { NAV_STAND = 1, NAV_CROUCH = 2, NAV_PRONE = 4, NAV_ANY = 7, NAV_AIR = 8, NAV_HOP_STEPS = 20 };
 typedef struct {
     SpId id, owner;
     float pos[3];
@@ -15,6 +15,7 @@ typedef struct {
     unsigned to;
     float cost;
     int blocked, collision;
+    int wallHop, clearance, stances; /* authored traversal and derived hull tests */
 } NavLink;
 typedef struct {
     char name[64];
@@ -63,5 +64,8 @@ int NavOpen(const Nav *, unsigned, unsigned, NavAgent);
 float NavDistance2(const float *, const float *);
 int NavStance(int mask);
 int NavCollision(Nav *);
+const NavLink *NavEdge(const Nav *, unsigned, unsigned);
+void NavCheckLink(Nav *, const NavNode *, NavLink *);
+void NavHopPoint(const float *, const float *, int, int, float *);
 void NavCheckLinks(Nav *);
 #endif

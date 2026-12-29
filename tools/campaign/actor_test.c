@@ -118,8 +118,65 @@ static uint64_t Run(FILE *log)
     return s->digest;
 }
 
+static int Obstacle(void *context, const float *from, const float *to, int stance)
+{
+    int ceiling = *(int *)context;
+    if (ceiling == 2) return stance == NAV_STAND;
+    if ((stance & NAV_AIR) && ceiling) return 1;
+    return from[0] <= 40 && to[0] >= 30 && (from[2] < 24 || to[2] < 24);
+}
+
+static void Traversal(void)
+{
+    SpHost h = {0};
+    SpRecord records[4] = {0};
+    SpWorld w;
+    assert(SpBegin(&h,4,1));
+    for (int i = 0; i < 4; ++i) assert(SpSpawn(&h));
+    assert(SpPrepare(&w,&h,records,""));
+    NavNode nodes[] = {{.count=1}, {.pos={70,0,0}}};
+    for (int i = 0; i < 2; ++i) {
+        nodes[i].id = h.entities[i+2].pose.id;
+        nodes[i].teams = NAV_BOTH;
+        nodes[i].stance = NAV_ANY;
+    }
+    int ceiling = 0;
+    NavLink edge = {.to=1,.cost=70};
+    Nav g = {.world=&w,.groundMarks=1,.count=2,.nodes=nodes,.links=&edge,
+             .trace=Obstacle,.context=&ceiling};
+    SpSquad squad;
+    assert(ActorInit(&squad,&g,1,1,NULL));
+    squad.scripted = 1;
+    SpSoldier *a = ActorAdd(&squad,h.entities[1].pose.id,NAV_ALLY,0);
+    assert(a);
+    NavCheckLinks(&g);
+    assert(edge.collision && !edge.clearance);
+    edge.wallHop = 1;
+    ceiling = 1;
+    NavCheckLinks(&g);
+    assert(edge.collision && !NavOpen(&g,0,1,a->agent));
+    ceiling = 0;
+    NavCheckLinks(&g);
+    assert(!edge.collision && edge.clearance >= 24);
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    for (int i = 1; i <= NAV_HOP_STEPS; ++i) {
+        assert(ActorTick(&squad));
+        if (i == NAV_HOP_STEPS/2) assert(h.entities[1].pose.origin[2] >= 24);
+    }
+    assert(!a->hopStep && NavDistance2(h.entities[1].pose.origin,nodes[1].pos) < .01f);
+    assert(ActorTick(&squad) && a->arrived);
+    ceiling = 2;
+    edge.wallHop = 0;
+    NavCheckLinks(&g);
+    assert(!edge.collision && edge.stances == NAV_CROUCH);
+    a->agent.stances = NAV_STAND;
+    assert(!NavOpen(&g,0,1,a->agent));
+    SpEnd(&h);
+}
+
 int main(void)
 {
+    Traversal();
     FILE *one = tmpfile(), *two = tmpfile();
     assert(one && two);
     uint64_t digest = Run(one);

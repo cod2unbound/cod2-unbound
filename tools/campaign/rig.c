@@ -1,5 +1,6 @@
 #include "probe.h"
 #include "rig.h"
+#include "actor_vm.h"
 #include "collision.h"
 
 extern XAnim *XAnimCreateAnims(const char *, int, Alloc_t);
@@ -151,9 +152,12 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
     float distance2 = dx*dx+dy*dy;
     int walking = same && !e->parent.generation && distance2 > .01f && distance2 < 16*16;
     float direction = walking ? atan2f(dy,dx)*(180/(float)M_PI) : v->direction;
+    int posture = SpActorPosture(pose->id);
     const char *clip = a->motion.animation;
     if (!clip && a->head) {
-        if (a->weapon) clip = walking ? "patrolwalk_swagger" : "patrolstand_idle";
+        if (posture == NAV_AIR) clip = "traverse_wallhop";
+        else if (posture == NAV_CROUCH && walking) clip = "crouchwalk_loop";
+        else if (a->weapon) clip = walking ? "patrolwalk_swagger" : "patrolstand_idle";
         else clip = walking ? "standunarmed_walk_plain" : "standunarmed_idle_loop";
     }
     const char *face = clip && a->lookWeight > 0 ? a->face.animation : NULL;
@@ -187,7 +191,7 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
         if (!a->motion.animation && walking) p.angles[1] = direction;
         /* Path nodes can be above ground. Settle the visual root on a
            walkable surface without shifting attached riders or jumps. */
-        if (a->head && !e->parent.generation && (!a->scripted || fabsf(a->finish[2]) < 8)) {
+        if (posture != NAV_AIR && a->head && !e->parent.generation && (!a->scripted || fabsf(a->finish[2]) < 8)) {
             vec3_t to, mins = {-4,-4,0}, maxs = {4,4,8};
             memcpy(to,p.origin,sizeof(to));
             to[2] -= 72;

@@ -190,6 +190,7 @@ int ActorVMTick(void)
         a->pacifist = 1;
         if (MissionAnimating(a->agent.who)) {
             a->anchor = a->next = -1;
+            a->hopRise = a->hopStep = 0;
             a->passive = 1;
         }
         if (a->order == ACT_AUTO || (e && e->parent.generation)) a->passive = 1;
@@ -201,6 +202,13 @@ int ActorVMTick(void)
     }
     return ok;
 }
+int SpActorPosture(SpId id)
+{
+    SpSoldier *a = ActorFor(&vm.squad,id);
+    if (!a) return NAV_STAND;
+    return a->hopStep ? NAV_AIR : a->stance;
+}
+
 int ActorVMPending(void)
 {
     if (!vm.collision)

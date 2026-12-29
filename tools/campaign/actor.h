@@ -8,7 +8,7 @@ enum ActorOrder { ACT_AUTO, ACT_HOLD, ACT_NODE, ACT_POSITION, ACT_FOLLOW, ACT_CO
 typedef struct {
     NavAgent agent;
     SpId target, follow;
-    int order, goal, cover, anchor, next, stance;
+    int order, goal, cover, anchor, next, stance, hopStep, hopRise;
     int passive, pacifist, ignoreMe, arrived;
     float position[3], heard[3], radius, sight2;
     unsigned listenUntil, painUntil, fireAt;

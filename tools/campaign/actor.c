@@ -8,6 +8,7 @@ const SpField soldierFields[] = {
     SP_FIELD(SpSoldier, target, "slot+generation"), SP_FIELD(SpSoldier, follow, "slot+generation"),
     SP_FIELD(SpSoldier, order, "order"), SP_FIELD(SpSoldier, goal, "node"),
     SP_FIELD(SpSoldier, cover, "node"), SP_FIELD(SpSoldier, anchor, "node"),
+    SP_FIELD(SpSoldier, hopStep, "i32"), SP_FIELD(SpSoldier, hopRise, "i32"),
     SP_FIELD(SpSoldier, next, "node"), SP_FIELD(SpSoldier, stance, "mask"),
     SP_FIELD(SpSoldier, passive, "bool"), SP_FIELD(SpSoldier, pacifist, "bool"),
     SP_FIELD(SpSoldier, ignoreMe, "bool"), SP_FIELD(SpSoldier, arrived, "bool"),
@@ -110,7 +111,7 @@ int ActorOrder(SpSquad *s, SpSoldier *a, int order, int node, const float *point
     a->goal = order == ACT_NODE || order == ACT_COVER ? node : -1;
     if (point)
         memcpy(a->position, point, sizeof(a->position));
-    a->next = -1;
+    if (!a->hopStep) a->next = -1;
     a->arrived = 0;
     Log(s, a, "order");
     return 1;
@@ -242,11 +243,11 @@ int ActorCover(SpSquad *s, SpSoldier *a, const float *threat)
     return best;
 }
 
-static int Clear(SpSquad *s, SpSoldier *a, const float *p)
+static int ClearHull(SpSquad *s, SpSoldier *a, const float *p, int stance)
 {
     float *from = Pos(s, a);
     if (!s->nav->trace || !NavSafeSegment(s->nav, from, p, a->agent.team) ||
-        s->nav->trace(s->nav->context, from, p, a->stance))
+        s->nav->trace(s->nav->context, from, p, stance))
         return 0;
     for (unsigned i = 0; i < s->count; i++) {
         SpSoldier *b = s->soldiers+i;
@@ -259,6 +260,11 @@ static int Clear(SpSquad *s, SpSoldier *a, const float *p)
             return 0;
     }
     return 1;
+}
+
+static int Clear(SpSquad *s, SpSoldier *a, const float *p)
+{
+    return ClearHull(s,a,p,a->stance);
 }
 
 static int Walk(SpSquad *s, SpSoldier *a, const float *to)
@@ -302,6 +308,22 @@ static int Occupied(SpSquad *s, SpSoldier *a, int node)
             return 1;
     }
     return 0;
+}
+
+static const char *Hop(SpSquad *s, SpSoldier *a)
+{
+    Nav *g = s->nav;
+    float next[3];
+    NavHopPoint(g->nodes[a->anchor].pos,g->nodes[a->next].pos,a->hopRise,a->hopStep+1,next);
+    if (!ClearHull(s,a,next,NAV_CROUCH|NAV_AIR)) return "blocked-hop";
+    memcpy(Pos(s,a),next,sizeof(next));
+    s->moves++;
+    if (++a->hopStep == NAV_HOP_STEPS) {
+        a->anchor = a->next;
+        a->next = -1;
+        a->hopStep = a->hopRise = 0;
+    }
+    return "wall-hop";
 }
 
 static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
@@ -350,7 +372,13 @@ static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
         return "occupied";
     }
     NavNode *dest = g->nodes+a->next;
-    a->stance = NavStance(dest->stance & a->agent.stances);
+    const NavLink *edge = NavEdge(g,a->anchor,a->next);
+    if (!edge) return "no-edge";
+    if (edge->clearance) {
+        a->hopRise = edge->clearance;
+        return Hop(s,a);
+    }
+    a->stance = NavStance((edge->stances ? edge->stances : dest->stance) & a->agent.stances);
     if (!Walk(s, a, dest->pos))
         return "blocked-step";
     if (NavDistance2(Pos(s, a), dest->pos) <= .01f) {
@@ -363,6 +391,11 @@ static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
 static int Think(SpSquad *s, SpSoldier *a)
 {
     unsigned tick = Host(s)->state.tick;
+    if (a->hopStep) {
+        if (a->anchor < 0 || a->next < 0) return 0;
+        Log(s,a,Hop(s,a));
+        return 1;
+    }
     if (tick < a->painUntil) {
         Log(s, a, "flinch");
         return 1;
