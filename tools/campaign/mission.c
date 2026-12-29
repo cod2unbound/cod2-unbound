@@ -906,6 +906,50 @@ static void ScriptShot(scr_entref_t ref)
     Stop("method shoot-weapon");
 }
 
+/* Script-directed bursts have their own trigger, independent of the
+   player's weapon. Keep the mounted gun's state in its saved record. */
+static void CheckMount(scr_entref_t ref, const char *why)
+{
+    Entity(ref.classnum,ref.entnum);
+    const char *cls = Read(ref.entnum,"classname");
+    if (!cls || strcasecmp(cls,"misc_turret")) Stop(why);
+}
+static void TurretFiring(scr_entref_t ref)
+{
+    CheckMount(ref,"method isfiringturret");
+    Scr_AddBool(Read(ref.entnum,"burst") != NULL);
+}
+static void BurstStart(scr_entref_t ref)
+{
+    CheckMount(ref,"method startfiring");
+    const char *name = Read(ref.entnum,"weapon");
+    if (!Read(ref.entnum,"burst") && name) {
+        int i = SpWeaponIndex(&mission.live.inventory,name);
+        if (i && shotAlias[i]) MissionSound(ref,shotAlias[i],NULL);
+    }
+    Flag(ref,"burst","1");
+}
+static void BurstStop(scr_entref_t ref)
+{
+    CheckMount(ref,"method stopfiring");
+    Flag(ref,"burst",NULL);
+}
+static void TurretTarget(scr_entref_t ref)
+{
+    CheckMount(ref,"method settargetentity");
+    scr_entref_t other = Scr_GetEntityRef(0);
+    SpId id = Entity(other.classnum,other.entnum)->pose.id;
+    char target[32];
+    snprintf(target,sizeof(target),"%u %u",id.slot,id.generation);
+    Flag(ref,"aimtarget",Copy(target));
+    Flag(ref,"turrettargetvec",NULL);
+}
+static void ClearTarget(scr_entref_t ref)
+{
+    CheckMount(ref,"method cleartargetentity");
+    Flag(ref,"aimtarget",NULL);
+    Flag(ref,"turrettargetvec",NULL);
+}
 static void MagicGrenade(scr_entref_t ref)
 {
     Entity(ref.classnum,ref.entnum);
@@ -1390,6 +1434,7 @@ static void TurretPoint(scr_entref_t ref)
     Scr_GetVector(0,v);
     char value[96];
     snprintf(value,sizeof(value),"%.9g %.9g %.9g",v[0],v[1],v[2]);
+    Flag(ref,"aimtarget",NULL);
     Flag(ref,"turrettargetvec",Copy(value));
 }
 /* The passenger tags describe the walkable portion of open trucks. Do
@@ -1522,6 +1567,11 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "setplayerangles")) return (BuiltinMethod)SetAngles;
     if (!strcmp(name, "getentnum")) return (BuiltinMethod)EntNumber;
     if (!strcmp(name, "getvelocity")) return (BuiltinMethod)Velocity;
+    if (!strcmp(name, "isfiringturret")) return (BuiltinMethod)TurretFiring;
+    if (!strcmp(name, "startfiring")) return (BuiltinMethod)BurstStart;
+    if (!strcmp(name, "stopfiring")) return (BuiltinMethod)BurstStop;
+    if (!strcmp(name, "settargetentity") || !strcmp(name, "setturrettargetent")) return (BuiltinMethod)TurretTarget;
+    if (!strcmp(name, "cleartargetentity")) return (BuiltinMethod)ClearTarget;
     if (!strcmp(name, "maketurretunusable")) return (BuiltinMethod)TurretLock;
     if (!strcmp(name, "setturretteam")) return (BuiltinMethod)SetTeam;
     if (!strcmp(name, "setvehicleteam")) return (BuiltinMethod)SetTeam;

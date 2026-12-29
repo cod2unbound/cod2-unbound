@@ -215,7 +215,20 @@ int SpSceneModel(SpMission *mission, const SpPose *pose, int draw)
     memset(entity.materialRGBA,255,sizeof(entity.materialRGBA));
     memcpy(entity.origin,pose->origin,sizeof(entity.origin));
     memcpy(entity.lighting.origin,pose->origin,sizeof(entity.origin));
-    AnglesToAxis(pose->angles,entity.axis);
+    const SpRecord *record = mission->world->records+slot;
+    const char *target = SpRead(record,"aimtarget"), *point = SpRead(record,"turrettargetvec");
+    vec3_t aim, angles;
+    SpId id;
+    SpEntity *other = NULL;
+    if (target && sscanf(target,"%u %u",&id.slot,&id.generation) == 2)
+        other = SpResolve(mission->world->host,id);
+    if (other || (point && sscanf(point,"%f %f %f",&aim[0],&aim[1],&aim[2]) == 3)) {
+        for (int i = 0; i < 3; ++i)
+            aim[i] = (other ? other->pose.origin[i] : aim[i]) - pose->origin[i];
+        extern void vectoangles(const float *, float *);
+        vectoangles(aim,angles);
+        AnglesToAxis(angles,entity.axis);
+    } else AnglesToAxis(pose->angles,entity.axis);
     R_AddRefEntityToScene(&entity,(GfxModel){.model = model},NULL);
     return 1;
 }

@@ -222,6 +222,13 @@ class ScriptTests(unittest.TestCase):
                 base = spawn("script_model", (0,0,0));
                 gun = spawnturret("misc_turret", (0,0,8), "demo_weapon");
                 gun maketurretunusable();
+                if (gun isfiringturret()) bad_initial_state();
+                gun settargetentity(base);
+                gun startfiring();
+                if (!gun isfiringturret()) bad_start();
+                gun stopfiring();
+                gun cleartargetentity();
+                if (gun isfiringturret()) bad_stop();
                 gun setmodel("xmodel/test");
                 gun linkto(base);
                 base moveto((40,10,20), .2);
