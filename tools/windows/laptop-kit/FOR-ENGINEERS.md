@@ -136,6 +136,26 @@ Use your own Call of Duty 2 version 1.3 disc installation with its original prog
 - **Try other Windows folders.** On a spare account with a protected disc install, put a distinctive test profile or loose configuration in its matching `VirtualStore` folder before running. On Toujane use /writeconfig kit-saves.cfg, F12, /record kit-saves and /stoprecord. Check the temporary folder shown in PowerShell before the kit closes. All three files should be there, and the old profile should stay hidden. Try a user folder with spaces and accented characters, game and test paths longer than 260 characters with spaces, accents and a `+`, with Windows’ usual long-path setting. Try OneDrive moving Documents and Desktop, or redirected LocalAppData if available. The game should use Windows’ LocalAppData location and leave the disc files, VirtualStore, Documents and Desktop as they were.
 - **Install for everyone.** Type `A` at the prompt only on a lab PC with administrator approval. **User Account Control** can ask **Do you want to allow this app from an unknown publisher to make changes to your device?** Approve for this Setup and its uninstall. Setup should use **Program Files**, add shared **Start** entries, and remove them when you confirm uninstall. Note the Windows Security, Defender and signing messages you see.
 
+## Two graphics chips
+
+In a normal Windows PowerShell window, use the assembled kit directory and
+set `$GamePath` to the folder containing the game's `main` folder. Disconnect
+from the internet and wait until the kit is idle. Both checks use temporary
+profiles, the kit's sample key and loopback. Keep the results private.
+
+* For the installed Test build, run
+  `.\Compare-Graphics.ps1 -Check Preference -GamePath $GamePath`.
+  Compare both editions in Display with Windows graphics settings, then
+  return to Display. The command records the preferences before and after
+  and starts both installed clients. Check each `engine-adapter.txt` against
+  the choice. Repeat after an in-place Test update to check persistence.
+* To compare the portable clients, run
+  `.\Compare-Graphics.ps1 -Check On12 -GamePath $GamePath`.
+  Compare each edition's default and requested pictures, adapter and
+  `stderr.txt` under `results\graphics-*`. A fallback message means the
+  requested path was unavailable. A loaded module or a returned interface
+  alone cannot prove which driver presented the frames.
+
 ## If something goes wrong
 
 - Continue after a failed check. Keep the results and note the last thing on screen.
