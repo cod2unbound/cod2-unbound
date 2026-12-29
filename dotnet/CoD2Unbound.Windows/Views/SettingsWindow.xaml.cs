@@ -66,7 +66,10 @@ public sealed partial class SettingsWindow : Window
             IsInFront = args.WindowActivationState != WindowActivationState.Deactivated;
             StartupTrace.Mark($"settings activation state={args.WindowActivationState}");
             if (IsInFront)
+            {
                 Page.RefreshServerDownloads();
+                Page.RefreshGraphicsChip();
+            }
         };
         Closed += (_, _) =>
         {

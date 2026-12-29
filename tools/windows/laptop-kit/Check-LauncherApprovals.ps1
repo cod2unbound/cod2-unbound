@@ -44,7 +44,15 @@ function Open-KitHostingRoomMenu([IntPtr]$Window, [string]$Name) {
     } 4 'keyboard focus on the saved Hosting row' | Out-Null
     [KitDesktop]::Chord(16,121)
     Wait-KitCondition { Find-KitControl $Window 'HostingRowExport' } 8 'the focused Hosting row menu' -OnTimeout {
-        Save-KitForegroundTimeout 'Hosting row menu' ([KitDesktop]::WindowPid($Window))
+        $launcherId = [KitDesktop]::WindowPid($Window)
+        Save-KitForegroundTimeout 'Hosting row menu' $launcherId
+        try {
+            $focused = [Windows.Automation.AutomationElement]::FocusedElement.Current
+            if ($focused.ProcessId -eq $launcherId) {
+                "Launcher focus: class=$($focused.ClassName), id=$($focused.AutomationId), target row=$($row.Current.HasKeyboardFocus)" |
+                    Add-Content -LiteralPath (Join-Path $Results 'focus-timeouts.txt') -Encoding UTF8
+            }
+        } catch { Write-Verbose 'Focus changed during the timeout check.' }
     } | Out-Null
 }
 

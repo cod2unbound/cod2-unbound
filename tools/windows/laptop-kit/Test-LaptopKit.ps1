@@ -6,6 +6,7 @@ $Mode = 'Status'
 . (Join-Path $PSScriptRoot 'Check-Machine.ps1')
 . (Join-Path $PSScriptRoot 'Check-PublicPlay.ps1')
 . (Join-Path $PSScriptRoot 'Check-Desktop.ps1')
+. (Join-Path $PSScriptRoot 'Check-Surfaces.ps1')
 . (Join-Path $PSScriptRoot 'Check-CustomMod.ps1')
 
 # The shared action entry point must reject these before it even queries UI Automation.
@@ -179,4 +180,31 @@ try {
         throw 'Public match timing included an unrelated field or record.'
     }
 } finally { Remove-KitScratch $root }
+
+Add-Type -AssemblyName System.Drawing
+# The primary button can appear in UI Automation before the dialog body is on screen.
+& {
+    function Find-KitControl($Window, $Value, [switch]$Name, [switch]$AllowOffscreen) {
+        if (!$Name -or !$Window.ContainsKey($Value)) { return }
+        $area = $Window[$Value]
+        if ($AllowOffscreen -or !$area.IsEmpty) { [pscustomobject]@{ Current = @{ BoundingRectangle=$area } } }
+    }
+    $button = [Drawing.Rectangle]::new(700,600,140,32)
+    $details = [Drawing.Rectangle]::new(800,220,90,32)
+    $dialog = @{ 'Use This Config' = $button }
+    $last = @{ Layout=$null }
+    if (Test-KitReviewLayout $dialog $last) { throw 'Review captured while only the action was ready.' }
+    $dialog['Show details'] = [Drawing.Rectangle]::Empty
+    if (Test-KitReviewLayout $dialog $last) { throw 'Review captured with an offscreen body.' }
+    $dialog['Show details'] = $details
+    if (Test-KitReviewLayout $dialog $last) { throw 'Review captured before a second layout sample.' }
+    $dialog['Use This Config'] = [Drawing.Rectangle]::new(700,620,140,32)
+    if (Test-KitReviewLayout $dialog $last) { throw 'Review captured while the dialog was moving.' }
+    if (!(Test-KitReviewLayout $dialog $last)) { throw 'The ready review was never captured.' }
+    $dialog.Remove('Show details')
+    if (Test-KitReviewLayout $dialog $last) { throw 'Review stayed ready after losing its body.' }
+    $dialog['Show details'] = $details
+    if (Test-KitReviewLayout $dialog $last) { throw 'A stale layout sample was reused.' }
+}
+
 'Laptop kit safety checks passed.'

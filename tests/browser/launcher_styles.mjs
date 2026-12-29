@@ -43,3 +43,15 @@ test('every covered field is the one that browsers neither save nor fill in', ()
   checkSource('src/components/secret-input.tsx', 'type={shown ? "text" : "password"}');
   checkSource(screen, '<SecretInput shown={shown} value={password} />');
 });
+
+test('launcher styling uses logical properties and inline spacing without flagging ordinary data', () => {
+  for (const utility of ['md:pl-3', '-mr-2', 'hover:text-right', 'left-1/2', 'scroll-pr-3']) {
+    assert.throws(() => checkSource('src/app.tsx', utility), /inline start or end/);
+  }
+  for (const style of ['left: 0', '.panel { margin-top: 1rem }', 'border-right-width: 0']) {
+    assert.throws(() => checkSource('src/styles/global.css', style), /logical CSS/);
+  }
+  checkSource('src/app.tsx', 'const entry = {left: 0, right: 2};');
+  checkSource('src/app.tsx', 'md:ps-3 -me-2 hover:text-end start-1/2 scroll-pe-3');
+  checkSource('src/styles/global.css', '--caption-left: 0; padding-block-start: 1rem;');
+});
