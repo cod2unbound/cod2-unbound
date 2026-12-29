@@ -5,6 +5,7 @@
 #include <ctype.h>
 #include <strings.h>
 
+extern scr_entref_t Scr_GetEntityRef(unsigned);
 extern void Scr_AddStruct(void), Scr_FreeEntityNum(int, int);
 extern void Scr_SetClassMap(int), Scr_AddClassField(int, const char *, unsigned);
 extern void Scr_AllocGameVariable(void), Scr_IncTime(void), Scr_RunCurrentThreads(void);
@@ -149,6 +150,7 @@ void MissionInit(const char *map)
     if (!SpBegin(&host, 32768, 1))
         Failure("host", 0);
     records = Allocate(host.capacity * sizeof(*records));
+    MissionWeapons(&mission.live.inventory);
     mission.difficulty = "medium";
     FindSetting("g_gameskill", 1)->value = "1";
     Create();
@@ -357,7 +359,7 @@ static void ViewModel(scr_entref_t ref)
 {
     if (ref.entnum || ref.classnum)
         Failure("player", ref.entnum);
-    mission.viewModel = Copy(Scr_GetString(0));
+    mission.live.hands = mission.viewModel = Copy(Scr_GetString(0));
 }
 
 static void GetNodeArray(void) { Lookup(1, 1); }
@@ -480,12 +482,48 @@ static void PlayEffect(void)
         Scr_GetVector(i, fx->vectors[i-1]);
 }
 
+static void NormalHealth(scr_entref_t ref)
+{
+    SpEntity *e = Entity(ref.classnum, ref.entnum);
+    SpBody *b = SpBodyFor(&levelWorld, e->pose.id);
+    float fraction = Scr_GetFloat(0);
+    if (!(fraction >= 0 && fraction <= 1))
+        Failure("normal-health", ref.entnum);
+    const char *limit = Read(ref.entnum, "maxhealth");
+    int maximum = limit ? atoi(limit) : 100;
+    b->health = (int)lroundf(maximum * fraction);
+    char value[24];
+    snprintf(value, sizeof(value), "%d", b->health);
+    Write(ref.entnum, "health", Copy(value));
+}
+
+static void TurretMode(scr_entref_t ref) { Flag(ref, "mode", Copy(Scr_GetString(0))); }
+static void TurretOwner(scr_entref_t ref)
+{
+    Entity(ref.classnum, ref.entnum);
+    for (unsigned i = 0; i < host.count; ++i)
+        if (host.entities[i].parent.generation && host.entities[i].parent.slot == ref.entnum &&
+            SpResolve(&host, host.entities[i].parent)) {
+            Scr_AddEntityNum(i, 0);
+            return;
+        }
+}
+static void Alive(void)
+{
+    if (!Scr_GetType(0)) {
+        Scr_AddBool(0);
+        return;
+    }
+    scr_entref_t ref = Scr_GetEntityRef(0);
+    SpBody *b = SpBodyFor(&levelWorld, Entity(ref.classnum, ref.entnum)->pose.id);
+    Scr_AddBool(!b->dead && b->health > 0);
+}
+
 static void IgnoreGoals(scr_entref_t ref)
 {
     Flag(ref, "ignoregoals", Scr_GetInt(0) ? "1" : "0");
 }
 
-extern scr_entref_t Scr_GetEntityRef(unsigned);
 static Pair tags[32768];
 static unsigned tagCount;
 void MissionTag(const char *model, const char *tag)
@@ -539,7 +577,7 @@ static void RotateTo(scr_entref_t ref) { Motion(ref, 1); }
 BuiltinFunction MissionFunction(const char *name)
 {
     static const struct { const char *name; void (*fn)(void); } table[] = {
-        {"getnodearray", GetNodeArray},
+        {"isalive", Alive}, {"getnodearray", GetNodeArray},
         {"getnode", GetNode},
         {"precacheturret", Turret},
         {"precachevehicle", Vehicle},
@@ -579,6 +617,9 @@ BuiltinFunction MissionFunction(const char *name)
 }
 BuiltinMethod MissionMethod(const char *name)
 {
+    if (!strcmp(name, "setmode")) return (BuiltinMethod)TurretMode;
+    if (!strcmp(name, "getturretowner")) return (BuiltinMethod)TurretOwner;
+    if (!strcmp(name, "setnormalhealth")) return (BuiltinMethod)NormalHealth;
     if (!strcmp(name, "delete")) return (BuiltinMethod)Delete;
     if (!strcmp(name, "hide")) return (BuiltinMethod)Hide;
     if (!strcmp(name, "show")) return (BuiltinMethod)Show;
@@ -595,7 +636,7 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "unlink")) return (BuiltinMethod)Unlink;
     if (!strcmp(name, "moveto")) return (BuiltinMethod)MoveTo;
     if (!strcmp(name, "rotateto")) return (BuiltinMethod)RotateTo;
-    return !strcmp(name, "setviewmodel") ? (BuiltinMethod)ViewModel : NULL;
+    return !strcmp(name, "setviewmodel") ? (BuiltinMethod)ViewModel : MissionWeaponMethod(name);
 }
 
 /* Observe the VM's own stack registrations. An endon watcher has another

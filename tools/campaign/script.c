@@ -175,6 +175,11 @@ static void ReadSources(void)
         if (!strcmp(line, "end\n"))
             return;
         char kind[16], key[128], model[128];
+        int group, clip, maximum, initial;
+        if (sscanf(line, "weapon %47[a-zA-Z0-9_-] %d %d %d %d", key, &group, &clip, &maximum, &initial) == 5) {
+            MissionWeapon(key, group, clip, maximum, initial);
+            continue;
+        }
         if (sscanf(line, "tag %127s %127s", model, key) == 2) {
             MissionTag(model, key);
             continue;

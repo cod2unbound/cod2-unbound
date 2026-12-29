@@ -7,6 +7,9 @@ void MissionTag(const char *, const char *);
 void MissionField(const char *, const char *);
 void MissionBind(void);
 #include "live.h"
+void MissionWeapon(const char *, int, int, int, int);
+void MissionWeapons(SpInventory *);
+BuiltinMethod MissionWeaponMethod(const char *);
 SpMission *MissionPrepare(void);
 void MissionRun(scr_func_t entry);
 int MissionTick(SpHost *);

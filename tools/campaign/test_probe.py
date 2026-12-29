@@ -200,6 +200,31 @@ class ScriptTests(unittest.TestCase):
             }"""})
         subprocess.run([BUILD/'campaign_live_test'], input=setup + payload, check=True, timeout=10)
 
+    def test_weapon_slots_and_ammunition(self):
+        weapons = (b'weapon rifle 1 5 30 25\nweapon sidearm 1 8 40 40\n'
+                   b'weapon throwable 2 4 4 4\n')
+        payload = sweep.script_input({'maps/demo.gsc': b"""
+            main() {
+                p = level.player;
+                p giveweapon("Rifle");
+                p giveweapon("sidearm");
+                p giveweapon("throwable");
+                if (!p hasweapon("rifle") || !p switchtoweapon("sidearm")) missing();
+                if (p getweaponslotweapon("primaryb") != "sidearm") slot();
+                if (p getweaponslotammo("primary") != 20) reserve();
+                p setweaponslotclipammo("primary", 900);
+                if (p getweaponclipammo("rifle") != 5) capacity();
+                p setweaponclipammo("throwable", -1);
+                if (p getweaponclipammo("throwable") != 0) negative();
+                p takeweapon("rifle");
+                if (p switchtoweapon("rifle")) stale();
+                p takeallweapons();
+                if (p hasweapon("sidearm") || p hasweapon("throwable")) leaked();
+                wait .05;
+            }"""})
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', weapons+payload)
+        self.assertEqual(row['result'], 'returned')
+
     def test_mp_name_overlap(self):
         found = sweep.mp_bindings()
         self.assertTrue({'function getent', 'method giveweapon', 'method moveto', 'method settext'} <= found)
