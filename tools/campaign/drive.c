@@ -8,6 +8,22 @@
 #include <string.h>
 #include <strings.h>
 
+/* Alternating forward and reverse headings can move on every tick
+   without getting anywhere. Count only uninterrupted automatic walks. */
+int SpDriveLoop(SpWalkProgress *walk, const float *p, int walking)
+{
+    if (!walking) {
+        walk->steps = 0;
+        return 0;
+    }
+    if (!walk->steps) memcpy(walk->start,p,sizeof(walk->start));
+    if (walk->steps++ < 64) return 0;
+    float dx = p[0]-walk->start[0], dy = p[1]-walk->start[1], dz = p[2]-walk->start[2];
+    memcpy(walk->start,p,sizeof(walk->start));
+    walk->steps = 1;
+    return dx*dx+dy*dy+dz*dz < 128*128;
+}
+
 /* A path mark above open ground need not be at the player's feet.
    Keep the ordinary height test on authored climbs and vaults. */
 int SpDriveAtNode(const Nav *g, const float *p, const float *q, float r, const NavLink *edge)

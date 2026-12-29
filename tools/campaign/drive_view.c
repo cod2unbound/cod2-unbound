@@ -15,6 +15,7 @@ static struct {
     refdef_t camera;
     SpTactics tactics;
     SpDetour detour;
+    SpWalkProgress progress;
     SpLeg legs[256];
     unsigned count, current, stuck, lastPlan;
     int node, from, goal, avoid;
@@ -198,7 +199,7 @@ static void Steer(const float *p, const float *to, unsigned now, SpControls *out
 {
     Nav *g = driver.graph;
     NavAgent a = {g->world->host->entities[0].pose.id,NAV_ALLY,NAV_ANY,driver.avoid};
-    if (driver.stuck == 16) {
+    if (driver.stuck == 16 || SpDriveLoop(&driver.progress,p,driver.walking)) {
         driver.avoid = a.avoid = driver.node;
         driver.lastPlan = 0;
     }
@@ -220,7 +221,10 @@ static void Steer(const float *p, const float *to, unsigned now, SpControls *out
             else if (edge && edge->stances && !(edge->stances & NAV_STAND))
                 strcat(out->keys,edge->stances & NAV_CROUCH ? "c" : "z");
         }
-    } else driver.lastPlan = 0;
+    } else {
+        driver.lastPlan = 0;
+        driver.node = -1;
+    }
     out->yaw = Bearing(p,to);
 }
 
@@ -320,6 +324,8 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
         if (!leg->ticks && Near(p,leg->point,160)) ++driver.current;
     }
     driver.walking = strchr(out.keys,'w') != NULL;
+    if (!driver.walking || o.driving || driver.current < driver.count)
+        driver.progress.steps = 0;
     float scale = fmaxf(.01f,.1f*SpShockSensitivity(&m->display));
     int dx = (int)lroundf(remainderf(o.yaw-out.yaw,360)/scale);
     int dy = (int)lroundf((out.pitch-o.pitch)/(m->display.inverted ? -scale : scale));

@@ -280,6 +280,8 @@ driver takes over one tick after the last row. A verified `--resume`
 is a separate leg and must be reported as such.
 
 By default the driver follows the compass bearing through the path graph.
+If 64 uninterrupted steps gain less than 128 units, it tries another
+path around the current node. These are estimates for the test driver.
 It can use a door or plant a charge when the use hint appears. It backs
 away after planting. The health overlay and cover warning make it back
 up, duck and stay low. A sighting needs a rendered enemy uniform inside

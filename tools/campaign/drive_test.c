@@ -22,6 +22,14 @@ int main(void)
     int blocked = 0;
     Nav graph = {.trace=Floor,.context=&blocked};
     float feet[] = {0,0,0}, mark[] = {1,1,107};
+    SpWalkProgress walk = {0};
+    for (int i = 0; i < 64; ++i)
+        CHECK(!SpDriveLoop(&walk,(float[]){i%2 ? 80 : 0,0,0},1));
+    CHECK(SpDriveLoop(&walk,feet,1));
+    for (int i = 0; i < 130; ++i)
+        CHECK(!SpDriveLoop(&walk,(float[]){0,0,3*i},1));
+    for (int i = 0; i < 150; ++i)
+        CHECK(!SpDriveLoop(&walk,feet,i%50 != 0));
     CHECK(SpDriveAtNode(&graph,feet,mark,24,NULL));
     CHECK(!SpDriveAtNode(&graph,mark,feet,24,NULL));
     CHECK(!SpDriveAtNode(&graph,feet,mark,24,&(NavLink){.ladder=1}));
