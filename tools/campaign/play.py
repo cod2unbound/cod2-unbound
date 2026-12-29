@@ -93,6 +93,12 @@ def drive_route(lines):
                 ticks, x, y = int(length), float(yaw), float(pitch)
                 if not (1 <= ticks <= 72000 and abs(x) <= 360 and abs(y) <= 85):
                     raise ValueError
+            elif words[0] == 'aim':
+                _, length, a, b, c, keys = words
+                ticks, radius = int(length), -1
+                x, y, z = map(float, (a, b, c))
+                if not 1 <= ticks <= 72000:
+                    raise ValueError
             else:
                 raise ValueError
             if (not all(math.isfinite(v) and abs(v) <= 1e6 for v in (x, y, z))

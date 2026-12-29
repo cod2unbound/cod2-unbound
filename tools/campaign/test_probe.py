@@ -42,9 +42,13 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(play.drive_route(['via 3 c', 'look 8 -90 0 w', 'go 1 2 3 12 .']),
                          '3 0 0 0 0 14 c;0 8 -90.0 0.0 0 14 w;0 0 1.0 2.0 3.0 12.0 .;')
         self.assertIn(' f;', play.drive_route(['look 4 -90 0 f']))
+        self.assertEqual(play.drive_route(['aim 8 100 -20 0 hf']),
+                         '0 8 100.0 -20.0 0.0 -1 hf;')
         for bad in ['look 1 0 0 ff', 'via 0 z','via 65536 c','via 2 f','go nan 1 2 12 .','look 0 1 2 .',
                     'look 5 1 90 .','go 0 0 0 1 ;','via 1 ccccccccc',
-                    'compass 0', 'compass 72001', 'compass 1 f']:
+                    'compass 0', 'compass 72001', 'compass 1 f',
+                    'aim 0 1 2 3 f', 'aim 72001 1 2 3 f', 'aim 1 0 inf 0 h',
+                    'aim 1 1 2 3 ff', 'aim 1 1 2 3', 'aim 2 0 0 1000001 .']:
             with self.assertRaises(ValueError):
                 play.drive_route([bad])
         with self.assertRaises(ValueError):

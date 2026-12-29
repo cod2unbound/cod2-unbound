@@ -253,11 +253,19 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
             if (now < leg->ticks) break;
             driver.lastPlan = 0;
         } else if (leg->ticks) {
-            out->yaw = leg->point[0];
-            out->pitch = leg->point[1];
+            /* A negative radius marks a fixed point in the route.
+               Recompute the mouse turn as the camera moves. */
+            if (leg->radius < 0) {
+                if (!driver.camera.width) return;
+                out->yaw = Bearing(driver.camera.vieworg,leg->point);
+                out->pitch = Elevation(driver.camera.vieworg,leg->point);
+            } else {
+                out->yaw = leg->point[0];
+                out->pitch = leg->point[1];
+            }
             strcpy(out->keys,leg->keys);
             char *fire = strchr(out->keys,'f');
-            if (fire && !SpPlayerAtGun(m->world))
+            if (fire && leg->radius > 0 && !SpPlayerAtGun(m->world))
                 memmove(fire,fire+1,strlen(fire));
             if (!--leg->ticks) ++driver.current;
             return;

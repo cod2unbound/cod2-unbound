@@ -375,13 +375,18 @@ For a known route, give `--route FILE` a private text file. Use up to
   range, three units per step and a turn over 60 degrees.
 * `look TICKS YAW PITCH KEYS` faces a direction and holds controls for
   the given number of input ticks. A negative pitch looks up.
+* `aim TICKS X Y Z KEYS` turns from the current camera toward a fixed
+  point. Use `h` to settle the sight and `hf` to shoot at a stationary
+  prop on foot. Each tick uses ordinary mouse and key input. A wall,
+  a moving soldier or weapon spread can still spoil the shot.
 * `compass UNTIL` follows the compass through the path graph until the
   specified mission tick (1 to 72000). Combat counts toward this deadline.
   The next leg starts when the driver is free to move again.
 
 Use `.` for no extra keys, `c` for crouch, `z` for prone and `x` to jump.
 Other controls use the training letters. A timed `look` accepts `f` to
-fire a mounted gun along the sight. On foot the driver controls fire.
+fire a mounted gun along the sight. On foot only a timed `aim` can
+request fire directly. Visible enemies still take priority.
 In the tank the driver checks the visible Panzer II and Flak 88 models
 near their centre, estimated at 36 units above the model origin. It
 keeps steering toward the moving formation marker while aiming and
