@@ -3,12 +3,12 @@
 if(NOT COD2_CAMPAIGN OR NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
   return()
 endif()
+add_subdirectory("${CMAKE_CURRENT_LIST_DIR}" "${CMAKE_BINARY_DIR}/campaign" EXCLUDE_FROM_ALL)
 function(campaign_native_client)
   if(NOT TARGET cod2_macos OR COD2_FEATURE_CFLAGS MATCHES "COD2_CODX=1")
     message(FATAL_ERROR "The campaign window needs a plain native Mac configuration")
   endif()
   set(dir "${CMAKE_CURRENT_FUNCTION_LIST_DIR}")
-  add_subdirectory("${dir}" "${CMAKE_BINARY_DIR}/campaign" EXCLUDE_FROM_ALL)
   get_target_property(sources cod2_macos SOURCES)
   list(FILTER sources EXCLUDE REGEX "/(unix/linux_common|PC/qcommon/common|PC/bgame/bg_(pmove|jump|mantle))\\.c$")
   # Isolate callbacks for weapon and player animation services without
