@@ -522,6 +522,36 @@ void MacWindow_DrawSplash(const char *directory)
     }
 }
 
+/* Display sleep need not resign the key window. Coalesce wake notifications
+ * and let the next foreground event pump reapply the display mode. Cocoa can
+ * still be rearranging windows when the notification arrives. */
+static id wakeObserver;
+static BOOL wakePending;
+
+void MacWindow_WatchDisplayWake(int enabled)
+{
+    if (enabled && !wakeObserver) {
+        wakeObserver = [NSWorkspace.sharedWorkspace.notificationCenter
+            addObserverForName:NSWorkspaceScreensDidWakeNotification object:nil
+            queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+                (void)note;
+                wakePending = YES;
+            }];
+    } else if (!enabled && wakeObserver) {
+        [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:wakeObserver];
+        wakeObserver = nil;
+        wakePending = NO;
+    }
+}
+
+int MacWindow_TakeDisplayWake(SDL_Window *window)
+{
+    if (!wakePending || !NSApp.active || SDL_GetKeyboardFocus() != window || !MacWindow_IsVisible(window))
+        return 0;
+    wakePending = NO;
+    return 1;
+}
+
 void MacWindow_SetBorderless(int enabled)
 {
     hideBorderless = enabled;

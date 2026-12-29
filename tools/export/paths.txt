@@ -51,6 +51,7 @@ src/platform/macos_shader_choice.h
 src/PC/gfx_d3d/rb_fxlayer.c
 src/PC/gfx_d3d/rb_prepare.c
 src/PC/gfx_d3d/rb_scenetarget.c
+tests/platform/scene_scale.c
 src/win32/win_launcher_crash.*
 src/win32/win_launcher_join.*
 src/win32/unbound.rc

@@ -1,0 +1,79 @@
+#include "probe.h"
+#include "collision.h"
+#include "player.h"
+#undef NDEBUG
+#include <assert.h>
+
+extern void BG_RegisterDvars(void);
+int CM_PointContents(const float *point, clipHandle_t model) { return 0; }
+int SpContactBrush(const SpBody *b, const SpPose *pose, const float *point) { abort(); }
+void Com_Printf(const char *fmt, ...) {}
+
+static int ceiling;
+SpId SpTrace(SpWorld *world, trace_t *tr, const float *a, const float *b,
+             const float *mins, const float *maxs, int mask)
+{
+    SpEntity *lift = world->host->entities + 2;
+    float floor = lift->pose.origin[2];
+    *tr = (trace_t){.fraction = 1};
+    if (ceiling && a[2] + maxs[2] > floor + 55) {
+        tr->startsolid = tr->allsolid = 1;
+        tr->fraction = 0;
+    } else if (a[2] + mins[2] >= floor && b[2] + mins[2] < floor) {
+        tr->fraction = (a[2] + mins[2] - floor) / (a[2] - b[2]);
+        tr->normal[2] = 1;
+        return lift->pose.id;
+    }
+    return (SpId){0};
+}
+
+static int Step(SpHost *h) { return SpPlayerStep(h->context); }
+static void Check(const SpFrame *f, void *ctx)
+{
+    const SpClock *s = &f->state;
+    unsigned tick = s->tick;
+    float z = tick < 2 ? 0 : tick < 6 ? (tick-1)*3 : 15;
+    assert(s->grounded && s->player.feet[2] == z);
+    assert(s->velocity[0] == 0 && s->velocity[1] == 0 && s->velocity[2] == 0);
+    if (tick <= 6 || tick >= 50)
+        assert(s->eye[2] == z + 60);
+    if (tick >= 22 && tick <= 35)
+        assert(s->eye[2] == z + 40);
+    for (unsigned i = 0; i < f->commands; i++)
+        if (!strcmp(f->events[i].name, "trigger"))
+            ++*(int *)ctx;
+}
+
+int main(void)
+{
+    static const char entities[] =
+        "{\"classname\" \"info_player_start\" \"origin\" \"0 0 0\"}"
+        "{\"classname\" \"script_brushmodel\" \"model\" \"*1\"}"
+        "{\"classname\" \"trigger_use\" \"radius\" \"16\" \"height\" \"48\"}";
+    SpHost h = {0};
+    SpWorld world;
+    SpPlayer player;
+    SpRecord records[8] = {0};
+    int uses = 0;
+    BG_RegisterDvars();
+    assert(SpBegin(&h, 8, 1) && SpSpawn(&h));
+    assert(SpParse(&h, records, entities, sizeof(entities)));
+    assert(SpPrepare(&world, &h, records, "demo"));
+    SpPlayerInit(&player, &world);
+    h.context = &player;
+    for (int tick = 1; tick <= 55; tick++) {
+        if (tick == 2) {
+            float goal[] = {0, 0, 15};
+            assert(SpMove(&world, h.entities[2].pose.id, 0, goal, .25f, 0, 0));
+        }
+        player.input.use = tick <= 5 || tick == 16;
+        player.input.buttons = tick > 6 && tick <= 22 ? 0x200 : 0;
+        ceiling = tick > 22 && tick <= 35;
+        assert(SpAdvance(&h, SP_TICK_MS, Step, Check, &uses));
+    }
+    assert(uses == 2);
+    SpEnd(&h);
+}
+
+void Com_Error(int code, const char *fmt, ...) { abort(); }
+void *Sys_GetValue(int slot) { abort(); }

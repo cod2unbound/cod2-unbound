@@ -1476,6 +1476,17 @@ struct GameSettings: Codable, Sendable, Equatable {
     /// Settings › Display › Render scale: the share of the display's pixels the Metal game draws its 3D
     /// picture with, in percent (`r_renderScale`). 100 is full size; OpenGL always draws at full size.
     var renderScale = 100
+    // Omit these Mac-only options from the shared settings format until enabled.
+    private var metalFX: Bool?
+    private var hdr: Bool?
+    var sharperScaling: Bool {
+        get { metalFX == true }
+        set { metalFX = newValue ? true : nil }
+    }
+    var hdrEnabled: Bool {
+        get { hdr == true }
+        set { hdr = newValue ? true : nil }
+    }
     /// Settings › Privacy: crash reports to this project's Sentry, and CoD2x's own to CoD2x. Off until turned on.
     var sendCrashReports = false
     var sendCoD2xReports = false
@@ -1530,6 +1541,8 @@ struct GameSettings: Codable, Sendable, Equatable {
         engine = (try? c.decodeIfPresent(GameEngine.self, forKey: .engine)) ?? d.engine
         renderer = (try? c.decodeIfPresent(GameRenderer.self, forKey: .renderer)) ?? d.renderer
         renderScale = (try? c.decodeIfPresent(Int.self, forKey: .renderScale)).flatMap { Self.renderScales.contains($0) ? $0 : nil } ?? d.renderScale
+        metalFX = (try? c.decodeIfPresent(Bool.self, forKey: .metalFX)) == true ? true : nil
+        hdr = (try? c.decodeIfPresent(Bool.self, forKey: .hdr)) == true ? true : nil
         sendCrashReports = (try? c.decodeIfPresent(Bool.self, forKey: .sendCrashReports)) ?? d.sendCrashReports
         sendCoD2xReports = (try? c.decodeIfPresent(Bool.self, forKey: .sendCoD2xReports)) ?? d.sendCoD2xReports
         crashReportsAsked = (try? c.decodeIfPresent(Bool.self, forKey: .crashReportsAsked)) ?? d.crashReportsAsked
@@ -1618,10 +1631,17 @@ struct GameSettings: Codable, Sendable, Equatable {
     /// one renderer, never to a file the game might execute and archive.
     func launchDvars(migrated: Bool, metal: Bool = false) throws -> [(String, String)] {
         let values = try dvars()
-        return (migrated ? values.filter { Self.machineDvarNames.contains($0.0.lowercased()) } : values) + renderScaleDvars(metal: metal)
+        return (migrated ? values.filter { Self.machineDvarNames.contains($0.0.lowercased()) } : values) + metalDvars(metal: metal)
     }
-    func renderScaleDvars(metal: Bool) -> [(String, String)] {
-        metal && renderScale != 100 && Self.renderScales.contains(renderScale) ? [("r_renderScale", String(renderScale))] : []
+    func metalDvars(metal: Bool) -> [(String, String)] {
+        guard metal else { return [] }
+        var values: [(String, String)] = []
+        if renderScale != 100 && Self.renderScales.contains(renderScale) {
+            values.append(("r_renderScale", String(renderScale)))
+            if sharperScaling { values.append(("r_metalFX", "1")) }
+        }
+        if hdrEnabled { values.append(("r_hdr", "1")) }
+        return values
     }
     func launchConfig(migrated: Bool) throws -> String {
         try launchDvars(migrated: migrated).map { "seta \($0.0) \"\($0.1)\"" }.joined(separator: "\n") + "\n"

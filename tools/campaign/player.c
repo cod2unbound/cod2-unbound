@@ -1,0 +1,150 @@
+/* One authoritative player. The engine consumes a local command directly. */
+#include "probe.h"
+#include "player.h"
+#include "collision.h"
+extern void Pmove(pmove_t *);
+extern pmoveHandler_t pmoveHandlers[2];
+extern int CM_PointContents(const float *, clipHandle_t);
+extern void AddLeanToPosition(float *, float, float, float, float);
+extern bgs_t *bgs;
+
+const SpField spPlayerFields[] = {
+    SP_FIELD(SpPlayer, ps.commandTime, "i32"), SP_FIELD(SpPlayer, ps.origin, "vec3"),
+    SP_FIELD(SpPlayer, ps.velocity, "vec3"), SP_FIELD(SpPlayer, ps.oldVelocity, "vec2"),
+    SP_FIELD(SpPlayer, ps.viewangles, "vec3"), SP_FIELD(SpPlayer, ps.delta_angles, "i32[3]"),
+    SP_FIELD(SpPlayer, ps.pm_flags, "i32"), SP_FIELD(SpPlayer, ps.pm_time, "i32"),
+    SP_FIELD(SpPlayer, ps.groundEntityNum, "i32"), SP_FIELD(SpPlayer, ps.viewHeightCurrent, "f32"),
+    SP_FIELD(SpPlayer, ps.viewHeightTarget, "i32"), SP_FIELD(SpPlayer, ps.viewHeightLerpTime, "i32"),
+    SP_FIELD(SpPlayer, ps.leanf, "f32"), SP_FIELD(SpPlayer, ps.mantleState, "mantle"),
+    SP_FIELD(SpPlayer, previous, "usercmd"), SP_FIELD(SpPlayer, support, "slot+generation"),
+    SP_FIELD(SpPlayer, input, "local-command"), SP_FIELD(SpPlayer, supportOrigin, "vec3"),
+    SP_FIELD(SpPlayer, ps.pm_type, "i32"), SP_FIELD(SpPlayer, ps.bobCycle, "i32"),
+    SP_FIELD(SpPlayer, ps.gravity, "i32"), SP_FIELD(SpPlayer, ps.speed, "i32"),
+    SP_FIELD(SpPlayer, ps.mins, "vec3"), SP_FIELD(SpPlayer, ps.maxs, "vec3"),
+    SP_FIELD(SpPlayer, ps.jumpTime, "i32"), SP_FIELD(SpPlayer, ps.jumpOriginZ, "f32"),
+    SP_FIELD(SpPlayer, ps.vLadderVec, "vec3"), SP_FIELD(SpPlayer, ps.movementDir, "i32"),
+    SP_FIELD(SpPlayer, ps.proneDirection, "f32"), SP_FIELD(SpPlayer, ps.proneDirectionPitch, "f32"),
+    SP_FIELD(SpPlayer, ps.proneTorsoPitch, "f32"), SP_FIELD(SpPlayer, ps.viewHeightLerpTarget, "i32"),
+    SP_FIELD(SpPlayer, ps.viewHeightLerpDown, "bool"), SP_FIELD(SpPlayer, ps.viewHeightLerpPosAdj, "f32"),
+    SP_FIELD(SpPlayer, ps.eventSequence, "i32"), SP_FIELD(SpPlayer, ps.events, "i32[4]"), {0}
+};
+static SpWorld *active;
+static bgs_t localState;
+static void Trace(trace_t *hit, const float *from, const float *mins, const float *maxs,
+                  const float *to, int skip, int mask)
+{
+    SpTrace(active, hit, from, to, mins, maxs, mask);
+    /* Entity slots in a level need not fit the multiplayer wire format.
+       Keep the actual support handle outside the engine player state. */
+    hit->entityNum = hit->fraction < 1 || hit->startsolid ? 1022 : 1023;
+}
+static int Contents(const float *point, int skip, int mask)
+{
+    return CM_PointContents(point, 0) & mask;
+}
+void SpPlayerInit(SpPlayer *p, SpWorld *scene)
+{
+    memset(p, 0, sizeof(*p));
+    memset(&localState, 0, sizeof(localState));
+    p->scene = scene;
+    SpPose *spawn = &scene->host->entities[0].pose;
+    playerState_t *ps = &p->ps;
+    memcpy(ps->origin, spawn->origin, sizeof(ps->origin));
+    memcpy(ps->viewangles, spawn->angles, sizeof(ps->viewangles));
+    p->input.yaw = spawn->angles[1];
+    p->input.pitch = spawn->angles[0];
+    ps->speed = 190;
+    ps->gravity = 800;
+    ps->mins[0] = ps->mins[1] = -15;
+    ps->maxs[0] = ps->maxs[1] = 15;
+    ps->maxs[2] = 70;
+    ps->viewHeightCurrent = ps->viewHeightTarget = 60;
+    ps->groundEntityNum = 1023;
+    ps->stats[0] = 100;
+}
+
+int SpPlayerStep(SpPlayer *p)
+{
+    SpHost *h = p->scene->host;
+    SpPose *pose = &h->entities[0].pose;
+    playerState_t *ps = &p->ps;
+    /* A script may teleport the player or turn the camera after Pmove. */
+    if (memcmp(ps->origin, pose->origin, sizeof(ps->origin))) {
+        memcpy(ps->origin, pose->origin, sizeof(ps->origin));
+        memset(ps->velocity, 0, sizeof(ps->velocity));
+        p->support = (SpId){0};
+    }
+    if (memcmp(ps->viewangles, pose->angles, sizeof(ps->viewangles))) {
+        p->input.pitch = pose->angles[0];
+        p->input.yaw = pose->angles[1];
+        memset(ps->delta_angles, 0, sizeof(ps->delta_angles));
+    }
+    if (!SpAdvanceMovers(p->scene))
+        return 0;
+    SpEntity *seat = SpResolve(h, h->entities[0].parent);
+    SpEntity *base = SpResolve(h, p->support);
+    if (seat)
+        memcpy(ps->origin, pose->origin, sizeof(ps->origin));
+    else if (base)
+        for (int i = 0; i < 3; i++)
+            ps->origin[i] += base->pose.origin[i] - p->supportOrigin[i];
+    pmove_t pm = {0};
+    pm.ps = ps;
+    pm.tracemask = 0x02810011;
+    pm.oldcmd = p->previous;
+    pm.cmd.serverTime = ps->commandTime + SP_TICK_MS;
+    pm.cmd.forwardmove = seat ? 0 : p->input.forward;
+    pm.cmd.rightmove = seat ? 0 : p->input.right;
+    pm.cmd.buttons = seat ? 0 : p->input.buttons;
+    pm.cmd.angles[0] = (int)(p->input.pitch * (65536.f / 360)) & 65535;
+    pm.cmd.angles[1] = (int)(fmodf(p->input.yaw, 360) * (65536.f / 360)) & 65535;
+    memcpy(pm.mins, ps->mins, sizeof(pm.mins));
+    memcpy(pm.maxs, ps->maxs, sizeof(pm.maxs));
+    pmoveHandler_t old = pmoveHandlers[0];
+    bgs_t *previous = bgs;
+    active = p->scene;
+    pmoveHandlers[0] = (pmoveHandler_t){Trace, Contents, NULL};
+    bgs = &localState;
+    localState.time = pm.cmd.serverTime;
+    Pmove(&pm);
+    bgs = previous;
+    pmoveHandlers[0] = old;
+    active = NULL;
+    p->previous = pm.cmd;
+    p->support = (SpId){0};
+    if (ps->groundEntityNum != 1023) {
+        float end[3] = {ps->origin[0], ps->origin[1], ps->origin[2] - 1};
+        trace_t hit;
+        p->support = SpTrace(p->scene, &hit, ps->origin, end, pm.mins, pm.maxs, pm.tracemask);
+        base = SpResolve(h, p->support);
+        if (base)
+            memcpy(p->supportOrigin, base->pose.origin, sizeof(p->supportOrigin));
+    }
+    if (seat) {
+        memcpy(ps->origin, pose->origin, sizeof(ps->origin));
+        memset(ps->velocity, 0, sizeof(ps->velocity));
+        p->support = (SpId){0};
+    }
+    memcpy(pose->origin, ps->origin, sizeof(pose->origin));
+    memcpy(pose->angles, ps->viewangles, sizeof(pose->angles));
+    h->state.player.yaw = ps->viewangles[1] * (float)(M_PI / 180);
+    SpPlayerEye(p, h->state.eye);
+    memcpy(h->state.viewAngles, ps->viewangles, sizeof(h->state.viewAngles));
+    memcpy(h->state.velocity, ps->velocity, sizeof(h->state.velocity));
+    int grounded = ps->groundEntityNum != 1023;
+    if (!grounded && h->state.grounded && ps->velocity[2] > 0 && !SpEmit(h, pose->id, "jump"))
+        return 0;
+    if (grounded && !h->state.grounded && h->state.tick > 1 && !SpEmit(h, pose->id, "land"))
+        return 0;
+    if (p->input.use && !p->scene->using && !SpEmit(h, pose->id, "use"))
+        return 0;
+    h->state.grounded = grounded;
+    return SpCheckTriggers(p->scene, p->input.use, SpContactBrush);
+}
+
+void SpPlayerEye(const SpPlayer *p, float *eye)
+{
+    memcpy(eye, p->ps.origin, sizeof(vec3_t));
+    eye[2] += p->ps.viewHeightCurrent;
+    AddLeanToPosition(eye, p->ps.viewangles[1], p->ps.leanf, 16, 16);
+}

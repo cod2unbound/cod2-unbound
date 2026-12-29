@@ -114,6 +114,8 @@ static int exclusiveResumeArmed;
 #if defined(__APPLE__) && defined(COD2_X64)
 extern int MacWindow_IsVisible(SDL_Window *window);
 extern void MacWindow_SetBorderless(int enabled);
+extern void MacWindow_WatchDisplayWake(int enabled);
+extern int MacWindow_TakeDisplayWake(SDL_Window *window);
 extern void MacWindow_StepBehind(SDL_Window *window);
 extern void MacWindow_HideSplash(void);
 #elif COD2_WINDOWS_NATIVE || COD2_LINUX_D3D9
@@ -513,6 +515,7 @@ static int SetWindowMode(void)
     }
 #if defined(__APPLE__) && defined(COD2_X64)
     MacWindow_SetBorderless(windowMode == MAC_BORDERLESS);
+    MacWindow_WatchDisplayWake(windowMode == MAC_FULLSCREEN);
 #elif COD2_LINUX_D3D9
     LinuxWindow_Report(1);
 #endif
@@ -698,7 +701,23 @@ int MacDisplay_WindowState(void)
 
 void MacDisplay_PumpVisibility(void)
 {
-#if COD2_LINUX_D3D9
+#if defined(__APPLE__) && defined(COD2_X64)
+    if (sdl_gl_window && windowMode == MAC_FULLSCREEN && MacWindow_TakeDisplayWake(sdl_gl_window)) {
+        /* SDL may still think it owns the mode. Leave it before asking again,
+         * on the display where the window actually woke. SetWindowMode checks
+         * the live mode list and falls back to the desktop if it disappeared. */
+        int display = SDL_GetWindowDisplayIndex(sdl_gl_window);
+        selectedDisplay = display >= 0 && display < SDL_GetNumVideoDisplays() ? display : 0;
+        sDisplayIndex = (size_t)selectedDisplay;
+        if (SDL_SetWindowFullscreen(sdl_gl_window, SDL_WINDOW_FULLSCREEN_DESKTOP) != 0 ||
+            SetWindowMode() != 0) {
+            fprintf(stderr, MAC_DISPLAY_TITLE " could not restore full screen after wake: %s\n", SDL_GetError());
+        } else {
+            exclusiveSuspended = exclusiveResumeArmed = 0;
+        }
+        return;
+    }
+#elif COD2_LINUX_D3D9
     LinuxWindow_Report(0);
 #endif
 #if !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
@@ -1193,6 +1212,7 @@ void MacDisplay_ReleaseDisplay(void)
     { extern void Win_WindowActivity(int focused, int autoPriority); Win_WindowActivity(0, 0); }
 #endif
 #if defined(__APPLE__) && defined(COD2_X64)
+    MacWindow_WatchDisplayWake(0);
     MacWindow_SetBorderless(0);
 #endif
     MacDisplay_ReleaseContext((void **)&screenContext);

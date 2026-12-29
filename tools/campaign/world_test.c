@@ -1,0 +1,53 @@
+#include "world.h"
+#undef NDEBUG
+#include <assert.h>
+#include <string.h>
+
+static int Count(SpHost *h, const char *event)
+{
+    int n = 0;
+    for (unsigned i = 0; i < h->pending; i++)
+        n += !strcmp(h->queue[i].name, event);
+    return n;
+}
+
+int main(void)
+{
+    const char map[] =
+        "{\"classname\" \"info_player_start\" \"origin\" \"0 0 0\"}"
+        "{\"classname\" \"trigger_radius\" \"radius\" \"8\" \"height\" \"10\" \"target\" \"lift\"}"
+        "{\"classname\" \"script_brushmodel\" \"model\" \"*1\" \"targetname\" \"lift\" \"health\" \"10\"}"
+        "{\"classname\" \"trigger_use\" \"radius\" \"12\" \"height\" \"10\"}"
+        "{\"classname\" \"trigger_once\" \"radius\" \"10\" \"height\" \"10\"}";
+    SpHost h = {0};
+    SpRecord records[8] = {0};
+    SpWorld w;
+    assert(SpBegin(&h, 8, 1) && SpSpawn(&h));
+    assert(SpParse(&h, records, map, sizeof(map)));
+    assert(SpPrepare(&w, &h, records, "demo"));
+    assert(w.starts == 1 && w.triggers == 3 && w.targets == 1 && w.brushes == 1);
+    SpId lift = w.bodies[2].target;
+    assert(SpResolve(&h, lift) == h.entities+3);
+    assert(SpWorldTick(&w, 1, NULL) && SpWorldTick(&w, 1, NULL));
+    assert(Count(&h, "trigger") == 3);
+    h.entities[0].pose.origin[0] = 50;
+    assert(SpWorldTick(&w, 0, NULL));
+    h.entities[0].pose.origin[0] = 0;
+    assert(SpWorldTick(&w, 0, NULL) && Count(&h, "trigger") == 4);
+    assert(SpLink(&h, h.entities[0].pose.id, lift));
+    float goal[3] = {0, 0, 60};
+    assert(SpMove(&w, lift, 0, goal, .2f, .05f, .05f));
+    assert(SpMove(&w, lift, 1, goal, .1f, 0, 0));
+    for (h.state.tick = 1; h.state.tick <= 6; h.state.tick++) {
+        assert(SpWorldTick(&w, 0, NULL));
+        if (h.state.tick == 2)
+            assert(h.state.player.feet[2] == 30);
+    }
+    assert(h.state.player.feet[2] == 60);
+    assert(Count(&h, "movedone") == 1 && Count(&h, "rotatedone") == 1);
+    assert(SpHurt(&w, lift, 6) && SpHurt(&w, lift, 4) && !SpHurt(&w, lift, 4));
+    assert(Count(&h, "damage") == 2 && Count(&h, "death") == 1);
+    assert(!w.bodies[lift.slot].solid);
+    assert(!SpParse(&h, records, "{\"unclosed", 10));
+    SpEnd(&h);
+}

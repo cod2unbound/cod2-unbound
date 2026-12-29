@@ -561,6 +561,7 @@ extern int RB_SceneTarget_Select(int scene);
 extern void RB_SceneTarget_Resolve(void);
 extern int RB_SceneTarget_Scaled(void);
 extern void RB_SceneTarget_ResolveToTexture(void);
+extern int RB_SceneTarget_Upscale(void);
 extern int R_SceneScaled(void);
 extern int R_SceneWidth(void);
 extern int R_SceneHeight(void);
@@ -2082,6 +2083,8 @@ static void RB_SceneCopyFlush(void)
     if (tess.indexCount || tess.optimizedIndexCount)
         RB_EndSurface();
     RB_SetRenderTarget(R_RENDERTARGET_FRAME_BUFFER);
+    if (RB_SceneTarget_Upscale())
+        return;
     ((HRESULT (*)(void *, unsigned, const void *, unsigned, unsigned, float, unsigned))(*(void ***)device)[43])(
         device, 0, NULL, 1, 0xff000000u, 1.0f, 0);
     if (RB_SceneTarget_Scaled()) {

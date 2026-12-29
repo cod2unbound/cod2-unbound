@@ -128,7 +128,7 @@ struct DisplayPane: View {
                 Text("macOS can turn on Game Mode in macOS Full Screen and Full Screen.")
                     .font(.system(size: 12)).foregroundStyle(palette.tertiary).fixedSize(horizontal: false, vertical: true).padding(.leading, 6)
                 if !legacy {
-                    Text("The game has no control for these \(model.offersRenderers ? "four" : "two"), so they are set here and apply to every loadout.")
+                    Text("These settings apply to every loadout.")
                         .font(.system(size: 12)).foregroundStyle(palette.tertiary).fixedSize(horizontal: false, vertical: true).padding(.leading, 6)
                 }
                 }
@@ -185,10 +185,20 @@ struct DisplayPane: View {
                 .disabled(!metal)
         }
         .opacity(metal ? 1 : 0.45)
+        let reduced = metal && model.settings.renderScale != 100
+        FormRow("Sharper scaling", detail: !metal ? "Needs Metal." : reduced
+                ? "Uses MetalFX to bring out detail below full size." : "Choose a render scale below Full to use MetalFX.",
+                isOn: Binding(get: { reduced && model.settings.sharperScaling }, set: { model.settings.sharperScaling = $0 }))
+            .disabled(!reduced).opacity(reduced ? 1 : 0.45)
+        FormRow("HDR", detail: metal ? "Makes highlights brighter on displays that support HDR." : "Needs Metal.",
+                isOn: Binding(get: { metal && model.settings.hdrEnabled }, set: { model.settings.hdrEnabled = $0 }))
+            .disabled(!metal).opacity(metal ? 1 : 0.45)
     }
     private var atDefaults: Bool {
         let d = model.defaultSettings, s = model.settings
-        let display = s.fullscreen == d.fullscreen && s.renderer == d.renderer && s.renderScale == d.renderScale && (!legacy || (s.resolution == d.resolution && s.vsync == d.vsync && s.anisotropy == d.anisotropy))
+        let display = s.fullscreen == d.fullscreen && s.renderer == d.renderer && s.renderScale == d.renderScale
+            && s.sharperScaling == d.sharperScaling && s.hdrEnabled == d.hdrEnabled
+            && (!legacy || (s.resolution == d.resolution && s.vsync == d.vsync && s.anisotropy == d.anisotropy))
         return display && (!legacy || (s.fps == d.fps && s.rawMouse == d.rawMouse && s.sensitivity == d.sensitivity && s.dpi == d.dpi && s.volume == d.volume))
     }
     private func restore() {
@@ -200,6 +210,8 @@ struct DisplayPane: View {
         guard let previous = beforeRestore else { model.settingsFeedback = nil; return }
         var settings = model.settings
         settings.fullscreen = previous.fullscreen; settings.renderer = previous.renderer; settings.renderScale = previous.renderScale
+        settings.sharperScaling = previous.sharperScaling
+        settings.hdrEnabled = previous.hdrEnabled
         if legacy { settings.resolution = previous.resolution; settings.vsync = previous.vsync; settings.anisotropy = previous.anisotropy; settings.fps = previous.fps; settings.rawMouse = previous.rawMouse; settings.sensitivity = previous.sensitivity; settings.dpi = previous.dpi; settings.volume = previous.volume }
         model.settings = settings
         customFPS = !FrameCap.isPreset(settings.fps)

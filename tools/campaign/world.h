@@ -1,0 +1,39 @@
+#ifndef CAMPAIGN_WORLD_H
+#define CAMPAIGN_WORLD_H
+#include "host.h"
+
+typedef struct { const char *key, *value; } SpPair;
+typedef struct { SpPair *fields; unsigned count; } SpRecord;
+typedef struct {
+    float from[3], to[3];
+    unsigned start, duration;
+    float accelerate, decelerate;
+} SpMotion;
+enum SpTrigger { SP_NONE, SP_TOUCH, SP_ONCE, SP_USE, SP_DAMAGE };
+typedef struct {
+    SpId id, target, nextTarget;
+    SpMotion move, turn;
+    unsigned brush;
+    int solid, trigger, inside, fired, health, dead;
+    float radius, height;
+} SpBody;
+typedef struct {
+    SpHost *host;
+    SpBody *bodies;
+    SpRecord *records;
+    SpId start, vehicle;
+    unsigned starts, targets, triggers, brushes;
+    int using;
+} SpWorld;
+extern const SpField spBodyFields[], spWorldFields[];
+typedef int (*SpContact)(const SpBody *, const SpPose *, const float *);
+int SpParse(SpHost *, SpRecord *, const char *, size_t);
+const char *SpRead(const SpRecord *, const char *);
+int SpPrepare(SpWorld *, SpHost *, SpRecord *, const char *);
+SpBody *SpBodyFor(SpWorld *, SpId);
+int SpMove(SpWorld *, SpId, int, const float *, float, float, float);
+int SpHurt(SpWorld *, SpId, int);
+int SpAdvanceMovers(SpWorld *);
+int SpCheckTriggers(SpWorld *, int, SpContact);
+int SpWorldTick(SpWorld *, int, SpContact);
+#endif
