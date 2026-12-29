@@ -78,7 +78,7 @@ int main(void)
     SpSetMaskedLine(Masked);
     SpSetLineTrace(Cast);
     SpSetAliasLookup(HasAlias);
-    mission = SpMissionStart("maps/demo");
+    mission = SpMissionStart("maps/demo",Contact);
     assert(mission && !mission->stop);
     assert(mission->display.sunOverride && mission->display.sunColor[2] == 3.7f);
     float kick[3] = {0};

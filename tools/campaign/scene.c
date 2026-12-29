@@ -540,11 +540,10 @@ int SpScene(int check)
     SpSetMaskedLine(SpLineMask);
     SpVehicleGroundProvider(VehicleTerrain);
     SpVehicleContactProvider(CallsVehicleContacts);
-    SpMission *mission = SpMissionStart(script);
+    SpMission *mission = SpMissionStart(script,SpContactBrush);
     if (!mission || !mission->world->start.generation)
         return 1;
     view.mission = mission;
-    mission->contact = SpContactBrush;
     mission->note = SpAnimationNote;
     SpWorld *world = mission->world;
     SpHost *host = world->host;

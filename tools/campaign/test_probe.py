@@ -661,6 +661,9 @@ class ScriptTests(unittest.TestCase):
             #using_animtree("fixture");
             main() {
                 e = getent("lift", "targetname");
+                marker = spawn("script_model",(20,0,0));
+                if (!(marker istouching(getent("sensor","targetname")))) missed_opening_volume();
+                marker delete();
                 thread check_world_damage();
                 blast = loadfx("fx/test.efx");
                 playfx(blast, (3,4,5));

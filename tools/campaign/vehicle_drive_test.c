@@ -18,7 +18,7 @@ static SpRayHit ProbeLine(SpWorld *world, const float *from, const float *to, Sp
 int SpVehicleDriveProbe(const char *script)
 {
     SpSetLineTrace(ProbeLine);
-    SpMission *m = SpMissionStart(script);
+    SpMission *m = SpMissionStart(script,NULL);
     assert(m && !m->stop);
     SpWorld *w = m->world;
     SpHost *h = w->host;
