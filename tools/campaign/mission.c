@@ -18,7 +18,7 @@ extern int Scr_GetInt(unsigned), Scr_GetType(unsigned), GetVarType(unsigned), Sc
 extern float Scr_GetFloat(unsigned);
 extern const char *Scr_GetString(unsigned), *Scr_GetIString(unsigned), *SL_ConvertToString(unsigned);
 extern void Scr_GetVector(unsigned, float *), Scr_AddVector(const float *);
-extern void Scr_AddInt(int), Scr_AddBool(int), Scr_AddFloat(float), Scr_AddString(const char *);
+extern void Scr_AddUndefined(void), Scr_AddInt(int), Scr_AddBool(int), Scr_AddFloat(float), Scr_AddString(const char *);
 extern void Scr_MakeArray(void), Scr_AddArray(void), Scr_AddEntityNum(int, int);
 extern void Scr_SetThreadWaitTime(unsigned, unsigned), Scr_SetThreadNotifyName(unsigned, unsigned);
 extern scrVarPub_t scrVarPub;
@@ -340,8 +340,18 @@ static void Lookup(int array, int nodes)
     unsigned args = Scr_GetNumParam();
     if (args != 2 && !(array && !args))
         Failure("lookup-arguments", args);
-    const char *name = args ? Scr_GetString(0) : NULL;
-    const char *key = args ? Scr_GetString(1) : NULL;
+    /* Pushing the first result drops the VM's argument references.
+       Keep temporary strings alive for the entire entity scan. */
+    extern unsigned Scr_GetConstString(unsigned);
+    extern void SL_AddRefToString(unsigned), SL_RemoveRefToString(unsigned);
+    unsigned valueId = args ? Scr_GetConstString(0) : 0;
+    unsigned keyId = args ? Scr_GetConstString(1) : 0;
+    if (args) {
+        SL_AddRefToString(valueId);
+        SL_AddRefToString(keyId);
+    }
+    const char *name = args ? SL_ConvertToString(valueId) : NULL;
+    const char *key = args ? SL_ConvertToString(keyId) : NULL;
     int found = 0;
     if (array)
         Scr_MakeArray();
@@ -361,6 +371,10 @@ static void Lookup(int array, int nodes)
         if (array)
             Scr_AddArray();
         found = 1;
+    }
+    if (args) {
+        SL_RemoveRefToString(keyId);
+        SL_RemoveRefToString(valueId);
     }
 }
 
@@ -1830,16 +1844,18 @@ int MissionTick(SpHost *h)
             Scr_AddEntityNum(0, 0);
             count = 1;
         } else if (event->amount > 0) {
-            if (SpResolve(h,event->attacker)) {
-                Scr_AddString(event->melee ? "MOD_MELEE" : "MOD_RIFLE_BULLET");
-                Scr_AddVector(event->point);
-                Scr_AddVector(event->direction);
-                count += 3;
+            /* Script health changes have no shooter. Keep the same five
+               arguments so a damage listener can always inspect cause. */
+            Scr_AddString(!event->attacker.generation ? "MOD_UNKNOWN" :
+                          event->melee ? "MOD_MELEE" : "MOD_RIFLE_BULLET");
+            Scr_AddVector(event->point);
+            Scr_AddVector(event->direction);
+            if (SpResolve(h,event->attacker))
                 Scr_AddEntityNum(event->attacker.slot,0);
-                ++count;
-            }
+            else
+                Scr_AddUndefined();
             Scr_AddInt(event->amount);
-            ++count;
+            count = 5;
         }
         Scr_NotifyNum(event->source.slot, 0, name, count);
         SL_RemoveRefToString(name);

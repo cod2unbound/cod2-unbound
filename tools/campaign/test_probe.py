@@ -264,6 +264,7 @@ class ScriptTests(unittest.TestCase):
         payload = sweep.script_input({'maps/demo.gsc': b"""
             main() {
                 e = getent("lift", "targetname");
+                thread check_world_damage();
                 if (!soundexists("test_voice") || soundexists("no_voice")) wrong_alias();
                 level.player setreverb("snd_enveffectsprio_level", "stonecorridor", 1, .25, .75);
                 level.player deactivatereverb("snd_enveffectsprio_shellshock", .1);
@@ -304,7 +305,13 @@ class ScriptTests(unittest.TestCase):
                 if (isdefined(refill)) stale_pickup();
                 if (e.angles != (0,5,0)) wrong_rotation();
                 if (gettime() != 300) early();
+                if (!isdefined(level.damaged)) missed_world_damage();
                 reached();
+            }
+            check_world_damage() {
+                level.player waittill("damage", amount, attacker, dir, point, kind);
+                if (amount != 7 || isdefined(attacker) || kind != "MOD_UNKNOWN") bad_world_damage();
+                level.damaged = true;
             }"""})
         subprocess.run([BUILD/'campaign_live_test'], input=setup + payload, check=True, timeout=10)
 

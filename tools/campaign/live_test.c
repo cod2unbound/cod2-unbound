@@ -25,6 +25,7 @@ static int Step(SpHost *h)
     if (h->state.tick == 5) {
         assert(lift->damageable == 1 && SpHurtBy(mission->world,lift->id,5,h->entities[0].pose.id));
         h->queue[h->pending-1].melee = 1;
+        assert(SpHurt(mission->world,h->entities[0].pose.id,7));
         mission->projectiles[0].index = 1;
         mission->projectiles[0].origin[0] = 20;
         assert(!strcmp(SpRead(mission->world->records+2,"aimassist"),"1"));
