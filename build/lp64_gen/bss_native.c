@@ -1575,7 +1575,7 @@ const dvar_t *loc_translate;
 const dvar_t *loc_forceEnglish;
 const dvar_t *loc_language;
 char lastValidGame[256];
-char lastValidBase[256];
+char lastValidBase[COD2_OSPATH];
 /* consumer char *fs_serverReferencedIwdNames[1024]: x86-sized pointer-array blob, too small on x64 */
 #if defined(COD2_X64) || defined(__x86_64__) || defined(__aarch64__)
 char *fs_serverReferencedIwdNames[1024];
