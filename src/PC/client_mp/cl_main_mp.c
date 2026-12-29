@@ -4119,7 +4119,7 @@ int Cod2x_DemoClientQuitRequested(void)
 {
     /* CoD2x keeps the game open while a demo still has to be uploaded
        (src/mss32/demo.cpp:66-82). */
-    char directory[256];
+    char directory[COD2_OSPATH];
     if (!cod2x_demoName || !fs_homepath)
         return 0;
     Cod2x_DemoDirectory(directory, sizeof(directory));
@@ -4136,7 +4136,7 @@ int Cod2x_DemoClientQuitRequested(void)
 static void Cod2x_DemoClientFrame(void)
 {
     clientConnection_t *conn = (clientConnection_t *)clc;
-    char directory[256];
+    char directory[COD2_OSPATH];
     int state = conn->state, changed = state != cod2x_demoClientState;
     cod2x_demoClientState = state;
     if (!cod2x_demoName || !fs_homepath)

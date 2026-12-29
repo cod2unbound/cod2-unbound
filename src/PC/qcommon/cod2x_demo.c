@@ -45,7 +45,7 @@ static CURLM *demo_multi;
 static CURL *demo_easy;
 static FILE *demo_file;
 static struct curl_slist *demo_headers;
-static char demo_marker[256], demo_path[256], demo_response[1024];
+static char demo_marker[COD2_OSPATH], demo_path[COD2_OSPATH], demo_response[1024];
 static size_t demo_responseLength;
 static uint64_t demo_hideAt, demo_speedStarted, demo_speedBytes;
 static double demo_speedAverage;
@@ -171,12 +171,12 @@ static void Cod2x_DemoRemoveMarker(void)
 }
 
 /* CoD2x src/mss32/demo.cpp:87-160: the first .upload marker that hasn't failed. */
-static int Cod2x_DemoFind(const char *directoryIn, char marker[256], char demo[256])
+static int Cod2x_DemoFind(const char *directoryIn, char marker[COD2_OSPATH], char demo[COD2_OSPATH])
 {
     DIR *dir;
     struct dirent *entry;
     struct stat st;
-    char directory[256], path[256], *p;
+    char directory[COD2_OSPATH], path[COD2_OSPATH], *p;
     size_t length;
     if (!directoryIn || strlen(directoryIn) >= sizeof(directory))
         return 0;
@@ -223,7 +223,7 @@ static int Cod2x_DemoFind(const char *directoryIn, char marker[256], char demo[2
 
 int Cod2x_DemoUploadsPending(const char *directory)
 {
-    char marker[256], demo[256];
+    char marker[COD2_OSPATH], demo[COD2_OSPATH];
     return Cod2x_DemoFind(directory, marker, demo);
 }
 

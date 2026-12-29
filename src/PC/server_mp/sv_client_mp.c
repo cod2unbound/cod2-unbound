@@ -518,7 +518,7 @@ extern void *Hunk_AllocateTempMemoryInternal(int size);
 static int SV_ReadBanList(void **buffer)
 {
     int size = FS_ReadFile("ban.txt", buffer);
-    char path[256];
+    char path[COD2_OSPATH];
     FILE *file;
 
     if (size >= 0)

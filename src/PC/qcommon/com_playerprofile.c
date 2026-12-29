@@ -148,7 +148,7 @@ Bool Com_DeletePlayerProfile(const char *profileName)
     int dirCount;
     int found;
     char profilePath[64];
-    char osPath[256];
+    char osPath[COD2_OSPATH];
 
     found = Com_PlayerProfileExists(profileName);
 
@@ -282,7 +282,7 @@ Bool Com_NewPlayerProfile(const char *profileName)
     int dirCount;
     int found;
     char profilePath[64];
-    char osPath[256];
+    char osPath[COD2_OSPATH];
 
     found = Com_PlayerProfileExists(profileName);
 

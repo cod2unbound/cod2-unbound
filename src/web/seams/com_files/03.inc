@@ -2,7 +2,7 @@
 #include "web/profile_limits.h"
 
 static profileLimits_t savedLimits;
-static char limitsPath[280];
+static char limitsPath[COD2_OSPATH];
 
 void FS_LoadProfileLimits(const char *filename)
 {
@@ -42,7 +42,7 @@ void FS_ImportProfileLimits(const char *settings)
  * completed file with one same-directory rename, including on OPFS. */
 qboolean FS_WriteConfigAtomically(const char *filename, void (*writeConfig)(fileHandle_t))
 {
-    char path[280], temporary[300];
+    char path[COD2_OSPATH], temporary[COD2_OSPATH + sizeof(".tmp.cod2-XXXXXX")];
     FS_BuildOSPath(fs_homepath->current.string, fs_gamedir, filename, path, sizeof(path));
     if (FS_CreatePath(path))
         return 0;

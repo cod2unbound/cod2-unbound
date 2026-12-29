@@ -111,7 +111,7 @@ static inline __attribute__((always_inline)) void FS_SV_BuildOSPath(const char *
 
 fileHandle_t FS_SV_FOpenFileWrite(const char *filename)
 {
-    char ospath[260];
+    char ospath[COD2_OSPATH];
     fileHandle_t f;
     fileHandleData_t *entry;
 
@@ -157,7 +157,7 @@ fileHandle_t FS_SV_FOpenFileWrite(const char *filename)
    or a link of that name, and only inside fs_homepath. */
 fileHandle_t FS_SV_FOpenDownloadWrite(const char *filename)
 {
-    char ospath[260];
+    char ospath[COD2_OSPATH];
     fileHandle_t f;
     fileHandleData_t *entry;
 
@@ -178,7 +178,7 @@ fileHandle_t FS_SV_FOpenDownloadWrite(const char *filename)
    have the size the server announced and be a game archive. */
 const char *FS_SV_DownloadProblem(const char *filename, int expectedSize)
 {
-    char ospath[260];
+    char ospath[COD2_OSPATH];
     unsigned char start[4];
     FILE *file;
     long size;
@@ -202,7 +202,7 @@ const char *FS_SV_DownloadProblem(const char *filename, int expectedSize)
 
 void FS_SV_RemoveDownload(const char *filename)
 {
-    char ospath[260];
+    char ospath[COD2_OSPATH];
 
     FS_SV_BuildOSPath(fs_homepath->current.string, filename, ospath, sizeof(ospath));
     FS_Remove(ospath);
@@ -216,7 +216,7 @@ void FS_SV_RemoveDownload(const char *filename)
 void FS_RecordDownload(const char *relativePath)
 {
     static const char header[] = "cod2-unbound-downloads 1\n";
-    char ospath[260], record[260], path[256], digits[24], line[300], first[sizeof(header)];
+    char ospath[COD2_OSPATH], record[COD2_OSPATH], path[256], digits[24], line[300], first[sizeof(header)];
     const char *home = fs_homepath->current.string;
     FILE *file;
     long size;
@@ -272,7 +272,7 @@ void FS_RecordDownload(const char *relativePath)
 
 int FS_SV_FOpenFileRead(const char *filename, fileHandle_t *fp)
 {
-    char ospath[260];
+    char ospath[COD2_OSPATH];
     fileHandle_t f;
     fileHandleData_t *entry;
     FILE *file;
@@ -395,8 +395,8 @@ int FS_SameFiles(const char *first, const char *second)
 int FS_SV_Rename(const char *from, const char *to)
 {
     int arrived = 1;
-    char from_ospath[260];
-    char to_ospath[260];
+    char from_ospath[COD2_OSPATH];
+    char to_ospath[COD2_OSPATH];
 
     FS_CheckFileSystemStarted();
 
@@ -1066,7 +1066,7 @@ int FS_GetModList(char *listbuf, int bufsize)
     char *name;
     int nameLen;
     int descLen;
-    char path[256];
+    char path[COD2_OSPATH];
     char descPath[256];
     fileHandle_t descHandle;
     FILE *descFile;
@@ -1162,7 +1162,10 @@ int FS_GetModList(char *listbuf, int bufsize)
 
     for (i = 0; i < nFiles; i++) {
         name = pFiles[i];
-        nameLen = (int)strlen(name);
+        /* Description paths are relative game names, even on a volume
+         * that can return longer UTF-8 folder names. */
+        if (strlen(name) > sizeof(descPath) - sizeof("/description.txt"))
+            continue;
 
         if (i != 0) {
 
@@ -1284,7 +1287,7 @@ qboolean FS_CompareIwds(char *needediwds, int len, qboolean dlstring)
     int numServerIwds;
     int *fs_serverReferencedIwds;
     char **fs_serverReferencedIwdNames;
-    char testpath[264];
+    char testpath[COD2_OSPATH];
 
     numServerIwds = *(int *)imp_fs_numServerReferencedIwds;
     if (numServerIwds == 0) {

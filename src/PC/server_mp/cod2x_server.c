@@ -44,7 +44,7 @@ static void SV_Cod2xRequestIp(void);
 /* Removes ban.txt from the home folder of the running game. */
 static void SV_Cod2xUnbanAll(void)
 {
-    char path[256];
+    char path[COD2_OSPATH];
     FS_BuildOSPath(fs_homepath->current.string, fs_gamedir, "ban.txt", path, sizeof(path));
     if (remove(path) != -1)
         Com_Printf("All bans removed\n");

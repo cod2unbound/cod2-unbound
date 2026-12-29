@@ -520,7 +520,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
 #if defined(COD2_X64)
     COD2_InitNativeTracing();
 #endif
-    char cwd[256];
+    char cwd[COD2_OSPATH];
 
 #if COD2_WINDOWS_NATIVE
 #if COD2_X64 && !defined(DEDICATED) && !defined(COD2_ENGINE_ONLY)
@@ -682,8 +682,8 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
     Cod2xNative_Init();
 #endif
 
-    getcwd(cwd, sizeof(cwd));
-    Com_Printf("Working directory: %s\n", cwd);
+    if (getcwd(cwd, sizeof(cwd)))
+        Com_Printf("Working directory: %s\n", cwd);
 #if COD2_WINDOWS_NATIVE && COD2_X64 && !defined(DEDICATED) && !defined(COD2_ENGINE_ONLY)
     Win_LauncherJoinInit();
 #endif

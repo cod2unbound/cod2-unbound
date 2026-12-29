@@ -160,5 +160,23 @@ int main(void)
             CHECK(!error && !strcmp(small, "a/main/b"));
         }
     }
+    char root[COD2_OSPATH], full[COD2_OSPATH + 1];
+    for (size_t length = COD2_OSPATH - 1; length <= COD2_OSPATH; ++length) {
+        size_t bytes = length - strlen("/main/b");
+        memset(root, 'a', bytes);
+        root[bytes] = 0;
+        memset(full, '!', sizeof(full));
+        error = NULL;
+        FS_BuildOSPath(root, "main", "b", full, sizeof(full));
+        CHECK(full[COD2_OSPATH] == '!');
+        if (length == COD2_OSPATH - 1) {
+            CHECK(!error && strlen(full) == length && !strcmp(full + bytes, "/main/b"));
+        } else {
+            CHECK(error && strstr(error, "path is too long") && !full[0]);
+            error = NULL;
+            FS_BuildOSPath_Internal(root, "main", "b", full, sizeof(full), 1);
+            CHECK(!error && !full[0] && full[COD2_OSPATH] == '!');
+        }
+    }
     FINISH("profiles");
 }

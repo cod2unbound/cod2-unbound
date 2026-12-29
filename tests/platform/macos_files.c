@@ -149,6 +149,57 @@ static int listed(char **names, int count, const char *name)
     return matches;
 }
 
+static void check_pack(const char *root, const char *name)
+{
+    /* Real IWD open and unique-handle reopen pass through the same resolver. */
+    pack_t pack = {0};
+    fileInPack_t entry = {0};
+    fileInPack_t *hash[128] = {0};
+    searchpath_t packed = {0};
+    FS_BuildOSPath(root, "mod", name, pack.iwdFilename, sizeof(pack.iwdFilename));
+    pack.handle = unzOpen(pack.iwdFilename);
+    CHECK(pack.handle);
+    if (pack.handle) {
+        pack.hashSize = 128; pack.hashTable = hash;
+        entry.name = "subdir/frompack.cfg";
+        CHECK(unzGetCurrentFileInfoPosition(pack.handle, &entry.pos) == 0);
+        hash[FS_HashFileName(entry.name, 128)] = &entry;
+        packed.pack = &pack; packed.next = (intptr_t)fs_searchpaths;
+        fs_searchpaths = &packed;
+        expect_game_file("SUBDIR/FROMPACK.CFG", "ARCHIVE");
+        fs_searchpaths = (searchpath_t *)packed.next;
+        unzClose(pack.handle);
+    }
+}
+
+static void check_long_root(const char *root)
+{
+    int before = failures, count = 0;
+    directory_t directory = {0};
+    searchpath_t loose = {0};
+    char path[COD2_OSPATH];
+    assert(strlen(root) < sizeof(directory.path));
+    strcpy(directory.path, root);
+    strcpy(directory.gamedir, "mod");
+    loose.dir = &directory;
+    fs_searchpaths = &loose;
+    home.current.string = root;
+    strcpy(fs_gamedir, "mod");
+    CHECK(FS_FileExists("SUBDIR/CASE.CFG"));
+    expect_game_file("subdir/case.cfg", "ORIGINAL");
+    CHECK(FS_WriteFile("subdir/New.cfg", "SAVED", 5));
+    CHECK(FS_SV_Rename("mod/subdir/new.cfg", "mod/subdir/Saved.cfg"));
+    CHECK(FS_GetFileOsPath("subdir/saved.cfg", path, sizeof(path)) == 0);
+    expect_os_file(path, "SAVED");
+    FS_BuildOSPath(root, "mod", "subdir", path, sizeof(path));
+    char **names = Sys_ListFiles(path, "cfg", NULL, &count, 0);
+    CHECK(count == 2 && listed(names, count, "Saved.cfg") == 1);
+    Sys_FreeFileList(names);
+    check_pack(root, "case.iwd");
+    fs_searchpaths = NULL;
+    fprintf(stderr, "%zu-byte root: %d failures\n", strlen(root), failures - before);
+}
+
 static void check_case_paths(void)
 {
     int before = failures;
@@ -241,24 +292,7 @@ static void check_case_paths(void)
     strcpy(unicodePath + unicodeLength, ".CFG");
     expect_os_file(unicodePath, "LONG-UNICODE");
 
-    /* Real IWD open and unique-handle reopen pass through the same resolver. */
-    pack_t pack = {0};
-    fileInPack_t entry = {0};
-    fileInPack_t *hash[128] = {0};
-    searchpath_t packed = {0};
-    strcpy(pack.iwdFilename, "MIXEDROOT/mod/PACKS/case.iwd");
-    pack.handle = unzOpen(pack.iwdFilename);
-    CHECK(pack.handle);
-    if (pack.handle) {
-        pack.hashSize = 128; pack.hashTable = hash;
-        entry.name = "subdir/frompack.cfg";
-        CHECK(unzGetCurrentFileInfoPosition(pack.handle, &entry.pos) == 0);
-        hash[FS_HashFileName(entry.name, 128)] = &entry;
-        packed.pack = &pack; packed.next = (intptr_t)&loose;
-        fs_searchpaths = &packed;
-        expect_game_file("SUBDIR/FROMPACK.CFG", "ARCHIVE");
-        unzClose(pack.handle);
-    }
+    check_pack("MIXEDROOT", "PACKS/case.iwd");
     names = Sys_ListFiles("mixedROOT/mod/pACKS", "iwd", NULL, &count, 0);
     CHECK(count == 1 && listed(names, count, "Case.IWD") == 1);
     Sys_FreeFileList(names);
@@ -274,7 +308,7 @@ static void check_case_paths(void)
     fprintf(stderr, "case path checks: %d failures\n", failures - before);
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     char temporary[] = "files-XXXXXX";
     CHECK(mkdtemp(temporary));
@@ -331,6 +365,7 @@ int main(void)
     check_archive("seek-stored.iwd");
     check_archive("seek-deflated.iwd");
     check_case_paths();
+    for (int i = 1; i < argc; ++i) check_long_root(argv[i]);
     fprintf(stderr, "filesystem checks: %d failures\n", failures);
     return failures != 0;
 }

@@ -1338,8 +1338,8 @@ static void Com_SoundAliasWriteStringEdFile(const char *subtitle, const char *re
     const char *token;
     fileHandle_t hOutFile;
     qboolean referenceAdded;
-    char szFromFile[256];
-    char szToFile[256];
+    char szFromFile[COD2_OSPATH];
+    char szToFile[COD2_OSPATH];
 
     hOutFile = FS_FOpenFileWrite("soundaliases/temp.st");
     if (!hOutFile) {
@@ -1439,9 +1439,9 @@ void Com_ProcessSoundAliasFileLocalization(const char *sourceFile, const char *l
 {
     (void)stringEdFileName;
     char soundAliasFile[256];
-    char szFullPath[256];
-    char szFromFile[256];
-    char szToFile[256];
+    char szFullPath[COD2_OSPATH];
+    char szFromFile[COD2_OSPATH];
+    char szToFile[COD2_OSPATH];
     char szNewReference[1024];
     char szAliasTokens[SA_NUMFIELDS][1024];
     snd_alias_members_t columnFields[256];
@@ -1897,8 +1897,8 @@ void Com_WriteLocalizedSoundAliasFiles(void)
 
 void Com_WriteLocalizedSoundAliasFiles(void)
 {
-    char stringEdExternalFileName[256];
-    char stringEdFileName[256];
+    char stringEdExternalFileName[COD2_OSPATH];
+    char stringEdFileName[COD2_OSPATH];
     char **fileNames;
     int fileCount;
     int mark;

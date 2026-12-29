@@ -1,6 +1,7 @@
 /* Run the game's direct download parser against the dedicated server's
  * 2 KiB block sequence. Only temporary files, no sockets or game archives. */
 #include <assert.h>
+#define COD2_OSPATH 1024
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>

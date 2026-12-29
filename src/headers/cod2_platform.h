@@ -12,6 +12,10 @@
 #include <stdio.h>
 #include "cod2_feature_config.h"
 
+/* Bytes including the terminator. Relative game and network names keep their
+ * own limits. The shortest native limit for a complete path is macOS's. */
+#define COD2_OSPATH 1024
+
 /* The reconciled engine on Windows, under MinGW, on either architecture. */
 #ifndef COD2_WINDOWS_NATIVE
 #define COD2_WINDOWS_NATIVE 0

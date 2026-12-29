@@ -364,7 +364,7 @@ extern FILE *FS_FileForHandle(fileHandle_t f);
  * after the buffered bytes have reached storage and the archive is in place. */
 static int CL_SaveDownloadBlock(clientConnection_t *conn, const byte *data, int size)
 {
-    char stage[256], destination[256];
+    char stage[COD2_OSPATH], destination[COD2_OSPATH];
     const char *home;
     FILE *file = FS_FileForHandle(conn->download);
     int ok = size ? FS_Write(data, size, conn->download) == size : fflush(file) == 0;
@@ -760,7 +760,7 @@ static int CL_ReportWWWRetry(void)
 
 void CL_ParseWWWDownload(msg_t *msg)
 {
-    char toOSPath[256];
+    char toOSPath[sizeof(cls.downloadTempName)];
     char *fs_homepath = Dvar_GetString("fs_homepath");
     const char *address;
     int fits;
@@ -950,7 +950,7 @@ void CL_WWWDownload(void)
        end the same way, so the download stops here with the reason. */
     int notSaved = 0;
     if (st == DL_STATUS_DONE) {
-        char toOSPath[256];
+        char toOSPath[COD2_OSPATH];
 
         /* downloadName now holds the URL; Mac 1.3 (0x1625cc) installs the
            file under the local name saved by CL_ParseWWWDownload. */
@@ -972,7 +972,7 @@ void CL_WWWDownload(void)
     if (st == DL_STATUS_DONE) {
         cls.download = 0;
 #if COD2_HOSTED
-        char toOSPath[256];
+        char toOSPath[COD2_OSPATH];
         FS_BuildOSPath(fs_homepath, cls.originalDownloadName, "", toOSPath, sizeof(toOSPath));
         if (toOSPath[0])
             toOSPath[strlen(toOSPath) - 1] = '\0';
@@ -983,7 +983,7 @@ void CL_WWWDownload(void)
     if (st == DL_STATUS_DONE) {
 #else
 #if !defined(COD2_X64)
-        char toOSPath[256];
+        char toOSPath[COD2_OSPATH];
         FS_BuildOSPath(fs_homepath, cls.downloadName, "", toOSPath, sizeof(toOSPath));
         if (toOSPath[0])
             toOSPath[strlen(toOSPath) - 1] = '\0';

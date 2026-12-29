@@ -2,6 +2,7 @@
  * is not asked to send the same file over the game connection, nothing of the
  * file stays, and the next join downloads it as if nothing had happened. */
 #include <assert.h>
+#define COD2_OSPATH 1024
 #include <errno.h>
 #include <limits.h>
 #include <setjmp.h>

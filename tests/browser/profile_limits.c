@@ -1,5 +1,6 @@
 /* Run against a temporary synthetic profile, never a desktop installation. */
 #include <assert.h>
+#define COD2_OSPATH 1024
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
