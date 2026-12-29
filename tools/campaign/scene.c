@@ -613,6 +613,16 @@ int SpScene(int check)
         if (!briefing && !view.fixture && (SpMissionOutcome() > 0 || mission->display.transition)) {
             const char *next = SpMissionOutcome() > 0 ? SpMissionDestination() : mission->display.nextMap;
             fprintf(stderr,"Campaign transition at tick %u to %s\n",host->state.tick,next);
+            if (SpMissionAward(0)) {
+                FILE *out = fopen("awards.txt","wx");
+                if (!out) ok = 0;
+                else {
+                    const char *award;
+                    for (unsigned i = 0; (award = SpMissionAward(i)); ++i)
+                        if (fprintf(out,"%s\n",award) < 0) ok = 0;
+                    if (fclose(out)) ok = 0;
+                }
+            }
             if (!check && *next && strcmp(next,"-")) {
                 FILE *out = fopen("next-stage","wx");
                 if (!out) ok = 0;

@@ -446,6 +446,32 @@ static void Set(int saved)
 }
 static void SetCvar(void) { Set(0); }
 static void SetSaved(void) { Set(1); }
+
+/* Keep campaign awards in the same private, replayed settings as the
+   mission flags. Only a successful transition publishes them to disk. */
+static void GiveAchievement(void)
+{
+    const char *name = Scr_GetString(0);
+    char key[96];
+    if (!*name || strspn(name,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != strlen(name) ||
+        snprintf(key,sizeof(key),"award.%s",name) >= (int)sizeof(key)) {
+        Stop("function invalid-achievement");
+        return;
+    }
+    Setting *v = FindSetting(key,1);
+    v->value = "1";
+    v->saved = 1;
+    printf("Campaign achievement %s at tick %u\n",name,host.state.tick);
+}
+
+const char *SpMissionAward(unsigned index)
+{
+    for (unsigned i = 0; i < mission.variables; ++i) {
+        const Setting *v = mission.settings+i;
+        if (v->saved && !strncmp(v->key,"award.",6) && !index--) return v->key+6;
+    }
+    return NULL;
+}
 static const char *Value(void)
 {
     Setting *v = FindSetting(Scr_GetString(0), 0);
@@ -1708,7 +1734,7 @@ BuiltinFunction MissionFunction(const char *name)
         {"ambientplay", Ambient}, {"musicplay", MusicPlay}, {"musicstop", MusicStop},
         {"setculldist", Cull},
         {"getdifficulty", Difficulty},
-        {"missionsuccess", MissionWon}, {"missionfailed", MissionLost},
+        {"giveachievement", GiveAchievement}, {"missionsuccess", MissionWon}, {"missionfailed", MissionLost},
         {"assert", AssertTrue},
         {"assertex", AssertTrue},
         {"randomint", RandomInt},
