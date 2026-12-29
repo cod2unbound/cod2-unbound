@@ -25,6 +25,22 @@ int SpContactBrush(const SpBody *b, const SpPose *pose, const float *point)
     return Contact(b,pose,point,(vec3_t){-15,-15,0},(vec3_t){15,15,72});
 }
 
+int SpLookAtBrush(const SpBody *b, const SpPose *pose, const SpClock *clock)
+{
+    extern void AngleVectors(const float *,float *,float *,float *);
+    if (!b->brush || b->brush >= (unsigned)cm.numSubModels) return 0;
+    vec3_t end, forward, point = {0};
+    AngleVectors(clock->viewAngles,forward,NULL,NULL);
+    for (int j = 0; j < 3; ++j) end[j] = clock->eye[j]+forward[j]*8192;
+    trace_t hit = {.fraction=1};
+    CM_TransformedBoxTrace(&hit,clock->eye,end,point,point,b->brush,-1,pose->origin,pose->angles);
+    if (hit.startsolid) return 1;
+    if (hit.fraction >= 1) return 0;
+    trace_t wall = {0};
+    CM_BoxTrace(&wall,clock->eye,end,point,point,0,0x02802001);
+    return !wall.startsolid && hit.fraction <= wall.fraction;
+}
+
 int SpContactProjectile(const SpBody *b, const SpPose *pose, const float *point)
 {
     return Contact(b,pose,point,(vec3_t){-1,-1,-1},(vec3_t){1,1,1});

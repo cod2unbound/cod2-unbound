@@ -66,6 +66,24 @@ class TestActors(unittest.TestCase):
         }
         ''', b'function complete')
 
+    def test_launched_model_and_direction(self):
+        self.run_script(b'''
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a.pacifist = true;
+            a.angles = (0,90,0);
+            a setgoalnode(getnode("safe","targetname"));
+            hat = spawn("script_model", (0,0,64));
+            hat launch((100,0,100));
+            wait .10;
+            if (a getmotionangle() != -90) wrong_direction();
+            if (hat.origin[0] < 9 || hat.origin[2] <= 64) no_launch();
+            giveachievement("fixture");
+            complete();
+        }
+        ''', b'function complete')
+
     def test_death_notify(self):
         self.run_script(b'''
         main() {

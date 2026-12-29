@@ -18,6 +18,7 @@ const SpField vehicleFields[] = {
     SP_FIELD(Vehicle,burnTick,"u32"), SP_FIELD(Vehicle,fullHealth,"i32"),
     SP_FIELD(Vehicle,owner,"slot+generation"), SP_FIELD(Vehicle,label,"string160"),
     SP_FIELD(Vehicle,running,"bool"), SP_FIELD(Vehicle,blocked,"bool"),
+    SP_FIELD(Vehicle,parkedBelowNode,"bool"),
     SP_FIELD(Vehicle,grounded,"bool"), SP_FIELD(Vehicle,compass,"bool"),
     SP_FIELD(Vehicle,silent,"bool"), SP_FIELD(Vehicle,joltTick,"u32"),
     SP_FIELD(Vehicle,impulse,"vec3"), {0}
@@ -122,6 +123,23 @@ int RouteAttach(Fleet *f, Vehicle *v, SpId id)
 {
     Waypoint *p = FleetPoint(f,id);
     if (!v || !p) return 0;
+    /* The path script copies the first node into the vehicle origin.
+       A parked tracked vehicle needs one physical origin for its tags,
+       damage, seats and eventual wreck, even under a raised waypoint. */
+    SpPose *pose = &f->world->host->entities[v->id.slot].pose;
+    const SpPose *node = &f->world->host->entities[id.slot].pose;
+    v->parkedBelowNode = 0;
+    if (!v->distance && !v->owner.generation && !v->grounded && f->line &&
+        !strcmp(v->def->kind,"tank") && !memcmp(pose->origin,node->origin,sizeof(pose->origin))) {
+        float *o = pose->origin;
+        float from[] = {o[0],o[1],o[2]+32}, to[] = {o[0],o[1],o[2]-1024};
+        SpRayHit hit = f->line(f->world,from,to,v->id);
+        float z = from[2]-1056*hit.fraction;
+        if (hit.fraction > 0 && hit.fraction < 1 && hit.normal[2] > .6f && z < o[2]) {
+            o[2] = z;
+            v->parkedBelowNode = 1;
+        }
+    }
     v->node = id;
     v->waitNode = v->junction = v->detour = (SpId){0};
     v->speed = 0;
@@ -189,6 +207,13 @@ int RouteStep(Fleet *f, Vehicle *v)
         }
         SpPose *dest = &h->entities[p->id.slot].pose;
         float *o = e->pose.origin, delta[3], to[3];
+        /* Start the authored route at this waypoint. Suspension then
+           follows the road, without charging for a vertical journey. */
+        if (v->parkedBelowNode) {
+            if (o[0] == dest->origin[0] && o[1] == dest->origin[1])
+                o[2] = dest->origin[2];
+            v->parkedBelowNode = 0;
+        }
         for (int j = 0; j < 3; ++j) delta[j] = dest->origin[j]-o[j];
         float horizontal = hypotf(delta[0],delta[1]), length = hypotf(horizontal,delta[2]);
         if (!isfinite(length)) return 0;

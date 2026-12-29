@@ -17,6 +17,7 @@ typedef struct {
     Nav *nav;
     int (*inVolume)(SpId, const float *);
     int scripted;
+    void (*engage)(SpId);
     SpSoldier *soldiers;
     unsigned count, capacity, seed;
     FILE *log;
@@ -29,6 +30,7 @@ SpSoldier *ActorAdd(SpSquad *, SpId, int, int);
 SpSoldier *ActorFor(SpSquad *, SpId);
 int ActorOrder(SpSquad *, SpSoldier *, int, int, const float *, SpId);
 void ActorHear(SpSquad *, int, const float *, float);
+int ActorDamageBy(SpSquad *, SpSoldier *, int, SpId);
 int ActorDamage(SpSquad *, SpSoldier *, int);
 int ActorVisible(SpSquad *, SpSoldier *, SpSoldier *);
 int ActorSafe(SpSquad *, SpSoldier *, const float *, const float *);

@@ -3,6 +3,11 @@
 #include <assert.h>
 #include <string.h>
 
+static int Looking(const SpBody *b, const SpPose *pose, const SpClock *clock)
+{
+    return b->brush == 2 && clock->viewAngles[1] == 90;
+}
+
 static int Count(SpHost *h, const char *event)
 {
     int n = 0;
@@ -18,14 +23,15 @@ int main(void)
         "{\"classname\" \"trigger_radius\" \"radius\" \"8\" \"height\" \"10\" \"target\" \"lift\"}"
         "{\"classname\" \"script_brushmodel\" \"model\" \"*1\" \"targetname\" \"lift\" \"health\" \"10\"}"
         "{\"classname\" \"trigger_use\" \"radius\" \"12\" \"height\" \"10\"}"
-        "{\"classname\" \"trigger_once\" \"radius\" \"10\" \"height\" \"10\"}";
+        "{\"classname\" \"trigger_once\" \"radius\" \"10\" \"height\" \"10\"}"
+        "{\"classname\" \"trigger_lookat\" \"model\" \"*2\"}";
     SpHost h = {0};
     SpRecord records[8] = {0};
     SpWorld w;
     assert(SpBegin(&h, 8, 1) && SpSpawn(&h));
     assert(SpParse(&h, records, map, sizeof(map)));
     assert(SpPrepare(&w, &h, records, "demo"));
-    assert(w.starts == 1 && w.triggers == 3 && w.targets == 1 && w.brushes == 1);
+    assert(w.starts == 1 && w.triggers == 4 && w.targets == 1 && w.brushes == 2);
     SpId lift = w.bodies[2].target;
     assert(SpResolve(&h, lift) == h.entities+3);
     assert(SpWorldTick(&w, 1, NULL) && SpWorldTick(&w, 1, NULL));
@@ -34,6 +40,13 @@ int main(void)
     assert(SpWorldTick(&w, 0, NULL));
     h.entities[0].pose.origin[0] = 0;
     assert(SpWorldTick(&w, 0, NULL) && Count(&h, "trigger") == 4);
+    w.look = Looking;
+    assert(SpCheckTriggers(&w,0,NULL) && Count(&h,"trigger") == 4);
+    h.state.viewAngles[1] = 90;
+    assert(SpCheckTriggers(&w,0,NULL) && Count(&h,"trigger") == 5);
+    assert(SpCheckTriggers(&w,0,NULL) && Count(&h,"trigger") == 6);
+    h.state.viewAngles[1] = 0;
+    assert(SpCheckTriggers(&w,0,NULL) && Count(&h,"trigger") == 6);
     assert(SpLink(&h, h.entities[0].pose.id, lift));
     float goal[3] = {0, 0, 60};
     assert(SpMove(&w, lift, 0, goal, .2f, .05f, .05f));

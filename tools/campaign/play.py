@@ -31,7 +31,7 @@ def catalogue(game, stage, loadout=False):
         """
         return (sweep.entity_input(bsp) + sweep.weapon_input(members) +
                 sweep.script_input({'maps/moscow.gsc': script}))
-    return sweep.entity_input(bsp) + sweep.load_scripts(members)
+    return sweep.entity_input(bsp) + sweep.load_scripts(members, combat=True)
 
 
 def training_input(lines):
@@ -61,6 +61,7 @@ def training_input(lines):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--skill', type=int, choices=range(4), help='Starting difficulty, 0 to 3')
     parser.add_argument('--map', default='moscow', help='Campaign stage name')
     parser.add_argument('--client', type=Path, required=True, help='Native campaign executable')
     parser.add_argument('--data', type=Path, required=True, help='Local game folder')
@@ -71,13 +72,17 @@ def main():
     mode.add_argument('--record', action='store_true', help='Save the Moscow check as a sequence of game frames')
     mode.add_argument('--loadout', action='store_true', help='Use a separate grenade test script on the Moscow map')
     mode.add_argument('--training', type=Path, help='Continue the Moscow check with a local input trace')
-    mode.add_argument('--resume', metavar='RUN', help='Resume a verified checkpoint from a prior run directory under --output')
+    parser.add_argument('--resume', metavar='RUN', help='Resume a verified checkpoint from a prior run directory under --output')
     mode.add_argument('--vehicle', action='store_true', help='Drive the tank in a separate silent test mission')
     args = parser.parse_args()
     if (args.record or args.loadout or args.training) and not (args.check and args.map == 'moscow'):
         parser.error('recording, loadout and training require --check on moscow')
     if not os.environ.get('COD2_MAC_SHADER_CACHE') or os.environ.get('COD2_MAC_APPROXIMATE_SHADERS'):
         parser.error('prepare the native shader cache first')
+    if args.resume and (args.record or args.loadout or args.vehicle):
+        parser.error('checkpoint replay needs a gameplay stage')
+    if args.resume and args.skill is not None:
+        parser.error('the checkpoint already contains the difficulty')
     game = args.data.resolve()
     extra_frames = 0
     try:
@@ -89,7 +94,8 @@ def main():
         payload = vehicle_window.fixture(game, args) if args.vehicle else catalogue(game, args.map, args.loadout)
         if not args.loadout and not args.vehicle and not args.map.startswith(('slideshow_', 'movie_')):
             import progress
-            payload = progress.stock(game)[4] + payload
+            stock = progress.stock(game)
+            payload = stock[4] + payload
         elif args.resume:
             parser.error('only gameplay stages have a local checkpoint')
     except (OSError, KeyError, ValueError, subprocess.TimeoutExpired) as exc:
@@ -101,6 +107,7 @@ def main():
                COD2X_TEST_SERVICE_URL='http://127.0.0.1:9',
                COD2X_TEST_UPDATER_ADDRESS='127.0.0.1:9',
                COD2X_TEST_UPDATER_URL='http://127.0.0.1:9/api/updater/check')
+    env['COD2_CAMPAIGN_SKILL'] = str(1 if args.skill is None else args.skill)
     cmd = [str(args.client.resolve()), str(game)]
     if args.skip and not (args.check and args.map.startswith(('movie_', 'slideshow_'))):
         parser.error('--skip requires --check and a presentation stage')
@@ -123,15 +130,34 @@ def main():
         env['COD2_CAMPAIGN_SKIP'] = '1'
     if args.check:
         env.update(SDL_AUDIODRIVER='dummy', COD2_SETUP_NONINTERACTIVE='1', COD2_CRASH_NOPOPUP='1')
+        cmd.append('--check')
+    while True:
         (home/'.cod2').mkdir()
         (home/'.cod2/preferences').write_text('codkey=000000000000000086D3\n')
-        cmd.append('--check')
-    print('Campaign output', home, file=sys.stderr, flush=True)
-    rc = subprocess.run(cmd, input=payload, cwd=home, env=env).returncode
+        print('Campaign output', home, file=sys.stderr, flush=True)
+        rc = subprocess.run(cmd, input=payload, cwd=home, env=env).returncode
+        if args.check or rc not in (20, 21):
+            break
+        if rc == 20:
+            # A second death before another save must still use the
+            # checkpoint we started from. With no save, replay the opening.
+            if (home/'campaign-local/current.sp').is_file():
+                env['COD2_CAMPAIGN_RESUME'] = str(home)
+        else:
+            stage, skill = (home/'next-stage').read_text(encoding='ascii').split()
+            if stage not in {s.name for s in stock[3]} or skill not in ('0', '1', '2', '3'):
+                parser.error('invalid campaign transition')
+            env.pop('COD2_CAMPAIGN_RESUME', None)
+            env.update(COD2_CAMPAIGN_MAP=stage, COD2_CAMPAIGN_SKILL=skill)
+            payload = catalogue(game, stage)
+            if not stage.startswith(('movie_', 'slideshow_')):
+                payload = stock[4] + payload
+        home = Path(tempfile.mkdtemp(prefix='campaign-', dir=args.output.resolve()))
+        env.update(HOME=str(home), CFFIXED_USER_HOME=str(home), COD2_CAMPAIGN_HOME=str(home))
     if args.check and not rc and not args.map.startswith(('movie_', 'slideshow_')):
         shots = sorted((home/'main/screenshots').glob('shot*.jpg'))
-        count = 289 if args.record else 2 + extra_frames
-        if (len(shots) != count or any(p.stat().st_size < 1024 for p in shots)
+        count = 289 if args.record else (0 if args.resume and args.training else 2) + extra_frames
+        if (count < 2 or len(shots) != count or any(p.stat().st_size < 1024 for p in shots)
                 or shots[0].read_bytes() == shots[-1].read_bytes()):
             parser.error(f'expected {count} game captures with distinct first and last frames')
     return rc

@@ -65,6 +65,39 @@ static void Replay(SpPose *poses)
     SpEnd(&h);
 }
 
+static void RaisedMarker(void)
+{
+    const char map[] =
+        "{\"classname\" \"script_vehicle\" \"origin\" \"0 0 270\" \"model\" \"demo\" \"vehicletype\" \"tracked\"}"
+        "{\"classname\" \"info_vehicle_node\" \"targetname\" \"a\" \"origin\" \"0 0 270\" \"target\" \"b\"}"
+        "{\"classname\" \"info_vehicle_node\" \"targetname\" \"b\" \"origin\" \"100 0 270\"}"
+        "{\"classname\" \"trigger_use\" \"radius\" \"48\" \"height\" \"64\"}";
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    Fleet f;
+    const VehicleDef road = {.name="tracked",.kind="tank",.maximum=10,.acceleration=10};
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,Road,&road,1));
+    Vehicle *v = FleetFind(&f,h.entities[1].pose.id);
+    assert(v && RouteAttach(&f,v,h.entities[2].pose.id));
+    assert(h.entities[1].pose.origin[2] == 1 && h.entities[2].pose.origin[2] == 270);
+    assert(RouteStep(&f,v) && h.entities[1].pose.origin[2] == 1);
+    f.line = Trace;
+    assert(RideInit(&f) && GunsInit(&f,NULL,0));
+    assert(SpCheckTriggers(&w,1,NULL) && h.pending == 1 && h.queue[0].source.slot == 4);
+    assert(TryUse(&f) && !v->owner.generation && !h.entities[0].parent.generation && h.pending == 1);
+    h.pending = 0;
+    assert(SpCheckTriggers(&w,0,NULL));
+    h.entities[0].pose.origin[0] = 60;
+    assert(SpCheckTriggers(&w,1,NULL) && TryUse(&f) && v->owner.generation);
+    assert(TryUse(&f) && !v->owner.generation);
+    v->running = 1;
+    assert(RouteStep(&f,v) && h.entities[1].pose.origin[0] > 0);
+    assert(h.entities[1].pose.origin[2] == 270 && fabsf(v->distance-h.entities[1].pose.origin[0]) < .001f);
+    SpEnd(&h);
+}
+
 static void Seats(void)
 {
     SpHost h = {0};
@@ -301,6 +334,7 @@ static void Driver(void)
 int main(void)
 {
     SpPose a[32], b[32];
+    RaisedMarker();
     Driver();
     Mounts();
     Damage();

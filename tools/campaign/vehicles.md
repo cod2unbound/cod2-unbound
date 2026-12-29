@@ -82,9 +82,9 @@ Vehicle damage uses the world's health and death event. Tagged wheel hits
 impair travel. On destruction the crew gets out and the wreck remains
 solid. A matching inline hull takes precedence over the fallback box.
 Only moving or articulated vehicles use the skinned model cache.
-A stationary tank can be authored well above the terrain. The scene
-places the parked model on the ground while preserving its marker for
-scripts. The driver settles the hull with four contact traces before
+A stationary tank can be authored well above the terrain. When a tracked vehicle attaches to a raised starting node, its tags,
+damage origin and wreck stay on the road. The route retains the marker
+so departure consumes no vertical travel time. The driver settles the hull with four contact traces before
 the normal drop limit takes effect. Wheel rotations, the tread material
 clock, particle effects and sound channels are rebuilt for presentation.
 These native handles do not belong in a saved game.

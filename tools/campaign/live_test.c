@@ -78,6 +78,13 @@ int main(void)
     assert(!SpShockView(&mission->display,10,reset) && !reset[0]);
     assert(SpShockSensitivity(&mission->display) == .5f);
     float start[3], end[3];
+    unsigned cursor = 0;
+    assert(SpEffectCount() == 2);
+    assert(!strcmp(SpNextEffect(&cursor,start,end),"fx/test.efx"));
+    assert(start[0] == 3 && start[2] == 5 && end[2] == 1);
+    assert(!strcmp(SpNextEffect(&cursor,start,end),"fx/test.efx"));
+    assert(start[0] == 8 && start[2] == 10 && end[1] == -1 && !end[2]);
+    assert(!SpNextEffect(&cursor,start,end) && cursor == 2);
     assert(mission->display.tracerCount == 2);
     assert(mission->display.tracers[1].from[0] == 12 && mission->display.tracers[1].to[0] == 500);
     const SpTracer *tr = mission->display.tracers;

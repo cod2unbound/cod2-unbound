@@ -65,8 +65,12 @@ previous generation. This rolls back the private profile together with
 its checkpoint. The tool verifies that generation in a fresh worker
 before writing anything and keeps the backup intact.
 
-Version 27 registers the empty difficulty history in direct sessions so
-mission completion can read and update the same slots as a profile.
+Version 29 combines the campaign combat and mission call branches. Direct
+starts read empty difficulty slots from the same fallback as the window.
+The earlier mission call build also used 27 with a different settings table.
+Start a new game when moving from either branch.
+Version 28 records whether a parked vehicle is below its first waypoint.
+Version 27 stores projectile ownership, pain animation weight, weapon and hit location.
 Version 26 keeps a checked grenade trajectory until its animation releases it.
 Version 25 stores the second hand model and attachment tags.
 Version 24 stores the directional aim blend and its two companion clips.

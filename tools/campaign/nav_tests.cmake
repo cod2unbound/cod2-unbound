@@ -10,3 +10,5 @@ add_test(NAME soldier_scripts COMMAND "${Python3_EXECUTABLE}" -B
   "${CMAKE_CURRENT_SOURCE_DIR}/actor_vm_test.py" "$<TARGET_FILE_DIR:campaign_actor_vm_test>")
 campaign_target(campaign_optimal_test host.c world.c nav_route.c nav_optimal_test.c)
 add_test(NAME shortest_paths COMMAND campaign_optimal_test)
+campaign_target(campaign_combat_test host.c world.c nav_route.c actor.c combat.c combat_test.c)
+add_test(NAME combat COMMAND campaign_combat_test)

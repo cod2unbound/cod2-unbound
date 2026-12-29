@@ -14,7 +14,7 @@ typedef struct {
     const char *body, *head, *hat, *weapon, *weaponTag;
     const char *prop, *propTag, *headTag, *hatTag;
     SpTrack motion, face;
-    float lookWeight;
+    float lookWeight, painWeight;
     /* Parent and child weights, with the flagged up clip as the clock. */
     float directions[4];
     int grenade;

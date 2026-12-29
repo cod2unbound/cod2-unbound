@@ -183,9 +183,20 @@ Use Y or N for the mouse direction prompts.
 The prompts read the installed menu labels and recognized responses.
 Press Esc to quit.
 
+For a new game, add `--skill 0` for Recruit, `--skill 1` for Regular,
+`--skill 2` for Hardened or `--skill 3` for Veteran. Regular is the default.
+The training prompt can change your choice. A checkpoint keeps the
+difficulty you chose. Leave out `--skill` when you resume.
+
+Stay clear of the recruits when shooting at the range. The mission
+checks friendly fire. In the street, use cover while your health
+recovers. When you die, the game restarts at the last confirmed
+checkpoint, or at the start of the stage if you have none.
+
 For a presentation, add `--map slideshow_earlygrad` or `--map movie_eastern`.
-Press Space, Return, Esc or a mouse button to skip. Each launch runs one
-stage. A transition logs the next stage and exits.
+Press Space, Return, Esc or a mouse button to skip. Presentation checks
+log the next stage and exit. During play the launcher follows the
+destination supplied by the mission script.
 
 When the script requests a checkpoint, the window saves it under the
 private run directory printed at launch. To continue, pass the previous
@@ -216,7 +227,11 @@ Use `--check` to run a silent test and check its shader log with
   `x` for jump, `f` for fire, `h` for aim and `.` for release. Include `p`
   on a row to capture one additional frame after applying that input.
   The trace feeds the local SDL queue. The simulation runs every tick,
-  with less frequent rendering between captures and menus.
+  with less frequent rendering between captures, menus and active effects.
+  To replay just the controls after a checkpoint, add `--resume RUN` and
+  supply a trace starting at its saved tick. Repeat the held buttons on
+  the first row and include at least two captures. The saved prefix is
+  verified before the first new input.
 * On a presentation, `--check` advances the script or film to the end
   and draws at one-second intervals. Add `--skip` to request a skip at
   tick 50. Ordinary playback draws every simulation tick.
@@ -236,6 +251,11 @@ also runs [vehicle routes and mounted guns](vehicles.md).
 
 The Moscow route covers the firing range, the obstacle course, the
 basement, the ladder and the smoke crossing. At the street gate the
-script waits for the deaths of three defenders. Automatic combat and
-player attacks against live soldiers are outside this test. The route
-ends there with the Panzerwerfer objective active.
+mission waits for the deaths of three defenders. Watch for soldiers
+behind the halftrack as you cross. Friendly fire can end the mission.
+
+After the grenade at the sandbags, turn right from the gate and follow
+the route through the two ruined houses. Approach the marked launcher
+from the courtyard. Press E at the prompt and move back before the
+timer runs out. The script selects the next mission. Local awards for
+a completed stage are listed in `awards.txt` in its run directory.
