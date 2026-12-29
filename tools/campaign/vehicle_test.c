@@ -177,6 +177,12 @@ static void Mounts(void)
     assert(GunsStep(&f) && g->firing && w.bodies[4].health == 80);
     ++h.state.tick;
     assert(GunsStep(&f) && !g->firing);
+    for (unsigned elapsed = 2; elapsed < 14; ++elapsed) {
+        ++h.state.tick;
+        assert(GunsStep(&f));
+        assert(g->firing == (elapsed < 8 && !(elapsed%2)));
+    }
+    assert(w.bodies[4].health == 20);
     h.entities[4].pose.origin[1] = 500;
     for (int i = 0; i < 20; ++i) {
         ++h.state.tick;
@@ -218,6 +224,15 @@ static void Driver(void)
     assert(Drive(&f,v) && GunsStep(&f));
     assert(v->speed > 0 && h.entities[1].pose.origin[0] > 0 && h.entities[1].pose.angles[1] == -3);
     assert(h.state.viewAngles[1] == 0 && g->firing && w.bodies[2].health == 980);
+    const SpPair wheel = {"target","tag_wheel_back_right"};
+    const float axle[1][4][3] = {{[3]={0,-50,20}}};
+    f.tags = &wheel;
+    f.poses = axle;
+    f.tagCount = 1;
+    g->target = h.entities[2].pose.id;
+    assert(GunShot(&f,g,(float[3]){0},(float[3]){400,-50,20}));
+    assert(FleetFind(&f,g->target)->wheels == 1);
+    g->target = (SpId){0};
     const SpPair mounts[] = {{"demo","tag_turret"},{"demo","tag_barrel"},{"demo","tag_flash"}};
     const float poses[3][4][3] = {{[3]={10,0,20}},{[3]={20,0,20}},{[3]={40,0,20}}};
     f.tags = mounts;

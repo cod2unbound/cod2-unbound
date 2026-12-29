@@ -252,7 +252,10 @@ int GunShot(Fleet *f, Gun *g, const float *from, const float *to)
     memcpy(hit->point,to,sizeof(hit->point));
     float length = sqrtf(NavDistance2(from,to));
     if (length > 0) for (int j = 0; j < 3; ++j) hit->direction[j] = (to[j]-from[j])/length;
-    return 1;
+    /* Guns run after the vehicle pass. Consume a wheel impact before
+       this frame's events are published and the damage point is lost. */
+    Vehicle *struck = FleetFind(f,g->target);
+    return !struck || DamageStep(f,struck);
 }
 
 static int Think(Fleet *f, Gun *g)
