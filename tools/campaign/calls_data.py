@@ -80,3 +80,40 @@ def sound_bank(members):
         rows.append(f'bank {spec}\n')
         rows.extend(f'alias {name} {lengths.get(wave, 0)}\n' for name, wave in bank.items())
     return ''.join(rows).encode('ascii')
+
+
+def animation_notes(member, bones, frames):
+    """Read version 14 notes after the optional root tracks, without decoding poses."""
+    if bones > 128:
+        raise ValueError('too many animation bones')
+    data = member.read((16 << 20)+1)
+    if len(data) > 16 << 20:
+        raise ValueError('oversized animation')
+    width = (bones+7)//8
+    pos = 2*width
+    for _ in range(bones):
+        pos = data.index(0, pos)+1
+    for bone in range(bones):
+        simple = data[width+bone//8] & (1 << (bone % 8))
+        for stride in (2 if simple else 6, 12):
+            if pos+2 > len(data):
+                raise ValueError('short animation channel')
+            count, = struct.unpack_from('<H', data, pos)
+            pos += 2+count*stride
+            if 1 < count < frames:
+                pos += count*(1 if frames <= 256 else 2)
+    if pos >= len(data) or data[pos] == 255:
+        raise ValueError('invalid animation event count')
+    count = data[pos]
+    pos += 1
+    result = []
+    for _ in range(count):
+        end = data.index(0, pos)
+        if end+3 > len(data) or end-pos > 255:
+            raise ValueError('invalid animation event')
+        tick, = struct.unpack_from('<H', data, end+1)
+        if tick >= frames:
+            raise ValueError('animation event beyond duration')
+        result.append(data[pos:end+3])
+        pos = end+3
+    return bytes([count])+b''.join(result)

@@ -62,6 +62,33 @@ class ScriptTests(unittest.TestCase):
         self.assertIn('method act', row['requests'])
         self.assertIn('animation-tree', row['requests'])
 
+    def test_note_library(self):
+        import io
+        import calls_data
+        events = b'\1dialog\0\2\0'
+        data = b'\0\1joint\0\1\0\0\0\0\0' + events
+        self.assertEqual(calls_data.animation_notes(io.BytesIO(data), 1, 5), events)
+        for end in range(len(data)):
+            with self.assertRaises(ValueError):
+                calls_data.animation_notes(io.BytesIO(data[:end]), 1, 5)
+        body = b"""
+        #using_animtree("fixture");
+        main() {
+            if (!animhasnotetrack(%wave, "dialog") || animhasnotetrack("wave", "other")) bad_notes();
+            e = spawn("script_model",(0,0,0));
+            e setmodel("xmodel/test");
+            e setanimrestart(%wave);
+            wait .05;
+            e animscripted("motion", (0,0,0), (0,0,0), %wave);
+            e waittillmatch("motion", "dialog");
+            if (gettime() != 150) bad_time();
+            complete();
+        }
+        """
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', b'clip wave 4 20 0\nnotes 10\n' +
+                               events + sweep.script_input({'maps/demo.gsc': body}))
+        self.assertEqual(row['result'], 'stopped function complete')
+
     def test_animation_timing_and_attachment(self):
         script = b"""
         #using_animtree("fixture");

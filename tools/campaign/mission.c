@@ -1641,7 +1641,7 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "gettagangles")) return (BuiltinMethod)TagAngles;
     if (!strcmp(name, "animscripted")) return (BuiltinMethod)AnimScripted;
     if (!strcmp(name, "setanimknobrestart")) return (BuiltinMethod)TalkAnim;
-    if (!strcmp(name, "setanim")) return (BuiltinMethod)SetAnim;
+    if (!strcmp(name, "setanim") || !strcmp(name, "setanimrestart")) return (BuiltinMethod)SetAnim;
     if (!strcmp(name, "clearanim")) return (BuiltinMethod)ClearAnim;
     if (!strcmp(name, "stopanimscripted")) return (BuiltinMethod)StopAnim;
     if (!strcmp(name, "useanimtree")) return (BuiltinMethod)UseTree;

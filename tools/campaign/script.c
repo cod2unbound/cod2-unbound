@@ -4,6 +4,7 @@
 #include "mission.h"
 #include "vehicle.h"
 #include "calls_sound.h"
+#include "calls_notes.h"
 #include <setjmp.h>
 #include <stdarg.h>
 
@@ -230,8 +231,16 @@ static void ReadSources(const char *map)
 {
     char line[512];
     size_t total = 0;
+    const SpClip *previous = NULL;
     while (fgets(line, sizeof(line), stdin)) {
         unsigned length;
+        if (sscanf(line,"notes %u",&length) == 1) {
+            if (!previous) Failure("notes-without-clip",0);
+            CallsReadNotes(previous,length);
+            previous = NULL;
+            continue;
+        }
+        previous = NULL;
         if (!strcmp(line, "end\n"))
             return;
         if (!strncmp(line, "sweep ", 6)) {
@@ -252,6 +261,7 @@ static void ReadSources(const char *map)
             if (clip < 0 || clip > 65535 || maximum <= 0 || maximum > 32767 || (unsigned)initial > 1)
                 Failure("clip", clips);
             SpClip *item = library + ClipId(key);
+            previous = item;
             item->frames = clip;
             item->rate = maximum;
             item->loop = initial;
@@ -419,6 +429,7 @@ SpMission *SpMissionStart(const char *script)
         Failure("entry", 0);
     puts("compiled");
     live = MissionPrepare();
+    CallsNotesStart(live);
     CallsSoundStart(live);
     MissionRun(entry);
     return live;
