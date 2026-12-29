@@ -190,8 +190,11 @@ int VehicleField(SpId id, const char *name, int set)
             if (!SpHurt(fleet.world,id,b->health) || !DeferVehicleEvents(&fleet,first))
                 Failure("vehicle-health",id.slot);
         } else if (!b->dead) {
+            /* A script may remove a temporary health buffer after a
+               protected hit. Using that old peak to size burn damage
+               would destroy a healthy vehicle on the next update. */
+            if (value > v->fullHealth || value < b->health) v->fullHealth = value;
             b->health = value;
-            if (value > v->fullHealth) v->fullHealth = value;
         }
     }
     return 1;

@@ -239,6 +239,28 @@ class Vehicles(unittest.TestCase):
                                 capture_output=True, timeout=10)
         self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
 
+    def test_restoring_vehicle_health_replaces_temporary_buffer(self):
+        records = [dict(classname='info_player_start', origin='0 300 0'),
+                   dict(classname='node_pathnode', origin='0 0 0'),
+                   dict(classname='node_cover_crouch', origin='60 0 0'),
+                   dict(classname='script_vehicle', targetname='truck', health=500, origin='0 0 0')]
+        result = run(records, b'''
+        main() {
+            v = getent("truck","targetname");
+            saved = v.health;
+            v.health = 100000;
+            wait .1;
+            v dodamage(25, v.origin);
+            v.health = saved;
+            wait 1.2;
+            if (v.health != saved) burned_after_restore();
+            v dodamage(50, v.origin);
+            if (v.health != saved - 50) ignored_hit();
+            complete();
+        }
+        ''', actors=True)
+        self.assertIn(b'stopped function complete', result[1], result)
+
     def test_delayed_death(self):
         records = [dict(classname='script_vehicle', targetname='truck', health=200, origin='0 0 0')]
         result = run(records, b'''

@@ -92,7 +92,9 @@ The audit reports their target names. Four lead to missing names on
 Duhoc Defend. The simulation treats those links as terminals. It rejects
 a self-link or an ambiguous destination and bounds coincident cycles.
 
-Vehicle damage uses the world's health and death event. Tagged wheel hits
+Vehicle damage uses the world's health and death event. A script that
+replaces a temporary health buffer with a lower value resets the baseline
+for fire damage. A partial repair preserves the old baseline. Tagged wheel hits
 impair travel. On destruction the crew gets out and the wreck remains
 solid. A matching inline hull takes precedence over the fallback box.
 Only moving or articulated vehicles use the skinned model cache.
