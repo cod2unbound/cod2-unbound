@@ -540,7 +540,16 @@ static void Goal(scr_entref_t ref, int order)
     if (getenv("COD2_CAMPAIGN_TRACE"))
         fprintf(stderr,"Order %u %u %d %d %.1f %.1f %.1f\n",Host()->state.tick,ref.entnum,order,n,a->position[0],a->position[1],a->position[2]);
     if (order == ACT_COVER) Scr_AddBool(ok);
-    else if (!ok) Failure("actor-goal", ref.entnum);
+    else if (!ok) {
+        if (n >= 0) {
+            NavNode *p = vm.graph.nodes+n;
+            fprintf(stderr,"Rejected goal %d for %u disabled=%d team=%d/%d stance=%d/%d owner=%u.%u avoid=%d live=%d dead=%d\n",
+                    n,ref.entnum,p->disabled,a->agent.team,p->teams,a->agent.stances,p->stance,
+                    p->owner.slot,p->owner.generation,a->agent.avoid,!!SpResolve(Host(),p->id),
+                    vm.graph.world->bodies[ref.entnum].dead);
+        }
+        Failure("actor-goal", ref.entnum);
+    }
 }
 static void FriendlyChain(scr_entref_t ref)
 {
