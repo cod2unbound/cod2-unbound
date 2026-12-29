@@ -25,6 +25,31 @@ const float *VehicleTag(Fleet *f, SpId id, const char *tag)
     return NULL;
 }
 
+/* A short suspension transient belongs to the body and its passengers.
+   The chassis keeps following its route without integrating visual offsets. */
+void VehicleJolt(Vehicle *v, const SpPose *pose, unsigned tick, const float *point, float strength)
+{
+    float axes[3][3], forward = 0, left = 0;
+    AnglesToAxis(pose->angles,axes);
+    for (int i = 0; i < 3; ++i) {
+        float offset = point[i]-pose->origin[i];
+        forward += offset*axes[0][i];
+        left += offset*axes[1][i];
+    }
+    v->joltTick = tick;
+    v->impulse[0] = -strength;
+    v->impulse[1] = strength*fminf(1,fmaxf(-1,forward/72));
+    v->impulse[2] = -strength*fminf(1,fmaxf(-1,left/46));
+}
+
+void VehicleSuspension(const Vehicle *v, unsigned tick, float *offset)
+{
+    unsigned elapsed = tick-v->joltTick;
+    float t = elapsed*STEP_SECONDS;
+    float response = elapsed < 24 ? 1.5f*expf(-5*t)*sinf(15*t) : 0;
+    for (int i = 0; i < 3; ++i) offset[i] = v->impulse[i]*response;
+}
+
 void LocalPoint(const SpPose *base, const float local[3], float out[3])
 {
     float axes[3][3];
@@ -169,10 +194,19 @@ void RidersStep(Fleet *f)
             *r = (Rider){0};
             continue;
         }
-        LocalPoint(&base->pose,r->local,e->pose.origin);
+        SpPose seat = base->pose;
+        Vehicle *v = FleetFind(f,r->parent);
+        if (v) {
+            float offset[3];
+            VehicleSuspension(v,h->state.tick,offset);
+            seat.origin[2] += offset[0];
+            seat.angles[0] += offset[1];
+            seat.angles[2] += offset[2];
+        }
+        LocalPoint(&seat,r->local,e->pose.origin);
         for (int j = 0; j < 3; ++j) {
             e->relative[j] = e->pose.origin[j]-base->pose.origin[j];
-            if (r->id.slot) e->pose.angles[j] = base->pose.angles[j]+r->angle[j];
+            if (r->id.slot) e->pose.angles[j] = seat.angles[j]+r->angle[j];
         }
         if (!r->id.slot) Camera(f,e,base,r);
     }

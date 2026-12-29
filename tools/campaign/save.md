@@ -65,7 +65,7 @@ previous generation. This rolls back the private profile together with
 its checkpoint. The tool verifies that generation in a fresh worker
 before writing anything and keeps the backup intact.
 
-Version 10 includes the vehicle and turret state, the current stance and control restrictions, cover
+Version 11 includes vehicle suspension impulses, vehicle and turret state, the current stance and control restrictions, cover
 chain and volume references, traversal state, HUD timing, room effects,
 music requests, master voice priority, deferred save IDs and damage event fields.
 A script can stage one finished tick with `savegamenocommit`. Only a matching

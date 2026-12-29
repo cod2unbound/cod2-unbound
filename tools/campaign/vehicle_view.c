@@ -189,6 +189,11 @@ int SpVehicleModel(SpMission *mission, const SpPose *pose, const char *name, int
         if (!scene.guns && SpGunSound(world,pose->id)) scene.guns = 1;
         return 0;
     }
+    SpPose body = *pose;
+    body.origin[2] += v.suspension[0];
+    body.angles[0] += v.suspension[1];
+    body.angles[2] += v.suspension[2];
+    pose = &body;
     if (!scene.bySlot) {
         scene.bySlot = SpAlloc(world->host,world->host->capacity*sizeof(*scene.bySlot));
         if (!scene.bySlot) return -1;
