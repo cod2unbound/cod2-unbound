@@ -68,6 +68,11 @@ static void Observe(SpMission *m, SpObservation *o)
     SpHost *h = w->host;
     SpId me = h->entities[0].pose.id;
     float range = SpDriveRange(m->fog,m->cullDistance);
+    /* A distant wave can consume every magazine without threatening the
+       approach. Engage at about 5% of the picture height for a standing
+       silhouette. Looking through a scope naturally extends this range. */
+    if (!o->warning && c->fov_y > 0)
+        range = fminf(range,32.f/(.05f*tanf(c->fov_y*(M_PI/360))));
     float best = range*range;
     for (unsigned i = 1; i < h->count; ++i) {
         const SpEntity *e = h->entities+i;
@@ -238,7 +243,11 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
     const float *p = h->entities[0].pose.origin;
     unsigned now = h->state.tick;
     const SpInventory *inv = &m->inventory;
-    SpObservation o = {.tick=now,.pitch=player->input.pitch,.yaw=player->input.yaw};
+    /* Prone movement can limit a requested turn. Send mouse deltas from
+       the resulting view, or standing up can reverse the next walk. */
+    SpObservation o = {.tick=now,
+        .pitch=now ? remainderf(h->state.viewAngles[0],360) : player->input.pitch,
+        .yaw=now ? remainderf(h->state.viewAngles[1],360) : player->input.yaw};
     SpControls out = {0,o.yaw,""};
     if (*m->display.menu)
         o.reply = !strcmp(m->display.menu,"moscow_difficulty") ? '1'+m->display.skill : 'n';
