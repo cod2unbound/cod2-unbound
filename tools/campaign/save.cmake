@@ -1,9 +1,14 @@
-if(BUILD_TESTING)
+# Both the standalone probe and the optional native subdirectory declare
+# the map worker. Tests are registered only by the standalone project.
+target_sources(campaign_vm PRIVATE save.c save_fields.c)
+target_link_libraries(campaign_vm PRIVATE z)
+target_sources(campaign_map PRIVATE save.c save_fields.c save_worker.c save_world.c)
+target_link_libraries(campaign_map PRIVATE campaign_vm z)
+
+function(campaign_save_tests)
   campaign_target(campaign_save_test save.c save_test.c)
   target_link_libraries(campaign_save_test PRIVATE z)
   add_test(NAME checkpoint_storage COMMAND campaign_save_test)
   add_test(NAME checkpoint_replay COMMAND "${Python3_EXECUTABLE}" -B
     "${CMAKE_CURRENT_SOURCE_DIR}/save_replay_test.py" "$<TARGET_FILE_DIR:campaign_map>")
-endif()
-target_sources(campaign_map PRIVATE save.c save_fields.c save_worker.c save_world.c)
-target_link_libraries(campaign_map PRIVATE campaign_vm z)
+endfunction()
