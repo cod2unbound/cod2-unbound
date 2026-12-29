@@ -1,0 +1,108 @@
+#include "actor.h"
+#undef NDEBUG
+#include <assert.h>
+#include <string.h>
+
+static int Trace(void *ctx, const float *from, const float *to, int stance)
+{
+    int wall = *(int *)ctx;
+    if (stance)
+        return wall == 3 && to[0] > from[0] && from[1] == 0 && to[1] == 0;
+    return wall == 1 || (wall == 2 && (to[2] < 45 || from[2] < 45));
+}
+
+static uint64_t Run(FILE *log)
+{
+    SpHost h = {0};
+    SpRecord records[12] = {0};
+    SpWorld w;
+    assert(SpBegin(&h, 12, 1));
+    for (int i = 0; i < 9; i++)
+        assert(SpSpawn(&h));
+    assert(SpPrepare(&w, &h, records, ""));
+    NavNode nodes[] = {
+        {.pos={0,0,0}, .count=2}, {.pos={60,0,0}, .first=2, .count=1},
+        {.pos={0,60,0}, .first=3, .count=1, .cover=1}, {.pos={120,0,0}, .first=4}
+    };
+    NavLink links[] = {{1,60}, {2,60}, {3,60}, {3,135}};
+    int wall = 1;
+    Nav g = {.world=&w, .count=4, .nodes=nodes, .links=links, .trace=Trace, .context=&wall};
+    for (int i = 0; i < 4; i++) {
+        nodes[i].id = h.entities[i+4].pose.id;
+        nodes[i].teams = NAV_BOTH;
+        nodes[i].stance = i == 2 ? NAV_CROUCH : NAV_ANY;
+    }
+    SpSquad squad, *s = &squad;
+    assert(ActorInit(s, &g, 5, 23, log));
+    SpSoldier *player = ActorAdd(s, h.entities[0].pose.id, NAV_ALLY, 1);
+    SpSoldier *a = ActorAdd(s, h.entities[1].pose.id, NAV_ALLY, 0);
+    SpSoldier *b = ActorAdd(s, h.entities[2].pose.id, NAV_AXIS, 1);
+    SpSoldier *c = ActorAdd(s, h.entities[3].pose.id, NAV_AXIS, 1);
+    assert(a && b && c && player);
+    float *pos = h.entities[1].pose.origin, *friend = h.entities[0].pose.origin;
+    friend[0] = 50;
+    h.entities[2].pose.origin[0] = 200;
+    h.entities[3].pose.origin[0] = 300;
+    assert(!ActorVisible(s, a, b) && ActorTick(s) && !a->target.generation);
+    ActorHear(s, NAV_AXIS, nodes[3].pos, 50);
+    assert(!a->listenUntil);
+    ActorHear(s, NAV_AXIS, nodes[3].pos, 150);
+    assert(a->listenUntil && ActorTick(s) && pos[0] == 6);
+    wall = 0;
+    assert(ActorOrder(s, a, ACT_HOLD, -1, NULL, (SpId){0}));
+    assert(ActorTick(s) && a->target.slot == 2 && !s->shots && pos[0] == 6);
+    friend[1] = 80;
+    assert(ActorTick(s) && s->shots == 1 && w.bodies[2].health == 80);
+    wall = 2;
+    float threat[] = {200,0,60};
+    assert(ActorCover(s, a, threat) == 2);
+    assert(ActorOrder(s, a, ACT_COVER, 2, NULL, (SpId){0}));
+    assert(!ActorOrder(s, b, ACT_COVER, 2, NULL, (SpId){0}));
+    assert(ActorDamage(s, a, 15) && ActorTick(s) && pos[0] == 6);
+    h.state.tick = 3;
+    assert(ActorTick(s) && pos[0] == 0);
+    for (unsigned i = 0; i < 11; i++)
+        assert(ActorTick(s));
+    assert(a->arrived && a->stance == NAV_CROUCH && pos[1] == 60);
+    assert(ActorDamage(s, a, 85) && !ActorDamage(s, a, 1));
+    assert(!strcmp(h.queue[h.pending-1].name, "death") && !nodes[2].owner.generation);
+    assert(ActorOrder(s, b, ACT_COVER, 2, NULL, (SpId){0}));
+    assert(ActorOrder(s, b, ACT_AUTO, -1, NULL, (SpId){0}) && !nodes[2].owner.generation);
+
+    SpSoldier *d = ActorAdd(s, h.entities[8].pose.id, NAV_ALLY, 0);
+    d->pacifist = 1;
+    friend[0] = 120;
+    friend[1] = 0;
+    assert(ActorOrder(s, d, ACT_FOLLOW, -1, NULL, player->agent.who));
+    assert(ActorTick(s) && d->next == 1);
+    wall = 3;
+    NavCheckLinks(&g);
+    assert(ActorTick(s) && h.entities[8].pose.origin[0] == 0);
+    assert(ActorTick(s) && d->next == 2 && h.entities[8].pose.origin[1] == 6);
+    wall = 0;
+    NavCheckLinks(&g);
+    for (int i = 0; i < 40; ++i)
+        assert(ActorTick(s));
+    assert(d->arrived && h.entities[8].pose.origin[0] > 70);
+    assert(ActorOrder(s, d, ACT_POSITION, -1, nodes[0].pos, (SpId){0}));
+    assert(ActorOrder(s, d, ACT_NODE, 3, NULL, (SpId){0}));
+    SpEnd(&h);
+    return s->digest;
+}
+
+int main(void)
+{
+    FILE *one = tmpfile(), *two = tmpfile();
+    assert(one && two);
+    uint64_t digest = Run(one);
+    assert(digest == Run(two) && ftell(one) > 0);
+    rewind(one);
+    rewind(two);
+    int ch;
+    do {
+        ch = fgetc(one);
+        assert(ch == fgetc(two));
+    } while (ch != EOF);
+    fclose(one);
+    fclose(two);
+}

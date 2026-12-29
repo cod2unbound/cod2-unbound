@@ -8,9 +8,15 @@ extern int CM_TransformedBoxTrace(trace_t *, const float *, const float *, const
                                   const float *, clipHandle_t, int, const float *, const float *);
 
 typedef struct {
+    SpId id;
+    float origin[3], angles[3];
+    int solid;
+} Brush;
+
+typedef struct {
     SpWorld *world;
     unsigned count;
-    SpId ids[];
+    Brush items[];
 } Obstacles;
 
 static int Hit(const trace_t *t)
@@ -32,7 +38,7 @@ static int Trace(void *context, const float *from, const float *to, int stance)
     if (Hit(&hit))
         return 1;
     for (unsigned i = 0; i < list->count; i++) {
-        SpBody *b = SpBodyFor(list->world, list->ids[i]);
+        SpBody *b = SpBodyFor(list->world, list->items[i].id);
         if (!b || !b->solid || !b->brush || b->brush >= (unsigned)cm.numSubModels)
             continue;
         SpPose *pose = &list->world->host->entities[b->id.slot].pose;
@@ -54,10 +60,35 @@ static int Trace(void *context, const float *from, const float *to, int stance)
     return 0;
 }
 
+static int Changed(void *context)
+{
+    Obstacles *list = context;
+    int changed = 0;
+    for (unsigned i = 0; i < list->count; i++) {
+        Brush *item = list->items+i;
+        SpBody *b = SpBodyFor(list->world, item->id);
+        int solid = b && b->solid;
+        if (solid != item->solid) {
+            item->solid = solid;
+            changed = 1;
+        }
+        if (!solid)
+            continue;
+        SpPose *pose = &list->world->host->entities[item->id.slot].pose;
+        if (memcmp(item->origin, pose->origin, sizeof(item->origin)) ||
+            memcmp(item->angles, pose->angles, sizeof(item->angles))) {
+            memcpy(item->origin, pose->origin, sizeof(item->origin));
+            memcpy(item->angles, pose->angles, sizeof(item->angles));
+            changed = 1;
+        }
+    }
+    return changed;
+}
+
 int NavCollision(Nav *g)
 {
     SpHost *h = g->world->host;
-    Obstacles *list = SpAlloc(h, sizeof(*list)+h->count*sizeof(SpId));
+    Obstacles *list = SpAlloc(h, sizeof(*list)+h->count*sizeof(Brush));
     if (!list)
         return 0;
     list->world = g->world;
@@ -66,9 +97,11 @@ int NavCollision(Nav *g)
         if (b->brush && !b->trigger) {
             if (b->brush >= (unsigned)cm.numSubModels)
                 return 0;
-            list->ids[list->count++] = b->id;
+            list->items[list->count++].id = b->id;
         }
     }
+    g->changed = Changed;
+    Changed(list);
     g->trace = Trace;
     g->context = list;
     NavCheckLinks(g);

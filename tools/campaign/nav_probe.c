@@ -1,5 +1,5 @@
 #include "probe.h"
-#include "nav.h"
+#include "actor.h"
 
 int NavProbe(SpWorld *w, const void *bsp, size_t bytes, const char *mode)
 {
@@ -21,6 +21,8 @@ int NavProbe(SpWorld *w, const void *bsp, size_t bytes, const char *mode)
     }
     if (!NavCollision(&g))
         return 2;
+    if (!strcmp(mode, "fight") || !strcmp(mode, "log"))
+        return ActorBenchmark(&g, 100, !strcmp(mode, "log") ? stderr : NULL);
     printf("{\"nodes\":%u,\"links\":%u,\"cover\":%u,\"restricted\":%u,\"pairs\":%zu,",
            g.count, g.edges, cover, restricted, g.pairBytes);
     unsigned blocked = 0;

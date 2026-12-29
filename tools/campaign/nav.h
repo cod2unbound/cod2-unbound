@@ -32,6 +32,7 @@ typedef struct {
     SpWorld *world;
     NavTrace trace; /* stance zero is a point sight test */
     void *context;
+    int (*changed)(void *);
     NavDanger dangers[64];
     unsigned dangerCount;
     NavNode *nodes;
