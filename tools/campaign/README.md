@@ -16,6 +16,8 @@ ctest --test-dir output/campaign --output-on-failure
 
 The option defaults to off. The window has its own build below.
 The tests use synthetic geometry, scripts, archives and host events.
+See [campaign script checks](calls.md) for the 600-tick sweep, the
+first-objective walker and the list of approximations.
 
 The local host runs one simulation tick per 50 ms of unpaused time.
 Callbacks consume immutable value snapshots. A frame taken with SpFreeze
