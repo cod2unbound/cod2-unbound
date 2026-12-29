@@ -122,6 +122,11 @@ int main(void)
     o.tick += 10;
     SpReact(&t,&o,&c);
     CHECK(!strcmp(c.keys,"zr") && c.yaw == o.yaw+8);
+    o.reserve = 0;
+    o.swap = 2;
+    SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"z2"));
+    o.swap = 0;
     o.tick += 5;
     o.use = o.plant = 1;
     SpReact(&t,&o,&c);

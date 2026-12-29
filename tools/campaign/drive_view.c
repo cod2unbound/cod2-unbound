@@ -321,10 +321,8 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
         (o.driving || !o.seen || (!o.clip && !o.reserve)) && !o.reloading && now >= driver.tactics.retreat &&
         now >= driver.tactics.cover && !inv->frozen) Travel(m,p,now,&out);
     memcpy(driver.previous,p,sizeof(vec3_t));
-    if (o.armed && !o.clip && !o.reserve && !o.reply && !o.use) {
-        int slot = SpDriveSwap(inv);
-        if (slot) strcpy(out.keys,slot == 2 ? "2" : "1");
-    }
+    if (o.armed && !o.clip && !o.reserve && !o.reply && !o.use)
+        o.swap = SpDriveSwap(inv);
     SpReact(&driver.tactics,&o,&out);
     /* A use prompt may be reached just outside the requested radius.
        Finish the approach before backing up, or the next leg of the

@@ -205,6 +205,9 @@ void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)
         strcat(out->keys,t->fire++ % 3 == 2 ? "h" : "hf");
     } else {
         t->fire = 0;
+        /* Weapon selection can accompany the move into cover. */
+        if (o->swap && !strpbrk(out->keys,"1234"))
+            strcat(out->keys,o->swap == 2 ? "2" : "1");
         if (reload && !strchr(out->keys,'r')) strcat(out->keys,"r");
     }
 }
