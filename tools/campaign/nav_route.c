@@ -193,7 +193,9 @@ int NavNearest(const Nav *g, const float *p, NavAgent a)
     float cost = FLT_MAX;
     for (unsigned i = 0; i < g->count; i++) {
         float d = NavDistance2(p, g->nodes[i].pos);
-        if (d < cost && NavAllowed(g, i, a)) {
+        int linkedTwin = d == cost && best >= 0 && !g->nodes[best].count &&
+            g->nodes[i].count && !NavDistance2(g->nodes[best].pos,g->nodes[i].pos);
+        if ((d < cost || linkedTwin) && NavAllowed(g, i, a)) {
             cost = d;
             best = (int)i;
         }

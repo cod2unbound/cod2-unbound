@@ -65,9 +65,14 @@ mission's actual waves.
   different traversal. The audit does not infer extra links or adjust
   heights. Static prop models without brush collision are outside it.
   During scripted play the walking hull starts on nearby walkable ground,
-  up to 72 units below an elevated mark. The script and path search still
+  including solid brush models up to 72 units below an elevated mark.
+  The same step height applies on world geometry and brush models.
+  The script and path search still
   use the authored position. This lets a soldier pass under a low ceiling
   at the same height as the displayed model.
+  When an isolated animation mark shares its coordinates with a linked
+  node, a nearest-point search prefers the linked node. Orders naming a
+  particular node still use that node.
 * A matching `window_2` start and end use the installed `windowclimb`
   clip and the script's 1.6 second crossing. Only that crossing drops
   the player clip bit from the crouched sweep. The window frame and
