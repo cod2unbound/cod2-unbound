@@ -223,5 +223,11 @@ a stationary player. The scripted cast shares soldiers with the
 hat and weapon together and plays the requested clips and voice cues.
 The script host handles timed and notification waits, including those
 for a sound to finish. A stopped root script leaves the world available
-to explore. Vehicle routes, automatic combat, controller aim assistance
-and a complete playthrough remain outside this window test.
+to explore. Scripted actors can drop a weapon as a pickup. The window
+also runs [vehicle routes and mounted guns](vehicles.md).
+
+The Moscow route covers the firing range, the obstacle course, the
+basement, the ladder and the smoke crossing. At the street gate the
+script waits for the deaths of three defenders. Automatic combat and
+player attacks against live soldiers are outside this test. The route
+ends there with the Panzerwerfer objective active.

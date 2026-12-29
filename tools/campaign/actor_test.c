@@ -136,6 +136,67 @@ static int Obstacle(void *context, const float *from, const float *to, int stanc
     return from[0] <= 40 && to[0] >= 30 && (from[2] < 24 || to[2] < 24);
 }
 
+static void CrowdedStart(void)
+{
+    SpHost h = {0};
+    SpRecord records[4] = {0};
+    SpWorld w;
+    assert(SpBegin(&h,4,1));
+    for (int i = 0; i < 4; ++i) assert(SpSpawn(&h));
+    assert(SpPrepare(&w,&h,records,""));
+    NavNode nodes[] = {{.count=1}, {.pos={240,0,0}}};
+    for (int i = 0; i < 2; ++i) {
+        nodes[i].id = h.entities[i+2].pose.id;
+        nodes[i].teams = NAV_BOTH;
+        nodes[i].stance = NAV_ANY;
+    }
+    int wall = 0;
+    NavLink edge = {.to=1,.cost=240};
+    Nav g = {.world=&w,.count=2,.nodes=nodes,.links=&edge,.trace=Trace,.context=&wall};
+    SpSquad squad;
+    assert(ActorInit(&squad,&g,2,1,NULL));
+    squad.scripted = 1;
+    SpSoldier *a = ActorAdd(&squad,h.entities[1].pose.id,NAV_ALLY,0);
+    assert(a && ActorAdd(&squad,h.entities[0].pose.id,NAV_ALLY,1));
+    h.entities[1].pose.origin[0] = 30;
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    assert(ActorTick(&squad) && a->next == 1 && h.entities[1].pose.origin[0] == 36);
+    SpEnd(&h);
+}
+
+static void CrowdedCorner(void)
+{
+    SpHost h = {0};
+    SpRecord records[7] = {0};
+    SpWorld w;
+    assert(SpBegin(&h,7,1));
+    for (int i = 0; i < 7; ++i) assert(SpSpawn(&h));
+    assert(SpPrepare(&w,&h,records,""));
+    NavNode nodes[] = {{.count=2}, {.pos={120,48,0},.first=2,.count=1},
+                       {.pos={120,-48,0},.first=3,.count=1}, {.pos={240,0,0}}};
+    NavLink links[] = {{1,130},{2,130},{3,130},{3,130}};
+    for (int i = 0; i < 4; ++i) {
+        nodes[i].id = h.entities[i+3].pose.id;
+        nodes[i].teams = NAV_BOTH;
+        nodes[i].stance = NAV_ANY;
+    }
+    int wall = 3;
+    Nav g = {.world=&w,.count=4,.nodes=nodes,.links=links,.trace=Trace,.context=&wall};
+    SpSquad squad;
+    assert(ActorInit(&squad,&g,3,1,NULL));
+    squad.scripted = 1;
+    SpSoldier *a = ActorAdd(&squad,h.entities[0].pose.id,NAV_ALLY,0);
+    for (int i = 1; i <= 2; ++i) {
+        memcpy(h.entities[i].pose.origin,nodes[i].pos,sizeof(nodes[i].pos));
+        assert(ActorAdd(&squad,h.entities[i].pose.id,NAV_ALLY,1));
+    }
+    assert(a && ActorOrder(&squad,a,ACT_NODE,3,NULL,(SpId){0}));
+    assert(ActorTick(&squad) && ActorTick(&squad) && h.entities[0].pose.origin[0] == 0);
+    wall = 0;
+    assert(ActorTick(&squad) && a->next == 3 && h.entities[0].pose.origin[0] == 6);
+    SpEnd(&h);
+}
+
 static void Traversal(void)
 {
     SpHost h = {0};
@@ -208,6 +269,8 @@ static void Traversal(void)
 
 int main(void)
 {
+    CrowdedStart();
+    CrowdedCorner();
     Traversal();
     FILE *one = tmpfile(), *two = tmpfile();
     assert(one && two);

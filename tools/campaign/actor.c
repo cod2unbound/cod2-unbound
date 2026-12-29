@@ -391,6 +391,55 @@ static const char *MountLadder(SpSquad *s, SpSoldier *a, int goal)
     return NULL;
 }
 
+static int NextLink(SpSquad *s, SpSoldier *a, int goal)
+{
+    Nav *g = s->nav;
+    float radius = s->scripted && a->order == ACT_NODE && !a->volume.generation &&
+        g->world->bodies[g->nodes[goal].id.slot].radius > 0 ? a->radius : 0;
+    return NavNextWithin(g,a->anchor,goal,a->agent,radius,NULL);
+}
+
+/* Several actors can spawn within one body width of the same node.
+   If they cannot gather at its centre, join a normal outgoing link
+   from the side. Never skip a climb, a jump or a blocked approach. */
+static int JoinLink(SpSquad *s, SpSoldier *a, int goal)
+{
+    Nav *g = s->nav;
+    if (!s->scripted || a->anchor == goal ||
+        NavDistance2(Pos(s,a),g->nodes[a->anchor].pos) > 36*36)
+        return 0;
+    int next = NextLink(s,a,goal);
+    if (next < 0 || Occupied(s,a,next)) return 0;
+    const NavLink *edge = NavEdge(g,a->anchor,next);
+    if (!edge || edge->clearance || edge->ladder) return 0;
+    int stance = NavStance((edge->stances ? edge->stances : g->nodes[next].stance) & a->agent.stances);
+    if (!ClearHull(s,a,g->nodes[next].pos,stance)) return 0;
+    a->stance = stance;
+    a->next = next;
+    return 1;
+}
+
+/* A second occupied junction can otherwise make the search alternate
+   between two neighbours indefinitely. Only round a walking corner when
+   the whole shortcut is clear. Walk still checks each step for actors. */
+static int RoundCorner(SpSquad *s, SpSoldier *a, int goal)
+{
+    if (!s->scripted || a->agent.avoid < 0) return 0;
+    Nav *g = s->nav;
+    int corner = a->next;
+    const NavLink *in = NavEdge(g,a->anchor,corner);
+    if (!in || in->ladder || in->clearance) return 0;
+    int after = NavNext(g,corner,goal,a->agent,NULL);
+    if (after < 0 || after == a->anchor || Occupied(s,a,after)) return 0;
+    const NavLink *out = NavEdge(g,corner,after);
+    if (!out || out->ladder || out->clearance) return 0;
+    int stance = NavStance((out->stances ? out->stances : g->nodes[after].stance) & a->agent.stances);
+    if (!ClearHull(s,a,g->nodes[after].pos,stance)) return 0;
+    a->anchor = corner;
+    a->next = after;
+    return 1;
+}
+
 static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
 {
     Nav *g = s->nav;
@@ -428,16 +477,18 @@ static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
         Log(s, a, "replan");
         a->next = -1;
     }
-    if (a->next < 0 && NavDistance2(Pos(s, a), from->pos) > .01f)
-        return Walk(s, a, from->pos) ? "approach-anchor" : "blocked-anchor";
+    if (a->next < 0 && NavDistance2(Pos(s, a), from->pos) > .01f) {
+        if (!Occupied(s,a,a->anchor) || !JoinLink(s,a,goal))
+            return Walk(s,a,from->pos) ? "approach-anchor" : "blocked-anchor";
+    }
     if (a->anchor == goal)
         return Walk(s, a, to) ? "approach-goal" : "blocked-goal";
     if (a->next < 0) {
-        a->next = NavNext(g, a->anchor, goal, a->agent, NULL);
+        a->next = NextLink(s,a,goal);
         if (a->next < 0)
             return "no-route";
     }
-    if (a->next != goal && Occupied(s, a, a->next)) {
+    if (a->next != goal && Occupied(s, a, a->next) && !RoundCorner(s,a,goal)) {
         a->agent.avoid = a->next;
         a->next = -1;
         return "occupied";

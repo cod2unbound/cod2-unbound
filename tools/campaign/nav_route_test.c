@@ -29,6 +29,13 @@ int main(void)
     NavAgent b = {SpSpawn(&h)->pose.id, NAV_AXIS, NAV_ANY, -1};
     double cost;
     assert(NavNext(&g, 0, 3, a, &cost) == 1 && cost == 4);
+    links[2].blocked = links[3].blocked = links[4].blocked = 1;
+    assert(NavNext(&g, 0, 3, a, NULL) < 0);
+    assert(NavNextWithin(&g, 0, 3, a, 56, NULL) < 0);
+    assert(NavNextWithin(&g, 0, 3, a, 57, &cost) == 1 && cost == 2);
+    links[2].blocked = 0;
+    assert(NavNextWithin(&g, 0, 3, a, 57, &cost) == 3 && cost == 8);
+    links[3].blocked = links[4].blocked = 0;
     assert(NavNext(&g, 3, 0, a, NULL) < 0 && NavNext(&g, 4, 3, a, NULL) < 0);
     assert(NavNext(&g, 2, 2, a, &cost) == 2 && cost == 0);
     assert(NavClaim(&g, 1, a) && !NavClaim(&g, 1, b) && !NavClaim(&g, 2, a));
