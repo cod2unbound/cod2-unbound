@@ -317,9 +317,9 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
     SpControls out = {0,o.yaw,""};
     driver.stuck = driver.walking && NavDistance2(p,driver.previous) < 1 ? driver.stuck+1 : 0;
     Observe(m,&o);
-    if (!o.reply && !o.warning && (!o.use || driver.tactics.used) &&
-        (o.driving || !o.seen || (!o.clip && !o.reserve)) && !o.reloading && now >= driver.tactics.retreat &&
-        now >= driver.tactics.cover && !inv->frozen) Travel(m,p,now,&out);
+    if (!o.reply && (o.driving || !o.warning) && (!o.use || driver.tactics.used) &&
+        (o.driving || !o.seen || (!o.clip && !o.reserve)) && !o.reloading &&
+        now >= driver.tactics.retreat && (o.driving || now >= driver.tactics.cover) && !inv->frozen) Travel(m,p,now,&out);
     memcpy(driver.previous,p,sizeof(vec3_t));
     if (o.armed && !o.clip && !o.reserve && !o.reply && !o.use)
         o.swap = SpDriveSwap(inv);

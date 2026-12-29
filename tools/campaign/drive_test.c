@@ -181,6 +181,12 @@ int main(void)
     c = (SpControls){0,12,"wa"};
     SpReact(&t,&o,&c);
     CHECK(!strcmp(c.keys,"wa"));
+    /* Prone is not a way to get the tank out of incoming fire. */
+    o.warning = o.mounted = 1;
+    t.cover = o.tick + 5;
+    c = (SpControls){0,12,"wd"};
+    SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"wd") && !t.cover && c.yaw == 12);
     SpDetour d = {0};
     c = (SpControls){0,-175,""};
     SpDriveTank(&d,10,0,175,&c);
