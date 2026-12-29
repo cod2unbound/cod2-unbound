@@ -82,9 +82,16 @@ The status line on stderr names the first unavailable call reached by the VM.
   placeholder geometry says nothing about playback.
 * `script.files` counts source loads. The engine compiles the map entry and
   its dependencies and starts `main`. Animation references use placeholders.
-  Native callbacks stop at the first call instead of returning invented
-  values. A yield or return is recorded separately. No mission is advanced
-  past a wait. The two workers do not share world state.
+  The worker uses local settings, indexed resource requests, entity fields
+  and the VM clock. Resource counts measure registrations only. No asset
+  is decoded by the script worker. An unimplemented call stops execution
+  with its kind and name. `first_wait` records the first thread the VM
+  actually suspended, including child threads. A notify wait names the
+  event. A timed wait gives the current and due ticks. An endon handler
+  alone does not count. `tick` is the frame reached at the last stop.
+  The worker advances timed threads for up to 100 ticks, then reports
+  `waiting` or `returned`. The two workers have independent map state.
+  Add `--require-wait` to fail on a map without an observed suspension.
 * `script.mp_name_matches` and `script.unmatched` partition compile-time
   requests by name and kind against the four stock multiplayer dispatch
   tables' source files. A match needs a behavior check. An unmatched entry

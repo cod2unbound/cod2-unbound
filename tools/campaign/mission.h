@@ -1,0 +1,13 @@
+#ifndef CAMPAIGN_MISSION_H
+#define CAMPAIGN_MISSION_H
+#include "host.h"
+void MissionInit(const char *map);
+void MissionRead(unsigned bytes);
+void MissionBind(void);
+void MissionRun(scr_func_t entry);
+void MissionStats(void);
+BuiltinFunction MissionFunction(const char *);
+BuiltinMethod MissionMethod(const char *);
+_Noreturn void Failure(const char *, unsigned);
+_Noreturn void Stop(const char *);
+#endif

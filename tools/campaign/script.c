@@ -1,6 +1,7 @@
 /* Compile one map with the engine VM. A missing native is a stop, never a
    fabricated result that lets the script proceed down the wrong branch. */
 #include "probe.h"
+#include "mission.h"
 #include <setjmp.h>
 #include <stdarg.h>
 
@@ -34,21 +35,23 @@ char g_EndPos, ch_buf[0x4002];
 static const char *types[24] = {"undefined", "object", "string", "localized string", "vector", "float", "int"};
 void *imp_var_typename = types;
 
-static void Stop(const char *reason)
+_Noreturn void Stop(const char *reason)
 {
+    MissionStats();
     printf("stopped %s\n", reason);
     exit(0);
 }
 
-static void Failure(const char *stage, unsigned int offset)
+_Noreturn void Failure(const char *stage, unsigned int offset)
 {
+    MissionStats();
     printf("failed %s %s %u\n", stage, scrParserPub.scriptfilename ? scrParserPub.scriptfilename : "-", offset);
     exit(2);
 }
 
 void CompileError(unsigned int pos, const char *fmt, ...) { Failure("compile", pos); }
 void CompileError2(const char *pos, const char *fmt, ...) { Failure("link", 0); }
-void RuntimeError(const char *pos, unsigned int n, const char *msg, const char *dialog) { Failure("runtime", n); }
+void RuntimeError(const char *pos, unsigned int n, const char *msg, const char *dialog) { fprintf(stderr, "VM: %s\n", msg); Failure("runtime", n); }
 void Com_Error(errorParm_t code, const char *fmt, ...) { Failure("engine", code); }
 void Com_Printf(const char *fmt, ...) {}
 void Com_DPrintf(const char *fmt, ...) {}
@@ -121,9 +124,6 @@ void Scr_EmitAnimation(char *pos, unsigned int name, unsigned int src)
 }
 XAnim *Scr_GetAnims(int index) { Stop("animation"); return NULL; }
 const char *XAnimGetAnimDebugName(const XAnim *anims, unsigned int index) { return ""; }
-void Scr_GetObjectField(unsigned int cls, int ent, int offset) { Stop("field-read"); }
-int Scr_SetObjectField(unsigned int cls, int ent, int offset) { Stop("field-write"); return 0; }
-
 /* An in-memory catalogue from the driver. Includes are linked by the
    compiler. Never intercept an imported script function as a native. */
 static struct { char file[128]; char *text; } sources[2048];
@@ -138,6 +138,10 @@ static void ReadSources(void)
         unsigned length;
         if (!strcmp(line, "end\n"))
             return;
+        if (sscanf(line, "entities %u", &length) == 1) {
+            MissionRead(length);
+            continue;
+        }
         if (symbols < 4096 && sscanf(line, "symbol %127[a-zA-Z0-9_]", imports[symbols]) == 1) {
             symbols++;
             continue;
@@ -200,12 +204,14 @@ static int Bind(const char *kind, const char *name, int *type)
 BuiltinFunction Scr_GetFunction(const char **name, int *type)
 {
     int slot = Bind("function", *name, type);
-    return slot < 0 ? NULL : functions[slot];
+    BuiltinFunction fn = MissionFunction(*name);
+    return slot < 0 ? NULL : fn ? fn : functions[slot];
 }
 BuiltinMethod Scr_GetMethod(const char **name, int *type)
 {
     int slot = Bind("method", *name, type);
-    return slot < 0 ? NULL : methods[slot];
+    BuiltinMethod fn = MissionMethod(*name);
+    return slot < 0 ? NULL : fn ? fn : methods[slot];
 }
 
 int main(int argc, char **argv)
@@ -213,10 +219,12 @@ int main(int argc, char **argv)
     if (argc != 2)
         return 2;
     setvbuf(stdout, NULL, _IOLBF, 0);
+    MissionInit(argv[1] + (strncmp(argv[1], "maps/", 5) ? 0 : 5));
     ReadSources();
     Scr_Init();
     Scr_InitSystem(1);
     Scr_BeginLoadScripts();
+    MissionBind();
     if (!Scr_LoadScript(argv[1]))
         Failure("map-script", 0);
     scrVarPub.endScriptBuffer = program + currentPos;
@@ -226,7 +234,6 @@ int main(int argc, char **argv)
         Failure("entry", 0);
     puts("compiled");
     fflush(stdout);
-    Scr_ExecThread(entry, 0);
-    puts("yielded-or-returned");
+    MissionRun(entry);
     return 0;
 }

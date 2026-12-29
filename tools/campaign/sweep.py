@@ -81,15 +81,31 @@ def load_scripts(members):
     return script_input(sources)
 
 
-def map_info(data):
+def entity_text(data):
     if len(data) < 320 or data[:8] != b'IBSP\x04\0\0\0':
         raise ValueError('invalid BSP header')
     size, offset = struct.unpack_from('<ii', data, 8 + 37*8)
     if size < 0 or offset < 320 or offset + size > len(data):
         raise ValueError('invalid entity lump')
+    return data[offset:offset+size]
+
+
+def entity_input(data):
+    parts = []
+    for body in re.findall(rb'\{([^{}]*)\}', entity_text(data)):
+        for key, value in re.findall(rb'"([^"]+)"\s*"([^"]*)"', body):
+            if b'\0' in key + value:
+                raise ValueError('NUL in entity field')
+            parts.extend((key, b'\0', value, b'\0'))
+        parts.append(b'\0')
+    blob = b''.join(parts)
+    return f'entities {len(blob)}\n'.encode() + blob
+
+
+def map_info(data):
     classes = Counter()
     starts = []
-    for body in re.findall(rb'\{([^{}]*)\}', data[offset:offset+size]):
+    for body in re.findall(rb'\{([^{}]*)\}', entity_text(data)):
         fields = dict(re.findall(rb'"([^"]+)"\s*"([^"]*)"', body))
         kind = fields.get(b'classname', b'').lower()
         classes[kind] += 1
@@ -119,8 +135,11 @@ def run_script(exe, name, payload):
     result = subprocess.run([exe, 'maps/' + name], input=payload, capture_output=True, timeout=30)
     lines = result.stdout.decode('ascii', 'replace').splitlines()
     needs = sorted({line[6:] for line in lines if line.startswith('needs ')})
-    stops = [line for line in lines if line.startswith(('failed ', 'stopped ', 'yielded-or-returned'))]
-    return dict(compiled='compiled' in lines, files=sum(s.startswith('loaded ') for s in lines),
+    stops = [line for line in lines if line.startswith(('failed ', 'stopped ', 'waiting', 'returned'))]
+    def metric(prefix, default=None):
+        return next((s[len(prefix):] for s in lines if s.startswith(prefix)), default)
+    return dict(first_wait=metric('wait '), tick=int(metric('tick ', 0)),
+                resources=int(metric('resources ', 0)), compiled='compiled' in lines, files=sum(s.startswith('loaded ') for s in lines),
                 requests=needs, missing=[s[8:] for s in lines if s.startswith('missing ')],
                 result=stops[-1] if stops else f'process exit {result.returncode}', exit=result.returncode)
 
@@ -151,7 +170,12 @@ def run_map(exe, data, start, route):
 def inspect(build, name, member, payload, route):
     row = {'name': name, 'presentation': name.startswith(('movie_', 'slideshow_'))}
     try:
-        row['script'] = run_script(build/'campaign_script', name, payload)
+        data = read_member(member, 192*MIB)
+        row['script'] = run_script(build/'campaign_script', name, entity_input(data) + payload)
+    except (ValueError, zipfile.BadZipFile, OSError) as exc:
+        row['script'] = {'exit': 2, 'result': str(exc)}
+        row['map'] = {'exit': 2, 'error': str(exc)}
+        return row
     except subprocess.TimeoutExpired:
         row['script'] = {'exit': 124, 'result': 'timeout'}
     stop = row['script']['result']
@@ -159,7 +183,6 @@ def inspect(build, name, member, payload, route):
         stop = 'VM stopped at unavailable ' + stop[8:]
     print(f'{name}: {stop}', file=sys.stderr, flush=True)
     try:
-        data = read_member(member, 192*MIB)
         row['entities'], starts = map_info(data)
         if not starts:
             raise ValueError('no player start')
@@ -175,7 +198,7 @@ def passed(row):
     """Movement requires a grounded before/after pair, not just a successful load."""
     scene, script = row['map'], row['script']
     return (not scene['exit'] and not script['exit'] and script['compiled'] and
-            script['result'].startswith(('stopped ', 'yielded-or-returned')) and
+            script['result'].startswith(('stopped ', 'waiting', 'returned')) and
             scene['grounded'] and scene['steps'] > 0 and scene['distance'] > 0 and
             min(scene['pixels']) > 0 and scene['frames'][0] != scene['frames'][1])
 
@@ -187,6 +210,7 @@ def main():
     parser.add_argument('--map', help='One map basename. Default: every single-player BSP')
     control = parser.add_mutually_exclusive_group()
     control.add_argument('--check', action='store_true', help='Require stand, walk, draw and VM entry')
+    parser.add_argument('--require-wait', action='store_true', help='Fail if any script has no observed suspension')
     parser.add_argument('--expect', type=int, help='Fail if the installed map count differs')
     control.add_argument('--route', help='Sequence of wasd (walk) and jl (turn)')
     control.add_argument('--walk', action='store_true', help='Interactive terminal view of one map')
@@ -211,6 +235,9 @@ def main():
         requests = set(script.pop('requests', []))
         script['mp_name_matches'] = sorted(requests & mp)
         script['unmatched'] = sorted(requests - mp)
+        if args.require_wait and not script.get('first_wait'):
+            print(f'{name}: no VM wait observed', file=sys.stderr)
+            bad = True
         if args.check and not passed(row):
             print(f'{name}: check failed', file=sys.stderr)
             bad = True

@@ -27,7 +27,9 @@ foreach(i RANGE 0 1023)
   string(APPEND slots "SLOT(${i})\n")
 endforeach()
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/slots.inc" CONTENT "${slots}")
-campaign_target(campaign_script script.c
+set_source_files_properties(${pc}/script/scr_vm.c PROPERTIES COMPILE_DEFINITIONS
+  "Scr_SetThreadWaitTime=MissionWait;Scr_SetThreadNotifyName=MissionNotifyWait")
+campaign_target(campaign_script script.c mission.c host.c
   ${pc}/script/scr_main.c ${pc}/script/scr_compiler.c ${pc}/script/scr_yacc.c
   ${pc}/script/scr_parsetree.c ${pc}/script/scr_vm.c ${pc}/script/scr_variable.c
   ${pc}/script/scr_stringlist.c ${pc}/script/scr_memorytree.c ${pc}/script/scr_tempmemory.c)
