@@ -12,7 +12,8 @@ The client uses SDL for its window, sound and input. DXVK Native presents
 Direct3D 9 frames through Vulkan. The client checks for a 64-bit loader and
 Vulkan 1.3 or later with descriptor indexing. It checks each adapter until
 it finds a match. DXVK then filters and ranks the devices. Check
-the adapter and driver with `vulkaninfo --summary` on the target machine.
+the adapter and driver with `vulkaninfo --summary` and use the full
+`vulkaninfo` output for features. See [older graphics chips](linux-graphics.md).
 
 For a first run on a PC or Steam Deck, use the [20-minute checklist](linux-quick-check.md).
 
@@ -330,7 +331,11 @@ then checks the dedicated server's reply on loopback before connecting.
 It requires a snapshot, an active player on the server and clean shutdowns.
 Inspect the three screenshots separately for visual correctness. Keep the
 screenshots, logs and profiles private. The CoD2x version requires access to
-hardware information that can be unavailable in a container.
+hardware information that can be unavailable in a container. The check exits
+with 0 for success, 77 for unsupported graphics and 1 for a runtime fault.
+Run `python3 -B tests/linux/client_outcomes.py` to check the result codes
+and dialog cleanup. Run `python3 -B tests/linux/cod2x_disk.py` on x86-64
+Linux to check disk identity using synthetic mounts.
 
 ## Checking graphics, input and sound
 
@@ -345,6 +350,7 @@ export COD2_PREFIX="$CMAKE_PREFIX_PATH"
 export LD_LIBRARY_PATH="$COD2_PREFIX/lib"
 export PKG_CONFIG_PATH="$COD2_PREFIX/lib/pkgconfig"
 export DXVK_CONFIG="dxvk.numCompilerThreads = 2"
+bash tests/linux/vulkan.sh
 bash tests/linux/gamepad.sh
 for test in gamma input; do
     xvfb-run -a -s '-screen 0 1280x720x24 -noreset -nolisten tcp' \
