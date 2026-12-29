@@ -17,7 +17,23 @@ typedef struct {
     int blocked, collision;
 } NavLink;
 typedef struct {
+    char name[64];
+    float pos[3], radius, height;
+    unsigned expires;
+    int teams;
+} NavDanger;
+typedef struct {
+    SpId who;
+    int team, stances;
+    int avoid; /* temporary occupied destination, or -1 */
+} NavAgent;
+typedef int (*NavTrace)(void *, const float *, const float *, int stance);
+typedef struct {
     SpWorld *world;
+    NavTrace trace; /* stance zero is a point sight test */
+    void *context;
+    NavDanger dangers[64];
+    unsigned dangerCount;
     NavNode *nodes;
     NavLink *links;
     unsigned count, edges;
@@ -30,4 +46,17 @@ typedef struct {
 const char *NavLoad(Nav *, SpWorld *, const unsigned char *, size_t);
 int NavHeader(const void *, size_t);
 int NavProbe(SpWorld *, const void *, size_t, const char *);
+extern const SpField navNodeFields[], navLinkFields[], navDangerFields[];
+int NavClaim(Nav *, unsigned, NavAgent);
+void NavRelease(Nav *, SpId);
+int NavBadPlace(Nav *, const char *, const float *, float, float, int, unsigned);
+int NavForget(Nav *, const char *);
+int NavNearest(const Nav *, const float *, NavAgent);
+int NavNext(Nav *, unsigned, unsigned, NavAgent, double *);
+int NavAllowed(const Nav *, unsigned, NavAgent);
+int NavOpen(const Nav *, unsigned, unsigned, NavAgent);
+float NavDistance2(const float *, const float *);
+int NavStance(int mask);
+int NavCollision(Nav *);
+void NavCheckLinks(Nav *);
 #endif

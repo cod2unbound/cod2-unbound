@@ -1,5 +1,10 @@
-target_sources(campaign_map PRIVATE nav.c nav_probe.c)
+target_sources(campaign_map PRIVATE nav.c nav_probe.c nav_route.c nav_collision.c)
 if(BUILD_TESTING)
-  campaign_target(campaign_nav_test host.c world.c nav.c nav_test.c)
+  campaign_target(campaign_nav_test host.c world.c nav.c nav_route.c nav_test.c)
   add_test(NAME navigation COMMAND campaign_nav_test)
+endif()
+
+if(BUILD_TESTING)
+  campaign_target(campaign_route_test host.c world.c nav_route.c nav_route_test.c)
+  add_test(NAME routes COMMAND campaign_route_test)
 endif()

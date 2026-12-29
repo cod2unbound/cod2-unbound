@@ -30,6 +30,10 @@ def main():
             if (n != counts['node_'] or bool(n) == name.startswith(('movie_', 'slideshow_')) or
                     bool(n) != bool(row['links']) or row['pairs'] != (n*(n-1)+7)//8):
                 raise ValueError('inventory mismatch')
+            if (row['blocked'] != len(row['mismatches']) or bool(n) != bool(row['routes']) or
+                    any(not (0 <= i < n and 0 <= j < n and reason in (1, 2))
+                        for i, j, reason in row['mismatches'])):
+                raise ValueError('link audit mismatch')
             graphs += bool(n)
             print(json.dumps(dict(name=name, **row), sort_keys=True), flush=True)
         except (ValueError, subprocess.TimeoutExpired) as exc:

@@ -1,0 +1,76 @@
+#include "probe.h"
+#include "nav.h"
+
+extern clipMap_t cm;
+extern int CM_BoxTrace(trace_t *, const float *, const float *, const float *, const float *,
+                       clipHandle_t, int);
+extern int CM_TransformedBoxTrace(trace_t *, const float *, const float *, const float *,
+                                  const float *, clipHandle_t, int, const float *, const float *);
+
+typedef struct {
+    SpWorld *world;
+    unsigned count;
+    SpId ids[];
+} Obstacles;
+
+static int Hit(const trace_t *t)
+{
+    return t->startsolid || t->allsolid || t->fraction < 1;
+}
+
+/* Return 1 for the world and 2 for a live solid brush. Positions in the
+   graph are feet, sight positions are already at eye level. */
+static int Trace(void *context, const float *from, const float *to, int stance)
+{
+    Obstacles *list = context;
+    float width = stance ? 15 : 0;
+    float height = stance == NAV_STAND ? 72 : stance == NAV_CROUCH ? 50 : stance ? 30 : 0;
+    vec3_t mins = {-width, -width, 0}, maxs = {width, width, height};
+    int mask = stance ? 0x02810011 : 0x02802001;
+    trace_t hit;
+    CM_BoxTrace(&hit, from, to, mins, maxs, 0, mask);
+    if (Hit(&hit))
+        return 1;
+    for (unsigned i = 0; i < list->count; i++) {
+        SpBody *b = SpBodyFor(list->world, list->ids[i]);
+        if (!b || !b->solid || !b->brush || b->brush >= (unsigned)cm.numSubModels)
+            continue;
+        SpPose *pose = &list->world->host->entities[b->id.slot].pose;
+        cmodel_t *model = cm.cmodels+b->brush;
+        if (!pose->angles[0] && !pose->angles[1] && !pose->angles[2]) {
+            int k = 0;
+            for (; k < 3; k++)
+                if (fmaxf(from[k], to[k])+maxs[k]+1 < pose->origin[k]+model->mins[k] ||
+                    fminf(from[k], to[k])+mins[k]-1 > pose->origin[k]+model->maxs[k])
+                    break;
+            if (k < 3)
+                continue;
+        }
+        CM_TransformedBoxTrace(&hit, from, to, mins, maxs, b->brush, mask,
+                               pose->origin, pose->angles);
+        if (Hit(&hit))
+            return 2;
+    }
+    return 0;
+}
+
+int NavCollision(Nav *g)
+{
+    SpHost *h = g->world->host;
+    Obstacles *list = SpAlloc(h, sizeof(*list)+h->count*sizeof(SpId));
+    if (!list)
+        return 0;
+    list->world = g->world;
+    for (unsigned i = 1; i < h->count; i++) {
+        SpBody *b = g->world->bodies+i;
+        if (b->brush && !b->trigger) {
+            if (b->brush >= (unsigned)cm.numSubModels)
+                return 0;
+            list->ids[list->count++] = b->id;
+        }
+    }
+    g->trace = Trace;
+    g->context = list;
+    NavCheckLinks(g);
+    return 1;
+}
