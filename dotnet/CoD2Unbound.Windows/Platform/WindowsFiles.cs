@@ -102,6 +102,10 @@ internal sealed class WindowsFiles : IGameFiles, IGameFileSource
         }
     }
 
+    // CreateFileW can still enforce MAX_PATH even when System.IO has opened the same directory.
+    private static string NativePath(string fullPath) =>
+        fullPath.StartsWith(@"\\", StringComparison.Ordinal) ? fullPath : @"\\?\" + fullPath;
+
     /// <summary>Where a path leads in Windows' own spelling, with links, short names and substituted drives followed.
     /// Null when nothing is there, or its drive or server isn't; throws when Windows can't say.</summary>
     internal static string? RealPath(string path) => RealPath(path, linksLeft: 32);
@@ -110,8 +114,7 @@ internal sealed class WindowsFiles : IGameFiles, IGameFileSource
     {
         const string local = @"\\?\", network = @"\\?\UNC\";
         path = Path.GetFullPath(path);
-        string name = path.StartsWith(@"\\", StringComparison.Ordinal) ? path : local + path;
-        using var handle = CreateFile(name, 0, FileShare.ReadWrite | FileShare.Delete, 0, 3, 0x02000000, 0);
+        using var handle = CreateFile(NativePath(path), 0, FileShare.ReadWrite | FileShare.Delete, 0, 3, 0x02000000, 0);
         if (handle.IsInvalid)
         {
             // Not found, no such drive, not ready, and no such server or share.
@@ -183,7 +186,7 @@ internal sealed class WindowsFiles : IGameFiles, IGameFileSource
             folder = parent;
             access = 4; // FILE_ADD_SUBDIRECTORY
         }
-        using var handle = CreateFile(folder.FullName, access, FileShare.ReadWrite | FileShare.Delete, 0, 3, 0x02000000, 0);
+        using var handle = CreateFile(NativePath(folder.FullName), access, FileShare.ReadWrite | FileShare.Delete, 0, 3, 0x02000000, 0);
         return !handle.IsInvalid;
     }
 

@@ -27,6 +27,26 @@ internal static partial class Program
             Equal(false, SetupProgress.Completed([.. "partial"u8]));
             Equal(false, SetupProgress.Completed(null));
         });
+        if (OperatingSystem.IsWindows())
+            Check("setup checks a deep writable destination without creating a test file", () =>
+            {
+                var root = Directory.CreateTempSubdirectory("cod2-destination-");
+                try
+                {
+                    string path = root.FullName;
+                    for (int i = 0; i < 4; i++)
+                        path = Path.Join(path, new string('d', 100));
+                    Directory.CreateDirectory(path);
+                    Equal(true, Windows.Platform.WindowsFiles.CanSave(path));
+                    Equal(true, Windows.Platform.WindowsFiles.CanSave(path, directory: true));
+                    Equal(true, Windows.Platform.WindowsFiles.CanSave(Path.Join(path, "missing")));
+                    Equal(false, Directory.EnumerateFileSystemEntries(path).Any());
+                    string file = Path.Join(path, "file");
+                    File.WriteAllText(file, "occupied");
+                    Equal(false, Windows.Platform.WindowsFiles.CanSave(Path.Join(file, "missing")));
+                }
+                finally { root.Delete(recursive: true); }
+            });
         using var document = Fixtures("game-files");
         var fixture = document.RootElement;
         byte[] whole = fixture.GetProperty("archives").EnumerateArray().First().Bytes("bytes");
