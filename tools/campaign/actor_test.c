@@ -174,8 +174,16 @@ static void CrowdedStart(void)
     assert(ActorTick(&squad) && !a->arrived && a->cover == -1);
     assert(nodes[1].owner.slot == 0 && h.entities[1].pose.origin[0] == 30);
     NavRelease(&g,h.entities[0].pose.id);
+    a->agent.stances = NAV_STAND;
+    nodes[1].stance = NAV_CROUCH;
+    assert(!ActorOrder(&squad,a,ACT_COVER,1,NULL,(SpId){0}));
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    assert(ActorTick(&squad) && !a->arrived && a->cover == -1 && !nodes[1].owner.generation);
+    assert(h.entities[1].pose.origin[0] == 30);
+    a->agent.stances = NAV_ANY;
     assert(ActorTick(&squad) && a->next == 1 && h.entities[1].pose.origin[0] == 36);
     assert(nodes[1].owner.slot == 1 && a->cover == 1);
+    nodes[1].stance = NAV_ANY;
     assert(ActorOrder(&squad,a,ACT_AUTO,-1,NULL,(SpId){0}));
     squad.soldiers[1].friendlyChain = nodes[1].id;
     assert(ActorTick(&squad) && a->cover == 1 && h.entities[1].pose.origin[0] == 42);

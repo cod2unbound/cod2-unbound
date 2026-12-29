@@ -96,11 +96,16 @@ static void Release(SpSquad *s, SpSoldier *a)
 
 int ActorOrder(SpSquad *s, SpSoldier *a, int order, int node, const float *point, SpId follow)
 {
+    /* A script may assign a crouched destination while the actor still
+       has a temporary standing order. Keep the goal without reserving or
+       entering the node until the current stance restriction is lifted. */
+    NavAgent requested = a->agent;
+    if (s->scripted) requested.stances = NAV_ANY;
     if (!Alive(s, a) || order < ACT_AUTO || order > ACT_COVER ||
         (order == ACT_FOLLOW && !SpResolve(Host(s), follow)) ||
         (order == ACT_POSITION && (!point || !isfinite(point[0]) || !isfinite(point[1]) ||
                                    !isfinite(point[2]))) ||
-        (order == ACT_NODE && !NavAdmits(s->nav, node, a->agent)))
+        (order == ACT_NODE && !NavAdmits(s->nav, node, requested)))
         return 0;
     /* setgoalnode is an order, while usecovernode requests an immediate
        reservation. Think retries a waiting order after the owner leaves. */
