@@ -1,5 +1,6 @@
 #if COD2_LINUX_D3D9
 #include <SDL2/SDL.h>
+#include <dlfcn.h>
 #include <limits.h>
 #include "macos_rawmouse.h"
 
@@ -33,6 +34,32 @@ void MacRawMouse_SetActive(int enabled)
     active = enabled && MacRawMouse_Available();
     if (!active)
         deltaX = deltaY = 0;
+}
+
+/* SDL2-compat caches the last successful global request. Ask the same
+ * SDL3 instance about the game window too. Never load a second runtime
+ * just for diagnostics, or pass it a window owned by another library. */
+void LinuxRawMouse_ReportCapture(SDL_Window *window)
+{
+    extern void Com_Printf(const char *, ...);
+    static int reported;
+    if (reported || !window)
+        return;
+    reported = 1;
+
+    const char *driver = SDL_GetCurrentVideoDriver();
+    const char *relative = "unknown";
+    void *sdl = dlopen("libSDL3.so.0", RTLD_NOLOAD | RTLD_LAZY);
+    if (sdl) {
+        SDL_Window *(*byId)(Uint32) = dlsym(sdl, "SDL_GetWindowFromID");
+        _Bool (*getRelative)(SDL_Window *) = dlsym(sdl, "SDL_GetWindowRelativeMouseMode");
+        if (byId && getRelative && byId(SDL_GetWindowID(window)) == window)
+            relative = getRelative(window) ? "on" : "off";
+        dlclose(sdl);
+    }
+    Com_Printf("Linux mouse: driver=%s requested=on relative=%s window=%s raw=%s systemScale=%s\n",
+        driver ? driver : "unknown", SDL_GetRelativeMouseMode() ? "on" : "off", relative,
+        active ? "on" : "off", SDL_GetHintBoolean("SDL_MOUSE_RELATIVE_SYSTEM_SCALE", SDL_FALSE) ? "on" : "off");
 }
 
 void LinuxRawMouse_Motion(int dx, int dy)

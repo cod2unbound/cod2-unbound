@@ -351,6 +351,7 @@ export LD_LIBRARY_PATH="$COD2_PREFIX/lib"
 export PKG_CONFIG_PATH="$COD2_PREFIX/lib/pkgconfig"
 export DXVK_CONFIG="dxvk.numCompilerThreads = 2"
 bash tests/linux/vulkan.sh
+python3 -B tests/linux/present_latency.py
 bash tests/linux/gamepad.sh
 for test in gamma input; do
     xvfb-run -a -s '-screen 0 1280x720x24 -noreset -nolisten tcp' \
@@ -364,6 +365,25 @@ for edition in plain codx; do
     python3 -IB tests/linux/audio.py --compile-db "$db" --driver pulseaudio
 done
 ```
+
+With `developer 1`, look for one `Linux mouse` line when gameplay first
+requests capture. It shows the video driver, SDL2 relative mode, the SDL3
+game window’s relative mode (`unknown` if unavailable), the game’s raw input
+path and SDL’s system scaling hint. The window flag confirms SDL’s state.
+It cannot confirm a compositor lock or identify the physical device.
+On Wayland, SDL normally uses [unaccelerated relative motion](https://wayland.app/protocols/relative-pointer-unstable-v1).
+A touchpad still goes through [touchpad processing](https://wayland.freedesktop.org/libinput/doc/latest/pointer-acceleration.html#pointer-acceleration-on-touchpads)
+before the game sees pointer movement. Gestures and typing can affect it.
+
+The client requests one back buffer. [DXVK Native 3.1.1](https://github.com/doitsujin/dxvk/blob/v3.1.1/src/d3d9/d3d9_swapchain.cpp#L1061-L1072)
+therefore sets a default latency limit of two frames, regardless of the
+number of swapchain images. The default adaptive `r_gpuSync` also checks
+the previous draw’s GPU event before issuing the next one. That event
+precedes gamma and presentation. [Mailbox mode](https://github.com/doitsujin/dxvk/blob/v3.1.1/src/dxvk/dxvk_presenter.cpp#L1216-L1244)
+skips the wait for display. The latency test runs the engine waits against
+a simulated clock, GPU and mailbox. It compares default, two and one frame
+from input sampling through submission, GPU completion and the next
+simulated refresh. It cannot measure a real display’s delay.
 
 The timing test measures the frame loop without rendering. Its wake times
 describe the current machine. The gamma test sends all 256 channel values
