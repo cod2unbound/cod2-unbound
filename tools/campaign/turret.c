@@ -197,7 +197,9 @@ int GunAim(Gun *g, const float *from, const float *to)
 int GunShot(Fleet *f, Gun *g, const float *from, const float *to)
 {
     SpHost *h = f->world->host;
-    SpSoldier *a = Soldier(f,g->owner);
+    Vehicle *v = FleetFind(f,g->id);
+    SpId shooter = v && v->owner.generation ? v->owner : g->owner;
+    SpSoldier *a = Soldier(f,shooter);
     if (a && !ActorSafe(f->squad,a,from,to)) return 1;
     if (f->line) {
         SpRayHit hit = f->line(f->world,from,to,g->id);
@@ -217,7 +219,7 @@ int GunShot(Fleet *f, Gun *g, const float *from, const float *to)
     SpSoldier *victim = Soldier(f,g->target);
     if (victim) return ActorDamage(f->squad,victim,damage);
     if (!target->damageable) return 1;
-    return SpHurtBy(f->world,g->target,damage,g->owner.generation ? g->owner : g->id);
+    return SpHurtBy(f->world,g->target,damage,shooter.generation ? shooter : g->id);
 }
 
 static int Think(Fleet *f, Gun *g)
@@ -235,6 +237,9 @@ static int Think(Fleet *f, Gun *g)
         if (f->line && f->line(f->world,origin,g->seat,g->id).fraction < 1) return 1;
         if (!Mount(f,g)) return 0;
     }
+    Vehicle *vehicle = FleetFind(f,g->id);
+    if (vehicle && f->input.active && vehicle->owner.generation && !vehicle->owner.slot &&
+        SpResolve(h,vehicle->owner)) return PlayerGun(f,g);
     if (g->mounted && !g->owner.slot && f->input.active) return PlayerGun(f,g);
     if (a && g->owner.slot && !g->target.generation && !g->aimPoint) g->target = a->target;
     SpEntity *enemy = SpResolve(h,g->target);

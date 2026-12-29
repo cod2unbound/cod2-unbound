@@ -65,7 +65,7 @@ void VehicleAttach(SpId id, SpId node)
 int VehicleSpeed(SpId id, float *speed)
 {
     Vehicle *v = FleetFind(&fleet,id);
-    if (!v || !v->running) return 0;
+    if (!v || (!v->running && !v->owner.generation)) return 0;
     *speed = v->speed*INCHES_PER_MPH;
     return 1;
 }
@@ -152,7 +152,7 @@ int VehicleTick(void)
     fleet.pending = 0;
     for (unsigned i = 0; i < fleet.count; ++i) {
         Vehicle *v = fleet.bySlot[fleet.slots[i]];
-        if (!DamageStep(&fleet,v) || !RouteStep(&fleet,v)) return 0;
+        if (!DamageStep(&fleet,v) || !Drive(&fleet,v) || !RouteStep(&fleet,v)) return 0;
     }
     RidersStep(&fleet);
     return GunsStep(&fleet);

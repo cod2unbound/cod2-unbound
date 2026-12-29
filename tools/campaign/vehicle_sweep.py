@@ -49,6 +49,25 @@ def main(build, game):
         expected = f'vehicles {vehicles} nodes {len(nodes)} unresolved {len(broken)}'.encode()
         if result.returncode or expected not in result.stdout.splitlines() or b'returned' not in result.stdout.splitlines():
             raise ValueError((stage, result.stdout[-512:], result.stderr[-512:]))
+        if stage in ('88ridge', 'libya'):
+            body = b'''
+                main() {
+                    v = getent("startinside","script_noteworthy");
+                    v useby(level.player);
+                    v waittill("turret_fire");
+                    v waittill("turret_fire");
+                    savegame("second_shot");
+                }
+            '''
+            payload = sweep.entity_input(data) + definitions + tags + sweep.script_input({f'maps/{stage}.gsc': body})
+            cmd = [build/'campaign_vehicle_drive_test', 'maps/'+stage]
+            runs = [subprocess.run(cmd, input=payload, capture_output=True, timeout=30) for _ in range(2)]
+            for run in runs:
+                if run.returncode or run.stdout.count(b'drive ') != 50:
+                    raise ValueError((stage, run.stdout[-512:], run.stderr[-512:]))
+            if runs[0].stdout != runs[1].stdout:
+                raise ValueError(f'{stage} diverged on replay')
+            totals.update(driver_replays=1)
         totals.update(maps=1, routes=bool(nodes), vehicles=vehicles, nodes=len(nodes), unresolved=len(broken))
         print(json.dumps(dict(stage=stage, nodes=len(nodes), vehicles=vehicles, unresolved=broken)))
     print(dict(totals), file=sys.stderr)

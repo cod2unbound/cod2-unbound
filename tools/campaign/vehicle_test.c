@@ -191,9 +191,54 @@ static void Mounts(void)
     SpEnd(&h);
 }
 
+static void Driver(void)
+{
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    Fleet f;
+    const char map[] =
+        "{\"classname\" \"script_vehicle\" \"model\" \"demo\" \"vehicletype\" \"heavy\"}"
+        "{\"classname\" \"script_vehicle\" \"model\" \"target\" \"origin\" \"400 0 0\"}";
+    const VehicleDef def = {.kind="tank",.name="heavy",.maximum=30,.acceleration=15,.turn=60,
+                            .weapon="main",.left=180,.right=180,.up=30,.down=15,.traverse=60};
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,NULL,&def,1));
+    assert(RideInit(&f) && GunsInit(&f,NULL,0));
+    Vehicle *v = FleetFind(&f,h.entities[1].pose.id);
+    assert(v && VehicleUse(&f,v,h.entities[0].pose.id,1));
+    f.input.active = 1;
+    f.input.attack = 1;
+    f.input.forward = 127;
+    f.input.right = 127;
+    Gun *g = GunAdd(&f,v->id);
+    assert(g);
+    ++h.state.tick;
+    assert(Drive(&f,v) && GunsStep(&f));
+    assert(v->speed > 0 && h.entities[1].pose.origin[0] > 0 && h.entities[1].pose.angles[1] == -3);
+    assert(h.state.viewAngles[1] == 0 && g->firing && w.bodies[2].health == 980);
+    f.input.pitch = -85;
+    f.input.yaw = 90;
+    ++h.state.tick;
+    assert(Drive(&f,v) && GunsStep(&f));
+    assert(!g->firing && h.state.viewAngles[1] == 3 && h.state.viewAngles[0] == -3);
+    f.input.forward = -127;
+    for (unsigned i = 0; i < 15; ++i) {
+        ++h.state.tick;
+        assert(Drive(&f,v) && GunsStep(&f));
+    }
+    assert(v->speed < 0 && h.state.viewAngles[0] == -30);
+    f.line = Trace;
+    obstruction = 1;
+    assert(Drive(&f,v) && v->blocked && !v->speed);
+    obstruction = 0;
+    SpEnd(&h);
+}
+
 int main(void)
 {
     SpPose a[32], b[32];
+    Driver();
     Mounts();
     Damage();
     Seats();
