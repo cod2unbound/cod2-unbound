@@ -114,7 +114,7 @@ test account before release. Keep network traffic on loopback. Use the
 built clients and servers with a read-only copy of the player's stock
 files for the match and audio checks.
 
-- `linux/` runs the game and server checks with `server.py`, `client.py`, `desktop_match.py` and `audio.py`.
+- `linux/` runs the game and server checks with `server.py`, `client.py`, `client_outcomes.py`, `desktop_match.py` and `audio.py`.
 - `linux/` checks the launcher and desktop integration with `launcher.py`, `desktop.py` and `portal.sh`.
 - `linux/` checks graphics and frame timing with `vertex_colors.py`, `frame_cap.py`, `gamma.sh` and `window.py`.
 - `linux/` checks input on a private display with `input.sh` and in a guest without host devices with `gamepad.sh`.
