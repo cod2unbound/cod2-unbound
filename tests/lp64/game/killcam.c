@@ -13,6 +13,24 @@
 extern void SpectatorClientEndFrame(gentity_t *ent);
 extern void CL_ParseSnapshot(msg_t *msg);
 extern int MSG_ReadByte(msg_t *msg);
+extern void CG_SetFrameInterpolation(void);
+extern void CG_PredictPlayerState(void);
+cg_t cgArray[1];
+static centity_t observed[4];
+centity_t *cg_entities = observed;
+static WeaponDef rifle;
+WeaponDef *BG_GetWeaponDef(int index) { assert(index == 7); return &rifle; }
+void BG_EvaluateTrajectory(const trajectory_t *tr, int time, vec_t *out)
+{
+    (void)time;
+    assert(tr->trType == TR_STATIONARY);
+    memcpy(out, tr->trBase, sizeof(vec3_t));
+}
+void BG_PlayerStateToEntityState(playerState_t *ps, entityState_t *es, int snap, int handler)
+{
+    assert(ps->clientNum == es->number && !snap && !handler);
+    memcpy(es->pos.trBase, ps->origin, sizeof(vec3_t));
+}
 
 enum { KILLER, VICTIM, THIRD, LATE, GRENADE = 100, KILL = 200, ENTITIES = 201, THROWN = 30, KILLED = 60, SEEN_AGAIN = 80 };
 
@@ -38,6 +56,10 @@ static byte *stationPointer = (byte *)&station;
 byte **cls_ptr = &stationPointer;
 static unsigned char visible[1] = {0xff};
 static int frame;
+
+enum { INTERVALS = 60, SAMPLES = SEEN_AGAIN + INTERVALS + 1 };
+static struct { int size; byte *data; } recording[SAMPLES];
+static int recordingPackets;
 
 /* The parts of the server around it. */
 byte *SV_GentityNum(int number) { return (byte *)&entities[number]; }
@@ -83,6 +105,7 @@ static void Join(int player)
     memset(client, 0, sizeof(*client));
     entities[player].client = client;
     svs.clients[player].state = 4;
+    svs.clients[player].bIsTestClient = player == KILLER;
     *(void **)&svs.clients[player].gentity = &entities[player];
     client->sess.connected = CON_CONNECTED;
     client->sess.sessionState = SESS_STATE_PLAYING;
@@ -169,6 +192,13 @@ static clSnapshot_t *Receive(void)
     MSG_Init(&msg, data, sizeof(data));
     SV_WriteSnapshotToClientLocal(client, &msg);
     assert(!msg.overflowed);
+    if (recordingPackets) {
+        assert(frame < SAMPLES);
+        recording[frame].size = msg.cursize;
+        recording[frame].data = malloc(msg.cursize);
+        memcpy(recording[frame].data, data, msg.cursize);
+        return NULL;
+    }
     msg.readcount = msg.bit = 0;
     assert(MSG_ReadByte(&msg) == SV_SVC_SNAPSHOT);
     CL_ParseSnapshot(&msg);
@@ -314,11 +344,77 @@ static void KillerLeft(void)
     assert(snap->ps.clientNum == VICTIM && !Knows(snap, KILLER) && Sees(snap, THIRD)->pos.trBase[0] == Place(THIRD, frame));
 }
 
+/* Keep the actual delta packets, then run the client separately with five
+ * display samples per server tick. A moving snapshot alone is insufficient:
+ * freezing between snapshots must fail the same check. */
+static void Motion(int replay)
+{
+    static snapshot_t pictures[2];
+    cg_t *view = &cgArray[0];
+    int moved = 0, sampled = 0;
+    float last = 0;
+
+    Setup();
+    recordingPackets = 1;
+    for (frame = 0; frame < SAMPLES; ++frame) {
+        if (frame == SEEN_AGAIN) {
+            Watch(replay ? KILLER : -1, replay ? 2000 : 0);
+            if (!replay) clients[VICTIM].spectatorClient = KILLER;
+        }
+        Frame();
+    }
+    recordingPackets = 0;
+    for (frame = 0; frame < SAMPLES; ++frame) {
+        msg_t msg;
+        connection.serverMessageSequence = frame + 1;
+        MSG_Init(&msg, recording[frame].data, recording[frame].size);
+        msg.cursize = recording[frame].size;
+        assert(MSG_ReadByte(&msg) == SV_SVC_SNAPSHOT);
+        CL_ParseSnapshot(&msg);
+        assert(!msg.overflowed && msg.readcount == msg.cursize);
+        assert(active.snap.valid && active.snap.serverTime == Time(frame));
+        free(recording[frame].data);
+        if (frame < SEEN_AGAIN) continue;
+
+        if (replay) Past(&active.snap, frame - 40);
+        else {
+            assert(active.snap.ps.clientNum == KILLER && (active.snap.ps.pm_flags & 0x00400000));
+            assert(!active.snap.ps.deltaTime && active.snap.ps.origin[0] == Place(KILLER, frame));
+        }
+        snapshot_t *current = &pictures[frame & 1];
+        current->ps = active.snap.ps;
+        current->serverTime = active.snap.serverTime;
+        if (frame == SEEN_AGAIN) {
+            last = current->ps.origin[0];
+            continue;
+        }
+        view->snap = &pictures[(frame - 1) & 1];
+        view->nextSnap = current;
+        for (int step = 10; step <= 50; step += 10) {
+            view->time = view->snap->serverTime + step;
+            CG_SetFrameInterpolation();
+            CG_PredictPlayerState();
+            float x = observed[KILLER].lerpOrigin[0];
+            assert(x == view->predictedPlayerState.origin[0]);
+            assert(isfinite(x) && x >= last && x <= current->ps.origin[0]);
+            moved += x > last;
+            ++sampled;
+            last = x;
+        }
+    }
+    fprintf(stderr, "%s: movement in %d of %d client frames\n", replay ? "killcam" : "follow", moved, sampled);
+    assert(sampled == 5 * INTERVALS && moved * 100 >= 97 * sampled);
+}
+
+static void FollowMotion(void) { Motion(0); }
+static void KillcamMotion(void) { Motion(1); }
+
 int main(int argc, char **argv)
 {
     static const struct { const char *name; void (*run)(void); } cases[] = {
         {"two-seconds-back", TwoSecondsBack}, {"longer-than-the-game", LongerThanTheGame},
-        {"joined-later", JoinedLater}, {"killer-left", KillerLeft}};
+        {"joined-later", JoinedLater}, {"killer-left", KillerLeft},
+        {"follow-motion", FollowMotion}, {"killcam-motion", KillcamMotion}};
     assert(argc == 2);
     for (unsigned int i = 0; i < sizeof(cases) / sizeof(*cases); ++i)
         if (!strcmp(argv[1], cases[i].name)) {
