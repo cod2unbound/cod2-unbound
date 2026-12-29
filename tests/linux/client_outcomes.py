@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise the smoke check with private fake clients and no desktop."""
+import io
 import os
 import select
 from pathlib import Path
@@ -21,18 +22,21 @@ class Outcomes(unittest.TestCase):
     def test_outcomes(self):
         for result, status in [(None, 0), (RuntimeError('test fault'), 1),
                                (client.UnsupportedGraphics('exit 255'), 77)]:
-            with self.subTest(status=status), patch.object(client, 'require_archives'), \
+            with self.subTest(status=status), patch('sys.stdout', new_callable=io.StringIO) as output, \
+                    patch.object(client, 'require_archives'), \
                     patch.object(client, 'exercise', side_effect=result), \
                     patch.object(sys, 'argv', ['client.py', sys.executable, sys.executable,
                                               '--data', str(self.root / 'data'),
                                               '--output', str(self.root / str(status))]):
                 if not status:
                     client.main()
+                    self.assertIn('PASS: menu, local map and loopback join', output.getvalue())
                 else:
                     with self.assertRaises(SystemExit) as failure:
                         client.main()
                     if status == 77:
                         self.assertEqual(failure.exception.code, 77)
+                        self.assertIn('SKIP: graphics chip or driver not supported', output.getvalue())
                     else:
                         self.assertTrue(str(failure.exception).startswith('FAIL:'))
 
