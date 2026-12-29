@@ -7,6 +7,8 @@ import unittest
 import zlib
 
 import progress
+import save_sweep
+import sweep
 
 BUILD = Path(sys.argv.pop(1)).resolve()
 IDENTITY = bytes(range(32))
@@ -91,6 +93,33 @@ class ProgressTests(unittest.TestCase):
         self.file.write_bytes(b + struct.pack('<I', zlib.crc32(b)))
         with self.assertRaisesRegex(ValueError, 'damaged'):
             self.call('continue')
+
+    def test_failure_retains_the_checkpoint(self):
+        self.call('new', skill=2)
+        script = sweep.script_input({'maps/intro0.gsc': b"""
+            main() {
+                if (getcvarint("mis_01") != 1 || getcvarint("mis_02") != 0) bad_unlock();
+                if (getcvarint("g_gameskill") != 2) bad_skill();
+                wait .05;
+                savegame("auto");
+                wait .10;
+                missionfailed();
+            }
+        """})
+        def run(route):
+            payload = progress.settings(self.stages, self.call('restart')) + script
+            return save_sweep.lines(save_sweep.worker(BUILD, self.home, 'intro0', payload,
+                                                      'profile', route, identity=IDENTITY))
+        before = run('....')
+        self.assertIn('saved 1 1', before)
+        self.assertIn('outcome failure -', before)
+        stored = self.file.read_bytes()
+        restored = run('..')
+        self.assertIn('restored 1', restored)
+        self.assertEqual(save_sweep.frames(before)[1:], save_sweep.frames(restored))
+        self.assertIn('outcome failure -', restored)
+        self.assertEqual(self.file.read_bytes(), stored)
+        self.assertIn('stage intro1 0 0', self.call())
 
     def test_archive_validation(self):
         for text in [b'', b'createMission(0,"intro");', b'addLevel("unused");']:

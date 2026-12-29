@@ -1,6 +1,5 @@
 """Headless real-VM checkpoint tests. No game installation required."""
 import hashlib
-import os
 from pathlib import Path
 import struct
 import sys
@@ -86,6 +85,20 @@ class ReplayTests(unittest.TestCase):
         replay.lines(self.call('continue', '...', at=4))
         self.assertIn('restored 4', replay.lines(self.call('load', '')))
         self.assertIn('restored 2', replay.lines(self.call('previous', '')))
+
+    def test_pause_and_opening_save(self):
+        self.payload = sweep.script_input({'maps/demo.gsc': b"""
+            main() { savegame("start"); wait .15; changelevel("next", false); }
+        """})
+        before = replay.lines(self.call('save', '|..|.'))
+        self.assertIn('saved 0 1', before)
+        self.assertIn('transition 3 next', before)
+        old = self.file.read_bytes()
+        after = replay.lines(self.call('continue', '...'))
+        self.assertIn('restored 0', after)
+        self.assertEqual(replay.frames(before), replay.frames(after))
+        self.assertEqual(old, self.file.read_bytes())
+        self.assertFalse((self.file.parent/'previous.sp').exists())
 
     def test_reject_incompatible(self):
         replay.lines(self.call('save'))

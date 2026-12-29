@@ -180,7 +180,8 @@ def play(build, home, stock_data, action, selected, skill, route, checkpoint):
         raise ValueError('Choose a mission from the list.')
     if action in ('new', 'select'):
         update(action, selected or '-', skill)
-    status = update('status' if action in ('status', 'credits') else 'restart' if action == 'restart' else 'continue')
+    request = {'status': 'status', 'credits': 'status', 'restart': 'restart'}
+    status = update(request.get(action, 'continue'))
     _, name, _, _, _ = status[0].split()
     if action == 'status':
         print(status[0])
@@ -198,8 +199,12 @@ def play(build, home, stock_data, action, selected, skill, route, checkpoint):
     mode = 'run' if action == 'credits' else 'profile'
     if mode == 'profile':
         payload = settings(stages, status)+payload
-    output = save_sweep.lines(save_sweep.worker(build, home, name, payload, mode, route,
-                                                checkpoint, skill, data, identity))
+    result = save_sweep.worker(build, home, name, payload, mode, route,
+                               checkpoint, skill, data, identity)
+    if result.returncode:
+        reason = result.stderr.decode('ascii', 'replace').strip()
+        raise ValueError(reason if reason and len(reason) <= 120 else 'Could not load this mission.')
+    output = save_sweep.lines(result)
     for line in output:
         if line.startswith(('restored ', 'saved ', 'frame ', 'stopped ', 'outcome ')):
             print(line)
@@ -228,7 +233,7 @@ def main():
     parser.add_argument('--route', default='')
     parser.add_argument('--checkpoint', type=int, default=0, help='Absolute tick, or zero for script requests')
     args = parser.parse_args()
-    if not re.fullmatch('[.wasdjlcpxek]{0,72000}', args.route) or not 0 <= args.checkpoint <= 72000:
+    if not re.fullmatch('[.wasdjlcpxek|]{0,72000}', args.route) or not 0 <= args.checkpoint <= 72000:
         parser.error('Invalid route or checkpoint time.')
     if args.home.is_symlink() or args.home.resolve().is_relative_to(args.game.resolve()):
         parser.error('Choose a separate private folder.')

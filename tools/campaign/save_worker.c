@@ -102,6 +102,14 @@ static SpResult Run(Session *s, const char *home, SpSave *save, const char *rout
         printf("saved 0 %u\n", waits);
     }
     for (; *route; ++route) {
+        if (*route == '|') {
+            host->state.paused = 1;
+            int ok = SpAdvance(host, SP_TICK_MS, Step, Events, s);
+            host->state.paused = 0;
+            if (!ok)
+                return SP_DIVERGED;
+            continue;
+        }
         if (!Advance(s, *route))
             return SP_DIVERGED;
         SpBytes(&save->inputs, route, 1);
@@ -151,8 +159,9 @@ int SpCheckpointWorker(int collision)
         return 2;
     if (!strcmp(route, "-"))
         route[0] = 0;
-    if (strspn(route, keys) != strlen(route))
-        return 2;
+    for (const char *key = route; *key; ++key)
+        if (*key != '|' && !strchr(keys, *key))
+            return 2;
     int profile = !strcmp(mode, "profile");
     int load = profile || !strcmp(mode, "load") || !strcmp(mode, "previous") || !strcmp(mode, "continue");
     int publish = profile || !strcmp(mode, "save") || !strcmp(mode, "continue");
