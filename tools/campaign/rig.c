@@ -11,6 +11,7 @@ extern void XAnimCreate(XAnim *, unsigned, const char *);
 extern XAnimTree *XAnimCreateTree(XAnim *, Alloc_t);
 extern void *Hunk_AllocXAnimPrecache(int), *Hunk_AllocXAnimClient(int);
 extern int XAnimSetGoalWeight(XAnimTree *, unsigned, float, float, float, unsigned, unsigned, int);
+extern void XAnimSetTime(XAnimTree *,unsigned,float);
 extern void XAnimClearTreeGoalWeights(XAnimTree *, unsigned, float);
 extern struct XModel *CL_RegisterModel(const char *);
 extern void Com_ClientDObjCreate(DObjModel_s *, int, XAnimTree *, int);
@@ -38,6 +39,17 @@ void SpRigPlay(SpRig *rig, int clip, float rate, float blend)
     XAnimSetGoalWeight(rig->tree, clip, 1, blend, rate, 0, 1, 1);
 }
 
+/* Hunk allocations live for the entire mission. Reuse an actor's cleared
+   tree when it alternates between the same aim, fire and movement clips.
+   Concurrent actors still need independent weights and model bindings. */
+typedef struct RigClips {
+    const char *body, *face;
+    XAnim *anims;
+    XAnimTree *tree;
+    struct RigClips *next;
+} RigClips;
+static RigClips *actorClips[1024];
+
 int SpRigCreate(SpRig *rig, int handle, const char **models, const char **tags, int count,
                 const char **clips, int n)
 {
@@ -50,7 +62,16 @@ int SpRigCreate(SpRig *rig, int handle, const char **models, const char **tags, 
         if (!parts[i].model)
             return 0;
     }
-    if (n) {
+    RigClips **list = (unsigned)handle < 1024 && (n == 1 || n == 2) ? &actorClips[handle] : NULL;
+    const char *face = n == 2 ? clips[1] : NULL;
+    for (RigClips *set = list ? *list : NULL; set; set = set->next) {
+        if (strcmp(set->body,clips[0]) || (set->face != face &&
+            (!face || !set->face || strcmp(set->face,face)))) continue;
+        rig->anims = set->anims;
+        rig->tree = set->tree;
+        break;
+    }
+    if (n && !rig->tree) {
         rig->anims = XAnimCreateAnims("campaign", n+1, Hunk_AllocXAnimClient);
         XAnimBlend(rig->anims, 0, "root", 1, n, 0);
         for (int i = 0; i < n; ++i) {
@@ -60,8 +81,13 @@ int SpRigCreate(SpRig *rig, int handle, const char **models, const char **tags, 
             XAnimCreate(rig->anims, i+1, name);
         }
         rig->tree = XAnimCreateTree(rig->anims, Hunk_AllocXAnimClient);
-        SpRigPlay(rig, 1, 1, 0);
+        if (list) {
+            RigClips *set = Hunk_AllocXAnimClient(sizeof(*set));
+            *set = (RigClips){clips[0],face,rig->anims,rig->tree,*list};
+            *list = set;
+        }
     }
+    if (n) SpRigPlay(rig, 1, 1, 0);
     Com_ClientDObjCreate(parts, count, rig->tree, handle);
     rig->object = Com_GetClientDObj(handle, 0);
     return rig->object != NULL;
@@ -90,13 +116,23 @@ static void Transform(SpRig *rig, GfxEntity *out, const float *angles, int rootM
     *out = entity;
 }
 
-int SpRigDraw(SpRig *rig, const float *origin, const float *angles, int firstPerson, int rootMotion)
+static float ClipTime(const SpTrack *track, unsigned tick)
+{
+    if (!track->duration) return 1; /* Hold the final death pose. */
+    float time = (float)(tick-track->began)/track->duration;
+    return track->loop ? time-floorf(time) : fminf(1,time);
+}
+
+static int DrawRigAtTick(SpRig *rig, const float *origin, const float *angles, int firstPerson, int rootMotion,
+                const SpCastMember *actor, unsigned tick)
 {
     if (!rig->object)
         return 0;
     int bits[4] = {-1,-1,-1,-1};
     if (rig->tree)
         DObjUpdateClientInfo(rig->object, SP_TICK_MS * .001f);
+    if (rig->tree && actor && actor->motion.animation)
+        XAnimSetTime(rig->tree,1,ClipTime(&actor->motion,tick));
     if (!CL_DObjCreateSkelForBones(rig->object, bits, 0)) {
         DObjCalcAnim(rig->object, bits);
         DObjCalcSkel(rig->object, bits);
@@ -112,6 +148,11 @@ int SpRigDraw(SpRig *rig, const float *origin, const float *angles, int firstPer
     if (skin)
         R_SkinGfxEntityDelayed(skin);
     return skin != NULL;
+}
+
+int SpRigDraw(SpRig *rig, const float *origin, const float *angles, int firstPerson, int rootMotion)
+{
+    return DrawRigAtTick(rig,origin,angles,firstPerson,rootMotion,NULL,0);
 }
 
 #include "live.h"
@@ -168,7 +209,6 @@ static int TracePose(const SpPose *pose, const SpCastMember *a, int rifle,
     extern void DObjCreate(DObjModel_s *,unsigned,XAnimTree *,char *,unsigned);
     extern void DObjFree(DObj *), DObjCreateSkel(const DObj *,char *,int);
     extern void DObjTraceline(DObj *,float *,float *,unsigned char *,DObjTrace *);
-    extern void XAnimSetTime(XAnimTree *,unsigned,float);
     extern void *imp_bulletPriorityMap, *imp_riflePriorityMap;
     SpPose p = *pose;
     SpEntity *e = level->world->host->entities+p.id.slot;
@@ -205,9 +245,7 @@ static int TracePose(const SpPose *pose, const SpCastMember *a, int rifle,
         rig.anims = entry->anims;
         rig.tree = entry->tree;
         SpRigPlay(&rig,1,1,0);
-        unsigned elapsed = level->world->host->state.tick-a->motion.began;
-        float time = a->motion.duration ? (float)elapsed/a->motion.duration : 0;
-        XAnimSetTime(rig.tree,1,a->motion.loop ? time-floorf(time) : fminf(1,time));
+        XAnimSetTime(rig.tree,1,a->motion.animation ? ClipTime(&a->motion,level->world->host->state.tick) : 0);
     }
     DObjModel_s parts[3] = {0};
     int count = 0;
@@ -248,7 +286,32 @@ void SpRigCollision(SpMission *mission)
     mission->tracePose = TracePose;
 }
 
-static int Character(SpMission *mission, const SpPose *pose, const SpCastMember *a, int draw)
+/* Delayed skinning allocates from a fixed per-frame buffer before the
+   renderer rejects off-screen surfaces. Cull a conservative sphere here,
+   including the whole root translation of a scripted animation. */
+static int InView(const refdef_t *camera, const DObj *object, const SpPose *p, const SpCastMember *a)
+{
+    extern void DObjGetBounds(const DObj *,float *,float *);
+    vec3_t low, high, local = {0};
+    DObjGetBounds(object,low,high);
+    float radius2 = 0;
+    for (int j = 0; j < 3; ++j) {
+        float extent = fmaxf(fabsf(low[j]),fabsf(high[j]));
+        if (a->scripted) extent += fabsf(a->finish[j]);
+        radius2 += extent*extent;
+        for (int k = 0; k < 3; ++k)
+            local[k] += camera->viewaxis[k][j]*(p->origin[j]-camera->vieworg[j]);
+    }
+    if (!radius2) return 1;
+    float radius = sqrtf(radius2);
+    for (int j = 1; j <= 2; ++j) {
+        float angle = (j == 1 ? camera->fov_x : camera->fov_y)*(M_PI/360);
+        if (fabsf(local[j])*cosf(angle) - local[0]*sinf(angle) > radius) return 0;
+    }
+    return 1;
+}
+
+static int Character(SpMission *mission, const SpPose *pose, const SpCastMember *a, const refdef_t *camera)
 {
     ActorView *v = FindActor(mission,pose->id);
     if (!v) return 0;
@@ -302,17 +365,19 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
     }
     memcpy(v->previous,pose->origin,sizeof(v->previous));
     v->direction = direction;
-    if (draw) {
+    if (camera) {
         SpPose p = *pose;
         if (!a->motion.animation && walking) p.angles[1] = direction;
         Settle(mission,&p,a,posture,e);
-        SpRigDraw(&v->rig,p.origin,p.angles,0,a->motion.animation && a->scripted);
+        if (!InView(camera,v->rig.object,&p,a)) return 1;
+        DrawRigAtTick(&v->rig,p.origin,p.angles,0,a->motion.animation && a->scripted,a,mission->world->host->state.tick);
     }
     return 1;
 }
 
-int SpSceneModel(SpMission *mission, const SpPose *pose, int draw)
+int SpSceneModel(SpMission *mission, const SpPose *pose, const refdef_t *camera)
 {
+    int draw = camera != NULL;
     unsigned slot = pose->id.slot;
     SpCastMember *a = mission->actors[slot];
     if (a && a->id.generation == pose->id.generation && a->body && *a->body) {
@@ -320,13 +385,13 @@ int SpSceneModel(SpMission *mission, const SpPose *pose, int draw)
            Let the chassis own the parked and rolling poses between clips. */
         SpVehicleView v;
         if (!SpVehicleViewFor(mission->world,pose->id,&v))
-            return Character(mission,pose,a,draw);
+            return Character(mission,pose,a,camera);
         if (a->motion.animation) {
             SpPose body = *pose;
             body.origin[2] += v.suspension[0];
             body.angles[0] += v.suspension[1];
             body.angles[2] += v.suspension[2];
-            return Character(mission,&body,a,draw);
+            return Character(mission,&body,a,camera);
         }
     }
     const char *name = SpRead(mission->world->records+slot,"model");

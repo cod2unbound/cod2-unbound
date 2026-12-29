@@ -1085,7 +1085,12 @@ static void React(SpCommand *event)
     if (!react || !slot || !a || a->id.generation != event->source.generation ||
         !ActorKind(slot) || !event->weapon || event->weapon > mission.live.inventory.count) return;
     SpEntity *e = host.entities+slot;
+    /* Several projectiles may hit before the VM drains its queue. Only
+       the last hit produced the death event and may drop the weapon. */
     int fatal = levelWorld.bodies[slot].dead;
+    if (fatal)
+        for (SpCommand *later = event+1; later < host.queue+host.pending; ++later)
+            if (later->source.generation == event->source.generation && later->amount > 0) return;
     float yaw = atan2f(event->direction[1],event->direction[0])*(180/M_PI)-e->pose.angles[1];
     if (fatal) e->visible = 1;
     Scr_AddBool(fatal);

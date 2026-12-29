@@ -110,11 +110,13 @@ static void DrawScene(const SpFrame *frame, void *ctx)
     re.BeginFrame();
     re.ClearScene();
     CL_ResetSkeletonCache(0);
+    /* Reserve the view weapon first and use its final zoom for culling. */
+    SpArmsDraw(&camera);
     for (unsigned i = 0; i < frame->count; i++) {
         const SpPose *pose = frame->poses + i;
         unsigned brush = view->mission->world->bodies[pose->id.slot].brush;
         if (!brush) {
-            if (!SpSceneModel(view->mission,pose,1)) view->failed = 1;
+            if (!SpSceneModel(view->mission,pose,&camera)) view->failed = 1;
             continue;
         }
         if (brush >= view->numBrushes || !view->brushes[brush]) continue;
@@ -125,7 +127,6 @@ static void DrawScene(const SpFrame *frame, void *ctx)
         R_AddRefEntityToScene(&entity, model, NULL);
     }
     SpVehicleEffects(view->mission->world,frame);
-    SpArmsDraw(&camera);
     extern void CG_AddMarks(void);
     CG_AddMarks();
     re.RenderScene(&camera);
@@ -138,7 +139,10 @@ static void DrawScene(const SpFrame *frame, void *ctx)
                   view->record ? (s->tick >= 80 && s->tick <= 1232 && !(s->tick % 4)) :
                   (s->tick == 163 || s->tick == 820 || view->capture);
     if (view->check && capture) {
-        if (R_HasPendingScreenshot()) view->failed = 1;
+        if (R_HasPendingScreenshot()) {
+            fprintf(stderr,"Previous capture still pending at tick %u\n",s->tick);
+            view->failed = 1;
+        }
         else R_ScreenshotCommand(R_SCREENSHOT_JPG);
     }
     re.EndFrame();
@@ -528,7 +532,7 @@ int SpScene(int check)
     if (!briefing && !SpArmsInit(mission))
         return 1;
     for (unsigned i = 1; i < host->count; ++i)
-        if (!briefing && host->entities[i].visible && !SpSceneModel(mission,&host->entities[i].pose,0))
+        if (!briefing && host->entities[i].visible && !SpSceneModel(mission,&host->entities[i].pose,NULL))
             return 1;
     re.FinishLoadingModels();
     Com_LoadSoundAliases(path, "all_sp", SASYS_CGAME);
@@ -600,13 +604,13 @@ int SpScene(int check)
         }
         /* Stop before publishing another checkpoint. Replay in a new
            process, using only the last confirmed, living input prefix. */
-        if (!journal.disabled && (world->bodies[0].dead || SpMissionOutcome() < 0)) {
+        if (!briefing && !view.fixture && (world->bodies[0].dead || SpMissionOutcome() < 0)) {
             fprintf(stderr,"Campaign restart at tick %u (%s)\n",host->state.tick,
                     world->bodies[0].dead ? "player died" : "mission failed");
             result = 20;
             break;
         }
-        if (!journal.disabled && (SpMissionOutcome() > 0 || mission->display.transition)) {
+        if (!briefing && !view.fixture && (SpMissionOutcome() > 0 || mission->display.transition)) {
             const char *next = SpMissionOutcome() > 0 ? SpMissionDestination() : mission->display.nextMap;
             fprintf(stderr,"Campaign transition at tick %u to %s\n",host->state.tick,next);
             if (!check && *next && strcmp(next,"-")) {
