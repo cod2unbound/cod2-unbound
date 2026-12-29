@@ -4,6 +4,7 @@
 
 extern const char *Scr_GetString(unsigned);
 extern int Scr_GetInt(unsigned);
+extern void Scr_AddFloat(float);
 extern void Scr_AddInt(int), Scr_AddBool(int), Scr_AddString(const char *);
 
 static SpInventory *inventory;
@@ -83,6 +84,21 @@ static void Ammo(scr_entref_t ref, int i, int clip, int set)
         *value = n < 0 ? 0 : n > max ? max : n;
     }
 }
+static void FractionMax(scr_entref_t ref)
+{
+    SpWeapon *w = PlayerInventory(ref)->items + Index();
+    /* The throwable count lives in the clip. Guns have a separate stock. */
+    int count = w->kind == SP_PRIMARY ? w->reserve : w->clip;
+    int max = w->kind == SP_PRIMARY ? w->maximum : w->capacity;
+    Scr_AddFloat(w->owned && max > 0 ? (float)count / max : 1);
+}
+static void GiveMax(scr_entref_t ref)
+{
+    SpWeapon *w = PlayerInventory(ref)->items + Index();
+    if (!w->owned) return;
+    if (w->kind == SP_PRIMARY) w->reserve = w->maximum;
+    else w->clip = w->capacity;
+}
 static void SetClip(scr_entref_t r) { Ammo(r, Index(), 1, 1); }
 static void GetClip(scr_entref_t r) { Ammo(r, Index(), 1, 0); }
 static void SetSlotClip(scr_entref_t r) { Ammo(r, Slot(), 1, 1); }
@@ -100,6 +116,7 @@ static void Reload(scr_entref_t r) { Scr_AddBool(PlayerInventory(r)->reloading);
 BuiltinMethod MissionWeaponMethod(const char *name)
 {
     static const struct { const char *name; void (*fn)(scr_entref_t); } table[] = {
+        {"getfractionmaxammo", FractionMax}, {"givemaxammo", GiveMax},
         {"giveweapon", Give}, {"takeweapon", Take}, {"takeallweapons", TakeAll},
         {"switchtoweapon", Switch}, {"switchtooffhand", Offhand}, {"hasweapon", Has},
         {"getcurrentweapon", Current}, {"getcurrentoffhand", GetOffhand},

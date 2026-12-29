@@ -942,7 +942,10 @@ static void Binding(void)
     static const char *names[][2] = {
         {"+moveup","SPACE"}, {"+gostand","SPACE"}, {"+prone","Z"}, {"+movedown","C"},
         {"+attack","MOUSE1"}, {"+speed_throw","MOUSE2"}, {"+reload","R"},
-        {"+activate","E"}, {"+frag","G"}, {"+smoke","Q"}, {NULL}
+        {"+activate","E"}, {"+use","E"}, {"+frag","G"}, {"+smoke","Q"},
+        {"weapnext","MWHEELDOWN"}, {"weapprev","MWHEELUP"}, {"+speed","MOUSE2"},
+        {"+forward","W"}, {"+back","S"}, {"+moveleft","A"}, {"+moveright","D"},
+        {"gocrouch","C"}, {"goprone","Z"}, {NULL}
     };
     const char *action = Scr_GetString(0);
     int i = 0;
@@ -951,6 +954,10 @@ static void Binding(void)
     if (names[i][0]) {
         Scr_AddString(names[i][1]);
         Scr_AddArray();
+        unsigned key = SL_GetString_("key1",0,0xf);
+        Scr_AddString(names[i][1]);
+        Scr_AddArrayStringIndexed(key);
+        SL_RemoveRefToString(key);
     }
     unsigned count = SL_GetString_("count", 0, 0xf);
     Scr_AddInt(names[i][0] != NULL);

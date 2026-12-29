@@ -61,8 +61,18 @@ static void DrawElement(const SpHud *e)
     if (!strcasecmp(e->vertical,"middle") || !strcasecmp(e->vertical,"center")) y += 240;
     if (!strcasecmp(e->vertical,"bottom")) y += 480;
     int center = !strcasecmp(e->alignX, "center");
-    if (*e->text) {
-        Text(Local(e->text), x, y, e->scale*.48f, rgba, center);
+    if (*e->text || *e->label) {
+        const char *label = Local(e->label), *value = Local(e->text);
+        char line[1024];
+        const char *replace = strstr(label,"&&1");
+        if (replace)
+            snprintf(line,sizeof(line),"%.*s%s%s",(int)(replace-label),label,value,replace+3);
+        else
+            snprintf(line,sizeof(line),"%s%s%s",label,*label && *value ? " " : "",value);
+        float scale = e->scale*.48f;
+        if (!strcasecmp(e->alignY,"middle") || !strcasecmp(e->alignY,"center")) y += 7*scale;
+        if (!strcasecmp(e->alignX,"right")) x -= re.TextWidth(line,4096,font)*scale*sy/sx;
+        Text(line, x, y, scale, rgba, center);
         return;
     }
     if (!*e->shader || w <= 0 || h <= 0)

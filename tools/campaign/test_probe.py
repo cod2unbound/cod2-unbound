@@ -253,6 +253,11 @@ class ScriptTests(unittest.TestCase):
                 if (p getweaponclipammo("rifle") != 5) capacity();
                 p setweaponclipammo("throwable", -1);
                 if (p getweaponclipammo("throwable") != 0) negative();
+                if (p getfractionmaxammo("throwable") != 0) empty();
+                p givemaxammo("throwable");
+                if (p getfractionmaxammo("throwable") != 1) refill();
+                p givemaxammo("rifle");
+                if (p getweaponslotammo("primary") != 30) maxammo();
                 p takeweapon("rifle");
                 if (p switchtoweapon("rifle")) stale();
                 p takeallweapons();
@@ -275,6 +280,8 @@ class ScriptTests(unittest.TestCase):
                 if (e.alpha != .5 || e.x != 320) bad_midpoint();
                 wait .1;
                 if (e.alpha != 1) bad_finish();
+                e.label = &"FIXTURE_LABEL";
+                if (e.label != "FIXTURE_LABEL") bad_label();
                 e settext(&"FIXTURE_TEXT");
                 e destroy();
                 objective_add(1,"active",&"FIXTURE_GOAL",(10,20,30));
