@@ -42,6 +42,7 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ### Fixed
 
+- On Linux, uniforms keep their colors when the model cache fills up.
 - On Linux, Verify Game Files shows progress, names missing or damaged
   archives and explains how to repair them. Stopping keeps the last result.
 - The Linux launcher asks before discarding edits to an advanced bind when
