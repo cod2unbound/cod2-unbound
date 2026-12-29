@@ -54,6 +54,13 @@ establish player survival or progress.
 * The weapon and hand use their composed bind transforms. The script
   worker has no animated skeleton. Authored note tracks still advance at
   the clip rate. The muzzle may differ from its rendered position.
+* The combat host starts the installed anti-tank firing routine when a
+  soldier reaches a scripted firing position. The script owns sight,
+  delays, the shot and the following orders. The native aim blend uses
+  the stance eye heights, with estimated full elevation at 45 degrees
+  and an estimated turn time of one second for a half turn. The pose
+  changes at once. The script limits the resulting wait. The aim parent
+  and stance groups share one weight. Recoil uses the same elevation.
 * Camera shake and tracer motion use this client's existing conventions.
   Rumble uses the stronger channel for view feedback. There is no physical
   controller output. Shell shock uses profile times for a blur envelope,

@@ -64,8 +64,9 @@ int main(void)
     assert(SpAdvanceMovers(&w) && h.entities[3].pose.origin[0] == 2 && h.entities[3].pose.origin[2] == 60);
     h.state.tick += 2;
     assert(SpAdvanceMovers(&w) && h.entities[3].pose.origin[2] == 52);
-    assert(SpHurt(&w, lift, 6) && SpHurt(&w, lift, 4) && !SpHurt(&w, lift, 4));
+    assert(SpHurt(&w, lift, 6) && SpHurtBy(&w, lift, 4, h.entities[0].pose.id) && !SpHurt(&w, lift, 4));
     assert(Count(&h, "damage") == 2 && Count(&h, "death") == 1);
+    assert(h.queue[h.pending-1].attacker.generation == h.entities[0].pose.id.generation);
     assert(!w.bodies[lift.slot].solid);
     assert(!SpParse(&h, records, "{\"unclosed", 10));
     SpEnd(&h);

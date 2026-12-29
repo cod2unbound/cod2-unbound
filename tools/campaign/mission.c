@@ -59,6 +59,12 @@ const SpField spCastFields[] = {
     SP_FIELD(SpCastMember, grenade, "weapon-id"),
     SP_FIELD(SpCastMember, release, "vec3"), SP_FIELD(SpCastMember, velocity, "vec3"),
     SP_FIELD(SpCastMember, straight, "string"), SP_FIELD(SpCastMember, down, "string"),
+    SP_FIELD(SpCastMember, aimClips[0], "string"),
+    SP_FIELD(SpCastMember, aimClips[1], "string"),
+    SP_FIELD(SpCastMember, aimClips[2], "string"),
+    SP_FIELD(SpCastMember, aimClips[3], "string"),
+    SP_FIELD(SpCastMember, aimClips[4], "string"),
+    SP_FIELD(SpCastMember, aimClips[5], "string"),
     SP_FIELD(SpCastMember, motion.animation, "string"),
     SP_FIELD(SpCastMember, motion.notify, "string"),
     SP_FIELD(SpCastMember, motion.began, "u32"),
@@ -615,6 +621,24 @@ static void Spawn(void)
         Write(slot, "spawnflags", Copy(Scr_GetString(2)));
     Scr_AddEntityNum(slot, 0);
 }
+/* Damage and death listeners compare the attacker with the player.
+   Use the map for environmental causes and stale generation IDs. */
+static void PushAttacker(SpHost *h, SpId attacker)
+{
+    if (SpResolve(h,attacker)) {
+        Scr_AddEntityNum(attacker.slot,0);
+        return;
+    }
+    for (unsigned i = 1; i < h->count; ++i) {
+        const char *cls = Read(i,"classname");
+        if (cls && !strcmp(cls,"worldspawn") && h->entities[i].pose.id.generation) {
+            Scr_AddEntityNum(i,0);
+            return;
+        }
+    }
+    Scr_AddUndefined();
+}
+
 static void Delete(scr_entref_t ref)
 {
     SpEntity *e = Entity(ref.classnum, ref.entnum);
@@ -622,7 +646,8 @@ static void Delete(scr_entref_t ref)
     extern unsigned SL_GetString_(const char *, unsigned, int);
     if (!ref.entnum) Failure("delete-player",0);
     unsigned death = SL_GetString_("death",0,0xf);
-    Scr_NotifyNum(ref.entnum,ref.classnum,death,0);
+    PushAttacker(&host,(SpId){0});
+    Scr_NotifyNum(ref.entnum,ref.classnum,death,1);
     SL_RemoveRefToString(death);
     if (!SpRemove(&host, e->pose.id))
         Failure("delete", ref.entnum);
@@ -1020,6 +1045,7 @@ void MissionShotAlias(const char *name, const char *alias)
 
 /* During a scripted demonstration the scene supplies the firing clip
    and assigns the impact separately with dodamage. */
+static void AimLayers(scr_entref_t ref, int first);
 static void ScriptShot(scr_entref_t ref)
 {
     if (Scr_GetNumParam() && Scr_GetNumParam() != 2) Stop("method shoot-target");
@@ -1028,6 +1054,7 @@ static void ScriptShot(scr_entref_t ref)
         for (int i = 1; i <= mission.live.inventory.count; ++i)
             if (gunModels[i] && shotAlias[i] && !strcasecmp(gunModels[i],a->weapon)) {
                 if (Scr_GetNumParam()) CallsAimedShot(&mission.live,a,i,lineTrace);
+                if (a->aimClips[3] && a->directions[0]) AimLayers(ref,3);
                 MissionSound(ref,shotAlias[i],NULL);
                 return;
             }
@@ -1162,7 +1189,7 @@ static const char *Role(unsigned i)
     return path;
 }
 
-static scr_func_t *roles, initActor, engage, react;
+static scr_func_t *roles, initActor, engage, react, arrive;
 extern scr_thread_t Scr_ExecEntThreadNum(int, int, scr_func_t, unsigned);
 
 void MissionLoadFight(void)
@@ -1172,7 +1199,8 @@ void MissionLoadFight(void)
     if (!Scr_LoadScript("campaign/fight")) Failure("fight-script",0);
     engage = Scr_GetFunctionHandle("campaign/fight","engage");
     react = Scr_GetFunctionHandle("campaign/fight","react");
-    if (!engage || !react) Failure("fight-entry",0);
+    arrive = Scr_GetFunctionHandle("campaign/fight","arrive");
+    if (!engage || !react || !arrive) Failure("fight-entry",0);
 }
 
 int MissionArmed(SpId id)
@@ -1472,9 +1500,61 @@ static void AnimScripted(scr_entref_t ref)
     a->scripted = 1;
     memcpy(a->finish,clip->finish,sizeof(a->finish));
 }
+static void SetAimAnims(scr_entref_t ref)
+{
+    SpCastMember *a = Actor(ref);
+    if (Scr_GetNumParam() != 6) Stop("method setaimanims");
+    for (unsigned i = 0; i < 6; ++i) a->aimClips[i] = MissionClip(i)->name;
+}
+
+/* The model blends the same three directions for a held pose and for
+   recoil. The upper leaf owns the note clock in both cases. */
+static void AimLayers(scr_entref_t ref, int first)
+{
+    SpCastMember *a = Actor(ref);
+    PlayClip(ref,MissionNamedClip(a->aimClips[first+2]),NULL,1);
+    a->straight = a->aimClips[first+1];
+    a->down = a->aimClips[first];
+}
+
+static float EyeHeight(unsigned slot)
+{
+    const char *pose = Read(slot,"anim_pose");
+    return pose && !strcmp(pose,"prone") ? 11 : pose && !strcmp(pose,"crouch") ? 40 : 60;
+}
+
+static void AimAtPos(scr_entref_t ref)
+{
+    SpCastMember *a = Actor(ref);
+    if (!a->aimClips[0]) Stop("method aimatpos-without-clips");
+    SpPose *pose = &host.entities[ref.entnum].pose;
+    float point[3];
+    Scr_GetVector(0,point);
+    float x = point[0]-pose->origin[0], y = point[1]-pose->origin[1];
+    float yaw = x || y ? atan2f(y,x)*(180/M_PI) : pose->angles[1];
+    float turn = fabsf(remainderf(yaw-pose->angles[1],360));
+    pose->angles[1] = yaw;
+    float height = point[2]-pose->origin[2]-EyeHeight(ref.entnum);
+    float tilt = fminf(1,fmaxf(-1,atan2f(height,hypotf(x,y))*(4/M_PI)));
+    a->directions[1] = fmaxf(0,tilt);
+    a->directions[2] = 1-fabsf(tilt);
+    a->directions[3] = fmaxf(0,-tilt);
+    AimLayers(ref,0);
+    Scr_AddFloat(turn/180);
+}
+
+static int AimGroup(const char *name)
+{
+    return !strcmp(name,"shoot") || !strcmp(name,"stand_aim") || !strcmp(name,"crouch_aim");
+}
+
 static void SetAnim(scr_entref_t ref)
 {
     const SpClip *node = MissionNode(0);
+    if (AimGroup(node->name)) {
+        CallsDirection(Actor(ref),"combat_directions",Scr_GetFloat(1));
+        return;
+    }
     if (!strcmp(node->name,"minor_pain")) return;
     if (!strncmp(node->name,"minorpain_",10)) {
         SpCastMember *a = Actor(ref);
@@ -1502,7 +1582,7 @@ static void ClearAnim(scr_entref_t ref)
 {
     SpCastMember *a = Actor(ref);
     const char *name = MissionNode(0)->name;
-    if (CallsDirection(a,name,0)) return;
+    if (CallsDirection(a,AimGroup(name) ? "combat_directions" : name,0)) return;
     if (!strcmp(name,"scripted_look_straight") || !strcmp(name,"scripted_talking")) a->lookWeight = 0;
     if (a->face.animation && !strcmp(name,a->face.animation)) a->face = (SpTrack){0};
     if (a->motion.animation && !strcmp(name,a->motion.animation)) {
@@ -1636,8 +1716,7 @@ static void Eye(scr_entref_t ref)
     SpEntity *e = Entity(ref.classnum,ref.entnum);
     vec3_t eye;
     memcpy(eye,e->pose.origin,sizeof(eye));
-    const char *pose = Read(ref.entnum,"anim_pose");
-    eye[2] += pose && !strcmp(pose,"prone") ? 11 : pose && !strcmp(pose,"crouch") ? 40 : 60;
+    eye[2] += EyeHeight(ref.entnum);
     Scr_AddVector(!ref.entnum && host.state.tick ? host.state.eye : eye);
 }
 static void AnimMode(scr_entref_t ref) { Flag(ref,"animmode",Copy(Scr_GetString(0))); }
@@ -1916,6 +1995,8 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "setflaggedanim")) return (BuiltinMethod)Flagged;
     if (!strcmp(name, "setflaggedanimknobrestart")) return (BuiltinMethod)Flagged;
     if (!strcmp(name, "setflaggedanimknob")) return (BuiltinMethod)Flagged;
+    if (!strcmp(name, "setaimanims")) return (BuiltinMethod)SetAimAnims;
+    if (!strcmp(name, "aimatpos")) return (BuiltinMethod)AimAtPos;
     if (!strcmp(name, "setanimknob")) return (BuiltinMethod)SetAnim;
     if (!strcmp(name, "setdefaultdroppitch")) return (BuiltinMethod)DropPitch;
     if (!strcmp(name, "getspeed")) return (BuiltinMethod)Speed;
@@ -2146,6 +2227,9 @@ int MissionTick(SpHost *h)
         if (trigger) {
             Scr_AddEntityNum(SpResolve(h,event->attacker) ? event->attacker.slot : 0, 0);
             count = 1;
+        } else if (!strcmp(event->name,"death")) {
+            PushAttacker(h,event->attacker);
+            count = 1;
         } else if (event->amount > 0) {
             React(event);
             /* Script health changes have no shooter. Keep the same five
@@ -2155,24 +2239,13 @@ int MissionTick(SpHost *h)
                           event->melee ? "MOD_MELEE" : "MOD_RIFLE_BULLET");
             Scr_AddVector(event->point);
             Scr_AddVector(event->direction);
-            if (SpResolve(h,event->attacker))
-                Scr_AddEntityNum(event->attacker.slot,0);
-            else {
-                /* A map-inflicted hit has a world attacker. Scripts
-                   compare this argument directly to the player. */
-                unsigned i = 1;
-                for (; i < h->count; ++i) {
-                    const char *cls = Read(i,"classname");
-                    if (cls && !strcmp(cls,"worldspawn") && h->entities[i].pose.id.generation)
-                        break;
-                }
-                if (i < h->count) Scr_AddEntityNum(i,0);
-                else Scr_AddUndefined();
-            }
+            PushAttacker(h,event->attacker);
             Scr_AddInt(event->amount);
             count = 5;
         }
         Scr_NotifyNum(event->source.slot, 0, name, count);
+        if (arrive && !strcmp(event->name,"goal") && ActorKind(event->source.slot))
+            Scr_FreeThread(Scr_ExecEntThreadNum(event->source.slot,0,arrive,0));
         SL_RemoveRefToString(name);
     }
     Scr_RunCurrentThreads();

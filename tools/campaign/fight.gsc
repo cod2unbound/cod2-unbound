@@ -137,3 +137,13 @@ react(weapon, part, amount, yaw, direction, fatal)
     else
         self animscripts\pain::PlayHitAnimation();
 }
+
+// A scripted firing position can have a point target and no visible
+// enemy. Let the installed animation script own aim, sight and timing.
+arrive()
+{
+    if (!isdefined(self.panzer_node) || (!isdefined(self.panzer_pos) && !isdefined(self.panzer_ent)))
+        return;
+    self endon("death");
+    self animscripts\exposedcombat::panzerGuyShootsTarget();
+}

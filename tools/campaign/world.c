@@ -285,7 +285,8 @@ int SpHurtBy(SpWorld *w, SpId id, int damage, SpId attacker)
     if (b->health > 0 && (b->health -= damage) <= 0) {
         b->dead = 1;
         b->solid = w->host->entities[id.slot].visible = 0;
-        return SpEmit(w->host, id, "death");
+        if (!SpEmit(w->host, id, "death")) return 0;
+        w->host->queue[w->host->pending-1].attacker = attacker;
     }
     return 1;
 }

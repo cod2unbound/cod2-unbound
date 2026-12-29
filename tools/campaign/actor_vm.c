@@ -324,10 +324,9 @@ void ActorVMImpact(SpId id, SpId shooter, int amount, const float *from, const f
     SpSoldier *a = ActorFor(&vm.squad,id);
     if (!a && !b->damageable && b->trigger != SP_DAMAGE) return;
     unsigned first = Host()->pending;
-    if (a ? !ActorDamage(&vm.squad,a,amount) : !SpHurtBy(vm.graph.world,id,amount,shooter))
+    if (a ? !ActorDamageBy(&vm.squad,a,amount,shooter) : !SpHurtBy(vm.graph.world,id,amount,shooter))
         Failure("shot-damage",id.slot);
     SpCommand *event = Host()->queue+first;
-    event->attacker = shooter;
     memcpy(event->point,point,sizeof(event->point));
     float length = sqrtf(NavDistance2(point,from));
     if (length)
@@ -697,6 +696,9 @@ static void Goal(scr_entref_t ref, int order)
         fprintf(stderr,"Order %u %u %d %d %.1f %.1f %.1f\n",Host()->state.tick,ref.entnum,order,n,a->position[0],a->position[1],a->position[2]);
     if (order == ACT_COVER) Scr_AddBool(ok);
     else if (!ok) {
+        /* Death leaves a script-visible body until cleanup. A delayed
+           movement order cannot claim a node or generate a goal event. */
+        if (vm.graph.world->bodies[ref.entnum].dead) return;
         if (n >= 0) {
             NavNode *p = vm.graph.nodes+n;
             fprintf(stderr,"Rejected goal %d for %u disabled=%d team=%d/%d stance=%d/%d owner=%u.%u avoid=%d live=%d dead=%d\n",

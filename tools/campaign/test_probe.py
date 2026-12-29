@@ -216,6 +216,27 @@ class ScriptTests(unittest.TestCase):
         row = sweep.run_script(BUILD/'campaign_script','demo',data+sweep.script_input({'maps/demo.gsc':body}))
         self.assertEqual(row['result'],'returned')
 
+    def test_soldier_aim_uses_pose_and_turn_time(self):
+        body = b'''
+        #using_animtree("fixture");
+        main() {
+            e = spawn("script_model",(0,0,0));
+            e setmodel("xmodel/test");
+            e setanimknob(%shoot, 1, .1, 1);
+            e setanimknob(%stand_aim, 1, .1, 1);
+            e setaimanims(%low,%flat,%high,%low_fire,%flat_fire,%high_fire);
+            time = e aimatpos((0,100,60));
+            if (time < .49 || time > .51 || e.angles[1] != 90) wrong_turn();
+            wait time;
+            if (e aimatpos((0,100,100)) != 0) turned_twice();
+            complete();
+        }
+        '''
+        clips = b"".join(b"clip "+name+b" 4 20 0\n" for name in
+                         (b"low",b"flat",b"high",b"low_fire",b"flat_fire",b"high_fire"))
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', clips+sweep.script_input({'maps/demo.gsc': body}))
+        self.assertEqual(row['result'], 'stopped function complete', row)
+
     def test_aim_layers_keep_the_flagged_clock(self):
         body = b"""
         #using_animtree("fixture");

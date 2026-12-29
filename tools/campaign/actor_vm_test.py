@@ -10,7 +10,7 @@ BUILD = Path(sys.argv.pop(1))
 
 
 class TestActors(unittest.TestCase):
-    def run_script(self, body, stop):
+    def run_script(self, body, stop, **scripts):
         records = [
             ('info_player_start', '0 300 0', {}),
             ('node_pathnode', '0 0 0', {}),
@@ -24,11 +24,29 @@ class TestActors(unittest.TestCase):
             data.append(0)
         payload = f'entities {len(data)}\n'.encode() + data
         payload += b'weapon rifle 1 4 4 4\nballistics rifle 80 20 100 200 1\n'
-        payload += sweep.script_input({'maps/demo.gsc': body})
+        payload += sweep.script_input({'maps/demo.gsc': body, **scripts})
         result = subprocess.run([BUILD/'campaign_actor_vm_test'], input=payload,
                                 capture_output=True, timeout=10)
         self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
         self.assertIn(b'stopped ' + stop, result.stdout.splitlines(), (result.stdout, result.stderr))
+
+    def test_combat_arrival_runs_on_the_soldier_after_reaching_cover(self):
+        self.run_script(b'''
+        main() {
+            sp = getspawnerteamarray("axis");
+            a = sp[0] dospawn();
+            a.goalradius = 4;
+            a setgoalnode(getnode("safe","targetname"));
+            a waittill("goal");
+            wait .05;
+            if (a.arrived != (60,0,0)) wrong_arrival();
+            complete();
+        }
+        ''', b'function complete', **{'campaign/fight.gsc': b'''
+        engage() {}
+        react() {}
+        arrive() { self.arrived = self.origin; }
+        '''})
 
     def test_spawn_cover_and_goal_notify(self):
         self.run_script(b'''
@@ -84,6 +102,20 @@ class TestActors(unittest.TestCase):
         }
         ''', b'function complete')
 
+    def test_death_reports_the_attacker(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a.pacifist = true;
+            for (i = 0; i < 5; i++)
+                magicbullet("rifle", (0,300,45), (0,-30,45));
+            a waittill("death", killer);
+            if (!isdefined(killer) || killer != level.player) wrong_attacker();
+            complete();
+        }
+        """, b'function complete')
+
     def test_death_notify(self):
         self.run_script(b'''
         main() {
@@ -93,6 +125,13 @@ class TestActors(unittest.TestCase):
             a waittill("death");
             ai = getaiarray();
             if (isalive(a) || ai.size) ghost();
+            // The corpse is still defined while a delayed order wakes.
+            atDeath = a.origin;
+            n = getnode("safe","targetname");
+            a setgoalnode(n);
+            if (a usecovernode(n)) reclaimed_cover();
+            wait .05;
+            if (isalive(a) || a.origin != atDeath) moved_after_death();
             complete();
         }
         kill_later() { wait .05; self.health = 0; }

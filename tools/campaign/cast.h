@@ -20,6 +20,7 @@ typedef struct {
     int grenade;
     float release[3], velocity[3];
     const char *straight, *down;
+    const char *aimClips[6];
 } SpCastMember;
 extern const SpField spCastFields[];
 #endif

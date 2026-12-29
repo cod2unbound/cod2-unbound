@@ -11,6 +11,7 @@ void MissionPaths(scr_entref_t, int);
 typedef struct { char name[128]; int frames, rate, loop; float start[4], finish[4]; } SpClip;
 const SpClip *MissionNode(unsigned arg);
 const SpClip *MissionClip(unsigned arg);
+const SpClip *MissionNamedClip(const char *);
 void MissionLoadRoles(void);
 void MissionLoadFight(void);
 int MissionArmed(SpId);

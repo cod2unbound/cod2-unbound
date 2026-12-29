@@ -158,6 +158,11 @@ static unsigned ClipId(const char *name)
     return clips;
 }
 
+const SpClip *MissionNamedClip(const char *name)
+{
+    return library + ClipId(name);
+}
+
 const SpClip *MissionNode(unsigned arg)
 {
     scr_anim_t anim = Scr_GetAnim(arg,NULL);
