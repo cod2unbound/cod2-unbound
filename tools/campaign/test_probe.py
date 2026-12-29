@@ -272,7 +272,8 @@ class ScriptTests(unittest.TestCase):
         blob = (b'classname\0trigger_use\0targetname\0button\0radius\00080\0height\00064\0\0'
                 b'classname\0script_brushmodel\0targetname\0lift\0model\0*2\0\0'
                 b'classname\0trigger_once\0targetname\0sensor\0model\0*1\0origin\00020 0 0\0\0'
-                b'classname\0worldspawn\0\0')
+                b'classname\0worldspawn\0\0'
+                b'classname\0actor_axis_test\0weapon\0dummy\0targetname\0guard\0\0')
         setup = f'entities {len(blob)}\n'.encode() + blob
         setup += b'weapon dummy 2 4 4 4\ngun dummy xmodel/prop_test\nprojectile dummy xmodel/flying_test\n'
         payload = sweep.script_input({'maps/demo.gsc': b"""
@@ -327,6 +328,12 @@ class ScriptTests(unittest.TestCase):
                 level.player allowprone(true);
                 musicstop(.75);
                 if (!isdefined(level.damaged)) missed_world_damage();
+                a = getent("guard","targetname");
+                if (!a.dropweapon) missing_flag();
+                a.dropweapon = false;
+                if (a.dropweapon) wrong_flag();
+                pickup = a dropweapon(a.weapon, "right", 95);
+                if (pickup.classname != "weapon_dummy" || pickup.model != "xmodel/prop_test") wrong_drop();
                 reached();
             }
             check_world_damage() {

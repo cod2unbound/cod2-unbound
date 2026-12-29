@@ -9,6 +9,11 @@ static SpMission *mission;
 static int HasAlias(const char *name) { return !strcmp(name,"test_voice"); }
 static SpRayHit Cast(SpWorld *world, const float *from, const float *to, SpId ignore)
 {
+    if (ignore.slot == 5) {
+        assert(ignore.generation && from[2] > 0);
+        if (to[2] > 0) return (SpRayHit){.fraction=1};
+        return (SpRayHit){.fraction=from[2]/(from[2]-to[2]),.normal={0,0,1}};
+    }
     assert(from[2] == 80 && to[2] == 0 && ignore.slot == 0);
     assert((from[0] == 10) == !ignore.generation);
     return (SpRayHit){world->host->entities[2].pose.id,.25f,{0,0,1}};
@@ -68,6 +73,15 @@ int main(void)
     assert(mission->world->blockedButtons == 0x200);
     assert(!*mission->display.music && mission->display.musicSerial == 2 && mission->display.musicFadeMs == 750);
     assert(mission->world->bodies[2].solid == 0);
+    SpBody *gun = NULL;
+    for (unsigned i = 1; i < h->count; ++i) {
+        const char *name = SpRead(mission->world->records+i,"classname");
+        if (h->entities[i].visible && name && !strcmp(name,"weapon_dummy"))
+            gun = mission->world->bodies+i;
+    }
+    assert(gun);
+    assert(gun->move.gravity == 800 && gun->move.duration > 1);
+    assert(gun->move.to[2] > .99f && gun->move.to[2] < 1.01f && gun->move.to[0] > 0 && gun->move.to[1] < 0);
     assert(mission->display.inverted && !*mission->display.menu && mission->display.blur == 2.5f);
     SpMissionFinish();
 }
