@@ -219,6 +219,7 @@ struct MediaEntry: Identifiable {
     @Published var dataLook: GameFilesLook?
     @Published var attemptedDataPath = ""
     @Published var setupError = ""
+    @Published var discs: DiscSelection?
     @Published var setupCheck: SetupCheck?
     @Published var replacingKey = false
     @Published var setupReturnPage: LauncherPage?

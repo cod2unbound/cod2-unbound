@@ -98,6 +98,7 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
     var setupCanContinue: Bool {
         switch setupStep {
         case .welcome, .ready, .crash, .usage: return true
+        case .data where discs != nil: return false
         case .data where steam.phase == .offer: return !steamRoomShort
         case .data where steam.phase == .done: return !dataPath.isEmpty
         case .data where steamActive: return false
@@ -346,6 +347,10 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
     func backSetup() {
         guard setupStep != .welcome, !shaderBusy else { return }
         setupError = ""
+        if setupStep == .data, let discs {
+            if !discs.busy { self.discs = nil }
+            return
+        }
         if setupStep == .data, steamActive { backFromSteam(); return }
         if setupStep == .yours { useSetupDefaults() }
         let steps = setupSteps
@@ -530,7 +535,8 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
         if next == .shaders && approximate { prepareShaders() }
     }
     func cancelSetup() {
-        guard let destination = setupReturnPage else { return }
+        guard discs?.busy != true, let destination = setupReturnPage else { return }
+        discs = nil
         if steamActive { leaveSteam() }
         dataPath = confirmedDataPath; keyInput = ""; replacingKey = false
         useSetupDefaults(); setupSuggestedProfile = nil; setupChosenGameFolder = nil

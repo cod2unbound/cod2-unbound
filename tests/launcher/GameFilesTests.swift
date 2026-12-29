@@ -12,6 +12,7 @@ import Foundation
         if arguments.count == 3, arguments[1] == "--data" { return try measure(arguments[2]) }
         let scratch = URL(fileURLWithPath: arguments[1])
         try setup(scratch)
+        try discs(scratch)
         try archives(scratch.appendingPathComponent("a"))
         try control(scratch.appendingPathComponent("b"))
         try remembered(scratch.appendingPathComponent("c"), scratch.appendingPathComponent("home"))

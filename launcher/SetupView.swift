@@ -46,6 +46,7 @@ struct SetupView: View {
             SetupBar(model: model, focus: $focus)
                 .padding(.bottom, 22).padding(.horizontal, 24)
         }
+        .disabled(model.discs?.busy == true)
         .background { SetupBackdrop().ignoresSafeArea() }
         .task(id: model.step * 8 + (model.replacingKey ? 1 : 0) + (model.shaderBusy ? 2 : 0) + (model.steamActive ? 4 : 0)) {
             // The new step must be mounted before its focus target can accept focus.
@@ -82,13 +83,17 @@ struct SetupView: View {
             switch model.setupStep {
             case .welcome: welcome
             case .data:
-                if model.steamActive {
+                if let selection = model.discs {
+                    head("Install from discs", "Choose your DVD or add the folders from your CDs. Setup copies only game archives.")
+                    discPanel(selection)
+                } else if model.steamActive {
                     head(model.steamHeading.title, model.steamHeading.detail)
                     steamPanel
                 } else {
                     head(model.dataPath.isEmpty || !model.dataError.isEmpty ? "Find your game data" : "Game data found",
-                         "Choose the Call of Duty 2 folder from your own copy. CoD2 Unbound uses the files where they are; nothing is copied.")
+                         "Choose an installed copy to use it where it is, or copy the game from your discs.")
                     dataPanel
+                    Button("Install from Discs…") { model.pickDisc() }.glassAction().actionControlSize()
                 }
             case .key: head("Enter your CD key", "The 20-character key that came with your game. It unlocks multiplayer on official and CoD2x servers.")
                 keyPanel
@@ -193,6 +198,30 @@ struct SetupView: View {
             }
             .padding(.top, 14)
             note("Nothing leaves this Mac during setup.", symbol: "lock").padding(.top, 6)
+        }
+    }
+
+    private func discPanel(_ selection: DiscSelection) -> some View {
+        let missing = selection.plan?.missing ?? GameArchives.names
+        let detail = missing.isEmpty ? GameFilesWords.about(selection.plan?.bytes ?? 0) :
+            missing == ["iw_15.iwd"] ? "Add the version 1.3 folder with iw_15.iwd." : "Add another disc or a folder from your copy."
+        return panel {
+            group {
+                row("opticaldisc", "\(16 - missing.count) of 16 game archives found", detail, control: true) {
+                    Button("Add Disc…") { model.pickDisc() }.glassAction().controlSize(.large)
+                }
+                divider()
+                row("folder", "Save to", selection.destination.map { PathDisplay.short($0.path) } ?? "Choose a folder for the new copy.", control: true) {
+                    Button("Choose Folder…") { model.pickDisc(destination: true) }.glassAction().controlSize(.large)
+                }
+            }
+            HStack {
+                if selection.busy { ProgressView().controlSize(.small); Text("Checking game files…") }
+                Spacer()
+                Button("Cancel") { model.discs = nil; model.setupError = "" }.glassAction().actionControlSize()
+                Button("Install", action: model.installDiscs).glassAction().actionControlSize()
+                    .disabled(!missing.isEmpty || selection.destination == nil)
+            }.padding(6)
         }
     }
 

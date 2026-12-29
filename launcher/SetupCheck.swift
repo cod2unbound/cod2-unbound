@@ -35,8 +35,11 @@ struct SetupCheck: Equatable {
         guard directory.boolValue, files.isWritableFile(atPath: folder.path), files.isExecutableFile(atPath: folder.path) else {
             return download ? "Choose a folder where you can save the game." : "Allow changes in the launcher’s data folder."
         }
-        let volume = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-        if let room = volume?.volumeAvailableCapacityForImportantUsage, room < bytes {
+        let volume = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey])
+        guard let room = volume?.volumeAvailableCapacityForImportantUsage ?? volume?.volumeAvailableCapacity.map(Int64.init) else {
+            return "Check the free space on the selected drive."
+        }
+        if room < bytes {
             return download ? "Choose a drive with enough room for the game." : "Make room on the drive that holds the launcher’s data."
         }
         return nil
