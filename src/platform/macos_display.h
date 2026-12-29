@@ -19,6 +19,11 @@ int MacDisplay_SetMultisample(void *context, int samples);
 void MacDisplay_SetPresentationInterval(void *context, uint32_t interval);
 #endif
 void MacDisplay_ReleaseDisplay(void);
+#if COD2_LINUX_D3D9
+struct SDL_Window;
+int MacDisplay_Initialize(void);
+struct SDL_Window *MacDisplay_CreateD3D9Window(void);
+#endif
 #if COD2_WINDOWS_NATIVE
 int MacDisplay_IsFullscreen(void);
 #endif

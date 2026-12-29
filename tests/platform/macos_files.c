@@ -315,6 +315,13 @@ static void check_case_paths(void)
 
 int main(int argc, char **argv)
 {
+    if (argc == 3 && !strcmp(argv[1], "--preferences")) {
+        extern void MacPreferences_PutInteger(const char *, int);
+        if (setenv("HOME", argv[2], 1) != 0)
+            return 1;
+        MacPreferences_PutInteger("display", 2);
+        return 0;
+    }
     char temporary[] = "files-XXXXXX";
     CHECK(mkdtemp(temporary));
     char directory[256], filename[256];

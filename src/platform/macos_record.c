@@ -11,9 +11,10 @@
  * and the frame thread only says what it wants and reads the captured sound.
  * The worker also closes the queue when the system's default input changes
  * or the queue stops by itself; the usual retry then opens the new device. */
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && COD2_X64
+#define RECORD_SDL (COD2_WINDOWS_NATIVE || COD2_LINUX_CLIENT)
+#if (defined(__APPLE__) || RECORD_SDL) && COD2_X64
 #include "macos_record.h"
-#if COD2_WINDOWS_NATIVE
+#if RECORD_SDL
 #include <SDL2/SDL.h>
 #else
 #include <AudioToolbox/AudioToolbox.h>
@@ -70,7 +71,7 @@ static int record_quit;
 /* Owned by the worker thread, which is the only one to call Core Audio
  * functions that can wait. */
 static double record_next_attempt;
-#if COD2_WINDOWS_NATIVE
+#if RECORD_SDL
 static SDL_AudioDeviceID record_queue;
 static int record_audio_initialized;
 #else
@@ -111,7 +112,7 @@ static int RecordStore(const int16_t *pcm, size_t samples)
     return running;
 }
 
-#if COD2_WINDOWS_NATIVE
+#if RECORD_SDL
 static void SDLCALL RecordInput(void *unused, Uint8 *bytes, int size)
 {
     (void)unused;
@@ -169,7 +170,7 @@ static void RecordCloseDevice(void)
     pthread_mutex_lock(&record_mutex);
     record_running = 0;
     pthread_mutex_unlock(&record_mutex);
-#if COD2_WINDOWS_NATIVE
+#if RECORD_SDL
     SDL_CloseAudioDevice(record_queue);
     record_queue = 0;
 #else
@@ -184,7 +185,7 @@ static void RecordCloseDevice(void)
 
 static int RecordOpenDevice(void)
 {
-#if COD2_WINDOWS_NATIVE
+#if RECORD_SDL
     /* The 1.3 DirectSound capture format. SDL converts from the default
      * Windows input endpoint before the shared Speex path takes the samples. */
     SDL_AudioSpec format = {
@@ -263,7 +264,7 @@ static void RecordWaitUntil(double when)
 static void *RecordWorker(void *unused)
 {
     (void)unused;
-#if !COD2_WINDOWS_NATIVE
+#if !RECORD_SDL
     /* The first call into the audio hardware layer can itself be slow. */
     record_listening = AudioObjectAddPropertyListener(kAudioObjectSystemObject, &record_default_input,
                                                       RecordDefaultInputChanged, NULL) == noErr;
@@ -292,7 +293,7 @@ static void *RecordWorker(void *unused)
             record_next_attempt = now + RECORD_RETRY_SECONDS;
             record_request = 0;
             pthread_mutex_unlock(&record_mutex);
-#if COD2_WINDOWS_NATIVE
+#if RECORD_SDL
             RecordOpenDevice();
 #else
             if (MacMicrophone_Allowed())
@@ -301,7 +302,7 @@ static void *RecordWorker(void *unused)
             pthread_mutex_lock(&record_mutex);
             continue;
         }
-#if COD2_WINDOWS_NATIVE
+#if RECORD_SDL
         if (record_queue) {
             /* WASAPI follows default endpoint changes. Reopen if SDL reports
              * permanent loss, such as removing the only input device. */
@@ -318,7 +319,7 @@ static void *RecordWorker(void *unused)
         pthread_cond_wait(&record_wake, &record_mutex);
     }
     pthread_mutex_unlock(&record_mutex);
-#if !COD2_WINDOWS_NATIVE
+#if !RECORD_SDL
     if (record_listening)
         AudioObjectRemovePropertyListener(kAudioObjectSystemObject, &record_default_input, RecordDefaultInputChanged, NULL);
     record_listening = 0;
@@ -369,13 +370,13 @@ int DSOUNDRecord_Init(int initialize, const void *handle)
     (void)initialize;
     (void)handle;
     g_currently_recording = 0;
-#if COD2_WINDOWS_NATIVE
+#if RECORD_SDL
     if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0)
         return 0;
     record_audio_initialized = 1;
 #endif
     RecordStartWorker();
-#if COD2_WINDOWS_NATIVE
+#if RECORD_SDL
     if (!record_thread_started) {
         SDL_QuitSubSystem(SDL_INIT_AUDIO);
         record_audio_initialized = 0;
@@ -412,7 +413,7 @@ int DSOUNDRecord_Stop(void *sample)
 void DSOUNDRecord_Shutdown(void)
 {
     RecordStopWorker();
-#if COD2_WINDOWS_NATIVE
+#if RECORD_SDL
     if (record_audio_initialized) {
         SDL_QuitSubSystem(SDL_INIT_AUDIO);
         record_audio_initialized = 0;

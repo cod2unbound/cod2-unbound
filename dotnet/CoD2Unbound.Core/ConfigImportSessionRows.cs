@@ -69,6 +69,8 @@ public sealed partial class ConfigImportSession
         else
         {
             title = candidate.Reasons.IsEmpty ? "Config command" : candidate.Reasons[0].Summary();
+            if (DestinationPlatform == ConfigImportPlatform.Linux && candidate.Reasons is [ConfigImportRisk.FileWrite, ..])
+                title = "Writes files on this computer";
             group = "Commands";
         }
 
@@ -83,6 +85,7 @@ public sealed partial class ConfigImportSession
     private string? PlatformNote(ConfigImportCandidate candidate)
     {
         bool windowsDestination = DestinationPlatform == ConfigImportPlatform.Windows;
+        bool linuxDestination = DestinationPlatform == ConfigImportPlatform.Linux;
         foreach (var command in AllCommands(candidate))
         {
             var tokens = command.Tokens;
@@ -91,22 +94,24 @@ public sealed partial class ConfigImportSession
             string first = tokens[0].Text.ToLowerInvariant();
             string name = WritesSetting(command, first) && tokens.Length > 1 ? tokens[1].Text.ToLowerInvariant() : first;
             if (DisplayDvars.Contains(name))
-                return windowsDestination
-                    ? "Resolution and display modes are chosen for this PC. Imported ones are omitted."
+                return linuxDestination ? "Choose resolution and display modes on this Linux computer. Imported ones are omitted."
+                    : windowsDestination ? "Resolution and display modes are chosen for this PC. Imported ones are omitted."
                     : "Resolution and display modes are chosen for this Mac: the resolution in this loadout, the mode in Settings › Display. Imported ones are omitted.";
             if (GameSettings.MachineDvarNames.Contains(name) || name == "r_rendererpreference")
-                return windowsDestination
-                    ? "This value belongs to this PC's launcher settings. Choose it there instead of importing a machine-specific value."
+                return linuxDestination ? "Choose this value in the Linux launcher settings."
+                    : windowsDestination ? "This value belongs to this PC's launcher settings. Choose it there instead of importing a machine-specific value."
                     : "This value belongs to this Mac's launcher settings. Choose it there instead of importing a machine-specific value.";
-            if ((SourcePlatform == ConfigImportPlatform.Windows || windowsDestination) && WindowsDeviceDvars.Contains(name))
-                return windowsDestination
-                    ? "This input or driver choice is specific to a PC. Keep the local device settings."
+            if ((SourcePlatform == ConfigImportPlatform.Windows || windowsDestination || linuxDestination) && WindowsDeviceDvars.Contains(name))
+                return linuxDestination ? "Keep the local Linux input and driver settings."
+                    : windowsDestination ? "This input or driver choice is specific to a PC. Keep the local device settings."
                     : "This Windows input or driver choice has no verified Mac translation. Keep the native device settings.";
             if (command.Kind is ConfigCommandKind.Bind or ConfigCommandKind.Unbind && tokens.Length > 1)
             {
                 if (ConfigDocument.KeyNumber(tokens[1].Text) is not > 0)
                     return "This key has no supported native mapping. Choose a key in Binds.";
-                if ((SourcePlatform == ConfigImportPlatform.Windows || windowsDestination) && ConfigDocument.KeyNumber(tokens[1].Text) == 150)
+                // Linux maps both SDL GUI keys to K_COMMAND (150).
+                if (!linuxDestination && (SourcePlatform == ConfigImportPlatform.Windows || windowsDestination) &&
+                    ConfigDocument.KeyNumber(tokens[1].Text) == 150)
                     return "Command is a Mac key, rather than a verified Windows mapping. Choose the intended key in Binds.";
             }
         }

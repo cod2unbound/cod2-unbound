@@ -4,6 +4,54 @@ All notable changes to CoD2 Unbound are documented here, following
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Until 0.3.6 the app
 was called CoD2 Silicon, and the entries from before then still use that name.
 
+## Unreleased
+
+### Added
+
+- Linux x86-64 multiplayer builds for Original 1.3 and CoD2x, with a GTK 3
+  launcher, Vulkan rendering, SDL sound and input, and optional desktop
+  integration for links, configs and recordings. The [Linux build guide](docs/linux.md)
+  covers the archive, AppImage, Flatpak and separate dedicated servers.
+  [Both editions ran in guests. Hardware testing remains open](docs/macos-port/release-0.7.0-verification.md).
+- The Linux launcher explains how to add each package to Steam and saves
+  artwork for the shortcut. In Gaming Mode it offers keyboard help for
+  text fields.
+- The Linux Library can replay a match on the map, follow a player, show
+  heat maps and open the recording in the game at the selected time.
+  Saved problem reports can include up to five recent game diagnostics.
+- Linux setup can review an existing profile and open Servers when you
+  finish. Server selection now follows the visible list. Hosting can export
+  a draft configuration before saving it or starting a server.
+- Home can show a recent server without changing saved filters. Joining
+  an Original server from Hosting with CoD2x now checks that the same
+  server is still running after review.
+- The Linux launcher adds more Jump actions, a screenshot viewer with
+  zoom and image copying, and a local preview for written problem reports.
+- In the Linux Library, Demo Preview shows a recording’s date, size, map
+  and length when available. All Matches on Home opens the match history.
+- On Linux, Library and Server Downloads each have a Trash list. You can
+  restore files after reopening the launcher or confirm permanent deletion
+  one file at a time to free space.
+- In Linux Player Setups, Compare shows how a player’s settings differ from
+  your active loadout. Take Theirs copies one setting at a time in Expert.
+
+### Changed
+
+- When a vote expires, Linux and Windows hosts round the abstention weight
+  as their original servers did. Mac hosts keep the original Mac rounding.
+
+### Fixed
+
+- On Linux, uniforms keep their colors when the model cache fills up.
+- On Linux, Verify Game Files shows progress, names missing or damaged
+  archives and explains how to repair them. Stopping keeps the last result.
+- The Linux launcher asks before discarding edits to an advanced bind when
+  you switch loadouts. Switching windows cancels key capture.
+- On Linux, stopping a hosted server keeps a config you edited or replaced.
+  Log cleanup leaves unrelated files alone.
+- If Linux desktop registration fails while adding the launcher, it removes
+  the icons and file associations it just added so you can try again.
+
 ## [0.6.3] - 2026-12-27
 
 Your recorded matches seen from above, quick jumps back in a recording, and walls and

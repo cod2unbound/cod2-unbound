@@ -1183,10 +1183,10 @@ void RB_TessStaticModelCached(const surfaceType_t *surfType)
     Com_Memcpy(dest, src, triIndexCount * 2);
 }
 
-#if COD2_RECONCILED && !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
+#if COD2_RECONCILED && !COD2_LINUX_D3D9 && !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
 /* The skinned cache submits model BGRA directly. The dynamic tessellation
  * buffer expects ARGB and reverses the bytes when it uploads each vertex, so
- * they are reversed here first. Windows marks these vertices instead. */
+ * they are reversed here first. Linux and Windows D3D9 mark these vertices instead. */
 static inline void RB_CopySkinnedVertices(byte *dst, const byte *src, int count,
                                           unsigned stride, unsigned colorOffset)
 {
@@ -1302,7 +1302,7 @@ void RB_TessXModelSkinned(const surfaceType_t *surfType)
 
         if (r_rendererInUse->current.integer == 2) {
 
-#if COD2_RECONCILED && !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
+#if COD2_RECONCILED && !COD2_LINUX_D3D9 && !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
             RB_CopySkinnedVertices((byte *)tess + vertBase * sizeof(GfxVertexDx7),
                                   skinSurf->skinnedVert.variant, vertexCount,
                                   sizeof(GfxVertexDx7), offsetof(GfxVertexDx7, color));
@@ -1311,7 +1311,7 @@ void RB_TessXModelSkinned(const surfaceType_t *surfType)
 #endif
         } else {
 
-#if COD2_RECONCILED && !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
+#if COD2_RECONCILED && !COD2_LINUX_D3D9 && !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
             RB_CopySkinnedVertices((byte *)tess + vertBase * sizeof(GfxVertex),
                                   skinSurf->skinnedVert.variant, vertexCount,
                                   sizeof(GfxVertex), offsetof(GfxVertex, color));
@@ -1320,7 +1320,7 @@ void RB_TessXModelSkinned(const surfaceType_t *surfType)
 #endif
         }
 
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#if COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
         { extern void RB_MarkNativeVertexColors(int firstVertex, int vertexCount);
           RB_MarkNativeVertexColors(vertBase, vertexCount); }
 #endif

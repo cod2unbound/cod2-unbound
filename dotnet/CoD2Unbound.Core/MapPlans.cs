@@ -18,6 +18,12 @@ public interface IMapDrawer
 /// <param name="downloads">What servers sent, the newest first.</param>
 public sealed class MapPlans(IMapDrawer drawer, string? cache, Func<IEnumerable<string>> downloads)
 {
+    private readonly Func<string, string>? mainFolder;
+
+    /// <summary>Use the installation folder already resolved by setup on case-sensitive file systems.</summary>
+    public MapPlans(IMapDrawer drawer, string? cache, Func<IEnumerable<string>> downloads, Func<string, string> mainFolder)
+        : this(drawer, cache, downloads) => this.mainFolder = mainFolder;
+
     public const string Folder = "map-plans-v1";
     /// <summary>A drawing takes up to half a megabyte.</summary>
     public const int MostKept = 40;
@@ -51,7 +57,7 @@ public sealed class MapPlans(IMapDrawer drawer, string? cache, Func<IEnumerable<
     /// others. The game's own come before those of servers, so no download can stand in for a map of the game.</summary>
     public ImmutableArray<string> Archives(string dataPath)
     {
-        string main = Path.Join(dataPath, "main");
+        string main = mainFolder?.Invoke(dataPath) ?? Path.Join(dataPath, "main");
         static bool IsLanguage(string name) => name.StartsWith("localized_", StringComparison.OrdinalIgnoreCase);
         string[] names;
         try { names = [.. Directory.EnumerateFiles(main).Select(path => Path.GetFileName(path)!)]; }

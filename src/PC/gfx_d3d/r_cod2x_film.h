@@ -2,7 +2,7 @@
 #define R_COD2X_FILM_H
 
 #if ((defined(__APPLE__) && defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__) || \
-     (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)) && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+     COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)) && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
 #define COD2X_FILM 1
 #include "platform/cod2x_film_gl.h"
 

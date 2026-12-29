@@ -1,7 +1,11 @@
+#if COD2_LINUX_D3D9
+#include "platform/linux_dxvk.h"
+#else
 #define COBJMACROS
 #include <windows.h>
 #include <d3d9.h>
 #include <d3dcompiler.h>
+#endif
 #include <stdint.h>
 
 #include "win_film.h"
@@ -46,9 +50,17 @@ static HRESULT FilmCreateShader(IDirect3DDevice9 *device)
     HRESULT hr = Win_D3D9_CompileShader(filmSource, sizeof(filmSource) - 1, "film color", "main",
                                        "ps_2_0", &bytecode, NULL);
     if (SUCCEEDED(hr)) {
+#if COD2_LINUX_D3D9
+        /* d3d9_shader_readback.c supplies the first five ID3DBlob methods. */
+        const void *const *methods = *(const void *const **)bytecode;
+        void *data = ((void *(*)(void *))methods[3])(bytecode);
+        hr = IDirect3DDevice9_CreatePixelShader(device, data, &filmShader);
+        ((uint32_t (*)(void *))methods[2])(bytecode);
+#else
         ID3DBlob *code = bytecode;
         hr = IDirect3DDevice9_CreatePixelShader(device, ID3D10Blob_GetBufferPointer(code), &filmShader);
         ID3D10Blob_Release(code);
+#endif
     }
     return hr;
 }

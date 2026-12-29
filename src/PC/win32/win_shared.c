@@ -56,15 +56,27 @@ int Sys_MillisecondsRaw(void)
 void Sys_WaitUntilMilliseconds(unsigned int target)
 {
     uint64_t now = MacSystem_Nanoseconds();
-    uint64_t whole = now / 1000000;
+#if COD2_LINUX_CLIENT
+    /* timeGetTime rounds at the half millisecond. Aim for the first
+     * instant it reports the target, including across 32-bit wrap. */
+    const uint64_t offset = 500000;
+#else
+    const uint64_t offset = 0;
+#endif
+    uint64_t whole = (now + offset) / 1000000;
     int32_t remaining = (int32_t)(sys_timeBase + target - (uint32_t)whole);
     if (remaining <= 0)
         return;
-    uint64_t deadline = (whole + remaining) * 1000000;
+    uint64_t deadline = (whole + remaining) * 1000000 - offset;
+#if COD2_LINUX_CLIENT
+    extern void LinuxSystem_WaitForFrame(uint64_t deadline);
+    LinuxSystem_WaitForFrame(deadline);
+#else
     /* Continue pumping input and packets at least every half millisecond. */
     if (deadline > now + 500000)
         deadline = now + 500000;
     MacSystem_WaitUntil(deadline);
+#endif
 }
 #endif
 

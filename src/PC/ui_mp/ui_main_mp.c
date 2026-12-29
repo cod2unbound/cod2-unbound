@@ -1534,7 +1534,9 @@ void UI_Init(void)
 
 #    if COD2_FEATURE_GAMEPAD
 
+#        if !COD2_LINUX_CLIENT
     UI_ConsoleMode_Init(uiInfo);
+#        endif
     UI_Gamepad_RegisterMenus(uiInfo);
 #    endif
 }
@@ -3784,8 +3786,8 @@ after_browser:
 
     CL_WebQuestionFrame(uiInfo->uiDC.cursorx, uiInfo->uiDC.cursory);
 
-#if COD2_FEATURE_GAMEPAD
-
+/* Linux controllers navigate the desktop menus with normal key events. */
+#if COD2_FEATURE_GAMEPAD && !COD2_LINUX_CLIENT
     UI_ConsoleMode_DrawGlyphs(uiInfo);
     if (UI_ConsoleMode_SuppressCursor())
         return;
