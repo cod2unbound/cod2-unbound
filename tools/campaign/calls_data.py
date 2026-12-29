@@ -196,3 +196,23 @@ def sight_profiles(members):
                     for radius, alpha in zip(curve(group, 'size'), curve(group, 'alpha')):
                         rows.append(f'{radius:.8g} {alpha:.8g}\n')
     return ''.join(rows).encode('ascii')
+
+
+def shock_bank(members, read):
+    fields = ('screenBlendTime', 'screenBlendFadeTime', 'viewKickPeriod', 'viewKickRadius',
+              'viewKickFadeTime', 'sound', 'soundFadeInTime', 'soundFadeOutTime',
+              'soundDryLevel', 'soundWetLevel', 'mouse', 'mouse_sensitivityscale', 'mouse_fadeTime')
+    rows = []
+    for path in sorted(members):
+        match = re.fullmatch(r'shock/([a-z0-9_]{1,63})\.shock', path)
+        if not match:
+            continue
+        data = read(members[path], 65536).decode('latin1')
+        profile = dict(re.findall(r'(?im)^\s*cg_shock_(\w+)\s+"([^"]*)"', data))
+        profile = {k.lower(): v for k, v in profile.items()}
+        room = profile.get('soundroomtype', 'generic')
+        if not re.fullmatch(r'[a-zA-Z0-9_]{1,63}', room):
+            raise ValueError('bad shock environment')
+        values = [float(profile.get(key.lower(), 0)) for key in fields]
+        rows.append(f'shock {match[1]} {room} ' + ' '.join(f'{v:.8g}' for v in values)+'\n')
+    return ''.join(rows).encode('ascii')

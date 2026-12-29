@@ -31,6 +31,10 @@ const SpField spTracerFields[] = {
     SP_FIELD(SpTracer, began, "u32"), SP_FIELD(SpTracer, from, "vec3"), SP_FIELD(SpTracer, to, "vec3"), {0}
 };
 const SpField spPresentationFields[] = {
+    SP_FIELD(SpPresentation, kickStart, "u32"), SP_FIELD(SpPresentation, kickPitch, "f32"),
+    SP_FIELD(SpPresentation, kickRoll, "f32"),
+    SP_FIELD(SpPresentation, shock, "u32"), SP_FIELD(SpPresentation, shockStart, "u32"),
+    SP_FIELD(SpPresentation, shockTicks, "u32"), SP_FIELD(SpPresentation, shockSerial, "u32"),
     SP_FIELD(SpPresentation, tracerCount, "u32"), SP_FIELD(SpPresentation, tracers, "tracer[]"),
     SP_FIELD(SpPresentation, rumbles, "rumble[]"),
     QUAKE_FIELDS(0), QUAKE_FIELDS(1), QUAKE_FIELDS(2), QUAKE_FIELDS(3),
@@ -102,6 +106,7 @@ void MissionPresentation(SpPresentation *data, SpHost *h)
     ui = data;
     host = h;
     CallsObjectivesStart(ui);
+    CallsShockStart(ui,host);
     CallsTracersStart(ui,host);
     CallsRumbleStart(ui,host);
     CallsShakeStart(ui,host);
@@ -292,6 +297,7 @@ static void Tween(unsigned start, unsigned *ticks, const float *from, const floa
 }
 void MissionFades(void)
 {
+    CallsShockTick();
     if (ui->blurTicks) {
         unsigned elapsed = host->state.tick-ui->blurStart;
         float t = fminf(1,(float)elapsed/ui->blurTicks);
@@ -423,6 +429,8 @@ BuiltinFunction MissionDisplayFunction(const char *name)
 }
 BuiltinMethod MissionDisplayMethod(const char *name)
 {
+    if (!strcmp(name,"viewkick")) return (BuiltinMethod)CallsKick;
+    if (!strcmp(name,"shellshock")) return (BuiltinMethod)CallsShock;
     if (!strcmp(name,"playrumble")) return (BuiltinMethod)CallsRumble;
     if (!strcmp(name,"playlooprumble")) return (BuiltinMethod)CallsLoopRumble;
     if (!strcmp(name,"stoprumble")) return (BuiltinMethod)CallsStopRumble;

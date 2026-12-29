@@ -350,6 +350,7 @@ class ScriptTests(unittest.TestCase):
                 b'classname\0worldspawn\0\0'
                 b'classname\0actor_axis_test\0weapon\0dummy\0targetname\0guard\0\0')
         setup = f'entities {len(blob)}\n'.encode() + blob
+        setup += b'shock nearby generic .1 .1 .75 .05 .1 0 .25 2.5 1 .5 1 .5 .1\n'
         setup += b'rumble test 100 200 0\n2\n0 1\n1 0\n2\n0 0\n1 0\n'
         setup += b'weapon dummy 2 4 4 4\ngun dummy xmodel/prop_test\nprojectile dummy xmodel/flying_test\n'
         payload = sweep.script_input({'maps/demo.gsc': b"""
@@ -371,6 +372,8 @@ class ScriptTests(unittest.TestCase):
                 level.player playrumble("test");
                 level.player stoprumble("test");
                 bullettracer((0,0,20),(300,0,20));
+                level.player viewkick(127,level.player.origin);
+                level.player shellshock("nearby",.25);
                 musicplay("test_score");
                 level.player playsoundasmaster("test_voice", "spoken", true);
                 level.player allowleanleft(false);

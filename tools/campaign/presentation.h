@@ -53,6 +53,9 @@ typedef struct {
     float from[3], to[3];
 } SpTracer;
 typedef struct {
+    unsigned kickStart;
+    float kickPitch, kickRoll;
+    unsigned shock, shockStart, shockTicks, shockSerial;
     unsigned tracerCount;
     SpTracer tracers[SP_TRACERS];
     SpRumble rumbles[SP_RUMBLES];

@@ -82,6 +82,7 @@ static void DrawScene(const SpFrame *frame, void *ctx)
     memcpy(camera.vieworg, s->eye, sizeof(camera.vieworg));
     float viewAngles[3];
     memcpy(viewAngles,s->viewAngles,sizeof(viewAngles));
+    camera.blurRadius = fmaxf(camera.blurRadius,SpShockView(&view->mission->display,s->tick,viewAngles));
     SpShake(&view->mission->display,s->tick,s->eye,viewAngles);
     AnglesToAxis(viewAngles, camera.viewaxis);
     SpVehicleCamera(view->mission->world,&camera);
@@ -423,8 +424,9 @@ static int Input(SpPlayer *player, SpPresentation *ui, int check, Uint8 *keys, i
         if (event.type == SDL_MOUSEWHEEL && (!check || event.wheel.windowID == UINT32_MAX))
             SpChooseWeapon(-1);
         if (event.type == SDL_MOUSEMOTION && !*ui->menu && (check ? event.motion.windowID == UINT32_MAX : SDL_GetRelativeMouseMode())) {
-            in->yaw -= event.motion.xrel * .1f;
-            in->pitch = fminf(85, fmaxf(-85, in->pitch + event.motion.yrel * (ui->inverted ? -.1f : .1f)));
+            float scale = .1f*SpShockSensitivity(ui);
+            in->yaw -= event.motion.xrel * scale;
+            in->pitch = fminf(85, fmaxf(-85, in->pitch + event.motion.yrel * (ui->inverted ? -scale : scale)));
         }
         if (!check && event.type == SDL_WINDOWEVENT) {
             if (event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
