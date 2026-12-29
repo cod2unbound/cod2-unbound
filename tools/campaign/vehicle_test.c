@@ -11,6 +11,12 @@ static SpRayHit Trace(SpWorld *w, const float *from, const float *to, SpId ignor
     return (SpRayHit){.fraction=obstruction ? .5f : 1};
 }
 
+static SpRayHit Road(SpWorld *w, const float *from, const float *to, SpId ignore)
+{
+    assert(ignore.slot == 1 && from[2] == 302 && to[2] == -754);
+    return (SpRayHit){.fraction=301.f/1056,.normal={0,0,1}};
+}
+
 static void Replay(SpPose *poses)
 {
     const char map[] =
@@ -44,6 +50,16 @@ static void Replay(SpPose *poses)
     v->running = 1;
     assert(SpRemove(&h,v->node) && SpSpawn(&h));
     assert(RouteStep(&f,v) && !v->running && !strcmp(h.queue[3].name,"path_blocked"));
+    const VehicleDef road = {.kind="tank"};
+    v->def = &road;
+    h.entities[1].pose.origin[2] = 270;
+    f.line = Road;
+    float offset[3];
+    VehicleSuspension(&f,v,offset);
+    assert(offset[0] == -269 && h.entities[1].pose.origin[2] == 270);
+    v->grounded = 1;
+    VehicleSuspension(&f,v,offset);
+    assert(!offset[0]);
     r[2].fields[4].value = "nan";
     assert(!FleetInit(&f,&w,NULL,NULL,0));
     SpEnd(&h);

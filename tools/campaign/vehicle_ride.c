@@ -42,12 +42,23 @@ void VehicleJolt(Vehicle *v, const SpPose *pose, unsigned tick, const float *poi
     v->impulse[2] = -strength*fminf(1,fmaxf(-1,left/46));
 }
 
-void VehicleSuspension(const Vehicle *v, unsigned tick, float *offset)
+void VehicleSuspension(Fleet *f, const Vehicle *v, float *offset)
 {
+    unsigned tick = f->world->host->state.tick;
     unsigned elapsed = tick-v->joltTick;
     float t = elapsed*STEP_SECONDS;
     float response = elapsed < 24 ? 1.5f*expf(-5*t)*sinf(15*t) : 0;
     for (int i = 0; i < 3; ++i) offset[i] = v->impulse[i]*response;
+    /* Ground routes use raised markers. Keep the route coordinates for
+       script waits but lower the body and every seat by the same amount.
+       Player driving resolves the wheel contacts separately. */
+    if (!v->distance || v->owner.generation || v->grounded || v->wreck || !f->line ||
+        (strcmp(v->def->kind,"tank") && strcmp(v->def->kind,"4_wheel"))) return;
+    const float *p = f->world->host->entities[v->id.slot].pose.origin;
+    float high[] = {p[0],p[1],p[2]+32}, low[] = {p[0],p[1],p[2]-1024};
+    SpRayHit hit = f->line(f->world,high,low,v->id);
+    if (hit.fraction > 0 && hit.fraction < 1 && hit.normal[2] > .6f)
+        offset[0] += 32-1056*hit.fraction;
 }
 
 void LocalPoint(const SpPose *base, const float local[3], float out[3])
@@ -198,7 +209,7 @@ void RidersStep(Fleet *f)
         Vehicle *v = FleetFind(f,r->parent);
         if (v) {
             float offset[3];
-            VehicleSuspension(v,h->state.tick,offset);
+            VehicleSuspension(f,v,offset);
             seat.origin[2] += offset[0];
             seat.angles[0] += offset[1];
             seat.angles[2] += offset[2];

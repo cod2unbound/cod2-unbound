@@ -211,8 +211,20 @@ int SpSceneModel(SpMission *mission, const SpPose *pose, int draw)
 {
     unsigned slot = pose->id.slot;
     SpCastMember *a = mission->actors[slot];
-    if (a && a->id.generation == pose->id.generation && a->body && *a->body)
-        return Character(mission,pose,a,draw);
+    if (a && a->id.generation == pose->id.generation && a->body && *a->body) {
+        /* A vehicle can request an animation rig before its first clip.
+           Let the chassis own the parked and rolling poses between clips. */
+        SpVehicleView v;
+        if (!SpVehicleViewFor(mission->world,pose->id,&v))
+            return Character(mission,pose,a,draw);
+        if (a->motion.animation) {
+            SpPose body = *pose;
+            body.origin[2] += v.suspension[0];
+            body.angles[0] += v.suspension[1];
+            body.angles[2] += v.suspension[2];
+            return Character(mission,&body,a,draw);
+        }
+    }
     const char *name = SpRead(mission->world->records+slot,"model");
     if (!name || strncasecmp(name,"xmodel/",7)) return 1;
     int vehicle = SpVehicleModel(mission,pose,name,draw);

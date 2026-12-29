@@ -99,7 +99,7 @@ int SpVehicleViewFor(SpWorld *w, SpId id, SpVehicleView *view)
     *view = (SpVehicleView){.hull=v->hull,.wheels=v->wheels,.wreck=v->wreck,
                             .burning=v->burning,.compass=v->compass && !v->wreck,.speed=v->speed,.distance=v->distance,
                             .scroll=d->scroll,.sound=d->sound,.silent=v->silent};
-    VehicleSuspension(v,w->host->state.tick,view->suspension);
+    VehicleSuspension(&fleet,v,view->suspension);
     view->parked = !v->wreck && !v->running && !v->grounded && !v->distance &&
                    !v->owner.generation && !strcmp(d->kind,"tank");
     float shift = d->maximum*(d->shift > 0 ? d->shift : 1);
