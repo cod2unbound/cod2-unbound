@@ -56,6 +56,17 @@ static const WeaponDef *Definition(int index)
     return arms.definitions[index];
 }
 
+/* Mirror PM_Weapon_AllowReload for a nonempty clip. The silent driver
+   must keep moving when a reload button press would have no effect. */
+int SpArmsCanTopUp(int index)
+{
+    const WeaponDef *def = Definition(index);
+    if (!def) return 0;
+    int space = def->iClipSize - arms.inv->items[index].clip;
+    return space > 0 && (!def->bNoPartialReload ||
+        (def->iReloadAmmoAdd > 0 && def->iReloadAmmoAdd <= space));
+}
+
 static int Load(int index)
 {
     if (!index || arms.engine[index])

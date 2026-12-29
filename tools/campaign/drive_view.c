@@ -311,6 +311,7 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
         o.clip = inv->items[inv->current].clip;
         o.reserve = inv->items[inv->current].reserve;
         o.reloading = inv->reloading;
+        o.canTopUp = SpArmsCanTopUp(inv->current);
     }
     SpDriveFacing(&o,h->state.viewAngles);
     SpControls out = {0,o.yaw,""};

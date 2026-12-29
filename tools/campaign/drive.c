@@ -176,7 +176,7 @@ void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)
     }
     int low = now < t->cover;
     int reload = o->armed && o->reserve && !o->reloading &&
-                 (!o->clip || (!o->seen && o->clip < 4 && now-t->lastSeen > 12));
+                 (!o->clip || (o->canTopUp && !o->seen && o->clip < 4 && now-t->lastSeen > 12));
     if (low) {
         /* Back away while ducking, then stay low until the warning clears. */
         if (!t->walk) t->walk = now+9;

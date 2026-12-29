@@ -107,8 +107,13 @@ int main(void)
     o.reloading = 0;
     o.clip = 2;
     o.tick += 13;
+    c = (SpControls){0,45,"w"};
+    SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"w"));
+    o.canTopUp = 1;
     SpReact(&t,&o,&c);
     CHECK(!strcmp(c.keys,"cr"));
+    o.canTopUp = 0;
     o.warning = 1;
     o.clip = 0;
     SpReact(&t,&o,&c);
