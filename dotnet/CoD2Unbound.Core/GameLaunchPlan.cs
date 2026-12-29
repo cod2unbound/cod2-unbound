@@ -17,7 +17,7 @@ public static class EngineCommandLine
 {
     public static EngineLimits Limits(GameEdition edition) => edition switch
     {
-        GameEdition.Cod2x => new(32, 1023),
+        GameEdition.Cod2x => new(32, 3899),
         // Original 1.3 reserves the first of its 32 slots for text before the first '+'.
         GameEdition.Original => new(31, 3899),
         _ => throw new ArgumentOutOfRangeException(nameof(edition))
@@ -122,7 +122,10 @@ public sealed partial record GameLaunchPlan(ImmutableArray<string> Arguments, La
         string? windowsRenderer = null, string? originalHome = null, int? windowsMonitor = null,
         DisplayResolution? windowsResolution = null)
     {
-        if (!GameSettings.SafeValue(request.DataPath) || !GameSettings.SafeValue(request.HomePath))
+        if ((SetupDiscovery.DataPathProblem(request.DataPath) ?? SetupDiscovery.DataPathProblem(request.HomePath)) is { } problem)
+            throw new LaunchPlanException(problem);
+        if (!GameSettings.SafeEngineText(request.DataPath) || request.DataPath.Contains('\\') ||
+            !GameSettings.SafeEngineText(request.HomePath) || request.HomePath.Contains('\\'))
             throw new LaunchPlanException("Game paths contain unsupported characters.");
 
         bool intro = !request.Settings.IntroFilmsPlayed && request.Link is null && request.Demo is null && request.Forwarded.IsEmpty;

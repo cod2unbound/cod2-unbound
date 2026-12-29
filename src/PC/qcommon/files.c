@@ -45,7 +45,7 @@ int FS_GetModList(char *listbuf, int bufsize);
 qboolean FS_CompareIwds(char *needediwds, int len, qboolean dlstring);
 
 extern void FS_CheckFileSystemStarted(void);
-extern void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath);
+extern void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath, size_t capacity);
 extern fileHandle_t FS_HandleForFile(int flags);
 extern qboolean FS_CreatePath(char *OSPath);
 extern void Com_DPrintf(const char *fmt, ...);
@@ -105,14 +105,14 @@ extern int Com_sprintf(char *dest, int destsize, const char *fmt, ...);
 
 static inline __attribute__((always_inline)) void FS_SV_BuildOSPath(const char *base, const char *filename, char *ospath, size_t ospathSize)
 {
-    (void)ospathSize;
-    FS_BuildOSPath(base, filename, "", ospath);
-    ospath[strlen(ospath) - 1] = '\0';
+    FS_BuildOSPath(base, filename, "", ospath, ospathSize);
+    if (ospath[0])
+        ospath[strlen(ospath) - 1] = '\0';
 }
 
 fileHandle_t FS_SV_FOpenFileWrite(const char *filename)
 {
-    char ospath[260];
+    char ospath[COD2_OSPATH];
     fileHandle_t f;
     fileHandleData_t *entry;
 
@@ -158,7 +158,7 @@ fileHandle_t FS_SV_FOpenFileWrite(const char *filename)
    or a link of that name, and only inside fs_homepath. */
 fileHandle_t FS_SV_FOpenDownloadWrite(const char *filename)
 {
-    char ospath[260];
+    char ospath[COD2_OSPATH];
     fileHandle_t f;
     fileHandleData_t *entry;
 
@@ -179,7 +179,7 @@ fileHandle_t FS_SV_FOpenDownloadWrite(const char *filename)
    have the size the server announced and be a game archive. */
 const char *FS_SV_DownloadProblem(const char *filename, int expectedSize)
 {
-    char ospath[260];
+    char ospath[COD2_OSPATH];
     unsigned char start[4];
     FILE *file;
     long size;
@@ -203,7 +203,7 @@ const char *FS_SV_DownloadProblem(const char *filename, int expectedSize)
 
 void FS_SV_RemoveDownload(const char *filename)
 {
-    char ospath[260];
+    char ospath[COD2_OSPATH];
 
     FS_SV_BuildOSPath(fs_homepath->current.string, filename, ospath, sizeof(ospath));
     FS_Remove(ospath);
@@ -217,7 +217,7 @@ void FS_SV_RemoveDownload(const char *filename)
 void FS_RecordDownload(const char *relativePath)
 {
     static const char header[] = "cod2-unbound-downloads 1\n";
-    char ospath[260], record[260], path[256], digits[24], line[300], first[sizeof(header)];
+    char ospath[COD2_OSPATH], record[COD2_OSPATH], path[256], digits[24], line[300], first[sizeof(header)];
     const char *home = fs_homepath->current.string;
     FILE *file;
     long size;
@@ -273,7 +273,7 @@ void FS_RecordDownload(const char *relativePath)
 
 int FS_SV_FOpenFileRead(const char *filename, fileHandle_t *fp)
 {
-    char ospath[260];
+    char ospath[COD2_OSPATH];
     fileHandle_t f;
     fileHandleData_t *entry;
     FILE *file;
@@ -396,21 +396,23 @@ int FS_SameFiles(const char *first, const char *second)
 int FS_SV_Rename(const char *from, const char *to)
 {
     int arrived = 1;
-    char from_ospath[260];
-    char to_ospath[260];
+    char from_ospath[COD2_OSPATH];
+    char to_ospath[COD2_OSPATH];
 
     FS_CheckFileSystemStarted();
 
     {
         const dvar_t *homepath_dvar = fs_homepath;
-        FS_BuildOSPath(homepath_dvar->current.string, from, "", from_ospath);
+        FS_BuildOSPath(homepath_dvar->current.string, from, "", from_ospath, sizeof(from_ospath));
     }
 
     {
         const dvar_t *homepath_dvar = fs_homepath;
-        FS_BuildOSPath(homepath_dvar->current.string, to, "", to_ospath);
+        FS_BuildOSPath(homepath_dvar->current.string, to, "", to_ospath, sizeof(to_ospath));
     }
 
+    if (!from_ospath[0] || !to_ospath[0])
+        return 0;
     from_ospath[strlen(from_ospath) - 1] = '\0';
     to_ospath[strlen(to_ospath) - 1] = '\0';
 
@@ -1067,7 +1069,7 @@ int FS_GetModList(char *listbuf, int bufsize)
     char *name;
     int nameLen;
     int descLen;
-    char path[256];
+    char path[COD2_OSPATH];
     char descPath[256];
     fileHandle_t descHandle;
     FILE *descFile;
@@ -1163,7 +1165,10 @@ int FS_GetModList(char *listbuf, int bufsize)
 
     for (i = 0; i < nFiles; i++) {
         name = pFiles[i];
-        nameLen = (int)strlen(name);
+        /* Description paths are relative game names, even on a volume
+         * that can return longer UTF-8 folder names. */
+        if (strlen(name) > sizeof(descPath) - sizeof("/description.txt"))
+            continue;
 
         if (i != 0) {
 
@@ -1188,7 +1193,7 @@ int FS_GetModList(char *listbuf, int bufsize)
 
         {
             const dvar_t *basepath_dvar = fs_basepath;
-            FS_BuildOSPath(basepath_dvar->current.string, name, "", path);
+            FS_BuildOSPath(basepath_dvar->current.string, name, "", path, sizeof(path));
         }
 
         nIwds = 0;
@@ -1198,7 +1203,7 @@ int FS_GetModList(char *listbuf, int bufsize)
 
             {
                 const dvar_t *cdpath_dvar = fs_cdpath;
-                FS_BuildOSPath(cdpath_dvar->current.string, name, "", path);
+                FS_BuildOSPath(cdpath_dvar->current.string, name, "", path, sizeof(path));
             }
             nIwds = 0;
             Sys_FreeFileList(Sys_ListFiles(path, "iwd", NULL, &nIwds, 0));
@@ -1207,7 +1212,7 @@ int FS_GetModList(char *listbuf, int bufsize)
 
                 {
                     const dvar_t *homepath_dvar = fs_homepath;
-                    FS_BuildOSPath(homepath_dvar->current.string, name, "", path);
+                    FS_BuildOSPath(homepath_dvar->current.string, name, "", path, sizeof(path));
                 }
                 nIwds = 0;
                 Sys_FreeFileList(Sys_ListFiles(path, "iwd", NULL, &nIwds, 0));
@@ -1285,7 +1290,7 @@ qboolean FS_CompareIwds(char *needediwds, int len, qboolean dlstring)
     int numServerIwds;
     int *fs_serverReferencedIwds;
     char **fs_serverReferencedIwdNames;
-    char testpath[264];
+    char testpath[COD2_OSPATH];
 
     numServerIwds = *(int *)imp_fs_numServerReferencedIwds;
     if (numServerIwds == 0) {
@@ -1359,7 +1364,9 @@ qboolean FS_CompareIwds(char *needediwds, int len, qboolean dlstring)
             {
                 char *iwdFile = va("%s.iwd", iwdName);
                 const dvar_t *homepath_dvar = fs_homepath;
-                FS_BuildOSPath(homepath_dvar->current.string, iwdFile, "", testpath);
+                FS_BuildOSPath(homepath_dvar->current.string, iwdFile, "", testpath, sizeof(testpath));
+                if (!testpath[0])
+                    return 0;
                 testpath[strlen(testpath) - 1] = '\0';
 
                 {
@@ -1396,7 +1403,9 @@ qboolean FS_CompareIwds(char *needediwds, int len, qboolean dlstring)
             {
                 char *iwdFile = va("%s.iwd", iwdName);
                 const dvar_t *homepath_dvar = fs_homepath;
-                FS_BuildOSPath(homepath_dvar->current.string, iwdFile, "", testpath);
+                FS_BuildOSPath(homepath_dvar->current.string, iwdFile, "", testpath, sizeof(testpath));
+                if (!testpath[0])
+                    return 0;
                 testpath[strlen(testpath) - 1] = '\0';
 
                 {

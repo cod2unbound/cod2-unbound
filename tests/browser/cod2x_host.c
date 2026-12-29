@@ -42,9 +42,10 @@ static dvar_t home = {.current.string = "/home"};
 const dvar_t *fs_homepath = &home;
 char fs_gamedir[256] = "main";
 int fs_loadStack;
-void FS_BuildOSPath(const char *base, const char *game, const char *name, char *path)
+void FS_BuildOSPath(const char *base, const char *game, const char *name, char *path, size_t capacity)
 {
     assert(base == home.current.string && game == fs_gamedir);
+    assert(strlen(name) < capacity);
     strcpy(path, name);
 }
 FILE *FS_FileOpen(const char *path, const char *mode)

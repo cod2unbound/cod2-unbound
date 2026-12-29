@@ -96,6 +96,8 @@ public sealed record WindowsLaunchPlan(EngineProcessStart Start, bool PlaysIntro
 
     private static string EnginePath(string path)
     {
+        if (SetupDiscovery.DataPathProblem(path) is { } problem)
+            throw new LaunchPlanException(problem);
         if (!GameSettings.SafeEngineText(path))
             throw new LaunchPlanException("Game paths contain unsupported characters.");
 
@@ -119,8 +121,6 @@ public sealed record WindowsLaunchPlan(EngineProcessStart Start, bool PlaysIntro
         if (dedicated)
             tail = DedicatedPrefix + tail;
         var limits = EngineCommandLine.Limits(edition);
-        if (dedicated)
-            limits = limits with { Bytes = Math.Min(limits.Bytes, 2047) };
 
         int commands = edition == GameEdition.Cod2x ? CountCod2xCommands(tail.AsSpan(), limits.Commands) :
             tail.Count(character => character is '+' or '\n');

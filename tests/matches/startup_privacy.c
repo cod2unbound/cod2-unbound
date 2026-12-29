@@ -22,11 +22,18 @@ int main(int argc, char **argv)
 {
     assert(argc == 3);
     int enabled = strcmp(argv[1], "off") != 0;
-    char commandLine[1024] = "";
+    char commandLine[4096] = "";
+    char dataRoot[929], playerRoot[901];
+    memset(dataRoot, 'a', sizeof(dataRoot) - 1);
+    memset(playerRoot, 'b', sizeof(playerRoot) - 1);
+    dataRoot[0] = playerRoot[0] = '/';
+    dataRoot[20] = playerRoot[20] = ' ';
+    dataRoot[sizeof(dataRoot) - 1] = playerRoot[sizeof(playerRoot) - 1] = 0;
+    snprintf(commandLine, sizeof(commandLine), "+set fs_basepath \"%s\" +set fs_homepath \"%s\" ", dataRoot, playerRoot);
     if (strcmp(argv[1], "default")) {
 #if defined(COD2_CODX) && COD2_CODX
         /* The opt-out must still apply when it is the last of 32 CoD2x commands. */
-        for (int i = 0; i < 31; ++i)
+        for (int i = 0; i < 29; ++i)
             strcat(commandLine, "+set qa_padding 0 ");
 #endif
         size_t used = strlen(commandLine);
@@ -38,6 +45,10 @@ int main(int argc, char **argv)
     Dvar_Init();
     StartupCommandLine(commandLine);
     Com_StartupVariable(NULL);
+    const dvar_t *data = Dvar_FindVar("fs_basepath");
+    const dvar_t *player = Dvar_FindVar("fs_homepath");
+    CHECK(data && !strcmp(data->current.string, dataRoot));
+    CHECK(player && !strcmp(player->current.string, playerRoot));
     if (strcmp(argv[1], "default")) {
         const dvar_t *startup = Dvar_FindVar("cl_matchSummaries");
         CHECK(startup && startup->type == 7 && (startup->flags & 0x4000));

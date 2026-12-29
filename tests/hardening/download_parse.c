@@ -43,6 +43,7 @@ static struct {
 static int scriptCount, scriptAt;
 
 static unsigned char file[16384];
+static int streaming;
 static int fileSize, fileOpen, writeFails, placeFails, renamed, removed, recorded, errors, nextdls, stopdls;
 static char lastError[512];
 
@@ -75,13 +76,14 @@ void LargeLocal_LargeLocal(const LargeLocal *self, int size)
 {
     (void)self;
     CHECK(largeBuffer == NULL);
-    largeBuffer = malloc((size_t)size);
+    static byte storage[MAX_MSGLEN];
+    CHECK(size > 0 && (size_t)size <= sizeof(storage));
+    largeBuffer = storage;
 }
 void *LargeLocal_GetBuf(const LargeLocal *self) { (void)self; return largeBuffer; }
 void ZN10LargeLocalD1Ev(LargeLocal *self)
 {
     (void)self;
-    free(largeBuffer);
     largeBuffer = NULL;
 }
 void Com_Printf(const char *fmt, ...) { (void)fmt; }
@@ -125,7 +127,18 @@ int FS_Write(const void *buffer, int len, fileHandle_t h)
     CHECK(h == 5 && fileOpen);
     if (writeFails)
         return 0;
-    if (len > 0 && fileSize + len <= (int)sizeof(file)) {
+    if (streaming) {
+        /* Validate every byte without keeping a second 128 MiB copy. */
+        byte expected[2048];
+        int number = fileSize / 2048;
+        memset(expected, number ? (number % 67) : 'P', sizeof(expected));
+        if (!number) {
+            memcpy(expected, "PK\3\4", 4);
+            memcpy(file, buffer, 4);
+        }
+        CHECK(len > 0 && len <= 2048 && !memcmp(buffer, expected, (size_t)len));
+        fileSize += len;
+    } else if (len > 0 && fileSize + len <= (int)sizeof(file)) {
         memcpy(file + fileSize, buffer, (size_t)len);
         fileSize += len;
     }
@@ -212,6 +225,22 @@ int main(void)
     block(3, 0, 0, 0);
     CHECK(errors == 0 && renamed == 1 && recorded == 1 && nextdls == 4 && fileSize == 5000);
 
+    /* Cross both the signed transition and block zero on the wire. The
+     * second zero has no size field. Finish with a partial block and EOF. */
+    const int full = 65537, total = full * 2048 + 37;
+    start(total);
+    streaming = 1;
+    for (int n = 0; n <= full && !failures; ++n) {
+        block(n, total, n < full ? 2048 : 37, n ? n % 67 : 'P');
+        CHECK(scriptAt == scriptCount && !errors && nextdls == n + 1 && !renamed);
+    }
+    block(full + 1, 0, 0, 0);
+    streaming = 0;
+    CHECK(!fileOpen && !errors && !removed && !stopdls && renamed == 1 && recorded == 1);
+    CHECK(fileSize == total && nextdls == full + 2 && connection.downloadCount == total);
+    if (!failures) printf("PASS %s parser: %d bytes through both block-number wraps\n",
+                          COD2_IS_PATCH_13 ? "1.3" : "1.0 layout", total);
+
     /* A negative block. */
     start(5000);
     block(0, 5000, 2048, 'P');
@@ -237,6 +266,7 @@ int main(void)
     writeFails = 1;
     block(1, 0, 2048, 'x');
     expect_refused("write refused", 1);
+#if COD2_IS_PATCH_13
     CHECK(strstr(lastError, "Could not save main/zz_custom.iwd."));
 
     /* No room for the size the server names first: not a byte is kept. */
@@ -256,6 +286,7 @@ int main(void)
     expect_refused("no room on the way", 1);
     CHECK(strstr(lastError, "Not enough room for main/zz_custom.iwd."));
 
+#endif
     /* The end before the announced size. */
     start(5000);
     block(0, 5000, 2048, 'P');

@@ -17,10 +17,10 @@
 #if COD2_WINDOWS_NATIVE
 #include "win32/win_paths.h"
 #else
-static char cwd[256];
+static char cwd[COD2_OSPATH];
 #endif
 
-extern int Com_sprintf(char *dest, int size, const char *fmt, ...);
+extern void Com_Error(int code, const char *fmt, ...);
 extern char *CopyStringInternal(const char *in);
 extern void *Z_MallocInternal(int size);
 extern void Z_FreeInternal(void *ptr);
@@ -80,8 +80,10 @@ char *Sys_DefaultInstallPath(void)
 #if COD2_WINDOWS_NATIVE
     return (char *)WIN_DATA_ROOT;
 #else
-    getcwd(cwd, 255);
-    cwd[255] = '\0';
+    if (!getcwd(cwd, sizeof(cwd))) {
+        cwd[0] = '\0';
+        Com_Error(0, "Could not open the game folder. Move it to a shorter path.\n");
+    }
     return cwd;
 #endif
 }
@@ -97,7 +99,7 @@ static void Sys_ListFilteredFilesNative(const char *basedir, const char *subdirs
                                        const char *filter, char **list, int *numfiles,
                                        const sysDirectoryAncestor_t *parent)
 {
-    char search[PATH_MAX], requested[256], filename[256], child[256];
+    char search[PATH_MAX], requested[COD2_OSPATH], filename[COD2_OSPATH], child[256];
     struct stat st;
     char **names;
     int count;
@@ -132,8 +134,8 @@ void Sys_ListFilteredFiles(const char *basedir, const char *subdirs, const char 
 #if COD2_APPLE_SDK && defined(COD2_X64)
     Sys_ListFilteredFilesNative(basedir, subdirs, filter, list, numfiles, NULL);
 #else
-    char search[256];
-    char filename[256];
+    char search[COD2_OSPATH];
+    char filename[COD2_OSPATH];
     char newsubdirs[256];
     struct stat st;
     DIR *fdir;
@@ -146,18 +148,15 @@ void Sys_ListFilteredFiles(const char *basedir, const char *subdirs, const char 
 #endif
         return;
 
-    if (subdirs[0]) {
-        Com_sprintf(search, 256, "%s/%s", basedir, subdirs);
-    } else {
-        Com_sprintf(search, 256, "%s", basedir);
-    }
+    if (snprintf(search, sizeof(search), "%s%s%s", basedir,
+                 subdirs[0] ? "/" : "", subdirs) >= sizeof(search)) return;
 
     fdir = opendir(search);
     if (!fdir)
         return;
 
     while ((d = readdir(fdir)) != NULL) {
-        Com_sprintf(filename, 256, "%s/%s", search, d->d_name);
+        if (snprintf(filename, sizeof(filename), "%s/%s", search, d->d_name) >= sizeof(filename)) continue;
 
         if (stat(filename, &st) == -1)
             continue;
@@ -170,11 +169,8 @@ void Sys_ListFilteredFiles(const char *basedir, const char *subdirs, const char 
             if (I_stricmp(d->d_name, ".") == 0 || I_stricmp(d->d_name, "..") == 0)
                 goto check_file;
 
-            if (subdirs[0]) {
-                Com_sprintf(newsubdirs, 256, "%s/%s", subdirs, d->d_name);
-            } else {
-                Com_sprintf(newsubdirs, 256, "%s", d->d_name);
-            }
+            if (snprintf(newsubdirs, sizeof(newsubdirs), "%s%s%s", subdirs,
+                         subdirs[0] ? "/" : "", d->d_name) >= sizeof(newsubdirs)) continue;
             Sys_ListFilteredFiles(basedir, newsubdirs, filter, list, numfiles);
         }
 
@@ -186,7 +182,7 @@ void Sys_ListFilteredFiles(const char *basedir, const char *subdirs, const char 
 #endif
             break;
 
-        Com_sprintf(filename, 256, "%s/%s", subdirs, d->d_name);
+        if (snprintf(filename, sizeof(filename), "%s/%s", subdirs, d->d_name) >= sizeof(filename)) continue;
 
         if (!Com_FilterPath(filter, filename, 0))
             continue;
@@ -202,7 +198,7 @@ void Sys_ListFilteredFiles(const char *basedir, const char *subdirs, const char 
 char **Sys_ListFiles(const char *directory, const char *extension, const char *filter, int *numfiles, qboolean wantsubs)
 {
     char *list[4096];
-    char search[256];
+    char search[COD2_OSPATH];
     struct stat st;
     DIR *fdir;
 #if COD2_APPLE_SDK && defined(COD2_X64)
@@ -283,11 +279,7 @@ char **Sys_ListFiles(const char *directory, const char *extension, const char *f
             continue;
 
 #endif
-#if COD2_APPLE_SDK && defined(COD2_X64)
         if (snprintf(search, sizeof(search), "%s/%s", directory, name) >= sizeof(search)) continue;
-#else
-        Com_sprintf(search, 256, "%s/%s", directory, name);
-#endif
 
         if (stat(search, &st) == -1)
             continue;

@@ -98,15 +98,19 @@ import Foundation
             precondition(menu.link == nil && menu.playsIntroFilms && !menu.arguments.contains("+connect"))
             precondition(join.link?.address == injection.address && !join.playsIntroFilms && !join.arguments.contains("+connect"))
         }
-        // Each engine's own command line: the original runs 31 `+` commands, CoD2x 32 and refuses 1,024 bytes or more.
+        // Each engine's own command line: the original runs 31 `+` commands, CoD2x 32. Both reserve space for startup text.
         precondition((try? EngineCommandLine.validate(Array(repeating: "+set x 1", count: 32), engine: .original)) == nil)
         precondition((try? EngineCommandLine.validate(Array(repeating: "+set x 1", count: 31), engine: .original)) != nil)
         precondition((try? EngineCommandLine.validate(Array(repeating: "+set x 1", count: 32), engine: .cod2x)) != nil)
         precondition((try? EngineCommandLine.validate(Array(repeating: "+set x 1", count: 33), engine: .cod2x)) == nil)
-        let longest = ["+set", "a", String(repeating: "b", count: 1023 - 7)]
-        precondition(longest.joined(separator: " ").utf8.count == 1023 && EngineCommandLine.problem(longest, engine: .cod2x) == nil)
-        precondition(EngineCommandLine.problem(longest + ["c"], engine: .cod2x)?.contains("1,025 characters and CoD2x takes 1,023") == true, "CoD2x's 1,024-byte limit")
-        precondition(EngineCommandLine.problem(longest + ["c"], engine: .original) == nil)
+        let longest = ["+set", "a", String(repeating: "b", count: 3899 - 7)]
+        for engine in [GameEngine.original, .cod2x] {
+            precondition(longest.joined(separator: " ").utf8.count == 3899 && EngineCommandLine.problem(longest, engine: engine) == nil)
+            precondition(EngineCommandLine.problem(longest + ["c"], engine: engine) != nil)
+            let root = "/" + String(repeating: "x", count: 927)
+            let plan = try GameLaunchPlan(settings: GameSettings(), dataPath: root, homePath: "/Home", engine: engine)
+            precondition(plan.arguments.contains("\"" + root + "\""))
+        }
         precondition(EngineCommandLine.problem(Array(repeating: "+set x 1", count: 34), engine: .cod2x)
                      == "This start needs 34 startup commands and CoD2x takes 32. Remove at least 2 lines from Extra launch options in Settings › Advanced.")
         // Extra launch options are checked against the largest start they can make when they're saved: a first game
@@ -128,10 +132,10 @@ import Foundation
         catch { precondition("\(error.localizedDescription)".contains("from Extra launch options in Settings › Advanced."), "the launch says what to shorten") }
         crowded.advanced = lines(fitsCoD2x)
         precondition((try? GameLaunchPlan(settings: crowded, dataPath: "/Game", homePath: "/Home", loadout: { _ in nil }, metal: true, engine: .cod2x)) != nil)
-        // Long lines meet CoD2x's byte limit long before the original's.
+        // A long folder and extra options fit together in both editions.
         crowded.advanced = (0..<3).map { "cg_long\($0) " + String(repeating: "x", count: 300) }.joined(separator: "\n")
-        precondition(GameLaunchPlan.largestStartProblem(settings: crowded, dataPath: "/Game", homePath: "/Home", migrated: false, engine: .cod2x, metal: false)?
-                        .contains("characters and CoD2x takes 1,023") == true)
+        precondition(GameLaunchPlan.largestStartProblem(settings: crowded, dataPath: "/" + String(repeating: "x", count: 927),
+                                                        homePath: "/Home", migrated: false, engine: .cod2x, metal: false) == nil)
         precondition(GameLaunchPlan.largestStartProblem(settings: crowded, dataPath: "/Game", homePath: "/Home", migrated: false, engine: .original, metal: false) == nil)
         try sessionLogs(scratch: scratch)
         try engines(server: server, scratch: scratch)

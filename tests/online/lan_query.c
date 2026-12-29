@@ -55,18 +55,19 @@ void CL_Netchan_SendOOBPacket(int length, const void *data, netadr_t to)
 typedef struct { const char *address, *broadcast; unsigned flags; } nic_t;
 static struct ifaddrs entries[16];
 static struct sockaddr_in addresses[16], broadcasts[16];
-static int listFails, listed, freed, sendFails;
+static int listFails, listed, freed, sendFails, localInterfaces;
 static struct { char address[16]; int count; } sent[32];
 static int sentKinds;
 
 static int test_getifaddrs(struct ifaddrs **list)
 {
+    if (localInterfaces) return getifaddrs(list);
     listed++;
     *list = entries[0].ifa_name ? entries : NULL;
     return listFails ? -1 : 0;
 }
 
-static void test_freeifaddrs(struct ifaddrs *list) { (void)list; freed++; }
+static void test_freeifaddrs(struct ifaddrs *list) { if (localInterfaces) freeifaddrs(list); else freed++; }
 
 static ssize_t test_sendto(int fd, const void *data, size_t size, int flags, const struct sockaddr *to, socklen_t length)
 {
@@ -107,6 +108,11 @@ static void test_check(const char *name, const nic_t *nics, int count, const cha
     ip_socket = 5;
     CL_LocalServers_f();
     /* The general address always comes first, and each address gets as many queries. */
+#if defined(COD2_CODX) && COD2_CODX
+    assert(sent[0].count == 64);
+#else
+    assert(sent[0].count == 8);
+#endif
     ok = sentKinds == wanted + 1 && !strcmp(sent[0].address, "255.255.255.255") && listed == 1 &&
          freed == !listFails && !printed;
     for (i = 0; ok && i < wanted; i++)
@@ -152,5 +158,25 @@ int main(void)
     sendFails = 0;
     listFails = 1;
     test_check("the interfaces cannot be listed", two, 2, NULL, 0);
+    /* Optional single-machine check. Read real interfaces but still intercept every send. */
+    if (getenv("COD2_TEST_LAN_INTERFACES")) {
+        struct ifaddrs *all;
+        localInterfaces = 1;
+        listFails = sentKinds = 0;
+        memset(sent, 0, sizeof(sent));
+        CL_LocalServers_f();
+        assert(getifaddrs(&all) == 0);
+        for (i = 1; i < sentKinds; ++i) {
+            struct ifaddrs *entry;
+            for (entry = all; entry; entry = entry->ifa_next) {
+                if (entry->ifa_addr && entry->ifa_addr->sa_family == AF_INET && entry->ifa_broadaddr &&
+                    ((struct sockaddr_in *)entry->ifa_broadaddr)->sin_addr.s_addr == inet_addr(sent[i].address))
+                    break;
+            }
+            assert(entry && sent[i].count == sent[0].count);
+            printf("LAN destinations before send: %s (%d queries)\n", entry->ifa_name, sent[i].count);
+        }
+        freeifaddrs(all);
+    }
     return failures != 0;
 }

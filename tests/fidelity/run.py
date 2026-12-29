@@ -37,7 +37,7 @@ def active(path):
 
 def function(path, name):
     text = active(path)
-    match = re.search(r'^.*\b' + re.escape(name) + r'\([^;{]*\)\s*\{', text, re.M)
+    match = re.search(r'^\S.*\b' + re.escape(name) + r'\([^;{]*\)\s*\{', text, re.M)
     if not match:
         raise ValueError('Missing function ' + name)
     depth = 0

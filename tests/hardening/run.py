@@ -72,7 +72,7 @@ def source_text(path, revision=None):
 
 
 def active(path, revision=None):
-    key = (path, revision)
+    key = (path, revision, tuple(flags))
     if key not in preprocessed:
         preprocessed[key] = subprocess.run(
             [*flags, '-iquote', str((ROOT / path).parent), '-E', '-P', '-x', 'c', '-'],
@@ -232,12 +232,18 @@ if selected('download_names'):
 
 if selected('download_parse'):
     path = 'src/PC/client_mp/cl_parse_mp.c'
-    generated = function(path, 'CL_DownloadBlockNumber')
-    generated += ''.join(function(path, n) for n in ['CL_DiskLacks', 'CL_CannotKeepFile'] if present(path, n))
-    if present(path, 'CL_RefuseDownload'):
-        generated += function(path, 'CL_RefuseDownload')
-    generated += function(path, 'CL_ParseDownload')
-    results.append(compile_and_run('download_parse', generated, ['src/PC/qcommon/net_hardening.c']))
+    # Exercise the older layout independently of the 1.3 redirect path.
+    # This tests the parser only. It does not negotiate a live connection.
+    client_flags = flags
+    for extra in ([[]] if codx or args.baseline else [[], ['-DCOD2_PATCH_10=1']]):
+        flags = [*client_flags, *extra]
+        generated = function(path, 'CL_DownloadBlockNumber')
+        generated += ''.join(function(path, n) for n in ['CL_DiskLacks', 'CL_CannotKeepFile'] if present(path, n))
+        if present(path, 'CL_RefuseDownload'):
+            generated += function(path, 'CL_RefuseDownload')
+        generated += function(path, 'CL_ParseDownload')
+        results.append(compile_and_run('download_parse', generated, ['src/PC/qcommon/net_hardening.c']))
+    flags = client_flags
 
 if selected('web_address'):
     results.append(compile_and_run('web_address', '', ['src/PC/client_mp/cl_web_address.c']))

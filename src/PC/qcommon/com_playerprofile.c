@@ -32,7 +32,7 @@ extern int FS_ReadFile(const char *qpath, void **buffer);
 extern void FS_FreeFile(void *buffer);
 extern const char **FS_ListFiles(const char *path, const char *extension, int behavior, int *numfiles, int allocTrackType);
 extern void FS_FreeFileList(const char **list, int allocTrackType);
-extern void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath);
+extern void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath, size_t capacity);
 extern qboolean FS_CreatePath(char *OSPath);
 extern qboolean FS_WriteFile(const char *qpath, const void *buffer, int size);
 extern int I_stricmp(const char *s1, const char *s2);
@@ -120,7 +120,7 @@ int Com_BuildPlayerProfilePath(char *path, int pathSize, const char *format, ...
     va_list vargs;
 
     if (com_playerProfile->current.string[0] == '\0') {
-        Com_Error(0, "Tried to use a player profile before it was set.  This is probably a menu bug.\n");
+        Com_Error(0, "No player is selected. Choose a player in the launcher and try again.\n");
     }
 
     va_start(vargs, format);
@@ -148,7 +148,7 @@ Bool Com_DeletePlayerProfile(const char *profileName)
     int dirCount;
     int found;
     char profilePath[64];
-    char osPath[256];
+    char osPath[COD2_OSPATH];
 
     found = Com_PlayerProfileExists(profileName);
 
@@ -159,9 +159,9 @@ Bool Com_DeletePlayerProfile(const char *profileName)
     Com_BuildPlayerProfilePathForPlayer(profilePath, 64, profileName, "");
 
 #if COD2_RECONCILED
-    FS_BuildOSPath(fs_homepath->current.string, fs_gamedir, profilePath, osPath);
+    FS_BuildOSPath(fs_homepath->current.string, fs_gamedir, profilePath, osPath, sizeof(osPath));
 #else
-    FS_BuildOSPath((fs_basepath)->current.string, (const char *)imp_fs_gamedir, profilePath, osPath);
+    FS_BuildOSPath((fs_basepath)->current.string, (const char *)imp_fs_gamedir, profilePath, osPath, sizeof(osPath));
 #endif
 
     if (!Sys_RemoveDirTree(osPath)) {
@@ -215,8 +215,6 @@ void Com_InitPlayerProfiles(void)
     const char *bufPtr;
     const char *profileName;
     int dirCount;
-    int found;
-    char configFile[64];
 
     ui_playerProfileAlreadyChosen = Dvar_RegisterInt("ui_playerProfileAlreadyChosen", 0, 0, 1, 0x1200);
     {
@@ -234,27 +232,34 @@ void Com_InitPlayerProfiles(void)
     return;
 #endif
 
-    if (FS_ReadFile("players/active.txt", &buf) < 0) {
-
-#if defined(COD2_X64)
-        Com_ExecStartupConfigs(0);
-#else
-        extern void Dvar_SetInt(const dvar_t *dvar, int value);
-        Com_NewPlayerProfile("default");
-        FS_WriteFile("players/active.txt", "default", 7);
-        Com_SetPlayerProfileAndExec("default");
-        Dvar_SetInt(ui_playerProfileAlreadyChosen, 1);
-#endif
-        return;
+    if (FS_ReadFile("players/active.txt", &buf) >= 0) {
+        bufPtr = (const char *)buf;
+        profileName = Com_Parse(&bufPtr);
+        FS_FreeFile(buf);
+    } else {
+        profileName = "";
     }
 
-    bufPtr = (const char *)buf;
-    profileName = Com_Parse(&bufPtr);
-    FS_FreeFile(buf);
-
-    found = Com_PlayerProfileExists(profileName);
-
-    if (!found) {
+    if (!Com_PlayerProfileExists(profileName)) {
+#ifndef DEDICATED
+        /* A direct start has no launcher to create the first player. Leave an existing
+         * choice to the profile menu, ignoring hidden folders just as that menu does. */
+        const char **dirs = FS_ListFiles("players", "/", 1, &dirCount, 3);
+        int i;
+        for (i = 0; i < dirCount && dirs[i][0] == '.'; ++i) {}
+        FS_FreeFileList(dirs, 3);
+        if (i == dirCount) {
+            extern void Dvar_SetInt(const dvar_t *dvar, int value);
+            if (!Com_NewPlayerProfile("default") || !Com_PlayerProfileExists("default") ||
+                !FS_WriteFile("players/active.txt", "default", 7)) {
+                Com_Error(0, "Could not save a new player. Check that you can write to the players folder.\n");
+                return;
+            }
+            Com_SetPlayerProfileAndExec("default");
+            Dvar_SetInt(ui_playerProfileAlreadyChosen, 1);
+            return;
+        }
+#endif
         Com_ExecStartupConfigs(0);
         return;
     }
@@ -277,7 +282,7 @@ Bool Com_NewPlayerProfile(const char *profileName)
     int dirCount;
     int found;
     char profilePath[64];
-    char osPath[256];
+    char osPath[COD2_OSPATH];
 
     found = Com_PlayerProfileExists(profileName);
 
@@ -289,9 +294,9 @@ Bool Com_NewPlayerProfile(const char *profileName)
     Com_BuildPlayerProfilePathForPlayer(profilePath, 64, profileName, "");
 
 #if COD2_RECONCILED
-    FS_BuildOSPath(fs_homepath->current.string, fs_gamedir, profilePath, osPath);
+    FS_BuildOSPath(fs_homepath->current.string, fs_gamedir, profilePath, osPath, sizeof(osPath));
 #else
-    FS_BuildOSPath((fs_basepath)->current.string, (const char *)imp_fs_gamedir, profilePath, osPath);
+    FS_BuildOSPath((fs_basepath)->current.string, (const char *)imp_fs_gamedir, profilePath, osPath, sizeof(osPath));
 #endif
 
     if (FS_CreatePath(osPath)) {

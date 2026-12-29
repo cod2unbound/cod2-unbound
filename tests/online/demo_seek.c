@@ -8,6 +8,8 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <strings.h>
+#include <math.h>
+#include "demo_weapon_idle.h"
 
 /* ---- The recording: message k lies at offset k * 100 -------------------------------------------------- */
 
@@ -41,6 +43,27 @@ static char lastLine[256], dvarValue[64];
 static snapshot_t module_snap;
 static float loudness; /* this and the weapon in hand are numbers that follow the recording */
 static int weapon;
+
+/* Use the production angle calculation both for undrawn steps and for
+ * the first picture at rest. The test weapon has one degree of idle motion. */
+static void idle_angles(int *clock, int msec, vec3_t angles)
+{
+    static WeaponDef def = {.fHipIdleAmount = 100, .hipIdleSpeed = 1};
+    static playerState_t ps;
+    weaponState_t ws = {.ps = &ps, .frametime = (float)msec * 0.001f,
+                        .fLastIdleFactor = 1, .weapIdleTime = clock};
+    BG_AddWeaponIdleAngles(&ws, angles, &def);
+}
+
+static void check_idle(int expected)
+{
+    vec3_t straight = {0}, returned = {0};
+    idle_angles(&expected, 0, straight);
+    idle_angles(&cg->weapIdleTime, 0, returned);
+    for (int i = 0; i < 3; ++i)
+        assert(fabsf(straight[i] - returned[i]) < 0.00001f);
+    assert(cg->weapIdleTime == expected);
+}
 
 static int part_of(int message) { return message >= FIRST_PART; }
 static int time_of(int message)
@@ -121,6 +144,8 @@ qboolean CG_DrawActiveFrame(int time, DemoType type, CubemapShot shot, int size,
         assert(!cg->snap || time - cg->time <= 8); /* a longer one puts a weapon's animation ahead at a round's start */
         ++stepped;
     }
+    vec3_t angles = {0};
+    idle_angles(&cg->weapIdleTime, time - cg->time, angles);
     cg->time = time;
     clock_ms += clock_step;
     take();
@@ -531,6 +556,23 @@ int main(void)
         CL_DemoFactsFrame();
     assert(CL_DemoFacts() && !cl_demoControl.active);
     clock_reads = 0;
+
+    /* Straight playback accumulated a different phase before this stretch (weapon changes, scope
+     * and per-frame rounding). A jump back skips twenty seconds of frames. The phase must still
+     * agree both at a sample and in between, and must not carry over to a different map. */
+    begin(MESSAGES, DEMO_STOP_END);
+    for (int i = 1; i < 1100; ++i) {
+        cg->time = clients[0].serverTime = time_of(i);
+        cg->weapIdleTime = 1731 + cg->time - FIRST_SERVER_TIME;
+        CL_ReadDemoMessage();
+        take();
+    }
+    jump(50000, 50000);
+    check_idle(51731);
+    jump(43217, 43217);
+    check_idle(44948);
+    jump(70000, 70000);
+    assert(cg->weapIdleTime == SECOND_SERVER_TIME + 70000 - map_parts[1].start);
 
     /* Untouched playback and a timedemo hold nothing and jump nowhere. */
     begin(MESSAGES, DEMO_STOP_END);

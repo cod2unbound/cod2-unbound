@@ -47,6 +47,13 @@ files, `r_image_wavelet.c` and `r_image_load_common.c`.
 The damaged archives (issue 1205) affect one file the record already lists and add `unzip.c`.
 The bans on a server the host plays on affect one file the record already lists.
 Recording playback also uses three files already listed. Jumping within a recording updates messages and ambience in `cg_main_mp.c` and the health display in `cg_newDraw_mp.c`. For a jump back it notes the music in `cg_servercmds_mp.c`, the loudness in `cg_snapshot_mp.c` and `snd.c`, and the weapon in hand in `cg_weapons.c`. The recording control bar is drawn in `cl_scrn_mp.c`.
+The weapon clock during a recording jump (issue 1257), the count of eligible
+voters (issue 881) and the system information string (issue 1203) use files
+already listed. Direct starts (issue 1261) add the player profile source.
+Long folders (issue 848) add the two folder helpers, the server ban file
+handler, the search and archive types, and the settings save helper. The
+browser uses short mount names and the same checked joins as the other
+builds. Its settings writer also reserves room for the temporary suffix.
 The earlier review catalogued 52 files
 in ten include-free configurations.
 The browser port review adds 32-bit native source and object controls. Its
@@ -57,6 +64,10 @@ inspection. The compiler controls establish which objects change.
 
 | Entry | Source and functions | Upstream | CoD2 Unbound and player impact | Evidence |
 | --- | --- | --- | --- | --- |
+| First player on a direct start (issue 1261) | [com_playerprofile.c](../../src/PC/qcommon/com_playerprofile.c), `Com_InitPlayerProfiles` | With no active player the client could try to read a profile before one was selected. | When the players folder has no visible profiles, create and select default. Explain a write failure and leave existing players to the selection menu. | The profiles fixture covers missing and stale selections, hidden folders, existing players and a read-only folder. |
+| Test clients and votes (issue 881) | [g_main_mp.c](../../src/PC/game_mp/g_main_mp.c), `CalculateRanks` | A test client counted as a player who never votes. | Count only connected players who can vote, keeping test clients on the scoreboard. | The votes fixture runs a restart with one player and one test client, then repeats the vote with a player in that slot. |
+| Custom map lists (issue 1203) | [q_shared.c](../../src/PC/universal/q_shared.c), `Info_SetValueForKey_Big` | Original dropped fields past 1,024 bytes when building system info. | Use the existing big game-state string capacity of 8,191 bytes plus its terminator. Ordinary info and the wire format stay the same. | In the online infostring fixture six sample maps fit at 947 bytes. Seven lost a field before the fix. Ten now round-trip all fields at 1,283 bytes. A join with an unmodified 1.3 client remains to be checked. |
+| Long game folders (issue 848) | [com_files.c](../../src/PC/universal/com_files.c), [files.c](../../src/PC/qcommon/files.c), [mac_common.c](../../src/Mac/Main/mac_common.c) | A complete file path could contain only 255 bytes. A folder could open successfully and later fail on a longer map or settings name. | Store up to 1,023 bytes plus the terminator for a complete path. Check each destination before writing and explain how to shorten an overlong path. Relative game names and network fields keep their existing limits. | [Native files](../../tests/platform/run_files.py) reads and writes files and reopens archives at five root lengths from 160 through 900 bytes. [Profiles](../../tests/fidelity/profiles.c) checks short buffers and both sides of the limit. |
 | Order of overlapping surfaces | [`r_material_order.h`](../../src/PC/gfx_d3d/r_material_order.h), `MaterialDraw_Update`; [`r_material.c`](../../src/PC/gfx_d3d/r_material.c), `Material_Sort`; [`r_model_load_obj.c`](../../src/PC/gfx_d3d/r_model_load_obj.c), `R_AskForModelMaterials`; [`xmodel.c`](../../src/PC/xanim/xmodel.c), `XModelPrecache`; [`cm_load.c`](../../src/PC/qcommon/cm_load.c), `CM_LoadMap`; [`sv_init_mp.c`](../../src/PC/server_mp/sv_init_mp.c), `SV_SpawnServer` | Orders materials by their sort key and then by the address of their technique set, again after every frame that loaded something. Two that are equal in both keep the order the sort leaves them in. The sort is not stable, and the Mac game was built with another one than the Windows game. So the surface on top depends on the system, on how the map was reached and on what was loaded since. | Every system uses the sort of the Windows game, over the steps in which a player who joins a server loads the map, and keeps that order from the first picture on. Hosting gives the same order as joining. In the original, a hosted match has an order of its own, and it can change during a match. The DirectX 9 and DirectX 7 looks load different effects, so a few surfaces lie the other way round between the two. | Read from the Windows renderer and replayed: all 391 materials of Toujane stand in the same place. In 40 views of four maps, in both looks, a wall in the south of Toujane had 10,165 and 9,874 points that differ clearly from the original's picture and now has 1,848 and 1,383; no view got worse by more than three points. 21 loads each of Downtown and Carentan, by hosting, joining, a renderer restart, a map change and a change of the look, gave one order for each look, and the browser gave the Mac's order. The 15 stock maps have 389 pairs of overlapping materials that are equal in this way. [Issue 280](https://github.com/cod2unbound/cod2-unbound/issues/280), [issue 1211](https://github.com/cod2unbound/cod2-unbound/issues/1211) |
 | Order of equal players and equal things to use (issue 1247) | [`g_main_mp.c`](../../src/PC/game_mp/g_main_mp.c), `CalculateRanks`; [`player_use_mp.c`](../../src/PC/game_mp/player_use_mp.c), `Player_GetUseList` | Leaves the order of equals to the sort of the system the game is built for. Players with the same score and deaths, and things to use whose scores are less than one point apart, stood in another order on a Mac than in the original Windows game. | Every platform takes the order of the Windows 1.3 game, which calls one sort for all of this (0x57ac90, from 0x4fca80 for the ranking and from 0x52e7cd and 0x52e907 for the use key). No score changes. The scoreboard's order of equal players is the server's; the use key decides which of two weapons lying at the same distance is picked up. The game's own server list keeps the system's sort: it is sorted again with every refresh, and there the original's sort would let rows that are equal in everything change places each time. | A Mac server with eight equal players ranked them 7 1 2 3 4 5 6 0 before and ranks them 1 2 3 4 5 6 7 0 now, as the original does. `tests/lp64/game/run.py --test use_list` has three things at one distance. |
 | Mac OpenGL decal depth bias | [`lp64_device_render_state.inc`](../../src/Mac/DirectX_9/lp64_device_render_state.inc), `DeviceRenderState_Set` | Halves the constant polygon offset even though the projection and viewport already preserve the Direct3D depth scale. Decals can remain behind the surface they should cover. | Mac OpenGL uses the full constant offset. The slope term and the game's bias settings stay the same. | The projection maps the Direct3D clip depth to `2z - w`. At the default settings, the constant for a one-step material goes from −128 to −256 units of 24-bit depth. The slope remains −1. [Issue 1097](https://github.com/cod2unbound/cod2-unbound/issues/1097) |
@@ -248,7 +259,7 @@ The shared `va()` limit and its error behavior remain in place.
 | Entry | Source and functions | Original behavior | CoD2 Unbound and player impact | Evidence |
 | --- | --- | --- | --- | --- |
 | Recording pause, speed and step (issue 1139) | [`cl_demo_control.c`](../../src/PC/client_mp/cl_demo_control.c), `CL_DemoControlAdvance`; [`cl_cgame_mp.c`](../../src/PC/client_mp/cl_cgame_mp.c), `CL_SetCGameTime`; [`cl_main_mp.c`](../../src/PC/client_mp/cl_main_mp.c), `CL_Frame`, `CL_Disconnect`; [`cg_draw_mp.c`](../../src/PC/cgame_mp/cg_draw_mp.c), `CG_DrawDisconnect`; [`snd.c`](../../src/PC/snd.c), `SND_Update` | Demo playback uses the client clock. | After the first recording control, playback tracks an independent target server time with fractional milliseconds. `demo_pause` toggles playback, `demo_speed` selects 0.1× through 4×, and `demo_step` advances one snapshot and pauses. Sound follows speeds from 0.5× to 2× and is silent at the other speeds. Pausing holds the picture and sound channels without a connection warning. | The client-clock and timeout tests cover the recording clock, round reset and live packet handling. Whole-recording Mac OpenGL traces match the prior build with the controls unused. Paused pictures taken ten seconds apart are identical on Mac OpenGL and Metal. The clock stays paused after stepping across a round restart on Metal. These checks cover both editions. |
-| Jumping in a recording (issue 1139) | [`cl_demo_seek.c`](../../src/PC/client_mp/cl_demo_seek.c), `CL_DemoSeek`, `CL_DemoSeekFrame`, `CL_DemoHoldAtEnd`, `CL_DemoStartAt`; [`cl_cgame_mp.c`](../../src/PC/client_mp/cl_cgame_mp.c), `CL_SetCGameTime`, `CL_GetServerCommand`; [`cl_main_mp.c`](../../src/PC/client_mp/cl_main_mp.c), `CL_PlayDemo_f`, `CL_ReadDemoMessage`; [`msg_mp.c`](../../src/PC/qcommon/msg_mp.c), `MSG_UnpackByTable`; one-line checks in [`cg_ents_mp.c`](../../src/PC/cgame_mp/cg_ents_mp.c), [`cg_event_mp.c`](../../src/PC/cgame_mp/cg_event_mp.c), [`cg_main_mp.c`](../../src/PC/cgame_mp/cg_main_mp.c), [`cg_marks_mp.c`](../../src/PC/cgame_mp/cg_marks_mp.c), [`cg_servercmds_mp.c`](../../src/PC/cgame_mp/cg_servercmds_mp.c), [`cg_view_mp.c`](../../src/PC/cgame_mp/cg_view_mp.c), [`cg_newDraw_mp.c`](../../src/PC/cgame_mp/cg_newDraw_mp.c), [`Fxexport.c`](../../src/PC/EffectsCore/Fxexport.c), [`r_scene.c`](../../src/PC/gfx_d3d/r_scene.c), [`snd.c`](../../src/PC/snd.c), [`cl_keys_mp.c`](../../src/PC/client_mp/cl_keys_mp.c), [`cl_scrn_mp.c`](../../src/PC/client_mp/cl_scrn_mp.c) (`SCR_UpdateScreen`) and [`cl_parse_mp.c`](../../src/PC/client_mp/cl_parse_mp.c) | A recording plays from its first message to its last and then returns to the menu. | `demo_seek <milliseconds>` goes to that time of the recording, forward or back and over a map change; `demo_round next` and `demo_round previous` go to a round's start; `demo <name> <milliseconds>` starts there. Every message up to the target is read and every snapshot taken without being drawn. For a jump back an earlier state is put back first. One is kept for about every half minute that is played or jumped over ([`cl_demo_places.c`](../../src/PC/client_mp/cl_demo_places.c)), as its difference from the state after the map's first message; a jump goes to the last one that leaves room for the frames before the target, and without one to that first state. All of them together take at most 64 MB, in the browser 24 MB. When they no longer fit, every other one goes. A kept state has the client, the game module, the settings the recording has changed, the music it plays, the loudness and echo it has set, and what each weapon in hand is doing ([`cg_weapons.c`](../../src/PC/cgame_mp/cg_weapons.c), `CG_KeepViewWeapons`). Which movement a weapon starts depends on the one it had last, and the view can turn with it. No frame is drawn from inside a jump, also when an item is loaded that the recording's own list leaves out; such a frame ended by clearing state the jump still needed. The last thirty seconds run as frames that are not drawn, because only a frame moves a player's legs: before, a player who had been running for longer than five seconds stood at another point of the step than in straight playback. The last five seconds run with effects and kill lines, without sound. Bullet holes and other marks are as old as the round, so each is noted once with the snapshot it came with (`CL_DemoMark`), and the newest 1,024, all the game shows, are made again five seconds before the target. An effect that a jump leaves out still gives its marks ([`FxScheduler.c`](../../src/PC/EffectsCore/FxScheduler.c), `FxScheduler_PlayEffect`), by the distance from the recording player. At most 32,768 are kept for a map, 2 MB of the 64; then the older half goes. A muzzle flash can still be lit after a jump and out in straight playback, or the other way round: it starts with the first frame after its shot, so its start differs by up to a frame between two straight playbacks as well. Escape stops a long jump where it is. Once a control has been used, the last picture stays at the end, and a damaged recording stops at its last good moment with one line in the console. A new map inside a recording starts the playback clock afresh; before, a controlled clock kept the old map's time. The Mac and Windows builds have this; the 32-bit builds do not. | The `demo_seek` and `demo_unpack` tests cover every kind of jump, both ends, damaged and overlong recordings and the table for unpacking. The `demo_places` test covers what is kept: any state comes back word for word, the room is never passed, and what is thinned out still reaches from the start to the end. On Metal, in both editions, 14 recordings were compared at 50 moments each, a jump against straight playback. Positions, entities, config strings, scores, clock and sound levels are equal, whether the jump begins at a kept state or at the start of the map, and so are the weapon in hand and the movement it plays. The view is equal to within half a degree. Players and bodies are equal too: 353 players and 222 bodies at 80 moments of two recordings stand at the same point of their movement as in a straight playback that runs through to the moment. The straight playback has to be one without a stop, because a stopped picture moves the legs a little; an earlier comparison stopped at every moment and found 341 of 3,640 players different. Not equal: the weapon is held up to 1.9 degrees differently, and two straight playbacks differ by at most 0.15 degrees. Marks at 78 moments: 8,004 in straight playback, of which 27 are missing after a jump and 39 are others, all where the game has no room for more; before, 6,706 were missing. Bob, sway and compass follow the length of the frames, and the camera's shake starts at a random phase; those differ between two straight playbacks as well. How far shadows reach follows the time between two drawn frames. It starts afresh at the end of a jump (`R_ResetShadowCookies`), because a long jump counted as one frame and left the players without shadows. Marks and entities can lie at other addresses. The game notes when a part of the HUD was last shown as it draws it, and a jump draws nothing, so these times can differ after a jump, and a part that fades can be seen a little longer or shorter. 400 random jumps and 60 damaged recordings with the address sanitizer gave no report from this code. A recording played without any control gives the same line of numbers for every frame as the build before. |
+| Jumping in a recording (issue 1139) | [`cl_demo_seek.c`](../../src/PC/client_mp/cl_demo_seek.c), `CL_DemoSeek`, `CL_DemoSeekFrame`, `CL_DemoHoldAtEnd`, `CL_DemoStartAt`; [`cl_cgame_mp.c`](../../src/PC/client_mp/cl_cgame_mp.c), `CL_SetCGameTime`, `CL_GetServerCommand`; [`cl_main_mp.c`](../../src/PC/client_mp/cl_main_mp.c), `CL_PlayDemo_f`, `CL_ReadDemoMessage`; [`msg_mp.c`](../../src/PC/qcommon/msg_mp.c), `MSG_UnpackByTable`; one-line checks in [`cg_ents_mp.c`](../../src/PC/cgame_mp/cg_ents_mp.c), [`cg_event_mp.c`](../../src/PC/cgame_mp/cg_event_mp.c), [`cg_main_mp.c`](../../src/PC/cgame_mp/cg_main_mp.c), [`cg_marks_mp.c`](../../src/PC/cgame_mp/cg_marks_mp.c), [`cg_servercmds_mp.c`](../../src/PC/cgame_mp/cg_servercmds_mp.c), [`cg_view_mp.c`](../../src/PC/cgame_mp/cg_view_mp.c), [`cg_newDraw_mp.c`](../../src/PC/cgame_mp/cg_newDraw_mp.c), [`Fxexport.c`](../../src/PC/EffectsCore/Fxexport.c), [`r_scene.c`](../../src/PC/gfx_d3d/r_scene.c), [`snd.c`](../../src/PC/snd.c), [`cl_keys_mp.c`](../../src/PC/client_mp/cl_keys_mp.c), [`cl_scrn_mp.c`](../../src/PC/client_mp/cl_scrn_mp.c) (`SCR_UpdateScreen`) and [`cl_parse_mp.c`](../../src/PC/client_mp/cl_parse_mp.c) | A recording plays from its first message to its last and then returns to the menu. | `demo_seek <milliseconds>` goes to that time of the recording, forward or back and over a map change; `demo_round next` and `demo_round previous` go to a round's start; `demo <name> <milliseconds>` starts there. Every message up to the target is read and every snapshot taken without being drawn. For a jump back an earlier state is put back first. One is kept for about every half minute that is played or jumped over ([`cl_demo_places.c`](../../src/PC/client_mp/cl_demo_places.c)), as its difference from the state after the map's first message; a jump goes to the last one that leaves room for the frames before the target, and without one to that first state. All of them together take at most 64 MB, in the browser 24 MB. When they no longer fit, every other one goes. A kept state has the client, the game module, the settings the recording has changed, the music it plays, the loudness and echo it has set, and what each weapon in hand is doing ([`cg_weapons.c`](../../src/PC/cgame_mp/cg_weapons.c), `CG_KeepViewWeapons`). Which movement a weapon starts depends on the one it had last, and the view can turn with it. No frame is drawn from inside a jump, also when an item is loaded that the recording's own list leaves out; such a frame ended by clearing state the jump still needed. The last thirty seconds run as frames that are not drawn, because only a frame moves a player's legs: before, a player who had been running for longer than five seconds stood at another point of the step than in straight playback. The last five seconds run with effects and kill lines, without sound. Bullet holes and other marks are as old as the round, so each is noted once with the snapshot it came with (`CL_DemoMark`), and the newest 1,024, all the game shows, are made again five seconds before the target. An effect that a jump leaves out still gives its marks ([`FxScheduler.c`](../../src/PC/EffectsCore/FxScheduler.c), `FxScheduler_PlayEffect`), by the distance from the recording player. At most 32,768 are kept for a map, 2 MB of the 64; then the older half goes. A muzzle flash can still be lit after a jump and out in straight playback, or the other way round: it starts with the first frame after its shot, so its start differs by up to a frame between two straight playbacks as well. Escape stops a long jump where it is. Once a control has been used, the last picture stays at the end, and a damaged recording stops at its last good moment with one line in the console. A new map inside a recording starts the playback clock afresh; before, a controlled clock kept the old map's time. The Mac and Windows builds have this; the 32-bit builds do not. | The `demo_seek` and `demo_unpack` tests cover every kind of jump, both ends, damaged and overlong recordings and the table for unpacking. The `demo_places` test covers what is kept: any state comes back word for word, the room is never passed, and what is thinned out still reaches from the start to the end. On Metal, in both editions, 14 recordings were compared at 50 moments each, a jump against straight playback. Positions, entities, config strings, scores, clock and sound levels are equal, whether the jump begins at a kept state or at the start of the map, and so are the weapon in hand and the movement it plays. The view is equal to within half a degree. Players and bodies are equal too: 353 players and 222 bodies at 80 moments of two recordings stand at the same point of their movement as in a straight playback that runs through to the moment. The straight playback has to be one without a stop, because a stopped picture moves the legs a little; an earlier comparison stopped at every moment and found 341 of 3,640 players different. Before issue 1257 the weapon was held up to 1.9 degrees differently, against 0.15 degrees between two straight playbacks. A return now restores the shared weapon and scope idle clock from nearby frames already watched. Skipped snapshots missed its advances and longer frames round them differently. The clock test checks an exact and an in-between time and a new map. A new picture comparison is still due. Marks at 78 moments: 8,004 in straight playback, of which 27 are missing after a jump and 39 are others, all where the game has no room for more; before, 6,706 were missing. Bob, sway and compass follow the length of the frames, and the camera's shake starts at a random phase; those differ between two straight playbacks as well. How far shadows reach follows the time between two drawn frames. It starts afresh at the end of a jump (`R_ResetShadowCookies`), because a long jump counted as one frame and left the players without shadows. Marks and entities can lie at other addresses. The game notes when a part of the HUD was last shown as it draws it, and a jump draws nothing, so these times can differ after a jump, and a part that fades can be seen a little longer or shorter. 400 random jumps and 60 damaged recordings with the address sanitizer gave no report from this code. A recording played without any control gives the same line of numbers for every frame as the build before. |
 | The player's settings while a recording plays | [`cl_demo_seek.c`](../../src/PC/client_mp/cl_demo_seek.c), `CL_DemoRememberDvar`, `CL_DemoDvarChanged`, `CL_DemoSavedValue`, `CL_DemoSeekReset`; [`cg_servercmds_mp.c`](../../src/PC/cgame_mp/cg_servercmds_mp.c), `CG_SetClientDvarFromServer`; [`dvar_cmds.c`](../../src/PC/qcommon/dvar_cmds.c), `Dvar_WriteVariables` | A server can set a setting of the player's game, and the command that does it is part of the recording. Watching the recording sets it again, the game saves it, and it stays after the recording. | The recording still sets it for as long as it plays. The player's file keeps the value from before, also while the recording plays, so a crash or a closed tab in the middle changes nothing. On leaving, the setting itself goes back as well. A setting that the player changes while watching stays changed. On a server nothing is different. The Mac, Windows and browser builds have this; the 32-bit builds do not and get two functions that do nothing in [`cl_demo_seek.h`](../../src/PC/client_mp/cl_demo_seek.h). | The `demo_settings` test runs the real server command, settings and writer: during playback, after leaving, after quitting without another frame, over a map change, after a jump back to the start and to a kept state, for a value outside a setting's limits and for a setting that waits for a restart. |
 | Recording cameras (issue 1139) | [`cg_demo_camera.c`](../../src/PC/cgame_mp/cg_demo_camera.c), `CL_DemoCameraAllowed`, `CG_DemoCameraUpdate`; [`cg_view_mp.c`](../../src/PC/cgame_mp/cg_view_mp.c), `CG_OffsetThirdPersonView`; [`cg_players_mp.c`](../../src/PC/cgame_mp/cg_players_mp.c), `CG_Player`, `CG_PlayerFloatSprite` | Playback opens from the recording player's viewpoint. | `demo_camera` selects the recording player, follow camera or free camera. `demo_follow` switches players. Follow uses the third-person wall trace and holds its view if the player is absent. When a new map begins without the followed player, the picture is the recording player's until they are seen there, and a line says so; the same line is said when a free camera's place lies outside the new map. Free camera moves within map bounds on wall time, including while paused. Both camera controls require local recording playback. A player whose eyes are closer than 40 units to such a camera is not drawn. Neither is an icon over a player within 64 units of it. | The `demo_camera` hardening test covers command refusal in connected, recording, and timedemo states, pointer capture, free movement at all six playback speeds, map bounds, a followed player leaving and reappearing, a new map without them, and icons near the camera. On Mac OpenGL a recording of two maps was watched before and after with a player of the first map followed and with a free camera outside the first map's limits. |
 | Recording control bar (issue 1139) | [`cg_demo_bar.c`](../../src/PC/cgame_mp/cg_demo_bar.c), [`cg_demo_bar_layout.c`](../../src/PC/cgame_mp/cg_demo_bar_layout.c); [`cl_keys_mp.c`](../../src/PC/client_mp/cl_keys_mp.c), `CL_KeyEvent`; [`cl_demo_control.c`](../../src/PC/client_mp/cl_demo_control.c), `CL_DemoLeave_f`; [`cl_input.c`](../../src/PC/client_mp/cl_input.c), `CL_MouseEvent`; [`cl_scrn_mp.c`](../../src/PC/client_mp/cl_scrn_mp.c), `SCR_UpdateFrame`; [`cg_draw_mp.c`](../../src/PC/cgame_mp/cg_draw_mp.c), `CG_Draw2D`; [`cg_hudelem_mp.c`](../../src/PC/cgame_mp/cg_hudelem_mp.c), `CG_Draw2dHudElems`; [`ui_shared_mp.c`](../../src/PC/ui_mp/ui_shared_mp.c), `Menu_Paint` | A recording has no controls. Almost any key opens the main menu over it, and at its end the game goes back to the menu. | Moving the mouse shows a bar with a time line, the rounds, kills and bombs on it, and the controls; it goes after three seconds and is never in a screenshot. While it is there, what the HUD draws in the lower part of the screen is left out. Until a control is used every key does what it did. After that the bar's keys work with the bar hidden too, other keys no longer open the menu, and at the end the last picture stays with "Watch Again" and "Leave". "Leave" is `demo_leave`: it quits a game that was started with the recording on its command line, and otherwise goes to the main menu as a recording's own end does, without the error box `disconnect` puts there. Escape, the console and the function keys never change. The pictures are the game's own, looked up by name; without them plain fills are drawn. | The `demo_bar` hardening test covers the places, the marks and the keys. A scripted player used every control by mouse and by key in all three cameras, over rounds, a change of maps, the end and a damaged recording, in both editions. Playback with the bar unused matches the build without it pose for pose. |
@@ -1123,13 +1134,13 @@ and their reviewed commit.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
-  "wasm_reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+  "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
+  "wasm_reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
   "wasm_source_reviews": [
     {
       "label": "Browser whole view at odd display sizes",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/gfx_d3d/r_scene.c",
@@ -1142,7 +1153,7 @@ and their reviewed commit.
     {
       "label": "Browser icons at odd display sizes and the menu over a recording",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/gfx_d3d/rb_state.c",
@@ -1158,7 +1169,7 @@ and their reviewed commit.
     {
       "label": "Browser stream playback and Web Audio",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/win32/snd_driver.c",
@@ -1178,7 +1189,7 @@ and their reviewed commit.
     {
       "label": "Browser archive installation",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/cod2_feature_config.h",
         "src/web/web_download.c",
@@ -1195,7 +1206,7 @@ and their reviewed commit.
     {
       "label": "Browser legacy effect channel scale",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/EffectsCore/FxTemplate.c",
@@ -1209,7 +1220,7 @@ and their reviewed commit.
     {
       "label": "Browser player profile storage",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/web/dvar_register.h",
         "src/Mac/Main/mac_common.c",
@@ -1225,7 +1236,7 @@ and their reviewed commit.
     {
       "label": "Browser executable and library random seed initialization",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/PC/universal/com_math.c",
         "src/PC/client_mp/cl_main_mp.c",
@@ -1240,7 +1251,7 @@ and their reviewed commit.
     {
       "label": "Browser confirmation of recommended settings changes",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/Mac/Main/mac_main.c",
         "src/PC/qcommon/common.c"
@@ -1252,7 +1263,7 @@ and their reviewed commit.
     {
       "label": "Browser GPU and memory detection for recommended settings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/Mac/Main/mac_main.c",
         "src/PC/qcommon/common.c"
@@ -1265,7 +1276,7 @@ and their reviewed commit.
     {
       "label": "Browser server brush and entity collision",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/common_types.h",
         "src/PC/qcommon/cm_trace.c",
@@ -1287,7 +1298,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer use selection",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/common_types.h",
         "src/PC/game_mp/g_utils_mp.c",
@@ -1301,7 +1312,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x shotgun spread",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/PC/game_mp/g_main_mp.c",
         "src/PC/game_mp/g_active_mp.c",
@@ -1315,7 +1326,7 @@ and their reviewed commit.
     {
       "label": "Browser player end-frame state",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/common_types.h",
         "src/PC/game_mp/player_use_mp.c",
@@ -1329,7 +1340,7 @@ and their reviewed commit.
     {
       "label": "Browser game links and startup arguments",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1351,7 +1362,7 @@ and their reviewed commit.
     {
       "label": "Browser retail menu controls",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1369,7 +1380,7 @@ and their reviewed commit.
     {
       "label": "Browser menu field declarations",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/common_types.h",
         "src/PC/ui_mp/ui_shared_mp.c",
@@ -1382,7 +1393,7 @@ and their reviewed commit.
     {
       "label": "Browser voice settings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/PC/snd.c",
         "src/web/dvar_register.h",
@@ -1398,7 +1409,7 @@ and their reviewed commit.
     {
       "label": "Browser speech codec",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/com_random.h",
@@ -1427,7 +1438,7 @@ and their reviewed commit.
     {
       "label": "Browser voice capture and relay",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/win32/win_voice.c",
@@ -1449,7 +1460,7 @@ and their reviewed commit.
     {
       "label": "Browser scripted HUD drawing",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/universal/win_sort.h",
@@ -1465,7 +1476,7 @@ and their reviewed commit.
     {
       "label": "Browser host scripted HUD fields",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/script/scr_vm.c",
@@ -1478,7 +1489,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer loading stages",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/PC/cgame_mp/cg_main_mp.c",
         "src/PC/cgame_mp/cg_registergraphics_new.c",
@@ -1493,7 +1504,7 @@ and their reviewed commit.
     {
       "label": "Browser host chat recipients and status replies",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/PC/game_mp/g_main_mp.c",
         "src/PC/qcommon/files.c",
@@ -1513,7 +1524,7 @@ and their reviewed commit.
     {
       "label": "Browser display modes and archived graphics settings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
@@ -1536,7 +1547,7 @@ and their reviewed commit.
     {
       "label": "Browser arena game modes",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/PC/ui_mp/ui_main_mp.c",
         "src/headers/cod2_platform.h",
@@ -1551,7 +1562,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x map-change callbacks",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/web/seams/sv_ccmds_mp/01.inc",
@@ -1571,7 +1582,7 @@ and their reviewed commit.
     {
       "label": "Browser world vertex colors",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/Mac/DirectX_9/CDirect3DDevice.c",
         "src/Mac/DirectX_9/CDirect3DVertexBuffer.c",
@@ -1592,7 +1603,7 @@ and their reviewed commit.
     {
       "label": "Browser pixel centers and R32F texture mapping",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/Mac/DirectX_9/CDirect3DDevice.c",
         "src/PC/gfx_d3d/rb_backend.c",
@@ -1606,7 +1617,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x film controls",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/PC/gfx_d3d/r_cod2x_film.c",
         "src/PC/gfx_d3d/r_init.c",
@@ -1623,7 +1634,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x profile and archive selection",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/PC/qcommon/cod2x_policy.h",
         "src/PC/universal/com_files.c",
@@ -1646,7 +1657,7 @@ and their reviewed commit.
     {
       "label": "Browser DX7 light-grid lookup and directional lighting",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/common_types.h",
         "src/PC/gfx_d3d/r_bsp.c",
@@ -1661,7 +1672,7 @@ and their reviewed commit.
     {
       "label": "Browser Gaussian and glow pass construction",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/web/seams/r_rendertarget/01.inc",
@@ -1676,7 +1687,7 @@ and their reviewed commit.
     {
       "label": "Browser rotation around an axis",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/PC/EffectsCore/FxUtil.c",
         "src/PC/EffectsCore/FxScheduler.c",
@@ -1689,7 +1700,7 @@ and their reviewed commit.
     {
       "label": "Browser visibility-plane caches",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/common_types.h",
@@ -1702,7 +1713,7 @@ and their reviewed commit.
     {
       "label": "Browser DX9 outdoor height map",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/web/seams/rb_shade/01.inc",
@@ -1722,7 +1733,7 @@ and their reviewed commit.
     {
       "label": "Browser program images and automatic texture detail",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/PC/gfx_d3d/r_rendertarget.c",
         "src/PC/gfx_d3d/r_texturemem.c",
@@ -1738,7 +1749,7 @@ and their reviewed commit.
     {
       "label": "Browser post-sun and saved-screen image ownership",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/web/seams/r_rendertarget/01.inc",
@@ -1753,7 +1764,7 @@ and their reviewed commit.
     {
       "label": "Browser screen text callbacks, renderer export slots and recording label",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/PC/gfx_d3d/r_font.c",
         "src/PC/gfx_d3d/r_init.c",
@@ -1768,7 +1779,7 @@ and their reviewed commit.
     {
       "label": "Browser font drawing uses the typed command submission call",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/PC/qcommon/cod2x.h"
       ],
@@ -1779,7 +1790,7 @@ and their reviewed commit.
     {
       "label": "Browser static 2D textures",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/cod2_host.h",
@@ -1807,7 +1818,7 @@ and their reviewed commit.
     {
       "label": "Browser volume image mip and slice upload dispatch",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [],
       "sources": [
         "src/PC/gfx_d3d/r_image_load_common.c"
@@ -1816,7 +1827,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x HUD settings and chat placeholder handling",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/PC/qcommon/cod2x.h"
       ],
@@ -1828,7 +1839,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer event dispatch",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1846,7 +1857,7 @@ and their reviewed commit.
     {
       "label": "Browser moving platforms and looped effect dispatch",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1866,7 +1877,7 @@ and their reviewed commit.
     {
       "label": "Browser server item movement and attachment points",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/PC/universal/com_math.c"
       ],
@@ -1878,7 +1889,7 @@ and their reviewed commit.
     {
       "label": "Browser graphics device and texture memory",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/Mac/Tools/MacDisplay.c",
@@ -1898,7 +1909,7 @@ and their reviewed commit.
     {
       "label": "Browser skinned vertices and sprite projection",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [],
       "sources": [
         "src/Mac/DirectX_9/CDirect3DVertexBuffer.c",
@@ -1908,7 +1919,7 @@ and their reviewed commit.
     {
       "label": "Browser player and corpse animation",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/PC/cgame_mp/cg_view_mp.c",
         "src/PC/cgame_mp/cg_ents_mp.c"
@@ -1922,7 +1933,7 @@ and their reviewed commit.
     {
       "label": "Browser mover collision masks",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [],
       "sources": [
         "src/PC/game_mp/g_mover_mp.c"
@@ -1931,7 +1942,7 @@ and their reviewed commit.
     {
       "label": "Browser JPEG capture and texture decoding",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/win32/win_jpeg.h",
         "src/PC/jpeg-6/jpeglib.h",
@@ -1945,7 +1956,7 @@ and their reviewed commit.
     {
       "label": "Browser player prediction",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/PC/cgame_mp/cg_ents_mp.c"
       ],
@@ -1957,7 +1968,7 @@ and their reviewed commit.
     {
       "label": "Browser movement and weapon state",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [],
       "sources": [
         "src/PC/bgame/bg_pmove.c",
@@ -1968,7 +1979,7 @@ and their reviewed commit.
     {
       "label": "Browser console toggle and menu keyboard input",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/platform/macos_input_policy.h",
         "src/platform/macos_system.c",
@@ -1994,7 +2005,7 @@ and their reviewed commit.
     {
       "label": "Browser console viewport height",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [],
       "sources": [
         "src/PC/client_mp/screen_placement_mp.c"
@@ -2003,7 +2014,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer compass markers",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/cod2_platform.h"
       ],
@@ -2014,7 +2025,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer scoreboard",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/cod2_platform.h"
       ],
@@ -2025,7 +2036,7 @@ and their reviewed commit.
     {
       "label": "Browser renderer commands and sun settings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
@@ -2044,7 +2055,7 @@ and their reviewed commit.
     {
       "label": "Browser sun sprites and flares",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/common_types.h",
@@ -2063,7 +2074,7 @@ and their reviewed commit.
     {
       "label": "Browser shared registration declarations",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
@@ -2086,7 +2097,7 @@ and their reviewed commit.
     {
       "label": "Browser language selection",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
@@ -2103,7 +2114,7 @@ and their reviewed commit.
     {
       "label": "Browser game memory reservation",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
@@ -2119,7 +2130,7 @@ and their reviewed commit.
     {
       "label": "Browser local automatic recordings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/client_mp/cl_main_mp.c",
@@ -2133,7 +2144,7 @@ and their reviewed commit.
     {
       "label": "Browser dvar declarations",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
@@ -2149,7 +2160,7 @@ and their reviewed commit.
     {
       "label": "Browser offhand HUD opacity",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/cgame_mp/cg_newDraw_mp.c",
@@ -2162,7 +2173,7 @@ and their reviewed commit.
     {
       "label": "Browser server list and cached flags",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/cod2_feature_config.h",
@@ -2186,7 +2197,7 @@ and their reviewed commit.
     {
       "label": "Browser menu macro expansion",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/botlib/l_script.c",
@@ -2199,7 +2210,7 @@ and their reviewed commit.
     {
       "label": "Browser function declarations",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [],
       "sources": [
         "src/PC/qcommon/msg_mp.c",
@@ -2225,7 +2236,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x client controls, identity and match host",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/web/seams/cod2x_runtime/01.inc",
         "src/web/seams/linux_input/01.inc",
@@ -2269,7 +2280,7 @@ and their reviewed commit.
     {
       "label": "Browser match summaries",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/web/match_history.c",
         "src/web/seams/common/10.inc",
@@ -2287,7 +2298,7 @@ and their reviewed commit.
     {
       "label": "Browser last minute of a game",
       "base": "80d4c83f5cbe397e5587920f5703c61376dc0736",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/web/last_minute.c",
         "src/PC/qcommon/last_minute.c",
@@ -2302,7 +2313,7 @@ and their reviewed commit.
     {
       "label": "Browser recording player",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/headers/cod2_host.h",
         "src/web/seams/cl_demo_seek/01.inc",
@@ -2328,7 +2339,7 @@ and their reviewed commit.
     {
       "label": "Browser render scale",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/web/seams/r_rendertarget/03.inc",
         "src/web/seams/rb_backend/01.inc",
@@ -2349,7 +2360,7 @@ and their reviewed commit.
     {
       "label": "Browser fixed drawing programs",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [
         "src/web/webgl2_compat.c"
       ],
@@ -2360,7 +2371,7 @@ and their reviewed commit.
     {
       "label": "Browser script compiler and script memory",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [],
       "sources": [
         "src/PC/script/scr_compiler.c",
@@ -2374,7 +2385,7 @@ and their reviewed commit.
     {
       "label": "Browser corrections the Mac and Windows builds already had",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "5c39812f60a9bb97c6f218df94bfca740e4243fa",
+      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
       "dependencies": [],
       "sources": [
         "src/PC/EffectsCore/FxArchive.c",
@@ -2447,6 +2458,13 @@ and their reviewed commit.
     }
   ],
   "entries": [
+    {"id": "Complete paths when visiting directory entries", "source": "src/Mac/Tools/MacFiles.c"},
+    {"id": "Room for a folder separator and item", "source": "src/Mac/Tools/MacFolders.c"},
+    {"id": "First player on a direct start", "source": "src/PC/qcommon/com_playerprofile.c"},
+    {"id": "Full path to the server ban file", "source": "src/PC/server_mp/cod2x_server.c"},
+    {"id": "Search directory path storage", "source": "src/headers/PC/universal/com_types.h"},
+    {"id": "Archive and native temporary download path storage", "source": "src/headers/cod2_defs.h"},
+    {"id": "Settings and temporary save paths", "source": "src/web/seams/com_files/03.inc"},
     {"id": "Effect attachment orientation", "source": "src/PC/EffectsCore/FxPrimitives.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/EffectsCore/FxPrimitives.c.o"]},
     {"id": "Effect flag terminator", "source": "src/PC/EffectsCore/FxTemplate.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/EffectsCore/FxTemplate.c.o"]},
     {"id": "Weapon parser result and file header check", "source": "src/PC/bgame/bg_weapons_load_obj.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/bgame/bg_weapons_load_obj.c.o"]},

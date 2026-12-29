@@ -75,7 +75,23 @@ with zipfile.ZipFile(base / 'Packs' / 'Case.IWD', 'w') as archive:
     archive.writestr('SubDir/FromPack.cfg', b'ARCHIVE')
 print('fixture directory=' + str(fixture), flush=True)
 print('fixture filesystem case_sensitive=' + str(sensitive), flush=True)
-subprocess.run([str(out / 'files')], cwd=fixture, env=fixture_env, check=True)
+# Use absolute paths independent of the length of the build directory.
+with tempfile.TemporaryDirectory(prefix='ospath-') as scratch:
+    roots = []
+    for length in (160, 200, 255, 400, 900):
+        root = Path(scratch).resolve() / str(length)
+        while length - len(os.fsencode(root)) > 120:
+            root /= 'p' * 100
+        root /= 'x' * (length - len(os.fsencode(root)) - 1)
+        assert len(os.fsencode(root)) == length
+        roots.append(str(root))
+        (root / 'MoD/SubDir').mkdir(parents=True)
+        (root / 'MoD/SubDir/Case.cfg').write_text('ORIGINAL')
+        with zipfile.ZipFile(root / 'MoD/Case.IWD', 'w') as archive:
+            archive.writestr('SubDir/FromPack.cfg', b'ARCHIVE')
+    subprocess.run([str(out / 'files'), *roots], cwd=fixture, env=fixture_env, check=True)
+    for root in roots:
+        assert (Path(root) / 'MoD/SubDir/Saved.cfg').read_text() == 'SAVED'
 # Check physical names/content as well as the virtual view: no accidental aliases.
 assert (base / 'Twin.cfg').read_text() == 'CANONICAL'
 assert (base / 'SubDir' / 'CASE.CFG').read_text() == 'TEXT'

@@ -319,13 +319,15 @@ int main(int argc, char **argv)
     }
 #endif
     for (i = 1; i < argc; i++) {
-        int len = strlen(argv[i]);
-        if (offset + len + 2 >= (int)sizeof(cmdLine))
-            break;
+        size_t len = strlen(argv[i]);
+        if (len + (offset > 0) >= sizeof(cmdLine) - offset) {
+            fprintf(stderr, "The launch options are too long. Shorten the folder paths or remove some options.\n");
+            return 1;
+        }
         if (offset > 0)
             cmdLine[offset++] = ' ';
         memcpy(cmdLine + offset, argv[i], len);
-        offset += len;
+        offset += (int)len;
     }
     cmdLine[offset] = '\0';
 
