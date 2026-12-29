@@ -82,6 +82,17 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(result[:5], [b'1',b'smoke',b'890',b'2.5',b'1'])
         self.assertEqual((len(result), result[5+21], result[-1]), (51, b'0.5', b'0.2'))
 
+    def test_walk_approach(self):
+        import argparse
+        import calls_walk
+        self.assertEqual(calls_walk.via_node('12/crouch'), (12,1))
+        self.assertEqual(calls_walk.via_node('19'), (19,0))
+        for bad in ('-1', '0', '65536', '12/run'):
+            with self.assertRaises(argparse.ArgumentTypeError):
+                calls_walk.via_node(bad)
+        seen = calls_walk.report(['walk-via 10 12','walk-via 16 19'])
+        self.assertEqual(seen['via_reached'], [12,19])
+
     def test_walk_result(self):
         import calls_walk
         result = calls_walk.report(['walk-goal 3 2 TASK', 'walk-trigger 5 1',

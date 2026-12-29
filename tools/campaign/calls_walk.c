@@ -24,6 +24,8 @@ typedef struct {
     float prompt[3], retreat[3];
     unsigned retreatUntil, detourTick, detours;
     SpId useTarget;
+    unsigned viaCount, viaIndex;
+    struct { unsigned slot, buttons; const float *point; } via[64];
     float distance, closest;
     const char *reason;
 } Walker;
@@ -372,6 +374,33 @@ static void Withdraw(Walker *w)
     w->useTarget = (SpId){0};
 }
 
+/* Optional approach through named map slots. The target must belong to
+   the audited graph. Only controls cross the boundary into the world. */
+static int ApproachNodes(Walker *w)
+{
+    SpHost *h = w->m->world->host;
+    const float *p = h->entities[0].pose.origin;
+    while (w->viaIndex < w->viaCount) {
+        const float *q = w->via[w->viaIndex].point;
+        if (Near(p,q,14)) {
+            printf("walk-via %u %u\n",h->state.tick,w->via[w->viaIndex].slot);
+            ++w->viaIndex;
+            continue;
+        }
+        SpInput *in = &w->player.input;
+        if (!w->via[w->viaIndex].buttons && !Near(p,q,64)) {
+            Steer(w,q);
+            return 1;
+        }
+        in->yaw = atan2f(q[1]-p[1],q[0]-p[0])*(180/M_PI);
+        in->buttons = w->via[w->viaIndex].buttons;
+        in->forward = 127;
+        w->reason = w->stuck >= 12 ? "obstructed" : "via-node";
+        return 1;
+    }
+    return 0;
+}
+
 static int Move(SpHost *h)
 {
     Walker *w = h->context;
@@ -398,8 +427,10 @@ static int Move(SpHost *h)
     else if (*ui->menu) w->reason = "menu";
     else if (dest) {
         w->closest = fminf(w->closest,sqrtf(NavDistance2(h->entities[0].pose.origin,dest)));
-        Steer(w,ApproachUse(w,Defend(w,dest)));
-        if (w->useTarget.generation) Plant(w);
+        if (!ApproachNodes(w)) {
+            Steer(w,ApproachUse(w,Defend(w,dest)));
+            if (w->useTarget.generation) Plant(w);
+        }
         if (w->post >= 0 && !strcmp(w->reason,"at-marker")) w->reason = "at-cover";
     }
     else w->reason = index < 0 ? "no-objective" : "no-marker";
@@ -431,8 +462,13 @@ int CallsWalk(const void *map, size_t length, const char *script)
     unsigned ticks;
     int recover = 0;
     char line[64];
-    if (!fgets(line,sizeof(line),stdin) || sscanf(line,"walk %u %d",&ticks,&recover) < 1 ||
-        !ticks || ticks > 72000 || !CallsLoadMantles() || !LoadThrows() || !SpCampaignActors(map,length,NavCollision)) return 2;
+    unsigned count = 0, slots[64], stances[64];
+    if (!fgets(line,sizeof(line),stdin) || sscanf(line,"walk %u %d %u",&ticks,&recover,&count) < 1 ||
+        !ticks || ticks > 72000 || count > 64) return 2;
+    for (unsigned i = 0; i < count; ++i)
+        if (!fgets(line,sizeof(line),stdin) || sscanf(line,"via %u %u",slots+i,stances+i) != 2 ||
+            !slots[i] || slots[i] > 65535 || stances[i] > 2) return 2;
+    if (!CallsLoadMantles() || !LoadThrows() || !SpCampaignActors(map,length,NavCollision)) return 2;
     if (!SpConfigureSave(1,NULL)) return 2;
     SpSetLineTrace(SpLine);
     SpSetMaskedLine(SpLineMask);
@@ -440,6 +476,19 @@ int CallsWalk(const void *map, size_t length, const char *script)
     if (!w.m) return 2;
     w.recover = recover;
     w.g = SpCampaignGraph();
+    w.viaCount = count;
+    for (unsigned j = 0; j < count; ++j) {
+        unsigned i = 0;
+        while (i < w.g->count && w.g->nodes[i].id.slot != slots[j]) ++i;
+        if (i == w.g->count) {
+            fprintf(stderr,"Not a path node: %u\n",slots[j]);
+            SpMissionFinish();
+            return 2;
+        }
+        w.via[j].point = w.g->nodes[i].pos;
+        w.via[j].slot = slots[j];
+        w.via[j].buttons = stances[j] == 1 ? 0x200 : stances[j] == 2 ? 0x100 : 0;
+    }
     SpHost *h = w.m->world->host;
     w.m->contact = SpContactBrush;
     w.m->projectileContact = SpContactProjectile;

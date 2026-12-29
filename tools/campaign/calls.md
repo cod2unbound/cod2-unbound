@@ -128,6 +128,19 @@ Pass `--recover` to try the lower stances or a jump when the shorter
 hull tests permit it. Compare contacts and distance with the ordinary run.
 A clear 32-unit test does not guarantee a route to the marker.
 
+To approach through a low opening, give one map a sequence of path
+node entity slots. Each slot must exist in the loaded graph. The probe
+holds the requested stance and walks toward each mark, then resumes
+compass navigation. Inspect `via_reached` separately from trigger contacts.
+For example, the following route enters the Trainyard pipe on the
+locally audited map.
+
+```sh
+python3 -B tools/campaign/calls_walk.py --build "$BUILD" --data "$DATA" \
+    --map trainyard --ticks 2700 --via 4361/crouch --via 4132/crouch \
+    --via 4133/crouch --via 4134/crouch
+```
+
 This is a route probe. It does not choose weapons, fight, answer menus
 or solve mission puzzles. The steering distances, delays before
 replanning and choice of cover are test decisions. The driver uses
