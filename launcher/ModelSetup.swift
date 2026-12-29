@@ -239,6 +239,29 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
         return result.problem == nil
     }
     var setupCompletionFile: URL { home.appendingPathComponent(".launcher-setup-complete") }
+    // Older launchers take the existence of the completion file as consent to leave Setup.
+    // Keep an unfinished first run under another name until the settings are saved.
+    var setupPendingFile: URL { home.appendingPathComponent(".launcher-setup-in-progress") }
+
+    private func saveSetupStep(_ stage: SetupProgress.Stage) throws {
+        guard !snapshot, onboard, !canCancelSetup, !dataPath.isEmpty,
+              !SetupProgress.completed(setupCompletionFile) else { return }
+        var saved = setupProgress
+        saved.through = stage
+        try PrivateFile.write(JSONEncoder().encode(saved), to: setupPendingFile)
+    }
+
+    func resumeSetup(_ saved: SetupProgress) {
+        onboard = true
+        guard saved.gameFolder == dataPath, currentGameData() != nil, gameFolderProblem(dataPath) == nil,
+              checkThisMac() else { setupStep = .data; lookAtFoundData(); return }
+        // Never start a shader build on launch. Confirm the key step again if the cache went away.
+        if saved.through == .shaders, !saved.keySaved || keyVerified, !saved.shadersReady || !approximate {
+            enterYours()
+        } else {
+            setupStep = .key
+        }
+    }
 
     /// Validate the active folder again. A new selection still goes through LauncherFindData.
     func currentGameData() -> String? {
@@ -299,8 +322,11 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
                 }
                 attemptedDataPath = dataPath
                 if !steamActive, refuseIncompleteData(dataPath) { return }
-                guard checkThisMac() else { return }
-                if !snapshot { try rememberData() }
+                guard checkThisMac() else {
+                    if steamActive { setupError = setupCheck?.detail ?? "Check your game files." }
+                    return
+                }
+                if !snapshot { try rememberData(); try saveSetupStep(.game) }
                 dataChanged = dataChanged || dataPath != confirmedDataPath
                 confirmedDataPath = dataPath
                 gameFolderAccepted()
@@ -315,8 +341,10 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
                     if !snapshot { try KeyStore.save(keyInput, at: preferences) }
                     keyInput = ""; keyVerified = true; replacingKey = false
                 }
+                try saveSetupStep(.key)
                 enterShaders()
             case .shaders:
+                try saveSetupStep(.shaders)
                 if shaderFailed { recordUsage(.setupStepSkipped(.shaders)) }
                 enterYours()
             case .yours:
@@ -487,6 +515,8 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
     func saveSetupCompletion() throws {
         try writeLauncherSettings(settings)
         try PrivateFile.write(JSONEncoder().encode(setupProgress), to: setupCompletionFile)
+        // An interruption here is harmless. A complete record always wins on startup.
+        _ = unlink(setupPendingFile.path)
     }
 
     func finishSetup(findServer: Bool = false) {

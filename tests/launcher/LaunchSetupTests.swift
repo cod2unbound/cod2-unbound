@@ -1020,7 +1020,7 @@ final class QuietApplication: NSApplication {
         let model = LauncherModel()
         let saved = model.home.appendingPathComponent("data-path.txt"), complete = model.home.appendingPathComponent(".launcher-setup-complete")
         let record = model.home.appendingPathComponent(GameFilesRecord.name)
-        defer { for file in [folder, saved, complete, record] { try? files.removeItem(at: file) } }
+        defer { for file in [folder, saved, complete, record, model.setupPendingFile] { try? files.removeItem(at: file) } }
         func wait(_ what: String, _ ready: () -> Bool) async {
             for _ in 0..<500 where !ready() { try? await Task.sleep(for: .milliseconds(10)) }
             precondition(ready(), "never happened: \(what)")
@@ -1054,6 +1054,12 @@ final class QuietApplication: NSApplication {
         precondition(model.gameFiles.result == nil && !model.gameFiles.isChecking, "nothing is checked before the folder is accepted")
         model.nextSetup()
         precondition(model.setupStep == .key && model.gameFiles.isChecking, "accepting the folder starts the check and holds nobody up")
+        let resumed = LauncherModel()
+        precondition(resumed.onboard && resumed.setupStep == .key && resumed.dataPath == folder.path &&
+                     SetupProgress.read(model.setupPendingFile)?.through == .game, "restart resumes the accepted folder")
+        try resumed.saveSetupCompletion()
+        precondition(!files.fileExists(atPath: model.setupPendingFile.path) && SetupProgress.completed(complete),
+                     "finishing replaces the saved step with one completion record")
         await wait("the damage") { !model.gameFiles.isChecking }
         model.onboard = false
         precondition(model.gameFiles.result?.damaged == ["main/iw_09.iwd"] && model.homeAttention.contains(.files(damaged: 1)),

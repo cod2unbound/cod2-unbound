@@ -4,14 +4,28 @@ import Metal
 /// The completion file is also read by older versions, which check only that it exists.
 /// Never persist key text. The live files take precedence over a previous check after repair.
 struct SetupProgress: Equatable, Codable {
+    enum Stage: String, Codable { case game, key, shaders }
     let gameFolder: String
     let shadersReady: Bool
     let keySaved: Bool
+    var through: Stage?
     var needsSetup: Bool { gameFolder.isEmpty || !shadersReady || !keySaved }
+
+    static func read(_ file: URL) -> Self? {
+        guard let data = try? Data(contentsOf: file) else { return nil }
+        return decode(data)
+    }
+
+    private static func decode(_ data: Data) -> Self? {
+        guard let record = try? JSONDecoder().decode(Self.self, from: data), !record.gameFolder.isEmpty else { return nil }
+        return record
+    }
 
     static func completed(_ file: URL) -> Bool {
         guard let data = try? Data(contentsOf: file) else { return false }
-        return data.isEmpty || data == Data("prepared\n".utf8) || (try? JSONDecoder().decode(Self.self, from: data)) != nil
+        if data.isEmpty || data == Data("prepared\n".utf8) { return true }
+        guard let record = decode(data) else { return false }
+        return record.through == nil
     }
 }
 

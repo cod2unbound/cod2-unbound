@@ -550,8 +550,12 @@ struct MediaEntry: Identifiable {
         followEngine()
         studio.checkup.matchSummariesEnabled = settings.matchSummariesEnabled
         if let data = try? Data(contentsOf: home.appendingPathComponent("launcher-library.json")), let value = try? JSONDecoder().decode(LauncherLibrary.self, from: data) { library = value; servers = value.cache }
-        let remembered = (try? String(contentsOf: home.appendingPathComponent("data-path.txt"), encoding: .utf8))?
+        var remembered = (try? String(contentsOf: home.appendingPathComponent("data-path.txt"), encoding: .utf8))?
             .trimmingCharacters(in: .whitespacesAndNewlines)
+        if setupComplete, remembered?.isEmpty != false, let saved = SetupProgress.read(setupCompletionFile),
+           saved.gameFolder.hasPrefix("/"), GameSettings.safeValue(saved.gameFolder) {
+            remembered = saved.gameFolder
+        }
         let override = ProcessInfo.processInfo.environment["COD2_SETUP_GAME_DIR"]?.isEmpty == false
         let found = (override ? nil : GameDataFolder.rememberedCopy(remembered, setupComplete: setupComplete)) ?? LauncherFindData(nil)
         let unfinished = found == nil && (!setupComplete || remembered.map(LauncherSteamDownloadUnfinished) == true)
@@ -588,6 +592,9 @@ struct MediaEntry: Identifiable {
         }
         // Show the detected folder before asking for a key, so it can be reviewed or changed.
         step = 0
+        if !setupComplete, !override, let pending = SetupProgress.read(setupPendingFile), pending.through != nil {
+            resumeSetup(pending)
+        }
     }
     var releaseVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.6.3" }
     var version: String { Bundle.main.object(forInfoDictionaryKey: "CoD2BuildVersion") as? String ?? releaseVersion }

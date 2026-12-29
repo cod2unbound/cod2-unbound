@@ -149,13 +149,17 @@ internal sealed partial class WindowsLauncherSession
                 await UpdateSettingsAsync(Settings.Working with { WindowsRenderer = WindowsRenderMode.DirectX7 });
             await folder.DeleteAsync(RendererFile, default);
         }
-        SetupComplete = SetupProgress.Completed(await folder.ReadAsync(SetupSession.CompletionFile, default));
+        var progress = SetupProgress.Read(await folder.ReadAsync(SetupSession.CompletionFile, default));
+        SetupComplete = progress is not null;
         await Reports.InitializeAsync(Settings.Working, SetupComplete);
         if (Reports.Usage.Available && Reports.Usage.Consent != Settings.Working.UsageConsent)
             await UpdateSettingsAsync(Settings.Working.WithUsageConsent(Reports.Usage.Consent));
         string? remembered = await folder.ReadAsync(SetupSession.DataPathFile, default) is { } path
             ? Encoding.UTF8.GetString(path.AsSpan()).Trim()
             : null;
+        // A later choice in Settings wins. If migration lost the path, recover the confirmed copy.
+        if (string.IsNullOrEmpty(remembered) && progress is not null && Path.IsPathFullyQualified(progress.GameFolder))
+            remembered = progress.GameFolder;
         bool hasKey = SetupSession.KeyTail(await credentials.ReadAsync(SetupSession.KeySecret, default)) is not null;
         Setup = SetupComplete && !string.IsNullOrEmpty(remembered)
             ? new SetupSession(files, folder, credentials, remembered, hasKey, step: SetupStep.Complete,

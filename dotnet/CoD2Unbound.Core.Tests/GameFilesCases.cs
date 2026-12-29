@@ -20,6 +20,9 @@ internal static partial class Program
             Equal(true, Look(write: false).Problem is not null && Look(free: 1).Problem is not null);
             Equal(true, SetupCheck.Inspect(true, true, true, long.MaxValue, null).Problem is not null);
             Equal(true, SetupProgress.Completed(new SetupProgress("game", false).Encode()));
+            var saved = new SetupProgress("C:/chosen copy", true);
+            Equal(saved, SetupProgress.Read(saved.Encode()));
+            Equal(false, SetupProgress.Completed(new SetupProgress("bad\npath", true).Encode()));
             Equal(true, SetupProgress.Completed([.. "prepared\n"u8]));
             Equal(false, SetupProgress.Completed([.. "partial"u8]));
             Equal(false, SetupProgress.Completed(null));

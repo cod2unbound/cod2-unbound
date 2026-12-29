@@ -10,15 +10,21 @@ public sealed record SetupProgress(string GameFolder, bool KeySaved)
 {
     public ImmutableArray<byte> Encode() => [.. JsonSerializer.SerializeToUtf8Bytes(this, ProgressJson.Default.SetupProgress)];
 
-    public static bool Completed(ImmutableArray<byte>? marker)
+    public static SetupProgress? Read(ImmutableArray<byte>? marker)
     {
         if (marker is not { } bytes)
-            return false;
+            return null;
         if (bytes.IsEmpty || bytes.AsSpan().SequenceEqual("prepared\n"u8))
-            return true;
-        try { return JsonSerializer.Deserialize(bytes.AsSpan(), ProgressJson.Default.SetupProgress) is { GameFolder.Length: > 0 }; }
-        catch (JsonException) { return false; }
+            return new("", false); // Older markers have no remembered folder of their own.
+        try
+        {
+            var saved = JsonSerializer.Deserialize(bytes.AsSpan(), ProgressJson.Default.SetupProgress);
+            return saved is { GameFolder.Length: > 0 } && GameSettings.SafeEngineText(saved.GameFolder) ? saved : null;
+        }
+        catch (JsonException) { return null; }
     }
+
+    public static bool Completed(ImmutableArray<byte>? marker) => Read(marker) is not null;
 }
 
 [JsonSerializable(typeof(SetupProgress))]

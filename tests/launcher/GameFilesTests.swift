@@ -38,6 +38,10 @@ import Foundation
         let state = SetupProgress(gameFolder: game.path, shadersReady: false, keySaved: false)
         try JSONEncoder().encode(state).write(to: marker)
         expect(SetupProgress.completed(marker) && state.needsSetup, "completion preserves a deliberate skip")
+        var partial = state
+        partial.through = .game
+        try JSONEncoder().encode(partial).write(to: marker)
+        expect(!SetupProgress.completed(marker) && SetupProgress.read(marker) == partial, "a saved step does not complete Setup")
         try Data("unfinished".utf8).write(to: marker)
         expect(!SetupProgress.completed(marker), "partial record needs repair")
     }
