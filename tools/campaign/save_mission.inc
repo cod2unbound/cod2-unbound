@@ -36,6 +36,10 @@ static void RegisterSkill(void)
         memcpy(value, profileSettings+10, 50);
         value[50] = 0;
         FindSetting("mis_difficulty", 1)->value = Copy(value);
+    } else {
+        /* Direct starts have no menu history. End-of-mission scripts
+           still read five one-character ranks on each of ten pages. */
+        FindSetting("mis_difficulty", 1)->value = "00000000000000000000000000000000000000000000000000";
     }
 }
 

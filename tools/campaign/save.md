@@ -65,6 +65,8 @@ previous generation. This rolls back the private profile together with
 its checkpoint. The tool verifies that generation in a fresh worker
 before writing anything and keeps the backup intact.
 
+Version 27 registers the empty difficulty history in direct sessions so
+mission completion can read and update the same slots as a profile.
 Version 26 keeps a checked grenade trajectory until its animation releases it.
 Version 25 stores the second hand model and attachment tags.
 Version 24 stores the directional aim blend and its two companion clips.
