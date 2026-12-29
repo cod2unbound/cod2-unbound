@@ -1,4 +1,4 @@
-# Offline campaign tools for macOS
+# Offline campaign tools
 
 The headless probe tests the player's own stock archives. It runs in a
 terminal and never starts the game, opens a socket, reads the multiplayer profile
@@ -6,7 +6,7 @@ or writes game files. No game assets are included. Use a trusted local installat
 
 ## Build and test
 
-From the repository root, with CMake, Clang and Python 3 installed, run
+From the repository root, with CMake, Clang or GCC, zlib and Python 3.9 or later installed, run
 
 ```sh
 cmake -S tools/campaign -B output/campaign -DCOD2_CAMPAIGN=ON -DCMAKE_BUILD_TYPE=Release
@@ -18,6 +18,35 @@ The option defaults to off. The window has its own build below.
 The tests use synthetic geometry, scripts, archives and host events.
 See [campaign script checks](calls.md) for the 600-tick sweep, the
 first-objective walker and the list of approximations.
+
+For the programs alone, build the `campaign_probe` target. It builds
+`campaign_map`, `campaign_script`, `campaign_progress` and the archive menu
+reader. Configure separate build directories for each target system.
+
+* Linux x86-64 uses the same commands as macOS.
+* For Windows x64, add
+  `-DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchain-mingw64.cmake"` when
+  configuring on Linux. Run CTest with Wine in a private, initialized
+  64-bit prefix. Drivers call the generated shell wrappers to preserve
+  binary stdin and convert absolute profile paths. On Windows, run
+  the executables directly.
+* For WebAssembly in Node, use the Emscripten 4.0.16 toolchain
+  (`emcmake cmake` instead of `cmake` when configuring). The offline
+  Node workers use the host filesystem for the chosen profile. They
+  do not need a downloaded zlib port. See [the standalone browser
+  page](browser/README.md) for the separate, opt-in window.
+
+To compare builds, run the same command twice using separate output
+files and the same archives. Compare the resulting JSON lines with
+`cmp`. Each line contains a stage name, map checks, frame hashes and
+the ordered script timeline. Each tick records the clock, visible
+entity count, seed, event sequence, waiting and blocked state,
+objective states and emitted events with their source handles.
+
+```sh
+python3 -B tools/campaign/sweep.py --build output/campaign --data "$GAME" \
+  --check --require-wait --expect 39 --ticks 600 --require-live --timeline > sweep.jsonl
+```
 
 The local host runs one simulation tick per 50 ms of unpaused time.
 Callbacks consume immutable value snapshots. A frame taken with SpFreeze
@@ -149,10 +178,10 @@ not establish timing parity with another executable.
 
 ## Campaign window
 
-This developer target needs CMake 3.19 or later,
-the Mac client build dependencies and the native shader cache for the local
-game files. Configure a separate plain client build. The project include
-adds one excluded target. An ordinary game build never includes this file.
+Use CMake 3.19 or later and the matching platform client dependencies.
+Configure a separate plain client build. The project include adds an
+excluded executable and private workers. An ordinary game build never
+includes this file.
 
 ```sh
 cmake -S . -B output/campaign-window -DCOD2_X64=ON -DCOD2_FEATURE_CFLAGS= \
@@ -161,7 +190,18 @@ cmake -S . -B output/campaign-window -DCOD2_X64=ON -DCOD2_FEATURE_CFLAGS= \
 cmake --build output/campaign-window --target campaign_client -j3
 ```
 
-Set `GAME` to the game folder, `COD2_SHADER_HOME` to a private folder
+On Linux, use the [plain client configuration](../../docs/linux.md)
+including the SDL2, DXVK Native and shader library paths. On Windows,
+use the x64 MinGW client configuration with `COD2_WIN32_CLIENT=ON`,
+`COD2_WIN32_D3D9=ON` and the prepared SDL2 and curl directories. Add
+the campaign and project include switches shown above in both cases.
+Build `campaign_client`. Keep the VM DLL beside the Windows
+executable. Use a private subdirectory of
+`%LOCALAPPDATA%\CoD2 Unbound` for `--output` on Windows. The graphics
+path uses the game installation's Direct3D 9 shaders on those platforms.
+
+Set `GAME` to the game folder. The first two commands below apply to
+macOS only. Set `COD2_SHADER_HOME` to a private folder
 outside the checkout and `SHADERGEN` to the built `cod2-shadergen` program.
 Keep game data, shader caches and pictures out of source control.
 
@@ -173,7 +213,17 @@ python3 -B tools/campaign/play.py \
   --client output/campaign-window/campaign_client --data "$GAME" --output output/campaign-run
 ```
 
-The default stage is `moscow`. Use WASD to move, the mouse to look, Space
+With no stage arguments, the window opens the campaign menu. Use the
+mouse or arrow keys and Enter. Esc goes back or pauses a running mission.
+New Game and Mission Select offer the four difficulty choices. The first
+mission in a chapter can include its briefing. Resume Game continues
+from the confirmed checkpoint in `--output/window-profile`. Restart Level
+drops that checkpoint and keeps previous ranks. Watching Credits from the
+main menu leaves the current campaign intact. Use `--workers DIR` to select
+a separate directory for the menu and progress programs.
+
+Use `--map moscow` for a direct stage outside the menu profile. Use
+WASD to move, the mouse to look, Space
 to jump, C to crouch and Z to go prone. Hold V to lean left or F to lean right. Hold Tab to see the objectives.
 Follow the recruits to the weapons table. Press E to use or pick up a
 weapon, left mouse to fire, right mouse to aim and R to reload. Use 1,
@@ -181,9 +231,9 @@ weapon, left mouse to fire, right mouse to aim and R to reload. Use 1,
 a frag grenade or a practice potato and Q throws smoke when available.
 Use Y or N for the mouse direction prompts.
 The prompts read the installed menu labels and recognized responses.
-Press Esc to quit.
+Click a reply or use 1 to 4 for difficulty.
 
-For a new game, add `--skill 0` for Recruit, `--skill 1` for Regular,
+For a direct start, add `--skill 0` for Recruit, `--skill 1` for Regular,
 `--skill 2` for Hardened or `--skill 3` for Veteran. Regular is the default.
 The training prompt can change your choice. A checkpoint keeps the
 difficulty you chose. Leave out `--skill` when you resume.
@@ -198,7 +248,7 @@ Press Space, Return, Esc or a mouse button to skip. Presentation checks
 log the next stage and exit. During play the launcher follows the
 destination supplied by the mission script.
 
-When the script requests a checkpoint, the window saves it under the
+In a direct session the window writes script checkpoints under the
 private run directory printed at launch. To continue, pass the previous
 run directory name to `--resume` with the same `--output` and map.
 For example, add `--resume campaign-abc12345` using your run's name.
@@ -209,7 +259,10 @@ See [Campaign checkpoints](save.md) for the format and the separate
 headless progression tool.
 
 The launch script creates a private home under the output directory.
-Use `--check` to run a silent test and check its shader log with
+Use `--menu --check` for a silent tour of the campaign, chapter, level,
+difficulty, pause and restart panels. It exercises mouse and keyboard
+selection without starting or restarting a mission. Use `--check` alone
+for a silent Moscow route. On macOS check the shader log with
 `tools/macos/game_window.py check --output output/campaign-run LOG`.
 
 * The Moscow test sends local SDL input, follows the opening, picks up
