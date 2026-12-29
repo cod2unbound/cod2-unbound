@@ -121,11 +121,10 @@ static void DeckTrace(trace_t *hit, const SpBody *b, const SpPose *pose,
 }
 
 /* Preserve the world fraction while clipping against each live brush. */
-static SpId Trace(SpWorld *w, trace_t *hit, const float *from, const float *to,
+static SpId TraceObjects(SpWorld *w, trace_t *hit, const float *from, const float *to,
                   const float *mins, const float *maxs, int mask, SpId ignore)
 {
     SpId surface = {0};
-    CM_BoxTrace(hit, from, to, mins, maxs, 0, mask);
 #ifdef CAMPAIGN_WINDOW
     /* Only the window loads the static XModels. As in SV_Trace, shorten
        the world ray before clipping it against moving objects. Keep
@@ -155,10 +154,32 @@ static SpId Trace(SpWorld *w, trace_t *hit, const float *from, const float *to,
     return surface;
 }
 
+#ifdef CAMPAIGN_WINDOW
+int SpDriveSight(SpWorld *w, const float *from, const float *to, SpId me)
+{
+    const int sight = 0x00801803;
+    const vec3_t point = {0};
+    trace_t hit = {0};
+    CM_BoxTrace(&hit,from,to,point,point,0,sight);
+    /* A nosight_noclip volume in a rendered room can screen actors from
+       AI without hiding them from the camera. Recheck the whole segment
+       against solid, shot and movement clips. Keep the original sight
+       mask for props, moving brushes and vehicles. */
+    if (hit.material && !strcmp(hit.material,"nosight_noclip")) {
+        hit = (trace_t){0};
+        CM_BoxTrace(&hit,from,to,point,point,0,0x00832803);
+    }
+    if (hit.startsolid || hit.fraction < 1) return 0;
+    TraceObjects(w,&hit,from,to,point,point,sight,me);
+    return !hit.startsolid && hit.fraction == 1;
+}
+#endif
+
 SpId SpTrace(SpWorld *w, trace_t *hit, const float *from, const float *to,
              const float *mins, const float *maxs, int mask)
 {
-    return Trace(w,hit,from,to,mins,maxs,mask,(SpId){0});
+    CM_BoxTrace(hit,from,to,mins,maxs,0,mask);
+    return TraceObjects(w,hit,from,to,mins,maxs,mask,(SpId){0});
 }
 
 SpRayHit SpLine(SpWorld *w, const float *from, const float *to, SpId ignore)
@@ -171,7 +192,8 @@ SpRayHit SpLineMask(SpWorld *w, const float *from, const float *to, SpId ignore,
     trace_t hit = {0};
     const vec3_t point = {0};
     SpRayHit ray = {0};
-    ray.surface = Trace(w,&hit,from,to,point,point,mask,ignore);
+    CM_BoxTrace(&hit,from,to,point,point,0,mask);
+    ray.surface = TraceObjects(w,&hit,from,to,point,point,mask,ignore);
     ray.fraction = hit.startsolid ? 0 : hit.fraction;
     memcpy(ray.normal,hit.normal,sizeof(ray.normal));
     return ray;

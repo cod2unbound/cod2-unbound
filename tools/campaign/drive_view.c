@@ -89,7 +89,7 @@ static void Observe(SpMission *m, SpObservation *o)
             vec3_t q = {p[0],p[1],p[2]+heights[k]};
             float d = NavDistance2(c->vieworg,q);
             if (d >= best || !SpInFrame(c->vieworg,c->viewaxis[0],q,c->fov_x,c->fov_y,driver.lens)) continue;
-            if (SpLineMask(w,c->vieworg,q,me,0x00801803).fraction < 1 ||
+            if (!SpDriveSight(w,c->vieworg,q,me) ||
                 SpVisibility(c->vieworg,q) < .2f) continue;
             SpRayHit hit = {.fraction=1};
             if (!SpWeaponTrace(&hit,c->vieworg,q,me,0) || hit.surface.generation != a->id.generation) continue;
