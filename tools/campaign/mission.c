@@ -282,6 +282,7 @@ void MissionBind(void)
     Scr_SetClassMap(0);
     MissionPresentation(&mission.live.display, &host);
     ActorVMBind();
+    MissionField("int", "useable");
     for (unsigned i = 0; i < fieldCount; ++i)
         Scr_AddClassField(0, fields[i], i);
 }

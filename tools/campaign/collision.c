@@ -33,22 +33,27 @@ int SpContactBrush(const SpBody *b, const SpPose *pose, const float *point)
 float SpUseScore(SpWorld *w, const SpBody *b, const SpPose *pose)
 {
     extern void AnglesToAxis(const float *,vec3_t *);
-    if (!b->brush || b->brush >= (unsigned)cm.numSubModels) return INFINITY;
-    const cmodel_t *model = cm.cmodels+b->brush;
+    if (b->brush >= (unsigned)cm.numSubModels) return INFINITY;
     const SpClock *s = &w->host->state;
     vec3_t axis[3], center, delta;
-    AnglesToAxis(pose->angles,axis);
-    for (int j = 0; j < 3; ++j) {
-        center[j] = pose->origin[j];
-        for (int k = 0; k < 3; ++k)
-            center[j] += axis[k][j]*(model->mins[k]+model->maxs[k])*.5f;
-        delta[j] = center[j]-s->eye[j];
+    memcpy(center,pose->origin,sizeof(center));
+    float height = 0;
+    if (b->brush) {
+        const cmodel_t *model = cm.cmodels+b->brush;
+        AnglesToAxis(pose->angles,axis);
+        for (int k = 0; k < 3; ++k) {
+            for (int j = 0; j < 3; ++j)
+                center[j] += axis[k][j]*(model->mins[k]+model->maxs[k])*.5f;
+            height += fabsf(axis[k][2])*(model->maxs[k]-model->mins[k])*.5f;
+        }
+    } else {
+        /* Scripted handoff. Estimate the centre from the standing hull. */
+        height = 36;
+        center[2] += height;
     }
+    for (int j = 0; j < 3; ++j) delta[j] = center[j]-s->eye[j];
     float distance = hypotf(hypotf(delta[0],delta[1]),delta[2]);
     if (distance > 128) return INFINITY;
-    float height = 0;
-    for (int k = 0; k < 3; ++k)
-        height += fabsf(axis[k][2])*(model->maxs[k]-model->mins[k])*.5f;
     if (fabsf(delta[2]) > 96+height) return INFINITY;
     if (SpLineMask(w,s->eye,center,w->host->entities[0].pose.id,0x11).fraction < 1)
         return INFINITY;

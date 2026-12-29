@@ -320,10 +320,14 @@ static unsigned UseTarget(SpWorld *w)
     unsigned target = 0;
     for (unsigned i = 1; i < w->host->count; ++i) {
         SpBody *b = w->bodies+i;
-        if (b->trigger != SP_USE || b->dead || b->fired || !SpResolve(w->host,b->id)) continue;
+        if (b->dead || b->fired) continue;
+        SpEntity *e = w->host->entities+i;
+        int offer = !b->trigger && e->visible && !strcmp(Value(w->records+i,"useable"),"1")
+            && *Value(w->records+i,"hintstring");
+        if ((!offer && b->trigger != SP_USE) || !SpResolve(w->host,b->id)) continue;
         float score = b->inside ? -256 : INFINITY;
-        if (b->brush && w->useScore && !strcmp(Value(w->records+i,"classname"),"trigger_use"))
-            score = w->useScore(w,b,&w->host->entities[i].pose);
+        if (w->useScore && (offer || (b->brush && !strcmp(Value(w->records+i,"classname"),"trigger_use"))))
+            score = w->useScore(w,b,&e->pose);
         if (score < best) {
             best = score;
             target = i;

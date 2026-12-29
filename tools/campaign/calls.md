@@ -90,7 +90,9 @@ the original executable remain unverified.
   search and solid trace come from this tree's `Player_GetUseList`.
   These are estimates for single player. A `trigger_use_touch` still
   requires physical contact. Each press operates one target, chosen
-  the same way as the on-screen prompt.
+  the same way as the on-screen prompt. A living, visible soldier with
+  a hint and `useable` set can offer an item. Estimate the handoff point
+  at the centre of a standing hull, 36 units above the feet.
 * A `trigger_multiple` checks contact every player frame, following
   `G_TouchTriggers` and `Touch_Multi` in this tree. This is an estimate
   for single player. An objective can start listening while the player
