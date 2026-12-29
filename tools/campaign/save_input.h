@@ -7,6 +7,7 @@
    Reply is zero, a yes/no button (1/2), or a difficulty button (1..4). */
 typedef struct {
     SpInput input;
+    uint16_t soundTicks[SP_SOUNDS];
     int selected, reply, committed; /* 0 none, 1 published or restored, 2 staged */
 } SpLocalInput;
 SpResult SpRecordInput(SpBuffer *, unsigned tick, const SpLocalInput *);

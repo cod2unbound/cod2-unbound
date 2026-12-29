@@ -8,6 +8,7 @@ int SpArmsCheck(int);
 int SpArmsInput(SpPlayer *);
 int SpArmsEvents(SpPlayer *, int);
 void SpArmsDiscardBursts(void);
+void SpArmsReplaying(int active);
 int SpArmsBurstPending(void);
 void SpArmsDraw(refdef_t *);
 void SpChooseWeapon(int);

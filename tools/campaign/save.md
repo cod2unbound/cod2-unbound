@@ -65,13 +65,16 @@ previous generation. This rolls back the private profile together with
 its checkpoint. The tool verifies that generation in a fresh worker
 before writing anything and keeps the backup intact.
 
-Version 8 includes the current stance and control restrictions, cover
+Version 9 includes the current stance and control restrictions, cover
 chain and volume references, traversal state, HUD timing, room effects,
 music requests, master voice priority, deferred save IDs and damage event fields.
 A script can stage one finished tick with `savegamenocommit`. Only a matching
 `commitsave` publishes that snapshot and its input prefix. A newer request
 supersedes the previous candidate. Reloading a confirmed candidate suppresses
-the delayed second write. The window uses the same
+the delayed second write. The native journal also stores the mixer delay
+in ticks for each new sound with a completion event. Replay checks that
+the same slots are waiting, then applies their delays silently.
+The window uses the same
 checkpoint routines with a dedicated run directory. Its starting skill
 and input history belong to one stage. The profile tool tracks unlocks
 and chapter order separately.
@@ -111,7 +114,7 @@ headless worker. Include `save_input.h` after the engine types. Call
 `SpConfigureSave` before mission startup and supply the same verified map,
 content identity and profile section for writing and reading. Record
 `SpLocalInput` with `SpRecordInput` once per simulation tick, starting at
-one, before applying movement. Use the catalogue slot and the index of
+one. Collect controls before movement and finish the record after sound scheduling. Use the catalogue slot and the index of
 the chosen reply. Rebuild engine weapon indices locally. `committed`
 reports the preceding tick's acknowledgment. Zero means no action, one
 means publication or restoration and two means an in-memory capture.

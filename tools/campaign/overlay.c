@@ -327,11 +327,11 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
 
 extern void SND_SetEnvironmentEffects(int, const char *, float, float, int);
 extern void SND_DeactivateEnvironmentEffects(int, int);
-int SpPlaySounds(SpMission *mission)
+int SpPlaySounds(SpMission *mission, uint16_t *delays, int replay)
 {
     static unsigned applied[2], musicSerial;
     const SpPresentation *ui = &mission->display;
-    if (ui->musicSerial != musicSerial) {
+    if (!replay && ui->musicSerial != musicSerial) {
         extern void SND_PlayMusicAlias(const snd_alias_t *, snd_alias_system_t);
         extern void SND_StopMusic(int);
         if (*ui->music) {
@@ -346,7 +346,7 @@ int SpPlaySounds(SpMission *mission)
     }
     for (int i = 0; i < 2; ++i) {
         const SpReverb *e = mission->display.reverb+i;
-        if (applied[i] == e->serial) continue;
+        if (replay || applied[i] == e->serial) continue;
         applied[i] = e->serial;
         if (*e->room) SND_SetEnvironmentEffects(i+1,e->room,e->dry,e->wet,e->fadeMs);
         else SND_DeactivateEnvironmentEffects(i+1,e->fadeMs);
@@ -355,9 +355,17 @@ int SpPlaySounds(SpMission *mission)
     SpHost *h = mission->world->host;
     for (int i = 0; i < SP_SOUNDS; ++i) {
         SpSound *sound = mission->display.sounds+i;
-        if (!sound->source.generation || sound->due)
+        int queued = sound->source.generation && !sound->due;
+        SpEntity *e = queued ? SpResolve(h, sound->source) : NULL;
+        if (replay) {
+            /* Pitch variation and busy channels can change the mixer's
+               answer. Never play historical cues into the new session. */
+            if (!!delays[i] != !!(e && *sound->notify)) return 0;
+            if (delays[i]) sound->due = h->state.tick + delays[i];
+            else if (queued) *sound = (SpSound){0};
             continue;
-        SpEntity *e = SpResolve(h, sound->source);
+        }
+        if (!queued) continue;
         if (!e) {
             *sound = (SpSound){0};
             continue;
@@ -382,6 +390,11 @@ int SpPlaySounds(SpMission *mission)
             sound->due = h->state.tick+1;
         } else
             return 0;
+        if (delays && sound->due) {
+            unsigned ticks = sound->due - h->state.tick;
+            if (ticks > UINT16_MAX) return 0;
+            delays[i] = (uint16_t)ticks;
+        }
     }
     return 1;
 }
