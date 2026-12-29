@@ -104,11 +104,9 @@ static IDirect3D9 *Win_D3D9_CreateInterface(void)
 void *Win_D3D9_Direct3DCreate9(void)
 #endif
 {
-    static HMODULE module;
     static Direct3DCreate9Fn create;
     if (!create) {
-        if (!module)
-            module = LoadLibraryA("d3d9.dll");
+        HMODULE module = LoadLibraryA("d3d9.dll");
         if (module)
             create = (Direct3DCreate9Fn)(void *)GetProcAddress(module, "Direct3DCreate9");
         if (!create) {
@@ -121,7 +119,8 @@ void *Win_D3D9_Direct3DCreate9(void)
      * installations on the ordinary path, including the adapter probe. */
     const char *request = getenv("COD2_D3D9ON12");
     if (request && strcmp(request, "1") == 0) {
-        Direct3DCreate9On12Fn layered = (Direct3DCreate9On12Fn)(void *)GetProcAddress(module, "Direct3DCreate9On12");
+        HMODULE module = GetModuleHandleA("d3d9.dll");
+        Direct3DCreate9On12Fn layered = module ? (Direct3DCreate9On12Fn)(void *)GetProcAddress(module, "Direct3DCreate9On12") : NULL;
         WinD3D9On12Args args = { .enabled = TRUE };
         IDirect3D9 *d3d = layered ? layered(D3D_SDK_VERSION, &args, 1) : NULL;
         if (d3d) {
