@@ -61,10 +61,9 @@ internal sealed class LinuxLauncher : IAsyncDisposable
         var mode = settings.Engine == GameEdition.Original ? ConfigDialect.Stock : ConfigDialect.Cod2x;
         var active = await ConfigProfileStore.ReadActiveForDisplayAsync(Session.Folders.Data, token, mode);
         var matches = await Task.Run(() => LinuxLibrarySession.ReadMatches(Session.Home, settings.MatchSummariesEnabled), token);
-        var state = Home.Read(settings, Session.Processes.Binaries, Game, Servers.Library, Session.Setup.Data.State,
+        return Home.Read(settings, Session.Processes.Binaries, Game, Servers.Library, Session.Setup.Data.State,
             Session.Setup.HasStoredKey, Session.Check.Damaged, matches, active,
-            await Updates.ReadHomeNoticeAsync(new(Hosting), token));
-        return Session.Processes.Recovery?.OnHome(Game, state) ?? state;
+            await Updates.ReadHomeNoticeAsync(new(Hosting), token), Session.Processes.Recovery);
     }
 
     internal async Task<bool> StartStoppedServersAsync(UpdateInstalledNotice shown, CancellationToken token = default)

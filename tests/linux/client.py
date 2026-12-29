@@ -3,6 +3,7 @@
 
 Run under xvfb-run or in an existing display session with loopback-only networking.
 Supply a clean read-only data directory. Keep the output private, including on failure.
+Exit 0 for a working client, 77 for unsupported graphics, 1 for a test failure.
 """
 
 import argparse
@@ -27,6 +28,39 @@ from tools.game_data import require_archives
 MAP = 'mp_toujane'
 ACTIVE = 'Going from CS_PRIMED to CS_ACTIVE for '
 TEST_KEY = '000000000000000086D3'  # Same synthetic value as tools/parity/wire.py.
+
+
+class UnsupportedGraphics(RuntimeError):
+    pass
+
+
+def refused_graphics(log):
+    startup = log.read_text(errors='replace').partition('--- Common Initialization Complete ---')[0]
+    lines = startup.splitlines()
+    if any(line.startswith(('This graphics chip or driver lacks Vulkan features the game needs.',
+                            'Your graphics driver is too old for this game. Vulkan 1.3 or later is required.'))
+           for line in lines):
+        return True
+    # Older builds can terminate inside DXVK. A skip alone is normal on
+    # hybrid systems. Require the final refusal as well.
+    return ("Skipping: Device does not support required feature '" in startup
+            and 'DXVK: No adapters found.' in startup)
+
+
+def stop_group(process):
+    # launch() creates a private session. SDL may still have a dialog helper
+    # in that group even after the engine has exited or timed out.
+    try:
+        os.killpg(process.pid, signal.SIGTERM)
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline:
+            process.poll()
+            os.killpg(process.pid, 0)
+            time.sleep(0.05)
+        os.killpg(process.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    process.wait(timeout=5)
 
 
 def environment(folder, data):
@@ -130,16 +164,15 @@ def launch(binary, folder, data, port, name, *, dedicated=False, joined=False):
                                    stdin=subprocess.PIPE, stdout=stream, stderr=subprocess.STDOUT,
                                    text=True, start_new_session=True)
         try:
-            wait_for_bind(process, log, port)
+            try:
+                wait_for_bind(process, log, port)
+            except (RuntimeError, TimeoutError) as error:
+                if not dedicated and refused_graphics(log):
+                    raise UnsupportedGraphics(str(error)) from error
+                raise
             yield Engine(process, log)
         finally:
-            if process.poll() is None:
-                process.terminate()
-                try:
-                    process.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    process.kill()
-                    process.wait(timeout=5)
+            stop_group(process)
             process.stdin.close()
 
 
@@ -205,6 +238,10 @@ def main():
     print(f'Private logs and screenshots in {out}', flush=True)
     try:
         exercise(binary, server, data, out, args.port)
+        print('PASS: menu, local map and loopback join', flush=True)
+    except UnsupportedGraphics as error:
+        print(f'SKIP: graphics chip or driver not supported ({error}), see private logs in {out}', flush=True)
+        raise SystemExit(77) from None
     except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
         raise SystemExit(f'FAIL: {error}, see private logs in {out}') from None
 

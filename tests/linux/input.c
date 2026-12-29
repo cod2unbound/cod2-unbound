@@ -2,6 +2,7 @@
  * The private test display handles capture. No system clipboard is accessed. */
 #include <SDL2/SDL.h>
 #include <assert.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -16,7 +17,16 @@ extern sysEvent_t Sys_GetEvent(void);
 extern void Sys_QueEvent(int, sysEventType_t, int, int, int, void *);
 
 SDL_Window *sdl_gl_window;
-static dvar_t mouse, raw, language, bypass, noGrab;
+static dvar_t mouse, raw, language, bypass, noGrab, developer;
+const dvar_t *com_developer = &developer;
+static int denied, cached, reports;
+
+int Input_SetRelativeMouseMode(SDL_bool enabled)
+{
+    if (denied && enabled)
+        return SDL_SetError("test capture refusal");
+    return SDL_SetRelativeMouseMode(enabled);
+}
 dvar_t *in_nograb = &noGrab;
 dvar_t *in_mouse = &mouse, *in_rawmouse = &raw;
 const dvar_t *loc_language = &language, *cl_bypassMouseInput = &bypass;
@@ -56,13 +66,28 @@ void I_strncpyz(char *dest, const char *src, int size) { abort(); }
 void *Z_MallocInternal(int size) { return malloc(size); }
 void Z_FreeInternal(void *data) { free(data); }
 int Sys_Milliseconds(void) { return (int)SDL_GetTicks(); }
-void Com_Printf(const char *fmt, ...) { abort(); }
+void Com_Printf(const char *fmt, ...)
+{
+    char line[256];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(line, sizeof(line), fmt, args);
+    va_end(args);
+    ++reports;
+    assert(developer.current.integer && reports == 1);
+    assert(strstr(line, "Linux mouse: driver=") == line && strstr(line, SDL_GetCurrentVideoDriver()));
+    assert(strstr(line, denied ? "requested=on relative=off window=off raw=off" :
+                        cached ? "requested=on relative=on window=off raw=on" :
+                                 "requested=on relative=on window=on raw=on"));
+    fputs(line, stdout);
+}
 void Cbuf_AddText(const char *text) { abort(); }
 void Key_ClearStates(void) { ++cleared; }
 void CL_MouseEvent(int x, int y) { dx += x; dy += y; }
 void CL_MouseEventAbsolute(int x, int y, int rx, int ry) { menuX = x; menuY = y; }
 int MacDisplay_IsFullscreen(void) { return 0; }
 int MacDisplay_WindowVisible(void) { return 1; }
+int MacDisplay_WindowState(void) { return focused ? 3 : 1; }
 void MacDisplay_PumpVisibility(void) {}
 void MacDisplay_WindowMoved(int x, int y) {}
 void MacDisplay_FocusChanged(int state) { focused = state; }
@@ -228,9 +253,14 @@ static void check_mouse(void)
     assert(menuX == 150 && menuY == 120);
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     assert(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS) == 0);
+    /* With no windows SDL2-compat remembers success but has no SDL3
+     * window to update. The two getters must be reported independently. */
+    cached = argc == 2 && !strcmp(argv[1], "--cached");
+    if (cached)
+        assert(SDL_SetRelativeMouseMode(SDL_TRUE) == 0);
     sdl_gl_window = SDL_CreateWindow("Input test", 0, 0, 640, 480, SDL_WINDOW_SHOWN);
     assert(sdl_gl_window);
     SDL_RaiseWindow(sdl_gl_window);
@@ -240,13 +270,29 @@ int main(void)
     assert(client);
     client->active = mouse.current.enabled = raw.current.enabled = 1;
     MacRawMouse_Init();
-    check_scoreboard();
-    check_text();
-    check_mouse();
+    denied = argc == 2 && !strcmp(argv[1], "--denied");
+    if (denied || cached) {
+        developer.current.integer = 1;
+        IN_Frame();
+        IN_Frame();
+        assert(SDL_GetRelativeMouseMode() == cached);
+    } else {
+        check_scoreboard();
+        check_text();
+        assert(!reports);
+        developer.current.integer = 1;
+        noGrab.current.enabled = 1;
+        IN_Frame();
+        assert(!reports);
+        noGrab.current.enabled = 0;
+        check_mouse();
+    }
+    assert(reports == 1);
     MacRawMouse_Shutdown();
     free(client);
     SDL_DestroyWindow(sdl_gl_window);
     SDL_Quit();
-    puts("PASS: committed text, synthetic paste, wheel, focus, relative and absolute input");
+    puts(denied ? "PASS: relative mode refused" : cached ? "PASS: cached request without capture" :
+         "PASS: committed text, synthetic paste, wheel, focus, relative and absolute input");
     return 0;
 }

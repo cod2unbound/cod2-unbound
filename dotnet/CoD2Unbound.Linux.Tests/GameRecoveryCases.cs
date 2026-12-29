@@ -25,6 +25,7 @@ internal static class GameRecoveryCases
             ("No compatible Vulkan graphics driver was found. Install the 64-bit Vulkan loader and the driver for your GPU, then restart the game.", "64-bit Vulkan loader"),
             ("Your graphics driver is too old for this game. Vulkan 1.3 or later is required. Update the 64-bit Vulkan driver for your GPU, then restart the game.", "Vulkan 1.3"),
             ("No compatible Vulkan graphics driver was found. The driver may be missing or too old. Install or update the 64-bit Vulkan driver for your GPU, then restart the game.", "DXVK"),
+            ("This graphics chip or driver lacks Vulkan features the game needs. Update your 64-bit graphics driver or use a different graphics chip.", "different graphics chip"),
             (memory, "memory"),
             ("The game could not start Vulkan graphics. Check the display mode and the Vulkan driver for your GPU.", "display mode")
         ];
@@ -39,6 +40,24 @@ internal static class GameRecoveryCases
             Check(recovery.Guide(failed, original) is { JoinAgain: null } guidance &&
                 guidance.Message.Contains(hint, StringComparison.Ordinal), hint);
         }
+
+        var live = new LinuxGameRecovery(client);
+        var refused = new GameSessionState(null, [], GameExit.Classify(1, null, null))
+        {
+            ExitedClient = (client, ended, 1)
+        };
+        LinuxHomeState LivePage() => home.Read(new GameSettings(), [], refused, new LauncherLibrary(),
+            SetupDataState.Found, false, recovery: live);
+        Check(LivePage().Notice is null, "normal exit 1 stays quiet");
+        var liveLog = new GameSessionLog([], "/fixture");
+        live.ObserveError(liveLog.Append("CoD2x can't run from a live system. Install Linux first.\n"u8).AsSpan());
+        var advice = LivePage();
+        Check(advice.Notice?.Message == "CoD2x can't run from a live system. Install Linux first." &&
+            advice.Activity.Lead == "Live system", "live system guidance after identity refusal");
+        Check(live.Guide(failed, original) == original, "graphics exit is not a live system refusal");
+
+        home.DismissExit(refused);
+        Check(LivePage().Notice is null, "dismissed live system advice stays dismissed");
 
         var model = new LinuxGameRecovery(client);
         model.ObserveError(Encoding.UTF8.GetBytes(display));
@@ -62,7 +81,7 @@ internal static class GameRecoveryCases
         Check(model.Guide(failed, Notice(failed)) is null, "dismissed notice stays dismissed");
         model.ObserveError(Encoding.UTF8.GetBytes(memory + "\n"));
         Check(model.Guide(failed, original) == original, "conflicting diagnoses");
-        Console.WriteLine("PASS: Linux graphics guidance matches only the failed client and preserves dismissals");
+        Console.WriteLine("PASS: Linux startup guidance matches only the failed client and preserves dismissals");
     }
 
     private static void Check(bool success, string scenario)
