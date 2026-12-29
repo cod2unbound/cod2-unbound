@@ -189,7 +189,9 @@ def run_script(exe, name, payload):
     def metric(prefix, default=None):
         return next((s[len(prefix):] for s in lines if s.startswith(prefix)), default)
     spawn = metric('spawn ', 'unknown 0 0 0').split()
-    return dict(opening=metric('opening ', ''), spawn=spawn[0], starts=int(spawn[1]), target_links=int(spawn[2]),
+    return dict(movie=metric('movie '), transition=metric('transition '), objective=metric('objective '),
+                sounds=sum(s.startswith('sound ') for s in lines),
+                shaders=sum(s.startswith('shader ') for s in lines), opening=metric('opening ', ''), spawn=spawn[0], starts=int(spawn[1]), target_links=int(spawn[2]),
                 triggers=int(spawn[3]), first_wait=metric('wait '), tick=int(metric('tick ', 0)),
                 resources=int(metric('resources ', 0)), compiled='compiled' in lines, files=sum(s.startswith('loaded ') for s in lines),
                 requests=needs, missing=[s[8:] for s in lines if s.startswith('missing ')],

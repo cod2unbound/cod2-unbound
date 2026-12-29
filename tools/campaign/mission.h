@@ -7,6 +7,11 @@ void MissionTag(const char *, const char *);
 void MissionField(const char *, const char *);
 void MissionBind(void);
 #include "live.h"
+void MissionPresentation(SpPresentation *, SpHost *);
+void MissionHudField(int, int, int);
+void MissionFades(void);
+BuiltinFunction MissionDisplayFunction(const char *);
+BuiltinMethod MissionDisplayMethod(const char *);
 void MissionWeapon(const char *, int, int, int, int);
 void MissionWeapons(SpInventory *);
 BuiltinMethod MissionWeaponMethod(const char *);

@@ -1,0 +1,255 @@
+#include "probe.h"
+#include "mission.h"
+#include "presentation.h"
+#include <strings.h>
+
+extern void Scr_SetClassMap(int), Scr_AddClassField(int, const char *, unsigned);
+extern int Scr_GetInt(unsigned), Scr_GetType(unsigned);
+extern unsigned Scr_GetNumParam(void);
+extern float Scr_GetFloat(unsigned);
+extern const char *Scr_GetString(unsigned), *Scr_GetIString(unsigned);
+extern void Scr_AddFloat(float), Scr_AddInt(int), Scr_AddBool(int), Scr_AddString(const char *);
+extern void Scr_GetVector(unsigned, float *), Scr_AddVector(const float *);
+extern void Scr_AddEntityNum(int, int), Scr_FreeEntityNum(int, int);
+extern scr_entref_t Scr_GetEntityRef(unsigned);
+
+const SpField spPresentationFields[] = {
+    SP_FIELD(SpPresentation, hud, "element[]"), SP_FIELD(SpPresentation, objectives, "objective[]"),
+    SP_FIELD(SpPresentation, sounds, "sound[]"), SP_FIELD(SpPresentation, current, "i32"),
+    SP_FIELD(SpPresentation, hintUntil, "u32"), SP_FIELD(SpPresentation, hint, "string512"),
+    SP_FIELD(SpPresentation, transition, "bool"), SP_FIELD(SpPresentation, movie, "string96"), SP_FIELD(SpPresentation, nextMap, "string96"), {0}
+};
+const SpField spHudFields[] = {
+    SP_FIELD(SpHud, used, "bool"), SP_FIELD(SpHud, foreground, "bool"),
+    SP_FIELD(SpHud, x, "f32"), SP_FIELD(SpHud, y, "f32"), SP_FIELD(SpHud, width, "f32"),
+    SP_FIELD(SpHud, height, "f32"), SP_FIELD(SpHud, scale, "f32"), SP_FIELD(SpHud, sort, "f32"),
+    SP_FIELD(SpHud, color, "vec3"), SP_FIELD(SpHud, alpha, "f32"), SP_FIELD(SpHud, from, "f32"),
+    SP_FIELD(SpHud, target, "f32"), SP_FIELD(SpHud, start, "u32"), SP_FIELD(SpHud, duration, "u32"),
+    SP_FIELD(SpHud, alignX, "string16"), SP_FIELD(SpHud, alignY, "string16"),
+    SP_FIELD(SpHud, horizontal, "string20"), SP_FIELD(SpHud, vertical, "string20"),
+    SP_FIELD(SpHud, font, "string24"), SP_FIELD(SpHud, shader, "string128"),
+    SP_FIELD(SpHud, text, "string512"), {0}
+};
+const SpField spObjectiveFields[] = {
+    SP_FIELD(SpObjective, state, "string16"), SP_FIELD(SpObjective, text, "string512"),
+    SP_FIELD(SpObjective, icon, "string96"), SP_FIELD(SpObjective, location, "vec3"),
+    SP_FIELD(SpObjective, positioned, "bool"), SP_FIELD(SpObjective, entity, "slot+generation"), {0}
+};
+const SpField spSoundFields[] = {
+    SP_FIELD(SpSound, source, "slot+generation"), SP_FIELD(SpSound, alias, "string128"),
+    SP_FIELD(SpSound, notify, "string128"), SP_FIELD(SpSound, due, "u32"), {0}
+};
+static SpPresentation *ui;
+static SpHost *host;
+static const char *const names[] = {"x", "y", "fontscale", "sort", "alpha", "color", "foreground",
+                                   "alignx", "aligny", "horzalign", "vertalign", "font"};
+static void Store(char *out, size_t size, const char *text)
+{
+    if (strlen(text) >= size)
+        Failure("display-string", (unsigned)size);
+    strcpy(out, text);
+}
+#define STORE(field, text) Store(field, sizeof(field), text)
+static const char *Text(unsigned index)
+{
+    return Scr_GetType(index) == 3 ? Scr_GetIString(index) : Scr_GetString(index);
+}
+void MissionPresentation(SpPresentation *data, SpHost *h)
+{
+    ui = data;
+    host = h;
+    ui->current = -1;
+    Scr_SetClassMap(1);
+    for (unsigned i = 0; i < sizeof(names)/sizeof(*names); ++i)
+        Scr_AddClassField(1, names[i], i);
+}
+
+static SpHud *Element(int n)
+{
+    if ((unsigned)n >= SP_HUD || !ui->hud[n].used)
+        Failure("hud-element", n);
+    return ui->hud+n;
+}
+static void NewHud(void)
+{
+    for (int i = 0; i < SP_HUD; ++i) {
+        if (ui->hud[i].used) continue;
+        ui->hud[i] = (SpHud){.used=1, .alpha=1, .color={1,1,1}, .scale=1};
+        Scr_AddEntityNum(i, 1);
+        return;
+    }
+    Failure("hud-limit", SP_HUD);
+}
+void MissionHudField(int n, int field, int set)
+{
+    SpHud *e = Element(n);
+    float *scalars[] = {&e->x, &e->y, &e->scale, &e->sort, &e->alpha};
+    if (field >= 0 && field <= 4) {
+        if (!set) Scr_AddFloat(*scalars[field]);
+        else if (field == 4 && e->duration && e->start == host->state.tick)
+            e->target = Scr_GetFloat(0);
+        else {
+            *scalars[field] = Scr_GetFloat(0);
+            if (field == 4) e->duration = 0;
+        }
+    } else if (field == 5) {
+        if (set) Scr_GetVector(0, e->color);
+        else Scr_AddVector(e->color);
+    } else if (field == 6) {
+        if (set) e->foreground = Scr_GetInt(0);
+        else Scr_AddBool(e->foreground);
+    } else {
+        char *values[] = {e->alignX, e->alignY, e->horizontal, e->vertical, e->font};
+        size_t sizes[] = {sizeof(e->alignX), sizeof(e->alignY), sizeof(e->horizontal), sizeof(e->vertical), sizeof(e->font)};
+        if (field < 7 || field > 11) Failure("hud-field", field);
+        if (set) Store(values[field-7], sizes[field-7], Scr_GetString(0));
+        else Scr_AddString(values[field-7]);
+    }
+}
+static SpHud *Hud(scr_entref_t ref)
+{
+    if (ref.classnum != 1) Stop("method expected-hudelem");
+    return Element(ref.entnum);
+}
+static void Destroy(scr_entref_t ref)
+{
+    Hud(ref)->used = 0;
+    Scr_FreeEntityNum(ref.entnum, 1);
+}
+static void SetText(scr_entref_t ref)
+{
+    SpHud *e = Hud(ref);
+    STORE(e->text, Text(0));
+    e->shader[0] = 0;
+}
+static void SetShader(scr_entref_t ref)
+{
+    SpHud *e = Hud(ref);
+    STORE(e->shader, Scr_GetString(0));
+    e->text[0] = 0;
+    if (Scr_GetNumParam() >= 3) {
+        e->width = Scr_GetFloat(1);
+        e->height = Scr_GetFloat(2);
+    }
+    printf("shader %u %s\n", host->state.tick, e->shader);
+}
+static void Fade(scr_entref_t ref)
+{
+    SpHud *e = Hud(ref);
+    float seconds = Scr_GetFloat(0);
+    if (!(seconds >= 0 && seconds <= 3600)) Failure("fade-time", ref.entnum);
+    e->start = host->state.tick;
+    e->duration = (unsigned)ceilf(seconds*20);
+    e->from = e->target = e->alpha;
+}
+void MissionFades(void)
+{
+    for (int i = 0; i < SP_HUD; ++i) {
+        SpHud *e = &ui->hud[i];
+        if (!e->used || !e->duration) continue;
+        unsigned elapsed = host->state.tick - e->start;
+        if (elapsed >= e->duration) {
+            e->alpha = e->target;
+            e->duration = 0;
+        } else
+            e->alpha = e->from + (e->target-e->from) * ((float)elapsed/e->duration);
+    }
+}
+static void Hint(void)
+{
+    STORE(ui->hint, Text(0));
+    ui->hintUntil = host->state.tick + 60;
+}
+static void HintPlayer(scr_entref_t ref)
+{
+    if (ref.classnum || ref.entnum) Stop("method nonplayer-hint");
+    Hint();
+}
+static int ObjectiveIndex(void)
+{
+    int i = Scr_GetInt(0);
+    if ((unsigned)i >= SP_OBJECTIVES) Failure("objective-index", i);
+    return i;
+}
+static void Position(SpObjective *obj, unsigned n)
+{
+    obj->positioned = 1;
+    obj->entity = (SpId){0};
+    if (Scr_GetType(n) == 4) Scr_GetVector(n, obj->location);
+    else {
+        scr_entref_t ref = Scr_GetEntityRef(n);
+        if (ref.classnum || ref.entnum >= host->count) Failure("objective-entity", ref.entnum);
+        obj->entity = host->entities[ref.entnum].pose.id;
+    }
+}
+static void AddObjective(void)
+{
+    int i = ObjectiveIndex();
+    SpObjective *obj = &ui->objectives[i];
+    *obj = (SpObjective){0};
+    STORE(obj->state, Scr_GetString(1));
+    if (Scr_GetNumParam() > 2 && Scr_GetType(2)) STORE(obj->text, Text(2));
+    if (Scr_GetNumParam() > 3 && Scr_GetType(3)) Position(obj, 3);
+    printf("objective %u %d %s %s\n", host->state.tick, i, obj->state, obj->text);
+}
+static void Current(void) { ui->current = ObjectiveIndex(); }
+static void State(void) { SpObjective *obj = ui->objectives+ObjectiveIndex(); STORE(obj->state, Scr_GetString(1)); }
+static void String(void) { SpObjective *obj = ui->objectives+ObjectiveIndex(); STORE(obj->text, Text(1)); }
+static void Icon(void) { SpObjective *obj = ui->objectives+ObjectiveIndex(); STORE(obj->icon, Scr_GetString(1)); }
+static void MoveObjective(void) { Position(ui->objectives+ObjectiveIndex(), 1); }
+static void RemoveObjective(void)
+{
+    int i = ObjectiveIndex();
+    ui->objectives[i] = (SpObjective){0};
+    if (ui->current == i) ui->current = -1;
+}
+static void Sound(scr_entref_t ref)
+{
+    if (ref.classnum || ref.entnum >= host->count) Failure("sound-entity", ref.entnum);
+    for (int i = 0; i < SP_SOUNDS; ++i) {
+        SpSound *s = ui->sounds+i;
+        if (s->source.generation) continue;
+        s->source = host->entities[ref.entnum].pose.id;
+        STORE(s->alias, Scr_GetString(0));
+        if (Scr_GetNumParam() > 1 && Scr_GetType(1))
+            STORE(s->notify, Scr_GetString(1));
+        printf("sound %u %s\n", host->state.tick, s->alias);
+        return;
+    }
+    Stop("method playsound-queue-full");
+}
+static void Cinematic(void)
+{
+    STORE(ui->movie, Scr_GetString(0));
+    printf("movie %u %s\n", host->state.tick, ui->movie);
+}
+static void ChangeLevel(void)
+{
+    ui->transition = 1;
+    STORE(ui->nextMap, Scr_GetType(0) ? Scr_GetString(0) : "");
+    printf("transition %u %s\n", host->state.tick, *ui->nextMap ? ui->nextMap : "(end)");
+}
+
+BuiltinFunction MissionDisplayFunction(const char *name)
+{
+    static const struct { const char *name; void (*fn)(void); } table[] = {
+        {"newhudelem",NewHud}, {"newclienthudelem",NewHud},
+        {"objective_add",AddObjective}, {"objective_current",Current}, {"objective_state",State},
+        {"objective_string",String}, {"objective_icon",Icon}, {"objective_delete",RemoveObjective},
+        {"objective_position",MoveObjective}, {"objective_onentity",MoveObjective},
+        {"iprintln",Hint}, {"iprintlnbold",Hint}, {"cinematic",Cinematic}, {"changelevel",ChangeLevel}, {0}
+    };
+    for (int i = 0; table[i].name; ++i)
+        if (!strcmp(table[i].name, name)) return (BuiltinFunction)table[i].fn;
+    return NULL;
+}
+BuiltinMethod MissionDisplayMethod(const char *name)
+{
+    if (!strcmp(name, "destroy")) return (BuiltinMethod)Destroy;
+    if (!strcmp(name, "setshader")) return (BuiltinMethod)SetShader;
+    if (!strcmp(name, "settext")) return (BuiltinMethod)SetText;
+    if (!strcmp(name, "fadeovertime")) return (BuiltinMethod)Fade;
+    if (!strcmp(name, "iprintln") || !strcmp(name, "iprintlnbold")) return (BuiltinMethod)HintPlayer;
+    if (!strcmp(name, "playsound")) return (BuiltinMethod)Sound;
+    return NULL;
+}

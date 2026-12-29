@@ -225,6 +225,34 @@ class ScriptTests(unittest.TestCase):
         row = sweep.run_script(BUILD/'campaign_script', 'demo', weapons+payload)
         self.assertEqual(row['result'], 'returned')
 
+    def test_hud_fade_and_transition(self):
+        row = self.probe(b"""
+            main() {
+                e = newhudelem();
+                e.alpha = 0;
+                e.x = 320;
+                e setshader("fixture", 400, 200);
+                e fadeovertime(.20);
+                e.alpha = 1;
+                wait .1;
+                if (e.alpha != .5 || e.x != 320) bad_midpoint();
+                wait .1;
+                if (e.alpha != 1) bad_finish();
+                e settext(&"FIXTURE_TEXT");
+                e destroy();
+                objective_add(1,"active",&"FIXTURE_GOAL",(10,20,30));
+                objective_current(1);
+                objective_state(1,"done");
+                objective_delete(1);
+                cinematic("fixture");
+                changelevel("next",false);
+            }""")
+        self.assertEqual(row['result'], 'returned')
+        self.assertEqual(row['tick'], 4)
+        self.assertEqual(row['movie'], '4 fixture')
+        self.assertEqual(row['transition'], '4 next')
+        self.assertEqual(row['objective'], '4 1 active FIXTURE_GOAL')
+
     def test_mp_name_overlap(self):
         found = sweep.mp_bindings()
         self.assertTrue({'function getent', 'method giveweapon', 'method moveto', 'method settext'} <= found)

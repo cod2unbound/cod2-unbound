@@ -2,12 +2,14 @@
 #define CAMPAIGN_LIVE_H
 #include "world.h"
 #include "inventory.h"
+#include "presentation.h"
 
 /* A single VM owns the level for the lifetime of this process. The player
    and the VM take turns writing to it before the host freezes each frame. */
 typedef struct {
     SpWorld *world;
     SpInventory inventory;
+    SpPresentation display;
     const char *hands;
     float fog[7], cullDistance;
     const char *stop;

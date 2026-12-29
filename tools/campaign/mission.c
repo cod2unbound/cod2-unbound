@@ -226,6 +226,7 @@ void MissionBind(void)
 {
     Scr_AllocGameVariable();
     Scr_SetClassMap(0);
+    MissionPresentation(&mission.live.display, &host);
     for (unsigned i = 0; i < fieldCount; ++i)
         Scr_AddClassField(0, fields[i], i);
 }
@@ -239,6 +240,10 @@ static SpEntity *Entity(unsigned cls, unsigned n)
 
 void Scr_GetObjectField(unsigned cls, int n, int field)
 {
+    if (cls == 1) {
+        MissionHudField(n, field, 0);
+        return;
+    }
     SpEntity *e = Entity(cls, n);
     if (field == 5 || field == 6)
         Scr_AddVector(field == 5 ? e->pose.origin : e->pose.angles);
@@ -255,6 +260,10 @@ void Scr_GetObjectField(unsigned cls, int n, int field)
 
 int Scr_SetObjectField(unsigned cls, int n, int field)
 {
+    if (cls == 1) {
+        MissionHudField(n, field, 1);
+        return 1;
+    }
     SpEntity *e = Entity(cls, n);
     if (field == 5 || field == 6)
         Scr_GetVector(0, field == 5 ? e->pose.origin : e->pose.angles);
@@ -613,7 +622,7 @@ BuiltinFunction MissionFunction(const char *name)
     for (int i = 0; table[i].name; ++i)
         if (!strcmp(table[i].name, name))
             return (BuiltinFunction)table[i].fn;
-    return NULL;
+    return MissionDisplayFunction(name);
 }
 BuiltinMethod MissionMethod(const char *name)
 {
@@ -636,7 +645,9 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "unlink")) return (BuiltinMethod)Unlink;
     if (!strcmp(name, "moveto")) return (BuiltinMethod)MoveTo;
     if (!strcmp(name, "rotateto")) return (BuiltinMethod)RotateTo;
-    return !strcmp(name, "setviewmodel") ? (BuiltinMethod)ViewModel : MissionWeaponMethod(name);
+    if (!strcmp(name, "setviewmodel")) return (BuiltinMethod)ViewModel;
+    BuiltinMethod fn = MissionWeaponMethod(name);
+    return fn ? fn : MissionDisplayMethod(name);
 }
 
 /* Observe the VM's own stack registrations. An endon watcher has another
@@ -661,6 +672,18 @@ extern unsigned SL_GetString_(const char *, unsigned, int);
 int MissionTick(SpHost *h)
 {
     Scr_IncTime();
+    MissionFades();
+    for (unsigned i = 0; i < SP_SOUNDS; ++i) {
+        SpSound *sound = &mission.live.display.sounds[i];
+        if (!sound->source.generation || !sound->due || sound->due > h->state.tick)
+            continue;
+        if (*sound->notify && SpResolve(h, sound->source)) {
+            unsigned name = SL_GetString_(sound->notify, 0, 0xf);
+            Scr_NotifyNum(sound->source.slot, 0, name, 0);
+            SL_RemoveRefToString(name);
+        }
+        *sound = (SpSound){0};
+    }
     for (unsigned i = 0; i < h->pending; ++i) {
         SpCommand *event = h->queue + i;
         if (!SpResolve(h, event->source))
