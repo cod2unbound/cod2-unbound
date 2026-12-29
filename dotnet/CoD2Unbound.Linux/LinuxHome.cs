@@ -35,7 +35,7 @@ internal sealed class LinuxHome(string version, TimeProvider? clock = null)
 
     internal LinuxHomeState Read(GameSettings settings, IEnumerable<GameBinary> binaries, GameSessionState game,
         LauncherLibrary library, SetupDataState data, bool hasStoredKey, int damagedFiles = 0, MatchLibrary? matches = null,
-        ConfigProfile? loadout = null, UpdateInstalledNotice? updated = null)
+        ConfigProfile? loadout = null, UpdateInstalledNotice? updated = null, LinuxGameRecovery? recovery = null)
     {
         var now = time.GetUtcNow();
         var zone = time.LocalTimeZone;
@@ -61,11 +61,16 @@ internal sealed class LinuxHome(string version, TimeProvider? clock = null)
 
         ImmutableArray<NewsDispatch> News(int count) =>
             NewsFeed.Home(version, library.Dispatches, library.News, library.NewsNext, count);
-        return new(settings.Engine, installed, problem, Activity(game, library, recent.FirstOrDefault(), data, now), recent,
+        var state = new LinuxHomeState(settings.Engine, installed, problem, Activity(game, library, recent.FirstOrDefault(), data, now), recent,
             active?.DisplayName, LauncherText.Resolution(active?.RequestedResolution ?? settings.Resolution), display,
             attention, !hasStoredKey, matchState, lastMatch, News(3), News(12),
             NewsFoot(library.DispatchesCheckedAt, now, zone), ExitNotice(game, library),
             updated?.Version == dismissedVersion ? null : updated);
+        if (game.Running)
+            dismissedExit = null;
+        if (dismissedExit is { } previous && game.ShowsSame(previous) && game.LeftEarly == previous.LeftEarly)
+            return state with { Notice = null };
+        return recovery?.OnHome(game, state) ?? state;
     }
 
     private static LinuxHomeServer RecentServer(LauncherLibrary library, string address, bool running,
@@ -131,14 +136,9 @@ internal sealed class LinuxHome(string version, TimeProvider? clock = null)
         return $"Checked {when} at {local.ToString("HH:mm", CultureInfo.InvariantCulture)}.";
     }
 
-    private LinuxHomeNotice? ExitNotice(GameSessionState game, LauncherLibrary library)
+    private static LinuxHomeNotice? ExitNotice(GameSessionState game, LauncherLibrary library)
     {
         if (game.Running)
-        {
-            dismissedExit = null;
-            return null;
-        }
-        if (dismissedExit is { } previous && game.ShowsSame(previous) && game.LeftEarly == previous.LeftEarly)
             return null;
         if (game.LastExit is { Unexpected: true })
             return new("The game closed unexpectedly. Your settings and loadouts are safe.");

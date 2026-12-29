@@ -166,11 +166,22 @@ int Sys_Cod2xHwidRetry(unsigned int code, const char *error)
         "Do you want to retry or exit?\n\nIf the problem persists, please restart your computer and try again.",
         2, buttons, NULL};
 #if COD2_LINUX_D3D9
+    extern int Cod2x_LiveSystem(void);
+    const char *quiet = SDL_getenv("COD2_SETUP_NONINTERACTIVE");
     (void)error;
+    if (Cod2x_LiveSystem()) {
+        const char *message = "CoD2x can't run from a live system. Install Linux first.";
+        fprintf(stderr, "%s\n", message);
+        if (!quiet || strcmp(quiet, "1"))
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "CoD2x", message, NULL);
+        return 0;
+    }
     snprintf(text, sizeof(text), "CoD2x could not read enough hardware information on this computer. "
              "Try running it on a physical Linux PC. Original 1.3 does not require this information.\n"
              "Error 0x%08X", code);
     fprintf(stderr, "%s\n", text);
+    if (quiet && !strcmp(quiet, "1"))
+        return 0;
 #else
     snprintf(text, sizeof(text), "Error while generating HWID.\n\nUnable to load WMI properties.\nError: 0x%08X %s",
              code, error ? error : "");

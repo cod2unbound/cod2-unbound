@@ -14,10 +14,13 @@ check_input() {
     echo "Testing $1"
     shift
     "$cc" "${flags[@]}" -DSDL_PeepEvents=Input_PeepEvents -DSDL_GetWindowFlags=Input_GetWindowFlags \
-        -DSDL_GetClipboardText=Input_GetClipboardText -c src/unix/linux_input.c -o "$work/events.o"
+        -DSDL_GetClipboardText=Input_GetClipboardText -DSDL_SetRelativeMouseMode=Input_SetRelativeMouseMode \
+        -c src/unix/linux_input.c -o "$work/events.o"
     "$cc" "${flags[@]}" tests/linux/input.c src/PC/cgame_mp/cg_newDraw_mp.c src/Mac/Main/mac_main.c src/platform/linux_rawmouse.c \
-        "$@" "$work/events.o" -Wl,--gc-sections "${libs[@]}" -o "$work/input"
+        "$@" "$work/events.o" -Wl,--gc-sections "${libs[@]}" -ldl -o "$work/input"
     timeout 20s "$work/input"
+    timeout 20s "$work/input" --denied
+    timeout 20s "$work/input" --cached
 }
 check_input 'Original 1.3'
 # export-begin: codx
