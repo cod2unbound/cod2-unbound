@@ -121,6 +121,7 @@ qboolean CG_DrawActiveFrame(int time, DemoType type, CubemapShot shot, int size,
         assert(!cg->snap || time - cg->time <= 8); /* a longer one puts a weapon's animation ahead at a round's start */
         ++stepped;
     }
+    cg->weapIdleTime += time - cg->time; /* ordinary unscoped weapon, idle speed 1 */
     cg->time = time;
     clock_ms += clock_step;
     take();
@@ -531,6 +532,23 @@ int main(void)
         CL_DemoFactsFrame();
     assert(CL_DemoFacts() && !cl_demoControl.active);
     clock_reads = 0;
+
+    /* Straight playback accumulated a different phase before this stretch (weapon changes, scope
+     * and per-frame rounding). A jump back skips twenty seconds of frames. The phase must still
+     * agree both at a sample and in between, and must not carry over to a different map. */
+    begin(MESSAGES, DEMO_STOP_END);
+    for (int i = 1; i < 1100; ++i) {
+        cg->time = clients[0].serverTime = time_of(i);
+        cg->weapIdleTime = 1731 + cg->time - FIRST_SERVER_TIME;
+        CL_ReadDemoMessage();
+        take();
+    }
+    jump(50000, 50000);
+    assert(cg->weapIdleTime == 51731);
+    jump(43217, 43217);
+    assert(cg->weapIdleTime == 44948);
+    jump(70000, 70000);
+    assert(cg->weapIdleTime == SECOND_SERVER_TIME + 70000 - map_parts[1].start);
 
     /* Untouched playback and a timedemo hold nothing and jump nowhere. */
     begin(MESSAGES, DEMO_STOP_END);

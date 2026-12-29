@@ -91,6 +91,7 @@ enum {
     MARKS_SHOWN = 1024,      /* the game keeps no more */
     MOST_MARKS = 1 << 15,    /* noted for one map; then the older half goes */
     ROUND_START_MSEC = 3000, /* later than this in a round, "previous" means its own start */
+    IDLE_SAMPLES = 32768,    /* a quarter second apart for over two hours, then every other one */
     MOST_DVARS = 4096
 };
 
@@ -138,6 +139,10 @@ typedef struct {
     float orientation, radius;
 } demoMark_t;
 
+typedef struct {
+    int time, phase;
+} demoIdle_t;
+
 static struct {
     char name[256]; /* the file; the connection keeps a shorter one */
     demoFacts_t *facts;
@@ -151,6 +156,10 @@ static struct {
     demoPlace_t *place;  /* the one being kept or read */
     int refused;         /* the time of the last that found no room; trying costs as much as keeping */
     int newGame;
+
+    demoIdle_t idle[IDLE_SAMPLES]; /* included in sizeof(seek) in the places budget */
+    int idleSpacing;
+    demoIdle_t resumeIdle;
 
     demoMark_t *marks; /* of this map, in the order they came, each once */
     int markCount, markCapacity;
@@ -653,6 +662,43 @@ static void CL_DemoReturnToPlace(const demoPlace_t *place)
     memcpy(seek.music, place->music, sizeof(seek.music));
 }
 
+/* The weapon and the scoped view share an idle clock. Its increments are rounded on every
+ * frame, and the snapshots we skip entirely run neither calculation. Keep the actual phase
+ * of the last drawn frame before reading a message. Never replace it with a jump's estimate. */
+static void CL_DemoKeepIdle(void)
+{
+    const int64_t elapsed = (int64_t)cg->time - seek.start->time;
+    if (cl_demoControl.seeking || cg->time <= 0 || elapsed < 0)
+        return;
+    if (!seek.idleSpacing)
+        seek.idleSpacing = 250;
+    while (elapsed / seek.idleSpacing >= IDLE_SAMPLES) {
+        for (int i = 0; i < IDLE_SAMPLES / 2; ++i)
+            seek.idle[i] = seek.idle[2 * i].time ? seek.idle[2 * i] : seek.idle[2 * i + 1];
+        memset(seek.idle + IDLE_SAMPLES / 2, 0, sizeof(seek.idle) / 2);
+        seek.idleSpacing *= 2;
+    }
+    demoIdle_t *sample = &seek.idle[elapsed / seek.idleSpacing];
+    if (!sample->time)
+        *sample = (demoIdle_t){cg->time, cg->weapIdleTime};
+}
+
+/* Land one of the undrawn frames exactly on the last known phase, then play on normally. */
+static demoIdle_t CL_DemoIdleBefore(int now, int target)
+{
+    if (seek.idleSpacing && target >= seek.start->time) {
+        int64_t slot = ((int64_t)target - seek.start->time) / seek.idleSpacing;
+        if (slot >= IDLE_SAMPLES)
+            slot = IDLE_SAMPLES - 1;
+        for (; slot >= 0 && seek.start->time + (slot + 1) * seek.idleSpacing > now; --slot) {
+            demoIdle_t sample = seek.idle[slot];
+            if (sample.time && sample.time > now && sample.time <= target)
+                return sample;
+        }
+    }
+    return (demoIdle_t){0};
+}
+
 /* One more, when the last is long enough ago. The message was read and the game module has not seen it yet. */
 static void CL_DemoKeepAnother(void)
 {
@@ -670,6 +716,7 @@ static void CL_DemoKeepAnother(void)
         seek.places.spacing = PLACES_MSEC;
         seek.start->time = time;
     }
+    CL_DemoKeepIdle();
     if (time - seek.start->time < seek.places.spacing || !DemoPlaces_Wanted(&seek.places, time))
         return;
     if (seek.refused && time >= seek.refused && time - seek.refused < seek.places.spacing)
@@ -718,6 +765,8 @@ static void CL_DemoForgetPlaces(void)
     DemoPlaces_Clear(&seek.places);
     seek.places.limit = seek.refused = 0;
     seek.markCount = seek.marksFrom = 0;
+    seek.idleSpacing = 0;
+    memset(seek.idle, 0, sizeof(seek.idle));
 }
 
 /* The game module was started: by a new game state, or again in the middle by a change of the display. */
@@ -963,6 +1012,7 @@ void CL_DemoSeekFrame(void)
             return;
         }
         seek.frames = 1;
+        seek.resumeIdle = CL_DemoIdleBefore(cg->snap ? cg->time : cl->snap.serverTime, seek.target);
     }
 
     for (;;) {
@@ -986,8 +1036,14 @@ void CL_DemoSeekFrame(void)
         }
         if (time > seek.target)
             time = seek.target;
+        if (seek.resumeIdle.time && time > seek.resumeIdle.time)
+            time = seek.resumeIdle.time;
         if (!CL_DemoSeekStep(time))
             return;
+        if (seek.resumeIdle.time && cl->serverTime == seek.resumeIdle.time) {
+            cg->weapIdleTime = seek.resumeIdle.phase;
+            seek.resumeIdle.time = 0;
+        }
         if (cl->serverTime >= seek.target)
             break;
         if (CL_DemoSliceOver()) {
