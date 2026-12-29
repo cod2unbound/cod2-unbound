@@ -340,6 +340,15 @@ class ScriptTests(unittest.TestCase):
                 thread check_world_damage();
                 earthquake(.5, .5, (0,0,0), 200);
                 earthquake(.1, .5, (0,0,0), 200);
+                objective_add(1,"active",&"FIRST");
+                objective_add(2,"active",&"SECOND");
+                objective_additionalcurrent(1);
+                objective_current(2);
+                objective_additionalcurrent(2);
+                objective_additionalposition(2,0,(1,2,3));
+                objective_additionalposition(2,1,(4,5,6));
+                objective_additionalposition(2,0,(0,0,0));
+                objective_string_nomessage(2,&"LEFT",7);
                 musicplay("test_score");
                 level.player playsoundasmaster("test_voice", "spoken", true);
                 level.player allowleanleft(false);

@@ -126,7 +126,7 @@ static void Objectives(const SpPresentation *ui, const SpFrame *f, int list)
         const SpObjective *o = &ui->objectives[i];
         if (!*o->state || !strcmp(o->state, "invisible") || !strcmp(o->state, "empty"))
             continue;
-        int current = ui->current == i && strcmp(o->state, "done");
+        int current = (ui->current == i || o->additional) && strcmp(o->state, "done");
         if (!current && !list)
             continue;
         const char *title = Local(o->text), *slot = strstr(title,"&&1");
@@ -137,23 +137,27 @@ static void Objectives(const SpPresentation *ui, const SpFrame *f, int list)
         }
         Text(title, 24, y, .63f, current ? gold : light, 0);
         y += 18;
-        if (!current || !o->positioned) continue;
-        const float *point = o->location;
+        if (!current || (!o->positioned && !o->markers)) continue;
+        const float *point = o->positioned ? o->location : NULL;
         if (o->entity.generation) {
             point = NULL;
             for (unsigned j = 0; j < f->count; ++j)
                 if (f->poses[j].id.slot == o->entity.slot && f->poses[j].id.generation == o->entity.generation)
                     point = f->poses[j].origin;
-            if (!point) continue;
         }
-        float bearing = atan2f(point[1]-f->state.eye[1],point[0]-f->state.eye[0])-f->state.player.yaw;
         float radius = 30;
         for (int j = 0; j < 32; ++j) {
             float a = j*(float)M_PI/16;
             Rect(55-radius*sinf(a)*sy/sx, 421-radius*cosf(a), 1, j%8 ? 1 : 3, light, white);
         }
         Text("N",55-21*cosf(f->state.player.yaw)*sy/sx,425-21*sinf(f->state.player.yaw),.45f,light,1);
-        Rect(53-radius*sinf(bearing)*sy/sx,418-radius*cosf(bearing),4,6,gold,white);
+        for (int k = -1; k < 32; ++k) {
+            if (k >= 0 && !(o->markers & (1u<<k))) continue;
+            const float *p = k < 0 ? point : o->points[k];
+            if (!p) continue;
+            float bearing = atan2f(p[1]-f->state.eye[1],p[0]-f->state.eye[0])-f->state.player.yaw;
+            Rect(53-radius*sinf(bearing)*sy/sx,418-radius*cosf(bearing),4,6,gold,white);
+        }
     }
 }
 

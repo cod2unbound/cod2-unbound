@@ -59,6 +59,8 @@ const SpField spObjectiveFields[] = {
     SP_FIELD(SpObjective, state, "string16"), SP_FIELD(SpObjective, text, "string512"),
     SP_FIELD(SpObjective, argument, "string64"),
     SP_FIELD(SpObjective, icon, "string96"), SP_FIELD(SpObjective, location, "vec3"),
+    SP_FIELD(SpObjective, additional, "bool"), SP_FIELD(SpObjective, markers, "mask"),
+    SP_FIELD(SpObjective, points, "vec3[32]"),
     SP_FIELD(SpObjective, positioned, "bool"), SP_FIELD(SpObjective, entity, "slot+generation"), {0}
 };
 const SpField spBlendFields[] = {
@@ -89,6 +91,7 @@ void MissionPresentation(SpPresentation *data, SpHost *h)
 {
     ui = data;
     host = h;
+    CallsObjectivesStart(ui);
     CallsShakeStart(ui,host);
     ui->current = -1;
     ui->skill = 1;
@@ -334,7 +337,6 @@ static void AddObjective(void)
     if (Scr_GetNumParam() > 3 && Scr_GetType(3)) Position(obj, 3);
     printf("objective %u %d %s %s\n", host->state.tick, i, obj->state, obj->text);
 }
-static void Current(void) { ui->current = ObjectiveIndex(); }
 static void State(void) { SpObjective *obj = ui->objectives+ObjectiveIndex(); STORE(obj->state, Scr_GetString(1)); }
 static void String(void)
 {
@@ -396,7 +398,9 @@ BuiltinFunction MissionDisplayFunction(const char *name)
 {
     static const struct { const char *name; void (*fn)(void); } table[] = {
         {"newhudelem",NewHud}, {"newclienthudelem",NewHud},
-        {"earthquake",CallsEarthquake}, {"setblur",Blur}, {"objective_add",AddObjective}, {"objective_current",Current}, {"objective_state",State},
+        {"earthquake",CallsEarthquake}, {"setblur",Blur}, {"objective_add",AddObjective}, {"objective_current",CallsCurrent},
+        {"objective_additionalcurrent",CallsAdditional}, {"objective_additionalposition",CallsMarker},
+        {"objective_string_nomessage",String}, {"objective_state",State},
         {"objective_string",String}, {"objective_icon",Icon}, {"objective_delete",RemoveObjective},
         {"objective_position",MoveObjective}, {"objective_onentity",MoveObjective},
         {"iprintln",Hint}, {"iprintlnbold",Hint}, {"cinematic",Cinematic}, {"changelevel",ChangeLevel}, {0}

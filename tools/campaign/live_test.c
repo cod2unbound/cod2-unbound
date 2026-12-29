@@ -56,6 +56,10 @@ int main(void)
     SpSetAliasLookup(HasAlias);
     mission = SpMissionStart("maps/demo");
     assert(mission && !mission->stop);
+    const SpObjective *obj = mission->display.objectives+2;
+    assert(mission->display.current == 2 && obj->additional && !obj[-1].additional);
+    assert(obj->markers == 2 && obj->points[1][2] == 6);
+    assert(!strcmp(obj->text,"LEFT") && !strcmp(obj->argument,"7") && !mission->display.hintUntil);
     float near[3] = {0}, half[3] = {0}, edge[3] = {0}, late[3] = {0};
     SpShake(&mission->display,1,(float[]){0,0,0},near);
     SpShake(&mission->display,1,(float[]){100,0,0},half);
