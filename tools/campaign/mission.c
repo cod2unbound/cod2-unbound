@@ -51,6 +51,8 @@ const SpField spCastFields[] = {
     SP_FIELD(SpCastMember, body, "string"), SP_FIELD(SpCastMember, head, "string"),
     SP_FIELD(SpCastMember, hat, "string"), SP_FIELD(SpCastMember, weapon, "string"),
     SP_FIELD(SpCastMember, weaponTag, "string"),
+    SP_FIELD(SpCastMember, prop, "string"), SP_FIELD(SpCastMember, propTag, "string"),
+    SP_FIELD(SpCastMember, headTag, "string"), SP_FIELD(SpCastMember, hatTag, "string"),
     SP_FIELD(SpCastMember, finish, "f32[4]"), SP_FIELD(SpCastMember, scripted, "bool"),
     SP_FIELD(SpCastMember, lookWeight, "f32"),
     SP_FIELD(SpCastMember, directions, "f32[4]"),
@@ -1002,23 +1004,41 @@ static void WeaponModel(void)
     Scr_AddString(model ? model : "");
 }
 
+static void AttachSize(scr_entref_t ref) { CallsAttachment(Actor(ref),0); }
+static void AttachName(scr_entref_t ref) { CallsAttachment(Actor(ref),1); }
+static void AttachTag(scr_entref_t ref) { CallsAttachment(Actor(ref),2); }
+
 static void Attach(scr_entref_t ref)
 {
     SpCastMember *a = Actor(ref);
     const char *model = Copy(Scr_GetString(0));
     const char *tag = Scr_GetNumParam() > 1 ? Scr_GetString(1) : "";
     if (!strncasecmp(tag,"tag_weapon",10)) {
-        a->weapon = model;
-        a->weaponTag = Copy(tag);
-    } else if (strstr(model,"head_")) a->head = model;
-    else a->hat = model;
+        if (a->weapon && a->weaponTag && strcasecmp(tag,a->weaponTag)) {
+            a->prop = model;
+            a->propTag = Copy(tag);
+        } else {
+            a->weapon = model;
+            a->weaponTag = Copy(tag);
+        }
+    } else if (strstr(model,"head_")) {
+        a->head = model;
+        a->headTag = Copy(tag);
+    } else {
+        a->hat = model;
+        a->hatTag = Copy(tag);
+    }
 }
 
 static void Detach(scr_entref_t ref)
 {
     SpCastMember *a = Actor(ref);
     const char *model = Scr_GetString(0);
-    if (a->weapon && !strcasecmp(model,a->weapon)) a->weapon = NULL;
+    const char *tag = Scr_GetNumParam() > 1 ? Scr_GetString(1) : NULL;
+    if (a->prop && !strcasecmp(model,a->prop) && (!tag || !strcasecmp(tag,a->propTag)))
+        a->prop = a->propTag = NULL;
+    if (a->weapon && !strcasecmp(model,a->weapon) && (!tag || !strcasecmp(tag,a->weaponTag)))
+        a->weapon = a->weaponTag = NULL;
     if (a->head && !strcasecmp(model,a->head)) a->head = NULL;
     if (a->hat && !strcasecmp(model,a->hat)) a->hat = NULL;
 }
@@ -1525,6 +1545,7 @@ static void DetachAll(scr_entref_t ref)
 {
     SpCastMember *a = Actor(ref);
     a->weapon = a->weaponTag = a->head = a->hat = NULL;
+    a->prop = a->propTag = a->headTag = a->hatTag = NULL;
 }
 /* The passenger tags describe the walkable portion of open trucks. Do
    not turn the entire vehicle bounding box into an invisible solid. */
@@ -1669,6 +1690,9 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "setvehicleteam")) return (BuiltinMethod)SetTeam;
     if (!strcmp(name, "orientmode")) return (BuiltinMethod)Orient;
     if (!strcmp(name, "teleport")) return (BuiltinMethod)SetOrigin;
+    if (!strcmp(name, "getattachsize")) return (BuiltinMethod)AttachSize;
+    if (!strcmp(name, "getattachmodelname")) return (BuiltinMethod)AttachName;
+    if (!strcmp(name, "getattachtagname")) return (BuiltinMethod)AttachTag;
     if (!strcmp(name, "attach")) return (BuiltinMethod)Attach;
     if (!strcmp(name, "detach")) return (BuiltinMethod)Detach;
     if (!strcmp(name, "pushplayer")) return (BuiltinMethod)PushPlayer;

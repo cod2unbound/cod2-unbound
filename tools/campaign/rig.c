@@ -41,8 +41,8 @@ void SpRigPlay(SpRig *rig, int clip, float rate, float blend)
 int SpRigCreate(SpRig *rig, int handle, const char **models, const char **tags, int count,
                 const char **clips, int n)
 {
-    DObjModel_s parts[4] = {0};
-    if (count < 1 || count > 4 || n < 0 || n > 254)
+    DObjModel_s parts[5] = {0};
+    if (count < 1 || count > 5 || n < 0 || n > 254)
         return 0;
     for (int i = 0; i < count; ++i) {
         parts[i].model = CL_RegisterModel(models[i]);
@@ -113,7 +113,7 @@ extern void Com_SafeClientDObjFree(int), XAnimClearTree(XAnimTree *);
 typedef struct {
     SpRig rig;
     SpId id;
-    const char *models[4], *clip, *face, *tag, *straight, *down;
+    const char *models[5], *clip, *face, *tag, *propTag, *straight, *down;
     unsigned began, faceBegan;
     float previous[3], direction;
 } ActorView;
@@ -139,13 +139,17 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
     ActorView *v = FindActor(mission,pose->id);
     if (!v) return 0;
     int handle = (int)(v-cast);
-    const char *parts[4] = {a->body}, *tags[4] = {0};
+    const char *parts[5] = {a->body}, *tags[5] = {0};
     int count = 1;
     if (a->head) parts[count++] = a->head;
     if (a->hat) parts[count++] = a->hat;
     if (a->weapon) {
         tags[count] = a->weaponTag;
         parts[count++] = a->weapon;
+    }
+    if (a->prop) {
+        tags[count] = a->propTag;
+        parts[count++] = a->prop;
     }
     int same = v->id.generation == a->id.generation && v->id.slot == a->id.slot;
     SpEntity *e = mission->world->host->entities+pose->id.slot;
@@ -167,10 +171,10 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
     int changed = 0;
     if (!v->rig.object || !same || v->face != face ||
         v->straight != (aimed ? a->straight : NULL) || v->down != (aimed ? a->down : NULL) ||
-        v->tag != a->weaponTag || memcmp(v->models,parts,sizeof(parts)) || v->clip != clip) {
+        v->tag != a->weaponTag || v->propTag != a->propTag || memcmp(v->models,parts,sizeof(parts)) || v->clip != clip) {
         if (v->rig.tree) XAnimClearTree(v->rig.tree);
         if (v->rig.object) Com_SafeClientDObjFree(handle);
-        *v = (ActorView){.id = a->id, .clip = clip, .tag = a->weaponTag, .began = a->motion.began};
+        *v = (ActorView){.id = a->id, .clip = clip, .tag = a->weaponTag, .propTag = a->propTag, .began = a->motion.began};
         memcpy(v->models,parts,sizeof(parts));
         fprintf(stderr,"Rig %u %s %s %s %s %s\n",a->id.slot,a->body,a->head ? a->head : "-",
                 a->hat ? a->hat : "-",a->weapon ? a->weapon : "-",clip ? clip : "-");

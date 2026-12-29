@@ -30,3 +30,23 @@ int CallsTag(const SpEntity *e, const SpCastMember *a, const char *model,
     MatrixMultiply43(local,base,out);
     return 1;
 }
+
+/* Enumerate the same compact part list used by the client rig, excluding
+   the base body. A grenade in the free hand must not replace the rifle. */
+void CallsAttachment(const SpCastMember *a, int field)
+{
+    extern void Scr_AddInt(int), Scr_AddString(const char *);
+    extern int Scr_GetInt(unsigned);
+    const char *models[] = {a->head,a->hat,a->weapon,a->prop};
+    const char *tags[] = {a->headTag,a->hatTag,a->weaponTag,a->propTag};
+    int count = 0, index = field ? Scr_GetInt(0) : -1;
+    for (unsigned i = 0; i < 4; ++i) {
+        if (!models[i]) continue;
+        if (count++ == index) {
+            Scr_AddString(field == 1 ? models[i] : tags[i] ? tags[i] : "");
+            return;
+        }
+    }
+    if (!field) Scr_AddInt(count);
+    else Failure("attachment-index",index);
+}

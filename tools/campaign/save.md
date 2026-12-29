@@ -65,6 +65,7 @@ previous generation. This rolls back the private profile together with
 its checkpoint. The tool verifies that generation in a fresh worker
 before writing anything and keeps the backup intact.
 
+Version 25 stores the second hand model and attachment tags.
 Version 24 stores the directional aim blend and its two companion clips.
 Version 23 stores the collision contents of each world body.
 Version 22 records when each objective ring expires.

@@ -132,6 +132,22 @@ class ScriptTests(unittest.TestCase):
         row = sweep.run_script(BUILD/'campaign_script', 'demo', clips+sweep.script_input({'maps/demo.gsc': body}))
         self.assertEqual(row['result'], 'stopped function complete')
 
+    def test_two_hands(self):
+        row = self.probe(b"""
+        main() {
+            e = spawn("script_model",(0,0,0));
+            e attach("rifle", "tag_weapon_left");
+            e attach("smoke", "tag_weapon_right");
+            if (e getattachsize() != 2 || e getattachmodelname(1) != "smoke") bad_model();
+            e detach("smoke", "tag_weapon_right");
+            if (e getattachsize() != 1 || e getattachtagname(0) != "tag_weapon_left") bad_hand();
+            e detachall();
+            if (e getattachsize()) bad_clear();
+            complete();
+        }
+        """)
+        self.assertEqual(row['result'], 'stopped function complete')
+
     def test_animation_callback(self):
         body = b"""
         main() {
