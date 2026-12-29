@@ -202,6 +202,16 @@ int SpVehicleModel(SpMission *mission, const SpPose *pose, const char *name, int
     if (car->id.generation != pose->id.generation || car->model != model)
         BuildRig(world,car,pose,model);
     if (!draw) return 1;
+    /* The world far plane does not reject dynamic model submissions.
+       Apply the mission range before they reserve skin cache space. */
+    if (mission->cullDistance > 0) {
+        float d2 = 0;
+        for (int j = 0; j < 3; ++j) {
+            float delta = pose->origin[j]-world->host->state.eye[j];
+            d2 += delta*delta;
+        }
+        if (d2 > mission->cullDistance*mission->cullDistance) return 1;
+    }
     GfxEntity e = {.renderFxFlags=0x80};
     memset(e.materialRGBA,255,sizeof(e.materialRGBA));
     memcpy(e.origin,pose->origin,sizeof(e.origin));
