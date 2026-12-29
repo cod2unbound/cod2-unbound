@@ -24,14 +24,15 @@ int main(void)
         "{\"classname\" \"script_brushmodel\" \"model\" \"*1\" \"targetname\" \"lift\" \"health\" \"10\"}"
         "{\"classname\" \"trigger_use\" \"radius\" \"12\" \"height\" \"10\"}"
         "{\"classname\" \"trigger_once\" \"radius\" \"10\" \"height\" \"10\"}"
-        "{\"classname\" \"trigger_lookat\" \"model\" \"*2\"}";
+        "{\"classname\" \"trigger_lookat\" \"model\" \"*2\"}"
+        "{\"classname\" \"trigger_radius\" \"spawnflags\" \"9\" \"radius\" \"16\" \"height\" \"30\"}";
     SpHost h = {0};
     SpRecord records[8] = {0};
     SpWorld w;
     assert(SpBegin(&h, 8, 1) && SpSpawn(&h));
     assert(SpParse(&h, records, map, sizeof(map)));
     assert(SpPrepare(&w, &h, records, "demo"));
-    assert(w.starts == 1 && w.triggers == 4 && w.targets == 1 && w.brushes == 2);
+    assert(w.starts == 1 && w.triggers == 5 && w.targets == 1 && w.brushes == 2);
     SpId lift = w.bodies[2].target;
     assert(SpResolve(&h, lift) == h.entities+3);
     assert(SpWorldTick(&w, 1, NULL) && SpWorldTick(&w, 1, NULL));

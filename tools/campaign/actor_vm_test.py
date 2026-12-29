@@ -10,7 +10,7 @@ BUILD = Path(sys.argv.pop(1))
 
 
 class TestActors(unittest.TestCase):
-    def run_script(self, body, stop, **scripts):
+    def run_script(self, body, stop, zones=(), **scripts):
         records = [
             ('info_player_start', '0 300 0', {}),
             ('node_pathnode', '0 0 0', {}),
@@ -18,7 +18,7 @@ class TestActors(unittest.TestCase):
             ('actor_axis_demo', '0 0 0', {'spawnflags': '1', 'count': '1', 'targetname': 'wave'}),
         ]
         data = bytearray()
-        for cls, origin, extra in records:
+        for cls, origin, extra in [*records, *zones]:
             for k, v in dict(classname=cls, origin=origin, **extra).items():
                 data.extend(f'{k}\0{v}\0'.encode())
             data.append(0)
@@ -29,6 +29,29 @@ class TestActors(unittest.TestCase):
                                 capture_output=True, timeout=10)
         self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
         self.assertIn(b'stopped ' + stop, result.stdout.splitlines(), (result.stdout, result.stderr))
+
+    def test_team_touch_reports_the_crossing_actor(self):
+        for team, flags in [('axis', '9'), ('allies', '10')]:
+            zones = [('trigger_radius', '42 0 0', dict(targetname='zone', radius='12', height='70', spawnflags=flags)),
+                     ('trigger_radius', '42 0 0', dict(targetname='other', radius='12', height='70',
+                                                       spawnflags='10' if flags == '9' else '9'))]
+            self.run_script(b"""
+            main() {
+                sp = getspawnerarray();
+                sp[0] setspawnerteam("TEAM");
+                a = sp[0] dospawn();
+                a.pacifist = true;
+                getent("other","targetname") thread reject();
+                z = getent("zone","targetname");
+                a setgoalnode(getnode("safe","targetname"));
+                z waittill("trigger", who);
+                if (who != a || !a istouching(z)) wrong_contact();
+                z thread reject();
+                a waittill("goal");
+                complete();
+            }
+            reject() { self waittill("trigger"); extra_contact(); }
+            """.replace(b'TEAM', team.encode()), b'function complete', zones)
 
     def test_combat_arrival_runs_on_the_soldier_after_reaching_cover(self):
         self.run_script(b'''

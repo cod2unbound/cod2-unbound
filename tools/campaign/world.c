@@ -321,6 +321,8 @@ int SpCheckTriggers(SpWorld *w, int use, SpContact contact)
         SpBody *b = w->bodies + i;
         if (!b->trigger || b->dead || b->fired || b->trigger == SP_DAMAGE || !SpResolve(h, b->id))
             continue;
+        if ((b->trigger == SP_TOUCH || b->trigger == SP_ONCE) &&
+            (atoi(Value(w->records+i,"spawnflags")) & 8)) continue;
         SpPose *pose = &h->entities[i].pose;
         const float *o = pose->origin;
         int inside = b->trigger == SP_LOOK ? w->look && w->look(b,pose,&h->state) :

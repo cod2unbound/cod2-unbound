@@ -54,6 +54,11 @@ establish player survival or progress.
 * The weapon and hand use their composed bind transforms. The script
   worker has no animated skeleton. Authored note tracks still advance at
   the clip rate. The muzzle may differ from its rendered position.
+* For touch volumes we infer the low three spawn flags from team-specific
+  map encounters. Bits 1, 2 and 4 select Axis, Allies and neutral actors.
+  Bit 8 excludes the player. A soldier entering a brush uses the standing
+  hull. A radius checks the feet. This samples the two ends of the step
+  and can miss a crossing that starts and ends outside a thin volume.
 * The combat host starts the installed anti-tank firing routine when a
   soldier reaches a scripted firing position. The script owns sight,
   delays, the shot and the following orders. The native aim blend uses

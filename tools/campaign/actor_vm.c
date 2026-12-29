@@ -167,7 +167,7 @@ void ActorVMReady(SpWorld *w)
     }
 }
 
-int ActorVMTick(void)
+static int AdvanceSquad(void)
 {
     if (!vm.collision)
         return 1;
@@ -219,6 +219,44 @@ int ActorVMTick(void)
     }
     return ok;
 }
+
+/* The player's overlap bit cannot distinguish two soldiers entering
+   together. Compare each actual step with the volume at both ends. */
+int ActorVMTick(void)
+{
+    if (!vm.collision) return 1;
+    SpWorld *w = vm.graph.world;
+    SpHost *h = w->host;
+    vec3_t before[1024];
+    unsigned count = vm.squad.count;
+    for (unsigned j = 0; j < count; ++j) {
+        SpId id = vm.squad.soldiers[j].agent.who;
+        memcpy(before[j],h->entities[id.slot].pose.origin,sizeof(vec3_t));
+    }
+    if (!AdvanceSquad()) return 0;
+    for (unsigned i = 1; i < h->count; ++i) {
+        SpBody *b = w->bodies+i;
+        if ((b->trigger != SP_TOUCH && b->trigger != SP_ONCE) ||
+            b->dead || b->fired || !SpResolve(h,b->id)) continue;
+        const char *value = SpRead(w->records+i,"spawnflags");
+        int flags = value ? atoi(value) : 0;
+        if (!(flags & 7)) continue;
+        for (unsigned j = 0; j < count && !b->fired; ++j) {
+            SpSoldier *a = vm.squad.soldiers+j;
+            SpId id = a->agent.who;
+            int team = a->agent.team == NAV_AXIS ? 1 : a->agent.team == NAV_ALLY ? 2 : 4;
+            if (!(flags & team) || !id.slot || !SpResolve(h,id) || w->bodies[id.slot].dead) continue;
+            const float *after = h->entities[id.slot].pose.origin;
+            if (!memcmp(before[j],after,sizeof(vec3_t)) || !MissionInVolume(b->id,after) ||
+                MissionInVolume(b->id,before[j])) continue;
+            if (!SpEmit(h,b->id,"trigger")) return 0;
+            h->queue[h->pending-1].attacker = id;
+            b->fired = b->trigger == SP_ONCE;
+        }
+    }
+    return 1;
+}
+
 int SpActorAiming(SpId id)
 {
     SpSoldier *a = ActorFor(&vm.squad,id);
