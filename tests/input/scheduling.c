@@ -96,8 +96,8 @@ void FS_Restart(int feed) { (void)feed; ++restarted; }
 void DL_CancelDownload(void) { ++canceled; }
 #endif
 char *Dvar_GetString(const char *name) { (void)name; return "/private"; }
-void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *out)
-{ snprintf(out, 256, "%s/%s/%s", base, game, qpath); }
+void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *out, size_t capacity)
+{ snprintf(out, capacity, "%s/%s/%s", base, game, qpath); }
 #if COD2_FEATURE_WWW_DOWNLOAD
 int DL_BeginDownload(const char *to, const char *url, int debug)
 { (void)debug; CHECK(strstr(to, ".tmp") != NULL); CHECK(strstr(url, "https://") == url); ++starts; downloadStatus = startFailure ? DL_STATUS_IDLE : DL_STATUS_IN_PROGRESS; return !startFailure; }

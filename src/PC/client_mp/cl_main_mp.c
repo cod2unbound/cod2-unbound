@@ -41,7 +41,7 @@ extern void Dvar_ClearModified(const dvar_t *);
 extern const dvar_t *Dvar_FindVar(const char *name);
 extern const dvar_t *fs_homepath;
 extern char fs_gamedir[256];
-extern void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath);
+extern void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath, size_t capacity);
 extern qboolean FS_WriteFile(const char *qpath, const void *buffer, int size);
 static const dvar_t *cod2x_demoName, *cod2x_demoURL, *cod2x_demoTimeout;
 static int cod2x_stoppingRecord;
@@ -3872,7 +3872,7 @@ static int CL_Cod2xDirectDownload(const char *localName, const char *remoteName)
     Com_sprintf(clc->downloadTempName, sizeof(clc->downloadTempName), "%s.tmp", localName);
     I_strncpyz(cls.originalDownloadName, localName, sizeof(cls.originalDownloadName));
     Com_sprintf(temp, sizeof(temp), "%s.tmp", localName);
-    FS_BuildOSPath(Dvar_GetString("fs_homepath"), temp, "", cls.downloadTempName);
+    FS_BuildOSPath(Dvar_GetString("fs_homepath"), temp, "", cls.downloadTempName, sizeof(cls.downloadTempName));
     if (cls.downloadTempName[0])
         cls.downloadTempName[strlen(cls.downloadTempName) - 1] = '\0';
     I_strncpyz(cls.downloadName, url, sizeof(cls.downloadName));
@@ -4094,9 +4094,9 @@ static void Cod2x_DemoClearAutoDvars(void)
     }
 }
 
-static void Cod2x_DemoDirectory(char directory[256])
+static void Cod2x_DemoDirectory(char *directory, size_t capacity)
 {
-    FS_BuildOSPath(fs_homepath->current.string, fs_gamedir, "demos", directory);
+    FS_BuildOSPath(fs_homepath->current.string, fs_gamedir, "demos", directory, capacity);
 }
 
 static void Cod2x_DemoClientDisconnect(void)
@@ -4122,7 +4122,7 @@ int Cod2x_DemoClientQuitRequested(void)
     char directory[256];
     if (!cod2x_demoName || !fs_homepath)
         return 0;
-    Cod2x_DemoDirectory(directory);
+    Cod2x_DemoDirectory(directory, sizeof(directory));
     if (Cod2x_DemoUploadsPending(directory)) {
         Dvar_SetString(cod2x_demoName, "");
         cod2x_quitAfterUpload = 1;
@@ -4177,7 +4177,7 @@ static void Cod2x_DemoClientFrame(void)
         }
         cod2x_checkUploads = 1;
     }
-    Cod2x_DemoDirectory(directory);
+    Cod2x_DemoDirectory(directory, sizeof(directory));
     /* CoD2x looks for an upload when not recording, with the menu or the game on
        screen, after a connection change or when something asked it to. */
     {

@@ -13,7 +13,7 @@ static char selected[64], execOS[256];
 static int disconnected, resets, empty, made, readOnly;
 static const char *selection = "Two\nignored";
 static const char *error;
-void FS_BuildOSPath(const char *, const char *, const char *, char *);
+void FS_BuildOSPath(const char *, const char *, const char *, char *, size_t capacity);
 int I_stricmp(const char *a, const char *b) { return strcasecmp(a, b); }
 int I_strnicmp(const char *a, const char *b, size_t n) { return strncasecmp(a, b, n); }
 void I_strncpyz(char *out, const char *s, int n) { snprintf(out, n, "%s", s); }
@@ -26,7 +26,7 @@ int Com_sprintf(char *out, int n, const char *fmt, ...)
 void Com_ExecStartupConfigs(const char *path)
 {
     snprintf(exec, sizeof(exec), "%s", path ? path : "");
-    if (path) FS_BuildOSPath(home.current.string, fs_gamedir, path, execOS);
+    if (path) FS_BuildOSPath(home.current.string, fs_gamedir, path, execOS, sizeof(execOS));
 }
 void Com_CheckSetRecommended(void) {}
 void Cbuf_ExecuteText(int when, const char *text) { CHECK(when == 0 && !strcmp(text, "disconnect")); ++disconnected; }
@@ -78,7 +78,7 @@ static void ProfileLifecycle(const char *game, const char *newDir, const char *d
     CHECK(!strcmp(active, "Two") && !strcmp(exec, "players/Two/config_mp.cfg") && disconnected == 1 && resets == 1);
     CHECK(!strcmp(profile.current.string, "Two"));
     CHECK(!strcmp(execOS, configOS));
-    FS_BuildOSPath(home.current.string, NULL, "players/active.txt", path);
+    FS_BuildOSPath(home.current.string, NULL, "players/active.txt", path, sizeof(path));
     CHECK(!strcmp(path, activeOS));
     /* The second token names a different profile and must not be selected. */
     Dvar_SetString(&profile, "One");
@@ -118,7 +118,7 @@ int main(void)
         {"movie", "movie.iwd", "/writable/movie/movie.iwd"}
     };
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
-        FS_BuildOSPath(home.current.string, cases[i].game, cases[i].qpath, path);
+        FS_BuildOSPath(home.current.string, cases[i].game, cases[i].qpath, path, sizeof(path));
         if (strcmp(path, cases[i].expected))
             fprintf(stderr, "qpath=%s game=%s: expected %s, got %s\n", cases[i].qpath,
                 cases[i].game ? cases[i].game : "(null)", cases[i].expected, path);
@@ -145,5 +145,20 @@ int main(void)
     active[0] = 0;
     Com_InitPlayerProfiles();
     CHECK(error && strstr(error, "players folder") && !active[0]);
+    for (size_t size = 0; size <= 10; ++size) {
+        char small[12];
+        memset(small, '!', sizeof(small));
+        error = NULL;
+        FS_BuildOSPath("a", "main", "b", small, size);
+        CHECK(small[size] == '!');
+        if (size < sizeof("a/main/b")) {
+            CHECK(error && strstr(error, "path is too long") && (!size || !small[0]));
+            error = NULL;
+            FS_BuildOSPath_Internal("a", "main", "b", small, size, 1);
+            CHECK(!error && (!size || !small[0]) && small[size] == '!');
+        } else {
+            CHECK(!error && !strcmp(small, "a/main/b"));
+        }
+    }
     FINISH("profiles");
 }

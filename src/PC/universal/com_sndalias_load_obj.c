@@ -95,7 +95,7 @@ extern int sprintf(char *str, const char *format, ...);
 extern void *imp_fs_basepath;
 extern void *imp_fs_gamedir;
 extern void *imp_fs_homepath;
-extern void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath);
+extern void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath, size_t capacity);
 extern FILE *FS_FileOpen(const char *path, const char *mode);
 extern int FS_FileClose(FILE *stream);
 extern int FS_FileExists(const char *qpath);
@@ -1429,8 +1429,8 @@ static void Com_SoundAliasWriteStringEdFile(const char *subtitle, const char *re
     FS_Write("\r\nENDMARKER\r\n\r\n\r\n", 17, hOutFile);
     FS_FCloseFile(hOutFile);
 
-    FS_BuildOSPath(Com_ImportedDvarString(imp_fs_basepath), (const char *)imp_fs_gamedir, "soundaliases/temp.st", szFromFile);
-    FS_BuildOSPath(Com_ImportedDvarString(imp_fs_basepath), (const char *)imp_fs_gamedir, "soundaliases/subtitle.st", szToFile);
+    FS_BuildOSPath(Com_ImportedDvarString(imp_fs_basepath), (const char *)imp_fs_gamedir, "soundaliases/temp.st", szFromFile, sizeof(szFromFile));
+    FS_BuildOSPath(Com_ImportedDvarString(imp_fs_basepath), (const char *)imp_fs_gamedir, "soundaliases/subtitle.st", szToFile, sizeof(szToFile));
     FS_CopyFile(szFromFile, szToFile);
     FS_Remove(szFromFile);
 }
@@ -1460,7 +1460,7 @@ void Com_ProcessSoundAliasFileLocalization(const char *sourceFile, const char *l
     FILE *checkFile;
 
     Com_sprintf(soundAliasFile, sizeof(soundAliasFile), "soundaliases/%s", sourceFile);
-    FS_BuildOSPath(Com_ImportedDvarString(imp_fs_basepath), (const char *)imp_fs_gamedir, soundAliasFile, szFullPath);
+    FS_BuildOSPath(Com_ImportedDvarString(imp_fs_basepath), (const char *)imp_fs_gamedir, soundAliasFile, szFullPath, sizeof(szFullPath));
     Com_Printf("Processing sound alias file %s..\n", szFullPath);
 
     checkFile = FS_FileOpen(szFullPath, "r+");
@@ -1674,8 +1674,8 @@ void Com_ProcessSoundAliasFileLocalization(const char *sourceFile, const char *l
     Com_EndParseSession();
     FS_FCloseFile(hAliasOutFile);
 
-    FS_BuildOSPath(Com_ImportedDvarString(imp_fs_basepath), (const char *)imp_fs_gamedir, "soundaliases/temp.csv", szFromFile);
-    FS_BuildOSPath(Com_ImportedDvarString(imp_fs_basepath), (const char *)imp_fs_gamedir, soundAliasFile, szToFile);
+    FS_BuildOSPath(Com_ImportedDvarString(imp_fs_basepath), (const char *)imp_fs_gamedir, "soundaliases/temp.csv", szFromFile, sizeof(szFromFile));
+    FS_BuildOSPath(Com_ImportedDvarString(imp_fs_basepath), (const char *)imp_fs_gamedir, soundAliasFile, szToFile, sizeof(szToFile));
     if (iNumSubtitlesLocalized) {
         FS_CopyFile(szFromFile, szToFile);
     }
@@ -1905,7 +1905,7 @@ void Com_WriteLocalizedSoundAliasFiles(void)
     int i;
     FILE *file;
 
-    FS_BuildOSPath(Com_ImportedDvarString(imp_fs_homepath), "../source_data/string_resources/subtitle.st", "", stringEdExternalFileName);
+    FS_BuildOSPath(Com_ImportedDvarString(imp_fs_homepath), "../source_data/string_resources/subtitle.st", "", stringEdExternalFileName, sizeof(stringEdExternalFileName));
     stringEdExternalFileName[strlen(stringEdExternalFileName) - 1] = '\0';
 
     file = FS_FileOpen(stringEdExternalFileName, "r+");
@@ -1916,7 +1916,7 @@ void Com_WriteLocalizedSoundAliasFiles(void)
 
     FS_FileClose(file);
 
-    FS_BuildOSPath(Com_ImportedDvarString(imp_fs_basepath), (const char *)imp_fs_gamedir, "soundaliases/subtitle.st", stringEdFileName);
+    FS_BuildOSPath(Com_ImportedDvarString(imp_fs_basepath), (const char *)imp_fs_gamedir, "soundaliases/subtitle.st", stringEdFileName, sizeof(stringEdFileName));
     FS_CopyFile(stringEdExternalFileName, stringEdFileName);
 
     if (!FS_FileExists("soundaliases/subtitle.st")) {

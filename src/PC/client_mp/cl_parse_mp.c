@@ -26,7 +26,7 @@
 extern struct clientStatic_t cls;
 extern const dvar_t *com_developer;
 extern char *Dvar_GetString(const char *dvarName);
-extern void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath);
+extern void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath, size_t capacity);
 extern void Cbuf_ExecuteText(int execWhen, const char *text);
 extern void Sys_OpenURL(const char *url, int activate);
 extern int FS_ReadFile(const char *qpath, void **buffer);
@@ -374,10 +374,10 @@ static int CL_SaveDownloadBlock(clientConnection_t *conn, const byte *data, int 
     FS_FCloseFile(conn->download);
     conn->download = 0;
     home = Dvar_GetString("fs_homepath");
-    FS_BuildOSPath(home, conn->downloadTempName, "", stage);
+    FS_BuildOSPath(home, conn->downloadTempName, "", stage, sizeof(stage));
     stage[strlen(stage) - 1] = 0;
     if (ok && conn->downloadCount == conn->downloadSize) {
-        FS_BuildOSPath(home, conn->downloadName, "", destination);
+        FS_BuildOSPath(home, conn->downloadName, "", destination, sizeof(destination));
         destination[strlen(destination) - 1] = 0;
         if (DL_InstallArchive(stage, destination)) return 1;
     }
@@ -858,7 +858,7 @@ void CL_ParseWWWDownload(msg_t *msg)
         return;
 #endif
 
-    FS_BuildOSPath(fs_homepath, cls.downloadTempName, "", toOSPath);
+    FS_BuildOSPath(fs_homepath, cls.downloadTempName, "", toOSPath, sizeof(toOSPath));
     I_strncpyz(cls.downloadTempName, toOSPath, sizeof(cls.downloadTempName));
 
     if (cls.downloadTempName[0])
@@ -954,7 +954,7 @@ void CL_WWWDownload(void)
 
         /* downloadName now holds the URL; Mac 1.3 (0x1625cc) installs the
            file under the local name saved by CL_ParseWWWDownload. */
-        FS_BuildOSPath(fs_homepath, cls.originalDownloadName, "", toOSPath);
+        FS_BuildOSPath(fs_homepath, cls.originalDownloadName, "", toOSPath, sizeof(toOSPath));
         if (toOSPath[0])
             toOSPath[strlen(toOSPath) - 1] = '\0';
         if (rename(cls.downloadTempName, toOSPath) != 0) {
@@ -973,7 +973,7 @@ void CL_WWWDownload(void)
         cls.download = 0;
 #if COD2_HOSTED
         char toOSPath[256];
-        FS_BuildOSPath(fs_homepath, cls.originalDownloadName, "", toOSPath);
+        FS_BuildOSPath(fs_homepath, cls.originalDownloadName, "", toOSPath, sizeof(toOSPath));
         if (toOSPath[0])
             toOSPath[strlen(toOSPath) - 1] = '\0';
 
@@ -984,7 +984,7 @@ void CL_WWWDownload(void)
 #else
 #if !defined(COD2_X64)
         char toOSPath[256];
-        FS_BuildOSPath(fs_homepath, cls.downloadName, "", toOSPath);
+        FS_BuildOSPath(fs_homepath, cls.downloadName, "", toOSPath, sizeof(toOSPath));
         if (toOSPath[0])
             toOSPath[strlen(toOSPath) - 1] = '\0';
 

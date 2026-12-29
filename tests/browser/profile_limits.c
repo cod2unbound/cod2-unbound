@@ -17,10 +17,10 @@ static char fs_gamedir[] = "main";
 #define FS_HandleForFile(i) 1
 #define Com_Memset memset
 #define I_strncpyz(dest, source, len) snprintf(dest, len, "%s", source)
-static void FS_BuildOSPath(const char *base, const char *game, const char *name, char *out)
+static void FS_BuildOSPath(const char *base, const char *game, const char *name, char *out, size_t capacity)
 {
     assert(!strcmp(game, "main"));
-    int len = snprintf(out, 280, "%s/%s", base, name);
+    int len = snprintf(out, capacity, "%s/%s", base, name);
     assert(len > 0 && len < 280);
 }
 
@@ -113,7 +113,7 @@ int main(void)
     const char *names[] = {"A.cfg", "other.cfg", "new.cfg", "junk.cfg"};
     for (size_t i = 0; i < sizeof(names)/sizeof(names[0]); ++i) {
         char path[280];
-        FS_BuildOSPath(folder, fs_gamedir, names[i], path);
+        FS_BuildOSPath(folder, fs_gamedir, names[i], path, sizeof(path));
         assert(!remove(path));
     }
     assert(!rmdir(folder));

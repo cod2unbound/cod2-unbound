@@ -32,7 +32,7 @@ extern int FS_ReadFile(const char *qpath, void **buffer);
 extern void FS_FreeFile(void *buffer);
 extern const char **FS_ListFiles(const char *path, const char *extension, int behavior, int *numfiles, int allocTrackType);
 extern void FS_FreeFileList(const char **list, int allocTrackType);
-extern void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath);
+extern void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath, size_t capacity);
 extern qboolean FS_CreatePath(char *OSPath);
 extern qboolean FS_WriteFile(const char *qpath, const void *buffer, int size);
 extern int I_stricmp(const char *s1, const char *s2);
@@ -159,9 +159,9 @@ Bool Com_DeletePlayerProfile(const char *profileName)
     Com_BuildPlayerProfilePathForPlayer(profilePath, 64, profileName, "");
 
 #if COD2_RECONCILED
-    FS_BuildOSPath(fs_homepath->current.string, fs_gamedir, profilePath, osPath);
+    FS_BuildOSPath(fs_homepath->current.string, fs_gamedir, profilePath, osPath, sizeof(osPath));
 #else
-    FS_BuildOSPath((fs_basepath)->current.string, (const char *)imp_fs_gamedir, profilePath, osPath);
+    FS_BuildOSPath((fs_basepath)->current.string, (const char *)imp_fs_gamedir, profilePath, osPath, sizeof(osPath));
 #endif
 
     if (!Sys_RemoveDirTree(osPath)) {
@@ -294,9 +294,9 @@ Bool Com_NewPlayerProfile(const char *profileName)
     Com_BuildPlayerProfilePathForPlayer(profilePath, 64, profileName, "");
 
 #if COD2_RECONCILED
-    FS_BuildOSPath(fs_homepath->current.string, fs_gamedir, profilePath, osPath);
+    FS_BuildOSPath(fs_homepath->current.string, fs_gamedir, profilePath, osPath, sizeof(osPath));
 #else
-    FS_BuildOSPath((fs_basepath)->current.string, (const char *)imp_fs_gamedir, profilePath, osPath);
+    FS_BuildOSPath((fs_basepath)->current.string, (const char *)imp_fs_gamedir, profilePath, osPath, sizeof(osPath));
 #endif
 
     if (FS_CreatePath(osPath)) {

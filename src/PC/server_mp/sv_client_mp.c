@@ -506,7 +506,7 @@ void SV_AuthorizeRequest(struct netadr_t from, int challenge)
 extern int fs_loadStack;
 extern const dvar_t *fs_homepath;
 extern char fs_gamedir[256];
-extern void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath);
+extern void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath, size_t capacity);
 extern FILE *FS_FileOpen(const char *path, const char *mode);
 extern int FS_FileClose(FILE *stream);
 extern void *Hunk_AllocateTempMemoryInternal(int size);
@@ -524,7 +524,7 @@ static int SV_ReadBanList(void **buffer)
     if (size >= 0)
         return size;
 
-    FS_BuildOSPath(fs_homepath->current.string, fs_gamedir, "ban.txt", path);
+    FS_BuildOSPath(fs_homepath->current.string, fs_gamedir, "ban.txt", path, sizeof(path));
     file = FS_FileOpen(path, "rb");
     if (!file)
         return -1;

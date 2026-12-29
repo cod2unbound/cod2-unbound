@@ -21,7 +21,7 @@ extern void Cmd_AddCommand(const char *cmdName, xcommand_t function);
 extern char *SV_Cmd_Argv(int arg);
 extern int SV_Cmd_Argc(void);
 extern void SVC_Status(netadr_t from);
-extern void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath);
+extern void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath, size_t capacity);
 extern const dvar_t *fs_homepath;
 extern char fs_gamedir[256];
 extern const dvar_t *com_dedicated;
@@ -45,7 +45,7 @@ static void SV_Cod2xRequestIp(void);
 static void SV_Cod2xUnbanAll(void)
 {
     char path[256];
-    FS_BuildOSPath(fs_homepath->current.string, fs_gamedir, "ban.txt", path);
+    FS_BuildOSPath(fs_homepath->current.string, fs_gamedir, "ban.txt", path, sizeof(path));
     if (remove(path) != -1)
         Com_Printf("All bans removed\n");
     else

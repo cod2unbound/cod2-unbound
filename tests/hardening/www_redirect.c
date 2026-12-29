@@ -158,9 +158,9 @@ void Com_Error(int code, const char *fmt, ...)
 }
 void I_strncpyz(char *dest, const char *src, int destsize) { snprintf(dest, (size_t)destsize, "%s", src); }
 char *Dvar_GetString(const char *name) { (void)name; return "/game/home"; }
-void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath)
+void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath, size_t capacity)
 {
-    snprintf(ospath, 256, "%s/%s%s/", base, game, qpath);
+    snprintf(ospath, capacity, "%s/%s%s/", base, game, qpath);
 }
 
 #include "www_redirect_source.h"

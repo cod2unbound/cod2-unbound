@@ -184,11 +184,11 @@ int FS_Seek(fileHandle_t f, long int offset, int origin);
 int FS_FTell(fileHandle_t f);
 void FS_Flush(fileHandle_t f);
 static Bool __attribute_regparm__(3) FS_SanitizeFilename(const char *filename, char *sanitizedName, unsigned int sanitizedNameSize);
-static void __attribute_regparm__(3) FS_BuildOSPath_Internal(const char *base, const char *game, const char *qpath, char *ospath, qboolean streamThread);
-void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath);
+static void __attribute_regparm__(3) FS_BuildOSPath_Internal(const char *base, const char *game, const char *qpath, char *ospath, size_t capacity, qboolean streamThread);
+void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath, size_t capacity);
 qboolean FS_FileExists(const char *file);
 const char *FS_ShortOSFilePath(const char *filename);
-int FS_GetFileOsPath(const char *filename, char *ospath);
+int FS_GetFileOsPath(const char *filename, char *ospath, size_t capacity);
 void FS_DisplayPath(qboolean bLanguageCull);
 void FS_Path_f(void);
 void FS_FullPath_f(void);
@@ -948,12 +948,10 @@ static qboolean FS_IsSavedConfig(const char *qpath)
 #endif
 }
 
-static __attribute_regparm__(3) void FS_BuildOSPath_Internal(const char *base, const char *game, const char *qpath, char *ospath, qboolean streamThread)
+static __attribute_regparm__(3) void FS_BuildOSPath_Internal(const char *base, const char *game, const char *qpath, char *ospath, size_t capacity, qboolean streamThread)
 {
     const char *useGame;
-    int lenBase;
-    int lenGame;
-    int lenQpath;
+    size_t lenBase, lenGame, lenQpath;
     const char *src;
     char *dst;
     qboolean sawSlash;
@@ -968,12 +966,17 @@ static __attribute_regparm__(3) void FS_BuildOSPath_Internal(const char *base, c
     lenGame = strlen(useGame);
     lenQpath = strlen(qpath);
 
-    if (lenBase + lenGame + lenQpath + 2 > 0xff) {
-        if (streamThread) {
+    /* Include both separators and the terminator. Check each part before
+     * subtracting so even a short caller buffer cannot wrap the bound. */
+    if (capacity > 256)
+        capacity = 256;
+    if (capacity < 3 || lenBase > capacity - 3 || lenGame > capacity - 3 - lenBase ||
+        lenQpath > capacity - 3 - lenBase - lenGame) {
+        if (capacity)
             ospath[0] = '\0';
-            return;
-        }
-        Com_Error(0, "\025FS_BuildOSPath: os path length exceeded\n");
+        if (!streamThread)
+            Com_Error(0, "The file path is too long. Move the game folder to a shorter path.\n");
+        return;
     }
 
     memcpy(ospath, base, lenBase);
@@ -1013,9 +1016,9 @@ static __attribute_regparm__(3) void FS_BuildOSPath_Internal(const char *base, c
     return;
 }
 
-void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath)
+void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath, size_t capacity)
 {
-    return FS_BuildOSPath_Internal(base, game, qpath, ospath, 0);
+    return FS_BuildOSPath_Internal(base, game, qpath, ospath, capacity, 0);
 }
 
 extern FILE *FS_FileOpen(const char *path, const char *mode);
@@ -1025,7 +1028,7 @@ qboolean FS_FileExists(const char *file)
     char testpath[256];
     FILE *handle;
 
-    FS_BuildOSPath(fs_homepath->current.string, fs_gamedir, file, testpath);
+    FS_BuildOSPath(fs_homepath->current.string, fs_gamedir, file, testpath, sizeof(testpath));
     handle = FS_FileOpen(testpath, "rb");
     if (!handle)
         return 0;
@@ -1057,9 +1060,9 @@ const char *FS_ShortOSFilePath(const char *filename)
 
         base = search->dir->gamedir;
 #if COD2_RECONCILED
-        FS_BuildOSPath_Internal(search->dir->path, base, filename, netpath, 0);
+        FS_BuildOSPath_Internal(search->dir->path, base, filename, netpath, sizeof(netpath), 0);
 #else
-        FS_BuildOSPath_Internal(base, NULL, filename, netpath, 0);
+        FS_BuildOSPath_Internal(base, NULL, filename, netpath, sizeof(netpath), 0);
 #endif
         handle = FS_FileOpen(netpath, "rb");
         if (handle) {
@@ -1071,7 +1074,7 @@ const char *FS_ShortOSFilePath(const char *filename)
     return NULL;
 }
 
-int FS_GetFileOsPath(const char *filename, char *ospath)
+int FS_GetFileOsPath(const char *filename, char *ospath, size_t capacity)
 {
     char sanitizedName[256];
     searchpath_t *search;
@@ -1088,14 +1091,14 @@ int FS_GetFileOsPath(const char *filename, char *ospath)
         if (!FS_UseSearchPath(search))
             continue;
 
-        FS_BuildOSPath_Internal(search->dir->path, search->dir->gamedir, sanitizedName, ospath, 0);
+        FS_BuildOSPath_Internal(search->dir->path, search->dir->gamedir, sanitizedName, ospath, capacity, 0);
         file = FS_FileOpen(ospath, "rb");
         if (file) {
             FS_FileClose(file);
 #if COD2_APPLE_SDK && defined(COD2_X64)
             /* Callers can pass the returned OS path to APIs other than fopen. */
             char resolved[256];
-            if (FS_ResolveOSPath(ospath, resolved, sizeof(resolved))) return -1;
+            if (FS_ResolveOSPath(ospath, resolved, sizeof(resolved)) || strlen(resolved) >= capacity) return -1;
             strcpy(ospath, resolved);
 #endif
             return 0;
@@ -1430,7 +1433,7 @@ const char **FS_ListFilteredFiles(searchpath_t *searchPath, const char *path, co
                 continue;
             }
 
-            FS_BuildOSPath_Internal(search->dir->path, search->dir->gamedir, sanitizedPath, ospath, 0);
+            FS_BuildOSPath_Internal(search->dir->path, search->dir->gamedir, sanitizedPath, ospath, sizeof(ospath), 0);
             sysFiles = Sys_ListFiles(ospath, extension, filter, &numSysFiles, isDirSearch);
 
             for (i = 0; i < numSysFiles; ++i) {
@@ -1590,7 +1593,7 @@ fileHandle_t FS_OpenFileOverwrite(const char *qpath)
     fileHandle_t f;
     fileHandleData_t *entry;
 
-    if (FS_GetFileOsPath(qpath, ospath) < 0) {
+    if (FS_GetFileOsPath(qpath, ospath, sizeof(ospath)) < 0) {
         Com_Error(1, "FS_FOpenFileOverWrite: Failed to open %s for writing.  It either does not exist or is in a iwd file.", qpath);
         return 0;
     }
@@ -1895,7 +1898,7 @@ static int FS_NonPureReferencedIwd(const char *path, const char *folder, const c
             (length < 0 || (size_t)length >= sizeof(renamed) || FS_FilenameCompare(relative, renamed)))
             continue;
 
-        FS_BuildOSPath_Internal(path, folder, file, osPath, 0);
+        FS_BuildOSPath_Internal(path, folder, file, osPath, sizeof(osPath), 0);
         return FS_DownloadMatchesServer(osPath, remote) == 1;
     }
 
@@ -1913,7 +1916,7 @@ static void FS_AddIwdFilesForGameDirectory(const char *path, const char *pszGame
     int numfiles;
     int i;
 
-    FS_BuildOSPath_Internal(path, pszGameFolder, "", iwdfile, 0);
+    FS_BuildOSPath_Internal(path, pszGameFolder, "", iwdfile, sizeof(iwdfile), 0);
     iwdfile[strlen(iwdfile) - 1] = '\0';
 
     iwdfiles = Sys_ListFiles(iwdfile, "iwd", NULL, &numfiles, 0);
@@ -2040,7 +2043,7 @@ static void FS_AddIwdFilesForGameDirectory(const char *path, const char *pszGame
             bIwdLocalized = 1;
         }
 
-        FS_BuildOSPath_Internal(path, pszGameFolder, pszIwdFileName, iwdfile, 0);
+        FS_BuildOSPath_Internal(path, pszGameFolder, pszIwdFileName, iwdfile, sizeof(iwdfile), 0);
         basename = pszIwdFileName;
         iwd = FS_LoadIwd(iwdfile, basename, pszGameFolder);
         if (!iwd) {
@@ -2096,7 +2099,7 @@ static void __attribute_regparm__(3)
     }
 
     if (bLanguageDirectory) {
-        FS_BuildOSPath_Internal(path, szGameFolder, "", ospath, 0);
+        FS_BuildOSPath_Internal(path, szGameFolder, "", ospath, sizeof(ospath), 0);
         ospath[strlen(ospath) - 1] = '\0';
         if (!Sys_DirectoryHasContents(ospath)) {
             return;
@@ -2213,7 +2216,7 @@ static __attribute_regparm__(3) int FS_FOpenFileRead_Internal(const char *filena
             if (search->dir) {
                 FILE *handle;
 
-                FS_BuildOSPath_Internal(search->dir->path, search->dir->gamedir, sanitizedName, netpath, streamThread);
+                FS_BuildOSPath_Internal(search->dir->path, search->dir->gamedir, sanitizedName, netpath, sizeof(netpath), streamThread);
                 handle = FS_FileOpen(netpath, "rb");
                 if (handle) {
                     FS_FileClose(handle);
@@ -2324,7 +2327,7 @@ static __attribute_regparm__(3) int FS_FOpenFileRead_Internal(const char *filena
                         continue;
                     }
 
-                    FS_BuildOSPath_Internal(search->dir->path, search->dir->gamedir, sanitizedName, netpath, streamThread);
+                    FS_BuildOSPath_Internal(search->dir->path, search->dir->gamedir, sanitizedName, netpath, sizeof(netpath), streamThread);
                     handle = FS_FileOpen(netpath, "rb");
                     if (!handle) {
                         continue;
@@ -2335,7 +2338,7 @@ static __attribute_regparm__(3) int FS_FOpenFileRead_Internal(const char *filena
                 }
             }
 
-            FS_BuildOSPath_Internal(search->dir->path, search->dir->gamedir, sanitizedName, netpath, streamThread);
+            FS_BuildOSPath_Internal(search->dir->path, search->dir->gamedir, sanitizedName, netpath, sizeof(netpath), streamThread);
             handle = FS_FileOpen(netpath, "rb");
             fsh[*file].handleFiles.file.o = handle;
             if (!handle) {
@@ -2360,7 +2363,7 @@ static __attribute_regparm__(3) int FS_FOpenFileRead_Internal(const char *filena
             if (fs_copyfiles->current.enabled && !I_stricmp(search->dir->path, fs_cdpath->current.string)) {
                 char copyPath[256];
 
-                FS_BuildOSPath_Internal(fs_basepath->current.string, search->dir->gamedir, sanitizedName, copyPath, streamThread);
+                FS_BuildOSPath_Internal(fs_basepath->current.string, search->dir->gamedir, sanitizedName, copyPath, sizeof(copyPath), streamThread);
                 FS_CopyFile(netpath, copyPath);
             }
 
@@ -2494,7 +2497,7 @@ fileHandle_t FS_FOpenFileWrite(const char *filename)
     fileHandle_t f;
     fileHandleData_t *entry;
 
-    FS_BuildOSPath_Internal(fs_homepath->current.string, fs_gamedir, filename, ospath, 0);
+    FS_BuildOSPath_Internal(fs_homepath->current.string, fs_gamedir, filename, ospath, sizeof(ospath), 0);
 
     if (fs_debug->current.integer) {
         Com_Printf("FS_FOpenFileWrite: %s\n", ospath);
@@ -2575,7 +2578,7 @@ qboolean FS_WriteFile(const char *qpath, const void *buffer, int size)
         if (qpath[0]) {
             char ospath[280];
 
-            FS_BuildOSPath_Internal(fs_homepath->current.string, fs_gamedir, qpath, ospath, 0);
+            FS_BuildOSPath_Internal(fs_homepath->current.string, fs_gamedir, qpath, ospath, sizeof(ospath), 0);
             FS_Remove(ospath);
         }
         return 0;
@@ -2606,7 +2609,7 @@ fileHandle_t FS_FOpenTextFileWrite(const char *filename)
     entry = &fsh[f];
     entry->zipFile = NULL;
 
-    FS_BuildOSPath_Internal(fs_homepath->current.string, fs_gamedir, filename, ospath, 0);
+    FS_BuildOSPath_Internal(fs_homepath->current.string, fs_gamedir, filename, ospath, sizeof(ospath), 0);
 
     if (fs_debug->current.integer) {
         Com_Printf("FS_FOpenFileWrite: %s\n", ospath);
@@ -2651,7 +2654,7 @@ fileHandle_t FS_FOpenFileAppend(const char *filename)
     entry->zipFile = NULL;
     I_strncpyz(entry->name, filename, sizeof(entry->name));
 
-    FS_BuildOSPath_Internal(fs_homepath->current.string, fs_gamedir, filename, ospath, 0);
+    FS_BuildOSPath_Internal(fs_homepath->current.string, fs_gamedir, filename, ospath, sizeof(ospath), 0);
 
     if (fs_debug->current.integer) {
         Com_Printf("FS_FOpenFileAppend: %s\n", ospath);

@@ -107,7 +107,7 @@ static void Web_ArchiveProgress(const char *name, int percent) { shown = percent
 #define Dvar_SetStringByName(name, value) abort()
 #define FS_ReadFile(name, buffer) (abort(), 0)
 #define FS_FreeFile(buffer) abort()
-#define FS_BuildOSPath(home, name, extra, path) snprintf(path, sizeof(path), "%s/%s/", home, name)
+#define FS_BuildOSPath(home, name, extra, path, capacity) snprintf(path, capacity, "%s/%s/", home, name)
 #define MSG_ReadString(msg) "http://files.invalid/mp_x.iwd"
 #define MSG_ReadLong(msg) (longs[next_long++ & 1])
 #define DL_DLIsMotd() 0

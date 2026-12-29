@@ -165,7 +165,7 @@ static void check_case_paths(void)
     expect_os_file("MIXEDROOT/MOD/SUBDIR/CASE.CFG", "ORIGINAL");
     CHECK(FS_FileExists("SUBDIR/CASE.CFG"));
     char osPath[256];
-    CHECK(FS_GetFileOsPath("SUBDIR/case.CFG", osPath) == 0);
+    CHECK(FS_GetFileOsPath("SUBDIR/case.CFG", osPath, sizeof(osPath)) == 0);
     FILE *rawFile = fopen(osPath, "rb");
     CHECK(rawFile != NULL);
     if (rawFile) fclose(rawFile);

@@ -11,7 +11,7 @@ void FS_LoadProfileLimits(const char *filename)
     if (!filename)
         return;
 
-    FS_BuildOSPath(fs_homepath->current.string, fs_gamedir, filename, limitsPath);
+    FS_BuildOSPath(fs_homepath->current.string, fs_gamedir, filename, limitsPath, sizeof(limitsPath));
     FILE *file = FS_FileOpen(limitsPath, "rb");
     if (!file)
         return;
@@ -43,7 +43,7 @@ void FS_ImportProfileLimits(const char *settings)
 qboolean FS_WriteConfigAtomically(const char *filename, void (*writeConfig)(fileHandle_t))
 {
     char path[280], temporary[300];
-    FS_BuildOSPath(fs_homepath->current.string, fs_gamedir, filename, path);
+    FS_BuildOSPath(fs_homepath->current.string, fs_gamedir, filename, path, sizeof(path));
     if (FS_CreatePath(path))
         return 0;
     /* Reserve a distinct suffix for crash recovery in cod2_fs.js. */
