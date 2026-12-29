@@ -24,7 +24,7 @@ SANITIZERS = {
     'thread': ['-fsanitize=thread'],
 }
 CASES = ['permission_refused', 'slow_open', 'linger', 'open_failure', 'device_lost',
-         'default_input_changed', 'mute', 'passed']
+         'default_input_changed', 'mute', 'chosen_input', 'passed']
 
 
 def load_flags(database):
@@ -64,7 +64,7 @@ def main():
         steps = [
             ('compile', flags + extra + ['-I', str(ROOT / SOURCE.parent), '-c', str(source), '-o', str(obj)]),
             ('link', flags + extra + ['-UNDEBUG', '-Wno-shorten-64-to-32', str(ROOT / 'tests/voice/capture_device.c'),
-                                      str(obj), '-o', str(exe)]),
+                                      str(obj), '-framework', 'CoreFoundation', '-o', str(exe)]),
             ('run', [str(exe)]),
         ]
         row = {}

@@ -134,6 +134,7 @@ static atomic_int fake_open_failures;
 static atomic_int fake_new_calls, fake_start_calls, fake_dispose_calls;
 static atomic_int fake_default_device = 1;
 static atomic_int fake_counter;
+static atomic_int missing_input, failed_selections;
 static AudioObjectPropertyListenerProc fake_hal_listener;
 static void *fake_hal_user;
 static int fake_hal_added, fake_hal_removed;
@@ -211,6 +212,20 @@ OSStatus AudioQueueNewInput(const AudioStreamBasicDescription *format, AudioQueu
     fake_current = queue;
     pthread_mutex_unlock(&fake_lock);
     *out = (AudioQueueRef)queue;
+    return noErr;
+}
+
+OSStatus AudioQueueSetProperty(AudioQueueRef ref, AudioQueuePropertyID property, const void *value, UInt32 bytes)
+{
+    CHECK(property == kAudioQueueProperty_CurrentDevice && bytes == sizeof(CFStringRef), "input property");
+    CHECK(CFEqual(*(const CFStringRef *)value, CFSTR("desk-mic")), "wrong input UID");
+    if (atomic_load(&missing_input)) {
+        atomic_fetch_add(&failed_selections, 1);
+        return -1;
+    }
+    pthread_mutex_lock(&fake_lock);
+    ((FakeQueue *)ref)->device = 42;
+    pthread_mutex_unlock(&fake_lock);
     return noErr;
 }
 
@@ -604,8 +619,36 @@ static void MuteSetting(void)
     printf("mute muted_monitor_bytes=0 unmuted_monitor_matches_sent=yes\n");
 }
 
+static void ChosenInput(void)
+{
+    int opened = atomic_load(&fake_new_calls), asked = atomic_load(&fake_allowed_calls);
+    setenv("COD2_VOICE_INPUT", "off", 1);
+    CHECK(!DSOUNDRecord_Init(1, NULL) && !DSOUNDRecord_NewSample(), "off started capture");
+    CHECK(opened == atomic_load(&fake_new_calls) && asked == atomic_load(&fake_allowed_calls), "off asked for access");
+    setenv("COD2_VOICE_INPUT", "uid:desk-mic", 1);
+    atomic_store(&fake_allowed, 1);
+    int listeners = fake_hal_added;
+    Begin(1);
+    atomic_store(&fake_talking, 1);
+    CHECK(RunFrames(1, IsOpen) >= 0 && QueueDevice() == 42, "wrong microphone");
+    CHECK(fake_hal_added == listeners, "following the default with a selected input");
+    atomic_store(&missing_input, 1);
+    OnOtherThread(FakeDeviceLost);
+    RunFrames(0.7, NULL);
+    CHECK(!QueueOpen() && atomic_load(&failed_selections) > 0, "switched to a different input");
+    atomic_store(&missing_input, 0);
+    CHECK(RunFrames(1, IsOpen) >= 0 && QueueDevice() == 42, "did not recover the selected input");
+    long before = sent_samples;
+    RunFrames(0.1, NULL);
+    CHECK(sent_samples > before, "selected microphone silent");
+    End();
+    unsetenv("COD2_VOICE_INPUT");
+    puts("chosen_input off_without_permission=yes selected=42 unplugged=silent replugged=42");
+}
+
 int main(void)
 {
+    unsetenv("COD2_VOICE_INPUT");
     setvbuf(stdout, NULL, _IOLBF, 0);
     PermissionRefused();
     SlowOpenDoesNotStallFrames();
@@ -614,7 +657,8 @@ int main(void)
     DeviceLostWhileTalking();
     DefaultInputChangesWhileTalking();
     MuteSetting();
-    CHECK(atomic_load(&fake_start_calls) == atomic_load(&fake_dispose_calls), "a started queue was not disposed");
+    ChosenInput();
+    CHECK(atomic_load(&fake_start_calls) + atomic_load(&failed_selections) == atomic_load(&fake_dispose_calls), "a started queue was not disposed");
     printf("passed opens=%d starts=%d disposes=%d\n", atomic_load(&fake_new_calls), atomic_load(&fake_start_calls),
            atomic_load(&fake_dispose_calls));
     return 0;

@@ -315,6 +315,9 @@ selects one), and fails on any sanitizer report:
   device, and a second change right after reopens at once (the 0.5 s wait is
   only for failed opens); a change while closed opens nothing, and the next
   talk uses the new device;
+- a selected microphone uses its device UID and ignores changes to the default.
+  Losing that device leaves input silent until it returns. Off never asks
+  for permission, and the player can still hear other players.
 - `winvoice_mic_mute`: 1 (the default) plays nothing back to the player; 0
   plays back exactly the samples that are sent; sending is the same either way.
 

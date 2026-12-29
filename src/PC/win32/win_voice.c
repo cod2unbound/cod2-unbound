@@ -107,6 +107,7 @@ static recordingSample_t *currentRecordingSample;
 #if VOICE_OPTIONAL_CAPTURE || (COD2_WINDOWS_NATIVE && COD2_X64)
 static Bool voice_recording_initialized;
 #endif
+static int mic_current_mute;
 
 static short unsigned int *(*s_clientSamples[128])[4];
 static int s_clientTalkTime[64];
@@ -197,7 +198,8 @@ Bool Voice_Init(void)
     level = (unsigned short)(int)winvoice_mic_reclevel->current.value;
     mixerSetRecordLevel("Mic", level);
 
-    mixerSetMicrophoneMute(winvoice_mic_mute->current.enabled);
+    mic_current_mute = winvoice_mic_mute->current.enabled;
+    mixerSetMicrophoneMute(mic_current_mute);
 #if VOICE_OPTIONAL_CAPTURE || (COD2_WINDOWS_NATIVE && COD2_X64)
     }
 #endif
@@ -251,6 +253,10 @@ void Voice_Playback(void)
     if (voice_recording_initialized) {
 #endif
     level = (unsigned short)(int)winvoice_mic_reclevel->current.value;
+    if (mic_current_mute != winvoice_mic_mute->current.enabled) {
+        mic_current_mute = winvoice_mic_mute->current.enabled;
+        mixerSetMicrophoneMute(mic_current_mute);
+    }
     if (level != mic_current_reclevel) {
         mic_current_reclevel = level;
         level = (unsigned short)(int)winvoice_mic_reclevel->current.value;
