@@ -386,7 +386,8 @@ In the tank the driver checks the visible Panzer II and Flak 88 models
 near their centre, estimated at 36 units above the model origin. It
 keeps steering toward the moving formation marker while aiming and
 firing off to the side. It follows updated objective dots and reverses
-around obstacles. For a visible gun or tank it uses estimated braking
+around obstacles. It also backs up if 14 successive pivot commands
+leave the heading unchanged. For a visible gun or tank it uses estimated braking
 and retreat distances of 1,200 and 480 units to leave room for a blast.
 The recovery timing and steering thresholds are test choices.
 Combat pauses a leg and keeps its crouch or prone stance while firing.

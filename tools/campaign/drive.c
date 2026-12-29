@@ -110,7 +110,11 @@ int SpReposition(SpTactics *t, const SpObservation *o)
    each attempt. The driver owns this state, never the mission. */
 void SpDriveTank(SpDetour *d, unsigned now, unsigned stuck, float heading, SpControls *out)
 {
-    if (!d->began && stuck >= 14) {
+    /* A corner of the hull can catch on a slope during a pivot.
+       Count only turns that survived aiming and actually went to input. */
+    d->stalled = d->turning && !d->began && heading == d->heading ? d->stalled+1 : 0;
+    d->heading = heading;
+    if (!d->began && (stuck >= 14 || d->stalled >= 14)) {
         d->began = now;
         ++d->attempts;
     }

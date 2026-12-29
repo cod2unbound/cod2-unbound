@@ -198,6 +198,25 @@ int main(void)
     c = (SpControls){0,12,"wd"};
     SpReact(&t,&o,&c);
     CHECK(!strcmp(c.keys,"wd") && !t.cover && c.yaw == 12);
+    SpDetour pivot = {0};
+    for (unsigned i = 1; i <= 30; ++i) {
+        c = (SpControls){0,-150,""};
+        SpDriveTank(&pivot,i,0,(float)i,&c);
+        CHECK(!pivot.began);
+        pivot.turning = 1;
+    }
+    for (unsigned i = 31; i <= 44; ++i) {
+        c = (SpControls){0,-150,""};
+        SpDriveTank(&pivot,i,0,30,&c);
+    }
+    CHECK(pivot.began == 44 && !strcmp(c.keys,"s"));
+    /* Holding a stationary shot cancels the planned steering input. */
+    pivot = (SpDetour){0};
+    for (unsigned i = 1; i <= 30; ++i) {
+        c = (SpControls){0,-150,""};
+        SpDriveTank(&pivot,i,0,30,&c);
+        CHECK(!pivot.began);
+    }
     SpDetour d = {0};
     c = (SpControls){0,-175,""};
     SpDriveTank(&d,10,0,175,&c);

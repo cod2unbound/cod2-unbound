@@ -355,6 +355,7 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
         const SpLeg *leg = driver.legs+driver.current;
         if (!leg->ticks && Near(p,leg->point,160)) ++driver.current;
     }
+    driver.detour.turning = o.driving && strpbrk(out.keys,"ad") && !strpbrk(out.keys,"ws");
     driver.walking = strchr(out.keys,'w') != NULL;
     if (!driver.walking || o.driving || (driver.current < driver.count && driver.legs[driver.current].radius))
         driver.progress.steps = 0;

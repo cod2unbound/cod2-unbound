@@ -33,7 +33,11 @@ typedef struct {
     int used, planted;
 } SpTactics;
 
-typedef struct { unsigned began, attempts; } SpDetour;
+typedef struct {
+    unsigned began, attempts, stalled;
+    float heading;
+    int turning;
+} SpDetour;
 typedef struct { float start[3]; unsigned steps; } SpWalkProgress;
 int SpDriveLoop(SpWalkProgress *, const float *, int);
 int SpDriveCoast(const float *, const float *, const float *);
