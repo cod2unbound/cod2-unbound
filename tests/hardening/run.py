@@ -436,6 +436,19 @@ if selected('display_mode'):
         generated = 'void Dvar_FinishStartup(void);\n' + generated
     else:
         generated = 'static void Dvar_FinishStartup(void) {}\n' + generated
+    # Run the actual early registration and hardware enumeration against the same registry.
+    dvars = active('src/PC/gfx_d3d/r_dvars.c')
+    early = re.search(r'^ *r_displayRefresh = ri[.]Dvar_RegisterEnum.*;', dvars, re.M)
+    if early:
+        generated += re.search(r'static const char \*s_displayRefreshNames\[\] = \{[^}]*\};', dvars)[0]
+    generated += 'static void EarlyRefresh(void) {\n' + (early[0] if early else '') + '\n}\n'
+    path = 'src/PC/gfx_d3d/r_init.c'
+    for name in ['R_DisplayModeLess', 'R_InitNativeDisplayModes', 'R_ChooseNativeRefresh']:
+        generated += function(path, name)
+    hardware = function(path, 'R_InitNativeHardware')
+    start = hardware.index('sscanf(ri.Dvar_EnumToString((dvar_t *)r_displayRefresh)')
+    generated += 'static int DeviceRefresh(int width, int height, int fullscreen) { int refresh = 60;\n'
+    generated += hardware[start:hardware.index('ri.Printf(', start)] + 'return refresh; }\n'
     results.append(compile_and_run('display_mode', generated, ['src/PC/universal/dvar.c']))
 
 if selected('demo_facts'):

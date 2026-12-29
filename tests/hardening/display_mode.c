@@ -35,6 +35,7 @@ const char *Dvar_EnumToString(const dvar_t *dvar);
 void Dvar_ChangeResetValue(const dvar_t *dvar, DvarValue value);
 void Dvar_UpdateEnumDomain(const dvar_t *dvar, const char **values);
 void Dvar_SetInt(const dvar_t *dvar, int value);
+void Dvar_SetFromStringByName(const char *name, const char *value);
 void Dvar_SetCommand(const char *name, const char *value);
 void Dvar_UnregisterSystem(int flag);
 
@@ -89,6 +90,16 @@ static struct {
 } ri = { Dvar_GetVariantString, Dvar_RegisterEnum, Dvar_ChangeResetValue, Dvar_UpdateEnumDomain,
          Dvar_SetInt, Dvar_EnumToString, Print };
 
+static DxGlobals dx;
+const dvar_t *r_mode, *r_displayRefresh;
+static const D3DDISPLAYMODE offered[] = {
+    {1920, 1080, 60, 22}, {1280, 720, 75, 22}, {1920, 1080, 50, 22}, {1920, 1080, 60, 22}
+};
+static UINT Count(void *d, UINT a, int f) { return sizeof(offered) / sizeof(*offered); }
+static HRESULT Mode(void *d, UINT a, int f, UINT i, D3DDISPLAYMODE *out) { *out = offered[i]; return 0; }
+static UINT R_MacDisplayModeCount(void) { return Count(NULL, 0, 22); }
+static HRESULT R_MacDisplayMode(UINT i, D3DDISPLAYMODE *out) { return Mode(NULL, 0, 22, i, out); }
+static void R_FatalInitError(const char *text) { fprintf(stderr, "%s\n", text); abort(); }
 #include "display_mode_source.h"
 
 static const char *sizes[] = { "1024x768", "1280x720", "1440x900", "1920x1080", NULL };
@@ -159,6 +170,29 @@ int main(void)
     Dvar_SetInt(mode, 3);
     mode = Register("r_mode", smaller);
     CHECK(!strcmp(Name(mode, mode->current.integer), "1280x720"));
+
+    /* A saved rate and a menu selection both cross renderer registration.
+     * 75 Hz exists only at the smaller size. Show the rate actually used. */
+    void *methods[] = { NULL, NULL, NULL, NULL, NULL, NULL, Count, Mode };
+    void **table = methods;
+    dx.d3d9 = (IDirect3D9 *)&table;
+    Dvar_UnregisterSystem(0x2000);
+    Dvar_SetFromStringByName("r_displayRefresh", "50 Hz");
+    CHECK(!strcmp(Dvar_GetVariantString("r_displayRefresh"), "50 Hz"));
+    EarlyRefresh();
+    CHECK(R_InitNativeDisplayModes());
+    CHECK(r_displayRefresh->domain.enumeration.stringCount == 3);
+    CHECK(DeviceRefresh(1920, 1080, 1) == 50);
+    CHECK(!strcmp(Dvar_GetVariantString("r_displayRefresh"), "50 Hz"));
+    Dvar_SetCommand("r_displayRefresh", "75 Hz");
+    Dvar_UnregisterSystem(0x2000);
+    EarlyRefresh();
+    CHECK(R_InitNativeDisplayModes());
+    CHECK(DeviceRefresh(1280, 720, 1) == 75);
+    CHECK(DeviceRefresh(1920, 1080, 0) == 60);
+    CHECK(!strcmp(Dvar_GetVariantString("r_displayRefresh"), "75 Hz"));
+    CHECK(DeviceRefresh(1920, 1080, 1) == 60);
+    CHECK(!strcmp(Dvar_GetVariantString("r_displayRefresh"), "60 Hz"));
 
     if (failures)
         fprintf(stderr, "display_mode: %d failure(s)\n", failures);

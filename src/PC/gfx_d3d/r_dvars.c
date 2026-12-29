@@ -682,7 +682,9 @@ void R_RegisterDvars(void)
     r_mode = ri.Dvar_RegisterEnum("r_mode", s_displayModeNames, 0, 0x2021);
 #endif
 
-#if !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
+    /* Native hardware registration needs the saved string intact. Converting
+     * it to a one-entry enum here would discard every rate except 60. */
+#if !COD2_APPLE_SDK
     r_displayRefresh = ri.Dvar_RegisterEnum("r_displayRefresh", s_displayRefreshNames, 0, 0x2021);
 #endif
 
