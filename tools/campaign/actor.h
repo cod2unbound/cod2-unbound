@@ -3,7 +3,7 @@
 #include "nav.h"
 #include <stdio.h>
 
-enum { ACT_NEUTRAL = 4, ACT_ALL_TEAMS = NAV_BOTH | ACT_NEUTRAL };
+enum { ACT_NEUTRAL = NAV_NEUTRAL, ACT_ALL_TEAMS = NAV_BOTH | ACT_NEUTRAL };
 enum ActorOrder { ACT_AUTO, ACT_HOLD, ACT_NODE, ACT_POSITION, ACT_FOLLOW, ACT_COVER };
 typedef struct {
     NavAgent agent;

@@ -345,6 +345,7 @@ class ScriptTests(unittest.TestCase):
                 choices[0] = refill;
                 choices[1] = g;
                 if (getclosestent((22,0,0),choices) != g) wrong_nearest();
+                if (physicstrace((10,0,80),(30,8,0)) != (15,2,60)) wrong_ground();
                 hit = bullettrace((0,0,80),(0,0,0),false,level.player);
                 if (hit["position"] != (0,0,60) || hit["normal"] != (0,0,1) || hit["entity"] != e) wrong_trace();
                 e rotatevelocity((0,100,0), .05);

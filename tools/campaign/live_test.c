@@ -9,7 +9,8 @@ static SpMission *mission;
 static int HasAlias(const char *name) { return !strcmp(name,"test_voice"); }
 static SpRayHit Cast(SpWorld *world, const float *from, const float *to, SpId ignore)
 {
-    assert(from[2] == 80 && to[2] == 0 && ignore.generation && ignore.slot == 0);
+    assert(from[2] == 80 && to[2] == 0 && ignore.slot == 0);
+    assert((from[0] == 10) == !ignore.generation);
     return (SpRayHit){world->host->entities[2].pose.id,.25f,{0,0,1}};
 }
 static int Contact(const SpBody *b, const SpPose *pose, const float *point)

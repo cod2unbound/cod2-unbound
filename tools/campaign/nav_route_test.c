@@ -45,7 +45,13 @@ int main(void)
     closed = 0;
     NavCheckLinks(&g);
     assert(NavNext(&g, 0, 3, a, NULL) == 1);
+    NavAgent neutral = a;
+    neutral.team = NAV_NEUTRAL;
+    assert(NavNext(&g, 0, 3, neutral, NULL) == 1);
+    nodes[1].teams = NAV_ALLY;
+    assert(NavNext(&g, 0, 3, neutral, NULL) == 3);
     nodes[1].teams = NAV_AXIS;
+    assert(NavNext(&g, 0, 3, neutral, NULL) == 3);
     assert(NavNext(&g, 0, 3, a, NULL) == 3);
     nodes[1].teams = NAV_BOTH;
     nodes[1].stance = NAV_PRONE;

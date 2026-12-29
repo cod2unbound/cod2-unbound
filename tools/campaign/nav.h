@@ -2,7 +2,7 @@
 #define CAMPAIGN_NAV_H
 #include "world.h"
 
-enum { NAV_ALLY = 1, NAV_AXIS = 2, NAV_BOTH = 3 };
+enum { NAV_ALLY = 1, NAV_AXIS = 2, NAV_BOTH = 3, NAV_NEUTRAL = 4 };
 enum { NAV_STAND = 1, NAV_CROUCH = 2, NAV_PRONE = 4, NAV_ANY = 7, NAV_AIR = 8, NAV_CLIMB = 16,
        NAV_HOP_STEPS = 20, NAV_CLIMB_STEPS = 36 };
 typedef struct {

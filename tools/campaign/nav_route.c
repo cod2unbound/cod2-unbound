@@ -38,7 +38,8 @@ int NavAllowed(const Nav *g, unsigned i, NavAgent a)
     if (i >= g->count || i == (unsigned)a.avoid)
         return 0;
     NavNode *n = g->nodes+i;
-    return !n->disabled && (n->teams & a.team) && (n->stance & a.stances) &&
+    int permitted = a.team == NAV_NEUTRAL ? n->teams == NAV_BOTH : (n->teams & a.team) != 0;
+    return !n->disabled && permitted && (n->stance & a.stances) &&
            SpResolve(g->world->host, n->id) &&
            (Same(n->owner, a.who) || !SpResolve(g->world->host, n->owner));
 }
