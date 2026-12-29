@@ -75,7 +75,7 @@ int main(void)
     puts("online: getchallenge carries the quoted 1.3 CD-key digest every 2000 ms");
 #if COD2_X64 && !defined(DEDICATED) && !defined(COD2_ENGINE_ONLY)
     setenv("COD2_PRIVATE_INVITE", "192.0.2.1:28960/11111111111111111111111111111111", 1);
-    connection.serverAddress = (netadr_t){NA_IP, {192, 0, 2, 1}, 0x2071};
+    connection.serverAddress = (netadr_t){.type = NA_IP, .ip = {192, 0, 2, 1}, .port = 0x2071};
     connection.state = CA_CHALLENGING;
     cls.realtime += 2000;
     CL_CheckForResend();
