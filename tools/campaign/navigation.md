@@ -1,0 +1,136 @@
+# Headless campaign navigation
+
+Use the separate Release build in [README.md](README.md). No assets or
+profile are needed for CTest. With a trusted local stock installation,
+run the following from the repository root. Keep the output private.
+
+```sh
+python3 -B tools/campaign/nav_sweep.py "$BUILD" "$GAME" > "$BUILD/links.jsonl"
+python3 -B tools/campaign/actor_sweep.py "$BUILD" "$GAME" > "$BUILD/actors.jsonl"
+python3 -B tools/campaign/actor_bench.py "$BUILD" "$GAME" --log "$BUILD/decisions.log"
+```
+
+The first sweep checks 39 directories, 28 graphs and 11 empty stages.
+Each mismatch is a directed triple of source index, destination index
+and result (1 for world collision, 2 for a solid inline brush). Indices
+start at zero in the order of the node entities. The test tries a route
+twice from every row with an eligible outgoing link. It checks the first
+step and compares the total cost with the known direct cost. The synthetic
+optimality test checks every pair on 80 directed graphs against an
+independent all-pairs calculation.
+
+The second sweep runs the real compiler, clock and level scripts in a
+worker with BSP collision. It requires a real VM suspension on every
+stage. A named stop still counts as a stop. See the per-map result and
+the requests in `calls`. The normal script-only worker and the window
+do not enable this experiment. A host opts in with `SpActorSweep`. This
+keeps the renderer independent of the test's provisional decisions.
+
+The third run loads the Duhoc assault map and instantiates each actor
+record, including each spawner, once at its authored origin. The first
+pass hashes decisions without writing a file. Two more passes compare
+the complete decision streams byte for byte. Timings cover 100 host ticks
+including snapshots, excluding map loading and the initial collision audit.
+The process high-water mark on macOS includes the BSP, collision tables,
+VM library and host. It is not a measurement of soldier storage alone.
+The simultaneous population is a stress case. It does not measure the
+mission's actual waves.
+
+## Data and route rules
+
+* The raw version 4 BSP directory is checked before the general loader
+  can discard a cut-off path lump. A zero length is valid only with no
+  node records. The version 8 stream stores a little-endian 32-bit version,
+  a 16-bit count and a row per node. Each row has a 16-bit count followed
+  by 16-bit destinations and positive finite binary32 costs. Node origins,
+  types, flags and explicit team limits come from the entity records.
+  Duplicate, self and out-of-range destinations fail the load.
+* In the observed tail, codes 1 through 127 skip that many zero bytes and
+  copy one literal. Codes 128 through 254 copy 255 minus the code bytes.
+  The output must fill exactly the rounded-up byte count of N times N-1
+  bits. The bit meanings and ordering remain unverified. Sight uses live
+  collision. Resource limits are 8,192 nodes, 1,048,576 edges and a 16 MiB
+  lump. These are tool limits.
+* A route uses Dijkstra's algorithm. Equal distances settle in node index
+  order. The original costs can differ from straight-line distances.
+  A direct trace uses the destination stance and sweeps from origin to
+  origin. A failed trace disables that directed edge without changing
+  its cost or endpoints. A clear trace cannot prove floor support.
+  Stairs, drops, ladders, mantle and scripted negotiation can require a
+  different traversal. The audit does not infer extra links or adjust
+  heights. Static prop models without brush collision are outside it.
+* At each tick, changes to a solid brush's pose or solidity trigger
+  another audit. Manual closures, claims and team danger zones are
+  checked separately. A soldier whose next edge closes returns toward
+  the previous anchor before replanning. Local avoidance tries either
+  side of an occupied step. Body and claim references include the slot
+  generation. Health, death and notifications belong to the shared world.
+  The field descriptions identify values for future saves. They exclude
+  transient search storage and re-derived collision results.
+
+## Provisional choices
+
+The scripts and data do not establish original values for the following
+choices. These are test inputs, pending measurements against gameplay.
+
+* Node stance comes from the kind. Corners permit standing and crouching.
+  Explicit `script_team` is enforced. Other node spawn bits are retained
+  verbatim. Their possible team or stance effects are unknown.
+* The player-sized width is 30 units. Standing, crouching and prone
+  heights are 72, 50 and 30. Eye heights are 60, 38 and 20. The movement
+  and sight masks are 0x02810011 and 0x02802001. The clearance test
+  does not measure the original actor capsule.
+* Sight is omnidirectional up to 900 units. The nearest visible opponent
+  wins with entity slot as a tie break. Shots are heard within 640 units
+  for 40 ticks. The search for protected cover runs every ten ticks
+  within 320 units. A claim requires an occluded eye when a threat is
+  known. The default approach distance is 180, the goal radius 24, the
+  minimum following radius 36 and movement six units per 50 ms tick.
+* The initial seed is 1. The host's linear recurrence spaces shots six
+  to nine ticks apart. The stress run staggers the first shot by slot
+  modulo six. Health defaults to 100. A clear shot deals 20 and pain
+  interrupts three ticks. Friendly bodies block the shot along its
+  segment. There is no weapon spread, damage falloff or animation.
+* In the script experiment actor spawn flag bit 0 selects a spawner.
+  The default count is one. A negative count allows repeated spawns.
+  Active and passive participants share a 1,024-entry budget. Spawner
+  timing, script initialization of a new cast member, and difficulty
+  scaling remain unverified. Scripted goals take priority over automatic
+  movement. Cylinder heights extend upward from the supplied origin.
+  The tool accepts up to 64 simultaneous danger zones.
+
+## Script contracts
+
+The VM retains entity identity across lookups, field access, events and
+method calls. Class checks happen against the world record and generation.
+These are the behaviors in the map-backed worker.
+
+| Receiver | Names | Behavior |
+| --- | --- | --- |
+| Level | `getnode`, `getnodearray`, `getallnodes` | Find a unique matching node, all matches or every live graph node. |
+| Level | `getspawnerarray`, `getspawnerteamarray`, `getaiarray` | List sources or live soldiers separately. Team arguments select allies, axis or both. |
+| Level | `isai`, `issentient`, `isalive` | Test soldier identity, participation including the player, or living health. |
+| Level | `badplace_cylinder`, `badplace_arc`, `badplace_delete` | Add or replace named danger, create independent unnamed danger or remove by name. Durations use seconds, with -1 lasting until removal. Arcs accept left and right angles in degrees about a horizontal direction, up to 180 degrees total. |
+| Spawner | `setspawnerteam`, `dospawn` | Change the team of future soldiers or create a separate soldier and consume one positive count. An exhausted source returns undefined. |
+| Node or brush | `disconnectpaths`, `connectpaths` | Disable or enable the node, or impose or release a navigation block on a brush. Solid geometry still blocks movement. |
+| Soldier | `setgoalnode`, `setgoalpos`, `setgoalentity` | Route to a node, position or moving entity. Notify `goal` upon arrival. Node orders reserve cover when applicable. |
+| Soldier | `usecovernode`, `findbestcovernode` | Try to claim a specific place or find nearby reachable cover, checking occlusion against a visible opponent. The search accepts no preference arguments yet. |
+| Soldier | `nearnode`, `isingoal`, `maymovetopoint` | Test node proximity, a point against the goal radius, or a straight trace at the current stance. |
+| Soldier | `allowedstances`, `isstanceallowed`, `getstance` | Replace the stance mask, test a stance or read the current one. |
+| Soldier | `cansee`, `canshoot` | Trace sight to another participant or test a target point from a supplied offset, including friendly bodies. |
+| Soldier | `clearenemy`, `getclosestenemysqdist` | Drop the current target until reacquisition or report squared distance to the closest living, non-ignored enemy. With no candidate the distance is undefined. |
+| Entity or participant | `getorigin`, `geteye`, `dodamage` | Return entity position, return a participant's eye point or apply damage with a position argument. Hit location does not modify damage yet. |
+| Node fields | `type`, `animscript`, `radius`, `height` | Read the node kind and optional traversal name. Read or change dimensions. Position, angles, flags, target and script-defined keys use the existing entity services. |
+| Spawner fields | `team`, `count` | Read or change affiliation and remaining uses. |
+| Soldier fields | `enemy`, `node`, `covernode` | Read current target, route anchor and claim as live references. |
+| Soldier fields | `team`, `health`, `goalradius`, `maxsightdistsqrd`, `pacifist`, `ignoreme` | Set or read affiliation, health, arrival and sight limits, withholding fire and exclusion from targeting. Health loss emits damage and, if lethal, death. |
+
+[actor_calls.inc](actor_calls.inc) enumerates named stops by class for
+reacquisition and traversal, specialized spawning, aiming, grenades and
+weapon actions, animation-driven motion and turret use. The unsupported
+field list in [actor_vm.c](actor_vm.c) covers unimplemented combat tuning,
+memory, weapon and animation state. These bindings stop with the requested
+name. Other missing natives use the compiler's ordinary named stop slots.
+A script can define its own fields. A lexical occurrence of a field name
+does not by itself establish an engine-owned field or its semantics.
+No vehicle route, animation or player-visible combat is enabled here.
