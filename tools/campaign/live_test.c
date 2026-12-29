@@ -49,6 +49,10 @@ int main(void)
     SpSetAliasLookup(HasAlias);
     mission = SpMissionStart("maps/demo");
     assert(mission && !mission->stop);
+    const SpReverb *rooms = mission->display.reverb;
+    assert(rooms[0].serial && rooms[0].fadeMs == 750 && rooms[0].wet == .25f);
+    assert(!strcmp(rooms[0].room,"stonecorridor"));
+    assert(rooms[1].serial && rooms[1].fadeMs == 100 && !*rooms[1].room);
     SpProjectile flying[SP_PROJECTILES] = {0};
     mission->projectiles = flying;
     mission->projectileContact = Contact;

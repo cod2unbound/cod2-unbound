@@ -13,7 +13,12 @@ extern void Scr_GetVector(unsigned, float *), Scr_AddVector(const float *);
 extern void Scr_AddEntityNum(int, int), Scr_FreeEntityNum(int, int);
 extern scr_entref_t Scr_GetEntityRef(unsigned);
 
+#define REVERB_FIELDS(n) \
+    SP_FIELD(SpPresentation, reverb[n].room, "string64"), \
+    SP_FIELD(SpPresentation, reverb[n].dry, "f32"), SP_FIELD(SpPresentation, reverb[n].wet, "f32"), \
+    SP_FIELD(SpPresentation, reverb[n].serial, "u32"), SP_FIELD(SpPresentation, reverb[n].fadeMs, "u32")
 const SpField spPresentationFields[] = {
+    REVERB_FIELDS(0), REVERB_FIELDS(1),
     SP_FIELD(SpPresentation, hud, "element[]"), SP_FIELD(SpPresentation, objectives, "objective[]"),
     SP_FIELD(SpPresentation, sounds, "sound[]"), SP_FIELD(SpPresentation, current, "i32"),
     SP_FIELD(SpPresentation, skip, "bool"), SP_FIELD(SpPresentation, menu, "string48"),
@@ -201,6 +206,28 @@ static void Fade(scr_entref_t ref)
     e->duration = Ticks(0);
     e->from = e->target = e->alpha;
 }
+static void Environment(scr_entref_t ref, int enable)
+{
+    const char *name = Scr_GetString(0);
+    int index = !strcasecmp(name,"snd_enveffectsprio_level") ? 0 :
+                !strcasecmp(name,"snd_enveffectsprio_shellshock") ? 1 : -1;
+    if (ref.classnum || ref.entnum || index < 0) Stop("method reverb-priority");
+    SpReverb *effect = ui->reverb+index;
+    unsigned count = Scr_GetNumParam(), fade = enable ? 4 : 1;
+    float seconds = count > fade ? Scr_GetFloat(fade) : 0;
+    float dry = enable && count > 2 ? Scr_GetFloat(2) : 1;
+    float wet = enable && count > 3 ? Scr_GetFloat(3) : 0;
+    if (!isfinite(seconds) || seconds < 0 || seconds > 3600 ||
+        !isfinite(dry) || !isfinite(wet)) Failure("reverb",count);
+    STORE(effect->room,enable ? Scr_GetString(1) : "");
+    effect->dry = dry;
+    effect->wet = wet;
+    effect->fadeMs = (unsigned)roundf(seconds*1000);
+    ++effect->serial;
+}
+static void Reverb(scr_entref_t ref) { Environment(ref,1); }
+static void Deactivate(scr_entref_t ref) { Environment(ref,0); }
+
 static void OpenMenu(scr_entref_t ref)
 {
     const char *name = Scr_GetString(0);
@@ -355,6 +382,8 @@ BuiltinFunction MissionDisplayFunction(const char *name)
 }
 BuiltinMethod MissionDisplayMethod(const char *name)
 {
+    if (!strcmp(name, "setreverb")) return (BuiltinMethod)Reverb;
+    if (!strcmp(name, "deactivatereverb")) return (BuiltinMethod)Deactivate;
     if (!strcmp(name, "openmenu")) return (BuiltinMethod)OpenMenu;
     if (!strcmp(name, "destroy")) return (BuiltinMethod)Destroy;
     if (!strcmp(name, "setclock")) return (BuiltinMethod)Clock;

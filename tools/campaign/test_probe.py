@@ -265,6 +265,8 @@ class ScriptTests(unittest.TestCase):
             main() {
                 e = getent("lift", "targetname");
                 if (!soundexists("test_voice") || soundexists("no_voice")) wrong_alias();
+                level.player setreverb("snd_enveffectsprio_level", "stonecorridor", 1, .25, .75);
+                level.player deactivatereverb("snd_enveffectsprio_shellshock", .1);
                 e enableaimassist();
                 e setcandamage(true);
                 e moveto((40,0,0), .15);

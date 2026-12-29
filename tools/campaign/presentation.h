@@ -26,6 +26,12 @@ typedef struct {
     unsigned due;
 } SpSound;
 typedef struct {
+    char room[64];
+    float dry, wet;
+    unsigned serial, fadeMs;
+} SpReverb;
+typedef struct {
+    SpReverb reverb[2];
     SpHud hud[SP_HUD];
     SpObjective objectives[SP_OBJECTIVES];
     SpSound sounds[SP_SOUNDS];

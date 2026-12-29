@@ -304,8 +304,19 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
     }
 }
 
+extern void SND_SetEnvironmentEffects(int, const char *, float, float, int);
+extern void SND_DeactivateEnvironmentEffects(int, int);
 int SpPlaySounds(SpMission *mission)
 {
+    static unsigned applied[2];
+    for (int i = 0; i < 2; ++i) {
+        const SpReverb *e = mission->display.reverb+i;
+        if (applied[i] == e->serial) continue;
+        applied[i] = e->serial;
+        if (*e->room) SND_SetEnvironmentEffects(i+1,e->room,e->dry,e->wet,e->fadeMs);
+        else SND_DeactivateEnvironmentEffects(i+1,e->fadeMs);
+        fprintf(stderr,"Reverb %d %s %u ms\n",i+1,*e->room ? e->room : "off",e->fadeMs);
+    }
     SpHost *h = mission->world->host;
     for (int i = 0; i < SP_SOUNDS; ++i) {
         SpSound *sound = mission->display.sounds+i;
