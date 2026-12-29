@@ -148,8 +148,11 @@ int SpPrepare(SpWorld *w, SpHost *h, SpRecord *records, const char *map)
             (!strcmp(Value(r, "script_noteworthy"), "startinside") ||
              (!strcmp(map, "rhine") && !strcmp(name, "player_lvt"))))
             w->vehicle = b->id;
-        if (!strcmp(cls, "trigger_multiple") || !strcmp(cls, "trigger_radius") ||
-            !strcmp(cls, "trigger_friendlychain"))
+        if (!strcmp(cls, "trigger_radius")) {
+            const char *wait = SpRead(r, "wait");
+            int once = (atoi(Value(r, "spawnflags")) & 16) || (wait && strtof(wait, NULL) <= 0);
+            b->trigger = once ? SP_ONCE : SP_TOUCH;
+        } else if (!strcmp(cls, "trigger_multiple") || !strcmp(cls, "trigger_friendlychain"))
             b->trigger = SP_TOUCH;
         else if (!strcmp(cls, "trigger_once"))
             b->trigger = SP_ONCE;
@@ -364,7 +367,7 @@ int SpCheckTriggers(SpWorld *w, int use, SpContact contact)
            An objective may begin listening only after its defenders die,
            while the player is still inside. Keep chain crossings on entry. */
         if (inside && b->trigger != SP_USE && (!b->inside || b->trigger == SP_LOOK ||
-            (b->trigger == SP_TOUCH && !strcmp(Value(w->records+i,"classname"),"trigger_multiple")))) {
+            (b->trigger == SP_TOUCH && strcmp(Value(w->records+i,"classname"),"trigger_friendlychain")))) {
             if (!SpEmit(h, b->id, "trigger"))
                 return 0;
             b->fired = b->trigger == SP_ONCE;

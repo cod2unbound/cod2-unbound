@@ -111,10 +111,11 @@ the original executable remain unverified.
   These are estimates for single player. A `trigger_use_touch` still
   requires physical contact. Each press operates one target, chosen
   the same way as the on-screen prompt.
-* A `trigger_multiple` checks contact every player frame, following
-  `G_TouchTriggers` and `Touch_Multi` in this tree. This is an estimate
-  for single player. An objective can start listening while the player
-  is already inside, after the last defender falls.
+* Both `trigger_multiple` and `trigger_radius` check contact every player
+  frame. A radius with flag 16 or an explicit nonpositive wait fires once.
+  These estimates follow `G_TouchTriggers`, `SP_trigger_radius` and
+  `Touch_Multi` in this tree. A squad may start listening after the
+  player arrives. Friendly chains still report entry only.
 * For scripted shots the probe uses the installed minimum spread and
   damage ranges. The spread distribution and how often the original
   deliberately misses are unknown. The squad follows reachable points

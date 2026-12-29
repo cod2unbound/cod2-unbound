@@ -94,11 +94,36 @@ static void FriendlyChain(void)
     SpEnd(&h);
 }
 
+static void RadiusContact(void)
+{
+    const char map[] =
+        "{\"classname\" \"trigger_radius\" \"radius\" \"8\" \"height\" \"10\"}"
+        "{\"classname\" \"trigger_radius\" \"radius\" \"8\" \"height\" \"10\" \"wait\" \"0\"}"
+        "{\"classname\" \"trigger_radius\" \"radius\" \"8\" \"height\" \"10\" \"spawnflags\" \"16\"}";
+    SpHost h = {0};
+    SpRecord records[4] = {0};
+    SpWorld w;
+    assert(SpBegin(&h, 4, 1) && SpSpawn(&h));
+    assert(SpParse(&h, records, map, sizeof(map)));
+    assert(SpPrepare(&w, &h, records, "demo"));
+    assert(SpCheckTriggers(&w, 0, NULL) && h.pending == 3);
+    ++h.state.tick;
+    assert(SpCheckTriggers(&w, 0, NULL) && h.pending == 4 && h.queue[3].source.slot == 1);
+    h.entities[0].pose.origin[0] = 9;
+    ++h.state.tick;
+    assert(SpCheckTriggers(&w, 0, NULL) && h.pending == 4);
+    h.entities[0].pose.origin[0] = 0;
+    ++h.state.tick;
+    assert(SpCheckTriggers(&w, 0, NULL) && h.pending == 5 && h.queue[4].source.slot == 1);
+    SpEnd(&h);
+}
+
 int main(void)
 {
     OneUse();
     FriendlyChain();
     SustainedContact();
+    RadiusContact();
     const char map[] =
         "{\"classname\" \"info_player_start\" \"origin\" \"0 0 0\"}"
         "{\"classname\" \"trigger_radius\" \"radius\" \"8\" \"height\" \"10\" \"target\" \"lift\"}"
@@ -117,20 +142,20 @@ int main(void)
     SpId lift = w.bodies[2].target;
     assert(SpResolve(&h, lift) == h.entities+3);
     assert(SpWorldTick(&w, 1, NULL) && SpWorldTick(&w, 1, NULL));
-    assert(Count(&h, "trigger") == 3);
+    assert(Count(&h, "trigger") == 4);
     assert(SpUseHint(&w) && !strcmp(SpUseHint(&w),"PLANT"));
     h.entities[0].pose.origin[0] = 50;
     assert(SpWorldTick(&w, 0, NULL));
     assert(!SpUseHint(&w));
     h.entities[0].pose.origin[0] = 0;
-    assert(SpWorldTick(&w, 0, NULL) && Count(&h, "trigger") == 4);
+    assert(SpWorldTick(&w, 0, NULL) && Count(&h, "trigger") == 5);
     w.look = Looking;
-    assert(SpCheckTriggers(&w,0,NULL) && Count(&h,"trigger") == 4);
+    assert(SpCheckTriggers(&w,0,NULL) && Count(&h,"trigger") == 6);
     h.state.viewAngles[1] = 90;
-    assert(SpCheckTriggers(&w,0,NULL) && Count(&h,"trigger") == 5);
-    assert(SpCheckTriggers(&w,0,NULL) && Count(&h,"trigger") == 6);
+    assert(SpCheckTriggers(&w,0,NULL) && Count(&h,"trigger") == 8);
+    assert(SpCheckTriggers(&w,0,NULL) && Count(&h,"trigger") == 10);
     h.state.viewAngles[1] = 0;
-    assert(SpCheckTriggers(&w,0,NULL) && Count(&h,"trigger") == 6);
+    assert(SpCheckTriggers(&w,0,NULL) && Count(&h,"trigger") == 11);
     assert(SpLink(&h, h.entities[0].pose.id, lift));
     float goal[3] = {0, 0, 60};
     assert(SpMove(&w, lift, 0, goal, .2f, .05f, .05f));
