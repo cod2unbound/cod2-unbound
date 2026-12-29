@@ -1,5 +1,6 @@
 #include "probe.h"
 #include "collision.h"
+#include "vehicle.h"
 
 extern clipMap_t cm;
 extern int CM_BoxTrace(trace_t *, const float *, const float *, const float *, const float *,
@@ -63,6 +64,7 @@ static SpId Trace(SpWorld *w, trace_t *hit, const float *from, const float *to,
     CM_BoxTrace(hit, from, to, mins, maxs, 0, mask);
     for (unsigned i = 1; i < w->host->count; i++) {
         SpBody *b = &w->bodies[i];
+        if (b->dead && b->solid && VehicleClip(w,b->id,ignore,hit,from,to,mins,maxs,mask)) surface = b->id;
         if (!b->deck && (!b->solid || !b->brush || b->brush >= (unsigned)cm.numSubModels))
             continue;
         SpEntity *e = SpResolve(w->host, b->id);

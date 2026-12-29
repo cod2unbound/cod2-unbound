@@ -20,6 +20,8 @@ typedef struct {
     SpId id, node, waitNode, junction, detour;
     float speed, cruise, override, rate, waitSpeed, look, distance;
     int running, blocked;
+    unsigned hull, wheels, burnTick;
+    int wreck, tracked, burning, fullHealth;
     SpId owner;
     char label[160];
     const VehicleDef *def;
@@ -33,6 +35,8 @@ typedef struct {
 } Rider;
 
 typedef struct {
+    unsigned pending;
+    SpCommand deferred[SP_COMMANDS];
     SpMission *mission;
     const SpPair *tags;
     const float (*poses)[4][3];
@@ -48,6 +52,9 @@ typedef struct {
     unsigned numDefs;
 } Fleet;
 
+int DeferVehicleEvents(Fleet *, unsigned);
+int DamageStep(Fleet *, Vehicle *);
+int VehicleHealth(Fleet *, Vehicle *);
 const float *VehicleTag(Fleet *, SpId, const char *);
 void LocalPoint(const SpPose *, const float *, float *);
 int RideInit(Fleet *);

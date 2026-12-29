@@ -13,6 +13,9 @@ const SpField vehicleFields[] = {
     SP_FIELD(Vehicle,cruise,"f32"), SP_FIELD(Vehicle,override,"f32"),
     SP_FIELD(Vehicle,rate,"f32"), SP_FIELD(Vehicle,waitSpeed,"f32"),
     SP_FIELD(Vehicle,look,"f32"), SP_FIELD(Vehicle,distance,"f32"),
+    SP_FIELD(Vehicle,wheels,"u32"), SP_FIELD(Vehicle,tracked,"bool"),
+    SP_FIELD(Vehicle,wreck,"bool"), SP_FIELD(Vehicle,burning,"bool"),
+    SP_FIELD(Vehicle,burnTick,"u32"), SP_FIELD(Vehicle,fullHealth,"i32"),
     SP_FIELD(Vehicle,owner,"slot+generation"), SP_FIELD(Vehicle,label,"string"),
     SP_FIELD(Vehicle,running,"bool"), SP_FIELD(Vehicle,blocked,"bool"), {0}
 };
@@ -61,7 +64,7 @@ Vehicle *FleetAdd(Fleet *f, SpId id)
         if (!strcasecmp(type,f->defs[j].name)) def = f->defs+j;
     *v = (Vehicle){.id=id, .def=def, .cruise=def->maximum, .rate=def->acceleration,
                    .override=-1, .waitSpeed=-1, .look=1};
-    return Parameter(r,"speed",&v->cruise) ? v : NULL;
+    return Parameter(r,"speed",&v->cruise) && VehicleHealth(f,v) ? v : NULL;
 }
 
 int FleetInit(Fleet *f, SpWorld *w, SpLineTrace line, const VehicleDef *defs, unsigned count)
@@ -166,8 +169,9 @@ int RouteStep(Fleet *f, Vehicle *v)
 {
     SpHost *h = f->world->host;
     SpEntity *e = SpResolve(h,v->id);
-    if (!e || !v->running) return 1;
+    if (!e || !v->running || v->wreck || v->tracked) return 1;
     float goal = v->override >= 0 ? v->override : v->cruise;
+    if (v->wheels) goal *= .5f;
     float old = v->speed;
     v->speed = v->rate ? Approach(old,goal,v->rate*STEP_SECONDS) : goal;
     float budget = v->speed*STEP_SECONDS*INCHES_PER_MPH;

@@ -23,6 +23,7 @@ function(campaign_native_client)
     "${dir}/entry.c" "${dir}/client.c" "${dir}/scene.c" "${dir}/host.c"
     "${dir}/player.c" "${dir}/world.c" "${dir}/collision.c" "${dir}/unarmed.c"
     "${dir}/rig.c" "${dir}/arms.c" "${dir}/overlay.c" "${dir}/briefing.c" "${dir}/inventory.c" "${dir}/nav_collision.c" "${dir}/nav.c" "${dir}/nav_route.c")
+  target_sources(campaign_client PRIVATE "${dir}/vehicle_collision.c")
   set_property(SOURCE "${dir}/host.c" APPEND PROPERTY COMPILE_OPTIONS -std=gnu11)
   add_dependencies(campaign_client cod2_datagen)
   foreach(prop INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS COMPILE_FEATURES

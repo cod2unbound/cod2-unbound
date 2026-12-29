@@ -7,7 +7,8 @@
 extern scr_entref_t Scr_GetEntityRef(unsigned);
 extern unsigned Scr_GetNumParam(void);
 extern float Scr_GetFloat(unsigned);
-extern int Scr_GetType(unsigned);
+extern int Scr_GetType(unsigned), Scr_GetInt(unsigned);
+extern void Scr_AddInt(int);
 extern const char *Scr_GetString(unsigned), *Scr_GetIString(unsigned);
 extern void Scr_AddEntityNum(int,int);
 
@@ -43,6 +44,11 @@ void VehicleReady(SpMission *m, SpLineTrace trace, const SpPair *tags,
     printf("vehicles %u nodes %u unresolved %u\n",fleet.count,fleet.nodes,fleet.unresolved);
 }
 
+void VehicleSpawn(SpId id)
+{
+    if (!FleetAdd(&fleet,id)) Failure("vehicle-spawn",id.slot);
+}
+
 void VehicleAttach(SpId id, SpId node)
 {
     if (!RouteAttach(&fleet,FleetAdd(&fleet,id),node))
@@ -57,19 +63,72 @@ int VehicleSpeed(SpId id, float *speed)
     return 1;
 }
 
+int SpVehicleViewFor(SpWorld *w, SpId id, SpVehicleView *view)
+{
+    if (!w || fleet.world != w || !view) return 0;
+    Vehicle *v = FleetFind(&fleet,id);
+    if (!v) return 0;
+    *view = (SpVehicleView){.hull=v->hull,.wheels=v->wheels,.wreck=v->wreck,
+                            .burning=v->burning,.speed=v->speed,.distance=v->distance};
+    return 1;
+}
+
+/* A setter can run after the VM's notification pass. The host freezes
+   and drains this tick's public queue, so retain these events privately. */
+int DeferVehicleEvents(Fleet *f, unsigned start)
+{
+    SpHost *h = f->world->host;
+    unsigned n = h->pending-start;
+    if (f->pending+n > SP_COMMANDS) return 0;
+    memcpy(f->deferred+f->pending,h->queue+start,n*sizeof(SpCommand));
+    f->pending += n;
+    h->pending = start;
+    return 1;
+}
+
+int VehicleField(SpId id, const char *name, int set)
+{
+    if (!fleet.world || strcmp(name,"health")) return 0;
+    Vehicle *v = FleetFind(&fleet,id);
+    if (!v) return 0;
+    SpBody *b = SpBodyFor(fleet.world,id);
+    if (!set) Scr_AddInt(b->health);
+    else {
+        int value = Scr_GetInt(0);
+        if (value <= 0 && !b->dead) {
+            unsigned first = fleet.world->host->pending;
+            if (!SpHurt(fleet.world,id,b->health) || !DeferVehicleEvents(&fleet,first))
+                Failure("vehicle-health",id.slot);
+        } else if (!b->dead) {
+            b->health = value;
+            if (value > v->fullHealth) v->fullHealth = value;
+        }
+    }
+    return 1;
+}
+
 int VehiclePending(void)
 {
+    if (fleet.pending) return 1;
     for (unsigned i = 0; i < fleet.count; ++i) {
         Vehicle *v = fleet.bySlot[fleet.slots[i]];
-        if (v->running && SpResolve(fleet.world->host,v->id)) return 1;
+        if ((v->running || (v->burning && !v->wreck)) && SpResolve(fleet.world->host,v->id)) return 1;
     }
     return 0;
 }
 
 int VehicleTick(void)
 {
-    for (unsigned i = 0; i < fleet.count; ++i)
-        if (!RouteStep(&fleet,fleet.bySlot[fleet.slots[i]])) return 0;
+    SpHost *h = fleet.world->host;
+    if (h->pending+fleet.pending > SP_COMMANDS) return 0;
+    memmove(h->queue+fleet.pending,h->queue,h->pending*sizeof(SpCommand));
+    memcpy(h->queue,fleet.deferred,fleet.pending*sizeof(SpCommand));
+    h->pending += fleet.pending;
+    fleet.pending = 0;
+    for (unsigned i = 0; i < fleet.count; ++i) {
+        Vehicle *v = fleet.bySlot[fleet.slots[i]];
+        if (!DamageStep(&fleet,v) || !RouteStep(&fleet,v)) return 0;
+    }
     RidersStep(&fleet);
     return 1;
 }
@@ -152,8 +211,18 @@ static void Delta(scr_entref_t ref) { PlayerLink(ref,0); }
 static void Absolute(scr_entref_t ref) { PlayerLink(ref,1); }
 static void Use(scr_entref_t ref)
 {
-    if (!VehicleUse(&fleet,Car(ref),Id(Scr_GetEntityRef(0)),1))
+    unsigned first = fleet.world->host->pending;
+    if (!VehicleUse(&fleet,Car(ref),Id(Scr_GetEntityRef(0)),1) || !DeferVehicleEvents(&fleet,first))
         Stop("method vehicle-seat-unavailable");
+}
+
+static void FreeVehicle(scr_entref_t ref)
+{
+    Vehicle *v = Car(ref);
+    v->speed = 0;
+    v->running = 0;
+    v->node = (SpId){0};
+    if (SpResolve(fleet.world->host,v->owner)) LeaveRide(&fleet,v->owner,0);
 }
 
 static void Owner(scr_entref_t ref)
@@ -177,7 +246,7 @@ static void LookAt(scr_entref_t ref)
 BuiltinMethod VehicleMethod(const char *name)
 {
     static const struct { const char *name; void (*fn)(scr_entref_t); } methods[] = {
-        {"useby",Use}, {"getvehicleowner",Owner}, {"setvehiclelookattext",LookAt},
+        {"freevehicle",FreeVehicle}, {"useby",Use}, {"getvehicleowner",Owner}, {"setvehiclelookattext",LookAt},
         {"playerlinktodelta",Delta}, {"playerlinktoabsolute",Absolute},
         {"startpath",Start}, {"setspeed",Speed}, {"resumespeed",Resume},
         {"setswitchnode",Switch}, {"setwaitnode",WaitNode}, {"setwaitspeed",WaitSpeed}, {0}

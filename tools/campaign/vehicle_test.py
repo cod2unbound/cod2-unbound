@@ -23,6 +23,29 @@ def run(records, body, extra=b''):
 
 
 class Vehicles(unittest.TestCase):
+    def test_wreck_collision(self):
+        data = b'classname\0script_vehicle\0origin\x000 0 0\0health\x00100\0\0'
+        payload = f'entities {len(data)}\n'.encode() + data
+        payload += sweep.script_input({'maps/demo.gsc': b'main() { wait 1; }'})
+        result = subprocess.run([BUILD/'campaign_vehicle_clip_test'], input=payload,
+                                capture_output=True, timeout=10)
+        self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
+
+    def test_delayed_death(self):
+        records = [dict(classname='script_vehicle', targetname='truck', health=200, origin='0 0 0')]
+        result = run(records, b'''
+        main() {
+            v = getent("truck","targetname");
+            v thread later();
+            v waittill("death");
+            if (v.health > 0) alive();
+            complete();
+        }
+        later() { wait .1; self.health = 0; }
+        ''')
+        self.assertEqual(result[0], 0, result)
+        self.assertIn(b'stopped function complete', result[1], result)
+
     def test_junction_speed_and_notifications(self):
         records = [dict(classname='script_vehicle', targetname='truck', origin='0 0 0'),
                    dict(classname='info_vehicle_node', targetname='a', target='b', origin='60 0 0', speed=10),

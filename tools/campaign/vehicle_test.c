@@ -91,9 +91,50 @@ static void Seats(void)
     SpEnd(&h);
 }
 
+static void Damage(void)
+{
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    Fleet f;
+    const char map[] =
+        "{\"classname\" \"script_vehicle\" \"model\" \"demo\" \"vehicletype\" \"heavy\" \"health\" \"100\"}"
+        "{\"classname\" \"script_vehicle_collmap\" \"targetname\" \"demo\" \"model\" \"*15\"}";
+    const VehicleDef def = {.kind="tank",.name="heavy"};
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,Trace,&def,1));
+    const SpPair tag = {"demo","tag_left_wheel_01"};
+    const float poses[1][4][3] = {{[3]={10,0,4}}};
+    f.tags = &tag;
+    f.poses = poses;
+    f.tagCount = 1;
+    assert(RideInit(&f));
+    SpId id = h.entities[1].pose.id;
+    Vehicle *v = FleetFind(&f,id);
+    assert(v && VehicleUse(&f,v,h.entities[0].pose.id,1));
+    v->speed = 10;
+    assert(SpHurt(&w,id,76));
+    SpCommand *hit = h.queue+h.pending-1;
+    memcpy(hit->point,poses[0][3],sizeof(hit->point));
+    hit->direction[0] = 1;
+    assert(DamageStep(&f,v) && v->tracked && v->wheels == 1 && !v->speed && v->burning);
+    assert(!v->wreck && !w.bodies[1].dead);
+    for (unsigned i = 1; i <= 120; ++i) {
+        h.state.tick = i;
+        assert(DamageStep(&f,v));
+    }
+    assert(v->wreck && v->hull == 15 && w.bodies[1].dead && w.bodies[1].solid);
+    assert(!h.entities[0].parent.generation && h.entities[1].visible && !SpHurt(&w,id,10));
+    unsigned deaths = 0;
+    for (unsigned i = 0; i < h.pending; ++i) deaths += !strcmp(h.queue[i].name,"death");
+    assert(deaths == 1);
+    SpEnd(&h);
+}
+
 int main(void)
 {
     SpPose a[32], b[32];
+    Damage();
     Seats();
     Replay(a);
     Replay(b);

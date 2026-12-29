@@ -287,6 +287,7 @@ void Scr_GetObjectField(unsigned cls, int n, int field)
         return;
     }
     SpEntity *e = Entity(cls, n);
+    if (VehicleField(e->pose.id,fields[field],0)) return;
     if (ActorVMField(e->pose.id, fields[field], 0)) return;
     if (field == 5 || field == 6)
         Scr_AddVector(field == 5 ? e->pose.origin : e->pose.angles);
@@ -308,6 +309,7 @@ int Scr_SetObjectField(unsigned cls, int n, int field)
         return 1;
     }
     SpEntity *e = Entity(cls, n);
+    if (VehicleField(e->pose.id,fields[field],1)) return 1;
     if (ActorVMField(e->pose.id, fields[field], 1)) return 1;
     if (!strcmp(kinds[field], "actor")) return 0;
     if (field == 5 || field == 6)
@@ -1175,6 +1177,7 @@ static void SpawnVehicle(void)
     char height[32];
     snprintf(height,sizeof(height),"%.9g",e->pose.origin[2]);
     Write(n,"spawnheight",Copy(height));
+    VehicleSpawn(e->pose.id);
     e->visible = 1;
     Scr_AddEntityNum(n,0);
 }
