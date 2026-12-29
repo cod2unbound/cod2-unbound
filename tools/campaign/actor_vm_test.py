@@ -15,7 +15,7 @@ class TestActors(unittest.TestCase):
             ('info_player_start', '0 300 0', {}),
             ('node_pathnode', '0 0 0', {}),
             ('node_cover_crouch', '60 0 0', {'targetname': 'safe', 'radius': '18'}),
-            ('actor_axis_demo', '0 0 0', {'spawnflags': '1', 'count': '1'}),
+            ('actor_axis_demo', '0 0 0', {'spawnflags': '1', 'count': '1', 'targetname': 'wave'}),
         ]
         data = bytearray()
         for cls, origin, extra in records:
@@ -34,6 +34,8 @@ class TestActors(unittest.TestCase):
         main() {
             sp = getspawnerteamarray("axis");
             if (sp.size != 1 || isai(sp[0])) bad_source();
+            wave = getentarray(sp[0].targetname, "targetname");
+            if (wave.size != 1 || wave[0] != sp[0]) missing_wave();
             sp[0] setspawnerteam("allies");
             a = sp[0] dospawn();
             if (!isai(a) || a.team != "allies" || sp[0].count != 0) bad_spawn();
@@ -43,6 +45,8 @@ class TestActors(unittest.TestCase):
             n = getnode("safe","targetname");
             nodes = getallnodes();
             if (nodes.size != 2 || n.type != "Cover Crouch" || n.radius != 18) bad_node();
+            level.player setfriendlychain(n);
+            level.player setfriendlychain(undefined);
             a allowedstances("crouch", "stand");
             if (a isstanceallowed("prone")) bad_stance();
             a.goalradius = 4;
@@ -51,6 +55,10 @@ class TestActors(unittest.TestCase):
             if (a.origin != n.origin || a getstance() != "crouch") bad_arrival();
             a setgoalentity(level.player);
             if (isdefined(a.covernode)) leaked();
+            a.team = "neutral";
+            neutral = getaiarray("neutral");
+            if (neutral.size != 1 || neutral[0] != a || a.team != "neutral") missing_neutral();
+            if (getaiarray("allies").size) wrong_team();
             complete();
         }
         ''', b'function complete')
@@ -67,6 +75,26 @@ class TestActors(unittest.TestCase):
             complete();
         }
         kill_later() { wait .05; self.health = 0; }
+        ''', b'function complete')
+
+    def test_scripted_crossing_restores_collision(self):
+        self.run_script(b'''
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a.pacifist = true;
+            badplace_cylinder("x", -1, (30,0,0), 12, 72, "axis");
+            a.goalradius = 1;
+            a traversemode("noclip");
+            a setgoalpos((60,0,0));
+            a waittill("goal");
+            if (a.origin != (60,0,0)) missed_mark();
+            a traversemode("gravity");
+            a setgoalpos((0,0,0));
+            wait 1;
+            if (a.origin != (60,0,0)) ignored_hazard();
+            complete();
+        }
         ''', b'function complete')
 
     def test_script_hazard_and_block(self):
@@ -105,6 +133,59 @@ class TestActors(unittest.TestCase):
             if (a.origin != (0,0,0)) ignored_arc();
             badplace_delete("sector");
             a waittill("goal");
+            complete();
+        }
+        """, b'function complete')
+
+    def test_trace_actor_bounds(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a.pacifist = true;
+            hit = bullettrace((-30,0,45),(30,0,45),true,level.player);
+            if (hit["entity"] != a || hit["fraction"] != .25 || hit["normal"] != (-1,0,0)) missed();
+            hit = bullettrace((-30,0,45),(30,0,45),true,a);
+            if (hit["fraction"] != 1) ignored_self();
+            hit = bullettrace((0,0,80),(0,0,90),true,level.player);
+            if (hit["fraction"] != 1) missed_height();
+            a setlookattext("Soldier","Medic");
+            a.health = 0;
+            hit = bullettrace((-30,0,45),(30,0,45),true,level.player);
+            if (hit["fraction"] != 1) hit_dead();
+            complete();
+        }
+        """, b'function complete')
+
+    def test_forced_spawn_and_goal_volume(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] stalingradspawn();
+            if (!isai(a) || sp[0].count != 0) bad_forced_spawn();
+            a.pacifist = true;
+            a setgoalpos((60,0,0));
+            a.goalradius = 100;
+            a setgoalvolume(getnode("safe","targetname"));
+            if (a isingoal()) outside();
+            a waittill("goal");
+            if (!(a isingoal()) || a.origin[0] < 42) early();
+            a setgoalvolume(undefined);
+            if (!(a isingoal((0,0,0)))) uncleared();
+            complete();
+        }
+        """, b'function complete')
+
+    def test_blast_falloff_and_damage_event(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a.pacifist = true;
+            radiusdamage((65,0,45),100,80,20);
+            if (a.health != 50 || level.player.health != 100) bad_falloff();
+            a waittill("damage", amount, attacker, dir, point, cause);
+            if (amount != 50 || cause != "MOD_EXPLOSIVE" || point != (15,0,45)) bad_blast();
             complete();
         }
         """, b'function complete')

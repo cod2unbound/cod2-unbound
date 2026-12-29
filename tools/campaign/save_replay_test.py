@@ -80,6 +80,39 @@ class ReplayTests(unittest.TestCase):
         self.assertIn('transition 3 next', after)
         self.assertEqual(replay.frames(before)[2:], replay.frames(after))
 
+    def test_deferred_save_keeps_capture_tick_and_rejects_stale_handles(self):
+        self.payload = sweep.script_input({'maps/demo.gsc': b"""
+            main() {
+                savegame("opening");
+                wait .05;
+                first = savegamenocommit("expired");
+                wait .05;
+                second = savegamenocommit("table");
+                commitsave(first);
+                if (issavesuccessful()) stale_commit();
+                wait .1;
+                if (!issaverecentlyloaded()) {
+                    if (!issavesuccessful()) missing_snapshot();
+                    commitsave(second);
+                    if (issavesuccessful()) premature_commit();
+                }
+                wait .05;
+                if (!issavesuccessful()) missing_commit();
+                changelevel("next", false);
+            }
+        """})
+        before = replay.lines(self.call('save', '...'))
+        self.assertIn('saved 0 1', before)
+        self.assertIn('restored 0', replay.lines(self.call('load', '')))
+        before = replay.lines(self.call('save', '.....'))
+        self.assertIn('transition 5 next', before)
+        self.assertIn('restored 0', replay.lines(self.call('previous', '')))
+        original = self.file.read_bytes()
+        after = replay.lines(self.call('continue', '...'))
+        self.assertIn('restored 2', after)
+        self.assertIn('transition 5 next', after)
+        self.assertEqual(original, self.file.read_bytes())
+
     def test_reject_incompatible(self):
         replay.lines(self.call('save'))
         before = self.file.read_bytes()

@@ -4,7 +4,7 @@
 #include "save_input.h"
 #include <string.h>
 
-enum { RECORD_BYTES = 32, MAX_TICKS = 72000, LOCAL_BUTTONS = 0x31715 };
+enum { RECORD_BYTES = 32 + 2*SP_SOUNDS, MAX_TICKS = 72000, LOCAL_BUTTONS = 0x31715 };
 
 static int Valid(const SpLocalInput *record)
 {
@@ -16,7 +16,7 @@ static int Valid(const SpLocalInput *record)
            isfinite(in->pitch) && fabsf(in->pitch) <= 360 &&
            isfinite(in->yaw) && fabsf(in->yaw) <= 1000000 &&
            (unsigned)record->selected < SP_WEAPONS && (unsigned)record->reply <= 4 &&
-           (unsigned)record->committed <= 1;
+           (unsigned)record->committed <= 2;
 }
 
 SpResult SpRecordInput(SpBuffer *journal, unsigned tick, const SpLocalInput *record)
@@ -32,6 +32,8 @@ SpResult SpRecordInput(SpBuffer *journal, unsigned tick, const SpLocalInput *rec
     SpWords(journal, &in->yaw, 1);
     SpNumber(journal, record->selected);
     SpNumber(journal, record->reply | record->committed << 8);
+    for (unsigned i = 0; i < SP_SOUNDS; i += 2)
+        SpNumber(journal, record->soundTicks[i] | (uint32_t)record->soundTicks[i+1] << 16);
     return journal->failed ? SP_IO : SP_OK;
 }
 
@@ -49,6 +51,11 @@ SpResult SpReadInput(const SpBuffer *journal, unsigned tick, SpLocalInput *out)
     };
     memcpy(&local.input.pitch, &pitch, 4);
     memcpy(&local.input.yaw, &yaw, 4);
+    for (unsigned i = 0; i < SP_SOUNDS; i += 2) {
+        uint32_t pair = SpWord(p+32+2*i);
+        local.soundTicks[i] = pair & 65535;
+        local.soundTicks[i+1] = pair >> 16;
+    }
     if (!Valid(&local))
         return SP_DAMAGED;
     *out = local;

@@ -3,17 +3,19 @@
 #include "nav.h"
 #include <stdio.h>
 
+enum { ACT_NEUTRAL = NAV_NEUTRAL, ACT_ALL_TEAMS = NAV_BOTH | ACT_NEUTRAL };
 enum ActorOrder { ACT_AUTO, ACT_HOLD, ACT_NODE, ACT_POSITION, ACT_FOLLOW, ACT_COVER };
 typedef struct {
     NavAgent agent;
-    SpId target, follow;
-    int order, goal, cover, anchor, next, stance;
-    int passive, pacifist, ignoreMe, arrived;
+    SpId target, follow, friendlyChain, volume;
+    int order, goal, cover, anchor, next, stance, hopStep, hopRise;
+    int passive, pacifist, ignoreMe, arrived, noclip;
     float position[3], heard[3], radius, sight2;
     unsigned listenUntil, painUntil, fireAt;
 } SpSoldier;
 typedef struct {
     Nav *nav;
+    int (*inVolume)(SpId, const float *);
     int scripted;
     SpSoldier *soldiers;
     unsigned count, capacity, seed;

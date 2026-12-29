@@ -1,11 +1,13 @@
 /* One local scene. Only a published frame crosses into presentation. */
 #include "probe.h"
 #include "actor_vm.h"
+#include "vehicle_view.h"
 #include "player.h"
 #include "arms.h"
 #include "rig.h"
 #include "collision.h"
 #include "overlay.h"
+#include "save_input.h"
 extern int SpBriefing(SpMission *, int, int);
 #include <SDL.h>
 
@@ -21,6 +23,8 @@ extern void CL_ResetSkeletonCache(int);
 extern GfxEntity *R_AddRefEntityToScene(const GfxEntity *, GfxModel, const centity_t *);
 extern void Com_LoadSoundAliases(const char *, const char *, snd_alias_system_t);
 extern snd_alias_t *Com_PickSoundAlias(const char *);
+extern snd_alias_list_t *Com_FindSoundAlias(const char *);
+static int HasAlias(const char *name) { return Com_FindSoundAlias(name) != NULL; }
 extern const char *Com_SurfaceTypeToName(int);
 extern void SND_SetListener(int, const float *, vec3_t *);
 extern void SND_Update(void), SND_Shutdown(void);
@@ -29,7 +33,10 @@ extern void R_ScreenshotCommand(GfxScreenshotType);
 extern int R_HasPendingScreenshot(void);
 
 typedef struct {
-    int check, steps, list, failed, record, fixture, training;
+    int check, steps, list, failed, record, fixture, training, capture;
+    int restoring, resumed;
+    unsigned resumeTick;
+    uint16_t soundTicks[SP_SOUNDS];
     SpMission *mission;
     GfxBrushModel **brushes;
     unsigned numBrushes;
@@ -41,6 +48,7 @@ static int Move(SpHost *host)
 {
     SpPlayer *player = host->context;
     int first = player->ps.eventSequence;
+    SpVehicleInput(player->input.forward,player->input.right,player->input.buttons&1,player->input.use,player->input.pitch,player->input.yaw);
     if (!SpArmsInput(player) || !SpPlayerStep(player) || !SpArmsEvents(player, first))
         return 0;
     if (!SpMissionTick(host))
@@ -72,10 +80,11 @@ static void DrawScene(const SpFrame *frame, void *ctx)
     camera.blurRadius = view->mission->display.blur;
     memcpy(camera.vieworg, s->eye, sizeof(camera.vieworg));
     AnglesToAxis(s->viewAngles, camera.viewaxis);
+    SpVehicleCamera(view->mission->world,&camera);
     cls.frametime = SP_TICK_MS;
     cls.realtime = camera.time;
     SND_SetListener(0, camera.vieworg, camera.viewaxis);
-    for (unsigned i = 0; i < frame->commands; i++) {
+    for (unsigned i = 0; !view->restoring && i < frame->commands; i++) {
         const char *name = frame->events[i].name;
         if (strncmp(name, "step_", 5))
             continue;
@@ -86,10 +95,18 @@ static void DrawScene(const SpFrame *frame, void *ctx)
         if (playback > 0)
             ++view->steps;
     }
-    if (!SpPlaySounds(view->mission)) view->failed = 1;
+    if (!SpPlaySounds(view->mission,view->soundTicks,view->restoring)) {
+        fprintf(stderr,"Campaign sound schedule failed at tick %u\n",s->tick);
+        view->failed = 1;
+    }
+    if (!view->restoring) SpVehicleSounds(view->mission->world,frame,view->check);
     SND_Update();
-    if (view->training && s->tick % 20 && s->tick != 163 && s->tick != 820 &&
-        !R_HasPendingScreenshot() && !*view->mission->display.menu) return;
+    if (view->restoring) {
+        SpArmsDiscardBursts();
+        return;
+    }
+    if (view->training && !view->capture && s->tick % 20 && s->tick != 163 && s->tick != 820 &&
+        !R_HasPendingScreenshot() && !*view->mission->display.menu && !SpArmsBurstPending()) return;
     re.BeginFrame();
     re.ClearScene();
     CL_ResetSkeletonCache(0);
@@ -107,6 +124,7 @@ static void DrawScene(const SpFrame *frame, void *ctx)
         AnglesToAxis(pose->angles, entity.axis);
         R_AddRefEntityToScene(&entity, model, NULL);
     }
+    SpVehicleEffects(view->mission->world,frame);
     SpArmsDraw(&camera);
     extern void CG_AddMarks(void);
     CG_AddMarks();
@@ -114,9 +132,10 @@ static void DrawScene(const SpFrame *frame, void *ctx)
     re.EndView(0);
     re.DoneRenderingViews();
     SpOverlayDraw(view->mission, frame, view->list, 0);
-    int capture = view->fixture ? (s->tick == 107 || s->tick == 184) :
+    int capture = view->resumed ? (s->tick == view->resumeTick+1 || s->tick == view->resumeTick+50) :
+                  view->fixture ? (s->tick == 107 || s->tick == 184) :
                   view->record ? (s->tick >= 80 && s->tick <= 1232 && !(s->tick % 4)) :
-                  (s->tick == 163 || s->tick == 820);
+                  (s->tick == 163 || s->tick == 820 || view->capture);
     if (view->check && capture) {
         if (R_HasPendingScreenshot()) view->failed = 1;
         else R_ScreenshotCommand(R_SCREENSHOT_JPG);
@@ -243,8 +262,9 @@ static int Replay(unsigned tick, int fixture)
 
 /* A training trace is a sequence of button states and relative mouse
    movements. Feed the same SDL queue, never a world or script value. */
-static int Training(const char **cursor, unsigned tick)
+static int Training(const char **cursor, unsigned tick, int *capture)
 {
+    *capture = 0;
     static char held[17] = ".";
     static const char keys[] = "wasdxczefqrgh1234ynb";
     static const int codes[] = {
@@ -261,6 +281,7 @@ static int Training(const char **cursor, unsigned tick)
         !bytes || when < tick) return 0;
     if (when > tick) return 1;
     *cursor += bytes;
+    *capture = strchr(next,'p') != NULL;
     for (unsigned i = 0; i < sizeof(keys); ++i) {
         SDL_Event event = {0};
         if (!keys[i]) {
@@ -285,7 +306,95 @@ static int Training(const char **cursor, unsigned tick)
     return 1;
 }
 
-static int Input(SpPlayer *player, SpPresentation *ui, int check, Uint8 *keys)
+/* Record the same input the player movement and script host consume.
+   Restores run in a fresh process. Nothing is published until the shared
+   checkpoint verifier accepts the entire reconstructed state. */
+typedef struct {
+    SpSave save;
+    const char *home;
+    int requested, committed, disabled, failed;
+} Journal;
+
+static int JournalStart(Journal *j, const char *map)
+{
+    j->home = getenv("COD2_CAMPAIGN_HOME");
+    const char *resume = getenv("COD2_CAMPAIGN_RESUME");
+    SpSave *s = &j->save;
+    unsigned skill = 1;
+    if (!j->home || strlen(map) >= sizeof(s->map) ||
+        fread(s->content,1,SP_CONTENT_BYTES,stdin) != SP_CONTENT_BYTES) return 0;
+    strcpy(s->map,map);
+    if (resume) {
+        SpResult r = SpReadSave(resume,0,map,s->content,s);
+        if (r == SP_OK) r = SpCheckInputs(s);
+        if (r != SP_OK || s->progress.size != 4 || (skill = SpWord(s->progress.data)) > 3) {
+            fprintf(stderr,"Cannot resume campaign. %s\n",SpMessage(r == SP_OK ? SP_DAMAGED : r));
+            return 0;
+        }
+    } else SpNumber(&s->progress,skill);
+    return SpConfigureSave(skill,NULL);
+}
+
+static void Publish(Journal *j, SpMission *m, SpPlayer *player)
+{
+    j->committed = 0;
+    if (!j->requested) return;
+    if (m->deferred == 1) {
+        SpResult r = SpStageCheckpoint(&j->save,m,player);
+        if (r != SP_OK) j->failed = 1;
+        else j->committed = 2;
+        fprintf(stderr,"Checkpoint tick %u %s\n",m->checkpointTick,
+                r == SP_OK ? "staged" : SpMessage(r));
+        return;
+    }
+    unsigned tick = j->save.stagedId == m->checkpointId && j->save.staged.size ?
+                    SpWord(j->save.staged.data) : m->checkpointTick;
+    SpResult r = SpFinishCheckpoint(j->home,&j->save,m,player,NULL);
+    j->committed = r == SP_OK;
+    if (!j->committed) j->failed = 1;
+    fprintf(stderr,"Checkpoint tick %u %s\n",tick,
+            r == SP_OK ? "saved" : SpMessage(r));
+}
+
+static int Restore(Journal *j, View *view, SpPlayer *player)
+{
+    SpMission *m = view->mission;
+    SpPresentation *ui = &m->display;
+    unsigned ticks = SpWord(j->save.state.data);
+    view->restoring = 1;
+    SpArmsReplaying(1);
+    for (unsigned i = 1; i <= ticks; ++i) {
+        SpLocalInput saved;
+        if (SpReadInput(&j->save.inputs,i,&saved) != SP_OK ||
+            (saved.committed && !j->requested) || saved.selected > m->inventory.count ||
+            (saved.selected && !m->inventory.items[saved.selected].owned)) return 0;
+        if (saved.committed == 2 && !SpCheckpointStaged()) return 0;
+        if (saved.committed == 1) SpCheckpointCommitted();
+        if (saved.reply) {
+            int offset = !strcmp(ui->menu,"moscow_difficulty") ? 2 : 0;
+            if (!*ui->menu || !SpMenuInput(ui,saved.reply-1+offset) || !*ui->reply) return 0;
+        }
+        m->inventory.selected = saved.selected;
+        player->input = saved.input;
+        memcpy(view->soundTicks,saved.soundTicks,sizeof(view->soundTicks));
+        if (!SpAdvance(m->world->host,SP_TICK_MS,Move,DrawScene,view) || view->failed) return 0;
+        j->requested = SpCheckpointRequested();
+    }
+    SpResult r = SpVerifyCheckpoint(&j->save,m,player);
+    if (r != SP_OK) {
+        fprintf(stderr,"Checkpoint tick %u rejected. %s\n",ticks,SpMessage(r));
+        return 0;
+    }
+    view->restoring = 0;
+    SpArmsReplaying(0);
+    j->committed = j->requested;
+    view->resumed = 1;
+    view->resumeTick = ticks;
+    fprintf(stderr,"Checkpoint tick %u verified\n",ticks);
+    return 1;
+}
+
+static int Input(SpPlayer *player, SpPresentation *ui, int check, Uint8 *keys, int *reply)
 {
     SpInput *in = &player->input;
     static int attack, aim;
@@ -324,6 +433,7 @@ static int Input(SpPlayer *player, SpPresentation *ui, int check, Uint8 *keys)
         for (int i = 0; i < 4; ++i)
             if (keys[SDL_SCANCODE_1+i]) key = i+2;
         if (!SpMenuInput(ui,key)) return 0;
+        if (*ui->reply) *reply = key < 2 ? key+1 : key-1;
         attack = aim = 0;
     }
     in->forward = (keys[SDL_SCANCODE_W] - keys[SDL_SCANCODE_S]) * 127;
@@ -364,6 +474,7 @@ int SpScene(int check)
     SpPlayer player;
     View view = {.check = check, .record = check && getenv("COD2_CAMPAIGN_RECORD"),
                  .fixture = check && getenv("COD2_CAMPAIGN_LOADOUT")};
+    if (SpVehicleCheck(check)) view.fixture = 1;
     unsigned end = view.fixture ? 220 : 1450;
     const char *input = check ? getenv("COD2_CAMPAIGN_TRAINING") : NULL;
     if (input && *input) {
@@ -386,14 +497,17 @@ int SpScene(int check)
     const dheader_t *bsp = Com_GetBsp(&bytes, NULL);
     if (bytes <= 0 || !SpCampaignActors(bsp, bytes, NavCollision))
         return 1;
+    int briefing = !strncmp(map, "movie_", 6) || !strncmp(map, "slideshow_", 10);
+    Journal journal = {.disabled = briefing || view.fixture};
+    if (!journal.disabled && !JournalStart(&journal,map)) return 1;
     SpSetLineTrace(SpLine);
+    SpVehicleGroundProvider(VehicleTerrain);
     SpMission *mission = SpMissionStart(script);
     if (!mission || !mission->world->start.generation)
         return 1;
     view.mission = mission;
     mission->contact = SpContactBrush;
     mission->note = SpAnimationNote;
-    int briefing = !strncmp(map, "movie_", 6) || !strncmp(map, "slideshow_", 10);
     SpWorld *world = mission->world;
     SpHost *host = world->host;
     host->context = &player;
@@ -415,6 +529,7 @@ int SpScene(int check)
             return 1;
     re.FinishLoadingModels();
     Com_LoadSoundAliases(path, "all_sp", SASYS_CGAME);
+    SpSetAliasLookup(HasAlias);
     re.EndRegistration();
     Com_UnloadBsp();
     fprintf(stderr, "Campaign ready: %s %dx%d, %u entities, %u triggers\n",
@@ -425,6 +540,20 @@ int SpScene(int check)
         SND_Shutdown();
         re.Shutdown(1);
         return result;
+    }
+    if (!journal.disabled) {
+        SpSyncLinks(host);
+        SpFrame *opening = SpFreeze(host);
+        if (!opening) return 1;
+        free(opening);
+        journal.requested = SpCheckpointRequested();
+        if (journal.save.state.size) {
+            if (!Restore(&journal,&view,&player)) {
+                fprintf(stderr,"Campaign resume could not reconstruct the checkpoint.\n");
+                return 1;
+            }
+            end = host->state.tick + 100;
+        } else Publish(&journal,mission,&player);
     }
     if (!check && SDL_SetRelativeMouseMode(SDL_TRUE))
         fprintf(stderr, "Mouse capture failed: %s\n", SDL_GetError());
@@ -445,13 +574,18 @@ int SpScene(int check)
         last = check || elapsed > 200 ? now : last + SP_TICK_MS;
         if (check && host->state.tick >= end && (!R_HasPendingScreenshot() || host->state.tick >= end+24))
             break;
-        if (check && (!Replay(host->state.tick, view.fixture) ||
-                      (view.training && !Training(&input,host->state.tick)))) {
+        if (check && !view.resumed && (!Replay(host->state.tick, view.fixture) ||
+                      (view.training && !Training(&input,host->state.tick,&view.capture)))) {
             ok = 0;
             break;
         }
-        if (!Input(&player, &mission->display, check, keys))
+        int reply = 0;
+        if (!Input(&player, &mission->display, check, keys, &reply))
             break;
+        SpVehicleControls(&player);
+        SpLocalInput saved = {.input = player.input, .selected = mission->inventory.selected,
+                              .reply = reply, .committed = journal.committed};
+        memset(view.soundTicks,0,sizeof(view.soundTicks));
         if (check && host->state.tick%10 == 0)
             fprintf(stderr,"State %u forward %d locked %d disabled %d weapon %d current %d aim %d reload %d\n",
                     host->state.tick,player.input.forward,mission->inventory.frozen,mission->inventory.disabled,
@@ -461,15 +595,30 @@ int SpScene(int check)
             ok = 0;
             break;
         }
+        if (!journal.disabled) {
+            memcpy(saved.soundTicks,view.soundTicks,sizeof(saved.soundTicks));
+            SpResult r = SpRecordInput(&journal.save.inputs,host->state.tick,&saved);
+            if (r != SP_OK) {
+                fprintf(stderr,"Campaign recording suspended. %s\n",SpMessage(r));
+                journal.disabled = 1;
+                if (check) ok = 0;
+                continue;
+            }
+            journal.requested = SpCheckpointRequested();
+            Publish(&journal,mission,&player);
+        }
     }
+    if (check && journal.failed) ok = 0;
+    SpDiscard(&journal.save);
     if (check && (host->state.tick < end || R_HasPendingScreenshot())) ok = 0;
-    if (check && !view.fixture && !view.training && (view.distance < 30 || !view.steps ||
+    if (check && !view.resumed && !view.fixture && !view.training && (view.distance < 30 || !view.steps ||
                   fabsf(host->state.viewAngles[1] + 159) > .05f ||
                   fabsf(host->state.viewAngles[0] + .4f) > .05f))
         ok = 0;
-    if (check && !strcmp(map,"moscow") && !SpArmsCheck(view.fixture)) ok = 0;
+    if (check && !view.resumed && !strcmp(map,"moscow") && !SpArmsCheck(view.fixture)) ok = 0;
     if (!check)
         SDL_SetRelativeMouseMode(SDL_FALSE);
+    if (!SpVehicleProof(world)) ok = 0;
     SpMissionFinish();
     SND_Shutdown();
     re.Shutdown(1);

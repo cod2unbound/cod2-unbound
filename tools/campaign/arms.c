@@ -4,6 +4,7 @@
 #include "arms.h"
 #include "collision.h"
 #include "rig.h"
+#include "vehicle_view.h"
 #include "PC/cgame_mp/cg_local.h"
 
 extern void BG_ClearWeaponDef(void);
@@ -90,10 +91,37 @@ static int PickupIndex(SpWorld *world, unsigned slot)
     return name && !strncmp(name, "weapon_", 7) ? SpWeaponIndex(arms.inv, name+7) : 0;
 }
 
+/* A scripted throw specifies two world points. Choose a flight time in
+   whole simulation steps and account for the gravity step before motion. */
+static int ThrowTo(int index, const float *from, const float *to, float fuse)
+{
+    if (!Load(index)) return 0;
+    WeaponDef *def = BG_GetWeaponDef(arms.engine[index]);
+    float distance = hypotf(to[0]-from[0],to[1]-from[1]);
+    if (def->iProjectileSpeed <= 0) return 0;
+    float dt = SP_TICK_MS*.001f;
+    float time = dt*fmaxf(5,ceilf(distance/(.8f*def->iProjectileSpeed*dt)));
+    SpHost *h = arms.mission->world->host;
+    SpPlayer *player = h->context;
+    for (unsigned i = 0; i < SP_PROJECTILES; ++i) {
+        Projectile *g = arms.grenades+i;
+        if (g->index || g->id.generation) continue;
+        g->index = index;
+        g->until = h->state.tick+(unsigned)ceilf((fuse > 0 ? fuse : def->iFuseTime*.001f)/dt);
+        memcpy(g->origin,from,sizeof(g->origin));
+        for (int j = 0; j < 3; ++j) g->velocity[j] = (to[j]-from[j])/time;
+        g->velocity[2] += .5f*player->ps.gravity*(time+dt);
+        fprintf(stderr,"Script throw %s tick %u flight %.2f\n",def->szInternalName,h->state.tick,time);
+        return 1;
+    }
+    return 0;
+}
+
 int SpArmsInit(SpMission *mission)
 {
     arms.mission = mission;
     mission->projectiles = arms.grenades;
+    mission->throwTo = ThrowTo;
     mission->projectileContact = SpContactProjectile;
     arms.inv = &mission->inventory;
     BG_ClearWeaponDef();
@@ -211,9 +239,12 @@ int SpArmsInput(SpPlayer *p)
     return 1;
 }
 
+static int replaying;
+void SpArmsReplaying(int active) { replaying = active; }
+
 static void Sound(const char *name, const float *origin)
 {
-    if (!name || !*name)
+    if (replaying || !name || !*name)
         return;
     const snd_alias_t *alias = Com_PickSoundAlias(name);
     int id = alias ? SND_PlaySoundAlias(alias, 0, origin, 0, SASYS_CGAME) : 0;
@@ -353,6 +384,9 @@ static void Throw(SpPlayer *p, int id)
 
 static void Grenades(SpPlayer *p)
 {
+    /* A skipped draw must never append a new tick to a full burst list.
+       Each live projectile can contribute at most one burst this tick. */
+    arms.pending = 0;
     SpHost *h = p->scene->host;
     for (int i = 0; i < SP_PROJECTILES; ++i) {
         Projectile *g = arms.grenades+i;
@@ -384,6 +418,9 @@ static void Grenades(SpPlayer *p)
             g->origin[j] += tr.fraction*(to[j]-g->origin[j]);
             if (tr.fraction < 1) speed += g->velocity[j]*tr.normal[j];
         }
+        if (getenv("COD2_CAMPAIGN_TRACE") && (fabsf(g->velocity[0])+fabsf(g->velocity[1]) > 150))
+            fprintf(stderr,"Flight %u %d %.1f %.1f %.1f %.2f\n",h->state.tick,i,
+                    g->origin[0],g->origin[1],g->origin[2],tr.fraction);
         if (tr.fraction < 1) {
             unsigned surface = (tr.surfaceFlags >> 20) & 31;
             if (surface >= 23) surface = 0;
@@ -461,7 +498,7 @@ int SpArmsCheck(int fixture)
 
 static void Effects(refdef_t *camera)
 {
-    if (!arms.pending && !arms.effects) return;
+    if (!arms.pending && !arms.effects && !SpVehicleFxActive()) return;
     extern FxImpactTable *CG_RegisterImpactEffects(const char *);
     extern EffectTemplate *FX_RegisterEffect(const char *);
     extern void FX_PlayEffect(EffectTemplate *, const float *, const float *);
@@ -469,6 +506,7 @@ static void Effects(refdef_t *camera)
     extern void R_UpdateEffectsNonBolt(void), R_UpdateEffectsBolt(void);
     FX_AdjustTime(camera->time);
     CL_FX_AdjustCamera(camera);
+    SpVehicleStartFx();
     for (unsigned i = 0; i < arms.pending; ++i) {
         Projectile *g = arms.burstsThisTick+i;
         WeaponDef *def = BG_GetWeaponDef(arms.engine[g->index]);
@@ -491,6 +529,16 @@ static void Effects(refdef_t *camera)
     arms.pending = 0;
     R_UpdateEffectsNonBolt();
     R_UpdateEffectsBolt();
+}
+
+void SpArmsDiscardBursts(void)
+{
+    arms.pending = 0;
+}
+
+int SpArmsBurstPending(void)
+{
+    return arms.pending != 0;
 }
 
 void SpArmsDraw(refdef_t *camera)

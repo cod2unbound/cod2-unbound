@@ -2,8 +2,9 @@
 #define CAMPAIGN_NAV_H
 #include "world.h"
 
-enum { NAV_ALLY = 1, NAV_AXIS = 2, NAV_BOTH = 3 };
-enum { NAV_STAND = 1, NAV_CROUCH = 2, NAV_PRONE = 4, NAV_ANY = 7 };
+enum { NAV_ALLY = 1, NAV_AXIS = 2, NAV_BOTH = 3, NAV_NEUTRAL = 4 };
+enum { NAV_STAND = 1, NAV_CROUCH = 2, NAV_PRONE = 4, NAV_ANY = 7, NAV_AIR = 8, NAV_CLIMB = 16,
+       NAV_HOP_STEPS = 20, NAV_CLIMB_STEPS = 36 };
 typedef struct {
     SpId id, owner;
     float pos[3];
@@ -15,6 +16,7 @@ typedef struct {
     unsigned to;
     float cost;
     int blocked, collision;
+    int wallHop, clearance, stances, ladder; /* authored traversal and derived hull tests */
 } NavLink;
 typedef struct {
     char name[64];
@@ -30,6 +32,7 @@ typedef struct {
 typedef int (*NavTrace)(void *, const float *, const float *, int stance);
 typedef struct {
     SpWorld *world;
+    int groundMarks; /* Scripted combatants stand below elevated path markers. */
     NavTrace trace; /* stance zero is a point sight test */
     void *context;
     int (*changed)(void *);
@@ -56,11 +59,16 @@ int NavArc(Nav *, const char *, const float *, float, float, int, unsigned, cons
 int NavForget(Nav *, const char *);
 int NavNearest(const Nav *, const float *, NavAgent);
 int NavNext(Nav *, unsigned, unsigned, NavAgent, double *);
+int NavNextWithin(Nav *, unsigned, unsigned, NavAgent, float, double *);
 int NavAllowed(const Nav *, unsigned, NavAgent);
 int NavSafeSegment(const Nav *, const float *, const float *, int);
 int NavOpen(const Nav *, unsigned, unsigned, NavAgent);
 float NavDistance2(const float *, const float *);
 int NavStance(int mask);
 int NavCollision(Nav *);
+const NavLink *NavEdge(const Nav *, unsigned, unsigned);
+void NavCheckLink(Nav *, const NavNode *, NavLink *);
+void NavClimbPoint(const float *, const float *, int, float *);
+void NavHopPoint(const float *, const float *, int, int, float *);
 void NavCheckLinks(Nav *);
 #endif

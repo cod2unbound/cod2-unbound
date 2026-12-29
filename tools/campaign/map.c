@@ -5,6 +5,7 @@
 #include "live.h"
 #include "player.h"
 #include "actor_vm.h"
+#include "vehicle.h"
 #include <stdarg.h>
 
 extern void Com_LoadBsp(const char *);
@@ -83,7 +84,14 @@ char *TempMalloc(int size)
     used += size;
     return (char *)scratch + used - size;
 }
-void *Sys_GetValue(int slot) { return slot == 3 ? &traces : NULL; }
+void *Sys_GetValue(int slot)
+{
+    /* The shared mantle checks format diagnostic text even when the
+       probe discards it. One local worker owns the engine's va buffers. */
+    static va_info_t strings;
+    if (slot == 1) return &strings;
+    return slot == 3 ? &traces : NULL;
+}
 
 static trace_t Sweep(const vec3_t from, const vec3_t to)
 {
@@ -220,6 +228,8 @@ static int RunMap(char **argv)
     traces.checkcount.edges = CM_Hunk_Alloc(cm.edgeCount * sizeof(int), "edges", 0);
     traces.checkcount.verts = CM_Hunk_Alloc(cm.vertCount * sizeof(int), "verts", 0);
 
+    SpVehicleGroundProvider(VehicleTerrain);
+    if (!strncmp(argv[6],"drive:maps/",11)) return SpVehicleDriveProbe(argv[6]+6);
     if (!strcmp(argv[6], "nav:checkpoint")) return SpCheckpointWorker(map, length);
     if (!strncmp(argv[6],"script:maps/",12)) {
         if (!SpCampaignActors(map, length, NavCollision)) return 2;

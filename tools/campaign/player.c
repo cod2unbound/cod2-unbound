@@ -3,6 +3,7 @@
 #include "player.h"
 #include "collision.h"
 extern void Pmove(pmove_t *);
+extern int PM_GetEffectiveStance(playerState_t *);
 extern pmoveHandler_t pmoveHandlers[2];
 extern int CM_PointContents(const float *, clipHandle_t);
 extern void AddLeanToPosition(float *, float, float, float, float);
@@ -103,7 +104,7 @@ int SpPlayerStep(SpPlayer *p)
     pm.cmd.rightmove = seat ? 0 : p->input.right;
     pm.cmd.weapon = p->input.weapon;
     pm.cmd.offHandIndex = p->input.offhand;
-    pm.cmd.buttons = seat ? 0 : p->input.buttons;
+    pm.cmd.buttons = seat ? 0 : p->input.buttons & ~p->scene->blockedButtons;
     pm.cmd.angles[0] = (int)(p->input.pitch * (65536.f / 360)) & 65535;
     pm.cmd.angles[1] = (int)(fmodf(p->input.yaw, 360) * (65536.f / 360)) & 65535;
     memcpy(pm.mins, ps->mins, sizeof(pm.mins));
@@ -136,6 +137,7 @@ int SpPlayerStep(SpPlayer *p)
     memcpy(pose->origin, ps->origin, sizeof(pose->origin));
     memcpy(pose->angles, ps->viewangles, sizeof(pose->angles));
     h->state.player.yaw = ps->viewangles[1] * (float)(M_PI / 180);
+    p->scene->playerStance = PM_GetEffectiveStance(ps);
     SpPlayerEye(p, h->state.eye);
     memcpy(h->state.viewAngles, ps->viewangles, sizeof(h->state.viewAngles));
     memcpy(h->state.velocity, ps->velocity, sizeof(h->state.velocity));

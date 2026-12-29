@@ -29,6 +29,13 @@ int main(void)
     NavAgent b = {SpSpawn(&h)->pose.id, NAV_AXIS, NAV_ANY, -1};
     double cost;
     assert(NavNext(&g, 0, 3, a, &cost) == 1 && cost == 4);
+    links[2].blocked = links[3].blocked = links[4].blocked = 1;
+    assert(NavNext(&g, 0, 3, a, NULL) < 0);
+    assert(NavNextWithin(&g, 0, 3, a, 56, NULL) < 0);
+    assert(NavNextWithin(&g, 0, 3, a, 57, &cost) == 1 && cost == 2);
+    links[2].blocked = 0;
+    assert(NavNextWithin(&g, 0, 3, a, 57, &cost) == 3 && cost == 8);
+    links[3].blocked = links[4].blocked = 0;
     assert(NavNext(&g, 3, 0, a, NULL) < 0 && NavNext(&g, 4, 3, a, NULL) < 0);
     assert(NavNext(&g, 2, 2, a, &cost) == 2 && cost == 0);
     assert(NavClaim(&g, 1, a) && !NavClaim(&g, 1, b) && !NavClaim(&g, 2, a));
@@ -45,7 +52,13 @@ int main(void)
     closed = 0;
     NavCheckLinks(&g);
     assert(NavNext(&g, 0, 3, a, NULL) == 1);
+    NavAgent neutral = a;
+    neutral.team = NAV_NEUTRAL;
+    assert(NavNext(&g, 0, 3, neutral, NULL) == 1);
+    nodes[1].teams = NAV_ALLY;
+    assert(NavNext(&g, 0, 3, neutral, NULL) == 3);
     nodes[1].teams = NAV_AXIS;
+    assert(NavNext(&g, 0, 3, neutral, NULL) == 3);
     assert(NavNext(&g, 0, 3, a, NULL) == 3);
     nodes[1].teams = NAV_BOTH;
     nodes[1].stance = NAV_PRONE;

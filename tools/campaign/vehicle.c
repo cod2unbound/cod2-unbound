@@ -1,0 +1,244 @@
+/* Map-owned routes. Speeds are in mph, positions in world inches. */
+#include "vehicle_internal.h"
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+
+const SpField vehicleFields[] = {
+    SP_FIELD(Vehicle,id,"slot+generation"), SP_FIELD(Vehicle,node,"slot+generation"),
+    SP_FIELD(Vehicle,waitNode,"slot+generation"), SP_FIELD(Vehicle,junction,"slot+generation"),
+    SP_FIELD(Vehicle,detour,"slot+generation"), SP_FIELD(Vehicle,speed,"f32"),
+    SP_FIELD(Vehicle,cruise,"f32"), SP_FIELD(Vehicle,override,"f32"),
+    SP_FIELD(Vehicle,rate,"f32"), SP_FIELD(Vehicle,waitSpeed,"f32"),
+    SP_FIELD(Vehicle,look,"f32"), SP_FIELD(Vehicle,distance,"f32"),
+    SP_FIELD(Vehicle,hull,"u32"), SP_FIELD(Vehicle,wheels,"u32"), SP_FIELD(Vehicle,tracked,"bool"),
+    SP_FIELD(Vehicle,wreck,"bool"), SP_FIELD(Vehicle,burning,"bool"),
+    SP_FIELD(Vehicle,burnTick,"u32"), SP_FIELD(Vehicle,fullHealth,"i32"),
+    SP_FIELD(Vehicle,owner,"slot+generation"), SP_FIELD(Vehicle,label,"string160"),
+    SP_FIELD(Vehicle,running,"bool"), SP_FIELD(Vehicle,blocked,"bool"),
+    SP_FIELD(Vehicle,grounded,"bool"), SP_FIELD(Vehicle,compass,"bool"),
+    SP_FIELD(Vehicle,silent,"bool"), SP_FIELD(Vehicle,joltTick,"u32"),
+    SP_FIELD(Vehicle,impulse,"vec3"), {0}
+};
+
+static int Parameter(const SpRecord *r, const char *key, float *value)
+{
+    const char *s = SpRead(r,key);
+    if (!s) return 1;
+    char *end;
+    *value = strtof(s,&end);
+    return end != s && !*end && *value >= 0 && *value <= 10000;
+}
+
+Waypoint *FleetPoint(Fleet *f, SpId id)
+{
+    if (!SpResolve(f->world->host,id)) return NULL;
+    Waypoint *p = f->points[id.slot];
+    return p && p->id.generation == id.generation ? p : NULL;
+}
+
+Vehicle *FleetFind(Fleet *f, SpId id)
+{
+    if (!SpResolve(f->world->host,id)) return NULL;
+    Vehicle *v = f->bySlot[id.slot];
+    return v && v->id.generation == id.generation ? v : NULL;
+}
+
+Vehicle *FleetAdd(Fleet *f, SpId id)
+{
+    SpHost *h = f->world->host;
+    if (!SpResolve(h,id)) return NULL;
+    const SpRecord *r = f->world->records+id.slot;
+    const char *type = SpRead(r,"vehicletype"), *cls = SpRead(r,"classname");
+    if (!cls || strcmp(cls,"script_vehicle")) return NULL;
+    Vehicle *v = f->bySlot[id.slot];
+    if (!v) {
+        v = SpAlloc(h,sizeof(*v));
+        if (!v) return NULL;
+        f->bySlot[id.slot] = v;
+        f->slots[f->count++] = id.slot;
+    }
+    if (v->id.generation == id.generation) return v;
+    static const VehicleDef fallback = {.maximum=15, .acceleration=10, .turn=90};
+    const VehicleDef *def = &fallback;
+    for (unsigned j = 0; type && j < f->numDefs; ++j)
+        if (!strcasecmp(type,f->defs[j].name)) def = f->defs+j;
+    *v = (Vehicle){.id=id, .def=def, .cruise=def->maximum, .rate=def->acceleration,
+                   .override=-1, .waitSpeed=-1, .look=1};
+    return Parameter(r,"speed",&v->cruise) && VehicleHealth(f,v) ? v : NULL;
+}
+
+int FleetInit(Fleet *f, SpWorld *w, SpLineTrace line, const VehicleDef *defs, unsigned count)
+{
+    SpHost *h = w->host;
+    *f = (Fleet){.world=w, .line=line, .defs=defs, .numDefs=count};
+    f->points = SpAlloc(h,h->capacity*sizeof(*f->points));
+    f->bySlot = SpAlloc(h,h->capacity*sizeof(*f->bySlot));
+    f->slots = SpAlloc(h,h->capacity*sizeof(*f->slots));
+    if (!f->points || !f->bySlot || !f->slots) return 0;
+    for (unsigned i = 1; i < h->count; ++i) {
+        const SpRecord *r = w->records+i;
+        const char *cls = SpRead(r,"classname");
+        if (!cls) continue;
+        SpPose *pose = &h->entities[i].pose;
+        if (!strcmp(cls,"script_vehicle")) {
+            if (!FleetAdd(f,pose->id)) return 0;
+            continue;
+        }
+        int rotate = !strcmp(cls,"info_vehicle_node_rotate");
+        if (!rotate && strcmp(cls,"info_vehicle_node")) continue;
+        const char *origin = SpRead(r,"origin"), *name = SpRead(r,"targetname");
+        float xyz[3];
+        char extra;
+        if (!origin || !name || !*name ||
+            sscanf(origin,"%f %f %f %c",xyz,xyz+1,xyz+2,&extra) != 3) return 0;
+        for (int j = 0; j < 3; ++j)
+            if (!(fabsf(xyz[j]) <= 1e7f && isfinite(pose->angles[j]))) return 0;
+        Waypoint *p = SpAlloc(h,sizeof(*p));
+        if (!p) return 0;
+        *p = (Waypoint){.id=pose->id, .speed=-1, .look=-1, .rotate=rotate};
+        if (!Parameter(r,"speed",&p->speed) || !Parameter(r,"lookahead",&p->look)) return 0;
+        f->points[i] = p;
+        ++f->nodes;
+    }
+    /* The world's name chain also includes actors and script origins.
+       A dangling or non-route destination is an explicit terminal. */
+    for (unsigned i = 1; i < h->count; ++i) {
+        Waypoint *p = f->points[i];
+        if (!p || !SpRead(w->records+i,"target")) continue;
+        for (SpId id = w->bodies[i].target; id.generation; id = w->bodies[id.slot].nextTarget) {
+            if (!FleetPoint(f,id)) continue;
+            if (p->next.generation || id.slot == i) return 0;
+            p->next = id;
+        }
+        if (!p->next.generation) ++f->unresolved;
+    }
+    return 1;
+}
+
+int RouteAttach(Fleet *f, Vehicle *v, SpId id)
+{
+    Waypoint *p = FleetPoint(f,id);
+    if (!v || !p) return 0;
+    v->node = id;
+    v->waitNode = v->junction = v->detour = (SpId){0};
+    v->speed = 0;
+    v->running = v->blocked = 0;
+    if (p->speed >= 0) v->cruise = p->speed;
+    if (p->look >= 0) v->look = p->look;
+    return 1;
+}
+
+float Approach(float value, float goal, float amount)
+{
+    return value < goal ? fminf(value+amount,goal) : fmaxf(value-amount,goal);
+}
+
+float TurnToward(float value, float goal, float amount)
+{
+    return value + Approach(0,remainderf(goal-value,360),amount);
+}
+
+static int Arrive(Fleet *f, Vehicle *v, Waypoint *p)
+{
+    SpHost *h = f->world->host;
+    if (p->speed >= 0) v->cruise = p->speed;
+    if (p->look >= 0) v->look = p->look;
+    if (p->id.generation == v->waitNode.generation) {
+        v->waitNode = (SpId){0};
+        if (!SpEmit(h,v->id,"reached_wait_node")) return 0;
+    }
+    v->node = p->next;
+    if (p->id.generation == v->junction.generation) {
+        v->node = v->detour;
+        v->junction = v->detour = (SpId){0};
+    }
+    if (v->node.generation) return 1;
+    v->speed = 0;
+    v->running = 0;
+    return SpEmit(h,v->id,"reached_end_node");
+}
+
+static int Blocked(Fleet *f, Vehicle *v, const float *from, const float *to)
+{
+    if (!f->line) return 0;
+    float a[3] = {from[0],from[1],from[2]+32}, b[3] = {to[0],to[1],to[2]+32};
+    return f->line(f->world,a,b,v->id).fraction < 1;
+}
+
+int RouteStep(Fleet *f, Vehicle *v)
+{
+    SpHost *h = f->world->host;
+    SpEntity *e = SpResolve(h,v->id);
+    if (!e || !v->running || v->wreck || v->tracked) return 1;
+    float goal = v->override >= 0 ? v->override : v->cruise;
+    if (v->wheels) goal *= .5f;
+    float old = v->speed;
+    v->speed = v->rate ? Approach(old,goal,v->rate*STEP_SECONDS) : goal;
+    float budget = v->speed*STEP_SECONDS*INCHES_PER_MPH;
+    /* Preserve unused distance through short links. A coincident cycle
+       cannot consume an unlimited number of nodes or events in a tick. */
+    for (unsigned k = 0; v->running; ++k) {
+        Waypoint *p = FleetPoint(f,v->node);
+        if (!p || k > f->nodes) {
+            v->running = 0;
+            v->speed = 0;
+            return SpEmit(h,v->id,"path_blocked");
+        }
+        SpPose *dest = &h->entities[p->id.slot].pose;
+        float *o = e->pose.origin, delta[3], to[3];
+        for (int j = 0; j < 3; ++j) delta[j] = dest->origin[j]-o[j];
+        float horizontal = hypotf(delta[0],delta[1]), length = hypotf(horizontal,delta[2]);
+        if (!isfinite(length)) return 0;
+        if (length > 0) {
+            if (budget <= 0) break;
+            float travel = fminf(budget,length);
+            for (int j = 0; j < 3; ++j)
+                to[j] = travel == length ? dest->origin[j] : o[j]+delta[j]*(travel/length);
+            if (Blocked(f,v,o,to)) {
+                v->speed = 0;
+                if (!v->blocked && !SpEmit(h,v->id,"path_blocked")) return 0;
+                v->blocked = 1;
+                break;
+            }
+            v->blocked = 0;
+            float turn = v->def->turn ? v->def->turn : 360;
+            float step = turn*STEP_SECONDS*(travel/(v->speed*STEP_SECONDS*INCHES_PER_MPH));
+            /* Lead into the outgoing bearing over the node's lookahead
+               interval, while still crossing the exact notification point. */
+            float yaw = atan2f(delta[1],delta[0])*(float)(180/M_PI);
+            float lead = v->speed*INCHES_PER_MPH*v->look;
+            SpId outgoing = p->id.generation == v->junction.generation ? v->detour : p->next;
+            if (horizontal > 0 && length < lead && FleetPoint(f,outgoing)) {
+                const float *next = h->entities[outgoing.slot].pose.origin;
+                float dx = next[0]-dest->origin[0], dy = next[1]-dest->origin[1];
+                if (dx || dy) {
+                    float bearing = atan2f(dy,dx)*(float)(180/M_PI);
+                    yaw += remainderf(bearing-yaw,360)*.5f*(1-length/lead);
+                }
+            }
+            float *a = e->pose.angles;
+            if (p->rotate) {
+                for (int j = 0; j < 3; ++j) a[j] = TurnToward(a[j],dest->angles[j],step);
+            } else if (horizontal > 0) {
+                a[1] = TurnToward(a[1],yaw,step);
+            }
+            memcpy(o,to,sizeof(to));
+            v->distance += travel;
+            budget -= travel;
+            if (travel < length) break;
+        }
+        if (!Arrive(f,v,p)) return 0;
+        if (v->cruise == 0 && v->override < 0) {
+            v->speed = 0;
+            break;
+        }
+    }
+    if (v->waitSpeed >= 0 && (old-v->waitSpeed)*(v->speed-v->waitSpeed) <= 0) {
+        v->waitSpeed = -1;
+        if (!SpEmit(h,v->id,"reached_wait_speed")) return 0;
+    }
+    return 1;
+}

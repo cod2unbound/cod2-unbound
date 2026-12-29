@@ -24,6 +24,8 @@ const SpField spMotionFields[] = {
 };
 const SpField spWorldFields[] = {
     SP_FIELD(SpWorld, start, "slot+generation"), SP_FIELD(SpWorld, vehicle, "slot+generation"),
+    SP_FIELD(SpWorld, blockedButtons, "mask"),
+    SP_FIELD(SpWorld, playerStance, "i32"),
     SP_FIELD(SpWorld, using, "bool"), SP_FIELD(SpWorld, records, "string-pairs[]"),
     SP_FIELD(SpWorld, bodies, "body[]"), {0}
 };
@@ -158,9 +160,10 @@ int SpPrepare(SpWorld *w, SpHost *h, SpRecord *records, const char *map)
         b->health = atoi(Value(r, "health"));
         if (b->trigger)
             ++w->triggers;
-        if (model[0] == '*' && (b->trigger || !strcmp(cls, "script_brushmodel"))) {
+        int volume = !strcmp(cls, "info_volume");
+        if (model[0] == '*' && (b->trigger || volume || !strcmp(cls, "script_brushmodel"))) {
             b->brush = (unsigned)strtoul(model + 1, NULL, 10);
-            b->solid = !b->trigger;
+            b->solid = !b->trigger && !volume;
             ++w->brushes;
         }
         e->visible = *model && !b->trigger && !strncmp(cls, "script_", 7);

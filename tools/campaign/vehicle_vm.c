@@ -1,0 +1,396 @@
+#include "probe.h"
+#include "mission.h"
+#include "vehicle.h"
+#include "vehicle_internal.h"
+#include "turret.h"
+#include <strings.h>
+
+extern scr_entref_t Scr_GetEntityRef(unsigned);
+extern unsigned Scr_GetNumParam(void);
+extern float Scr_GetFloat(unsigned);
+extern void Scr_GetVector(unsigned,float *);
+extern int Scr_GetType(unsigned), Scr_GetInt(unsigned);
+extern void Scr_AddInt(int);
+extern const char *Scr_GetString(unsigned), *Scr_GetIString(unsigned);
+extern void Scr_AddEntityNum(int,int);
+
+static Fleet fleet;
+static const char *(*surfaceAt)(SpWorld *,const float *);
+
+void SpVehicleGroundProvider(const char *(*query)(SpWorld *,const float *))
+{
+    surfaceAt = query;
+}
+
+#include "vehicle_save.inc"
+static VehicleDef definitions[128];
+static unsigned definitionCount;
+
+int VehicleDefinition(const char *line)
+{
+    if (TurretDefinition(line)) return 1;
+    if (!strncmp(line,"motor ",6)) {
+        if (!definitionCount) Failure("motor-order",0);
+        VehicleDef *d = definitions+definitionCount-1;
+        char name[64], extra;
+        if (sscanf(line,"motor %63s %f %f %63s %63s %63s %63s %63s %63s %c",
+                   name,&d->scroll,&d->shift,d->sound[0],d->sound[1],d->sound[2],
+                   d->sound[3],d->sound[4],d->sound[5],&extra) != 9 || strcmp(name,d->name) ||
+            !(d->scroll >= 0 && d->scroll <= 10000 && d->shift >= 0 && d->shift <= 10000))
+            Failure("motor-definition",definitionCount);
+        return 1;
+    }
+    if (strncmp(line,"vehicle ",8)) return 0;
+    VehicleDef d = {0};
+    char extra;
+    if (definitionCount == 128 ||
+        sscanf(line,"vehicle %63s %31s %f %f %f %f %f %f %f %f %63s %c",d.name,d.kind,
+               &d.maximum,&d.acceleration,&d.turn,&d.left,&d.right,&d.up,&d.down,&d.traverse,
+               d.weapon,&extra) != 11 ||
+        !(d.left >= 0 && d.left <= 180 && d.right >= 0 && d.right <= 180 &&
+          d.up >= 0 && d.up <= 180 && d.down >= 0 && d.down <= 180 &&
+          d.traverse >= 0 && d.traverse <= 10000) ||
+        !(d.maximum >= 0 && d.maximum <= 10000 && d.acceleration >= 0 &&
+          d.acceleration <= 10000 && d.turn >= 0 && d.turn <= 10000))
+        Failure("vehicle-definition",definitionCount);
+    definitions[definitionCount++] = d;
+    return 1;
+}
+
+void VehicleReady(SpMission *m, SpLineTrace trace, const SpPair *tags,
+                  const float (*poses)[4][3], unsigned count)
+{
+    if (!FleetInit(&fleet,m->world,trace,definitions,definitionCount))
+        Failure("vehicle-map",0);
+    fleet.tags = tags;
+    fleet.poses = poses;
+    fleet.tagCount = count;
+    fleet.mission = m;
+    TurretReady(&fleet);
+    if (!RideInit(&fleet)) Failure("vehicle-seats",0);
+    printf("vehicles %u nodes %u unresolved %u\n",fleet.count,fleet.nodes,fleet.unresolved);
+}
+
+void VehicleSpawn(SpId id)
+{
+    if (!FleetAdd(&fleet,id)) Failure("vehicle-spawn",id.slot);
+}
+
+void VehicleAttach(SpId id, SpId node)
+{
+    if (!RouteAttach(&fleet,FleetAdd(&fleet,id),node))
+        Failure("vehicle-attach",id.slot);
+}
+
+int VehicleSpeed(SpId id, float *speed)
+{
+    Vehicle *v = FleetFind(&fleet,id);
+    if (!v || (!v->running && !v->owner.generation)) return 0;
+    *speed = v->speed*INCHES_PER_MPH;
+    return 1;
+}
+
+int SpVehicleViewFor(SpWorld *w, SpId id, SpVehicleView *view)
+{
+    if (!w || fleet.world != w || !view) return 0;
+    Vehicle *v = FleetFind(&fleet,id);
+    if (!v) return 0;
+    const VehicleDef *d = v->def;
+    *view = (SpVehicleView){.hull=v->hull,.wheels=v->wheels,.wreck=v->wreck,
+                            .burning=v->burning,.compass=v->compass && !v->wreck,.speed=v->speed,.distance=v->distance,
+                            .scroll=d->scroll,.sound=d->sound,.silent=v->silent};
+    VehicleSuspension(&fleet,v,view->suspension);
+    view->parked = !v->wreck && !v->running && !v->grounded && !v->distance &&
+                   !v->owner.generation && !strcmp(d->kind,"tank");
+    float shift = d->maximum*(d->shift > 0 ? d->shift : 1);
+    view->rpm = shift > 0 ? fminf(1,fabsf(v->speed)/shift) : 0;
+    Gun *g = GunFor(&fleet,id);
+    if (g) {
+        const SpPose *pose = &w->host->entities[id.slot].pose;
+        view->turret = remainderf(g->angles[1]-pose->angles[1],360);
+        view->barrel = remainderf(g->angles[0]-pose->angles[0],360);
+    }
+    return 1;
+}
+
+const char *SpGunFlash(SpWorld *w, SpId id)
+{
+    Gun *g = w && fleet.world == w ? GunFor(&fleet,id) : NULL;
+    return g && *g->def.flash && strcmp(g->def.flash,"-") ? g->def.flash : NULL;
+}
+
+const char *SpGunSound(SpWorld *w, SpId id)
+{
+    Gun *g = w && fleet.world == w ? GunFor(&fleet,id) : NULL;
+    return g ? g->def.sound : NULL;
+}
+
+unsigned SpVehicleWheels(SpWorld *w, SpId id, SpWheel out[32])
+{
+    if (!w || fleet.world != w || !FleetFind(&fleet,id)) return 0;
+    const char *model = SpRead(w->records+id.slot,"model");
+    unsigned n = 0;
+    for (unsigned i = 0; model && i < fleet.tagCount && n < 32; ++i) {
+        const SpPair *tag = fleet.tags+i;
+        if (strcasecmp(tag->key,model) || !strstr(tag->value,"wheel")) continue;
+        out[n].name = tag->value;
+        memcpy(out[n++].center,fleet.poses[i][3],sizeof(float)*3);
+    }
+    return n;
+}
+
+/* A setter can run after the VM's notification pass. The host freezes
+   and drains this tick's public queue, so retain these events privately. */
+int DeferVehicleEvents(Fleet *f, unsigned start)
+{
+    SpHost *h = f->world->host;
+    unsigned n = h->pending-start;
+    if (f->pending+n > SP_COMMANDS) return 0;
+    memcpy(f->deferred+f->pending,h->queue+start,n*sizeof(SpCommand));
+    f->pending += n;
+    h->pending = start;
+    return 1;
+}
+
+int VehicleField(SpId id, const char *name, int set)
+{
+    if (!fleet.world || strcmp(name,"health")) return 0;
+    Vehicle *v = FleetFind(&fleet,id);
+    if (!v) return 0;
+    SpBody *b = SpBodyFor(fleet.world,id);
+    if (!set) Scr_AddInt(b->health);
+    else {
+        int value = Scr_GetInt(0);
+        if (value <= 0 && !b->dead) {
+            unsigned first = fleet.world->host->pending;
+            if (!SpHurt(fleet.world,id,b->health) || !DeferVehicleEvents(&fleet,first))
+                Failure("vehicle-health",id.slot);
+        } else if (!b->dead) {
+            b->health = value;
+            if (value > v->fullHealth) v->fullHealth = value;
+        }
+    }
+    return 1;
+}
+
+int VehiclePending(void)
+{
+    if (fleet.pending) return 1;
+    for (unsigned i = 0; i < fleet.count; ++i) {
+        Vehicle *v = fleet.bySlot[fleet.slots[i]];
+        if ((v->running || (v->burning && !v->wreck)) && SpResolve(fleet.world->host,v->id)) return 1;
+    }
+    for (unsigned i = 0; i < fleet.gunCount; ++i) {
+        Gun *g = fleet.guns[fleet.gunSlots[i]];
+        if (g->owner.generation || g->requested ||
+            (g->fireOrder > 0 && (g->aimPoint || SpResolve(fleet.world->host,g->target)))) return 1;
+    }
+    return 0;
+}
+
+void SpVehicleInput(int forward, int right, int attack, int use, float pitch, float yaw)
+{
+    if (fleet.mission && fleet.mission->inventory.frozen) {
+        fleet.input.active = fleet.input.use = 0;
+        fleet.input.previous = use;
+        return;
+    }
+    fleet.input.forward = forward;
+    fleet.input.right = right;
+    fleet.input.attack = attack;
+    fleet.input.use = use && !fleet.input.previous;
+    fleet.input.previous = use;
+    fleet.input.pitch = pitch;
+    fleet.input.yaw = yaw;
+    fleet.input.active = 1;
+}
+
+int VehicleTick(void)
+{
+    if (fleet.input.use && !TryUse(&fleet)) return 0;
+    fleet.input.use = 0;
+    SpHost *h = fleet.world->host;
+    if (h->pending+fleet.pending > SP_COMMANDS) return 0;
+    memmove(h->queue+fleet.pending,h->queue,h->pending*sizeof(SpCommand));
+    memcpy(h->queue,fleet.deferred,fleet.pending*sizeof(SpCommand));
+    h->pending += fleet.pending;
+    fleet.pending = 0;
+    for (unsigned i = 0; i < fleet.count; ++i) {
+        Vehicle *v = fleet.bySlot[fleet.slots[i]];
+        if (!DamageStep(&fleet,v) || !Drive(&fleet,v) || !RouteStep(&fleet,v)) return 0;
+    }
+    RidersStep(&fleet);
+    return GunsStep(&fleet);
+}
+
+static SpId Id(scr_entref_t ref)
+{
+    SpHost *h = fleet.world->host;
+    if (ref.classnum || ref.entnum >= h->count || !h->entities[ref.entnum].pose.id.generation)
+        Failure("vehicle-entity",ref.entnum);
+    return h->entities[ref.entnum].pose.id;
+}
+
+static Vehicle *Car(scr_entref_t ref)
+{
+    Vehicle *v = FleetAdd(&fleet,Id(ref));
+    if (!v) Failure("vehicle-class",ref.entnum);
+    return v;
+}
+
+static void JoltBody(scr_entref_t ref)
+{
+    Vehicle *v = Car(ref);
+    SpHost *h = fleet.world->host;
+    float point[3], strength = Scr_GetFloat(1);
+    Scr_GetVector(0,point);
+    if (!isfinite(strength) || !isfinite(point[0]) || !isfinite(point[1]) || !isfinite(point[2]))
+        Failure("vehicle-jolt",ref.entnum);
+    VehicleJolt(v,&h->entities[v->id.slot].pose,h->state.tick,point,fminf(12,fmaxf(-12,strength)));
+}
+
+static SpId RoutePointArg(unsigned arg)
+{
+    SpId id = Id(Scr_GetEntityRef(arg));
+    if (!FleetPoint(&fleet,id)) Failure("vehicle-node",id.slot);
+    return id;
+}
+
+static void Start(scr_entref_t ref)
+{
+    Vehicle *v = Car(ref);
+    if (!FleetPoint(&fleet,v->node)) Failure("vehicle-path",ref.entnum);
+    v->running = 1;
+}
+
+static float Number(unsigned arg)
+{
+    float value = Scr_GetFloat(arg);
+    if (!(value >= 0 && value <= 10000)) Failure("vehicle-speed",arg);
+    return value;
+}
+
+static void Speed(scr_entref_t ref)
+{
+    Vehicle *v = Car(ref);
+    v->override = Number(0);
+    v->rate = Scr_GetNumParam() > 1 ? Number(1) : v->def->acceleration;
+}
+
+static void Resume(scr_entref_t ref)
+{
+    Vehicle *v = Car(ref);
+    v->override = -1;
+    v->rate = Scr_GetNumParam() ? Number(0) : v->def->acceleration;
+}
+
+static void Switch(scr_entref_t ref)
+{
+    Vehicle *v = Car(ref);
+    v->junction = RoutePointArg(0);
+    v->detour = RoutePointArg(1);
+}
+
+static void WaitNode(scr_entref_t ref) { Car(ref)->waitNode = RoutePointArg(0); }
+static void WaitSpeed(scr_entref_t ref) { Car(ref)->waitSpeed = Number(0); }
+
+void VehicleLink(SpId child, SpId parent, const char *tag)
+{
+    if (FleetFind(&fleet,parent) && !Ride(&fleet,child,parent,tag,0,0))
+        Failure("vehicle-seat",child.slot);
+}
+
+static void PlayerLink(scr_entref_t ref, int absolute)
+{
+    SpId child = Id(ref), parent = Id(Scr_GetEntityRef(0));
+    const char *tag = Scr_GetNumParam() > 1 && Scr_GetType(1) ? Scr_GetString(1) : NULL;
+    if (child.slot || !Ride(&fleet,child,parent,tag,1,absolute))
+        Stop("method playerlink-missing-seat");
+}
+
+static void Delta(scr_entref_t ref) { PlayerLink(ref,0); }
+static void Absolute(scr_entref_t ref) { PlayerLink(ref,1); }
+static void Use(scr_entref_t ref)
+{
+    unsigned first = fleet.world->host->pending;
+    if (!VehicleUse(&fleet,Car(ref),Id(Scr_GetEntityRef(0)),1) || !DeferVehicleEvents(&fleet,first))
+        Stop("method vehicle-seat-unavailable");
+}
+
+static void FreeVehicle(scr_entref_t ref)
+{
+    Vehicle *v = Car(ref);
+    v->speed = 0;
+    v->running = 0;
+    v->node = (SpId){0};
+    if (SpResolve(fleet.world->host,v->owner)) LeaveRide(&fleet,v->owner,0);
+}
+
+static void WheelSurface(scr_entref_t ref)
+{
+    extern void Scr_AddString(const char *);
+    Vehicle *v = Car(ref);
+    const char *side = Scr_GetString(0);
+    if (strcmp(side,"back_left") && strcmp(side,"back_right") &&
+        strcmp(side,"front_left") && strcmp(side,"front_right"))
+        Failure("vehicle-wheel",v->id.slot);
+    char tag[32];
+    snprintf(tag,sizeof(tag),"tag_wheel_%s",side);
+    const float *wheel = VehicleTag(&fleet,v->id,tag);
+    const SpPose *pose = &fleet.world->host->entities[v->id.slot].pose;
+    float at[3];
+    LocalPoint(pose,wheel ? wheel : (float[3]){0},at);
+    Scr_AddString(surfaceAt ? surfaceAt(fleet.world,at) : "default");
+}
+
+static void Owner(scr_entref_t ref)
+{
+    Vehicle *v = Car(ref);
+    SpEntity *e = SpResolve(fleet.world->host,v->owner);
+    if (e && e->parent.generation == v->id.generation) Scr_AddEntityNum(v->owner.slot,0);
+}
+
+static const char *Label(unsigned arg)
+{
+    return Scr_GetType(arg) == 3 ? Scr_GetIString(arg) : Scr_GetString(arg);
+}
+
+static void Unlock(scr_entref_t ref)
+{
+    /* The mission's makevehicleunusable writes this record flag.
+       No flag is the ordinary usable state. */
+    SpRecord *r = fleet.world->records+Car(ref)->id.slot;
+    for (unsigned i = 0; i < r->count; ++i)
+        if (!strcasecmp(r->fields[i].key,"vehicleusable")) {
+            r->fields[i].value = "1";
+            return;
+        }
+}
+
+static void StartMotor(scr_entref_t ref) { Car(ref)->silent = 0; }
+static void StopMotor(scr_entref_t ref) { Car(ref)->silent = 1; }
+static void MarkVehicle(scr_entref_t ref) { Car(ref)->compass = 1; }
+static void UnmarkVehicle(scr_entref_t ref) { Car(ref)->compass = 0; }
+
+static void LookAt(scr_entref_t ref)
+{
+    Vehicle *v = Car(ref);
+    snprintf(v->label,sizeof(v->label),"%s %s",Label(0),Label(1));
+}
+
+BuiltinMethod VehicleMethod(const char *name)
+{
+    static const struct { const char *name; void (*fn)(scr_entref_t); } methods[] = {
+        {"makevehicleusable",Unlock},
+        {"startenginesound",StartMotor}, {"stopenginesound",StopMotor},
+        {"addvehicletocompass",MarkVehicle}, {"removevehiclefromcompass",UnmarkVehicle},
+        {"getwheelsurface",WheelSurface}, {"joltbody",JoltBody},
+        {"freevehicle",FreeVehicle}, {"useby",Use}, {"getvehicleowner",Owner}, {"setvehiclelookattext",LookAt},
+        {"playerlinktodelta",Delta}, {"playerlinktoabsolute",Absolute},
+        {"startpath",Start}, {"setspeed",Speed}, {"resumespeed",Resume},
+        {"setswitchnode",Switch}, {"setwaitnode",WaitNode}, {"setwaitspeed",WaitSpeed}, {0}
+    };
+    for (unsigned i = 0; methods[i].name; ++i)
+        if (!strcmp(name,methods[i].name)) return (BuiltinMethod)methods[i].fn;
+    return TurretMethod(name);
+}

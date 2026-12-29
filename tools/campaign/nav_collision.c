@@ -27,12 +27,39 @@ static int Hit(const trace_t *t)
     return t->startsolid || t->allsolid || t->fraction < 1;
 }
 
-/* Return 1 for the world and 2 for a live solid brush. Positions in the
-   graph are feet, sight positions are already at eye level. */
+/* Keep authored coordinates for script distances and graph costs. Use the
+   same short drop as the character renderer for the physical hull. A mark
+   high above a drop, in solid ground or over a steep slope stays put. */
+static void Feet(const float *mark, float *feet)
+{
+    vec3_t to, mins = {-4,-4,0}, maxs = {4,4,8};
+    memcpy(feet,mark,sizeof(vec3_t));
+    memcpy(to,mark,sizeof(to));
+    to[2] -= 72;
+    trace_t hit;
+    CM_BoxTrace(&hit,mark,to,mins,maxs,0,0x02810011);
+    if (!hit.startsolid && hit.fraction < 1 && hit.normal[2] > .65f)
+        feet[2] -= hit.fraction*72;
+}
+
+/* Return 1 for the world and 2 for a live solid brush. Sight positions
+   are already at eye level. The graph audit tests raw authored links. */
 static int Trace(void *context, const float *from, const float *to, int stance)
 {
     Obstacles *list = context;
-    float width = stance ? 15 : 0;
+    vec3_t start, end;
+    int airborne = stance & NAV_AIR;
+    int climb = stance & NAV_CLIMB;
+    stance &= NAV_ANY;
+    if (stance && !airborne && list->graph->groundMarks) {
+        Feet(from,start);
+        Feet(to,end);
+        from = start;
+        to = end;
+    }
+    /* A climbing actor faces the rungs with hands and feet on the
+       surface. Sweep the torso separately from the walking hull. */
+    float width = climb ? 6 : stance ? 15 : 0;
     float height = stance == NAV_STAND ? 72 : stance == NAV_CROUCH ? 50 : stance ? 30 : 0;
     vec3_t mins = {-width, -width, 0}, maxs = {width, width, height};
     int mask = stance ? 0x02810011 : 0x02802001;
@@ -40,7 +67,7 @@ static int Trace(void *context, const float *from, const float *to, int stance)
     CM_BoxTrace(&hit, from, to, mins, maxs, 0, mask);
     /* Authored feet can sit a few units inside sloping ground. Recheck
        with the ordinary step clearance, keeping the full torso and head. */
-    if (stance && Hit(&hit)) {
+    if (stance && !airborne && Hit(&hit)) {
         mins[2] = 18;
         CM_BoxTrace(&hit, from, to, mins, maxs, 0, mask);
     }
@@ -97,8 +124,9 @@ static void Include(float *lo, float *hi, const Brush *item)
     for (int i = 0; i < 3; ++i) {
         float a = item->origin[i] + (turn ? -r : m->mins[i]);
         float b = item->origin[i] + (turn ? r : m->maxs[i]);
-        lo[i] = fminf(lo[i], a - (i == 2 ? 74 : 17));
-        hi[i] = fmaxf(hi[i], b + 17);
+        lo[i] = fminf(lo[i], a - (i == 2 ? 138 : 17));
+        /* A marker can be up to 72 units above the walking surface. */
+        hi[i] = fmaxf(hi[i], b + (i == 2 ? 74 : 17));
     }
 }
 
@@ -137,7 +165,7 @@ static int Changed(void *context)
             while (k < 3 && fmaxf(from->pos[k],to->pos[k]) >= lo[k] &&
                    fminf(from->pos[k],to->pos[k]) <= hi[k]) ++k;
             if (k == 3)
-                edge->collision = Trace(list,from->pos,to->pos,NavStance(to->stance));
+                NavCheckLink(g,from,edge);
         }
     }
     return 0;

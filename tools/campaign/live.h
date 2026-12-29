@@ -19,9 +19,11 @@ typedef struct {
     SpWorld *world;
     SpContact contact, projectileContact;
     SpProjectile *projectiles;
+    int (*throwTo)(int, const float *, const float *, float);
     const char *(*note)(const char *animation, unsigned index, float *fraction);
     const char *checkpoint;
-    unsigned checkpointTick;
+    unsigned checkpointTick, checkpointId;
+    int deferred; /* 1 captures a candidate, 2 publishes that same candidate. */
     SpCastMember **actors;
     SpInventory inventory;
     SpPresentation display;
@@ -38,6 +40,7 @@ typedef struct {
 } SpRayHit;
 typedef SpRayHit (*SpLineTrace)(SpWorld *,const float *,const float *,SpId);
 SP_API void SpSetLineTrace(SpLineTrace);
+SP_API void SpSetAliasLookup(int (*lookup)(const char *));
 SP_API SpMission *SpMissionStart(const char *script);
 SP_API int SpMissionTick(SpHost *);
 SP_API void SpMissionFinish(void);

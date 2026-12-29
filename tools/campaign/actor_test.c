@@ -56,6 +56,16 @@ static uint64_t Run(FILE *log)
     wall = 2;
     float threat[] = {200,0,60};
     assert(ActorCover(s, a, threat) == 2);
+    nodes[3].cover = 1;
+    player->friendlyChain = nodes[1].id;
+    w.bodies[nodes[1].id.slot].target = nodes[3].id;
+    w.bodies[nodes[3].id.slot].target = nodes[1].id;
+    assert(ActorCover(s, a, NULL) == 3);
+    assert(ActorCover(s, a, threat) == 2);
+    player->friendlyChain.generation++;
+    assert(ActorCover(s, a, NULL) == 2);
+    player->friendlyChain = (SpId){0};
+    nodes[3].cover = 0;
     assert(ActorOrder(s, a, ACT_COVER, 2, NULL, (SpId){0}));
     assert(!ActorOrder(s, b, ACT_COVER, 2, NULL, (SpId){0}));
     assert(ActorDamage(s, a, 15) && ActorTick(s) && pos[0] == 6);
@@ -118,8 +128,150 @@ static uint64_t Run(FILE *log)
     return s->digest;
 }
 
+static int Obstacle(void *context, const float *from, const float *to, int stance)
+{
+    int ceiling = *(int *)context;
+    if (ceiling == 2) return stance == NAV_STAND;
+    if ((stance & NAV_AIR) && ceiling) return 1;
+    return from[0] <= 40 && to[0] >= 30 && (from[2] < 24 || to[2] < 24);
+}
+
+static void CrowdedStart(void)
+{
+    SpHost h = {0};
+    SpRecord records[4] = {0};
+    SpWorld w;
+    assert(SpBegin(&h,4,1));
+    for (int i = 0; i < 4; ++i) assert(SpSpawn(&h));
+    assert(SpPrepare(&w,&h,records,""));
+    NavNode nodes[] = {{.count=1}, {.pos={240,0,0}}};
+    for (int i = 0; i < 2; ++i) {
+        nodes[i].id = h.entities[i+2].pose.id;
+        nodes[i].teams = NAV_BOTH;
+        nodes[i].stance = NAV_ANY;
+    }
+    int wall = 0;
+    NavLink edge = {.to=1,.cost=240};
+    Nav g = {.world=&w,.count=2,.nodes=nodes,.links=&edge,.trace=Trace,.context=&wall};
+    SpSquad squad;
+    assert(ActorInit(&squad,&g,2,1,NULL));
+    squad.scripted = 1;
+    SpSoldier *a = ActorAdd(&squad,h.entities[1].pose.id,NAV_ALLY,0);
+    assert(a && ActorAdd(&squad,h.entities[0].pose.id,NAV_ALLY,1));
+    h.entities[1].pose.origin[0] = 30;
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    assert(ActorTick(&squad) && a->next == 1 && h.entities[1].pose.origin[0] == 36);
+    SpEnd(&h);
+}
+
+static void CrowdedCorner(void)
+{
+    SpHost h = {0};
+    SpRecord records[7] = {0};
+    SpWorld w;
+    assert(SpBegin(&h,7,1));
+    for (int i = 0; i < 7; ++i) assert(SpSpawn(&h));
+    assert(SpPrepare(&w,&h,records,""));
+    NavNode nodes[] = {{.count=2}, {.pos={120,48,0},.first=2,.count=1},
+                       {.pos={120,-48,0},.first=3,.count=1}, {.pos={240,0,0}}};
+    NavLink links[] = {{1,130},{2,130},{3,130},{3,130}};
+    for (int i = 0; i < 4; ++i) {
+        nodes[i].id = h.entities[i+3].pose.id;
+        nodes[i].teams = NAV_BOTH;
+        nodes[i].stance = NAV_ANY;
+    }
+    int wall = 3;
+    Nav g = {.world=&w,.count=4,.nodes=nodes,.links=links,.trace=Trace,.context=&wall};
+    SpSquad squad;
+    assert(ActorInit(&squad,&g,3,1,NULL));
+    squad.scripted = 1;
+    SpSoldier *a = ActorAdd(&squad,h.entities[0].pose.id,NAV_ALLY,0);
+    for (int i = 1; i <= 2; ++i) {
+        memcpy(h.entities[i].pose.origin,nodes[i].pos,sizeof(nodes[i].pos));
+        assert(ActorAdd(&squad,h.entities[i].pose.id,NAV_ALLY,1));
+    }
+    assert(a && ActorOrder(&squad,a,ACT_NODE,3,NULL,(SpId){0}));
+    assert(ActorTick(&squad) && ActorTick(&squad) && h.entities[0].pose.origin[0] == 0);
+    wall = 0;
+    assert(ActorTick(&squad) && a->next == 3 && h.entities[0].pose.origin[0] == 6);
+    SpEnd(&h);
+}
+
+static void Traversal(void)
+{
+    SpHost h = {0};
+    SpRecord records[4] = {0};
+    SpWorld w;
+    assert(SpBegin(&h,4,1));
+    for (int i = 0; i < 4; ++i) assert(SpSpawn(&h));
+    assert(SpPrepare(&w,&h,records,""));
+    NavNode nodes[] = {{.count=1}, {.pos={70,0,0}}};
+    for (int i = 0; i < 2; ++i) {
+        nodes[i].id = h.entities[i+2].pose.id;
+        nodes[i].teams = NAV_BOTH;
+        nodes[i].stance = NAV_ANY;
+    }
+    int ceiling = 0;
+    NavLink edge = {.to=1,.cost=70};
+    Nav g = {.world=&w,.groundMarks=1,.count=2,.nodes=nodes,.links=&edge,
+             .trace=Obstacle,.context=&ceiling};
+    SpSquad squad;
+    assert(ActorInit(&squad,&g,1,1,NULL));
+    squad.scripted = 1;
+    SpSoldier *a = ActorAdd(&squad,h.entities[1].pose.id,NAV_ALLY,0);
+    assert(a);
+    NavCheckLinks(&g);
+    assert(edge.collision && !edge.clearance);
+    edge.wallHop = 1;
+    ceiling = 1;
+    NavCheckLinks(&g);
+    assert(edge.collision && !NavOpen(&g,0,1,a->agent));
+    ceiling = 0;
+    NavCheckLinks(&g);
+    assert(!edge.collision && edge.clearance >= 24);
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    for (int i = 1; i <= NAV_HOP_STEPS; ++i) {
+        assert(ActorTick(&squad));
+        if (i == NAV_HOP_STEPS/2) assert(h.entities[1].pose.origin[2] >= 24);
+    }
+    assert(!a->hopStep && NavDistance2(h.entities[1].pose.origin,nodes[1].pos) < .01f);
+    assert(ActorTick(&squad) && a->arrived);
+    w.bodies[nodes[1].id.slot].radius = 45;
+    a->radius = 45;
+    h.entities[1].pose.origin[0] = 30;
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    assert(ActorTick(&squad) && a->arrived && h.entities[1].pose.origin[0] == 30);
+    ceiling = 2;
+    edge.wallHop = 0;
+    NavCheckLinks(&g);
+    assert(!edge.collision && edge.stances == NAV_CROUCH);
+    a->agent.stances = NAV_STAND;
+    assert(!NavOpen(&g,0,1,a->agent));
+    edge.ladder = 1;
+    nodes[1].pos[2] = 144;
+    ceiling = 1;
+    NavCheckLinks(&g);
+    assert(edge.collision && !NavOpen(&g,0,1,a->agent));
+    ceiling = 0;
+    NavCheckLinks(&g);
+    assert(!edge.collision && NavOpen(&g,0,1,a->agent));
+    h.entities[1].pose.origin[0] = 6;
+    a->anchor = a->next = -1;
+    a->radius = 1;
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    for (int i = 0; i < NAV_CLIMB_STEPS+2; ++i) {
+        assert(ActorTick(&squad));
+        if (i == 14) assert(h.entities[1].pose.origin[0] == 0 && h.entities[1].pose.origin[2] == 72);
+    }
+    assert(a->arrived && !a->hopStep);
+    SpEnd(&h);
+}
+
 int main(void)
 {
+    CrowdedStart();
+    CrowdedCorner();
+    Traversal();
     FILE *one = tmpfile(), *two = tmpfile();
     assert(one && two);
     uint64_t digest = Run(one);

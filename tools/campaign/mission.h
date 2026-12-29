@@ -13,10 +13,12 @@ const SpClip *MissionNode(unsigned arg);
 const SpClip *MissionClip(unsigned arg);
 void MissionLoadRoles(void);
 int MissionAnimating(SpId);
+int MissionInVolume(SpId, const float *);
 void MissionDressSpawn(unsigned, SpId, const char *);
 void MissionRange(const char *,float,float);
 void MissionShotAlias(const char *,const char *);
 void MissionSound(scr_entref_t,const char *,const char *);
+void MissionProjectile(const char *, const char *);
 void MissionGun(const char *, const char *);
 #include "live.h"
 void MissionPresentation(SpPresentation *, SpHost *);

@@ -9,6 +9,7 @@ import struct
 import subprocess
 import sys
 import zipfile
+import vehicle_data
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -31,7 +32,7 @@ def catalogue(archives):
         with zipfile.ZipFile(path) as archive:
             for info in archive.infolist():
                 key = info.filename.lower().replace('\\', '/')
-                if MAP.fullmatch(key) or SCRIPT.fullmatch(key) or key == 'radiant/keys.txt' or key.startswith(('xmodel/', 'xmodelparts/', 'weapons/sp/', 'xanim/')):
+                if MAP.fullmatch(key) or SCRIPT.fullmatch(key) or vehicle_data.VEHICLE.fullmatch(key) or key == 'radiant/keys.txt' or key.startswith(('xmodel/', 'xmodelparts/', 'weapons/sp/', 'xanim/')):
                     members[key] = path, info
     return members
 
@@ -131,8 +132,12 @@ def model_tags(members):
                         continue
                     names = buf[6 + 19*children:].split(b'\0', children + roots)
                     if len(names) == children + roots + 1:
-                        parts[name[12:].encode()] = [tag.lower() + b' ' + bind_pose(buf, roots, i)
-                                                      for i, tag in enumerate(names[:-1]) if re.fullmatch(rb'tag_[a-zA-Z0-9_]+', tag)]
+                        # Script attachments also name animated bones such as
+                        # hatches and ramps. The VM accepts one token per name.
+                        parts[name[12:].encode()] = [
+                            tag.lower() + b' ' + bind_pose(buf, roots, i)
+                            for i, tag in enumerate(names[:-1]) if re.fullmatch(rb'[a-zA-Z0-9_.-]{1,127}', tag)
+                        ]
     return b''.join(clips) + b''.join(b'tag ' + name.encode() + b' ' + tag + b'\n'
                     for name, lod in models.items() for tag in parts.get(lod, []))
 
@@ -157,6 +162,9 @@ def weapon_input(members):
         model = fields.get(b'worldModel', b'')
         if re.fullmatch(rb'xmodel/[a-zA-Z0-9_-]{1,96}', model):
             rows.append(b'gun ' + name.encode() + b' ' + model + b'\n')
+        projectile = fields.get(b'projectileModel', b'')
+        if re.fullmatch(rb'xmodel/[a-zA-Z0-9_-]{1,96}', projectile):
+            rows.append(b'projectile ' + name.encode() + b' ' + projectile + b'\n')
         sound = fields.get(b'fireSound', b'')
         if re.fullmatch(rb'[a-zA-Z0-9_-]{1,63}', sound):
             rows.append(b'shot ' + name.encode() + b' ' + sound + b'\n')
@@ -183,7 +191,7 @@ def load_scripts(members):
         raw = read_member(members['radiant/keys.txt'], MIB)
         for kind, field in re.findall(rb'(?mi)^\s*(string|float|int|vector)\s+(\w+)', NONCODE.sub(b' ', raw)):
             fields.append(b'field ' + kind.lower() + b' ' + field.lower() + b'\n')
-    return weapon_input(members) + model_tags(members) + b''.join(fields) + script_input(sources)
+    return vehicle_data.definitions(members) + weapon_input(members) + model_tags(members) + b''.join(fields) + script_input(sources)
 
 
 def entity_text(data):
