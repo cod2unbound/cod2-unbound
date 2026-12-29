@@ -10,8 +10,11 @@
 #include <emscripten.h>
 #include "platform/macos_input_policy.h"
 #endif
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
+#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE || COD2_LINUX_D3D9) && defined(COD2_X64)
+#define NATIVE_SDL_INPUT 1
 #include "imports.h"
+#else
+#define NATIVE_SDL_INPUT 0
 #endif
 
 #include "cod2_feature_config.h"
@@ -87,7 +90,7 @@ extern int Linux_PollInputEvent(LinuxInputEvent *event);
 #define K_KP_STAR    0xc6
 #define K_KP_EQUALS  0xc7
 #define K_MOUSE1     0xc8
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
+#if NATIVE_SDL_INPUT
 #define K_MWHEELDOWN 0xcd
 #define K_MWHEELUP   0xce
 #endif
@@ -97,10 +100,18 @@ extern int Linux_PollInputEvent(LinuxInputEvent *event);
 #include "linux_input/05.inc"
 #endif
 
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
+#if NATIVE_SDL_INPUT
 #include "platform/macos_rawmouse.h"
 #include "platform/macos_input_policy.h"
+#if COD2_LINUX_D3D9
+extern void LinuxRawMouse_Motion(int dx, int dy);
+extern void LinuxInput_ClearQueuedKeys(void);
+extern dvar_t *in_nograb;
+extern SDL_Window *sdl_gl_window;
+static int linuxFocused;
+#else
 #include "platform/macos_text.h"
+#endif
 extern const dvar_t *loc_language;
 #include "platform/macos_display.h"
 extern dvar_t *in_rawmouse;
@@ -130,9 +141,11 @@ static int mouseStatsActive, mouseStatsMode = -1, menuCursorX = -1, menuCursorY 
 
 static int MacInput_RawMode(void)
 {
+#if !COD2_LINUX_D3D9
     /* CoD2x src/mss32/rinput.cpp and window.cpp. Mode 1 reads the mouse on its
        own thread, mode 2 on the main thread; 0 uses the system cursor. */
     static const char *const methods[3] = {"", "dedicated thread method", "main window method"};
+#endif
     if (!m_rinput) {
         m_rinput = Dvar_RegisterInt("m_rinput", 0, 0, 2, 0x1021);
         m_rinput_hz = Dvar_RegisterInt("m_rinput_hz", 0, 0, 0x7fffffff, 0x1040);
@@ -143,8 +156,10 @@ static int MacInput_RawMode(void)
     int mode = m_rinput->latched.integer;
     if (mode != mouseStatsMode) {
         const char *error;
+#if !COD2_LINUX_D3D9
         if (mouseStatsMode > 0)
             Com_Printf("Unregistered raw input device (%s)\n", methods[mouseStatsMode]);
+#endif
         Dvar_SetInt(m_rinput_hz, 0);
         Dvar_SetInt(m_rinput_hz_max, 0);
         error = MacRawMouse_SetMode(mode);
@@ -152,13 +167,20 @@ static int MacInput_RawMode(void)
             MacRawMouse_SetMode(0);
             mouseStatsMode = 0;
             Dvar_SetInt(m_rinput, 0);
+#if COD2_LINUX_D3D9
+            /* An unsupported mode in an imported config must not prevent startup. */
+            Com_Printf("%s\n", error);
+#else
             Com_Error(1, "%s", error);
+#endif
             return 0;
         }
         Dvar_SetInt(m_rinput, mode);
         Cod2x_MouseStatsReset(&mouseStats, MacSystem_Nanoseconds(), MacRawMouse_EventCount());
+#if !COD2_LINUX_D3D9
         if (mode > 0)
             Com_Printf("Registered raw input device (%s)\n", methods[mode]);
+#endif
         mouseStatsMode = mode;
     }
     return mode;
@@ -201,6 +223,79 @@ static void MacInput_MeasureRaw(int registered)
 }
 #endif
 
+#if COD2_LINUX_D3D9
+/* SDL commits UTF-8. Each game language expects its own byte encoding.
+ * Replace one unrepresentable scalar with one question mark, including
+ * four-byte characters, then continue with the rest of the commit. */
+static int LinuxInput_Encode(const char *text, size_t left, char *bytes, size_t room)
+{
+    const char *encoding = "CP1252";
+    switch (loc_language ? loc_language->current.integer : 0) {
+    case 6: encoding = "CP1251"; break;
+    case 7: case 14: encoding = "CP1250"; break;
+    case 8: encoding = "CP949"; break;
+    case 9: encoding = "CP950"; break;
+    case 10: encoding = "CP932"; break;
+    case 11: encoding = "CP936"; break;
+    case 12: encoding = "CP874"; break;
+    }
+    SDL_iconv_t converter = SDL_iconv_open(encoding, "UTF-8");
+    if (converter == (SDL_iconv_t)-1)
+        converter = NULL;
+    char *out = bytes;
+    while (left && room) {
+        if (converter) {
+            size_t result = SDL_iconv(converter, &text, &left, &out, &room);
+            if ((result != SDL_ICONV_EILSEQ && result != SDL_ICONV_EINVAL) || !left || !room)
+                break;
+        }
+        *out++ = (unsigned char)*text < 128 ? *text : '?';
+        --room;
+        do {
+            ++text;
+            --left;
+        } while (left && (*text & 0xc0) == 0x80);
+    }
+    if (converter)
+        SDL_iconv_close(converter);
+    /* Field_CharEvent interprets control bytes as editing commands, including
+     * 0x16 for paste. Never dispatch those from pasted or committed text. */
+    int count = 0;
+    for (const char *p = bytes; p < out; ++p) {
+        unsigned char ch = *p;
+        if (ch >= 0x20 && ch != 0x7f)
+            bytes[count++] = *p;
+    }
+    return count;
+}
+
+static int LinuxInput_Text(const char *text, int eventTime)
+{
+    char bytes[SDL_TEXTINPUTEVENT_TEXT_SIZE * 2];
+    int count = LinuxInput_Encode(text, strlen(text), bytes, sizeof(bytes));
+    for (int i = 0; i < count; ++i)
+        Sys_QueEvent(eventTime, SE_CHAR, (unsigned char)bytes[i], 0, 0, NULL);
+    return count;
+}
+
+char *Sys_GetClipboardData(void)
+{
+    extern void *Z_MallocInternal(int size);
+    char *text = SDL_GetClipboardText();
+    if (!text)
+        return NULL;
+    /* Game fields hold 255 bytes. Let iconv stop at a character boundary. */
+    char bytes[255];
+    int count = LinuxInput_Encode(text, strcspn(text, "\n\r\b"), bytes, sizeof(bytes));
+    SDL_free(text);
+    char *result = Z_MallocInternal(count + 1);
+    if (result) {
+        memcpy(result, bytes, count);
+        result[count] = 0;
+    }
+    return result;
+}
+#else
 char *Sys_GetClipboardData(void)
 {
     extern void *Z_MallocInternal(int size);
@@ -224,6 +319,7 @@ char *Sys_GetClipboardData(void)
     free(bytes);
     return result;
 }
+#endif
 #endif
 
 static int sdl_to_keynum(SDL_Keycode sym)
@@ -292,7 +388,7 @@ static int sdl_to_keynum(SDL_Keycode sym)
 
         if (sym >= 0x20 && sym < 0x7f)
             return (int)sym;
-#if defined(__APPLE__) && defined(COD2_X64)
+#if (defined(__APPLE__) || COD2_LINUX_D3D9) && defined(COD2_X64)
         /* Windows 1.3 MapKey's extended-byte table at 0x5d4684. SDL
          * supplies these Latin-1 key labels as the same Unicode values. */
         {
@@ -312,7 +408,7 @@ static int sdl_to_keynum(SDL_Keycode sym)
 #if defined(COD2_X64)
 static int sdl_event_keynum(const SDL_Keysym *key)
 {
-#if defined(__APPLE__) && defined(COD2_X64)
+#if (defined(__APPLE__) || COD2_LINUX_D3D9) && defined(COD2_X64)
     /* The physical key above Tab is the console key on every layout. */
     if (key->scancode == SDL_SCANCODE_GRAVE) return '~';
 #endif
@@ -346,7 +442,7 @@ int SDL_PumpInputEvents(void)
     int eventCount;
     int inputEventCount = 0;
     static int textInputStarted;
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
+#if NATIVE_SDL_INPUT
     /* SDL timestamps and Sys_Milliseconds have different epochs. Keep one
      * offset so queued edges retain their spacing even across a stalled frame
      * or the 32-bit SDL clock wrapping (Windows uses MSG.time here). */
@@ -359,7 +455,7 @@ int SDL_PumpInputEvents(void)
     }
 #endif
 
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
+#if NATIVE_SDL_INPUT
     if (!SDL_IsTextInputActive()) {
 #else
     if (!textInputStarted && !SDL_IsTextInputActive()) {
@@ -368,8 +464,8 @@ int SDL_PumpInputEvents(void)
         textInputStarted = 1;
     }
 
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
-    /* Com_EventLoop also runs during the frame-cap wait. Pump Cocoa at most
+#if NATIVE_SDL_INPUT
+    /* Com_EventLoop also runs during the frame-cap wait. Pump SDL at most
      * once per millisecond; peeping the queue never enters SDL's wait path. */
     static Uint32 lastPump;
     static int pumped;
@@ -387,7 +483,7 @@ int SDL_PumpInputEvents(void)
 #endif
 #if defined(COD2_X64)
         int eventTime = 0;
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
+#if NATIVE_SDL_INPUT
         eventTime = (int)(ev.common.timestamp + eventTimeOffset);
         /* Zero means "now" to Sys_QueEvent, rather than the clock's origin. */
         if (!eventTime) eventTime = 1;
@@ -396,11 +492,25 @@ int SDL_PumpInputEvents(void)
 #if COD2_HOSTED
         WebInput_TrackChatKey(&ev);
 #endif
+#if COD2_LINUX_D3D9
+        /* Window, keyboard, text and mouse events share the SDL2 windowID
+         * prefix. A recreated window can leave events for its predecessor. */
+        int keyboard = ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP || ev.type == SDL_TEXTINPUT;
+        int mouse = ev.type >= SDL_MOUSEMOTION && ev.type <= SDL_MOUSEWHEEL;
+        if (keyboard || mouse || ev.type == SDL_WINDOWEVENT) {
+            if (!sdl_gl_window || (ev.window.windowID && ev.window.windowID != SDL_GetWindowID(sdl_gl_window)))
+                continue;
+            if ((keyboard || mouse) && !linuxFocused)
+                continue;
+            if (mouse && (!in_mouse || !in_mouse->current.enabled))
+                continue;
+        }
+#endif
         switch (ev.type) {
 #if COD2_HOSTED
 #include "linux_input/07.inc"
 #endif
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
+#if NATIVE_SDL_INPUT
         case SDL_QUIT:
             { extern void Cbuf_AddText(const char *text); Cbuf_AddText("quit\n"); }
             break;
@@ -408,6 +518,15 @@ int SDL_PumpInputEvents(void)
             if (ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
                 extern void Key_ClearStates(void);
                 extern void MacDisplay_FocusChanged(int focused);
+#if COD2_LINUX_D3D9
+                linuxFocused = 0;
+                LinuxInput_ClearQueuedKeys();
+                /* Loss can arrive between two motions in one pump. Release
+                 * immediately even if the previous frame requested capture. */
+                SDL_SetRelativeMouseMode(SDL_FALSE);
+                SDL_ShowCursor(SDL_ENABLE);
+                mac_relative = mac_use_raw = 0;
+#endif
                 Key_ClearStates();
                 mac_wheel_remainder = 0;
                 MacRawMouse_SetActive(0);
@@ -420,6 +539,9 @@ int SDL_PumpInputEvents(void)
 #endif
             } else if (ev.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) {
                 extern void MacDisplay_FocusChanged(int focused);
+#if COD2_LINUX_D3D9
+                linuxFocused = 1;
+#endif
 #if COD2_WINDOWS_NATIVE
                 { extern void Key_ClearStates(void); Key_ClearStates(); }
 #endif
@@ -435,7 +557,7 @@ int SDL_PumpInputEvents(void)
             break;
 #endif
         case SDL_MOUSEMOTION: {
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
+#if NATIVE_SDL_INPUT
 #if COD2_WINDOWS_NATIVE
             if (win_cursor_mode)
                 break;
@@ -445,6 +567,10 @@ int SDL_PumpInputEvents(void)
 #endif
 #endif
             if (mac_relative) {
+#if COD2_LINUX_D3D9
+                if (mac_use_raw)
+                    LinuxRawMouse_Motion(ev.motion.xrel, ev.motion.yrel);
+#endif
                 if (!mac_use_raw)
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
                     MacInput_Move(ev.motion.xrel, ev.motion.yrel, 0);
@@ -541,7 +667,7 @@ int SDL_PumpInputEvents(void)
         case SDL_MOUSEWHEEL: {
 #if COD2_HOSTED
 #include "linux_input/03.inc"
-#elif (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
+#elif NATIVE_SDL_INPUT
             /* Cocoa already applies the user's scrolling direction, as Carbon
              * did. Undoing FLIPPED discards natural scrolling. */
             float motion = ev.wheel.preciseY != 0.0f ? ev.wheel.preciseY : (float)ev.wheel.y;
@@ -578,13 +704,23 @@ int SDL_PumpInputEvents(void)
 
 #if defined(COD2_X64)
             int control = ev.key.keysym.sym == SDLK_BACKSPACE ? 8 : 0;
-#if defined(__APPLE__) && defined(COD2_X64)
+#if (defined(__APPLE__) || COD2_LINUX_D3D9) && defined(COD2_X64)
             if ((ev.key.keysym.mod & KMOD_CTRL) && !(ev.key.keysym.mod & KMOD_ALT) &&
                 ev.key.keysym.sym >= SDLK_a && ev.key.keysym.sym <= SDLK_z)
                 control = ev.key.keysym.sym - SDLK_a + 1;
+#if COD2_LINUX_D3D9
+            /* Keep editing shortcuts on non-Latin layouts, without treating
+             * AltGr composition as Ctrl+letter. */
+            else if ((ev.key.keysym.mod & KMOD_CTRL) && !(ev.key.keysym.mod & KMOD_ALT) &&
+                     ev.key.keysym.sym >= 128 && ev.key.keysym.scancode >= SDL_SCANCODE_A &&
+                     ev.key.keysym.scancode <= SDL_SCANCODE_Z)
+                control = ev.key.keysym.scancode - SDL_SCANCODE_A + 1;
+            if (ev.key.keysym.mod & KMOD_MODE)
+                control = 0;
+#endif
 #endif
             if (control) {
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
+#if NATIVE_SDL_INPUT
                 Sys_QueEvent(eventTime, SE_CHAR, control, 0, 0, NULL);
 #else
                 CCallOfDutyEngine_DoTextInput(get_engine(), 8);
@@ -615,8 +751,9 @@ int SDL_PumpInputEvents(void)
         }
 #endif
         case SDL_TEXTINPUT:
-
-#if defined(__APPLE__) && defined(COD2_X64)
+#if COD2_LINUX_D3D9
+            inputEventCount += LinuxInput_Text(ev.text.text, eventTime);
+#elif defined(__APPLE__) && defined(COD2_X64)
             {
                 char *bytes = MacText_EncodeUTF8(ev.text.text, loc_language ? loc_language->current.integer : 0);
                 if (bytes) {
@@ -708,12 +845,15 @@ void WinInput_SampleMouse(void)
 
 void IN_Frame(void)
 {
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
+#if NATIVE_SDL_INPUT
     extern SDL_Window *sdl_gl_window;
     clientActive_t *client = imp_cl ? *(clientActive_t **)imp_cl : NULL;
     extern int MacDisplay_WindowVisible(void);
     int focused = sdl_gl_window && (SDL_GetWindowFlags(sdl_gl_window) & SDL_WINDOW_INPUT_FOCUS) &&
         MacDisplay_WindowVisible();
+#if COD2_LINUX_D3D9
+    linuxFocused = focused;
+#endif
 #if COD2_WINDOWS_NATIVE
     { extern int Dvar_GetInt(const char *); Win_WindowActivity(focused, sdl_gl_window && Dvar_GetInt("r_autopriority")); }
 #endif
@@ -728,7 +868,11 @@ void IN_Frame(void)
      * CoD2x has its own windowed desktop-pointer policy. */
     int fullscreen = MacDisplay_IsFullscreen();
     int mouseCatchers = client ? client->keyCatchers : 0;
-#if defined(__APPLE__) && COD2_X64
+#if COD2_LINUX_D3D9
+    extern const dvar_t *cl_bypassMouseInput;
+    if (cl_bypassMouseInput && cl_bypassMouseInput->current.enabled)
+        mouseCatchers &= ~8;
+#elif defined(__APPLE__) && COD2_X64
     extern const dvar_t *cl_bypassMouseInput;
     mouseCatchers = MacInput_CatchersForMouse(mouseCatchers,
         cl_bypassMouseInput && cl_bypassMouseInput->current.enabled);
@@ -741,6 +885,11 @@ void IN_Frame(void)
             0
 #endif
         );
+#if COD2_LINUX_CLIENT
+    int noGrab = in_nograb && in_nograb->current.enabled;
+    if (noGrab)
+        wantRelative = 0;
+#endif
 #if COD2_WINDOWS_NATIVE
 #if COD2_CODX
     extern clientConnection_t clientConnections[1];
@@ -758,8 +907,21 @@ void IN_Frame(void)
 #endif
     mac_relative = SDL_GetRelativeMouseMode() == SDL_TRUE;
     if (wantRelative != mac_relative) {
+#if COD2_LINUX_D3D9
+        /* SDL grabs the focused window on successful entry into relative
+         * mode. A compositor may deny the request. Keep absolute input then. */
+        static int reportedFailure;
+        if (SDL_SetRelativeMouseMode(wantRelative ? SDL_TRUE : SDL_FALSE) < 0) {
+            if (!reportedFailure)
+                SDL_LogWarn(SDL_LOG_CATEGORY_INPUT, "Relative mouse mode: %s", SDL_GetError());
+            reportedFailure = 1;
+        } else {
+            reportedFailure = 0;
+        }
+#else
         SDL_SetWindowGrab(sdl_gl_window, wantRelative ? SDL_TRUE : SDL_FALSE);
         SDL_SetRelativeMouseMode(wantRelative ? SDL_TRUE : SDL_FALSE);
+#endif
         mac_relative = SDL_GetRelativeMouseMode() == SDL_TRUE;
     }
 #if COD2_WINDOWS_NATIVE
@@ -768,8 +930,15 @@ void IN_Frame(void)
     {
         /* The game draws its own cursor in menus, so the system pointer stays
          * hidden while the window has focus and returns when it loses focus. */
+#if COD2_LINUX_D3D9
+        int cursorHidden = SDL_ShowCursor(SDL_QUERY) == SDL_DISABLE;
+#else
         static int cursorHidden = -1;
+#endif
         int hideCursor = focused;
+#if COD2_LINUX_CLIENT
+        hideCursor = focused && !noGrab && in_mouse && in_mouse->current.enabled;
+#endif
 #if COD2_WINDOWS_NATIVE
         hideCursor = win_cursor_mode || mac_relative;
 #if COD2_CODX

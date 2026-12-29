@@ -25,7 +25,8 @@ public static partial class ReleaseNotes
     private static readonly string[] ReleaseDates = ["yyyy-MM-dd'T'HH:mm:ss'Z'", "yyyy-MM-dd'T'HH:mm:sszzz"];
     private static readonly string[] Months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 
-    public static async ValueTask<ReleaseFeed> FetchAsync(ReleaseDownload download, TimeZoneInfo timeZone, CancellationToken cancellationToken)
+    public static async ValueTask<ReleaseFeed> FetchAsync(ReleaseDownload download, TimeZoneInfo timeZone,
+        CancellationToken cancellationToken, Func<string, string>? fileName = null)
     {
         if (download.LoopbackOrigin is { } origin)
             return await ReadAsync(new Uri(origin, "releases"), listedByGitHub: false).ConfigureAwait(false);
@@ -42,14 +43,13 @@ public static partial class ReleaseNotes
             var (status, bytes) = await download.ReadFeedAsync(url, FeedLimit, cancellationToken).ConfigureAwait(false);
             if (status != HttpStatusCode.OK)
                 throw ReleaseDownload.Unavailable();
-            return Parse(bytes.AsSpan(), timeZone: timeZone) with { ListedByGitHub = listedByGitHub };
+            return Parse(bytes.AsSpan(), timeZone: timeZone, fileName: fileName) with { ListedByGitHub = listedByGitHub };
         }
     }
 
     /// <summary>
     /// Reads the GitHub Releases format used by both sources. A release without the file <paramref name="fileName"/> gives
-    /// for its version (Setup, unless a test names another) is no update and no news here: it is the browser version's,
-    /// or for the Mac only. <see cref="ReleaseFeed.Details"/> keeps every release's notes.
+    /// for its version (Windows Setup by default) is omitted from news and update checks. <see cref="ReleaseFeed.Details"/> keeps every release's notes.
     /// </summary>
     public static ReleaseFeed Parse(ReadOnlySpan<byte> data, int limit = 3, TimeZoneInfo? timeZone = null,
         Func<string, string>? fileName = null)

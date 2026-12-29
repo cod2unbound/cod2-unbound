@@ -5,7 +5,7 @@
 #endif
 #include "macos_system.h"
 #include <SDL2/SDL.h>
-#if COD2_WINDOWS_NATIVE
+#if COD2_WINDOWS_NATIVE || COD2_LINUX_D3D9
 #include "imports/opengl.h"
 #else
 #include <OpenGL/gl.h>
@@ -60,8 +60,8 @@ typedef struct {
     GLuint msFramebuffer, msColor, msDepth;
     int samples;
 #endif
-#if COD2_MAC_D3D9
-    /* The Direct3D 9 on Metal device draws into this window; there is no OpenGL here. */
+#if COD2_MAC_D3D9 || COD2_LINUX_D3D9
+    /* The device presents to this window without an OpenGL context. */
     int d3d9;
 #endif
 } MacContext;
@@ -107,7 +107,7 @@ static int requestedMonitor;
 static int nativeWidth = 640, nativeHeight = 480;
 #endif
 static int windowMode = MAC_WINDOWED;
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
+#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE || COD2_LINUX_D3D9) && defined(COD2_X64)
 static int exclusiveSuspended;
 static int exclusiveResumeArmed;
 #endif
@@ -118,7 +118,7 @@ extern void MacWindow_WatchDisplayWake(int enabled);
 extern int MacWindow_TakeDisplayWake(SDL_Window *window);
 extern void MacWindow_StepBehind(SDL_Window *window);
 extern void MacWindow_HideSplash(void);
-#elif COD2_WINDOWS_NATIVE
+#elif COD2_WINDOWS_NATIVE || COD2_LINUX_D3D9
 static int MacWindow_IsVisible(SDL_Window *window)
 {
     return !(SDL_GetWindowFlags(window) & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED));
@@ -150,7 +150,7 @@ size_t sDisplayIndex;
 /* Native consumers use SDL modes and GL queries, not i386 CDisplayInfo bytes. */
 void *sDisplayList[3];
 
-#if defined(__APPLE__) && defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+#if (defined(__APPLE__) || COD2_LINUX_D3D9) && defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
 /* CoD2x src/mss32/hwid.cpp: no machine identity, no game. Its two Windows
    message boxes, shown with SDL before the game window exists. */
 int Sys_Cod2xHwidRetry(unsigned int code, const char *error)
@@ -165,8 +165,16 @@ int Sys_Cod2xHwidRetry(unsigned int code, const char *error)
         SDL_MESSAGEBOX_INFORMATION, NULL, "Retry or Exit",
         "Do you want to retry or exit?\n\nIf the problem persists, please restart your computer and try again.",
         2, buttons, NULL};
+#if COD2_LINUX_D3D9
+    (void)error;
+    snprintf(text, sizeof(text), "CoD2x could not read enough hardware information on this computer. "
+             "Try running it on a physical Linux PC. Original 1.3 does not require this information.\n"
+             "Error 0x%08X", code);
+    fprintf(stderr, "%s\n", text);
+#else
     snprintf(text, sizeof(text), "Error while generating HWID.\n\nUnable to load WMI properties.\nError: 0x%08X %s",
              code, error ? error : "");
+#endif
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Fatal Error", text, NULL);
     if (SDL_ShowMessageBox(&question, &choice) != 0 || choice != 1)
         return 0;
@@ -179,6 +187,13 @@ int MacDisplay_Initialize(void)
 {
     if (initialized)
         return 0;
+#if COD2_LINUX_D3D9
+    /* sdl2-compat sets this to 1 during its first subsystem initialization.
+     * Our window is DPI-aware: SDL must expose Wayland points separately
+     * from drawable pixels. The Wayland driver reads this at video init. */
+    if (!SDL_getenv("SDL_VIDEO_WAYLAND_SCALE_TO_DISPLAY"))
+        SDL_SetHintWithPriority("SDL_VIDEO_WAYLAND_SCALE_TO_DISPLAY", "0", SDL_HINT_OVERRIDE);
+#endif
 #if COD2_WINDOWS_NATIVE && COD2_X64
     /* The foreground window owns the display idle request. */
     SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1");
@@ -277,6 +292,20 @@ void MacPlatform_SelectMonitor(int monitor)
         nativeWidth = desktop.w;
         nativeHeight = desktop.h;
     }
+#if COD2_LINUX_D3D9
+    /* On Wayland the desktop mode is logical. SDL lists the output's
+     * unscaled pixel resolution among its fullscreen modes. Keep it
+     * available to r_mode and the monitor-sized window check. */
+    const char *driver = SDL_GetCurrentVideoDriver();
+    if (driver && !strcmp(driver, "wayland")) {
+        for (int i = 0; i < modeCount; ++i) {
+            if (modes[i].width >= nativeWidth && modes[i].height >= nativeHeight) {
+                nativeWidth = modes[i].width;
+                nativeHeight = modes[i].height;
+            }
+        }
+    }
+#endif
 #if defined(__APPLE__) && defined(COD2_X64)
     SDL_Rect bounds;
     CGDirectDisplayID displays[32];
@@ -349,13 +378,36 @@ void MacPlatform_ConfigureWindow(int width, int height, int mode, int refresh)
     sdl_gl_width = width;
     sdl_gl_height = height;
     windowMode = mode;
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
+#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE || COD2_LINUX_D3D9) && defined(COD2_X64)
     exclusiveSuspended = 0;
     exclusiveResumeArmed = 0;
 #endif
     refreshRate = refresh;
     sInWindowMode = mode == MAC_WINDOWED;
 }
+
+#if COD2_LINUX_D3D9
+/* A compositor can finish a mode or scale change after the SDL request.
+ * Report the observed dimensions again when the new surface arrives. */
+static void LinuxWindow_Report(int requested)
+{
+    static int last[5];
+    if (!sdl_gl_window || !Dvar_GetInt("developer"))
+        return;
+    int now[5];
+    SDL_GetWindowSize(sdl_gl_window, &now[0], &now[1]);
+    SDL_GetWindowSizeInPixels(sdl_gl_window, &now[2], &now[3]);
+    now[4] = SDL_GetWindowFlags(sdl_gl_window) & SDL_WINDOW_FULLSCREEN_DESKTOP;
+    if (!requested && !memcmp(now, last, sizeof(now)))
+        return;
+    memcpy(last, now, sizeof(now));
+    const char *mode = now[4] == SDL_WINDOW_FULLSCREEN_DESKTOP ? "borderless" :
+                       now[4] == SDL_WINDOW_FULLSCREEN ? "exclusive" : "windowed";
+    extern void Com_DPrintf(const char *, ...);
+    Com_DPrintf("Linux window: driver=%s mode=%s logical=%dx%d pixels=%dx%d render=%dx%d\n",
+                SDL_GetCurrentVideoDriver(), mode, now[0], now[1], now[2], now[3], sdl_gl_width, sdl_gl_height);
+}
+#endif
 
 static int SetWindowMode(void)
 {
@@ -365,6 +417,8 @@ static int SetWindowMode(void)
     if (windowMode == MAC_FULLSCREEN &&
         SDL_GetHintBoolean(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES, SDL_FALSE))
         windowMode = MAC_BORDERLESS;
+#endif
+#if (defined(__APPLE__) || COD2_LINUX_D3D9) && defined(COD2_X64)
     /* Reset also runs at map load. Toggling out and immediately back into a
      * Cocoa fullscreen Space can cancel its asynchronous transition. */
     /* Minimizing an exclusive fullscreen window leaves the display captured in
@@ -411,7 +465,7 @@ static int SetWindowMode(void)
 #endif
         {
             fprintf(stderr, MAC_DISPLAY_TITLE " exclusive fullscreen unavailable: %s; using desktop fullscreen\n", SDL_GetError());
-#if defined(__APPLE__) && defined(COD2_X64)
+#if (defined(__APPLE__) || COD2_LINUX_D3D9) && defined(COD2_X64)
             windowMode = MAC_BORDERLESS;
             SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, "0");
 #endif
@@ -428,6 +482,13 @@ static int SetWindowMode(void)
         SDL_GetWindowSizeInPixels(sdl_gl_window, &pixelW, &pixelH);
 #else
         SDL_GL_GetDrawableSize(sdl_gl_window, &pixelW, &pixelH);
+#endif
+#if COD2_LINUX_D3D9
+        /* A minimized surface may temporarily have no pixels. */
+        if (pixelW <= 0 || pixelH <= 0) {
+            pixelW = logicalW;
+            pixelH = logicalH;
+        }
 #endif
         double scaleX = logicalW > 0 ? (double)pixelW / logicalW : 1;
         double scaleY = logicalH > 0 ? (double)pixelH / logicalH : 1;
@@ -455,6 +516,8 @@ static int SetWindowMode(void)
 #if defined(__APPLE__) && defined(COD2_X64)
     MacWindow_SetBorderless(windowMode == MAC_BORDERLESS);
     MacWindow_WatchDisplayWake(windowMode == MAC_FULLSCREEN);
+#elif COD2_LINUX_D3D9
+    LinuxWindow_Report(1);
 #endif
     return 0;
 }
@@ -592,7 +655,7 @@ static void ResolveFrameBuffer(MacContext *ctx)
 }
 #endif
 
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
+#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE || COD2_LINUX_D3D9) && defined(COD2_X64)
 /* Called from the event pump. In exclusive fullscreen, losing focus returns the
  * display to its desktop mode so other apps are usable; regaining focus restores
  * the exclusive mode chosen by SetWindowMode. */
@@ -654,6 +717,8 @@ void MacDisplay_PumpVisibility(void)
         }
         return;
     }
+#elif COD2_LINUX_D3D9
+    LinuxWindow_Report(0);
 #endif
 #if !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     /* Mission Control briefly exposes thumbnails while animating. Latch the
@@ -763,6 +828,10 @@ void *MacDisplay_CreateScreenContext(int depth, int stencil, int samples,
 #endif
     if (hasAux)
         *hasAux = 0;
+#if COD2_LINUX_D3D9
+    /* This target presents exclusively through its Vulkan surface. */
+    return NULL;
+#endif
     if (MacDisplay_Initialize() != 0)
         return NULL;
 #if defined(__APPLE__) && defined(COD2_X64)
@@ -864,20 +933,27 @@ void *MacDisplay_CreateScreenContext(int depth, int stencil, int samples,
     return ctx;
 }
 
-#if COD2_MAC_D3D9
-/* The window the Direct3D 9 on Metal device presents to (see mac_d3d9.c): this
- * client's window in the mode MacPlatform_ConfigureWindow was last given, without
- * an OpenGL context. A window that already exists is kept and put into that mode. */
+#if COD2_MAC_D3D9 || COD2_LINUX_D3D9
+/* Keep the same SDL window across device resets. */
+#if COD2_LINUX_D3D9
+SDL_Window *MacDisplay_CreateD3D9Window(void)
+#else
 void *MacDisplay_CreateD3D9Window(void)
+#endif
 {
     if (MacDisplay_Initialize() != 0)
         return NULL;
+#if COD2_MAC_D3D9
+    const Uint32 surface = SDL_WINDOW_METAL;
     MacWindow_HideSplash();
+#else
+    const Uint32 surface = SDL_WINDOW_VULKAN;
+#endif
     if (!sdl_gl_window) {
         /* Always high-DPI: a window is then sized so that its pixels are the game's. */
         sdl_gl_window = SDL_CreateWindow(MAC_WINDOW_TITLE, SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay),
                                          SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay), sdl_gl_width, sdl_gl_height,
-                                         SDL_WINDOW_METAL | SDL_WINDOW_SHOWN | SDL_WINDOW_ALLOW_HIGHDPI);
+                                         surface | SDL_WINDOW_SHOWN | SDL_WINDOW_ALLOW_HIGHDPI);
         if (!sdl_gl_window)
             return NULL;
     }
@@ -910,6 +986,9 @@ static GLenum RenderBuffer(unsigned int buffer)
     return buffer;
 }
 void MacGL_DrawBuffer(unsigned int buffer) {
+#if COD2_LINUX_D3D9
+    return;
+#endif
 #if defined(COD2_X64)
     /* The frame buffer draws multisampled; AUX targets stay single-sample. */
     if (screenContext && screenContext->msFramebuffer)
@@ -919,6 +998,9 @@ void MacGL_DrawBuffer(unsigned int buffer) {
     glDrawBuffer(RenderBuffer(buffer));
 }
 void MacGL_ReadBuffer(unsigned int buffer) {
+#if COD2_LINUX_D3D9
+    return;
+#endif
 #if defined(COD2_X64)
     /* Every frame-buffer read selects BACK first: copy, screenshot, resolve. */
     if (screenContext && RenderBuffer(buffer) == GL_COLOR_ATTACHMENT0_EXT)
@@ -932,6 +1014,9 @@ void MacGL_ReadBuffer(unsigned int buffer) {
  * MacGL_ReadBuffer; resolving here would copy the previous scene needlessly. */
 void MacGL_SelectReadBuffer(unsigned int buffer)
 {
+#if COD2_LINUX_D3D9
+    return;
+#endif
     glReadBuffer(RenderBuffer(buffer));
 }
 #endif
@@ -965,8 +1050,14 @@ void MacPlatform_TransformPoint(int x, int y, int logicalW, int logicalH,
 void MacPlatform_MapWindowPoint(int x, int y, int *rx, int *ry)
 {
     int logicalW, logicalH, pixelW, pixelH;
+#if COD2_LINUX_D3D9
+    if (!sdl_gl_window) {
+        *rx = *ry = 0;
+        return;
+    }
+#endif
     SDL_GetWindowSize(sdl_gl_window, &logicalW, &logicalH);
-#if defined(__APPLE__) && defined(COD2_X64)
+#if (defined(__APPLE__) && defined(COD2_X64)) || COD2_LINUX_D3D9
     MacPlatform_GetDrawableSize(&pixelW, &pixelH);
 #else
     SDL_GL_GetDrawableSize(sdl_gl_window, &pixelW, &pixelH);
@@ -977,6 +1068,9 @@ void MacPlatform_MapWindowPoint(int x, int y, int *rx, int *ry)
 void SDL_GL_SwapWindowDirect(void)
 {
     MacContext *ctx = screenContext;
+#if COD2_LINUX_D3D9
+    return;
+#endif
     if (!ctx)
         return;
 #if defined(COD2_X64)
@@ -1057,7 +1151,7 @@ uint16_t MacDisplay_ReleaseContext(void **reference)
     MacContext *ctx = reference ? *reference : NULL;
     if (!ctx)
         return 0;
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
+#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE || COD2_LINUX_D3D9) && defined(COD2_X64)
     /* Windows 0x10012eb6 retires the window before releasing its device.
      * Use that visible lifetime boundary in place of AGL's odd-count flip:
      * retire our owned drawable before discarding its retained FBO image.
@@ -1068,7 +1162,7 @@ uint16_t MacDisplay_ReleaseContext(void **reference)
         SDL_HideWindow(retiredWindow);
     }
 #endif
-#if defined(__APPLE__) && defined(COD2_X64)
+#if (defined(__APPLE__) || COD2_LINUX_D3D9) && defined(COD2_X64)
     if (sdl_gl_window)
         SDL_SetWindowFullscreen(sdl_gl_window, 0);
 #endif
@@ -1095,7 +1189,7 @@ uint16_t MacDisplay_ReleaseContext(void **reference)
         glDeleteRenderbuffersEXT(1, &ctx->depth);
         SDL_GL_DeleteContext(ctx->context);
     }
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
+#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE || COD2_LINUX_D3D9) && defined(COD2_X64)
     if (retiredWindow) {
         SDL_DestroyWindow(retiredWindow);
         if (sdl_gl_window == retiredWindow)
@@ -1146,7 +1240,13 @@ int MacPlatform_GetRenderSize(int *width, int *height)
 }
 void MacPlatform_GetDrawableSize(int *width, int *height)
 {
-#if COD2_MAC_D3D9
+#if COD2_LINUX_D3D9
+    if (sdl_gl_window)
+        SDL_GetWindowSizeInPixels(sdl_gl_window, width, height);
+    else
+        *width = *height = 0;
+    return;
+#elif COD2_MAC_D3D9
     if (screenContext && screenContext->d3d9) {
         SDL_GetWindowSizeInPixels(sdl_gl_window, width, height);
         return;
@@ -1247,6 +1347,12 @@ uint16_t MacDisplay_SetMode(int w, int h, int d, int r)
         CGLDisable(CGLGetCurrentContext(), kCGLCESurfaceBackingSize);
 #endif
     if (screenContext && (screenContext->width != w || screenContext->height != h)) {
+#if COD2_LINUX_D3D9
+        /* The device owns the back buffer and resizes it at Reset. */
+        screenContext->width = w;
+        screenContext->height = h;
+        return 0;
+#endif
         MacContext replacement = { 0 };
         replacement.width = w;
         replacement.height = h;
@@ -1311,12 +1417,21 @@ void MacDisplay_FadeIn(float duration) { (void)duration; }
 void MacDisplay_FadeOut(float duration) { (void)duration; }
 uint16_t MacDisplay_StopCapture(void) { return 0; }
 const char *MacDisplay_GetGLVendor(void) {
+#if COD2_LINUX_D3D9
+    return NULL;
+#endif
     return (const char *)glGetString(GL_VENDOR);
 }
 const char *MacDisplay_GetGLRenderer(void) {
+#if COD2_LINUX_D3D9
+    return NULL;
+#endif
     return (const char *)glGetString(GL_RENDERER);
 }
 const char *MacDisplay_GetGLExtensions(void) {
+#if COD2_LINUX_D3D9
+    return NULL;
+#endif
     return (const char *)glGetString(GL_EXTENSIONS);
 }
 int MacDisplay_IsGLExtensionSupported(const char *name)
@@ -1341,9 +1456,15 @@ void MacDisplay_GetVideoMemoryInfo(int *video, int *texture)
     *texture = (int)budget;
 }
 int MacDisplay_GetMaxTextureUnits(void) {
+#if COD2_LINUX_D3D9
+    return 0;
+#endif
     GLint n = 0; glGetIntegerv(GL_MAX_TEXTURE_UNITS, &n); return n;
 }
 int MacDisplay_GetMaxTextureImageUnits(void) {
+#if COD2_LINUX_D3D9
+    return 0;
+#endif
     GLint n = 0; glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS, &n);
 #if COD2_WINDOWS_NATIVE
     /* Windows drivers often report more than the sixteen units COpenGL stores. */
@@ -1410,6 +1531,9 @@ void aglDestroyPixelFormat(void *pixelFormat) { free(pixelFormat); }
 void *aglCreateContext(void *pixelFormat, void *share)
 {
     (void)pixelFormat;
+#if COD2_LINUX_D3D9
+    return NULL;
+#endif
     if (share && SDL_GL_MakeCurrent(sdl_gl_window, share) != 0)
         return NULL;
     SDL_GL_SetAttribute(SDL_GL_SHARE_WITH_CURRENT_CONTEXT, share != NULL);
@@ -1419,20 +1543,34 @@ void *aglCreateContext(void *pixelFormat, void *share)
 }
 int aglDestroyContext(void *ctx)
 {
+#if COD2_LINUX_D3D9
+    (void)ctx;
+    return 1;
+#else
     if (ctx) SDL_GL_DeleteContext(ctx); return 1;
+#endif
 }
 int aglSetCurrentContext(void *ctx)
 {
+#if COD2_LINUX_D3D9
+    return 0;
+#endif
     return SDL_GL_MakeCurrent(sdl_gl_window, ctx) == 0;
 }
 int aglSetDrawable(void *ctx, void *drawable)
 {
+#if COD2_LINUX_D3D9
+    return 0;
+#endif
     return SDL_GL_MakeCurrent(drawable ? drawable : sdl_gl_window, ctx) == 0;
 }
 void *aglGetDrawable(void *ctx) { (void)ctx; return sdl_gl_window; }
 int aglUpdateContext(void *ctx) { return aglSetCurrentContext(ctx); }
 void aglSwapBuffers(void *ctx)
 {
+#if COD2_LINUX_D3D9
+    return;
+#endif
     if (screenContext && ctx == screenContext->context) SDL_GL_SwapWindowDirect(); else if (sdl_gl_window) SDL_GL_SwapWindow(sdl_gl_window);
 }
 int aglSetFullScreen(void *ctx, int w, int h, int rate, int device) { (void)ctx; (void)device; MacPlatform_ConfigureWindow(w, h, MAC_FULLSCREEN, rate); return SetWindowMode() == 0; }

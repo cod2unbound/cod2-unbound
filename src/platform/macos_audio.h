@@ -5,7 +5,7 @@
 #include <stdint.h>
 #include "cod2_platform.h"
 
-#if (defined(__APPLE__) && defined(COD2_X64)) || COD2_WINDOWS_NATIVE || COD2_HOSTED
+#if (defined(__APPLE__) && defined(COD2_X64)) || COD2_WINDOWS_NATIVE || COD2_LINUX_CLIENT || COD2_HOSTED
 
 /* Matches the native AILSOUNDINFO fields, without importing reconstructed SDK types. */
 typedef struct {

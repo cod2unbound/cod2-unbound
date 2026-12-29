@@ -26,7 +26,8 @@ public interface IHostingFiles
 }
 
 public sealed class HostingSession(IProcessSupervisor processes, IHostingFiles files, IGameFiles gameFiles,
-    IUdpTransport udp, TimeProvider clock, Func<int, bool> portAvailable, string listenAddress = "0.0.0.0")
+    IUdpTransport udp, TimeProvider clock, Func<int, bool> portAvailable, string listenAddress = "0.0.0.0",
+    Func<GameBinary, string, string, int, bool, string, string?, EngineProcessStart>? dedicatedStart = null)
 {
     private readonly SemaphoreSlim gate = new(1);
     private readonly Dictionary<string, Slot> slots = new(StringComparer.OrdinalIgnoreCase);
@@ -84,15 +85,18 @@ public sealed class HostingSession(IProcessSupervisor processes, IHostingFiles f
                 if (!Free(server.Port))
                     return slot.State = new(HostedPhase.PortBusy, NextPort: HostingConfig.OtherPort(server, Free));
 
-                var plan = WindowsLaunchPlan.Dedicated(binary, home, dataRoot, home,
-                    server.Port, server.Reach == HostedReach.Listed, listenAddress, HostingConfig.ActiveMod(server, content)?.Name);
+                bool listed = server.Reach == HostedReach.Listed;
+                string? mod = HostingConfig.ActiveMod(server, content)?.Name;
+                var plan = dedicatedStart is null
+                    ? WindowsLaunchPlan.Dedicated(binary, home, dataRoot, home, server.Port, listed, listenAddress, mod).Start
+                    : dedicatedStart(binary, home, dataRoot, server.Port, listed, listenAddress, mod);
                 string? template = await files.PrepareAsync(server.Id, home, package, content, cancellationToken).ConfigureAwait(false);
                 string config = HostingConfig.Render(server, template, content: content);
                 // The dedicated CoD2x dvar is normally only sent in system info.
                 // Advertise the actual policy in status so browsers can review public matches.
                 if (server.Engine == GameEdition.Cod2x && server.Rules == HostedRules.Public)
                     config = "sets g_competitive \"0\"\n" + config;
-                var start = plan.Start with
+                var start = plan with
                 {
                     PrivateFiles = [new($"main/{HostingConfig.ConfigName}", [.. Encoding.UTF8.GetBytes(config)])],
                     LogSecrets = [HostingConfig.Password(server.JoinPassword), HostingConfig.Password(server.AdminPassword)]

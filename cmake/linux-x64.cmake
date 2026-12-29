@@ -1,7 +1,7 @@
 # Native Linux x86-64 (LP64) dedicated server. Same engine source graph as
 # cmake/macos-arm64.cmake, with a Linux platform layer and ELF link options. Typed
 # engine data comes from the committed build/lp64_gen snapshot. Linux never shipped
-# a client, so cod2_lnxded is the only target here.
+# a client. The SDL and Vulkan client is a separate, optional target.
 enable_language(CXX)
 find_package(ZLIB REQUIRED)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
@@ -121,3 +121,61 @@ target_link_options(cod2_mapplan PRIVATE -Wl,-z,noexecstack)
 include(${CMAKE_SOURCE_DIR}/cmake/cod2x-layer.cmake)
 cod2x_layer_order(cod2_lnxded)
 # export-end
+
+option(COD2_LINUX_CLIENT "Build the SDL and Vulkan game alongside the dedicated server" OFF)
+if(COD2_LINUX_CLIENT)
+  find_package(SDL2 CONFIG REQUIRED)
+  find_package(OpenGL REQUIRED)
+  find_package(X11 REQUIRED)
+  find_package(CURL REQUIRED)
+  find_library(COD2_DXVK_D3D9 NAMES dxvk_d3d9 REQUIRED)
+  find_path(COD2_DXVK_INCLUDE d3d9.h PATH_SUFFIXES dxvk REQUIRED)
+  find_library(COD2_VKD3D_SHADER NAMES vkd3d-shader REQUIRED)
+  find_path(COD2_VKD3D_INCLUDE vkd3d_shader.h REQUIRED)
+  add_executable(cod2_linux ${LINUX_C} ${LINUX_GEN_C}
+    src/PC/groupvoice/record.c
+    src/unix/linux_input.c src/platform/linux_rawmouse.c
+    src/platform/macos_display.c src/platform/linux_d3d9.c src/platform/linux_gamma.c src/platform/linux_vulkan.c
+    src/platform/d3d9_shader_readback.c src/win32/win_jpeg.c
+    src/platform/macos_audio.c src/platform/macos_voice.c src/platform/macos_record.c)
+  target_include_directories(cod2_linux PRIVATE
+    ${COD2_SRC_DIR}/PC/speex ${COD2_SRC_DIR} ${COD2_SRC_DIR}/headers ${CMAKE_SOURCE_DIR})
+  target_compile_definitions(cod2_linux PRIVATE ${COD2_LINUX_DEFINITIONS}
+    COD2_WIN32_D3D9=1 COD2_LINUX_D3D9=1 COD2_LINUX_CLIENT=1
+    COD2_FEATURE_GAMEPAD=1 COD2_FEATURE_RUMBLE=0)
+  target_compile_features(cod2_linux PRIVATE cxx_std_17)
+  target_compile_options(cod2_linux PRIVATE -g -ffunction-sections -fdata-sections
+    "$<$<COMPILE_LANGUAGE:C>:${COD2_LINUX_C_OPTIONS}>")
+  target_link_libraries(cod2_linux PRIVATE SDL2::SDL2 ${COD2_DXVK_D3D9} ${COD2_VKD3D_SHADER}
+    OpenGL::GL X11::X11 CURL::libcurl ZLIB::ZLIB m dl pthread)
+  target_link_options(cod2_linux PRIVATE -no-pie -Wl,-z,noexecstack -Wl,--gc-sections
+    -Wl,--defsym,__mh_execute_header=0x1000 -Wl,--defsym,r_limits_ptr=vidConfig
+    -Wl,--defsym,g_entities_ptr=g_entities -Wl,--defsym,g_time_ptr=imp_bgs
+    -Wl,--defsym,scr_const_ptr=scr_const -Wl,--defsym,sv_ptr=sv -Wl,--defsym,svs_ptr=svs)
+  foreach(source IN LISTS LINUX_MAC_C)
+    if(source MATCHES "/Mac/DirectX_9/")
+      set_property(SOURCE ${source} APPEND PROPERTY COMPILE_DEFINITIONS GL_GLEXT_PROTOTYPES=1)
+    endif()
+  endforeach()
+  # The renderer shares helpers with its GL implementation. Only DXVK
+  # supplies the public Direct3D entry point in this build.
+  set_property(SOURCE src/Mac/DirectX_9/CDirect3D.c APPEND PROPERTY COMPILE_DEFINITIONS
+    Direct3DCreate9=GL_Direct3DCreate9)
+  set_property(SOURCE src/platform/linux_d3d9.c src/platform/linux_gamma.c APPEND PROPERTY INCLUDE_DIRECTORIES "${COD2_DXVK_INCLUDE}")
+  set_property(SOURCE src/platform/d3d9_shader_readback.c APPEND PROPERTY INCLUDE_DIRECTORIES "${COD2_VKD3D_INCLUDE}")
+  set_property(SOURCE src/platform/macos_threads.c src/Mac/DirectX_9/COpenGLVAO.c
+    APPEND PROPERTY COMPILE_OPTIONS "$<$<STREQUAL:$<TARGET_PROPERTY:NAME>,cod2_linux>:-fexceptions>")
+  foreach(source ${LINUX_GEN_C})
+    if(source MATCHES "/bss_native[.]c$")
+      set_property(SOURCE ${source} APPEND PROPERTY COMPILE_OPTIONS -fno-common)
+    endif()
+  endforeach()
+  # export-begin: codx
+  if(COD2_FEATURE_CFLAGS MATCHES "(^| )-DCOD2_CODX=1( |$)")
+    target_sources(cod2_linux PRIVATE src/platform/cod2x_native_mouse.c src/platform/linux_cod2x.c
+      src/win32/win_film.c)
+    set_property(SOURCE src/win32/win_film.c APPEND PROPERTY INCLUDE_DIRECTORIES "${COD2_DXVK_INCLUDE}")
+  endif()
+  cod2x_layer_order(cod2_linux)
+  # export-end
+endif()

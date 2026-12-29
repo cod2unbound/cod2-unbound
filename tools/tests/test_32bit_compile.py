@@ -30,6 +30,11 @@ class CompileTest(unittest.TestCase):
         self.assertEqual(self.broken('#if defined(COD2_X64)\n' + HEADER + '#endif\n' + TRACE), (both, []))
         self.assertEqual(self.broken('void f(void) { if (COD2_NATIVE_TRACE_ENABLED()) return; }\n'), (both, []))
 
+    def test_target_integer_widths(self):
+        headers = '#include <stdint.h>\n#include <limits.h>\n'
+        widths = 'typedef char word_size[sizeof(uintptr_t) == 4 && UINT_MAX == UINT32_MAX ? 1 : -1];\n'
+        self.assertEqual(self.broken(headers + widths), ([], []))
+
     def test_browser_function(self):
         self.assertEqual(self.broken('void f(void) { Web_KeepGoodbye(); }\n')[0], list(compile32.VERSIONS))
         self.assertEqual(self.broken('void f(void) { SV_Frame(); }\n')[0], [], 'the original calls many so')

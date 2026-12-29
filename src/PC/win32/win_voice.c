@@ -4,7 +4,7 @@
 #include <stdio.h>
 
 /* The shared software mixer can receive speech without an input device. */
-#if (defined(__APPLE__) && defined(COD2_X64)) || COD2_HOSTED
+#if (defined(__APPLE__) && defined(COD2_X64)) || COD2_LINUX_CLIENT || COD2_HOSTED
 #define VOICE_OPTIONAL_CAPTURE 1
 #else
 #define VOICE_OPTIONAL_CAPTURE 0
@@ -76,8 +76,14 @@ const dvar_t *winvoice_mic_mute;
 const dvar_t *winvoice_mic_reclevel;
 const dvar_t *winvoice_save_voice;
 const dvar_t *winvoice_mic_scaler;
+#if COD2_LINUX_CLIENT
+/* The typed BSS already owns these two pointer-width slots on ELF. */
+extern intptr_t mic_old_reclevel;
+extern intptr_t mic_current_reclevel;
+#else
 int mic_old_reclevel;
 int mic_current_reclevel;
+#endif
 char old_rec_source[256];
 float voice_current_voicelevel;
 float voice_current_scaler;

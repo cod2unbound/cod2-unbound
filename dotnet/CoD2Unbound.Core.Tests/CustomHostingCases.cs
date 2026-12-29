@@ -309,6 +309,43 @@ internal static partial class Program
             Equal(false, Directory.EnumerateDirectories(home, ".incoming-*").Any());
         }));
 
+        Check("hosting passes the selected mod and POSIX paths to the platform before adding the private config", () =>
+        {
+            var files = new MemoryPlatform("/games/Call of Duty 2");
+            foreach (string archive in GameArchives.Required)
+                files.PutFile(archive);
+            var store = new TestHostingFiles
+            {
+                Content = new([new(HostedFileKind.Mod, "northwind", ["northwind.iwd"], [], ["northwind.iwd"], 1000, 1000)])
+            };
+            var processes = new TestProcessSupervisor();
+            var server = HostedServer.New("one") with
+            {
+                Mod = "northwind", Port = 28962, Reach = HostedReach.Listed, JoinPassword = "join", AdminPassword = "admin"
+            };
+            var binary = new GameBinary(server.Engine, EngineRole.Dedicated, "/opt/game/server");
+            var hosting = new HostingSession(processes, store, files, new StatusUdp(), TimeProvider.System, _ => true,
+                "127.0.0.1", dedicatedStart: (engine, home, data, port, listed, bind, mod) =>
+                {
+                    Equal(binary, engine);
+                    Equal("/hosting/servers/one", home);
+                    Equal(files.Root, data);
+                    Equal(server.Port, port);
+                    Equal(true, listed);
+                    Equal("127.0.0.1", bind);
+                    Equal(server.Mod, mod);
+                    var plan = GameLaunchPlan.Dedicated(engine.Edition, data, home, port, listed, bind, mod);
+                    return new EngineProcessStart(engine.Path, home, home, plan.Arguments, []);
+                });
+            var started = hosting.StartAsync(server, binary, files.Root, "/hosting/").GetAwaiter().GetResult();
+            Equal(HostedPhase.Starting, started.Phase);
+            var start = processes.Starts.Single();
+            Equal(binary.Path, start.Executable);
+            Equal("main/unbound_server.cfg", start.PrivateFiles.Single().RelativePath);
+            Sequence(new[] { "join", "admin" }, start.LogSecrets);
+            hosting.ShutdownAsync().GetAwaiter().GetResult();
+        });
+
         Check("the hosting start path refuses a missing mod and gives both editions their content at process creation", () =>
         {
             var files = new MemoryPlatform("C:/data");

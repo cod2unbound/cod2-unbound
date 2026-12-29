@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="text/x-cod2-config">
+    <comment>Call of Duty 2 configuration</comment>
+    <sub-class-of type="text/plain"/>
+    <generic-icon name="text-x-generic"/>
+    <!-- Keep dedicated .cfg handlers ahead of this shared extension. -->
+    <glob pattern="*.cfg" weight="40"/>
+  </mime-type>
+  <mime-type type="application/x-cod2-demo">
+    <comment>Call of Duty 2 multiplayer recording</comment>
+    <generic-icon name="video-x-generic"/>
+    <glob pattern="*.dm_1"/>
+  </mime-type>
+</mime-info>

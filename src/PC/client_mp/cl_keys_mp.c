@@ -1319,6 +1319,12 @@ static inline __attribute__((always_inline)) void CL_ExecuteKeyBinding(int key, 
         return;
 
     binding = keys[key].binding;
+#if COD2_LINUX_CLIENT && COD2_FEATURE_GAMEPAD
+    if (!binding && key >= 0xcf && key <= 0xde) {
+        extern const char *CL_Gamepad_DefaultBinding(int key);
+        binding = CL_Gamepad_DefaultBinding(key);
+    }
+#endif
 #if defined(COD2_X64)
     if (!binding) {
 #else

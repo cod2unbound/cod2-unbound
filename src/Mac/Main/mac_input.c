@@ -414,6 +414,9 @@ __attribute__((used)) static unsigned char virtualKeyConvert[320] = {
 };
 
 dvar_t *in_mouse;
+#if COD2_LINUX_CLIENT
+dvar_t *in_nograb;
+#endif
 #if COD2_APPLE_SDK && !defined(DEDICATED)
 #include "platform/macos_rawmouse.h"
 dvar_t *in_rawmouse;
@@ -423,6 +426,9 @@ void IN_Init(void)
 {
     dvar_t *p = Dvar_RegisterBool("in_mouse", 1, 0x1021);
     in_mouse = p;
+#if COD2_LINUX_CLIENT
+    in_nograb = Dvar_RegisterBool("in_nograb", 0, 0x1000);
+#endif
 #if COD2_WINDOWS_NATIVE && COD2_X64 && !defined(DEDICATED)
     Dvar_RegisterBool("r_autopriority", 0, 0x1001);
 #endif

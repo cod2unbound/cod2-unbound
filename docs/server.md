@@ -247,6 +247,28 @@ for a normal exit. SIGTERM and SIGINT request the same shutdown on the engine
 thread. Launch without a display service; the dedicated executable has no GPU
 or sound initialization. Physical display removal has not been tested here.
 
+### Linux x86-64 server check
+
+Use GCC and G++ 14, CMake, Python 3 and the zlib development files.
+From the repository root, set `GAME` to your own 1.3 game folder containing
+`main/`. Choose a new output directory for each run.
+
+```sh
+CC=gcc-14 CXX=g++-14 cmake -S . -B build-linux -DCOD2_X64=ON
+cmake --build build-linux --target cod2_lnxded --parallel 3
+python3 -B tests/linux/server.py build-linux/cod2_lnxded \
+  --data "$GAME" --output output/linux-server-check
+```
+
+For CoD2x, install the libcurl development files, use a separate build
+directory and add `-DCOD2_FEATURE_CFLAGS=-DCOD2_CODX=1` when configuring.
+
+The test starts the server with a private home on 127.0.0.1, port 29707
+by default. It checks the server's reply on Toujane, switches to Carentan
+through the console, checks the reply again and requests a normal shutdown.
+It keeps the console log in the output directory. Missing game data gives
+exit code 77.
+
 ## User launchd service
 
 Keep the checkout/helper at a stable absolute path. Install as the account that

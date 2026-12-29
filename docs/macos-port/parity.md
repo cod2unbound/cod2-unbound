@@ -176,3 +176,46 @@ secret the data job is skipped, even if enabled. Use trusted dispatch refs only
 on that private runner. The smoke is not a parity claim; cross-architecture
 comparison still requires separately recorded reference data. No game-run
 artifacts are uploaded by CI.
+
+## Comparing with the original Linux 1.3 server
+
+The three original programs sometimes give different answers. These are the
+reference observations recorded in [the platform comparison](https://github.com/cod2unbound/cod2-unbound/issues/878).
+The vote rule follows each original host. The other rows describe the proposed reference for comparisons.
+
+| Case | What to compare | Port behavior |
+| --- | --- | --- |
+| Shotgun impact on scenery | The Linux server can emit event 0xb5. Windows and Mac use 0xb6 or 0xb7. The port sends the latter pair and its client accepts all three. | Keep the Windows and Mac choice on every host. Check that the client still shows impacts from either server. |
+| Vote at the deadline | With seven voters, two yes, none against and five abstaining, set `g_voteAbstainWeight` to 0.2. Mac hosts count one against and pass the vote. Windows and Linux count two and fail it. | Use double precision on native Linux and Windows and single precision on Mac. The browser keeps single precision. |
+| Scoreboard ties | Connected players outside the spectator team tie if both score and deaths match. Connected spectators sort by slot. Since 0.6.3 the port uses the original Windows sort for tied players. | Match the Windows order, including tied rows. A host library can place equal players in a different order. |
+| Scoreboard keypad | The Windows Direct3D 9 client also accepts keypad Page Up and Page Down while showing scores. The Windows OpenGL client uses the Mac rules. No original Linux client exists. | Retain the Windows behavior there. Use the Mac wheel and Page Up/Down behavior as the Linux reference. Test this on the client, outside server comparisons. |
+
+For a shotgun test, compare the same shot against the same surface.
+`G_TempEntity` adds 10 to the event number, so `wire.py compare` points out
+a possible Linux impact when only the corresponding `eType` fields change
+from 191 to 192 or 193. It still returns a finding. The comparison keeps
+fractional values as printed. It discounts a change to the spawn coordinates
+in `pos.trBase` only for a delta that identifies a player (`eType:1`).
+Impact coordinates in the same snapshot still count. Check the weapon and
+surface in the recording before assigning a cause. The default rifle spawn
+does not exercise this case.
+
+The stored weight is the nearest single-precision value to 0.2. Multiplying
+by five in double precision gives just over one. A single-precision product
+rounds to one before the ceiling. At the default 0.5 both agree.
+`tests/lp64/game/main_votes.py` exercises the production vote at expiry and
+the rank comparator. Its `rank-sort` case passes the comparator to the
+host's `qsort` and logs the resulting slot order. This comparison permits either order for
+equal players. The separate `tests/lp64/game/tie_order.py` test checks
+the actual game's order against the original Windows sort.
+
+The state hash includes entity type but cannot identify which field changed
+from the checksum alone. It does not record vote messages, scoreboard rows
+or key presses. Compare vote messages and scoreboard commands separately.
+Do not discount a trace mismatch on the strength of this list.
+
+The relevant functions are the impact call to `G_TempEntity` in
+`g_weapon_mp.c`, the event cases in `cg_event_mp.c`, `CheckVote`,
+`CalculateRanks` and `SortRanks` in `g_main_mp.c`,
+`DeathmatchScoreboardMessage` in `g_cmds_mp.c` and `CG_KeyInterceptEvent`
+in `cg_newDraw_mp.c`.

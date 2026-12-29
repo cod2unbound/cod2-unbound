@@ -18,7 +18,7 @@ public sealed record WindowsLaunchPlan(EngineProcessStart Start, bool PlaysIntro
     private const string ConfigureKeepVariable = "COD2_UNBOUND_CONFIGURE_KEEP";
 
     // Graphics entries in the stock configure_mp.cfg and the CPU/GPU columns of configure_mp.csv.
-    internal static readonly ImmutableArray<string> ConfigureGraphicsDvars =
+    public static ImmutableArray<string> ConfigureGraphicsDvars { get; } =
     [
         "fx_sort",
         "r_rendererPreference", "r_mode", "sc_enable", "r_zfeather", "r_glow", "r_distortion", "r_lodscale",
