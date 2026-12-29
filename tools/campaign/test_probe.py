@@ -216,6 +216,21 @@ class ScriptTests(unittest.TestCase):
         row = sweep.run_script(BUILD/'campaign_script', 'demo', b'tag xmodel/test tag_demo\n' + payload)
         self.assertEqual(row['result'], 'returned')
 
+    def test_mounted_weapon_stays_with_its_parent(self):
+        row = self.probe(b"""
+            main() {
+                base = spawn("script_model", (0,0,0));
+                gun = spawnturret("misc_turret", (0,0,8), "demo_weapon");
+                gun maketurretunusable();
+                gun setmodel("xmodel/test");
+                gun linkto(base);
+                base moveto((40,10,20), .2);
+                base waittill("movedone");
+                wait .05;
+                if (gun.weapon != "demo_weapon" || gun.origin != (40,10,28)) bad_mount();
+            }""")
+        self.assertEqual(row['result'], 'returned')
+
     def test_mover_completion_reaches_waiter(self):
         row = self.probe(b"""
             main() {

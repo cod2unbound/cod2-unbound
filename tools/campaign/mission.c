@@ -510,14 +510,17 @@ static void RandomInt(void)
 static void RandomFloat(void) { Scr_AddFloat((RandomBits() >> 8) * (1.f / 16777216) * Scr_GetFloat(0)); }
 static const char *gunModels[SP_WEAPONS];
 
-static void Spawn(void)
+static void SpawnEntity(int turret)
 {
     const char *cls = Scr_GetString(0);
     SpEntity *e = Create();
     unsigned slot = e->pose.id.slot;
     records[slot] = (Record){0};
     Write(slot, "classname", Copy(cls));
-    if (!strncasecmp(cls,"weapon_",7)) {
+    if (turret) {
+        Write(slot,"weapon",Copy(Scr_GetString(2)));
+        SpBodyFor(&levelWorld,e->pose.id);
+    } else if (!strncasecmp(cls,"weapon_",7)) {
         const char *model = gunModels[SpWeaponIndex(&mission.live.inventory,cls+7)];
         if (model) {
             Write(slot,"model",model);
@@ -526,10 +529,12 @@ static void Spawn(void)
         }
     }
     Scr_GetVector(1, e->pose.origin);
-    if (Scr_GetNumParam() > 2)
+    if (!turret && Scr_GetNumParam() > 2)
         Write(slot, "spawnflags", Copy(Scr_GetString(2)));
     Scr_AddEntityNum(slot, 0);
 }
+static void Spawn(void) { SpawnEntity(0); }
+static void SpawnTurret(void) { SpawnEntity(1); }
 static void Delete(scr_entref_t ref)
 {
     SpEntity *e = Entity(ref.classnum, ref.entnum);
@@ -648,6 +653,7 @@ static void NormalHealth(scr_entref_t ref)
     Write(ref.entnum, "health", Copy(value));
 }
 
+static void TurretLock(scr_entref_t ref) { Flag(ref,"turretusable","0"); }
 static void TurretMode(scr_entref_t ref) { Flag(ref, "mode", Copy(Scr_GetString(0))); }
 static void TurretOwner(scr_entref_t ref)
 {
@@ -1458,6 +1464,7 @@ BuiltinFunction MissionFunction(const char *name)
         {"getweaponmodel", WeaponModel},
         {"getanimlength", Duration},
         {"spawnvehicle", SpawnVehicle},
+        {"spawnturret", SpawnTurret},
         {"playloopedfx", LoopEffect},
         {"weaponfightdist", WeaponFight},
         {"weaponmaxdist", WeaponMax},
@@ -1515,6 +1522,7 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "setplayerangles")) return (BuiltinMethod)SetAngles;
     if (!strcmp(name, "getentnum")) return (BuiltinMethod)EntNumber;
     if (!strcmp(name, "getvelocity")) return (BuiltinMethod)Velocity;
+    if (!strcmp(name, "maketurretunusable")) return (BuiltinMethod)TurretLock;
     if (!strcmp(name, "setturretteam")) return (BuiltinMethod)SetTeam;
     if (!strcmp(name, "setvehicleteam")) return (BuiltinMethod)SetTeam;
     if (!strcmp(name, "orientmode")) return (BuiltinMethod)Orient;
