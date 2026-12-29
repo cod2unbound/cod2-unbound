@@ -173,7 +173,7 @@ def weapon_input(members):
     return b''.join(rows)
 
 
-def load_scripts(members):
+def load_scripts(members, combat=False):
     sources = {}
     total = 0
     paths = sorted({path for name, (path, _) in members.items() if SCRIPT.fullmatch(name)})
@@ -186,6 +186,8 @@ def load_scripts(members):
                 if total > 32*MIB or info.file_size > 4*MIB:
                     raise ValueError('script catalogue too large')
                 sources[name] = archive.read(info)
+    if combat:
+        sources["campaign/fight.gsc"] = Path(__file__).with_name("fight.gsc").read_bytes()
     fields = []
     if 'radiant/keys.txt' in members:
         raw = read_member(members['radiant/keys.txt'], MIB)

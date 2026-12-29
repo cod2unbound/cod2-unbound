@@ -533,7 +533,11 @@ static int Think(SpSquad *s, SpSoldier *a)
         Eye(Pos(s, enemy), enemy->stance, target);
         Eye(Pos(s, a), a->stance, eye);
         if (!a->pacifist && tick >= a->fireAt) {
-            if (ActorSafe(s, a, eye, target)) {
+            if (s->engage) {
+                if (ActorSafe(s,a,eye,target)) s->engage(a->agent.who);
+                else Log(s,a,"hold-fire");
+                if (!Alive(s,enemy)) enemy = NULL;
+            } else if (ActorSafe(s, a, eye, target)) {
                 s->seed = s->seed*1664525u+1013904223u;
                 a->fireAt = tick+6+(s->seed >> 30);
                 s->shots++;

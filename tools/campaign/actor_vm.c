@@ -183,21 +183,24 @@ int ActorVMTick(void)
     int stance = vm.graph.world->playerStance;
     if (player) player->stance = stance == 1 ? NAV_PRONE : stance == 2 ? NAV_CROUCH : NAV_STAND;
     if (!vm.scripted) return ActorTick(&vm.squad);
-    /* Only follow script orders during the non-combat opening. Keep
-       original script flags intact across the soldier update. */
+    /* Preserve temporary script restrictions across the decision. Never
+       route a live soldier through the benchmark's fixed-damage shortcut. */
+    vm.squad.engage = MissionEngage;
     int flags[1024][2];
     for (unsigned i = 0; i < vm.squad.count; ++i) {
         SpSoldier *a = vm.squad.soldiers+i;
         SpEntity *e = SpResolve(h,a->agent.who);
         flags[i][0] = a->passive;
         flags[i][1] = a->pacifist;
-        a->pacifist = 1;
+        int armed = e && !a->passive && !a->pacifist && MissionArmed(a->agent.who);
+        const char *hold = e ? SpRead(vm.graph.world->records+a->agent.who.slot,"holdfire") : NULL;
+        a->pacifist = !armed || (hold && atoi(hold));
         if (MissionAnimating(a->agent.who)) {
             a->anchor = a->next = -1;
             a->hopRise = a->hopStep = 0;
             a->passive = 1;
         }
-        if (a->order == ACT_AUTO || (e && e->parent.generation)) a->passive = 1;
+        if ((a->order == ACT_AUTO && !armed) || (e && e->parent.generation)) a->passive = 1;
     }
     int ok = ActorTick(&vm.squad);
     for (unsigned i = 0; i < vm.squad.count; ++i) {
@@ -540,6 +543,99 @@ int SpWeaponBlast(const SpProjectile *g, const WeaponDef *gun)
                        gun->iExplosionOuterDamage,g->owner,g->index);
 }
 
+static void CampaignPause(scr_entref_t ref)
+{
+    float delay = Scr_GetFloat(0);
+    if (!(delay >= 0 && delay < 3600)) Failure("combat-delay",ref.entnum);
+    Soldier(ref)->fireAt = Host()->state.tick + (unsigned)fmaxf(1,ceilf(delay*1000/SP_TICK_MS));
+}
+
+static int FiringLine(SpSoldier *a, float *from, float *to)
+{
+    SpSoldier *b = ActorFor(&vm.squad,a->target);
+    if (!b || !ActorVisible(&vm.squad,a,b)) return 0;
+    SpPose *pose = &Host()->entities[a->agent.who.slot].pose;
+    memcpy(from,pose->origin,sizeof(vec3_t));
+    memcpy(to,Host()->entities[b->agent.who.slot].pose.origin,sizeof(vec3_t));
+    from[2] += a->stance == NAV_STAND ? 57 : a->stance == NAV_CROUCH ? 37 : 16;
+    to[2] += b->stance == NAV_STAND ? 47 : b->stance == NAV_CROUCH ? 32 : 14;
+    pose->angles[1] = atan2f(to[1]-from[1],to[0]-from[0])*(180/M_PI);
+    return ActorSafe(&vm.squad,a,from,to);
+}
+
+static const WeaponDef *WeaponFor(SpMission *m, unsigned slot, const char *key, int *index)
+{
+    const char *name = SpRead(m->world->records+slot,key);
+    *index = name ? SpWeaponIndex(&m->inventory,name) : 0;
+    return *index && m->definition ? m->definition(*index) : NULL;
+}
+
+static void CampaignShot(scr_entref_t ref)
+{
+    SpSoldier *a = Soldier(ref);
+    SpMission *m = MissionLive();
+    vec3_t from, end;
+    int index;
+    const WeaponDef *gun = WeaponFor(m,ref.entnum,"weapon",&index);
+    if (!gun || !m->line || !FiringLine(a,from,end)) {
+        Scr_AddBool(0);
+        return;
+    }
+    float distance = sqrtf(NavDistance2(from,end));
+    float chance = CombatAccuracy(gun,distance,!a->target.slot)*Scr_GetFloat(0);
+    vm.squad.seed = vm.squad.seed*1664525u+1013904223u;
+    if ((vm.squad.seed >> 8)*(1.f/16777216) >= chance) {
+        // Pass a miss beside the silhouette, still checking for obstructions.
+        float side = vm.squad.seed & 1 ? 32 : -32;
+        float yaw = Host()->entities[ref.entnum].pose.angles[1]*(M_PI/180);
+        end[0] -= sinf(yaw)*side;
+        end[1] += cosf(yaw)*side;
+    }
+    SpRayHit ray = m->line(m->world,from,end,a->agent.who);
+    int part = SpWeaponTrace(&ray,from,end,a->agent.who,gun->bRifleBullet);
+    if (part) {
+        SpSoldier *other = ActorFor(&vm.squad,ray.surface);
+        if (!other || other->agent.team == a->agent.team || other->agent.team == ACT_NEUTRAL) {
+            Scr_AddBool(0);
+            return;
+        }
+        if (!SpWeaponHit(ray.surface,a->agent.who,index,gun,part,0,from,end,ray.fraction))
+            Failure("combat-hit",ref.entnum);
+    }
+    if (gun->szFireSound && *gun->szFireSound) MissionSound(ref,gun->szFireSound,NULL);
+    ++vm.squad.shots;
+    SpGunNoise(a->agent.who,from);
+    fprintf(stderr,"Burst %u %u -> %u %s chance %.3f hit %d\n",Host()->state.tick,
+            ref.entnum,a->target.slot,gun->szInternalName,chance,part);
+    Scr_AddBool(1);
+}
+
+static void CampaignThrow(scr_entref_t ref)
+{
+    SpSoldier *a = Soldier(ref);
+    SpMission *m = MissionLive();
+    vec3_t from, to;
+    int index;
+    const WeaponDef *gun = WeaponFor(m,ref.entnum,"grenadeweapon",&index);
+    if (!gun || gun->iExplosionRadius <= 0 || !FiringLine(a,from,to) ||
+        Host()->entities[a->target.slot].parent.generation) {
+        Scr_AddBool(0);
+        return;
+    }
+    const float *point = Host()->entities[a->target.slot].pose.origin;
+    float radius = gun->iExplosionRadius;
+    for (unsigned i = 0; i < vm.squad.count; ++i) {
+        SpSoldier *b = vm.squad.soldiers+i;
+        SpBody *body = SpBodyFor(m->world,b->agent.who);
+        if (body && !body->dead && b->agent.team == a->agent.team &&
+            NavDistance2(point,Host()->entities[b->agent.who.slot].pose.origin) <= radius*radius) {
+            Scr_AddBool(0);
+            return;
+        }
+    }
+    Scr_AddBool(m->tryThrow && m->tryThrow(a->agent.who,index,from,point));
+}
+
 static void Arc(void) { Danger(1); }
 static void DangerCylinder(void) { Danger(0); }
 static void Forget(void) { NavForget(&vm.graph, Scr_GetString(0)); }
@@ -766,6 +862,7 @@ BuiltinMethod ActorVMMethod(const char *name)
         {"traversemode", TraverseMode},
         {"nearnode", NearNode}, {"isingoal", InGoal}, {"allowedstances", Allowed},
         {"isstanceallowed", CanStance}, {"getstance", GetStance}, {"cansee", See},
+        {"campaignpause", CampaignPause}, {"campaignshot", CampaignShot}, {"campaignthrow", CampaignThrow},
         {"canshoot", Shoot}, {"clearenemy", ClearEnemy}, {"getorigin", Origin},
         {"disconnectpaths", Disconnect}, {"connectpaths", Connect},
         {"dodamage", DoDamage}, {"geteye", GetEye}, {"maymovetopoint", MayMove},

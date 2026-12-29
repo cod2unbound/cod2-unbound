@@ -13,7 +13,7 @@ typedef struct {
     int scripted;
     const char *body, *head, *hat, *weapon, *weaponTag;
     SpTrack motion, face;
-    float lookWeight;
+    float lookWeight, painWeight;
 } SpCastMember;
 extern const SpField spCastFields[];
 #endif

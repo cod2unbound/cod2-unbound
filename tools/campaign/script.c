@@ -401,6 +401,9 @@ SpMission *SpMissionStart(const char *script)
     if (!Scr_LoadScript(script))
         Failure("map-script", 0);
     MissionLoadRoles();
+    for (unsigned i = 0; i < files; ++i)
+        if (!strcmp(sources[i].file,"campaign/fight.gsc"))
+            MissionLoadFight();
     scrVarPub.endScriptBuffer = program + currentPos;
     scrCompilePub.script_loading = 0;
     scr_func_t entry = Scr_GetFunctionHandle(script, "main");

@@ -53,6 +53,12 @@ int main(void)
     gun.playerDamage = 30;
     gun.minPlayerDamage = 10;
     assert(CombatDamage(&gun,100,HITLOC_TORSO_UPR,0,1) == 10);
+    vec2_t graph[] = {{0,1},{.25f,.5f},{1,0}};
+    gun.accuracyGraphKnotCount[1] = 3;
+    gun.accuracyGraphKnots[1] = graph;
+    assert(CombatAccuracy(&gun,1024,1) == .75f);
+    assert(CombatAccuracy(&gun,1024,0) == 0);
+    assert(CombatAccuracy(&gun,9000,1) == 0);
     wall = 1;
     vec3_t blast = {40,0,42};
     assert(CombatBlast(&squad,blast,80,200,40,self,1));

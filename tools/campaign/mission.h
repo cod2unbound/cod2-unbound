@@ -12,6 +12,9 @@ typedef struct { char name[128]; int frames, rate, loop; float start[4], finish[
 const SpClip *MissionNode(unsigned arg);
 const SpClip *MissionClip(unsigned arg);
 void MissionLoadRoles(void);
+void MissionLoadFight(void);
+int MissionArmed(SpId);
+void MissionEngage(SpId);
 int MissionAnimating(SpId);
 int MissionInVolume(SpId, const float *);
 void MissionDressSpawn(unsigned, SpId, const char *);

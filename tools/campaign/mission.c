@@ -54,7 +54,7 @@ const SpField spCastFields[] = {
     SP_FIELD(SpCastMember, hat, "string"), SP_FIELD(SpCastMember, weapon, "string"),
     SP_FIELD(SpCastMember, weaponTag, "string"),
     SP_FIELD(SpCastMember, finish, "f32[4]"), SP_FIELD(SpCastMember, scripted, "bool"),
-    SP_FIELD(SpCastMember, lookWeight, "f32"),
+    SP_FIELD(SpCastMember, lookWeight, "f32"), SP_FIELD(SpCastMember, painWeight, "f32"),
     SP_FIELD(SpCastMember, motion.animation, "string"),
     SP_FIELD(SpCastMember, motion.notify, "string"),
     SP_FIELD(SpCastMember, motion.began, "u32"),
@@ -268,6 +268,7 @@ void MissionBind(void)
     MissionField("string", "grenadeweapon");
     MissionField("int", "grenadeammo");
     MissionField("int", "dropweapon");
+    MissionField("int", "holdfire");
     MissionField("string", "anim_gunhand");
     MissionField("string", "anim_guninhand");
     MissionField("int", "anim_prevputguninhandtime");
@@ -1043,7 +1044,59 @@ static const char *Role(unsigned i)
     return path;
 }
 
-static scr_func_t *roles, initActor;
+static scr_func_t *roles, initActor, engage, react;
+extern scr_thread_t Scr_ExecEntThreadNum(int, int, scr_func_t, unsigned);
+
+void MissionLoadFight(void)
+{
+    extern unsigned Scr_LoadScript(const char *);
+    extern scr_func_t Scr_GetFunctionHandle(const char *,const char *);
+    if (!Scr_LoadScript("campaign/fight")) Failure("fight-script",0);
+    engage = Scr_GetFunctionHandle("campaign/fight","engage");
+    react = Scr_GetFunctionHandle("campaign/fight","react");
+    if (!engage || !react) Failure("fight-entry",0);
+}
+
+int MissionArmed(SpId id)
+{
+    SpCastMember *a = mission.live.actors[id.slot];
+    const char *gun = Read(id.slot,"weapon");
+    return engage && mission.live.definition && a && a->id.generation == id.generation &&
+           a->weapon && gun && SpWeaponIndex(&mission.live.inventory,gun) &&
+           host.entities[id.slot].visible && !host.entities[id.slot].parent.generation &&
+           !MissionAnimating(id);
+}
+
+void MissionEngage(SpId id)
+{
+    Scr_FreeThread(Scr_ExecEntThreadNum(id.slot,0,engage,0));
+}
+
+static void React(SpCommand *event)
+{
+    static const char *locations[HITLOC_NUM] = {
+        "none","helmet","head","neck","torso_upper","torso_lower",
+        "right_arm_upper","left_arm_upper","right_arm_lower","left_arm_lower",
+        "right_hand","left_hand","right_leg_upper","left_leg_upper",
+        "right_leg_lower","left_leg_lower","right_foot","left_foot","gun"
+    };
+    unsigned slot = event->source.slot;
+    SpCastMember *a = mission.live.actors[slot];
+    if (!react || !slot || !a || a->id.generation != event->source.generation ||
+        !ActorKind(slot) || !event->weapon || event->weapon > mission.live.inventory.count) return;
+    SpEntity *e = host.entities+slot;
+    int fatal = levelWorld.bodies[slot].dead;
+    float yaw = atan2f(event->direction[1],event->direction[0])*(180/M_PI)-e->pose.angles[1];
+    if (fatal) e->visible = 1;
+    Scr_AddBool(fatal);
+    Scr_AddVector(event->direction);
+    Scr_AddFloat(remainderf(yaw,360));
+    Scr_AddInt(event->amount);
+    Scr_AddString(locations[event->location]);
+    Scr_AddString(mission.live.inventory.items[event->weapon].name);
+    Scr_FreeThread(Scr_ExecEntThreadNum(slot,0,react,6));
+}
+
 void MissionLoadRoles(void)
 {
     extern unsigned Scr_LoadScript(const char *);
@@ -1296,6 +1349,13 @@ static void AnimScripted(scr_entref_t ref)
 static void SetAnim(scr_entref_t ref)
 {
     const SpClip *node = MissionNode(0);
+    if (!strcmp(node->name,"minor_pain")) return;
+    if (!strncmp(node->name,"minorpain_",10)) {
+        SpCastMember *a = Actor(ref);
+        if (a->motion.began == host.state.tick && a->motion.animation &&
+            !strncmp(a->motion.animation,"minorpain_",10) && a->painWeight >= Scr_GetFloat(1)) return;
+        a->painWeight = Scr_GetFloat(1);
+    }
     if (!strcmp(node->name,"scripted_look_straight") || !strcmp(node->name,"scripted_talking")) {
         Actor(ref)->lookWeight = Scr_GetFloat(1);
         return;
@@ -1870,6 +1930,8 @@ static void AdvanceTrack(SpHost *h, unsigned i, SpCastMember *a, SpTrack *track)
         track->nextNote = 0;
     } else {
         track->duration = 0;
+        if (track == &a->motion && levelWorld.bodies[i].dead)
+            h->entities[i].visible = 0;
         track->animation = NULL;
     }
 }
@@ -1933,9 +1995,10 @@ int MissionTick(SpHost *h)
             Scr_AddEntityNum(0, 0);
             count = 1;
         } else if (event->amount > 0) {
+            React(event);
             /* Script health changes have no shooter. Keep the same five
                arguments so a damage listener can always inspect cause. */
-            Scr_AddString(event->blast ? "MOD_EXPLOSIVE" :
+            Scr_AddString(event->blast ? (event->weapon ? "MOD_GRENADE_SPLASH" : "MOD_EXPLOSIVE") :
                           !event->attacker.generation ? "MOD_UNKNOWN" :
                           event->melee ? "MOD_MELEE" : "MOD_RIFLE_BULLET");
             Scr_AddVector(event->point);

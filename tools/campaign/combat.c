@@ -74,6 +74,22 @@ int CombatTrace(SpSquad *s, SpRayHit *hit, const float *from, const float *to, S
     return part;
 }
 
+float CombatAccuracy(const WeaponDef *gun, float distance, int player)
+{
+    const vec2_t *points = gun->accuracyGraphKnots[player];
+    int count = gun->accuracyGraphKnotCount[player];
+    if (!points || count <= 0) return 0;
+    float x = distance/8192.f;
+    if (x <= points[0][0]) return points[0][1];
+    for (int i = 1; i < count; ++i) {
+        float width = points[i][0]-points[i-1][0];
+        if (x > points[i][0] || width <= 0) continue;
+        float t = (x-points[i-1][0])/width;
+        return points[i-1][1]+t*(points[i][1]-points[i-1][1]);
+    }
+    return points[count-1][1];
+}
+
 int CombatDamage(const WeaponDef *gun, float distance, int part, int melee, int player)
 {
     if (melee) return gun->iMeleeDamage;

@@ -31,7 +31,7 @@ def catalogue(game, stage, loadout=False):
         """
         return (sweep.entity_input(bsp) + sweep.weapon_input(members) +
                 sweep.script_input({'maps/moscow.gsc': script}))
-    return sweep.entity_input(bsp) + sweep.load_scripts(members)
+    return sweep.entity_input(bsp) + sweep.load_scripts(members, combat=True)
 
 
 def training_input(lines):

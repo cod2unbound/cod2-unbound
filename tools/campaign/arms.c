@@ -34,14 +34,26 @@ static struct {
     SpInventory *inv;
     int engine[SP_WEAPONS], catalogue[SP_WEAPONS];
     SpRig guns[SP_WEAPONS];
+    WeaponDef *definitions[SP_WEAPONS];
     struct XModel *models[SP_WEAPONS];
     Projectile grenades[SP_PROJECTILES], burstsThisTick[SP_PROJECTILES];
     unsigned pending, effects;
+    int effectEnd;
     FxImpactTable *impacts;
     MaterialHandle hole;
     playerState_t frame;
     unsigned shots, marks, throws, bursts, aimed, reloaded;
 } arms;
+
+/* World guns need ballistic data without allocating a first-person rig. */
+static const WeaponDef *Definition(int index)
+{
+    if (index <= 0 || index > arms.inv->count) return NULL;
+    if (arms.engine[index]) return BG_GetWeaponDef(arms.engine[index]);
+    if (!arms.definitions[index])
+        arms.definitions[index] = BG_LoadWeaponDefInternal("sp",arms.inv->items[index].name);
+    return arms.definitions[index];
+}
 
 static int Load(int index)
 {
@@ -119,12 +131,41 @@ static int ThrowTo(SpId owner, int index, const float *from, const float *to, fl
     return 0;
 }
 
+/* Test the actual ballistic arc, not just sight to the intended victim.
+   A straight sight line can clear a low wall and still land at a friend's feet. */
+static int TryThrow(SpId owner, int index, const float *from, const float *to)
+{
+    const WeaponDef *def = Definition(index);
+    if (!def || def->iProjectileSpeed <= 0) return 0;
+    SpWorld *world = arms.mission->world;
+    SpPlayer *player = world->host->context;
+    float dt = SP_TICK_MS*.001f;
+    float distance = hypotf(to[0]-from[0],to[1]-from[1]);
+    float time = dt*fmaxf(5,ceilf(distance/(.8f*def->iProjectileSpeed*dt)));
+    if (time*1000 >= def->iFuseTime) return 0;
+    vec3_t previous, point, mins = {-1,-1,-1}, maxs = {1,1,1};
+    memcpy(previous,from,sizeof(previous));
+    for (unsigned step = 1; step*dt <= time; ++step) {
+        float t = step*dt;
+        for (int j = 0; j < 3; ++j) point[j] = from[j]+(to[j]-from[j])*(t/time);
+        point[2] += .5f*player->ps.gravity*t*(time-t);
+        trace_t hit = {0};
+        SpTrace(world,&hit,previous,point,mins,maxs,0x2806831);
+        if (hit.startsolid || (hit.fraction < 1 && t+dt < time)) return 0;
+        memcpy(previous,point,sizeof(previous));
+    }
+    return ThrowTo(owner,index,from,to,0);
+}
+
 int SpArmsInit(SpMission *mission)
 {
     arms.mission = mission;
     SpRigCollision(mission);
+    mission->definition = Definition;
+    mission->line = SpLine;
     mission->projectiles = arms.grenades;
     mission->throwTo = ThrowTo;
+    mission->tryThrow = TryThrow;
     mission->projectileContact = SpContactProjectile;
     arms.inv = &mission->inventory;
     BG_ClearWeaponDef();
@@ -427,7 +468,7 @@ static int Grenades(SpPlayer *p)
             fprintf(stderr, "Burst %s tick %u\n", def->szInternalName, h->state.tick);
             arms.burstsThisTick[arms.pending++] = *g;
             Sound(*def->szProjExplosionSound ? def->szProjExplosionSound : "grenade_explode_default", g->origin);
-            SpEmit(h, h->entities[0].pose.id, "grenade_exploded");
+            if (SpResolve(h,g->owner)) SpEmit(h,g->owner,"grenade_exploded");
             g->index = 0;
             continue;
         }
@@ -527,6 +568,7 @@ static void Effects(refdef_t *camera)
     if (!arms.pending && !arms.effects && !SpVehicleFxActive()) return;
     extern FxImpactTable *CG_RegisterImpactEffects(const char *);
     extern EffectTemplate *FX_RegisterEffect(const char *);
+    extern float FX_GetEffectLength(EffectTemplate *);
     extern void FX_PlayEffect(EffectTemplate *, const float *, const float *);
     extern void FX_AdjustTime(int), CL_FX_AdjustCamera(refdef_t *);
     extern void R_UpdateEffectsNonBolt(void), R_UpdateEffectsBolt(void);
@@ -548,8 +590,13 @@ static void Effects(refdef_t *camera)
         }
         if (effect) {
             FX_PlayEffect(effect,g->origin,(vec3_t){0,0,1});
+            /* Sparse training frames would silently stretch the lifetime:
+               the FX clock advances by at most 200 ms per draw. */
+            float life = FX_GetEffectLength(effect);
+            if (life > 0 && life < 3600000 && camera->time+life > arms.effectEnd)
+                arms.effectEnd = camera->time+(int)ceilf(life);
             ++arms.effects;
-            fprintf(stderr,"Burst effect %s at %d ms\n",def->szInternalName,camera->time);
+            fprintf(stderr,"Burst effect %s at %d ms, length %.0f ms\n",def->szInternalName,camera->time,life);
         }
     }
     arms.pending = 0;
@@ -562,9 +609,9 @@ void SpArmsDiscardBursts(void)
     arms.pending = 0;
 }
 
-int SpArmsBurstPending(void)
+int SpArmsBurstPending(int time)
 {
-    return arms.pending != 0;
+    return arms.pending || time <= arms.effectEnd;
 }
 
 void SpArmsDraw(refdef_t *camera)

@@ -5,6 +5,12 @@
 #include "presentation.h"
 #include "cast.h"
 
+typedef struct {
+    SpId surface;
+    float fraction, normal[3];
+} SpRayHit;
+typedef SpRayHit (*SpLineTrace)(SpWorld *,const float *,const float *,SpId);
+struct WeaponDef;
 enum { SP_PROJECTILES = 16 };
 typedef struct {
     SpId id, owner;
@@ -19,12 +25,15 @@ typedef struct {
     SpWorld *world;
     SpContact contact, projectileContact;
     SpProjectile *projectiles;
+    int (*tryThrow)(SpId, int, const float *, const float *);
     int (*throwTo)(SpId, int, const float *, const float *, float);
     const char *(*note)(const char *animation, unsigned index, float *fraction);
     const char *checkpoint;
     unsigned checkpointTick, checkpointId;
     int deferred; /* 1 captures a candidate, 2 publishes that same candidate. */
     SpCastMember **actors;
+    SpRayHit (*line)(SpWorld *,const float *,const float *,SpId);
+    const struct WeaponDef *(*definition)(int);
     int (*tracePose)(const SpPose *, const SpCastMember *, int, const float *, const float *, float *);
     SpInventory inventory;
     SpPresentation display;
@@ -35,11 +44,6 @@ typedef struct {
 } SpMission;
 
 #define SP_API __attribute__((visibility("default")))
-typedef struct {
-    SpId surface;
-    float fraction, normal[3];
-} SpRayHit;
-typedef SpRayHit (*SpLineTrace)(SpWorld *,const float *,const float *,SpId);
 SP_API void SpSetLineTrace(SpLineTrace);
 SP_API void SpSetAliasLookup(int (*lookup)(const char *));
 SP_API SpMission *SpMissionStart(const char *script);

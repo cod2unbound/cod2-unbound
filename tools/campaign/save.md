@@ -65,7 +65,7 @@ previous generation. This rolls back the private profile together with
 its checkpoint. The tool verifies that generation in a fresh worker
 before writing anything and keeps the backup intact.
 
-Version 13 adds projectile ownership and the weapon and body region of queued hits. It includes scripted collision changes for actors, vehicle suspension impulses, vehicle and turret state, the current stance and control restrictions, cover
+Version 14 includes the pain animation weight. Version 13 added projectile ownership and the weapon and body region of queued hits. It includes scripted collision changes for actors, vehicle suspension impulses, vehicle and turret state, the current stance and control restrictions, cover
 chain and volume references, traversal state, HUD timing, room effects,
 music requests, master voice priority, deferred save IDs and damage event fields.
 A script can stage one finished tick with `savegamenocommit`. Only a matching

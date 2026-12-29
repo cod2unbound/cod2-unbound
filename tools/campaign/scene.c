@@ -106,7 +106,7 @@ static void DrawScene(const SpFrame *frame, void *ctx)
         return;
     }
     if (view->training && !view->capture && s->tick % 20 && s->tick != 163 && s->tick != 820 &&
-        !R_HasPendingScreenshot() && !*view->mission->display.menu && !SpArmsBurstPending()) return;
+        !R_HasPendingScreenshot() && !*view->mission->display.menu && !SpArmsBurstPending(camera.time)) return;
     re.BeginFrame();
     re.ClearScene();
     CL_ResetSkeletonCache(0);
