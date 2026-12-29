@@ -11,6 +11,12 @@ static int Trace(void *ctx, const float *from, const float *to, int stance)
     return wall == 1 || (wall == 2 && (to[2] < 45 || from[2] < 45));
 }
 
+static void UnexpectedShot(SpId id)
+{
+    (void)id;
+    assert(0);
+}
+
 static uint64_t Run(FILE *log)
 {
     SpHost h = {0};
@@ -51,6 +57,15 @@ static uint64_t Run(FILE *log)
     wall = 0;
     assert(ActorOrder(s, a, ACT_HOLD, -1, NULL, (SpId){0}));
     assert(ActorTick(s) && a->target.slot == 2 && !s->shots && pos[0] == 6);
+    /* Turning during a cooldown must not let a shot slip through. */
+    s->engage = UnexpectedShot;
+    a->fireAt = h.state.tick+5;
+    h.entities[2].pose.origin[1] = 194;
+    assert(ActorTick(s) && h.entities[1].pose.angles[1] > 44.9f &&
+           h.entities[1].pose.angles[1] < 45.1f && !s->shots);
+    h.entities[2].pose.origin[1] = 0;
+    s->engage = NULL;
+    a->fireAt = 0;
     friend[1] = 80;
     assert(ActorTick(s) && s->shots == 1 && w.bodies[2].health == 80);
     wall = 2;

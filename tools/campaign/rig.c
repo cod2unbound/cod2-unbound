@@ -189,6 +189,16 @@ static int Human(SpMission *mission, const SpCastMember *a)
     return a->head || (name && !strncmp(name,"actor_",6));
 }
 
+/* Draw and trace the same resting pose while the next shot is pending. */
+static const char *RestPose(const SpCastMember *a, int posture)
+{
+    if (!a->weapon) return "standunarmed_idle_loop";
+    if (posture == NAV_PRONE) return "prone_aim_idle";
+    if (SpActorAiming(a->id))
+        return posture == NAV_CROUCH ? "crouch_aim_straight" : "stand_aim_straight";
+    return "patrolstand_idle";
+}
+
 static void Settle(SpMission *mission, SpPose *pose, const SpCastMember *a, int posture, SpEntity *e)
 {
     SpPose p = *pose;
@@ -231,7 +241,7 @@ static int TracePose(const SpPose *pose, const SpCastMember *a, int rifle,
     for (int j = 0; j < 3; ++j)
         if (fabsf(from[j]+delta[j]*t-p.origin[j]) > 112+fabsf(a->finish[j])) return 0;
     const char *clip = a->motion.animation;
-    if (!clip && Human(level,a)) clip = a->weapon ? "patrolstand_idle" : "standunarmed_idle_loop";
+    if (!clip && Human(level,a)) clip = RestPose(a,posture);
     SpRig rig = {0};
     if (clip) {
         typedef struct Entry { const char *clip; XAnim *anims; XAnimTree *tree; struct Entry *next; } Entry;
@@ -347,8 +357,8 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
         if (posture == NAV_CLIMB) clip = "ladder_climbup";
         else if (posture == NAV_AIR) clip = "traverse_wallhop";
         else if (posture == NAV_CROUCH && walking) clip = "crouchwalk_loop";
-        else if (a->weapon) clip = walking ? "patrolwalk_swagger" : "patrolstand_idle";
-        else clip = walking ? "standunarmed_walk_plain" : "standunarmed_idle_loop";
+        else if (walking) clip = a->weapon ? "patrolwalk_swagger" : "standunarmed_walk_plain";
+        else clip = RestPose(a,posture);
     }
     int aimed = clip && clip == a->motion.animation && a->straight && a->down && a->directions[0];
     const char *face = !aimed && clip && a->lookWeight > 0 ? a->face.animation : NULL;

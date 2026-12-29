@@ -10,6 +10,7 @@ SP_API int SpWeaponHit(SpId, SpId, int, const struct WeaponDef *, int, int,
                        const float *, const float *, float);
 SP_API int SpWeaponBlast(const SpProjectile *, const struct WeaponDef *);
 SP_API void SpGunNoise(SpId, const float *);
+SP_API int SpActorAiming(SpId id);
 SP_API int SpActorPosture(SpId id);
 SP_API void SpTraceSoldiers(SpRayHit *, const float *, const float *, SpId);
 SP_API Nav *SpCampaignGraph(void);

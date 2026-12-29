@@ -219,6 +219,14 @@ int ActorVMTick(void)
     }
     return ok;
 }
+int SpActorAiming(SpId id)
+{
+    SpSoldier *a = ActorFor(&vm.squad,id);
+    if (!a || a->passive || a->pacifist || !a->target.generation || !MissionArmed(id)) return 0;
+    SpBody *target = SpBodyFor(vm.graph.world,a->target);
+    return target && !target->dead && !vm.graph.world->bodies[id.slot].dead;
+}
+
 int SpActorPosture(SpId id)
 {
     SpSoldier *a = ActorFor(&vm.squad,id);
@@ -595,7 +603,6 @@ static int FiringLine(SpSoldier *a, float *from, float *to)
     memcpy(to,Host()->entities[b->agent.who.slot].pose.origin,sizeof(vec3_t));
     from[2] += a->stance == NAV_STAND ? 57 : a->stance == NAV_CROUCH ? 37 : 16;
     to[2] += b->stance == NAV_STAND ? 47 : b->stance == NAV_CROUCH ? 32 : 14;
-    pose->angles[1] = atan2f(to[1]-from[1],to[0]-from[0])*(180/M_PI);
     return ActorSafe(&vm.squad,a,from,to);
 }
 

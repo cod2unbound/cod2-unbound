@@ -551,6 +551,11 @@ static int Think(SpSquad *s, SpSoldier *a)
     if (enemy) {
         Eye(Pos(s, enemy), enemy->stance, target);
         Eye(Pos(s, a), a->stance, eye);
+        /* Follow the opponent during the aim and recovery periods too.
+           Only the combat adapter owns facing during these decisions. */
+        if (s->engage && !a->pacifist && (target[0] != eye[0] || target[1] != eye[1]))
+            Host(s)->entities[a->agent.who.slot].pose.angles[1] =
+                atan2f(target[1]-eye[1],target[0]-eye[0])*57.29578f;
         if (!a->pacifist && tick >= a->fireAt) {
             if (s->engage) {
                 if (ActorSafe(s,a,eye,target)) s->engage(a->agent.who);
