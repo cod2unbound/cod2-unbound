@@ -25,6 +25,7 @@ internal static class GameRecoveryCases
             ("No compatible Vulkan graphics driver was found. Install the 64-bit Vulkan loader and the driver for your GPU, then restart the game.", "64-bit Vulkan loader"),
             ("Your graphics driver is too old for this game. Vulkan 1.3 or later is required. Update the 64-bit Vulkan driver for your GPU, then restart the game.", "Vulkan 1.3"),
             ("No compatible Vulkan graphics driver was found. The driver may be missing or too old. Install or update the 64-bit Vulkan driver for your GPU, then restart the game.", "DXVK"),
+            ("This graphics chip or driver lacks Vulkan features the game needs. Update your 64-bit graphics driver or use a different graphics chip.", "different graphics chip"),
             (memory, "memory"),
             ("The game could not start Vulkan graphics. Check the display mode and the Vulkan driver for your GPU.", "display mode")
         ];

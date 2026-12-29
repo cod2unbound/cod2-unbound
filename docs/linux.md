@@ -10,7 +10,8 @@ and [server guide](../scripts/linux/server/README.md) for running the packages.
 
 The client uses SDL for its window, sound and input. DXVK Native presents
 Direct3D 9 frames through Vulkan. The client checks for a 64-bit loader and
-Vulkan 1.3 or later. Device features and driver support also matter. Check
+Vulkan 1.3 or later with descriptor indexing. It checks each adapter until
+it finds a match. DXVK then filters and ranks the devices. Check
 the adapter and driver with `vulkaninfo --summary` on the target machine.
 
 For a first run on a PC or Steam Deck, use the [20-minute checklist](linux-quick-check.md).

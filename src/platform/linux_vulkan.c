@@ -1,5 +1,5 @@
 /* Check the loader before DXVK starts. Its native D3D9 entry point can
- * terminate the process if all adapters are below the required version.
+ * terminate the process if no adapter supports the required features.
  * The loader is optional at link time so we can also explain its absence. */
 #define VK_NO_PROTOTYPES
 #include <vulkan/vulkan_core.h>
@@ -13,14 +13,38 @@ static const char outdated[] =
     "Your graphics driver is too old for this game. Vulkan 1.3 or later is required. "
     "Update the 64-bit Vulkan driver for your GPU, then restart the game.";
 
+static const char unsupported[] =
+    "This graphics chip or driver lacks Vulkan features the game needs. "
+    "Update your 64-bit graphics driver or use a different graphics chip.";
+
+/* Both native SDK versions require this group of descriptor features.
+ * A driver can advertise Vulkan 1.3 without them. DXVK makes the final
+ * choice among matching adapters and checks its version-specific extensions. */
+static int SupportsDescriptors(PFN_vkGetPhysicalDeviceFeatures2 query, VkPhysicalDevice device)
+{
+    VkPhysicalDeviceVulkan12Features v12 = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES
+    };
+    VkPhysicalDeviceFeatures2 features = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &v12
+    };
+    query(device, &features);
+    return v12.descriptorIndexing && v12.descriptorBindingSampledImageUpdateAfterBind &&
+           v12.descriptorBindingUpdateUnusedWhilePending && v12.descriptorBindingPartiallyBound &&
+           v12.runtimeDescriptorArray;
+}
+
 static const char *CheckAdapters(PFN_vkGetInstanceProcAddr lookup, VkInstance instance)
 {
     PFN_vkEnumeratePhysicalDevices enumerate =
         (PFN_vkEnumeratePhysicalDevices)lookup(instance, "vkEnumeratePhysicalDevices");
     PFN_vkGetPhysicalDeviceProperties properties =
         (PFN_vkGetPhysicalDeviceProperties)lookup(instance, "vkGetPhysicalDeviceProperties");
+    PFN_vkGetPhysicalDeviceFeatures2 features =
+        (PFN_vkGetPhysicalDeviceFeatures2)lookup(instance, "vkGetPhysicalDeviceFeatures2");
     uint32_t count = 0;
-    if (!enumerate || !properties || enumerate(instance, &count, NULL) != VK_SUCCESS || !count)
+    if (!enumerate || !properties || !features ||
+        enumerate(instance, &count, NULL) != VK_SUCCESS || !count)
         return missing;
 
     VkPhysicalDevice *devices = calloc(count, sizeof(*devices));
@@ -29,15 +53,26 @@ static const char *CheckAdapters(PFN_vkGetInstanceProcAddr lookup, VkInstance in
     const char *error = missing;
     VkResult result = enumerate(instance, &count, devices);
     if (result == VK_SUCCESS || result == VK_INCOMPLETE) {
+        /* DXVK ignores software devices whenever it sees hardware,
+         * even when none of the hardware meets the requirements. */
+        const char *software = missing;
         for (uint32_t i = 0; i < count; ++i) {
             VkPhysicalDeviceProperties info;
             properties(devices[i], &info);
-            if (info.apiVersion >= VK_API_VERSION_1_3) {
-                error = NULL;
-                break;
+            const char **reason = info.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU ? &software : &error;
+            if (info.apiVersion < VK_API_VERSION_1_3) {
+                if (*reason == missing)
+                    *reason = outdated;
+            } else if (SupportsDescriptors(features, devices[i])) {
+                *reason = NULL;
+                if (reason == &error)
+                    break;
+            } else if (*reason) {
+                *reason = unsupported;
             }
-            error = outdated;
         }
+        if (error == missing)
+            error = software;
     }
     free(devices);
     return error;

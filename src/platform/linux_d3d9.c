@@ -25,7 +25,8 @@ void LinuxGraphics_Error(void)
     const char *message = videoError ? videoError :
         "The game could not start Vulkan graphics. Check the display mode and the Vulkan driver for your GPU.";
     fprintf(stderr, "%s\n", message);
-    if (SDL_WasInit(SDL_INIT_VIDEO))
+    const char *quiet = SDL_getenv("COD2_SETUP_NONINTERACTIVE");
+    if ((!quiet || strcmp(quiet, "1")) && SDL_WasInit(SDL_INIT_VIDEO))
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Graphics initialization failed", message, sdl_gl_window);
 }
 
@@ -41,7 +42,8 @@ void *Win_D3D9_Direct3DCreate9(void)
     videoError = LinuxVulkan_CheckDriver();
     if (videoError)
         return NULL;
-    IDirect3D9 *d3d = Direct3DCreate9(D3D_SDK_VERSION);
+    extern IDirect3D9 *LinuxDXVK_Create(void);
+    IDirect3D9 *d3d = LinuxDXVK_Create();
     if (!d3d || !IDirect3D9_GetAdapterCount(d3d)) {
         if (d3d)
             IDirect3D9_Release(d3d);
