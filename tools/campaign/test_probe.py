@@ -131,6 +131,23 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(row['result'], 'returned')
         self.assertEqual(row['first_wait'], 'time 0 1')
 
+    def test_opening_carries_authored_view_and_fog(self):
+        blob = (b'classname\0info_player_start\0origin\x00' b'16 32 64\0'
+                b'angles\x00' b'0 45 0\0\0')
+        setup = f'entities {len(blob)}\n'.encode() + blob
+        payload = sweep.script_input({'maps/demo.gsc': b"""
+            main() {
+                setculldist(1200);
+                setexpfog(.125, .25, .75, .5, 1);
+                wait .05;
+                unavailable();
+            }"""})
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', setup + payload)
+        self.assertEqual(row['result'], 'stopped function unavailable')
+        self.assertEqual(row['first_wait'], 'time 0 1')
+        self.assertEqual(list(map(float, row['opening'].split())),
+                         [16, 32, 64, 0, 45, 0, 1200, 0, 1, .125, .25, .75, .5, 1])
+
     def test_tag_attachment_requires_model_data(self):
         payload = sweep.script_input({'maps/demo.gsc': b"""
             main() {

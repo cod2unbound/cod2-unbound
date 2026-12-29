@@ -638,6 +638,18 @@ static int Tick(SpHost *h)
 }
 void MissionStats(void)
 {
+    if (levelWorld.start.generation && host.entities) {
+        const SpPose *pose = &host.entities[0].pose;
+        printf("opening");
+        for (int i = 0; i < 3; i++)
+            printf(" %.9g", pose->origin[i]);
+        for (int i = 0; i < 3; i++)
+            printf(" %.9g", pose->angles[i]);
+        printf(" %.9g", mission.cullDistance);
+        for (int i = 0; i < 7; i++)
+            printf(" %.9g", mission.fog[i]);
+        puts("");
+    }
     printf("spawn %s %u %u %u\n", levelWorld.vehicle.generation ? "vehicle" : "foot",
            levelWorld.starts, levelWorld.targets, levelWorld.triggers);
     printf("tick %u\nresources %u\n", host.state.tick, mission.resources);
