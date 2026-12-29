@@ -1119,17 +1119,24 @@ static void AnimScripted(scr_entref_t ref)
 static void SetAnim(scr_entref_t ref)
 {
     const SpClip *node = MissionNode(0);
-    if (!strcmp(node->name,"scripted_look_straight")) {
+    if (!strcmp(node->name,"scripted_look_straight") || !strcmp(node->name,"scripted_talking")) {
         Actor(ref)->lookWeight = Scr_GetFloat(1);
         return;
     }
     PlayClip(ref,MissionClip(0),NULL,Scr_GetNumParam() > 3 ? Scr_GetFloat(3) : 1);
 }
+static void TalkAnim(scr_entref_t ref)
+{
+    const SpClip *clip = MissionClip(0);
+    if (!strncmp(clip->name,"generic_talker_",15))
+        PlayTrack(ref,&Actor(ref)->face,clip,NULL,Scr_GetNumParam() > 3 ? Scr_GetFloat(3) : 1);
+    else SetAnim(ref);
+}
 static void ClearAnim(scr_entref_t ref)
 {
     SpCastMember *a = Actor(ref);
     const char *name = MissionNode(0)->name;
-    if (!strcmp(name,"scripted_look_straight")) a->lookWeight = 0;
+    if (!strcmp(name,"scripted_look_straight") || !strcmp(name,"scripted_talking")) a->lookWeight = 0;
     if (a->face.animation && !strcmp(name,a->face.animation)) a->face = (SpTrack){0};
     if (a->motion.animation && !strcmp(name,a->motion.animation)) {
         a->motion = (SpTrack){0};
@@ -1465,6 +1472,7 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "gettagorigin")) return (BuiltinMethod)TagOrigin;
     if (!strcmp(name, "gettagangles")) return (BuiltinMethod)TagAngles;
     if (!strcmp(name, "animscripted")) return (BuiltinMethod)AnimScripted;
+    if (!strcmp(name, "setanimknobrestart")) return (BuiltinMethod)TalkAnim;
     if (!strcmp(name, "setanim")) return (BuiltinMethod)SetAnim;
     if (!strcmp(name, "clearanim")) return (BuiltinMethod)ClearAnim;
     if (!strcmp(name, "stopanimscripted")) return (BuiltinMethod)StopAnim;
