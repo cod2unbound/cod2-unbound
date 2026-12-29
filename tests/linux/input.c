@@ -87,6 +87,7 @@ void CL_MouseEvent(int x, int y) { dx += x; dy += y; }
 void CL_MouseEventAbsolute(int x, int y, int rx, int ry) { menuX = x; menuY = y; }
 int MacDisplay_IsFullscreen(void) { return 0; }
 int MacDisplay_WindowVisible(void) { return 1; }
+int MacDisplay_WindowState(void) { return focused ? 3 : 1; }
 void MacDisplay_PumpVisibility(void) {}
 void MacDisplay_WindowMoved(int x, int y) {}
 void MacDisplay_FocusChanged(int state) { focused = state; }
@@ -280,6 +281,10 @@ int main(int argc, char **argv)
         check_text();
         assert(!reports);
         developer.current.integer = 1;
+        noGrab.current.enabled = 1;
+        IN_Frame();
+        assert(!reports);
+        noGrab.current.enabled = 0;
         check_mouse();
     }
     assert(reports == 1);

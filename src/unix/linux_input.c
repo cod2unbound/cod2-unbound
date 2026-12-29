@@ -105,8 +105,6 @@ extern int Linux_PollInputEvent(LinuxInputEvent *event);
 #include "platform/macos_input_policy.h"
 #if COD2_LINUX_D3D9
 extern void LinuxRawMouse_Motion(int dx, int dy);
-extern void LinuxRawMouse_ReportCapture(SDL_Window *window);
-extern const dvar_t *com_developer;
 extern void LinuxInput_ClearQueuedKeys(void);
 extern dvar_t *in_nograb;
 extern SDL_Window *sdl_gl_window;
@@ -970,11 +968,6 @@ void IN_Frame(void)
         mac_relative, 1, in_rawmouse && in_rawmouse->current.enabled, MacRawMouse_Available());
 #endif
     MacRawMouse_SetActive(mac_use_raw);
-#if COD2_LINUX_D3D9
-    if (com_developer && com_developer->current.integer && wantRelative &&
-        client && client->active && !(mouseCatchers & ~16))
-        LinuxRawMouse_ReportCapture(sdl_gl_window);
-#endif
     SDL_PumpInputEvents();
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9 && COD2_CODX
     {
