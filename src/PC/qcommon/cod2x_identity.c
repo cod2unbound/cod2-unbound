@@ -912,63 +912,86 @@ static int Cod2x_RootDevice(dev_t *device)
     return found;
 }
 
+#include "platform/linux_cod2x_disk.h"
+
+static int liveSystem;
+
+int Cod2x_LiveSystem(void)
+{
+    return liveSystem;
+}
+
 /* Model and serial of the disk under /: from a partition to its disk, and through
    device-mapper or RAID to the first disk below. */
-static void Cod2x_SysSystemDisk(char model[COD2X_MACHINE_TEXT], char serial[COD2X_MACHINE_TEXT])
+static void Cod2x_DiskFacts(dev_t device, int recover, char model[COD2X_MACHINE_TEXT], char serial[COD2X_MACHINE_TEXT])
 {
     char path[PATH_MAX], probe[PATH_MAX + 320];
     unsigned char page[4 + COD2X_MACHINE_TEXT];
-    struct statvfs volume;
-    dev_t device;
     FILE *file;
     size_t length;
     int depth;
-    if (Cod2x_RootDevice(&device)) {
-        snprintf(probe, sizeof(probe), "/sys/dev/block/%u:%u", major(device), minor(device));
-        if (realpath(probe, path)) {
-            for (depth = 0; depth < 8; ++depth) {
-                DIR *below;
-                struct dirent *entry;
-                int moved = 0;
-                snprintf(probe, sizeof(probe), "%s/partition", path);
-                if (!access(probe, F_OK) && strrchr(path, '/')) {
-                    *strrchr(path, '/') = '\0';
-                    continue;
-                }
-                snprintf(probe, sizeof(probe), "%s/slaves", path);
-                if ((below = opendir(probe))) {
-                    while ((entry = readdir(below)))
-                        if (entry->d_name[0] != '.') {
-                            snprintf(probe, sizeof(probe), "%s/slaves/%s", path, entry->d_name);
-                            moved = realpath(probe, path) != NULL;
-                            break;
-                        }
-                    closedir(below);
-                }
-                if (!moved)
-                    break;
+    snprintf(probe, sizeof(probe), "/sys/dev/block/%u:%u", major(device), minor(device));
+    if (realpath(probe, path)) {
+        for (depth = 0; depth < 8; ++depth) {
+            DIR *below;
+            struct dirent *entry;
+            int moved = 0;
+            snprintf(probe, sizeof(probe), "%s/partition", path);
+            if (!access(probe, F_OK) && strrchr(path, '/')) {
+                *strrchr(path, '/') = '\0';
+                continue;
             }
-            snprintf(probe, sizeof(probe), "%s/device/model", path);
+            snprintf(probe, sizeof(probe), "%s/slaves", path);
+            if ((below = opendir(probe))) {
+                while ((entry = readdir(below)))
+                    if (entry->d_name[0] != '.') {
+                        snprintf(probe, sizeof(probe), "%s/slaves/%s", path, entry->d_name);
+                        if (!realpath(probe, path)) {
+                            closedir(below);
+                            return;
+                        }
+                        moved = 1;
+                        break;
+                    }
+                closedir(below);
+            }
+            if (!moved)
+                break;
+        }
+        snprintf(probe, sizeof(probe), "%s/device/model", path);
+        Cod2x_FileText(probe, model);
+        /* eMMC exports its CID product name as "name", not "model". */
+        const char *base = strrchr(path, '/');
+        if (recover && !model[0] && base && !strncmp(base, "/mmcblk", 7)) {
+            snprintf(probe, sizeof(probe), "%s/device/name", path);
             Cod2x_FileText(probe, model);
-            snprintf(probe, sizeof(probe), "%s/device/serial", path);
-            Cod2x_FileText(probe, serial);
-            /* SCSI and SATA disks: the unit serial number page. */
-            snprintf(probe, sizeof(probe), "%s/device/vpd_pg80", path);
-            if (!serial[0] && (file = fopen(probe, "rb"))) {
-                length = fread(page, 1, sizeof(page), file);
-                fclose(file);
-                if (length > 4 && page[1] == 0x80) {
-                    size_t size = (size_t)page[2] << 8 | page[3];
-                    if (size > length - 4)
-                        size = length - 4;
-                    if (size > COD2X_MACHINE_TEXT - 1)
-                        size = COD2X_MACHINE_TEXT - 1;
-                    memcpy(serial, page + 4, size);
-                    serial[size] = '\0';
-                }
+        }
+        snprintf(probe, sizeof(probe), "%s/device/serial", path);
+        Cod2x_FileText(probe, serial);
+        /* SCSI and SATA disks: the unit serial number page. */
+        snprintf(probe, sizeof(probe), "%s/device/vpd_pg80", path);
+        if (!serial[0] && (file = fopen(probe, "rb"))) {
+            length = fread(page, 1, sizeof(page), file);
+            fclose(file);
+            if (length > 4 && page[1] == 0x80) {
+                size_t size = (size_t)page[2] << 8 | page[3];
+                if (size > length - 4)
+                    size = length - 4;
+                if (size > COD2X_MACHINE_TEXT - 1)
+                    size = COD2X_MACHINE_TEXT - 1;
+                memcpy(serial, page + 4, size);
+                serial[size] = '\0';
             }
         }
     }
+}
+
+static void Cod2x_SysSystemDisk(char model[COD2X_MACHINE_TEXT], char serial[COD2X_MACHINE_TEXT])
+{
+    struct statvfs volume;
+    dev_t device;
+    if (Cod2x_RootDevice(&device))
+        Cod2x_DiskFacts(device, 0, model, serial);
     /* CoD2x's fallback is the 32-bit serial of the system volume. */
     if (!serial[0]) {
         if (!statvfs("/", &volume) && (unsigned long)(uint32_t)volume.f_fsid)
@@ -1027,6 +1050,28 @@ static int Cod2x_MachineHwid(char id[33])
     int ok;
     memset(value, 0, sizeof(value));
     ok = Cod2x_ReadMachine(value) && Cod2x_HwidFromMachine(value, 0, id);
+#if COD2X_HWID_SYSFS
+    /* Preserve every working identity, even one with an empty model.
+     * Retry only a rejected read, with the same missing-value rule. */
+    liveSystem = 0;
+    if (!value[COD2X_DISK_MODEL][0]) {
+        SystemMount root = {0};
+        dev_t device;
+        if (ReadSystemMount(&root)) {
+            liveSystem = root.live;
+            if (liveSystem) {
+                id[0] = 0;
+                ok = 0;
+            } else if (!ok && MountedDevice(&root, &device)) {
+                char serial[COD2X_MACHINE_TEXT] = {0};
+                Cod2x_DiskFacts(device, 1, value[COD2X_DISK_MODEL], serial);
+                if (serial[0])
+                    memcpy(value[COD2X_DISK_SERIAL], serial, sizeof(serial));
+                ok = Cod2x_HwidFromMachine(value, 0, id);
+            }
+        }
+    }
+#endif
     if (!ok) {
         cod2x_hwidCode = 0x80004005u; /* E_FAIL, as CoD2x reports it */
         Cod2x_HwidMissing(value, 0, cod2x_hwidError, sizeof(cod2x_hwidError));
