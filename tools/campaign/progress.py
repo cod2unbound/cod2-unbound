@@ -1,4 +1,6 @@
 """Headless campaign menu and profile driver for a private local game folder."""
+from __future__ import annotations
+
 import argparse
 from dataclasses import dataclass
 import hashlib
@@ -111,9 +113,54 @@ def profile(build, home, stages, identity, action='status', name='-', skill=1, t
     return result.stdout.decode('ascii').splitlines()
 
 
+@dataclass(frozen=True)
+class Reply:
+    label: str
+    response: str
+    toggle_pitch: bool
+    skill: int | None
+
+
+def replies(build, files):
+    """Read script replies as data. No menu action is sent to a console."""
+    result = {}
+    for name in ('invert_axis1', 'invert_axis2', 'moscow_skill', 'moscow_difficulty'):
+        items = menu(build, files, 'ui/scriptmenus/'+name+'.menu')[name]
+        buttons = result[name] = {}
+        for _, label, action in items:
+            text = action.lower()
+            answers = re.findall(r'"scriptmenuresponse" "([a-z_]+)"', text)
+            if not answers:
+                continue
+            if len(answers) != 1 or f'"close" "{name}"' not in text:
+                raise ValueError('Unrecognized training menu response.')
+            toggle = '"execnow" "toggle ui_mousepitch"' in text
+            difficulty = re.findall(r'"exec" "difficulty(easy|medium|hard|fu)"', text)
+            response = answers[0]
+            skill = None
+            if name == 'moscow_difficulty':
+                if len(difficulty) != 1 or response != 'choose_skill' or toggle:
+                    raise ValueError('Unrecognized training difficulty.')
+                skill = SKILLS.index(difficulty[0])
+                key = str(skill)
+            else:
+                key = label.removeprefix('@MENU_').lower()
+                allowed = ('accept_normal', 'try_invert') if name.startswith('invert_') else ('yes', 'no')
+                if (key not in ('yes', 'no') or response not in allowed or
+                        toggle != (response == 'try_invert') or difficulty):
+                    raise ValueError('Unrecognized training choice.')
+            if key in buttons:
+                raise ValueError('Duplicate training choice.')
+            buttons[key] = Reply(label, response, toggle, skill)
+        if len(buttons) != (4 if name == 'moscow_difficulty' else 2):
+            raise ValueError('Incomplete training menu.')
+    return result
+
+
 def actions(build, files, stages):
     """Interpret only campaign choices produced by the engine's menu parser."""
     main = menu(build, files, 'ui/main.menu')
+    victory = menu(build, files, 'ui/victoryscreen.menu')
     difficulty = menu(build, files, 'ui/difficulty.menu')
     listing = menu(build, files, 'ui/mission_select/mission_select.menu')
     def require(items, item, command):
@@ -126,6 +173,8 @@ def actions(build, files, stages):
     require(main['main_text'], 'credit', '"exec" "map credits"')
     require(main['resume_popmenu'], 'yes', '"exec" "loadgame_continue"')
     require(main['restart_popmenu'], 'yes', '"exec" "fast_restart"')
+    for item in ('continue', 'next_mission'):
+        require(victory['victoryscreen'], item, '"nextlevel"')
     skills = {}
     for _, label, command in difficulty['popmenu_difficulty']:
         match = re.search(r'"exec" "difficulty(easy|medium|hard|fu)"', command.lower())
@@ -173,6 +222,11 @@ def settings(stages, status):
 
 def play(build, home, stock_data, action, selected, skill, route, checkpoint):
     members, files, maps, stages, identity = stock_data
+    if action == 'prompts':
+        for prompt, buttons in replies(build, files).items():
+            for key, reply in buttons.items():
+                print(prompt, key, reply.label, reply.response, int(reply.toggle_pitch))
+        return
     choices, skills = actions(build, files, stages)
     def update(*args, **kwargs):
         return profile(build, home, stages, identity, *args, **kwargs)
@@ -231,7 +285,7 @@ def main():
     parser.add_argument('build', type=Path)
     parser.add_argument('game', type=Path)
     parser.add_argument('home', type=Path, help='Private campaign test home')
-    parser.add_argument('action', choices=['status', 'new', 'select', 'continue', 'restart', 'credits', 'recover'])
+    parser.add_argument('action', choices=['status', 'prompts', 'new', 'select', 'continue', 'restart', 'credits', 'recover'])
     parser.add_argument('--mission')
     parser.add_argument('--skill', type=int, choices=range(4), default=1)
     parser.add_argument('--route', default='')

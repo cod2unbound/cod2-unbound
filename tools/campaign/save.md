@@ -27,7 +27,9 @@ from `status`. Use `credits` to visit the credits without replacing
 Continue. The menu reader uses the game's parser, preprocessor and
 in-memory UI test services. It returns names, localization keys and
 actions. The driver accepts the known campaign choices only. It never
-runs command strings from a menu.
+runs command strings from a menu. The `prompts` command lists the training
+menu choices, localization keys, script responses and whether a choice
+toggles mouse pitch. It does not change the player's mouse settings.
 
 Each command in a route consumes 50 ms. Use `wasd` to move, `jl` to turn,
 `c` to crouch, `p` for prone, `x` to jump, `e` to use and `.` to wait.

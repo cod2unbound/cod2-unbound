@@ -13,6 +13,15 @@ def check(build, game):
     _, files, _, stages, identity = stock
     choices, skills = progress.actions(build, files, stages)
     assert len(choices) == 27 and len(skills) == 4
+    prompts = progress.replies(build, files)
+    for name, invert in [('invert_axis1', 'yes'), ('invert_axis2', 'no')]:
+        for key in ('yes', 'no'):
+            reply = prompts[name][key]
+            assert reply.toggle_pitch == (key == invert)
+            assert reply.response == ('try_invert' if key == invert else 'accept_normal')
+    assert all(prompts['moscow_skill'][key].response == key for key in ('yes', 'no'))
+    assert [prompts['moscow_difficulty'][str(n)].skill for n in range(4)] == list(range(4))
+    print('PASS victory screen and ten script responses across four training menus')
     with tempfile.TemporaryDirectory(dir=build) as tmp:
         home = Path(tmp)
         def run(action, route='', checkpoint=0):
