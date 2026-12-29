@@ -197,6 +197,24 @@ class ScriptTests(unittest.TestCase):
         row = sweep.run_script(BUILD/'campaign_script', 'demo', data+sweep.script_input({'maps/demo.gsc': body}))
         self.assertEqual(row['result'], 'stopped function complete')
 
+    def test_two_actors_end_in_one_tick(self):
+        body = b"""
+        #using_animtree("fixture");
+        main() {
+            view = spawn("script_model",(0,0,0));
+            actor = spawn("script_model",(0,0,0));
+            view setflaggedanimknobrestart("camera", %sync);
+            actor setflaggedanimknobrestart("body", %sync);
+            view waittillmatch("camera", "end");
+            actor waittillmatch("body", "end");
+            if (gettime() != 100) bad_clock();
+            complete();
+        }
+        """
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', b'clip sync 2 20 0\n'+
+                               sweep.script_input({'maps/demo.gsc': body}), ticks=10)
+        self.assertEqual(row['result'], 'stopped function complete')
+
     def test_animation_callback(self):
         body = b"""
         main() {

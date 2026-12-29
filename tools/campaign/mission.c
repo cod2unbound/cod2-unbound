@@ -1935,8 +1935,7 @@ int MissionTick(SpHost *h)
     for (unsigned i = 1; i < h->count; ++i) {
         SpCastMember *a = mission.live.actors[i];
         if (!a || !SpResolve(h,a->id)) continue;
-        if (a->motion.duration) AdvanceTrack(h,i,a,&a->motion);
-        if (a->face.duration) AdvanceTrack(h,i,a,&a->face);
+        CallsTickTracks(h,i,a,AdvanceTrack);
     }
     for (unsigned i = 0; i < SP_SOUNDS; ++i) {
         SpSound *sound = &mission.live.display.sounds[i];
