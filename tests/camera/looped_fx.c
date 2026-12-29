@@ -5,6 +5,8 @@
 #include <math.h>
 #include <stdio.h>
 
+/* No jump in a recording runs here. */
+demoSeekStage_t cl_demoSeekStage;
 cg_t cgArray[1];
 unsigned char cgsArray[sizeof(cgs_t)] __attribute__((aligned(16)));
 static centity_t emitter;

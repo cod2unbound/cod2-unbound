@@ -10,7 +10,19 @@
                 Sys_QueEvent(0, SE_KEY, 27, 0, 0, NULL);
                 inputEventCount += 2;
             } else {
-                int character = Input_EncodeTextByte(ev.user.code);
+                int code = ev.user.code;
+                if (code < 0) {
+                    extern int CL_GetKeyCatchers(void);
+                    if (CL_GetKeyCatchers() != 0x10) break;
+                    if (code == -13) {
+                        Sys_QueEvent(0, SE_KEY, 13, 1, 0, NULL);
+                        Sys_QueEvent(0, SE_KEY, 13, 0, 0, NULL);
+                        inputEventCount += 2;
+                        break;
+                    }
+                    code = -code;
+                }
+                int character = Input_EncodeTextByte(code);
                 if (character >= 32 && character != 127) {
                     Sys_QueEvent(0, SE_CHAR, character, 0, 0, NULL);
                     ++inputEventCount;

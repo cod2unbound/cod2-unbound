@@ -194,3 +194,21 @@ EMSCRIPTEN_KEEPALIVE void cod2_web_paste_char(int character)
     if (character >= 32 && character != 127 && character <= 0x10ffff)
         WebInput_Queue(character);
 }
+
+/* A finger has relative motion without a pointer lock. Keep it on the SDL
+ * queue so it follows the same sensitivity and mouse-enable settings. */
+EMSCRIPTEN_KEEPALIVE void cod2_web_touch_motion(int dx, int dy)
+{
+    SDL_Event event = {0};
+    event.type = SDL_MOUSEMOTION;
+    event.motion.xrel = dx;
+    event.motion.yrel = dy;
+    SDL_PushEvent(&event);
+}
+
+/* Never interpret text from the phone keyboard as a console command. */
+EMSCRIPTEN_KEEPALIVE void cod2_web_touch_chat(int character)
+{
+    if (character == 13 || (character >= 32 && character != 127 && character <= 0x10ffff))
+        WebInput_Queue(-character);
+}
