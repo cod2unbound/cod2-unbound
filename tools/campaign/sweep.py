@@ -120,11 +120,13 @@ def model_tags(members):
                         version, count, bones, flags, rate = struct.unpack('<HHHBh', member.read(9))
                         delta = root_start(member, count+(flags & 1)) if version == 14 and (flags & 2) else (0,0,0,0)
                         if version == 14 and count and rate > 0:
-                            notes = calls_data.animation_notes(member, bones, count+(flags & 1))
+                            cameras = []
+                            notes = calls_data.animation_notes(member, bones, count+(flags & 1), cameras)
                     if version == 14 and count and rate > 0:
                         frames = count - 1 + (flags & 1)
                         start = ' '.join(f'{v:.9g}' for v in delta)
                         clips.append(f'clip {name[6:]} {frames} {rate} {flags & 1} {start}\n'.encode())
+                        clips.extend(cameras)
                         clips.append(f'notes {len(notes)}\n'.encode() + notes)
                 elif name.startswith('xmodel/'):
                     with archive.open(info) as member:

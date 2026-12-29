@@ -235,6 +235,11 @@ static void ReadSources(const char *map)
     const SpClip *previous = NULL;
     while (fgets(line, sizeof(line), stdin)) {
         unsigned length;
+        if (sscanf(line,"camera %u",&length) == 1) {
+            if (!previous) Failure("camera-without-clip",0);
+            CallsReadCamera(previous,length);
+            continue;
+        }
         if (sscanf(line,"notes %u",&length) == 1) {
             if (!previous) Failure("notes-without-clip",0);
             CallsReadNotes(previous,length);

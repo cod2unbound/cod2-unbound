@@ -1902,7 +1902,8 @@ static void AdvanceTrack(SpHost *h, unsigned i, SpCastMember *a, SpTrack *track)
         track->nextNote = 0;
     } else {
         track->duration = 0;
-        track->animation = NULL;
+        /* The player stays on the last camera pose between successive clips. */
+        if (!CallsCameraClip(track->animation)) track->animation = NULL;
     }
 }
 

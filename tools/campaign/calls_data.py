@@ -1,6 +1,7 @@
 """Read local sound metadata for the offline VM. Never unpack media."""
 import csv
 import io
+import math
 import re
 import struct
 import zipfile
@@ -82,7 +83,57 @@ def sound_bank(members):
     return ''.join(rows).encode('ascii')
 
 
-def animation_notes(member, bones, frames):
+def camera_keys(data, pos, frames, simple):
+    """Expand the three-joint view rig without retaining unrelated bone data."""
+    def channel(fmt, zero):
+        nonlocal pos
+        count, = struct.unpack_from('<H', data, pos)
+        pos += 2
+        if not count:
+            return [zero]*frames
+        if count > frames:
+            raise ValueError('bad camera key count')
+        indices = list(range(count))
+        if 1 < count < frames:
+            width = 1 if frames <= 256 else 2
+            indices = list(struct.unpack_from('<'+('B' if width == 1 else 'H')*count, data, pos))
+            pos += width*count
+            if indices[0] or indices[-1] != frames-1 or sorted(set(indices)) != indices:
+                raise ValueError('bad camera key order')
+        values = []
+        for _ in indices:
+            v = struct.unpack_from('<'+fmt, data, pos)
+            pos += struct.calcsize('<'+fmt)
+            if fmt != 'fff':
+                x, y, z = (0, 0, *v) if fmt == 'h' else v
+                v = (x, y, z, math.sqrt(max(0, 32767**2-x*x-y*y-z*z)))
+                if values and sum(a*b for a, b in zip(values[-1], v)) < 0:
+                    v = tuple(-a for a in v)
+            values.append(v)
+        if count == 1:
+            return values*frames
+        result = []
+        for i, (a, b) in enumerate(zip(indices, indices[1:])):
+            for t in range(a, b):
+                result.append(tuple(x+(y-x)*(t-a)/(b-a) for x, y in zip(values[i], values[i+1])))
+        return result+values[-1:]
+
+    if not 1 <= frames <= 4096:
+        raise ValueError('invalid camera length')
+    tracks = []
+    for i in range(3):
+        q = channel('h' if simple & (1 << i) else 'hhh', (0., 0., 0., 1.))
+        t = channel('fff', (0., 0., 0.))
+        tracks.append((q, t))
+    rows = []
+    for i in range(frames):
+        q = tracks[1][0][i]
+        values = (*(v/math.hypot(*q) for v in q), *tracks[1][1][i], *tracks[2][1][i])
+        rows.append(' '.join(f'{v:.9g}' for v in values))
+    return ('camera '+str(frames)+'\n'+'\n'.join(rows)+'\n').encode('ascii')
+
+
+def animation_notes(member, bones, frames, cameras=None):
     """Read version 14 notes after the optional root tracks, without decoding poses."""
     if bones > 128:
         raise ValueError('too many animation bones')
@@ -91,8 +142,13 @@ def animation_notes(member, bones, frames):
         raise ValueError('oversized animation')
     width = (bones+7)//8
     pos = 2*width
+    names = []
     for _ in range(bones):
-        pos = data.index(0, pos)+1
+        end = data.index(0, pos)
+        names.append(data[pos:end].lower())
+        pos = end+1
+    if cameras is not None and names == [b'tag_origin', b'tag_view_cam', b'tag_guy_feet']:
+        cameras.append(camera_keys(data, pos, frames, data[width]))
     for bone in range(bones):
         simple = data[width+bone//8] & (1 << (bone % 8))
         for stride in (2 if simple else 6, 12):

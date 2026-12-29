@@ -26,6 +26,7 @@ typedef struct {
     unsigned checkpointTick, checkpointId;
     int deferred; /* 1 captures a candidate, 2 publishes that same candidate. */
     SpCastMember **actors;
+    int (*camera)(const SpCastMember *, const char *, float (*)[3]);
     SpInventory inventory;
     SpPresentation display;
     const char *hands;

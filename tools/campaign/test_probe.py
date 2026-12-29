@@ -148,6 +148,33 @@ class ScriptTests(unittest.TestCase):
         """)
         self.assertEqual(row['result'], 'stopped function complete')
 
+    def test_camera_track_holds_last_pose(self):
+        import calls_data
+        import io
+        tracks = []
+        rig = (b'\0\0tag_origin\0tag_view_cam\0tag_guy_feet\0'+bytes(4)
+               +struct.pack('<HH6f', 0, 2, 1, 2, 3, 5, 6, 7)+bytes(4)+b'\0')
+        calls_data.animation_notes(io.BytesIO(rig), 3, 2, tracks)
+        self.assertEqual(len(tracks), 1)
+        body = b"""
+        #using_animtree("fixture");
+        main() {
+            cam = spawn("script_model",(10,0,0));
+            cam setmodel("xmodel/camera");
+            cam setflaggedanimknobrestart("flip", %turn);
+            if (cam gettagorigin("tag_guy_feet") != (11,2,3)) bad_first();
+            cam waittillmatch("flip","end");
+            wait .10;
+            if (cam gettagorigin("tag_guy_feet") != (15,6,7)) bad_last();
+            complete();
+        }
+        """
+        data = (b"clip turn 1 20 0\n"+tracks[0]+
+                b"tag xmodel/camera tag_view_cam 1 0 0 0 1 0 0 0 1 0 0 60\n"
+                b"tag xmodel/camera tag_guy_feet 1 0 0 0 1 0 0 0 1 0 0 0\n")
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', data+sweep.script_input({'maps/demo.gsc': body}))
+        self.assertEqual(row['result'], 'stopped function complete')
+
     def test_animation_callback(self):
         body = b"""
         main() {

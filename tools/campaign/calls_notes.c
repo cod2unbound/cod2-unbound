@@ -55,8 +55,11 @@ static const char *Note(const char *clip, unsigned index, float *fraction)
     return NULL;
 }
 
+static SpHost *clockHost;
 void CallsNotesStart(SpMission *mission)
 {
+    clockHost = mission->world->host;
+    mission->camera = CallsCameraPose;
     if (used) mission->note = Note;
 }
 
@@ -117,5 +120,65 @@ int CallsCompanion(SpCastMember *a, const char *clip)
     if (!strcmp(clip+(suffix-up),"_straight")) a->straight = clip;
     else if (!strcmp(clip+(suffix-up),"_down")) a->down = clip;
     else return 0;
+    return 1;
+}
+
+/* The camera joint supplies the rotation and translation. Its child
+   locates the player's feet relative to the moving camera. */
+typedef struct {
+    const SpClip *clip;
+    float (*samples)[10];
+} CameraTrack;
+static CameraTrack cameras[32];
+static unsigned cameraCount;
+
+void CallsReadCamera(const SpClip *clip, unsigned frames)
+{
+    if (cameraCount >= 32 || !frames || frames > 4096 || frames != clip->frames+1)
+        Failure("camera-length",frames);
+    CameraTrack *c = cameras+cameraCount++;
+    c->clip = clip;
+    c->samples = Z_MallocInternal(frames*sizeof(*c->samples));
+    for (unsigned i = 0; i < frames; ++i) {
+        float *p = c->samples[i];
+        for (int j = 0; j < 10; ++j)
+            if (scanf("%f",p+j) != 1 || !isfinite(p[j])) Failure("camera-sample",i);
+        float norm = p[0]*p[0]+p[1]*p[1]+p[2]*p[2]+p[3]*p[3];
+        if (getchar() != '\n' || !(norm > .99f && norm < 1.01f)) Failure("camera-axis",i);
+    }
+}
+
+int CallsCameraClip(const char *name)
+{
+    for (unsigned i = 0; name && i < cameraCount; ++i)
+        if (!strcmp(cameras[i].clip->name,name)) return i+1;
+    return 0;
+}
+
+int CallsCameraPose(const SpCastMember *a, const char *tag, float (*out)[3])
+{
+    extern void QuatToAxis(const float *,vec3_t *);
+    int n = CallsCameraClip(a->motion.animation);
+    if (!n || !clockHost || strcasecmp(tag,"tag_guy_feet")) return 0;
+    const vec3_t *view = MissionFindTag(a->body,"tag_view_cam");
+    const vec3_t *feet = MissionFindTag(a->body,tag);
+    if (!view || !feet) return 0;
+    CameraTrack *c = cameras+n-1;
+    const SpTrack *track = &a->motion;
+    unsigned age = clockHost->state.tick-track->began;
+    float time = age*(SP_TICK_MS*.001f)*track->rate*c->clip->rate;
+    float phase = fminf(c->clip->frames,time);
+    unsigned lo = (unsigned)phase, hi = lo < c->clip->frames ? lo+1 : lo;
+    float p[10];
+    for (int j = 0; j < 10; ++j) {
+        float x = c->samples[lo][j];
+        p[j] = x+(phase-lo)*(c->samples[hi][j]-x);
+    }
+    QuatToAxis(p,out);
+    for (int j = 0; j < 3; ++j) {
+        out[3][j] = view[3][j]+p[4+j];
+        for (int k = 0; k < 3; ++k)
+            out[3][j] += out[k][j]*(feet[3][k]-view[3][k]+p[7+k]);
+    }
     return 1;
 }
