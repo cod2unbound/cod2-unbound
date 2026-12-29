@@ -83,7 +83,7 @@ static void Spawn(void)
 static void Use(scr_entref_t ref)
 {
     Gun *g = Get(Scr_GetEntityRef(0));
-    if (!GunUse(level,g,Id(ref))) Stop("method turret-not-available");
+    Scr_AddBool(GunUse(level,g,Id(ref)));
 }
 
 static void CanUse(scr_entref_t ref)

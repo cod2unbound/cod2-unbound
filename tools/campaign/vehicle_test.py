@@ -77,8 +77,8 @@ class Vehicles(unittest.TestCase):
             b = getent("other","targetname");
             if (!(a canuseturret(g))) unavailable();
             a.health = 90;
-            a useturret(g);
-            a useturret(g);
+            if (!(a useturret(g)) || !(a useturret(g))) failed_claim();
+            if (b useturret(g)) stolen();
             if (!isturretactive(g) || b canuseturret(g)) double_claim();
             a waittill("turret_active");
             if (a getturret() != g || g getturretowner() != a) no_owner();
