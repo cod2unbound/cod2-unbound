@@ -74,6 +74,7 @@ const SpField spObjectiveFields[] = {
     SP_FIELD(SpObjective, state, "string16"), SP_FIELD(SpObjective, text, "string512"),
     SP_FIELD(SpObjective, argument, "string64"),
     SP_FIELD(SpObjective, icon, "string96"), SP_FIELD(SpObjective, location, "vec3"),
+    SP_FIELD(SpObjective, ringUntil, "u32"),
     SP_FIELD(SpObjective, additional, "bool"), SP_FIELD(SpObjective, markers, "mask"),
     SP_FIELD(SpObjective, points, "vec3[32]"),
     SP_FIELD(SpObjective, positioned, "bool"), SP_FIELD(SpObjective, entity, "slot+generation"), {0}
@@ -106,7 +107,7 @@ void MissionPresentation(SpPresentation *data, SpHost *h)
 {
     ui = data;
     host = h;
-    CallsObjectivesStart(ui);
+    CallsObjectivesStart(ui,host);
     CallsShockStart(ui,host);
     CallsSunStart(ui);
     CallsTracersStart(ui,host);
@@ -421,7 +422,7 @@ BuiltinFunction MissionDisplayFunction(const char *name)
         {"setsunlight",CallsSetSun}, {"resetsunlight",CallsResetSun},
         {"bullettracer",CallsTracer}, {"playrumbleonpos",CallsRumbleAt}, {"earthquake",CallsEarthquake}, {"setblur",Blur}, {"objective_add",AddObjective}, {"objective_current",CallsCurrent},
         {"objective_additionalcurrent",CallsAdditional}, {"objective_additionalposition",CallsMarker},
-        {"objective_string_nomessage",String}, {"objective_state",State},
+        {"objective_ring",CallsRing}, {"objective_string_nomessage",String}, {"objective_state",State},
         {"objective_string",String}, {"objective_icon",Icon}, {"objective_delete",RemoveObjective},
         {"objective_position",MoveObjective}, {"objective_onentity",MoveObjective},
         {"iprintln",Hint}, {"iprintlnbold",Hint}, {"cinematic",Cinematic}, {"changelevel",ChangeLevel}, {0}

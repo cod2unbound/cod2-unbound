@@ -65,6 +65,7 @@ previous generation. This rolls back the private profile together with
 its checkpoint. The tool verifies that generation in a fresh worker
 before writing anything and keeps the backup intact.
 
+Version 22 records when each objective ring expires.
 Version 21 stores the sunlight override and its three color channels.
 Version 20 saves the view kick, active shock profile, timing and reverb ownership.
 Version 19 saves the player’s health shield.

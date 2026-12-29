@@ -364,6 +364,7 @@ class ScriptTests(unittest.TestCase):
                 objective_additionalcurrent(1);
                 objective_current(2);
                 objective_additionalcurrent(2);
+                objective_ring(2);
                 objective_additionalposition(2,0,(1,2,3));
                 objective_additionalposition(2,1,(4,5,6));
                 objective_additionalposition(2,0,(0,0,0));

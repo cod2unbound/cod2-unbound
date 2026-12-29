@@ -77,6 +77,7 @@ int main(void)
     assert(!SpTracerSegment(tr,2,start,end));
     const SpObjective *obj = mission->display.objectives+2;
     assert(mission->display.current == 2 && obj->additional && !obj[-1].additional);
+    assert(obj->ringUntil == 20);
     assert(obj->markers == 2 && obj->points[1][2] == 6);
     assert(!strcmp(obj->text,"LEFT") && !strcmp(obj->argument,"7") && !mission->display.hintUntil);
     assert(mission->display.rumbles[0].loop && !mission->display.rumbles[1].def);

@@ -5,7 +5,12 @@ extern int Scr_GetInt(unsigned);
 extern void Scr_GetVector(unsigned, float *);
 static SpPresentation *ui;
 
-void CallsObjectivesStart(SpPresentation *data) { ui = data; }
+static SpHost *host;
+void CallsObjectivesStart(SpPresentation *data, SpHost *level)
+{
+    ui = data;
+    host = level;
+}
 
 static int Index(void)
 {
@@ -23,6 +28,11 @@ void CallsCurrent(void)
 void CallsAdditional(void)
 {
     ui->objectives[Index()].additional = 1;
+}
+
+void CallsRing(void)
+{
+    ui->objectives[Index()].ringUntil = host->state.tick+1000/SP_TICK_MS;
 }
 
 void CallsMarker(void)

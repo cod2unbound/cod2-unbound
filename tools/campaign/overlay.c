@@ -127,7 +127,8 @@ static void Objectives(const SpPresentation *ui, const SpFrame *f, int list)
         if (!*o->state || !strcmp(o->state, "invisible") || !strcmp(o->state, "empty"))
             continue;
         int current = (ui->current == i || o->additional) && strcmp(o->state, "done");
-        if (!current && !list)
+        int ping = o->ringUntil > f->state.tick;
+        if (!current && !ping && !list)
             continue;
         const char *title = Local(o->text), *slot = strstr(title,"&&1");
         char line[1024];
@@ -137,7 +138,7 @@ static void Objectives(const SpPresentation *ui, const SpFrame *f, int list)
         }
         Text(title, 24, y, .63f, current ? gold : light, 0);
         y += 18;
-        if (!current || (!o->positioned && !o->markers)) continue;
+        if ((!current && !ping) || (!o->positioned && !o->markers)) continue;
         const float *point = o->positioned ? o->location : NULL;
         if (o->entity.generation) {
             point = NULL;
@@ -156,7 +157,17 @@ static void Objectives(const SpPresentation *ui, const SpFrame *f, int list)
             const float *p = k < 0 ? point : o->points[k];
             if (!p) continue;
             float bearing = atan2f(p[1]-f->state.eye[1],p[0]-f->state.eye[0])-f->state.player.yaw;
-            Rect(53-radius*sinf(bearing)*sy/sx,418-radius*cosf(bearing),4,6,gold,white);
+            float x = 55-radius*sinf(bearing)*sy/sx, y = 421-radius*cosf(bearing);
+            Rect(x-2,y-3,4,6,gold,white);
+            if (ping) {
+                float remaining = (o->ringUntil-f->state.tick)*SP_TICK_MS*.001f;
+                float r = 4+10*(1-remaining);
+                float color[4] = {gold[0],gold[1],gold[2],remaining};
+                for (int j = 0; j < 32; ++j) {
+                    float a = j*(float)M_PI/16;
+                    Rect(x+r*cosf(a)*sy/sx,y+r*sinf(a),1.5f,1.5f,color,white);
+                }
+            }
         }
     }
 }

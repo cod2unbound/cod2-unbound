@@ -17,7 +17,7 @@ typedef struct {
     char state[16], text[512], icon[96];
     float location[3];
     int positioned, additional;
-    unsigned markers;
+    unsigned markers, ringUntil;
     float points[32][3];
     char argument[64];
     SpId entity;
