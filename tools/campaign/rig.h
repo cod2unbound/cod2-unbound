@@ -11,6 +11,6 @@ typedef struct {
 } SpRig;
 
 int SpRigCreate(SpRig *, int, const char **, const char **, int, const char **, int);
-int SpRigDraw(SpRig *, const float *, const float *, int);
+int SpRigDraw(SpRig *, const float *, const float *, int, int);
 void SpRigPlay(SpRig *, int, float, float);
 #endif

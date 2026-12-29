@@ -1,5 +1,6 @@
 #include "probe.h"
 #include "rig.h"
+#include "collision.h"
 
 extern XAnim *XAnimCreateAnims(const char *, int, Alloc_t);
 extern void XAnimBlend(XAnim *, unsigned, const char *, unsigned, unsigned, unsigned);
@@ -64,7 +65,7 @@ int SpRigCreate(SpRig *rig, int handle, const char **models, const char **tags, 
     return rig->object != NULL;
 }
 
-int SpRigDraw(SpRig *rig, const float *origin, const float *angles, int firstPerson)
+int SpRigDraw(SpRig *rig, const float *origin, const float *angles, int firstPerson, int rootMotion)
 {
     if (!rig->object)
         return 0;
@@ -82,7 +83,7 @@ int SpRigDraw(SpRig *rig, const float *origin, const float *angles, int firstPer
     if (!firstPerson)
         entity.lighting.origin[2] += 24;
     AnglesToAxis(angles, entity.axis);
-    if (!firstPerson && rig->tree) {
+    if (rootMotion && rig->tree) {
         extern float XAnimGetTime(const XAnimTree *,unsigned);
         extern void XAnimGetAbsDelta(const XAnim *,unsigned,float *,float *,float);
         extern void MatrixMultiply(const float (*)[3],const float (*)[3],float (*)[3]);
@@ -112,6 +113,7 @@ typedef struct {
     SpId id;
     const char *models[4], *clip, *tag;
     unsigned began;
+    float previous[3], direction;
 } ActorView;
 
 /* Client handles 1024..1151 are reserved for the player's weapons. */
@@ -143,9 +145,18 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
         tags[count] = a->weaponTag;
         parts[count++] = a->weapon;
     }
+    int same = v->id.generation == a->id.generation && v->id.slot == a->id.slot;
+    SpEntity *e = mission->world->host->entities+pose->id.slot;
+    float dx = pose->origin[0]-v->previous[0], dy = pose->origin[1]-v->previous[1];
+    float distance2 = dx*dx+dy*dy;
+    int walking = same && !e->parent.generation && distance2 > .01f && distance2 < 16*16;
+    float direction = walking ? atan2f(dy,dx)*(180/(float)M_PI) : v->direction;
     const char *clip = a->animation;
-    if (!clip && a->head) clip = "pistol_standaim_idle";
-    if (!v->rig.object || v->id.generation != a->id.generation || v->id.slot != a->id.slot ||
+    if (!clip && a->head) {
+        if (a->weapon) clip = walking ? "patrolwalk_swagger" : "patrolstand_idle";
+        else clip = walking ? "standunarmed_walk_plain" : "standunarmed_idle_loop";
+    }
+    if (!v->rig.object || !same ||
         v->tag != a->weaponTag || memcmp(v->models,parts,sizeof(parts)) || v->clip != clip) {
         if (v->rig.tree) XAnimClearTree(v->rig.tree);
         if (v->rig.object) Com_SafeClientDObjFree(handle);
@@ -154,12 +165,29 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
         fprintf(stderr,"Rig %u %s %s %s %s %s\n",a->id.slot,a->body,a->head ? a->head : "-",
                 a->hat ? a->hat : "-",a->weapon ? a->weapon : "-",clip ? clip : "-");
         if (!SpRigCreate(&v->rig,handle,parts,tags,count,&clip,clip ? 1 : 0)) return 0;
-        if (clip && a->rate != 1) SpRigPlay(&v->rig,1,a->rate,0);
+        if (a->animation && a->rate != 1) SpRigPlay(&v->rig,1,a->rate,0);
     } else if (clip && v->began != a->began) {
         v->began = a->began;
         SpRigPlay(&v->rig,1,a->rate,0);
     }
-    if (draw) SpRigDraw(&v->rig,pose->origin,pose->angles,0);
+    memcpy(v->previous,pose->origin,sizeof(v->previous));
+    v->direction = direction;
+    if (draw) {
+        SpPose p = *pose;
+        if (!a->animation && walking) p.angles[1] = direction;
+        /* Path nodes can be above ground. Settle the visual root on a
+           walkable surface without shifting attached riders or jumps. */
+        if (a->head && !e->parent.generation && (!a->scripted || fabsf(a->finish[2]) < 8)) {
+            vec3_t to, mins = {-4,-4,0}, maxs = {4,4,8};
+            memcpy(to,p.origin,sizeof(to));
+            to[2] -= 72;
+            trace_t hit;
+            SpTrace(mission->world,&hit,p.origin,to,mins,maxs,0x02810011);
+            if (!hit.startsolid && hit.fraction < 1 && hit.normal[2] > .65f)
+                p.origin[2] -= hit.fraction*72;
+        }
+        SpRigDraw(&v->rig,p.origin,p.angles,0,a->animation && a->scripted);
+    }
     return 1;
 }
 

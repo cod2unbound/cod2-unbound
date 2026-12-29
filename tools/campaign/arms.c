@@ -369,7 +369,7 @@ void SpArmsDraw(refdef_t *camera)
             camera->fov_y = atanf(tanf(camera->fov_x*(float)M_PI/360)*camera->height/camera->width)*360/(float)M_PI;
         }
         CG_WeaponRunXModelAnims(ps, &cg_weaponsArray[id]);
-        SpRigDraw(&arms.guns[id], camera->vieworg, ps->viewangles, 1);
+        SpRigDraw(&arms.guns[id], camera->vieworg, ps->viewangles, 1, 0);
     }
     for (int i = 0; i < 16; ++i) {
         Projectile *g = arms.grenades+i;
