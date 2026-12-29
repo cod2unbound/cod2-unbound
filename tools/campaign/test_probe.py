@@ -242,11 +242,14 @@ class ScriptTests(unittest.TestCase):
                 e disableaimassist();
                 e setcandamage(false);
                 if (gettime() != 250) late_damage();
+                refill = spawn("weapon_dummy", (50,0,0));
+                if (refill.model != "xmodel/prop_test") wrong_refill();
                 level.player openmenu("invert_axis1");
                 setblur(5, .1);
                 level.player waittill("menuresponse", menu, reply);
                 if (menu != "invert_axis1" || reply != "try_invert") bad_response();
                 if (isdefined(g) || isdefined(getent("grenade","classname"))) stale_grenade();
+                if (isdefined(refill)) stale_pickup();
                 if (gettime() != 300) early();
                 reached();
             }"""})

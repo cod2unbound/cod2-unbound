@@ -494,6 +494,8 @@ static void RandomInt(void)
     Scr_AddInt((int)(((uint64_t)RandomBits() * n) >> 32));
 }
 static void RandomFloat(void) { Scr_AddFloat((RandomBits() >> 8) * (1.f / 16777216) * Scr_GetFloat(0)); }
+static const char *gunModels[SP_WEAPONS];
+
 static void Spawn(void)
 {
     const char *cls = Scr_GetString(0);
@@ -501,6 +503,14 @@ static void Spawn(void)
     unsigned slot = e->pose.id.slot;
     records[slot] = (Record){0};
     Write(slot, "classname", Copy(cls));
+    if (!strncasecmp(cls,"weapon_",7)) {
+        const char *model = gunModels[SpWeaponIndex(&mission.live.inventory,cls+7)];
+        if (model) {
+            Write(slot,"model",model);
+            e->visible = 1;
+            SpBodyFor(&levelWorld,e->pose.id);
+        }
+    }
     Scr_GetVector(1, e->pose.origin);
     if (Scr_GetNumParam() > 2)
         Write(slot, "spawnflags", Copy(Scr_GetString(2)));
@@ -830,8 +840,6 @@ static void Velocity(scr_entref_t r)
     if (r.entnum || r.classnum) Stop("method nonplayer-velocity");
     Scr_AddVector(host.state.velocity);
 }
-
-static const char *gunModels[SP_WEAPONS];
 
 void MissionGun(const char *name, const char *model)
 {
@@ -1528,6 +1536,11 @@ int MissionTick(SpHost *h)
         SpCommand *event = h->queue + i;
         if (!SpResolve(h, event->source))
             continue;
+        if (!strcmp(event->name,"item_taken")) {
+            /* Infinite supplies watch the pickup entity's lifetime. */
+            Delete((scr_entref_t){.entnum = event->source.slot});
+            continue;
+        }
         unsigned name = SL_GetString_(event->name, 0, 0xf);
         int trigger = !strcmp(event->name, "trigger");
         if (getenv("COD2_CAMPAIGN_TRACE")) fprintf(stderr,"Notify %u %u %s %s\n",h->state.tick,event->source.slot,event->name,Read(event->source.slot,"targetname") ?: "-");

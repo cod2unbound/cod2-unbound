@@ -25,6 +25,9 @@ static int Step(SpHost *h)
     }
     if (h->state.tick == 6) {
         mission->projectiles[0].index = 0;
+        SpEntity *refill = h->entities+h->count-1;
+        assert(refill->visible && refill->pose.origin[0] == 50);
+        assert(SpEmit(h,refill->pose.id,"item_taken"));
         assert(!strcmp(mission->display.menu,"invert_axis1"));
         strcpy(mission->display.reply,"try_invert");
         mission->display.inverted = 1;

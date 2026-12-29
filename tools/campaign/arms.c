@@ -133,7 +133,10 @@ static int Pickup(SpPlayer *p)
         if (!e->visible)
             continue;
         int n = PickupIndex(p->scene, i);
-        if (!n || arms.inv->items[n].owned)
+        if (!n) continue;
+        SpWeapon *item = arms.inv->items+n;
+        if (item->owned && ((item->kind != SP_FRAG && item->kind != SP_SMOKE) ||
+                            item->clip >= item->capacity || !item->initial))
             continue;
         const float *o = e->pose.origin, *eye = h->state.eye;
         float d = hypotf(hypotf(o[0]-eye[0], o[1]-eye[1]), o[2]-eye[2]);
@@ -155,13 +158,22 @@ static int Pickup(SpPlayer *p)
     SpInventory *inv = arms.inv;
     if (inv->items[index].kind == SP_PRIMARY && inv->slots[0] && inv->slots[1])
         SpTake(inv, inv->selected);
-    if (!SpGive(inv, index))
+    SpWeapon *item = inv->items+index;
+    if (item->owned) {
+        item->clip += item->initial;
+        if (item->clip > item->capacity) item->clip = item->capacity;
+    } else if (!SpGive(inv, index)) {
         return 0;
+    }
     if (inv->items[index].kind == SP_PRIMARY)
         inv->selected = index;
     h->entities[best].visible = 0;
     fprintf(stderr, "Pickup %s tick %u\n", inv->items[index].name, h->state.tick);
-    return SpEmit(h, h->entities[best].pose.id, "trigger") && SpEmit(h, h->entities[0].pose.id, "weapon_taken");
+    SpId pickup = h->entities[best].pose.id;
+    if (!SpEmit(h, pickup, "trigger")) return 0;
+    if ((item->kind == SP_FRAG || item->kind == SP_SMOKE) && !SpEmit(h,pickup,"item_taken"))
+        return 0;
+    return SpEmit(h, h->entities[0].pose.id, "weapon_taken");
 }
 
 int SpArmsInput(SpPlayer *p)
