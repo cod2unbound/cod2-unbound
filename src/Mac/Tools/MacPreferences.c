@@ -152,7 +152,12 @@ use_default:
 void MacPreferences_PutString(const char *inKey, const char *inString)
 {
     FILE *f;
+#if COD2_APPLE_SDK
+    /* A truncated suffix can make the temporary file the original. */
+    char tmppath[sizeof(prefs_path) + sizeof(".tmp") - 1];
+#else
     char tmppath[520];
+#endif
     char line[MAX_LINE];
     int keylen;
     int found = 0;
@@ -165,6 +170,10 @@ void MacPreferences_PutString(const char *inKey, const char *inString)
     }
 #endif
     ensure_prefs_path();
+#if COD2_APPLE_SDK
+    if (!prefs_path[0])
+        return;
+#endif
     keylen = strlen(inKey);
 
     snprintf(tmppath, sizeof(tmppath), "%s.tmp", prefs_path);
