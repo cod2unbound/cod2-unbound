@@ -172,6 +172,47 @@ test('free cursor movement after capture cannot turn the view while play wants t
   assert(!move(), 'listener detached');
 });
 
+test('a single captured jump is ignored, but an abrupt flick reaches the canvas in order', () => {
+  const {canvas,document,window,Module,scope}=shell();
+  const delivered=[];
+  scope.MouseEvent=class extends Event {
+    constructor(type,init) {
+      super(type);
+      Object.defineProperties(this, {target:{value:canvas}, movementX:{value:init.movementX},
+        movementY:{value:init.movementY},timeStamp:{value:init.timeStamp}});
+    }
+  };
+  canvas.addEventListener('mousemove',e=>delivered.push([e.movementX,e.movementY]));
+  const lock=element=>{
+    document.pointerLockElement=element;
+    document.dispatchEvent(new Event('pointerlockchange'));
+  };
+  function move([timeStamp,movementX,movementY]) {
+    const event=new scope.MouseEvent('mousemove',{timeStamp,movementX,movementY});
+    window.dispatchEvent(event);
+    if (!event.cancelBubble) canvas.dispatchEvent(event);
+  }
+  Module.setGameMouseCapture(true,false);
+  lock(canvas);
+  // Chromium 156 on macOS, captured canvas. DevTools supplied the moves,
+  // including the isolated 780 px fault. Times rounded to tenths of a ms.
+  const recorded=[
+    [86.9,4,0],[87.7,4,0],[91.7,-4,0],[107.3,4,0],[122.9,-4,0],[139.1,4,0],
+    [157,780,0],[181.7,4,0],[194,4,0],[211.3,-4,0],[227.2,160,0],[244,-160,0],
+    [260.6,0,2],[277.2,0,3],[435.9,0,3],[436.1,0,4],[439.5,0,-3],[461.5,0,3],
+    [477.1,0,660],[494.3,0,-680],[510.4,0,4],
+  ];
+  recorded.forEach(move);
+  assert.deepEqual(delivered,recorded.filter(([t])=>t!==157).map(row=>row.slice(1)));
+  for (const row of [[700,1,0],[710,2,0],[720,-1,0],[730,-900,0]]) move(row);
+  lock(null);
+  lock(canvas);
+  move([740,900,0]);
+  assert.deepEqual(delivered.slice(-2),[[-1,0],[900,0]],'never carry a jump across captures');
+  move([900,0,-800]);
+  assert.deepEqual(delivered.at(-1),[0,-800],'no comparison after a pause');
+});
+
 test('the click to regain mouse capture does not also activate the primary binding', () => {
   for (const state of ['released','locked','menu','unsupported','synthetic']) {
     const {canvas,document,Module,click}=shell();
