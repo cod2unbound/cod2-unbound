@@ -113,7 +113,7 @@ extern void Com_SafeClientDObjFree(int), XAnimClearTree(XAnimTree *);
 typedef struct {
     SpRig rig;
     SpId id;
-    const char *models[4], *clip, *face, *tag;
+    const char *models[4], *clip, *face, *tag, *straight, *down;
     unsigned began, faceBegan;
     float previous[3], direction;
 } ActorView;
@@ -162,9 +162,11 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
         else if (a->weapon) clip = walking ? "patrolwalk_swagger" : "patrolstand_idle";
         else clip = walking ? "standunarmed_walk_plain" : "standunarmed_idle_loop";
     }
-    const char *face = clip && a->lookWeight > 0 ? a->face.animation : NULL;
+    int aimed = clip && clip == a->motion.animation && a->straight && a->down && a->directions[0];
+    const char *face = !aimed && clip && a->lookWeight > 0 ? a->face.animation : NULL;
     int changed = 0;
     if (!v->rig.object || !same || v->face != face ||
+        v->straight != (aimed ? a->straight : NULL) || v->down != (aimed ? a->down : NULL) ||
         v->tag != a->weaponTag || memcmp(v->models,parts,sizeof(parts)) || v->clip != clip) {
         if (v->rig.tree) XAnimClearTree(v->rig.tree);
         if (v->rig.object) Com_SafeClientDObjFree(handle);
@@ -172,8 +174,9 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
         memcpy(v->models,parts,sizeof(parts));
         fprintf(stderr,"Rig %u %s %s %s %s %s\n",a->id.slot,a->body,a->head ? a->head : "-",
                 a->hat ? a->hat : "-",a->weapon ? a->weapon : "-",clip ? clip : "-");
-        const char *layers[] = {clip,face};
-        if (!SpRigCreate(&v->rig,handle,parts,tags,count,layers,face ? 2 : clip ? 1 : 0)) return 0;
+        if (aimed) { v->straight = a->straight; v->down = a->down; }
+        const char *layers[] = {clip,aimed ? v->straight : face,v->down};
+        if (!SpRigCreate(&v->rig,handle,parts,tags,count,layers,aimed ? 3 : face ? 2 : clip ? 1 : 0)) return 0;
         v->face = face;
         changed = 1;
         if (a->motion.animation && a->motion.rate != 1) SpRigPlay(&v->rig,1,a->motion.rate,0);
@@ -181,6 +184,10 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
         changed = 1;
         v->began = a->motion.began;
         SpRigPlay(&v->rig,1,a->motion.rate,0);
+    }
+    if (aimed) {
+        for (int i = 1; i <= 3; ++i)
+            XAnimSetGoalWeight(v->rig.tree,i,a->directions[0]*a->directions[i],0,a->motion.rate,0,1,changed);
     }
     if (face && (changed || v->faceBegan != a->face.began)) {
         v->faceBegan = a->face.began;

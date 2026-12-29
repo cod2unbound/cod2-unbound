@@ -53,6 +53,8 @@ const SpField spCastFields[] = {
     SP_FIELD(SpCastMember, weaponTag, "string"),
     SP_FIELD(SpCastMember, finish, "f32[4]"), SP_FIELD(SpCastMember, scripted, "bool"),
     SP_FIELD(SpCastMember, lookWeight, "f32"),
+    SP_FIELD(SpCastMember, directions, "f32[4]"),
+    SP_FIELD(SpCastMember, straight, "string"), SP_FIELD(SpCastMember, down, "string"),
     SP_FIELD(SpCastMember, motion.animation, "string"),
     SP_FIELD(SpCastMember, motion.notify, "string"),
     SP_FIELD(SpCastMember, motion.began, "u32"),
@@ -1232,6 +1234,7 @@ static void PlayClip(scr_entref_t ref, const SpClip *clip, const char *notify, f
 {
     SpCastMember *a = Actor(ref);
     a->scripted = 0;
+    a->straight = a->down = NULL;
     PlayTrack(ref,&a->motion,clip,notify,rate);
 }
 
@@ -1264,23 +1267,27 @@ static void AnimScripted(scr_entref_t ref)
 static void SetAnim(scr_entref_t ref)
 {
     const SpClip *node = MissionNode(0);
+    if (!strncmp(node->name,"combat_",7) && CallsDirection(Actor(ref),node->name,Scr_GetFloat(1))) return;
     if (!strcmp(node->name,"scripted_look_straight") || !strcmp(node->name,"scripted_talking")) {
         Actor(ref)->lookWeight = Scr_GetFloat(1);
         return;
     }
-    PlayClip(ref,MissionClip(0),NULL,Scr_GetNumParam() > 3 ? Scr_GetFloat(3) : 1);
+    const SpClip *clip = MissionClip(0);
+    if (CallsCompanion(Actor(ref),clip->name)) return;
+    PlayClip(ref,clip,NULL,Scr_GetNumParam() > 3 ? Scr_GetFloat(3) : 1);
 }
 static void TalkAnim(scr_entref_t ref)
 {
-    const SpClip *clip = MissionClip(0);
+    const SpClip *clip = MissionNode(0);
     if (!strncmp(clip->name,"generic_talker_",15))
-        PlayTrack(ref,&Actor(ref)->face,clip,NULL,Scr_GetNumParam() > 3 ? Scr_GetFloat(3) : 1);
+        PlayTrack(ref,&Actor(ref)->face,MissionClip(0),NULL,Scr_GetNumParam() > 3 ? Scr_GetFloat(3) : 1);
     else SetAnim(ref);
 }
 static void ClearAnim(scr_entref_t ref)
 {
     SpCastMember *a = Actor(ref);
     const char *name = MissionNode(0)->name;
+    if (CallsDirection(a,name,0)) return;
     if (!strcmp(name,"scripted_look_straight") || !strcmp(name,"scripted_talking")) a->lookWeight = 0;
     if (a->face.animation && !strcmp(name,a->face.animation)) a->face = (SpTrack){0};
     if (a->motion.animation && !strcmp(name,a->motion.animation)) {

@@ -93,3 +93,29 @@ void CallsCustomAnim(scr_entref_t ref)
     scr_func_t entry = scrVmPub.top->u.codePosValue;
     Scr_FreeThread(Scr_ExecEntThreadNum(ref.entnum,ref.classnum,entry,0));
 }
+
+int CallsDirection(SpCastMember *a, const char *node, float weight)
+{
+    static const char *names[] = {"combat_directions","combat_up","combat_straight","combat_down"};
+    for (unsigned i = 0; i < 4; ++i) {
+        if (strcmp(node,names[i])) continue;
+        if (!(weight >= 0 && weight <= 1)) Failure("aim-weight",i);
+        a->directions[i] = weight;
+        return 1;
+    }
+    return 0;
+}
+
+/* The three synchronous leaves share a prefix and only the first one
+   owns a notify. Do not lose that track when the other two start. */
+int CallsCompanion(SpCastMember *a, const char *clip)
+{
+    const char *up = a->motion.animation;
+    if (!up || !a->motion.notify || !a->directions[0]) return 0;
+    const char *suffix = strrchr(up,'_');
+    if (!suffix || strcmp(suffix,"_up") || strncmp(up,clip,suffix-up)) return 0;
+    if (!strcmp(clip+(suffix-up),"_straight")) a->straight = clip;
+    else if (!strcmp(clip+(suffix-up),"_down")) a->down = clip;
+    else return 0;
+    return 1;
+}

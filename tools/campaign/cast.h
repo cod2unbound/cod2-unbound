@@ -14,6 +14,9 @@ typedef struct {
     const char *body, *head, *hat, *weapon, *weaponTag;
     SpTrack motion, face;
     float lookWeight;
+    /* Parent and child weights, with the flagged up clip as the clock. */
+    float directions[4];
+    const char *straight, *down;
 } SpCastMember;
 extern const SpField spCastFields[];
 #endif

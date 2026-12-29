@@ -111,6 +111,27 @@ class ScriptTests(unittest.TestCase):
         row = sweep.run_script(BUILD/'campaign_script','demo',data+sweep.script_input({'maps/demo.gsc':body}))
         self.assertEqual(row['result'],'returned')
 
+    def test_aim_layers_keep_the_flagged_clock(self):
+        body = b"""
+        #using_animtree("fixture");
+        main() {
+            e = spawn("script_model",(0,0,0));
+            e setmodel("xmodel/test");
+            e setanim(%combat_up, .1);
+            e setanim(%combat_straight, .5);
+            e setanim(%combat_down, .4);
+            e setanimknobrestart(%combat_directions, 1, 0, 1);
+            e setflaggedanimknobrestart("aim", %test_up, 1, 0, 1);
+            e setanimknobrestart(%test_straight, 1, 0, 1);
+            e setanimknobrestart(%test_down, 1, 0, 1);
+            e waittillmatch("aim", "end");
+            complete();
+        }
+        """
+        clips = b"".join(b"clip test_"+d+b" 4 20 0\n" for d in (b"up",b"straight",b"down"))
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', clips+sweep.script_input({'maps/demo.gsc': body}))
+        self.assertEqual(row['result'], 'stopped function complete')
+
     def test_animation_callback(self):
         body = b"""
         main() {
