@@ -71,6 +71,11 @@ The status line on stderr names the first unavailable call reached by the VM.
   If necessary the probe searches up and down by up to 144 units. `search_z`
   reports the initial height adjustment and `landing_z_delta` the final
   height relative to the authored start. A fallback can land on another floor.
+  Separately, `starts_checked` counts every authored start. `starts_supported`
+  counts walkable hits within 64 units below it, starting one unit above,
+  including solid brush models. The script worker's `spawn` distinguishes a
+  vehicle opening from an on-foot start. A vehicle anchor is provisional
+  until seat animation is available. The walker remains a static control.
 * The 192 by 108 CPU view draws world model zero with a depth buffer,
   near-plane clipping, normals and lightmaps. The terminal shows a reduced
   grayscale view. This measures geometry only. It omits surface textures,
@@ -91,6 +96,10 @@ The status line on stderr names the first unavailable call reached by the VM.
   alone does not count. `tick` is the frame reached at the last stop.
   The worker advances timed threads for up to 100 ticks, then reports
   `waiting` or `returned`. The two workers have independent map state.
+  `target_links` counts resolved target fields. `triggers` counts supported
+  trigger classes. The timer drives mover completion events even when all
+  VM threads are blocked on notifications. The VM worker alone lacks brush
+  collision and cannot infer contact with an inline model.
   Add `--require-wait` to fail on a map without an observed suspension.
 * `script.mp_name_matches` and `script.unmatched` partition compile-time
   requests by name and kind against the four stock multiplayer dispatch

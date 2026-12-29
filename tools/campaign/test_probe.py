@@ -146,6 +146,18 @@ class ScriptTests(unittest.TestCase):
         row = sweep.run_script(BUILD/'campaign_script', 'demo', b'tag xmodel/test tag_demo\n' + payload)
         self.assertEqual(row['result'], 'returned')
 
+    def test_mover_completion_reaches_waiter(self):
+        row = self.probe(b"""
+            main() {
+                e = spawn("script_origin", (0,0,0));
+                e moveto((40,10,20), .2, .05, .05);
+                e waittill("movedone");
+                if (e.origin != (40,10,20)) bad_position();
+                reached();
+            }""")
+        self.assertEqual(row['result'], 'stopped function reached')
+        self.assertEqual(row['tick'], 4)
+
     def test_mp_name_overlap(self):
         found = sweep.mp_bindings()
         self.assertTrue({'function getent', 'method giveweapon', 'method moveto', 'method settext'} <= found)

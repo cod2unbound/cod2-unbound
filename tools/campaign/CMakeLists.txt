@@ -16,7 +16,7 @@ function(campaign_target name)
   target_link_options(${name} PRIVATE -Wl,-dead_strip)
 endfunction()
 
-campaign_target(campaign_map map.c view.c host.c
+campaign_target(campaign_map map.c view.c host.c world.c collision.c
   ${pc}/qcommon/com_bsp_load_obj.c ${pc}/qcommon/md4.c
   ${pc}/qcommon/cm_load_obj.c ${pc}/qcommon/cm_test.c ${pc}/qcommon/cm_mesh.c
   ${pc}/qcommon/cm_trace.c ${pc}/qcommon/cm_tracebox.c ${pc}/universal/com_math.c)
@@ -29,7 +29,7 @@ endforeach()
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/slots.inc" CONTENT "${slots}")
 set_source_files_properties(${pc}/script/scr_vm.c PROPERTIES COMPILE_DEFINITIONS
   "Scr_SetThreadWaitTime=MissionWait;Scr_SetThreadNotifyName=MissionNotifyWait")
-campaign_target(campaign_script script.c mission.c host.c
+campaign_target(campaign_script script.c mission.c host.c world.c
   ${pc}/universal/com_math.c
   ${pc}/script/scr_main.c ${pc}/script/scr_compiler.c ${pc}/script/scr_yacc.c
   ${pc}/script/scr_parsetree.c ${pc}/script/scr_vm.c ${pc}/script/scr_variable.c
@@ -39,6 +39,8 @@ target_include_directories(campaign_script PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"
 include(CTest)
 if(BUILD_TESTING)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  campaign_target(campaign_world_test host.c world.c world_test.c)
+  add_test(NAME world COMMAND campaign_world_test)
   campaign_target(campaign_host_test host.c host_test.c)
   add_test(NAME lifetime COMMAND campaign_host_test)
   campaign_target(campaign_view_test view.c view_test.c)

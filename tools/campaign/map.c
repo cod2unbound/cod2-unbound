@@ -1,5 +1,6 @@
 /* Read one or more length-delimited BSPs from stdin in the same host. */
 #include "probe.h"
+#include "collision.h"
 #include <stdarg.h>
 
 extern void Com_LoadBsp(const char *);
@@ -148,7 +149,7 @@ static int Input(Player *player, int key)
 
 static int RunMap(char **argv)
 {
-    if (!SpBegin(&host, 1, 1))
+    if (!SpBegin(&host, 32768, 1))
         return 2;
     long bytes = strtol(argv[1], NULL, 10);
     if (bytes < 320 || bytes > (192 << 20))
@@ -172,6 +173,31 @@ static int RunMap(char **argv)
     traces.checkcount.partitions = CM_Hunk_Alloc(cm.partitionCount * sizeof(unsigned short), "partitions", 0);
     traces.checkcount.edges = CM_Hunk_Alloc(cm.edgeCount * sizeof(int), "edges", 0);
     traces.checkcount.verts = CM_Hunk_Alloc(cm.vertCount * sizeof(int), "verts", 0);
+
+    SpWorld scene;
+    SpRecord *records = SpAlloc(&host, host.capacity * sizeof(*records));
+    if (!records || !SpSpawn(&host) || !SpParse(&host, records, cm.entityString, cm.numEntityChars) ||
+        !SpPrepare(&scene, &host, records, ""))
+        Com_Error(ERR_DROP, "Cannot parse map entities");
+    unsigned checked = 0, clear = 0, supported = 0;
+    for (unsigned i = 1; i < host.count; ++i) {
+        const char *cls = SpRead(records+i, "classname");
+        if (!cls || strcmp(cls, "info_player_start"))
+            continue;
+        checked++;
+        vec3_t low, high, mins = {-15,-15,0}, maxs = {15,15,72};
+        memcpy(low, host.entities[i].pose.origin, sizeof(low));
+        memcpy(high, low, sizeof(high));
+        high[2] += 1;
+        low[2] -= 64;
+        trace_t trace;
+        SpTrace(&scene, &trace, high, low, mins, maxs, 0x02810011);
+        if (!trace.startsolid && !trace.allsolid) {
+            clear++;
+            if (trace.fraction < 1 && trace.normal[2] >= .7f)
+                supported++;
+        }
+    }
 
     int show = !strcmp(argv[6], "interactive");
     int grounded = 0, steps = 0, offset = 0;
@@ -217,6 +243,7 @@ static int RunMap(char **argv)
     Frame after = Draw(map, &snapshot->state.player, 0);
     printf("{\"ticks\":%u,", snapshot->state.tick);
     free(snapshot);
+    printf("\"starts_checked\":%u,\"starts_clear\":%u,\"starts_supported\":%u,", checked, clear, supported);
     float distance = hypotf(player.feet[0] - start.feet[0], player.feet[1] - start.feet[1]);
     printf("\"search_z\":%d,\"landing_z_delta\":%.3f,", offset, start.feet[2] - startZ);
     printf("\"brushes\":%u,\"surfaces\":%d,\"grounded\":%d,\"steps\":%d,"

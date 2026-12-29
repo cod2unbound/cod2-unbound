@@ -1,6 +1,7 @@
-/* The script worker's local world. No engine settings, files or network. */
+/* The script worker's local levelWorld. No engine settings, files or network. */
 #include "probe.h"
 #include "mission.h"
+#include "world.h"
 #include <ctype.h>
 #include <strings.h>
 
@@ -22,8 +23,9 @@ extern scrVarPub_t scrVarPub;
 typedef struct { const char *key, *value; int saved; } Setting;
 typedef struct { const char *kind, *name; } Asset;
 typedef struct { int resource; unsigned tick; float vectors[3][3]; } SpEffect;
-typedef struct { const char *key, *value; } Pair;
-typedef struct { Pair *fields; unsigned count; } Record;
+typedef SpPair Pair;
+typedef SpRecord Record;
+static SpWorld levelWorld;
 typedef struct {
     Setting settings[512];
     Asset assets[8192];
@@ -62,11 +64,7 @@ static char *Copy(const char *s)
 
 static const char *Read(unsigned slot, const char *key)
 {
-    Record *r = records + slot;
-    for (unsigned i = 0; i < r->count; ++i)
-        if (!strcasecmp(r->fields[i].key, key))
-            return r->fields[i].value;
-    return NULL;
+    return SpRead(records + slot, key);
 }
 
 static void Write(unsigned slot, const char *key, const char *value)
@@ -128,18 +126,7 @@ void MissionRead(unsigned bytes)
             r->fields[i].key = Token(&start, end);
             r->fields[i].value = Token(&start, end);
         }
-        const char *origin = Read(slot, "origin"), *angles = Read(slot, "angles");
-        if (origin)
-            sscanf(origin, "%f %f %f", e->pose.origin, e->pose.origin+1, e->pose.origin+2);
-        if (angles)
-            sscanf(angles, "%f %f %f", e->pose.angles, e->pose.angles+1, e->pose.angles+2);
-        const char *cls = Read(slot, "classname");
-        if (cls && !strcmp(cls, "info_player_start") && !Read(0, "start")) {
-            host.entities[0].pose = (SpPose){.id = host.entities[0].pose.id};
-            memcpy(host.entities[0].pose.origin, e->pose.origin, sizeof(vec3_t));
-            memcpy(host.entities[0].pose.angles, e->pose.angles, sizeof(vec3_t));
-            Write(0, "start", "1");
-        }
+
     }
 }
 
@@ -425,8 +412,8 @@ static void Flag(scr_entref_t ref, const char *name, const char *value)
     Entity(ref.classnum, ref.entnum);
     Write(ref.entnum, name, value);
 }
-static void Solid(scr_entref_t ref) { Flag(ref, "solid", "1"); }
-static void NotSolid(scr_entref_t ref) { Flag(ref, "solid", "0"); }
+static void Solid(scr_entref_t ref) { SpBodyFor(&levelWorld, Entity(ref.classnum, ref.entnum)->pose.id)->solid = 1; }
+static void NotSolid(scr_entref_t ref) { SpBodyFor(&levelWorld, Entity(ref.classnum, ref.entnum)->pose.id)->solid = 0; }
 static void Disconnect(scr_entref_t ref) { Flag(ref, "paths", "0"); }
 static void Connect(scr_entref_t ref) { Flag(ref, "paths", "1"); }
 
@@ -536,6 +523,19 @@ static void Unlink(scr_entref_t ref)
     SpLink(&host, Entity(ref.classnum, ref.entnum)->pose.id, (SpId){0});
 }
 
+static void Motion(scr_entref_t ref, int turn)
+{
+    vec3_t to;
+    Scr_GetVector(0, to);
+    float t = Scr_GetFloat(1);
+    float accel = Scr_GetNumParam() > 2 ? Scr_GetFloat(2) : 0;
+    float decel = Scr_GetNumParam() > 3 ? Scr_GetFloat(3) : 0;
+    if (!SpMove(&levelWorld, Entity(ref.classnum, ref.entnum)->pose.id, turn, to, t, accel, decel))
+        Failure("motion", ref.entnum);
+}
+static void MoveTo(scr_entref_t ref) { Motion(ref, 0); }
+static void RotateTo(scr_entref_t ref) { Motion(ref, 1); }
+
 BuiltinFunction MissionFunction(const char *name)
 {
     static const struct { const char *name; void (*fn)(void); } table[] = {
@@ -593,6 +593,8 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "setturretignoregoals")) return (BuiltinMethod)IgnoreGoals;
     if (!strcmp(name, "linkto")) return (BuiltinMethod)Link;
     if (!strcmp(name, "unlink")) return (BuiltinMethod)Unlink;
+    if (!strcmp(name, "moveto")) return (BuiltinMethod)MoveTo;
+    if (!strcmp(name, "rotateto")) return (BuiltinMethod)RotateTo;
     return !strcmp(name, "setviewmodel") ? (BuiltinMethod)ViewModel : NULL;
 }
 
@@ -613,22 +615,50 @@ void MissionNotifyWait(unsigned thread, unsigned name)
         observed = 1;
     }
 }
+extern void Scr_NotifyNum(int, int, unsigned, unsigned), SL_RemoveRefToString(unsigned);
+extern unsigned SL_GetString_(const char *, unsigned, int);
 static int Tick(SpHost *h)
 {
     Scr_IncTime();
+    if (!SpWorldTick(&levelWorld, 0, NULL))
+        return 0;
+    for (unsigned i = 0; i < h->pending; ++i) {
+        SpCommand *event = h->queue + i;
+        if (!SpResolve(h, event->source))
+            continue;
+        unsigned name = SL_GetString_(event->name, 0, 0xf);
+        int trigger = !strcmp(event->name, "trigger");
+        if (trigger)
+            Scr_AddEntityNum(0, 0);
+        Scr_NotifyNum(event->source.slot, 0, name, trigger);
+        SL_RemoveRefToString(name);
+    }
     Scr_RunCurrentThreads();
     return 1;
 }
 void MissionStats(void)
 {
+    printf("spawn %s %u %u %u\n", levelWorld.vehicle.generation ? "vehicle" : "foot",
+           levelWorld.starts, levelWorld.targets, levelWorld.triggers);
     printf("tick %u\nresources %u\n", host.state.tick, mission.resources);
+}
+static int PendingMotion(void)
+{
+    for (unsigned i = 1; i < host.count; ++i) {
+        SpBody *b = levelWorld.bodies + i;
+        if (!b->dead && (b->move.duration || b->turn.duration) && SpResolve(&host, b->id))
+            return 1;
+    }
+    return 0;
 }
 void MissionRun(scr_func_t entry)
 {
+    if (!SpPrepare(&levelWorld, &host, records, FindSetting("mapname", 0)->value))
+        Failure("world", 0);
     InitLevel();
     Scr_FreeThread(Scr_ExecThread(entry, 0));
     Scr_RunCurrentThreads();
-    while (FindNextSibling(scrVarPub.timeArrayId) && host.state.tick < 100)
+    while ((FindNextSibling(scrVarPub.timeArrayId) || PendingMotion()) && host.state.tick < 100)
         if (!SpAdvance(&host, SP_TICK_MS, Tick, NULL, NULL))
             Failure("tick", host.state.tick);
     int waiting = FindNextSibling(scrVarPub.timeArrayId) || FindNextSibling(scrVarPub.pauseArrayId);

@@ -169,7 +169,9 @@ def run_script(exe, name, payload):
     stops = [line for line in lines if line.startswith(('failed ', 'stopped ', 'waiting', 'returned'))]
     def metric(prefix, default=None):
         return next((s[len(prefix):] for s in lines if s.startswith(prefix)), default)
-    return dict(first_wait=metric('wait '), tick=int(metric('tick ', 0)),
+    spawn = metric('spawn ', 'unknown 0 0 0').split()
+    return dict(spawn=spawn[0], starts=int(spawn[1]), target_links=int(spawn[2]),
+                triggers=int(spawn[3]), first_wait=metric('wait '), tick=int(metric('tick ', 0)),
                 resources=int(metric('resources ', 0)), compiled='compiled' in lines, files=sum(s.startswith('loaded ') for s in lines),
                 requests=needs, missing=[s[8:] for s in lines if s.startswith('missing ')],
                 result=stops[-1] if stops else f'process exit {result.returncode}', exit=result.returncode)
@@ -266,6 +268,10 @@ def main():
         requests = set(script.pop('requests', []))
         script['mp_name_matches'] = sorted(requests & mp)
         script['unmatched'] = sorted(requests - mp)
+        if args.check and row.get('entities') and not row['map']['exit']:
+            if not row['map']['starts_checked'] == row['entities']['starts'] == script.get('starts'):
+                print(f'{name}: player start count mismatch', file=sys.stderr)
+                bad = True
         if args.require_wait and not script.get('first_wait'):
             print(f'{name}: no VM wait observed', file=sys.stderr)
             bad = True
