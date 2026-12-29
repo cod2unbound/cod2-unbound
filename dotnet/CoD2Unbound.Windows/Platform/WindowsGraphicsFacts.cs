@@ -17,7 +17,7 @@ internal static unsafe class WindowsGraphicsFacts
     private const int CheckInterfaceSupport = 9;
     private const int GetDesc1 = 10;
 
-    internal static (string? Name, ulong DedicatedBytes, string? Driver) Read()
+    internal static (string? Name, ulong DedicatedBytes, string? Driver) Read(uint preference = HighPerformance)
     {
         if (CreateDXGIFactory1(in Factory6Id, out nint factory) < 0)
             return default;
@@ -30,7 +30,7 @@ internal static unsafe class WindowsGraphicsFacts
             {
                 Guid adapterId = iid;
                 nint adapter;
-                int result = enumerate(factory, index, HighPerformance, &adapterId, &adapter);
+                int result = enumerate(factory, index, preference, &adapterId, &adapter);
                 if (result < 0)
                     return (result, null);
                 try { return (result, ReadAdapter(adapter)); }
@@ -70,6 +70,29 @@ internal static unsafe class WindowsGraphicsFacts
         int end = text.IndexOf('\0');
         return new(end < 0 ? null : text[..end].ToString(), (ulong)description.DedicatedVideoBytes, ReadDriver(adapter),
             (description.Flags & SoftwareAdapter) != 0);
+    }
+
+    internal static string? ChipChoices(IEnumerable<string> names, string? saving, string? performance,
+        IEnumerable<(string Edition, string? Preference)> editions)
+    {
+        var chips = names.Where(name => name.Length > 0 && name is not
+            ("Microsoft Basic Render Driver" or "Microsoft Basic Display Adapter")).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (chips.Count < 2)
+            return null;
+        string Choice(string? value)
+        {
+            var setting = value?.Split(';', StringSplitOptions.TrimEntries)
+                .FirstOrDefault(part => part.StartsWith("GpuPreference=", StringComparison.OrdinalIgnoreCase));
+            return setting switch
+            {
+                null or "GpuPreference=0" => "Let Windows decide",
+                "GpuPreference=1" => saving is not null && chips.Contains(saving) ? $"Power saving · {saving}" : "Power saving",
+                "GpuPreference=2" => performance is not null && chips.Contains(performance) ? $"High performance · {performance}" : "High performance",
+                _ => "Check in Windows"
+            };
+        }
+        var lines = editions.Select(item => $"{item.Edition} · {Choice(item.Preference)}").ToArray();
+        return lines.Length == 0 ? null : string.Join("\n", lines);
     }
 
     internal static string[] AdapterNames()

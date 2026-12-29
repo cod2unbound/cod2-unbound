@@ -333,6 +333,23 @@ internal sealed partial class WindowsLauncherSession
             Setup.HasStoredKey ? "CD key looks right" : "No CD key stored");
     }
 
+    internal string? GraphicsChipChoices()
+    {
+        try
+        {
+            var names = WindowsGraphicsFacts.AdapterNames();
+            if (names.Length < 2)
+                return null;
+            using var preferences = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\DirectX\UserGpuPreferences");
+            var clients = inventory.Installed.Where(binary => binary.Role == EngineRole.Client)
+                .Select(binary => (binary.Edition == GameEdition.Cod2x ? "CoD2x" : "Original 1.3",
+                    preferences?.GetValue(binary.Path, null, Microsoft.Win32.RegistryValueOptions.DoNotExpandEnvironmentNames) as string));
+            return WindowsGraphicsFacts.ChipChoices(names, WindowsGraphicsFacts.Read(1).Name, WindowsGraphicsFacts.Read().Name, clients);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException
+                                      or DllNotFoundException or EntryPointNotFoundException) { return null; }
+    }
+
     internal bool ClientIsRunning => Game.State.Running || !inventory.FindRunning(EngineRole.Client, default).IsEmpty;
 
     internal bool HasClient(GameEdition edition) =>

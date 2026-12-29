@@ -104,6 +104,8 @@ public sealed partial class SettingsPage : Page
         if (detached)
             return;
         Fields.Children.Clear();
+        graphicsChip = null;
+        graphicsChoices = null;
         fillServerDownloads = null;
         updateCard = null;
         updateReason = null;
