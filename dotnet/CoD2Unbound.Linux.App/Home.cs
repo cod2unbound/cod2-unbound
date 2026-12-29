@@ -158,7 +158,7 @@ internal sealed partial class Window
 
     private nint HomeNews(LinuxHomeState state)
     {
-        var rows = new List<nint> { Row(Text("What’s New", "heading"), Space(),
+        var rows = new List<nint> { Row(Text("What's New", "heading"), Space(),
             Button(homeAllNews ? "Show less" : "See all", () => { homeAllNews = !homeAllNews; return Task.CompletedTask; }, "quiet")) };
         foreach (var item in LinuxTips.News(state, homeAllNews))
         {
@@ -187,7 +187,7 @@ internal sealed partial class Window
         string footer = !launcher.Updates.CanCheck && !launcher.Updates.State.IsBusy &&
             launcher.Servers.Library.DispatchesCheckedAt is null ? launcher.Updates.Instructions : state.NewsFoot;
         rows.Add(Row(Text(footer, "muted"), Space(),
-            Button("Release Notes", () => HomeNotes(LinuxTips.ReleaseVersion(launcher.Version, launcher.Updates.State)), "quiet")));
+            Button("What's New", () => HomeNotes(LinuxTips.ReleaseVersion(launcher.Version, launcher.Updates.State)), "quiet")));
         return Card([.. rows]);
     }
 

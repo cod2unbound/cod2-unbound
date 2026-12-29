@@ -27,7 +27,7 @@ internal sealed partial class Window
             creditDocument = null;
             return section == AboutSection.Credits ? SelectCredit(0) : Task.CompletedTask;
         }, aboutSection == section ? "selected" : "button");
-        var tabs = Row(Tab("Acknowledgements", AboutSection.Credits), Tab("Release Notes", AboutSection.Notes),
+        var tabs = Row(Tab("Acknowledgements", AboutSection.Credits), Tab("What's New", AboutSection.Notes),
             Tab("Help", AboutSection.Help), Button("Keyboard Shortcuts", () => Execute(ShellCommand.ShortcutHelp)));
         if (aboutSection == AboutSection.Overview) return tabs;
         var detail = aboutSection switch
@@ -75,11 +75,11 @@ internal sealed partial class Window
     {
         var releases = LinuxTips.Notes(launcher.Updates.State, launcher.Servers.Library);
         if (releases.IsEmpty)
-            return Card(Text("Release Notes", "heading"), Text("No release notes are saved on this computer.", "muted"));
+            return Card(Text("What's New", "heading"), Text("No release notes are saved on this computer.", "muted"));
         var shown = releases.FirstOrDefault(item => item.Version == releaseVersion) ?? releases[0];
         List<nint> rows =
         [
-            Row(Text("Saved release notes", "heading"), Space(),
+            Row(Text("What's New", "heading"), Space(),
                 Select([.. releases.Select(item => "Version " + ServerShort(item.Version, 32))], releases.IndexOf(shown), index =>
                 {
                     releaseVersion = releases[index].Version;

@@ -304,7 +304,7 @@ internal sealed partial class Window
         var state = launcher.Updates.State;
         var version = LinuxTips.ReleaseVersion(launcher.Version, state);
         var release = LinuxTips.Notes(state, launcher.Servers.Library).FirstOrDefault(item => item.Version == version);
-        List<nint> content = [Text("Updates", "heading"), UpdateControls(), Text($"What’s New in {version}", "heading")];
+        List<nint> content = [Text("Updates", "heading"), UpdateControls(), Text($"What's New in {version}", "heading")];
         if (release is null)
             content.Add(Card(Text("No notes for this version are saved on this computer.", "muted")));
         else

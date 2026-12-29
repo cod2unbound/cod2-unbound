@@ -36,7 +36,7 @@ internal static class LinuxJump
         (ShellCommand.LogsFolder, "Show Logs in Files"),
         (ShellCommand.CheckUpdates, "Check for Updates…"),
         (ShellCommand.ShortcutHelp, "Keyboard Shortcuts"),
-        (ShellCommand.ReleaseNotes, "Release Notes"),
+        (ShellCommand.ReleaseNotes, "What's New"),
         (ShellCommand.ReportProblem, "Report a Problem…"),
         (ShellCommand.ClearRecent, "Clear Recent Servers")
     ];
@@ -45,7 +45,8 @@ internal static class LinuxJump
     {
         foreach (var (command, title) in Menu)
             if (enabled(command))
-                yield return new(JumpGroup.Actions, command.ToString(), title, Keys: LauncherShortcuts.Keys(command));
+                yield return new(JumpGroup.Actions, command.ToString(), title,
+                    SearchName: command == ShellCommand.ReleaseNotes ? "Release Notes" : "", Keys: LauncherShortcuts.Keys(command));
         foreach (var target in JumpIndex.GameActions(running, quitting))
             if (target.Enabled && enabled(Enum.Parse<ShellCommand>(target.Id))) yield return target;
         foreach (var target in HostingActions(enabled)) yield return target;
@@ -77,7 +78,7 @@ internal static class LinuxJump
                     "Server Downloads…", "Game versions installed"],
                 "Privacy" => ["Match summaries", "Delete Match Summaries…", "CoD2 Unbound crash reports and usage data",
                     "Send CoD2x crash reports to the CoD2x project"],
-                "Updates" => ["Check for updates automatically", "What’s New"],
+                "Updates" => ["Check for updates automatically", "What's New"],
                 "Advanced" => ["Extra launch options", "Local game logs", "Show dismissed warnings again", "Reset Warnings", "Reset Settings…"],
                 "About" => ["Acknowledgements", "Review Problem Report…", "Help"],
                 _ => []

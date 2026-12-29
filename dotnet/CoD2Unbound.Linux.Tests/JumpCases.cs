@@ -57,6 +57,7 @@ internal static class JumpCases
             ("show history", ShellCommand.History), ("game data", ShellCommand.GameDataFolder),
             ("my files", ShellCommand.MyFilesFolder), ("show logs", ShellCommand.LogsFolder),
             ("check updates", ShellCommand.CheckUpdates), ("release notes", ShellCommand.ReleaseNotes),
+            ("what's new", ShellCommand.ReleaseNotes),
             ("a problem", ShellCommand.ReportProblem), ("clear recent", ShellCommand.ClearRecent),
             ("join selected", ShellCommand.JoinSelectedServer), ("close game", ShellCommand.CloseGame),
             ("hosting delete", ShellCommand.DeleteHostedServer), ("hosting retry", ShellCommand.RetryHostedExport)
