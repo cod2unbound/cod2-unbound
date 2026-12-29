@@ -42,6 +42,14 @@ int main(void)
     c = (SpControls){0,45,"w"};
     SpReact(&t,&o,&c);
     CHECK(!strcmp(c.keys,"w") && c.yaw == 45);
+    o.reloading = 1;
+    SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"c"));
+    o.reloading = 0;
+    o.clip = 2;
+    o.tick += 13;
+    SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"cr"));
     o.warning = 1;
     o.clip = 0;
     SpReact(&t,&o,&c);
@@ -49,7 +57,7 @@ int main(void)
     o.warning = 0;
     o.tick += 10;
     SpReact(&t,&o,&c);
-    CHECK(!strcmp(c.keys,"zr"));
+    CHECK(!strcmp(c.keys,"zr") && c.yaw == o.yaw+8);
     o.tick += 5;
     o.use = o.plant = 1;
     SpReact(&t,&o,&c);

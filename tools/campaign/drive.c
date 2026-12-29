@@ -96,7 +96,12 @@ void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)
         if (!t->walk) t->walk = now+9;
         *out = (SpControls){0,o->yaw,"z"};
         if (now < t->walk) strcpy(out->keys,"sc");
-    } else t->walk = 0;
+        else if (!o->seen) out->yaw += 8;
+    } else {
+        t->walk = 0;
+        /* Do not walk around a corner while unable to return fire. */
+        if (o->reloading || reload) *out = (SpControls){o->pitch,o->yaw,"c"};
+    }
     if (o->seen && o->armed && o->clip && !o->reloading) {
         t->lastSeen = now;
         out->pitch = o->aimPitch;

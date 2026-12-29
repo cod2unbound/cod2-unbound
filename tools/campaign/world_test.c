@@ -22,7 +22,7 @@ int main(void)
         "{\"classname\" \"info_player_start\" \"origin\" \"0 0 0\"}"
         "{\"classname\" \"trigger_radius\" \"radius\" \"8\" \"height\" \"10\" \"target\" \"lift\"}"
         "{\"classname\" \"script_brushmodel\" \"model\" \"*1\" \"targetname\" \"lift\" \"health\" \"10\"}"
-        "{\"classname\" \"trigger_use\" \"radius\" \"12\" \"height\" \"10\"}"
+        "{\"classname\" \"trigger_use\" \"hintstring\" \"PLANT\" \"radius\" \"12\" \"height\" \"10\"}"
         "{\"classname\" \"trigger_once\" \"radius\" \"10\" \"height\" \"10\"}"
         "{\"classname\" \"trigger_lookat\" \"model\" \"*2\"}"
         "{\"classname\" \"trigger_radius\" \"spawnflags\" \"9\" \"radius\" \"16\" \"height\" \"30\"}";
@@ -37,8 +37,10 @@ int main(void)
     assert(SpResolve(&h, lift) == h.entities+3);
     assert(SpWorldTick(&w, 1, NULL) && SpWorldTick(&w, 1, NULL));
     assert(Count(&h, "trigger") == 3);
+    assert(SpUseHint(&w) && !strcmp(SpUseHint(&w),"PLANT"));
     h.entities[0].pose.origin[0] = 50;
     assert(SpWorldTick(&w, 0, NULL));
+    assert(!SpUseHint(&w));
     h.entities[0].pose.origin[0] = 0;
     assert(SpWorldTick(&w, 0, NULL) && Count(&h, "trigger") == 4);
     w.look = Looking;

@@ -735,14 +735,19 @@ static void Goal(scr_entref_t ref, int order)
     if (order == ACT_NODE || order == ACT_COVER) n = NodeArg();
     if (order == ACT_POSITION) Scr_GetVector(0, v);
     if (order == ACT_FOLLOW) id = Entity(Scr_GetEntityRef(0))->pose.id;
+    /* A damage callback can still issue an order before the queued death
+       notification ends its thread. The actor has released its claims.
+       Validate the arguments above but never give the body a new goal. */
+    SpBody *body = SpBodyFor(vm.graph.world,a->agent.who);
+    if (body && body->dead) {
+        if (order == ACT_COVER) Scr_AddBool(0);
+        return;
+    }
     int ok = ActorOrder(&vm.squad, a, order, n, order == ACT_POSITION ? v : NULL, id);
     if (getenv("COD2_CAMPAIGN_TRACE"))
         fprintf(stderr,"Order %u %u %d %d %.1f %.1f %.1f\n",Host()->state.tick,ref.entnum,order,n,a->position[0],a->position[1],a->position[2]);
     if (order == ACT_COVER) Scr_AddBool(ok);
     else if (!ok) {
-        /* Death leaves a script-visible body until cleanup. A delayed
-           movement order cannot claim a node or generate a goal event. */
-        if (vm.graph.world->bodies[ref.entnum].dead) return;
         if (n >= 0) {
             NavNode *p = vm.graph.nodes+n;
             fprintf(stderr,"Rejected goal %d for %u disabled=%d team=%d/%d stance=%d/%d owner=%u.%u avoid=%d live=%d dead=%d\n",

@@ -116,6 +116,10 @@ choices. These are test inputs, pending measurements against gameplay.
   uses the rifle reload clips for each stance. The exact choice of
   reload clip, aiming blend, helmet release pose and corpse lifetime
   have not been verified. A launched object stops at its first contact.
+* A soldier releases cover on death. Between a fatal hit and delivery
+  of the queued death event, a script can still issue an order. We treat
+  this as a no-op and return false for a cover request. The original
+  ordering of these callbacks is unverified.
 * In the script experiment actor spawn flag bit 0 selects a spawner.
   The default count is one. A negative count allows repeated spawns.
   Active and passive participants share a 1,024-entry budget. Spawner
