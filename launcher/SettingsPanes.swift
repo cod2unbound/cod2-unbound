@@ -343,6 +343,9 @@ struct GameDataPane: View {
             VStack(alignment: .leading, spacing: 10) {
                 FormGroup {
                     GameFolderRow(model: model)
+                    FormRow("Check this Mac", detail: model.setupCheck?.detail ?? "Check graphics, free space and the game files.", symbol: "checkmark.shield") {
+                        Button("Check Again") { model.checkThisMac() }.glassAction().controlSize(.large)
+                    }
                     GameFilesRow(model: model, files: model.gameFiles)
                     KeyRow(model: model)
                     ShaderRow(model: model)
@@ -360,7 +363,7 @@ struct GameDataPane: View {
                     FormRow("Loadouts, demos and screenshots",
                             detail: PathDisplay.short(model.home.path) + (model.gameData.myFilesBytes.map { " · " + SettingsText.bytes($0) } ?? ""),
                             symbol: "doc") {
-                        Button("Show in Finder", action: model.showMyFilesInFinder).glassAction().controlSize(.large)
+                        Button("Show Data Folder", action: model.showMyFilesInFinder).glassAction().controlSize(.large)
                     }
                     FormRow("Server downloads", detail: ServerDownloads.summary(model.serverDownloads), symbol: "arrow.down.to.line") {
                         Button("Review…") { model.showingServerDownloads = true }.glassAction().controlSize(.large).disabled(model.serverDownloads.isEmpty)

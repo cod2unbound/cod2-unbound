@@ -746,7 +746,7 @@ function ConnectDialog({ browser }: { browser: ServerBrowser }) {
             </div>
           )}
           <DialogFooter className={dialogFooter}>
-            <span className="mr-auto text-xs text-tertiary">Without a port, {defaultPort} is used.</span>
+            <span className="me-auto text-xs text-tertiary">Without a port, {defaultPort} is used.</span>
             <DialogClose render={<Button size="md" className={sheetButton} />}>Cancel</DialogClose>
             <Button type="submit" variant="prominent" size="md" className={sheetProminent} disabled={connect.check !== "ready" || !!passwordProblem(connect.password)}>
               <PlayIcon aria-hidden fill="currentColor" className="size-3.25" />

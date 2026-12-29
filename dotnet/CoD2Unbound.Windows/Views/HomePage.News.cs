@@ -80,7 +80,8 @@ public sealed partial class HomePage
     /// the sheet shows all of it.
     private StackPanel NewsLine(NewsDispatch item, int? titleLines, int? summaryLines)
     {
-        var line = new StackPanel { Spacing = 4 };
+        // Include the focus inset in both the measuring probe and the actual card.
+        var line = new StackPanel { Spacing = 4, Margin = new Thickness(titleLines.HasValue ? 5 : 0) };
         line.Children.Add(new TextBlock { Text = item.Stamp, Style = StyleFor("MonoCaption"), TextWrapping = TextWrapping.NoWrap });
         line.Children.Add(new TextBlock
         {

@@ -10,6 +10,17 @@ namespace CoD2Unbound.Windows.Views;
 public sealed partial class SettingsPage
 {
     private TextBlock? displaySaved;
+    private Border? graphicsChip;
+    private TextBlock? graphicsChoices;
+
+    internal void RefreshGraphicsChip()
+    {
+        if (graphicsChip is null || graphicsChoices is null)
+            return;
+        var choices = session.GraphicsChipChoices();
+        graphicsChoices.Text = choices ?? "";
+        graphicsChip.Visibility = choices is null ? Visibility.Collapsed : Visibility.Visible;
+    }
 
     private void Display()
     {
@@ -91,6 +102,13 @@ public sealed partial class SettingsPage
         AutomationProperties.SetAutomationId(graphics, "SettingsGraphics");
         rows.Children.Add(SettingRow("Graphics",
             "Direct3D 9 is how the game draws on Windows. DirectX 7 is the older way, kept in case something looks wrong.", graphics));
+
+        graphicsChoices = Caption("");
+        graphicsChip = SettingRow("Graphics chip", "Windows saves the choice for each edition.",
+            Action("Open Graphics Settings", () => OpenAsync(WindowsGraphicsMessages.GraphicsSettingsAddress)),
+            below: graphicsChoices);
+        rows.Children.Add(graphicsChip);
+        RefreshGraphicsChip();
 
         var resolution = Body("");
         var choose = Action("Choose in Configs", shell.OpenResolutionAsync);

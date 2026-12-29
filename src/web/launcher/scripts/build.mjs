@@ -3,6 +3,7 @@
 //   node scripts/build.mjs --check   type-check, then compare dist/ with a fresh build
 // dist/ is committed, so a build of the game needs neither Node nor this folder's packages.
 import {checkSource} from './styles.mjs';
+import {checkTypes} from './types.mjs';
 import {execFileSync} from 'node:child_process';
 import {mkdtempSync, readdirSync, readFileSync, rmSync, statSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -28,7 +29,10 @@ const sources = [
   ...files(join(root, 'scripts'), 'scripts/'),
 ];
 for (const path of sources) {
-  if (/\.(css|html|[cm]?[jt]sx?)$/.test(path)) checkSource(path, readFileSync(join(root, path), 'utf8'));
+  if (!/\.(css|html|[cm]?[jt]sx?)$/.test(path)) continue;
+  const source = readFileSync(join(root, path), 'utf8');
+  checkSource(path, source);
+  checkTypes(path, source);
 }
 
 if (check) {

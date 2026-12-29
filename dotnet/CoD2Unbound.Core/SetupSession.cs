@@ -174,7 +174,7 @@ public sealed class SetupSession
                         await secrets.WriteAsync(KeySecret, key, cancellationToken).ConfigureAwait(false);
                     pendingKey = null;
                 }
-                await folder.WriteAsync(CompletionFile, [.. "prepared\n"u8.ToArray()], cancellationToken).ConfigureAwait(false);
+                await folder.WriteAsync(CompletionFile, new SetupProgress(confirmedData, HasStoredKey).Encode(), cancellationToken).ConfigureAwait(false);
                 canCancel = false;
                 Step = SetupStep.Complete;
                 break;
