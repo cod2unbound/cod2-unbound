@@ -1639,6 +1639,9 @@ static void SetAnimation(scr_entref_t ref, int restart)
     if (!strcmp(node->name,"minor_pain")) return;
     if (!strncmp(node->name,"minorpain_",10)) {
         SpCastMember *a = Actor(ref);
+        /* A hit reaction is a layer. Replacing the scripted body
+           would discard its displacement and any remaining notes. */
+        if (a->scripted && a->motion.animation) return;
         if (a->motion.began == host.state.tick && a->motion.animation &&
             !strncmp(a->motion.animation,"minorpain_",10) && a->painWeight >= Scr_GetFloat(1)) return;
         a->painWeight = Scr_GetFloat(1);

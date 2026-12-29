@@ -140,6 +140,11 @@ the original executable remain unverified.
   the script can try again after resupply. Decoy Trenches selects a
   living soldier without first checking the ammunition count.
 
+* A minor flinch cannot replace an active scripted body animation.
+  The probe preserves the body movement and its notes. The original
+  additive flinch weight during such a move is unknown. The current
+  estimate masks that visual layer until the scripted move ends.
+
 ## Walking the first objective
 
 Use the same build and data as the opening check. This exercises the
