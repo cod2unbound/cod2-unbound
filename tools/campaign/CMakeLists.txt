@@ -66,3 +66,5 @@ if(BUILD_TESTING)
   add_test(NAME campaign COMMAND "${Python3_EXECUTABLE}" -B
     "${CMAKE_CURRENT_SOURCE_DIR}/test_probe.py" "$<TARGET_FILE_DIR:campaign_map>")
 endif()
+
+include(nav.cmake)

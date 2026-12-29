@@ -1,0 +1,5 @@
+target_sources(campaign_map PRIVATE nav.c nav_probe.c)
+if(BUILD_TESTING)
+  campaign_target(campaign_nav_test host.c world.c nav.c nav_test.c)
+  add_test(NAME navigation COMMAND campaign_nav_test)
+endif()
