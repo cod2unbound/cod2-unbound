@@ -667,22 +667,20 @@ static void Connect(scr_entref_t ref) { PathState(ref, 0); }
 
 static void DoDamage(scr_entref_t ref)
 {
-    SpSoldier *a = ActorFor(&vm.squad, Entity(ref)->pose.id);
+    SpId id = Entity(ref)->pose.id;
+    SpSoldier *a = ActorFor(&vm.squad,id);
     if (Scr_GetNumParam() != 2) Stop("method dodamage");
     float amount = Scr_GetFloat(0), point[3];
     Scr_GetVector(1, point);
+    /* Breakout repeats the kill with the player's remaining health,
+       which can already be zero after the previous mortar. */
+    SpBody *body = SpBodyFor(vm.graph.world,id);
+    if (!body || body->dead || body->damageable < 0 || (!a && !body->damageable)) return;
     if (!(amount >= 1 && amount < 2147483648.f)) Stop("method dodamage");
     if (a) {
-        /* Death notifications are deferred until the next VM dispatch.
-           More than one blast can reach the same body in this tick. */
-        SpBody *target = SpBodyFor(vm.graph.world,a->agent.who);
-        if (!target || target->dead || target->damageable < 0) return;
         Damage(a, (int)amount);
         return;
     }
-    SpId id = Entity(ref)->pose.id;
-    SpBody *body = SpBodyFor(vm.graph.world,id);
-    if (!body || body->damageable <= 0 || body->dead) return;
     unsigned first = Host()->pending;
     if (!SpHurt(vm.graph.world,id,(int)amount)) Failure("prop-damage",id.slot);
     Defer(id,first);

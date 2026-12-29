@@ -152,6 +152,7 @@ class TestActors(unittest.TestCase):
             level.player enablehealthshield(false);
             level.player dodamage(100,level.player.origin);
             if (level.player.health > 0) survived();
+            level.player dodamage(level.player.health,level.player.origin);
             complete();
         }
         """, b'function complete')
