@@ -22,6 +22,13 @@ int main(void)
     int blocked = 0;
     Nav graph = {.trace=Floor,.context=&blocked};
     float feet[] = {0,0,0}, mark[] = {1,1,107};
+    /* A tight turn at the barn approach carried the player around
+       the next waypoint. Brake without relaxing its arrival radius. */
+    const float barn[] = {2096,272,72}, at[] = {2140,272,20};
+    CHECK(SpDriveCoast((float[]){2141,264,20},at,barn));
+    CHECK(!SpDriveCoast((float[]){2148,272,20},at,barn));
+    CHECK(!SpDriveCoast((float[]){2140,271,20},at,barn));
+    CHECK(!SpDriveCoast((float[]){2141,264,20},at,feet));
     SpWalkProgress walk = {0};
     for (int i = 0; i < 64; ++i)
         CHECK(!SpDriveLoop(&walk,(float[]){i%2 ? 80 : 0,0,0},1));

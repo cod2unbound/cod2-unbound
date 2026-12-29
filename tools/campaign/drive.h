@@ -34,6 +34,7 @@ typedef struct {
 typedef struct { unsigned began, attempts; } SpDetour;
 typedef struct { float start[3]; unsigned steps; } SpWalkProgress;
 int SpDriveLoop(SpWalkProgress *, const float *, int);
+int SpDriveCoast(const float *, const float *, const float *);
 void SpDriveTank(SpDetour *, unsigned, unsigned, float, SpControls *);
 int SpDriveAtNode(const Nav *, const float *, const float *, float, const NavLink *);
 int SpDriveSwap(const SpInventory *);

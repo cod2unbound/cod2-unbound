@@ -248,7 +248,8 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
         int reached = leg->node ? SpDriveAtNode(driver.graph,p,leg->point,leg->radius,NULL)
                                 : Near(p,leg->point,leg->radius);
         if (!reached) {
-            strcpy(out->keys,"w");
+            int coast = !tank && !strcmp(leg->keys,".") && SpDriveCoast(driver.previous,p,leg->point);
+            strcpy(out->keys,coast ? "" : "w");
             if (strcmp(leg->keys,".")) strcat(out->keys,leg->keys);
             out->yaw = Bearing(p,leg->point);
             break;
@@ -307,11 +308,11 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
         o.reloading = inv->reloading;
     }
     driver.stuck = driver.walking && NavDistance2(p,driver.previous) < 1 ? driver.stuck+1 : 0;
-    memcpy(driver.previous,p,sizeof(vec3_t));
     Observe(m,&o);
     if (!o.reply && !o.warning && (!o.use || driver.tactics.used) &&
         (o.driving || !o.seen || (!o.clip && !o.reserve)) && !o.reloading && now >= driver.tactics.retreat &&
         now >= driver.tactics.cover && !inv->frozen) Travel(m,p,now,&out);
+    memcpy(driver.previous,p,sizeof(vec3_t));
     if (o.armed && !o.clip && !o.reserve && !o.reply && !o.use) {
         int slot = SpDriveSwap(inv);
         if (slot) strcpy(out.keys,slot == 2 ? "2" : "1");

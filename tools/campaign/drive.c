@@ -24,6 +24,16 @@ int SpDriveLoop(SpWalkProgress *walk, const float *p, int walking)
     return dx*dx+dy*dy+dz*dz < 128*128;
 }
 
+/* Near a tight turn, a full-speed sidelong approach can keep circling
+   the mark. Release forward until slow enough to turn toward it. */
+int SpDriveCoast(const float *previous, const float *p, const float *to)
+{
+    float dx = p[0]-previous[0], dy = p[1]-previous[1];
+    float x = to[0]-p[0], y = to[1]-p[1];
+    float distance2 = x*x+y*y, speed2 = dx*dx+dy*dy, dot = dx*x+dy*y;
+    return distance2 < 64*64 && speed2 > 3*3 && (dot < 0 || 4*dot*dot < speed2*distance2);
+}
+
 /* A path mark above open ground need not be at the player's feet.
    Keep the ordinary height test on authored climbs and vaults. */
 int SpDriveAtNode(const Nav *g, const float *p, const float *q, float r, const NavLink *edge)

@@ -304,6 +304,9 @@ For a known route, give `--route FILE` a private text file. Use up to
   Automatic routes keep the usual height check on ladder and vault links.
 * `go X Y Z RADIUS KEYS` approaches a point on foot. Use the player's
   feet, as printed in the Drive lines. Radius is horizontal, from 1 to 256.
+  At a plain `go` or `via` turn, the driver releases forward if momentum
+  carries it around the mark. The estimated thresholds are 64 units of
+  range, three units per step and a turn over 60 degrees.
 * `look TICKS YAW PITCH KEYS` faces a direction and holds controls for
   the given number of input ticks. A negative pitch looks up.
 
