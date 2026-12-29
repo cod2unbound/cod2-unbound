@@ -3,6 +3,9 @@
 #include "vehicle.h"
 
 extern clipMap_t cm;
+#ifdef CAMPAIGN_WINDOW
+extern void CM_PointTraceStaticModels(trace_t *, const float *, const float *, int);
+#endif
 extern int CM_BoxTrace(trace_t *, const float *, const float *, const float *, const float *,
                        clipHandle_t, int);
 extern int CM_TransformedBoxTrace(trace_t *, const float *, const float *, const float *,
@@ -78,6 +81,14 @@ static SpId Trace(SpWorld *w, trace_t *hit, const float *from, const float *to,
 {
     SpId surface = {0};
     CM_BoxTrace(hit, from, to, mins, maxs, 0, mask);
+#ifdef CAMPAIGN_WINDOW
+    /* Only the window loads the static XModels. As in SV_Trace, shorten
+       the world ray before clipping it against moving objects. Keep
+       movement, terrain samples and swept projectiles on their hulls. */
+    if (hit->fraction > 0 && (mask & (0x1000 | 0x2000)) &&
+        !mins[0] && !mins[1] && !mins[2] && !maxs[0] && !maxs[1] && !maxs[2])
+        CM_PointTraceStaticModels(hit,from,to,mask);
+#endif
     for (unsigned i = 1; i < w->host->count; i++) {
         SpBody *b = &w->bodies[i];
         if (b->dead && b->solid && VehicleClip(w,b->id,ignore,hit,from,to,mins,maxs,mask)) surface = b->id;
