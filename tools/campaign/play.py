@@ -271,7 +271,7 @@ def main():
         env.update(HOME=str(home), CFFIXED_USER_HOME=str(home), COD2_CAMPAIGN_HOME=str(home))
     if args.check and not rc and not args.drive and not args.map.startswith(('movie_', 'slideshow_')):
         shots = sorted((home/'main/screenshots').glob('shot*.jpg'))
-        count = 289 if args.record else (0 if args.resume and args.training else 2) + extra_frames
+        count = 6 if campaign else 289 if args.record else (0 if args.resume and args.training else 2) + extra_frames
         if (count < 2 or len(shots) != count or any(p.stat().st_size < 1024 for p in shots)
                 or shots[0].read_bytes() == shots[-1].read_bytes()):
             parser.error(f'expected {count} game captures with distinct first and last frames')

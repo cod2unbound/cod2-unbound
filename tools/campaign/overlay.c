@@ -7,7 +7,7 @@
 #include "actor_vm.h"
 #include "collision.h"
 extern void AngleVectors(const float *, float *, float *, float *);
-#include <strings.h>
+#include "find_text.h"
 
 extern refexport_t re;
 extern struct clientStatic_t cls;
@@ -78,26 +78,51 @@ static void Rect(float x, float y, float w, float h, const float *color, Materia
         re.DrawStretchPic(x*sx, y*sy, w*sx, h*sy, 0,0,1,1, color, material);
 }
 
-void SpMenuDraw(const char *title, const char **labels, const int *enabled, int count, int cursor)
+static void MenuArt(const char *name, float x, float y, float w, float h)
 {
-    const float muted[] = {.66f,.69f,.64f,1}, selected[] = {.22f,.25f,.19f,1};
-    const float panel[] = {.075f,.09f,.07f,1};
-    Rect(96,48,448,65+30*count,panel,white);
-    Rect(96,48,448,2,gold,white);
-    Text(Local(title),320,83,.93f,gold,1);
+    if (name && *name && *name != '-')
+        Rect(x,y,w,h,light,CL_RegisterMaterial(name,7));
+}
+
+int SpMenuRight(const char *preview)
+{
+    return preview && *preview && *preview != '-' ? 378 : 560;
+}
+
+void SpMenuDraw(const char *title, const char *const *labels, const int *enabled, int count, int cursor,
+                const char *top, const char *bottom, const char *preview)
+{
+    const float muted[] = {.7f,.71f,.67f,1}, selected[] = {.26f,.28f,.22f,.95f};
+    const float panel[] = {.045f,.055f,.04f,.88f};
+    float start = SpMenuTop(count), height = 66+30*count;
+    int right = SpMenuRight(preview), picture = right < 560;
+    if (picture && height < 215) height = 215;
+    float y0 = (480-height)*.5f;
+    MenuArt(top,0,0,640,320);
+    MenuArt(bottom,0,320,640,160);
+    Rect(0,0,640,480,(float[]){0,0,0,.24f},white);
+    Rect(70,y0,500,height,panel,white);
+    Rect(70,y0,500,2,gold,white);
+    Text(Local(title),320,y0+30,.97f,gold,1);
+    if (picture) {
+        float w = 151, h = w*sx/sy*.75f;
+        float y = fminf(240-h*.5f+20,y0+height-h-12);
+        Rect(394,y-2,w+4,h+4,muted,white);
+        MenuArt(preview,396,y,w,h);
+    }
     for (int i = 0; i < count; ++i) {
-        float y = 103+30*i;
+        float y = start+30*i;
         if (i == cursor) {
-            Rect(107,y,426,29,selected,white);
-            Rect(107,y,3,29,gold,white);
+            Rect(80,y,right-80,29,selected,white);
+            Rect(80,y,3,29,gold,white);
         }
         const char *label = Local(labels[i]);
-        float scale = .69f;
+        float scale = .8f;
         float width = font ? re.TextWidth(label,4096,font)*scale*sy : 0;
-        float limit = (enabled[i] ? 390 : 300)*sx;
+        float limit = (right-112-(enabled[i] ? 0 : 75))*sx;
         if (width > limit) scale *= limit/width;
-        Text(label,125,y+20,scale,!enabled[i] ? muted : i == cursor ? gold : light,0);
-        if (!enabled[i]) Text(Local("MENU_LOCKED"),483,y+20,.49f,muted,1);
+        Text(label,98,y+20,scale,!enabled[i] ? muted : i == cursor ? gold : light,0);
+        if (!enabled[i]) Text(Local("MENU_LOCKED"),right-42,y+20,.59f,muted,1);
     }
 }
 
@@ -208,14 +233,6 @@ typedef struct {
     int count;
 } Prompt;
 static Prompt prompts[4];
-static const char *FindAction(const char *action, const char *word)
-{
-    size_t length = strlen(word);
-    for (; *action; ++action)
-        if (!strncasecmp(action,word,length)) return action;
-    return NULL;
-}
-
 static Prompt *PromptFor(const char *name)
 {
     static const char *names[] = {"invert_axis1","invert_axis2","moscow_skill","moscow_difficulty"};
@@ -254,18 +271,18 @@ static Prompt *PromptFor(const char *name)
                 } else if (!p->title) p->title = label;
                 continue;
             }
-            const char *reply = FindAction(action,"\"scriptmenuresponse\"");
+            const char *reply = SpFindText(action,"\"scriptmenuresponse\"");
             if (!reply) continue;
             Choice c = {.label = label};
             if (n < 2) {
-                c.toggle = FindAction(action,"\"toggle ui_mousepitch\"") != NULL;
+                c.toggle = SpFindText(action,"\"toggle ui_mousepitch\"") != NULL;
                 c.reply = c.toggle ? "try_invert" : "accept_normal";
             } else if (n == 2) {
                 c.reply = !strcasecmp(label,"MENU_YES") ? "yes" : "no";
             } else {
                 static const char *skills[] = {"difficultyeasy","difficultymedium","difficultyhard","difficultyfu"};
                 for (int k = 0; k < 4; ++k)
-                    if (FindAction(action,skills[k])) c.skill = k+1;
+                    if (SpFindText(action,skills[k])) c.skill = k+1;
                 if (!c.skill) return NULL;
                 c.reply = "choose_skill";
             }

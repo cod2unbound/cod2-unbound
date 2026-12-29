@@ -7,5 +7,8 @@ enum { SP_MENU_RESUME = -1, SP_MENU_QUIT = 0, SP_MENU_ERROR = 1,
 int SpWindowRead(void);
 int SpWindowMenu(int paused, int check);
 int SpWindowNext(const char *target, unsigned skill);
-void SpMenuDraw(const char *title, const char **labels, const int *enabled, int count, int cursor);
+static inline int SpMenuTop(int count) { return 55 + (480-66-30*count)/2; }
+int SpMenuRight(const char *preview);
+void SpMenuDraw(const char *title, const char *const *labels, const int *enabled, int count, int cursor,
+                const char *top, const char *bottom, const char *preview);
 #endif

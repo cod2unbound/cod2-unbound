@@ -627,6 +627,11 @@ int SpScene(int check)
             if (!view.training) end = host->state.tick + 100;
         } else Publish(&journal,mission,&player);
     }
+    if (check && managed) {
+        unsigned tick = host->state.tick;
+        if (SpWindowMenu(1,1) != SP_MENU_RESUME || host->state.tick != tick) return 1;
+        fprintf(stderr,"Campaign pause and resume checked at tick %u\n",tick);
+    }
     if (view.driving && (host->state.tick >= end || !SpDriveStart(SpCampaignGraph()))) return 2;
     if (!check && SDL_SetRelativeMouseMode(SDL_TRUE))
         fprintf(stderr, "Mouse capture failed: %s\n", SDL_GetError());

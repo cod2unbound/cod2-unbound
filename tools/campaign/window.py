@@ -27,12 +27,24 @@ def labels(build, menus, stages):
     return fields, choices
 
 
+def artwork(members, menus):
+    """Use only the stock material names referenced by the chapter definitions."""
+    definitions = menus.get('ui/mission_select/missiondefs.menu')
+    if not definitions:
+        return {}
+    text = sweep.read_member(definitions, sweep.MIB).decode('latin1')
+    pairs = re.findall(r'(?m)^[ \t]*#define[ \t]+(MISSION_\d\d_(?:BACKGROUND_(?:TOP|BOTTOM)|(?:LEVEL_\d\d_)?IMAGE))'
+                       r'[ \t]+"?([A-Za-z0-9_]{1,63})"?(?=\s|$)', text)
+    return {key: value.lower() for key, value in pairs if 'materials/'+value.lower() in members}
+
+
 class Campaign:
     def __init__(self, build, home, stock):
         self.build, self.home = build, home
         self.members, menus, self.maps, self.stages, self.identity = stock
         self.fields, self.choices = labels(build, menus, self.stages)
         self.prompts = progress.replies(build, menus)
+        self.art = artwork(self.members, menus)
         self.home.mkdir(parents=True, exist_ok=True)
         self.scripts = None
         self.credits = False
@@ -46,9 +58,14 @@ class Campaign:
         unlocked = {line.split()[1] for line in status[1:] if line.split()[2] == '1'}
         rows = [f'{int(name != "-" and finished == "0")} {skill} {len(self.choices)}']
         rows += [label[1:] for label in self.fields]
+        for page in range(1, 11):
+            rows.append(' '.join(self.art.get(f'MISSION_{page:02}_{k}', '-') for k in
+                                 ('BACKGROUND_TOP', 'BACKGROUND_BOTTOM', 'IMAGE')))
         for target, label in self.choices.items():
             stage = next(s for s in self.stages if s.name == target)
-            rows.append(f'{stage.page} {int(target in unlocked)} {label[1:]}')
+            key = f'MISSION_{stage.page:02}_LEVEL_{max(1, stage.level):02}_IMAGE'
+            preview = self.art.get(key, self.art.get(f'MISSION_{stage.page:02}_IMAGE', '-'))
+            rows.append(f'{stage.page} {int(target in unlocked)} {label[1:]} {preview}')
         return ('\n'.join(rows)+'\n').encode('ascii')
 
     def choose(self, selection):

@@ -47,6 +47,16 @@ class ProgressTests(unittest.TestCase):
     def call(self, *args, **kwargs):
         return progress.profile(BUILD, self.home, self.stages, IDENTITY, *args, **kwargs)
 
+    def test_window_artwork_from_installed_materials(self):
+        with patch.object(sweep, 'read_member', return_value=(
+                b'#define MISSION_01_IMAGE "winter"\r\n'
+                b'#define MISSION_01_BACKGROUND_BOTTOM missing\n'
+                b'#define MISSION_01_LEVEL_01_IMAGE ../path\n'
+                b'#define MISSION_01_LEVEL_02_IMAGE valid\n')):
+            art = window.artwork({'materials/winter', 'materials/valid'},
+                                 {'ui/mission_select/missiondefs.menu': object()})
+        self.assertEqual(art, {'MISSION_01_IMAGE': 'winter', 'MISSION_01_LEVEL_02_IMAGE': 'valid'})
+
     def test_window_choices_and_checkpoint_ownership(self):
         # The first button of a chapter selects its introduction.
         buttons = {s.name: '@LABEL' for s in self.stages if s.page and s.level != 1}

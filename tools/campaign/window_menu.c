@@ -2,7 +2,8 @@
    and validated profile. No command strings enter this event loop. */
 #include "probe.h"
 #include "window_menu.h"
-#include <SDL.h>
+#include <SDL_events.h>
+#include <SDL_timer.h>
 
 extern SDL_Window *sdl_gl_window;
 extern refexport_t re;
@@ -17,11 +18,12 @@ enum { HOME, CHAPTERS, LEVELS, DIFFICULTY, CONFIRM_RESUME, PAUSE, CONFIRM_RESTAR
 enum { BACK = -1, RETURN_TO_MENU = -2 };
 typedef struct {
     int page, unlocked;
-    char label[96];
+    char label[96], preview[64];
 } Level;
 static struct {
     int resume, skill, count;
     char labels[LABELS][96];
+    char art[10][3][64];
     Level levels[27];
 } menu;
 
@@ -35,11 +37,17 @@ int SpWindowRead(void)
     for (int i = 0; i < LABELS; ++i)
         if (!fgets(line,sizeof(line),stdin) || sscanf(line,"%95[A-Za-z0-9_]",menu.labels[i]) != 1)
             return 0;
+    for (int i = 0; i < 10; ++i)
+        if (!fgets(line,sizeof(line),stdin) ||
+            sscanf(line,"%63[a-z0-9_-] %63[a-z0-9_-] %63[a-z0-9_-]",
+                   menu.art[i][0],menu.art[i][1],menu.art[i][2]) != 3)
+            return 0;
     unsigned levels[10] = {0};
     for (int i = 0; i < menu.count; ++i) {
         Level *level = menu.levels+i;
         if (!fgets(line,sizeof(line),stdin) ||
-            sscanf(line,"%d %d %95[A-Za-z0-9_]",&level->page,&level->unlocked,level->label) != 3 ||
+            sscanf(line,"%d %d %95[A-Za-z0-9_] %63[a-z0-9_-]",&level->page,&level->unlocked,
+                   level->label,level->preview) != 4 ||
             level->page < 1 || level->page > 10 || (unsigned)level->unlocked > 1 ||
             ++levels[level->page-1] > 10)
             return 0;
@@ -170,12 +178,23 @@ static int Select(Panel *p, int action)
     return MORE;
 }
 
+static const char *Preview(const Panel *p)
+{
+    int action = p->action[p->cursor];
+    if (p->screen == CHAPTERS) return menu.art[action > 0 ? action-1 : 0][2];
+    if (p->screen == LEVELS && action >= 0) return menu.levels[action].preview;
+    if (p->screen == LEVELS) return menu.art[p->page-1][2];
+    return NULL;
+}
+
 static int Hit(const Panel *p, int x, int y)
 {
     int w,h;
     SDL_GetWindowSize(sdl_gl_window,&w,&h);
-    if (!w || !h || x < w/6 || x >= 5*w/6 || y < 0) return -1;
-    int dy = y*480/h - 103;
+    if (!w || !h || x < 0 || y < 0) return -1;
+    int column = x*640/w;
+    if (column < 80 || column >= SpMenuRight(Preview(p))) return -1;
+    int dy = y*480/h - SpMenuTop(p->count);
     return dy >= 0 && dy/30 < p->count ? dy/30 : -1;
 }
 
@@ -203,6 +222,34 @@ static int Event(Panel *p, const SDL_Event *e)
     return MORE;
 }
 
+static void Paint(const Panel *p)
+{
+    int action = p->action[p->cursor];
+    int page = p->screen == CHAPTERS && action > 0 ? action :
+               p->screen == LEVELS ? p->page : 1;
+    SpMenuDraw(p->title,p->text,p->enabled,p->count,p->cursor,
+               menu.art[page-1][0],menu.art[page-1][1],Preview(p));
+}
+
+static int CheckInput(Panel *p, unsigned frame)
+{
+    int w,h;
+    SDL_GetWindowSize(sdl_gl_window,&w,&h);
+    SDL_Event click = {.button = {.type = SDL_MOUSEBUTTONDOWN, .button = SDL_BUTTON_LEFT,
+                      .x = w/3, .y = (SpMenuTop(p->count)+75)*h/480}};
+    SDL_Event enter = {.key = {.type = SDL_KEYDOWN, .keysym.sym = SDLK_RETURN}};
+    SDL_Event down = {.key = {.type = SDL_KEYDOWN, .keysym.sym = SDLK_DOWN}};
+    if (frame == 10) return Event(p,&click) == MORE && p->screen == CHAPTERS;
+    if (frame == 20) return Event(p,&enter) == MORE && p->screen == LEVELS;
+    if (frame == 30) return Event(p,&enter) == MORE && p->screen == DIFFICULTY;
+    if (frame == 40) Open(p,PAUSE);
+    if (frame == 50) return Event(p,&down) == MORE && Event(p,&enter) == MORE &&
+                            p->screen == CONFIRM_RESTART && p->action[p->cursor] == NO;
+    if (frame == 60) return Event(p,&enter) == MORE && p->screen == PAUSE &&
+                            Event(p,&enter) == SP_MENU_RESUME;
+    return 1;
+}
+
 int SpWindowMenu(int paused, int check)
 {
     Panel panel = {0};
@@ -222,33 +269,31 @@ int SpWindowMenu(int paused, int check)
             if (result != MORE) break;
         }
         if (result != MORE) break;
-        if (check && frame == 10) {
-            int w,h;
-            SDL_GetWindowSize(sdl_gl_window,&w,&h);
-            SDL_Event click = {.button = {.type = SDL_MOUSEBUTTONDOWN, .button = SDL_BUTTON_LEFT,
-                                           .x = w/2, .y = 178*h/480}};
-            SDL_Event enter = {.key = {.type = SDL_KEYDOWN, .keysym.sym = SDLK_RETURN}};
-            if (Event(&panel,&click) != MORE || panel.screen != CHAPTERS ||
-                Event(&panel,&enter) != MORE || panel.screen != LEVELS) return SP_MENU_ERROR;
-        }
-        if (check && frame > 20 && !R_HasPendingScreenshot()) {
+        if (check && paused) {
+            if (frame == 2) {
+                SDL_Event back = {.key = {.type = SDL_KEYDOWN, .keysym.sym = SDLK_ESCAPE}};
+                result = cl_paused->current.integer ? Event(&panel,&back) : SP_MENU_ERROR;
+                break;
+            }
+        } else if (check && !CheckInput(&panel,frame)) return SP_MENU_ERROR;
+        if (check && frame > 60 && !R_HasPendingScreenshot()) {
             fprintf(stderr,"Campaign menu checked: %d missions, keyboard and mouse selection\n",menu.count);
             result = SP_MENU_QUIT;
             break;
         }
-        if (check && frame > 60) return SP_MENU_ERROR;
+        if (check && frame > 100) return SP_MENU_ERROR;
         re.BeginFrame();
         re.ClearScreen(1,(float[]){.04f,.05f,.04f,1},1,0);
         re.DoneRenderingViews();
-        SpMenuDraw(panel.title,panel.text,panel.enabled,panel.count,panel.cursor);
-        if (check && (frame == 2 || frame == 12)) R_ScreenshotCommand(R_SCREENSHOT_JPG);
+        Paint(&panel);
+        if (check && frame < 60 && frame%10 == 2) R_ScreenshotCommand(R_SCREENSHOT_JPG);
         re.EndFrame();
         SDL_Delay(10);
     }
     if (paused) {
         Dvar_SetInt(cl_paused,0);
         SND_Update();
-        if (result == SP_MENU_RESUME) SDL_SetRelativeMouseMode(SDL_TRUE);
+        if (!check && result == SP_MENU_RESUME) SDL_SetRelativeMouseMode(SDL_TRUE);
     }
     return result;
 }
