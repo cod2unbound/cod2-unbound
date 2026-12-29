@@ -21,6 +21,18 @@ campaign_target(campaign_map map.c view.c
   ${pc}/qcommon/cm_load_obj.c ${pc}/qcommon/cm_test.c ${pc}/qcommon/cm_mesh.c
   ${pc}/qcommon/cm_trace.c ${pc}/qcommon/cm_tracebox.c ${pc}/universal/com_math.c)
 
+# One identifiable stop callback per slot in the engine's native table.
+set(slots "")
+foreach(i RANGE 0 1023)
+  string(APPEND slots "SLOT(${i})\n")
+endforeach()
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/slots.inc" CONTENT "${slots}")
+campaign_target(campaign_script script.c
+  ${pc}/script/scr_main.c ${pc}/script/scr_compiler.c ${pc}/script/scr_yacc.c
+  ${pc}/script/scr_parsetree.c ${pc}/script/scr_vm.c ${pc}/script/scr_variable.c
+  ${pc}/script/scr_stringlist.c ${pc}/script/scr_memorytree.c ${pc}/script/scr_tempmemory.c)
+target_include_directories(campaign_script PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+
 include(CTest)
 if(BUILD_TESTING)
   campaign_target(campaign_view_test view.c view_test.c)
