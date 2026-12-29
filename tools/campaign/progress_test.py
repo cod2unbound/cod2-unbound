@@ -62,6 +62,17 @@ class ProgressTests(unittest.TestCase):
             self.file.unlink()
         self.assertEqual(self.marker.read_bytes(), b'untouched')
 
+    def test_replaying_finished_chapters(self):
+        self.call('new', skill=3)
+        for stage in self.stages:
+            self.call('complete', stage.name)
+        self.call('new', skill=0)
+        for stage in self.stages:
+            self.assertIn(f'profile {stage.name} 0 0 0', self.call('continue'))
+            self.call('complete', stage.name)
+        self.assertIn('stage map0_0 1 4', self.call())
+        self.assertIn('profile credits 0 1 0', self.call())
+
     def test_branches_and_difficulty(self):
         self.call('new', skill=3)
         for stage in self.stages[:4]:

@@ -79,24 +79,22 @@ int SpNext(const SpOrder *order, SpProgress *p, const char *completed)
         ++p->stage;
         return 1;
     }
-    /* Prefer the next unfinished chapter. If the player took another
-       branch, pick the first open gap and preserve progress within it. */
+    /* Take an unplayed, unlocked successor first. After branching, fill
+       the earliest open gap. A full replay has no gaps and stays in order. */
     unsigned done = Completed(order, p);
-    for (unsigned pass = 0; pass < 2; ++pass) {
-        for (unsigned j = pass ? 0 : i+1; j < SP_VICTORY; ++j) {
-            const SpStage *next = order->stages+j;
-            if (!pass && j > i+1)
-                break;
-            if (next->level || (done & (1u << next->chapter)) || !SpUnlocked(order, p, j))
-                continue;
-            unsigned level = j+1;
-            while (level < SP_VICTORY && order->stages[level].level && p->best[level])
-                ++level;
-            p->stage = level == j+1 ? j : level;
-            return 1;
-        }
+    p->stage = i+1;
+    if (i+1 < SP_VICTORY && SpUnlocked(order, p, i+1) && !p->best[i+2])
+        return 1;
+    for (unsigned j = 0; j < SP_VICTORY; ++j) {
+        const SpStage *next = order->stages+j;
+        if (next->level || (done & (1u << next->chapter)) || !SpUnlocked(order, p, j))
+            continue;
+        unsigned level = j+1;
+        while (level < SP_VICTORY && order->stages[level].level && p->best[level])
+            ++level;
+        p->stage = level == j+1 ? j : level;
+        break;
     }
-    p->stage = SP_VICTORY;
     return 1;
 }
 
