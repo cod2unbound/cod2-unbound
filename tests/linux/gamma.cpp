@@ -8,6 +8,7 @@
 
 extern "C" {
 #include "platform/linux_gamma.h"
+void Win_D3D9_PresentParameters(const int *words, void *window, void *out);
 int Win_D3D9_ReadBackBuffer(void *device, int width, int height, unsigned char *rgba);
 
 // The standalone gamma shader must not need the game's material include service.
@@ -122,6 +123,18 @@ static bool frame(IDirect3DDevice9 *device, unsigned w, unsigned h, const unsign
     return true;
 }
 
+// R_InitRenderTargets supplies the depth buffer on creation and reset.
+static bool bindDepth(IDirect3DDevice9 *device, const D3DPRESENT_PARAMETERS &params)
+{
+    Ref<IDirect3DSurface9> depth;
+    CHECK(device->GetDepthStencilSurface(&depth.ptr) == D3DERR_NOTFOUND);
+    D3D(device->CreateDepthStencilSurface(params.BackBufferWidth, params.BackBufferHeight,
+        D3DFMT_D24S8, params.MultiSampleType, params.MultiSampleQuality, FALSE, &depth.ptr, nullptr));
+    D3D(device->SetDepthStencilSurface(depth.ptr));
+    D3D(device->Clear(0, nullptr, D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL, 0, 1.0f, 0));
+    return true;
+}
+
 static bool run(SDL_Window *window)
 {
     Ref<IDirect3D9> api;
@@ -131,17 +144,13 @@ static bool run(SDL_Window *window)
     D3D(api->GetAdapterIdentifier(0, 0, &adapter));
     std::printf("SDL %s, adapter %.512s\n", SDL_GetCurrentVideoDriver(), adapter.Description);
     D3DPRESENT_PARAMETERS params = {};
-    params.BackBufferWidth = 256;
-    params.BackBufferHeight = 96;
-    params.BackBufferFormat = D3DFMT_A8R8G8B8;
-    params.BackBufferCount = 1;
-    params.SwapEffect = D3DSWAPEFFECT_DISCARD;
-    params.hDeviceWindow = reinterpret_cast<HWND>(window);
-    params.Windowed = TRUE;
-    params.PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;
+    int words[14] = {256, 96, D3DFMT_A8R8G8B8, 1, 0, 0, D3DSWAPEFFECT_DISCARD, 0,
+                     D3DFMT_D24S8, 0, 0, int(D3DPRESENT_INTERVAL_IMMEDIATE)};
+    Win_D3D9_PresentParameters(words, window, &params);
     Ref<IDirect3DDevice9> device;
     D3D(api->CreateDevice(0, D3DDEVTYPE_HAL, params.hDeviceWindow,
                           D3DCREATE_HARDWARE_VERTEXPROCESSING, &params, &device.ptr));
+    CHECK(bindDepth(device.ptr, params));
     struct Cleanup { ~Cleanup() { LinuxGamma_Release(); } } cleanup;
 
     unsigned short dark[256], identity[256], bright[256];
@@ -154,9 +163,11 @@ static bool run(SDL_Window *window)
     CHECK(frame(device.ptr, 256, 96, identity, "identity"));
     CHECK(frame(device.ptr, 256, 96, bright, "changed ramp"));
     LinuxGamma_Release();
-    params.BackBufferWidth = 272;
-    params.BackBufferHeight = 79;
+    words[0] = 272;
+    words[1] = 79;
+    Win_D3D9_PresentParameters(words, window, &params);
     D3D(device->Reset(&params));
+    CHECK(bindDepth(device.ptr, params));
     return frame(device.ptr, 272, 79, bright, "same ramp after device reset");
 }
 
