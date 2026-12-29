@@ -147,7 +147,8 @@ class TestActors(unittest.TestCase):
             a = sp[0] dospawn();
             a dodamage(120,a.origin);
             a dodamage(120,a.origin);
-            if (a.health != -20) duplicate_hit();
+            a.health = 150;
+            if (a.health != -20 || isalive(a)) duplicate_hit();
             level.player enablehealthshield(true);
             level.player dodamage(120,level.player.origin);
             if (level.player.health != 1) shield();

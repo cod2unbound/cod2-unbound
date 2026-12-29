@@ -373,10 +373,10 @@ int ActorVMField(SpId id, const char *name, int set)
         if (!set) Scr_AddInt(body->health);
         else {
             int hp = Scr_GetInt(0);
-            if (hp < 0 || body->dead) {
-                fprintf(stderr,"Health %u %d -> %d dead=%d\n",id.slot,body->health,hp,body->dead);
-                Failure("actor-health", id.slot);
-            }
+            /* A shield thread can write its last health sample after the
+               death event has been queued. Only a spawn creates a new life. */
+            if (body->dead) return 1;
+            if (hp < 0) Failure("actor-health", id.slot);
             if (hp < body->health) {
                 Damage(a, body->health-hp);
             } else body->health = hp;
