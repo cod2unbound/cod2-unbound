@@ -63,6 +63,7 @@ int main(void)
     SpSetAliasLookup(HasAlias);
     mission = SpMissionStart("maps/demo");
     assert(mission && !mission->stop);
+    assert(mission->display.sunOverride && mission->display.sunColor[2] == 3.7f);
     float kick[3] = {0};
     assert(SpShockView(&mission->display,1,kick) > 0 && kick[0] < -10 && kick[1] > 0);
     float reset[3] = {0};
@@ -109,6 +110,7 @@ int main(void)
     assert(SpAdvance(h, 6 * SP_TICK_MS, Step, NULL, NULL));
     assert(!mission->display.rumbles[0].def);
     assert(!mission->display.shock && SpShockSensitivity(&mission->display) == 1);
+    assert(!mission->display.sunOverride && !mission->display.sunColor[2]);
     assert(mission->stop && !strcmp(mission->stop, "function reached"));
     assert(h->entities[0].pose.origin[0] == 60);
     assert(mission->world->blockedButtons == (SP_BLOCK_STAND|SP_CAMERA_CUT|0x240));

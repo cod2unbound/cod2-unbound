@@ -56,6 +56,8 @@ typedef struct {
     unsigned kickStart;
     float kickPitch, kickRoll;
     unsigned shock, shockStart, shockTicks, shockSerial;
+    int sunOverride;
+    float sunColor[3];
     unsigned tracerCount;
     SpTracer tracers[SP_TRACERS];
     SpRumble rumbles[SP_RUMBLES];

@@ -374,6 +374,7 @@ class ScriptTests(unittest.TestCase):
                 bullettracer((0,0,20),(300,0,20));
                 level.player viewkick(127,level.player.origin);
                 level.player shellshock("nearby",.25);
+                setsunlight(1,2,3.7);
                 musicplay("test_score");
                 level.player playsoundasmaster("test_voice", "spoken", true);
                 level.player allowleanleft(false);
@@ -428,6 +429,7 @@ class ScriptTests(unittest.TestCase):
                 if (e.angles != (0,5,0)) wrong_rotation();
                 if (gettime() != 300) early();
                 e stoprumble("test");
+                resetsunlight();
                 level.player allowprone(true);
                 musicstop(.75);
                 if (!isdefined(level.damaged)) missed_world_damage();

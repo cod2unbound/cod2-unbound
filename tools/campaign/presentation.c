@@ -31,6 +31,7 @@ const SpField spTracerFields[] = {
     SP_FIELD(SpTracer, began, "u32"), SP_FIELD(SpTracer, from, "vec3"), SP_FIELD(SpTracer, to, "vec3"), {0}
 };
 const SpField spPresentationFields[] = {
+    SP_FIELD(SpPresentation, sunOverride, "bool"), SP_FIELD(SpPresentation, sunColor, "vec3"),
     SP_FIELD(SpPresentation, kickStart, "u32"), SP_FIELD(SpPresentation, kickPitch, "f32"),
     SP_FIELD(SpPresentation, kickRoll, "f32"),
     SP_FIELD(SpPresentation, shock, "u32"), SP_FIELD(SpPresentation, shockStart, "u32"),
@@ -107,6 +108,7 @@ void MissionPresentation(SpPresentation *data, SpHost *h)
     host = h;
     CallsObjectivesStart(ui);
     CallsShockStart(ui,host);
+    CallsSunStart(ui);
     CallsTracersStart(ui,host);
     CallsRumbleStart(ui,host);
     CallsShakeStart(ui,host);
@@ -416,6 +418,7 @@ BuiltinFunction MissionDisplayFunction(const char *name)
 {
     static const struct { const char *name; void (*fn)(void); } table[] = {
         {"newhudelem",NewHud}, {"newclienthudelem",NewHud},
+        {"setsunlight",CallsSetSun}, {"resetsunlight",CallsResetSun},
         {"bullettracer",CallsTracer}, {"playrumbleonpos",CallsRumbleAt}, {"earthquake",CallsEarthquake}, {"setblur",Blur}, {"objective_add",AddObjective}, {"objective_current",CallsCurrent},
         {"objective_additionalcurrent",CallsAdditional}, {"objective_additionalposition",CallsMarker},
         {"objective_string_nomessage",String}, {"objective_state",State},

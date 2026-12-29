@@ -113,6 +113,8 @@ static void DrawScene(const SpFrame *frame, void *ctx)
     }
     if (view->training && !view->capture && s->tick % 20 && s->tick != 163 && s->tick != 820 &&
         !R_HasPendingScreenshot() && !*view->mission->display.menu && !SpArmsBurstPending()) return;
+    if (view->mission->display.sunOverride) re.SetSunLightOverride(view->mission->display.sunColor);
+    else re.ResetSunLightOverride();
     re.BeginFrame();
     re.ClearScene();
     CL_ResetSkeletonCache(0);
