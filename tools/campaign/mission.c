@@ -282,6 +282,7 @@ void MissionBind(void)
     Scr_SetClassMap(0);
     MissionPresentation(&mission.live.display, &host);
     ActorVMBind();
+    TurretBind();
     for (unsigned i = 0; i < fieldCount; ++i)
         Scr_AddClassField(0, fields[i], i);
 }
@@ -1459,6 +1460,13 @@ static void AnimScripted(scr_entref_t ref)
     const SpClip *clip = MissionClip(3);
     if (Scr_GetType(1)) Scr_GetVector(1,e->pose.origin);
     if (Scr_GetType(2)) Scr_GetVector(2,e->pose.angles);
+    /* LinkTo without an offset preserves the old world pose. A later
+       animation can provide the actual seat. Keep that transform when
+       the parent moves, including on an unlink in this same tick. */
+    if (SpResolve(&host,e->parent) && (Scr_GetType(1) || Scr_GetType(2))) {
+        if (!SpLink(&host,e->pose.id,e->parent)) Failure("animation-link",ref.entnum);
+        VehicleLink(e->pose.id,e->parent,Read(ref.entnum,"parenttag"));
+    }
     PlayClip(ref,clip,Scr_GetString(0),Scr_GetNumParam() > 5 && Scr_GetType(5) ? Scr_GetFloat(5) : 1);
     SpCastMember *a = Actor(ref);
     a->scripted = 1;

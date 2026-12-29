@@ -66,6 +66,18 @@ of the tick, including short links. A speed of zero holds the vehicle
 until an order resumes travel. Wait nodes and junctions are per vehicle.
 A deleted or recycled handle cannot act as the old node, rider or gun.
 
+A mission can change the left, right, upper and lower stops and maximum
+range of a mounted gun after placing it. Each new order can signal
+arrival on target, even when the previous target was within one turn
+step. A mission can also use the same interaction to take or leave a
+fixed mount. The saved gun state includes the current limits.
+
+When a passenger starts an animation at a seat tag, that transform
+replaces the earlier link offset. On a scripted climb the player can
+still supply movement while attached. The rope script controls travel.
+The host estimates normalized input from forward and right commands,
+limiting diagonal length to one. The original scaling is unverified.
+
 Route markers can sit above the road. A downward trace places moving
 trucks and tracked vehicles on the road and applies the same height
 offset to the riders. The script still sees the route coordinates. An

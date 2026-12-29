@@ -35,6 +35,7 @@ int VehicleSpeed(SpId, float *);
 int VehicleField(SpId, const char *, int);
 int VehiclePending(void);
 int VehicleTick(void);
+void TurretBind(void);
 BuiltinMethod TurretMethod(const char *);
 BuiltinFunction TurretFunction(const char *);
 BuiltinMethod VehicleMethod(const char *);

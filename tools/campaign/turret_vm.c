@@ -5,6 +5,8 @@
 
 extern scr_entref_t Scr_GetEntityRef(unsigned);
 extern unsigned Scr_GetNumParam(void);
+extern float Scr_GetFloat(unsigned);
+extern void Scr_AddFloat(float);
 extern int Scr_GetType(unsigned);
 extern void Scr_GetVector(unsigned,float *), Scr_AddEntityNum(int,int), Scr_AddBool(int);
 extern const char *Scr_GetString(unsigned);
@@ -44,6 +46,35 @@ void TurretReady(Fleet *f)
     level = f;
     f->squad = soldiers;
     if (!GunsInit(f,definitions,count)) Failure("turret-list",0);
+}
+
+/* A crew can narrow the firing sector after the gun is attached. Keep
+   these values in the individual mount, alongside its saved cooldown. */
+static const struct { const char *name; size_t offset; float limit; } limits[] = {
+    {"leftarc", offsetof(GunDef,left), 180}, {"rightarc", offsetof(GunDef,right), 180},
+    {"toparc", offsetof(GunDef,up), 90}, {"bottomarc", offsetof(GunDef,down), 90},
+    {"maxrange", offsetof(GunDef,range), 100000}, {0}
+};
+
+void TurretBind(void)
+{
+    for (unsigned i = 0; limits[i].name; ++i) MissionField("float",limits[i].name);
+}
+
+int TurretField(Gun *g, const char *name, int set)
+{
+    for (unsigned i = 0; limits[i].name; ++i) {
+        if (strcmp(name,limits[i].name)) continue;
+        float *value = (float *)((char *)&g->def+limits[i].offset);
+        if (!set) Scr_AddFloat(*value);
+        else {
+            float n = Scr_GetFloat(0);
+            if (!(n >= 0 && n <= limits[i].limit)) Stop("field turret-limit");
+            *value = n;
+        }
+        return 1;
+    }
+    return 0;
 }
 
 static SpId Id(scr_entref_t ref)
@@ -146,6 +177,7 @@ static void Target(scr_entref_t ref)
 {
     Gun *g = Get(ref);
     g->target = Id(Scr_GetEntityRef(0));
+    g->aligned = 0;
     g->aimPoint = 0;
     memset(g->offset,0,sizeof(g->offset));
     if (Scr_GetNumParam() > 1 && Scr_GetType(1)) Scr_GetVector(1,g->offset);
@@ -170,6 +202,7 @@ static void GunPoint(scr_entref_t ref)
     Gun *g = Get(ref);
     g->target = (SpId){0};
     g->aimPoint = 1;
+    g->aligned = 0;
     Scr_GetVector(0,g->offset);
 }
 

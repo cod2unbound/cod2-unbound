@@ -162,7 +162,11 @@ int DeferVehicleEvents(Fleet *f, unsigned start)
 
 int VehicleField(SpId id, const char *name, int set)
 {
-    if (!fleet.world || strcmp(name,"health")) return 0;
+    if (!fleet.world) return 0;
+    if (strcmp(name,"health")) {
+        Gun *g = GunFor(&fleet,id);
+        return g && TurretField(g,name,set);
+    }
     Vehicle *v = FleetFind(&fleet,id);
     if (!v) return 0;
     SpBody *b = SpBodyFor(fleet.world,id);
@@ -191,7 +195,7 @@ int VehiclePending(void)
     for (unsigned i = 0; i < fleet.gunCount; ++i) {
         Gun *g = fleet.guns[fleet.gunSlots[i]];
         if (g->owner.generation || g->requested ||
-            (g->fireOrder > 0 && (g->aimPoint || SpResolve(fleet.world->host,g->target)))) return 1;
+            ((!g->aligned || g->fireOrder > 0) && (g->aimPoint || SpResolve(fleet.world->host,g->target)))) return 1;
     }
     return 0;
 }
@@ -308,6 +312,21 @@ void VehicleLink(SpId child, SpId parent, const char *tag)
         Failure("vehicle-seat",child.slot);
 }
 
+/* A link suppresses Pmove, but the rope script still needs the command
+   that would have moved the player. A frozen command is never reused. */
+static void NormalizedMovement(scr_entref_t ref)
+{
+    extern void Scr_AddVector(const float *);
+    if (ref.classnum || ref.entnum) Stop("method getnormalizedmovement");
+    float move[3] = {0};
+    if (fleet.input.active) {
+        float scale = fmaxf(127,hypotf(fleet.input.forward,fleet.input.right));
+        move[0] = fleet.input.forward/scale;
+        move[1] = fleet.input.right/scale;
+    }
+    Scr_AddVector(move);
+}
+
 static void PlayerLink(scr_entref_t ref, int absolute)
 {
     SpId child = Id(ref), parent = Id(Scr_GetEntityRef(0));
@@ -321,7 +340,12 @@ static void Absolute(scr_entref_t ref) { PlayerLink(ref,1); }
 static void Use(scr_entref_t ref)
 {
     unsigned first = fleet.world->host->pending;
-    if (!VehicleUse(&fleet,Car(ref),Id(Scr_GetEntityRef(0)),1) || !DeferVehicleEvents(&fleet,first))
+    SpId id = Id(ref), who = Id(Scr_GetEntityRef(0));
+    Gun *g = GunFor(&fleet,id);
+    if (g && !FleetFind(&fleet,id)) {
+        int ok = g->owner.generation == who.generation ? GunRelease(&fleet,g) : GunUse(&fleet,g,who);
+        if (!ok || !DeferVehicleEvents(&fleet,first)) Stop("method turret-seat-unavailable");
+    } else if (!VehicleUse(&fleet,Car(ref),who,1) || !DeferVehicleEvents(&fleet,first))
         Stop("method vehicle-seat-unavailable");
 }
 
@@ -394,6 +418,7 @@ BuiltinMethod VehicleMethod(const char *name)
         {"addvehicletocompass",MarkVehicle}, {"removevehiclefromcompass",UnmarkVehicle},
         {"getwheelsurface",WheelSurface}, {"joltbody",JoltBody},
         {"freevehicle",FreeVehicle}, {"useby",Use}, {"getvehicleowner",Owner}, {"setvehiclelookattext",LookAt},
+        {"getnormalizedmovement",NormalizedMovement},
         {"playerlinktodelta",Delta}, {"playerlinktoabsolute",Absolute},
         {"startpath",Start}, {"setspeed",Speed}, {"resumespeed",Resume},
         {"setswitchnode",Switch}, {"setwaitnode",WaitNode}, {"setwaitspeed",WaitSpeed}, {0}
