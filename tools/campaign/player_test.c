@@ -70,6 +70,8 @@ int main(void)
         player.input.buttons = tick > 6 && tick <= 22 ? 0x200 : 0;
         ceiling = tick > 22 && tick <= 35;
         assert(SpAdvance(&h, SP_TICK_MS, Step, Check, &uses));
+        if (tick >= 22 && tick <= 35) assert(world.playerStance == 2);
+        if (tick >= 50) assert(world.playerStance == 0);
     }
     assert(uses == 2);
     SpEnd(&h);

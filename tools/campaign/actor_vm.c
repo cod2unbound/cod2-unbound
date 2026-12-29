@@ -173,6 +173,11 @@ int ActorVMTick(void)
     memcpy(h->queue, vm.deferred, vm.pending*sizeof(SpCommand));
     h->pending += vm.pending;
     vm.pending = 0;
+    /* The player is driven by Pmove. Its resolved posture can differ
+       from input under a low ceiling or while recovering from prone. */
+    SpSoldier *player = ActorFor(&vm.squad,h->entities[0].pose.id);
+    int stance = vm.graph.world->playerStance;
+    if (player) player->stance = stance == 1 ? NAV_PRONE : stance == 2 ? NAV_CROUCH : NAV_STAND;
     if (!vm.scripted) return ActorTick(&vm.squad);
     /* Only follow script orders during the non-combat opening. Keep
        original script flags intact across the soldier update. */
