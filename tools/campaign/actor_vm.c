@@ -6,6 +6,7 @@
 #include "actor_vm.h"
 #include <strings.h>
 
+extern void AngleVectors(const float *, float *, float *, float *);
 extern unsigned Scr_GetNumParam(void);
 extern int Scr_GetInt(unsigned), Scr_GetType(unsigned);
 extern float Scr_GetFloat(unsigned);
@@ -111,7 +112,7 @@ static void PushId(SpId id)
 
 static const char *const fields[] = {
     "type", "team", "node", "covernode", "enemy", "goalradius", "maxsightdistsqrd",
-    "pacifist", "ignoreme", "radius", "height", "health", "count", "animscript",
+    "pacifist", "ignoreme", "radius", "height", "health", "count", "animscript", "lookforward",
     NULL
 };
 static const char *const unsupported[] = {
@@ -418,7 +419,12 @@ int ActorVMField(SpId id, const char *name, int set)
         else Scr_AddInt(sp->remaining);
     } else if (!a)
         return 0;
-    else if (!strcmp(name, "health")) {
+    else if (!strcmp(name, "lookforward")) {
+        if (set) Stop("field lookforward read-only");
+        vec3_t forward;
+        AngleVectors(Host()->entities[id.slot].pose.angles,forward,NULL,NULL);
+        Scr_AddVector(forward);
+    } else if (!strcmp(name, "health")) {
         if (!set) Scr_AddInt(body->health);
         else {
             int hp = Scr_GetInt(0);

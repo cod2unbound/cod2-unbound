@@ -30,6 +30,19 @@ class TestActors(unittest.TestCase):
         self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
         self.assertIn(b'stopped ' + stop, result.stdout.splitlines(), (result.stdout, result.stderr))
 
+    def test_look_forward_tracks_the_current_facing_without_an_enemy(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a.angles = (0,90,0);
+            if (distance(a.lookforward,(0,1,0)) > .001) wrong_yaw();
+            a.angles = (90,0,0);
+            if (distance(a.lookforward,(0,0,-1)) > .001) wrong_pitch();
+            complete();
+        }
+        """, b'function complete')
+
     def test_team_touch_reports_the_crossing_actor(self):
         for team, flags in [('axis', '9'), ('allies', '10')]:
             zones = [('trigger_radius', '42 0 0', dict(targetname='zone', radius='12', height='70', spawnflags=flags)),

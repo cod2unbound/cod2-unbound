@@ -59,6 +59,8 @@ establish player survival or progress.
   Bit 8 excludes the player. A soldier entering a brush uses the standing
   hull. A radius checks the feet. This samples the two ends of the step
   and can miss a crossing that starts and ends outside a thin volume.
+* An actor’s `lookforward` uses current pitch and yaw. This estimates
+  the gaze from the actor pose without a separate eye or head transform.
 * The combat host starts the installed anti-tank firing routine when a
   soldier reaches a scripted firing position. The script owns sight,
   delays, the shot and the following orders. The native aim blend uses
