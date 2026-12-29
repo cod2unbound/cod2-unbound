@@ -103,9 +103,10 @@ SpResult SpDecodeProgress(const SpOrder *order, const SpSave *save, SpProgress *
     if (save->progress.size != SP_PROGRESS_BYTES)
         return SP_DAMAGED;
     const unsigned char *b = save->progress.data;
-    SpProgress p = {.skill = SpWord(b), .stage = SpWord(b+4), .finished = SpWord(b+8)};
+    SpProgress p = {.skill = b[SP_CURRENT_SKILL], .stage = SpWord(b+4), .finished = SpWord(b+8)};
     memcpy(p.best, b+12, SP_STAGES);
-    if (p.skill > 3 || p.finished > 1 || (p.finished && p.stage != SP_CREDITS) ||
+    if (SpWord(b) > 3 || (!save->state.size && p.skill != SpWord(b)) ||
+        p.skill > 3 || p.finished > 1 || (p.finished && p.stage != SP_CREDITS) ||
         !SpUnlocked(order, &p, p.stage) || strcmp(order->stages[p.stage].name, save->map))
         return SP_DAMAGED;
     for (unsigned i = 0; i < SP_STAGES; ++i)
@@ -128,6 +129,9 @@ SpResult SpStoreProgress(const char *home, const SpOrder *order,
     SpNumber(&save.progress, p->stage);
     SpNumber(&save.progress, p->finished);
     SpBytes(&save.progress, p->best, SP_STAGES);
+    /* Replay starts at the initial skill. The menu shows the latest choice. */
+    unsigned char current = p->skill;
+    SpBytes(&save.progress, &current, 1);
     SpProgress check;
     SpResult r = SpDecodeProgress(order, &save, &check);
     if (r == SP_OK)

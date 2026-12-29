@@ -1,5 +1,6 @@
 #include "probe.h"
 #include "save_input.h"
+#include "progress.h"
 #include <string.h>
 
 /* The caller owns the profile, map identity and event loop. Publication
@@ -12,12 +13,22 @@ SpResult SpFinishCheckpoint(const char *home, SpSave *save,
     SpSave candidate = *save;
     candidate.state = state;
     SpResult r = state.failed ? SP_IO : SpCheckInputs(&candidate);
+    unsigned char profile[SP_PROGRESS_BYTES];
+    if (r == SP_OK && save->progress.size == SP_PROGRESS_BYTES) {
+        if ((unsigned)mission->display.skill > 3)
+            r = SP_DAMAGED;
+        memcpy(profile, save->progress.data, sizeof(profile));
+        profile[SP_CURRENT_SKILL] = mission->display.skill;
+        candidate.progress.data = profile;
+    }
     if (r == SP_OK)
         r = SpPublish(home, &candidate);
     if (r != SP_OK) {
         SpClear(&state);
         return r;
     }
+    if (candidate.progress.data == profile)
+        save->progress.data[SP_CURRENT_SKILL] = profile[SP_CURRENT_SKILL];
     SpClear(&save->state);
     save->state = state;
     if (waits)
@@ -36,6 +47,9 @@ SpResult SpVerifyCheckpoint(const SpSave *save, const SpMission *mission, const 
     int match = !state.failed && state.size == save->state.size &&
                 !memcmp(state.data, save->state.data, state.size);
     SpClear(&state);
+    if (save->progress.size == SP_PROGRESS_BYTES &&
+        save->progress.data[SP_CURRENT_SKILL] != mission->display.skill)
+        return SP_DIVERGED;
     if (!match)
         return SP_DIVERGED;
     SpCheckpointCommitted();

@@ -15,7 +15,7 @@ typedef struct {
     SpBuffer progress, inputs, state;
 } SpSave;
 typedef enum {
-    SP_OK, SP_MISSING, SP_DAMAGED, SP_VERSION, SP_MAP, SP_CONTENT, SP_IO, SP_DIVERGED
+    SP_OK, SP_MISSING, SP_DAMAGED, SP_VERSION, SP_MAP, SP_CONTENT, SP_IO, SP_DIVERGED, SP_CHOICE
 } SpResult;
 
 void SpBytes(SpBuffer *, const void *, size_t);

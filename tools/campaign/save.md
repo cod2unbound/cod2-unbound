@@ -34,6 +34,10 @@ toggles mouse pitch. It does not change the player's mouse settings.
 Each command in a route consumes 50 ms. Use `wasd` to move, `jl` to turn,
 `c` to crouch, `p` for prone, `x` to jump, `e` to use and `.` to wait.
 Use `|` to spend a step paused and `k` to press fire and skip a briefing.
+At a training prompt, answer with `y` or `n`. The difficulty prompt uses
+`1` through `4` in order from Recruit to Veteran. These choices come from
+the local game menus. The profile keeps both the starting skill for replay
+and the chosen difficulty for the next mission.
 By default scripts request saves. A positive `--checkpoint` selects an
 absolute tick for a diagnostic save. An empty route just opens the stage
 or restores the checkpoint. Input since the start of the map is limited

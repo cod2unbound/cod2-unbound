@@ -130,6 +130,46 @@ class ProgressTests(unittest.TestCase):
         self.assertIn('selected map0_1 2 0', self.call('complete', 'map0_0', target=target))
         self.assertIn('stage map0_0 1 3', self.call())
 
+    def test_training_choice_during_a_checkpoint(self):
+        self.call('select', 'map0_0', 0)
+        script = sweep.script_input({'maps/map0_0.gsc': b"""
+            main() {
+                if (getdifficulty() != "easy") wrong_initial();
+                level.player openmenu("invert_axis1");
+                level.player waittill("menuresponse", menu, reply);
+                if (reply != "try_invert") bad_choice();
+                level.player openmenu("moscow_difficulty");
+                savegame("prompt");
+                level.player waittill("menuresponse", menu, reply);
+                if (reply != "choose_skill" || getdifficulty() != "fu") wrong_skill();
+                savegame("new_skill");
+                wait .1;
+                if (getcvarint("g_gameskill") != 3) wrong_dvar();
+                missionsuccess("map0_1", false);
+            }
+        """})
+        def run(route):
+            settings = progress.settings(self.stages, self.call('restart'))
+            choices = bytes([1, 2, 2, 1, 3, 4, 5, 6, 7, 8])
+            payload = settings[:-10] + choices + script
+            return save_sweep.worker(BUILD, self.home, 'map0_0', payload, 'profile', route, identity=IDENTITY)
+        self.assertIn(b'choice is not available', run('4').stderr)
+        before = save_sweep.lines(run('y'))
+        self.assertIn('prompt moscow_difficulty', before)
+        self.assertIn('saved 1 1', before)
+        self.assertIn('profile map0_0 0 0 1', self.call('continue'))
+        after = save_sweep.lines(run('4..'))
+        self.assertIn('restored 1', after)
+        self.assertIn('saved 2 1', after)
+        self.assertIn('profile map0_0 3 0 2', self.call('continue'))
+        final = save_sweep.lines(run('..'))
+        self.assertIn('restored 2', final)
+        self.assertIn('difficulty 3', final)
+        self.assertIn('outcome success map0_1', final)
+        self.assertEqual(save_sweep.frames(after)[1:], save_sweep.frames(final))
+        self.assertIn('selected map0_1 3 0', self.call('complete', 'map0_0'))
+        self.assertIn('stage map0_0 1 4', self.call())
+
     def test_failure_retains_the_checkpoint(self):
         self.call('new', skill=2)
         script = sweep.script_input({'maps/intro0.gsc': b"""

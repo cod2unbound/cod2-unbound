@@ -103,7 +103,9 @@ def menu(build, files, name):
     return records
 
 
-def profile(build, home, stages, identity, action='status', name='-', skill=1, target='-'):
+def profile(build, home, stages, identity, action='status', name='-', skill=None, target='-'):
+    if skill is None:
+        skill = '-' if action == 'complete' else 1
     table = ''.join(f'{s.name} {s.chapter} {s.level} {s.requires}\n' for s in stages)
     result = subprocess.run([build/'campaign_progress', action, name, str(skill), target],
                             env=dict(os.environ, COD2_CAMPAIGN_HOME=str(home.resolve())),
@@ -202,7 +204,16 @@ def actions(build, files, stages):
     return choices, skills
 
 
-def settings(stages, status):
+def prompt_codes(prompts):
+    """Only these ten choices may cross into the simulation worker."""
+    codes = {'try_invert': 1, 'accept_normal': 2, 'yes': 3, 'no': 4}
+    pairs = [codes[prompts[name][key].response]
+             for name in ('invert_axis1', 'invert_axis2', 'moscow_skill') for key in ('yes', 'no')]
+    skills = [5 + prompts['moscow_difficulty'][str(n)].skill for n in range(4)]
+    return bytes(pairs + skills)
+
+
+def settings(stages, status, prompts=None):
     """Build the mission-local settings in the menu's page order."""
     scores = {n: (int(a), int(b)) for _, n, a, b in (line.split() for line in status[1:])}
     levels = bytearray(b'0'*50)
@@ -217,7 +228,7 @@ def settings(stages, status):
                 chapters[page-1] = stage.level
         if best:
             chapters[page-1] = best+9
-    return bytes(chapters + levels)
+    return bytes(chapters + levels) + (prompt_codes(prompts) if prompts else bytes(10))
 
 
 def play(build, home, stock_data, action, selected, skill, route, checkpoint):
@@ -254,15 +265,15 @@ def play(build, home, stock_data, action, selected, skill, route, checkpoint):
     if action == 'recover':
         mode = 'recover'
     if mode != 'run':
-        payload = settings(stages, status)+payload
+        payload = settings(stages, status, replies(build, files))+payload
     result = save_sweep.worker(build, home, name, payload, mode, route,
                                checkpoint, skill, data, identity)
     if result.returncode:
-        reason = result.stderr.decode('ascii', 'replace').strip()
+        reason = result.stderr.decode('ascii', 'replace').strip().split('\n')[-1]
         raise ValueError(reason if reason and len(reason) <= 120 else 'Could not load this mission.')
     output = save_sweep.lines(result)
     for line in output:
-        if line.startswith(('restored ', 'saved ', 'frame ', 'stopped ', 'outcome ')):
+        if line.startswith(('restored ', 'saved ', 'frame ', 'stopped ', 'outcome ', 'prompt ')):
             print(line)
     if action == 'recover':
         print('Previous checkpoint restored.')
@@ -272,7 +283,8 @@ def play(build, home, stock_data, action, selected, skill, route, checkpoint):
         if event == 'failure':
             print('Mission failed. Restart from the last checkpoint.')
         elif event == 'success':
-            print(update('complete', name, target=target)[0])
+            current = next(int(s.split()[1]) for s in output if s.startswith('difficulty '))
+            print(update('complete', name, skill=current, target=target)[0])
         elif event == 'transition' and name.startswith(('movie_', 'slideshow_')):
             index = next(i for i, stage in enumerate(stages) if stage.name == name)
             if target != stages[index+1].name and not (name == 'movie_victory' and target == '-'):
@@ -291,7 +303,7 @@ def main():
     parser.add_argument('--route', default='')
     parser.add_argument('--checkpoint', type=int, default=0, help='Absolute tick, or zero for script requests')
     args = parser.parse_args()
-    if not re.fullmatch('[.wasdjlcpxek|]{0,72000}', args.route) or not 0 <= args.checkpoint <= 72000:
+    if not re.fullmatch('[.wasdjlcpxekyn1234|]{0,72000}', args.route) or not 0 <= args.checkpoint <= 72000:
         parser.error('Invalid route or checkpoint time.')
     if args.action == 'recover' and (args.route or args.checkpoint):
         parser.error('Recover the checkpoint before playing.')

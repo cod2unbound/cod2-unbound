@@ -48,6 +48,14 @@ int main(int argc, char **argv)
         /* The final mission queues a film before requesting credits.
            Finishing credits returns to the menu, never to an arbitrary map. */
         const char *target = argv[4];
+        /* A training choice may have changed since the last checkpoint. */
+        if (strcmp(argv[3], "-")) {
+            if (strlen(argv[3]) != 1 || (unsigned)(argv[3][0]-'0') > 3) {
+                r = SP_DAMAGED;
+                goto done;
+            }
+            p.skill = argv[3][0]-'0';
+        }
         if (missing || !SpNext(&order, &p, name) ||
             (strcmp(target, "-") && strcmp(target, order.stages[p.stage].name) &&
              !(p.stage == SP_VICTORY && !strcmp(target, "credits")) &&

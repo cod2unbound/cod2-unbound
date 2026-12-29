@@ -21,6 +21,7 @@ def check(build, game):
             assert reply.response == ('try_invert' if key == invert else 'accept_normal')
     assert all(prompts['moscow_skill'][key].response == key for key in ('yes', 'no'))
     assert [prompts['moscow_difficulty'][str(n)].skill for n in range(4)] == list(range(4))
+    assert progress.prompt_codes(prompts) == bytes([1, 2, 2, 1, 3, 4, 5, 6, 7, 8])
     print('PASS victory screen and ten script responses across four training menus')
     with tempfile.TemporaryDirectory(dir=build) as tmp:
         home = Path(tmp)

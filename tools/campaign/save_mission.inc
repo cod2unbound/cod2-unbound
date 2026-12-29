@@ -24,6 +24,7 @@ static void RegisterSkill(void)
     if (!saving)
         return;
     mission.difficulty = names[saveSkill];
+    mission.live.display.skill = saveSkill;
     FindSetting("g_gameskill", 1)->value = digits[saveSkill];
     if (profileSettings) {
         char key[24], value[51];
@@ -163,7 +164,6 @@ unsigned SpCaptureVM(SpBuffer *out, SpCaptureBrushes brushes)
     SpNumber(out, UINT32_MAX);
     SpFields(out, &m->inventory, spInventoryFields, Weapons);
     SpFields(out, &m->display, spPresentationFields, DisplayField);
-    SpNumber(out, m->display.skip);
     SpCaptureActors(out, brushes);
     return SpArchiveThreads(out);
 }

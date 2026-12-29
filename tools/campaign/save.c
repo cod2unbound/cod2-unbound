@@ -77,6 +77,7 @@ const char *SpMessage(SpResult r)
     case SP_VERSION: return "This checkpoint needs a different version of the game.";
     case SP_MAP: return "This checkpoint belongs to another mission.";
     case SP_CONTENT: return "The game files have changed.";
+    case SP_CHOICE: return "That choice is not available here.";
     case SP_DIVERGED: return "The mission no longer matches this checkpoint.";
     default: return "Could not access the campaign profile.";
     }
@@ -88,7 +89,7 @@ const char *SpMessage(SpResult r)
 #define TEMP "pending.sp"
 #define BACKUP "backup.sp"
 enum {
-    VERSION = 4, MAP = 12, CONTENT = MAP + SP_MAP_BYTES,
+    VERSION = 5, MAP = 12, CONTENT = MAP + SP_MAP_BYTES,
     LENGTHS = CONTENT + SP_CONTENT_BYTES, HEADER = LENGTHS + 12
 };
 static const unsigned char magic[8] = {'S','P','L','O','C','A','L',0};

@@ -11,12 +11,13 @@
 
 extern void BG_RegisterDvars(void);
 enum { MAX_TICKS = 72000 };
-static const char keys[] = ".wasdjlcpxek";
+static const char keys[] = ".wasdjlcpxekyn1234";
 typedef struct {
     SpMission *mission;
     SpPlayer player;
     int collision, profile;
     SpBuffer events;
+    unsigned char choices[10];
 } Session;
 
 static int Step(SpHost *host)
@@ -55,6 +56,39 @@ static void Controls(Session *s, unsigned char key)
     in->yaw += key == 'j' ? 15 : key == 'l' ? -15 : 0;
 }
 
+/* The archive driver decodes the buttons. Replays use the same local
+   choice numbers and never read a script response string from the save. */
+static int Answer(Session *s, unsigned choice)
+{
+    if (!choice)
+        return 1;
+    SpPresentation *ui = &s->mission->display;
+    static const char *names[] = {"invert_axis1", "invert_axis2", "moscow_skill", "moscow_difficulty"};
+    static const char *replies[] = {"", "try_invert", "accept_normal", "yes", "no", "choose_skill"};
+    unsigned menu = 0;
+    while (menu < 4 && strcmp(ui->menu, names[menu]))
+        ++menu;
+    if (menu == 4 || choice > (menu == 3 ? 4 : 2))
+        return 0;
+    unsigned code = s->choices[2*menu + choice-1];
+    if (menu < 2) {
+        if (code != 1 && code != 2)
+            return 0;
+        if (code == 1)
+            ui->inverted = !ui->inverted;
+    } else if (menu == 2) {
+        if (code != 3 && code != 4)
+            return 0;
+    } else {
+        if (code < 5 || code > 8)
+            return 0;
+        ui->skill = code-5;
+        code = 5;
+    }
+    snprintf(ui->reply, sizeof(ui->reply), "%s", replies[code]);
+    return 1;
+}
+
 static int Advance(Session *s)
 {
     return SpAdvance(s->mission->world->host, SP_TICK_MS, Step, Events, s) && !s->events.failed;
@@ -74,7 +108,7 @@ static SpResult Restore(Session *s, SpSave *save, int *pending)
     for (unsigned i = 1; i <= ticks; ++i) {
         SpLocalInput command;
         if (SpReadInput(&save->inputs, i, &command) != SP_OK ||
-            command.selected || command.reply || (command.committed && !*pending))
+            command.selected || (command.committed && !*pending) || !Answer(s, command.reply))
             return SP_DAMAGED;
         /* Replay successful script saves without republishing old files. */
         if (command.committed)
@@ -114,6 +148,8 @@ static SpResult Run(Session *s, const char *home, SpSave *save, const char *rout
         committed = openingRequest;
         printf("saved 0 %u\n", waits);
     }
+    if (s->profile && *s->mission->display.menu)
+        printf("prompt %s\n", s->mission->display.menu);
     for (; *route; ++route) {
         if (*route == '|') {
             host->state.paused = 1;
@@ -125,6 +161,14 @@ static SpResult Run(Session *s, const char *home, SpSave *save, const char *rout
         }
         Controls(s, *route);
         SpLocalInput input = {.input = s->player.input, .committed = committed};
+        if (*route == 'y' || *route == 'n' || (*route >= '1' && *route <= '4')) {
+            int digits = *route >= '1' && *route <= '4';
+            if (digits != !strcmp(s->mission->display.menu, "moscow_difficulty"))
+                return SP_CHOICE;
+            input.reply = digits ? *route-'0' : *route == 'y' ? 1 : 2;
+            if (!Answer(s, input.reply))
+                return SP_CHOICE;
+        }
         SpResult r = SpRecordInput(&save->inputs, host->state.tick+1, &input);
         if (r != SP_OK)
             return r;
@@ -155,6 +199,7 @@ static SpResult Run(Session *s, const char *home, SpSave *save, const char *rout
         Digest(&s->events);
         putchar('\n');
         if (outcome) {
+            printf("difficulty %d\n", d->skill);
             printf("outcome %s %s\n", outcome > 0 ? "success" : "failure",
                    outcome > 0 ? SpMissionDestination() : "-");
             break;
@@ -163,6 +208,8 @@ static SpResult Run(Session *s, const char *home, SpSave *save, const char *rout
             printf("outcome transition %s\n", *d->nextMap ? d->nextMap : "-");
             break;
         }
+        if (s->profile && *d->menu)
+            printf("prompt %s\n", d->menu);
         if (writing)
             printf("saved %u %u\n", host->state.tick, waits);
     }
@@ -213,7 +260,7 @@ int SpCheckpointWorker(const void *bsp, size_t length)
     } else
         SpNumber(&save.progress, skill);
     snprintf(script, sizeof(script), "maps/%s", save.map);
-    unsigned char settings[60];
+    unsigned char settings[70];
     if (profile && fread(settings, 1, sizeof(settings), stdin) != sizeof(settings)) {
         r = SP_DAMAGED;
         goto done;
@@ -223,6 +270,10 @@ int SpCheckpointWorker(const void *bsp, size_t length)
         goto done;
     }
     Session session = {.collision = collision, .profile = profile};
+    if (profile)
+        memcpy(session.choices, settings+60, sizeof(session.choices));
+    if (collision)
+        SpSetLineTrace(SpLine);
     session.mission = SpMissionStart(script);
     if (!session.mission) {
         r = SP_DIVERGED;
