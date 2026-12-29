@@ -124,7 +124,7 @@ static int Directory(const char *home, int create)
 }
 
 static SpResult ReadAt(int dir, const char *name, const char *map,
-                       const unsigned char *content, SpSave *out)
+                       const unsigned char *content, SpSave *out, const SpBuffer *expected)
 {
     int fd = openat(dir, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
     if (fd < 0)
@@ -171,6 +171,10 @@ static SpResult ReadAt(int dir, const char *name, const char *map,
         result = SP_CONTENT;
         goto done;
     }
+    if (expected && (expected->size != size || memcmp(expected->data, p, size))) {
+        result = SP_DIVERGED;
+        goto done;
+    }
     if (out) {
         SpSave tmp = {0};
         memcpy(tmp.map, p + MAP, SP_MAP_BYTES);
@@ -199,17 +203,19 @@ SpResult SpReadSave(const char *home, int previous, const char *map,
     int dir = Directory(home, 0);
     if (dir < 0)
         return errno == ENOENT ? SP_MISSING : SP_IO;
-    SpResult result = ReadAt(dir, previous ? PREVIOUS : CURRENT, map, content, out);
+    SpResult result = ReadAt(dir, previous ? PREVIOUS : CURRENT, map, content, out, NULL);
     close(dir);
     return result;
 }
 
-static int Replace(int dir, const SpBuffer *file)
+static int Replace(int dir, const SpBuffer *file, int recover)
 {
     if (flock(dir, LOCK_EX))
         return 0;
-    SpResult prior = ReadAt(dir, CURRENT, NULL, NULL, NULL);
-    if (prior == SP_IO)
+    SpResult prior = ReadAt(dir, CURRENT, NULL, NULL, NULL, NULL);
+    /* Recovery may only republish the exact generation just replayed.
+       A concurrent publisher may have rotated it while the VM was running. */
+    if (prior == SP_IO || (recover && ReadAt(dir, PREVIOUS, NULL, NULL, NULL, file) != SP_OK))
         return 0;
     unlinkat(dir, TEMP, 0);
     int fd = openat(dir, TEMP, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
@@ -227,7 +233,7 @@ static int Replace(int dir, const SpBuffer *file)
     int ok = n == file->size && !fsync(fd);
     if (close(fd))
         ok = 0;
-    if (ok && prior == SP_OK) {
+    if (ok && !recover && prior == SP_OK) {
         unlinkat(dir, BACKUP, 0);
         ok = !linkat(dir, CURRENT, dir, BACKUP, 0) && !renameat(dir, BACKUP, dir, PREVIOUS);
         unlinkat(dir, BACKUP, 0);
@@ -241,7 +247,7 @@ static int Replace(int dir, const SpBuffer *file)
     return ok;
 }
 
-SpResult SpPublish(const char *home, const SpSave *save)
+static SpResult Publish(const char *home, const SpSave *save, int recover)
 {
     const SpBuffer *parts[] = {&save->progress, &save->inputs, &save->state};
     if (!ValidMap(save->map) || !save->progress.size || (!save->state.size && save->inputs.size))
@@ -260,9 +266,19 @@ SpResult SpPublish(const char *home, const SpSave *save)
         SpBytes(&file, parts[i]->data, parts[i]->size);
     SpNumber(&file, crc32(0, file.data, file.size));
     int dir = file.failed ? -1 : Directory(home, 1);
-    int ok = dir >= 0 && Replace(dir, &file);
+    int ok = dir >= 0 && Replace(dir, &file, recover);
     if (dir >= 0)
         close(dir);
     SpClear(&file);
     return ok ? SP_OK : SP_IO;
+}
+
+SpResult SpPublish(const char *home, const SpSave *save)
+{
+    return Publish(home, save, 0);
+}
+
+SpResult SpRecover(const char *home, const SpSave *save)
+{
+    return Publish(home, save, 1);
 }

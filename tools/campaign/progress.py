@@ -180,7 +180,7 @@ def play(build, home, stock_data, action, selected, skill, route, checkpoint):
         raise ValueError('Choose a mission from the list.')
     if action in ('new', 'select'):
         update(action, selected or '-', skill)
-    request = {'status': 'status', 'credits': 'status', 'restart': 'restart'}
+    request = {'status': 'status', 'credits': 'status', 'restart': 'restart', 'recover': 'recover'}
     status = update(request.get(action, 'continue'))
     _, name, _, _, _ = status[0].split()
     if action == 'status':
@@ -197,7 +197,9 @@ def play(build, home, stock_data, action, selected, skill, route, checkpoint):
     payload = sweep.entity_input(data)+sweep.load_scripts(members)
     # Watching the credits from the main menu never overwrites Continue.
     mode = 'run' if action == 'credits' else 'profile'
-    if mode == 'profile':
+    if action == 'recover':
+        mode = 'recover'
+    if mode != 'run':
         payload = settings(stages, status)+payload
     result = save_sweep.worker(build, home, name, payload, mode, route,
                                checkpoint, skill, data, identity)
@@ -208,6 +210,8 @@ def play(build, home, stock_data, action, selected, skill, route, checkpoint):
     for line in output:
         if line.startswith(('restored ', 'saved ', 'frame ', 'stopped ', 'outcome ')):
             print(line)
+    if action == 'recover':
+        print('Previous checkpoint restored.')
     outcomes = [line.split() for line in output if line.startswith('outcome ')]
     if outcomes and action != 'credits':
         _, event, target = outcomes[-1]
@@ -227,7 +231,7 @@ def main():
     parser.add_argument('build', type=Path)
     parser.add_argument('game', type=Path)
     parser.add_argument('home', type=Path, help='Private campaign test home')
-    parser.add_argument('action', choices=['status', 'new', 'select', 'continue', 'restart', 'credits'])
+    parser.add_argument('action', choices=['status', 'new', 'select', 'continue', 'restart', 'credits', 'recover'])
     parser.add_argument('--mission')
     parser.add_argument('--skill', type=int, choices=range(4), default=1)
     parser.add_argument('--route', default='')
@@ -235,6 +239,8 @@ def main():
     args = parser.parse_args()
     if not re.fullmatch('[.wasdjlcpxek|]{0,72000}', args.route) or not 0 <= args.checkpoint <= 72000:
         parser.error('Invalid route or checkpoint time.')
+    if args.action == 'recover' and (args.route or args.checkpoint):
+        parser.error('Recover the checkpoint before playing.')
     if args.home.is_symlink() or args.home.resolve().is_relative_to(args.game.resolve()):
         parser.error('Choose a separate private folder.')
     args.home.mkdir(parents=True, exist_ok=True)

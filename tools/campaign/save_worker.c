@@ -162,7 +162,10 @@ int SpCheckpointWorker(int collision)
     for (const char *key = route; *key; ++key)
         if (*key != '|' && !strchr(keys, *key))
             return 2;
-    int profile = !strcmp(mode, "profile");
+    int recover = !strcmp(mode, "recover");
+    if (recover && (*route || checkpoint))
+        return 2;
+    int profile = recover || !strcmp(mode, "profile");
     int load = profile || !strcmp(mode, "load") || !strcmp(mode, "previous") || !strcmp(mode, "continue");
     int publish = profile || !strcmp(mode, "save") || !strcmp(mode, "continue");
     if (checkpoint == UINT32_MAX && load) return 2;
@@ -170,7 +173,7 @@ int SpCheckpointWorker(int collision)
         return 2;
     SpResult r = SP_OK;
     if (load) {
-        r = SpReadSave(home, !strcmp(mode, "previous"), save.map, save.content, &save);
+        r = SpReadSave(home, recover || !strcmp(mode, "previous"), save.map, save.content, &save);
         if (r != SP_OK)
             goto done;
         if (save.progress.size < 4 || (skill = SpWord(save.progress.data)) > 3 ||
@@ -206,7 +209,9 @@ int SpCheckpointWorker(int collision)
         BG_RegisterDvars();
     SpPlayerInit(&session.player, session.mission->world);
     session.mission->world->host->context = &session;
-    r = Run(&session, home, &save, route, checkpoint, publish);
+    r = Run(&session, home, &save, route, checkpoint, publish && !recover);
+    if (recover && r == SP_OK)
+        r = SpRecover(home, &save);
     SpClear(&session.events);
     SpMissionFinish();
 done:

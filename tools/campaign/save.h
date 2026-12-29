@@ -26,6 +26,7 @@ void SpClear(SpBuffer *);
 void SpDiscard(SpSave *);
 const char *SpMessage(SpResult);
 SpResult SpPublish(const char *home, const SpSave *);
+SpResult SpRecover(const char *home, const SpSave *verified);
 SpResult SpReadSave(const char *home, int previous, const char *map,
                     const unsigned char *content, SpSave *out);
 #endif

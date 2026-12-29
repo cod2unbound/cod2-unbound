@@ -27,7 +27,8 @@ int main(int argc, char **argv)
     const char *action = argv[1], *name = argv[2];
     SpSave save = {0};
     SpProgress p = {.skill = 1};
-    SpResult r = SpReadSave(home, 0, NULL, content, &save);
+    int recover = !strcmp(action, "recover");
+    SpResult r = SpReadSave(home, recover, NULL, content, &save);
     int missing = r == SP_MISSING;
     if (r == SP_OK)
         r = SpDecodeProgress(&order, &save, &p);
@@ -48,7 +49,7 @@ int main(int argc, char **argv)
             r = SP_MAP;
             goto done;
         }
-    } else if (!strcmp(action, "status") || !strcmp(action, "restart") || !strcmp(action, "continue")) {
+    } else if (recover || !strcmp(action, "status") || !strcmp(action, "restart") || !strcmp(action, "continue")) {
         if (strcmp(action, "status") && (missing || p.finished)) {
             r = SP_MISSING;
             goto done;

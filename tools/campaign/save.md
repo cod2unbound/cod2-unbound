@@ -54,6 +54,10 @@ Keep them private, since they contain strings and state from local game
 files. Each update writes and syncs a complete temporary file in the same
 directory, preserves the old generation, then renames the new file into
 place. The profile, checkpoint and input history change together.
+If Continue refuses a damaged save, use `recover` to replace it with the
+previous generation. This rolls back the private profile together with
+its checkpoint. The tool verifies that generation in a fresh worker
+before writing anything and keeps the backup intact.
 
 The file has an eight-byte signature, little-endian version, bounded map
 name, 32-byte content identity, three section sizes, the sections and a

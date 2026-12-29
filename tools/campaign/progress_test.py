@@ -132,6 +132,31 @@ class ProgressTests(unittest.TestCase):
         self.assertEqual(self.file.read_bytes(), stored)
         self.assertIn('stage intro1 0 0', self.call())
 
+    def test_recover_verifies_before_replacing(self):
+        self.call('new', skill=2)
+        script = sweep.script_input({'maps/intro0.gsc': b'main() { wait 1; }'})
+        def run(mode, route, at, source=script):
+            status = self.call('recover' if mode == 'recover' else 'continue')
+            payload = progress.settings(self.stages, status) + source
+            return save_sweep.worker(BUILD, self.home, 'intro0', payload, mode, route,
+                                     at=at, identity=IDENTITY)
+        save_sweep.lines(run('profile', '..', 1))
+        good = self.file.read_bytes()
+        save_sweep.lines(run('profile', '..', 2))
+        backup = self.file.parent/'previous.sp'
+        self.assertEqual(backup.read_bytes(), good)
+        self.file.write_bytes(b'broken')
+        with self.assertRaisesRegex(ValueError, 'damaged'):
+            self.call('continue')
+        changed = sweep.script_input({'maps/intro0.gsc': b'main() { wait 2; }'})
+        self.assertNotEqual(run('recover', '', 0, changed).returncode, 0)
+        self.assertEqual(self.file.read_bytes(), b'broken')
+        self.assertEqual(backup.read_bytes(), good)
+        self.assertIn('restored 1', save_sweep.lines(run('recover', '', 0)))
+        self.assertEqual(self.file.read_bytes(), good)
+        self.assertEqual(backup.read_bytes(), good)
+        self.assertIn('profile intro0 2 0 1', self.call('continue'))
+
     def test_archive_validation(self):
         for text in [b'', b'createMission(0,"intro");', b'addLevel("unused");']:
             with self.assertRaises(ValueError):
