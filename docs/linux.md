@@ -1,7 +1,8 @@
 # Building CoD2 Unbound for Linux
 
-The x86-64 build produces a launcher archive, an AppImage, a Flatpak bundle
-and a separate [dedicated server archive](../scripts/linux/server/BUILD.md).
+The x86-64 build produces a launcher archive, an AppImage, a Flatpak bundle,
+an optional Ubuntu package and a separate
+[dedicated server archive](../scripts/linux/server/BUILD.md).
 Each includes Original 1.3 and CoD2x. The desktop packages also contain both
 servers for Hosting, the GTK 3 launcher with its .NET runtime, and one
 recording reader shared by both editions. Game files and user settings
@@ -161,9 +162,17 @@ bash scripts/linux/appimage.sh "$stage" "$version" "$out/formats" "$inputs/runti
 bash scripts/linux/flatpak.sh "$stage" "$version" "$out/formats"
 ```
 
+For Ubuntu 24.04 amd64, use `dpkg-deb` from that distribution. Set
+`DEB_MAINTAINER` to the package maintainer's name and email in
+`Name <email>` format before running the optional step.
+
+```bash
+bash scripts/linux/deb.sh "$stage" "$version" "$out/formats"
+```
+
 The [client packager](../scripts/linux/package.sh) leaves the staged
 installation beside its archive.
-Keep that tree unchanged for the two format scripts. The entry point
+Keep that tree unchanged for the format scripts. The entry point
 `bin/cod2-unbound` sets up the packaged libraries for the launcher,
 display probe and games.
 
@@ -173,6 +182,7 @@ display probe and games.
 | `dedicated/CoD2-Unbound-0.7.0-linux-x86_64-server.tar.gz` | Two headless servers, sample config, dependency list and notices |
 | `formats/CoD2-Unbound-0.7.0-x86_64.AppImage` | Static runtime, AppRun and compressed desktop tree |
 | `formats/CoD2-Unbound-0.7.0-x86_64.flatpak` | Unsigned single-file bundle for `com.cod2unbound.App`, stable branch |
+| `formats/cod2-unbound_0.7.0_amd64.deb` | Optional unsigned Ubuntu 24.04 desktop package |
 
 Each file has a matching `.sha256` file. No signing or upload occurs.
 The [Flatpak script](../scripts/linux/flatpak.sh) exports without an installed
@@ -209,7 +219,7 @@ for binary in "$app"/engine/{plain,codx}/{cod2_linux,cod2_lnxded} "$app"/{demofa
 done
 ```
 
-To compare the three desktop payloads offline, extract the AppImage
+To compare the portable desktop payloads offline, extract the AppImage
 in its own directory and import the Flatpak into a fresh local
 OSTree repository. This runs the AppImage extraction code. Only use
 artifacts from your trusted build.
@@ -232,6 +242,20 @@ for prefix in "$image" "$bundle"; do
         cmp "$app/$binary" "$prefix/lib/cod2-unbound/$binary"
     done
 done
+```
+
+When building the Ubuntu package, inspect the dependencies and compare
+its installed files with the same archive. The absence of a portable
+package marker tells the launcher to use the system package manager.
+
+```bash
+deb="$out/formats/cod2-unbound_${version}_amd64.deb"
+dpkg-deb --info "$deb"
+dpkg-deb --extract "$deb" "$check/deb"
+diff -r "$kit/bin" "$check/deb/usr/bin"
+test ! -e "$check/deb/usr/lib/cod2-unbound/archive"
+diff -r --exclude=archive "$kit/lib" "$check/deb/usr/lib"
+diff -r --exclude=doc "$kit/share" "$check/deb/usr/share"
 ```
 
 ### Launcher and local play
