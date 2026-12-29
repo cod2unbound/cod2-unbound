@@ -49,8 +49,10 @@ def main():
         # The linker does not check the size of an extern against a byte array.
         source = subprocess.check_output([*flags, '-E', '-P', client], cwd=ROOT, text=True)
         declaration, = re.findall(r'^extern ping_t cl_pinglist\[\d+\];', source, re.M)
+        files = subprocess.check_output([*flags, '-E', '-P', 'src/PC/universal/com_files.c'], cwd=ROOT, text=True)
+        base, = re.findall(r'^extern char lastValidBase\[\d+\];', files, re.M)
         subprocess.run([*flags, '-x', 'c', '-fsyntax-only', '-'], cwd=ROOT, check=True,
-                       input='#include "build/web_gen/bss.c"\n' + declaration + '\n', text=True)
+                       input='#include "build/web_gen/bss.c"\n' + declaration + '\n' + base + '\n', text=True)
     ui = 'src/PC/ui_mp/ui_main_mp.c'
     with (out / 'server_list_source.h').open('w') as header:
         for path, names in [

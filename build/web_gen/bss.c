@@ -488,7 +488,7 @@ BSSINT loc_translate;
 BSSINT loc_forceEnglish;
 unsigned char loc_language[16];
 unsigned char lastValidGame[256];
-unsigned char lastValidBase[256];
+char lastValidBase[COD2_OSPATH];
 unsigned char fs_serverReferencedIwdNames[4096];
 unsigned char fs_serverReferencedIwds[4096];
 unsigned char fs_numServerReferencedIwds[32];

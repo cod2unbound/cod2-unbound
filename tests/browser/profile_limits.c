@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <sys/stat.h>
 
 typedef int fileHandle_t;
 typedef int qboolean;
@@ -22,7 +23,7 @@ static void FS_BuildOSPath(const char *base, const char *game, const char *name,
 {
     assert(!strcmp(game, "main"));
     int len = snprintf(out, capacity, "%s/%s", base, name);
-    assert(len > 0 && len < 280);
+    assert(len > 0 && (size_t)len < capacity);
 }
 
 /* Compile both sides into one test so each one reads the other's output. */
@@ -62,9 +63,19 @@ static void write_body(int handle)
 
 int main(void)
 {
-    char folder[] = "/tmp/web-profile-XXXXXX";
+    char folder[COD2_OSPATH] = "/tmp/web-profile-XXXXXX";
     home.current.string = mkdtemp(folder);
     assert(home.current.string);
+    size_t root = strlen(folder);
+    while (strlen(folder) < 900) {
+        size_t used = strlen(folder), end = used + 200;
+        if (end > 900) end = 900;
+        folder[used++] = '/';
+        memset(folder + used, 'p', end - used);
+        folder[end] = 0;
+        assert(!mkdir(folder, 0700));
+    }
+    assert(strlen(folder) == 900);
     body = "seta cl_maxpackets \"125\"\nseta snaps \"40\"\nseta r_lodScale \"0.75\"\n"
            "seta vid_xpos \"-4097\"\nseta vid_ypos \"100000\"\nseta sensitivity \"2\"\n";
     assert(WriteExtended("A.cfg", write_body));
@@ -113,9 +124,13 @@ int main(void)
     assert(restored == 0);
     const char *names[] = {"A.cfg", "other.cfg", "new.cfg", "junk.cfg"};
     for (size_t i = 0; i < sizeof(names)/sizeof(names[0]); ++i) {
-        char path[280];
+        char path[COD2_OSPATH];
         FS_BuildOSPath(folder, fs_gamedir, names[i], path, sizeof(path));
         assert(!remove(path));
+    }
+    while (strlen(folder) > root) {
+        assert(!rmdir(folder));
+        *strrchr(folder, '/') = 0;
     }
     assert(!rmdir(folder));
     puts("PASS edition limits, profile isolation, repeated saves, explicit imports and rejected values");
