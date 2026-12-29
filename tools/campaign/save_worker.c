@@ -47,6 +47,9 @@ static int Advance(Session *s, unsigned char key)
     in->forward = key == 'w' ? 127 : key == 's' ? -127 : 0;
     in->right = key == 'd' ? 127 : key == 'a' ? -127 : 0;
     in->buttons = key == 'c' ? 0x200 : key == 'p' ? 0x100 : key == 'x' ? 0x400 : 0;
+    /* Briefing scripts watch the fire button to skip their own waits. */
+    if (key == 'k')
+        in->buttons |= 1;
     in->use = key == 'e';
     in->yaw += key == 'j' ? 15 : key == 'l' ? -15 : 0;
     return SpAdvance(s->mission->world->host, SP_TICK_MS, Step, Events, s) && !s->events.failed;

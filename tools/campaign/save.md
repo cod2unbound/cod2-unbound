@@ -31,7 +31,7 @@ runs command strings from a menu.
 
 Each command in a route consumes 50 ms. Use `wasd` to move, `jl` to turn,
 `c` to crouch, `p` for prone, `x` to jump, `e` to use and `.` to wait.
-Use `|` to spend a step paused and `k` to accept a queued film transition.
+Use `|` to spend a step paused and `k` to press fire and skip a briefing.
 By default scripts request saves. A positive `--checkpoint` selects an
 absolute tick for a diagnostic save. An empty route just opens the stage
 or restores the checkpoint. Input since the start of the map is limited
@@ -93,8 +93,9 @@ python3 -B tools/campaign/save_sweep.py "$BUILD" "$GAME" > "$BUILD/checkpoints.j
 ```
 
 The menu check reads the real main, difficulty and selection files,
-restarts the opening briefing, then feeds completion events directly
-to the progression controller to check all stages and replay choices.
+restarts the opening briefing and skips all eleven presentations. It
+feeds completion events for gameplay and credits directly to the
+progression controller to check all stages and replay choices.
 Those events test the controller independently of playthroughs.
 
 The replay sweep compares a control process, a process that publishes

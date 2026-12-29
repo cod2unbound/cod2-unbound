@@ -31,19 +31,23 @@ def check(build, game):
         assert (home/'campaign-local/current.sp').read_bytes() == saved
         advance = run('continue', 'k')
         assert f'selected {stages[1].name} 3 0' in advance
-        # The following events exercise the order and unlock controller
-        # independently. They do not claim that a mission has been played.
-        for stage in stages[1:]:
+        # Exercise every real briefing, including the victory film. Only
+        # playable missions and credits use controller events below.
+        for i, stage in enumerate(stages[1:], 1):
             status = step()
             assert f'profile {stage.name} 3 0 0' in status
             assert f'stage {stage.name} 1 0' in status
-            step('complete', stage.name)
+            if stage.name.startswith(('movie_', 'slideshow_')):
+                lines = run('continue', '..kkkkkkkk')
+                assert f'selected {stages[i+1].name} 3 0' in lines, (stage.name, lines[-3:])
+            else:
+                step('complete', stage.name)
         finished = step()
         assert 'profile credits 3 1 0' in finished
         for target in choices:
             assert f'selected {target} 0 0' in step('select', target, 0)
         print('PASS 27 menu targets, four difficulties, briefing checkpoint, restart and skip')
-        print('PASS 39-stage order with controller events, credits and replay')
+        print('PASS 11 briefing handoffs and 39-stage order with controller events, credits and replay')
 
 
 if __name__ == '__main__':
