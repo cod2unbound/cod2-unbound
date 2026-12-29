@@ -23,6 +23,7 @@ class TestActors(unittest.TestCase):
                 data.extend(f'{k}\0{v}\0'.encode())
             data.append(0)
         payload = f'entities {len(data)}\n'.encode() + data
+        payload += b'weapon rifle 1 4 4 4\nballistics rifle 80 20 100 200 1\n'
         payload += sweep.script_input({'maps/demo.gsc': body})
         result = subprocess.run([BUILD/'campaign_actor_vm_test'], input=payload,
                                 capture_output=True, timeout=10)
@@ -153,6 +154,21 @@ class TestActors(unittest.TestCase):
             level.player dodamage(100,level.player.origin);
             if (level.player.health > 0) survived();
             level.player dodamage(level.player.health,level.player.origin);
+            complete();
+        }
+        """, b'function complete')
+
+    def test_directed_bullets(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            magicbullet("rifle", (0,0,45), (50,0,45));
+            if (a.health != 100) hit_shooter();
+            magicbullet("rifle", (-165,0,45), (30,0,45));
+            if (a.health != 50) wrong_falloff();
+            magicbullet("rifle", (-30,0,45), (30,0,45));
+            if (isalive(a)) survived();
             complete();
         }
         """, b'function complete')

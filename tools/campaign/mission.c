@@ -1176,6 +1176,7 @@ static void PhysicsTrace(void)
     Scr_AddVector(point);
 }
 
+static void MagicBullet(void) { CallsMagicBullet(&mission.live,lineTrace); }
 static void BulletTrace(void)
 {
     if (!lineTrace) Stop("function bullettrace-no-map");
@@ -1648,7 +1649,7 @@ BuiltinFunction MissionFunction(const char *name)
         {"int", IntValue},
         {"println", PrintLine},
         {"print", PrintLine},
-        {"sighttracepassed", CallsSightPassed}, {"bullettracepassed", CallsBulletPassed},
+        {"magicbullet", MagicBullet}, {"sighttracepassed", CallsSightPassed}, {"bullettracepassed", CallsBulletPassed},
         {"getfxvisibility", CallsSight}, {"playfx", PlayEffect}, {"playfxontag", EffectOnTag},
         {"getent", GetEnt}, {"getentarray", GetEntArray}, {"isdefined", Defined},
         {"setsavedcvar", SetSaved}, {"setcvar", SetCvar}, {"getcvar", GetCvar},

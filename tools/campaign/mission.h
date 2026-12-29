@@ -37,6 +37,7 @@ void CallsTracersStart(SpPresentation *, SpHost *);
 void CallsTracer(void);
 const vec3_t *MissionFindTag(const char *,const char *);
 int CallsTag(const SpEntity *, const SpCastMember *, const char *, const char *, vec3_t *);
+void CallsMagicBullet(SpMission *,SpLineTrace);
 void CallsAimedShot(SpMission *,SpCastMember *,int,SpLineTrace);
 void CallsAddTracer(const float *,const float *);
 int CallsShotData(const char *);

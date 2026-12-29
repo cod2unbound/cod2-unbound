@@ -24,6 +24,37 @@ int CallsShotData(const char *line)
     return 1;
 }
 
+static void Fire(SpMission *m, SpLineTrace trace, const Shot *s, SpId shooter,
+                 const float *from, const float *target)
+{
+    SpRayHit hit = trace(m->world,from,target,shooter);
+    SpTraceSoldiers(&hit,from,target,shooter);
+    float point[3];
+    for (int i = 0; i < 3; ++i) point[i] = from[i]+(target[i]-from[i])*hit.fraction;
+    CallsAddTracer(from,point);
+    if (!hit.surface.generation) return;
+    float distance = sqrtf(NavDistance2(from,point));
+    float t = s->far > s->near ? fmaxf(0,fminf(1,(distance-s->near)/(s->far-s->near))) : 0;
+    int amount = (int)(s->damage+(s->minimum-s->damage)*t);
+    if (amount > 0) ActorVMImpact(hit.surface,shooter,amount,from,point);
+}
+
+extern const char *Scr_GetString(unsigned);
+
+void CallsMagicBullet(SpMission *m, SpLineTrace trace)
+{
+    int index = MissionShotIndex(Scr_GetString(0));
+    if (!index || !trace) Stop("function magicbullet-weapon");
+    float from[3], to[3];
+    Scr_GetVector(1,from);
+    Scr_GetVector(2,to);
+    /* Scripts sometimes fire from inside a standing actor. Exclude
+       only the hull containing the muzzle, never a body downrange. */
+    SpRayHit origin = {.fraction=1};
+    SpTraceSoldiers(&origin,from,from,(SpId){0});
+    Fire(m,trace,shots+index,origin.surface,from,to);
+}
+
 void CallsAimedShot(SpMission *m, SpCastMember *a, int index, SpLineTrace trace)
 {
     float scale = Scr_GetFloat(0), target[3], muzzle[4][3];
@@ -51,14 +82,5 @@ void CallsAimedShot(SpMission *m, SpCastMember *a, int index, SpLineTrace trace)
     target[0] -= radius*(y*cosf(azimuth)+x*d[2]/length*sinf(azimuth));
     target[1] += radius*(x*cosf(azimuth)-y*d[2]/length*sinf(azimuth));
     target[2] += radius*horizontal/length*sinf(azimuth);
-    SpRayHit hit = trace(m->world,from,target,a->id);
-    SpTraceSoldiers(&hit,from,target,a->id);
-    float point[3];
-    for (int i = 0; i < 3; ++i) point[i] = from[i]+(target[i]-from[i])*hit.fraction;
-    CallsAddTracer(from,point);
-    if (!hit.surface.generation) return;
-    float distance = hypotf(length,radius)*hit.fraction;
-    float t = s->far > s->near ? fmaxf(0,fminf(1,(distance-s->near)/(s->far-s->near))) : 0;
-    int amount = (int)(s->damage+(s->minimum-s->damage)*t);
-    if (amount > 0) ActorVMImpact(hit.surface,a->id,amount,from,point);
+    Fire(m,trace,s,a->id,from,target);
 }
