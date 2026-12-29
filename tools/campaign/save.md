@@ -1,0 +1,106 @@
+# Campaign checkpoints and menus
+
+Use the opt-in [headless build](README.md) and a private test home. These
+tools read the player's numbered archives in place. They never install a
+launcher entry, open a window or use the multiplayer profile. The campaign
+window has a separate entry point. The commands below run the simulation
+in a fresh worker for each invocation.
+
+## Try a checkpoint
+
+Set `GAME` to the folder containing `main/`. From the repository root, run
+
+```sh
+BUILD=output/campaign
+PROFILE=output/campaign-profile
+python3 -B tools/campaign/progress.py "$BUILD" "$GAME" "$PROFILE" status
+python3 -B tools/campaign/progress.py "$BUILD" "$GAME" "$PROFILE" new --skill 3 --route '...' --checkpoint 2
+python3 -B tools/campaign/progress.py "$BUILD" "$GAME" "$PROFILE" restart --route '.k'
+python3 -B tools/campaign/progress.py "$BUILD" "$GAME" "$PROFILE" continue --route '.wjl.e..'
+```
+
+The example starts on Veteran, saves during the opening presentation,
+restarts at tick 2, skips the film and continues into the first map.
+The headless tool handles transition requests without playing movies or
+audio. Use `select --mission NAME --skill N` to replay an unlocked entry
+from `status`. Use `credits` to visit the credits without replacing
+Continue. The menu reader uses the game's parser, preprocessor and
+in-memory UI test services. It returns names, localization keys and
+actions. The driver accepts the known campaign choices only. It never
+runs command strings from a menu.
+
+Each command in a route consumes 50 ms. Use `wasd` to move, `jl` to turn,
+`c` to crouch, `p` for prone, `x` to jump, `e` to use and `.` to wait.
+Use `|` to spend a step paused and `k` to accept a queued film transition.
+By default scripts request saves. A positive `--checkpoint` selects an
+absolute tick for a diagnostic save. An empty route just opens the stage
+or restores the checkpoint. Input since the start of the map is limited
+to 72,000 simulation ticks.
+
+The four skill numbers run from Recruit (0) through Regular (1) and
+Hardened (2) to Veteran (3). A new game keeps earned unlocks. The chapter
+order and prerequisites come from the campaign script. Selection follows
+the separate order in the menu definitions. Each level keeps its best
+completed difficulty. Failure leaves the previous checkpoint and ranks
+alone. Only a completion event advances the campaign. A request to change
+maps after a briefing does not award completion of the following level.
+
+## What is stored
+
+The private directory `campaign-local/` under the chosen home holds
+`current.sp` and the last intact generation in `previous.sp`. These files
+are specific to this tool. No other save formats are opened or converted.
+Keep them private, since they contain strings and state from local game
+files. Each update writes and syncs a complete temporary file in the same
+directory, preserves the old generation, then renames the new file into
+place. The profile, checkpoint and input history change together.
+
+The file has an eight-byte signature, little-endian version, bounded map
+name, 32-byte content identity, three section sizes, the sections and a
+CRC-32 over all preceding bytes. The profile driver hashes the archive
+inventory including member names, uncompressed sizes and CRCs with SHA-256.
+The standalone replay check hashes the BSP and exact script input stream.
+The maximum total file size is 48 MiB. The checksum detects damage and
+does not authenticate files.
+
+The state section uses ordered logical field tables. Bump the version
+when their encoding changes. Entities retain slot and generation. Script
+variables, strings, thread locals, wait stacks, code offsets, clocks,
+random seed, motion, inventory, player, HUD and objectives are captured
+at a finished tick. No engine address or padded struct is a disk format.
+The end of map initialization is tick zero. Some movies have only this
+one waiting frame.
+
+The VM has process-global state. Restore compiles the trusted local
+sources in a new worker, replays the bounded input history without
+publishing frames or writing saves, then compares the full canonical
+state byte for byte. Only a match can continue. This also rebuilds
+allocator internals and links through the normal game code. The loader
+never applies arbitrary saved instructions, IDs or offsets to live
+memory. Restore time grows with elapsed mission time. A mismatch fails
+the candidate and leaves any existing worker alone.
+
+## Verification
+
+```sh
+ctest --test-dir "$BUILD" --output-on-failure
+python3 -B tools/campaign/progress_stock.py "$BUILD" "$GAME"
+python3 -B tools/campaign/save_sweep.py "$BUILD" "$GAME" > "$BUILD/checkpoints.jsonl"
+```
+
+The menu check reads the real main, difficulty and selection files,
+restarts the opening briefing, then feeds completion events directly
+to the progression controller to check all stages and replay choices.
+Those events test the controller independently of playthroughs.
+
+The replay sweep compares a control process, a process that publishes
+a checkpoint and a third process that loads it. It checks every later
+state and event digest and the script output between frames. Each record
+includes the number of archived waits, the first unsupported call, and
+how many compared ticks had a live VM. A stopped VM can still have
+suspended children while the player and world keep moving. Add
+`--require-live` to fail on such stops. Use `--map NAME --scripted` to
+require an authored save and at least one following tick in a 100-tick
+run. The data-free tests cover timers, notifications, cancellation,
+a moving parent, slot reuse, fades, objectives, inventory, pause, failure,
+damaged saves and branch unlocks.
