@@ -119,7 +119,8 @@ static void Transform(SpRig *rig, GfxEntity *out, const float *angles, int rootM
 static float ClipTime(const SpTrack *track, unsigned tick)
 {
     if (!track->duration) return 1; /* Hold the final death pose. */
-    float time = (float)(tick-track->began)/track->duration;
+    unsigned elapsed = track->rate ? tick-track->began : track->began;
+    float time = (float)elapsed/track->duration;
     return track->loop ? time-floorf(time) : fminf(1,time);
 }
 

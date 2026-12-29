@@ -1548,7 +1548,29 @@ static int AimGroup(const char *name)
     return !strcmp(name,"shoot") || !strcmp(name,"stand_aim") || !strcmp(name,"crouch_aim");
 }
 
-static void SetAnim(scr_entref_t ref)
+/* A zero-rate update holds a running clip. Keep the elapsed ticks
+   and the next unread note until the script supplies a new rate. */
+static void SetMotion(scr_entref_t ref, const SpClip *clip, const char *notify, float rate, int restart)
+{
+    SpTrack *track = &Actor(ref)->motion;
+    if (!restart && track->duration && track->animation && !strcmp(track->animation,clip->name)) {
+        if (!rate) {
+            if (track->rate) track->began = host.state.tick-track->began;
+            track->rate = 0;
+            return;
+        }
+        if (!track->rate) {
+            unsigned elapsed = track->began, duration = track->duration, next = track->nextNote;
+            PlayClip(ref,clip,notify,rate);
+            track->began = host.state.tick-(unsigned)llround((double)elapsed*track->duration/duration);
+            track->nextNote = next;
+            return;
+        }
+    }
+    PlayClip(ref,clip,notify,rate);
+}
+
+static void SetAnimation(scr_entref_t ref, int restart)
 {
     const SpClip *node = MissionNode(0);
     if (AimGroup(node->name)) {
@@ -1569,8 +1591,10 @@ static void SetAnim(scr_entref_t ref)
     }
     const SpClip *clip = MissionClip(0);
     if (CallsCompanion(Actor(ref),clip->name)) return;
-    PlayClip(ref,clip,NULL,Scr_GetNumParam() > 3 ? Scr_GetFloat(3) : 1);
+    SetMotion(ref,clip,NULL,Scr_GetNumParam() > 3 ? Scr_GetFloat(3) : 1,restart);
 }
+static void SetAnim(scr_entref_t ref) { SetAnimation(ref,0); }
+static void RestartAnim(scr_entref_t ref) { SetAnimation(ref,1); }
 static void TalkAnim(scr_entref_t ref)
 {
     const SpClip *clip = MissionNode(0);
@@ -1603,26 +1627,29 @@ static void UseTree(scr_entref_t ref)
     Flag(ref,"animtree",Copy(value));
 }
 
-static void FlaggedAll(scr_entref_t ref)
+static void FlaggedMask(scr_entref_t ref, int restart)
 {
-    /* The mask is a parent, not a second clip. The physical track
-       restarts at frame zero and owns both notes and completion. */
+    /* The mask selects a parent. The physical track owns the notes. */
     const char *root = MissionNode(2)->name;
     if (strcmp(root,"root") && strcmp(root,"body")) Stop("animation unsupported-mask");
     SpCastMember *a = Actor(ref);
     if (!strcmp(root,"root")) a->face = (SpTrack){0};
-    PlayClip(ref,MissionClip(1),Scr_GetString(0),Scr_GetNumParam() > 5 ? Scr_GetFloat(5) : 1);
+    SetMotion(ref,MissionClip(1),Scr_GetString(0),Scr_GetNumParam() > 5 ? Scr_GetFloat(5) : 1,restart);
 }
+static void FlaggedAll(scr_entref_t ref) { FlaggedMask(ref,0); }
+static void RestartAll(scr_entref_t ref) { FlaggedMask(ref,1); }
 
-static void Flagged(scr_entref_t ref)
+static void FlaggedTrack(scr_entref_t ref, int restart)
 {
     const char *notify = Scr_GetString(0);
     float rate = Scr_GetNumParam() > 4 ? Scr_GetFloat(4) : 1;
     const SpClip *clip = MissionClip(1);
     if (!strncmp(notify,"face_done_",10))
         PlayTrack(ref,&Actor(ref)->face,clip,notify,rate);
-    else PlayClip(ref,clip,notify,rate);
+    else SetMotion(ref,clip,notify,rate,restart);
 }
+static void Flagged(scr_entref_t ref) { FlaggedTrack(ref,0); }
+static void RestartFlagged(scr_entref_t ref) { FlaggedTrack(ref,1); }
 
 static void SpawnVehicle(void)
 {
@@ -1987,13 +2014,15 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "animcustom")) return (BuiltinMethod)CallsCustomAnim;
     if (!strcmp(name, "animscripted")) return (BuiltinMethod)AnimScripted;
     if (!strcmp(name, "setanimknobrestart")) return (BuiltinMethod)TalkAnim;
-    if (!strcmp(name, "setanim") || !strcmp(name, "setanimrestart")) return (BuiltinMethod)SetAnim;
+    if (!strcmp(name, "setanim")) return (BuiltinMethod)SetAnim;
+    if (!strcmp(name, "setanimrestart")) return (BuiltinMethod)RestartAnim;
     if (!strcmp(name, "clearanim")) return (BuiltinMethod)ClearAnim;
     if (!strcmp(name, "stopanimscripted")) return (BuiltinMethod)StopAnim;
     if (!strcmp(name, "useanimtree")) return (BuiltinMethod)UseTree;
-    if (!strcmp(name, "setflaggedanimknoballrestart")) return (BuiltinMethod)FlaggedAll;
+    if (!strcmp(name, "setflaggedanimknoball")) return (BuiltinMethod)FlaggedAll;
+    if (!strcmp(name, "setflaggedanimknoballrestart")) return (BuiltinMethod)RestartAll;
     if (!strcmp(name, "setflaggedanim")) return (BuiltinMethod)Flagged;
-    if (!strcmp(name, "setflaggedanimknobrestart")) return (BuiltinMethod)Flagged;
+    if (!strcmp(name, "setflaggedanimknobrestart")) return (BuiltinMethod)RestartFlagged;
     if (!strcmp(name, "setflaggedanimknob")) return (BuiltinMethod)Flagged;
     if (!strcmp(name, "setaimanims")) return (BuiltinMethod)SetAimAnims;
     if (!strcmp(name, "aimatpos")) return (BuiltinMethod)AimAtPos;

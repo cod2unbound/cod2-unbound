@@ -3,6 +3,7 @@
 #include "host.h"
 typedef struct {
     const char *animation, *notify;
+    /* While paused (duration > 0, rate == 0), began holds elapsed ticks. */
     unsigned began, duration, nextNote;
     float rate;
     int loop;

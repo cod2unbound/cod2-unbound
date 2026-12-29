@@ -368,6 +368,32 @@ class ScriptTests(unittest.TestCase):
                                events + sweep.script_input({'maps/demo.gsc': body}))
         self.assertEqual(row['result'], 'stopped function complete')
 
+    def test_resume_paused_flagged_track_keeps_its_note_cursor(self):
+        body = b"""
+        #using_animtree("fixture");
+        main() {
+            e = spawn("script_model",(0,0,0));
+            e setmodel("xmodel/test");
+            e setflaggedanimknobrestart("moving", %swing);
+            e waittillmatch("moving","first");
+            e setanim(%swing, 1, 0, 0);
+            wait .30;
+            e setflaggedanimknoball("moving", %swing, %root, 1, .1, 1);
+            e waittill("moving", note);
+            if (note != "second" || gettime() != 500) wrong_resume();
+            e setflaggedanimknob("moving", %swing, 1, 0, 0);
+            wait .15;
+            e setflaggedanimknob("moving", %swing, 1, 0, 1);
+            e waittill("moving", note);
+            if (note != "end" || gettime() != 750) wrong_end();
+            complete();
+        }
+        """
+        events = b'\x02first\0\x02\0second\0\x04\0'
+        data = b'clip swing 6 20 0\nnotes %d\n' % len(events) + events
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', data+sweep.script_input({'maps/demo.gsc': body}))
+        self.assertEqual(row['result'], 'stopped function complete', row)
+
     def test_animation_timing_and_attachment(self):
         script = b"""
         #using_animtree("fixture");
