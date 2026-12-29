@@ -21,9 +21,42 @@ def definitions(members):
                 kind = data['type'].replace(' ', '_')
                 if not re.fullmatch(r'[a-zA-Z0-9_]{1,31}', kind):
                     raise ValueError('invalid vehicle type')
-                values = [float(data[key]) for key in ('maxSpeed', 'accel', 'rotRate')]
+                values = [float(data[key]) for key in ('maxSpeed', 'accel', 'rotRate',
+                        'turretHorizSpanLeft', 'turretHorizSpanRight', 'turretVertSpanUp',
+                        'turretVertSpanDown', 'turretRotRate')]
                 if any(not math.isfinite(x) or not 0 <= x <= 10000 for x in values):
                     raise ValueError('invalid vehicle parameter')
                 name = match[1]
-                latest[name] = ' '.join(['vehicle', name, kind, *(f'{x:.9g}' for x in values)])
-    return ''.join(line + '\n' for line in latest.values()).encode('ascii')
+                weapon = data.get('turretWeapon') or '-'
+                if not re.fullmatch(r'[a-zA-Z0-9_-]{1,63}', weapon):
+                    raise ValueError('invalid vehicle weapon')
+                latest[name] = ' '.join(['vehicle', name, kind, *(f'{x:.9g}' for x in values), weapon])
+    return ''.join(line + '\n' for line in latest.values()).encode('ascii') + mounts(members)
+
+
+def mounts(members):
+    rows = []
+    for path in sorted({path for path, _ in members.values()}):
+        with zipfile.ZipFile(path) as archive:
+            for name, (owner, info) in members.items():
+                if path != owner or not re.fullmatch(r'weapons/sp/[a-z0-9_-]{1,47}', name):
+                    continue
+                if info.file_size > 8201:
+                    raise ValueError('oversized weapon')
+                fields = archive.read(info).decode('latin1').split('\\')
+                data = dict(zip(fields[1::2], fields[2::2]))
+                if data.get('weaponClass') != 'turret' and '_turret' not in name:
+                    continue
+                alias = data.get('fireSound') or data.get('loopFireSound') or '-'
+                if not re.fullmatch(r'[a-zA-Z0-9_-]{1,63}', alias):
+                    raise ValueError('invalid mount sound')
+                defaults = dict(leftArc=45, rightArc=45, topArc=40, bottomArc=40,
+                                maxHorTurnSpeed=90, maxRange=0, fireTime=.1, damage=20,
+                                playerDamage=data.get('damage') or 10)
+                values = [float(data.get(k) or v) for k, v in defaults.items()]
+                if not all(math.isfinite(x) and 0 <= x <= 1000000 for x in values):
+                    raise ValueError('invalid mount parameter')
+                if not values[5]:
+                    values[5] = float(data.get('minDamageRange') or data.get('enemyCrosshairRange') or 4096)
+                rows.append(' '.join(['mount', name[11:], alias, *(f'{x:.9g}' for x in values)]))
+    return ''.join(line + '\n' for line in rows).encode('ascii')

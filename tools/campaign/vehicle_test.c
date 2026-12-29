@@ -1,4 +1,5 @@
 #include "vehicle_internal.h"
+#include "turret.h"
 #undef NDEBUG
 #include <assert.h>
 #include <string.h>
@@ -131,9 +132,69 @@ static void Damage(void)
     SpEnd(&h);
 }
 
+static int Clear(void *ctx, const float *from, const float *to, int stance)
+{
+    return obstruction;
+}
+
+static void Mounts(void)
+{
+    SpHost h = {0};
+    SpRecord r[12] = {0};
+    SpWorld w;
+    Fleet f;
+    SpSquad squad;
+    const char map[] =
+        "{\"classname\" \"misc_turret\" \"origin\" \"36 0 0\" \"leftarc\" \"30\"}"
+        "{\"classname\" \"actor_ally_demo\" \"origin\" \"-60 0 0\"}"
+        "{\"classname\" \"actor_ally_demo\" \"origin\" \"-60 100 0\"}"
+        "{\"classname\" \"actor_axis_demo\" \"origin\" \"240 0 0\"}";
+    assert(SpBegin(&h,12,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,Trace,NULL,0));
+    Nav nav = {.world=&w,.trace=Clear};
+    assert(ActorInit(&squad,&nav,8,1,NULL));
+    f.squad = &squad;
+    SpId one = h.entities[2].pose.id, two = h.entities[3].pose.id, target = h.entities[4].pose.id;
+    assert(ActorAdd(&squad,one,NAV_ALLY,0) && ActorAdd(&squad,two,NAV_ALLY,0));
+    assert(ActorAdd(&squad,target,NAV_AXIS,1));
+    assert(RideInit(&f) && GunsInit(&f,NULL,0));
+    Gun *g = GunFor(&f,h.entities[1].pose.id);
+    assert(g && GunUse(&f,g,one) && !GunUse(&f,g,two) && !g->mounted);
+    assert(ActorFor(&squad,one)->order == ACT_POSITION);
+    for (int i = 0; i < 10; ++i) {
+        ++h.state.tick;
+        assert(GunsStep(&f));
+        if (g->mounted) break;
+        h.entities[2].pose.origin[0] += 6;
+    }
+    assert(g->mounted && g->owner.generation == one.generation);
+    g->target = target;
+    g->offset[2] = 12;
+    obstruction = 1;
+    assert(GunsStep(&f) && !g->firing);
+    obstruction = 0;
+    assert(GunsStep(&f) && g->firing && w.bodies[4].health == 80);
+    ++h.state.tick;
+    assert(GunsStep(&f) && !g->firing);
+    h.entities[4].pose.origin[1] = 500;
+    for (int i = 0; i < 20; ++i) {
+        ++h.state.tick;
+        assert(GunsStep(&f) && !g->firing);
+    }
+    assert(g->angles[1] == 30);
+    assert(ActorDamage(&squad,ActorFor(&squad,one),1));
+    assert(GunUse(&f,g,h.entities[0].pose.id) && g->mounted && !g->owner.slot);
+    assert(!h.entities[2].parent.generation && GunRelease(&f,g));
+    assert(GunUse(&f,g,two));
+    assert(ActorOrder(&squad,ActorFor(&squad,two),ACT_HOLD,-1,NULL,(SpId){0}));
+    assert(GunsStep(&f) && !g->owner.generation);
+    SpEnd(&h);
+}
+
 int main(void)
 {
     SpPose a[32], b[32];
+    Mounts();
     Damage();
     Seats();
     Replay(a);

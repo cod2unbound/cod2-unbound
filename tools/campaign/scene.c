@@ -1,6 +1,7 @@
 /* One local scene. Only a published frame crosses into presentation. */
 #include "probe.h"
 #include "actor_vm.h"
+#include "vehicle.h"
 #include "player.h"
 #include "arms.h"
 #include "rig.h"
@@ -41,6 +42,7 @@ static int Move(SpHost *host)
 {
     SpPlayer *player = host->context;
     int first = player->ps.eventSequence;
+    SpVehicleInput(player->input.forward,player->input.right,player->input.buttons&1,player->input.use,player->input.pitch,player->input.yaw);
     if (!SpArmsInput(player) || !SpPlayerStep(player) || !SpArmsEvents(player, first))
         return 0;
     if (!SpMissionTick(host))

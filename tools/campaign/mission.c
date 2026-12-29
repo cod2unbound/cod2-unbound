@@ -1381,6 +1381,8 @@ static void PotentialThreat(scr_entref_t ref)
 
 BuiltinFunction MissionFunction(const char *name)
 {
+    BuiltinFunction turret = TurretFunction(name);
+    if (turret) return turret;
     BuiltinFunction actor = ActorVMFunction(name);
     if (actor) return actor;
     static const struct { const char *name; void (*fn)(void); } table[] = {

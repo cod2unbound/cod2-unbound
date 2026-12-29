@@ -1,12 +1,14 @@
 #ifndef CAMPAIGN_VEHICLE_INTERNAL_H
 #define CAMPAIGN_VEHICLE_INTERNAL_H
 #include "live.h"
+#include "actor.h"
 
 #define INCHES_PER_MPH 17.6f
 #define STEP_SECONDS (SP_TICK_MS / 1000.f)
 
 typedef struct {
-    char name[64], kind[32];
+    char name[64], kind[32], weapon[64];
+    float left, right, up, down, traverse;
     float maximum, acceleration, turn;
 } VehicleDef;
 
@@ -37,7 +39,12 @@ typedef struct {
 typedef struct {
     unsigned pending;
     SpCommand deferred[SP_COMMANDS];
+    struct { int forward, right, attack, use, previous, active; float pitch, yaw; } input;
     SpMission *mission;
+    SpSquad *squad;
+    struct Gun **guns;
+    const struct GunDef *weapons;
+    unsigned *gunSlots, gunCount, gunDefs;
     const SpPair *tags;
     const float (*poses)[4][3];
     unsigned tagCount, riderCount, *riderSlots;

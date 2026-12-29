@@ -1,0 +1,189 @@
+#include "probe.h"
+#include "mission.h"
+#include "turret.h"
+#include "vehicle.h"
+
+extern scr_entref_t Scr_GetEntityRef(unsigned);
+extern unsigned Scr_GetNumParam(void);
+extern int Scr_GetType(unsigned);
+extern void Scr_GetVector(unsigned,float *), Scr_AddEntityNum(int,int), Scr_AddBool(int);
+extern const char *Scr_GetString(unsigned);
+
+static Fleet *level;
+static SpSquad *soldiers;
+static GunDef definitions[256];
+static unsigned count;
+
+void VehicleSquad(SpSquad *s) { soldiers = s; }
+
+int TurretDefinition(const char *line)
+{
+    if (strncmp(line,"mount ",6)) return 0;
+    GunDef d = {0};
+    float interval, damage, player;
+    char extra;
+    if (count == 256 ||
+        sscanf(line,"mount %63s %63s %f %f %f %f %f %f %f %f %f %c",d.name,d.sound,
+               &d.left,&d.right,&d.up,&d.down,&d.rate,&d.range,&interval,&damage,&player,&extra) != 11 ||
+        !(d.left >= 0 && d.left <= 180 && d.right >= 0 && d.right <= 180 &&
+          d.up >= 0 && d.up <= 90 && d.down >= 0 && d.down <= 90 && d.rate > 0 &&
+          d.rate <= 10000 && d.range >= 0 && d.range <= 100000 && interval >= 0 &&
+          interval <= 60 && damage >= 0 && damage <= 1000000 && player >= 0 && player <= 1000000))
+        Failure("turret-definition",count);
+    d.cooldown = (unsigned)fmaxf(1,ceilf(interval/STEP_SECONDS));
+    d.damage = (int)damage;
+    d.playerDamage = (int)player;
+    if (*d.sound == '-') *d.sound = 0;
+    definitions[count++] = d;
+    return 1;
+}
+
+void TurretReady(Fleet *f)
+{
+    level = f;
+    f->squad = soldiers;
+    if (!GunsInit(f,definitions,count)) Failure("turret-list",0);
+}
+
+static SpId Id(scr_entref_t ref)
+{
+    SpHost *h = level->world->host;
+    if (ref.classnum || ref.entnum >= h->count || !h->entities[ref.entnum].pose.id.generation)
+        Failure("gun-entity",ref.entnum);
+    return h->entities[ref.entnum].pose.id;
+}
+
+static Gun *Get(scr_entref_t ref)
+{
+    Gun *g = GunAdd(level,Id(ref));
+    if (!g) Stop("method requires-turret");
+    return g;
+}
+
+static void Spawn(void)
+{
+    SpHost *h = level->world->host;
+    if (strcmp(Scr_GetString(0),"misc_turret")) Stop("function spawnturret-class");
+    const char *type = Scr_GetString(2);
+    SpPair *pairs = SpAlloc(h,2*sizeof(*pairs));
+    char *weapon = SpAlloc(h,strlen(type)+1);
+    SpEntity *e = SpSpawn(h);
+    if (!e || !pairs || !weapon) Failure("turret-spawn",0);
+    pairs[0] = (SpPair){"classname","misc_turret"};
+    pairs[1] = (SpPair){"weaponinfo",strcpy(weapon,type)};
+    level->world->records[e->pose.id.slot] = (SpRecord){pairs,2};
+    Scr_GetVector(1,e->pose.origin);
+    SpBodyFor(level->world,e->pose.id);
+    if (!GunAdd(level,e->pose.id)) Failure("turret-spawn",e->pose.id.slot);
+    Scr_AddEntityNum(e->pose.id.slot,0);
+}
+
+static void Use(scr_entref_t ref)
+{
+    Gun *g = Get(Scr_GetEntityRef(0));
+    if (!GunUse(level,g,Id(ref))) Stop("method turret-not-available");
+}
+
+static void CanUse(scr_entref_t ref)
+{
+    Scr_AddBool(GunCanUse(level,Get(Scr_GetEntityRef(0)),Id(ref)));
+}
+
+static void Release(scr_entref_t ref)
+{
+    Gun *g = MannedBy(level,Id(ref));
+    if (g && !GunRelease(level,g)) Failure("turret-release",ref.entnum);
+}
+
+static void Current(scr_entref_t ref)
+{
+    Gun *g = MannedBy(level,Id(ref));
+    if (g && g->mounted) Scr_AddEntityNum(g->id.slot,0);
+}
+
+static void Owner(scr_entref_t ref)
+{
+    Gun *g = Get(ref);
+    if (g->mounted && SpResolve(level->world->host,g->owner)) Scr_AddEntityNum(g->owner.slot,0);
+}
+
+static void Firing(scr_entref_t ref)
+{
+    Gun *g = MannedBy(level,Id(ref));
+    if (!g) g = GunFor(level,Id(ref));
+    Scr_AddBool(g && g->firing);
+}
+
+static void Ready(scr_entref_t ref)
+{
+    Gun *g = Get(ref);
+    Scr_AddBool(!level->world->bodies[g->id.slot].dead && level->world->host->state.tick >= g->next);
+}
+
+static void Target(scr_entref_t ref)
+{
+    Gun *g = Get(ref);
+    g->target = Id(Scr_GetEntityRef(0));
+    g->aimPoint = 0;
+    memset(g->offset,0,sizeof(g->offset));
+    if (Scr_GetNumParam() > 1 && Scr_GetType(1)) Scr_GetVector(1,g->offset);
+}
+
+static void Clear(scr_entref_t ref)
+{
+    Gun *g = Get(ref);
+    g->target = (SpId){0};
+    g->aimPoint = g->requested = g->aligned = 0;
+}
+
+static void GunPoint(scr_entref_t ref)
+{
+    Gun *g = Get(ref);
+    g->target = (SpId){0};
+    g->aimPoint = 1;
+    Scr_GetVector(0,g->offset);
+}
+
+static Gun *OrderGun(scr_entref_t ref, const char *reason)
+{
+    Gun *g = MannedBy(level,Id(ref));
+    if (!g) g = GunAdd(level,Id(ref));
+    if (!g) Stop(reason);
+    return g;
+}
+
+static void StartFire(scr_entref_t ref)
+{
+    OrderGun(ref,"method startfiring")->fireOrder = 1;
+}
+
+static void StopFire(scr_entref_t ref)
+{
+    Gun *g = OrderGun(ref,"method stopfiring");
+    g->fireOrder = -1;
+    g->requested = g->firing = 0;
+}
+
+static void Request(scr_entref_t ref) { Get(ref)->requested = 1; }
+static void Enable(scr_entref_t ref) { Get(ref)->disabled = 0; }
+static void Disable(scr_entref_t ref) { Get(ref)->disabled = 1; }
+
+BuiltinFunction TurretFunction(const char *name)
+{
+    return !strcmp(name,"spawnturret") ? (BuiltinFunction)Spawn : NULL;
+}
+
+BuiltinMethod TurretMethod(const char *name)
+{
+    static const struct { const char *name; void (*fn)(scr_entref_t); } methods[] = {
+        {"startfiring",StartFire}, {"stopfiring",StopFire},
+        {"useturret",Use}, {"canuseturret",CanUse}, {"stopuseturret",Release},
+        {"getturret",Current}, {"getturretowner",Owner}, {"isfiringturret",Firing},
+        {"isturretready",Ready}, {"fireturret",Request}, {"setturrettargetent",Target},
+        {"settargetentity",Target}, {"cleartargetentity",Clear}, {"clearturrettarget",Clear},
+        {"setturrettargetvec",GunPoint}, {"maketurretusable",Enable}, {"maketurretunusable",Disable}, {0}
+    };
+    for (unsigned i = 0; methods[i].name; ++i)
+        if (!strcmp(name,methods[i].name)) return (BuiltinMethod)methods[i].fn;
+    return NULL;
+}

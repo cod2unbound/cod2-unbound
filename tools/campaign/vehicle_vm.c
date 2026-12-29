@@ -2,6 +2,7 @@
 #include "mission.h"
 #include "vehicle.h"
 #include "vehicle_internal.h"
+#include "turret.h"
 #include <strings.h>
 
 extern scr_entref_t Scr_GetEntityRef(unsigned);
@@ -18,12 +19,17 @@ static unsigned definitionCount;
 
 int VehicleDefinition(const char *line)
 {
+    if (TurretDefinition(line)) return 1;
     if (strncmp(line,"vehicle ",8)) return 0;
     VehicleDef d = {0};
     char extra;
     if (definitionCount == 128 ||
-        sscanf(line,"vehicle %63s %31s %f %f %f %c",d.name,d.kind,&d.maximum,
-               &d.acceleration,&d.turn,&extra) != 5 ||
+        sscanf(line,"vehicle %63s %31s %f %f %f %f %f %f %f %f %63s %c",d.name,d.kind,
+               &d.maximum,&d.acceleration,&d.turn,&d.left,&d.right,&d.up,&d.down,&d.traverse,
+               d.weapon,&extra) != 11 ||
+        !(d.left >= 0 && d.left <= 180 && d.right >= 0 && d.right <= 180 &&
+          d.up >= 0 && d.up <= 180 && d.down >= 0 && d.down <= 180 &&
+          d.traverse >= 0 && d.traverse <= 10000) ||
         !(d.maximum >= 0 && d.maximum <= 10000 && d.acceleration >= 0 &&
           d.acceleration <= 10000 && d.turn >= 0 && d.turn <= 10000))
         Failure("vehicle-definition",definitionCount);
@@ -40,6 +46,7 @@ void VehicleReady(SpMission *m, SpLineTrace trace, const SpPair *tags,
     fleet.poses = poses;
     fleet.tagCount = count;
     fleet.mission = m;
+    TurretReady(&fleet);
     if (!RideInit(&fleet)) Failure("vehicle-seats",0);
     printf("vehicles %u nodes %u unresolved %u\n",fleet.count,fleet.nodes,fleet.unresolved);
 }
@@ -114,11 +121,29 @@ int VehiclePending(void)
         Vehicle *v = fleet.bySlot[fleet.slots[i]];
         if ((v->running || (v->burning && !v->wreck)) && SpResolve(fleet.world->host,v->id)) return 1;
     }
+    for (unsigned i = 0; i < fleet.gunCount; ++i) {
+        Gun *g = fleet.guns[fleet.gunSlots[i]];
+        if (g->owner.generation || g->requested) return 1;
+    }
     return 0;
+}
+
+void SpVehicleInput(int forward, int right, int attack, int use, float pitch, float yaw)
+{
+    fleet.input.forward = forward;
+    fleet.input.right = right;
+    fleet.input.attack = attack;
+    fleet.input.use = use && !fleet.input.previous;
+    fleet.input.previous = use;
+    fleet.input.pitch = pitch;
+    fleet.input.yaw = yaw;
+    fleet.input.active = 1;
 }
 
 int VehicleTick(void)
 {
+    if (fleet.input.use && !TryUse(&fleet)) return 0;
+    fleet.input.use = 0;
     SpHost *h = fleet.world->host;
     if (h->pending+fleet.pending > SP_COMMANDS) return 0;
     memmove(h->queue+fleet.pending,h->queue,h->pending*sizeof(SpCommand));
@@ -130,7 +155,7 @@ int VehicleTick(void)
         if (!DamageStep(&fleet,v) || !RouteStep(&fleet,v)) return 0;
     }
     RidersStep(&fleet);
-    return 1;
+    return GunsStep(&fleet);
 }
 
 static SpId Id(scr_entref_t ref)
@@ -253,5 +278,5 @@ BuiltinMethod VehicleMethod(const char *name)
     };
     for (unsigned i = 0; methods[i].name; ++i)
         if (!strcmp(name,methods[i].name)) return (BuiltinMethod)methods[i].fn;
-    return NULL;
+    return TurretMethod(name);
 }

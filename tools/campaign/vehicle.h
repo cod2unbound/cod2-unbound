@@ -7,6 +7,7 @@ typedef struct {
     int wreck, burning;
     float speed, distance;
 } SpVehicleView;
+SP_API void SpVehicleInput(int, int, int, int, float, float);
 SP_API int SpVehicleViewFor(SpWorld *, SpId, SpVehicleView *);
 #ifndef CAMPAIGN_ACTOR_BINDINGS
 int VehicleClip(SpWorld *, SpId, SpId, trace_t *, const float *, const float *,
@@ -23,6 +24,8 @@ int VehicleSpeed(SpId, float *);
 int VehicleField(SpId, const char *, int);
 int VehiclePending(void);
 int VehicleTick(void);
+BuiltinMethod TurretMethod(const char *);
+BuiltinFunction TurretFunction(const char *);
 BuiltinMethod VehicleMethod(const char *);
 #endif
 #endif

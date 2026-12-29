@@ -9,7 +9,7 @@ import sweep
 BUILD = Path(sys.argv.pop(1))
 
 
-def run(records, body, extra=b''):
+def run(records, body, extra=b'', actors=False):
     data = bytearray()
     for record in records:
         for key, value in record.items():
@@ -17,12 +17,41 @@ def run(records, body, extra=b''):
         data.append(0)
     payload = f'entities {len(data)}\n'.encode() + data + extra
     payload += sweep.script_input({'maps/demo.gsc': body})
-    result = subprocess.run([BUILD/'campaign_script', 'maps/demo'], input=payload,
+    cmd = [BUILD/'campaign_actor_vm_test'] if actors else [BUILD/'campaign_script', 'maps/demo']
+    result = subprocess.run(cmd, input=payload,
                             capture_output=True, timeout=10)
     return result.returncode, result.stdout.splitlines(), result.stderr
 
 
 class Vehicles(unittest.TestCase):
+    def test_soldier_reserves_walks_and_leaves(self):
+        records = [dict(classname='info_player_start', origin='0 300 0'),
+                   dict(classname='node_pathnode', origin='0 0 0'),
+                   dict(classname='node_cover_crouch', origin='60 0 0'),
+                   dict(classname='actor_ally_demo', origin='0 0 0', targetname='first'),
+                   dict(classname='actor_ally_demo', origin='0 150 0', targetname='other'),
+                   dict(classname='misc_turret', origin='96 0 0', targetname='gun')]
+        result = run(records, b'''
+        main() {
+            g = getent("gun","targetname");
+            a = getent("first","targetname");
+            b = getent("other","targetname");
+            if (!(a canuseturret(g))) unavailable();
+            a.health = 90;
+            a useturret(g);
+            a useturret(g);
+            if (b canuseturret(g)) double_claim();
+            a waittill("turret_active");
+            if (a getturret() != g || g getturretowner() != a) no_owner();
+            if (a.origin != (60,0,0)) did_not_walk();
+            a stopuseturret();
+            if (isdefined(g getturretowner()) || !(b canuseturret(g))) retained();
+            complete();
+        }
+        ''', actors=True)
+        self.assertEqual(result[0], 0, result)
+        self.assertIn(b'stopped function complete', result[1], result)
+
     def test_wreck_collision(self):
         data = b'classname\0script_vehicle\0origin\x000 0 0\0health\x00100\0\0'
         payload = f'entities {len(data)}\n'.encode() + data
