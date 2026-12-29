@@ -662,7 +662,11 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
 #ifdef DEDICATED
 
     {
-        static char ded_cmdline[2048];
+        static char ded_cmdline[4096 + sizeof("+set dedicated 2 ")];
+        if (lpCmdLine && strlen(lpCmdLine) >= 4096) {
+            Sys_Error("The launch options are too long. Shorten the folder paths or remove some options.");
+            return 1;
+        }
 #if COD2_APPLE_SDK
         snprintf(ded_cmdline, sizeof(ded_cmdline), "+set dedicated 1 %s",
 #else
