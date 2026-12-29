@@ -58,6 +58,10 @@ int MacMicrophone_Allowed(void)
 }
 
 /* Blocks received by the engine's recording callback. Frame thread only. */
+#include "selected_pcm.h"
+enum { clip_samples = sizeof(clip) / sizeof(clip[0]) };
+static int replay;
+static size_t replay_sent;
 static long sent_samples;
 static int sent_expected = -1;
 static int sent_gaps;
@@ -68,6 +72,11 @@ static int OnBlock(MacRecordBlock *block)
     CHECK(block->frequency == 8192, "block rate %d", block->frequency);
     const int16_t *pcm = (const int16_t *)block->buffer;
     for (int i = 0; i < block->lengthInSamples; ++i) {
+        if (replay) {
+            CHECK(pcm[i] == clip[replay_sent % clip_samples], "recorded sample changed at %zu", replay_sent);
+            ++replay_sent;
+            continue;
+        }
         if (sent_expected >= 0 && pcm[i] != (int16_t)sent_expected)
             ++sent_gaps;
         sent_expected = (uint16_t)(pcm[i] + 1);
@@ -86,6 +95,9 @@ void *DSound_NewSample(void) { ++monitor_created; return &monitor_voice; }
 int DSound_UpdateSample(void *handle, char *data, unsigned int length)
 {
     CHECK(handle == &monitor_voice && data && length % 2 == 0, "monitor update");
+    if (replay)
+        for (size_t i = 0; i < length / 2; ++i)
+            CHECK(((int16_t *)data)[i] == clip[(replay_sent + i) % clip_samples], "monitor changed the recording");
     monitor_bytes += length;
     return (int)length;
 }
@@ -134,6 +146,7 @@ static atomic_int fake_open_failures;
 static atomic_int fake_new_calls, fake_start_calls, fake_dispose_calls;
 static atomic_int fake_default_device = 1;
 static atomic_int fake_counter;
+static atomic_int missing_input, failed_selections;
 static AudioObjectPropertyListenerProc fake_hal_listener;
 static void *fake_hal_user;
 static int fake_hal_added, fake_hal_removed;
@@ -154,6 +167,7 @@ static double Now(void)
 static void *FakeCapture(void *arg)
 {
     FakeQueue *queue = arg;
+    size_t cursor = 0;
     while (!atomic_load(&queue->stop)) {
         AudioQueueBufferRef buffer = NULL;
         pthread_mutex_lock(&queue->lock);
@@ -166,7 +180,7 @@ static void *FakeCapture(void *arg)
             int16_t *pcm = buffer->mAudioData;
             UInt32 samples = buffer->mAudioDataBytesCapacity / 2;
             for (UInt32 i = 0; i < samples; ++i)
-                pcm[i] = (int16_t)atomic_fetch_add(&fake_counter, 1);
+                pcm[i] = replay ? clip[cursor++ % clip_samples] : (int16_t)atomic_fetch_add(&fake_counter, 1);
             buffer->mAudioDataByteSize = samples * 2;
             AudioTimeStamp stamp;
             memset(&stamp, 0, sizeof(stamp));
@@ -211,6 +225,20 @@ OSStatus AudioQueueNewInput(const AudioStreamBasicDescription *format, AudioQueu
     fake_current = queue;
     pthread_mutex_unlock(&fake_lock);
     *out = (AudioQueueRef)queue;
+    return noErr;
+}
+
+OSStatus AudioQueueSetProperty(AudioQueueRef ref, AudioQueuePropertyID property, const void *value, UInt32 bytes)
+{
+    CHECK(property == kAudioQueueProperty_CurrentDevice && bytes == sizeof(CFStringRef), "input property");
+    CHECK(CFEqual(*(const CFStringRef *)value, CFSTR("desk-mic")), "wrong input UID");
+    if (atomic_load(&missing_input)) {
+        atomic_fetch_add(&failed_selections, 1);
+        return -1;
+    }
+    pthread_mutex_lock(&fake_lock);
+    ((FakeQueue *)ref)->device = 42;
+    pthread_mutex_unlock(&fake_lock);
     return noErr;
 }
 
@@ -604,8 +632,61 @@ static void MuteSetting(void)
     printf("mute muted_monitor_bytes=0 unmuted_monitor_matches_sent=yes\n");
 }
 
+static void ChosenInput(void)
+{
+    int opened = atomic_load(&fake_new_calls), asked = atomic_load(&fake_allowed_calls);
+    setenv("COD2_VOICE_INPUT", "off", 1);
+    CHECK(!DSOUNDRecord_Init(1, NULL) && !DSOUNDRecord_NewSample(), "off started capture");
+    CHECK(opened == atomic_load(&fake_new_calls) && asked == atomic_load(&fake_allowed_calls), "off asked for access");
+    setenv("COD2_VOICE_INPUT", "uid:desk-mic", 1);
+    atomic_store(&fake_allowed, 1);
+    int listeners = fake_hal_added;
+    Begin(1);
+    atomic_store(&fake_talking, 1);
+    CHECK(RunFrames(1, IsOpen) >= 0 && QueueDevice() == 42, "wrong microphone");
+    CHECK(fake_hal_added == listeners, "following the default with a selected input");
+    atomic_store(&missing_input, 1);
+    OnOtherThread(FakeDeviceLost);
+    RunFrames(0.7, NULL);
+    CHECK(!QueueOpen() && atomic_load(&failed_selections) > 0, "switched to a different input");
+    atomic_store(&missing_input, 0);
+    CHECK(RunFrames(1, IsOpen) >= 0 && QueueDevice() == 42, "did not recover the selected input");
+    long before = sent_samples;
+    RunFrames(0.1, NULL);
+    CHECK(sent_samples > before, "selected microphone silent");
+    End();
+    unsetenv("COD2_VOICE_INPUT");
+    puts("chosen_input off_without_permission=yes selected=42 unplugged=silent replugged=42");
+}
+
+static void RecordedInput(void)
+{
+    setenv("COD2_VOICE_INPUT", "uid:desk-mic", 1);
+    replay = 1;
+    Begin(0);
+    atomic_store(&fake_talking, 1);
+    CHECK(RunFrames(1, IsOpen) >= 0 && QueueDevice() == 42, "wrong playback input");
+    RunFrames(0.3, NULL);
+    CHECK(replay_sent >= clip_samples, "missing recorded frames");
+    size_t before = replay_sent;
+    long heard = monitor_bytes;
+    mixerSetMicrophoneMute(1);
+    RunFrames(0.3, NULL);
+    CHECK(replay_sent >= before + clip_samples && monitor_bytes == heard, "mute changed sending or leaked sound");
+    before = replay_sent;
+    mixerSetMicrophoneMute(0);
+    RunFrames(0.3, NULL);
+    CHECK(replay_sent >= before + clip_samples && monitor_bytes - heard == (long)(replay_sent - before) * 2,
+          "unmute did not resume the same recording");
+    End();
+    replay = 0;
+    unsetenv("COD2_VOICE_INPUT");
+    printf("recorded_input samples=%zu selected=42 monitor=on,off,on exact_pcm=yes\n", replay_sent);
+}
+
 int main(void)
 {
+    unsetenv("COD2_VOICE_INPUT");
     setvbuf(stdout, NULL, _IOLBF, 0);
     PermissionRefused();
     SlowOpenDoesNotStallFrames();
@@ -614,7 +695,9 @@ int main(void)
     DeviceLostWhileTalking();
     DefaultInputChangesWhileTalking();
     MuteSetting();
-    CHECK(atomic_load(&fake_start_calls) == atomic_load(&fake_dispose_calls), "a started queue was not disposed");
+    ChosenInput();
+    RecordedInput();
+    CHECK(atomic_load(&fake_start_calls) + atomic_load(&failed_selections) == atomic_load(&fake_dispose_calls), "a started queue was not disposed");
     printf("passed opens=%d starts=%d disposes=%d\n", atomic_load(&fake_new_calls), atomic_load(&fake_start_calls),
            atomic_load(&fake_dispose_calls));
     return 0;

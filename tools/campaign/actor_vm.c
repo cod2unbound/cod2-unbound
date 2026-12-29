@@ -1,6 +1,7 @@
 #include "probe.h"
 #include "mission.h"
 #include "actor.h"
+#include "turret.h"
 #include "actor_vm.h"
 #include <strings.h>
 
@@ -89,6 +90,7 @@ static int Team(const char *name)
 {
     if (!strcasecmp(name, "axis")) return NAV_AXIS;
     if (!strcasecmp(name, "allies")) return NAV_ALLY;
+    if (!strcasecmp(name, "neutral")) return ACT_NEUTRAL;
     Stop("actor team");
 }
 static int Stance(const char *name)
@@ -135,9 +137,11 @@ void ActorVMReady(SpWorld *w)
     const char *error = NavLoad(&vm.graph, w, vm.data, vm.bytes);
     if (error)
         Failure(error, 0);
+    vm.graph.groundMarks = vm.scripted;
     if (!vm.collision(&vm.graph) || !ActorInit(&vm.squad, &vm.graph, 1024, 1, NULL))
         Failure("actor-world", 0);
     vm.squad.scripted = vm.scripted;
+    VehicleSquad(&vm.squad);
     if (getenv("COD2_CAMPAIGN_TRACE")) vm.squad.log = stderr;
     vm.spawn = SpAlloc(Host(), Host()->capacity*sizeof(Spawner));
     if (!vm.spawn || !ActorAdd(&vm.squad, Host()->entities[0].pose.id, NAV_ALLY, 1))
@@ -165,12 +169,18 @@ int ActorVMTick(void)
     if (!vm.collision)
         return 1;
     SpHost *h = Host();
+    vm.squad.inVolume = MissionInVolume;
     if (h->pending+vm.pending > SP_COMMANDS)
         return 0;
     memmove(h->queue+vm.pending, h->queue, h->pending*sizeof(SpCommand));
     memcpy(h->queue, vm.deferred, vm.pending*sizeof(SpCommand));
     h->pending += vm.pending;
     vm.pending = 0;
+    /* The player is driven by Pmove. Its resolved posture can differ
+       from input under a low ceiling or while recovering from prone. */
+    SpSoldier *player = ActorFor(&vm.squad,h->entities[0].pose.id);
+    int stance = vm.graph.world->playerStance;
+    if (player) player->stance = stance == 1 ? NAV_PRONE : stance == 2 ? NAV_CROUCH : NAV_STAND;
     if (!vm.scripted) return ActorTick(&vm.squad);
     /* Only follow script orders during the non-combat opening. Keep
        original script flags intact across the soldier update. */
@@ -183,6 +193,7 @@ int ActorVMTick(void)
         a->pacifist = 1;
         if (MissionAnimating(a->agent.who)) {
             a->anchor = a->next = -1;
+            a->hopRise = a->hopStep = 0;
             a->passive = 1;
         }
         if (a->order == ACT_AUTO || (e && e->parent.generation)) a->passive = 1;
@@ -194,6 +205,52 @@ int ActorVMTick(void)
     }
     return ok;
 }
+int SpActorPosture(SpId id)
+{
+    SpSoldier *a = ActorFor(&vm.squad,id);
+    if (!a) return NAV_STAND;
+    if (!a->hopStep) return a->stance;
+    const NavLink *edge = NavEdge(&vm.graph,a->anchor,a->next);
+    return edge && edge->ladder ? NAV_CLIMB : NAV_AIR;
+}
+
+/* Clip the same segment against live character bounds after tracing map
+   brushes. Endpoints inside a hull and parallel rays need no division. */
+void SpTraceSoldiers(SpRayHit *hit, const float *from, const float *to, SpId ignore)
+{
+    if (!vm.collision) return;
+    for (unsigned i = 0; i < vm.squad.count; i++) {
+        const SpSoldier *a = vm.squad.soldiers+i;
+        SpId id = a->agent.who;
+        if (a->noclip || id.generation == ignore.generation) continue;
+        SpBody *b = SpBodyFor(vm.graph.world,id);
+        if (!b || b->dead) continue;
+        const float *p = Host()->entities[id.slot].pose.origin;
+        float height = a->stance == NAV_PRONE ? 30 : a->stance == NAV_CROUCH ? 50 : 72;
+        float low[] = {p[0]-15,p[1]-15,p[2]}, high[] = {p[0]+15,p[1]+15,p[2]+height};
+        float enter = 0, leave = hit->fraction, side = 0;
+        int axis = 0;
+        for (int j = 0; j < 3; j++) {
+            float d = to[j]-from[j];
+            if (!d) {
+                if (from[j] < low[j] || from[j] > high[j]) leave = -1;
+                continue;
+            }
+            float near = ((d > 0 ? low[j] : high[j])-from[j])/d;
+            float far = ((d > 0 ? high[j] : low[j])-from[j])/d;
+            if (near > enter) {
+                enter = near;
+                axis = j;
+                side = d > 0 ? -1 : 1;
+            }
+            leave = fminf(leave,far);
+        }
+        if (enter > leave || enter >= hit->fraction) continue;
+        *hit = (SpRayHit){.fraction=enter,.surface=id};
+        hit->normal[axis] = side;
+    }
+}
+
 int ActorVMPending(void)
 {
     if (!vm.collision)
@@ -277,7 +334,7 @@ int ActorVMField(SpId id, const char *name, int set)
     if (!strcmp(name, "team")) {
         int *team = sp ? &sp->team : &a->agent.team;
         if (set) *team = Team(Scr_GetString(0));
-        else Scr_AddString(*team == NAV_ALLY ? "allies" : "axis");
+        else Scr_AddString(*team == ACT_NEUTRAL ? "neutral" : *team == NAV_ALLY ? "allies" : "axis");
     } else if (sp && !strcmp(name, "count")) {
         if (set) sp->remaining = Scr_GetInt(0);
         else Scr_AddInt(sp->remaining);
@@ -347,12 +404,12 @@ static void AllAI(void)
     int teams = 0;
     for (unsigned i = 0; i < Scr_GetNumParam(); i++)
         teams |= Team(Scr_GetString(i));
-    List(0, teams ? teams : NAV_BOTH);
+    List(0, teams ? teams : ACT_ALL_TEAMS);
 }
 static void AllSpawners(void)
 {
     if (Scr_GetNumParam()) Stop("function getspawnerarray");
-    List(1, NAV_BOTH);
+    List(1, ACT_ALL_TEAMS);
 }
 static void TeamSpawners(void) { List(1, Team(Scr_GetString(0))); }
 static void IsAI(void)
@@ -393,7 +450,7 @@ static void DoSpawn(scr_entref_t ref)
         Failure("spawn-actor", ref.entnum);
     if (p->remaining > 0) p->remaining--;
     if (vm.scripted)
-        MissionDressSpawn(ref.entnum, id, p->team == NAV_ALLY ? "allies" : "axis");
+        MissionDressSpawn(ref.entnum, id, p->team == ACT_NEUTRAL ? "neutral" : p->team == NAV_ALLY ? "allies" : "axis");
     PushId(id);
 }
 
@@ -423,6 +480,49 @@ static void Danger(int arc)
     } else if (!NavBadPlace(&vm.graph, name, pos, Scr_GetFloat(3), Scr_GetFloat(4), teams, ticks))
         Failure("badplace-cylinder", 0);
 }
+/* Scripted explosions use a linear falloff to the closest point of the
+   standing, crouched or prone hull. Solid cover blocks the blast. */
+static void RadiusDamage(void)
+{
+    if (Scr_GetNumParam() != 4) Stop("function radiusdamage-arguments");
+    float origin[3];
+    Scr_GetVector(0,origin);
+    float radius = Scr_GetFloat(1), inner = Scr_GetFloat(2), outer = Scr_GetFloat(3);
+    if (!(radius > 0 && radius <= 1e6f && inner >= 0 && inner < 2147483648.f &&
+          outer >= 0 && outer < 2147483648.f)) Failure("blast-range",0);
+    SpHost *h = Host();
+    Nav *g = &vm.graph;
+    for (unsigned i = 0; i < h->count; ++i) {
+        SpBody *b = g->world->bodies+i;
+        if (b->dead || b->damageable < 0 || !SpResolve(h,b->id)) continue;
+        SpSoldier *a = ActorFor(&vm.squad,b->id);
+        if (!a && !b->damageable && b->trigger != SP_DAMAGE) continue;
+        const float *p = h->entities[i].pose.origin;
+        float point[3];
+        memcpy(point,p,sizeof(point));
+        if (a) {
+            float height = a->stance == NAV_PRONE ? 30 : a->stance == NAV_CROUCH ? 50 : 72;
+            for (int j = 0; j < 2; j++)
+                point[j] = fminf(p[j]+15,fmaxf(p[j]-15,origin[j]));
+            point[2] = fminf(p[2]+height,fmaxf(p[2],origin[2]));
+        }
+        float distance = sqrtf(NavDistance2(point,origin));
+        if (distance > radius || (distance > 0 && g->trace && g->trace(g->context,origin,point,0)))
+            continue;
+        int amount = (int)(inner+(outer-inner)*(distance/radius));
+        if (amount <= 0) continue;
+        unsigned first = h->pending;
+        if (a ? !ActorDamage(&vm.squad,a,amount) : !SpHurt(g->world,b->id,amount))
+            Failure("blast-damage",i);
+        SpCommand *event = h->queue+first;
+        event->blast = 1;
+        memcpy(event->point,point,sizeof(point));
+        for (int j = 0; j < 3; j++)
+            event->direction[j] = distance > 0 ? (point[j]-origin[j])/distance : 0;
+        Defer(b->id,first);
+    }
+}
+
 static void Arc(void) { Danger(1); }
 static void DangerCylinder(void) { Danger(0); }
 static void Forget(void) { NavForget(&vm.graph, Scr_GetString(0)); }
@@ -440,7 +540,24 @@ static void Goal(scr_entref_t ref, int order)
     if (getenv("COD2_CAMPAIGN_TRACE"))
         fprintf(stderr,"Order %u %u %d %d %.1f %.1f %.1f\n",Host()->state.tick,ref.entnum,order,n,a->position[0],a->position[1],a->position[2]);
     if (order == ACT_COVER) Scr_AddBool(ok);
-    else if (!ok) Failure("actor-goal", ref.entnum);
+    else if (!ok) {
+        if (n >= 0) {
+            NavNode *p = vm.graph.nodes+n;
+            fprintf(stderr,"Rejected goal %d for %u disabled=%d team=%d/%d stance=%d/%d owner=%u.%u avoid=%d live=%d dead=%d\n",
+                    n,ref.entnum,p->disabled,a->agent.team,p->teams,a->agent.stances,p->stance,
+                    p->owner.slot,p->owner.generation,a->agent.avoid,!!SpResolve(Host(),p->id),
+                    vm.graph.world->bodies[ref.entnum].dead);
+        }
+        Failure("actor-goal", ref.entnum);
+    }
+}
+static void FriendlyChain(scr_entref_t ref)
+{
+    SpSoldier *player = ActorFor(&vm.squad, Entity(ref)->pose.id);
+    if (!player || ref.entnum != 0)
+        Failure("friendly-chain-player", ref.entnum);
+    player->friendlyChain = Scr_GetNumParam() && Scr_GetType(0)
+        ? vm.graph.nodes[NodeArg()].id : (SpId){0};
 }
 static void GoalNode(scr_entref_t ref) { Goal(ref, ACT_NODE); }
 static void GoalPosition(scr_entref_t ref) { Goal(ref, ACT_POSITION); }
@@ -451,6 +568,12 @@ static void NearNode(scr_entref_t ref)
     SpSoldier *a = Soldier(ref);
     Scr_AddBool(NavDistance2(Entity(ref)->pose.origin, vm.graph.nodes[NodeArg()].pos) <= a->radius*a->radius);
 }
+static void GoalVolume(scr_entref_t ref)
+{
+    SpSoldier *a = Soldier(ref);
+    a->volume = Scr_GetType(0) ? Entity(Scr_GetEntityRef(0))->pose.id : (SpId){0};
+    a->arrived = 0;
+}
 static void InGoal(scr_entref_t ref)
 {
     SpSoldier *a = Soldier(ref);
@@ -460,7 +583,8 @@ static void InGoal(scr_entref_t ref)
     SpEntity *e = SpResolve(Host(), a->follow);
     const float *to = a->order == ACT_POSITION ? a->position : e ? e->pose.origin :
                       a->goal >= 0 ? vm.graph.nodes[a->goal].pos : NULL;
-    Scr_AddBool(to && NavDistance2(point, to) <= a->radius*a->radius);
+    Scr_AddBool(to && NavDistance2(point, to) <= a->radius*a->radius &&
+                (!a->volume.generation || MissionInVolume(a->volume,point)));
 }
 static void BestCover(scr_entref_t ref)
 {
@@ -474,6 +598,17 @@ static void BestCover(scr_entref_t ref)
     }
     int n = ActorCover(&vm.squad, a, enemy ? eye : NULL);
     if (n >= 0) PushId(vm.graph.nodes[n].id);
+}
+static void TraverseMode(scr_entref_t ref)
+{
+    SpSoldier *a = Soldier(ref);
+    const char *mode = Scr_GetString(0);
+    if (strcmp(mode,"noclip") && strcmp(mode,"gravity"))
+        Failure("traverse-mode",ref.entnum);
+    a->noclip = !strcmp(mode,"noclip");
+    /* An authored crossing may finish on the other side of a wall. */
+    a->anchor = a->next = -1;
+    a->hopRise = a->hopStep = 0;
 }
 static void Allowed(scr_entref_t ref)
 {
@@ -572,7 +707,8 @@ static void ClosestEnemy(scr_entref_t ref)
     for (unsigned i = 0; i < vm.squad.count; i++) {
         SpSoldier *b = vm.squad.soldiers+i;
         SpBody *body = SpBodyFor(vm.graph.world, b->agent.who);
-        if (!body || body->dead || b->ignoreMe || a->agent.team == b->agent.team)
+        if (!body || body->dead || b->ignoreMe || a->agent.team == ACT_NEUTRAL ||
+            b->agent.team == ACT_NEUTRAL || a->agent.team == b->agent.team)
             continue;
         float *p = Host()->entities[b->agent.who.slot].pose.origin;
         nearest = fminf(nearest, NavDistance2(Entity(ref)->pose.origin, p));
@@ -588,6 +724,7 @@ BuiltinFunction ActorVMFunction(const char *name)
 {
     if (!vm.collision) return NULL;
     static const struct { const char *name; void (*call)(void); } registry[] = {
+        {"radiusdamage", RadiusDamage},
         {"getallnodes", AllNodes}, {"getaiarray", AllAI}, {"getspawnerarray", AllSpawners},
         {"getspawnerteamarray", TeamSpawners}, {"isai", IsAI}, {"issentient", IsSentient},
         {"badplace_arc", Arc}, {"badplace_cylinder", DangerCylinder}, {"badplace_delete", Forget}, {0}
@@ -603,8 +740,13 @@ BuiltinMethod ActorVMMethod(const char *name)
     if (!vm.collision) return NULL;
     static const struct { const char *name; void (*call)(scr_entref_t); } registry[] = {
         {"setspawnerteam", SpawnTeam}, {"dospawn", DoSpawn},
+        /* The forced variant uses the same template and count. We do
+           not yet reject ordinary spawns on visibility or occupancy. */
+        {"stalingradspawn", DoSpawn}, {"setgoalvolume", GoalVolume},
+        {"setfriendlychain", FriendlyChain},
         {"setgoalnode", GoalNode}, {"setgoalpos", GoalPosition}, {"setgoalentity", GoalEntity},
         {"usecovernode", UseCover}, {"findbestcovernode", BestCover},
+        {"traversemode", TraverseMode},
         {"nearnode", NearNode}, {"isingoal", InGoal}, {"allowedstances", Allowed},
         {"isstanceallowed", CanStance}, {"getstance", GetStance}, {"cansee", See},
         {"canshoot", Shoot}, {"clearenemy", ClearEnemy}, {"getorigin", Origin},

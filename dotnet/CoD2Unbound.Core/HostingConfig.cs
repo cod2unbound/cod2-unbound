@@ -209,6 +209,7 @@ public static class HostingConfig
         {
             ("sv_hostname", Safe(server.Name, 64), "The name players see in the server list"),
             ("sv_maxclients", Math.Clamp(server.Players, 2, 64).ToString(CultureInfo.InvariantCulture), "How many players can be on the server at once"),
+            ("sv_voice", server.Engine == GameEdition.Original && server.VoiceChat ? "1" : "0", "Voice chat for Original 1.3 players"),
             ("g_password", join, "Password to join, empty for an open server"),
             ("rcon_password", admin, "Admin password, for controlling the server from inside the game. Empty turns that off"),
             ("g_gametype", type, "Game type: " + HostingCatalog.GameTypeTitle(type))

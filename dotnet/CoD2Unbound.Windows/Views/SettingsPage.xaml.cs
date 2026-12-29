@@ -138,6 +138,7 @@ public sealed partial class SettingsPage : Page
             async value => await ChangeAsync(Current with { Engine = (GameEdition)value }));
         Switch("Minimize CoD2 Unbound while the game is running", "It comes back when you close the game.",
             Current.HideWhilePlaying, value => ChangeAsync(Current with { HideWhilePlaying = value }));
+        VoiceInput();
         Group("Launcher");
         Choice("Appearance", null, ["Match System", "Light", "Dark"], (int)Current.Appearance,
             async value => await ChangeAsync(Current with { Appearance = (LauncherAppearance)value }));
@@ -159,6 +160,59 @@ public sealed partial class SettingsPage : Page
     {
         if (Panes.Items.IndexOf(Panes.SelectedItem) == 0)
             Render();
+    }
+
+    // Listing endpoints does not start capture. The game opens the selected name through SDL on its worker.
+    private void VoiceInput()
+    {
+        Group("Voice chat · Original 1.3");
+        var picker = new ComboBox { MaxWidth = 225 };
+        AutomationProperties.SetName(picker, "Microphone");
+        var choices = new List<string?>();
+        bool filling = false;
+        void Fill(IEnumerable<string> names)
+        {
+            filling = true;
+            picker.Items.Clear();
+            choices.Clear();
+            void Add(string? value, string title)
+            {
+                choices.Add(value);
+                picker.Items.Add(title);
+            }
+            Add(null, "System default");
+            Add("off", "Off");
+            foreach (var group in names.GroupBy(name => name, StringComparer.Ordinal))
+                if (group.Count() == 1 && group.Key.Length is > 0 and <= 1019)
+                    Add("name:" + group.Key, group.Key);
+            if (!choices.Contains(Current.Microphone))
+                Add(Current.Microphone, "Unavailable microphone");
+            picker.SelectedIndex = choices.IndexOf(Current.Microphone);
+            filling = false;
+        }
+        async Task RefreshAsync()
+        {
+            try
+            {
+                var devices = await global::Windows.Devices.Enumeration.DeviceInformation.FindAllAsync(
+                    global::Windows.Devices.Enumeration.DeviceClass.AudioCapture);
+                if (!detached && picker.IsLoaded && !picker.IsDropDownOpen)
+                    Fill(devices.Where(device => device.IsEnabled).Select(device => device.Name));
+            }
+            catch (Exception error) when (error is UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+            {
+                // Default and Off are still available when Windows will not list endpoints.
+            }
+        }
+        Fill([]);
+        picker.Loaded += async (_, _) => await RefreshAsync();
+        picker.DropDownClosed += async (_, _) => await RefreshAsync();
+        picker.SelectionChanged += async (_, _) =>
+        {
+            if (!filling && picker.SelectedIndex >= 0)
+                await ChangeAsync(Current with { Microphone = choices[picker.SelectedIndex] }, picker);
+        };
+        Row("Microphone", "Applies the next time you start the game. If your microphone is missing, voice input stays off until it returns.", picker);
     }
 
     private void GameData()

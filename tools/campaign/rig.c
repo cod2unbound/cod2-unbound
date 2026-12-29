@@ -1,5 +1,7 @@
 #include "probe.h"
 #include "rig.h"
+#include "actor_vm.h"
+#include "vehicle_view.h"
 #include "collision.h"
 
 extern XAnim *XAnimCreateAnims(const char *, int, Alloc_t);
@@ -151,9 +153,13 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
     float distance2 = dx*dx+dy*dy;
     int walking = same && !e->parent.generation && distance2 > .01f && distance2 < 16*16;
     float direction = walking ? atan2f(dy,dx)*(180/(float)M_PI) : v->direction;
+    int posture = SpActorPosture(pose->id);
     const char *clip = a->motion.animation;
     if (!clip && a->head) {
-        if (a->weapon) clip = walking ? "patrolwalk_swagger" : "patrolstand_idle";
+        if (posture == NAV_CLIMB) clip = "ladder_climbup";
+        else if (posture == NAV_AIR) clip = "traverse_wallhop";
+        else if (posture == NAV_CROUCH && walking) clip = "crouchwalk_loop";
+        else if (a->weapon) clip = walking ? "patrolwalk_swagger" : "patrolstand_idle";
         else clip = walking ? "standunarmed_walk_plain" : "standunarmed_idle_loop";
     }
     const char *face = clip && a->lookWeight > 0 ? a->face.animation : NULL;
@@ -187,7 +193,7 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
         if (!a->motion.animation && walking) p.angles[1] = direction;
         /* Path nodes can be above ground. Settle the visual root on a
            walkable surface without shifting attached riders or jumps. */
-        if (a->head && !e->parent.generation && (!a->scripted || fabsf(a->finish[2]) < 8)) {
+        if (posture != NAV_AIR && posture != NAV_CLIMB && a->head && !e->parent.generation && (!a->scripted || fabsf(a->finish[2]) < 8)) {
             vec3_t to, mins = {-4,-4,0}, maxs = {4,4,8};
             memcpy(to,p.origin,sizeof(to));
             to[2] -= 72;
@@ -205,10 +211,24 @@ int SpSceneModel(SpMission *mission, const SpPose *pose, int draw)
 {
     unsigned slot = pose->id.slot;
     SpCastMember *a = mission->actors[slot];
-    if (a && a->id.generation == pose->id.generation && a->body && *a->body)
-        return Character(mission,pose,a,draw);
+    if (a && a->id.generation == pose->id.generation && a->body && *a->body) {
+        /* A vehicle can request an animation rig before its first clip.
+           Let the chassis own the parked and rolling poses between clips. */
+        SpVehicleView v;
+        if (!SpVehicleViewFor(mission->world,pose->id,&v))
+            return Character(mission,pose,a,draw);
+        if (a->motion.animation) {
+            SpPose body = *pose;
+            body.origin[2] += v.suspension[0];
+            body.angles[0] += v.suspension[1];
+            body.angles[2] += v.suspension[2];
+            return Character(mission,&body,a,draw);
+        }
+    }
     const char *name = SpRead(mission->world->records+slot,"model");
     if (!name || strncasecmp(name,"xmodel/",7)) return 1;
+    int vehicle = SpVehicleModel(mission,pose,name,draw);
+    if (vehicle) return vehicle > 0;
     struct XModel *model = CL_RegisterModel(name);
     if (!draw || !model) return 1;
     GfxEntity entity = {.reType = (refEntityType_t)1, .renderFxFlags = 0x80};

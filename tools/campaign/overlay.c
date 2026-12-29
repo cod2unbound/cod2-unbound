@@ -3,6 +3,9 @@
 #include "probe.h"
 #include "overlay.h"
 #include "controls.h"
+#include "actor_vm.h"
+#include "collision.h"
+extern void AngleVectors(const float *, float *, float *, float *);
 #include <strings.h>
 
 extern refexport_t re;
@@ -10,6 +13,7 @@ extern struct clientStatic_t cls;
 extern const char *SEH_StringEd_GetString(const char *);
 extern MaterialHandle CL_RegisterMaterial(const char *, int);
 extern snd_alias_t *Com_PickSoundAlias(const char *);
+extern int SND_PlaySoundAliasAsMaster(const snd_alias_t *, int, const float *, int, snd_alias_system_t);
 extern int SND_PlaySoundAlias(const snd_alias_t *, int, const float *, int, snd_alias_system_t);
 extern int ROQ_PlayCinematic(const char *, int, int, int, int, int);
 extern e_status ROQ_RunCinematicFromHandle(int), ROQ_StopCinematicFromHandle(int);
@@ -73,7 +77,7 @@ static void Rect(float x, float y, float w, float h, const float *color, Materia
         re.DrawStretchPic(x*sx, y*sy, w*sx, h*sy, 0,0,1,1, color, material);
 }
 
-static void DrawElement(const SpHud *e)
+static void DrawElement(const SpHud *e, unsigned tick)
 {
     float rgba[] = {e->color[0], e->color[1], e->color[2], e->alpha};
     float x=e->x, y=e->y, w=e->width, h=e->height;
@@ -103,7 +107,17 @@ static void DrawElement(const SpHud *e)
     if (!strcasecmp(e->alignY,"middle") || !strcasecmp(e->alignY,"center")) y -= h*.5f;
     if (!strcasecmp(e->alignY,"bottom")) y -= h;
     Rect(x,y,w,h,rgba,CL_RegisterMaterial(e->shader,7));
+    if (e->clockPeriod) {
+        extern void CG_DrawRotatedPicPhysical(float,float,float,float,float,const float *,MaterialHandle);
+        unsigned left = tick < e->clockEnd ? e->clockEnd-tick : 0;
+        char needle[144];
+        snprintf(needle,sizeof(needle),"%sneedle",e->shader);
+        CG_DrawRotatedPicPhysical(x*sx,y*sy,w*sx,h*sy,360.f*(left%e->clockPeriod)/e->clockPeriod,
+                                  rgba,CL_RegisterMaterial(needle,7));
+    }
 }
+
+#include "vehicle_compass.inc"
 
 static void Objectives(const SpPresentation *ui, const SpFrame *f, int list)
 {
@@ -115,7 +129,13 @@ static void Objectives(const SpPresentation *ui, const SpFrame *f, int list)
         int current = ui->current == i && strcmp(o->state, "done");
         if (!current && !list)
             continue;
-        Text(Local(o->text), 24, y, .63f, current ? gold : light, 0);
+        const char *title = Local(o->text), *slot = strstr(title,"&&1");
+        char line[1024];
+        if (slot && *o->argument) {
+            snprintf(line,sizeof(line),"%.*s%s%s",(int)(slot-title),title,o->argument,slot+3);
+            title = line;
+        }
+        Text(title, 24, y, .63f, current ? gold : light, 0);
         y += 18;
         if (!current || !o->positioned) continue;
         const float *point = o->location;
@@ -250,6 +270,22 @@ static void DrawPrompt(SpPresentation *ui)
     }
 }
 
+static void LookAt(SpWorld *w, const SpClock *s)
+{
+    float forward[3], to[3];
+    AngleVectors(s->viewAngles,forward,NULL,NULL);
+    for (int i = 0; i < 3; i++) to[i] = s->eye[i]+forward[i]*512;
+    SpId player = w->host->entities[0].pose.id;
+    SpRayHit hit = {.fraction=1};
+    SpTraceSoldiers(&hit,s->eye,to,player);
+    if (!hit.surface.generation) return;
+    SpRecord *record = w->records+hit.surface.slot;
+    const char *name = SpRead(record,"lookatname");
+    if (!name || !*name || SpLine(w,s->eye,to,player).fraction < hit.fraction) return;
+    Text(Local(name),320,278,.63f,gold,1);
+    Text(Local(SpRead(record,"lookatrole")),320,295,.53f,light,1);
+}
+
 void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentation)
 {
     SpPresentation *ui = &mission->display;
@@ -266,7 +302,7 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
         ordered[j] = e;
     }
     for (int i = 0; i < count; ++i)
-        DrawElement(ordered[i]);
+        DrawElement(ordered[i], f->state.tick);
     if (ui->hintUntil > f->state.tick)
         Text(Local(ui->hint), 320, 365, .65f, light, 1);
     if (presentation) return;
@@ -274,6 +310,8 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
         DrawPrompt(ui);
         return;
     }
+    if (!list) LookAt(mission->world,&f->state);
+    VehicleCompass(mission->world, f);
     Objectives(ui, f, list);
     const SpInventory *inv = &mission->inventory;
     if (inv->current && !inv->disabled) {
@@ -290,28 +328,76 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
     }
 }
 
-int SpPlaySounds(SpMission *mission)
+extern void SND_SetEnvironmentEffects(int, const char *, float, float, int);
+extern void SND_DeactivateEnvironmentEffects(int, int);
+int SpPlaySounds(SpMission *mission, uint16_t *delays, int replay)
 {
+    static unsigned applied[2], musicSerial;
+    const SpPresentation *ui = &mission->display;
+    if (!replay && ui->musicSerial != musicSerial) {
+        extern void SND_PlayMusicAlias(const snd_alias_t *, snd_alias_system_t);
+        extern void SND_StopMusic(int);
+        if (*ui->music) {
+            const snd_alias_t *alias = Com_PickSoundAlias(ui->music);
+            if (!alias) {
+                fprintf(stderr,"Missing campaign music alias %s\n",ui->music);
+                return 0;
+            }
+            SND_PlayMusicAlias(alias,SASYS_CGAME);
+        } else SND_StopMusic(ui->musicFadeMs);
+        musicSerial = ui->musicSerial;
+    }
+    for (int i = 0; i < 2; ++i) {
+        const SpReverb *e = mission->display.reverb+i;
+        if (replay || applied[i] == e->serial) continue;
+        applied[i] = e->serial;
+        if (*e->room) SND_SetEnvironmentEffects(i+1,e->room,e->dry,e->wet,e->fadeMs);
+        else SND_DeactivateEnvironmentEffects(i+1,e->fadeMs);
+        fprintf(stderr,"Reverb %d %s %u ms\n",i+1,*e->room ? e->room : "off",e->fadeMs);
+    }
     SpHost *h = mission->world->host;
     for (int i = 0; i < SP_SOUNDS; ++i) {
         SpSound *sound = mission->display.sounds+i;
-        if (!sound->source.generation || sound->due)
+        int queued = sound->source.generation && !sound->due;
+        SpEntity *e = queued ? SpResolve(h, sound->source) : NULL;
+        if (replay) {
+            /* Pitch variation and busy channels can change the mixer's
+               answer. Never play historical cues into the new session. */
+            if (!!delays[i] != !!(e && *sound->notify)) return 0;
+            if (delays[i]) sound->due = h->state.tick + delays[i];
+            else if (queued) *sound = (SpSound){0};
             continue;
-        SpEntity *e = SpResolve(h, sound->source);
+        }
+        if (!queued) continue;
         if (!e) {
             *sound = (SpSound){0};
             continue;
         }
         const snd_alias_t *alias = Com_PickSoundAlias(sound->alias);
         const float *origin = sound->source.slot ? e->pose.origin : h->state.eye;
-        int ms = alias ? SND_PlaySoundAlias(alias, sound->source.slot, origin, 0, SASYS_CGAME) : 0;
+        int ms = !alias ? 0 : sound->master ?
+            SND_PlaySoundAliasAsMaster(alias,sound->source.slot,origin,0,SASYS_CGAME) :
+            SND_PlaySoundAlias(alias,sound->source.slot,origin,0,SASYS_CGAME);
         fprintf(stderr, "Sound %s tick %u duration %d ms\n", sound->alias, h->state.tick, ms);
         if (!*sound->notify)
             *sound = (SpSound){0};
         else if (ms > 0)
             sound->due = h->state.tick + (ms+SP_TICK_MS-1)/SP_TICK_MS;
-        else
+        else if (alias) {
+            /* The mixer can decline a distant sound or a busy channel.
+               There is no active voice to wait on. Deliver completion at
+               the next script boundary, never from inside the renderer. */
+            float d = hypotf(hypotf(origin[0]-h->state.eye[0],origin[1]-h->state.eye[1]),
+                             origin[2]-h->state.eye[2]);
+            fprintf(stderr,"No playback %s at %.1f (range %.1f)\n",sound->alias,d,alias->fDistMax);
+            sound->due = h->state.tick+1;
+        } else
             return 0;
+        if (delays && sound->due) {
+            unsigned ticks = sound->due - h->state.tick;
+            if (ticks > UINT16_MAX) return 0;
+            delays[i] = (uint16_t)ticks;
+        }
     }
     return 1;
 }

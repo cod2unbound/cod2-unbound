@@ -32,7 +32,8 @@
                          AutomationProperties.Name="Server password" PasswordChanged="OnPasswordChanged" />
             <TextBlock x:Name="Validation" TextWrapping="Wrap" Foreground="{ThemeResource NegativeBrush}"
                        Visibility="Collapsed" />
-            <Border Style="{StaticResource GroupCard}">
+            <TextBlock x:Name="InvitationNote" TextWrapping="Wrap" Visibility="Collapsed" />
+            <Border x:Name="FavoriteRow" Style="{StaticResource GroupCard}">
                 <Grid Style="{StaticResource FormRow}" ColumnDefinitions="*,Auto">
                     <TextBlock Text="Add to Favorites" VerticalAlignment="Center" FontWeight="SemiBold" />
                     <ToggleSwitch x:Name="Favorite" Grid.Column="1" Style="{StaticResource InlineSwitch}" AutomationProperties.Name="Add to favorites" />

@@ -16,6 +16,44 @@ internal static partial class Program
     {
         using var file = Fixtures("launch");
         var root = file.RootElement;
+        Check("private invitation keeps its edition and group through Connect and launch", () =>
+        {
+            const string group = "0123456789abcdef0123456789abcdef";
+            const string address = "192.168.1.20:28961";
+            foreach (var edition in Enum.GetValues<GameEdition>())
+            {
+                var invite = PrivateInvitation.Create(address, edition, group)!;
+                var entry = ServerConnectEntry.Parse(invite.Url, "example");
+                Equal(invite, entry.Target?.Invitation);
+                Equal(edition, entry.Edition);
+                Equal("example", entry.Target?.Password);
+                var request = new ClientLaunchRequest(edition, new(), WindowsData, WindowsHome)
+                    { Link = LaunchLink.Direct(address) with { Invitation = invite } };
+                var plan = WindowsLaunchPlan.Client(request, new(edition, EngineRole.Client, BinaryPath), WorkingDirectory);
+                Equal(address + "/" + group, plan.Start.EnvironmentChanges["COD2_PRIVATE_INVITE"]);
+                Equal(false, plan.Start.EngineArguments.Any(arg => arg.Contains(group, StringComparison.Ordinal)));
+                Equal(false, invite.ToString().Contains(group, StringComparison.Ordinal));
+                foreach (string bad in new[] { invite.Url + "/", invite.Url + "?password=x", invite.Url[..^1],
+                    invite.Url.Replace(group, group.ToUpperInvariant(), StringComparison.Ordinal),
+                    invite.Url.Replace(address, "localhost:28960", StringComparison.Ordinal) })
+                    Equal(null, ServerConnectEntry.Parse(bad, "").Target);
+            }
+        });
+        Check("microphone choice stays out of launch arguments and only reaches Original", () =>
+        {
+            foreach (var edition in Enum.GetValues<GameEdition>())
+            foreach (var choice in new string?[] { null, "off", "name:Desk Δ", "name:", "name:bad\0input" })
+            {
+                var settings = GameSettingsJson.Decode(GameSettingsJson.Encode(new GameSettings { Microphone = choice }));
+                Equal(choice, settings.Microphone);
+                var request = new ClientLaunchRequest(edition, settings, WindowsData, WindowsHome);
+                var binary = new GameBinary(edition, EngineRole.Client, BinaryPath);
+                var plan = WindowsLaunchPlan.Client(request, binary, WorkingDirectory);
+                Equal(edition == GameEdition.Cod2x || choice is null ? null : choice == "name:Desk Δ" ? choice : "off",
+                    plan.Start.EnvironmentChanges["COD2_VOICE_INPUT"]);
+                Equal(false, plan.Start.EngineArguments.Any(arg => arg.Contains("Desk Δ", StringComparison.Ordinal)));
+            }
+        });
         var culture = CultureInfo.GetCultureInfo("en-US");
         CultureInfo.CurrentCulture = culture;
         Check("advanced chain basename", () => Equal(root.String("chain"), ConfigStudioLaunch.ChainBasename("Daily.Stage")));

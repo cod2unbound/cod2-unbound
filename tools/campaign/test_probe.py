@@ -8,6 +8,7 @@ import unittest
 import zipfile
 
 import sweep
+import play
 
 BUILD = Path(sys.argv.pop(1))
 
@@ -16,6 +17,25 @@ class ScriptTests(unittest.TestCase):
     def probe(self, text, **extras):
         payload = sweep.script_input({'maps/demo.gsc': text, **extras})
         return sweep.run_script(BUILD/'campaign_script', 'demo', payload)
+
+    def test_nonprefixed_attachment_from_model_parts(self):
+        with tempfile.TemporaryDirectory(dir=BUILD) as root:
+            archive = Path(root)/'iw_00.iwd'
+            with zipfile.ZipFile(archive, 'w') as package:
+                package.writestr('xmodel/demo', struct.pack('<H', 20)+bytes(29)+b'demo_lod\0')
+                package.writestr('xmodelparts/demo_lod',
+                                 struct.pack('<HHHB3f3h', 20, 1, 1, 0, 3, 5, 7, 0, 0, 0)
+                                 + b'root\0hatch_left\0')
+            tags = sweep.model_tags(sweep.catalogue([archive]))
+            self.assertIn(b'tag xmodel/demo hatch_left 1 0 0 0 1 0 0 0 1 3 5 7\n', tags)
+
+    def test_training_input(self):
+        self.assertEqual(play.training_input(['# aim','1243 120 -20 h','1256 0 0 hfp']),
+                         ('1243 120 -20 h;1256 0 0 hfp;',1))
+        for bad in ([], ['1242 0 0 f'], ['1243 0 0 f','1243 0 0 .'], ['1243 0 0 ;'],
+                    ['1243 0 -12'], ['1243 0 2000 p'], ['-1 0 0 e'], ['30001 0 0 e']):
+            with self.assertRaises(ValueError):
+                play.training_input(bad)
 
     def test_execution_is_distinct_from_binding(self):
         row = self.probe(b'other() { not_reached(); } main() { first(); second(); }')
@@ -207,6 +227,35 @@ class ScriptTests(unittest.TestCase):
         row = sweep.run_script(BUILD/'campaign_script', 'demo', b'tag xmodel/test tag_demo\n' + payload)
         self.assertEqual(row['result'], 'returned')
 
+    def test_mounted_weapon_stays_with_its_parent(self):
+        row = self.probe(b"""
+            main() {
+                base = spawn("script_model", (0,0,0));
+                gun = spawnturret("misc_turret", (0,0,8), "demo_weapon");
+                gun maketurretunusable();
+                if (gun isfiringturret()) bad_initial_state();
+                target = spawn("script_model", (300,0,20));
+                gun settargetentity(target);
+                gun startfiring();
+                gun waittill("turret_fire");
+                if (!gun isfiringturret()) bad_start();
+                gun stopfiring();
+                gun cleartargetentity();
+                if (gun isfiringturret()) bad_stop();
+                gun setmodel("xmodel/test");
+                gun linkto(base);
+                crew = spawn("script_model", (0,0,9));
+                crew linkto(gun);
+                if (crew getturret() != gun || gun getturretowner() != crew) bad_crew();
+                crew unlink();
+                if (isdefined(crew getturret()) || isdefined(gun getturret())) bad_release();
+                base moveto((40,10,20), .2);
+                base waittill("movedone");
+                wait .05;
+                if (gun.weapon != "demo_weapon" || gun.origin != (40,10,28)) bad_mount();
+            }""")
+        self.assertEqual(row['result'], 'returned')
+
     def test_mover_completion_reaches_waiter(self):
         row = self.probe(b"""
             main() {
@@ -222,12 +271,22 @@ class ScriptTests(unittest.TestCase):
     def test_live_shared_world(self):
         blob = (b'classname\0trigger_use\0targetname\0button\0radius\00080\0height\00064\0\0'
                 b'classname\0script_brushmodel\0targetname\0lift\0model\0*2\0\0'
-                b'classname\0trigger_once\0targetname\0sensor\0model\0*1\0origin\00020 0 0\0\0')
+                b'classname\0trigger_once\0targetname\0sensor\0model\0*1\0origin\00020 0 0\0\0'
+                b'classname\0worldspawn\0\0'
+                b'classname\0actor_axis_test\0weapon\0dummy\0targetname\0guard\0\0')
         setup = f'entities {len(blob)}\n'.encode() + blob
-        setup += b'weapon dummy 2 4 4 4\ngun dummy xmodel/prop_test\n'
+        setup += b'weapon dummy 2 4 4 4\ngun dummy xmodel/prop_test\nprojectile dummy xmodel/flying_test\n'
         payload = sweep.script_input({'maps/demo.gsc': b"""
             main() {
                 e = getent("lift", "targetname");
+                thread check_world_damage();
+                musicplay("test_score");
+                level.player playsoundasmaster("test_voice", "spoken", true);
+                level.player allowprone(false);
+                level.player allowcrouch(false);
+                if (!soundexists("test_voice") || soundexists("no_voice")) wrong_alias();
+                level.player setreverb("snd_enveffectsprio_level", "stonecorridor", 1, .25, .75);
+                level.player deactivatereverb("snd_enveffectsprio_shellshock", .1);
                 e enableaimassist();
                 e setcandamage(true);
                 e moveto((40,0,0), .15);
@@ -243,13 +302,18 @@ class ScriptTests(unittest.TestCase):
                 e waittill("damage", amount, attacker, dir, point, kind);
                 if (amount != 5 || attacker != level.player || kind != "MOD_MELEE") wrong_attacker();
                 g = getent("grenade", "classname");
-                if (!isdefined(g) || g.model != "xmodel/prop_test" || g.origin != (20,0,0)) wrong_projectile();
+                if (!isdefined(g) || g.model != "xmodel/flying_test" || g.origin != (20,0,0)) wrong_projectile();
                 if (!g istouching(getent("sensor", "targetname"))) wrong_contact();
                 e disableaimassist();
                 e setcandamage(false);
                 if (gettime() != 250) late_damage();
                 refill = spawn("weapon_dummy", (50,0,0));
                 if (refill.model != "xmodel/prop_test") wrong_refill();
+                choices = [];
+                choices[0] = refill;
+                choices[1] = g;
+                if (getclosestent((22,0,0),choices) != g) wrong_nearest();
+                if (physicstrace((10,0,80),(30,8,0)) != (15,2,60)) wrong_ground();
                 hit = bullettrace((0,0,80),(0,0,0),false,level.player);
                 if (hit["position"] != (0,0,60) || hit["normal"] != (0,0,1) || hit["entity"] != e) wrong_trace();
                 e rotatevelocity((0,100,0), .05);
@@ -261,7 +325,22 @@ class ScriptTests(unittest.TestCase):
                 if (isdefined(refill)) stale_pickup();
                 if (e.angles != (0,5,0)) wrong_rotation();
                 if (gettime() != 300) early();
+                level.player allowprone(true);
+                musicstop(.75);
+                if (!isdefined(level.damaged)) missed_world_damage();
+                a = getent("guard","targetname");
+                if (!a.dropweapon) missing_flag();
+                a.dropweapon = false;
+                if (a.dropweapon) wrong_flag();
+                pickup = a dropweapon(a.weapon, "right", 95);
+                if (pickup.classname != "weapon_dummy" || pickup.model != "xmodel/prop_test") wrong_drop();
                 reached();
+            }
+            check_world_damage() {
+                level.player waittill("damage", amount, attacker, dir, point, kind);
+                if (amount != 7 || attacker == level.player || attacker.classname != "worldspawn" ||
+                    kind != "MOD_UNKNOWN") bad_world_damage();
+                level.damaged = true;
             }"""})
         subprocess.run([BUILD/'campaign_live_test'], input=setup + payload, check=True, timeout=10)
 
@@ -277,8 +356,9 @@ class ScriptTests(unittest.TestCase):
                 p giveweapon("throwable");
                 if (!p hasweapon("rifle") || !p switchtoweapon("sidearm")) missing();
                 if (p getweaponslotweapon("primaryb") != "sidearm") slot();
-                if (p playerads() != 0) ads();
+                if (p playerads() != 0 || p meleebuttonpressed()) idle_input();
                 if (p getweaponslotammo("primary") != 20) reserve();
+                if (p getammocount("rifle") != 25 || p getammocount("throwable") != 4) ammo_count();
                 p setweaponslotclipammo("primary", 900);
                 if (p getweaponclipammo("rifle") != 5) capacity();
                 p setweaponclipammo("throwable", -1);
@@ -304,12 +384,16 @@ class ScriptTests(unittest.TestCase):
                 e.alpha = 0;
                 e.x = 320;
                 e setshader("fixture", 400, 200);
+                e moveovertime(.20);
+                e.x = 420;
+                e scaleovertime(.20,200,100);
                 e fadeovertime(.20);
                 e.alpha = 1;
                 wait .1;
-                if (e.alpha != .5 || e.x != 320) bad_midpoint();
+                if (e.alpha != .5 || e.x != 370) bad_midpoint();
                 wait .1;
-                if (e.alpha != 1) bad_finish();
+                if (e.alpha != 1 || e.x != 420) bad_finish();
+                e setclock(15,60,"watch",64,64);
                 e.label = &"FIXTURE_LABEL";
                 if (e.label != "FIXTURE_LABEL") bad_label();
                 e settext(&"FIXTURE_TEXT");

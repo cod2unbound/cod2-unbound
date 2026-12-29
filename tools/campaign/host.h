@@ -25,7 +25,7 @@ typedef struct {
     SpId source;
     char name[48];
     SpId attacker;
-    int amount, melee;
+    int amount, melee, blast;
     float direction[3], point[3];
 } SpCommand;
 typedef struct {

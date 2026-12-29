@@ -11,6 +11,8 @@ int main(void)
     SpLocalInput record = {.input = {.forward = -127, .right = 127, .use = 1,
         .buttons = 0x11005, .pitch = -83.5f, .yaw = 602.125f, .weapon = 57, .offhand = 19},
         .selected = 14, .reply = 2, .committed = 1}, out = {0};
+    record.soundTicks[0] = 15;
+    record.soundTicks[SP_SOUNDS-1] = 450;
     SpNumber(&save.state, 2);
     assert(SpRecordInput(&save.inputs, 2, &record) == SP_DAMAGED);
     assert(SpRecordInput(&save.inputs, 1, &record) == SP_OK);
@@ -31,6 +33,7 @@ int main(void)
     assert(out.input.pitch == -83.5f && out.input.yaw == 602.125f);
     assert(out.input.buttons == 0x11005 && out.committed && out.reply == 2 && out.selected == 14);
     assert(!out.input.weapon && !out.input.offhand);
+    assert(out.soundTicks[0] == 15 && !out.soundTicks[1] && out.soundTicks[SP_SOUNDS-1] == 450);
     for (unsigned i = 0; i < 32; i += 4) {
         unsigned char previous[4];
         memcpy(previous, save.inputs.data+i, 4);

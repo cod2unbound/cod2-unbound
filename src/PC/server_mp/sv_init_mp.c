@@ -27,6 +27,9 @@ extern const dvar_t *cl_paused;
 extern const dvar_t *com_dedicated;
 extern const dvar_t *com_expectedHunkUsage;
 extern const dvar_t *com_sv_running;
+#if COD2_CLIENT_AUTOBIND
+extern void NET_SetHosting(qboolean active);
+#endif
 extern const dvar_t *rcon_password;
 extern const dvar_t *sv_allowAnonymous;
 extern const dvar_t *sv_allowDownload;
@@ -778,6 +781,9 @@ void SV_Shutdown(char *finalmsg)
     }
 
     Dvar_SetBool( (dvar_t *)(com_sv_running), 0);
+#if COD2_CLIENT_AUTOBIND
+    NET_SetHosting(0);
+#endif
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     Cod2x_ServerShutdown();
 #endif
@@ -855,6 +861,9 @@ void SV_Startup(void)
 #endif
     svs->initialized = 1;
     Dvar_SetBool( (dvar_t *)(com_sv_running), 1);
+#if COD2_CLIENT_AUTOBIND
+    NET_SetHosting(1);
+#endif
 }
 
 void SV_ChangeMaxClients(void)

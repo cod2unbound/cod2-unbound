@@ -1,0 +1,307 @@
+#include "vehicle_internal.h"
+#include "turret.h"
+#undef NDEBUG
+#include <assert.h>
+#include <string.h>
+#include <math.h>
+
+static int obstruction;
+static SpRayHit Trace(SpWorld *w, const float *from, const float *to, SpId ignore)
+{
+    return (SpRayHit){.fraction=obstruction ? .5f : 1};
+}
+
+static SpRayHit Road(SpWorld *w, const float *from, const float *to, SpId ignore)
+{
+    assert(ignore.slot == 1 && from[2] == 302 && to[2] == -754);
+    return (SpRayHit){.fraction=301.f/1056,.normal={0,0,1}};
+}
+
+static void Replay(SpPose *poses)
+{
+    const char map[] =
+        "{\"classname\" \"script_vehicle\" \"origin\" \"0 0 0\"}"
+        "{\"classname\" \"info_vehicle_node\" \"targetname\" \"a\" \"origin\" \"12 0 0\" \"target\" \"b\" \"speed\" \"10\"}"
+        "{\"classname\" \"info_vehicle_node_rotate\" \"targetname\" \"b\" \"origin\" \"12 30 0\" \"angles\" \"0 90 0\"}";
+    SpHost h = {0};
+    SpRecord r[16] = {0};
+    SpWorld w;
+    Fleet f;
+    assert(SpBegin(&h,16,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,Trace,NULL,0));
+    assert(f.nodes == 2 && f.count == 1 && !f.unresolved);
+    Vehicle *v = FleetFind(&f,h.entities[1].pose.id);
+    assert(v && !RouteAttach(&f,v,v->id) && RouteAttach(&f,v,h.entities[2].pose.id));
+    v->running = 1;
+    v->waitNode = v->node;
+    obstruction = 1;
+    assert(RouteStep(&f,v) && RouteStep(&f,v) && !v->distance && h.pending == 1);
+    assert(!strcmp(h.queue[0].name,"path_blocked"));
+    obstruction = 0;
+    for (unsigned i = 0; i < 32; ++i) {
+        ++h.state.tick;
+        assert(RouteStep(&f,v));
+        poses[i] = h.entities[1].pose;
+    }
+    assert(!v->running && v->distance == 42 && poses[31].origin[1] == 30 && poses[31].angles[1] > 0);
+    assert(h.pending == 3 && !strcmp(h.queue[1].name,"reached_wait_node"));
+    assert(!strcmp(h.queue[2].name,"reached_end_node"));
+    assert(RouteAttach(&f,v,h.entities[2].pose.id));
+    v->running = 1;
+    assert(SpRemove(&h,v->node) && SpSpawn(&h));
+    assert(RouteStep(&f,v) && !v->running && !strcmp(h.queue[3].name,"path_blocked"));
+    const VehicleDef road = {.kind="tank"};
+    v->def = &road;
+    h.entities[1].pose.origin[2] = 270;
+    f.line = Road;
+    float offset[3];
+    VehicleSuspension(&f,v,offset);
+    assert(offset[0] == -269 && h.entities[1].pose.origin[2] == 270);
+    v->grounded = 1;
+    VehicleSuspension(&f,v,offset);
+    assert(!offset[0]);
+    r[2].fields[4].value = "nan";
+    assert(!FleetInit(&f,&w,NULL,NULL,0));
+    SpEnd(&h);
+}
+
+static void Seats(void)
+{
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    Fleet f;
+    const char map[] =
+        "{\"classname\" \"script_vehicle\" \"model\" \"test\" \"script_noteworthy\" \"startinside\"}"
+        "{\"classname\" \"actor_ally_demo\"}"
+        "{\"classname\" \"actor_ally_demo\"}";
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,Trace,NULL,0));
+    const SpPair tags[] = {{"test","tag_player"},{"test","tag_guy1"},{"test","tag_detach"}};
+    const float poses[3][4][3] = {{[3]={10,0,4}},{[3]={0,8,2}},{[3]={0,-90,0}}};
+    f.tags = tags;
+    f.poses = poses;
+    f.tagCount = 3;
+    assert(RideInit(&f));
+    SpId player = h.entities[0].pose.id, one = h.entities[2].pose.id, two = h.entities[3].pose.id;
+    Vehicle *v = FleetFind(&f,w.vehicle);
+    assert(v && VehicleUse(&f,v,player,1));
+    assert(Ride(&f,one,v->id,"tag_guy1",1,0) && !Ride(&f,two,v->id,"tag_guy1",1,0));
+    h.entities[1].pose.origin[0] = 100;
+    h.entities[1].pose.angles[1] = 90;
+    h.entities[0].pose.angles[0] = 85;
+    RidersStep(&f);
+    assert(h.state.eye[0] == 100 && h.state.eye[1] == 10 && h.state.eye[2] == 64);
+    assert(h.state.viewAngles[1] == 90 && h.state.viewAngles[0] == 65);
+    assert(h.entities[2].pose.origin[0] == 92 && h.entities[2].pose.angles[1] == 90);
+    VehicleJolt(v,&h.entities[1].pose,h.state.tick,(float[3]){100,0,64},.5f);
+    ++h.state.tick;
+    RidersStep(&f);
+    assert(h.entities[1].pose.origin[2] == 0 && h.entities[2].pose.origin[2] < 2);
+    VehicleJolt(v,&h.entities[1].pose,h.state.tick,(float[3]){77,33,64},3);
+    ++h.state.tick;
+    RidersStep(&f);
+    assert(h.entities[2].pose.angles[0] > 0 && h.entities[2].pose.angles[2] < 0);
+    h.state.tick += 24;
+    RidersStep(&f);
+    assert(h.entities[2].pose.origin[2] == 2 && !h.entities[2].pose.angles[0] && !h.entities[2].pose.angles[2]);
+    obstruction = 1;
+    assert(!LeaveRide(&f,player,1) && h.entities[0].parent.generation);
+    obstruction = 0;
+    assert(VehicleUse(&f,v,player,1) && !h.entities[0].parent.generation);
+    assert(h.entities[0].pose.origin[0] == 190);
+    assert(Ride(&f,one,v->id,"tag_turret",0,0));
+    assert(Ride(&f,two,v->id,"tag_turret",0,0));
+    assert(SpRemove(&h,one) && SpSpawn(&h));
+    assert(Ride(&f,two,v->id,"tag_guy1",1,0));
+    assert(SpRemove(&h,v->id) && SpSpawn(&h));
+    RidersStep(&f);
+    assert(!h.entities[two.slot].parent.generation);
+    SpEnd(&h);
+}
+
+static void Damage(void)
+{
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    Fleet f;
+    const char map[] =
+        "{\"classname\" \"script_vehicle\" \"model\" \"demo\" \"vehicletype\" \"heavy\" \"health\" \"100\"}"
+        "{\"classname\" \"script_vehicle_collmap\" \"targetname\" \"demo\" \"model\" \"*15\"}";
+    const VehicleDef def = {.kind="tank",.name="heavy"};
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,Trace,&def,1));
+    const SpPair tag = {"demo","tag_left_wheel_01"};
+    const float poses[1][4][3] = {{[3]={10,0,4}}};
+    f.tags = &tag;
+    f.poses = poses;
+    f.tagCount = 1;
+    assert(RideInit(&f));
+    SpId id = h.entities[1].pose.id;
+    Vehicle *v = FleetFind(&f,id);
+    assert(v && VehicleUse(&f,v,h.entities[0].pose.id,1));
+    v->speed = 10;
+    assert(SpHurt(&w,id,76));
+    SpCommand *hit = h.queue+h.pending-1;
+    memcpy(hit->point,poses[0][3],sizeof(hit->point));
+    hit->direction[0] = 1;
+    assert(DamageStep(&f,v) && v->tracked && v->wheels == 1 && !v->speed && v->burning);
+    assert(!v->wreck && !w.bodies[1].dead);
+    for (unsigned i = 1; i <= 120; ++i) {
+        h.state.tick = i;
+        assert(DamageStep(&f,v));
+    }
+    assert(v->wreck && v->hull == 15 && w.bodies[1].dead && w.bodies[1].solid);
+    assert(!h.entities[0].parent.generation && h.entities[1].visible && !SpHurt(&w,id,10));
+    unsigned deaths = 0;
+    for (unsigned i = 0; i < h.pending; ++i) deaths += !strcmp(h.queue[i].name,"death");
+    assert(deaths == 1);
+    SpEnd(&h);
+}
+
+static int Clear(void *ctx, const float *from, const float *to, int stance)
+{
+    return obstruction;
+}
+
+static void Mounts(void)
+{
+    SpHost h = {0};
+    SpRecord r[12] = {0};
+    SpWorld w;
+    Fleet f;
+    SpSquad squad;
+    const char map[] =
+        "{\"classname\" \"misc_turret\" \"origin\" \"36 0 0\" \"leftarc\" \"30\"}"
+        "{\"classname\" \"actor_ally_demo\" \"origin\" \"-60 0 0\"}"
+        "{\"classname\" \"actor_ally_demo\" \"origin\" \"-60 100 0\"}"
+        "{\"classname\" \"actor_axis_demo\" \"origin\" \"240 0 0\"}";
+    assert(SpBegin(&h,12,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,Trace,NULL,0));
+    Nav nav = {.world=&w,.trace=Clear};
+    assert(ActorInit(&squad,&nav,8,1,NULL));
+    f.squad = &squad;
+    SpId one = h.entities[2].pose.id, two = h.entities[3].pose.id, target = h.entities[4].pose.id;
+    assert(ActorAdd(&squad,one,NAV_ALLY,0) && ActorAdd(&squad,two,NAV_ALLY,0));
+    assert(ActorAdd(&squad,target,NAV_AXIS,1));
+    assert(RideInit(&f) && GunsInit(&f,NULL,0));
+    Gun *g = GunFor(&f,h.entities[1].pose.id);
+    assert(g && GunUse(&f,g,one) && !GunUse(&f,g,two) && !g->mounted);
+    assert(ActorFor(&squad,one)->order == ACT_POSITION);
+    for (int i = 0; i < 10; ++i) {
+        ++h.state.tick;
+        assert(GunsStep(&f));
+        if (g->mounted) break;
+        h.entities[2].pose.origin[0] += 6;
+    }
+    assert(g->mounted && g->owner.generation == one.generation);
+    g->target = target;
+    g->offset[2] = 12;
+    obstruction = 1;
+    assert(GunsStep(&f) && !g->firing);
+    obstruction = 0;
+    assert(GunsStep(&f) && g->firing && w.bodies[4].health == 80);
+    ++h.state.tick;
+    assert(GunsStep(&f) && !g->firing);
+    for (unsigned elapsed = 2; elapsed < 14; ++elapsed) {
+        ++h.state.tick;
+        assert(GunsStep(&f));
+        assert(g->firing == (elapsed < 8 && !(elapsed%2)));
+    }
+    assert(w.bodies[4].health == 20);
+    h.entities[4].pose.origin[1] = 500;
+    for (int i = 0; i < 20; ++i) {
+        ++h.state.tick;
+        assert(GunsStep(&f) && !g->firing);
+    }
+    assert(g->angles[1] == 30);
+    assert(ActorDamage(&squad,ActorFor(&squad,one),1));
+    assert(GunUse(&f,g,h.entities[0].pose.id) && g->mounted && !g->owner.slot);
+    assert(!h.entities[2].parent.generation && GunRelease(&f,g));
+    assert(GunUse(&f,g,two));
+    assert(ActorOrder(&squad,ActorFor(&squad,two),ACT_HOLD,-1,NULL,(SpId){0}));
+    assert(GunsStep(&f) && !g->owner.generation);
+    SpEnd(&h);
+}
+
+static void Driver(void)
+{
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    Fleet f;
+    const char map[] =
+        "{\"classname\" \"script_vehicle\" \"model\" \"demo\" \"vehicletype\" \"heavy\"}"
+        "{\"classname\" \"script_vehicle\" \"model\" \"target\" \"origin\" \"400 0 0\"}";
+    const VehicleDef def = {.kind="tank",.name="heavy",.maximum=30,.acceleration=15,.turn=60,
+                            .weapon="main",.left=180,.right=180,.up=30,.down=15,.traverse=60};
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,NULL,&def,1));
+    assert(RideInit(&f) && GunsInit(&f,NULL,0));
+    Vehicle *v = FleetFind(&f,h.entities[1].pose.id);
+    assert(v && VehicleUse(&f,v,h.entities[0].pose.id,1));
+    f.input.active = 1;
+    f.input.attack = 1;
+    f.input.forward = 127;
+    f.input.right = 127;
+    Gun *g = GunAdd(&f,v->id);
+    assert(g);
+    ++h.state.tick;
+    assert(Drive(&f,v) && GunsStep(&f));
+    assert(v->speed > 0 && h.entities[1].pose.origin[0] > 0 && h.entities[1].pose.angles[1] == -3);
+    assert(h.state.viewAngles[1] == 0 && g->firing && w.bodies[2].health == 980);
+    const SpPair wheel = {"target","tag_wheel_back_right"};
+    const float axle[1][4][3] = {{[3]={0,-50,20}}};
+    f.tags = &wheel;
+    f.poses = axle;
+    f.tagCount = 1;
+    g->target = h.entities[2].pose.id;
+    assert(GunShot(&f,g,(float[3]){0},(float[3]){400,-50,20}));
+    assert(FleetFind(&f,g->target)->wheels == 1);
+    g->target = (SpId){0};
+    const SpPair mounts[] = {{"demo","tag_turret"},{"demo","tag_barrel"},{"demo","tag_flash"}};
+    const float poses[3][4][3] = {{[3]={10,0,20}},{[3]={20,0,20}},{[3]={40,0,20}}};
+    f.tags = mounts;
+    f.poses = poses;
+    f.tagCount = 3;
+    SpPose old = h.entities[1].pose;
+    h.entities[1].pose = (SpPose){.id=v->id};
+    g->angles[1] = 90;
+    g->angles[0] = -30;
+    float muzzle[3];
+    GunMuzzle(&f,g,muzzle);
+    assert(fabsf(muzzle[0]-10) < .001f && fabsf(muzzle[1]-27.32051f) < .001f &&
+           fabsf(muzzle[2]-30) < .001f);
+    g->angles[1] = g->angles[0] = 0;
+    h.entities[1].pose = old;
+    f.input.pitch = -85;
+    f.input.yaw = 90;
+    ++h.state.tick;
+    assert(Drive(&f,v) && GunsStep(&f));
+    assert(!g->firing && h.state.viewAngles[1] == 3 && h.state.viewAngles[0] == -3);
+    f.input.forward = -127;
+    for (unsigned i = 0; i < 15; ++i) {
+        ++h.state.tick;
+        assert(Drive(&f,v) && GunsStep(&f));
+    }
+    assert(v->speed < 0 && h.state.viewAngles[0] == -30);
+    f.line = Trace;
+    obstruction = 1;
+    assert(Drive(&f,v) && v->blocked && !v->speed);
+    obstruction = 0;
+    SpEnd(&h);
+}
+
+int main(void)
+{
+    SpPose a[32], b[32];
+    Driver();
+    Mounts();
+    Damage();
+    Seats();
+    Replay(a);
+    Replay(b);
+    assert(!memcmp(a,b,sizeof(a)));
+    return 0;
+}

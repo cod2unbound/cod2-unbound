@@ -3,7 +3,7 @@
 #include "save_state.h"
 static unsigned saveSkill = 1;
 static int saving, outcome;
-static const char *lastRequest, *written;
+static const char *lastRequest, *written, *prepared;
 static const unsigned char *profileSettings;
 static const char *destination;
 
@@ -71,6 +71,19 @@ int SpCheckpointRequested(void)
         return 0;
     lastRequest = mission.live.checkpoint;
     return 1;
+}
+
+int SpCheckpointStaged(void)
+{
+    if (mission.live.deferred != 1 || mission.live.checkpointTick != host.state.tick || !lastRequest)
+        return 0;
+    prepared = lastRequest;
+    return 1;
+}
+
+static int CheckpointPrepared(void)
+{
+    return prepared && prepared == mission.live.checkpoint;
 }
 
 /* A request takes effect after publication, never during its own tick. */
@@ -165,5 +178,6 @@ unsigned SpCaptureVM(SpBuffer *out, SpCaptureBrushes brushes)
     SpFields(out, &m->inventory, spInventoryFields, Weapons);
     SpFields(out, &m->display, spPresentationFields, DisplayField);
     SpCaptureActors(out, brushes);
+    SpCaptureVehicles(out);
     return SpArchiveThreads(out);
 }

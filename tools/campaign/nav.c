@@ -142,6 +142,9 @@ const char *NavLoad(Nav *out, SpWorld *w, const unsigned char *p, size_t len)
         return "link storage";
     for (unsigned i = 0; i < g.count; i++) {
         NavNode *n = g.nodes+i;
+        const SpRecord *source = w->records+n->id.slot;
+        const char *script = SpRead(source,"animscript");
+        const char *target = SpRead(source,"target");
         rows += 2;
         for (unsigned j = 0; j < n->count; j++, rows += 6) {
             NavLink *link = g.links+n->first+j;
@@ -150,6 +153,14 @@ const char *NavLoad(Nav *out, SpWorld *w, const unsigned char *p, size_t len)
                 return "link destination";
             seen[to] = i+1;
             link->to = to;
+            if (script && target &&
+                !strcmp(n->type,"Negotiation Begin") && !strcmp(g.nodes[to].type,"Negotiation End")) {
+                const char *name = SpRead(w->records+g.nodes[to].id.slot,"targetname");
+                if (name && !strcasecmp(name,target)) {
+                    link->wallHop = !strcasecmp(script,"wall_hop");
+                    link->ladder = !strcasecmp(script,"ladder_up") && g.nodes[to].pos[2] > n->pos[2];
+                }
+            }
             uint32_t bits = LongWord(rows+2);
             memcpy(&link->cost, &bits, sizeof(bits));
             if (!isfinite(link->cost) || link->cost <= 0)

@@ -45,7 +45,8 @@ python3 -B tools/campaign/sweep.py --build output/campaign --data "$GAME" \
 
 The driver reads numbered `iw_??.iwd` files in order, giving later archives
 precedence. Only top-level `maps/*.d3dbsp` entries are selected. Each map
-gets a fresh script worker and a fresh map worker. A worker failure leaves
+gets a fresh script run with BSP collision and a separate walker run. A worker
+failure leaves
 the rest of the sweep runnable. No archive member is extracted to disk.
 The script worker and noninteractive map worker have 30-second limits.
 
@@ -87,11 +88,14 @@ The status line on stderr names the first unavailable call reached by the VM.
   actor. `presentation` flags a movie or slideshow container. Walking in its
   placeholder geometry says nothing about playback.
 * `script.files` counts source loads. The engine compiles the map entry and
-  its dependencies and starts `main`. Animation references use placeholders.
-  The worker uses local settings, indexed resource requests, entity fields
-  and the VM clock. Resource counts measure registrations only. No asset
-  is decoded by the script worker. An unimplemented call stops execution
-  with its kind and name. `first_wait` records the first thread the VM
+  its dependencies and starts `main`. Animation references use clip names,
+  durations and end transforms from the local data. The window also reads
+  animation notes and renders the skeletons. The worker uses local settings,
+  indexed resource requests, entity fields, navigation and the VM clock.
+  Resource counts measure registrations only. An unavailable call stops
+  the calling script. A stop in an independent thread appears in `blocked`
+  with its tick, kind and name. The rest of the mission can keep running.
+  `first_wait` records the first thread the VM
   actually suspended, including child threads. A notify wait names the
   event. A timed wait gives the current and due ticks. An endon handler
   alone does not count. `tick` is the frame reached at the last stop.
@@ -99,8 +103,9 @@ The status line on stderr names the first unavailable call reached by the VM.
   `waiting` or `returned`. The two workers have independent map state.
   `target_links` counts resolved target fields. `triggers` counts supported
   trigger classes. The timer drives mover completion events even when all
-  VM threads are blocked on notifications. The VM worker alone lacks brush
-  collision and cannot infer contact with an inline model.
+  VM threads are blocked on notifications. The sweep tests contact at the
+  spawn point. The separate `campaign_script` executable runs synthetic
+  scripts without a BSP and has no inline brush geometry.
   Add `--require-wait` to fail on a map without an observed suspension.
 * `script.mp_name_matches` and `script.unmatched` partition compile-time
   requests by name and kind against the four stock multiplayer dispatch
@@ -118,10 +123,10 @@ The status line on stderr names the first unavailable call reached by the VM.
 ## Local player
 
 Run `python3 -B tools/campaign/test_player.py BUILD GAME` with the probe
-build directory and the game folder containing `main`. Seven fixed Moscow
+build directory and the game folder containing `main`. Eight fixed Moscow
 routes compare every tick of two independent runs. They check walking on
 a slope, turning, jumping, crouching and both blocked and successful prone
-transitions. The player CTest uses a lift, a low ceiling and a use trigger.
+transitions, plus the ledge search at a low wall. The player CTest uses a lift, a low ceiling and a use trigger.
 The shared movement fixtures in `tests/movement/run.py` cover ladders,
 step drops and mantle motion with synthetic services.
 
@@ -135,7 +140,7 @@ the worker. A required mantle clip stops the trace with a diagnostic.
 These comparisons measure repeatability and collision behavior. They do
 not establish timing parity with another executable.
 
-## Moscow window
+## Campaign window
 
 This developer target needs CMake 3.19 or later,
 the Mac client build dependencies and the native shader cache for the local
@@ -161,17 +166,68 @@ python3 -B tools/campaign/play.py \
   --client output/campaign-window/campaign_client --data "$GAME" --output output/campaign-run
 ```
 
-Use WASD to move, the mouse to look, Space to jump, C to crouch, Z for
-prone and E to use. Press Esc to quit. The launch script creates a private
-home under the output directory. With `--check` it uses a silent audio
-device, walks a fixed route, captures two game frames and exits. Check
-the shader log with `tools/macos/game_window.py check --output
-output/campaign-run LOG`.
+The default stage is `moscow`. Use WASD to move, the mouse to look, Space
+to jump, C to crouch and Z to go prone. Hold Tab to see the objectives.
+Follow the recruits to the weapons table. Press E to use or pick up a
+weapon, left mouse to fire, right mouse to aim and R to reload. Use 1,
+2 or the wheel to switch weapons. Press B for a melee attack. G throws
+a frag grenade or a practice potato and Q throws smoke when available.
+Use Y or N for the mouse direction prompts.
+The prompts read the installed menu labels and recognized responses.
+Press Esc to quit.
+
+For a presentation, add `--map slideshow_earlygrad` or `--map movie_eastern`.
+Press Space, Return, Esc or a mouse button to skip. Each launch runs one
+stage. A transition logs the next stage and exits.
+
+When the script requests a checkpoint, the window saves it under the
+private run directory printed at launch. To continue, pass the previous
+run directory name to `--resume` with the same `--output` and map.
+For example, add `--resume campaign-abc12345` using your run's name.
+The new process checks the local archives, replays recorded controls,
+compares the restored state and resumes only on an exact match.
+Later checkpoints go into the new run directory. Keep both runs private.
+See [Campaign checkpoints](save.md) for the format and the separate
+headless progression tool.
+
+The launch script creates a private home under the output directory.
+Use `--check` to run a silent test and check its shader log with
+`tools/macos/game_window.py check --output output/campaign-run LOG`.
+
+* The Moscow test sends local SDL input, follows the opening, picks up
+  the rifle, aims, fires, reloads, switches weapons and returns to the
+  range. It saves two game frames. Add `--record` for a sequence sampled
+  every four simulation ticks. Keep the sequence and logs private.
+* `--check --loadout` uses a separate test script with a rifle, a frag
+  grenade and a smoke grenade on the same map. It tests both throws and
+  fuses independently of the supplies in the stock opening.
+* `--check --training FILE` continues the built-in route after the mouse
+  prompt. Supply up to 1,024 lines of `tick dx dy keys` in tick order
+  between 1243 and 30000. Mouse deltas are in tenths of a degree. Keys
+  stay held until the next row. Use lower-case movement and action keys,
+  `x` for jump, `f` for fire, `h` for aim and `.` for release. Include `p`
+  on a row to capture one additional frame after applying that input.
+  The trace feeds the local SDL queue. The simulation runs every tick,
+  with less frequent rendering between captures and menus.
+* On a presentation, `--check` advances the script or film to the end
+  and draws at one-second intervals. Add `--skip` to request a skip at
+  tick 50. Ordinary playback draws every simulation tick.
 
 The driver streams a catalogue of local scripts and entity fields to the
 client. The VM library owns the level and isolates its private compiler
 state from the renderer. The player advances movers, traces collision and
 queues contacts. The VM delivers those events and resumes waits before
-the host publishes each frame. An unsupported native logs a stop. You
-can still explore the world after the script stops. The sweep uses the
-same VM entry and tick functions with no player input or brush contact.
+the host publishes each frame. The sweep uses the same VM calls with
+a stationary player. The scripted cast shares soldiers with the
+[navigation module](navigation.md). The window renders body, head,
+hat and weapon together and plays the requested clips and voice cues.
+The script host handles timed and notification waits, including those
+for a sound to finish. A stopped root script leaves the world available
+to explore. Scripted actors can drop a weapon as a pickup. The window
+also runs [vehicle routes and mounted guns](vehicles.md).
+
+The Moscow route covers the firing range, the obstacle course, the
+basement, the ladder and the smoke crossing. At the street gate the
+script waits for the deaths of three defenders. Automatic combat and
+player attacks against live soldiers are outside this test. The route
+ends there with the Panzerwerfer objective active.

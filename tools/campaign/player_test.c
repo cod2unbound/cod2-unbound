@@ -67,9 +67,13 @@ int main(void)
             assert(SpMove(&world, h.entities[2].pose.id, 0, goal, .25f, 0, 0));
         }
         player.input.use = tick <= 5 || tick == 16;
-        player.input.buttons = tick > 6 && tick <= 22 ? 0x200 : 0;
+        world.blockedButtons = tick <= 6 ? 0x200 : 0;
+        player.input.buttons = tick <= 22 ? 0x200 : 0;
         ceiling = tick > 22 && tick <= 35;
         assert(SpAdvance(&h, SP_TICK_MS, Step, Check, &uses));
+        if (tick <= 6) assert(world.playerStance == 0);
+        if (tick >= 22 && tick <= 35) assert(world.playerStance == 2);
+        if (tick >= 50) assert(world.playerStance == 0);
     }
     assert(uses == 2);
     SpEnd(&h);

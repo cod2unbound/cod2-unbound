@@ -19,7 +19,10 @@ there is left alone. If any exported line still names this project, the tool pri
 those lines, writes nothing and exits with an error.
 
 Before a release, run both profiles with `--check` against the two copies. A clean
-check means the copies match the release.
+check means the copies match the release. Both profiles also print `REVIEW NAME`
+for renderer names in the engine or tests. The plain profile includes edition
+names in engine comments too. Review these warnings even with `--quiet`.
+They do not stop the export. An edition name in plain engine code still does.
 
 ## Keeping new code exportable
 

@@ -144,6 +144,13 @@ internal sealed partial class WindowsHosting
         }
     }
 
+    internal async Task<bool> ChangeInvitationAsync(string id, Guid? shown)
+    {
+        bool confirmed = await session.ChangeInvitationAsync(id, shown);
+        await RefreshAsync();
+        return confirmed;
+    }
+
     internal Task<bool> NextMapAsync(string id) => session.NextMapAsync(id);
     internal Task<HostedKickOutcome> KickAsync(string id, HostedStatusPlayer player) => session.KickAsync(id, player);
 

@@ -29,6 +29,7 @@ struct HostedServer: Codable, Identifiable, Equatable, Sendable {
     var rules: Rules
     var gameType: String
     var friendlyFire: Bool
+    var voiceChat = false
     /// zPAM's own name for the format (`pam_mode`), with the game type it belongs to.
     var matchMode: String
     var maps: [String]
@@ -69,6 +70,7 @@ extension HostedServer {
         rules = try values.decode(Rules.self, forKey: .rules)
         gameType = try values.decode(String.self, forKey: .gameType)
         friendlyFire = try values.decode(Bool.self, forKey: .friendlyFire)
+        voiceChat = try values.decodeIfPresent(Bool.self, forKey: .voiceChat) ?? false
         matchMode = try values.decode(String.self, forKey: .matchMode)
         maps = try values.decode([String].self, forKey: .maps)
         port = try values.decode(Int.self, forKey: .port)
@@ -302,6 +304,7 @@ enum HostingConfig {
         var lines: [(String, String, String)] = [
             ("sv_hostname", safe(server.name, limit: 64), "The name players see in the server list"),
             ("sv_maxclients", String(min(64, max(2, server.players))), "How many players can be on the server at once"),
+            ("sv_voice", server.engine == .original && server.voiceChat ? "1" : "0", "Voice chat for Original 1.3 players"),
             ("g_password", join, "Password to join, empty for an open server"),
             ("rcon_password", admin, "Admin password, for controlling the server from inside the game. Empty turns that off"),
             ("g_gametype", type, "Game type: \(HostingCatalog.gameTypeTitle(type))"),
@@ -350,12 +353,14 @@ enum HostingConfig {
     /// zPAM's own server.cfg with this server's values put on the lines that set them. Everything
     /// else in the template (its rules for public mode, weapons, ready-up) stays as zPAM ships it.
     static func serverConfig(_ server: HostedServer, zpamTemplate: String, passwords: Bool = true, content: HostedContent = .none) -> String {
-        var pending = Dictionary(lines(server, passwords: passwords, content: content).map { ($0.name.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
+        let managed = Dictionary(lines(server, passwords: passwords, content: content).map { ($0.name.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
+        var pending = managed
         var output: [String] = [], startedMap = false
         for raw in zpamTemplate.components(separatedBy: "\n") {
             let line = raw.hasSuffix("\r") ? String(raw.dropLast()) : raw
             let words = line.split(whereSeparator: { $0 == " " || $0 == "\t" })
-            if words.count >= 2, ["set", "seta", "sets"].contains(words[0].lowercased()), let mine = pending.removeValue(forKey: words[1].lowercased()) {
+            if words.count >= 2, ["set", "seta", "sets"].contains(words[0].lowercased()), let mine = managed[words[1].lowercased()] {
+                guard pending.removeValue(forKey: words[1].lowercased()) != nil else { continue }
                 output.append("\(setCommand(mine.name, String(words[0]))) \(mine.name) \"\(mine.value)\"  // \(mine.comment)")
             } else if words.count == 2, words[0].lowercased() == "map" {
                 // The template ends by starting a map; start on this server's rotation instead.

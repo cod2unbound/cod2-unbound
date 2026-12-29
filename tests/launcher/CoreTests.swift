@@ -79,6 +79,14 @@ import Foundation
         precondition(reset.introFilmsPlayed && reset.crashReportsAsked, "Reset Settings brought back the intro films or the crash report question")
         var expectedReset = GameSettings(); expectedReset.introFilmsPlayed = true; expectedReset.crashReportsAsked = true
         precondition(reset == expectedReset && !reset.sendCrashReports && reset.fps == 250 && reset.advanced.isEmpty)
+        var input = GameSettings()
+        precondition(input.microphoneEnvironment == nil)
+        for choice in ["uid:Desk Δ", "off", "uid:", "uid:bad\0input", "unknown"] {
+            input.microphone = choice
+            let saved = try JSONDecoder().decode(GameSettings.self, from: JSONEncoder().encode(input))
+            precondition(saved.microphoneEnvironment == (choice == "uid:Desk Δ" ? choice : "off"))
+            precondition(saved.reset(to: GameSettings()).microphone == nil)
+        }
         var startup = GameSettings()
         startup.advanced = "fs_cdpath /Game\nfs_copyfiles 0\nfs_restrict 0\nloc_language 1\ndedicated 0\ncom_hunkMegs 512"
         let startupNames = try startup.launchDvars(migrated: true).map { $0.0.lowercased() }
@@ -1410,6 +1418,18 @@ extension CoreTests {
     }
     /// Every single wrong character and every two swapped neighbours of a code are caught, on the usual port and on others.
     private static func joinCodes() {
+        let group = "0123456789abcdef0123456789abcdef"
+        for engine in GameEngine.allCases {
+            let invite = PrivateInvitation(address: "192.168.1.20:28961", engine: engine, id: group)!
+            precondition(invite.environment == "192.168.1.20:28961/" + group)
+            precondition(PrivateInvitation(invite.url) == invite && (try? LaunchLink(invite.url)) == nil)
+            for bad in [invite.url + "/", invite.url + "?password=x", String(invite.url.dropLast()),
+                        invite.url.replacingOccurrences(of: group, with: group.uppercased()),
+                        invite.url.replacingOccurrences(of: engine.rawValue + "/", with: "other/"),
+                        invite.url.replacingOccurrences(of: invite.address, with: "localhost:28960")] {
+                precondition(PrivateInvitation(bad) == nil)
+            }
+        }
         let letters = Array("0123456789ABCDEFGHJKMNPQRSTVWXYZ")
         for address in ["203.0.113.24:28960", "192.168.1.20:28960", "1.0.0.0:28960", "223.255.255.255:28960", "203.0.113.24:28961", "10.0.0.5:1", "198.51.100.7:65535"] {
             let code = JoinCode.code(for: address)!, right = Array(code.filter { $0 != "-" })

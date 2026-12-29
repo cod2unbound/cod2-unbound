@@ -5,6 +5,7 @@
 #include "save_input.h"
 #include "collision.h"
 #include "actor_vm.h"
+#include "vehicle.h"
 #include "save_worker.h"
 #include "progress.h"
 #include <CommonCrypto/CommonDigest.h>
@@ -25,6 +26,7 @@ static int Step(SpHost *host)
     Session *s = host->context;
     SpPlayer *p = &s->player;
     SpInventory *inv = &s->mission->inventory;
+    SpVehicleInput(p->input.forward,p->input.right,p->input.buttons&1,p->input.use,p->input.pitch,p->input.yaw);
     inv->buttons = p->input.buttons;
     inv->use = p->input.use;
     if (inv->frozen) {
@@ -110,9 +112,13 @@ static SpResult Restore(Session *s, SpSave *save, int *pending)
         if (SpReadInput(&save->inputs, i, &command) != SP_OK ||
             command.selected || (command.committed && !*pending) || !Answer(s, command.reply))
             return SP_DAMAGED;
+        /* A headless worker has no mixer. A recorded voice delay here is
+           not a possible input from this host. */
+        for (unsigned slot = 0; slot < SP_SOUNDS; ++slot)
+            if (command.soundTicks[slot]) return SP_DAMAGED;
         /* Replay successful script saves without republishing old files. */
-        if (command.committed)
-            SpCheckpointCommitted();
+        if (command.committed == 2 && !SpCheckpointStaged()) return SP_DIVERGED;
+        if (command.committed == 1) SpCheckpointCommitted();
         s->player.input = command.input;
         if (!Advance(s))
             return SP_DIVERGED;
@@ -140,6 +146,10 @@ static SpResult Run(Session *s, const char *home, SpSave *save, const char *rout
             return r;
         committed = openingRequest;
         printf("restored %u\n", host->state.tick);
+    } else if (publish && !checkpoint && openingRequest && s->mission->deferred == 1) {
+        SpResult r = SpStageCheckpoint(save,s->mission,&s->player);
+        if (r != SP_OK) return r;
+        committed = 2;
     } else if (publish && (checkpoint == UINT32_MAX || (!checkpoint && openingRequest))) {
         unsigned waits;
         SpResult r = SpFinishCheckpoint(home, save, s->mission, &s->player, &waits);
@@ -182,6 +192,12 @@ static SpResult Run(Session *s, const char *home, SpSave *save, const char *rout
         int writing = publish && !outcome && !transition &&
                       (host->state.tick == checkpoint || (!checkpoint && requested));
         unsigned waits;
+        if (writing && !checkpoint && s->mission->deferred == 1) {
+            r = SpStageCheckpoint(save,s->mission,&s->player);
+            if (r != SP_OK) return r;
+            committed = 2;
+            writing = 0;
+        }
         if (writing) {
             r = SpFinishCheckpoint(home, save, s->mission, &s->player, &waits);
             if (r != SP_OK)

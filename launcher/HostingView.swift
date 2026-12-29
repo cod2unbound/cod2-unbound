@@ -297,6 +297,9 @@ private struct HostingForm: View {
                             FormWideRow("Who can join", detail: current.reach.detail) {
                                 PopUpButton("Who can join", selection: server.reach, options: HostedServer.Reach.allCases.map { ($0, $0.title) })
                             }
+                            if current.engine == .original {
+                                FormRow("Voice chat", detail: "Let players talk to each other on this server.", isOn: server.voiceChat)
+                            }
                             FormRow("Players") {
                                 PopUpButton("Players", selection: server.players, options: [2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 32].map { ($0, "\($0)") })
                             }
@@ -348,10 +351,10 @@ private struct HostingForm: View {
 
     @ViewBuilder private func problem(_ current: HostedServer) -> some View {
         switch hosting.phase(current.id) {
-        case .failed(let message): Banner(.error, title: "The server couldn’t start", message: message)
+        case .failed(let message): Banner(.error, title: "The server couldn’t start", message: "\(message) (\(UsageError.hosting.code))")
         case .portBusy(let next):
             Banner(.error, title: "The server couldn’t start: port \(String(current.port)) is already in use.",
-                   message: "Another server or a running game is using it. The next free port is \(String(next)).") {
+                   message: "Another server or a running game is using it. The next free port is \(String(next)). (\(UsageError.hosting.code))") {
                 Button("Use \(String(next)) and Start") { if let saved = hosting.saveDraft() ?? hosting.selected { main.pressed(saved.id); hosting.start(saved, port: next) } }
                     .prominentAction().controlSize(.large)
             }
@@ -752,6 +755,17 @@ private struct HostingRunning: View {
                 internet
                 FormWideRow("Invite link", detail: "Opens CoD2 Unbound on a friend’s Mac on your network. The password is not in the link.") {
                     HostingCopyButton(hosting: hosting, title: "Copy Link", text: (try? LaunchLink.direct(address))?.url)
+                }
+                FormWideRow("Private invitation", detail: "For friends on your network. Stop sharing to disconnect these guests. Direct links and join codes still work.") {
+                    if let id = hosting.invitations[server.id] {
+                        let invite = PrivateInvitation(address: address, engine: hosting.asStarted(server).engine, id: id)
+                        HostingCopyButton(hosting: hosting, title: "Copy invitation", text: invite?.url)
+                        Button("Stop sharing") { hosting.changeInvitation(server) }.glassAction()
+                            .disabled(hosting.changingInvitation.contains(server.id))
+                    } else {
+                        Button("Create invitation") { hosting.changeInvitation(server) }.glassAction()
+                            .disabled(hosting.phase(server.id) == .starting || hosting.changingInvitation.contains(server.id) || JoinCode.code(for: address) == nil)
+                    }
                 }
                 if hosting.onWiFi {
                     FormWideRow("This Mac is on Wi-Fi", detail: "AirDrop and Handoff can make players freeze for a moment. A network cable is steadier.") {

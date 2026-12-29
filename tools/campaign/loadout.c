@@ -84,6 +84,11 @@ static void Ammo(scr_entref_t ref, int i, int clip, int set)
         *value = n < 0 ? 0 : n > max ? max : n;
     }
 }
+static void AmmoCount(scr_entref_t ref)
+{
+    SpWeapon *w = PlayerInventory(ref)->items + Index();
+    Scr_AddInt(w->owned ? w->clip + (w->kind == SP_PRIMARY ? w->reserve : 0) : 0);
+}
 static void FractionMax(scr_entref_t ref)
 {
     SpWeapon *w = PlayerInventory(ref)->items + Index();
@@ -108,6 +113,7 @@ static void GetSlotAmmo(scr_entref_t r) { Ammo(r, Slot(), 0, 0); }
 static void Freeze(scr_entref_t r) { PlayerInventory(r)->frozen = !!Scr_GetInt(0); }
 static void Disable(scr_entref_t r) { PlayerInventory(r)->disabled = 1; }
 static void Enable(scr_entref_t r) { PlayerInventory(r)->disabled = 0; }
+static void MeleeButton(scr_entref_t r) { Scr_AddBool((PlayerInventory(r)->buttons & 4) != 0); }
 static void Attack(scr_entref_t r) { Scr_AddBool(PlayerInventory(r)->buttons & 1); }
 static void Use(scr_entref_t r) { Scr_AddBool(PlayerInventory(r)->use); }
 static void Ads(scr_entref_t r) { Scr_AddFloat(PlayerInventory(r)->ads); }
@@ -128,7 +134,7 @@ static void Reload(scr_entref_t r) { Scr_AddBool(PlayerInventory(r)->reloading);
 BuiltinMethod MissionWeaponMethod(const char *name)
 {
     static const struct { const char *name; void (*fn)(scr_entref_t); } table[] = {
-        {"getfractionmaxammo", FractionMax}, {"givemaxammo", GiveMax},
+        {"getammocount", AmmoCount}, {"getfractionmaxammo", FractionMax}, {"givemaxammo", GiveMax},
         {"giveweapon", Give}, {"takeweapon", Take}, {"takeallweapons", TakeAll},
         {"switchtoweapon", Switch}, {"switchtooffhand", Offhand}, {"hasweapon", Has},
         {"getcurrentweapon", Current}, {"getcurrentoffhand", GetOffhand},
@@ -137,7 +143,7 @@ BuiltinMethod MissionWeaponMethod(const char *name)
         {"getweaponslotclipammo", GetSlotClip}, {"setweaponslotammo", SetSlotAmmo},
         {"getweaponslotammo", GetSlotAmmo}, {"freezecontrols", Freeze},
         {"disableweapons", Disable}, {"enableweapons", Enable},
-        {"attackbuttonpressed", Attack}, {"usebuttonpressed", Use},
+        {"meleebuttonpressed", MeleeButton}, {"attackbuttonpressed", Attack}, {"usebuttonpressed", Use},
         {"playerads", Ads}, {"isfiring", IsFiring}, {"ismeleeing", IsMeleeing}, {"isthrowinggrenade", IsThrowing},
         {"isads", Aim}, {"isreloading", Reload}, {0}
     };

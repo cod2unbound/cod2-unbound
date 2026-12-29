@@ -6,7 +6,10 @@
 const SpField navNodeFields[] = {
     SP_FIELD(NavNode, owner, "slot+generation"), SP_FIELD(NavNode, disabled, "bool"), {0}
 };
-const SpField navLinkFields[] = {SP_FIELD(NavLink, blocked, "bool"), {0}};
+const SpField navLinkFields[] = {
+    SP_FIELD(NavLink, blocked, "bool"), SP_FIELD(NavLink, stances, "mask"),
+    SP_FIELD(NavLink, wallHop, "bool"), SP_FIELD(NavLink, clearance, "i32"), {0}
+};
 const SpField navDangerFields[] = {
     SP_FIELD(NavDanger, name, "string64"), SP_FIELD(NavDanger, pos, "vec3"),
     SP_FIELD(NavDanger, radius, "f32"), SP_FIELD(NavDanger, height, "f32"),
@@ -35,7 +38,8 @@ int NavAllowed(const Nav *g, unsigned i, NavAgent a)
     if (i >= g->count || i == (unsigned)a.avoid)
         return 0;
     NavNode *n = g->nodes+i;
-    return !n->disabled && (n->teams & a.team) && (n->stance & a.stances) &&
+    int permitted = a.team == NAV_NEUTRAL ? n->teams == NAV_BOTH : (n->teams & a.team) != 0;
+    return !n->disabled && permitted && (n->stance & a.stances) &&
            SpResolve(g->world->host, n->id) &&
            (Same(n->owner, a.who) || !SpResolve(g->world->host, n->owner));
 }
@@ -153,11 +157,12 @@ int NavSafeSegment(const Nav *g, const float *from, const float *to, int team)
 
 static int Pass(const Nav *g, unsigned from, const NavLink *e, NavAgent a)
 {
-    return !e->blocked && !e->collision && NavAllowed(g, e->to, a) &&
+    return !e->blocked && !e->collision && (!e->stances || (e->stances & a.stances)) &&
+           NavAllowed(g, e->to, a) &&
            NavSafeSegment(g, g->nodes[from].pos, g->nodes[e->to].pos, a.team);
 }
 
-int NavOpen(const Nav *g, unsigned from, unsigned to, NavAgent a)
+const NavLink *NavEdge(const Nav *g, unsigned from, unsigned to)
 {
     if (from >= g->count)
         return 0;
@@ -165,9 +170,15 @@ int NavOpen(const Nav *g, unsigned from, unsigned to, NavAgent a)
     for (unsigned j = 0; j < n->count; ++j) {
         NavLink *e = g->links+n->first+j;
         if (e->to == to)
-            return Pass(g, from, e, a);
+            return e;
     }
-    return 0;
+    return NULL;
+}
+
+int NavOpen(const Nav *g, unsigned from, unsigned to, NavAgent a)
+{
+    const NavLink *e = NavEdge(g,from,to);
+    return e && Pass(g,from,e,a);
 }
 
 int NavNearest(const Nav *g, const float *p, NavAgent a)
@@ -205,6 +216,11 @@ static void Place(Search *s, int at, int node)
 
 int NavNext(Nav *g, unsigned start, unsigned goal, NavAgent a, double *cost)
 {
+    return NavNextWithin(g,start,goal,a,0,cost);
+}
+
+int NavNextWithin(Nav *g, unsigned start, unsigned goal, NavAgent a, float radius, double *cost)
+{
     if (start >= g->count || !NavAllowed(g, goal, a))
         return -1;
     if (!g->search)
@@ -214,7 +230,7 @@ int NavNext(Nav *g, unsigned start, unsigned goal, NavAgent a, double *cost)
         return -1;
     for (unsigned i = 0; i < g->count; ++i)
         s[i] = (Search){.cost = DBL_MAX, .at = -1};
-    int count = 1;
+    int count = 1, nearby = -1;
     Place(s, 0, start);
     s[start].first = start;
     s[start].cost = 0;
@@ -225,6 +241,11 @@ int NavNext(Nav *g, unsigned start, unsigned goal, NavAgent a, double *cost)
                 *cost = s[u].cost;
             return s[u].first;
         }
+        /* Preserve the route to the precise mark whenever it exists.
+           Otherwise the first settled point in its area is cheapest. */
+        if (radius > 0 && nearby < 0 && u != (int)start &&
+            NavDistance2(g->nodes[u].pos,g->nodes[goal].pos) <= radius*radius)
+            nearby = u;
         int k = 0;
         while (2*k+1 < count) {
             int child = 2*k+1;
@@ -254,7 +275,73 @@ int NavNext(Nav *g, unsigned start, unsigned goal, NavAgent a, double *cost)
             Place(s, at, v);
         }
     }
+    if (nearby >= 0) {
+        if (cost) *cost = s[nearby].cost;
+        return s[nearby].first;
+    }
     return -1;
+}
+
+/* Evaluate exactly the same samples during planning and movement. A
+   declared wall hop can only cross on a fully swept, clear arc. */
+void NavHopPoint(const float *a, const float *b, int rise, int step, float *out)
+{
+    float t = (float)step/NAV_HOP_STEPS;
+    for (int i = 0; i < 3; ++i) out[i] = a[i] + (b[i]-a[i])*t;
+    out[2] += 4*t*(1-t)*rise;
+}
+
+void NavClimbPoint(const float *a, const float *b, int step, float *out)
+{
+    /* Climb the face before crossing the lip. A straight line cuts
+       through both the rungs and the floor at the top. */
+    int crest = NAV_CLIMB_STEPS-8;
+    float t = fmaxf(0,(step-crest)/8.f);
+    for (int j = 0; j < 2; j++) out[j] = a[j]+(b[j]-a[j])*t;
+    out[2] = a[2]+(b[2]-a[2])*fminf(1,step/(float)crest);
+}
+
+void NavCheckLink(Nav *g, const NavNode *from, NavLink *e)
+{
+    NavNode *to = g->nodes+e->to;
+    e->clearance = e->stances = 0;
+    e->collision = g->trace(g->context,from->pos,to->pos,NavStance(to->stance));
+    if (g->groundMarks && e->ladder) {
+        float a[3], b[3];
+        memcpy(a,from->pos,sizeof(a));
+        e->stances = NAV_STAND|NAV_CROUCH;
+        for (int step = 1; step <= NAV_CLIMB_STEPS; ++step) {
+            NavClimbPoint(from->pos,to->pos,step,b);
+            e->collision = g->trace(g->context,a,b,NAV_CLIMB|NAV_AIR|NAV_CROUCH);
+            if (e->collision) break;
+            memcpy(a,b,sizeof(a));
+        }
+        return;
+    }
+    if (!g->groundMarks || !e->collision) return;
+    if (e->wallHop) {
+        for (int rise = 4; rise <= 64; rise += 4) {
+            float a[3], b[3];
+            memcpy(a,from->pos,sizeof(a));
+            int k = 1;
+            for (; k <= NAV_HOP_STEPS; k++) {
+                NavHopPoint(from->pos,to->pos,rise,k,b);
+                if (g->trace(g->context,a,b,NAV_CROUCH|NAV_AIR)) break;
+                memcpy(a,b,sizeof(a));
+            }
+            if (k > NAV_HOP_STEPS) {
+                e->collision = 0;
+                e->clearance = rise;
+                e->stances = NAV_STAND|NAV_CROUCH;
+                return;
+            }
+        }
+        return;
+    }
+    if ((to->stance & NAV_CROUCH) && !g->trace(g->context,from->pos,to->pos,NAV_CROUCH)) {
+        e->stances = NAV_CROUCH;
+        e->collision = 0;
+    }
 }
 
 /* Rerun after changing brush poses or solidity. Keep script blocks
@@ -265,8 +352,7 @@ void NavCheckLinks(Nav *g)
         NavNode *from = g->nodes+i;
         for (unsigned j = 0; j < from->count; j++) {
             NavLink *e = g->links+from->first+j;
-            NavNode *to = g->nodes+e->to;
-            e->collision = g->trace(g->context, from->pos, to->pos, NavStance(to->stance));
+            NavCheckLink(g,from,e);
         }
     }
 }

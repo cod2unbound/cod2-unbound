@@ -18,6 +18,17 @@ internal static partial class Program
     {
         using var fixture = Fixtures("hosting");
         var root = fixture.RootElement;
+        Check("voice is opt-in, persists and stays off on CoD2x even with a template", () =>
+        {
+            var server = HostedServer.New(edition: GameEdition.Original);
+            Equal(true, HostingConfig.Render(server).Contains("set sv_voice \"0\""));
+            var saved = HostedServerJson.Read(HostedServerJson.Write([server with { VoiceChat = true }]).AsSpan()).Single();
+            Equal(true, saved.VoiceChat && HostingConfig.Render(saved).Contains("set sv_voice \"1\""));
+            const string template = "set sv_voice 0\nseta SV_VOICE 0\nmap mp_toujane\n";
+            var match = saved with { Rules = HostedRules.Zpam };
+            Equal(true, HostingConfig.Render(match, template).StartsWith("set sv_voice \"1\"", StringComparison.Ordinal));
+            Equal(true, HostingConfig.Render(match with { Engine = GameEdition.Cod2x }, template).StartsWith("set sv_voice \"0\"", StringComparison.Ordinal));
+        });
         var listing = root.Bytes("listing");
         var release = ZpamRelease.Newest(ZpamLine.Three, listing)!;
         Check("the firewall sentence says what the question is for and that joining needs no Allow", () =>
@@ -115,6 +126,25 @@ internal static partial class Program
             Equal(false, declined.Result);
             Equal(TimeSpan.FromMilliseconds(1100), clock.GetElapsedTime(0));
             Sequence(new[] { "rcon safepass map_rotate", "rcon safepass map_rotate" }, fake.Commands);
+        });
+
+        Check("private invitation requires the right reply from the owned host", () =>
+        {
+            var fake = new HostingUdp();
+            var queue = new HostedAdminQueue(fake, new AdvancingClock());
+            var server = HostedServer.New("group") with { AdminPassword = "sample" };
+            var group = Guid.NewGuid();
+            bool Change(bool create, bool owned = true) => queue.InvitationAsync(server, group, create, () => owned).GetAwaiter().GetResult();
+            Equal(false, Change(true, false));
+            Equal(0, fake.Commands.Count);
+            Equal(false, Change(true));
+            fake.Reply = "print\nInvitation open\n";
+            Equal(true, Change(true));
+            Equal(false, Change(false));
+            fake.Reply = "print\nInvitation closed\nGuest left";
+            Equal(true, Change(false));
+            Equal($"rcon sample inviteOpen {group:N}", fake.Commands[0]);
+            Equal($"rcon sample inviteClose {group:N}", fake.Commands[^1]);
         });
 
         Check("hosting dashboard distinguishes a full server from a starting server", () =>
@@ -222,6 +252,7 @@ internal static partial class Program
 
     private sealed class HostingUdp : IUdpTransport
     {
+        public string? Reply { get; set; }
         public List<string> Commands { get; } = [];
         public Task<UdpReplies> ExchangeAsync(UdpExchange exchange, CancellationToken cancellationToken)
         {
@@ -229,7 +260,9 @@ internal static partial class Program
             Equal(28960, exchange.Endpoint.Port);
             Sequence(new byte[] { 255, 255, 255, 255 }, exchange.Request.AsSpan()[..4].ToArray());
             Commands.Add(Encoding.Latin1.GetString(exchange.Request.AsSpan()[4..]));
-            return Task.FromResult(new UdpReplies([], null));
+            return Task.FromResult(Reply is { } text
+                ? new UdpReplies([[.. WireParser.Marker, .. Encoding.Latin1.GetBytes(text)]])
+                : new UdpReplies([], null));
         }
     }
 }

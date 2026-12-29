@@ -61,6 +61,14 @@ public sealed class HostedAdminQueue(IUdpTransport transport, TimeProvider? time
     private readonly Lock gate = new();
     private Task tail = Task.CompletedTask;
 
+    public Task<bool> InvitationAsync(HostedServer server, Guid group, bool create,
+        Func<bool> ownsServer, CancellationToken cancellationToken = default) =>
+        EnqueueAsync(server, ownsServer, false, async command =>
+        {
+            string? reply = await command((create ? "inviteOpen " : "inviteClose ") + group.ToString("N")).ConfigureAwait(false);
+            return reply?.StartsWith(create ? "print\nInvitation open\n" : "print\nInvitation closed\n", StringComparison.Ordinal) == true;
+        }, cancellationToken);
+
     public Task<bool> NextMapAsync(HostedServer server, Func<bool> ownsServer, CancellationToken cancellationToken = default) =>
         EnqueueAsync(server, ownsServer, false, async command =>
         {

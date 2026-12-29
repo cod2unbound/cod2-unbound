@@ -20,6 +20,7 @@ const SpField spCommandFields[] = {
     SP_FIELD(SpCommand, sequence, "u32"), SP_FIELD(SpCommand, source, "slot+generation"),
     SP_FIELD(SpCommand, name, "string48"), SP_FIELD(SpCommand, attacker, "slot+generation"),
     SP_FIELD(SpCommand, amount, "i32"), SP_FIELD(SpCommand, melee, "bool"),
+    SP_FIELD(SpCommand, blast, "bool"),
     SP_FIELD(SpCommand, direction, "vec3"), SP_FIELD(SpCommand, point, "vec3"), {0}
 };
 

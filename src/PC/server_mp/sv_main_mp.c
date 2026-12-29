@@ -859,7 +859,10 @@ void SV_ConnectionlessPacket(netadr_t from, msg_t *msg)
         Com_Printf("SV packet %s : %s\n", NET_AdrToString(from), c);
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* As CoD2x does, this shows the line as read, over the packet's length. */
-    SV_Cod2xShowPacket(0, from, line, msg->cursize - 4 < 1024 ? msg->cursize - 4 : 1024, msg->cursize);
+#if COD2_X64 && defined(DEDICATED) && !defined(COD2_ENGINE_ONLY)
+    if (I_stricmp(c, "invited") && I_stricmp(c, "rcon"))
+#endif
+        SV_Cod2xShowPacket(0, from, line, msg->cursize - 4 < 1024 ? msg->cursize - 4 : 1024, msg->cursize);
 #endif
 
     if (I_stricmp(c, "v") == 0) {
@@ -903,6 +906,12 @@ void SV_ConnectionlessPacket(netadr_t from, msg_t *msg)
         return;
     }
 
+#if COD2_X64 && defined(DEDICATED) && !defined(COD2_ENGINE_ONLY)
+    if (I_stricmp(c, "invited") == 0) {
+        SV_DirectConnect(from);
+        return;
+    }
+#endif
     if (I_stricmp(c, "connect") == 0) {
         SV_DirectConnect(from);
         return;

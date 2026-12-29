@@ -52,7 +52,7 @@ int SpBriefing(SpMission *mission, int check, int skipCheck)
             return 1;
         cls.frametime = SP_TICK_MS;
         cls.realtime = host->state.tick*SP_TICK_MS;
-        if (!SpPlaySounds(mission))
+        if (!SpPlaySounds(mission,NULL,0))
             return 1;
         SND_Update();
         int draw = !check || tick%20 == 0;

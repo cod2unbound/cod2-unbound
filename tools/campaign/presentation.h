@@ -7,7 +7,9 @@ typedef struct {
     int used, foreground;
     float x, y, width, height, scale, sort, color[3], alpha;
     float from, target;
-    unsigned start, duration;
+    unsigned start, duration, clockEnd, clockPeriod;
+    unsigned moveStart, moveTicks, scaleStart, scaleTicks;
+    float moveFrom[2], moveTo[2], scaleFrom[2], scaleTo[2];
     char alignX[16], alignY[16], horizontal[20], vertical[20], font[24];
     char shader[128], text[512], label[512];
 } SpHud;
@@ -15,14 +17,24 @@ typedef struct {
     char state[16], text[512], icon[96];
     float location[3];
     int positioned;
+    char argument[64];
     SpId entity;
 } SpObjective;
 typedef struct {
     SpId source;
     char alias[128], notify[128];
     unsigned due;
+    int master;
 } SpSound;
 typedef struct {
+    char room[64];
+    float dry, wet;
+    unsigned serial, fadeMs;
+} SpReverb;
+typedef struct {
+    SpReverb reverb[2];
+    char music[128];
+    unsigned musicSerial, musicFadeMs;
     SpHud hud[SP_HUD];
     SpObjective objectives[SP_OBJECTIVES];
     SpSound sounds[SP_SOUNDS];
