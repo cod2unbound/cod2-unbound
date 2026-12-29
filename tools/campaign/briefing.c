@@ -6,6 +6,7 @@ extern refexport_t re;
 extern struct clientStatic_t cls;
 extern void SND_Update(void), SND_SetListener(int, const float *, vec3_t *);
 extern void R_ScreenshotCommand(GfxScreenshotType);
+extern int R_HasPendingScreenshot(void);
 
 static int Step(SpHost *host)
 {
@@ -70,6 +71,8 @@ int SpBriefing(SpMission *mission, int check, int skipCheck)
         }
         if (draw) {
             re.DoneRenderingViews();
+            if (check && !skipCheck && (tick == 60 || tick == 180) && !R_HasPendingScreenshot())
+                R_ScreenshotCommand(R_SCREENSHOT_JPG);
             re.EndFrame();
             ++frames;
         }
