@@ -55,6 +55,8 @@ void Dvar_SetCommand(const char *name, const char *value)
     abort();
 }
 
+void Dvar_WriteDeferred(FILE *stream) { fputs("seta retained \"yes\"\n", stream); }
+
 static const char *body;
 static void write_body(int handle)
 {
@@ -87,6 +89,10 @@ int main(void)
     assert(WriteOriginal("other.cfg", write_body));
     LoadExtended("other.cfg");
     assert(restored == 0);
+    FILE *other = fopen(extendedPath, "rb");
+    char copy[1024] = {0};
+    assert(other && fread(copy, 1, sizeof(copy)-1, other) > 0);
+    assert(!fclose(other) && !strcmp(copy, body));
     LoadExtended("A.cfg");
     assert(restored == 5);
     FILE *saved = fopen(extendedPath, "rb");
@@ -95,6 +101,7 @@ int main(void)
     assert(!fclose(saved));
     assert(strstr(text, "seta sensitivity \"6\"\n"));
     assert(!strstr(text, "// extended sensitivity"));
+    assert(strstr(text, "seta retained \"yes\"\n"));
     assert(!strcmp(values[0],"125") && !strcmp(values[1],"40"));
     assert(!strcmp(values[2],"-4097") && !strcmp(values[3],"100000"));
     assert(!strcmp(values[4],"0.75"));

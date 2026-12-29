@@ -36,6 +36,16 @@ class ScriptTests(unittest.TestCase):
             tags = sweep.model_tags(sweep.catalogue([archive]))
             self.assertIn(b'tag xmodel/demo hatch_left 1 0 0 0 1 0 0 0 1 3 5 7\n', tags)
 
+    def test_drive_input(self):
+        self.assertEqual(play.drive_route(['via 3 c', 'look 8 -90 0 w', 'go 1 2 3 12 .']),
+                         '3 0 0 0 0 14 c;0 8 -90.0 0.0 0 14 w;0 0 1.0 2.0 3.0 12.0 .;')
+        for bad in ['via 0 z','via 65536 c','via 2 f','go nan 1 2 12 .','look 0 1 2 .',
+                    'look 5 1 90 .','go 0 0 0 1 ;','via 1 ccccccccc']:
+            with self.assertRaises(ValueError):
+                play.drive_route([bad])
+        with self.assertRaises(ValueError):
+            play.drive_route(['via 1 .']*257)
+
     def test_training_input(self):
         self.assertEqual(play.training_input(['# aim','1243 120 -20 h','1256 0 0 hfp']),
                          ('1243 120 -20 h;1256 0 0 hfp;',1))

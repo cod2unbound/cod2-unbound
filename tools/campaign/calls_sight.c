@@ -69,7 +69,7 @@ static float Transmission(const float *a, const float *delta, float length2,
     return result;
 }
 
-static float Visibility(const float *a, const float *b)
+float SpVisibility(const float *a, const float *b)
 {
     float delta[3], len2 = 0, result = 1;
     for (int i = 0; i < 3; ++i) {
@@ -92,7 +92,7 @@ void CallsSight(void)
     float a[3], b[3];
     Scr_GetVector(0,a);
     Scr_GetVector(1,b);
-    Scr_AddFloat(Visibility(a,b));
+    Scr_AddFloat(SpVisibility(a,b));
 }
 
 static SpMaskedLine masked;
@@ -114,7 +114,7 @@ static void Passed(int sight)
     int mask = (sight ? 0x00801803 : 0x00802831) | (characters ? 0x02000000 : 0);
     SpRayHit hit = masked(scene,a,b,ignore,mask);
     if (characters) SpTraceSoldiers(&hit,a,b,ignore);
-    Scr_AddBool(hit.fraction >= 1 && (!sight || Visibility(a,b) >= .2f));
+    Scr_AddBool(hit.fraction >= 1 && (!sight || SpVisibility(a,b) >= .2f));
 }
 
 void CallsSightPassed(void) { Passed(1); }

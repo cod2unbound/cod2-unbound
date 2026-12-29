@@ -29,7 +29,7 @@ function(campaign_native_client)
     list(APPEND sources "${file}")
   endforeach()
   add_executable(campaign_client EXCLUDE_FROM_ALL ${sources}
-    "${dir}/entry.c" "${dir}/client.c" "${dir}/scene.c" "${dir}/host.c"
+    "${dir}/drive.c" "${dir}/drive_view.c" "${dir}/entry.c" "${dir}/client.c" "${dir}/scene.c" "${dir}/host.c"
     "${dir}/player.c" "${dir}/world.c" "${dir}/collision.c" "${dir}/unarmed.c"
     "${dir}/rig.c" "${dir}/arms.c" "${dir}/overlay.c" "${dir}/window_menu.c" "${dir}/briefing.c" "${dir}/inventory.c" "${dir}/nav_collision.c" "${dir}/nav.c" "${dir}/nav_route.c")
   target_sources(campaign_client PRIVATE "${dir}/calls_vehicle.c" "${dir}/vehicle_collision.c" "${dir}/vehicle_view.c" "${dir}/calls_mix.c" "${dir}/calls_streak.c" "${dir}/vehicle_terrain.c")

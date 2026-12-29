@@ -8,6 +8,7 @@
 #include "rig.h"
 #include "collision.h"
 #include "overlay.h"
+#include "drive.h"
 #include "save_input.h"
 #include "progress.h"
 #include "window_menu.h"
@@ -37,7 +38,7 @@ extern int R_HasPendingScreenshot(void);
 
 typedef struct {
     int check, steps, list, failed, record, fixture, training, capture;
-    int restoring, resumed;
+    int restoring, resumed, driving, sparse;
     unsigned resumeTick;
     uint16_t soundTicks[SP_SOUNDS];
     SpMission *mission;
@@ -110,6 +111,11 @@ static void DrawScene(const SpFrame *frame, void *ctx)
     if (!view->restoring) SpVehicleSounds(view->mission->world,frame,view->check);
     SND_Update();
     if (view->restoring) {
+        SpArmsDiscardBursts();
+        return;
+    }
+    if (view->driving) SpDriveCamera(&camera);
+    if (view->sparse && !view->capture && !R_HasPendingScreenshot()) {
         SpArmsDiscardBursts();
         return;
     }
@@ -540,6 +546,15 @@ int SpScene(int check)
             ++p;
         }
     }
+    const char *limit = check ? getenv("COD2_CAMPAIGN_DRIVE") : NULL;
+    if (limit) {
+        char *tail;
+        unsigned long ticks = strtoul(limit,&tail,10);
+        if (!ticks || ticks > 72000 || *tail || view.fixture || (input && ticks < end)) return 2;
+        end = ticks;
+        view.driving = view.training = 1;
+        view.sparse = getenv("COD2_CAMPAIGN_SPARSE") != NULL;
+    }
     if (!sdl_gl_window)
         return 1;
     SDL_SetWindowTitle(sdl_gl_window, "Campaign");
@@ -611,6 +626,7 @@ int SpScene(int check)
             if (!view.training) end = host->state.tick + 100;
         } else Publish(&journal,mission,&player);
     }
+    if (view.driving && (host->state.tick >= end || !SpDriveStart(SpCampaignGraph()))) return 2;
     if (!check && SDL_SetRelativeMouseMode(SDL_TRUE))
         fprintf(stderr, "Mouse capture failed: %s\n", SDL_GetError());
     Uint8 keys[SDL_NUM_SCANCODES] = {0};
@@ -630,8 +646,14 @@ int SpScene(int check)
         last = check || elapsed > 200 ? now : last + SP_TICK_MS;
         if (check && host->state.tick >= end && (!R_HasPendingScreenshot() || host->state.tick >= end+24))
             break;
-        if (check && ((!view.resumed && !Replay(host->state.tick,view.fixture)) ||
-                      (view.training && !Training(&input,host->state.tick,&view.capture)))) {
+        if (view.driving && (!input || !*input)) {
+            char command[96];
+            SpDriveInput(mission,&player,command,sizeof(command));
+            const char *row = command;
+            if (!Training(&row,host->state.tick,&view.capture)) { ok = 0; break; }
+            if (host->state.tick && !(host->state.tick%400)) view.capture = 1;
+        } else if (check && ((!view.resumed && !Replay(host->state.tick,view.fixture)) ||
+                             (view.training && !Training(&input,host->state.tick,&view.capture)))) {
             ok = 0;
             break;
         }
@@ -701,6 +723,8 @@ int SpScene(int check)
             Publish(&journal,mission,&player);
         }
     }
+    if (view.driving)
+        fprintf(stderr,"Drive end %u outcome %d blocked %u\n",host->state.tick,SpMissionOutcome(),mission->blocked);
     if (check && view.training && (mission->stop || mission->blocked)) {
         fprintf(stderr,"Campaign trace interrupted: %s\n",
                 mission->stop ? mission->stop : mission->firstBlocked);
@@ -714,7 +738,7 @@ int SpScene(int check)
                   fabsf(host->state.viewAngles[1] + 159) > .05f ||
                   fabsf(host->state.viewAngles[0] + .4f) > .05f))
         ok = 0;
-    if (check && !view.resumed && !strcmp(map,"moscow") && !SpArmsCheck(view.fixture)) ok = 0;
+    if (check && !view.driving && !view.resumed && !strcmp(map,"moscow") && !SpArmsCheck(view.fixture)) ok = 0;
     if (!check)
         SDL_SetRelativeMouseMode(SDL_FALSE);
     if (!SpVehicleProof(world)) ok = 0;

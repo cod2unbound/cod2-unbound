@@ -1,6 +1,7 @@
 #ifndef CAMPAIGN_OVERLAY_H
 #define CAMPAIGN_OVERLAY_H
 #include "live.h"
+const char *SpUseHint(SpWorld *);
 void SpOverlayInit(void);
 int SpPromptHit(SpPresentation *, int x, int y);
 int SpMenuInput(SpPresentation *, int);
