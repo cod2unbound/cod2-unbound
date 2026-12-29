@@ -223,7 +223,8 @@ internal sealed partial class WindowsLauncherSession
     internal async Task<GameStartState> JoinAsync(ServerAddress address, GameEdition? edition = null, UsageJoin source = UsageJoin.List,
         GameServer? observation = null, ServerLaunchLoadout? loadout = null)
     {
-        var result = await LaunchAsync(LaunchLink.Direct(address.Address, address.Password ?? ""), edition, serverLoadout: loadout);
+        var result = await LaunchAsync(LaunchLink.Direct(address.Address, address.Password ?? "") with
+            { Invitation = address.Invitation }, edition, serverLoadout: loadout);
         if (result == GameStartState.Started)
             await RecordJoinAsync(address.Address, edition ?? Settings.Working.Engine, source, observation);
         return result;

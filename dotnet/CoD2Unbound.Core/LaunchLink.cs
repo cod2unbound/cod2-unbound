@@ -3,6 +3,7 @@ namespace CoD2Unbound.Core;
 /// <summary>The same restricted connect/password syntax as the engine's cod2x URL handler.</summary>
 public sealed record LaunchLink
 {
+    public PrivateInvitation? Invitation { get; init; }
     public const int DefaultPort = 28960;
     public const string InvalidMessage = "This link is invalid. Only connect and password are accepted.";
 

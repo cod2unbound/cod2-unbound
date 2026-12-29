@@ -8,6 +8,7 @@ public sealed record HostedRunState(HostedPhase Phase, HostedStatus? Status = nu
     string? Problem = null, int? NextPort = null, HostedContent? Content = null)
 {
     public string? ServerName { get; init; }
+    public Guid? Invitation { get; init; }
 }
 
 public interface IHostingFiles
@@ -37,6 +38,8 @@ public sealed class HostingSession(IProcessSupervisor processes, IHostingFiles f
         public HostedServer Server { get; } = server;
         public volatile HostedRunState State = new(HostedPhase.Starting);
         public volatile IEngineProcess? Process;
+        public Guid? Opening;
+        public bool ChangingInvitation;
     }
 
     public async Task<HostedRunState> StartAsync(HostedServer server, GameBinary? binary, string dataRoot,
@@ -202,6 +205,48 @@ public sealed class HostingSession(IProcessSupervisor processes, IHostingFiles f
             shuttingDown |= shutdown;
         }
         finally { gate.Release(); }
+    }
+
+    public async Task<bool> ChangeInvitationAsync(string id, Guid? shown, CancellationToken cancellationToken = default)
+    {
+        if (await RunningAsync(id, cancellationToken).ConfigureAwait(false) is not { } running)
+            return false;
+        var slot = running.Slot;
+        Guid group;
+        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!running.StillOwned() || slot.State.Phase != HostedPhase.Running ||
+                slot.State.Invitation != shown || slot.ChangingInvitation)
+                return false;
+            slot.ChangingInvitation = true;
+            // Keep the same id after a lost reply. Only confirmed groups reach the dashboard.
+            group = shown ?? (slot.Opening ??= Guid.NewGuid());
+        }
+        finally { gate.Release(); }
+
+        bool confirmed = false;
+        try
+        {
+            confirmed = await admin.InvitationAsync(slot.Server, group, shown is null,
+                running.StillOwned, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            await gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+            try
+            {
+                slot.ChangingInvitation = false;
+                confirmed &= running.StillOwned();
+                if (confirmed)
+                {
+                    slot.Opening = null;
+                    slot.State = slot.State with { Invitation = shown is null ? group : null };
+                }
+            }
+            finally { gate.Release(); }
+        }
+        return confirmed;
     }
 
     public async Task<bool> NextMapAsync(string id, CancellationToken cancellationToken = default) =>

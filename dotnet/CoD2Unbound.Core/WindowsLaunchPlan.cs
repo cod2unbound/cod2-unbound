@@ -46,6 +46,8 @@ public sealed record WindowsLaunchPlan(EngineProcessStart Start, bool PlaysIntro
         string? join = null;
         if (plan.Link is { } link)
         {
+            if (link.Invitation is { } invite && (invite.Address != link.Address || invite.Edition != request.Edition))
+                throw new ArgumentException("The private invitation must match the game and server.", nameof(request));
             if (request.Demo is not null)
                 throw KeyedFailure("launch.conflictingActions");
 
@@ -65,6 +67,7 @@ public sealed record WindowsLaunchPlan(EngineProcessStart Start, bool PlaysIntro
         {
             EnvironmentChanges = CrashConsent(request.Edition == GameEdition.Cod2x && request.Settings.SendCoD2xReports)
                 .Add(ServerJoinVariable, join)
+                .Add("COD2_PRIVATE_INVITE", plan.Link?.Invitation?.EnvironmentValue)
                 .Add("COD2_VOICE_INPUT", request.Edition == GameEdition.Original ? VoiceInput(request.Settings.Microphone) : null)
                 .Add(SafeModeQuestionVariable, "0")
                 .Add(ConfigureKeepVariable, keep.Length == 0 ? null : keep)

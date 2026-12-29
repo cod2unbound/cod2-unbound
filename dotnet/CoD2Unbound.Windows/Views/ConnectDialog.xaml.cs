@@ -56,7 +56,7 @@ public sealed partial class ConnectDialog : ContentDialog
     internal ServerAddress? Target { get; private set; }
     internal GameEdition? RequestedEdition { get; private set; }
     internal GameServer? Observation { get; private set; }
-    internal bool AddFavorite => Favorite.IsOn;
+    internal bool AddFavorite => Target?.Invitation is null && Favorite.IsOn;
 
     internal static string EditionName(GameEdition edition) => edition == GameEdition.Cod2x ? "CoD2x 1.4.6.8" : "Original 1.3";
 
@@ -107,7 +107,12 @@ public sealed partial class ConnectDialog : ContentDialog
     private ServerConnectEntry UpdateEntry()
     {
         var entry = ServerConnectEntry.Parse(AddressBox.Text, PasswordInput.Password);
-        Target = entry.Target;
+        var invite = openedLink?.Target.Invitation ?? entry.Target?.Invitation;
+        Target = entry.Target is { } endpoint ? endpoint with { Invitation = invite } : null;
+        FavoriteRow.Visibility = IsVisible(invite is null);
+        InvitationNote.Visibility = IsVisible(invite is not null);
+        InvitationNote.Text = invite is null ? "" :
+            $"Private invitation · {EditionName(invite.Edition)} · {invite.Address}\nJoin starts a new game. The host can disconnect everyone who joins with this invitation.";
         RequestedEdition = openedLink?.Edition ?? entry.Edition;
         string previousProblem = Validation.Text;
         Validation.Text = entry.PasswordProblem ?? "";

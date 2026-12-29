@@ -303,6 +303,7 @@ internal sealed class ServerRefreshQueue
 
 public sealed record ServerAddress(string Address, string? Password)
 {
+    public PrivateInvitation? Invitation { get; init; }
     public override string ToString() => Address;
 
     public static ServerAddress? Parse(string input)

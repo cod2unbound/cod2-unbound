@@ -128,6 +128,25 @@ internal static partial class Program
             Sequence(new[] { "rcon safepass map_rotate", "rcon safepass map_rotate" }, fake.Commands);
         });
 
+        Check("private invitation requires the right reply from the owned host", () =>
+        {
+            var fake = new HostingUdp();
+            var queue = new HostedAdminQueue(fake, new AdvancingClock());
+            var server = HostedServer.New("group") with { AdminPassword = "sample" };
+            var group = Guid.NewGuid();
+            bool Change(bool create, bool owned = true) => queue.InvitationAsync(server, group, create, () => owned).GetAwaiter().GetResult();
+            Equal(false, Change(true, false));
+            Equal(0, fake.Commands.Count);
+            Equal(false, Change(true));
+            fake.Reply = "print\nInvitation open\n";
+            Equal(true, Change(true));
+            Equal(false, Change(false));
+            fake.Reply = "print\nInvitation closed\nGuest left";
+            Equal(true, Change(false));
+            Equal($"rcon sample inviteOpen {group:N}", fake.Commands[0]);
+            Equal($"rcon sample inviteClose {group:N}", fake.Commands[^1]);
+        });
+
         Check("hosting dashboard distinguishes a full server from a starting server", () =>
         {
             var server = HostedServer.New() with { Players = 2 };
@@ -233,6 +252,7 @@ internal static partial class Program
 
     private sealed class HostingUdp : IUdpTransport
     {
+        public string? Reply { get; set; }
         public List<string> Commands { get; } = [];
         public Task<UdpReplies> ExchangeAsync(UdpExchange exchange, CancellationToken cancellationToken)
         {
@@ -240,7 +260,9 @@ internal static partial class Program
             Equal(28960, exchange.Endpoint.Port);
             Sequence(new byte[] { 255, 255, 255, 255 }, exchange.Request.AsSpan()[..4].ToArray());
             Commands.Add(Encoding.Latin1.GetString(exchange.Request.AsSpan()[4..]));
-            return Task.FromResult(new UdpReplies([], null));
+            return Task.FromResult(Reply is { } text
+                ? new UdpReplies([[.. WireParser.Marker, .. Encoding.Latin1.GetBytes(text)]])
+                : new UdpReplies([], null));
         }
     }
 }

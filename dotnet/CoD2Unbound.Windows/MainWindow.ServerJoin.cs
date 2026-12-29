@@ -45,12 +45,22 @@ public sealed partial class MainWindow
         serverAdmission.EndGame();
         if (alreadyLookedUp)
             serverAdmission.LookUpFinished(target.Address, cancelled: false);
-        var decision = serverAdmission.Evaluate(link, known, runningEdition ?? normal, installed,
+        if (target.Invitation is not null && running is not null)
+        {
+            ShowGameNotice("Close the game before joining a private invitation.", InfoBarSeverity.Warning);
+            return null;
+        }
+        var decision = serverAdmission.Evaluate(link, known, target.Invitation?.Edition ?? runningEdition ?? normal, installed,
             session.AlwaysUseServerVersion, advertisedEdition: requested);
         if (decision.Problem is { } problem)
         {
             session.ShowError(UsageProblem.ServerVersion);
             return new(problem);
+        }
+        if (target.Invitation is { } invite && (invite.Edition != decision.Edition || !installed.Contains(invite.Edition)))
+        {
+            ShowGameNotice("This invitation needs a matching game version.", InfoBarSeverity.Warning);
+            return null;
         }
         if (running is not null && runningEdition is { } activeEdition && activeEdition != decision.Edition)
         {
