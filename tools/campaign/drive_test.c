@@ -1,0 +1,47 @@
+#include "drive.h"
+#include <string.h>
+#include <stdio.h>
+#define CHECK(x) do { if (!(x)) { fprintf(stderr,"driver failed at line %d\n",__LINE__); return 1; } } while (0)
+int main(void)
+{
+    CHECK(SpDriveRange((float[]){0,1,.001f},2000) > 1600);
+    CHECK(SpDriveRange((float[]){0,1,.001f},900) == 900);
+    CHECK(SpDriveRange((float[]){10,500,1},900) == 500);
+    float eye[] = {2,3,4}, axis[] = {0,1,0,-1,0,0,0,0,1};
+    float p[] = {2,13,4};
+    CHECK(SpInFrame(eye,axis,p,90,60));
+    p[0] = 9;
+    CHECK(!SpInFrame(eye,axis,p,45,60));
+    p[2] = 11;
+    CHECK(!SpInFrame(eye,axis,p,90,60));
+    p[1] = -20;
+    CHECK(!SpInFrame(eye,axis,p,90,60));
+    SpTactics t = {0};
+    SpObservation o = {.tick=100,.armed=1,.seen=1,.aimPitch=5,.aimYaw=63,.clip=8,.reserve=20};
+    SpControls c = {0,12,"w"};
+    SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"hf") && c.yaw == 63 && c.pitch == 5);
+    o.seen = 0;
+    c = (SpControls){0,45,"w"};
+    SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"w") && c.yaw == 45);
+    o.warning = 1;
+    o.clip = 0;
+    SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"scr"));
+    o.warning = 0;
+    o.tick += 10;
+    SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"zr"));
+    o.tick += 5;
+    o.use = o.plant = 1;
+    SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"e"));
+    ++o.tick;
+    SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"s"));
+    o.reply = 'n';
+    SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"n"));
+    return 0;
+}
