@@ -56,6 +56,31 @@ int main(void)
     SpControls c = {0,12,"w"};
     SpReact(&t,&o,&c);
     CHECK(!strcmp(c.keys,"hf") && c.yaw == 63 && c.pitch == 5);
+    /* A soldier still visible at the same bearing after three rounds
+       can be behind low cover. Move the firing position before retrying. */
+    SpTactics firing = t;
+    SpObservation sight = o;
+    for (int i = 1; i <= 3; ++i) {
+        sight.tick += 32;
+        sight.clip--;
+        c = (SpControls){0,45,"w"};
+        SpReact(&firing,&sight,&c);
+        CHECK(!!strpbrk(c.keys,"ad") == (i == 3));
+    }
+    sight.tick++;
+    sight.warning = 1;
+    SpReact(&firing,&sight,&c);
+    CHECK(!strpbrk(c.keys,"ad"));
+    firing = t;
+    sight = o;
+    for (int i = 0; i < 6; ++i) {
+        sight.tick += 32;
+        sight.clip--;
+        sight.aimYaw += 10;
+        c = (SpControls){0,45,"w"};
+        SpReact(&firing,&sight,&c);
+        CHECK(!strpbrk(c.keys,"ad"));
+    }
     o.seen = 0;
     c = (SpControls){0,45,"w"};
     SpReact(&t,&o,&c);

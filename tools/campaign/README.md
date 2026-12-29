@@ -291,6 +291,9 @@ body. This approximates a player's view. It samples several heights and
 can miss a moving pose or a soldier partly behind cover. It cannot
 identify unrecognized uniforms. The driver uses neither an enemy's
 remaining health nor the directions of unseen attacks.
+If three rounds leave a soldier in the same part of the sight, the
+driver steps sideways to try another angle. The two-degree tolerance,
+40-tick sighting gap and ten steps are estimates for testing on foot.
 
 For a known route, give `--route FILE` a private text file. Use up to
 256 lines, with `#` for comments. These are control instructions only.

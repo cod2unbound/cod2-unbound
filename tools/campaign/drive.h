@@ -14,7 +14,7 @@ typedef struct {
     unsigned tick;
     float pitch, yaw;
     int warning, plant, use, clip, reserve, reloading, armed;
-    int seen, driving;
+    int seen, driving, mounted;
     float armorRange;
     float aimPitch, aimYaw;
     char reply;
@@ -25,6 +25,9 @@ typedef struct {
 } SpControls;
 typedef struct {
     unsigned retreat, cover, lastSeen, lastUse, fire, walk;
+    unsigned sidestep, attempts, rounds;
+    int clip;
+    float bearing, elevation;
     int used, planted;
 } SpTactics;
 

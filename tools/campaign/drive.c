@@ -93,6 +93,24 @@ void SpDriveTank(SpDetour *d, unsigned now, unsigned stuck, float heading, SpCon
     if (fabsf(turn) > 5) strcat(out->keys,turn < 0 ? "d" : "a");
 }
 
+/* Cover can block a bullet without obscuring the uniform. Use only
+   the visible direction and the change in the ammunition display. */
+static void Reposition(SpTactics *t, const SpObservation *o, SpControls *out)
+{
+    if (!t->clip || o->clip > t->clip || o->tick-t->lastSeen > 40 ||
+        fabsf(remainderf(o->aimYaw-t->bearing,360)) > 2 || fabsf(o->aimPitch-t->elevation) > 2) {
+        t->rounds = 0;
+        t->bearing = o->aimYaw;
+        t->elevation = o->aimPitch;
+    } else if (o->clip < t->clip && ++t->rounds >= 3) {
+        t->rounds = 0;
+        t->sidestep = o->tick+10;
+        ++t->attempts;
+    }
+    t->clip = o->clip;
+    if (o->tick < t->sidestep) strcat(out->keys,t->attempts & 1 ? "d" : "a");
+}
+
 void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)
 {
     unsigned now = o->tick;
@@ -131,7 +149,6 @@ void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)
         if (o->reloading || reload) *out = (SpControls){o->pitch,o->yaw,"c"};
     }
     if (o->seen && o->armed && o->clip && !o->reloading) {
-        t->lastSeen = now;
         out->pitch = o->aimPitch;
         out->yaw = o->aimYaw;
         /* Leave space to coast to a stop and stay outside the blast.
@@ -141,7 +158,9 @@ void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)
         if (!low && !o->driving) {
             int crouch = strchr(out->keys,'c') != NULL, prone = strchr(out->keys,'z') != NULL;
             strcpy(out->keys,prone ? "z" : crouch ? "c" : "");
+            if (!o->mounted) Reposition(t,o,out);
         }
+        t->lastSeen = now;
         /* Release regularly so a semi-automatic weapon can fire again. */
         strcat(out->keys,t->fire++ % 3 == 2 ? "h" : "hf");
     } else {
