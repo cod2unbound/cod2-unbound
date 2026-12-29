@@ -173,8 +173,7 @@ internal sealed partial class Window
             var directory = LinuxGameFiles.Descriptor(parent);
             string? last = Directory.EnumerateFiles(directory, "engine-*.log")
                 .Select(path => Path.GetFileName(path))
-                .Where(name => name.Length == "engine-20000101-000000-0000000-".Length + 32 + ".log".Length &&
-                    Guid.TryParseExact(name.AsSpan(name.Length - 36, 32), "N", out _))
+                .Where(LinuxLaunchFiles.IsLogName)
                 .Max(StringComparer.Ordinal);
             if (last is null) return "";
             using var file = LinuxGameFiles.Open(parent, last);

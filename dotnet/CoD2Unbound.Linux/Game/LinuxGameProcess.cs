@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -132,7 +133,15 @@ internal sealed class LinuxProcessSupervisor(IEnumerable<GameBinary> binaries, s
 
 internal sealed class LinuxLaunchFiles : IDisposable
 {
-    private readonly List<(SafeFileHandle Parent, string Name)> temporary = [];
+    private const string Changed = "The generated launch file changed.";
+    private readonly List<(SafeFileHandle Parent, string Name, LinuxTrash.Stamp Stamp)> temporary = [];
+
+    internal static bool IsLogName(string name) =>
+        name.Length == "engine-20000101-000000-0000000-".Length + 32 + ".log".Length &&
+        name.StartsWith("engine-", StringComparison.Ordinal) && name.EndsWith(".log", StringComparison.Ordinal) &&
+        DateTime.TryParseExact(name.AsSpan(7, 23), "yyyyMMdd-HHmmss-fffffff", CultureInfo.InvariantCulture,
+            DateTimeStyles.None, out _) && name[30] == '-' && Guid.TryParseExact(name.AsSpan(31, 32), "N", out _);
+
     internal string LogPath { get; private set; } = "";
     internal FileStream Log { get; private set; } = null!;
 
@@ -143,17 +152,21 @@ internal sealed class LinuxLaunchFiles : IDisposable
             string[] parts = LinuxGameFiles.RelativeNames(file.RelativePath);
             var parent = LinuxGameFiles.CreatePrivateDirectory(Path.GetDirectoryName(Path.Join(start.HomeDirectory, file.RelativePath))!);
             string path = Path.Join(LinuxGameFiles.Descriptor(parent), parts[^1]);
-            FileStream stream;
-            try { stream = LinuxGameFiles.CreatePrivateFile(path, FileShare.None); }
-            catch
+            bool tracked = false;
+            try
             {
-                parent.Dispose();
-                throw;
+                using var stream = LinuxGameFiles.CreatePrivateFile(path, FileShare.None);
+                try { stream.Write(file.Data.AsSpan()); }
+                finally
+                {
+                    // Record the open file, including partial writes. The path may belong
+                    // to a different file by the time the server exits.
+                    var stamp = LinuxTrash.Inspect(stream.SafeFileHandle, "", Changed);
+                    temporary.Add((parent, parts[^1], stamp));
+                    tracked = true;
+                }
             }
-            // Only our own successful exclusive creates qualify for removal. Keep the parent pinned until exit.
-            temporary.Add((parent, parts[^1]));
-            using (stream)
-                stream.Write(file.Data.AsSpan());
+            finally { if (!tracked) parent.Dispose(); }
         }
 
         using var directory = LinuxGameFiles.CreatePrivateDirectory(logs);
@@ -162,7 +175,7 @@ internal sealed class LinuxLaunchFiles : IDisposable
         LogPath = Path.Join(logs, current);
         Log = LinuxGameFiles.CreatePrivateFile(Path.Join(root, current), FileShare.Read);
         var previous = new DirectoryInfo(root).EnumerateFiles("engine-*.log")
-            .Where(item => (item.Attributes & FileAttributes.ReparsePoint) == 0)
+            .Where(item => IsLogName(item.Name) && (item.Attributes & FileAttributes.ReparsePoint) == 0)
             .Select(item => new MediaFile(item.Name, item.LastWriteTimeUtc, item.Length));
         foreach (string name in GameSessionLog.Prune("engine", current, previous))
             File.Delete(Path.Join(root, name));
@@ -170,9 +183,9 @@ internal sealed class LinuxLaunchFiles : IDisposable
 
     public void Dispose()
     {
-        foreach (var (parent, name) in temporary)
+        foreach (var (parent, name, stamp) in temporary)
         {
-            try { File.Delete(Path.Join(LinuxGameFiles.Descriptor(parent), name)); }
+            try { LinuxTrash.DeleteReviewed(parent, name, stamp, Changed); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
             finally { parent.Dispose(); }
         }

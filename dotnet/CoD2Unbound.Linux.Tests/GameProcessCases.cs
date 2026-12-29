@@ -110,6 +110,27 @@ internal static class GameProcessCases
         Check(!File.Exists(Path.Join(root, "test")), "Reject linked directory");
         await ExpectAsync<IOException>(() => failure.StartAsync(dedicated with { PrivateFiles = [new("../test", [])] }, default).AsTask());
 
+        // The server can run for hours. Its generated config may no longer be the file at that name.
+        string serverLogs = Path.Join(home, "logs");
+        string notes = Path.Join(serverLogs, "engine-000-notes.log");
+        File.WriteAllText(notes, "keep");
+        for (int i = 0; i < GameSessionLog.SessionLimit; ++i)
+            File.WriteAllText(Path.Join(serverLogs, $"engine-20000101-000000-{i:D7}-{Guid.NewGuid():N}.log"), "old");
+        foreach (bool replace in new[] { true, false })
+        {
+            var hosted = new Child();
+            var supervisor = new LinuxProcessSupervisor([server], logs, _ => hosted);
+            await using var owned = await supervisor.StartAsync(dedicated, default);
+            if (replace) File.Delete(config);
+            File.WriteAllText(config, "player edits");
+            hosted.Finish(0);
+            await owned.Exited;
+            Check(File.Exists(config) && File.ReadAllText(config) == "player edits", "Keep replaced or edited server file");
+            File.Delete(config);
+        }
+        Check(File.Exists(notes), "Keep unrelated log files");
+        Check(Directory.GetFiles(serverLogs).Length == GameSessionLog.SessionLimit + 1, "Rotate only launcher logs");
+
         using var cancel = new CancellationTokenSource();
         var stopped = new Child(brokenInput: true);
         var interrupted = new LinuxProcessSupervisor([server], logs, _ => { cancel.Cancel(); return stopped; });
