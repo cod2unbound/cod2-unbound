@@ -59,6 +59,10 @@ if controlled and (ROOT / 'src/PC/client_mp/cl_demo_seek.c').exists() and not a.
     command = (ROOT / 'src/PC/cgame_mp/cg_servercmds_mp.c').read_text()
     command = re.search(r'^static void __attribute_regparm__\(2\) CG_SetClientDvarFromServer\([^;{]*\)\n\{.*?^\}\n', command, re.M | re.S)[0]
     (a.output / 'demo_settings_command.h').write_text(command)
+    weapon = (ROOT / 'src/PC/bgame/bg_weapons.c').read_text()
+    start = weapon.index('static void BG_TrackWeaponIdleFactor(')
+    end = weapon.index('\n}', weapon.index('static void BG_AddWeaponIdleAngles(', start))
+    (a.output / 'demo_weapon_idle.h').write_text(weapon[start:end + 2] + '\n')
     for name, sources in [('demo_places', []), ('demo_seek', []), ('demo_unpack', ['src/PC/qcommon/msg_mp.c', 'src/PC/qcommon/huffman.c']),
                           ('demo_settings', ['src/PC/universal/dvar.c', 'src/PC/qcommon/dvar_cmds.c'])]:
         exe = a.output / name
