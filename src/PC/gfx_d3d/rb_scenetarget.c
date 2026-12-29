@@ -37,6 +37,8 @@
  * rb_backend.c decides when the scene starts and ends; this file owns the
  * surfaces and swaps them in and out of the engine's frame buffer record. */
 #if COD2_MAC_D3D9
+#include <math.h>
+#include <string.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -45,12 +47,13 @@ typedef uint32_t DWORD;
 
 #define VT(obj) (*(void ***)(obj))
 enum {
-    DEV_CreateTexture = 23, DEV_CreateRenderTarget = 28, DEV_StretchRect = 34, TEX_GetSurfaceLevel = 18,
+    DEV_CreateTexture = 23, DEV_CreateRenderTarget = 28, DEV_StretchRect = 34, DEV_SetSamplerState = 69, TEX_GetSurfaceLevel = 18,
     UNK_AddRef = 1, UNK_Release = 2
 };
 
 typedef HRESULT (*CreateRenderTargetFn)(void *, unsigned, unsigned, DWORD, DWORD, DWORD, int, void **, void *);
 typedef HRESULT (*StretchRectFn)(void *, void *, const void *, void *, const void *, DWORD);
+typedef HRESULT (*SetSamplerStateFn)(void *, DWORD, DWORD, DWORD);
 typedef uint32_t (*ReleaseFn)(void *);
 typedef HRESULT (*CreateTextureFn)(void *, unsigned, unsigned, unsigned, DWORD, DWORD, DWORD, void **, void *);
 typedef HRESULT (*GetSurfaceFn)(void *, DWORD, void **);
@@ -66,6 +69,7 @@ static int s_inScene;
 static int s_plain; /* one sample a pixel: the scene's target is the engine's resolved-scene texture */
 static void *s_resolved; /* the engine's resolved-scene texture's surface (not owned) */
 static int s_sceneWidth, s_sceneHeight, s_backWidth, s_backHeight;
+static float s_mipBias;
 static int s_scaled; /* the scene is smaller than the back buffer */
 static int s_samples; /* the scene target's samples a pixel; 0 without a target of its own */
 typedef struct {
@@ -142,6 +146,9 @@ int RB_SceneTarget_Create(void *device, void **colorSlot, void **depthSlot, int 
     s_heightSlot = heightSlot;
     s_backWidth = *widthSlot;
     s_backHeight = *heightSlot;
+    /* Texture derivatives are measured in scene pixels. Undo the coarser
+     * mip choice at that resolution, using the actual rounded target size. */
+    s_mipBias = s_scaled ? log2f((float)width / s_backWidth) : 0.0f;
     s_sceneWidth = width;
     s_sceneHeight = height;
     s_resolved = resolved;
@@ -206,6 +213,13 @@ int RB_SceneTarget_Select(int scene)
     *s_colorSlot = scene ? s_sceneColor : s_backBuffer;
     *s_depthSlot = scene ? s_sceneDepth : NULL;
     if (s_scaled) {
+        /* D3D9 takes a float as DWORD bits. Restore zero before glow, HUD
+         * and menus. The game otherwise leaves this sampler state alone. */
+        const float bias = scene ? s_mipBias : 0.0f;
+        DWORD bits;
+        memcpy(&bits, &bias, sizeof bits);
+        for (DWORD i = 0; i < 16; ++i)
+            ((SetSamplerStateFn)VT(s_device)[DEV_SetSamplerState])(s_device, i, 8 /* MIPMAPLODBIAS */, bits);
         *s_widthSlot = scene ? s_sceneWidth : s_backWidth;
         *s_heightSlot = scene ? s_sceneHeight : s_backHeight;
     }
