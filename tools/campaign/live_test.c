@@ -6,6 +6,15 @@
 #include <string.h>
 
 static SpMission *mission;
+static int MovingTag(const SpCastMember *a, const char *tag, float (*out)[3])
+{
+    assert(a->motion.animation && !strcmp(a->motion.animation,"swing"));
+    if (strcmp(tag,"joint")) return 0;
+    float pose[4][3] = {{1,0,0},{0,1,0},{0,0,1},{5,0,7}};
+    pose[3][2] += mission->world->host->state.tick;
+    memcpy(out,pose,sizeof(pose));
+    return 1;
+}
 static int Profile(int index, float *speed, float *fuse, int *gravity)
 {
     assert(index == 1);
@@ -122,6 +131,7 @@ int main(void)
     assert(rooms[1].serial && rooms[1].fadeMs == 100 && !*rooms[1].room);
     SpProjectile flying[SP_PROJECTILES] = {0};
     mission->projectiles = flying;
+    mission->propTag = MovingTag;
     mission->throwProfile = Profile;
     mission->projectileContact = Contact;
     SpHost *h = mission->world->host;

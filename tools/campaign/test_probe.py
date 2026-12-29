@@ -629,7 +629,10 @@ class ScriptTests(unittest.TestCase):
         setup += b'shock nearby generic .1 .1 .75 .05 .1 0 .25 2.5 1 .5 1 .5 .1\n'
         setup += b'rumble test 100 200 0\n2\n0 1\n1 0\n2\n0 0\n1 0\n'
         setup += b'weapon dummy 2 4 4 4\ngun dummy xmodel/prop_test\nprojectile dummy xmodel/flying_test\nshot dummy test_voice\nballistics dummy 90 40 400 800 0\n'
+        setup += b'clip swing 10 20 0\ntag xmodel/arm joint 1 0 0 0 1 0 0 0 1 0 0 3\n'
+        setup += b'tag xmodel/arm idle 1 0 0 0 1 0 0 0 1 0 0 4\n'
         payload = sweep.script_input({'maps/demo.gsc': b"""
+            #using_animtree("fixture");
             main() {
                 e = getent("lift", "targetname");
                 thread check_world_damage();
@@ -678,7 +681,13 @@ class ScriptTests(unittest.TestCase):
                 button = getent("button", "targetname");
                 button waittill("trigger", who);
                 if (who != level.player || who.origin != (10,0,0)) bad_contact();
+                arm = spawn("script_model",(100,5,20));
+                arm setmodel("xmodel/arm");
+                arm setflaggedanimknobrestart("swinging",%swing);
+                if (arm gettagorigin("joint") != (105,5,28)) wrong_joint();
+                if (arm gettagorigin("idle") != (100,5,24)) wrong_bind();
                 getent("sensor", "targetname") waittill("trigger");
+                if (arm gettagorigin("joint") != (105,5,29)) stale_joint();
                 e waittill("movedone");
                 if (gettime() != 150 || e.origin != (40,0,0)) late();
                 e notsolid();

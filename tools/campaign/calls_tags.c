@@ -11,8 +11,13 @@ int CallsTag(const SpEntity *e, const SpCastMember *a, const char *model,
 {
     const vec3_t *local = MissionFindTag(model,tag);
     vec3_t base[4], joined[4];
-    if (a && a->id.generation == e->pose.id.generation && CallsCameraPose(a,tag,joined))
-        local = joined;
+    if (a && a->id.generation == e->pose.id.generation) {
+        SpMission *m = MissionLive();
+        if (CallsCameraPose(a,tag,joined) ||
+            (local && m->propTag && a->body && a->motion.animation &&
+             !strcasecmp(model,a->body) && m->propTag(a,tag,joined)))
+            local = joined;
+    }
     if (!local && a && a->id.generation == e->pose.id.generation && a->weapon) {
         const vec3_t *hand = MissionFindTag(model,a->weaponTag);
         const vec3_t *gun = MissionFindTag(a->weapon,tag);

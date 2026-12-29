@@ -220,11 +220,87 @@ static void Settle(SpMission *mission, SpPose *pose, const SpCastMember *a, int 
    Only clip definitions are cached. The skeleton and model bindings belong
    to this trace and never borrow a previous frame's skinning buffers. */
 static SpMission *level;
+typedef struct {
+    SpRig rig;
+    DObj object;
+    _Alignas(16) char bones[sizeof(DSkel)+128*sizeof(DObjAnimMat)];
+} Sample;
+
+static int SampleRig(Sample *sample, const SpCastMember *a, const char *clip)
+{
+    extern void DObjCreate(DObjModel_s *,unsigned,XAnimTree *,char *,unsigned);
+    extern void DObjCreateSkel(const DObj *,char *,int);
+    SpRig *rig = &sample->rig;
+    DObj *object = &sample->object;
+    if (clip) {
+        typedef struct Entry { const char *clip; XAnim *anims; XAnimTree *tree; struct Entry *next; } Entry;
+        static Entry *cache;
+        Entry *entry = cache;
+        while (entry && strcmp(entry->clip,clip)) entry = entry->next;
+        if (!entry) {
+            if (!XAnimPrecache(clip,Hunk_AllocXAnimPrecache)) return 0;
+            entry = Hunk_AllocXAnimClient(sizeof(*entry));
+            entry->clip = clip;
+            entry->anims = XAnimCreateAnims("collision",2,Hunk_AllocXAnimClient);
+            XAnimBlend(entry->anims,0,"root",1,1,0);
+            XAnimCreate(entry->anims,1,clip);
+            entry->tree = XAnimCreateTree(entry->anims,Hunk_AllocXAnimClient);
+            entry->next = cache;
+            cache = entry;
+        }
+        rig->anims = entry->anims;
+        rig->tree = entry->tree;
+        SpRigPlay(rig,1,1,0);
+        XAnimSetTime(rig->tree,1,a->motion.animation ? ClipTime(&a->motion,level->world->host->state.tick) : 0);
+    }
+    DObjModel_s parts[3] = {0};
+    int count = 0;
+    const char *names[] = {a->body,a->head,a->hat};
+    for (int i = 0; i < 3; ++i)
+        if (names[i]) parts[count++].model = CL_RegisterModel(names[i]);
+    DObjCreate(parts,count,rig->tree,(char *)object,0);
+    rig->object = object;
+    DObjCreateSkel(object,sample->bones,1);
+    int bits[4] = {-1,-1,-1,-1};
+    DObjCalcAnim(object,bits);
+    DObjCalcSkel(object,bits);
+    return 1;
+}
+
+static void ReleaseSample(Sample *sample)
+{
+    extern void DObjFree(DObj *);
+    DObjFree(&sample->object);
+    if (sample->rig.tree) XAnimClearTree(sample->rig.tree);
+}
+
+/* Read the simulated pose even when the prop is off camera. A rope's
+   climb points can be hundreds of units from their bind positions. */
+static int PropTag(const SpCastMember *a, const char *tag, vec3_t *out)
+{
+    extern unsigned SL_FindLowercaseString(const char *);
+    extern int DObjGetBoneIndex(const DObj *,unsigned);
+    extern DObjAnimMat *DObjGetRotTransArray(const DObj *);
+    extern void ConvertQuatToMat(const DObjAnimMat *,vec3_t *);
+    const char *kind = SpRead(level->world->records+a->id.slot,"classname");
+    if (!kind || strcmp(kind,"script_model")) return 0;
+    Sample sample = {0};
+    if (!SampleRig(&sample,a,a->motion.animation)) return 0;
+    unsigned name = SL_FindLowercaseString(tag);
+    int bone = name ? DObjGetBoneIndex(&sample.object,name) : -1;
+    const DObjAnimMat *pose = DObjGetRotTransArray(&sample.object);
+    int found = bone >= 0 && pose;
+    if (found) {
+        ConvertQuatToMat(pose+bone,out);
+        memcpy(out[3],pose[bone].trans,sizeof(vec3_t));
+    }
+    ReleaseSample(&sample);
+    return found;
+}
+
 static int TracePose(const SpPose *pose, const SpCastMember *a, int rifle,
                      const float *from, const float *to, float *fraction)
 {
-    extern void DObjCreate(DObjModel_s *,unsigned,XAnimTree *,char *,unsigned);
-    extern void DObjFree(DObj *), DObjCreateSkel(const DObj *,char *,int);
     extern void DObjTraceline(DObj *,float *,float *,unsigned char *,DObjTrace *);
     extern void *imp_bulletPriorityMap, *imp_riflePriorityMap;
     SpPose p = *pose;
@@ -242,44 +318,11 @@ static int TracePose(const SpPose *pose, const SpCastMember *a, int rifle,
         if (fabsf(from[j]+delta[j]*t-p.origin[j]) > 112+fabsf(a->finish[j])) return 0;
     const char *clip = a->motion.animation;
     if (!clip && Human(level,a)) clip = RestPose(a,posture);
-    SpRig rig = {0};
-    if (clip) {
-        typedef struct Entry { const char *clip; XAnim *anims; XAnimTree *tree; struct Entry *next; } Entry;
-        static Entry *cache;
-        Entry *entry = cache;
-        while (entry && strcmp(entry->clip,clip)) entry = entry->next;
-        if (!entry) {
-            if (!XAnimPrecache(clip,Hunk_AllocXAnimPrecache)) return 0;
-            entry = Hunk_AllocXAnimClient(sizeof(*entry));
-            entry->clip = clip;
-            entry->anims = XAnimCreateAnims("collision",2,Hunk_AllocXAnimClient);
-            XAnimBlend(entry->anims,0,"root",1,1,0);
-            XAnimCreate(entry->anims,1,clip);
-            entry->tree = XAnimCreateTree(entry->anims,Hunk_AllocXAnimClient);
-            entry->next = cache;
-            cache = entry;
-        }
-        rig.anims = entry->anims;
-        rig.tree = entry->tree;
-        SpRigPlay(&rig,1,1,0);
-        XAnimSetTime(rig.tree,1,a->motion.animation ? ClipTime(&a->motion,level->world->host->state.tick) : 0);
-    }
-    DObjModel_s parts[3] = {0};
-    int count = 0;
-    const char *names[] = {a->body,a->head,a->hat};
-    for (int i = 0; i < 3; ++i)
-        if (names[i]) parts[count++].model = CL_RegisterModel(names[i]);
-    DObj object = {0};
-    DObjCreate(parts,count,rig.tree,(char *)&object,0);
-    rig.object = &object;
-    _Alignas(16) char bones[sizeof(DSkel)+128*sizeof(DObjAnimMat)];
-    DObjCreateSkel(&object,bones,1);
-    int bits[4] = {-1,-1,-1,-1};
-    DObjCalcAnim(&object,bits);
-    DObjCalcSkel(&object,bits);
+    Sample sample = {0};
+    if (!SampleRig(&sample,a,clip)) return 0;
     GfxEntity entity = {0};
     memcpy(entity.origin,p.origin,sizeof(p.origin));
-    Transform(&rig,&entity,p.angles,a->motion.animation && a->scripted);
+    Transform(&sample.rig,&entity,p.angles,a->motion.animation && a->scripted);
     vec3_t start = {0}, end = {0};
     for (int i = 0; i < 3; i++)
         for (int j = 0; j < 3; j++) {
@@ -289,9 +332,8 @@ static int TracePose(const SpPose *pose, const SpCastMember *a, int rifle,
     DObjTrace hit = {.fraction=*fraction};
     unsigned char priority[256] = {0};
     memcpy(priority,rifle ? imp_riflePriorityMap : imp_bulletPriorityMap,HITLOC_NUM);
-    DObjTraceline(&object,start,end,priority,&hit);
-    DObjFree(&object);
-    if (rig.tree) XAnimClearTree(rig.tree);
+    DObjTraceline(&sample.object,start,end,priority,&hit);
+    ReleaseSample(&sample);
     if (hit.fraction >= *fraction || !hit.partGroup || hit.partGroup >= HITLOC_NUM) return 0;
     *fraction = hit.fraction;
     return hit.partGroup;
@@ -301,6 +343,7 @@ void SpRigCollision(SpMission *mission)
 {
     level = mission;
     mission->tracePose = TracePose;
+    mission->propTag = PropTag;
 }
 
 /* Delayed skinning allocates from a fixed per-frame buffer before the

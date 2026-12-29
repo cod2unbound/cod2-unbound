@@ -59,6 +59,10 @@ establish player survival or progress.
   Bit 8 excludes the player. A soldier entering a brush uses the standing
   hull. A radius checks the feet. This samples the two ends of the step
   and can miss a crossing that starts and ends outside a thin volume.
+* In the native client, script models with an active clip report their
+  animated tag positions and angles, even outside the camera view. The
+  worker without a client skeleton still reports the bind pose for these
+  props. A stationary tag or a model without a clip uses its bind pose.
 * An actor’s `lookforward` uses current pitch and yaw. This estimates
   the gaze from the actor pose without a separate eye or head transform.
 * The combat host starts the installed anti-tank firing routine when a
