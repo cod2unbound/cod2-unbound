@@ -29,7 +29,7 @@ extern void R_ScreenshotCommand(GfxScreenshotType);
 extern int R_HasPendingScreenshot(void);
 
 typedef struct {
-    int check, steps, list, failed, record, fixture, training;
+    int check, steps, list, failed, record, fixture, training, capture;
     SpMission *mission;
     GfxBrushModel **brushes;
     unsigned numBrushes;
@@ -88,7 +88,7 @@ static void DrawScene(const SpFrame *frame, void *ctx)
     }
     if (!SpPlaySounds(view->mission)) view->failed = 1;
     SND_Update();
-    if (view->training && s->tick % 20 && s->tick != 163 && s->tick != 820 &&
+    if (view->training && !view->capture && s->tick % 20 && s->tick != 163 && s->tick != 820 &&
         !R_HasPendingScreenshot() && !*view->mission->display.menu) return;
     re.BeginFrame();
     re.ClearScene();
@@ -116,7 +116,7 @@ static void DrawScene(const SpFrame *frame, void *ctx)
     SpOverlayDraw(view->mission, frame, view->list, 0);
     int capture = view->fixture ? (s->tick == 107 || s->tick == 184) :
                   view->record ? (s->tick >= 80 && s->tick <= 1232 && !(s->tick % 4)) :
-                  (s->tick == 163 || s->tick == 820);
+                  (s->tick == 163 || s->tick == 820 || view->capture);
     if (view->check && capture) {
         if (R_HasPendingScreenshot()) view->failed = 1;
         else R_ScreenshotCommand(R_SCREENSHOT_JPG);
@@ -243,8 +243,9 @@ static int Replay(unsigned tick, int fixture)
 
 /* A training trace is a sequence of button states and relative mouse
    movements. Feed the same SDL queue, never a world or script value. */
-static int Training(const char **cursor, unsigned tick)
+static int Training(const char **cursor, unsigned tick, int *capture)
 {
+    *capture = 0;
     static char held[17] = ".";
     static const char keys[] = "wasdxczefqrgh1234ynb";
     static const int codes[] = {
@@ -261,6 +262,7 @@ static int Training(const char **cursor, unsigned tick)
         !bytes || when < tick) return 0;
     if (when > tick) return 1;
     *cursor += bytes;
+    *capture = strchr(next,'p') != NULL;
     for (unsigned i = 0; i < sizeof(keys); ++i) {
         SDL_Event event = {0};
         if (!keys[i]) {
@@ -446,7 +448,7 @@ int SpScene(int check)
         if (check && host->state.tick >= end && (!R_HasPendingScreenshot() || host->state.tick >= end+24))
             break;
         if (check && (!Replay(host->state.tick, view.fixture) ||
-                      (view.training && !Training(&input,host->state.tick)))) {
+                      (view.training && !Training(&input,host->state.tick,&view.capture)))) {
             ok = 0;
             break;
         }

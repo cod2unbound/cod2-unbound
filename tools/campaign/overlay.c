@@ -73,7 +73,7 @@ static void Rect(float x, float y, float w, float h, const float *color, Materia
         re.DrawStretchPic(x*sx, y*sy, w*sx, h*sy, 0,0,1,1, color, material);
 }
 
-static void DrawElement(const SpHud *e)
+static void DrawElement(const SpHud *e, unsigned tick)
 {
     float rgba[] = {e->color[0], e->color[1], e->color[2], e->alpha};
     float x=e->x, y=e->y, w=e->width, h=e->height;
@@ -103,6 +103,14 @@ static void DrawElement(const SpHud *e)
     if (!strcasecmp(e->alignY,"middle") || !strcasecmp(e->alignY,"center")) y -= h*.5f;
     if (!strcasecmp(e->alignY,"bottom")) y -= h;
     Rect(x,y,w,h,rgba,CL_RegisterMaterial(e->shader,7));
+    if (e->clockPeriod) {
+        extern void CG_DrawRotatedPicPhysical(float,float,float,float,float,const float *,MaterialHandle);
+        unsigned left = tick < e->clockEnd ? e->clockEnd-tick : 0;
+        char needle[144];
+        snprintf(needle,sizeof(needle),"%sneedle",e->shader);
+        CG_DrawRotatedPicPhysical(x*sx,y*sy,w*sx,h*sy,360.f*(left%e->clockPeriod)/e->clockPeriod,
+                                  rgba,CL_RegisterMaterial(needle,7));
+    }
 }
 
 static void Objectives(const SpPresentation *ui, const SpFrame *f, int list)
@@ -115,7 +123,13 @@ static void Objectives(const SpPresentation *ui, const SpFrame *f, int list)
         int current = ui->current == i && strcmp(o->state, "done");
         if (!current && !list)
             continue;
-        Text(Local(o->text), 24, y, .63f, current ? gold : light, 0);
+        const char *title = Local(o->text), *slot = strstr(title,"&&1");
+        char line[1024];
+        if (slot && *o->argument) {
+            snprintf(line,sizeof(line),"%.*s%s%s",(int)(slot-title),title,o->argument,slot+3);
+            title = line;
+        }
+        Text(title, 24, y, .63f, current ? gold : light, 0);
         y += 18;
         if (!current || !o->positioned) continue;
         const float *point = o->location;
@@ -266,7 +280,7 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
         ordered[j] = e;
     }
     for (int i = 0; i < count; ++i)
-        DrawElement(ordered[i]);
+        DrawElement(ordered[i], f->state.tick);
     if (ui->hintUntil > f->state.tick)
         Text(Local(ui->hint), 320, 365, .65f, light, 1);
     if (presentation) return;

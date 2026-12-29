@@ -32,6 +32,31 @@ def catalogue(game, stage, loadout=False):
     return sweep.entity_input(bsp) + sweep.load_scripts(members)
 
 
+def training_input(lines):
+    rows = []
+    last = 1242
+    frames = 0
+    for number, line in enumerate(lines, 1):
+        if not line.strip() or line.lstrip().startswith('#'):
+            continue
+        try:
+            tick, dx, dy, keys = line.split()
+            t, x, y = int(tick), int(dx), int(dy)
+        except ValueError as exc:
+            raise ValueError(f'expected tick dx dy keys on line {number}') from exc
+        if not (last < t <= 30000 and abs(x) <= 3600 and abs(y) <= 1800 and
+                1 <= len(keys) <= 16 and set(keys) <= set('.wasdxczefqrgh1234ynbp')):
+            raise ValueError(f'invalid training input on line {number}')
+        rows.append(f'{t} {x} {y} {keys};')
+        if len(rows) > 1024:
+            raise ValueError('too many training inputs')
+        frames += 'p' in keys
+        last = t
+    if not rows:
+        raise ValueError('empty training trace')
+    return ''.join(rows), frames
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--map', default='moscow', help='Campaign stage name')
@@ -46,11 +71,15 @@ def main():
     mode.add_argument('--training', type=Path, help='Continue the Moscow check with a local input trace')
     args = parser.parse_args()
     if (args.record or args.loadout or args.training) and not (args.check and args.map == 'moscow'):
-        parser.error('recording and the loadout fixture require --check on moscow')
+        parser.error('recording, loadout and training require --check on moscow')
     if not os.environ.get('COD2_MAC_SHADER_CACHE') or os.environ.get('COD2_MAC_APPROXIMATE_SHADERS'):
         parser.error('prepare the native shader cache first')
     game = args.data.resolve()
+    extra_frames = 0
     try:
+        if args.training:
+            with args.training.open(encoding='ascii') as lines:
+                training, extra_frames = training_input(lines)
         if not sweep.MAP.fullmatch(f'maps/{args.map}.d3dbsp'):
             parser.error('invalid map name')
         payload = catalogue(game, args.map, args.loadout)
@@ -69,21 +98,7 @@ def main():
     for name in ('COD2_CAMPAIGN_RECORD', 'COD2_CAMPAIGN_LOADOUT', 'COD2_CAMPAIGN_SKIP', 'COD2_CAMPAIGN_TRAINING'):
         env.pop(name, None)
     if args.training:
-        rows = []
-        last = 1242
-        for line in args.training.read_text().splitlines():
-            if not line.strip() or line.lstrip().startswith('#'):
-                continue
-            tick, dx, dy, keys = line.split()
-            t, x, y = int(tick), int(dx), int(dy)
-            if not (last < t <= 30000 and abs(x) <= 3600 and abs(y) <= 1800 and
-                    1 <= len(keys) <= 16 and set(keys) <= set('.wasdxczefqrgh1234ynb')):
-                parser.error('invalid training trace')
-            rows.append(f'{t} {x} {y} {keys};')
-            last = t
-        if not rows or len(rows) > 1024:
-            parser.error('expected 1 to 1024 training inputs')
-        env['COD2_CAMPAIGN_TRAINING'] = ''.join(rows)
+        env['COD2_CAMPAIGN_TRAINING'] = training
     if args.record:
         env['COD2_CAMPAIGN_RECORD'] = '1'
     if args.loadout:
@@ -99,7 +114,7 @@ def main():
     rc = subprocess.run(cmd, input=payload, cwd=home, env=env).returncode
     if args.check and not rc and not args.map.startswith(('movie_', 'slideshow_')):
         shots = sorted((home/'main/screenshots').glob('shot*.jpg'))
-        count = 289 if args.record else 2
+        count = 289 if args.record else 2 + extra_frames
         if (len(shots) != count or any(p.stat().st_size < 1024 for p in shots)
                 or shots[0].read_bytes() == shots[-1].read_bytes()):
             parser.error(f'expected {count} game captures with distinct first and last frames')

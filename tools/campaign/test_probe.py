@@ -8,6 +8,7 @@ import unittest
 import zipfile
 
 import sweep
+import play
 
 BUILD = Path(sys.argv.pop(1))
 
@@ -16,6 +17,14 @@ class ScriptTests(unittest.TestCase):
     def probe(self, text, **extras):
         payload = sweep.script_input({'maps/demo.gsc': text, **extras})
         return sweep.run_script(BUILD/'campaign_script', 'demo', payload)
+
+    def test_training_input(self):
+        self.assertEqual(play.training_input(['# aim','1243 120 -20 h','1256 0 0 hfp']),
+                         ('1243 120 -20 h;1256 0 0 hfp;',1))
+        for bad in ([], ['1242 0 0 f'], ['1243 0 0 f','1243 0 0 .'], ['1243 0 0 ;'],
+                    ['1243 0 -12'], ['1243 0 2000 p'], ['-1 0 0 e'], ['30001 0 0 e']):
+            with self.assertRaises(ValueError):
+                play.training_input(bad)
 
     def test_execution_is_distinct_from_binding(self):
         row = self.probe(b'other() { not_reached(); } main() { first(); second(); }')
@@ -277,7 +286,7 @@ class ScriptTests(unittest.TestCase):
                 p giveweapon("throwable");
                 if (!p hasweapon("rifle") || !p switchtoweapon("sidearm")) missing();
                 if (p getweaponslotweapon("primaryb") != "sidearm") slot();
-                if (p playerads() != 0) ads();
+                if (p playerads() != 0 || p meleebuttonpressed()) idle_input();
                 if (p getweaponslotammo("primary") != 20) reserve();
                 p setweaponslotclipammo("primary", 900);
                 if (p getweaponclipammo("rifle") != 5) capacity();
@@ -304,12 +313,16 @@ class ScriptTests(unittest.TestCase):
                 e.alpha = 0;
                 e.x = 320;
                 e setshader("fixture", 400, 200);
+                e moveovertime(.20);
+                e.x = 420;
+                e scaleovertime(.20,200,100);
                 e fadeovertime(.20);
                 e.alpha = 1;
                 wait .1;
-                if (e.alpha != .5 || e.x != 320) bad_midpoint();
+                if (e.alpha != .5 || e.x != 370) bad_midpoint();
                 wait .1;
-                if (e.alpha != 1) bad_finish();
+                if (e.alpha != 1 || e.x != 420) bad_finish();
+                e setclock(15,60,"watch",64,64);
                 e.label = &"FIXTURE_LABEL";
                 if (e.label != "FIXTURE_LABEL") bad_label();
                 e settext(&"FIXTURE_TEXT");

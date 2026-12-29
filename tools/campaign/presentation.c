@@ -31,6 +31,11 @@ const SpField spHudFields[] = {
     SP_FIELD(SpHud, height, "f32"), SP_FIELD(SpHud, scale, "f32"), SP_FIELD(SpHud, sort, "f32"),
     SP_FIELD(SpHud, color, "vec3"), SP_FIELD(SpHud, alpha, "f32"), SP_FIELD(SpHud, from, "f32"),
     SP_FIELD(SpHud, target, "f32"), SP_FIELD(SpHud, start, "u32"), SP_FIELD(SpHud, duration, "u32"),
+    SP_FIELD(SpHud, clockEnd, "u32"), SP_FIELD(SpHud, clockPeriod, "u32"),
+    SP_FIELD(SpHud, moveStart, "u32"), SP_FIELD(SpHud, moveTicks, "u32"),
+    SP_FIELD(SpHud, scaleStart, "u32"), SP_FIELD(SpHud, scaleTicks, "u32"),
+    SP_FIELD(SpHud, moveFrom, "vec2"), SP_FIELD(SpHud, moveTo, "vec2"),
+    SP_FIELD(SpHud, scaleFrom, "vec2"), SP_FIELD(SpHud, scaleTo, "vec2"),
     SP_FIELD(SpHud, alignX, "string16"), SP_FIELD(SpHud, alignY, "string16"),
     SP_FIELD(SpHud, horizontal, "string20"), SP_FIELD(SpHud, vertical, "string20"),
     SP_FIELD(SpHud, font, "string24"), SP_FIELD(SpHud, shader, "string128"),
@@ -38,6 +43,7 @@ const SpField spHudFields[] = {
 };
 const SpField spObjectiveFields[] = {
     SP_FIELD(SpObjective, state, "string16"), SP_FIELD(SpObjective, text, "string512"),
+    SP_FIELD(SpObjective, argument, "string64"),
     SP_FIELD(SpObjective, icon, "string96"), SP_FIELD(SpObjective, location, "vec3"),
     SP_FIELD(SpObjective, positioned, "bool"), SP_FIELD(SpObjective, entity, "slot+generation"), {0}
 };
@@ -93,11 +99,14 @@ void MissionHudField(int n, int field, int set)
     float *scalars[] = {&e->x, &e->y, &e->scale, &e->sort, &e->alpha};
     if (field >= 0 && field <= 4) {
         if (!set) Scr_AddFloat(*scalars[field]);
+        else if (field <= 1 && e->moveTicks && e->moveStart == host->state.tick)
+            e->moveTo[field] = Scr_GetFloat(0);
         else if (field == 4 && e->duration && e->start == host->state.tick)
             e->target = Scr_GetFloat(0);
         else {
             *scalars[field] = Scr_GetFloat(0);
             if (field == 4) e->duration = 0;
+            if (field <= 1) e->moveTicks = 0;
         }
     } else if (field == 5) {
         if (set) Scr_GetVector(0, e->color);
@@ -129,12 +138,14 @@ static void Destroy(scr_entref_t ref)
 static void SetText(scr_entref_t ref)
 {
     SpHud *e = Hud(ref);
+    e->clockPeriod = 0;
     STORE(e->text, Text(0));
     e->shader[0] = 0;
 }
 static void SetShader(scr_entref_t ref)
 {
     SpHud *e = Hud(ref);
+    e->scaleTicks = e->clockPeriod = 0;
     STORE(e->shader, Scr_GetString(0));
     e->text[0] = 0;
     if (Scr_GetNumParam() >= 3) {
@@ -143,13 +154,51 @@ static void SetShader(scr_entref_t ref)
     }
     printf("shader %u %s\n", host->state.tick, e->shader);
 }
+static unsigned Ticks(unsigned arg)
+{
+    float seconds = Scr_GetFloat(arg);
+    if (!(seconds >= 0 && seconds <= 3600)) Failure("hud-time",arg);
+    return (unsigned)ceilf(seconds*20);
+}
+static void Clock(scr_entref_t ref)
+{
+    SpHud *e = Hud(ref);
+    e->clockEnd = host->state.tick + Ticks(0);
+    e->clockPeriod = Ticks(1);
+    if (!e->clockPeriod) Failure("clock-period",ref.entnum);
+    STORE(e->shader,Scr_GetString(2));
+    e->text[0] = 0;
+    e->width = Scr_GetFloat(3);
+    e->height = Scr_GetFloat(4);
+    printf("clock %u %u %s\n",host->state.tick,e->clockEnd,e->shader);
+}
+static void MoveHud(scr_entref_t ref)
+{
+    SpHud *e = Hud(ref);
+    e->moveStart = host->state.tick;
+    e->moveTicks = Ticks(0);
+    e->moveFrom[0] = e->moveTo[0] = e->x;
+    e->moveFrom[1] = e->moveTo[1] = e->y;
+}
+static void ScaleHud(scr_entref_t ref)
+{
+    SpHud *e = Hud(ref);
+    e->scaleStart = host->state.tick;
+    e->scaleTicks = Ticks(0);
+    e->scaleFrom[0] = e->width;
+    e->scaleFrom[1] = e->height;
+    e->scaleTo[0] = Scr_GetFloat(1);
+    e->scaleTo[1] = Scr_GetFloat(2);
+    if (!e->scaleTicks) {
+        e->width = e->scaleTo[0];
+        e->height = e->scaleTo[1];
+    }
+}
 static void Fade(scr_entref_t ref)
 {
     SpHud *e = Hud(ref);
-    float seconds = Scr_GetFloat(0);
-    if (!(seconds >= 0 && seconds <= 3600)) Failure("fade-time", ref.entnum);
     e->start = host->state.tick;
-    e->duration = (unsigned)ceilf(seconds*20);
+    e->duration = Ticks(0);
     e->from = e->target = e->alpha;
 }
 static void OpenMenu(scr_entref_t ref)
@@ -175,6 +224,15 @@ static void Blur(void)
     ui->blurTicks = (unsigned)ceilf(seconds*20);
     if (!ui->blurTicks) ui->blur = radius;
 }
+static void Tween(unsigned start, unsigned *ticks, const float *from, const float *to, float *x, float *y)
+{
+    if (!*ticks) return;
+    unsigned elapsed = host->state.tick-start;
+    float t = fminf(1,(float)elapsed / (float)*ticks);
+    *x = from[0]+t*(to[0]-from[0]);
+    *y = from[1]+t*(to[1]-from[1]);
+    if (elapsed >= *ticks) *ticks = 0;
+}
 void MissionFades(void)
 {
     if (ui->blurTicks) {
@@ -185,7 +243,10 @@ void MissionFades(void)
     }
     for (int i = 0; i < SP_HUD; ++i) {
         SpHud *e = &ui->hud[i];
-        if (!e->used || !e->duration) continue;
+        if (!e->used) continue;
+        Tween(e->moveStart,&e->moveTicks,e->moveFrom,e->moveTo,&e->x,&e->y);
+        Tween(e->scaleStart,&e->scaleTicks,e->scaleFrom,e->scaleTo,&e->width,&e->height);
+        if (!e->duration) continue;
         unsigned elapsed = host->state.tick - e->start;
         if (elapsed >= e->duration) {
             e->alpha = e->target;
@@ -233,7 +294,13 @@ static void AddObjective(void)
 }
 static void Current(void) { ui->current = ObjectiveIndex(); }
 static void State(void) { SpObjective *obj = ui->objectives+ObjectiveIndex(); STORE(obj->state, Scr_GetString(1)); }
-static void String(void) { SpObjective *obj = ui->objectives+ObjectiveIndex(); STORE(obj->text, Text(1)); }
+static void String(void)
+{
+    SpObjective *obj = ui->objectives+ObjectiveIndex();
+    STORE(obj->text, Text(1));
+    STORE(obj->argument, Scr_GetNumParam() > 2 && Scr_GetType(2) ? Text(2) : "");
+    printf("objective text %u %s %s\n",host->state.tick,obj->text,obj->argument);
+}
 static void Icon(void) { SpObjective *obj = ui->objectives+ObjectiveIndex(); STORE(obj->icon, Scr_GetString(1)); }
 static void MoveObjective(void) { Position(ui->objectives+ObjectiveIndex(), 1); }
 static void RemoveObjective(void)
@@ -290,6 +357,9 @@ BuiltinMethod MissionDisplayMethod(const char *name)
 {
     if (!strcmp(name, "openmenu")) return (BuiltinMethod)OpenMenu;
     if (!strcmp(name, "destroy")) return (BuiltinMethod)Destroy;
+    if (!strcmp(name, "setclock")) return (BuiltinMethod)Clock;
+    if (!strcmp(name, "moveovertime")) return (BuiltinMethod)MoveHud;
+    if (!strcmp(name, "scaleovertime")) return (BuiltinMethod)ScaleHud;
     if (!strcmp(name, "setshader")) return (BuiltinMethod)SetShader;
     if (!strcmp(name, "settext")) return (BuiltinMethod)SetText;
     if (!strcmp(name, "fadeovertime")) return (BuiltinMethod)Fade;
