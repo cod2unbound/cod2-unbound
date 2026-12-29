@@ -13,6 +13,7 @@
 #include "progress.h"
 #include "window_menu.h"
 extern int SpBriefing(SpMission *, int, int);
+extern int SpDriveEvents(void);
 #include <SDL_events.h>
 #include <SDL_timer.h>
 
@@ -584,7 +585,7 @@ int SpScene(int check, int headless)
     }
     int checkMark = check && !view.training && !view.fixture && !strcmp(map,"moscow");
     if (headless) {
-        if (!view.driving || SDL_InitSubSystem(SDL_INIT_EVENTS)) return 1;
+        if (!view.driving || !SpDriveEvents()) return 1;
         /* Keep bones and collision in XModelLoad, without loading skins.
            The camera has the same field of view as the window check. */
         re.XModelAllowReadSurface = 0;
