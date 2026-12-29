@@ -711,8 +711,9 @@ class ScriptTests(unittest.TestCase):
                 button waittill("trigger", who);
                 if (who != level.player || who.origin != (10,0,0)) bad_contact();
                 arm = spawn("script_model",(100,5,20));
-                arm setmodel("xmodel/arm");
+                arm setmodel("xmodel/prop_test");
                 arm setflaggedanimknobrestart("swinging",%swing);
+                arm setmodel("xmodel/arm");
                 if (arm gettagorigin("joint") != (105,5,28)) wrong_joint();
                 if (arm gettagorigin("idle") != (100,5,24)) wrong_bind();
                 getent("sensor", "targetname") waittill("trigger");

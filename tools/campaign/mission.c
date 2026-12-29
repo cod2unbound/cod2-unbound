@@ -710,7 +710,11 @@ static void SetModel(scr_entref_t ref)
     const char *name = Scr_GetString(0);
     e->pose.model = *name ? Register("model", name) : 0;
     Write(ref.entnum, "model", Copy(name));
-    if (ActorKind(ref.entnum) == 1) Actor(ref)->body = Read(ref.entnum,"model");
+    /* A prop can already have an animation when the script swaps its
+       rig. Both rendering and joint queries must use the new body. */
+    SpCastMember *a = mission.live.actors[ref.entnum];
+    if (ActorKind(ref.entnum) == 1 || (a && a->id.generation == e->pose.id.generation))
+        Actor(ref)->body = Read(ref.entnum,"model");
     e->visible = *name != 0;
 }
 static void Shadow(scr_entref_t ref) { Flag(ref, "shadowhint", Copy(Scr_GetString(0))); }

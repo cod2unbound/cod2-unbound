@@ -80,9 +80,11 @@ the original executable remain unverified.
   hull. A radius checks the feet. This samples the two ends of the step
   and can miss a crossing that starts and ends outside a thin volume.
 * In the native client, script models with an active clip report their
-  animated tag positions and angles, even outside the camera view. The
-  worker without a client skeleton still reports the bind pose for these
-  props. A stationary tag or a model without a clip uses its bind pose.
+  animated tag positions and angles, even outside the camera view.
+  Changing the model updates the displayed body and its joints while
+  the clip keeps its place. The headless worker reports the bind pose
+  for these props. A stationary tag or a model without a clip also uses
+  its bind pose.
 * An actor’s `lookforward` uses current pitch and yaw. This estimates
   the gaze from the actor pose without a separate eye or head transform.
 * The combat host starts the installed anti-tank firing routine when a
