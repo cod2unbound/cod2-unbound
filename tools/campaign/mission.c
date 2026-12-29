@@ -521,8 +521,12 @@ static void CullFog(void) { Fog(0); }
 /* Index by kind as well as name. The scene consumer loads these resources. */
 static int Register(const char *kind, const char *name)
 {
+    /* G_ModelIndex compares without regard to case. The first spelling
+       is also a script array key, including for damaged tank models. */
+    int model = !strcmp(kind,"model");
     for (unsigned i = 0; i < mission.resources; ++i)
-        if (!strcmp(mission.assets[i].kind, kind) && !strcmp(mission.assets[i].name, name))
+        if (!strcmp(mission.assets[i].kind, kind) &&
+            !(model ? strcasecmp(mission.assets[i].name,name) : strcmp(mission.assets[i].name,name)))
             return i + 1;
     if (!*name || mission.resources == 8192)
         Failure("resource", mission.resources);
@@ -710,7 +714,7 @@ static void SetModel(scr_entref_t ref)
     SpEntity *e = Entity(ref.classnum, ref.entnum);
     const char *name = Scr_GetString(0);
     e->pose.model = *name ? Register("model", name) : 0;
-    Write(ref.entnum, "model", Copy(name));
+    Write(ref.entnum, "model", e->pose.model ? mission.assets[e->pose.model-1].name : "");
     if (ActorKind(ref.entnum) == 1) Actor(ref)->body = Read(ref.entnum,"model");
     e->visible = *name != 0;
 }

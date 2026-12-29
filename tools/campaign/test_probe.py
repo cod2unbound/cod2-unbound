@@ -549,6 +549,20 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(row['first_wait'], 'time 0 1')
         self.assertEqual(row['resources'], 5)
 
+    def test_setmodel_returns_precached_spelling_as_script_key(self):
+        row = self.probe(b'''
+        main() {
+            precachemodel("xmodel/Truck_A");
+            level.damaged["xmodel/Truck_A"] = "xmodel/wreck";
+            truck = spawn("script_model", (0,0,0));
+            truck setmodel("xmodel/truck_a");
+            truck setmodel(level.damaged[truck.model]);
+            if (truck.model != "xmodel/wreck") wrong_model();
+        }
+        ''')
+        self.assertEqual(row['result'], 'returned')
+        self.assertEqual(row['resources'], 2)
+
     def test_entity_lookup(self):
         row = self.probe(b'''
         main() {
