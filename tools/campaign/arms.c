@@ -316,31 +316,9 @@ static void Sound(const char *name, const float *origin)
 /* Script models are not part of the BSP. Clip the shot in local model
    space and keep the nearest surface. Damage triggers are transparent
    and only receive the part of the shot before that surface. */
-static void Strike(SpWorld *w, SpId target, int damage, int melee,
-                   const float *from, const float *to, float fraction)
-{
-    SpHost *h = w->host;
-    unsigned first = h->pending;
-    if (!SpHurtBy(w,target,damage,h->entities[0].pose.id)) return;
-    SpCommand *event = h->queue+first;
-    event->melee = melee;
-    float length = 0;
-    for (int j = 0; j < 3; ++j) {
-        float d = to[j]-from[j];
-        event->point[j] = from[j]+d*fraction;
-        event->direction[j] = d;
-        length += d*d;
-    }
-    if (length > 0) {
-        length = sqrtf(length);
-        for (int j = 0; j < 3; ++j) event->direction[j] /= length;
-    }
-}
-
 static SpId Targets(SpWorld *w, SpId surface, trace_t *hit, const float *from,
                     const float *to, const WeaponDef *gun, int melee, int *location)
 {
-    int damage = melee ? gun->iMeleeDamage : gun->damage;
     extern void CM_TraceStaticModel(cStaticModel_t *, trace_t *, const float *, const float *, int);
     extern clipMap_t cm;
     extern int CM_TransformedBoxTrace(trace_t *, const float *, const float *, const float *,
@@ -381,7 +359,7 @@ static SpId Targets(SpWorld *w, SpId surface, trace_t *hit, const float *from,
         trace_t contact = {.fraction = hit->fraction};
         CM_TransformedBoxTrace(&contact,from,to,point,point,b->brush,-1,p->origin,p->angles);
         if (contact.startsolid || contact.fraction < hit->fraction)
-            Strike(w,b->id,damage,melee,from,to,contact.fraction);
+            SpWeaponHit(b->id,shooter,arms.inv->current,gun,0,melee,from,to,contact.fraction);
     }
     return surface;
 }
@@ -406,13 +384,11 @@ static int Fire(SpWorld *world, WeaponDef *def)
     fprintf(stderr, "Shot tick %u fraction %.4f\n", s->tick, hit.fraction);
     if (hit.fraction >= 1 || hit.startsolid)
         return 1;
-    if (part)
+    if (surface.generation)
         return SpWeaponHit(surface,shooter,arms.inv->current,def,part,0,s->eye,end,hit.fraction);
     for (int i = 0; i < 3; i++)
         spot[i] = s->eye[i] + (end[i]-s->eye[i])*hit.fraction;
-    if (surface.generation)
-        Strike(world,surface,def->damage,0,s->eye,end,hit.fraction);
-    else if (arms.hole) {
+    if (arms.hole) {
         const float color[4] = {1,1,1,1};
         MarkPoly *last = cg->activeMarkPolys.nextMark;
         CG_ImpactMark(arms.hole, spot, hit.normal, 0, color, 2);
@@ -432,11 +408,9 @@ static int Melee(SpWorld *world, WeaponDef *def)
     if (!hit.startsolid) {
         int part = 0;
         surface = Targets(world,surface,&hit,s->eye,end,def,1,&part);
-        if (part)
+        if (surface.generation)
             return SpWeaponHit(surface,world->host->entities[0].pose.id,arms.inv->current,
                                def,part,1,s->eye,end,hit.fraction);
-        if (surface.generation)
-            Strike(world,surface,def->iMeleeDamage,1,s->eye,end,hit.fraction);
     }
     fprintf(stderr,"Melee tick %u target %u fraction %.4f\n",s->tick,surface.slot,hit.fraction);
     return 1;

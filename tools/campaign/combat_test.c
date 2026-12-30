@@ -85,5 +85,18 @@ int main(void)
     assert(h.queue[2].amount == 110 && h.queue[2].attacker.generation == self.generation);
     assert(!strcmp(h.queue[3].name,"death"));
     assert(CombatBlast(&squad,blast,80,200,40,self,1) && h.pending == 4);
+    /* Props and vehicles take the damage at the impact point, without
+       a soldier's hit location or player-only multiplier. */
+    SpBody *prop = world.bodies+3;
+    prop->health = 150;
+    vec3_t eye = {0,0,20}, end = {200,0,20};
+    CombatHit(&squad,prop->id,self,1,&gun,0,0,eye,end,.5f);
+    assert(prop->health == 100 && h.pending == 5 && h.queue[4].amount == 50);
+    assert(h.queue[4].point[0] == 100 && h.queue[4].direction[0] == 1);
+    CombatHit(&squad,prop->id,self,1,&gun,0,1,eye,end,.25f);
+    assert(prop->health == 1 && h.queue[5].melee && h.queue[5].amount == 99);
+    gun.minDamage = 0;
+    CombatHit(&squad,prop->id,self,1,&gun,0,0,eye,end,1);
+    assert(!prop->dead && h.pending == 6);
     SpEnd(&h);
 }

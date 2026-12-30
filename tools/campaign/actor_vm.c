@@ -645,26 +645,7 @@ void SpBulletPass(SpId source, const float *from, const float *to, float fractio
 int SpWeaponHit(SpId id, SpId shooter, int weapon, const WeaponDef *gun, int part, int melee,
                 const float *from, const float *to, float fraction)
 {
-    SpSoldier *a = ActorFor(&vm.squad,id);
-    SpBody *b = SpBodyFor(vm.graph.world,id);
-    if (!a || !b || b->dead || b->damageable < 0) return 1;
-    float length = sqrtf(NavDistance2(from,to));
-    int amount = CombatDamage(gun,length*fraction,part,melee,!id.slot);
-    if (!amount) return 1;
-    unsigned first = Host()->pending;
-    if (!ActorDamageBy(&vm.squad,a,amount,shooter)) return 0;
-    SpCommand *event = Host()->queue+first;
-    event->weapon = weapon;
-    event->location = part;
-    event->melee = melee;
-    for (int j = 0; j < 3; j++) {
-        float d = to[j]-from[j];
-        event->point[j] = from[j]+d*fraction;
-        event->direction[j] = length ? d/length : 0;
-    }
-    fprintf(stderr,"Hit %u %u -> %u %s location %d distance %.1f damage %d health %d\n",
-            Host()->state.tick,shooter.slot,id.slot,gun->szInternalName,part,length*fraction,amount,b->health);
-    return 1;
+    return CombatHit(&vm.squad,id,shooter,weapon,gun,part,melee,from,to,fraction);
 }
 
 int SpWeaponBlast(const SpProjectile *g, const WeaponDef *gun)
