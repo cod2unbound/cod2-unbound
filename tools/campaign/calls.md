@@ -105,6 +105,10 @@ the original executable remain unverified.
 * The shield leaves one point of health on a lethal hit from above one
   point. The original threshold and recovery interval are unknown.
   Scripted kills can explicitly disable the shield.
+* Script damage uses whole points. The rounding rule for fractional
+  hits is an estimate. Truncate toward zero and send no damage event
+  for a hit below one point. This includes a mortar near miss on Hill
+  400 when the player has one point left.
 * Each objective can have 32 extra marker slots. The ring expands for one
   second, matching the repeated cue interval. Its original appearance and
   duration are unknown.

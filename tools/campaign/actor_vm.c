@@ -906,7 +906,10 @@ static void DoDamage(scr_entref_t ref)
        which can already be zero after the previous mortar. */
     SpBody *body = SpBodyFor(vm.graph.world,id);
     if (!body || body->dead || body->damageable < 0 || (!a && !body->damageable)) return;
-    if (!(amount >= 1 && amount < 2147483648.f)) Stop("method dodamage");
+    if (!(amount >= 0 && amount < 2147483648.f)) Stop("method dodamage");
+    /* A near miss can take a fraction of the remaining health. Apply
+       the same integer conversion even at the last hit point. */
+    if ((int)amount == 0) return;
     if (a) {
         Damage(a, (int)amount);
         return;

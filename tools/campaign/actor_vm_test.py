@@ -312,6 +312,18 @@ class TestActors(unittest.TestCase):
         }
         """, b'function complete')
 
+    def test_fractional_script_damage(self):
+        self.run_script(b"""
+        main() {
+            level.player dodamage(99.5,level.player.origin);
+            if (level.player.health != 1) wrong_rounding();
+            level.player dodamage(level.player.health * .8,level.player.origin);
+            level.player dodamage(0,level.player.origin);
+            if (level.player.health != 1) extra_hit();
+            complete();
+        }
+        """, b'function complete')
+
     def test_shield_and_overlapping_damage(self):
         self.run_script(b"""
         main() {
