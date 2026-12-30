@@ -261,6 +261,7 @@ internal sealed partial class Window
         inputs.Clear();
         searchBox=jumpBox=0;
         shown=[];
+        arrangePage=null;
         if(content!=0)gtk_widget_destroy(content);
         GC.KeepAlive(old);
         var page=launcher.Desktop.Page;
@@ -282,6 +283,8 @@ internal sealed partial class Window
             var panel = Panel(Body);
             var pageContent = Widget(notice.Length == 0 ? Stack(panel) : Stack(banner, panel), "page");
             nint main = Scroll(pageContent);
+            // Do not pass a wide row’s minimum width up to the overlay.
+            gtk_scrolled_window_set_policy(main, 1, 1);
             ConstrainPage(main, pageContent, page == LinuxPage.Home && !PlayerOpen && !jumpOpen && !showHelp);
             content=Box(false,0,Sidebar(),main);
         }

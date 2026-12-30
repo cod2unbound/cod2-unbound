@@ -108,13 +108,18 @@ class Controls:
                 raise RuntimeError(f'Missing expected controls: {sorted(missing)}')
             time.sleep(.2)
 
-    def check_home(self):
+    def check_home(self, narrow=False):
         bounds = {}
         missing = {*SUMMARY_ACTIONS, 'Launch', 'COD2 UNBOUND'}
         self.visit(self.desktop(0), missing, None, bounds)
         if missing:
             raise RuntimeError(f'Missing Home geometry: {missing}')
-        check_home_layout(bounds)
+        if narrow:
+            news = bounds['See all']
+            if news[1] <= bounds['All Matches'][1] or news[0] < 0 or news[0] + news[2] > 1040:
+                raise RuntimeError(f'Home news did not wrap into the resized window: {bounds}')
+        else:
+            check_home_layout(bounds)
 
 
 SUMMARY_ACTIONS = ('All Recent', 'All Matches', 'See all')
@@ -206,6 +211,12 @@ class XDisplay:
         self.x.XWarpPointer(self.display, 0, self.root, 0, 0, 0, 0, 15, 880)
         self.x.XSync(self.display, False)
 
+    def resize(self, width, height):
+        window, = self.launchers()
+        self.x.XResizeWindow(self.display, window, width, height)
+        self.x.XSync(self.display, False)
+        time.sleep(.5)
+
     def key(self, chord):
         codes = []
         for part in chord.split('+'):
@@ -276,6 +287,12 @@ def exercise(exe):
                     key('Return')
                     page('Home', 'Launch', 'Find a Server', 'Game version')
                     controls.check_home()
+                    display.resize(1040, 760)
+                    controls.check_home(narrow=True)
+                    capture('Narrow')
+                    display.resize(1290, 845)
+                    controls.check_home()
+                    print('PASS: Home adapts to a narrow window and back', flush=True)
                     controls.wait(app, button='Hide sidebar')
                     controls.wait(app, 'Show sidebar', 'Find a Server')
                     controls.wait(app, button='Show sidebar')

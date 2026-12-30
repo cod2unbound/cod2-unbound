@@ -61,6 +61,10 @@ internal sealed partial class Window
 
     [DllImport(Toolkit)] static extern void gtk_box_reorder_child(nint box, nint child, int index);
 
+    // A horizontal box can request more than the entire window. Measure
+    // the outer scroller so that shrinking below that minimum still stacks it.
+    Action<int>? arrangePage;
+
     // Change the orientation after allocation so GTK can negotiate heights
     // again. The command queue can replace the whole page before that idle.
     nint Adaptive(nint first, nint second, int breakpoint, int gap = 10, int? trailingWidth = null,
@@ -70,23 +74,23 @@ internal sealed partial class Window
         if (inspectorFirst) gtk_box_reorder_child(box, second, 0);
         var page = shown;
         bool wide = false;
-        On(box, "size-allocate", (SizeCallback)((widget, _, _) =>
+        arrangePage += available =>
         {
-            bool columns = gtk_widget_get_allocated_width(widget) >= breakpoint;
+            bool columns = available >= breakpoint;
             if (columns == wide) return;
             wide = columns;
             ui.Post(_ =>
             {
                 if (closed || page != shown || wide != columns) return;
-                gtk_orientable_set_orientation(widget, columns ? 0 : 1);
+                gtk_orientable_set_orientation(box, columns ? 0 : 1);
                 onLayout?.Invoke(columns);
-                if (inspectorFirst) gtk_box_reorder_child(widget, second, columns ? 1 : 0);
-                gtk_box_set_child_packing(widget, second, columns && gtk_widget_get_hexpand(second) != 0, true, 0, 0);
-                gtk_box_set_child_packing(widget, first, columns && gtk_widget_get_hexpand(first) != 0, true, 0, 0);
+                if (inspectorFirst) gtk_box_reorder_child(box, second, columns ? 1 : 0);
+                gtk_box_set_child_packing(box, second, columns && gtk_widget_get_hexpand(second) != 0, true, 0, 0);
+                gtk_box_set_child_packing(box, first, columns && gtk_widget_get_hexpand(first) != 0, true, 0, 0);
                 if (trailingWidth is { } width)
                     gtk_widget_set_size_request(second, columns ? width : -1, -1);
             }, null);
-        }));
+        };
         return box;
     }
 
@@ -96,9 +100,12 @@ internal sealed partial class Window
     {
         int side = 0, top = 0;
         var page = shown;
+        var arrange = arrangePage;
         On(viewport, "size-allocate", (SizeCallback)((widget, _, _) =>
         {
-            int x = Math.Max(0, (gtk_widget_get_allocated_width(widget) - 1420) / 2);
+            int width = gtk_widget_get_allocated_width(widget);
+            int x = Math.Max(0, (width - 1420) / 2);
+            arrange?.Invoke(width - 2 * x - 56); // 28 px of page padding on each side
             int y = home ? Math.Max(0, (gtk_widget_get_allocated_height(widget) - 820) / 3) : 0;
             if (x == side && y == top) return;
             side = x;
