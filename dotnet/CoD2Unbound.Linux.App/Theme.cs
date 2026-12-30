@@ -283,7 +283,12 @@ internal sealed partial class Window
         #card #quiet { color:@accent; }
         #card #segments #quiet { color:@secondary; }
         #card #segments #selected { color:@heading; }
-        #categories { min-width:155px; }
+        #section-rail { min-width:174px; padding-right:14px; border-right:1px solid @edge; margin-right:6px; }
+        #section-rail button,#categories button { padding:5px 8px; border-radius:9px; font-size:13px; }
+        #section-rail #muted { margin:3px 4px; }
+        #section-rail button #muted { margin:0; font-size:11px; }
+        #section-rail button#selected { border-color:alpha(@accent,.45); background:@soft; }
+        #categories { min-width:145px; }
         #categories button { border-radius:9px; font-weight:500; }
         #sidebar #player-plate { background:@soft; border:1px solid @edge; padding:9px 10px; }
         #sidebar #player-plate:hover { background:@hover; }
@@ -322,6 +327,9 @@ internal sealed partial class Window
         switch image { color:transparent; }
         switch slider,scale slider { background:#fffdf6; border:none; border-radius:50%; min-width:20px; min-height:20px; }
         switch:hover,check:hover { border-color:@accent; }
+        scale.horizontal trough highlight,scale.horizontal trough highlight:backdrop {
+            background-image:none; background-color:@control; box-shadow:none; border-color:@control;
+        }
         switch:checked,scale highlight,progressbar progress,check:checked { background:@control; color:@prominent; }
         check { min-width:16px; min-height:16px; border-radius:5px; }
         """;

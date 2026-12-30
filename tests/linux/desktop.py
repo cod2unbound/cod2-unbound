@@ -267,7 +267,7 @@ def exercise(exe):
         sp.run(command, check=True, timeout=18)
 
     library = ('Open Recording…', 'Demos', 'Screenshots')
-    configs = ('Import Profile…', 'Import Config…', 'Player Setups')
+    configs = ('New Loadout', 'Add a Config', 'Player Setups')
     for first in (True, False):
         with sp.Popen([exe]) as app:
             try:
@@ -311,6 +311,16 @@ def exercise(exe):
                     page('Library', *library, 'No recordings', '/record', '/stoprecord', 'Show Demos Folder')
                     key('ctrl+4')
                     page('Configs', *configs)
+                    controls.wait(app, button='New Loadout')
+                    controls.wait(app, 'Loadout name', 'Create', 'Cancel')
+                    key('Escape')
+                    controls.wait(app, *configs)
+                    display.resize(1040, 760)
+                    controls.wait(app, button='Loadouts')
+                    controls.wait(app, *configs)
+                    display.resize(1290, 845)
+                    controls.wait(app, *configs)
+                    print('PASS: loadout name dialog and compact navigation', flush=True)
                     controls.wait(app, button='Binds')
                     page('Binds', 'Visual', 'List', 'Advanced')
                     key('ctrl+comma')

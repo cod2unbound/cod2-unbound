@@ -22,11 +22,11 @@ internal sealed partial class Window
         static string Number(double? x) => x?.ToString("0.#####",CultureInfo.CurrentCulture) ?? "";
         bool writing = false;
         var problem = Text(editor.Problem ?? editor.SpeedBlock ?? "", "muted");
-        var save = Button("Save Mouse Speed", () =>
+        Task ApplySpeed()
         {
             if (!editor.Save()) Notice(editor.Problem ?? editor.SpeedBlock ?? "Check your mouse settings.");
             return Task.CompletedTask;
-        }, "button", editor.CanSave);
+        }
         var cancel = Button("Undo Edits", () => { editor.Cancel(); return Task.CompletedTask; }, "quiet");
         nint scale = 0;
         void Sync(int field)
@@ -36,7 +36,6 @@ internal sealed partial class Window
             if (field != 2) gtk_entry_set_text(distanceBox, Number(editor.Centimetres));
             if (scale != 0 && field != 3 && editor.Sensitivity is { } speed) gtk_range_set_value(scale, speed);
             gtk_label_set_text(problem, editor.Problem ?? editor.SpeedBlock ?? "");
-            gtk_widget_set_sensitive(save, editor.CanSave);
             gtk_widget_set_sensitive(cancel, editor.HasChanges);
             gtk_widget_set_sensitive(distanceBox, editor.SpeedBlock == null && editor.Dpi != null);
             writing = false;
@@ -55,6 +54,12 @@ internal sealed partial class Window
         });
         gtk_widget_set_sensitive(dpiBox, editor.DpiBlock == null);
         gtk_widget_set_sensitive(speedBox, editor.SpeedBlock == null);
+        foreach (var field in new[] { speedBox, dpiBox, distanceBox })
+        {
+            gtk_entry_set_width_chars(field, 8);
+            gtk_widget_set_hexpand(field, false);
+            CommitEntry(field, () => editor.CanSave, ApplySpeed);
+        }
         var lines = new List<nint>();
         if (spec.SliderRange is { } range)
         {
@@ -67,13 +72,21 @@ internal sealed partial class Window
             {
                 if (!writing) { editor.EditSensitivity(Number(gtk_range_get_value(widget))); Sync(3); }
             }));
+            RecordingAccessible(scale, "Sensitivity");
+            int EndAdjustment(nint widget, nint ev, nint data)
+            {
+                if (!writing && editor.CanSave) Queue(ApplySpeed);
+                return 0;
+            }
+            On(scale, "button-release-event", (CloseCallback)EndAdjustment);
+            On(scale, "key-release-event", (CloseCallback)EndAdjustment);
             lines.Add(Row(Text("Sensitivity"), scale, speedBox));
         }
         else lines.Add(Row(Text("Sensitivity"), speedBox));
-        lines.Add(Row(Text("Mouse DPI"), dpiBox, Text("cm per turn"), distanceBox));
+        lines.Add(Row(Text("Mouse DPI"), dpiBox, Space(), Text("cm per turn"), distanceBox));
         lines.Add(Text("DPI helps estimate the distance for one full turn. It doesn’t change your mouse.", "muted"));
-        lines.Add(Row(problem, Space(), cancel, save));
+        lines.Add(Row(Grow(problem), cancel));
         Sync(1);
-        return Card([.. lines]);
+        return Box(true, 6, [.. lines]);
     }
 }

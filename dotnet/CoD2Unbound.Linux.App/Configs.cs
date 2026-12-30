@@ -9,7 +9,7 @@ internal sealed partial class Window
     readonly Lazy<ConfigCatalog> configCatalog = new(ConfigCatalog.LoadBundled);
     ConfigStudioSession? configStudio;
     ConfigStudioModel? configModel;
-    string configName = "", configGroup = "", configQuery = "", configSearch = "";
+    string configGroup = "", configQuery = "", configSearch = "";
     int configTab, configOffset, configImportOffset;
 
     ConfigStudioSession OpenStudio()
@@ -64,39 +64,34 @@ internal sealed partial class Window
         var state = studio.State;
         var current = state.Current;
         bool edit = !state.ReadOnly;
-        List<nint> body = [Row(Text("Configs", "title"), Space(),
-            Button("Player Setups", OpenDirectoryAsync),
-            Button("Import Profile…", PickInstalledAsync, enabled: edit),
-            Button("Paste Config", () => Execute(ShellCommand.Paste), enabled: edit),
-            Button("Import Config…", async () =>
-            {
-                if (await dialogs.OpenFileAsync("Import a config", [".cfg"]) is { } path)
-                    launcher.Desktop.Receive(LinuxActivation.Parse([path]));
-            }))];
+        List<nint> body = [];
         if (!edit) body.Add(Text(ConfigProfileException.ReadOnlyWhilePlaying, "warning"));
         if (state.ReadProblem is { } issue) body.Add(ReadRecovery(studio, issue));
         if (lastImport is { } undo && undo.Dialect == studio.Dialect) body.Add(UndoImportPanel(studio, undo));
         if (app.Configs.NeedsLoadoutChoice) body.Add(Text("Choose a loadout for your next game.", "warning"));
-        if (!state.Profiles.IsEmpty)
-        {
-            string[] labels = [.. state.Profiles.Select(p => p.DisplayName + (p.IsActive ? "  ·  Active" : ""))];
-            int selected = current is null ? -1 : Array.FindIndex(state.Profiles.ToArray(), p => p.Id == current.Profile.Id);
-            body.Add(Row(Text("LOADOUT", "eyebrow"), Select(labels, selected, async index =>
-            {
-                if (!await LeaveAdvancedBindsAsync()) return;
-                studio.Focus(state.Profiles[index].Id);
-                configOffset = 0;
-            }), Space(), Button("Use for Next Game", async () =>
-            {
-                if (await LeaveAdvancedBindsAsync()) app.Configs.Select(studio, current!.Profile.Id);
-            }, "primary", edit && current is not null && !current.Profile.IsActive),
-                Button("Refresh", () => configTab == 5 ? ReadCheckupAsync(OpenStudio()) : Task.CompletedTask, "quiet")));
-        }
-        else body.Add(Text("Create a loadout or import a local config to get started.", "muted"));
-
         async Task NameAction(string action)
         {
-            string name = configName.Trim();
+            string name = action == "Rename" ? current?.Profile.DisplayName ?? "" : "";
+            nint dialog = Dialog();
+            try
+            {
+                string title = action == "New" ? "New Loadout" : $"{action} Loadout";
+                gtk_window_set_title(dialog, title);
+                gtk_window_set_transient_for(dialog, win);
+                gtk_window_set_modal(dialog, true);
+                var field = Entry(name, "Loadout name", text => name = text);
+                gtk_entry_set_width_chars(field, 28);
+                gtk_entry_set_activates_default(field, true);
+                gtk_container_add(gtk_dialog_get_content_area(dialog), Card(Text("Loadout name", "name"), field));
+                DialogAction(dialog, "Cancel", -6);
+                Widget(DialogAction(dialog, action == "New" ? "Create" : action, -3), "primary");
+                gtk_dialog_set_default_response(dialog, -3);
+                gtk_widget_show_all(dialog);
+                gtk_widget_grab_focus(field);
+                if (gtk_dialog_run(dialog) != -3) return;
+            }
+            finally { gtk_widget_destroy(dialog); }
+            name = name.Trim();
             var others = state.Profiles.Where(p => action != "Rename" || p.Id != current?.Profile.Id);
             if (LoadoutName.Problem(name, others.Select(p => p.DisplayName), studio.IsReadOnly) is { } problem)
             {
@@ -114,19 +109,8 @@ internal sealed partial class Window
                 else studio.Create(id, name);
                 studio.Focus(id);
             }
-            configName = "";
             configOffset = 0;
         }
-        body.Add(Row(Entry(configName, "Loadout name", value => configName = value),
-            Button("New", () => NameAction("New"), "button", edit),
-            Button("Duplicate", () => NameAction("Duplicate"), "button", edit && current is not null),
-            Button("Rename", () => NameAction("Rename"), "button", edit && current is not null),
-            Button("Move to Trash", async () =>
-            {
-                if (current is not null && await AskAsync("Move this loadout to Trash?", current.Profile.DisplayName, "Move to Trash") &&
-                    await LeaveAdvancedBindsAsync())
-                    studio.Trash(current.Profile.Id, app.Configs.Profiles);
-            }, "danger", ConfigStudioModel.DeleteBlock(state, current?.Profile.Id) is null)));
 
         nint Tab(string title, int index) => Button(title, async () =>
         {
@@ -137,8 +121,62 @@ internal sealed partial class Window
             configTab = index;
             configOffset = 0;
         }, configTab == index ? "selected" : "quiet");
-        body.Add(Adaptive(Segments(Tab("Guided", 0), Tab("Expert", 1), Tab("Binds", 4), Tab("Check-up", 5)),
-            Segments(Tab("History", 2), Tab("Trash", 3), Tab("Share", 6), Tab("Check a Config", 7)), 835, 6));
+        static nint Aligned(nint button)
+        {
+            gtk_button_set_alignment(button, 0, .5f);
+            return button;
+        }
+        var rail = new List<nint> { Text("Configs", "title"), Text("Discover", "muted"),
+            Aligned(Button("Player Setups", OpenDirectoryAsync, "quiet")), Aligned(Tab("Check a Config", 7)),
+            Separator(), Text("My loadouts", "muted") };
+        foreach (var profile in state.Profiles)
+        {
+            var name = SingleLine(profile.DisplayName, "name");
+            gtk_label_set_max_width_chars(name, 16);
+            rail.Add(Tile(profile.DisplayName, Row(Icon("layers"), Grow(Box(true, 2, name,
+                Text(profile.IsActive ? "In use" : "Ready to use", "muted"))),
+                profile.IsActive ? Widget(Icon("check"), "success") : Space()), async () =>
+            {
+                if (!await LeaveAdvancedBindsAsync()) return;
+                studio.Focus(profile.Id);
+                if (configTab is 3 or 7) configTab = 0;
+                configOffset = 0;
+            }, current?.Profile.Id == profile.Id && configTab is not (3 or 7) ? "selected" : "quiet"));
+        }
+        rail.Add(Aligned(Button("New Loadout", () => NameAction("New"), "quiet", edit, "plus")));
+        rail.Add(Aligned(ActionMenu("Add a Config", "file-input",
+            Button("Import Profile…", PickInstalledAsync, "quiet", edit),
+            Button("Paste Config", () => Execute(ShellCommand.Paste), "quiet", edit),
+            Button("Import Config…", async () =>
+            {
+                if (await dialogs.OpenFileAsync("Import a config", [".cfg"]) is { } path)
+                    launcher.Desktop.Receive(LinuxActivation.Parse([path]));
+            }, "quiet"))));
+        rail.Add(Aligned(Tab("Trash", 3)));
+        var tabs = Segments(Tab("Guided", 0), Tab("Expert", 1), Tab("Binds", 4), Tab("Check-up", 5),
+            Tab("History", 2), Tab("Share", 6));
+        body.Add(Row(tabs, Space(), Button("Refresh", () =>
+            configTab == 5 ? ReadCheckupAsync(OpenStudio()) : Task.CompletedTask, "quiet")));
+        if (current != null && configTab is not (3 or 7))
+        {
+            var actions = ActionMenu("Loadout actions", "ellipsis",
+                Button("Duplicate", () => NameAction("Duplicate"), "quiet", edit),
+                Button("Rename", () => NameAction("Rename"), "quiet", edit),
+                Button("Move to Trash", async () =>
+                {
+                    if (await AskAsync("Move this loadout to Trash?", current.Profile.DisplayName, "Move to Trash") &&
+                        await LeaveAdvancedBindsAsync())
+                        studio.Trash(current.Profile.Id, app.Configs.Profiles);
+                }, "danger", ConfigStudioModel.DeleteBlock(state, current.Profile.Id) is null));
+            body.Add(Row(Grow(SingleLine(current.Profile.DisplayName, "title")),
+                current.Profile.IsActive ? Row(Widget(Icon("check"), "success"), Text("In use for your next game", "success"))
+                    : Button("Use for Next Game", async () =>
+                    {
+                        if (await LeaveAdvancedBindsAsync()) app.Configs.Select(studio, current.Profile.Id);
+                    }, "primary", edit), actions));
+        }
+        else if (current == null && configTab is not (3 or 7))
+            body.Add(Text("Create a loadout or import a local config to get started.", "muted"));
         if (configTab == 3)
         {
             var removed = app.Configs.Profiles.Trashed().ToArray();
@@ -162,7 +200,7 @@ internal sealed partial class Window
                 5 => CheckupPage(studio, current),
                 _ => ConfigSettings(studio, current)
             });
-        return Stack([.. body]);
+        return WithSectionRail("Loadouts", rail, Stack([.. body]));
     }
 
     nint ConfigPages(int count, bool import = false)
@@ -302,7 +340,9 @@ internal sealed partial class Window
                 var input = Entry(number, spec.Unit ?? "Value", value => number = value);
                 RecordingAccessible(input, spec.Title);
                 gtk_widget_set_hexpand(input, false);
-                rows.Add(Row(caption, input, Button("Save", () =>
+                gtk_entry_set_width_chars(input, 9);
+                string original = number;
+                Task ApplyNumber()
                 {
                     if (!double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) ||
                         !double.IsFinite(value) || spec.Type == "int" && (value != Math.Truncate(value) || value is < int.MinValue or > int.MaxValue) ||
@@ -312,13 +352,18 @@ internal sealed partial class Window
                         return Task.CompletedTask;
                     }
                     return Save(ConfigValues.Clamped(value, spec));
-                }, "button")));
+                }
+                CommitEntry(input, () => number != original, ApplyNumber);
+                rows.Add(Row(caption, input));
             }
             if (!guided && !spec.LauncherOwned) rows.Add(ExpertActions(studio, model, current, setting, comparison));
         }
-        var settings = Card([.. rows]);
+        var settings = guided
+            ? Stack(Text(groups.First(group => group.Id == configGroup).Title, "heading"), Card([.. rows]),
+                Text("Changes save to this loadout as you make them. Undo them in History.", "muted"))
+            : Card([.. rows]);
         gtk_widget_set_hexpand(settings, true);
-        return Adaptive(navigation, settings, 926, 12, onLayout: wide =>
+        return Adaptive(navigation, settings, guided ? 890 : 1180, 12, onLayout: wide =>
         {
             gtk_widget_set_visible(picker, !wide);
             gtk_widget_set_no_show_all(categories, !wide);

@@ -174,6 +174,66 @@ internal sealed partial class Window
         On(widget,"clicked",(Click)((_,_)=>Queue(click)));
         return widget;
     }
+    [DllImport(Toolkit)] static extern nint gtk_menu_button_new();
+    [DllImport(Toolkit)] static extern nint gtk_popover_new(nint relativeTo);
+    [DllImport(Toolkit)] static extern void gtk_menu_button_set_popover(nint button, nint popover);
+
+    nint ActionMenu(string label, string icon, params nint[] items)
+    {
+        var menu = Widget(gtk_menu_button_new(), "quiet");
+        if (icon != "ellipsis") gtk_button_set_label(menu, label);
+        WithSymbol(menu, icon);
+        gtk_widget_set_tooltip_text(menu, label);
+        RecordingAccessible(menu, label);
+        var popup = gtk_popover_new(menu);
+        foreach (var item in items) gtk_button_set_alignment(item, 0, .5f);
+        var list = Box(true, 4, items);
+        gtk_container_add(popup, list);
+        gtk_widget_show_all(list);
+        gtk_menu_button_set_popover(menu, popup);
+        return menu;
+    }
+
+    [DllImport(Toolkit)] static extern nint gtk_toggle_button_new_with_label(string label);
+
+    // Keep one set of controls and focus targets. Narrow windows can unfold
+    // the same list above the editor instead of scrolling past its right edge.
+    nint WithSectionRail(string title, List<nint> items, nint editor)
+    {
+        var rail = Widget(Box(true, 6, [.. items]), "section-rail");
+        gtk_widget_set_valign(rail, 1);
+        var toggle = WithSymbol(gtk_toggle_button_new_with_label(title), "chevron-down");
+        gtk_widget_set_halign(toggle, 1);
+        On(toggle, "toggled", (Click)((widget, _) =>
+        {
+            if (gtk_toggle_button_get_active(widget) != 0) gtk_widget_set_visible(rail, true);
+            else gtk_widget_hide(rail);
+        }));
+        var layout = Adaptive(rail, Grow(editor), 900, 16, onLayout: wide =>
+        {
+            gtk_toggle_button_set_active(toggle, false);
+            gtk_widget_set_visible(toggle, !wide);
+            gtk_widget_set_visible(rail, wide);
+        });
+        gtk_widget_show_all(rail);
+        gtk_widget_hide(rail);
+        gtk_widget_set_no_show_all(rail, true);
+        return Box(true, 8, toggle, layout);
+    }
+
+    // One edit, one history entry. Changing focus during teardown can also
+    // emit focus-out, so only commit from the page that owns the field.
+    void CommitEntry(nint field, Func<bool> changed, Func<Task> apply)
+    {
+        var page = shown;
+        void Commit()
+        {
+            if (page == shown && !closed && !working && changed()) Queue(apply);
+        }
+        On(field, "activate", (Click)((_, _) => Commit()));
+        On(field, "focus-out-event", (CloseCallback)((_, _, _) => { Commit(); return 0; }));
+    }
+
     nint SearchEntry(string initial,string placeholder,Action<string> change,Func<Task> submit)
     {
         searchBox=Entry(initial,placeholder,change);
