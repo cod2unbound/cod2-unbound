@@ -208,9 +208,9 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
     while (driver.current < driver.count) {
         SpLeg *leg = driver.legs+driver.current;
         /* Radius zero reserves a stretch of ordinary compass navigation.
-           Its deadline is in mission ticks, including time spent fighting. */
+           With no deadline it ends on Use at a Plant prompt below. */
         if (!leg->radius) {
-            if (now < leg->ticks) break;
+            if (!leg->ticks || now < leg->ticks) break;
             driver.lastPlan = 0;
         } else if (leg->ticks) {
             out->yaw = leg->point[0];
@@ -296,7 +296,10 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
        test walks straight back to the lit charge. */
     if (o.plant && out.keys[0] == 'e' && driver.current < driver.count) {
         const SpLeg *leg = driver.legs+driver.current;
-        if (!leg->ticks && Near(p,leg->point,160)) ++driver.current;
+        if (!leg->ticks && (!leg->radius || Near(p,leg->point,160))) {
+            ++driver.current;
+            driver.lastPlan = 0;
+        }
     }
     driver.walking = strchr(out.keys,'w') != NULL;
     float scale = fmaxf(.01f,.1f*SpShockSensitivity(&m->display));

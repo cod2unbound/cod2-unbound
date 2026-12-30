@@ -37,6 +37,7 @@ class ScriptTests(unittest.TestCase):
             self.assertIn(b'tag xmodel/demo hatch_left 1 0 0 0 1 0 0 0 1 3 5 7\n', tags)
 
     def test_drive_input(self):
+        self.assertEqual(play.drive_route(['compass plant']), '0 0 0 0 0 0 .;')
         self.assertEqual(play.drive_route(['look 4 25 -2 hf']), '0 4 25.0 -2.0 0 14 hf;')
         self.assertEqual(play.drive_route(['compass 5522', 'look 8 0 0 c']),
                          '0 5522 0 0 0 0 .;0 8 0.0 0.0 0 14 c;')
