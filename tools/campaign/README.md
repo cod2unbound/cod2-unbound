@@ -489,6 +489,11 @@ For a known route, give `--route FILE` a private text file. Use up to
 * `compass plant` follows the compass until the driver presses Use at
   a Plant prompt. Use this to plan an escape from a moving tank.
   The input alone does not confirm that the charge went off.
+* `fire auto` lets the driver hold the trigger on automatic bullet
+  weapons while engaging a visible soldier on foot. Semi-automatic
+  and bolt-action weapons still get a fresh press every three ticks.
+  Use `fire tap` to restore that default for all weapons. Both settings
+  apply to the following instructions until changed.
 * `sight HEIGHT` asks the driver on foot to try a particular height
   first when aiming at a visible soldier. It applies to subsequent legs
   and takes no time. Use 1 to 72 units above the model origin, or

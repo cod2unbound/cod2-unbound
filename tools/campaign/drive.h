@@ -10,14 +10,14 @@ typedef struct {
     unsigned ticks, node;
     char keys[12];
     unsigned sight;
-    int facing;
+    int facing, sustain;
     float yaw, pitch;
 } SpLeg;
 typedef struct {
     unsigned tick;
     float pitch, yaw;
     int warning, plant, use, clip, reserve, reloading, canTopUp, armed;
-    int seen, driving, mounted, swap, prone;
+    int seen, driving, mounted, swap, prone, automatic;
     float armorRange, barrelPitch, barrelYaw;
     float aimPitch, aimYaw;
     char reply;

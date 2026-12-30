@@ -74,6 +74,7 @@ def drive_route(lines):
     """Bounded player waypoints and timed views. No script or console input."""
     result = []
     sight = 0
+    trigger = ''
     for n, line in enumerate(lines, 1):
         words = line.partition('#')[0].split()
         if not words:
@@ -91,6 +92,12 @@ def drive_route(lines):
                 if words[0] in ('go', 'via') and set(words[-1]) & set('wasd'):
                     raise ValueError
                 view = f'^{yaw} {pitch} '
+            if words[0] == 'fire':
+                _, mode = words
+                if mode not in ('auto', 'tap'):
+                    raise ValueError
+                trigger = '!' if mode == 'auto' else ''
+                continue
             if words[0] == 'sight':
                 _, height = words
                 sight = int(height)
@@ -150,7 +157,7 @@ def drive_route(lines):
         except ValueError as exc:
             raise ValueError(f'invalid drive instruction on line {n}') from exc
         prefix = f'@{sight} ' if sight else ''
-        result.append(f'{prefix}{view}{slot} {ticks} {x} {y} {z} {radius} {keys};')
+        result.append(f'{trigger}{prefix}{view}{slot} {ticks} {x} {y} {z} {radius} {keys};')
     return ''.join(result)
 
 

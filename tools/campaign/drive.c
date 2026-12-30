@@ -392,8 +392,9 @@ void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)
             t->fire = 0;
             return;
         }
-        /* Release regularly so a semi-automatic weapon can fire again. */
-        strcat(out->keys,t->fire++ % 3 == 2 ? "h" : "hf");
+        /* Count sighted ticks even while holding an automatic trigger. */
+        ++t->fire;
+        strcat(out->keys,!o->automatic && t->fire % 3 == 0 ? "h" : "hf");
     } else {
         t->fire = 0;
         /* Weapon selection can accompany the move into cover. */

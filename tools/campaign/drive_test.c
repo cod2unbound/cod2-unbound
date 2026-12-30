@@ -164,6 +164,24 @@ int main(void)
     SpControls c = {0,12,"w"};
     SpReact(&t,&o,&c);
     CHECK(!strcmp(c.keys,"hf") && c.yaw == 63 && c.pitch == 5);
+    /* A held trigger must still count toward the long-burst sidestep.
+       Release between shots only for guns that require a fresh press. */
+    for (int automatic = 0; automatic <= 1; ++automatic) {
+        SpTactics burst = {0};
+        SpObservation target = o;
+        target.automatic = automatic;
+        for (int i = 0; i < 32; ++i) {
+            SpControls shot = {0};
+            ++target.tick;
+            SpReact(&burst,&target,&shot);
+            CHECK(!!strchr(shot.keys,'f') == (automatic || i%3 != 2));
+        }
+        CHECK(SpReposition(&burst,&target));
+        target.seen = 0;
+        SpControls stop = {0};
+        SpReact(&burst,&target,&stop);
+        CHECK(!strchr(stop.keys,'f') && !burst.fire);
+    }
     /* A soldier still visible at the same bearing after three rounds
        can be behind low cover. Move the firing position before retrying. */
     SpTactics firing = t;

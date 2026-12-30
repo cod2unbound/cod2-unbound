@@ -35,6 +35,10 @@ int SpDriveStart(Nav *g)
         if (driver.count == sizeof(driver.legs)/sizeof(driver.legs[0])) return 0;
         SpLeg *leg = driver.legs+driver.count++;
         int bytes = 0;
+        if (*p == '!') {
+            leg->sustain = 1;
+            ++p;
+        }
         if (*p == '@') {
             if (sscanf(p,"@%2u%n",&leg->sight,&bytes) != 1 || p[bytes] != ' ' ||
                 !leg->sight || leg->sight > 72) return 0;
@@ -409,6 +413,10 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
         o.reserve = inv->items[inv->current].reserve;
         o.reloading = inv->reloading;
         o.canTopUp = SpArmsCanTopUp(inv->current);
+        if (driver.current < driver.count && driver.legs[driver.current].sustain && m->definition) {
+            const WeaponDef *gun = m->definition(inv->current);
+            o.automatic = gun && gun->weapType == WEAPTYPE_BULLET && !gun->bSemiAuto && !gun->bBoltAction;
+        }
     }
     if (now) SpDriveFacing(&o,h->state.viewAngles);
     SpControls out = {0,o.yaw,""};

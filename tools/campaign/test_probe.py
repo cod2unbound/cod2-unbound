@@ -40,6 +40,16 @@ class ScriptTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 play.drive_route(['sight ' + value, 'compass 500'])
 
+    def test_drive_trigger(self):
+        self.assertEqual(play.drive_route(['compass 30', 'fire auto', 'sight 48',
+                                           'compass 50 90 2', 'sight 0', 'compass 60',
+                                           'fire tap', 'compass 70']),
+                         '0 30 0 0 0 0 .;!@48 ^90.0 2.0 0 50 0 0 0 0 .;'
+                         '!0 60 0 0 0 0 .;0 70 0 0 0 0 .;')
+        for line in ('fire', 'fire 1', 'fire auto 2', 'fire hold'):
+            with self.assertRaises(ValueError):
+                play.drive_route([line, 'compass 50'])
+
     def test_drive_seed(self):
         for value in ('0', '1', '4294967295'):
             self.assertEqual(play.drive_seed(value), int(value))
