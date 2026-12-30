@@ -91,6 +91,7 @@ SpMission *MissionLive(void);
 SpMission *MissionPrepare(void);
 void MissionRun(scr_func_t entry);
 int MissionTick(SpHost *);
+int MissionTakePrimary(SpId);
 int MissionPending(void);
 int MissionWaiting(void);
 void MissionStats(void);

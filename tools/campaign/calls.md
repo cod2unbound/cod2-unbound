@@ -62,6 +62,14 @@ accepting the position.
 
 ## Approximations and unknown original values
 
+* When both primary slots are occupied, the player exchanges the
+  selected weapon for the pickup. The pickup listener receives the
+  player and the displaced gun with its clip and reserve. Linked
+  pickups keep their pose so Beltot can attach the gun to the truck.
+  For loose guns we estimate a drop one unit above the player's feet
+  and use the same 45 degree cone as a scripted handoff to pick them
+  back up. The original placement and pickup angle are unverified.
+
 * A soldier hull struck before the scenery reports `flesh`. This is an
   estimate. The trace does not distinguish clothing or equipment.
 

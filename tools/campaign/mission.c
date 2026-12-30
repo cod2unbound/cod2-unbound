@@ -644,6 +644,41 @@ static SpEntity *SpawnClass(const char *cls)
     return e;
 }
 
+/* Swap before movement reads the loadout. Keep the outgoing ammunition
+   with the pickup until its trigger delivers the old gun to the script. */
+int MissionTakePrimary(SpId pickup)
+{
+    SpInventory *inv = &mission.live.inventory;
+    const char *name = SpPickupName(&levelWorld,pickup);
+    int index = name ? SpWeaponIndex(inv,name) : 0;
+    SpWeapon *item = inv->items+index;
+    if (!index || item->kind != SP_PRIMARY || item->owned) return 0;
+    int old = 0;
+    if (inv->slots[0] && inv->slots[1]) {
+        old = inv->selected;
+        if (old != inv->slots[0] && old != inv->slots[1]) return 0;
+    }
+    const char *ammo = Read(pickup.slot,"pickupammo");
+    int clip = 0, reserve = 0;
+    if (ammo && (sscanf(ammo,"%d %d",&clip,&reserve) != 2 || clip < 0 ||
+                 clip > item->capacity || reserve < 0)) return 0;
+    if (!SpTakePickup(&levelWorld,pickup)) return 0;
+    if (old) {
+        char rounds[48];
+        snprintf(rounds,sizeof(rounds),"%d %d",inv->items[old].clip,inv->items[old].reserve);
+        Write(pickup.slot,"exchangeammo",Copy(rounds));
+        host.queue[host.pending-1].weapon = old;
+        SpTake(inv,old);
+    }
+    if (!SpGive(inv,index)) return 0;
+    if (ammo) {
+        item->clip = clip;
+        item->reserve = reserve;
+    }
+    inv->selected = index;
+    return 1;
+}
+
 static void Spawn(void)
 {
     SpEntity *e = SpawnClass(Scr_GetString(0));
@@ -2409,8 +2444,28 @@ static void NotifyEvent(SpHost *h, SpCommand *event)
     if (getenv("COD2_CAMPAIGN_TRACE")) fprintf(stderr,"Notify %u %u %s %s\n",h->state.tick,event->source.slot,event->name,Read(event->source.slot,"targetname") ?: "-");
     unsigned count = 0;
     if (trigger) {
+        if (event->weapon > 0 && event->weapon <= mission.live.inventory.count) {
+            const char *ammo = Read(event->source.slot,"exchangeammo");
+            if (ammo) {
+                char cls[64];
+                snprintf(cls,sizeof(cls),"weapon_%s",mission.live.inventory.items[event->weapon].name);
+                SpEntity *old = SpawnClass(cls);
+                const SpEntity *source = h->entities+event->source.slot;
+                const SpPose *pose = source->parent.generation ? &source->pose : &h->entities[0].pose;
+                memcpy(old->pose.origin,pose->origin,sizeof(vec3_t));
+                memcpy(old->pose.angles,pose->angles,sizeof(vec3_t));
+                if (!source->parent.generation) {
+                    old->pose.origin[2] += 1;
+                    old->pose.angles[0] = 0;
+                    old->pose.angles[2] = 90;
+                }
+                Write(old->pose.id.slot,"pickupammo",ammo);
+                Scr_AddEntityNum(old->pose.id.slot,0);
+                ++count;
+            }
+        }
         Scr_AddEntityNum(event->attacker.generation ? event->attacker.slot : 0, 0);
-        count = 1;
+        ++count;
     } else if (!strcmp(event->name,"death")) {
         PushAttacker(h,event->attacker);
         count = 1;

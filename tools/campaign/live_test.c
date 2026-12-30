@@ -88,6 +88,13 @@ static int Step(SpHost *h)
         assert(!SpPickupName(mission->world,refill->pose.id));
         assert(!SpTakePickup(mission->world,refill->pose.id));
         assert(SpEmit(h,refill->pose.id,"item_taken"));
+        SpInventory *inv = &mission->inventory;
+        assert(inv->slots[0] == 2 && inv->slots[1] == 3 && inv->selected == 2);
+        inv->items[2].clip = 2;
+        inv->items[2].reserve = 7;
+        SpId launcher = h->entities[h->count-2].pose.id;
+        assert(SpMissionTakePrimary(launcher) && inv->selected == 4);
+        assert(!SpMissionTakePrimary(launcher) && !inv->items[2].owned);
         assert(!strcmp(mission->display.menu,"invert_axis1"));
         strcpy(mission->display.reply,"try_invert");
         mission->display.inverted = 1;
@@ -177,7 +184,7 @@ int main(void)
     assert(!mission->display.rumbles[0].def);
     assert(!mission->display.shock && SpShockSensitivity(&mission->display) == 1);
     assert(!mission->display.sunOverride && !mission->display.sunColor[2]);
-    assert(mission->stop && !strcmp(mission->stop, "function reached"));
+    assert(!mission->stop);
     assert(flying[0].index == 1 && flying[0].until == 86 && flying[0].origin[2] == 56);
     assert(flying[0].velocity[0] == -60 && !flying[0].velocity[1] && flying[0].velocity[2] == 40);
     assert(flying[1].index == 1 && flying[1].until == 66 && flying[1].origin[2] == 80);
@@ -189,14 +196,22 @@ int main(void)
     assert(!*mission->display.music && mission->display.musicSerial == 2 && mission->display.musicFadeMs == 750);
     assert(mission->world->bodies[2].solid == 0);
     SpBody *gun = NULL;
+    SpId swapped = {0};
     for (unsigned i = 1; i < h->count; ++i) {
         const char *name = SpRead(mission->world->records+i,"classname");
         if (h->entities[i].visible && name && !strcmp(name,"weapon_dummy"))
             gun = mission->world->bodies+i;
+        if (h->entities[i].visible && name && !strcmp(name,"weapon_rifle"))
+            swapped = h->entities[i].pose.id;
     }
     assert(gun);
+    assert(swapped.generation && SpMissionTakePrimary(swapped));
+    assert(mission->inventory.selected == 2 && mission->inventory.slots[1] == 3);
+    assert(mission->inventory.items[2].clip == 2 && mission->inventory.items[2].reserve == 7);
     assert(gun->move.gravity == 800 && gun->move.duration > 1);
     assert(gun->move.to[2] > .99f && gun->move.to[2] < 1.01f && gun->move.to[0] > 0 && gun->move.to[1] < 0);
     assert(mission->display.inverted && !*mission->display.menu && mission->display.blur == 2.5f);
+    assert(SpAdvance(h,SP_TICK_MS,Step,NULL,NULL));
+    assert(mission->stop && !strcmp(mission->stop, "function reached"));
     SpMissionFinish();
 }

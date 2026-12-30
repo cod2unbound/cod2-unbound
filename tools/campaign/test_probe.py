@@ -886,6 +886,8 @@ class ScriptTests(unittest.TestCase):
         setup += b'shock nearby generic .1 .1 .75 .05 .1 0 .25 2.5 1 .5 1 .5 .1\n'
         setup += b'rumble test 100 200 0\n2\n0 1\n1 0\n2\n0 0\n1 0\n'
         setup += b'weapon dummy 2 4 4 4\ngun dummy xmodel/prop_test\nprojectile dummy xmodel/flying_test\nshot dummy test_voice\nballistics dummy 90 40 400 800 10\n'
+        setup += (b'weapon rifle 1 5 30 25\ngun rifle xmodel/test_rifle\n'
+                  b'weapon sidearm 1 8 40 40\nweapon launcher 1 1 3 3\ngun launcher xmodel/test_launcher\n')
         setup += b'clip swing 3 20 0\ntag xmodel/arm joint 1 0 0 0 1 0 0 0 1 0 0 3\n'
         setup += b'tag xmodel/arm idle 1 0 0 0 1 0 0 0 1 0 0 4\n'
         payload = sweep.script_input({'maps/demo.gsc': b"""
@@ -983,6 +985,11 @@ class ScriptTests(unittest.TestCase):
                 e disableaimassist();
                 e setcandamage(false);
                 if (gettime() != 250) late_damage();
+                level.player giveweapon("rifle");
+                level.player giveweapon("sidearm");
+                launcher = spawn("weapon_launcher", (45,0,10));
+                launcher linkto(e);
+                launcher thread watch_swap();
                 refill = spawn("weapon_dummy", (50,0,0));
                 if (refill.model != "xmodel/prop_test") wrong_refill();
                 refill hide();
@@ -1010,6 +1017,7 @@ class ScriptTests(unittest.TestCase):
                 if (!isdefined(level.crossed) || !isdefined(level.source)) missed_grenade();
                 if (isdefined(g) || isdefined(getent("grenade","classname"))) stale_grenade();
                 if (isdefined(refill)) stale_pickup();
+                if (!isdefined(level.swapped)) missed_swap();
                 if (e.angles != (0,5,0)) wrong_rotation();
                 if (gettime() != 300) early();
                 if (panel.origin != (105,7,32)) reset_panel();
@@ -1037,7 +1045,15 @@ class ScriptTests(unittest.TestCase):
                 if (a.grenadeammo != 2) spent_carried_grenade();
                 pickup = a dropweapon(a.weapon, "right", 95);
                 if (pickup.classname != "weapon_dummy" || pickup.model != "xmodel/prop_test") wrong_drop();
+                wait .05;
+                if (!level.player hasweapon("rifle") || level.player hasweapon("launcher")) wrong_return();
                 reached();
+            }
+            watch_swap() {
+                self waittill("trigger", who, old);
+                if (who != level.player || !isdefined(old) || old.classname != "weapon_rifle" ||
+                    old.model != "xmodel/test_rifle" || old.origin != self.origin) wrong_swap();
+                level.swapped = true;
             }
             watch_grenade(enabled) {
                 self enablegrenadetouchdamage();

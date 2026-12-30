@@ -227,6 +227,15 @@ static int Pickup(SpPlayer *p)
         float d = hypotf(hypotf(o[0]-eye[0], o[1]-eye[1]), o[2]-eye[2]);
         if (d >= nearest)
             continue;
+        /* A loose gun we just put down should not steal another use
+           while we are still looking at the weapon rack. */
+        if (!e->parent.generation && SpRead(p->scene->records+i,"pickupammo")) {
+            vec3_t forward;
+            AngleVectors(h->state.viewAngles,forward,NULL,NULL);
+            float dot = 0;
+            for (int j = 0; j < 3; ++j) dot += forward[j]*(o[j]-eye[j]);
+            if (dot <= 0 || 2*dot*dot < d*d) continue;
+        }
         vec3_t point = {0};
         trace_t hit;
         SpTrace(p->scene, &hit, eye, o, point, point, 0x2806831);
@@ -241,20 +250,18 @@ static int Pickup(SpPlayer *p)
     if (!Load(index))
         return 0;
     SpInventory *inv = arms.inv;
-    if (inv->items[index].kind == SP_PRIMARY && inv->slots[0] && inv->slots[1])
-        SpTake(inv, inv->selected);
+    SpId pickup = h->entities[best].pose.id;
     SpWeapon *item = inv->items+index;
-    if (item->owned) {
+    if (item->kind == SP_PRIMARY) {
+        if (!SpMissionTakePrimary(pickup)) return 0;
+    } else if (item->owned) {
         item->clip += item->initial;
         if (item->clip > item->capacity) item->clip = item->capacity;
     } else if (!SpGive(inv, index)) {
         return 0;
     }
-    if (inv->items[index].kind == SP_PRIMARY)
-        inv->selected = index;
     fprintf(stderr, "Pickup %s tick %u\n", inv->items[index].name, h->state.tick);
-    SpId pickup = h->entities[best].pose.id;
-    if (!SpTakePickup(p->scene,pickup)) return 0;
+    if (item->kind != SP_PRIMARY && !SpTakePickup(p->scene,pickup)) return 0;
     if ((item->kind == SP_FRAG || item->kind == SP_SMOKE) && !SpEmit(h,pickup,"item_taken"))
         return 0;
     return SpEmit(h, h->entities[0].pose.id, "weapon_taken");

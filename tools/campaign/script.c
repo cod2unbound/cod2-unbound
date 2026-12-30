@@ -462,6 +462,13 @@ SpMission *SpMissionStart(const char *script, SpContact contact)
     return live;
 }
 
+int SpMissionTakePrimary(SpId pickup)
+{
+    if (!live || live->stop) return 0;
+    if (setjmp(boundary)) return 0;
+    return MissionTakePrimary(pickup);
+}
+
 int SpMissionTick(SpHost *host)
 {
     if (!live || host != live->world->host)
