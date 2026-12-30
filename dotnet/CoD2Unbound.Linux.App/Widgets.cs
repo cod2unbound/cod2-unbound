@@ -133,7 +133,7 @@ internal sealed partial class Window
     nint Entry(string initial,string placeholder,Action<string> change,bool secret=false)
     {
         bool search = !secret && (placeholder.StartsWith("Search ", StringComparison.Ordinal) ||
-            placeholder is "Setting or console name" or "Servers, loadouts, settings and actions");
+            placeholder is "Find an action or key" or "Setting or console name" or "Servers, loadouts, settings and actions");
         nint widget = search ? Widget(gtk_search_entry_new(), "search") : gtk_entry_new();
         inputs.Add(widget);
         if(placeholder.StartsWith("Search ",StringComparison.Ordinal))searchBox=widget;

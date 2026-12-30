@@ -36,7 +36,7 @@ internal sealed partial class Window
         }, visual == bindingVisual ? "selected" : "quiet");
         List<nint> body = [Row(Text(current.Profile.DisplayName, "heading"),
             Text(current.Profile.IsActive ? "In use for your next game" : "Editing only", "muted"),
-            Space(), Mode("List", false), Mode("Visual", true),
+            Space(), Segments(Mode("List", false), Mode("Visual", true)),
             Button("Advanced", () => { advancedOpen = true; configOffset = 0; return Task.CompletedTask; }, "quiet"))];
         if (bindingVisual)
         {

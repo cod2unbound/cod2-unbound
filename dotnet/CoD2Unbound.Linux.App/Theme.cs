@@ -258,6 +258,10 @@ internal sealed partial class Window
         #card #thumbnail { padding:0; border-radius:9px; background:transparent; border-color:transparent; }
         #card #thumbnail:hover { border-color:@accent; }
         #card #quiet { color:@accent; }
+        #card #segments #quiet { color:@secondary; }
+        #card #segments #selected { color:@heading; }
+        #plate { border:1px solid @edge; border-radius:16px; padding:16px; background:@soft; }
+        #plate drawingarea { color:@accent; }
         #current-server { background:alpha(@control,.12); border-radius:12px; }
         #badge { background:@soft; color:@secondary; padding:2px 7px; border-radius:999px; font-size:12px; }
         separator { background:@soft; min-height:1px; }

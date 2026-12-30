@@ -136,11 +136,12 @@ internal sealed partial class Window
             configTab = index;
             configOffset = 0;
         }, configTab == index ? "selected" : "quiet");
-        body.Add(Row(Tab("Guided", 0), Tab("Expert", 1), Tab("Binds", 4), Tab("Check-up", 5), Tab("History", 2), Tab("Trash", 3), Tab("Share", 6), Tab("Check a Config", 7)));
+        body.Add(Adaptive(Segments(Tab("Guided", 0), Tab("Expert", 1), Tab("Binds", 4), Tab("Check-up", 5)),
+            Segments(Tab("History", 2), Tab("Trash", 3), Tab("Share", 6), Tab("Check a Config", 7)), 835, 6));
         if (configTab == 3)
         {
             var removed = app.Configs.Profiles.Trashed().ToArray();
-            if (removed.Length == 0) body.Add(Text("No deleted loadouts.", "muted"));
+            if (removed.Length == 0) body.Add(Empty("trash-2", "No deleted loadouts.", "Loadouts you move to Trash appear here."));
             else body.Add(ConfigPages(removed.Length));
             foreach (var item in removed.Skip(configOffset).Take(8))
                 body.Add(Row(Text(item.Id), Space(), Button("Restore", async () =>

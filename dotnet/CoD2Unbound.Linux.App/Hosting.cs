@@ -172,7 +172,7 @@ internal sealed partial class Window
             if (hostingLoadFailed)
                 return Card(Text("Couldn’t open your saved servers.", "warning"), Button("Try Again", LoadHosting));
             Queue(LoadHosting, clear: false);
-            return Card(Text("Opening saved servers…", "muted"));
+            return Card(Row(Icon("loader-circle"), Text("Opening saved servers…", "muted")));
         }
 
         var choices = profiles.Servers;

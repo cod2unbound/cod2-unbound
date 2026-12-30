@@ -41,8 +41,8 @@ internal sealed partial class Window
                 if (await dialogs.OpenFileAsync("Open a recording", [".dm_1"]) is { } path)
                     launcher.Desktop.Receive(LinuxActivation.Parse([path]));
             })),
-            Row(Tab("Matches", null), Tab("Demos", MediaKind.Demo), Tab("Screenshots", MediaKind.Screenshot),
-                Button("Trash", OpenLibraryTrashAsync, libraryTrash ? "selected" : "quiet"), Space(),
+            Row(Segments(Tab("Matches", null), Tab("Demos", MediaKind.Demo), Tab("Screenshots", MediaKind.Screenshot),
+                Button("Trash", OpenLibraryTrashAsync, libraryTrash ? "selected" : "quiet")), Space(),
                 Button("Refresh", () => libraryTrash ? OpenLibraryTrashAsync() : LibraryTabAsync(libraryMatches ? null : media.Kind), "quiet"))];
 
         if (libraryTrash)
@@ -76,9 +76,10 @@ internal sealed partial class Window
             if (firstRecording)
                 body.Add(RecordingSteps(folder));
             else
-                body.Add(Card(Text(media.Unavailable ? "This folder couldn’t be read." :
-                    media.Search.Length > 0 ? "No files match your search." :
-                    "Take a screenshot in the game to see it here.", "muted")));
+                body.Add(media.Unavailable
+                    ? Empty("folder", "This folder couldn’t be read.", "Check the folder and choose Refresh.")
+                    : media.Search.Length > 0 ? Empty("search", "No files match your search.", "Try another name or clear the search.")
+                    : Empty("image", "No screenshots", "Take a screenshot in the game to see it here."));
         }
         else
         {
@@ -90,7 +91,8 @@ internal sealed partial class Window
                     Text(item.Name, "code"), Text($"{item.Facts.ReadableStamp}  ·  {item.Facts.Size}", "muted"));
                 nint open = Button(demos ? "Details" : "View", () => LibraryOpenAsync(item.Name),
                     media.Selected == item ? "selected" : "button");
-                rows.Add(demos ? Row(info, Space(), Button("Preview", () => DemoPreviewAsync(item), "quiet"), open)
+                if (rows.Count > 0) rows.Add(Separator());
+                rows.Add(demos ? Row(Scene(item.Header?.Map ?? item.Facts.Map ?? "", 92), info, Space(), Button("Preview", () => DemoPreviewAsync(item), "quiet"), open)
                     : Row(ScreenshotThumbnail(item.Name), info, Space(), open));
             }
             body.Add(Card([.. rows]));
@@ -98,7 +100,7 @@ internal sealed partial class Window
         return Stack([.. body]);
     }
 
-    static nint RecordingSteps(nint folder)
+    nint RecordingSteps(nint folder)
     {
         static nint Center(nint widget)
         {
@@ -113,7 +115,7 @@ internal sealed partial class Window
             Separator(), Step("3", "Stop when you’re done.", "/stoprecord"));
         var title = Text("No recordings", "empty-title");
         gtk_label_set_line_wrap(title, false);
-        var panel = Stack(Center(title),
+        var panel = Stack(Center(Icon("film", 30)), Center(title),
             Center(Text("Record a match, then watch it back from any point.", "muted")),
             steps, Center(Text("Choose Refresh to see the new demo here.", "muted")), Center(folder));
         gtk_widget_set_margin_top(panel, 52);
@@ -171,7 +173,7 @@ internal sealed partial class Window
         List<nint> body = [Text("Library Trash", "heading"),
             Text("Recordings and screenshots stay here until you restore or delete them.", "muted")];
         if (!idle) body.Add(Text("Close the game before restoring or deleting files.", "warning"));
-        if (media.Trash.IsEmpty) body.Add(Text("No files to restore.", "muted"));
+        if (media.Trash.IsEmpty) body.Add(Empty("trash-2", "No files to restore.", "Your Library Trash is empty."));
         else body.Add(LibraryPages(media.Trash.Length, false));
         foreach (var item in media.Trash.Skip(libraryPage * 10).Take(10))
         {
@@ -236,7 +238,7 @@ internal sealed partial class Window
             string? map = row.Header?.Map ?? row.Facts.Map;
             bool playable = !launcher.Game.Running &&
                 (media.Selected?.File != row.File || media.CanWatch);
-            List<nint> details = [Text(row.Name, "heading"),
+            List<nint> details = [Row(Scene(map ?? "", 96), Text(row.Name, "heading")),
                 Text(string.IsNullOrEmpty(map) ? "Unknown map" : MapCatalog.DisplayName(map)), length,
                 Text($"{row.Facts.ReadableStamp}  ·  {row.Facts.Size}", "muted")];
             if (!playable) details.Add(Text(launcher.Game.Running ? "Close the game to watch a recording." :
@@ -304,9 +306,11 @@ internal sealed partial class Window
                 Text("Turn them on to see how each match ran. They stay on this computer.", "muted"),
                 Row(Button("Turn On in Settings…", () => HomeSettings(3))));
         if (history.State == MatchLibraryState.Empty)
-            return Card(Text("No matches yet", "heading"),
-                Text("After your first match, Check-up can show you how it ran.", "muted"),
-                Row(Button("Find a Server", () => HomeNavigate(LinuxPage.Servers))));
+        {
+            var find = Button("Find a Server", () => HomeNavigate(LinuxPage.Servers), "primary");
+            gtk_widget_set_halign(find, 3);
+            return Stack(Empty("trophy", "No matches yet", "After your first match, Check-up can show you how it ran."), find);
+        }
 
         bool off = history.State == MatchLibraryState.OffWithHistory;
         List<nint> rows = [Row(
@@ -324,9 +328,9 @@ internal sealed partial class Window
             var connection = MatchFacts.Connection(match.PacketsReceived > 0 ? 1 : 0, match.PacketLossPercent);
             string ping = match.PingAverageMS is { } ms ? $"{ms:F0} ms" : "Not measured";
             rows.Add(Separator());
-            rows.Add(Row(
+            rows.Add(Row(Scene(match.Map, 84),
                 Stack(Text($"{MapCatalog.DisplayName(match.Map)}  ·  {GameModes.Long(match.Mode)}", "heading"),
-                    Text(stamp, "muted")), Space(),
+                    Text(stamp, "stamp")), Space(),
                 Stack(Text("Ping", "muted"), Text(ping, "code")),
                 Stack(Text("Connection", "muted"), Text(MatchFacts.ConnectionText(connection), connection switch
                 {

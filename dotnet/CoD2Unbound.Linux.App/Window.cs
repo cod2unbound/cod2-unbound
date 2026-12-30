@@ -160,9 +160,16 @@ internal sealed partial class Window
                     if (home.ActiveLoadout != null && !launcher.Game.Running)
                     {
                         var mode = home.Selected == GameEdition.Original ? ConfigDialect.Stock : ConfigDialect.Cod2x;
-                        var name = await ConfigProfileStore.ReadPlayerNameAsync(app.Folders.Data, mode);
-                        if (!string.IsNullOrWhiteSpace(name) && name != SetupPlayer.Unknown)
-                            homePlayer = ServerShort(name, 16);
+                        try
+                        {
+                            var name = await ConfigProfileStore.ReadPlayerNameAsync(app.Folders.Data, mode);
+                            if (!string.IsNullOrWhiteSpace(name) && name != SetupPlayer.Unknown)
+                                homePlayer = ServerShort(name, 16);
+                        }
+                        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                        {
+                            // The player chip still opens the editor when a profile is unavailable.
+                        }
                     }
                 }
             }
@@ -214,6 +221,8 @@ internal sealed partial class Window
             launcher.Desktop.Review is null));
 
         var mark = BrandMark(36);
+        var wordmark = Text("COD2 UNBOUND", "brand");
+        RecordingAccessible(wordmark, "CoD2 Unbound");
         var favorites = new List<nint>();
         var library = launcher.Servers.Library;
         foreach (var server in library.Cache.Where(s => library.Favorites.Contains(s.Address)).Take(3))
@@ -226,7 +235,7 @@ internal sealed partial class Window
             favorites.Add(shortcut);
         }
         var nav = Widget(Box(true, 6,
-            Box(false, 8, mark, Text("COD2 UNBOUND", "brand"), Space(), toggle),
+            Box(false, 8, mark, wordmark, Space(), toggle),
             PageButton(ShellCommand.Home), PageButton(ShellCommand.Servers),
             PageButton(ShellCommand.Library), PageButton(ShellCommand.Configs),
             Item(Button("Jump to…", () => Execute(ShellCommand.Jump), "quiet",

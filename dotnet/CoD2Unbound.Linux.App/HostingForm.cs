@@ -16,33 +16,38 @@ internal sealed partial class Window
         var local = launcher.Hosting.LoopbackOnly;
         var competitive = hosted.Rules == HostedRules.Zpam;
         int[] slots = [.. new[] { 2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 32, 48, 64, hosted.Players }.Distinct().Order()];
-        var form = new List<nint>
-        {
-            Row(Text("Server name"), Entry(hosted.Name, "Server name", value => EditHosted(hosted with { Name = value })),
-                Choice(["Original 1.3", "CoD2x"], hosted.Engine == GameEdition.Original ? 0 : 1,
-                    i => hosted with { Engine = i == 0 ? GameEdition.Original : GameEdition.Cod2x })),
-            Row(Text("Who can join"), local ? Text("This computer", "muted") :
-                Choice(["My Network", "The Internet"], (int)hosted.Reach, i => hosted with { Reach = (HostedReach)i }),
-                Space(), Text("Players"), Choice([.. slots.Select(n => n.ToString(CultureInfo.InvariantCulture))],
-                    Array.IndexOf(slots, hosted.Players), i => hosted with { Players = slots[i] })),
+        var access = Card(
+            Row(Icon("server"), Text("Server", "heading")),
+            Row(Text("Server name"), Entry(hosted.Name, "Server name", value => EditHosted(hosted with { Name = value }))),
+            Row(Text("Game version"), Space(), Choices(["Original 1.3", "CoD2x"],
+                hosted.Engine == GameEdition.Original ? 0 : 1, i => ChangeHosted(hosted with
+                {
+                    Engine = i == 0 ? GameEdition.Original : GameEdition.Cod2x
+                }))),
+            Row(Text("Who can join"), Space(), local ? Text("This computer", "muted") :
+                Choice(["My Network", "The Internet"], (int)hosted.Reach, i => hosted with { Reach = (HostedReach)i })),
+            Row(Text("Players"), Space(), Choice([.. slots.Select(n => n.ToString(CultureInfo.InvariantCulture))],
+                Array.IndexOf(slots, hosted.Players), i => hosted with { Players = slots[i] })),
             Text(local ? "Only this computer can join." : hosted.Reach == HostedReach.Listed
                 ? "The server asks to appear in the public list. Let the server’s UDP port through your router and firewall."
                 : "People on the same network can join. The server stays off the public list.", "muted"),
-            Row(Text("UDP port"), Entry(hostingPort, "28960", value => { hostingPort = value; EditHosted(hosted); }),
-                Text("Password to join"), Entry(hosted.JoinPassword, "Open to all",
+            Row(Text("UDP port"), Entry(hostingPort, "28960", value => { hostingPort = value; EditHosted(hosted); })),
+            Row(Text("Password to join"), Entry(hosted.JoinPassword, "Open to all",
                     value => EditHosted(hosted with { JoinPassword = value }), secret: true)),
             Row(Text("Admin password"), Entry(hosted.AdminPassword, "Server controls",
                     value => EditHosted(hosted with { AdminPassword = value }), secret: true),
                 Button("Generate", () => ChangeHosted(hosted with { AdminPassword = HostedServer.RandomPassword() }), "quiet")),
-            Text("Used for server controls. A new server gets a random admin password if this is empty.", "muted"),
-            Separator(),
+            Text("Used for server controls. A new server gets a random admin password if this is empty.", "muted"));
+        var form = new List<nint>
+        {
+            Row(Icon("gamepad-2"), Text("Match", "heading")),
             Row(Text("Rules"), Choice(["Public", "Competitive · zPAM"], competitive ? 1 : 0,
-                i => hosted with { Rules = i == 0 ? HostedRules.Public : HostedRules.Zpam }), Space(),
-                Button($"Custom Files · {content.Summary}", () =>
+                i => hosted with { Rules = i == 0 ? HostedRules.Public : HostedRules.Zpam }), Space()),
+            Row(Button($"Custom Files · {content.Summary}", () =>
                 {
                     hostingFilesOpen = !hostingFilesOpen;
                     return Task.CompletedTask;
-                }, hostingFilesOpen ? "selected" : "quiet"))
+                }, hostingFilesOpen ? "selected" : "quiet", icon: "folder-open"))
         };
         bool ready = !hostingContentFailed && content.MissingMod is null;
         if (competitive)
@@ -69,8 +74,8 @@ internal sealed partial class Window
             var types = content.GameTypes;
             form.Add(Row(Text("Game type"),
                 Choice([.. types.Select(m => ServerShort(m.Title, 36))],
-                    Array.FindIndex(types.ToArray(), m => m.Id == hosted.GameType), i => hosted with { GameType = types[i].Id }),
-                Space(), Toggle("Friendly fire", hosted.FriendlyFire, value => ChangeHosted(hosted with { FriendlyFire = value }))));
+                    Array.FindIndex(types.ToArray(), m => m.Id == hosted.GameType), i => hosted with { GameType = types[i].Id })));
+            form.Add(Toggle("Friendly fire", hosted.FriendlyFire, value => ChangeHosted(hosted with { FriendlyFire = value })));
         }
         if (content.ShowsPlayerDownloads)
         {
@@ -85,20 +90,36 @@ internal sealed partial class Window
             }
             if (content.OutOfRoom) form.Add(Text(HostingCustom.RoomMessage, "warning"));
         }
+        if (!hostingRotation && !hosted.Maps.IsEmpty)
+        {
+            form.Add(Separator());
+            form.Add(Text("Maps, in order", "name"));
+            form.Add(Row([.. hosted.Maps.Take(4).Select(map =>
+            {
+                var picture = Scene(map, 78);
+                gtk_widget_set_tooltip_text(picture, content.MapTitle(map));
+                return picture;
+            })]));
+            form.Add(Text(string.Join("  ·  ", hosted.Maps.Take(4).Select(content.MapTitle)), "muted"));
+        }
         var actions = new List<nint>
         {
             Button($"Map Rotation ({hosted.Maps.Length})", () =>
             {
                 hostingRotation = !hostingRotation;
                 return Task.CompletedTask;
-            }, hostingRotation ? "selected" : "quiet"),
+            }, hostingRotation ? "selected" : "quiet", icon: "map"),
             Space(), Button("Save Server", () => SaveHostedAsync(profiles, false))
         };
         if (!active)
             actions.Add(Button("Start Server", () => SaveHostedAsync(profiles, true), "primary", ready));
-        form.Add(Row([.. actions]));
-        if (!active) form.Add(Text("Starting a server saves its settings. The first map in the rotation plays first.", "muted"));
-        return Card([.. form]);
+        var match = Card([.. form]);
+        Gtk.gtk_widget_set_hexpand(access, true);
+        Gtk.gtk_widget_set_hexpand(match, true);
+        var panels = Adaptive(access, match, 920, 14);
+        var controls = Row([.. actions]);
+        return active ? Stack(panels, controls) : Stack(panels, controls,
+            Text("Starting a server saves its settings. The first map in the rotation plays first.", "muted"));
     }
 
     nint HostingRotation()
@@ -130,7 +151,7 @@ internal sealed partial class Window
             bool known = available.Contains(map) || available.Contains(HostingCatalog.StockMap(map.ToLowerInvariant()));
             string origin = files.TryGetValue(map, out var file) ? $" · Custom · {file}" : known ? "" : " · unavailable";
             Task Move(int to) => ChangeHosted(hosted with { Maps = rotation.RemoveAt(at).Insert(to, map) });
-            settings.Add(Row(Text($"{at + 1}.  {content.MapTitle(map)}{origin}",
+            settings.Add(Row(Scene(map), Text($"{at + 1}.  {content.MapTitle(map)}{origin}",
                     known ? "body" : "warning"), Space(),
                 Button("Move Up", () => Move(at - 1), "quiet", at > 0),
                 Button("Move Down", () => Move(at + 1), "quiet", at + 1 < rotation.Length),

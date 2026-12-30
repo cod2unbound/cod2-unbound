@@ -12,6 +12,15 @@ internal sealed partial class Window
         "Launch" or "Join" or "Join…" or "Join again" or "Play" or "Watch" or "Watch From Here" or
             "Watch Here" or "Start Server" or "Start and Play" => "play",
         "Stop" or "Stop Checking" or "Stop Server" or "Stop refreshing" => "square",
+        "Add Colours…" or "Hide Colours" => "tags",
+        "Write a server.cfg…" or "Save…" => "save",
+        "Add to Steam…" => "gamepad-2",
+        "Back to About" or "Back to Server" => "chevron-left",
+        "Preview" or "View" or "Review Report" => "eye",
+        "Next Map" => "arrow-right",
+        "Generate" or "Change Key…" or "Add Key…" => "key-round",
+        "Save Setup" or "Export" or "Export Server…" => "upload",
+        "Get Started" or "Continue" or "Open CoD2 Unbound" => "arrow-right",
         "Pause" => "pause",
         "Home" => "house",
         "Servers" or "Find a Server" or "Open Servers" => "radio",
@@ -76,11 +85,34 @@ internal sealed partial class Window
     [DllImport(Toolkit)] static extern int gtk_switch_get_active(nint widget);
     [DllImport(Toolkit)] static extern void gtk_button_set_alignment(nint button, float x, float y);
 
-    static nint Segments(params nint[] items)
+    [DllImport(Toolkit)] static extern int gtk_widget_is_sensitive(nint widget);
+
+    nint Choices(string[] labels, int index, Func<int, Task> change) =>
+        Segments([.. labels.Select((label, i) => Button(label,
+            () => i == index ? Task.CompletedTask : change(i), i == index ? "selected" : "quiet", icon: ""))]);
+
+    nint Segments(params nint[] items)
     {
         var group = Widget(Box(false, 2, items), "segments");
         gtk_widget_set_halign(group, 1);
         gtk_widget_set_valign(group, 3);
+        CloseCallback move = (button, ev, _) =>
+        {
+            if (gdk_event_get_keyval(ev, out uint key) == 0 || gdk_event_get_state(ev, out uint state) == 0 ||
+                (state & 0x1C0000CD) != 0) return 0;
+            int delta = Marshal.PtrToStringUTF8(gdk_keyval_name(key)) switch { "Left" => -1, "Right" => 1, _ => 0 };
+            if (delta == 0) return 0;
+            int start = Array.IndexOf(items, button);
+            for (int step = 1; step < items.Length; step++)
+            {
+                var item = items[(start + step * delta + items.Length) % items.Length];
+                if (gtk_widget_is_sensitive(item) == 0) continue;
+                gtk_widget_grab_focus(item);
+                break;
+            }
+            return 1;
+        };
+        foreach (var item in items) On(item, "key-press-event", move);
         return group;
     }
 

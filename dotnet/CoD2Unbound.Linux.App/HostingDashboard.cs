@@ -46,7 +46,8 @@ internal sealed partial class Window
         [
             Row(Text(view.Name, "heading"), Space(), Text(view.PhaseText, view.CanJoin ? "success" : "muted")),
             Text($"{view.Address}  ·  {edition}  ·  {reach}  ·  {(settings.Rules == HostedRules.Zpam ? "Competitive · zPAM" : "Public rules")}", "muted"),
-            Text($"{board.Map}  ·  {board.GameType}  ·  {board.PlayerCount} players"),
+            Row(Scene(view.State.Status?.Map ?? "", 100), Text($"{board.Map}  ·  {board.GameType}", "heading"),
+                Space(), Icon("users"), Text($"{board.PlayerCount} players", "code")),
             Row(Button("Refresh", PollHosting), Button("Next Map", async () =>
             {
                 await PollHosting();
