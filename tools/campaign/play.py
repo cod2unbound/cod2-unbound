@@ -110,7 +110,7 @@ def drive_route(lines):
             allowed = '.wasdxczegqrh12bvj' + ('f' if words[0] in ('look', 'aim') else '')
             if (not all(math.isfinite(v) and abs(v) <= 1e6 for v in (x, y, z))
                     or not 1 <= len(keys) <= 8 or set(keys) - set(allowed) or keys.count('f') > 1
-                    or len(result) >= 256):
+                    or len(result) >= 1024):
                 raise ValueError
         except ValueError as exc:
             raise ValueError(f'invalid drive instruction on line {n}') from exc
