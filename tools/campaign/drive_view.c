@@ -413,7 +413,7 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
     if (!o.mounted && SpReposition(&driver.tactics,&o)) o.seen = 0;
     /* Aiming pauses travel. Keep the requested stance while firing
        instead of standing up in the doorway where we spotted someone. */
-    if (o.seen && driver.current < driver.count) {
+    if ((o.seen || o.use || o.reloading) && driver.current < driver.count) {
         const char *stance = strpbrk(driver.legs[driver.current].keys,"cz");
         if (stance) out.keys[0] = *stance;
     }

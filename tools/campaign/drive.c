@@ -288,7 +288,11 @@ void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)
     if (o->use && !t->planted && (!t->used || now-t->lastUse >= 12)) {
         t->used = 1;
         t->lastUse = now;
-        *out = (SpControls){o->pitch,o->yaw,"e"};
+        /* Releasing the stance for even one command can start a
+           stand-up transition over the lip of a trench. */
+        const char *stance = strpbrk(out->keys,"cz");
+        char key = stance ? *stance : o->prone ? 'z' : 0;
+        *out = (SpControls){o->pitch,o->yaw,{'e',key,0}};
         if (o->plant) {
             t->planted = 1;
             t->retreat = now+28;
@@ -320,7 +324,10 @@ void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)
     } else {
         t->walk = t->scan = t->crouchUntil = 0;
         /* Do not walk around a corner while unable to return fire. */
-        if (o->reloading || reload) *out = (SpControls){o->pitch,o->yaw,"c"};
+        if (o->reloading || reload) {
+            int prone = o->prone || strchr(out->keys,'z');
+            *out = (SpControls){o->pitch,o->yaw,{prone ? 'z' : 'c',0}};
+        }
     }
     if (o->seen && o->armed && o->clip && !o->reloading) {
         out->pitch = o->aimPitch;

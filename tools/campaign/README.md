@@ -496,7 +496,9 @@ leave the heading unchanged. For a visible gun or tank it uses estimated braking
 and retreat distances of 1,200 and 480 units to leave room for a blast.
 The recovery timing and steering thresholds are test choices.
 Except during a `move`, combat pauses a leg and keeps its crouch or
-prone stance while firing.
+prone stance while firing. The driver holds the requested stance
+when pressing Use and stays low to reload. This keeps the player
+behind the lip of a trench while deploying smoke.
 Compass navigation resumes after the last leg.
 The steering distances, aim samples, fire cadence, fog threshold, recovery
 and withdrawal delays are test choices. They do not set game rules.
