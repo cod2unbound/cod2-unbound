@@ -249,6 +249,12 @@ sending the soldier back to the start of the link.
 When a script accepts a radius around a goal and its exact node has no route,
 the search can finish at the cheapest reachable node inside that area.
 The normal arrival test still decides when to send the goal event.
+For an isolated goal with spawn flag 1, the search can also approach
+along linked nodes until the remaining walk is clear. This interpretation
+of the flag and the existing 192-unit limit for the final walk are
+estimates. The soldier must still walk the last stretch, checking other
+bodies and obstacles on every step. Beltot uses these marks for the
+squad walking to meet the truck.
 
 [actor_calls.inc](actor_calls.inc) enumerates named stops by class for
 reacquisition, specialized spawning, aiming, grenades and

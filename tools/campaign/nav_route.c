@@ -230,7 +230,8 @@ int NavNext(Nav *g, unsigned start, unsigned goal, NavAgent a, double *cost)
     return NavNextWithin(g,start,goal,a,0,cost);
 }
 
-int NavNextWithin(Nav *g, unsigned start, unsigned goal, NavAgent a, float radius, double *cost)
+static int Route(Nav *g, unsigned start, unsigned goal, NavAgent a, float radius,
+                 int finishStance, double *cost)
 {
     if (start >= g->count || !NavAllowed(g, goal, a))
         return -1;
@@ -254,9 +255,17 @@ int NavNextWithin(Nav *g, unsigned start, unsigned goal, NavAgent a, float radiu
         }
         /* Preserve the route to the precise mark whenever it exists.
            Otherwise the first settled point in its area is cheapest. */
-        if (radius > 0 && nearby < 0 && u != (int)start &&
-            NavDistance2(g->nodes[u].pos,g->nodes[goal].pos) <= radius*radius)
-            nearby = u;
+        if (radius > 0 && nearby < 0 && u != (int)start) {
+            const float *from = g->nodes[u].pos, *to = g->nodes[goal].pos;
+            float d = NavDistance2(from,to);
+            if (!finishStance && d <= radius*radius)
+                nearby = u;
+            /* An isolated mark still requires a clear walk from the
+               last waypoint. Getting near it does not finish the order. */
+            if (finishStance && d < radius*radius && g->trace &&
+                NavSafeSegment(g,from,to,a.team) && !g->trace(g->context,from,to,finishStance))
+                nearby = u;
+        }
         int k = 0;
         while (2*k+1 < count) {
             int child = 2*k+1;
@@ -291,6 +300,16 @@ int NavNextWithin(Nav *g, unsigned start, unsigned goal, NavAgent a, float radiu
         return s[nearby].first;
     }
     return -1;
+}
+
+int NavNextWithin(Nav *g, unsigned start, unsigned goal, NavAgent a, float radius, double *cost)
+{
+    return Route(g,start,goal,a,radius,0,cost);
+}
+
+int NavNextToMark(Nav *g, unsigned start, unsigned goal, NavAgent a, int stance)
+{
+    return Route(g,start,goal,a,NAV_APPROACH,stance,NULL);
 }
 
 /* Evaluate exactly the same samples during planning and movement. A

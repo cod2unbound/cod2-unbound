@@ -9,7 +9,7 @@ enum { NAV_STAND = 1, NAV_CROUCH = 2, NAV_PRONE = 4, NAV_ANY = 7, NAV_AIR = 8, N
        NAV_HOP_STEPS = 20, NAV_CLIMB_STEPS = 36, NAV_MOUNT_STEPS = 20,
        NAV_WINDOW_STEPS = 32, NAV_DROP_STEPS = 20, NAV_WALK_UNITS = 6 };
 /* Estimate for elevated walking marks: standing height plus one step. */
-enum { NAV_MARK_DROP = 72 + 18 };
+enum { NAV_MARK_DROP = 72 + 18, NAV_APPROACH = 192 };
 /* surfaceflags.c assigns playerclip and monsterclip separate bits. */
 enum { NAV_PLAYER_MASK = 0x02810011, NAV_SOLDIER_MASK = 0x02820011 };
 /* SightTracePassed includes opaque clips. A shot or blast uses its
@@ -76,6 +76,7 @@ int NavForget(Nav *, const char *);
 int NavNearest(const Nav *, const float *, NavAgent);
 int NavNext(Nav *, unsigned, unsigned, NavAgent, double *);
 int NavNextWithin(Nav *, unsigned, unsigned, NavAgent, float, double *);
+int NavNextToMark(Nav *, unsigned, unsigned, NavAgent, int);
 int NavAdmits(const Nav *, unsigned, NavAgent);
 int NavAllowed(const Nav *, unsigned, NavAgent);
 int NavSafeSegment(const Nav *, const float *, const float *, int);

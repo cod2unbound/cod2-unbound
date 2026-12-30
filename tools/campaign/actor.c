@@ -482,6 +482,10 @@ static int NextLink(SpSquad *s, SpSoldier *a, int goal)
     Nav *g = s->nav;
     float radius = s->scripted && a->order == ACT_NODE && !a->volume.generation &&
         g->world->bodies[g->nodes[goal].id.slot].radius > 0 ? a->radius : 0;
+    const NavNode *mark = g->nodes+goal;
+    if (s->scripted && a->order == ACT_NODE && !a->volume.generation && !radius &&
+        !mark->count && (mark->flags & 1))
+        return NavNextToMark(g,a->anchor,goal,a->agent,a->stance);
     return NavNextWithin(g,a->anchor,goal,a->agent,radius,NULL);
 }
 
@@ -570,7 +574,7 @@ static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
     /* Take a short final approach from a waypoint or a new position.
        A brief opening halfway around a corner can close after one
        step and send the soldier back to the same waypoint forever. */
-    if (s->scripted && a->next < 0 && NavDistance2(Pos(s,a),to) < 192*192 && Clear(s,a,to) &&
+    if (s->scripted && a->next < 0 && NavDistance2(Pos(s,a),to) < NAV_APPROACH*NAV_APPROACH && Clear(s,a,to) &&
         Walk(s,a,to)) {
         a->anchor = a->next = -1;
         return "approach-mark";

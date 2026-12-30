@@ -315,6 +315,25 @@ static void CrowdedStart(void)
     nodes[0].pos[0] = 0;
     assert(ActorTick(&squad) && a->anchor == 0 && !NavDistance2(p,nodes[0].pos));
     assert(ActorTick(&squad) && a->next == 1 && p[0] > 5.99f && p[0] < 6.01f);
+    /* An isolated scripted goal beyond the last linked node needs
+       a walk to that node first. A blocked final sweep is not a route. */
+    memcpy(p,nodes[0].pos,sizeof(nodes[0].pos));
+    nodes[2].pos[0] = 426;
+    a->anchor = 0;
+    a->radius = 0;
+    assert(ActorOrder(&squad,a,ACT_NODE,2,NULL,(SpId){0}));
+    assert(ActorTick(&squad) && a->next < 0 && !p[0]);
+    nodes[2].flags = 1;
+    wall = 3;
+    assert(ActorTick(&squad) && a->next < 0 && !p[0]);
+    wall = 0;
+    assert(ActorTick(&squad) && a->next == 1 && p[0] > 5.99f && !a->arrived);
+    for (int tick = 0; tick < 90 && !a->arrived; ++tick) {
+        float before = p[0];
+        assert(ActorTick(&squad) && p[0]-before <= 6.01f);
+        if (p[0] < nodes[2].pos[0]) assert(!a->arrived);
+    }
+    assert(a->arrived && p[0] == nodes[2].pos[0]);
     SpEnd(&h);
 }
 
