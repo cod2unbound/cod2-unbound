@@ -335,8 +335,45 @@ static void Traversal(void)
     SpEnd(&h);
 }
 
+static int InBrush(SpId id, const float *p)
+{
+    return id.slot >= 1 && id.slot <= 3 && p[0] > 0;
+}
+
+static void TeamContacts(void)
+{
+    const char map[] =
+        "{\"classname\" \"trigger_multiple\" \"model\" \"*1\" \"spawnflags\" \"10\"}"
+        "{\"classname\" \"trigger_once\" \"model\" \"*2\" \"spawnflags\" \"9\"}"
+        "{\"classname\" \"trigger_multiple\" \"model\" \"*3\"}";
+    SpHost h = {0};
+    SpRecord records[8] = {0};
+    SpWorld w;
+    SpSquad squad;
+    Nav g = {.world=&w};
+    assert(SpBegin(&h, 8, 1) && SpSpawn(&h));
+    assert(SpParse(&h, records, map, sizeof(map)));
+    assert(SpSpawn(&h) && SpSpawn(&h) && SpPrepare(&w,&h,records,""));
+    assert(ActorInit(&squad,&g,3,7,NULL));
+    squad.inVolume = InBrush;
+    assert(ActorAdd(&squad,h.entities[0].pose.id,NAV_ALLY,1));
+    assert(ActorAdd(&squad,h.entities[4].pose.id,NAV_ALLY,1));
+    assert(ActorAdd(&squad,h.entities[5].pose.id,NAV_AXIS,1));
+    h.entities[0].pose.origin[0] = 1;
+    assert(ActorTick(&squad) && !h.pending);
+    h.entities[4].pose.origin[0] = h.entities[5].pose.origin[0] = 1;
+    assert(ActorTick(&squad) && h.pending == 2);
+    assert(h.queue[0].source.slot == 1 && h.queue[0].attacker.slot == 4);
+    assert(h.queue[1].source.slot == 2 && h.queue[1].attacker.slot == 5);
+    assert(ActorTick(&squad) && h.pending == 3 && h.queue[2].attacker.slot == 4);
+    w.bodies[4].dead = 1;
+    assert(ActorTick(&squad) && h.pending == 3);
+    SpEnd(&h);
+}
+
 int main(void)
 {
+    TeamContacts();
     CrowdedStart();
     CrowdedCorner();
     Traversal();

@@ -1,5 +1,6 @@
 #include "actor.h"
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 const SpField soldierFields[] = {
@@ -677,6 +678,36 @@ static int Think(SpSquad *s, SpSoldier *a)
     return 1;
 }
 
+/* Local trigger contents distinguish axis, allies and neutral actors.
+   The map's team bits are in a different order from navigation masks.
+   Test the final pose even for actors moved by an animation this tick. */
+static int ActorContacts(SpSquad *s)
+{
+    SpWorld *w = s->nav->world;
+    SpHost *h = w->host;
+    for (unsigned i = 1; i < h->count; ++i) {
+        SpBody *b = w->bodies+i;
+        if ((b->trigger != SP_TOUCH && b->trigger != SP_ONCE) ||
+            b->dead || b->fired || !b->brush || !SpResolve(h,b->id)) continue;
+        const char *flags = SpRead(w->records+i,"spawnflags");
+        int teams = flags ? atoi(flags) & 7 : 0;
+        if (!teams) continue;
+        for (unsigned j = 0; j < s->count; ++j) {
+            SpSoldier *a = s->soldiers+j;
+            int bit = a->agent.team == NAV_AXIS ? 1 : a->agent.team == NAV_ALLY ? 2 : 4;
+            if (!(teams & bit) || !a->agent.who.slot || !Alive(s,a) ||
+                !s->inVolume(b->id,Pos(s,a))) continue;
+            if (!SpEmit(h,b->id,"trigger")) return 0;
+            h->queue[h->pending-1].attacker = a->agent.who;
+            if (b->trigger == SP_ONCE) {
+                b->fired = 1;
+                break;
+            }
+        }
+    }
+    return 1;
+}
+
 int ActorTick(SpSquad *s)
 {
     if (s->nav->changed && s->nav->changed(s->nav->context))
@@ -688,5 +719,5 @@ int ActorTick(SpSquad *s)
         else if (!a->passive && !Think(s, a))
             return 0;
     }
-    return !s->log || !ferror(s->log);
+    return (!s->inVolume || ActorContacts(s)) && (!s->log || !ferror(s->log));
 }

@@ -30,6 +30,22 @@ class TestActors(unittest.TestCase):
         self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
         self.assertIn(b'stopped ' + stop, result.stdout.splitlines(), (result.stdout, result.stderr))
 
+    def test_use_prompt_starts_disabled(self):
+        self.run_script(b'''
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            if (a.useable) unexpected_prompt();
+            a.useable = true;
+            a setcursorhint("HINT_NONE");
+            a sethintstring("USE");
+            if (!a.useable) missing_prompt();
+            a.useable = false;
+            if (a.useable) stuck_prompt();
+            complete();
+        }
+        ''', b'function complete')
+
     def test_position_order_finishes_current_idle_cycle(self):
         self.run_script(b'''
         #using_animtree("fixture");

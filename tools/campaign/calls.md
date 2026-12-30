@@ -96,7 +96,13 @@ the original executable remain unverified.
 * A `trigger_multiple` checks contact every player frame, following
   `G_TouchTriggers` and `Touch_Multi` in this tree. This is an estimate
   for single player. An objective can start listening while the player
-  is already inside, after the last defender falls.
+  is already inside, after the last defender falls. Flag 8 excludes
+  the player. For brush triggers, estimate the three actor bits from
+  the local trigger contents and the maps' team-specific listeners.
+  Bits 1, 2 and 4 admit Axis, Allied and neutral soldiers respectively.
+  Use the living actor's pose and pass that actor to the listener.
+  A soldier starts with Use disabled. `HINT_NONE` leaves custom text
+  available without an icon. Other cursor icons remain unsupported.
 * For scripted shots the probe uses the installed minimum spread and
   damage ranges. Deliberate misses pass 32 units to either side of the
   firing line, or 48 for a prone target. These offsets are estimates.

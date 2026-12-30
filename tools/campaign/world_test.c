@@ -67,7 +67,8 @@ static void SustainedContact(void)
 {
     const char map[] =
         "{\"classname\" \"trigger_multiple\" \"model\" \"*3\"}"
-        "{\"classname\" \"trigger_once\" \"model\" \"*3\"}";
+        "{\"classname\" \"trigger_once\" \"model\" \"*3\"}"
+        "{\"classname\" \"trigger_multiple\" \"model\" \"*3\" \"spawnflags\" \"10\"}";
     SpHost h = {0};
     SpRecord records[4] = {0};
     SpWorld w;

@@ -354,6 +354,11 @@ int SpCheckTriggers(SpWorld *w, int use, SpContact contact)
         SpBody *b = w->bodies + i;
         if (!b->trigger || b->dead || b->fired || b->trigger == SP_DAMAGE || !SpResolve(h, b->id))
             continue;
+        /* SP_trigger_multiple omits the player contents bit on flag 8.
+           Actor and vehicle contacts are checked independently. */
+        if ((b->trigger == SP_ONCE || b->trigger == SP_TOUCH) &&
+            (atoi(Value(w->records+i,"spawnflags")) & 8))
+            continue;
         SpPose *pose = &h->entities[i].pose;
         const float *o = pose->origin;
         int inside = b->trigger == SP_LOOK ? w->look && w->look(b,pose,&h->state) :

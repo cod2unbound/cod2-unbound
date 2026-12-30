@@ -311,7 +311,8 @@ void Scr_GetObjectField(unsigned cls, int n, int field)
             PushField(field, v);
         else if (field == 3)
             Scr_AddString("");
-        else if ((field >= 7 && field < 10) || !strcmp(fields[field],"grenadeammo"))
+        else if ((field >= 7 && field < 10) || !strcmp(fields[field],"grenadeammo") ||
+                 !strcmp(fields[field],"useable"))
             Scr_AddInt(0);
     }
 }
@@ -1752,6 +1753,13 @@ static void LookAtText(scr_entref_t ref)
     }
 }
 static void SetHint(scr_entref_t ref) { Flag(ref,"hintstring",Copy(Scr_GetType(0)==3 ? Scr_GetIString(0) : Scr_GetString(0))); }
+static void SetCursorHint(scr_entref_t ref)
+{
+    /* A soldier can offer custom Use text without an icon. Do not
+       discard the text or claim support for other cursor images. */
+    if (strcasecmp(Scr_GetString(0),"HINT_NONE")) Stop("method setcursorhint icon");
+    Flag(ref,"cursorhint","HINT_NONE");
+}
 static void GrenadeTouch(scr_entref_t ref, const char *enabled)
 {
     Entity(ref.classnum,ref.entnum);
@@ -1958,6 +1966,7 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "makevehicleunusable")) return (BuiltinMethod)VehicleLock;
     if (!strcmp(name, "enablelinkto")) return (BuiltinMethod)EnableLink;
     if (!strcmp(name, "sethintstring")) return (BuiltinMethod)SetHint;
+    if (!strcmp(name, "setcursorhint")) return (BuiltinMethod)SetCursorHint;
     if (!strcmp(name, "enablegrenadetouchdamage")) return (BuiltinMethod)EnableGrenadeTouch;
     if (!strcmp(name, "disablegrenadetouchdamage")) return (BuiltinMethod)DisableGrenadeTouch;
     if (!strcmp(name, "detachall")) return (BuiltinMethod)DetachAll;
