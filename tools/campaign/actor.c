@@ -316,6 +316,37 @@ static int Clear(SpSquad *s, SpSoldier *a, const float *p)
     return a->noclip || ClearHull(s,a,p,a->stance);
 }
 
+/* Two ranks can pin one another against a stair wall. Only a follower
+   gives ground, and only to a live teammate immediately ahead. Let the
+   back rank make room for the front rank on the next decision. */
+static int GiveWay(SpSquad *s, SpSoldier *a, float *next, const float *to)
+{
+    if (!s->scripted || a->order != ACT_FOLLOW) return 0;
+    float *p = Pos(s,a);
+    if (!NavWalkStep(p,to,next)) return 0;
+    float dx = next[0]-p[0], dy = next[1]-p[1];
+    for (unsigned i = 0; i < s->count; ++i) {
+        SpSoldier *b = s->soldiers+i;
+        if (b == a || b->noclip || !b->agent.who.slot || b->agent.team != a->agent.team ||
+            !Alive(s,b) || !(s->nav->world->bodies[b->agent.who.slot].contents & 0x02000000))
+            continue;
+        float idle[3];
+        const float *q = BodyOrigin(s,b,idle);
+        float x = next[0]-q[0], y = next[1]-q[1];
+        if (fabsf(next[2]-q[2]) >= 72 || x*x+y*y >= 30*30 ||
+            NavDistance2(next,q) > NavDistance2(p,q)) continue;
+        next[2] = p[2];
+        for (int side = 1; side >= -1; --side) {
+            float scale = side ? .70710678f : 1;
+            next[0] = p[0] - (dx + side*dy)*scale;
+            next[1] = p[1] - (dy - side*dx)*scale;
+            if (Clear(s,a,next)) return 1;
+        }
+        return 0;
+    }
+    return 0;
+}
+
 static int Walk(SpSquad *s, SpSoldier *a, const float *to)
 {
     float *p = Pos(s, a), next[3];
@@ -342,10 +373,23 @@ static int Walk(SpSquad *s, SpSoldier *a, const float *to)
         if (!Clear(s, a, next)) {
             next[0] = p[0]+dy;
             next[1] = p[1]-dx;
-            if (!Clear(s, a, next))
-                return 0;
+            if (!Clear(s, a, next)) {
+                if (!GiveWay(s,a,next,to)) return 0;
+                Log(s,a,"yield");
+            } else Log(s,a,"sidestep");
+        } else Log(s,a,"sidestep");
+    } else if (s->scripted && a->order == ACT_FOLLOW && !a->follow.slot &&
+               a->stance == NAV_STAND && s->followStep > 6 && s->followStep <= 12 &&
+               NavDistance2(p,Host(s)->entities[0].pose.origin) >= 192*192) {
+        /* Finish a standing run stride in a second swept step. Never
+           lengthen a sidestep or carry excess distance past a corner. */
+        memcpy(p,next,sizeof(next));
+        float d = sqrtf(NavDistance2(p,to));
+        if (d > 0) {
+            float scale = fminf(1,(s->followStep-6)/d);
+            for (int k = 0; k < 3; ++k) next[k] = p[k]+(to[k]-p[k])*scale;
+            if (!Clear(s,a,next)) memcpy(next,p,sizeof(next));
         }
-        Log(s, a, "sidestep");
     }
     memcpy(p, next, sizeof(next));
     s->moves++;

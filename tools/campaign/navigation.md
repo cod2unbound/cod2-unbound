@@ -136,6 +136,15 @@ choices. These are test inputs, pending measurements against gameplay.
   within 320 units. A claim requires an occluded eye when a threat is
   known. The default approach distance is 180, the goal radius 24, the
   minimum following radius 36 and movement six units per 50 ms tick.
+  Standing soldiers catching up to the player outside the 192-unit
+  short approach use the horizontal root travel of the installed
+  `combatrun_forward_1` clip. At 117.77 units over 16 frames at 30 Hz
+  this gives 11.04 units per tick. Both parts of a stride must clear
+  the hull sweep. Missing data or a stride outside 6 to 12 units
+  keeps the walking step. The clip choice, switch distance and bounds
+  are estimates. When both sides of a narrow passage are blocked,
+  a follower can back up one walking step to make room for a teammate.
+  The order of the diagonal and straight retreat attempts is estimated.
 * In the headless stress test the initial seed is 1. The host's linear
   recurrence spaces shots six
   to nine ticks apart. The stress run staggers the first shot by slot

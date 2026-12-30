@@ -180,6 +180,13 @@ void ActorVMReady(SpWorld *w)
     if (!vm.collision(&vm.graph) || !ActorInit(&vm.squad, &vm.graph, 1024, 1, NULL))
         Failure("actor-world", 0);
     vm.squad.scripted = vm.scripted;
+    if (vm.scripted) {
+        const SpClip *run = MissionNamedClip("combatrun_forward_1");
+        if (run->frames > 0) {
+            float travel = hypotf(run->finish[0]-run->start[0],run->finish[1]-run->start[1]);
+            vm.squad.followStep = travel * run->rate / run->frames * SP_TICK_MS / 1000;
+        }
+    }
     vm.squad.goalListener = GoalListener;
     VehicleSquad(&vm.squad);
     if (getenv("COD2_CAMPAIGN_TRACE")) vm.squad.log = stderr;

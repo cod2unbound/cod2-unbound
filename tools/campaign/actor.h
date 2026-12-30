@@ -19,6 +19,7 @@ typedef struct {
     int (*inVolume)(SpId, const float *);
     int (*goalListener)(SpId);
     int scripted;
+    float followStep;
     void (*engage)(SpId);
     SpSoldier *soldiers;
     unsigned count, capacity, seed;
