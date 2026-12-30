@@ -59,6 +59,8 @@ plays the Moscow opening, verifies Continue and credits, and checks that
 an incompatible save is refused. It removes its test database afterwards.
 
 The client presents the worker's completed WebGL image at swap. SDL keeps
-the original canvas for input. A second canvas displays the transferred
-image, with at most one waiting for a refresh. This is necessary because
-the synchronous game loop stays on its pthread between frames.
+the original canvas for input. The worker reads back a frame into one
+reusable RGBA buffer. On the next refresh the page copies it into one
+reusable image for the display canvas. The worker never queues another
+image while that buffer is in use. This bounds display memory even when
+the synchronous game loop runs ahead of the browser.

@@ -1,24 +1,22 @@
-// The original canvas continues receiving SDL keyboard and mouse events.
+// SDL keeps the original canvas for keyboard, pointer lock and mouse events.
+// WebGL gives us bottom-up rows. The display canvas flips them in CSS.
 if (!ENVIRONMENT_IS_PTHREAD) {
   Module['attachDisplay'] = (display, show) => {
-    const target = display.getContext('bitmaprenderer');
+    const target = display.getContext('2d', {alpha:false});
     if (!target) throw Error('This browser cannot display the campaign.');
-    for (const worker of [...PThread.unusedWorkers, ...PThread.runningWorkers]) {
-      worker.addEventListener('message', event => {
-        if (!event.data?.campaignFrame) return;
-        event.stopImmediatePropagation();
-        const {campaignFrame, pending} = event.data;
-        // The script clock can advance faster than the compositor in
-        // checks. Keep at most one transferred frame per refresh.
-        requestAnimationFrame(() => {
-          try {
-            target.transferFromImageBitmap(campaignFrame);
-            show();
-          } finally {
-            Atomics.store(HEAP32, pending >> 2, 0);
-          }
-        });
-      }, true);
-    }
+    let image;
+    Module['present'] = (width, height, pixels, pending) => {
+      requestAnimationFrame(() => {
+        if (!image || image.width !== width || image.height !== height) {
+          display.width = width;
+          display.height = height;
+          image = target.createImageData(width, height);
+        }
+        image.data.set(HEAPU8.subarray(pixels, pixels + image.data.length));
+        Atomics.store(HEAP32, pending >> 2, 0);
+        target.putImageData(image, 0, 0);
+        show();
+      });
+    };
   };
 }
