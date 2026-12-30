@@ -2802,3 +2802,9 @@ rounds up. Windows keeps its multimedia clock and uses a high-resolution
 timer for the portion known to remain, falling back to the original yield
 if the timer is unavailable. The integer frame budget, competitive limit,
 simulation clock and command packet schedule are unchanged.
+
+## Unaligned message fields
+
+A packet can put a two- or four-byte field directly after a single byte.
+The message reader and writer copy the bytes without assuming alignment.
+The field widths, signed values and wire bytes stay the same.

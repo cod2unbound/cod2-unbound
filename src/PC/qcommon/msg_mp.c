@@ -725,9 +725,9 @@ static inline __attribute__((always_inline)) int MSG_ReadShort_core(msg_t *msg)
 {
     int readcount = msg->readcount;
     int next = readcount + 2;
-    int result;
+    short result;
     if (next <= msg->cursize) {
-        result = *(short *)(msg->data + readcount);
+        memcpy(&result, msg->data + readcount, sizeof(result));
         msg->readcount = next;
         return result;
     }
@@ -747,7 +747,7 @@ static inline __attribute__((always_inline)) int MSG_ReadLong_core(msg_t *msg)
     int next = readcount + 4;
     int result;
     if (next <= msg->cursize) {
-        result = *(int *)(msg->data + readcount);
+        memcpy(&result, msg->data + readcount, sizeof(result));
         msg->readcount = next;
         return result;
     }
@@ -938,7 +938,8 @@ static inline __attribute__((always_inline)) void MSG_WriteShort_core(msg_t *msg
     int cursize = msg->cursize;
     int newsize = cursize + 2;
     if (newsize <= msg->maxsize) {
-        *(short *)(msg->data + cursize) = (short)c;
+        short value = (short)c;
+        memcpy(msg->data + cursize, &value, sizeof(value));
         msg->cursize = newsize;
         return;
     }
@@ -951,7 +952,8 @@ void MSG_WriteShort(msg_t *msg, int c)
     int cursize = msg->cursize;
     int newsize = cursize + 2;
     if (newsize <= msg->maxsize) {
-        *(short *)(msg->data + cursize) = (short)c;
+        short value = (short)c;
+        memcpy(msg->data + cursize, &value, sizeof(value));
         msg->cursize = newsize;
         return;
     }
@@ -964,7 +966,7 @@ static inline __attribute__((always_inline)) void MSG_WriteLong_core(msg_t *msg,
     int cursize = msg->cursize;
     int newsize = cursize + 4;
     if (newsize <= msg->maxsize) {
-        *(int *)(msg->data + cursize) = c;
+        memcpy(msg->data + cursize, &c, sizeof(c));
         msg->cursize = newsize;
         return;
     }
@@ -977,7 +979,7 @@ void MSG_WriteLong(msg_t *msg, int c)
     int cursize = msg->cursize;
     int newsize = cursize + 4;
     if (newsize <= msg->maxsize) {
-        *(int *)(msg->data + cursize) = c;
+        memcpy(msg->data + cursize, &c, sizeof(c));
         msg->cursize = newsize;
         return;
     }
