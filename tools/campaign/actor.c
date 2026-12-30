@@ -554,7 +554,7 @@ static const char *MountLadder(SpSquad *s, SpSoldier *a, int goal)
 
 /* A teammate at a group mark can fill the middle of a passage even
    when neither endpoint is occupied. Probe one body width on both sides.
-   In open ground the normal sidestep is enough. */
+   Away from the destination in open ground a sidestep is enough. */
 static int NarrowPassage(Nav *g, const float *p, int stance)
 {
     float side[3];
@@ -590,7 +590,11 @@ static int RegroupRoute(SpSquad *s, SpSoldier *a, int goal, int next)
             NavDistance2(group->pos,g->nodes[goal].pos) > b->radius*b->radius) continue;
         float idle[3];
         const float *p = BodyOrigin(s,b,idle);
-        if (!NarrowPassage(g,p,a->stance)) continue;
+        /* Plan the last bend before the direct approach takes over.
+           A sidestep there can lose sight of the mark and send the
+           soldier back to the same junction on every attempt. */
+        if (NavDistance2(p,g->nodes[goal].pos) > NAV_APPROACH*NAV_APPROACH &&
+            !NarrowPassage(g,p,a->stance)) continue;
         if (count == g->dangerCount) plan = *g;
         plan.dangers[count++] = (NavDanger){.pos={p[0],p[1],p[2]-72},.radius=30,.height=144,
                                             .teams=a->agent.team,.expires=Host(s)->state.tick+1};

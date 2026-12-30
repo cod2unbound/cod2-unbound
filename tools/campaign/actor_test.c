@@ -519,19 +519,26 @@ static void CrowdedCorner(void)
     nodes[3].pos[0] = 240;
     SpSoldier *b = squad.soldiers+1;
     b->noclip = b->passive = 0;
-    b->radius = w.bodies[nodes[4].id.slot].radius = 200;
+    b->radius = w.bodies[nodes[4].id.slot].radius = 220;
     memcpy(h.entities[1].pose.origin,(float[3]){60,24,0},sizeof(nodes[0].pos));
     assert(ActorOrder(&squad,b,ACT_NODE,4,NULL,(SpId){0}));
     assert(ActorTick(&squad) && b->arrived);
-    for (int test = 0; test < 3; test++) {
-        wall = test ? 13 : 0;
-        nodes[0].count = test == 2 ? 1 : 2;
+    /* A soldier on the final approach can also block the direct link
+       at a bend, even with room to move beside him on one map axis.
+       Keep the normal open-ground route farther from the mark. */
+    const struct { int goalX, wall, exits, next; } cases[] = {
+        {255, 0, 2, 1}, {255, 13, 2, 2}, {255, 13, 1, 1}, {240, 0, 2, 2}
+    };
+    for (unsigned i = 0; i < sizeof(cases)/sizeof(*cases); i++) {
+        nodes[3].pos[0] = cases[i].goalX;
+        wall = cases[i].wall;
+        nodes[0].count = cases[i].exits;
         memset(h.entities[0].pose.origin,0,sizeof(nodes[0].pos));
         a->anchor = 0;
         assert(ActorOrder(&squad,a,ACT_NODE,3,NULL,(SpId){0}));
-        assert(ActorTick(&squad) && a->next == (test == 1 ? 2 : 1));
+        assert(ActorTick(&squad) && a->next == cases[i].next);
         assert(!g.dangerCount && !a->arrived && b->arrived && h.entities[1].pose.origin[0] == 60);
-        if (test == 1) {
+        if (a->next == 2) {
             for (int i = 0; i < 80 && !a->arrived; i++) assert(ActorTick(&squad));
             assert(a->arrived);
         }
