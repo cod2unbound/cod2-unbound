@@ -57,6 +57,15 @@ int main(void)
     assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,records,ladder,sizeof(ladder)));
     assert(SpPrepare(&w,&h,records,"") && !NavLoad(&g,&w,data,size));
     assert(g.links[0].ladder && !g.links[1].ladder);
+    records[1].fields[2].value = "step_down";
+    assert(!NavLoad(&g,&w,data,size));
+    assert(g.links[0].ledge == NAV_STEP_DOWN && !g.links[1].ledge);
+    records[1].fields[2].value = "step_up";
+    assert(!NavLoad(&g,&w,data,size) && !g.links[0].ledge);
+    records[1].fields[1].value = "0 0 -32";
+    assert(!NavLoad(&g,&w,data,size));
+    assert(g.links[0].ledge == NAV_STEP_UP && !g.links[1].ledge);
+    records[1].fields[2].value = "ladder_down";
     records[1].fields[1].value = "0 0 0";
     assert(!NavLoad(&g,&w,data,size) && !g.links[0].ladder);
     SpEnd(&h);

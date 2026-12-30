@@ -423,15 +423,14 @@ static const char *Traverse(SpSquad *s, SpSoldier *a)
     if (!edge) return "no-edge";
     int climb = edge->ladder;
     const float *from = g->nodes[a->anchor].pos, *to = g->nodes[a->next].pos;
-    int steps = climb ? NavClimbSteps(from,to) : edge->window ? NAV_WINDOW_STEPS :
-                edge->drop ? NAV_DROP_STEPS : NAV_HOP_STEPS;
+    int steps = climb ? NavClimbSteps(from,to) : NavArcSteps(edge);
     if (climb) {
         NavClimbPoint(from,to,a->hopStep+1,next);
         float yaw = atan2f(to[1]-from[1],to[0]-from[0])*57.29578f;
         if (to[2] < from[2] && a->hopStep >= NAV_MOUNT_STEPS) yaw += 180;
         Host(s)->entities[a->agent.who.slot].pose.angles[1] = yaw;
     } else NavHopPoint(from,to,a->hopRise,a->hopStep+1,steps,edge->wallHop,next);
-    int hull = NAV_CROUCH|NAV_AIR|(climb ? NAV_CLIMB : edge->window ? NAV_WINDOW : edge->drop ? NAV_DROP : 0);
+    int hull = climb ? NAV_CROUCH|NAV_AIR|NAV_CLIMB : NavArcHull(edge);
     if (!ClearHull(s,a,next,hull))
         return climb ? "blocked-ladder" : "blocked-hop";
     memcpy(Pos(s,a),next,sizeof(next));
@@ -442,6 +441,7 @@ static const char *Traverse(SpSquad *s, SpSoldier *a)
         a->hopStep = a->hopRise = 0;
     }
     if (climb) return to[2] < from[2] ? "ladder-down" : "ladder-up";
+    if (edge->ledge) return edge->ledge == NAV_STEP_DOWN ? "step-down" : "step-up";
     return edge->window ? "window-climb" : edge->drop ? "jump-down" : "wall-hop";
 }
 
@@ -618,9 +618,17 @@ static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
             return LeaveMark(s,a,goal) ? "leave-mark" : "no-route";
     }
     if (a->next != goal && Occupied(s, a, a->next) && !RoundCorner(s,a,goal)) {
-        a->agent.avoid = a->next;
-        a->next = -1;
-        return "occupied";
+        /* Two occupied exits can alternate forever. At a junction,
+           try a route around both before waiting for a place to open. */
+        int next = -1;
+        if (s->scripted && a->agent.avoid >= 0 && NavDistance2(Pos(s,a),from->pos) <= .01f)
+            next = NavDetour(g,a->anchor,goal,a->agent,a->next);
+        if (next < 0 || (next != goal && Occupied(s,a,next))) {
+            a->agent.avoid = a->next;
+            a->next = -1;
+            return "occupied";
+        }
+        a->next = next;
     }
     NavNode *dest = g->nodes+a->next;
     const NavLink *edge = NavEdge(g,a->anchor,a->next);
@@ -630,6 +638,14 @@ static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
         return Traverse(s,a);
     }
     a->stance = NavStance((edge->stances ? edge->stances : dest->stance) & a->agent.stances);
+    float side[3];
+    if (s->scripted && NavDistance2(Pos(s,a),from->pos) <= .01f &&
+        NavDoorStep(g,from,dest,a->stance,side)) {
+        if (!Clear(s,a,side)) return "blocked-step";
+        memcpy(Pos(s,a),side,sizeof(side));
+        s->moves++;
+        return "door-step";
+    }
     if (!Walk(s, a, dest->pos))
         return "blocked-step";
     if (NavDistance2(Pos(s, a), dest->pos) <= .01f) {

@@ -231,7 +231,7 @@ int NavNext(Nav *g, unsigned start, unsigned goal, NavAgent a, double *cost)
 }
 
 static int Route(Nav *g, unsigned start, unsigned goal, NavAgent a, float radius,
-                 int finishStance, double *cost)
+                 int finishStance, int occupied, double *cost)
 {
     if (start >= g->count || !NavAllowed(g, goal, a))
         return -1;
@@ -283,7 +283,7 @@ static int Route(Nav *g, unsigned start, unsigned goal, NavAgent a, float radius
             NavLink *e = g->links+n->first+j;
             int v = e->to;
             double alt = s[u].cost+e->cost;
-            if (alt >= s[v].cost || !Pass(g, u, e, a))
+            if (v == occupied || alt >= s[v].cost || !Pass(g, u, e, a))
                 continue;
             s[v].cost = alt;
             s[v].first = u == (int)start ? v : s[u].first;
@@ -304,12 +304,17 @@ static int Route(Nav *g, unsigned start, unsigned goal, NavAgent a, float radius
 
 int NavNextWithin(Nav *g, unsigned start, unsigned goal, NavAgent a, float radius, double *cost)
 {
-    return Route(g,start,goal,a,radius,0,cost);
+    return Route(g,start,goal,a,radius,0,-1,cost);
+}
+
+int NavDetour(Nav *g, unsigned start, unsigned goal, NavAgent a, int occupied)
+{
+    return Route(g,start,goal,a,0,0,occupied,NULL);
 }
 
 int NavNextToMark(Nav *g, unsigned start, unsigned goal, NavAgent a, int stance)
 {
-    return Route(g,start,goal,a,NAV_APPROACH,stance,NULL);
+    return Route(g,start,goal,a,NAV_APPROACH,stance,-1,NULL);
 }
 
 /* Evaluate exactly the same samples during planning and movement. A
@@ -380,6 +385,27 @@ static int WalkClear(Nav *g, const float *from, const float *to, int stance)
     return 0;
 }
 
+/* A hinged door may still catch a shoulder at the edge of a scripted
+   starting mark. Test one lateral step and the complete walk out.
+   Recompute the step at departure so moving brushes need no new state. */
+int NavDoorStep(Nav *g, const NavNode *from, const NavNode *to, int stance, float *side)
+{
+    const float *p = from->pos, *q = to->pos;
+    if (!g->groundMarks || !g->trace || !from->type || strcmp(from->type,"Scripted") ||
+        g->trace(g->context,p,q,stance) != 2) return 0;
+    float dx = q[0]-p[0], dy = q[1]-p[1], length = hypotf(dx,dy);
+    if (length < NAV_WALK_UNITS) return 0;
+    for (int sign = 1; sign >= -1; sign -= 2) {
+        float scale = sign*NAV_WALK_UNITS/length;
+        side[0] = p[0]-scale*dy;
+        side[1] = p[1]+scale*dx;
+        side[2] = p[2];
+        if (!g->trace(g->context,p,side,stance|NAV_STEP) &&
+            WalkClear(g,side,q,stance)) return 1;
+    }
+    return 0;
+}
+
 static void CheckHull(Nav *g, const NavNode *from, NavLink *e, int hull)
 {
     NavNode *to = g->nodes+e->to;
@@ -398,10 +424,21 @@ static void CheckHull(Nav *g, const NavNode *from, NavLink *e, int hull)
         }
         return;
     }
-    if (!g->groundMarks || (!e->collision && !e->window && !e->drop)) return;
-    if (e->wallHop || e->window || e->drop) {
-        int steps = e->window ? NAV_WINDOW_STEPS : e->drop ? NAV_DROP_STEPS : NAV_HOP_STEPS;
-        int airHull = hull|NAV_CROUCH|NAV_AIR|(e->window ? NAV_WINDOW : e->drop ? NAV_DROP : 0);
+    if (!g->groundMarks) return;
+    int ledge = !hull && e->ledge;
+    if (!e->collision && !e->window && !e->drop && !ledge) {
+        /* Leaving a climb, a long sweep can float above the lip while
+           the soldier's first grounded steps run straight into it. */
+        if (!hull && !e->wallHop && from->pos[2] - to->pos[2] > 18 &&
+            from->type && (!strcmp(from->type,"Negotiation End") ||
+                           !strcmp(from->type,"Negotiation Begin")) &&
+            !WalkClear(g,from->pos,to->pos,NavStance(to->stance)))
+            e->collision = 1;
+        return;
+    }
+    if (e->wallHop || e->window || e->drop || ledge) {
+        int steps = NavArcSteps(e);
+        int airHull = hull|NavArcHull(e);
         e->collision = 1;
         for (int rise = 4; rise <= 64; rise += 4) {
             float a[3], b[3];
@@ -430,6 +467,9 @@ static void CheckHull(Nav *g, const NavNode *from, NavLink *e, int hull)
         e->stances = NAV_CROUCH;
         e->collision = 0;
     }
+    float side[3];
+    if (!hull && e->collision == 2 && NavDoorStep(g,from,to,NavStance(to->stance),side))
+        e->collision = 0;
 }
 
 void NavCheckLink(Nav *g, const NavNode *from, NavLink *e)
@@ -445,12 +485,14 @@ void NavCheckLink(Nav *g, const NavNode *from, NavLink *e)
 
 /* Retest each affected link once. A single enclosing box would also
    sweep all the paths between two distant doors. */
-static int Intersects(const float *a, const float *b, const NavBounds *boxes, unsigned count)
+static int Intersects(const float *a, const float *b, const NavBounds *boxes, unsigned count,
+                      float side)
 {
     float lo[3], hi[3];
     for (int k = 0; k < 3; ++k) {
-        lo[k] = fminf(a[k],b[k]);
-        hi[k] = fmaxf(a[k],b[k]);
+        float margin = k < 2 ? side : 0;
+        lo[k] = fminf(a[k],b[k])-margin;
+        hi[k] = fmaxf(a[k],b[k])+margin;
     }
     for (unsigned i = 0; i < count; ++i) {
         int k = 0;
@@ -465,9 +507,12 @@ void NavCheckNear(Nav *g, const NavBounds *boxes, unsigned count)
     if (boxes && !count) return;
     for (unsigned i = 0; i < g->count; i++) {
         NavNode *from = g->nodes+i;
+        /* A moving brush may touch the sidestep but miss the straight link. */
+        float side = g->groundMarks && from->type && !strcmp(from->type,"Scripted") ?
+                     NAV_WALK_UNITS : 0;
         for (unsigned j = 0; j < from->count; j++) {
             NavLink *e = g->links+from->first+j;
-            if (!boxes || Intersects(from->pos,g->nodes[e->to].pos,boxes,count))
+            if (!boxes || Intersects(from->pos,g->nodes[e->to].pos,boxes,count,side))
                 NavCheckLink(g,from,e);
         }
     }

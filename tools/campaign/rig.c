@@ -199,6 +199,8 @@ static const char *BasePose(const SpCastMember *a, int posture)
 {
     if (posture == NAV_MOUNT) return "ladder_climbon";
     if (posture == NAV_DESCEND) return "ladder_climbdown";
+    if (posture == NAV_STEP_DOWN) return "step_down_low_wall";
+    if (posture == NAV_STEP_UP) return "step_up_low_wall";
     if (!a->weapon) return "standunarmed_idle_loop";
     if (posture == NAV_PRONE) return "prone_aim_idle";
     if (SpActorAiming(a->id))
@@ -213,6 +215,7 @@ static void Settle(SpMission *mission, SpPose *pose, const SpCastMember *a, int 
        walkable surface without shifting attached riders or jumps. */
     if (posture != NAV_AIR && posture != NAV_CLIMB && posture != NAV_WINDOW && posture != NAV_DROP &&
         posture != NAV_MOUNT && posture != NAV_DESCEND &&
+        posture != NAV_STEP_DOWN && posture != NAV_STEP_UP &&
         Human(mission,a) && !e->parent.generation && (!a->scripted || fabsf(a->finish[2]) < 8)) {
         vec3_t to, mins = {-4,-4,0}, maxs = {4,4,8};
         memcpy(to,p.origin,sizeof(to));
@@ -423,7 +426,8 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
     const char *clip = a->motion.animation;
     if (!clip && Human(mission,a)) {
         if (posture == NAV_CLIMB) clip = "ladder_climbup";
-        else if (posture == NAV_MOUNT || posture == NAV_DESCEND) clip = BasePose(a,posture);
+        else if (posture == NAV_MOUNT || posture == NAV_DESCEND ||
+                 posture == NAV_STEP_DOWN || posture == NAV_STEP_UP) clip = BasePose(a,posture);
         else if (posture == NAV_WINDOW) clip = "windowclimb";
         else if (posture == NAV_DROP) clip = "jump_down_56";
         else if (posture == NAV_AIR) clip = "traverse_wallhop";

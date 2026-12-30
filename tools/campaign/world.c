@@ -26,6 +26,7 @@ const SpField spMotionFields[] = {
 const SpField spWorldFields[] = {
     SP_FIELD(SpWorld, start, "slot+generation"), SP_FIELD(SpWorld, vehicle, "slot+generation"),
     SP_FIELD(SpWorld, blockedButtons, "mask"), SP_FIELD(SpWorld, healthShield, "bool"),
+    SP_FIELD(SpWorld, playerIgnoresRadiusDamage, "bool"),
     SP_FIELD(SpWorld, playerStance, "i32"),
     SP_FIELD(SpWorld, using, "bool"), SP_FIELD(SpWorld, records, "string-pairs[]"),
     SP_FIELD(SpWorld, bodies, "body[]"), {0}
