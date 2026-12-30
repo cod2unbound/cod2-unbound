@@ -454,6 +454,47 @@ static void ShellImpact(void)
     SpEnd(&h);
 }
 
+static void OrderedShot(void)
+{
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    Fleet f;
+    const char map[] =
+        "{\"classname\" \"script_vehicle\" \"model\" \"demo\" \"vehicletype\" \"heavy\"}"
+        "{\"classname\" \"script_vehicle\" \"model\" \"demo\" \"vehicletype\" \"heavy\" \"origin\" \"400 0 0\"}";
+    const VehicleDef def = {.kind="tank",.name="heavy",.weapon="main",.traverse=60,
+                            .left=180,.right=180,.up=30,.down=15};
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,NULL,&def,1));
+    assert(RideInit(&f) && GunsInit(&f,NULL,0));
+    Gun *g = GunAdd(&f,h.entities[1].pose.id);
+    assert(g);
+    h.entities[0].pose.origin[1] = 200;
+    /* A script points the gun at a spot and calls FireTurret from
+       its turret_fire listener. The round must cross the hull. */
+    g->aimPoint = 1;
+    g->offset[0] = 600;
+    g->offset[2] = 12;
+    GunRequest(&f,g);
+    assert(GunsStep(&f) && g->firing);
+    assert(w.bodies[2].health == 980);
+    /* Re-enter the listener on the shot event. Merely tracking the
+       next vehicle afterwards must not fire a second round. */
+    GunRequest(&f,g);
+    assert(!g->requested);
+    g->aimPoint = 0;
+    g->target = h.entities[2].pose.id;
+    g->offset[0] = 0;
+    for (unsigned i = 0; i <= g->def.cooldown; ++i) {
+        ++h.state.tick;
+        assert(GunsStep(&f) && !g->firing && w.bodies[2].health == 980);
+    }
+    GunRequest(&f,g);
+    assert(GunsStep(&f) && g->firing && w.bodies[2].health == 960);
+    SpEnd(&h);
+}
+
 static void Driver(void)
 {
     SpHost h = {0};
@@ -538,6 +579,7 @@ int main(void)
     BuriedMarker();
     HighRoad();
     ShellImpact();
+    OrderedShot();
     Driver();
     Mounts();
     Damage();

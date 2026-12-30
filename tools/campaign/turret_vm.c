@@ -239,7 +239,7 @@ static void StopFire(scr_entref_t ref)
 
 static void RestorePitch(scr_entref_t ref) { CallsGunRest(level,Get(ref),1); }
 
-static void Request(scr_entref_t ref) { Get(ref)->requested = 1; }
+static void Request(scr_entref_t ref) { GunRequest(level,Get(ref)); }
 static void Left(scr_entref_t ref) { TurretField(Get(ref),"leftarc",1); }
 static void Right(scr_entref_t ref) { TurretField(Get(ref),"rightarc",1); }
 static void Top(scr_entref_t ref) { TurretField(Get(ref),"toparc",1); }

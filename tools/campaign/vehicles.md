@@ -80,6 +80,11 @@ still supply movement while attached. The rope script controls travel.
 The host estimates normalized input from forward and right commands,
 limiting diagonal length to one. The original scaling is unverified.
 
+A shot at a fixed point follows the barrel to the first body or wall.
+A crew can request fire in response to a firing notification. Repeating
+the request while publishing that same shot does not queue another
+round for the next target. An order on a later tick still works.
+
 Route markers can sit above the road. A downward trace places moving
 trucks and tracked vehicles on the road and applies the same height
 offset to the riders. The script still sees the route coordinates. An

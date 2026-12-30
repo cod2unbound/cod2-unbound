@@ -302,6 +302,15 @@ int GunShot(Fleet *f, Gun *g, const float *from, const float *to)
                              gun->iExplosionOuterDamage,attacker,index,hit.surface);
 }
 
+void GunRequest(Fleet *f, Gun *g)
+{
+    /* Some crews call FireTurret from their turret_fire listener.
+       Publishing this very shot can re-enter that listener. Do not
+       turn it into a new order for the next target after reload. */
+    if (g->firing && g->next == f->world->host->state.tick+g->def.cooldown) return;
+    g->requested = 1;
+}
+
 static int Think(Fleet *f, Gun *g)
 {
     SpHost *h = f->world->host;
@@ -370,6 +379,9 @@ static int Think(Fleet *f, Gun *g)
         return 1;
     }
     g->requested = 0;
+    /* A coordinate gives the bearing only. Resolve the first hull
+       along the barrel just as for an untargeted shot. */
+    if (vehicle && g->aimPoint) return GunDirected(f,g,muzzle,0);
     return GunShot(f,g,muzzle,aim);
 }
 
