@@ -184,6 +184,11 @@ int CombatBlastExcept(SpSquad *s, const float *origin, float radius, float inner
         float point[3];
         memcpy(point,p,sizeof(point));
         if (a) {
+            float feet[3];
+            if (h->entities[i].parent.generation) {
+                ActorShotOrigin(s,a,feet);
+                p = feet;
+            }
             float height = a->stance == NAV_PRONE ? 30 : a->stance == NAV_CROUCH ? 50 : 72;
             for (int j = 0; j < 2; j++)
                 point[j] = fminf(p[j]+15,fmaxf(p[j]-15,origin[j]));

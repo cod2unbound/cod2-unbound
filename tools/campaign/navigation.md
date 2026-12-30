@@ -194,6 +194,10 @@ choices. These are test inputs, pending measurements against gameplay.
   Visible soldiers use the bones of their current models and clips.
   The test uses the nearest exposed point on a stance box for blast
   damage, an approximation at corners and behind low walls.
+  For a soldier linked to a vehicle, the current animation can place
+  the body away from its attachment. The native client samples the
+  clip's root motion for that box, the firing position and the test
+  player's sight checks. The script still sees the attachment point.
 * The window runs the installed difficulty, pain and death scripts.
   Weapon lists supply clip sizes and burst timing. The combat adapter
   uses the rifle reload clips for each stance. The exact choice of

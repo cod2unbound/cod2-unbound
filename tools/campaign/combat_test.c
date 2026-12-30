@@ -18,6 +18,11 @@ static unsigned Protection(SpId id)
     return id.slot == 3 ? SP_HIT_BULLET | SP_HIT_GRENADE | SP_HIT_SPLASH : 0;
 }
 
+static void CrewFeet(SpId id, float *feet)
+{
+    if (id.slot == 2) feet[1] += 100;
+}
+
 int main(void)
 {
     SpHost h = {0};
@@ -152,5 +157,14 @@ int main(void)
     assert(CombatHit(&squad,tank->id,self,1,&gun,0,0,eye,end,.25f));
     assert(tank->health == 40);
     assert(CombatBlast(&squad,origin,2,20,10,(SpId){0},0) && tank->health == 20);
+    /* A linked loader stands beside the gun. His script position is
+       the shared turret pivot even when his feet are in the blast. */
+    h.entities[2].parent = tank->id;
+    squad.settleActor = CrewFeet;
+    vec3_t crew = {180,100,24}, pivot = {180,0,24};
+    int health = world.bodies[2].health;
+    assert(CombatBlast(&squad,pivot,10,5,5,self,1) && world.bodies[2].health == health);
+    assert(CombatBlast(&squad,crew,10,5,5,self,1) && world.bodies[2].health == health-5);
+    assert(h.entities[2].pose.origin[1] == 0);
     SpEnd(&h);
 }

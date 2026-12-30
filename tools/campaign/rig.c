@@ -93,23 +93,29 @@ int SpRigCreate(SpRig *rig, int handle, const char **models, const char **tags, 
     return rig->object != NULL;
 }
 
+static float RootOffset(const XAnim *anims, float time, const vec3_t *base, float *origin)
+{
+    extern void XAnimGetAbsDelta(const XAnim *,unsigned,float *,float *,float);
+    float turn[2], offset[3];
+    XAnimGetAbsDelta(anims,1,turn,offset,time);
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j) origin[i] += base[j][i]*offset[j];
+    return atan2f(turn[0],turn[1])*360/(float)M_PI;
+}
+
 static void Transform(SpRig *rig, GfxEntity *out, const float *angles, int rootMotion)
 {
     GfxEntity entity = *out;
     AnglesToAxis(angles, entity.axis);
     if (rootMotion && rig->tree) {
         extern float XAnimGetTime(const XAnimTree *,unsigned);
-        extern void XAnimGetAbsDelta(const XAnim *,unsigned,float *,float *,float);
         extern void MatrixMultiply(const float (*)[3],const float (*)[3],float (*)[3]);
-        float turn[2], offset[3], yaw[3] = {0};
+        float yaw[3] = {0};
         vec3_t axis[3], base[3];
-        XAnimGetAbsDelta(rig->anims,1,turn,offset,XAnimGetTime(rig->tree,1));
-        yaw[1] = atan2f(turn[0],turn[1])*360/(float)M_PI;
+        yaw[1] = RootOffset(rig->anims,XAnimGetTime(rig->tree,1),entity.axis,entity.origin);
         AnglesToAxis(yaw,axis);
         memcpy(base,entity.axis,sizeof(base));
         MatrixMultiply(axis,base,entity.axis);
-        for (int i = 0; i < 3; ++i)
-            for (int j = 0; j < 3; ++j) entity.origin[i] += base[j][i]*offset[j];
         memcpy(entity.lighting.origin,entity.origin,sizeof(entity.origin));
         entity.lighting.origin[2] += 24;
     }
@@ -233,6 +239,42 @@ static void Settle(SpMission *mission, SpPose *pose, const SpCastMember *a, int 
    to this trace and never borrow a previous frame's skinning buffers. */
 static SpMission *level;
 
+static int CollisionClip(SpRig *rig, const char *clip)
+{
+    typedef struct Entry { const char *clip; XAnim *anims; XAnimTree *tree; struct Entry *next; } Entry;
+    static Entry *cache;
+    Entry *entry = cache;
+    while (entry && strcmp(entry->clip,clip)) entry = entry->next;
+    if (!entry) {
+        if (!XAnimPrecache(clip,Hunk_AllocXAnimPrecache)) return 0;
+        entry = Hunk_AllocXAnimClient(sizeof(*entry));
+        entry->clip = clip;
+        entry->anims = XAnimCreateAnims("collision",2,Hunk_AllocXAnimClient);
+        XAnimBlend(entry->anims,0,"root",1,1,0);
+        XAnimCreate(entry->anims,1,clip);
+        entry->tree = XAnimCreateTree(entry->anims,Hunk_AllocXAnimClient);
+        entry->next = cache;
+        cache = entry;
+    }
+    rig->anims = entry->anims;
+    rig->tree = entry->tree;
+    return 1;
+}
+
+/* Several crew members can share the same turret attachment. Sample the
+   root at this tick, including clips that start and finish in different
+   places. The parent transform remains the script and rendering anchor. */
+static void LinkedFeet(const SpPose *pose, const SpCastMember *a, float *feet)
+{
+    if (!a->scripted || !a->motion.animation) return;
+    SpRig rig = {0};
+    if (!CollisionClip(&rig,a->motion.animation)) return;
+    float time = ClipTime(&a->motion,level->world->host->state.tick);
+    vec3_t axis[3];
+    AnglesToAxis(pose->angles,axis);
+    RootOffset(rig.anims,time,axis,feet);
+}
+
 static void SettleActor(SpId id, float *feet)
 {
     const SpCastMember *a = level->actors[id.slot];
@@ -241,7 +283,8 @@ static void SettleActor(SpId id, float *feet)
     SpPose pose = e->pose;
     float time;
     Settle(level,&pose,a,SpActorPosture(id,&time),e);
-    feet[2] = pose.origin[2];
+    memcpy(feet,pose.origin,sizeof(pose.origin));
+    if (e->parent.generation) LinkedFeet(&pose,a,feet);
 }
 
 typedef struct {
@@ -257,23 +300,7 @@ static int SampleRig(Sample *sample, const SpCastMember *a, const char *clip, fl
     SpRig *rig = &sample->rig;
     DObj *object = &sample->object;
     if (clip) {
-        typedef struct Entry { const char *clip; XAnim *anims; XAnimTree *tree; struct Entry *next; } Entry;
-        static Entry *cache;
-        Entry *entry = cache;
-        while (entry && strcmp(entry->clip,clip)) entry = entry->next;
-        if (!entry) {
-            if (!XAnimPrecache(clip,Hunk_AllocXAnimPrecache)) return 0;
-            entry = Hunk_AllocXAnimClient(sizeof(*entry));
-            entry->clip = clip;
-            entry->anims = XAnimCreateAnims("collision",2,Hunk_AllocXAnimClient);
-            XAnimBlend(entry->anims,0,"root",1,1,0);
-            XAnimCreate(entry->anims,1,clip);
-            entry->tree = XAnimCreateTree(entry->anims,Hunk_AllocXAnimClient);
-            entry->next = cache;
-            cache = entry;
-        }
-        rig->anims = entry->anims;
-        rig->tree = entry->tree;
+        if (!CollisionClip(rig,clip)) return 0;
         SpRigPlay(rig,1,1,0);
         XAnimSetTime(rig->tree,1,a->motion.animation ? ClipTime(&a->motion,level->world->host->state.tick) : fmaxf(0,windowTime));
     }
@@ -332,15 +359,18 @@ static int TracePose(const SpPose *pose, const SpCastMember *a, int rifle,
     float windowTime;
     int posture = SpActorPosture(p.id,&windowTime);
     Settle(level,&p,a,posture,e);
+    vec3_t center;
+    memcpy(center,p.origin,sizeof(center));
+    if (e->parent.generation) LinkedFeet(&p,a,center);
     float delta[3], length = 0, projection = 0;
     for (int j = 0; j < 3; ++j) {
         delta[j] = to[j]-from[j];
         length += delta[j]*delta[j];
-        projection += delta[j]*(p.origin[j]-from[j]);
+        projection += delta[j]*(center[j]-from[j]);
     }
     float t = length ? fminf(*fraction,fmaxf(0,projection/length)) : 0;
     for (int j = 0; j < 3; ++j)
-        if (fabsf(from[j]+delta[j]*t-p.origin[j]) > 112+fabsf(a->finish[j])) return 0;
+        if (fabsf(from[j]+delta[j]*t-center[j]) > 112+fabsf(a->finish[j])) return 0;
     const char *clip = a->motion.animation;
     if (!clip && Human(level,a)) clip = posture == NAV_WINDOW ? "windowclimb" :
         posture == NAV_DROP ? "jump_down_56" : BasePose(a,posture);

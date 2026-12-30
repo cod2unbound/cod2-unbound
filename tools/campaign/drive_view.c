@@ -131,6 +131,11 @@ static void Observe(SpMission *m, SpObservation *o)
         /* Test the silhouette, including crouching or prone soldiers.
            The rendered feet can settle below an elevated path node.
            Continue down through the visible pose in that case. */
+        vec3_t feet;
+        if (e->parent.generation && a->scripted && m->settleActor) {
+            m->settleActor(a->id,feet);
+            p = feet;
+        }
         static const float heights[] = {61,46,36,22,13,0,-13,-26,-39,-52};
         for (unsigned k = 0; k < sizeof(heights)/sizeof(*heights); ++k) {
             vec3_t q = {p[0],p[1],p[2]+heights[k]};
