@@ -17,11 +17,16 @@ public static partial class SetupDiscovery
         Encoding.UTF8.GetByteCount(path) > MaximumDataPathBytes ? DataPathTooLong : null;
 
     public static ImmutableArray<GameInstallation> Complete(IGameFiles files, string? preferred,
-        IEnumerable<GameInstallation> installations, Func<string, bool>? unfinishedSteam = null) =>
-        [.. installations.Where(copy => GameSettings.SafeEngineText(copy.DataPath) &&
+        IEnumerable<GameInstallation> installations, Func<string, bool>? unfinishedSteam = null,
+        StringComparer? pathComparer = null)
+    {
+        // Linux can have distinct installations differing only in case.
+        pathComparer ??= StringComparer.OrdinalIgnoreCase;
+        return [.. installations.Where(copy => GameSettings.SafeEngineText(copy.DataPath) &&
                 Inspect(files, copy.DataPath, unfinishedSteam).State == SetupDataState.Found)
-            .DistinctBy(copy => copy.DataPath, StringComparer.OrdinalIgnoreCase)
-            .OrderByDescending(copy => string.Equals(copy.DataPath, preferred, StringComparison.OrdinalIgnoreCase))];
+            .DistinctBy(copy => copy.DataPath, pathComparer)
+            .OrderByDescending(copy => pathComparer.Equals(copy.DataPath, preferred))];
+    }
 
     public static GameInstallation? FirstCompleteOverlongCopy(IGameFiles files, IEnumerable<GameInstallation> installations,
         Func<string, bool>? unfinishedSteam = null) =>
