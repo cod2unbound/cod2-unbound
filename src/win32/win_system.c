@@ -3,6 +3,7 @@
 #if COD2_WINDOWS_NATIVE
 #include "platform/macos_system.h"
 #include "win_paths.h"
+#include "platform/frame_wait.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -28,15 +29,45 @@ void MacSystem_ObserveFrame(int engineTime)
     (void)engineTime;
 }
 
-void MacSystem_WaitUntil(uint64_t deadline)
+#if !defined(DEDICATED)
+#ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
+#define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
+#endif
+
+void Sys_WaitForFrame(uint64_t deadline)
 {
-    /* Sleep to about 2 ms short, then spin: Sleep can wake a timer tick late. */
+    /* Only the main loop uses this auto-reset timer. Older systems that
+     * cannot arm a high resolution timer retain the original yield. */
+    static HANDLE timer;
+    static int tried;
+    static frameWait_t state;
+    if (!tried) {
+        tried = 1;
+        timer = CreateWaitableTimerExW(NULL, NULL, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                                       TIMER_MODIFY_STATE | SYNCHRONIZE);
+    }
+    if (!timer) {
+        Sleep(0);
+        return;
+    }
     uint64_t now = MacSystem_Nanoseconds();
-    if (deadline > now && deadline - now > 2000000)
-        Sleep((DWORD)((deadline - now - 2000000) / 1000000));
-    while (MacSystem_Nanoseconds() < deadline)
-        ;
+    if (deadline <= now)
+        return;
+    frameSlice_t slice = FrameWait_Plan(&state, now, deadline);
+    if (slice.wake > now) {
+        LARGE_INTEGER due;
+        due.QuadPart = -(LONGLONG)((slice.wake - now + 99) / 100);
+        if (!SetWaitableTimer(timer, &due, 0, NULL, NULL, FALSE) ||
+            WaitForSingleObject(timer, INFINITE) != WAIT_OBJECT_0) {
+            Sleep(0);
+            return;
+        }
+        FrameWait_Observe(&state, slice.wake, MacSystem_Nanoseconds());
+    }
+    while (MacSystem_Nanoseconds() < slice.end)
+        YieldProcessor();
 }
+#endif
 
 char *MacSystem_HomePath(void)
 {

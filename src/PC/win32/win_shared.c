@@ -51,32 +51,31 @@ int Sys_MillisecondsRaw(void)
 #endif
 }
 
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK && !defined(DEDICATED)
 #include "platform/macos_system.h"
+#include "platform/frame_wait.h"
 void Sys_WaitUntilMilliseconds(unsigned int target)
 {
     uint64_t now = MacSystem_Nanoseconds();
-#if COD2_LINUX_CLIENT
-    /* timeGetTime rounds at the half millisecond. Aim for the first
-     * instant it reports the target, including across 32-bit wrap. */
-    const uint64_t offset = 500000;
-#else
-    const uint64_t offset = 0;
-#endif
-    uint64_t whole = (now + offset) / 1000000;
-    int32_t remaining = (int32_t)(sys_timeBase + target - (uint32_t)whole);
-    if (remaining <= 0)
+    uint32_t tick = sys_timeBase + target;
+#if COD2_WINDOWS_NATIVE
+    /* The multimedia clock and performance counter have unrelated epochs.
+     * Only whole ticks before the last are guaranteed to remain. */
+    int32_t left = (int32_t)(tick - (uint32_t)timeGetTime());
+    static uint32_t lastTarget;
+    static uint64_t deadline;
+    deadline = FrameWait_TickDeadline(now, left, tick == lastTarget ? deadline : 0);
+    lastTarget = tick;
+    if (deadline <= now) {
+        extern void Win_SleepMs(unsigned int milliseconds);
+        Win_SleepMs(0);
         return;
-    uint64_t deadline = (whole + remaining) * 1000000 - offset;
-#if COD2_LINUX_CLIENT
-    extern void LinuxSystem_WaitForFrame(uint64_t deadline);
-    LinuxSystem_WaitForFrame(deadline);
+    }
 #else
-    /* Continue pumping input and packets at least every half millisecond. */
-    if (deadline > now + 500000)
-        deadline = now + 500000;
-    MacSystem_WaitUntil(deadline);
+    uint64_t deadline = FrameWait_Deadline(now, tick);
 #endif
+    if (deadline > now)
+        Sys_WaitForFrame(deadline);
 }
 #endif
 

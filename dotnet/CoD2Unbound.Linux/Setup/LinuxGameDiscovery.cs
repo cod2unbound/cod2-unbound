@@ -22,13 +22,9 @@ public sealed partial class LinuxGameDiscovery(string home, IEnumerable<string> 
     public ValueTask<ImmutableArray<GameInstallation>> DiscoverAsync(CancellationToken cancellationToken) =>
         new(Task.Run(() => Discover(cancellationToken), cancellationToken));
 
-    // Validate with Core one copy at a time: its combined list folds paths
-    // that may point to two different Linux mounts.
     public static ImmutableArray<GameInstallation> Complete(IGameFiles files, string? preferred,
         IEnumerable<GameInstallation> installations) =>
-        [.. installations.DistinctBy(copy => copy.DataPath, StringComparer.Ordinal)
-            .Where(copy => !SetupDiscovery.Complete(files, null, [copy], SteamDownloadUnfinished).IsEmpty)
-            .OrderByDescending(copy => copy.DataPath == preferred)];
+        SetupDiscovery.Complete(files, preferred, installations, SteamDownloadUnfinished, StringComparer.Ordinal);
 
     // Resolve only the library root, never steamapps, a manifest, an
     // installation or an archive. All reads reopen the physical path using
@@ -76,10 +72,12 @@ public sealed partial class LinuxGameDiscovery(string home, IEnumerable<string> 
         Prefix(Path.Join(user, ".wine"));
         // Lutris commonly uses ~/Games/<slug> as the Wine prefix. Heroic
         // keeps game folders and prefixes separately. Probe one level only.
-        foreach (string relative in new[] { "Games", "Games/Lutris", "Games/Heroic",
-            "Games/Heroic/Prefixes", "Games/Heroic/Prefixes/default", ".var/app/net.lutris.Lutris/data/lutris/prefixes" })
+        GameFolders(user);
+        foreach (string relative in new[] { ".cxoffice", "Whisky/Bottles",
+            ".var/app/net.lutris.Lutris/data/lutris/prefixes", ".var/app/com.usebottles.bottles/data/bottles/bottles" })
             Games(Path.Join(user, relative));
         Games(Path.Join(data, "lutris/prefixes"));
+        Games(Path.Join(data, "bottles/bottles"));
 
         foreach (string volume in mounts)
         {
@@ -91,7 +89,7 @@ public sealed partial class LinuxGameDiscovery(string home, IEnumerable<string> 
             Steam(Path.Join(volume, "Steam"));
             Add(volume, GameInstallSource.Disc);
             Drive(volume);
-            Games(Path.Join(volume, "Games"));
+            GameFolders(volume);
         }
         return found.ToImmutable();
 
@@ -174,6 +172,13 @@ public sealed partial class LinuxGameDiscovery(string home, IEnumerable<string> 
                 Add(Path.Join(programs, Game), GameInstallSource.Disc);
                 Library(Path.Join(programs, "Steam"), includeProton: false);
             }
+        }
+
+        void GameFolders(string root)
+        {
+            foreach (string relative in new[] { "Games", "Games/Lutris", "Games/Whisky", "Games/Heroic",
+                "Games/Heroic/Prefixes", "Games/Heroic/Prefixes/default" })
+                Games(Path.Join(root, relative));
         }
 
         void Games(string root)

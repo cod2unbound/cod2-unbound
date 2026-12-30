@@ -84,6 +84,13 @@ internal static class GameDiscoveryCases
         string direct = Install(home, "Games/Heroic/Renamed");
         string lutris = Install(home, "Games/call-of-duty-2/drive_c/Program Files/Call of Duty 2");
         string xdg = Install(data, "lutris/prefixes/retail/drive_c/Call of Duty 2");
+        string crossover = Install(home, ".cxoffice/Retail/drive_c/Program Files/Activision/Call of Duty 2");
+        string whisky = Install(home, "Whisky/Bottles/Disc/drive_c/Call of Duty 2");
+        string bottle = Install(data, "bottles/bottles/Disc/drive_c/Call of Duty 2");
+        string mountedHeroic = Install(volume, "Games/Heroic/Prefixes/default/Disc/pfx/drive_c/Games/Call of Duty 2");
+        string mountedLutris = Install(volume, "Games/Lutris/Disc/drive_c/Activision/Call of Duty 2");
+        Directory.CreateSymbolicLink(Path.Join(home, ".cxoffice/Alias"), prefix);
+        Install(home, ".cxoffice/Unrelated/Deep/drive_c/Call of Duty 2");
         string mounted = Install(volume, "Program Files (x86)/Activision/Call of Duty 2");
         string card = Install(volume, "SteamLibrary/steamapps/common/Call of Duty 2");
         string partial = Install(home, "Games/partial", 1);
@@ -101,7 +108,8 @@ internal static class GameDiscoveryCases
         File.CreateSymbolicLink(Path.Join(linked, "iw_00.iwd"), Path.Join(first, "main/iw_00.iwd"));
 
         copies = Discover();
-        string[] expected = [first, third, flatpak, proton, wine, custom, heroic, direct, lutris, xdg, mounted, card, partial, longPath];
+        string[] expected = [first, third, flatpak, proton, wine, custom, heroic, direct, lutris, xdg,
+            crossover, whisky, bottle, mountedHeroic, mountedLutris, mounted, card, partial, longPath];
         Check(copies.Length == expected.Length && expected.ToHashSet(StringComparer.Ordinal)
             .SetEquals(copies.Select(copy => copy.DataPath)), "Prefix, library, mount and link handling");
         Check(Inspect(partial) == SetupDataState.Damaged, "Incomplete copy");

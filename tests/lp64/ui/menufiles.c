@@ -5,7 +5,13 @@
 #include <assert.h>
 #include <ctype.h>
 #include <math.h>
+#if COD2_HOSTED
+/* The engine's headers already supply jmp_buf on this target. */
+extern int setjmp(jmp_buf place) __attribute__((returns_twice));
+extern void longjmp(jmp_buf place, int value) __attribute__((noreturn));
+#else
 #include <setjmp.h>
+#endif
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -47,8 +53,7 @@ enum { MOUSE1 = 0xc8, MOUSE2 = 0xc9, K_CHAR = 0x400, UP = 0x9a, DOWN = 0x9b, LEF
 
 /* ---- Data the engine keeps in its tables ---------------------------------- */
 
-const char str_002157b8[] = "", str_00219524[] = "off", str_00219528[] = "on", str_0021a570[] = "origin",
-           str_0021eb5c[] = "type", str_002ace30[] = "text";
+const char str_002157b8[] = "", str_00219524[] = "off", str_00219528[] = "on", str_0021a570[] = "origin";
 int scriptCommandCount = 28;
 define_t *globaldefines;
 source_t *sourceFiles[64];
@@ -172,7 +177,7 @@ static int silent(void)
 
 /* ---- Drawing: 10 units for each character of a text at scale 1 -------------- */
 
-typedef struct { char text[1100]; float x, y; int cursor; char cursorChar; } draw_t;
+typedef struct { char text[1100]; float x, y, red; int cursor; char cursorChar; } draw_t;
 static draw_t draws[4096];
 static int drawCount, ownerDraws, pictures;
 static float pictureX[64];
@@ -205,26 +210,27 @@ int UI_TextWidth(const char *text, int maxChars, FontHandle font, float scale)
 }
 int UI_TextHeight(FontHandle font, float scale) { (void)font; return (int)fmaxf(-1e9f, fminf(1e9f, 10 * scale)); }
 FontHandle UI_GetFontHandle(int font, float scale) { static int fonts; (void)font; (void)scale; return (FontHandle)&fonts; }
-static void drawn(const char *text, float x, float y, int cursor, int character)
+static void drawn(const char *text, float x, float y, int cursor, int character, const vec_t *color)
 {
     draw_t *entry = &draws[drawCount < 4095 ? drawCount++ : 4095];
     snprintf(entry->text, sizeof(entry->text), "%s", text);
     entry->x = x;
     entry->y = y;
+    entry->red = color ? color[0] : 0;
     entry->cursor = cursor;
     entry->cursorChar = (char)character;
 }
 void UI_DrawText(const char *text, int maxChars, FontHandle font, float x, float y, int h, int v, float scale,
                  const vec_t *color, int style)
 {
-    (void)maxChars; (void)font; (void)h; (void)v; (void)scale; (void)color; (void)style;
-    drawn(text, x, y, -1, 0);
+    (void)maxChars; (void)font; (void)h; (void)v; (void)scale; (void)style;
+    drawn(text, x, y, -1, 0, color);
 }
 void UI_DrawTextWithCursor(const char *text, int maxChars, FontHandle font, float x, float y, int h, int v, float scale,
                            const vec_t *color, int style, int cursor, int character)
 {
-    (void)maxChars; (void)font; (void)h; (void)v; (void)scale; (void)color; (void)style;
-    drawn(text, x, y, cursor, character);
+    (void)maxChars; (void)font; (void)h; (void)v; (void)scale; (void)style;
+    drawn(text, x, y, cursor, character, color);
 }
 void UI_DrawHandlePic(float x, float y, float w, float h, int ha, int va, const vec_t *color, MaterialHandle material)
 {
@@ -292,13 +298,61 @@ void Key_KeynumToStringBuf(int key, char *buffer, int size) { snprintf(buffer, (
 void Key_SetBinding(int key, const char *binding) { (void)key; (void)binding; }
 int Key_GetCatcher(void) { return catcher; }
 void Key_SetCatcher(int value) { catcher = value; }
-void Cbuf_ExecuteText(int when, const char *text) { (void)when; (void)text; }
+const dvar_t *com_sv_running;
+qboolean CL_GameCommand(void) { return 0; }
+qboolean SV_GameCommand(void) { return 0; }
+extern const char *Cmd_Argv(int index);
+extern void Cbuf_Execute(void);
+static int checkingQueue, drained;
+int Dvar_Command(void)
+{
+    if (checkingQueue) {
+        const char *expected[] = {"one", "before", "after", "cmd"};
+        assert(drained < 4 && !strcmp(Cmd_Argv(0), expected[drained]));
+        ++drained;
+    }
+    return 1;
+}
+extern void Cbuf_Init(void);
+extern void Cbuf_AddText(const char *text);
+extern void CL_AddReliableCommand(const char *cmd);
+extern void MSG_Init(msg_t *, byte *, int);
+extern int MSG_ReadBitsCompress(byte *, byte *, int);
+extern int MSG_ReadBits(msg_t *, int);
+extern int MSG_ReadLong(msg_t *);
+extern char *MSG_ReadString(msg_t *);
+cmd_t cmd_texts[1], *cmd_text = cmd_texts;
+int cmd_wait;
+clientConnection_t clientConnections[1];
+clientConnection_t *clc = clientConnections;
+static clientActive_t active;
+static clientActive_t *activePtr = &active;
+clientStatic_t cls;
+void *imp_clc = &clc, *imp_cl = &activePtr;
+static dvar_t off;
+const dvar_t *cl_packetdup = &off, *cl_showSend = &off, *cl_nodelta = &off;
+static int packets;
+void CL_Netchan_Transmit(netchan_t *chan, byte *bytes, int size)
+{
+    static byte decoded[MAX_MSGLEN];
+    msg_t body;
+    assert(chan == &clc->netchan && size > 9);
+    MSG_Init(&body, decoded, sizeof(decoded));
+    body.cursize = MSG_ReadBitsCompress(bytes + 9, decoded, size - 9);
+    assert(MSG_ReadBits(&body, 3) == 2 && MSG_ReadLong(&body) == 1);
+    assert(!strcmp(MSG_ReadString(&body), "prior"));
+    assert(MSG_ReadBits(&body, 3) == 2 && MSG_ReadLong(&body) == 2);
+    assert(!strcmp(MSG_ReadString(&body), "mr 8 3 ready"));
+    assert(MSG_ReadBits(&body, 3) == 3);
+    ++packets;
+}
+void CL_Netchan_TransmitNextFragment(netchan_t *chan) { (void)chan; assert(0); }
 int CIN_PlayCinematic(const char *name, int x, int y, int w, int h, int flags) { (void)name; (void)x; (void)y; (void)w; (void)h; (void)flags; return -1; }
 e_status CIN_RunCinematic(int handle) { (void)handle; return (e_status)0; }
 e_status CIN_StopCinematic(int handle) { (void)handle; return (e_status)0; }
 void CIN_DrawCinematic(int handle) { (void)handle; }
 void CIN_SetExtents(int handle, int x, int y, int w, int h) { (void)handle; (void)x; (void)y; (void)w; (void)h; }
-const char *CL_GetConfigString(int index) { (void)index; return ""; }
+const char *CL_GetConfigString(int index) { return index == 0x4de + 3 ? "a" : ""; }
 int SEH_GetCurrentLanguage(void) { return 0; }
 const char *SEH_StringEd_GetString(const char *key) { return key; }
 const char *UI_SafeTranslateString(const char *key) { return key; }
@@ -870,6 +924,72 @@ static void unknownType(void)
     }
 }
 
+/* Sample every submitted color at several simulated display cadences.
+ * Pointer movement within the button must not restart its pulse. */
+static void hoverTiming(void)
+{
+    const int rates[] = {30, 50, 60, 120, 144, 240};
+    for (size_t r = 0; r < sizeof(rates) / sizeof(*rates); ++r) {
+        reset();
+        open(MENU("focuscolor 1 1 1 1 " BUTTON));
+        itemDef_t *item = Menu_GetFocused(dc)->items[0];
+        for (int frame = 0; frame < 10 * rates[r]; ++frame) {
+            drawCount = 0;
+            dc->realTime = frame * 1000 / rates[r];
+            point(110 + frame % 20, 305);
+            Menu_PaintAll(dc);
+            const draw_t *label = findDraw("fine");
+            assert((item->window.dynamicFlags[0] & 6) == 6);
+            float expected = 0.9f - 0.1f * sinf((float)(dc->realTime / 75));
+            assert(label && fabsf(label->red - expected) < 0.00001f);
+        }
+    }
+    puts("PASS moving hover at simulated 30, 50, 60, 120, 144 and 240 Hz");
+}
+
+static void menuResponse(void)
+{
+    reset();
+    Dvar_RegisterInt("sv_serverId", 8, 0, 100, 0);
+    hacks.ui_scriptMenuAllowResponse = 1;
+    hacks.ui_scriptMenuIndex = 3;
+    clc->state = CA_ACTIVE;
+    Cbuf_Init();
+    Cbuf_AddText("one\n");
+    cmd_wait = 2;
+    CL_AddReliableCommand("prior");
+    assert(load(MENU("onOpen { exec before ; scriptMenuResponse ready ; exec after ; } "
+                     "onClose { scriptMenuResponse closed ; }")));
+    Menus_OpenByName(dc, "a");
+    assert(packets == 1 && cmd_wait == 2);
+    assert(cmd_text->cmdsize == strlen("one\nbefore\nafter\n"));
+    assert(!memcmp(cmd_text->data, "one\nbefore\nafter\n", cmd_text->cmdsize));
+    paint();
+    Menus_CloseAll(dc);
+    assert(packets == 1 && cmd_text->cmdsize == strlen("one\nbefore\nafter\ncmd mr 8 3 closed\n"));
+    assert(!memcmp(cmd_text->data, "one\nbefore\nafter\ncmd mr 8 3 closed\n", cmd_text->cmdsize));
+    checkingQueue = 1;
+    Cbuf_Execute();
+    Cbuf_Execute();
+    assert(drained == 0);
+    Cbuf_Execute();
+    assert(drained == 4 && cmd_text->cmdsize == 0);
+    checkingQueue = 0;
+    clc->demoplaying = 1;
+    Menus_OpenByName(dc, "a");
+    assert(packets == 1 && clc->reliableSequence == 2);
+    clc->demoplaying = 0;
+    Menus_CloseAll(dc);
+    hacks.ui_scriptMenuIndex = 4;
+    Menus_OpenByName(dc, "a");
+    assert(packets == 1 && clc->reliableSequence == 2);
+    hacks.ui_scriptMenuAllowResponse = 0;
+    clc->state = CA_DISCONNECTED;
+    cmd_wait = 0;
+    Cbuf_Init();
+    puts("PASS server menu reply transmitted before paint, reliable and queued order intact");
+}
+
 /* Scripts of the menu itself: they stand for no item. */
 static void menuScripts(void)
 {
@@ -1130,6 +1250,7 @@ int main(int argc, char **argv)
         kinds.kinds[i] = isalnum(i) ? 0x500 : 0;
     Com_InitThreadData(0);
     Dvar_Init();
+    Cbuf_Init();
     if (setjmp(drop)) {
         fprintf(stderr, "unexpected error: %s\n", dropped);
         return 1;
@@ -1140,6 +1261,11 @@ int main(int argc, char **argv)
     Dvar_RegisterBool("flag", 0, 0);
     Dvar_RegisterEnum("choice", names, 1, 0);
     Dvar_RegisterVec2("pair", 5, 150, 0, 640, 0);
+    if (argc == 2 && !strcmp(argv[1], "response")) {
+        hoverTiming();
+        menuResponse();
+        return 0;
+    }
     if (argc > 3 && !strcmp(argv[1], "random")) {
         testRandom((unsigned int)atoi(argv[2]), atoi(argv[3]));
         return 0;
@@ -1166,6 +1292,8 @@ int main(int argc, char **argv)
     }
     if (only >= 0)
         return 0;
+    hoverTiming();
+    menuResponse();
     testRefused();
     testRandom(1160, 3000);
     reset();

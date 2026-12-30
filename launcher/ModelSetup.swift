@@ -202,7 +202,8 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
             recordUsage(.errorShown(.badGameData))
             return false
         }
-        if let valid = LauncherFindData(url.path) {
+        // A player can choose a Whisky bottle without granting a scan of its parent.
+        if let valid = LauncherFindData(url.path) ?? LauncherDataInPrefix(url.path) {
             if let problem = gameFolderProblem(valid) {
                 showRefusedGameFolder(valid, problem)
                 recordUsage(.errorShown(.badGameData))
