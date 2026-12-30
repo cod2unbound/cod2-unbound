@@ -253,7 +253,9 @@ static int Pickup(SpPlayer *p)
     SpId pickup = h->entities[best].pose.id;
     SpWeapon *item = inv->items+index;
     if (item->kind == SP_PRIMARY) {
-        if (!SpMissionTakePrimary(pickup)) return 0;
+        const WeaponDef *def = Definition(index);
+        int fixed = def->iDropAmmoMin == def->iDropAmmoMax ? def->iDropAmmoMin : 0;
+        if (!SpMissionTakePrimary(pickup,fixed)) return 0;
     } else if (item->owned) {
         item->clip += item->initial;
         if (item->clip > item->capacity) item->clip = item->capacity;

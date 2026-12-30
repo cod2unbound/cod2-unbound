@@ -39,6 +39,7 @@ static int Lip(void *context, const float *a, const float *b, int stance)
 {
     /* A sweep between the marks clears the lip. The feet touch it
        only when the walker comes down on the near side. */
+    if (*(int *)context == 2) return !!(stance & NAV_STEP);
     return *(int *)context && a[0] > 0 && a[0] < 16 && b[0] >= 16;
 }
 
@@ -53,6 +54,23 @@ static void Landing(void)
     NavCheckLink(&g,nodes,&edge);
     assert(edge.collision && !edge.playerCollision);
     nodes[0].type = "Negotiation Begin";
+    NavCheckLink(&g,nodes,&edge);
+    assert(edge.collision && !edge.playerCollision);
+    /* A short rise out of the landing can hide the same obstruction.
+       The feet follow the ground between the authored heights. */
+    nodes[0].type = "Negotiation End";
+    nodes[0].pos[2] = 29;
+    nodes[1].pos[2] = 46;
+    NavCheckLink(&g,nodes,&edge);
+    assert(edge.collision && !edge.playerCollision);
+    /* Elevated marks across a level traverse can lack a floor sample.
+       The ordinary soldier sweeps still clear every stride. A steep
+       descent must continue to require support along the way. */
+    lip = 2;
+    nodes[0].pos[2] = nodes[1].pos[2];
+    NavCheckLink(&g,nodes,&edge);
+    assert(!edge.collision && !edge.playerCollision);
+    nodes[0].pos[2] += 64;
     NavCheckLink(&g,nodes,&edge);
     assert(edge.collision && !edge.playerCollision);
     lip = 0;
