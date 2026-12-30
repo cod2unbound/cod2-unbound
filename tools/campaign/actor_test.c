@@ -6,6 +6,8 @@
 static int Trace(void *ctx, const float *from, const float *to, int stance)
 {
     int wall = *(int *)ctx;
+    if (wall == 13 && stance && from[0] == 60 && from[1] == 24)
+        return to[1] < 0 || to[1] > 48;
     if (wall == 11 || wall == 12)
         return from[0] < 12 && to[0] > 4 && (wall == 12 || to[1] > -4) ? 2 : 0;
     if (wall == 8 && stance) return to[1] != 0;
@@ -509,6 +511,31 @@ static void CrowdedCorner(void)
     assert(ActorOrder(&squad,a,ACT_NODE,3,NULL,(SpId){0}));
     for (int i = 0; i < 40 && !a->arrived; i++) assert(ActorTick(&squad));
     assert(a->arrived);
+    /* The nearest route to a precise mark crosses a narrow passage.
+       A teammate already inside the regroup area occupies its middle,
+       leaving both endpoints free. The lower route still reaches it. */
+    nodes[0].count = 2;
+    nodes[1].pos[0] = 120;
+    nodes[3].pos[0] = 240;
+    SpSoldier *b = squad.soldiers+1;
+    b->noclip = b->passive = 0;
+    b->radius = w.bodies[nodes[4].id.slot].radius = 200;
+    memcpy(h.entities[1].pose.origin,(float[3]){60,24,0},sizeof(nodes[0].pos));
+    assert(ActorOrder(&squad,b,ACT_NODE,4,NULL,(SpId){0}));
+    assert(ActorTick(&squad) && b->arrived);
+    for (int test = 0; test < 3; test++) {
+        wall = test ? 13 : 0;
+        nodes[0].count = test == 2 ? 1 : 2;
+        memset(h.entities[0].pose.origin,0,sizeof(nodes[0].pos));
+        a->anchor = 0;
+        assert(ActorOrder(&squad,a,ACT_NODE,3,NULL,(SpId){0}));
+        assert(ActorTick(&squad) && a->next == (test == 1 ? 2 : 1));
+        assert(!g.dangerCount && !a->arrived && b->arrived && h.entities[1].pose.origin[0] == 60);
+        if (test == 1) {
+            for (int i = 0; i < 80 && !a->arrived; i++) assert(ActorTick(&squad));
+            assert(a->arrived);
+        }
+    }
     SpEnd(&h);
 }
 
