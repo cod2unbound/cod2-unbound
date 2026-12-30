@@ -177,7 +177,7 @@ static int silent(void)
 
 /* ---- Drawing: 10 units for each character of a text at scale 1 -------------- */
 
-typedef struct { char text[1100]; float x, y; int cursor; char cursorChar; } draw_t;
+typedef struct { char text[1100]; float x, y, red; int cursor; char cursorChar; } draw_t;
 static draw_t draws[4096];
 static int drawCount, ownerDraws, pictures;
 static float pictureX[64];
@@ -210,26 +210,27 @@ int UI_TextWidth(const char *text, int maxChars, FontHandle font, float scale)
 }
 int UI_TextHeight(FontHandle font, float scale) { (void)font; return (int)fmaxf(-1e9f, fminf(1e9f, 10 * scale)); }
 FontHandle UI_GetFontHandle(int font, float scale) { static int fonts; (void)font; (void)scale; return (FontHandle)&fonts; }
-static void drawn(const char *text, float x, float y, int cursor, int character)
+static void drawn(const char *text, float x, float y, int cursor, int character, const vec_t *color)
 {
     draw_t *entry = &draws[drawCount < 4095 ? drawCount++ : 4095];
     snprintf(entry->text, sizeof(entry->text), "%s", text);
     entry->x = x;
     entry->y = y;
+    entry->red = color ? color[0] : 0;
     entry->cursor = cursor;
     entry->cursorChar = (char)character;
 }
 void UI_DrawText(const char *text, int maxChars, FontHandle font, float x, float y, int h, int v, float scale,
                  const vec_t *color, int style)
 {
-    (void)maxChars; (void)font; (void)h; (void)v; (void)scale; (void)color; (void)style;
-    drawn(text, x, y, -1, 0);
+    (void)maxChars; (void)font; (void)h; (void)v; (void)scale; (void)style;
+    drawn(text, x, y, -1, 0, color);
 }
 void UI_DrawTextWithCursor(const char *text, int maxChars, FontHandle font, float x, float y, int h, int v, float scale,
                            const vec_t *color, int style, int cursor, int character)
 {
-    (void)maxChars; (void)font; (void)h; (void)v; (void)scale; (void)color; (void)style;
-    drawn(text, x, y, cursor, character);
+    (void)maxChars; (void)font; (void)h; (void)v; (void)scale; (void)style;
+    drawn(text, x, y, cursor, character, color);
 }
 void UI_DrawHandlePic(float x, float y, float w, float h, int ha, int va, const vec_t *color, MaterialHandle material)
 {
@@ -927,20 +928,20 @@ static void unknownType(void)
  * Pointer movement within the button must not restart its pulse. */
 static void hoverTiming(void)
 {
-    extern void Item_TextColor(displayContextDef_t *, itemDef_t *, vec4_t *);
     const int rates[] = {30, 50, 60, 120, 144, 240};
     for (size_t r = 0; r < sizeof(rates) / sizeof(*rates); ++r) {
         reset();
         open(MENU("focuscolor 1 1 1 1 " BUTTON));
         itemDef_t *item = Menu_GetFocused(dc)->items[0];
         for (int frame = 0; frame < 10 * rates[r]; ++frame) {
-            vec4_t color;
+            drawCount = 0;
             dc->realTime = frame * 1000 / rates[r];
             point(110 + frame % 20, 305);
-            Item_TextColor(dc, item, &color);
+            Menu_PaintAll(dc);
+            const draw_t *label = findDraw("fine");
             assert((item->window.dynamicFlags[0] & 6) == 6);
             float expected = 0.9f - 0.1f * sinf((float)(dc->realTime / 75));
-            assert(fabsf(color[0] - expected) < 0.00001f);
+            assert(label && fabsf(label->red - expected) < 0.00001f);
         }
     }
     puts("PASS moving hover at simulated 30, 50, 60, 120, 144 and 240 Hz");
