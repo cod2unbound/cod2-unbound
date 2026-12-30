@@ -3,8 +3,16 @@
 CoD2 Unbound is **Mac-first**. The goal is the best way to play Call of Duty 2
 multiplayer anywhere, built natively for Apple silicon and current macOS
 standards first, then for Windows (released in 0.5), then in the browser (released in 0.6), and for
-Linux next. These are planned directions, not release promises. The current
+Linux (released in 0.7). These are planned directions, not release promises. The current
 evidence is in the [port reports](macos-port/README.md).
+
+## 0.7 — Linux
+
+- **Linux x86-64** has both editions, a launcher and dedicated servers.
+  Choose an [AppImage, archive, Ubuntu package or Flatpak](../scripts/linux/README.md).
+- On one Ubuntu laptop, Original 1.3 joined a public match. Both editions
+  joined local matches in test systems. See the
+  [verification record](macos-port/release-0.7.0-verification.md).
 
 ## 0.6 — Browser (released 0.6.0)
 
@@ -199,17 +207,10 @@ was tested and what was not.
 
 ## Next
 
-One platform at a time, each brought to a complete state before the next
-starts:
+Test more Linux computers and Steam Deck in both modes. Keep checking
+controllers, voice chat and the installed Flatpak on real hardware.
 
-- **0.7: Linux.** The x86-64 desktop and dedicated packages are in
-  testing. Both editions reached local play on software Vulkan. CoD2x
-  needed a guest that supplied the required firmware information. Check
-  the installed packages on a PC and Steam Deck before release. See the
-  [verification record](macos-port/release-0.7.0-verification.md).
-- **1.0: all of it, with the single-player campaign.**
-
-Alongside these, in no fixed order:
+Other plans, in no fixed order:
 
 - **A whole match, played.** Every test so far was short and mostly on empty
   servers. Long sessions on busy servers, a real microphone, and CoD2x's

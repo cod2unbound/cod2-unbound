@@ -1,13 +1,29 @@
 # CoD2 Unbound for Linux
 
-For the archive, keep the directory together and run `./bin/cod2-unbound`.
-Choose a directory without colons or semicolons. For the AppImage, make the
-file executable and run it directly. The standalone Flatpak bundle requires
-`org.gnome.Platform/x86_64/50` and desktop portals. Install the verified
-bundle with your software center and run `flatpak run com.cod2unbound.App`.
-To upgrade a standalone Flatpak, quit and install the new verified bundle.
+## Which file to take
+
+For most x86-64 computers, start with the **AppImage**. It runs from
+one file and needs no administrator access. Use the archive if your
+system cannot mount AppImages. On Ubuntu 24.04 the deb adds the launcher
+to the application menu. Each desktop download includes both editions
+and lets you host a server.
+
+Get one file and `SHA256SUMS` from the same release. In a folder with
+just those two files, run `sha256sum --ignore-missing -c SHA256SUMS`.
+Check that the name you chose says **OK** before you open it.
+
+| Download | How to start |
+| --- | --- |
+| `CoD2-Unbound-0.7.0-x86_64.AppImage` | Put it where you want to keep it. Run `chmod +x CoD2-Unbound-0.7.0-x86_64.AppImage` and open it. |
+| `CoD2-Unbound-0.7.0-linux-x86_64.tar.gz` | Extract to a new folder without colons or semicolons. Keep the folder together and run `./bin/cod2-unbound` inside it. |
+| `cod2-unbound_0.7.0_amd64.deb` | On Ubuntu 24.04 run `sudo apt install ./cod2-unbound_0.7.0_amd64.deb`. Open CoD2 Unbound from Applications. |
+| `CoD2-Unbound-0.7.0-x86_64.flatpak` | With the GNOME 50 runtime and desktop portals installed, run `flatpak install --user --bundle ./CoD2-Unbound-0.7.0-x86_64.flatpak`, then `flatpak run com.cod2unbound.App`. |
+| `CoD2-Unbound-0.7.0-linux-x86_64-server.tar.gz` | For a dedicated server without a launcher, extract it and follow the included server guide. |
+
 Finish installing the game in Steam before opening the Flatpak. If the
 folder is missing, select it in the folder picker or reopen the launcher.
+
+## Before you play
 
 On first launch choose the folder containing `main` from your licensed copy of
 Call of Duty 2 version 1.3. You can skip the multiplayer key during setup.
@@ -22,6 +38,12 @@ or newer. Files built on other distributions may differ. The launcher includes
 the .NET runtime. CoD2x checks machine information, which can be incomplete
 in a virtual machine. If you started Linux from live media, install Linux
 before playing CoD2x. You can still try Original 1.3 from a live system.
+
+On one laptop running Ubuntu, Original 1.3 joined a public match. Both
+editions joined local servers on test systems with software graphics.
+CoD2x needs to identify the system disk and read firmware information.
+We still need to check it on an installed Linux PC. More computers,
+Steam Deck and a full run of the installed Flatpak are still to come.
 
 ## Set up and join a game
 
@@ -77,6 +99,27 @@ location. Run it with `--uninstall-desktop` before moving, replacing or
 deleting the image. Install only one copy’s desktop integration at a time.
 Flatpak handles registration when you install the bundle. Opening a link
 asks you to review it.
+
+## Update or remove
+
+Quit the launcher, games and hosted servers first. Keep your game folder
+and personal files separate from the program.
+
+- **AppImage and archive.** With automatic checks on, the launcher checks
+  daily while the game is closed. You can also check in **Settings →
+  Updates**. **Open Release Page** takes you to the downloads. Verify the
+  new file. Remove any desktop entries as shown above, then replace the
+  AppImage or extract the archive to a fresh folder. Add the entries
+  again. To uninstall, remove the entries and delete the old image or
+  extracted folder.
+- **Ubuntu package.** Download the new deb and repeat the install command
+  with its new name. Remove it with `sudo apt remove cod2-unbound`.
+- **Flatpak.** Install the new verified bundle with your software center.
+  If you installed from a repository, update there. To remove the user
+  installation, run `flatpak uninstall --user com.cod2unbound.App`.
+
+The Ubuntu package and Flatpak leave updates to you or your software
+center. Uninstalling the program leaves your game and settings in place.
 
 ## Add to Steam on Steam Deck
 

@@ -8,15 +8,15 @@
 
 # CoD2 Unbound
 
-**Call of Duty 2 multiplayer, native on Apple silicon Macs and on Windows PCs, and in a browser tab. CoD2x 1.4 compatible.**
+**Call of Duty 2 multiplayer, on Linux, Mac, Windows and in a browser tab. CoD2x 1.4 compatible.**
 
 CoD2 Unbound ports the reconstructed [opencod2](https://github.com/opencod2/opencod2)
 engine to native macOS arm64. It runs directly on Apple silicon, with raw mouse
 input, native audio and a Metal renderer. Bring a licensed copy of Call of
 Duty 2: no game content is included. Since 0.5 it also runs on x64 PCs with
 Windows 10 (22H2) or Windows 11, with the same launcher and both editions.
-Since 0.6 it also runs in a browser, with nothing to install. The Linux x86-64
-port is in testing. See the [build guide](docs/linux.md) and
+Since 0.6 it also runs in a browser, with nothing to install. Since 0.7 it also runs on x86-64 Linux. See the
+[Linux guide](scripts/linux/README.md) and
 [what has been verified](docs/macos-port/release-0.7.0-verification.md).
 Until 0.3.6 the app was called CoD2 Silicon.
 
@@ -26,8 +26,12 @@ Until 0.3.6 the app was called CoD2 Silicon.
 to Applications, open it, and point it at your Call of Duty 2 folder. Setup
 does the rest. A Windows 1.3 install's folder works as it is.
 
-**To play on Windows:** download `CoD2-Unbound-0.6.3-windows-x64-setup.exe`
+**To play on Windows:** download `CoD2-Unbound-0.7.0-windows-x64-setup.exe`
 from the same places, run it, and point Setup at your Call of Duty 2 folder.
+
+**To play on Linux:** take `CoD2-Unbound-0.7.0-x86_64.AppImage`, make it
+executable and open it. You need a 64-bit Vulkan driver. For Ubuntu 24.04
+you can also install the deb. See [choosing a package, updates and removal](scripts/linux/README.md).
 
 **To play in a browser:** open [web.cod2unbound.com](https://web.cod2unbound.com)
 in Chrome, Brave or Firefox on a computer, and choose your Call of Duty 2 folder.
@@ -35,18 +39,23 @@ in Chrome, Brave or Firefox on a computer, and choose your Call of Duty 2 folder
 
 ## Status
 
-The current version is `0.6.3`, on Mac, on Windows and in the browser.
+The current version is `0.7.0` on Linux, Mac, Windows and in the browser.
 
-Version `0.6.3` is playable on original 1.3 and CoD2x 1.4 servers, with a
-native launcher, server browser and Config Studio, on Mac and on Windows. Movement, firing, grenades, mounted
+On one laptop with Ubuntu, Original 1.3 joined a public server. Both
+editions joined private matches in Linux test systems. CoD2x needs an
+installed system with readable machine information. Testing on more
+computers and Steam Deck is still ahead.
+
+On Mac and Windows you can play on Original 1.3 and CoD2x 1.4 servers,
+with a native launcher, server browser and Config Studio. Movement, firing, grenades, mounted
 turrets, HTTP mod downloads and round restarts have been tested, and every
 menu is opened by an automated sweep. The picture is compared with the
 original Windows game frame by frame in replayed demos.
-The game draws with Metal; OpenGL stays as a choice. Active Game Mode remains a goal. See the
+On Mac the game draws with Metal; OpenGL stays as a choice. Active Game Mode remains a goal. See the
 [verified results below](#verified-results) for compatibility coverage,
 rendering comparisons, fullscreen limits and measured performance.
 
-## Requirements and game data
+## Mac requirements and game data
 
 - An **Apple silicon Mac**; Intel Macs are not supported by this port.
 - **macOS 26 or later**.
@@ -60,12 +69,12 @@ Existing Windows 1.3 data works as it is. If you own the game on Steam and
 have it installed nowhere, setup can download it for you. See
 [getting your game data](docs/macos-port/game-data.md).
 
-## Install
+## Install on Mac
 
 ### Prebuilt app
 
 1. Open [GitHub Releases](https://github.com/cod2unbound/cod2-unbound/releases).
-2. Download `CoD2-Unbound-0.6.3-macos-arm64.dmg`. To check it first, download
+2. Download `CoD2-Unbound-0.7.0-macos-arm64.dmg`. To check it first, download
    `SHA256SUMS` into the same folder and run:
 
    ```sh
@@ -99,7 +108,10 @@ Gatekeeper does not block it.
 
 ## In a browser
 
-Open [web.cod2unbound.com](https://web.cod2unbound.com). You need:
+Open [web.cod2unbound.com](https://web.cod2unbound.com). On a phone or tablet,
+**Try it anyway** offers experimental touch controls for the current tab.
+The tests used a simulated touch screen. For regular play, use a computer
+with the following:
 
 - **Chrome, Brave, Edge or Firefox** on a computer with a keyboard and a mouse.
   Chrome, Brave and Firefox were tested on a Mac, and Brave, Edge and Firefox on
@@ -144,7 +156,8 @@ What is different in a browser:
 - After a game in the browser, your CD key can stay "in use" for the installed
   game for up to about a quarter of an hour.
 
-What was tested, and what was not: [0.6.3](docs/macos-port/release-0.6.3-verification.md),
+What was tested, and what was not: [0.7.0](docs/macos-port/release-0.7.0-verification.md),
+[0.6.3](docs/macos-port/release-0.6.3-verification.md),
 [0.6.2](docs/macos-port/release-0.6.2-verification.md),
 [0.6.1](docs/macos-port/release-0.6.1-verification.md)
 and [0.6.0](docs/macos-port/release-0.6.0-verification.md).
@@ -518,6 +531,9 @@ new performance claims for every release. Verified development results include:
 - 0.6.3 shows a recorded match from above, with heat maps, goes back in a recording
   quickly, and draws walls and posters that lie on each other as the original does.
   [What was tested for 0.6.3](docs/macos-port/release-0.6.3-verification.md)
+- 0.7.0 brings both editions to Linux, disc setup on Mac and Windows, and
+  touch controls to try in a browser.
+  [What was tested for 0.7.0](docs/macos-port/release-0.7.0-verification.md)
 - 0.4.9 finds complete game copies in the standard CrossOver and Wine folders.
   [What's new in 0.4.9](CHANGELOG.md#049---2026-12-11)
 - 0.4.0 moves the game from OpenGL to Metal and adds a render scale.

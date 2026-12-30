@@ -1,15 +1,43 @@
 # CoD2 Unbound 0.7.0 verification
 
-**Linux candidate, 27 December 2026. Release checks are incomplete.**
-Both editions reached local play through the launcher in three Linux
-guests. CoD2x needed a test environment with firmware information.
-Physical Linux PC and Steam Deck checks remain open. Start with the
-[20-minute hardware checklist](../linux-quick-check.md).
+**Release candidate, 30 December 2026.** The checks below describe
+development builds. Final package checks are still open.
+See the [changes for players](../../CHANGELOG.md#070---2026-12-30)
+and the [Linux hardware checklist](../linux-quick-check.md).
 
-The shared release version is still 0.6.3. The Linux launcher and package
-names use 0.7.0 for testing. The Linux entry in the changelog is unreleased.
+## One Ubuntu laptop
 
-The tests used x86-64 Linux containers on an Apple silicon Mac. Xvfb or
+On Ubuntu 26.04 running from live media, Original 1.3 opened on Wayland,
+loaded three maps and joined a public game from the launcher. The server
+list returned 482 replies. A server link selected the right destination.
+The separate AppImage opened normally. On the same laptop the launcher
+went through Setup, showed the light and dark themes, started and stopped
+a local server and returned after play. The Library found a new recording
+and opened it at a selected point. The selected loadout reached the game
+without a second profile question (through `22c315b93`).
+
+CoD2x showed the message about installing Linux on live media. Its local
+joins below used a test computer with simulated firmware.
+<!-- TODO-LEAD: record the installed Linux CoD2x check, build, launch and join separately before publishing. -->
+A real CoD2x join on installed Linux, more physical computers, a Steam Deck
+in both modes, physical voice and controller checks, and play in the
+installed Flatpak remain open.
+
+## Other changes since 0.6.3
+
+| Change | Evidence and limits |
+| --- | --- |
+| Setup and longer paths | Mac and Windows fixtures covered two disc volumes, missing files, bad indexes, write access and setup recovery. Windows `6148221c5` published on a Windows 11 guest. Both Mac editions at `6b86fe0ea` opened a map under a 900-byte path. Real discs and a wider range of existing installations still need a check. |
+| Invitations, speech and reporting | Both Mac servers revoked and renewed private invitations without stopping. Original read back voice on and CoD2x off. Recorded samples followed the monitor switch. A real pair of players, microphone selection and Windows firewall prompts remain to be checked. |
+| Mac picture | At `d72ae9938` a replay and renderer logs covered scaling, HDR and smoke. Display wake and the selected refresh rate were checked separately. Comparing highlights on different displays remains open. |
+| Windows display and setup | Tests used simulated graphics preferences and long writable folders. Check both graphics chips on a real PC and inspect keyboard focus and larger text in the installed launcher. |
+| Recordings, votes and maps | Regression cases covered weapon angles on rewind, the first profile, vote counts and rounding. A Mac Original client joined a local server with ten extra archives. |
+| Waiting and menus | Mac game runs and the Ubuntu laptop exercised the wait between pictures. Windows used a simulated clock. Packet tests checked the opening reply and command order. Check pacing on a physical Windows PC before release. |
+| Browser | Both editions reached local play with simulated touch input. Page tests exercised the folded host controls, recording consent, switching large profiles and ignoring a single mouse jump. A phone or tablet, real keyboard entry and a physical mouse still need checking. |
+
+## Earlier Linux test systems
+
+The following tests used x86-64 Linux containers on an Apple silicon Mac. Xvfb or
 Weston provided the display and Mesa lavapipe rendered in software.
 Each match used a private server on the same loopback interface, a
 made-up player key and local replacements for network services. The

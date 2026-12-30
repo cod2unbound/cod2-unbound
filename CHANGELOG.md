@@ -4,15 +4,34 @@ All notable changes to CoD2 Unbound are documented here, following
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Until 0.3.6 the app
 was called CoD2 Silicon, and the entries from before then still use that name.
 
-## Unreleased
+## [0.7.0] - 2026-12-30
+
+Call of Duty 2 multiplayer comes to Linux. You can also install from disc
+on Mac and Windows, and try touch controls in your browser.
+[What was tested and what was not](docs/macos-port/release-0.7.0-verification.md)
 
 ### Added
 
+- On Mac and Windows, Setup can copy game files from supported discs and disc
+  folders without running the old installer.
+- On Mac and Windows, invite friends on your network to a private match. Stop
+  sharing disconnects those guests and keeps the match running.
+- When hosting Original 1.3 on Mac or Windows, you can turn on voice chat.
+  Pick a microphone or choose Off to listen only. Monitoring changes take
+  effect while you talk.
+- On Mac, try Sharper scaling and HDR in Display. Sharper scaling works below
+  full size. HDR needs a compatible display.
+- On PCs with two graphics chips, Display shows the Windows preference for
+  each edition and opens the system setting.
+- In the browser, try touch controls for this tab on phones and tablets. Move
+  and resize the buttons to fit.
+- In the browser, review a shared recording’s source before opening it.
+  Settings lists sites you contacted in this tab.
 - Linux x86-64 multiplayer builds for Original 1.3 and CoD2x, with a GTK 3
   launcher, Vulkan rendering, SDL sound and input, and optional desktop
   integration for links, configs and recordings. The [Linux build guide](docs/linux.md)
-  covers the archive, AppImage, Flatpak and separate dedicated servers.
-  [Both editions ran in guests. Hardware testing remains open](docs/macos-port/release-0.7.0-verification.md).
+  covers the archive, AppImage, Flatpak, Ubuntu 24.04 deb and separate dedicated servers.
+  [One Ubuntu laptop and three test systems](docs/macos-port/release-0.7.0-verification.md).
 - The Linux launcher explains how to add each package to Steam and saves
   artwork for the shortcut. In Gaming Mode it offers keyboard help for
   text fields.
@@ -37,11 +56,45 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ### Changed
 
+- On Mac and Linux, Setup looks in more Steam libraries and folders used to
+  run Windows games. On Mac you can also choose a bottle yourself.
+- On Mac and Windows, Setup checks your computer, disk space and game files
+  before saving a folder. You can check again in Settings. On Mac, Setup
+  remembers finished steps and explains incomplete downloads.
+- On Mac and Windows, launcher errors have numbers you can include in a
+  report.
+- The desktop game sleeps for most of the time it waits between pictures.
+- The game can reply to a server’s opening menu before drawing the first
+  picture.
+- Original servers can list more custom maps for download.
+- In the browser, hosting controls fold into the corner after five seconds.
+  Copy Link stays in reach.
 - When a vote expires, Linux and Windows hosts round the abstention weight
   as their original servers did. Mac hosts keep the original Mac rounding.
 
 ### Fixed
 
+- Going back in a recording keeps your weapon closer to the angle you saw the
+  first time.
+- Starting the game directly with an empty players folder creates a player.
+  Test players no longer count towards a vote.
+- Mac and Windows accept longer game paths and tell you when a path or launch
+  option won’t fit. Windows Setup can install in deeper folders.
+- On Mac, hosted server cards line up. Full screen returns after the display
+  wakes and uses the selected refresh rate when available.
+- On Mac, textures keep more detail below full size. In DirectX 7 mode smoke
+  follows walls and slopes more closely.
+- On Windows, Library search and news text stay clear at larger display sizes.
+  The game waits until you host to open its default listening port.
+- The browser keeps extra settings when you switch a large profile to Original
+  1.3 and explains how to reopen it if needed. It ignores a single large mouse
+  jump during small movements.
+- On Linux, Home fits small windows and the sidebar folds away. The launcher
+  returns after playing on Wayland. Launch uses the selected loadout without
+  asking for a player again.
+- On Linux, the game explains when a graphics chip lacks required features.
+  CoD2x recognizes more system disks and explains why it cannot run on live
+  media.
 - On Linux, uniforms keep their colors when the model cache fills up.
 - On Linux, Verify Game Files shows progress, names missing or damaged
   archives and explains how to repair them. Stopping keeps the last result.
