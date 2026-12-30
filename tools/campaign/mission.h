@@ -17,6 +17,7 @@ int MissionArmed(SpId);
 void MissionEngage(SpId);
 void MissionNearMiss(SpId, const float *, const float *);
 int MissionAnimating(SpId);
+int MissionIdleOrigin(SpId, float *);
 int MissionInVolume(SpId, const float *);
 void MissionDressSpawn(unsigned, SpId, const char *);
 void MissionRange(const char *,float,float);

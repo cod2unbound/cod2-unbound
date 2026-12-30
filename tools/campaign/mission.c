@@ -2072,6 +2072,20 @@ static void Land(SpPose *pose, const float *offset)
     pose->angles[1] += offset[3];
 }
 
+/* Paired idle clips can share one scene marker but put their actors
+   far apart. The loop boundary carries the authored root translation.
+   Leave the marker in place for rendering and script coordinates. */
+int MissionIdleOrigin(SpId id, float *out)
+{
+    if (!MissionAnimating(id)) return 0;
+    const SpCastMember *a = mission.live.actors[id.slot];
+    if (!a->motion.loop) return 0;
+    SpPose pose = host.entities[id.slot].pose;
+    Land(&pose,a->finish);
+    memcpy(out,pose.origin,sizeof(pose.origin));
+    return 1;
+}
+
 /* Expose the actual flying prop to getentarray and istouching. The
    renderer owns its model, and the script VM owns its entity lifetime. */
 static void SyncProjectiles(void)

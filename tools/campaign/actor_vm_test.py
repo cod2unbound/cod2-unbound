@@ -10,13 +10,14 @@ BUILD = Path(sys.argv.pop(1))
 
 
 class TestActors(unittest.TestCase):
-    def run_script(self, body, stop, clips=b''):
+    def run_script(self, body, stop, clips=b'', extra=()):
         records = [
             ('info_player_start', '0 300 0', {}),
             ('node_pathnode', '0 0 0', {}),
             ('node_cover_crouch', '60 0 0', {'targetname': 'safe', 'radius': '18'}),
             ('actor_axis_demo', '0 0 0', {'spawnflags': '1', 'count': '1', 'targetname': 'wave'}),
         ]
+        records.extend(extra)
         data = bytearray()
         for cls, origin, extra in records:
             for k, v in dict(classname=cls, origin=origin, **extra).items():
@@ -70,6 +71,31 @@ class TestActors(unittest.TestCase):
             }
         }
         ''', b'function complete', b'clip rest 4 20 1\n')
+
+    def test_idle_uses_body_offset_for_traffic(self):
+        self.run_script(b'''
+        #using_animtree("fixture");
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            b = sp[1] dospawn();
+            a.pacifist = true;
+            b.pacifist = true;
+            b setmodel("xmodel/test");
+            b animscripted("idle", (60,0,0), (0,90,0), %rest);
+            a.goalradius = 3;
+            a setgoalpos((60,0,0));
+            wait 1;
+            if (distance(a.origin,(60,0,0)) > 3) blocked_at_marker();
+            if (distance(b.origin,(60,0,0)) > 1) moved_marker();
+            b animscripted("idle", (30,-60,0), (0,90,0), %rest);
+            a setgoalpos((0,0,0));
+            wait .1;
+            if (a.origin[0] < 59) walked_through_body();
+            complete();
+        }
+        ''', b'function complete', b'clip rest 4 20 1 60 0 0 0 60 0 0 0\n',
+                        [('actor_axis_demo', '60 0 0', {'spawnflags': '1', 'count': '1'})])
 
     def test_spawn_cover_and_goal_notify(self):
         self.run_script(b'''

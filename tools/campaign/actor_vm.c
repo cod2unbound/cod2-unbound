@@ -173,6 +173,7 @@ int ActorVMTick(void)
         return 1;
     SpHost *h = Host();
     vm.squad.inVolume = MissionInVolume;
+    vm.squad.idleOrigin = MissionIdleOrigin;
     if (h->pending+vm.pending > SP_COMMANDS)
         return 0;
     memmove(h->queue+vm.pending, h->queue, h->pending*sizeof(SpCommand));

@@ -284,6 +284,11 @@ int ActorCover(SpSquad *s, SpSoldier *a, const float *threat)
     return best;
 }
 
+static const float *BodyOrigin(SpSquad *s, SpSoldier *a, float *idle)
+{
+    return s->idleOrigin && s->idleOrigin(a->agent.who,idle) ? idle : Pos(s,a);
+}
+
 static int ClearHull(SpSquad *s, SpSoldier *a, const float *p, int stance)
 {
     float *from = Pos(s, a);
@@ -295,7 +300,8 @@ static int ClearHull(SpSquad *s, SpSoldier *a, const float *p, int stance)
         if (a == b || b->noclip || !Alive(s, b) ||
             !(s->nav->world->bodies[b->agent.who.slot].contents & 0x02000000))
             continue;
-        float *q = Pos(s, b);
+        float idle[3];
+        const float *q = BodyOrigin(s,b,idle);
         float x = p[0]-q[0], y = p[1]-q[1];
         if (fabsf(p[2]-q[2]) < 72 && x*x+y*y < 30*30 &&
             NavDistance2(p, q) <= NavDistance2(from, q))
@@ -345,7 +351,8 @@ static int Occupied(SpSquad *s, SpSoldier *a, int node)
         if (b == a || b->noclip || !Alive(s, b) ||
             !(s->nav->world->bodies[b->agent.who.slot].contents & 0x02000000))
             continue;
-        float *q = Pos(s, b);
+        float idle[3];
+        const float *q = BodyOrigin(s,b,idle);
         float dx = p[0]-q[0], dy = p[1]-q[1];
         if (fabsf(p[2]-q[2]) < 72 && dx*dx+dy*dy < 30*30)
             return 1;
