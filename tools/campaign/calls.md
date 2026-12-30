@@ -114,7 +114,10 @@ the original executable remain unverified.
   a finished slot. Adding a task as current also shows it on the HUD.
   Treat a zero position as clearing the primary compass point, as with
   the indexed points. At Pointe du Hoc this leaves the four gun markers
-  after the squad finds the guns.
+  after the squad finds the guns. Bergstein clears the initial house
+  through indexed slot zero before adding the next house. The host
+  treats that clear as removing the primary vector only when slot zero
+  has no explicit marker. This precedence is an estimate.
 * Each objective can have 32 extra marker slots. The ring expands for one
   second, matching the repeated cue interval. Its original appearance and
   duration are unknown.

@@ -834,11 +834,15 @@ class ScriptTests(unittest.TestCase):
                 earthquake(.1, .5, (0,0,0), 200);
                 objective_add(1,"active",&"FIRST");
                 objective_add(2,"active",&"SECOND",(25,26,27));
-                objective_add(3,"current",&"THIRD");
+                objective_add(3,"current",&"THIRD",(1,2,3));
+                objective_additionalposition(3,0,(0,0,0));
+                objective_additionalposition(3,1,(4,5,6));
                 objective_state(2,"done");
                 objective_position(2,(0,0,0));
                 objective_additionalcurrent(1);
-                objective_add(4,"active",&"FOURTH");
+                objective_add(4,"active",&"FOURTH",(7,8,9));
+                objective_additionalposition(4,0,(1,2,3));
+                objective_additionalposition(4,0,(0,0,0));
                 objective_current(2,4);
                 objective_additionalcurrent(2);
                 objective_add(5,"current",&"FIFTH");

@@ -128,6 +128,8 @@ int main(void)
     assert(!strcmp(obj->state,"current") && !obj->positioned);
     assert(!strcmp(obj[1].state,"active"));
     assert(!strcmp(obj[2].state,"current") && obj[2].additional);
+    assert(!obj[1].positioned && obj[1].markers == 2 && obj[1].points[1][2] == 6);
+    assert(obj[2].positioned && obj[2].location[2] == 9 && !obj[2].markers);
     assert(obj[3].additional);
     assert(obj->ringUntil == 20);
     assert(obj->markers == 2 && obj->points[1][2] == 6);

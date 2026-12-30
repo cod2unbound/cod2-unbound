@@ -60,5 +60,12 @@ void CallsMarker(void)
     float *point = o->points[index];
     Scr_GetVector(2,point);
     if (point[0] || point[1] || point[2]) o->markers |= 1u<<index;
-    else o->markers &= ~(1u<<index);
+    else {
+        /* A script can remove the point from objective_add as slot zero
+           before it adds the next destination. An explicit marker in
+           that slot takes precedence over the original position. */
+        if (!index && !(o->markers & 1u) && !o->entity.generation)
+            o->positioned = 0;
+        o->markers &= ~(1u<<index);
+    }
 }
