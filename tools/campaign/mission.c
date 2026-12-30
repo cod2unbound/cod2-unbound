@@ -24,6 +24,8 @@ extern void Scr_AddUndefined(void), Scr_AddInt(int), Scr_AddBool(int), Scr_AddFl
 extern void Scr_MakeArray(void), Scr_AddArray(void), Scr_AddEntityNum(int, int);
 extern void Scr_SetThreadWaitTime(unsigned, unsigned), Scr_SetThreadNotifyName(unsigned, unsigned);
 extern scrVarPub_t scrVarPub;
+extern void SpDropWaitOutputs(unsigned, unsigned);
+extern int SpCorpseUnreferenced(unsigned);
 
 typedef struct { const char *key, *value; int saved; } Setting;
 typedef SpPair Pair;
@@ -2322,6 +2324,7 @@ void MissionWait(unsigned thread, unsigned when)
 void MissionNotifyWait(unsigned thread, unsigned name)
 {
     Scr_SetThreadNotifyName(thread, name);
+    SpDropWaitOutputs(thread,name);
     if (name && getenv("COD2_CAMPAIGN_WAITS") && GetVarType(Scr_GetSelf(thread)) >= 19) {
         if (scrVmPub.function_frame) MissionLocation(scrVmPub.function_frame->fs.pos);
         fprintf(stderr,"waiting %u %u %s\n",host.state.tick,thread,SL_ConvertToString(name));
@@ -2513,6 +2516,35 @@ static void NotifyEvent(SpHost *h, SpCommand *event)
     SL_RemoveRefToString(name);
 }
 
+/* Death notification and the final pose precede retirement. Let the VM
+   cancel self-waits and release fields through its normal free list. */
+static void RetireCorpses(SpHost *h)
+{
+    for (unsigned i = 1; i < h->count; ++i) {
+        SpEntity *e = h->entities+i;
+        SpId id = e->pose.id;
+        if (!id.generation || !levelWorld.bodies[i].dead || e->visible ||
+            e->parent.generation || !ActorVMCanFreeCorpse(id) ||
+            ActorVMHasDeferredReference(id) || !SpCorpseUnreferenced(i))
+            continue;
+        SpCastMember *a = mission.live.actors[i];
+        if (a && a->id.generation == id.generation &&
+            (a->motion.duration || a->face.duration || a->equipment.duration))
+            continue;
+        unsigned j;
+        for (j = 0; j < SP_SOUNDS; ++j)
+            if (mission.live.display.sounds[j].source.generation == id.generation) break;
+        if (j != SP_SOUNDS) continue;
+        for (j = 0; j < h->count; ++j)
+            if (h->entities[j].parent.generation == id.generation) break;
+        if (j != h->count) continue;
+        if (!SpRemove(h,id)) Failure("retire",i);
+        Scr_FreeEntityNum(i,0);
+    }
+}
+
+#include "variables.inc"
+
 int MissionTick(SpHost *h)
 {
     Scr_IncTime();
@@ -2580,6 +2612,8 @@ int MissionTick(SpHost *h)
         CallsTickTracks(h,i,a,AdvanceTrack);
     }
     Scr_RunCurrentThreads();
+    if (!(h->state.tick % 20)) RetireCorpses(h);
+    if (!(h->state.tick % 500) && getenv("COD2_CAMPAIGN_VARIABLES")) MissionVariables(h);
     return 1;
 }
 void MissionStats(void)

@@ -382,6 +382,111 @@ class TestActors(unittest.TestCase):
         }
         """, b'function complete')
 
+    def test_repeated_waves_reuse_the_variable_pool(self):
+        # More entries than fit in the pool over the run, but only a
+        # small fraction are live together. No actor is explicitly deleted.
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            sp[0].count = 160;
+            for (wave = 0; wave < 160; wave++) {
+                a = sp[0] dospawn();
+                a thread goal_wait();
+                for (j = 0; j < 500; j++) a.history[j] = j;
+                a.health = 0;
+                a waittill("death");
+                if (a.history[499] != 499) early_release();
+                a = undefined;
+            }
+            wait 1.1;
+            all = getentarray("actor_axis_demo","classname");
+            if (all.size != 1 || all[0] != sp[0]) retained_wave();
+            complete();
+        }
+        goal_wait() { self waittill("goal"); unexpected_goal(); }
+        """, b'function complete', clips=b'sweep 1000\n')
+
+    def test_retire_after_last_reference_and_self_wait(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a.token = 7;
+            a thread goal_wait();
+            a thread later();
+            a.health = 0;
+            a waittill("death");
+            a = undefined;
+            wait 1.3;
+            if (level.token != 7) missed_delayed_read();
+            wait 1;
+            all = getentarray("actor_axis_demo","classname");
+            if (all.size != 1 || all[0] != sp[0]) retained_soldier();
+            complete();
+        }
+        later() { wait 1.15; level.token = self.token; }
+        goal_wait() { self waittill("goal"); unexpected_goal(); }
+        """, b'function complete')
+
+    def test_retire_wait_output_but_keep_other_locals(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            thread listener();
+            a = sp[0] dospawn();
+            level notify("next", a, a);
+            wait .10;
+            a.health = 0;
+            a waittill("death");
+            a = undefined;
+            wait 1.1;
+            all = getentarray("actor_axis_demo","classname");
+            if (all.size != 1 || all[0] != sp[0]) pinned_by_wait_output();
+            level notify("next", level.player);
+            wait .10;
+            if (!level.resumed) lost_listener();
+            complete();
+        }
+        listener() {
+            before = level.player;
+            nested();
+            if (before != level.player) lost_outer_frame();
+            level.resumed = true;
+        }
+        nested() {
+            other = level.player;
+            level waittill("next", first, second);
+            if (!isdefined(first) || first != second) bad_first_delivery();
+            after = level.player;
+            level waittill("next", first, second);
+            if (first != level.player || isdefined(second)) bad_second_delivery();
+            if (other != level.player || after != level.player) lost_other_local();
+        }
+        """, b'function complete')
+
+    def test_retained_corpse_survives_external_notify(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a.token = 13;
+            level.keepers[0] = a;
+            a thread delayed();
+            a.health = 0;
+            a waittill("death");
+            a = undefined;
+            wait 1.1;
+            if (level.keepers[0].token != 13) lost_array_reference();
+            level.keepers = undefined;
+            wait 1;
+            level notify("later", "read");
+            wait .10;
+            if (level.result != 13) lost_external_wait();
+            complete();
+        }
+        delayed() { level waittillmatch("later","read"); level.result = self.token; }
+        """, b'function complete')
+
     def test_dead_rider_leaves_with_parent(self):
         self.run_script(b"""
         main() {
