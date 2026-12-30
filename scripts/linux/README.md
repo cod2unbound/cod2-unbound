@@ -110,10 +110,12 @@ and personal files separate from the program.
 - **AppImage and archive.** With automatic checks on, the launcher checks
   daily while the game is closed. You can also check in **Settings →
   Updates**. **Open Release Page** takes you to the downloads. Verify the
-  new file. Remove any desktop entries as shown above, then replace the
-  AppImage or extract the archive to a fresh folder. Add the entries
-  again. To uninstall, remove the entries and delete the old image or
-  extracted folder.
+  new file. Before replacing an AppImage or moving an archive to a
+  different folder, remove its desktop entries as shown above. If you
+  replace the archive folder at the same path, run the new
+  `./install-desktop.sh` to update your entries. You can also remove
+  them with the new `./uninstall-desktop.sh`. To uninstall, remove the
+  entries and delete the old image or extracted folder.
 - **Ubuntu package.** Download the new deb and repeat the install command
   with its new name. Remove it with `sudo apt remove cod2-unbound`.
 - **Flatpak.** Install the new verified bundle with your software center.
