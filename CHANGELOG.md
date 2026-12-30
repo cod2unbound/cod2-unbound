@@ -63,7 +63,7 @@ on Mac and Windows, and try touch controls in your browser.
   remembers finished steps and explains incomplete downloads.
 - On Mac and Windows, launcher errors have numbers you can include in a
   report.
-- The desktop game sleeps for most of the time it waits between pictures.
+- On Mac and Linux, the game sleeps for most of the wait between frames.
 - The game can reply to a server’s opening menu before drawing the first
   picture.
 - Original servers can list more custom maps for download.

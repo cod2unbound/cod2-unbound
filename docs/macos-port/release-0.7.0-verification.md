@@ -32,7 +32,7 @@ installed Flatpak remain open.
 | Mac picture | At `d72ae9938` a replay and renderer logs covered scaling, HDR and smoke. Display wake and the selected refresh rate were checked separately. Comparing highlights on different displays remains open. |
 | Windows display and setup | Tests used simulated graphics preferences and long writable folders. Check both graphics chips on a real PC and inspect keyboard focus and larger text in the installed launcher. |
 | Recordings, votes and maps | Regression cases covered weapon angles on rewind, the first profile, vote counts and rounding. A Mac Original client joined a local server with ten extra archives. |
-| Waiting and menus | Mac game runs and the Ubuntu laptop exercised the wait between pictures. Windows used a simulated clock. Packet tests checked the opening reply and command order. Check pacing on a physical Windows PC before release. |
+| Waiting and menus | The new wait was tested on Mac and Linux. On a Windows 10 PC, the same change made frame intervals less even in a test of the game loop without rendering. Windows keeps the 0.6.3 wait. Repeat the comparison on the final Windows build. Packet tests checked the opening reply and command order. |
 | Browser | Both editions reached local play with simulated touch input. Page tests exercised the folded host controls, recording consent, switching large profiles and ignoring a single mouse jump. A phone or tablet, real keyboard entry and a physical mouse still need checking. |
 
 ## Earlier Linux test systems
