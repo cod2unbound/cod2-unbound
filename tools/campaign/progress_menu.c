@@ -4,6 +4,8 @@
 #undef NDEBUG
 #define main CampaignMenuFixtures
 #include "tests/lp64/ui/menufiles.c"
+/* The menu fixtures take these from the packet tables, which this program leaves out. */
+const char str_0021eb5c[] = "type", str_002ace30[] = "text";
 #undef main
 
 static int Clean(const char *text)
