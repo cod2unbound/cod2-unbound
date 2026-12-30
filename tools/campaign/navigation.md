@@ -85,7 +85,9 @@ mission's actual waves.
   a check of links near the old and new bounds. Manual closures, claims
   and team danger zones are checked separately. A soldier whose next edge closes returns toward
   the previous anchor before replanning. Local avoidance tries either
-  side of an occupied step. Body and claim references include the slot
+  side of an occupied step. A new scripted goal clears the previous
+  detour, even when it names the avoided step. The soldier still waits
+  for occupied cover to become free. Body and claim references include the slot
   generation. Health, death and notifications belong to the shared world.
   The field descriptions identify values for future saves. They exclude
   transient search storage and re-derived collision results.

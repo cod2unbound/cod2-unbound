@@ -192,8 +192,11 @@ static void CrowdedStart(void)
     h.entities[1].pose.origin[0] = 30;
     nodes[1].cover = 1;
     nodes[1].owner = h.entities[0].pose.id;
+    a->agent.avoid = 1;
     assert(!ActorOrder(&squad,a,ACT_COVER,1,NULL,(SpId){0}));
+    assert(a->agent.avoid == 1);
     assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    assert(a->agent.avoid == -1 && a->goal == 1);
     assert(ActorTick(&squad) && !a->arrived && a->cover == -1);
     assert(nodes[1].owner.slot == 0 && h.entities[1].pose.origin[0] == 30);
     NavRelease(&g,h.entities[0].pose.id);

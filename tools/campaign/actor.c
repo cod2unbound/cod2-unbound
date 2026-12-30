@@ -97,11 +97,14 @@ static void Release(SpSquad *s, SpSoldier *a)
 
 int ActorOrder(SpSquad *s, SpSoldier *a, int order, int node, const float *point, SpId follow)
 {
-    /* A script may assign a crouched destination while the actor still
-       has a temporary standing order. Keep the goal without reserving or
-       entering the node until the current stance restriction is lifted. */
+    /* A detour around a crowded step belongs to the old route. Test a
+       new scripted destination independently of that detour and the
+       temporary stance. Actual entry and claims still use the agent. */
     NavAgent requested = a->agent;
-    if (s->scripted) requested.stances = NAV_ANY;
+    if (s->scripted) {
+        requested.stances = NAV_ANY;
+        requested.avoid = -1;
+    }
     if (!Alive(s, a) || order < ACT_AUTO || order > ACT_COVER ||
         (order == ACT_FOLLOW && !SpResolve(Host(s), follow)) ||
         (order == ACT_POSITION && (!point || !isfinite(point[0]) || !isfinite(point[1]) ||
