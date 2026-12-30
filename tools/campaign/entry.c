@@ -47,6 +47,11 @@ int main(int argc, char **argv)
     signal(SIGPIPE, SIG_IGN);
 #endif
     Linux_FixupDataPointers();
+#if SP_BROWSER_WINDOW
+    extern int SpBrowserClient(int);
+    return SpBrowserClient(argc == 3);
+#else
     return SpClient(argv[1], home, argc == 3);
+#endif
 #endif
 }

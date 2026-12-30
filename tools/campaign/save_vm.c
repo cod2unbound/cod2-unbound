@@ -1,6 +1,15 @@
 /* Compile the same interpreter with access to its private suspended-local
    cache. Never expose or modify that cache in a shared engine build. */
+#ifdef SP_PRIVATE_VM
+/* The interpreter explicitly gives VM_ExecuteExtCall an external C++ name.
+   Use the C name inside this private static copy. */
+#include "imports.h"
+#define __asm__(label)
+#endif
 #include "PC/script/scr_vm.c"
+#ifdef SP_PRIVATE_VM
+#undef __asm__
+#endif
 #include "save_state.h"
 
 extern unsigned char scrVarGlob[], scrStringGlob[];

@@ -33,8 +33,9 @@ reader. Configure separate build directories for each target system.
 * For WebAssembly in Node, use the Emscripten 4.0.16 toolchain
   (`emcmake cmake` instead of `cmake` when configuring). The offline
   Node workers use the host filesystem for the chosen profile. They
-  do not need a downloaded zlib port. See [the standalone browser
-  page](browser/README.md) for the separate, opt-in window.
+  do not need a downloaded zlib port. See the [local browser window](browser/window.md) for
+  the opt-in client and the [single-stage viewer](browser/README.md)
+  for the map diagnostic.
 
 To compare builds, run the same command twice using separate output
 files and the same archives. Compare the resulting JSON lines with

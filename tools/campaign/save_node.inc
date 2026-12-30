@@ -60,6 +60,9 @@ static int OpenSave(SaveDir *dir, const char *name)
     return open(path, O_RDONLY);
 }
 
+#if SP_BROWSER_WINDOW
+#include "browser/store.inc"
+#else
 EM_JS(int, NodeStore, (const char *folder, const unsigned char *data, size_t size, int rotate), {
     const fs = require('fs');
     const base = UTF8ToString(folder) + '/';
@@ -91,3 +94,4 @@ static int Store(SaveDir *dir, const SpBuffer *file, int rotate)
 {
     return NodeStore(dir->path, file->data, file->size, rotate);
 }
+#endif

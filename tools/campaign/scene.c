@@ -39,6 +39,16 @@ extern int SND_PlaySoundAlias(const snd_alias_t *, int, const float *, int, snd_
 extern void R_ScreenshotCommand(GfxScreenshotType);
 extern int R_HasPendingScreenshot(void);
 
+static void ShutdownRenderer(void)
+{
+#if SP_BROWSER_WINDOW
+    /* WebAssembly indirect calls must match the renderer definition. */
+    ((void (*)(int))re.Shutdown)(1);
+#else
+    re.Shutdown(1);
+#endif
+}
+
 typedef struct {
     int check, steps, list, failed, record, fixture, training, capture;
     int restoring, resumed, driving, sparse, headless;
@@ -135,7 +145,18 @@ static void DrawScene(const SpFrame *frame, void *ctx)
         return;
     }
     if (view->training && !view->capture && s->tick % 20 && s->tick != 163 && s->tick != 820 &&
-        !R_HasPendingScreenshot() && !*view->mission->display.menu && !SpArmsBurstPending(camera.time)) return;
+        !R_HasPendingScreenshot() && !*view->mission->display.menu && !SpArmsBurstPending(camera.time)) {
+#if SP_BROWSER_WINDOW
+        /* Preserve the full input timeline even between route captures.
+           A frame-time measurement, in contrast, must draw every tick. */
+        if (!getenv("SP_DRAW_EVERY_TICK")) {
+            if (!view->driving) LogView(view,s);
+            return;
+        }
+#else
+        return;
+#endif
+    }
     if (view->mission->display.sunOverride) re.SetSunLightOverride(view->mission->display.sunColor);
     else re.ResetSunLightOverride();
     re.BeginFrame();
@@ -554,7 +575,7 @@ int SpScene(int check, int headless)
         re.EndRegistration();
         int result = SpWindowMenu(0,check);
         SND_Shutdown();
-        re.Shutdown(1);
+        ShutdownRenderer();
         return result;
     }
     const char *map = getenv("COD2_CAMPAIGN_MAP");
@@ -668,7 +689,7 @@ int SpScene(int check, int headless)
         int result = SpBriefing(mission, check, check && getenv("COD2_CAMPAIGN_SKIP"));
         SpMissionFinish();
         SND_Shutdown();
-        re.Shutdown(1);
+        ShutdownRenderer();
         return result;
     }
     if (!journal.disabled) {
@@ -816,6 +837,6 @@ int SpScene(int check, int headless)
     if (!SpVehicleProof(world)) ok = 0;
     SpMissionFinish();
     SND_Shutdown();
-    if (!headless) re.Shutdown(1);
+    if (!headless) ShutdownRenderer();
     return ok ? result : 1;
 }

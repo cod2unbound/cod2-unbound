@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Campaign</title>
+<style>
+body{margin:0;display:grid;place-items:center;height:100vh;background:#000;color:#f4efdf;font:16px system-ui}
+canvas{grid-area:1 / 1;width:min(100vw,177.77778vh);height:min(56.25vw,100vh);outline:none}
+#canvas{opacity:0;z-index:1}
+#display{pointer-events:none;transform:scaleY(-1)}
+p{position:absolute;pointer-events:none}
+</style>
+<canvas id="canvas" width="1280" height="720" tabindex="0"></canvas>
+<canvas id="display" width="1280" height="720"></canvas>
+<p>Loading campaign…</p>
+<script src="client.js"></script>
+</html>
