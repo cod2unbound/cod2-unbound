@@ -81,7 +81,8 @@ int SpBriefing(SpMission *mission, int check, int skipCheck)
         if (!film && ui->transition) {
             fprintf(stderr, "Briefing %s at tick %u, %d rendered, next %s\n",
                     skip ? "skipped" : "ended", host->state.tick, frames, *ui->nextMap ? ui->nextMap : "(end)");
-            if (check) return frames < 2 || (skipCheck && !skip);
+            if (check && (frames < 2 || (skipCheck && !skip))) return 1;
+            if (check && !getenv("COD2_CAMPAIGN_SESSION")) return 0;
             const char *selected = getenv("COD2_CAMPAIGN_SKILL");
             return SpWindowNext(ui->nextMap,selected ? (unsigned)(*selected-'0') : 1);
         }

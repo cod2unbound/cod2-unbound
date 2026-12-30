@@ -417,6 +417,26 @@ Compass navigation resumes after the last leg.
 The steering distances, aim samples, fire cadence, fog threshold, recovery
 and withdrawal delays are test choices. They do not set game rules.
 
+### Following the campaign in one window session
+
+Use the same client and private output with `--check --session DIR --skill 0`
+to choose New Game on Recruit from the menu. Omit the skill to choose
+Resume Game. Add `--map NAME` with a skill to choose an unlocked mission
+from the list. Use the menu's target name, which can be a briefing.
+This check uses `session-profile`, separate from normal play. The menu,
+briefings and missions run in successive client processes under one
+controller. A stage can only advance through its normal handoff.
+
+Put a private `NAME.route` in DIR for each playable stage. An empty file
+uses the compass. Supply `moscow.training` for the opening training input.
+After a checkpoint use `NAME-TICK.route` with controls from that tick
+onward. A missing input file stops the check and leaves Resume Game
+available. A death retries the last confirmed checkpoint up to three
+times per stage. The log reports verified restores separately from fresh
+starts. A tick limit (`--drive`, default 72000 per stage), a locked choice
+or an early return to the menu fails the check. Only finishing the credits
+passes. Use `--sparse` to draw fewer mission frames.
+
 Use `--sparse` to draw only requested frames while exploring routes.
 Movement, scripts, weapon traces and sound scheduling still run every
 tick. Skipped particle bursts and animation draws make these captures

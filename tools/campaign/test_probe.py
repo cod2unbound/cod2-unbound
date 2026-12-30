@@ -70,6 +70,27 @@ class ScriptTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 play.training_input(bad)
 
+    def test_session_routes_are_local_to_a_stage_and_checkpoint(self):
+        with tempfile.TemporaryDirectory(dir=BUILD) as root:
+            routes = Path(root)
+            (routes/'moscow.training').write_text('1243 0 0 w')
+            (routes/'moscow.route').write_text('via 1 .')
+            (routes/'moscow-1250.route').write_text('via 2 .')
+            env = {}
+            play.session_input(env, routes, 'moscow', 0, 9000)
+            self.assertEqual(env['COD2_CAMPAIGN_TRAINING'], '1243 0 0 w;')
+            self.assertEqual(env['COD2_CAMPAIGN_DRIVE'], '9000')
+            self.assertTrue(env['COD2_CAMPAIGN_ROUTE'].startswith('1 '))
+            play.session_input(env, routes, 'moscow', 1250, 9000)
+            self.assertNotIn('COD2_CAMPAIGN_TRAINING', env)
+            self.assertTrue(env['COD2_CAMPAIGN_ROUTE'].startswith('2 '))
+            play.session_input(env, routes, 'movie_victory', 0, 9000)
+            self.assertFalse(env)
+            play.session_input(env, routes, 'credits', 0, 9000)
+            self.assertEqual(env, {'COD2_CAMPAIGN_DRIVE': '9000'})
+            with self.assertRaises(FileNotFoundError):
+                play.session_input(env, routes, 'missing', 0, 9000)
+
     def test_death_reuses_last_living_checkpoint_then_changes_map(self):
         import os
         import progress

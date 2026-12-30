@@ -538,6 +538,7 @@ int SpScene(int check, int headless)
 {
     int menu = getenv("COD2_CAMPAIGN_MENU") != NULL;
     int managed = getenv("COD2_CAMPAIGN_PROFILE") != NULL;
+    int session = check && managed && getenv("COD2_CAMPAIGN_SESSION");
     int credits = getenv("COD2_CAMPAIGN_CREDITS") != NULL;
     if ((menu || managed || credits) && !SpWindowRead()) return 1;
     if (menu) {
@@ -758,7 +759,7 @@ int SpScene(int check, int headless)
                     if (fclose(out)) ok = 0;
                 }
             }
-            if (!check) {
+            if (!check || session) {
                 if (credits || (managed && !SpMissionOutcome() && strcmp(map,"credits")))
                     result = SP_MENU_RETURN;
                 else if (managed || (*next && strcmp(next,"-")))
@@ -788,9 +789,10 @@ int SpScene(int check, int headless)
         ok = 0;
     }
     if (check && journal.failed) ok = 0;
-    if (check && result == 20) ok = 0;
+    if (check && result == 20 && !session) ok = 0;
     SpDiscard(&journal.save);
-    if (check && (host->state.tick < end || R_HasPendingScreenshot())) ok = 0;
+    if (check && !(session && (result == 20 || result == 21)) &&
+        (host->state.tick < end || R_HasPendingScreenshot())) ok = 0;
     if (check && !view.resumed && !view.fixture && !view.training && (view.distance < 30 || !view.steps ||
                   fabsf(host->state.viewAngles[1] + 159) > .05f ||
                   fabsf(host->state.viewAngles[0] + .4f) > .05f))
