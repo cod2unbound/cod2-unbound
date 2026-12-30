@@ -96,7 +96,7 @@ internal sealed partial class Window
             form.Add(Text("Maps, in order", "name"));
             form.Add(Row([.. hosted.Maps.Take(4).Select(map =>
             {
-                var picture = Scene(map, 78);
+                var picture = Scene(map, 62);
                 gtk_widget_set_tooltip_text(picture, content.MapTitle(map));
                 return picture;
             })]));
@@ -104,21 +104,22 @@ internal sealed partial class Window
         }
         var actions = new List<nint>
         {
+            Grow(SingleLine(hostingDraft ? "New server" : QuakeColors.Plain(hosted.Name), "heading")),
             Button($"Map Rotation ({hosted.Maps.Length})", () =>
             {
                 hostingRotation = !hostingRotation;
                 return Task.CompletedTask;
             }, hostingRotation ? "selected" : "quiet", icon: "map"),
-            Space(), Button("Save Server", () => SaveHostedAsync(profiles, false))
+            Button("Save Server", () => SaveHostedAsync(profiles, false))
         };
         if (!active)
             actions.Add(Button("Start Server", () => SaveHostedAsync(profiles, true), "primary", ready));
         var match = Card([.. form]);
         Gtk.gtk_widget_set_hexpand(access, true);
         Gtk.gtk_widget_set_hexpand(match, true);
-        var panels = Adaptive(access, match, 920, 14);
+        var panels = Widget(Adaptive(access, match, 950, 12), "host-panels");
         var controls = Row([.. actions]);
-        return active ? Stack(panels, controls) : Stack(panels, controls,
+        return active ? Stack(controls, panels) : Stack(controls, panels,
             Text("Starting a server saves its settings. The first map in the rotation plays first.", "muted"));
     }
 

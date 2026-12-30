@@ -288,6 +288,11 @@ internal sealed partial class Window
         #section-rail #muted { margin:3px 4px; }
         #section-rail button #muted { margin:0; font-size:11px; }
         #section-rail button#selected { border-color:alpha(@accent,.45); background:@soft; }
+        #section-rail #draft { padding:9px; border:1px solid alpha(@accent,.45); background:@soft; border-radius:9px; }
+        #host-panels #card { padding:13px; }
+        #host-panels #body { font-size:13px; }
+        #host-panels entry { min-width:72px; }
+        #stat { padding:14px; background:@panel; border:1px solid @edge; border-radius:14px; }
         #categories { min-width:145px; }
         #categories button { border-radius:9px; font-weight:500; }
         #sidebar #player-plate { background:@soft; border:1px solid @edge; padding:9px 10px; }

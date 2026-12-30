@@ -77,11 +77,7 @@ internal sealed partial class Window
         var scopes = Segments(Tab("All", ServerScope.All), Tab("Favorites", ServerScope.Favorites),
             Tab("Recent", ServerScope.Recent), Tab("Hosting", ServerScope.Hosting));
         if (browser.Scope == ServerScope.Hosting)
-        {
-            content.Add(scopes);
-            content.Add(HostingPage());
-            return Stack([.. content]);
-        }
+            return HostingPage(scopes);
         bool busy = serverPolling is not null || browser.Refreshing;
         var rows = browser.Visible();
         var selection = LinuxServerSelection.Resolve(rows, serverSelection, serverOffset);
