@@ -552,6 +552,59 @@ static const char *MountLadder(SpSquad *s, SpSoldier *a, int goal)
     return NULL;
 }
 
+/* A teammate at a group mark can fill the middle of a passage even
+   when neither endpoint is occupied. Probe one body width on both sides.
+   Away from the destination in open ground a sidestep is enough. */
+static int NarrowPassage(Nav *g, const float *p, int stance)
+{
+    float side[3];
+    for (int axis = 0; axis < 2; axis++) {
+        memcpy(side,p,sizeof(side));
+        side[axis] -= 30;
+        if (!g->trace(g->context,p,side,stance)) continue;
+        side[axis] += 60;
+        if (g->trace(g->context,p,side,stance)) return 1;
+    }
+    return 0;
+}
+
+/* Look for a complete alternative from the junction. Excluding just the
+   next node can send a soldier back into the same occupied corridor.
+   The temporary hulls belong only to this search. Keep the usual route
+   when there is no other way, and still check every step on the ground. */
+static int RegroupRoute(SpSquad *s, SpSoldier *a, int goal, int next)
+{
+    Nav *g = s->nav;
+    if (!s->scripted || !g->trace || a->order != ACT_NODE || next < 0 || next == goal ||
+        NavDistance2(Pos(s,a),g->nodes[a->anchor].pos) > .01f) return next;
+    Nav plan;
+    unsigned count = g->dangerCount;
+    for (unsigned i = 0; i < s->count && count < sizeof(plan.dangers)/sizeof(*plan.dangers); ++i) {
+        SpSoldier *b = s->soldiers+i;
+        if (!b->arrived || b->order != ACT_NODE || b->goal < 0 || b->goal == goal ||
+            b->noclip || b->passive || b->volume.generation || b->agent.team != a->agent.team ||
+            b->radius <= a->radius || !Alive(s,b) ||
+            !(g->world->bodies[b->agent.who.slot].contents & 0x02000000)) continue;
+        NavNode *group = g->nodes+b->goal;
+        if (g->world->bodies[group->id.slot].radius <= 0 ||
+            NavDistance2(group->pos,g->nodes[goal].pos) > b->radius*b->radius) continue;
+        float idle[3];
+        const float *p = BodyOrigin(s,b,idle);
+        /* Plan the last bend before the direct approach takes over.
+           A sidestep there can lose sight of the mark and send the
+           soldier back to the same junction on every attempt. */
+        if (NavDistance2(p,g->nodes[goal].pos) > NAV_APPROACH*NAV_APPROACH &&
+            !NarrowPassage(g,p,a->stance)) continue;
+        if (count == g->dangerCount) plan = *g;
+        plan.dangers[count++] = (NavDanger){.pos={p[0],p[1],p[2]-72},.radius=30,.height=144,
+                                            .teams=a->agent.team,.expires=Host(s)->state.tick+1};
+    }
+    if (count == g->dangerCount) return next;
+    plan.dangerCount = count;
+    int other = NavNext(&plan,a->anchor,goal,a->agent,NULL);
+    return other >= 0 && !Occupied(s,a,other) ? other : next;
+}
+
 static int NextLink(SpSquad *s, SpSoldier *a, int goal)
 {
     Nav *g = s->nav;
@@ -561,7 +614,8 @@ static int NextLink(SpSquad *s, SpSoldier *a, int goal)
     if (s->scripted && a->order == ACT_NODE && !a->volume.generation && !radius &&
         !mark->count && (mark->flags & 1))
         return NavNextToMark(g,a->anchor,goal,a->agent,a->stance);
-    return NavNextWithin(g,a->anchor,goal,a->agent,radius,NULL);
+    int next = NavNextWithin(g,a->anchor,goal,a->agent,radius,NULL);
+    return RegroupRoute(s,a,goal,next);
 }
 
 /* A script can leave a soldier on an isolated animation mark just
