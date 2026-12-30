@@ -20,11 +20,11 @@ int SpBrowserOpen(const dheader_t *map, int bytes)
     SpSetLineTrace(SpLine);
     SpSetMaskedLine(SpLineMask);
     snprintf(script,sizeof(script),"maps/%s",name);
-    page.mission = SpMissionStart(script);
+    SpUsePlayErrors();
+    page.mission = SpMissionStart(script,SpContactBrush);
     if (!page.mission) return 2;
     page.collision = page.profile = 1;
     memcpy(page.choices,settings+60,sizeof(page.choices));
-    page.mission->contact = SpContactBrush;
     BG_RegisterDvars();
     SpPlayerInit(&page.player,page.mission->world);
     SpHost *h = page.mission->world->host;

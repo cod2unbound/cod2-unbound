@@ -42,6 +42,12 @@ static jmp_buf boundary;
 static SpMission *live;
 static const char failed[] = "script failure";
 
+/* Probes and sweeps are strict. A player session uses the normal
+   non-developer VM policy. Each process runs one mission. */
+static int playErrors;
+void SpUsePlayErrors(void) { playErrors = 1; }
+int MissionPlayErrors(void) { return playErrors; }
+
 _Noreturn void Stop(const char *reason)
 {
     if (scrVmPub.function_frame) MissionLocation(scrVmPub.function_frame->fs.pos);
@@ -81,9 +87,32 @@ void CompileError(unsigned int pos, const char *fmt, ...) { Failure("compile", p
 void CompileError2(const char *pos, const char *fmt, ...) { Failure("link", 0); }
 void RuntimeError(const char *pos, unsigned int n, const char *msg, const char *dialog)
 {
+    if (!playErrors || !live || scrVmPub.terminal_error || scrVmPub.abort_on_error) {
+        CallSite(pos);
+        fprintf(stderr, "VM: %s\n", msg);
+        Failure("runtime", n);
+    }
+
+    /* As in scr_parser.c, return to VM_Execute. Its opcode handler
+       releases the operands and supplies undefined where appropriate.
+       Record each distinct error at a site once, even inside a loop.
+       The interpreter reuses its message buffer. */
+    typedef struct Diagnostic {
+        struct Diagnostic *next;
+        const char *pos;
+        char message[];
+    } Diagnostic;
+    static Diagnostic *reported;
+    for (Diagnostic *d = reported; d; d = d->next)
+        if (d->pos == pos && !strcmp(d->message,msg)) return;
+    Diagnostic *d = SpAlloc(live->world->host,sizeof(*d)+strlen(msg)+1);
+    if (!d) Failure("allocation",0);
+    d->pos = pos;
+    strcpy(d->message,msg);
+    d->next = reported;
+    reported = d;
     CallSite(pos);
-    fprintf(stderr, "VM: %s\n", msg);
-    Failure("runtime", n);
+    fprintf(stderr,"VM continued at tick %u: %s\n",live->world->host->state.tick,d->message);
 }
 void Com_Error(errorParm_t code, const char *fmt, ...) { Failure("engine", code); }
 void Com_Printf(const char *fmt, ...) {}

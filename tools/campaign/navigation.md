@@ -200,6 +200,10 @@ choices. These are test inputs, pending measurements against gameplay.
   are estimates. When both sides of a narrow passage are blocked,
   a follower can back up one walking step to make room for a teammate.
   The order of the diagonal and straight retreat attempts is estimated.
+  If a moving target is beyond a blocked exit, a scripted follower can
+  still advance to the reachable node closest to the target. This is
+  an estimate. A partial route keeps the follow order active. It cannot
+  complete a fixed node order or send a goal notification on its own.
 * For a standing point order with no cover, goal volume or enemy,
   the script can suppress sight with `set_forcegoal`. Estimate the
   gait from the requested tolerance. Walk when the goal diameter is
@@ -380,8 +384,11 @@ a sidestep at a bend can put a wall between the soldier and the goal
 and send him back to the junction. The width test is an estimate.
 It checks one body width on each side along the two horizontal map axes.
 The search tries to avoid occupied segments for the whole route.
-If there is no other way
-the soldier keeps the original route and normal collision checks.
+When the junction itself is occupied, the soldier can join a clear
+walking link from nearby, even if the shortest exit leads straight
+to the mark. The step from his actual position must still fit.
+If there is no other way the soldier keeps the original route and
+normal collision checks.
 Ladders and jumps require their starting point.
 Changing a soldier's origin with `teleport`, `setorigin` or a field write
 clears the old link and local detour. The next step uses the new position

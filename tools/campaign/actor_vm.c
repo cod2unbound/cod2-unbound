@@ -32,7 +32,7 @@ static struct {
     Nav graph;
     SpSquad squad;
     Spawner *spawn;
-    int scripted;
+    int scripted, protectSquad;
     unsigned serial, pending;
     SpCommand deferred[SP_COMMANDS];
 } vm;
@@ -40,7 +40,7 @@ static struct {
 /* Installed while the BSP is resident. NavLoad copies the graph into
    the level arena before the client releases the original map. */
 Nav *SpCampaignGraph(void) { return &vm.graph; }
-void SpProtectTestSquad(void) { vm.squad.protectSquad = 1; }
+void SpProtectTestSquad(void) { vm.protectSquad = 1; }
 
 int SpCampaignActors(const void *bsp, size_t bytes, int (*collision)(Nav *))
 {
@@ -167,6 +167,9 @@ int ActorVMGoal(SpId id)
     if (!a || a->order != ACT_NODE || !a->arrived) return 1;
     int first = !a->pendingGoal;
     a->pendingGoal = !GoalListener(id);
+    if (ActorProtected(&vm.squad,a) && (first || !a->pendingGoal))
+        fprintf(stderr,"Squad arrival %u slot %u node %d listener %d\n",
+                Host()->state.tick,id.slot,a->goal,!a->pendingGoal);
     return first;
 }
 
@@ -189,6 +192,7 @@ void ActorVMReady(SpWorld *w)
     if (!vm.collision(&vm.graph) || !ActorInit(&vm.squad, &vm.graph, 1024, 1, NULL))
         Failure("actor-world", 0);
     vm.squad.scripted = vm.scripted;
+    vm.squad.protectSquad = vm.protectSquad;
     if (vm.scripted) {
         vm.squad.followStep = Stride("combatrun_forward_1");
         vm.squad.walkStep = Stride("stand_walk_combat_loop_01");
@@ -880,6 +884,21 @@ static void Arc(void) { Danger(1); }
 static void DangerCylinder(void) { Danger(0); }
 static void Forget(void) { NavForget(&vm.graph, Scr_GetString(0)); }
 
+static void TraceOrder(SpSoldier *a, int node)
+{
+    extern scrVmPub_t scrVmPub;
+    unsigned living = 0;
+    for (unsigned i = 0; i < vm.squad.count; ++i) {
+        SpSoldier *other = vm.squad.soldiers+i;
+        if (!ActorProtected(&vm.squad,other)) continue;
+        SpBody *body = SpBodyFor(vm.graph.world,other->agent.who);
+        if (body && !body->dead) ++living;
+    }
+    MissionLocation(scrVmPub.function_frame->fs.pos);
+    fprintf(stderr,"Squad order %u slot %u node %d living %u\n",
+            Host()->state.tick,a->agent.who.slot,node,living);
+}
+
 static void Goal(scr_entref_t ref, int order)
 {
     SpSoldier *a = Soldier(ref);
@@ -905,7 +924,8 @@ static void Goal(scr_entref_t ref, int order)
         SpCastMember *member = MissionLive()->actors[ref.entnum];
         member->motion.loop = 0;
     }
-    if (ActorProtected(&vm.squad,a) || getenv("COD2_CAMPAIGN_TRACE"))
+    if (ok && order == ACT_NODE && ActorProtected(&vm.squad,a)) TraceOrder(a,n);
+    if (getenv("COD2_CAMPAIGN_TRACE") || (order != ACT_NODE && ActorProtected(&vm.squad,a)))
         fprintf(stderr,"Order %u %u %d %d %.1f %.1f %.1f\n",Host()->state.tick,ref.entnum,order,n,a->position[0],a->position[1],a->position[2]);
     if (order == ACT_COVER) Scr_AddBool(ok);
     else if (!ok) {

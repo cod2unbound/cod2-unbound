@@ -35,6 +35,7 @@ static int HasAlias(const char *name) { return Com_FindSoundAlias(name) != NULL;
 extern const char *Com_SurfaceTypeToName(int);
 extern void SND_SetListener(int, const float *, vec3_t *);
 extern void SND_Update(void), SND_Shutdown(void);
+extern int SpMixInterval(unsigned, unsigned);
 extern int SND_PlaySoundAlias(const snd_alias_t *, int, const float *, int, snd_alias_system_t);
 extern void R_ScreenshotCommand(GfxScreenshotType);
 extern int R_HasPendingScreenshot(void);
@@ -51,7 +52,7 @@ static void ShutdownRenderer(void)
 
 typedef struct {
     int check, steps, list, failed, record, fixture, training, capture;
-    int restoring, resumed, driving, sparse, headless;
+    int restoring, resumed, driving, sparse, headless, mix;
     unsigned resumeTick;
     uint16_t soundTicks[SP_SOUNDS];
     SpMission *mission;
@@ -134,6 +135,8 @@ static void DrawScene(const SpFrame *frame, void *ctx)
     if (!view->restoring && !CallsMix(view->mission)) view->failed = 1;
     if (!view->restoring) SpVehicleSounds(view->mission->world,frame,view->check);
     SND_Update();
+    if (view->mix && !view->restoring && s->tick && !SpMixInterval(s->tick,SP_TICK_MS))
+        view->failed = 1;
     if (view->restoring) {
         SpArmsDiscardBursts();
         return;
@@ -609,6 +612,7 @@ int SpScene(int check, int headless)
         if (!ticks || ticks > 72000 || *tail || view.fixture || (input && ticks < end)) return 2;
         end = (unsigned)ticks;
         view.driving = view.training = 1;
+        view.mix = getenv("COD2_CAMPAIGN_DRIVE_SEED") != NULL;
         view.sparse = getenv("COD2_CAMPAIGN_SPARSE") != NULL;
     }
     int checkMark = check && !view.training && !view.fixture && !strcmp(map,"moscow");
@@ -642,13 +646,14 @@ int SpScene(int check, int headless)
     SpSetMaskedLine(SpLineMask);
     SpVehicleGroundProvider(VehicleTerrain);
     SpVehicleContactProvider(CallsVehicleContacts);
-    SpMission *mission = SpMissionStart(script,SpContactBrush);
-    if (!mission || !mission->world->start.generation)
-        return 1;
     if (view.driving && getenv("COD2_CAMPAIGN_PROTECT_SQUAD")) {
         SpProtectTestSquad();
         fprintf(stderr,"Drive check: squad protected from weapon fire and blasts\n");
     }
+    if (!check || getenv("COD2_CAMPAIGN_PLAY_ERRORS")) SpUsePlayErrors();
+    SpMission *mission = SpMissionStart(script,SpContactBrush);
+    if (!mission || !mission->world->start.generation)
+        return 1;
     view.mission = mission;
     mission->note = SpAnimationNote;
     SpWorld *world = mission->world;

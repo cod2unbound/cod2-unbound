@@ -362,6 +362,23 @@ local input. It skips skins, drawing, visual effects and screenshots.
 Use it to explore routes, then repeat with drawing for picture evidence.
 Like `--sparse`, it requires `--check --drive`. Choose one or the other.
 
+Normal play lets the interpreter recover from nonterminal script errors.
+For example, picking from an empty list yields undefined and an invalid
+node order leaves the soldier's current order intact. Each distinct error
+at a call site is logged once with the script location and tick. Terminal
+errors, missing bindings and host failures still stop the mission.
+Tests and sweeps are strict by default. Use `--play-errors` with `--check`
+to exercise normal recovery, including in a session.
+
+Use `--drive-seed 1` with `--check --drive` to repeat the client's random
+sequence on the same build. Pitch variation and busy channels can change
+when the script receives a sound completion. Seeded drives advance the
+offline mixer by one simulation interval each tick. The seed is an
+unsigned 32-bit integer. Without it the client seeds from the clock.
+The mission and soldier simulations keep their own seeds. Repeating a
+seed does not restore a saved position or guarantee identical play
+across different builds.
+
 Add `--protect-squad` to a direct `--check --drive` run to test regrouping
 with surviving allies. Allied soldiers still block shots and take damage
 ordered by the script. Combat cannot hurt them. The player and enemies

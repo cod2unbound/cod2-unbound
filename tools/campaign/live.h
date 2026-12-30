@@ -80,6 +80,7 @@ typedef SpRayHit (*SpMaskedLine)(SpWorld *,const float *,const float *,SpId,int)
 SP_API void SpSetMaskedLine(SpMaskedLine);
 SP_API void SpSetLineTrace(SpLineTrace);
 SP_API void SpSetAliasLookup(int (*lookup)(const char *));
+SP_API void SpUsePlayErrors(void);
 SP_API SpMission *SpMissionStart(const char *script, SpContact contact);
 SP_API int SpMissionTick(SpHost *);
 SP_API int SpMissionTakePrimary(SpId);

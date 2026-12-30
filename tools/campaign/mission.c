@@ -10,6 +10,7 @@
 #include <ctype.h>
 #include <strings.h>
 
+extern void Scr_Error(const char *);
 extern scr_entref_t Scr_GetEntityRef(unsigned);
 extern void Scr_AddStruct(void), Scr_FreeEntityNum(int, int);
 extern void Scr_SetClassMap(int), Scr_AddClassField(int, const char *, unsigned);
@@ -623,8 +624,11 @@ static unsigned RandomBits(void)
 static void RandomInt(void)
 {
     int n = Scr_GetInt(0);
-    if (n <= 0)
-        Failure("random-limit", 0);
+    if (n <= 0) {
+        if (!MissionPlayErrors()) Failure("random-limit", 0);
+        Scr_Error("RandomInt parm must be positive integer.");
+        return;
+    }
     Scr_AddInt((int)(((uint64_t)RandomBits() * n) >> 32));
 }
 static void RandomFloat(void) { Scr_AddFloat((RandomBits() >> 8) * (1.f / 16777216) * Scr_GetFloat(0)); }
