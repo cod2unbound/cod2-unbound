@@ -9,6 +9,32 @@ static int Door(void *context, const float *a, const float *b, int stance)
     return *(int *)context && b[1] > 0;
 }
 
+static int StairFlight(void *context, const float *a, const float *b, int stance)
+{
+    /* A straight sweep cuts into the upper steps. A closed gate also
+       blocks the shorter grounded sweeps in both directions. */
+    if (*(int *)context && (a[0] < 47) != (b[0] < 47)) return 2;
+    return b[0]-a[0] > 8 || a[0]-b[0] > 8;
+}
+
+static void StairRoute(void)
+{
+    NavNode nodes[] = {{.pos={0,0,0}, .count=1, .stance=NAV_STAND},
+                       {.pos={96,0,64}, .first=1, .count=1, .stance=NAV_STAND}};
+    NavLink links[] = {{.to=1}, {.to=0}};
+    int closed = 0;
+    Nav g = {.count=2, .nodes=nodes, .links=links, .groundMarks=1, .playerPaths=1,
+             .trace=StairFlight, .context=&closed};
+    NavCheckLinks(&g);
+    assert(!links[0].collision && !links[1].collision && !links[0].playerCollision);
+    closed = 1;
+    NavCheckLinks(&g);
+    assert(links[0].collision && links[1].collision && links[1].playerCollision);
+    closed = g.groundMarks = 0;
+    NavCheckLinks(&g);
+    assert(links[0].collision && links[1].collision);
+}
+
 static int Stairs(void *context, const float *from, const float *to, int stance)
 {
     /* A sweep to the landing clips a riser. Short grounded sweeps
@@ -17,8 +43,40 @@ static int Stairs(void *context, const float *from, const float *to, int stance)
            (*(int *)context && from[0] < 20 && to[0] >= 20);
 }
 
+static int Count(void *context, const float *from, const float *to, int stance)
+{
+    ++*(int *)context;
+    return (stance & NAV_PLAYER) ? to[0] > 0 : from[0] < 0;
+}
+
+static void ChangedBrushes(void)
+{
+    /* Two doors at opposite ends of a corridor. The middle link is
+       inside their combined bounds but touches neither door. */
+    NavNode nodes[] = {
+        {.pos={-100,0,0}, .count=1}, {.pos={-20,0,0}, .first=1, .count=1},
+        {.pos={20,0,0}, .first=2, .count=1}, {.pos={100,0,0}}
+    };
+    NavLink links[] = {{.to=1}, {.to=2,.blocked=1}, {.to=3}};
+    int calls = 0;
+    Nav g = {.nodes=nodes, .links=links, .count=4, .edges=3, .playerPaths=1,
+             .trace=Count, .context=&calls};
+    NavBounds boxes[] = {
+        {{-80,-1,-1},{-60,1,1}}, {{-70,0,0},{-50,1,1}}, {{100,0,0},{101,1,1}}
+    };
+    NavCheckNear(&g,boxes,3);
+    assert(calls == 4); /* Each affected link once per hull, even with overlapping bounds. */
+    assert(links[0].collision && !links[0].playerCollision);
+    assert(!links[1].collision && !links[1].playerCollision && links[1].blocked);
+    assert(!links[2].collision && links[2].playerCollision);
+    NavCheckNear(&g,boxes,0);
+    assert(calls == 4);
+}
+
 int main(void)
 {
+    StairRoute();
+    ChangedBrushes();
     SpHost h = {0};
     SpWorld w = {.host = &h};
     assert(SpBegin(&h, 8, 1));

@@ -27,6 +27,14 @@ int main(void)
        reached the target. A turret instead tracks the commanded aim. */
     SpObservation onFoot = {.pitch=5,.yaw=118}, atGun = onFoot;
     atGun.mounted = 1;
+    SpLeg aim = {.ticks=20,.radius=-1,.keys="hf"};
+    onFoot.armed = atGun.armed = 1;
+    CHECK(SpDriveScan(&onFoot,&aim) && !SpDriveScan(&atGun,&aim));
+    CHECK(SpDriveScan(&atGun,NULL));
+    aim.radius = 1;
+    CHECK(SpDriveScan(&atGun,&aim));
+    aim.radius = 0;
+    CHECK(SpDriveScan(&atGun,&aim));
     const float view[] = {-4,8.13f,0};
     SpDriveFacing(&onFoot,view);
     SpDriveFacing(&atGun,view);
@@ -199,9 +207,22 @@ int main(void)
     SpReact(&t,&o,&c);
     CHECK(!strcmp(c.keys,"n"));
     CHECK(SpDriveArmor("xmodel/vehicle_panzer_ii"));
+    CHECK(SpDriveSurrender("soldier_surrendering_loop"));
+    CHECK(SpDriveSurrender("SURRENDER_dialogue"));
+    CHECK(!SpDriveSurrender("soldier_stand_aim") && !SpDriveSurrender(NULL));
     CHECK(SpDriveArmor("xmodel/german_artillery_flak88"));
     CHECK(!SpDriveArmor(NULL) && !SpDriveArmor("xmodel/vehicle_crusader2"));
     CHECK(!SpDriveArmor("xmodel/vehicle_panzer_ii_destroyed"));
+    /* The Libya column can cross the sight between the player and a Panzer.
+       The gun is below the sight, so leave room under the line too. */
+    const float tankEye[] = {0,0,80}, distant[] = {4000,0,480};
+    CHECK(SpDriveScreened(tankEye,distant,(float[]){2000,0,244}));
+    CHECK(SpDriveScreened(tankEye,distant,(float[]){2000,50,184}));
+    CHECK(!SpDriveScreened(tankEye,distant,(float[]){2000,120,244}));
+    CHECK(!SpDriveScreened(tankEye,distant,(float[]){2000,0,0}));
+    CHECK(!SpDriveScreened(tankEye,distant,(float[]){4250,0,469}));
+    CHECK(!SpDriveScreened(tankEye,distant,(float[]){-250,0,19}));
+    CHECK(!SpDriveScreened(tankEye,tankEye,(float[]){0,0,80}));
     /* Looking off to the side must not throw away steering or braking. */
     o = (SpObservation){.tick=110,.armed=1,.driving=1,.seen=1,.aimPitch=5,.aimYaw=63,.clip=1};
     t = (SpTactics){0};
@@ -230,6 +251,29 @@ int main(void)
     c = (SpControls){0,12,"wa"};
     SpReact(&ridge,&armor,&c);
     CHECK(c.pitch == armor.aimPitch && !strchr(c.keys,'w'));
+    /* The requested bearing can change while the turret is still
+       sweeping across a friendly tank in the Libya column. */
+    SpObservation crossing = o;
+    crossing.armorRange = 6400;
+    crossing.aimYaw = 3.2f;
+    crossing.aimPitch = -5.5f;
+    crossing.barrelYaw = 337.9f;
+    crossing.barrelPitch = 0;
+    SpTactics sweep = {0};
+    c = (SpControls){0,12,"wd"};
+    SpReact(&sweep,&crossing,&c);
+    CHECK(!strcmp(c.keys,"wdh") && c.yaw == crossing.aimYaw);
+    CHECK(c.pitch < -5.7f && c.pitch > -6);
+    crossing.barrelYaw = 363.2f;
+    c = (SpControls){0,12,"wd"};
+    SpReact(&sweep,&crossing,&c);
+    CHECK(!strchr(c.keys,'f'));
+    crossing.barrelPitch = 360+c.pitch;
+    c = (SpControls){0,12,"wd"};
+    SpReact(&sweep,&crossing,&c);
+    CHECK(!strcmp(c.keys,"wdhf"));
+    o.barrelYaw = o.aimYaw;
+    o.barrelPitch = o.aimPitch;
     o.armorRange = 880;
     c = (SpControls){0,12,"wa"};
     SpReact(&t,&o,&c);
@@ -248,6 +292,12 @@ int main(void)
     c = (SpControls){0,12,"wd"};
     SpReact(&t,&o,&c);
     CHECK(!strcmp(c.keys,"wd") && !t.cover && c.yaw == 12);
+    /* The same warning should not cancel a shot from a fixed mount. */
+    o.driving = 0;
+    t.cover = o.tick + 5;
+    c = (SpControls){-19,75,"f"};
+    SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"f") && !t.cover && c.yaw == 75 && c.pitch == -19);
     SpDetour pivot = {0};
     for (unsigned i = 1; i <= 30; ++i) {
         c = (SpControls){0,-150,""};

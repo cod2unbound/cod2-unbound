@@ -66,6 +66,185 @@ static void Replay(SpPose *poses)
     SpEnd(&h);
 }
 
+static void SlowMarker(void)
+{
+    const char map[] =
+        "{\"classname\" \"script_vehicle\" \"origin\" \"0 0 0\"}"
+        "{\"classname\" \"info_vehicle_node\" \"targetname\" \"slow\" \"target\" \"end\" \"origin\" \"480 0 0\" \"speed\" \"5\"}"
+        "{\"classname\" \"info_vehicle_node\" \"targetname\" \"end\" \"origin\" \"900 0 0\"}";
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    Fleet f;
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,Trace,NULL,0));
+    Vehicle *v = FleetFind(&f,h.entities[1].pose.id);
+    assert(v && RouteAttach(&f,v,h.entities[2].pose.id));
+    v->speed = v->cruise = 20;
+    v->override = 20;
+    v->running = 1;
+    v->waitNode = v->node;
+    assert(RouteStep(&f,v) && v->speed == 20);
+    v->override = -1;
+    for (unsigned i = 0; i < 100 && !h.pending; ++i) {
+        float old = v->speed;
+        assert(RouteStep(&f,v));
+        assert(v->speed <= old && old-v->speed <= v->rate*STEP_SECONDS);
+    }
+    assert(h.pending == 1 && !strcmp(h.queue[0].name,"reached_wait_node"));
+    assert(v->speed >= 5 && v->speed <= 5+v->rate*STEP_SECONDS);
+    assert(v->running && v->node.slot == 3 && v->distance >= 480);
+    SpEnd(&h);
+}
+
+static void FlightPath(void)
+{
+    const char map[] =
+        "{\"classname\" \"script_vehicle\" \"vehicletype\" \"bomber\" \"origin\" \"0 0 500\"}"
+        "{\"classname\" \"info_vehicle_node\" \"targetname\" \"end\" \"origin\" \"8 0 500\"}";
+    const VehicleDef plane = {.name="bomber", .kind="plane", .maximum=10};
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    Fleet f;
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,Trace,&plane,1));
+    Vehicle *v = FleetFind(&f,h.entities[1].pose.id);
+    assert(v && RouteAttach(&f,v,h.entities[2].pose.id));
+    v->running = 1;
+    v->waitNode = v->node;
+    obstruction = 1;
+    assert(RouteStep(&f,v) && !v->blocked && !v->running && v->distance == 8);
+    assert(h.pending == 2 && !strcmp(h.queue[0].name,"reached_wait_node"));
+    assert(!strcmp(h.queue[1].name,"reached_end_node"));
+    obstruction = 0;
+    SpEnd(&h);
+}
+
+static SpRayHit Post(SpWorld *w, const float *from, const float *to, SpId ignore)
+{
+    if (from[1] < 2 && to[1] >= 2 && (obstruction || from[0] < 3))
+        return (SpRayHit){.fraction=(2-from[1])/(to[1]-from[1]),.normal={0,-1,0}};
+    return (SpRayHit){.fraction=1};
+}
+
+static void RoadsidePost(void)
+{
+    const char map[] =
+        "{\"classname\" \"script_vehicle\" \"vehicletype\" \"car\"}"
+        "{\"classname\" \"info_vehicle_node\" \"targetname\" \"end\" \"origin\" \"24 32 0\"}";
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    Fleet f;
+    const VehicleDef def = {.kind="4_wheel",.name="car",.maximum=10};
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,Post,&def,1));
+    Vehicle *v = FleetFind(&f,h.entities[1].pose.id);
+    assert(v && RouteAttach(&f,v,h.entities[2].pose.id));
+    v->running = 1;
+    v->override = 10;
+    v->waitNode = v->node;
+    /* A continuous wall must still block the turn. */
+    obstruction = 1;
+    assert(RouteStep(&f,v) && v->blocked && !v->distance && h.pending == 1);
+    obstruction = 0;
+    assert(RouteStep(&f,v) && !v->blocked && v->running && h.pending == 1);
+    float *p = h.entities[1].pose.origin;
+    assert(p[0] > 3 && !p[1] && p[0] == v->distance);
+    for (int i = 0; i < 10 && v->running; ++i) assert(RouteStep(&f,v));
+    assert(!v->running && p[0] == 24 && p[1] == 32 && v->distance > 40);
+    assert(h.pending == 3 && !strcmp(h.queue[1].name,"reached_wait_node"));
+    assert(!strcmp(h.queue[2].name,"reached_end_node"));
+    SpEnd(&h);
+}
+
+static SpRayHit TurnWall(SpWorld *w, const float *from, const float *to, SpId ignore)
+{
+    float edge = obstruction ? 65 : 86;
+    if (to[0] > edge && from[0] <= edge)
+        return (SpRayHit){.fraction=(edge-from[0])/(to[0]-from[0]),.normal={-1,0,0}};
+    return (SpRayHit){.fraction=1};
+}
+
+static void StreetTurn(int wait, int wide)
+{
+    const char map[] =
+        "{\"classname\" \"script_vehicle\" \"vehicletype\" \"car\"}"
+        "{\"classname\" \"info_vehicle_node\" \"targetname\" \"a\" \"target\" \"b\" \"origin\" \"0 0 0\"}"
+        "{\"classname\" \"info_vehicle_node_rotate\" \"targetname\" \"b\" \"target\" \"c\" \"origin\" \"100 100 0\"}"
+        "{\"classname\" \"info_vehicle_node\" \"targetname\" \"c\" \"origin\" \"0 200 0\"}";
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    Fleet f;
+    const VehicleDef def = {.kind="4_wheel",.name="car",.maximum=10};
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,TurnWall,&def,1));
+    Vehicle *v = FleetFind(&f,h.entities[1].pose.id);
+    assert(v && RouteAttach(&f,v,h.entities[2].pose.id));
+    v->running = 1;
+    v->waitNode = h.entities[wait ? 3 : 4].pose.id;
+    obstruction = wide;
+    if (wide) FleetPoint(&f,h.entities[3].pose.id)->rotate = 0;
+    float *p = h.entities[1].pose.origin;
+    float peak = 0;
+    for (int i = 0; i < 50 && v->running; ++i) {
+        assert(RouteStep(&f,v) && p[0] <= (wide ? 65 : 86));
+        peak = fmaxf(peak,p[0]);
+    }
+    if (wait) {
+        assert(v->blocked && v->waitNode.slot == 3 && h.pending == 1);
+        assert(!strcmp(h.queue[0].name,"path_blocked"));
+    } else {
+        assert(!v->running && peak > (wide ? 45 : 70) && !p[0] && p[1] == 200);
+        assert(h.pending == 2 && !strcmp(h.queue[0].name,"reached_wait_node"));
+        assert(!strcmp(h.queue[1].name,"reached_end_node"));
+    }
+    obstruction = 0;
+    SpEnd(&h);
+}
+
+static SpRayHit Rise(SpWorld *w, const float *from, const float *to, SpId ignore)
+{
+    float road = 30+.25f*from[0];
+    /* The downward ray can miss a one-sided terrain triangle from
+       below. A ray across the hillside still collides. */
+    if (from[2] <= road) return (SpRayHit){.fraction=from[0] == to[0] ? 1 : 0};
+    if (from[0] == to[0] && to[2] < road)
+        return (SpRayHit){.fraction=(from[2]-road)/(from[2]-to[2]),.normal={-.24f,0,.97f}};
+    if (to[2] <= 30+.25f*to[0] || (obstruction && to[0] > 16))
+        return (SpRayHit){.fraction=.5f};
+    return (SpRayHit){.fraction=1};
+}
+
+static void BuriedMarker(void)
+{
+    const char map[] =
+        "{\"classname\" \"script_vehicle\" \"vehicletype\" \"heavy\"}"
+        "{\"classname\" \"info_vehicle_node\" \"targetname\" \"end\" \"origin\" \"64 0 0\"}";
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    Fleet f;
+    const VehicleDef def = {.kind="tank",.name="heavy",.maximum=10,.acceleration=10};
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,Rise,&def,1));
+    Vehicle *v = FleetFind(&f,h.entities[1].pose.id);
+    assert(v && RouteAttach(&f,v,h.entities[2].pose.id));
+    v->running = 1;
+    v->override = 10;
+    obstruction = 1;
+    for (int i = 0; i < 40; ++i) assert(RouteStep(&f,v));
+    assert(v->blocked && v->distance > 8 && v->distance <= 16);
+    obstruction = 0;
+    for (int i = 0; i < 40; ++i) assert(RouteStep(&f,v));
+    assert(!v->blocked && !v->running && v->distance == 64);
+    assert(h.entities[1].pose.origin[2] == 0);
+    assert(fabsf(VehicleBody(&f,v->id).origin[2]-46) < .01f);
+    SpEnd(&h);
+}
+
 static SpRayHit FlatRoad(SpWorld *w, const float *from, const float *to, SpId ignore)
 {
     if (from[2] <= 1 || to[2] >= 1) return (SpRayHit){.fraction=1};
@@ -138,6 +317,7 @@ static void Seats(void)
     SpId player = h.entities[0].pose.id, one = h.entities[2].pose.id, two = h.entities[3].pose.id;
     Vehicle *v = FleetFind(&f,w.vehicle);
     assert(v && VehicleUse(&f,v,player,1));
+    assert(!PassengerSeat(&f));
     assert(Ride(&f,one,v->id,"tag_guy1",1,0) && !Ride(&f,two,v->id,"tag_guy1",1,0));
     SpId anchor = h.entities[4].pose.id;
     assert(Ride(&f,anchor,v->id,"tag_guy1",0,0));
@@ -165,6 +345,12 @@ static void Seats(void)
     obstruction = 0;
     assert(VehicleUse(&f,v,player,1) && !h.entities[0].parent.generation);
     assert(h.entities[0].pose.origin[0] == 190);
+    assert(Ride(&f,player,v->id,"tag_player",1,1) && !PassengerSeat(&f));
+    assert(Ride(&f,player,v->id,"tag_player",1,0) && PassengerSeat(&f));
+    h.state.eye[2] = h.state.player.feet[2]+40;
+    RidersStep(&f);
+    assert(h.state.eye[2] == h.state.player.feet[2]+40);
+    assert(LeaveRide(&f,player,0) && !PassengerSeat(&f));
     assert(Ride(&f,one,v->id,"tag_turret",0,0));
     assert(Ride(&f,two,v->id,"tag_turret",0,0));
     assert(SpRemove(&h,one) && SpSpawn(&h));
@@ -282,6 +468,8 @@ static void Mounts(void)
 
 static SpRayHit Valley(SpWorld *w, const float *from, const float *to, SpId ignore)
 {
+    if (from[2] < 0 && to[2] < -1600 && from[0] == to[0] && from[1] == to[1])
+        return (SpRayHit){.fraction=(from[2]+1600)/(from[2]-to[2]),.normal={0,0,1}};
     if (from[2] > 0 && to[2] < 0 && from[0] == to[0] && from[1] == to[1])
         return (SpRayHit){.fraction=from[2]/(from[2]-to[2]),.normal={0,0,1}};
     return (SpRayHit){.fraction=1};
@@ -305,6 +493,12 @@ static void HighRoad(void)
     float offset[3], muzzle[3];
     VehicleSuspension(&f,target,offset);
     assert(fabsf(offset[0]+1700) < .01f);
+    /* In Libya a route dips 136 units below the slope. A long ray
+       from under that surface hits the distant floor of the map. */
+    h.entities[2].pose.origin[2] = -136;
+    assert(fabsf(VehicleBody(&f,target->id).origin[2]) < .01f);
+    assert(h.entities[2].pose.origin[2] == -136);
+    h.entities[2].pose.origin[2] = 1700;
     Gun *gun = GunAdd(&f,h.entities[1].pose.id), *other = GunAdd(&f,target->id);
     assert(gun && other);
     GunMuzzle(&f,other,muzzle);
@@ -365,6 +559,80 @@ static void ShellImpact(void)
     assert(health < 70 && health > 40);
     assert(GunShot(&f,g,muzzle,(float[3]){240,0,42}));
     assert(w.bodies[2].health == health-20);
+    SpEnd(&h);
+}
+
+static void Suppression(void)
+{
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    Fleet f;
+    const char map[] =
+        "{\"classname\" \"misc_turret\"}"
+        "{\"classname\" \"script_vehicle\" \"model\" \"demo\" \"vehicletype\" \"heavy\" \"origin\" \"400 0 0\"}"
+        "{\"classname\" \"script_origin\" \"origin\" \"600 0 12\"}";
+    const VehicleDef def = {.kind="tank",.name="heavy"};
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,NULL,&def,1));
+    assert(RideInit(&f) && GunsInit(&f,NULL,0));
+    Gun *g = f.guns[1];
+    assert(g);
+    h.entities[0].pose.origin[1] = 200;
+    /* The marker directs fire through the intervening hull. Keep the
+       marker for the next burst, even after hitting something else. */
+    g->target = h.entities[3].pose.id;
+    GunRequest(&f,g);
+    assert(GunsStep(&f) && g->firing);
+    assert(w.bodies[2].health == 980 && g->target.slot == 3);
+    h.state.tick += g->def.cooldown;
+    g->target = (SpId){0};
+    g->aimPoint = 1;
+    g->offset[0] = 600;
+    g->offset[2] = 12;
+    GunRequest(&f,g);
+    assert(GunsStep(&f) && g->firing && w.bodies[2].health == 960);
+    SpEnd(&h);
+}
+
+static void OrderedShot(void)
+{
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    Fleet f;
+    const char map[] =
+        "{\"classname\" \"script_vehicle\" \"model\" \"demo\" \"vehicletype\" \"heavy\"}"
+        "{\"classname\" \"script_vehicle\" \"model\" \"demo\" \"vehicletype\" \"heavy\" \"origin\" \"400 0 0\"}";
+    const VehicleDef def = {.kind="tank",.name="heavy",.weapon="main",.traverse=60,
+                            .left=180,.right=180,.up=30,.down=15};
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,NULL,&def,1));
+    assert(RideInit(&f) && GunsInit(&f,NULL,0));
+    Gun *g = GunAdd(&f,h.entities[1].pose.id);
+    assert(g);
+    h.entities[0].pose.origin[1] = 200;
+    /* A script points the gun at a spot and calls FireTurret from
+       its turret_fire listener. The round must cross the hull. */
+    g->aimPoint = 1;
+    g->offset[0] = 600;
+    g->offset[2] = 12;
+    GunRequest(&f,g);
+    assert(GunsStep(&f) && g->firing);
+    assert(w.bodies[2].health == 980);
+    /* Re-enter the listener on the shot event. Merely tracking the
+       next vehicle afterwards must not fire a second round. */
+    GunRequest(&f,g);
+    assert(!g->requested);
+    g->aimPoint = 0;
+    g->target = h.entities[2].pose.id;
+    g->offset[0] = 0;
+    for (unsigned i = 0; i <= g->def.cooldown; ++i) {
+        ++h.state.tick;
+        assert(GunsStep(&f) && !g->firing && w.bodies[2].health == 980);
+    }
+    GunRequest(&f,g);
+    assert(GunsStep(&f) && g->firing && w.bodies[2].health == 960);
     SpEnd(&h);
 }
 
@@ -449,12 +717,22 @@ int main(void)
 {
     SpPose a[32], b[32];
     RaisedMarker();
+    RoadsidePost();
+    StreetTurn(1,0);
+    StreetTurn(0,0);
+    StreetTurn(1,1);
+    StreetTurn(0,1);
+    BuriedMarker();
     HighRoad();
     ShellImpact();
+    Suppression();
+    OrderedShot();
     Driver();
     Mounts();
     Damage();
     Seats();
+    SlowMarker();
+    FlightPath();
     Replay(a);
     Replay(b);
     assert(!memcmp(a,b,sizeof(a)));

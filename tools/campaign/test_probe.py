@@ -38,6 +38,30 @@ seta sensitivity "3"; quit
                 dict(SENSITIVITY='3.25', M_PITCH='-0.022', M_YAW='0.01', R_MODE='1024x768',
                      R_FULLSCREEN='1', SND_VOLUME='0.4', CG_SUBTITLES='0').items()})
             self.assertEqual(play.preferences(None), {})
+    def test_weapon_archives_open_once_in_name_order(self):
+        with tempfile.TemporaryDirectory(dir=BUILD) as folder:
+            paths = [Path(folder)/f'iw_{i:02}.iwd' for i in range(2)]
+            for path, names in zip(paths, [('a', 'b', 'c'), ('b',)]):
+                with zipfile.ZipFile(path, 'w') as archive:
+                    for name in names:
+                        archive.writestr('weapons/sp/'+name, b'WEAPONFILE\\clipSize\\' +
+                                         (b'7' if path == paths[1] else b'3'))
+            members = sweep.catalogue(paths)
+            opened = []
+            original = zipfile.ZipFile
+            def track(path):
+                opened.append(original(path))
+                return opened[-1]
+            with patch.object(zipfile, 'ZipFile', side_effect=track):
+                data = sweep.weapon_input(members)
+            self.assertEqual([r for r in data.splitlines() if r.startswith(b'weapon ')],
+                             [b'weapon a 4 3 0 0', b'weapon b 4 7 0 0', b'weapon c 4 3 0 0'])
+            self.assertEqual(len(opened), 2)
+            self.assertTrue(all(f.fp is None for f in opened))
+            members['weapons/sp/b'][1].file_size = 8202
+            with patch.object(zipfile, 'ZipFile', side_effect=track), self.assertRaisesRegex(ValueError, 'oversized'):
+                sweep.weapon_input(members)
+            self.assertTrue(all(f.fp is None for f in opened))
 
     def probe(self, text, **extras):
         payload = sweep.script_input({'maps/demo.gsc': text, **extras})
@@ -61,6 +85,7 @@ seta sensitivity "3"; quit
             self.assertIn(b'tag xmodel/demo hatch_left 1 0 0 0 1 0 0 0 1 3 5 7\n', tags)
 
     def test_drive_input(self):
+        self.assertIn(' l;', play.drive_route(['look 1 -80 2 l']))
         self.assertEqual(play.drive_route(['compass plant']), '0 0 0 0 0 0 .;')
         self.assertEqual(play.drive_route(['look 4 25 -2 hf']), '0 4 25.0 -2.0 0 14 hf;')
         self.assertEqual(play.drive_route(['watch 12 15 wh']), '0 12 0 15.0 1 14 wh;')
@@ -89,6 +114,7 @@ seta sensitivity "3"; quit
             play.drive_route(['via 1 .']*1025)
 
     def test_training_input(self):
+        self.assertEqual(play.training_input(['1243 0 0 l']), ('1243 0 0 l;', 0))
         self.assertEqual(play.training_input(['# aim','1243 120 -20 h','1256 0 0 hfp']),
                          ('1243 120 -20 h;1256 0 0 hfp;',1))
         for bad in ([], ['1242 0 0 f'], ['1243 0 0 f','1243 0 0 .'], ['1243 0 0 ;'],
@@ -384,6 +410,22 @@ seta sensitivity "3"; quit
         """)
         self.assertEqual(row['result'], 'stopped function complete')
 
+    def test_delta_camera_has_no_separate_origin_joint(self):
+        import calls_data
+        import io
+        # The delta track is consumed before reading the remaining joints.
+        # Removing the identity origin shifts both the channels and their
+        # rotation flags. Camera and feet must still move together.
+        channels = (struct.pack('<HhH6f', 1, 8192, 2, 1, 2, 3, 5, 6, 7)
+                    +struct.pack('<HH3f', 0, 1, 0, 0, 8)+bytes(1))
+        tags = b'tag_view_cam\0tag_guy_feet\0'
+        plain, delta = [], []
+        calls_data.animation_notes(io.BytesIO(bytes([0,2])+b'tag_origin\0'+tags+bytes(4)+channels),
+                                   3, 2, plain)
+        calls_data.animation_notes(io.BytesIO(bytes([0,1])+tags+channels), 2, 2, delta)
+        self.assertEqual(len(plain), 1)
+        self.assertEqual(delta, plain)
+
     def test_camera_track_holds_last_pose(self):
         import calls_data
         import io
@@ -476,6 +518,29 @@ seta sensitivity "3"; quit
         row = sweep.run_script(BUILD/'campaign_script', 'demo', b'clip wave 4 20 0\nnotes 10\n' +
                                events + sweep.script_input({'maps/demo.gsc': body}))
         self.assertEqual(row['result'], 'stopped function complete')
+
+    def test_flagged_restart_rewinds_the_same_clip(self):
+        body = b"""
+        #using_animtree("fixture");
+        main() {
+            e = spawn("script_model",(0,0,0));
+            e setmodel("xmodel/test");
+            e setflaggedanim("cycle", %swing);
+            e waittillmatch("cycle","first");
+            e setflaggedanimrestart("cycle", %swing);
+            e waittill("cycle", note);
+            if (note != "first" || gettime() != 200) stale_cursor();
+            e waittillmatch("cycle","end");
+            e setflaggedanimrestart("cycle", %swing);
+            e waittillmatch("cycle","end");
+            if (gettime() != 700) wrong_end();
+            complete();
+        }
+        """
+        events = b'\x01first\0\x02\0'
+        data = b'clip swing 6 20 0\nnotes %d\n' % len(events) + events
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', data+sweep.script_input({'maps/demo.gsc': body}))
+        self.assertEqual(row['result'], 'stopped function complete', row)
 
     def test_resume_paused_flagged_track_keeps_its_note_cursor(self):
         body = b"""
@@ -723,6 +788,8 @@ seta sensitivity "3"; quit
             if (getcvar("local") != "") leaked();
             setsavedcvar("local", "34");
             if (getcvarint("LOCAL") != 34) lost();
+            setcvar("ui_deadquote", &"TEST_DEFEND");
+            if (getcvar("ui_deadquote") != "TEST_DEFEND") lost_failure_reason();
             setcullfog(10,100,0,1,.5,2);
             setexpfog(.002,.3,.2,0,0);
             precachemodel("tree");
@@ -796,6 +863,34 @@ seta sensitivity "3"; quit
         blob = (b'classname\0trigger_multiple\0targetname\0gate\0'
                 b'script_wave\0003\0script_label\0west\0\0')
         setup = f'entities {len(blob)}\n'.encode() + blob + b'field int script_wave\nfield string script_label\n'
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', setup + sweep.script_input({'maps/demo.gsc': body}))
+        self.assertEqual(row['result'], 'stopped function complete')
+
+    def test_trigger_listener_keeps_type_of_departing_vehicle(self):
+        body = b"""
+        main() {
+            v = getent("carrier","targetname");
+            level thread check_type();
+            level thread remove_carrier();
+            level notify("crossed", v);
+            wait .05;
+            if (!isdefined(level.seen)) missing_listener();
+            complete();
+        }
+        remove_carrier() {
+            level waittill("crossed", v);
+            v delete();
+        }
+        check_type() {
+            level waittill("crossed", v);
+            if (isdefined(v)) wrong_order();
+            if (v.vehicletype != "runner") wrong_type();
+            level.seen = true;
+        }
+        """
+        blob = (b'classname\0script_vehicle\0targetname\0carrier\0'
+                b'vehicletype\0runner\0\0')
+        setup = f'entities {len(blob)}\n'.encode() + blob + b'field string vehicletype\n'
         row = sweep.run_script(BUILD/'campaign_script', 'demo', setup + sweep.script_input({'maps/demo.gsc': body}))
         self.assertEqual(row['result'], 'stopped function complete')
 
@@ -902,7 +997,9 @@ seta sensitivity "3"; quit
         setup += b'tag xmodel/prop_test tag_flash 1 0 0 0 1 0 0 0 1 12 0 0\n'
         setup += b'shock nearby generic .1 .1 .75 .05 .1 0 .25 2.5 1 .5 1 .5 .1\n'
         setup += b'rumble test 100 200 0\n2\n0 1\n1 0\n2\n0 0\n1 0\n'
-        setup += b'weapon dummy 2 4 4 4\ngun dummy xmodel/prop_test\nprojectile dummy xmodel/flying_test\nshot dummy test_voice\nballistics dummy 90 40 400 800 0\n'
+        setup += b'weapon dummy 2 4 4 4\ngun dummy xmodel/prop_test\nprojectile dummy xmodel/flying_test\nshot dummy test_voice\nballistics dummy 90 40 400 800 10\n'
+        setup += (b'weapon rifle 1 5 30 25\ngun rifle xmodel/test_rifle\n'
+                  b'weapon sidearm 1 8 40 40\nweapon launcher 1 1 3 3\ngun launcher xmodel/test_launcher\n')
         setup += b'clip swing 3 20 0\ntag xmodel/arm joint 1 0 0 0 1 0 0 0 1 0 0 3\n'
         setup += b'tag xmodel/arm idle 1 0 0 0 1 0 0 0 1 0 0 4\n'
         payload = sweep.script_input({'maps/demo.gsc': b"""
@@ -953,6 +1050,9 @@ seta sensitivity "3"; quit
                 guard = getent("guard","targetname");
                 guard setmodel("xmodel/guard");
                 guard attach("xmodel/prop_test","tag_weapon_right");
+                guard setstablemissile(true);
+                guard shoot(1,(500,0,40));
+                guard setstablemissile(false);
                 guard shoot(1,(500,0,40));
                 level.player allowleanleft(false);
                 level.player allowleanright(true);
@@ -997,6 +1097,11 @@ seta sensitivity "3"; quit
                 e disableaimassist();
                 e setcandamage(false);
                 if (gettime() != 250) late_damage();
+                level.player giveweapon("rifle");
+                level.player giveweapon("sidearm");
+                launcher = spawn("weapon_launcher", (45,0,10));
+                launcher linkto(e);
+                launcher thread watch_swap();
                 refill = spawn("weapon_dummy", (50,0,0));
                 if (refill.model != "xmodel/prop_test") wrong_refill();
                 refill hide();
@@ -1014,6 +1119,7 @@ seta sensitivity "3"; quit
                 trace = bullettrace((10,0,80),marker.origin,false,marker);
                 if (trace["entity"] != e) ignored_brush();
                 hit = bullettrace((0,0,80),(0,0,0),false,level.player);
+                if (hit["surfacetype"] != "sand") wrong_material();
                 if (hit["position"] != (0,0,60) || hit["normal"] != (0,0,1) || hit["entity"] != e) wrong_trace();
                 e rotatevelocity((0,100,0), .05);
                 level.player openmenu("invert_axis1");
@@ -1023,6 +1129,7 @@ seta sensitivity "3"; quit
                 if (!isdefined(level.crossed) || !isdefined(level.source)) missed_grenade();
                 if (isdefined(g) || isdefined(getent("grenade","classname"))) stale_grenade();
                 if (isdefined(refill)) stale_pickup();
+                if (!isdefined(level.swapped)) missed_swap();
                 if (e.angles != (0,5,0)) wrong_rotation();
                 if (gettime() != 300) early();
                 if (panel.origin != (105,7,32)) reset_panel();
@@ -1050,7 +1157,15 @@ seta sensitivity "3"; quit
                 if (a.grenadeammo != 2) spent_carried_grenade();
                 pickup = a dropweapon(a.weapon, "right", 95);
                 if (pickup.classname != "weapon_dummy" || pickup.model != "xmodel/prop_test") wrong_drop();
+                wait .05;
+                if (!level.player hasweapon("rifle") || level.player hasweapon("launcher")) wrong_return();
                 reached();
+            }
+            watch_swap() {
+                self waittill("trigger", who, old);
+                if (who != level.player || !isdefined(old) || old.classname != "weapon_rifle" ||
+                    old.model != "xmodel/test_rifle" || old.origin != self.origin) wrong_swap();
+                level.swapped = true;
             }
             watch_grenade(enabled) {
                 self enablegrenadetouchdamage();

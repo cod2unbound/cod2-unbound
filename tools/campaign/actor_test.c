@@ -8,6 +8,8 @@ static int Trace(void *ctx, const float *from, const float *to, int stance)
     int wall = *(int *)ctx;
     if (wall == 8 && stance) return to[1] != 0;
     if (wall == 9 && stance) return to[1] != 0 || to[0] < from[0];
+    if (wall == 10 && stance)
+        return to[1] > 5 || to[1] < -5 || (to[0] > 100 && to[0] < 109 && to[1] < 2);
     if (wall == 7 && stance) return to[0] >= 100 && to[0] < 130 && to[1] > 12;
     if (wall == 6 && stance) return to[0] < from[0] && from[1] > 0;
     if (wall == 5) return !!(NavRayMask(stance) & 0x28031640);
@@ -30,6 +32,12 @@ static void UnexpectedShot(SpId id)
 {
     (void)id;
     assert(0);
+}
+
+static void Settle(SpId id, float *feet)
+{
+    assert(id.slot);
+    feet[2] = 0;
 }
 
 static uint64_t Run(FILE *log)
@@ -64,6 +72,20 @@ static uint64_t Run(FILE *log)
     friend[0] = 100;
     h.entities[2].pose.origin[0] = 200;
     h.entities[3].pose.origin[0] = 300;
+    /* A crouched soldier on a raised marker is behind the low wall.
+       A standing friend on another such marker still blocks the shot. */
+    wall = 2;
+    s->settleActor = Settle;
+    h.entities[2].pose.origin[2] = 80;
+    b->stance = NAV_CROUCH;
+    assert(!ActorVisible(s,a,b) && !ActorVisible(s,b,a));
+    b->stance = NAV_STAND;
+    assert(ActorVisible(s,a,b));
+    float line[] = {300,0,50};
+    assert(!ActorSafe(s,c,line,(float[]){100,0,50}));
+    assert(h.entities[2].pose.origin[2] == 80);
+    h.entities[2].pose.origin[2] = 0;
+    s->settleActor = NULL;
     /* A closed clip_nosight_metal door screens the player even though
        the point trace for a projectile alone would pass through it. */
     wall = 5;
@@ -84,6 +106,15 @@ static uint64_t Run(FILE *log)
     assert(ActorVisible(s,a,b));
     s->visibility = NULL;
     assert(ActorTick(s) && a->target.slot == 2 && !s->shots && pos[0] == 6);
+    /* A less attractive opponent remains visible. A preference must
+       never extend the view range or bypass a blocked sight line. */
+    b->threatBias = -200;
+    assert(ActorTick(s) && a->target.slot == 3 && !s->shots);
+    a->sight2 = 250*250;
+    assert(ActorTick(s) && a->target.slot == 2 && !s->shots);
+    a->sight2 = 900*900;
+    b->threatBias = 0;
+    assert(ActorTick(s) && a->target.slot == 2 && !s->shots);
     /* Turning during a cooldown must not let a shot slip through. */
     s->engage = UnexpectedShot;
     a->fireAt = h.state.tick+5;
@@ -241,20 +272,20 @@ static void FollowingInTraffic(void)
 static void CrowdedStart(void)
 {
     SpHost h = {0};
-    SpRecord records[4] = {0};
+    SpRecord records[5] = {0};
     SpWorld w;
-    assert(SpBegin(&h,4,1));
-    for (int i = 0; i < 4; ++i) assert(SpSpawn(&h));
+    assert(SpBegin(&h,5,1));
+    for (int i = 0; i < 5; ++i) assert(SpSpawn(&h));
     assert(SpPrepare(&w,&h,records,""));
-    NavNode nodes[] = {{.count=1}, {.pos={240,0,0}}};
-    for (int i = 0; i < 2; ++i) {
+    NavNode nodes[] = {{.count=1}, {.pos={240,0,0}}, {.pos={-1,0,0}}};
+    for (int i = 0; i < 3; ++i) {
         nodes[i].id = h.entities[i+2].pose.id;
         nodes[i].teams = NAV_BOTH;
         nodes[i].stance = NAV_ANY;
     }
     int wall = 0;
     NavLink edge = {.to=1,.cost=240};
-    Nav g = {.world=&w,.count=2,.nodes=nodes,.links=&edge,.trace=Trace,.context=&wall};
+    Nav g = {.world=&w,.count=3,.nodes=nodes,.links=&edge,.trace=Trace,.context=&wall};
     SpSquad squad;
     assert(ActorInit(&squad,&g,2,1,NULL));
     squad.scripted = 1;
@@ -263,8 +294,11 @@ static void CrowdedStart(void)
     h.entities[1].pose.origin[0] = 30;
     nodes[1].cover = 1;
     nodes[1].owner = h.entities[0].pose.id;
+    a->agent.avoid = 1;
     assert(!ActorOrder(&squad,a,ACT_COVER,1,NULL,(SpId){0}));
+    assert(a->agent.avoid == 1);
     assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    assert(a->agent.avoid == -1 && a->goal == 1);
     assert(ActorTick(&squad) && !a->arrived && a->cover == -1);
     assert(nodes[1].owner.slot == 0 && h.entities[1].pose.origin[0] == 30);
     NavRelease(&g,h.entities[0].pose.id);
@@ -312,6 +346,53 @@ static void CrowdedStart(void)
         assert(!Trace(&wall,p,p,NAV_STAND));
     }
     assert(a->arrived);
+    /* A narrow corner blocks both full sidesteps and the direct step.
+       The diagonal still fits, at the same walking speed. */
+    wall = 10;
+    a->anchor = 0;
+    h.entities[1].pose.origin[0] = 0;
+    h.entities[1].pose.origin[1] = 0;
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    for (int tick = 0; tick < 80 && !a->arrived; ++tick) {
+        float *p = h.entities[1].pose.origin;
+        float before[] = {p[0],p[1],p[2]};
+        assert(ActorTick(&squad));
+        assert(!Trace(&wall,before,p,NAV_STAND) && NavDistance2(before,p) <= 36.01f);
+    }
+    assert(a->arrived);
+    /* A disconnected mark beside a walking node. The join must fit
+       within one normal step and still respect the obstruction. */
+    a->anchor = 2;
+    float *p = h.entities[1].pose.origin;
+    memcpy(p,nodes[2].pos,sizeof(nodes[2].pos));
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    wall = 3;
+    assert(ActorTick(&squad) && a->anchor == 2 && p[0] == -1);
+    wall = 0;
+    nodes[0].pos[0] = 8;
+    assert(ActorTick(&squad) && a->anchor == 2 && p[0] == -1);
+    nodes[0].pos[0] = 0;
+    assert(ActorTick(&squad) && a->anchor == 0 && !NavDistance2(p,nodes[0].pos));
+    assert(ActorTick(&squad) && a->next == 1 && p[0] > 5.99f && p[0] < 6.01f);
+    /* An isolated scripted goal beyond the last linked node needs
+       a walk to that node first. A blocked final sweep is not a route. */
+    memcpy(p,nodes[0].pos,sizeof(nodes[0].pos));
+    nodes[2].pos[0] = 426;
+    a->anchor = 0;
+    a->radius = 0;
+    assert(ActorOrder(&squad,a,ACT_NODE,2,NULL,(SpId){0}));
+    assert(ActorTick(&squad) && a->next < 0 && !p[0]);
+    nodes[2].flags = 1;
+    wall = 3;
+    assert(ActorTick(&squad) && a->next < 0 && !p[0]);
+    wall = 0;
+    assert(ActorTick(&squad) && a->next == 1 && p[0] > 5.99f && !a->arrived);
+    for (int tick = 0; tick < 90 && !a->arrived; ++tick) {
+        float before = p[0];
+        assert(ActorTick(&squad) && p[0]-before <= 6.01f);
+        if (p[0] < nodes[2].pos[0]) assert(!a->arrived);
+    }
+    assert(a->arrived && p[0] == nodes[2].pos[0]);
     SpEnd(&h);
 }
 
@@ -433,6 +514,27 @@ static void Traversal(void)
         if (i == 14) assert(h.entities[1].pose.origin[0] == 0 && h.entities[1].pose.origin[2] == 72);
     }
     assert(a->arrived && !a->hopStep);
+    /* A downward traversal must clear the upper ledge before dropping.
+       The swept path and the actor must use the same samples. */
+    nodes[0].pos[2] = 144;
+    nodes[1].pos[2] = 0;
+    ceiling = 1;
+    NavCheckLinks(&g);
+    assert(edge.collision && !NavOpen(&g,0,1,a->agent));
+    ceiling = 0;
+    NavCheckLinks(&g);
+    assert(!edge.collision && NavOpen(&g,0,1,a->agent));
+    memcpy(h.entities[1].pose.origin,nodes[0].pos,sizeof(nodes[0].pos));
+    a->anchor = a->next = -1;
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    for (int i = 1; i <= 40; ++i) {
+        assert(ActorTick(&squad));
+        if (i == 8) assert(h.entities[1].pose.origin[0] == 70 && h.entities[1].pose.origin[2] == 144);
+        if (i == 20) assert(h.entities[1].pose.origin[2] == 71);
+    }
+    assert(!a->hopStep && NavDistance2(h.entities[1].pose.origin,nodes[1].pos) < .01f);
+    assert(ActorTick(&squad) && a->arrived);
+    nodes[0].pos[2] = 0;
     edge.ladder = 0;
     edge.window = 1;
     nodes[1].pos[2] = 0;

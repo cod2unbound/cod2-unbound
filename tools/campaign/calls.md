@@ -55,7 +55,23 @@ surface flags 0xd00000. The soldier was 659.5 units away. This verifies
 the map and model collision data. Any additional penetration rules of
 the original executable remain unverified.
 
+For `bullettrace`, the `surfacetype` field uses the same material names
+as vehicle terrain checks. A miss, a ray starting in solid or an unknown
+material gives `default`. The artillery spotter checks this field before
+accepting the position.
+
 ## Approximations and unknown original values
+
+* When both primary slots are occupied, the player exchanges the
+  selected weapon for the pickup. The pickup listener receives the
+  player and the displaced gun with its clip and reserve. Linked
+  pickups keep their pose so Beltot can attach the gun to the truck.
+  For loose guns we estimate a drop one unit above the player's feet
+  and use the same 45 degree cone as a scripted handoff to pick them
+  back up. The original placement and pickup angle are unverified.
+
+* A soldier hull struck before the scenery reports `flesh`. This is an
+  estimate. The trace does not distinguish clothing or equipment.
 
 * A moving vehicle enters a vehicle-enabled brush (observed flag 16)
   when the swept bounds cross it from outside. This uses a yaw-aligned
@@ -157,13 +173,18 @@ the original executable remain unverified.
   the script's positive `suppressionwait` in seconds as the duration
   for `issuppressed()`. This duration rule is also an estimate.
   The original spread distribution and miss rate are unknown.
+  We interpret `setstablemissile(true)` as removing spread from a
+  scripted shot with a projectile model. The ray still starts at the
+  muzzle and checks intervening bodies and geometry. Clearing the
+  flag restores spread. The exact rocket trajectory remains unverified.
   The squad follows reachable points
   relative to the player. Its search interval and spacing are estimates.
 * On staged soldiers the upper clip supplies the note clock for the
   three aiming directions. Their weights are applied on each draw.
   The original blend curves and tree masks are unknown. The landing
-  camera interpolates the three-joint rig at the script clock and holds
-  the final sample through the pause between clips. Other animated
+  and armored car cameras interpolate the view and feet joints at the
+  script clock, with or without a separate origin joint. They hold the
+  final sample through the pause between clips. Other animated
   attachments still use their bind pose. The attachment
   queries enumerate head, hat, weapon and second hand in rig order.
 * A grenade flight advances in 50 ms steps. The original launch

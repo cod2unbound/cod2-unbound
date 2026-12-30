@@ -4,6 +4,7 @@
 #include "vehicle.h"
 #include "actor_vm.h"
 #include "controls.h"
+#include "surface.h"
 #include "world.h"
 #include <ctype.h>
 #include <strings.h>
@@ -407,6 +408,11 @@ static void Lookup(int array, int nodes)
         const char *value = key ? Read(i, key) : NULL;
         if (key && (!value || strcmp(value, name)))
             continue;
+        /* Named waves count the soldiers still in play. Keep the name
+           on the corpse for existing references and death callbacks. */
+        if (i && key && !strcasecmp(key,"targetname") && levelWorld.bodies[i].dead &&
+            ActorVMCanFreeCorpse(host.entities[i].pose.id))
+            continue;
         if (!array && found)
             Failure("ambiguous-entity", i);
         Scr_AddEntityNum(i, 0);
@@ -471,7 +477,8 @@ static void Defined(void)
 static void Set(int saved)
 {
     Setting *v = FindSetting(Scr_GetString(0), 1);
-    v->value = Copy(Scr_GetString(1));
+    /* Failure messages carry a localization key, not a plain string. */
+    v->value = Copy(Scr_GetType(1) == 3 ? Scr_GetIString(1) : Scr_GetString(1));
     v->saved |= saved;
     if (!strcasecmp(v->key,"ui_moscow_rec_skill") && (unsigned)atoi(v->value) < 4)
         mission.live.display.recommended = atoi(v->value);
@@ -637,6 +644,41 @@ static SpEntity *SpawnClass(const char *cls)
     return e;
 }
 
+/* Swap before movement reads the loadout. Keep the outgoing ammunition
+   with the pickup until its trigger delivers the old gun to the script. */
+int MissionTakePrimary(SpId pickup)
+{
+    SpInventory *inv = &mission.live.inventory;
+    const char *name = SpPickupName(&levelWorld,pickup);
+    int index = name ? SpWeaponIndex(inv,name) : 0;
+    SpWeapon *item = inv->items+index;
+    if (!index || item->kind != SP_PRIMARY || item->owned) return 0;
+    int old = 0;
+    if (inv->slots[0] && inv->slots[1]) {
+        old = inv->selected;
+        if (old != inv->slots[0] && old != inv->slots[1]) return 0;
+    }
+    const char *ammo = Read(pickup.slot,"pickupammo");
+    int clip = 0, reserve = 0;
+    if (ammo && (sscanf(ammo,"%d %d",&clip,&reserve) != 2 || clip < 0 ||
+                 clip > item->capacity || reserve < 0)) return 0;
+    if (!SpTakePickup(&levelWorld,pickup)) return 0;
+    if (old) {
+        char rounds[48];
+        snprintf(rounds,sizeof(rounds),"%d %d",inv->items[old].clip,inv->items[old].reserve);
+        Write(pickup.slot,"exchangeammo",Copy(rounds));
+        host.queue[host.pending-1].weapon = old;
+        SpTake(inv,old);
+    }
+    if (!SpGive(inv,index)) return 0;
+    if (ammo) {
+        item->clip = clip;
+        item->reserve = reserve;
+    }
+    inv->selected = index;
+    return 1;
+}
+
 static void Spawn(void)
 {
     SpEntity *e = SpawnClass(Scr_GetString(0));
@@ -664,17 +706,17 @@ static void PushAttacker(SpHost *h, SpId attacker)
     Scr_AddUndefined();
 }
 
-/* Radiant script fields live in the host records while the entity is
-   active. Another listener woken by this same notify can still hold the
-   VM object after delete. Keep its dynamic values on that object, never
-   on the next occupant of the slot. Native methods stay unavailable. */
+/* A listener woken by the same notify can still hold the VM object
+   after delete. This includes a vehicle crossing a trigger at the end
+   of its route. Keep its type and authored script fields on that object,
+   never on the next occupant of the slot. Native methods stay unavailable. */
 static void RetainScriptFields(unsigned slot)
 {
     extern unsigned Scr_GetEntityId(int,int), GetVariable(unsigned,unsigned), FindVariable(unsigned,unsigned);
     Record *r = records+slot;
     for (unsigned j = 0; j < r->count; ++j) {
         Pair pair = r->fields[j];
-        if (!pair.value || strncasecmp(pair.key,"script_",7)) continue;
+        if (!pair.value || (strncasecmp(pair.key,"script_",7) && strcasecmp(pair.key,"vehicletype"))) continue;
         for (unsigned f = 0; f < fieldCount; ++f) {
             if (strcasecmp(pair.key,fields[f])) continue;
             unsigned object = Scr_GetEntityId(slot,0);
@@ -689,6 +731,25 @@ static void RetainScriptFields(unsigned slot)
     }
 }
 
+static void FreeEntity(SpId id)
+{
+    RetainScriptFields(id.slot);
+    if (!SpRemove(&host,id)) Failure("delete",id.slot);
+    Scr_FreeEntityNum(id.slot,0);
+}
+
+/* A dead passenger can still be linked when its carrier leaves the
+   level. End that corpse's lifetime before the carrier's death listeners
+   run. A fresh casualty still needs its own queued death notification. */
+static void FreeDeadRiders(SpId parent)
+{
+    for (unsigned i = 1; i < host.count; ++i) {
+        SpEntity *e = host.entities+i;
+        if (e->parent.generation == parent.generation && ActorVMCanFreeCorpse(e->pose.id))
+            FreeEntity(e->pose.id);
+    }
+}
+
 static void Delete(scr_entref_t ref)
 {
     SpEntity *e = Entity(ref.classnum, ref.entnum);
@@ -699,10 +760,8 @@ static void Delete(scr_entref_t ref)
     PushAttacker(&host,(SpId){0});
     Scr_NotifyNum(ref.entnum,ref.classnum,death,1);
     SL_RemoveRefToString(death);
-    RetainScriptFields(ref.entnum);
-    if (!SpRemove(&host, e->pose.id))
-        Failure("delete", ref.entnum);
-    Scr_FreeEntityNum(ref.entnum, ref.classnum);
+    FreeDeadRiders(e->pose.id);
+    FreeEntity(e->pose.id);
 }
 static void Hide(scr_entref_t ref) { Entity(ref.classnum, ref.entnum)->visible = 0; }
 static void Show(scr_entref_t ref) { Entity(ref.classnum, ref.entnum)->visible = 1; }
@@ -1127,6 +1186,12 @@ void MissionShotAlias(const char *name, const char *alias)
     shotAlias[index] = Copy(alias);
 }
 
+static void StableMissile(scr_entref_t ref)
+{
+    Actor(ref);
+    Flag(ref,"stablemissile",Scr_GetInt(0) ? "1" : "0");
+}
+
 /* During a scripted demonstration the scene supplies the firing clip
    and assigns the impact separately with dodamage. */
 static void AimLayers(scr_entref_t ref, int first);
@@ -1137,7 +1202,11 @@ static void ScriptShot(scr_entref_t ref)
     if (a->weapon) {
         for (int i = 1; i <= mission.live.inventory.count; ++i)
             if (gunModels[i] && shotAlias[i] && !strcasecmp(gunModels[i],a->weapon)) {
-                if (Scr_GetNumParam()) CallsAimedShot(&mission.live,a,i,lineTrace);
+                if (Scr_GetNumParam()) {
+                    const char *stable = Read(ref.entnum,"stablemissile");
+                    CallsAimedShot(&mission.live,a,i,lineTrace,
+                                   projectileModels[i] && stable && !strcmp(stable,"1"));
+                }
                 if (a->aimClips[3] && a->directions[0]) AimLayers(ref,3);
                 MissionSound(ref,shotAlias[i],NULL);
                 return;
@@ -1525,6 +1594,8 @@ static void BulletTrace(void)
     ArrayKey("position");
     Scr_AddVector(hit.normal);
     ArrayKey("normal");
+    Scr_AddString(SpSurfaceName(hit.surfaceType));
+    ArrayKey("surfacetype");
     if (SpResolve(&host,hit.surface)) {
         Scr_AddEntityNum(hit.surface.slot,0);
         ArrayKey("entity");
@@ -2166,7 +2237,8 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "setflaggedanimknoball")) return (BuiltinMethod)FlaggedAll;
     if (!strcmp(name, "setflaggedanimknoballrestart")) return (BuiltinMethod)RestartAll;
     if (!strcmp(name, "setflaggedanim")) return (BuiltinMethod)Flagged;
-    if (!strcmp(name, "setflaggedanimknobrestart")) return (BuiltinMethod)RestartFlagged;
+    if (!strcmp(name, "setflaggedanimrestart") || !strcmp(name, "setflaggedanimknobrestart"))
+        return (BuiltinMethod)RestartFlagged;
     if (!strcmp(name, "setflaggedanimknob")) return (BuiltinMethod)Flagged;
     if (!strcmp(name, "setaimanims")) return (BuiltinMethod)SetAimAnims;
     if (!strcmp(name, "aimatpos")) return (BuiltinMethod)AimAtPos;
@@ -2195,6 +2267,7 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "throwgrenade")) return (BuiltinMethod)ReleaseGrenade;
     if (!strcmp(name, "magicgrenademanual")) return CallsManualGrenade(&mission.live);
     if (!strcmp(name, "magicgrenade")) return (BuiltinMethod)MagicGrenade;
+    if (!strcmp(name, "setstablemissile")) return (BuiltinMethod)StableMissile;
     if (!strcmp(name, "shoot")) return (BuiltinMethod)ScriptShot;
     if (!strcmp(name, "setlookattext")) return (BuiltinMethod)LookAtText;
     BuiltinMethod control = CallsPlayerMethod(name, &levelWorld);
@@ -2390,8 +2463,28 @@ static void NotifyEvent(SpHost *h, SpCommand *event)
     if (getenv("COD2_CAMPAIGN_TRACE")) fprintf(stderr,"Notify %u %u %s %s\n",h->state.tick,event->source.slot,event->name,Read(event->source.slot,"targetname") ?: "-");
     unsigned count = 0;
     if (trigger) {
+        if (event->weapon > 0 && event->weapon <= mission.live.inventory.count) {
+            const char *ammo = Read(event->source.slot,"exchangeammo");
+            if (ammo) {
+                char cls[64];
+                snprintf(cls,sizeof(cls),"weapon_%s",mission.live.inventory.items[event->weapon].name);
+                SpEntity *old = SpawnClass(cls);
+                const SpEntity *source = h->entities+event->source.slot;
+                const SpPose *pose = source->parent.generation ? &source->pose : &h->entities[0].pose;
+                memcpy(old->pose.origin,pose->origin,sizeof(vec3_t));
+                memcpy(old->pose.angles,pose->angles,sizeof(vec3_t));
+                if (!source->parent.generation) {
+                    old->pose.origin[2] += 1;
+                    old->pose.angles[0] = 0;
+                    old->pose.angles[2] = 90;
+                }
+                Write(old->pose.id.slot,"pickupammo",ammo);
+                Scr_AddEntityNum(old->pose.id.slot,0);
+                ++count;
+            }
+        }
         Scr_AddEntityNum(event->attacker.generation ? event->attacker.slot : 0, 0);
-        count = 1;
+        ++count;
     } else if (!strcmp(event->name,"death")) {
         PushAttacker(h,event->attacker);
         count = 1;

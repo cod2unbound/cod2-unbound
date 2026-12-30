@@ -70,12 +70,27 @@ static float Elevation(const float *eye, const float *point)
     return SpDriveAngle(eye[2]-point[2],(float)hypot(point[0]-eye[0],point[1]-eye[1]));
 }
 
+static int Screened(SpWorld *w, SpId target, const float *eye, const float *to)
+{
+    for (unsigned i = 1; i < w->host->count; ++i) {
+        const SpEntity *e = w->host->entities+i;
+        SpVehicleView v;
+        if (!e->visible || i == target.slot || i == w->vehicle.slot ||
+            !SpVehicleViewFor(w,e->pose.id,&v)) continue;
+        const float *p = e->pose.origin;
+        vec3_t hull = {p[0],p[1],p[2]+v.suspension[0]};
+        if (SpDriveScreened(eye,to,hull)) return 1;
+    }
+    return 0;
+}
+
 /* Only return a screen direction after the ray actually intersects the
    rendered uniform. The nearest animated body wins, including friends. */
 static void Observe(SpMission *m, SpObservation *o)
 {
     const refdef_t *c = &driver.camera;
-    if (!c->width || !o->armed || o->reply) return;
+    const SpLeg *leg = driver.current < driver.count ? driver.legs+driver.current : NULL;
+    if (!c->width || !SpDriveScan(o,leg)) return;
     SpWorld *w = m->world;
     SpHost *h = w->host;
     SpId me = h->entities[0].pose.id;
@@ -83,7 +98,7 @@ static void Observe(SpMission *m, SpObservation *o)
     /* A distant wave can consume every magazine without threatening the
        approach. Engage at about 5% of the picture height for a standing
        silhouette. Looking through a scope naturally extends this range. */
-    if (!o->warning && c->fov_y > 0)
+    if (!o->driving && !o->warning && c->fov_y > 0)
         range = fminf(range,32.f/(.05f*(float)tan(c->fov_y*(M_PI/360))));
     float best = range*range;
     for (unsigned i = 1; i < h->count; ++i) {
@@ -100,7 +115,7 @@ static void Observe(SpMission *m, SpObservation *o)
                 SpLineMask(w,c->vieworg,q,me,0x00801803).fraction < 1 ||
                 SpVisibility(c->vieworg,q) < .2f) continue;
             SpRayHit hit = {.fraction=1};
-            if (SpWeaponTrace(&hit,c->vieworg,q,me,0)) continue;
+            if (SpWeaponTrace(&hit,c->vieworg,q,me,0) || Screened(w,e->pose.id,c->vieworg,q)) continue;
             best = d;
             o->armorRange = sqrtf(d);
             o->seen = 1;
@@ -110,7 +125,8 @@ static void Observe(SpMission *m, SpObservation *o)
         }
         const SpCastMember *a = m->actors[i];
         if (!e->visible || !a || a->id.generation != e->pose.id.generation ||
-            !a->body || !SpFindText(a->body,"character_german")) continue;
+            !a->body || !SpFindText(a->body,"character_german") ||
+            SpDriveSurrender(a->motion.animation)) continue;
         const float *p = e->pose.origin;
         /* Test the silhouette, including crouching or prone soldiers.
            The rendered feet can settle below an elevated path node.
@@ -121,7 +137,9 @@ static void Observe(SpMission *m, SpObservation *o)
             if (d >= best || !SpInFrame(c->vieworg,c->viewaxis[0],q,c->fov_x,c->fov_y,driver.lens)) continue;
             if (!SpDriveSight(w,c->vieworg,q,me) ||
                 SpVisibility(c->vieworg,q) < .2f) continue;
-            SpRayHit hit = {.fraction=1};
+            /* Sight can pass through a prop that catches the shot.
+               Clip the ray first, keeping a nearer body eligible. */
+            SpRayHit hit = SpLine(w,c->vieworg,q,me);
             if (!SpWeaponTrace(&hit,c->vieworg,q,me,0) || hit.surface.generation != a->id.generation) continue;
             best = d;
             o->seen = 1;
@@ -358,8 +376,10 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
         SpEntity *tank = SpResolve(h,m->world->vehicle);
         o.mounted = 1;
         o.driving = tank && tank == SpResolve(h,h->entities[0].parent);
+        o.barrelPitch = h->state.viewAngles[0];
+        o.barrelYaw = h->state.viewAngles[1];
         o.armed = o.clip = 1;
-    } else if (inv->current && !inv->disabled) {
+    } else if (inv->current && !inv->disabled && !SpUsingBinoculars(inv->weaponState)) {
         o.armed = 1;
         o.clip = inv->items[inv->current].clip;
         o.reserve = inv->items[inv->current].reserve;
@@ -385,9 +405,9 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
     }
     int moving = !inv->frozen && SpDriveMove(driver.legs,driver.count,&driver.current,&o,&out);
     if (moving) driver.lastPlan = 0;
-    else if (!o.reply && (o.driving || !o.warning) && (!o.use || driver.tactics.used) &&
+    else if (!o.reply && (o.mounted || !o.warning) && (!o.use || driver.tactics.used) &&
         (o.driving || !o.seen || (!o.clip && !o.reserve)) && !o.reloading &&
-        now >= driver.tactics.retreat && (o.driving || now >= driver.tactics.cover) && !inv->frozen) Travel(m,p,now,&out);
+        now >= driver.tactics.retreat && (o.mounted || now >= driver.tactics.cover) && !inv->frozen) Travel(m,p,now,&out);
     memcpy(driver.previous,p,sizeof(vec3_t));
     if (o.armed && !o.clip && !o.reserve && !o.reply && !o.use)
         o.swap = SpDriveSwap(inv);

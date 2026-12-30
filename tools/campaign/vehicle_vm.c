@@ -119,6 +119,11 @@ int SpVehicleViewFor(SpWorld *w, SpId id, SpVehicleView *view)
     return 1;
 }
 
+int SpVehiclePassenger(SpWorld *w)
+{
+    return w && fleet.world == w && PassengerSeat(&fleet);
+}
+
 /* A passenger link alone does not give the player control of a gun. */
 int SpPlayerAtGun(SpWorld *w)
 {

@@ -89,16 +89,37 @@ mission's actual waves.
   Its 29 frames at 30 Hz round up to 20 simulation ticks. The arc
   and rise are estimates. Check the full sweep against walls and movers.
   The takeoff and its approach can overlap a player-only barrier.
+* A matching `ladder_down` pair must lead to a lower landing. The
+  installed mount takes about one second and drops about 73 inches.
+  The loop drops about 48 inches every 20 frames at 30 Hz. The route
+  estimates eight ticks to cross the lip, then descends on the far
+  side. The planner and the moving actor sweep the same climbing hull.
+  The mount and descent clips also supply the poses for shot traces.
 * At each tick, changes to a solid brush's pose or solidity trigger
   a check of links near the old and new bounds. Manual closures, claims
   and team danger zones are checked separately. A soldier whose next edge closes returns toward
   the previous anchor before replanning. Local avoidance tries either
-  side of an occupied step. Body and claim references include the slot
+  side of an occupied step. When neither side fits on a scripted link,
+  the soldier tries turning 45 degrees forward to either side. The angle
+  is an estimate. Both turns keep the same step length and check the
+  full hull and nearby bodies. An isolated script marker can sit beside
+  a connected node, as at Price's firing position in Beltot. A soldier
+  can step onto that node if it is within one ordinary walking step,
+  the hull fits and the node leads to the current goal.
+  A new scripted goal clears the previous
+  detour, even when it names the avoided step. The soldier still waits
+  for occupied cover to become free. Body and claim references include the slot
   generation. Health, death and notifications belong to the shared world.
   The field descriptions identify values for future saves. They exclude
   transient search storage and re-derived collision results.
 
 ## Provisional choices
+
+For a blocked walking link with a change in elevation, retry the sweep
+in steps of up to six units, including the final partial step. The limit
+of 256 steps bounds work on malformed links. Each step needs
+support at both ends, with at most 18 units of elevation change. Check
+the normal hull against world geometry and live brushes on every step.
 
 The scripts and data do not establish original values for the following
 choices. These are test inputs, pending measurements against gameplay.
@@ -139,6 +160,9 @@ choices. These are test inputs, pending measurements against gameplay.
   step. At the Breakout barn a path mark sits 86 units above the floor.
   A 72-unit probe leaves the walking hull high enough to hit the lintel.
   Jumps, climbs and attached riders keep their own heights.
+  In the live client, sight lines, shooting height and checks for
+  friendly soldiers in the line of fire use the ground height from
+  the pose used for hit detection. Script coordinates stay unchanged.
 * Sight is omnidirectional up to 900 units. The nearest visible opponent
   wins with entity slot as a tie break. Shots are heard within 640 units
   for 40 ticks. The search for protected cover runs every ten ticks
@@ -154,6 +178,10 @@ choices. These are test inputs, pending measurements against gameplay.
   are estimates. When both sides of a narrow passage are blocked,
   a follower can back up one walking step to make room for a teammate.
   The order of the diagonal and straight retreat attempts is estimated.
+* Threat bias starts at zero for the player and soldiers. The estimated
+  score subtracts the target's signed bias from distance. Lower scores
+  rank first among visible opponents within sight range. A large negative
+  value discourages selection without making a target invulnerable.
 * In the headless stress test the initial seed is 1. The host's linear
   recurrence spaces shots six
   to nine ticks apart. The stress run staggers the first shot by slot
@@ -222,6 +250,10 @@ choices. These are test inputs, pending measurements against gameplay.
   release frame, moving accuracy, change of target during a wait,
   initial quarter-second aim, bolt rechamber, reaction to renewed
   protection and pauses between groups are still approximations.
+* Matmata counts the survivors in each wave by target name. After the
+  death event leaves the queue, a soldier stops matching target name
+  searches. Existing references still see the name. The exact timing
+  of the original change from soldier to corpse is unknown.
 * A soldier releases cover on death. Between a fatal hit and delivery
   of the queued death event, a script can still issue an order. We treat
   this as a no-op and return false for a cover request. The original
@@ -269,7 +301,7 @@ These are the behaviors in the map-backed worker.
 | Node fields | `type`, `animscript`, `radius`, `height` | Read the node kind and optional traversal name. Read or change dimensions. Position, angles, flags, target and script-defined keys use the existing entity services. |
 | Spawner fields | `team`, `count` | Read or change affiliation and remaining uses. |
 | Soldier fields | `enemy`, `node`, `covernode` | Read current target, route anchor and claim as live references. |
-| Soldier fields | `team`, `health`, `goalradius`, `maxsightdistsqrd`, `pacifist`, `ignoreme` | Set or read affiliation, health, arrival and sight limits, withholding fire and exclusion from targeting. Health loss emits damage and, if lethal, death. |
+| Soldier fields | `team`, `health`, `goalradius`, `maxsightdistsqrd`, `pacifist`, `ignoreme`, `threatbias` | Set or read affiliation, health, arrival and sight limits, withholding fire and exclusion from targeting. Health loss emits damage and, if lethal, death. |
 
 In the scripted window, soldiers crowded around a shared starting node
 can join an open walking link from the side after a clear hull sweep.
@@ -288,6 +320,12 @@ sending the soldier back to the start of the link.
 When a script accepts a radius around a goal and its exact node has no route,
 the search can finish at the cheapest reachable node inside that area.
 The normal arrival test still decides when to send the goal event.
+For an isolated goal with spawn flag 1, the search can also approach
+along linked nodes until the remaining walk is clear. This interpretation
+of the flag and the existing 192-unit limit for the final walk are
+estimates. The soldier must still walk the last stretch, checking other
+bodies and obstacles on every step. Beltot uses these marks for the
+squad walking to meet the truck.
 
 [actor_calls.inc](actor_calls.inc) enumerates named stops by class for
 reacquisition, specialized spawning, aiming, grenades and

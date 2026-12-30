@@ -92,10 +92,42 @@ int SpDriveSwap(const SpInventory *inv)
     return slot+1;
 }
 
+int SpDriveScan(const SpObservation *o, const SpLeg *leg)
+{
+    /* A gunner can hold the sight on a fixed position while the
+       vehicle moves. An automatic turn toward a passing soldier
+       would also prevent the timed aim from ever starting. */
+    if (o->mounted && leg && leg->ticks && leg->radius < 0) return 0;
+    return o->armed && !o->reply;
+}
+
 int SpDriveArmor(const char *model)
 {
     return model && (!strcasecmp(model,"xmodel/vehicle_panzer_ii") ||
                      !strcasecmp(model,"xmodel/german_artillery_flak88"));
+}
+
+int SpDriveSurrender(const char *motion)
+{
+    for (const char *p = motion; p && *p; ++p)
+        if (!strncasecmp(p,"surrender",9)) return 1;
+    return 0;
+}
+
+/* Project the visible hull onto the horizontal sight line. A 64-unit
+   half-width can present a 91-unit diagonal. Allow for the muzzle
+   below the eye and the next step of a moving column. */
+int SpDriveScreened(const float *eye, const float *to, const float *hull)
+{
+    float x = to[0]-eye[0], y = to[1]-eye[1], length2 = x*x+y*y;
+    if (!length2) return 0;
+    float dx = hull[0]-eye[0], dy = hull[1]-eye[1];
+    float t = (dx*x+dy*y)/length2;
+    if (t <= 0 || t >= 1) return 0;
+    float height = eye[2]+t*(to[2]-eye[2])-hull[2];
+    dx -= t*x;
+    dy -= t*y;
+    return height >= -16 && height <= 104 && dx*dx+dy*dy <= 112*112;
 }
 
 float SpDriveAngle(float y, float x)
@@ -235,7 +267,8 @@ void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)
         return;
     }
     if (!o->use) t->planted = 0;
-    if (o->driving) t->cover = 0;
+    /* A fixed gun cannot dive to cover. Keep tracking the target. */
+    if (o->mounted || o->driving) t->cover = 0;
     else if (o->warning) t->cover = now+14;
     if (now < t->retreat) {
         *out = (SpControls){0,o->yaw,"s"};
@@ -283,8 +316,25 @@ void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)
         out->yaw = o->aimYaw;
         /* Leave space to coast to a stop and stay outside the blast.
            Only a target already visible through the sight supplies range. */
-        if (!low && o->driving && o->armorRange > 0 && o->armorRange < 1200)
-            EngageArmor(t,o,out);
+        if (o->driving && o->armorRange > 0) {
+            if (o->armorRange < 1200) EngageArmor(t,o,out);
+            else {
+                /* In the Crusader the muzzle passes about 39 units below
+                   the sight. Aim at the upper hull on a long shot. */
+                out->pitch -= (float)atan2(36,o->armorRange)*(float)(180/M_PI);
+            }
+            /* Mouse input changes the requested bearing immediately.
+               Wait for the sight to follow it onto the hull before firing. */
+            float yaw = fabsf(remainderf(out->yaw-o->barrelYaw,360));
+            float pitch = fabsf(remainderf(out->pitch-o->barrelPitch,360));
+            if (yaw > atan2(48,o->armorRange)*(180/M_PI) ||
+                pitch > atan2(36,o->armorRange)*(180/M_PI)) {
+                t->lastSeen = now;
+                t->fire = 0;
+                strcat(out->keys,"h");
+                return;
+            }
+        }
         if (!low && !o->driving) {
             int crouch = strchr(out->keys,'c') != NULL, prone = strchr(out->keys,'z') != NULL;
             strcpy(out->keys,prone ? "z" : crouch ? "c" : "");

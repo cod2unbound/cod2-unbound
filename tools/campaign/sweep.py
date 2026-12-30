@@ -1,6 +1,7 @@
 """Run the isolated map and script probes on local stock archives, without extraction."""
 import argparse
 from collections import Counter
+from contextlib import ExitStack, contextmanager
 import json
 import math
 from pathlib import Path
@@ -40,12 +41,26 @@ def catalogue(archives):
     return members
 
 
+@contextmanager
+def member_reader():
+    """Keep each archive directory open only for this batch of small reads."""
+    with ExitStack() as stack:
+        archives = {}
+
+        def read(item, limit):
+            path, info = item
+            if info.file_size > limit:
+                raise ValueError('oversized member')
+            if path not in archives:
+                archives[path] = stack.enter_context(zipfile.ZipFile(path))
+            return archives[path].read(info)
+
+        yield read
+
+
 def read_member(item, limit):
-    path, info = item
-    if info.file_size > limit:
-        raise ValueError('oversized member')
-    with zipfile.ZipFile(path) as archive:
-        return archive.read(info)
+    with member_reader() as read:
+        return read(item, limit)
 
 
 def script_input(sources):
@@ -152,11 +167,16 @@ def model_tags(members):
 
 def weapon_input(members):
     """Pass only the inventory limits. The client loads the actual weapon definitions."""
+    with member_reader() as read:
+        return weapon_rows(members, read)
+
+
+def weapon_rows(members, read):
     rows = []
     for key in sorted(members):
         if not re.fullmatch(r'weapons/sp/[a-z0-9_-]{1,47}', key):
             continue
-        data = read_member(members[key], 8201).split(b'\\')
+        data = read(members[key], 8201).split(b'\\')
         if data[0] != b'WEAPONFILE':
             raise ValueError('bad weapon header')
         fields = dict(zip(data[1::2], data[2::2]))
@@ -204,7 +224,13 @@ def load_scripts(members, combat=False):
         raw = read_member(members['radiant/keys.txt'], MIB)
         for kind, field in re.findall(rb'(?mi)^\s*(string|float|int|vector)\s+(\w+)', NONCODE.sub(b' ', raw)):
             fields.append(b'field ' + kind.lower() + b' ' + field.lower() + b'\n')
-    return calls_data.shock_bank(members, read_member) + calls_data.sight_profiles(members) + calls_data.rumble_bank(members, read_member) + calls_data.sound_bank(members) + vehicle_data.definitions(members) + weapon_input(members) + model_tags(members) + b''.join(fields) + script_input(sources)
+    with member_reader() as read:
+        shock = calls_data.shock_bank(members, read)
+        rumble = calls_data.rumble_bank(members, read)
+        weapons = weapon_rows(members, read)
+    return b''.join((shock, calls_data.sight_profiles(members), rumble, calls_data.sound_bank(members),
+                     vehicle_data.definitions(members), weapons, model_tags(members),
+                     b''.join(fields), script_input(sources)))
 
 
 def entity_text(data):

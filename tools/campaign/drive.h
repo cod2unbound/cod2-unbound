@@ -15,7 +15,7 @@ typedef struct {
     float pitch, yaw;
     int warning, plant, use, clip, reserve, reloading, canTopUp, armed;
     int seen, driving, mounted, swap, prone;
-    float armorRange;
+    float armorRange, barrelPitch, barrelYaw;
     float aimPitch, aimYaw;
     char reply;
 } SpObservation;
@@ -49,7 +49,10 @@ int SpDriveMove(SpLeg *, unsigned, unsigned *, const SpObservation *, SpControls
 void SpDriveTank(SpDetour *, unsigned, unsigned, float, SpControls *);
 int SpDriveAtNode(const Nav *, const float *, const float *, float, const NavLink *);
 int SpDriveSwap(const SpInventory *);
+int SpDriveScan(const SpObservation *, const SpLeg *);
 int SpDriveArmor(const char *);
+int SpDriveSurrender(const char *);
+int SpDriveScreened(const float *, const float *, const float *);
 float SpDriveAngle(float y, float x);
 int SpDriveMarker(unsigned markers, unsigned turn);
 float SpDriveRange(const float *, float);

@@ -83,8 +83,8 @@ def sound_bank(members):
     return ''.join(rows).encode('ascii')
 
 
-def camera_keys(data, pos, frames, simple):
-    """Expand the three-joint view rig without retaining unrelated bone data."""
+def camera_keys(data, pos, frames, simple, bones):
+    """Expand the view and feet joints without retaining unrelated bone data."""
     def channel(fmt, zero):
         nonlocal pos
         count, = struct.unpack_from('<H', data, pos)
@@ -121,14 +121,14 @@ def camera_keys(data, pos, frames, simple):
     if not 1 <= frames <= 4096:
         raise ValueError('invalid camera length')
     tracks = []
-    for i in range(3):
+    for i in range(bones):
         q = channel('h' if simple & (1 << i) else 'hhh', (0., 0., 0., 1.))
         t = channel('fff', (0., 0., 0.))
         tracks.append((q, t))
     rows = []
     for i in range(frames):
-        q = tracks[1][0][i]
-        values = (*(v/math.hypot(*q) for v in q), *tracks[1][1][i], *tracks[2][1][i])
+        q = tracks[-2][0][i]
+        values = (*(v/math.hypot(*q) for v in q), *tracks[-2][1][i], *tracks[-1][1][i])
         rows.append(' '.join(f'{v:.9g}' for v in values))
     return ('camera '+str(frames)+'\n'+'\n'.join(rows)+'\n').encode('ascii')
 
@@ -147,8 +147,11 @@ def animation_notes(member, bones, frames, cameras=None):
         end = data.index(0, pos)
         names.append(data[pos:end].lower())
         pos = end+1
-    if cameras is not None and names == [b'tag_origin', b'tag_view_cam', b'tag_guy_feet']:
-        cameras.append(camera_keys(data, pos, frames, data[width]))
+    # Some clips carry the origin separately in the root delta.
+    # Rotation flags index the joints actually present in this stream.
+    view = [b'tag_view_cam', b'tag_guy_feet']
+    if cameras is not None and names in (view, [b'tag_origin']+view):
+        cameras.append(camera_keys(data, pos, frames, data[width], bones))
     for bone in range(bones):
         simple = data[width+bone//8] & (1 << (bone % 8))
         for stride in (2 if simple else 6, 12):

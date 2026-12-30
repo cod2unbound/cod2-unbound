@@ -16,7 +16,13 @@ int CM_TransformedBoxTrace(trace_t *hit, const float *from, const float *to,
         hit->fraction = 0;
         return 0;
     }
-    assert(brush == 1 && mins[0] == -70 && maxs[2] == 70);
+    assert(brush == 1);
+    if (!mins[0] && !maxs[2]) {
+        /* Vehicle collision brushes can omit every world bullet bit. */
+        if (mask & 0x8031640) hit->fraction = fminf(hit->fraction,.4f);
+        return 0;
+    }
+    assert(mins[0] == -70 && maxs[2] == 70);
     hit->startsolid = from[0] >= -70;
     hit->fraction = hit->startsolid ? 0 : to[0] >= -70 ? .5f : 1;
     return 0;
@@ -56,6 +62,16 @@ int main(void)
     SpId id = h->entities[1].pose.id;
     trace_t hit = {.fraction=1};
     float a[3] = {-200,0,20}, b[3] = {200,0,20}, mins[3] = {-10,-10,0}, maxs[3] = {10,10,60};
+    SpId car = h->entities[2].pose.id;
+    assert(SpPlayerAtGun(w));
+    cm.numSubModels = 2;
+    vec3_t point = {0};
+    assert(VehicleClip(w,car,id,&hit,a,b,point,point,0x2806831));
+    assert(hit.fraction == .4f);
+    hit.fraction = 1;
+    assert(!VehicleClip(w,car,car,&hit,a,b,point,point,0x2806831));
+    assert(!VehicleClip(w,car,h->entities[0].pose.id,&hit,a,b,point,point,0x2806831));
+    assert(!VehicleClip(w,car,id,&hit,a,b,mins,maxs,1));
     assert(!VehicleClip(w,id,(SpId){0},&hit,a,b,mins,maxs,1));
     assert(SpHurt(w,id,200));
     assert(SpAdvance(h,SP_TICK_MS,SpMissionTick,NULL,NULL));
@@ -67,7 +83,7 @@ int main(void)
     /* A tank can become solid around a player before the next step.
        Preserve the ground hit while the player walks out of the wreck. */
     const int walk = 0x02810011;
-    vec3_t in = {-42,0,20}, out = {-46,0,20}, point = {0};
+    vec3_t in = {-42,0,20}, out = {-46,0,20};
     hit = (trace_t){.fraction=.75f};
     assert(!VehicleClip(w,id,(SpId){0},&hit,in,out,mins,maxs,walk));
     assert(!hit.startsolid && !hit.allsolid && hit.fraction == .75f);
@@ -82,7 +98,7 @@ int main(void)
     assert(VehicleClip(w,id,(SpId){0},&hit,in,out,point,point,walk));
     assert(hit.startsolid && hit.allsolid);
     /* A second wreck has an authored inline hull. */
-    SpId tank = h->entities[2].pose.id;
+    SpId tank = h->entities[4].pose.id;
     assert(SpHurt(w,tank,200));
     assert(SpAdvance(h,SP_TICK_MS,SpMissionTick,NULL,NULL));
     SpVehicleView view;

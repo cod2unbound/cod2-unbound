@@ -110,9 +110,12 @@ int FleetInit(Fleet *f, SpWorld *w, SpLineTrace line, const VehicleDef *defs, un
         Waypoint *p = f->points[i];
         if (!p || !SpRead(w->records+i,"target")) continue;
         for (SpId id = w->bodies[i].target; id.generation; id = w->bodies[id.slot].nextTarget) {
-            if (!FleetPoint(f,id)) continue;
+            Waypoint *next = FleetPoint(f,id);
+            if (!next) continue;
             if (p->next.generation || id.slot == i) return 0;
             p->next = id;
+            next->previous = p->id;
+            ++next->incoming;
         }
         if (!p->next.generation) ++f->unresolved;
     }
@@ -176,11 +179,78 @@ static int Arrive(Fleet *f, Vehicle *v, Waypoint *p)
     return SpEmit(h,v->id,"reached_end_node");
 }
 
-static int Blocked(Fleet *f, Vehicle *v, const float *from, const float *to)
+/* A straight chord between road markers can clip a narrow post.
+   Spend only the tangential part of this step, and only if both that
+   motion and the onward line to the exact marker are clear. */
+static float Slide(Fleet *f, Vehicle *v, const float *from, float *to,
+                   const float *goal, const SpRayHit *hit)
 {
-    if (!f->line) return 0;
+    if (strcmp(v->def->kind,"4_wheel") || hit->surface.generation ||
+        hit->fraction <= 0 || hit->normal[2] != 0) return 0;
+    float x = hit->normal[1], y = -hit->normal[0];
+    float along = (to[0]-from[0])*x+(to[1]-from[1])*y;
+    float a[] = {from[0],from[1],from[2]+32};
+    float b[] = {a[0]+x*along,a[1]+y*along,a[2]};
+    float c[] = {goal[0],goal[1],goal[2]+32};
+    if ((a[0] == b[0] && a[1] == b[1]) ||
+        f->line(f->world,a,b,v->id).fraction < 1 ||
+        f->line(f->world,b,c,v->id).fraction < 1) return 0;
+    to[0] = b[0];
+    to[1] = b[1];
+    to[2] = from[2];
+    return hypotf(b[0]-a[0],b[1]-a[1]);
+}
+
+static int Blocked(Fleet *f, Vehicle *v, const float *from, const float *to, SpRayHit *hit)
+{
+    /* Flight paths enter from beyond the playable map. A road chassis
+       trace stops at the sky boundary. Hidden runner carriers also use
+       the plane class to follow their scripted points through terrain. */
+    if (!f->line || !strcmp(v->def->kind,"plane")) return 0;
     float a[3] = {from[0],from[1],from[2]+32}, b[3] = {to[0],to[1],to[2]+32};
+    *hit = f->line(f->world,a,b,v->id);
+    if (hit->fraction >= 1) return 0;
+    if (strcmp(v->def->kind,"tank")) return 1;
+    /* Keep route timing on the authored segment. Only retry a buried
+       chassis on continuous ground, and still sweep for obstructions. */
+    float start = VehicleRoadAt(f,v,from), end = VehicleRoadAt(f,v,to);
+    if (fmaxf(start,end) < 31 || start <= 0 || end <= 0) return 1;
+    a[2] += start;
+    b[2] += end;
+    if (fabsf(b[2]-a[2]) > hypotf(b[0]-a[0],b[1]-a[1])+1) return 1;
     return f->line(f->world,a,b,v->id).fraction < 1;
+}
+
+/* A road marker can be a bend's control point beyond the edge
+   of the street. Where the incoming chord hits a wall, try the middle
+   of a quadratic turn. Stops, junctions and waited positions stay exact. */
+static void RoundTurn(Fleet *f, Vehicle *v, const Waypoint *p, float *goal)
+{
+    if (!f->line || p->incoming != 1 || p->speed == 0 ||
+        p->id.generation == v->waitNode.generation || p->id.generation == v->junction.generation ||
+        strcmp(v->def->kind,"4_wheel") || !FleetPoint(f,p->previous) || !FleetPoint(f,p->next)) return;
+    SpEntity *e = f->world->host->entities;
+    const float *prev = e[p->previous.slot].pose.origin, *next = e[p->next.slot].pose.origin;
+    float a[] = {prev[0],prev[1],prev[2]+32}, b[] = {goal[0],goal[1],goal[2]+32};
+    SpRayHit wall = f->line(f->world,a,b,v->id);
+    if (wall.fraction <= 0 || wall.fraction >= 1 || wall.surface.generation || wall.normal[2] != 0) return;
+    float c[] = {next[0],next[1],next[2]+32};
+    /* For an ordinary waypoint, keep a narrow post on just one leg
+       eligible for the shorter slide to the exact marker. */
+    if (!p->rotate && f->line(f->world,c,b,v->id).fraction >= 1) return;
+    float in = hypotf(a[0]-b[0],a[1]-b[1]), out = hypotf(c[0]-b[0],c[1]-b[1]);
+    float lead = fminf(v->cruise*INCHES_PER_MPH*v->look,.5f*fminf(in,out));
+    if (!(lead > 0)) return;
+    for (int j = 0; j < 2; ++j)
+        b[j] += .25f*lead*((a[j]-b[j])/in+(c[j]-b[j])/out);
+    if (f->line(f->world,a,b,v->id).fraction < 1 || f->line(f->world,b,c,v->id).fraction < 1) {
+        /* At a tight corner the short turn can still be inside the
+           wall. Test the midpoint using the full adjacent segments. */
+        for (int j = 0; j < 2; ++j) b[j] = .25f*(a[j]+2*goal[j]+c[j]);
+        if (f->line(f->world,a,b,v->id).fraction < 1 || f->line(f->world,b,c,v->id).fraction < 1) return;
+    }
+    goal[0] = b[0];
+    goal[1] = b[1];
 }
 
 int RouteStep(Fleet *f, Vehicle *v)
@@ -189,6 +259,21 @@ int RouteStep(Fleet *f, Vehicle *v)
     SpEntity *e = SpResolve(h,v->id);
     if (!e || !v->running || v->wreck || v->tracked) return 1;
     float goal = v->override >= 0 ? v->override : v->cruise;
+    /* A slower waypoint is a speed to reach at the marker. Starting
+       to brake only after crossing can carry a vehicle through the
+       next wait node at several times the requested speed. Bound the
+       approach by v^2 = end^2 + 2*a*d, in mph and seconds. */
+    Waypoint *marker = FleetPoint(f,v->node);
+    if (v->override < 0 && v->rate > 0 && marker && marker->speed > 0 && marker->speed < goal) {
+        const float *to = h->entities[marker->id.slot].pose.origin;
+        const float *from = e->pose.origin;
+        float length = hypotf(hypotf(to[0]-from[0],to[1]-from[1]),to[2]-from[2]);
+        /* Reserve this tick's travel at the new speed before braking
+           over the remaining distance. Never drop below the marker. */
+        float step = v->rate*STEP_SECONDS;
+        float limit = sqrtf(marker->speed*marker->speed + 2*v->rate*length/INCHES_PER_MPH + step*step)-step;
+        goal = fminf(goal,fmaxf(marker->speed,limit));
+    }
     if (v->wheels) goal *= .5f;
     float old = v->speed;
     v->speed = v->rate ? Approach(old,goal,v->rate*STEP_SECONDS) : goal;
@@ -202,7 +287,9 @@ int RouteStep(Fleet *f, Vehicle *v)
             v->speed = 0;
             return SpEmit(h,v->id,"path_blocked");
         }
-        SpPose *dest = &h->entities[p->id.slot].pose;
+        SpPose waypoint = h->entities[p->id.slot].pose;
+        RoundTurn(f,v,p,waypoint.origin);
+        const SpPose *dest = &waypoint;
         float *o = e->pose.origin, delta[3], to[3];
         /* Start the authored route at this waypoint. Suspension then
            follows the road, without charging for a vertical journey. */
@@ -219,11 +306,18 @@ int RouteStep(Fleet *f, Vehicle *v)
             float travel = fminf(budget,length);
             for (int j = 0; j < 3; ++j)
                 to[j] = travel == length ? dest->origin[j] : o[j]+delta[j]*(travel/length);
-            if (Blocked(f,v,o,to)) {
-                v->speed = 0;
-                if (!v->blocked && !SpEmit(h,v->id,"path_blocked")) return 0;
-                v->blocked = 1;
-                break;
+            SpRayHit hit;
+            int slide = Blocked(f,v,o,to,&hit);
+            if (slide) {
+                travel = Slide(f,v,o,to,dest->origin,&hit);
+                if (!travel) {
+                    v->speed = 0;
+                    if (!v->blocked && !SpEmit(h,v->id,"path_blocked")) return 0;
+                    v->blocked = 1;
+                    break;
+                }
+                delta[0] = to[0]-o[0];
+                delta[1] = to[1]-o[1];
             }
             v->blocked = 0;
             float turn = v->def->turn ? v->def->turn : 360;
@@ -254,7 +348,7 @@ int RouteStep(Fleet *f, Vehicle *v)
             v->distance += travel;
             if (!p->rotate && horizontal > 0) VehicleRouteSlope(f,v,&e->pose);
             budget -= travel;
-            if (travel < length) break;
+            if (slide || travel < length) break;
         }
         if (!Arrive(f,v,p)) return 0;
         if (v->cruise == 0 && v->override < 0) {

@@ -8,6 +8,11 @@ static int Sight(void *ctx, const float *from, const float *to, int stance)
     return *(int *)ctx && from[0] < 60 && to[0] > 60;
 }
 
+static void Center(SpId id, float *point)
+{
+    if (id.slot == 3) point[2] = 36;
+}
+
 int main(void)
 {
     SpHost h = {0};
@@ -44,7 +49,8 @@ int main(void)
     CombatMiss(above,below,NAV_STAND,1);
     assert(below[0] > 0 && below[1] == 0 && below[2] == 47);
     assert(!CombatTrace(&squad,&hit,from,to,self,NULL,0) && hit.fraction == .3f);
-    hit.fraction = 1;
+    /* Cover behind the closer soldier must not hide him. */
+    hit.fraction = .6f;
     assert(CombatTrace(&squad,&hit,from,to,self,NULL,0) == HITLOC_HEAD && hit.surface.slot == 1);
     a->stance = NAV_CROUCH;
     hit.fraction = 1;
@@ -85,18 +91,40 @@ int main(void)
     assert(h.queue[2].amount == 110 && h.queue[2].attacker.generation == self.generation);
     assert(!strcmp(h.queue[3].name,"death"));
     assert(CombatBlast(&squad,blast,80,200,40,self,1) && h.pending == 4);
+    /* The route marker is underground. Blast exposure must use the
+       physical target and still respect cover and direct-hit exclusion. */
+    squad.vehicleCenter = Center;
+    SpBody *tank = world.bodies+3;
+    tank->damageable = 1;
+    tank->health = 100;
+    h.entities[3].pose.origin[0] = 80;
+    h.entities[3].pose.origin[2] = -200;
+    wall = 1;
+    assert(CombatBlast(&squad,blast,60,30,30,self,1) && tank->health == 100);
+    wall = 0;
+    assert(CombatBlastExcept(&squad,blast,60,30,30,self,1,tank->id) && tank->health == 100);
+    assert(CombatBlast(&squad,blast,60,30,30,self,1) && tank->health == 70);
+    assert(h.queue[4].point[2] == 36 && h.entities[3].pose.origin[2] == -200);
+    /* A script may centre damage exactly on the vehicle's own origin.
+       A weapon impact at the same off-road point is still out of range. */
+    const float *origin = h.entities[3].pose.origin;
+    assert(CombatBlast(&squad,origin,2,20,10,self,1) && tank->health == 70);
+    vec3_t nearby = {80,0,-199};
+    assert(CombatBlast(&squad,nearby,2,20,10,(SpId){0},0) && tank->health == 70);
+    assert(CombatBlast(&squad,origin,2,20,10,(SpId){0},0) && tank->health == 50);
+    assert(h.queue[5].point[2] == -200 && h.queue[5].amount == 20);
     /* Props and vehicles take the damage at the impact point, without
        a soldier's hit location or player-only multiplier. */
     SpBody *prop = world.bodies+3;
     prop->health = 150;
     vec3_t eye = {0,0,20}, end = {200,0,20};
     CombatHit(&squad,prop->id,self,1,&gun,0,0,eye,end,.5f);
-    assert(prop->health == 100 && h.pending == 5 && h.queue[4].amount == 50);
-    assert(h.queue[4].point[0] == 100 && h.queue[4].direction[0] == 1);
+    assert(prop->health == 100 && h.pending == 7 && h.queue[6].amount == 50);
+    assert(h.queue[6].point[0] == 100 && h.queue[6].direction[0] == 1);
     CombatHit(&squad,prop->id,self,1,&gun,0,1,eye,end,.25f);
-    assert(prop->health == 1 && h.queue[5].melee && h.queue[5].amount == 99);
+    assert(prop->health == 1 && h.queue[7].melee && h.queue[7].amount == 99);
     gun.minDamage = 0;
     CombatHit(&squad,prop->id,self,1,&gun,0,0,eye,end,1);
-    assert(!prop->dead && h.pending == 6);
+    assert(!prop->dead && h.pending == 8);
     SpEnd(&h);
 }

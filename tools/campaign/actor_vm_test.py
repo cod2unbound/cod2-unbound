@@ -360,6 +360,71 @@ class TestActors(unittest.TestCase):
         kill_later() { wait .05; self.health = 0; }
         ''', b'function complete')
 
+    def test_wave_lookup_drops_casualties_after_death_delivery(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a.targetname = "guards";
+            if (getent("guards","targetname") != a) missing_guard();
+            a.health = 0;
+            if (getent("guards","targetname") != a) early_removal();
+            a waittill("death");
+            wait .05;
+            if (isdefined(getent("guards","targetname"))) stale_guard();
+            marker = spawn("script_origin", (0,0,0));
+            marker.targetname = "guards";
+            guards = getentarray("guards","targetname");
+            if (guards.size != 1 || guards[0] != marker) stale_wave();
+            if (a.targetname != "guards" || isalive(a)) lost_reference();
+            if (getent("wave","targetname") != sp[0]) lost_spawner();
+            complete();
+        }
+        """, b'function complete')
+
+    def test_dead_rider_leaves_with_parent(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            carrier = spawn("script_model", (0,0,0));
+            a linkto(carrier);
+            a thread watch_carrier(carrier);
+            a.health = 0;
+            a waittill("death");
+            wait .10;
+            if (!isdefined(a)) early_release();
+            carrier delete();
+            wait .05;
+            if (isdefined(a)) stale_rider();
+            complete();
+        }
+        watch_carrier(carrier) {
+            carrier waittill("death");
+            if (isdefined(self)) stale_listener();
+        }
+        """, b'function complete')
+
+    def test_parent_removal_preserves_rider_and_pending_death(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            carrier = spawn("script_model", (0,0,0));
+            a linkto(carrier);
+            carrier delete();
+            wait .05;
+            if (!isalive(a)) lost_rider();
+            replacement = spawn("script_model", (0,0,0));
+            a linkto(replacement);
+            a.health = 0;
+            replacement delete();
+            a waittill("death");
+            if (isalive(a)) still_alive();
+            complete();
+        }
+        """, b'function complete')
+
     def test_order_during_death_notification(self):
         self.run_script(b'''
         main() {
@@ -510,6 +575,23 @@ class TestActors(unittest.TestCase):
         }
         """, b'function complete')
 
+    def test_threat_bias_can_be_saved_and_restored(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            saved = a.threatbias;
+            if (saved != 0 || level.player.threatbias != 0) bad_default();
+            level.player.threatbias = -50;
+            a.threatbias = -4000;
+            wait .05;
+            if (a.threatbias != -4000 || level.player.threatbias != -50) bad_bias();
+            a.threatbias = saved;
+            if (a.threatbias != 0) bad_restore();
+            complete();
+        }
+        """, b'function complete')
+
     def test_trace_actor_bounds(self):
         self.run_script(b"""
         main() {
@@ -517,9 +599,11 @@ class TestActors(unittest.TestCase):
             a = sp[0] dospawn();
             a.pacifist = true;
             hit = bullettrace((-30,0,45),(30,0,45),true,level.player);
+            if (hit["surfacetype"] != "flesh") wrong_soldier();
             if (hit["entity"] != a || hit["fraction"] != .25 || hit["normal"] != (-1,0,0)) missed();
             hit = bullettrace((-30,0,45),(30,0,45),true,a);
             if (hit["fraction"] != 1) ignored_self();
+            if (hit["surfacetype"] != "default") wrong_miss();
             old = a setcontents(0);
             hit = bullettrace((-30,0,45),(30,0,45),true,level.player);
             if (hit["fraction"] != 1 || !old) still_solid();

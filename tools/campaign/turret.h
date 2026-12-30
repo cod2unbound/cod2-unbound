@@ -27,6 +27,7 @@ int GunUse(Fleet *, Gun *, SpId);
 int GunRelease(Fleet *, Gun *);
 void CallsGunRest(Fleet *, Gun *, int restore);
 int GunsStep(Fleet *);
+void GunRequest(Fleet *, Gun *);
 int TryUse(Fleet *);
 int PlayerGun(Fleet *, Gun *);
 int GunForward(Fleet *, Gun *, const float *);
