@@ -80,6 +80,22 @@ int SpDriveArmor(const char *model)
                      !strcasecmp(model,"xmodel/german_artillery_flak88"));
 }
 
+/* Project the visible hull onto the horizontal sight line. A 64-unit
+   half-width can present a 91-unit diagonal. Allow for the muzzle
+   below the eye and the next step of a moving column. */
+int SpDriveScreened(const float *eye, const float *to, const float *hull)
+{
+    float x = to[0]-eye[0], y = to[1]-eye[1], length2 = x*x+y*y;
+    if (!length2) return 0;
+    float dx = hull[0]-eye[0], dy = hull[1]-eye[1];
+    float t = (dx*x+dy*y)/length2;
+    if (t <= 0 || t >= 1) return 0;
+    float height = eye[2]+t*(to[2]-eye[2])-hull[2];
+    dx -= t*x;
+    dy -= t*y;
+    return height >= -16 && height <= 104 && dx*dx+dy*dy <= 112*112;
+}
+
 float SpDriveAngle(float y, float x)
 {
     /* Match vehicle bearings: round the double-precision angle once

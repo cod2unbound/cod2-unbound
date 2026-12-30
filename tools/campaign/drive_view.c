@@ -70,6 +70,20 @@ static float Elevation(const float *eye, const float *point)
     return SpDriveAngle(eye[2]-point[2],(float)hypot(point[0]-eye[0],point[1]-eye[1]));
 }
 
+static int Screened(SpWorld *w, SpId target, const float *eye, const float *to)
+{
+    for (unsigned i = 1; i < w->host->count; ++i) {
+        const SpEntity *e = w->host->entities+i;
+        SpVehicleView v;
+        if (!e->visible || i == target.slot || i == w->vehicle.slot ||
+            !SpVehicleViewFor(w,e->pose.id,&v)) continue;
+        const float *p = e->pose.origin;
+        vec3_t hull = {p[0],p[1],p[2]+v.suspension[0]};
+        if (SpDriveScreened(eye,to,hull)) return 1;
+    }
+    return 0;
+}
+
 /* Only return a screen direction after the ray actually intersects the
    rendered uniform. The nearest animated body wins, including friends. */
 static void Observe(SpMission *m, SpObservation *o)
@@ -83,7 +97,7 @@ static void Observe(SpMission *m, SpObservation *o)
     /* A distant wave can consume every magazine without threatening the
        approach. Engage at about 5% of the picture height for a standing
        silhouette. Looking through a scope naturally extends this range. */
-    if (!o->warning && c->fov_y > 0)
+    if (!o->driving && !o->warning && c->fov_y > 0)
         range = fminf(range,32.f/(.05f*(float)tan(c->fov_y*(M_PI/360))));
     float best = range*range;
     for (unsigned i = 1; i < h->count; ++i) {
@@ -100,7 +114,7 @@ static void Observe(SpMission *m, SpObservation *o)
                 SpLineMask(w,c->vieworg,q,me,0x00801803).fraction < 1 ||
                 SpVisibility(c->vieworg,q) < .2f) continue;
             SpRayHit hit = {.fraction=1};
-            if (SpWeaponTrace(&hit,c->vieworg,q,me,0)) continue;
+            if (SpWeaponTrace(&hit,c->vieworg,q,me,0) || Screened(w,e->pose.id,c->vieworg,q)) continue;
             best = d;
             o->armorRange = sqrtf(d);
             o->seen = 1;

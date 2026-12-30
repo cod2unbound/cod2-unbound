@@ -162,6 +162,16 @@ int main(void)
     CHECK(SpDriveArmor("xmodel/german_artillery_flak88"));
     CHECK(!SpDriveArmor(NULL) && !SpDriveArmor("xmodel/vehicle_crusader2"));
     CHECK(!SpDriveArmor("xmodel/vehicle_panzer_ii_destroyed"));
+    /* The Libya column can cross the sight between the player and a Panzer.
+       The gun is below the sight, so leave room under the line too. */
+    const float tankEye[] = {0,0,80}, distant[] = {4000,0,480};
+    CHECK(SpDriveScreened(tankEye,distant,(float[]){2000,0,244}));
+    CHECK(SpDriveScreened(tankEye,distant,(float[]){2000,50,184}));
+    CHECK(!SpDriveScreened(tankEye,distant,(float[]){2000,120,244}));
+    CHECK(!SpDriveScreened(tankEye,distant,(float[]){2000,0,0}));
+    CHECK(!SpDriveScreened(tankEye,distant,(float[]){4250,0,469}));
+    CHECK(!SpDriveScreened(tankEye,distant,(float[]){-250,0,19}));
+    CHECK(!SpDriveScreened(tankEye,tankEye,(float[]){0,0,80}));
     /* Looking off to the side must not throw away steering or braking. */
     o = (SpObservation){.tick=110,.armed=1,.driving=1,.seen=1,.aimPitch=5,.aimYaw=63,.clip=1};
     t = (SpTactics){0};

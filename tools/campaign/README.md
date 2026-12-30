@@ -366,7 +366,11 @@ driver steps sideways to try another angle. The two-degree tolerance,
 40-tick sighting gap and ten steps are estimates for testing on foot.
 On foot, mouse turns start from the view after movement limits, including
 the restricted turn when prone. A mounted gun keeps its requested aim
-while the barrel catches up.
+while the barrel catches up. A tank scans for visible guns and armour
+out to the fog and sight limits. It passes over targets screened by
+another visible vehicle. The driver estimates a 112-unit radius around
+the moving hull and checks from 16 units below it to 104 above it
+to allow for the lower barrel and uneven ground.
 
 For a known route, give `--route FILE` a private text file. Use up to
 512 instructions, with `#` for comments. These are control instructions only.

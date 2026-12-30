@@ -49,6 +49,7 @@ void SpDriveTank(SpDetour *, unsigned, unsigned, float, SpControls *);
 int SpDriveAtNode(const Nav *, const float *, const float *, float, const NavLink *);
 int SpDriveSwap(const SpInventory *);
 int SpDriveArmor(const char *);
+int SpDriveScreened(const float *, const float *, const float *);
 float SpDriveAngle(float y, float x);
 float SpDriveRange(const float *, float);
 int SpInFrame(const float *, const float *, const float *, float, float, float);
