@@ -430,8 +430,10 @@ horizontally and 36 vertically. From 1,200 units out it aims 36 units
 high to account for the difference between the sight and muzzle.
 
 When the damage warning is visible and the target has disappeared,
-the driver briefly crouches if a five-tick scan turns less than half
-as far as requested. This is a test control estimate. To inspect shot
+the driver stays prone unless the view turns less than one degree in
+five ticks. After the warning clears it can briefly crouch to speed up
+a turn that covered less than half the requested angle in five ticks.
+These thresholds are test control estimates. To inspect shot
 timing, set `COD2_CAMPAIGN_COMBAT=1`. The client logs the requested
 recovery and next eligible tick, weapon curve at the target's range,
 script multiplier, miss decision and successful grenade releases.

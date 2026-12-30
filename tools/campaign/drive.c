@@ -308,12 +308,12 @@ void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)
         *out = (SpControls){0,o->yaw,"z"};
         if (now < t->walk) strcpy(out->keys,"sc");
         else if (!o->seen) {
-            /* A wall can stop a prone turn, or limit it to a few degrees
-               per tick. Briefly crouch when the view has covered less
-               than half the requested arc over five ticks. */
+            /* Don't rise into fire just to scan faster. While the
+               warning is up, only crouch to free a blocked turn. */
             const float turn = 8;
             if (!t->scan || now-t->scan >= 5) {
-                if (t->scan && fabsf(remainderf(o->yaw-t->scanYaw,360)) < 5*turn*.5f)
+                float minimum = o->warning ? 1 : 5*turn*.5f;
+                if (t->scan && fabsf(remainderf(o->yaw-t->scanYaw,360)) < minimum)
                     t->crouchUntil = now+8;
                 t->scan = now;
                 t->scanYaw = o->yaw;
