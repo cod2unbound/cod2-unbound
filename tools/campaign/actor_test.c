@@ -417,6 +417,45 @@ static int InBrush(SpId id, const float *p)
     return id.slot >= 1 && id.slot <= 3 && p[0] > 0;
 }
 
+static int IdleOrigin(SpId id, float *out)
+{
+    assert(id.slot == 1);
+    out[0] = 12;
+    out[1] = out[2] = 0;
+    return 1;
+}
+
+static void IdleArrival(void)
+{
+    SpHost h = {0};
+    SpRecord records[2] = {0};
+    SpWorld w;
+    SpSquad squad;
+    Nav g = {.world=&w};
+    assert(SpBegin(&h,2,1) && SpSpawn(&h) && SpSpawn(&h));
+    assert(SpPrepare(&w,&h,records,"") && ActorInit(&squad,&g,1,7,NULL));
+    squad.scripted = 1;
+    squad.idleOrigin = IdleOrigin;
+    squad.inVolume = InBrush;
+    SpSoldier *a = ActorAdd(&squad,h.entities[1].pose.id,NAV_ALLY,1);
+    assert(a);
+    a->radius = 0;
+    float mark[3] = {0};
+    assert(ActorOrder(&squad,a,ACT_POSITION,-1,mark,(SpId){0}));
+    assert(ActorTick(&squad) && !a->arrived && !h.pending);
+    mark[0] = 12.125f;
+    assert(ActorOrder(&squad,a,ACT_POSITION,-1,mark,(SpId){0}));
+    assert(ActorTick(&squad) && !a->arrived && !h.pending);
+    mark[0] = 0x1.800002p+3f; /* adjacent float after the clip transform */
+    assert(ActorOrder(&squad,a,ACT_POSITION,-1,mark,(SpId){0}));
+    a->volume = h.entities[0].pose.id;
+    assert(ActorTick(&squad) && !a->arrived && !h.pending);
+    a->volume = h.entities[1].pose.id;
+    assert(ActorTick(&squad) && a->arrived && h.pending == 1);
+    assert(ActorTick(&squad) && h.pending == 1 && !h.entities[1].pose.origin[0]);
+    SpEnd(&h);
+}
+
 static void TeamContacts(void)
 {
     const char map[] =
@@ -450,6 +489,7 @@ static void TeamContacts(void)
 
 int main(void)
 {
+    IdleArrival();
     TeamContacts();
     CrowdedStart();
     CrowdedCorner();

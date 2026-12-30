@@ -565,6 +565,32 @@ static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
     return "advance";
 }
 
+static int AtGoal(SpSquad *s, SpSoldier *a, const float *from, const float *to, float radius)
+{
+    return NavDistance2(from,to) <= radius*radius &&
+           (!a->volume.generation || (s->inVolume && s->inVolume(a->volume,from)));
+}
+
+static int Arrive(SpSquad *s, SpSoldier *a, int node)
+{
+    if (node >= 0)
+        a->stance = NavStance(s->nav->nodes[node].stance & a->agent.stances);
+    if (!a->arrived && a->order != ACT_AUTO) {
+        /* A scripted mark includes its facing. Apply it once before
+           goal wakes the script, leaving later animation turns alone. */
+        if (node >= 0 && a->order == ACT_NODE) {
+            SpEntity *mark = SpResolve(Host(s),s->nav->nodes[node].id);
+            SpEntity *actor = SpResolve(Host(s),a->agent.who);
+            if (mark && actor)
+                memcpy(actor->pose.angles,mark->pose.angles,sizeof(actor->pose.angles));
+        }
+        if (!SpEmit(Host(s), a->agent.who, "goal")) return 0;
+    }
+    a->arrived = 1;
+    Log(s, a, "arrived");
+    return 1;
+}
+
 static int Think(SpSquad *s, SpSoldier *a)
 {
     unsigned tick = Host(s)->state.tick;
@@ -683,24 +709,9 @@ static int Think(SpSquad *s, SpSoldier *a)
     }
     if (!to)
         Log(s, a, "hold");
-    else if (NavDistance2(Pos(s, a), to) <= radius*radius &&
-               (!a->volume.generation || (s->inVolume && s->inVolume(a->volume,Pos(s,a))))) {
-        if (node >= 0)
-            a->stance = NavStance(s->nav->nodes[node].stance & a->agent.stances);
-        if (!a->arrived && a->order != ACT_AUTO) {
-            /* A scripted mark includes its facing. Apply it once before
-               goal wakes the script, leaving later animation turns alone. */
-            if (node >= 0 && a->order == ACT_NODE) {
-                SpEntity *mark = SpResolve(Host(s),s->nav->nodes[node].id);
-                SpEntity *actor = SpResolve(Host(s),a->agent.who);
-                if (mark && actor)
-                    memcpy(actor->pose.angles,mark->pose.angles,sizeof(actor->pose.angles));
-            }
-            if (!SpEmit(Host(s), a->agent.who, "goal")) return 0;
-        }
-        a->arrived = 1;
-        Log(s, a, "arrived");
-    } else {
+    else if (AtGoal(s,a,Pos(s,a),to,radius))
+        return Arrive(s,a,node);
+    else {
         a->arrived = 0;
         const char *action = Advance(s, a, to, node);
         Log(s, a, action);
@@ -746,8 +757,17 @@ int ActorTick(SpSquad *s)
         SpSoldier *a = s->soldiers+i;
         if (!Alive(s, a))
             Release(s, a);
-        else if (!a->passive && !Think(s, a))
-            return 0;
+        else if (!a->passive) {
+            if (!Think(s, a)) return 0;
+        } else if (s->scripted && a->order == ACT_POSITION && !a->arrived && s->idleOrigin) {
+            /* A script may restart the idle at every clip boundary. Test
+               the body without walking or changing the clip. Its root
+               and the next clip's start can round differently, so use
+               the same tolerance as an exact node. */
+            float idle[3], radius = fmaxf(.1f,a->radius);
+            if (s->idleOrigin(a->agent.who,idle) && AtGoal(s,a,idle,a->position,radius) &&
+                !Arrive(s,a,-1)) return 0;
+        }
     }
     return (!s->inVolume || ActorContacts(s)) && (!s->log || !ferror(s->log));
 }

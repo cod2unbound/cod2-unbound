@@ -106,10 +106,14 @@ choices. These are test inputs, pending measurements against gameplay.
 * Node stance comes from the kind. Corners permit standing and crouching.
   Explicit `script_team` is enforced. Other node spawn bits are retained
   verbatim. Their possible team or stance effects are unknown.
-* Walking and node occupancy use a scripted idle’s root translation
-  in the scene marker’s coordinate system. Paired actors can share a
-  marker. Using the loop boundary is an approximation for an idle with
-  motion inside the cycle. This leaves script and render origins intact.
+* Walking, node occupancy and position goals use a scripted idle’s
+  root translation in the scene marker’s coordinate system. Paired
+  actors can share a marker. A soldier already at the requested position
+  can report arrival while the script repeats the idle. This uses the
+  same 0.1 unit tolerance as an exact node because root transforms
+  can round to adjacent coordinates. The loop boundary approximates
+  the body position for an idle with motion inside the cycle. This
+  leaves script and render origins intact.
 * The player-sized width is 30 units. Standing, crouching and prone
   heights are 72, 50 and 30. Eye heights are 60, 38 and 20. The movement
   mask is 0x02820011 for scripted soldiers and 0x02810011 for the
