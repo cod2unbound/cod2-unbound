@@ -54,8 +54,9 @@ class ScriptTests(unittest.TestCase):
                     'aim 1 1 2 3 ff', 'aim 1 1 2 3', 'aim 2 0 0 1000001 .']:
             with self.assertRaises(ValueError):
                 play.drive_route([bad])
+        self.assertEqual(play.drive_route(['via 1 .']*512).count(';'), 512)
         with self.assertRaises(ValueError):
-            play.drive_route(['via 1 .']*257)
+            play.drive_route(['via 1 .']*513)
 
     def test_training_input(self):
         self.assertEqual(play.training_input(['1243 0 0 l']), ('1243 0 0 l;', 0))

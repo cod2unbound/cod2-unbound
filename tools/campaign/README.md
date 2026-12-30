@@ -369,7 +369,7 @@ the restricted turn when prone. A mounted gun keeps its requested aim
 while the barrel catches up.
 
 For a known route, give `--route FILE` a private text file. Use up to
-256 lines, with `#` for comments. These are control instructions only.
+512 instructions, with `#` for comments. These are control instructions only.
 
 * `via SLOT KEYS` walks directly to a node in the installed graph.
   A marker above the player can count as reached within the estimated

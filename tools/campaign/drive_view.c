@@ -17,7 +17,7 @@ static struct {
     SpTactics tactics;
     SpDetour detour;
     SpWalkProgress progress;
-    SpLeg legs[256];
+    SpLeg legs[512];
     unsigned count, current, stuck, lastPlan, sample;
     int node, from, goal, avoid;
     vec3_t previous, anchor, planned;
@@ -32,7 +32,7 @@ int SpDriveStart(Nav *g)
     driver.node = driver.from = driver.goal = driver.avoid = -1;
     const char *p = getenv("COD2_CAMPAIGN_ROUTE");
     while (p && *p) {
-        if (driver.count == 256) return 0;
+        if (driver.count == sizeof(driver.legs)/sizeof(driver.legs[0])) return 0;
         SpLeg *leg = driver.legs+driver.count++;
         int bytes = 0;
         unsigned slot = 0;
