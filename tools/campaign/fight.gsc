@@ -2,9 +2,29 @@
 // next decision. Keep animation selection and magazine state in the VM.
 #using_animtree ("generic_human");
 
+// Returning to the host between decisions must not start another shot
+// while the installed skill script is waiting for the player to recover.
+prepareBurst()
+{
+    self.campaignWaiting = true;
+    self maps\_gameskill::resetAccuracyAndPause();
+    self.campaignWaiting = undefined;
+}
+
+waitForOpening()
+{
+    self.campaignWaiting = true;
+    anim.shootQueue++;
+    maps\_utility::flag_waitopen("player_is_invulnerable");
+    level thread maps\_gameskill::shootQueueDecrement();
+    if (anim.shootQueue > 1)
+        wait ((anim.shootQueue-1)*0.2);
+    self.campaignWaiting = undefined;
+}
+
 engage()
 {
-    if (!isdefined(self.weapon) || !isdefined(self.enemy))
+    if (isdefined(self.campaignWaiting) || !isdefined(self.weapon) || !isdefined(self.enemy))
         return;
     gun = anim.aiweapon[tolower(self.weapon)];
     if (!isdefined(gun) || self.weapon == "none")
@@ -30,15 +50,22 @@ engage()
     {
         self.campaignTarget = self.enemy;
         self.campaignBurst = 0;
+        self.campaignAimTime = gettime();
         if (isdefined(anim.missTime))
         {
             if (gun["type"] == "bolt")
                 self maps\_gameskill::resetAccuracyBolt();
+            else if (self.enemy == level.player)
+                self thread prepareBurst();
             else
                 self maps\_gameskill::resetAccuracyAuto();
         }
         self setanim(clips["aim_straight"],1,0);
-        self campaignpause(self animscripts\weaponlist::waitAfterShot());
+        if (isdefined(anim.missTime) && self.enemy == level.player)
+            self campaignpause(self animscripts\weaponlist::waitAfterShot(), gun["type"], self.accuracy,
+                self.baseAccuracy, anim.difficultyBasedAccuracy, anim.baseAccuracyBolt, self.anim_missTime);
+        else
+            self campaignpause(self animscripts\weaponlist::waitAfterShot());
         return;
     }
     if (self.bulletsInClip <= 0)
@@ -55,11 +82,10 @@ engage()
         self.campaignBurst = 0;
         return;
     }
-    if (self.grenadeammo > 0 && isdefined(anim.playerGrenadeBaseTime))
+    if (self.grenadeammo > 0 && isdefined(anim.playerGrenadeBaseTime) &&
+        isdefined(anim.lastPlayerGrenade) && isdefined(anim.nextAIGrenade))
     {
-        if (!isdefined(level.campaignGrenadeTime))
-            level.campaignGrenadeTime = gettime() + anim.playerGrenadeBaseTime;
-        if (gettime() >= level.campaignGrenadeTime && self campaignthrow())
+        if (self animscripts\combat_utility::grenadeCoolDownElapsed() && self campaignthrow())
         {
             self.grenadeammo--;
             if (stance == "stand")
@@ -68,28 +94,60 @@ engage()
                 clip = %crouch_grenade_throw;
             self setanim(clip,1,0);
             self campaignpause(getanimlength(clip));
-            level.campaignGrenadeTime = gettime() + anim.playerGrenadeBaseTime + randomint(anim.playerGrenadeRangeTime);
+            if (self.enemy == level.player)
+                anim.lastPlayerGrenade = gettime() + anim.playerGrenadeBaseTime + randomint(anim.playerGrenadeRangeTime);
+            else
+                anim.nextAIGrenade = gettime() + 60000 + randomint(60000);
+            return;
+        }
+    }
+    if (gun["type"] == "auto" && isdefined(anim.startSuppressionDelay) &&
+        gettime() >= self.campaignAimTime + anim.startSuppressionDelay * 1000 &&
+        self.suppressionwait > 0 && self.isSuppressable && self issuppressed())
+    {
+        nearest = self getClosestEnemySqDist();
+        if (isdefined(nearest) && nearest > 256*256)
+        {
+            self.campaignBurst = 0;
             return;
         }
     }
     if (self.campaignBurst <= 0)
     {
         self.campaignBurst = 1;
+        self.campaignShortened = false;
         if (gun["type"] == "auto")
             self.campaignBurst = self animscripts\combat_utility::getNumShots();
+        else if (gun["type"] == "semi")
+            self.campaignBurst = 2 + randomint(2);
     }
-    delay = self animscripts\weaponlist::shootAnimTime();
     accuracy = self.accuracy;
     if (self.enemy == level.player && isdefined(anim.missTime))
     {
         // The actor's playerInvul thread owns miss timing and recovery.
         if (self.anim_missTime > 0)
             accuracy = 0;
-        if (gun["type"] == "bolt" && isdefined(level.hurtTime) &&
-            gettime() < level.hurtTime + anim.minimumBoltPlayerProtectionTime)
+        protected = maps\_utility::flag("player_is_invulnerable");
+        if (protected && gun["type"] == "bolt" && isdefined(anim.shootQueue))
+        {
+            if (anim.shootQueue < 2)
+            {
+                self thread waitForOpening();
+                return;
+            }
+            anim.shootQueue++;
+            level thread maps\_gameskill::shootQueueDecrement();
+            accuracy *= 0.2;
+        }
+        else if (protected || level.player.invul)
             accuracy = 0;
-        if (level.player.invul || maps\_utility::flag("player_is_invulnerable"))
-            accuracy = 0;
+        if (protected && gun["type"] != "bolt" && !self.campaignShortened && !self.anim_nonstopFire)
+        {
+            remaining = maps\_gameskill::shotsAfterPlayerBecomesInvul();
+            if (remaining < self.campaignBurst)
+                self.campaignBurst = remaining;
+            self.campaignShortened = true;
+        }
     }
     if (isdefined(self.campaignLastOrigin) && self.campaignLastOrigin != self.origin)
         accuracy *= anim.runAccuracyMult;
@@ -98,7 +156,9 @@ engage()
         return;
     self setanim(clips["shoot_straight"],1,0);
     self.bulletsInClip--;
-    self.campaignBurst--;
+    // shotsAfterPlayerBecomesInvul can return a fractional bound.
+    // Subtraction preserves the script's last partial iteration.
+    self.campaignBurst -= 1;
     if (accuracy > 0 && gun["type"] == "bolt" && self.enemy == level.player && isdefined(anim.accuracyIncreaseBolt))
     {
         limit = self.baseAccuracy * level.axis_accuracy * anim.difficultyBasedAccuracy;
@@ -106,8 +166,15 @@ engage()
         if (self.accuracy > limit)
             self.accuracy = limit;
     }
-    if (self.campaignBurst <= 0)
-        delay += self animscripts\weaponlist::waitAfterShot();
+    delay = self animscripts\weaponlist::shootAnimTime();
+    quick = self animscripts\weaponlist::waitAfterShot();
+    if (gun["type"] == "semi")
+    {
+        if (self.campaignBurst <= 0 || self.bulletsInClip <= 0 || delay < quick)
+            delay = quick;
+    }
+    else if (self.campaignBurst <= 0)
+        delay += quick;
     self campaignpause(delay);
 }
 

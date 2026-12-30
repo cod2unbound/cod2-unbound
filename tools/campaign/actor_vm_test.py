@@ -13,7 +13,7 @@ class TestActors(unittest.TestCase):
     def run_script(self, body, stop, clips=b'', extra=(), **scripts):
         records = [
             ('info_player_start', '0 300 0', {}),
-            ('node_pathnode', '0 0 0', {}),
+            ('node_pathnode', '0 0 0', {'targetname': 'near'}),
             ('node_cover_crouch', '60 0 0', {'targetname': 'safe', 'radius': '18'}),
             ('actor_axis_demo', '0 0 0', {'spawnflags': '1', 'count': '1', 'targetname': 'wave'}),
         ]
@@ -127,6 +127,50 @@ class TestActors(unittest.TestCase):
         """, b'function complete', extra=[
             ('actor_axis_demo', '0 60 0', dict(spawnflags='1', count='1')),
             ('trigger_radius', '42 30 0', dict(targetname='zone', radius='34', height='70', spawnflags='9'))])
+
+    def test_ordered_waits_can_observe_an_earlier_node_arrival_once(self):
+        self.run_script(b'''
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            b = sp[1] dospawn();
+            a.goalradius = 1;
+            b.goalradius = 1;
+            a.origin = (36,0,0);
+            b.origin = (0,0,0);
+            a setgoalnode(getnode("safe","targetname"));
+            b setgoalnode(getnode("near","targetname"));
+            a waittill("goal");
+            b waittill("goal");
+            if (a.origin != (60,0,0) || b.origin != (0,0,0)) wrong_arrival();
+            b thread again();
+            wait .2;
+            if (b.visits != 1) repeated_action();
+            complete();
+        }
+        again() { self waittill("goal"); repeated_goal(); }
+        ''', b'function complete', extra=[
+            ('actor_axis_demo', '0 60 0', dict(spawnflags='1',count='1'))],
+            **{'campaign/fight.gsc': b'''
+        engage() {}
+        react() {}
+        arrive() { if (!isdefined(self.visits)) self.visits = 0; self.visits++; }
+        '''})
+
+    def test_replacing_a_goal_discards_an_unobserved_arrival(self):
+        self.run_script(b'''
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a.goalradius = 1;
+            a setgoalnode(getnode("near","targetname"));
+            wait .2;
+            a setgoalnode(getnode("safe","targetname"));
+            a waittill("goal");
+            if (a.origin != (60,0,0)) stale_goal();
+            complete();
+        }
+        ''', b'function complete')
 
     def test_combat_arrival_runs_on_the_soldier_after_reaching_cover(self):
         self.run_script(b'''
@@ -607,6 +651,24 @@ class TestActors(unittest.TestCase):
             if (a.health != 50 || level.player.health != 100) bad_falloff();
             a waittill("damage", amount, attacker, dir, point, cause);
             if (amount != 50 || cause != "MOD_EXPLOSIVE" || point != (15,0,45)) bad_blast();
+            complete();
+        }
+        """, b'function complete')
+
+    def test_player_blast_protection(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a.pacifist = true;
+            radiusdamage(level.player.origin,32,5,5);
+            if (level.player.health != 95) initially_protected();
+            setplayerignoreradiusdamage(true);
+            radiusdamage((0,150,30),200,20,20);
+            if (level.player.health != 95 || a.health != 80) bad_protection();
+            setplayerignoreradiusdamage(false);
+            radiusdamage(level.player.origin,32,10,10);
+            if (level.player.health != 85) still_protected();
             complete();
         }
         """, b'function complete')

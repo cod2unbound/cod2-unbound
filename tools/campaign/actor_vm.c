@@ -147,6 +147,36 @@ void ActorVMBind(void)
         MissionField("actor", unsupported[i]);
 }
 
+static int GoalListener(SpId id)
+{
+    /* Match VM_Notify's owner -> notify list -> name lookup without
+       allocating a script object or a string for an unwatched actor. */
+    extern unsigned FindEntityId(int,int), FindObject(unsigned);
+    extern unsigned FindVariable(unsigned,unsigned), SL_FindString(const char *);
+    unsigned owner = FindEntityId(id.slot,0), name = SL_FindString("goal");
+    unsigned list = owner ? FindVariable(owner,0x1fffe) : 0;
+    return list && name && FindVariable(FindObject(list),name);
+}
+
+/* Preserve an unobserved node arrival until its first listener. A late
+   delivery cannot start a second arrival animation or weapon action. */
+int ActorVMGoal(SpId id)
+{
+    SpSoldier *a = vm.squad.nav ? ActorFor(&vm.squad,id) : NULL;
+    if (!a || a->order != ACT_NODE || !a->arrived) return 1;
+    int first = !a->pendingGoal;
+    a->pendingGoal = !GoalListener(id);
+    return first;
+}
+
+static float Stride(const char *name)
+{
+    const SpClip *clip = MissionNamedClip(name);
+    if (clip->frames <= 0) return 0;
+    float travel = hypotf(clip->finish[0]-clip->start[0],clip->finish[1]-clip->start[1]);
+    return travel * clip->rate / clip->frames * SP_TICK_MS / 1000;
+}
+
 void ActorVMReady(SpWorld *w)
 {
     if (!vm.collision)
@@ -158,6 +188,12 @@ void ActorVMReady(SpWorld *w)
     if (!vm.collision(&vm.graph) || !ActorInit(&vm.squad, &vm.graph, 1024, 1, NULL))
         Failure("actor-world", 0);
     vm.squad.scripted = vm.scripted;
+    if (vm.scripted) {
+        vm.squad.followStep = Stride("combatrun_forward_1");
+        vm.squad.walkStep = Stride("stand_walk_combat_loop_01");
+    }
+    vm.squad.goalListener = GoalListener;
+    vm.squad.visibility = SpVisibility;
     VehicleSquad(&vm.squad);
     if (getenv("COD2_CAMPAIGN_TRACE")) vm.squad.log = stderr;
     vm.spawn = SpAlloc(Host(), Host()->capacity*sizeof(Spawner));
@@ -287,6 +323,10 @@ int SpActorPosture(SpId id, float *windowTime)
     if (!a) return NAV_STAND;
     if (!a->hopStep) return a->stance;
     const NavLink *edge = NavEdge(&vm.graph,a->anchor,a->next);
+    if (edge && edge->ledge) {
+        *windowTime = (float)a->hopStep/NavArcSteps(edge);
+        return edge->ledge;
+    }
     if (edge && edge->window) {
         *windowTime = (float)a->hopStep/NAV_WINDOW_STEPS;
         return NAV_WINDOW;
@@ -351,7 +391,8 @@ int ActorVMPending(void)
     for (unsigned i = 0; i < vm.squad.count; i++) {
         SpSoldier *a = vm.squad.soldiers+i;
         SpBody *b = SpBodyFor(vm.graph.world, a->agent.who);
-        if (b && !b->dead && !a->arrived && a->order >= ACT_NODE)
+        if (b && !b->dead && ((!a->arrived && a->order >= ACT_NODE) ||
+            (a->pendingGoal && GoalListener(a->agent.who))))
             return 1;
     }
     return vm.pending != 0;
@@ -403,13 +444,18 @@ static void Defer(SpId id, unsigned first)
     h->pending = first;
 }
 
-void ActorVMImpact(SpId id, SpId shooter, int amount, const float *from, const float *point)
+void ActorVMImpact(SpId id, SpId shooter, int amount, int weapon, const float *from, const float *point)
 {
     if (!vm.collision) return;
     SpBody *b = SpBodyFor(vm.graph.world,id);
     if (!b || b->dead || b->damageable < 0) return;
     SpSoldier *a = ActorFor(&vm.squad,id);
     if (!a && !b->damageable && b->trigger != SP_DAMAGE) return;
+    unsigned protection = !a && vm.squad.vehicleProtection ? vm.squad.vehicleProtection(id) : 0;
+    if (protection) {
+        SpMission *m = MissionLive();
+        if (protection & CombatImpact(m && m->definition ? m->definition(weapon) : NULL,0)) return;
+    }
     unsigned first = Host()->pending;
     if (a ? !ActorDamageBy(&vm.squad,a,amount,shooter) : !SpHurtBy(vm.graph.world,id,amount,shooter))
         Failure("shot-damage",id.slot);
@@ -629,6 +675,12 @@ static void Danger(int arc)
     } else if (!NavBadPlace(&vm.graph, name, pos, Scr_GetFloat(3), Scr_GetFloat(4), teams, ticks))
         Failure("badplace-cylinder", 0);
 }
+static void SetPlayerIgnoreRadiusDamage(void)
+{
+    if (Scr_GetNumParam() != 1) Stop("function setplayerignoreradiusdamage-arguments");
+    vm.graph.world->playerIgnoresRadiusDamage = !!Scr_GetInt(0);
+}
+
 /* Scripted explosions use a linear falloff to the closest point of the
    standing, crouched or prone hull. Solid cover blocks the blast. */
 static void RadiusDamage(void)
@@ -693,15 +745,25 @@ int SpWeaponHit(SpId id, SpId shooter, int weapon, const WeaponDef *gun, int par
 
 int SpWeaponBlast(const SpProjectile *g, const WeaponDef *gun)
 {
-    return CombatBlast(&vm.squad,g->origin,gun->iExplosionRadius,gun->iExplosionInnerDamage,
-                       gun->iExplosionOuterDamage,g->owner,g->index);
+    MissionBurstSight(gun->szProjExplosionEffect,g->origin);
+    unsigned kind = gun->weapType == WEAPTYPE_PROJECTILE ? SP_HIT_SPLASH : SP_HIT_GRENADE;
+    return CombatBlastExcept(&vm.squad,g->origin,gun->iExplosionRadius,gun->iExplosionInnerDamage,
+                             gun->iExplosionOuterDamage,g->owner,g->index,(SpId){0},kind);
 }
 
 static void CampaignPause(scr_entref_t ref)
 {
     float delay = Scr_GetFloat(0);
     if (!(delay >= 0 && delay < 3600)) Failure("combat-delay",ref.entnum);
-    Soldier(ref)->fireAt = Host()->state.tick + (unsigned)fmaxf(1,ceilf(delay*1000/SP_TICK_MS));
+    SpSoldier *a = Soldier(ref);
+    a->fireAt = Host()->state.tick + (unsigned)fmaxf(1,ceilf(delay*1000/SP_TICK_MS));
+    if (getenv("COD2_CAMPAIGN_COMBAT"))
+        fprintf(stderr,"Recovery %u %u -> %u requested %.4f ready %u\n",
+                Host()->state.tick,ref.entnum,a->target.slot,delay,a->fireAt);
+    if (getenv("COD2_CAMPAIGN_COMBAT") && Scr_GetNumParam() == 7)
+        fprintf(stderr,"Acquire %u %u -> %u type %s accuracy %.5f base %.5f factor %.5f bolt %.5f delay %.5f\n",
+                Host()->state.tick,ref.entnum,a->target.slot,Scr_GetString(1),Scr_GetFloat(2),
+                Scr_GetFloat(3),Scr_GetFloat(4),Scr_GetFloat(5),Scr_GetType(6) ? Scr_GetFloat(6) : 0);
 }
 
 static int FiringLine(SpSoldier *a, float *from, float *to)
@@ -734,7 +796,9 @@ static void CampaignShot(scr_entref_t ref)
         return;
     }
     float distance = sqrtf(NavDistance2(from,end));
-    float chance = CombatAccuracy(gun,distance,!a->target.slot)*Scr_GetFloat(0);
+    float curve = CombatAccuracy(gun,distance,!a->target.slot);
+    float scale = Scr_GetFloat(0);
+    float chance = curve*scale;
     vm.squad.seed = vm.squad.seed*1664525u+1013904223u;
     int miss = (vm.squad.seed >> 8)*(1.f/16777216) >= chance;
     if (miss)
@@ -757,6 +821,9 @@ static void CampaignShot(scr_entref_t ref)
     SpBulletPass(a->agent.who,from,end,ray.fraction);
     ++vm.squad.shots;
     SpGunNoise(a->agent.who,from);
+    if (getenv("COD2_CAMPAIGN_COMBAT"))
+        fprintf(stderr,"Aim %u %u -> %u %s range %.2f curve %.5f scale %.5f miss %d\n",
+                Host()->state.tick,ref.entnum,a->target.slot,gun->szInternalName,distance,curve,scale,miss);
     fprintf(stderr,"Burst %u %u -> %u %s chance %.3f hit %d\n",Host()->state.tick,
             ref.entnum,a->target.slot,gun->szInternalName,chance,part);
     Scr_AddBool(1);
@@ -785,7 +852,11 @@ static void CampaignThrow(scr_entref_t ref)
             return;
         }
     }
-    Scr_AddBool(m->tryThrow && m->tryThrow(a->agent.who,index,from,point));
+    int threw = m->tryThrow && m->tryThrow(a->agent.who,index,from,point);
+    if (threw && getenv("COD2_CAMPAIGN_COMBAT"))
+        fprintf(stderr,"Grenade %u %u -> %u %s\n",Host()->state.tick,ref.entnum,
+                a->target.slot,gun->szInternalName);
+    Scr_AddBool(threw);
 }
 
 static void Arc(void) { Danger(1); }
@@ -852,7 +923,7 @@ static void GoalVolume(scr_entref_t ref)
 {
     SpSoldier *a = Soldier(ref);
     a->volume = Scr_GetType(0) ? Entity(Scr_GetEntityRef(0))->pose.id : (SpId){0};
-    a->arrived = 0;
+    a->arrived = a->pendingGoal = 0;
 }
 static void InGoal(scr_entref_t ref)
 {
@@ -1027,6 +1098,7 @@ BuiltinFunction ActorVMFunction(const char *name)
     if (!vm.collision) return NULL;
     static const struct { const char *name; void (*call)(void); } registry[] = {
         {"radiusdamage", RadiusDamage},
+        {"setplayerignoreradiusdamage", SetPlayerIgnoreRadiusDamage},
         {"getallnodes", AllNodes}, {"getaiarray", AllAI}, {"getspawnerarray", AllSpawners},
         {"getspawnerteamarray", TeamSpawners}, {"isai", IsAI}, {"issentient", IsSentient},
         {"badplace_arc", Arc}, {"badplace_cylinder", DangerCylinder}, {"badplace_delete", Forget}, {0}

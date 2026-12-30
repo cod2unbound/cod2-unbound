@@ -5,7 +5,7 @@
 enum { NAV_ALLY = 1, NAV_AXIS = 2, NAV_BOTH = 3, NAV_NEUTRAL = 4 };
 enum { NAV_STAND = 1, NAV_CROUCH = 2, NAV_PRONE = 4, NAV_ANY = 7, NAV_AIR = 8, NAV_CLIMB = 16,
        NAV_WINDOW = 32, NAV_DROP = 64, NAV_PLAYER = 128, NAV_STEP = 256, NAV_SIGHT = 2048,
-       NAV_MOUNT = 512, NAV_DESCEND = 1024,
+       NAV_MOUNT = 512, NAV_DESCEND = 1024, NAV_STEP_DOWN = 4096, NAV_STEP_UP = 8192,
        NAV_HOP_STEPS = 20, NAV_CLIMB_STEPS = 36, NAV_MOUNT_STEPS = 20,
        NAV_WINDOW_STEPS = 32, NAV_DROP_STEPS = 20, NAV_WALK_UNITS = 6 };
 /* Estimate for elevated walking marks: standing height plus one step. */
@@ -32,7 +32,20 @@ typedef struct {
     int wallHop, clearance, stances, ladder, window; /* authored traversal and derived hull tests */
     int drop;
     unsigned char playerCollision, playerStances; /* optional test driver cache */
+    unsigned short ledge;
 } NavLink;
+static inline int NavArcSteps(const NavLink *edge)
+{
+    /* The low wall clips run for 19 and 26 frames at 30 Hz. */
+    if (edge->ledge == NAV_STEP_DOWN) return 13;
+    if (edge->ledge == NAV_STEP_UP) return 18;
+    return edge->window ? NAV_WINDOW_STEPS : edge->drop ? NAV_DROP_STEPS : NAV_HOP_STEPS;
+}
+
+static inline int NavArcHull(const NavLink *edge)
+{
+    return NAV_CROUCH|NAV_AIR|(edge->window ? NAV_WINDOW : edge->drop ? NAV_DROP : edge->ledge);
+}
 typedef struct { float lo[3], hi[3]; } NavBounds;
 typedef struct {
     char name[64];
@@ -76,6 +89,7 @@ int NavArc(Nav *, const char *, const float *, float, float, int, unsigned, cons
 int NavForget(Nav *, const char *);
 int NavNearest(const Nav *, const float *, NavAgent);
 int NavNext(Nav *, unsigned, unsigned, NavAgent, double *);
+int NavDetour(Nav *, unsigned, unsigned, NavAgent, int occupied);
 int NavNextWithin(Nav *, unsigned, unsigned, NavAgent, float, double *);
 int NavNextToMark(Nav *, unsigned, unsigned, NavAgent, int);
 int NavAdmits(const Nav *, unsigned, NavAgent);
@@ -84,6 +98,7 @@ int NavSafeSegment(const Nav *, const float *, const float *, int);
 int NavOpen(const Nav *, unsigned, unsigned, NavAgent);
 float NavDistance2(const float *, const float *);
 int NavWalkStep(const float *, const float *, float *);
+int NavDoorStep(Nav *, const NavNode *, const NavNode *, int, float *);
 int NavStance(int mask);
 int NavCollision(Nav *);
 const NavLink *NavEdge(const Nav *, unsigned, unsigned);

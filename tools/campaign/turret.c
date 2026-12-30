@@ -242,6 +242,12 @@ static int DamageHit(Fleet *f, Gun *g, SpId id, SpId source, const float *from, 
         return 1;
     }
     if (!target->damageable) return 1;
+    Vehicle *struck = FleetFind(f,id);
+    if (struck && struck->def->protection) {
+        SpMission *m = f->mission;
+        int index = m && m->definition ? SpWeaponIndex(&m->inventory,g->def.name) : 0;
+        if (struck->def->protection & CombatImpact(index ? m->definition(index) : NULL,0)) return 1;
+    }
     unsigned first = h->pending;
     if (!SpHurtBy(f->world,id,damage,source)) return 0;
     SpCommand *hit = h->queue+first;
@@ -250,7 +256,6 @@ static int DamageHit(Fleet *f, Gun *g, SpId id, SpId source, const float *from, 
     if (length > 0) for (int j = 0; j < 3; ++j) hit->direction[j] = (to[j]-from[j])/length;
     /* Guns run after the vehicle pass. Consume a wheel impact before
        this frame's events are published and the damage point is lost. */
-    Vehicle *struck = FleetFind(f,id);
     return !struck || DamageStep(f,struck);
 }
 int GunShot(Fleet *f, Gun *g, const float *from, const float *to)
@@ -299,7 +304,7 @@ int GunShot(Fleet *f, Gun *g, const float *from, const float *to)
                 point[0],point[1],point[2]);
     if (hit.surface.generation && !DamageHit(f,g,hit.surface,attacker,from,point)) return 0;
     return CombatBlastExcept(f->squad,point,gun->iExplosionRadius,gun->iExplosionInnerDamage,
-                             gun->iExplosionOuterDamage,attacker,index,hit.surface);
+                             gun->iExplosionOuterDamage,attacker,index,hit.surface,SP_HIT_SPLASH);
 }
 
 void GunRequest(Fleet *f, Gun *g)
@@ -371,7 +376,10 @@ static int Think(Fleet *f, Gun *g)
         return GunDirected(f,g,muzzle,Number(record,"aispread",0,180));
     }
     if (!aligned || tick < g->next || tick < g->pauseEnd) return 1;
-    if (!g->requested && (g->fireOrder < 0 || (!g->fireOrder && !(g->mounted && g->owner.slot)))) return 1;
+    /* A manual gun can track its mark before the crew gets the signal
+       to fire. Mounting it alone must not start a burst. */
+    int automatic = g->mounted && g->owner.slot && (!mode || strcasecmp(mode,"manual_ai"));
+    if (!g->requested && (g->fireOrder < 0 || (!g->fireOrder && !automatic))) return 1;
     if (!g->burstEnd) g->burstEnd = tick+g->burst;
     if (tick >= g->burstEnd) {
         g->burstEnd = 0;

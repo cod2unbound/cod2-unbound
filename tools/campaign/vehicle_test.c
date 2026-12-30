@@ -1,6 +1,7 @@
 #include "probe.h"
 #include "vehicle_internal.h"
 #include "turret.h"
+#include "combat.h"
 #undef NDEBUG
 #include <assert.h>
 #include <string.h>
@@ -513,7 +514,7 @@ static void HighRoad(void)
 static const WeaponDef *Shell(int index)
 {
     static const WeaponDef def = {.iExplosionRadius=120,.iExplosionInnerDamage=60,.iExplosionOuterDamage=30,
-                                  .iProjectileSpeed=9000};
+                                  .iProjectileSpeed=9000,.weapType=WEAPTYPE_PROJECTILE};
     return index == 1 ? &def : NULL;
 }
 
@@ -521,6 +522,67 @@ static SpRayHit Wall(SpWorld *world, const float *a, const float *b, SpId ignore
 {
     float t = (300-a[0])/(b[0]-a[0]);
     return (SpRayHit){.fraction=t >= 0 && t < 1 ? t : 1};
+}
+
+/* The passenger leans into the line of fire, away from the seat. */
+static int PassengerTrace(const SpPose *pose, const SpCastMember *member, int rifle,
+                          const float *from, const float *to, float *fraction)
+{
+    if (from[1] != 0 || to[1] != 0) return 0;
+    float t = (pose->origin[0]-from[0])/(to[0]-from[0]);
+    if (t <= 0 || t >= *fraction) return 0;
+    *fraction = t;
+    return HITLOC_TORSO_UPR;
+}
+
+static void PassengerShot(void)
+{
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    Fleet f;
+    SpSquad squad;
+    const char map[] =
+        "{\"classname\" \"misc_turret\" \"mode\" \"manual_ai\"}"
+        "{\"classname\" \"actor_axis_demo\" \"origin\" \"240 100 0\"}"
+        "{\"classname\" \"actor_allies_demo\" \"origin\" \"10 0 0\"}";
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,Wall,NULL,0));
+    Nav nav = {.world=&w,.trace=Clear};
+    assert(ActorInit(&squad,&nav,8,1,NULL));
+    f.squad = &squad;
+    SpId target = h.entities[2].pose.id;
+    assert(ActorAdd(&squad,target,NAV_AXIS,1));
+    assert(RideInit(&f) && GunsInit(&f,NULL,0));
+    h.entities[2].visible = 1;
+    SpCastMember rider = {.id=target,.body="demo"};
+    SpCastMember *actors[8] = {[2]=&rider};
+    SpMission live = {.world=&w,.actors=actors,.tracePose=PassengerTrace};
+    f.mission = &live;
+    Gun *g = f.guns[1];
+    float muzzle[] = {50,0,42};
+    assert(g && GunDirected(&f,g,muzzle,0) && w.bodies[2].health == 80);
+    muzzle[1] = 100;
+    assert(GunDirected(&f,g,muzzle,0) && w.bodies[2].health == 80);
+    muzzle[1] = 0;
+    h.entities[2].pose.origin[0] = 500;
+    assert(GunDirected(&f,g,muzzle,0) && w.bodies[2].health == 80);
+    h.entities[2].pose.origin[0] = 240;
+    SpSoldier *victim = ActorFor(&squad,target);
+    g->owner = h.entities[3].pose.id;
+    assert(ActorAdd(&squad,g->owner,NAV_ALLY,1));
+    victim->ignoreMe = 1;
+    rider.scripted = 1;
+    assert(GunDirected(&f,g,muzzle,0) && g->firing && w.bodies[2].health == 80);
+    assert(GunForward(&f,g,muzzle) && w.bodies[2].health == 60);
+    rider.scripted = 0;
+    assert(GunDirected(&f,g,muzzle,0) && w.bodies[2].health == 40);
+    rider.scripted = 1;
+    victim->ignoreMe = 0;
+    assert(GunDirected(&f,g,muzzle,0) && w.bodies[2].health == 20);
+    w.bodies[2].contents = 0;
+    assert(GunForward(&f,g,muzzle) && w.bodies[2].health == 20);
+    SpEnd(&h);
 }
 
 static void ShellImpact(void)
@@ -562,6 +624,15 @@ static void ShellImpact(void)
     SpEnd(&h);
 }
 
+static const WeaponDef *MountRound(int index)
+{
+    static const WeaponDef rounds[] = {
+        {.weapType=WEAPTYPE_BULLET}, {.weapType=WEAPTYPE_BULLET,.armorPiercing=1},
+        {.weapType=WEAPTYPE_PROJECTILE}
+    };
+    return index >= 1 && index <= 3 ? rounds+index-1 : NULL;
+}
+
 static void Suppression(void)
 {
     SpHost h = {0};
@@ -581,6 +652,7 @@ static void Suppression(void)
     h.entities[0].pose.origin[1] = 200;
     /* The marker directs fire through the intervening hull. Keep the
        marker for the next burst, even after hitting something else. */
+    g->burst = 6*g->def.cooldown;
     g->target = h.entities[3].pose.id;
     GunRequest(&f,g);
     assert(GunsStep(&f) && g->firing);
@@ -592,6 +664,31 @@ static void Suppression(void)
     g->offset[2] = 12;
     GunRequest(&f,g);
     assert(GunsStep(&f) && g->firing && w.bodies[2].health == 960);
+    /* A protected vehicle still intercepts fire aimed at the marker.
+       Switching to a cannon should damage the same hull. */
+    VehicleDef protected = def;
+    protected.protection = SP_HIT_BULLET;
+    FleetFind(&f,h.entities[2].pose.id)->def = &protected;
+    h.state.tick += g->def.cooldown;
+    GunRequest(&f,g);
+    assert(GunsStep(&f) && g->firing && w.bodies[2].health == 960);
+    /* A tank crossing the burst stops ordinary bullets without losing
+       health. Keep the shot event and the original aim order. */
+    SpMission live = {.world=&w,.definition=MountRound};
+    live.inventory.count = 3;
+    f.mission = &live;
+    memset(g->offset,0,sizeof(g->offset));
+    const char *names[] = {"ball","piercing","shell"};
+    for (int i = 0; i < 3; ++i) {
+        strcpy(live.inventory.items[i+1].name,names[i]);
+        strcpy(g->def.name,names[i]);
+        h.state.tick += g->def.cooldown;
+        g->aimPoint = 0;
+        g->target = h.entities[3].pose.id;
+        GunRequest(&f,g);
+        assert(GunsStep(&f) && g->firing && g->target.slot == 3);
+        assert(w.bodies[2].health == 960-20*i);
+    }
     SpEnd(&h);
 }
 
@@ -725,6 +822,7 @@ int main(void)
     BuriedMarker();
     HighRoad();
     ShellImpact();
+    PassengerShot();
     Suppression();
     OrderedShot();
     Driver();

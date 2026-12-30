@@ -116,6 +116,14 @@ int CombatDamage(const WeaponDef *gun, float distance, int part, int melee, int 
     return amount > 0 && amount < 2147483648.f ? (int)amount : 0;
 }
 
+unsigned CombatImpact(const WeaponDef *gun, int melee)
+{
+    if (!gun || melee) return SP_HIT_BULLET;
+    if (gun->weapType == WEAPTYPE_PROJECTILE) return SP_HIT_PROJECTILE;
+    if (gun->weapType == WEAPTYPE_GRENADE) return SP_HIT_GRENADE;
+    return gun->armorPiercing ? SP_HIT_PIERCING : SP_HIT_BULLET;
+}
+
 int CombatHit(SpSquad *s, SpId id, SpId shooter, int weapon, const WeaponDef *gun, int part, int melee,
                 const float *from, const float *to, float fraction)
 {
@@ -126,6 +134,7 @@ int CombatHit(SpSquad *s, SpId id, SpId shooter, int weapon, const WeaponDef *gu
     SpSoldier *a = part ? ActorFor(s,id) : NULL;
     SpBody *b = SpBodyFor(world,id);
     if ((part && !a) || !b || b->dead || b->damageable < 0) return 1;
+    if (!a && s->vehicleProtection && (s->vehicleProtection(id) & CombatImpact(gun,melee))) return 1;
     float length = sqrtf(NavDistance2(from,to));
     int amount = CombatDamage(gun,length*fraction,part,melee,!id.slot);
     if (!amount) return 1;
@@ -149,12 +158,12 @@ int CombatHit(SpSquad *s, SpId id, SpId shooter, int weapon, const WeaponDef *gu
 int CombatBlast(SpSquad *s, const float *origin, float radius, float inner, float outer,
                 SpId source, int weapon)
 {
-    return CombatBlastExcept(s,origin,radius,inner,outer,source,weapon,(SpId){0});
+    return CombatBlastExcept(s,origin,radius,inner,outer,source,weapon,(SpId){0},SP_HIT_GRENADE);
 }
 
 /* A missile's direct victim has already taken its impact damage. */
 int CombatBlastExcept(SpSquad *s, const float *origin, float radius, float inner, float outer,
-                      SpId source, int weapon, SpId direct)
+                      SpId source, int weapon, SpId direct, unsigned kind)
 {
     Nav *g = s->nav;
     SpHost *h = g->world->host;
@@ -164,15 +173,22 @@ int CombatBlastExcept(SpSquad *s, const float *origin, float radius, float inner
        even when the suspension has moved the chassis away from it. */
     int scripted = !source.generation && !weapon;
     for (unsigned i = 0; i < h->count; ++i) {
+        if (!i && g->world->playerIgnoresRadiusDamage) continue;
         SpBody *b = g->world->bodies+i;
         if (direct.generation && b->id.generation == direct.generation) continue;
         if (b->dead || b->damageable < 0 || !SpResolve(h,b->id)) continue;
         SpSoldier *a = ActorFor(s,b->id);
         if (!a && !b->damageable && b->trigger != SP_DAMAGE) continue;
+        if (!a && !scripted && s->vehicleProtection && (s->vehicleProtection(b->id) & kind)) continue;
         const float *p = h->entities[i].pose.origin;
         float point[3];
         memcpy(point,p,sizeof(point));
         if (a) {
+            float feet[3];
+            if (h->entities[i].parent.generation) {
+                ActorShotOrigin(s,a,feet);
+                p = feet;
+            }
             float height = a->stance == NAV_PRONE ? 30 : a->stance == NAV_CROUCH ? 50 : 72;
             for (int j = 0; j < 2; j++)
                 point[j] = fminf(p[j]+15,fmaxf(p[j]-15,origin[j]));

@@ -250,6 +250,35 @@ static int CheckInput(Panel *p, unsigned frame)
     return 1;
 }
 
+/* A session walks the same enabled rows as the keyboard. In particular,
+   never open a locked chapter or write a selection on behalf of the UI. */
+static int ChooseRow(Panel *p, int action)
+{
+    SDL_Event down = {.key = {.type = SDL_KEYDOWN, .keysym.sym = SDLK_DOWN}};
+    SDL_Event enter = {.key = {.type = SDL_KEYDOWN, .keysym.sym = SDLK_RETURN}};
+    for (int i = 0; i < p->count; ++i) {
+        if (p->action[p->cursor] == action) return Event(p,&enter);
+        if (Event(p,&down) != MORE) break;
+    }
+    return SP_MENU_ERROR;
+}
+
+static int SessionChoice(Panel *p, const char *choice)
+{
+    int index, skill;
+    if (!strcmp(choice,"continue")) {
+        if (ChooseRow(p,RESUME) != MORE) return SP_MENU_ERROR;
+        return ChooseRow(p,YES);
+    }
+    if (sscanf(choice,"select %d %d",&index,&skill) == 2) {
+        if ((unsigned)index >= menu.count || ChooseRow(p,LIST) != MORE ||
+            ChooseRow(p,menu.levels[index].page) != MORE || ChooseRow(p,index) != MORE)
+            return SP_MENU_ERROR;
+    } else if (sscanf(choice,"new %d",&skill) != 1 || ChooseRow(p,NEW_GAME) != MORE)
+        return SP_MENU_ERROR;
+    return (unsigned)skill < 4 ? ChooseRow(p,skill) : SP_MENU_ERROR;
+}
+
 int SpWindowMenu(int paused, int check)
 {
     Panel panel = {0};
@@ -275,6 +304,9 @@ int SpWindowMenu(int paused, int check)
                 result = cl_paused->current.integer ? Event(&panel,&back) : SP_MENU_ERROR;
                 break;
             }
+        } else if (check && getenv("COD2_CAMPAIGN_SESSION")) {
+            if (frame >= 6 && !R_HasPendingScreenshot())
+                return SessionChoice(&panel,getenv("COD2_CAMPAIGN_SESSION"));
         } else if (check && !CheckInput(&panel,frame)) return SP_MENU_ERROR;
         if (check && frame > 60 && !R_HasPendingScreenshot()) {
             fprintf(stderr,"Campaign menu checked: %d missions, keyboard and mouse selection\n",menu.count);

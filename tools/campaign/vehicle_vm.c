@@ -36,6 +36,20 @@ static unsigned definitionCount;
 int VehicleDefinition(const char *line)
 {
     if (TurretDefinition(line)) return 1;
+    if (!strncmp(line,"protection ",11)) {
+        if (!definitionCount) Failure("protection-order",0);
+        VehicleDef *d = definitions+definitionCount-1;
+        char name[64], flags[5], extra;
+        if (sscanf(line,"protection %63s %c %c %c %c %c %c",name,
+                   flags,flags+1,flags+2,flags+3,flags+4,&extra) != 6 || strcmp(name,d->name))
+            Failure("protection-definition",definitionCount);
+        d->protection = 0;
+        for (unsigned i = 0; i < 5; ++i) {
+            if (flags[i] == '0') d->protection |= 1u << i;
+            else if (flags[i] != '1') Failure("protection-flag",definitionCount);
+        }
+        return 1;
+    }
     if (!strncmp(line,"motor ",6)) {
         if (!definitionCount) Failure("motor-order",0);
         VehicleDef *d = definitions+definitionCount-1;

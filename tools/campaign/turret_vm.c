@@ -41,6 +41,12 @@ int TurretDefinition(const char *line)
     return 1;
 }
 
+static unsigned VehicleProtection(SpId id)
+{
+    Vehicle *v = FleetFind(level,id);
+    return v ? v->def->protection : 0;
+}
+
 static void VehicleCenter(SpId id, float *point)
 {
     Vehicle *v = FleetFind(level,id);
@@ -55,7 +61,10 @@ void TurretReady(Fleet *f)
 {
     level = f;
     f->squad = soldiers;
-    if (soldiers) soldiers->vehicleCenter = VehicleCenter;
+    if (soldiers) {
+        soldiers->vehicleCenter = VehicleCenter;
+        soldiers->vehicleProtection = VehicleProtection;
+    }
     if (!GunsInit(f,definitions,count)) Failure("turret-list",0);
 }
 

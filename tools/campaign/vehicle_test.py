@@ -74,6 +74,37 @@ class Vehicles(unittest.TestCase):
             self.assertNotEqual(run(records, body, vehicle+bad)[0], 0)
         self.assertNotEqual(run(records, body, motor)[0], 0)
 
+    def test_vehicle_damage_flags(self):
+        vehicle = b'vehicle dummy tank 20 15 90 90 90 15 15 30 -\n'
+        flags = b'protection dummy 0 1 0 1 0\n'
+        body = b'''
+        main() {
+            v = getent("truck","targetname");
+            v.health = 100;
+            g = getent("gun","targetname");
+            g setturrettargetent(v);
+            g shootturret();
+            g waittill("turret_fire");
+            if (v.health != 100) bullet_penetrated();
+            v dodamage(25, v.origin);
+            if (v.health != 75) lost_script_damage();
+            complete();
+        }
+        '''
+        records = [dict(classname='info_player_start', origin='0 300 0'),
+                   dict(classname='node_pathnode', origin='0 0 0'),
+                   dict(classname='node_cover_crouch', origin='60 0 0'),
+                   dict(classname='misc_turret', targetname='gun', origin='0 0 0'),
+                   dict(classname='script_vehicle', targetname='truck', vehicletype='dummy', origin='400 0 0')]
+        result = run(records, body, vehicle+flags, actors=True)
+        self.assertIn(b'stopped function complete', result[1], result)
+        bare = run(records, body, vehicle, actors=True)
+        self.assertIn(b'stopped function bullet_penetrated', bare[1], bare)
+        for bad in (flags.replace(b'dummy', b'other'), flags.replace(b'1', b'2'),
+                    flags[:-3]+b'\n', flags+b'protection dummy 0 0 0 0 0 extra\n'):
+            self.assertNotEqual(run(records, body, vehicle+bad)[0], 0)
+        self.assertNotEqual(run(records, body, flags)[0], 0)
+
     def test_live_mount_limits(self):
         rows = [dict(classname='misc_turret', targetname='gun', leftarc=45)]
         result = run(rows, b'''
@@ -207,6 +238,38 @@ class Vehicles(unittest.TestCase):
             complete();
         }
         ''')
+        self.assertIn(b'stopped function complete', result[1], result)
+
+    def test_manual_gunner_waits_for_the_signal(self):
+        records = [dict(classname='info_player_start', origin='0 300 0'),
+                   dict(classname='node_pathnode', origin='0 0 0'),
+                   dict(classname='node_cover_crouch', origin='60 0 0'),
+                   dict(classname='actor_ally_demo', origin='0 0 0', targetname='crew'),
+                   dict(classname='misc_turret', origin='96 0 0', targetname='gun'),
+                   dict(classname='script_origin', origin='300 0 12', targetname='mark')]
+        result = run(records, b'''
+        main() {
+            g = getent("gun","targetname");
+            a = getent("crew","targetname");
+            a useturret(g);
+            g setmode("manual_ai");
+            g settargetentity(getent("mark","targetname"));
+            a waittill("turret_active");
+            if (g isfiringturret()) early_fire();
+            wait .1;
+            if (g isfiringturret()) early_burst();
+            g shootturret();
+            g waittill("turret_fire");
+            wait .1;
+            if (g isfiringturret()) repeated_shot();
+            g startfiring();
+            g waittill("turret_fire");
+            g stopfiring();
+            wait .1;
+            if (g isfiringturret()) late_fire();
+            complete();
+        }
+        ''', actors=True)
         self.assertIn(b'stopped function complete', result[1], result)
 
     def test_soldier_reserves_walks_and_leaves(self):

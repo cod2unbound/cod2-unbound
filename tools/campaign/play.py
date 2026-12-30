@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 
+import calls_data
 import sweep
 import vehicle_window
 import progress
@@ -32,7 +33,7 @@ def catalogue(game, stage, loadout=False):
                 p waittill("grenade_exploded");
             }
         """
-        return (sweep.entity_input(bsp) + sweep.weapon_input(members) +
+        return (sweep.entity_input(bsp) + calls_data.sight_profiles(members) + sweep.weapon_input(members) +
                 sweep.script_input({'maps/moscow.gsc': script}))
     return sweep.entity_input(bsp) + sweep.load_scripts(members, combat=True)
 
@@ -94,6 +95,12 @@ def drive_route(lines):
                 ticks, radius, keys = 0 if until == 'plant' else int(until), 0, '.'
                 if until != 'plant' and not 1 <= ticks <= 72000:
                     raise ValueError
+            elif words[0] == 'move':
+                _, length, yaw, keys = words
+                ticks, x, z = int(length), float(yaw), -1
+                if (not 1 <= ticks <= 72000 or abs(x) > 360 or
+                        set(keys) - set('wasdxcz') or not set(keys).intersection('wasd')):
+                    raise ValueError
             elif words[0] in ('look', 'watch'):
                 if words[0] == 'watch':
                     _, length, pitch, keys = words
@@ -123,6 +130,61 @@ def drive_route(lines):
     return ''.join(result)
 
 
+def session_input(env, routes, stage, tick, limit):
+    """Only choose controls after the profile has chosen the stage."""
+    for key in ('COD2_CAMPAIGN_TRAINING', 'COD2_CAMPAIGN_ROUTE', 'COD2_CAMPAIGN_DRIVE'):
+        env.pop(key, None)
+    if stage.startswith(('movie_', 'slideshow_')):
+        return
+    env['COD2_CAMPAIGN_DRIVE'] = str(limit)
+    if stage == 'credits':
+        return
+    suffix = f'-{tick}' if tick else ''
+    with (routes/f'{stage}{suffix}.route').open(encoding='ascii') as lines:
+        env['COD2_CAMPAIGN_ROUTE'] = drive_route(lines)
+    if stage == 'moscow' and not tick:
+        with (routes/'moscow.training').open(encoding='ascii') as lines:
+            env['COD2_CAMPAIGN_TRAINING'], _ = training_input(lines)
+
+
+def preferences(path):
+    """Import a few scalar settings. Never execute commands from a profile."""
+    settings = {}
+    if path is None:
+        return settings
+    bounds = {'sensitivity': (.01, 100), 'm_pitch': (-1, 1),
+              'm_yaw': (-1, 1), 'snd_volume': (0, 1)}
+    with path.open('rb') as stream:
+        data = stream.read(1024*1024+1)
+    if len(data) > 1024*1024:
+        raise ValueError('Choose a configuration file no larger than 1 MB.')
+    for line in data.decode('latin1').splitlines():
+        match = re.fullmatch(r'\s*seta?\s+(\w+)\s+(?:"([^"]*)"|([^\s"]+))\s*(?://.*)?', line, re.I)
+        if not match:
+            continue
+        key = match[1].lower()
+        value = match[2] if match[2] is not None else match[3]
+        if key in bounds:
+            if not re.fullmatch(r'[-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)', value):
+                continue
+            lower, upper = bounds[key]
+            if not lower <= float(value) <= upper:
+                continue
+            value = str(float(value))
+        elif key in ('r_fullscreen', 'cg_subtitles'):
+            if value not in ('0', '1'):
+                continue
+        elif key == 'r_mode':
+            mode = re.fullmatch(r'([0-9]{3,4})[xX]([0-9]{3,4})', value)
+            if not mode or not (640 <= int(mode[1]) <= 7680 and 480 <= int(mode[2]) <= 4320):
+                continue
+            value = value.lower()
+        else:
+            continue
+        settings['COD2_CAMPAIGN_' + key.upper()] = value
+    return settings
+
+
 def run_client(cmd, home, payload, env, **options):
     (home/'.cod2').mkdir()
     (home/'.cod2/preferences').write_text('codkey=000000000000000086D3\n')
@@ -132,9 +194,11 @@ def run_client(cmd, home, payload, env, **options):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--config', type=Path, help='Read display, mouse, volume and subtitle settings from a local cfg')
     parser.add_argument('--skill', type=int, choices=range(4), help='Starting difficulty, 0 to 3')
     parser.add_argument('--map', help='Start a stage directly, outside menu progress')
     parser.add_argument('--check-profile', action='store_true', help='Check a new private campaign and its checkpoint silently')
+    parser.add_argument('--session', type=Path, help='Check menu handoffs with a directory of private routes')
     parser.add_argument('--menu', action='store_true', help='Start at the campaign menu')
     parser.add_argument('--workers', type=Path, help='Headless build with the menu and progress workers')
     parser.add_argument('--client', type=Path, required=True, help='Native campaign executable')
@@ -154,17 +218,25 @@ def main():
     parser.add_argument('--resume', metavar='RUN', help='Resume a verified checkpoint from a prior run directory under --output')
     mode.add_argument('--vehicle', action='store_true', help='Drive the tank in a separate silent test mission')
     args = parser.parse_args()
+    if args.session:
+        if (not args.check or args.check_profile or args.resume or args.training or args.route or
+                args.loadout or args.skip or args.vehicle or args.record or args.headless or
+                (args.map and args.skill is None) or not args.session.is_dir()):
+            parser.error('--session needs --check, a route directory and a window. Supply --skill to start anew.')
+        args.drive = 72000 if args.drive is None else args.drive
     if args.check_profile:
         args.menu = args.check = True
     if args.menu and (args.map or args.skill is not None or args.resume or args.training or
                       args.loadout or args.skip or args.vehicle or args.record or args.drive is not None):
         parser.error('choose either the campaign menu or a direct stage')
-    use_menu = args.menu or not (args.check or args.map or args.resume or args.skill is not None or args.vehicle)
+    use_menu = args.session or args.menu or not (args.check or args.map or args.resume or args.skill is not None or args.vehicle)
+    selected = args.map
     args.map = args.map or 'moscow'
     if (args.route or args.sparse or args.headless) and args.drive is None:
         parser.error('--route, --sparse and --headless require --drive')
     if args.drive is not None and (not args.check or not 1 <= args.drive <= 72000 or args.vehicle
-                                   or args.loadout or args.record or args.map.startswith(('movie_', 'slideshow_'))):
+                                   or args.loadout or args.record or
+                                   (not args.session and args.map.startswith(('movie_', 'slideshow_')))):
         parser.error('--drive requires --check, a gameplay stage and 1 to 72000 ticks')
     if (args.record or args.loadout or args.training) and not (args.check and args.map == 'moscow'):
         parser.error('recording, loadout and training require --check on moscow')
@@ -189,6 +261,7 @@ def main():
                 training, extra_frames = training_input(lines)
         if not sweep.MAP.fullmatch(f'maps/{args.map}.d3dbsp'):
             parser.error('invalid map name')
+        settings = preferences(args.config)
         stock = None
         if not args.loadout and not args.vehicle:
             stock = progress.stock(game)
@@ -197,7 +270,7 @@ def main():
                 args.output.mkdir(parents=True, exist_ok=True)
                 profile = Path(tempfile.mkdtemp(prefix='check-', dir=args.output.resolve()))
             else:
-                profile = args.output.resolve() / 'window-profile'
+                profile = args.output.resolve() / ('session-profile' if args.session else 'window-profile')
             if profile.is_symlink():
                 parser.error('choose a private campaign profile')
             workers = args.workers or args.client.resolve().parent / 'campaign'
@@ -218,16 +291,25 @@ def main():
                COD2X_TEST_SERVICE_URL='http://127.0.0.1:9',
                COD2X_TEST_UPDATER_ADDRESS='127.0.0.1:9',
                COD2X_TEST_UPDATER_URL='http://127.0.0.1:9/api/updater/check')
+    env.update(settings)
     env['COD2_CAMPAIGN_SKILL'] = str(1 if args.skill is None else args.skill)
     cmd = [str(args.client.resolve()), str(game)]
     if args.skip and not (args.check and args.map.startswith(('movie_', 'slideshow_'))):
         parser.error('--skip requires --check and a presentation stage')
     for name in ('COD2_CAMPAIGN_RECORD', 'COD2_CAMPAIGN_LOADOUT', 'COD2_CAMPAIGN_SKIP', 'COD2_CAMPAIGN_TRAINING'):
         env.pop(name, None)
-    for key in ('COD2_CAMPAIGN_RESUME', 'COD2_CAMPAIGN_MENU', 'COD2_CAMPAIGN_PROFILE', 'COD2_CAMPAIGN_CREDITS'):
+    for key in ('COD2_CAMPAIGN_RESUME', 'COD2_CAMPAIGN_MENU', 'COD2_CAMPAIGN_PROFILE', 'COD2_CAMPAIGN_CREDITS',
+                'COD2_CAMPAIGN_SESSION'):
         env.pop(key, None)
     if campaign:
         env['COD2_CAMPAIGN_MENU'] = '1'
+    if args.session:
+        choice = 'continue' if args.skill is None else f'new {args.skill}'
+        if selected:
+            if selected not in campaign.choices:
+                parser.error('Choose a mission from the list.')
+            choice = f'select {list(campaign.choices).index(selected)} {args.skill}'
+        env['COD2_CAMPAIGN_SESSION'] = choice
     if args.resume:
         prior = args.output.resolve() / args.resume
         if not re.fullmatch(r'campaign-[a-zA-Z0-9_-]+', args.resume) or prior.is_symlink() or not prior.is_dir():
@@ -280,9 +362,12 @@ def main():
         except (OSError, KeyError, ValueError, subprocess.TimeoutExpired) as exc:
             parser.error(str(exc))
         return 0
+    deaths = 0
     while True:
         rc = run_client(cmd, home, payload, env).returncode
-        if args.check or rc not in (20, 21, 22, 23, 24):
+        if (args.check and not args.session) or rc not in (20, 21, 22, 23, 24):
+            if args.session and not rc:
+                parser.error('Campaign check stopped without a transition.')
             break
         if campaign:
             try:
@@ -293,14 +378,27 @@ def main():
                 elif rc == 21:
                     target, skill = (home/'next-stage').read_text(encoding='ascii').split()
                     launch = campaign.advance(env['COD2_CAMPAIGN_MAP'], target, skill)
+                    deaths = 0
                 elif campaign.credits:
                     launch = ('credits', '1')
                 else:
+                    if args.session and rc == 20:
+                        deaths += 1
+                        if deaths > 3:
+                            parser.error('Three retries exhausted.')
                     launch = campaign.choose('restart' if rc == 23 else 'continue')
                 for key in ('COD2_CAMPAIGN_MENU', 'COD2_CAMPAIGN_PROFILE', 'COD2_CAMPAIGN_CREDITS'):
                     env.pop(key, None)
                 if launch:
                     stage, skill = launch
+                    if args.session:
+                        status = campaign.profile()
+                        tick = int(status[0].split()[-1])
+                        unlocked = [s.split()[1] for s in status[1:] if s.split()[2] == '1']
+                        print('Session', status[0], 'unlocked', *unlocked, file=sys.stderr, flush=True)
+                        if rc == 21 and tick:
+                            parser.error('A checkpoint survived the stage change.')
+                        session_input(env, args.session, stage, tick, args.drive)
                     env.update(COD2_CAMPAIGN_MAP=stage, COD2_CAMPAIGN_SKILL=skill)
                     if campaign.credits:
                         env['COD2_CAMPAIGN_CREDITS'] = '1'
@@ -308,6 +406,11 @@ def main():
                         env['COD2_CAMPAIGN_PROFILE'] = str(campaign.home)
                     payload = campaign.manifest() + campaign.payload(stage)
                 else:
+                    if args.session:
+                        if rc != 21 or campaign.profile()[0].split()[1::2] != ['credits', '1']:
+                            parser.error('Campaign returned before credits ended.')
+                        print('PASS campaign through credits')
+                        return 0
                     env['COD2_CAMPAIGN_MENU'] = '1'
                     payload = campaign.manifest()
             except (OSError, KeyError, ValueError, subprocess.TimeoutExpired) as exc:
