@@ -31,6 +31,7 @@ void MissionPresentation(SpPresentation *, SpHost *);
 void MissionHudField(int, int, int);
 void MissionFades(void);
 void CallsShakeStart(SpPresentation *, SpHost *);
+enum { SP_MISSION_ASSETS = 8192 };
 typedef struct { const char *kind, *name; } Asset;
 typedef struct { int resource; unsigned tick; SpId owner; const char *tag; float vectors[3][3]; } SpEffect;
 void CallsSightStart(SpWorld *, unsigned *, const SpEffect *, const Asset *);

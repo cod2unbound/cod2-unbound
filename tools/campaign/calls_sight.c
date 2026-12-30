@@ -17,6 +17,7 @@ static unsigned count;
 static unsigned *emitted;
 static const SpEffect *effects;
 static const Asset *assets;
+static const char *sightNames[SP_MISSION_ASSETS];
 static SpWorld *scene;
 
 void CallsSightStart(SpWorld *w, unsigned *n, const SpEffect *fx, const Asset *library)
@@ -25,6 +26,7 @@ void CallsSightStart(SpWorld *w, unsigned *n, const SpEffect *fx, const Asset *l
     emitted = n;
     effects = fx;
     assets = library;
+    memset(sightNames,0,sizeof(sightNames));
 }
 
 int CallsSightData(const char *line)
@@ -41,7 +43,7 @@ int CallsSightData(const char *line)
     return 1;
 }
 
-/* Weapon files can name an asset by path, while loadfx uses its stem. */
+/* Weapon files and loadfx can name an asset by path or by stem. */
 const char *CallsSightName(const char *name)
 {
     if (!name || !*name) return NULL;
@@ -92,8 +94,16 @@ float SpVisibility(const float *a, const float *b)
         unsigned tick = scene->host->state.tick;
         for (unsigned i = 0; i < *emitted && i < 2048; ++i) {
             const SpEffect *fx = effects+i;
+            unsigned index = fx->resource-1;
+            /* Resource names are immutable for this mission. Most
+               effects have no sight profile, even in a full ring. */
+            if (!sightNames[index]) {
+                const char *name = CallsSightName(assets[index].name);
+                sightNames[index] = name ? name : "";
+            }
+            if (!*sightNames[index]) continue;
             float age = (tick-fx->tick)*(float)SP_TICK_MS;
-            result *= Transmission(a,delta,len2,fx->vectors[0],assets[fx->resource-1].name,age);
+            result *= Transmission(a,delta,len2,fx->vectors[0],sightNames[index],age);
         }
     }
     return result;

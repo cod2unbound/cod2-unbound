@@ -296,7 +296,7 @@ seta sensitivity "3"; quit
         self.assertEqual(data.count(b'sight '), 2)
         body = b"""
         main() {
-            playfx(loadfx("wrapper"),(100,0,0));
+            playfx(loadfx("fx/wrapper.efx"),(100,0,0));
             if (getfxvisibility((0,0,0),(200,0,0)) != 1) early();
             wait .05;
             if (getfxvisibility((0,0,0),(200,0,0)) >= .2) missing_cloud();

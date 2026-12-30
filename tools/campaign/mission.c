@@ -30,7 +30,7 @@ typedef SpRecord Record;
 static SpWorld levelWorld;
 typedef struct {
     Setting settings[512];
-    Asset assets[8192];
+    Asset assets[SP_MISSION_ASSETS];
     SpEffect effects[2048];
     unsigned effectCount, messages;
     unsigned variables, resources;
@@ -555,7 +555,7 @@ static int Register(const char *kind, const char *name)
         if (!strcmp(mission.assets[i].kind, kind) &&
             !(model ? strcasecmp(mission.assets[i].name,name) : strcmp(mission.assets[i].name,name)))
             return i + 1;
-    if (!*name || mission.resources == 8192)
+    if (!*name || mission.resources == SP_MISSION_ASSETS)
         Failure("resource", mission.resources);
     mission.assets[mission.resources++] = (Asset){kind, Copy(name)};
     return mission.resources;
