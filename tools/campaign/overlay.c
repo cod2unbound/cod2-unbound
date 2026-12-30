@@ -376,6 +376,8 @@ static unsigned subtitleEnd;
 static void Subtitle(unsigned tick)
 {
     if (!font || !subtitle || tick >= subtitleEnd) return;
+    const char *enabled = getenv("COD2_CAMPAIGN_CG_SUBTITLES");
+    if (enabled && !strcmp(enabled,"0")) return;
     char copy[2048], *lines[8];
     snprintf(copy,sizeof(copy),"%s",Local(subtitle));
     int count = 0;

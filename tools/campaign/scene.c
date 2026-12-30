@@ -18,6 +18,7 @@ extern int SpDriveEvents(void);
 #include <SDL_timer.h>
 
 extern SDL_Window *sdl_gl_window;
+extern const dvar_t *cl_sensitivity, *m_pitch, *m_yaw;
 extern struct clientStatic_t cls;
 extern refexport_t re;
 extern clipMap_t cm;
@@ -450,10 +451,13 @@ static int Input(SpPlayer *player, SpPresentation *ui, int check, Uint8 *keys, i
     if (!check && *ui->menu && SDL_GetRelativeMouseMode()) SDL_SetRelativeMouseMode(SDL_FALSE);
     while (SDL_PollEvent(&event)) {
         if (event.type == SDL_QUIT) return 0;
-        if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE && !event.key.repeat) {
+        int focusLost = event.type == SDL_WINDOWEVENT &&
+                        event.window.event == SDL_WINDOWEVENT_FOCUS_LOST &&
+                        (!check || event.window.windowID == UINT32_MAX);
+        if (focusLost || (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE && !event.key.repeat)) {
             attack = aim = 0;
             memset(keys,0,SDL_NUM_SCANCODES);
-            return check ? 0 : 2;
+            return check && !focusLost ? 0 : 2;
         }
         if (!check && *ui->menu && event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_LEFT) {
             int w,h;
@@ -474,18 +478,13 @@ static int Input(SpPlayer *player, SpPresentation *ui, int check, Uint8 *keys, i
         if (event.type == SDL_MOUSEWHEEL && (!check || event.wheel.windowID == UINT32_MAX))
             SpChooseWeapon(-1);
         if (event.type == SDL_MOUSEMOTION && !*ui->menu && (check ? event.motion.windowID == UINT32_MAX : SDL_GetRelativeMouseMode())) {
-            float scale = .1f*SpShockSensitivity(ui);
-            in->yaw -= event.motion.xrel * scale;
-            in->pitch = fminf(85, fmaxf(-85, in->pitch + event.motion.yrel * (ui->inverted ? -scale : scale)));
-        }
-        if (!check && event.type == SDL_WINDOWEVENT) {
-            if (event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
-                attack = aim = 0;
-                memset(keys, 0, SDL_NUM_SCANCODES);
-                SDL_SetRelativeMouseMode(SDL_FALSE);
-            }
-            if (event.window.event == SDL_WINDOWEVENT_FOCUS_GAINED)
-                SDL_SetRelativeMouseMode(SDL_TRUE);
+            /* Recorded input uses tenths of a degree, independent of
+               the mouse and settings on the machine replaying it. */
+            float scale = SpShockSensitivity(ui);
+            float yaw = (check ? .1f : cl_sensitivity->current.value*m_yaw->current.value)*scale;
+            float pitch = (check ? .1f : cl_sensitivity->current.value*m_pitch->current.value)*scale;
+            in->yaw -= event.motion.xrel * yaw;
+            in->pitch = fminf(85, fmaxf(-85, in->pitch + event.motion.yrel * (ui->inverted ? -pitch : pitch)));
         }
     }
     if (*ui->menu) {
@@ -681,8 +680,15 @@ int SpScene(int check, int headless)
     }
     if (check && managed) {
         unsigned tick = host->state.tick;
-        if (SpWindowMenu(1,1) != SP_MENU_RESUME || host->state.tick != tick) return 1;
-        fprintf(stderr,"Campaign pause and resume checked at tick %u\n",tick);
+        SDL_Event lost = {.window = {.type = SDL_WINDOWEVENT, .windowID = UINT32_MAX,
+                                     .event = SDL_WINDOWEVENT_FOCUS_LOST}};
+        Uint8 held[SDL_NUM_SCANCODES] = {[SDL_SCANCODE_W]=1};
+        int reply = 0;
+        if (!cl_sensitivity || !m_pitch || !m_yaw || SDL_PushEvent(&lost) != 1 ||
+            Input(&player,&mission->display,1,held,&reply) != 2 || held[SDL_SCANCODE_W] ||
+            SpWindowMenu(1,1) != SP_MENU_RESUME || host->state.tick != tick) return 1;
+        fprintf(stderr,"Campaign pause and resume checked at tick %u after focus loss, mouse %.5g %.5g\n",tick,
+                cl_sensitivity->current.value*m_yaw->current.value,cl_sensitivity->current.value*m_pitch->current.value);
     }
     if (view.driving && (host->state.tick >= end || !SpDriveStart(SpCampaignGraph()))) return 2;
     if (!check && SDL_SetRelativeMouseMode(SDL_TRUE))

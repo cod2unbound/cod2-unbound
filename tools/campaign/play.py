@@ -140,6 +140,44 @@ def session_input(env, routes, stage, tick, limit):
             env['COD2_CAMPAIGN_TRAINING'], _ = training_input(lines)
 
 
+def preferences(path):
+    """Import a few scalar settings. Never execute commands from a profile."""
+    settings = {}
+    if path is None:
+        return settings
+    bounds = {'sensitivity': (.01, 100), 'm_pitch': (-1, 1),
+              'm_yaw': (-1, 1), 'snd_volume': (0, 1)}
+    with path.open('rb') as stream:
+        data = stream.read(1024*1024+1)
+    if len(data) > 1024*1024:
+        raise ValueError('Choose a configuration file no larger than 1 MB.')
+    for line in data.decode('latin1').splitlines():
+        match = re.fullmatch(r'\s*seta?\s+(\w+)\s+(?:"([^"]*)"|([^\s"]+))\s*(?://.*)?', line, re.I)
+        if not match:
+            continue
+        key = match[1].lower()
+        value = match[2] if match[2] is not None else match[3]
+        if key in bounds:
+            if not re.fullmatch(r'[-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)', value):
+                continue
+            lower, upper = bounds[key]
+            if not lower <= float(value) <= upper:
+                continue
+            value = str(float(value))
+        elif key in ('r_fullscreen', 'cg_subtitles'):
+            if value not in ('0', '1'):
+                continue
+        elif key == 'r_mode':
+            mode = re.fullmatch(r'([0-9]{3,4})[xX]([0-9]{3,4})', value)
+            if not mode or not (640 <= int(mode[1]) <= 7680 and 480 <= int(mode[2]) <= 4320):
+                continue
+            value = value.lower()
+        else:
+            continue
+        settings['COD2_CAMPAIGN_' + key.upper()] = value
+    return settings
+
+
 def run_client(cmd, home, payload, env, **options):
     (home/'.cod2').mkdir()
     (home/'.cod2/preferences').write_text('codkey=000000000000000086D3\n')
@@ -149,6 +187,7 @@ def run_client(cmd, home, payload, env, **options):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--config', type=Path, help='Read display, mouse, volume and subtitle settings from a local cfg')
     parser.add_argument('--skill', type=int, choices=range(4), help='Starting difficulty, 0 to 3')
     parser.add_argument('--map', help='Start a stage directly, outside menu progress')
     parser.add_argument('--check-profile', action='store_true', help='Check a new private campaign and its checkpoint silently')
@@ -215,6 +254,7 @@ def main():
                 training, extra_frames = training_input(lines)
         if not sweep.MAP.fullmatch(f'maps/{args.map}.d3dbsp'):
             parser.error('invalid map name')
+        settings = preferences(args.config)
         stock = None
         if not args.loadout and not args.vehicle:
             stock = progress.stock(game)
@@ -244,6 +284,7 @@ def main():
                COD2X_TEST_SERVICE_URL='http://127.0.0.1:9',
                COD2X_TEST_UPDATER_ADDRESS='127.0.0.1:9',
                COD2X_TEST_UPDATER_URL='http://127.0.0.1:9/api/updater/check')
+    env.update(settings)
     env['COD2_CAMPAIGN_SKILL'] = str(1 if args.skill is None else args.skill)
     cmd = [str(args.client.resolve()), str(game)]
     if args.skip and not (args.check and args.map.startswith(('movie_', 'slideshow_'))):

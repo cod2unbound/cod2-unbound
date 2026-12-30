@@ -233,6 +233,14 @@ Use Y or N for the mouse direction prompts.
 The prompts read the installed menu labels and recognized responses.
 Click a reply or use 1 to 4 for difficulty.
 
+Use `--config PATH` to read settings from a local configuration file.
+The client accepts numeric `sensitivity`, `m_pitch`, `m_yaw`, `snd_volume`,
+`cg_subtitles` and `r_fullscreen` values and a resolution such as
+`r_mode "1280x720"`. It ignores other commands and leaves the file alone.
+Switching away during a mission opens the pause menu and releases the
+mouse. Choose Resume to keep playing. Checks always use a window and
+keep recorded mouse turns independent of the selected sensitivity.
+
 For a direct start, add `--skill 0` for Recruit, `--skill 1` for Regular,
 `--skill 2` for Hardened or `--skill 3` for Veteran. Regular is the default.
 The training prompt can change your choice. A checkpoint keeps the

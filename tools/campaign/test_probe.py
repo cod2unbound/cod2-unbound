@@ -15,6 +15,30 @@ BUILD = Path(sys.argv.pop(1))
 
 
 class ScriptTests(unittest.TestCase):
+    def test_only_supported_settings_are_imported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp)/'config.cfg'
+            cfg.write_bytes(b'''seta sensitivity "5"
+set sensitivity 3.25 // later value
+seta m_pitch "-0.022"
+seta m_yaw ".01"
+seta r_mode "1024X768"
+seta r_fullscreen 1
+seta snd_volume 0.4
+seta cg_subtitles "0"
+exec another.cfg
+seta unrelated "value"
+seta r_mode "9999x9999"
+seta r_fullscreen "2"
+seta m_yaw nan
+seta sensitivity "0"
+seta sensitivity "3"; quit
+''')
+            self.assertEqual(play.preferences(cfg), {'COD2_CAMPAIGN_'+key: value for key, value in
+                dict(SENSITIVITY='3.25', M_PITCH='-0.022', M_YAW='0.01', R_MODE='1024x768',
+                     R_FULLSCREEN='1', SND_VOLUME='0.4', CG_SUBTITLES='0').items()})
+            self.assertEqual(play.preferences(None), {})
+
     def probe(self, text, **extras):
         payload = sweep.script_input({'maps/demo.gsc': text, **extras})
         return sweep.run_script(BUILD/'campaign_script', 'demo', payload)
