@@ -40,6 +40,7 @@ static struct {
 /* Installed while the BSP is resident. NavLoad copies the graph into
    the level arena before the client releases the original map. */
 Nav *SpCampaignGraph(void) { return &vm.graph; }
+void SpProtectTestSquad(void) { vm.squad.protectSquad = 1; }
 
 int SpCampaignActors(const void *bsp, size_t bytes, int (*collision)(Nav *))
 {
@@ -459,6 +460,7 @@ void ActorVMImpact(SpId id, SpId shooter, int amount, int weapon, const float *f
     SpBody *b = SpBodyFor(vm.graph.world,id);
     if (!b || b->dead || b->damageable < 0) return;
     SpSoldier *a = ActorFor(&vm.squad,id);
+    if (ActorProtected(&vm.squad,a)) return;
     if (!a && !b->damageable && b->trigger != SP_DAMAGE) return;
     unsigned protection = !a && vm.squad.vehicleProtection ? vm.squad.vehicleProtection(id) : 0;
     if (protection) {
@@ -577,6 +579,9 @@ static void AllNodes(void)
 
 static void List(int spawners, int team)
 {
+    int trace = !spawners && team == NAV_ALLY && vm.squad.protectSquad;
+    unsigned count = 0;
+    if (trace) fprintf(stderr,"Squad %u slots",Host()->state.tick);
     Scr_MakeArray();
     for (unsigned i = 1; i < Host()->count; ++i) {
         SpId id = Host()->entities[i].pose.id;
@@ -590,7 +595,10 @@ static void List(int spawners, int team)
         }
         PushId(id);
         Scr_AddArray();
+        if (trace) fprintf(stderr," %u",i);
+        ++count;
     }
+    if (trace) fprintf(stderr," living %u\n",count);
 }
 static void AllAI(void)
 {
@@ -897,7 +905,7 @@ static void Goal(scr_entref_t ref, int order)
         SpCastMember *member = MissionLive()->actors[ref.entnum];
         member->motion.loop = 0;
     }
-    if (getenv("COD2_CAMPAIGN_TRACE"))
+    if (ActorProtected(&vm.squad,a) || getenv("COD2_CAMPAIGN_TRACE"))
         fprintf(stderr,"Order %u %u %d %d %.1f %.1f %.1f\n",Host()->state.tick,ref.entnum,order,n,a->position[0],a->position[1],a->position[2]);
     if (order == ACT_COVER) Scr_AddBool(ok);
     else if (!ok) {

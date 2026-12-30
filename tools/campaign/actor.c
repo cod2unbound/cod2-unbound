@@ -619,9 +619,9 @@ static int NextLink(SpSquad *s, SpSoldier *a, int goal)
     return RegroupRoute(s,a,goal,next);
 }
 
-/* A script can leave a soldier on an isolated animation mark just
-   beside a linked cover node. Take one ordinary, clear step onto the
-   graph, only if the new anchor offers a route to the current goal. */
+/* An isolated starting mark can be closer than the entrance to a
+   passage. Check the floor along a longer join before walking toward
+   the nearest linked node that offers a route to this order. */
 static int LeaveMark(SpSquad *s, SpSoldier *a, int goal)
 {
     Nav *g = s->nav;
@@ -633,9 +633,11 @@ static int LeaveMark(SpSquad *s, SpSoldier *a, int goal)
         const NavNode *n = g->nodes+i;
         if (!n->count) continue;
         float d = NavDistance2(p,n->pos);
-        if ((best >= 0 && d >= distance) || d > NAV_WALK_UNITS*NAV_WALK_UNITS ||
-            !NavAllowed(g,i,a->agent) ||
-            !Clear(s,a,n->pos) || NavNext(g,i,goal,a->agent,NULL) < 0) continue;
+        if ((best >= 0 && d >= distance) || d > NAV_APPROACH*NAV_APPROACH ||
+            !NavAllowed(g,i,a->agent) || !Clear(s,a,n->pos)) continue;
+        if (d > NAV_WALK_UNITS*NAV_WALK_UNITS &&
+            (!g->groundMarks || !NavWalkClear(g,p,n->pos,a->stance))) continue;
+        if (NavNext(g,i,goal,a->agent,NULL) < 0) continue;
         best = i;
         distance = d;
     }
@@ -736,6 +738,8 @@ static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
         Log(s, a, "replan");
         a->next = -1;
     }
+    if (a->next < 0 && a->anchor != goal && !from->count && LeaveMark(s,a,goal))
+        return "leave-mark";
     if (a->next < 0 && NavDistance2(Pos(s, a), from->pos) > .01f) {
         if (!JoinLink(s,a,goal))
             return Walk(s,a,from->pos) ? "approach-anchor" : "blocked-anchor";
@@ -745,7 +749,7 @@ static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
     if (a->next < 0) {
         a->next = NextLink(s,a,goal);
         if (a->next < 0)
-            return LeaveMark(s,a,goal) ? "leave-mark" : "no-route";
+            return "no-route";
     }
     if (a->next != goal && Occupied(s, a, a->next) && !RoundCorner(s,a,goal)) {
         /* Two occupied exits can alternate forever. At a junction,

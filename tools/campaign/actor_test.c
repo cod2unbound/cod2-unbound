@@ -6,6 +6,7 @@
 static int Trace(void *ctx, const float *from, const float *to, int stance)
 {
     int wall = *(int *)ctx;
+    if (wall == 14 && (stance & NAV_STEP)) return from[0] < 60 && to[0] >= 60;
     if (wall == 13 && stance && from[0] == 60 && from[1] == 24)
         return to[1] < 0 || to[1] > 48;
     if (wall == 11 || wall == 12)
@@ -417,6 +418,29 @@ static void CrowdedStart(void)
     nodes[0].pos[0] = 0;
     assert(ActorTick(&squad) && a->anchor == 0 && !NavDistance2(p,nodes[0].pos));
     assert(ActorTick(&squad) && a->next == 1 && p[0] > 5.99f && p[0] < 6.01f);
+    /* The nearest mark in a low passage has no outgoing links.
+       Check the floor all the way to the linked path before setting
+       off, then walk to it without snapping to either mark. */
+    g.groundMarks = 1;
+    nodes[0].pos[0] = 155;
+    p[0] = 15;
+    a->anchor = -1;
+    a->stance = a->agent.stances = NAV_CROUCH;
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    wall = 14;
+    assert(ActorTick(&squad) && p[0] <= 15 && a->anchor == 2);
+    wall = 0;
+    float start = p[0];
+    assert(ActorTick(&squad) && p[0] > start && p[0]-start <= NAV_WALK_UNITS);
+    for (int tick = 0; tick < 80 && !a->arrived; ++tick) {
+        float before = p[0];
+        assert(ActorTick(&squad) && p[0] >= before && p[0]-before <= 6.01f);
+    }
+    assert(a->arrived);
+    g.groundMarks = 0;
+    nodes[0].pos[0] = 0;
+    a->agent.stances = NAV_ANY;
+    a->stance = NAV_STAND;
     /* An isolated scripted goal beyond the last linked node needs
        a walk to that node first. A blocked final sweep is not a route. */
     memcpy(p,nodes[0].pos,sizeof(nodes[0].pos));

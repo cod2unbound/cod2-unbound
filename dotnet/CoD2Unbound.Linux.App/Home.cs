@@ -1,4 +1,5 @@
 using CoD2Unbound.Core;
+using static Gtk;
 
 namespace CoD2Unbound.Linux;
 
@@ -55,8 +56,10 @@ internal sealed partial class Window
         }
 
         var activity = state.Activity;
-        content.Add(Text(activity.Lead.ToUpperInvariant(), "eyebrow"));
-        content.Add(Text(activity.Title.ToUpperInvariant(), "title"));
+        var lead = Text(activity.Lead.ToUpperInvariant(), "eyebrow");
+        gtk_widget_set_margin_top(lead, 36);
+        content.Add(lead);
+        content.Add(Text(activity.Title.ToUpperInvariant(), activity.Game is null ? "home-title" : "title"));
         content.Add(Text(activity.Detail));
         if (activity.Game is { } game)
         {
@@ -74,11 +77,10 @@ internal sealed partial class Window
             var actions = new List<nint>
             {
                 Button("Launch", LaunchAsync, "primary", state.CanLaunch),
-                Button("Find a Server", () => HomeServers(ServerScope.All))
+                Button("Find a Server", () => HomeServers(ServerScope.All), "find-server")
             };
             if (!state.Installed.IsEmpty)
             {
-                actions.Add(Space());
                 actions.Add(Text("Game version", "muted"));
                 actions.Add(Select([.. state.Installed.Select(edition => edition == GameEdition.Original ? "Original 1.3" : "CoD2x")],
                     state.Installed.IndexOf(state.Selected), async index =>
@@ -88,7 +90,9 @@ internal sealed partial class Window
                         await launcher.Preferences.FlushAsync();
                     }));
             }
-            content.Add(Row([.. actions]));
+            var buttons = Widget(Row([.. actions]), "home-actions");
+            gtk_widget_set_margin_bottom(buttons, 24);
+            content.Add(buttons);
             if (state.LaunchProblem is { } problem) content.Add(Text(problem, "warning"));
         }
 
@@ -131,9 +135,27 @@ internal sealed partial class Window
             line.Add(Button("Join", () => ServerJoinAsync(address), enabled: state.CanLaunch && ServerAllowed(address)));
             recent.Add(Row([.. line]));
         }
-        content.Add(Card([.. recent]));
-        content.Add(HomeMatch(state));
-        content.Add(HomeNews(state));
+        var summaries = Stack(Card([.. recent]), HomeMatch(state), HomeNews(state));
+        gtk_widget_set_margin_top(summaries, 20);
+        // Use the available content width, including changes when toggling the sidebar.
+        // In a narrow window each summary gets the full width and its natural height.
+        var page = shown;
+        bool wide = false;
+        On(summaries, "size-allocate", (SizeCallback)((widget, _, _) =>
+        {
+            bool columns = gtk_widget_get_allocated_width(widget) >= 960;
+            if (columns == wide) return;
+            wide = columns;
+            // GTK ignores resize requests during allocation. The page may be
+            // replaced before the next idle callback, taking its widgets with it.
+            ui.Post(_ =>
+            {
+                if (closed || page != shown || wide != columns) return;
+                gtk_orientable_set_orientation(widget, columns ? 0 : 1);
+                gtk_box_set_homogeneous(widget, columns);
+            }, null);
+        }));
+        content.Add(summaries);
         return Stack([.. content]);
     }
 

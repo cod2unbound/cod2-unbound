@@ -1,4 +1,7 @@
-# Private campaign page
+# Single-stage viewer
+
+For the full local window with actors, films and saves, see the
+[campaign window](window.md).
 
 The page runs one stage locally in a WebAssembly instance. It uses the
 campaign script VM, player movement, collision and map lightmaps. This is

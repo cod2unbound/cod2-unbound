@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campaign · Local test</title>
+<style>
+*{box-sizing:border-box}
+body{--ink:#27251f;--sub:#6b6558;--panel:#fffdf9;--edge:#40372026;--base:#eeece5;--gold:#805814;
+  margin:0;background:var(--base);color:var(--ink);font:16px system-ui}
+@media(prefers-color-scheme:dark){
+  body{--ink:#f4efdf;--sub:#b1aa94;--panel:#161812;--edge:#ffffff26;--base:#0d0f0c;--gold:#e4bd70}
+}
+main{max-width:780px;margin:12vh auto;padding:24px}
+section{border:1px solid var(--edge);background:var(--panel);padding:10px 26px;border-radius:20px}
+small,p{color:var(--sub);line-height:1.55}
+small{font:600 11px ui-monospace,monospace;text-transform:uppercase;letter-spacing:1.6px}
+label,footer{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 0;flex-wrap:wrap}
+label{border-bottom:1px solid var(--edge)}
+button,input::file-selector-button{padding:10px 20px;font:inherit;border:1px solid var(--edge);background:none;color:var(--ink);border-radius:24px;cursor:pointer}
+input{max-width:100%;font:inherit;color:var(--sub)}
+button{background:var(--gold);color:var(--base);font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000}
+</style>
+<main>
+<small>Local test</small>
+<h1>Campaign</h1>
+<section>
+<label>Game archives <input id="archives" type="file" accept=".iwd" multiple></label>
+<label>Campaign catalogue <input id="catalogue" type="file" accept=".spcampaign"></label>
+<footer><p>Progress stays in this browser.</p><button id="launch" disabled>Launch</button></footer>
+</section>
+<p id="status" role="status">Choose the .iwd files in main and the catalogue you made from them.</p>
+</main>
+<script src="window.js" defer></script>
+</html>

@@ -44,10 +44,27 @@ class Controls:
         self.name = bind(spi, 'atspi_accessible_get_name', p, p, p)
         self.action = bind(spi, 'atspi_accessible_get_action_iface', p, p)
         self.press = bind(spi, 'atspi_action_do_action', i, p, i, p)
+        self.component = bind(spi, 'atspi_accessible_get_component_iface', p, p)
+        self.extents = bind(spi, 'atspi_component_get_extents', c.POINTER(i), p, i, p)
         if bind(spi, 'atspi_init', i)() != 0:
             raise RuntimeError('Could not start AT-SPI')
 
-    def visit(self, node, missing, button):
+    def bounds(self, node):
+        component = self.component(node)
+        if not component:
+            raise RuntimeError('Missing accessible component')
+        try:
+            rect = self.extents(component, 1, None)  # window coordinates
+            if not rect:
+                raise RuntimeError('Missing component bounds')
+            try:
+                return tuple(rect[:4])
+            finally:
+                self.free(rect)
+        finally:
+            self.release(component)
+
+    def visit(self, node, missing, button, bounds=None):
         if not node:
             return
         try:
@@ -65,10 +82,12 @@ class Controls:
                             finally:
                                 self.release(action)
                     else:
+                        if bounds is not None:
+                            bounds[name] = self.bounds(node)
                         missing.remove(name)
             if missing:
                 for index in range(self.count(node, None)):
-                    self.visit(self.child(node, index, None), missing, button)
+                    self.visit(self.child(node, index, None), missing, button, bounds)
                     if not missing:
                         break
         finally:
@@ -88,6 +107,30 @@ class Controls:
             if time.monotonic() >= deadline:
                 raise RuntimeError(f'Missing expected controls: {sorted(missing)}')
             time.sleep(.2)
+
+    def check_home(self):
+        bounds = {}
+        missing = {*SUMMARY_ACTIONS, 'Launch', 'COD2 UNBOUND'}
+        self.visit(self.desktop(0), missing, None, bounds)
+        if missing:
+            raise RuntimeError(f'Missing Home geometry: {missing}')
+        check_home_layout(bounds)
+
+
+SUMMARY_ACTIONS = ('All Recent', 'All Matches', 'See all')
+
+
+def check_home_layout(bounds):
+    """The wide first-run window gives each summary its own column below Launch."""
+    x, y, _, height = bounds['Launch']
+    if height < 44 or bounds['COD2 UNBOUND'][3] <= height:
+        raise RuntimeError(f'Undersized Home heading or Launch target: {bounds}')
+    right = x
+    for action in SUMMARY_ACTIONS:
+        left, top, w, h = bounds[action]
+        if left < right or top < y + height or top != bounds[SUMMARY_ACTIONS[0]][1] or min(w, h) <= 0:
+            raise RuntimeError(f'Home summaries overlap or are stacked at desktop width: {bounds}')
+        right = left + w
 
 
 def x(*args, timeout=5):
@@ -156,6 +199,11 @@ def exercise(exe):
                     page('Ready', 'Open CoD2 Unbound', str(game))
                     key('Return')
                     page('Home', 'Launch', 'Find a Server', 'Game version')
+                    controls.check_home()
+                    controls.wait(app, button='Hide sidebar')
+                    controls.wait(app, 'Show sidebar', 'Find a Server')
+                    controls.wait(app, button='Show sidebar')
+                    controls.wait(app, 'Hide sidebar', 'Player', 'Settings', 'Find a Server')
                     if not (config / '.launcher-setup-complete').is_file() or (
                             config / 'data-path.txt').read_text().strip() != str(game):
                         raise RuntimeError('Setup did not persist the discovered game folder')
@@ -165,7 +213,7 @@ def exercise(exe):
                     page('Servers', 'Connect to Address…', 'Filters',
                          'Offline mode. Only servers at 127.0.0.1 can be checked or joined.')
                     key('ctrl+3')
-                    page('Library', *library)
+                    page('Library', *library, 'No recordings', '/record', '/stoprecord', 'Show Demos Folder')
                     key('ctrl+4')
                     page('Configs', *configs)
                     key('ctrl+comma')
@@ -176,6 +224,14 @@ def exercise(exe):
                     page('Jump', '↑ ↓  Move     Enter  Open     Esc  Cancel', 'Cancel')
                     key('Escape')
                     controls.wait(app, 'General', 'Game Data', 'Privacy')
+                    controls.wait(app, button='Jump to…')
+                    controls.wait(app, '↑ ↓  Move     Enter  Open     Esc  Cancel')
+                    controls.wait(app, button='Library')
+                    page('FromJump', *library, 'Search')
+                    key('ctrl+slash')
+                    controls.wait(app, 'Keyboard shortcuts', 'Done')
+                    controls.wait(app, button='Home')
+                    controls.wait(app, 'Launch', 'Find a Server')
                 else:
                     page('Reopen', 'Launch', 'Find a Server')
                     activate(demo.as_uri())

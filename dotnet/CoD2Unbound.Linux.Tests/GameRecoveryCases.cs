@@ -7,6 +7,19 @@ internal static class GameRecoveryCases
 {
     internal static void Run()
     {
+        var window = new LinuxGameWindow();
+        Check(window.Update(false, true, "GdkWaylandDisplay", false) == GameWindowAction.None, "initial Home");
+        Check(window.Update(true, true, "GdkWaylandDisplay", true) == GameWindowAction.Minimize, "hide for game");
+        Check(window.Update(true, true, "GdkWaylandDisplay", false) == GameWindowAction.None, "hide only once");
+        Check(window.Update(false, true, "GdkWaylandDisplay", false) == GameWindowAction.Remap, "restore after refusal");
+        Check(window.Update(false, true, "GdkWaylandDisplay", false) == GameWindowAction.None, "restore only once");
+        window.Update(true, true, "GdkWaylandDisplay", true);
+        Check(window.Update(false, true, "GdkWaylandDisplay", true) == GameWindowAction.None, "already active");
+        Check(window.Update(true, false, "GdkWaylandDisplay", true) == GameWindowAction.None, "keep launcher visible");
+        Check(window.Update(false, true, "GdkWaylandDisplay", false) == GameWindowAction.None, "no automatic hide");
+        window.Update(true, true, "GdkX11Display", true);
+        Check(window.Update(false, true, "GdkX11Display", false) == GameWindowAction.Restore, "X11 deiconify");
+
         var client = new GameProcessIdentity(37, DateTimeOffset.UnixEpoch);
         var ended = client.CreatedAt.AddMinutes(2); // A graphics dialog may stay open past the startup window.
         var failed = new GameSessionState(null, [], GameExit.Classify(255, null, null))

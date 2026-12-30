@@ -12,7 +12,6 @@ internal sealed partial class Window
     [DllImport("libatk-1.0.so.0")] static extern void atk_object_set_name(nint accessible, string name);
     [DllImport("libgtk-3.so.0")] static extern nint gtk_progress_bar_new();
     [DllImport("libgtk-3.so.0")] static extern void gtk_progress_bar_set_fraction(nint bar, double fraction);
-    [DllImport("libgtk-3.so.0")] static extern void gtk_box_set_homogeneous(nint box, bool homogeneous);
 
     static void RecordingAccessible(nint widget, string words)
     {

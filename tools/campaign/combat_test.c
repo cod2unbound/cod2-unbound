@@ -102,6 +102,19 @@ int main(void)
     assert(CombatAccuracy(&gun,1024,1) == .75f);
     assert(CombatAccuracy(&gun,1024,0) == 0);
     assert(CombatAccuracy(&gun,9000,1) == 0);
+    /* A stress drive keeps the player's squad alive through combat.
+       Their bodies still stop bullets. Both enemies and the player
+       still take damage, as do allies outside the check. */
+    a->agent.team = NAV_ALLY;
+    squad.protectSquad = 1;
+    from[1] = to[1] = 0;
+    from[2] = to[2] = 48;
+    hit.fraction = 1;
+    int part = CombatTrace(&squad,&hit,from,to,self,NULL,0);
+    assert(part && hit.surface.slot == 1);
+    assert(CombatHit(&squad,near,far,1,&gun,part,0,from,to,hit.fraction));
+    assert(CombatBlast(&squad,h.entities[1].pose.origin,24,200,40,far,1));
+    assert(!h.pending && world.bodies[1].health == 100);
     wall = 1;
     vec3_t blast = {40,0,42};
     world.playerIgnoresRadiusDamage = 1;
@@ -111,6 +124,7 @@ int main(void)
     assert(CombatBlast(&squad,blast,80,200,40,self,1));
     assert(world.bodies[1].health == 100 && world.bodies[0].dead && h.queue[0].blast);
     wall = 0;
+    squad.protectSquad = 0;
     assert(CombatBlast(&squad,blast,80,200,40,self,1));
     assert(world.bodies[1].dead && !world.bodies[2].dead && squad.deaths == 2);
     assert(h.queue[2].amount == 110 && h.queue[2].attacker.generation == self.generation);
@@ -173,6 +187,7 @@ int main(void)
     h.entities[2].parent = tank->id;
     squad.settleActor = CrewFeet;
     vec3_t crew = {180,100,24}, pivot = {180,0,24};
+    squad.protectSquad = 1;
     int health = world.bodies[2].health;
     assert(CombatBlast(&squad,pivot,10,5,5,self,1) && world.bodies[2].health == health);
     assert(CombatBlast(&squad,crew,10,5,5,self,1) && world.bodies[2].health == health-5);

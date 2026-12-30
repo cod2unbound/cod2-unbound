@@ -233,6 +233,7 @@ static int DamageHit(Fleet *f, Gun *g, SpId id, SpId source, const float *from, 
     if (damage <= 0) return 1;
     SpSoldier *victim = Soldier(f,id);
     if (victim) {
+        if (ActorProtected(f->squad,victim)) return 1;
         unsigned first = h->pending;
         if (!ActorDamageBy(f->squad,victim,damage,source)) return 0;
         SpCommand *hit = h->queue+first;

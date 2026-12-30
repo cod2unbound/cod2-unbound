@@ -33,8 +33,9 @@ reader. Configure separate build directories for each target system.
 * For WebAssembly in Node, use the Emscripten 4.0.16 toolchain
   (`emcmake cmake` instead of `cmake` when configuring). The offline
   Node workers use the host filesystem for the chosen profile. They
-  do not need a downloaded zlib port. See [the standalone browser
-  page](browser/README.md) for the separate, opt-in window.
+  do not need a downloaded zlib port. See the [local browser window](browser/window.md) for
+  the opt-in client and the [single-stage viewer](browser/README.md)
+  for the map diagnostic.
 
 To compare builds, run the same command twice using separate output
 files and the same archives. Compare the resulting JSON lines with
@@ -360,6 +361,13 @@ It keeps the 1280×720 camera, model bones, collision, sound timing and
 local input. It skips skins, drawing, visual effects and screenshots.
 Use it to explore routes, then repeat with drawing for picture evidence.
 Like `--sparse`, it requires `--check --drive`. Choose one or the other.
+
+Add `--protect-squad` to a direct `--check --drive` run to test regrouping
+with surviving allies. Allied soldiers still block shots and take damage
+ordered by the script. Combat cannot hurt them. The player and enemies
+remain vulnerable. The log shows the slots returned by each allies-only
+AI query and the orders given to allies. This option is off in normal play
+and is not stored in a save.
 
 By default the driver follows the compass bearing through the path graph.
 It projects the bearing 768 units ahead. A change of more than 256 units
