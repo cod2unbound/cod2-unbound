@@ -65,7 +65,9 @@ previous generation. This rolls back the private profile together with
 its checkpoint. The tool verifies that generation in a fresh worker
 before writing anything and keeps the backup intact.
 
-Version 30 records the six aim and recoil clips chosen for a soldier.
+Version 30 records the six aim and recoil clips chosen for a soldier
+and the independent pose and clock of an attached mortar. Start fresh
+after a build that saved only the aim and recoil clips.
 Version 29 combines the campaign combat and mission call branches. Direct
 starts read empty difficulty slots from the same fallback as the window.
 The earlier mission call build also used 27 with a different settings table.

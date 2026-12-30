@@ -125,7 +125,7 @@ static float ClipTime(const SpTrack *track, unsigned tick)
 }
 
 static int DrawRigAtTick(SpRig *rig, const float *origin, const float *angles, int firstPerson, int rootMotion,
-                const SpCastMember *actor, unsigned tick)
+                const SpCastMember *actor, unsigned tick, int equipmentLayer)
 {
     if (!rig->object)
         return 0;
@@ -134,6 +134,8 @@ static int DrawRigAtTick(SpRig *rig, const float *origin, const float *angles, i
         DObjUpdateClientInfo(rig->object, SP_TICK_MS * .001f);
     if (rig->tree && actor && actor->motion.animation)
         XAnimSetTime(rig->tree,1,ClipTime(&actor->motion,tick));
+    if (rig->tree && equipmentLayer)
+        XAnimSetTime(rig->tree,equipmentLayer,ClipTime(&actor->equipment,tick));
     if (!CL_DObjCreateSkelForBones(rig->object, bits, 0)) {
         DObjCalcAnim(rig->object, bits);
         DObjCalcSkel(rig->object, bits);
@@ -153,7 +155,7 @@ static int DrawRigAtTick(SpRig *rig, const float *origin, const float *angles, i
 
 int SpRigDraw(SpRig *rig, const float *origin, const float *angles, int firstPerson, int rootMotion)
 {
-    return DrawRigAtTick(rig,origin,angles,firstPerson,rootMotion,NULL,0);
+    return DrawRigAtTick(rig,origin,angles,firstPerson,rootMotion,NULL,0,0);
 }
 
 #include "live.h"
@@ -162,7 +164,7 @@ extern void Com_SafeClientDObjFree(int), XAnimClearTree(XAnimTree *);
 typedef struct {
     SpRig rig;
     SpId id;
-    const char *models[5], *clip, *face, *tag, *propTag, *straight, *down;
+    const char *models[5], *clip, *face, *equipment, *tag, *propTag, *straight, *down;
     unsigned began, faceBegan;
     float previous[3], direction;
 } ActorView;
@@ -406,8 +408,10 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
     }
     int aimed = clip && clip == a->motion.animation && a->straight && a->down && a->directions[0];
     const char *face = !aimed && clip && a->lookWeight > 0 ? a->face.animation : NULL;
+    int layerCount = aimed ? 3 : face ? 2 : clip ? 1 : 0;
+    int equipmentLayer = a->equipment.animation ? layerCount+1 : 0;
     int changed = 0;
-    if (!v->rig.object || !same || v->face != face ||
+    if (!v->rig.object || !same || v->face != face || v->equipment != a->equipment.animation ||
         v->straight != (aimed ? a->straight : NULL) || v->down != (aimed ? a->down : NULL) ||
         v->tag != a->weaponTag || v->propTag != a->propTag || memcmp(v->models,parts,sizeof(parts)) || v->clip != clip) {
         if (v->rig.tree) XAnimClearTree(v->rig.tree);
@@ -417,8 +421,10 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
         fprintf(stderr,"Rig %u %s %s %s %s %s\n",a->id.slot,a->body,a->head ? a->head : "-",
                 a->hat ? a->hat : "-",a->weapon ? a->weapon : "-",clip ? clip : "-");
         if (aimed) { v->straight = a->straight; v->down = a->down; }
-        const char *layers[] = {clip,aimed ? v->straight : face,v->down};
-        if (!SpRigCreate(&v->rig,handle,parts,tags,count,layers,aimed ? 3 : face ? 2 : clip ? 1 : 0)) return 0;
+        const char *layers[4] = {clip,aimed ? v->straight : face,v->down};
+        v->equipment = a->equipment.animation;
+        if (equipmentLayer) layers[layerCount++] = v->equipment;
+        if (!SpRigCreate(&v->rig,handle,parts,tags,count,layers,layerCount)) return 0;
         v->face = face;
         changed = 1;
         if (a->motion.animation && a->motion.rate != 1) SpRigPlay(&v->rig,1,a->motion.rate,0);
@@ -435,6 +441,8 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
         v->faceBegan = a->face.began;
         XAnimSetGoalWeight(v->rig.tree,2,a->lookWeight,0,a->face.rate,0,1,1);
     }
+    if (equipmentLayer && changed)
+        XAnimSetGoalWeight(v->rig.tree,equipmentLayer,1,0,a->equipment.rate,0,1,1);
     memcpy(v->previous,pose->origin,sizeof(v->previous));
     v->direction = direction;
     if (camera) {
@@ -442,7 +450,8 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
         if (!a->motion.animation && walking) p.angles[1] = direction;
         Settle(mission,&p,a,posture,e);
         if (!InView(camera,v->rig.object,&p,a)) return 1;
-        DrawRigAtTick(&v->rig,p.origin,p.angles,0,a->motion.animation && a->scripted,a,mission->world->host->state.tick);
+        DrawRigAtTick(&v->rig,p.origin,p.angles,0,a->motion.animation && a->scripted,a,
+                      mission->world->host->state.tick,equipmentLayer);
     }
     return 1;
 }

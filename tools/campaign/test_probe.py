@@ -434,6 +434,28 @@ class ScriptTests(unittest.TestCase):
         row = sweep.run_script(BUILD/'campaign_script', 'demo', setup + sweep.script_input({'maps/demo.gsc': body}))
         self.assertEqual(row['result'], 'stopped function complete')
 
+    def test_equipment_opens_during_carrier_move(self):
+        body = b"""
+        #using_animtree("fixture");
+        main() {
+            e = spawn("script_model",(0,0,0));
+            e setmodel("xmodel/test");
+            e attach("xmodel/prop_mortar","tag_weapon_left");
+            e setanimknob(%mortar_closed_setup,1,0,1);
+            e animscripted("move",(0,0,0),(0,0,0),%place);
+            wait .10;
+            e setanimknob(%mortar_open_setup,1,0,1);
+            e waittillmatch("move","end");
+            if (gettime() != 250 || distance(e.origin,(1,2,3)) > .001) wrong_landing();
+            e detach("xmodel/prop_mortar","tag_weapon_left");
+            complete();
+        }
+        """
+        clips = (b'clip place 5 20 0 0 0 0 0 1 2 3 0\n'
+                 b'clip mortar_closed_setup 1 20 0\nclip mortar_open_setup 2 20 0\n')
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', clips+sweep.script_input({'maps/demo.gsc': body}))
+        self.assertEqual(row['result'], 'stopped function complete', row)
+
     def test_flinch_does_not_replace_a_scripted_move(self):
         body = b"""
         #using_animtree("fixture");

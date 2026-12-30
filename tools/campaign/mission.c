@@ -79,6 +79,11 @@ const SpField spCastFields[] = {
     SP_FIELD(SpCastMember, face.nextNote, "u32"),
     SP_FIELD(SpCastMember, face.rate, "f32"),
     SP_FIELD(SpCastMember, face.loop, "bool"),
+    SP_FIELD(SpCastMember, equipment.animation, "string"),
+    SP_FIELD(SpCastMember, equipment.began, "u32"),
+    SP_FIELD(SpCastMember, equipment.duration, "u32"),
+    SP_FIELD(SpCastMember, equipment.rate, "f32"),
+    SP_FIELD(SpCastMember, equipment.loop, "bool"),
     {0}
 };
 static SpHost host;
@@ -1213,6 +1218,12 @@ static void Attach(scr_entref_t ref)
     }
 }
 
+static int HasMortar(const SpCastMember *a)
+{
+    return (a->prop && !strcasecmp(a->prop,"xmodel/prop_mortar")) ||
+           (a->weapon && !strcasecmp(a->weapon,"xmodel/prop_mortar"));
+}
+
 static void Detach(scr_entref_t ref)
 {
     SpCastMember *a = Actor(ref);
@@ -1224,6 +1235,7 @@ static void Detach(scr_entref_t ref)
         a->weapon = a->weaponTag = NULL;
     if (a->head && !strcasecmp(model,a->head)) a->head = NULL;
     if (a->hat && !strcasecmp(model,a->hat)) a->hat = NULL;
+    if (!HasMortar(a)) a->equipment = (SpTrack){0};
 }
 
 static const char *Role(unsigned i)
@@ -1654,6 +1666,13 @@ static void SetAnimation(scr_entref_t ref, int restart)
         return;
     }
     const SpClip *clip = MissionClip(0);
+    /* The attached tube opens on a note in the carrier's move. Its
+       unflagged pose has no notes or displacement of its own. */
+    if ((!strcmp(clip->name,"mortar_closed_setup") || !strcmp(clip->name,"mortar_open_setup")) &&
+        HasMortar(Actor(ref))) {
+        PlayTrack(ref,&Actor(ref)->equipment,clip,NULL,Scr_GetNumParam() > 3 ? Scr_GetFloat(3) : 1);
+        return;
+    }
     if (CallsCompanion(Actor(ref),clip->name)) return;
     SetMotion(ref,clip,NULL,Scr_GetNumParam() > 3 ? Scr_GetFloat(3) : 1,restart);
 }
@@ -1673,6 +1692,7 @@ static void ClearAnim(scr_entref_t ref)
     if (CallsDirection(a,AimGroup(name) ? "combat_directions" : name,0)) return;
     if (!strcmp(name,"scripted_look_straight") || !strcmp(name,"scripted_talking")) a->lookWeight = 0;
     if (a->face.animation && !strcmp(name,a->face.animation)) a->face = (SpTrack){0};
+    if (a->equipment.animation && !strcmp(name,a->equipment.animation)) a->equipment = (SpTrack){0};
     if (a->motion.animation && !strcmp(name,a->motion.animation)) {
         a->motion = (SpTrack){0};
         a->scripted = 0;
@@ -1929,6 +1949,7 @@ static void DetachAll(scr_entref_t ref)
     SpCastMember *a = Actor(ref);
     a->weapon = a->weaponTag = a->head = a->hat = NULL;
     a->prop = a->propTag = a->headTag = a->hatTag = NULL;
+    a->equipment = (SpTrack){0};
 }
 /* The passenger tags describe the walkable portion of open trucks. Do
    not turn the entire vehicle bounding box into an invisible solid. */

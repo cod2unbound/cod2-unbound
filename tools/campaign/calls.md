@@ -149,6 +149,11 @@ the original executable remain unverified.
   additive flinch weight during such a move is unknown. The current
   estimate masks that visual layer until the scripted move ends.
 
+* The closed and open setup poses of an attached mortar use their own
+  clock. The carrier keeps moving and sends the end cue. The equipment
+  holds its last pose until cleared or detached. Its original blend
+  weight is unknown. The client estimates full weight on the prop.
+
 ## Walking the first objective
 
 Use the same build and data as the opening check. This exercises the
