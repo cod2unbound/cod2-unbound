@@ -97,6 +97,12 @@ mission's actual waves.
   Its 29 frames at 30 Hz round up to 20 simulation ticks. The arc
   and rise are estimates. Check the full sweep against walls and movers.
   The takeoff and its approach can overlap a player-only barrier.
+* A downward `crouch_jump_down_40` pair uses the `jump_across_72` clip
+  selected by the installed traversal script. Its 28 frames at 30 Hz
+  take 19 ticks. The script restores gravity after 0.15 seconds. The
+  campaign estimates the trajectory with a swept crouching arc between
+  the two marks. Planning and movement test the same arc. The displayed
+  pose and shot traces use the same clip.
 * Paired `step_down` and `step_up` markers use the matching low wall
   clips. Their 19 and 26 frames at 30 Hz round up to 13 and 18 ticks.
   The markers must match by target and height direction. As for jumps,

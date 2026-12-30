@@ -516,6 +516,7 @@ static const char *Traverse(SpSquad *s, SpSoldier *a)
         a->hopStep = a->hopRise = 0;
     }
     if (climb) return to[2] < from[2] ? "ladder-down" : "ladder-up";
+    if (edge->ledge == NAV_CROUCH_JUMP) return "crouch-jump-down";
     if (edge->ledge) return edge->ledge == NAV_STEP_DOWN ? "step-down" : "step-up";
     return edge->window ? "window-climb" : edge->drop ? "jump-down" : "wall-hop";
 }
