@@ -56,7 +56,7 @@ void SpDriveCamera(const refdef_t *camera)
 
 static float Bearing(const float *a, const float *b)
 {
-    return atan2f(b[1]-a[1],b[0]-a[0])*(180/M_PI);
+    return SpDriveAngle(b[1]-a[1],b[0]-a[0]);
 }
 
 /* Only return a screen direction after the ray actually intersects the
@@ -73,7 +73,7 @@ static void Observe(SpMission *m, SpObservation *o)
        approach. Engage at about 5% of the picture height for a standing
        silhouette. Looking through a scope naturally extends this range. */
     if (!o->warning && c->fov_y > 0)
-        range = fminf(range,32.f/(.05f*tanf(c->fov_y*(M_PI/360))));
+        range = fminf(range,32.f/(.05f*(float)tan(c->fov_y*(M_PI/360))));
     float best = range*range;
     for (unsigned i = 1; i < h->count; ++i) {
         const SpEntity *e = h->entities+i;
@@ -89,14 +89,15 @@ static void Observe(SpMission *m, SpObservation *o)
             vec3_t q = {p[0],p[1],p[2]+heights[k]};
             float d = NavDistance2(c->vieworg,q);
             if (d >= best || !SpInFrame(c->vieworg,c->viewaxis[0],q,c->fov_x,c->fov_y,driver.lens)) continue;
-            if (SpLineMask(w,c->vieworg,q,me,0x00801803).fraction < 1 ||
+            if (!SpDriveSight(w,c->vieworg,q,me) ||
                 SpVisibility(c->vieworg,q) < .2f) continue;
             SpRayHit hit = {.fraction=1};
             if (!SpWeaponTrace(&hit,c->vieworg,q,me,0) || hit.surface.generation != a->id.generation) continue;
             best = d;
             o->seen = 1;
             o->aimYaw = Bearing(c->vieworg,q);
-            o->aimPitch = atan2f(c->vieworg[2]-q[2],hypotf(q[0]-c->vieworg[0],q[1]-c->vieworg[1]))*(180/M_PI);
+            o->aimPitch = SpDriveAngle(c->vieworg[2]-q[2],
+                (float)hypot(q[0]-c->vieworg[0],q[1]-c->vieworg[1]));
             break;
         }
     }
@@ -124,8 +125,8 @@ static int Compass(SpMission *m, const float *p, float *to)
             if (o->markers & (1u<<k)) q = o->points[k];
         if (!q) continue;
         float a = Bearing(h->state.eye,q)*(M_PI/180);
-        to[0] = p[0]+768*cosf(a);
-        to[1] = p[1]+768*sinf(a);
+        to[0] = p[0]+768*(float)cos(a);
+        to[1] = p[1]+768*(float)sin(a);
         to[2] = p[2];
         return 1;
     }
@@ -134,7 +135,7 @@ static int Compass(SpMission *m, const float *p, float *to)
 
 static int Near(const float *p, const float *q, float r)
 {
-    return hypotf(q[0]-p[0],q[1]-p[1]) <= r && fabsf(p[2]-q[2]) < 72;
+    return (float)hypot(q[0]-p[0],q[1]-p[1]) <= r && fabsf(p[2]-q[2]) < 72;
 }
 
 /* Find an entry point reachable on foot and the connected point nearest
@@ -208,9 +209,9 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
     while (driver.current < driver.count) {
         SpLeg *leg = driver.legs+driver.current;
         /* Radius zero reserves a stretch of ordinary compass navigation.
-           Its deadline is in mission ticks, including time spent fighting. */
+           With no deadline it ends on Use at a Plant prompt below. */
         if (!leg->radius) {
-            if (now < leg->ticks) break;
+            if (!leg->ticks || now < leg->ticks) break;
             driver.lastPlan = 0;
         } else if (leg->ticks) {
             out->yaw = leg->point[0];
@@ -272,7 +273,7 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
     }
     /* Judge horizontal progress across several steps. A jump or a
        repeated slide back down a ledge can move the camera each tick. */
-    if (!driver.walking || hypotf(p[0]-driver.previous[0],p[1]-driver.previous[1]) >= 12) {
+    if (!driver.walking || (float)hypot(p[0]-driver.previous[0],p[1]-driver.previous[1]) >= 12) {
         driver.sample = now;
         memcpy(driver.previous,p,sizeof(vec3_t));
     }
@@ -296,7 +297,10 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
        test walks straight back to the lit charge. */
     if (o.plant && out.keys[0] == 'e' && driver.current < driver.count) {
         const SpLeg *leg = driver.legs+driver.current;
-        if (!leg->ticks && Near(p,leg->point,160)) ++driver.current;
+        if (!leg->ticks && (!leg->radius || Near(p,leg->point,160))) {
+            ++driver.current;
+            driver.lastPlan = 0;
+        }
     }
     driver.walking = strchr(out.keys,'w') != NULL;
     float scale = fmaxf(.01f,.1f*SpShockSensitivity(&m->display));

@@ -115,7 +115,7 @@ static const char *const fields[] = {
     NULL
 };
 static const char *const unsupported[] = {
-    "baseaccuracy", "accuracy", "suppressionwait", "grenadeawareness", "pathenemyfightdist",
+    "baseaccuracy", "accuracy", "grenadeawareness", "pathenemyfightdist",
     "pathenemylookahead", "keepclaimednodeingoal", "followmin", "followmax", "allowdeath",
     "lastenemysightpos", "currentgoal", "grenadeweapon", "grenadeammo", "weapon",
     "accuracystationarymod", "combattime", "damageweapon", "damagelocation", "damagedir",
@@ -173,6 +173,7 @@ int ActorVMTick(void)
         return 1;
     SpHost *h = Host();
     vm.squad.inVolume = MissionInVolume;
+    vm.squad.idleOrigin = MissionIdleOrigin;
     if (h->pending+vm.pending > SP_COMMANDS)
         return 0;
     memmove(h->queue+vm.pending, h->queue, h->pending*sizeof(SpCommand));
@@ -227,12 +228,21 @@ int SpActorAiming(SpId id)
     return target && !target->dead && !vm.graph.world->bodies[id.slot].dead;
 }
 
-int SpActorPosture(SpId id)
+int SpActorPosture(SpId id, float *windowTime)
 {
+    *windowTime = -1;
     SpSoldier *a = ActorFor(&vm.squad,id);
     if (!a) return NAV_STAND;
     if (!a->hopStep) return a->stance;
     const NavLink *edge = NavEdge(&vm.graph,a->anchor,a->next);
+    if (edge && edge->window) {
+        *windowTime = (float)a->hopStep/NAV_WINDOW_STEPS;
+        return NAV_WINDOW;
+    }
+    if (edge && edge->drop) {
+        *windowTime = (float)a->hopStep/NAV_DROP_STEPS;
+        return NAV_DROP;
+    }
     return edge && edge->ladder ? NAV_CLIMB : NAV_AIR;
 }
 
@@ -556,6 +566,32 @@ void SpGunNoise(SpId source, const float *origin)
     if (a) ActorHear(&vm.squad,a->agent.team,origin,640);
 }
 
+/* Only a fired round can suppress a soldier. Keep this out of weapon
+   traces, which are also used for aim and visibility queries. */
+void SpBulletPass(SpId source, const float *from, const float *to, float fraction)
+{
+    if (!vm.collision || !source.generation || !(fraction > 0)) return;
+    SpSoldier *shooter = ActorFor(&vm.squad,source);
+    float length2 = NavDistance2(from,to);
+    if (!shooter || !(length2 > 0)) return;
+    for (unsigned i = 0; i < vm.squad.count; ++i) {
+        SpSoldier *a = vm.squad.soldiers+i;
+        SpId id = a->agent.who;
+        if (!id.slot || a->noclip || a->agent.team == shooter->agent.team ||
+            a->agent.team == ACT_NEUTRAL) continue;
+        SpBody *b = SpBodyFor(vm.graph.world,id);
+        if (!b || b->dead) continue;
+        float body[3], point[3], dot = 0;
+        memcpy(body,Host()->entities[id.slot].pose.origin,sizeof(body));
+        body[2] += a->stance == NAV_PRONE ? 15 : a->stance == NAV_CROUCH ? 25 : 36;
+        for (int j = 0; j < 3; ++j) dot += (body[j]-from[j])*(to[j]-from[j]);
+        /* A shot stopped before it passed the soldier does not count. */
+        if (dot <= 0 || dot >= length2*fraction) continue;
+        for (int j = 0; j < 3; ++j) point[j] = from[j]+(dot/length2)*(to[j]-from[j]);
+        if (NavDistance2(point,body) <= 64*64) MissionNearMiss(id,point,body);
+    }
+}
+
 int SpWeaponHit(SpId id, SpId shooter, int weapon, const WeaponDef *gun, int part, int melee,
                 const float *from, const float *to, float fraction)
 {
@@ -627,15 +663,14 @@ static void CampaignShot(scr_entref_t ref)
     float distance = sqrtf(NavDistance2(from,end));
     float chance = CombatAccuracy(gun,distance,!a->target.slot)*Scr_GetFloat(0);
     vm.squad.seed = vm.squad.seed*1664525u+1013904223u;
-    if ((vm.squad.seed >> 8)*(1.f/16777216) >= chance) {
-        // Pass a miss beside the silhouette, still checking for obstructions.
-        float side = vm.squad.seed & 1 ? 32 : -32;
-        float yaw = Host()->entities[ref.entnum].pose.angles[1]*(M_PI/180);
-        end[0] -= sinf(yaw)*side;
-        end[1] += cosf(yaw)*side;
-    }
+    int miss = (vm.squad.seed >> 8)*(1.f/16777216) >= chance;
+    if (miss)
+        CombatMiss(from,end,ActorFor(&vm.squad,a->target)->stance,vm.squad.seed & 1);
     SpRayHit ray = m->line(m->world,from,end,a->agent.who);
     int part = SpWeaponTrace(&ray,from,end,a->agent.who,gun->bRifleBullet);
+    /* At point-blank range even the offset segment can start inside
+       the intended target. A scripted miss can still hit a bystander. */
+    if (miss && ray.surface.generation == a->target.generation) part = 0;
     if (part) {
         SpSoldier *other = ActorFor(&vm.squad,ray.surface);
         if (!other || other->agent.team == a->agent.team || other->agent.team == ACT_NEUTRAL) {
@@ -646,6 +681,7 @@ static void CampaignShot(scr_entref_t ref)
             Failure("combat-hit",ref.entnum);
     }
     if (gun->szFireSound && *gun->szFireSound) MissionSound(ref,gun->szFireSound,NULL);
+    SpBulletPass(a->agent.who,from,end,ray.fraction);
     ++vm.squad.shots;
     SpGunNoise(a->agent.who,from);
     fprintf(stderr,"Burst %u %u -> %u %s chance %.3f hit %d\n",Host()->state.tick,

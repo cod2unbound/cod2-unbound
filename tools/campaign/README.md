@@ -364,9 +364,14 @@ For a known route, give `--route FILE` a private text file. Use up to
 * `compass UNTIL` follows the compass through the path graph until the
   specified mission tick (1 to 72000). Combat counts toward this deadline.
   The next leg starts when the driver is free to move again.
+* `compass plant` follows the compass until the driver presses Use at
+  a Plant prompt. Use this to plan an escape from a moving tank.
+  The input alone does not confirm that the charge went off.
 
 Use `.` for no extra keys, `c` for crouch, `z` for prone and `x` to jump.
-Other controls use the training letters. Firing belongs to the driver.
+Other controls use the training letters. The driver fires at visible
+opponents. A timed `look` can also hold `f` to lay down covering fire
+in a chosen direction, for example across a window.
 Combat pauses a leg and keeps its crouch or prone stance while firing.
 Compass navigation resumes after the last leg.
 The steering distances, aim samples, fire cadence, fog threshold, recovery

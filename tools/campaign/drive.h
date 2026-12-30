@@ -23,9 +23,12 @@ typedef struct {
 } SpControls;
 typedef struct {
     unsigned retreat, cover, lastSeen, lastUse, fire, walk, advance;
+    unsigned scan, crouchUntil;
+    float scanYaw;
     int used, planted;
 } SpTactics;
 
+float SpDriveAngle(float y, float x);
 float SpDriveRange(const float *, float);
 int SpInFrame(const float *, const float *, const float *, float, float, float);
 int SpReposition(SpTactics *, const SpObservation *);

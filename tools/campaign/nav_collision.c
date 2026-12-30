@@ -27,17 +27,46 @@ static int Hit(const trace_t *t)
     return t->startsolid || t->allsolid || t->fraction < 1;
 }
 
+/* A movement sweep stops on the first obstruction. A downward probe
+   must keep the highest supporting surface across all live brushes. */
+static int Brushes(Obstacles *list, trace_t *hit, const float *from, const float *to,
+                   const float *mins, const float *maxs, int mask, int walking, int stop)
+{
+    for (unsigned i = 0; i < list->count; i++) {
+        SpBody *b = SpBodyFor(list->world, list->items[i].id);
+        if (!b || (!b->solid && !(walking && list->items[i].closed)) ||
+            !b->brush || b->brush >= (unsigned)cm.numSubModels)
+            continue;
+        SpPose *pose = &list->world->host->entities[b->id.slot].pose;
+        cmodel_t *model = cm.cmodels+b->brush;
+        if (!pose->angles[0] && !pose->angles[1] && !pose->angles[2]) {
+            int k = 0;
+            for (; k < 3; k++)
+                if (fmaxf(from[k], to[k])+maxs[k]+1 < pose->origin[k]+model->mins[k] ||
+                    fminf(from[k], to[k])+mins[k]-1 > pose->origin[k]+model->maxs[k])
+                    break;
+            if (k < 3)
+                continue;
+        }
+        CM_TransformedBoxTrace(hit, from, to, mins, maxs, b->brush, mask,
+                               pose->origin, pose->angles);
+        if (stop && Hit(hit)) return 2;
+    }
+    return 0;
+}
+
 /* Keep authored coordinates for script distances and graph costs. Use the
    same short drop as the character renderer for the physical hull. A mark
    high above a drop, in solid ground or over a steep slope stays put. */
-static void Feet(const float *mark, float *feet)
+static void Feet(Obstacles *list, const float *mark, float *feet)
 {
     vec3_t to, mins = {-4,-4,0}, maxs = {4,4,8};
     memcpy(feet,mark,sizeof(vec3_t));
     memcpy(to,mark,sizeof(to));
     to[2] -= 72;
     trace_t hit;
-    CM_BoxTrace(&hit,mark,to,mins,maxs,0,0x02810011);
+    CM_BoxTrace(&hit,mark,to,mins,maxs,0,NAV_ACTOR_MASK);
+    Brushes(list,&hit,mark,to,mins,maxs,NAV_ACTOR_MASK,0,0);
     if (!hit.startsolid && hit.fraction < 1 && hit.normal[2] > .65f)
         feet[2] -= hit.fraction*72;
 }
@@ -52,8 +81,8 @@ static int Trace(void *context, const float *from, const float *to, int stance)
     int climb = stance & NAV_CLIMB;
     stance &= NAV_ANY;
     if (stance && !airborne && list->graph->groundMarks) {
-        Feet(from,start);
-        Feet(to,end);
+        Feet(list,from,start);
+        Feet(list,to,end);
         from = start;
         to = end;
     }
@@ -62,7 +91,7 @@ static int Trace(void *context, const float *from, const float *to, int stance)
     float width = climb ? 6 : stance ? 15 : 0;
     float height = stance == NAV_STAND ? 72 : stance == NAV_CROUCH ? 50 : stance ? 30 : 0;
     vec3_t mins = {-width, -width, 0}, maxs = {width, width, height};
-    int mask = stance ? 0x02810011 : 0x02802001;
+    int mask = !stance ? 0x02802001 : list->graph->groundMarks ? NAV_ACTOR_MASK : NAV_AUDIT_MASK;
     trace_t hit;
     CM_BoxTrace(&hit, from, to, mins, maxs, 0, mask);
     /* Authored feet can sit a few units inside sloping ground. Recheck
@@ -73,28 +102,13 @@ static int Trace(void *context, const float *from, const float *to, int stance)
     }
     if (Hit(&hit))
         return 1;
-    for (unsigned i = 0; i < list->count; i++) {
-        SpBody *b = SpBodyFor(list->world, list->items[i].id);
-        if (!b || (!b->solid && !(stance && list->items[i].closed)) ||
-            !b->brush || b->brush >= (unsigned)cm.numSubModels)
-            continue;
-        SpPose *pose = &list->world->host->entities[b->id.slot].pose;
-        cmodel_t *model = cm.cmodels+b->brush;
-        if (!pose->angles[0] && !pose->angles[1] && !pose->angles[2]) {
-            int k = 0;
-            for (; k < 3; k++)
-                if (fmaxf(from[k], to[k])+maxs[k]+1 < pose->origin[k]+model->mins[k] ||
-                    fminf(from[k], to[k])+mins[k]-1 > pose->origin[k]+model->maxs[k])
-                    break;
-            if (k < 3)
-                continue;
-        }
-        CM_TransformedBoxTrace(&hit, from, to, mins, maxs, b->brush, mask,
-                               pose->origin, pose->angles);
-        if (Hit(&hit))
-            return 2;
-    }
-    return 0;
+    if (!Brushes(list,&hit,from,to,mins,maxs,mask,stance,1)) return 0;
+    /* A low step can belong to a solid script brush just as it can to
+       the world. Check the same raised hull against all brushes. */
+    if (!stance || airborne || mins[2]) return 2;
+    mins[2] = 18;
+    hit = (trace_t){.fraction=1};
+    return Brushes(list,&hit,from,to,mins,maxs,mask,stance,1);
 }
 
 static int BlockBrush(void *context, SpId id, int closed)

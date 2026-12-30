@@ -1,5 +1,6 @@
 #include "actor.h"
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 const SpField soldierFields[] = {
@@ -283,6 +284,11 @@ int ActorCover(SpSquad *s, SpSoldier *a, const float *threat)
     return best;
 }
 
+static const float *BodyOrigin(SpSquad *s, SpSoldier *a, float *idle)
+{
+    return s->idleOrigin && s->idleOrigin(a->agent.who,idle) ? idle : Pos(s,a);
+}
+
 static int ClearHull(SpSquad *s, SpSoldier *a, const float *p, int stance)
 {
     float *from = Pos(s, a);
@@ -294,7 +300,8 @@ static int ClearHull(SpSquad *s, SpSoldier *a, const float *p, int stance)
         if (a == b || b->noclip || !Alive(s, b) ||
             !(s->nav->world->bodies[b->agent.who.slot].contents & 0x02000000))
             continue;
-        float *q = Pos(s, b);
+        float idle[3];
+        const float *q = BodyOrigin(s,b,idle);
         float x = p[0]-q[0], y = p[1]-q[1];
         if (fabsf(p[2]-q[2]) < 72 && x*x+y*y < 30*30 &&
             NavDistance2(p, q) <= NavDistance2(from, q))
@@ -344,7 +351,8 @@ static int Occupied(SpSquad *s, SpSoldier *a, int node)
         if (b == a || b->noclip || !Alive(s, b) ||
             !(s->nav->world->bodies[b->agent.who.slot].contents & 0x02000000))
             continue;
-        float *q = Pos(s, b);
+        float idle[3];
+        const float *q = BodyOrigin(s,b,idle);
         float dx = p[0]-q[0], dy = p[1]-q[1];
         if (fabsf(p[2]-q[2]) < 72 && dx*dx+dy*dy < 30*30)
             return 1;
@@ -359,22 +367,25 @@ static const char *Traverse(SpSquad *s, SpSoldier *a)
     const NavLink *edge = NavEdge(g,a->anchor,a->next);
     if (!edge) return "no-edge";
     int climb = edge->ladder;
+    int steps = climb ? NAV_CLIMB_STEPS : edge->window ? NAV_WINDOW_STEPS :
+                edge->drop ? NAV_DROP_STEPS : NAV_HOP_STEPS;
     const float *from = g->nodes[a->anchor].pos, *to = g->nodes[a->next].pos;
     if (climb) {
         NavClimbPoint(from,to,a->hopStep+1,next);
         Host(s)->entities[a->agent.who.slot].pose.angles[1] =
             atan2f(to[1]-from[1],to[0]-from[0])*57.29578f;
-    } else NavHopPoint(from,to,a->hopRise,a->hopStep+1,next);
-    if (!ClearHull(s,a,next,NAV_CROUCH|NAV_AIR|(climb ? NAV_CLIMB : 0)))
+    } else NavHopPoint(from,to,a->hopRise,a->hopStep+1,steps,next);
+    int hull = NAV_CROUCH|NAV_AIR|(climb ? NAV_CLIMB : edge->window ? NAV_WINDOW : edge->drop ? NAV_DROP : 0);
+    if (!ClearHull(s,a,next,hull))
         return climb ? "blocked-ladder" : "blocked-hop";
     memcpy(Pos(s,a),next,sizeof(next));
     s->moves++;
-    if (++a->hopStep == (climb ? NAV_CLIMB_STEPS : NAV_HOP_STEPS)) {
+    if (++a->hopStep == steps) {
         a->anchor = a->next;
         a->next = -1;
         a->hopStep = a->hopRise = 0;
     }
-    return climb ? "ladder-up" : "wall-hop";
+    return climb ? "ladder-up" : edge->window ? "window-climb" : edge->drop ? "jump-down" : "wall-hop";
 }
 
 /* A placement animation can leave the actor at a scripted mark beside
@@ -675,6 +686,36 @@ static int Think(SpSquad *s, SpSoldier *a)
     return 1;
 }
 
+/* Local trigger contents distinguish axis, allies and neutral actors.
+   The map's team bits are in a different order from navigation masks.
+   Test the final pose even for actors moved by an animation this tick. */
+static int ActorContacts(SpSquad *s)
+{
+    SpWorld *w = s->nav->world;
+    SpHost *h = w->host;
+    for (unsigned i = 1; i < h->count; ++i) {
+        SpBody *b = w->bodies+i;
+        if ((b->trigger != SP_TOUCH && b->trigger != SP_ONCE) ||
+            b->dead || b->fired || !b->brush || !SpResolve(h,b->id)) continue;
+        const char *flags = SpRead(w->records+i,"spawnflags");
+        int teams = flags ? atoi(flags) & 7 : 0;
+        if (!teams) continue;
+        for (unsigned j = 0; j < s->count; ++j) {
+            SpSoldier *a = s->soldiers+j;
+            int bit = a->agent.team == NAV_AXIS ? 1 : a->agent.team == NAV_ALLY ? 2 : 4;
+            if (!(teams & bit) || !a->agent.who.slot || !Alive(s,a) ||
+                !s->inVolume(b->id,Pos(s,a))) continue;
+            if (!SpEmit(h,b->id,"trigger")) return 0;
+            h->queue[h->pending-1].attacker = a->agent.who;
+            if (b->trigger == SP_ONCE) {
+                b->fired = 1;
+                break;
+            }
+        }
+    }
+    return 1;
+}
+
 int ActorTick(SpSquad *s)
 {
     if (s->nav->changed && s->nav->changed(s->nav->context))
@@ -686,5 +727,5 @@ int ActorTick(SpSquad *s)
         else if (!a->passive && !Think(s, a))
             return 0;
     }
-    return !s->log || !ferror(s->log);
+    return (!s->inVolume || ActorContacts(s)) && (!s->log || !ferror(s->log));
 }

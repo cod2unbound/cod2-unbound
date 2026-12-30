@@ -65,9 +65,22 @@ mission's actual waves.
   different traversal. The audit does not infer extra links or adjust
   heights. Static prop models without brush collision are outside it.
   During scripted play the walking hull starts on nearby walkable ground,
-  up to 72 units below an elevated mark. The script and path search still
+  including solid brush models up to 72 units below an elevated mark.
+  The same step height applies on world geometry and brush models.
+  The script and path search still
   use the authored position. This lets a soldier pass under a low ceiling
   at the same height as the displayed model.
+  When an isolated animation mark shares its coordinates with a linked
+  node, a nearest-point search prefers the linked node. Orders naming a
+  particular node still use that node.
+* A matching `window_2` start and end use the installed `windowclimb`
+  clip and the script's 1.6 second crossing. The window frame and
+  solid movers still block it. The swept arc and its rise are estimates.
+  The player continues to use the normal movement mask.
+* Paired `jump_down_56` markers use the installed crouched jump clip.
+  Its 29 frames at 30 Hz round up to 20 simulation ticks. The arc
+  and rise are estimates. Check the full sweep against walls and movers.
+  The takeoff and its approach can overlap a player-only barrier.
 * At each tick, changes to a solid brush's pose or solidity trigger
   a check of links near the old and new bounds. Manual closures, claims
   and team danger zones are checked separately. A soldier whose next edge closes returns toward
@@ -85,9 +98,16 @@ choices. These are test inputs, pending measurements against gameplay.
 * Node stance comes from the kind. Corners permit standing and crouching.
   Explicit `script_team` is enforced. Other node spawn bits are retained
   verbatim. Their possible team or stance effects are unknown.
+* Walking and node occupancy use a scripted idle’s root translation
+  in the scene marker’s coordinate system. Paired actors can share a
+  marker. Using the loop boundary is an approximation for an idle with
+  motion inside the cycle. This leaves script and render origins intact.
 * The player-sized width is 30 units. Standing, crouching and prone
   heights are 72, 50 and 30. Eye heights are 60, 38 and 20. The movement
-  and sight masks are 0x02810011 and 0x02802001. The clearance test
+  mask is 0x02820011 for scripted soldiers and 0x02810011 for the
+  player and the raw graph audit. The installed map materials and
+  the local surface flag table distinguish monsterclip (0x20000)
+  from playerclip (0x10000). Sight uses 0x02802001. The clearance test
   does not measure the original actor capsule.
 * Sight is omnidirectional up to 900 units. The nearest visible opponent
   wins with entity slot as a tie break. Shots are heard within 640 units
@@ -103,7 +123,8 @@ choices. These are test inputs, pending measurements against gameplay.
   segment. There is no weapon spread, damage falloff or animation.
 * In the window, the installed weapon files supply damage, range, body
   multipliers, melee damage and explosion values. The accuracy curve
-  currently spans 8,192 units. A miss offsets the target by 32 units.
+  currently spans 8,192 units. A miss aims 32 units to the side of
+  the target, or 48 units for a prone target.
   The firing and aim heights for standing, crouching and prone actors
   are 57/47, 37/32 and 16/14. Grenade clearance and flight time,
   the three-tick flinch and the fallback body dimensions in `combat.c`

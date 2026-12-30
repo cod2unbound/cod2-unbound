@@ -281,8 +281,10 @@ int SpHurtBy(SpWorld *w, SpId id, int damage, SpId attacker)
     SpCommand *event = &w->host->queue[w->host->pending-1];
     event->amount = damage;
     event->attacker = attacker;
-    if (b->trigger == SP_DAMAGE && !SpEmit(w->host, id, "trigger"))
-        return 0;
+    if (b->trigger == SP_DAMAGE) {
+        if (!SpEmit(w->host, id, "trigger")) return 0;
+        w->host->queue[w->host->pending-1].attacker = attacker;
+    }
     if (b->health > 0 && (b->health -= damage) <= 0) {
         b->dead = 1;
         b->solid = w->host->entities[id.slot].visible = 0;
@@ -320,10 +322,14 @@ static unsigned UseTarget(SpWorld *w)
     unsigned target = 0;
     for (unsigned i = 1; i < w->host->count; ++i) {
         SpBody *b = w->bodies+i;
-        if (b->trigger != SP_USE || b->dead || b->fired || !SpResolve(w->host,b->id)) continue;
+        if (b->dead || b->fired) continue;
+        SpEntity *e = w->host->entities+i;
+        int offer = !b->trigger && e->visible && !strcmp(Value(w->records+i,"useable"),"1")
+            && *Value(w->records+i,"hintstring");
+        if ((!offer && b->trigger != SP_USE) || !SpResolve(w->host,b->id)) continue;
         float score = b->inside ? -256 : INFINITY;
-        if (b->brush && w->useScore && !strcmp(Value(w->records+i,"classname"),"trigger_use"))
-            score = w->useScore(w,b,&w->host->entities[i].pose);
+        if (w->useScore && (offer || (b->brush && !strcmp(Value(w->records+i,"classname"),"trigger_use"))))
+            score = w->useScore(w,b,&e->pose);
         if (score < best) {
             best = score;
             target = i;
@@ -347,6 +353,11 @@ int SpCheckTriggers(SpWorld *w, int use, SpContact contact)
     for (unsigned i = 1; i < h->count; i++) {
         SpBody *b = w->bodies + i;
         if (!b->trigger || b->dead || b->fired || b->trigger == SP_DAMAGE || !SpResolve(h, b->id))
+            continue;
+        /* SP_trigger_multiple omits the player contents bit on flag 8.
+           Actor and vehicle contacts are checked independently. */
+        if ((b->trigger == SP_ONCE || b->trigger == SP_TOUCH) &&
+            (atoi(Value(w->records+i,"spawnflags")) & 8))
             continue;
         SpPose *pose = &h->entities[i].pose;
         const float *o = pose->origin;

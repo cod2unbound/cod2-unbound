@@ -4,6 +4,9 @@
 #define CHECK(x) do { if (!(x)) { fprintf(stderr,"driver failed at line %d\n",__LINE__); return 1; } } while (0)
 int main(void)
 {
+    /* This bearing differs by one float step with the Mac single-precision routine. */
+    CHECK(SpDriveAngle(71,6) == 0x1.54ada8p+6f);
+    CHECK(SpDriveAngle(-71,6) == -0x1.54ada8p+6f);
     CHECK(SpDriveRange((float[]){0,1,.001f},2000) > 1600);
     CHECK(SpDriveRange((float[]){0,1,.001f},900) == 900);
     CHECK(SpDriveRange((float[]){10,500,1},900) == 500);
@@ -76,5 +79,15 @@ int main(void)
     o.warning = 1;
     t.fire = 32;
     CHECK(!SpReposition(&t,&o));
+    /* A prone turn into a wall can leave the view fixed indefinitely. */
+    t = (SpTactics){0};
+    o = (SpObservation){.tick=40,.warning=1,.yaw=71};
+    for (; o.tick <= 55; ++o.tick) SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"c") && c.yaw == 79);
+    for (; o.tick <= 68; ++o.tick) {
+        o.yaw = c.yaw;
+        SpReact(&t,&o,&c);
+    }
+    CHECK(!strcmp(c.keys,"z"));
     return 0;
 }

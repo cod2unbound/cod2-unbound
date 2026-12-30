@@ -124,7 +124,7 @@ static float ClipTime(const SpTrack *track, unsigned tick)
 }
 
 static int DrawRigAtTick(SpRig *rig, const float *origin, const float *angles, int firstPerson, int rootMotion,
-                const SpCastMember *actor, unsigned tick)
+                const SpCastMember *actor, unsigned tick, float windowTime)
 {
     if (!rig->object)
         return 0;
@@ -133,6 +133,8 @@ static int DrawRigAtTick(SpRig *rig, const float *origin, const float *angles, i
         DObjUpdateClientInfo(rig->object, SP_TICK_MS * .001f);
     if (rig->tree && actor && actor->motion.animation)
         XAnimSetTime(rig->tree,1,ClipTime(&actor->motion,tick));
+    else if (rig->tree && windowTime >= 0)
+        XAnimSetTime(rig->tree,1,windowTime);
     if (!CL_DObjCreateSkelForBones(rig->object, bits, 0)) {
         DObjCalcAnim(rig->object, bits);
         DObjCalcSkel(rig->object, bits);
@@ -152,7 +154,7 @@ static int DrawRigAtTick(SpRig *rig, const float *origin, const float *angles, i
 
 int SpRigDraw(SpRig *rig, const float *origin, const float *angles, int firstPerson, int rootMotion)
 {
-    return DrawRigAtTick(rig,origin,angles,firstPerson,rootMotion,NULL,0);
+    return DrawRigAtTick(rig,origin,angles,firstPerson,rootMotion,NULL,0,-1);
 }
 
 #include "live.h"
@@ -204,12 +206,13 @@ static void Settle(SpMission *mission, SpPose *pose, const SpCastMember *a, int 
     SpPose p = *pose;
     /* Path nodes can be above ground. Settle the visual root on a
        walkable surface without shifting attached riders or jumps. */
-    if (posture != NAV_AIR && posture != NAV_CLIMB && Human(mission,a) && !e->parent.generation && (!a->scripted || fabsf(a->finish[2]) < 8)) {
+    if (posture != NAV_AIR && posture != NAV_CLIMB && posture != NAV_WINDOW && posture != NAV_DROP &&
+        Human(mission,a) && !e->parent.generation && (!a->scripted || fabsf(a->finish[2]) < 8)) {
         vec3_t to, mins = {-4,-4,0}, maxs = {4,4,8};
         memcpy(to,p.origin,sizeof(to));
         to[2] -= 72;
         trace_t hit;
-        SpTrace(mission->world,&hit,p.origin,to,mins,maxs,0x02810011);
+        SpTrace(mission->world,&hit,p.origin,to,mins,maxs,NAV_ACTOR_MASK);
         if (!hit.startsolid && hit.fraction < 1 && hit.normal[2] > .65f)
             p.origin[2] -= hit.fraction*72;
     }
@@ -229,7 +232,8 @@ static int TracePose(const SpPose *pose, const SpCastMember *a, int rifle,
     extern void *imp_bulletPriorityMap, *imp_riflePriorityMap;
     SpPose p = *pose;
     SpEntity *e = level->world->host->entities+p.id.slot;
-    int posture = SpActorPosture(p.id);
+    float windowTime;
+    int posture = SpActorPosture(p.id,&windowTime);
     Settle(level,&p,a,posture,e);
     float delta[3], length = 0, projection = 0;
     for (int j = 0; j < 3; ++j) {
@@ -241,7 +245,8 @@ static int TracePose(const SpPose *pose, const SpCastMember *a, int rifle,
     for (int j = 0; j < 3; ++j)
         if (fabsf(from[j]+delta[j]*t-p.origin[j]) > 112+fabsf(a->finish[j])) return 0;
     const char *clip = a->motion.animation;
-    if (!clip && Human(level,a)) clip = RestPose(a,posture);
+    if (!clip && Human(level,a)) clip = posture == NAV_WINDOW ? "windowclimb" :
+        posture == NAV_DROP ? "jump_down_56" : RestPose(a,posture);
     SpRig rig = {0};
     if (clip) {
         typedef struct Entry { const char *clip; XAnim *anims; XAnimTree *tree; struct Entry *next; } Entry;
@@ -262,7 +267,8 @@ static int TracePose(const SpPose *pose, const SpCastMember *a, int rifle,
         rig.anims = entry->anims;
         rig.tree = entry->tree;
         SpRigPlay(&rig,1,1,0);
-        XAnimSetTime(rig.tree,1,a->motion.animation ? ClipTime(&a->motion,level->world->host->state.tick) : 0);
+        XAnimSetTime(rig.tree,1,a->motion.animation ? ClipTime(&a->motion,level->world->host->state.tick) :
+                     fmaxf(0,windowTime));
     }
     DObjModel_s parts[3] = {0};
     int count = 0;
@@ -351,10 +357,13 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
     float distance2 = dx*dx+dy*dy;
     int walking = same && !e->parent.generation && distance2 > .01f && distance2 < 16*16;
     float direction = walking ? atan2f(dy,dx)*(180/(float)M_PI) : v->direction;
-    int posture = SpActorPosture(pose->id);
+    float windowTime;
+    int posture = SpActorPosture(pose->id,&windowTime);
     const char *clip = a->motion.animation;
     if (!clip && Human(mission,a)) {
         if (posture == NAV_CLIMB) clip = "ladder_climbup";
+        else if (posture == NAV_WINDOW) clip = "windowclimb";
+        else if (posture == NAV_DROP) clip = "jump_down_56";
         else if (posture == NAV_AIR) clip = "traverse_wallhop";
         else if (posture == NAV_CROUCH && walking) clip = "crouchwalk_loop";
         else if (walking) clip = a->weapon ? "patrolwalk_swagger" : "standunarmed_walk_plain";
@@ -384,8 +393,12 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
         SpRigPlay(&v->rig,1,a->motion.rate,0);
     }
     if (aimed) {
-        for (int i = 1; i <= 3; ++i)
-            XAnimSetGoalWeight(v->rig.tree,i,a->directions[0]*a->directions[i],0,a->motion.rate,0,1,changed);
+        for (int i = 1; i <= 3; ++i) {
+            int look = a->scripted && i > 1;
+            XAnimSetGoalWeight(v->rig.tree,i,a->directions[0]*a->directions[i],0,
+                               look ? a->face.rate : a->motion.rate,0,1,changed);
+            if (look) XAnimSetTime(v->rig.tree,i,ClipTime(&a->face,mission->world->host->state.tick));
+        }
     }
     if (face && (changed || v->faceBegan != a->face.began)) {
         v->faceBegan = a->face.began;
@@ -398,7 +411,8 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
         if (!a->motion.animation && walking) p.angles[1] = direction;
         Settle(mission,&p,a,posture,e);
         if (!InView(camera,v->rig.object,&p,a)) return 1;
-        DrawRigAtTick(&v->rig,p.origin,p.angles,0,a->motion.animation && a->scripted,a,mission->world->host->state.tick);
+        DrawRigAtTick(&v->rig,p.origin,p.angles,0,a->motion.animation && a->scripted,a,
+                      mission->world->host->state.tick,windowTime);
     }
     return 1;
 }

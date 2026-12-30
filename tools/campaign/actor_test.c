@@ -161,6 +161,7 @@ static uint64_t Run(FILE *log)
 static int Obstacle(void *context, const float *from, const float *to, int stance)
 {
     int ceiling = *(int *)context;
+    if (ceiling == 3) return !(stance & NAV_DROP);
     if (ceiling == 2) return stance == NAV_STAND;
     if ((stance & NAV_AIR) && ceiling) return 1;
     return from[0] <= 40 && to[0] >= 30 && (from[2] < 24 || to[2] < 24);
@@ -314,11 +315,83 @@ static void Traversal(void)
         if (i == 14) assert(h.entities[1].pose.origin[0] == 0 && h.entities[1].pose.origin[2] == 72);
     }
     assert(a->arrived && !a->hopStep);
+    edge.ladder = 0;
+    edge.window = 1;
+    nodes[1].pos[2] = 0;
+    a->agent.stances = NAV_ANY;
+    ceiling = 1;
+    NavCheckLinks(&g);
+    assert(edge.collision && !NavOpen(&g,0,1,a->agent));
+    ceiling = 0;
+    NavCheckLinks(&g);
+    assert(!edge.collision && edge.clearance >= 24);
+    h.entities[1].pose.origin[0] = h.entities[1].pose.origin[2] = 0;
+    a->anchor = a->next = -1;
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    for (int i = 1; i <= NAV_WINDOW_STEPS; ++i) {
+        assert(ActorTick(&squad));
+        if (i == NAV_WINDOW_STEPS/2) assert(h.entities[1].pose.origin[2] >= 24);
+    }
+    assert(!a->hopStep && NavDistance2(h.entities[1].pose.origin,nodes[1].pos) < .01f);
+    edge.window = 0;
+    edge.drop = 1;
+    nodes[0].pos[2] = 56;
+    ceiling = 1;
+    NavCheckLinks(&g);
+    assert(edge.collision);
+    ceiling = 3;
+    NavCheckLinks(&g);
+    assert(!edge.collision && edge.clearance);
+    memcpy(h.entities[1].pose.origin,nodes[0].pos,sizeof(nodes[0].pos));
+    a->anchor = a->next = -1;
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    for (int i = 1; i <= NAV_DROP_STEPS; ++i) {
+        assert(ActorTick(&squad));
+        if (i < NAV_DROP_STEPS) assert(a->hopStep == i);
+    }
+    assert(!a->hopStep && NavDistance2(h.entities[1].pose.origin,nodes[1].pos) < .01f);
+    SpEnd(&h);
+}
+
+static int InBrush(SpId id, const float *p)
+{
+    return id.slot >= 1 && id.slot <= 3 && p[0] > 0;
+}
+
+static void TeamContacts(void)
+{
+    const char map[] =
+        "{\"classname\" \"trigger_multiple\" \"model\" \"*1\" \"spawnflags\" \"10\"}"
+        "{\"classname\" \"trigger_once\" \"model\" \"*2\" \"spawnflags\" \"9\"}"
+        "{\"classname\" \"trigger_multiple\" \"model\" \"*3\"}";
+    SpHost h = {0};
+    SpRecord records[8] = {0};
+    SpWorld w;
+    SpSquad squad;
+    Nav g = {.world=&w};
+    assert(SpBegin(&h, 8, 1) && SpSpawn(&h));
+    assert(SpParse(&h, records, map, sizeof(map)));
+    assert(SpSpawn(&h) && SpSpawn(&h) && SpPrepare(&w,&h,records,""));
+    assert(ActorInit(&squad,&g,3,7,NULL));
+    squad.inVolume = InBrush;
+    assert(ActorAdd(&squad,h.entities[0].pose.id,NAV_ALLY,1));
+    assert(ActorAdd(&squad,h.entities[4].pose.id,NAV_ALLY,1));
+    assert(ActorAdd(&squad,h.entities[5].pose.id,NAV_AXIS,1));
+    h.entities[0].pose.origin[0] = 1;
+    assert(ActorTick(&squad) && !h.pending);
+    h.entities[4].pose.origin[0] = h.entities[5].pose.origin[0] = 1;
+    assert(ActorTick(&squad) && h.pending == 2);
+    assert(h.queue[0].source.slot == 1 && h.queue[0].attacker.slot == 4);
+    assert(h.queue[1].source.slot == 2 && h.queue[1].attacker.slot == 5);
+    assert(ActorTick(&squad) && h.pending == 3 && h.queue[2].attacker.slot == 4);
+    w.bodies[4].dead = 1;
+    assert(ActorTick(&squad) && h.pending == 3);
     SpEnd(&h);
 }
 
 int main(void)
 {
+    TeamContacts();
     CrowdedStart();
     CrowdedCorner();
     Traversal();

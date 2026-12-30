@@ -6,6 +6,15 @@
 #include <string.h>
 
 static SpMission *mission;
+static int ScriptThrow(int index, const float *from, const float *to, float fuse)
+{
+    assert(index == 1 && from[0] == 20 && to[1] == 80 && fuse == 7);
+    SpProjectile *g = SpFreeProjectile(mission->projectiles);
+    assert(g);
+    g->index = index;
+    return 1;
+}
+
 static int Profile(int index, float *speed, float *fuse, int *gravity)
 {
     assert(index == 1);
@@ -38,6 +47,12 @@ static int Contact(const SpBody *b, const SpPose *pose, const float *point)
     return point[0] == pose->origin[0];
 }
 
+static int GrenadeSweep(const SpBody *b, const SpPose *pose, const float *from, const float *to)
+{
+    assert(b->brush == 3 && from[0] == -20 && to[0] == 20);
+    return 1;
+}
+
 static int Step(SpHost *h)
 {
     h->entities[0].pose.origin[0] = 10 * h->state.tick;
@@ -48,6 +63,8 @@ static int Step(SpHost *h)
         assert(SpHurt(mission->world,h->entities[0].pose.id,7));
         mission->projectiles[0].index = 1;
         mission->projectiles[0].origin[0] = 20;
+        mission->flight[0].from[0] = -20;
+        mission->flight[0].damage = 63;
         assert(!strcmp(SpRead(mission->world->records+2,"aimassist"),"1"));
     }
     if (h->state.tick == 6) {
@@ -123,7 +140,9 @@ int main(void)
     SpProjectile flying[SP_PROJECTILES] = {0};
     mission->projectiles = flying;
     mission->throwProfile = Profile;
+    mission->throwTo = ScriptThrow;
     mission->projectileContact = Contact;
+    mission->grenadeSweep = GrenadeSweep;
     SpHost *h = mission->world->host;
     assert(SpAdvance(h, 6 * SP_TICK_MS, Step, NULL, NULL));
     assert(!mission->display.rumbles[0].def);
@@ -134,6 +153,8 @@ int main(void)
     assert(flying[0].velocity[0] == -60 && !flying[0].velocity[1] && flying[0].velocity[2] == 40);
     assert(flying[1].index == 1 && flying[1].until == 66 && flying[1].origin[2] == 80);
     assert(flying[1].velocity[0] > 0 && flying[1].velocity[2] > 0);
+    assert(flying[2].index == 1 && flying[2].owner.slot == 5);
+    assert(flying[3].index == 1 && flying[3].owner.slot == 5);
     assert(h->entities[0].pose.origin[0] == 60);
     assert(mission->world->blockedButtons == (SP_BLOCK_STAND|SP_CAMERA_CUT|0x240));
     assert(!*mission->display.music && mission->display.musicSerial == 2 && mission->display.musicFadeMs == 750);

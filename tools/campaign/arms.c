@@ -171,6 +171,7 @@ int SpArmsInit(SpMission *mission)
     mission->tryThrow = TryThrow;
     mission->throwProfile = ThrowProfile;
     mission->projectileContact = SpContactProjectile;
+    mission->grenadeSweep = SpGrenadeSweep;
     arms.inv = &mission->inventory;
     BG_ClearWeaponDef();
     arms.hole = CL_RegisterMaterial("decal_bullethole1", 7);
@@ -388,6 +389,7 @@ static int Fire(SpWorld *world, WeaponDef *def)
     SpGunNoise(shooter,s->eye);
     if (!hit.startsolid)
         surface = Targets(world,surface,&hit,s->eye,end,def,0,&part);
+    if (!hit.startsolid) SpBulletPass(shooter,s->eye,end,hit.fraction);
     Sound(*def->szFireSoundPlayer ? def->szFireSoundPlayer : def->szFireSound, s->eye);
     ++arms.shots;
     fprintf(stderr, "Shot tick %u fraction %.4f\n", s->tick, hit.fraction);
@@ -478,6 +480,8 @@ static int Grenades(SpPlayer *p)
             g->index = 0;
             continue;
         }
+        memcpy(arms.mission->flight[i].from,g->origin,sizeof(g->origin));
+        arms.mission->flight[i].damage = def->iExplosionInnerDamage;
         CallsAdvanceFlight(p,g,i,def->parallelBounce,def->perpendicularBounce);
     }
     return 1;
@@ -622,7 +626,8 @@ float SpArmsZoom(refdef_t *camera)
         WeaponDef *def = BG_GetWeaponDef(id);
         if (def->fAdsZoomFov > 0) {
             camera->fov_x += ps->fWeaponPosFrac * (def->fAdsZoomFov-camera->fov_x);
-            camera->fov_y = atanf(tanf(camera->fov_x*(float)M_PI/360)*camera->height/camera->width)*360/(float)M_PI;
+            double half = tan(camera->fov_x*(M_PI/360))*camera->height/camera->width;
+            camera->fov_y = (float)(atan(half)*(360/M_PI));
         }
         if (ps->fWeaponPosFrac > 0 && def->szOverlayMaterial && *def->szOverlayMaterial)
             return .9f*fminf(def->overlayWidth,def->overlayHeight)/480;

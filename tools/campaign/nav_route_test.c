@@ -27,6 +27,16 @@ int main(void)
     }
     NavAgent a = {SpSpawn(&h)->pose.id, NAV_ALLY, NAV_ANY, -1};
     NavAgent b = {SpSpawn(&h)->pose.id, NAV_AXIS, NAV_ANY, -1};
+    /* A named animation mark can share the origin of a path node.
+       An isolated mark must not hide the connected route. */
+    nodes[0].count = 0;
+    nodes[0].pos[0] = nodes[0].pos[1] = 40;
+    assert(NavNearest(&g,nodes[0].pos,a) == 1);
+    nodes[1].disabled = 1;
+    assert(NavNearest(&g,nodes[0].pos,a) == 0);
+    nodes[1].disabled = 0;
+    nodes[0].pos[0] = nodes[0].pos[1] = 0;
+    nodes[0].count = 3;
     double cost;
     assert(NavNext(&g, 0, 3, a, &cost) == 1 && cost == 4);
     links[2].blocked = links[3].blocked = links[4].blocked = 1;

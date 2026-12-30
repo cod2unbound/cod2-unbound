@@ -278,10 +278,12 @@ void MissionBind(void)
     MissionField("int", "anim_prevputguninhandtime");
     MissionField("int", "anim_suppressingenemy");
     MissionField("string", "anim_pose");
+    MissionField("float", "suppressionwait");
     Scr_AllocGameVariable();
     Scr_SetClassMap(0);
     MissionPresentation(&mission.live.display, &host);
     ActorVMBind();
+    MissionField("int", "useable");
     for (unsigned i = 0; i < fieldCount; ++i)
         Scr_AddClassField(0, fields[i], i);
 }
@@ -310,7 +312,8 @@ void Scr_GetObjectField(unsigned cls, int n, int field)
             PushField(field, v);
         else if (field == 3)
             Scr_AddString("");
-        else if ((field >= 7 && field < 10) || !strcmp(fields[field],"grenadeammo"))
+        else if ((field >= 7 && field < 10) || !strcmp(fields[field],"grenadeammo") ||
+                 !strcmp(fields[field],"useable"))
             Scr_AddInt(0);
     }
 }
@@ -520,8 +523,12 @@ static void CullFog(void) { Fog(0); }
 /* Index by kind as well as name. The scene consumer loads these resources. */
 static int Register(const char *kind, const char *name)
 {
+    /* G_ModelIndex compares without regard to case. The first spelling
+       is also a script array key, including for damaged tank models. */
+    int model = !strcmp(kind,"model");
     for (unsigned i = 0; i < mission.resources; ++i)
-        if (!strcmp(mission.assets[i].kind, kind) && !strcmp(mission.assets[i].name, name))
+        if (!strcmp(mission.assets[i].kind, kind) &&
+            !(model ? strcasecmp(mission.assets[i].name,name) : strcmp(mission.assets[i].name,name)))
             return i + 1;
     if (!*name || mission.resources == 8192)
         Failure("resource", mission.resources);
@@ -709,7 +716,7 @@ static void SetModel(scr_entref_t ref)
     SpEntity *e = Entity(ref.classnum, ref.entnum);
     const char *name = Scr_GetString(0);
     e->pose.model = *name ? Register("model", name) : 0;
-    Write(ref.entnum, "model", Copy(name));
+    Write(ref.entnum, "model", e->pose.model ? mission.assets[e->pose.model-1].name : "");
     if (ActorKind(ref.entnum) == 1) Actor(ref)->body = Read(ref.entnum,"model");
     e->visible = *name != 0;
 }
@@ -1082,21 +1089,18 @@ static void MagicGrenade(scr_entref_t ref)
 {
     Entity(ref.classnum,ref.entnum);
     const char *gun = Read(ref.entnum,"grenadeweapon");
-    const char *count = Read(ref.entnum,"grenadeammo");
-    int ammo = count ? atoi(count) : 0;
     int index = gun ? SpWeaponIndex(&mission.live.inventory,gun) : 0;
     vec3_t from,to;
     Scr_GetVector(0,from);
     Scr_GetVector(1,to);
     float fuse = Scr_GetNumParam() > 2 ? Scr_GetFloat(2) : 0;
-    if (!mission.live.throwTo || !index || ammo <= 0 || !(fuse >= 0 && fuse < 3600))
+    /* Trainyard repeatedly credits the first surviving soldier for
+       throws from map points. Only his own animation spends ammo. */
+    if (!mission.live.throwTo || !index || !(fuse >= 0 && fuse < 3600))
         Stop("method magicgrenade-unavailable");
     SpProjectile *g = SpFreeProjectile(mission.live.projectiles);
     if (!g || !mission.live.throwTo(index,from,to,fuse)) Stop("method magicgrenade-capacity");
     g->owner = host.entities[ref.entnum].pose.id;
-    char left[16];
-    snprintf(left,sizeof(left),"%d",ammo-1);
-    Write(ref.entnum,"grenadeammo",Copy(left));
 }
 
 static void ClosestEnt(void)
@@ -1500,7 +1504,8 @@ static void SetAnim(scr_entref_t ref)
             !strncmp(a->motion.animation,"minorpain_",10) && a->painWeight >= Scr_GetFloat(1)) return;
         a->painWeight = Scr_GetFloat(1);
     }
-    if (!strncmp(node->name,"combat_",7) && CallsDirection(Actor(ref),node->name,Scr_GetFloat(1))) return;
+    if ((!strncmp(node->name,"combat_",7) || !strncmp(node->name,"scripted",8)) &&
+        CallsDirection(Actor(ref),node->name,Scr_GetFloat(1))) return;
     if (!strcmp(node->name,"scripted_look_straight") || !strcmp(node->name,"scripted_talking")) {
         Actor(ref)->lookWeight = Scr_GetFloat(1);
         return;
@@ -1643,6 +1648,18 @@ void MissionRange(const char *name, float fight, float distance)
 static void WeaponFight(void) { Scr_AddFloat(ranges[SpWeaponIndex(&mission.live.inventory,Scr_GetString(0))][0]); }
 static void WeaponMax(void) { Scr_AddFloat(ranges[SpWeaponIndex(&mission.live.inventory,Scr_GetString(0))][1]); }
 
+void MissionNearMiss(SpId id, const float *point, const float *body)
+{
+    const char *wait = Read(id.slot,"suppressionwait");
+    float seconds = wait ? strtof(wait,NULL) : 0;
+    if (!(seconds > 0 && seconds <= 3600) || !lineTrace ||
+        lineTrace(&levelWorld,point,body,id).fraction < 1) return;
+    char value[24];
+    unsigned ticks = (unsigned)ceilf(seconds*1000/SP_TICK_MS);
+    snprintf(value,sizeof(value),"%u",host.state.tick+ticks);
+    Write(id.slot,"suppresseduntil",Copy(value));
+}
+
 static void Suppressed(scr_entref_t ref)
 {
     Entity(ref.classnum,ref.entnum);
@@ -1749,6 +1766,22 @@ static void LookAtText(scr_entref_t ref)
     }
 }
 static void SetHint(scr_entref_t ref) { Flag(ref,"hintstring",Copy(Scr_GetType(0)==3 ? Scr_GetIString(0) : Scr_GetString(0))); }
+static void SetCursorHint(scr_entref_t ref)
+{
+    /* A soldier can offer custom Use text without an icon. Do not
+       discard the text or claim support for other cursor images. */
+    if (strcasecmp(Scr_GetString(0),"HINT_NONE")) Stop("method setcursorhint icon");
+    Flag(ref,"cursorhint","HINT_NONE");
+}
+static void GrenadeTouch(scr_entref_t ref, const char *enabled)
+{
+    Entity(ref.classnum,ref.entnum);
+    if (levelWorld.bodies[ref.entnum].trigger != SP_DAMAGE)
+        Stop("method grenade-touch-target");
+    Write(ref.entnum,"grenadetouchdamage",enabled);
+}
+static void EnableGrenadeTouch(scr_entref_t ref) { GrenadeTouch(ref,"1"); }
+static void DisableGrenadeTouch(scr_entref_t ref) { GrenadeTouch(ref,NULL); }
 
 static void StartTransform(int angles)
 {
@@ -1946,6 +1979,9 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "makevehicleunusable")) return (BuiltinMethod)VehicleLock;
     if (!strcmp(name, "enablelinkto")) return (BuiltinMethod)EnableLink;
     if (!strcmp(name, "sethintstring")) return (BuiltinMethod)SetHint;
+    if (!strcmp(name, "setcursorhint")) return (BuiltinMethod)SetCursorHint;
+    if (!strcmp(name, "enablegrenadetouchdamage")) return (BuiltinMethod)EnableGrenadeTouch;
+    if (!strcmp(name, "disablegrenadetouchdamage")) return (BuiltinMethod)DisableGrenadeTouch;
     if (!strcmp(name, "detachall")) return (BuiltinMethod)DetachAll;
     if (!strcmp(name, "attachpath")) return (BuiltinMethod)AttachPath;
     if (!strcmp(name, "setpotentialthreat")) return (BuiltinMethod)PotentialThreat;
@@ -2036,6 +2072,20 @@ static void Land(SpPose *pose, const float *offset)
     pose->angles[1] += offset[3];
 }
 
+/* Paired idle clips can share one scene marker but put their actors
+   far apart. The loop boundary carries the authored root translation.
+   Leave the marker in place for rendering and script coordinates. */
+int MissionIdleOrigin(SpId id, float *out)
+{
+    if (!MissionAnimating(id)) return 0;
+    const SpCastMember *a = mission.live.actors[id.slot];
+    if (!a->motion.loop) return 0;
+    SpPose pose = host.entities[id.slot].pose;
+    Land(&pose,a->finish);
+    memcpy(out,pose.origin,sizeof(pose.origin));
+    return 1;
+}
+
 /* Expose the actual flying prop to getentarray and istouching. The
    renderer owns its model, and the script VM owns its entity lifetime. */
 static void SyncProjectiles(void)
@@ -2043,6 +2093,8 @@ static void SyncProjectiles(void)
     if (!mission.live.projectiles) return;
     for (unsigned i = 0; i < SP_PROJECTILES; ++i) {
         SpProjectile *g = mission.live.projectiles+i;
+        int damage = mission.live.flight[i].damage;
+        mission.live.flight[i].damage = 0;
         SpEntity *e = SpResolve(&host,g->id);
         if (!g->index) {
             if (e) Delete((scr_entref_t){.entnum = g->id.slot});
@@ -2064,6 +2116,14 @@ static void SyncProjectiles(void)
             SpBodyFor(&levelWorld,g->id);
         }
         memcpy(e->pose.origin,g->origin,sizeof(g->origin));
+        if (damage <= 0 || !mission.live.grenadeSweep) continue;
+        for (unsigned j = 1; j < host.count; ++j) {
+            SpBody *b = levelWorld.bodies+j;
+            if (b->trigger != SP_DAMAGE || b->dead || b->fired || b->damageable < 0 ||
+                !SpResolve(&host,b->id) || !Read(j,"grenadetouchdamage")) continue;
+            if (mission.live.grenadeSweep(b,&host.entities[j].pose,mission.live.flight[i].from,g->origin)
+                && !SpHurtBy(&levelWorld,b->id,damage,g->id)) Failure("grenade-touch",j);
+        }
     }
 }
 
@@ -2159,6 +2219,11 @@ int MissionTick(SpHost *h)
         if (trigger) {
             Scr_AddEntityNum(SpResolve(h,event->attacker) ? event->attacker.slot : 0, 0);
             count = 1;
+        } else if (event->amount > 0 && levelWorld.bodies[event->source.slot].trigger == SP_DAMAGE &&
+                   SpResolve(h,event->attacker) && !strcmp(Read(event->attacker.slot,"classname") ?: "","grenade")) {
+            Scr_AddEntityNum(event->attacker.slot,0);
+            Scr_AddInt(event->amount);
+            count = 2;
         } else if (event->amount > 0) {
             React(event);
             /* Script health changes have no shooter. Keep the same five

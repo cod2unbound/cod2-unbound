@@ -85,8 +85,8 @@ def drive_route(lines):
                     raise ValueError
             elif words[0] == 'compass':
                 _, until = words
-                ticks, radius, keys = int(until), 0, '.'
-                if not 1 <= ticks <= 72000:
+                ticks, radius, keys = 0 if until == 'plant' else int(until), 0, '.'
+                if until != 'plant' and not 1 <= ticks <= 72000:
                     raise ValueError
             elif words[0] == 'look':
                 _, length, yaw, pitch, keys = words
@@ -95,8 +95,9 @@ def drive_route(lines):
                     raise ValueError
             else:
                 raise ValueError
+            allowed = '.wasdxczegqrh12bvj' + ('f' if words[0] == 'look' else '')
             if (not all(math.isfinite(v) and abs(v) <= 1e6 for v in (x, y, z))
-                    or not 1 <= len(keys) <= 8 or set(keys) - set('.wasdxczegqrh12bvj')
+                    or not 1 <= len(keys) <= 8 or set(keys) - set(allowed)
                     or len(result) >= 256):
                 raise ValueError
         except ValueError as exc:
