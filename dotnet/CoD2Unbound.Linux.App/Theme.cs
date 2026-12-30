@@ -297,6 +297,18 @@ internal sealed partial class Window
         button#news:active,button#tile:active { background:@hover; }
         #plate { border:1px solid @edge; border-radius:16px; padding:16px; background:@soft; }
         #plate drawingarea { color:@accent; }
+        #server-tools button { padding:5px 9px; font-size:12px; }
+        #server-tools #segments button { padding:4px 8px; }
+        button#column { background:transparent; color:@secondary; border:0; padding:2px; font-size:12px; }
+        button#column:hover { background:@soft; color:@accent; }
+        #server-table button#tile { padding:8px; border-radius:14px; }
+        #server-table button#gold,#server-table button#quiet { padding:5px 8px; background:transparent; border-color:transparent; }
+        #server-table button#gold:hover,#server-table button#quiet:hover { background:@hover; }
+        #server-table #badge { font-size:11px; padding:1px 5px; }
+        #inspector { padding:14px; background:@panel; border:1px solid @edge; border-radius:20px; }
+        #inspector button#quiet { padding:2px 6px; font-size:12px; }
+        #inspector #map-name { color:@accent; font-size:12px; letter-spacing:1px; font-weight:700; }
+        #inspector button#primary { min-height:32px; }
         #current-server { background:alpha(@control,.12); border-radius:12px; }
         #badge { background:@soft; color:@secondary; padding:2px 7px; border-radius:999px; font-size:12px; }
         separator { background:@soft; min-height:1px; }

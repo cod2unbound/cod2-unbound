@@ -201,6 +201,12 @@ internal sealed partial class Window
         }
         if(jumpOpen&&jumpBox!=0){gtk_widget_grab_focus(jumpBox);gtk_editable_set_position(jumpBox,-1);}
         else if(focusSearch&&searchBox!=0)gtk_widget_grab_focus(searchBox);
+        if (serverSearchCursor is { } cursor && searchBox != 0 && launcher.Desktop.Page == LinuxPage.Servers && !jumpOpen)
+        {
+            gtk_widget_grab_focus(searchBox);
+            gtk_editable_set_position(searchBox, cursor);
+        }
+        serverSearchCursor = null;
         focusSearch=false;
         var page=launcher.Desktop.Page;
         if(lastPage!=page && page==LinuxPage.Servers && launcher.Desktop.Review==null) ServerRefreshOnOpen();
