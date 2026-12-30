@@ -235,6 +235,14 @@ Use Y or N for the mouse direction prompts.
 The prompts read the installed menu labels and recognized responses.
 Click a reply or use 1 to 4 for difficulty.
 
+Use `--config PATH` to read settings from a local configuration file.
+The client accepts numeric `sensitivity`, `m_pitch`, `m_yaw`, `snd_volume`,
+`cg_subtitles` and `r_fullscreen` values and a resolution such as
+`r_mode "1280x720"`. It ignores other commands and leaves the file alone.
+Switching away during a mission opens the pause menu and releases the
+mouse. Choose Resume to keep playing. Checks always use a window and
+keep recorded mouse turns independent of the selected sensitivity.
+
 For a direct start, add `--skill 0` for Recruit, `--skill 1` for Regular,
 `--skill 2` for Hardened or `--skill 3` for Veteran. Regular is the default.
 The training prompt can change your choice. A checkpoint keeps the
@@ -293,6 +301,16 @@ for a silent Moscow route. On macOS check the shader log with
 * On a presentation, `--check` advances the script or film to the end
   and draws at one-second intervals. Add `--skip` to request a skip at
   tick 50. Ordinary playback draws every simulation tick.
+  Presentation checks open no audio device. They run the native mixer
+  into memory and report the output frame count and peak each tick.
+  Compare the start of each `Picture` interval with the preceding
+  `Audio` playback position. The campaign driver submits a short
+  buffer when no complete block remains and the mixer has room.
+  At natural EOF the final mix interval runs before the channel is
+  released. A skip stops the channel immediately. Compare played
+  milliseconds with the file's audio sample count, since some films
+  have silent pictures after the last audio packet.
+  Slideshow captions follow the selected sound alias and its duration.
 
 The driver streams a catalogue of local scripts and entity fields to the
 client. The VM library owns the level and isolates its private compiler
@@ -358,8 +376,10 @@ visibility through fog and smoke, and an unobstructed ray to the animated
 body. The driver clips that ray at the first bullet obstruction, even
 when the visibility mask lets the camera see past it. Through a scope
 it checks only the inner 90% of the lens diameter,
-an estimate to keep the dark rim out of the scan. It samples several heights and
-can miss a moving pose or a soldier partly behind cover. It cannot
+an estimate to keep the dark rim out of the scan. Under fire it also
+checks eight units either side of the centre at five heights. These
+estimated shoulder positions still require a hit on the visible pose.
+It can miss a moving soldier or one partly behind cover. It cannot
 identify unrecognized uniforms. The driver holds fire when a soldier's
 body animation shows surrender. The soldier still blocks shots aimed
 at anyone behind him. The driver uses neither an enemy's
@@ -377,6 +397,13 @@ to allow for the lower barrel and uneven ground. For automatic shots
 the driver waits for the barrel to point within an estimated 48 units
 horizontally and 36 vertically. From 1,200 units out it aims 36 units
 high to account for the difference between the sight and muzzle.
+
+When the damage warning is visible and the target has disappeared,
+the driver briefly crouches if a five-tick scan turns less than half
+as far as requested. This is a test control estimate. To inspect shot
+timing, set `COD2_CAMPAIGN_COMBAT=1`. The client logs the requested
+recovery and next eligible tick, weapon curve at the target's range,
+script multiplier, miss decision and successful grenade releases.
 
 For a known route, give `--route FILE` a private text file. Use up to
 1024 instructions, with `#` for comments. These are control instructions only.
@@ -396,6 +423,11 @@ For a known route, give `--route FILE` a private text file. Use up to
   combat and detours. Check the route for hazards such as minefields.
 * `look TICKS YAW PITCH KEYS` faces a direction and holds controls for
   the given number of input ticks. A negative pitch looks up.
+* `move TICKS YAW KEYS` keeps moving on foot even under fire. It holds
+  the current pitch and uses only movement, jump and stance keys.
+  For example, `move 30 40 s` backs away instead of stopping to shoot.
+  After a timed compass leg it starts at the deadline, even when
+  taking cover. Menus, frozen controls and mounted guns take priority.
 * `watch TICKS PITCH KEYS` looks along the compass bearing at a fixed
   pitch. Use `h` to watch through a scope. When an objective has several
   dots and no main position, scan them in turn every five seconds.
@@ -429,10 +461,31 @@ around obstacles. It also backs up if 14 successive pivot commands
 leave the heading unchanged. For a visible gun or tank it uses estimated braking
 and retreat distances of 1,200 and 480 units to leave room for a blast.
 The recovery timing and steering thresholds are test choices.
-Combat pauses a leg and keeps its crouch or prone stance while firing.
+Except during a `move`, combat pauses a leg and keeps its crouch or
+prone stance while firing.
 Compass navigation resumes after the last leg.
 The steering distances, aim samples, fire cadence, fog threshold, recovery
 and withdrawal delays are test choices. They do not set game rules.
+
+### Following the campaign in one window session
+
+Use the same client and private output with `--check --session DIR --skill 0`
+to choose New Game on Recruit from the menu. Omit the skill to choose
+Resume Game. Add `--map NAME` with a skill to choose an unlocked mission
+from the list. Use the menu's target name, which can be a briefing.
+This check uses `session-profile`, separate from normal play. The menu,
+briefings and missions run in successive client processes under one
+controller. A stage can only advance through its normal handoff.
+
+Put a private `NAME.route` in DIR for each playable stage. An empty file
+uses the compass. Supply `moscow.training` for the opening training input.
+After a checkpoint use `NAME-TICK.route` with controls from that tick
+onward. A missing input file stops the check and leaves Resume Game
+available. A death retries the last confirmed checkpoint up to three
+times per stage. The log reports verified restores separately from fresh
+starts. A tick limit (`--drive`, default 72000 per stage), a locked choice
+or an early return to the menu fails the check. Only finishing the credits
+passes. Use `--sparse` to draw fewer mission frames.
 
 Use `--sparse` to draw only requested frames while exploring routes.
 Movement, scripts, weapon traces and sound scheduling still run every

@@ -31,7 +31,7 @@ typedef SpRecord Record;
 static SpWorld levelWorld;
 typedef struct {
     Setting settings[512];
-    Asset assets[8192];
+    Asset assets[SP_MISSION_ASSETS];
     SpEffect effects[2048];
     unsigned effectCount, messages;
     unsigned variables, resources;
@@ -562,7 +562,7 @@ static int Register(const char *kind, const char *name)
         if (!strcmp(mission.assets[i].kind, kind) &&
             !(model ? strcasecmp(mission.assets[i].name,name) : strcmp(mission.assets[i].name,name)))
             return i + 1;
-    if (!*name || mission.resources == 8192)
+    if (!*name || mission.resources == SP_MISSION_ASSETS)
         Failure("resource", mission.resources);
     mission.assets[mission.resources++] = (Asset){kind, Copy(name)};
     return mission.resources;
@@ -859,6 +859,21 @@ static void EffectOnTag(void)
 
 /* The presentation cursor is local to the client. A restored VM keeps
    its sight history, without playing a second copy of past explosions. */
+/* Arms draws the burst itself, including its surface fallback. Store
+   the sight history in the same checkpointed ring as scripted smoke. */
+void MissionBurstSight(const char *name, const float *origin)
+{
+    const char *profile = CallsSightName(name);
+    if (!profile) return;
+    unsigned id = Register("burst",profile);
+    SpEffect *fx = &mission.effects[mission.effectCount++ % 2048];
+    *fx = (SpEffect){.resource = id, .tick = host.state.tick};
+    memcpy(fx->vectors[0],origin,sizeof(vec3_t));
+    if (getenv("COD2_CAMPAIGN_COMBAT"))
+        fprintf(stderr,"Burst sight %s tick %u at %.1f %.1f %.1f\n",profile,fx->tick,
+                origin[0],origin[1],origin[2]);
+}
+
 unsigned SpEffectCount(void) { return mission.effectCount; }
 
 const char *SpNextEffect(unsigned *cursor, float *origin, float *direction)
@@ -866,7 +881,11 @@ const char *SpNextEffect(unsigned *cursor, float *origin, float *direction)
     if (*cursor >= mission.effectCount) return NULL;
     unsigned capacity = sizeof(mission.effects)/sizeof(mission.effects[0]);
     if (mission.effectCount-*cursor > capacity) *cursor = mission.effectCount-capacity;
-    const SpEffect *fx = mission.effects + (*cursor)++ % capacity;
+    const SpEffect *fx;
+    do {
+        if (*cursor >= mission.effectCount) return NULL;
+        fx = mission.effects + (*cursor)++ % capacity;
+    } while (!strcmp(mission.assets[fx->resource-1].kind,"burst"));
     memcpy(origin,fx->vectors[0],sizeof(vec3_t));
     memcpy(direction,fx->vectors[1],sizeof(vec3_t));
     SpEntity *e = SpResolve(&host,fx->owner);
@@ -2487,8 +2506,9 @@ static void NotifyEvent(SpHost *h, SpCommand *event)
         Scr_AddInt(event->amount);
         count = 5;
     }
+    int firstArrival = !strcmp(event->name,"goal") && ActorVMGoal(event->source);
     Scr_NotifyNum(event->source.slot, 0, name, count);
-    if (arrive && !strcmp(event->name,"goal") && ActorKind(event->source.slot))
+    if (arrive && firstArrival && ActorKind(event->source.slot))
         Scr_FreeThread(Scr_ExecEntThreadNum(event->source.slot,0,arrive,0));
     SL_RemoveRefToString(name);
 }

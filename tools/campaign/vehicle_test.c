@@ -563,6 +563,15 @@ static void ShellImpact(void)
     SpEnd(&h);
 }
 
+static const WeaponDef *MountRound(int index)
+{
+    static const WeaponDef rounds[] = {
+        {.weapType=WEAPTYPE_BULLET}, {.weapType=WEAPTYPE_BULLET,.armorPiercing=1},
+        {.weapType=WEAPTYPE_PROJECTILE}
+    };
+    return index >= 1 && index <= 3 ? rounds+index-1 : NULL;
+}
+
 static void Suppression(void)
 {
     SpHost h = {0};
@@ -582,6 +591,7 @@ static void Suppression(void)
     h.entities[0].pose.origin[1] = 200;
     /* The marker directs fire through the intervening hull. Keep the
        marker for the next burst, even after hitting something else. */
+    g->burst = 5*g->def.cooldown;
     g->target = h.entities[3].pose.id;
     GunRequest(&f,g);
     assert(GunsStep(&f) && g->firing);
@@ -601,14 +611,23 @@ static void Suppression(void)
     h.state.tick += g->def.cooldown;
     GunRequest(&f,g);
     assert(GunsStep(&f) && g->firing && w.bodies[2].health == 960);
-    SpMission live = {.world=&w,.definition=Shell};
-    live.inventory.count = 1;
-    strcpy(live.inventory.items[1].name,"cannon");
-    strcpy(g->def.name,"cannon");
+    /* A tank crossing the burst stops ordinary bullets without losing
+       health. Keep the shot event and the original aim order. */
+    SpMission live = {.world=&w,.definition=MountRound};
+    live.inventory.count = 3;
     f.mission = &live;
-    h.state.tick += g->def.cooldown;
-    GunRequest(&f,g);
-    assert(GunsStep(&f) && g->firing && w.bodies[2].health == 940);
+    memset(g->offset,0,sizeof(g->offset));
+    const char *names[] = {"ball","piercing","shell"};
+    for (int i = 0; i < 3; ++i) {
+        strcpy(live.inventory.items[i+1].name,names[i]);
+        strcpy(g->def.name,names[i]);
+        h.state.tick += g->def.cooldown;
+        g->aimPoint = 0;
+        g->target = h.entities[3].pose.id;
+        GunRequest(&f,g);
+        assert(GunsStep(&f) && g->firing && g->target.slot == 3);
+        assert(w.bodies[2].health == 960-20*i);
+    }
     SpEnd(&h);
 }
 

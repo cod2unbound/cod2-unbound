@@ -157,7 +157,16 @@ choices. These are test inputs, pending measurements against gameplay.
   its own hull results and shares script closures and danger zones.
   Soldiers check visibility with the local `SightTracePassed` mask
   0x02801803. This keeps closed `clip_nosight_metal` bunker doors
-  opaque. The point checks for shots, blasts and cover use 0x02802001.
+  opaque. After a clear trace, acquisition and tracking require at
+  least 0.2 transmission through emitted effects, the same estimate
+  as the script sight test. The point checks for shots, blasts and
+  cover use 0x02802001 and do not treat smoke as a solid object.
+  Grenade bursts with sight data enter the same effect history as
+  script emitters. For a direct FxRunner child the loader adds the
+  runner delay to the particle delay. This approximates a cloud at
+  the burst position using mean delays and lifetimes and sampled
+  size and opacity. It omits particle drift, random offsets and
+  further generations of emitters.
   These are estimates. The clearance test does not measure the original
   actor capsule.
 * The 90-unit ground probe is an estimate of standing height plus one
@@ -173,6 +182,15 @@ choices. These are test inputs, pending measurements against gameplay.
   within 320 units. A claim requires an occluded eye when a threat is
   known. The default approach distance is 180, the goal radius 24, the
   minimum following radius 36 and movement six units per 50 ms tick.
+  Standing soldiers catching up to the player outside the 192-unit
+  short approach use the horizontal root travel of the installed
+  `combatrun_forward_1` clip. At 117.77 units over 16 frames at 30 Hz
+  this gives 11.04 units per tick. Both parts of a stride must clear
+  the hull sweep. Missing data or a stride outside 6 to 12 units
+  keeps the walking step. The clip choice, switch distance and bounds
+  are estimates. When both sides of a narrow passage are blocked,
+  a follower can back up one walking step to make room for a teammate.
+  The order of the diagonal and straight retreat attempts is estimated.
 * Threat bias starts at zero for the player and soldiers. The estimated
   score subtracts the target's signed bias from distance. Lower scores
   rank first among visible opponents within sight range. A large negative
@@ -203,6 +221,52 @@ choices. These are test inputs, pending measurements against gameplay.
   uses the rifle reload clips for each stance. The exact choice of
   reload clip, aiming blend, helmet release pose and corpse lifetime
   have not been verified. A launched object stops at its first contact.
+* For a difficulty check, set `COD2_CAMPAIGN_COMBAT=1` on a private
+  run. Group `Acquire`, `Aim`, `Burst`, `Recovery`, `Grenade` and `Hit`
+  by source, target and simulation tick. Target 0 is the player.
+  `Acquire` reports the script's miss timer in ticks. It is separate
+  from the first scheduled decision. A target can disappear, a grenade
+  can replace a shot and other soldiers can obstruct the ray.
+  Compare `Aim` against linear interpolation in the installed
+  `accuracy/aivsplayer` file before multiplying by the script scale.
+  A successful roll still needs an unobstructed hit.
+
+  On the English PC files, in Recruit, Regular, Hardened and Veteran
+  order, the automatic weapon miss timers in `maps/_gameskill` are
+  1, .2, .04 and .03 seconds plus distance times .0012, .0008, .0002
+  and .000085. The script applies a three-second debounce and a
+  minimum of one tick on a fresh timer. The final bolt base and
+  increment assignments override earlier per-skill values. The observed
+  first Hardened Kar98k shot at range 348.54 had scale 1 and curve
+  .93487. Veteran acquisition showed scale 1.4 with the same base.
+  The PC full/short protection times in seconds are 2.6/2.5,
+  2.2/1.75, 1.3/.4 and 0/0. Those are script windows, not minimum
+  distances between damage records. Multiple hits can land in one tick.
+  The script's shooting queue concerns a protected player. It does
+  not establish a general limit of two attackers.
+
+  The adapter calls the installed automatic acquisition pause and
+  grenade eligibility functions. The first two bolt shooters wait for
+  the protection flag to clear. Additional shooters use a fifth of
+  their current accuracy. The separate minimum bolt timer occurs in
+  commented code in the installed firing routine. On one Regular run
+  a Kar98k fired through the queue at tick 10285 with curve .91203
+  and scale .2 after a hit at 10258. The next full-scale shot came at
+  10307. The queue is released in .2-second steps.
+
+  Semi-automatic groups contain two or three shots and take at least
+  the quick delay between shots. Automatic groups use the installed
+  clip calculation. Suppression can interrupt automatic fire after
+  the script delay if the closest enemy is over 256 units away.
+  The 64-unit near-miss radius and the use of acquisition time for
+  the suppression delay remain estimates. Player grenade cooldowns
+  are 30–40, 15–20, 10–15 seconds and 1 ms respectively, with a
+  separate 60–120 second clock for throws at other soldiers. These
+  are eligibility windows. A throw needs ammunition, a safe arc and
+  a clear target. The precise choice of when to try, animation
+  release frame, moving accuracy, change of target during a wait,
+  initial quarter-second aim, bolt rechamber, reaction to renewed
+  protection and pauses between groups are still approximations.
 * Matmata counts the survivors in each wave by target name. After the
   death event leaves the queue, a soldier stops matching target name
   searches. Existing references still see the name. The exact timing
@@ -211,6 +275,13 @@ choices. These are test inputs, pending measurements against gameplay.
   of the queued death event, a script can still issue an order. We treat
   this as a no-op and return false for a cover request. The original
   ordering of these callbacks is unverified.
+* A node order can reach its mark before the first script starts
+  listening. Silo Town orders two moves together and waits for them
+  in sequence. Keep one unobserved arrival until a listener exists
+  and the soldier is still inside the goal. A new order, leaving the
+  goal or replacing the goal volume discards it. Facing and arrival
+  actions run once. This is an estimate of the original notification
+  behavior. It does not retain arbitrary script notifications.
 * In the script experiment actor spawn flag bit 0 selects a spawner.
   The default count is one. A negative count allows repeated spawns.
   Active and passive participants share a 1,024-entry budget. Spawner

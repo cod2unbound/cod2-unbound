@@ -9,7 +9,7 @@ typedef struct {
     NavAgent agent;
     SpId target, follow, friendlyChain, volume;
     int order, goal, cover, anchor, next, stance, hopStep, hopRise;
-    int passive, pacifist, ignoreMe, arrived, noclip, threatBias;
+    int passive, pacifist, ignoreMe, arrived, pendingGoal, noclip, threatBias;
     float position[3], heard[3], radius, sight2;
     unsigned listenUntil, painUntil, fireAt;
 } SpSoldier;
@@ -20,7 +20,10 @@ typedef struct {
     void (*settleActor)(SpId, float *);
     int (*idleOrigin)(SpId, float *);
     int (*inVolume)(SpId, const float *);
+    int (*goalListener)(SpId);
+    float (*visibility)(const float *, const float *);
     int scripted;
+    float followStep;
     void (*engage)(SpId);
     SpSoldier *soldiers;
     unsigned count, capacity, seed;

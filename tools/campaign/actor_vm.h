@@ -22,6 +22,7 @@ void ActorVMImpact(SpId,SpId,int,int,const float *,const float *);
 void ActorVMBind(void);
 void ActorVMReady(SpWorld *);
 void ActorVMRelocated(SpId);
+int ActorVMGoal(SpId);
 int ActorVMField(SpId, const char *, int);
 int ActorVMTick(void);
 int ActorVMPending(void);

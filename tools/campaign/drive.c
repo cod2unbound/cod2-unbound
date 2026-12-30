@@ -18,6 +18,24 @@ void SpDriveFacing(SpObservation *o, const float *view)
     o->yaw = remainderf(view[1],360);
 }
 
+/* A player can keep running instead of stopping to aim in an exposed
+   doorway. Only a timed movement leg can take priority over a warning.
+   A preceding compass deadline still expires while aiming. */
+int SpDriveMove(SpLeg *legs, unsigned count, unsigned *index,
+                const SpObservation *o, SpControls *out)
+{
+    unsigned i = *index;
+    if (i >= count || o->reply || o->mounted) return 0;
+    if (!legs[i].radius && legs[i].ticks && o->tick >= legs[i].ticks) ++i;
+    if (i >= count) return 0;
+    SpLeg *leg = legs+i;
+    if (!leg->ticks || leg->radius <= 0 || leg->point[2] != -1) return 0;
+    *out = (SpControls){o->pitch,leg->point[0],""};
+    strcpy(out->keys,leg->keys);
+    *index = i + (--leg->ticks == 0);
+    return 1;
+}
+
 /* Alternating forward and reverse headings can move on every tick
    without getting anywhere. Count only uninterrupted automatic walks. */
 int SpDriveLoop(SpWalkProgress *walk, const float *p, int walking)
@@ -137,6 +155,20 @@ float SpDriveRange(const float *fog, float cull)
        minimum transmission as the campaign smoke visibility check. */
     if (fog[2] > 0 && fog[2] < 1) return fminf(range,-(float)log(.2f)/fog[2]);
     return fog[1] > fog[0] ? fminf(range,fog[1]) : range;
+}
+
+/* Try the centre of each posture first. Under fire, look along the
+   shoulders too. A leaning soldier or a low wall can hide the entire
+   centre line. These points are candidates only, never hit evidence. */
+int SpDriveSample(const float *origin, const float *left, unsigned index, int warning, float *point)
+{
+    static const float heights[] = {61,46,36,22,13,0,-13,-26,-39,-52};
+    unsigned n = sizeof(heights)/sizeof(*heights);
+    if (index >= n + (warning ? 10 : 0)) return 0;
+    float offset = index < n ? 0 : (index-n)%2 ? 8 : -8;
+    for (int j = 0; j < 3; ++j) point[j] = origin[j]+offset*left[j];
+    point[2] += heights[index < n ? index : (index-n)/2];
+    return 1;
 }
 
 int SpInFrame(const float *eye, const float *axis, const float *point, float x, float y, float lens)
@@ -261,18 +293,18 @@ void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)
         *out = (SpControls){0,o->yaw,"z"};
         if (now < t->walk) strcpy(out->keys,"sc");
         else if (!o->seen) {
-            /* The prone hull can prevent a turn against a wall. Compare
-               the resulting view with the start of the scan, then
-               briefly rise to one knee if it has barely moved. */
-            if (!t->scan || fabsf(remainderf(o->yaw-t->scanYaw,360)) >= 4) {
+            /* A wall can stop a prone turn, or limit it to a few degrees
+               per tick. Briefly crouch when the view has covered less
+               than half the requested arc over five ticks. */
+            const float turn = 8;
+            if (!t->scan || now-t->scan >= 5) {
+                if (t->scan && fabsf(remainderf(o->yaw-t->scanYaw,360)) < 5*turn*.5f)
+                    t->crouchUntil = now+8;
                 t->scan = now;
                 t->scanYaw = o->yaw;
-            } else if (now-t->scan >= 5) {
-                t->crouchUntil = now+8;
-                t->scan = 0;
             }
             if (now < t->crouchUntil) strcpy(out->keys,"c");
-            out->yaw += 8;
+            out->yaw += turn;
         } else t->scan = 0;
     } else {
         t->walk = t->scan = t->crouchUntil = 0;

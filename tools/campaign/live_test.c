@@ -104,13 +104,21 @@ static int Step(SpHost *h)
     return SpWorldTick(mission->world, h->state.tick != 3, Contact) && SpMissionTick(h);
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     SpSetMaskedLine(Masked);
     SpSetLineTrace(Cast);
     SpSetAliasLookup(HasAlias);
     mission = SpMissionStart("maps/demo",Contact);
     assert(mission && !mission->stop);
+    if (argc == 2 && !strcmp(argv[1],"failure")) {
+        SpHost *host = mission->world->host;
+        if (SpAdvance(host,SP_TICK_MS,SpMissionTick,NULL,NULL) || !mission->stop ||
+            SpMissionTick(host))
+            return 1;
+        SpMissionFinish();
+        return 0;
+    }
     assert(mission->display.sunOverride && mission->display.sunColor[2] == 3.7f);
     float kick[3] = {0};
     assert(SpShockView(&mission->display,1,kick) > 0 && kick[0] < -10 && kick[1] > 0);

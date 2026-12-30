@@ -15,6 +15,7 @@ const SpField soldierFields[] = {
     SP_FIELD(SpSoldier, next, "node"), SP_FIELD(SpSoldier, stance, "mask"),
     SP_FIELD(SpSoldier, passive, "bool"), SP_FIELD(SpSoldier, pacifist, "bool"),
     SP_FIELD(SpSoldier, ignoreMe, "bool"), SP_FIELD(SpSoldier, arrived, "bool"),
+    SP_FIELD(SpSoldier, pendingGoal, "bool"),
     SP_FIELD(SpSoldier, position, "vec3"), SP_FIELD(SpSoldier, heard, "vec3"),
     SP_FIELD(SpSoldier, radius, "f32"), SP_FIELD(SpSoldier, sight2, "f32"),
     SP_FIELD(SpSoldier, listenUntil, "tick"), SP_FIELD(SpSoldier, painUntil, "tick"),
@@ -130,7 +131,7 @@ int ActorOrder(SpSquad *s, SpSoldier *a, int order, int node, const float *point
     if (point)
         memcpy(a->position, point, sizeof(a->position));
     if (!a->hopStep) a->next = -1;
-    a->arrived = 0;
+    a->arrived = a->pendingGoal = 0;
     Log(s, a, "order");
     return 1;
 }
@@ -198,7 +199,10 @@ int ActorVisible(SpSquad *s, SpSoldier *a, SpSoldier *b)
     float eye[3], target[3];
     ActorEye(s,a,eye);
     ActorEye(s,b,target);
-    return !s->nav->trace(s->nav->context, eye, target, NAV_SIGHT);
+    if (s->nav->trace(s->nav->context, eye, target, NAV_SIGHT)) return 0;
+    /* Match SightTracePassed for effects. Smoke screens acquisition
+       and tracking, but it does not stop a projectile. */
+    return !s->visibility || s->visibility(eye,target) >= .2f;
 }
 
 /* Clip the shot to the friend's vertical extent, then test the nearest
@@ -345,6 +349,37 @@ static int Clear(SpSquad *s, SpSoldier *a, const float *p)
     return a->noclip || ClearHull(s,a,p,a->stance);
 }
 
+/* Two ranks can pin one another against a stair wall. Only a follower
+   gives ground, and only to a live teammate immediately ahead. Let the
+   back rank make room for the front rank on the next decision. */
+static int GiveWay(SpSquad *s, SpSoldier *a, float *next, const float *to)
+{
+    if (!s->scripted || a->order != ACT_FOLLOW) return 0;
+    float *p = Pos(s,a);
+    if (!NavWalkStep(p,to,next)) return 0;
+    float dx = next[0]-p[0], dy = next[1]-p[1];
+    for (unsigned i = 0; i < s->count; ++i) {
+        SpSoldier *b = s->soldiers+i;
+        if (b == a || b->noclip || !b->agent.who.slot || b->agent.team != a->agent.team ||
+            !Alive(s,b) || !(s->nav->world->bodies[b->agent.who.slot].contents & 0x02000000))
+            continue;
+        float idle[3];
+        const float *q = BodyOrigin(s,b,idle);
+        float x = next[0]-q[0], y = next[1]-q[1];
+        if (fabsf(next[2]-q[2]) >= 72 || x*x+y*y >= 30*30 ||
+            NavDistance2(next,q) > NavDistance2(p,q)) continue;
+        next[2] = p[2];
+        for (int side = 1; side >= -1; --side) {
+            float scale = side ? .70710678f : 1;
+            next[0] = p[0] - (dx + side*dy)*scale;
+            next[1] = p[1] - (dy - side*dx)*scale;
+            if (Clear(s,a,next)) return 1;
+        }
+        return 0;
+    }
+    return 0;
+}
+
 static int Walk(SpSquad *s, SpSoldier *a, const float *to)
 {
     float *p = Pos(s, a), next[3];
@@ -373,21 +408,38 @@ static int Walk(SpSquad *s, SpSoldier *a, const float *to)
             next[0] = p[0]+dy;
             next[1] = p[1]-dx;
             if (!Clear(s, a, next)) {
-                /* In a crowded doorway neither full sidestep may fit.
-                   Turn the horizontal step by 45 degrees either way
-                   without increasing speed or relaxing the hull. */
-                if (!s->scripted || a->anchor < 0 || a->next < 0) return 0;
-                float x = forwardX*sqrtf(.5f), y = forwardY*sqrtf(.5f);
-                next[0] = p[0]+x-y;
-                next[1] = p[1]+y+x;
-                if (!Clear(s,a,next)) {
-                    next[0] = p[0]+x+y;
-                    next[1] = p[1]+y-x;
-                    if (!Clear(s,a,next)) return 0;
+                /* Keep both diagonal approaches before giving way in a
+                   crowded stairwell. Every candidate uses the same hull. */
+                int clear = 0;
+                if (s->scripted && a->anchor >= 0 && a->next >= 0) {
+                    float x = forwardX*sqrtf(.5f), y = forwardY*sqrtf(.5f);
+                    next[0] = p[0]+x-y;
+                    next[1] = p[1]+y+x;
+                    clear = Clear(s,a,next);
+                    if (!clear) {
+                        next[0] = p[0]+x+y;
+                        next[1] = p[1]+y-x;
+                        clear = Clear(s,a,next);
+                    }
                 }
-            }
+                if (!clear) {
+                    if (!GiveWay(s,a,next,to)) return 0;
+                    Log(s,a,"yield");
+                } else Log(s,a,"diagonal");
+            } else Log(s,a,"sidestep");
+        } else Log(s,a,"sidestep");
+    } else if (s->scripted && a->order == ACT_FOLLOW && !a->follow.slot &&
+               a->stance == NAV_STAND && s->followStep > 6 && s->followStep <= 12 &&
+               NavDistance2(p,Host(s)->entities[0].pose.origin) >= 192*192) {
+        /* Finish a standing run stride in a second swept step. Never
+           lengthen a sidestep or carry excess distance past a corner. */
+        memcpy(p,next,sizeof(next));
+        float d = sqrtf(NavDistance2(p,to));
+        if (d > 0) {
+            float scale = fminf(1,(s->followStep-6)/d);
+            for (int k = 0; k < 3; ++k) next[k] = p[k]+(to[k]-p[k])*scale;
+            if (!Clear(s,a,next)) memcpy(next,p,sizeof(next));
         }
-        Log(s, a, "sidestep");
     }
     memcpy(p, next, sizeof(next));
     s->moves++;
@@ -675,6 +727,11 @@ static int Arrive(SpSquad *s, SpSoldier *a, int node)
                 memcpy(actor->pose.angles,mark->pose.angles,sizeof(actor->pose.angles));
         }
         if (!SpEmit(Host(s), a->agent.who, "goal")) return 0;
+    } else if (a->arrived && a->pendingGoal && a->order == ACT_NODE &&
+               s->goalListener && s->goalListener(a->agent.who)) {
+        /* This order reached its mark before the script started waiting.
+           AtGoal just checked the distance and volume again. */
+        if (!SpEmit(Host(s), a->agent.who, "goal")) return 0;
     }
     a->arrived = 1;
     Log(s, a, "arrived");
@@ -802,7 +859,7 @@ static int Think(SpSquad *s, SpSoldier *a)
     else if (AtGoal(s,a,Pos(s,a),to,radius))
         return Arrive(s,a,node);
     else {
-        a->arrived = 0;
+        a->arrived = a->pendingGoal = 0;
         const char *action = Advance(s, a, to, node);
         Log(s, a, action);
     }

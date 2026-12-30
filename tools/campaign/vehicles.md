@@ -211,6 +211,9 @@ attempt. These are control choices for the test window.
   and duration, and wreck dimensions when a model has no matching brush.
 * Missing damage switches allow the corresponding hit. Melee and shots
   without a native weapon definition use the ordinary bullet switch.
+  A Crusader stops a mounted burst of ordinary bullets even when the
+  gun aims at a marker behind it. Piercing bullets and direct shell
+  hits still damage the tank according to its installed definition.
 * Fallback weapon range, turn and burst timing, hit boxes and direct hit
   damage when an authored value is missing. In the native client a cannon
   tracking a soldier traces the offset bearing to the first body or wall.

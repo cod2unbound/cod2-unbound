@@ -136,9 +136,8 @@ static void Observe(SpMission *m, SpObservation *o)
             m->settleActor(a->id,feet);
             p = feet;
         }
-        static const float heights[] = {61,46,36,22,13,0,-13,-26,-39,-52};
-        for (unsigned k = 0; k < sizeof(heights)/sizeof(*heights); ++k) {
-            vec3_t q = {p[0],p[1],p[2]+heights[k]};
+        vec3_t q;
+        for (unsigned k = 0; SpDriveSample(p,c->viewaxis[1],k,o->warning,q); ++k) {
             float d = NavDistance2(c->vieworg,q);
             if (d >= best || !SpInFrame(c->vieworg,c->viewaxis[0],q,c->fov_x,c->fov_y,driver.lens)) continue;
             if (!SpDriveSight(w,c->vieworg,q,me) ||
@@ -290,6 +289,9 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
                 if (!driver.camera.width) return;
                 out->yaw = Bearing(driver.camera.vieworg,leg->point);
                 out->pitch = Elevation(driver.camera.vieworg,leg->point);
+            } else if (leg->point[2] == -1) {
+                /* Reached a move after a waypoint. Start next tick. */
+                return;
             } else if (leg->point[2]) {
                 /* Watch a compass bearing at the requested elevation.
                    With no dot, wait in place and spend the input tick. */
@@ -406,13 +408,15 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
         const char *stance = strpbrk(driver.legs[driver.current].keys,"cz");
         if (stance) out.keys[0] = *stance;
     }
-    if (!o.reply && (o.mounted || !o.warning) && (!o.use || driver.tactics.used) &&
+    int moving = !inv->frozen && SpDriveMove(driver.legs,driver.count,&driver.current,&o,&out);
+    if (moving) driver.lastPlan = 0;
+    else if (!o.reply && (o.mounted || !o.warning) && (!o.use || driver.tactics.used) &&
         (o.driving || !o.seen || (!o.clip && !o.reserve)) && !o.reloading &&
         now >= driver.tactics.retreat && (o.mounted || now >= driver.tactics.cover) && !inv->frozen) Travel(m,p,now,&out);
     memcpy(driver.previous,p,sizeof(vec3_t));
     if (o.armed && !o.clip && !o.reserve && !o.reply && !o.use)
         o.swap = SpDriveSwap(inv);
-    SpReact(&driver.tactics,&o,&out);
+    if (!moving) SpReact(&driver.tactics,&o,&out);
     /* A use prompt may be reached just outside the requested radius.
        Finish the approach before backing up, or the next leg of the
        test walks straight back to the lit charge. */

@@ -17,16 +17,29 @@ extern int FX_InitSystem(int);
 extern void BG_RegisterDvars(void), CL_Init(void);
 extern int Sys_SystemMemoryMB(void);
 extern int SpScene(int check, int headless);
+extern void SpCheckAudio(int enable);
 
 static void Settings(const char *data, const char *home, int check)
 {
     Dvar_SetFromStringByName("fs_basepath", data);
     Dvar_SetFromStringByName("fs_homepath", home);
-    Dvar_SetFromStringByName("r_fullscreen", "0");
-    Dvar_SetFromStringByName("r_mode", "1280x720");
+    const char *mode = getenv("COD2_CAMPAIGN_R_MODE");
+    const char *full = getenv("COD2_CAMPAIGN_R_FULLSCREEN");
+    Dvar_SetFromStringByName("r_fullscreen", !check && full ? full : "0");
+    Dvar_SetFromStringByName("r_mode", mode ? mode : "1280x720");
+    const char *mouse[] = {"sensitivity","m_pitch","m_yaw"};
+    const char *values[] = {getenv("COD2_CAMPAIGN_SENSITIVITY"),
+                            getenv("COD2_CAMPAIGN_M_PITCH"),getenv("COD2_CAMPAIGN_M_YAW")};
+    for (int i = 0; i < 3; ++i)
+        if (values[i]) Dvar_SetFromStringByName(mouse[i],values[i]);
     Dvar_SetFromStringByName("r_vsync", "1");
     Dvar_SetFromStringByName("cl_voice", "0");
-    Dvar_SetFromStringByName("snd_volume", check ? "0" : "0.5");
+    const char *map = getenv("COD2_CAMPAIGN_MAP");
+    int measure = check && map && !getenv("COD2_CAMPAIGN_MENU") &&
+                  (!strncmp(map,"movie_",6) || !strncmp(map,"slideshow_",10));
+    SpCheckAudio(measure);
+    const char *volume = getenv("COD2_CAMPAIGN_SND_VOLUME");
+    Dvar_SetFromStringByName("snd_volume", check && !measure ? "0" : volume ? volume : "0.5");
     Dvar_RegisterInt("sys_sysMB", Sys_SystemMemoryMB(), 0, 65536, 0);
     com_dedicated = (dvar_t *)Dvar_RegisterInt("dedicated", 0, 0, 0, 0x1040);
     com_maxfps = Dvar_RegisterInt("com_maxfps", 0, 0, 1000, 0x1001);

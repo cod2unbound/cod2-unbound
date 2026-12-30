@@ -15,6 +15,29 @@ BUILD = Path(sys.argv.pop(1))
 
 
 class ScriptTests(unittest.TestCase):
+    def test_only_supported_settings_are_imported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp)/'config.cfg'
+            cfg.write_bytes(b'''seta sensitivity "5"
+set sensitivity 3.25 // later value
+seta m_pitch "-0.022"
+seta m_yaw ".01"
+seta r_mode "1024X768"
+seta r_fullscreen 1
+seta snd_volume 0.4
+seta cg_subtitles "0"
+exec another.cfg
+seta unrelated "value"
+seta r_mode "9999x9999"
+seta r_fullscreen "2"
+seta m_yaw nan
+seta sensitivity "0"
+seta sensitivity "3"; quit
+''')
+            self.assertEqual(play.preferences(cfg), {'COD2_CAMPAIGN_'+key: value for key, value in
+                dict(SENSITIVITY='3.25', M_PITCH='-0.022', M_YAW='0.01', R_MODE='1024x768',
+                     R_FULLSCREEN='1', SND_VOLUME='0.4', CG_SUBTITLES='0').items()})
+            self.assertEqual(play.preferences(None), {})
     def test_weapon_archives_open_once_in_name_order(self):
         with tempfile.TemporaryDirectory(dir=BUILD) as folder:
             paths = [Path(folder)/f'iw_{i:02}.iwd' for i in range(2)]
@@ -66,6 +89,7 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(play.drive_route(['compass plant']), '0 0 0 0 0 0 .;')
         self.assertEqual(play.drive_route(['look 4 25 -2 hf']), '0 4 25.0 -2.0 0 14 hf;')
         self.assertEqual(play.drive_route(['watch 12 15 wh']), '0 12 0 15.0 1 14 wh;')
+        self.assertEqual(play.drive_route(['move 15 -75 wx']), '0 15 -75.0 0 -1 14 wx;')
         self.assertEqual(play.drive_route(['compass 5522', 'look 8 0 0 c']),
                          '0 5522 0 0 0 0 .;0 8 0.0 0.0 0 14 c;')
         self.assertEqual(play.drive_route(['via 3 c', 'look 8 -90 0 w', 'go 1 2 3 12 .']),
@@ -76,6 +100,7 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(play.drive_route(['aim 8 100 -20 0 hf']),
                          '0 8 100.0 -20.0 0.0 -1 hf;')
         for bad in ['watch 0 1 h', 'watch 72001 0 .', 'watch 4 86 .', 'watch 4 nan h', 'watch 4 0 f',
+                    'move 0 0 w', 'move 1 361 a', 'move 3 5 wf', 'move 2 0 e', 'move 1 0 c',
                     'path 1 2 3 0', 'path 1 2 3 257', 'path nan 2 3 4', 'path 1 2 3 4 f',
                     'look 1 0 0 ff', 'via 0 z','via 65536 c','via 2 f','go nan 1 2 12 .','look 0 1 2 .',
                     'look 5 1 90 .','go 0 0 0 1 ;','via 1 ccccccccc',
@@ -96,6 +121,27 @@ class ScriptTests(unittest.TestCase):
                     ['1243 0 -12'], ['1243 0 2000 p'], ['-1 0 0 e'], ['30001 0 0 e']):
             with self.assertRaises(ValueError):
                 play.training_input(bad)
+
+    def test_session_routes_are_local_to_a_stage_and_checkpoint(self):
+        with tempfile.TemporaryDirectory(dir=BUILD) as root:
+            routes = Path(root)
+            (routes/'moscow.training').write_text('1243 0 0 w')
+            (routes/'moscow.route').write_text('via 1 .')
+            (routes/'moscow-1250.route').write_text('via 2 .')
+            env = {}
+            play.session_input(env, routes, 'moscow', 0, 9000)
+            self.assertEqual(env['COD2_CAMPAIGN_TRAINING'], '1243 0 0 w;')
+            self.assertEqual(env['COD2_CAMPAIGN_DRIVE'], '9000')
+            self.assertTrue(env['COD2_CAMPAIGN_ROUTE'].startswith('1 '))
+            play.session_input(env, routes, 'moscow', 1250, 9000)
+            self.assertNotIn('COD2_CAMPAIGN_TRAINING', env)
+            self.assertTrue(env['COD2_CAMPAIGN_ROUTE'].startswith('2 '))
+            play.session_input(env, routes, 'movie_victory', 0, 9000)
+            self.assertFalse(env)
+            play.session_input(env, routes, 'credits', 0, 9000)
+            self.assertEqual(env, {'COD2_CAMPAIGN_DRIVE': '9000'})
+            with self.assertRaises(FileNotFoundError):
+                play.session_input(env, routes, 'missing', 0, 9000)
 
     def test_death_reuses_last_living_checkpoint_then_changes_map(self):
         import os
@@ -247,6 +293,47 @@ class ScriptTests(unittest.TestCase):
         }
         """)
         self.assertEqual(row['result'], 'stopped function complete')
+
+    def test_projectile_sight_runner(self):
+        import calls_data
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/'fx.iwd'
+            with zipfile.ZipFile(path, 'w') as archive:
+                archive.writestr('fx/wrapper.efx', b"""FxRunner
+{
+    delay 20 40
+    playfx
+    [
+        /fx/cloud
+    ]
+}
+""")
+                archive.writestr('fx/cloud.efx', b"""Particle
+{
+    flags blocksSight
+    life 100
+    delay 10
+    size { curve [0 15 1 15] }
+    alpha { curve [0 0.9 1 0.9] }
+}
+""")
+            with zipfile.ZipFile(path) as archive:
+                members = {row.filename: (path,row) for row in archive.infolist()}
+            data = calls_data.sight_profiles(members)
+        self.assertIn(b'sight wrapper 40 100\n', data)
+        self.assertEqual(data.count(b'sight '), 2)
+        body = b"""
+        main() {
+            playfx(loadfx("fx/wrapper.efx"),(100,0,0));
+            if (getfxvisibility((0,0,0),(200,0,0)) != 1) early();
+            wait .05;
+            if (getfxvisibility((0,0,0),(200,0,0)) >= .2) missing_cloud();
+            wait .1;
+            if (getfxvisibility((0,0,0),(200,0,0)) != 1) late();
+        }
+        """
+        row = sweep.run_script(BUILD/'campaign_script','demo',data+sweep.script_input({'maps/demo.gsc':body}))
+        self.assertEqual(row['result'],'returned')
 
     def test_sight(self):
         data = b'sight test 0 100\n' + b'15 .5\n'*17
@@ -895,6 +982,15 @@ class ScriptTests(unittest.TestCase):
             }""")
         self.assertEqual(row['result'], 'stopped function reached')
         self.assertEqual(row['tick'], 4)
+
+    def test_live_failure_stops_before_shutdown(self):
+        payload = sweep.script_input({'maps/demo.gsc': b"""
+            main() { wait .05; randomint(0); }
+        """})
+        result = subprocess.run([BUILD/'campaign_live_test','failure'], input=payload,
+                                capture_output=True, timeout=10)
+        self.assertIn(b'failed random-limit', result.stdout)
+        self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
 
     def test_live_shared_world(self):
         blob = (b'classname\0trigger_use\0targetname\0button\0radius\00080\0height\00064\0\0'
