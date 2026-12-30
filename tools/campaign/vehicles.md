@@ -203,6 +203,11 @@ attempt. These are control choices for the test window.
   soldier's torso, estimated at 40 units above the feet.
 * Default health, wheel hit radius, slowdown, ignition point, burn damage
   and duration, and wreck dimensions when a model has no matching brush.
+* A tank hull stops a mounted bullet without taking damage when the
+  installed weapon has `weaponType=bullet` and `armorPiercing=0`.
+  This interpretation of armour is an estimate. It also applies when
+  the tank crosses a burst aimed at a script marker. Piercing bullets,
+  projectile rounds and unknown definitions retain direct damage.
 * Fallback weapon range, turn and burst timing, hit boxes and direct hit
   damage when an authored value is missing. In the native client a cannon
   tracking a soldier traces the offset bearing to the first body or wall.
