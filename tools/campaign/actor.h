@@ -22,7 +22,7 @@ typedef struct {
     int (*inVolume)(SpId, const float *);
     int (*goalListener)(SpId);
     float (*visibility)(const float *, const float *);
-    int scripted;
+    int scripted, protectSquad;
     float followStep, walkStep;
     void (*engage)(SpId);
     SpSoldier *soldiers;
@@ -31,6 +31,12 @@ typedef struct {
     uint64_t digest;
     unsigned decisions, shots, moves, deaths;
 } SpSquad;
+/* Transient drive option. Keep bodies in the trace and leave explicit
+   script damage, including staged deaths, under mission control. */
+static inline int ActorProtected(const SpSquad *s, const SpSoldier *a)
+{
+    return s->protectSquad && a && a->agent.who.slot && a->agent.team == NAV_ALLY;
+}
 extern const SpField soldierFields[], squadFields[];
 int ActorInit(SpSquad *, Nav *, unsigned, unsigned, FILE *);
 SpSoldier *ActorAdd(SpSquad *, SpId, int, int);

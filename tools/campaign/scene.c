@@ -645,6 +645,10 @@ int SpScene(int check, int headless)
     SpMission *mission = SpMissionStart(script,SpContactBrush);
     if (!mission || !mission->world->start.generation)
         return 1;
+    if (view.driving && getenv("COD2_CAMPAIGN_PROTECT_SQUAD")) {
+        SpProtectTestSquad();
+        fprintf(stderr,"Drive check: squad protected from weapon fire and blasts\n");
+    }
     view.mission = mission;
     mission->note = SpAnimationNote;
     SpWorld *world = mission->world;

@@ -362,6 +362,13 @@ local input. It skips skins, drawing, visual effects and screenshots.
 Use it to explore routes, then repeat with drawing for picture evidence.
 Like `--sparse`, it requires `--check --drive`. Choose one or the other.
 
+Add `--protect-squad` to a direct `--check --drive` run to test regrouping
+with surviving allies. Allied soldiers still block shots and take damage
+ordered by the script. Combat cannot hurt them. The player and enemies
+remain vulnerable. The log shows the slots returned by each allies-only
+AI query and the orders given to allies. This option is off in normal play
+and is not stored in a save.
+
 By default the driver follows the compass bearing through the path graph.
 It projects the bearing 768 units ahead. A change of more than 256 units
 in that direction vector prompts a new route. Walking around an obstacle
