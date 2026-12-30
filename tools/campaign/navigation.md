@@ -109,8 +109,11 @@ choices. These are test inputs, pending measurements against gameplay.
   `surfaceflags.c`. In Silotown, the barrier behind the player uses
   playerclip. The squad can still follow. The input driver caches
   its own hull results and shares script closures and danger zones.
-  The sight mask is 0x02802001. The clearance test does not measure
-  the original actor capsule.
+  Soldiers check visibility with the local `SightTracePassed` mask
+  0x02801803. This keeps closed `clip_nosight_metal` bunker doors
+  opaque. The point checks for shots, blasts and cover use 0x02802001.
+  These are estimates. The clearance test does not measure the original
+  actor capsule.
 * The 90-unit ground probe is an estimate of standing height plus one
   step. At the Breakout barn a path mark sits 86 units above the floor.
   A 72-unit probe leaves the walking hull high enough to hit the lintel.

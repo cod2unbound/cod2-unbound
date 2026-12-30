@@ -6,6 +6,8 @@
 static int Trace(void *ctx, const float *from, const float *to, int stance)
 {
     int wall = *(int *)ctx;
+    if (wall == 5) return !!(NavRayMask(stance) & 0x28031640);
+    stance &= ~NAV_SIGHT;
     if (wall == 4 && stance && to[0] == 180 && to[1] == 0)
         return from[1] < 2.75f;
     if (stance)
@@ -51,6 +53,11 @@ static uint64_t Run(FILE *log)
     friend[0] = 100;
     h.entities[2].pose.origin[0] = 200;
     h.entities[3].pose.origin[0] = 300;
+    /* A closed clip_nosight_metal door screens the player even though
+       the point trace for a projectile alone would pass through it. */
+    wall = 5;
+    assert(!Trace(&wall,pos,friend,0) && !ActorVisible(s,b,player));
+    wall = 1;
     assert(!ActorVisible(s, a, b) && ActorTick(s) && !a->target.generation);
     ActorHear(s, NAV_AXIS, nodes[3].pos, 50);
     assert(!a->listenUntil);

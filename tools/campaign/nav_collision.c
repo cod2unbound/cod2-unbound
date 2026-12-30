@@ -80,8 +80,8 @@ static int Trace(void *context, const float *from, const float *to, int stance)
     int airborne = stance & NAV_AIR;
     int climb = stance & NAV_CLIMB;
     int mask = (stance & NAV_PLAYER) || !list->graph->groundMarks ? NAV_PLAYER_MASK : NAV_SOLDIER_MASK;
+    if (!(stance & NAV_ANY)) mask = NavRayMask(stance);
     stance &= NAV_ANY;
-    if (!stance) mask = 0x02802001;
     if (stance && !airborne && list->graph->groundMarks) {
         Feet(list,from,start,mask);
         Feet(list,to,end,mask);
