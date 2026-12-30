@@ -419,7 +419,16 @@ static void CheckHull(Nav *g, const NavNode *from, NavLink *e, int hull)
         }
         return;
     }
-    if (!g->groundMarks || (!e->collision && !e->window && !e->drop)) return;
+    if (!g->groundMarks) return;
+    if (!e->collision && !e->window && !e->drop) {
+        /* Leaving a climb, a long sweep can float above the lip while
+           the soldier's first grounded steps run straight into it. */
+        if (!hull && !e->wallHop && from->pos[2] - to->pos[2] > 18 &&
+            from->type && !strcmp(from->type,"Negotiation End") &&
+            !WalkClear(g,from->pos,to->pos,NavStance(to->stance)))
+            e->collision = 1;
+        return;
+    }
     if (e->wallHop || e->window || e->drop) {
         int steps = e->window ? NAV_WINDOW_STEPS : e->drop ? NAV_DROP_STEPS : NAV_HOP_STEPS;
         int airHull = hull|NAV_CROUCH|NAV_AIR|(e->window ? NAV_WINDOW : e->drop ? NAV_DROP : 0);
