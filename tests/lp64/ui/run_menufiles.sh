@@ -17,9 +17,15 @@ case $(uname -s) in
     Darwin) strip=-Wl,-dead_strip ;;
     *) strip="-ffunction-sections -fdata-sections -Wl,--gc-sections" ;;
 esac
-for edition in ${1:-original codx}; do
+editions=original
+# export-begin: codx
+editions="$editions codx"
+# export-end
+for edition in ${1:-$editions}; do
     case $edition in
+    # export-begin: codx
     codx) feature="-DCOD2_CODX=1 src/PC/qcommon/cod2x_policy.c" ;;
+    # export-end
     *) feature= ;;
     esac
     # shellcheck disable=SC2086
