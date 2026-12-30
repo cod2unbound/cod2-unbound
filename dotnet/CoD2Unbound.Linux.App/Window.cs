@@ -175,8 +175,11 @@ internal sealed partial class Window
         if(!await LeaveOptionsAsync())return;
         await RunGameStartAsync(() => launcher.LaunchAsync());
     }
-    nint PageButton(LinuxPage target) => Button(target.ToString(),()=>{Navigate(target);return Task.CompletedTask;},
-        !PlayerOpen&&launcher.Desktop.Page==target?"selected":"quiet");
+    // Use the keyboard command path so changing pages also closes Jump,
+    // shortcut help and the hosted server menu.
+    nint PageButton(ShellCommand command) => Button(command.ToString(), () => Execute(command),
+        !PlayerOpen && launcher.Desktop.Page == LinuxShortcuts.Page(command) ? "selected" : "quiet",
+        launcher.Desktop.Review is null);
 
     void Render()
     {
@@ -195,8 +198,9 @@ internal sealed partial class Window
         else
         {
             var nav=Widget(Box(true,8,Text("UNBOUND","brand"),Text("MULTIPLAYER","eyebrow"),
-                Separator(),PageButton(LinuxPage.Home),PageButton(LinuxPage.Servers),PageButton(LinuxPage.Library),
-                PageButton(LinuxPage.Configs),Button("Jump to…",()=>Execute(ShellCommand.Jump),"quiet"),Space(),PlayerButton(),PageButton(LinuxPage.Settings),Button("Quit",CloseAsync,"quiet")),"sidebar");
+                Separator(),PageButton(ShellCommand.Home),PageButton(ShellCommand.Servers),PageButton(ShellCommand.Library),
+                PageButton(ShellCommand.Configs),Button("Jump to…",()=>Execute(ShellCommand.Jump),"quiet",
+                    !PlayerOpen && launcher.Desktop.Review is null),Space(),PlayerButton(),PageButton(ShellCommand.Settings),Button("Quit",CloseAsync,"quiet")),"sidebar");
             gtk_widget_set_size_request(nav,188,-1);
             nint Body()
             {
