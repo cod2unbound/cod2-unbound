@@ -7,12 +7,19 @@
 #include <math.h>
 #include <string.h>
 
+float SpDriveAngle(float y, float x)
+{
+    /* Match vehicle bearings: round the double-precision angle once
+       before converting radians to degrees. */
+    return (float)atan2(y,x)*(180/M_PI);
+}
+
 float SpDriveRange(const float *fog, float cull)
 {
     float range = cull > 0 ? fminf(cull,8192) : 8192;
     /* In exponential fog the end field is a placeholder. Use the same
        minimum transmission as the campaign smoke visibility check. */
-    if (fog[2] > 0 && fog[2] < 1) return fminf(range,-logf(.2f)/fog[2]);
+    if (fog[2] > 0 && fog[2] < 1) return fminf(range,-(float)log(.2f)/fog[2]);
     return fog[1] > fog[0] ? fminf(range,fog[1]) : range;
 }
 
@@ -22,9 +29,9 @@ int SpInFrame(const float *eye, const float *axis, const float *point, float x, 
     for (int i = 0; i < 3; ++i)
         for (int j = 0; j < 3; ++j)
             local[i] += axis[3*i+j]*(point[j]-eye[j]);
-    float halfHeight = local[0]*tanf(y*(M_PI/360));
-    return local[0] > 4 && fabsf(local[1]) < local[0]*tanf(x*(M_PI/360)) &&
-           fabsf(local[2]) < halfHeight && (!lens || hypotf(local[1],local[2]) < halfHeight*lens);
+    float halfHeight = local[0]*(float)tan(y*(M_PI/360));
+    return local[0] > 4 && fabsf(local[1]) < local[0]*(float)tan(x*(M_PI/360)) &&
+           fabsf(local[2]) < halfHeight && (!lens || (float)hypot(local[1],local[2]) < halfHeight*lens);
 }
 
 /* A visible figure may be behind a gun shield or a gap too narrow to

@@ -626,7 +626,8 @@ float SpArmsZoom(refdef_t *camera)
         WeaponDef *def = BG_GetWeaponDef(id);
         if (def->fAdsZoomFov > 0) {
             camera->fov_x += ps->fWeaponPosFrac * (def->fAdsZoomFov-camera->fov_x);
-            camera->fov_y = atanf(tanf(camera->fov_x*(float)M_PI/360)*camera->height/camera->width)*360/(float)M_PI;
+            double half = tan(camera->fov_x*(M_PI/360))*camera->height/camera->width;
+            camera->fov_y = (float)(atan(half)*(360/M_PI));
         }
         if (ps->fWeaponPosFrac > 0 && def->szOverlayMaterial && *def->szOverlayMaterial)
             return .9f*fminf(def->overlayWidth,def->overlayHeight)/480;

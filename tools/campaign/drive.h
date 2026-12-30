@@ -28,6 +28,7 @@ typedef struct {
     int used, planted;
 } SpTactics;
 
+float SpDriveAngle(float y, float x);
 float SpDriveRange(const float *, float);
 int SpInFrame(const float *, const float *, const float *, float, float, float);
 int SpReposition(SpTactics *, const SpObservation *);

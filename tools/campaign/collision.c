@@ -52,7 +52,7 @@ float SpUseScore(SpWorld *w, const SpBody *b, const SpPose *pose)
         center[2] += height;
     }
     for (int j = 0; j < 3; ++j) delta[j] = center[j]-s->eye[j];
-    float distance = hypotf(hypotf(delta[0],delta[1]),delta[2]);
+    float distance = (float)hypot(hypot(delta[0],delta[1]),delta[2]);
     if (distance > 128) return INFINITY;
     if (fabsf(delta[2]) > 96+height) return INFINITY;
     if (SpLineMask(w,s->eye,center,w->host->entities[0].pose.id,0x11).fraction < 1)
