@@ -165,19 +165,23 @@ int main(int argc, char **argv)
     imp_speex_nb_mode = (void *)&speex_nb_mode;
     Voice_Init();
     assert(g_voice_initialized && g_frame_size == 160);
-    ResetRouting();
     /* The channel keeps the full unsigned value, as for game traffic. */
-    clientConnections[0].qport = serverClients[0].netchan.qport = 45000;
-    clients[0].serverTime = 1000;
-    clients[0].voicePacketLastTransmit = 1000;
-    for (int i = 0; i < 9; i++)
-        assert(Client_SendVoiceData(length, (char *)packet) == length);
-    assert(!clientDatagrams && clients[0].voicePacketCount == 9);
-    Client_SendVoiceData(length, (char *)packet);
-    assert(clientDatagrams == 1 && sentFrames[0] == 10 && !clients[0].voicePacketCount);
-    assert(!serverClients[0].voicePacketCount && !serverClients[1].voicePacketCount);
-    assert(serverClients[2].voicePacketCount == 10 && gameClients[0].lastVoiceTime == level.time);
-    Receive(2, packet, length, 10);
+    const int channels[] = {32767, 32768, 45000, 65535};
+    for (size_t i = 0; i < sizeof(channels) / sizeof(*channels); ++i) {
+        ResetRouting();
+        clientConnections[0].qport = serverClients[0].netchan.qport = channels[i];
+        clients[0].serverTime = 1000;
+        clients[0].voicePacketLastTransmit = 1000;
+        for (int frame = 0; frame < 9; frame++)
+            assert(Client_SendVoiceData(length, (char *)packet) == length);
+        assert(!clientDatagrams && clients[0].voicePacketCount == 9);
+        Client_SendVoiceData(length, (char *)packet);
+        assert(clientDatagrams == 1 && sentFrames[0] == 10 && !clients[0].voicePacketCount);
+        assert(!serverClients[0].voicePacketCount && !serverClients[1].voicePacketCount);
+        assert(serverClients[2].voicePacketCount == 10 && gameClients[0].lastVoiceTime == level.time);
+        Receive(2, packet, length, 10);
+    }
+    puts("PASS voice relay on channels 32767, 32768, 45000 and 65535");
     puts("PASS ten-frame cadence and cross-client team relay -> production Speex/native Render");
 
     ResetRouting();
