@@ -121,7 +121,7 @@ internal sealed partial class Window
         cairo_paint(cr);
         cairo_pattern_destroy(shade);
         var gradient = cairo_pattern_create_linear(0, 0, 0, 900);
-        foreach (var (stop, alpha) in new[] { (0d, 1d), (.195, 1d), (.33, .56), (.56, .20), (.72, .1), (.89, 1d), (1d, 1d) })
+        foreach (var (stop, alpha) in new[] { (0d, 1d), (.195, 1d), (.33, .56), (.53, .20), (.68, 1d), (1d, 1d) })
             cairo_pattern_add_color_stop_rgba(gradient, stop, red, green, blue, alpha);
         cairo_set_source(cr, gradient);
         cairo_paint(cr);
