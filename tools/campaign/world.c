@@ -189,7 +189,8 @@ int SpPrepare(SpWorld *w, SpHost *h, SpRecord *records, const char *map)
             if (b->solid) b->contents = 1;
             ++w->brushes;
         }
-        e->visible = *model && !b->trigger && !strncmp(cls, "script_", 7);
+        e->visible = (*model && !b->trigger && !strncmp(cls, "script_", 7)) ||
+                     !strncmp(cls, "weapon_", 7);
         e->pose.model = b->brush;
     }
     for (unsigned i = 1; i < h->count; ++i) {
@@ -226,6 +227,24 @@ SpBody *SpBodyFor(SpWorld *w, SpId id)
     if (b->id.generation != id.generation)
         *b = (SpBody){.id = id};
     return b;
+}
+
+const char *SpPickupName(SpWorld *w, SpId id)
+{
+    if (!SpResolve(w->host,id)) return NULL;
+    const char *name = SpRead(w->records+id.slot,"classname");
+    if (!name || strncmp(name,"weapon_",7)) return NULL;
+    /* A separate model can mark a hidden weapon. Its trigger stays
+       available until the first pickup, regardless of hide or show. */
+    return SpBodyFor(w,id)->fired ? NULL : name+7;
+}
+
+int SpTakePickup(SpWorld *w, SpId id)
+{
+    if (!SpPickupName(w,id)) return 0;
+    w->bodies[id.slot].fired = 1;
+    w->host->entities[id.slot].visible = 0;
+    return SpEmit(w->host,id,"trigger");
 }
 
 int SpMove(SpWorld *w, SpId id, int turn, const float *to, float time, float accel, float decel)

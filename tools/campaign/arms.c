@@ -117,8 +117,8 @@ static int Load(int index)
 
 static int PickupIndex(SpWorld *world, unsigned slot)
 {
-    const char *name = SpRead(&world->records[slot], "classname");
-    return name && !strncmp(name, "weapon_", 7) ? SpWeaponIndex(arms.inv, name+7) : 0;
+    const char *name = SpPickupName(world,world->host->entities[slot].pose.id);
+    return name ? SpWeaponIndex(arms.inv,name) : 0;
 }
 
 /* A scripted throw specifies two world points. Choose a flight time in
@@ -192,12 +192,11 @@ int SpArmsInit(SpMission *mission)
             return 0;
     for (unsigned i = 1; i < world->host->count; ++i) {
         int index = PickupIndex(world, i);
-        if (!index || !world->host->entities[i].pose.id.generation)
+        if (!index)
             continue;
         const char *model = SpRead(&world->records[i], "model");
         if (model && !arms.models[index])
             arms.models[index] = CL_RegisterModel(model);
-        world->host->entities[i].visible = 1;
     }
     return 1;
 }
@@ -218,8 +217,6 @@ static int Pickup(SpPlayer *p)
     int best = 0, index = 0;
     for (unsigned i = 1; i < h->count; i++) {
         SpEntity *e = &h->entities[i];
-        if (!e->visible)
-            continue;
         int n = PickupIndex(p->scene, i);
         if (!n) continue;
         SpWeapon *item = arms.inv->items+n;
@@ -255,10 +252,9 @@ static int Pickup(SpPlayer *p)
     }
     if (inv->items[index].kind == SP_PRIMARY)
         inv->selected = index;
-    h->entities[best].visible = 0;
     fprintf(stderr, "Pickup %s tick %u\n", inv->items[index].name, h->state.tick);
     SpId pickup = h->entities[best].pose.id;
-    if (!SpEmit(h, pickup, "trigger")) return 0;
+    if (!SpTakePickup(p->scene,pickup)) return 0;
     if ((item->kind == SP_FRAG || item->kind == SP_SMOKE) && !SpEmit(h,pickup,"item_taken"))
         return 0;
     return SpEmit(h, h->entities[0].pose.id, "weapon_taken");

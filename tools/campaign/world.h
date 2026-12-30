@@ -42,6 +42,8 @@ const char *SpRead(const SpRecord *, const char *);
 int SpPrepare(SpWorld *, SpHost *, SpRecord *, const char *);
 void SpIndexCollider(SpWorld *, unsigned);
 SpBody *SpBodyFor(SpWorld *, SpId);
+const char *SpPickupName(SpWorld *, SpId);
+int SpTakePickup(SpWorld *, SpId);
 int SpMove(SpWorld *, SpId, int, const float *, float, float, float);
 int SpGravity(SpWorld *, SpId, const float *, float, float);
 int SpHurt(SpWorld *, SpId, int);
