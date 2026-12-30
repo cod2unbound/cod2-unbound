@@ -363,21 +363,22 @@ static void CrowdedStart(void)
 static void CrowdedCorner(void)
 {
     SpHost h = {0};
-    SpRecord records[7] = {0};
+    SpRecord records[8] = {0};
     SpWorld w;
-    assert(SpBegin(&h,7,1));
-    for (int i = 0; i < 7; ++i) assert(SpSpawn(&h));
+    assert(SpBegin(&h,8,1));
+    for (int i = 0; i < 8; ++i) assert(SpSpawn(&h));
     assert(SpPrepare(&w,&h,records,""));
-    NavNode nodes[] = {{.count=2}, {.pos={120,48,0},.first=2,.count=1},
-                       {.pos={120,-48,0},.first=3,.count=1}, {.pos={240,0,0}}};
-    NavLink links[] = {{1,130},{2,130},{3,130},{3,130}};
-    for (int i = 0; i < 4; ++i) {
+    NavNode nodes[] = {{.count=2}, {.pos={120,48,0},.first=3,.count=1},
+                       {.pos={120,-48,0},.first=4,.count=1}, {.pos={240,0,0}},
+                       {.pos={120,160,0},.first=5,.count=1}};
+    NavLink links[] = {{1,130},{2,130},{4,200},{3,130},{3,130},{3,200}};
+    for (int i = 0; i < 5; ++i) {
         nodes[i].id = h.entities[i+3].pose.id;
         nodes[i].teams = NAV_BOTH;
         nodes[i].stance = NAV_ANY;
     }
     int wall = 3;
-    Nav g = {.world=&w,.count=4,.nodes=nodes,.links=links,.trace=Trace,.context=&wall};
+    Nav g = {.world=&w,.count=5,.nodes=nodes,.links=links,.trace=Trace,.context=&wall};
     SpSquad squad;
     assert(ActorInit(&squad,&g,3,1,NULL));
     squad.scripted = 1;
@@ -388,6 +389,13 @@ static void CrowdedCorner(void)
     }
     assert(a && ActorOrder(&squad,a,ACT_NODE,3,NULL,(SpId){0}));
     assert(ActorTick(&squad) && ActorTick(&squad) && h.entities[0].pose.origin[0] == 0);
+    /* With both short routes occupied and a wall across the shortcut,
+       take the longer walking route when it becomes available. */
+    nodes[0].count = 3;
+    assert(ActorTick(&squad) && a->next == 4 && h.entities[0].pose.origin[1] > 0);
+    nodes[0].count = 2;
+    memset(h.entities[0].pose.origin,0,sizeof(nodes[0].pos));
+    a->next = -1;
     wall = 0;
     assert(ActorTick(&squad) && a->next == 3 && h.entities[0].pose.origin[0] == 6);
     /* A direct sweep to the mark clears briefly on the first step

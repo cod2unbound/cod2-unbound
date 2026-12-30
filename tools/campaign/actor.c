@@ -618,9 +618,17 @@ static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
             return LeaveMark(s,a,goal) ? "leave-mark" : "no-route";
     }
     if (a->next != goal && Occupied(s, a, a->next) && !RoundCorner(s,a,goal)) {
-        a->agent.avoid = a->next;
-        a->next = -1;
-        return "occupied";
+        /* Two occupied exits can alternate forever. At a junction,
+           try a route around both before waiting for a place to open. */
+        int next = -1;
+        if (s->scripted && a->agent.avoid >= 0 && NavDistance2(Pos(s,a),from->pos) <= .01f)
+            next = NavDetour(g,a->anchor,goal,a->agent,a->next);
+        if (next < 0 || (next != goal && Occupied(s,a,next))) {
+            a->agent.avoid = a->next;
+            a->next = -1;
+            return "occupied";
+        }
+        a->next = next;
     }
     NavNode *dest = g->nodes+a->next;
     const NavLink *edge = NavEdge(g,a->anchor,a->next);

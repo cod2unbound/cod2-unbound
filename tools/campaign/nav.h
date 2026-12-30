@@ -89,6 +89,7 @@ int NavArc(Nav *, const char *, const float *, float, float, int, unsigned, cons
 int NavForget(Nav *, const char *);
 int NavNearest(const Nav *, const float *, NavAgent);
 int NavNext(Nav *, unsigned, unsigned, NavAgent, double *);
+int NavDetour(Nav *, unsigned, unsigned, NavAgent, int occupied);
 int NavNextWithin(Nav *, unsigned, unsigned, NavAgent, float, double *);
 int NavNextToMark(Nav *, unsigned, unsigned, NavAgent, int);
 int NavAdmits(const Nav *, unsigned, NavAgent);

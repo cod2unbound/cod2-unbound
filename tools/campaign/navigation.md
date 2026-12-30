@@ -253,7 +253,9 @@ squadmate blocks the first step back. The estimated 36-unit limit measures the
 distance to the walking segment, including both endpoints.
 When two junctions are occupied a walking route can round a corner
 after checking the sweep to its successor. Movement still checks other
-actors on every step. Ladders and jumps require their starting point.
+actors on every step. If the shortcut is blocked, a soldier still at
+the junction can search for a longer route around both occupied exits.
+Ladders and jumps require their starting point.
 Changing a soldier's origin with `teleport`, `setorigin` or a field write
 clears the old link and local detour. The next step uses the new position
 and keeps the assigned destination.

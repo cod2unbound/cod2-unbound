@@ -231,7 +231,7 @@ int NavNext(Nav *g, unsigned start, unsigned goal, NavAgent a, double *cost)
 }
 
 static int Route(Nav *g, unsigned start, unsigned goal, NavAgent a, float radius,
-                 int finishStance, double *cost)
+                 int finishStance, int occupied, double *cost)
 {
     if (start >= g->count || !NavAllowed(g, goal, a))
         return -1;
@@ -283,7 +283,7 @@ static int Route(Nav *g, unsigned start, unsigned goal, NavAgent a, float radius
             NavLink *e = g->links+n->first+j;
             int v = e->to;
             double alt = s[u].cost+e->cost;
-            if (alt >= s[v].cost || !Pass(g, u, e, a))
+            if (v == occupied || alt >= s[v].cost || !Pass(g, u, e, a))
                 continue;
             s[v].cost = alt;
             s[v].first = u == (int)start ? v : s[u].first;
@@ -304,12 +304,17 @@ static int Route(Nav *g, unsigned start, unsigned goal, NavAgent a, float radius
 
 int NavNextWithin(Nav *g, unsigned start, unsigned goal, NavAgent a, float radius, double *cost)
 {
-    return Route(g,start,goal,a,radius,0,cost);
+    return Route(g,start,goal,a,radius,0,-1,cost);
+}
+
+int NavDetour(Nav *g, unsigned start, unsigned goal, NavAgent a, int occupied)
+{
+    return Route(g,start,goal,a,0,0,occupied,NULL);
 }
 
 int NavNextToMark(Nav *g, unsigned start, unsigned goal, NavAgent a, int stance)
 {
-    return Route(g,start,goal,a,NAV_APPROACH,stance,NULL);
+    return Route(g,start,goal,a,NAV_APPROACH,stance,-1,NULL);
 }
 
 /* Evaluate exactly the same samples during planning and movement. A
