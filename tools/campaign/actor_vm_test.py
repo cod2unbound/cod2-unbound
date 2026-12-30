@@ -530,6 +530,47 @@ class TestActors(unittest.TestCase):
         }
         """, b'function complete')
 
+    def test_retire_silent_loops_after_death(self):
+        self.run_script(b"""
+        #using_animtree("fixture");
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a setmodel("xmodel/test");
+            a setanim(%rest, 1, 0, 1);
+            a setanimknobrestart(%generic_talker_axis, 1, 0, 1);
+            a.health = 0;
+            a waittill("death");
+            a = undefined;
+            wait 1.1;
+            all = getentarray("actor_axis_demo","classname");
+            if (all.size != 1 || all[0] != sp[0]) retained_silent_loop();
+            complete();
+        }
+        """, b'function complete', clips=b'clip rest 16 20 1\nclip generic_talker_axis 124 20 1\n')
+
+    def test_death_preserves_flagged_face_callback(self):
+        self.run_script(b"""
+        #using_animtree("fixture");
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a setmodel("xmodel/test");
+            a thread listen();
+            a setflaggedanimknobrestart("face_done_test", %expression, 1, 0, 1);
+            a.health = 0;
+            a waittill("death");
+            a = undefined;
+            wait 1.7;
+            if (!level.finished) missed_callback();
+            complete();
+        }
+        listen() {
+            self waittillmatch("face_done_test","end");
+            level.finished = true;
+        }
+        """, b'function complete', clips=b'clip expression 30 20 0\n')
+
     def test_retained_corpse_survives_external_notify(self):
         self.run_script(b"""
         main() {

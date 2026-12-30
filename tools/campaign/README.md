@@ -515,7 +515,8 @@ A spawner's previous waittill output may be an entity. On suspension the
 campaign worker drops that reference only for slots the interpreter will
 unconditionally replace or clear at resume. Match arguments stay intact.
 Once per second the worker checks hidden soldier bodies after queued
-deaths and animation callbacks. The interval is an estimate. A script
+deaths and animation callbacks. An idle or talking loop without any
+notification can end with the hidden body. The interval is an estimate. A script
 reference, external listener, timer, link or pending sound keeps the body
 alive. A field pointing back to the soldier, directly or through a
 struct held only by that field, cannot expose it to another script.

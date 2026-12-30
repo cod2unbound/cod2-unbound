@@ -2517,6 +2517,13 @@ static void NotifyEvent(SpHost *h, SpCommand *event)
     SL_RemoveRefToString(name);
 }
 
+/* An unflagged idle or talking loop never finishes and cannot wake a
+   script. Keep finite tracks and every pending animation notification. */
+static int PendingDeathTrack(const SpTrack *track)
+{
+    return track->duration && (!track->loop || track->notify);
+}
+
 /* Death notification and the final pose precede retirement. Let the VM
    cancel self-waits and release fields through its normal free list. */
 static void RetireCorpses(SpHost *h)
@@ -2530,7 +2537,8 @@ static void RetireCorpses(SpHost *h)
             continue;
         SpCastMember *a = mission.live.actors[i];
         if (a && a->id.generation == id.generation &&
-            (a->motion.duration || a->face.duration || a->equipment.duration))
+            (PendingDeathTrack(&a->motion) || PendingDeathTrack(&a->face) ||
+             PendingDeathTrack(&a->equipment)))
             continue;
         unsigned j;
         for (j = 0; j < SP_SOUNDS; ++j)
