@@ -67,6 +67,12 @@ int main(void)
     /* This bearing differs by one float step with the Mac single-precision routine. */
     CHECK(SpDriveAngle(71,6) == 0x1.54ada8p+6f);
     CHECK(SpDriveAngle(-71,6) == -0x1.54ada8p+6f);
+    CHECK(SpDriveMarker(0,0) == -1);
+    CHECK(SpDriveMarker(8,3) == 3);
+    CHECK(SpDriveMarker(9,0) == 0);
+    CHECK(SpDriveMarker(9,1) == 3);
+    CHECK(SpDriveMarker(9,2) == 0);
+    CHECK(SpDriveMarker(8 | (1u<<31),1) == 31);
     CHECK(SpDriveRange((float[]){0,1,.001f},2000) > 1600);
     CHECK(SpDriveRange((float[]){0,1,.001f},900) == 900);
     CHECK(SpDriveRange((float[]){10,500,1},900) == 500);
@@ -117,6 +123,20 @@ int main(void)
     }
     c = (SpControls){0,12,"z"};
     SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"zhf"));
+    /* A prone turn may take many commands. Keep aiming, without
+       sending a round through the intervening field of view. */
+    SpTactics turn = {.walk=90};
+    SpObservation low = o;
+    low.warning = low.prone = 1;
+    low.yaw = -32;
+    low.aimYaw = 6;
+    SpReact(&turn,&low,&c);
+    CHECK(!strchr(c.keys,'f') && strchr(c.keys,'h') && c.yaw == 6);
+    low.yaw = 179;
+    low.aimYaw = -179;
+    ++low.tick;
+    SpReact(&turn,&low,&c);
     CHECK(!strcmp(c.keys,"zhf"));
     o.seen = 0;
     c = (SpControls){0,45,"w"};

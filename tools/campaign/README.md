@@ -365,7 +365,7 @@ the restricted turn when prone. A mounted gun keeps its requested aim
 while the barrel catches up.
 
 For a known route, give `--route FILE` a private text file. Use up to
-256 lines, with `#` for comments. These are control instructions only.
+1024 instructions, with `#` for comments. These are control instructions only.
 
 * `via SLOT KEYS` walks directly to a node in the installed graph.
   A marker above the player can count as reached within the estimated
@@ -376,8 +376,17 @@ For a known route, give `--route FILE` a private text file. Use up to
   At a plain `go` or `via` turn, the driver releases forward if momentum
   carries it around the mark. The estimated thresholds are 64 units of
   range, three units per step and a turn over 60 degrees.
+* `path X Y Z RADIUS` walks toward a fixed point on foot, using the
+  same path graph as compass steering to go around obstacles. The
+  arrival check is the same as for `go`. The point stays fixed during
+  combat and detours. Check the route for hazards such as minefields.
 * `look TICKS YAW PITCH KEYS` faces a direction and holds controls for
   the given number of input ticks. A negative pitch looks up.
+* `watch TICKS PITCH KEYS` looks along the compass bearing at a fixed
+  pitch. Use `h` to watch through a scope. When an objective has several
+  dots and no main position, scan them in turn every five seconds.
+  Without a dot the player waits in place. Only a visible target can
+  prompt gunfire.
 * `aim TICKS X Y Z KEYS` turns from the current camera toward a fixed
   point. Use `h` to settle the sight and `hf` to shoot at a stationary
   prop on foot. Each tick uses ordinary mouse and key input. The driver

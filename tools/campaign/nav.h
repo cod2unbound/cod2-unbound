@@ -4,12 +4,19 @@
 
 enum { NAV_ALLY = 1, NAV_AXIS = 2, NAV_BOTH = 3, NAV_NEUTRAL = 4 };
 enum { NAV_STAND = 1, NAV_CROUCH = 2, NAV_PRONE = 4, NAV_ANY = 7, NAV_AIR = 8, NAV_CLIMB = 16,
-       NAV_WINDOW = 32, NAV_DROP = 64, NAV_PLAYER = 128, NAV_HOP_STEPS = 20, NAV_CLIMB_STEPS = 36,
+       NAV_WINDOW = 32, NAV_DROP = 64, NAV_PLAYER = 128, NAV_SIGHT = 256,
+       NAV_HOP_STEPS = 20, NAV_CLIMB_STEPS = 36,
        NAV_WINDOW_STEPS = 32, NAV_DROP_STEPS = 20 };
 /* Estimate for elevated walking marks: standing height plus one step. */
 enum { NAV_MARK_DROP = 72 + 18 };
 /* surfaceflags.c assigns playerclip and monsterclip separate bits. */
 enum { NAV_PLAYER_MASK = 0x02810011, NAV_SOLDIER_MASK = 0x02820011 };
+/* SightTracePassed includes opaque clips. A shot or blast uses its
+   own obstruction mask, even when both traces have zero width. */
+static inline int NavRayMask(int flags)
+{
+    return flags & NAV_SIGHT ? 0x02801803 : 0x02802001;
+}
 typedef struct {
     SpId id, owner;
     float pos[3];
@@ -73,11 +80,12 @@ int NavAllowed(const Nav *, unsigned, NavAgent);
 int NavSafeSegment(const Nav *, const float *, const float *, int);
 int NavOpen(const Nav *, unsigned, unsigned, NavAgent);
 float NavDistance2(const float *, const float *);
+int NavWalkStep(const float *, const float *, float *);
 int NavStance(int mask);
 int NavCollision(Nav *);
 const NavLink *NavEdge(const Nav *, unsigned, unsigned);
 void NavCheckLink(Nav *, const NavNode *, NavLink *);
 void NavClimbPoint(const float *, const float *, int, float *);
-void NavHopPoint(const float *, const float *, int, int, int, float *);
+void NavHopPoint(const float *, const float *, int, int, int, int, float *);
 void NavCheckLinks(Nav *);
 #endif

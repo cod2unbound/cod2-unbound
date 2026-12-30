@@ -2,7 +2,7 @@
 #define CAMPAIGN_PRESENTATION_H
 #include "host.h"
 
-enum { SP_TRACERS = 128, SP_RUMBLES = 64, SP_BLENDS = 512, SP_HUD = 128, SP_OBJECTIVES = 32, SP_SOUNDS = 64 };
+enum { SP_TRACERS = 128, SP_RUMBLES = 64, SP_BLENDS = 512, SP_HUD = 128, SP_OBJECTIVES = 32, SP_SOUNDS = 128 };
 typedef struct {
     int used, foreground;
     float x, y, width, height, scale, sort, color[3], alpha;

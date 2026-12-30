@@ -39,22 +39,28 @@ class ScriptTests(unittest.TestCase):
     def test_drive_input(self):
         self.assertEqual(play.drive_route(['compass plant']), '0 0 0 0 0 0 .;')
         self.assertEqual(play.drive_route(['look 4 25 -2 hf']), '0 4 25.0 -2.0 0 14 hf;')
+        self.assertEqual(play.drive_route(['watch 12 15 wh']), '0 12 0 15.0 1 14 wh;')
         self.assertEqual(play.drive_route(['compass 5522', 'look 8 0 0 c']),
                          '0 5522 0 0 0 0 .;0 8 0.0 0.0 0 14 c;')
         self.assertEqual(play.drive_route(['via 3 c', 'look 8 -90 0 w', 'go 1 2 3 12 .']),
                          '3 0 0 0 0 14 c;0 8 -90.0 0.0 0 14 w;0 0 1.0 2.0 3.0 12.0 .;')
+        self.assertEqual(play.drive_route(['path 128 -32 100 48']),
+                         '0 0 128.0 -32.0 100.0 -48.0 .;')
         self.assertIn(' f;', play.drive_route(['look 4 -90 0 f']))
         self.assertEqual(play.drive_route(['aim 8 100 -20 0 hf']),
                          '0 8 100.0 -20.0 0.0 -1 hf;')
-        for bad in ['look 1 0 0 ff', 'via 0 z','via 65536 c','via 2 f','go nan 1 2 12 .','look 0 1 2 .',
+        for bad in ['watch 0 1 h', 'watch 72001 0 .', 'watch 4 86 .', 'watch 4 nan h', 'watch 4 0 f',
+                    'path 1 2 3 0', 'path 1 2 3 257', 'path nan 2 3 4', 'path 1 2 3 4 f',
+                    'look 1 0 0 ff', 'via 0 z','via 65536 c','via 2 f','go nan 1 2 12 .','look 0 1 2 .',
                     'look 5 1 90 .','go 0 0 0 1 ;','via 1 ccccccccc',
                     'compass 0', 'compass 72001', 'compass 1 f', 'go 1 1 1 1 f',
                     'aim 0 1 2 3 f', 'aim 72001 1 2 3 f', 'aim 1 0 inf 0 h',
                     'aim 1 1 2 3 ff', 'aim 1 1 2 3', 'aim 2 0 0 1000001 .']:
             with self.assertRaises(ValueError):
                 play.drive_route([bad])
+        self.assertEqual(play.drive_route(['via 1 .']*1024).count(';'), 1024)
         with self.assertRaises(ValueError):
-            play.drive_route(['via 1 .']*257)
+            play.drive_route(['via 1 .']*1025)
 
     def test_training_input(self):
         self.assertEqual(play.training_input(['# aim','1243 120 -20 h','1256 0 0 hfp']),
@@ -827,10 +833,19 @@ class ScriptTests(unittest.TestCase):
                 earthquake(.5, .5, (0,0,0), 200);
                 earthquake(.1, .5, (0,0,0), 200);
                 objective_add(1,"active",&"FIRST");
-                objective_add(2,"active",&"SECOND");
+                objective_add(2,"active",&"SECOND",(25,26,27));
+                objective_add(3,"current",&"THIRD",(1,2,3));
+                objective_additionalposition(3,0,(0,0,0));
+                objective_additionalposition(3,1,(4,5,6));
+                objective_state(2,"done");
+                objective_position(2,(0,0,0));
                 objective_additionalcurrent(1);
-                objective_current(2);
+                objective_add(4,"active",&"FOURTH",(7,8,9));
+                objective_additionalposition(4,0,(1,2,3));
+                objective_additionalposition(4,0,(0,0,0));
+                objective_current(2,4);
                 objective_additionalcurrent(2);
+                objective_add(5,"current",&"FIFTH");
                 objective_ring(2);
                 objective_additionalposition(2,0,(1,2,3));
                 objective_additionalposition(2,1,(4,5,6));
@@ -845,6 +860,8 @@ class ScriptTests(unittest.TestCase):
                 setsunlight(1,2,3.7);
                 musicplay("test_score");
                 level.player playsoundasmaster("test_voice", "spoken", true);
+                for (j = 0; j < 64; j++)
+                    level.player playsound("test_voice", "finished");
                 guard = getent("guard","targetname");
                 guard setmodel("xmodel/guard");
                 guard attach("xmodel/prop_test","tag_weapon_right");
@@ -894,6 +911,7 @@ class ScriptTests(unittest.TestCase):
                 if (gettime() != 250) late_damage();
                 refill = spawn("weapon_dummy", (50,0,0));
                 if (refill.model != "xmodel/prop_test") wrong_refill();
+                refill hide();
                 choices = [];
                 choices[0] = refill;
                 choices[1] = g;
@@ -999,6 +1017,29 @@ class ScriptTests(unittest.TestCase):
             }"""})
         row = sweep.run_script(BUILD/'campaign_script', 'demo', weapons+payload)
         self.assertEqual(row['result'], 'returned')
+
+    def test_hud_countdown_rounds_up_and_stops_at_zero(self):
+        data = sweep.script_input({'maps/demo.gsc': b"""
+            main() {
+                e = newhudelem();
+                e.label = &"FIXTURE_LABEL";
+                e settimer(302);
+                wait .1;
+                e settimer(1.05);
+                wait 1.2;
+                if (e.label != "FIXTURE_LABEL") bad_label();
+                e settimer(3600);
+                e settext(&"DONE");
+                wait 1.1;
+                e destroy();
+            }"""})
+        run = subprocess.run([BUILD/'campaign_script', 'maps/demo'], input=data,
+                             capture_output=True, timeout=10, check=True)
+        lines = run.stdout.splitlines()
+        self.assertIn(b'returned', lines)
+        self.assertEqual([x for x in lines if x.startswith(b'timer ')],
+                         [b'timer 0 5:02', b'timer 2 0:02', b'timer 3 0:01',
+                          b'timer 23 0:00', b'timer 26 1:00:00'])
 
     def test_hud_fade_and_transition(self):
         row = self.probe(b"""

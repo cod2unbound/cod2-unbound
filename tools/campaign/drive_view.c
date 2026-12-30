@@ -17,7 +17,7 @@ static struct {
     SpTactics tactics;
     SpDetour detour;
     SpWalkProgress progress;
-    SpLeg legs[256];
+    SpLeg legs[1024];
     unsigned count, current, stuck, lastPlan, sample;
     int node, from, goal, avoid;
     vec3_t previous, anchor, planned;
@@ -32,7 +32,7 @@ int SpDriveStart(Nav *g)
     driver.node = driver.from = driver.goal = driver.avoid = -1;
     const char *p = getenv("COD2_CAMPAIGN_ROUTE");
     while (p && *p) {
-        if (driver.count == 256) return 0;
+        if (driver.count == sizeof(driver.legs)/sizeof(driver.legs[0])) return 0;
         SpLeg *leg = driver.legs+driver.count++;
         int bytes = 0;
         unsigned slot = 0;
@@ -135,7 +135,7 @@ static void Observe(SpMission *m, SpObservation *o)
 
 /* The compass gives a bearing, not a range or a floor number. Project
    that bearing onto the local graph and refresh as the player moves. */
-static int Compass(SpMission *m, const float *p, float *to)
+static int Compass(SpMission *m, const float *p, float *to, unsigned turn)
 {
     const SpPresentation *ui = &m->display;
     SpHost *h = m->world->host;
@@ -154,8 +154,10 @@ static int Compass(SpMission *m, const float *p, float *to)
         /* In a tank, steer toward the live compass dots. The original
            rally point remains on the HUD after the column moves on. */
         if (SpResolve(h,m->world->vehicle) && o->markers) q = NULL;
-        for (int k = 0; !q && k < 32; ++k)
-            if (o->markers & (1u<<k)) q = o->points[k];
+        if (!q) {
+            int k = SpDriveMarker(o->markers,turn);
+            if (k >= 0) q = o->points[k];
+        }
         if (!q) continue;
         float a = Bearing(h->state.eye,q)*(M_PI/180);
         to[0] = p[0]+768*(float)cos(a);
@@ -208,7 +210,7 @@ static void Plan(Nav *g, NavAgent agent, const float *p, const float *to, unsign
     }
 }
 
-static void Steer(const float *p, const float *to, unsigned now, SpControls *out)
+static void Steer(const float *p, const float *to, unsigned now, int compass, SpControls *out)
 {
     Nav *g = driver.graph;
     NavAgent a = {g->world->host->entities[0].pose.id,NAV_ALLY,NAV_ANY|NAV_PLAYER,driver.avoid};
@@ -217,7 +219,7 @@ static void Steer(const float *p, const float *to, unsigned now, SpControls *out
         driver.lastPlan = 0;
     }
     if (!Near(p,to,64) && g->trace(g->context,p,to,NAV_PLAYER|NAV_STAND)) {
-        if (!driver.lastPlan || SpDriveTurn(driver.planned,p,to) ||
+        if (!driver.lastPlan || (compass && SpDriveTurn(driver.planned,p,to)) ||
             (driver.node < 0 && now-driver.lastPlan >= 20) ||
             (driver.node >= 0 && !NavAllowed(g,driver.node,a))) Plan(g,a,p,to,now);
         while (driver.node >= 0 && SpDriveAtNode(g,p,g->nodes[driver.node].pos,24,
@@ -241,6 +243,11 @@ static void Steer(const float *p, const float *to, unsigned now, SpControls *out
     out->yaw = Bearing(p,to);
 }
 
+static int FollowingPath(const SpLeg *leg)
+{
+    return !leg->ticks && leg->radius < 0;
+}
+
 static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
 {
     SpHost *h = m->world->host;
@@ -260,6 +267,16 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
                 if (!driver.camera.width) return;
                 out->yaw = Bearing(driver.camera.vieworg,leg->point);
                 out->pitch = Elevation(driver.camera.vieworg,leg->point);
+            } else if (leg->point[2]) {
+                /* Watch a compass bearing at the requested elevation.
+                   With no dot, wait in place and spend the input tick. */
+                vec3_t to;
+                if (!Compass(m,p,to,now/(5000/SP_TICK_MS))) {
+                    if (!--leg->ticks) ++driver.current;
+                    return;
+                }
+                out->yaw = Bearing(p,to);
+                out->pitch = leg->point[1];
             } else {
                 out->yaw = leg->point[0];
                 out->pitch = leg->point[1];
@@ -277,25 +294,33 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
             return;
         }
         int reached = leg->node ? SpDriveAtNode(driver.graph,p,leg->point,leg->radius,NULL)
-                                : Near(p,leg->point,leg->radius);
+                                : Near(p,leg->point,fabsf(leg->radius));
         if (leg->radius && !reached) {
+            /* An untimed negative radius asks for a walking path to a
+               fixed destination, independent of the compass bearing. */
+            if (FollowingPath(leg)) {
+                strcpy(out->keys,"w");
+                Steer(p,leg->point,now,0,out);
+                break;
+            }
             int coast = !tank && !strcmp(leg->keys,".") && SpDriveCoast(driver.previous,p,leg->point);
             strcpy(out->keys,coast ? "" : "w");
             if (strcmp(leg->keys,".")) strcat(out->keys,leg->keys);
             out->yaw = Bearing(p,leg->point);
             break;
         }
+        if (leg->radius < 0) driver.lastPlan = 0;
         fprintf(stderr,"Drive leg %u reached at %u\n",++driver.current,now);
     }
     if (driver.current == driver.count || !driver.legs[driver.current].radius) {
         vec3_t dest;
-        if (!Compass(m,p,dest)) {
+        if (!Compass(m,p,dest,0)) {
             out->yaw += 4;
             return;
         }
         strcpy(out->keys,"w");
         if (tank) out->yaw = Bearing(p,dest);
-        else Steer(p,dest,now,out);
+        else Steer(p,dest,now,1,out);
     }
     if (tank) {
         SpDriveTank(&driver.detour,now,driver.stuck,tank->pose.angles[1],out);
@@ -315,6 +340,7 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
     unsigned now = h->state.tick;
     const SpInventory *inv = &m->inventory;
     SpObservation o = {.tick=now,.pitch=player->input.pitch,.yaw=player->input.yaw};
+    o.prone = m->world->playerStance == 2;
     if (*m->display.menu)
         o.reply = !strcmp(m->display.menu,"moscow_difficulty") ? '1'+m->display.skill : 'n';
     const char *hint = SpUseHint(m->world);
@@ -374,7 +400,8 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
     }
     driver.detour.turning = o.driving && strpbrk(out.keys,"ad") && !strpbrk(out.keys,"ws");
     driver.walking = strchr(out.keys,'w') != NULL;
-    if (!driver.walking || o.driving || (driver.current < driver.count && driver.legs[driver.current].radius))
+    const SpLeg *active = driver.current < driver.count ? driver.legs+driver.current : NULL;
+    if (!driver.walking || o.driving || (active && active->radius && !FollowingPath(active)))
         driver.progress.steps = 0;
     float scale = fmaxf(.01f,.1f*SpShockSensitivity(&m->display));
     int dx = (int)lroundf(remainderf(o.yaw-out.yaw,360)/scale);

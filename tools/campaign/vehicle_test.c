@@ -66,6 +66,12 @@ static void Replay(SpPose *poses)
     SpEnd(&h);
 }
 
+static SpRayHit FlatRoad(SpWorld *w, const float *from, const float *to, SpId ignore)
+{
+    if (from[2] <= 1 || to[2] >= 1) return (SpRayHit){.fraction=1};
+    return (SpRayHit){.fraction=(from[2]-1)/(from[2]-to[2]),.normal={0,0,1}};
+}
+
 static void RaisedMarker(void)
 {
     const char map[] =
@@ -96,6 +102,17 @@ static void RaisedMarker(void)
     v->running = 1;
     assert(RouteStep(&f,v) && h.entities[1].pose.origin[0] > 0);
     assert(h.entities[1].pose.origin[2] == 270 && fabsf(v->distance-h.entities[1].pose.origin[0]) < .001f);
+    /* A halftrack cresting a hill must not keep the spawn slope when
+       the rear passengers jump onto flat ground. */
+    f.line = FlatRoad;
+    h.entities[1].pose.angles[0] = -24;
+    h.entities[1].pose.angles[2] = 12;
+    for (int i = 0; i < 8; ++i) assert(RouteStep(&f,v));
+    SpPose body = VehicleBody(&f,v->id);
+    float rear[3];
+    LocalPoint(&body,(float[3]){-150,0,0},rear);
+    assert(fabsf(rear[2]-1) < .001f && fabsf(body.angles[2]) < .001f);
+    assert(h.entities[1].pose.origin[2] == 270);
     SpEnd(&h);
 }
 

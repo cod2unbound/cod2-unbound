@@ -111,13 +111,28 @@ static unsigned Bucket(const char *s)
     return v % 4096;
 }
 
+/* Index possible colliders, never their solidity or transform. Deletion
+   and slot reuse are safe because each trace still resolves the live body.
+   Keep the old scan order for equal hit fractions. */
+void SpIndexCollider(SpWorld *w, unsigned slot)
+{
+    if (!slot || slot >= w->host->count) return;
+    unsigned n = w->traceCount;
+    while (n && w->traceSlots[n-1] > slot) --n;
+    if (n && w->traceSlots[n-1] == slot) return;
+    memmove(w->traceSlots+n+1,w->traceSlots+n,(w->traceCount-n)*sizeof(unsigned));
+    w->traceSlots[n] = slot;
+    ++w->traceCount;
+}
+
 int SpPrepare(SpWorld *w, SpHost *h, SpRecord *records, const char *map)
 {
     *w = (SpWorld){.host = h, .records = records};
     w->bodies = SpAlloc(h, h->capacity * sizeof(SpBody));
+    w->traceSlots = SpAlloc(h, h->capacity * sizeof(unsigned));
     unsigned *chain = SpAlloc(h, h->capacity * sizeof(unsigned));
     unsigned buckets[4096] = {0};
-    if (!w->bodies || !chain || !h->count)
+    if (!w->bodies || !w->traceSlots || !chain || !h->count)
         return 0;
     for (unsigned i = h->count - 1; i; i--) {
         SpRecord *r = records + i;
@@ -174,10 +189,12 @@ int SpPrepare(SpWorld *w, SpHost *h, SpRecord *records, const char *map)
             if (b->solid) b->contents = 1;
             ++w->brushes;
         }
-        e->visible = *model && !b->trigger && !strncmp(cls, "script_", 7);
+        e->visible = (*model && !b->trigger && !strncmp(cls, "script_", 7)) ||
+                     !strncmp(cls, "weapon_", 7);
         e->pose.model = b->brush;
     }
     for (unsigned i = 1; i < h->count; ++i) {
+        if (w->bodies[i].brush) SpIndexCollider(w,i);
         const char *target = Value(records+i, "target");
         if (!*target)
             continue;
@@ -210,6 +227,24 @@ SpBody *SpBodyFor(SpWorld *w, SpId id)
     if (b->id.generation != id.generation)
         *b = (SpBody){.id = id};
     return b;
+}
+
+const char *SpPickupName(SpWorld *w, SpId id)
+{
+    if (!SpResolve(w->host,id)) return NULL;
+    const char *name = SpRead(w->records+id.slot,"classname");
+    if (!name || strncmp(name,"weapon_",7)) return NULL;
+    /* A separate model can mark a hidden weapon. Its trigger stays
+       available until the first pickup, regardless of hide or show. */
+    return SpBodyFor(w,id)->fired ? NULL : name+7;
+}
+
+int SpTakePickup(SpWorld *w, SpId id)
+{
+    if (!SpPickupName(w,id)) return 0;
+    w->bodies[id.slot].fired = 1;
+    w->host->entities[id.slot].visible = 0;
+    return SpEmit(w->host,id,"trigger");
 }
 
 int SpMove(SpWorld *w, SpId id, int turn, const float *to, float time, float accel, float decel)
