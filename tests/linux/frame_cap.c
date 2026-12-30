@@ -131,6 +131,7 @@ static void measure(int requested, int limited, int fps, int budget)
 int main(void)
 {
     assert(setenv("COD2_FRAME_CSV", "test", 1) == 0);
+    measure(60, 0, 60, 16);
     measure(85, 0, 85, 11);
     measure(125, 0, 125, 8);
     measure(250, 0, 250, 4);
