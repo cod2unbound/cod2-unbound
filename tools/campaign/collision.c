@@ -210,6 +210,10 @@ SpRayHit SpLineMask(SpWorld *w, const float *from, const float *to, SpId ignore,
     SpRayHit ray = {0};
     CM_BoxTrace(&hit,from,to,point,point,0,mask);
     ray.surface = TraceObjects(w,&hit,from,to,point,point,mask,ignore);
+    SpId parent = w->host->entities[0].parent;
+    if (mask == 0x2806831 && ignore.slot && parent.generation &&
+        VehicleClip(w,parent,ignore,&hit,from,to,point,point,mask))
+        ray.surface = parent;
     ray.fraction = hit.startsolid ? 0 : hit.fraction;
     if (!hit.startsolid && hit.fraction < 1)
         ray.surfaceType = ((unsigned)hit.surfaceFlags>>20)&31;

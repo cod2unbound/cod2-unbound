@@ -113,6 +113,10 @@ replaces a temporary health buffer with a lower value resets the baseline
 for fire damage. A partial repair preserves the old baseline. Tagged wheel hits
 impair travel. On destruction the crew gets out and the wreck remains
 solid. A matching inline hull takes precedence over the fallback box.
+Incoming rounds also test a mounted player's vehicle against its own
+inline collision model. Some of these brushes have no world bullet
+contents, so this check uses the complete vehicle model. It leaves gaps
+in the geometry open and does not add a fallback box to a live mount.
 Only moving or articulated vehicles use the skinned model cache.
 A stationary tank can be authored well above the terrain. When a tracked vehicle attaches to a raised starting node, its tags,
 damage origin and wreck stay on the road. The route retains the marker
