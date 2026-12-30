@@ -245,6 +245,7 @@ static int AdvanceSquad(void)
     /* Preserve temporary script restrictions across the decision. Never
        route a live soldier through the benchmark's fixed-damage shortcut. */
     vm.squad.engage = MissionEngage;
+    vm.squad.lostSight = MissionLostSight;
     int flags[1024][2];
     for (unsigned i = 0; i < vm.squad.count; ++i) {
         SpSoldier *a = vm.squad.soldiers+i;
@@ -784,7 +785,7 @@ static void CampaignPause(scr_entref_t ref)
     float delay = Scr_GetFloat(0);
     if (!(delay >= 0 && delay < 3600)) Failure("combat-delay",ref.entnum);
     SpSoldier *a = Soldier(ref);
-    a->fireAt = Host()->state.tick + (unsigned)fmaxf(1,ceilf(delay*1000/SP_TICK_MS));
+    a->fireAt = Host()->state.tick + (unsigned)ceilf(delay*1000/SP_TICK_MS);
     if (getenv("COD2_CAMPAIGN_COMBAT"))
         fprintf(stderr,"Recovery %u %u -> %u requested %.4f ready %u\n",
                 Host()->state.tick,ref.entnum,a->target.slot,delay,a->fireAt);
@@ -857,34 +858,48 @@ static void CampaignShot(scr_entref_t ref)
     Scr_AddBool(1);
 }
 
-static void CampaignThrow(scr_entref_t ref)
+/* Keep the planned destination in the VM across the animation. Check
+   the arc again from the hand at release, without borrowing storage
+   from a throw that a mission script may have queued in the meantime. */
+static int CombatGrenade(scr_entref_t ref)
 {
     SpSoldier *a = Soldier(ref);
     SpMission *m = MissionLive();
-    vec3_t from, to;
-    int index;
+    int index, release = Scr_GetInt(2);
     const WeaponDef *gun = WeaponFor(m,ref.entnum,"grenadeweapon",&index);
-    if (!gun || gun->iExplosionRadius <= 0 || !FiringLine(a,from,to) ||
-        Host()->entities[a->target.slot].parent.generation) {
-        Scr_AddBool(0);
-        return;
-    }
-    const float *point = Host()->entities[a->target.slot].pose.origin;
-    float radius = gun->iExplosionRadius;
+    SpProjectile *g = SpFreeProjectile(m->projectiles);
+    if (!gun || gun->iExplosionRadius <= 0 || !m->line || !m->throwProfile ||
+        !MissionArmed(a->agent.who) || !g) return 0;
+    if (!release && (!SpResolve(Host(),a->target) || Host()->entities[a->target.slot].parent.generation))
+        return 0;
+    vec3_t from, point;
+    Scr_GetVector(0,point);
+    ActorShotOrigin(&vm.squad,a,from);
+    from[2] += Scr_GetFloat(1);
+    float radius = fmaxf(200,gun->iExplosionRadius);
     for (unsigned i = 0; i < vm.squad.count; ++i) {
         SpSoldier *b = vm.squad.soldiers+i;
         SpBody *body = SpBodyFor(m->world,b->agent.who);
-        if (body && !body->dead && b->agent.team == a->agent.team &&
-            NavDistance2(point,Host()->entities[b->agent.who.slot].pose.origin) <= radius*radius) {
-            Scr_AddBool(0);
-            return;
-        }
+        if (!body || body->dead || b->agent.team != a->agent.team) continue;
+        vec3_t feet;
+        ActorShotOrigin(&vm.squad,b,feet);
+        if (NavDistance2(point,feet) <= radius*radius) return 0;
     }
-    int threw = m->tryThrow && m->tryThrow(a->agent.who,index,from,point);
-    if (threw && getenv("COD2_CAMPAIGN_COMBAT"))
-        fprintf(stderr,"Grenade %u %u -> %u %s\n",Host()->state.tick,ref.entnum,
-                a->target.slot,gun->szInternalName);
-    Scr_AddBool(threw);
+    SpCastMember shot = {.id=a->agent.who};
+    if (!CallsPlanThrow(m,&shot,m->line,index,from,point,"min energy")) return 0;
+    if (release) {
+        if (!CallsRelease(m,&shot)) return 0;
+        g->owner = a->agent.who;
+    }
+    if (getenv("COD2_CAMPAIGN_COMBAT"))
+        fprintf(stderr,"%s %u %u -> %u %s\n",release ? "Grenade" : "Windup",Host()->state.tick,
+                ref.entnum,release ? (unsigned)Scr_GetInt(3) : a->target.slot,gun->szInternalName);
+    return 1;
+}
+
+static void CampaignThrow(scr_entref_t ref)
+{
+    Scr_AddBool(CombatGrenade(ref));
 }
 
 static void Arc(void) { Danger(1); }

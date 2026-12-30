@@ -1359,7 +1359,7 @@ static const char *Role(unsigned i)
     return path;
 }
 
-static scr_func_t *roles, initActor, engage, react, arrive;
+static scr_func_t *roles, initActor, engage, lostSight, react, arrive;
 extern scr_thread_t Scr_ExecEntThreadNum(int, int, scr_func_t, unsigned);
 
 void MissionLoadFight(void)
@@ -1368,6 +1368,7 @@ void MissionLoadFight(void)
     extern scr_func_t Scr_GetFunctionHandle(const char *,const char *);
     if (!Scr_LoadScript("campaign/fight")) Failure("fight-script",0);
     engage = Scr_GetFunctionHandle("campaign/fight","engage");
+    lostSight = Scr_GetFunctionHandle("campaign/fight","lostSight");
     react = Scr_GetFunctionHandle("campaign/fight","react");
     arrive = Scr_GetFunctionHandle("campaign/fight","arrive");
     if (!engage || !react || !arrive) Failure("fight-entry",0);
@@ -1386,6 +1387,13 @@ int MissionArmed(SpId id)
 void MissionEngage(SpId id)
 {
     Scr_FreeThread(Scr_ExecEntThreadNum(id.slot,0,engage,0));
+}
+
+void MissionLostSight(SpId id, int ready)
+{
+    if (!lostSight) return;
+    Scr_AddBool(ready);
+    Scr_FreeThread(Scr_ExecEntThreadNum(id.slot,0,lostSight,1));
 }
 
 static void React(SpCommand *event)

@@ -25,6 +25,7 @@ typedef struct {
     int scripted, protectSquad;
     float followStep, walkStep;
     void (*engage)(SpId);
+    void (*lostSight)(SpId, int);
     SpSoldier *soldiers;
     float (*feet)[3]; /* transient trigger samples */
     unsigned count, capacity, seed;

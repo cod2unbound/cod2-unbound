@@ -402,8 +402,23 @@ class TestActors(unittest.TestCase):
         # Compile the real adapter with fixtures for the installed script calls.
         self.run_script(br"""
         main() {
+            wait .05;
+            start = gettime();
+            wait 0;
+            wait 0;
+            if (gettime() != start) wrong_volley_tick();
             sp = getspawnerarray();
             a = sp[0] dospawn();
+            if (a campaign\fight::firstAim("stand","semi") != 0 ||
+                a campaign\fight::firstAim("stand","auto") != 0 ||
+                a campaign\fight::firstAim("stand","bolt") != .2 ||
+                a campaign\fight::firstAim("crouch","auto") != .2 ||
+                a campaign\fight::firstAim("crouch","bolt") != .4) wrong_aim();
+            a.campaignTarget = 42;
+            a.campaignBurst = 4;
+            a campaign\fight::lostSight(false);
+            if (isdefined(a.campaignTarget) || a.campaignBurst) stale_burst();
+            if (a campaign\fight::startThrow("stand",(0,0,0))) early_grenade();
             a.bulletsInClip = 30;
             for (i = 0; i < 32; i++) {
                 n = a campaign\fight::autoVolley();

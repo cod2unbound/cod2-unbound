@@ -60,6 +60,87 @@ autoVolley()
     return count;
 }
 
+// The body track owns release. A new attempt retires a listener left
+// behind by a pain animation or another order replacing the old clip.
+releaseThrow(point, height, targetSlot)
+{
+    self endon("death");
+    self endon("cancel_campaign_throw");
+    self waittillmatch("campaign_throw", "fire");
+    if (self.grenadeammo <= 0 || !self campaignthrow(point, height, true, targetSlot))
+        return;
+    self.grenadeammo--;
+    if (targetSlot == 0 && isalive(level.player))
+        anim.lastPlayerGrenade = gettime() + anim.playerGrenadeBaseTime + randomint(anim.playerGrenadeRangeTime);
+    else
+        anim.nextAIGrenade = gettime() + 60000 + randomint(60000);
+}
+
+startThrow(stance, point)
+{
+    if (gettime() < 10000 || !isdefined(self.grenadeammo) || self.grenadeammo <= 0 || self.weapon == "mg42" ||
+        !isdefined(anim.playerGrenadeBaseTime) || !isdefined(anim.lastPlayerGrenade) ||
+        !isdefined(anim.nextAIGrenade) || !self animscripts\combat_utility::grenadeCoolDownElapsed())
+        return false;
+    if (stance == "stand")
+    {
+        clip = %stand_grenade_throw;
+        height = 80;
+    }
+    else if (stance == "crouch")
+    {
+        clip = %crouch_grenade_throw;
+        height = 65;
+    }
+    else
+        return false;
+    if (!animhasnotetrack(clip, "fire") || !self campaignthrow(point, height, false))
+        return false;
+    if (level.gameSkill == 0)
+        anim.lastPlayerGrenade = gettime() + 3000;
+    self notify("cancel_campaign_throw");
+    self setflaggedanimknoballrestart("campaign_throw", clip, %body, 1, 0.1, 1);
+    self thread releaseThrow(point, height, self.enemy getentitynumber());
+    self campaignpause(getanimlength(clip));
+    return true;
+}
+
+// Suppress the last position seen when deciding to fire. Never
+// track a hidden enemy through a wall or carry a burst across a gap.
+lostSight(ready)
+{
+    target = self.campaignTarget;
+    self.campaignTarget = undefined;
+    self.campaignBurst = 0;
+    if (!ready || !isdefined(target) || isdefined(self.campaignWaiting) ||
+        !isdefined(self.enemy) || !isalive(self.enemy) || self.enemy campaigngeneration() != target ||
+        !isdefined(self.campaignSight) || !isdefined(self.weapon))
+        return;
+    if (self atCover())
+    {
+        if (randomint(100) <= 50)
+            return;
+    }
+    else if (distance(self.origin, self.campaignSight) < 300 &&
+             abs(self.origin[2] + 72 - self.campaignSight[2]) <= 75)
+        return;
+    self startThrow(self getstance(), self.campaignSight);
+}
+
+// The zero waits in ShootVolley and DoAutofire yield within the same
+// tick. Count only the explicit holds for an exposed, ready weapon.
+firstAim(stance, kind)
+{
+    if (self atCover() || stance == "prone")
+        return self animscripts\weaponlist::waitAfterShot();
+    delay = 0;
+    if (stance == "crouch")
+        delay = 0.2;
+    if (kind == "bolt")
+        delay += 0.2;
+    return delay;
+}
+
 engage()
 {
     if (isdefined(self.campaignWaiting) || !isdefined(self.weapon) || !isdefined(self.enemy))
@@ -84,6 +165,7 @@ engage()
         self.campaignGun = self.weapon;
         self animscripts\weaponlist::RefillClip();
     }
+    self.campaignSight = self.enemy.origin;
     target = self.enemy campaigngeneration();
     if (!isdefined(self.campaignTarget) || self.campaignTarget != target)
     {
@@ -100,12 +182,14 @@ engage()
                 self maps\_gameskill::resetAccuracyAuto();
         }
         self setanim(clips["aim_straight"],1,0);
+        first = self firstAim(stance, gun["type"]);
         if (isdefined(anim.missTime) && self.enemy == level.player)
-            self campaignpause(self animscripts\weaponlist::waitAfterShot(), gun["type"], self.accuracy,
+            self campaignpause(first, gun["type"], self.accuracy,
                 self.baseAccuracy, anim.difficultyBasedAccuracy, anim.baseAccuracyBolt, self.anim_missTime);
         else
-            self campaignpause(self animscripts\weaponlist::waitAfterShot());
-        return;
+            self campaignpause(first);
+        if (first > 0 || isdefined(self.campaignWaiting))
+            return;
     }
     if (self.bulletsInClip <= 0)
     {
@@ -120,25 +204,6 @@ engage()
         self animscripts\weaponlist::RefillClip();
         self.campaignBurst = 0;
         return;
-    }
-    if (self.grenadeammo > 0 && isdefined(anim.playerGrenadeBaseTime) &&
-        isdefined(anim.lastPlayerGrenade) && isdefined(anim.nextAIGrenade))
-    {
-        if (self animscripts\combat_utility::grenadeCoolDownElapsed() && self campaignthrow())
-        {
-            self.grenadeammo--;
-            if (stance == "stand")
-                clip = %stand_grenade_throw;
-            else
-                clip = %crouch_grenade_throw;
-            self setanim(clip,1,0);
-            self campaignpause(getanimlength(clip));
-            if (self.enemy == level.player)
-                anim.lastPlayerGrenade = gettime() + anim.playerGrenadeBaseTime + randomint(anim.playerGrenadeRangeTime);
-            else
-                anim.nextAIGrenade = gettime() + 60000 + randomint(60000);
-            return;
-        }
     }
     if (gun["type"] == "auto" && isdefined(anim.startSuppressionDelay) &&
         gettime() >= self.campaignAimTime + anim.startSuppressionDelay * 1000 &&

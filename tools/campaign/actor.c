@@ -262,6 +262,10 @@ static SpSoldier *Acquire(SpSquad *s, SpSoldier *a)
     }
     SpId id = target ? target->agent.who : (SpId){0};
     if (id.generation != a->target.generation) {
+        /* The adapter can still identify the old opponent here.
+           A sight break invalidates aim even during shot recovery. */
+        if (!target && s->lostSight)
+            s->lostSight(a->agent.who,!a->pacifist && Host(s)->state.tick >= a->fireAt);
         a->target = id;
         Log(s, a, target ? "acquire" : "lost");
     }
