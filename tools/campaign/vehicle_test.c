@@ -591,7 +591,7 @@ static void Suppression(void)
     h.entities[0].pose.origin[1] = 200;
     /* The marker directs fire through the intervening hull. Keep the
        marker for the next burst, even after hitting something else. */
-    g->burst = 5*g->def.cooldown;
+    g->burst = 6*g->def.cooldown;
     g->target = h.entities[3].pose.id;
     GunRequest(&f,g);
     assert(GunsStep(&f) && g->firing);
