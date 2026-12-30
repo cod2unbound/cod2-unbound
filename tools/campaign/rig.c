@@ -206,7 +206,7 @@ static void Settle(SpMission *mission, SpPose *pose, const SpCastMember *a, int 
     SpPose p = *pose;
     /* Path nodes can be above ground. Settle the visual root on a
        walkable surface without shifting attached riders or jumps. */
-    if (posture != NAV_AIR && posture != NAV_CLIMB && posture != NAV_WINDOW &&
+    if (posture != NAV_AIR && posture != NAV_CLIMB && posture != NAV_WINDOW && posture != NAV_DROP &&
         Human(mission,a) && !e->parent.generation && (!a->scripted || fabsf(a->finish[2]) < 8)) {
         vec3_t to, mins = {-4,-4,0}, maxs = {4,4,8};
         memcpy(to,p.origin,sizeof(to));
@@ -245,7 +245,8 @@ static int TracePose(const SpPose *pose, const SpCastMember *a, int rifle,
     for (int j = 0; j < 3; ++j)
         if (fabsf(from[j]+delta[j]*t-p.origin[j]) > 112+fabsf(a->finish[j])) return 0;
     const char *clip = a->motion.animation;
-    if (!clip && Human(level,a)) clip = posture == NAV_WINDOW ? "windowclimb" : RestPose(a,posture);
+    if (!clip && Human(level,a)) clip = posture == NAV_WINDOW ? "windowclimb" :
+        posture == NAV_DROP ? "jump_down_56" : RestPose(a,posture);
     SpRig rig = {0};
     if (clip) {
         typedef struct Entry { const char *clip; XAnim *anims; XAnimTree *tree; struct Entry *next; } Entry;
@@ -362,6 +363,7 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
     if (!clip && Human(mission,a)) {
         if (posture == NAV_CLIMB) clip = "ladder_climbup";
         else if (posture == NAV_WINDOW) clip = "windowclimb";
+        else if (posture == NAV_DROP) clip = "jump_down_56";
         else if (posture == NAV_AIR) clip = "traverse_wallhop";
         else if (posture == NAV_CROUCH && walking) clip = "crouchwalk_loop";
         else if (walking) clip = a->weapon ? "patrolwalk_swagger" : "standunarmed_walk_plain";

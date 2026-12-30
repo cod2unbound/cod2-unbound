@@ -238,6 +238,10 @@ int SpActorPosture(SpId id, float *windowTime)
         *windowTime = (float)a->hopStep/NAV_WINDOW_STEPS;
         return NAV_WINDOW;
     }
+    if (edge && edge->drop) {
+        *windowTime = (float)a->hopStep/NAV_DROP_STEPS;
+        return NAV_DROP;
+    }
     return edge && edge->ladder ? NAV_CLIMB : NAV_AIR;
 }
 

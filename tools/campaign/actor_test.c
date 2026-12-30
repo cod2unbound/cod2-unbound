@@ -161,6 +161,7 @@ static uint64_t Run(FILE *log)
 static int Obstacle(void *context, const float *from, const float *to, int stance)
 {
     int ceiling = *(int *)context;
+    if (ceiling == 3) return !(stance & NAV_DROP);
     if (ceiling == 2) return stance == NAV_STAND;
     if ((stance & NAV_AIR) && ceiling) return 1;
     return from[0] <= 40 && to[0] >= 30 && (from[2] < 24 || to[2] < 24);
@@ -330,6 +331,23 @@ static void Traversal(void)
     for (int i = 1; i <= NAV_WINDOW_STEPS; ++i) {
         assert(ActorTick(&squad));
         if (i == NAV_WINDOW_STEPS/2) assert(h.entities[1].pose.origin[2] >= 24);
+    }
+    assert(!a->hopStep && NavDistance2(h.entities[1].pose.origin,nodes[1].pos) < .01f);
+    edge.window = 0;
+    edge.drop = 1;
+    nodes[0].pos[2] = 56;
+    ceiling = 1;
+    NavCheckLinks(&g);
+    assert(edge.collision);
+    ceiling = 3;
+    NavCheckLinks(&g);
+    assert(!edge.collision && edge.clearance);
+    memcpy(h.entities[1].pose.origin,nodes[0].pos,sizeof(nodes[0].pos));
+    a->anchor = a->next = -1;
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    for (int i = 1; i <= NAV_DROP_STEPS; ++i) {
+        assert(ActorTick(&squad));
+        if (i < NAV_DROP_STEPS) assert(a->hopStep == i);
     }
     assert(!a->hopStep && NavDistance2(h.entities[1].pose.origin,nodes[1].pos) < .01f);
     SpEnd(&h);

@@ -74,10 +74,15 @@ mission's actual waves.
   node, a nearest-point search prefers the linked node. Orders naming a
   particular node still use that node.
 * A matching `window_2` start and end use the installed `windowclimb`
-  clip and the script's 1.6 second crossing. Only that crossing drops
+  clip and the script's 1.6 second crossing. That crossing drops
   the player clip bit from the crouched sweep. The window frame and
   solid movers still block it. The swept arc and its rise are estimates.
   The player continues to use the normal movement mask.
+* Paired `jump_down_56` markers use the installed crouched jump clip.
+  Its 29 frames at 30 Hz round up to 20 simulation ticks. The arc
+  and rise are estimates. Check the full sweep against walls and movers.
+  The takeoff can overlap player clip, including on the approach
+  from behind the ledge.
 * At each tick, changes to a solid brush's pose or solidity trigger
   a check of links near the old and new bounds. Manual closures, claims
   and team danger zones are checked separately. A soldier whose next edge closes returns toward

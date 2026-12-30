@@ -159,6 +159,7 @@ const char *NavLoad(Nav *out, SpWorld *w, const unsigned char *p, size_t len)
                 if (name && !strcasecmp(name,target)) {
                     link->wallHop = !strcasecmp(script,"wall_hop");
                     link->window = !strcasecmp(script,"window_2");
+                    link->drop = !strcasecmp(script,"jump_down_56") && g.nodes[to].pos[2] < n->pos[2];
                     link->ladder = !strcasecmp(script,"ladder_up") && g.nodes[to].pos[2] > n->pos[2];
                 }
             }

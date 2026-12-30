@@ -313,7 +313,20 @@ void NavCheckLink(Nav *g, const NavNode *from, NavLink *e)
 {
     NavNode *to = g->nodes+e->to;
     e->clearance = e->stances = 0;
-    e->collision = g->trace(g->context,from->pos,to->pos,NavStance(to->stance));
+    /* A takeoff mark can be closer than one hull radius to a player
+       barrier. Admit an approach only from behind the paired ledge. */
+    e->dropApproach = 0;
+    if (g->groundMarks)
+        for (unsigned i = 0; i < to->count; ++i) {
+            const NavLink *out = g->links+to->first+i;
+            if (!out->drop) continue;
+            const float *end = g->nodes[out->to].pos;
+            float dot = 0;
+            for (int j = 0; j < 2; ++j)
+                dot += (to->pos[j]-from->pos[j])*(end[j]-to->pos[j]);
+            if (dot > 0) e->dropApproach = NAV_DROP;
+        }
+    e->collision = g->trace(g->context,from->pos,to->pos,NavStance(to->stance)|e->dropApproach);
     if (g->groundMarks && e->ladder) {
         float a[3], b[3];
         memcpy(a,from->pos,sizeof(a));
@@ -326,10 +339,10 @@ void NavCheckLink(Nav *g, const NavNode *from, NavLink *e)
         }
         return;
     }
-    if (!g->groundMarks || (!e->collision && !e->window)) return;
-    if (e->wallHop || e->window) {
-        int steps = e->window ? NAV_WINDOW_STEPS : NAV_HOP_STEPS;
-        int hull = NAV_CROUCH|NAV_AIR|(e->window ? NAV_WINDOW : 0);
+    if (!g->groundMarks || (!e->collision && !e->window && !e->drop)) return;
+    if (e->wallHop || e->window || e->drop) {
+        int steps = e->window ? NAV_WINDOW_STEPS : e->drop ? NAV_DROP_STEPS : NAV_HOP_STEPS;
+        int hull = NAV_CROUCH|NAV_AIR|(e->window ? NAV_WINDOW : e->drop ? NAV_DROP : 0);
         e->collision = 1;
         for (int rise = 4; rise <= 64; rise += 4) {
             float a[3], b[3];
@@ -349,7 +362,7 @@ void NavCheckLink(Nav *g, const NavNode *from, NavLink *e)
         }
         return;
     }
-    if ((to->stance & NAV_CROUCH) && !g->trace(g->context,from->pos,to->pos,NAV_CROUCH)) {
+    if ((to->stance & NAV_CROUCH) && !g->trace(g->context,from->pos,to->pos,NAV_CROUCH|e->dropApproach)) {
         e->stances = NAV_CROUCH;
         e->collision = 0;
     }
