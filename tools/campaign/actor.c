@@ -315,14 +315,20 @@ static int Clear(SpSquad *s, SpSoldier *a, const float *p)
     return a->noclip || ClearHull(s,a,p,a->stance);
 }
 
-static int Walk(SpSquad *s, SpSoldier *a, const float *to)
+static int WalkStep(const float *p, const float *to, float *next)
 {
-    float *p = Pos(s, a), next[3], d = sqrtf(NavDistance2(p, to));
-    if (d == 0)
-        return 1;
+    float d = sqrtf(NavDistance2(p, to));
+    if (d == 0) return 0;
     float scale = fminf(1, 6/d);
     for (int k = 0; k < 3; k++)
         next[k] = p[k]+(to[k]-p[k])*scale;
+    return 1;
+}
+
+static int Walk(SpSquad *s, SpSoldier *a, const float *to)
+{
+    float *p = Pos(s, a), next[3];
+    if (!WalkStep(p,to,next)) return 1;
     if (!Clear(s, a, next)) {
         float dx = next[0]-p[0], dy = next[1]-p[1];
         if (dx == 0 && dy == 0)
@@ -343,9 +349,8 @@ static int Walk(SpSquad *s, SpSoldier *a, const float *to)
     return 1;
 }
 
-static int Occupied(SpSquad *s, SpSoldier *a, int node)
+static int OccupiedAt(SpSquad *s, SpSoldier *a, const float *p)
 {
-    const float *p = s->nav->nodes[node].pos;
     for (unsigned i = 0; i < s->count; i++) {
         SpSoldier *b = s->soldiers+i;
         if (b == a || b->noclip || !Alive(s, b) ||
@@ -358,6 +363,11 @@ static int Occupied(SpSquad *s, SpSoldier *a, int node)
             return 1;
     }
     return 0;
+}
+
+static int Occupied(SpSquad *s, SpSoldier *a, int node)
+{
+    return OccupiedAt(s,a,s->nav->nodes[node].pos);
 }
 
 static const char *Traverse(SpSquad *s, SpSoldier *a)
@@ -428,19 +438,28 @@ static int NextLink(SpSquad *s, SpSoldier *a, int goal)
     return NavNextWithin(g,a->anchor,goal,a->agent,radius,NULL);
 }
 
-/* Several actors can spawn within one body width of the same node.
-   If they cannot gather at its centre, join a normal outgoing link
-   from the side. Never skip a climb, a jump or a blocked approach. */
+/* A spawn can crowd the starting node. A new order mid-link can also
+   send a soldier back through the squad. Only join a nearby walking
+   link when the anchor or the step back to it is occupied. */
 static int JoinLink(SpSquad *s, SpSoldier *a, int goal)
 {
     Nav *g = s->nav;
-    if (!s->scripted || a->anchor == goal ||
-        NavDistance2(Pos(s,a),g->nodes[a->anchor].pos) > 36*36)
-        return 0;
+    if (!s->scripted || a->anchor == goal) return 0;
+    const float *p = Pos(s,a), *from = g->nodes[a->anchor].pos;
+    float step[3];
+    if (!OccupiedAt(s,a,from) &&
+        (!WalkStep(p,from,step) || !OccupiedAt(s,a,step))) return 0;
     int next = NextLink(s,a,goal);
     if (next < 0 || Occupied(s,a,next)) return 0;
     const NavLink *edge = NavEdge(g,a->anchor,next);
     if (!edge || edge->clearance || edge->ladder) return 0;
+    const float *to = g->nodes[next].pos;
+    float dot = 0, length2 = NavDistance2(from,to);
+    for (int k = 0; k < 3; k++) dot += (p[k]-from[k])*(to[k]-from[k]);
+    float t = length2 > 0 ? fminf(1,fmaxf(0,dot/length2)) : 0;
+    float closest[3];
+    for (int k = 0; k < 3; k++) closest[k] = from[k]+t*(to[k]-from[k]);
+    if (NavDistance2(p,closest) > 36*36) return 0;
     int stance = NavStance((edge->stances ? edge->stances : g->nodes[next].stance) & a->agent.stances);
     if (!ClearHull(s,a,g->nodes[next].pos,stance)) return 0;
     a->stance = stance;
@@ -511,7 +530,7 @@ static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
         a->next = -1;
     }
     if (a->next < 0 && NavDistance2(Pos(s, a), from->pos) > .01f) {
-        if (!Occupied(s,a,a->anchor) || !JoinLink(s,a,goal))
+        if (!JoinLink(s,a,goal))
             return Walk(s,a,from->pos) ? "approach-anchor" : "blocked-anchor";
     }
     if (a->anchor == goal)

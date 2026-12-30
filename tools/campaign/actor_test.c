@@ -212,6 +212,17 @@ static void CrowdedStart(void)
     assert(ActorTick(&squad) && a->cover == 1 && h.entities[1].pose.origin[0] == 42);
     squad.soldiers[1].friendlyChain = (SpId){0};
     assert(ActorTick(&squad) && a->cover == -1 && h.entities[1].pose.origin[0] == 42);
+    /* A new order drops the next node while the soldier is on the link.
+       The player blocks the return step without standing on the anchor. */
+    nodes[1].pos[0] = edge.cost = 360;
+    h.entities[0].pose.origin[0] = 40;
+    h.entities[1].pose.origin[0] = 72;
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    assert(ActorTick(&squad) && a->next == 1 && h.entities[1].pose.origin[0] == 78);
+    wall = 3;
+    h.entities[1].pose.origin[0] = 72;
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    assert(ActorTick(&squad) && a->next == -1 && h.entities[1].pose.origin[0] == 72);
     SpEnd(&h);
 }
 
