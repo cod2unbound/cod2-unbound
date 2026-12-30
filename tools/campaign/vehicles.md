@@ -89,6 +89,11 @@ limiting diagonal length to one. The original scaling is unverified.
 Mounted guns aimed at a fixed point or a `script_origin` fire along
 the barrel to the first body or wall. A hit leaves the marker in place
 for the next shot. Both use the same estimated spread as aircraft guns.
+For a soldier with a loaded rig, the ray tests the animated pose,
+including the movement away from a vehicle seat during dismount.
+A soldier whose script removes body contents leaves the line of fire.
+A gun in `manual_ai` mode can track a marker as soon as its operator
+mounts it. It waits for `shootturret` or `startfiring` before firing.
 A crew can request fire in response to a firing notification. Repeating
 the request while publishing that same shot does not queue another
 round for the next target. An order on a later tick still works.
@@ -130,6 +135,12 @@ carrier's removal and try to read a joint on a deleted vehicle. The
 timing of corpse removal is an estimate. Live riders and casualties
 with a queued death event keep their own lifetime. Removing a corpse
 does not send another death event.
+
+The five damage switches in the local vehicle definition govern bullets,
+armor-piercing rounds, grenades, direct projectile hits and projectile
+splash separately. A protected hull still stops the shot. It takes no
+health loss or wheel damage from that hit. Script damage, including a
+planted charge, follows the mission's own damage calls.
 
 Vehicle damage uses the world's health and death event. A script that
 replaces a temporary health buffer with a lower value resets the baseline
@@ -198,16 +209,20 @@ attempt. These are control choices for the test window.
   one unit of tolerance), with support above both route positions.
 * Passenger pitch and yaw limits, interaction distances, the fallback
   gunner position and approach tolerance when a model lacks seat tags.
+* Estimated from the El Daba door scene, a manual crew firing at a
+  marker can hit a performer marked `ignoreme` during `animscripted`.
+  The performer blocks the ray while the script controls the injury.
+  Player shots, direct targets and automatic guns retain normal damage.
 * A friendly gunner offering the seat uses an estimated 96-unit reach,
   72-unit height and a 45-degree half-angle. The player must see the
   soldier's torso, estimated at 40 units above the feet.
 * Default health, wheel hit radius, slowdown, ignition point, burn damage
   and duration, and wreck dimensions when a model has no matching brush.
-* A tank hull stops a mounted bullet without taking damage when the
-  installed weapon has `weaponType=bullet` and `armorPiercing=0`.
-  This interpretation of armour is an estimate. It also applies when
-  the tank crosses a burst aimed at a script marker. Piercing bullets,
-  projectile rounds and unknown definitions retain direct damage.
+* Missing damage switches allow the corresponding hit. Melee and shots
+  without a native weapon definition use the ordinary bullet switch.
+  A Crusader stops a mounted burst of ordinary bullets even when the
+  gun aims at a marker behind it. Piercing bullets and direct shell
+  hits still damage the tank according to its installed definition.
 * Fallback weapon range, turn and burst timing, hit boxes and direct hit
   damage when an authored value is missing. In the native client a cannon
   tracking a soldier traces the offset bearing to the first body or wall.

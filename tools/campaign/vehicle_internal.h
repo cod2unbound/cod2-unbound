@@ -11,6 +11,7 @@ typedef struct {
     float left, right, up, down, traverse;
     float maximum, acceleration, turn, scroll, shift;
     char sound[6][64];
+    unsigned protection;
 } VehicleDef;
 
 typedef struct {
