@@ -373,6 +373,11 @@ can join an open walking link from the side after a clear hull sweep.
 The same rule applies when an order changes mid-link and a wall or
 squadmate blocks the first step back. The estimated 36-unit limit measures the
 distance to the walking segment, including both endpoints.
+If the soldier cannot join the link or take even a sidestep back to an
+occupied junction, a scripted node order can use the same grounded
+walk as an isolated starting mark. The new start must have a route
+that does not immediately return to the blocked junction. A soldier
+still has to reach the original goal within its assigned radius.
 When two junctions are occupied a walking route can round a corner
 after checking the sweep to its successor. Movement still checks other
 actors on every step. If the shortcut is blocked, a soldier still at

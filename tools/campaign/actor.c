@@ -629,25 +629,26 @@ static int NextLink(SpSquad *s, SpSoldier *a, int goal)
     return RegroupRoute(s,a,goal,next);
 }
 
-/* An isolated starting mark can be closer than the entrance to a
-   passage. Check the floor along a longer join before walking toward
-   the nearest linked node that offers a route to this order. */
+/* An isolated mark or a crowd can cut off the start of the route.
+   Check the floor along a longer join before walking toward the
+   nearest linked node that offers a route to this order. */
 static int LeaveMark(SpSquad *s, SpSoldier *a, int goal)
 {
     Nav *g = s->nav;
-    if (!s->scripted || g->nodes[a->anchor].count) return 0;
+    if (!s->scripted) return 0;
     const float *p = Pos(s,a);
     int best = -1;
     float distance = 0;
     for (unsigned i = 0; i < g->count; ++i) {
         const NavNode *n = g->nodes+i;
-        if (!n->count) continue;
+        if (!n->count || (int)i == a->anchor) continue;
         float d = NavDistance2(p,n->pos);
         if ((best >= 0 && d >= distance) || d > NAV_APPROACH*NAV_APPROACH ||
             !NavAllowed(g,i,a->agent) || !Clear(s,a,n->pos)) continue;
         if (d > NAV_WALK_UNITS*NAV_WALK_UNITS &&
             (!g->groundMarks || !NavWalkClear(g,p,n->pos,a->stance))) continue;
-        if (NavNext(g,i,goal,a->agent,NULL) < 0) continue;
+        int next = NavNext(g,i,goal,a->agent,NULL);
+        if (next < 0 || next == a->anchor) continue;
         best = i;
         distance = d;
     }
@@ -751,8 +752,12 @@ static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
     if (a->next < 0 && a->anchor != goal && !from->count && LeaveMark(s,a,goal))
         return "leave-mark";
     if (a->next < 0 && NavDistance2(Pos(s, a), from->pos) > .01f) {
-        if (!JoinLink(s,a,goal))
-            return Walk(s,a,from->pos) ? "approach-anchor" : "blocked-anchor";
+        if (!JoinLink(s,a,goal)) {
+            if (Walk(s,a,from->pos)) return "approach-anchor";
+            if (a->order == ACT_NODE && a->anchor != goal && from->count &&
+                Occupied(s,a,a->anchor) && LeaveMark(s,a,goal)) return "leave-crowd";
+            return "blocked-anchor";
+        }
     }
     if (a->anchor == goal)
         return Walk(s, a, to) ? "approach-goal" : "blocked-goal";

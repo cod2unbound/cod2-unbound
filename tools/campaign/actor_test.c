@@ -473,6 +473,24 @@ static void CrowdedStart(void)
         assert(ActorTick(&squad) && p[0] >= before && p[0]-before <= 6.01f);
     }
     assert(a->arrived);
+    /* A second rank blocks the return to a junction in a narrow lane.
+       The link out of that junction requires a hop. A different walking
+       node on this side of the crowd also leads to the order. */
+    NavLink exits[] = {edge,{.to=1,.cost=380,.clearance=12}};
+    g.links = exits;
+    nodes[2].first = nodes[2].count = 1;
+    p[0] = 15;
+    a->anchor = 2;
+    h.entities[0].pose.origin[0] = -15;
+    wall = 8;
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    assert(ActorTick(&squad) && a->anchor == 0 && p[0] > 15 && p[0] <= 21);
+    for (int tick = 0; tick < 80 && !a->arrived; ++tick) assert(ActorTick(&squad));
+    assert(a->arrived);
+    h.entities[0].pose.origin[0] = -100;
+    nodes[2].first = nodes[2].count = 0;
+    g.links = &edge;
+    wall = 0;
     g.groundMarks = 0;
     nodes[0].pos[0] = 0;
     a->agent.stances = NAV_ANY;
