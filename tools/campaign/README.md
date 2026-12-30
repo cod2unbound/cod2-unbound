@@ -366,7 +366,9 @@ For a known route, give `--route FILE` a private text file. Use up to
   The next leg starts when the driver is free to move again.
 
 Use `.` for no extra keys, `c` for crouch, `z` for prone and `x` to jump.
-Other controls use the training letters. Firing belongs to the driver.
+Other controls use the training letters. The driver fires at visible
+opponents. A timed `look` can also hold `f` to lay down covering fire
+in a chosen direction, for example across a window.
 Combat pauses a leg and keeps its crouch or prone stance while firing.
 Compass navigation resumes after the last leg.
 The steering distances, aim samples, fire cadence, fog threshold, recovery
