@@ -108,6 +108,13 @@ If the end listener deletes a vehicle during a trigger crossing, the other
 listeners for that crossing can still read its type from the event argument.
 The vehicle stays deleted.
 
+When a carrier is removed, an already dead soldier still linked to it
+leaves with it. Otherwise a passenger killed earlier can wake on the
+carrier's removal and try to read a joint on a deleted vehicle. The
+timing of corpse removal is an estimate. Live riders and casualties
+with a queued death event keep their own lifetime. Removing a corpse
+does not send another death event.
+
 Vehicle damage uses the world's health and death event. A script that
 replaces a temporary health buffer with a lower value resets the baseline
 for fire damage. A partial repair preserves the old baseline. Tagged wheel hits

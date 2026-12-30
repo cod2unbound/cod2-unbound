@@ -678,6 +678,25 @@ static void RetainScriptFields(unsigned slot)
     }
 }
 
+static void FreeEntity(SpId id)
+{
+    RetainScriptFields(id.slot);
+    if (!SpRemove(&host,id)) Failure("delete",id.slot);
+    Scr_FreeEntityNum(id.slot,0);
+}
+
+/* A dead passenger can still be linked when its carrier leaves the
+   level. End that corpse's lifetime before the carrier's death listeners
+   run. A fresh casualty still needs its own queued death notification. */
+static void FreeDeadRiders(SpId parent)
+{
+    for (unsigned i = 1; i < host.count; ++i) {
+        SpEntity *e = host.entities+i;
+        if (e->parent.generation == parent.generation && ActorVMCanFreeCorpse(e->pose.id))
+            FreeEntity(e->pose.id);
+    }
+}
+
 static void Delete(scr_entref_t ref)
 {
     SpEntity *e = Entity(ref.classnum, ref.entnum);
@@ -688,10 +707,8 @@ static void Delete(scr_entref_t ref)
     PushAttacker(&host,(SpId){0});
     Scr_NotifyNum(ref.entnum,ref.classnum,death,1);
     SL_RemoveRefToString(death);
-    RetainScriptFields(ref.entnum);
-    if (!SpRemove(&host, e->pose.id))
-        Failure("delete", ref.entnum);
-    Scr_FreeEntityNum(ref.entnum, ref.classnum);
+    FreeDeadRiders(e->pose.id);
+    FreeEntity(e->pose.id);
 }
 static void Hide(scr_entref_t ref) { Entity(ref.classnum, ref.entnum)->visible = 0; }
 static void Show(scr_entref_t ref) { Entity(ref.classnum, ref.entnum)->visible = 1; }

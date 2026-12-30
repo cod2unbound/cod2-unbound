@@ -274,6 +274,49 @@ class TestActors(unittest.TestCase):
         kill_later() { wait .05; self.health = 0; }
         ''', b'function complete')
 
+    def test_dead_rider_leaves_with_parent(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            carrier = spawn("script_model", (0,0,0));
+            a linkto(carrier);
+            a thread watch_carrier(carrier);
+            a.health = 0;
+            a waittill("death");
+            wait .10;
+            if (!isdefined(a)) early_release();
+            carrier delete();
+            wait .05;
+            if (isdefined(a)) stale_rider();
+            complete();
+        }
+        watch_carrier(carrier) {
+            carrier waittill("death");
+            if (isdefined(self)) stale_listener();
+        }
+        """, b'function complete')
+
+    def test_parent_removal_preserves_rider_and_pending_death(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            carrier = spawn("script_model", (0,0,0));
+            a linkto(carrier);
+            carrier delete();
+            wait .05;
+            if (!isalive(a)) lost_rider();
+            replacement = spawn("script_model", (0,0,0));
+            a linkto(replacement);
+            a.health = 0;
+            replacement delete();
+            a waittill("death");
+            if (isalive(a)) still_alive();
+            complete();
+        }
+        """, b'function complete')
+
     def test_order_during_death_notification(self):
         self.run_script(b'''
         main() {

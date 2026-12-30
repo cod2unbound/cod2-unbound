@@ -345,6 +345,22 @@ int ActorVMPending(void)
     return vm.pending != 0;
 }
 
+static int PendingDeath(SpId id, const SpCommand *events, unsigned count)
+{
+    for (unsigned i = 0; i < count; ++i)
+        if (events[i].source.generation == id.generation && !strcmp(events[i].name,"death"))
+            return 1;
+    return 0;
+}
+
+int ActorVMCanFreeCorpse(SpId id)
+{
+    if (!vm.collision || !ActorFor(&vm.squad,id)) return 0;
+    SpBody *body = SpBodyFor(vm.graph.world,id);
+    return body && body->dead && !PendingDeath(id,vm.deferred,vm.pending) &&
+           !PendingDeath(id,Host()->queue,Host()->pending);
+}
+
 static Spawner *Source(SpId id)
 {
     Spawner *p = vm.spawn+id.slot;
