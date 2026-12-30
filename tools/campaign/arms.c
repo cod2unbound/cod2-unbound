@@ -277,6 +277,14 @@ int SpArmsInput(SpPlayer *p)
     }
     if (inv->disabled)
         p->input.buttons &= 0x700;
+    if (p->input.buttons & 0x4000) {
+        int index = SpWeaponIndex(inv,"binoculars");
+        if (!index || !inv->items[index].owned) p->input.buttons &= ~0x4000;
+    }
+    /* A rifle attack cancels binoculars. Use their action button while
+       raised so movement emits the normal press and release events. */
+    if (SpUsingBinoculars(ps->weaponstate) && (p->input.buttons & 1))
+        p->input.buttons = (p->input.buttons & ~1) | 0x20;
     /* One press acts on the displayed prompt. Do not also swap the
        equipped weapon for a drop at the player's feet. */
     if (p->input.use && !p->scene->using && !inv->disabled && !SpUseHint(p->scene) && !Pickup(p))
@@ -527,6 +535,7 @@ int SpArmsEvents(SpPlayer *p, int first)
         fprintf(stderr,"Ammo %u %s clip %d reserve %d\n",h->state.tick,w->name,w->clip,w->reserve);
     }
     if (!Grenades(p)) return 0;
+    int binoculars = !!(arms.frame.pm_flags & 0x20000);
     for (int i = first; i < ps->eventSequence; i++) {
         int event = ps->events[i & 3];
         WeaponDef *def = BG_GetWeaponDef(ps->weapon);
@@ -545,6 +554,13 @@ int SpArmsEvents(SpPlayer *p, int first)
         } else if (event == 0xa6) {
             Throw(p, ps->eventParms[i & 3]);
             notify = "grenade_fire";
+        } else if (event >= 0xa8 && event <= 0xab) {
+            static const char *names[] = {"binocular_enter","binocular_exit","binocular_fire","binocular_release"};
+            /* Dropping the optics and finishing the weapon change can
+               both report exit. Send just the transition to the script. */
+            if (event == 0xa9 && !binoculars) continue;
+            if (event <= 0xa9) binoculars = event == 0xa8;
+            notify = names[event-0xa8];
         }
         if (notify && !SpEmit(h, h->entities[0].pose.id, notify))
             return 0;

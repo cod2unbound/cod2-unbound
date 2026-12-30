@@ -229,6 +229,8 @@ Follow the recruits to the weapons table. Press E to use or pick up a
 weapon, left mouse to fire, right mouse to aim and R to reload. Use 1,
 2 or the wheel to switch weapons. Press B for a melee attack. G throws
 a frag grenade or a practice potato and Q throws smoke when available.
+Press L to raise or lower binoculars when equipped. With the binoculars
+up, use the left mouse button to mark a target for artillery.
 Use Y or N for the mouse direction prompts.
 The prompts read the installed menu labels and recognized responses.
 Click a reply or use 1 to 4 for difficulty.
@@ -391,6 +393,7 @@ For a known route, give `--route FILE` a private text file. Use up to
   The input alone does not confirm that the charge went off.
 
 Use `.` for no extra keys, `c` for crouch, `z` for prone and `x` to jump.
+Use `l` for binoculars and `f` to mark a target through them.
 Other controls use the training letters. The driver fires at visible
 opponents. A timed `look` can also hold `f` to lay down covering fire
 in a chosen direction, for example across a window.

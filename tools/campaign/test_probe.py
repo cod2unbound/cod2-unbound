@@ -37,6 +37,7 @@ class ScriptTests(unittest.TestCase):
             self.assertIn(b'tag xmodel/demo hatch_left 1 0 0 0 1 0 0 0 1 3 5 7\n', tags)
 
     def test_drive_input(self):
+        self.assertIn(' l;', play.drive_route(['look 1 -80 2 l']))
         self.assertEqual(play.drive_route(['compass plant']), '0 0 0 0 0 0 .;')
         self.assertEqual(play.drive_route(['look 4 25 -2 hf']), '0 4 25.0 -2.0 0 14 hf;')
         self.assertEqual(play.drive_route(['compass 5522', 'look 8 0 0 c']),
@@ -57,6 +58,7 @@ class ScriptTests(unittest.TestCase):
             play.drive_route(['via 1 .']*257)
 
     def test_training_input(self):
+        self.assertEqual(play.training_input(['1243 0 0 l']), ('1243 0 0 l;', 0))
         self.assertEqual(play.training_input(['# aim','1243 120 -20 h','1256 0 0 hfp']),
                          ('1243 120 -20 h;1256 0 0 hfp;',1))
         for bad in ([], ['1242 0 0 f'], ['1243 0 0 f','1243 0 0 .'], ['1243 0 0 ;'],

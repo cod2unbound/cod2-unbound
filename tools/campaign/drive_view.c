@@ -331,7 +331,7 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
         o.mounted = 1;
         o.driving = tank && tank == SpResolve(h,h->entities[0].parent);
         o.armed = o.clip = 1;
-    } else if (inv->current && !inv->disabled) {
+    } else if (inv->current && !inv->disabled && !SpUsingBinoculars(inv->weaponState)) {
         o.armed = 1;
         o.clip = inv->items[inv->current].clip;
         o.reserve = inv->items[inv->current].reserve;
