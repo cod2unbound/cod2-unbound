@@ -287,6 +287,10 @@ int SpActorPosture(SpId id, float *windowTime)
     if (!a) return NAV_STAND;
     if (!a->hopStep) return a->stance;
     const NavLink *edge = NavEdge(&vm.graph,a->anchor,a->next);
+    if (edge && edge->ledge) {
+        *windowTime = (float)a->hopStep/NavArcSteps(edge);
+        return edge->ledge;
+    }
     if (edge && edge->window) {
         *windowTime = (float)a->hopStep/NAV_WINDOW_STEPS;
         return NAV_WINDOW;

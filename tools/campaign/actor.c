@@ -423,15 +423,14 @@ static const char *Traverse(SpSquad *s, SpSoldier *a)
     if (!edge) return "no-edge";
     int climb = edge->ladder;
     const float *from = g->nodes[a->anchor].pos, *to = g->nodes[a->next].pos;
-    int steps = climb ? NavClimbSteps(from,to) : edge->window ? NAV_WINDOW_STEPS :
-                edge->drop ? NAV_DROP_STEPS : NAV_HOP_STEPS;
+    int steps = climb ? NavClimbSteps(from,to) : NavArcSteps(edge);
     if (climb) {
         NavClimbPoint(from,to,a->hopStep+1,next);
         float yaw = atan2f(to[1]-from[1],to[0]-from[0])*57.29578f;
         if (to[2] < from[2] && a->hopStep >= NAV_MOUNT_STEPS) yaw += 180;
         Host(s)->entities[a->agent.who.slot].pose.angles[1] = yaw;
     } else NavHopPoint(from,to,a->hopRise,a->hopStep+1,steps,edge->wallHop,next);
-    int hull = NAV_CROUCH|NAV_AIR|(climb ? NAV_CLIMB : edge->window ? NAV_WINDOW : edge->drop ? NAV_DROP : 0);
+    int hull = climb ? NAV_CROUCH|NAV_AIR|NAV_CLIMB : NavArcHull(edge);
     if (!ClearHull(s,a,next,hull))
         return climb ? "blocked-ladder" : "blocked-hop";
     memcpy(Pos(s,a),next,sizeof(next));
@@ -442,6 +441,7 @@ static const char *Traverse(SpSquad *s, SpSoldier *a)
         a->hopStep = a->hopRise = 0;
     }
     if (climb) return to[2] < from[2] ? "ladder-down" : "ladder-up";
+    if (edge->ledge) return edge->ledge == NAV_STEP_DOWN ? "step-down" : "step-up";
     return edge->window ? "window-climb" : edge->drop ? "jump-down" : "wall-hop";
 }
 

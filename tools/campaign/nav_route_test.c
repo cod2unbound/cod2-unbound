@@ -52,6 +52,9 @@ static void Landing(void)
              .trace=Lip, .context=&lip};
     NavCheckLink(&g,nodes,&edge);
     assert(edge.collision && !edge.playerCollision);
+    nodes[0].type = "Negotiation Begin";
+    NavCheckLink(&g,nodes,&edge);
+    assert(edge.collision && !edge.playerCollision);
     lip = 0;
     NavCheckLink(&g,nodes,&edge);
     assert(!edge.collision);

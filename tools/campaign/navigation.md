@@ -75,7 +75,7 @@ mission's actual waves.
   retries with the soldier’s estimated six-unit steps. Each sweep starts
   and ends on the local surface. The search stops after 256 steps per
   link to bound work on malformed data.
-  At the end of a climb, a walk down more than one step also checks
+  At either end of a climb, a walk down more than one step also checks
   the individual steps when the long sweep clears. The long sweep
   can pass above a ledge that blocks a soldier on the ground.
   At a scripted starting mark a swinging door can still catch one
@@ -97,6 +97,11 @@ mission's actual waves.
   Its 29 frames at 30 Hz round up to 20 simulation ticks. The arc
   and rise are estimates. Check the full sweep against walls and movers.
   The takeoff and its approach can overlap a player-only barrier.
+* Paired `step_down` and `step_up` markers use the matching low wall
+  clips. Their 19 and 26 frames at 30 Hz round up to 13 and 18 ticks.
+  The markers must match by target and height direction. As for jumps,
+  the arc and rise are estimates. The planner and soldier sweep the
+  same crouched hull, and the displayed pose also supplies the hit test.
 * A matching `ladder_down` pair must lead to a lower landing. The
   installed mount takes about one second and drops about 73 inches.
   The loop drops about 48 inches every 20 frames at 30 Hz. The route

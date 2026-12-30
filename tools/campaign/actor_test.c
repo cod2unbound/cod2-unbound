@@ -534,6 +534,27 @@ static void Traversal(void)
         if (i < NAV_DROP_STEPS) assert(a->hopStep == i);
     }
     assert(!a->hopStep && NavDistance2(h.entities[1].pose.origin,nodes[1].pos) < .01f);
+    edge.drop = 0;
+    for (int up = 0; up <= 1; ++up) {
+        edge.ledge = up ? NAV_STEP_UP : NAV_STEP_DOWN;
+        nodes[0].pos[2] = up ? 0 : 44;
+        nodes[1].pos[2] = up ? 44 : 0;
+        ceiling = 1;
+        NavCheckLinks(&g);
+        assert(edge.collision);
+        ceiling = 0;
+        NavCheckLinks(&g);
+        assert(!edge.collision && edge.clearance);
+        memcpy(h.entities[1].pose.origin,nodes[0].pos,sizeof(nodes[0].pos));
+        a->anchor = a->next = -1;
+        assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+        int ticks = up ? 18 : 13;
+        for (int i = 1; i <= ticks; ++i) {
+            assert(ActorTick(&squad));
+            if (i < ticks) assert(a->hopStep == i);
+        }
+        assert(!a->hopStep && NavDistance2(h.entities[1].pose.origin,nodes[1].pos) < .01f);
+    }
     SpEnd(&h);
 }
 
