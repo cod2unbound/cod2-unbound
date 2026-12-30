@@ -178,7 +178,7 @@ internal sealed partial class Window
         }
         if(showHelp)
         {
-            List<nint> keys=[Row(Text("Keyboard shortcuts","heading"),Space(),Button("Done",()=>Execute(ShellCommand.ShortcutHelp)))];
+            List<nint> keys=[Row(Icon("keyboard",22),Text("Keyboard shortcuts","heading"),Space(),Button("Done",()=>Execute(ShellCommand.ShortcutHelp)))];
             foreach(var shortcut in LauncherShortcuts.All.Where(x=>Enabled(x.Command)))
                 keys.Add(Row(Text(shortcut.Title),Space(),Text(shortcut.Keys,"code")));
             return Card([..keys]);

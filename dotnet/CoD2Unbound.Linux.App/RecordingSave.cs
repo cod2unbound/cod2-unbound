@@ -13,7 +13,7 @@ internal sealed partial class Window
         string? problem = null;
         while (ReferenceEquals(launcher.Library.Recording, details) && launcher.Library.Selected?.Name == recording)
         {
-            nint dialog = gtk_dialog_new();
+            nint dialog = Dialog();
             string suggested = "";
             try
             {

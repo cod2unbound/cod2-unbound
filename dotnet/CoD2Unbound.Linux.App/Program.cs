@@ -31,7 +31,7 @@ internal sealed partial class Window
             Console.Error.WriteLine($"{message} ({error.GetType().Name})");
             if (initialized)
             {
-                var dialog = gtk_dialog_new();
+                var dialog = Dialog();
                 gtk_window_set_title(dialog, "CoD2 Unbound");
                 gtk_container_add(gtk_dialog_get_content_area(dialog), gtk_label_new(message));
                 gtk_dialog_add_button(dialog, "Close", -7);

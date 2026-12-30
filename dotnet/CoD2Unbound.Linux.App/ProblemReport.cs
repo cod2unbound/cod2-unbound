@@ -64,7 +64,7 @@ internal sealed partial class Window
     {
         var report = await CurrentReportAsync();
         var draft = reportDraft ?? report.Draft;
-        nint dialog = gtk_dialog_new();
+        nint dialog = Dialog();
         nint style = gtk_css_provider_new();
         try
         {
@@ -80,12 +80,12 @@ internal sealed partial class Window
             nint clear = gtk_dialog_add_button(dialog, "Clear Draft", 1);
             gtk_dialog_add_button(dialog, "Close", -6);
             nint back = gtk_dialog_add_button(dialog, "Back", 2);
-            nint review = Widget(gtk_dialog_add_button(dialog, "Preview Report", 3), "primary");
-            nint copy = Widget(gtk_dialog_add_button(dialog, "Copy Text", 4), "primary");
+            nint review = WithSymbol(Widget(gtk_dialog_add_button(dialog, "Preview Report", 3), "primary"), "eye");
+            nint copy = WithSymbol(Widget(gtk_dialog_add_button(dialog, "Copy Text", 4), "primary"), "copy");
             gtk_dialog_set_default_response(dialog, -6);
 
             List<nint> rows = [
-                Text("Describe the problem", "heading"),
+                Row(Icon("bug", 22), Text("Describe the problem", "heading")),
                 Text("Nothing is sent. Leave out personal information. Review the text before copying it."),
                 Text("Only the last preview stays in memory until you clear it or quit. Closing discards unreviewed changes.", "muted")
             ];

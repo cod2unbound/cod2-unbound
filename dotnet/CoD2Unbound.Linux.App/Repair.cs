@@ -134,7 +134,7 @@ internal sealed partial class Window
         if (!app.Repair.CanApply) return;
         repairProblem = null;
         using var stop = new CancellationTokenSource();
-        nint dialog = gtk_dialog_new();
+        nint dialog = Dialog();
         bool open = true;
         nint status = Text("Reading game archives…", "muted");
         gtk_window_set_transient_for(dialog, win);

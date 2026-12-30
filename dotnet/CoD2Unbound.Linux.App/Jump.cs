@@ -45,12 +45,21 @@ internal sealed partial class Window
         if (jumpList != 0) gtk_widget_destroy(jumpList);
         jumpHandlers.Clear();
         var rows = new List<nint>();
-        if (jump.Results.IsEmpty) rows.Add(Text("No results.", "muted"));
+        if (jump.Results.IsEmpty) rows.Add(Empty("search", "No results.", "Try another name or command."));
         int first = Math.Max(0, Math.Min(jump.Index - 3, jump.Results.Length - 8));
         foreach (var target in jump.Results.Skip(first).Take(8))
         {
             bool selected = target == jump.Selected;
             var button = Widget(gtk_button_new_with_label(target.Title), selected ? "selected" : "quiet");
+            WithSymbol(button, target.Group switch
+            {
+                JumpGroup.Servers => "radio",
+                JumpGroup.Bindings => "keyboard",
+                JumpGroup.Loadouts => "layers",
+                JumpGroup.ConfigSettings => "sliders-horizontal",
+                JumpGroup.Settings => ActionSymbol(target.Title) ?? "settings",
+                _ => ActionSymbol(target.Title) ?? "arrow-right"
+            });
             Click click = (_, _) => Queue(() => OpenJump(target));
             jumpHandlers.Add(click);
             g_signal_connect_data(button, "clicked", Marshal.GetFunctionPointerForDelegate(click), 0, 0, 0);

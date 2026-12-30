@@ -265,7 +265,7 @@ internal sealed partial class Window
     private int ServerQuestion(string title, nint content, string accept, Action? accepted = null,
         Func<bool>? retry = null, List<(string Label, int Response)>? options = null)
     {
-        nint dialog = gtk_dialog_new();
+        nint dialog = Dialog();
         try
         {
             gtk_window_set_transient_for(dialog, win);

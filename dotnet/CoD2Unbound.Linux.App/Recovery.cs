@@ -36,7 +36,7 @@ internal sealed partial class Window
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                nint dialog = gtk_dialog_new();
+                nint dialog = Dialog();
                 try
                 {
                     gtk_window_set_title(dialog, "Couldn’t save this change");

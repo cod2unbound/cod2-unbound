@@ -227,7 +227,7 @@ internal sealed partial class Window
     {
         var media = launcher.Library;
         using var stop = new CancellationTokenSource();
-        nint dialog = gtk_dialog_new();
+        nint dialog = Dialog();
         bool watch;
         try
         {

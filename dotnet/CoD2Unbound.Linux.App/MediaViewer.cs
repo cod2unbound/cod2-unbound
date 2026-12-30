@@ -34,7 +34,7 @@ internal sealed partial class Window
     int ShowScreenshot(string name, nint image, int index, int count)
     {
         const int previous = 1, next = 2, zoom = 3, copy = 4;
-        nint dialog = gtk_dialog_new();
+        nint dialog = Dialog();
         try
         {
             gtk_window_set_title(dialog, name);

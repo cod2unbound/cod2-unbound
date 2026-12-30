@@ -92,11 +92,10 @@ internal sealed partial class Window
     }
     Task<LinuxQuitAnswer> AskQuitAsync(LinuxQuitQuestion question)
     {
-        var dialog=gtk_dialog_new();
+        var dialog=Dialog();
         gtk_window_set_transient_for(dialog,win);
         gtk_window_set_modal(dialog,true);
         gtk_window_set_title(dialog,question.Title);
-        Header(dialog);
         gtk_container_add(gtk_dialog_get_content_area(dialog),Card(Text(question.Title,"heading"),Text(question.Message)));
         gtk_dialog_add_button(dialog,"Cancel",-6);
         if(question.Secondary!=null)gtk_dialog_add_button(dialog,question.Secondary,2);

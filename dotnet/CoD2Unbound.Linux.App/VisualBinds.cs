@@ -202,7 +202,7 @@ internal sealed partial class Window
 
     nint BindingDialog(string title)
     {
-        nint dialog = gtk_dialog_new();
+        nint dialog = Dialog();
         gtk_window_set_title(dialog, title);
         gtk_window_set_transient_for(dialog, win);
         gtk_window_set_modal(dialog, true);

@@ -76,7 +76,7 @@ internal sealed partial class Window
         bool replacing = app.Setup.HasStoredKey;
         string title = joining ? "Add your CD key to join" : replacing ? "Replace your CD key" : "Add your CD key";
         string action = joining ? "Save and Continue" : replacing ? "Replace Key" : "Save Key";
-        nint dialog = gtk_dialog_new();
+        nint dialog = Dialog();
         nint field = 0;
         string input;
         try

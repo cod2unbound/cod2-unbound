@@ -142,7 +142,7 @@ internal sealed partial class Window
             return;
         }
 
-        nint dialog = gtk_dialog_new();
+        nint dialog = Dialog();
         try
         {
             gtk_window_set_title(dialog, "Loadout as text");
@@ -258,7 +258,7 @@ internal sealed partial class Window
 
     static int ConfirmTextExit(nint parent, bool canApply)
     {
-        nint dialog = gtk_dialog_new();
+        nint dialog = Dialog();
         try
         {
             gtk_window_set_title(dialog, "Apply your text edits?");

@@ -170,11 +170,10 @@ internal sealed partial class Window
     }
     Task<bool> AskAsync(string title,string message,string accept)
     {
-        var dialog=gtk_dialog_new();
+        var dialog=Dialog();
         gtk_window_set_transient_for(dialog,win);
         gtk_window_set_modal(dialog,true);
         gtk_window_set_title(dialog,title);
-        Header(dialog);
         var body=gtk_dialog_get_content_area(dialog);
         gtk_container_add(body,Card(Text(title,"heading"),Text(message)));
         gtk_dialog_add_button(dialog,"Cancel",-6);

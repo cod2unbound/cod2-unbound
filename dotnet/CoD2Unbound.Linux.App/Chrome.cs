@@ -27,13 +27,20 @@ internal sealed partial class Window
         g_set_application_name("CoD2 Unbound");
     }
 
-    static void Header(nint window)
+    static nint Dialog()
+    {
+        var dialog = gtk_dialog_new();
+        Header(dialog, showTitle: true);
+        return dialog;
+    }
+
+    static void Header(nint window, bool showTitle = false)
     {
         // Leave decoration-layout unset. GTK follows changes to the desktop
         // setting and owns drag, double-click, edge tiling and window state.
         var bar = gtk_header_bar_new();
         gtk_header_bar_set_has_subtitle(bar, false);
-        gtk_header_bar_set_custom_title(bar, gtk_box_new(0, 0));
+        if (!showTitle) gtk_header_bar_set_custom_title(bar, gtk_box_new(0, 0));
         gtk_header_bar_set_show_close_button(bar, true);
         gtk_window_set_titlebar(window, bar);
     }

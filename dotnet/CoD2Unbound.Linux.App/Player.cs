@@ -63,7 +63,7 @@ internal sealed partial class Window
         gtk_label_set_justify(tag, 2);
         nint version = Text(app.Settings.Engine == GameEdition.Original ? "COD2 · 1.3" : "COD2X · 1.4", "muted");
         gtk_label_set_xalign(version, .5f);
-        nint plate = Widget(Stack(tag, version), "footer");
+        nint plate = Widget(Box(true, 5, Icon("tags", 26), tag, version), "plate");
         gtk_widget_set_size_request(plate, 120, 94);
         gtk_widget_set_valign(plate, 1);
 
@@ -176,7 +176,8 @@ internal sealed partial class Window
         Preview();
         nint panel = Card([.. fields]);
         gtk_widget_set_size_request(panel, 680, -1);
-        gtk_widget_set_halign(panel, 1);
+        gtk_widget_set_halign(panel, 3);
+        gtk_widget_set_margin_top(panel, 28);
         if (body == 0) return panel;
         // Keep a supplied page owned by the window until the next render.
         gtk_widget_set_no_show_all(body, true);

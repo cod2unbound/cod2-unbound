@@ -278,7 +278,14 @@ internal sealed partial class Window
             gtk_label_set_justify(label,2);
             return label;
         }
-        List<nint> body=[Center(category,"eyebrow"),Center(title,"title"),Center(summary,"body"),banner];
+        List<nint> body=[];
+        if (step == SetupStep.Welcome)
+        {
+            var mark = BrandMark(94);
+            gtk_widget_set_halign(mark, 3);
+            body.Add(mark);
+        }
+        body.AddRange([Center(category,"eyebrow"),Center(title,"title"),Center(summary,"body"),banner]);
         if(step==SetupStep.Data)
         {
             var choices=app.Copies.Select(c=>c.DataPath).ToList();
@@ -302,14 +309,15 @@ internal sealed partial class Window
         }
         if(step==SetupStep.Welcome)
             body.Add(Card(Text("What you’ll need","heading"),
-                Text("Choose your game folder from Steam, disc or an existing installation. The files stay where they are."),
-                Text("You can enter your CD key for online play now or add it later from your player card.","muted")));
+                Row(Icon("folder-open"), Text("Choose your game folder from Steam, disc or an existing installation. The files stay where they are.")),
+                Separator(),
+                Row(Icon("key-round"), Text("You can enter your CD key for online play now or add it later from your player card.","muted"))));
         if(step==SetupStep.Personalize)
         {
             string[] modes=["borderless","exclusive","windowed"];
             if(!setupConfirming)
                 body.Add(Card(Text("Player name","heading"),SetupName(),Separator(),
-                    Row(Text("Display mode"),Space(),Select(["Borderless","Full screen","Windowed"],Array.IndexOf(modes,displayDraft),
+                    Row(Text("Display mode"),Space(),Choices(["Borderless","Full screen","Windowed"],Array.IndexOf(modes,displayDraft),
                         i=>{displayDraft=modes[i];return Task.CompletedTask;})),
                     Separator(),Row(Text("Bring your settings","heading"),Space(),
                         Button("Choose Profile…",ChooseSetupProfileAsync),Button("Choose Config…",async ()=>{
@@ -405,6 +413,12 @@ internal sealed partial class Window
             return Task.CompletedTask;
         }));
         if(setup.CanCancel)controls.Add(Button("Cancel",()=>{StopSteamWatch();if(app.CancelReview())ResetSetupEditor();return Task.CompletedTask;},"quiet"));
+        var progress = gtk_progress_bar_new();
+        gtk_progress_bar_set_fraction(progress, (double)setup.StepNumber / setup.Steps.Count);
+        gtk_widget_set_valign(progress, 3);
+        gtk_widget_set_size_request(progress, 104, -1);
+        RecordingAccessible(progress, "Setup progress");
+        controls.Add(progress);
         controls.Add(Text($"Step {setup.StepNumber} of {setup.Steps.Count}","muted"));
         controls.Add(Space());
         if(step is SetupStep.CrashReports or SetupStep.UsageData)
@@ -424,7 +438,7 @@ internal sealed partial class Window
         var form=Box(true,12,[..body]);
         gtk_widget_set_halign(form,3);
         gtk_widget_set_size_request(form,660,-1);
-        gtk_widget_set_margin_top(form,95);
+        gtk_widget_set_margin_top(form,step == SetupStep.Welcome ? 88 : 46);
         var footer=Widget(Row([..controls]),"footer");
         gtk_widget_set_halign(footer,3);
         gtk_widget_set_size_request(footer,760,-1);

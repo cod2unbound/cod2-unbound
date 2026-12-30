@@ -175,6 +175,11 @@ internal sealed partial class Window
         headerbar,headerbar:backdrop {
             background:@ground; border:0; box-shadow:none; min-height:36px; padding:0 10px;
         }
+        dialog headerbar { border-bottom:1px solid @edge; }
+        dialog .dialog-action-area { padding:8px; }
+        dialog textview,dialog textview text { border-radius:8px; }
+        progressbar trough,progressbar progress { min-height:5px; border-radius:4px; }
+        progressbar.horizontal trough { min-width:90px; }
         headerbar button.titlebutton {
             padding:3px; min-width:20px; min-height:20px; border-radius:50%;
         }

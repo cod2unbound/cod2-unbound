@@ -87,7 +87,7 @@ internal sealed partial class Window
     Task ShowRecordingPlayer(RecordingPage.Part part, RecordingPage.Player player)
     {
         var stats = player.Statistics;
-        nint dialog = gtk_dialog_new();
+        nint dialog = Dialog();
         try
         {
             gtk_window_set_title(dialog, RecordingText.Plain(player.Name));
