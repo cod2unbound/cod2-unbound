@@ -454,6 +454,39 @@ static void ShellImpact(void)
     SpEnd(&h);
 }
 
+static void Suppression(void)
+{
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    Fleet f;
+    const char map[] =
+        "{\"classname\" \"misc_turret\"}"
+        "{\"classname\" \"script_vehicle\" \"model\" \"demo\" \"vehicletype\" \"heavy\" \"origin\" \"400 0 0\"}"
+        "{\"classname\" \"script_origin\" \"origin\" \"600 0 12\"}";
+    const VehicleDef def = {.kind="tank",.name="heavy"};
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,NULL,&def,1));
+    assert(RideInit(&f) && GunsInit(&f,NULL,0));
+    Gun *g = f.guns[1];
+    assert(g);
+    h.entities[0].pose.origin[1] = 200;
+    /* The marker directs fire through the intervening hull. Keep the
+       marker for the next burst, even after hitting something else. */
+    g->target = h.entities[3].pose.id;
+    GunRequest(&f,g);
+    assert(GunsStep(&f) && g->firing);
+    assert(w.bodies[2].health == 980 && g->target.slot == 3);
+    h.state.tick += g->def.cooldown;
+    g->target = (SpId){0};
+    g->aimPoint = 1;
+    g->offset[0] = 600;
+    g->offset[2] = 12;
+    GunRequest(&f,g);
+    assert(GunsStep(&f) && g->firing && w.bodies[2].health == 960);
+    SpEnd(&h);
+}
+
 static void OrderedShot(void)
 {
     SpHost h = {0};
@@ -579,6 +612,7 @@ int main(void)
     BuriedMarker();
     HighRoad();
     ShellImpact();
+    Suppression();
     OrderedShot();
     Driver();
     Mounts();

@@ -379,9 +379,12 @@ static int Think(Fleet *f, Gun *g)
         return 1;
     }
     g->requested = 0;
-    /* A coordinate gives the bearing only. Resolve the first hull
-       along the barrel just as for an untargeted shot. */
-    if (vehicle && g->aimPoint) return GunDirected(f,g,muzzle,0);
+    /* Coordinates and moving script anchors both direct suppressive
+       fire. Resolve the first hull along the barrel and keep tracking
+       the marker for the next burst. */
+    const char *kind = enemy ? SpRead(f->world->records+g->target.slot,"classname") : NULL;
+    if (g->aimPoint || (kind && !strcmp(kind,"script_origin")))
+        return GunDirected(f,g,muzzle,Number(record,"aispread",0,180));
     return GunShot(f,g,muzzle,aim);
 }
 

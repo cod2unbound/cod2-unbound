@@ -80,7 +80,9 @@ still supply movement while attached. The rope script controls travel.
 The host estimates normalized input from forward and right commands,
 limiting diagonal length to one. The original scaling is unverified.
 
-A shot at a fixed point follows the barrel to the first body or wall.
+Mounted guns aimed at a fixed point or a `script_origin` fire along
+the barrel to the first body or wall. A hit leaves the marker in place
+for the next shot. Both use the same estimated spread as aircraft guns.
 A crew can request fire in response to a firing notification. Repeating
 the request while publishing that same shot does not queue another
 round for the next target. An order on a later tick still works.
