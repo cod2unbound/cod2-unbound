@@ -6,6 +6,8 @@
 static int Trace(void *ctx, const float *from, const float *to, int stance)
 {
     int wall = *(int *)ctx;
+    if (wall == 9 || wall == 10)
+        return from[0] < 12 && to[0] > 4 && (wall == 10 || to[1] > -4) ? 2 : 0;
     if (wall == 8 && stance)
         return to[1] > 5 || to[1] < -5 || (to[0] > 100 && to[0] < 109 && to[1] < 2);
     if (wall == 7 && stance) return to[0] >= 100 && to[0] < 130 && to[1] > 12;
@@ -334,6 +336,27 @@ static void CrowdedStart(void)
         if (p[0] < nodes[2].pos[0]) assert(!a->arrived);
     }
     assert(a->arrived && p[0] == nodes[2].pos[0]);
+    /* A door opened beside a scripted mark. One shoulder
+       catches its edge unless the soldier steps sideways first. */
+    nodes[0].type = "Scripted";
+    g.groundMarks = g.playerPaths = 1;
+    wall = 9;
+    NavCheckLink(&g,nodes,&edge);
+    assert(!edge.collision && edge.playerCollision == 2);
+    memcpy(p,nodes[0].pos,sizeof(nodes[0].pos));
+    a->anchor = 0;
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    assert(ActorTick(&squad));
+    assert(p[0] == 0 && p[1] < -5.99f && p[1] > -6.01f);
+    for (int tick = 0; tick < 80 && !a->arrived; ++tick) {
+        float before[] = {p[0],p[1],p[2]};
+        assert(ActorTick(&squad));
+        assert(!Trace(&wall,before,p,NAV_STAND) && NavDistance2(before,p) <= 36.01f);
+    }
+    assert(a->arrived && NavDistance2(p,nodes[1].pos) <= .01f);
+    wall = 10;
+    NavCheckLink(&g,nodes,&edge);
+    assert(edge.collision == 2 && edge.playerCollision == 2);
     SpEnd(&h);
 }
 

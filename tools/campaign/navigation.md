@@ -75,6 +75,11 @@ mission's actual waves.
   retries with the soldier’s estimated six-unit steps. Each sweep starts
   and ends on the local surface. The search stops after 256 steps per
   link to bound work on malformed data.
+  At a scripted starting mark a swinging door can still catch one
+  shoulder after opening. The soldier may take one estimated six-unit
+  step sideways if that step and the whole remaining walk clear the
+  grounded hull. Each step still checks other soldiers and hazards.
+  The player follows the ordinary player collision test.
   The script and path search still
   use the authored position. This lets a soldier pass under a low ceiling
   at the same height as the displayed model.

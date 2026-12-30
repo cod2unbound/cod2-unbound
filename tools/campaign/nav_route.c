@@ -380,6 +380,27 @@ static int WalkClear(Nav *g, const float *from, const float *to, int stance)
     return 0;
 }
 
+/* A hinged door may still catch a shoulder at the edge of a scripted
+   starting mark. Test one lateral step and the complete walk out.
+   Recompute the step at departure so moving brushes need no new state. */
+int NavDoorStep(Nav *g, const NavNode *from, const NavNode *to, int stance, float *side)
+{
+    const float *p = from->pos, *q = to->pos;
+    if (!g->groundMarks || !g->trace || !from->type || strcmp(from->type,"Scripted") ||
+        g->trace(g->context,p,q,stance) != 2) return 0;
+    float dx = q[0]-p[0], dy = q[1]-p[1], length = hypotf(dx,dy);
+    if (length < NAV_WALK_UNITS) return 0;
+    for (int sign = 1; sign >= -1; sign -= 2) {
+        float scale = sign*NAV_WALK_UNITS/length;
+        side[0] = p[0]-scale*dy;
+        side[1] = p[1]+scale*dx;
+        side[2] = p[2];
+        if (!g->trace(g->context,p,side,stance|NAV_STEP) &&
+            WalkClear(g,side,q,stance)) return 1;
+    }
+    return 0;
+}
+
 static void CheckHull(Nav *g, const NavNode *from, NavLink *e, int hull)
 {
     NavNode *to = g->nodes+e->to;
@@ -430,6 +451,9 @@ static void CheckHull(Nav *g, const NavNode *from, NavLink *e, int hull)
         e->stances = NAV_CROUCH;
         e->collision = 0;
     }
+    float side[3];
+    if (!hull && e->collision == 2 && NavDoorStep(g,from,to,NavStance(to->stance),side))
+        e->collision = 0;
 }
 
 void NavCheckLink(Nav *g, const NavNode *from, NavLink *e)

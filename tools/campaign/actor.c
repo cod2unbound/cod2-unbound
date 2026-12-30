@@ -630,6 +630,14 @@ static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
         return Traverse(s,a);
     }
     a->stance = NavStance((edge->stances ? edge->stances : dest->stance) & a->agent.stances);
+    float side[3];
+    if (s->scripted && NavDistance2(Pos(s,a),from->pos) <= .01f &&
+        NavDoorStep(g,from,dest,a->stance,side)) {
+        if (!Clear(s,a,side)) return "blocked-step";
+        memcpy(Pos(s,a),side,sizeof(side));
+        s->moves++;
+        return "door-step";
+    }
     if (!Walk(s, a, dest->pos))
         return "blocked-step";
     if (NavDistance2(Pos(s, a), dest->pos) <= .01f) {

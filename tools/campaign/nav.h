@@ -83,6 +83,7 @@ int NavSafeSegment(const Nav *, const float *, const float *, int);
 int NavOpen(const Nav *, unsigned, unsigned, NavAgent);
 float NavDistance2(const float *, const float *);
 int NavWalkStep(const float *, const float *, float *);
+int NavDoorStep(Nav *, const NavNode *, const NavNode *, int, float *);
 int NavStance(int mask);
 int NavCollision(Nav *);
 const NavLink *NavEdge(const Nav *, unsigned, unsigned);
