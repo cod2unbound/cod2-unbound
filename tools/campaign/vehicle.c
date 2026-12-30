@@ -178,7 +178,10 @@ static int Arrive(Fleet *f, Vehicle *v, Waypoint *p)
 
 static int Blocked(Fleet *f, Vehicle *v, const float *from, const float *to)
 {
-    if (!f->line) return 0;
+    /* A hidden runner carrier moves a linked character along a script
+       path. The chassis trace can hit the ground above its last marker,
+       leaving the runner and its whole spawn group waiting forever. */
+    if (!f->line || !strcasecmp(v->def->name,"vehicledroneai")) return 0;
     float a[3] = {from[0],from[1],from[2]+32}, b[3] = {to[0],to[1],to[2]+32};
     return f->line(f->world,a,b,v->id).fraction < 1;
 }

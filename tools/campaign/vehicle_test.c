@@ -66,6 +66,30 @@ static void Replay(SpPose *poses)
     SpEnd(&h);
 }
 
+static void RunnerCarrier(void)
+{
+    const char map[] =
+        "{\"classname\" \"script_vehicle\" \"vehicletype\" \"vehicledroneai\" \"origin\" \"0 0 0\"}"
+        "{\"classname\" \"info_vehicle_node\" \"targetname\" \"end\" \"origin\" \"8 0 0\"}";
+    const VehicleDef runner = {.name="vehicledroneai", .maximum=10};
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    Fleet f;
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,Trace,&runner,1));
+    Vehicle *v = FleetFind(&f,h.entities[1].pose.id);
+    assert(v && RouteAttach(&f,v,h.entities[2].pose.id));
+    v->running = 1;
+    v->waitNode = v->node;
+    obstruction = 1;
+    assert(RouteStep(&f,v) && !v->blocked && !v->running && v->distance == 8);
+    assert(h.pending == 2 && !strcmp(h.queue[0].name,"reached_wait_node"));
+    assert(!strcmp(h.queue[1].name,"reached_end_node"));
+    obstruction = 0;
+    SpEnd(&h);
+}
+
 static void RaisedMarker(void)
 {
     const char map[] =
@@ -438,6 +462,7 @@ int main(void)
     Mounts();
     Damage();
     Seats();
+    RunnerCarrier();
     Replay(a);
     Replay(b);
     assert(!memcmp(a,b,sizeof(a)));
