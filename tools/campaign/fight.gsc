@@ -22,6 +22,44 @@ waitForOpening()
     self.campaignWaiting = undefined;
 }
 
+// Exposed bolt fire has a follow-through, a possible pause after a hit
+// and a rechamber. The generic random shot interval is for other poses.
+recoverBolt(stance)
+{
+    self endon("death");
+    self.campaignWaiting = true;
+    wait 0.4;
+    pause = self maps\_gameskill::waitTimeIfPlayerIsHit();
+    if (pause > 0)
+        wait pause;
+    if (stance == "prone")
+        clip = %prone_rechamber;
+    else if (stance == "crouch")
+        clip = %crouch_rechamber;
+    else
+        clip = %stand_rechamber;
+    speed = 0.9 + randomfloat(0.2);
+    // Leave the current motion alone if a scripted order took over.
+    wait (getanimlength(clip) / speed + 0.1);
+    self.campaignWaiting = undefined;
+}
+
+// A reservation can be several rooms away while the actor advances.
+atCover()
+{
+    return isdefined(self.covernode) && distance(self.origin, self.covernode.origin) <= self.goalradius;
+}
+
+autoVolley()
+{
+    if (self atCover())
+        return self animscripts\combat_utility::getNumShots();
+    count = 4 + randomint(5);
+    if (count > self.bulletsInClip)
+        count = self.bulletsInClip;
+    return count;
+}
+
 engage()
 {
     if (isdefined(self.campaignWaiting) || !isdefined(self.weapon) || !isdefined(self.enemy))
@@ -117,7 +155,7 @@ engage()
         self.campaignBurst = 1;
         self.campaignShortened = false;
         if (gun["type"] == "auto")
-            self.campaignBurst = self animscripts\combat_utility::getNumShots();
+            self.campaignBurst = self autoVolley();
         else if (gun["type"] == "semi")
             self.campaignBurst = 2 + randomint(2);
     }
@@ -162,9 +200,14 @@ engage()
     if (accuracy > 0 && gun["type"] == "bolt" && self.enemy == level.player && isdefined(anim.accuracyIncreaseBolt))
     {
         limit = self.baseAccuracy * level.axis_accuracy * anim.difficultyBasedAccuracy;
-        self.accuracy += anim.accuracyIncreaseBolt * self.baseAccuracy;
+        self.accuracy += anim.accuracyIncreaseBolt * limit;
         if (self.accuracy > limit)
             self.accuracy = limit;
+    }
+    if (gun["type"] == "bolt" && !(self atCover()) && isdefined(anim.missTime))
+    {
+        self thread recoverBolt(stance);
+        return;
     }
     delay = self animscripts\weaponlist::shootAnimTime();
     quick = self animscripts\weaponlist::waitAfterShot();

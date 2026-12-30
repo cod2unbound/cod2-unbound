@@ -97,6 +97,12 @@ mission's actual waves.
   Its 29 frames at 30 Hz round up to 20 simulation ticks. The arc
   and rise are estimates. Check the full sweep against walls and movers.
   The takeoff and its approach can overlap a player-only barrier.
+* A downward `crouch_jump_down_40` pair uses the `jump_across_72` clip
+  selected by the installed traversal script. Its 28 frames at 30 Hz
+  take 19 ticks. The script restores gravity after 0.15 seconds. The
+  campaign estimates the trajectory with a swept crouching arc between
+  the two marks. Planning and movement test the same arc. The displayed
+  pose and shot traces use the same clip.
 * Paired `step_down` and `step_up` markers use the matching low wall
   clips. Their 19 and 26 frames at 30 Hz round up to 13 and 18 ticks.
   The markers must match by target and height direction. As for jumps,
@@ -271,8 +277,21 @@ choices. These are test inputs, pending measurements against gameplay.
   10307. The queue is released in .2-second steps.
 
   Semi-automatic groups contain two or three shots and take at least
-  the quick delay between shots. Automatic groups use the installed
-  clip calculation. Suppression can interrupt automatic fire after
+  the quick delay between shots. Exposed automatic volleys use the
+  four-to-eight round default in `animscripts/exposedcombat` (843–850),
+  limited by the magazine. At a claimed cover node the adapter still
+  uses `combat_utility::getNumShots` (654–667). Treating arrival within
+  the goal radius as the change of pose is an estimate. A reservation
+  alone does not put the shooter behind cover.
+
+  For exposed bolt fire the adapter waits .4 seconds after the shot,
+  calls `_gameskill::waitTimeIfPlayerIsHit`, then budgets the stance's
+  rechamber clip at the script's .9–1.1 playback speed and the next
+  .1-second aim (`exposedcombat` 921–932, `combat_utility` 848–972).
+  It does not replace movement with a rechamber animation. The old
+  generic random shot delay corresponds to a commented-out path at
+  942–946. Bolt gains use the same scaled limit as the script (435–438).
+  Suppression can interrupt automatic fire after
   the script delay if the closest enemy is over 256 units away.
   The 64-unit near-miss radius and the use of acquisition time for
   the suppression delay remain estimates. Player grenade cooldowns
@@ -281,8 +300,16 @@ choices. These are test inputs, pending measurements against gameplay.
   are eligibility windows. A throw needs ammunition, a safe arc and
   a clear target. The precise choice of when to try, animation
   release frame, moving accuracy, change of target during a wait,
-  initial quarter-second aim, bolt rechamber, reaction to renewed
+  initial quarter-second aim, covered bolt timing, reaction to renewed
   protection and pauses between groups are still approximations.
+
+  The PC health script (`maps/_gameskill` 188–207, 590–605, 640–751)
+  gives Regular and Hardened different damage thresholds (.18 and 0),
+  overlay thresholds (.28 and .35) and regeneration delays (2000 and
+  1200 ms). On Hardened only, a rifle hit can lower health to just below
+  the overlay threshold. Damage notification must use the weapon's
+  `rifleBullet` flag. For example the MP40 has it clear and the Kar98k
+  has it set. Fire mode alone cannot identify rifle ammunition.
 * Matmata counts the survivors in each wave by target name. After the
   death event leaves the queue, a soldier stops matching target name
   searches. Existing references still see the name. The exact timing

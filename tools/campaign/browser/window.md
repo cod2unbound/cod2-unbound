@@ -1,0 +1,66 @@
+# Local campaign window
+
+This development target uses the browser client's WebGL 2 renderer, SDL
+input, mixer and direct archive reads. The campaign runs on its own origin.
+No website, launcher or ordinary client build includes this page.
+
+## Build and prepare
+
+Use the repository root, trusted local game files, and Emscripten 4.0.16
+with its SDL2 port installed. Build the [native probes](../README.md#build-and-test)
+first. Use a fresh browser build directory and the plain edition.
+
+```sh
+emcmake cmake -S . -B output/window-web -DCMAKE_BUILD_TYPE=Release \
+  -DCOD2_CAMPAIGN=ON -DCOD2_CAMPAIGN_BROWSER=ON -DCOD2_WEB_WORKERFS=ON \
+  -DCMAKE_PROJECT_INCLUDE="$PWD/tools/campaign/native.cmake"
+cmake --build output/window-web --target campaign_client -j3
+python3 -B tools/campaign/browser_catalogue.py --build output/campaign \
+  --data "$GAME" --output output/local.spcampaign
+python3 -B tools/campaign/browser/serve.py output/window-web/private
+```
+
+Open the printed loopback address in Chromium. Select all numbered and
+localized .iwd files in the installation's main directory and the matching
+.spcampaign file. Choose **Launch**. Keep the catalogue private. It contains
+installed scripts, map entities, sound information and menu data. Rebuild
+it after changing the game files or campaign tools. The server serves only
+the page and its runtime. The browser reads the selected files directly.
+
+## How it works
+
+The outer page keeps the selected File objects while each menu or mission
+gets a fresh frame, canvas and WebAssembly instance. The game pthread runs
+the native window loop. A second pthread starts the campaign VM and advances
+its script ticks. Only one writes the level at a time. The window freezes
+the resulting frame before presenting it. The VM's compiler globals have
+private names so the renderer can use the engine's own string and animation
+tables in the same address space.
+
+The page holds a browser lock for the session. A save is acknowledged only
+after its IndexedDB transaction completes. The campaign database keeps the
+current and previous generations separately from multiplayer. The native
+reader checks the format version, content identity and checksum and replays
+the input before accepting a checkpoint. Return to the same origin, including
+the port, for Continue. Use a dedicated test profile. Clearing its site data
+also removes progress.
+
+The [single-stage viewer](README.md) is a separate geometry diagnostic.
+It cannot validate this client's materials, actors, sound or progression.
+
+## Verify the window
+
+Run `python3 -B tools/campaign/browser/check_page.py` for the file and
+symbol checks. For an integration test, use a fresh, muted Chromium profile.
+Open the local page, select the two inputs and leave Launch untouched.
+Run [check_window.js](check_window.js) as a DevTools snippet in the outer
+page. It creates a disposable database, checks the menu and film mixer,
+plays the Moscow opening, verifies Continue and credits, and checks that
+an incompatible save is refused. It removes its test database afterwards.
+
+The client presents the worker's completed WebGL image at swap. SDL keeps
+the original canvas for input. The worker reads back a frame into one
+reusable RGBA buffer. On the next refresh the page copies it into one
+reusable image for the display canvas. The worker never queues another
+image while that buffer is in use. This bounds display memory even when
+the synchronous game loop runs ahead of the browser.

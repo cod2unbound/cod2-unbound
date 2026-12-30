@@ -378,6 +378,49 @@ class TestActors(unittest.TestCase):
         }
         ''', b'function complete')
 
+    def test_exposed_volley_and_bolt_recovery(self):
+        # Compile the real adapter with fixtures for the installed script calls.
+        self.run_script(br"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a.bulletsInClip = 30;
+            for (i = 0; i < 32; i++) {
+                n = a campaign\fight::autoVolley();
+                if (n < 4 || n > 8) wrong_volley();
+            }
+            a.bulletsInClip = 2;
+            if (a campaign\fight::autoVolley() != 2) clip_overrun();
+            a.bulletsInClip = 30;
+            a.goalradius = 10;
+            node = getnode("safe","targetname");
+            if (!(a usecovernode(node))) no_claim();
+            if (a campaign\fight::autoVolley() > 8) fired_from_future_cover();
+            a.origin = node.origin;
+            if (a campaign\fight::autoVolley() != 11) no_cover_volley();
+            a thread campaign\fight::recoverBolt("stand");
+            wait 1.4;
+            if (!isdefined(a.campaignWaiting)) skipped_rechamber();
+            wait .6;
+            if (isdefined(a.campaignWaiting)) held_too_long();
+            complete();
+        }
+        """, b'function complete', clips=b'clip stand_rechamber 20 20 0 0 0 0 0 0 0 0 0\n',
+            **{'campaign/fight.gsc': Path(__file__).with_name('fight.gsc').read_bytes(),
+               'maps/_gameskill.gsc': b"""
+               waitTimeIfPlayerIsHit() { return .25; }
+               resetAccuracyAndPause() {} resetAccuracyAuto() {} resetAccuracyBolt() {}
+               shootQueueDecrement() {} shotsAfterPlayerBecomesInvul() {}""",
+               'maps/_utility.gsc': b'flag() {} flag_waitopen() {}',
+               'animscripts/combat_utility.gsc': b'getNumShots() { return 11; } grenadeCoolDownElapsed() {}',
+               'animscripts/weaponlist.gsc': b"""
+               RefillClip() {} crouchAimShootAnims() {} standAimShootAnims() {}
+               shootAnimTime() {} waitAfterShot() {}""",
+               'animscripts/death.gsc': b'playDeathAnim() {}',
+               'animscripts/exposedcombat.gsc': b'panzerGuyShootsTarget() {}',
+               'animscripts/pain.gsc': b'PlayHitAnimation() {}',
+               'animscripts/shared.gsc': b'DropAIWeapon() {}'})
+
     def test_death_reports_the_attacker(self):
         self.run_script(b"""
         main() {
@@ -433,6 +476,111 @@ class TestActors(unittest.TestCase):
             if (getent("wave","targetname") != sp[0]) lost_spawner();
             complete();
         }
+        """, b'function complete')
+
+    def test_repeated_waves_reuse_the_variable_pool(self):
+        # More entries than fit in the pool over the run, but only a
+        # small fraction are live together. No actor is explicitly deleted.
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            sp[0].count = 160;
+            for (wave = 0; wave < 160; wave++) {
+                a = sp[0] dospawn();
+                a thread goal_wait();
+                for (j = 0; j < 500; j++) a.history[j] = j;
+                a.health = 0;
+                a waittill("death");
+                if (a.history[499] != 499) early_release();
+                a = undefined;
+            }
+            wait 1.1;
+            all = getentarray("actor_axis_demo","classname");
+            if (all.size != 1 || all[0] != sp[0]) retained_wave();
+            complete();
+        }
+        goal_wait() { self waittill("goal"); unexpected_goal(); }
+        """, b'function complete', clips=b'sweep 1000\n')
+
+    def test_retire_after_last_reference_and_self_wait(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a.token = 7;
+            a thread goal_wait();
+            a thread later();
+            a.health = 0;
+            a waittill("death");
+            a = undefined;
+            wait 1.3;
+            if (level.token != 7) missed_delayed_read();
+            wait 1;
+            all = getentarray("actor_axis_demo","classname");
+            if (all.size != 1 || all[0] != sp[0]) retained_soldier();
+            complete();
+        }
+        later() { wait 1.15; level.token = self.token; }
+        goal_wait() { self waittill("goal"); unexpected_goal(); }
+        """, b'function complete')
+
+    def test_retire_wait_output_but_keep_other_locals(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            thread listener();
+            a = sp[0] dospawn();
+            level notify("next", a, a);
+            wait .10;
+            a.health = 0;
+            a waittill("death");
+            a = undefined;
+            wait 1.1;
+            all = getentarray("actor_axis_demo","classname");
+            if (all.size != 1 || all[0] != sp[0]) pinned_by_wait_output();
+            level notify("next", level.player);
+            wait .10;
+            if (!level.resumed) lost_listener();
+            complete();
+        }
+        listener() {
+            before = level.player;
+            nested();
+            if (before != level.player) lost_outer_frame();
+            level.resumed = true;
+        }
+        nested() {
+            other = level.player;
+            level waittill("next", first, second);
+            if (!isdefined(first) || first != second) bad_first_delivery();
+            after = level.player;
+            level waittill("next", first, second);
+            if (first != level.player || isdefined(second)) bad_second_delivery();
+            if (other != level.player || after != level.player) lost_other_local();
+        }
+        """, b'function complete')
+
+    def test_retained_corpse_survives_external_notify(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a.token = 13;
+            level.keepers[0] = a;
+            a thread delayed();
+            a.health = 0;
+            a waittill("death");
+            a = undefined;
+            wait 1.1;
+            if (level.keepers[0].token != 13) lost_array_reference();
+            level.keepers = undefined;
+            wait 1;
+            level notify("later", "read");
+            wait .10;
+            if (level.result != 13) lost_external_wait();
+            complete();
+        }
+        delayed() { level waittillmatch("later","read"); level.result = self.token; }
         """, b'function complete')
 
     def test_dead_rider_leaves_with_parent(self):

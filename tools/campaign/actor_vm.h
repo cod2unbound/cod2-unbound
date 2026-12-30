@@ -28,6 +28,7 @@ int ActorVMField(SpId, const char *, int);
 int ActorVMTick(void);
 int ActorVMPending(void);
 int ActorVMCanFreeCorpse(SpId);
+int ActorVMHasDeferredReference(SpId);
 BuiltinFunction ActorVMFunction(const char *);
 BuiltinMethod ActorVMMethod(const char *);
 #endif

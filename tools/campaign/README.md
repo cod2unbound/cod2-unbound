@@ -33,8 +33,9 @@ reader. Configure separate build directories for each target system.
 * For WebAssembly in Node, use the Emscripten 4.0.16 toolchain
   (`emcmake cmake` instead of `cmake` when configuring). The offline
   Node workers use the host filesystem for the chosen profile. They
-  do not need a downloaded zlib port. See [the standalone browser
-  page](browser/README.md) for the separate, opt-in window.
+  do not need a downloaded zlib port. See the [local browser window](browser/window.md) for
+  the opt-in client and the [single-stage viewer](browser/README.md)
+  for the map diagnostic.
 
 To compare builds, run the same command twice using separate output
 files and the same archives. Compare the resulting JSON lines with
@@ -508,3 +509,22 @@ tick. Skipped particle bursts and animation draws make these captures
 unsuitable for visual comparisons. Leave it off for visual checks.
 The renderer can take more than one frame to save a capture. Use the
 tick printed after `Wrote screenshots/...` to locate the saved view.
+
+### Script variable lifetime
+
+Set `COD2_CAMPAIGN_VARIABLES=1` for one stderr line per 500 completed
+ticks. Compare the same input and build. `used` counts occupied VM slots.
+The other columns overlap. For example, `deadFields` is part of `fields`,
+a notify list also uses arrays, and `interned` counts the separate string
+table. A wait can be legitimate for the rest of the mission. Compare its
+owner and the events still due before treating it as a leak.
+
+A spawner's previous waittill output may be an entity. On suspension the
+campaign worker drops that reference only for slots the interpreter will
+unconditionally replace or clear at resume. Match arguments stay intact.
+Once per second the worker checks hidden soldier bodies after queued
+deaths and animation callbacks. The interval is an estimate. A script
+reference, external listener, timer, link or pending sound keeps the body
+alive. When only the entity registry and isolated self-waits remain, the
+worker removes the host generation and queues the ordinary VM entity
+free. The next script clock step cancels the waits and frees the fields.

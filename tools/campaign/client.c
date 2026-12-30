@@ -6,8 +6,10 @@ extern void SEH_UpdateLanguageInfo(void);
 extern void Sys_InitMainThread(void), Sys_InitStreamThread(void), Dvar_Init(void);
 extern void Swap_Init(void), Cbuf_Init(void), Cmd_Init(void), CL_InitKeyCommands(void);
 extern void Dvar_SetFromStringByName(const char *, const char *);
+#ifndef COD2_DVAR_REGISTER_H
 extern const dvar_t *Dvar_RegisterFloat(const char *, float, float, float, int);
 extern const dvar_t *Dvar_RegisterBool(const char *, int, int);
+#endif
 extern void FS_InitFilesystem(void), Com_InitHunkMemory(void), FxMem_Init(void);
 extern void Sys_Init(void), Scr_Init(void), XAnimInit(void), DObjInit(void);
 extern void CL_InitOnceForAllClients(void), CL_InitRenderer(void), SND_Init(void);
@@ -85,7 +87,9 @@ int SpClient(const char *data, const char *home, int check)
     CL_InitOnceForAllClients();
     CL_Init();
     BG_RegisterDvars();
-#if COD2_LINUX_D3D9
+#if SP_BROWSER_WINDOW
+    fprintf(stderr, "Campaign graphics: WebGL 2, browser material programs with missing shader diagnostics\n");
+#elif COD2_LINUX_D3D9
     fprintf(stderr, "Campaign graphics: DXVK Native, installed Direct3D 9 shaders\n");
 #elif COD2_WINDOWS_NATIVE
     fprintf(stderr, "Campaign graphics: Direct3D 9, installed HLSL shaders\n");

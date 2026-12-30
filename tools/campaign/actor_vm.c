@@ -415,6 +415,15 @@ int ActorVMCanFreeCorpse(SpId id)
            !PendingDeath(id,Host()->queue,Host()->pending);
 }
 
+/* A late damage callback can still receive the dead attacker next tick. */
+int ActorVMHasDeferredReference(SpId id)
+{
+    for (unsigned i = 0; i < vm.pending; ++i)
+        if (vm.deferred[i].source.generation == id.generation ||
+            vm.deferred[i].attacker.generation == id.generation) return 1;
+    return 0;
+}
+
 static Spawner *Source(SpId id)
 {
     Spawner *p = vm.spawn+id.slot;

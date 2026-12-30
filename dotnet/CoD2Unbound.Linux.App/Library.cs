@@ -58,10 +58,14 @@ internal sealed partial class Window
         }
 
         bool demos = media.Kind == MediaKind.Demo;
-        body.Add(Row(Entry(librarySearch, demos ? "Search demos" : "Search screenshots", value => librarySearch = value),
+        bool firstRecording = demos && media.Rows.IsEmpty && !media.Unavailable && media.Search.Length == 0;
+        var folder = Button(firstRecording ? "Show Demos Folder" : "Open Folder",
+            () => dialogs.ShowFolderAsync(app.Media.Folder(media.Kind)));
+        List<nint> search = [Entry(librarySearch, demos ? "Search demos" : "Search screenshots", value => librarySearch = value),
             Button("Search", async () => { libraryPage = 0; await media.FilterAsync(librarySearch); }),
-            Button("Clear", async () => { libraryPage = 0; librarySearch = ""; await media.FilterAsync(""); }, "quiet"),
-            Button("Open Folder", () => dialogs.ShowFolderAsync(app.Media.Folder(media.Kind)))));
+            Button("Clear", async () => { libraryPage = 0; librarySearch = ""; await media.FilterAsync(""); }, "quiet")];
+        if (!firstRecording) search.Add(folder);
+        body.Add(Row([.. search]));
         if (media.CanUndo)
             body.Add(Row(Text("Moved to Trash."), Button("Undo", () => RestoreMediaAsync(null),
                 enabled: !launcher.Game.Running)));
@@ -69,12 +73,8 @@ internal sealed partial class Window
             body.Add(LibrarySelected(selected, demos));
         if (media.Rows.IsEmpty)
         {
-            if (demos && !media.Unavailable && media.Search.Length == 0)
-                body.Add(Card(Text("Record a match in the game or open a .dm_1 file.", "heading"),
-                    Row(Text("1   In a match, open the console with the tilde key."), Text("~", "code")),
-                    Row(Text("2   Start recording."), Text("/record", "code")),
-                    Row(Text("3   Stop recording when you’re done."), Text("/stoprecord", "code")),
-                    Text("Choose Refresh to see the new demo here.", "muted")));
+            if (firstRecording)
+                body.Add(RecordingSteps(folder));
             else
                 body.Add(Card(Text(media.Unavailable ? "This folder couldn’t be read." :
                     media.Search.Length > 0 ? "No files match your search." :
@@ -96,6 +96,28 @@ internal sealed partial class Window
             body.Add(Card([.. rows]));
         }
         return Stack([.. body]);
+    }
+
+    static nint RecordingSteps(nint folder)
+    {
+        static nint Center(nint widget)
+        {
+            gtk_widget_set_halign(widget, 3);
+            return widget;
+        }
+        static nint Step(string number, string action, string command) =>
+            Row(Text(number, "eyebrow"), Text(action), Space(), Text(command, "code"));
+
+        var steps = Card(Step("1", "In a match, open the console with the tilde key.", "~"),
+            Separator(), Step("2", "Start recording.", "/record"),
+            Separator(), Step("3", "Stop when you’re done.", "/stoprecord"));
+        var title = Text("No recordings", "empty-title");
+        gtk_label_set_line_wrap(title, false);
+        var panel = Stack(Center(title),
+            Center(Text("Record a match, then watch it back from any point.", "muted")),
+            steps, Center(Text("Choose Refresh to see the new demo here.", "muted")), Center(folder));
+        gtk_widget_set_margin_top(panel, 52);
+        return Center(panel);
     }
 
     async Task LibraryInitialAsync()

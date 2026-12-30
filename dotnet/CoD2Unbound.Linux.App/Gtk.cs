@@ -4,6 +4,7 @@ internal static class Gtk {
     internal delegate int CloseCallback(nint widget,nint ev,nint data);
     internal delegate void Click(nint widget,nint data);
     internal delegate int DrawCallback(nint widget,nint cr,nint data);
+    internal delegate void SizeCallback(nint widget, nint allocation, nint data);
     [StructLayout(LayoutKind.Sequential)] internal record struct Rect(double X,double Y,double Width,double Height);
     [DllImport("libgtk-3.so.0")] internal static extern int gtk_init_check(nint x0, nint x1);
     [DllImport("libgtk-3.so.0")] internal static extern void gtk_main();
@@ -20,6 +21,8 @@ internal static class Gtk {
     [DllImport("libgtk-3.so.0")] internal static extern void gtk_window_set_resizable(nint x0, bool x1);
     [DllImport("libgtk-3.so.0")] internal static extern void gtk_window_set_focus(nint x0, nint x1);
     [DllImport("libgtk-3.so.0")] internal static extern nint gtk_box_new(int x0, int x1);
+    [DllImport("libgtk-3.so.0")] internal static extern void gtk_orientable_set_orientation(nint widget, int orientation);
+    [DllImport("libgtk-3.so.0")] internal static extern void gtk_box_set_homogeneous(nint box, bool homogeneous);
     [DllImport("libgtk-3.so.0")] internal static extern void gtk_box_pack_start(nint x0, nint x1, bool x2, bool x3, int x4);
     [DllImport("libgtk-3.so.0")] internal static extern nint gtk_entry_new();
     [DllImport("libgtk-3.so.0")] internal static extern void gtk_entry_set_placeholder_text(nint x0, string x1);

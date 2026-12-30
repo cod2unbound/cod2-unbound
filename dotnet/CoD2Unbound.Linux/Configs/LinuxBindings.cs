@@ -83,6 +83,7 @@ internal sealed class LinuxBindings
 
     internal static string Label(EngineKey key) => key.Number switch
     {
+        ';' => ";",
         >= 128 and <= 147 => ((char)int.Parse(key.Spelling, CultureInfo.InvariantCulture)).ToString(),
         150 => "Super", 151 => "Caps Lock", 161 => "Insert", 162 => "Delete", 163 => "Page Down", 164 => "Page Up",
         182 or 183 or 184 => $"Numpad {key.Number - 175}",

@@ -1,0 +1,67 @@
+'use strict';
+async function startCampaign({files, current, request, check, publish, finished, failed}) {
+  const linked = new Set(), failedShaders = new Set();
+  let total = 0, stages = 0;
+  const canvas = document.querySelector('canvas');
+  canvas.oncontextmenu = event => event.preventDefault();
+  const show = () => document.querySelector('p')?.remove();
+  const output = line => {
+    console.log(line);
+    check?.log?.(line);
+  };
+  window.addEventListener('error', event => failed(event.message));
+  window.addEventListener('unhandledrejection', event => failed(String(event.reason)));
+  await new Promise((resolve, reject) => {
+    window.Module = {
+      preRun() {
+        Object.assign(Module.ENV, {
+          COD2_CAMPAIGN_HOME:'/run', SP_REQUEST:request,
+          COD2X_TEST_SERVICE_URL:'http://127.0.0.1:9',
+          COD2X_TEST_UPDATER_ADDRESS:'127.0.0.1:9',
+          COD2X_TEST_UPDATER_URL:'http://127.0.0.1:9/api/updater/check'
+        });
+        if (check) {
+          if (check.session) Module.ENV.COD2_CAMPAIGN_SESSION = check.session;
+          if (check.training) Module.ENV.COD2_CAMPAIGN_TRAINING = check.training;
+          if (check.measure) Module.ENV.SP_DRAW_EVERY_TICK = '1';
+          if (check.drive) Module.ENV.COD2_CAMPAIGN_DRIVE = String(check.drive);
+        }
+      },
+      canvas, noInitialRun:true, print:output, printErr:output, publish,
+      gpuProgramResult(name, ok, count) {
+        total = count;
+        if (ok) linked.add(name);
+        else output('Could not link ' + name);
+      },
+      shaderResult(kind, name, ok) {
+        if (ok) ++stages;
+        else failedShaders.add(kind + ' ' + name);
+      },
+      finished(code, next) {
+        if (check) {
+          output('Campaign WebGL ' + linked.size + '/' + total + ' linked, ' +
+            stages + ' material stages, ' + failedShaders.size + ' failed');
+          for (const name of failedShaders) output('Missing stage ' + name);
+          check.observe?.(Module);
+        }
+        finished(code, next);
+      },
+      onExit: code => failed('Campaign exited with code ' + code),
+      onAbort: reason => failed(String(reason)),
+      onRuntimeInitialized:resolve,
+      renderFrame: check?.frame && (time => check.frame(time, Module.HEAPU8.byteLength))
+    };
+    const script = document.createElement('script');
+    script.src = 'campaign_client.js';
+    script.onerror = () => reject(Error('Could not load the campaign client.'));
+    document.head.append(script);
+  });
+  Module.attachDisplay(document.querySelector('#display'), show);
+  const fs = Module.FS;
+  fs.mkdirTree('/run');
+  fs.mkdirTree('/campaign/campaign-local');
+  if (current) fs.writeFile('/campaign/campaign-local/current.sp', current);
+  Module.mountPickedFiles('/install', files);
+  canvas.focus();
+  Module.callMain(check ? ['/install', '--check'] : ['/install']);
+}
