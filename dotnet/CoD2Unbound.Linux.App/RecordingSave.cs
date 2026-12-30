@@ -42,8 +42,8 @@ internal sealed partial class Window
                     Text("Name", "heading"), name, Text(RecordingExport.Note, "muted")];
                 if (problem is not null) body.Add(Text(problem, "warning"));
                 gtk_container_add(gtk_dialog_get_content_area(dialog), Card([.. body]));
-                gtk_dialog_add_button(dialog, "Cancel", -6);
-                Widget(gtk_dialog_add_button(dialog, "Save…", -3), "primary");
+                DialogAction(dialog, "Cancel", -6);
+                Widget(DialogAction(dialog, "Save…", -3), "primary");
                 gtk_dialog_set_default_response(dialog, -3);
                 gtk_widget_show_all(dialog);
                 if (gtk_dialog_run(dialog) != -3) return;

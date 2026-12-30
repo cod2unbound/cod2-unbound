@@ -97,10 +97,10 @@ internal sealed partial class Window
         gtk_window_set_transient_for(dialog,win);
         gtk_window_set_modal(dialog,true);
         gtk_window_set_title(dialog,question.Title);
-        gtk_container_add(gtk_dialog_get_content_area(dialog),Card(Text(question.Title,"heading"),Text(question.Message)));
-        gtk_dialog_add_button(dialog,"Cancel",-6);
-        if(question.Secondary!=null)gtk_dialog_add_button(dialog,question.Secondary,2);
-        Widget(gtk_dialog_add_button(dialog,question.Primary,1),"primary");
+        gtk_container_add(gtk_dialog_get_content_area(dialog), Card(Row(Icon("circle-alert", 24), Text(question.Message))));
+        DialogAction(dialog,"Cancel",-6);
+        if(question.Secondary!=null)DialogAction(dialog,question.Secondary,2);
+        Widget(DialogAction(dialog,question.Primary,1),"primary");
         gtk_dialog_set_default_response(dialog,-6);
         gtk_widget_show_all(dialog);
         int answer=gtk_dialog_run(dialog);

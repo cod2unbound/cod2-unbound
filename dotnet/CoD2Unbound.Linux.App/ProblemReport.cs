@@ -77,11 +77,11 @@ internal sealed partial class Window
             gtk_window_set_modal(dialog, true);
             gtk_window_set_default_size(dialog, Math.Min(680, gtk_widget_get_allocated_width(win) - 48),
                 Math.Min(680, gtk_widget_get_allocated_height(win) - 72));
-            nint clear = gtk_dialog_add_button(dialog, "Clear Draft", 1);
-            gtk_dialog_add_button(dialog, "Close", -6);
-            nint back = gtk_dialog_add_button(dialog, "Back", 2);
-            nint review = WithSymbol(Widget(gtk_dialog_add_button(dialog, "Preview Report", 3), "primary"), "eye");
-            nint copy = WithSymbol(Widget(gtk_dialog_add_button(dialog, "Copy Text", 4), "primary"), "copy");
+            nint clear = DialogAction(dialog, "Clear Draft", 1);
+            DialogAction(dialog, "Close", -6);
+            nint back = DialogAction(dialog, "Back", 2);
+            nint review = Widget(DialogAction(dialog, "Preview Report", 3), "primary");
+            nint copy = Widget(DialogAction(dialog, "Copy Text", 4), "primary");
             gtk_dialog_set_default_response(dialog, -6);
 
             List<nint> rows = [

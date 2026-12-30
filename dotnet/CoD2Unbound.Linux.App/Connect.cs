@@ -272,13 +272,13 @@ internal sealed partial class Window
             gtk_window_set_modal(dialog, true);
             gtk_window_set_title(dialog, title);
             gtk_container_add(gtk_dialog_get_content_area(dialog), content);
-            gtk_dialog_add_button(dialog, "Cancel", -6);
+            DialogAction(dialog, "Cancel", -6);
             if (options is not null)
             {
                 gtk_window_set_default_size(dialog, 650, 435);
-                foreach (var option in options) gtk_dialog_add_button(dialog, option.Label, option.Response);
+                foreach (var option in options) DialogAction(dialog, option.Label, option.Response);
             }
-            Widget(gtk_dialog_add_button(dialog, accept, -3), "primary");
+            Widget(DialogAction(dialog, accept, -3), "primary");
             gtk_dialog_set_default_response(dialog, -6);
             gtk_widget_show_all(dialog);
             while (true)

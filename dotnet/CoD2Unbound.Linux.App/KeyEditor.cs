@@ -84,8 +84,8 @@ internal sealed partial class Window
             gtk_window_set_transient_for(dialog, win);
             gtk_window_set_modal(dialog, true);
             gtk_window_set_title(dialog, title);
-            gtk_dialog_add_button(dialog, "Cancel", -6);
-            nint save = Widget(gtk_dialog_add_button(dialog, action, -3), "primary");
+            DialogAction(dialog, "Cancel", -6);
+            nint save = Widget(DialogAction(dialog, action, -3), "primary");
             gtk_dialog_set_default_response(dialog, -3);
             var contents = Card(Text(title, "heading"), Text(replacing
                 ? "Your saved key stays in place until you choose Replace Key."

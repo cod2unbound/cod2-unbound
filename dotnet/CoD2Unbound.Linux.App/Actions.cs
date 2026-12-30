@@ -14,6 +14,15 @@ internal sealed partial class Window
         "Stop" or "Stop Checking" or "Stop Server" or "Stop refreshing" => "square",
         "Choose Key…" or "Change Key" => "keyboard",
         "Back to Binds" or "Back to Editor" => "chevron-left",
+        "Clear Key" or "Remove" => "x",
+        "Use This Key" or "Add Key" or "Replace Key" => "key-round",
+        "Preview Report" => "eye",
+        "Copy Text" => "copy",
+        "Show on the Map" => "map",
+        "Show Controls" => "sliders-horizontal",
+        "Apply Edits" => "check",
+        "Revert" => "rotate-ccw",
+        "Discard" or "Discard Edits" or "Clear Draft" => "trash-2",
         "Move Up" => "chevron-up",
         "Move Down" => "chevron-down",
         "Logs" or "Show Log" or "Hide Log" or "Review Problem Report…" => "file-text",
@@ -89,6 +98,12 @@ internal sealed partial class Window
         "Close" or "Dismiss" or "Clear" or "Close details" => "x",
         _ => null
     };
+
+    nint DialogAction(nint dialog, string label, int response)
+    {
+        var button = gtk_dialog_add_button(dialog, label, response);
+        return ActionSymbol(label) is { } icon ? WithSymbol(button, icon) : button;
+    }
 
     [DllImport(Toolkit)] static extern nint gtk_search_entry_new();
     [DllImport(Toolkit)] static extern nint gtk_switch_new();

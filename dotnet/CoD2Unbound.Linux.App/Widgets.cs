@@ -204,9 +204,9 @@ internal sealed partial class Window
         gtk_window_set_modal(dialog,true);
         gtk_window_set_title(dialog,title);
         var body=gtk_dialog_get_content_area(dialog);
-        gtk_container_add(body,Card(Text(title,"heading"),Text(message)));
-        gtk_dialog_add_button(dialog,"Cancel",-6);
-        Widget(gtk_dialog_add_button(dialog,accept,-3),"primary");
+        gtk_container_add(body, Card(Row(Icon("circle-alert", 24), Text(message))));
+        DialogAction(dialog,"Cancel",-6);
+        Widget(DialogAction(dialog,accept,-3),"primary");
         gtk_dialog_set_default_response(dialog,-6);
         gtk_widget_show_all(dialog);
         bool result=gtk_dialog_run(dialog)==-3;

@@ -84,18 +84,22 @@ internal sealed partial class Window
         else
         {
             body.Add(LibraryPages(media.Rows.Length, false));
-            List<nint> rows = [];
-            foreach (var item in media.Rows.Skip(libraryPage * 10).Take(10))
+            var items = media.Rows.Skip(libraryPage * 10).Take(10);
+            if (demos)
             {
-                var info = Stack(Text(demos ? item.DemoDetail : item.ScreenshotTitle, "heading"),
-                    Text(item.Name, "code"), Text($"{item.Facts.ReadableStamp}  ·  {item.Facts.Size}", "muted"));
-                nint open = Button(demos ? "Details" : "View", () => LibraryOpenAsync(item.Name),
-                    media.Selected == item ? "selected" : "button");
-                if (rows.Count > 0) rows.Add(Separator());
-                rows.Add(demos ? Row(Scene(item.Header?.Map ?? item.Facts.Map ?? "", 92), info, Space(), Button("Preview", () => DemoPreviewAsync(item), "quiet"), open)
-                    : Row(ScreenshotThumbnail(item.Name), info, Space(), open));
+                List<nint> rows = [];
+                foreach (var item in items)
+                {
+                    if (rows.Count > 0) rows.Add(Separator());
+                    var info = Box(true, 4, Text(item.DemoDetail, "heading"), Text(item.Name, "code"),
+                        Text($"{item.Facts.ReadableStamp}  ·  {item.Facts.Size}", "stamp"));
+                    rows.Add(Row(Scene(item.Header?.Map ?? item.Facts.Map ?? "", 92), info, Space(),
+                        Button("Preview", () => DemoPreviewAsync(item), "quiet"),
+                        Button("Details", () => LibraryOpenAsync(item.Name), media.Selected == item ? "selected" : "button")));
+                }
+                body.Add(Card([.. rows]));
             }
-            body.Add(Card([.. rows]));
+            else body.Add(ScreenshotGrid(items));
         }
         return Stack([.. body]);
     }
@@ -244,8 +248,8 @@ internal sealed partial class Window
             if (!playable) details.Add(Text(launcher.Game.Running ? "Close the game to watch a recording." :
                 "This game version can’t play this recording.", "warning"));
             gtk_container_add(gtk_dialog_get_content_area(dialog), Card([.. details]));
-            gtk_dialog_add_button(dialog, "Done", -7);
-            gtk_widget_set_sensitive(gtk_dialog_add_button(dialog, "Watch", -3), playable);
+            DialogAction(dialog, "Done", -7);
+            gtk_widget_set_sensitive(DialogAction(dialog, "Watch", -3), playable);
             gtk_dialog_set_default_response(dialog, -7);
             gtk_widget_show_all(dialog);
             async Task ReadLengthAsync()
@@ -406,7 +410,7 @@ internal sealed partial class Window
         if (media.Recording?.Notice is { } problem) details.Add(Text(problem, "warning"));
         if (media.Recording is { Page: { } page } recording)
         {
-            details.Add(Row(Text(page.Title, "heading"), Space(),
+            details.Add(Row(Scene(item.Header?.Map ?? item.Facts.Map ?? "", 88), Text(page.Title, "heading"), Space(),
                 Button("Save Statistics…", () => SaveStatisticsAsync(item.Name, recording), "button",
                     recording.Reading?.Facts is not null)));
             if (page.Server.Length > 0) details.Add(RecordingName(page.Server));

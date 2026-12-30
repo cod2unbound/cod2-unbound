@@ -51,11 +51,11 @@ internal sealed partial class Window
             string caption = $"{index + 1} of {count}  ·  {width} × {height}";
             var status = Text(caption, "muted");
             gtk_box_pack_start(gtk_dialog_get_content_area(dialog), Stack(scroll, status), true, true, 0);
-            gtk_widget_set_sensitive(gtk_dialog_add_button(dialog, "Previous", previous), index > 0);
-            gtk_widget_set_sensitive(gtk_dialog_add_button(dialog, "Next", next), index + 1 < count);
-            var toggle = gtk_dialog_add_button(dialog, "Actual Size", zoom);
-            gtk_widget_set_tooltip_text(gtk_dialog_add_button(dialog, "Copy Image", copy), "Ctrl+C");
-            gtk_dialog_add_button(dialog, "Close", -7);
+            gtk_widget_set_sensitive(DialogAction(dialog, "Previous", previous), index > 0);
+            gtk_widget_set_sensitive(DialogAction(dialog, "Next", next), index + 1 < count);
+            var toggle = DialogAction(dialog, "Actual Size", zoom);
+            gtk_widget_set_tooltip_text(DialogAction(dialog, "Copy Image", copy), "Ctrl+C");
+            DialogAction(dialog, "Close", -7);
             On(dialog, "key-press-event", (CloseCallback)((_, ev, _) =>
             {
                 if (gdk_event_get_keyval(ev, out uint key) == 0 || gdk_event_get_state(ev, out uint state) == 0 ||
