@@ -339,7 +339,7 @@ int NavWalkStep(const float *p, const float *to, float *next)
 {
     float d = sqrtf(NavDistance2(p, to));
     if (d == 0) return 0;
-    float scale = fminf(1, 6/d);
+    float scale = fminf(1, NAV_WALK_UNITS/d);
     for (int k = 0; k < 3; k++)
         next[k] = p[k]+(to[k]-p[k])*scale;
     return 1;

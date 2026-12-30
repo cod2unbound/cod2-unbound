@@ -102,7 +102,11 @@ mission's actual waves.
   side of an occupied step. When neither side fits on a scripted link,
   the soldier tries turning 45 degrees forward to either side. The angle
   is an estimate. Both turns keep the same step length and check the
-  full hull and nearby bodies. A new scripted goal clears the previous
+  full hull and nearby bodies. An isolated script marker can sit beside
+  a connected node, as at Price's firing position in Beltot. A soldier
+  can step onto that node if it is within one ordinary walking step,
+  the hull fits and the node leads to the current goal.
+  A new scripted goal clears the previous
   detour, even when it names the avoided step. The soldier still waits
   for occupied cover to become free. Body and claim references include the slot
   generation. Health, death and notifications belong to the shared world.

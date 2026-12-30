@@ -213,20 +213,20 @@ static int Obstacle(void *context, const float *from, const float *to, int stanc
 static void CrowdedStart(void)
 {
     SpHost h = {0};
-    SpRecord records[4] = {0};
+    SpRecord records[5] = {0};
     SpWorld w;
-    assert(SpBegin(&h,4,1));
-    for (int i = 0; i < 4; ++i) assert(SpSpawn(&h));
+    assert(SpBegin(&h,5,1));
+    for (int i = 0; i < 5; ++i) assert(SpSpawn(&h));
     assert(SpPrepare(&w,&h,records,""));
-    NavNode nodes[] = {{.count=1}, {.pos={240,0,0}}};
-    for (int i = 0; i < 2; ++i) {
+    NavNode nodes[] = {{.count=1}, {.pos={240,0,0}}, {.pos={-1,0,0}}};
+    for (int i = 0; i < 3; ++i) {
         nodes[i].id = h.entities[i+2].pose.id;
         nodes[i].teams = NAV_BOTH;
         nodes[i].stance = NAV_ANY;
     }
     int wall = 0;
     NavLink edge = {.to=1,.cost=240};
-    Nav g = {.world=&w,.count=2,.nodes=nodes,.links=&edge,.trace=Trace,.context=&wall};
+    Nav g = {.world=&w,.count=3,.nodes=nodes,.links=&edge,.trace=Trace,.context=&wall};
     SpSquad squad;
     assert(ActorInit(&squad,&g,2,1,NULL));
     squad.scripted = 1;
@@ -301,6 +301,20 @@ static void CrowdedStart(void)
         assert(!Trace(&wall,before,p,NAV_STAND) && NavDistance2(before,p) <= 36.01f);
     }
     assert(a->arrived);
+    /* A disconnected mark beside a walking node. The join must fit
+       within one normal step and still respect the obstruction. */
+    a->anchor = 2;
+    float *p = h.entities[1].pose.origin;
+    memcpy(p,nodes[2].pos,sizeof(nodes[2].pos));
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    wall = 3;
+    assert(ActorTick(&squad) && a->anchor == 2 && p[0] == -1);
+    wall = 0;
+    nodes[0].pos[0] = 8;
+    assert(ActorTick(&squad) && a->anchor == 2 && p[0] == -1);
+    nodes[0].pos[0] = 0;
+    assert(ActorTick(&squad) && a->anchor == 0 && !NavDistance2(p,nodes[0].pos));
+    assert(ActorTick(&squad) && a->next == 1 && p[0] > 5.99f && p[0] < 6.01f);
     SpEnd(&h);
 }
 

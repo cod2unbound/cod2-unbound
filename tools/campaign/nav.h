@@ -7,7 +7,7 @@ enum { NAV_STAND = 1, NAV_CROUCH = 2, NAV_PRONE = 4, NAV_ANY = 7, NAV_AIR = 8, N
        NAV_WINDOW = 32, NAV_DROP = 64, NAV_PLAYER = 128, NAV_STEP = 256, NAV_SIGHT = 2048,
        NAV_MOUNT = 512, NAV_DESCEND = 1024,
        NAV_HOP_STEPS = 20, NAV_CLIMB_STEPS = 36, NAV_MOUNT_STEPS = 20,
-       NAV_WINDOW_STEPS = 32, NAV_DROP_STEPS = 20 };
+       NAV_WINDOW_STEPS = 32, NAV_DROP_STEPS = 20, NAV_WALK_UNITS = 6 };
 /* Estimate for elevated walking marks: standing height plus one step. */
 enum { NAV_MARK_DROP = 72 + 18 };
 /* surfaceflags.c assigns playerclip and monsterclip separate bits. */

@@ -485,6 +485,31 @@ static int NextLink(SpSquad *s, SpSoldier *a, int goal)
     return NavNextWithin(g,a->anchor,goal,a->agent,radius,NULL);
 }
 
+/* A script can leave a soldier on an isolated animation mark just
+   beside a linked cover node. Take one ordinary, clear step onto the
+   graph, only if the new anchor offers a route to the current goal. */
+static int LeaveMark(SpSquad *s, SpSoldier *a, int goal)
+{
+    Nav *g = s->nav;
+    if (!s->scripted || g->nodes[a->anchor].count) return 0;
+    const float *p = Pos(s,a);
+    int best = -1;
+    float distance = 0;
+    for (unsigned i = 0; i < g->count; ++i) {
+        const NavNode *n = g->nodes+i;
+        if (!n->count) continue;
+        float d = NavDistance2(p,n->pos);
+        if ((best >= 0 && d >= distance) || d > NAV_WALK_UNITS*NAV_WALK_UNITS ||
+            !NavAllowed(g,i,a->agent) ||
+            !Clear(s,a,n->pos) || NavNext(g,i,goal,a->agent,NULL) < 0) continue;
+        best = i;
+        distance = d;
+    }
+    if (best < 0 || !Walk(s,a,g->nodes[best].pos)) return 0;
+    a->anchor = best;
+    return 1;
+}
+
 /* A spawn can crowd the starting node. A new order mid-link can also
    send a soldier back through the squad. Only join a nearby walking
    link when the anchor is occupied or the step back is blocked. */
@@ -586,7 +611,7 @@ static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
     if (a->next < 0) {
         a->next = NextLink(s,a,goal);
         if (a->next < 0)
-            return "no-route";
+            return LeaveMark(s,a,goal) ? "leave-mark" : "no-route";
     }
     if (a->next != goal && Occupied(s, a, a->next) && !RoundCorner(s,a,goal)) {
         a->agent.avoid = a->next;
