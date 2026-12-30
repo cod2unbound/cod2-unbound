@@ -1,6 +1,7 @@
 /* Own the startup order and error boundary in this target only. The common
    implementation keeps the error buffer and clock scale private. */
 #include "PC/qcommon/common.c"
+#include "com_random.h"
 
 extern void SEH_UpdateLanguageInfo(void);
 extern void Sys_InitMainThread(void), Sys_InitStreamThread(void), Dvar_Init(void);
@@ -21,7 +22,7 @@ extern int Sys_SystemMemoryMB(void);
 extern int SpScene(int check, int headless);
 extern void SpCheckAudio(int enable);
 
-static void Settings(const char *data, const char *home, int check)
+static void Settings(const char *data, const char *home, int check, int mixDrive)
 {
     Dvar_SetFromStringByName("fs_basepath", data);
     Dvar_SetFromStringByName("fs_homepath", home);
@@ -39,7 +40,7 @@ static void Settings(const char *data, const char *home, int check)
     const char *map = getenv("COD2_CAMPAIGN_MAP");
     int measure = check && map && !getenv("COD2_CAMPAIGN_MENU") &&
                   (!strncmp(map,"movie_",6) || !strncmp(map,"slideshow_",10));
-    SpCheckAudio(measure);
+    SpCheckAudio(measure || mixDrive);
     const char *volume = getenv("COD2_CAMPAIGN_SND_VOLUME");
     Dvar_SetFromStringByName("snd_volume", check && !measure ? "0" : volume ? volume : "0.5");
     Dvar_RegisterInt("sys_sysMB", Sys_SystemMemoryMB(), 0, 65536, 0);
@@ -73,7 +74,8 @@ int SpClient(const char *data, const char *home, int check)
     Swap_Init();
     Cbuf_Init();
     Cmd_Init();
-    Settings(data, home, check);
+    const char *seed = check && getenv("COD2_CAMPAIGN_DRIVE") ? getenv("COD2_CAMPAIGN_DRIVE_SEED") : NULL;
+    Settings(data, home, check, seed != NULL);
     CL_InitKeyCommands();
     FS_InitFilesystem();
     SEH_UpdateLanguageInfo();
@@ -102,6 +104,20 @@ int SpClient(const char *data, const char *home, int check)
     fprintf(stderr, "Campaign shader cache: %s\n", cache);
 #endif
     int headless = check && getenv("COD2_CAMPAIGN_DRIVE") && getenv("COD2_CAMPAIGN_HEADLESS");
+    /* CL_InitOnceForAllClients seeds from the clock. In a recorded
+       drive, pitch variation can change the tick of a sound notify
+       and the order in which the script wakes other threads. */
+    if (seed) {
+        unsigned value = (unsigned)strtoul(seed,NULL,10);
+        fprintf(stderr,"Drive client seed %u\n",value);
+#if defined(__EMSCRIPTEN__)
+        Com_WebSeedRandom(value);
+#elif defined(COD2_X64)
+        Com_CrtSrand(value);
+#else
+        srand(value);
+#endif
+    }
     if (!headless) CL_InitRenderer();
     SND_Init();
     Com_InitDObj();

@@ -15,6 +15,13 @@ BUILD = Path(sys.argv.pop(1))
 
 
 class ScriptTests(unittest.TestCase):
+    def test_drive_seed(self):
+        for value in ('0', '1', '4294967295'):
+            self.assertEqual(play.drive_seed(value), int(value))
+        for value in ('-1', '4294967296', '1.5', 'none'):
+            with self.assertRaises(ValueError):
+                play.drive_seed(value)
+
     def test_only_supported_settings_are_imported(self):
         with tempfile.TemporaryDirectory() as tmp:
             cfg = Path(tmp)/'config.cfg'
