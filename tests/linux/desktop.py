@@ -200,6 +200,10 @@ def exercise(exe):
                     key('Return')
                     page('Home', 'Launch', 'Find a Server', 'Game version')
                     controls.check_home()
+                    controls.wait(app, button='Hide sidebar')
+                    controls.wait(app, 'Show sidebar', 'Find a Server')
+                    controls.wait(app, button='Show sidebar')
+                    controls.wait(app, 'Hide sidebar', 'Player', 'Settings', 'Find a Server')
                     if not (config / '.launcher-setup-complete').is_file() or (
                             config / 'data-path.txt').read_text().strip() != str(game):
                         raise RuntimeError('Setup did not persist the discovered game folder')

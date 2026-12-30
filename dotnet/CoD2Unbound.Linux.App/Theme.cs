@@ -144,6 +144,7 @@ internal sealed partial class Window
             #success { color:#a3cb8b; }
             #title {font-size:30px;font-weight:bold;letter-spacing:-1px;}
             #home-title {font-family:"Big Shoulders Stencil Display";font-size:100px;font-weight:800;}
+            #empty-title {font-family:"Big Shoulders Stencil Display";font-size:30px;font-weight:800;letter-spacing:1px;}
             #home-actions button#primary, #home-actions button#find-server {
                 min-height:32px; padding:8px 26px; border-radius:26px;
             }
@@ -157,6 +158,8 @@ internal sealed partial class Window
             #card,#footer {background:rgba(23,26,20,.96);border:1px solid #34362d;border-radius:20px;box-shadow:inset 0 1px #404339,0 12px 24px rgba(0,0,0,.2);padding:18px;}
             #footer {padding:10px;border-radius:30px; background:#13140f;}
             #sidebar {padding:28px 16px 18px;background:rgba(15,17,14,.91);border-right:1px solid #34362d;}
+            #sidebar #brand {font-size:25px;}
+            #sidebar button {border-radius:10px; padding:7px 10px;}
             #page {padding:24px 44px 60px;}
             separator {background:#393a31;min-height:1px;}
             scrolledwindow, viewport {background:transparent;}
