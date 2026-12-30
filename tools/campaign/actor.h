@@ -16,6 +16,7 @@ typedef struct {
 typedef struct {
     Nav *nav;
     void (*vehicleCenter)(SpId, float *);
+    unsigned (*vehicleProtection)(SpId);
     void (*settleActor)(SpId, float *);
     int (*idleOrigin)(SpId, float *);
     int (*inVolume)(SpId, const float *);

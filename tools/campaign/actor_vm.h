@@ -18,7 +18,7 @@ SP_API Nav *SpCampaignGraph(void);
 SP_API int SpCampaignActors(const void *, size_t, int (*)(Nav *));
 SP_API int SpActorSweep(const char *, const unsigned char *, size_t, int (*)(Nav *));
 #if defined(CAMPAIGN_ACTOR_BINDINGS)
-void ActorVMImpact(SpId,SpId,int,const float *,const float *);
+void ActorVMImpact(SpId,SpId,int,int,const float *,const float *);
 void ActorVMBind(void);
 void ActorVMReady(SpWorld *);
 void ActorVMRelocated(SpId);

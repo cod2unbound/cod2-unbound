@@ -1,6 +1,7 @@
 #include "probe.h"
 #include "vehicle_internal.h"
 #include "turret.h"
+#include "combat.h"
 #undef NDEBUG
 #include <assert.h>
 #include <string.h>
@@ -513,7 +514,7 @@ static void HighRoad(void)
 static const WeaponDef *Shell(int index)
 {
     static const WeaponDef def = {.iExplosionRadius=120,.iExplosionInnerDamage=60,.iExplosionOuterDamage=30,
-                                  .iProjectileSpeed=9000};
+                                  .iProjectileSpeed=9000,.weapType=WEAPTYPE_PROJECTILE};
     return index == 1 ? &def : NULL;
 }
 
@@ -592,6 +593,22 @@ static void Suppression(void)
     g->offset[2] = 12;
     GunRequest(&f,g);
     assert(GunsStep(&f) && g->firing && w.bodies[2].health == 960);
+    /* A protected vehicle still intercepts fire aimed at the marker.
+       Switching to a cannon should damage the same hull. */
+    VehicleDef protected = def;
+    protected.protection = SP_HIT_BULLET;
+    FleetFind(&f,h.entities[2].pose.id)->def = &protected;
+    h.state.tick += g->def.cooldown;
+    GunRequest(&f,g);
+    assert(GunsStep(&f) && g->firing && w.bodies[2].health == 960);
+    SpMission live = {.world=&w,.definition=Shell};
+    live.inventory.count = 1;
+    strcpy(live.inventory.items[1].name,"cannon");
+    strcpy(g->def.name,"cannon");
+    f.mission = &live;
+    h.state.tick += g->def.cooldown;
+    GunRequest(&f,g);
+    assert(GunsStep(&f) && g->firing && w.bodies[2].health == 940);
     SpEnd(&h);
 }
 

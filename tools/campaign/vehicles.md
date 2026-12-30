@@ -131,6 +131,12 @@ timing of corpse removal is an estimate. Live riders and casualties
 with a queued death event keep their own lifetime. Removing a corpse
 does not send another death event.
 
+The five damage switches in the local vehicle definition govern bullets,
+armor-piercing rounds, grenades, direct projectile hits and projectile
+splash separately. A protected hull still stops the shot. It takes no
+health loss or wheel damage from that hit. Script damage, including a
+planted charge, follows the mission's own damage calls.
+
 Vehicle damage uses the world's health and death event. A script that
 replaces a temporary health buffer with a lower value resets the baseline
 for fire damage. A partial repair preserves the old baseline. Tagged wheel hits
@@ -203,6 +209,8 @@ attempt. These are control choices for the test window.
   soldier's torso, estimated at 40 units above the feet.
 * Default health, wheel hit radius, slowdown, ignition point, burn damage
   and duration, and wreck dimensions when a model has no matching brush.
+* Missing damage switches allow the corresponding hit. Melee and shots
+  without a native weapon definition use the ordinary bullet switch.
 * Fallback weapon range, turn and burst timing, hit boxes and direct hit
   damage when an authored value is missing. In the native client a cannon
   tracking a soldier traces the offset bearing to the first body or wall.

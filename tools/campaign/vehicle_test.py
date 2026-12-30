@@ -74,6 +74,37 @@ class Vehicles(unittest.TestCase):
             self.assertNotEqual(run(records, body, vehicle+bad)[0], 0)
         self.assertNotEqual(run(records, body, motor)[0], 0)
 
+    def test_vehicle_damage_flags(self):
+        vehicle = b'vehicle dummy tank 20 15 90 90 90 15 15 30 -\n'
+        flags = b'protection dummy 0 1 0 1 0\n'
+        body = b'''
+        main() {
+            v = getent("truck","targetname");
+            v.health = 100;
+            g = getent("gun","targetname");
+            g setturrettargetent(v);
+            g shootturret();
+            g waittill("turret_fire");
+            if (v.health != 100) bullet_penetrated();
+            v dodamage(25, v.origin);
+            if (v.health != 75) lost_script_damage();
+            complete();
+        }
+        '''
+        records = [dict(classname='info_player_start', origin='0 300 0'),
+                   dict(classname='node_pathnode', origin='0 0 0'),
+                   dict(classname='node_cover_crouch', origin='60 0 0'),
+                   dict(classname='misc_turret', targetname='gun', origin='0 0 0'),
+                   dict(classname='script_vehicle', targetname='truck', vehicletype='dummy', origin='400 0 0')]
+        result = run(records, body, vehicle+flags, actors=True)
+        self.assertIn(b'stopped function complete', result[1], result)
+        bare = run(records, body, vehicle, actors=True)
+        self.assertIn(b'stopped function bullet_penetrated', bare[1], bare)
+        for bad in (flags.replace(b'dummy', b'other'), flags.replace(b'1', b'2'),
+                    flags[:-3]+b'\n', flags+b'protection dummy 0 0 0 0 0 extra\n'):
+            self.assertNotEqual(run(records, body, vehicle+bad)[0], 0)
+        self.assertNotEqual(run(records, body, flags)[0], 0)
+
     def test_live_mount_limits(self):
         rows = [dict(classname='misc_turret', targetname='gun', leftarc=45)]
         result = run(rows, b'''

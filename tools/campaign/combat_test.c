@@ -13,6 +13,11 @@ static void Center(SpId id, float *point)
     if (id.slot == 3) point[2] = 36;
 }
 
+static unsigned Protection(SpId id)
+{
+    return id.slot == 3 ? SP_HIT_BULLET | SP_HIT_GRENADE | SP_HIT_SPLASH : 0;
+}
+
 int main(void)
 {
     SpHost h = {0};
@@ -106,7 +111,7 @@ int main(void)
     wall = 1;
     assert(CombatBlast(&squad,blast,60,30,30,self,1) && tank->health == 100);
     wall = 0;
-    assert(CombatBlastExcept(&squad,blast,60,30,30,self,1,tank->id) && tank->health == 100);
+    assert(CombatBlastExcept(&squad,blast,60,30,30,self,1,tank->id,SP_HIT_SPLASH) && tank->health == 100);
     assert(CombatBlast(&squad,blast,60,30,30,self,1) && tank->health == 70);
     assert(h.queue[4].point[2] == 36 && h.entities[3].pose.origin[2] == -200);
     /* A script may centre damage exactly on the vehicle's own origin.
@@ -130,5 +135,22 @@ int main(void)
     gun.minDamage = 0;
     CombatHit(&squad,prop->id,self,1,&gun,0,0,eye,end,1);
     assert(!prop->dead && h.pending == 8);
+    /* A blocked hit cannot wake a damage listener or start a fire.
+       Keep the same hull for piercing fire, rockets and script blasts. */
+    squad.vehicleProtection = Protection;
+    tank->health = 200;
+    assert(CombatHit(&squad,tank->id,self,1,&gun,0,0,eye,end,.25f));
+    assert(CombatHit(&squad,tank->id,self,1,&gun,0,1,eye,end,.25f));
+    assert(CombatBlast(&squad,blast,60,30,30,self,1));
+    assert(CombatBlastExcept(&squad,blast,60,30,30,self,1,(SpId){0},SP_HIT_SPLASH));
+    assert(tank->health == 200 && h.pending == 8);
+    gun.armorPiercing = 1;
+    assert(CombatHit(&squad,tank->id,self,1,&gun,0,0,eye,end,.25f));
+    assert(tank->health == 120);
+    gun.armorPiercing = 0;
+    gun.weapType = WEAPTYPE_PROJECTILE;
+    assert(CombatHit(&squad,tank->id,self,1,&gun,0,0,eye,end,.25f));
+    assert(tank->health == 40);
+    assert(CombatBlast(&squad,origin,2,20,10,(SpId){0},0) && tank->health == 20);
     SpEnd(&h);
 }
