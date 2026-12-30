@@ -142,7 +142,11 @@ attempt. These are control choices for the test window.
   road height. Path waits still use the authored route coordinates.
   On Decoy Town two tank paths dip more than 32 units into a hillside.
   For a solid start or a miss, the second ground probe runs from 128 to
-  31 units above the path. Retry a blocked chassis sweep only on a
+  31 units above the path. A clear miss there checks the next band,
+  from 256 to 127 units above the path, before the deep valley search.
+  In Libya one route dips about 136 units below the slope and the long
+  ray then hits the floor far underneath it.
+  Retry a blocked chassis sweep only on a
   continuous rise or fall (at most one unit per horizontal unit, plus
   one unit of tolerance), with support above both route positions.
 * Passenger pitch and yaw limits, interaction distances, the fallback

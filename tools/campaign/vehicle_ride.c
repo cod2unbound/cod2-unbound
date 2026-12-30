@@ -58,10 +58,17 @@ float VehicleRoadAt(Fleet *f, const Vehicle *v, const float *p)
     /* Below a one-sided hillside the downward ray can miss the road
        altogether. Check above the marker before looking for a valley. */
     if ((!hit.fraction || hit.fraction == 1) && !strcmp(v->def->kind,"tank")) {
-        float top[] = {p[0],p[1],p[2]+128}, bottom[] = {p[0],p[1],p[2]+31};
-        SpRayHit road = f->line(f->world,top,bottom,v->id);
-        if (road.fraction > 0 && road.fraction < 1 && road.normal[2] > .6f)
-            return 128-(top[2]-bottom[2])*road.fraction;
+        /* A Libya route dips more than 128 units under the slope.
+           Keep the nearer surface first when roads overlap. */
+        float bottom[] = {p[0],p[1],p[2]+31};
+        for (int rise = 128; rise <= 256; rise += 128) {
+            float top[] = {p[0],p[1],p[2]+rise};
+            SpRayHit road = f->line(f->world,top,bottom,v->id);
+            if (road.fraction > 0 && road.fraction < 1 && road.normal[2] > .6f)
+                return rise-(top[2]-bottom[2])*road.fraction;
+            if (road.fraction < 1) break;
+            bottom[2] = top[2]-1;
+        }
     }
     /* Some desert routes cross deep valleys. Extend only a clear
        trace, never a solid start or a steep first contact. */

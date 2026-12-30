@@ -360,6 +360,8 @@ static void Mounts(void)
 
 static SpRayHit Valley(SpWorld *w, const float *from, const float *to, SpId ignore)
 {
+    if (from[2] < 0 && to[2] < -1600 && from[0] == to[0] && from[1] == to[1])
+        return (SpRayHit){.fraction=(from[2]+1600)/(from[2]-to[2]),.normal={0,0,1}};
     if (from[2] > 0 && to[2] < 0 && from[0] == to[0] && from[1] == to[1])
         return (SpRayHit){.fraction=from[2]/(from[2]-to[2]),.normal={0,0,1}};
     return (SpRayHit){.fraction=1};
@@ -383,6 +385,12 @@ static void HighRoad(void)
     float offset[3], muzzle[3];
     VehicleSuspension(&f,target,offset);
     assert(fabsf(offset[0]+1700) < .01f);
+    /* In Libya a route dips 136 units below the slope. A long ray
+       from under that surface hits the distant floor of the map. */
+    h.entities[2].pose.origin[2] = -136;
+    assert(fabsf(VehicleBody(&f,target->id).origin[2]) < .01f);
+    assert(h.entities[2].pose.origin[2] == -136);
+    h.entities[2].pose.origin[2] = 1700;
     Gun *gun = GunAdd(&f,h.entities[1].pose.id), *other = GunAdd(&f,target->id);
     assert(gun && other);
     GunMuzzle(&f,other,muzzle);
