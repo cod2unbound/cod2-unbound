@@ -49,6 +49,7 @@ typedef struct {
     SpRayHit (*line)(SpWorld *,const float *,const float *,SpId);
     const struct WeaponDef *(*definition)(int);
     int (*tracePose)(const SpPose *, const SpCastMember *, int, const float *, const float *, float *);
+    void (*settleActor)(SpId, float *);
     int (*propTag)(const SpCastMember *, const char *, float (*)[3]);
     int (*camera)(const SpCastMember *, const char *, float (*)[3]);
     SpInventory inventory;

@@ -129,6 +129,9 @@ choices. These are test inputs, pending measurements against gameplay.
   step. At the Breakout barn a path mark sits 86 units above the floor.
   A 72-unit probe leaves the walking hull high enough to hit the lintel.
   Jumps, climbs and attached riders keep their own heights.
+  In the live client, sight lines, shooting height and checks for
+  friendly soldiers in the line of fire use the ground height from
+  the pose used for hit detection. Script coordinates stay unchanged.
 * Sight is omnidirectional up to 900 units. The nearest visible opponent
   wins with entity slot as a tie break. Shots are heard within 640 units
   for 40 ticks. The search for protected cover runs every ten ticks

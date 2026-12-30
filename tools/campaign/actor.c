@@ -174,14 +174,30 @@ static void Eye(const float *feet, int stance, float *eye)
     eye[2] += stance == NAV_STAND ? 60 : stance == NAV_CROUCH ? 38 : 20;
 }
 
+/* Preserve the path marker for movement and script orders. Sight,
+   muzzle height and friendly clearance use the same feet as the rig. */
+void ActorShotOrigin(SpSquad *s, SpSoldier *a, float *feet)
+{
+    memcpy(feet,Pos(s,a),3*sizeof(float));
+    if (s->settleActor && a->agent.who.slot)
+        s->settleActor(a->agent.who,feet);
+}
+
+static void ActorEye(SpSquad *s, SpSoldier *a, float *eye)
+{
+    float feet[3];
+    ActorShotOrigin(s,a,feet);
+    Eye(feet,a->stance,eye);
+}
+
 int ActorVisible(SpSquad *s, SpSoldier *a, SpSoldier *b)
 {
     if (!s->nav->trace || !Alive(s, a) || !Alive(s, b) ||
         NavDistance2(Pos(s, a), Pos(s, b)) > a->sight2)
         return 0;
     float eye[3], target[3];
-    Eye(Pos(s, a), a->stance, eye);
-    Eye(Pos(s, b), b->stance, target);
+    ActorEye(s,a,eye);
+    ActorEye(s,b,target);
     return !s->nav->trace(s->nav->context, eye, target, 0);
 }
 
@@ -197,7 +213,12 @@ int ActorSafe(SpSquad *s, SpSoldier *a, const float *from, const float *to)
         SpSoldier *b = s->soldiers+i;
         if (a == b || b->agent.team != a->agent.team || !Alive(s, b))
             continue;
-        float *p = Pos(s, b);
+        const float *mark = Pos(s,b);
+        if (mark[0] < fminf(from[0],to[0])-15 || mark[0] > fmaxf(from[0],to[0])+15 ||
+            mark[1] < fminf(from[1],to[1])-15 || mark[1] > fmaxf(from[1],to[1])+15)
+            continue;
+        float p[3];
+        ActorShotOrigin(s,b,p);
         float lo = 0, hi = 1, bottom = p[2]-from[2], top = bottom+72;
         if (z) {
             lo = fmaxf(lo, fminf(bottom/z, top/z));
@@ -571,8 +592,8 @@ static int Think(SpSquad *s, SpSoldier *a)
     SpSoldier *enemy = s->scripted && a->pacifist && a->order == ACT_AUTO ? NULL : Acquire(s,a);
     float eye[3], target[3];
     if (enemy) {
-        Eye(Pos(s, enemy), enemy->stance, target);
-        Eye(Pos(s, a), a->stance, eye);
+        ActorEye(s,enemy,target);
+        ActorEye(s,a,eye);
         /* Follow the opponent during the aim and recovery periods too.
            Only the combat adapter owns facing during these decisions. */
         if (s->engage && !a->pacifist && (target[0] != eye[0] || target[1] != eye[1]))

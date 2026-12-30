@@ -229,6 +229,18 @@ static void Settle(SpMission *mission, SpPose *pose, const SpCastMember *a, int 
    Only clip definitions are cached. The skeleton and model bindings belong
    to this trace and never borrow a previous frame's skinning buffers. */
 static SpMission *level;
+
+static void SettleActor(SpId id, float *feet)
+{
+    const SpCastMember *a = level->actors[id.slot];
+    if (!a || a->id.generation != id.generation || !a->body) return;
+    SpEntity *e = level->world->host->entities+id.slot;
+    SpPose pose = e->pose;
+    float time;
+    Settle(level,&pose,a,SpActorPosture(id,&time),e);
+    feet[2] = pose.origin[2];
+}
+
 typedef struct {
     SpRig rig;
     DObj object;
@@ -354,6 +366,7 @@ void SpRigCollision(SpMission *mission)
 {
     level = mission;
     mission->tracePose = TracePose;
+    mission->settleActor = SettleActor;
     mission->propTag = PropTag;
 }
 

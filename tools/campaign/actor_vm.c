@@ -175,6 +175,7 @@ static int AdvanceSquad(void)
     SpHost *h = Host();
     vm.squad.inVolume = MissionInVolume;
     vm.squad.idleOrigin = MissionIdleOrigin;
+    vm.squad.settleActor = MissionLive()->settleActor;
     if (h->pending+vm.pending > SP_COMMANDS)
         return 0;
     memmove(h->queue+vm.pending, h->queue, h->pending*sizeof(SpCommand));
@@ -696,9 +697,8 @@ static int FiringLine(SpSoldier *a, float *from, float *to)
 {
     SpSoldier *b = ActorFor(&vm.squad,a->target);
     if (!b || !ActorVisible(&vm.squad,a,b)) return 0;
-    SpPose *pose = &Host()->entities[a->agent.who.slot].pose;
-    memcpy(from,pose->origin,sizeof(vec3_t));
-    memcpy(to,Host()->entities[b->agent.who.slot].pose.origin,sizeof(vec3_t));
+    ActorShotOrigin(&vm.squad,a,from);
+    ActorShotOrigin(&vm.squad,b,to);
     from[2] += a->stance == NAV_STAND ? 57 : a->stance == NAV_CROUCH ? 37 : 16;
     to[2] += b->stance == NAV_STAND ? 47 : b->stance == NAV_CROUCH ? 32 : 14;
     return ActorSafe(&vm.squad,a,from,to);

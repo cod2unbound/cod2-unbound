@@ -17,6 +17,12 @@ static void UnexpectedShot(SpId id)
     assert(0);
 }
 
+static void Settle(SpId id, float *feet)
+{
+    assert(id.slot);
+    feet[2] = 0;
+}
+
 static uint64_t Run(FILE *log)
 {
     SpHost h = {0};
@@ -49,6 +55,21 @@ static uint64_t Run(FILE *log)
     friend[0] = 100;
     h.entities[2].pose.origin[0] = 200;
     h.entities[3].pose.origin[0] = 300;
+    /* A crouched soldier on a raised marker is behind the low wall.
+       A standing friend on another such marker still blocks the shot. */
+    wall = 2;
+    s->settleActor = Settle;
+    h.entities[2].pose.origin[2] = 80;
+    b->stance = NAV_CROUCH;
+    assert(!ActorVisible(s,a,b) && !ActorVisible(s,b,a));
+    b->stance = NAV_STAND;
+    assert(ActorVisible(s,a,b));
+    float line[] = {300,0,50};
+    assert(!ActorSafe(s,c,line,(float[]){100,0,50}));
+    assert(h.entities[2].pose.origin[2] == 80);
+    h.entities[2].pose.origin[2] = 0;
+    s->settleActor = NULL;
+    wall = 1;
     assert(!ActorVisible(s, a, b) && ActorTick(s) && !a->target.generation);
     ActorHear(s, NAV_AXIS, nodes[3].pos, 50);
     assert(!a->listenUntil);

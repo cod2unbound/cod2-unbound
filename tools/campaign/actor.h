@@ -16,6 +16,7 @@ typedef struct {
 typedef struct {
     Nav *nav;
     void (*vehicleCenter)(SpId, float *);
+    void (*settleActor)(SpId, float *);
     int (*idleOrigin)(SpId, float *);
     int (*inVolume)(SpId, const float *);
     int scripted;
@@ -35,6 +36,7 @@ void ActorHear(SpSquad *, int, const float *, float);
 int ActorDamageBy(SpSquad *, SpSoldier *, int, SpId);
 int ActorDamage(SpSquad *, SpSoldier *, int);
 int ActorVisible(SpSquad *, SpSoldier *, SpSoldier *);
+void ActorShotOrigin(SpSquad *, SpSoldier *, float *);
 int ActorSafe(SpSquad *, SpSoldier *, const float *, const float *);
 int ActorCover(SpSquad *, SpSoldier *, const float *);
 int CallsChainPoint(SpSquad *, SpSoldier *);
