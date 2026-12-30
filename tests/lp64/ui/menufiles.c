@@ -923,6 +923,29 @@ static void unknownType(void)
     }
 }
 
+/* Sample every submitted color at several simulated display cadences.
+ * Pointer movement within the button must not restart its pulse. */
+static void hoverTiming(void)
+{
+    extern void Item_TextColor(displayContextDef_t *, itemDef_t *, vec4_t *);
+    const int rates[] = {30, 50, 60, 120, 144, 240};
+    for (size_t r = 0; r < sizeof(rates) / sizeof(*rates); ++r) {
+        reset();
+        open(MENU("focuscolor 1 1 1 1 " BUTTON));
+        itemDef_t *item = Menu_GetFocused(dc)->items[0];
+        for (int frame = 0; frame < 10 * rates[r]; ++frame) {
+            vec4_t color;
+            dc->realTime = frame * 1000 / rates[r];
+            point(110 + frame % 20, 305);
+            Item_TextColor(dc, item, &color);
+            assert((item->window.dynamicFlags[0] & 6) == 6);
+            float expected = 0.9f - 0.1f * sinf((float)(dc->realTime / 75));
+            assert(fabsf(color[0] - expected) < 0.00001f);
+        }
+    }
+    puts("PASS moving hover at simulated 30, 50, 60, 120, 144 and 240 Hz");
+}
+
 static void menuResponse(void)
 {
     reset();
@@ -1238,6 +1261,7 @@ int main(int argc, char **argv)
     Dvar_RegisterEnum("choice", names, 1, 0);
     Dvar_RegisterVec2("pair", 5, 150, 0, 640, 0);
     if (argc == 2 && !strcmp(argv[1], "response")) {
+        hoverTiming();
         menuResponse();
         return 0;
     }
@@ -1267,6 +1291,7 @@ int main(int argc, char **argv)
     }
     if (only >= 0)
         return 0;
+    hoverTiming();
     menuResponse();
     testRefused();
     testRandom(1160, 3000);
