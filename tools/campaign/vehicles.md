@@ -124,6 +124,10 @@ attempt. These are control choices for the test window.
 
 * Route interpolation, lookahead and coasting through short segments,
   default speed, acceleration and turn limits for missing definitions.
+  A lower positive speed at the next marker is an estimated arrival
+  speed. The approach uses the remaining distance and current rate
+  to start braking before crossing. Explicit speed orders take priority.
+  A zero-speed marker still holds the vehicle on arrival.
 * Blast distance and cover checks on tanks and four-wheel vehicles
   use the estimated cannon target centre, 36 units above the physical
   body origin. The route marker can be inside or far above the ground.

@@ -201,6 +201,21 @@ int RouteStep(Fleet *f, Vehicle *v)
     SpEntity *e = SpResolve(h,v->id);
     if (!e || !v->running || v->wreck || v->tracked) return 1;
     float goal = v->override >= 0 ? v->override : v->cruise;
+    /* A slower waypoint is a speed to reach at the marker. Starting
+       to brake only after crossing can carry a vehicle through the
+       next wait node at several times the requested speed. Bound the
+       approach by v^2 = end^2 + 2*a*d, in mph and seconds. */
+    Waypoint *marker = FleetPoint(f,v->node);
+    if (v->override < 0 && v->rate > 0 && marker && marker->speed > 0 && marker->speed < goal) {
+        const float *to = h->entities[marker->id.slot].pose.origin;
+        const float *from = e->pose.origin;
+        float length = hypotf(hypotf(to[0]-from[0],to[1]-from[1]),to[2]-from[2]);
+        /* Reserve this tick's travel at the new speed before braking
+           over the remaining distance. Never drop below the marker. */
+        float step = v->rate*STEP_SECONDS;
+        float limit = sqrtf(marker->speed*marker->speed + 2*v->rate*length/INCHES_PER_MPH + step*step)-step;
+        goal = fminf(goal,fmaxf(marker->speed,limit));
+    }
     if (v->wheels) goal *= .5f;
     float old = v->speed;
     v->speed = v->rate ? Approach(old,goal,v->rate*STEP_SECONDS) : goal;

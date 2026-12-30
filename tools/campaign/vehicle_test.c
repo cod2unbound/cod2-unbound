@@ -66,6 +66,37 @@ static void Replay(SpPose *poses)
     SpEnd(&h);
 }
 
+static void SlowMarker(void)
+{
+    const char map[] =
+        "{\"classname\" \"script_vehicle\" \"origin\" \"0 0 0\"}"
+        "{\"classname\" \"info_vehicle_node\" \"targetname\" \"slow\" \"target\" \"end\" \"origin\" \"480 0 0\" \"speed\" \"5\"}"
+        "{\"classname\" \"info_vehicle_node\" \"targetname\" \"end\" \"origin\" \"900 0 0\"}";
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    Fleet f;
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,Trace,NULL,0));
+    Vehicle *v = FleetFind(&f,h.entities[1].pose.id);
+    assert(v && RouteAttach(&f,v,h.entities[2].pose.id));
+    v->speed = v->cruise = 20;
+    v->override = 20;
+    v->running = 1;
+    v->waitNode = v->node;
+    assert(RouteStep(&f,v) && v->speed == 20);
+    v->override = -1;
+    for (unsigned i = 0; i < 100 && !h.pending; ++i) {
+        float old = v->speed;
+        assert(RouteStep(&f,v));
+        assert(v->speed <= old && old-v->speed <= v->rate*STEP_SECONDS);
+    }
+    assert(h.pending == 1 && !strcmp(h.queue[0].name,"reached_wait_node"));
+    assert(v->speed >= 5 && v->speed <= 5+v->rate*STEP_SECONDS);
+    assert(v->running && v->node.slot == 3 && v->distance >= 480);
+    SpEnd(&h);
+}
+
 static void RunnerCarrier(void)
 {
     const char map[] =
@@ -503,6 +534,7 @@ int main(void)
     Mounts();
     Damage();
     Seats();
+    SlowMarker();
     RunnerCarrier();
     Replay(a);
     Replay(b);
