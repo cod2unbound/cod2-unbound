@@ -57,6 +57,15 @@ static uint64_t Run(FILE *log)
     wall = 0;
     assert(ActorOrder(s, a, ACT_HOLD, -1, NULL, (SpId){0}));
     assert(ActorTick(s) && a->target.slot == 2 && !s->shots && pos[0] == 6);
+    /* A less attractive opponent remains visible. A preference must
+       never extend the view range or bypass a blocked sight line. */
+    b->threatBias = -200;
+    assert(ActorTick(s) && a->target.slot == 3 && !s->shots);
+    a->sight2 = 250*250;
+    assert(ActorTick(s) && a->target.slot == 2 && !s->shots);
+    a->sight2 = 900*900;
+    b->threatBias = 0;
+    assert(ActorTick(s) && a->target.slot == 2 && !s->shots);
     /* Turning during a cooldown must not let a shot slip through. */
     s->engage = UnexpectedShot;
     a->fireAt = h.state.tick+5;

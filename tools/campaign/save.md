@@ -65,6 +65,7 @@ previous generation. This rolls back the private profile together with
 its checkpoint. The tool verifies that generation in a fresh worker
 before writing anything and keeps the backup intact.
 
+Version 31 stores the player and soldier threat biases used to rank visible targets.
 Version 30 records the six aim and recoil clips chosen for a soldier
 and the independent pose and clock of an attached mortar. Start fresh
 after a build that saved only the aim and recoil clips.

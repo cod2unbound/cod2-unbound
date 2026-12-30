@@ -10,7 +10,7 @@ const SpField soldierFields[] = {
     SP_FIELD(SpSoldier, friendlyChain, "slot+generation"), SP_FIELD(SpSoldier, volume, "slot+generation"),
     SP_FIELD(SpSoldier, order, "order"), SP_FIELD(SpSoldier, goal, "node"),
     SP_FIELD(SpSoldier, cover, "node"), SP_FIELD(SpSoldier, anchor, "node"),
-    SP_FIELD(SpSoldier, noclip, "bool"),
+    SP_FIELD(SpSoldier, noclip, "bool"), SP_FIELD(SpSoldier, threatBias, "i32"),
     SP_FIELD(SpSoldier, hopStep, "i32"), SP_FIELD(SpSoldier, hopRise, "i32"),
     SP_FIELD(SpSoldier, next, "node"), SP_FIELD(SpSoldier, stance, "mask"),
     SP_FIELD(SpSoldier, passive, "bool"), SP_FIELD(SpSoldier, pacifist, "bool"),
@@ -226,8 +226,14 @@ static SpSoldier *Acquire(SpSquad *s, SpSoldier *a)
         if (b->agent.team == ACT_NEUTRAL || b->agent.team == a->agent.team || b->ignoreMe || !Alive(s, b))
             continue;
         float d = NavDistance2(Pos(s, a), Pos(s, b));
-        if (d > best || (target && d == best && target->agent.who.slot < b->agent.who.slot))
-            continue;
+        if (d > a->sight2) continue;
+        if (target) {
+            /* Equal biases retain nearest-first ordering and slot ties. */
+            float diff = d-best;
+            if (target->threatBias != b->threatBias)
+                diff = (sqrtf(d)-sqrtf(best)) + ((float)target->threatBias-b->threatBias);
+            if (diff > 0 || (!diff && target->agent.who.slot < b->agent.who.slot)) continue;
+        }
         if (ActorVisible(s, a, b)) {
             target = b;
             best = d;

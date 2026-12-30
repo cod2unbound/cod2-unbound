@@ -424,6 +424,23 @@ class TestActors(unittest.TestCase):
         }
         """, b'function complete')
 
+    def test_threat_bias_can_be_saved_and_restored(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            saved = a.threatbias;
+            if (saved != 0 || level.player.threatbias != 0) bad_default();
+            level.player.threatbias = -50;
+            a.threatbias = -4000;
+            wait .05;
+            if (a.threatbias != -4000 || level.player.threatbias != -50) bad_bias();
+            a.threatbias = saved;
+            if (a.threatbias != 0) bad_restore();
+            complete();
+        }
+        """, b'function complete')
+
     def test_trace_actor_bounds(self):
         self.run_script(b"""
         main() {

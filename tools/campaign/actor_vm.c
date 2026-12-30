@@ -112,7 +112,7 @@ static void PushId(SpId id)
 
 static const char *const fields[] = {
     "type", "team", "node", "covernode", "enemy", "goalradius", "maxsightdistsqrd",
-    "pacifist", "ignoreme", "radius", "height", "health", "count", "animscript", "lookforward",
+    "pacifist", "ignoreme", "radius", "height", "health", "count", "animscript", "lookforward", "threatbias",
     NULL
 };
 static const char *const unsupported[] = {
@@ -122,7 +122,7 @@ static const char *const unsupported[] = {
     "accuracystationarymod", "combattime", "damageweapon", "damagelocation", "damagedir",
     "damageyaw", "favoriteenemy", "followmode", "goalheight", "grenade", "holdfire",
     "ignoresightpos", "keepclaimednode", "lastenemysighttime", "lastshoottime", "movemode",
-    "secondaryweapon", "suppressed", "suppressedtime", "threatbias", NULL
+    "secondaryweapon", "suppressed", "suppressedtime", NULL
 };
 void ActorVMBind(void)
 {
@@ -446,6 +446,9 @@ int ActorVMField(SpId id, const char *name, int set)
                 Damage(a, body->health-hp);
             } else body->health = hp;
         }
+    } else if (!strcmp(name,"threatbias")) {
+        if (set) a->threatBias = Scr_GetInt(0);
+        else Scr_AddInt(a->threatBias);
     } else if (a->passive && strcmp(name,"ignoreme"))
         return 0;
     else if (!strcmp(name, "goalradius")) Number(&a->radius, set);

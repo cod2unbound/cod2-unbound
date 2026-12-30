@@ -129,6 +129,10 @@ choices. These are test inputs, pending measurements against gameplay.
   within 320 units. A claim requires an occluded eye when a threat is
   known. The default approach distance is 180, the goal radius 24, the
   minimum following radius 36 and movement six units per 50 ms tick.
+* Threat bias starts at zero for the player and soldiers. The estimated
+  score subtracts the target's signed bias from distance. Lower scores
+  rank first among visible opponents within sight range. A large negative
+  value discourages selection without making a target invulnerable.
 * In the headless stress test the initial seed is 1. The host's linear
   recurrence spaces shots six
   to nine ticks apart. The stress run staggers the first shot by slot
@@ -191,7 +195,7 @@ These are the behaviors in the map-backed worker.
 | Node fields | `type`, `animscript`, `radius`, `height` | Read the node kind and optional traversal name. Read or change dimensions. Position, angles, flags, target and script-defined keys use the existing entity services. |
 | Spawner fields | `team`, `count` | Read or change affiliation and remaining uses. |
 | Soldier fields | `enemy`, `node`, `covernode` | Read current target, route anchor and claim as live references. |
-| Soldier fields | `team`, `health`, `goalradius`, `maxsightdistsqrd`, `pacifist`, `ignoreme` | Set or read affiliation, health, arrival and sight limits, withholding fire and exclusion from targeting. Health loss emits damage and, if lethal, death. |
+| Soldier fields | `team`, `health`, `goalradius`, `maxsightdistsqrd`, `pacifist`, `ignoreme`, `threatbias` | Set or read affiliation, health, arrival and sight limits, withholding fire and exclusion from targeting. Health loss emits damage and, if lethal, death. |
 
 In the scripted window, soldiers crowded around a shared starting node
 can join an open walking link from the side after a clear hull sweep.
