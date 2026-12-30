@@ -66,6 +66,7 @@ typedef struct {
 int DeferVehicleEvents(Fleet *, unsigned);
 float VehicleScriptSpeed(const Vehicle *);
 int Drive(Fleet *, Vehicle *);
+void VehicleRouteSlope(Fleet *, Vehicle *, SpPose *);
 int DamageStep(Fleet *, Vehicle *);
 int VehicleHealth(Fleet *, Vehicle *);
 const float *VehicleTag(Fleet *, SpId, const char *);

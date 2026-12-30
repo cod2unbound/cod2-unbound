@@ -116,6 +116,36 @@ int CombatDamage(const WeaponDef *gun, float distance, int part, int melee, int 
     return amount > 0 && amount < 2147483648.f ? (int)amount : 0;
 }
 
+int CombatHit(SpSquad *s, SpId id, SpId shooter, int weapon, const WeaponDef *gun, int part, int melee,
+                const float *from, const float *to, float fraction)
+{
+    SpWorld *world = s->nav->world;
+    SpHost *host = world->host;
+    /* A hit without a body region is a vehicle, prop or damage trigger.
+       Use the same range curve, with no anatomical multiplier. */
+    SpSoldier *a = part ? ActorFor(s,id) : NULL;
+    SpBody *b = SpBodyFor(world,id);
+    if ((part && !a) || !b || b->dead || b->damageable < 0) return 1;
+    float length = sqrtf(NavDistance2(from,to));
+    int amount = CombatDamage(gun,length*fraction,part,melee,!id.slot);
+    if (!amount) return 1;
+    unsigned first = host->pending;
+    if (a ? !ActorDamageBy(s,a,amount,shooter) : !SpHurtBy(world,id,amount,shooter))
+        return 0;
+    SpCommand *event = host->queue+first;
+    event->weapon = weapon;
+    event->location = part;
+    event->melee = melee;
+    for (int j = 0; j < 3; j++) {
+        float d = to[j]-from[j];
+        event->point[j] = from[j]+d*fraction;
+        event->direction[j] = length ? d/length : 0;
+    }
+    if (a) fprintf(stderr,"Hit %u %u -> %u %s location %d distance %.1f damage %d health %d\n",
+            host->state.tick,shooter.slot,id.slot,gun->szInternalName,part,length*fraction,amount,b->health);
+    return 1;
+}
+
 int CombatBlast(SpSquad *s, const float *origin, float radius, float inner, float outer,
                 SpId source, int weapon)
 {

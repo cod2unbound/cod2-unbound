@@ -295,10 +295,13 @@ int NavNextWithin(Nav *g, unsigned start, unsigned goal, NavAgent a, float radiu
 
 /* Evaluate exactly the same samples during planning and movement. A
    declared wall hop can only cross on a fully swept, clear arc. */
-void NavHopPoint(const float *a, const float *b, int rise, int step, int steps, float *out)
+void NavHopPoint(const float *a, const float *b, int rise, int step, int steps, int wallHop, float *out)
 {
     float t = (float)step/steps;
-    for (int i = 0; i < 3; ++i) out[i] = a[i] + (b[i]-a[i])*t;
+    /* Rise before crossing the near lip, then clear the far lip
+       before dropping. Keep the same vertical arc and sweep every step. */
+    float travel = wallHop ? t*t*(3-2*t) : t;
+    for (int i = 0; i < 3; ++i) out[i] = a[i] + (b[i]-a[i])*travel;
     out[2] += 4*t*(1-t)*rise;
 }
 
@@ -332,23 +335,30 @@ void NavClimbPoint(const float *a, const float *b, int step, float *out)
     out[2] = a[2]+(b[2]-a[2])*fminf(1,step/(float)crest);
 }
 
-/* A single sweep between landings can cut through a tread. Follow the
-   same short advances as a walking soldier. Each sweep must have floor
-   support at both ends and enough clearance for the entire hull. */
-static int StairsClear(Nav *g, const float *from, const float *to, int stance)
+int NavWalkStep(const float *p, const float *to, float *next)
 {
-    if (fabsf(to[2]-from[2]) <= 18) return 0;
-    float length = sqrtf(NavDistance2(from,to));
-    if (!(length <= 192)) return 0;
-    int steps = (int)ceilf(length/6);
-    float a[3], b[3];
-    memcpy(a,from,sizeof(a));
-    for (int i = 1; i <= steps; i++) {
-        for (int k = 0; k < 3; k++) b[k] = from[k]+(to[k]-from[k])*(i/(float)steps);
-        if (g->trace(g->context,a,b,stance|NAV_STEP)) return 0;
-        memcpy(a,b,sizeof(a));
-    }
+    float d = sqrtf(NavDistance2(p, to));
+    if (d == 0) return 0;
+    float scale = fminf(1, 6/d);
+    for (int k = 0; k < 3; k++)
+        next[k] = p[k]+(to[k]-p[k])*scale;
     return 1;
+}
+
+/* A single chord through a flight of stairs can hit a riser near
+   the landing. Recheck the same link with the grounded walking hull,
+   including the last partial step. Bound work on malformed links. */
+static int WalkClear(Nav *g, const float *from, const float *to, int stance)
+{
+    float p[3], next[3];
+    memcpy(p,from,sizeof(p));
+    for (int i = 0; i < 256; ++i) {
+        if (!NavWalkStep(p,to,next)) return 1;
+        if (g->trace(g->context,p,next,stance|NAV_STEP)) return 0;
+        if (NavDistance2(next,to) <= .01f) return 1;
+        memcpy(p,next,sizeof(p));
+    }
+    return 0;
 }
 
 static void CheckHull(Nav *g, const NavNode *from, NavLink *e, int hull)
@@ -379,7 +389,7 @@ static void CheckHull(Nav *g, const NavNode *from, NavLink *e, int hull)
             memcpy(a,from->pos,sizeof(a));
             int k = 1;
             for (; k <= steps; k++) {
-                NavHopPoint(from->pos,to->pos,rise,k,steps,b);
+                NavHopPoint(from->pos,to->pos,rise,k,steps,e->wallHop,b);
                 if (g->trace(g->context,a,b,airHull)) break;
                 memcpy(a,b,sizeof(a));
             }
@@ -392,7 +402,8 @@ static void CheckHull(Nav *g, const NavNode *from, NavLink *e, int hull)
         }
         return;
     }
-    if (StairsClear(g,from->pos,to->pos,hull|NavStance(to->stance))) {
+    if (from->pos[2] != to->pos[2] &&
+        WalkClear(g,from->pos,to->pos,hull|NavStance(to->stance))) {
         e->collision = 0;
         return;
     }

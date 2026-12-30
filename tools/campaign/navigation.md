@@ -58,7 +58,11 @@ mission's actual waves.
   A direct trace uses the destination stance and sweeps from origin to
   origin. Scripted soldiers can crouch under low obstacles. An authored
   wall hop also checks the arc of the moving hull before committing to
-  the traversal. An obstructed edge keeps its cost and endpoints and
+  the traversal. Both `wall_hop` and `jump_over_high_wall` use that
+  estimated arc only on the matching begin and end pair. Forward travel
+  eases in and out so the feet rise before crossing the near edge and
+  clear the far edge before landing.
+  An obstructed edge keeps its cost and endpoints and
   stays unavailable until the geometry clears. A clear trace cannot
   prove floor support.
   Stairs, drops, ladders, mantle and scripted negotiation can require a
@@ -67,6 +71,10 @@ mission's actual waves.
   During scripted play the walking hull starts on nearby walkable ground,
   including solid brush models up to 90 units below an elevated mark.
   The same step height applies on world geometry and brush models.
+  When a straight sweep on a sloping walk link fails, the planner
+  retries with the soldier’s estimated six-unit steps. Each sweep starts
+  and ends on the local surface. The search stops after 256 steps per
+  link to bound work on malformed data.
   The script and path search still
   use the authored position. This lets a soldier pass under a low ceiling
   at the same height as the displayed model.
@@ -100,9 +108,9 @@ mission's actual waves.
 
 ## Provisional choices
 
-For a blocked walking link with more than 18 units of rise or fall,
-retry the sweep in six-unit steps over at most 192 units. These estimates
-match a soldier's walking step and short approach range. Each step needs
+For a blocked walking link with a change in elevation, retry the sweep
+in steps of up to six units, including the final partial step. The limit
+of 256 steps bounds work on malformed links. Each step needs
 support at both ends, with at most 18 units of elevation change. Check
 the normal hull against world geometry and live brushes on every step.
 
@@ -112,10 +120,14 @@ choices. These are test inputs, pending measurements against gameplay.
 * Node stance comes from the kind. Corners permit standing and crouching.
   Explicit `script_team` is enforced. Other node spawn bits are retained
   verbatim. Their possible team or stance effects are unknown.
-* Walking and node occupancy use a scripted idle’s root translation
-  in the scene marker’s coordinate system. Paired actors can share a
-  marker. Using the loop boundary is an approximation for an idle with
-  motion inside the cycle. This leaves script and render origins intact.
+* Walking, node occupancy and position goals use a scripted idle’s
+  root translation in the scene marker’s coordinate system. Paired
+  actors can share a marker. A soldier already at the requested position
+  can report arrival while the script repeats the idle. This uses the
+  same 0.1 unit tolerance as an exact node because root transforms
+  can round to adjacent coordinates. The loop boundary approximates
+  the body position for an idle with motion inside the cycle. This
+  leaves script and render origins intact.
 * The player-sized width is 30 units. Standing, crouching and prone
   heights are 72, 50 and 30. Eye heights are 60, 38 and 20. The movement
   mask is 0x02820011 for scripted soldiers and 0x02810011 for the
@@ -123,8 +135,11 @@ choices. These are test inputs, pending measurements against gameplay.
   `surfaceflags.c`. In Silotown, the barrier behind the player uses
   playerclip. The squad can still follow. The input driver caches
   its own hull results and shares script closures and danger zones.
-  The sight mask is 0x02802001. The clearance test does not measure
-  the original actor capsule.
+  Soldiers check visibility with the local `SightTracePassed` mask
+  0x02801803. This keeps closed `clip_nosight_metal` bunker doors
+  opaque. The point checks for shots, blasts and cover use 0x02802001.
+  These are estimates. The clearance test does not measure the original
+  actor capsule.
 * The 90-unit ground probe is an estimate of standing height plus one
   step. At the Breakout barn a path mark sits 86 units above the floor.
   A 72-unit probe leaves the walking hull high enough to hit the lintel.
@@ -208,9 +223,18 @@ These are the behaviors in the map-backed worker.
 
 In the scripted window, soldiers crowded around a shared starting node
 can join an open walking link from the side after a clear hull sweep.
+The same rule applies when an order changes mid-link and a wall or
+squadmate blocks the first step back. The estimated 36-unit limit measures the
+distance to the walking segment, including both endpoints.
 When two junctions are occupied a walking route can round a corner
 after checking the sweep to its successor. Movement still checks other
 actors on every step. Ladders and jumps require their starting point.
+Changing a soldier's origin with `teleport`, `setorigin` or a field write
+clears the old link and local detour. The next step uses the new position
+and keeps the assigned destination.
+A soldier already walking a link finishes it before trying a direct
+final approach. This keeps a brief opening at a corner from repeatedly
+sending the soldier back to the start of the link.
 When a script accepts a radius around a goal and its exact node has no route,
 the search can finish at the cheapest reachable node inside that area.
 The normal arrival test still decides when to send the goal event.

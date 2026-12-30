@@ -82,7 +82,11 @@ static int Step(SpHost *h)
     if (h->state.tick == 6) {
         mission->projectiles[0].index = 0;
         SpEntity *refill = h->entities+h->count-1;
-        assert(refill->visible && refill->pose.origin[0] == 50);
+        assert(!refill->visible && refill->pose.origin[0] == 50);
+        assert(SpPickupName(mission->world,refill->pose.id));
+        assert(SpTakePickup(mission->world,refill->pose.id));
+        assert(!SpPickupName(mission->world,refill->pose.id));
+        assert(!SpTakePickup(mission->world,refill->pose.id));
         assert(SpEmit(h,refill->pose.id,"item_taken"));
         assert(!strcmp(mission->display.menu,"invert_axis1"));
         strcpy(mission->display.reply,"try_invert");
@@ -122,6 +126,12 @@ int main(void)
     assert(!SpTracerSegment(tr,2,start,end));
     const SpObjective *obj = mission->display.objectives+2;
     assert(mission->display.current == 2 && obj->additional && !obj[-1].additional);
+    assert(!strcmp(obj->state,"current") && !obj->positioned);
+    assert(!strcmp(obj[1].state,"active"));
+    assert(!strcmp(obj[2].state,"current") && obj[2].additional);
+    assert(!obj[1].positioned && obj[1].markers == 2 && obj[1].points[1][2] == 6);
+    assert(obj[2].positioned && obj[2].location[2] == 9 && !obj[2].markers);
+    assert(obj[3].additional);
     assert(obj->ringUntil == 20);
     assert(obj->markers == 2 && obj->points[1][2] == 6);
     assert(!strcmp(obj->text,"LEFT") && !strcmp(obj->argument,"7") && !mission->display.hintUntil);
@@ -140,6 +150,10 @@ int main(void)
     for (int i = 0; i < 3; ++i)
         assert(half[i]*2 == near[i] && !edge[i] && !late[i]);
     assert(mission->display.sounds[0].master && !strcmp(mission->display.sounds[0].notify,"spoken"));
+    for (unsigned i = 1; i <= 64; ++i) {
+        const SpSound *cue = mission->display.sounds+i;
+        assert(cue->source.generation && !cue->master && !strcmp(cue->notify,"finished"));
+    }
     const SpBlend *rain = mission->display.blends;
     assert(rain->source.slot == 2 && rain->amount == .75f && !rain[1].source.generation);
     assert(!strcmp(rain->low,"rain_null") && !strcmp(rain->high,"rain"));

@@ -82,8 +82,8 @@ static int Trace(void *context, const float *from, const float *to, int stance)
     int climb = stance & NAV_CLIMB;
     int step = stance & NAV_STEP;
     int mask = (stance & NAV_PLAYER) || !list->graph->groundMarks ? NAV_PLAYER_MASK : NAV_SOLDIER_MASK;
+    if (!(stance & NAV_ANY)) mask = NavRayMask(stance);
     stance &= NAV_ANY;
-    if (!stance) mask = 0x02802001;
     if (stance && !airborne && list->graph->groundMarks) {
         int supported = Feet(list,from,start,mask);
         supported &= Feet(list,to,end,mask);

@@ -25,9 +25,10 @@ static int Traverse(Fleet *f, Vehicle *v, SpPose *old, SpPose *next)
     for (int i = 0; i < 4; ++i) {
         float offset[3] = {i < 2 ? 72 : -72, i&1 ? 46 : -46, 0};
         float a[3], b[3];
-        LocalPoint(old,offset,a);
         LocalPoint(next,offset,b);
         if (!Ground(f,v,b,&heights[i])) return 0;
+        if (!old) continue;
+        LocalPoint(old,offset,a);
         a[2] += 36;
         b[2] = heights[i]+36;
         if (f->line(f->world,a,b,v->id).fraction < 1) return 0;
@@ -35,9 +36,23 @@ static int Traverse(Fleet *f, Vehicle *v, SpPose *old, SpPose *next)
     next->origin[2] = (heights[0]+heights[1]+heights[2]+heights[3])*.25f;
     float pitch = atan2f(heights[2]+heights[3]-heights[0]-heights[1],288)*(float)(180/M_PI);
     float roll = atan2f(heights[1]+heights[3]-heights[0]-heights[2],184)*(float)(180/M_PI);
-    next->angles[0] = TurnToward(old->angles[0],pitch,4);
-    next->angles[2] = TurnToward(old->angles[2],roll,4);
+    next->angles[0] = old ? TurnToward(old->angles[0],pitch,4) : pitch;
+    next->angles[2] = old ? TurnToward(old->angles[2],roll,4) : roll;
     return 1;
+}
+
+/* The route owns position and yaw. Sample a level footprint at road
+   height so the slope at spawn cannot bias the next set of contacts.
+   Missing wheel support leaves the last attitude intact. */
+void VehicleRouteSlope(Fleet *f, Vehicle *v, SpPose *pose)
+{
+    if (!f->line || (strcmp(v->def->kind,"tank") && strcmp(v->def->kind,"4_wheel")))
+        return;
+    SpPose road = VehicleBody(f,v->id);
+    road.angles[0] = road.angles[2] = 0;
+    if (!Traverse(f,v,NULL,&road)) return;
+    pose->angles[0] = TurnToward(pose->angles[0],road.angles[0],4);
+    pose->angles[2] = TurnToward(pose->angles[2],road.angles[2],4);
 }
 
 /* Script speed is a magnitude, like the speed of a player or mover.

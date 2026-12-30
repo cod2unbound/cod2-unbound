@@ -346,6 +346,7 @@ int RouteStep(Fleet *f, Vehicle *v)
             if (f->contacts && !f->contacts(f->world,v->id,v->hull,o,to)) return 0;
             memcpy(o,to,sizeof(to));
             v->distance += travel;
+            if (!p->rotate && horizontal > 0) VehicleRouteSlope(f,v,&e->pose);
             budget -= travel;
             if (slide || travel < length) break;
         }

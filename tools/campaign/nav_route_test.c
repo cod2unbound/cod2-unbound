@@ -9,7 +9,7 @@ static int Door(void *context, const float *a, const float *b, int stance)
     return *(int *)context && b[1] > 0;
 }
 
-static int Stairs(void *context, const float *a, const float *b, int stance)
+static int StairFlight(void *context, const float *a, const float *b, int stance)
 {
     /* A straight sweep cuts into the upper steps. A closed gate also
        blocks the shorter grounded sweeps in both directions. */
@@ -24,7 +24,7 @@ static void StairRoute(void)
     NavLink links[] = {{.to=1}, {.to=0}};
     int closed = 0;
     Nav g = {.count=2, .nodes=nodes, .links=links, .groundMarks=1, .playerPaths=1,
-             .trace=Stairs, .context=&closed};
+             .trace=StairFlight, .context=&closed};
     NavCheckLinks(&g);
     assert(!links[0].collision && !links[1].collision && !links[0].playerCollision);
     closed = 1;
@@ -33,6 +33,14 @@ static void StairRoute(void)
     closed = g.groundMarks = 0;
     NavCheckLinks(&g);
     assert(links[0].collision && links[1].collision);
+}
+
+static int Stairs(void *context, const float *from, const float *to, int stance)
+{
+    /* A sweep to the landing clips a riser. Short grounded sweeps
+       follow each tread, unless a door blocks the middle step. */
+    return NavDistance2(from,to) > 36.01f ||
+           (*(int *)context && from[0] < 20 && to[0] >= 20);
 }
 
 int main(void)
@@ -56,6 +64,20 @@ int main(void)
     }
     NavAgent a = {SpSpawn(&h)->pose.id, NAV_ALLY, NAV_ANY, -1};
     NavAgent b = {SpSpawn(&h)->pose.id, NAV_AXIS, NAV_ANY, -1};
+    NavLink stairs = links[1];
+    g.trace = Stairs;
+    nodes[1].pos[2] = 32;
+    NavCheckLink(&g,nodes,&stairs);
+    assert(stairs.collision);
+    g.groundMarks = 1;
+    NavCheckLink(&g,nodes,&stairs);
+    assert(!stairs.collision);
+    closed = 1;
+    NavCheckLink(&g,nodes,&stairs);
+    assert(stairs.collision);
+    g.groundMarks = closed = 0;
+    nodes[1].pos[2] = 0;
+    g.trace = Door;
     /* A named animation mark can share the origin of a path node.
        An isolated mark must not hide the connected route. */
     nodes[0].count = 0;

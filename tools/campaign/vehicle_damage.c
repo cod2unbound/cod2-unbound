@@ -75,6 +75,7 @@ static void Wreck(Fleet *f, Vehicle *v, SpBody *b)
     v->wreck = 1;
     v->speed = 0;
     v->running = 0;
+    SpIndexCollider(w,v->id.slot);
     b->deck = 0;
     b->solid = 1;
     b->damageable = -1;

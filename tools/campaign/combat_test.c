@@ -113,5 +113,18 @@ int main(void)
     assert(CombatBlast(&squad,nearby,2,20,10,(SpId){0},0) && tank->health == 70);
     assert(CombatBlast(&squad,origin,2,20,10,(SpId){0},0) && tank->health == 50);
     assert(h.queue[5].point[2] == -200 && h.queue[5].amount == 20);
+    /* Props and vehicles take the damage at the impact point, without
+       a soldier's hit location or player-only multiplier. */
+    SpBody *prop = world.bodies+3;
+    prop->health = 150;
+    vec3_t eye = {0,0,20}, end = {200,0,20};
+    CombatHit(&squad,prop->id,self,1,&gun,0,0,eye,end,.5f);
+    assert(prop->health == 100 && h.pending == 7 && h.queue[6].amount == 50);
+    assert(h.queue[6].point[0] == 100 && h.queue[6].direction[0] == 1);
+    CombatHit(&squad,prop->id,self,1,&gun,0,1,eye,end,.25f);
+    assert(prop->health == 1 && h.queue[7].melee && h.queue[7].amount == 99);
+    gun.minDamage = 0;
+    CombatHit(&squad,prop->id,self,1,&gun,0,0,eye,end,1);
+    assert(!prop->dead && h.pending == 8);
     SpEnd(&h);
 }

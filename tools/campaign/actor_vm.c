@@ -76,6 +76,19 @@ static SpSoldier *Soldier(scr_entref_t ref)
         Failure("soldier", ref.entnum);
     return a;
 }
+static void ForgetLink(SpSoldier *a)
+{
+    a->anchor = a->next = a->agent.avoid = -1;
+    a->hopRise = a->hopStep = 0;
+}
+
+void ActorVMRelocated(SpId id)
+{
+    if (!vm.squad.nav) return;
+    SpSoldier *a = ActorFor(&vm.squad,id);
+    if (a) ForgetLink(a);
+}
+
 static int NodeIndex(SpId id)
 {
     for (unsigned i = 0; i < vm.graph.count; i++)
@@ -201,8 +214,7 @@ static int AdvanceSquad(void)
         const char *hold = e ? SpRead(vm.graph.world->records+a->agent.who.slot,"holdfire") : NULL;
         a->pacifist = !armed || (hold && atoi(hold));
         if (MissionAnimating(a->agent.who)) {
-            a->anchor = a->next = -1;
-            a->hopRise = a->hopStep = 0;
+            ForgetLink(a);
             a->passive = 1;
         }
         int follows = player && player != a && player->friendlyChain.generation &&
@@ -625,6 +637,8 @@ static void RadiusDamage(void)
     float origin[3];
     Scr_GetVector(0,origin);
     float radius = Scr_GetFloat(1), inner = Scr_GetFloat(2), outer = Scr_GetFloat(3);
+    /* A mortar can play its impact effects without a damage volume. */
+    if (radius == 0 && inner == 0 && outer == 0) return;
     if (!(radius > 0 && radius <= 1e6f && inner >= 0 && inner < 2147483648.f &&
           outer >= 0 && outer < 2147483648.f)) Failure("blast-range",0);
     unsigned first = Host()->pending;
@@ -674,26 +688,7 @@ void SpBulletPass(SpId source, const float *from, const float *to, float fractio
 int SpWeaponHit(SpId id, SpId shooter, int weapon, const WeaponDef *gun, int part, int melee,
                 const float *from, const float *to, float fraction)
 {
-    SpSoldier *a = ActorFor(&vm.squad,id);
-    SpBody *b = SpBodyFor(vm.graph.world,id);
-    if (!a || !b || b->dead || b->damageable < 0) return 1;
-    float length = sqrtf(NavDistance2(from,to));
-    int amount = CombatDamage(gun,length*fraction,part,melee,!id.slot);
-    if (!amount) return 1;
-    unsigned first = Host()->pending;
-    if (!ActorDamageBy(&vm.squad,a,amount,shooter)) return 0;
-    SpCommand *event = Host()->queue+first;
-    event->weapon = weapon;
-    event->location = part;
-    event->melee = melee;
-    for (int j = 0; j < 3; j++) {
-        float d = to[j]-from[j];
-        event->point[j] = from[j]+d*fraction;
-        event->direction[j] = length ? d/length : 0;
-    }
-    fprintf(stderr,"Hit %u %u -> %u %s location %d distance %.1f damage %d health %d\n",
-            Host()->state.tick,shooter.slot,id.slot,gun->szInternalName,part,length*fraction,amount,b->health);
-    return 1;
+    return CombatHit(&vm.squad,id,shooter,weapon,gun,part,melee,from,to,fraction);
 }
 
 int SpWeaponBlast(const SpProjectile *g, const WeaponDef *gun)
@@ -892,8 +887,7 @@ static void TraverseMode(scr_entref_t ref)
         Failure("traverse-mode",ref.entnum);
     a->noclip = !strcmp(mode,"noclip");
     /* An authored crossing may finish on the other side of a wall. */
-    a->anchor = a->next = -1;
-    a->hopRise = a->hopStep = 0;
+    ForgetLink(a);
 }
 static void Allowed(scr_entref_t ref)
 {

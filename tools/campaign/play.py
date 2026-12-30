@@ -78,19 +78,30 @@ def drive_route(lines):
                 slot = int(number)
                 if not 1 <= slot <= 65535:
                     raise ValueError
-            elif words[0] == 'go':
-                _, a, b, c, r, keys = words
+            elif words[0] in ('go', 'path'):
+                if words[0] == 'path':
+                    _, a, b, c, r = words
+                    keys = '.'
+                else:
+                    _, a, b, c, r, keys = words
                 x, y, z, radius = map(float, (a, b, c, r))
                 if not 1 <= radius <= 256:
                     raise ValueError
+                if words[0] == 'path':
+                    radius = -radius
             elif words[0] == 'compass':
                 _, until = words
                 ticks, radius, keys = 0 if until == 'plant' else int(until), 0, '.'
                 if until != 'plant' and not 1 <= ticks <= 72000:
                     raise ValueError
-            elif words[0] == 'look':
-                _, length, yaw, pitch, keys = words
-                ticks, x, y = int(length), float(yaw), float(pitch)
+            elif words[0] in ('look', 'watch'):
+                if words[0] == 'watch':
+                    _, length, pitch, keys = words
+                    z = 1  # Use a compass bearing in place of fixed yaw.
+                else:
+                    _, length, yaw, pitch, keys = words
+                    x = float(yaw)
+                ticks, y = int(length), float(pitch)
                 if not (1 <= ticks <= 72000 and abs(x) <= 360 and abs(y) <= 85):
                     raise ValueError
             elif words[0] == 'aim':
@@ -104,7 +115,7 @@ def drive_route(lines):
             allowed = '.wasdxczegqrh12bvjl' + ('f' if words[0] in ('look', 'aim') else '')
             if (not all(math.isfinite(v) and abs(v) <= 1e6 for v in (x, y, z))
                     or not 1 <= len(keys) <= 8 or set(keys) - set(allowed) or keys.count('f') > 1
-                    or len(result) >= 512):
+                    or len(result) >= 1024):
                 raise ValueError
         except ValueError as exc:
             raise ValueError(f'invalid drive instruction on line {n}') from exc

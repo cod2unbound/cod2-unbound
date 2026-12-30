@@ -6,6 +6,12 @@
 static int Trace(void *ctx, const float *from, const float *to, int stance)
 {
     int wall = *(int *)ctx;
+    if (wall == 7 && stance) return to[0] >= 100 && to[0] < 130 && to[1] > 12;
+    if (wall == 6 && stance) return to[0] < from[0] && from[1] > 0;
+    if (wall == 5) return !!(NavRayMask(stance) & 0x28031640);
+    stance &= ~NAV_SIGHT;
+    if (wall == 4 && stance && to[0] == 180 && to[1] == 0)
+        return from[1] < 2.75f;
     if (stance)
         return wall == 3 && to[0] > from[0] && from[1] == 0 && to[1] == 0;
     return wall == 1 || (wall == 2 && (to[2] < 45 || from[2] < 45));
@@ -69,6 +75,10 @@ static uint64_t Run(FILE *log)
     assert(h.entities[2].pose.origin[2] == 80);
     h.entities[2].pose.origin[2] = 0;
     s->settleActor = NULL;
+    /* A closed clip_nosight_metal door screens the player even though
+       the point trace for a projectile alone would pass through it. */
+    wall = 5;
+    assert(!Trace(&wall,pos,friend,0) && !ActorVisible(s,b,player));
     wall = 1;
     assert(!ActorVisible(s, a, b) && ActorTick(s) && !a->target.generation);
     ActorHear(s, NAV_AXIS, nodes[3].pos, 50);
@@ -191,6 +201,7 @@ static uint64_t Run(FILE *log)
 static int Obstacle(void *context, const float *from, const float *to, int stance)
 {
     int ceiling = *(int *)context;
+    if (ceiling == 4) return from[0] <= 68 && to[0] >= 2 && (from[2] < 8 || to[2] < 8);
     if (ceiling == 3) return !(stance & NAV_DROP);
     if (ceiling == 2) return stance == NAV_STAND;
     if ((stance & NAV_AIR) && ceiling) return 1;
@@ -245,6 +256,35 @@ static void CrowdedStart(void)
     assert(ActorTick(&squad) && a->cover == 1 && h.entities[1].pose.origin[0] == 42);
     squad.soldiers[1].friendlyChain = (SpId){0};
     assert(ActorTick(&squad) && a->cover == -1 && h.entities[1].pose.origin[0] == 42);
+    /* A new order drops the next node while the soldier is on the link.
+       The player blocks the return step without standing on the anchor. */
+    nodes[1].pos[0] = edge.cost = 360;
+    h.entities[0].pose.origin[0] = 40;
+    h.entities[1].pose.origin[0] = 72;
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    assert(ActorTick(&squad) && a->next == 1 && h.entities[1].pose.origin[0] == 78);
+    wall = 3;
+    h.entities[1].pose.origin[0] = 72;
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    assert(ActorTick(&squad) && a->next == -1 && h.entities[1].pose.origin[0] == 72);
+    /* After sidestepping a squadmate, the return step can meet a
+       wall even when both the anchor and the link are unoccupied. */
+    wall = 6;
+    h.entities[0].pose.origin[0] = -100;
+    h.entities[1].pose.origin[1] = 18;
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    assert(ActorTick(&squad) && a->next == 1 && h.entities[1].pose.origin[0] > 72);
+    /* A detour around a squadmate left the soldier beside a wall.
+       The original link is clear on the other side of the corner. */
+    wall = 7;
+    h.entities[1].pose.origin[0] = 96;
+    h.entities[1].pose.origin[1] = 60;
+    for (int tick = 0; tick < 80 && !a->arrived; ++tick) {
+        assert(ActorTick(&squad));
+        float *p = h.entities[1].pose.origin;
+        assert(!Trace(&wall,p,p,NAV_STAND));
+    }
+    assert(a->arrived);
     SpEnd(&h);
 }
 
@@ -278,6 +318,19 @@ static void CrowdedCorner(void)
     assert(ActorTick(&squad) && ActorTick(&squad) && h.entities[0].pose.origin[0] == 0);
     wall = 0;
     assert(ActorTick(&squad) && a->next == 3 && h.entities[0].pose.origin[0] == 6);
+    /* A direct sweep to the mark clears briefly on the first step
+       around the corner. Cutting across loses the link and sends the
+       walker back to the start as soon as the sweep closes again. */
+    wall = 4;
+    nodes[1].pos[0] = 90;
+    nodes[3].pos[0] = 180;
+    nodes[0].count = 1;
+    squad.soldiers[1].noclip = squad.soldiers[2].noclip = 1;
+    h.entities[0].pose.origin[0] = 0;
+    a->anchor = a->next = -1;
+    assert(ActorOrder(&squad,a,ACT_NODE,3,NULL,(SpId){0}));
+    for (int i = 0; i < 40 && !a->arrived; i++) assert(ActorTick(&squad));
+    assert(a->arrived);
     SpEnd(&h);
 }
 
@@ -313,6 +366,10 @@ static void Traversal(void)
     ceiling = 0;
     NavCheckLinks(&g);
     assert(!edge.collision && edge.clearance >= 24);
+    /* The wall can be within a single horizontal step of both marks. */
+    ceiling = 4;
+    NavCheckLinks(&g);
+    assert(!edge.collision && edge.clearance >= 8);
     assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
     for (int i = 1; i <= NAV_HOP_STEPS; ++i) {
         assert(ActorTick(&squad));
@@ -320,6 +377,7 @@ static void Traversal(void)
     }
     assert(!a->hopStep && NavDistance2(h.entities[1].pose.origin,nodes[1].pos) < .01f);
     assert(ActorTick(&squad) && a->arrived);
+    ceiling = 0;
     w.bodies[nodes[1].id.slot].radius = 45;
     a->radius = 45;
     h.entities[1].pose.origin[0] = 30;
@@ -412,6 +470,45 @@ static int InBrush(SpId id, const float *p)
     return id.slot >= 1 && id.slot <= 3 && p[0] > 0;
 }
 
+static int IdleOrigin(SpId id, float *out)
+{
+    assert(id.slot == 1);
+    out[0] = 12;
+    out[1] = out[2] = 0;
+    return 1;
+}
+
+static void IdleArrival(void)
+{
+    SpHost h = {0};
+    SpRecord records[2] = {0};
+    SpWorld w;
+    SpSquad squad;
+    Nav g = {.world=&w};
+    assert(SpBegin(&h,2,1) && SpSpawn(&h) && SpSpawn(&h));
+    assert(SpPrepare(&w,&h,records,"") && ActorInit(&squad,&g,1,7,NULL));
+    squad.scripted = 1;
+    squad.idleOrigin = IdleOrigin;
+    squad.inVolume = InBrush;
+    SpSoldier *a = ActorAdd(&squad,h.entities[1].pose.id,NAV_ALLY,1);
+    assert(a);
+    a->radius = 0;
+    float mark[3] = {0};
+    assert(ActorOrder(&squad,a,ACT_POSITION,-1,mark,(SpId){0}));
+    assert(ActorTick(&squad) && !a->arrived && !h.pending);
+    mark[0] = 12.125f;
+    assert(ActorOrder(&squad,a,ACT_POSITION,-1,mark,(SpId){0}));
+    assert(ActorTick(&squad) && !a->arrived && !h.pending);
+    mark[0] = 0x1.800002p+3f; /* adjacent float after the clip transform */
+    assert(ActorOrder(&squad,a,ACT_POSITION,-1,mark,(SpId){0}));
+    a->volume = h.entities[0].pose.id;
+    assert(ActorTick(&squad) && !a->arrived && !h.pending);
+    a->volume = h.entities[1].pose.id;
+    assert(ActorTick(&squad) && a->arrived && h.pending == 1);
+    assert(ActorTick(&squad) && h.pending == 1 && !h.entities[1].pose.origin[0]);
+    SpEnd(&h);
+}
+
 static void TeamContacts(void)
 {
     const char map[] =
@@ -445,6 +542,7 @@ static void TeamContacts(void)
 
 int main(void)
 {
+    IdleArrival();
     TeamContacts();
     CrowdedStart();
     CrowdedCorner();

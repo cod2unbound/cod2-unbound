@@ -117,6 +117,15 @@ accepting the position.
   hits is an estimate. Truncate toward zero and send no damage event
   for a hit below one point. This includes a mortar near miss on Hill
   400 when the player has one point left.
+* The current objectives follow this tree’s `Scr_Objective_Current`
+  as an estimate. A selection can contain several tasks and can reuse
+  a finished slot. Adding a task as current also shows it on the HUD.
+  Treat a zero position as clearing the primary compass point, as with
+  the indexed points. At Pointe du Hoc this leaves the four gun markers
+  after the squad finds the guns. Bergstein clears the initial house
+  through indexed slot zero before adding the next house. The host
+  treats that clear as removing the primary vector only when slot zero
+  has no explicit marker. This precedence is an estimate.
 * Each objective can have 32 extra marker slots. The ring expands for one
   second, matching the repeated cue interval. Its original appearance and
   duration are unknown.
@@ -128,6 +137,9 @@ accepting the position.
   the same way as the on-screen prompt. A living, visible soldier with
   a hint and `useable` set can offer an item. Estimate the handoff point
   at the centre of a standing hull, 36 units above the feet.
+* `settimer` displays the remaining time next to the HUD label. It uses
+  the saved clock end tick, rounds up to whole seconds and holds at zero.
+  Replacing the text or shader cancels the countdown.
 * A `trigger_multiple` checks contact every player frame, following
   `G_TouchTriggers` and `Touch_Multi` in this tree. This is an estimate
   for single player. An objective can start listening while the player
@@ -136,6 +148,9 @@ accepting the position.
   the local trigger contents and the maps' team-specific listeners.
   Bits 1, 2 and 4 admit Axis, Allied and neutral soldiers respectively.
   Use the living actor's pose and pass that actor to the listener.
+  When several actors touch one trigger in a tick, deliver one contact
+  per script pass as in `G_RunFrame`. The listener can wait again between
+  contacts without advancing the clock.
   A soldier starts with Use disabled. `HINT_NONE` leaves custom text
   available without an icon. Other cursor icons remain unsupported.
 * A radius trigger also checks each frame. Flag 16 or an explicit

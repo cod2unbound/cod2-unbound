@@ -60,4 +60,15 @@ int main(void)
     records[1].fields[1].value = "0 0 0";
     assert(!NavLoad(&g,&w,data,size) && !g.links[0].ladder);
     SpEnd(&h);
+
+    const char wall[] =
+        "{\"classname\" \"node_negotiation_begin\" \"origin\" \"0 0 0\""
+        " \"animscript\" \"jump_over_high_wall\" \"target\" \"far\"}"
+        "{\"classname\" \"node_negotiation_end\" \"origin\" \"60 0 0\" \"targetname\" \"far\"}"
+        "{\"classname\" \"node_negotiation_end\" \"origin\" \"0 60 0\" \"targetname\" \"other\"}";
+    memset(records,0,sizeof(records));
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,records,wall,sizeof(wall)));
+    assert(SpPrepare(&w,&h,records,"") && !NavLoad(&g,&w,data,size));
+    assert(g.links[0].wallHop && !g.links[1].wallHop);
+    SpEnd(&h);
 }
