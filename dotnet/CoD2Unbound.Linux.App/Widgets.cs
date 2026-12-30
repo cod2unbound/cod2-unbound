@@ -63,7 +63,8 @@ internal sealed partial class Window
 
     // Change the orientation after allocation so GTK can negotiate heights
     // again. The command queue can replace the whole page before that idle.
-    nint Adaptive(nint first, nint second, int breakpoint, int gap = 10, int? trailingWidth = null, bool inspectorFirst = false)
+    nint Adaptive(nint first, nint second, int breakpoint, int gap = 10, int? trailingWidth = null,
+        bool inspectorFirst = false, Action<bool>? onLayout = null)
     {
         var box = Box(true, gap, first, second);
         if (inspectorFirst) gtk_box_reorder_child(box, second, 0);
@@ -78,6 +79,7 @@ internal sealed partial class Window
             {
                 if (closed || page != shown || wide != columns) return;
                 gtk_orientable_set_orientation(widget, columns ? 0 : 1);
+                onLayout?.Invoke(columns);
                 if (inspectorFirst) gtk_box_reorder_child(widget, second, columns ? 1 : 0);
                 gtk_box_set_child_packing(widget, second, columns && gtk_widget_get_hexpand(second) != 0, true, 0, 0);
                 gtk_box_set_child_packing(widget, first, columns && gtk_widget_get_hexpand(first) != 0, true, 0, 0);
@@ -145,7 +147,7 @@ internal sealed partial class Window
         On(widget,"changed",(Click)((w,_)=>change(Marshal.PtrToStringUTF8(gtk_entry_get_text(w))??"")));
         return widget;
     }
-    nint Toggle(string label,bool value,Func<bool,Task> change)
+    nint Switch(string label,bool value,Func<bool,Task> change)
     {
         var widget = gtk_switch_new();
         gtk_switch_set_active(widget, value);
@@ -156,9 +158,13 @@ internal sealed partial class Window
             bool active = gtk_switch_get_active(w) != 0;
             Queue(() => change(active));
         }));
+        return widget;
+    }
+    nint Toggle(string label,bool value,Func<bool,Task> change)
+    {
         var caption = Text(label);
         gtk_widget_set_hexpand(caption, true);
-        return Row(caption, widget);
+        return Row(caption, Switch(label, value, change));
     }
     nint Select(string[] labels,int index,Func<int,Task> change)
     {

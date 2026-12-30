@@ -265,6 +265,8 @@ internal sealed partial class Window
         #card #quiet { color:@accent; }
         #card #segments #quiet { color:@secondary; }
         #card #segments #selected { color:@heading; }
+        #categories { min-width:155px; }
+        #categories button { border-radius:9px; font-weight:500; }
         #plate { border:1px solid @edge; border-radius:16px; padding:16px; background:@soft; }
         #plate drawingarea { color:@accent; }
         #current-server { background:alpha(@control,.12); border-radius:12px; }

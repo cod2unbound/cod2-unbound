@@ -1,5 +1,6 @@
 using CoD2Unbound.Core;
 using System.Globalization;
+using static Gtk;
 
 namespace CoD2Unbound.Linux;
 
@@ -192,7 +193,7 @@ internal sealed partial class Window
         if (groups.Length == 0) return Text("No settings available.");
         if (!groups.Any(group => group.Id == configGroup))
             configGroup = groups.FirstOrDefault(group => model.Guided(group.Id).Any(spec => spec.Name == "sensitivity"))?.Id ?? groups[0].Id;
-        List<nint> rows = [Select([.. groups.Select(group => group.Title)], Array.FindIndex(groups, group => group.Id == configGroup), index =>
+        Task SelectGroup(int index)
         {
             configGroup = groups[index].Id;
             expertDifferences = false;
@@ -200,7 +201,28 @@ internal sealed partial class Window
             configOffset = 0;
             configSearch = configQuery = "";
             return Task.CompletedTask;
-        })];
+        }
+        var picker = Select([.. groups.Select(group => group.Title)],
+            Array.FindIndex(groups, group => group.Id == configGroup), SelectGroup);
+        RecordingAccessible(picker, "Settings group");
+        var categories = Widget(Box(true, 4, [.. groups.Select((group, i) =>
+        {
+            string icon = group.Id switch
+            {
+                "aim" => "mouse", "net" => "wifi", "vis" => "eye", "hud" => "crosshair",
+                "audio" => "volume-2", "gfx" => "monitor", "frame" => "gauge", _ => "ellipsis"
+            };
+            var button = Button(group.Title, () => SelectGroup(i),
+                group.Id == configGroup ? "selected" : "quiet", icon: icon);
+            gtk_button_set_alignment(button, 0, .5f);
+            return button;
+        })]), "categories");
+        gtk_widget_set_valign(categories, 1);
+        gtk_widget_set_no_show_all(categories, true);
+        // Start with the compact selector. The category list and selector
+        // change the same setting, so only one belongs in the focus chain.
+        var navigation = Box(true, 0, picker, categories);
+        List<nint> rows = [];
         firstNote = 0;
         if (!guided) rows.Add(ExpertTools(studio, current));
         var comparison = !guided && expertComparison != null ? studio.ReadProfile(expertComparison) : null;
@@ -229,9 +251,9 @@ internal sealed partial class Window
             specs = (guided ? model.Guided(configGroup).AsEnumerable() :
                 model.Expert(configGroup, expertFilter, configSearch, current.Document, current.Metadata)
                     .SelectMany(group => group.Rows)).Where(Supported).ToArray();
-            if (specs.Length == 0) rows.Add(Text("No matching settings.", "muted"));
+            if (specs.Length == 0) rows.Add(Empty("search", "No matching settings.", "Try another name or group."));
         }
-        if (specs.Length > 0) rows.Add(ConfigPages(specs.Length));
+        if (specs.Length > 8) rows.Add(ConfigPages(specs.Length));
         foreach (var spec in specs.Skip(configOffset).Take(8))
         {
             var setting = ConfigStudioModel.State(spec, current.Document, current.Metadata);
@@ -246,33 +268,41 @@ internal sealed partial class Window
                 }
                 return Task.CompletedTask;
             }
-            rows.Add(Text(guided ? spec.Title : $"{spec.Title}  ·  {spec.Name}", "heading"));
-            rows.Add(Text(spec.Setting.Summary, "muted"));
+            if (rows.Count > 0) rows.Add(Separator());
+            var caption = Box(true, 4, Text(guided ? spec.Title : $"{spec.Title}  ·  {spec.Name}", "name"),
+                Text(spec.Setting.Summary, "muted"));
+            gtk_widget_set_hexpand(caption, true);
             if (guided && spec.Name == "sensitivity")
             {
+                rows.Add(caption);
                 rows.Add(SpeedPanel(studio, model, current, spec));
                 continue;
             }
-            if (model.TakeTheirsBlock(spec, studio.State, expertRules.Value, checkupRules ?? [], "the selected rules") is { } block) rows.Add(Text(block, "muted"));
+            if (model.TakeTheirsBlock(spec, studio.State, expertRules.Value, checkupRules ?? [], "the selected rules") is { } block)
+                rows.Add(Row(caption, Text(block, "muted")));
             else if (spec.Name == "r_mode" && display is { } screen)
             {
                 var resolutions=screen.Choices;
-                rows.Add(Select([..resolutions.Select(resolution=>LauncherText.Resolution(resolution.ToString()))],
+                rows.Add(Row(caption, Select([..resolutions.Select(resolution=>LauncherText.Resolution(resolution.ToString()))],
                     Array.FindIndex(resolutions.ToArray(),resolution=>resolution.ToString()==setting.Value),
-                    index=>Save(resolutions[index].ToString())));
+                    index=>Save(resolutions[index].ToString()))));
             }
             else if (spec.Type == "bool")
-                rows.Add(Toggle("Enabled", ConfigValues.Integer(setting.Value ?? "0") is not (null or 0), on => Save(on ? "1" : "0")));
+                rows.Add(Row(caption, Switch(spec.Title, ConfigValues.Integer(setting.Value ?? "0") is not (null or 0),
+                    on => Save(on ? "1" : "0"))));
             else if (spec.Type == "enum")
             {
                 var choices = spec.Choices.ToArray();
-                rows.Add(Select(choices, Array.FindIndex(choices, choice => ConfigValues.Same(spec, setting.Value ?? "", choice)),
-                    index => Save(choices[index])));
+                rows.Add(Row(caption, Select(choices, Array.FindIndex(choices, choice => ConfigValues.Same(spec, setting.Value ?? "", choice)),
+                    index => Save(choices[index]))));
             }
             else
             {
                 string number = ConfigValues.Number(setting.Value ?? "", spec.Type) is { } old ? ConfigValues.Format(old, spec.Type == "int") : "";
-                rows.Add(Row(Entry(number, spec.Unit ?? "Value", value => number = value), Button("Save", () =>
+                var input = Entry(number, spec.Unit ?? "Value", value => number = value);
+                RecordingAccessible(input, spec.Title);
+                gtk_widget_set_hexpand(input, false);
+                rows.Add(Row(caption, input, Button("Save", () =>
                 {
                     if (!double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) ||
                         !double.IsFinite(value) || spec.Type == "int" && (value != Math.Truncate(value) || value is < int.MinValue or > int.MaxValue) ||
@@ -286,7 +316,14 @@ internal sealed partial class Window
             }
             if (!guided && !spec.LauncherOwned) rows.Add(ExpertActions(studio, model, current, setting, comparison));
         }
-        return Card([.. rows]);
+        var settings = Card([.. rows]);
+        gtk_widget_set_hexpand(settings, true);
+        return Adaptive(navigation, settings, 926, 12, onLayout: wide =>
+        {
+            gtk_widget_set_visible(picker, !wide);
+            gtk_widget_set_no_show_all(categories, !wide);
+            if (wide) gtk_widget_show_all(categories);
+            else gtk_widget_hide(categories);
+        });
     }
-
 }

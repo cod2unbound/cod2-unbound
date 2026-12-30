@@ -214,9 +214,12 @@ internal sealed partial class Window
             bool local = launcher.Hosting.LoopbackOnly;
             if (state.Phase is ConfigDiscoverPhase.Failed or ConfigDiscoverPhase.Unavailable)
                 body.Add(Text("No verified directory is available. You can still import a local config.", "warning"));
-            body.Add(Card(Text(local ? "Offline mode checks for a verified copy on this computer." :
-                "Load the signed directory from GitHub or the CoD2 Unbound mirror. You’ll choose which settings to import."),
-                Button(local ? "Check Saved Directory" : "Load Player Setups", () => StartDirectoryRequest(link), "primary")));
+            var load = Button(local ? "Check Saved Directory" : "Load Player Setups", () => StartDirectoryRequest(link), "primary");
+            gtk_widget_set_halign(load, 3);
+            body.Add(Empty("users", local ? "Saved setups" : "Find a player", local
+                ? "Offline mode checks for a verified copy on this computer."
+                : "Load the signed directory from GitHub or the CoD2 Unbound mirror. You’ll choose which settings to import."));
+            body.Add(load);
             return Stack([.. body]);
         }
         string updated = state.Fetched is { } date ? $" · {date.ToLocalTime():g}" : "";
