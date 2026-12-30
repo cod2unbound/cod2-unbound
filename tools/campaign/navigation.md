@@ -71,6 +71,10 @@ mission's actual waves.
   During scripted play the walking hull starts on nearby walkable ground,
   including solid brush models up to 90 units below an elevated mark.
   The same step height applies on world geometry and brush models.
+  When a straight sweep on a sloping walk link fails, the planner
+  retries with the soldier’s estimated six-unit steps. Each sweep starts
+  and ends on the local surface. The search stops after 256 steps per
+  link to bound work on malformed data.
   The script and path search still
   use the authored position. This lets a soldier pass under a low ceiling
   at the same height as the displayed model.

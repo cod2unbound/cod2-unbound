@@ -315,6 +315,32 @@ void NavClimbPoint(const float *a, const float *b, int step, float *out)
     out[2] = a[2]+(b[2]-a[2])*fminf(1,step/(float)crest);
 }
 
+int NavWalkStep(const float *p, const float *to, float *next)
+{
+    float d = sqrtf(NavDistance2(p, to));
+    if (d == 0) return 0;
+    float scale = fminf(1, 6/d);
+    for (int k = 0; k < 3; k++)
+        next[k] = p[k]+(to[k]-p[k])*scale;
+    return 1;
+}
+
+/* A single chord through a flight of stairs can hit a riser near
+   the landing. Recheck the same link with the grounded walking hull,
+   including the last partial step. Bound work on malformed links. */
+static int WalkClear(Nav *g, const float *from, const float *to, int stance)
+{
+    float p[3], next[3];
+    memcpy(p,from,sizeof(p));
+    for (int i = 0; i < 256; ++i) {
+        if (!NavWalkStep(p,to,next)) return 1;
+        if (g->trace(g->context,p,next,stance)) return 0;
+        if (NavDistance2(next,to) <= .01f) return 1;
+        memcpy(p,next,sizeof(p));
+    }
+    return 0;
+}
+
 static void CheckHull(Nav *g, const NavNode *from, NavLink *e, int hull)
 {
     NavNode *to = g->nodes+e->to;
@@ -353,6 +379,11 @@ static void CheckHull(Nav *g, const NavNode *from, NavLink *e, int hull)
                 return;
             }
         }
+        return;
+    }
+    if (from->pos[2] != to->pos[2] &&
+        WalkClear(g,from->pos,to->pos,hull|NavStance(to->stance))) {
+        e->collision = 0;
         return;
     }
     if ((to->stance & NAV_CROUCH) && !g->trace(g->context,from->pos,to->pos,hull|NAV_CROUCH)) {

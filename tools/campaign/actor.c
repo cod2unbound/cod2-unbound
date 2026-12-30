@@ -315,20 +315,10 @@ static int Clear(SpSquad *s, SpSoldier *a, const float *p)
     return a->noclip || ClearHull(s,a,p,a->stance);
 }
 
-static int WalkStep(const float *p, const float *to, float *next)
-{
-    float d = sqrtf(NavDistance2(p, to));
-    if (d == 0) return 0;
-    float scale = fminf(1, 6/d);
-    for (int k = 0; k < 3; k++)
-        next[k] = p[k]+(to[k]-p[k])*scale;
-    return 1;
-}
-
 static int Walk(SpSquad *s, SpSoldier *a, const float *to)
 {
     float *p = Pos(s, a), next[3];
-    if (!WalkStep(p,to,next)) return 1;
+    if (!NavWalkStep(p,to,next)) return 1;
     if (!Clear(s, a, next)) {
         float dx = next[0]-p[0], dy = next[1]-p[1];
         if (dx == 0 && dy == 0)
@@ -448,7 +438,7 @@ static int JoinLink(SpSquad *s, SpSoldier *a, int goal)
     const float *p = Pos(s,a), *from = g->nodes[a->anchor].pos;
     float step[3];
     if (!OccupiedAt(s,a,from) &&
-        (!WalkStep(p,from,step) || !OccupiedAt(s,a,step))) return 0;
+        (!NavWalkStep(p,from,step) || !OccupiedAt(s,a,step))) return 0;
     int next = NextLink(s,a,goal);
     if (next < 0 || Occupied(s,a,next)) return 0;
     const NavLink *edge = NavEdge(g,a->anchor,next);
