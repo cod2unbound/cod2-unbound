@@ -126,8 +126,10 @@ extern int *com_fileAccessed;
 extern void Dvar_ClearModified(const dvar_t *dvar);
 extern void SetAnimCheck(int enabled);
 extern void NET_Sleep(int msec);
-#if COD2_APPLE_SDK
+#if COD2_APPLE_SDK && !COD2_WINDOWS_NATIVE && !defined(DEDICATED)
 extern void Sys_WaitUntilMilliseconds(unsigned int target);
+#endif
+#if COD2_APPLE_SDK
 extern void MacSystem_ObserveFrame(int engineTime);
 #endif
 extern int Com_EventLoop(void);
@@ -2358,7 +2360,7 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
             com_lastFrameTime = com_frameTime;
         rawMsec = com_frameTime - com_lastFrameTime;
         if (rawMsec < minMsec)
-#if COD2_WINDOWS_NATIVE && defined(DEDICATED)
+#if COD2_WINDOWS_NATIVE
             NET_Sleep(0);
 #elif COD2_APPLE_SDK && defined(DEDICATED)
             NET_Sleep(minMsec - rawMsec);
