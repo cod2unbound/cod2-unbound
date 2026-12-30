@@ -129,6 +129,10 @@ int CombatBlastExcept(SpSquad *s, const float *origin, float radius, float inner
     Nav *g = s->nav;
     SpHost *h = g->world->host;
     if (!(radius > 0) || !(inner > 0 || outer > 0)) return 1;
+    /* RadiusDamage has neither an attacker nor a weapon. A script can
+       address a vehicle by centring a blast on its exact script origin,
+       even when the suspension has moved the chassis away from it. */
+    int scripted = !source.generation && !weapon;
     for (unsigned i = 0; i < h->count; ++i) {
         SpBody *b = g->world->bodies+i;
         if (direct.generation && b->id.generation == direct.generation) continue;
@@ -143,7 +147,7 @@ int CombatBlastExcept(SpSquad *s, const float *origin, float radius, float inner
             for (int j = 0; j < 2; j++)
                 point[j] = fminf(p[j]+15,fmaxf(p[j]-15,origin[j]));
             point[2] = fminf(p[2]+height,fmaxf(p[2],origin[2]));
-        } else if (s->vehicleCenter) {
+        } else if (s->vehicleCenter && !(scripted && NavDistance2(p,origin) == 0)) {
             s->vehicleCenter(b->id,point);
         }
         float distance = sqrtf(NavDistance2(point,origin));

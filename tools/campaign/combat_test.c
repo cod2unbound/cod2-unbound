@@ -105,5 +105,13 @@ int main(void)
     assert(CombatBlastExcept(&squad,blast,60,30,30,self,1,tank->id) && tank->health == 100);
     assert(CombatBlast(&squad,blast,60,30,30,self,1) && tank->health == 70);
     assert(h.queue[4].point[2] == 36 && h.entities[3].pose.origin[2] == -200);
+    /* A script may centre damage exactly on the vehicle's own origin.
+       A weapon impact at the same off-road point is still out of range. */
+    const float *origin = h.entities[3].pose.origin;
+    assert(CombatBlast(&squad,origin,2,20,10,self,1) && tank->health == 70);
+    vec3_t nearby = {80,0,-199};
+    assert(CombatBlast(&squad,nearby,2,20,10,(SpId){0},0) && tank->health == 70);
+    assert(CombatBlast(&squad,origin,2,20,10,(SpId){0},0) && tank->health == 50);
+    assert(h.queue[5].point[2] == -200 && h.queue[5].amount == 20);
     SpEnd(&h);
 }

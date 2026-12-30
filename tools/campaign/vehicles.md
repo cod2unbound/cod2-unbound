@@ -127,6 +127,9 @@ attempt. These are control choices for the test window.
 * Blast distance and cover checks on tanks and four-wheel vehicles
   use the estimated cannon target centre, 36 units above the physical
   body origin. The route marker can be inside or far above the ground.
+  When a script centres radius damage exactly on a vehicle's script
+  origin, that vehicle takes the inner damage at its origin. Other
+  vehicles and all weapon splash still use the physical centre.
 * Hull footprint and suspension probes, slope and step limits, reverse
   speed, the sight height and the clearance required to exit.
   The estimated ground search extends from 1,024 to 4,096 units only
