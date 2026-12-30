@@ -67,6 +67,17 @@ int main(void)
     assert(!CombatTrace(&squad,&hit,from,to,self,NULL,0));
     WeaponDef gun = {.damage=80,.minDamage=20,.fMaxDamageRange=50,.fMinDamageRange=150,
                      .iMeleeDamage=99,.locationDamageMultipliers={[HITLOC_HEAD]=1.5f,[HITLOC_TORSO_UPR]=.5f}};
+    SpCommand shot = {.attacker=near,.weapon=1};
+    assert(!strcmp(CombatDamageCause(&shot,&gun),"MOD_PISTOL_BULLET"));
+    gun.bRifleBullet = 1;
+    assert(!strcmp(CombatDamageCause(&shot,&gun),"MOD_RIFLE_BULLET"));
+    shot.melee = 1;
+    assert(!strcmp(CombatDamageCause(&shot,&gun),"MOD_MELEE"));
+    shot.blast = 1;
+    assert(!strcmp(CombatDamageCause(&shot,NULL),"MOD_GRENADE_SPLASH"));
+    shot.weapon = 0;
+    assert(!strcmp(CombatDamageCause(&shot,NULL),"MOD_EXPLOSIVE"));
+    assert(!strcmp(CombatDamageCause(&(SpCommand){0},NULL),"MOD_UNKNOWN"));
     assert(CombatDamage(&gun,0,HITLOC_HEAD,0,0) == 120);
     assert(CombatDamage(&gun,100,HITLOC_TORSO_UPR,0,0) == 25);
     assert(CombatDamage(&gun,200,HITLOC_TORSO_UPR,0,0) == 10);

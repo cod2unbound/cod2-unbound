@@ -3,6 +3,7 @@
 #include "mission.h"
 #include "vehicle.h"
 #include "actor_vm.h"
+#include "combat.h"
 #include "controls.h"
 #include "surface.h"
 #include "world.h"
@@ -2500,9 +2501,9 @@ static void NotifyEvent(SpHost *h, SpCommand *event)
         React(event);
         /* Script health changes have no shooter. Keep the same five
            arguments so a damage listener can always inspect cause. */
-        Scr_AddString(event->blast ? (event->weapon ? "MOD_GRENADE_SPLASH" : "MOD_EXPLOSIVE") :
-                      !event->attacker.generation ? "MOD_UNKNOWN" :
-                      event->melee ? "MOD_MELEE" : "MOD_RIFLE_BULLET");
+        const WeaponDef *gun = event->weapon && !event->blast && mission.live.definition ?
+                               mission.live.definition(event->weapon) : NULL;
+        Scr_AddString(CombatDamageCause(event,gun));
         Scr_AddVector(event->point);
         Scr_AddVector(event->direction);
         PushAttacker(h,event->attacker);
