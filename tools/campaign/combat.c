@@ -103,6 +103,16 @@ float CombatAccuracy(const WeaponDef *gun, float distance, int player)
     return points[count-1][1];
 }
 
+/* The Hardened health script treats rifle hits specially. Use the same
+   definition flag as the bullet trace, including for automatic weapons. */
+const char *CombatDamageCause(const SpCommand *event, const WeaponDef *gun)
+{
+    if (event->blast) return event->weapon ? "MOD_GRENADE_SPLASH" : "MOD_EXPLOSIVE";
+    if (!event->attacker.generation) return "MOD_UNKNOWN";
+    if (event->melee) return "MOD_MELEE";
+    return gun && !gun->bRifleBullet ? "MOD_PISTOL_BULLET" : "MOD_RIFLE_BULLET";
+}
+
 int CombatDamage(const WeaponDef *gun, float distance, int part, int melee, int player)
 {
     if (melee) return gun->iMeleeDamage;

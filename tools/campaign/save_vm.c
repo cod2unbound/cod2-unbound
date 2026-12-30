@@ -15,6 +15,55 @@
 extern unsigned char scrVarGlob[], scrStringGlob[];
 extern scrVarPub_t scrVarPub;
 
+/* A waittill output is assigned (or cleared for missing arguments) before
+   the next script instruction. A spawner waiting for its next soldier can
+   otherwise pin the last one indefinitely. Keep the local itself, including
+   its place in the restored frame. Match arguments are inputs, not outputs. */
+void SpDropWaitOutputs(unsigned thread, unsigned name)
+{
+    unsigned self = Scr_GetSelf(thread);
+    if (!name || GetVarType(self) < 19) return; /* trim or endon */
+    unsigned paused = FindObject(FindObjectVariable(scrVarPub.pauseArrayId,self));
+    unsigned owner = FindObject(FindObjectVariable(paused,thread));
+    unsigned notify = FindObject(FindVariable(owner,0x1fffe));
+    unsigned list = FindObject(FindVariable(notify,name));
+    unsigned entry = FindObjectVariable(list,thread);
+    if (!entry || GetVarType(entry) != 10) return;
+    const VariableStackBuffer *stack = SCR_STACK_PTR(*GetVariableValueAddress(entry));
+    const unsigned char *pos = (const unsigned char *)stack->pos;
+    if (pos[-1] != VMOP_WaitTill) return;
+    while (*pos == VMOP_EvalLocalVariableRefCached0) {
+        /* VM_RestoreLocalVarsFromSibling pushes oldest first. Slot zero
+           is the newest local in the innermost suspended frame. */
+        unsigned var = FindNextSibling(stack->localId);
+        for (unsigned slot = pos[1]; slot && var; --slot) var = FindNextSibling(var);
+        if (var && GetVarType(var) == VAR_POINTER && GetVarType(FindObject(var)) == 21)
+            ClearVariableValue(var);
+        pos += 2;
+    }
+}
+
+/* The class map owns the initial reference. A self-wait contributes a
+   thread self and a pause value, plus one shared pause key. Any other
+   reference (including a timer, array or another listener) keeps it live. */
+int SpCorpseUnreferenced(unsigned slot)
+{
+    const VariableValueInternal *vars = (const void *)scrVarGlob;
+    unsigned id = FindEntityId(slot,0);
+    if (!id) return 1;
+    unsigned notify = FindVariable(id,0x1fffe), waits = 0;
+    if (notify) {
+        for (unsigned n = FindNextSibling(FindObject(notify)); n; n = FindNextSibling(n)) {
+            for (unsigned j = FindNextSibling(FindObject(n)); j; j = FindNextSibling(j)) {
+                if (GetVarType(j) != 10 || Scr_GetSelf(GetVariableKeyObject(j)) != id)
+                    return 0;
+                ++waits;
+            }
+        }
+    }
+    return vars[id].u.o.refCount == (waits ? 2*waits + 1 : 0);
+}
+
 static void ArchiveValue(SpBuffer *out, unsigned type, VariableUnion value)
 {
     /* Script code positions and object references in tagged values are

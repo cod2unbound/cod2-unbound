@@ -675,10 +675,15 @@ static void Traversal(void)
     }
     assert(!a->hopStep && NavDistance2(h.entities[1].pose.origin,nodes[1].pos) < .01f);
     edge.drop = 0;
-    for (int up = 0; up <= 1; ++up) {
-        edge.ledge = up ? NAV_STEP_UP : NAV_STEP_DOWN;
-        nodes[0].pos[2] = up ? 0 : 44;
-        nodes[1].pos[2] = up ? 44 : 0;
+    const struct { int kind, from, to, ticks; } ledges[] = {
+        {NAV_STEP_DOWN, 44, 0, 13},
+        {NAV_STEP_UP, 0, 44, 18},
+        {NAV_CROUCH_JUMP, 84, 0, 19}
+    };
+    for (unsigned j = 0; j < sizeof(ledges)/sizeof(*ledges); ++j) {
+        edge.ledge = ledges[j].kind;
+        nodes[0].pos[2] = ledges[j].from;
+        nodes[1].pos[2] = ledges[j].to;
         ceiling = 1;
         NavCheckLinks(&g);
         assert(edge.collision);
@@ -688,7 +693,7 @@ static void Traversal(void)
         memcpy(h.entities[1].pose.origin,nodes[0].pos,sizeof(nodes[0].pos));
         a->anchor = a->next = -1;
         assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
-        int ticks = up ? 18 : 13;
+        int ticks = ledges[j].ticks;
         for (int i = 1; i <= ticks; ++i) {
             assert(ActorTick(&squad));
             if (i < ticks) assert(a->hopStep == i);
