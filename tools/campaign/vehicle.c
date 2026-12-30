@@ -221,12 +221,12 @@ static int Blocked(Fleet *f, Vehicle *v, const float *from, const float *to, SpR
     return f->line(f->world,a,b,v->id).fraction < 1;
 }
 
-/* A rotation marker can be a bend's control point beyond the edge
+/* A road marker can be a bend's control point beyond the edge
    of the street. Where the incoming chord hits a wall, try the middle
    of a quadratic turn. Stops, junctions and waited positions stay exact. */
 static void RoundTurn(Fleet *f, Vehicle *v, const Waypoint *p, float *goal)
 {
-    if (!p->rotate || !f->line || p->incoming != 1 || p->speed == 0 ||
+    if (!f->line || p->incoming != 1 || p->speed == 0 ||
         p->id.generation == v->waitNode.generation || p->id.generation == v->junction.generation ||
         strcmp(v->def->kind,"4_wheel") || !FleetPoint(f,p->previous) || !FleetPoint(f,p->next)) return;
     SpEntity *e = f->world->host->entities;
@@ -235,12 +235,20 @@ static void RoundTurn(Fleet *f, Vehicle *v, const Waypoint *p, float *goal)
     SpRayHit wall = f->line(f->world,a,b,v->id);
     if (wall.fraction <= 0 || wall.fraction >= 1 || wall.surface.generation || wall.normal[2] != 0) return;
     float c[] = {next[0],next[1],next[2]+32};
+    /* For an ordinary waypoint, keep a narrow post on just one leg
+       eligible for the shorter slide to the exact marker. */
+    if (!p->rotate && f->line(f->world,c,b,v->id).fraction >= 1) return;
     float in = hypotf(a[0]-b[0],a[1]-b[1]), out = hypotf(c[0]-b[0],c[1]-b[1]);
     float lead = fminf(v->cruise*INCHES_PER_MPH*v->look,.5f*fminf(in,out));
     if (!(lead > 0)) return;
     for (int j = 0; j < 2; ++j)
         b[j] += .25f*lead*((a[j]-b[j])/in+(c[j]-b[j])/out);
-    if (f->line(f->world,a,b,v->id).fraction < 1 || f->line(f->world,b,c,v->id).fraction < 1) return;
+    if (f->line(f->world,a,b,v->id).fraction < 1 || f->line(f->world,b,c,v->id).fraction < 1) {
+        /* At a tight corner the short turn can still be inside the
+           wall. Test the midpoint using the full adjacent segments. */
+        for (int j = 0; j < 2; ++j) b[j] = .25f*(a[j]+2*goal[j]+c[j]);
+        if (f->line(f->world,a,b,v->id).fraction < 1 || f->line(f->world,b,c,v->id).fraction < 1) return;
+    }
     goal[0] = b[0];
     goal[1] = b[1];
 }

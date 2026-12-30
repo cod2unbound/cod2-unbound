@@ -161,12 +161,13 @@ static void RoadsidePost(void)
 
 static SpRayHit TurnWall(SpWorld *w, const float *from, const float *to, SpId ignore)
 {
-    if (to[0] > 86 && from[0] <= 86)
-        return (SpRayHit){.fraction=(86-from[0])/(to[0]-from[0]),.normal={-1,0,0}};
+    float edge = obstruction ? 65 : 86;
+    if (to[0] > edge && from[0] <= edge)
+        return (SpRayHit){.fraction=(edge-from[0])/(to[0]-from[0]),.normal={-1,0,0}};
     return (SpRayHit){.fraction=1};
 }
 
-static void RotatingTurn(int wait)
+static void StreetTurn(int wait, int wide)
 {
     const char map[] =
         "{\"classname\" \"script_vehicle\" \"vehicletype\" \"car\"}"
@@ -184,20 +185,23 @@ static void RotatingTurn(int wait)
     assert(v && RouteAttach(&f,v,h.entities[2].pose.id));
     v->running = 1;
     v->waitNode = h.entities[wait ? 3 : 4].pose.id;
+    obstruction = wide;
+    if (wide) FleetPoint(&f,h.entities[3].pose.id)->rotate = 0;
     float *p = h.entities[1].pose.origin;
     float peak = 0;
     for (int i = 0; i < 50 && v->running; ++i) {
-        assert(RouteStep(&f,v) && p[0] <= 86);
+        assert(RouteStep(&f,v) && p[0] <= (wide ? 65 : 86));
         peak = fmaxf(peak,p[0]);
     }
     if (wait) {
         assert(v->blocked && v->waitNode.slot == 3 && h.pending == 1);
         assert(!strcmp(h.queue[0].name,"path_blocked"));
     } else {
-        assert(!v->running && peak > 70 && !p[0] && p[1] == 200);
+        assert(!v->running && peak > (wide ? 45 : 70) && !p[0] && p[1] == 200);
         assert(h.pending == 2 && !strcmp(h.queue[0].name,"reached_wait_node"));
         assert(!strcmp(h.queue[1].name,"reached_end_node"));
     }
+    obstruction = 0;
     SpEnd(&h);
 }
 
@@ -690,8 +694,10 @@ int main(void)
     SpPose a[32], b[32];
     RaisedMarker();
     RoadsidePost();
-    RotatingTurn(1);
-    RotatingTurn(0);
+    StreetTurn(1,0);
+    StreetTurn(0,0);
+    StreetTurn(1,1);
+    StreetTurn(0,1);
     BuriedMarker();
     HighRoad();
     ShellImpact();
