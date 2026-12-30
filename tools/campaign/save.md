@@ -65,6 +65,8 @@ previous generation. This rolls back the private profile together with
 its checkpoint. The tool verifies that generation in a fresh worker
 before writing anything and keeps the backup intact.
 
+Version 32 records whether an actor reached a node before a listener
+was waiting. A new order or leaving the goal cancels that pending event.
 Version 31 stores 128 sound slots and their per-tick playback delays.
 The landing at Pointe du Hoc exceeded 64 overlapping cues. The new
 capacity is an estimate. Start fresh after a build with 64 slots.

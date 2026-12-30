@@ -162,6 +162,13 @@ choices. These are test inputs, pending measurements against gameplay.
   of the queued death event, a script can still issue an order. We treat
   this as a no-op and return false for a cover request. The original
   ordering of these callbacks is unverified.
+* A node order can reach its mark before the first script starts
+  listening. Silo Town orders two moves together and waits for them
+  in sequence. Keep one unobserved arrival until a listener exists
+  and the soldier is still inside the goal. A new order, leaving the
+  goal or replacing the goal volume discards it. Facing and arrival
+  actions run once. This is an estimate of the original notification
+  behavior. It does not retain arbitrary script notifications.
 * In the script experiment actor spawn flag bit 0 selects a spawner.
   The default count is one. A negative count allows repeated spawns.
   Active and passive participants share a 1,024-entry budget. Spawner

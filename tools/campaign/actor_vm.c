@@ -147,6 +147,28 @@ void ActorVMBind(void)
         MissionField("actor", unsupported[i]);
 }
 
+static int GoalListener(SpId id)
+{
+    /* Match VM_Notify's owner -> notify list -> name lookup without
+       allocating a script object or a string for an unwatched actor. */
+    extern unsigned FindEntityId(int,int), FindObject(unsigned);
+    extern unsigned FindVariable(unsigned,unsigned), SL_FindString(const char *);
+    unsigned owner = FindEntityId(id.slot,0), name = SL_FindString("goal");
+    unsigned list = owner ? FindVariable(owner,0x1fffe) : 0;
+    return list && name && FindVariable(FindObject(list),name);
+}
+
+/* Preserve an unobserved node arrival until its first listener. A late
+   delivery cannot start a second arrival animation or weapon action. */
+int ActorVMGoal(SpId id)
+{
+    SpSoldier *a = vm.squad.nav ? ActorFor(&vm.squad,id) : NULL;
+    if (!a || a->order != ACT_NODE || !a->arrived) return 1;
+    int first = !a->pendingGoal;
+    a->pendingGoal = !GoalListener(id);
+    return first;
+}
+
 void ActorVMReady(SpWorld *w)
 {
     if (!vm.collision)
@@ -158,6 +180,7 @@ void ActorVMReady(SpWorld *w)
     if (!vm.collision(&vm.graph) || !ActorInit(&vm.squad, &vm.graph, 1024, 1, NULL))
         Failure("actor-world", 0);
     vm.squad.scripted = vm.scripted;
+    vm.squad.goalListener = GoalListener;
     VehicleSquad(&vm.squad);
     if (getenv("COD2_CAMPAIGN_TRACE")) vm.squad.log = stderr;
     vm.spawn = SpAlloc(Host(), Host()->capacity*sizeof(Spawner));
@@ -341,7 +364,8 @@ int ActorVMPending(void)
     for (unsigned i = 0; i < vm.squad.count; i++) {
         SpSoldier *a = vm.squad.soldiers+i;
         SpBody *b = SpBodyFor(vm.graph.world, a->agent.who);
-        if (b && !b->dead && !a->arrived && a->order >= ACT_NODE)
+        if (b && !b->dead && ((!a->arrived && a->order >= ACT_NODE) ||
+            (a->pendingGoal && GoalListener(a->agent.who))))
             return 1;
     }
     return vm.pending != 0;
@@ -824,7 +848,7 @@ static void GoalVolume(scr_entref_t ref)
 {
     SpSoldier *a = Soldier(ref);
     a->volume = Scr_GetType(0) ? Entity(Scr_GetEntityRef(0))->pose.id : (SpId){0};
-    a->arrived = 0;
+    a->arrived = a->pendingGoal = 0;
 }
 static void InGoal(scr_entref_t ref)
 {

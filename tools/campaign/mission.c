@@ -2394,8 +2394,9 @@ static void NotifyEvent(SpHost *h, SpCommand *event)
         Scr_AddInt(event->amount);
         count = 5;
     }
+    int firstArrival = !strcmp(event->name,"goal") && ActorVMGoal(event->source);
     Scr_NotifyNum(event->source.slot, 0, name, count);
-    if (arrive && !strcmp(event->name,"goal") && ActorKind(event->source.slot))
+    if (arrive && firstArrival && ActorKind(event->source.slot))
         Scr_FreeThread(Scr_ExecEntThreadNum(event->source.slot,0,arrive,0));
     SL_RemoveRefToString(name);
 }

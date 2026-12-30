@@ -15,6 +15,7 @@ const SpField soldierFields[] = {
     SP_FIELD(SpSoldier, next, "node"), SP_FIELD(SpSoldier, stance, "mask"),
     SP_FIELD(SpSoldier, passive, "bool"), SP_FIELD(SpSoldier, pacifist, "bool"),
     SP_FIELD(SpSoldier, ignoreMe, "bool"), SP_FIELD(SpSoldier, arrived, "bool"),
+    SP_FIELD(SpSoldier, pendingGoal, "bool"),
     SP_FIELD(SpSoldier, position, "vec3"), SP_FIELD(SpSoldier, heard, "vec3"),
     SP_FIELD(SpSoldier, radius, "f32"), SP_FIELD(SpSoldier, sight2, "f32"),
     SP_FIELD(SpSoldier, listenUntil, "tick"), SP_FIELD(SpSoldier, painUntil, "tick"),
@@ -127,7 +128,7 @@ int ActorOrder(SpSquad *s, SpSoldier *a, int order, int node, const float *point
     if (point)
         memcpy(a->position, point, sizeof(a->position));
     if (!a->hopStep) a->next = -1;
-    a->arrived = 0;
+    a->arrived = a->pendingGoal = 0;
     Log(s, a, "order");
     return 1;
 }
@@ -585,6 +586,11 @@ static int Arrive(SpSquad *s, SpSoldier *a, int node)
                 memcpy(actor->pose.angles,mark->pose.angles,sizeof(actor->pose.angles));
         }
         if (!SpEmit(Host(s), a->agent.who, "goal")) return 0;
+    } else if (a->arrived && a->pendingGoal && a->order == ACT_NODE &&
+               s->goalListener && s->goalListener(a->agent.who)) {
+        /* This order reached its mark before the script started waiting.
+           AtGoal just checked the distance and volume again. */
+        if (!SpEmit(Host(s), a->agent.who, "goal")) return 0;
     }
     a->arrived = 1;
     Log(s, a, "arrived");
@@ -712,7 +718,7 @@ static int Think(SpSquad *s, SpSoldier *a)
     else if (AtGoal(s,a,Pos(s,a),to,radius))
         return Arrive(s,a,node);
     else {
-        a->arrived = 0;
+        a->arrived = a->pendingGoal = 0;
         const char *action = Advance(s, a, to, node);
         Log(s, a, action);
     }
