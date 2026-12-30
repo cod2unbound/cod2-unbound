@@ -6,6 +6,8 @@
 static int Trace(void *ctx, const float *from, const float *to, int stance)
 {
     int wall = *(int *)ctx;
+    if (wall == 11 || wall == 12)
+        return from[0] < 12 && to[0] > 4 && (wall == 12 || to[1] > -4) ? 2 : 0;
     if (wall == 8 && stance) return to[1] != 0;
     if (wall == 9 && stance) return to[1] != 0 || to[0] < from[0];
     if (wall == 10 && stance)
@@ -393,27 +395,49 @@ static void CrowdedStart(void)
         if (p[0] < nodes[2].pos[0]) assert(!a->arrived);
     }
     assert(a->arrived && p[0] == nodes[2].pos[0]);
+    /* A door opened beside a scripted mark. One shoulder
+       catches its edge unless the soldier steps sideways first. */
+    nodes[0].type = "Scripted";
+    g.groundMarks = g.playerPaths = 1;
+    wall = 11;
+    NavCheckLink(&g,nodes,&edge);
+    assert(!edge.collision && edge.playerCollision == 2);
+    memcpy(p,nodes[0].pos,sizeof(nodes[0].pos));
+    a->anchor = 0;
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    assert(ActorTick(&squad));
+    assert(p[0] == 0 && p[1] < -5.99f && p[1] > -6.01f);
+    for (int tick = 0; tick < 80 && !a->arrived; ++tick) {
+        float before[] = {p[0],p[1],p[2]};
+        assert(ActorTick(&squad));
+        assert(!Trace(&wall,before,p,NAV_STAND) && NavDistance2(before,p) <= 36.01f);
+    }
+    assert(a->arrived && NavDistance2(p,nodes[1].pos) <= .01f);
+    wall = 12;
+    NavCheckLink(&g,nodes,&edge);
+    assert(edge.collision == 2 && edge.playerCollision == 2);
     SpEnd(&h);
 }
 
 static void CrowdedCorner(void)
 {
     SpHost h = {0};
-    SpRecord records[7] = {0};
+    SpRecord records[8] = {0};
     SpWorld w;
-    assert(SpBegin(&h,7,1));
-    for (int i = 0; i < 7; ++i) assert(SpSpawn(&h));
+    assert(SpBegin(&h,8,1));
+    for (int i = 0; i < 8; ++i) assert(SpSpawn(&h));
     assert(SpPrepare(&w,&h,records,""));
-    NavNode nodes[] = {{.count=2}, {.pos={120,48,0},.first=2,.count=1},
-                       {.pos={120,-48,0},.first=3,.count=1}, {.pos={240,0,0}}};
-    NavLink links[] = {{1,130},{2,130},{3,130},{3,130}};
-    for (int i = 0; i < 4; ++i) {
+    NavNode nodes[] = {{.count=2}, {.pos={120,48,0},.first=3,.count=1},
+                       {.pos={120,-48,0},.first=4,.count=1}, {.pos={240,0,0}},
+                       {.pos={120,160,0},.first=5,.count=1}};
+    NavLink links[] = {{1,130},{2,130},{4,200},{3,130},{3,130},{3,200}};
+    for (int i = 0; i < 5; ++i) {
         nodes[i].id = h.entities[i+3].pose.id;
         nodes[i].teams = NAV_BOTH;
         nodes[i].stance = NAV_ANY;
     }
     int wall = 3;
-    Nav g = {.world=&w,.count=4,.nodes=nodes,.links=links,.trace=Trace,.context=&wall};
+    Nav g = {.world=&w,.count=5,.nodes=nodes,.links=links,.trace=Trace,.context=&wall};
     SpSquad squad;
     assert(ActorInit(&squad,&g,3,1,NULL));
     squad.scripted = 1;
@@ -424,6 +448,13 @@ static void CrowdedCorner(void)
     }
     assert(a && ActorOrder(&squad,a,ACT_NODE,3,NULL,(SpId){0}));
     assert(ActorTick(&squad) && ActorTick(&squad) && h.entities[0].pose.origin[0] == 0);
+    /* With both short routes occupied and a wall across the shortcut,
+       take the longer walking route when it becomes available. */
+    nodes[0].count = 3;
+    assert(ActorTick(&squad) && a->next == 4 && h.entities[0].pose.origin[1] > 0);
+    nodes[0].count = 2;
+    memset(h.entities[0].pose.origin,0,sizeof(nodes[0].pos));
+    a->next = -1;
     wall = 0;
     assert(ActorTick(&squad) && a->next == 3 && h.entities[0].pose.origin[0] == 6);
     /* A direct sweep to the mark clears briefly on the first step
@@ -570,6 +601,27 @@ static void Traversal(void)
         if (i < NAV_DROP_STEPS) assert(a->hopStep == i);
     }
     assert(!a->hopStep && NavDistance2(h.entities[1].pose.origin,nodes[1].pos) < .01f);
+    edge.drop = 0;
+    for (int up = 0; up <= 1; ++up) {
+        edge.ledge = up ? NAV_STEP_UP : NAV_STEP_DOWN;
+        nodes[0].pos[2] = up ? 0 : 44;
+        nodes[1].pos[2] = up ? 44 : 0;
+        ceiling = 1;
+        NavCheckLinks(&g);
+        assert(edge.collision);
+        ceiling = 0;
+        NavCheckLinks(&g);
+        assert(!edge.collision && edge.clearance);
+        memcpy(h.entities[1].pose.origin,nodes[0].pos,sizeof(nodes[0].pos));
+        a->anchor = a->next = -1;
+        assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+        int ticks = up ? 18 : 13;
+        for (int i = 1; i <= ticks; ++i) {
+            assert(ActorTick(&squad));
+            if (i < ticks) assert(a->hopStep == i);
+        }
+        assert(!a->hopStep && NavDistance2(h.entities[1].pose.origin,nodes[1].pos) < .01f);
+    }
     SpEnd(&h);
 }
 

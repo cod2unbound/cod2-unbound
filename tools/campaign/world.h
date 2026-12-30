@@ -33,6 +33,7 @@ typedef struct SpWorld {
     int (*look)(const SpBody *, const SpPose *, const SpClock *);
     float (*useScore)(struct SpWorld *, const SpBody *, const SpPose *);
     int healthShield;
+    int playerIgnoresRadiusDamage;
     int using, playerStance; /* PM_GetEffectiveStance after collision */
 } SpWorld;
 extern const SpField spBodyFields[], spWorldFields[];

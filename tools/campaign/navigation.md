@@ -75,6 +75,14 @@ mission's actual waves.
   retries with the soldier’s estimated six-unit steps. Each sweep starts
   and ends on the local surface. The search stops after 256 steps per
   link to bound work on malformed data.
+  At either end of a climb, a walk down more than one step also checks
+  the individual steps when the long sweep clears. The long sweep
+  can pass above a ledge that blocks a soldier on the ground.
+  At a scripted starting mark a swinging door can still catch one
+  shoulder after opening. The soldier may take one estimated six-unit
+  step sideways if that step and the whole remaining walk clear the
+  grounded hull. Each step still checks other soldiers and hazards.
+  The player follows the ordinary player collision test.
   The script and path search still
   use the authored position. This lets a soldier pass under a low ceiling
   at the same height as the displayed model.
@@ -89,6 +97,11 @@ mission's actual waves.
   Its 29 frames at 30 Hz round up to 20 simulation ticks. The arc
   and rise are estimates. Check the full sweep against walls and movers.
   The takeoff and its approach can overlap a player-only barrier.
+* Paired `step_down` and `step_up` markers use the matching low wall
+  clips. Their 19 and 26 frames at 30 Hz round up to 13 and 18 ticks.
+  The markers must match by target and height direction. As for jumps,
+  the arc and rise are estimates. The planner and soldier sweep the
+  same crouched hull, and the displayed pose also supplies the hit test.
 * A matching `ladder_down` pair must lead to a lower landing. The
   installed mount takes about one second and drops about 73 inches.
   The loop drops about 48 inches every 20 frames at 30 Hz. The route
@@ -283,6 +296,7 @@ These are the behaviors in the map-backed worker.
 | --- | --- | --- |
 | Level | `getnode`, `getnodearray`, `getallnodes` | Find a unique matching node, all matches or every live graph node. |
 | Level | `bullettrace`, `radiusdamage` | Clip a ray to standing, crouched or prone bounds if requested. Scripted blasts check cover and use linear falloff. |
+| Level | `setplayerignoreradiusdamage` | Switch blast protection on or off for the player. Direct hits still apply. |
 | Level | `getspawnerarray`, `getspawnerteamarray`, `getaiarray` | List sources or live soldiers separately. Team arguments select allies, axis or both. |
 | Level | `isai`, `issentient`, `isalive` | Test soldier identity, participation including the player, or living health. |
 | Level | `badplace_cylinder`, `badplace_arc`, `badplace_delete` | Add or replace named danger, create independent unnamed danger or remove by name. Durations use seconds, with -1 lasting until removal. Arcs accept left and right angles in degrees about a horizontal direction, up to 180 degrees total. |
@@ -310,7 +324,9 @@ squadmate blocks the first step back. The estimated 36-unit limit measures the
 distance to the walking segment, including both endpoints.
 When two junctions are occupied a walking route can round a corner
 after checking the sweep to its successor. Movement still checks other
-actors on every step. Ladders and jumps require their starting point.
+actors on every step. If the shortcut is blocked, a soldier still at
+the junction can search for a longer route around both occupied exits.
+Ladders and jumps require their starting point.
 Changing a soldier's origin with `teleport`, `setorigin` or a field write
 clears the old link and local detour. The next step uses the new position
 and keeps the assigned destination.

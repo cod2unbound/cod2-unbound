@@ -655,6 +655,24 @@ class TestActors(unittest.TestCase):
         }
         """, b'function complete')
 
+    def test_player_blast_protection(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a.pacifist = true;
+            radiusdamage(level.player.origin,32,5,5);
+            if (level.player.health != 95) initially_protected();
+            setplayerignoreradiusdamage(true);
+            radiusdamage((0,150,30),200,20,20);
+            if (level.player.health != 95 || a.health != 80) bad_protection();
+            setplayerignoreradiusdamage(false);
+            radiusdamage(level.player.origin,32,10,10);
+            if (level.player.health != 85) still_protected();
+            complete();
+        }
+        """, b'function complete')
+
     def test_named_stops(self):
         self.run_script(b'main() { sp=getspawnerarray(); a=sp[0] dospawn(); a reacquirestep(); }',
                         b'method reacquirestep')

@@ -35,6 +35,35 @@ static void StairRoute(void)
     assert(links[0].collision && links[1].collision);
 }
 
+static int Lip(void *context, const float *a, const float *b, int stance)
+{
+    /* A sweep between the marks clears the lip. The feet touch it
+       only when the walker comes down on the near side. */
+    return *(int *)context && a[0] > 0 && a[0] < 16 && b[0] >= 16;
+}
+
+static void Landing(void)
+{
+    NavNode nodes[] = {{.pos={0,0,64}, .count=1, .type="Negotiation End"},
+                       {.pos={96,0,0}, .stance=NAV_STAND}};
+    NavLink edge = {.to=1};
+    int lip = 1;
+    Nav g = {.count=2, .nodes=nodes, .links=&edge, .groundMarks=1, .playerPaths=1,
+             .trace=Lip, .context=&lip};
+    NavCheckLink(&g,nodes,&edge);
+    assert(edge.collision && !edge.playerCollision);
+    nodes[0].type = "Negotiation Begin";
+    NavCheckLink(&g,nodes,&edge);
+    assert(edge.collision && !edge.playerCollision);
+    lip = 0;
+    NavCheckLink(&g,nodes,&edge);
+    assert(!edge.collision);
+    lip = 1;
+    g.groundMarks = 0;
+    NavCheckLink(&g,nodes,&edge);
+    assert(!edge.collision);
+}
+
 static int Stairs(void *context, const float *from, const float *to, int stance)
 {
     /* A sweep to the landing clips a riser. Short grounded sweeps
@@ -71,11 +100,18 @@ static void ChangedBrushes(void)
     assert(!links[2].collision && links[2].playerCollision);
     NavCheckNear(&g,boxes,0);
     assert(calls == 4);
+    /* A second door can move into just the sidestep at a scripted mark. */
+    nodes[1].type = "Scripted";
+    g.groundMarks = 1;
+    NavBounds beside = {{-20,5,0},{-19,7,1}};
+    NavCheckNear(&g,&beside,1);
+    assert(calls == 6 && links[1].collision && links[1].playerCollision && links[1].blocked);
 }
 
 int main(void)
 {
     StairRoute();
+    Landing();
     ChangedBrushes();
     SpHost h = {0};
     SpWorld w = {.host = &h};

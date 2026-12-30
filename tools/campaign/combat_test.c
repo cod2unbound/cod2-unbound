@@ -83,6 +83,10 @@ int main(void)
     assert(CombatAccuracy(&gun,9000,1) == 0);
     wall = 1;
     vec3_t blast = {40,0,42};
+    world.playerIgnoresRadiusDamage = 1;
+    assert(CombatBlast(&squad,blast,80,200,40,self,1));
+    assert(!h.pending && world.bodies[0].health == 100);
+    world.playerIgnoresRadiusDamage = 0;
     assert(CombatBlast(&squad,blast,80,200,40,self,1));
     assert(world.bodies[1].health == 100 && world.bodies[0].dead && h.queue[0].blast);
     wall = 0;
