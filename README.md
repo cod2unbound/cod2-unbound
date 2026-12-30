@@ -41,8 +41,8 @@ in Chrome, Brave or Firefox on a computer, and choose your Call of Duty 2 folder
 
 The current version is `0.7.0` on Linux, Mac, Windows and in the browser.
 
-On one laptop with Ubuntu, Original 1.3 joined a public server. Both
-editions joined private matches in Linux test systems. CoD2x needs an
+On one Ubuntu laptop, both editions joined public games. Both also
+joined private matches in Linux test systems. CoD2x needs an
 installed system with readable machine information. Testing on more
 computers and Steam Deck is still ahead.
 

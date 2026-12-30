@@ -10,7 +10,7 @@ evidence is in the [port reports](macos-port/README.md).
 
 - **Linux x86-64** has both editions, a launcher and dedicated servers.
   Choose an [AppImage, archive, Ubuntu package or Flatpak](../scripts/linux/README.md).
-- On one Ubuntu laptop, Original 1.3 joined a public match. Both editions
+- On one Ubuntu laptop, both editions joined public games. Both also
   joined local matches in test systems. See the
   [verification record](macos-port/release-0.7.0-verification.md).
 

@@ -4,7 +4,7 @@ All notable changes to CoD2 Unbound are documented here, following
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Until 0.3.6 the app
 was called CoD2 Silicon, and the entries from before then still use that name.
 
-## [0.7.0] - 2026-12-30
+## [0.7.0] - 2026-12-31
 
 Call of Duty 2 multiplayer comes to Linux. You can also install from disc
 on Mac and Windows, and try touch controls in your browser.

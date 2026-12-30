@@ -39,11 +39,11 @@ the .NET runtime. CoD2x checks machine information, which can be incomplete
 in a virtual machine. If you started Linux from live media, install Linux
 before playing CoD2x. You can still try Original 1.3 from a live system.
 
-On one laptop running Ubuntu, Original 1.3 joined a public match. Both
-editions joined local servers on test systems with software graphics.
-CoD2x needs to identify the system disk and read firmware information.
-We still need to check it on an installed Linux PC. More computers,
-Steam Deck and a full run of the installed Flatpak are still to come.
+On one laptop running an installed copy of Ubuntu, both editions joined
+public games. Both joined local servers on test systems with software
+graphics. CoD2x needs to identify the system disk and read firmware
+information. Downloads from game servers, more computers, Steam Deck
+and a full run of the installed Flatpak still need testing.
 
 ## Set up and join a game
 

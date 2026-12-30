@@ -1,8 +1,8 @@
 # CoD2 Unbound 0.7.0 verification
 
-**Release candidate, 30 December 2026.** The checks below describe
+**Release candidate for 31 December 2026.** The checks below describe
 development builds. Final package checks are still open.
-See the [changes for players](../../CHANGELOG.md#070---2026-12-30)
+See the [changes for players](../../CHANGELOG.md#070---2026-12-31)
 and the [Linux hardware checklist](../linux-quick-check.md).
 
 ## One Ubuntu laptop
@@ -18,10 +18,28 @@ without a second profile question (through `22c315b93`).
 
 CoD2x showed the message about installing Linux on live media. Its local
 joins below used a test computer with simulated firmware.
-<!-- TODO-LEAD: record the installed Linux CoD2x check, build, launch and join separately before publishing. -->
-A real CoD2x join on installed Linux, more physical computers, a Steam Deck
-in both modes, physical voice and controller checks, and play in the
-installed Flatpak remain open.
+
+On 30 December 2026 the same laptop ran Ubuntu 26.04.1 installed on
+an ext4 USB drive, with GNOME on Wayland. It has a Core i5-5200U,
+Intel HD 5500 and Radeon R7 M260. The archive used the launcher from
+`3ad2d287b` and the engine from `574c4c79f`. The dock showed the
+launcher icon and 488 servers answered. CoD2x started without the
+live-media warning, joined a public CoD2x 1.4.6.7 server and spawned
+on Toujane. CoD2x and Original 1.3 each joined a public Original 1.3
+server on Decoy. The tester left a server that offered its own files
+before checking downloads.
+
+Server downloads on Linux, more computers, Steam Deck in both modes,
+physical voice and controller checks, and play in the installed
+Flatpak remain open.
+
+## Windows on the same laptop
+
+On 30 December 2026, under Windows 10 build 19045, both editions of
+`574c4c79f` and 0.6.3 started, played a map and played a recording.
+The compiled Windows frame wait in the release candidate is identical
+to 0.6.3’s. The release lead waived a repeat on hardware. The final
+Windows package has not been tested on this laptop.
 
 ## Other changes since 0.6.3
 
@@ -32,7 +50,7 @@ installed Flatpak remain open.
 | Mac picture | At `d72ae9938` a replay and renderer logs covered scaling, HDR and smoke. Display wake and the selected refresh rate were checked separately. Comparing highlights on different displays remains open. |
 | Windows display and setup | Tests used simulated graphics preferences and long writable folders. Check both graphics chips on a real PC and inspect keyboard focus and larger text in the installed launcher. |
 | Recordings, votes and maps | Regression cases covered weapon angles on rewind, the first profile, vote counts and rounding. A Mac Original client joined a local server with ten extra archives. |
-| Waiting and menus | The new wait was tested on Mac and Linux. On a Windows 10 PC, the same change made frame intervals less even in a test of the game loop without rendering. Windows keeps the 0.6.3 wait. Repeat the comparison on the final Windows build. Packet tests checked the opening reply and command order. |
+| Waiting and menus | The new wait was tested on Mac and Linux. On a Windows 10 PC, the same change made frame intervals less even in a test of the game loop without rendering. Windows keeps the 0.6.3 wait. Packet tests checked the opening reply and command order. |
 | Browser | Both editions reached local play with simulated touch input. Page tests exercised the folded host controls, recording consent, switching large profiles and ignoring a single mouse jump. A phone or tablet, real keyboard entry and a physical mouse still need checking. |
 
 ## Earlier Linux test systems
@@ -142,8 +160,8 @@ A separate Ubuntu guest ran only the launcher with a fresh profile and
 no game key. Refresh reported 470 answers and displayed a count of 470
 servers. After hiding passworded and PunkBuster servers, the first
 selected server answered Refresh This Server. Join asked for a CD key.
-Cancel returned to the launcher, which closed normally. Authentication
-and public gameplay remain untested.
+Cancel returned to the launcher, which closed normally. That run stopped before authentication
+or public play.
 
 ## First desktop archive
 
