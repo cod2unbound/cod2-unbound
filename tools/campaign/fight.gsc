@@ -84,9 +84,10 @@ engage()
         self.campaignGun = self.weapon;
         self animscripts\weaponlist::RefillClip();
     }
-    if (!isdefined(self.campaignTarget) || self.campaignTarget != self.enemy)
+    target = self.enemy campaigngeneration();
+    if (!isdefined(self.campaignTarget) || self.campaignTarget != target)
     {
-        self.campaignTarget = self.enemy;
+        self.campaignTarget = target;
         self.campaignBurst = 0;
         self.campaignAimTime = gettime();
         if (isdefined(anim.missTime))

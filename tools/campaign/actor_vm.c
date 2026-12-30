@@ -772,6 +772,13 @@ int SpWeaponBlast(const SpProjectile *g, const WeaponDef *gun)
                              gun->iExplosionOuterDamage,g->owner,g->index,(SpId){0},kind);
 }
 
+/* An aim cache needs identity across slot reuse, without owning the
+   target or keeping a pair of dead enemies alive through their fields. */
+static void CampaignGeneration(scr_entref_t ref)
+{
+    Scr_AddInt((int)Entity(ref)->pose.id.generation);
+}
+
 static void CampaignPause(scr_entref_t ref)
 {
     float delay = Scr_GetFloat(0);
@@ -1160,6 +1167,7 @@ BuiltinMethod ActorVMMethod(const char *name)
         {"traversemode", TraverseMode},
         {"nearnode", NearNode}, {"isingoal", InGoal}, {"allowedstances", Allowed},
         {"isstanceallowed", CanStance}, {"getstance", GetStance}, {"cansee", See},
+        {"campaigngeneration", CampaignGeneration},
         {"campaignpause", CampaignPause}, {"campaignshot", CampaignShot}, {"campaignthrow", CampaignThrow},
         {"canshoot", Shoot}, {"clearenemy", ClearEnemy}, {"getorigin", Origin},
         {"disconnectpaths", Disconnect}, {"connectpaths", Connect},

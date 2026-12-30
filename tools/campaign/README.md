@@ -528,12 +528,20 @@ a notify list also uses arrays, and `interned` counts the separate string
 table. A wait can be legitimate for the rest of the mission. Compare its
 owner and the events still due before treating it as a leak.
 
+The aiming code remembers an enemy's host generation. This keeps a
+reused slot distinct without holding the enemy alive through a reference
+back from its attacker.
+
 A spawner's previous waittill output may be an entity. On suspension the
 campaign worker drops that reference only for slots the interpreter will
 unconditionally replace or clear at resume. Match arguments stay intact.
 Once per second the worker checks hidden soldier bodies after queued
-deaths and animation callbacks. The interval is an estimate. A script
+deaths and animation callbacks. An idle or talking loop without any
+notification can end with the hidden body. The interval is an estimate. A script
 reference, external listener, timer, link or pending sound keeps the body
-alive. When only the entity registry and isolated self-waits remain, the
-worker removes the host generation and queues the ordinary VM entity
+alive. A field pointing back to the soldier, directly or through a
+struct held only by that field, cannot expose it to another script.
+A shared event struct still keeps its owner alive. When only these
+private references, the entity registry and isolated self-waits remain,
+the worker removes the host generation and queues the ordinary VM entity
 free. The next script clock step cancels the waits and frees the fields.
