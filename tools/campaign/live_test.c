@@ -93,8 +93,9 @@ static int Step(SpHost *h)
         inv->items[2].clip = 2;
         inv->items[2].reserve = 7;
         SpId launcher = h->entities[h->count-2].pose.id;
-        assert(SpMissionTakePrimary(launcher) && inv->selected == 4);
-        assert(!SpMissionTakePrimary(launcher) && !inv->items[2].owned);
+        assert(SpMissionTakePrimary(launcher,4) && inv->selected == 4);
+        assert(inv->items[4].clip == 1 && inv->items[4].reserve == 3);
+        assert(!SpMissionTakePrimary(launcher,4) && !inv->items[2].owned);
         assert(!strcmp(mission->display.menu,"invert_axis1"));
         strcpy(mission->display.reply,"try_invert");
         mission->display.inverted = 1;
@@ -213,7 +214,7 @@ int main(int argc, char **argv)
             swapped = h->entities[i].pose.id;
     }
     assert(gun);
-    assert(swapped.generation && SpMissionTakePrimary(swapped));
+    assert(swapped.generation && SpMissionTakePrimary(swapped,4));
     assert(mission->inventory.selected == 2 && mission->inventory.slots[1] == 3);
     assert(mission->inventory.items[2].clip == 2 && mission->inventory.items[2].reserve == 7);
     assert(gun->move.gravity == 800 && gun->move.duration > 1);

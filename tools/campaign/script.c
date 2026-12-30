@@ -496,11 +496,11 @@ SpMission *SpMissionStart(const char *script, SpContact contact)
     return live;
 }
 
-int SpMissionTakePrimary(SpId pickup)
+int SpMissionTakePrimary(SpId pickup, int fixedAmmo)
 {
     if (!live || live->stop) return 0;
     if (setjmp(boundary)) return 0;
-    return MissionTakePrimary(pickup);
+    return MissionTakePrimary(pickup,fixedAmmo);
 }
 
 int SpMissionTick(SpHost *host)

@@ -653,7 +653,7 @@ static SpEntity *SpawnClass(const char *cls)
 
 /* Swap before movement reads the loadout. Keep the outgoing ammunition
    with the pickup until its trigger delivers the old gun to the script. */
-int MissionTakePrimary(SpId pickup)
+int MissionTakePrimary(SpId pickup, int fixedAmmo)
 {
     SpInventory *inv = &mission.live.inventory;
     const char *name = SpPickupName(&levelWorld,pickup);
@@ -681,6 +681,12 @@ int MissionTakePrimary(SpId pickup)
     if (ammo) {
         item->clip = clip;
         item->reserve = reserve;
+    } else if (fixedAmmo > 0) {
+        /* A fresh pickup can have a fixed supply even when giveweapon
+           starts empty. A swapped gun always keeps its actual rounds. */
+        int total = fixedAmmo < item->maximum ? fixedAmmo : item->maximum;
+        item->clip = total < item->capacity ? total : item->capacity;
+        item->reserve = total - item->clip;
     }
     inv->selected = index;
     return 1;

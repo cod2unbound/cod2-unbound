@@ -323,8 +323,11 @@ a stationary player. The scripted cast shares soldiers with the
 hat and weapon together and plays the requested clips and voice cues.
 The script host handles timed and notification waits, including those
 for a sound to finish. A stopped root script leaves the world available
-to explore. Scripted actors can drop a weapon as a pickup. The window
-also runs [vehicle routes and mounted guns](vehicles.md).
+to explore. Scripted actors can drop a weapon as a pickup. A fresh
+primary weapon with a fixed positive drop count uses that supply,
+loading the clip first. A swapped gun keeps its remaining rounds.
+Variable drop counts still use the starting supply as an estimate.
+The window also runs [vehicle routes and mounted guns](vehicles.md).
 
 The Moscow route covers the firing range, the obstacle course, the
 basement, the ladder and the smoke crossing. At the street gate the
