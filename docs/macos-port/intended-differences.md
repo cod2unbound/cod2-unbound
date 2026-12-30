@@ -1198,7 +1198,7 @@ and their reviewed commit.
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
   "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
-  "wasm_reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
+  "wasm_reviewed": "3ee503e041099adea0d1aeefab09edefa2c117b7",
   "wasm_source_reviews": [
     {
       "label": "Browser whole view at odd display sizes",
@@ -1314,7 +1314,7 @@ and their reviewed commit.
     {
       "label": "Browser confirmation of recommended settings changes",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
+      "reviewed": "3ee503e041099adea0d1aeefab09edefa2c117b7",
       "dependencies": [
         "src/Mac/Main/mac_main.c",
         "src/PC/qcommon/common.c"
@@ -1326,7 +1326,7 @@ and their reviewed commit.
     {
       "label": "Browser GPU and memory detection for recommended settings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
+      "reviewed": "3ee503e041099adea0d1aeefab09edefa2c117b7",
       "dependencies": [
         "src/Mac/Main/mac_main.c",
         "src/PC/qcommon/common.c"
@@ -1403,7 +1403,7 @@ and their reviewed commit.
     {
       "label": "Browser game links and startup arguments",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
+      "reviewed": "3ee503e041099adea0d1aeefab09edefa2c117b7",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1425,7 +1425,7 @@ and their reviewed commit.
     {
       "label": "Browser retail menu controls",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
+      "reviewed": "3ee503e041099adea0d1aeefab09edefa2c117b7",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1443,7 +1443,7 @@ and their reviewed commit.
     {
       "label": "Browser menu field declarations",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
+      "reviewed": "3ee503e041099adea0d1aeefab09edefa2c117b7",
       "dependencies": [
         "src/headers/common_types.h",
         "src/PC/ui_mp/ui_shared_mp.c",
@@ -1501,7 +1501,7 @@ and their reviewed commit.
     {
       "label": "Browser voice capture and relay",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
+      "reviewed": "3ee503e041099adea0d1aeefab09edefa2c117b7",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/win32/win_voice.c",
@@ -1539,7 +1539,7 @@ and their reviewed commit.
     {
       "label": "Browser host scripted HUD fields",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
+      "reviewed": "3ee503e041099adea0d1aeefab09edefa2c117b7",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/script/scr_vm.c",
@@ -1920,7 +1920,7 @@ and their reviewed commit.
     {
       "label": "Browser moving platforms and looped effect dispatch",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
+      "reviewed": "3ee503e041099adea0d1aeefab09edefa2c117b7",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -2042,7 +2042,7 @@ and their reviewed commit.
     {
       "label": "Browser console toggle and menu keyboard input",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
+      "reviewed": "3ee503e041099adea0d1aeefab09edefa2c117b7",
       "dependencies": [
         "src/platform/macos_input_policy.h",
         "src/platform/macos_system.c",
@@ -2274,7 +2274,7 @@ and their reviewed commit.
     {
       "label": "Browser function declarations",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "1f04bbda97463fe97efe56e1e9c05a166682a0ef",
+      "reviewed": "3ee503e041099adea0d1aeefab09edefa2c117b7",
       "dependencies": [],
       "sources": [
         "src/PC/qcommon/msg_mp.c",
@@ -2345,7 +2345,7 @@ and their reviewed commit.
     {
       "label": "Browser match summaries",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
+      "reviewed": "3ee503e041099adea0d1aeefab09edefa2c117b7",
       "dependencies": [
         "src/web/match_history.c",
         "src/web/seams/common/10.inc",
@@ -2363,7 +2363,7 @@ and their reviewed commit.
     {
       "label": "Browser last minute of a game",
       "base": "80d4c83f5cbe397e5587920f5703c61376dc0736",
-      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
+      "reviewed": "3ee503e041099adea0d1aeefab09edefa2c117b7",
       "dependencies": [
         "src/web/last_minute.c",
         "src/PC/qcommon/last_minute.c",
@@ -2378,7 +2378,7 @@ and their reviewed commit.
     {
       "label": "Browser recording player",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
+      "reviewed": "3ee503e041099adea0d1aeefab09edefa2c117b7",
       "dependencies": [
         "src/headers/cod2_host.h",
         "src/web/seams/cl_demo_seek/01.inc",
@@ -2798,10 +2798,20 @@ spin at the end of the frame. They return to input and packet processing
 between waits of at most half a millisecond. An isolated late wake does not
 raise the estimate, and the reserve is limited to half the available wait.
 Mac and Linux aim at the half-millisecond boundary where the game clock
-rounds up. Windows keeps its multimedia clock and uses a high-resolution
+rounds up. On Mac the final spin allowance is capped at 50 microseconds.
+Windows keeps its multimedia clock and uses a high-resolution
 timer for the portion known to remain, falling back to the original yield
 if the timer is unavailable. The integer frame budget, competitive limit,
 simulation clock and command packet schedule are unchanged.
+
+## Browser review of menu replies and packet fields
+
+At `3ee503e04` the two WebAssembly editions use the same opening script
+and byte copies as the native ports. The menu fixture decodes the reliable
+commands in order before the first paint. The frame wait in `common.c`,
+the clock conversion in `win_shared.c` and the Mach sleep in
+`macos_system.c` are native only. The browser continues to use its host
+clock and input loop. The inactive i386 implementations stay as they were.
 
 ## Unaligned message fields
 
