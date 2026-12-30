@@ -62,6 +62,9 @@ internal sealed partial class Window
         serverSelection = null;
     }
 
+    [DllImport(Toolkit)] static extern void gtk_entry_set_width_chars(nint widget, int width);
+    int? serverSearchCursor;
+
     private nint ServersPage()
     {
         var browser = launcher.Servers;
@@ -70,16 +73,11 @@ internal sealed partial class Window
             ServerScopeChanged(scope);
             return Task.CompletedTask;
         }, browser.Scope == scope ? "selected" : "quiet");
-        var content = new List<nint>
-        {
-            Row(Text("Servers", "title"), Space(), Tab("All", ServerScope.All), Tab("Favorites", ServerScope.Favorites),
-                Tab("Recent", ServerScope.Recent), Tab("Hosting", ServerScope.Hosting))
-        };
+        var content = new List<nint>();
+        var scopes = Segments(Tab("All", ServerScope.All), Tab("Favorites", ServerScope.Favorites),
+            Tab("Recent", ServerScope.Recent), Tab("Hosting", ServerScope.Hosting));
         if (browser.Scope == ServerScope.Hosting)
-        {
-            content.Add(HostingPage());
-            return Stack([.. content]);
-        }
+            return HostingPage(scopes);
         bool busy = serverPolling is not null || browser.Refreshing;
         var rows = browser.Visible();
         var selection = LinuxServerSelection.Resolve(rows, serverSelection, serverOffset);
@@ -92,29 +90,50 @@ internal sealed partial class Window
             serverSelection = null;
             serverReadiness = null;
         }
-        if (launcher.Hosting.LoopbackOnly)
-            content.Add(Text("Offline mode. Only servers at 127.0.0.1 can be checked or joined.", "muted"));
-        Task Search() { serverOffset = 0; showHomeServer = false; return Task.CompletedTask; }
-        var search = Entry(browser.Search, "Search servers, maps or mods", value => browser.Search = value);
-        On(search, "activate", (Click)((_, _) => Queue(Search)));
-        content.Add(Row(search, Button("Search", Search),
-            Button(browser.Filters.Count == 0 ? "Filters" : $"Filters ({browser.Filters.Count})", () =>
+
+        var query = browser.Search;
+        var search = Entry(query, "Search servers, maps or mods", value => browser.Search = value);
+        gtk_entry_set_width_chars(search, 10);
+        void Search()
+        {
+            if (query == browser.Search || searchBox != search || working || closed) return;
+            var cursor = gtk_editable_get_position(search);
+            bool editing = gtk_window_get_focus(win) == search;
+            Queue(() =>
             {
-                serverFilters = !serverFilters;
+                serverOffset = 0;
+                showHomeServer = false;
+                if (editing) serverSearchCursor = cursor;
                 return Task.CompletedTask;
-            }, serverFilters ? "selected" : "button"),
-            Button("Connect to Address…", () => ToggleServerConnect(!serverConnect),
-                serverConnect ? "selected" : "button")));
-        nint refresh = Button(busy ? "Stop refreshing" : "Refresh", () =>
+            });
+        }
+        // GtkSearchEntry coalesces typing and also fires when its clear icon is used.
+        On(search, "search-changed", (Click)((_, _) => Search()));
+        On(search, "activate", (Click)((_, _) => Search()));
+        var refresh = Button(busy ? "Stop refreshing" : rows.Length == 1 ? "1 server" : $"{rows.Length} servers", () =>
         {
             if (serverPolling is not null || browser.Refreshing) ServerStopRefresh();
             else if (!busy) ServerBeginRefresh();
             return Task.CompletedTask;
-        });
+        }, icon: busy ? "square" : "refresh-cw");
+        if (!busy)
+        {
+            RecordingAccessible(refresh, "Refresh");
+            gtk_widget_set_tooltip_text(refresh, $"Refresh · {rows.Length} of {browser.ScopedCount} servers");
+        }
+        var tools = Grow(Box(false, 7, search,
+            Button(browser.Filters.Count == 0 ? "Filters" : $"Filters ({browser.Filters.Count})", () =>
+            {
+                serverFilters = !serverFilters;
+                return Task.CompletedTask;
+            }, serverFilters ? "selected" : "button", icon: "list-filter"),
+            refresh, Button("Connect to Address…", () => ToggleServerConnect(!serverConnect),
+                serverConnect ? "selected" : "button", icon: "plus")));
+        content.Add(Widget(Adaptive(scopes, tools, 916, 8), "server-tools"));
         if (serverConnect) content.Add(ServerConnectCard(busy, refresh));
         if (serverFilters) content.Add(ServerFilterCard());
 
-        var commands = new List<nint> { Text($"{rows.Length} of {browser.ScopedCount} servers", "muted"), Space() };
+        var commands = new List<nint> { Text("Servers", "title"), Space() };
         if (browser.Filters.Count > 0 || !string.IsNullOrWhiteSpace(browser.Search))
             commands.Add(Button("Clear search and filters", async () =>
             {
@@ -125,8 +144,10 @@ internal sealed partial class Window
             }, "quiet"));
         if (browser.Scope == ServerScope.Recent && browser.ScopedCount != 0)
             commands.Add(Button("Clear Recent", ClearRecentAsync, "quiet"));
-        commands.Add(refresh);
+
         content.Add(Row([.. commands]));
+        if (launcher.Hosting.LoopbackOnly)
+            content.Add(Row(Icon("info"), Text("Offline mode. Only servers at 127.0.0.1 can be checked or joined.", "muted")));
         if (serverStatus is not null)
         {
             serverProgress = Text(serverStatus, "muted");
@@ -137,8 +158,7 @@ internal sealed partial class Window
             content.Add(Text($"Last list refresh · {updated.ToLocalTime():g}", "muted"));
         if (showHomeServer)
             content.Add(Text("Opened from Home. This server is outside the current results.", "muted"));
-        if (selectedServer is not null)
-            content.Add(ServerDetails(selectedServer, busy));
+        var inspector = selectedServer is null ? 0 : ServerDetails(selectedServer, busy);
         if (rows.IsEmpty)
         {
             var (heading, hint) = browser.Scope switch
@@ -150,42 +170,67 @@ internal sealed partial class Window
                 _ when launcher.Hosting.LoopbackOnly => ("No servers saved yet", "Enter a local server address to check it."),
                 _ => ("No servers yet", "Refresh to ask the public master servers who’s online, or connect to a server by address.")
             };
-            content.Add(Card(Text(heading, "heading"), Text(hint, "muted")));
+            if (inspector != 0) content.Add(inspector);
+            content.Add(Empty(busy ? "loader-circle" : browser.Scope == ServerScope.Favorites ? "star" :
+                browser.Scope == ServerScope.Recent ? "history" : "radio", heading.ToUpperInvariant(), hint));
             return Stack([.. content]);
         }
 
+        nint Column(nint child, int width)
+        {
+            gtk_widget_set_size_request(child, width, -1);
+            return child;
+        }
         nint Sort(string name, ServerSort order)
         {
             bool selected = browser.Sort == order;
-            return Button(name + (selected ? browser.Ascending ? " ↑" : " ↓" : ""), () =>
+            var button = Button(name + (selected ? browser.Ascending ? " ↑" : " ↓" : ""), () =>
             {
                 browser.SortBy(order);
                 serverOffset = 0;
-                return Task.CompletedTask;
-            }, selected ? "selected" : "quiet");
+                return SelectServer(null);
+            }, "column", icon: "");
+            gtk_button_set_alignment(button, 0, .5f);
+            return button;
         }
-        var list = new List<nint> { Row(Text("Sort by", "muted"), Sort("Server", ServerSort.Name),
-            Sort("Players", ServerSort.Players), Sort("Ping", ServerSort.Ping)) };
+        const int mapWidth = 72, playersWidth = 64, pingWidth = 76;
+        var list = new List<nint> { Box(false, 10, Column(Text("Map", "muted"), mapWidth),
+            Grow(Sort("Server", ServerSort.Name)), Column(Sort("Players", ServerSort.Players), playersWidth),
+            Column(Sort("Ping", ServerSort.Ping), pingWidth), Column(Text(""), 32)) };
         foreach (var server in rows.Skip(serverOffset).Take(ServerPageSize))
         {
-            string name = ServerShort(QuakeColors.Plain(server.Name), 30);
-            string detail = server.HasReply
-                ? $"{MapCatalog.DisplayName(server.Map)} · {GameModes.Long(server.GameType)} · {ServerFacts.From(server).VersionLabel}"
-                : ServerBrowser.SavedServerStatus(browser.Library, server);
-            string numbers = server.HasReply ? $"{server.PlayerCount}/{server.MaxPlayers} · {server.Ping} ms" : "—";
-            if (server.PasswordRequired) detail += " · Password";
-            if (server.PunkBuster) detail += " · PunkBuster";
-            list.Add(Separator());
-            nint details = Button("Details", () => SelectServer(server.Address),
-                server.Address == serverSelection ? "selected" : "button");
-            bool canJoin = !busy && ServerAllowed(server.Address);
-            nint join = Button("Join", () => ServerJoinAsync(server.Address), "primary", canJoin);
+            var summary = new List<nint> { PlayerName(server.Name) };
+            var facts = ServerFacts.From(server);
+            if (server.HasReply)
+            {
+                var detail = SingleLine($"{MapCatalog.DisplayName(server.Map)} · {GameModes.Short(server.GameType)}", "muted");
+                var badges = new List<nint> { detail, Text(facts.VersionLabel, "badge") };
+                if (server.PasswordRequired)
+                {
+                    var locked = Icon("lock", 14);
+                    gtk_widget_set_tooltip_text(locked, "Password required");
+                    RecordingAccessible(locked, "Password required");
+                    badges.Add(locked);
+                }
+                if (server.PunkBuster) badges.Add(Text("PunkBuster", "badge"));
+                summary.Add(Box(false, 6, [.. badges]));
+            }
+            else summary.Add(Text(ServerBrowser.SavedServerStatus(browser.Library, server), "muted"));
+            var players = Column(Text(server.HasReply ? $"{server.PlayerCount}/{server.MaxPlayers}" : "—",
+                facts.Occupancy == ServerOccupancy.Full ? "danger" : "name"), playersWidth);
+            var bars = Widget(Icon("signal", 17), !server.HasReply ? "muted" :
+                facts.PingLevel >= 3 ? "success" : facts.PingLevel == 2 ? "warning" : "danger");
+            var ping = Column(Box(false, 4, bars, Text(server.HasReply ? $"{server.Ping} ms" : "—", "stamp")), pingWidth);
+            var row = Box(false, 10, Scene(server.Map, mapWidth), Grow(Box(true, 4, [.. summary])), players, ping);
+            var details = Grow(Tile("Details · " + QuakeColors.Plain(server.Name), row,
+                () => SelectServer(server.Address), "tile"));
             nint star = ServerStar(server.Address);
-            ServerRowKeys(server.Address, details, join, star);
+            ServerRowKeys(server.Address, details, star);
             if (keyboardRow == server.Address)
-                On(canJoin ? join : details, "map", (Click)((widget, _) => gtk_widget_grab_focus(widget)));
-            list.Add(Row(Stack(Text(name), Text(ServerShort(detail, 47), "muted")), Space(), Text(numbers, "code"),
-                details, join, star));
+                On(details, "map", (Click)((widget, _) => gtk_widget_grab_focus(widget)));
+            var item = Box(false, 2, details, star);
+            if (serverSelection == server.Address) Widget(item, "current-server");
+            list.Add(item);
         }
         keyboardRow = null;
         if (rows.Length > ServerPageSize)
@@ -193,7 +238,14 @@ internal sealed partial class Window
                 Space(), Text($"{serverOffset + 1}–{Math.Min(rows.Length, serverOffset + ServerPageSize)} of {rows.Length}", "muted"), Space(),
                 Button("Next", () => { serverOffset += ServerPageSize; return SelectServer(null); },
                     enabled: serverOffset + ServerPageSize < rows.Length)));
-        content.Add(Card([.. list]));
+        var table = Widget(Box(true, 4, [.. list]), "server-table");
+        gtk_widget_set_hexpand(table, true);
+        if (inspector != 0)
+        {
+            gtk_widget_set_valign(inspector, 1);
+            content.Add(Adaptive(table, inspector, 962, 16, 320, inspectorFirst: true));
+        }
+        else content.Add(table);
         return Stack([.. content]);
     }
 
@@ -205,8 +257,7 @@ internal sealed partial class Window
         return Task.CompletedTask;
     }
 
-    // Only the three row controls take arrow keys. Leave text cursors, filters
-    // and ordinary button activation alone. Enter on the focused Join reviews it.
+    // Leave text cursors, filters and ordinary button activation alone.
     private void ServerRowKeys(string address, params nint[] buttons)
     {
         CloseCallback key = (_, ev, _) =>
@@ -227,8 +278,12 @@ internal sealed partial class Window
     private nint ServerStar(string address)
     {
         bool favorite = launcher.Servers.IsFavorite(address);
-        return Button(favorite ? "★ Saved" : "☆ Save", () => launcher.Servers.ToggleFavoriteAsync(address),
-            favorite ? "selected" : "quiet");
+        var star = Button("", () => launcher.Servers.ToggleFavoriteAsync(address),
+            favorite ? "gold" : "quiet", icon: favorite ? "star-filled" : "star");
+        string action = favorite ? "Remove from Favorites" : "Add to Favorites";
+        RecordingAccessible(star, action);
+        gtk_widget_set_tooltip_text(star, action);
+        return star;
     }
 
     private Task ToggleServerConnect(bool open)
@@ -386,12 +441,17 @@ internal sealed partial class Window
 
     private nint ServerDetails(GameServer server, bool busy)
     {
-        var parts = new List<nint>
-        {
-            Row(Text(ServerShort(QuakeColors.Plain(server.Name), 38), "heading"), Space(),
-                Button("Close details", () => SelectServer(null), "quiet")),
-            Text(server.Address, "code")
-        };
+        var copy = Button("", () => ServerCopyAsync(server.Address), "quiet", icon: "copy");
+        RecordingAccessible(copy, "Copy Address");
+        gtk_widget_set_tooltip_text(copy, "Copy Address");
+        var close = Button("", () => SelectServer(null), "quiet", icon: "x");
+        RecordingAccessible(close, "Close details");
+        gtk_widget_set_tooltip_text(close, "Close details");
+        var parts = new List<nint> { Scene(server.Map, 286) };
+        if (server.HasReply)
+            parts.Add(Text($"{MapCatalog.DisplayName(server.Map)} · {GameModes.Long(server.GameType)}".ToUpperInvariant(), "map-name"));
+        parts.Add(Row(Grow(SingleLine(QuakeColors.Plain(server.Name), "heading")), close));
+        parts.Add(Box(false, 4, Text(server.Address, "code"), copy));
         var library = launcher.Servers.Library;
         if (library.Played.TryGetValue(server.Address, out var time))
             parts.Add(Text($"Last joined · {time.ToLocalTime():g}", "muted"));
@@ -400,16 +460,26 @@ internal sealed partial class Window
             if (library.SilentAddresses.Contains(server.Address))
                 parts.Add(Text("No reply at the last check. Showing earlier information.", "warning"));
             var facts = ServerFacts.From(server);
-            parts.Add(Text($"{MapCatalog.DisplayName(server.Map)} · {GameModes.Long(server.GameType)} · {facts.VersionLabel}"));
-            parts.Add(Text($"{server.PlayerCount}/{server.MaxPlayers} players · {server.Ping} ms · {facts.Access}", "muted"));
+            nint Fact(string caption, string value) => Grow(Box(true, 2, Text(caption, "muted"), SingleLine(value, "name")));
+            parts.Add(Row(Fact("Version", facts.VersionLabel), Fact("Mod", string.IsNullOrEmpty(server.Mod) ? "None" : server.Mod)));
+            parts.Add(Row(Fact("Access", facts.Access), Fact("Ping", $"{server.Ping} ms")));
             if (server.CustomContentLine is { } extra) parts.Add(Text(extra, "muted"));
             if (server.PunkBuster) parts.Add(Text("This server requires PunkBuster. CoD2 Unbound doesn’t include it.", "warning"));
             if (!server.Players.IsEmpty)
             {
-                parts.Add(Text("PLAYERS", "eyebrow"));
+                nint Number(string value)
+                {
+                    var label = Text(value, "code");
+                    gtk_label_set_xalign(label, 1);
+                    gtk_widget_set_size_request(label, 46, -1);
+                    return label;
+                }
+                var roster = new List<nint> { Row(Grow(Text($"Roster · {server.PlayerCount}/{server.MaxPlayers}", "muted")),
+                    Number("Score"), Number("Ping")) };
                 foreach (var player in server.Players)
-                    parts.Add(Row(Text(ServerShort(QuakeColors.Plain(player.Name), 32)), Space(),
-                        Text($"{player.Score} points · {player.Ping} ms", "code")));
+                    roster.Add(Row(Grow(PlayerName(player.Name)), Number(player.Score.ToString()), Number(player.Ping.ToString())));
+                parts.Add(Separator());
+                parts.Add(Box(true, 6, [.. roster]));
             }
         }
         else
@@ -417,15 +487,14 @@ internal sealed partial class Window
             parts.Add(Text(ServerBrowser.SavedServerStatus(launcher.Servers.Library, server), "heading"));
             parts.Add(Text(ServerBrowser.SavedServerHelp(launcher.Servers.Library, server), "muted"));
         }
-        parts.Add(Row(Button("Copy Address", () => ServerCopyAsync(server.Address), "quiet"),
-            Button("Copy Join Link", () => ServerCopyAsync(server.Address, link: true), "quiet")));
         bool available = ServerAllowed(server.Address) && !busy;
         var actions = new List<nint>
         {
-            Button("Join…", () => ServerJoinAsync(server.Address), "primary", available),
-            ServerStar(server.Address),
-            Button("Refresh This Server", () => { ServerBeginRefresh([server.Address]); return Task.CompletedTask; }, enabled: available)
+            Button("Copy Join Link", () => ServerCopyAsync(server.Address, link: true), "quiet"),
+            Button("Refresh", () => { ServerBeginRefresh([server.Address]); return Task.CompletedTask; }, "quiet", available)
         };
+        parts.Add(Box(false, 4, [.. actions]));
+        actions.Clear();
         if (server.HasReply && !library.SilentAddresses.Contains(server.Address) && !server.PunkBuster && !launcher.Game.Running)
             actions.Add(Button("Check loadout", () =>
             {
@@ -437,10 +506,11 @@ internal sealed partial class Window
                     configCatalog.Value, serverRules.Value, mode);
                 return Task.CompletedTask;
             }, enabled: !busy));
-        parts.Add(Row([.. actions]));
+        if (actions.Count > 0) parts.Add(Row([.. actions]));
         if (serverReadiness is { } result)
             parts.AddRange(ServerReadyText(result));
-        return Card([.. parts]);
+        parts.Add(Row(Grow(Button("Join", () => ServerJoinAsync(server.Address), "primary", available)), ServerStar(server.Address)));
+        return Widget(Box(true, 8, [.. parts]), "inspector");
     }
 
     private void ServerRefreshOnOpen()

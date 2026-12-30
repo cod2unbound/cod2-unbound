@@ -87,7 +87,7 @@ internal sealed partial class Window
     Task ShowRecordingPlayer(RecordingPage.Part part, RecordingPage.Player player)
     {
         var stats = player.Statistics;
-        nint dialog = gtk_dialog_new();
+        nint dialog = Dialog();
         try
         {
             gtk_window_set_title(dialog, RecordingText.Plain(player.Name));
@@ -95,16 +95,16 @@ internal sealed partial class Window
             gtk_window_set_modal(dialog, true);
             gtk_window_set_default_size(dialog, Math.Min(820, gtk_widget_get_allocated_width(win) - 48),
                 Math.Min(680, gtk_widget_get_allocated_height(win) - 80));
-            nint back = gtk_dialog_add_button(dialog, "Players", -7);
-            gtk_dialog_add_button(dialog, "Show on the Map", 3);
+            nint back = DialogAction(dialog, "Players", -7);
+            DialogAction(dialog, "Show on the Map", 3);
             gtk_dialog_set_default_response(dialog, -7);
             // Bound widget counts even for unusually long or modded recordings.
             int pages = Math.Max((stats.Rounds.Length + 47) / 48, (stats.Weapons.Length + 11) / 12);
             nint previous = 0, next = 0;
             if (pages > 1)
             {
-                previous = gtk_dialog_add_button(dialog, "Previous", 1);
-                next = gtk_dialog_add_button(dialog, "Next", 2);
+                previous = DialogAction(dialog, "Previous", 1);
+                next = DialogAction(dialog, "Next", 2);
             }
             int page = 0;
             while (true)

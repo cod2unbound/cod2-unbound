@@ -165,35 +165,55 @@ internal sealed partial class Window
         return true;
     }
 
-    nint HostingPage()
+    nint HostingPage(nint scopes)
     {
         if (hostingProfiles is not { } profiles)
         {
             if (hostingLoadFailed)
-                return Card(Text("Couldn’t open your saved servers.", "warning"), Button("Try Again", LoadHosting));
+                return Stack(scopes, Card(Text("Couldn’t open your saved servers.", "warning"), Button("Try Again", LoadHosting)));
             Queue(LoadHosting, clear: false);
-            return Card(Text("Opening saved servers…", "muted"));
+            return Stack(scopes, Card(Row(Icon("loader-circle"), Text("Opening saved servers…", "muted"))));
         }
 
-        var choices = profiles.Servers;
-        var labels = choices.Select(server =>
-            $"{ServerShort(QuakeColors.Plain(server.Name), 28)} · {server.Port} · {dashboard.View(server).State.Phase}").ToList();
-        if (hostingDraft) labels.Add("New server · unsaved");
-        int selected = hostingDraft ? choices.Length : choices.IndexOf(profiles.Selected!);
-        List<nint> body =
-        [
-            Row(Text("Hosting", "heading"), Space(),
-                Select([.. labels], selected, async index =>
-                {
-                    if (index >= choices.Length || !await LeaveHostingAsync()) return;
-                    await PollHosting();
-                    await SelectHostedAsync(profiles, choices[index]);
-                }),
-                Button("New Server", async () =>
-                {
-                    if (await LeaveHostingAsync()) await SelectHostedAsync(profiles, null);
-                }))
-        ];
+        var create = Button("New Server", async () =>
+        {
+            if (await LeaveHostingAsync()) await SelectHostedAsync(profiles, null);
+        });
+        var export = Button(hostingDraft ? "Write a server.cfg…" : "Export Server…", () =>
+        {
+            hostingExport = !hostingExport;
+            hostingMatchExport = true;
+            return Task.CompletedTask;
+        }, hostingExport ? "selected" : "quiet", !hostingContentFailed, "share-2");
+        var toolbar = Adaptive(scopes, Grow(Row(Space(), export, create)), 780, 6);
+        var rail = new List<nint> { Text("Your servers", "muted") };
+        if (hostingDraft)
+            rail.Add(Widget(Row(Icon("plus"), Box(true, 2, Text("New server", "name"),
+                Text("Not saved yet", "muted"))), "draft"));
+        foreach (var server in profiles.Servers)
+        {
+            var state = dashboard.View(server);
+            string edition = state.Engine == GameEdition.Original ? "Original 1.3" : "CoD2x";
+            var name = SingleLine(state.Name, "name");
+            Gtk.gtk_label_set_max_width_chars(name, 16);
+            var icon = HostingActive(state) ? Widget(Icon("server"), "success") : Icon("server");
+            rail.Add(Tile(state.Name, Row(icon, Grow(Box(true, 2, name,
+                Text($"{state.State.Phase} · {edition}", "muted")))), async () =>
+            {
+                if (!await LeaveHostingAsync()) return;
+                await PollHosting();
+                await SelectHostedAsync(profiles, server);
+            }, !hostingDraft && hosted.Id == server.Id ? "selected" : "quiet"));
+        }
+        rail.Add(Button("Reload Servers", async () =>
+        {
+            if (!await LeaveHostingAsync()) return;
+            await PollHosting();
+            await profiles.ReloadAsync();
+            await SelectHostedAsync(profiles, profiles.Selected);
+        }, "quiet", icon: "refresh-cw"));
+
+        var body = new List<nint>();
         var view = dashboard.View(hosted);
         if (HostingDashboardVisible)
             body.Add(HostingDashboard(profiles, view));
@@ -224,22 +244,7 @@ internal sealed partial class Window
         if (hostingContentFailed)
             body.Add(Row(Text("Couldn’t read this server’s custom files.", "warning"), Space(),
                 Button("Try Again", ReadHostedContentAsync)));
-        var actions = new List<nint>
-        {
-            Button("Reload Servers", async () =>
-            {
-                if (!await LeaveHostingAsync()) return;
-                await PollHosting();
-                await profiles.ReloadAsync();
-                await SelectHostedAsync(profiles, profiles.Selected);
-            }, "quiet")
-        };
-        actions.Add(Button(hostingDraft ? "Write a server.cfg…" : "Export Server…", () =>
-        {
-            hostingExport = !hostingExport;
-            hostingMatchExport = true;
-            return Task.CompletedTask;
-        }, hostingExport ? "selected" : "quiet", !hostingContentFailed));
+        var actions = new List<nint>();
         if (!hostingDraft)
         {
             actions.Add(Button("Server Folder", () => ShowHostedFolderAsync(HostingFolder), "quiet"));
@@ -250,13 +255,13 @@ internal sealed partial class Window
                 actions.Add(Button("Delete Server", () => RunHostedActionAsync(ShellCommand.DeleteHostedServer), "danger"));
             }
         }
-        body.Add(Row([.. actions]));
+        if (actions.Count > 0) body.Add(Row([.. actions]));
         if (hostingExport && (hostingDraft ? hosted : profiles.Selected) is { } source)
             body.Add(HostingExport(source));
         if (hostingExportPath is { } path)
             body.Add(Row(Text("Exported " + Path.GetFileName(path), "success"), Space(),
                 Button("Show Export", () => dialogs.ShowFolderAsync(path))));
-        return Stack([.. body]);
+        return Stack(toolbar, WithSectionRail("Your servers", rail, Stack([.. body])));
     }
 
     async Task ShowHostedFolderAsync(string folder)

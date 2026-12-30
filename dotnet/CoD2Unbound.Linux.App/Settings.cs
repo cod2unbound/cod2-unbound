@@ -18,7 +18,7 @@ internal sealed partial class Window
         List<nint> body =
         [
             Text("Settings", "title"),
-            Row([.. panes.Select((name, i) => Button(name, () => SettingsPaneAsync(i),
+            Segments([.. panes.Select((name, i) => Button(name, () => SettingsPaneAsync(i),
                 i == selected ? "selected" : "quiet"))])
         ];
         if (prefs.SaveProblem is { } problem)
@@ -74,7 +74,7 @@ internal sealed partial class Window
         var editions = prefs.Editions;
         var value = app.Settings;
         var game = editions.IsEmpty ? Text("No game versions are installed.", "warning") :
-            Row(Text("Game version"), Space(), Select([.. editions.Select(SettingsEdition)], editions.IndexOf(value.Engine),
+            Row(Text("Game version"), Space(), Choices([.. editions.Select(SettingsEdition)], editions.IndexOf(value.Engine),
                 index =>
                 {
                     prefs.SwitchEdition(editions[index]);
@@ -91,7 +91,7 @@ internal sealed partial class Window
                     on => SettingsSaveAsync(app.Settings with { HideWhilePlaying = on }))),
             Text("Launcher", "heading"),
             Card(Row(Text("Appearance"), Space(),
-                    Select(["Match System", "Light", "Dark"], LinuxSettingsSession.Appearances.IndexOf(value.Appearance),
+                    Choices(["Match System", "Light", "Dark"], LinuxSettingsSession.Appearances.IndexOf(value.Appearance),
                         i => SettingsSaveAsync(app.Settings with { Appearance = LinuxSettingsSession.Appearances[i] }))),
                 Separator(),
                 Toggle("Refresh the server list when Servers opens", value.RefreshServersOnOpen,
@@ -116,25 +116,30 @@ internal sealed partial class Window
                 prefs.UndoDisplayReset();
                 return prefs.FlushAsync();
             }, "quiet"));
+        var controls = new List<nint>
+        {
+            Row(Text("Mode", "name"), Space(),
+                Choices(["Borderless", "Full Screen", "Windowed"], modes.IndexOf(mode),
+                    i => SettingsSaveAsync(app.Settings with { Fullscreen = modes[i] }))),
+            Text(mode switch
+            {
+                "windowed" => "Play in a window on your desktop.",
+                "exclusive" => "Use full screen at the game’s resolution.",
+                _ => "Fill your desktop without a window border."
+            }, "muted"),
+            Separator(), Row(Text("Graphics", "name"), Space(), Text("DXVK Native · Vulkan", "muted"))
+        };
         return Stack(Row(Text("Display", "heading"), Space(),
                 Button("Refresh Displays", async () =>
                 {
                     displayInventory = await LinuxDisplays.ReadAsync();
                     if (displayInventory.IsEmpty) Notice("Display information is unavailable. No settings have changed.");
                 }, "quiet")),
-            Card(Row(Text("Mode"), Space(),
-                    Select(["Borderless", "Full Screen", "Windowed"], modes.IndexOf(mode),
-                        i => SettingsSaveAsync(app.Settings with { Fullscreen = modes[i] }))),
-                Text(mode switch
-                {
-                    "windowed" => "Play in a window on your desktop.",
-                    "exclusive" => "Use full screen at the game’s resolution.",
-                    _ => "Fill your desktop without a window border."
-                }, "muted"),
-                Separator(), Row(Text("Graphics"), Space(), Text("DXVK Native · Vulkan", "muted"))),
-            displayReadFailed ? Card(Text("Couldn’t read the active loadout. Refresh Displays to try again.", "warning")) :
-                display is { } screen && displayChoice is { } choice ? DisplaySizePanel(screen, choice) :
-                Card(Text("Display information is unavailable. Reconnect your screen and choose Refresh Displays.", "muted")),
+            !displayReadFailed && display is { } screen && displayChoice is { } choice
+                ? DisplaySizePanel(screen, choice, controls)
+                : Card([.. controls, Separator(), displayReadFailed
+                    ? Text("Couldn’t read the active loadout. Refresh Displays to try again.", "warning")
+                    : Text("Display information is unavailable. Reconnect your screen and choose Refresh Displays.", "muted")]),
             Row([Text(launcher.Game.Running ? "The game is running. Changes apply when it next starts."
                 : "Changes apply the next time the game starts.", "muted"), Space(), .. actions]),
             Text("Restoring defaults resets the launcher’s display mode and any resolution it controls. Loadout settings stay unchanged.", "muted"));
@@ -510,7 +515,7 @@ internal sealed partial class Window
         string version = report.Facts.GetValueOrDefault(ReportFact.App, "Linux");
         List<nint> body =
         [
-            Card(Text("CoD2 Unbound", "heading"), Text($"Version {version}", "muted"),
+            Card(Row(BrandMark(52), Box(true, 4, Text("CoD2 Unbound", "heading"), Text($"Version {version}", "code"))),
                 Text("Call of Duty 2 multiplayer for Linux. You bring your own copy of the game."),
                 Row(Button("Updates", () => SettingsPaneAsync(4)),
                     Button("Copy Version Info", async () =>

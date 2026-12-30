@@ -8,6 +8,7 @@ internal sealed partial class Window
 {
     sealed partial class RecordingMapView
     {
+        bool showingPause;
         nint now, feed, timeline, transport, speed, play, next, time, keys, matchButton, heatButton;
         delegate int Frame(nint widget, nint clock, nint data);
         Frame? tick;
@@ -18,6 +19,7 @@ internal sealed partial class Window
         nint ActionButton(string label, Action click, string style = "quiet")
         {
             nint button = Widget(gtk_button_new_with_label(label), style);
+            if (ActionSymbol(label) is { } icon) owner.WithSymbol(button, icon);
             owner.On(button, "clicked", (Click)((_, _) =>
             {
                 if (Active && !owner.working) click();
@@ -43,7 +45,7 @@ internal sealed partial class Window
         {
             matchButton = ActionButton("Match", () => ChangeHeat(null));
             heatButton = ActionButton("Heat Map", () => ChangeHeat(review.Heat ?? new HeatChoice()));
-            var what = Box(false, 3, matchButton, heatButton);
+            var what = owner.Segments(matchButton, heatButton);
             RecordingAccessible(what, "What the map shows");
             floor = Choice("Floor", ["Ground", "Upstairs"], review.Upper ? 1 : 0, index =>
             {
@@ -62,8 +64,7 @@ internal sealed partial class Window
             var toolbar = Row(what, floor, Space(), smaller, larger, ActionButton("Whole Map", Whole),
                 ActionButton("Keys", () => gtk_widget_set_visible(keys, gtk_widget_get_visible(keys) == 0)));
             var side = PeoplePanel();
-            var stage = gtk_widget_get_allocated_width(owner.win) >= 940
-                ? Row(canvas.Widget, side) : Stack(canvas.Widget, side);
+            var stage = owner.Adaptive(canvas.Widget, side, 700);
             transport = Transport();
             var legend = HeatLegend();
             return Box(true, 7, toolbar, keys, now, stage, note, transport, legend, feed, foot);
@@ -90,10 +91,10 @@ internal sealed partial class Window
             gtk_widget_set_sensitive(watch, owner.launcher.Library.CanWatch);
             var seek = Row(ActionButton("−5 s", () => Jump(-5000)), play, ActionButton("+5 s", () => Jump(5000)));
             nint rounds = Row(previous, next);
-            bool narrow = gtk_widget_get_allocated_width(owner.win) < 1120;
             var actions = Row(seek, speed, Space(), watch);
-            var controls = Box(true, 3, TimelineMarks(), timeline, narrow ? Row(time, Space(), rounds) : Row(time, Space(), rounds, actions));
-            if (narrow) gtk_box_pack_start(controls, actions, false, true, 0);
+            var position = Row(time, Space(), rounds);
+            gtk_widget_set_hexpand(position, true);
+            var controls = Box(true, 3, TimelineMarks(), timeline, owner.Adaptive(position, actions, 1020, 6));
             if (!review.Segments.Any(piece => piece.Round.HasValue)) gtk_widget_set_no_show_all(rounds, true);
             return controls;
         }
@@ -208,7 +209,12 @@ internal sealed partial class Window
             gtk_range_set_value(timeline, Clock.Time);
             gtk_combo_box_set_active(speed, Array.FindIndex(MapClock.Speeds, speed => speed.Value == Clock.Speed));
             filling = false;
-            gtk_button_set_label(play, Clock.Playing ? "Pause" : "Play");
+            if (Clock.Playing != showingPause)
+            {
+                showingPause = Clock.Playing;
+                gtk_button_set_label(play, showingPause ? "Pause" : "Play");
+                owner.WithSymbol(play, showingPause ? "pause" : "play");
+            }
             gtk_widget_set_sensitive(next, RecordingSegment.Next(review.Segments, Clock.Time) is not null);
             ShowPeople();
             var kills = Moment.Recent(Clock.Time, RecordingPlaces.Feed).TakeLast(3)

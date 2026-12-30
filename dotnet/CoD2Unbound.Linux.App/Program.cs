@@ -12,12 +12,16 @@ internal sealed partial class Window
         try
         {
             if (LinuxDisplays.TryRunProbe(args)) return 0;
+            SetIdentity();
             if (gtk_init_check(0, 0) == 0)
             {
                 Console.Error.WriteLine("Open CoD2 Unbound from a graphical desktop.");
                 return 1;
             }
             initialized = true;
+            // gtk_init derives a capitalized default class from the process name.
+            gdk_set_program_class(DesktopId);
+            gtk_window_set_default_icon_from_file(Path.Combine(AppContext.BaseDirectory, "Assets", "mark-372.png"), 0);
             return Run(args);
         }
         catch (Exception error)
@@ -27,7 +31,7 @@ internal sealed partial class Window
             Console.Error.WriteLine($"{message} ({error.GetType().Name})");
             if (initialized)
             {
-                var dialog = gtk_dialog_new();
+                var dialog = Dialog();
                 gtk_window_set_title(dialog, "CoD2 Unbound");
                 gtk_container_add(gtk_dialog_get_content_area(dialog), gtk_label_new(message));
                 gtk_dialog_add_button(dialog, "Close", -7);
@@ -75,6 +79,8 @@ internal sealed partial class Window
         {
             SynchronizationContext.SetSynchronizationContext(null);
             window?.ReleaseTheme();
+            if (window != null)
+                foreach (var drawing in window.drawings.Values) g_object_unref(drawing);
             owner.DisposeAsync().AsTask().GetAwaiter().GetResult();
             launcher?.DisposeAsync().AsTask().GetAwaiter().GetResult();
         }

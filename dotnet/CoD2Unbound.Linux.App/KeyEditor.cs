@@ -76,7 +76,7 @@ internal sealed partial class Window
         bool replacing = app.Setup.HasStoredKey;
         string title = joining ? "Add your CD key to join" : replacing ? "Replace your CD key" : "Add your CD key";
         string action = joining ? "Save and Continue" : replacing ? "Replace Key" : "Save Key";
-        nint dialog = gtk_dialog_new();
+        nint dialog = Dialog();
         nint field = 0;
         string input;
         try
@@ -84,8 +84,8 @@ internal sealed partial class Window
             gtk_window_set_transient_for(dialog, win);
             gtk_window_set_modal(dialog, true);
             gtk_window_set_title(dialog, title);
-            gtk_dialog_add_button(dialog, "Cancel", -6);
-            nint save = Widget(gtk_dialog_add_button(dialog, action, -3), "primary");
+            DialogAction(dialog, "Cancel", -6);
+            nint save = Widget(DialogAction(dialog, action, -3), "primary");
             gtk_dialog_set_default_response(dialog, -3);
             var contents = Card(Text(title, "heading"), Text(replacing
                 ? "Your saved key stays in place until you choose Replace Key."

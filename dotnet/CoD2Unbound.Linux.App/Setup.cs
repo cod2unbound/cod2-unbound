@@ -278,7 +278,21 @@ internal sealed partial class Window
             gtk_label_set_justify(label,2);
             return label;
         }
-        List<nint> body=[Center(category,"eyebrow"),Center(title,"title"),Center(summary,"body"),banner];
+        nint Item(string icon, string label, string detail, string? state = null)
+        {
+            var caption = Grow(Box(true, 3, Text(label, "name"), Text(detail, "muted")));
+            var mark = Widget(Icon(icon, 19), "gold");
+            return state is null ? Row(mark, caption) :
+                Row(mark, caption, Widget(Icon("circle-check"), "success"), Text(state, "success"));
+        }
+        List<nint> body=[];
+        if (step == SetupStep.Welcome)
+        {
+            var mark = BrandMark(94);
+            gtk_widget_set_halign(mark, 3);
+            body.Add(mark);
+        }
+        body.AddRange([Center(category,"eyebrow"),Center(title,"title"),Center(summary,"body"),banner]);
         if(step==SetupStep.Data)
         {
             var choices=app.Copies.Select(c=>c.DataPath).ToList();
@@ -301,15 +315,18 @@ internal sealed partial class Window
             body.Add(SteamWatchPanel());
         }
         if(step==SetupStep.Welcome)
-            body.Add(Card(Text("What you’ll need","heading"),
-                Text("Choose your game folder from Steam, disc or an existing installation. The files stay where they are."),
-                Text("You can enter your CD key for online play now or add it later from your player card.","muted")));
+            body.Add(Card(Item("folder-open", "Your Call of Duty 2 folder",
+                    "Choose a Steam, disc or existing installation. The files stay where they are."),
+                Separator(), Item("key-round", "Your CD key",
+                    "Enter it for online play or add it later from your player card."),
+                Separator(), Item("user-round", "Your player",
+                    "Choose a name, a display mode and any settings you want to bring over.")));
         if(step==SetupStep.Personalize)
         {
             string[] modes=["borderless","exclusive","windowed"];
             if(!setupConfirming)
                 body.Add(Card(Text("Player name","heading"),SetupName(),Separator(),
-                    Row(Text("Display mode"),Space(),Select(["Borderless","Full screen","Windowed"],Array.IndexOf(modes,displayDraft),
+                    Row(Text("Display mode"),Space(),Choices(["Borderless","Full screen","Windowed"],Array.IndexOf(modes,displayDraft),
                         i=>{displayDraft=modes[i];return Task.CompletedTask;})),
                     Separator(),Row(Text("Bring your settings","heading"),Space(),
                         Button("Choose Profile…",ChooseSetupProfileAsync),Button("Choose Config…",async ()=>{
@@ -332,12 +349,16 @@ internal sealed partial class Window
                     Text("Review the settings before importing. The original profile stays in its folder.","muted")));
         }
         if(step==SetupStep.Ready)
-            body.Add(Card(Text("Game data found","success"),Text(setup.DataPath,"code"),Separator(),
-                Text(setup.Personalization?.Name??"Player name unchanged","heading"),
-                Text(setup.Personalization?.Display switch { "windowed"=>"Windowed", "exclusive"=>"Full screen",
-                    "borderless"=>"Borderless", _=>"Display unchanged" },"muted"),
-                Text(app.HasKeyDraft ? (app.DraftReplacesKey?"Replace the saved CD key":"Save your CD key") :
-                    setup.HasStoredKey?"Keep the saved CD key":"CD key skipped. Add it later from your player card.","muted")));
+            body.Add(Card(Item("folder-open", "Game data", setup.DataPath, "Found"),
+                Separator(), Item("key-round", "CD key",
+                    app.HasKeyDraft ? (app.DraftReplacesKey ? "Replace the saved CD key" : "Save your CD key") :
+                    setup.HasStoredKey ? "Keep the saved CD key" : "CD key skipped. Add it later from your player card."),
+                Separator(), Item("user-round", "Player", setup.Personalization?.Name ?? "Player name unchanged"),
+                Separator(), Item("monitor", "Display", setup.Personalization?.Display switch
+                {
+                    "windowed" => "Windowed", "exclusive" => "Full screen",
+                    "borderless" => "Borderless", _ => "Display unchanged"
+                })));
         bool reviewPending=step==SetupStep.Personalize && (!setupProfiles.IsEmpty || draft is { Accepted:false } || setupPrevious is not null || setupConfirming);
         async Task Advance()
         {
@@ -405,6 +426,12 @@ internal sealed partial class Window
             return Task.CompletedTask;
         }));
         if(setup.CanCancel)controls.Add(Button("Cancel",()=>{StopSteamWatch();if(app.CancelReview())ResetSetupEditor();return Task.CompletedTask;},"quiet"));
+        var progress = gtk_progress_bar_new();
+        gtk_progress_bar_set_fraction(progress, (double)setup.StepNumber / setup.Steps.Count);
+        gtk_widget_set_valign(progress, 3);
+        gtk_widget_set_size_request(progress, 104, -1);
+        RecordingAccessible(progress, "Setup progress");
+        controls.Add(progress);
         controls.Add(Text($"Step {setup.StepNumber} of {setup.Steps.Count}","muted"));
         controls.Add(Space());
         if(step is SetupStep.CrashReports or SetupStep.UsageData)
@@ -424,7 +451,7 @@ internal sealed partial class Window
         var form=Box(true,12,[..body]);
         gtk_widget_set_halign(form,3);
         gtk_widget_set_size_request(form,660,-1);
-        gtk_widget_set_margin_top(form,95);
+        gtk_widget_set_margin_top(form,step == SetupStep.Welcome ? 88 : 46);
         var footer=Widget(Row([..controls]),"footer");
         gtk_widget_set_halign(footer,3);
         gtk_widget_set_size_request(footer,760,-1);

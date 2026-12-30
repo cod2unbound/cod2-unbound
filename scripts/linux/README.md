@@ -66,6 +66,9 @@ another window cancels the key capture.
 
 ## Optional desktop integration
 
+On Wayland, register the launcher so the dock and window switcher can find
+its icon. The deb and Flatpak packages do this during installation.
+
 Run `./install-desktop.sh` from the extracted archive to register an application
 entry, server and setup links, configuration files and recordings for your
 account. If your desktop already has a default application for a file type,
@@ -75,8 +78,7 @@ or deleting the installation.
 For the AppImage, run the file with `--install-desktop` from its permanent
 location. Run it with `--uninstall-desktop` before moving, replacing or
 deleting the image. Install only one copy’s desktop integration at a time.
-Flatpak handles registration when you install the bundle. Opening a link
-asks you to review it.
+Opening a link asks you to review it.
 
 ## Add to Steam on Steam Deck
 

@@ -27,7 +27,7 @@ internal sealed partial class Window
             creditDocument = null;
             return section == AboutSection.Credits ? SelectCredit(0) : Task.CompletedTask;
         }, aboutSection == section ? "selected" : "button");
-        var tabs = Row(Tab("Acknowledgements", AboutSection.Credits), Tab("What's New", AboutSection.Notes),
+        var tabs = Segments(Tab("Acknowledgements", AboutSection.Credits), Tab("What's New", AboutSection.Notes),
             Tab("Help", AboutSection.Help), Button("Keyboard Shortcuts", () => Execute(ShellCommand.ShortcutHelp)));
         if (aboutSection == AboutSection.Overview) return tabs;
         var detail = aboutSection switch
@@ -75,7 +75,7 @@ internal sealed partial class Window
     {
         var releases = LinuxTips.Notes(launcher.Updates.State, launcher.Servers.Library);
         if (releases.IsEmpty)
-            return Card(Text("What's New", "heading"), Text("No release notes are saved on this computer.", "muted"));
+            return Empty("newspaper", "What's New", "No release notes are saved on this computer.");
         var shown = releases.FirstOrDefault(item => item.Version == releaseVersion) ?? releases[0];
         List<nint> rows =
         [
@@ -89,7 +89,10 @@ internal sealed partial class Window
         if (releaseVersion != null && shown.Version != releaseVersion)
             rows.Add(Text($"Version {releaseVersion} is unavailable. Showing saved notes for {shown.Version}.", "muted"));
         foreach (var note in shown.Notes)
-            rows.Add(Stack(Text(note.Tag, "eyebrow"), Text(note.Title, "heading"), Text(note.Detail)));
+        {
+            rows.Add(Separator());
+            rows.Add(Box(true, 5, Text(note.Tag, "eyebrow"), Text(note.Title, "heading"), Text(note.Detail)));
+        }
         return Card([.. rows]);
     }
 

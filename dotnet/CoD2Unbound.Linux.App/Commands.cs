@@ -178,7 +178,7 @@ internal sealed partial class Window
         }
         if(showHelp)
         {
-            List<nint> keys=[Row(Text("Keyboard shortcuts","heading"),Space(),Button("Done",()=>Execute(ShellCommand.ShortcutHelp)))];
+            List<nint> keys=[Row(Icon("keyboard",22),Text("Keyboard shortcuts","heading"),Space(),Button("Done",()=>Execute(ShellCommand.ShortcutHelp)))];
             foreach(var shortcut in LauncherShortcuts.All.Where(x=>Enabled(x.Command)))
                 keys.Add(Row(Text(shortcut.Title),Space(),Text(shortcut.Keys,"code")));
             return Card([..keys]);
@@ -201,6 +201,12 @@ internal sealed partial class Window
         }
         if(jumpOpen&&jumpBox!=0){gtk_widget_grab_focus(jumpBox);gtk_editable_set_position(jumpBox,-1);}
         else if(focusSearch&&searchBox!=0)gtk_widget_grab_focus(searchBox);
+        if (serverSearchCursor is { } cursor && searchBox != 0 && launcher.Desktop.Page == LinuxPage.Servers && !jumpOpen)
+        {
+            gtk_widget_grab_focus(searchBox);
+            gtk_editable_set_position(searchBox, cursor);
+        }
+        serverSearchCursor = null;
         focusSearch=false;
         var page=launcher.Desktop.Page;
         if(lastPage!=page && page==LinuxPage.Servers && launcher.Desktop.Review==null) ServerRefreshOnOpen();

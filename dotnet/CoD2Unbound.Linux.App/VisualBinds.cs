@@ -74,12 +74,14 @@ internal sealed partial class Window
             #custom { background: rgba(194,157,73,.35); }
             button:hover { border-color: #e7bf70; }
             """, -1, 0);
+        var keys = new List<(nint Widget, int Units)>();
         nint Tile(BindingCap cap)
         {
-            int width = cap.Width * 9 - 3;
+            int width = cap.Width * 7 - 3;
             if (cap.Code == 0)
             {
                 var gap = gtk_box_new(0, 0);
+                keys.Add((gap, cap.Width));
                 gtk_widget_set_size_request(gap, width, -1);
                 return gap;
             }
@@ -90,8 +92,9 @@ internal sealed partial class Window
             string label = cap.Legend ?? (key is { } known ? LinuxBindings.Label(known) : "—");
             string style = key == bindingKey ? "primary" : entry is null ? "button" :
                 entry.Actions.FirstOrDefault()?.Group.ToString() ?? "custom";
-            nint button = Button(label, () => SelectBindingKey(key!.Value), style, enabled);
+            nint button = Button(label, () => SelectBindingKey(key!.Value), style, enabled, icon: "");
             gtk_style_context_add_provider(gtk_widget_get_style_context(button), css, 610);
+            keys.Add((button, cap.Width));
             gtk_widget_set_size_request(button, width, 34);
             string hint = key switch
             {
@@ -109,8 +112,19 @@ internal sealed partial class Window
         nint legend;
         try
         {
-            var rows = BindingRows().Select(row => Box(false, 3, [.. row.Select(Tile)])).ToArray();
+            var layout = BindingRows().ToArray();
+            int units = layout.Max(row => row.Sum(cap => cap.Width));
+            var rows = layout.Select(row => Box(false, 3, [.. row.Select(Tile)])).ToArray();
             gtk_container_add(scroller, Box(true, 3, rows));
+            int pitch = 7;
+            On(scroller, "size-allocate", (SizeCallback)((widget, _, _) =>
+            {
+                int next = Math.Clamp((gtk_widget_get_allocated_width(widget) - 24) / units, 7, 11);
+                if (next == pitch) return;
+                pitch = next;
+                foreach (var key in keys)
+                    gtk_widget_set_size_request(key.Widget, key.Units * pitch - 3, -1);
+            }));
             nint Swatch(string groupName, string title)
             {
                 nint mark = Widget(gtk_box_new(0, 0), groupName);
@@ -202,7 +216,7 @@ internal sealed partial class Window
 
     nint BindingDialog(string title)
     {
-        nint dialog = gtk_dialog_new();
+        nint dialog = Dialog();
         gtk_window_set_title(dialog, title);
         gtk_window_set_transient_for(dialog, win);
         gtk_window_set_modal(dialog, true);

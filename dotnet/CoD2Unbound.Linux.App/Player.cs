@@ -22,7 +22,7 @@ internal sealed partial class Window
     [DllImport("libgtk-3.so.0")] static extern int gtk_editable_get_selection_bounds(nint entry, out int start, out int end);
     [DllImport("libgtk-3.so.0")] static extern void gtk_editable_select_region(nint entry, int start, int end);
 
-    nint PlayerButton() => Button("Player", async () =>
+    async Task TogglePlayer()
     {
         if (PlayerOpen) { await LeavePlayerAsync(); return; }
         if (!await LeaveAdvancedBindsAsync()) return;
@@ -32,7 +32,31 @@ internal sealed partial class Window
         playerColors = false;
         playerStart = playerEnd = card.Name.EnumerateRunes().Count();
         jumpOpen = showHelp = false;
-    }, PlayerOpen ? "selected" : "quiet", PlayerOpen || launcher.Desktop.Review is null);
+    }
+
+    nint PlayerName(string value)
+    {
+        var label = SingleLine(QuakeColors.Plain(value), "name");
+        var palette = lightAppearance ? PlayerLight : PlayerDark;
+        gtk_label_set_markup(label, string.Concat(QuakeColors.Runs(value).Select(run =>
+            $"<span foreground='{palette[run.Code]}'>{SecurityElement.Escape(run.Text)}</span>")));
+        return label;
+    }
+
+    nint PlayerButton(bool plate = false)
+    {
+        var name = PlayerName(homePlayer);
+        var detail = home?.ActiveLoadout is { } loadout ? loadout + " loadout" :
+            home?.NeedsKey == true ? "CD key needed" : "Player card";
+        var face = plate
+            ? Box(false, 10, Widget(Icon("dog-tag", 29), "dog-tag"),
+                Grow(Box(true, 3, name, SingleLine(detail, "muted"))), Icon("chevron-right", 13))
+            : Box(false, 6, Icon("dog-tag", 18), name);
+        var button = Tile("Player", face, TogglePlayer, plate ? "player-plate" : "quiet",
+            PlayerOpen || launcher.Desktop.Review is null);
+        gtk_widget_set_tooltip_text(button, QuakeColors.Plain(homePlayer) + " · " + detail);
+        return button;
+    }
 
     async Task<bool> LeavePlayerAsync()
     {
@@ -63,7 +87,7 @@ internal sealed partial class Window
         gtk_label_set_justify(tag, 2);
         nint version = Text(app.Settings.Engine == GameEdition.Original ? "COD2 · 1.3" : "COD2X · 1.4", "muted");
         gtk_label_set_xalign(version, .5f);
-        nint plate = Widget(Stack(tag, version), "footer");
+        nint plate = Widget(Box(true, 5, Icon("tags", 26), tag, version), "plate");
         gtk_widget_set_size_request(plate, 120, 94);
         gtk_widget_set_valign(plate, 1);
 
@@ -176,7 +200,8 @@ internal sealed partial class Window
         Preview();
         nint panel = Card([.. fields]);
         gtk_widget_set_size_request(panel, 680, -1);
-        gtk_widget_set_halign(panel, 1);
+        gtk_widget_set_halign(panel, 3);
+        gtk_widget_set_margin_top(panel, 28);
         if (body == 0) return panel;
         // Keep a supplied page owned by the window until the next render.
         gtk_widget_set_no_show_all(body, true);

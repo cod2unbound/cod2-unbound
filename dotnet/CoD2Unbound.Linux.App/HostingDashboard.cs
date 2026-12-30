@@ -42,11 +42,15 @@ internal sealed partial class Window
         var reach = launcher.Hosting.LoopbackOnly ? "This computer" :
             settings.Reach == HostedReach.Listed ? "The Internet" : "My network";
         var edition = view.Engine == GameEdition.Original ? "Original 1.3" : "CoD2x";
-        List<nint> info =
-        [
-            Row(Text(view.Name, "heading"), Space(), Text(view.PhaseText, view.CanJoin ? "success" : "muted")),
-            Text($"{view.Address}  ·  {edition}  ·  {reach}  ·  {(settings.Rules == HostedRules.Zpam ? "Competitive · zPAM" : "Public rules")}", "muted"),
-            Text($"{board.Map}  ·  {board.GameType}  ·  {board.PlayerCount} players"),
+        static nint Stat(string value, string caption) =>
+            Grow(Widget(Box(true, 4, SingleLine(value, "heading"), Text(caption, "muted")), "stat"));
+        var summary = Row(Stat(board.PlayerCount, "Players"),
+            Grow(Widget(Row(Scene(view.State.Status?.Map ?? "", 64),
+                Grow(Box(true, 4, SingleLine(board.Map, "heading"), Text(board.GameType, "muted")))), "stat")),
+            Stat(edition, settings.Rules == HostedRules.Zpam ? "Competitive · zPAM" : "Public rules"),
+            Stat(settings.Port.ToString(System.Globalization.CultureInfo.InvariantCulture), "UDP port"));
+        var header = Box(true, 6, Row(Grow(SingleLine(view.Name, "heading")),
+            Text(view.PhaseText, view.CanJoin ? "success" : "muted")),
             Row(Button("Refresh", PollHosting), Button("Next Map", async () =>
             {
                 await PollHosting();
@@ -66,15 +70,10 @@ internal sealed partial class Window
                 {
                     await SelectHostedAsync(profiles, profiles.Selected);
                     hostingEditing = true;
-                }), Button("Stop Server", () => StopHostedAsync(view), "danger", view.CanStop))
-        ];
+                }), Button("Stop Server", () => StopHostedAsync(view), "danger", view.CanStop)));
+        List<nint> info = [Text("How to join", "heading"), Text(reach, "muted"), Text(view.Address, "code")];
         if (run.Custom is { } custom) info.Add(Text(custom, "muted"));
         if (!run.HasAdmin) info.Add(Text("Set an admin password for the next start to enable server controls.", "muted"));
-        if (view.State.Status is not null && board.Players.IsEmpty)
-            info.Add(Text("No players connected.", "muted"));
-        foreach (var player in board.Players)
-            info.Add(Row(Text(QuakeColors.Plain(player.Name)), Space(), Text($"Score {player.Score}  ·  {player.Ping} ms", "muted"),
-                Button("Kick…", () => KickHostedAsync(view, settings, player), "danger", admin)));
         info.Add(Separator());
         info.Add(Row(Button("Copy Local Address", () => ServerCopyAsync(view.Address), "quiet"),
             Button(hostingAddresses?.Run == view.Run ? "Hide Network Addresses" : "Network Addresses", () =>
@@ -90,12 +89,7 @@ internal sealed partial class Window
                     .Select(item => item.Address.ToString());
                 hostingAddresses = (view.Run, HostedJoinAddresses.From(settings, addresses, launcher.Hosting.LoopbackOnly));
                 return Task.CompletedTask;
-            }, "quiet", !launcher.Hosting.LoopbackOnly),
-            Button(hostingLogRun == view.Run ? "Hide Log" : "Show Log", () =>
-            {
-                hostingLogRun = hostingLogRun == view.Run ? null : view.Run;
-                return PollHosting();
-            }, "quiet")));
+            }, "quiet", !launcher.Hosting.LoopbackOnly)));
         string? local = null;
         if (!launcher.Hosting.LoopbackOnly && view.State.Phase == HostedPhase.Running)
         {
@@ -112,9 +106,23 @@ internal sealed partial class Window
             }
             HostingListing(info, profiles, view, settings, local);
         }
-        if (hostingLogRun == view.Run)
-            info.Add(Text(hostingLog.Length > 0 ? hostingLog : "Waiting for the server log…", "code"));
-        return Card([.. info]);
+        var players = new List<nint> { Text("Players", "heading") };
+        if (view.State.Status is not null && board.Players.IsEmpty)
+            players.Add(Text("No players connected.", "muted"));
+        foreach (var player in board.Players)
+            players.Add(Row(Text(QuakeColors.Plain(player.Name)), Space(), Text($"Score {player.Score}  ·  {player.Ping} ms", "muted"),
+                Button("Kick…", () => KickHostedAsync(view, settings, player), "danger", admin)));
+        var log = Card(Row(Text("Server log", "heading"), Space(),
+            Button(hostingLogRun == view.Run ? "Hide Log" : "Show Log", () =>
+            {
+                hostingLogRun = hostingLogRun == view.Run ? null : view.Run;
+                return PollHosting();
+            }, "quiet", icon: "square-terminal")),
+            hostingLogRun == view.Run
+                ? Text(hostingLog.Length > 0 ? hostingLog : "Waiting for the server log…", "code")
+                : Text("Show recent messages from this server.", "muted"));
+        var panels = Adaptive(Grow(Stack(Card([.. info]), Card([.. players]))), Grow(log), 930, 12);
+        return Stack(header, summary, panels);
     }
 
     Task CopyHostedLink(string endpoint, GameEdition engine)

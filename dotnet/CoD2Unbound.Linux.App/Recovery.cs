@@ -36,7 +36,7 @@ internal sealed partial class Window
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                nint dialog = gtk_dialog_new();
+                nint dialog = Dialog();
                 try
                 {
                     gtk_window_set_title(dialog, "Couldn’t save this change");
@@ -46,9 +46,9 @@ internal sealed partial class Window
                         "Check your loadout folder permissions and available space.";
                     gtk_container_add(gtk_dialog_get_content_area(dialog), Card(Text(title, "heading"),
                         Text(problem, "warning"), Text("Retry the same change or discard it and use the version on disk.")));
-                    gtk_dialog_add_button(dialog, "Back to Configs", -6);
-                    gtk_dialog_add_button(dialog, "Discard Change", 1);
-                    Widget(gtk_dialog_add_button(dialog, "Try Again", -3), "primary");
+                    DialogAction(dialog, "Back to Configs", -6);
+                    DialogAction(dialog, "Discard Change", 1);
+                    Widget(DialogAction(dialog, "Try Again", -3), "primary");
                     gtk_dialog_set_default_response(dialog, -6);
                     gtk_widget_show_all(dialog);
                     int choice = gtk_dialog_run(dialog);
