@@ -179,6 +179,9 @@ not establish timing parity with another executable.
 
 ## Campaign window
 
+For a short check with a mouse and keyboard, use the
+[30-minute Mac playtest](playtest.md).
+
 Use CMake 3.19 or later and the matching platform client dependencies.
 Configure a separate plain client build. The project include adds an
 excluded executable and private workers. An ordinary game build never
