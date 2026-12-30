@@ -185,6 +185,7 @@ internal sealed partial class Window
         }
         headerbar button.close:hover { background:@bad; color:@ground; }
         menu,popover,tooltip { background:@glass; border:1px solid @edge; padding:6px; border-radius:12px; }
+        tooltip label,tooltip image { color:@ink; text-shadow:none; }
         menuitem { padding:6px 12px; border-radius:8px; color:@ink; }
         menuitem:hover,menuitem:hover label { background:@control; color:@prominent; }
         label,button label,button image,button drawingarea { color:inherit; text-shadow:none; }
