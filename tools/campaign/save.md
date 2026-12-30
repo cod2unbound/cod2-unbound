@@ -65,6 +65,10 @@ previous generation. This rolls back the private profile together with
 its checkpoint. The tool verifies that generation in a fresh worker
 before writing anything and keeps the backup intact.
 
+Version 35 leaves the number of rendered bullet marks out of the replay
+check. The same shots can leave different numbers of marks with and without
+a window. Shots and projectiles are still checked. Start fresh after version 34.
+
 Version 34 stores the mission switch for player protection from blast damage
 and whether an actor reached a node before a listener was waiting. A new
 order or leaving the goal cancels that pending event. Each version 33

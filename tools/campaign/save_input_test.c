@@ -5,8 +5,34 @@
 #include <stdio.h>
 #include <string.h>
 
+/* Exercise the native capture without a renderer or a game archive. */
+static struct {
+    SpProjectile grenades[1], burstsThisTick[1];
+    unsigned pending, shots, marks, throws, bursts, aimed, reloaded;
+} arms;
+static const SpField spProjectileFields[] = {SP_FIELD(SpProjectile, until, "u32"), {0}};
+#include "save_arms.inc"
+
+static void CheckWeaponReplay(void)
+{
+    SpBuffer silent = {0}, drawn = {0};
+    arms.shots = 10;
+    SpCaptureArms(&silent);
+    arms.marks = 2;
+    SpCaptureArms(&drawn);
+    assert(!silent.failed && !drawn.failed && silent.size && silent.size == drawn.size);
+    assert(!memcmp(silent.data, drawn.data, silent.size));
+    drawn.size = 0;
+    arms.shots++;
+    SpCaptureArms(&drawn);
+    assert(!drawn.failed && drawn.size == silent.size && memcmp(silent.data, drawn.data, silent.size));
+    SpClear(&silent);
+    SpClear(&drawn);
+}
+
 int main(void)
 {
+    CheckWeaponReplay();
     SpSave save = {0};
     SpLocalInput record = {.input = {.forward = -127, .right = 127, .use = 1,
         .buttons = 0x11005, .pitch = -83.5f, .yaw = 602.125f, .weapon = 57, .offhand = 19},
