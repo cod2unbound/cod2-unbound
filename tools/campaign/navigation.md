@@ -77,7 +77,10 @@ mission's actual waves.
   link to bound work on malformed data.
   At either end of a climb, a walking exit also checks the individual
   steps when the long sweep clears. Even a small rise between markers
-  can hide a ledge that blocks a soldier on the ground.
+  can hide a ledge that blocks a soldier on the ground. These steps
+  use the walking hull. Descents over 18 units also require floor
+  support at each step. The extra floor test can miss the ground
+  beneath elevated marks on a level crossing.
   At a scripted starting mark a swinging door can still catch one
   shoulder after opening. The soldier may take one estimated six-unit
   step sideways if that step and the whole remaining walk clear the

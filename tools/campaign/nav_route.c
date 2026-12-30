@@ -391,17 +391,22 @@ int NavWalkStep(const float *p, const float *to, float *next)
 /* A single chord through a flight of stairs can hit a riser near
    the landing. Recheck the same link with the grounded walking hull,
    including the last partial step. Bound work on malformed links. */
-int NavWalkClear(Nav *g, const float *from, const float *to, int stance)
+static int SweepSteps(Nav *g, const float *from, const float *to, int stance)
 {
     float p[3], next[3];
     memcpy(p,from,sizeof(p));
     for (int i = 0; i < 256; ++i) {
         if (!NavWalkStep(p,to,next)) return 1;
-        if (g->trace(g->context,p,next,stance|NAV_STEP)) return 0;
+        if (g->trace(g->context,p,next,stance)) return 0;
         if (NavDistance2(next,to) <= .01f) return 1;
         memcpy(p,next,sizeof(p));
     }
     return 0;
+}
+
+int NavWalkClear(Nav *g, const float *from, const float *to, int stance)
+{
+    return SweepSteps(g,from,to,stance|NAV_STEP);
 }
 
 /* A hinged door may still catch a shoulder at the edge of a scripted
@@ -447,11 +452,14 @@ static void CheckHull(Nav *g, const NavNode *from, NavLink *e, int hull)
     int ledge = !hull && e->ledge;
     if (!e->collision && !e->window && !e->drop && !ledge) {
         /* Leaving a climb, a long sweep can float above the lip while
-           the soldier's first grounded steps run straight into it. */
+           the soldier's first steps run straight into it. Use the same
+           sweeps as walking. Only a steep descent needs the additional
+           floor test, which can miss beneath elevated path marks. */
+        int support = from->pos[2] - to->pos[2] > 18 ? NAV_STEP : 0;
         if (!hull && !e->wallHop &&
             from->type && (!strcmp(from->type,"Negotiation End") ||
                            !strcmp(from->type,"Negotiation Begin")) &&
-            !NavWalkClear(g,from->pos,to->pos,NavStance(to->stance)))
+            !SweepSteps(g,from->pos,to->pos,support|NavStance(to->stance)))
             e->collision = 1;
         return;
     }
