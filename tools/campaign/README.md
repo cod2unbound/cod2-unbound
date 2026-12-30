@@ -382,6 +382,9 @@ For a known route, give `--route FILE` a private text file. Use up to
   combat and detours. Check the route for hazards such as minefields.
 * `look TICKS YAW PITCH KEYS` faces a direction and holds controls for
   the given number of input ticks. A negative pitch looks up.
+* `watch TICKS PITCH KEYS` looks along the compass bearing at a fixed
+  pitch. Use `h` to watch through a scope. Without a compass dot the
+  player waits in place. Only a visible target can prompt gunfire.
 * `aim TICKS X Y Z KEYS` turns from the current camera toward a fixed
   point. Use `h` to settle the sight and `hf` to shoot at a stationary
   prop on foot. Each tick uses ordinary mouse and key input. The driver

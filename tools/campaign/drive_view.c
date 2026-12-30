@@ -265,6 +265,16 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
                 if (!driver.camera.width) return;
                 out->yaw = Bearing(driver.camera.vieworg,leg->point);
                 out->pitch = Elevation(driver.camera.vieworg,leg->point);
+            } else if (leg->point[2]) {
+                /* Watch a compass bearing at the requested elevation.
+                   With no dot, wait in place and spend the input tick. */
+                vec3_t to;
+                if (!Compass(m,p,to)) {
+                    if (!--leg->ticks) ++driver.current;
+                    return;
+                }
+                out->yaw = Bearing(p,to);
+                out->pitch = leg->point[1];
             } else {
                 out->yaw = leg->point[0];
                 out->pitch = leg->point[1];

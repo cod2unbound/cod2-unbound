@@ -94,9 +94,14 @@ def drive_route(lines):
                 ticks, radius, keys = 0 if until == 'plant' else int(until), 0, '.'
                 if until != 'plant' and not 1 <= ticks <= 72000:
                     raise ValueError
-            elif words[0] == 'look':
-                _, length, yaw, pitch, keys = words
-                ticks, x, y = int(length), float(yaw), float(pitch)
+            elif words[0] in ('look', 'watch'):
+                if words[0] == 'watch':
+                    _, length, pitch, keys = words
+                    z = 1  # Use a compass bearing in place of fixed yaw.
+                else:
+                    _, length, yaw, pitch, keys = words
+                    x = float(yaw)
+                ticks, y = int(length), float(pitch)
                 if not (1 <= ticks <= 72000 and abs(x) <= 360 and abs(y) <= 85):
                     raise ValueError
             elif words[0] == 'aim':
