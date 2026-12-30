@@ -256,8 +256,25 @@ void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)
         out->yaw = o->aimYaw;
         /* Leave space to coast to a stop and stay outside the blast.
            Only a target already visible through the sight supplies range. */
-        if (!low && o->driving && o->armorRange > 0 && o->armorRange < 1200)
-            EngageArmor(t,o,out);
+        if (o->driving && o->armorRange > 0) {
+            if (o->armorRange < 1200) EngageArmor(t,o,out);
+            else {
+                /* In the Crusader the muzzle passes about 39 units below
+                   the sight. Aim at the upper hull on a long shot. */
+                out->pitch -= (float)atan2(36,o->armorRange)*(float)(180/M_PI);
+            }
+            /* Mouse input changes the requested bearing immediately.
+               Wait for the sight to follow it onto the hull before firing. */
+            float yaw = fabsf(remainderf(out->yaw-o->barrelYaw,360));
+            float pitch = fabsf(remainderf(out->pitch-o->barrelPitch,360));
+            if (yaw > atan2(48,o->armorRange)*(180/M_PI) ||
+                pitch > atan2(36,o->armorRange)*(180/M_PI)) {
+                t->lastSeen = now;
+                t->fire = 0;
+                strcat(out->keys,"h");
+                return;
+            }
+        }
         if (!low && !o->driving) {
             int crouch = strchr(out->keys,'c') != NULL, prone = strchr(out->keys,'z') != NULL;
             strcpy(out->keys,prone ? "z" : crouch ? "c" : "");

@@ -15,7 +15,7 @@ typedef struct {
     float pitch, yaw;
     int warning, plant, use, clip, reserve, reloading, canTopUp, armed;
     int seen, driving, mounted, swap;
-    float armorRange;
+    float armorRange, barrelPitch, barrelYaw;
     float aimPitch, aimYaw;
     char reply;
 } SpObservation;

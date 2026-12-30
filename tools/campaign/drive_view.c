@@ -346,6 +346,8 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
         SpEntity *tank = SpResolve(h,m->world->vehicle);
         o.mounted = 1;
         o.driving = tank && tank == SpResolve(h,h->entities[0].parent);
+        o.barrelPitch = h->state.viewAngles[0];
+        o.barrelYaw = h->state.viewAngles[1];
         o.armed = o.clip = 1;
     } else if (inv->current && !inv->disabled && !SpUsingBinoculars(inv->weaponState)) {
         o.armed = 1;

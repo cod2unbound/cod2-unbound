@@ -370,7 +370,10 @@ while the barrel catches up. A tank scans for visible guns and armour
 out to the fog and sight limits. It passes over targets screened by
 another visible vehicle. The driver estimates a 112-unit radius around
 the moving hull and checks from 16 units below it to 104 above it
-to allow for the lower barrel and uneven ground.
+to allow for the lower barrel and uneven ground. For automatic shots
+the driver waits for the barrel to point within an estimated 48 units
+horizontally and 36 vertically. From 1,200 units out it aims 36 units
+high to account for the difference between the sight and muzzle.
 
 For a known route, give `--route FILE` a private text file. Use up to
 512 instructions, with `#` for comments. These are control instructions only.

@@ -200,6 +200,29 @@ int main(void)
     c = (SpControls){0,12,"wa"};
     SpReact(&ridge,&armor,&c);
     CHECK(c.pitch == armor.aimPitch && !strchr(c.keys,'w'));
+    /* The requested bearing can change while the turret is still
+       sweeping across a friendly tank in the Libya column. */
+    SpObservation crossing = o;
+    crossing.armorRange = 6400;
+    crossing.aimYaw = 3.2f;
+    crossing.aimPitch = -5.5f;
+    crossing.barrelYaw = 337.9f;
+    crossing.barrelPitch = 0;
+    SpTactics sweep = {0};
+    c = (SpControls){0,12,"wd"};
+    SpReact(&sweep,&crossing,&c);
+    CHECK(!strcmp(c.keys,"wdh") && c.yaw == crossing.aimYaw);
+    CHECK(c.pitch < -5.7f && c.pitch > -6);
+    crossing.barrelYaw = 363.2f;
+    c = (SpControls){0,12,"wd"};
+    SpReact(&sweep,&crossing,&c);
+    CHECK(!strchr(c.keys,'f'));
+    crossing.barrelPitch = 360+c.pitch;
+    c = (SpControls){0,12,"wd"};
+    SpReact(&sweep,&crossing,&c);
+    CHECK(!strcmp(c.keys,"wdhf"));
+    o.barrelYaw = o.aimYaw;
+    o.barrelPitch = o.aimPitch;
     o.armorRange = 880;
     c = (SpControls){0,12,"wa"};
     SpReact(&t,&o,&c);
