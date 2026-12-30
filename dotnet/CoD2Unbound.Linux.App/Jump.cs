@@ -34,8 +34,13 @@ internal sealed partial class Window
             value => { jumpText = value; Search(false); });
         On(jumpBox, "activate", (Click)((_, _) => { if (jump.Selected is { } target) Queue(() => OpenJump(target)); }));
         Search(true);
-        return Card(Row(Text("Jump to…", "heading"), Space(), Button("Cancel", () => Execute(ShellCommand.Jump))),
-            jumpBox, jumpHolder, Text("↑ ↓  Move     Enter  Open     Esc  Cancel", "muted"));
+        var panel = Card(Row(Icon("search"), Text("Jump to…", "heading"), Space(),
+            Button("Cancel", () => Execute(ShellCommand.Jump), "quiet")),
+            jumpBox, jumpHolder, Separator(), Text("↑ ↓  Move     Enter  Open     Esc  Cancel", "muted"));
+        gtk_widget_set_size_request(panel, 620, -1);
+        gtk_widget_set_halign(panel, 3);
+        gtk_widget_set_margin_top(panel, 52);
+        return panel;
     }
 
     // Replace just the result rows. Keep the text field, insertion point and

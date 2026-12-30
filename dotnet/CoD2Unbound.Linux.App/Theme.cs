@@ -336,6 +336,7 @@ internal sealed partial class Window
         scale.horizontal trough highlight,scale.horizontal trough highlight:backdrop {
             background-image:none; background-color:@control; box-shadow:none; border-color:@control;
         }
+        progressbar.horizontal trough progress { background-image:none; background-color:@control; border-color:@control; }
         switch:checked,scale highlight,progressbar progress,check:checked { background:@control; color:@prominent; }
         check { min-width:16px; min-height:16px; border-radius:5px; }
         """;

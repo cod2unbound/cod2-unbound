@@ -278,6 +278,13 @@ internal sealed partial class Window
             gtk_label_set_justify(label,2);
             return label;
         }
+        nint Item(string icon, string label, string detail, string? state = null)
+        {
+            var caption = Grow(Box(true, 3, Text(label, "name"), Text(detail, "muted")));
+            var mark = Widget(Icon(icon, 19), "gold");
+            return state is null ? Row(mark, caption) :
+                Row(mark, caption, Widget(Icon("circle-check"), "success"), Text(state, "success"));
+        }
         List<nint> body=[];
         if (step == SetupStep.Welcome)
         {
@@ -308,10 +315,12 @@ internal sealed partial class Window
             body.Add(SteamWatchPanel());
         }
         if(step==SetupStep.Welcome)
-            body.Add(Card(Text("What you’ll need","heading"),
-                Row(Icon("folder-open"), Text("Choose your game folder from Steam, disc or an existing installation. The files stay where they are.")),
-                Separator(),
-                Row(Icon("key-round"), Text("You can enter your CD key for online play now or add it later from your player card.","muted"))));
+            body.Add(Card(Item("folder-open", "Your Call of Duty 2 folder",
+                    "Choose a Steam, disc or existing installation. The files stay where they are."),
+                Separator(), Item("key-round", "Your CD key",
+                    "Enter it for online play or add it later from your player card."),
+                Separator(), Item("user-round", "Your player",
+                    "Choose a name, a display mode and any settings you want to bring over.")));
         if(step==SetupStep.Personalize)
         {
             string[] modes=["borderless","exclusive","windowed"];
@@ -340,12 +349,16 @@ internal sealed partial class Window
                     Text("Review the settings before importing. The original profile stays in its folder.","muted")));
         }
         if(step==SetupStep.Ready)
-            body.Add(Card(Text("Game data found","success"),Text(setup.DataPath,"code"),Separator(),
-                Text(setup.Personalization?.Name??"Player name unchanged","heading"),
-                Text(setup.Personalization?.Display switch { "windowed"=>"Windowed", "exclusive"=>"Full screen",
-                    "borderless"=>"Borderless", _=>"Display unchanged" },"muted"),
-                Text(app.HasKeyDraft ? (app.DraftReplacesKey?"Replace the saved CD key":"Save your CD key") :
-                    setup.HasStoredKey?"Keep the saved CD key":"CD key skipped. Add it later from your player card.","muted")));
+            body.Add(Card(Item("folder-open", "Game data", setup.DataPath, "Found"),
+                Separator(), Item("key-round", "CD key",
+                    app.HasKeyDraft ? (app.DraftReplacesKey ? "Replace the saved CD key" : "Save your CD key") :
+                    setup.HasStoredKey ? "Keep the saved CD key" : "CD key skipped. Add it later from your player card."),
+                Separator(), Item("user-round", "Player", setup.Personalization?.Name ?? "Player name unchanged"),
+                Separator(), Item("monitor", "Display", setup.Personalization?.Display switch
+                {
+                    "windowed" => "Windowed", "exclusive" => "Full screen",
+                    "borderless" => "Borderless", _ => "Display unchanged"
+                })));
         bool reviewPending=step==SetupStep.Personalize && (!setupProfiles.IsEmpty || draft is { Accepted:false } || setupPrevious is not null || setupConfirming);
         async Task Advance()
         {
