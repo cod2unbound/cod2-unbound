@@ -110,9 +110,12 @@ int FleetInit(Fleet *f, SpWorld *w, SpLineTrace line, const VehicleDef *defs, un
         Waypoint *p = f->points[i];
         if (!p || !SpRead(w->records+i,"target")) continue;
         for (SpId id = w->bodies[i].target; id.generation; id = w->bodies[id.slot].nextTarget) {
-            if (!FleetPoint(f,id)) continue;
+            Waypoint *next = FleetPoint(f,id);
+            if (!next) continue;
             if (p->next.generation || id.slot == i) return 0;
             p->next = id;
+            next->previous = p->id;
+            ++next->incoming;
         }
         if (!p->next.generation) ++f->unresolved;
     }
@@ -218,6 +221,30 @@ static int Blocked(Fleet *f, Vehicle *v, const float *from, const float *to, SpR
     return f->line(f->world,a,b,v->id).fraction < 1;
 }
 
+/* A rotation marker can be a bend's control point beyond the edge
+   of the street. Where the incoming chord hits a wall, try the middle
+   of a quadratic turn. Stops, junctions and waited positions stay exact. */
+static void RoundTurn(Fleet *f, Vehicle *v, const Waypoint *p, float *goal)
+{
+    if (!p->rotate || !f->line || p->incoming != 1 || p->speed == 0 ||
+        p->id.generation == v->waitNode.generation || p->id.generation == v->junction.generation ||
+        strcmp(v->def->kind,"4_wheel") || !FleetPoint(f,p->previous) || !FleetPoint(f,p->next)) return;
+    SpEntity *e = f->world->host->entities;
+    const float *prev = e[p->previous.slot].pose.origin, *next = e[p->next.slot].pose.origin;
+    float a[] = {prev[0],prev[1],prev[2]+32}, b[] = {goal[0],goal[1],goal[2]+32};
+    SpRayHit wall = f->line(f->world,a,b,v->id);
+    if (wall.fraction <= 0 || wall.fraction >= 1 || wall.surface.generation || wall.normal[2] != 0) return;
+    float c[] = {next[0],next[1],next[2]+32};
+    float in = hypotf(a[0]-b[0],a[1]-b[1]), out = hypotf(c[0]-b[0],c[1]-b[1]);
+    float lead = fminf(v->cruise*INCHES_PER_MPH*v->look,.5f*fminf(in,out));
+    if (!(lead > 0)) return;
+    for (int j = 0; j < 2; ++j)
+        b[j] += .25f*lead*((a[j]-b[j])/in+(c[j]-b[j])/out);
+    if (f->line(f->world,a,b,v->id).fraction < 1 || f->line(f->world,b,c,v->id).fraction < 1) return;
+    goal[0] = b[0];
+    goal[1] = b[1];
+}
+
 int RouteStep(Fleet *f, Vehicle *v)
 {
     SpHost *h = f->world->host;
@@ -252,7 +279,9 @@ int RouteStep(Fleet *f, Vehicle *v)
             v->speed = 0;
             return SpEmit(h,v->id,"path_blocked");
         }
-        SpPose *dest = &h->entities[p->id.slot].pose;
+        SpPose waypoint = h->entities[p->id.slot].pose;
+        RoundTurn(f,v,p,waypoint.origin);
+        const SpPose *dest = &waypoint;
         float *o = e->pose.origin, delta[3], to[3];
         /* Start the authored route at this waypoint. Suspension then
            follows the road, without charging for a vertical journey. */

@@ -137,6 +137,12 @@ attempt. These are control choices for the test window.
   sideways component of one step. This estimated steering correction
   requires a clear sweep and a clear line from there to the same marker.
   The car still has to drive to that marker before the next notification.
+* A wheeled vehicle approaching a rotation marker behind a wall tries
+  the midpoint of a quadratic turn. The estimated lead on each side is
+  the current cruise speed times lookahead, capped at half the shorter
+  adjacent segment. Only unobstructed approaches and departures qualify.
+  The original marker still controls orientation and speed. Waits, stops
+  and branches keep their original positions.
 * Route interpolation, lookahead and coasting through short segments,
   default speed, acceleration and turn limits for missing definitions.
   A lower positive speed at the next marker is an estimated arrival

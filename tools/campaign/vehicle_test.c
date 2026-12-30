@@ -159,6 +159,48 @@ static void RoadsidePost(void)
     SpEnd(&h);
 }
 
+static SpRayHit TurnWall(SpWorld *w, const float *from, const float *to, SpId ignore)
+{
+    if (to[0] > 86 && from[0] <= 86)
+        return (SpRayHit){.fraction=(86-from[0])/(to[0]-from[0]),.normal={-1,0,0}};
+    return (SpRayHit){.fraction=1};
+}
+
+static void RotatingTurn(int wait)
+{
+    const char map[] =
+        "{\"classname\" \"script_vehicle\" \"vehicletype\" \"car\"}"
+        "{\"classname\" \"info_vehicle_node\" \"targetname\" \"a\" \"target\" \"b\" \"origin\" \"0 0 0\"}"
+        "{\"classname\" \"info_vehicle_node_rotate\" \"targetname\" \"b\" \"target\" \"c\" \"origin\" \"100 100 0\"}"
+        "{\"classname\" \"info_vehicle_node\" \"targetname\" \"c\" \"origin\" \"0 200 0\"}";
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    Fleet f;
+    const VehicleDef def = {.kind="4_wheel",.name="car",.maximum=10};
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,TurnWall,&def,1));
+    Vehicle *v = FleetFind(&f,h.entities[1].pose.id);
+    assert(v && RouteAttach(&f,v,h.entities[2].pose.id));
+    v->running = 1;
+    v->waitNode = h.entities[wait ? 3 : 4].pose.id;
+    float *p = h.entities[1].pose.origin;
+    float peak = 0;
+    for (int i = 0; i < 50 && v->running; ++i) {
+        assert(RouteStep(&f,v) && p[0] <= 86);
+        peak = fmaxf(peak,p[0]);
+    }
+    if (wait) {
+        assert(v->blocked && v->waitNode.slot == 3 && h.pending == 1);
+        assert(!strcmp(h.queue[0].name,"path_blocked"));
+    } else {
+        assert(!v->running && peak > 70 && !p[0] && p[1] == 200);
+        assert(h.pending == 2 && !strcmp(h.queue[0].name,"reached_wait_node"));
+        assert(!strcmp(h.queue[1].name,"reached_end_node"));
+    }
+    SpEnd(&h);
+}
+
 static SpRayHit Rise(SpWorld *w, const float *from, const float *to, SpId ignore)
 {
     float road = 30+.25f*from[0];
@@ -648,6 +690,8 @@ int main(void)
     SpPose a[32], b[32];
     RaisedMarker();
     RoadsidePost();
+    RotatingTurn(1);
+    RotatingTurn(0);
     BuriedMarker();
     HighRoad();
     ShellImpact();

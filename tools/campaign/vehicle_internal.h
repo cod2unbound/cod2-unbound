@@ -14,7 +14,8 @@ typedef struct {
 } VehicleDef;
 
 typedef struct {
-    SpId id, next;
+    SpId id, next, previous;
+    unsigned incoming;
     float speed, look;
     int rotate;
 } Waypoint;
