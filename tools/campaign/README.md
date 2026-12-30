@@ -450,6 +450,13 @@ For a known route, give `--route FILE` a private text file. Use up to
   At a plain `go` or `via` turn, the driver releases forward if momentum
   carries it around the mark. The estimated thresholds are 64 units of
   range, three units per step and a turn over 60 degrees.
+  On foot, append `YAW PITCH` to a `go` or `via` instruction to watch a
+  direction while walking. For example, `go 982 1212 294 18 c 95 -8`
+  watches the upper landing during a crouched approach. Leave out
+  W, A, S and D in this form. The driver picks the keyboard direction
+  that keeps the view within 22.5 degrees of the requested yaw while
+  moving toward the mark. A blocked walk returns to forward steering
+  for the usual detour. The view applies only to that waypoint.
 * `path X Y Z RADIUS` walks toward a fixed point on foot, using the
   same path graph as compass steering to go around obstacles. The
   arrival check is the same as for `go`. The point stays fixed during

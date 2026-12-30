@@ -14,6 +14,24 @@ int main(void)
     unsigned leg = 0;
     SpObservation exposed = {.tick=29,.warning=1,.seen=1,.pitch=3};
     SpControls step;
+    /* Climb east while looking up the stairs to the north. */
+    SpLeg stairs = {.keys="c",.facing=1,.yaw=95,.pitch=-8};
+    SpDriveWalk(&stairs,0,0,&step);
+    CHECK(step.yaw == 90 && step.pitch == -8 && !strcmp(step.keys,"dc"));
+    stairs.yaw = -50;
+    SpDriveWalk(&stairs,5,0,&step);
+    CHECK(step.yaw == -40 && !strcmp(step.keys,"wac"));
+    stairs.yaw = 180;
+    SpDriveWalk(&stairs,0,0,&step);
+    CHECK(step.yaw == 180 && !strcmp(step.keys,"sc"));
+    stairs.yaw = -179;
+    SpDriveWalk(&stairs,179,0,&step);
+    CHECK(step.yaw == 179 && !strcmp(step.keys,"wc"));
+    SpDriveWalk(&stairs,179,1,&step);
+    CHECK(!strcmp(step.keys,"c"));
+    stairs.facing = 0;
+    SpDriveWalk(&stairs,0,0,&step);
+    CHECK(step.yaw == 0 && step.pitch == 0 && !strcmp(step.keys,"wc"));
     CHECK(!SpDriveMove(route,3,&leg,&exposed,&step) && !leg);
     exposed.tick++;
     CHECK(SpDriveMove(route,3,&leg,&exposed,&step) && leg == 1 && route[1].ticks == 1);

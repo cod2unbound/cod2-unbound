@@ -81,7 +81,14 @@ def drive_route(lines):
         slot = ticks = 0
         radius = 14
         x = y = z = 0
+        view = ''
         try:
+            if (words[0] == 'via' and len(words) == 5) or (words[0] == 'go' and len(words) == 8):
+                yaw, pitch = map(float, words[-2:])
+                words = words[:-2]
+                if not (abs(yaw) <= 360 and abs(pitch) <= 85) or set(words[-1]) & set('wasd'):
+                    raise ValueError
+                view = f'^{yaw} {pitch} '
             if words[0] == 'sight':
                 _, height = words
                 sight = int(height)
@@ -141,7 +148,7 @@ def drive_route(lines):
         except ValueError as exc:
             raise ValueError(f'invalid drive instruction on line {n}') from exc
         prefix = f'@{sight} ' if sight else ''
-        result.append(f'{prefix}{slot} {ticks} {x} {y} {z} {radius} {keys};')
+        result.append(f'{prefix}{view}{slot} {ticks} {x} {y} {z} {radius} {keys};')
     return ''.join(result)
 
 

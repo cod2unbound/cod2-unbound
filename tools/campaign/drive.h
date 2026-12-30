@@ -10,6 +10,8 @@ typedef struct {
     unsigned ticks, node;
     char keys[12];
     unsigned sight;
+    int facing;
+    float yaw, pitch;
 } SpLeg;
 typedef struct {
     unsigned tick;
@@ -45,6 +47,7 @@ typedef struct { float start[3]; unsigned steps; } SpWalkProgress;
 int SpDriveLoop(SpWalkProgress *, const float *, int);
 int SpDriveTurn(const float *, const float *, const float *);
 int SpDriveCoast(const float *, const float *, const float *);
+void SpDriveWalk(const SpLeg *, float, int, SpControls *);
 void SpDriveFacing(SpObservation *, const float *);
 int SpDriveMove(SpLeg *, unsigned, unsigned *, const SpObservation *, SpControls *);
 void SpDriveTank(SpDetour *, unsigned, unsigned, float, SpControls *);

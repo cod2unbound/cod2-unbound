@@ -43,11 +43,19 @@ int SpDriveStart(Nav *g)
             if (driver.count == 1 || leg[-1].sight != leg->sight)
                 fprintf(stderr,"Drive sight %u from leg %u\n",leg->sight,driver.count-1);
         }
+        if (*p == '^') {
+            if (sscanf(p,"^%f %f%n",&leg->yaw,&leg->pitch,&bytes) != 2 || p[bytes] != ' ' ||
+                !(fabsf(leg->yaw) <= 360 && fabsf(leg->pitch) <= 85)) return 0;
+            leg->facing = 1;
+            p += bytes+1;
+            bytes = 0;
+        }
         unsigned slot = 0;
         if (sscanf(p,"%u %u %f %f %f %f %11[.a-z1-4];%n",&slot,&leg->ticks,
                    leg->point,leg->point+1,leg->point+2,&leg->radius,leg->keys,&bytes) != 7 ||
             !bytes || !isfinite(leg->point[0]+leg->point[1]+leg->point[2]+leg->radius)) return 0;
         p += bytes;
+        if (leg->facing && (leg->ticks || leg->radius <= 0 || strpbrk(leg->keys,"wasd"))) return 0;
         if (slot) {
             unsigned i = 0;
             while (i < g->count && g->nodes[i].id.slot != slot) ++i;
@@ -338,9 +346,9 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
                 break;
             }
             int coast = !tank && !strcmp(leg->keys,".") && SpDriveCoast(driver.previous,p,leg->point);
-            strcpy(out->keys,coast ? "" : "w");
-            if (strcmp(leg->keys,".")) strcat(out->keys,leg->keys);
-            out->yaw = Bearing(p,leg->point);
+            SpLeg walk = *leg;
+            if (tank || driver.stuck >= 8) walk.facing = 0;
+            SpDriveWalk(&walk,Bearing(p,leg->point),coast,out);
             break;
         }
         if (leg->radius < 0) driver.lastPlan = 0;
@@ -437,8 +445,8 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
         }
     }
     driver.detour.turning = o.driving && strpbrk(out.keys,"ad") && !strpbrk(out.keys,"ws");
-    driver.walking = strchr(out.keys,'w') != NULL;
     const SpLeg *active = driver.current < driver.count ? driver.legs+driver.current : NULL;
+    driver.walking = strchr(out.keys,'w') || (active && active->facing && strpbrk(out.keys,"asd"));
     if (!driver.walking || o.driving || (active && active->radius && !FollowingPath(active)))
         driver.progress.steps = 0;
     float scale = fmaxf(.01f,.1f*SpShockSensitivity(&m->display));

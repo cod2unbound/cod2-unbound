@@ -70,6 +70,18 @@ int SpDriveCoast(const float *previous, const float *p, const float *to)
     return distance2 < 64*64 && speed2 > 3*3 && (dot < 0 || 4*dot*dot < speed2*distance2);
 }
 
+/* The eight keyboard directions let us keep an exact walking bearing
+   and look within half a sector of the requested view. Positive yaw
+   looks left, so the matching step is to the right. */
+void SpDriveWalk(const SpLeg *leg, float bearing, int coast, SpControls *out)
+{
+    static const char *const steps[] = {"w","wd","d","sd","s","sa","a","wa"};
+    int turn = leg->facing ? (int)lroundf(remainderf(leg->yaw-bearing,360)/45) : 0;
+    *out = (SpControls){leg->facing ? leg->pitch : 0,bearing+45*turn,""};
+    if (!coast) strcpy(out->keys,steps[(turn+8)%8]);
+    if (strcmp(leg->keys,".")) strcat(out->keys,leg->keys);
+}
+
 /* A path mark above open ground need not be at the player's feet.
    Keep the ordinary height test on authored climbs and vaults. */
 int SpDriveAtNode(const Nav *g, const float *p, const float *q, float r, const NavLink *edge)
