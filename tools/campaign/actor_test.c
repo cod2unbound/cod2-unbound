@@ -6,6 +6,7 @@
 static int Trace(void *ctx, const float *from, const float *to, int stance)
 {
     int wall = *(int *)ctx;
+    if (wall == 16 && stance) return to[0] < 52 && to[1] != 0;
     if (wall == 15 && stance) return from[0] < 30 && from[1] < -10 && to[0] == 195;
     if (wall == 14 && (stance & NAV_STEP)) return from[0] < 60 && to[0] >= 60;
     if (wall == 13 && stance && from[0] == 60 && from[1] == 24)
@@ -473,6 +474,24 @@ static void CrowdedStart(void)
         assert(ActorTick(&squad) && p[0] >= before && p[0]-before <= 6.01f);
     }
     assert(a->arrived);
+    /* A second rank blocks the return to a junction in a narrow lane.
+       The link out of that junction requires a hop. A different walking
+       node on this side of the crowd also leads to the order. */
+    NavLink exits[] = {edge,{.to=1,.cost=380,.clearance=12}};
+    g.links = exits;
+    nodes[2].first = nodes[2].count = 1;
+    p[0] = 15;
+    a->anchor = 2;
+    h.entities[0].pose.origin[0] = -15;
+    wall = 8;
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    assert(ActorTick(&squad) && a->anchor == 0 && p[0] > 15 && p[0] <= 21);
+    for (int tick = 0; tick < 80 && !a->arrived; ++tick) assert(ActorTick(&squad));
+    assert(a->arrived);
+    h.entities[0].pose.origin[0] = -100;
+    nodes[2].first = nodes[2].count = 0;
+    g.links = &edge;
+    wall = 0;
     g.groundMarks = 0;
     nodes[0].pos[0] = 0;
     a->agent.stances = NAV_ANY;
@@ -618,6 +637,56 @@ static void CrowdedCorner(void)
         for (int i = 0; i < 80 && !a->arrived; ++i) assert(ActorTick(&squad));
         assert(a->arrived && b->arrived && !g.dangerCount);
     }
+    /* The only passage is blocked between its endpoints. A soldier
+       waiting inside a large area can step aside within it. */
+    wall = 16;
+    nodes[0].count = 1;
+    links[0].to = 1;
+    nodes[1].pos[1] = 0;
+    h.entities[2].pose.origin[0] = -120;
+    float *walker = h.entities[0].pose.origin, *waiting = h.entities[1].pose.origin;
+    memcpy(walker,(float[3]){28,0,0},sizeof(nodes[0].pos));
+    memcpy(waiting,(float[3]){60,0,0},sizeof(nodes[0].pos));
+    a->anchor = 0;
+    assert(ActorOrder(&squad,a,ACT_NODE,3,NULL,(SpId){0}));
+    a->next = 1;
+    b->radius = 10;
+    nodes[4].pos[0] = 60;
+    nodes[4].pos[1] = 0;
+    assert(ActorTick(&squad) && b->arrived && walker[0] == 28);
+    assert(NavDistance2(waiting,nodes[4].pos) <= b->radius*b->radius);
+    b->radius = 100;
+    nodes[4].cover = 1;
+    memcpy(waiting,nodes[4].pos,sizeof(nodes[4].pos));
+    assert(ActorTick(&squad) && NavDistance2(waiting,nodes[4].pos) == 0);
+    nodes[4].cover = 0;
+    for (int i = 0; i < 80 && !a->arrived; ++i) {
+        float before[] = {waiting[0],waiting[1],waiting[2]};
+        assert(ActorTick(&squad) && b->arrived && b->goal == 4);
+        assert(NavDistance2(before,waiting) <= 36.01f);
+        assert(NavDistance2(waiting,nodes[4].pos) <= b->radius*b->radius);
+        assert(NavDistance2(walker,waiting) >= 30*30);
+    }
+    assert(a->arrived);
+    /* A follower is already close enough to his leader, but is standing
+       on another man's exact mark. Going around cannot reach that mark. */
+    wall = 0;
+    memcpy(waiting,nodes[1].pos,sizeof(nodes[1].pos));
+    memcpy(walker,(float[3]){88,0,0},sizeof(nodes[0].pos));
+    b->radius = 300;
+    b->anchor = 1;
+    assert(ActorOrder(&squad,b,ACT_FOLLOW,-1,NULL,h.entities[2].pose.id));
+    a->anchor = 0;
+    a->radius = 4;
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    a->next = 1;
+    for (int i = 0; i < 80 && !a->arrived; ++i) {
+        float before[] = {waiting[0],waiting[1],waiting[2]};
+        assert(ActorTick(&squad) && b->arrived && b->order == ACT_FOLLOW);
+        assert(NavDistance2(before,waiting) <= 36.01f);
+        assert(NavDistance2(walker,waiting) >= 30*30);
+    }
+    assert(a->arrived && NavDistance2(walker,nodes[1].pos) < .01f);
     SpEnd(&h);
 }
 

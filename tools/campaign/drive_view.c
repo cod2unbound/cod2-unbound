@@ -35,6 +35,14 @@ int SpDriveStart(Nav *g)
         if (driver.count == sizeof(driver.legs)/sizeof(driver.legs[0])) return 0;
         SpLeg *leg = driver.legs+driver.count++;
         int bytes = 0;
+        if (*p == '@') {
+            if (sscanf(p,"@%2u%n",&leg->sight,&bytes) != 1 || p[bytes] != ' ' ||
+                !leg->sight || leg->sight > 72) return 0;
+            p += bytes+1;
+            bytes = 0;
+            if (driver.count == 1 || leg[-1].sight != leg->sight)
+                fprintf(stderr,"Drive sight %u from leg %u\n",leg->sight,driver.count-1);
+        }
         unsigned slot = 0;
         if (sscanf(p,"%u %u %f %f %f %f %11[.a-z1-4];%n",&slot,&leg->ticks,
                    leg->point,leg->point+1,leg->point+2,&leg->radius,leg->keys,&bytes) != 7 ||
@@ -137,7 +145,8 @@ static void Observe(SpMission *m, SpObservation *o)
             p = feet;
         }
         vec3_t q;
-        for (unsigned k = 0; SpDriveSample(p,c->viewaxis[1],k,o->warning,q); ++k) {
+        unsigned sight = leg && !o->mounted ? leg->sight : 0;
+        for (unsigned k = 0; SpDriveSample(p,c->viewaxis[1],k,o->warning,sight,q); ++k) {
             float d = NavDistance2(c->vieworg,q);
             if (d >= best || !SpInFrame(c->vieworg,c->viewaxis[0],q,c->fov_x,c->fov_y,driver.lens)) continue;
             if (!SpDriveSight(w,c->vieworg,q,me) ||

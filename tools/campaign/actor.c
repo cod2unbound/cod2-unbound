@@ -629,25 +629,26 @@ static int NextLink(SpSquad *s, SpSoldier *a, int goal)
     return RegroupRoute(s,a,goal,next);
 }
 
-/* An isolated starting mark can be closer than the entrance to a
-   passage. Check the floor along a longer join before walking toward
-   the nearest linked node that offers a route to this order. */
+/* An isolated mark or a crowd can cut off the start of the route.
+   Check the floor along a longer join before walking toward the
+   nearest linked node that offers a route to this order. */
 static int LeaveMark(SpSquad *s, SpSoldier *a, int goal)
 {
     Nav *g = s->nav;
-    if (!s->scripted || g->nodes[a->anchor].count) return 0;
+    if (!s->scripted) return 0;
     const float *p = Pos(s,a);
     int best = -1;
     float distance = 0;
     for (unsigned i = 0; i < g->count; ++i) {
         const NavNode *n = g->nodes+i;
-        if (!n->count) continue;
+        if (!n->count || (int)i == a->anchor) continue;
         float d = NavDistance2(p,n->pos);
         if ((best >= 0 && d >= distance) || d > NAV_APPROACH*NAV_APPROACH ||
             !NavAllowed(g,i,a->agent) || !Clear(s,a,n->pos)) continue;
         if (d > NAV_WALK_UNITS*NAV_WALK_UNITS &&
             (!g->groundMarks || !NavWalkClear(g,p,n->pos,a->stance))) continue;
-        if (NavNext(g,i,goal,a->agent,NULL) < 0) continue;
+        int next = NavNext(g,i,goal,a->agent,NULL);
+        if (next < 0 || next == a->anchor) continue;
         best = i;
         distance = d;
     }
@@ -751,8 +752,12 @@ static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
     if (a->next < 0 && a->anchor != goal && !from->count && LeaveMark(s,a,goal))
         return "leave-mark";
     if (a->next < 0 && NavDistance2(Pos(s, a), from->pos) > .01f) {
-        if (!JoinLink(s,a,goal))
-            return Walk(s,a,from->pos) ? "approach-anchor" : "blocked-anchor";
+        if (!JoinLink(s,a,goal)) {
+            if (Walk(s,a,from->pos)) return "approach-anchor";
+            if (a->order == ACT_NODE && a->anchor != goal && from->count &&
+                Occupied(s,a,a->anchor) && LeaveMark(s,a,goal)) return "leave-crowd";
+            return "blocked-anchor";
+        }
     }
     if (a->anchor == goal)
         return Walk(s, a, to) ? "approach-goal" : "blocked-goal";
@@ -803,6 +808,54 @@ static int AtGoal(SpSquad *s, SpSoldier *a, const float *from, const float *to, 
 {
     return NavDistance2(from,to) <= radius*radius &&
            (!a->volume.generation || (s->inVolume && s->inVolume(a->volume,from)));
+}
+
+/* A regroup area can span the only doorway. Once a teammate with
+   a tighter order runs out of room on a walking link, the waiting
+   soldier can take one step without leaving the assigned area.
+   A follower can also be standing on the destination itself. */
+static void ClearPassage(SpSquad *s, SpSoldier *a, const float *to, float radius)
+{
+    int follower = a->order == ACT_FOLLOW;
+    if (!s->scripted || !a->arrived || !a->agent.who.slot ||
+        a->noclip || a->volume.generation || radius < NAV_WALK_UNITS ||
+        (!follower && (a->order != ACT_NODE || s->nav->nodes[a->goal].cover)) ||
+        !(s->nav->world->bodies[a->agent.who.slot].contents & 0x02000000)) return;
+    float *p = Pos(s,a);
+    for (unsigned i = 0; i < s->count; i++) {
+        SpSoldier *b = s->soldiers+i;
+        if (b->order != ACT_NODE || b->arrived || b->passive || b->noclip ||
+            b->agent.team != a->agent.team || b->radius >= radius ||
+            b->next < 0 || b->anchor < 0 || b->hopStep || !Alive(s,b)) continue;
+        if (follower) {
+            if (b->next != b->goal || b->goal != a->anchor ||
+                NavDistance2(p,s->nav->nodes[b->goal].pos) >= 30*30) continue;
+        } else if (b->goal == a->goal) continue;
+        const float *q = Pos(s,b);
+        if (fabsf(q[0]-p[0]) > 30+NAV_WALK_UNITS || fabsf(q[1]-p[1]) > 30+NAV_WALK_UNITS)
+            continue;
+        float step[3];
+        if (!NavWalkStep(q,s->nav->nodes[b->next].pos,step)) continue;
+        float x = step[0]-p[0], y = step[1]-p[1];
+        if (x*x+y*y >= 30*30 || fabsf(step[2]-p[2]) >= 72 ||
+            NavDistance2(step,p) >= NavDistance2(q,p)) continue;
+        const NavLink *edge = NavEdge(s->nav,b->anchor,b->next);
+        if (!edge || edge->clearance || edge->ladder ||
+            !s->nav->trace || s->nav->trace(s->nav->context,q,p,b->stance)) continue;
+        float dx = step[0]-q[0], dy = step[1]-q[1];
+        float left[] = {q[0]-dy,q[1]+dx,q[2]}, right[] = {q[0]+dy,q[1]-dx,q[2]};
+        if (!follower && (Clear(s,b,left) || Clear(s,b,right))) continue;
+        const float delta[][2] = {{-dy,dx},{dy,-dx},{dx,dy}};
+        for (unsigned j = 0; j < sizeof(delta)/sizeof(*delta); j++) {
+            float dest[] = {p[0]+delta[j][0],p[1]+delta[j][1],p[2]};
+            if (NavDistance2(dest,q) <= NavDistance2(p,q) || !AtGoal(s,a,dest,to,radius) ||
+                !Clear(s,a,dest) || !NavWalkClear(s->nav,p,dest,a->stance)) continue;
+            memcpy(p,dest,sizeof(dest));
+            s->moves++;
+            Log(s,a,"make-room");
+            return;
+        }
+    }
 }
 
 static int Arrive(SpSquad *s, SpSoldier *a, int node)
@@ -948,9 +1001,10 @@ static int Think(SpSquad *s, SpSoldier *a)
     }
     if (!to)
         Log(s, a, "hold");
-    else if (AtGoal(s,a,Pos(s,a),to,radius))
+    else if (AtGoal(s,a,Pos(s,a),to,radius)) {
+        ClearPassage(s,a,to,radius);
         return Arrive(s,a,node);
-    else {
+    } else {
         a->arrived = a->pendingGoal = 0;
         const char *action = Advance(s, a, to, node);
         Log(s, a, action);

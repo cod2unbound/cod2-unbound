@@ -75,9 +75,12 @@ mission's actual waves.
   retries with the soldier’s estimated six-unit steps. Each sweep starts
   and ends on the local surface. The search stops after 256 steps per
   link to bound work on malformed data.
-  At either end of a climb, a walk down more than one step also checks
-  the individual steps when the long sweep clears. The long sweep
-  can pass above a ledge that blocks a soldier on the ground.
+  At either end of a climb, a walking exit also checks the individual
+  steps when the long sweep clears. Even a small rise between markers
+  can hide a ledge that blocks a soldier on the ground. These steps
+  use the walking hull. Descents over 18 units also require floor
+  support at each step. The extra floor test can miss the ground
+  beneath elevated marks on a level crossing.
   At a scripted starting mark a swinging door can still catch one
   shoulder after opening. The soldier may take one estimated six-unit
   step sideways if that step and the whole remaining walk clear the
@@ -373,6 +376,11 @@ can join an open walking link from the side after a clear hull sweep.
 The same rule applies when an order changes mid-link and a wall or
 squadmate blocks the first step back. The estimated 36-unit limit measures the
 distance to the walking segment, including both endpoints.
+If the soldier cannot join the link or take even a sidestep back to an
+occupied junction, a scripted node order can use the same grounded
+walk as an isolated starting mark. The new start must have a route
+that does not immediately return to the blocked junction. A soldier
+still has to reach the original goal within its assigned radius.
 When two junctions are occupied a walking route can round a corner
 after checking the sweep to its successor. Movement still checks other
 actors on every step. If the shortcut is blocked, a soldier still at
@@ -389,6 +397,15 @@ walking link from nearby, even if the shortest exit leads straight
 to the mark. The step from his actual position must still fit.
 If there is no other way the soldier keeps the original route and
 normal collision checks.
+A soldier already inside a regroup area can make room for a teammate
+on a walking link with a tighter order. This is an estimate. If the
+next step would meet the waiting soldier and both sidesteps are blocked,
+the waiting soldier tries a step sideways or ahead within the area.
+If a follower has reached his leader's area and is standing on the
+last node of a teammate's walk, he can also move aside there. The
+walker cannot go around the follower to reach an occupied destination.
+The step needs a clear hull and floor. Cover, exact marks and volume
+orders keep their positions. The original order and arrival stay valid.
 Ladders and jumps require their starting point.
 Changing a soldier's origin with `teleport`, `setorigin` or a field write
 clears the old link and local detour. The next step uses the new position

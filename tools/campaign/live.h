@@ -83,7 +83,7 @@ SP_API void SpSetAliasLookup(int (*lookup)(const char *));
 SP_API void SpUsePlayErrors(void);
 SP_API SpMission *SpMissionStart(const char *script, SpContact contact);
 SP_API int SpMissionTick(SpHost *);
-SP_API int SpMissionTakePrimary(SpId);
+SP_API int SpMissionTakePrimary(SpId, int fixedAmmo);
 SP_API void SpMissionFinish(void);
 SP_API int SpMissionSweep(const char *script);
 SP_API int SpMissionSweepMap(const char *, SpContact);

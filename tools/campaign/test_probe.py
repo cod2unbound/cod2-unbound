@@ -15,6 +15,14 @@ BUILD = Path(sys.argv.pop(1))
 
 
 class ScriptTests(unittest.TestCase):
+    def test_drive_sight(self):
+        self.assertEqual(play.drive_route(['compass 30', 'sight 48', 'move 1 0 w',
+                                           'compass 50', 'sight 0', 'compass 60']),
+                         '0 30 0 0 0 0 .;@48 0 1 0.0 0 -1 14 w;@48 0 50 0 0 0 0 .;0 60 0 0 0 0 .;')
+        for value in ('-1', '73', '23.5', '12 2'):
+            with self.assertRaises(ValueError):
+                play.drive_route(['sight ' + value, 'compass 500'])
+
     def test_drive_seed(self):
         for value in ('0', '1', '4294967295'):
             self.assertEqual(play.drive_seed(value), int(value))
@@ -1015,7 +1023,7 @@ seta sensitivity "3"; quit
         setup += b'rumble test 100 200 0\n2\n0 1\n1 0\n2\n0 0\n1 0\n'
         setup += b'weapon dummy 2 4 4 4\ngun dummy xmodel/prop_test\nprojectile dummy xmodel/flying_test\nshot dummy test_voice\nballistics dummy 90 40 400 800 10\n'
         setup += (b'weapon rifle 1 5 30 25\ngun rifle xmodel/test_rifle\n'
-                  b'weapon sidearm 1 8 40 40\nweapon launcher 1 1 3 3\ngun launcher xmodel/test_launcher\n')
+                  b'weapon sidearm 1 8 40 40\nweapon launcher 1 1 4 0\ngun launcher xmodel/test_launcher\n')
         setup += b'clip swing 3 20 0\ntag xmodel/arm joint 1 0 0 0 1 0 0 0 1 0 0 3\n'
         setup += b'tag xmodel/arm idle 1 0 0 0 1 0 0 0 1 0 0 4\n'
         payload = sweep.script_input({'maps/demo.gsc': b"""
