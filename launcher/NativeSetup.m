@@ -31,71 +31,112 @@ static NSArray<NSString *> *LauncherGameDataCandidates(void)
     return candidates;
 }
 
-static NSString *const CrossOverBottles = @"Library/Application Support/CrossOver/Bottles";
 static NSString *const WinePrefix = @".wine";
+static NSString *const HeroicGames = @"Games/Heroic";
+static NSString *const LutrisGames = @"Games/Lutris";
+
+static NSArray<NSString *> *LauncherBottleRoots(void)
+{
+    return @[@"Library/Application Support/CrossOver/Bottles", @".cxoffice",
+             @"Whisky/Bottles", @"Games/Whisky", HeroicGames, @"Games/Heroic/Prefixes",
+             @"Games/Heroic/Prefixes/default", LutrisGames];
+}
 
 BOOL LauncherIsBottleDataFolder(NSString *folder)
 {
-    for (NSString *root in @[CrossOverBottles, WinePrefix, @"Library/Containers/com.isaacmarovitz.Whisky/Bottles"]) {
+    NSString *path = folder.stringByStandardizingPath;
+    // Also cover a bottle picked by hand outside the default locations.
+    if ([path.pathComponents containsObject:@"drive_c"]) return YES;
+    for (NSString *root in [LauncherBottleRoots() arrayByAddingObjectsFromArray:
+            @[WinePrefix, @"Library/Containers/com.isaacmarovitz.Whisky/Bottles"]]) {
         NSString *prefix = [[NSHomeDirectory() stringByAppendingPathComponent:root] stringByAppendingString:@"/"];
-        if ([folder.stringByStandardizingPath hasPrefix:prefix]) return YES;
+        if ([path hasPrefix:prefix]) return YES;
     }
     return NO;
 }
 
 /* Use only physical paths under the known defaults. A link anywhere in a
    bottle path (including an archive) could lead into a protected folder. */
-static NSString *LauncherDataInPrefix(NSString *prefix)
+static NSString *LauncherPhysicalGame(NSString *folder)
 {
+    int root = open(folder.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW_ANY | O_CLOEXEC);
+    if (root < 0) return nil;
+    struct stat marker;
+    BOOL complete = fstatat(root, ".DepotDownloader", &marker, AT_SYMLINK_NOFOLLOW) != 0 ? errno == ENOENT
+        : Cod2xSteamNotesFinished(root) && Cod2xHasLanguageArchive(root);
+    for (int index = 0; complete && index < 16; ++index) {
+        char path[16];
+        snprintf(path, sizeof(path), "main/iw_%02d.iwd", index);
+        int archive = openat(root, path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW_ANY | O_CLOEXEC);
+        struct stat info;
+        complete = archive >= 0 && fstat(archive, &info) == 0 && S_ISREG(info.st_mode);
+        if (archive >= 0) close(archive);
+    }
+    close(root);
+    return complete ? folder : nil;
+}
+
+static NSString *LauncherDataInDrive(NSString *drive)
+{
+    int fd = open(drive.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW_ANY | O_CLOEXEC);
+    if (fd < 0) return nil;
+    close(fd);
     NSArray<NSString *> *installs = @[@"Activision/Call of Duty 2", @"Call of Duty 2",
                                      @"Steam/steamapps/common/Call of Duty 2"];
-    for (NSString *programFiles in @[@"drive_c/Program Files (x86)", @"drive_c/Program Files"]) {
-        NSString *programs = [prefix stringByAppendingPathComponent:programFiles];
+    for (NSString *programFiles in @[@"Program Files (x86)", @"Program Files"]) {
+        NSString *programs = [drive stringByAppendingPathComponent:programFiles];
         for (NSString *install in installs) {
-            NSString *folder = [programs stringByAppendingPathComponent:install];
-            int root = open(folder.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW_ANY | O_CLOEXEC);
-            if (root < 0) continue;
-            struct stat marker;
-            BOOL complete = fstatat(root, ".DepotDownloader", &marker, AT_SYMLINK_NOFOLLOW) != 0 ? errno == ENOENT
-                : Cod2xSteamNotesFinished(root) && Cod2xHasLanguageArchive(root);
-            for (int index = 0; complete && index < 16; ++index) {
-                char path[16];
-                snprintf(path, sizeof(path), "main/iw_%02d.iwd", index);
-                int archive = openat(root, path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW_ANY | O_CLOEXEC);
-                struct stat info;
-                complete = archive >= 0 && fstat(archive, &info) == 0 && S_ISREG(info.st_mode);
-                if (archive >= 0) close(archive);
-            }
-            close(root);
-            if (complete) return folder;
+            NSString *data = LauncherPhysicalGame([programs stringByAppendingPathComponent:install]);
+            if (data) return data;
         }
+    }
+    for (NSString *install in @[@"Call of Duty 2", @"Activision/Call of Duty 2", @"Games/Call of Duty 2"]) {
+        NSString *data = LauncherPhysicalGame([drive stringByAppendingPathComponent:install]);
+        if (data) return data;
     }
     return nil;
 }
 
+NSString *LauncherDataInPrefix(NSString *prefix)
+{
+    return LauncherDataInDrive([prefix stringByAppendingPathComponent:@"drive_c"]) ?:
+           LauncherDataInDrive([prefix stringByAppendingPathComponent:@"pfx/drive_c"]);
+}
+
 static NSString *LauncherFindBottleData(void)
 {
-    NSString *bottles = [NSHomeDirectory() stringByAppendingPathComponent:CrossOverBottles];
-    int fd = open(bottles.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW_ANY | O_CLOEXEC);
-    if (fd >= 0) {
+    /* Whisky's default is another app's protected container. Do not probe it.
+       Scan just one level of each known folder, never a whole home or drive. */
+    for (NSString *relative in LauncherBottleRoots()) {
+        NSString *bottles = [NSHomeDirectory() stringByAppendingPathComponent:relative];
+        int fd = open(bottles.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW_ANY | O_CLOEXEC);
+        if (fd < 0) continue;
         DIR *directory = fdopendir(fd);
-        if (!directory) close(fd);
-        else {
-            NSMutableArray<NSString *> *names = [NSMutableArray array];
-            for (struct dirent *entry; (entry = readdir(directory)); ) {
-                if (entry->d_name[0] == '.' || entry->d_type == DT_LNK) continue;
-                NSString *name = [NSString stringWithUTF8String:entry->d_name];
-                if (name) [names addObject:name];
-            }
-            closedir(directory);
-            for (NSString *name in [names sortedArrayUsingSelector:@selector(compare:)]) {
-                NSString *data = LauncherDataInPrefix([bottles stringByAppendingPathComponent:name]);
-                if (data) return data;
-            }
+        if (!directory) { close(fd); continue; }
+        NSMutableArray<NSString *> *names = [NSMutableArray array];
+        for (struct dirent *entry; names.count < 512 && (entry = readdir(directory)); ) {
+            if (entry->d_name[0] == '.' || (entry->d_type != DT_DIR && entry->d_type != DT_UNKNOWN)) continue;
+            NSString *name = [NSString stringWithUTF8String:entry->d_name];
+            if (name) [names addObject:name];
+        }
+        closedir(directory);
+        for (NSString *name in [names sortedArrayUsingSelector:@selector(compare:)]) {
+            NSString *folder = [bottles stringByAppendingPathComponent:name];
+            NSString *data = LauncherDataInPrefix(folder);
+            if (!data && ([relative isEqual:HeroicGames] || [relative isEqual:LutrisGames]))
+                data = LauncherPhysicalGame(folder);
+            if (data) return data;
         }
     }
-    /* Whisky's default is another app's protected container. Do not probe it. */
-    return LauncherDataInPrefix([NSHomeDirectory() stringByAppendingPathComponent:WinePrefix]);
+    NSString *wine = LauncherDataInPrefix([NSHomeDirectory() stringByAppendingPathComponent:WinePrefix]);
+    if (wine) return wine;
+    // Steam libraries include the extra drives recorded by the player.
+    for (NSString *game in Cod2xSteamFolders()) {
+        NSString *apps = game.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent;
+        NSString *data = LauncherDataInDrive([apps stringByAppendingPathComponent:@"compatdata/2630/pfx/drive_c"]);
+        if (data) return data;
+    }
+    return nil;
 }
 
 NSString *LauncherFindData(NSString *selected)
