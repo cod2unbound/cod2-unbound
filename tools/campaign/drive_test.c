@@ -124,6 +124,20 @@ int main(void)
     c = (SpControls){0,12,"z"};
     SpReact(&t,&o,&c);
     CHECK(!strcmp(c.keys,"zhf"));
+    /* A prone turn may take many commands. Keep aiming, without
+       sending a round through the intervening field of view. */
+    SpTactics turn = {.walk=90};
+    SpObservation low = o;
+    low.warning = low.prone = 1;
+    low.yaw = -32;
+    low.aimYaw = 6;
+    SpReact(&turn,&low,&c);
+    CHECK(!strchr(c.keys,'f') && strchr(c.keys,'h') && c.yaw == 6);
+    low.yaw = 179;
+    low.aimYaw = -179;
+    ++low.tick;
+    SpReact(&turn,&low,&c);
+    CHECK(!strcmp(c.keys,"zhf"));
     o.seen = 0;
     c = (SpControls){0,45,"w"};
     SpReact(&t,&o,&c);

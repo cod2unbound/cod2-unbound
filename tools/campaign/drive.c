@@ -259,6 +259,15 @@ void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)
             if (!o->mounted) Reposition(t,o,out);
         }
         t->lastSeen = now;
+        /* A prone turn can stop well short of the mouse command. Keep
+           the sight up until the view has caught up with the soldier.
+           Rise to a crouch if taking cover has pinned us to a wall. */
+        if (o->prone && !o->mounted && fabsf(remainderf(o->aimYaw-o->yaw,360)) > 2) {
+            if (low && !strcmp(out->keys,"z")) strcpy(out->keys,"c");
+            strcat(out->keys,"h");
+            t->fire = 0;
+            return;
+        }
         /* Release regularly so a semi-automatic weapon can fire again. */
         strcat(out->keys,t->fire++ % 3 == 2 ? "h" : "hf");
     } else {

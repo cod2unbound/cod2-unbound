@@ -14,7 +14,7 @@ typedef struct {
     unsigned tick;
     float pitch, yaw;
     int warning, plant, use, clip, reserve, reloading, canTopUp, armed;
-    int seen, driving, mounted, swap;
+    int seen, driving, mounted, swap, prone;
     float armorRange;
     float aimPitch, aimYaw;
     char reply;

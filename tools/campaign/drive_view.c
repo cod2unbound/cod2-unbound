@@ -340,6 +340,7 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
     unsigned now = h->state.tick;
     const SpInventory *inv = &m->inventory;
     SpObservation o = {.tick=now,.pitch=player->input.pitch,.yaw=player->input.yaw};
+    o.prone = m->world->playerStance == 2;
     if (*m->display.menu)
         o.reply = !strcmp(m->display.menu,"moscow_difficulty") ? '1'+m->display.skill : 'n';
     const char *hint = SpUseHint(m->world);
