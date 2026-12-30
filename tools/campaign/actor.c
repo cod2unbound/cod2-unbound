@@ -576,8 +576,14 @@ static int NarrowPassage(Nav *g, const float *p, int stance)
 static int RegroupRoute(SpSquad *s, SpSoldier *a, int goal, int next)
 {
     Nav *g = s->nav;
-    if (!s->scripted || !g->trace || a->order != ACT_NODE || next < 0 || next == goal ||
-        NavDistance2(Pos(s,a),g->nodes[a->anchor].pos) > .01f) return next;
+    if (!s->scripted || !g->trace || a->order != ACT_NODE || next < 0)
+        return next;
+    /* JoinLink can be looking for an exit before reaching a junction
+       occupied by the group itself. Let it test the alternate link
+       from the soldier's actual position as well. */
+    if (NavDistance2(Pos(s,a),g->nodes[a->anchor].pos) > .01f) {
+        if (!Occupied(s,a,a->anchor)) return next;
+    } else if (next == goal) return next;
     Nav plan;
     unsigned count = g->dangerCount;
     for (unsigned i = 0; i < s->count && count < sizeof(plan.dangers)/sizeof(*plan.dangers); ++i) {

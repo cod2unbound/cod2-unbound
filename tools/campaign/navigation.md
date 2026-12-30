@@ -384,8 +384,11 @@ a sidestep at a bend can put a wall between the soldier and the goal
 and send him back to the junction. The width test is an estimate.
 It checks one body width on each side along the two horizontal map axes.
 The search tries to avoid occupied segments for the whole route.
-If there is no other way
-the soldier keeps the original route and normal collision checks.
+When the junction itself is occupied, the soldier can join a clear
+walking link from nearby, even if the shortest exit leads straight
+to the mark. The step from his actual position must still fit.
+If there is no other way the soldier keeps the original route and
+normal collision checks.
 Ladders and jumps require their starting point.
 Changing a soldier's origin with `teleport`, `setorigin` or a field write
 clears the old link and local detour. The next step uses the new position

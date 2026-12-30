@@ -6,6 +6,7 @@
 static int Trace(void *ctx, const float *from, const float *to, int stance)
 {
     int wall = *(int *)ctx;
+    if (wall == 15 && stance) return from[0] < 30 && from[1] < -10 && to[0] == 195;
     if (wall == 14 && (stance & NAV_STEP)) return from[0] < 60 && to[0] >= 60;
     if (wall == 13 && stance && from[0] == 60 && from[1] == 24)
         return to[1] < 0 || to[1] > 48;
@@ -601,6 +602,21 @@ static void CrowdedCorner(void)
             for (int i = 0; i < 80 && !a->arrived; i++) assert(ActorTick(&squad));
             assert(a->arrived);
         }
+    }
+    /* A new point order starts just outside an occupied junction.
+       The nearer exit doubles back through the waiting squadmate.
+       Join the clear exit without first reaching the junction. */
+    nodes[3].pos[0] = 195;
+    memcpy(h.entities[1].pose.origin,(float[3]){5,22,0},sizeof(nodes[0].pos));
+    wall = 15;
+    for (int exit = 1; exit <= 3; exit += 2) {
+        links[0].to = exit;
+        memcpy(h.entities[0].pose.origin,(float[3]){0,-14,0},sizeof(nodes[0].pos));
+        a->anchor = 0;
+        assert(ActorOrder(&squad,a,ACT_NODE,3,NULL,(SpId){0}));
+        assert(ActorTick(&squad) && a->next == 2 && h.entities[0].pose.origin[1] < -14);
+        for (int i = 0; i < 80 && !a->arrived; ++i) assert(ActorTick(&squad));
+        assert(a->arrived && b->arrived && !g.dangerCount);
     }
     SpEnd(&h);
 }
