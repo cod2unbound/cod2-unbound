@@ -376,6 +376,10 @@ For a known route, give `--route FILE` a private text file. Use up to
   At a plain `go` or `via` turn, the driver releases forward if momentum
   carries it around the mark. The estimated thresholds are 64 units of
   range, three units per step and a turn over 60 degrees.
+* `path X Y Z RADIUS` walks toward a fixed point on foot, using the
+  same path graph as compass steering to go around obstacles. The
+  arrival check is the same as for `go`. The point stays fixed during
+  combat and detours. Check the route for hazards such as minefields.
 * `look TICKS YAW PITCH KEYS` faces a direction and holds controls for
   the given number of input ticks. A negative pitch looks up.
 * `aim TICKS X Y Z KEYS` turns from the current camera toward a fixed

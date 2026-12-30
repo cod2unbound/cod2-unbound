@@ -78,11 +78,17 @@ def drive_route(lines):
                 slot = int(number)
                 if not 1 <= slot <= 65535:
                     raise ValueError
-            elif words[0] == 'go':
-                _, a, b, c, r, keys = words
+            elif words[0] in ('go', 'path'):
+                if words[0] == 'path':
+                    _, a, b, c, r = words
+                    keys = '.'
+                else:
+                    _, a, b, c, r, keys = words
                 x, y, z, radius = map(float, (a, b, c, r))
                 if not 1 <= radius <= 256:
                     raise ValueError
+                if words[0] == 'path':
+                    radius = -radius
             elif words[0] == 'compass':
                 _, until = words
                 ticks, radius, keys = 0 if until == 'plant' else int(until), 0, '.'

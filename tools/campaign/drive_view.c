@@ -208,7 +208,7 @@ static void Plan(Nav *g, NavAgent agent, const float *p, const float *to, unsign
     }
 }
 
-static void Steer(const float *p, const float *to, unsigned now, SpControls *out)
+static void Steer(const float *p, const float *to, unsigned now, int compass, SpControls *out)
 {
     Nav *g = driver.graph;
     NavAgent a = {g->world->host->entities[0].pose.id,NAV_ALLY,NAV_ANY|NAV_PLAYER,driver.avoid};
@@ -217,7 +217,7 @@ static void Steer(const float *p, const float *to, unsigned now, SpControls *out
         driver.lastPlan = 0;
     }
     if (!Near(p,to,64) && g->trace(g->context,p,to,NAV_PLAYER|NAV_STAND)) {
-        if (!driver.lastPlan || SpDriveTurn(driver.planned,p,to) ||
+        if (!driver.lastPlan || (compass && SpDriveTurn(driver.planned,p,to)) ||
             (driver.node < 0 && now-driver.lastPlan >= 20) ||
             (driver.node >= 0 && !NavAllowed(g,driver.node,a))) Plan(g,a,p,to,now);
         while (driver.node >= 0 && SpDriveAtNode(g,p,g->nodes[driver.node].pos,24,
@@ -239,6 +239,11 @@ static void Steer(const float *p, const float *to, unsigned now, SpControls *out
         driver.node = -1;
     }
     out->yaw = Bearing(p,to);
+}
+
+static int FollowingPath(const SpLeg *leg)
+{
+    return !leg->ticks && leg->radius < 0;
 }
 
 static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
@@ -277,14 +282,22 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
             return;
         }
         int reached = leg->node ? SpDriveAtNode(driver.graph,p,leg->point,leg->radius,NULL)
-                                : Near(p,leg->point,leg->radius);
+                                : Near(p,leg->point,fabsf(leg->radius));
         if (leg->radius && !reached) {
+            /* An untimed negative radius asks for a walking path to a
+               fixed destination, independent of the compass bearing. */
+            if (FollowingPath(leg)) {
+                strcpy(out->keys,"w");
+                Steer(p,leg->point,now,0,out);
+                break;
+            }
             int coast = !tank && !strcmp(leg->keys,".") && SpDriveCoast(driver.previous,p,leg->point);
             strcpy(out->keys,coast ? "" : "w");
             if (strcmp(leg->keys,".")) strcat(out->keys,leg->keys);
             out->yaw = Bearing(p,leg->point);
             break;
         }
+        if (leg->radius < 0) driver.lastPlan = 0;
         fprintf(stderr,"Drive leg %u reached at %u\n",++driver.current,now);
     }
     if (driver.current == driver.count || !driver.legs[driver.current].radius) {
@@ -295,7 +308,7 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
         }
         strcpy(out->keys,"w");
         if (tank) out->yaw = Bearing(p,dest);
-        else Steer(p,dest,now,out);
+        else Steer(p,dest,now,1,out);
     }
     if (tank) {
         SpDriveTank(&driver.detour,now,driver.stuck,tank->pose.angles[1],out);
@@ -374,7 +387,8 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
     }
     driver.detour.turning = o.driving && strpbrk(out.keys,"ad") && !strpbrk(out.keys,"ws");
     driver.walking = strchr(out.keys,'w') != NULL;
-    if (!driver.walking || o.driving || (driver.current < driver.count && driver.legs[driver.current].radius))
+    const SpLeg *active = driver.current < driver.count ? driver.legs+driver.current : NULL;
+    if (!driver.walking || o.driving || (active && active->radius && !FollowingPath(active)))
         driver.progress.steps = 0;
     float scale = fmaxf(.01f,.1f*SpShockSensitivity(&m->display));
     int dx = (int)lroundf(remainderf(o.yaw-out.yaw,360)/scale);
