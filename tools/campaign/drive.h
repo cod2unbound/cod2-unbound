@@ -50,6 +50,7 @@ int SpDriveAtNode(const Nav *, const float *, const float *, float, const NavLin
 int SpDriveSwap(const SpInventory *);
 int SpDriveArmor(const char *);
 float SpDriveAngle(float y, float x);
+int SpDriveMarker(unsigned markers, unsigned turn);
 float SpDriveRange(const float *, float);
 int SpInFrame(const float *, const float *, const float *, float, float, float);
 int SpReposition(SpTactics *, const SpObservation *);

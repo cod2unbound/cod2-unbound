@@ -135,7 +135,7 @@ static void Observe(SpMission *m, SpObservation *o)
 
 /* The compass gives a bearing, not a range or a floor number. Project
    that bearing onto the local graph and refresh as the player moves. */
-static int Compass(SpMission *m, const float *p, float *to)
+static int Compass(SpMission *m, const float *p, float *to, unsigned turn)
 {
     const SpPresentation *ui = &m->display;
     SpHost *h = m->world->host;
@@ -154,8 +154,10 @@ static int Compass(SpMission *m, const float *p, float *to)
         /* In a tank, steer toward the live compass dots. The original
            rally point remains on the HUD after the column moves on. */
         if (SpResolve(h,m->world->vehicle) && o->markers) q = NULL;
-        for (int k = 0; !q && k < 32; ++k)
-            if (o->markers & (1u<<k)) q = o->points[k];
+        if (!q) {
+            int k = SpDriveMarker(o->markers,turn);
+            if (k >= 0) q = o->points[k];
+        }
         if (!q) continue;
         float a = Bearing(h->state.eye,q)*(M_PI/180);
         to[0] = p[0]+768*(float)cos(a);
@@ -269,7 +271,7 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
                 /* Watch a compass bearing at the requested elevation.
                    With no dot, wait in place and spend the input tick. */
                 vec3_t to;
-                if (!Compass(m,p,to)) {
+                if (!Compass(m,p,to,now/(5000/SP_TICK_MS))) {
                     if (!--leg->ticks) ++driver.current;
                     return;
                 }
@@ -312,7 +314,7 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
     }
     if (driver.current == driver.count || !driver.legs[driver.current].radius) {
         vec3_t dest;
-        if (!Compass(m,p,dest)) {
+        if (!Compass(m,p,dest,0)) {
             out->yaw += 4;
             return;
         }

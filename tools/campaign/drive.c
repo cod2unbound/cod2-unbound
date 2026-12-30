@@ -87,6 +87,17 @@ float SpDriveAngle(float y, float x)
     return (float)atan2(y,x)*(180/M_PI);
 }
 
+int SpDriveMarker(unsigned markers, unsigned turn)
+{
+    if (!markers) return -1;
+    unsigned count = 0;
+    for (unsigned bits = markers; bits; bits &= bits-1) ++count;
+    turn %= count;
+    for (int k = 0; k < 32; ++k)
+        if ((markers & (1u<<k)) && !turn--) return k;
+    return -1;
+}
+
 float SpDriveRange(const float *fog, float cull)
 {
     float range = cull > 0 ? fminf(cull,8192) : 8192;

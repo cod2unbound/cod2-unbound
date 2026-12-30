@@ -67,6 +67,12 @@ int main(void)
     /* This bearing differs by one float step with the Mac single-precision routine. */
     CHECK(SpDriveAngle(71,6) == 0x1.54ada8p+6f);
     CHECK(SpDriveAngle(-71,6) == -0x1.54ada8p+6f);
+    CHECK(SpDriveMarker(0,0) == -1);
+    CHECK(SpDriveMarker(8,3) == 3);
+    CHECK(SpDriveMarker(9,0) == 0);
+    CHECK(SpDriveMarker(9,1) == 3);
+    CHECK(SpDriveMarker(9,2) == 0);
+    CHECK(SpDriveMarker(8 | (1u<<31),1) == 31);
     CHECK(SpDriveRange((float[]){0,1,.001f},2000) > 1600);
     CHECK(SpDriveRange((float[]){0,1,.001f},900) == 900);
     CHECK(SpDriveRange((float[]){10,500,1},900) == 500);
