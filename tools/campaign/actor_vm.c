@@ -169,6 +169,14 @@ int ActorVMGoal(SpId id)
     return first;
 }
 
+static float Stride(const char *name)
+{
+    const SpClip *clip = MissionNamedClip(name);
+    if (clip->frames <= 0) return 0;
+    float travel = hypotf(clip->finish[0]-clip->start[0],clip->finish[1]-clip->start[1]);
+    return travel * clip->rate / clip->frames * SP_TICK_MS / 1000;
+}
+
 void ActorVMReady(SpWorld *w)
 {
     if (!vm.collision)
@@ -181,11 +189,8 @@ void ActorVMReady(SpWorld *w)
         Failure("actor-world", 0);
     vm.squad.scripted = vm.scripted;
     if (vm.scripted) {
-        const SpClip *run = MissionNamedClip("combatrun_forward_1");
-        if (run->frames > 0) {
-            float travel = hypotf(run->finish[0]-run->start[0],run->finish[1]-run->start[1]);
-            vm.squad.followStep = travel * run->rate / run->frames * SP_TICK_MS / 1000;
-        }
+        vm.squad.followStep = Stride("combatrun_forward_1");
+        vm.squad.walkStep = Stride("stand_walk_combat_loop_01");
     }
     vm.squad.goalListener = GoalListener;
     vm.squad.visibility = SpVisibility;

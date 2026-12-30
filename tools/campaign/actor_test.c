@@ -228,6 +228,45 @@ static int Obstacle(void *context, const float *from, const float *to, int stanc
     return from[0] <= 40 && to[0] >= 30 && (from[2] < 24 || to[2] < 24);
 }
 
+static void OrderedPace(void)
+{
+    SpHost h = {0};
+    SpRecord records[4] = {0};
+    SpWorld w;
+    assert(SpBegin(&h,4,1));
+    for (int i = 0; i < 4; ++i) assert(SpSpawn(&h));
+    assert(SpPrepare(&w,&h,records,""));
+    NavNode nodes[] = {{.count=1}, {.pos={120,0,0}}};
+    for (int i = 0; i < 2; ++i) {
+        nodes[i].id = h.entities[i+2].pose.id;
+        nodes[i].teams = NAV_BOTH;
+        nodes[i].stance = NAV_ANY;
+    }
+    NavLink edge = {.to=1,.cost=120};
+    int wall = 0;
+    Nav nav = {.world=&w,.count=2,.nodes=nodes,.links=&edge,.trace=Trace,.context=&wall};
+    SpSquad squad;
+    assert(ActorInit(&squad,&nav,2,1,NULL));
+    squad.scripted = 1;
+    squad.walkStep = 2.5f;
+    squad.followStep = 11;
+    SpSoldier *a = ActorAdd(&squad,h.entities[1].pose.id,NAV_ALLY,0);
+    assert(a && ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    float *p = h.entities[1].pose.origin;
+    a->sight2 = 1;
+    a->radius = 4;
+    assert(ActorTick(&squad) && p[0] == 2.5f);
+    a->radius = 8;
+    assert(ActorTick(&squad) && p[0] == 13.5f);
+    a->sight2 = 900*900;
+    assert(ActorTick(&squad) && p[0] == 19.5f);
+    a->sight2 = 1;
+    squad.walkStep = 0;
+    assert(ActorTick(&squad) && p[0] == 25.5f);
+    assert(!a->arrived);
+    SpEnd(&h);
+}
+
 static void FollowingInTraffic(void)
 {
     SpHost h = {0};
@@ -702,6 +741,7 @@ static void TeamContacts(void)
 
 int main(void)
 {
+    OrderedPace();
     FollowingInTraffic();
     IdleArrival();
     TeamContacts();
