@@ -341,19 +341,34 @@ static void Position(SpObjective *obj, unsigned n)
 {
     obj->positioned = 1;
     obj->entity = (SpId){0};
-    if (Scr_GetType(n) == 4) Scr_GetVector(n, obj->location);
-    else {
+    if (Scr_GetType(n) == 4) {
+        Scr_GetVector(n, obj->location);
+        /* As with an indexed marker, the zero vector clears the point. */
+        obj->positioned = obj->location[0] || obj->location[1] || obj->location[2];
+    } else {
         scr_entref_t ref = Scr_GetEntityRef(n);
         if (ref.classnum || ref.entnum >= host->count) Failure("objective-entity", ref.entnum);
         obj->entity = host->entities[ref.entnum].pose.id;
     }
+}
+/* A newly added task can be current without a separate objective_current
+   call. Keep other current tasks until the script replaces the selection. */
+static void SetState(int i, const char *state)
+{
+    SpObjective *obj = ui->objectives+i;
+    STORE(obj->state,state);
+    obj->additional = 0;
+    if (!strcmp(state,"current")) {
+        if (ui->current < 0) ui->current = i;
+        else obj->additional = ui->current != i;
+    } else if (ui->current == i) ui->current = -1;
 }
 static void AddObjective(void)
 {
     int i = ObjectiveIndex();
     SpObjective *obj = &ui->objectives[i];
     *obj = (SpObjective){0};
-    STORE(obj->state, Scr_GetString(1));
+    SetState(i,Scr_GetString(1));
     if (Scr_GetNumParam() > 2 && Scr_GetType(2)) STORE(obj->text, Text(2));
     if (Scr_GetNumParam() > 3 && Scr_GetType(3)) Position(obj, 3);
     printf("objective %u %d %s %s\n", host->state.tick, i, obj->state, obj->text);
@@ -362,7 +377,7 @@ static void State(void)
 {
     int index = ObjectiveIndex();
     SpObjective *obj = ui->objectives+index;
-    STORE(obj->state, Scr_GetString(1));
+    SetState(index,Scr_GetString(1));
     printf("objective-state %u %d %s\n",host->state.tick,index,obj->state);
 }
 static void String(void)

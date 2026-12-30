@@ -121,6 +121,10 @@ int main(void)
     assert(!SpTracerSegment(tr,2,start,end));
     const SpObjective *obj = mission->display.objectives+2;
     assert(mission->display.current == 2 && obj->additional && !obj[-1].additional);
+    assert(!strcmp(obj->state,"current") && !obj->positioned);
+    assert(!strcmp(obj[1].state,"active"));
+    assert(!strcmp(obj[2].state,"current") && obj[2].additional);
+    assert(obj[3].additional);
     assert(obj->ringUntil == 20);
     assert(obj->markers == 2 && obj->points[1][2] == 6);
     assert(!strcmp(obj->text,"LEFT") && !strcmp(obj->argument,"7") && !mission->display.hintUntil);

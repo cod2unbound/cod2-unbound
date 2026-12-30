@@ -109,6 +109,12 @@ the original executable remain unverified.
   hits is an estimate. Truncate toward zero and send no damage event
   for a hit below one point. This includes a mortar near miss on Hill
   400 when the player has one point left.
+* The current objectives follow this tree’s `Scr_Objective_Current`
+  as an estimate. A selection can contain several tasks and can reuse
+  a finished slot. Adding a task as current also shows it on the HUD.
+  Treat a zero position as clearing the primary compass point, as with
+  the indexed points. At Pointe du Hoc this leaves the four gun markers
+  after the squad finds the guns.
 * Each objective can have 32 extra marker slots. The ring expands for one
   second, matching the repeated cue interval. Its original appearance and
   duration are unknown.
