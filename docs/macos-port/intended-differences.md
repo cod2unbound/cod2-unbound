@@ -2808,3 +2808,12 @@ simulation clock and command packet schedule are unchanged.
 A packet can put a two- or four-byte field directly after a single byte.
 The message reader and writer copy the bytes without assuming alignment.
 The field widths, signed values and wire bytes stay the same.
+
+## Script menu replies during a join
+
+When the connected server opens a menu, its opening script can send a
+single-token response in the current frame. The client adds it after any
+outstanding reliable messages and writes the packet before painting. This
+keeps slow drawing out of the server's reply deadline. Other console
+commands, waits, close scripts and responses that need console parsing
+keep their normal order and timing. Demo playback sends no early reply.
