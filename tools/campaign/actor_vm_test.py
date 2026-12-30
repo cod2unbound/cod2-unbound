@@ -530,6 +530,36 @@ class TestActors(unittest.TestCase):
         }
         """, b'function complete')
 
+    def test_target_identity_does_not_hold_a_dead_attacker(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            b = sp[1] dospawn();
+            a.campaignTarget = b campaigngeneration();
+            b.attacker = a;
+            a.token = 13;
+            a.health = 0;
+            b.health = 0;
+            a = undefined;
+            wait 1.1;
+            if (b.attacker.token != 13) lost_attacker();
+            old = b campaigngeneration();
+            slot = b getentitynumber();
+            if (old != b.attacker.campaignTarget) changed_target_identity();
+            b = undefined;
+            wait 2.1;
+            all = getentarray("actor_axis_demo","classname");
+            if (all.size != 2) retained_pair();
+            x = spawn("script_model", (0,0,0));
+            y = spawn("script_model", (0,0,0));
+            if (slot != y getentitynumber()) did_not_reuse_slot();
+            if (old == y campaigngeneration()) reused_identity();
+            complete();
+        }
+        """, b'function complete', extra=[
+            ('actor_axis_demo', '0 60 0', dict(spawnflags='1', count='1'))])
+
     def test_retire_silent_loops_after_death(self):
         self.run_script(b"""
         #using_animtree("fixture");
