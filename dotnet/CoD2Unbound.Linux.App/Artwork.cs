@@ -36,6 +36,36 @@ internal sealed partial class Window
         return 0;
     };
 
+    // Same outlines, stroke and palette as launcher/BrandShapes.swift.
+    static string Wordmark(bool light)
+    {
+        string letters = light ? "#191c0f" : "#efe4be";
+        string two = light ? "#8a6a1c" : "#c9a44c";
+        return $"""
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1295 190" fill-rule="evenodd"
+                 fill="{letters}" stroke="{letters}" stroke-width="12" stroke-linejoin="round">
+              <path d="M41.1 26.0 L91.8 26.0 L107.0 41.1 L107.0 74.3 L93.2 74.3 L93.2 39.8 L39.8 39.8 L39.8 150.2 L93.2 150.2 L93.2 115.7 L107.0 115.7 L107.0 148.8 L91.8 164.0 L41.1 164.0 L26.0 148.8 L26.0 41.1 Z"/>
+              <path d="M153.7 26.0 L204.3 26.0 L219.5 41.1 L219.5 148.8 L204.3 164.0 L153.7 164.0 L138.5 148.8 L138.5 41.1 Z M152.3 39.8 L205.7 39.8 L205.7 150.2 L152.3 150.2 Z"/>
+              <path d="M251.0 26.0 L316.9 26.0 L332.0 41.1 L332.0 148.8 L316.9 164.0 L251.0 164.0 Z M264.8 39.8 L318.2 39.8 L318.2 150.2 L264.8 150.2 Z"/>
+              <path fill="{two}" stroke="{two}" d="M363.5 41.1 L378.6 26.0 L432.4 26.0 L447.5 41.1 L447.5 75.2 L372.0 150.2 L447.5 150.2 L447.5 164.0 L363.5 164.0 L363.5 139.2 L433.7 69.5 L433.7 39.8 L377.3 39.8 L377.3 72.9 L363.5 72.9 Z"/>
+              <path d="M513.5 26.0 L527.3 26.0 L527.3 150.2 L580.7 150.2 L580.7 26.0 L594.5 26.0 L594.5 148.8 L579.4 164.0 L528.6 164.0 L513.5 148.8 Z"/>
+              <path d="M626.0 26.0 L639.8 26.0 L693.2 143.3 L693.2 26.0 L707.0 26.0 L707.0 164.0 L693.2 164.0 L639.8 46.7 L639.8 164.0 L626.0 164.0 Z"/>
+              <path d="M738.5 26.0 L804.4 26.0 L819.5 41.1 L819.5 86.7 L811.2 95.0 L819.5 103.3 L819.5 148.8 L804.4 164.0 L738.5 164.0 Z M752.3 39.8 L805.7 39.8 L805.7 89.2 L752.3 89.2 Z M752.3 100.8 L805.7 100.8 L805.7 150.2 L752.3 150.2 Z"/>
+              <path d="M866.1 26.0 L916.9 26.0 L932.0 41.1 L932.0 148.8 L916.9 164.0 L866.1 164.0 L851.0 148.8 L851.0 41.1 Z M864.8 39.8 L918.2 39.8 L918.2 150.2 L864.8 150.2 Z"/>
+              <path d="M963.5 26.0 L977.3 26.0 L977.3 150.2 L1030.7 150.2 L1030.7 26.0 L1044.5 26.0 L1044.5 148.8 L1029.3 164.0 L978.6 164.0 L963.5 148.8 Z"/>
+              <path d="M1076.0 26.0 L1089.8 26.0 L1143.2 143.3 L1143.2 26.0 L1157.0 26.0 L1157.0 164.0 L1143.2 164.0 L1089.8 46.7 L1089.8 164.0 L1076.0 164.0 Z"/>
+              <path d="M1188.5 26.0 L1254.3 26.0 L1269.5 41.1 L1269.5 148.8 L1254.3 164.0 L1188.5 164.0 Z M1202.3 39.8 L1255.7 39.8 L1255.7 150.2 L1202.3 150.2 Z"/>
+            </svg>
+            """;
+    }
+
+    static readonly DrawCallback DrawWordmark = (widget, cr, handle) =>
+    {
+        var box = new Rect(0, 0, gtk_widget_get_allocated_width(widget), gtk_widget_get_allocated_height(widget));
+        rsvg_handle_render_document(handle, cr, ref box, 0);
+        return 0;
+    };
+
     static readonly DrawCallback DrawScene = (widget, cr, handle) =>
     {
         int w = gtk_widget_get_allocated_width(widget), h = gtk_widget_get_allocated_height(widget);
@@ -54,14 +84,19 @@ internal sealed partial class Window
     {
         if (!drawings.TryGetValue(name, out var handle))
         {
-            if (draw == DrawScene) handle = rsvg_handle_new_from_file(Asset(name), 0);
+            if (name.StartsWith("wordmark-", StringComparison.Ordinal))
+            {
+                var data = Encoding.UTF8.GetBytes(Wordmark(lightAppearance));
+                handle = rsvg_handle_new_from_data(data, (nuint)data.Length, 0);
+            }
+            else if (draw == DrawScene) handle = rsvg_handle_new_from_file(Asset(name), 0);
             else
             {
-                string fill = name == "play" ? "black" : "none";
+                string fill = name is "play" or "star-filled" ? "black" : "none";
                 byte[] data = Encoding.UTF8.GetBytes($"""
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="{fill}"
                          stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      {Symbols.Paths(name)}
+                      {Symbols.Paths(name == "star-filled" ? "star" : name)}
                     </svg>
                     """);
                 handle = rsvg_handle_new_from_data(data, (nuint)data.Length, 0);

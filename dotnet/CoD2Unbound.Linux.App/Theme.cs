@@ -72,13 +72,29 @@ internal sealed partial class Window
 
     private int Draw(nint widget, nint cr, nint unused)
     {
+        if (svg == 0 || area == 0) return 0;
+        cairo_save(cr);
+        try { PaintScene(widget, cr); }
+        finally { cairo_restore(cr); }
+        return 0;
+    }
+
+    [DllImport(Cairo)] static extern void cairo_save(nint cr);
+    [DllImport(Cairo)] static extern void cairo_restore(nint cr);
+    [DllImport(Cairo)] static extern void cairo_translate(nint cr, double x, double y);
+
+    void PaintScene(nint widget, nint cr)
+    {
+        int barHeight = gtk_widget_get_allocated_height(titleBar);
+        if (widget != titleBar) cairo_translate(cr, 0, -barHeight);
         var (red, green, blue) = lightAppearance ? (239d / 255, 232d / 255, 216d / 255) : (13d / 255, 15d / 255, 12d / 255);
-        cairo_scale(cr, gtk_widget_get_allocated_width(widget) / 1440d, gtk_widget_get_allocated_height(widget) / 900d);
+        cairo_scale(cr, gtk_widget_get_allocated_width(widget) / 1440d, (gtk_widget_get_allocated_height(area) + barHeight) / 900d);
         cairo_set_source_rgb(cr, red, green, blue);
         cairo_paint(cr);
         bool homeScene = launcher.Desktop.Page == LinuxPage.Home && !PlayerOpen && !jumpOpen &&
             !showHelp && launcher.Desktop.Review is null;
-        var view = new Gtk.Rect(0, homeScene ? 0 : 170, 1440, 620);
+        if (!homeScene && launcher.Desktop.Page != LinuxPage.Setup && !PlayerOpen && !jumpOpen) return;
+        var view = new Gtk.Rect(0, 0, 1440, 620);
         rsvg_handle_render_document(svg, cr, ref view, 0);
         if (homeScene)
         {
@@ -95,7 +111,7 @@ internal sealed partial class Window
             cairo_set_source(cr, bottom);
             cairo_paint(cr);
             cairo_pattern_destroy(bottom);
-            return 0;
+            return;
         }
         var shade = cairo_pattern_create_radial(720, 414, 0, 720, 414, 850);
         foreach (var (stop, alpha) in new[] { (0d, .86), (.65, .68), (1d, .40) })
@@ -110,7 +126,7 @@ internal sealed partial class Window
         cairo_set_source(cr, gradient);
         cairo_paint(cr);
         cairo_pattern_destroy(gradient);
-        return 0;
+        return;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -175,6 +191,7 @@ internal sealed partial class Window
         headerbar,headerbar:backdrop {
             background:@ground; border:0; box-shadow:none; min-height:36px; padding:0 10px;
         }
+        headerbar#skybar,headerbar#skybar:backdrop { background:transparent; }
         dialog headerbar { border-bottom:1px solid @edge; }
         dialog .dialog-action-area { padding:8px; }
         dialog textview,dialog textview text { border-radius:8px; }
@@ -268,6 +285,16 @@ internal sealed partial class Window
         #card #segments #selected { color:@heading; }
         #categories { min-width:155px; }
         #categories button { border-radius:9px; font-weight:500; }
+        #sidebar #player-plate { background:@soft; border:1px solid @edge; padding:9px 10px; }
+        #sidebar #player-plate:hover { background:@hover; }
+        #sidebar #player-plate #name { font-size:13px; }
+        #sidebar #player-plate #muted { font-size:11px; }
+        #sidebar #gold,#gold { color:@accent; }
+        #sidebar #dog-tag { color:@secondary; }
+        button#compact { padding:2px 9px; min-height:22px; font-size:12px; }
+        button#news,button#tile { background:transparent; border-color:transparent; border-radius:9px; padding:3px; }
+        button#news:hover,button#tile:hover { background:@soft; }
+        button#news:active,button#tile:active { background:@hover; }
         #plate { border:1px solid @edge; border-radius:16px; padding:16px; background:@soft; }
         #plate drawingarea { color:@accent; }
         #current-server { background:alpha(@control,.12); border-radius:12px; }

@@ -14,7 +14,7 @@ internal sealed partial class Window
     LinuxHomeState? home;
     string homePlayer = "Player";
     LinuxDisplay? display;
-    nint win, area, content, svg;
+    nint win, area, content, svg, titleBar;
     bool working, queued, closed, quitting, endReview;
     string notice="";
     LinuxPage? nextPage;
@@ -53,7 +53,8 @@ internal sealed partial class Window
         ui=context;
         win=gtk_window_new(0);
         ConfigureTheme();
-        Header(win);
+        titleBar = Widget(Header(win), "skybar");
+        On(titleBar, "draw", (DrawCallback)Draw, true);
         FollowDesktopEntry();
         gtk_window_set_title(win,"CoD2 Unbound");
         InstallCommands();
@@ -162,9 +163,9 @@ internal sealed partial class Window
                         var mode = home.Selected == GameEdition.Original ? ConfigDialect.Stock : ConfigDialect.Cod2x;
                         try
                         {
-                            var name = await ConfigProfileStore.ReadPlayerNameAsync(app.Folders.Data, mode);
+                            var name = await ConfigProfileStore.ReadPlayerNameAsync(app.Folders.Data, mode, preserveColors: true);
                             if (!string.IsNullOrWhiteSpace(name) && name != SetupPlayer.Unknown)
-                                homePlayer = ServerShort(name, 16);
+                                homePlayer = name;
                         }
                         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                         {
@@ -221,7 +222,7 @@ internal sealed partial class Window
             launcher.Desktop.Review is null));
 
         var mark = BrandMark(36);
-        var wordmark = Text("COD2 UNBOUND", "brand");
+        var wordmark = Drawing(lightAppearance ? "wordmark-light" : "wordmark-dark", 104, 16, DrawWordmark);
         RecordingAccessible(wordmark, "CoD2 Unbound");
         var favorites = new List<nint>();
         var library = launcher.Servers.Library;
@@ -229,18 +230,23 @@ internal sealed partial class Window
         {
             if (favorites.Count == 0) favorites.Add(Text("Favorites", "muted"));
             var name = QuakeColors.Plain(server.Name);
-            var shortcut = Item(Button(ServerShort(name, 15), () => ExecuteFavorite(server.Address),
-                "quiet", !PlayerOpen && launcher.Desktop.Review is null, "star"));
+            var count = server.MaxPlayers > 0 ? $"{server.PlayerCount}/{server.MaxPlayers}" : "—";
+            var shortcut = Tile(name, Box(false, 8, Widget(Icon("star-filled", 14), "gold"),
+                Grow(SingleLine(name, "body")), Text(count, "muted")), () => ExecuteFavorite(server.Address),
+                "quiet", !PlayerOpen && launcher.Desktop.Review is null);
             gtk_widget_set_tooltip_text(shortcut, name);
             favorites.Add(shortcut);
         }
-        var nav = Widget(Box(true, 6,
-            Box(false, 8, mark, wordmark, Space(), toggle),
+        var brand = Box(false, 9, mark, wordmark, Space(), toggle);
+        gtk_widget_set_margin_bottom(brand, 14);
+        var saved = Box(true, 4, [.. favorites]);
+        gtk_widget_set_margin_top(saved, 12);
+        var nav = Widget(Box(true, 6, brand,
             PageButton(ShellCommand.Home), PageButton(ShellCommand.Servers),
             PageButton(ShellCommand.Library), PageButton(ShellCommand.Configs),
             Item(Button("Jump to…", () => Execute(ShellCommand.Jump), "quiet",
-                !PlayerOpen && launcher.Desktop.Review is null)), Box(true, 4, [.. favorites]), Space(),
-            PageButton(ShellCommand.Settings), Item(PlayerButton())), "sidebar");
+                !PlayerOpen && launcher.Desktop.Review is null)), saved, Space(),
+            PageButton(ShellCommand.Settings), Separator(), PlayerButton(plate: true)), "sidebar");
         gtk_widget_set_size_request(nav, 210, -1);
         return nav;
     }
@@ -290,6 +296,8 @@ internal sealed partial class Window
         }
         gtk_overlay_add_overlay(area,content);
         gtk_widget_show_all(win);
+        gtk_widget_queue_draw(titleBar);
+        gtk_widget_queue_draw(area);
         WindowState();
         if(page==LinuxPage.Setup){gtk_widget_grab_default(setupDefault);gtk_window_set_focus(win,setupFocus);}
     }

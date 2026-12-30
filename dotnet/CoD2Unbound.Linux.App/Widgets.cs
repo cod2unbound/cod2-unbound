@@ -146,6 +146,24 @@ internal sealed partial class Window
         gtk_label_set_xalign(widget,0);
         return widget;
     }
+    [DllImport(Toolkit)] static extern nint gtk_button_new();
+
+    nint Tile(string name, nint child, Func<Task> click, string style = "tile", bool enabled = true)
+    {
+        var button = Widget(gtk_button_new(), style);
+        gtk_container_add(button, child);
+        gtk_widget_set_sensitive(button, enabled);
+        RecordingAccessible(button, name);
+        On(button, "clicked", (Click)((_, _) => Queue(click)));
+        return button;
+    }
+
+    static nint Grow(nint widget)
+    {
+        gtk_widget_set_hexpand(widget, true);
+        return widget;
+    }
+
     nint Button(string label,Func<Task> click,string style="button",bool enabled=true,string? icon=null)
     {
         nint widget=Widget(gtk_button_new_with_label(label),style);

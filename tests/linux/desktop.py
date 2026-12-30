@@ -115,14 +115,14 @@ class Controls:
         if missing:
             raise RuntimeError(f'Missing Home geometry: {missing}')
         if narrow:
-            news = bounds['See all']
+            news = bounds['See All']
             if news[1] <= bounds['All Matches'][1] or news[0] < 0 or news[0] + news[2] > 1040:
                 raise RuntimeError(f'Home news did not wrap into the resized window: {bounds}')
         else:
             check_home_layout(bounds)
 
 
-SUMMARY_ACTIONS = ('All Recent', 'All Matches', 'See all')
+SUMMARY_ACTIONS = ('All Recent', 'All Matches', 'See All')
 
 
 def check_home_layout(bounds):

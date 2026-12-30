@@ -27,6 +27,7 @@ internal static class Symbols
         "clock" => "<circle cx='12' cy='12' r='10'/><path d='M12 6v6l4 2'/>",
         "copy" => "<rect width='14' height='14' x='8' y='8' rx='2' ry='2'/><path d='M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2'/>",
         "crosshair" => "<circle cx='12' cy='12' r='10'/><line x1='22' x2='18' y1='12' y2='12'/><line x1='6' x2='2' y1='12' y2='12'/><line x1='12' x2='12' y1='6' y2='2'/><line x1='12' x2='12' y1='22' y2='18'/>",
+        "dog-tag" => "<path fill='black' fill-rule='evenodd' stroke='none' d='M8 1h8q4 0 4 4v14q0 4-4 4H8q-4 0-4-4V5q0-4 4-4M10.3 5a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0-3.4 0M7 10h10v1.5H7zM7 14h7v1.5H7zM7 18h9v1.5H7z'/>",
         "download" => "<path d='M12 15V3'/><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><path d='m7 10 5 5 5-5'/>",
         "ellipsis" => "<circle cx='12' cy='12' r='1'/><circle cx='19' cy='12' r='1'/><circle cx='5' cy='12' r='1'/>",
         "external-link" => "<path d='M15 3h6v6'/><path d='M10 14 21 3'/><path d='M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'/>",

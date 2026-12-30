@@ -57,7 +57,7 @@ internal sealed partial class Window
 
         var activity = state.Activity;
         var lead = Text(activity.Lead.ToUpperInvariant(), "eyebrow");
-        gtk_widget_set_margin_top(lead, 20);
+        gtk_widget_set_margin_top(lead, 32);
         content.Add(lead);
         content.Add(Text(activity.Title.ToUpperInvariant(), activity.Game is null ? "home-title" : "title"));
         var detail = Text(activity.Detail, "lead");
@@ -84,13 +84,13 @@ internal sealed partial class Window
             };
             var buttons = Widget(Row([.. actions]), "home-actions");
             gtk_widget_set_margin_top(buttons, 12);
-            gtk_widget_set_margin_bottom(buttons, 30);
+            gtk_widget_set_margin_bottom(buttons, 42);
             content.Add(buttons);
             if (state.LaunchProblem is { } problem) content.Add(Text(problem, "warning"));
         }
 
         var loadout = state.ActiveLoadout is { } name ? ServerShort(name, 22) + " loadout" : "Choose a loadout";
-        var player = PlayerButton(homePlayer);
+        var player = PlayerButton();
         gtk_widget_set_tooltip_text(player, "Player");
         var loadouts = Button(loadout + " · " + state.Resolution, () =>
         {
@@ -144,10 +144,13 @@ internal sealed partial class Window
         foreach (var item in state.Recent)
         {
             string address = item.Server.Address;
-            var facts = new List<nint> { SingleLine(item.Name, "name"), SingleLine(item.Detail, "muted") };
-            if (item.Played is { } played) facts.Add(SingleLine(played, "stamp"));
-            var description = Box(true, 2, [.. facts]);
-            gtk_widget_set_hexpand(description, true);
+            var heading = new List<nint> { Grow(SingleLine(item.Name, "name")) };
+            if (item.Played is { } played) heading.Add(Text(played, "stamp"));
+            var info = item.Server.HasReply && item.Server.GameType != "—"
+                ? item.Detail.Replace(" · " + GameModes.Long(item.Server.GameType) + " · ",
+                    " · " + GameModes.Short(item.Server.GameType) + " · ", StringComparison.Ordinal)
+                : item.Detail;
+            var description = Grow(Box(true, 3, Box(false, 4, [.. heading]), Text(info, "muted")));
             var picture = Scene(item.Server.Map, 56);
             if (item.Opens is { } scope)
             {
@@ -159,20 +162,20 @@ internal sealed partial class Window
                 picture = more;
             }
             var line = new List<nint> { picture, description };
-            line.Add(Button("Join", () => ServerJoinAsync(address), enabled: state.CanLaunch && ServerAllowed(address)));
+            line.Add(Button("Join", () => ServerJoinAsync(address), "compact", state.CanLaunch && ServerAllowed(address)));
             recent.Add(Box(false, 6, [.. line]));
         }
         var jump = Card([.. recent]);
         gtk_widget_set_hexpand(jump, true);
-        gtk_widget_set_size_request(jump, 362, -1);
+        gtk_widget_set_size_request(jump, 386, -1);
         var match = HomeMatch(state);
-        gtk_widget_set_size_request(match, 282, -1);
+        gtk_widget_set_size_request(match, 274, -1);
         gtk_widget_set_hexpand(match, true);
         var pair = Box(false, 16, jump, match);
         gtk_widget_set_hexpand(pair, true);
         var news = HomeNews(state);
         gtk_widget_set_hexpand(news, false);
-        var summaries = Adaptive(pair, news, 950, 16, 300);
+        var summaries = Adaptive(pair, news, 970, 16, 272);
         gtk_widget_set_margin_top(summaries, 16);
         gtk_widget_set_size_request(summaries, -1, 252);
         content.Add(summaries);
@@ -199,7 +202,10 @@ internal sealed partial class Window
         if (state.LastMatch is { } match)
             return Card(heading, Row(Scene(match.Map), Box(true, 4, Text(match.Title, "name"), Text(match.Played, "stamp"))),
                 Separator(), Row(Icon("signal"), Text("Ping", "muted"), Space(), Text(match.Ping, "name")),
-                Separator(), Row(Icon("network"), Text("Connection", "muted"), Space(), Text(match.Connection)));
+                Separator(), Row(Icon("network"), Text("Connection", "muted"), Space(),
+                    match.Connection == "Steady"
+                        ? Widget(Box(false, 5, Icon("circle-check", 15), Text(match.Connection, "success")), "success")
+                        : Text(match.Connection)));
         if (state.MatchState is MatchLibraryState.Off or MatchLibraryState.OffWithHistory)
             return Card(heading, Text("Match summaries are off.", "muted"),
                 Row(Button("Privacy settings…", () => HomeSettings(3))));
@@ -211,36 +217,38 @@ internal sealed partial class Window
 
     private nint HomeNews(LinuxHomeState state)
     {
+        var items = homeAllNews ? state.AllNews : state.News;
         var rows = new List<nint> { Row(Text("What's New", "heading"), Space(),
-            Button(homeAllNews ? "Show less" : "See all", () => { homeAllNews = !homeAllNews; return Task.CompletedTask; }, "quiet")) };
-        foreach (var item in LinuxTips.News(state, homeAllNews))
-        {
-            rows.Add(Box(true, 4, Text(item.Stamp, "stamp"), Text(item.Title, "name")));
-            if (item.Summary.Length != 0) rows.Add(Text(item.Summary, "muted"));
-            switch (item.Destination)
+            Button(homeAllNews ? "Show less" : "See All", () =>
             {
-                case NewsDestination.Configs:
-                    rows.Add(Row(Button("Open Configs", () => HomeNavigate(LinuxPage.Configs), "quiet"))); break;
-                case NewsDestination.Library:
-                    rows.Add(Row(Button("Open Library", () => HomeNavigate(LinuxPage.Library), "quiet"))); break;
-                case NewsDestination.Servers:
-                    rows.Add(Row(Button("Open Servers", () => HomeServers(ServerScope.All), "quiet"))); break;
-                case NewsDestination.Updates:
-                    rows.Add(Row(Button("Open Updates", () => HomeSettings(4), "quiet"))); break;
-                case NewsDestination.Browser when item.BrowserLink is { } link:
-                    rows.Add(Row(Text(link.Host, "code"), Button("Open in Browser", () =>
-                    {
+                if (!homeAllNews && !state.AllNews.Any(item => item.Date.HasValue))
+                    return HomeNotes(LinuxTips.ReleaseVersion(launcher.Version, launcher.Updates.State));
+                homeAllNews = !homeAllNews;
+                return Task.CompletedTask;
+            }, "quiet")) };
+        foreach (var item in items.Where(item => homeAllNews || item.Date.HasValue))
+        {
+            var entry = Box(true, 3, Text(item.Stamp, "stamp"), Text(item.Title, "name"), Text(item.Summary, "muted"));
+            var action = item.Destination;
+            if (action == NewsDestination.None) rows.Add(entry);
+            else rows.Add(Tile(item.Title, entry, () =>
+            {
+                switch (action)
+                {
+                    case NewsDestination.Configs: return HomeNavigate(LinuxPage.Configs);
+                    case NewsDestination.Library: return HomeNavigate(LinuxPage.Library);
+                    case NewsDestination.Servers: return HomeServers(ServerScope.All);
+                    case NewsDestination.Updates: return item.Version is { } version ? HomeNotes(version) : HomeSettings(4);
+                    case NewsDestination.Browser when item.BrowserLink is { } link:
                         if (launcher.Hosting.LoopbackOnly || gtk_show_uri_on_window(win, link.AbsoluteUri, 0, 0) == 0)
                             Notice("Couldn’t open this page in your browser.");
-                        return Task.CompletedTask;
-                    }, "quiet", !launcher.Hosting.LoopbackOnly)));
-                    break;
-            }
+                        break;
+                }
+                return Task.CompletedTask;
+            }, "news", action != NewsDestination.Browser || !launcher.Hosting.LoopbackOnly));
         }
-        string footer = !launcher.Updates.CanCheck && !launcher.Updates.State.IsBusy &&
-            launcher.Servers.Library.DispatchesCheckedAt is null ? launcher.Updates.Instructions : state.NewsFoot;
-        rows.Add(Row(Text(footer, "muted"), Space(),
-            Button("What's New", () => HomeNotes(LinuxTips.ReleaseVersion(launcher.Version, launcher.Updates.State)), "quiet")));
+        if (rows.Count == 1) rows.Add(Text("No news yet.", "muted"));
+        else if (launcher.Servers.Library.DispatchesCheckedAt != null) rows.Add(Text(state.NewsFoot, "muted"));
         return Card([.. rows]);
     }
 

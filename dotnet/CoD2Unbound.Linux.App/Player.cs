@@ -22,7 +22,7 @@ internal sealed partial class Window
     [DllImport("libgtk-3.so.0")] static extern int gtk_editable_get_selection_bounds(nint entry, out int start, out int end);
     [DllImport("libgtk-3.so.0")] static extern void gtk_editable_select_region(nint entry, int start, int end);
 
-    nint PlayerButton(string label = "Player") => Button(label, async () =>
+    async Task TogglePlayer()
     {
         if (PlayerOpen) { await LeavePlayerAsync(); return; }
         if (!await LeaveAdvancedBindsAsync()) return;
@@ -32,7 +32,31 @@ internal sealed partial class Window
         playerColors = false;
         playerStart = playerEnd = card.Name.EnumerateRunes().Count();
         jumpOpen = showHelp = false;
-    }, PlayerOpen ? "selected" : "quiet", PlayerOpen || launcher.Desktop.Review is null, icon: "user-round");
+    }
+
+    nint PlayerName(string value)
+    {
+        var label = SingleLine(QuakeColors.Plain(value), "name");
+        var palette = lightAppearance ? PlayerLight : PlayerDark;
+        gtk_label_set_markup(label, string.Concat(QuakeColors.Runs(value).Select(run =>
+            $"<span foreground='{palette[run.Code]}'>{SecurityElement.Escape(run.Text)}</span>")));
+        return label;
+    }
+
+    nint PlayerButton(bool plate = false)
+    {
+        var name = PlayerName(homePlayer);
+        var detail = home?.ActiveLoadout is { } loadout ? loadout + " loadout" :
+            home?.NeedsKey == true ? "CD key needed" : "Player card";
+        var face = plate
+            ? Box(false, 10, Widget(Icon("dog-tag", 29), "dog-tag"),
+                Grow(Box(true, 3, name, SingleLine(detail, "muted"))), Icon("chevron-right", 13))
+            : Box(false, 6, Icon("dog-tag", 18), name);
+        var button = Tile("Player", face, TogglePlayer, plate ? "player-plate" : "quiet",
+            PlayerOpen || launcher.Desktop.Review is null);
+        gtk_widget_set_tooltip_text(button, QuakeColors.Plain(homePlayer) + " · " + detail);
+        return button;
+    }
 
     async Task<bool> LeavePlayerAsync()
     {

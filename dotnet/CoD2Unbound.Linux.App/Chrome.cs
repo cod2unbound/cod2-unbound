@@ -48,7 +48,7 @@ internal sealed partial class Window
         return dialog;
     }
 
-    static void Header(nint window, bool showTitle = false)
+    static nint Header(nint window, bool showTitle = false)
     {
         // Leave decoration-layout unset. GTK follows changes to the desktop
         // setting and owns drag, double-click, edge tiling and window state.
@@ -57,5 +57,6 @@ internal sealed partial class Window
         if (!showTitle) gtk_header_bar_set_custom_title(bar, gtk_box_new(0, 0));
         gtk_header_bar_set_show_close_button(bar, true);
         gtk_window_set_titlebar(window, bar);
+        return bar;
     }
 }
