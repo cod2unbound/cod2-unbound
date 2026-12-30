@@ -74,8 +74,27 @@ internal sealed partial class Window
         cairo_scale(cr, gtk_widget_get_allocated_width(widget) / 1440d, gtk_widget_get_allocated_height(widget) / 900d);
         cairo_set_source_rgb(cr, red, green, blue);
         cairo_paint(cr);
-        var view = new Gtk.Rect(0, 170, 1440, 620);
+        bool homeScene = launcher.Desktop.Page == LinuxPage.Home && !PlayerOpen && !jumpOpen &&
+            !showHelp && launcher.Desktop.Review is null;
+        var view = new Gtk.Rect(0, homeScene ? 0 : 170, 1440, 620);
         rsvg_handle_render_document(svg, cr, ref view, 0);
+        if (homeScene)
+        {
+            // Leave the skyline visible beside the title, fading into the summary cards.
+            var left = cairo_pattern_create_linear(0, 0, 1440, 0);
+            cairo_pattern_add_color_stop_rgba(left, .42, red, green, blue, .84);
+            cairo_pattern_add_color_stop_rgba(left, .83, red, green, blue, 0);
+            cairo_set_source(cr, left);
+            cairo_paint(cr);
+            cairo_pattern_destroy(left);
+            var bottom = cairo_pattern_create_linear(0, 350, 0, 620);
+            cairo_pattern_add_color_stop_rgba(bottom, 0, red, green, blue, 0);
+            cairo_pattern_add_color_stop_rgba(bottom, 1, red, green, blue, 1);
+            cairo_set_source(cr, bottom);
+            cairo_paint(cr);
+            cairo_pattern_destroy(bottom);
+            return 0;
+        }
         var shade = cairo_pattern_create_radial(720, 414, 0, 720, 414, 850);
         foreach (var (stop, alpha) in new[] { (0d, .86), (.65, .68), (1d, .40) })
             cairo_pattern_add_color_stop_rgba(shade, stop, lightAppearance ? red : .043,
@@ -108,6 +127,8 @@ internal sealed partial class Window
     private const string BaseStyle = """
             * { font-family: "DejaVu Sans"; font-size: 13px; color: #f3eddf; text-shadow:none; }
             window,dialog,menu,popover { background-color:#10120f; }
+            headerbar, headerbar:backdrop { background:#171a14; }
+            tooltip { background:#171a14; }
             combobox button { padding:2px 6px; }
             entry,button { background: #2a2c25; border: 1px solid #51534a; border-radius: 20px; padding: 6px 14px; min-height: 20px; min-width: 0; box-shadow: inset 0 1px rgba(255,255,255,0.07); }
             entry {background:#0d0f0b; border-radius:9px; caret-color:#e4c782; }
@@ -122,6 +143,11 @@ internal sealed partial class Window
             #danger label, #warning { color:#ffc397; }
             #success { color:#a3cb8b; }
             #title {font-size:30px;font-weight:bold;letter-spacing:-1px;}
+            #home-title {font-family:"Big Shoulders Stencil Display";font-size:100px;font-weight:800;}
+            #home-actions button#primary, #home-actions button#find-server {
+                min-height:32px; padding:8px 26px; border-radius:26px;
+            }
+            #home-actions button#primary label, #home-actions button#find-server label { font-size:16px; }
             #heading { font-size:17px;font-weight:bold;}
             #eyebrow,#brand {font-family:"Big Shoulders Stencil Display"; font-size:14px; font-weight:800; letter-spacing:2px; color:#e7bf70;}
             #brand {font-size:32px;letter-spacing:1px;color:#f9f2d9;}
@@ -141,6 +167,7 @@ internal sealed partial class Window
     private const string LightStyle = """
             * { color:#26251d; }
             window,dialog,menu,popover { background-color:#efe8d8; }
+            headerbar, headerbar:backdrop, tooltip { background:#f7f2e6; }
             entry,button { background:rgba(255,255,255,.55); border-color:rgba(80,70,40,.20); box-shadow:inset 0 1px rgba(255,255,255,.6); }
             entry {background:rgba(255,255,255,.70); caret-color:#6b4a12;}
             button:hover,button#quiet:hover,menuitem:hover { background:#fffdf7; }
