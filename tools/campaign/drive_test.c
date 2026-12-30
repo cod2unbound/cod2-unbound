@@ -13,6 +13,14 @@ int main(void)
        reached the target. A turret instead tracks the commanded aim. */
     SpObservation onFoot = {.pitch=5,.yaw=118}, atGun = onFoot;
     atGun.mounted = 1;
+    SpLeg aim = {.ticks=20,.radius=-1,.keys="hf"};
+    onFoot.armed = atGun.armed = 1;
+    CHECK(SpDriveScan(&onFoot,&aim) && !SpDriveScan(&atGun,&aim));
+    CHECK(SpDriveScan(&atGun,NULL));
+    aim.radius = 1;
+    CHECK(SpDriveScan(&atGun,&aim));
+    aim.radius = 0;
+    CHECK(SpDriveScan(&atGun,&aim));
     const float view[] = {-4,8.13f,0};
     SpDriveFacing(&onFoot,view);
     SpDriveFacing(&atGun,view);

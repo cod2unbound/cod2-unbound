@@ -74,6 +74,15 @@ int SpDriveSwap(const SpInventory *inv)
     return slot+1;
 }
 
+int SpDriveScan(const SpObservation *o, const SpLeg *leg)
+{
+    /* A gunner can hold the sight on a fixed position while the
+       vehicle moves. An automatic turn toward a passing soldier
+       would also prevent the timed aim from ever starting. */
+    if (o->mounted && leg && leg->ticks && leg->radius < 0) return 0;
+    return o->armed && !o->reply;
+}
+
 int SpDriveArmor(const char *model)
 {
     return model && (!strcasecmp(model,"xmodel/vehicle_panzer_ii") ||

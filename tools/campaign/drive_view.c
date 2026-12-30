@@ -89,7 +89,8 @@ static int Screened(SpWorld *w, SpId target, const float *eye, const float *to)
 static void Observe(SpMission *m, SpObservation *o)
 {
     const refdef_t *c = &driver.camera;
-    if (!c->width || !o->armed || o->reply) return;
+    const SpLeg *leg = driver.current < driver.count ? driver.legs+driver.current : NULL;
+    if (!c->width || !SpDriveScan(o,leg)) return;
     SpWorld *w = m->world;
     SpHost *h = w->host;
     SpId me = h->entities[0].pose.id;
