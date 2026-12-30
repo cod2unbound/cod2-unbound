@@ -207,6 +207,7 @@ def main():
     parser.add_argument('--skip', action='store_true', help='Exercise skipping a briefing in check mode')
     parser.add_argument('--output', type=Path, required=True, help='Private output directory')
     parser.add_argument('--drive', type=int, metavar='TICKS', help='React to live combat until this tick')
+    parser.add_argument('--play-errors', action='store_true', help='Use normal script error handling in a check')
     parser.add_argument('--protect-squad', action='store_true', help='Keep allies safe from combat during a drive')
     drawing = parser.add_mutually_exclusive_group()
     drawing.add_argument('--sparse', action='store_true', help='Draw only capture frames during a drive')
@@ -321,6 +322,9 @@ def main():
     vehicle_window.configure(env, args)
     for key in ('COD2_CAMPAIGN_DRIVE', 'COD2_CAMPAIGN_ROUTE', 'COD2_CAMPAIGN_SPARSE', 'COD2_CAMPAIGN_HEADLESS'):
         env.pop(key, None)
+    env.pop('COD2_CAMPAIGN_PLAY_ERRORS', None)
+    if args.play_errors:
+        env['COD2_CAMPAIGN_PLAY_ERRORS'] = '1'
     env.pop('COD2_CAMPAIGN_PROTECT_SQUAD', None)
     if args.protect_squad:
         env['COD2_CAMPAIGN_PROTECT_SQUAD'] = '1'

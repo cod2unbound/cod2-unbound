@@ -621,6 +621,7 @@ int SpScene(int check, int headless)
     SpSetMaskedLine(SpLineMask);
     SpVehicleGroundProvider(VehicleTerrain);
     SpVehicleContactProvider(CallsVehicleContacts);
+    if (!check || getenv("COD2_CAMPAIGN_PLAY_ERRORS")) SpUsePlayErrors();
     SpMission *mission = SpMissionStart(script,SpContactBrush);
     if (!mission || !mission->world->start.generation)
         return 1;

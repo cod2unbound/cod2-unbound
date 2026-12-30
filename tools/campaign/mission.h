@@ -3,6 +3,7 @@
 #include "host.h"
 void MissionInit(const char *map);
 void MissionLocation(const char *);
+int MissionPlayErrors(void);
 void MissionRead(unsigned bytes);
 void MissionTag(const char *, const char *, const float (*)[3]);
 void MissionField(const char *, const char *);

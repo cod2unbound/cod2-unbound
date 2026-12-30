@@ -361,6 +361,14 @@ local input. It skips skins, drawing, visual effects and screenshots.
 Use it to explore routes, then repeat with drawing for picture evidence.
 Like `--sparse`, it requires `--check --drive`. Choose one or the other.
 
+Normal play lets the interpreter recover from nonterminal script errors.
+For example, picking from an empty list yields undefined and an invalid
+node order leaves the soldier's current order intact. Each distinct error
+at a call site is logged once with the script location and tick. Terminal
+errors, missing bindings and host failures still stop the mission.
+Tests and sweeps are strict by default. Use `--play-errors` with `--check`
+to exercise normal recovery, including in a session.
+
 Add `--protect-squad` to a direct `--check --drive` run to test regrouping
 with surviving allies. Allied soldiers still block shots and take damage
 ordered by the script. Combat cannot hurt them. The player and enemies

@@ -10,7 +10,7 @@ BUILD = Path(sys.argv.pop(1))
 
 
 class TestActors(unittest.TestCase):
-    def run_script(self, body, stop, clips=b'', extra=(), **scripts):
+    def run_script(self, body, stop, clips=b'', extra=(), play_errors=False, **scripts):
         records = [
             ('info_player_start', '0 300 0', {}),
             ('node_pathnode', '0 0 0', {'targetname': 'near'}),
@@ -26,10 +26,63 @@ class TestActors(unittest.TestCase):
         payload = f'entities {len(data)}\n'.encode() + data
         payload += b'weapon rifle 1 4 4 4\nballistics rifle 80 20 100 200 1\n'
         payload += clips + sweep.script_input({'maps/demo.gsc': body, **scripts})
-        result = subprocess.run([BUILD/'campaign_actor_vm_test'], input=payload,
+        command = [BUILD/'campaign_actor_vm_test']
+        if play_errors:
+            command.append('--play-errors')
+        result = subprocess.run(command, input=payload,
                                 capture_output=True, timeout=10)
+        if stop is None:
+            self.assertEqual(result.returncode, 2, (result.stdout, result.stderr))
+            self.assertIn(b'failed runtime', result.stdout)
+            self.assertNotIn(b'VM continued', result.stderr)
+            return
         self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
         self.assertIn(b'stopped ' + stop, result.stdout.splitlines(), (result.stdout, result.stderr))
+        return result.stderr
+
+    def test_errors_are_strict_unless_playing(self):
+        body = b"""
+        main() {
+            for (i = 0; i < 3; i++) {
+                a = [];
+                if (isdefined(a[undefined])) invented_element();
+                wait .05;
+            }
+            complete();
+        }
+        """
+        self.run_script(body, None)
+        log = self.run_script(body, b'function complete', play_errors=True)
+        self.assertEqual(log.count(b'maps/demo.gsc:5 VM continued'), 1, log)
+
+    def test_exhausted_marks_preserve_orders_and_the_rest_of_the_roster(self):
+        log = self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            sp[0] setspawnerteam("allies");
+            a = sp[0] dospawn();
+            a.goalradius = 1;
+            a setgoalnode(getnode("safe","targetname"));
+            marks = [];
+            a setgoalnode(marks[0]);
+            node = choose(marks);
+            if (isdefined(node)) invented_mark();
+            a setgoalnode(node);
+            allies = getaiarray("allies");
+            if (allies.size != 2) lost_ally();
+            b = getent("reserve","targetname");
+            b setgoalnode(getnode("near","targetname"));
+            a waittill("goal");
+            if (a.origin != (60,0,0)) lost_order();
+            if (!isalive(b)) lost_reserve();
+            complete();
+        }
+        choose(list) { return list[randomint(list.size)]; }
+        """, b'function complete', play_errors=True, extra=[
+            ('actor_ally_demo', '0 90 0', dict(targetname='reserve')),
+        ])
+        self.assertIn(b'maps/demo.gsc:10 caller', log)
+        self.assertEqual(log.count(b'VM continued'), 4, log)
 
     def test_friendly_gunner_offers_and_withdraws_use(self):
         self.run_script(b"""
