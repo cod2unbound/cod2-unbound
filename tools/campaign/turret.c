@@ -376,7 +376,10 @@ static int Think(Fleet *f, Gun *g)
         return GunDirected(f,g,muzzle,Number(record,"aispread",0,180));
     }
     if (!aligned || tick < g->next || tick < g->pauseEnd) return 1;
-    if (!g->requested && (g->fireOrder < 0 || (!g->fireOrder && !(g->mounted && g->owner.slot)))) return 1;
+    /* A manual gun can track its mark before the crew gets the signal
+       to fire. Mounting it alone must not start a burst. */
+    int automatic = g->mounted && g->owner.slot && (!mode || strcasecmp(mode,"manual_ai"));
+    if (!g->requested && (g->fireOrder < 0 || (!g->fireOrder && !automatic))) return 1;
     if (!g->burstEnd) g->burstEnd = tick+g->burst;
     if (tick >= g->burstEnd) {
         g->burstEnd = 0;

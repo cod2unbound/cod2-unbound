@@ -240,6 +240,38 @@ class Vehicles(unittest.TestCase):
         ''')
         self.assertIn(b'stopped function complete', result[1], result)
 
+    def test_manual_gunner_waits_for_the_signal(self):
+        records = [dict(classname='info_player_start', origin='0 300 0'),
+                   dict(classname='node_pathnode', origin='0 0 0'),
+                   dict(classname='node_cover_crouch', origin='60 0 0'),
+                   dict(classname='actor_ally_demo', origin='0 0 0', targetname='crew'),
+                   dict(classname='misc_turret', origin='96 0 0', targetname='gun'),
+                   dict(classname='script_origin', origin='300 0 12', targetname='mark')]
+        result = run(records, b'''
+        main() {
+            g = getent("gun","targetname");
+            a = getent("crew","targetname");
+            a useturret(g);
+            g setmode("manual_ai");
+            g settargetentity(getent("mark","targetname"));
+            a waittill("turret_active");
+            if (g isfiringturret()) early_fire();
+            wait .1;
+            if (g isfiringturret()) early_burst();
+            g shootturret();
+            g waittill("turret_fire");
+            wait .1;
+            if (g isfiringturret()) repeated_shot();
+            g startfiring();
+            g waittill("turret_fire");
+            g stopfiring();
+            wait .1;
+            if (g isfiringturret()) late_fire();
+            complete();
+        }
+        ''', actors=True)
+        self.assertIn(b'stopped function complete', result[1], result)
+
     def test_soldier_reserves_walks_and_leaves(self):
         records = [dict(classname='info_player_start', origin='0 300 0'),
                    dict(classname='node_pathnode', origin='0 0 0'),
