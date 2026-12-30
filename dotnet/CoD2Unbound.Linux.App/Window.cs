@@ -175,8 +175,54 @@ internal sealed partial class Window
         if(!await LeaveOptionsAsync())return;
         await RunGameStartAsync(() => launcher.LaunchAsync());
     }
-    nint PageButton(LinuxPage target) => Button(target.ToString(),()=>{Navigate(target);return Task.CompletedTask;},
-        !PlayerOpen&&launcher.Desktop.Page==target?"selected":"quiet");
+    nint Sidebar()
+    {
+        bool visible = launcher.Desktop.SidebarVisible;
+        var toggle = Button(visible ? "«" : "»", () => Execute(ShellCommand.ToggleSidebar), "quiet");
+        var title = visible ? "Hide sidebar" : "Show sidebar";
+        RecordingAccessible(toggle, title);
+        gtk_widget_set_tooltip_text(toggle, title + " (Ctrl+Shift+S)");
+        if (!visible)
+        {
+            gtk_widget_set_margin_top(toggle, 24);
+            gtk_widget_set_valign(toggle, 1);
+            return toggle;
+        }
+
+        // Keep the decorative glyph out of the button's spoken name.
+        static nint WithIcon(nint button, string name, string glyph)
+        {
+            var label = gtk_bin_get_child(button);
+            gtk_label_set_xalign(label, 0);
+            gtk_label_set_markup(label, $"<span font_family='FluentSystemIcons-Regular' size='larger'>{glyph}</span>   {name}");
+            RecordingAccessible(button, name);
+            return button;
+        }
+
+        // Use the keyboard command path so changing pages also closes Jump,
+        // shortcut help and the hosted server menu.
+        nint PageButton(ShellCommand command, string glyph)
+        {
+            string name = command.ToString();
+            var button = Button(name, () => Execute(command),
+                !PlayerOpen && launcher.Desktop.Page == LinuxShortcuts.Page(command) ? "selected" : "quiet",
+                launcher.Desktop.Review is null);
+            return WithIcon(button, name, glyph);
+        }
+
+        var jumpButton = Button("Jump to…", () => Execute(ShellCommand.Jump), "quiet",
+            !PlayerOpen && launcher.Desktop.Review is null);
+        var nav = Widget(Box(true, 6,
+            Row(gtk_image_new_from_file(Asset("mark-16.png")), Text("UNBOUND", "brand"), Space(), toggle),
+            Text("MULTIPLAYER", "eyebrow"), Separator(),
+            PageButton(ShellCommand.Home, "\uf480"), PageButton(ShellCommand.Servers, "\uf4f0"),
+            PageButton(ShellCommand.Library, "\ueefb"), PageButton(ShellCommand.Configs, "\uf792"),
+            WithIcon(jumpButton, "Jump to…", "\uf68f"), Space(),
+            PageButton(ShellCommand.Settings, "\uf6a9"), WithIcon(PlayerButton(), "Player", "\uf5bd"),
+            Button("Quit", CloseAsync, "quiet")), "sidebar");
+        gtk_widget_set_size_request(nav, 210, -1);
+        return nav;
+    }
 
     void Render()
     {
@@ -194,10 +240,6 @@ internal sealed partial class Window
         if(page==LinuxPage.Setup)content=SetupPage(banner);
         else
         {
-            var nav=Widget(Box(true,8,Text("UNBOUND","brand"),Text("MULTIPLAYER","eyebrow"),
-                Separator(),PageButton(LinuxPage.Home),PageButton(LinuxPage.Servers),PageButton(LinuxPage.Library),
-                PageButton(LinuxPage.Configs),Button("Jump to…",()=>Execute(ShellCommand.Jump),"quiet"),Space(),PlayerButton(),PageButton(LinuxPage.Settings),Button("Quit",CloseAsync,"quiet")),"sidebar");
-            gtk_widget_set_size_request(nav,188,-1);
             nint Body()
             {
                 if(launcher.Desktop.Review is LinuxActivation.Setup or LinuxActivation.Connect) return ReviewPanel();
@@ -209,12 +251,7 @@ internal sealed partial class Window
                 return EnableFileDrop(body);
             }
             nint main=Scroll(Widget(Stack(banner,Panel(Body)),"page"));
-            if(launcher.Desktop.SidebarVisible)content=Box(false,0,nav,main);
-            else
-            {
-                gtk_widget_destroy(nav);
-                content=Box(false,0,Button("☰",()=>Execute(ShellCommand.ToggleSidebar),"quiet"),main);
-            }
+            content=Box(false,0,Sidebar(),main);
         }
         gtk_overlay_add_overlay(area,content);
         gtk_widget_show_all(win);

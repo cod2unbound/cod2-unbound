@@ -27,6 +27,8 @@ internal static class BindingCases
     private static void Input()
     {
         const int scan = 1 << 30;
+        Check(LinuxBindings.Key(';') is { } semicolon && LinuxBindings.Label(semicolon) == ";" &&
+            semicolon.Spelling == "semicolon", "Show the printed key on the keyboard and keep the config-safe name");
         Check(LinuxBindings.Key('Z') == EngineKey.Parse("z") && LinuxBindings.Key('y', 29) == EngineKey.Parse("y"),
             "Use the layout key, not the physical letter");
         Check(LinuxBindings.Key(scan | 74) == EngineKey.Parse("HOME") &&

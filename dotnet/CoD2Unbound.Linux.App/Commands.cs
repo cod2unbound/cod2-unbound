@@ -11,10 +11,14 @@ internal sealed partial class Window
     [DllImport("libgtk-3.so.0")] static extern void gtk_window_unfullscreen(nint window);
     [DllImport("libgtk-3.so.0")] static extern void gtk_window_iconify(nint window);
     [DllImport("libgtk-3.so.0")] static extern void gtk_window_deiconify(nint window);
+    [DllImport("libgtk-3.so.0")] static extern void gtk_widget_hide(nint widget);
+    [DllImport("libgobject-2.0.so.0")] static extern nint g_type_name_from_instance(nint instance);
     [DllImport("libgtk-3.so.0")] static extern void gtk_widget_grab_focus(nint widget);
     readonly HashSet<nint> inputs=[];
     readonly HashSet<ushort> pressed=[];
-    bool showHelp,jumpOpen,hostedMenu,fullscreen,minimized,playing;
+    bool showHelp,jumpOpen,hostedMenu,fullscreen;
+    readonly LinuxGameWindow gameWindow = new();
+    readonly string? displayType = Marshal.PtrToStringUTF8(g_type_name_from_instance(gdk_display_get_default()));
     string jumpText="";
     nint searchBox,jumpBox;
     LinuxPage? lastPage;
@@ -184,19 +188,17 @@ internal sealed partial class Window
     }
     void WindowState()
     {
-        bool now=launcher.Game.Running;
-        if(!playing&&now&&app.Settings.HideWhilePlaying)
+        var action = gameWindow.Update(launcher.Game.Running, app.Settings.HideWhilePlaying,
+            displayType, gtk_window_is_active(win) != 0);
+        if (action == GameWindowAction.Minimize) gtk_window_iconify(win);
+        if (action is GameWindowAction.Restore or GameWindowAction.Remap)
         {
-            gtk_window_iconify(win);
-            minimized=true;
-        }
-        if(minimized&&!now)
-        {
+            // Wayland has no request to undo xdg_toplevel.set_minimized.
+            // Present a newly mapped surface so the return notice is visible.
+            if (action == GameWindowAction.Remap) gtk_widget_hide(win);
             gtk_window_deiconify(win);
             gtk_window_present(win);
-            minimized=false;
         }
-        playing=now;
         if(jumpOpen&&jumpBox!=0){gtk_widget_grab_focus(jumpBox);gtk_editable_set_position(jumpBox,-1);}
         else if(focusSearch&&searchBox!=0)gtk_widget_grab_focus(searchBox);
         focusSearch=false;
