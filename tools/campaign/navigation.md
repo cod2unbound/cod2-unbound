@@ -343,6 +343,15 @@ When two junctions are occupied a walking route can round a corner
 after checking the sweep to its successor. Movement still checks other
 actors on every step. If the shortcut is blocked, a soldier still at
 the junction can search for a longer route around both occupied exits.
+At regroup points, a soldier heading for a more precise mark inside
+the group area checks whether a teammate has stopped in a narrow
+passage or within direct approach distance of the mark. Near the mark,
+a sidestep at a bend can put a wall between the soldier and the goal
+and send him back to the junction. The width test is an estimate.
+It checks one body width on each side along the two horizontal map axes.
+The search tries to avoid occupied segments for the whole route.
+If there is no other way
+the soldier keeps the original route and normal collision checks.
 Ladders and jumps require their starting point.
 Changing a soldier's origin with `teleport`, `setorigin` or a field write
 clears the old link and local detour. The next step uses the new position
