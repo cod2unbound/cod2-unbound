@@ -41,6 +41,20 @@ int CallsSightData(const char *line)
     return 1;
 }
 
+/* Weapon files can name an asset by path, while loadfx uses its stem. */
+const char *CallsSightName(const char *name)
+{
+    if (!name || !*name) return NULL;
+    if (*name == '/') ++name;
+    if (!strncasecmp(name,"fx/",3)) name += 3;
+    size_t n = strlen(name);
+    if (n >= 4 && !strcasecmp(name+n-4,".efx")) n -= 4;
+    for (unsigned i = 0; i < count; ++i)
+        if (strlen(profiles[i].name) == n && !strncasecmp(name,profiles[i].name,n))
+            return profiles[i].name;
+    return NULL;
+}
+
 static float Transmission(const float *a, const float *delta, float length2,
                           const float *origin, const char *name, float age)
 {

@@ -266,6 +266,47 @@ seta sensitivity "3"; quit
         """)
         self.assertEqual(row['result'], 'stopped function complete')
 
+    def test_projectile_sight_runner(self):
+        import calls_data
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/'fx.iwd'
+            with zipfile.ZipFile(path, 'w') as archive:
+                archive.writestr('fx/wrapper.efx', b"""FxRunner
+{
+    delay 20 40
+    playfx
+    [
+        /fx/cloud
+    ]
+}
+""")
+                archive.writestr('fx/cloud.efx', b"""Particle
+{
+    flags blocksSight
+    life 100
+    delay 10
+    size { curve [0 15 1 15] }
+    alpha { curve [0 0.9 1 0.9] }
+}
+""")
+            with zipfile.ZipFile(path) as archive:
+                members = {row.filename: (path,row) for row in archive.infolist()}
+            data = calls_data.sight_profiles(members)
+        self.assertIn(b'sight wrapper 40 100\n', data)
+        self.assertEqual(data.count(b'sight '), 2)
+        body = b"""
+        main() {
+            playfx(loadfx("wrapper"),(100,0,0));
+            if (getfxvisibility((0,0,0),(200,0,0)) != 1) early();
+            wait .05;
+            if (getfxvisibility((0,0,0),(200,0,0)) >= .2) missing_cloud();
+            wait .1;
+            if (getfxvisibility((0,0,0),(200,0,0)) != 1) late();
+        }
+        """
+        row = sweep.run_script(BUILD/'campaign_script','demo',data+sweep.script_input({'maps/demo.gsc':body}))
+        self.assertEqual(row['result'],'returned')
+
     def test_sight(self):
         data = b'sight test 0 100\n' + b'15 .5\n'*17
         body = b"""

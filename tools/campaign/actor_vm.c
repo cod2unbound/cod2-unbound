@@ -188,6 +188,7 @@ void ActorVMReady(SpWorld *w)
         }
     }
     vm.squad.goalListener = GoalListener;
+    vm.squad.visibility = SpVisibility;
     VehicleSquad(&vm.squad);
     if (getenv("COD2_CAMPAIGN_TRACE")) vm.squad.log = stderr;
     vm.spawn = SpAlloc(Host(), Host()->capacity*sizeof(Spawner));
@@ -695,6 +696,7 @@ int SpWeaponHit(SpId id, SpId shooter, int weapon, const WeaponDef *gun, int par
 
 int SpWeaponBlast(const SpProjectile *g, const WeaponDef *gun)
 {
+    MissionBurstSight(gun->szProjExplosionEffect,g->origin);
     return CombatBlast(&vm.squad,g->origin,gun->iExplosionRadius,gun->iExplosionInnerDamage,
                        gun->iExplosionOuterDamage,g->owner,g->index);
 }

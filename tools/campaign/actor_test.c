@@ -19,6 +19,13 @@ static int Trace(void *ctx, const float *from, const float *to, int stance)
     return wall == 1 || (wall == 2 && (to[2] < 45 || from[2] < 45));
 }
 
+static float transmission;
+static float ThroughSmoke(const float *from, const float *to)
+{
+    assert(from[2] == 60 && to[2] == 60);
+    return transmission;
+}
+
 static void UnexpectedShot(SpId id)
 {
     (void)id;
@@ -69,6 +76,13 @@ static uint64_t Run(FILE *log)
     assert(a->listenUntil && ActorTick(s) && pos[0] == 6);
     wall = 0;
     assert(ActorOrder(s, a, ACT_HOLD, -1, NULL, (SpId){0}));
+    s->visibility = ThroughSmoke;
+    transmission = .19f;
+    assert(!ActorVisible(s,a,b) && !Trace(&wall,pos,friend,0));
+    assert(ActorTick(s) && !a->target.generation);
+    transmission = .2f;
+    assert(ActorVisible(s,a,b));
+    s->visibility = NULL;
     assert(ActorTick(s) && a->target.slot == 2 && !s->shots && pos[0] == 6);
     /* Turning during a cooldown must not let a shot slip through. */
     s->engage = UnexpectedShot;

@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 
+import calls_data
 import sweep
 import vehicle_window
 import progress
@@ -32,7 +33,7 @@ def catalogue(game, stage, loadout=False):
                 p waittill("grenade_exploded");
             }
         """
-        return (sweep.entity_input(bsp) + sweep.weapon_input(members) +
+        return (sweep.entity_input(bsp) + calls_data.sight_profiles(members) + sweep.weapon_input(members) +
                 sweep.script_input({'maps/moscow.gsc': script}))
     return sweep.entity_input(bsp) + sweep.load_scripts(members, combat=True)
 

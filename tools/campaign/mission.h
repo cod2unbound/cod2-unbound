@@ -34,6 +34,8 @@ void CallsShakeStart(SpPresentation *, SpHost *);
 typedef struct { const char *kind, *name; } Asset;
 typedef struct { int resource; unsigned tick; SpId owner; const char *tag; float vectors[3][3]; } SpEffect;
 void CallsSightStart(SpWorld *, unsigned *, const SpEffect *, const Asset *);
+const char *CallsSightName(const char *);
+void MissionBurstSight(const char *, const float *);
 int CallsSightData(const char *);
 void CallsSight(void);
 void CallsSightPassed(void);

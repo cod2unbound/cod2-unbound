@@ -123,7 +123,16 @@ choices. These are test inputs, pending measurements against gameplay.
   its own hull results and shares script closures and danger zones.
   Soldiers check visibility with the local `SightTracePassed` mask
   0x02801803. This keeps closed `clip_nosight_metal` bunker doors
-  opaque. The point checks for shots, blasts and cover use 0x02802001.
+  opaque. After a clear trace, acquisition and tracking require at
+  least 0.2 transmission through emitted effects, the same estimate
+  as the script sight test. The point checks for shots, blasts and
+  cover use 0x02802001 and do not treat smoke as a solid object.
+  Grenade bursts with sight data enter the same effect history as
+  script emitters. For a direct FxRunner child the loader adds the
+  runner delay to the particle delay. This approximates a cloud at
+  the burst position using mean delays and lifetimes and sampled
+  size and opacity. It omits particle drift, random offsets and
+  further generations of emitters.
   These are estimates. The clearance test does not measure the original
   actor capsule.
 * The 90-unit ground probe is an estimate of standing height plus one

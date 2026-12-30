@@ -800,6 +800,21 @@ static void EffectOnTag(void)
 
 /* The presentation cursor is local to the client. A restored VM keeps
    its sight history, without playing a second copy of past explosions. */
+/* Arms draws the burst itself, including its surface fallback. Store
+   the sight history in the same checkpointed ring as scripted smoke. */
+void MissionBurstSight(const char *name, const float *origin)
+{
+    const char *profile = CallsSightName(name);
+    if (!profile) return;
+    unsigned id = Register("burst",profile);
+    SpEffect *fx = &mission.effects[mission.effectCount++ % 2048];
+    *fx = (SpEffect){.resource = id, .tick = host.state.tick};
+    memcpy(fx->vectors[0],origin,sizeof(vec3_t));
+    if (getenv("COD2_CAMPAIGN_COMBAT"))
+        fprintf(stderr,"Burst sight %s tick %u at %.1f %.1f %.1f\n",profile,fx->tick,
+                origin[0],origin[1],origin[2]);
+}
+
 unsigned SpEffectCount(void) { return mission.effectCount; }
 
 const char *SpNextEffect(unsigned *cursor, float *origin, float *direction)
@@ -807,7 +822,11 @@ const char *SpNextEffect(unsigned *cursor, float *origin, float *direction)
     if (*cursor >= mission.effectCount) return NULL;
     unsigned capacity = sizeof(mission.effects)/sizeof(mission.effects[0]);
     if (mission.effectCount-*cursor > capacity) *cursor = mission.effectCount-capacity;
-    const SpEffect *fx = mission.effects + (*cursor)++ % capacity;
+    const SpEffect *fx;
+    do {
+        if (*cursor >= mission.effectCount) return NULL;
+        fx = mission.effects + (*cursor)++ % capacity;
+    } while (!strcmp(mission.assets[fx->resource-1].kind,"burst"));
     memcpy(origin,fx->vectors[0],sizeof(vec3_t));
     memcpy(direction,fx->vectors[1],sizeof(vec3_t));
     SpEntity *e = SpResolve(&host,fx->owner);

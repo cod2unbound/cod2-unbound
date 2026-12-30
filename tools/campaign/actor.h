@@ -18,6 +18,7 @@ typedef struct {
     int (*idleOrigin)(SpId, float *);
     int (*inVolume)(SpId, const float *);
     int (*goalListener)(SpId);
+    float (*visibility)(const float *, const float *);
     int scripted;
     float followStep;
     void (*engage)(SpId);

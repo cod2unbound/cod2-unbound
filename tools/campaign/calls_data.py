@@ -235,7 +235,7 @@ def sight_profiles(members):
                     yield v+(w-v)*(t-a)/(b-a)
                     break
 
-    rows = []
+    groups, runners = {}, []
     for path in sorted({p for k, (p, _) in members.items() if k.startswith('fx/')}):
         with zipfile.ZipFile(path) as archive:
             for name, (owner, info) in members.items():
@@ -244,13 +244,25 @@ def sight_profiles(members):
                 if info.file_size > 1 << 20:
                     raise ValueError('oversized effect')
                 source = archive.read(info).decode('latin1')
+                effect = name[3:-4]
+                for runner in re.findall(r'(?ims)^fxrunner\s*\{(.*?)^\}', source):
+                    for block in re.findall(r'(?i)\bplayfx\s*\[([^]]*)\]', runner):
+                        for child in re.findall(r'(?im)^\s*/?fx/([a-z0-9_/-]+)(?:\.efx)?\s*$', block):
+                            runners.append((effect, child.lower(), scalar(runner, 'delay', 0)))
                 for group in re.findall(r'(?ims)^particle\s*\{(.*?)^\}', source):
                     if not re.search(r'(?i)\bblocksSight\b', group):
                         continue
                     life, delay = scalar(group, 'life', 0), scalar(group, 'delay', 0)
-                    rows.append(f'sight {name[3:-4]} {delay:g} {life:g}\n')
-                    for radius, alpha in zip(curve(group, 'size'), curve(group, 'alpha')):
-                        rows.append(f'{radius:.8g} {alpha:.8g}\n')
+                    samples = ''.join(f'{radius:.8g} {alpha:.8g}\n'
+                                      for radius, alpha in zip(curve(group, 'size'), curve(group, 'alpha')))
+                    groups.setdefault(effect, []).append((delay, life, samples))
+    # Projectile effects run the actual smoke as a child. Expand one
+    # direct level only, so cycles and unrelated runners cannot recurse.
+    rows = [f'sight {name} {delay:g} {life:g}\n{samples}'
+            for name, particles in groups.items() for delay, life, samples in particles]
+    for parent, child, start in runners:
+        for delay, life, samples in groups.get(child, ()):
+            rows.append(f'sight {parent} {start+delay:g} {life:g}\n{samples}')
     return ''.join(rows).encode('ascii')
 
 

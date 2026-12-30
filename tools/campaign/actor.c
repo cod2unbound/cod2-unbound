@@ -180,7 +180,10 @@ int ActorVisible(SpSquad *s, SpSoldier *a, SpSoldier *b)
     float eye[3], target[3];
     Eye(Pos(s, a), a->stance, eye);
     Eye(Pos(s, b), b->stance, target);
-    return !s->nav->trace(s->nav->context, eye, target, NAV_SIGHT);
+    if (s->nav->trace(s->nav->context, eye, target, NAV_SIGHT)) return 0;
+    /* Match SightTracePassed for effects. Smoke screens acquisition
+       and tracking, but it does not stop a projectile. */
+    return !s->visibility || s->visibility(eye,target) >= .2f;
 }
 
 /* Clip the shot to the friend's vertical extent, then test the nearest
