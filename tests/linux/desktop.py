@@ -185,6 +185,10 @@ class XDisplay:
                 window = c.c_ulong(xid)
                 if self.prop(window, b'_NET_WM_NAME', 8) != b'CoD2 Unbound':
                     continue
+                # Original shares the launcher's title during a local match.
+                # Ignore only its SDL window so the launcher identity check still runs.
+                if self.prop(window, b'WM_CLASS', 8) == b'cod2_linux\0' * 2:
+                    continue
                 attrs = self.Attributes()
                 if self.x.XGetWindowAttributes(self.display, window, c.byref(attrs)) and attrs.map_state == 2:
                     windows.append(window)
