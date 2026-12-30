@@ -2790,3 +2790,15 @@ and their reviewed commit.
   ]
 }
 ```
+
+## Native frame waits
+
+The capped desktop clients measure how late sleeps return and reserve a short
+spin at the end of the frame. They return to input and packet processing
+between waits of at most half a millisecond. An isolated late wake does not
+raise the estimate, and the reserve is limited to half the available wait.
+Mac and Linux aim at the half-millisecond boundary where the game clock
+rounds up. Windows keeps its multimedia clock and uses a high-resolution
+timer for the portion known to remain, falling back to the original yield
+if the timer is unavailable. The integer frame budget, competitive limit,
+simulation clock and command packet schedule are unchanged.

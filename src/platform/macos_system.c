@@ -1,5 +1,6 @@
 #if defined(__APPLE__) && defined(COD2_X64)
 #include "macos_system.h"
+#include "frame_wait.h"
 #if !defined(COD2_ENGINE_ONLY)
 #include "macos_home_adopt.h"
 #endif
@@ -56,21 +57,27 @@ uint64_t MacSystem_Nanoseconds(void)
     return (uint64_t)((__uint128_t)mach_absolute_time() * timebase.numer / timebase.denom);
 }
 
-void MacSystem_WaitUntil(uint64_t deadline)
+void Sys_WaitForFrame(uint64_t deadline)
 {
+    static _Thread_local frameWait_t state;
     pthread_once(&observerOnce, MacSystem_InitObserver);
-    /* Leave 80 us for the final spin; mach_wait_until can wake late. */
     uint64_t now = MacSystem_Nanoseconds();
+    if (deadline <= now)
+        return;
+    frameSlice_t slice = FrameWait_Plan(&state, now, deadline);
     if (observeWait)
-        observeWait(now, deadline, 0);
-    if (deadline > now && deadline - now > 80000) {
-        uint64_t wake = deadline - 80000;
-        mach_wait_until((uint64_t)((__uint128_t)wake * timebase.denom / timebase.numer));
+        observeWait(now, slice.end, 0);
+    uint64_t end = now;
+    if (slice.wake > now) {
+        int result = mach_wait_until((uint64_t)((__uint128_t)slice.wake * timebase.denom / timebase.numer));
+        end = MacSystem_Nanoseconds();
+        if (!result)
+            FrameWait_Observe(&state, slice.wake, end);
     }
-    while (MacSystem_Nanoseconds() < deadline)
-        ;
+    while (end < slice.end)
+        end = MacSystem_Nanoseconds();
     if (observeWait)
-        observeWait(now, deadline, MacSystem_Nanoseconds());
+        observeWait(now, slice.end, end);
 }
 
 static void MacSystem_InitHome(void)

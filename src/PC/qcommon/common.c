@@ -2358,18 +2358,14 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
             com_lastFrameTime = com_frameTime;
         rawMsec = com_frameTime - com_lastFrameTime;
         if (rawMsec < minMsec)
-#if COD2_WINDOWS_NATIVE
+#if COD2_WINDOWS_NATIVE && defined(DEDICATED)
             NET_Sleep(0);
 #elif COD2_APPLE_SDK && defined(DEDICATED)
             NET_Sleep(minMsec - rawMsec);
 #elif COD2_APPLE_SDK
         {
-#if COD2_LINUX_CLIENT
             /* The effective cap can differ from the requested value. */
             if (!com_dedicated->current.integer && matchFrameCap > 0)
-#else
-            if (!com_dedicated->current.integer && com_maxfps->current.integer > 0)
-#endif
                 Sys_WaitUntilMilliseconds((unsigned int)com_lastFrameTime + minMsec);
             else
                 NET_Sleep(0);
