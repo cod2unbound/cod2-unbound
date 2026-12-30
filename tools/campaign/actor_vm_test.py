@@ -367,6 +367,9 @@ class TestActors(unittest.TestCase):
             if (!(a usecovernode(n)) || a.covernode != n) bad_claim();
             a waittill("goal");
             if (a.origin != n.origin || a getstance() != "crouch") bad_arrival();
+            if (a findbestcovernode("prefer",n) != n) lost_claim();
+            if (isdefined(a findbestcovernode("ignore",n))) repeated_cover();
+            if (isdefined(a findbestcovernode("better",n))) false_improvement();
             a setgoalentity(level.player);
             if (isdefined(a.covernode)) leaked();
             a.team = "neutral";

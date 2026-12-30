@@ -282,7 +282,7 @@ static int Preferred(SpSquad *s, SpId first, SpId candidate)
     return 0;
 }
 
-int ActorCover(SpSquad *s, SpSoldier *a, const float *threat)
+int ActorChooseCover(SpSquad *s, SpSoldier *a, const float *threat, enum CoverChoice mode, int current)
 {
     Nav *g = s->nav;
     int start = NavNearest(g, Pos(s, a), a->agent);
@@ -298,9 +298,12 @@ int ActorCover(SpSquad *s, SpSoldier *a, const float *threat)
         float d = NavDistance2(n->pos, Pos(s, a));
         if (!n->cover || d >= 320*320 || !NavAllowed(g, i, a->agent))
             continue;
-        int linked = Preferred(s, chain, n->id);
-        if (linked < preferred || (linked == preferred && d >= limit))
-            continue;
+        int same = (int)i == current;
+        if (same && mode == COVER_IGNORE) continue;
+        int linked = same && mode == COVER_PREFER ? 2 : Preferred(s, chain, n->id);
+        /* A tie is not an improvement over the existing position. */
+        if (linked < preferred || (linked == preferred &&
+            (d > limit || (d == limit && !(same && mode == COVER_BETTER))))) continue;
         float eye[3];
         Eye(n->pos, NavStance(n->stance & a->agent.stances), eye);
         if (threat && !g->trace(g->context, threat, eye, 0))
@@ -311,7 +314,12 @@ int ActorCover(SpSquad *s, SpSoldier *a, const float *threat)
             best = i;
         }
     }
-    return best;
+    return mode == COVER_BETTER && best == current ? -1 : best;
+}
+
+int ActorCover(SpSquad *s, SpSoldier *a, const float *threat)
+{
+    return ActorChooseCover(s,a,threat,COVER_ANY,-1);
 }
 
 static const float *BodyOrigin(SpSquad *s, SpSoldier *a, float *idle)

@@ -984,14 +984,25 @@ static void InGoal(scr_entref_t ref)
 static void BestCover(scr_entref_t ref)
 {
     SpSoldier *a = Soldier(ref);
-    if (Scr_GetNumParam()) Stop("method findbestcovernode");
+    enum CoverChoice mode = COVER_ANY;
+    int current = -1;
+    if (Scr_GetNumParam()) {
+        if (Scr_GetNumParam() != 2) Stop("method findbestcovernode");
+        const char *request = Scr_GetString(0);
+        if (!strcmp(request,"prefer")) mode = COVER_PREFER;
+        else if (!strcmp(request,"better")) mode = COVER_BETTER;
+        else if (!strcmp(request,"ignore")) mode = COVER_IGNORE;
+        else Stop("method findbestcovernode");
+        current = NodeIndex(Entity(Scr_GetEntityRef(1))->pose.id);
+        if (current < 0) Failure("path-node",1);
+    }
     SpEntity *enemy = SpResolve(Host(), a->target);
     float eye[3];
     if (enemy) {
         memcpy(eye, enemy->pose.origin, sizeof(eye));
         eye[2] += 60;
     }
-    int n = ActorCover(&vm.squad, a, enemy ? eye : NULL);
+    int n = ActorChooseCover(&vm.squad,a,enemy ? eye : NULL,mode,current);
     if (n >= 0) PushId(vm.graph.nodes[n].id);
 }
 static void TraverseMode(scr_entref_t ref)

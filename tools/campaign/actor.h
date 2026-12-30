@@ -49,6 +49,8 @@ int ActorDamage(SpSquad *, SpSoldier *, int);
 int ActorVisible(SpSquad *, SpSoldier *, SpSoldier *);
 void ActorShotOrigin(SpSquad *, SpSoldier *, float *);
 int ActorSafe(SpSquad *, SpSoldier *, const float *, const float *);
+enum CoverChoice { COVER_ANY, COVER_PREFER, COVER_BETTER, COVER_IGNORE };
+int ActorChooseCover(SpSquad *, SpSoldier *, const float *, enum CoverChoice, int);
 int ActorCover(SpSquad *, SpSoldier *, const float *);
 int CallsChainPoint(SpSquad *, SpSoldier *);
 int ActorTick(SpSquad *);

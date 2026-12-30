@@ -141,6 +141,11 @@ static uint64_t Run(FILE *log)
     w.bodies[nodes[1].id.slot].target = nodes[3].id;
     w.bodies[nodes[3].id.slot].target = nodes[1].id;
     assert(ActorCover(s, a, NULL) == 3);
+    assert(ActorChooseCover(s,a,NULL,COVER_PREFER,2) == 2);
+    assert(ActorChooseCover(s,a,NULL,COVER_IGNORE,3) == 2);
+    assert(ActorChooseCover(s,a,NULL,COVER_BETTER,2) == 3);
+    assert(ActorChooseCover(s,a,NULL,COVER_BETTER,3) == -1);
+    assert(ActorChooseCover(s,a,threat,COVER_PREFER,3) == 2);
     assert(CallsChainPoint(s,a) == 3 && CallsChainPoint(s,b) < 0);
     friend[0] = 50;
     assert(CallsChainPoint(s,a) == 1);
