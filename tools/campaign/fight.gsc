@@ -156,7 +156,9 @@ engage()
         return;
     self setanim(clips["shoot_straight"],1,0);
     self.bulletsInClip--;
-    self.campaignBurst--;
+    // shotsAfterPlayerBecomesInvul can return a fractional bound.
+    // Subtraction preserves the script's last partial iteration.
+    self.campaignBurst -= 1;
     if (accuracy > 0 && gun["type"] == "bolt" && self.enemy == level.player && isdefined(anim.accuracyIncreaseBolt))
     {
         limit = self.baseAccuracy * level.axis_accuracy * anim.difficultyBasedAccuracy;
