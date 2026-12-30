@@ -10,7 +10,7 @@ BUILD = Path(sys.argv.pop(1))
 
 
 class TestActors(unittest.TestCase):
-    def run_script(self, body, stop, clips=b'', extra=()):
+    def run_script(self, body, stop, clips=b'', extra=(), **scripts):
         records = [
             ('info_player_start', '0 300 0', {}),
             ('node_pathnode', '0 0 0', {}),
@@ -25,11 +25,84 @@ class TestActors(unittest.TestCase):
             data.append(0)
         payload = f'entities {len(data)}\n'.encode() + data
         payload += b'weapon rifle 1 4 4 4\nballistics rifle 80 20 100 200 1\n'
-        payload += clips + sweep.script_input({'maps/demo.gsc': body})
+        payload += clips + sweep.script_input({'maps/demo.gsc': body, **scripts})
         result = subprocess.run([BUILD/'campaign_actor_vm_test'], input=payload,
                                 capture_output=True, timeout=10)
         self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
         self.assertIn(b'stopped ' + stop, result.stdout.splitlines(), (result.stdout, result.stderr))
+
+    def test_friendly_gunner_offers_and_withdraws_use(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            sp[0] setspawnerteam("allies");
+            a = sp[0] dospawn();
+            if (a.useable) already_offered();
+            a.useable = true;
+            a setcursorhint("HINT_NONE");
+            a sethintstring(&"TAKE_OVER");
+            wait .05;
+            if (!a.useable) lost_offer();
+            a.useable = false;
+            a sethintstring("");
+            if (a.useable) still_offered();
+            complete();
+        }
+        """, b'function complete')
+
+    def test_look_forward_tracks_the_current_facing_without_an_enemy(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a.angles = (0,90,0);
+            if (distance(a.lookforward,(0,1,0)) > .001) wrong_yaw();
+            a.angles = (90,0,0);
+            if (distance(a.lookforward,(0,0,-1)) > .001) wrong_pitch();
+            complete();
+        }
+        """, b'function complete')
+
+    def test_team_touch_reports_the_crossing_actor(self):
+        for team, flags in [('axis', '9'), ('allies', '10')]:
+            zones = [('trigger_radius', '42 0 0', dict(targetname='zone', radius='12', height='70', spawnflags=flags)),
+                     ('trigger_radius', '42 0 0', dict(targetname='other', radius='12', height='70',
+                                                       spawnflags='10' if flags == '9' else '9'))]
+            self.run_script(b"""
+            main() {
+                sp = getspawnerarray();
+                sp[0] setspawnerteam("TEAM");
+                a = sp[0] dospawn();
+                a.pacifist = true;
+                getent("other","targetname") thread reject();
+                z = getent("zone","targetname");
+                a setgoalnode(getnode("safe","targetname"));
+                z waittill("trigger", who);
+                if (who != a || !a istouching(z)) wrong_contact();
+                z thread reject();
+                a waittill("goal");
+                complete();
+            }
+            reject() { self waittill("trigger"); extra_contact(); }
+            """.replace(b'TEAM', team.encode()), b'function complete', extra=zones)
+
+    def test_combat_arrival_runs_on_the_soldier_after_reaching_cover(self):
+        self.run_script(b'''
+        main() {
+            sp = getspawnerteamarray("axis");
+            a = sp[0] dospawn();
+            a.goalradius = 4;
+            a setgoalnode(getnode("safe","targetname"));
+            a waittill("goal");
+            wait .05;
+            if (a.arrived != (60,0,0)) wrong_arrival();
+            complete();
+        }
+        ''', b'function complete', **{'campaign/fight.gsc': b'''
+        engage() {}
+        react() {}
+        arrive() { self.arrived = self.origin; }
+        '''})
 
     def test_use_prompt_starts_disabled(self):
         self.run_script(b'''
@@ -70,7 +143,22 @@ class TestActors(unittest.TestCase):
                 self.cycles++;
             }
         }
-        ''', b'function complete', b'clip rest 4 20 1\n')
+        ''', b'function complete', clips=b'clip rest 4 20 1\n')
+
+    def test_aim_target_removed_during_wait(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            target = sp[0] dospawn();
+            if (!issentient(target) || !isai(target)) missing_actor();
+            target delete();
+            wait .05;
+            if (issentient(target) || isai(target)) stale_actor();
+            if (issentient(sp) || isai(sp)) array_is_actor();
+            if (issentient(undefined) || isai(undefined)) undefined_actor();
+            complete();
+        }
+        """, b'function complete')
 
     def test_idle_uses_body_offset_for_traffic(self):
         self.run_script(b'''
@@ -151,6 +239,20 @@ class TestActors(unittest.TestCase):
         }
         ''', b'function complete')
 
+    def test_death_reports_the_attacker(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a.pacifist = true;
+            for (i = 0; i < 5; i++)
+                magicbullet("rifle", (0,300,45), (0,-30,45));
+            a waittill("death", killer);
+            if (!isdefined(killer) || killer != level.player) wrong_attacker();
+            complete();
+        }
+        """, b'function complete')
+
     def test_death_notify(self):
         self.run_script(b'''
         main() {
@@ -160,6 +262,13 @@ class TestActors(unittest.TestCase):
             a waittill("death");
             ai = getaiarray();
             if (isalive(a) || ai.size) ghost();
+            // The corpse is still defined while a delayed order wakes.
+            atDeath = a.origin;
+            n = getnode("safe","targetname");
+            a setgoalnode(n);
+            if (a usecovernode(n)) reclaimed_cover();
+            wait .05;
+            if (isalive(a) || a.origin != atDeath) moved_after_death();
             complete();
         }
         kill_later() { wait .05; self.health = 0; }
@@ -241,6 +350,18 @@ class TestActors(unittest.TestCase):
             if (a.origin != (0,0,0)) ignored_arc();
             badplace_delete("sector");
             a waittill("goal");
+            complete();
+        }
+        """, b'function complete')
+
+    def test_fractional_script_damage(self):
+        self.run_script(b"""
+        main() {
+            level.player dodamage(99.5,level.player.origin);
+            if (level.player.health != 1) wrong_rounding();
+            level.player dodamage(level.player.health * .8,level.player.origin);
+            level.player dodamage(0,level.player.origin);
+            if (level.player.health != 1) extra_hit();
             complete();
         }
         """, b'function complete')

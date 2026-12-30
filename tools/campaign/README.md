@@ -342,6 +342,11 @@ Use it to explore routes, then repeat with drawing for picture evidence.
 Like `--sparse`, it requires `--check --drive`. Choose one or the other.
 
 By default the driver follows the compass bearing through the path graph.
+It projects the bearing 768 units ahead. A change of more than 256 units
+in that direction vector prompts a new route. Walking around an obstacle
+with a steady bearing keeps the current route.
+If 64 uninterrupted steps gain less than 128 units, it tries another
+path around the current node. These are estimates for the test driver.
 It can use a door or plant a charge when the use hint appears. It backs
 away after planting. The health overlay and cover warning make it back
 up, duck and stay low. A sighting needs a rendered enemy uniform inside
@@ -352,15 +357,32 @@ an estimate to keep the dark rim out of the scan. It samples several heights and
 can miss a moving pose or a soldier partly behind cover. It cannot
 identify unrecognized uniforms. The driver uses neither an enemy's
 remaining health nor the directions of unseen attacks.
+If three rounds leave a soldier in the same part of the sight, the
+driver steps sideways to try another angle. The two-degree tolerance,
+40-tick sighting gap and ten steps are estimates for testing on foot.
+On foot, mouse turns start from the view after movement limits, including
+the restricted turn when prone. A mounted gun keeps its requested aim
+while the barrel catches up.
 
 For a known route, give `--route FILE` a private text file. Use up to
 256 lines, with `#` for comments. These are control instructions only.
 
 * `via SLOT KEYS` walks directly to a node in the installed graph.
+  A marker above the player can count as reached within the estimated
+  240-unit approach range if a standing hull has a clear path up to it.
+  Automatic routes keep the usual height check on ladder and vault links.
 * `go X Y Z RADIUS KEYS` approaches a point on foot. Use the player's
   feet, as printed in the Drive lines. Radius is horizontal, from 1 to 256.
+  At a plain `go` or `via` turn, the driver releases forward if momentum
+  carries it around the mark. The estimated thresholds are 64 units of
+  range, three units per step and a turn over 60 degrees.
 * `look TICKS YAW PITCH KEYS` faces a direction and holds controls for
   the given number of input ticks. A negative pitch looks up.
+* `aim TICKS X Y Z KEYS` turns from the current camera toward a fixed
+  point. Use `h` to settle the sight and `hf` to shoot at a stationary
+  prop on foot. Each tick uses ordinary mouse and key input. The driver
+  holds fire while a soldier crosses the line to the point. The timer
+  keeps running. Movement and weapon spread can still spoil a shot.
 * `compass UNTIL` follows the compass through the path graph until the
   specified mission tick (1 to 72000). Combat counts toward this deadline.
   The next leg starts when the driver is free to move again.
@@ -372,6 +394,15 @@ Use `.` for no extra keys, `c` for crouch, `z` for prone and `x` to jump.
 Other controls use the training letters. The driver fires at visible
 opponents. A timed `look` can also hold `f` to lay down covering fire
 in a chosen direction, for example across a window.
+
+In the tank the driver checks the visible Panzer II and Flak 88 models
+near their centre, estimated at 36 units above the model origin. It
+keeps steering toward the moving formation marker while aiming and
+firing off to the side. It follows updated objective dots and reverses
+around obstacles. It also backs up if 14 successive pivot commands
+leave the heading unchanged. For a visible gun or tank it uses estimated braking
+and retreat distances of 1,200 and 480 units to leave room for a blast.
+The recovery timing and steering thresholds are test choices.
 Combat pauses a leg and keeps its crouch or prone stance while firing.
 Compass navigation resumes after the last leg.
 The steering distances, aim samples, fire cadence, fog threshold, recovery

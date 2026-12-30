@@ -66,6 +66,20 @@ of the tick, including short links. A speed of zero holds the vehicle
 until an order resumes travel. Wait nodes and junctions are per vehicle.
 A deleted or recycled handle cannot act as the old node, rider or gun.
 
+A mission can change the left, right, upper and lower stops and maximum
+range of a mounted gun after placing it. Each new order can signal
+arrival on target, even when the previous target was within one turn
+step. A mission can also use the same interaction to take or leave a
+fixed mount. The saved gun state includes the current limits.
+
+When a passenger starts an animation at a seat tag, that transform
+replaces the earlier link offset. The final movement of an exit clip
+also updates the offset before the script detaches the passenger.
+On a scripted climb the player can
+still supply movement while attached. The rope script controls travel.
+The host estimates normalized input from forward and right commands,
+limiting diagonal length to one. The original scaling is unverified.
+
 Route markers can sit above the road. A downward trace places moving
 trucks and tracked vehicles on the road and applies the same height
 offset to the riders. The script still sees the route coordinates. An
@@ -78,7 +92,9 @@ The audit reports their target names. Four lead to missing names on
 Duhoc Defend. The simulation treats those links as terminals. It rejects
 a self-link or an ambiguous destination and bounds coincident cycles.
 
-Vehicle damage uses the world's health and death event. Tagged wheel hits
+Vehicle damage uses the world's health and death event. A script that
+replaces a temporary health buffer with a lower value resets the baseline
+for fire damage. A partial repair preserves the old baseline. Tagged wheel hits
 impair travel. On destruction the crew gets out and the wreck remains
 solid. A matching inline hull takes precedence over the fallback box.
 Only moving or articulated vehicles use the skinned model cache.
@@ -91,12 +107,25 @@ These native handles do not belong in a saved game.
 
 ## Values still to verify against original play
 
+The test driver tries higher aim when the sight clears a ridge but the
+gun does not. Its estimates are 28 and 48 units of rise after 64 and
+128 ticks, then moving again at 192 ticks. A change of five degrees or
+128 units of range, or losing sight for over four ticks, restarts the
+attempt. These are control choices for the test window.
+
 * Route interpolation, lookahead and coasting through short segments,
   default speed, acceleration and turn limits for missing definitions.
 * Hull footprint and suspension probes, slope and step limits, reverse
   speed, the sight height and the clearance required to exit.
+  The estimated ground search extends from 1,024 to 4,096 units only
+  when the first trace is clear. A route can be over 1,700 units above
+  the valley floor in Libya. The body, seats, gun and wreck use the
+  road height. Path waits still use the authored route coordinates.
 * Passenger pitch and yaw limits, interaction distances, the fallback
   gunner position and approach tolerance when a model lacks seat tags.
+* A friendly gunner offering the seat uses an estimated 96-unit reach,
+  72-unit height and a 45-degree half-angle. The player must see the
+  soldier's torso, estimated at 40 units above the feet.
 * Default health, wheel hit radius, slowdown, ignition point, burn damage
   and duration, and wreck dimensions when a model has no matching brush.
 * Fallback weapon range, turn and burst timing, hit boxes and direct hit
@@ -106,6 +135,13 @@ These native handles do not belong in a saved game.
   direct victim is excluded from splash. This is still an instantaneous
   trace. Flight time, blast exposure and shots at vehicles or fixed
   coordinates need comparison with original play.
+* A scripted aircraft gun uses the same arc settings through methods
+  and fields. In `auto_nonai` an explicit fire request shoots along the
+  limited barrel even when it cannot point at the assigned target. The
+  spread is estimated as independent pitch and yaw offsets in degrees.
+  The player hit box uses estimated heights of 30, 50 and 72 units.
+  Only zero convergence time has been checked. A nonzero delay stops
+  the probe for investigation.
 * Wheel radii inferred from bind height, the tread clock scale, dust
   and track spacing, fire appearance and the crossfade between engine
   recordings. The map and weapon records supply the actual sound names.

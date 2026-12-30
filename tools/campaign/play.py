@@ -93,11 +93,17 @@ def drive_route(lines):
                 ticks, x, y = int(length), float(yaw), float(pitch)
                 if not (1 <= ticks <= 72000 and abs(x) <= 360 and abs(y) <= 85):
                     raise ValueError
+            elif words[0] == 'aim':
+                _, length, a, b, c, keys = words
+                ticks, radius = int(length), -1
+                x, y, z = map(float, (a, b, c))
+                if not 1 <= ticks <= 72000:
+                    raise ValueError
             else:
                 raise ValueError
-            allowed = '.wasdxczegqrh12bvj' + ('f' if words[0] == 'look' else '')
+            allowed = '.wasdxczegqrh12bvj' + ('f' if words[0] in ('look', 'aim') else '')
             if (not all(math.isfinite(v) and abs(v) <= 1e6 for v in (x, y, z))
-                    or not 1 <= len(keys) <= 8 or set(keys) - set(allowed)
+                    or not 1 <= len(keys) <= 8 or set(keys) - set(allowed) or keys.count('f') > 1
                     or len(result) >= 256):
                 raise ValueError
         except ValueError as exc:

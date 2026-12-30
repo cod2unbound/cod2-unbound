@@ -2,8 +2,68 @@
 #include <string.h>
 #include <stdio.h>
 #define CHECK(x) do { if (!(x)) { fprintf(stderr,"driver failed at line %d\n",__LINE__); return 1; } } while (0)
+static int Floor(void *context, const float *from, const float *to, int stance)
+{
+    return stance != (NAV_PLAYER|NAV_STAND) || to[2] <= from[2] || *(int *)context;
+}
+
 int main(void)
 {
+    /* A prone turn can stop short even after the requested yaw has
+       reached the target. A turret instead tracks the commanded aim. */
+    SpObservation onFoot = {.pitch=5,.yaw=118}, atGun = onFoot;
+    atGun.mounted = 1;
+    const float view[] = {-4,8.13f,0};
+    SpDriveFacing(&onFoot,view);
+    SpDriveFacing(&atGun,view);
+    CHECK(onFoot.yaw == view[1] && onFoot.pitch == view[0]);
+    CHECK(atGun.yaw == 118 && atGun.pitch == 5);
+    SpDriveFacing(&onFoot,(float[]){355,365,0});
+    CHECK(onFoot.pitch == -5 && onFoot.yaw == 5);
+    SpInventory inv = {.selected=1,.current=1,.slots={1,2}};
+    inv.items[1].owned = inv.items[2].owned = 1;
+    CHECK(!SpDriveSwap(&inv));
+    inv.items[2].reserve = 10;
+    CHECK(SpDriveSwap(&inv) == 2);
+    inv.selected = 2;
+    CHECK(!SpDriveSwap(&inv));
+    inv.items[1].clip = 1;
+    inv.current = 2;
+    CHECK(SpDriveSwap(&inv) == 1);
+    int blocked = 0;
+    Nav graph = {.trace=Floor,.context=&blocked};
+    float feet[] = {0,0,0}, mark[] = {1,1,107};
+    /* A tight turn at the barn approach carried the player around
+       the next waypoint. Brake without relaxing its arrival radius. */
+    const float barn[] = {2096,272,72}, at[] = {2140,272,20};
+    CHECK(SpDriveCoast((float[]){2141,264,20},at,barn));
+    CHECK(!SpDriveCoast((float[]){2148,272,20},at,barn));
+    CHECK(!SpDriveCoast((float[]){2140,271,20},at,barn));
+    CHECK(!SpDriveCoast((float[]){2141,264,20},at,feet));
+    SpWalkProgress walk = {0};
+    for (int i = 0; i < 64; ++i)
+        CHECK(!SpDriveLoop(&walk,(float[]){i%2 ? 80 : 0,0,0},1));
+    CHECK(SpDriveLoop(&walk,feet,1));
+    for (int i = 0; i < 130; ++i)
+        CHECK(!SpDriveLoop(&walk,(float[]){0,0,3*i},1));
+    for (int i = 0; i < 150; ++i)
+        CHECK(!SpDriveLoop(&walk,feet,i%50 != 0));
+    /* A detour can take us backwards or upstairs without turning
+       the compass. Compare the projected bearings at the same origin. */
+    const float north[] = {0,768,0}, here[] = {-176,-2192,100};
+    CHECK(!SpDriveTurn(north,here,(float[]){-176,-1424,100}));
+    CHECK(!SpDriveTurn(north,here,(float[]){-376,-1451,100}));
+    CHECK(SpDriveTurn(north,here,(float[]){592,-2192,100}));
+    CHECK(SpDriveTurn(north,here,(float[]){-176,-2960,100}));
+    CHECK(SpDriveAtNode(&graph,feet,mark,24,NULL));
+    CHECK(!SpDriveAtNode(&graph,mark,feet,24,NULL));
+    CHECK(!SpDriveAtNode(&graph,feet,mark,24,&(NavLink){.ladder=1}));
+    CHECK(!SpDriveAtNode(&graph,feet,mark,24,&(NavLink){.wallHop=1}));
+    blocked = 1;
+    CHECK(!SpDriveAtNode(&graph,feet,mark,24,NULL));
+    blocked = 0;
+    mark[0] = 50;
+    CHECK(!SpDriveAtNode(&graph,feet,mark,24,NULL));
     /* This bearing differs by one float step with the Mac single-precision routine. */
     CHECK(SpDriveAngle(71,6) == 0x1.54ada8p+6f);
     CHECK(SpDriveAngle(-71,6) == -0x1.54ada8p+6f);
@@ -30,6 +90,31 @@ int main(void)
     SpControls c = {0,12,"w"};
     SpReact(&t,&o,&c);
     CHECK(!strcmp(c.keys,"hf") && c.yaw == 63 && c.pitch == 5);
+    /* A soldier still visible at the same bearing after three rounds
+       can be behind low cover. Move the firing position before retrying. */
+    SpTactics firing = t;
+    SpObservation sight = o;
+    for (int i = 1; i <= 3; ++i) {
+        sight.tick += 32;
+        sight.clip--;
+        c = (SpControls){0,45,"w"};
+        SpReact(&firing,&sight,&c);
+        CHECK(!!strpbrk(c.keys,"ad") == (i == 3));
+    }
+    sight.tick++;
+    sight.warning = 1;
+    SpReact(&firing,&sight,&c);
+    CHECK(!strpbrk(c.keys,"ad"));
+    firing = t;
+    sight = o;
+    for (int i = 0; i < 6; ++i) {
+        sight.tick += 32;
+        sight.clip--;
+        sight.aimYaw += 10;
+        c = (SpControls){0,45,"w"};
+        SpReact(&firing,&sight,&c);
+        CHECK(!strpbrk(c.keys,"ad"));
+    }
     c = (SpControls){0,12,"z"};
     SpReact(&t,&o,&c);
     CHECK(!strcmp(c.keys,"zhf"));
@@ -43,8 +128,13 @@ int main(void)
     o.reloading = 0;
     o.clip = 2;
     o.tick += 13;
+    c = (SpControls){0,45,"w"};
+    SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"w"));
+    o.canTopUp = 1;
     SpReact(&t,&o,&c);
     CHECK(!strcmp(c.keys,"cr"));
+    o.canTopUp = 0;
     o.warning = 1;
     o.clip = 0;
     SpReact(&t,&o,&c);
@@ -53,6 +143,11 @@ int main(void)
     o.tick += 10;
     SpReact(&t,&o,&c);
     CHECK(!strcmp(c.keys,"zr") && c.yaw == o.yaw+8);
+    o.reserve = 0;
+    o.swap = 2;
+    SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"z2"));
+    o.swap = 0;
     o.tick += 5;
     o.use = o.plant = 1;
     SpReact(&t,&o,&c);
@@ -63,6 +158,92 @@ int main(void)
     o.reply = 'n';
     SpReact(&t,&o,&c);
     CHECK(!strcmp(c.keys,"n"));
+    CHECK(SpDriveArmor("xmodel/vehicle_panzer_ii"));
+    CHECK(SpDriveArmor("xmodel/german_artillery_flak88"));
+    CHECK(!SpDriveArmor(NULL) && !SpDriveArmor("xmodel/vehicle_crusader2"));
+    CHECK(!SpDriveArmor("xmodel/vehicle_panzer_ii_destroyed"));
+    /* Looking off to the side must not throw away steering or braking. */
+    o = (SpObservation){.tick=110,.armed=1,.driving=1,.seen=1,.aimPitch=5,.aimYaw=63,.clip=1};
+    t = (SpTactics){0};
+    c = (SpControls){0,12,"wd"};
+    SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"wdhf") && c.yaw == 63 && c.pitch == 5);
+    c = (SpControls){0,12,"s"};
+    SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"shf"));
+    /* A stationary target beyond a ridge can be visible above the
+       muzzle. Try a higher aim, then move. Reset on a new bearing. */
+    SpTactics ridge = {0};
+    SpObservation armor = o;
+    armor.armorRange = 620;
+    armor.aimPitch = 7.4f;
+    for (int i = 0; i <= 192; ++i) {
+        armor.tick++;
+        c = (SpControls){0,12,"wa"};
+        SpReact(&ridge,&armor,&c);
+        if (i == 0) CHECK(c.pitch == armor.aimPitch && !strchr(c.keys,'w'));
+        if (i == 80) CHECK(c.pitch < 6 && c.pitch > 4);
+        if (i == 144) CHECK(c.pitch < 4);
+        if (i == 192) CHECK(!strncmp(c.keys,"wa",2));
+    }
+    armor.aimYaw += 20;
+    c = (SpControls){0,12,"wa"};
+    SpReact(&ridge,&armor,&c);
+    CHECK(c.pitch == armor.aimPitch && !strchr(c.keys,'w'));
+    o.armorRange = 880;
+    c = (SpControls){0,12,"wa"};
+    SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"h"));
+    o.armorRange = 380;
+    c = (SpControls){0,12,"w"};
+    SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"shf"));
+    o.seen = 0;
+    c = (SpControls){0,12,"wa"};
+    SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"wa"));
+    /* Prone is not a way to get the tank out of incoming fire. */
+    o.warning = o.mounted = 1;
+    t.cover = o.tick + 5;
+    c = (SpControls){0,12,"wd"};
+    SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"wd") && !t.cover && c.yaw == 12);
+    SpDetour pivot = {0};
+    for (unsigned i = 1; i <= 30; ++i) {
+        c = (SpControls){0,-150,""};
+        SpDriveTank(&pivot,i,0,(float)i,&c);
+        CHECK(!pivot.began);
+        pivot.turning = 1;
+    }
+    for (unsigned i = 31; i <= 44; ++i) {
+        c = (SpControls){0,-150,""};
+        SpDriveTank(&pivot,i,0,30,&c);
+    }
+    CHECK(pivot.began == 44 && !strcmp(c.keys,"s"));
+    /* Holding a stationary shot cancels the planned steering input. */
+    pivot = (SpDetour){0};
+    for (unsigned i = 1; i <= 30; ++i) {
+        c = (SpControls){0,-150,""};
+        SpDriveTank(&pivot,i,0,30,&c);
+        CHECK(!pivot.began);
+    }
+    SpDetour d = {0};
+    c = (SpControls){0,-175,""};
+    SpDriveTank(&d,10,0,175,&c);
+    CHECK(!strcmp(c.keys,"wa"));
+    SpDriveTank(&d,11,0,-85,&c);
+    CHECK(!strcmp(c.keys,"d"));
+    SpDriveTank(&d,25,14,-175,&c);
+    CHECK(!strcmp(c.keys,"s"));
+    SpDriveTank(&d,47,0,-175,&c);
+    CHECK(!strcmp(c.keys,"d"));
+    SpDriveTank(&d,71,0,-175,&c);
+    CHECK(!strcmp(c.keys,"w"));
+    SpDriveTank(&d,113,0,-175,&c);
+    CHECK(!d.began && !strcmp(c.keys,"w"));
+    SpDriveTank(&d,127,14,-175,&c);
+    SpDriveTank(&d,149,0,-175,&c);
+    CHECK(!strcmp(c.keys,"a"));
     t = (SpTactics){0};
     o = (SpObservation){.tick=100,.armed=1,.seen=1,.clip=25};
     for (unsigned i=0; i<32; ++i,++o.tick) {

@@ -75,6 +75,29 @@ class VehicleCheckpoints(unittest.TestCase):
         }
         ''', 'e..e...', 1)
 
+    def test_linked_player_input_survives_a_checkpoint(self):
+        rows = [dict(classname='script_origin', targetname='anchor', origin='0 0 32')]
+        self.resume(rows, b'''
+        main() {
+            anchor = getent("anchor","targetname");
+            level.player playerlinktodelta(anchor);
+            wait .05;
+            if (level.player getnormalizedmovement() != (1,0,0)) no_forward();
+            wait .05;
+            if (level.player getnormalizedmovement() != (-1,0,0)) no_reverse();
+            wait .05;
+            if (level.player getnormalizedmovement() != (0,1,0)) no_right();
+            level.player freezecontrols(true);
+            wait .05;
+            if (level.player getnormalizedmovement() != (0,0,0)) moved_while_locked();
+            level.player freezecontrols(false);
+            wait .05;
+            if (level.player getnormalizedmovement() != (0,-1,0)) no_left();
+            if (level.player.origin != anchor.origin) slipped();
+            changelevel("next",false);
+        }
+        ''', 'wsdwa..', 2)
+
     def test_mounted_cooldown_and_exit(self):
         rows = [dict(classname='misc_turret', targetname='gun', origin='36 0 0')]
         self.resume(rows, b'''

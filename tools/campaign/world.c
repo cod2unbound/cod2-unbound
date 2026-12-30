@@ -148,8 +148,11 @@ int SpPrepare(SpWorld *w, SpHost *h, SpRecord *records, const char *map)
             (!strcmp(Value(r, "script_noteworthy"), "startinside") ||
              (!strcmp(map, "rhine") && !strcmp(name, "player_lvt"))))
             w->vehicle = b->id;
-        if (!strcmp(cls, "trigger_multiple") || !strcmp(cls, "trigger_radius") ||
-            !strcmp(cls, "trigger_friendlychain"))
+        if (!strcmp(cls, "trigger_radius")) {
+            const char *wait = SpRead(r, "wait");
+            int once = (atoi(Value(r, "spawnflags")) & 16) || (wait && strtof(wait, NULL) <= 0);
+            b->trigger = once ? SP_ONCE : SP_TOUCH;
+        } else if (!strcmp(cls, "trigger_multiple") || !strcmp(cls, "trigger_friendlychain"))
             b->trigger = SP_TOUCH;
         else if (!strcmp(cls, "trigger_once"))
             b->trigger = SP_ONCE;
@@ -288,7 +291,8 @@ int SpHurtBy(SpWorld *w, SpId id, int damage, SpId attacker)
     if (b->health > 0 && (b->health -= damage) <= 0) {
         b->dead = 1;
         b->solid = w->host->entities[id.slot].visible = 0;
-        return SpEmit(w->host, id, "death");
+        if (!SpEmit(w->host, id, "death")) return 0;
+        w->host->queue[w->host->pending-1].attacker = attacker;
     }
     return 1;
 }
@@ -365,11 +369,14 @@ int SpCheckTriggers(SpWorld *w, int use, SpContact contact)
             b->brush ? contact && contact(b, pose, p) :
             b->radius > 0 && hypotf(p[0]-o[0], p[1]-o[1]) <= b->radius &&
             p[2] <= o[2]+b->height && p[2]+72 >= o[2];
+        if (inside && b->trigger == SP_USE && !b->brush &&
+            !strncmp(Value(w->records+i,"classname"),"actor_",6))
+            inside = w->look && w->look(b,pose,&h->state);
         /* G_TouchTriggers calls Touch_Multi on each overlapping frame.
            An objective may begin listening only after its defenders die,
            while the player is still inside. Keep chain crossings on entry. */
         if (inside && b->trigger != SP_USE && (!b->inside || b->trigger == SP_LOOK ||
-            (b->trigger == SP_TOUCH && !strcmp(Value(w->records+i,"classname"),"trigger_multiple")))) {
+            (b->trigger == SP_TOUCH && strcmp(Value(w->records+i,"classname"),"trigger_friendlychain")))) {
             if (!SpEmit(h, b->id, "trigger"))
                 return 0;
             b->fired = b->trigger == SP_ONCE;

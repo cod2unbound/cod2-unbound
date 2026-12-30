@@ -65,7 +65,7 @@ mission's actual waves.
   different traversal. The audit does not infer extra links or adjust
   heights. Static prop models without brush collision are outside it.
   During scripted play the walking hull starts on nearby walkable ground,
-  including solid brush models up to 72 units below an elevated mark.
+  including solid brush models up to 90 units below an elevated mark.
   The same step height applies on world geometry and brush models.
   The script and path search still
   use the authored position. This lets a soldier pass under a low ceiling
@@ -105,10 +105,16 @@ choices. These are test inputs, pending measurements against gameplay.
 * The player-sized width is 30 units. Standing, crouching and prone
   heights are 72, 50 and 30. Eye heights are 60, 38 and 20. The movement
   mask is 0x02820011 for scripted soldiers and 0x02810011 for the
-  player and the raw graph audit. The installed map materials and
-  the local surface flag table distinguish monsterclip (0x20000)
-  from playerclip (0x10000). Sight uses 0x02802001. The clearance test
-  does not measure the original actor capsule.
+  player and the raw graph audit. The two clip bits come from
+  `surfaceflags.c`. In Silotown, the barrier behind the player uses
+  playerclip. The squad can still follow. The input driver caches
+  its own hull results and shares script closures and danger zones.
+  The sight mask is 0x02802001. The clearance test does not measure
+  the original actor capsule.
+* The 90-unit ground probe is an estimate of standing height plus one
+  step. At the Breakout barn a path mark sits 86 units above the floor.
+  A 72-unit probe leaves the walking hull high enough to hit the lintel.
+  Jumps, climbs and attached riders keep their own heights.
 * Sight is omnidirectional up to 900 units. The nearest visible opponent
   wins with entity slot as a tie break. Shots are heard within 640 units
   for 40 ticks. The search for protected cover runs every ten ticks

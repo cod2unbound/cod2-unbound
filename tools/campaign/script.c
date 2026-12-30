@@ -157,6 +157,11 @@ static unsigned ClipId(const char *name)
     return clips;
 }
 
+const SpClip *MissionNamedClip(const char *name)
+{
+    return library + ClipId(name);
+}
+
 const SpClip *MissionNode(unsigned arg)
 {
     scr_anim_t anim = Scr_GetAnim(arg,NULL);
@@ -421,7 +426,7 @@ BuiltinMethod Scr_GetMethod(const char **name, int *type)
     return slot < 0 ? NULL : fn ? fn : methods[slot];
 }
 
-SpMission *SpMissionStart(const char *script)
+SpMission *SpMissionStart(const char *script, SpContact contact)
 {
     if (live)
         return NULL;
@@ -449,6 +454,8 @@ SpMission *SpMissionStart(const char *script)
         Failure("entry", 0);
     puts("compiled");
     live = MissionPrepare();
+    /* The opening thread can test a volume before the first world tick. */
+    live->contact = contact;
     CallsNotesStart(live);
     CallsSoundStart(live);
     MissionRun(entry);
@@ -491,9 +498,8 @@ static void Timeline(const SpFrame *f, void *context)
 
 int SpMissionSweepMap(const char *script, SpContact contact)
 {
-    if (!SpMissionStart(script))
+    if (!SpMissionStart(script,contact))
         return 2;
-    live->contact = contact;
     SpHost *host = live->world->host;
     /* An explicit observation window includes ticks with only notify
        listeners. Contacts, sound completions and idle actors still run. */

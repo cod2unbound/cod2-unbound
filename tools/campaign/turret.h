@@ -30,11 +30,13 @@ int GunsStep(Fleet *);
 int TryUse(Fleet *);
 int PlayerGun(Fleet *, Gun *);
 int GunForward(Fleet *, Gun *, const float *);
+int GunDirected(Fleet *, Gun *, const float *, float);
 int GunAim(Gun *, const float *, const float *);
 void GunMuzzle(Fleet *, Gun *, float *);
 int GunShot(Fleet *, Gun *, const float *, const float *);
 #ifdef CAMPAIGN_ACTOR_BINDINGS
 int TurretDefinition(const char *);
+int TurretField(Gun *, const char *, int);
 void TurretReady(Fleet *);
 void VehicleSquad(SpSquad *);
 #endif

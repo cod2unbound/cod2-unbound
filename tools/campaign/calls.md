@@ -74,6 +74,29 @@ the original executable remain unverified.
 * The weapon and hand use their composed bind transforms. The script
   worker has no animated skeleton. Authored note tracks still advance at
   the clip rate. The muzzle may differ from its rendered position.
+* For touch volumes we infer the low three spawn flags from team-specific
+  map encounters. Bits 1, 2 and 4 select Axis, Allies and neutral actors.
+  Bit 8 excludes the player. A soldier entering a brush uses the standing
+  hull. A radius checks the feet. This samples the two ends of the step
+  and can miss a crossing that starts and ends outside a thin volume.
+* In the native client, script models with an active clip report their
+  animated tag positions and angles, even outside the camera view.
+  Changing the model updates the displayed body and its joints while
+  the clip keeps its place. A brush linked to such a joint follows its
+  rotation and translation, including the offset supplied at attachment.
+  A completed prop clip holds its final pose until cleared or replaced.
+  This keeps the collision panel aligned with the open Breakout barn door.
+  The script worker without a model sampler uses the bind pose. The
+  native client samples the joint even in windowless checks.
+* An actor’s `lookforward` uses current pitch and yaw. This estimates
+  the gaze from the actor pose without a separate eye or head transform.
+* The combat host starts the installed anti-tank firing routine when a
+  soldier reaches a scripted firing position. The script owns sight,
+  delays, the shot and the following orders. The native aim blend uses
+  the stance eye heights, with estimated full elevation at 45 degrees
+  and an estimated turn time of one second for a half turn. The pose
+  changes at once. The script limits the resulting wait. The aim parent
+  and stance groups share one weight. Recoil uses the same elevation.
 * Camera shake and tracer motion use this client's existing conventions.
   Rumble uses the stronger channel for view feedback. There is no physical
   controller output. Shell shock uses profile times for a blur envelope,
@@ -82,6 +105,10 @@ the original executable remain unverified.
 * The shield leaves one point of health on a lethal hit from above one
   point. The original threshold and recovery interval are unknown.
   Scripted kills can explicitly disable the shield.
+* Script damage uses whole points. The rounding rule for fractional
+  hits is an estimate. Truncate toward zero and send no damage event
+  for a hit below one point. This includes a mortar near miss on Hill
+  400 when the player has one point left.
 * Each objective can have 32 extra marker slots. The ring expands for one
   second, matching the repeated cue interval. Its original appearance and
   duration are unknown.
@@ -103,6 +130,8 @@ the original executable remain unverified.
   Use the living actor's pose and pass that actor to the listener.
   A soldier starts with Use disabled. `HINT_NONE` leaves custom text
   available without an icon. Other cursor icons remain unsupported.
+* A radius trigger also checks each frame. Flag 16 or an explicit
+  nonpositive wait makes it fire once. Friendly chains report entry only.
 * For scripted shots the probe uses the installed minimum spread and
   damage ranges. Deliberate misses pass 32 units to either side of the
   firing line, or 48 for a prone target. These offsets are estimates.
@@ -137,6 +166,16 @@ the original executable remain unverified.
   `G_GrenadeTouchTriggerDamage` as an estimate. Trace the centre of
   each flight segment against enabled damage brushes. The grenade
   itself activates the brush, with the weapon's inner explosion damage.
+
+* A minor flinch cannot replace an active scripted body animation.
+  The probe preserves the body movement and its notes. The original
+  additive flinch weight during such a move is unknown. The current
+  estimate masks that visual layer until the scripted move ends.
+
+* The closed and open setup poses of an attached mortar use their own
+  clock. The carrier keeps moving and sends the end cue. The equipment
+  holds its last pose until cleared or detached. Its original blend
+  weight is unknown. The client estimates full weight on the prop.
 
 ## Walking the first objective
 

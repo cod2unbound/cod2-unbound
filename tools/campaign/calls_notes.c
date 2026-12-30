@@ -192,6 +192,7 @@ int CallsCameraPose(const SpCastMember *a, const char *tag, float (*out)[3])
     const SpTrack *track = &a->motion;
     unsigned age = clockHost->state.tick-track->began;
     float time = age*(SP_TICK_MS*.001f)*track->rate*c->clip->rate;
+    if (!track->rate && track->duration) time = (float)track->began/track->duration*c->clip->frames;
     float phase = fminf(c->clip->frames,time);
     unsigned lo = (unsigned)phase, hi = lo < c->clip->frames ? lo+1 : lo;
     float p[10];
@@ -218,7 +219,7 @@ void CallsTickTracks(SpHost *h, unsigned i, SpCastMember *a,
     SpTrack *tracks[] = {&a->motion,&a->face};
     for (int j = 0; j < 2; ++j) {
         SpTrack *t = tracks[j];
-        if (!t->duration) continue;
+        if (!t->duration || !t->rate) continue;
         int ended = t->notify && h->state.tick-t->began >= t->duration;
         advance(h,i,a,t);
         if (ended) {

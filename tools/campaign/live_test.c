@@ -6,6 +6,16 @@
 #include <string.h>
 
 static SpMission *mission;
+static int MovingTag(const SpCastMember *a, const char *tag, float (*out)[3])
+{
+    assert(a->motion.animation && !strcmp(a->motion.animation,"swing"));
+    if (strcmp(tag,"joint")) return 0;
+    float pose[4][3] = {{0,1,0},{-1,0,0},{0,0,1},{5,0,7}};
+    pose[3][2] += a->motion.duration ? mission->world->host->state.tick : 4;
+    memcpy(out,pose,sizeof(pose));
+    return 1;
+}
+
 static int ScriptThrow(int index, const float *from, const float *to, float fuse)
 {
     assert(index == 1 && from[0] == 20 && to[1] == 80 && fuse == 7);
@@ -37,7 +47,8 @@ static SpRayHit Cast(SpWorld *world, const float *from, const float *to, SpId ig
 }
 static SpRayHit Masked(SpWorld *w, const float *a, const float *b, SpId ignore, int mask)
 {
-    assert(a[2] == 80 && b[2] == 0 && ignore.generation && ignore.slot == 0);
+    assert(a[2] == 80 && b[2] == 0 && ignore.slot == 0);
+    assert((a[0] == 10) == !ignore.generation);
     assert(mask == 0x00801803 || mask == 0x00802831);
     return (SpRayHit){.fraction=mask == 0x00801803 ? .75f : 1};
 }
@@ -86,7 +97,7 @@ int main(void)
     SpSetMaskedLine(Masked);
     SpSetLineTrace(Cast);
     SpSetAliasLookup(HasAlias);
-    mission = SpMissionStart("maps/demo");
+    mission = SpMissionStart("maps/demo",Contact);
     assert(mission && !mission->stop);
     assert(mission->display.sunOverride && mission->display.sunColor[2] == 3.7f);
     float kick[3] = {0};
@@ -139,6 +150,7 @@ int main(void)
     assert(rooms[1].serial && rooms[1].fadeMs == 100 && !*rooms[1].room);
     SpProjectile flying[SP_PROJECTILES] = {0};
     mission->projectiles = flying;
+    mission->propTag = MovingTag;
     mission->throwProfile = Profile;
     mission->throwTo = ScriptThrow;
     mission->projectileContact = Contact;

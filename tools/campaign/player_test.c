@@ -51,7 +51,8 @@ int main(void)
     static const char entities[] =
         "{\"classname\" \"info_player_start\" \"origin\" \"0 0 0\"}"
         "{\"classname\" \"script_brushmodel\" \"model\" \"*1\"}"
-        "{\"classname\" \"trigger_use\" \"radius\" \"16\" \"height\" \"48\"}";
+        "{\"classname\" \"trigger_use\" \"radius\" \"16\" \"height\" \"48\"}"
+        "{\"classname\" \"script_origin\" \"origin\" \"0 0 80\"}";
     SpHost h = {0};
     SpWorld world;
     SpPlayer player;
@@ -92,6 +93,22 @@ int main(void)
     world.blockedButtons = 0;
     for (int i = 0; i < 16; ++i) assert(SpAdvance(&h, SP_TICK_MS, Step, NULL, NULL));
     assert(player.ps.leanf > 0 && world.playerStance == 0);
+    /* A dismount path starts higher than the passenger's feet. Its full
+       vertical travel would otherwise leave the player below the road. */
+    SpEntity *rider = h.entities, *path = h.entities+4;
+    player.input.buttons = 0;
+    rider->pose.origin[2] = 30;
+    assert(SpLink(&h,rider->pose.id,path->pose.id));
+    assert(SpMove(&world,path->pose.id,0,(float[]){40,0,40},.5f,0,0));
+    for (int i = 0; i < 10; ++i) {
+        assert(SpAdvance(&h,SP_TICK_MS,Step,NULL,NULL));
+        assert(rider->pose.origin[2] >= 15);
+        if (!i) assert(rider->pose.origin[2] == 26);
+    }
+    assert(path->pose.origin[2] == 40 && rider->pose.origin[0] == 40);
+    assert(SpLink(&h,rider->pose.id,(SpId){0}));
+    assert(SpAdvance(&h,SP_TICK_MS,Step,NULL,NULL));
+    assert(h.state.grounded && rider->pose.origin[2] == 15);
     SpEnd(&h);
 }
 

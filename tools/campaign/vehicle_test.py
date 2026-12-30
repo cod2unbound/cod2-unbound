@@ -24,6 +24,39 @@ def run(records, body, extra=b'', actors=False):
 
 
 class Vehicles(unittest.TestCase):
+    def test_scripted_flyover_fires_along_limited_barrel(self):
+        rows = [dict(classname='info_player_start', origin='0 300 0'),
+                dict(classname='node_pathnode', origin='0 0 0'),
+                dict(classname='node_cover_crouch', origin='60 0 0'),
+                dict(classname='misc_turret',targetname='mount'),
+                dict(classname='script_model',targetname='far',origin='0 300 12',health='10')]
+        body = b'''
+        main() {
+            g = getent("mount","targetname");
+            t = getent("far","targetname");
+            g setleftarc(6);
+            g setrightarc(8);
+            g settoparc(4);
+            g setbottomarc(7);
+            if (g.leftarc != 6 || g.rightarc != 8 || g.toparc != 4 || g.bottomarc != 7) wrong_arc();
+            g setconvergencetime(0);
+            g setaispread(.5);
+            g setmode("auto_nonai");
+            g settargetentity(t);
+            wait .2;
+            if (g isfiringturret()) early_fire();
+            g shootturret();
+            wait .05;
+            if (!g isfiringturret() || g.angles[1] != 6) wrong_shot();
+            if (g getturrettarget() != t || t.health != 10) wrong_target();
+            complete();
+        }
+        '''
+        for actors in (False, True):
+            with self.subTest(actors=actors):
+                result = run(rows, body, actors=actors)
+                self.assertIn(b'stopped function complete',result[1],result)
+
     def test_motor_parameters_and_wheel_name(self):
         vehicle = b'vehicle dummy tank 20 15 90 90 90 15 15 30 -\n'
         motor = b'motor dummy 2.5 0.1 idle idle2 low high - -\n'
@@ -40,6 +73,103 @@ class Vehicles(unittest.TestCase):
         for bad in (motor.replace(b'2.5', b'nan'), motor.replace(b'dummy', b'other'), motor+b'motor x\n'):
             self.assertNotEqual(run(records, body, vehicle+bad)[0], 0)
         self.assertNotEqual(run(records, body, motor)[0], 0)
+
+    def test_live_mount_limits(self):
+        rows = [dict(classname='misc_turret', targetname='gun', leftarc=45)]
+        result = run(rows, b'''
+        main() {
+            g = getent("gun","targetname");
+            g.leftarc = 12;
+            g.rightarc = 7;
+            g.toparc = 5;
+            g.bottomarc = 3;
+            g setturrettargetvec((100, 100, 112));
+            wait .75;
+            if (g.angles[1] != 12 || g.angles[0] != -5) outside_left();
+            g setturrettargetvec((100, -100, -88));
+            wait .75;
+            if (g.angles[1] != -7 || g.angles[0] != 3) outside_right();
+            g.maxrange = 50;
+            g setturrettargetvec((100, 0, 12));
+            g startfiring();
+            wait .5;
+            if (g isfiringturret()) outside_range();
+            g.maxrange = 150;
+            g waittill("turret_on_target");
+            if (!g isfiringturret()) no_shot();
+            complete();
+        }
+        ''')
+        self.assertIn(b'stopped function complete', result[1], result)
+
+    def test_each_new_aim_order_can_wake_a_waiter(self):
+        rows = [dict(classname='misc_turret', targetname='gun'),
+                dict(classname='script_origin', targetname='mark', origin='100 1 12')]
+        result = run(rows, b'''
+        main() {
+            g = getent("gun","targetname");
+            g setturrettargetvec((100,0,12));
+            g waittill("turret_on_target");
+            g setturrettargetent(getent("mark","targetname"));
+            g waittill("turret_on_target");
+            g setturrettargetvec((100,2,12));
+            g waittill("turret_on_target");
+            complete();
+        }
+        ''')
+        self.assertIn(b'stopped function complete', result[1], result)
+
+    def test_script_can_release_a_player_from_a_fixed_gun(self):
+        rows = [dict(classname='misc_turret', targetname='gun', origin='36 0 0')]
+        result = run(rows, b'''
+        main() {
+            g = getent("gun","targetname");
+            level.player useturret(g);
+            if (g getturretowner() != level.player) not_mounted();
+            wait .05;
+            g useby(level.player);
+            level.player waittill("turret_deactivate");
+            if (isdefined(g getturretowner()) || isdefined(level.player getturret())) retained();
+            g useby(level.player);
+            g waittill("trigger");
+            if (g getturretowner() != level.player) lost_owner();
+            complete();
+        }
+        ''')
+        self.assertIn(b'stopped function complete', result[1], result)
+
+    def test_passenger_animation_rebases_the_vehicle_link(self):
+        rows = [dict(classname='script_vehicle', targetname='truck', model='xmodel/demo', origin='100 0 0')]
+        result = run(rows, b'''
+        #using_animtree("fixture");
+        main() {
+            v = getent("truck","targetname");
+            a = spawn("script_model",(15,20,30));
+            a linkto(v,"tag_seat");
+            if (a.origin != (15,20,30)) snapped_early();
+            a animscripted("ride",v gettagorigin("tag_seat"),(0,0,0),%ride);
+            v.origin = (110,0,0);
+            wait .05;
+            if (a.origin != (112,3,4)) lost_seat();
+            a unlink();
+            a waittillmatch("ride","end");
+            if (a.origin != (122,3,4)) wrong_exit();
+            a linkto(v,"tag_seat");
+            a animscripted("exit",v gettagorigin("tag_seat"),(0,0,0),%ride);
+            a waittillmatch("exit","end");
+            a unlink();
+            if (a.origin != (122,3,4)) lost_exit_on_unlink();
+            a linkto(v,"tag_seat");
+            a animscripted("later",v gettagorigin("tag_seat"),(0,0,0),%ride);
+            a waittillmatch("later","end");
+            v.origin = (120,0,0);
+            wait .05;
+            a unlink();
+            if (a.origin != (132,3,4)) lost_exit_on_move();
+            complete();
+        }
+        ''', b'tag xmodel/demo tag_seat 1 0 0 0 1 0 0 0 1 2 3 4\nclip ride 3 20 0 0 0 0 0 10 0 0 0\n')
+        self.assertIn(b'stopped function complete', result[1], result)
 
     def test_portable_gun_drop_pitch(self):
         rows = [dict(classname='misc_turret', targetname='gun', angles='5 0 0')]
@@ -114,6 +244,28 @@ class Vehicles(unittest.TestCase):
         result = subprocess.run([BUILD/'campaign_vehicle_clip_test'], input=payload,
                                 capture_output=True, timeout=10)
         self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
+
+    def test_restoring_vehicle_health_replaces_temporary_buffer(self):
+        records = [dict(classname='info_player_start', origin='0 300 0'),
+                   dict(classname='node_pathnode', origin='0 0 0'),
+                   dict(classname='node_cover_crouch', origin='60 0 0'),
+                   dict(classname='script_vehicle', targetname='truck', health=500, origin='0 0 0')]
+        result = run(records, b'''
+        main() {
+            v = getent("truck","targetname");
+            saved = v.health;
+            v.health = 100000;
+            wait .1;
+            v dodamage(25, v.origin);
+            v.health = saved;
+            wait 1.2;
+            if (v.health != saved) burned_after_restore();
+            v dodamage(50, v.origin);
+            if (v.health != saved - 50) ignored_hit();
+            complete();
+        }
+        ''', actors=True)
+        self.assertIn(b'stopped function complete', result[1], result)
 
     def test_delayed_death(self):
         records = [dict(classname='script_vehicle', targetname='truck', health=200, origin='0 0 0')]

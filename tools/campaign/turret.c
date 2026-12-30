@@ -202,7 +202,7 @@ int GunAim(Gun *g, const float *from, const float *to)
    barrel beyond the trunnion, without swinging the hull or the sight. */
 void GunMuzzle(Fleet *f, Gun *g, float *out)
 {
-    SpPose base = f->world->host->entities[g->id.slot].pose;
+    SpPose base = VehicleBody(f,g->id);
     const float *flash = VehicleTag(f,g->id,"tag_flash");
     const float *ring = VehicleTag(f,g->id,"tag_turret");
     const float *barrel = VehicleTag(f,g->id,"tag_barrel");
@@ -257,7 +257,10 @@ int GunShot(Fleet *f, Gun *g, const float *from, const float *to)
 {
     SpHost *h = f->world->host;
     Vehicle *v = FleetFind(f,g->id);
+    /* Use the operator for friendly-fire checks. A vehicle shell is
+       attributed to the firing vehicle by damage listeners. */
     SpId shooter = v && v->owner.generation ? v->owner : g->owner;
+    SpId attacker = v || !shooter.generation ? g->id : shooter;
     SpSoldier *a = Soldier(f,shooter);
     if (a && !ActorSafe(f->squad,a,from,to)) return 1;
     /* A script can deliberately aim beside a soldier to get splash
@@ -278,8 +281,7 @@ int GunShot(Fleet *f, Gun *g, const float *from, const float *to)
     for (int j = 0; j < 3; ++j) c->direction[j] = to[j]-from[j];
     g->next = h->state.tick+g->def.cooldown;
     g->firing = 1;
-    SpId source = shooter.generation ? shooter : g->id;
-    if (!shell) return DamageHit(f,g,g->target,source,from,to);
+    if (!shell) return DamageHit(f,g,g->target,attacker,from,to);
 
     float distance = sqrtf(NavDistance2(from,to));
     if (!(distance > 0)) return 1;
@@ -287,7 +289,7 @@ int GunShot(Fleet *f, Gun *g, const float *from, const float *to)
     for (int j = 0; j < 3; ++j)
         end[j] = from[j]+(to[j]-from[j])*(g->def.range/distance);
     SpRayHit hit = f->line(f->world,from,end,g->id);
-    CombatTrace(f->squad,&hit,from,end,source,m,0);
+    CombatTrace(f->squad,&hit,from,end,attacker,m,0);
     if (hit.fraction >= 1) return 1;
     for (int j = 0; j < 3; ++j)
         point[j] = from[j]+hit.fraction*(end[j]-from[j]);
@@ -295,9 +297,9 @@ int GunShot(Fleet *f, Gun *g, const float *from, const float *to)
         fprintf(stderr,"Shell %u %u aimed %u hit %u at %.1f %.1f %.1f\n",h->state.tick,
                 g->id.slot,g->target.slot,hit.surface.generation ? hit.surface.slot : UINT32_MAX,
                 point[0],point[1],point[2]);
-    if (hit.surface.generation && !DamageHit(f,g,hit.surface,source,from,point)) return 0;
+    if (hit.surface.generation && !DamageHit(f,g,hit.surface,attacker,from,point)) return 0;
     return CombatBlastExcept(f->squad,point,gun->iExplosionRadius,gun->iExplosionInnerDamage,
-                             gun->iExplosionOuterDamage,source,index,hit.surface);
+                             gun->iExplosionOuterDamage,attacker,index,hit.surface);
 }
 
 static int Think(Fleet *f, Gun *g)
@@ -338,14 +340,27 @@ static int Think(Fleet *f, Gun *g)
         memcpy(g->base,e->pose.angles,sizeof(g->base));
     float pivot[3], muzzle[3], aim[3];
     const float *tag = VehicleTag(f,g->id,vehicle ? "tag_turret" : "tag_pivot");
-    LocalPoint(&e->pose,tag ? tag : (float[3]){0,0,12},pivot);
-    for (int j = 0; j < 3; ++j) aim[j] = g->offset[j]+(enemy ? enemy->pose.origin[j] : 0);
+    SpPose body = VehicleBody(f,g->id);
+    LocalPoint(&body,tag ? tag : (float[3]){0,0,12},pivot);
+    memcpy(aim,g->offset,sizeof(aim));
+    if (enemy) {
+        SpPose target = VehicleBody(f,g->target);
+        for (int j = 0; j < 3; ++j) aim[j] += target.origin[j];
+    }
     int aligned = GunAim(g,pivot,aim);
     if (aligned && !g->aligned && !SpEmit(h,g->id,"turret_on_target")) return 0;
     g->aligned = aligned;
     if (!FleetFind(f,g->id)) memcpy(e->pose.angles,g->angles,sizeof(g->angles));
     GunMuzzle(f,g,muzzle);
     unsigned tick = h->state.tick;
+    /* A pilot can fire during a pass even when the target is beyond
+       the mount's traverse. The shot must follow the actual barrel. */
+    const SpRecord *record = f->world->records+g->id.slot;
+    const char *mode = SpRead(record,"mode");
+    if (g->requested && mode && !strcasecmp(mode,"auto_nonai") && tick >= g->next) {
+        g->requested = 0;
+        return GunDirected(f,g,muzzle,Number(record,"aispread",0,180));
+    }
     if (!aligned || tick < g->next || tick < g->pauseEnd) return 1;
     if (!g->requested && (g->fireOrder < 0 || (!g->fireOrder && !(g->mounted && g->owner.slot)))) return 1;
     if (!g->burstEnd) g->burstEnd = tick+g->burst;

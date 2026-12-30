@@ -2,13 +2,14 @@
 #define CAMPAIGN_NAV_H
 #include "world.h"
 
-/* The map contents listed by surfaceflags.c distinguish playerclip
-   from monsterclip. Leave the unscripted graph audit on its old mask. */
-enum { NAV_ACTOR_MASK = 0x02820011, NAV_AUDIT_MASK = 0x02810011 };
 enum { NAV_ALLY = 1, NAV_AXIS = 2, NAV_BOTH = 3, NAV_NEUTRAL = 4 };
 enum { NAV_STAND = 1, NAV_CROUCH = 2, NAV_PRONE = 4, NAV_ANY = 7, NAV_AIR = 8, NAV_CLIMB = 16,
-       NAV_WINDOW = 32, NAV_DROP = 64, NAV_HOP_STEPS = 20, NAV_CLIMB_STEPS = 36,
+       NAV_WINDOW = 32, NAV_DROP = 64, NAV_PLAYER = 128, NAV_HOP_STEPS = 20, NAV_CLIMB_STEPS = 36,
        NAV_WINDOW_STEPS = 32, NAV_DROP_STEPS = 20 };
+/* Estimate for elevated walking marks: standing height plus one step. */
+enum { NAV_MARK_DROP = 72 + 18 };
+/* surfaceflags.c assigns playerclip and monsterclip separate bits. */
+enum { NAV_PLAYER_MASK = 0x02810011, NAV_SOLDIER_MASK = 0x02820011 };
 typedef struct {
     SpId id, owner;
     float pos[3];
@@ -22,6 +23,7 @@ typedef struct {
     int blocked, collision;
     int wallHop, clearance, stances, ladder, window; /* authored traversal and derived hull tests */
     int drop;
+    unsigned char playerCollision, playerStances; /* optional test driver cache */
 } NavLink;
 typedef struct {
     char name[64];
@@ -38,6 +40,7 @@ typedef int (*NavTrace)(void *, const float *, const float *, int stance);
 typedef struct {
     SpWorld *world;
     int groundMarks; /* Scripted combatants stand below elevated path markers. */
+    int playerPaths; /* Also check each link for the input driver. */
     NavTrace trace; /* stance zero is a point sight test */
     void *context;
     int (*changed)(void *);

@@ -6,6 +6,79 @@
 #include "drive.h"
 #include <math.h>
 #include <string.h>
+#include <strings.h>
+
+void SpDriveFacing(SpObservation *o, const float *view)
+{
+    /* Pmove can limit a prone turn and keep the offset after standing.
+       Move the mouse from the resulting view. A mounted gun slews
+       toward a separate command, so keep its requested direction. */
+    if (o->mounted) return;
+    o->pitch = remainderf(view[0],360);
+    o->yaw = remainderf(view[1],360);
+}
+
+/* Alternating forward and reverse headings can move on every tick
+   without getting anywhere. Count only uninterrupted automatic walks. */
+int SpDriveLoop(SpWalkProgress *walk, const float *p, int walking)
+{
+    if (!walking) {
+        walk->steps = 0;
+        return 0;
+    }
+    if (!walk->steps) memcpy(walk->start,p,sizeof(walk->start));
+    if (walk->steps++ < 64) return 0;
+    float dx = p[0]-walk->start[0], dy = p[1]-walk->start[1], dz = p[2]-walk->start[2];
+    memcpy(walk->start,p,sizeof(walk->start));
+    walk->steps = 1;
+    return dx*dx+dy*dy+dz*dz < 128*128;
+}
+
+/* Both compass projections start at the player's feet. Comparing their
+   endpoints in world space would also count the distance walked. */
+int SpDriveTurn(const float *planned, const float *p, const float *to)
+{
+    float dx = to[0]-p[0]-planned[0], dy = to[1]-p[1]-planned[1];
+    return dx*dx+dy*dy > 256*256;
+}
+
+/* Near a tight turn, a full-speed sidelong approach can keep circling
+   the mark. Release forward until slow enough to turn toward it. */
+int SpDriveCoast(const float *previous, const float *p, const float *to)
+{
+    float dx = p[0]-previous[0], dy = p[1]-previous[1];
+    float x = to[0]-p[0], y = to[1]-p[1];
+    float distance2 = x*x+y*y, speed2 = dx*dx+dy*dy, dot = dx*x+dy*y;
+    return distance2 < 64*64 && speed2 > 3*3 && (dot < 0 || 4*dot*dot < speed2*distance2);
+}
+
+/* A path mark above open ground need not be at the player's feet.
+   Keep the ordinary height test on authored climbs and vaults. */
+int SpDriveAtNode(const Nav *g, const float *p, const float *q, float r, const NavLink *edge)
+{
+    if (hypot(q[0]-p[0],q[1]-p[1]) > r) return 0;
+    if (fabsf(p[2]-q[2]) < 72) return 1;
+    if (q[2] < p[2] || q[2]-p[2] > 240 || (edge && (edge->ladder || edge->wallHop))) return 0;
+    return !g->trace(g->context,p,q,NAV_PLAYER|NAV_STAND);
+}
+
+/* A second selection while the old weapon is lowering cancels the
+   switch. Keep walking if both carried weapons are empty. */
+int SpDriveSwap(const SpInventory *inv)
+{
+    if (!inv->current || inv->current != inv->selected) return 0;
+    int slot = inv->current == inv->slots[0] ? 1 : 0;
+    int id = inv->slots[slot];
+    if (!id || id == inv->current || !inv->items[id].owned ||
+        (!inv->items[id].clip && !inv->items[id].reserve)) return 0;
+    return slot+1;
+}
+
+int SpDriveArmor(const char *model)
+{
+    return model && (!strcasecmp(model,"xmodel/vehicle_panzer_ii") ||
+                     !strcasecmp(model,"xmodel/german_artillery_flak88"));
+}
 
 float SpDriveAngle(float y, float x)
 {
@@ -47,6 +120,70 @@ int SpReposition(SpTactics *t, const SpObservation *o)
     return o->tick < t->advance;
 }
 
+/* Turning the sight does not steer the hull. Match the walking probe's
+   recovery manoeuvre with keyboard controls, alternating the side on
+   each attempt. The driver owns this state, never the mission. */
+void SpDriveTank(SpDetour *d, unsigned now, unsigned stuck, float heading, SpControls *out)
+{
+    /* A corner of the hull can catch on a slope during a pivot.
+       Count only turns that survived aiming and actually went to input. */
+    d->stalled = d->turning && !d->began && heading == d->heading ? d->stalled+1 : 0;
+    d->heading = heading;
+    if (!d->began && (stuck >= 14 || d->stalled >= 14)) {
+        d->began = now;
+        ++d->attempts;
+    }
+    if (d->began) {
+        unsigned age = now-d->began;
+        if (age < 88) {
+            strcpy(out->keys,age < 22 ? "s" : age >= 46 ? "w" : d->attempts & 1 ? "d" : "a");
+            return;
+        }
+        d->began = 0;
+    }
+    float turn = remainderf(out->yaw-heading,360);
+    strcpy(out->keys,fabsf(turn) > 40 ? "" : "w");
+    if (fabsf(turn) > 5) strcat(out->keys,turn < 0 ? "d" : "a");
+}
+
+/* Cover can block a bullet without obscuring the uniform. Use only
+   the visible direction and the change in the ammunition display. */
+static void Reposition(SpTactics *t, const SpObservation *o, SpControls *out)
+{
+    if (!t->clip || o->clip > t->clip || o->tick-t->lastSeen > 40 ||
+        fabsf(remainderf(o->aimYaw-t->bearing,360)) > 2 || fabsf(o->aimPitch-t->elevation) > 2) {
+        t->rounds = 0;
+        t->bearing = o->aimYaw;
+        t->elevation = o->aimPitch;
+    } else if (o->clip < t->clip && ++t->rounds >= 3) {
+        t->rounds = 0;
+        t->sidestep = o->tick+10;
+        ++t->attempts;
+    }
+    t->clip = o->clip;
+    if (o->tick < t->sidestep) strcat(out->keys,t->attempts & 1 ? "d" : "a");
+}
+
+/* The sight is above the barrel. If a target stays in the same part
+   of the sight while stopped, try the upper hull before driving on. */
+static void EngageArmor(SpTactics *t, const SpObservation *o, SpControls *out)
+{
+    if (!t->armorRange || o->tick-t->lastSeen > 4 ||
+        fabsf(o->armorRange-t->armorRange) > 128 ||
+        fabsf(remainderf(o->aimYaw-t->armorYaw,360)) > 5) {
+        t->armorYaw = o->aimYaw;
+        t->armorRange = o->armorRange;
+        t->armorSince = o->tick;
+    }
+    unsigned age = o->tick-t->armorSince;
+    if (o->armorRange < 480) strcpy(out->keys,"s");
+    else if (age < 192) {
+        out->keys[0] = 0;
+        float rise = age < 64 ? 0 : age < 128 ? 28 : 48;
+        out->pitch -= (float)atan2(rise,o->armorRange)*(float)(180/M_PI);
+    }
+}
+
 void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)
 {
     unsigned now = o->tick;
@@ -55,7 +192,8 @@ void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)
         return;
     }
     if (!o->use) t->planted = 0;
-    if (o->warning) t->cover = now+14;
+    if (o->driving) t->cover = 0;
+    else if (o->warning) t->cover = now+14;
     if (now < t->retreat) {
         *out = (SpControls){0,o->yaw,"s"};
         return;
@@ -72,7 +210,7 @@ void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)
     }
     int low = now < t->cover;
     int reload = o->armed && o->reserve && !o->reloading &&
-                 (!o->clip || (!o->seen && o->clip < 4 && now-t->lastSeen > 12));
+                 (!o->clip || (o->canTopUp && !o->seen && o->clip < 4 && now-t->lastSeen > 12));
     if (low) {
         /* Back away while ducking, then stay low until the warning clears. */
         if (!t->walk) t->walk = now+9;
@@ -98,17 +236,25 @@ void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)
         if (o->reloading || reload) *out = (SpControls){o->pitch,o->yaw,"c"};
     }
     if (o->seen && o->armed && o->clip && !o->reloading) {
-        t->lastSeen = now;
         out->pitch = o->aimPitch;
         out->yaw = o->aimYaw;
-        if (!low) {
+        /* Leave space to coast to a stop and stay outside the blast.
+           Only a target already visible through the sight supplies range. */
+        if (!low && o->driving && o->armorRange > 0 && o->armorRange < 1200)
+            EngageArmor(t,o,out);
+        if (!low && !o->driving) {
             int crouch = strchr(out->keys,'c') != NULL, prone = strchr(out->keys,'z') != NULL;
             strcpy(out->keys,prone ? "z" : crouch ? "c" : "");
+            if (!o->mounted) Reposition(t,o,out);
         }
+        t->lastSeen = now;
         /* Release regularly so a semi-automatic weapon can fire again. */
         strcat(out->keys,t->fire++ % 3 == 2 ? "h" : "hf");
     } else {
         t->fire = 0;
+        /* Weapon selection can accompany the move into cover. */
+        if (o->swap && !strpbrk(out->keys,"1234"))
+            strcat(out->keys,o->swap == 2 ? "2" : "1");
         if (reload && !strchr(out->keys,'r')) strcat(out->keys,"r");
     }
 }

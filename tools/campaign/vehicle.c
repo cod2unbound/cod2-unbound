@@ -131,12 +131,9 @@ int RouteAttach(Fleet *f, Vehicle *v, SpId id)
     v->parkedBelowNode = 0;
     if (!v->distance && !v->owner.generation && !v->grounded && f->line &&
         !strcmp(v->def->kind,"tank") && !memcmp(pose->origin,node->origin,sizeof(pose->origin))) {
-        float *o = pose->origin;
-        float from[] = {o[0],o[1],o[2]+32}, to[] = {o[0],o[1],o[2]-1024};
-        SpRayHit hit = f->line(f->world,from,to,v->id);
-        float z = from[2]-1056*hit.fraction;
-        if (hit.fraction > 0 && hit.fraction < 1 && hit.normal[2] > .6f && z < o[2]) {
-            o[2] = z;
+        float offset = VehicleRoadOffset(f,v);
+        if (offset < 0) {
+            pose->origin[2] += offset;
             v->parkedBelowNode = 1;
         }
     }

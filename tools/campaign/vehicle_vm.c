@@ -108,8 +108,6 @@ int SpVehicleViewFor(SpWorld *w, SpId id, SpVehicleView *view)
                             .burning=v->burning,.compass=v->compass && !v->wreck,.speed=v->speed,.distance=v->distance,
                             .scroll=d->scroll,.sound=d->sound,.silent=v->silent};
     VehicleSuspension(&fleet,v,view->suspension);
-    view->parked = !v->wreck && !v->running && !v->grounded && !v->distance &&
-                   !v->owner.generation && !strcmp(d->kind,"tank");
     float shift = d->maximum*(d->shift > 0 ? d->shift : 1);
     view->rpm = shift > 0 ? fminf(1,fabsf(v->speed)/shift) : 0;
     Gun *g = GunFor(&fleet,id);
@@ -119,6 +117,20 @@ int SpVehicleViewFor(SpWorld *w, SpId id, SpVehicleView *view)
         view->barrel = remainderf(g->angles[0]-pose->angles[0],360);
     }
     return 1;
+}
+
+/* A passenger link alone does not give the player control of a gun. */
+int SpPlayerAtGun(SpWorld *w)
+{
+    if (!w || fleet.world != w) return 0;
+    SpEntity *player = w->host->entities;
+    SpId parent = player->parent;
+    if (!SpResolve(w->host,parent)) return 0;
+    Gun *g = GunFor(&fleet,parent);
+    if (!g) return 0;
+    Vehicle *v = FleetFind(&fleet,parent);
+    return v ? v->owner.generation == player->pose.id.generation :
+               g->mounted && g->owner.generation == player->pose.id.generation;
 }
 
 const char *SpGunFlash(SpWorld *w, SpId id)
@@ -162,7 +174,25 @@ int DeferVehicleEvents(Fleet *f, unsigned start)
 
 int VehicleField(SpId id, const char *name, int set)
 {
-    if (!fleet.world || strcmp(name,"health")) return 0;
+    if (!fleet.world) return 0;
+    if (id.slot && !strcmp(name,"useable")) {
+        /* Ordinary handoffs use the mission field and ranked use ray.
+           A gunner can offer his seat before releasing the mount. */
+        SpBody *b = SpBodyFor(fleet.world,id);
+        if (!b || (!MannedBy(&fleet,id) && !(b->trigger == SP_USE &&
+            !b->brush && fleet.squad && ActorFor(fleet.squad,id)))) return 0;
+        if (set) {
+            b->trigger = Scr_GetInt(0) ? SP_USE : SP_NONE;
+            b->inside = 0;
+            b->radius = 96;
+            b->height = 72;
+        } else Scr_AddInt(b->trigger == SP_USE);
+        return 1;
+    }
+    if (strcmp(name,"health")) {
+        Gun *g = GunFor(&fleet,id);
+        return g && TurretField(g,name,set);
+    }
     Vehicle *v = FleetFind(&fleet,id);
     if (!v) return 0;
     SpBody *b = SpBodyFor(fleet.world,id);
@@ -174,8 +204,11 @@ int VehicleField(SpId id, const char *name, int set)
             if (!SpHurt(fleet.world,id,b->health) || !DeferVehicleEvents(&fleet,first))
                 Failure("vehicle-health",id.slot);
         } else if (!b->dead) {
+            /* A script may remove a temporary health buffer after a
+               protected hit. Using that old peak to size burn damage
+               would destroy a healthy vehicle on the next update. */
+            if (value > v->fullHealth || value < b->health) v->fullHealth = value;
             b->health = value;
-            if (value > v->fullHealth) v->fullHealth = value;
         }
     }
     return 1;
@@ -191,7 +224,7 @@ int VehiclePending(void)
     for (unsigned i = 0; i < fleet.gunCount; ++i) {
         Gun *g = fleet.guns[fleet.gunSlots[i]];
         if (g->owner.generation || g->requested ||
-            (g->fireOrder > 0 && (g->aimPoint || SpResolve(fleet.world->host,g->target)))) return 1;
+            ((!g->aligned || g->fireOrder > 0) && (g->aimPoint || SpResolve(fleet.world->host,g->target)))) return 1;
     }
     return 0;
 }
@@ -304,8 +337,26 @@ static void WaitSpeed(scr_entref_t ref) { Car(ref)->waitSpeed = Number(0); }
 
 void VehicleLink(SpId child, SpId parent, const char *tag)
 {
-    if (FleetFind(&fleet,parent) && !Ride(&fleet,child,parent,tag,0,0))
+    const char *kind = SpRead(fleet.world->records+parent.slot,"classname");
+    int panel = tag && *tag && fleet.world->bodies[child.slot].brush &&
+                kind && !strcmp(kind,"script_model");
+    if ((panel || FleetFind(&fleet,parent)) && !Ride(&fleet,child,parent,tag,0,0))
         Failure("vehicle-seat",child.slot);
+}
+
+/* A link suppresses Pmove, but the rope script still needs the command
+   that would have moved the player. A frozen command is never reused. */
+static void NormalizedMovement(scr_entref_t ref)
+{
+    extern void Scr_AddVector(const float *);
+    if (ref.classnum || ref.entnum) Stop("method getnormalizedmovement");
+    float move[3] = {0};
+    if (fleet.input.active) {
+        float scale = fmaxf(127,(float)hypot(fleet.input.forward,fleet.input.right));
+        move[0] = fleet.input.forward/scale;
+        move[1] = fleet.input.right/scale;
+    }
+    Scr_AddVector(move);
 }
 
 static void PlayerLink(scr_entref_t ref, int absolute)
@@ -321,7 +372,12 @@ static void Absolute(scr_entref_t ref) { PlayerLink(ref,1); }
 static void Use(scr_entref_t ref)
 {
     unsigned first = fleet.world->host->pending;
-    if (!VehicleUse(&fleet,Car(ref),Id(Scr_GetEntityRef(0)),1) || !DeferVehicleEvents(&fleet,first))
+    SpId id = Id(ref), who = Id(Scr_GetEntityRef(0));
+    Gun *g = GunFor(&fleet,id);
+    if (g && !FleetFind(&fleet,id)) {
+        int ok = g->owner.generation == who.generation ? GunRelease(&fleet,g) : GunUse(&fleet,g,who);
+        if (!ok || !DeferVehicleEvents(&fleet,first)) Stop("method turret-seat-unavailable");
+    } else if (!VehicleUse(&fleet,Car(ref),who,1) || !DeferVehicleEvents(&fleet,first))
         Stop("method vehicle-seat-unavailable");
 }
 
@@ -394,6 +450,7 @@ BuiltinMethod VehicleMethod(const char *name)
         {"addvehicletocompass",MarkVehicle}, {"removevehiclefromcompass",UnmarkVehicle},
         {"getwheelsurface",WheelSurface}, {"joltbody",JoltBody},
         {"freevehicle",FreeVehicle}, {"useby",Use}, {"getvehicleowner",Owner}, {"setvehiclelookattext",LookAt},
+        {"getnormalizedmovement",NormalizedMovement},
         {"playerlinktodelta",Delta}, {"playerlinktoabsolute",Absolute},
         {"startpath",Start}, {"setspeed",Speed}, {"resumespeed",Resume},
         {"setswitchnode",Switch}, {"setwaitnode",WaitNode}, {"setwaitspeed",WaitSpeed}, {0}

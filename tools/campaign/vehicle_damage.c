@@ -43,7 +43,8 @@ int VehicleHealth(Fleet *f, Vehicle *v)
 
 static int RunningGear(Fleet *f, Vehicle *v, const float hit[3])
 {
-    const SpPose *pose = &f->world->host->entities[v->id.slot].pose;
+    SpPose body = VehicleBody(f,v->id);
+    const SpPose *pose = &body;
     const char *model = SpRead(f->world->records+v->id.slot,"model");
     float best = 30*30;
     unsigned wheel = 0, index = 0;
@@ -70,6 +71,7 @@ static void Wreck(Fleet *f, Vehicle *v, SpBody *b)
 {
     SpWorld *w = f->world;
     SpHost *h = w->host;
+    h->entities[v->id.slot].pose = VehicleBody(f,v->id);
     v->wreck = 1;
     v->speed = 0;
     v->running = 0;

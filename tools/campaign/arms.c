@@ -59,6 +59,17 @@ static const WeaponDef *Definition(int index)
     return arms.definitions[index];
 }
 
+/* Mirror PM_Weapon_AllowReload for a nonempty clip. The silent driver
+   must keep moving when a reload button press would have no effect. */
+int SpArmsCanTopUp(int index)
+{
+    const WeaponDef *def = Definition(index);
+    if (!def) return 0;
+    int space = def->iClipSize - arms.inv->items[index].clip;
+    return space > 0 && (!def->bNoPartialReload ||
+        (def->iReloadAmmoAdd > 0 && def->iReloadAmmoAdd <= space));
+}
+
 static int Load(int index)
 {
     if (!index || arms.engine[index])
@@ -622,7 +633,7 @@ float SpArmsZoom(refdef_t *camera)
 {
     playerState_t *ps = &arms.frame;
     int id = BG_GetViewmodelWeaponIndex(ps);
-    if (id && arms.guns[id].object) {
+    if (id && arms.guns[id].object && !SpPlayerAtGun(arms.mission->world)) {
         WeaponDef *def = BG_GetWeaponDef(id);
         if (def->fAdsZoomFov > 0) {
             camera->fov_x += ps->fWeaponPosFrac * (def->fAdsZoomFov-camera->fov_x);
@@ -668,7 +679,7 @@ void SpArmsDraw(refdef_t *camera)
     cg->frametime = SP_TICK_MS;
     cg->predictedPlayerState = *ps;
     cg->refdef = *camera;
-    if (id && arms.guns[id].object) {
+    if (id && arms.guns[id].object && !SpPlayerAtGun(arms.mission->world)) {
         SpArmsZoom(camera);
         CG_WeaponRunXModelAnims(ps, &cg_weaponsArray[id]);
         if (ps->fWeaponPosFrac == 0) cg->playerEntity.bPositionToADS = 1;

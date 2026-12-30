@@ -61,21 +61,27 @@ int TryUse(Fleet *f)
 
 /* Return the closest live body intersecting the shot before the map.
    Test allies too. A friendly body absorbs the line of fire. */
-static SpId Intersect(Fleet *f, Gun *g, const float *from, const float *dir, float *range)
+static SpId Intersect(Fleet *f, Gun *g, const float *from, const float *dir, float *range, int player)
 {
     SpId target = {0};
     SpHost *h = f->world->host;
-    for (unsigned i = 1; i < h->count; ++i) {
+    for (unsigned i = player ? 0 : 1; i < h->count; ++i) {
         SpBody *b = f->world->bodies+i;
         SpEntity *e = h->entities+i;
-        if (!e->visible || b->dead || b->damageable < 0 || !SpResolve(h,b->id) ||
+        if ((i && !e->visible) || b->dead || b->damageable < 0 || !SpResolve(h,b->id) ||
             b->id.generation == g->id.generation || e->parent.generation == g->id.generation) continue;
         Vehicle *v = FleetFind(f,b->id);
-        if (!v && !b->damageable && (!f->squad || !ActorFor(f->squad,b->id))) continue;
+        if (i && !v && !b->damageable && (!f->squad || !ActorFor(f->squad,b->id))) continue;
         float center[3], near = 0, far = *range;
-        LocalPoint(&e->pose,(float[3]){0,0,36},center);
+        SpPose body = VehicleBody(f,b->id);
+        float half = i ? 36 : f->world->playerStance == 1 ? 15 : f->world->playerStance == 2 ? 25 : 36;
+        if (i) LocalPoint(&body,(float[3]){0,0,half},center);
+        else {
+            memcpy(center,body.origin,sizeof(center));
+            center[2] += half;
+        }
         for (int j = 0; j < 3; ++j) {
-            float radius = j == 2 ? 36 : v ? 64 : 15;
+            float radius = j == 2 ? half : v ? 64 : 15;
             float d = center[j]-from[j];
             if (fabsf(dir[j]) < 1e-6f) {
                 if (fabsf(d) > radius) far = -1;
@@ -119,12 +125,12 @@ int PlayerGun(Fleet *f, Gun *g)
 }
 
 /* Untargeted scripted shots follow the barrel, just like local fire. */
-int GunForward(Fleet *f, Gun *g, const float *muzzle)
+static int FireRay(Fleet *f, Gun *g, const float *muzzle, const float *angles, int player)
 {
     float dir[3], aim[3];
-    AngleVectors(g->angles,dir,NULL,NULL);
+    AngleVectors(angles,dir,NULL,NULL);
     float range = g->def.range;
-    g->target = Intersect(f,g,muzzle,dir,&range);
+    g->target = Intersect(f,g,muzzle,dir,&range,player);
     for (int j = 0; j < 3; ++j) aim[j] = muzzle[j]+range*dir[j];
     if (f->line) {
         SpRayHit hit = f->line(f->world,muzzle,aim,g->id);
@@ -135,5 +141,25 @@ int GunForward(Fleet *f, Gun *g, const float *muzzle)
     }
     int ok = GunShot(f,g,muzzle,aim);
     g->target = (SpId){0};
+    return ok;
+}
+
+int GunForward(Fleet *f, Gun *g, const float *muzzle)
+{
+    return FireRay(f,g,muzzle,g->angles,0);
+}
+
+int GunDirected(Fleet *f, Gun *g, const float *muzzle, float spread)
+{
+    /* Reproducible scatter without consuming a mission random number. */
+    unsigned seed = f->world->host->state.tick ^ (g->id.generation*2654435761u);
+    float angles[3] = {g->angles[0],g->angles[1],0};
+    for (int i = 0; i < 2; ++i) {
+        seed = 1664525u*seed+1013904223u;
+        angles[i] += (((seed>>16)/32768.f)-1)*spread;
+    }
+    SpId target = g->target;
+    int ok = FireRay(f,g,muzzle,angles,1);
+    g->target = target;
     return ok;
 }

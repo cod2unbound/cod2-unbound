@@ -294,15 +294,12 @@ int SpCheckpointWorker(const void *bsp, size_t length)
         SpSetLineTrace(SpLine);
         SpSetMaskedLine(SpLineMask);
     }
-    session.mission = SpMissionStart(script);
+    session.mission = SpMissionStart(script,collision ? SpContactBrush : NULL);
     if (!session.mission) {
         r = SP_DIVERGED;
         goto done;
     }
-    if (collision) {
-        session.mission->contact = SpContactBrush;
-        BG_RegisterDvars();
-    }
+    if (collision) BG_RegisterDvars();
     SpPlayerInit(&session.player, session.mission->world);
     session.mission->world->host->context = &session;
     r = Run(&session, home, &save, route, checkpoint, publish && !recover);

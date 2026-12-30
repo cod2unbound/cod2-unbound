@@ -4,16 +4,18 @@
 /* Silent test only. Route instructions are optional. A timed instruction
    spends ticks on controls, never on changing simulation time. */
 #include "nav.h"
+#include "inventory.h"
 typedef struct {
     float point[3], radius;
-    unsigned ticks;
+    unsigned ticks, node;
     char keys[12];
 } SpLeg;
 typedef struct {
     unsigned tick;
     float pitch, yaw;
-    int warning, plant, use, clip, reserve, reloading, armed;
-    int seen;
+    int warning, plant, use, clip, reserve, reloading, canTopUp, armed;
+    int seen, driving, mounted, swap;
+    float armorRange;
     float aimPitch, aimYaw;
     char reply;
 } SpObservation;
@@ -23,11 +25,30 @@ typedef struct {
 } SpControls;
 typedef struct {
     unsigned retreat, cover, lastSeen, lastUse, fire, walk, advance;
+    unsigned sidestep, attempts, rounds;
+    int clip;
+    float bearing, elevation;
+    float armorYaw, armorRange;
+    unsigned armorSince;
     unsigned scan, crouchUntil;
     float scanYaw;
     int used, planted;
 } SpTactics;
 
+typedef struct {
+    unsigned began, attempts, stalled;
+    float heading;
+    int turning;
+} SpDetour;
+typedef struct { float start[3]; unsigned steps; } SpWalkProgress;
+int SpDriveLoop(SpWalkProgress *, const float *, int);
+int SpDriveTurn(const float *, const float *, const float *);
+int SpDriveCoast(const float *, const float *, const float *);
+void SpDriveFacing(SpObservation *, const float *);
+void SpDriveTank(SpDetour *, unsigned, unsigned, float, SpControls *);
+int SpDriveAtNode(const Nav *, const float *, const float *, float, const NavLink *);
+int SpDriveSwap(const SpInventory *);
+int SpDriveArmor(const char *);
 float SpDriveAngle(float y, float x);
 float SpDriveRange(const float *, float);
 int SpInFrame(const float *, const float *, const float *, float, float, float);

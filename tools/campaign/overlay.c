@@ -2,6 +2,7 @@
    Timing is in simulation ticks, including completion of spoken lines. */
 #include "probe.h"
 #include "overlay.h"
+#include "vehicle.h"
 #include "window_menu.h"
 #include "controls.h"
 #include "actor_vm.h"
@@ -406,17 +407,18 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
     VehicleCompass(mission->world, f);
     Objectives(ui, f, list);
     const SpInventory *inv = &mission->inventory;
-    if (inv->current && !inv->disabled) {
+    int mounted = SpPlayerAtGun(mission->world);
+    if (inv->current && !inv->disabled && !mounted) {
         const SpWeapon *w = &inv->items[inv->current];
         char ammo[64];
         snprintf(ammo,sizeof(ammo),"%d  /  %d",w->clip,w->reserve);
         Text(ammo,584,444,.68f,light,1);
-        if (!inv->aiming) {
-            Rect(314,239.5f,4,1,light,white);
-            Rect(322,239.5f,4,1,light,white);
-            Rect(319.5f,232,1,5,light,white);
-            Rect(319.5f,243,1,5,light,white);
-        }
+    }
+    if (mounted || (inv->current && !inv->disabled && !inv->aiming)) {
+        Rect(314,239.5f,4,1,light,white);
+        Rect(322,239.5f,4,1,light,white);
+        Rect(319.5f,232,1,5,light,white);
+        Rect(319.5f,243,1,5,light,white);
     }
 }
 

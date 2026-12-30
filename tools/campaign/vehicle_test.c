@@ -263,6 +263,42 @@ static void Mounts(void)
     SpEnd(&h);
 }
 
+static SpRayHit Valley(SpWorld *w, const float *from, const float *to, SpId ignore)
+{
+    if (from[2] > 0 && to[2] < 0 && from[0] == to[0] && from[1] == to[1])
+        return (SpRayHit){.fraction=from[2]/(from[2]-to[2]),.normal={0,0,1}};
+    return (SpRayHit){.fraction=1};
+}
+
+static void HighRoad(void)
+{
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    Fleet f;
+    const char map[] =
+        "{\"classname\" \"script_vehicle\" \"model\" \"demo\" \"vehicletype\" \"heavy\"}"
+        "{\"classname\" \"script_vehicle\" \"model\" \"target\" \"vehicletype\" \"heavy\" \"origin\" \"400 0 1700\"}";
+    const VehicleDef def = {.kind="tank",.name="heavy",.weapon="main",.maximum=30};
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,Valley,&def,1));
+    assert(RideInit(&f) && GunsInit(&f,NULL,0));
+    Vehicle *target = FleetFind(&f,h.entities[2].pose.id);
+    target->distance = 400;
+    float offset[3], muzzle[3];
+    VehicleSuspension(&f,target,offset);
+    assert(fabsf(offset[0]+1700) < .01f);
+    Gun *gun = GunAdd(&f,h.entities[1].pose.id), *other = GunAdd(&f,target->id);
+    assert(gun && other);
+    GunMuzzle(&f,other,muzzle);
+    assert(fabsf(muzzle[2]-12) < .01f);
+    assert(GunForward(&f,gun,(float[3]){0,0,20}));
+    assert(w.bodies[2].health == 980 && h.entities[2].pose.origin[2] == 1700);
+    assert(SpHurt(&w,target->id,980) && DamageStep(&f,target));
+    assert(target->wreck && fabsf(h.entities[2].pose.origin[2]) < .01f);
+    SpEnd(&h);
+}
+
 static const WeaponDef *Shell(int index)
 {
     static const WeaponDef def = {.iExplosionRadius=120,.iExplosionInnerDamage=60,.iExplosionOuterDamage=30,
@@ -341,6 +377,14 @@ static void Driver(void)
     assert(Drive(&f,v) && GunsStep(&f));
     assert(v->speed > 0 && h.entities[1].pose.origin[0] > 0 && h.entities[1].pose.angles[1] == -3);
     assert(h.state.viewAngles[1] == 0 && g->firing && w.bodies[2].health == 980);
+    int credited = 0;
+    for (unsigned i = 0; i < h.pending; ++i) {
+        const SpCommand *event = h.queue+i;
+        if (strcmp(event->name,"damage")) continue;
+        assert(event->attacker.generation == v->id.generation);
+        ++credited;
+    }
+    assert(credited == 1);
     const SpPair wheel = {"target","tag_wheel_back_right"};
     const float axle[1][4][3] = {{[3]={0,-50,20}}};
     f.tags = &wheel;
@@ -388,6 +432,7 @@ int main(void)
 {
     SpPose a[32], b[32];
     RaisedMarker();
+    HighRoad();
     ShellImpact();
     Driver();
     Mounts();

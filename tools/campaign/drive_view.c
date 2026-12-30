@@ -3,6 +3,7 @@
    from the squad's internal awareness. */
 #include "probe.h"
 #include "drive.h"
+#include "vehicle.h"
 #include "actor_vm.h"
 #include "collision.h"
 #include "overlay.h"
@@ -14,16 +15,20 @@ static struct {
     refdef_t camera;
     float lens;
     SpTactics tactics;
+    SpDetour detour;
+    SpWalkProgress progress;
     SpLeg legs[256];
     unsigned count, current, stuck, lastPlan, sample;
     int node, from, goal, avoid;
-    vec3_t previous, planned;
+    vec3_t previous, anchor, planned;
     int walking;
 } driver;
 
 int SpDriveStart(Nav *g)
 {
     driver.graph = g;
+    g->playerPaths = 1;
+    NavCheckLinks(g);
     driver.node = driver.from = driver.goal = driver.avoid = -1;
     const char *p = getenv("COD2_CAMPAIGN_ROUTE");
     while (p && *p) {
@@ -42,6 +47,7 @@ int SpDriveStart(Nav *g)
                 fprintf(stderr,"Not a path node: %u\n",slot);
                 return 0;
             }
+            leg->node = slot;
             memcpy(leg->point,g->nodes[i].pos,sizeof(vec3_t));
         }
     }
@@ -57,6 +63,11 @@ void SpDriveCamera(const refdef_t *camera)
 static float Bearing(const float *a, const float *b)
 {
     return SpDriveAngle(b[1]-a[1],b[0]-a[0]);
+}
+
+static float Elevation(const float *eye, const float *point)
+{
+    return SpDriveAngle(eye[2]-point[2],(float)hypot(point[0]-eye[0],point[1]-eye[1]));
 }
 
 /* Only return a screen direction after the ray actually intersects the
@@ -77,6 +88,26 @@ static void Observe(SpMission *m, SpObservation *o)
     float best = range*range;
     for (unsigned i = 1; i < h->count; ++i) {
         const SpEntity *e = h->entities+i;
+        /* From the tank, look for visible opposing armour and artillery.
+           A distant infantryman is not a reason to stop the formation. */
+        if (o->driving) {
+            SpVehicleView v;
+            if (!e->visible || !SpDriveArmor(SpRead(w->records+i,"model")) ||
+                !SpVehicleViewFor(w,e->pose.id,&v) || v.wreck) continue;
+            vec3_t q = {e->pose.origin[0],e->pose.origin[1],e->pose.origin[2]+v.suspension[0]+36};
+            float d = NavDistance2(c->vieworg,q);
+            if (d >= best || !SpInFrame(c->vieworg,c->viewaxis[0],q,c->fov_x,c->fov_y,driver.lens) ||
+                SpLineMask(w,c->vieworg,q,me,0x00801803).fraction < 1 ||
+                SpVisibility(c->vieworg,q) < .2f) continue;
+            SpRayHit hit = {.fraction=1};
+            if (SpWeaponTrace(&hit,c->vieworg,q,me,0)) continue;
+            best = d;
+            o->armorRange = sqrtf(d);
+            o->seen = 1;
+            o->aimYaw = Bearing(c->vieworg,q);
+            o->aimPitch = Elevation(c->vieworg,q);
+            continue;
+        }
         const SpCastMember *a = m->actors[i];
         if (!e->visible || !a || a->id.generation != e->pose.id.generation ||
             !a->body || !SpFindText(a->body,"character_german")) continue;
@@ -96,8 +127,7 @@ static void Observe(SpMission *m, SpObservation *o)
             best = d;
             o->seen = 1;
             o->aimYaw = Bearing(c->vieworg,q);
-            o->aimPitch = SpDriveAngle(c->vieworg[2]-q[2],
-                (float)hypot(q[0]-c->vieworg[0],q[1]-c->vieworg[1]));
+            o->aimPitch = Elevation(c->vieworg,q);
             break;
         }
     }
@@ -121,6 +151,9 @@ static int Compass(SpMission *m, const float *p, float *to)
             SpEntity *e = SpResolve(h,o->entity);
             q = e && e->visible ? e->pose.origin : NULL;
         }
+        /* In a tank, steer toward the live compass dots. The original
+           rally point remains on the HUD after the column moves on. */
+        if (SpResolve(h,m->world->vehicle) && o->markers) q = NULL;
         for (int k = 0; !q && k < 32; ++k)
             if (o->markers & (1u<<k)) q = o->points[k];
         if (!q) continue;
@@ -146,13 +179,13 @@ static void Plan(Nav *g, NavAgent agent, const float *p, const float *to, unsign
     unsigned tail = 0;
     driver.node = driver.from = driver.goal = -1;
     driver.lastPlan = now;
-    memcpy(driver.planned,to,sizeof(vec3_t));
+    for (int i = 0; i < 3; ++i) driver.planned[i] = to[i]-p[i];
     if (g->count > 8192) return;
     for (unsigned i = 0; i < g->count; ++i) {
         const float *q = g->nodes[i].pos;
         root[i] = -1;
         if (NavDistance2(p,q) > 240*240 || !NavAllowed(g,i,agent) ||
-            (!Near(p,q,22) && g->trace(g->context,p,q,NAV_STAND))) continue;
+            (!Near(p,q,22) && g->trace(g->context,p,q,NAV_PLAYER|NAV_STAND))) continue;
         root[i] = i;
         queue[tail++] = i;
     }
@@ -178,16 +211,17 @@ static void Plan(Nav *g, NavAgent agent, const float *p, const float *to, unsign
 static void Steer(const float *p, const float *to, unsigned now, SpControls *out)
 {
     Nav *g = driver.graph;
-    NavAgent a = {g->world->host->entities[0].pose.id,NAV_ALLY,NAV_ANY,driver.avoid};
-    if (driver.stuck == 16) {
+    NavAgent a = {g->world->host->entities[0].pose.id,NAV_ALLY,NAV_ANY|NAV_PLAYER,driver.avoid};
+    if (driver.stuck == 16 || SpDriveLoop(&driver.progress,p,driver.walking)) {
         driver.avoid = a.avoid = driver.node;
         driver.lastPlan = 0;
     }
-    if (!Near(p,to,64) && g->trace(g->context,p,to,NAV_STAND)) {
-        if (!driver.lastPlan || NavDistance2(driver.planned,to) > 256*256 ||
+    if (!Near(p,to,64) && g->trace(g->context,p,to,NAV_PLAYER|NAV_STAND)) {
+        if (!driver.lastPlan || SpDriveTurn(driver.planned,p,to) ||
             (driver.node < 0 && now-driver.lastPlan >= 20) ||
             (driver.node >= 0 && !NavAllowed(g,driver.node,a))) Plan(g,a,p,to,now);
-        while (driver.node >= 0 && Near(p,g->nodes[driver.node].pos,24)) {
+        while (driver.node >= 0 && SpDriveAtNode(g,p,g->nodes[driver.node].pos,24,
+                                               NavEdge(g,driver.from,driver.node))) {
             int next = driver.node == driver.goal ? -1 : NavNext(g,driver.node,driver.goal,a,NULL);
             driver.from = driver.node;
             driver.node = next;
@@ -197,15 +231,21 @@ static void Steer(const float *p, const float *to, unsigned now, SpControls *out
             const NavLink *edge = NavEdge(g,driver.from,driver.node);
             if (edge && edge->ladder) out->pitch = to[2] > p[2] ? -55 : 55;
             if (edge && edge->wallHop) strcat(out->keys,"x");
-            else if (edge && edge->stances && !(edge->stances & NAV_STAND))
-                strcat(out->keys,edge->stances & NAV_CROUCH ? "c" : "z");
+            else if (edge && edge->playerStances && !(edge->playerStances & NAV_STAND))
+                strcat(out->keys,edge->playerStances & NAV_CROUCH ? "c" : "z");
         }
-    } else driver.lastPlan = 0;
+    } else {
+        driver.lastPlan = 0;
+        driver.node = -1;
+    }
     out->yaw = Bearing(p,to);
 }
 
 static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
 {
+    SpHost *h = m->world->host;
+    SpEntity *tank = SpResolve(h,m->world->vehicle);
+    if (tank && tank != SpResolve(h,h->entities[0].parent)) tank = NULL;
     while (driver.current < driver.count) {
         SpLeg *leg = driver.legs+driver.current;
         /* Radius zero reserves a stretch of ordinary compass navigation.
@@ -214,13 +254,33 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
             if (!leg->ticks || now < leg->ticks) break;
             driver.lastPlan = 0;
         } else if (leg->ticks) {
-            out->yaw = leg->point[0];
-            out->pitch = leg->point[1];
+            /* A negative radius marks a fixed point in the route.
+               Recompute the mouse turn as the camera moves. */
+            if (leg->radius < 0) {
+                if (!driver.camera.width) return;
+                out->yaw = Bearing(driver.camera.vieworg,leg->point);
+                out->pitch = Elevation(driver.camera.vieworg,leg->point);
+            } else {
+                out->yaw = leg->point[0];
+                out->pitch = leg->point[1];
+            }
             strcpy(out->keys,leg->keys);
+            char *fire = strchr(out->keys,'f');
+            if (fire && leg->radius < 0) {
+                /* The point is scenery. Hold fire when a soldier crosses
+                   the sight, but let the timed input keep running. */
+                SpRayHit hit = {.fraction=1};
+                int blocked = SpWeaponTrace(&hit,driver.camera.vieworg,leg->point,h->entities[0].pose.id,0);
+                if (blocked) memmove(fire,fire+1,strlen(fire));
+            }
             if (!--leg->ticks) ++driver.current;
             return;
-        } else if (!Near(p,leg->point,leg->radius)) {
-            strcpy(out->keys,"w");
+        }
+        int reached = leg->node ? SpDriveAtNode(driver.graph,p,leg->point,leg->radius,NULL)
+                                : Near(p,leg->point,leg->radius);
+        if (leg->radius && !reached) {
+            int coast = !tank && !strcmp(leg->keys,".") && SpDriveCoast(driver.previous,p,leg->point);
+            strcpy(out->keys,coast ? "" : "w");
             if (strcmp(leg->keys,".")) strcat(out->keys,leg->keys);
             out->yaw = Bearing(p,leg->point);
             break;
@@ -234,7 +294,12 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
             return;
         }
         strcpy(out->keys,"w");
-        Steer(p,dest,now,out);
+        if (tank) out->yaw = Bearing(p,dest);
+        else Steer(p,dest,now,out);
+    }
+    if (tank) {
+        SpDriveTank(&driver.detour,now,driver.stuck,tank->pose.angles[1],out);
+        return;
     }
     if (driver.stuck >= 8) {
         strcat(out->keys,(now/16)%2 ? "a" : "d");
@@ -249,12 +314,7 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
     const float *p = h->entities[0].pose.origin;
     unsigned now = h->state.tick;
     const SpInventory *inv = &m->inventory;
-    /* Prone movement can limit a requested turn. Send mouse deltas from
-       the resulting view, or standing up can reverse the next walk. */
-    SpObservation o = {.tick=now,
-        .pitch=now ? remainderf(h->state.viewAngles[0],360) : player->input.pitch,
-        .yaw=now ? remainderf(h->state.viewAngles[1],360) : player->input.yaw};
-    SpControls out = {0,o.yaw,""};
+    SpObservation o = {.tick=now,.pitch=player->input.pitch,.yaw=player->input.yaw};
     if (*m->display.menu)
         o.reply = !strcmp(m->display.menu,"moscow_difficulty") ? '1'+m->display.skill : 'n';
     const char *hint = SpUseHint(m->world);
@@ -265,32 +325,42 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
         if (e->used && e->alpha > 0 && (!strcmp(e->shader,"overlay_low_health") ||
             !strcmp(e->text,"GAME_GET_TO_COVER"))) o.warning = 1;
     }
-    if (inv->current && !inv->disabled) {
+    if (SpPlayerAtGun(m->world)) {
+        /* The mount supplies its own ammunition and controls its cooldown. */
+        SpEntity *tank = SpResolve(h,m->world->vehicle);
+        o.mounted = 1;
+        o.driving = tank && tank == SpResolve(h,h->entities[0].parent);
+        o.armed = o.clip = 1;
+    } else if (inv->current && !inv->disabled) {
         o.armed = 1;
         o.clip = inv->items[inv->current].clip;
         o.reserve = inv->items[inv->current].reserve;
         o.reloading = inv->reloading;
+        o.canTopUp = SpArmsCanTopUp(inv->current);
     }
+    if (now) SpDriveFacing(&o,h->state.viewAngles);
+    SpControls out = {0,o.yaw,""};
     /* Judge horizontal progress across several steps. A jump or a
        repeated slide back down a ledge can move the camera each tick. */
-    if (!driver.walking || (float)hypot(p[0]-driver.previous[0],p[1]-driver.previous[1]) >= 12) {
+    if (!driver.walking || (float)hypot(p[0]-driver.anchor[0],p[1]-driver.anchor[1]) >= 12) {
         driver.sample = now;
-        memcpy(driver.previous,p,sizeof(vec3_t));
+        memcpy(driver.anchor,p,sizeof(vec3_t));
     }
     driver.stuck = now-driver.sample;
     Observe(m,&o);
-    if (SpReposition(&driver.tactics,&o)) o.seen = 0;
+    if (!o.mounted && SpReposition(&driver.tactics,&o)) o.seen = 0;
     /* Aiming pauses travel. Keep the requested stance while firing
        instead of standing up in the doorway where we spotted someone. */
     if (o.seen && driver.current < driver.count) {
         const char *stance = strpbrk(driver.legs[driver.current].keys,"cz");
         if (stance) out.keys[0] = *stance;
     }
-    if (!o.reply && !o.warning && (!o.use || driver.tactics.used) &&
-        (!o.seen || (!o.clip && !o.reserve)) && !o.reloading && now >= driver.tactics.retreat &&
-        now >= driver.tactics.cover && !inv->frozen) Travel(m,p,now,&out);
+    if (!o.reply && (o.driving || !o.warning) && (!o.use || driver.tactics.used) &&
+        (o.driving || !o.seen || (!o.clip && !o.reserve)) && !o.reloading &&
+        now >= driver.tactics.retreat && (o.driving || now >= driver.tactics.cover) && !inv->frozen) Travel(m,p,now,&out);
+    memcpy(driver.previous,p,sizeof(vec3_t));
     if (o.armed && !o.clip && !o.reserve && !o.reply && !o.use)
-        strcpy(out.keys,inv->selected == inv->slots[0] ? "2" : "1");
+        o.swap = SpDriveSwap(inv);
     SpReact(&driver.tactics,&o,&out);
     /* A use prompt may be reached just outside the requested radius.
        Finish the approach before backing up, or the next leg of the
@@ -302,7 +372,10 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
             driver.lastPlan = 0;
         }
     }
+    driver.detour.turning = o.driving && strpbrk(out.keys,"ad") && !strpbrk(out.keys,"ws");
     driver.walking = strchr(out.keys,'w') != NULL;
+    if (!driver.walking || o.driving || (driver.current < driver.count && driver.legs[driver.current].radius))
+        driver.progress.steps = 0;
     float scale = fmaxf(.01f,.1f*SpShockSensitivity(&m->display));
     int dx = (int)lroundf(remainderf(o.yaw-out.yaw,360)/scale);
     int dy = (int)lroundf((out.pitch-o.pitch)/(m->display.inverted ? -scale : scale));

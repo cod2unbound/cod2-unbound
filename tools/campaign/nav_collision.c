@@ -58,17 +58,17 @@ static int Brushes(Obstacles *list, trace_t *hit, const float *from, const float
 /* Keep authored coordinates for script distances and graph costs. Use the
    same short drop as the character renderer for the physical hull. A mark
    high above a drop, in solid ground or over a steep slope stays put. */
-static void Feet(Obstacles *list, const float *mark, float *feet)
+static void Feet(Obstacles *list, const float *mark, float *feet, int mask)
 {
     vec3_t to, mins = {-4,-4,0}, maxs = {4,4,8};
     memcpy(feet,mark,sizeof(vec3_t));
     memcpy(to,mark,sizeof(to));
-    to[2] -= 72;
+    to[2] -= NAV_MARK_DROP;
     trace_t hit;
-    CM_BoxTrace(&hit,mark,to,mins,maxs,0,NAV_ACTOR_MASK);
-    Brushes(list,&hit,mark,to,mins,maxs,NAV_ACTOR_MASK,0,0);
+    CM_BoxTrace(&hit,mark,to,mins,maxs,0,mask);
+    Brushes(list,&hit,mark,to,mins,maxs,mask,0,0);
     if (!hit.startsolid && hit.fraction < 1 && hit.normal[2] > .65f)
-        feet[2] -= hit.fraction*72;
+        feet[2] -= hit.fraction*NAV_MARK_DROP;
 }
 
 /* Return 1 for the world and 2 for a live solid brush. Sight positions
@@ -79,10 +79,12 @@ static int Trace(void *context, const float *from, const float *to, int stance)
     vec3_t start, end;
     int airborne = stance & NAV_AIR;
     int climb = stance & NAV_CLIMB;
+    int mask = (stance & NAV_PLAYER) || !list->graph->groundMarks ? NAV_PLAYER_MASK : NAV_SOLDIER_MASK;
     stance &= NAV_ANY;
+    if (!stance) mask = 0x02802001;
     if (stance && !airborne && list->graph->groundMarks) {
-        Feet(list,from,start);
-        Feet(list,to,end);
+        Feet(list,from,start,mask);
+        Feet(list,to,end,mask);
         from = start;
         to = end;
     }
@@ -91,7 +93,6 @@ static int Trace(void *context, const float *from, const float *to, int stance)
     float width = climb ? 6 : stance ? 15 : 0;
     float height = stance == NAV_STAND ? 72 : stance == NAV_CROUCH ? 50 : stance ? 30 : 0;
     vec3_t mins = {-width, -width, 0}, maxs = {width, width, height};
-    int mask = !stance ? 0x02802001 : list->graph->groundMarks ? NAV_ACTOR_MASK : NAV_AUDIT_MASK;
     trace_t hit;
     CM_BoxTrace(&hit, from, to, mins, maxs, 0, mask);
     /* Authored feet can sit a few units inside sloping ground. Recheck
@@ -139,8 +140,8 @@ static void Include(float *lo, float *hi, const Brush *item)
         float a = item->origin[i] + (turn ? -r : m->mins[i]);
         float b = item->origin[i] + (turn ? r : m->maxs[i]);
         lo[i] = fminf(lo[i], a - (i == 2 ? 138 : 17));
-        /* A marker can be up to 72 units above the walking surface. */
-        hi[i] = fmaxf(hi[i], b + (i == 2 ? 74 : 17));
+        /* Recheck elevated marks whose grounded hull can touch the brush. */
+        hi[i] = fmaxf(hi[i], b + (i == 2 ? NAV_MARK_DROP+2 : 17));
     }
 }
 

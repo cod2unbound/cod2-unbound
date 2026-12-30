@@ -476,7 +476,7 @@ int CallsWalk(const void *map, size_t length, const char *script)
     if (!SpConfigureSave(1,NULL)) return 2;
     SpSetLineTrace(SpLine);
     SpSetMaskedLine(SpLineMask);
-    Walker w = {.m=SpMissionStart(script),.first=-1,.post=-1,.avoid=-1,.lastGoal=-1,.node=-1,.goal=-1,.from=-1,.closest=1e9f};
+    Walker w = {.m=SpMissionStart(script,SpContactBrush),.first=-1,.post=-1,.avoid=-1,.lastGoal=-1,.node=-1,.goal=-1,.from=-1,.closest=1e9f};
     if (!w.m) return 2;
     w.recover = recover;
     w.g = SpCampaignGraph();
@@ -494,7 +494,6 @@ int CallsWalk(const void *map, size_t length, const char *script)
         w.via[j].buttons = stances[j] == 1 ? 0x200 : stances[j] == 2 ? 0x100 : 0;
     }
     SpHost *h = w.m->world->host;
-    w.m->contact = SpContactBrush;
     w.m->projectileContact = SpContactProjectile;
     w.m->grenadeSweep = SpGrenadeSweep;
     w.m->projectiles = projectiles;

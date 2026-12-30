@@ -5,7 +5,8 @@
 
 static int Looking(const SpBody *b, const SpPose *pose, const SpClock *clock)
 {
-    return b->brush == 2 && clock->viewAngles[1] == 90;
+    return b->trigger == SP_USE ? clock->viewAngles[1] == 45 :
+           b->brush == 2 && clock->viewAngles[1] == 90;
 }
 
 static int Count(SpHost *h, const char *event)
@@ -106,42 +107,68 @@ static void FriendlyChain(void)
     SpEnd(&h);
 }
 
+static void RadiusContact(void)
+{
+    const char map[] =
+        "{\"classname\" \"trigger_radius\" \"radius\" \"8\" \"height\" \"10\"}"
+        "{\"classname\" \"trigger_radius\" \"radius\" \"8\" \"height\" \"10\" \"wait\" \"0\"}"
+        "{\"classname\" \"trigger_radius\" \"radius\" \"8\" \"height\" \"10\" \"spawnflags\" \"16\"}";
+    SpHost h = {0};
+    SpRecord records[4] = {0};
+    SpWorld w;
+    assert(SpBegin(&h, 4, 1) && SpSpawn(&h));
+    assert(SpParse(&h, records, map, sizeof(map)));
+    assert(SpPrepare(&w, &h, records, "demo"));
+    assert(SpCheckTriggers(&w, 0, NULL) && h.pending == 3);
+    ++h.state.tick;
+    assert(SpCheckTriggers(&w, 0, NULL) && h.pending == 4 && h.queue[3].source.slot == 1);
+    h.entities[0].pose.origin[0] = 9;
+    ++h.state.tick;
+    assert(SpCheckTriggers(&w, 0, NULL) && h.pending == 4);
+    h.entities[0].pose.origin[0] = 0;
+    ++h.state.tick;
+    assert(SpCheckTriggers(&w, 0, NULL) && h.pending == 5 && h.queue[4].source.slot == 1);
+    SpEnd(&h);
+}
+
 int main(void)
 {
     OneUse();
     FriendlyChain();
     SustainedContact();
+    RadiusContact();
     const char map[] =
         "{\"classname\" \"info_player_start\" \"origin\" \"0 0 0\"}"
         "{\"classname\" \"trigger_radius\" \"radius\" \"8\" \"height\" \"10\" \"target\" \"lift\"}"
         "{\"classname\" \"script_brushmodel\" \"model\" \"*1\" \"targetname\" \"lift\" \"health\" \"10\"}"
         "{\"classname\" \"trigger_use\" \"hintstring\" \"PLANT\" \"radius\" \"12\" \"height\" \"10\"}"
         "{\"classname\" \"trigger_once\" \"radius\" \"10\" \"height\" \"10\"}"
-        "{\"classname\" \"trigger_lookat\" \"model\" \"*2\"}";
+        "{\"classname\" \"trigger_lookat\" \"model\" \"*2\"}"
+        "{\"classname\" \"trigger_radius\" \"spawnflags\" \"9\" \"radius\" \"16\" \"height\" \"30\"}";
     SpHost h = {0};
     SpRecord records[8] = {0};
     SpWorld w;
     assert(SpBegin(&h, 8, 1) && SpSpawn(&h));
     assert(SpParse(&h, records, map, sizeof(map)));
     assert(SpPrepare(&w, &h, records, "demo"));
-    assert(w.starts == 1 && w.triggers == 4 && w.targets == 1 && w.brushes == 2);
+    assert(w.starts == 1 && w.triggers == 5 && w.targets == 1 && w.brushes == 2);
     SpId lift = w.bodies[2].target;
     assert(SpResolve(&h, lift) == h.entities+3);
     assert(SpWorldTick(&w, 1, NULL) && SpWorldTick(&w, 1, NULL));
-    assert(Count(&h, "trigger") == 3);
+    assert(Count(&h, "trigger") == 4);
     assert(SpUseHint(&w) && !strcmp(SpUseHint(&w),"PLANT"));
     h.entities[0].pose.origin[0] = 50;
     assert(SpWorldTick(&w, 0, NULL));
     assert(!SpUseHint(&w));
     h.entities[0].pose.origin[0] = 0;
-    assert(SpWorldTick(&w, 0, NULL) && Count(&h, "trigger") == 4);
+    assert(SpWorldTick(&w, 0, NULL) && Count(&h, "trigger") == 5);
     w.look = Looking;
-    assert(SpCheckTriggers(&w,0,NULL) && Count(&h,"trigger") == 4);
+    assert(SpCheckTriggers(&w,0,NULL) && Count(&h,"trigger") == 6);
     h.state.viewAngles[1] = 90;
-    assert(SpCheckTriggers(&w,0,NULL) && Count(&h,"trigger") == 5);
-    assert(SpCheckTriggers(&w,0,NULL) && Count(&h,"trigger") == 6);
+    assert(SpCheckTriggers(&w,0,NULL) && Count(&h,"trigger") == 8);
+    assert(SpCheckTriggers(&w,0,NULL) && Count(&h,"trigger") == 10);
     h.state.viewAngles[1] = 0;
-    assert(SpCheckTriggers(&w,0,NULL) && Count(&h,"trigger") == 6);
+    assert(SpCheckTriggers(&w,0,NULL) && Count(&h,"trigger") == 11);
     assert(SpLink(&h, h.entities[0].pose.id, lift));
     float goal[3] = {0, 0, 60};
     assert(SpMove(&w, lift, 0, goal, .2f, .05f, .05f));
@@ -159,9 +186,31 @@ int main(void)
     assert(SpAdvanceMovers(&w) && h.entities[3].pose.origin[0] == 2 && h.entities[3].pose.origin[2] == 60);
     h.state.tick += 2;
     assert(SpAdvanceMovers(&w) && h.entities[3].pose.origin[2] == 52);
-    assert(SpHurt(&w, lift, 6) && SpHurt(&w, lift, 4) && !SpHurt(&w, lift, 4));
+    assert(SpHurt(&w, lift, 6) && SpHurtBy(&w, lift, 4, h.entities[0].pose.id) && !SpHurt(&w, lift, 4));
     assert(Count(&h, "damage") == 2 && Count(&h, "death") == 1);
+    assert(h.queue[h.pending-1].attacker.generation == h.entities[0].pose.id.generation);
     assert(!w.bodies[lift.slot].solid);
+    /* A moving gunner offers use only in reach and in view. Holding
+       the key does not repeat it, and the offer ends on death. */
+    SpBody *gunner = w.bodies+7;
+    SpPair fields[] = {{"classname","actor_ally_demo"},{"hintstring","TAKE_OVER"}};
+    records[7] = (SpRecord){.fields=fields,.count=2};
+    gunner->trigger = SP_USE;
+    gunner->radius = 96;
+    gunner->height = 72;
+    h.entities[7].pose.origin[0] = h.entities[0].pose.origin[0]+97;
+    h.state.viewAngles[1] = 45;
+    assert(SpCheckTriggers(&w,0,NULL) && !SpUseHint(&w));
+    h.entities[7].pose.origin[0] -= 47;
+    h.state.viewAngles[1] = 0;
+    assert(SpCheckTriggers(&w,0,NULL) && !SpUseHint(&w));
+    h.state.viewAngles[1] = 45;
+    assert(SpCheckTriggers(&w,0,NULL) && !strcmp(SpUseHint(&w),"TAKE_OVER"));
+    unsigned first = h.pending;
+    assert(SpCheckTriggers(&w,1,NULL) && SpCheckTriggers(&w,1,NULL));
+    assert(h.pending == first+1 && h.queue[first].source.slot == 7);
+    gunner->dead = 1;
+    assert(!SpUseHint(&w));
     assert(!SpParse(&h, records, "{\"unclosed", 10));
     SpEnd(&h);
 }

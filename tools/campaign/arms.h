@@ -5,6 +5,7 @@
 
 int SpArmsInit(SpMission *);
 int SpArmsCheck(int);
+int SpArmsCanTopUp(int);
 int SpArmsInput(SpPlayer *);
 int SpArmsEvents(SpPlayer *, int);
 void SpArmsDiscardBursts(void);

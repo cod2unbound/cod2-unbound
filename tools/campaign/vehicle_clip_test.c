@@ -43,7 +43,7 @@ static void Crossings(void)
 int main(void)
 {
     Crossings();
-    SpMission *m = SpMissionStart("maps/demo");
+    SpMission *m = SpMissionStart("maps/demo",NULL);
     assert(m && !m->stop);
     SpWorld *w = m->world;
     SpHost *h = w->host;

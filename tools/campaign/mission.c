@@ -59,6 +59,12 @@ const SpField spCastFields[] = {
     SP_FIELD(SpCastMember, grenade, "weapon-id"),
     SP_FIELD(SpCastMember, release, "vec3"), SP_FIELD(SpCastMember, velocity, "vec3"),
     SP_FIELD(SpCastMember, straight, "string"), SP_FIELD(SpCastMember, down, "string"),
+    SP_FIELD(SpCastMember, aimClips[0], "string"),
+    SP_FIELD(SpCastMember, aimClips[1], "string"),
+    SP_FIELD(SpCastMember, aimClips[2], "string"),
+    SP_FIELD(SpCastMember, aimClips[3], "string"),
+    SP_FIELD(SpCastMember, aimClips[4], "string"),
+    SP_FIELD(SpCastMember, aimClips[5], "string"),
     SP_FIELD(SpCastMember, motion.animation, "string"),
     SP_FIELD(SpCastMember, motion.notify, "string"),
     SP_FIELD(SpCastMember, motion.began, "u32"),
@@ -73,6 +79,11 @@ const SpField spCastFields[] = {
     SP_FIELD(SpCastMember, face.nextNote, "u32"),
     SP_FIELD(SpCastMember, face.rate, "f32"),
     SP_FIELD(SpCastMember, face.loop, "bool"),
+    SP_FIELD(SpCastMember, equipment.animation, "string"),
+    SP_FIELD(SpCastMember, equipment.began, "u32"),
+    SP_FIELD(SpCastMember, equipment.duration, "u32"),
+    SP_FIELD(SpCastMember, equipment.rate, "f32"),
+    SP_FIELD(SpCastMember, equipment.loop, "bool"),
     {0}
 };
 static SpHost host;
@@ -283,6 +294,7 @@ void MissionBind(void)
     Scr_SetClassMap(0);
     MissionPresentation(&mission.live.display, &host);
     ActorVMBind();
+    TurretBind();
     MissionField("int", "useable");
     for (unsigned i = 0; i < fieldCount; ++i)
         Scr_AddClassField(0, fields[i], i);
@@ -621,6 +633,24 @@ static void Spawn(void)
         Write(slot, "spawnflags", Copy(Scr_GetString(2)));
     Scr_AddEntityNum(slot, 0);
 }
+/* Damage and death listeners compare the attacker with the player.
+   Use the map for environmental causes and stale generation IDs. */
+static void PushAttacker(SpHost *h, SpId attacker)
+{
+    if (SpResolve(h,attacker)) {
+        Scr_AddEntityNum(attacker.slot,0);
+        return;
+    }
+    for (unsigned i = 1; i < h->count; ++i) {
+        const char *cls = Read(i,"classname");
+        if (cls && !strcmp(cls,"worldspawn") && h->entities[i].pose.id.generation) {
+            Scr_AddEntityNum(i,0);
+            return;
+        }
+    }
+    Scr_AddUndefined();
+}
+
 /* Radiant script fields live in the host records while the entity is
    active. Another listener woken by this same notify can still hold the
    VM object after delete. Keep its dynamic values on that object, never
@@ -653,7 +683,8 @@ static void Delete(scr_entref_t ref)
     extern unsigned SL_GetString_(const char *, unsigned, int);
     if (!ref.entnum) Failure("delete-player",0);
     unsigned death = SL_GetString_("death",0,0xf);
-    Scr_NotifyNum(ref.entnum,ref.classnum,death,0);
+    PushAttacker(&host,(SpId){0});
+    Scr_NotifyNum(ref.entnum,ref.classnum,death,1);
     SL_RemoveRefToString(death);
     RetainScriptFields(ref.entnum);
     if (!SpRemove(&host, e->pose.id))
@@ -717,7 +748,11 @@ static void SetModel(scr_entref_t ref)
     const char *name = Scr_GetString(0);
     e->pose.model = *name ? Register("model", name) : 0;
     Write(ref.entnum, "model", e->pose.model ? mission.assets[e->pose.model-1].name : "");
-    if (ActorKind(ref.entnum) == 1) Actor(ref)->body = Read(ref.entnum,"model");
+    /* A prop can already have an animation when the script swaps its
+       rig. Both rendering and joint queries must use the new body. */
+    SpCastMember *a = mission.live.actors[ref.entnum];
+    if (ActorKind(ref.entnum) == 1 || (a && a->id.generation == e->pose.id.generation))
+        Actor(ref)->body = Read(ref.entnum,"model");
     e->visible = *name != 0;
 }
 static void Shadow(scr_entref_t ref) { Flag(ref, "shadowhint", Copy(Scr_GetString(0))); }
@@ -790,6 +825,14 @@ static void NormalHealth(scr_entref_t ref)
 }
 
 static void TurretMode(scr_entref_t ref) { Flag(ref, "mode", Copy(Scr_GetString(0))); }
+static void TurretSpread(scr_entref_t ref)
+{
+    float spread = Scr_GetFloat(0);
+    if (!(spread >= 0 && spread <= 180)) Stop("method turret-spread");
+    char value[32];
+    snprintf(value,sizeof(value),"%.9g",spread);
+    Flag(ref,"aispread",Copy(value));
+}
 static void Alive(void)
 {
     if (Scr_GetType(0) != 1 || Scr_GetPointerType(0) != 0x15) {
@@ -891,7 +934,9 @@ static void Link(scr_entref_t ref)
             ++i;
         if (!model || i == tagCount)
             Stop("method linkto-missing-tag");
-        MatrixMultiply43(tagPose[i],parent,anchor);
+        if (!levelWorld.bodies[ref.entnum].brush ||
+            !CallsTag(base,mission.live.actors[other.entnum],model,tag,anchor))
+            MatrixMultiply43(tagPose[i],parent,anchor);
     }
     if (args > 2) {
         vec3_t offset[4], orientation = {0}, result[4];
@@ -1052,6 +1097,7 @@ void MissionShotAlias(const char *name, const char *alias)
 
 /* During a scripted demonstration the scene supplies the firing clip
    and assigns the impact separately with dodamage. */
+static void AimLayers(scr_entref_t ref, int first);
 static void ScriptShot(scr_entref_t ref)
 {
     if (Scr_GetNumParam() && Scr_GetNumParam() != 2) Stop("method shoot-target");
@@ -1060,6 +1106,7 @@ static void ScriptShot(scr_entref_t ref)
         for (int i = 1; i <= mission.live.inventory.count; ++i)
             if (gunModels[i] && shotAlias[i] && !strcasecmp(gunModels[i],a->weapon)) {
                 if (Scr_GetNumParam()) CallsAimedShot(&mission.live,a,i,lineTrace);
+                if (a->aimClips[3] && a->directions[0]) AimLayers(ref,3);
                 MissionSound(ref,shotAlias[i],NULL);
                 return;
             }
@@ -1168,6 +1215,12 @@ static void Attach(scr_entref_t ref)
     }
 }
 
+static int HasMortar(const SpCastMember *a)
+{
+    return (a->prop && !strcasecmp(a->prop,"xmodel/prop_mortar")) ||
+           (a->weapon && !strcasecmp(a->weapon,"xmodel/prop_mortar"));
+}
+
 static void Detach(scr_entref_t ref)
 {
     SpCastMember *a = Actor(ref);
@@ -1179,6 +1232,7 @@ static void Detach(scr_entref_t ref)
         a->weapon = a->weaponTag = NULL;
     if (a->head && !strcasecmp(model,a->head)) a->head = NULL;
     if (a->hat && !strcasecmp(model,a->hat)) a->hat = NULL;
+    if (!HasMortar(a)) a->equipment = (SpTrack){0};
 }
 
 static const char *Role(unsigned i)
@@ -1191,7 +1245,7 @@ static const char *Role(unsigned i)
     return path;
 }
 
-static scr_func_t *roles, initActor, engage, react;
+static scr_func_t *roles, initActor, engage, react, arrive;
 extern scr_thread_t Scr_ExecEntThreadNum(int, int, scr_func_t, unsigned);
 
 void MissionLoadFight(void)
@@ -1201,7 +1255,8 @@ void MissionLoadFight(void)
     if (!Scr_LoadScript("campaign/fight")) Failure("fight-script",0);
     engage = Scr_GetFunctionHandle("campaign/fight","engage");
     react = Scr_GetFunctionHandle("campaign/fight","react");
-    if (!engage || !react) Failure("fight-entry",0);
+    arrive = Scr_GetFunctionHandle("campaign/fight","arrive");
+    if (!engage || !react || !arrive) Failure("fight-entry",0);
 }
 
 int MissionArmed(SpId id)
@@ -1409,6 +1464,16 @@ static void PhysicsTrace(void)
 }
 
 static void MagicBullet(void) { CallsMagicBullet(&mission.live,lineTrace); }
+SpId MissionTraceIgnore(void)
+{
+    if (Scr_GetNumParam() <= 3 || !Scr_GetType(3)) return (SpId){0};
+    /* A spawn marker can be a script struct. It has a position but
+       no collision body to exclude, including at the player slot. */
+    if (Scr_GetType(3) == 1 && Scr_GetPointerType(3) == 0x13) return (SpId){0};
+    scr_entref_t ref = Scr_GetEntityRef(3);
+    return Entity(ref.classnum,ref.entnum)->pose.id;
+}
+
 static void BulletTrace(void)
 {
     if (!lineTrace) Stop("function bullettrace-no-map");
@@ -1416,11 +1481,7 @@ static void BulletTrace(void)
     Scr_GetVector(0,from);
     Scr_GetVector(1,to);
     int characters = Scr_GetInt(2);
-    SpId ignore = {0};
-    if (Scr_GetNumParam() > 3 && Scr_GetType(3)) {
-        scr_entref_t ref = Scr_GetEntityRef(3);
-        ignore = Entity(ref.classnum,ref.entnum)->pose.id;
-    }
+    SpId ignore = MissionTraceIgnore();
     SpRayHit hit = lineTrace(&levelWorld,from,to,ignore);
     if (characters) SpTraceSoldiers(&hit,from,to,ignore);
     for (int j = 0; j < 3; ++j)
@@ -1483,23 +1544,115 @@ static void HasNote(void)
     }
 }
 
+/* LinkTo without an offset preserves the old world pose. Record both
+   ends of a scripted move in parent space. Otherwise the next link
+   sync, including one inside Unlink, puts the rider back in the seat. */
+static void RebaseAnimation(SpEntity *e)
+{
+    if (!SpResolve(&host,e->parent)) return;
+    unsigned slot = e->pose.id.slot;
+    if (!SpLink(&host,e->pose.id,e->parent)) Failure("animation-link",slot);
+    VehicleLink(e->pose.id,e->parent,Read(slot,"parenttag"));
+}
+
 static void AnimScripted(scr_entref_t ref)
 {
     SpEntity *e = Entity(ref.classnum,ref.entnum);
     const SpClip *clip = MissionClip(3);
     if (Scr_GetType(1)) Scr_GetVector(1,e->pose.origin);
     if (Scr_GetType(2)) Scr_GetVector(2,e->pose.angles);
+    if (Scr_GetType(1) || Scr_GetType(2)) RebaseAnimation(e);
     PlayClip(ref,clip,Scr_GetString(0),Scr_GetNumParam() > 5 && Scr_GetType(5) ? Scr_GetFloat(5) : 1);
     SpCastMember *a = Actor(ref);
     a->scripted = 1;
     memcpy(a->finish,clip->finish,sizeof(a->finish));
 }
-static void SetAnim(scr_entref_t ref)
+static void SetAimAnims(scr_entref_t ref)
+{
+    SpCastMember *a = Actor(ref);
+    if (Scr_GetNumParam() != 6) Stop("method setaimanims");
+    for (unsigned i = 0; i < 6; ++i) a->aimClips[i] = MissionClip(i)->name;
+}
+
+/* The model blends the same three directions for a held pose and for
+   recoil. The upper leaf owns the note clock in both cases. */
+static void AimLayers(scr_entref_t ref, int first)
+{
+    SpCastMember *a = Actor(ref);
+    PlayClip(ref,MissionNamedClip(a->aimClips[first+2]),NULL,1);
+    a->straight = a->aimClips[first+1];
+    a->down = a->aimClips[first];
+}
+
+static float EyeHeight(unsigned slot)
+{
+    const char *pose = Read(slot,"anim_pose");
+    return pose && !strcmp(pose,"prone") ? 11 : pose && !strcmp(pose,"crouch") ? 40 : 60;
+}
+
+static void AimAtPos(scr_entref_t ref)
+{
+    SpCastMember *a = Actor(ref);
+    if (!a->aimClips[0]) Stop("method aimatpos-without-clips");
+    SpPose *pose = &host.entities[ref.entnum].pose;
+    float point[3];
+    Scr_GetVector(0,point);
+    float x = point[0]-pose->origin[0], y = point[1]-pose->origin[1];
+    /* As for vehicle steering, round the double angle once. This
+       direction also controls the duration returned to the script. */
+    float yaw = x || y ? (float)atan2(y,x)*(float)(180/M_PI) : pose->angles[1];
+    float turn = fabsf(remainderf(yaw-pose->angles[1],360));
+    pose->angles[1] = yaw;
+    float height = point[2]-pose->origin[2]-EyeHeight(ref.entnum);
+    float angle = (float)atan2(height,hypot(x,y));
+    float tilt = fminf(1,fmaxf(-1,angle*(float)(4/M_PI)));
+    a->directions[1] = fmaxf(0,tilt);
+    a->directions[2] = 1-fabsf(tilt);
+    a->directions[3] = fmaxf(0,-tilt);
+    AimLayers(ref,0);
+    Scr_AddFloat(turn/180);
+}
+
+static int AimGroup(const char *name)
+{
+    return !strcmp(name,"shoot") || !strcmp(name,"stand_aim") || !strcmp(name,"crouch_aim");
+}
+
+/* A zero-rate update holds a running clip. Keep the elapsed ticks
+   and the next unread note until the script supplies a new rate. */
+static void SetMotion(scr_entref_t ref, const SpClip *clip, const char *notify, float rate, int restart)
+{
+    SpTrack *track = &Actor(ref)->motion;
+    if (!restart && track->duration && track->animation && !strcmp(track->animation,clip->name)) {
+        if (!rate) {
+            if (track->rate) track->began = host.state.tick-track->began;
+            track->rate = 0;
+            return;
+        }
+        if (!track->rate) {
+            unsigned elapsed = track->began, duration = track->duration, next = track->nextNote;
+            PlayClip(ref,clip,notify,rate);
+            track->began = host.state.tick-(unsigned)llround((double)elapsed*track->duration/duration);
+            track->nextNote = next;
+            return;
+        }
+    }
+    PlayClip(ref,clip,notify,rate);
+}
+
+static void SetAnimation(scr_entref_t ref, int restart)
 {
     const SpClip *node = MissionNode(0);
+    if (AimGroup(node->name)) {
+        CallsDirection(Actor(ref),"combat_directions",Scr_GetFloat(1));
+        return;
+    }
     if (!strcmp(node->name,"minor_pain")) return;
     if (!strncmp(node->name,"minorpain_",10)) {
         SpCastMember *a = Actor(ref);
+        /* A hit reaction is a layer. Replacing the scripted body
+           would discard its displacement and any remaining notes. */
+        if (a->scripted && a->motion.animation) return;
         if (a->motion.began == host.state.tick && a->motion.animation &&
             !strncmp(a->motion.animation,"minorpain_",10) && a->painWeight >= Scr_GetFloat(1)) return;
         a->painWeight = Scr_GetFloat(1);
@@ -1511,9 +1664,18 @@ static void SetAnim(scr_entref_t ref)
         return;
     }
     const SpClip *clip = MissionClip(0);
+    /* The attached tube opens on a note in the carrier's move. Its
+       unflagged pose has no notes or displacement of its own. */
+    if ((!strcmp(clip->name,"mortar_closed_setup") || !strcmp(clip->name,"mortar_open_setup")) &&
+        HasMortar(Actor(ref))) {
+        PlayTrack(ref,&Actor(ref)->equipment,clip,NULL,Scr_GetNumParam() > 3 ? Scr_GetFloat(3) : 1);
+        return;
+    }
     if (CallsCompanion(Actor(ref),clip->name)) return;
-    PlayClip(ref,clip,NULL,Scr_GetNumParam() > 3 ? Scr_GetFloat(3) : 1);
+    SetMotion(ref,clip,NULL,Scr_GetNumParam() > 3 ? Scr_GetFloat(3) : 1,restart);
 }
+static void SetAnim(scr_entref_t ref) { SetAnimation(ref,0); }
+static void RestartAnim(scr_entref_t ref) { SetAnimation(ref,1); }
 static void TalkAnim(scr_entref_t ref)
 {
     const SpClip *clip = MissionNode(0);
@@ -1525,9 +1687,10 @@ static void ClearAnim(scr_entref_t ref)
 {
     SpCastMember *a = Actor(ref);
     const char *name = MissionNode(0)->name;
-    if (CallsDirection(a,name,0)) return;
+    if (CallsDirection(a,AimGroup(name) ? "combat_directions" : name,0)) return;
     if (!strcmp(name,"scripted_look_straight") || !strcmp(name,"scripted_talking")) a->lookWeight = 0;
     if (a->face.animation && !strcmp(name,a->face.animation)) a->face = (SpTrack){0};
+    if (a->equipment.animation && !strcmp(name,a->equipment.animation)) a->equipment = (SpTrack){0};
     if (a->motion.animation && !strcmp(name,a->motion.animation)) {
         a->motion = (SpTrack){0};
         a->scripted = 0;
@@ -1546,26 +1709,29 @@ static void UseTree(scr_entref_t ref)
     Flag(ref,"animtree",Copy(value));
 }
 
-static void FlaggedAll(scr_entref_t ref)
+static void FlaggedMask(scr_entref_t ref, int restart)
 {
-    /* The mask is a parent, not a second clip. The physical track
-       restarts at frame zero and owns both notes and completion. */
+    /* The mask selects a parent. The physical track owns the notes. */
     const char *root = MissionNode(2)->name;
     if (strcmp(root,"root") && strcmp(root,"body")) Stop("animation unsupported-mask");
     SpCastMember *a = Actor(ref);
     if (!strcmp(root,"root")) a->face = (SpTrack){0};
-    PlayClip(ref,MissionClip(1),Scr_GetString(0),Scr_GetNumParam() > 5 ? Scr_GetFloat(5) : 1);
+    SetMotion(ref,MissionClip(1),Scr_GetString(0),Scr_GetNumParam() > 5 ? Scr_GetFloat(5) : 1,restart);
 }
+static void FlaggedAll(scr_entref_t ref) { FlaggedMask(ref,0); }
+static void RestartAll(scr_entref_t ref) { FlaggedMask(ref,1); }
 
-static void Flagged(scr_entref_t ref)
+static void FlaggedTrack(scr_entref_t ref, int restart)
 {
     const char *notify = Scr_GetString(0);
     float rate = Scr_GetNumParam() > 4 ? Scr_GetFloat(4) : 1;
     const SpClip *clip = MissionClip(1);
     if (!strncmp(notify,"face_done_",10))
         PlayTrack(ref,&Actor(ref)->face,clip,notify,rate);
-    else PlayClip(ref,clip,notify,rate);
+    else SetMotion(ref,clip,notify,rate,restart);
 }
+static void Flagged(scr_entref_t ref) { FlaggedTrack(ref,0); }
+static void RestartFlagged(scr_entref_t ref) { FlaggedTrack(ref,1); }
 
 static void SpawnVehicle(void)
 {
@@ -1671,8 +1837,7 @@ static void Eye(scr_entref_t ref)
     SpEntity *e = Entity(ref.classnum,ref.entnum);
     vec3_t eye;
     memcpy(eye,e->pose.origin,sizeof(eye));
-    const char *pose = Read(ref.entnum,"anim_pose");
-    eye[2] += pose && !strcmp(pose,"prone") ? 11 : pose && !strcmp(pose,"crouch") ? 40 : 60;
+    eye[2] += EyeHeight(ref.entnum);
     Scr_AddVector(!ref.entnum && host.state.tick ? host.state.eye : eye);
 }
 static void AnimMode(scr_entref_t ref) { Flag(ref,"animmode",Copy(Scr_GetString(0))); }
@@ -1804,6 +1969,7 @@ static void DetachAll(scr_entref_t ref)
     SpCastMember *a = Actor(ref);
     a->weapon = a->weaponTag = a->head = a->hat = NULL;
     a->prop = a->propTag = a->headTag = a->hatTag = NULL;
+    a->equipment = (SpTrack){0};
 }
 /* The passenger tags describe the walkable portion of open trucks. Do
    not turn the entire vehicle bounding box into an invisible solid. */
@@ -1959,14 +2125,18 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "animcustom")) return (BuiltinMethod)CallsCustomAnim;
     if (!strcmp(name, "animscripted")) return (BuiltinMethod)AnimScripted;
     if (!strcmp(name, "setanimknobrestart")) return (BuiltinMethod)TalkAnim;
-    if (!strcmp(name, "setanim") || !strcmp(name, "setanimrestart")) return (BuiltinMethod)SetAnim;
+    if (!strcmp(name, "setanim")) return (BuiltinMethod)SetAnim;
+    if (!strcmp(name, "setanimrestart")) return (BuiltinMethod)RestartAnim;
     if (!strcmp(name, "clearanim")) return (BuiltinMethod)ClearAnim;
     if (!strcmp(name, "stopanimscripted")) return (BuiltinMethod)StopAnim;
     if (!strcmp(name, "useanimtree")) return (BuiltinMethod)UseTree;
-    if (!strcmp(name, "setflaggedanimknoballrestart")) return (BuiltinMethod)FlaggedAll;
+    if (!strcmp(name, "setflaggedanimknoball")) return (BuiltinMethod)FlaggedAll;
+    if (!strcmp(name, "setflaggedanimknoballrestart")) return (BuiltinMethod)RestartAll;
     if (!strcmp(name, "setflaggedanim")) return (BuiltinMethod)Flagged;
-    if (!strcmp(name, "setflaggedanimknobrestart")) return (BuiltinMethod)Flagged;
+    if (!strcmp(name, "setflaggedanimknobrestart")) return (BuiltinMethod)RestartFlagged;
     if (!strcmp(name, "setflaggedanimknob")) return (BuiltinMethod)Flagged;
+    if (!strcmp(name, "setaimanims")) return (BuiltinMethod)SetAimAnims;
+    if (!strcmp(name, "aimatpos")) return (BuiltinMethod)AimAtPos;
     if (!strcmp(name, "setanimknob")) return (BuiltinMethod)SetAnim;
     if (!strcmp(name, "setdefaultdroppitch")) return (BuiltinMethod)DropPitch;
     if (!strcmp(name, "getspeed")) return (BuiltinMethod)Speed;
@@ -2002,6 +2172,7 @@ BuiltinMethod MissionMethod(const char *name)
     BuiltinMethod actor = ActorVMMethod(name);
     if (actor) return actor;
     if (!strcmp(name, "setmode")) return (BuiltinMethod)TurretMode;
+    if (!strcmp(name, "setaispread")) return (BuiltinMethod)TurretSpread;
     if (!strcmp(name, "setnormalhealth")) return (BuiltinMethod)NormalHealth;
     if (!strcmp(name, "delete")) return (BuiltinMethod)Delete;
     if (!strcmp(name, "hide")) return (BuiltinMethod)Hide;
@@ -2146,6 +2317,7 @@ static void AdvanceTrack(SpHost *h, unsigned i, SpCastMember *a, SpTrack *track)
     if (age < track->duration) return;
     if (track == &a->motion && a->scripted && !track->loop) {
         Land(&h->entities[i].pose,a->finish);
+        RebaseAnimation(h->entities+i);
         a->scripted = 0;
     }
     if (track->notify) {
@@ -2162,8 +2334,11 @@ static void AdvanceTrack(SpHost *h, unsigned i, SpCastMember *a, SpTrack *track)
         track->duration = 0;
         if (track == &a->motion && levelWorld.bodies[i].dead)
             h->entities[i].visible = 0;
-        /* The player stays on the last camera pose between successive clips. */
-        if (!CallsCameraClip(track->animation)) track->animation = NULL;
+        /* A finished prop holds its last pose until cleared or replaced.
+           A linked door must stay open after its end notification. */
+        const char *kind = Read(i,"classname");
+        int prop = track == &a->motion && kind && !strcmp(kind,"script_model");
+        if (!prop && !CallsCameraClip(track->animation)) track->animation = NULL;
     }
 }
 
@@ -2219,6 +2394,9 @@ int MissionTick(SpHost *h)
         if (trigger) {
             Scr_AddEntityNum(SpResolve(h,event->attacker) ? event->attacker.slot : 0, 0);
             count = 1;
+        } else if (!strcmp(event->name,"death")) {
+            PushAttacker(h,event->attacker);
+            count = 1;
         } else if (event->amount > 0 && levelWorld.bodies[event->source.slot].trigger == SP_DAMAGE &&
                    SpResolve(h,event->attacker) && !strcmp(Read(event->attacker.slot,"classname") ?: "","grenade")) {
             Scr_AddEntityNum(event->attacker.slot,0);
@@ -2233,24 +2411,13 @@ int MissionTick(SpHost *h)
                           event->melee ? "MOD_MELEE" : "MOD_RIFLE_BULLET");
             Scr_AddVector(event->point);
             Scr_AddVector(event->direction);
-            if (SpResolve(h,event->attacker))
-                Scr_AddEntityNum(event->attacker.slot,0);
-            else {
-                /* A map-inflicted hit has a world attacker. Scripts
-                   compare this argument directly to the player. */
-                unsigned i = 1;
-                for (; i < h->count; ++i) {
-                    const char *cls = Read(i,"classname");
-                    if (cls && !strcmp(cls,"worldspawn") && h->entities[i].pose.id.generation)
-                        break;
-                }
-                if (i < h->count) Scr_AddEntityNum(i,0);
-                else Scr_AddUndefined();
-            }
+            PushAttacker(h,event->attacker);
             Scr_AddInt(event->amount);
             count = 5;
         }
         Scr_NotifyNum(event->source.slot, 0, name, count);
+        if (arrive && !strcmp(event->name,"goal") && ActorKind(event->source.slot))
+            Scr_FreeThread(Scr_ExecEntThreadNum(event->source.slot,0,arrive,0));
         SL_RemoveRefToString(name);
     }
     /* As in G_RunFrame, finish trigger scripts before advancing animation

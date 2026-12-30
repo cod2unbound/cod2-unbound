@@ -42,6 +42,30 @@ class ReplayTests(unittest.TestCase):
         self.assertIn('restored 4', replay.lines(self.call('load', '')))
         self.assertIn('restored 2', replay.lines(self.call('previous', '')))
 
+    def test_resume_between_aim_selection_and_turn(self):
+        clips = b"".join(b"clip "+name+b" 4 20 0\n" for name in
+                         (b"low",b"flat",b"high",b"low_fire",b"flat_fire",b"high_fire"))
+        self.payload = clips + sweep.script_input({'maps/demo.gsc': b'''
+            #using_animtree("fixture");
+            main() {
+                e = spawn("script_model",(0,0,0));
+                e setmodel("xmodel/test");
+                e setanimknob(%shoot, 1, .1, 1);
+                e setaimanims(%low,%flat,%high,%low_fire,%flat_fire,%high_fire);
+                wait .1;
+                savegame("aim");
+                wait .05;
+                e aimatpos((0,100,100));
+                wait .15;
+                changelevel("next", false);
+            }
+        '''})
+        before = replay.lines(self.call('save'))
+        self.assertIn('transition 6 next', before)
+        after = replay.lines(self.call('load', '......'))
+        self.assertIn('restored 2', after)
+        self.assertEqual(replay.frames(before)[2:], replay.frames(after))
+
     def test_pause_and_opening_save(self):
         self.payload = sweep.script_input({'maps/demo.gsc': b"""
             main() { savegame("start"); wait .15; changelevel("next", false); }

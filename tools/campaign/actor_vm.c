@@ -6,8 +6,9 @@
 #include "actor_vm.h"
 #include <strings.h>
 
+extern void AngleVectors(const float *, float *, float *, float *);
 extern unsigned Scr_GetNumParam(void);
-extern int Scr_GetInt(unsigned), Scr_GetType(unsigned);
+extern int Scr_GetInt(unsigned), Scr_GetType(unsigned), Scr_GetPointerType(unsigned);
 extern float Scr_GetFloat(unsigned);
 extern const char *Scr_GetString(unsigned);
 extern scr_entref_t Scr_GetEntityRef(unsigned);
@@ -111,7 +112,7 @@ static void PushId(SpId id)
 
 static const char *const fields[] = {
     "type", "team", "node", "covernode", "enemy", "goalradius", "maxsightdistsqrd",
-    "pacifist", "ignoreme", "radius", "height", "health", "count", "animscript",
+    "pacifist", "ignoreme", "radius", "height", "health", "count", "animscript", "lookforward",
     NULL
 };
 static const char *const unsupported[] = {
@@ -167,7 +168,7 @@ void ActorVMReady(SpWorld *w)
     }
 }
 
-int ActorVMTick(void)
+static int AdvanceSquad(void)
 {
     if (!vm.collision)
         return 1;
@@ -220,6 +221,44 @@ int ActorVMTick(void)
     }
     return ok;
 }
+
+/* ActorTick handles brush contacts, including animated poses. Radius
+   triggers instead compare each soldier's step at both ends. */
+int ActorVMTick(void)
+{
+    if (!vm.collision) return 1;
+    SpWorld *w = vm.graph.world;
+    SpHost *h = w->host;
+    vec3_t before[1024];
+    unsigned count = vm.squad.count;
+    for (unsigned j = 0; j < count; ++j) {
+        SpId id = vm.squad.soldiers[j].agent.who;
+        memcpy(before[j],h->entities[id.slot].pose.origin,sizeof(vec3_t));
+    }
+    if (!AdvanceSquad()) return 0;
+    for (unsigned i = 1; i < h->count; ++i) {
+        SpBody *b = w->bodies+i;
+        if ((b->trigger != SP_TOUCH && b->trigger != SP_ONCE) ||
+            b->dead || b->fired || b->brush || !SpResolve(h,b->id)) continue;
+        const char *value = SpRead(w->records+i,"spawnflags");
+        int flags = value ? atoi(value) : 0;
+        if (!(flags & 7)) continue;
+        for (unsigned j = 0; j < count && !b->fired; ++j) {
+            SpSoldier *a = vm.squad.soldiers+j;
+            SpId id = a->agent.who;
+            int team = a->agent.team == NAV_AXIS ? 1 : a->agent.team == NAV_ALLY ? 2 : 4;
+            if (!(flags & team) || !id.slot || !SpResolve(h,id) || w->bodies[id.slot].dead) continue;
+            const float *after = h->entities[id.slot].pose.origin;
+            if (!memcmp(before[j],after,sizeof(vec3_t)) || !MissionInVolume(b->id,after) ||
+                MissionInVolume(b->id,before[j])) continue;
+            if (!SpEmit(h,b->id,"trigger")) return 0;
+            h->queue[h->pending-1].attacker = id;
+            b->fired = b->trigger == SP_ONCE;
+        }
+    }
+    return 1;
+}
+
 int SpActorAiming(SpId id)
 {
     SpSoldier *a = ActorFor(&vm.squad,id);
@@ -334,10 +373,9 @@ void ActorVMImpact(SpId id, SpId shooter, int amount, const float *from, const f
     SpSoldier *a = ActorFor(&vm.squad,id);
     if (!a && !b->damageable && b->trigger != SP_DAMAGE) return;
     unsigned first = Host()->pending;
-    if (a ? !ActorDamage(&vm.squad,a,amount) : !SpHurtBy(vm.graph.world,id,amount,shooter))
+    if (a ? !ActorDamageBy(&vm.squad,a,amount,shooter) : !SpHurtBy(vm.graph.world,id,amount,shooter))
         Failure("shot-damage",id.slot);
     SpCommand *event = Host()->queue+first;
-    event->attacker = shooter;
     memcpy(event->point,point,sizeof(event->point));
     float length = sqrtf(NavDistance2(point,from));
     if (length)
@@ -391,7 +429,12 @@ int ActorVMField(SpId id, const char *name, int set)
         else Scr_AddInt(sp->remaining);
     } else if (!a)
         return 0;
-    else if (!strcmp(name, "health")) {
+    else if (!strcmp(name, "lookforward")) {
+        if (set) Stop("field lookforward read-only");
+        vec3_t forward;
+        AngleVectors(Host()->entities[id.slot].pose.angles,forward,NULL,NULL);
+        Scr_AddVector(forward);
+    } else if (!strcmp(name, "health")) {
         if (!set) Scr_AddInt(body->health);
         else {
             int hp = Scr_GetInt(0);
@@ -466,14 +509,21 @@ static void AllSpawners(void)
     List(1, ACT_ALL_TEAMS);
 }
 static void TeamSpawners(void) { List(1, Team(Scr_GetString(0))); }
+/* A gun can finish aiming after its target was removed. The VM keeps
+   a pointer to the deleted object, which has no live entity reference. */
+static SpSoldier *ActorArgument(void)
+{
+    if (Scr_GetType(0) != 1 || Scr_GetPointerType(0) != 0x15) return NULL;
+    return ActorFor(&vm.squad, Entity(Scr_GetEntityRef(0))->pose.id);
+}
 static void IsAI(void)
 {
-    SpSoldier *a = Scr_GetType(0) == 1 ? ActorFor(&vm.squad, Entity(Scr_GetEntityRef(0))->pose.id) : NULL;
+    SpSoldier *a = ActorArgument();
     Scr_AddBool(a && !a->passive);
 }
 static void IsSentient(void)
 {
-    Scr_AddBool(Scr_GetType(0) == 1 && ActorFor(&vm.squad, Entity(Scr_GetEntityRef(0))->pose.id));
+    Scr_AddBool(ActorArgument() != NULL);
 }
 
 static void SpawnTeam(scr_entref_t ref)
@@ -883,7 +933,10 @@ static void DoDamage(scr_entref_t ref)
        which can already be zero after the previous mortar. */
     SpBody *body = SpBodyFor(vm.graph.world,id);
     if (!body || body->dead || body->damageable < 0 || (!a && !body->damageable)) return;
-    if (!(amount >= 1 && amount < 2147483648.f)) Stop("method dodamage");
+    if (!(amount >= 0 && amount < 2147483648.f)) Stop("method dodamage");
+    /* A near miss can take a fraction of the remaining health. Apply
+       the same integer conversion even at the last hit point. */
+    if ((int)amount == 0) return;
     if (a) {
         Damage(a, (int)amount);
         return;
