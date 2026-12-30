@@ -44,6 +44,16 @@ internal static class GameProcessCases
         var loadout = LinuxGameSession.ClientPlan(request with { Loadout = values }, client);
         Check(loadout.Start.EnvironmentChanges["COD2_UNBOUND_CONFIGURE_KEEP"] == "r_mode", "Only explicit graphics settings are protected");
         var original = client with { Edition = GameEdition.Original };
+        foreach (var edition in new[] { original, client })
+        {
+            var launch = request with { Edition = edition.Edition, Loadout = values };
+            var chosen = LinuxGameSession.ClientPlan(launch with { Studio = new("Import-1234") }, edition);
+            Check(chosen.Start.EnvironmentChanges.TryGetValue("COD2_PROFILE_CHOSEN", out var flag) && flag == "1",
+                "A selected loadout should skip the in-game profile picker");
+            var unselected = LinuxGameSession.ClientPlan(launch, edition);
+            Check(unselected.Start.EnvironmentChanges.TryGetValue("COD2_PROFILE_CHOSEN", out flag) && flag is null,
+                "Without a profile selection the game must not inherit a choice");
+        }
         var watch = LinuxGameSession.ClientPlan(request with
         {
             Edition = original.Edition, Demo = "round.dm_1", DemoTime = 12000

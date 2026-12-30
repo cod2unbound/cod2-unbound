@@ -79,6 +79,7 @@ internal sealed class LinuxGameSession(LinuxProcessSupervisor processes, string 
         {
             EnvironmentChanges = ImmutableDictionary<string, string?>.Empty.Add(CrashReporting.ConsentVariable, consent ? "1" : null)
                 .Add(WindowsLaunchPlan.ServerJoinVariable, null).Add("COD2_CAPTURE_SERVER_CONSOLE", null)
+                .Add("COD2_PROFILE_CHOSEN", request.Studio is null ? null : "1")
                 .Add("COD2_UNBOUND_CONFIGURE_KEEP", keep.Length == 0 ? null : keep)
         };
         // IGameLaunchReservation uses this pair of values on every platform. Don't convert POSIX paths to drive paths.
