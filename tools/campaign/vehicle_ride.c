@@ -230,6 +230,19 @@ int LeaveRide(Fleet *f, SpId who, int place)
     return SpLink(h,who,(SpId){0});
 }
 
+/* Delta links let the rider look and fire independently. A camera
+   cut, a controlled vehicle or a turret has its own input instead. */
+int PassengerSeat(Fleet *f)
+{
+    const Rider *r = f->riders ? f->riders[0] : NULL;
+    if (!r || r->absolute || !r->id.generation) return 0;
+    SpHost *h = f->world->host;
+    const SpEntity *e = SpResolve(h,r->id);
+    if (!e || e->parent.generation != r->parent.generation || !SpResolve(h,r->parent)) return 0;
+    const Vehicle *v = FleetFind(f,r->parent);
+    return v && v->owner.generation != r->id.generation;
+}
+
 static void Camera(Fleet *f, SpEntity *e, SpEntity *base, Rider *r)
 {
     SpHost *h = f->world->host;
@@ -256,10 +269,11 @@ static void Camera(Fleet *f, SpEntity *e, SpEntity *base, Rider *r)
         a[0] = fminf(65,fmaxf(-65,remainderf(a[0],360)));
     }
     r->yaw = yaw;
+    float height = PassengerSeat(f) ? h->state.eye[2]-h->state.player.feet[2] : 60;
     memcpy(h->state.player.feet,e->pose.origin,sizeof(h->state.player.feet));
     memcpy(h->state.viewAngles,a,sizeof(h->state.viewAngles));
     memcpy(h->state.eye,e->pose.origin,sizeof(h->state.eye));
-    h->state.eye[2] += 60;
+    h->state.eye[2] += height > 0 ? height : 60;
     h->state.player.yaw = a[1]*(float)(M_PI/180);
 }
 

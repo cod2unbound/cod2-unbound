@@ -76,6 +76,7 @@ void VehicleSuspension(Fleet *, const Vehicle *, float *);
 float VehicleRoadAt(Fleet *, const Vehicle *, const float *);
 float VehicleRoadOffset(Fleet *, const Vehicle *);
 SpPose VehicleBody(Fleet *, SpId);
+int PassengerSeat(Fleet *);
 int RideInit(Fleet *);
 int Ride(Fleet *, SpId, SpId, const char *, int, int);
 int LeaveRide(Fleet *, SpId, int);

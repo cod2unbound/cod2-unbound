@@ -317,6 +317,7 @@ static void Seats(void)
     SpId player = h.entities[0].pose.id, one = h.entities[2].pose.id, two = h.entities[3].pose.id;
     Vehicle *v = FleetFind(&f,w.vehicle);
     assert(v && VehicleUse(&f,v,player,1));
+    assert(!PassengerSeat(&f));
     assert(Ride(&f,one,v->id,"tag_guy1",1,0) && !Ride(&f,two,v->id,"tag_guy1",1,0));
     SpId anchor = h.entities[4].pose.id;
     assert(Ride(&f,anchor,v->id,"tag_guy1",0,0));
@@ -344,6 +345,12 @@ static void Seats(void)
     obstruction = 0;
     assert(VehicleUse(&f,v,player,1) && !h.entities[0].parent.generation);
     assert(h.entities[0].pose.origin[0] == 190);
+    assert(Ride(&f,player,v->id,"tag_player",1,1) && !PassengerSeat(&f));
+    assert(Ride(&f,player,v->id,"tag_player",1,0) && PassengerSeat(&f));
+    h.state.eye[2] = h.state.player.feet[2]+40;
+    RidersStep(&f);
+    assert(h.state.eye[2] == h.state.player.feet[2]+40);
+    assert(LeaveRide(&f,player,0) && !PassengerSeat(&f));
     assert(Ride(&f,one,v->id,"tag_turret",0,0));
     assert(Ride(&f,two,v->id,"tag_turret",0,0));
     assert(SpRemove(&h,one) && SpSpawn(&h));

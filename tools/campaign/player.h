@@ -16,5 +16,6 @@ typedef struct {
 extern const SpField spPlayerFields[];
 void SpPlayerInit(SpPlayer *, SpWorld *);
 int SpPlayerStep(SpPlayer *);
+int SpPlayerCommand(SpPlayer *, int passenger);
 void SpPlayerEye(const SpPlayer *, float *);
 #endif

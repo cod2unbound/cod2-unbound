@@ -72,6 +72,12 @@ arrival on target, even when the previous target was within one turn
 step. A mission can also use the same interaction to take or leave a
 fixed mount. The saved gun state includes the current limits.
 
+A player linked to a vehicle with a relative view can aim and fire a
+personal weapon. Mouse motion starts from the view after each turn.
+The seat fixes the player's position and prevents jumping. Crouching
+changes eye height and the script can still restrict stance and lean.
+Absolute cameras, gun mounts and the driver keep their own controls.
+
 When a passenger starts an animation at a seat tag, that transform
 replaces the earlier link offset. The final movement of an exit clip
 also updates the offset before the script detaches the passenger.
