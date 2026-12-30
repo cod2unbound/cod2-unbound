@@ -87,8 +87,13 @@ choices. These are test inputs, pending measurements against gameplay.
   verbatim. Their possible team or stance effects are unknown.
 * The player-sized width is 30 units. Standing, crouching and prone
   heights are 72, 50 and 30. Eye heights are 60, 38 and 20. The movement
-  and sight masks are 0x02810011 and 0x02802001. The clearance test
-  does not measure the original actor capsule.
+  mask is 0x02820011 for scripted soldiers and 0x02810011 for the
+  player and the raw graph audit. The two clip bits come from
+  `surfaceflags.c`. In Silotown, the barrier behind the player uses
+  playerclip. The squad can still follow. The input driver caches
+  its own hull results and shares script closures and danger zones.
+  The sight mask is 0x02802001. The clearance test does not measure
+  the original actor capsule.
 * The 90-unit ground probe is an estimate of standing height plus one
   step. At the Breakout barn a path mark sits 86 units above the floor.
   A 72-unit probe leaves the walking hull high enough to hit the lintel.

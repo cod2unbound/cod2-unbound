@@ -4,6 +4,8 @@
 
 static int Door(void *context, const float *a, const float *b, int stance)
 {
+    if (*(int *)context == 2)
+        return (stance & NAV_PLAYER) ? b[1] > 0 : b[1] < 0;
     return *(int *)context && b[1] > 0;
 }
 
@@ -29,6 +31,18 @@ int main(void)
     NavAgent b = {SpSpawn(&h)->pose.id, NAV_AXIS, NAV_ANY, -1};
     double cost;
     assert(NavNext(&g, 0, 3, a, &cost) == 1 && cost == 4);
+    /* The same barrier can close one lane to the player and the other
+       to the squad. Refresh both when its solidity changes. */
+    g.playerPaths = 1;
+    NavAgent player = a;
+    player.stances |= NAV_PLAYER;
+    closed = 2;
+    NavCheckLinks(&g);
+    assert(NavNext(&g,0,3,a,NULL) == 1 && NavNext(&g,0,3,player,NULL) == 2);
+    assert(!NavOpen(&g,0,2,a) && !NavOpen(&g,0,1,player));
+    closed = 0;
+    NavCheckLinks(&g);
+    assert(NavOpen(&g,0,2,a) && NavOpen(&g,0,1,player));
     links[2].blocked = links[3].blocked = links[4].blocked = 1;
     assert(NavNext(&g, 0, 3, a, NULL) < 0);
     assert(NavNextWithin(&g, 0, 3, a, 56, NULL) < 0);

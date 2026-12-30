@@ -163,7 +163,10 @@ int NavSafeSegment(const Nav *g, const float *from, const float *to, int team)
 
 static int Pass(const Nav *g, unsigned from, const NavLink *e, NavAgent a)
 {
-    return !e->blocked && !e->collision && (!e->stances || (e->stances & a.stances)) &&
+    int player = g->playerPaths && (a.stances & NAV_PLAYER);
+    int collision = player ? e->playerCollision : e->collision;
+    int stances = player ? e->playerStances : e->stances;
+    return !e->blocked && !collision && (!stances || (stances & a.stances)) &&
            NavAllowed(g, e->to, a) &&
            NavSafeSegment(g, g->nodes[from].pos, g->nodes[e->to].pos, a.team);
 }
@@ -307,18 +310,18 @@ void NavClimbPoint(const float *a, const float *b, int step, float *out)
     out[2] = a[2]+(b[2]-a[2])*fminf(1,step/(float)crest);
 }
 
-void NavCheckLink(Nav *g, const NavNode *from, NavLink *e)
+static void CheckHull(Nav *g, const NavNode *from, NavLink *e, int hull)
 {
     NavNode *to = g->nodes+e->to;
     e->clearance = e->stances = 0;
-    e->collision = g->trace(g->context,from->pos,to->pos,NavStance(to->stance));
+    e->collision = g->trace(g->context,from->pos,to->pos,hull|NavStance(to->stance));
     if (g->groundMarks && e->ladder) {
         float a[3], b[3];
         memcpy(a,from->pos,sizeof(a));
         e->stances = NAV_STAND|NAV_CROUCH;
         for (int step = 1; step <= NAV_CLIMB_STEPS; ++step) {
             NavClimbPoint(from->pos,to->pos,step,b);
-            e->collision = g->trace(g->context,a,b,NAV_CLIMB|NAV_AIR|NAV_CROUCH);
+            e->collision = g->trace(g->context,a,b,hull|NAV_CLIMB|NAV_AIR|NAV_CROUCH);
             if (e->collision) break;
             memcpy(a,b,sizeof(a));
         }
@@ -332,7 +335,7 @@ void NavCheckLink(Nav *g, const NavNode *from, NavLink *e)
             int k = 1;
             for (; k <= NAV_HOP_STEPS; k++) {
                 NavHopPoint(from->pos,to->pos,rise,k,b);
-                if (g->trace(g->context,a,b,NAV_CROUCH|NAV_AIR)) break;
+                if (g->trace(g->context,a,b,hull|NAV_CROUCH|NAV_AIR)) break;
                 memcpy(a,b,sizeof(a));
             }
             if (k > NAV_HOP_STEPS) {
@@ -344,9 +347,20 @@ void NavCheckLink(Nav *g, const NavNode *from, NavLink *e)
         }
         return;
     }
-    if ((to->stance & NAV_CROUCH) && !g->trace(g->context,from->pos,to->pos,NAV_CROUCH)) {
+    if ((to->stance & NAV_CROUCH) && !g->trace(g->context,from->pos,to->pos,hull|NAV_CROUCH)) {
         e->stances = NAV_CROUCH;
         e->collision = 0;
+    }
+}
+
+void NavCheckLink(Nav *g, const NavNode *from, NavLink *e)
+{
+    CheckHull(g,from,e,0);
+    if (g->playerPaths) {
+        NavLink player = *e;
+        CheckHull(g,from,&player,NAV_PLAYER);
+        e->playerCollision = player.collision;
+        e->playerStances = player.stances;
     }
 }
 

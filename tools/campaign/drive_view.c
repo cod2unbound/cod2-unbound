@@ -27,6 +27,8 @@ static struct {
 int SpDriveStart(Nav *g)
 {
     driver.graph = g;
+    g->playerPaths = 1;
+    NavCheckLinks(g);
     driver.node = driver.from = driver.goal = driver.avoid = -1;
     const char *p = getenv("COD2_CAMPAIGN_ROUTE");
     while (p && *p) {
@@ -184,7 +186,7 @@ static void Plan(Nav *g, NavAgent agent, const float *p, const float *to, unsign
         const float *q = g->nodes[i].pos;
         root[i] = -1;
         if (NavDistance2(p,q) > 240*240 || !NavAllowed(g,i,agent) ||
-            (!Near(p,q,22) && g->trace(g->context,p,q,NAV_STAND))) continue;
+            (!Near(p,q,22) && g->trace(g->context,p,q,NAV_PLAYER|NAV_STAND))) continue;
         root[i] = i;
         queue[tail++] = i;
     }
@@ -210,12 +212,12 @@ static void Plan(Nav *g, NavAgent agent, const float *p, const float *to, unsign
 static void Steer(const float *p, const float *to, unsigned now, SpControls *out)
 {
     Nav *g = driver.graph;
-    NavAgent a = {g->world->host->entities[0].pose.id,NAV_ALLY,NAV_ANY,driver.avoid};
+    NavAgent a = {g->world->host->entities[0].pose.id,NAV_ALLY,NAV_ANY|NAV_PLAYER,driver.avoid};
     if (driver.stuck == 16 || SpDriveLoop(&driver.progress,p,driver.walking)) {
         driver.avoid = a.avoid = driver.node;
         driver.lastPlan = 0;
     }
-    if (!Near(p,to,64) && g->trace(g->context,p,to,NAV_STAND)) {
+    if (!Near(p,to,64) && g->trace(g->context,p,to,NAV_PLAYER|NAV_STAND)) {
         if (!driver.lastPlan || NavDistance2(driver.planned,to) > 256*256 ||
             (driver.node < 0 && now-driver.lastPlan >= 20) ||
             (driver.node >= 0 && !NavAllowed(g,driver.node,a))) Plan(g,a,p,to,now);
@@ -230,8 +232,8 @@ static void Steer(const float *p, const float *to, unsigned now, SpControls *out
             const NavLink *edge = NavEdge(g,driver.from,driver.node);
             if (edge && edge->ladder) out->pitch = to[2] > p[2] ? -55 : 55;
             if (edge && edge->wallHop) strcat(out->keys,"x");
-            else if (edge && edge->stances && !(edge->stances & NAV_STAND))
-                strcat(out->keys,edge->stances & NAV_CROUCH ? "c" : "z");
+            else if (edge && edge->playerStances && !(edge->playerStances & NAV_STAND))
+                strcat(out->keys,edge->playerStances & NAV_CROUCH ? "c" : "z");
         }
     } else {
         driver.lastPlan = 0;

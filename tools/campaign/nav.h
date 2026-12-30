@@ -3,10 +3,12 @@
 #include "world.h"
 
 enum { NAV_ALLY = 1, NAV_AXIS = 2, NAV_BOTH = 3, NAV_NEUTRAL = 4 };
-enum { NAV_STAND = 1, NAV_CROUCH = 2, NAV_PRONE = 4, NAV_ANY = 7, NAV_AIR = 8, NAV_CLIMB = 16,
+enum { NAV_STAND = 1, NAV_CROUCH = 2, NAV_PRONE = 4, NAV_ANY = 7, NAV_AIR = 8, NAV_CLIMB = 16, NAV_PLAYER = 32,
        NAV_HOP_STEPS = 20, NAV_CLIMB_STEPS = 36 };
 /* Estimate for elevated walking marks: standing height plus one step. */
 enum { NAV_MARK_DROP = 72 + 18 };
+/* surfaceflags.c assigns playerclip and monsterclip separate bits. */
+enum { NAV_PLAYER_MASK = 0x02810011, NAV_SOLDIER_MASK = 0x02820011 };
 typedef struct {
     SpId id, owner;
     float pos[3];
@@ -19,6 +21,7 @@ typedef struct {
     float cost;
     int blocked, collision;
     int wallHop, clearance, stances, ladder; /* authored traversal and derived hull tests */
+    unsigned char playerCollision, playerStances; /* optional test driver cache */
 } NavLink;
 typedef struct {
     char name[64];
@@ -35,6 +38,7 @@ typedef int (*NavTrace)(void *, const float *, const float *, int stance);
 typedef struct {
     SpWorld *world;
     int groundMarks; /* Scripted combatants stand below elevated path markers. */
+    int playerPaths; /* Also check each link for the input driver. */
     NavTrace trace; /* stance zero is a point sight test */
     void *context;
     int (*changed)(void *);

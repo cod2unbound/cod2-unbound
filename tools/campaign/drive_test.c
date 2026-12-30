@@ -4,7 +4,7 @@
 #define CHECK(x) do { if (!(x)) { fprintf(stderr,"driver failed at line %d\n",__LINE__); return 1; } } while (0)
 static int Floor(void *context, const float *from, const float *to, int stance)
 {
-    return stance != NAV_STAND || to[2] <= from[2] || *(int *)context;
+    return stance != (NAV_PLAYER|NAV_STAND) || to[2] <= from[2] || *(int *)context;
 }
 
 int main(void)
