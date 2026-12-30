@@ -17,5 +17,6 @@ extern const SpField spPlayerFields[];
 void SpPlayerInit(SpPlayer *, SpWorld *);
 int SpPlayerStep(SpPlayer *);
 int SpPlayerCommand(SpPlayer *, int passenger);
+int SpPlayerProne(const SpPlayer *);
 void SpPlayerEye(const SpPlayer *, float *);
 #endif
