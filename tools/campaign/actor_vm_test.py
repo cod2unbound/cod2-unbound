@@ -409,6 +409,7 @@ class TestActors(unittest.TestCase):
             if (gettime() != start) wrong_volley_tick();
             sp = getspawnerarray();
             a = sp[0] dospawn();
+            if (a campaignmuzzle() != a.origin + (0,0,57)) wrong_missing_tag_origin();
             if (a campaign\fight::firstAim("stand","semi") != 0 ||
                 a campaign\fight::firstAim("stand","auto") != 0 ||
                 a campaign\fight::firstAim("stand","bolt") != .2 ||
@@ -447,6 +448,9 @@ class TestActors(unittest.TestCase):
                resetAccuracyAndPause() {} resetAccuracyAuto() {} resetAccuracyBolt() {}
                shootQueueDecrement() {} shotsAfterPlayerBecomesInvul() {}""",
                'maps/_utility.gsc': b'flag() {} flag_waitopen() {}',
+               'animscripts/utility.gsc': b"""
+               randomVec(length) {} hasSuppressableEnemy() {}
+               foundGoodSuppressSpot(start) {} getEnemySightPos() {}""",
                'animscripts/combat_utility.gsc': b'getNumShots() { return 11; } grenadeCoolDownElapsed() {}',
                'animscripts/weaponlist.gsc': b"""
                RefillClip() {} crouchAimShootAnims() {} standAimShootAnims() {}

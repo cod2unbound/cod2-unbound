@@ -795,13 +795,29 @@ static void CampaignPause(scr_entref_t ref)
                 Scr_GetFloat(3),Scr_GetFloat(4),Scr_GetFloat(5),Scr_GetType(6) ? Scr_GetFloat(6) : 0);
 }
 
+static void ShotOrigin(SpSoldier *a, float *from)
+{
+    ActorShotOrigin(&vm.squad,a,from);
+    from[2] += a->stance == NAV_STAND ? 57 : a->stance == NAV_CROUCH ? 37 : 16;
+}
+
+/* A dropped gun or an incomplete attachment can lack tag_flash.
+   In that case the suppression trace starts at the bullet origin. */
+static void CampaignMuzzle(scr_entref_t ref)
+{
+    SpCastMember *actor = MissionLive()->actors[ref.entnum];
+    vec3_t pose[4];
+    if (!actor || !CallsTag(Entity(ref),actor,actor->body,"tag_flash",pose))
+        ShotOrigin(Soldier(ref),pose[3]);
+    Scr_AddVector(pose[3]);
+}
+
 static int FiringLine(SpSoldier *a, float *from, float *to)
 {
     SpSoldier *b = ActorFor(&vm.squad,a->target);
     if (!b || !ActorVisible(&vm.squad,a,b)) return 0;
-    ActorShotOrigin(&vm.squad,a,from);
+    ShotOrigin(a,from);
     ActorShotOrigin(&vm.squad,b,to);
-    from[2] += a->stance == NAV_STAND ? 57 : a->stance == NAV_CROUCH ? 37 : 16;
     to[2] += b->stance == NAV_STAND ? 47 : b->stance == NAV_CROUCH ? 32 : 14;
     return ActorSafe(&vm.squad,a,from,to);
 }
@@ -1195,6 +1211,7 @@ BuiltinMethod ActorVMMethod(const char *name)
         {"isstanceallowed", CanStance}, {"getstance", GetStance}, {"cansee", See},
         {"campaigngeneration", CampaignGeneration},
         {"campaignpause", CampaignPause}, {"campaignshot", CampaignShot}, {"campaignthrow", CampaignThrow},
+        {"campaignmuzzle", CampaignMuzzle},
         {"canshoot", Shoot}, {"clearenemy", ClearEnemy}, {"getorigin", Origin},
         {"disconnectpaths", Disconnect}, {"connectpaths", Connect},
         {"dodamage", DoDamage}, {"geteye", GetEye}, {"maymovetopoint", MayMove},

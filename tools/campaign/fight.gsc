@@ -94,6 +94,8 @@ startThrow(stance, point)
     }
     else
         return false;
+    if (!(self atCover()))
+        point += animscripts\utility::randomVec(10);
     if (!animhasnotetrack(clip, "fire") || !self campaignthrow(point, height, false))
         return false;
     if (level.gameSkill == 0)
@@ -105,8 +107,8 @@ startThrow(stance, point)
     return true;
 }
 
-// Suppress the last position seen when deciding to fire. Never
-// track a hidden enemy through a wall or carry a burst across a gap.
+// The installed player search traces back toward the last sighting.
+// For other soldiers the native attack-node test is still unknown.
 lostSight(ready)
 {
     target = self.campaignTarget;
@@ -116,15 +118,24 @@ lostSight(ready)
         !isdefined(self.enemy) || !isalive(self.enemy) || self.enemy campaigngeneration() != target ||
         !isdefined(self.campaignSight) || !isdefined(self.weapon))
         return;
+    point = self.campaignSight;
+    if (self.enemy == level.player)
+    {
+        self.lastEnemySightPos = point;
+        if (!(self animscripts\utility::hasSuppressableEnemy()) ||
+            !(self animscripts\utility::foundGoodSuppressSpot(self campaignmuzzle())))
+            return;
+        point = self animscripts\utility::getEnemySightPos();
+    }
     if (self atCover())
     {
         if (randomint(100) <= 50)
             return;
     }
-    else if (distance(self.origin, self.campaignSight) < 300 &&
-             abs(self.origin[2] + 72 - self.campaignSight[2]) <= 75)
+    else if (distance(self.origin, self.enemy.origin) < 300 &&
+             abs(self.origin[2] + 72 - point[2]) <= 75)
         return;
-    self startThrow(self getstance(), self.campaignSight);
+    self startThrow(self getstance(), point);
 }
 
 // The zero waits in ShootVolley and DoAutofire yield within the same
@@ -166,6 +177,8 @@ engage()
         self animscripts\weaponlist::RefillClip();
     }
     self.campaignSight = self.enemy.origin;
+    if (self.enemy == level.player)
+        self.campaignSight = self.enemy geteye();
     target = self.enemy campaigngeneration();
     if (!isdefined(self.campaignTarget) || self.campaignTarget != target)
     {
