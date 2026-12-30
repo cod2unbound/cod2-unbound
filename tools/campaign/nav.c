@@ -145,6 +145,11 @@ const char *NavLoad(Nav *out, SpWorld *w, const unsigned char *p, size_t len)
         const SpRecord *source = w->records+n->id.slot;
         const char *script = SpRead(source,"animscript");
         const char *target = SpRead(source,"target");
+        const char *key = "targetname";
+        if (!target && script && !strcasecmp(script,"ladder_up")) {
+            target = SpRead(source,"script_linkto");
+            key = "script_linkname";
+        }
         rows += 2;
         for (unsigned j = 0; j < n->count; j++, rows += 6) {
             NavLink *link = g.links+n->first+j;
@@ -153,9 +158,9 @@ const char *NavLoad(Nav *out, SpWorld *w, const unsigned char *p, size_t len)
                 return "link destination";
             seen[to] = i+1;
             link->to = to;
-            if (script && target &&
+            if (script && target && *target &&
                 !strcmp(n->type,"Negotiation Begin") && !strcmp(g.nodes[to].type,"Negotiation End")) {
-                const char *name = SpRead(w->records+g.nodes[to].id.slot,"targetname");
+                const char *name = SpRead(w->records+g.nodes[to].id.slot,key);
                 if (name && !strcasecmp(name,target)) {
                     link->wallHop = !strcasecmp(script,"wall_hop") ||
                                     !strcasecmp(script,"jump_over_high_wall");
@@ -163,6 +168,8 @@ const char *NavLoad(Nav *out, SpWorld *w, const unsigned char *p, size_t len)
                     link->drop = !strcasecmp(script,"jump_down_56") && g.nodes[to].pos[2] < n->pos[2];
                     if (!strcasecmp(script,"crouch_jump_down_40") && g.nodes[to].pos[2] < n->pos[2])
                         link->ledge = NAV_CROUCH_JUMP;
+                    if (!strcasecmp(script,"jump_down_96") && g.nodes[to].pos[2] < n->pos[2])
+                        link->ledge = NAV_HIGH_DROP;
                     if (!strcasecmp(script,"step_down") && g.nodes[to].pos[2] < n->pos[2])
                         link->ledge = NAV_STEP_DOWN;
                     if (!strcasecmp(script,"step_up") && g.nodes[to].pos[2] > n->pos[2])
