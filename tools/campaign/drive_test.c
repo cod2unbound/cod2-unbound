@@ -272,6 +272,12 @@ int main(void)
     c = (SpControls){0,12,"wd"};
     SpReact(&t,&o,&c);
     CHECK(!strcmp(c.keys,"wd") && !t.cover && c.yaw == 12);
+    /* The same warning should not cancel a shot from a fixed mount. */
+    o.driving = 0;
+    t.cover = o.tick + 5;
+    c = (SpControls){-19,75,"f"};
+    SpReact(&t,&o,&c);
+    CHECK(!strcmp(c.keys,"f") && !t.cover && c.yaw == 75 && c.pitch == -19);
     SpDetour pivot = {0};
     for (unsigned i = 1; i <= 30; ++i) {
         c = (SpControls){0,-150,""};

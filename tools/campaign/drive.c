@@ -235,7 +235,8 @@ void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)
         return;
     }
     if (!o->use) t->planted = 0;
-    if (o->driving) t->cover = 0;
+    /* A fixed gun cannot dive to cover. Keep tracking the target. */
+    if (o->mounted || o->driving) t->cover = 0;
     else if (o->warning) t->cover = now+14;
     if (now < t->retreat) {
         *out = (SpControls){0,o->yaw,"s"};

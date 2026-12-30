@@ -350,8 +350,9 @@ with a steady bearing keeps the current route.
 If 64 uninterrupted steps gain less than 128 units, it tries another
 path around the current node. These are estimates for the test driver.
 It can use a door or plant a charge when the use hint appears. It backs
-away after planting. The health overlay and cover warning make it back
-up, duck and stay low. A sighting needs a rendered enemy uniform inside
+away after planting. On foot the health overlay and cover warning make
+it back up, duck and stay low. At a mounted gun it keeps aiming and
+firing through the warning. A sighting needs a rendered enemy uniform inside
 the current view, a clear line through the map and static models, enough
 visibility through fog and smoke, and an unobstructed ray to the animated
 body. The driver clips that ray at the first bullet obstruction, even
