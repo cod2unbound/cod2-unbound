@@ -240,12 +240,13 @@ internal sealed partial class Window
         #warning { color:@accent; }
         #success { color:@good; }
         #title { font-size:30px; font-weight:700; letter-spacing:-.3px; color:@heading; }
-        #home-title,#empty-title,#eyebrow,#brand {
+        #home-title,#empty-title,#eyebrow,#brand,#screen-mode {
             font-family:"Big Shoulders Stencil Display"; font-weight:800; color:@heading;
         }
         #home-title { font-size:108px; letter-spacing:1px; }
         #empty-title { font-size:28px; letter-spacing:1px; }
         #eyebrow { font-size:15px; letter-spacing:3px; color:@accent; font-weight:700; }
+        #screen-mode { color:#e7bf73; font-size:24px; letter-spacing:1px; }
         #brand { font-size:17px; letter-spacing:.5px; }
         #home-actions button { min-height:34px; padding:9px 26px; font-size:17px; }
         #chips button,#edition { background:alpha(@glass,.83); border:1px solid @edge; border-radius:999px; }

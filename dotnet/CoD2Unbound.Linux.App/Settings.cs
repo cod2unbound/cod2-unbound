@@ -116,25 +116,30 @@ internal sealed partial class Window
                 prefs.UndoDisplayReset();
                 return prefs.FlushAsync();
             }, "quiet"));
+        var controls = new List<nint>
+        {
+            Row(Text("Mode", "name"), Space(),
+                Choices(["Borderless", "Full Screen", "Windowed"], modes.IndexOf(mode),
+                    i => SettingsSaveAsync(app.Settings with { Fullscreen = modes[i] }))),
+            Text(mode switch
+            {
+                "windowed" => "Play in a window on your desktop.",
+                "exclusive" => "Use full screen at the game’s resolution.",
+                _ => "Fill your desktop without a window border."
+            }, "muted"),
+            Separator(), Row(Text("Graphics", "name"), Space(), Text("DXVK Native · Vulkan", "muted"))
+        };
         return Stack(Row(Text("Display", "heading"), Space(),
                 Button("Refresh Displays", async () =>
                 {
                     displayInventory = await LinuxDisplays.ReadAsync();
                     if (displayInventory.IsEmpty) Notice("Display information is unavailable. No settings have changed.");
                 }, "quiet")),
-            Card(Row(Text("Mode"), Space(),
-                    Choices(["Borderless", "Full Screen", "Windowed"], modes.IndexOf(mode),
-                        i => SettingsSaveAsync(app.Settings with { Fullscreen = modes[i] }))),
-                Text(mode switch
-                {
-                    "windowed" => "Play in a window on your desktop.",
-                    "exclusive" => "Use full screen at the game’s resolution.",
-                    _ => "Fill your desktop without a window border."
-                }, "muted"),
-                Separator(), Row(Text("Graphics"), Space(), Text("DXVK Native · Vulkan", "muted"))),
-            displayReadFailed ? Card(Text("Couldn’t read the active loadout. Refresh Displays to try again.", "warning")) :
-                display is { } screen && displayChoice is { } choice ? DisplaySizePanel(screen, choice) :
-                Card(Text("Display information is unavailable. Reconnect your screen and choose Refresh Displays.", "muted")),
+            !displayReadFailed && display is { } screen && displayChoice is { } choice
+                ? DisplaySizePanel(screen, choice, controls)
+                : Card([.. controls, Separator(), displayReadFailed
+                    ? Text("Couldn’t read the active loadout. Refresh Displays to try again.", "warning")
+                    : Text("Display information is unavailable. Reconnect your screen and choose Refresh Displays.", "muted")]),
             Row([Text(launcher.Game.Running ? "The game is running. Changes apply when it next starts."
                 : "Changes apply the next time the game starts.", "muted"), Space(), .. actions]),
             Text("Restoring defaults resets the launcher’s display mode and any resolution it controls. Loadout settings stay unchanged.", "muted"));
