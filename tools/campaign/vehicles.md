@@ -133,6 +133,10 @@ gun does not. Its estimates are 28 and 48 units of rise after 64 and
 128 units of range, or losing sight for over four ticks, restarts the
 attempt. These are control choices for the test window.
 
+* A four-wheel route that grazes a vertical world face can use the
+  sideways component of one step. This estimated steering correction
+  requires a clear sweep and a clear line from there to the same marker.
+  The car still has to drive to that marker before the next notification.
 * Route interpolation, lookahead and coasting through short segments,
   default speed, acceleration and turn limits for missing definitions.
   A lower positive speed at the next marker is an estimated arrival

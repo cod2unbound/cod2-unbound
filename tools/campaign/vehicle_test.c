@@ -121,6 +121,44 @@ static void RunnerCarrier(void)
     SpEnd(&h);
 }
 
+static SpRayHit Post(SpWorld *w, const float *from, const float *to, SpId ignore)
+{
+    if (from[1] < 2 && to[1] >= 2 && (obstruction || from[0] < 3))
+        return (SpRayHit){.fraction=(2-from[1])/(to[1]-from[1]),.normal={0,-1,0}};
+    return (SpRayHit){.fraction=1};
+}
+
+static void RoadsidePost(void)
+{
+    const char map[] =
+        "{\"classname\" \"script_vehicle\" \"vehicletype\" \"car\"}"
+        "{\"classname\" \"info_vehicle_node\" \"targetname\" \"end\" \"origin\" \"24 32 0\"}";
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    Fleet f;
+    const VehicleDef def = {.kind="4_wheel",.name="car",.maximum=10};
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,Post,&def,1));
+    Vehicle *v = FleetFind(&f,h.entities[1].pose.id);
+    assert(v && RouteAttach(&f,v,h.entities[2].pose.id));
+    v->running = 1;
+    v->override = 10;
+    v->waitNode = v->node;
+    /* A continuous wall must still block the turn. */
+    obstruction = 1;
+    assert(RouteStep(&f,v) && v->blocked && !v->distance && h.pending == 1);
+    obstruction = 0;
+    assert(RouteStep(&f,v) && !v->blocked && v->running && h.pending == 1);
+    float *p = h.entities[1].pose.origin;
+    assert(p[0] > 3 && !p[1] && p[0] == v->distance);
+    for (int i = 0; i < 10 && v->running; ++i) assert(RouteStep(&f,v));
+    assert(!v->running && p[0] == 24 && p[1] == 32 && v->distance > 40);
+    assert(h.pending == 3 && !strcmp(h.queue[1].name,"reached_wait_node"));
+    assert(!strcmp(h.queue[2].name,"reached_end_node"));
+    SpEnd(&h);
+}
+
 static SpRayHit Rise(SpWorld *w, const float *from, const float *to, SpId ignore)
 {
     float road = 30+.25f*from[0];
@@ -609,6 +647,7 @@ int main(void)
 {
     SpPose a[32], b[32];
     RaisedMarker();
+    RoadsidePost();
     BuriedMarker();
     HighRoad();
     ShellImpact();

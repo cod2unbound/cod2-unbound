@@ -176,14 +176,37 @@ static int Arrive(Fleet *f, Vehicle *v, Waypoint *p)
     return SpEmit(h,v->id,"reached_end_node");
 }
 
-static int Blocked(Fleet *f, Vehicle *v, const float *from, const float *to)
+/* A straight chord between road markers can clip a narrow post.
+   Spend only the tangential part of this step, and only if both that
+   motion and the onward line to the exact marker are clear. */
+static float Slide(Fleet *f, Vehicle *v, const float *from, float *to,
+                   const float *goal, const SpRayHit *hit)
+{
+    if (strcmp(v->def->kind,"4_wheel") || hit->surface.generation ||
+        hit->fraction <= 0 || hit->normal[2] != 0) return 0;
+    float x = hit->normal[1], y = -hit->normal[0];
+    float along = (to[0]-from[0])*x+(to[1]-from[1])*y;
+    float a[] = {from[0],from[1],from[2]+32};
+    float b[] = {a[0]+x*along,a[1]+y*along,a[2]};
+    float c[] = {goal[0],goal[1],goal[2]+32};
+    if ((a[0] == b[0] && a[1] == b[1]) ||
+        f->line(f->world,a,b,v->id).fraction < 1 ||
+        f->line(f->world,b,c,v->id).fraction < 1) return 0;
+    to[0] = b[0];
+    to[1] = b[1];
+    to[2] = from[2];
+    return hypotf(b[0]-a[0],b[1]-a[1]);
+}
+
+static int Blocked(Fleet *f, Vehicle *v, const float *from, const float *to, SpRayHit *hit)
 {
     /* A hidden runner carrier moves a linked character along a script
        path. The chassis trace can hit the ground above its last marker,
        leaving the runner and its whole spawn group waiting forever. */
     if (!f->line || !strcasecmp(v->def->name,"vehicledroneai")) return 0;
     float a[3] = {from[0],from[1],from[2]+32}, b[3] = {to[0],to[1],to[2]+32};
-    if (f->line(f->world,a,b,v->id).fraction >= 1) return 0;
+    *hit = f->line(f->world,a,b,v->id);
+    if (hit->fraction >= 1) return 0;
     if (strcmp(v->def->kind,"tank")) return 1;
     /* Keep route timing on the authored segment. Only retry a buried
        chassis on continuous ground, and still sweep for obstructions. */
@@ -246,11 +269,18 @@ int RouteStep(Fleet *f, Vehicle *v)
             float travel = fminf(budget,length);
             for (int j = 0; j < 3; ++j)
                 to[j] = travel == length ? dest->origin[j] : o[j]+delta[j]*(travel/length);
-            if (Blocked(f,v,o,to)) {
-                v->speed = 0;
-                if (!v->blocked && !SpEmit(h,v->id,"path_blocked")) return 0;
-                v->blocked = 1;
-                break;
+            SpRayHit hit;
+            int slide = Blocked(f,v,o,to,&hit);
+            if (slide) {
+                travel = Slide(f,v,o,to,dest->origin,&hit);
+                if (!travel) {
+                    v->speed = 0;
+                    if (!v->blocked && !SpEmit(h,v->id,"path_blocked")) return 0;
+                    v->blocked = 1;
+                    break;
+                }
+                delta[0] = to[0]-o[0];
+                delta[1] = to[1]-o[1];
             }
             v->blocked = 0;
             float turn = v->def->turn ? v->def->turn : 360;
@@ -280,7 +310,7 @@ int RouteStep(Fleet *f, Vehicle *v)
             memcpy(o,to,sizeof(to));
             v->distance += travel;
             budget -= travel;
-            if (travel < length) break;
+            if (slide || travel < length) break;
         }
         if (!Arrive(f,v,p)) return 0;
         if (v->cruise == 0 && v->override < 0) {
