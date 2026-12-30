@@ -167,6 +167,7 @@ internal sealed partial class Window
         gtk_widget_set_size_request(jump, 362, -1);
         var match = HomeMatch(state);
         gtk_widget_set_size_request(match, 282, -1);
+        gtk_widget_set_hexpand(match, true);
         var pair = Box(false, 16, jump, match);
         gtk_widget_set_hexpand(pair, true);
         var news = HomeNews(state);

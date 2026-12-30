@@ -54,6 +54,7 @@ internal sealed partial class Window
         win=gtk_window_new(0);
         ConfigureTheme();
         Header(win);
+        FollowDesktopEntry();
         gtk_window_set_title(win,"CoD2 Unbound");
         InstallCommands();
         gtk_window_set_position(win,1);
@@ -279,7 +280,9 @@ internal sealed partial class Window
                 return EnableFileDrop(body);
             }
             var panel = Panel(Body);
-            nint main = Scroll(Widget(notice.Length == 0 ? Stack(panel) : Stack(banner, panel), "page"));
+            var pageContent = Widget(notice.Length == 0 ? Stack(panel) : Stack(banner, panel), "page");
+            nint main = Scroll(pageContent);
+            ConstrainPage(main, pageContent, page == LinuxPage.Home && !PlayerOpen && !jumpOpen && !showHelp);
             content=Box(false,0,Sidebar(),main);
         }
         gtk_overlay_add_overlay(area,content);

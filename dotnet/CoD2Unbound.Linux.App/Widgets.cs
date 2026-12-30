@@ -90,6 +90,29 @@ internal sealed partial class Window
         return box;
     }
 
+    // A very wide desktop should not put a server name and Join two
+    // thousand pixels apart. Measure the viewport, never the inset content.
+    void ConstrainPage(nint viewport, nint child, bool home)
+    {
+        int side = 0, top = 0;
+        var page = shown;
+        On(viewport, "size-allocate", (SizeCallback)((widget, _, _) =>
+        {
+            int x = Math.Max(0, (gtk_widget_get_allocated_width(widget) - 1420) / 2);
+            int y = home ? Math.Max(0, (gtk_widget_get_allocated_height(widget) - 820) / 3) : 0;
+            if (x == side && y == top) return;
+            side = x;
+            top = y;
+            ui.Post(_ =>
+            {
+                if (closed || page != shown || side != x || top != y) return;
+                gtk_widget_set_margin_start(child, side);
+                gtk_widget_set_margin_end(child, side);
+                gtk_widget_set_margin_top(child, top);
+            }, null);
+        }));
+    }
+
     static nint Space()
     {
         var spacer=gtk_box_new(0,0);

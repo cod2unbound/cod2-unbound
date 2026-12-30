@@ -12,6 +12,8 @@ internal sealed partial class Window
         "Launch" or "Join" or "Join…" or "Join again" or "Play" or "Watch" or "Watch From Here" or
             "Watch Here" or "Start Server" or "Start and Play" => "play",
         "Stop" or "Stop Checking" or "Stop Server" or "Stop refreshing" => "square",
+        "Choose Key…" or "Change Key" => "keyboard",
+        "Back to Binds" or "Back to Editor" => "chevron-left",
         "Move Up" => "chevron-up",
         "Move Down" => "chevron-down",
         "Logs" or "Show Log" or "Hide Log" or "Review Problem Report…" => "file-text",

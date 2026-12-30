@@ -41,8 +41,8 @@ internal sealed partial class Window
         var form = new List<nint>
         {
             Row(Icon("gamepad-2"), Text("Match", "heading")),
-            Row(Text("Rules"), Choice(["Public", "Competitive · zPAM"], competitive ? 1 : 0,
-                i => hosted with { Rules = i == 0 ? HostedRules.Public : HostedRules.Zpam }), Space()),
+            Row(Text("Rules"), Space(), Choices(["Public", "Competitive · zPAM"], competitive ? 1 : 0,
+                i => ChangeHosted(hosted with { Rules = i == 0 ? HostedRules.Public : HostedRules.Zpam }))),
             Row(Button($"Custom Files · {content.Summary}", () =>
                 {
                     hostingFilesOpen = !hostingFilesOpen;
@@ -72,7 +72,7 @@ internal sealed partial class Window
                 form.Add(Text(content.ModDetail, content.MissingMod is null ? "muted" : "warning"));
             }
             var types = content.GameTypes;
-            form.Add(Row(Text("Game type"),
+            form.Add(Row(Text("Game type"), Space(),
                 Choice([.. types.Select(m => ServerShort(m.Title, 36))],
                     Array.FindIndex(types.ToArray(), m => m.Id == hosted.GameType), i => hosted with { GameType = types[i].Id })));
             form.Add(Toggle("Friendly fire", hosted.FriendlyFire, value => ChangeHosted(hosted with { FriendlyFire = value })));
