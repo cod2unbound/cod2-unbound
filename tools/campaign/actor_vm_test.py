@@ -10,7 +10,7 @@ BUILD = Path(sys.argv.pop(1))
 
 
 class TestActors(unittest.TestCase):
-    def run_script(self, body, stop, clips=b'', extra=(), play_errors=False, **scripts):
+    def run_script(self, body, stop, clips=b'', extra=(), play_errors=False, protect=False, **scripts):
         records = [
             ('info_player_start', '0 300 0', {}),
             ('node_pathnode', '0 0 0', {'targetname': 'near'}),
@@ -29,6 +29,8 @@ class TestActors(unittest.TestCase):
         command = [BUILD/'campaign_actor_vm_test']
         if play_errors:
             command.append('--play-errors')
+        if protect:
+            command.append('--protect-squad')
         result = subprocess.run(command, input=payload,
                                 capture_output=True, timeout=10)
         if stop is None:
@@ -39,6 +41,21 @@ class TestActors(unittest.TestCase):
         self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
         self.assertIn(b'stopped ' + stop, result.stdout.splitlines(), (result.stdout, result.stderr))
         return result.stderr
+
+    def test_protected_opening_records_orders_and_arrivals(self):
+        log = self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            sp[0] setspawnerteam("allies");
+            a = sp[0] dospawn();
+            a setgoalnode(getnode("safe","targetname"));
+            a waittill("goal");
+            complete();
+        }
+        """, b'function complete', protect=True)
+        self.assertIn(b'maps/demo.gsc:6 Squad order 0', log)
+        self.assertIn(b'node 1 living 1', log)
+        self.assertIn(b'Squad arrival', log)
 
     def test_errors_are_strict_unless_playing(self):
         body = b"""

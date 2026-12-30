@@ -642,14 +642,14 @@ int SpScene(int check, int headless)
     SpSetMaskedLine(SpLineMask);
     SpVehicleGroundProvider(VehicleTerrain);
     SpVehicleContactProvider(CallsVehicleContacts);
-    if (!check || getenv("COD2_CAMPAIGN_PLAY_ERRORS")) SpUsePlayErrors();
-    SpMission *mission = SpMissionStart(script,SpContactBrush);
-    if (!mission || !mission->world->start.generation)
-        return 1;
     if (view.driving && getenv("COD2_CAMPAIGN_PROTECT_SQUAD")) {
         SpProtectTestSquad();
         fprintf(stderr,"Drive check: squad protected from weapon fire and blasts\n");
     }
+    if (!check || getenv("COD2_CAMPAIGN_PLAY_ERRORS")) SpUsePlayErrors();
+    SpMission *mission = SpMissionStart(script,SpContactBrush);
+    if (!mission || !mission->world->start.generation)
+        return 1;
     view.mission = mission;
     mission->note = SpAnimationNote;
     SpWorld *world = mission->world;
