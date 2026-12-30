@@ -507,6 +507,29 @@ class TestActors(unittest.TestCase):
         }
         """, b'function complete')
 
+    def test_retire_private_event_but_keep_shared_event(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a.token = 13;
+            a.curevent = spawnstruct();
+            a.curevent.owner = a;
+            a.attacker = a;
+            level.event = a.curevent;
+            a.health = 0;
+            a waittill("death");
+            a = undefined;
+            wait 1.1;
+            if (level.event.owner.token != 13) lost_shared_event();
+            level.event = undefined;
+            wait 1.1;
+            all = getentarray("actor_axis_demo","classname");
+            if (all.size != 1 || all[0] != sp[0]) retained_private_event();
+            complete();
+        }
+        """, b'function complete')
+
     def test_retained_corpse_survives_external_notify(self):
         self.run_script(b"""
         main() {

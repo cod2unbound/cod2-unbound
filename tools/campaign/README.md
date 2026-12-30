@@ -509,6 +509,9 @@ unconditionally replace or clear at resume. Match arguments stay intact.
 Once per second the worker checks hidden soldier bodies after queued
 deaths and animation callbacks. The interval is an estimate. A script
 reference, external listener, timer, link or pending sound keeps the body
-alive. When only the entity registry and isolated self-waits remain, the
-worker removes the host generation and queues the ordinary VM entity
+alive. A field pointing back to the soldier, directly or through a
+struct held only by that field, cannot expose it to another script.
+A shared event struct still keeps its owner alive. When only these
+private references, the entity registry and isolated self-waits remain,
+the worker removes the host generation and queues the ordinary VM entity
 free. The next script clock step cancels the waits and frees the fields.
