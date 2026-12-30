@@ -48,6 +48,13 @@ int main(void)
         CHECK(!SpDriveLoop(&walk,(float[]){0,0,3*i},1));
     for (int i = 0; i < 150; ++i)
         CHECK(!SpDriveLoop(&walk,feet,i%50 != 0));
+    /* A detour can take us backwards or upstairs without turning
+       the compass. Compare the projected bearings at the same origin. */
+    const float north[] = {0,768,0}, here[] = {-176,-2192,100};
+    CHECK(!SpDriveTurn(north,here,(float[]){-176,-1424,100}));
+    CHECK(!SpDriveTurn(north,here,(float[]){-376,-1451,100}));
+    CHECK(SpDriveTurn(north,here,(float[]){592,-2192,100}));
+    CHECK(SpDriveTurn(north,here,(float[]){-176,-2960,100}));
     CHECK(SpDriveAtNode(&graph,feet,mark,24,NULL));
     CHECK(!SpDriveAtNode(&graph,mark,feet,24,NULL));
     CHECK(!SpDriveAtNode(&graph,feet,mark,24,&(NavLink){.ladder=1}));

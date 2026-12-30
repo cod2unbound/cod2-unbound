@@ -180,7 +180,7 @@ static void Plan(Nav *g, NavAgent agent, const float *p, const float *to, unsign
     unsigned tail = 0;
     driver.node = driver.from = driver.goal = -1;
     driver.lastPlan = now;
-    memcpy(driver.planned,to,sizeof(vec3_t));
+    for (int i = 0; i < 3; ++i) driver.planned[i] = to[i]-p[i];
     if (g->count > 8192) return;
     for (unsigned i = 0; i < g->count; ++i) {
         const float *q = g->nodes[i].pos;
@@ -218,7 +218,7 @@ static void Steer(const float *p, const float *to, unsigned now, SpControls *out
         driver.lastPlan = 0;
     }
     if (!Near(p,to,64) && g->trace(g->context,p,to,NAV_PLAYER|NAV_STAND)) {
-        if (!driver.lastPlan || NavDistance2(driver.planned,to) > 256*256 ||
+        if (!driver.lastPlan || SpDriveTurn(driver.planned,p,to) ||
             (driver.node < 0 && now-driver.lastPlan >= 20) ||
             (driver.node >= 0 && !NavAllowed(g,driver.node,a))) Plan(g,a,p,to,now);
         while (driver.node >= 0 && SpDriveAtNode(g,p,g->nodes[driver.node].pos,24,

@@ -342,6 +342,9 @@ Use it to explore routes, then repeat with drawing for picture evidence.
 Like `--sparse`, it requires `--check --drive`. Choose one or the other.
 
 By default the driver follows the compass bearing through the path graph.
+It projects the bearing 768 units ahead. A change of more than 256 units
+in that direction vector prompts a new route. Walking around an obstacle
+with a steady bearing keeps the current route.
 If 64 uninterrupted steps gain less than 128 units, it tries another
 path around the current node. These are estimates for the test driver.
 It can use a door or plant a charge when the use hint appears. It backs

@@ -40,6 +40,7 @@ typedef struct {
 } SpDetour;
 typedef struct { float start[3]; unsigned steps; } SpWalkProgress;
 int SpDriveLoop(SpWalkProgress *, const float *, int);
+int SpDriveTurn(const float *, const float *, const float *);
 int SpDriveCoast(const float *, const float *, const float *);
 void SpDriveFacing(SpObservation *, const float *);
 void SpDriveTank(SpDetour *, unsigned, unsigned, float, SpControls *);

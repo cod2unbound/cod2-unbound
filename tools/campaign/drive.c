@@ -34,6 +34,14 @@ int SpDriveLoop(SpWalkProgress *walk, const float *p, int walking)
     return dx*dx+dy*dy+dz*dz < 128*128;
 }
 
+/* Both compass projections start at the player's feet. Comparing their
+   endpoints in world space would also count the distance walked. */
+int SpDriveTurn(const float *planned, const float *p, const float *to)
+{
+    float dx = to[0]-p[0]-planned[0], dy = to[1]-p[1]-planned[1];
+    return dx*dx+dy*dy > 256*256;
+}
+
 /* Near a tight turn, a full-speed sidelong approach can keep circling
    the mark. Release forward until slow enough to turn toward it. */
 int SpDriveCoast(const float *previous, const float *p, const float *to)
