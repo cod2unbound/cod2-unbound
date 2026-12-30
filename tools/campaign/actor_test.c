@@ -6,6 +6,8 @@
 static int Trace(void *ctx, const float *from, const float *to, int stance)
 {
     int wall = *(int *)ctx;
+    if (wall == 4 && stance && to[0] == 180 && to[1] == 0)
+        return from[1] < 2.75f;
     if (stance)
         return wall == 3 && to[0] > from[0] && from[1] == 0 && to[1] == 0;
     return wall == 1 || (wall == 2 && (to[2] < 45 || from[2] < 45));
@@ -256,6 +258,19 @@ static void CrowdedCorner(void)
     assert(ActorTick(&squad) && ActorTick(&squad) && h.entities[0].pose.origin[0] == 0);
     wall = 0;
     assert(ActorTick(&squad) && a->next == 3 && h.entities[0].pose.origin[0] == 6);
+    /* A direct sweep to the mark clears briefly on the first step
+       around the corner. Cutting across loses the link and sends the
+       walker back to the start as soon as the sweep closes again. */
+    wall = 4;
+    nodes[1].pos[0] = 90;
+    nodes[3].pos[0] = 180;
+    nodes[0].count = 1;
+    squad.soldiers[1].noclip = squad.soldiers[2].noclip = 1;
+    h.entities[0].pose.origin[0] = 0;
+    a->anchor = a->next = -1;
+    assert(ActorOrder(&squad,a,ACT_NODE,3,NULL,(SpId){0}));
+    for (int i = 0; i < 40 && !a->arrived; i++) assert(ActorTick(&squad));
+    assert(a->arrived);
     SpEnd(&h);
 }
 

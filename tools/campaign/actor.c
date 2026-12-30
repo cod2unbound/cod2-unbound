@@ -495,9 +495,10 @@ static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
         Walk(s,a,to);
         return "noclip";
     }
-    /* A short final approach to an authored animation mark need not
-       retrace an old waypoint after the actor leaves a moving vehicle. */
-    if (s->scripted && NavDistance2(Pos(s,a),to) < 192*192 && Clear(s,a,to) &&
+    /* Take a short final approach from a waypoint or a new position.
+       A brief opening halfway around a corner can close after one
+       step and send the soldier back to the same waypoint forever. */
+    if (s->scripted && a->next < 0 && NavDistance2(Pos(s,a),to) < 192*192 && Clear(s,a,to) &&
         Walk(s,a,to)) {
         a->anchor = a->next = -1;
         return "approach-mark";

@@ -196,6 +196,9 @@ actors on every step. Ladders and jumps require their starting point.
 Changing a soldier's origin with `teleport`, `setorigin` or a field write
 clears the old link and local detour. The next step uses the new position
 and keeps the assigned destination.
+A soldier already walking a link finishes it before trying a direct
+final approach. This keeps a brief opening at a corner from repeatedly
+sending the soldier back to the start of the link.
 When a script accepts a radius around a goal and its exact node has no route,
 the search can finish at the cheapest reachable node inside that area.
 The normal arrival test still decides when to send the goal event.
