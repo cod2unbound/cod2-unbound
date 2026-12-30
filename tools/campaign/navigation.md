@@ -100,6 +100,10 @@ mission's actual waves.
   Its 29 frames at 30 Hz round up to 20 simulation ticks. The arc
   and rise are estimates. Check the full sweep against walls and movers.
   The takeoff and its approach can overlap a player-only barrier.
+* A downward `jump_down_96` pair uses the 31-frame clip at 30 Hz.
+  The swept arc is an estimate. It takes 21 ticks. An upward ladder
+  with no ordinary target can pair its `script_linkTo` with the end
+  marker's `script_linkName`. Both require an existing directed link.
 * A downward `crouch_jump_down_40` pair uses the `jump_across_72` clip
   selected by the installed traversal script. Its 28 frames at 30 Hz
   take 19 ticks. The script restores gravity after 0.15 seconds. The
@@ -159,7 +163,24 @@ choices. These are test inputs, pending measurements against gameplay.
   same 0.1 unit tolerance as an exact node because root transforms
   can round to adjacent coordinates. The loop boundary approximates
   the body position for an idle with motion inside the cycle. This
-  leaves script and render origins intact.
+  leaves script and render origins intact. For a sequence of one-shot
+  clips, sample the current root instead of the future landing.
+  On the last walking step to a paired animation mark, allow half a
+  unit of rounding against an animated partner. The mortar pair in
+  the credits stands about 29.7 units apart.
+* Team trigger brushes, sight and friendly fire clearance use grounded
+  feet, including the current root offset of unlinked scripted actors.
+  An ignored player attached to a camera origin does not occupy a path
+  link. On foot the player still blocks a landing.
+* When several teammates are ordered to hold a path node with a radius,
+  each can claim a reachable cover position inside the area. Prefer the
+  nearest free one on entry. Keep the assigned goal for script queries.
+  Orders with a volume or a script waiting for arrival keep the ordinary
+  perimeter check. At the town in the credits, two different cover nodes
+  lie in the two brushes used to assign roles. The installed map fixes
+  those positions. The ranking of eligible nodes remains an estimate.
+  A soldier walking to an exact animation start can plan around teammates
+  already waiting in an area along the route.
 * The player-sized width is 30 units. Standing, crouching and prone
   heights are 72, 50 and 30. Eye heights are 60, 38 and 20. The movement
   mask is 0x02820011 for scripted soldiers and 0x02810011 for the
@@ -192,7 +213,12 @@ choices. These are test inputs, pending measurements against gameplay.
   wins with entity slot as a tie break. Shots are heard within 640 units
   for 40 ticks. The search for protected cover runs every ten ticks
   within 320 units. A claim requires an occluded eye when a threat is
-  known. The default approach distance is 180, the goal radius 24, the
+  known. The installed `combat_utility::FindCoverNearSelf` prefers a
+  current node. `utility::lookForBetterCover` asks for an improvement.
+  The adapter honors those requests and the exclusion used when
+  leaving a position. It ranks eligible nodes by friendly chain, then
+  distance. The weights, tie rule, search interval and radius are
+  estimates. The default approach distance is 180, the goal radius 24, the
   minimum following radius 36 and movement six units per 50 ms tick.
   Standing soldiers catching up to the player outside the 192-unit
   short approach use the horizontal root travel of the installed
@@ -251,7 +277,7 @@ choices. These are test inputs, pending measurements against gameplay.
   reload clip, aiming blend, helmet release pose and corpse lifetime
   have not been verified. A launched object stops at its first contact.
 * For a difficulty check, set `COD2_CAMPAIGN_COMBAT=1` on a private
-  run. Group `Acquire`, `Aim`, `Burst`, `Recovery`, `Grenade` and `Hit`
+  run. Group `Acquire`, `Aim`, `Burst`, `Recovery`, `Windup`, `Grenade` and `Hit`
   by source, target and simulation tick. Target 0 is the player.
   `Acquire` reports the script's miss timer in ticks. It is separate
   from the first scheduled decision. A target can disappear, a grenade
@@ -274,6 +300,27 @@ choices. These are test inputs, pending measurements against gameplay.
   The script's shooting queue concerns a protected player. It does
   not establish a general limit of two attackers.
 
+  The PC script checks health every 50 ms at frame end. On Hardened
+  and Veteran any drop qualifies. Entering the red zone at or below
+  35% starts the full window. Other drops get the short window and a
+  running window is not extended. Hardened can push a rifle victim
+  just under the red threshold. Regular recovery waits 1,200 ms on
+  both skills. In the red zone recovery adds .1 of maximum health per
+  update after more than three seconds without damage. The separate
+  [health shield](calls.md) can leave one point on a lethal hit.
+  Another hit can kill at one point. `Hit` prints raw damage and
+  resulting health, before any subsequent script adjustment.
+
+  For instance, an upper torso hit at close range costs 81 with
+  the MP40, 90 with the Kar98k, 110 with the G43 and 144 with the
+  MP44 on either skill. These are base damage times the installed
+  location multiplier. In a Veteran Moscow check a moving MP40 at
+  282.31 units had curve .57900 and scale .7. The shot hit at 274.3
+  units and left 19 health. Nine ticks later a Kar98k at 415.16
+  units had curve .92963 and scale 1.4. The roll passes even at the
+  top of the random range. The shield left one health. The 8,192
+  normalization, moving test and final ray remain engine estimates.
+
   The adapter calls the installed automatic acquisition pause and
   grenade eligibility functions. The first two bolt shooters wait for
   the protection flag to clear. Additional shooters use a fifth of
@@ -291,6 +338,26 @@ choices. These are test inputs, pending measurements against gameplay.
   the goal radius as the change of pose is an estimate. A reservation
   alone does not put the shooter behind cover.
 
+  A ready exposed soldier standing still goes through `aimPose` with
+  zero hold. The zero waits in `ShootVolley` and `DoAutofire` yield
+  within a single VM tick. Crouching adds at least .2 seconds.
+  A loaded bolt rifle adds .1 to aim and another .1 before firing
+  (`exposedcombat` 175–199, 769–772, 921–924 and `aim` 185–230).
+  The adapter uses those minima. A pending skill wait can still
+  delay the first shot. Turns, pose transitions, dodges, covered
+  and prone first aim and shots between groups remain estimates.
+
+  When sight breaks, discard the remaining burst and aim again on
+  return. The three-second automatic miss debounce still applies.
+  `combat_utility::tryReacquireProc` tests the Axis actor flag, sight
+  from an exposed stance and whether the enemy is in the goal. The
+  call to try a reacquire node is commented out. The active calls
+  ask the engine for a direct path trimmed for attack. The files
+  supply neither its scoring nor an extra fixed acquisition timer.
+  The adapter searches visible opponents each decision and follows
+  its ordinary movement orders. It does not reproduce that native
+  path search or the entire ambush and fallback decision.
+
   For exposed bolt fire the adapter waits .4 seconds after the shot,
   calls `_gameskill::waitTimeIfPlayerIsHit`, then budgets the stance's
   rechamber clip at the script's .9–1.1 playback speed and the next
@@ -304,11 +371,28 @@ choices. These are test inputs, pending measurements against gameplay.
   the suppression delay remain estimates. Player grenade cooldowns
   are 30–40, 15–20, 10–15 seconds and 1 ms respectively, with a
   separate 60–120 second clock for throws at other soldiers. These
-  are eligibility windows. A throw needs ammunition, a safe arc and
-  a clear target. The precise choice of when to try, animation
-  release frame, moving accuracy, change of target during a wait,
-  initial quarter-second aim, covered bolt timing, reaction to renewed
-  protection and pauses between groups are still approximations.
+  are eligibility windows. A windup can overlap another before
+  either releases. Recruit reserves three seconds at the start.
+
+  A combat throw needs a lost target, ammunition, a compatible
+  stance, ten seconds since level start and a safe arc. The installed
+  player suppression test checks the muzzle and traces back toward
+  the last sighting, with up to 20 subdivisions. Use the weapon tag
+  when available and the bullet origin otherwise. The last eye
+  position at a firing decision approximates sight history. Exposed
+  throws use the 300-unit distance test, 75-unit height exception
+  and random offset from `exposedcombat` 204–224. The cover roll
+  comes from `cover_stand` 205–258. Applying it to all cover, the
+  timing of the attempt, other soldiers' suppression positions and
+  checking all teammates within the larger of 200 or the blast
+  radius are estimates.
+
+  The standing and crouched arm offsets are 80 and 65. In the local
+  clips, the fire notes are at frame 78 of 125 intervals and 46 of
+  68. On the host's 42- and 46-tick tracks they arrive 27 and 32
+  ticks after windup. Recheck the arc and spend ammunition on a
+  successful release at that note. Pain can interrupt the clip
+  before release. See `combat_utility` 1240–1259 and 1290–1516.
 
   The PC health script (`maps/_gameskill` 188–207, 590–605, 640–751)
   gives Regular and Hardened different damage thresholds (.18 and 0),
@@ -358,7 +442,7 @@ These are the behaviors in the map-backed worker.
 | Node or brush | `disconnectpaths`, `connectpaths` | Disable or enable the node, or impose or release a navigation block on a brush. Solid geometry still blocks movement. |
 | Player | `setfriendlychain` | Free allies follow reachable marks nearest the player and favor this chain when seeking cover. Only reachable and safe positions qualify. Passing undefined clears the preference. |
 | Soldier | `setgoalnode`, `setgoalpos`, `setgoalentity` | Route to a node, position or moving entity. Notify `goal` upon arrival. A scripted node order waits for occupied cover, then claims it when available. A group can share a destination with a script arrival radius. |
-| Soldier | `usecovernode`, `findbestcovernode` | Try to claim a specific place or find nearby reachable cover, checking occlusion against a visible opponent. The search accepts no preference arguments yet. |
+| Soldier | `usecovernode`, `findbestcovernode` | Claim a place or find reachable cover, checking occlusion against a visible opponent. With a node, `prefer` favors it if eligible, `ignore` excludes it and `better` requires an improvement. |
 | Soldier | `setgoalvolume` | Restrict arrival to the named volume in addition to the goal radius. A new destination or undefined clears it. |
 | Soldier | `traversemode` | Switch between gravity and an authored crossing without collision. Both transitions clear the old path. |
 | Soldier | `nearnode`, `isingoal`, `maymovetopoint` | Test node proximity, a point against the goal radius, or a straight trace at the current stance. |

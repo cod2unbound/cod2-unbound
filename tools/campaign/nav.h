@@ -6,7 +6,7 @@ enum { NAV_ALLY = 1, NAV_AXIS = 2, NAV_BOTH = 3, NAV_NEUTRAL = 4 };
 enum { NAV_STAND = 1, NAV_CROUCH = 2, NAV_PRONE = 4, NAV_ANY = 7, NAV_AIR = 8, NAV_CLIMB = 16,
        NAV_WINDOW = 32, NAV_DROP = 64, NAV_PLAYER = 128, NAV_STEP = 256, NAV_SIGHT = 2048,
        NAV_MOUNT = 512, NAV_DESCEND = 1024, NAV_STEP_DOWN = 4096, NAV_STEP_UP = 8192,
-       NAV_CROUCH_JUMP = 16384,
+       NAV_CROUCH_JUMP = 16384, NAV_HIGH_DROP = 32768,
        NAV_HOP_STEPS = 20, NAV_CLIMB_STEPS = 36, NAV_MOUNT_STEPS = 20,
        NAV_WINDOW_STEPS = 32, NAV_DROP_STEPS = 20, NAV_WALK_UNITS = 6 };
 /* Estimate for elevated walking marks: standing height plus one step. */
@@ -39,6 +39,8 @@ static inline int NavArcSteps(const NavLink *edge)
 {
     /* The crouched drop script plays jump_across_72, 28 frames at 30 Hz. */
     if (edge->ledge == NAV_CROUCH_JUMP) return 19;
+    /* jump_down_96 runs for 31 frames at 30 Hz. */
+    if (edge->ledge == NAV_HIGH_DROP) return 21;
     /* The low wall clips run for 19 and 26 frames at 30 Hz. */
     if (edge->ledge == NAV_STEP_DOWN) return 13;
     if (edge->ledge == NAV_STEP_UP) return 18;

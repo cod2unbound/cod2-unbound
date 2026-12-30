@@ -38,7 +38,6 @@ typedef struct {
     /* Consumed in the same tick, after flying props get their VM ids. */
     struct { float from[3]; int damage; } flight[SP_PROJECTILES];
     SpProjectile *projectiles;
-    int (*tryThrow)(SpId, int, const float *, const float *);
     int (*throwProfile)(int, float *, float *, int *);
     int (*throwTo)(int, const float *, const float *, float);
     const char *(*note)(const char *animation, unsigned index, float *fraction);

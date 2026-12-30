@@ -205,6 +205,7 @@ static const char *BasePose(const SpCastMember *a, int posture)
 {
     if (posture == NAV_MOUNT) return "ladder_climbon";
     if (posture == NAV_DESCEND) return "ladder_climbdown";
+    if (posture == NAV_HIGH_DROP) return "jump_down_96";
     if (posture == NAV_CROUCH_JUMP) return "jump_across_72";
     if (posture == NAV_STEP_DOWN) return "step_down_low_wall";
     if (posture == NAV_STEP_UP) return "step_up_low_wall";
@@ -221,7 +222,7 @@ static void Settle(SpMission *mission, SpPose *pose, const SpCastMember *a, int 
     /* Path nodes can be above ground. Settle the visual root on a
        walkable surface without shifting attached riders or jumps. */
     if (posture != NAV_AIR && posture != NAV_CLIMB && posture != NAV_WINDOW && posture != NAV_DROP &&
-        posture != NAV_MOUNT && posture != NAV_DESCEND &&
+        posture != NAV_MOUNT && posture != NAV_DESCEND && posture != NAV_HIGH_DROP &&
         posture != NAV_STEP_DOWN && posture != NAV_STEP_UP && posture != NAV_CROUCH_JUMP &&
         Human(mission,a) && !e->parent.generation && (!a->scripted || fabsf(a->finish[2]) < 8)) {
         vec3_t to, mins = {-4,-4,0}, maxs = {4,4,8};
@@ -265,7 +266,7 @@ static int CollisionClip(SpRig *rig, const char *clip)
 /* Several crew members can share the same turret attachment. Sample the
    root at this tick, including clips that start and finish in different
    places. The parent transform remains the script and rendering anchor. */
-static void LinkedFeet(const SpPose *pose, const SpCastMember *a, float *feet)
+static void ScriptedFeet(const SpPose *pose, const SpCastMember *a, float *feet)
 {
     if (!a->scripted || !a->motion.animation) return;
     SpRig rig = {0};
@@ -285,7 +286,7 @@ static void SettleActor(SpId id, float *feet)
     float time;
     Settle(level,&pose,a,SpActorPosture(id,&time),e);
     memcpy(feet,pose.origin,sizeof(pose.origin));
-    if (e->parent.generation) LinkedFeet(&pose,a,feet);
+    ScriptedFeet(&pose,a,feet);
 }
 
 typedef struct {
@@ -362,7 +363,7 @@ static int TracePose(const SpPose *pose, const SpCastMember *a, int rifle,
     Settle(level,&p,a,posture,e);
     vec3_t center;
     memcpy(center,p.origin,sizeof(center));
-    if (e->parent.generation) LinkedFeet(&p,a,center);
+    ScriptedFeet(&p,a,center);
     float delta[3], length = 0, projection = 0;
     for (int j = 0; j < 3; ++j) {
         delta[j] = to[j]-from[j];
@@ -459,7 +460,7 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
         if (posture == NAV_CLIMB) clip = "ladder_climbup";
         else if (posture == NAV_MOUNT || posture == NAV_DESCEND ||
                  posture == NAV_STEP_DOWN || posture == NAV_STEP_UP ||
-                 posture == NAV_CROUCH_JUMP) clip = BasePose(a,posture);
+                 posture == NAV_CROUCH_JUMP || posture == NAV_HIGH_DROP) clip = BasePose(a,posture);
         else if (posture == NAV_WINDOW) clip = "windowclimb";
         else if (posture == NAV_DROP) clip = "jump_down_56";
         else if (posture == NAV_AIR) clip = "traverse_wallhop";

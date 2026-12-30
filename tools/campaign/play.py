@@ -396,6 +396,11 @@ def main():
     deaths = 0
     while True:
         rc = run_client(cmd, home, payload, env).returncode
+        if args.session and env.get('COD2_CAMPAIGN_SESSION') == 'finished':
+            if rc != 25:
+                parser.error('Could not verify the menu after credits.')
+            print('PASS campaign through credits')
+            return 0
         if (args.check and not args.session) or rc not in (20, 21, 22, 23, 24):
             if args.session and not rc:
                 parser.error('Campaign check stopped without a transition.')
@@ -440,8 +445,8 @@ def main():
                     if args.session:
                         if rc != 21 or campaign.profile()[0].split()[1::2] != ['credits', '1']:
                             parser.error('Campaign returned before credits ended.')
-                        print('PASS campaign through credits')
-                        return 0
+                        env['COD2_CAMPAIGN_SESSION'] = 'finished'
+                        env.pop('COD2_CAMPAIGN_DRIVE', None)
                     env['COD2_CAMPAIGN_MENU'] = '1'
                     payload = campaign.manifest()
             except (OSError, KeyError, ValueError, subprocess.TimeoutExpired) as exc:

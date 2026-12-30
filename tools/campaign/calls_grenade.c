@@ -21,12 +21,9 @@ static int Clear(SpMission *m, SpLineTrace trace, SpId who, const float *from,
     return 1;
 }
 
-void CallsCheckThrow(SpMission *m, SpCastMember *a, SpLineTrace trace)
+int CallsPlanThrow(SpMission *m, SpCastMember *a, SpLineTrace trace, int index,
+                   const float *start, const float *end, const char *method)
 {
-    const SpRecord *r = m->world->records+a->id.slot;
-    const char *name = SpRead(r,"grenadeweapon");
-    int index = name ? SpWeaponIndex(&m->inventory,name) : 0;
-    const char *method = Scr_GetString(1);
     int fast = !strcmp(method,"min time"), high = !strcmp(method,"max time");
     int unlimited = !strcmp(method,"infinite energy");
     if (!fast && !high && !unlimited && strcmp(method,"min energy")) Stop("method throw-mode");
@@ -35,15 +32,6 @@ void CallsCheckThrow(SpMission *m, SpCastMember *a, SpLineTrace trace)
     a->grenade = 0;
     if (!trace || !index || !m->throwProfile || !m->throwProfile(index,&speed,&fuse,&gravity) ||
         !(speed > 0 && fuse > 0 && fuse < 3600 && gravity > 0)) Stop("method grenade-profile");
-    SpPose *pose = &m->world->host->entities[a->id.slot].pose;
-    vec3_t local, axis[3], end, start;
-    Scr_GetVector(0,local);
-    Scr_GetVector(2,end);
-    AnglesToAxis((vec3_t){0,pose->angles[1],0},axis);
-    memcpy(start,pose->origin,sizeof(start));
-    for (int j = 0; j < 3; ++j)
-        for (int k = 0; k < 3; ++k)
-            start[j] += local[k]*axis[k][j];
     const float dt = SP_TICK_MS*.001f;
     float best = INFINITY;
     /* Solve the discrete integrator at each possible landing tick. Keep
@@ -59,11 +47,29 @@ void CallsCheckThrow(SpMission *m, SpCastMember *a, SpLineTrace trace)
             !Clear(m,trace,a->id,start,v,gravity,steps)) continue;
         best = energy;
         a->grenade = index;
-        memcpy(a->release,start,sizeof(start));
+        memcpy(a->release,start,sizeof(a->release));
         memcpy(a->velocity,v,sizeof(v));
         if (fast || high) break;
     }
-    if (a->grenade) Scr_AddVector(a->velocity);
+    return a->grenade != 0;
+}
+
+void CallsCheckThrow(SpMission *m, SpCastMember *a, SpLineTrace trace)
+{
+    const SpRecord *r = m->world->records+a->id.slot;
+    const char *name = SpRead(r,"grenadeweapon");
+    int index = name ? SpWeaponIndex(&m->inventory,name) : 0;
+    const char *method = Scr_GetString(1);
+    SpPose *pose = &m->world->host->entities[a->id.slot].pose;
+    vec3_t local, axis[3], end, start;
+    Scr_GetVector(0,local);
+    Scr_GetVector(2,end);
+    AnglesToAxis((vec3_t){0,pose->angles[1],0},axis);
+    memcpy(start,pose->origin,sizeof(start));
+    for (int j = 0; j < 3; ++j)
+        for (int k = 0; k < 3; ++k)
+            start[j] += local[k]*axis[k][j];
+    if (CallsPlanThrow(m,a,trace,index,start,end,method)) Scr_AddVector(a->velocity);
     else Scr_AddUndefined();
 }
 

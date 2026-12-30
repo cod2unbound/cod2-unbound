@@ -217,10 +217,6 @@ int ActorSafe(SpSquad *s, SpSoldier *a, const float *from, const float *to)
         SpSoldier *b = s->soldiers+i;
         if (a == b || b->agent.team != a->agent.team || !Alive(s, b))
             continue;
-        const float *mark = Pos(s,b);
-        if (mark[0] < fminf(from[0],to[0])-15 || mark[0] > fmaxf(from[0],to[0])+15 ||
-            mark[1] < fminf(from[1],to[1])-15 || mark[1] > fmaxf(from[1],to[1])+15)
-            continue;
         float p[3];
         ActorShotOrigin(s,b,p);
         float lo = 0, hi = 1, bottom = p[2]-from[2], top = bottom+72;
@@ -266,6 +262,10 @@ static SpSoldier *Acquire(SpSquad *s, SpSoldier *a)
     }
     SpId id = target ? target->agent.who : (SpId){0};
     if (id.generation != a->target.generation) {
+        /* The adapter can still identify the old opponent here.
+           A sight break invalidates aim even during shot recovery. */
+        if (!target && s->lostSight)
+            s->lostSight(a->agent.who,!a->pacifist && Host(s)->state.tick >= a->fireAt);
         a->target = id;
         Log(s, a, target ? "acquire" : "lost");
     }
@@ -286,7 +286,7 @@ static int Preferred(SpSquad *s, SpId first, SpId candidate)
     return 0;
 }
 
-int ActorCover(SpSquad *s, SpSoldier *a, const float *threat)
+int ActorChooseCover(SpSquad *s, SpSoldier *a, const float *threat, enum CoverChoice mode, int current)
 {
     Nav *g = s->nav;
     int start = NavNearest(g, Pos(s, a), a->agent);
@@ -302,9 +302,12 @@ int ActorCover(SpSquad *s, SpSoldier *a, const float *threat)
         float d = NavDistance2(n->pos, Pos(s, a));
         if (!n->cover || d >= 320*320 || !NavAllowed(g, i, a->agent))
             continue;
-        int linked = Preferred(s, chain, n->id);
-        if (linked < preferred || (linked == preferred && d >= limit))
-            continue;
+        int same = (int)i == current;
+        if (same && mode == COVER_IGNORE) continue;
+        int linked = same && mode == COVER_PREFER ? 2 : Preferred(s, chain, n->id);
+        /* A tie is not an improvement over the existing position. */
+        if (linked < preferred || (linked == preferred &&
+            (d > limit || (d == limit && !(same && mode == COVER_BETTER))))) continue;
         float eye[3];
         Eye(n->pos, NavStance(n->stance & a->agent.stances), eye);
         if (threat && !g->trace(g->context, threat, eye, 0))
@@ -315,12 +318,34 @@ int ActorCover(SpSquad *s, SpSoldier *a, const float *threat)
             best = i;
         }
     }
-    return best;
+    return mode == COVER_BETTER && best == current ? -1 : best;
+}
+
+int ActorCover(SpSquad *s, SpSoldier *a, const float *threat)
+{
+    return ActorChooseCover(s,a,threat,COVER_ANY,-1);
 }
 
 static const float *BodyOrigin(SpSquad *s, SpSoldier *a, float *idle)
 {
     return s->idleOrigin && s->idleOrigin(a->agent.who,idle) ? idle : Pos(s,a);
+}
+
+/* An ignored player attached to a camera origin has no walking body.
+   A player on foot, or riding in a seat, still takes up space. */
+static int BlocksWalk(SpSquad *s, SpSoldier *b)
+{
+    SpId id = b->agent.who;
+    if (b->noclip || !Alive(s,b) || !(s->nav->world->bodies[id.slot].contents & 0x02000000))
+        return 0;
+    if (!id.slot && b->ignoreMe) {
+        SpId parent = Host(s)->entities[0].parent;
+        if (SpResolve(Host(s),parent)) {
+            const char *model = SpRead(s->nav->world->records+parent.slot,"model");
+            if (model && !strcmp(model,"xmodel/tag_origin")) return 0;
+        }
+    }
+    return 1;
 }
 
 static int ClearHull(SpSquad *s, SpSoldier *a, const float *p, int stance)
@@ -331,13 +356,17 @@ static int ClearHull(SpSquad *s, SpSoldier *a, const float *p, int stance)
         return 0;
     for (unsigned i = 0; i < s->count; i++) {
         SpSoldier *b = s->soldiers+i;
-        if (a == b || b->noclip || !Alive(s, b) ||
-            !(s->nav->world->bodies[b->agent.who.slot].contents & 0x02000000))
+        if (a == b || !BlocksWalk(s,b))
             continue;
         float idle[3];
         const float *q = BodyOrigin(s,b,idle);
         float x = p[0]-q[0], y = p[1]-q[1];
-        if (fabsf(p[2]-q[2]) < 72 && x*x+y*y < 30*30 &&
+        /* A pair of authored animation starts can be a fraction of
+           a unit closer than the two nominal player hulls. Allow for
+           rounding only while walking to a partner's precise mark. */
+        float width = q == idle && a->order == ACT_POSITION &&
+                      NavDistance2(p,a->position) <= NAV_WALK_UNITS*NAV_WALK_UNITS ? 29.5f : 30;
+        if (fabsf(p[2]-q[2]) < 72 && x*x+y*y < width*width &&
             NavDistance2(p, q) <= NavDistance2(from, q))
             return 0;
     }
@@ -473,8 +502,7 @@ static int OccupiedAt(SpSquad *s, SpSoldier *a, const float *p)
 {
     for (unsigned i = 0; i < s->count; i++) {
         SpSoldier *b = s->soldiers+i;
-        if (b == a || b->noclip || !Alive(s, b) ||
-            !(s->nav->world->bodies[b->agent.who.slot].contents & 0x02000000))
+        if (b == a || !BlocksWalk(s,b))
             continue;
         float idle[3];
         const float *q = BodyOrigin(s,b,idle);
@@ -516,6 +544,7 @@ static const char *Traverse(SpSquad *s, SpSoldier *a)
         a->hopStep = a->hopRise = 0;
     }
     if (climb) return to[2] < from[2] ? "ladder-down" : "ladder-up";
+    if (edge->ledge == NAV_HIGH_DROP) return "high-drop";
     if (edge->ledge == NAV_CROUCH_JUMP) return "crouch-jump-down";
     if (edge->ledge) return edge->ledge == NAV_STEP_DOWN ? "step-down" : "step-up";
     return edge->window ? "window-climb" : edge->drop ? "jump-down" : "wall-hop";
@@ -576,7 +605,7 @@ static int NarrowPassage(Nav *g, const float *p, int stance)
 static int RegroupRoute(SpSquad *s, SpSoldier *a, int goal, int next)
 {
     Nav *g = s->nav;
-    if (!s->scripted || !g->trace || a->order != ACT_NODE || next < 0)
+    if (!s->scripted || !g->trace || (a->order != ACT_NODE && a->order != ACT_POSITION) || next < 0)
         return next;
     /* JoinLink can be looking for an exit before reaching a junction
        occupied by the group itself. Let it test the alternate link
@@ -594,13 +623,13 @@ static int RegroupRoute(SpSquad *s, SpSoldier *a, int goal, int next)
             !(g->world->bodies[b->agent.who.slot].contents & 0x02000000)) continue;
         NavNode *group = g->nodes+b->goal;
         if (g->world->bodies[group->id.slot].radius <= 0 ||
-            NavDistance2(group->pos,g->nodes[goal].pos) > b->radius*b->radius) continue;
+            (a->order == ACT_NODE && NavDistance2(group->pos,g->nodes[goal].pos) > b->radius*b->radius)) continue;
         float idle[3];
         const float *p = BodyOrigin(s,b,idle);
         /* Plan the last bend before the direct approach takes over.
            A sidestep there can lose sight of the mark and send the
            soldier back to the same junction on every attempt. */
-        if (NavDistance2(p,g->nodes[goal].pos) > NAV_APPROACH*NAV_APPROACH &&
+        if (a->order == ACT_NODE && NavDistance2(p,g->nodes[goal].pos) > NAV_APPROACH*NAV_APPROACH &&
             !NarrowPassage(g,p,a->stance)) continue;
         if (count == g->dangerCount) plan = *g;
         plan.dangers[count++] = (NavDanger){.pos={p[0],p[1],p[2]-72},.radius=30,.height=144,
@@ -619,7 +648,7 @@ static int NextLink(SpSquad *s, SpSoldier *a, int goal)
         SpEntity *target = SpResolve(Host(s),a->follow);
         if (target) return NavFollow(g,a->anchor,goal,a->agent,target->pose.origin);
     }
-    float radius = s->scripted && a->order == ACT_NODE && !a->volume.generation &&
+    float radius = s->scripted && a->order == ACT_NODE && goal == a->goal && !a->volume.generation &&
         g->world->bodies[g->nodes[goal].id.slot].radius > 0 ? a->radius : 0;
     const NavNode *mark = g->nodes+goal;
     if (s->scripted && a->order == ACT_NODE && !a->volume.generation && !radius &&
@@ -730,7 +759,7 @@ static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
         a->anchor = NavNearest(g, Pos(s, a), a->agent);
     if (a->anchor < 0)
         return "no-start-node";
-    if (goal != a->goal) {
+    if (goal != a->goal && a->order != ACT_NODE) {
         /* A moving leader can cross several node boundaries while a
            follower is on one link. Finish that link before replanning,
            unless the leader has doubled back to our starting node. */
@@ -883,6 +912,40 @@ static int Arrive(SpSquad *s, SpSoldier *a, int node)
     return 1;
 }
 
+/* A squad sent to hold an area can spread out among its cover
+   positions. Keep the assigned goal for script queries. A waiting
+   path chain still gets its ordinary arrival at the perimeter. */
+static int AreaCover(SpSquad *s, SpSoldier *a, int goal)
+{
+    Nav *g = s->nav;
+    if (a->arrived || a->volume.generation ||
+        NavDistance2(Pos(s,a),g->nodes[goal].pos) > a->radius*a->radius ||
+        (s->goalListener && s->goalListener(a->agent.who))) return -1;
+    unsigned j;
+    for (j = 0; j < s->count; ++j) {
+        SpSoldier *b = s->soldiers+j;
+        if (b != a && b->order == ACT_NODE && b->goal == goal &&
+            b->agent.team == a->agent.team && Alive(s,b)) break;
+    }
+    if (j == s->count) return -1;
+    int start = NavNearest(g,Pos(s,a),a->agent), best = -1;
+    if (start < 0) return -1;
+    float distance = INFINITY;
+    for (unsigned i = 0; i < g->count; ++i) {
+        NavNode *n = g->nodes+i;
+        if (!n->cover || NavDistance2(n->pos,g->nodes[goal].pos) > a->radius*a->radius ||
+            !NavAllowed(g,i,a->agent)) continue;
+        float d = NavDistance2(n->pos,Pos(s,a));
+        if (d < distance && NavNext(g,start,i,a->agent,NULL) >= 0) {
+            distance = d;
+            best = i;
+        }
+    }
+    if (best < 0 || !NavClaim(g,best,a->agent)) return -1;
+    a->next = -1;
+    return best;
+}
+
 static int Think(SpSquad *s, SpSoldier *a)
 {
     unsigned tick = Host(s)->state.tick;
@@ -939,8 +1002,20 @@ static int Think(SpSquad *s, SpSoldier *a)
         if (!s->scripted || a->order == ACT_COVER || node < 0 ||
             s->nav->world->bodies[s->nav->nodes[node].id.slot].radius <= 0)
             radius = .1f;
-        else
+        else {
             radius = fmaxf(.1f,a->radius);
+            if (!s->nav->nodes[node].cover) {
+                if (a->cover >= 0 && (a->volume.generation ||
+                    !s->nav->nodes[a->cover].cover || !NavAllowed(s->nav,a->cover,a->agent) ||
+                    NavDistance2(s->nav->nodes[a->cover].pos,s->nav->nodes[node].pos) > radius*radius))
+                    Release(s,a);
+                if (a->cover < 0) a->cover = AreaCover(s,a,node);
+                if (a->cover >= 0) {
+                    node = a->cover;
+                    radius = .1f;
+                }
+            }
+        }
         break;
     case ACT_POSITION:
         to = a->position;
@@ -1017,6 +1092,7 @@ static int Think(SpSquad *s, SpSoldier *a)
    Test the final pose even for actors moved by an animation this tick. */
 static int ActorContacts(SpSquad *s)
 {
+    int sampled = 0;
     SpWorld *w = s->nav->world;
     SpHost *h = w->host;
     for (unsigned i = 1; i < h->count; ++i) {
@@ -1029,8 +1105,16 @@ static int ActorContacts(SpSquad *s)
         for (unsigned j = 0; j < s->count; ++j) {
             SpSoldier *a = s->soldiers+j;
             int bit = a->agent.team == NAV_AXIS ? 1 : a->agent.team == NAV_ALLY ? 2 : 4;
-            if (!(teams & bit) || !a->agent.who.slot || !Alive(s,a) ||
-                !s->inVolume(b->id,Pos(s,a))) continue;
+            if (!(teams & bit) || !a->agent.who.slot || !Alive(s,a)) continue;
+            if (!sampled) {
+                if (!s->feet) s->feet = SpAlloc(h,s->capacity*sizeof(*s->feet));
+                if (!s->feet) return 0;
+                for (unsigned k = 0; k < s->count; ++k)
+                    if (s->soldiers[k].agent.who.slot && Alive(s,s->soldiers+k))
+                        ActorShotOrigin(s,s->soldiers+k,s->feet[k]);
+                sampled = 1;
+            }
+            if (!s->inVolume(b->id,s->feet[j])) continue;
             if (!SpEmit(h,b->id,"trigger")) return 0;
             h->queue[h->pending-1].attacker = a->agent.who;
             if (b->trigger == SP_ONCE) {

@@ -266,6 +266,27 @@ static int ChooseRow(Panel *p, int action)
 static int SessionChoice(Panel *p, const char *choice)
 {
     int index, skill;
+    if (!strcmp(choice,"finished")) {
+        /* Enter each mission's difficulty screen, then back out
+           without writing a selection or changing the profile. */
+        if (p->screen != HOME || p->enabled[RESUME] || ChooseRow(p,LIST) != MORE)
+            return SP_MENU_ERROR;
+        int checked = 0;
+        for (int page = 1; page <= 10; ++page) {
+            if (ChooseRow(p,page) != MORE || p->screen != LEVELS) return SP_MENU_ERROR;
+            for (int i = 0; i < menu.count; ++i) {
+                if (menu.levels[i].page != page) continue;
+                if (ChooseRow(p,i) != MORE || p->screen != DIFFICULTY || p->chosen != i ||
+                    ChooseRow(p,BACK) != MORE || p->screen != LEVELS) return SP_MENU_ERROR;
+                ++checked;
+            }
+            if (ChooseRow(p,BACK) != MORE || p->screen != CHAPTERS) return SP_MENU_ERROR;
+        }
+        if (checked != menu.count || ChooseRow(p,BACK) != MORE || p->screen != HOME)
+            return SP_MENU_ERROR;
+        fprintf(stderr,"Campaign finished, Resume disabled, 10 chapters, %d missions checked\n",checked);
+        return SP_MENU_CHECKED;
+    }
     if (!strcmp(choice,"continue")) {
         if (ChooseRow(p,RESUME) != MORE) return SP_MENU_ERROR;
         return ChooseRow(p,YES);

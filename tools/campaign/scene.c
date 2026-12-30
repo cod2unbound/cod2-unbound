@@ -715,7 +715,7 @@ int SpScene(int check, int headless)
             if (!view.training) end = host->state.tick + 100;
         } else Publish(&journal,mission,&player);
     }
-    if (check && managed) {
+    if (check && managed && !headless) {
         unsigned tick = host->state.tick;
         SDL_Event lost = {.window = {.type = SDL_WINDOWEVENT, .windowID = UINT32_MAX,
                                      .event = SDL_WINDOWEVENT_FOCUS_LOST}};
@@ -753,6 +753,12 @@ int SpScene(int check, int headless)
             const char *row = command;
             if (!Training(&row,host->state.tick,&view.capture)) { ok = 0; break; }
             if (host->state.tick && !(host->state.tick%400)) view.capture = 1;
+            /* The next player command consumes the cut and publishes
+               the new camera transform. Capture that first view. */
+            if (mission->world->blockedButtons & SP_CAMERA_CUT) {
+                fprintf(stderr,"Camera cut %u\n",host->state.tick);
+                if (!R_HasPendingScreenshot()) view.capture = 1;
+            }
         } else if (check && ((!view.resumed && !Replay(host->state.tick,view.fixture,checkMark)) ||
                              (view.training && !Training(&input,host->state.tick,&view.capture)))) {
             ok = 0;
