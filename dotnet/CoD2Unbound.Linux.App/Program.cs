@@ -12,12 +12,16 @@ internal sealed partial class Window
         try
         {
             if (LinuxDisplays.TryRunProbe(args)) return 0;
+            SetIdentity();
             if (gtk_init_check(0, 0) == 0)
             {
                 Console.Error.WriteLine("Open CoD2 Unbound from a graphical desktop.");
                 return 1;
             }
             initialized = true;
+            // gtk_init derives a capitalized default class from the process name.
+            gdk_set_program_class(DesktopId);
+            gtk_window_set_default_icon_from_file(Path.Combine(AppContext.BaseDirectory, "Assets", "mark-372.png"), 0);
             return Run(args);
         }
         catch (Exception error)

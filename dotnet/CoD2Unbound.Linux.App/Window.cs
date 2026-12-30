@@ -50,8 +50,9 @@ internal sealed partial class Window
         display=LinuxDisplays.Selected(panels);
         app=host.Session;
         ui=context;
-        ConfigureTheme();
         win=gtk_window_new(0);
+        ConfigureTheme();
+        Header(win);
         gtk_window_set_title(win,"CoD2 Unbound");
         InstallCommands();
         gtk_window_set_position(win,1);

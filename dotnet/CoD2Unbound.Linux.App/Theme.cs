@@ -127,7 +127,8 @@ internal sealed partial class Window
     private const string BaseStyle = """
             * { font-family: "DejaVu Sans"; font-size: 13px; color: #f3eddf; text-shadow:none; }
             window,dialog,menu,popover { background-color:#10120f; }
-            headerbar, headerbar:backdrop { background:#171a14; }
+            headerbar, headerbar:backdrop { background:#0b0d0c; border:0; box-shadow:none; min-height:36px; padding:0 10px; }
+            headerbar button.titlebutton { padding:3px; min-width:20px; min-height:20px; border-radius:50%; }
             tooltip { background:#171a14; }
             combobox button { padding:2px 6px; }
             entry,button { background: #2a2c25; border: 1px solid #51534a; border-radius: 20px; padding: 6px 14px; min-height: 20px; min-width: 0; box-shadow: inset 0 1px rgba(255,255,255,0.07); }
@@ -170,7 +171,7 @@ internal sealed partial class Window
     private const string LightStyle = """
             * { color:#26251d; }
             window,dialog,menu,popover { background-color:#efe8d8; }
-            headerbar, headerbar:backdrop, tooltip { background:#f7f2e6; }
+            headerbar, headerbar:backdrop, tooltip { background:#efe8d8; }
             entry,button { background:rgba(255,255,255,.55); border-color:rgba(80,70,40,.20); box-shadow:inset 0 1px rgba(255,255,255,.6); }
             entry {background:rgba(255,255,255,.70); caret-color:#6b4a12;}
             button:hover,button#quiet:hover,menuitem:hover { background:#fffdf7; }
