@@ -133,7 +133,7 @@ struct Dispatch: Codable, Equatable, Sendable {
     static let bundled = [
         Dispatch(stamp: "PREVIEW", title: "CoD2 Unbound 0.7.0", summary: "Play on Linux with both editions. On Mac and Windows, copy game files from disc or invite friends to a private match. Try touch controls in your browser.",
                  link: "https://github.com/cod2unbound/cod2-unbound/releases"),
-        Dispatch(stamp: "AHEAD", title: "What’s next", summary: "We’re testing Linux on more computers, including Steam Deck.",
+        Dispatch(stamp: "AHEAD", title: "What’s next", summary: "We plan to test Linux on more computers and Steam Deck.",
                  link: "https://github.com/cod2unbound/cod2-unbound/blob/main/docs/ROADMAP.md"),
     ]
 }
