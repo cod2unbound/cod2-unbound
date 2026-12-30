@@ -155,8 +155,9 @@ accepting the position.
 * On staged soldiers the upper clip supplies the note clock for the
   three aiming directions. Their weights are applied on each draw.
   The original blend curves and tree masks are unknown. The landing
-  camera interpolates the three-joint rig at the script clock and holds
-  the final sample through the pause between clips. Other animated
+  and armored car cameras interpolate the view and feet joints at the
+  script clock, with or without a separate origin joint. They hold the
+  final sample through the pause between clips. Other animated
   attachments still use their bind pose. The attachment
   queries enumerate head, hat, weapon and second hand in rig order.
 * A grenade flight advances in 50 ms steps. The original launch

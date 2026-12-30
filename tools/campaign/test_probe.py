@@ -293,6 +293,22 @@ class ScriptTests(unittest.TestCase):
         """)
         self.assertEqual(row['result'], 'stopped function complete')
 
+    def test_delta_camera_has_no_separate_origin_joint(self):
+        import calls_data
+        import io
+        # The delta track is consumed before reading the remaining joints.
+        # Removing the identity origin shifts both the channels and their
+        # rotation flags. Camera and feet must still move together.
+        channels = (struct.pack('<HhH6f', 1, 8192, 2, 1, 2, 3, 5, 6, 7)
+                    +struct.pack('<HH3f', 0, 1, 0, 0, 8)+bytes(1))
+        tags = b'tag_view_cam\0tag_guy_feet\0'
+        plain, delta = [], []
+        calls_data.animation_notes(io.BytesIO(bytes([0,2])+b'tag_origin\0'+tags+bytes(4)+channels),
+                                   3, 2, plain)
+        calls_data.animation_notes(io.BytesIO(bytes([0,1])+tags+channels), 2, 2, delta)
+        self.assertEqual(len(plain), 1)
+        self.assertEqual(delta, plain)
+
     def test_camera_track_holds_last_pose(self):
         import calls_data
         import io
