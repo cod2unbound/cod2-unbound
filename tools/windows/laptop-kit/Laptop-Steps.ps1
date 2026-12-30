@@ -179,6 +179,29 @@ $Steps = @(
             ForEach-Object { "$($_.Name) $($_.VersionInfo.FileVersion)" } |
             Set-Content (Join-Path $Results 'directx-files.txt')
     }
+    Add-KitStep 'frame-wait' 'Compare frame spacing with 0.6.3 on this PC' {
+        if (Test-KitOfflineArmRehearsal) {
+            throw [NotSupportedException]::new('OWED: run the frame wait check on physical x64 Windows.')
+        }
+        $log = New-RunContext 'timing'
+        $run = Start-KitProcess (Join-Path $Kit 'probes\frame-wait.exe') '' $log.Folder -NoWindow
+        $result = Complete-KitProcess $run $log.Evidence 240
+        if ($result.ExitCode -eq 77) {
+            throw [NotSupportedException]::new('OWED: use a local Windows console on AC power.')
+        }
+        if ($result.TimedOut -or $result.ExitCode -ne 0) { throw 'The frame wait probe did not finish.' }
+        $summary = [IO.File]::ReadAllText($result.Stdout)
+        if ($summary -notmatch 'QPC_Hz=(\d+)') { throw 'Missing performance counter frequency.' }
+        $frequency = $Matches[1]
+        $trace = Join-Path $log.Evidence 'intervals.csv'
+        Copy-Item -LiteralPath (Join-Path $log.Folder 'intervals.csv') -Destination $trace
+        $python = Join-Path $Kit 'frame-analyser\python.exe'
+        $report = & $python -I -X utf8 (Join-Path $Kit 'frame_wait.py') $trace $frequency
+        $code = $LASTEXITCODE
+        $report | Set-Content -LiteralPath (Join-Path $log.Evidence 'comparison.txt') -Encoding UTF8
+        if ($code -ne 0) { throw 'Frame spacing check failed. See timing\comparison.txt.' }
+        $script:KitStepDetail = $report[-1]
+    }
     Add-KitStep 'shaders' 'Stock shaders on the Windows compiler' { Invoke-KitShaderTable }
     Add-KitStep 'firewall-before' 'Firewall rules before first start' { Save-KitFirewallStep 'before' }
     Add-KitStep 'key' 'Windows reads the sample key' {

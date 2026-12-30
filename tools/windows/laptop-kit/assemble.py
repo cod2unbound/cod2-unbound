@@ -73,6 +73,8 @@ def assemble(args):
                     shutil.copyfileobj(source, output)
 
         for path in HERE.iterdir():
+            if path.name == "build-frame-wait.py":
+                continue
             if path.suffix in {".ps1", ".md", ".cfg", ".cs", ".py", ".sh", ".applescript"} or path.name == "jpeg-probe.patch":
                 copy_file(path, kit / path.name)
         source_root = HERE.parents[2]
@@ -83,6 +85,12 @@ def assemble(args):
                   kit / "launcher-fixtures/directory.json")
         copy_file(args.probe, kit / "probes/media-probe.exe")
         copy_file(args.stack_probe, kit / "probes/stack-probe.exe")
+        revision = subprocess.check_output(
+            ["git", "-C", str(source_root), "rev-parse", "--verify", "--end-of-options",
+             args.engine + "^{commit}"], text=True).strip()
+        if f"A=v0.6.3 B={revision} QPC_Hz=".encode("ascii") not in args.frame_wait_probe.read_bytes():
+            raise ValueError("Frame wait probe does not match the kit engine revision")
+        copy_file(args.frame_wait_probe, kit / "probes/frame-wait.exe")
         copy_file(args.key_probe, kit / "probes/test-key.exe")
         if args.wine:
             copy_fixtures(args, kit)
@@ -134,7 +142,7 @@ def assemble(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    for argument in ("baseline", "release", "previous", "probe", "stack-probe", "key-probe",
+    for argument in ("baseline", "release", "previous", "probe", "stack-probe", "key-probe", "frame-wait-probe",
                      "frame-python", "output"):
         parser.add_argument(f"--{argument}", required=True, type=Path)
     for argument in ("wine", "windows-original", "windows-cod2x"):

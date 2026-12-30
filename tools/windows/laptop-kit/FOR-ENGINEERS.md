@@ -2,6 +2,42 @@
 
 Each run writes a dated directory under results. The first line of automatic-checks.txt records the Windows release, edition and build. The text checklist records what the tester saw and any skipped or blocked cases. The temporary session directory is removed after the evidence and before/after comparisons have been written. Copy any needed local demo out of that directory before ending the run and review it separately.
 
+## Windows frame wait
+
+Run the offline `frame-wait` step on a quiet physical x64 PC on AC power
+before shipping a changed limiter. A virtual machine, a skipped step or a
+run through Remote Desktop cannot qualify it. No game files are needed.
+Allow about two minutes. Keep the PC idle during the comparison.
+
+From the checkout, stage the exact engine commit passed to `assemble.py`
+and build in the kit's x64 MinGW environment. The reference is pinned to
+v0.6.3. Both commits must be available locally.
+
+```sh
+python3 -B tools/windows/laptop-kit/build-frame-wait.py "$engine" "$work/wait"
+cd "$work/wait"
+x86_64-w64-mingw32-gcc -std=gnu99 -O2 -Wall -Wextra -Wundef -Werror -fwrapv \
+  -static -Wl,--no-insert-timestamp old.c candidate.c measure.c -lwinmm -lwinpthread -o frame-wait.exe
+```
+
+Pass `--frame-wait-probe "$work/wait/frame-wait.exe"` to `assemble.py`.
+The probe runs the Original client cap loop from each revision with an
+empty event queue, the real Windows clocks and a 1 ms timer period.
+It measures the wait alone. Check presentation separately in both games.
+
+In `results/<run>/frame-wait/timing`, keep `stdout.txt` (commits, counter
+frequency and thread CPU use when available), `intervals.csv` and `comparison.txt`. To replay the gate, run
+`python frame_wait.py intervals.csv <QPC_Hz>` with that run's frequency.
+Each cap uses four blocks in reference, candidate, candidate, reference
+order. Each block warms up for 32 frames and measures 1,000 intervals.
+At caps 60, 125, 250 and 333 the integer budgets are 16, 8, 4 and 3 ms.
+
+For every block the 5th and 95th percentiles must be within 0.20 ms of the
+budget. Neither candidate spread may exceed the wider reference spread by
+more than 0.10 ms. The Windows 10 reference stayed within a 0.041 ms spread.
+A timer change widened it to over 1 ms even when the median barely moved.
+A noisy reference invalidates the run. Repeat the whole check on an idle PC.
+
 ## Earlier Windows VM coverage
 
 The guest ran Windows 11 ARM64 build 26300.9457 with Windows PowerShell 5.1.26100.9457, emulated x64 engine binaries and a 640 × 480 Microsoft Basic Display Driver. The lab wrapper supplied the x64 guard value in the script process and used a restricted token for the signed-in account. Native script checks covered manual folder selection, missing archives, install junction resolution, profile junction rejection, Credential Manager, both extracted ZIP servers, the two standing Toujane replays and all 22 four-player replay runs. Original 1.3 drew menu and Toujane captures in Direct3D 9 and DirectX 7 mode. CoD2x exited before graphics initialization with WMI error 0x80004005 on `Win32_BaseBoard.Manufacturer`. The guest exposed zero baseboard rows even to SYSTEM. The laptop must establish CoD2x client startup and hardware presentation.
