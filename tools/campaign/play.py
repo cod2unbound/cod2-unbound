@@ -95,6 +95,12 @@ def drive_route(lines):
                 ticks, radius, keys = 0 if until == 'plant' else int(until), 0, '.'
                 if until != 'plant' and not 1 <= ticks <= 72000:
                     raise ValueError
+            elif words[0] == 'move':
+                _, length, yaw, keys = words
+                ticks, x, z = int(length), float(yaw), -1
+                if (not 1 <= ticks <= 72000 or abs(x) > 360 or
+                        set(keys) - set('wasdxcz') or not set(keys).intersection('wasd')):
+                    raise ValueError
             elif words[0] in ('look', 'watch'):
                 if words[0] == 'watch':
                     _, length, pitch, keys = words

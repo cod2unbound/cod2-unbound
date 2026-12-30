@@ -9,6 +9,20 @@ static int Floor(void *context, const float *from, const float *to, int stance)
 
 int main(void)
 {
+    SpLeg route[] = {{.ticks=30},{.ticks=2,.point={-75,0,-1},.radius=14,.keys="wx"},
+                     {.ticks=5,.point={0,0,-1},.radius=-1,.keys="hf"}};
+    unsigned leg = 0;
+    SpObservation exposed = {.tick=29,.warning=1,.seen=1,.pitch=3};
+    SpControls step;
+    CHECK(!SpDriveMove(route,3,&leg,&exposed,&step) && !leg);
+    exposed.tick++;
+    CHECK(SpDriveMove(route,3,&leg,&exposed,&step) && leg == 1 && route[1].ticks == 1);
+    CHECK(!strcmp(step.keys,"wx") && step.yaw == -75 && step.pitch == 3);
+    exposed.reply = 'n';
+    CHECK(!SpDriveMove(route,3,&leg,&exposed,&step) && route[1].ticks == 1);
+    exposed.reply = 0;
+    CHECK(SpDriveMove(route,3,&leg,&exposed,&step) && leg == 2);
+    CHECK(!SpDriveMove(route,3,&leg,&exposed,&step) && route[2].ticks == 5);
     /* A prone turn can stop short even after the requested yaw has
        reached the target. A turret instead tracks the commanded aim. */
     SpObservation onFoot = {.pitch=5,.yaw=118}, atGun = onFoot;

@@ -18,6 +18,24 @@ void SpDriveFacing(SpObservation *o, const float *view)
     o->yaw = remainderf(view[1],360);
 }
 
+/* A player can keep running instead of stopping to aim in an exposed
+   doorway. Only a timed movement leg can take priority over a warning.
+   A preceding compass deadline still expires while aiming. */
+int SpDriveMove(SpLeg *legs, unsigned count, unsigned *index,
+                const SpObservation *o, SpControls *out)
+{
+    unsigned i = *index;
+    if (i >= count || o->reply || o->mounted) return 0;
+    if (!legs[i].radius && legs[i].ticks && o->tick >= legs[i].ticks) ++i;
+    if (i >= count) return 0;
+    SpLeg *leg = legs+i;
+    if (!leg->ticks || leg->radius <= 0 || leg->point[2] != -1) return 0;
+    *out = (SpControls){o->pitch,leg->point[0],""};
+    strcpy(out->keys,leg->keys);
+    *index = i + (--leg->ticks == 0);
+    return 1;
+}
+
 /* Alternating forward and reverse headings can move on every tick
    without getting anywhere. Count only uninterrupted automatic walks. */
 int SpDriveLoop(SpWalkProgress *walk, const float *p, int walking)

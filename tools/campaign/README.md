@@ -408,6 +408,11 @@ For a known route, give `--route FILE` a private text file. Use up to
   combat and detours. Check the route for hazards such as minefields.
 * `look TICKS YAW PITCH KEYS` faces a direction and holds controls for
   the given number of input ticks. A negative pitch looks up.
+* `move TICKS YAW KEYS` keeps moving on foot even under fire. It holds
+  the current pitch and uses only movement, jump and stance keys.
+  For example, `move 30 40 s` backs away instead of stopping to shoot.
+  After a timed compass leg it starts at the deadline, even when
+  taking cover. Menus, frozen controls and mounted guns take priority.
 * `watch TICKS PITCH KEYS` looks along the compass bearing at a fixed
   pitch. Use `h` to watch through a scope. When an objective has several
   dots and no main position, scan them in turn every five seconds.
@@ -438,7 +443,8 @@ around obstacles. It also backs up if 14 successive pivot commands
 leave the heading unchanged. For a visible gun or tank it uses estimated braking
 and retreat distances of 1,200 and 480 units to leave room for a blast.
 The recovery timing and steering thresholds are test choices.
-Combat pauses a leg and keeps its crouch or prone stance while firing.
+Except during a `move`, combat pauses a leg and keeps its crouch or
+prone stance while firing.
 Compass navigation resumes after the last leg.
 The steering distances, aim samples, fire cadence, fog threshold, recovery
 and withdrawal delays are test choices. They do not set game rules.
