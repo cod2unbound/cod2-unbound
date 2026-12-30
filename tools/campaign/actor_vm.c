@@ -76,6 +76,19 @@ static SpSoldier *Soldier(scr_entref_t ref)
         Failure("soldier", ref.entnum);
     return a;
 }
+static void ForgetLink(SpSoldier *a)
+{
+    a->anchor = a->next = a->agent.avoid = -1;
+    a->hopRise = a->hopStep = 0;
+}
+
+void ActorVMRelocated(SpId id)
+{
+    if (!vm.squad.nav) return;
+    SpSoldier *a = ActorFor(&vm.squad,id);
+    if (a) ForgetLink(a);
+}
+
 static int NodeIndex(SpId id)
 {
     for (unsigned i = 0; i < vm.graph.count; i++)
@@ -200,8 +213,7 @@ static int AdvanceSquad(void)
         const char *hold = e ? SpRead(vm.graph.world->records+a->agent.who.slot,"holdfire") : NULL;
         a->pacifist = !armed || (hold && atoi(hold));
         if (MissionAnimating(a->agent.who)) {
-            a->anchor = a->next = -1;
-            a->hopRise = a->hopStep = 0;
+            ForgetLink(a);
             a->passive = 1;
         }
         int follows = player && player != a && player->friendlyChain.generation &&
@@ -845,8 +857,7 @@ static void TraverseMode(scr_entref_t ref)
         Failure("traverse-mode",ref.entnum);
     a->noclip = !strcmp(mode,"noclip");
     /* An authored crossing may finish on the other side of a wall. */
-    a->anchor = a->next = -1;
-    a->hopRise = a->hopStep = 0;
+    ForgetLink(a);
 }
 static void Allowed(scr_entref_t ref)
 {

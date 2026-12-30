@@ -330,6 +330,17 @@ void Scr_GetObjectField(unsigned cls, int n, int field)
     }
 }
 
+static void AssignOrigin(SpEntity *e)
+{
+    float p[3];
+    Scr_GetVector(0,p);
+    if (memcmp(p,e->pose.origin,sizeof(p))) {
+        memcpy(e->pose.origin,p,sizeof(p));
+        /* Script placement moves the start of the route, not its goal. */
+        ActorVMRelocated(e->pose.id);
+    }
+}
+
 int Scr_SetObjectField(unsigned cls, int n, int field)
 {
     if (cls == 1) {
@@ -340,8 +351,10 @@ int Scr_SetObjectField(unsigned cls, int n, int field)
     if (VehicleField(e->pose.id,fields[field],1)) return 1;
     if (ActorVMField(e->pose.id, fields[field], 1)) return 1;
     if (!strcmp(kinds[field], "actor")) return 0;
-    if (field == 5 || field == 6)
-        Scr_GetVector(0, field == 5 ? e->pose.origin : e->pose.angles);
+    if (field == 5)
+        AssignOrigin(e);
+    else if (field == 6)
+        Scr_GetVector(0,e->pose.angles);
     else if (!Scr_GetType(0))
         Write(n, fields[field], NULL);
     else if (!strcmp(kinds[field],"int")) {
@@ -1001,7 +1014,7 @@ static void Roll(scr_entref_t ref) { Motion(ref, 1, 2); }
 
 static void Origin(scr_entref_t r) { Scr_AddVector(Entity(r.classnum, r.entnum)->pose.origin); }
 static void Angles(scr_entref_t r) { Scr_AddVector(Entity(r.classnum, r.entnum)->pose.angles); }
-static void SetOrigin(scr_entref_t r) { Scr_GetVector(0, Entity(r.classnum,r.entnum)->pose.origin); }
+static void SetOrigin(scr_entref_t r) { AssignOrigin(Entity(r.classnum,r.entnum)); }
 static void SetAngles(scr_entref_t r) { Scr_GetVector(0, Entity(r.classnum,r.entnum)->pose.angles); }
 static void EntNumber(scr_entref_t r) { Scr_AddInt(Entity(r.classnum,r.entnum)->pose.id.slot); }
 static void PlayerAngles(scr_entref_t r) { Scr_AddVector(Entity(r.classnum, r.entnum)->pose.angles); }

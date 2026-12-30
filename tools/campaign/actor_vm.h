@@ -21,6 +21,7 @@ SP_API int SpActorSweep(const char *, const unsigned char *, size_t, int (*)(Nav
 void ActorVMImpact(SpId,SpId,int,const float *,const float *);
 void ActorVMBind(void);
 void ActorVMReady(SpWorld *);
+void ActorVMRelocated(SpId);
 int ActorVMField(SpId, const char *, int);
 int ActorVMTick(void);
 int ActorVMPending(void);
