@@ -64,6 +64,10 @@ void Sys_WaitForFrame(uint64_t deadline)
     uint64_t now = MacSystem_Nanoseconds();
     if (deadline <= now)
         return;
+    /* Late event polls can overestimate the cost of the much shorter
+     * final sleep. Limit the busy tail to 50 us on the Mach clock. */
+    if (state.margin > 50000)
+        state.margin = 50000;
     frameSlice_t slice = FrameWait_Plan(&state, now, deadline);
     if (observeWait)
         observeWait(now, slice.end, 0);
