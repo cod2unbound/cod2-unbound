@@ -43,8 +43,28 @@ void SpDropWaitOutputs(unsigned thread, unsigned name)
     }
 }
 
+/* An actor can point back to itself directly or through its current event.
+   The VM counts references beyond the first. Only inspect a struct whose
+   sole reference is this field. A shared event can still expose its owner. */
+static unsigned PrivateActorReferences(const VariableValueInternal *vars, unsigned id)
+{
+    unsigned count = 0;
+    for (unsigned field = FindNextSibling(id); field; field = FindNextSibling(field)) {
+        if (GetVarType(field) != VAR_POINTER) continue;
+        unsigned object = FindObject(field);
+        if (object == id)
+            ++count;
+        else if (GetVarType(object) == 19 && !vars[object].u.o.refCount) {
+            for (unsigned child = FindNextSibling(object); child; child = FindNextSibling(child))
+                if (GetVarType(child) == VAR_POINTER && FindObject(child) == id)
+                    ++count;
+        }
+    }
+    return count;
+}
+
 /* The class map owns the initial reference. A self-wait contributes a
-   thread self and a pause value, plus one shared pause key. Any other
+   thread self and a pause value, plus one shared pause key. Any outside
    reference (including a timer, array or another listener) keeps it live. */
 int SpCorpseUnreferenced(unsigned slot)
 {
@@ -61,7 +81,9 @@ int SpCorpseUnreferenced(unsigned slot)
             }
         }
     }
-    return vars[id].u.o.refCount == (waits ? 2*waits + 1 : 0);
+    unsigned local = waits ? 2*waits + 1 : 0;
+    unsigned refs = vars[id].u.o.refCount;
+    return refs == local || refs == local + PrivateActorReferences(vars,id);
 }
 
 static void ArchiveValue(SpBuffer *out, unsigned type, VariableUnion value)
