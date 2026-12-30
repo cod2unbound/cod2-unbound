@@ -705,6 +705,34 @@ class ScriptTests(unittest.TestCase):
         row = sweep.run_script(BUILD/'campaign_script', 'demo', setup + sweep.script_input({'maps/demo.gsc': body}))
         self.assertEqual(row['result'], 'stopped function complete')
 
+    def test_trigger_listener_keeps_type_of_departing_vehicle(self):
+        body = b"""
+        main() {
+            v = getent("carrier","targetname");
+            level thread check_type();
+            level thread remove_carrier();
+            level notify("crossed", v);
+            wait .05;
+            if (!isdefined(level.seen)) missing_listener();
+            complete();
+        }
+        remove_carrier() {
+            level waittill("crossed", v);
+            v delete();
+        }
+        check_type() {
+            level waittill("crossed", v);
+            if (isdefined(v)) wrong_order();
+            if (v.vehicletype != "runner") wrong_type();
+            level.seen = true;
+        }
+        """
+        blob = (b'classname\0script_vehicle\0targetname\0carrier\0'
+                b'vehicletype\0runner\0\0')
+        setup = f'entities {len(blob)}\n'.encode() + blob + b'field string vehicletype\n'
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', setup + sweep.script_input({'maps/demo.gsc': body}))
+        self.assertEqual(row['result'], 'stopped function complete')
+
     def test_authored_struct_and_node_types(self):
         payload = sweep.script_input({'maps/demo.gsc': b"""
             main() {

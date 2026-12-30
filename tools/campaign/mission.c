@@ -651,17 +651,17 @@ static void PushAttacker(SpHost *h, SpId attacker)
     Scr_AddUndefined();
 }
 
-/* Radiant script fields live in the host records while the entity is
-   active. Another listener woken by this same notify can still hold the
-   VM object after delete. Keep its dynamic values on that object, never
-   on the next occupant of the slot. Native methods stay unavailable. */
+/* A listener woken by the same notify can still hold the VM object
+   after delete. This includes a vehicle crossing a trigger at the end
+   of its route. Keep its type and authored script fields on that object,
+   never on the next occupant of the slot. Native methods stay unavailable. */
 static void RetainScriptFields(unsigned slot)
 {
     extern unsigned Scr_GetEntityId(int,int), GetVariable(unsigned,unsigned), FindVariable(unsigned,unsigned);
     Record *r = records+slot;
     for (unsigned j = 0; j < r->count; ++j) {
         Pair pair = r->fields[j];
-        if (!pair.value || strncasecmp(pair.key,"script_",7)) continue;
+        if (!pair.value || (strncasecmp(pair.key,"script_",7) && strcasecmp(pair.key,"vehicletype"))) continue;
         for (unsigned f = 0; f < fieldCount; ++f) {
             if (strcasecmp(pair.key,fields[f])) continue;
             unsigned object = Scr_GetEntityId(slot,0);

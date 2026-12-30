@@ -97,6 +97,9 @@ We infer that it has no physical chassis. It follows the authored points
 through terrain, still checks trigger crossings and sends normal waypoint
 and end notifications. On Decoy Town a chassis trace stopped these carriers
 short of their final markers and prevented the next group from entering.
+If the end listener deletes a vehicle during a trigger crossing, the other
+listeners for that crossing can still read its type from the event argument.
+The vehicle stays deleted.
 
 Vehicle damage uses the world's health and death event. A script that
 replaces a temporary health buffer with a lower value resets the baseline
