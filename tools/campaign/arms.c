@@ -142,35 +142,6 @@ static int ThrowProfile(int index, float *speed, float *fuse, int *gravity)
     return 1;
 }
 
-/* Test the actual ballistic arc, not just sight to the intended victim.
-   A straight sight line can clear a low wall and still land at a friend's feet. */
-static int TryThrow(SpId owner, int index, const float *from, const float *to)
-{
-    const WeaponDef *def = Definition(index);
-    if (!def || def->iProjectileSpeed <= 0) return 0;
-    SpWorld *world = arms.mission->world;
-    SpPlayer *player = world->host->context;
-    float dt = SP_TICK_MS*.001f;
-    float distance = hypotf(to[0]-from[0],to[1]-from[1]);
-    float time = dt*fmaxf(5,ceilf(distance/(.8f*def->iProjectileSpeed*dt)));
-    if (time*1000 >= def->iFuseTime) return 0;
-    vec3_t previous, point, mins = {-1,-1,-1}, maxs = {1,1,1};
-    memcpy(previous,from,sizeof(previous));
-    for (unsigned step = 1; step*dt <= time; ++step) {
-        float t = step*dt;
-        for (int j = 0; j < 3; ++j) point[j] = from[j]+(to[j]-from[j])*(t/time);
-        point[2] += .5f*player->ps.gravity*t*(time-t);
-        trace_t hit = {0};
-        SpTrace(world,&hit,previous,point,mins,maxs,0x2806831);
-        if (hit.startsolid || (hit.fraction < 1 && t+dt < time)) return 0;
-        memcpy(previous,point,sizeof(previous));
-    }
-    SpProjectile *g = SpFreeProjectile(arms.grenades);
-    if (!g || !ThrowTo(index,from,to,0)) return 0;
-    g->owner = owner;
-    return 1;
-}
-
 int SpArmsInit(SpMission *mission)
 {
     arms.mission = mission;
@@ -179,7 +150,6 @@ int SpArmsInit(SpMission *mission)
     mission->line = SpLine;
     mission->projectiles = arms.grenades;
     mission->throwTo = ThrowTo;
-    mission->tryThrow = TryThrow;
     mission->throwProfile = ThrowProfile;
     mission->projectileContact = SpContactProjectile;
     mission->grenadeSweep = SpGrenadeSweep;

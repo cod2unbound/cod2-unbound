@@ -45,7 +45,7 @@ internal sealed partial class Window
     {
         if (launcher.Hosting.LoopbackOnly) return;
         using var stop = new CancellationTokenSource();
-        nint dialog = gtk_dialog_new();
+        nint dialog = Dialog();
         gtk_window_set_transient_for(dialog, win);
         gtk_window_set_modal(dialog, true);
         gtk_window_set_title(dialog, "Competitive rules");

@@ -12,8 +12,9 @@ internal sealed partial class Window
     readonly LinuxFileDialogs dialogs = new();
     readonly GtkContext ui;
     LinuxHomeState? home;
+    string homePlayer = "Player";
     LinuxDisplay? display;
-    nint win, area, content, svg;
+    nint win, area, content, svg, titleBar;
     bool working, queued, closed, quitting, endReview;
     string notice="";
     LinuxPage? nextPage;
@@ -50,8 +51,11 @@ internal sealed partial class Window
         display=LinuxDisplays.Selected(panels);
         app=host.Session;
         ui=context;
-        ConfigureTheme();
         win=gtk_window_new(0);
+        ConfigureTheme();
+        titleBar = Widget(Header(win), "skybar");
+        On(titleBar, "draw", (DrawCallback)Draw, true);
+        FollowDesktopEntry();
         gtk_window_set_title(win,"CoD2 Unbound");
         InstallCommands();
         gtk_window_set_position(win,1);
@@ -90,14 +94,14 @@ internal sealed partial class Window
     }
     Task<LinuxQuitAnswer> AskQuitAsync(LinuxQuitQuestion question)
     {
-        var dialog=gtk_dialog_new();
+        var dialog=Dialog();
         gtk_window_set_transient_for(dialog,win);
         gtk_window_set_modal(dialog,true);
         gtk_window_set_title(dialog,question.Title);
-        gtk_container_add(gtk_dialog_get_content_area(dialog),Card(Text(question.Title,"heading"),Text(question.Message)));
-        gtk_dialog_add_button(dialog,"Cancel",-6);
-        if(question.Secondary!=null)gtk_dialog_add_button(dialog,question.Secondary,2);
-        Widget(gtk_dialog_add_button(dialog,question.Primary,1),"primary");
+        gtk_container_add(gtk_dialog_get_content_area(dialog), Card(Row(Icon("circle-alert", 24), Text(question.Message))));
+        DialogAction(dialog,"Cancel",-6);
+        if(question.Secondary!=null)DialogAction(dialog,question.Secondary,2);
+        Widget(DialogAction(dialog,question.Primary,1),"primary");
         gtk_dialog_set_default_response(dialog,-6);
         gtk_widget_show_all(dialog);
         int answer=gtk_dialog_run(dialog);
@@ -113,11 +117,19 @@ internal sealed partial class Window
         queued=true;
         ui.Post(_=>{ queued=false; if(!working&&!closed)Queue(()=>Task.CompletedTask,false); },null);
     }
-    void Queue(Func<Task> work,bool clear=true)
+    void Queue(Func<Task> work,bool clear=true, bool keepEditorFocus = false)
     {
         if(working||closed)return;
         working=true;
         ui.Post(async _=>{
+            // On Tab, focus has already moved since the previous field lost it.
+            // Remember a setting name, never a GTK pointer across a rebuild.
+            string? editor = null;
+            if (keepEditorFocus && !closed)
+            {
+                nint focus = gtk_window_get_focus(win);
+                editor = settingEditors.FirstOrDefault(pair => pair.Value == focus).Key;
+            }
             try
             {
                 if(clear)notice="";
@@ -150,7 +162,25 @@ internal sealed partial class Window
                     await RefreshDisplayPaneAsync();
                 if(launcher.Desktop.Page==LinuxPage.Library && lastPage!=LinuxPage.Library)
                     await LibraryInitialAsync();
-                if(launcher.Desktop.Page==LinuxPage.Home)home=await launcher.ReadHomeAsync();
+                if (launcher.Desktop.Page == LinuxPage.Home)
+                {
+                    home = await launcher.ReadHomeAsync();
+                    homePlayer = "Player";
+                    if (home.ActiveLoadout != null && !launcher.Game.Running)
+                    {
+                        var mode = home.Selected == GameEdition.Original ? ConfigDialect.Stock : ConfigDialect.Cod2x;
+                        try
+                        {
+                            var name = await ConfigProfileStore.ReadPlayerNameAsync(app.Folders.Data, mode, preserveColors: true);
+                            if (!string.IsNullOrWhiteSpace(name) && name != SetupPlayer.Unknown)
+                                homePlayer = name;
+                        }
+                        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                        {
+                            // The player chip still opens the editor when a profile is unavailable.
+                        }
+                    }
+                }
             }
             catch(Exception e)
             {
@@ -160,7 +190,12 @@ internal sealed partial class Window
             finally
             {
                 working=false;
-                if(!closed)Render();
+                if (!closed)
+                {
+                    Render();
+                    if (editor != null && settingEditors.TryGetValue(editor, out var field))
+                        gtk_widget_grab_focus(field);
+                }
             }
         },null);
     }
@@ -178,50 +213,62 @@ internal sealed partial class Window
     nint Sidebar()
     {
         bool visible = launcher.Desktop.SidebarVisible;
-        var toggle = Button(visible ? "«" : "»", () => Execute(ShellCommand.ToggleSidebar), "quiet");
         var title = visible ? "Hide sidebar" : "Show sidebar";
+        var toggle = Button("", () => Execute(ShellCommand.ToggleSidebar), "quiet", icon: "panel-left");
         RecordingAccessible(toggle, title);
         gtk_widget_set_tooltip_text(toggle, title + " (Ctrl+Shift+S)");
         if (!visible)
         {
-            gtk_widget_set_margin_top(toggle, 24);
+            gtk_widget_set_margin_top(toggle, 16);
             gtk_widget_set_valign(toggle, 1);
             return toggle;
         }
 
-        // Keep the decorative glyph out of the button's spoken name.
-        static nint WithIcon(nint button, string name, string glyph)
+        nint Item(nint button)
         {
-            var label = gtk_bin_get_child(button);
-            gtk_label_set_xalign(label, 0);
-            gtk_label_set_markup(label, $"<span font_family='FluentSystemIcons-Regular' size='larger'>{glyph}</span>   {name}");
-            RecordingAccessible(button, name);
+            gtk_button_set_alignment(button, 0, .5f);
             return button;
         }
 
-        // Use the keyboard command path so changing pages also closes Jump,
-        // shortcut help and the hosted server menu.
-        nint PageButton(ShellCommand command, string glyph)
-        {
-            string name = command.ToString();
-            var button = Button(name, () => Execute(command),
-                !PlayerOpen && launcher.Desktop.Page == LinuxShortcuts.Page(command) ? "selected" : "quiet",
-                launcher.Desktop.Review is null);
-            return WithIcon(button, name, glyph);
-        }
+        nint PageButton(ShellCommand command) => Item(Button(command.ToString(), () => Execute(command),
+            !PlayerOpen && launcher.Desktop.Page == LinuxShortcuts.Page(command) ? "selected" : "quiet",
+            launcher.Desktop.Review is null));
 
-        var jumpButton = Button("Jump to…", () => Execute(ShellCommand.Jump), "quiet",
-            !PlayerOpen && launcher.Desktop.Review is null);
-        var nav = Widget(Box(true, 6,
-            Row(gtk_image_new_from_file(Asset("mark-16.png")), Text("UNBOUND", "brand"), Space(), toggle),
-            Text("MULTIPLAYER", "eyebrow"), Separator(),
-            PageButton(ShellCommand.Home, "\uf480"), PageButton(ShellCommand.Servers, "\uf4f0"),
-            PageButton(ShellCommand.Library, "\ueefb"), PageButton(ShellCommand.Configs, "\uf792"),
-            WithIcon(jumpButton, "Jump to…", "\uf68f"), Space(),
-            PageButton(ShellCommand.Settings, "\uf6a9"), WithIcon(PlayerButton(), "Player", "\uf5bd"),
-            Button("Quit", CloseAsync, "quiet")), "sidebar");
+        var mark = BrandMark(36);
+        var wordmark = Drawing(lightAppearance ? "wordmark-light" : "wordmark-dark", 104, 16, DrawWordmark);
+        RecordingAccessible(wordmark, "CoD2 Unbound");
+        var favorites = new List<nint>();
+        var library = launcher.Servers.Library;
+        foreach (var server in library.Cache.Where(s => library.Favorites.Contains(s.Address)).Take(3))
+        {
+            if (favorites.Count == 0) favorites.Add(Text("Favorites", "muted"));
+            var name = QuakeColors.Plain(server.Name);
+            var count = server.MaxPlayers > 0 ? $"{server.PlayerCount}/{server.MaxPlayers}" : "—";
+            var shortcut = Tile(name, Box(false, 8, Widget(Icon("star-filled", 14), "gold"),
+                Grow(SingleLine(name, "body")), Text(count, "muted")), () => ExecuteFavorite(server.Address),
+                "quiet", !PlayerOpen && launcher.Desktop.Review is null);
+            gtk_widget_set_tooltip_text(shortcut, name);
+            favorites.Add(shortcut);
+        }
+        var brand = Box(false, 9, mark, wordmark, Space(), toggle);
+        gtk_widget_set_margin_bottom(brand, 14);
+        var saved = Box(true, 4, [.. favorites]);
+        gtk_widget_set_margin_top(saved, 12);
+        var nav = Widget(Box(true, 6, brand,
+            PageButton(ShellCommand.Home), PageButton(ShellCommand.Servers),
+            PageButton(ShellCommand.Library), PageButton(ShellCommand.Configs),
+            Item(Button("Jump to…", () => Execute(ShellCommand.Jump), "quiet",
+                !PlayerOpen && launcher.Desktop.Review is null)), saved, Space(),
+            PageButton(ShellCommand.Settings), Separator(), PlayerButton(plate: true)), "sidebar");
         gtk_widget_set_size_request(nav, 210, -1);
         return nav;
+    }
+
+    async Task ExecuteFavorite(string address)
+    {
+        if (!await LeaveAdvancedBindsAsync()) return;
+        jumpOpen = showHelp = hostedMenu = false;
+        await HomeServers(ServerScope.Favorites, address);
     }
 
     void Render()
@@ -231,12 +278,16 @@ internal sealed partial class Window
         var old=shown;
         ApplyAppearance(app.Settings.Appearance);
         inputs.Clear();
+        settingEditors.Clear();
         searchBox=jumpBox=0;
         shown=[];
+        arrangePage=null;
+        pageWidth=0;
         if(content!=0)gtk_widget_destroy(content);
         GC.KeepAlive(old);
         var page=launcher.Desktop.Page;
-        nint banner=string.IsNullOrEmpty(notice)?gtk_box_new(0,0):Text(notice,"warning");
+        nint banner=string.IsNullOrEmpty(notice) ? gtk_box_new(0,0) :
+            Widget(Row(Icon("info"), Text(notice)), "notice");
         if(page==LinuxPage.Setup)content=SetupPage(banner);
         else
         {
@@ -250,11 +301,18 @@ internal sealed partial class Window
                 };
                 return EnableFileDrop(body);
             }
-            nint main=Scroll(Widget(Stack(banner,Panel(Body)),"page"));
+            var panel = Panel(Body);
+            var pageContent = Widget(notice.Length == 0 ? Stack(panel) : Stack(banner, panel), "page");
+            nint main = Scroll(pageContent);
+            // Do not pass a wide row’s minimum width up to the overlay.
+            gtk_scrolled_window_set_policy(main, 1, 1);
+            ConstrainPage(main, pageContent, page == LinuxPage.Home && !PlayerOpen && !jumpOpen && !showHelp);
             content=Box(false,0,Sidebar(),main);
         }
         gtk_overlay_add_overlay(area,content);
         gtk_widget_show_all(win);
+        gtk_widget_queue_draw(titleBar);
+        gtk_widget_queue_draw(area);
         WindowState();
         if(page==LinuxPage.Setup){gtk_widget_grab_default(setupDefault);gtk_window_set_focus(win,setupFocus);}
     }

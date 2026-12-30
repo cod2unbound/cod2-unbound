@@ -25,7 +25,9 @@ typedef struct {
     int scripted, protectSquad;
     float followStep, walkStep;
     void (*engage)(SpId);
+    void (*lostSight)(SpId, int);
     SpSoldier *soldiers;
+    float (*feet)[3]; /* transient trigger samples */
     unsigned count, capacity, seed;
     FILE *log;
     uint64_t digest;
@@ -48,6 +50,8 @@ int ActorDamage(SpSquad *, SpSoldier *, int);
 int ActorVisible(SpSquad *, SpSoldier *, SpSoldier *);
 void ActorShotOrigin(SpSquad *, SpSoldier *, float *);
 int ActorSafe(SpSquad *, SpSoldier *, const float *, const float *);
+enum CoverChoice { COVER_ANY, COVER_PREFER, COVER_BETTER, COVER_IGNORE };
+int ActorChooseCover(SpSquad *, SpSoldier *, const float *, enum CoverChoice, int);
 int ActorCover(SpSquad *, SpSoldier *, const float *);
 int CallsChainPoint(SpSquad *, SpSoldier *);
 int ActorTick(SpSquad *);

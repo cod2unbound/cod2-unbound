@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise an extracted launcher in a fresh Xvfb and session bus, offline.
 
-Requires xvfb-run, xauth, xdotool, dbus-run-session, gdbus and at-spi2-core.
+Requires xvfb-run, xauth, libXtst, dbus-run-session, gdbus and at-spi2-core.
 Keep OUTPUT private. XWD captures include the synthetic installation path.
 """
 
@@ -108,16 +108,21 @@ class Controls:
                 raise RuntimeError(f'Missing expected controls: {sorted(missing)}')
             time.sleep(.2)
 
-    def check_home(self):
+    def check_home(self, narrow=False):
         bounds = {}
         missing = {*SUMMARY_ACTIONS, 'Launch', 'COD2 UNBOUND'}
         self.visit(self.desktop(0), missing, None, bounds)
         if missing:
             raise RuntimeError(f'Missing Home geometry: {missing}')
-        check_home_layout(bounds)
+        if narrow:
+            news = bounds['See All']
+            if news[1] <= bounds['All Matches'][1] or news[0] < 0 or news[0] + news[2] > 1040:
+                raise RuntimeError(f'Home news did not wrap into the resized window: {bounds}')
+        else:
+            check_home_layout(bounds)
 
 
-SUMMARY_ACTIONS = ('All Recent', 'All Matches', 'See all')
+SUMMARY_ACTIONS = ('All Recent', 'All Matches', 'See All')
 
 
 def check_home_layout(bounds):
@@ -133,12 +138,98 @@ def check_home_layout(bounds):
         right = left + w
 
 
-def x(*args, timeout=5):
-    return sp.check_output(['xdotool', *args], text=True, timeout=timeout).strip()
+class XDisplay:
+    """Inspect the actual client properties on our private Xvfb display."""
 
+    class Attributes(c.Structure):
+        _fields_ = [('geometry', c.c_int * 5), ('visual', c.c_void_p), ('root', c.c_ulong),
+                    ('gravity_and_store', c.c_int * 4), ('planes', c.c_ulong), ('pixel', c.c_ulong),
+                    ('save_under', c.c_int), ('colormap', c.c_ulong), ('installed', c.c_int),
+                    ('map_state', c.c_int), ('masks', c.c_long * 3), ('override', c.c_int),
+                    ('screen', c.c_void_p)]
 
-def key(chord):
-    x('key', '--clearmodifiers', chord)
+    def __init__(self):
+        self.x = c.CDLL('libX11.so.6')
+        self.test = c.CDLL('libXtst.so.6')
+        self.x.XOpenDisplay.restype = c.c_void_p
+        self.display = c.c_void_p(self.x.XOpenDisplay(None))
+        if not self.display:
+            raise RuntimeError('Could not open private X display')
+        self.root = c.c_ulong(self.x.XDefaultRootWindow(self.display))
+
+    def prop(self, window, name, bits):
+        atom = self.x.XInternAtom(self.display, name, False)
+        kind, fmt, count, left = c.c_ulong(), c.c_int(), c.c_ulong(), c.c_ulong()
+        data = c.c_void_p()
+        status = self.x.XGetWindowProperty(self.display, window, atom, 0, 256, False, 0,
+                                          c.byref(kind), c.byref(fmt), c.byref(count),
+                                          c.byref(left), c.byref(data))
+        try:
+            if status or not data.value or fmt.value != bits:
+                return None
+            if bits == 8:
+                return c.string_at(data, count.value)
+            # Xlib expands each 32-bit property element to a native long.
+            return c.cast(data, c.POINTER(c.c_ulong))[:count.value]
+        finally:
+            self.x.XFree(data)
+
+    def launchers(self):
+        root, parent, children, count = c.c_ulong(), c.c_ulong(), c.POINTER(c.c_ulong)(), c.c_uint()
+        if not self.x.XQueryTree(self.display, self.root, c.byref(root), c.byref(parent),
+                                 c.byref(children), c.byref(count)):
+            raise RuntimeError('Could not inspect X display')
+        windows = []
+        try:
+            for xid in children[:count.value] if count.value else []:
+                window = c.c_ulong(xid)
+                if self.prop(window, b'_NET_WM_NAME', 8) != b'CoD2 Unbound':
+                    continue
+                attrs = self.Attributes()
+                if self.x.XGetWindowAttributes(self.display, window, c.byref(attrs)) and attrs.map_state == 2:
+                    windows.append(window)
+        finally:
+            self.x.XFree(children)
+        return windows
+
+    def focus(self, app):
+        deadline = time.monotonic() + 40
+        while not (windows := self.launchers()) and time.monotonic() < deadline and app.poll() is None:
+            time.sleep(.1)
+        if len(windows) != 1 or app.poll() is not None:
+            raise RuntimeError('Expected exactly one launcher on the private display')
+        window = windows[0]
+        identity = self.prop(window, b'WM_CLASS', 8)
+        if identity != b'com.cod2unbound.App\0' * 2:
+            raise RuntimeError(f'Unexpected launcher instance or class: {identity!r}')
+        icon = self.prop(window, b'_NET_WM_ICON', 32)
+        if not icon or icon[:2] != [372, 372]:
+            raise RuntimeError('Missing launcher window icon')
+        pid = self.prop(window, b'_NET_WM_PID', 32)
+        print(f'PASS: desktop identity and icon, entry PID {app.pid}, GTK PID {pid}', flush=True)
+        self.x.XSetInputFocus(self.display, window, 2, 0)
+        self.x.XWarpPointer(self.display, 0, self.root, 0, 0, 0, 0, 15, 880)
+        self.x.XSync(self.display, False)
+
+    def resize(self, width, height):
+        window, = self.launchers()
+        self.x.XResizeWindow(self.display, window, width, height)
+        self.x.XSync(self.display, False)
+        time.sleep(.5)
+
+    def key(self, chord):
+        codes = []
+        for part in chord.split('+'):
+            name = {'ctrl': 'Control_L', 'alt': 'Alt_L'}.get(part, part)
+            code = self.x.XKeysymToKeycode(self.display, self.x.XStringToKeysym(name.encode()))
+            if not code:
+                raise RuntimeError(f'Unknown test key {name}')
+            codes.append(code)
+        for code in codes:
+            self.test.XTestFakeKeyEvent(self.display, code, True, 0)
+        for code in reversed(codes):
+            self.test.XTestFakeKeyEvent(self.display, code, False, 0)
+        self.x.XSync(self.display, False)
 
 
 def capture(name):
@@ -150,6 +241,8 @@ def capture(name):
 
 def exercise(exe):
     controls = Controls()
+    display = XDisplay()
+    key = display.key
     home = Path(os.environ['HOME'])
     game = home / 'Games/CoD2'
     config = home / '.config/cod2-unbound'
@@ -174,19 +267,13 @@ def exercise(exe):
         sp.run(command, check=True, timeout=18)
 
     library = ('Open Recording…', 'Demos', 'Screenshots')
-    configs = ('Import Profile…', 'Import Config…', 'Player Setups')
+    configs = ('New Loadout', 'Add a Config', 'Player Setups')
     for first in (True, False):
         with sp.Popen([exe]) as app:
             try:
                 # Xvfb belongs to this single test. AppImage can keep a parent
                 # process alive to clean up its temporary mount after exit.
-                windows = x('search', '--sync', '--onlyvisible', '--name', '^CoD2 Unbound$',
-                            timeout=40).splitlines()
-                if len(windows) != 1 or app.poll() is not None:
-                    raise RuntimeError('Expected exactly one launcher on the private display')
-                window = windows[0]
-                print(f'Entry PID {app.pid}, GTK window PID {x("getwindowpid", window)}', flush=True)
-                x('windowfocus', '--sync', window, 'mousemove', '15', '880')
+                display.focus(app)
                 if first:
                     page('Welcome', 'Welcome to CoD2 Unbound', 'Get Started')
                     key('Return')
@@ -200,6 +287,12 @@ def exercise(exe):
                     key('Return')
                     page('Home', 'Launch', 'Find a Server', 'Game version')
                     controls.check_home()
+                    display.resize(1040, 760)
+                    controls.check_home(narrow=True)
+                    capture('Narrow')
+                    display.resize(1290, 845)
+                    controls.check_home()
+                    print('PASS: Home adapts to a narrow window and back', flush=True)
                     controls.wait(app, button='Hide sidebar')
                     controls.wait(app, 'Show sidebar', 'Find a Server')
                     controls.wait(app, button='Show sidebar')
@@ -212,14 +305,43 @@ def exercise(exe):
                     key('ctrl+2')
                     page('Servers', 'Connect to Address…', 'Filters',
                          'Offline mode. Only servers at 127.0.0.1 can be checked or joined.')
+                    # Wait through the delayed GTK search change and page rebuild.
+                    # Clearing by keyboard only works if focus survived that rebuild.
+                    key('ctrl+f')
+                    key('n')
+                    controls.wait(app, 'Clear search and filters')
+                    key('ctrl+a')
+                    key('BackSpace')
+                    time.sleep(.5)
+                    missing = {'Clear search and filters'}
+                    controls.visit(controls.desktop(0), missing, None)
+                    if not missing:
+                        raise RuntimeError('Server search lost focus or did not clear')
+                    print('PASS: live server search keeps keyboard focus', flush=True)
+                    controls.wait(app, button='Hosting')
+                    page('Hosting', 'Your servers', 'New Server', 'Server name', 'Save Server', 'Start Server')
                     key('ctrl+3')
                     page('Library', *library, 'No recordings', '/record', '/stoprecord', 'Show Demos Folder')
                     key('ctrl+4')
                     page('Configs', *configs)
+                    controls.wait(app, button='New Loadout')
+                    controls.wait(app, 'Loadout name', 'Create', 'Cancel')
+                    controls.wait(app, button='Cancel')
+                    time.sleep(.4)
+                    controls.wait(app, *configs)
+                    display.resize(1040, 760)
+                    controls.wait(app, button='Loadouts')
+                    controls.wait(app, *configs)
+                    display.resize(1290, 845)
+                    controls.wait(app, *configs)
+                    print('PASS: loadout name dialog and compact navigation', flush=True)
+                    controls.wait(app, button='Binds')
+                    page('Binds', 'Visual', 'List', 'Advanced')
                     key('ctrl+comma')
                     page('Settings', 'General', 'Game Data', 'Privacy', 'Display')
+                    controls.wait(app, 'Match System', 'Light', 'Dark', 'Refresh the server list when Servers opens')
                     controls.wait(app, button='Display')
-                    page('Display', 'Refresh Displays', 'Display 1  ·  1440 × 900', 'Resolution')
+                    page('Display', 'Refresh Displays', 'Display 1  ·  1440 × 900', 'Mode', 'Graphics', 'Resolution')
                     key('ctrl+k')
                     page('Jump', '↑ ↓  Move     Enter  Open     Esc  Cancel', 'Cancel')
                     key('Escape')

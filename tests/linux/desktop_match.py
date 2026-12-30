@@ -21,7 +21,7 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from client import ACTIVE, Engine, MAP, TEST_KEY
-from desktop import Controls, capture
+from desktop import Controls, XDisplay, capture
 from server import wait_for_bind, wait_for_map
 from tools.game_data import require_archives
 
@@ -149,7 +149,10 @@ def exercise(root, data, port, edition):
                 pid = client_pid(app, engine / 'cod2_linux')
                 capture('Active')
                 print(f'PASS: {title} server transitioned the packaged {title} client to CS_ACTIVE', flush=True)
-                controls.wait(app, button='Quit')
+                # The client now has focus. Close the launcher through its window shortcut.
+                display = XDisplay()
+                display.focus(app)
+                display.key('alt+F4')
                 controls.wait(app, 'Call of Duty 2 is still running', 'Close Both')
                 controls.wait(app, button='Close Both')
                 if app.wait(timeout=30) != 0 or Path(f'/proc/{pid}/exe').exists():

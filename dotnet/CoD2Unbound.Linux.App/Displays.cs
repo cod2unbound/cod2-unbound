@@ -100,14 +100,15 @@ internal sealed partial class Window
         Navigate(LinuxPage.Configs);
     }
 
-    nint DisplaySizePanel(LinuxDisplay screen, LinuxDisplaySettings choice)
+    nint DisplaySizePanel(LinuxDisplay screen, LinuxDisplaySettings choice, List<nint> controls)
     {
         bool windowed = choice.Mode == "windowed";
         var profile = displayProfile;
         int monitor = MonitorNumber(profile);
         bool parsed = DisplayResolution.TryParse(choice.RequestedResolution, out var saved);
         string requested = parsed ? DisplaySize(saved) : "Unavailable";
-        List<nint> details = [Text(DisplayLabel(screen), "heading")];
+        var details = new List<nint>();
+        var graphics = new List<nint>();
         if (profile != null)
         {
             var panels = displayInventory.ToArray();
@@ -119,10 +120,12 @@ internal sealed partial class Window
             if (windowed) details.Add(Text("A window follows the desktop. Your full-screen display choice is kept.", "muted"));
             else if (monitor != 0 && selected == 0)
                 details.Add(Text($"Display {monitor} isn’t available. The game falls back to the main display.", "warning"));
-            details.Add(Text($"Resolution and picture settings come from {profile.DisplayName}.", "muted"));
-            details.Add(Row(Text("Resolution"), Space(), Text(requested, "code"),
-                Button("Choose in Configs", () => DisplaySettingAsync(profile, "r_mode"), "quiet")));
-            details.Add(Row(Button("Vertical Sync", () => DisplaySettingAsync(profile, "r_swapInterval"), "quiet"),
+            graphics.Add(Row(Icon("layers"), Grow(Box(true, 4,
+                Text("Picture settings belong to each loadout.", "name"),
+                Text($"Change resolution, vertical sync and texture filtering in Configs for {profile.DisplayName}.", "muted"))),
+                Button("Choose in Configs", () => DisplaySettingAsync(profile, "r_mode"))));
+            graphics.Add(Row(Text("Resolution"), Text(requested, "code"), Space(),
+                Button("Vertical Sync", () => DisplaySettingAsync(profile, "r_swapInterval"), "quiet"),
                 Button("Texture Filtering", () => DisplaySettingAsync(profile, "r_anisotropy"), "quiet")));
         }
         else
@@ -140,43 +143,69 @@ internal sealed partial class Window
             details.Add(Row(Toggle("Vertical sync", app.Settings.Vsync, on => SaveLegacyAsync(app.Settings with { Vsync = on })),
                 Space(), Text("Texture filtering"), Select(["2×", "4×", "8×", "16×"], Array.IndexOf(filters, app.Settings.Anisotropy),
                     i => SaveLegacyAsync(app.Settings with { Anisotropy = filters[i] }))));
-            details.Add(Text("Choose a loadout in Configs to save a full-screen display with it.", "muted"));
+            graphics.Add(Row(Icon("layers"), Text("Choose a loadout in Configs to save a full-screen display with it.", "muted")));
         }
         if (choice.RequestedResolution != choice.Fitting.ToString())
-            details.Add(Text($"Requested size · {requested}. The closest fitting size is {DisplaySize(choice.Fitting)}.", "warning"));
-        var controls = Stack([.. details]);
-        gtk_widget_set_hexpand(controls, true);
-        return Card(Row(DisplayPreview(screen.Native, choice.Fitting, windowed), controls));
+            graphics.Add(Text($"Requested size · {requested}. The closest fitting size is {DisplaySize(choice.Fitting)}.", "warning"));
+        var preview = Card(DisplayPreview(screen.Native, choice.Fitting, choice.Mode), CenteredLabel(DisplayLabel(screen)));
+        var mode = Grow(Card([.. details, Separator(), .. controls]));
+        return Stack(Adaptive(preview, mode, 845, 16), Widget(Box(true, 8, [.. graphics]), "plate"));
     }
 
     [DllImport("libcairo.so.2")] static extern void cairo_rectangle(nint cr, double x, double y, double width, double height);
     [DllImport("libcairo.so.2")] static extern void cairo_fill(nint cr);
 
-    nint DisplayPreview(DisplayResolution native, DisplayResolution size, bool windowed)
+    static nint CenteredLabel(string label, string style = "muted")
     {
+        var text = Text(label, style);
+        gtk_label_set_xalign(text, .5f);
+        return text;
+    }
+
+    nint DisplayPreview(DisplayResolution native, DisplayResolution size, string mode)
+    {
+        bool windowed = mode == "windowed";
         nint preview = gtk_drawing_area_new();
-        gtk_widget_set_size_request(preview, 161, 122);
+        gtk_widget_set_size_request(preview, 252, 170);
         On(preview, "draw", (DrawCallback)((widget, cr, _) =>
         {
-            double scale = Math.Min(146d / native.Width, 90d / native.Height);
-            double center = gtk_widget_get_allocated_height(widget) / 2d - 9;
+            double scale = Math.Min(232d / native.Width, 128d / native.Height);
+            double x = gtk_widget_get_allocated_width(widget) / 2d;
+            double y = gtk_widget_get_allocated_height(widget) / 2d - 9;
             double width = native.Width * scale, height = native.Height * scale;
-            void Panel(double w, double h, double y)
+            void Panel(double w, double h, double radius)
             {
-                cairo_rectangle(cr, 80 - w / 2, y - h / 2, w, h);
+                double rx = w / 2 - radius, ry = h / 2 - radius;
+                cairo_arc(cr, x + rx, y - ry, radius, -Math.PI / 2, 0);
+                cairo_arc(cr, x + rx, y + ry, radius, 0, Math.PI / 2);
+                cairo_arc(cr, x - rx, y + ry, radius, Math.PI / 2, Math.PI);
+                cairo_arc(cr, x - rx, y - ry, radius, Math.PI, 1.5 * Math.PI);
                 cairo_fill(cr);
             }
-            cairo_set_source_rgb(cr, .34, .35, .34);
-            Panel(width + 8, height + 8, center);
-            Panel(7, 12, center + height / 2 + 9);
-            Panel(42, 3, center + height / 2 + 15);
-            cairo_set_source_rgb(cr, .13, .15, .16);
-            Panel(width, height, center);
-            cairo_set_source_rgb(cr, .77, .62, .35);
-            Panel(windowed ? Math.Min(width * .9, size.Width * scale) : width,
-                windowed ? Math.Min(height * .9, size.Height * scale) : height, center);
+            cairo_set_source_rgb(cr, .33, .34, .29);
+            cairo_rectangle(cr, x - 11, y + height / 2, 22, 21);
+            cairo_rectangle(cr, x - 32, y + height / 2 + 20, 64, 3);
+            cairo_fill(cr);
+            cairo_set_source_rgb(cr, .71, .65, .49);
+            Panel(width + 10, height + 10, 11);
+            cairo_set_source_rgb(cr, .1, .11, .09);
+            Panel(width + 6, height + 6, 9);
+            cairo_set_source_rgb(cr, .21, .19, .13);
+            Panel(windowed ? Math.Min(width * .86, size.Width * scale) : width,
+                windowed ? Math.Min(height * .86, size.Height * scale) : height, 7);
             return 1;
         }));
-        return preview;
+        var overlay = gtk_overlay_new();
+        gtk_container_add(overlay, preview);
+        var label = CenteredLabel(mode switch
+        {
+            "windowed" => "WINDOWED",
+            "exclusive" => "FULL SCREEN",
+            _ => "BORDERLESS"
+        }, "screen-mode");
+        gtk_widget_set_valign(label, 3);
+        gtk_widget_set_margin_bottom(label, 18);
+        gtk_overlay_add_overlay(overlay, label);
+        return overlay;
     }
 }

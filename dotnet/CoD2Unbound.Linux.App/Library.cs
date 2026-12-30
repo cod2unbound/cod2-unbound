@@ -35,16 +35,18 @@ internal sealed partial class Window
 
         nint Tab(string name, MediaKind? kind) => Button(name, () => LibraryTabAsync(kind),
             !libraryTrash && (libraryMatches ? kind is null : kind == media.Kind) ? "selected" : "quiet");
-        List<nint> body = [Row(Text("Library", "title"), Space(),
+        var tabs = Segments(Tab("Matches", null), Tab("Demos", MediaKind.Demo), Tab("Screenshots", MediaKind.Screenshot),
+            Button("Trash", OpenLibraryTrashAsync, libraryTrash ? "selected" : "quiet"));
+        var tools = Row(Space(), Button("Refresh", () =>
+            libraryTrash ? OpenLibraryTrashAsync() : LibraryTabAsync(libraryMatches ? null : media.Kind), "quiet"),
             Button("Open Recording…", async () =>
             {
                 if (await dialogs.OpenFileAsync("Open a recording", [".dm_1"]) is { } path)
                     launcher.Desktop.Receive(LinuxActivation.Parse([path]));
-            })),
-            Row(Tab("Matches", null), Tab("Demos", MediaKind.Demo), Tab("Screenshots", MediaKind.Screenshot),
-                Button("Trash", OpenLibraryTrashAsync, libraryTrash ? "selected" : "quiet"), Space(),
-                Button("Refresh", () => libraryTrash ? OpenLibraryTrashAsync() : LibraryTabAsync(libraryMatches ? null : media.Kind), "quiet"))];
-
+            }));
+        string title = libraryTrash ? "Trash" : libraryMatches ? "Matches" :
+            media.Kind == MediaKind.Demo ? "Demos" : "Screenshots";
+        var body = new List<nint> { Adaptive(tabs, Grow(tools), 740, 6), Text(title, "title") };
         if (libraryTrash)
         {
             body.Add(LibraryTrashPanel());
@@ -61,9 +63,18 @@ internal sealed partial class Window
         bool firstRecording = demos && media.Rows.IsEmpty && !media.Unavailable && media.Search.Length == 0;
         var folder = Button(firstRecording ? "Show Demos Folder" : "Open Folder",
             () => dialogs.ShowFolderAsync(app.Media.Folder(media.Kind)));
-        List<nint> search = [Entry(librarySearch, demos ? "Search demos" : "Search screenshots", value => librarySearch = value),
-            Button("Search", async () => { libraryPage = 0; await media.FilterAsync(librarySearch); }),
-            Button("Clear", async () => { libraryPage = 0; librarySearch = ""; await media.FilterAsync(""); }, "quiet")];
+        async Task Search()
+        {
+            libraryPage = 0;
+            await media.FilterAsync(librarySearch);
+        }
+        List<nint> search = [SearchEntry(librarySearch, demos ? "Search demos" : "Search screenshots",
+            value => librarySearch = value, Search), Button("Search", Search)];
+        if (media.Search.Length > 0) search.Add(Button("Clear", async () =>
+        {
+            librarySearch = "";
+            await Search();
+        }, "quiet"));
         if (!firstRecording) search.Add(folder);
         body.Add(Row([.. search]));
         if (media.CanUndo)
@@ -76,29 +87,35 @@ internal sealed partial class Window
             if (firstRecording)
                 body.Add(RecordingSteps(folder));
             else
-                body.Add(Card(Text(media.Unavailable ? "This folder couldn’t be read." :
-                    media.Search.Length > 0 ? "No files match your search." :
-                    "Take a screenshot in the game to see it here.", "muted")));
+                body.Add(media.Unavailable
+                    ? Empty("folder", "This folder couldn’t be read.", "Check the folder and choose Refresh.")
+                    : media.Search.Length > 0 ? Empty("search", "No files match your search.", "Try another name or clear the search.")
+                    : Empty("image", "No screenshots", "Take a screenshot in the game to see it here."));
         }
         else
         {
-            body.Add(LibraryPages(media.Rows.Length, false));
-            List<nint> rows = [];
-            foreach (var item in media.Rows.Skip(libraryPage * 10).Take(10))
+            if (media.Rows.Length > 10) body.Add(LibraryPages(media.Rows.Length, false));
+            else libraryPage = 0;
+            var items = media.Rows.Skip(libraryPage * 10).Take(10);
+            if (demos)
             {
-                var info = Stack(Text(demos ? item.DemoDetail : item.ScreenshotTitle, "heading"),
-                    Text(item.Name, "code"), Text($"{item.Facts.ReadableStamp}  ·  {item.Facts.Size}", "muted"));
-                nint open = Button(demos ? "Details" : "View", () => LibraryOpenAsync(item.Name),
-                    media.Selected == item ? "selected" : "button");
-                rows.Add(demos ? Row(info, Space(), Button("Preview", () => DemoPreviewAsync(item), "quiet"), open)
-                    : Row(ScreenshotThumbnail(item.Name), info, Space(), open));
+                foreach (var item in items)
+                {
+                    var info = Box(true, 4, SingleLine(item.Name, "name"), Text(item.DemoDetail, "muted"));
+                    var open = Tile($"Open {item.Name}", Row(Scene(item.Header?.Map ?? item.Facts.Map ?? "", 92),
+                        Grow(info), Text(item.Facts.ReadableStamp, "stamp"), Text(item.Facts.Size, "code")),
+                        () => LibraryOpenAsync(item.Name), media.Selected == item ? "selected" : "tile");
+                    gtk_widget_set_tooltip_text(open, $"Details for {item.Name}");
+                    body.Add(Row(Grow(open), Button("Preview", () => DemoPreviewAsync(item), "quiet"),
+                        Button("Details", () => LibraryOpenAsync(item.Name), "quiet", icon: "chevron-right")));
+                }
             }
-            body.Add(Card([.. rows]));
+            else body.Add(ScreenshotGrid(items));
         }
         return Stack([.. body]);
     }
 
-    static nint RecordingSteps(nint folder)
+    nint RecordingSteps(nint folder)
     {
         static nint Center(nint widget)
         {
@@ -113,7 +130,7 @@ internal sealed partial class Window
             Separator(), Step("3", "Stop when you’re done.", "/stoprecord"));
         var title = Text("No recordings", "empty-title");
         gtk_label_set_line_wrap(title, false);
-        var panel = Stack(Center(title),
+        var panel = Stack(Center(Icon("film", 30)), Center(title),
             Center(Text("Record a match, then watch it back from any point.", "muted")),
             steps, Center(Text("Choose Refresh to see the new demo here.", "muted")), Center(folder));
         gtk_widget_set_margin_top(panel, 52);
@@ -171,7 +188,7 @@ internal sealed partial class Window
         List<nint> body = [Text("Library Trash", "heading"),
             Text("Recordings and screenshots stay here until you restore or delete them.", "muted")];
         if (!idle) body.Add(Text("Close the game before restoring or deleting files.", "warning"));
-        if (media.Trash.IsEmpty) body.Add(Text("No files to restore.", "muted"));
+        if (media.Trash.IsEmpty) body.Add(Empty("trash-2", "No files to restore.", "Your Library Trash is empty."));
         else body.Add(LibraryPages(media.Trash.Length, false));
         foreach (var item in media.Trash.Skip(libraryPage * 10).Take(10))
         {
@@ -225,7 +242,7 @@ internal sealed partial class Window
     {
         var media = launcher.Library;
         using var stop = new CancellationTokenSource();
-        nint dialog = gtk_dialog_new();
+        nint dialog = Dialog();
         bool watch;
         try
         {
@@ -236,14 +253,14 @@ internal sealed partial class Window
             string? map = row.Header?.Map ?? row.Facts.Map;
             bool playable = !launcher.Game.Running &&
                 (media.Selected?.File != row.File || media.CanWatch);
-            List<nint> details = [Text(row.Name, "heading"),
+            List<nint> details = [Row(Scene(map ?? "", 96), Text(row.Name, "heading")),
                 Text(string.IsNullOrEmpty(map) ? "Unknown map" : MapCatalog.DisplayName(map)), length,
                 Text($"{row.Facts.ReadableStamp}  ·  {row.Facts.Size}", "muted")];
             if (!playable) details.Add(Text(launcher.Game.Running ? "Close the game to watch a recording." :
                 "This game version can’t play this recording.", "warning"));
             gtk_container_add(gtk_dialog_get_content_area(dialog), Card([.. details]));
-            gtk_dialog_add_button(dialog, "Done", -7);
-            gtk_widget_set_sensitive(gtk_dialog_add_button(dialog, "Watch", -3), playable);
+            DialogAction(dialog, "Done", -7);
+            gtk_widget_set_sensitive(DialogAction(dialog, "Watch", -3), playable);
             gtk_dialog_set_default_response(dialog, -7);
             gtk_widget_show_all(dialog);
             async Task ReadLengthAsync()
@@ -304,9 +321,11 @@ internal sealed partial class Window
                 Text("Turn them on to see how each match ran. They stay on this computer.", "muted"),
                 Row(Button("Turn On in Settings…", () => HomeSettings(3))));
         if (history.State == MatchLibraryState.Empty)
-            return Card(Text("No matches yet", "heading"),
-                Text("After your first match, Check-up can show you how it ran.", "muted"),
-                Row(Button("Find a Server", () => HomeNavigate(LinuxPage.Servers))));
+        {
+            var find = Button("Find a Server", () => HomeNavigate(LinuxPage.Servers), "primary");
+            gtk_widget_set_halign(find, 3);
+            return Stack(Empty("trophy", "No matches yet", "After your first match, Check-up can show you how it ran."), find);
+        }
 
         bool off = history.State == MatchLibraryState.OffWithHistory;
         List<nint> rows = [Row(
@@ -314,7 +333,16 @@ internal sealed partial class Window
             Button(off ? "Turn On in Settings…" : "Privacy settings…", () => HomeSettings(3), "quiet"),
             Button("Delete Summaries…", DeleteMatchSummariesAsync, "quiet", history.CanDelete(launcher.Game.Running)))];
         if (off) rows.Add(Text("Match summaries are off. Your previous matches are still here.", "muted"));
-        rows.Add(LibraryPages(history.Matches.Length, false));
+        if (history.Matches.Length > 10) rows.Add(LibraryPages(history.Matches.Length, false));
+        else libraryPage = 0;
+        static nint Column(string value, string style, int width)
+        {
+            var label = Text(value, style);
+            gtk_widget_set_size_request(label, width, -1);
+            return label;
+        }
+        rows.Add(Row(Column("Map", "muted", 84), Grow(Text("Match", "muted")),
+            Column("Ping", "muted", 80), Column("Connection", "muted", 116), Column("", "muted", 100)));
         var now = DateTimeOffset.UtcNow;
         foreach (var match in history.Matches.Skip(libraryPage * 10).Take(10))
         {
@@ -324,14 +352,13 @@ internal sealed partial class Window
             var connection = MatchFacts.Connection(match.PacketsReceived > 0 ? 1 : 0, match.PacketLossPercent);
             string ping = match.PingAverageMS is { } ms ? $"{ms:F0} ms" : "Not measured";
             rows.Add(Separator());
-            rows.Add(Row(
-                Stack(Text($"{MapCatalog.DisplayName(match.Map)}  ·  {GameModes.Long(match.Mode)}", "heading"),
-                    Text(stamp, "muted")), Space(),
-                Stack(Text("Ping", "muted"), Text(ping, "code")),
-                Stack(Text("Connection", "muted"), Text(MatchFacts.ConnectionText(connection), connection switch
-                {
-                    MatchConnection.Steady => "success", MatchConnection.Dips => "warning", _ => "muted"
-                })),
+            rows.Add(Row(Scene(match.Map, 84),
+                Grow(Box(true, 4, Text($"{MapCatalog.DisplayName(match.Map)}  ·  {GameModes.Long(match.Mode)}", "name"),
+                    Text(stamp, "stamp"))),
+                Column(ping, "code", 80),
+                connection == MatchConnection.Steady
+                    ? Box(false, 5, Widget(Icon("circle-check", 15), "success"), Column(MatchFacts.ConnectionText(connection), "success", 96))
+                    : Column(MatchFacts.ConnectionText(connection), connection == MatchConnection.Dips ? "warning" : "muted", 116),
                 Button("Check-up", () => OpenCheckupForMatchAsync(match))));
         }
         return Card([.. rows]);
@@ -353,10 +380,14 @@ internal sealed partial class Window
     nint LibrarySelected(LinuxMediaRow item, bool demos)
     {
         var media = launcher.Library;
+        var close = Button("Close", () => { media.Select(null); return Task.CompletedTask; }, "quiet");
+        var description = Box(true, 4, SingleLine(item.Name, "name"),
+            Text($"{item.Facts.ReadableStamp}  ·  {item.Facts.Size}", "stamp"));
+        if (demos && media.Recording?.Page is { } summary)
+            description = Box(true, 4, Text(summary.Title, "heading"), description);
         List<nint> details = [
-            Row(Text(item.Name, "heading"), Space(),
-                Button("Close", () => { media.Select(null); return Task.CompletedTask; }, "quiet")),
-            Text($"{item.Facts.ReadableStamp}  ·  {item.Facts.Size}", "muted"),
+            demos ? Row(Scene(item.Header?.Map ?? item.Facts.Map ?? "", 108), Grow(description), close)
+                  : Row(Grow(description), close),
             Row(demos ? Button(media.Recording?.State == RecordingState.CannotBeRead ? "Try to Watch" : "Watch", () => LibraryWatchAsync(null), "primary", media.CanWatch)
                       : Button("Preview", () => PreviewImageAsync(item.Name), "primary"),
                 Button("Copy File", () => CopyMediaFileAsync(item.Name)),
@@ -402,25 +433,24 @@ internal sealed partial class Window
         if (media.Recording?.Notice is { } problem) details.Add(Text(problem, "warning"));
         if (media.Recording is { Page: { } page } recording)
         {
-            details.Add(Row(Text(page.Title, "heading"), Space(),
-                Button("Save Statistics…", () => SaveStatisticsAsync(item.Name, recording), "button",
-                    recording.Reading?.Facts is not null)));
             if (page.Server.Length > 0) details.Add(RecordingName(page.Server));
-            details.Add(Text(page.Facts, "muted"));
+            details.Add(Row(Grow(Text(page.Facts, "muted")),
+                Button("Save Statistics…", () => SaveStatisticsAsync(item.Name, recording), "quiet",
+                    recording.Reading?.Facts is not null, "save")));
+            details.Add(Separator());
             var chosen = libraryRound is { } selected
                 ? page.Parts.SelectMany(part => part.Rounds).FirstOrDefault(round => round.Id == selected) : null;
             libraryRound = chosen?.Id;
             int first = page.HasRounds ? 0 : 1;
             libraryEventKind = Math.Clamp(libraryEventKind, first, 2);
             string[] sections = ["Rounds", page.KillsTitle(libraryRound), "Players"];
-            var eventsMenu = Select(sections[first..], libraryEventKind - first, index =>
+            var eventsMenu = Choices(sections[first..], libraryEventKind - first, index =>
             {
                 libraryEventKind = index + first;
                 libraryEventPage = 0;
                 return Task.CompletedTask;
             });
-            Gtk.gtk_widget_set_hexpand(eventsMenu, true);
-            details.Add(Row(eventsMenu, Button("Map", () =>
+            details.Add(Row(eventsMenu, Space(), Button("Map", () =>
             {
                 OpenRecordingMap();
                 return Task.CompletedTask;
@@ -428,13 +458,14 @@ internal sealed partial class Window
             if (libraryEventKind == 0)
             {
                 var rounds = page.Parts.SelectMany(part => part.Rounds.Select(round => (part.MapName, Round: round))).ToArray();
-                details.Add(LibraryPages(rounds.Length, true));
+                if (rounds.Length > 10) details.Add(LibraryPages(rounds.Length, true));
+                else libraryEventPage = 0;
                 foreach (var (map, round) in rounds.Skip(libraryEventPage * 10).Take(10))
                 {
                     string why = round.Why.Length > 0 ? $"  ·  {round.Why}" : "";
-                    var summary = Text($"{map}  ·  Round {round.Id.Number}  ·  {round.Score}{why}  ·  {round.Length}");
-                    RecordingAccessible(summary, round.Spoken);
-                    details.Add(Row(summary, Space(),
+                    var roundText = Text($"{map}  ·  Round {round.Id.Number}  ·  {round.Score}{why}  ·  {round.Length}");
+                    RecordingAccessible(roundText, round.Spoken);
+                    details.Add(Row(roundText, Space(),
                         Button("Show on Map", () =>
                         {
                             libraryRound = round.Id;
@@ -471,7 +502,8 @@ internal sealed partial class Window
                              select (groupInMap.Part.MapName, Kill: kill);
                 int count = events.Count();
                 if (count == 0) details.Add(Text(libraryRound is null ? RecordingPage.NobodyKilled : "No kills in this round.", "muted"));
-                else details.Add(LibraryPages(count, true));
+                else if (count > 10) details.Add(LibraryPages(count, true));
+                else libraryEventPage = 0;
                 foreach (var (map, kill) in events.Skip(libraryEventPage * 10).Take(10))
                     details.Add(Row(Text($"{map}  ·  {kill.Spoken}"), Space(),
                         Button("Watch Here", () => LibraryWatchAsync(kill.Start), "quiet", media.CanWatch)));

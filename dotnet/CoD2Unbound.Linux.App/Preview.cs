@@ -74,11 +74,39 @@ internal sealed partial class Window
     Task<nint> ReadScreenshotPixelsAsync(string name, int side = LinuxScreenshot.Original) =>
         launcher.Library.ReadScreenshotAsync<nint>(name, FromTga, DecodeImage, side);
 
+    [DllImport(Toolkit)] static extern nint gtk_flow_box_new();
+    [DllImport(Toolkit)] static extern void gtk_flow_box_set_selection_mode(nint box, int mode);
+    [DllImport(Toolkit)] static extern void gtk_flow_box_set_homogeneous(nint box, bool homogeneous);
+    [DllImport(Toolkit)] static extern void gtk_flow_box_set_max_children_per_line(nint box, uint count);
+    [DllImport(Toolkit)] static extern void gtk_flow_box_set_row_spacing(nint box, uint spacing);
+    [DllImport(Toolkit)] static extern void gtk_flow_box_set_column_spacing(nint box, uint spacing);
+
+    nint ScreenshotGrid(IEnumerable<LinuxMediaRow> items)
+    {
+        var grid = gtk_flow_box_new();
+        gtk_flow_box_set_selection_mode(grid, 0);
+        gtk_flow_box_set_homogeneous(grid, true);
+        gtk_flow_box_set_max_children_per_line(grid, 5);
+        gtk_flow_box_set_row_spacing(grid, 8);
+        gtk_flow_box_set_column_spacing(grid, 8);
+        foreach (var item in items)
+        {
+            var title = SingleLine(item.ScreenshotTitle, "name");
+            gtk_widget_set_hexpand(title, true);
+            var view = Button("View", () => LibraryOpenAsync(item.Name),
+                launcher.Library.Selected == item ? "selected" : "quiet");
+            RecordingAccessible(view, "View " + item.Name);
+            gtk_container_add(grid, Card(ScreenshotThumbnail(item.Name), Row(title, view),
+                SingleLine(item.Name, "code"), SingleLine($"{item.Facts.ReadableStamp}  ·  {item.Facts.Size}", "stamp")));
+        }
+        return grid;
+    }
+
     readonly SemaphoreSlim screenshotWorkers = new(2);
     nint ScreenshotThumbnail(string name)
     {
         nint widget = gtk_image_new_from_pixbuf(0);
-        gtk_widget_set_size_request(widget, 96, 96);
+        gtk_widget_set_size_request(widget, 180, 118);
         RecordingAccessible(widget, "Screenshot preview");
         bool destroyed = false;
         On(widget, "destroy", (Click)((_, _) => destroyed = true));
@@ -91,7 +119,7 @@ internal sealed partial class Window
             try
             {
                 if (destroyed || closed) return;
-                nint image = await ReadScreenshotPixelsAsync(name, 96);
+                nint image = await ReadScreenshotPixelsAsync(name, 180);
                 try { if (!destroyed && !closed) gtk_image_set_from_pixbuf(widget, image); }
                 finally { g_object_unref(image); }
             }

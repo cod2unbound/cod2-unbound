@@ -6,6 +6,7 @@ Comment=Play Call of Duty 2 multiplayer with your own game files
 Exec=cod2-unbound -- %u
 Icon=com.cod2unbound.App
 Terminal=false
+StartupWMClass=com.cod2unbound.App
 StartupNotify=false
 Categories=Game;ActionGame;
 Keywords=CoD2;CoD2x;Call of Duty;Multiplayer;FPS;

@@ -134,7 +134,7 @@ internal sealed partial class Window
         if (!app.Repair.CanApply) return;
         repairProblem = null;
         using var stop = new CancellationTokenSource();
-        nint dialog = gtk_dialog_new();
+        nint dialog = Dialog();
         bool open = true;
         nint status = Text("Reading game archives…", "muted");
         gtk_window_set_transient_for(dialog, win);
@@ -142,7 +142,7 @@ internal sealed partial class Window
         gtk_window_set_title(dialog, "Verify Game Files");
         gtk_container_add(gtk_dialog_get_content_area(dialog), Card(Text("Checking game files", "heading"),
             status, Text("The folder is saved only after the files pass verification.", "muted")));
-        nint button = gtk_dialog_add_button(dialog, "Stop", -6);
+        nint button = DialogAction(dialog, "Stop", -6);
 
         // The desktop queue owns ApplyAsync until it settles. Stop must signal
         // the active check directly rather than enqueue another desktop command.

@@ -367,6 +367,9 @@ class TestActors(unittest.TestCase):
             if (!(a usecovernode(n)) || a.covernode != n) bad_claim();
             a waittill("goal");
             if (a.origin != n.origin || a getstance() != "crouch") bad_arrival();
+            if (a findbestcovernode("prefer",n) != n) lost_claim();
+            if (isdefined(a findbestcovernode("ignore",n))) repeated_cover();
+            if (isdefined(a findbestcovernode("better",n))) false_improvement();
             a setgoalentity(level.player);
             if (isdefined(a.covernode)) leaked();
             a.team = "neutral";
@@ -399,8 +402,24 @@ class TestActors(unittest.TestCase):
         # Compile the real adapter with fixtures for the installed script calls.
         self.run_script(br"""
         main() {
+            wait .05;
+            start = gettime();
+            wait 0;
+            wait 0;
+            if (gettime() != start) wrong_volley_tick();
             sp = getspawnerarray();
             a = sp[0] dospawn();
+            if (a campaignmuzzle() != a.origin + (0,0,57)) wrong_missing_tag_origin();
+            if (a campaign\fight::firstAim("stand","semi") != 0 ||
+                a campaign\fight::firstAim("stand","auto") != 0 ||
+                a campaign\fight::firstAim("stand","bolt") != .2 ||
+                a campaign\fight::firstAim("crouch","auto") != .2 ||
+                a campaign\fight::firstAim("crouch","bolt") != .4) wrong_aim();
+            a.campaignTarget = 42;
+            a.campaignBurst = 4;
+            a campaign\fight::lostSight(false);
+            if (isdefined(a.campaignTarget) || a.campaignBurst) stale_burst();
+            if (a campaign\fight::startThrow("stand",(0,0,0))) early_grenade();
             a.bulletsInClip = 30;
             for (i = 0; i < 32; i++) {
                 n = a campaign\fight::autoVolley();
@@ -429,6 +448,9 @@ class TestActors(unittest.TestCase):
                resetAccuracyAndPause() {} resetAccuracyAuto() {} resetAccuracyBolt() {}
                shootQueueDecrement() {} shotsAfterPlayerBecomesInvul() {}""",
                'maps/_utility.gsc': b'flag() {} flag_waitopen() {}',
+               'animscripts/utility.gsc': b"""
+               randomVec(length) {} hasSuppressableEnemy() {}
+               foundGoodSuppressSpot(start) {} getEnemySightPos() {}""",
                'animscripts/combat_utility.gsc': b'getNumShots() { return 11; } grenadeCoolDownElapsed() {}',
                'animscripts/weaponlist.gsc': b"""
                RefillClip() {} crouchAimShootAnims() {} standAimShootAnims() {}

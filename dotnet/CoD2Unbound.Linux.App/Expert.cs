@@ -142,16 +142,16 @@ internal sealed partial class Window
             return;
         }
 
-        nint dialog = gtk_dialog_new();
+        nint dialog = Dialog();
         try
         {
             gtk_window_set_title(dialog, "Loadout as text");
             gtk_window_set_transient_for(dialog, win);
             gtk_window_set_modal(dialog, true);
             gtk_window_set_default_size(dialog, 760, 550);
-            gtk_dialog_add_button(dialog, "Show Controls", -6);
-            gtk_dialog_add_button(dialog, "Revert", 1);
-            nint apply = Widget(gtk_dialog_add_button(dialog, "Apply Edits", -3), "primary");
+            DialogAction(dialog, "Show Controls", -6);
+            DialogAction(dialog, "Revert", 1);
+            nint apply = Widget(DialogAction(dialog, "Apply Edits", -3), "primary");
             var editor = gtk_text_view_new();
             gtk_text_view_set_monospace(editor, true);
             gtk_text_view_set_editable(editor, !studio.IsReadOnly);
@@ -256,18 +256,18 @@ internal sealed partial class Window
         finally { gtk_widget_destroy(dialog); }
     }
 
-    static int ConfirmTextExit(nint parent, bool canApply)
+    int ConfirmTextExit(nint parent, bool canApply)
     {
-        nint dialog = gtk_dialog_new();
+        nint dialog = Dialog();
         try
         {
             gtk_window_set_title(dialog, "Apply your text edits?");
             gtk_window_set_modal(dialog, true);
             gtk_window_set_transient_for(dialog, parent);
             gtk_container_add(gtk_dialog_get_content_area(dialog), Card(Text("Your text edits haven’t been saved.")));
-            gtk_dialog_add_button(dialog, "Keep Editing", -6);
-            gtk_dialog_add_button(dialog, "Discard Edits", 1);
-            gtk_widget_set_sensitive(gtk_dialog_add_button(dialog, "Apply Edits", -3), canApply);
+            DialogAction(dialog, "Keep Editing", -6);
+            DialogAction(dialog, "Discard Edits", 1);
+            gtk_widget_set_sensitive(DialogAction(dialog, "Apply Edits", -3), canApply);
             gtk_dialog_set_default_response(dialog, -6);
             gtk_widget_show_all(dialog);
             return gtk_dialog_run(dialog);

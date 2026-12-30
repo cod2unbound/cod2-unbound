@@ -31,6 +31,7 @@ sha256sum --strict -c pins
 cd "$root"
 cp --parents RELEASE_VERSION dotnet/{Directory.Build.props,NuGet.Config,global.json} \
     dotnet/CoD2Unbound.Windows/Platform/WindowsUdpTransport.cs \
+    launcher/Resources/Fonts/CourierPrime-*.ttf \
     launcher/Resources/{ConfigCatalog,ConfigRulesets,ConfigOptimizer,WeaponNames}.json "$work"
 cp -R dotnet/CoD2Unbound.Windows/Assets "$work/dotnet/CoD2Unbound.Windows/"
 for project in CoD2Unbound.Core CoD2Unbound.Linux CoD2Unbound.Linux.App; do
@@ -49,7 +50,8 @@ cp "$root/dotnet/CoD2Unbound.Windows/Notices/speex.txt" "$notices/"
 cp "$root/scripts/linux/engine-notices.txt" "$notices/opencod2.txt"
 sed -n '/^Engine source notices$/,$p' "$root/scripts/linux/server/THIRD-PARTY.txt" > "$notices/engine-third-party.txt"
 cp "$root/launcher/Resources/Fonts/OFL-BigShouldersStencilDisplay.txt" "$notices/big-shoulders.txt"
-cp "$root/dotnet/CoD2Unbound.Windows/Assets/LICENSE-FluentSystemIcons.txt" "$notices/fluent-icons.txt"
+cp "$root/launcher/Resources/Fonts/OFL-CourierPrime.txt" "$notices/courier-prime.txt"
+cp "$root/dotnet/CoD2Unbound.Linux.App/LICENSE-Lucide.txt" "$notices/lucide.txt"
 cp "$work/feed/dxvk-3.1.1-LICENSE.txt" "$notices/dxvk.txt"
 for name in SDL3-LICENSE sdl2-compat-LICENSE vkd3d-LICENSE vkd3d-COPYING vkd3d-AUTHORS COPYING.MinGW-w64; do
     cp "$licenses/$name.txt" "$notices/"

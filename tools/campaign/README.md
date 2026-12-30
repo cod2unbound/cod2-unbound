@@ -179,6 +179,9 @@ not establish timing parity with another executable.
 
 ## Campaign window
 
+For a short check with a mouse and keyboard, use the
+[30-minute Mac playtest](playtest.md).
+
 Use CMake 3.19 or later and the matching platform client dependencies.
 Configure a separate plain client build. The project include adds an
 excluded executable and private workers. An ordinary game build never
@@ -496,7 +499,9 @@ leave the heading unchanged. For a visible gun or tank it uses estimated braking
 and retreat distances of 1,200 and 480 units to leave room for a blast.
 The recovery timing and steering thresholds are test choices.
 Except during a `move`, combat pauses a leg and keeps its crouch or
-prone stance while firing.
+prone stance while firing. The driver holds the requested stance
+when pressing Use and stays low to reload. This keeps the player
+behind the lip of a trench while deploying smoke.
 Compass navigation resumes after the last leg.
 The steering distances, aim samples, fire cadence, fog threshold, recovery
 and withdrawal delays are test choices. They do not set game rules.
@@ -518,8 +523,12 @@ onward. A missing input file stops the check and leaves Resume Game
 available. A death retries the last confirmed checkpoint up to three
 times per stage. The log reports verified restores separately from fresh
 starts. A tick limit (`--drive`, default 72000 per stage), a locked choice
-or an early return to the menu fails the check. Only finishing the credits
-passes. Use `--sparse` to draw fewer mission frames.
+or an early return to the menu fails the check. After the credits, the
+check reopens the main menu, verifies that Resume is disabled and visits
+the difficulty screen for every mission in all ten chapters. It backs
+out without starting another mission. Use `--sparse` to draw fewer
+mission frames. A drive logs each scripted camera cut and requests the
+first view after the cut if the previous capture has finished.
 
 Use `--sparse` to draw only requested frames while exploring routes.
 Movement, scripts, weapon traces and sound scheduling still run every
