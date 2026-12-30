@@ -467,6 +467,55 @@ static void Mounts(void)
     SpEnd(&h);
 }
 
+static const WeaponDef *MountWeapon(int index)
+{
+    static const WeaponDef weapon = {.playerSpread=.5f};
+    return index == 1 ? &weapon : NULL;
+}
+
+static void PlayerSpread(void)
+{
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    Fleet f;
+    const char map[] = "{\"classname\" \"misc_turret\" \"origin\" \"36 0 0\"}";
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,NULL,NULL,0));
+    assert(RideInit(&f) && GunsInit(&f,NULL,0));
+    Gun *g = GunFor(&f,h.entities[1].pose.id);
+    assert(g && GunUse(&f,g,h.entities[0].pose.id));
+    SpMission live = {.world=&w,.definition=MountWeapon};
+    live.inventory.count = 1;
+    strcpy(live.inventory.items[1].name,"demo");
+    strcpy(g->def.name,"demo");
+    f.mission = &live;
+    f.input.active = f.input.attack = 1;
+    h.state.tick = 20;
+    assert(PlayerGun(&f,g) && g->firing);
+    SpCommand first = h.queue[h.pending-1];
+    assert(!strcmp(first.name,"turret_fire"));
+    float offset = hypotf(first.direction[1],first.direction[2]);
+    assert(offset > 0 && offset <= first.direction[0]*tanf(.5f*(float)(M_PI/180)));
+    assert(!g->angles[0] && !g->angles[1] && !h.state.viewAngles[0] && !h.state.viewAngles[1]);
+    assert(PlayerGun(&f,g) && !g->firing);
+    /* Replaying the same tick must trace exactly the same shot. */
+    g->next = h.state.tick;
+    assert(PlayerGun(&f,g) && g->firing);
+    assert(!memcmp(first.direction,h.queue[h.pending-1].direction,sizeof(first.direction)));
+    h.state.tick = g->next;
+    assert(PlayerGun(&f,g) && g->firing);
+    assert(memcmp(first.direction,h.queue[h.pending-1].direction,sizeof(first.direction)));
+    /* An explicit zero takes precedence over the weapon definition. */
+    SpPair field = {"playerSpread","0"};
+    r[1] = (SpRecord){&field,1};
+    h.state.tick = g->next;
+    assert(PlayerGun(&f,g) && g->firing);
+    const float *dir = h.queue[h.pending-1].direction;
+    assert(dir[0] == g->def.range && !dir[1] && !dir[2]);
+    SpEnd(&h);
+}
+
 static SpRayHit Valley(SpWorld *w, const float *from, const float *to, SpId ignore)
 {
     if (from[2] < 0 && to[2] < -1600 && from[0] == to[0] && from[1] == to[1])
@@ -827,6 +876,7 @@ int main(void)
     OrderedShot();
     Driver();
     Mounts();
+    PlayerSpread();
     Damage();
     Seats();
     SlowMarker();

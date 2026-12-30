@@ -301,6 +301,13 @@ void MissionBind(void)
     ActorVMBind();
     TurretBind();
     MissionField("int", "useable");
+    /* Only maps with an authored value need a native field. Elsewhere
+       the script owns the optional variable, including its lifetime. */
+    for (unsigned i = 1; i < host.count; ++i)
+        if (Read(i,"playerspread")) {
+            MissionField("float","playerspread");
+            break;
+        }
     for (unsigned i = 0; i < fieldCount; ++i)
         Scr_AddClassField(0, fields[i], i);
 }

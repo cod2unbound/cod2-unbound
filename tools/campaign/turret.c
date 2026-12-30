@@ -30,6 +30,20 @@ static float Number(const SpRecord *r, const char *name, float fallback, float l
     return end != text && !*end && value >= 0 && value <= limit ? value : fallback;
 }
 
+float GunPlayerSpread(Fleet *f, const Gun *g)
+{
+    const SpRecord *r = f->world->records+g->id.slot;
+    float spread = f->scriptSpread ? f->scriptSpread(g->id) : -1;
+    if (spread < 0) spread = Number(r,"playerspread",-1,90);
+    if (spread < 0) {
+        SpMission *m = f->mission;
+        int index = m && m->definition ? SpWeaponIndex(&m->inventory,g->def.name) : 0;
+        const WeaponDef *gun = index ? m->definition(index) : NULL;
+        spread = gun ? gun->playerSpread : 0;
+    }
+    return spread > 0 && spread < 90 ? spread : 0;
+}
+
 Gun *GunFor(Fleet *f, SpId id)
 {
     if (!SpResolve(f->world->host,id)) return NULL;

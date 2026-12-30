@@ -105,6 +105,20 @@ class Vehicles(unittest.TestCase):
             self.assertNotEqual(run(records, body, vehicle+bad)[0], 0)
         self.assertNotEqual(run(records, body, flags)[0], 0)
 
+    def test_mount_player_spread_override(self):
+        rows = [dict(classname='misc_turret', targetname='gun', playerspread=.5)]
+        result = run(rows, b'''
+        main() {
+            g = getent("gun","targetname");
+            if (!isdefined(g.playerSpread) || g.playerSpread != .5) missing_map_value();
+            g.playerSpread = 0;
+            wait .05;
+            if (g.playerSpread != 0) ignored_zero();
+            complete();
+        }
+        ''')
+        self.assertIn(b'stopped function complete', result[1], result)
+
     def test_live_mount_limits(self):
         rows = [dict(classname='misc_turret', targetname='gun', leftarc=45)]
         result = run(rows, b'''

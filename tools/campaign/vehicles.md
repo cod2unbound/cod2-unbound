@@ -230,6 +230,16 @@ attempt. These are control choices for the test window.
   direct victim is excluded from splash. This is still an instantaneous
   trace. Flight time, blast exposure and shots at vehicles or fixed
   coordinates need comparison with original play.
+* Player fire from a mount uses the current `playerSpread` field, then
+  the installed weapon value if the field is absent. Zero keeps the
+  shot on the barrel axis. The client estimates a cone in degrees with
+  uniformly sampled angle and radius, as in the local bullet model.
+  The shot varies by tick and mount without moving the sight or drawing
+  from the mission random stream. To check the distribution, record
+  single shots at a flat wall at a known range in the original game.
+  Compare the distances from the crosshair for two guns with different
+  spread values. `COD2_CAMPAIGN_COMBAT=1` logs the barrel angles,
+  spread and unit direction of each player shot from a mount.
 * A scripted aircraft gun uses the same arc settings through methods
   and fields. In `auto_nonai` an explicit fire request shoots along the
   limited barrel even when it cannot point at the assigned target. The
