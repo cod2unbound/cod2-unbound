@@ -111,13 +111,28 @@ static unsigned Bucket(const char *s)
     return v % 4096;
 }
 
+/* Index possible colliders, never their solidity or transform. Deletion
+   and slot reuse are safe because each trace still resolves the live body.
+   Keep the old scan order for equal hit fractions. */
+void SpIndexCollider(SpWorld *w, unsigned slot)
+{
+    if (!slot || slot >= w->host->count) return;
+    unsigned n = w->traceCount;
+    while (n && w->traceSlots[n-1] > slot) --n;
+    if (n && w->traceSlots[n-1] == slot) return;
+    memmove(w->traceSlots+n+1,w->traceSlots+n,(w->traceCount-n)*sizeof(unsigned));
+    w->traceSlots[n] = slot;
+    ++w->traceCount;
+}
+
 int SpPrepare(SpWorld *w, SpHost *h, SpRecord *records, const char *map)
 {
     *w = (SpWorld){.host = h, .records = records};
     w->bodies = SpAlloc(h, h->capacity * sizeof(SpBody));
+    w->traceSlots = SpAlloc(h, h->capacity * sizeof(unsigned));
     unsigned *chain = SpAlloc(h, h->capacity * sizeof(unsigned));
     unsigned buckets[4096] = {0};
-    if (!w->bodies || !chain || !h->count)
+    if (!w->bodies || !w->traceSlots || !chain || !h->count)
         return 0;
     for (unsigned i = h->count - 1; i; i--) {
         SpRecord *r = records + i;
@@ -178,6 +193,7 @@ int SpPrepare(SpWorld *w, SpHost *h, SpRecord *records, const char *map)
         e->pose.model = b->brush;
     }
     for (unsigned i = 1; i < h->count; ++i) {
+        if (w->bodies[i].brush) SpIndexCollider(w,i);
         const char *target = Value(records+i, "target");
         if (!*target)
             continue;

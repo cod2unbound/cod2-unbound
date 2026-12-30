@@ -1992,6 +1992,7 @@ static void PassengerDeck(SpBody *body, const char *model)
         ++seats;
     }
     body->deck = player && seats >= 4;
+    if (body->deck) SpIndexCollider(&levelWorld,body->id.slot);
 }
 static void AttachPath(scr_entref_t ref)
 {

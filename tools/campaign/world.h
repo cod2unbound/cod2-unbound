@@ -26,6 +26,7 @@ typedef struct SpWorld {
     SpHost *host;
     SpBody *bodies;
     SpRecord *records;
+    unsigned *traceSlots, traceCount; /* Derived broad phase, in slot order. */
     SpId start, vehicle;
     unsigned starts, targets, triggers, brushes;
     unsigned blockedButtons;
@@ -39,6 +40,7 @@ typedef int (*SpContact)(const SpBody *, const SpPose *, const float *);
 int SpParse(SpHost *, SpRecord *, const char *, size_t);
 const char *SpRead(const SpRecord *, const char *);
 int SpPrepare(SpWorld *, SpHost *, SpRecord *, const char *);
+void SpIndexCollider(SpWorld *, unsigned);
 SpBody *SpBodyFor(SpWorld *, SpId);
 int SpMove(SpWorld *, SpId, int, const float *, float, float, float);
 int SpGravity(SpWorld *, SpId, const float *, float, float);

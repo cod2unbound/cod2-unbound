@@ -37,6 +37,12 @@ static void OneUse(void)
     assert(SpBegin(&h, 5, 1) && SpSpawn(&h));
     assert(SpParse(&h, records, map, sizeof(map)));
     assert(SpPrepare(&w, &h, records, "demo"));
+    assert(w.traceCount == 1 && w.traceSlots[0] == 3);
+    SpIndexCollider(&w,4);
+    SpIndexCollider(&w,1);
+    SpIndexCollider(&w,3);
+    assert(w.traceCount == 3 && w.traceSlots[0] == 1 &&
+           w.traceSlots[1] == 3 && w.traceSlots[2] == 4);
     w.useScore = Reach;
     assert(SpCheckTriggers(&w, 0, NULL));
     assert(!strcmp(SpUseHint(&w), "FIRST"));

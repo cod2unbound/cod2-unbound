@@ -53,6 +53,7 @@ int main(void)
     assert(!VehicleClip(w,id,(SpId){0},&hit,a,b,mins,maxs,1));
     assert(SpHurt(w,id,200));
     assert(SpAdvance(h,SP_TICK_MS,SpMissionTick,NULL,NULL));
+    assert(w->traceCount && w->traceSlots[0] == id.slot);
     assert(VehicleClip(w,id,(SpId){0},&hit,a,b,mins,maxs,1));
     assert(fabsf(hit.fraction-.3f) < .001f && hit.normal[0] == -1);
     hit.fraction = 1;

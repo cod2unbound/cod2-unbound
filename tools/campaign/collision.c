@@ -149,7 +149,8 @@ static SpId TraceObjects(SpWorld *w, trace_t *hit, const float *from, const floa
         !mins[0] && !mins[1] && !mins[2] && !maxs[0] && !maxs[1] && !maxs[2])
         CM_PointTraceStaticModels(hit,from,to,mask);
 #endif
-    for (unsigned i = 1; i < w->host->count; i++) {
+    for (unsigned j = 0; j < w->traceCount; ++j) {
+        unsigned i = w->traceSlots[j];
         SpBody *b = &w->bodies[i];
         if (b->dead && b->solid && VehicleClip(w,b->id,ignore,hit,from,to,mins,maxs,mask)) surface = b->id;
         if (!b->deck && (!b->solid || !b->brush || b->brush >= (unsigned)cm.numSubModels))
