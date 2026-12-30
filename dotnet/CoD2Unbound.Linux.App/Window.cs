@@ -12,6 +12,7 @@ internal sealed partial class Window
     readonly LinuxFileDialogs dialogs = new();
     readonly GtkContext ui;
     LinuxHomeState? home;
+    string homePlayer = "Player";
     LinuxDisplay? display;
     nint win, area, content, svg;
     bool working, queued, closed, quitting, endReview;
@@ -152,7 +153,18 @@ internal sealed partial class Window
                     await RefreshDisplayPaneAsync();
                 if(launcher.Desktop.Page==LinuxPage.Library && lastPage!=LinuxPage.Library)
                     await LibraryInitialAsync();
-                if(launcher.Desktop.Page==LinuxPage.Home)home=await launcher.ReadHomeAsync();
+                if (launcher.Desktop.Page == LinuxPage.Home)
+                {
+                    home = await launcher.ReadHomeAsync();
+                    homePlayer = "Player";
+                    if (home.ActiveLoadout != null && !launcher.Game.Running)
+                    {
+                        var mode = home.Selected == GameEdition.Original ? ConfigDialect.Stock : ConfigDialect.Cod2x;
+                        var name = await ConfigProfileStore.ReadPlayerNameAsync(app.Folders.Data, mode);
+                        if (!string.IsNullOrWhiteSpace(name) && name != SetupPlayer.Unknown)
+                            homePlayer = ServerShort(name, 16);
+                    }
+                }
             }
             catch(Exception e)
             {
@@ -201,16 +213,34 @@ internal sealed partial class Window
             !PlayerOpen && launcher.Desktop.Page == LinuxShortcuts.Page(command) ? "selected" : "quiet",
             launcher.Desktop.Review is null));
 
-        var mark = gtk_image_new_from_file(Asset("mark-48.png"));
+        var mark = BrandMark(36);
+        var favorites = new List<nint>();
+        var library = launcher.Servers.Library;
+        foreach (var server in library.Cache.Where(s => library.Favorites.Contains(s.Address)).Take(3))
+        {
+            if (favorites.Count == 0) favorites.Add(Text("Favorites", "muted"));
+            var name = QuakeColors.Plain(server.Name);
+            var shortcut = Item(Button(ServerShort(name, 15), () => ExecuteFavorite(server.Address),
+                "quiet", !PlayerOpen && launcher.Desktop.Review is null, "star"));
+            gtk_widget_set_tooltip_text(shortcut, name);
+            favorites.Add(shortcut);
+        }
         var nav = Widget(Box(true, 6,
-            Row(mark, Text("UNBOUND", "brand"), Space(), toggle),
+            Box(false, 8, mark, Text("COD2 UNBOUND", "brand"), Space(), toggle),
             PageButton(ShellCommand.Home), PageButton(ShellCommand.Servers),
             PageButton(ShellCommand.Library), PageButton(ShellCommand.Configs),
             Item(Button("Jump to…", () => Execute(ShellCommand.Jump), "quiet",
-                !PlayerOpen && launcher.Desktop.Review is null)), Space(),
+                !PlayerOpen && launcher.Desktop.Review is null)), Box(true, 4, [.. favorites]), Space(),
             PageButton(ShellCommand.Settings), Item(PlayerButton())), "sidebar");
         gtk_widget_set_size_request(nav, 210, -1);
         return nav;
+    }
+
+    async Task ExecuteFavorite(string address)
+    {
+        if (!await LeaveAdvancedBindsAsync()) return;
+        jumpOpen = showHelp = hostedMenu = false;
+        await HomeServers(ServerScope.Favorites, address);
     }
 
     void Render()
@@ -240,7 +270,8 @@ internal sealed partial class Window
                 };
                 return EnableFileDrop(body);
             }
-            nint main=Scroll(Widget(Stack(banner,Panel(Body)),"page"));
+            var panel = Panel(Body);
+            nint main = Scroll(Widget(notice.Length == 0 ? Stack(panel) : Stack(banner, panel), "page"));
             content=Box(false,0,Sidebar(),main);
         }
         gtk_overlay_add_overlay(area,content);

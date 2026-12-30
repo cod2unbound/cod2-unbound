@@ -22,7 +22,7 @@ internal sealed partial class Window
     [DllImport("libgtk-3.so.0")] static extern int gtk_editable_get_selection_bounds(nint entry, out int start, out int end);
     [DllImport("libgtk-3.so.0")] static extern void gtk_editable_select_region(nint entry, int start, int end);
 
-    nint PlayerButton() => Button("Player", async () =>
+    nint PlayerButton(string label = "Player") => Button(label, async () =>
     {
         if (PlayerOpen) { await LeavePlayerAsync(); return; }
         if (!await LeaveAdvancedBindsAsync()) return;
@@ -32,7 +32,7 @@ internal sealed partial class Window
         playerColors = false;
         playerStart = playerEnd = card.Name.EnumerateRunes().Count();
         jumpOpen = showHelp = false;
-    }, PlayerOpen ? "selected" : "quiet", PlayerOpen || launcher.Desktop.Review is null);
+    }, PlayerOpen ? "selected" : "quiet", PlayerOpen || launcher.Desktop.Review is null, icon: "user-round");
 
     async Task<bool> LeavePlayerAsync()
     {

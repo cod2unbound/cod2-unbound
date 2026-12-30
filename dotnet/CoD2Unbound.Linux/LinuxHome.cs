@@ -7,7 +7,7 @@ namespace CoD2Unbound.Linux;
 internal sealed record LinuxHomeServer(GameServer Server, string Name, string Detail, string? Played, ServerScope? Opens);
 internal sealed record LinuxHomeActivity(string Lead, string Title, string Detail, string? ArtworkMap,
     GameProcessIdentity? Game, bool Quitting);
-internal sealed record LinuxHomeMatch(string Id, string Title, string Played, string Ping, string Connection);
+internal sealed record LinuxHomeMatch(string Id, string Map, string Title, string Played, string Ping, string Connection);
 internal sealed record LinuxHomeNotice(string Message, string? JoinAgain = null);
 
 internal sealed record LinuxHomeState(
@@ -118,7 +118,7 @@ internal sealed class LinuxHome(string version, TimeProvider? clock = null)
         if (MatchFacts.Date(match.EndedAt) is { } date)
             played = MatchFacts.Played(date, now, zone, false) + " · " + played;
         var quality = MatchFacts.Connection(match.PacketsReceived > 0 ? 1 : 0, match.PacketLossPercent);
-        return new(match.Id, $"{MapCatalog.DisplayName(match.Map)} · {GameModes.Long(match.Mode)}", played,
+        return new(match.Id, match.Map, $"{MapCatalog.DisplayName(match.Map)} · {GameModes.Long(match.Mode)}", played,
             match.PingAverageMS is { } ping ? $"{ping:F0} ms" : "Not measured", MatchFacts.ConnectionText(quality));
     }
 

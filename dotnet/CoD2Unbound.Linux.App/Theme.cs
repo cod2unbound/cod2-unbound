@@ -223,8 +223,13 @@ internal sealed partial class Window
         #home-title { font-size:108px; letter-spacing:1px; }
         #empty-title { font-size:28px; letter-spacing:1px; }
         #eyebrow { font-size:15px; letter-spacing:3px; color:@accent; font-weight:700; }
-        #brand { font-size:21px; letter-spacing:.5px; }
+        #brand { font-size:17px; letter-spacing:.5px; }
         #home-actions button { min-height:34px; padding:9px 26px; font-size:17px; }
+        #chips button,#edition { background:alpha(@glass,.83); border:1px solid @edge; border-radius:999px; }
+        #chips button:hover { background:@panel; }
+        #edition { padding:0 6px 0 12px; }
+        #chips #edition button { background:transparent; border:none; padding:2px 6px; }
+        #placeholder { color:@secondary; }
         #find-server { background:alpha(@glass,.75); border-color:alpha(@ink,.22); }
         #find-server:hover { background:@glass; }
         #heading { font-size:17px; font-weight:700; color:@heading; }
@@ -250,7 +255,10 @@ internal sealed partial class Window
         #sidebar #selected drawingarea { color:@accent; }
         #page { padding:14px 28px 28px; }
         #card button { min-height:20px; padding:3px 10px; font-size:12px; }
+        #card #thumbnail { padding:0; border-radius:9px; background:transparent; border-color:transparent; }
+        #card #thumbnail:hover { border-color:@accent; }
         #card #quiet { color:@accent; }
+        #current-server { background:alpha(@control,.12); border-radius:12px; }
         #badge { background:@soft; color:@secondary; padding:2px 7px; border-radius:999px; font-size:12px; }
         separator { background:@soft; min-height:1px; }
         scrolledwindow,viewport,scrollbar { background:transparent; border:none; }

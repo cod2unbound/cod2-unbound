@@ -48,6 +48,46 @@ internal sealed partial class Window
     static nint Stack(params nint[] children)=>Box(true,12,children);
     static nint Row(params nint[] children)=>Box(false,10,children);
     static nint Card(params nint[] children)=>Widget(Box(true,10,children),"card");
+    [DllImport(Toolkit)] static extern void gtk_box_set_child_packing(nint box, nint child, bool expand, bool fill, uint padding, int pack);
+
+    static nint SingleLine(string text, string style)
+    {
+        var label = Text(text, style);
+        gtk_label_set_line_wrap(label, false);
+        gtk_label_set_ellipsize(label, 3);
+        gtk_widget_set_tooltip_text(label, text);
+        return label;
+    }
+
+    [DllImport(Toolkit)] static extern void gtk_box_reorder_child(nint box, nint child, int index);
+
+    // Change the orientation after allocation so GTK can negotiate heights
+    // again. The command queue can replace the whole page before that idle.
+    nint Adaptive(nint first, nint second, int breakpoint, int gap = 10, int? trailingWidth = null, bool inspectorFirst = false)
+    {
+        var box = Box(true, gap, first, second);
+        if (inspectorFirst) gtk_box_reorder_child(box, second, 0);
+        var page = shown;
+        bool wide = false;
+        On(box, "size-allocate", (SizeCallback)((widget, _, _) =>
+        {
+            bool columns = gtk_widget_get_allocated_width(widget) >= breakpoint;
+            if (columns == wide) return;
+            wide = columns;
+            ui.Post(_ =>
+            {
+                if (closed || page != shown || wide != columns) return;
+                gtk_orientable_set_orientation(widget, columns ? 0 : 1);
+                if (inspectorFirst) gtk_box_reorder_child(widget, second, columns ? 1 : 0);
+                gtk_box_set_child_packing(widget, second, columns && gtk_widget_get_hexpand(second) != 0, true, 0, 0);
+                gtk_box_set_child_packing(widget, first, columns && gtk_widget_get_hexpand(first) != 0, true, 0, 0);
+                if (trailingWidth is { } width)
+                    gtk_widget_set_size_request(second, columns ? width : -1, -1);
+            }, null);
+        }));
+        return box;
+    }
+
     static nint Space()
     {
         var spacer=gtk_box_new(0,0);

@@ -77,6 +77,33 @@ internal sealed partial class Window
         return widget;
     }
 
+    [DllImport(Pixbuf)] static extern nint gdk_pixbuf_new_from_file_at_scale(string file, int width, int height, bool aspect, nint error);
+    [DllImport(Toolkit)] static extern int gtk_widget_get_scale_factor(nint widget);
+    [DllImport("libgdk-3.so.0")] static extern void gdk_cairo_set_source_pixbuf(nint cr, nint pixbuf, double x, double y);
+
+    nint BrandMark(int size)
+    {
+        var mark = gtk_drawing_area_new();
+        gtk_widget_set_size_request(mark, size, size);
+        gtk_widget_set_valign(mark, 3);
+        On(mark, "draw", (DrawCallback)((widget, cr, _) =>
+        {
+            int scale = Math.Max(1, gtk_widget_get_scale_factor(widget));
+            string name = $"mark-{size * scale}";
+            if (!drawings.TryGetValue(name, out var image))
+            {
+                image = gdk_pixbuf_new_from_file_at_scale(Asset("mark-372.png"), size * scale, size * scale, true, 0);
+                if (image == 0) return 0;
+                drawings.Add(name, image);
+            }
+            cairo_scale(cr, 1d / scale, 1d / scale);
+            gdk_cairo_set_source_pixbuf(cr, image, 0, 0);
+            cairo_paint(cr);
+            return 0;
+        }));
+        return mark;
+    }
+
     nint Scene(string map, int width = 64) =>
         Drawing($"scene-{MapCatalog.Scenery(map).ToString().ToLowerInvariant()}-{(lightAppearance ? "light" : "dark")}.svg",
             width, width * 5 / 8, DrawScene);
