@@ -459,7 +459,8 @@ static void Defined(void)
 static void Set(int saved)
 {
     Setting *v = FindSetting(Scr_GetString(0), 1);
-    v->value = Copy(Scr_GetString(1));
+    /* Failure messages carry a localization key, not a plain string. */
+    v->value = Copy(Scr_GetType(1) == 3 ? Scr_GetIString(1) : Scr_GetString(1));
     v->saved |= saved;
     if (!strcasecmp(v->key,"ui_moscow_rec_skill") && (unsigned)atoi(v->value) < 4)
         mission.live.display.recommended = atoi(v->value);

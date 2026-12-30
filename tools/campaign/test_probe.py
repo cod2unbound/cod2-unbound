@@ -631,6 +631,8 @@ class ScriptTests(unittest.TestCase):
             if (getcvar("local") != "") leaked();
             setsavedcvar("local", "34");
             if (getcvarint("LOCAL") != 34) lost();
+            setcvar("ui_deadquote", &"TEST_DEFEND");
+            if (getcvar("ui_deadquote") != "TEST_DEFEND") lost_failure_reason();
             setcullfog(10,100,0,1,.5,2);
             setexpfog(.002,.3,.2,0,0);
             precachemodel("tree");
