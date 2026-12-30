@@ -212,8 +212,7 @@ internal sealed partial class Window
         gtk_widget_set_halign(toggle, 1);
         On(toggle, "toggled", (Click)((widget, _) =>
         {
-            if (gtk_toggle_button_get_active(widget) != 0) gtk_widget_set_visible(rail, true);
-            else gtk_widget_hide(rail);
+            gtk_widget_set_visible(rail, gtk_toggle_button_get_active(widget) != 0);
         }));
         var layout = Adaptive(rail, Grow(editor), 900, 16, onLayout: wide =>
         {
@@ -229,12 +228,15 @@ internal sealed partial class Window
 
     // One edit, one history entry. Changing focus during teardown can also
     // emit focus-out, so only commit from the page that owns the field.
-    void CommitEntry(nint field, Func<bool> changed, Func<Task> apply)
+    readonly Dictionary<string, nint> settingEditors = [];
+
+    void CommitEntry(string key, nint field, Func<bool> changed, Func<Task> apply)
     {
+        settingEditors[key] = field;
         var page = shown;
         void Commit()
         {
-            if (page == shown && !closed && !working && changed()) Queue(apply);
+            if (page == shown && !closed && !working && changed()) Queue(apply, keepEditorFocus: true);
         }
         On(field, "activate", (Click)((_, _) => Commit()));
         On(field, "focus-out-event", (CloseCallback)((_, _, _) => { Commit(); return 0; }));

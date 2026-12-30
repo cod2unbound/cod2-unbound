@@ -117,11 +117,19 @@ internal sealed partial class Window
         queued=true;
         ui.Post(_=>{ queued=false; if(!working&&!closed)Queue(()=>Task.CompletedTask,false); },null);
     }
-    void Queue(Func<Task> work,bool clear=true)
+    void Queue(Func<Task> work,bool clear=true, bool keepEditorFocus = false)
     {
         if(working||closed)return;
         working=true;
         ui.Post(async _=>{
+            // On Tab, focus has already moved since the previous field lost it.
+            // Remember a setting name, never a GTK pointer across a rebuild.
+            string? editor = null;
+            if (keepEditorFocus && !closed)
+            {
+                nint focus = gtk_window_get_focus(win);
+                editor = settingEditors.FirstOrDefault(pair => pair.Value == focus).Key;
+            }
             try
             {
                 if(clear)notice="";
@@ -182,7 +190,12 @@ internal sealed partial class Window
             finally
             {
                 working=false;
-                if(!closed)Render();
+                if (!closed)
+                {
+                    Render();
+                    if (editor != null && settingEditors.TryGetValue(editor, out var field))
+                        gtk_widget_grab_focus(field);
+                }
             }
         },null);
     }
@@ -265,6 +278,7 @@ internal sealed partial class Window
         var old=shown;
         ApplyAppearance(app.Settings.Appearance);
         inputs.Clear();
+        settingEditors.Clear();
         searchBox=jumpBox=0;
         shown=[];
         arrangePage=null;

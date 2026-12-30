@@ -54,12 +54,16 @@ internal sealed partial class Window
         });
         gtk_widget_set_sensitive(dpiBox, editor.DpiBlock == null);
         gtk_widget_set_sensitive(speedBox, editor.SpeedBlock == null);
-        foreach (var field in new[] { speedBox, dpiBox, distanceBox })
+        void NumberField(nint field, string label)
         {
+            RecordingAccessible(field, label);
             gtk_entry_set_width_chars(field, 8);
             gtk_widget_set_hexpand(field, false);
-            CommitEntry(field, () => editor.CanSave, ApplySpeed);
+            CommitEntry(label, field, () => editor.CanSave, ApplySpeed);
         }
+        NumberField(speedBox, "Sensitivity");
+        NumberField(dpiBox, "Mouse DPI");
+        NumberField(distanceBox, "Centimetres per turn");
         var lines = new List<nint>();
         if (spec.SliderRange is { } range)
         {
@@ -73,13 +77,21 @@ internal sealed partial class Window
                 if (!writing) { editor.EditSensitivity(Number(gtk_range_get_value(widget))); Sync(3); }
             }));
             RecordingAccessible(scale, "Sensitivity");
+            settingEditors["Sensitivity slider"] = scale;
+            var page = shown;
             int EndAdjustment(nint widget, nint ev, nint data)
             {
-                if (!writing && editor.CanSave) Queue(ApplySpeed);
+                if (!writing && page == shown && editor.CanSave) Queue(ApplySpeed, keepEditorFocus: true);
                 return 0;
             }
             On(scale, "button-release-event", (CloseCallback)EndAdjustment);
             On(scale, "key-release-event", (CloseCallback)EndAdjustment);
+            On(scale, "scroll-event", (CloseCallback)((_, _, _) =>
+            {
+                // GTK applies a wheel step in the default handler after this signal.
+                ui.Post(_ => EndAdjustment(0, 0, 0), null);
+                return 0;
+            }));
             lines.Add(Row(Text("Sensitivity"), scale, speedBox));
         }
         else lines.Add(Row(Text("Sensitivity"), speedBox));

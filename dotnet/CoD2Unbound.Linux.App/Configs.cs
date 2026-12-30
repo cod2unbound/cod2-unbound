@@ -353,7 +353,7 @@ internal sealed partial class Window
                     }
                     return Save(ConfigValues.Clamped(value, spec));
                 }
-                CommitEntry(input, () => number != original, ApplyNumber);
+                CommitEntry(spec.Name, input, () => number != original, ApplyNumber);
                 rows.Add(Row(caption, input));
             }
             if (!guided && !spec.LauncherOwned) rows.Add(ExpertActions(studio, model, current, setting, comparison));
