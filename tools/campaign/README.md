@@ -518,8 +518,12 @@ onward. A missing input file stops the check and leaves Resume Game
 available. A death retries the last confirmed checkpoint up to three
 times per stage. The log reports verified restores separately from fresh
 starts. A tick limit (`--drive`, default 72000 per stage), a locked choice
-or an early return to the menu fails the check. Only finishing the credits
-passes. Use `--sparse` to draw fewer mission frames.
+or an early return to the menu fails the check. After the credits, the
+check reopens the main menu, verifies that Resume is disabled and visits
+the difficulty screen for every mission in all ten chapters. It backs
+out without starting another mission. Use `--sparse` to draw fewer
+mission frames. A drive logs each scripted camera cut and requests the
+first view after the cut if the previous capture has finished.
 
 Use `--sparse` to draw only requested frames while exploring routes.
 Movement, scripts, weapon traces and sound scheduling still run every
