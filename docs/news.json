@@ -1,6 +1,12 @@
 {
   "items": [
     {
+      "date": "2026-12-30",
+      "title": "CoD2 Unbound for Linux",
+      "summary": "Play on Linux with both editions. On Mac and Windows, copy game files from disc or invite friends to a private match. Try touch controls in your browser.",
+      "open": "updates"
+    },
+    {
       "date": "2026-12-27",
       "title": "See your matches from above",
       "summary": "A recording in Library has a map now: everyone from above, with paths, kills and heat maps. Going back in a recording is quick at any point.",
@@ -153,7 +159,7 @@
   ],
   "next": {
     "title": "What’s next",
-    "summary": "Linux comes next. This is a plan, not a promise.",
+    "summary": "We’re testing Linux on more computers, including Steam Deck.",
     "link": "https://github.com/cod2unbound/cod2-unbound/blob/main/docs/ROADMAP.md"
   }
 }

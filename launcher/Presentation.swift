@@ -131,9 +131,9 @@ struct Dispatch: Codable, Equatable, Sendable {
     /// A place in the app that a news entry opens instead of a link (NewsFeed.places).
     var open: String? = nil
     static let bundled = [
-        Dispatch(stamp: "PREVIEW", title: "CoD2 Unbound 0.6.3", summary: "See a recorded match from above, with players, paths, kills and heat maps. Going back in a recording is quick at any point, and walls and posters look as in the original game.",
+        Dispatch(stamp: "PREVIEW", title: "CoD2 Unbound 0.7.0", summary: "Play on Linux with both editions. On Mac and Windows, copy game files from disc or invite friends to a private match. Try touch controls in your browser.",
                  link: "https://github.com/cod2unbound/cod2-unbound/releases"),
-        Dispatch(stamp: "AHEAD", title: "What’s next", summary: "Linux comes next. This is a plan, not a promise.",
+        Dispatch(stamp: "AHEAD", title: "What’s next", summary: "We’re testing Linux on more computers, including Steam Deck.",
                  link: "https://github.com/cod2unbound/cod2-unbound/blob/main/docs/ROADMAP.md"),
     ]
 }
@@ -210,7 +210,8 @@ enum NewsFeed {
 enum HomeDispatches {
     static func builtIn(version: String) -> Dispatch {
         Dispatch(stamp: "NOW", title: "CoD2 Unbound \(version)",
-                 summary: version == "0.6.3" ? (Dispatch.bundled.first?.summary ?? "")
+                 summary: version == "0.7.0" ? (Dispatch.bundled.first?.summary ?? "")
+                        : version == "0.6.3" ? "See a recorded match from above, with players, paths, kills and heat maps. Going back in a recording is quick at any point, and walls and posters look as in the original game."
                         : version == "0.6.2" ? "Send friends a join code instead of an address. See whether your server is in the public list, and read every player’s numbers in a recording."
                         : version == "0.6.1" ? "Report a problem without a GitHub account. The launcher says before you join when a server needs PunkBuster, and a kick on your server meets only the player you mean."
                         : version == "0.5.3" ? "Uninstall with a choice for your files, a Kick that works for every player, and fixes for Mac and Windows."
