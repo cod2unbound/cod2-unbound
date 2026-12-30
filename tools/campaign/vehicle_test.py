@@ -239,6 +239,8 @@ class Vehicles(unittest.TestCase):
 
     def test_wreck_collision(self):
         data = b'classname\0script_vehicle\0origin\x000 0 0\0health\x00100\0\0'
+        data += b'classname\0script_vehicle\0model\0tank\0origin\x000 0 0\0health\x00100\0\0'
+        data += b'classname\0script_vehicle_collmap\0targetname\0tank\0model\0*2\0\0'
         payload = f'entities {len(data)}\n'.encode() + data
         payload += sweep.script_input({'maps/demo.gsc': b'main() { wait 1; }'})
         result = subprocess.run([BUILD/'campaign_vehicle_clip_test'], input=payload,

@@ -10,6 +10,12 @@ int CM_TransformedBoxTrace(trace_t *hit, const float *from, const float *to,
                           const float *mins, const float *maxs, clipHandle_t brush,
                           int mask, const float *origin, const float *angles)
 {
+    if (brush == 2) {
+        assert(mins[0] == -10 && maxs[2] == 60);
+        hit->allsolid = hit->startsolid = 1;
+        hit->fraction = 0;
+        return 0;
+    }
     assert(brush == 1 && mins[0] == -70 && maxs[2] == 70);
     hit->startsolid = from[0] >= -70;
     hit->fraction = hit->startsolid ? 0 : to[0] >= -70 ? .5f : 1;
@@ -58,6 +64,36 @@ int main(void)
     assert(fabsf(hit.fraction-.3f) < .001f && hit.normal[0] == -1);
     hit.fraction = 1;
     assert(!VehicleClip(w,id,id,&hit,a,b,mins,maxs,1));
+    /* A tank can become solid around a player before the next step.
+       Preserve the ground hit while the player walks out of the wreck. */
+    const int walk = 0x02810011;
+    vec3_t in = {-42,0,20}, out = {-46,0,20}, point = {0};
+    hit = (trace_t){.fraction=.75f};
+    assert(!VehicleClip(w,id,(SpId){0},&hit,in,out,mins,maxs,walk));
+    assert(!hit.startsolid && !hit.allsolid && hit.fraction == .75f);
+    assert(!VehicleClip(w,id,(SpId){0},&hit,in,in,mins,maxs,walk));
+    assert(!hit.startsolid && !hit.allsolid && hit.fraction == .75f);
+    assert(VehicleClip(w,id,(SpId){0},&hit,out,in,mins,maxs,walk));
+    assert(hit.startsolid && hit.allsolid);
+    hit = (trace_t){.fraction=1};
+    assert(VehicleClip(w,id,(SpId){0},&hit,a,b,mins,maxs,walk));
+    assert(fabsf(hit.fraction-.3f) < .001f);
+    hit = (trace_t){.fraction=1};
+    assert(VehicleClip(w,id,(SpId){0},&hit,in,out,point,point,walk));
+    assert(hit.startsolid && hit.allsolid);
+    /* A second wreck has an authored inline hull. */
+    SpId tank = h->entities[2].pose.id;
+    assert(SpHurt(w,tank,200));
+    assert(SpAdvance(h,SP_TICK_MS,SpMissionTick,NULL,NULL));
+    SpVehicleView view;
+    assert(SpVehicleViewFor(w,tank,&view) && view.hull == 2 && view.wreck);
+    cm.numSubModels = 3;
+    hit = (trace_t){.fraction=.75f};
+    assert(!VehicleClip(w,tank,(SpId){0},&hit,in,out,mins,maxs,walk));
+    assert(!hit.startsolid && !hit.allsolid && hit.fraction == .75f);
+    assert(VehicleClip(w,tank,(SpId){0},&hit,out,in,mins,maxs,walk));
+    assert(hit.startsolid && hit.allsolid);
+    hit = (trace_t){.fraction=1};
     assert(SpRemove(h,id) && SpSpawn(h));
     assert(!VehicleClip(w,id,(SpId){0},&hit,a,b,mins,maxs,1));
     SpMissionFinish();
