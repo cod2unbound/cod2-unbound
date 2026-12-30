@@ -115,7 +115,7 @@ static const char *const fields[] = {
     NULL
 };
 static const char *const unsupported[] = {
-    "baseaccuracy", "accuracy", "suppressionwait", "grenadeawareness", "pathenemyfightdist",
+    "baseaccuracy", "accuracy", "grenadeawareness", "pathenemyfightdist",
     "pathenemylookahead", "keepclaimednodeingoal", "followmin", "followmax", "allowdeath",
     "lastenemysightpos", "currentgoal", "grenadeweapon", "grenadeammo", "weapon",
     "accuracystationarymod", "combattime", "damageweapon", "damagelocation", "damagedir",
@@ -561,6 +561,32 @@ void SpGunNoise(SpId source, const float *origin)
     if (a) ActorHear(&vm.squad,a->agent.team,origin,640);
 }
 
+/* Only a fired round can suppress a soldier. Keep this out of weapon
+   traces, which are also used for aim and visibility queries. */
+void SpBulletPass(SpId source, const float *from, const float *to, float fraction)
+{
+    if (!vm.collision || !source.generation || !(fraction > 0)) return;
+    SpSoldier *shooter = ActorFor(&vm.squad,source);
+    float length2 = NavDistance2(from,to);
+    if (!shooter || !(length2 > 0)) return;
+    for (unsigned i = 0; i < vm.squad.count; ++i) {
+        SpSoldier *a = vm.squad.soldiers+i;
+        SpId id = a->agent.who;
+        if (!id.slot || a->noclip || a->agent.team == shooter->agent.team ||
+            a->agent.team == ACT_NEUTRAL) continue;
+        SpBody *b = SpBodyFor(vm.graph.world,id);
+        if (!b || b->dead) continue;
+        float body[3], point[3], dot = 0;
+        memcpy(body,Host()->entities[id.slot].pose.origin,sizeof(body));
+        body[2] += a->stance == NAV_PRONE ? 15 : a->stance == NAV_CROUCH ? 25 : 36;
+        for (int j = 0; j < 3; ++j) dot += (body[j]-from[j])*(to[j]-from[j]);
+        /* A shot stopped before it passed the soldier does not count. */
+        if (dot <= 0 || dot >= length2*fraction) continue;
+        for (int j = 0; j < 3; ++j) point[j] = from[j]+(dot/length2)*(to[j]-from[j]);
+        if (NavDistance2(point,body) <= 64*64) MissionNearMiss(id,point,body);
+    }
+}
+
 int SpWeaponHit(SpId id, SpId shooter, int weapon, const WeaponDef *gun, int part, int melee,
                 const float *from, const float *to, float fraction)
 {
@@ -650,6 +676,7 @@ static void CampaignShot(scr_entref_t ref)
             Failure("combat-hit",ref.entnum);
     }
     if (gun->szFireSound && *gun->szFireSound) MissionSound(ref,gun->szFireSound,NULL);
+    SpBulletPass(a->agent.who,from,end,ray.fraction);
     ++vm.squad.shots;
     SpGunNoise(a->agent.who,from);
     fprintf(stderr,"Burst %u %u -> %u %s chance %.3f hit %d\n",Host()->state.tick,

@@ -389,6 +389,7 @@ static int Fire(SpWorld *world, WeaponDef *def)
     SpGunNoise(shooter,s->eye);
     if (!hit.startsolid)
         surface = Targets(world,surface,&hit,s->eye,end,def,0,&part);
+    if (!hit.startsolid) SpBulletPass(shooter,s->eye,end,hit.fraction);
     Sound(*def->szFireSoundPlayer ? def->szFireSoundPlayer : def->szFireSound, s->eye);
     ++arms.shots;
     fprintf(stderr, "Shot tick %u fraction %.4f\n", s->tick, hit.fraction);

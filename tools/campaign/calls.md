@@ -106,6 +106,12 @@ the original executable remain unverified.
 * For scripted shots the probe uses the installed minimum spread and
   damage ranges. Deliberate misses pass 32 units to either side of the
   firing line, or 48 for a prone target. These offsets are estimates.
+* Estimate suppression from a bullet passing within 64 units of the
+  centre of a hostile soldier's current stance. Require a clear path
+  from the closest point on the flight to the soldier. A shot stopped
+  short, a visibility query or a friendly round does not count. Use
+  the script's positive `suppressionwait` in seconds as the duration
+  for `issuppressed()`. This duration rule is also an estimate.
   The original spread distribution and miss rate are unknown.
   The squad follows reachable points
   relative to the player. Its search interval and spacing are estimates.

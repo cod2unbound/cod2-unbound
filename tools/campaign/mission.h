@@ -15,6 +15,7 @@ void MissionLoadRoles(void);
 void MissionLoadFight(void);
 int MissionArmed(SpId);
 void MissionEngage(SpId);
+void MissionNearMiss(SpId, const float *, const float *);
 int MissionAnimating(SpId);
 int MissionInVolume(SpId, const float *);
 void MissionDressSpawn(unsigned, SpId, const char *);

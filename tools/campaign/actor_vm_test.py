@@ -240,6 +240,28 @@ class TestActors(unittest.TestCase):
         }
         """, b'function complete')
 
+    def test_suppression_requires_a_passing_round(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a.pacifist = true;
+            a.suppressionwait = .2;
+            magicbullet("rifle", (0,300,45), (80,-30,45));
+            if (a issuppressed()) far_miss();
+            magicbullet("rifle", (0,300,45), (0,30,45));
+            if (a issuppressed()) short_round();
+            magicbullet("rifle", (0,300,45), (40,-30,45));
+            if (!(a issuppressed()) || a.health != 100) missed_pass();
+            wait .25;
+            if (a issuppressed()) stale();
+            a.suppressionwait = 0;
+            magicbullet("rifle", (0,300,45), (40,-30,45));
+            if (a issuppressed()) disabled();
+            complete();
+        }
+        """, b'function complete')
+
     def test_directed_bullets(self):
         self.run_script(b"""
         main() {

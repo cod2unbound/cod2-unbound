@@ -278,6 +278,7 @@ void MissionBind(void)
     MissionField("int", "anim_prevputguninhandtime");
     MissionField("int", "anim_suppressingenemy");
     MissionField("string", "anim_pose");
+    MissionField("float", "suppressionwait");
     Scr_AllocGameVariable();
     Scr_SetClassMap(0);
     MissionPresentation(&mission.live.display, &host);
@@ -1646,6 +1647,18 @@ void MissionRange(const char *name, float fight, float distance)
 }
 static void WeaponFight(void) { Scr_AddFloat(ranges[SpWeaponIndex(&mission.live.inventory,Scr_GetString(0))][0]); }
 static void WeaponMax(void) { Scr_AddFloat(ranges[SpWeaponIndex(&mission.live.inventory,Scr_GetString(0))][1]); }
+
+void MissionNearMiss(SpId id, const float *point, const float *body)
+{
+    const char *wait = Read(id.slot,"suppressionwait");
+    float seconds = wait ? strtof(wait,NULL) : 0;
+    if (!(seconds > 0 && seconds <= 3600) || !lineTrace ||
+        lineTrace(&levelWorld,point,body,id).fraction < 1) return;
+    char value[24];
+    unsigned ticks = (unsigned)ceilf(seconds*1000/SP_TICK_MS);
+    snprintf(value,sizeof(value),"%u",host.state.tick+ticks);
+    Write(id.slot,"suppresseduntil",Copy(value));
+}
 
 static void Suppressed(scr_entref_t ref)
 {
