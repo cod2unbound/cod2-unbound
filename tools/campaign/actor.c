@@ -430,7 +430,7 @@ static int NextLink(SpSquad *s, SpSoldier *a, int goal)
 
 /* A spawn can crowd the starting node. A new order mid-link can also
    send a soldier back through the squad. Only join a nearby walking
-   link when the anchor or the step back to it is occupied. */
+   link when the anchor is occupied or the step back is blocked. */
 static int JoinLink(SpSquad *s, SpSoldier *a, int goal)
 {
     Nav *g = s->nav;
@@ -438,7 +438,7 @@ static int JoinLink(SpSquad *s, SpSoldier *a, int goal)
     const float *p = Pos(s,a), *from = g->nodes[a->anchor].pos;
     float step[3];
     if (!OccupiedAt(s,a,from) &&
-        (!NavWalkStep(p,from,step) || !OccupiedAt(s,a,step))) return 0;
+        (!NavWalkStep(p,from,step) || ClearHull(s,a,step,a->stance))) return 0;
     int next = NextLink(s,a,goal);
     if (next < 0 || Occupied(s,a,next)) return 0;
     const NavLink *edge = NavEdge(g,a->anchor,next);

@@ -198,8 +198,8 @@ These are the behaviors in the map-backed worker.
 
 In the scripted window, soldiers crowded around a shared starting node
 can join an open walking link from the side after a clear hull sweep.
-The same rule applies when an order changes mid-link and a squadmate
-blocks the first step back. The estimated 36-unit limit measures the
+The same rule applies when an order changes mid-link and a wall or
+squadmate blocks the first step back. The estimated 36-unit limit measures the
 distance to the walking segment, including both endpoints.
 When two junctions are occupied a walking route can round a corner
 after checking the sweep to its successor. Movement still checks other
