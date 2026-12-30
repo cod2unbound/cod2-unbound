@@ -268,6 +268,7 @@ internal sealed partial class Window
         searchBox=jumpBox=0;
         shown=[];
         arrangePage=null;
+        pageWidth=0;
         if(content!=0)gtk_widget_destroy(content);
         GC.KeepAlive(old);
         var page=launcher.Desktop.Page;

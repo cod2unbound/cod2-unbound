@@ -64,7 +64,7 @@ internal sealed partial class Window
             var toolbar = Row(what, floor, Space(), smaller, larger, ActionButton("Whole Map", Whole),
                 ActionButton("Keys", () => gtk_widget_set_visible(keys, gtk_widget_get_visible(keys) == 0)));
             var side = PeoplePanel();
-            var stage = owner.Adaptive(canvas.Widget, side, 940);
+            var stage = owner.Adaptive(canvas.Widget, side, 700);
             transport = Transport();
             var legend = HeatLegend();
             return Box(true, 7, toolbar, keys, now, stage, note, transport, legend, feed, foot);

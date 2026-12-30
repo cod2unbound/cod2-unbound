@@ -64,6 +64,7 @@ internal sealed partial class Window
     // A horizontal box can request more than the entire window. Measure
     // the outer scroller so that shrinking below that minimum still stacks it.
     Action<int>? arrangePage;
+    int pageWidth;
 
     // Change the orientation after allocation so GTK can negotiate heights
     // again. The command queue can replace the whole page before that idle.
@@ -74,7 +75,7 @@ internal sealed partial class Window
         if (inspectorFirst) gtk_box_reorder_child(box, second, 0);
         var page = shown;
         bool wide = false;
-        arrangePage += available =>
+        void Arrange(int available)
         {
             bool columns = available >= breakpoint;
             if (columns == wide) return;
@@ -90,7 +91,11 @@ internal sealed partial class Window
                 if (trailingWidth is { } width)
                     gtk_widget_set_size_request(second, columns ? width : -1, -1);
             }, null);
-        };
+        }
+        // A recording loads its map and transport after the first allocation.
+        // Include late controls now and in every subsequent resize.
+        arrangePage += Arrange;
+        if (pageWidth > 0) Arrange(pageWidth);
         return box;
     }
 
@@ -100,12 +105,13 @@ internal sealed partial class Window
     {
         int side = 0, top = 0;
         var page = shown;
-        var arrange = arrangePage;
         On(viewport, "size-allocate", (SizeCallback)((widget, _, _) =>
         {
+            if (page != shown || closed) return;
             int width = gtk_widget_get_allocated_width(widget);
             int x = Math.Max(0, (width - 1420) / 2);
-            arrange?.Invoke(width - 2 * x - 56); // 28 px of page padding on each side
+            pageWidth = width - 2 * x - 56; // 28 px of page padding on each side
+            arrangePage?.Invoke(pageWidth);
             int y = home ? Math.Max(0, (gtk_widget_get_allocated_height(widget) - 820) / 3) : 0;
             if (x == side && y == top) return;
             side = x;
