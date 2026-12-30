@@ -150,7 +150,7 @@ static void DrawScene(const SpFrame *frame, void *ctx)
         /* Preserve the full input timeline even between route captures.
            A frame-time measurement, in contrast, must draw every tick. */
         if (!getenv("SP_DRAW_EVERY_TICK")) {
-            LogView(view,s);
+            if (!view->driving) LogView(view,s);
             return;
         }
 #else
