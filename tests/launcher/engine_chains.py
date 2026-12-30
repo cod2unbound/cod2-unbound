@@ -254,7 +254,9 @@ for mode, mode_flags in [("stock", []), ("codx", ["-DCOD2_CODX=1"])]:
     subprocess.run(["taskpolicy", "-b", "nice", "-n", "19", "xcrun", "clang", "-target", "arm64-apple-macos26",
         # The switches of cod2_platform.h for a Mac. -Wundef: one that is missing here stops the build
         # instead of quietly testing the other path.
-        "-DCOD2_X64=1", "-DCOD2_RECONCILED=1", *mode_flags, "-DCOD2_APPLE_SDK=0", "-Wall", "-Wextra", "-Wundef", "-Werror", "-Wno-unused-function",
+        "-DCOD2_X64=1", "-DCOD2_RECONCILED=1", *mode_flags, "-DCOD2_APPLE_SDK=0",
+        "-DCOD2_LINUX_CLIENT=0", "-DCOD2_FEATURE_GAMEPAD=0",
+        "-Wall", "-Wextra", "-Wundef", "-Werror", "-Wno-unused-function",
         "-fsanitize=address,undefined", str(fixture), "-o", str(binary)], check=True)
     output = subprocess.check_output(["taskpolicy", "-b", "nice", "-n", "19", str(binary),
         str(scratch / "emitted.cfg"), str(scratch / "trigger.cfg"), str(scratch / "quoted.cfg"), str(scratch / "quoted-trigger.cfg")], text=True, cwd=scratch)
