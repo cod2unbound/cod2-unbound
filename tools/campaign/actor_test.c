@@ -6,6 +6,8 @@
 static int Trace(void *ctx, const float *from, const float *to, int stance)
 {
     int wall = *(int *)ctx;
+    if (wall == 8 && stance)
+        return to[1] > 5 || to[1] < -5 || (to[0] > 100 && to[0] < 109 && to[1] < 2);
     if (wall == 7 && stance) return to[0] >= 100 && to[0] < 130 && to[1] > 12;
     if (wall == 6 && stance) return to[0] < from[0] && from[1] > 0;
     if (wall == 5) return !!(NavRayMask(stance) & 0x28031640);
@@ -283,6 +285,20 @@ static void CrowdedStart(void)
         assert(ActorTick(&squad));
         float *p = h.entities[1].pose.origin;
         assert(!Trace(&wall,p,p,NAV_STAND));
+    }
+    assert(a->arrived);
+    /* A narrow corner blocks both full sidesteps and the direct step.
+       The diagonal still fits, at the same walking speed. */
+    wall = 8;
+    a->anchor = 0;
+    h.entities[1].pose.origin[0] = 0;
+    h.entities[1].pose.origin[1] = 0;
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    for (int tick = 0; tick < 80 && !a->arrived; ++tick) {
+        float *p = h.entities[1].pose.origin;
+        float before[] = {p[0],p[1],p[2]};
+        assert(ActorTick(&squad));
+        assert(!Trace(&wall,before,p,NAV_STAND) && NavDistance2(before,p) <= 36.01f);
     }
     assert(a->arrived);
     SpEnd(&h);

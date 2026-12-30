@@ -99,7 +99,10 @@ mission's actual waves.
   a check of links near the old and new bounds. Manual closures, claims
   and team danger zones are checked separately. A soldier whose next edge closes returns toward
   the previous anchor before replanning. Local avoidance tries either
-  side of an occupied step. A new scripted goal clears the previous
+  side of an occupied step. When neither side fits on a scripted link,
+  the soldier tries turning 45 degrees forward to either side. The angle
+  is an estimate. Both turns keep the same step length and check the
+  full hull and nearby bodies. A new scripted goal clears the previous
   detour, even when it names the avoided step. The soldier still waits
   for occupied cover to become free. Body and claim references include the slot
   generation. Health, death and notifications belong to the shared world.

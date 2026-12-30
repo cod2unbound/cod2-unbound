@@ -353,6 +353,7 @@ static int Walk(SpSquad *s, SpSoldier *a, const float *to)
         float dx = next[0]-p[0], dy = next[1]-p[1];
         if (dx == 0 && dy == 0)
             return 0;
+        float forwardX = dx, forwardY = dy;
         /* After going around a squadmate, the soldier may be on
            the wrong side of a corner. At a wall, try the sidestep
            toward the walking link first. Both steps still need the
@@ -371,8 +372,20 @@ static int Walk(SpSquad *s, SpSoldier *a, const float *to)
         if (!Clear(s, a, next)) {
             next[0] = p[0]+dy;
             next[1] = p[1]-dx;
-            if (!Clear(s, a, next))
-                return 0;
+            if (!Clear(s, a, next)) {
+                /* In a crowded doorway neither full sidestep may fit.
+                   Turn the horizontal step by 45 degrees either way
+                   without increasing speed or relaxing the hull. */
+                if (!s->scripted || a->anchor < 0 || a->next < 0) return 0;
+                float x = forwardX*sqrtf(.5f), y = forwardY*sqrtf(.5f);
+                next[0] = p[0]+x-y;
+                next[1] = p[1]+y+x;
+                if (!Clear(s,a,next)) {
+                    next[0] = p[0]+x+y;
+                    next[1] = p[1]+y-x;
+                    if (!Clear(s,a,next)) return 0;
+                }
+            }
         }
         Log(s, a, "sidestep");
     }
