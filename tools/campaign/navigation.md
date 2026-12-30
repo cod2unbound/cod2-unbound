@@ -190,6 +190,29 @@ choices. These are test inputs, pending measurements against gameplay.
   distances between damage records. Multiple hits can land in one tick.
   The script's shooting queue concerns a protected player. It does
   not establish a general limit of two attackers.
+
+  The adapter calls the installed automatic acquisition pause and
+  grenade eligibility functions. The first two bolt shooters wait for
+  the protection flag to clear. Additional shooters use a fifth of
+  their current accuracy. The separate minimum bolt timer occurs in
+  commented code in the installed firing routine. On one Regular run
+  a Kar98k fired through the queue at tick 10285 with curve .91203
+  and scale .2 after a hit at 10258. The next full-scale shot came at
+  10307. The queue is released in .2-second steps.
+
+  Semi-automatic groups contain two or three shots and take at least
+  the quick delay between shots. Automatic groups use the installed
+  clip calculation. Suppression can interrupt automatic fire after
+  the script delay if the closest enemy is over 256 units away.
+  The 64-unit near-miss radius and the use of acquisition time for
+  the suppression delay remain estimates. Player grenade cooldowns
+  are 30–40, 15–20, 10–15 seconds and 1 ms respectively, with a
+  separate 60–120 second clock for throws at other soldiers. These
+  are eligibility windows. A throw needs ammunition, a safe arc and
+  a clear target. The precise choice of when to try, animation
+  release frame, moving accuracy, change of target during a wait,
+  initial quarter-second aim, bolt rechamber, reaction to renewed
+  protection and pauses between groups are still approximations.
 * A soldier releases cover on death. Between a fatal hit and delivery
   of the queued death event, a script can still issue an order. We treat
   this as a no-op and return false for a cover request. The original
