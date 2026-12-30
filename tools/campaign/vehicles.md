@@ -82,7 +82,11 @@ limiting diagonal length to one. The original scaling is unverified.
 
 Route markers can sit above the road. A downward trace places moving
 trucks and tracked vehicles on the road and applies the same height
-offset to the riders. The script still sees the route coordinates. An
+offset to the riders. On ordinary links the four wheel contacts also
+update pitch and roll. This keeps the slope at spawn from tipping an
+unloading passenger below the road after the vehicle crosses a crest.
+A rotation node retains its authored angles. Missing wheel support keeps
+the previous tilt. The script still sees the route coordinates. An
 active scripted clip controls the model during loading or unloading.
 Between clips the chassis renderer controls its wheels and suspension.
 
