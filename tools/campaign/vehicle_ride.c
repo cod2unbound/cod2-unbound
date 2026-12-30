@@ -51,11 +51,18 @@ void VehicleJolt(Vehicle *v, const SpPose *pose, unsigned tick, const float *poi
     v->impulse[2] = -strength*fminf(1,fmaxf(-1,left/46));
 }
 
-float VehicleRoadOffset(Fleet *f, const Vehicle *v)
+float VehicleRoadAt(Fleet *f, const Vehicle *v, const float *p)
 {
-    const float *p = f->world->host->entities[v->id.slot].pose.origin;
     float high[] = {p[0],p[1],p[2]+32}, low[] = {p[0],p[1],p[2]-1024};
     SpRayHit hit = f->line(f->world,high,low,v->id);
+    /* Below a one-sided hillside the downward ray can miss the road
+       altogether. Check above the marker before looking for a valley. */
+    if ((!hit.fraction || hit.fraction == 1) && !strcmp(v->def->kind,"tank")) {
+        float top[] = {p[0],p[1],p[2]+128}, bottom[] = {p[0],p[1],p[2]+31};
+        SpRayHit road = f->line(f->world,top,bottom,v->id);
+        if (road.fraction > 0 && road.fraction < 1 && road.normal[2] > .6f)
+            return 128-(top[2]-bottom[2])*road.fraction;
+    }
     /* Some desert routes cross deep valleys. Extend only a clear
        trace, never a solid start or a steep first contact. */
     if (hit.fraction == 1) {
@@ -64,6 +71,11 @@ float VehicleRoadOffset(Fleet *f, const Vehicle *v)
     }
     return hit.fraction > 0 && hit.fraction < 1 && hit.normal[2] > .6f ?
            32-(high[2]-low[2])*hit.fraction : 0;
+}
+
+float VehicleRoadOffset(Fleet *f, const Vehicle *v)
+{
+    return VehicleRoadAt(f,v,f->world->host->entities[v->id.slot].pose.origin);
 }
 
 static float Road(Fleet *f, const Vehicle *v)

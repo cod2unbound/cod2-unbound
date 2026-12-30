@@ -183,6 +183,15 @@ static int Blocked(Fleet *f, Vehicle *v, const float *from, const float *to)
        leaving the runner and its whole spawn group waiting forever. */
     if (!f->line || !strcasecmp(v->def->name,"vehicledroneai")) return 0;
     float a[3] = {from[0],from[1],from[2]+32}, b[3] = {to[0],to[1],to[2]+32};
+    if (f->line(f->world,a,b,v->id).fraction >= 1) return 0;
+    if (strcmp(v->def->kind,"tank")) return 1;
+    /* Keep route timing on the authored segment. Only retry a buried
+       chassis on continuous ground, and still sweep for obstructions. */
+    float start = VehicleRoadAt(f,v,from), end = VehicleRoadAt(f,v,to);
+    if (fmaxf(start,end) < 31 || start <= 0 || end <= 0) return 1;
+    a[2] += start;
+    b[2] += end;
+    if (fabsf(b[2]-a[2]) > hypotf(b[0]-a[0],b[1]-a[1])+1) return 1;
     return f->line(f->world,a,b,v->id).fraction < 1;
 }
 

@@ -71,6 +71,7 @@ const float *VehicleTag(Fleet *, SpId, const char *);
 void LocalPoint(const SpPose *, const float *, float *);
 void VehicleJolt(Vehicle *, const SpPose *, unsigned, const float *, float);
 void VehicleSuspension(Fleet *, const Vehicle *, float *);
+float VehicleRoadAt(Fleet *, const Vehicle *, const float *);
 float VehicleRoadOffset(Fleet *, const Vehicle *);
 SpPose VehicleBody(Fleet *, SpId);
 int RideInit(Fleet *);

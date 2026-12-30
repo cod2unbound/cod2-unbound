@@ -130,6 +130,11 @@ attempt. These are control choices for the test window.
   when the first trace is clear. A route can be over 1,700 units above
   the valley floor in Libya. The body, seats, gun and wreck use the
   road height. Path waits still use the authored route coordinates.
+  On Decoy Town two tank paths dip more than 32 units into a hillside.
+  For a solid start or a miss, the second ground probe runs from 128 to
+  31 units above the path. Retry a blocked chassis sweep only on a
+  continuous rise or fall (at most one unit per horizontal unit, plus
+  one unit of tolerance), with support above both route positions.
 * Passenger pitch and yaw limits, interaction distances, the fallback
   gunner position and approach tolerance when a model lacks seat tags.
 * A friendly gunner offering the seat uses an estimated 96-unit reach,

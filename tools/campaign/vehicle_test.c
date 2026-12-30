@@ -90,6 +90,46 @@ static void RunnerCarrier(void)
     SpEnd(&h);
 }
 
+static SpRayHit Rise(SpWorld *w, const float *from, const float *to, SpId ignore)
+{
+    float road = 30+.25f*from[0];
+    /* The downward ray can miss a one-sided terrain triangle from
+       below. A ray across the hillside still collides. */
+    if (from[2] <= road) return (SpRayHit){.fraction=from[0] == to[0] ? 1 : 0};
+    if (from[0] == to[0] && to[2] < road)
+        return (SpRayHit){.fraction=(from[2]-road)/(from[2]-to[2]),.normal={-.24f,0,.97f}};
+    if (to[2] <= 30+.25f*to[0] || (obstruction && to[0] > 16))
+        return (SpRayHit){.fraction=.5f};
+    return (SpRayHit){.fraction=1};
+}
+
+static void BuriedMarker(void)
+{
+    const char map[] =
+        "{\"classname\" \"script_vehicle\" \"vehicletype\" \"heavy\"}"
+        "{\"classname\" \"info_vehicle_node\" \"targetname\" \"end\" \"origin\" \"64 0 0\"}";
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    Fleet f;
+    const VehicleDef def = {.kind="tank",.name="heavy",.maximum=10,.acceleration=10};
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,Rise,&def,1));
+    Vehicle *v = FleetFind(&f,h.entities[1].pose.id);
+    assert(v && RouteAttach(&f,v,h.entities[2].pose.id));
+    v->running = 1;
+    v->override = 10;
+    obstruction = 1;
+    for (int i = 0; i < 40; ++i) assert(RouteStep(&f,v));
+    assert(v->blocked && v->distance > 8 && v->distance <= 16);
+    obstruction = 0;
+    for (int i = 0; i < 40; ++i) assert(RouteStep(&f,v));
+    assert(!v->blocked && !v->running && v->distance == 64);
+    assert(h.entities[1].pose.origin[2] == 0);
+    assert(fabsf(VehicleBody(&f,v->id).origin[2]-46) < .01f);
+    SpEnd(&h);
+}
+
 static void RaisedMarker(void)
 {
     const char map[] =
@@ -456,6 +496,7 @@ int main(void)
 {
     SpPose a[32], b[32];
     RaisedMarker();
+    BuriedMarker();
     HighRoad();
     ShellImpact();
     Driver();
