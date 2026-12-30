@@ -143,6 +143,8 @@ int CombatBlastExcept(SpSquad *s, const float *origin, float radius, float inner
             for (int j = 0; j < 2; j++)
                 point[j] = fminf(p[j]+15,fmaxf(p[j]-15,origin[j]));
             point[2] = fminf(p[2]+height,fmaxf(p[2],origin[2]));
+        } else if (s->vehicleCenter) {
+            s->vehicleCenter(b->id,point);
         }
         float distance = sqrtf(NavDistance2(point,origin));
         if (distance > radius || (distance > 0 && g->trace && g->trace(g->context,origin,point,0)))

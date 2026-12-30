@@ -15,6 +15,7 @@ typedef struct {
 } SpSoldier;
 typedef struct {
     Nav *nav;
+    void (*vehicleCenter)(SpId, float *);
     int (*idleOrigin)(SpId, float *);
     int (*inVolume)(SpId, const float *);
     int scripted;

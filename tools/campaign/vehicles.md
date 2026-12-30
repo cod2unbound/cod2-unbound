@@ -124,6 +124,9 @@ attempt. These are control choices for the test window.
 
 * Route interpolation, lookahead and coasting through short segments,
   default speed, acceleration and turn limits for missing definitions.
+* Blast distance and cover checks on tanks and four-wheel vehicles
+  use the estimated cannon target centre, 36 units above the physical
+  body origin. The route marker can be inside or far above the ground.
 * Hull footprint and suspension probes, slope and step limits, reverse
   speed, the sight height and the clearance required to exit.
   The estimated ground search extends from 1,024 to 4,096 units only

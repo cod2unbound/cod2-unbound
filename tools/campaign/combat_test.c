@@ -8,6 +8,11 @@ static int Sight(void *ctx, const float *from, const float *to, int stance)
     return *(int *)ctx && from[0] < 60 && to[0] > 60;
 }
 
+static void Center(SpId id, float *point)
+{
+    if (id.slot == 3) point[2] = 36;
+}
+
 int main(void)
 {
     SpHost h = {0};
@@ -85,5 +90,19 @@ int main(void)
     assert(h.queue[2].amount == 110 && h.queue[2].attacker.generation == self.generation);
     assert(!strcmp(h.queue[3].name,"death"));
     assert(CombatBlast(&squad,blast,80,200,40,self,1) && h.pending == 4);
+    /* The route marker is underground. Blast exposure must use the
+       physical target and still respect cover and direct-hit exclusion. */
+    squad.vehicleCenter = Center;
+    SpBody *tank = world.bodies+3;
+    tank->damageable = 1;
+    tank->health = 100;
+    h.entities[3].pose.origin[0] = 80;
+    h.entities[3].pose.origin[2] = -200;
+    wall = 1;
+    assert(CombatBlast(&squad,blast,60,30,30,self,1) && tank->health == 100);
+    wall = 0;
+    assert(CombatBlastExcept(&squad,blast,60,30,30,self,1,tank->id) && tank->health == 100);
+    assert(CombatBlast(&squad,blast,60,30,30,self,1) && tank->health == 70);
+    assert(h.queue[4].point[2] == 36 && h.entities[3].pose.origin[2] == -200);
     SpEnd(&h);
 }
