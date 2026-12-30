@@ -203,10 +203,10 @@ static float Slide(Fleet *f, Vehicle *v, const float *from, float *to,
 
 static int Blocked(Fleet *f, Vehicle *v, const float *from, const float *to, SpRayHit *hit)
 {
-    /* A hidden runner carrier moves a linked character along a script
-       path. The chassis trace can hit the ground above its last marker,
-       leaving the runner and its whole spawn group waiting forever. */
-    if (!f->line || !strcasecmp(v->def->name,"vehicledroneai")) return 0;
+    /* Flight paths enter from beyond the playable map. A road chassis
+       trace stops at the sky boundary. Hidden runner carriers also use
+       the plane class to follow their scripted points through terrain. */
+    if (!f->line || !strcmp(v->def->kind,"plane")) return 0;
     float a[3] = {from[0],from[1],from[2]+32}, b[3] = {to[0],to[1],to[2]+32};
     *hit = f->line(f->world,a,b,v->id);
     if (hit->fraction >= 1) return 0;

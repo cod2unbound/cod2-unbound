@@ -103,7 +103,13 @@ The audit reports their target names. Four lead to missing names on
 Duhoc Defend. The simulation treats those links as terminals. It rejects
 a self-link or an ambiguous destination and bounds coincident cycles.
 
-The hidden `vehicledroneai` path carrier moves a linked background runner.
+Vehicles of type `plane` follow their flight paths across the boundary
+of the playable map. A ground vehicle's chassis trace would stop the
+incoming Matmata bombers before they reach town. Gunfire, damage,
+speed limits and waypoint notifications still apply.
+
+The hidden `vehicledroneai` path carrier also has type `plane`.
+It moves a linked background runner.
 We infer that it has no physical chassis. It follows the authored points
 through terrain, still checks trigger crossings and sends normal waypoint
 and end notifications. On Decoy Town a chassis trace stopped these carriers
