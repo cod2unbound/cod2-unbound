@@ -378,6 +378,12 @@ driver steps sideways to try another angle. The two-degree tolerance,
 On foot, mouse turns start from the view after movement limits, including
 the restricted turn when prone. A mounted gun keeps its requested aim
 while the barrel catches up.
+When the damage warning is visible and the target has disappeared,
+the driver briefly crouches if a five-tick scan turns less than half
+as far as requested. This is a test control estimate. To inspect shot
+timing, set `COD2_CAMPAIGN_COMBAT=1`. The client logs the requested
+recovery and next eligible tick, weapon curve at the target's range,
+script multiplier, miss decision and successful grenade releases.
 
 For a known route, give `--route FILE` a private text file. Use up to
 1024 instructions, with `#` for comments. These are control instructions only.

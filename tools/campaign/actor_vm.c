@@ -696,7 +696,11 @@ static void CampaignPause(scr_entref_t ref)
 {
     float delay = Scr_GetFloat(0);
     if (!(delay >= 0 && delay < 3600)) Failure("combat-delay",ref.entnum);
-    Soldier(ref)->fireAt = Host()->state.tick + (unsigned)fmaxf(1,ceilf(delay*1000/SP_TICK_MS));
+    SpSoldier *a = Soldier(ref);
+    a->fireAt = Host()->state.tick + (unsigned)fmaxf(1,ceilf(delay*1000/SP_TICK_MS));
+    if (getenv("COD2_CAMPAIGN_COMBAT"))
+        fprintf(stderr,"Recovery %u %u -> %u requested %.4f ready %u\n",
+                Host()->state.tick,ref.entnum,a->target.slot,delay,a->fireAt);
 }
 
 static int FiringLine(SpSoldier *a, float *from, float *to)
@@ -730,7 +734,9 @@ static void CampaignShot(scr_entref_t ref)
         return;
     }
     float distance = sqrtf(NavDistance2(from,end));
-    float chance = CombatAccuracy(gun,distance,!a->target.slot)*Scr_GetFloat(0);
+    float curve = CombatAccuracy(gun,distance,!a->target.slot);
+    float scale = Scr_GetFloat(0);
+    float chance = curve*scale;
     vm.squad.seed = vm.squad.seed*1664525u+1013904223u;
     int miss = (vm.squad.seed >> 8)*(1.f/16777216) >= chance;
     if (miss)
@@ -753,6 +759,9 @@ static void CampaignShot(scr_entref_t ref)
     SpBulletPass(a->agent.who,from,end,ray.fraction);
     ++vm.squad.shots;
     SpGunNoise(a->agent.who,from);
+    if (getenv("COD2_CAMPAIGN_COMBAT"))
+        fprintf(stderr,"Aim %u %u -> %u %s range %.2f curve %.5f scale %.5f miss %d\n",
+                Host()->state.tick,ref.entnum,a->target.slot,gun->szInternalName,distance,curve,scale,miss);
     fprintf(stderr,"Burst %u %u -> %u %s chance %.3f hit %d\n",Host()->state.tick,
             ref.entnum,a->target.slot,gun->szInternalName,chance,part);
     Scr_AddBool(1);
@@ -781,7 +790,11 @@ static void CampaignThrow(scr_entref_t ref)
             return;
         }
     }
-    Scr_AddBool(m->tryThrow && m->tryThrow(a->agent.who,index,from,point));
+    int threw = m->tryThrow && m->tryThrow(a->agent.who,index,from,point);
+    if (threw && getenv("COD2_CAMPAIGN_COMBAT"))
+        fprintf(stderr,"Grenade %u %u -> %u %s\n",Host()->state.tick,ref.entnum,
+                a->target.slot,gun->szInternalName);
+    Scr_AddBool(threw);
 }
 
 static void Arc(void) { Danger(1); }

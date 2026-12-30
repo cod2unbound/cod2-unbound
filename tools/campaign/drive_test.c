@@ -290,5 +290,24 @@ int main(void)
         SpReact(&t,&o,&c);
     }
     CHECK(!strcmp(c.keys,"z"));
+    /* A prone player can turn a little every tick yet take several
+       seconds to look behind. Compare actual and requested motion. */
+    t = (SpTactics){0};
+    o = (SpObservation){.tick=40,.warning=1,.prone=1,.yaw=165};
+    for (; o.tick <= 55; ++o.tick) {
+        SpReact(&t,&o,&c);
+        o.yaw += 2.75f;
+        if (o.yaw >= 180) o.yaw -= 360;
+    }
+    CHECK(!strcmp(c.keys,"c"));
+    t = (SpTactics){0};
+    o.tick = 40;
+    o.yaw = 135;
+    for (; o.tick <= 55; ++o.tick) {
+        SpReact(&t,&o,&c);
+        o.yaw += 8;
+        if (o.yaw >= 180) o.yaw -= 360;
+    }
+    CHECK(!strcmp(c.keys,"z"));
     return 0;
 }
