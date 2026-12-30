@@ -853,6 +853,8 @@ class ScriptTests(unittest.TestCase):
                 setsunlight(1,2,3.7);
                 musicplay("test_score");
                 level.player playsoundasmaster("test_voice", "spoken", true);
+                for (j = 0; j < 64; j++)
+                    level.player playsound("test_voice", "finished");
                 guard = getent("guard","targetname");
                 guard setmodel("xmodel/guard");
                 guard attach("xmodel/prop_test","tag_weapon_right");

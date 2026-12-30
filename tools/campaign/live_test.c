@@ -143,6 +143,10 @@ int main(void)
     for (int i = 0; i < 3; ++i)
         assert(half[i]*2 == near[i] && !edge[i] && !late[i]);
     assert(mission->display.sounds[0].master && !strcmp(mission->display.sounds[0].notify,"spoken"));
+    for (unsigned i = 1; i <= 64; ++i) {
+        const SpSound *cue = mission->display.sounds+i;
+        assert(cue->source.generation && !cue->master && !strcmp(cue->notify,"finished"));
+    }
     const SpBlend *rain = mission->display.blends;
     assert(rain->source.slot == 2 && rain->amount == .75f && !rain[1].source.generation);
     assert(!strcmp(rain->low,"rain_null") && !strcmp(rain->high,"rain"));
