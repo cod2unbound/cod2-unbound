@@ -403,15 +403,38 @@ void NavCheckLink(Nav *g, const NavNode *from, NavLink *e)
     }
 }
 
-/* Rerun after changing brush poses or solidity. Keep script blocks
-   independent so clearing a door cannot override a collision result. */
-void NavCheckLinks(Nav *g)
+/* Retest each affected link once. A single enclosing box would also
+   sweep all the paths between two distant doors. */
+static int Intersects(const float *a, const float *b, const NavBounds *boxes, unsigned count)
 {
+    float lo[3], hi[3];
+    for (int k = 0; k < 3; ++k) {
+        lo[k] = fminf(a[k],b[k]);
+        hi[k] = fmaxf(a[k],b[k]);
+    }
+    for (unsigned i = 0; i < count; ++i) {
+        int k = 0;
+        while (k < 3 && hi[k] >= boxes[i].lo[k] && lo[k] <= boxes[i].hi[k]) ++k;
+        if (k == 3) return 1;
+    }
+    return 0;
+}
+
+void NavCheckNear(Nav *g, const NavBounds *boxes, unsigned count)
+{
+    if (boxes && !count) return;
     for (unsigned i = 0; i < g->count; i++) {
         NavNode *from = g->nodes+i;
         for (unsigned j = 0; j < from->count; j++) {
             NavLink *e = g->links+from->first+j;
-            NavCheckLink(g,from,e);
+            if (!boxes || Intersects(from->pos,g->nodes[e->to].pos,boxes,count))
+                NavCheckLink(g,from,e);
         }
     }
+}
+
+/* Keep script blocks independent so clearing a door cannot override a collision result. */
+void NavCheckLinks(Nav *g)
+{
+    NavCheckNear(g,NULL,0);
 }

@@ -17,8 +17,39 @@ static int Stairs(void *context, const float *from, const float *to, int stance)
            (*(int *)context && from[0] < 20 && to[0] >= 20);
 }
 
+static int Count(void *context, const float *from, const float *to, int stance)
+{
+    ++*(int *)context;
+    return (stance & NAV_PLAYER) ? to[0] > 0 : from[0] < 0;
+}
+
+static void ChangedBrushes(void)
+{
+    /* Two doors at opposite ends of a corridor. The middle link is
+       inside their combined bounds but touches neither door. */
+    NavNode nodes[] = {
+        {.pos={-100,0,0}, .count=1}, {.pos={-20,0,0}, .first=1, .count=1},
+        {.pos={20,0,0}, .first=2, .count=1}, {.pos={100,0,0}}
+    };
+    NavLink links[] = {{.to=1}, {.to=2,.blocked=1}, {.to=3}};
+    int calls = 0;
+    Nav g = {.nodes=nodes, .links=links, .count=4, .edges=3, .playerPaths=1,
+             .trace=Count, .context=&calls};
+    NavBounds boxes[] = {
+        {{-80,-1,-1},{-60,1,1}}, {{-70,0,0},{-50,1,1}}, {{100,0,0},{101,1,1}}
+    };
+    NavCheckNear(&g,boxes,3);
+    assert(calls == 4); /* Each affected link once per hull, even with overlapping bounds. */
+    assert(links[0].collision && !links[0].playerCollision);
+    assert(!links[1].collision && !links[1].playerCollision && links[1].blocked);
+    assert(!links[2].collision && links[2].playerCollision);
+    NavCheckNear(&g,boxes,0);
+    assert(calls == 4);
+}
+
 int main(void)
 {
+    ChangedBrushes();
     SpHost h = {0};
     SpWorld w = {.host = &h};
     assert(SpBegin(&h, 8, 1));
