@@ -325,6 +325,49 @@ class TestActors(unittest.TestCase):
         }
         ''', b'function complete')
 
+    def test_exposed_volley_and_bolt_recovery(self):
+        # Compile the real adapter with fixtures for the installed script calls.
+        self.run_script(br"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a.bulletsInClip = 30;
+            for (i = 0; i < 32; i++) {
+                n = a campaign\fight::autoVolley();
+                if (n < 4 || n > 8) wrong_volley();
+            }
+            a.bulletsInClip = 2;
+            if (a campaign\fight::autoVolley() != 2) clip_overrun();
+            a.bulletsInClip = 30;
+            a.goalradius = 10;
+            node = getnode("safe","targetname");
+            if (!(a usecovernode(node))) no_claim();
+            if (a campaign\fight::autoVolley() > 8) fired_from_future_cover();
+            a.origin = node.origin;
+            if (a campaign\fight::autoVolley() != 11) no_cover_volley();
+            a thread campaign\fight::recoverBolt("stand");
+            wait 1.4;
+            if (!isdefined(a.campaignWaiting)) skipped_rechamber();
+            wait .6;
+            if (isdefined(a.campaignWaiting)) held_too_long();
+            complete();
+        }
+        """, b'function complete', clips=b'clip stand_rechamber 20 20 0 0 0 0 0 0 0 0 0\n',
+            **{'campaign/fight.gsc': Path(__file__).with_name('fight.gsc').read_bytes(),
+               'maps/_gameskill.gsc': b"""
+               waitTimeIfPlayerIsHit() { return .25; }
+               resetAccuracyAndPause() {} resetAccuracyAuto() {} resetAccuracyBolt() {}
+               shootQueueDecrement() {} shotsAfterPlayerBecomesInvul() {}""",
+               'maps/_utility.gsc': b'flag() {} flag_waitopen() {}',
+               'animscripts/combat_utility.gsc': b'getNumShots() { return 11; } grenadeCoolDownElapsed() {}',
+               'animscripts/weaponlist.gsc': b"""
+               RefillClip() {} crouchAimShootAnims() {} standAimShootAnims() {}
+               shootAnimTime() {} waitAfterShot() {}""",
+               'animscripts/death.gsc': b'playDeathAnim() {}',
+               'animscripts/exposedcombat.gsc': b'panzerGuyShootsTarget() {}',
+               'animscripts/pain.gsc': b'PlayHitAnimation() {}',
+               'animscripts/shared.gsc': b'DropAIWeapon() {}'})
+
     def test_death_reports_the_attacker(self):
         self.run_script(b"""
         main() {
