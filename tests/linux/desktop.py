@@ -213,7 +213,7 @@ def exercise(exe):
                     page('Servers', 'Connect to Address…', 'Filters',
                          'Offline mode. Only servers at 127.0.0.1 can be checked or joined.')
                     key('ctrl+3')
-                    page('Library', *library)
+                    page('Library', *library, 'No recordings', '/record', '/stoprecord', 'Show Demos Folder')
                     key('ctrl+4')
                     page('Configs', *configs)
                     key('ctrl+comma')
