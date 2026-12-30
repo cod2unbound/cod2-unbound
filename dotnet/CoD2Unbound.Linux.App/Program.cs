@@ -79,6 +79,8 @@ internal sealed partial class Window
         {
             SynchronizationContext.SetSynchronizationContext(null);
             window?.ReleaseTheme();
+            if (window != null)
+                foreach (var drawing in window.drawings.Values) g_object_unref(drawing);
             owner.DisposeAsync().AsTask().GetAwaiter().GetResult();
             launcher?.DisposeAsync().AsTask().GetAwaiter().GetResult();
         }

@@ -90,7 +90,7 @@ internal sealed partial class Window
             string label = cap.Legend ?? (key is { } known ? LinuxBindings.Label(known) : "—");
             string style = key == bindingKey ? "primary" : entry is null ? "button" :
                 entry.Actions.FirstOrDefault()?.Group.ToString() ?? "custom";
-            nint button = Button(label, () => SelectBindingKey(key!.Value), style, enabled);
+            nint button = Button(label, () => SelectBindingKey(key!.Value), style, enabled, icon: "");
             gtk_style_context_add_provider(gtk_widget_get_style_context(button), css, 610);
             gtk_widget_set_size_request(button, width, 34);
             string hint = key switch

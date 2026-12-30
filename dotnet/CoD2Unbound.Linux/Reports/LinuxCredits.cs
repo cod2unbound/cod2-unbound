@@ -41,8 +41,10 @@ internal sealed class LinuxCredits(Func<string, Stream?> resource)
             "Verifies signed player setups.", ["bouncycastle"]),
         new("Big Shoulders Stencil Display", "The Big Shoulders Project authors", "OFL-1.1",
             "Display typeface.", ["big-shoulders"]),
-        new("Fluent UI System Icons", "Microsoft", "MIT",
-            "Launcher icons.", ["fluent-icons"]),
+        new("Courier Prime", "The Courier Prime Project Authors", "OFL-1.1",
+            "Dates, file names and codes.", ["courier-prime"]),
+        new("Lucide", "Lucide and Feather contributors", "ISC and MIT",
+            "Launcher icons.", ["lucide"]),
         new("MinGW-w64 headers", "MinGW-w64 contributors", "Component notices",
             "Headers in the DXVK development package.", ["COPYING.MinGW-w64"])
     ];

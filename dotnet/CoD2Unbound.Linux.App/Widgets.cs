@@ -74,9 +74,11 @@ internal sealed partial class Window
         gtk_label_set_xalign(widget,0);
         return widget;
     }
-    nint Button(string label,Func<Task> click,string style="button",bool enabled=true)
+    nint Button(string label,Func<Task> click,string style="button",bool enabled=true,string? icon=null)
     {
         nint widget=Widget(gtk_button_new_with_label(label),style);
+        if ((icon ?? ActionSymbol(label)) is { Length: > 0 } symbol)
+            WithSymbol(widget, symbol, style == "find-server" || label == "Launch" ? 18 : 16);
         gtk_widget_set_valign(widget,3);
         gtk_widget_set_sensitive(widget,enabled);
         On(widget,"clicked",(Click)((_,_)=>Queue(click)));
@@ -90,7 +92,9 @@ internal sealed partial class Window
     }
     nint Entry(string initial,string placeholder,Action<string> change,bool secret=false)
     {
-        nint widget=gtk_entry_new();
+        bool search = !secret && (placeholder.StartsWith("Search ", StringComparison.Ordinal) ||
+            placeholder is "Setting or console name" or "Servers, loadouts, settings and actions");
+        nint widget = search ? Widget(gtk_search_entry_new(), "search") : gtk_entry_new();
         inputs.Add(widget);
         if(placeholder.StartsWith("Search ",StringComparison.Ordinal))searchBox=widget;
         gtk_entry_set_placeholder_text(widget,placeholder);
@@ -103,10 +107,18 @@ internal sealed partial class Window
     }
     nint Toggle(string label,bool value,Func<bool,Task> change)
     {
-        nint widget=gtk_check_button_new_with_label(label);
-        gtk_toggle_button_set_active(widget,value);
-        On(widget,"toggled",(Click)((w,_)=>{bool active=gtk_toggle_button_get_active(w)!=0; Queue(()=>change(active));}));
-        return widget;
+        var widget = gtk_switch_new();
+        gtk_switch_set_active(widget, value);
+        gtk_widget_set_valign(widget, 3);
+        RecordingAccessible(widget, label);
+        On(widget, "notify::active", (SizeCallback)((w, _, _) =>
+        {
+            bool active = gtk_switch_get_active(w) != 0;
+            Queue(() => change(active));
+        }));
+        var caption = Text(label);
+        gtk_widget_set_hexpand(caption, true);
+        return Row(caption, widget);
     }
     nint Select(string[] labels,int index,Func<int,Task> change)
     {
@@ -122,6 +134,7 @@ internal sealed partial class Window
         gtk_window_set_transient_for(dialog,win);
         gtk_window_set_modal(dialog,true);
         gtk_window_set_title(dialog,title);
+        Header(dialog);
         var body=gtk_dialog_get_content_area(dialog);
         gtk_container_add(body,Card(Text(title,"heading"),Text(message)));
         gtk_dialog_add_button(dialog,"Cancel",-6);
