@@ -118,6 +118,11 @@ TABLE = {
     'lighting_cubes': (BOTH, NODE, MATH + D3D + 'r_utils.c'),
     'local_packets': (BOTH, NODE, 'src/PC/client_mp/cl_input.c src/PC/qcommon/msg_mp.c src/PC/qcommon/huffman.c'),
     'material_alias': (BOTH, NODE, D3D + 'r_material.c'),
+    'menu_response': (BOTH, NODE, 'tests/lp64/ui/menu_client.c src/PC/ui_mp/ui_shared_mp.c src/PC/ui/ui_shared_obj.c '
+                                  'src/PC/ui/ui_utils.c src/PC/botlib/l_precomp.c src/PC/botlib/l_script.c '
+                                  'src/PC/universal/dvar.c src/PC/universal/q_shared.c src/PC/universal/q_parse.c '
+                                  'src/PC/universal/com_shared.c src/PC/qcommon/cmd.c src/PC/client_mp/cl_input.c '
+                                  'src/PC/qcommon/msg_mp.c src/PC/qcommon/huffman.c src/web/goodbye.c'),
     'mouse_motion': ((PLAIN,), NODE, '-sUSE_SDL=2'),
     'music_stream': ((PLAIN,), MUSIC, '-fno-lto -DWEB_WASMFS -pthread -sUSE_SDL=2 -sNODERAWFS=1 '
                                       '-sINITIAL_MEMORY=256MB'),
@@ -258,6 +263,10 @@ def build(out, name, edition, log):
     else:
         place = ['-sENVIRONMENT=node,worker' if '-pthread' in more else '-sENVIRONMENT=node',
                  *CHECKED, '--pre-js', str(out / 'unaligned.js')]
+    # export-begin: codx
+    if name == 'menu_response' and edition == CODX:
+        more += ' src/PC/qcommon/cod2x_policy.c'
+    # export-end
     command = ['emcc', *FLAGS, *EDITIONS[edition], f'tests/browser/{name}.c', *more.split(), *place, '-o', str(target)]
     log.write_text(' '.join(command) + '\n')
     return run(command, log, cwd=ROOT, timeout=600)

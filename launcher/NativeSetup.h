@@ -4,6 +4,7 @@ NSString *LauncherHome(void);
 void LauncherMigrate(void);
 NSString * _Nullable LauncherFindData(NSString * _Nullable selected);
 NSString * _Nullable LauncherFindUnfinishedData(void);
+NSString * _Nullable LauncherDataInPrefix(NSString *prefix);
 BOOL LauncherIsBottleDataFolder(NSString *folder);
 BOOL LauncherSteamDownloadUnfinished(NSString *folder);
 BOOL LauncherSteamRecordFinished(NSData *record, NSArray<NSString *> *names);
