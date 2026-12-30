@@ -200,6 +200,10 @@ choices. These are test inputs, pending measurements against gameplay.
   are estimates. When both sides of a narrow passage are blocked,
   a follower can back up one walking step to make room for a teammate.
   The order of the diagonal and straight retreat attempts is estimated.
+  If a moving target is beyond a blocked exit, a scripted follower can
+  still advance to the reachable node closest to the target. This is
+  an estimate. A partial route keeps the follow order active. It cannot
+  complete a fixed node order or send a goal notification on its own.
 * For a standing point order with no cover, goal volume or enemy,
   the script can suppress sight with `set_forcegoal`. Estimate the
   gait from the requested tolerance. Walk when the goal diameter is

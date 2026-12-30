@@ -609,6 +609,10 @@ static int RegroupRoute(SpSquad *s, SpSoldier *a, int goal, int next)
 static int NextLink(SpSquad *s, SpSoldier *a, int goal)
 {
     Nav *g = s->nav;
+    if (s->scripted && a->order == ACT_FOLLOW && a->agent.avoid < 0) {
+        SpEntity *target = SpResolve(Host(s),a->follow);
+        if (target) return NavFollow(g,a->anchor,goal,a->agent,target->pose.origin);
+    }
     float radius = s->scripted && a->order == ACT_NODE && !a->volume.generation &&
         g->world->bodies[g->nodes[goal].id.slot].radius > 0 ? a->radius : 0;
     const NavNode *mark = g->nodes+goal;

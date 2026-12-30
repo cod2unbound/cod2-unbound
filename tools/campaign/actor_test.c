@@ -270,6 +270,41 @@ static void OrderedPace(void)
     SpEnd(&h);
 }
 
+static void FollowAcrossGap(void)
+{
+    SpHost h = {0};
+    SpRecord records[5] = {0};
+    SpWorld w;
+    assert(SpBegin(&h,5,1));
+    for (int i = 0; i < 5; ++i) assert(SpSpawn(&h));
+    assert(SpPrepare(&w,&h,records,""));
+    NavNode nodes[] = {{.count=1}, {.pos={60,0,0},.first=1,.count=1}, {.pos={360,0,0}}};
+    for (int i = 0; i < 3; ++i) {
+        nodes[i].id = h.entities[i+2].pose.id;
+        nodes[i].teams = NAV_BOTH;
+        nodes[i].stance = NAV_ANY;
+    }
+    NavLink links[] = {{.to=1,.cost=60},{.to=2,.cost=300,.collision=1}};
+    int wall = 0;
+    Nav g = {.world=&w,.count=3,.nodes=nodes,.links=links,.trace=Trace,.context=&wall};
+    SpSquad squad;
+    assert(ActorInit(&squad,&g,2,1,NULL));
+    squad.scripted = 1;
+    SpSoldier *a = ActorAdd(&squad,h.entities[1].pose.id,NAV_ALLY,0);
+    h.entities[0].pose.origin[0] = 360;
+    float *p = h.entities[1].pose.origin;
+    /* A fixed order still requires the actual mark. A moving target
+       beyond a blocked exit can be approached up to the lip. */
+    assert(ActorOrder(&squad,a,ACT_NODE,2,NULL,(SpId){0}));
+    assert(ActorTick(&squad) && p[0] == 0);
+    assert(ActorOrder(&squad,a,ACT_FOLLOW,-1,NULL,h.entities[0].pose.id));
+    for (int i = 0; i < 14; ++i) assert(ActorTick(&squad));
+    assert(p[0] == 60 && !a->arrived && a->goal == 2);
+    links[1].collision = 0;
+    assert(ActorTick(&squad) && p[0] > 60);
+    SpEnd(&h);
+}
+
 static void FollowingInTraffic(void)
 {
     SpHost h = {0};
@@ -805,6 +840,7 @@ static void TeamContacts(void)
 int main(void)
 {
     OrderedPace();
+    FollowAcrossGap();
     FollowingInTraffic();
     IdleArrival();
     TeamContacts();

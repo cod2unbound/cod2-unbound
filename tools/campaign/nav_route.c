@@ -231,7 +231,7 @@ int NavNext(Nav *g, unsigned start, unsigned goal, NavAgent a, double *cost)
 }
 
 static int Route(Nav *g, unsigned start, unsigned goal, NavAgent a, float radius,
-                 int finishStance, int occupied, double *cost)
+                 int finishStance, int occupied, const float *follow, double *cost)
 {
     if (start >= g->count || !NavAllowed(g, goal, a))
         return -1;
@@ -295,6 +295,20 @@ static int Route(Nav *g, unsigned start, unsigned goal, NavAgent a, float radius
             Place(s, at, v);
         }
     }
+    /* A moving target may leave the reachable part of the graph. Use
+       the search we just exhausted to approach it, without crossing
+       a blocked link or treating a partial route as arrival. */
+    if (follow) {
+        float best = NavDistance2(g->nodes[start].pos,follow);
+        for (unsigned i = 0; i < g->count; ++i) {
+            if (s[i].cost == DBL_MAX) continue;
+            float d = NavDistance2(g->nodes[i].pos,follow);
+            if (d < best) {
+                best = d;
+                nearby = i;
+            }
+        }
+    }
     if (nearby >= 0) {
         if (cost) *cost = s[nearby].cost;
         return s[nearby].first;
@@ -304,17 +318,22 @@ static int Route(Nav *g, unsigned start, unsigned goal, NavAgent a, float radius
 
 int NavNextWithin(Nav *g, unsigned start, unsigned goal, NavAgent a, float radius, double *cost)
 {
-    return Route(g,start,goal,a,radius,0,-1,cost);
+    return Route(g,start,goal,a,radius,0,-1,NULL,cost);
+}
+
+int NavFollow(Nav *g, unsigned start, unsigned goal, NavAgent a, const float *target)
+{
+    return Route(g,start,goal,a,0,0,-1,target,NULL);
 }
 
 int NavDetour(Nav *g, unsigned start, unsigned goal, NavAgent a, int occupied)
 {
-    return Route(g,start,goal,a,0,0,occupied,NULL);
+    return Route(g,start,goal,a,0,0,occupied,NULL,NULL);
 }
 
 int NavNextToMark(Nav *g, unsigned start, unsigned goal, NavAgent a, int stance)
 {
-    return Route(g,start,goal,a,NAV_APPROACH,stance,-1,NULL);
+    return Route(g,start,goal,a,NAV_APPROACH,stance,-1,NULL,NULL);
 }
 
 /* Evaluate exactly the same samples during planning and movement. A
