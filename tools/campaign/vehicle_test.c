@@ -524,6 +524,51 @@ static SpRayHit Wall(SpWorld *world, const float *a, const float *b, SpId ignore
     return (SpRayHit){.fraction=t >= 0 && t < 1 ? t : 1};
 }
 
+/* The passenger leans into the line of fire, away from the seat. */
+static int PassengerTrace(const SpPose *pose, const SpCastMember *member, int rifle,
+                          const float *from, const float *to, float *fraction)
+{
+    if (from[1] != 0 || to[1] != 0) return 0;
+    float t = (pose->origin[0]-from[0])/(to[0]-from[0]);
+    if (t <= 0 || t >= *fraction) return 0;
+    *fraction = t;
+    return HITLOC_TORSO_UPR;
+}
+
+static void PassengerShot(void)
+{
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    Fleet f;
+    SpSquad squad;
+    const char map[] =
+        "{\"classname\" \"misc_turret\"}"
+        "{\"classname\" \"actor_axis_demo\" \"origin\" \"240 100 0\"}";
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,Wall,NULL,0));
+    Nav nav = {.world=&w,.trace=Clear};
+    assert(ActorInit(&squad,&nav,8,1,NULL));
+    f.squad = &squad;
+    SpId target = h.entities[2].pose.id;
+    assert(ActorAdd(&squad,target,NAV_AXIS,1));
+    assert(RideInit(&f) && GunsInit(&f,NULL,0));
+    h.entities[2].visible = 1;
+    SpCastMember rider = {.id=target,.body="demo"};
+    SpCastMember *actors[8] = {[2]=&rider};
+    SpMission live = {.world=&w,.actors=actors,.tracePose=PassengerTrace};
+    f.mission = &live;
+    Gun *g = f.guns[1];
+    float muzzle[] = {50,0,42};
+    assert(g && GunDirected(&f,g,muzzle,0) && w.bodies[2].health == 80);
+    muzzle[1] = 100;
+    assert(GunDirected(&f,g,muzzle,0) && w.bodies[2].health == 80);
+    muzzle[1] = 0;
+    h.entities[2].pose.origin[0] = 500;
+    assert(GunDirected(&f,g,muzzle,0) && w.bodies[2].health == 80);
+    SpEnd(&h);
+}
+
 static void ShellImpact(void)
 {
     SpHost h = {0};
@@ -761,6 +806,7 @@ int main(void)
     BuriedMarker();
     HighRoad();
     ShellImpact();
+    PassengerShot();
     Suppression();
     OrderedShot();
     Driver();

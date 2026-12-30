@@ -71,7 +71,25 @@ static SpId Intersect(Fleet *f, Gun *g, const float *from, const float *dir, flo
         if ((i && !e->visible) || b->dead || b->damageable < 0 || !SpResolve(h,b->id) ||
             b->id.generation == g->id.generation || e->parent.generation == g->id.generation) continue;
         Vehicle *v = FleetFind(f,b->id);
-        if (i && !v && !b->damageable && (!f->squad || !ActorFor(f->squad,b->id))) continue;
+        SpSoldier *soldier = i && !v && f->squad ? ActorFor(f->squad,b->id) : NULL;
+        if (i && !v && !b->damageable && !soldier) continue;
+        if (soldier && (soldier->noclip || b->id.generation == g->owner.generation)) continue;
+        /* The attachment point is a poor proxy for a rider getting out of
+           a vehicle. Use the same animated bones as a shot on foot. A
+           clear ray past the model must also pass through the empty seat. */
+        SpMission *m = f->mission;
+        if (soldier && m && m->tracePose && m->actors) {
+            SpCastMember *member = m->actors[i];
+            if (member && member->id.generation == b->id.generation && member->body) {
+                float end[3], fraction = 1;
+                for (int j = 0; j < 3; ++j) end[j] = from[j]+*range*dir[j];
+                if (m->tracePose(&e->pose,member,0,from,end,&fraction)) {
+                    *range *= fraction;
+                    target = b->id;
+                }
+                continue;
+            }
+        }
         float center[3], near = 0, far = *range;
         SpPose body = VehicleBody(f,b->id);
         float half = i ? 36 : f->world->playerStance == 1 ? 15 : f->world->playerStance == 2 ? 25 : 36;

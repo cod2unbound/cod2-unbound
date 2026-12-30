@@ -89,6 +89,8 @@ limiting diagonal length to one. The original scaling is unverified.
 Mounted guns aimed at a fixed point or a `script_origin` fire along
 the barrel to the first body or wall. A hit leaves the marker in place
 for the next shot. Both use the same estimated spread as aircraft guns.
+For a soldier with a loaded rig, the ray tests the animated pose,
+including the movement away from a vehicle seat during dismount.
 A crew can request fire in response to a firing notification. Repeating
 the request while publishing that same shot does not queue another
 round for the next target. An order on a later tick still works.
