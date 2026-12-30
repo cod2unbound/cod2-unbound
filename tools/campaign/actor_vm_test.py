@@ -517,6 +517,8 @@ class TestActors(unittest.TestCase):
             sp = getspawnerarray();
             a = sp[0] dospawn();
             a.pacifist = true;
+            radiusdamage(a.origin,0,0,0);
+            if (a.health != 100 || level.player.health != 100) bad_effect();
             radiusdamage((65,0,45),100,80,20);
             if (a.health != 50 || level.player.health != 100) bad_falloff();
             a waittill("damage", amount, attacker, dir, point, cause);

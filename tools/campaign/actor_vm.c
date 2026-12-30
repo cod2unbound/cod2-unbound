@@ -608,6 +608,8 @@ static void RadiusDamage(void)
     float origin[3];
     Scr_GetVector(0,origin);
     float radius = Scr_GetFloat(1), inner = Scr_GetFloat(2), outer = Scr_GetFloat(3);
+    /* A mortar can play its impact effects without a damage volume. */
+    if (radius == 0 && inner == 0 && outer == 0) return;
     if (!(radius > 0 && radius <= 1e6f && inner >= 0 && inner < 2147483648.f &&
           outer >= 0 && outer < 2147483648.f)) Failure("blast-range",0);
     unsigned first = Host()->pending;
