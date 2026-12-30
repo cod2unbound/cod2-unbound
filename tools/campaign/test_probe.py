@@ -983,6 +983,15 @@ seta sensitivity "3"; quit
         self.assertEqual(row['result'], 'stopped function reached')
         self.assertEqual(row['tick'], 4)
 
+    def test_live_failure_stops_before_shutdown(self):
+        payload = sweep.script_input({'maps/demo.gsc': b"""
+            main() { wait .05; randomint(0); }
+        """})
+        result = subprocess.run([BUILD/'campaign_live_test','failure'], input=payload,
+                                capture_output=True, timeout=10)
+        self.assertIn(b'failed random-limit', result.stdout)
+        self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
+
     def test_live_shared_world(self):
         blob = (b'classname\0trigger_use\0targetname\0button\0radius\00080\0height\00064\0\0'
                 b'classname\0script_brushmodel\0targetname\0lift\0model\0*2\0\0'

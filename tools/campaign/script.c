@@ -40,6 +40,7 @@ void *imp_var_typename = types;
 
 static jmp_buf boundary;
 static SpMission *live;
+static const char failed[] = "script failure";
 
 _Noreturn void Stop(const char *reason)
 {
@@ -69,6 +70,10 @@ _Noreturn void Failure(const char *stage, unsigned int offset)
         !strcmp(stage,"actor-health"))) MissionLocation(scrVmPub.function_frame->fs.pos);
     MissionStats();
     printf("failed %s %s %u\n", stage, scrParserPub.scriptfilename ? scrParserPub.scriptfilename : "-", offset);
+    /* A failed instruction can leave the variable list midway through an
+       allocation. Like Stop, prevent shutdown from walking that VM again.
+       Keep the failure return so no checkpoint or transition is published. */
+    if (live) live->stop = failed;
     longjmp(boundary, 2);
 }
 
@@ -473,11 +478,11 @@ int SpMissionTick(SpHost *host)
 {
     if (!live || host != live->world->host)
         return 0;
-    if (!VehicleTick()) return 0;
     if (live->stop)
-        return 1;
+        return live->stop != failed;
     int result = setjmp(boundary);
-    return result ? result == 1 : MissionTick(host);
+    if (result) return result == 1;
+    return VehicleTick() && MissionTick(host);
 }
 
 static int SweepTick(SpHost *host)
