@@ -701,6 +701,10 @@ static void CampaignPause(scr_entref_t ref)
     if (getenv("COD2_CAMPAIGN_COMBAT"))
         fprintf(stderr,"Recovery %u %u -> %u requested %.4f ready %u\n",
                 Host()->state.tick,ref.entnum,a->target.slot,delay,a->fireAt);
+    if (getenv("COD2_CAMPAIGN_COMBAT") && Scr_GetNumParam() == 7)
+        fprintf(stderr,"Acquire %u %u -> %u type %s accuracy %.5f base %.5f factor %.5f bolt %.5f delay %.5f\n",
+                Host()->state.tick,ref.entnum,a->target.slot,Scr_GetString(1),Scr_GetFloat(2),
+                Scr_GetFloat(3),Scr_GetFloat(4),Scr_GetFloat(5),Scr_GetType(6) ? Scr_GetFloat(6) : 0);
 }
 
 static int FiringLine(SpSoldier *a, float *from, float *to)

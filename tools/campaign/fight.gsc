@@ -38,7 +38,11 @@ engage()
                 self maps\_gameskill::resetAccuracyAuto();
         }
         self setanim(clips["aim_straight"],1,0);
-        self campaignpause(self animscripts\weaponlist::waitAfterShot());
+        if (isdefined(anim.missTime) && self.enemy == level.player)
+            self campaignpause(self animscripts\weaponlist::waitAfterShot(), gun["type"], self.accuracy,
+                self.baseAccuracy, anim.difficultyBasedAccuracy, anim.baseAccuracyBolt, self.anim_missTime);
+        else
+            self campaignpause(self animscripts\weaponlist::waitAfterShot());
         return;
     }
     if (self.bulletsInClip <= 0)

@@ -158,6 +158,29 @@ choices. These are test inputs, pending measurements against gameplay.
   uses the rifle reload clips for each stance. The exact choice of
   reload clip, aiming blend, helmet release pose and corpse lifetime
   have not been verified. A launched object stops at its first contact.
+* For a difficulty check, set `COD2_CAMPAIGN_COMBAT=1` on a private
+  run. Group `Acquire`, `Aim`, `Burst`, `Recovery`, `Grenade` and `Hit`
+  by source, target and simulation tick. Target 0 is the player.
+  `Acquire` reports the script's miss timer in ticks. It is separate
+  from the first scheduled decision. A target can disappear, a grenade
+  can replace a shot and other soldiers can obstruct the ray.
+  Compare `Aim` against linear interpolation in the installed
+  `accuracy/aivsplayer` file before multiplying by the script scale.
+  A successful roll still needs an unobstructed hit.
+
+  On the English PC files, in Recruit, Regular, Hardened and Veteran
+  order, the automatic weapon miss timers in `maps/_gameskill` are
+  1, .2, .04 and .03 seconds plus distance times .0012, .0008, .0002
+  and .000085. The script applies a three-second debounce and a
+  minimum of one tick on a fresh timer. The final bolt base and
+  increment assignments override earlier per-skill values. The observed
+  first Hardened Kar98k shot at range 348.54 had scale 1 and curve
+  .93487. Veteran acquisition showed scale 1.4 with the same base.
+  The PC full/short protection times in seconds are 2.6/2.5,
+  2.2/1.75, 1.3/.4 and 0/0. Those are script windows, not minimum
+  distances between damage records. Multiple hits can land in one tick.
+  The script's shooting queue concerns a protected player. It does
+  not establish a general limit of two attackers.
 * A soldier releases cover on death. Between a fatal hit and delivery
   of the queued death event, a script can still issue an order. We treat
   this as a no-op and return false for a cover request. The original
