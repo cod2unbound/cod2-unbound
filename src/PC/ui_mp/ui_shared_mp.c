@@ -663,10 +663,19 @@ void Script_Play(displayContextDef_t *dc, itemDef_t *item, const char **args)
     }
 }
 
+#if COD2_RECONCILED_UI
 static void Script_MenuResponse(itemDef_t *item, const char **args, int opening)
 {
     char val[0x400];
     int iIndex;
+#else
+void Script_ScriptMenuResponse(displayContextDef_t *dc, itemDef_t *item, const char **args)
+{
+    char val[0x400];
+    byte *it = (byte *)item;
+    int iIndex;
+    (void)dc;
+#endif
     if (!(*(LegacyHacks **)imp_legacyHacks)->ui_scriptMenuAllowResponse)
         return;
 
@@ -685,7 +694,6 @@ static void Script_MenuResponse(itemDef_t *item, const char **args, int opening)
         }
     }
 
-    int serverId = Dvar_GetInt("sv_serverId");
 #if COD2_RECONCILED_UI
     /* A server can time out while we draw the very first picture. Only
      * its own onOpen reply can skip the console queue. Don't touch the
@@ -693,7 +701,7 @@ static void Script_MenuResponse(itemDef_t *item, const char **args, int opening)
     if (opening && iIndex >= 0 && iIndex == (*(LegacyHacks **)imp_legacyHacks)->ui_scriptMenuIndex &&
         val[0] && !strpbrk(val, " \t\r\n\";") && !strstr(val, "//") && !strstr(val, "/*")) {
         const clientConnection_t *conn = *(clientConnection_t **)imp_clc;
-        const char *reply = va("mr %i %i %s", serverId, iIndex, val);
+        const char *reply = va("mr %i %i %s", Dvar_GetInt("sv_serverId"), iIndex, val);
         if (conn->state == CA_ACTIVE && !conn->demoplaying &&
             conn->reliableSequence - conn->reliableAcknowledge < 128 && strlen(reply) < 1024) {
             extern void CL_AddReliableCommand(const char *cmd);
@@ -704,20 +712,26 @@ static void Script_MenuResponse(itemDef_t *item, const char **args, int opening)
         }
     }
 #endif
-    Cbuf_ExecuteText(2, va("cmd mr %i %i %s\n", serverId, iIndex, val));
+    Cbuf_ExecuteText(2, va("cmd mr %i %i %s\n", Dvar_GetInt("sv_serverId"), iIndex, val));
 }
 
+#if COD2_RECONCILED_UI
 void Script_ScriptMenuResponse(displayContextDef_t *dc, itemDef_t *item, const char **args)
 {
     (void)dc;
     Script_MenuResponse(item, args, 0);
 }
+#endif
 
 /* Scripts running inside each other. 16 menus can be open, and each can open the next from its script. */
 #define MAX_SCRIPT_DEPTH 32
 static int scriptDepth;
 
+#if COD2_RECONCILED_UI
 static void Item_RunScriptInternal(displayContextDef_t *dc, itemDef_t *item, const char *s, int opening)
+#else
+void Item_RunScript(displayContextDef_t *dc, itemDef_t *item, const char *s)
+#endif
 {
     char script[0x400];
     char command[0x400];
@@ -773,10 +787,12 @@ static void Item_RunScriptInternal(displayContextDef_t *dc, itemDef_t *item, con
         --scriptDepth;
 }
 
+#if COD2_RECONCILED_UI
 void Item_RunScript(displayContextDef_t *dc, itemDef_t *item, const char *s)
 {
     Item_RunScriptInternal(dc, item, s, 0);
 }
+#endif
 
 static inline __attribute__((always_inline)) void Controls_GetConfig_core(void)
 {
@@ -2469,7 +2485,11 @@ void Menus_Open(displayContextDef_t *dc, menuDef_t *menu)
     (((displayContextDef_s*)(d))->openMenuCount) = idx + 1;
     Window_AddDynamicFlags( (itemDef_t *)((void *)menu), 6);
     if ((*(void **)&((menuDef_t *)m)->onOpen)) {
+#if COD2_RECONCILED_UI
         Item_RunScriptInternal(dc, Menu_ScriptItem(tempItem, menu), menu->onOpen, 1);
+#else
+        Item_RunScript(dc, Menu_ScriptItem(tempItem, menu), ((menuDef_t *)m)->onOpen);
+#endif
     }
     if ((*(void **)&((menuDef_t *)m)->soundName))
         UI_PlayLocalSoundAliasByName(((menuDef_t *)m)->soundName);

@@ -4,8 +4,8 @@
 #include <stdint.h>
 
 uint64_t MacSystem_Nanoseconds(void);
-void Sys_WaitForFrame(uint64_t deadline);
 #if (defined(__APPLE__) || defined(__linux__) || defined(_WIN32)) && defined(COD2_X64)
+void Sys_WaitForFrame(uint64_t deadline);
 void MacSystem_ObserveFrame(int engineTime);
 #endif
 char *MacSystem_HomePath(void);

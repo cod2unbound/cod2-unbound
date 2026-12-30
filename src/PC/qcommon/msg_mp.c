@@ -725,9 +725,15 @@ static inline __attribute__((always_inline)) int MSG_ReadShort_core(msg_t *msg)
 {
     int readcount = msg->readcount;
     int next = readcount + 2;
-    short result;
+    int result;
     if (next <= msg->cursize) {
-        memcpy(&result, msg->data + readcount, sizeof(result));
+#if COD2_RECONCILED
+        short value;
+        memcpy(&value, msg->data + readcount, sizeof(value));
+        result = value;
+#else
+        result = *(short *)(msg->data + readcount);
+#endif
         msg->readcount = next;
         return result;
     }
@@ -747,7 +753,11 @@ static inline __attribute__((always_inline)) int MSG_ReadLong_core(msg_t *msg)
     int next = readcount + 4;
     int result;
     if (next <= msg->cursize) {
+#if COD2_RECONCILED
         memcpy(&result, msg->data + readcount, sizeof(result));
+#else
+        result = *(int *)(msg->data + readcount);
+#endif
         msg->readcount = next;
         return result;
     }
@@ -938,8 +948,12 @@ static inline __attribute__((always_inline)) void MSG_WriteShort_core(msg_t *msg
     int cursize = msg->cursize;
     int newsize = cursize + 2;
     if (newsize <= msg->maxsize) {
+#if COD2_RECONCILED
         short value = (short)c;
         memcpy(msg->data + cursize, &value, sizeof(value));
+#else
+        *(short *)(msg->data + cursize) = (short)c;
+#endif
         msg->cursize = newsize;
         return;
     }
@@ -952,8 +966,12 @@ void MSG_WriteShort(msg_t *msg, int c)
     int cursize = msg->cursize;
     int newsize = cursize + 2;
     if (newsize <= msg->maxsize) {
+#if COD2_RECONCILED
         short value = (short)c;
         memcpy(msg->data + cursize, &value, sizeof(value));
+#else
+        *(short *)(msg->data + cursize) = (short)c;
+#endif
         msg->cursize = newsize;
         return;
     }
@@ -966,7 +984,11 @@ static inline __attribute__((always_inline)) void MSG_WriteLong_core(msg_t *msg,
     int cursize = msg->cursize;
     int newsize = cursize + 4;
     if (newsize <= msg->maxsize) {
+#if COD2_RECONCILED
         memcpy(msg->data + cursize, &c, sizeof(c));
+#else
+        *(int *)(msg->data + cursize) = c;
+#endif
         msg->cursize = newsize;
         return;
     }
@@ -979,7 +1001,11 @@ void MSG_WriteLong(msg_t *msg, int c)
     int cursize = msg->cursize;
     int newsize = cursize + 4;
     if (newsize <= msg->maxsize) {
+#if COD2_RECONCILED
         memcpy(msg->data + cursize, &c, sizeof(c));
+#else
+        *(int *)(msg->data + cursize) = c;
+#endif
         msg->cursize = newsize;
         return;
     }
