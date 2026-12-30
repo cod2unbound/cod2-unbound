@@ -15,6 +15,31 @@ BUILD = Path(sys.argv.pop(1))
 
 
 class ScriptTests(unittest.TestCase):
+    def test_weapon_archives_open_once_in_name_order(self):
+        with tempfile.TemporaryDirectory(dir=BUILD) as folder:
+            paths = [Path(folder)/f'iw_{i:02}.iwd' for i in range(2)]
+            for path, names in zip(paths, [('a', 'b', 'c'), ('b',)]):
+                with zipfile.ZipFile(path, 'w') as archive:
+                    for name in names:
+                        archive.writestr('weapons/sp/'+name, b'WEAPONFILE\\clipSize\\' +
+                                         (b'7' if path == paths[1] else b'3'))
+            members = sweep.catalogue(paths)
+            opened = []
+            original = zipfile.ZipFile
+            def track(path):
+                opened.append(original(path))
+                return opened[-1]
+            with patch.object(zipfile, 'ZipFile', side_effect=track):
+                data = sweep.weapon_input(members)
+            self.assertEqual([r for r in data.splitlines() if r.startswith(b'weapon ')],
+                             [b'weapon a 4 3 0 0', b'weapon b 4 7 0 0', b'weapon c 4 3 0 0'])
+            self.assertEqual(len(opened), 2)
+            self.assertTrue(all(f.fp is None for f in opened))
+            members['weapons/sp/b'][1].file_size = 8202
+            with patch.object(zipfile, 'ZipFile', side_effect=track), self.assertRaisesRegex(ValueError, 'oversized'):
+                sweep.weapon_input(members)
+            self.assertTrue(all(f.fp is None for f in opened))
+
     def probe(self, text, **extras):
         payload = sweep.script_input({'maps/demo.gsc': text, **extras})
         return sweep.run_script(BUILD/'campaign_script', 'demo', payload)
