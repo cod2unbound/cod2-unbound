@@ -2168,7 +2168,8 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "setflaggedanimknoball")) return (BuiltinMethod)FlaggedAll;
     if (!strcmp(name, "setflaggedanimknoballrestart")) return (BuiltinMethod)RestartAll;
     if (!strcmp(name, "setflaggedanim")) return (BuiltinMethod)Flagged;
-    if (!strcmp(name, "setflaggedanimknobrestart")) return (BuiltinMethod)RestartFlagged;
+    if (!strcmp(name, "setflaggedanimrestart") || !strcmp(name, "setflaggedanimknobrestart"))
+        return (BuiltinMethod)RestartFlagged;
     if (!strcmp(name, "setflaggedanimknob")) return (BuiltinMethod)Flagged;
     if (!strcmp(name, "setaimanims")) return (BuiltinMethod)SetAimAnims;
     if (!strcmp(name, "aimatpos")) return (BuiltinMethod)AimAtPos;

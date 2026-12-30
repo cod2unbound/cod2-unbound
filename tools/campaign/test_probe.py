@@ -407,6 +407,29 @@ class ScriptTests(unittest.TestCase):
                                events + sweep.script_input({'maps/demo.gsc': body}))
         self.assertEqual(row['result'], 'stopped function complete')
 
+    def test_flagged_restart_rewinds_the_same_clip(self):
+        body = b"""
+        #using_animtree("fixture");
+        main() {
+            e = spawn("script_model",(0,0,0));
+            e setmodel("xmodel/test");
+            e setflaggedanim("cycle", %swing);
+            e waittillmatch("cycle","first");
+            e setflaggedanimrestart("cycle", %swing);
+            e waittill("cycle", note);
+            if (note != "first" || gettime() != 200) stale_cursor();
+            e waittillmatch("cycle","end");
+            e setflaggedanimrestart("cycle", %swing);
+            e waittillmatch("cycle","end");
+            if (gettime() != 700) wrong_end();
+            complete();
+        }
+        """
+        events = b'\x01first\0\x02\0'
+        data = b'clip swing 6 20 0\nnotes %d\n' % len(events) + events
+        row = sweep.run_script(BUILD/'campaign_script', 'demo', data+sweep.script_input({'maps/demo.gsc': body}))
+        self.assertEqual(row['result'], 'stopped function complete', row)
+
     def test_resume_paused_flagged_track_keeps_its_note_cursor(self):
         body = b"""
         #using_animtree("fixture");
