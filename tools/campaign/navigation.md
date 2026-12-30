@@ -225,6 +225,7 @@ These are the behaviors in the map-backed worker.
 | --- | --- | --- |
 | Level | `getnode`, `getnodearray`, `getallnodes` | Find a unique matching node, all matches or every live graph node. |
 | Level | `bullettrace`, `radiusdamage` | Clip a ray to standing, crouched or prone bounds if requested. Scripted blasts check cover and use linear falloff. |
+| Level | `setplayerignoreradiusdamage` | Switch blast protection on or off for the player. Direct hits still apply. |
 | Level | `getspawnerarray`, `getspawnerteamarray`, `getaiarray` | List sources or live soldiers separately. Team arguments select allies, axis or both. |
 | Level | `isai`, `issentient`, `isalive` | Test soldier identity, participation including the player, or living health. |
 | Level | `badplace_cylinder`, `badplace_arc`, `badplace_delete` | Add or replace named danger, create independent unnamed danger or remove by name. Durations use seconds, with -1 lasting until removal. Arcs accept left and right angles in degrees about a horizontal direction, up to 180 degrees total. |

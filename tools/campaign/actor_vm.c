@@ -633,6 +633,12 @@ static void Danger(int arc)
     } else if (!NavBadPlace(&vm.graph, name, pos, Scr_GetFloat(3), Scr_GetFloat(4), teams, ticks))
         Failure("badplace-cylinder", 0);
 }
+static void SetPlayerIgnoreRadiusDamage(void)
+{
+    if (Scr_GetNumParam() != 1) Stop("function setplayerignoreradiusdamage-arguments");
+    vm.graph.world->playerIgnoresRadiusDamage = !!Scr_GetInt(0);
+}
+
 /* Scripted explosions use a linear falloff to the closest point of the
    standing, crouched or prone hull. Solid cover blocks the blast. */
 static void RadiusDamage(void)
@@ -1031,6 +1037,7 @@ BuiltinFunction ActorVMFunction(const char *name)
     if (!vm.collision) return NULL;
     static const struct { const char *name; void (*call)(void); } registry[] = {
         {"radiusdamage", RadiusDamage},
+        {"setplayerignoreradiusdamage", SetPlayerIgnoreRadiusDamage},
         {"getallnodes", AllNodes}, {"getaiarray", AllAI}, {"getspawnerarray", AllSpawners},
         {"getspawnerteamarray", TeamSpawners}, {"isai", IsAI}, {"issentient", IsSentient},
         {"badplace_arc", Arc}, {"badplace_cylinder", DangerCylinder}, {"badplace_delete", Forget}, {0}

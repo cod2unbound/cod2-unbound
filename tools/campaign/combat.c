@@ -164,6 +164,7 @@ int CombatBlastExcept(SpSquad *s, const float *origin, float radius, float inner
        even when the suspension has moved the chassis away from it. */
     int scripted = !source.generation && !weapon;
     for (unsigned i = 0; i < h->count; ++i) {
+        if (!i && g->world->playerIgnoresRadiusDamage) continue;
         SpBody *b = g->world->bodies+i;
         if (direct.generation && b->id.generation == direct.generation) continue;
         if (b->dead || b->damageable < 0 || !SpResolve(h,b->id)) continue;
