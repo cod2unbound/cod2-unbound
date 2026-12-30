@@ -134,6 +134,9 @@ the original executable remain unverified.
   the local trigger contents and the maps' team-specific listeners.
   Bits 1, 2 and 4 admit Axis, Allied and neutral soldiers respectively.
   Use the living actor's pose and pass that actor to the listener.
+  When several actors touch one trigger in a tick, deliver one contact
+  per script pass as in `G_RunFrame`. The listener can wait again between
+  contacts without advancing the clock.
   A soldier starts with Use disabled. `HINT_NONE` leaves custom text
   available without an icon. Other cursor icons remain unsupported.
 * A radius trigger also checks each frame. Flag 16 or an explicit

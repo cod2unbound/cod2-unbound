@@ -106,6 +106,28 @@ class TestActors(unittest.TestCase):
             reject() { self waittill("trigger"); extra_contact(); }
             """.replace(b'TEAM', team.encode()), b'function complete', extra=zones)
 
+    def test_simultaneous_crossings_wake_the_same_listener_twice(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            b = sp[1] dospawn();
+            a traversemode("noclip");
+            b traversemode("noclip");
+            a setgoalpos((60,0,0));
+            b setgoalpos((60,60,0));
+            zone = getent("zone","targetname");
+            zone waittill("trigger", first);
+            time = gettime();
+            zone waittill("trigger", second);
+            if (gettime() != time || first == second) wrong_pair();
+            if ((first != a && first != b) || (second != a && second != b)) wrong_actor();
+            complete();
+        }
+        """, b'function complete', extra=[
+            ('actor_axis_demo', '0 60 0', dict(spawnflags='1', count='1')),
+            ('trigger_radius', '42 30 0', dict(targetname='zone', radius='34', height='70', spawnflags='9'))])
+
     def test_combat_arrival_runs_on_the_soldier_after_reaching_cover(self):
         self.run_script(b'''
         main() {

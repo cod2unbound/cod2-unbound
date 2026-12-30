@@ -2356,6 +2356,50 @@ static void AdvanceTrack(SpHost *h, unsigned i, SpCastMember *a, SpTrack *track)
     }
 }
 
+static void NotifyEvent(SpHost *h, SpCommand *event)
+{
+    if (!SpResolve(h, event->source))
+        return;
+    if (!strcmp(event->name,"item_taken")) {
+        /* Infinite supplies watch the pickup entity's lifetime. */
+        Delete((scr_entref_t){.entnum = event->source.slot});
+        return;
+    }
+    int trigger = !strcmp(event->name, "trigger");
+    if (trigger && event->attacker.generation && !SpResolve(h,event->attacker)) return;
+    unsigned name = SL_GetString_(event->name, 0, 0xf);
+    if (getenv("COD2_CAMPAIGN_TRACE")) fprintf(stderr,"Notify %u %u %s %s\n",h->state.tick,event->source.slot,event->name,Read(event->source.slot,"targetname") ?: "-");
+    unsigned count = 0;
+    if (trigger) {
+        Scr_AddEntityNum(event->attacker.generation ? event->attacker.slot : 0, 0);
+        count = 1;
+    } else if (!strcmp(event->name,"death")) {
+        PushAttacker(h,event->attacker);
+        count = 1;
+    } else if (event->amount > 0 && levelWorld.bodies[event->source.slot].trigger == SP_DAMAGE &&
+               SpResolve(h,event->attacker) && !strcmp(Read(event->attacker.slot,"classname") ?: "","grenade")) {
+        Scr_AddEntityNum(event->attacker.slot,0);
+        Scr_AddInt(event->amount);
+        count = 2;
+    } else if (event->amount > 0) {
+        React(event);
+        /* Script health changes have no shooter. Keep the same five
+           arguments so a damage listener can always inspect cause. */
+        Scr_AddString(event->blast ? (event->weapon ? "MOD_GRENADE_SPLASH" : "MOD_EXPLOSIVE") :
+                      !event->attacker.generation ? "MOD_UNKNOWN" :
+                      event->melee ? "MOD_MELEE" : "MOD_RIFLE_BULLET");
+        Scr_AddVector(event->point);
+        Scr_AddVector(event->direction);
+        PushAttacker(h,event->attacker);
+        Scr_AddInt(event->amount);
+        count = 5;
+    }
+    Scr_NotifyNum(event->source.slot, 0, name, count);
+    if (arrive && !strcmp(event->name,"goal") && ActorKind(event->source.slot))
+        Scr_FreeThread(Scr_ExecEntThreadNum(event->source.slot,0,arrive,0));
+    SL_RemoveRefToString(name);
+}
+
 int MissionTick(SpHost *h)
 {
     Scr_IncTime();
@@ -2392,52 +2436,31 @@ int MissionTick(SpHost *h)
         }
         *sound = (SpSound){0};
     }
+    /* As in G_RunFrame, give a trigger listener time to wait again
+       between contacts in the same tick. Keep the recorded event queue
+       intact and finish all passes before advancing animation notes. */
+    unsigned round[SP_COMMANDS] = {0}, last = 0;
     for (unsigned i = 0; i < h->pending; ++i) {
-        SpCommand *event = h->queue + i;
-        if (!SpResolve(h, event->source))
-            continue;
-        if (!strcmp(event->name,"item_taken")) {
-            /* Infinite supplies watch the pickup entity's lifetime. */
-            Delete((scr_entref_t){.entnum = event->source.slot});
-            continue;
+        SpCommand *event = h->queue+i;
+        if (!strcmp(event->name,"trigger")) {
+            for (unsigned j = i; j-- > 0;) {
+                const SpCommand *prior = h->queue+j;
+                if (prior->source.generation == event->source.generation &&
+                    !strcmp(prior->name,"trigger")) {
+                    round[i] = round[j]+1;
+                    if (round[i] > last) last = round[i];
+                    break;
+                }
+            }
         }
-        unsigned name = SL_GetString_(event->name, 0, 0xf);
-        int trigger = !strcmp(event->name, "trigger");
-        if (getenv("COD2_CAMPAIGN_TRACE")) fprintf(stderr,"Notify %u %u %s %s\n",h->state.tick,event->source.slot,event->name,Read(event->source.slot,"targetname") ?: "-");
-        unsigned count = 0;
-        if (trigger) {
-            Scr_AddEntityNum(SpResolve(h,event->attacker) ? event->attacker.slot : 0, 0);
-            count = 1;
-        } else if (!strcmp(event->name,"death")) {
-            PushAttacker(h,event->attacker);
-            count = 1;
-        } else if (event->amount > 0 && levelWorld.bodies[event->source.slot].trigger == SP_DAMAGE &&
-                   SpResolve(h,event->attacker) && !strcmp(Read(event->attacker.slot,"classname") ?: "","grenade")) {
-            Scr_AddEntityNum(event->attacker.slot,0);
-            Scr_AddInt(event->amount);
-            count = 2;
-        } else if (event->amount > 0) {
-            React(event);
-            /* Script health changes have no shooter. Keep the same five
-               arguments so a damage listener can always inspect cause. */
-            Scr_AddString(event->blast ? (event->weapon ? "MOD_GRENADE_SPLASH" : "MOD_EXPLOSIVE") :
-                          !event->attacker.generation ? "MOD_UNKNOWN" :
-                          event->melee ? "MOD_MELEE" : "MOD_RIFLE_BULLET");
-            Scr_AddVector(event->point);
-            Scr_AddVector(event->direction);
-            PushAttacker(h,event->attacker);
-            Scr_AddInt(event->amount);
-            count = 5;
-        }
-        Scr_NotifyNum(event->source.slot, 0, name, count);
-        if (arrive && !strcmp(event->name,"goal") && ActorKind(event->source.slot))
-            Scr_FreeThread(Scr_ExecEntThreadNum(event->source.slot,0,arrive,0));
-        SL_RemoveRefToString(name);
+        if (!round[i]) NotifyEvent(h,event);
     }
-    /* As in G_RunFrame, finish trigger scripts before advancing animation
-       notes. Entering a new area can remove the previous area's cast on
-       the very tick a note would otherwise wake one of their listeners. */
     Scr_RunCurrentThreads();
+    for (unsigned pass = 1; pass <= last; pass++) {
+        for (unsigned i = 0; i < h->pending; ++i)
+            if (round[i] == pass) NotifyEvent(h,h->queue+i);
+        Scr_RunCurrentThreads();
+    }
     for (unsigned i = 1; i < h->count; ++i) {
         SpCastMember *a = mission.live.actors[i];
         if (!a || !SpResolve(h,a->id)) continue;
