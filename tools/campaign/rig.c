@@ -212,7 +212,7 @@ static void Settle(SpMission *mission, SpPose *pose, const SpCastMember *a, int 
         memcpy(to,p.origin,sizeof(to));
         to[2] -= 72;
         trace_t hit;
-        SpTrace(mission->world,&hit,p.origin,to,mins,maxs,0x02810011);
+        SpTrace(mission->world,&hit,p.origin,to,mins,maxs,NAV_ACTOR_MASK);
         if (!hit.startsolid && hit.fraction < 1 && hit.normal[2] > .65f)
             p.origin[2] -= hit.fraction*72;
     }

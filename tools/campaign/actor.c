@@ -306,8 +306,7 @@ static int ClearHull(SpSquad *s, SpSoldier *a, const float *p, int stance)
 
 static int Clear(SpSquad *s, SpSoldier *a, const float *p)
 {
-    const NavLink *edge = a->next >= 0 && a->anchor >= 0 ? NavEdge(s->nav,a->anchor,a->next) : NULL;
-    return a->noclip || ClearHull(s,a,p,a->stance | (edge ? edge->dropApproach : 0));
+    return a->noclip || ClearHull(s,a,p,a->stance);
 }
 
 static int Walk(SpSquad *s, SpSoldier *a, const float *to)

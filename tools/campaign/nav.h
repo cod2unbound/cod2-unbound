@@ -2,6 +2,9 @@
 #define CAMPAIGN_NAV_H
 #include "world.h"
 
+/* The map contents listed by surfaceflags.c distinguish playerclip
+   from monsterclip. Leave the unscripted graph audit on its old mask. */
+enum { NAV_ACTOR_MASK = 0x02820011, NAV_AUDIT_MASK = 0x02810011 };
 enum { NAV_ALLY = 1, NAV_AXIS = 2, NAV_BOTH = 3, NAV_NEUTRAL = 4 };
 enum { NAV_STAND = 1, NAV_CROUCH = 2, NAV_PRONE = 4, NAV_ANY = 7, NAV_AIR = 8, NAV_CLIMB = 16,
        NAV_WINDOW = 32, NAV_DROP = 64, NAV_HOP_STEPS = 20, NAV_CLIMB_STEPS = 36,
@@ -18,7 +21,7 @@ typedef struct {
     float cost;
     int blocked, collision;
     int wallHop, clearance, stances, ladder, window; /* authored traversal and derived hull tests */
-    int drop, dropApproach;
+    int drop;
 } NavLink;
 typedef struct {
     char name[64];

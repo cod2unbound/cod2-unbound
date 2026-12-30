@@ -74,15 +74,13 @@ mission's actual waves.
   node, a nearest-point search prefers the linked node. Orders naming a
   particular node still use that node.
 * A matching `window_2` start and end use the installed `windowclimb`
-  clip and the script's 1.6 second crossing. That crossing drops
-  the player clip bit from the crouched sweep. The window frame and
+  clip and the script's 1.6 second crossing. The window frame and
   solid movers still block it. The swept arc and its rise are estimates.
   The player continues to use the normal movement mask.
 * Paired `jump_down_56` markers use the installed crouched jump clip.
   Its 29 frames at 30 Hz round up to 20 simulation ticks. The arc
   and rise are estimates. Check the full sweep against walls and movers.
-  The takeoff can overlap player clip, including on the approach
-  from behind the ledge.
+  The takeoff and its approach can overlap a player-only barrier.
 * At each tick, changes to a solid brush's pose or solidity trigger
   a check of links near the old and new bounds. Manual closures, claims
   and team danger zones are checked separately. A soldier whose next edge closes returns toward
@@ -102,7 +100,10 @@ choices. These are test inputs, pending measurements against gameplay.
   verbatim. Their possible team or stance effects are unknown.
 * The player-sized width is 30 units. Standing, crouching and prone
   heights are 72, 50 and 30. Eye heights are 60, 38 and 20. The movement
-  and sight masks are 0x02810011 and 0x02802001. The clearance test
+  mask is 0x02820011 for scripted soldiers and 0x02810011 for the
+  player and the raw graph audit. The installed map materials and
+  the local surface flag table distinguish monsterclip (0x20000)
+  from playerclip (0x10000). Sight uses 0x02802001. The clearance test
   does not measure the original actor capsule.
 * Sight is omnidirectional up to 900 units. The nearest visible opponent
   wins with entity slot as a tie break. Shots are heard within 640 units
