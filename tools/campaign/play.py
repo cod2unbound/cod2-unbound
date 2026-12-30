@@ -83,10 +83,12 @@ def drive_route(lines):
         x = y = z = 0
         view = ''
         try:
-            if (words[0] == 'via' and len(words) == 5) or (words[0] == 'go' and len(words) == 8):
+            if len(words) == {'via': 5, 'go': 8, 'path': 7, 'compass': 4}.get(words[0]):
                 yaw, pitch = map(float, words[-2:])
                 words = words[:-2]
-                if not (abs(yaw) <= 360 and abs(pitch) <= 85) or set(words[-1]) & set('wasd'):
+                if not (abs(yaw) <= 360 and abs(pitch) <= 85):
+                    raise ValueError
+                if words[0] in ('go', 'via') and set(words[-1]) & set('wasd'):
                     raise ValueError
                 view = f'^{yaw} {pitch} '
             if words[0] == 'sight':

@@ -29,6 +29,25 @@ int main(void)
     CHECK(step.yaw == 179 && !strcmp(step.keys,"wc"));
     SpDriveWalk(&stairs,179,1,&step);
     CHECK(!strcmp(step.keys,"c"));
+    SpLeg street = {.keys=".",.ticks=1570,.facing=1,.yaw=95,.pitch=-4};
+    step = (SpControls){0,0,"wc"};
+    SpDrivePathView(&street,0,&step);
+    CHECK(step.yaw == 90 && step.pitch == -4 && !strcmp(step.keys,"dc"));
+    step = (SpControls){0,0,"wz"};
+    SpDrivePathView(&street,0,&step);
+    CHECK(step.yaw == 90 && !strcmp(step.keys,"dz"));
+    /* Face the ladder, vault or obstacle until the approach is clear. */
+    step = (SpControls){-55,0,"w"};
+    SpDrivePathView(&street,0,&step);
+    CHECK(step.yaw == 0 && step.pitch == -55 && !strcmp(step.keys,"w"));
+    step = (SpControls){0,0,"wx"};
+    SpDrivePathView(&street,0,&step);
+    CHECK(step.yaw == 0 && !strcmp(step.keys,"wx"));
+    step = (SpControls){0,0,"w"};
+    SpDrivePathView(&street,8,&step);
+    CHECK(step.yaw == 0 && !strcmp(step.keys,"w"));
+    SpDrivePathView(&street,7,&step);
+    CHECK(step.yaw == 90 && !strcmp(step.keys,"d"));
     stairs.facing = 0;
     SpDriveWalk(&stairs,0,0,&step);
     CHECK(step.yaw == 0 && step.pitch == 0 && !strcmp(step.keys,"wc"));

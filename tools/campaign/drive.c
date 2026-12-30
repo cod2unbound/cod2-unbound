@@ -82,6 +82,18 @@ void SpDriveWalk(const SpLeg *leg, float bearing, int coast, SpControls *out)
     if (strcmp(leg->keys,".")) strcat(out->keys,leg->keys);
 }
 
+/* The route chooses the view, but the graph chooses the stance. A
+   ladder, vault or detour still needs the ordinary forward approach. */
+void SpDrivePathView(const SpLeg *leg, unsigned stuck, SpControls *out)
+{
+    if (!leg->facing || stuck >= 8 || out->pitch || strchr(out->keys,'x')) return;
+    SpLeg walk = *leg;
+    const char *stance = strpbrk(out->keys,"cz");
+    walk.keys[0] = stance ? *stance : '.';
+    walk.keys[1] = 0;
+    SpDriveWalk(&walk,out->yaw,0,out);
+}
+
 /* A path mark above open ground need not be at the player's feet.
    Keep the ordinary height test on authored climbs and vaults. */
 int SpDriveAtNode(const Nav *g, const float *p, const float *q, float r, const NavLink *edge)

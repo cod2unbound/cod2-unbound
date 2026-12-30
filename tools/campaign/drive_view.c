@@ -55,7 +55,7 @@ int SpDriveStart(Nav *g)
                    leg->point,leg->point+1,leg->point+2,&leg->radius,leg->keys,&bytes) != 7 ||
             !bytes || !isfinite(leg->point[0]+leg->point[1]+leg->point[2]+leg->radius)) return 0;
         p += bytes;
-        if (leg->facing && (leg->ticks || leg->radius <= 0 || strpbrk(leg->keys,"wasd"))) return 0;
+        if (leg->facing && ((leg->ticks && leg->radius) || strpbrk(leg->keys,"wasd"))) return 0;
         if (slot) {
             unsigned i = 0;
             while (i < g->count && g->nodes[i].id.slot != slot) ++i;
@@ -368,6 +368,8 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
         SpDriveTank(&driver.detour,now,driver.stuck,tank->pose.angles[1],out);
         return;
     }
+    if (driver.current < driver.count && driver.legs[driver.current].radius <= 0)
+        SpDrivePathView(driver.legs+driver.current,driver.stuck,out);
     if (driver.stuck >= 8) {
         strcat(out->keys,(now/16)%2 ? "a" : "d");
         if (!(driver.stuck%12)) strcat(out->keys,"x");

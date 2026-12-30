@@ -21,9 +21,16 @@ class ScriptTests(unittest.TestCase):
                          '@48 ^95.0 -8.0 0 0 1.0 2.0 3.0 12.0 c;'
                          '@48 ^-90.0 2.0 3 0 0 0 0 14 .;@48 4 0 0 0 0 14 .;')
         for bad in ('via 9 . -90', 'via 9 . nan 0', 'via 3 . 361 5', 'go 1 2 3 5 . 5 86',
-                    'go 1 2 3 5 a 0 0', 'via 2 w 0 0', 'path 1 2 3 5 0 0'):
+                    'go 1 2 3 5 a 0 0', 'via 2 w 0 0', 'path 1 2 3 5 0 86',
+                    'compass plant nan 0', 'compass 100 0 -86'):
             with self.assertRaises(ValueError):
                 play.drive_route([bad])
+
+    def test_drive_path_view(self):
+        self.assertEqual(play.drive_route(['compass 1570 170 -4', 'path 1 2 3 5 90 8',
+                                           'compass plant -45 0', 'compass 2000']),
+                         '^170.0 -4.0 0 1570 0 0 0 0 .;^90.0 8.0 0 0 1.0 2.0 3.0 -5.0 .;'
+                         '^-45.0 0.0 0 0 0 0 0 0 .;0 2000 0 0 0 0 .;')
 
     def test_drive_sight(self):
         self.assertEqual(play.drive_route(['compass 30', 'sight 48', 'move 1 0 w',

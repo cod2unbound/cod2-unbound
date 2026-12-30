@@ -48,6 +48,7 @@ int SpDriveLoop(SpWalkProgress *, const float *, int);
 int SpDriveTurn(const float *, const float *, const float *);
 int SpDriveCoast(const float *, const float *, const float *);
 void SpDriveWalk(const SpLeg *, float, int, SpControls *);
+void SpDrivePathView(const SpLeg *, unsigned, SpControls *);
 void SpDriveFacing(SpObservation *, const float *);
 int SpDriveMove(SpLeg *, unsigned, unsigned *, const SpObservation *, SpControls *);
 void SpDriveTank(SpDetour *, unsigned, unsigned, float, SpControls *);
