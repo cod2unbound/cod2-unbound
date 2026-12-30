@@ -73,6 +73,7 @@ def training_input(lines):
 def drive_route(lines):
     """Bounded player waypoints and timed views. No script or console input."""
     result = []
+    sight = 0
     for n, line in enumerate(lines, 1):
         words = line.partition('#')[0].split()
         if not words:
@@ -81,6 +82,12 @@ def drive_route(lines):
         radius = 14
         x = y = z = 0
         try:
+            if words[0] == 'sight':
+                _, height = words
+                sight = int(height)
+                if not 0 <= sight <= 72:
+                    raise ValueError
+                continue
             if words[0] == 'via':
                 _, number, keys = words
                 slot = int(number)
@@ -133,7 +140,8 @@ def drive_route(lines):
                 raise ValueError
         except ValueError as exc:
             raise ValueError(f'invalid drive instruction on line {n}') from exc
-        result.append(f'{slot} {ticks} {x} {y} {z} {radius} {keys};')
+        prefix = f'@{sight} ' if sight else ''
+        result.append(f'{prefix}{slot} {ticks} {x} {y} {z} {radius} {keys};')
     return ''.join(result)
 
 

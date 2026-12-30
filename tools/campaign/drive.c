@@ -160,8 +160,19 @@ float SpDriveRange(const float *fog, float cull)
 /* Try the centre of each posture first. Under fire, look along the
    shoulders too. A leaning soldier or a low wall can hide the entire
    centre line. These points are candidates only, never hit evidence. */
-int SpDriveSample(const float *origin, const float *left, unsigned index, int warning, float *point)
+int SpDriveSample(const float *origin, const float *left, unsigned index, int warning,
+                  unsigned sight, float *point)
 {
+    /* Try the requested height through the same visibility and weapon
+       traces, then use the usual samples if the pose or cover hides it. */
+    if (sight) {
+        if (!index) {
+            memcpy(point,origin,3*sizeof(float));
+            point[2] += sight;
+            return 1;
+        }
+        --index;
+    }
     static const float heights[] = {61,46,36,22,13,0,-13,-26,-39,-52};
     unsigned n = sizeof(heights)/sizeof(*heights);
     if (index >= n + (warning ? 10 : 0)) return 0;

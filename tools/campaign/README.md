@@ -471,6 +471,12 @@ For a known route, give `--route FILE` a private text file. Use up to
 * `compass plant` follows the compass until the driver presses Use at
   a Plant prompt. Use this to plan an escape from a moving tank.
   The input alone does not confirm that the charge went off.
+* `sight HEIGHT` asks the driver on foot to try a particular height
+  first when aiming at a visible soldier. It applies to subsequent legs
+  and takes no time. Use 1 to 72 units above the model origin, or
+  `sight 0` to restore the usual scan. The origin can be above ground.
+  The point must pass the usual view, visibility and weapon traces.
+  If it is hidden the driver tries the usual points.
 
 Use `.` for no extra keys, `c` for crouch, `z` for prone and `x` to jump.
 Use `l` for binoculars and `f` to mark a target through them.

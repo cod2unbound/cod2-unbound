@@ -15,6 +15,14 @@ BUILD = Path(sys.argv.pop(1))
 
 
 class ScriptTests(unittest.TestCase):
+    def test_drive_sight(self):
+        self.assertEqual(play.drive_route(['compass 30', 'sight 48', 'move 1 0 w',
+                                           'compass 50', 'sight 0', 'compass 60']),
+                         '0 30 0 0 0 0 .;@48 0 1 0.0 0 -1 14 w;@48 0 50 0 0 0 0 .;0 60 0 0 0 0 .;')
+        for value in ('-1', '73', '23.5', '12 2'):
+            with self.assertRaises(ValueError):
+                play.drive_route(['sight ' + value, 'compass 500'])
+
     def test_drive_seed(self):
         for value in ('0', '1', '4294967295'):
             self.assertEqual(play.drive_seed(value), int(value))
