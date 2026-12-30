@@ -2370,7 +2370,13 @@ int MissionIdleOrigin(SpId id, float *out)
 {
     if (!MissionAnimating(id)) return 0;
     const SpCastMember *a = mission.live.actors[id.slot];
-    if (!a->motion.loop) return 0;
+    if (!a->motion.loop) {
+        /* Scripts can repeat a one-shot idle with a new clip each
+           time. Use the actual root, never its future end position. */
+        if (!mission.live.settleActor || !a->body) return 0;
+        mission.live.settleActor(id,out);
+        return 1;
+    }
     SpPose pose = host.entities[id.slot].pose;
     Land(&pose,a->finish);
     memcpy(out,pose.origin,sizeof(pose.origin));

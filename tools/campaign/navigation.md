@@ -100,6 +100,10 @@ mission's actual waves.
   Its 29 frames at 30 Hz round up to 20 simulation ticks. The arc
   and rise are estimates. Check the full sweep against walls and movers.
   The takeoff and its approach can overlap a player-only barrier.
+* A downward `jump_down_96` pair uses the 31-frame clip at 30 Hz.
+  The swept arc is an estimate. It takes 21 ticks. An upward ladder
+  with no ordinary target can pair its `script_linkTo` with the end
+  marker's `script_linkName`. Both require an existing directed link.
 * A downward `crouch_jump_down_40` pair uses the `jump_across_72` clip
   selected by the installed traversal script. Its 28 frames at 30 Hz
   take 19 ticks. The script restores gravity after 0.15 seconds. The
@@ -159,7 +163,24 @@ choices. These are test inputs, pending measurements against gameplay.
   same 0.1 unit tolerance as an exact node because root transforms
   can round to adjacent coordinates. The loop boundary approximates
   the body position for an idle with motion inside the cycle. This
-  leaves script and render origins intact.
+  leaves script and render origins intact. For a sequence of one-shot
+  clips, sample the current root instead of the future landing.
+  On the last walking step to a paired animation mark, allow half a
+  unit of rounding against an animated partner. The mortar pair in
+  the credits stands about 29.7 units apart.
+* Team trigger brushes, sight and friendly fire clearance use grounded
+  feet, including the current root offset of unlinked scripted actors.
+  An ignored player attached to a camera origin does not occupy a path
+  link. On foot the player still blocks a landing.
+* When several teammates are ordered to hold a path node with a radius,
+  each can claim a reachable cover position inside the area. Prefer the
+  nearest free one on entry. Keep the assigned goal for script queries.
+  Orders with a volume or a script waiting for arrival keep the ordinary
+  perimeter check. At the town in the credits, two different cover nodes
+  lie in the two brushes used to assign roles. The installed map fixes
+  those positions. The ranking of eligible nodes remains an estimate.
+  A soldier walking to an exact animation start can plan around teammates
+  already waiting in an area along the route.
 * The player-sized width is 30 units. Standing, crouching and prone
   heights are 72, 50 and 30. Eye heights are 60, 38 and 20. The movement
   mask is 0x02820011 for scripted soldiers and 0x02810011 for the

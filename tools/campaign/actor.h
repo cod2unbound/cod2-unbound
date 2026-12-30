@@ -26,6 +26,7 @@ typedef struct {
     float followStep, walkStep;
     void (*engage)(SpId);
     SpSoldier *soldiers;
+    float (*feet)[3]; /* transient trigger samples */
     unsigned count, capacity, seed;
     FILE *log;
     uint64_t digest;
