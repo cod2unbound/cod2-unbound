@@ -10,8 +10,8 @@ static int MovingTag(const SpCastMember *a, const char *tag, float (*out)[3])
 {
     assert(a->motion.animation && !strcmp(a->motion.animation,"swing"));
     if (strcmp(tag,"joint")) return 0;
-    float pose[4][3] = {{1,0,0},{0,1,0},{0,0,1},{5,0,7}};
-    pose[3][2] += mission->world->host->state.tick;
+    float pose[4][3] = {{0,1,0},{-1,0,0},{0,0,1},{5,0,7}};
+    pose[3][2] += a->motion.duration ? mission->world->host->state.tick : 4;
     memcpy(out,pose,sizeof(pose));
     return 1;
 }

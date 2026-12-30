@@ -735,14 +735,15 @@ class ScriptTests(unittest.TestCase):
                 b'classname\0script_brushmodel\0targetname\0lift\0model\0*2\0\0'
                 b'classname\0trigger_once\0targetname\0sensor\0model\0*1\0origin\00020 0 0\0\0'
                 b'classname\0worldspawn\0\0'
-                b'classname\0actor_axis_test\0weapon\0dummy\0targetname\0guard\0\0')
+                b'classname\0actor_axis_test\0weapon\0dummy\0targetname\0guard\0\0'
+                b'classname\0script_brushmodel\0targetname\0panel\0model\0*3\0\0')
         setup = f'entities {len(blob)}\n'.encode() + blob
         setup += b'tag xmodel/guard tag_weapon_right 1 0 0 0 1 0 0 0 1 0 0 40\n'
         setup += b'tag xmodel/prop_test tag_flash 1 0 0 0 1 0 0 0 1 12 0 0\n'
         setup += b'shock nearby generic .1 .1 .75 .05 .1 0 .25 2.5 1 .5 1 .5 .1\n'
         setup += b'rumble test 100 200 0\n2\n0 1\n1 0\n2\n0 0\n1 0\n'
         setup += b'weapon dummy 2 4 4 4\ngun dummy xmodel/prop_test\nprojectile dummy xmodel/flying_test\nshot dummy test_voice\nballistics dummy 90 40 400 800 0\n'
-        setup += b'clip swing 10 20 0\ntag xmodel/arm joint 1 0 0 0 1 0 0 0 1 0 0 3\n'
+        setup += b'clip swing 3 20 0\ntag xmodel/arm joint 1 0 0 0 1 0 0 0 1 0 0 3\n'
         setup += b'tag xmodel/arm idle 1 0 0 0 1 0 0 0 1 0 0 4\n'
         payload = sweep.script_input({'maps/demo.gsc': b"""
             #using_animtree("fixture");
@@ -798,6 +799,10 @@ class ScriptTests(unittest.TestCase):
                 button waittill("trigger", who);
                 if (who != level.player || who.origin != (10,0,0)) bad_contact();
                 arm = spawn("script_model",(100,5,20));
+                arm setmodel("xmodel/arm");
+                panel = getent("panel","targetname");
+                panel linkto(arm,"joint",(2,0,1),(0,0,0));
+                if (panel.origin != (102,5,24)) bad_bind();
                 arm setmodel("xmodel/prop_test");
                 arm setflaggedanimknobrestart("swinging",%swing);
                 arm setmodel("xmodel/arm");
@@ -805,6 +810,7 @@ class ScriptTests(unittest.TestCase):
                 if (arm gettagorigin("idle") != (100,5,24)) wrong_bind();
                 getent("sensor", "targetname") waittill("trigger");
                 if (arm gettagorigin("joint") != (105,5,29)) stale_joint();
+                if (panel.origin != (105,7,30) || abs(panel.angles[1]-90) > .01) stuck_panel();
                 e waittill("movedone");
                 if (gettime() != 150 || e.origin != (40,0,0)) late();
                 e notsolid();
@@ -844,6 +850,7 @@ class ScriptTests(unittest.TestCase):
                 if (isdefined(refill)) stale_pickup();
                 if (e.angles != (0,5,0)) wrong_rotation();
                 if (gettime() != 300) early();
+                if (panel.origin != (105,7,32)) reset_panel();
                 e stoprumble("test");
                 resetsunlight();
                 level.player allowprone(true);

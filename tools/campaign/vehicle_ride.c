@@ -8,6 +8,9 @@
 #include <strings.h>
 
 extern void AnglesToAxis(const float *, float (*)[3]);
+extern void AxisToAngles(float (*)[3],float *);
+extern void MatrixMultiply43(const float (*)[3],const float (*)[3],float (*)[3]);
+extern void MatrixInverseOrthogonal43(const float (*)[3],float (*)[3]);
 
 const SpField riderFields[] = {
     SP_FIELD(Rider,id,"slot+generation"), SP_FIELD(Rider,parent,"slot+generation"),
@@ -15,14 +18,20 @@ const SpField riderFields[] = {
     SP_FIELD(Rider,absolute,"bool"), SP_FIELD(Rider,tag,"string128"), {0}
 };
 
-const float *VehicleTag(Fleet *f, SpId id, const char *tag)
+static const float (*BindTag(Fleet *f, SpId id, const char *tag))[3]
 {
     if (!SpResolve(f->world->host,id) || !tag || !*tag) return NULL;
     const char *model = SpRead(f->world->records+id.slot,"model");
     for (unsigned i = 0; model && i < f->tagCount; ++i)
         if (!strcasecmp(f->tags[i].key,model) && !strcasecmp(f->tags[i].value,tag))
-            return f->poses[i][3];
+            return f->poses[i];
     return NULL;
+}
+
+const float *VehicleTag(Fleet *f, SpId id, const char *tag)
+{
+    const float (*pose)[3] = BindTag(f,id,tag);
+    return pose ? pose[3] : NULL;
 }
 
 /* A short suspension transient belongs to the body and its passengers.
@@ -122,6 +131,25 @@ static int Occupied(Fleet *f, SpId base, SpId who, const char *tag)
     return 0;
 }
 
+/* A linked brush is rigid in the animated joint's frame. Keep the
+   authored bind transform when there is no pose provider. */
+static int BrushJoint(Fleet *f, const Rider *r, const SpEntity *base, float out[4][3])
+{
+    if (!f->mission || !*r->tag || !f->world->bodies[r->id.slot].brush ||
+        FleetFind(f,r->parent)) return 0;
+    const float (*bind)[3] = BindTag(f,r->parent,r->tag);
+    if (!bind) return 0;
+    float parent[4][3], joint[4][3];
+    AnglesToAxis(base->pose.angles,parent);
+    memcpy(parent[3],base->pose.origin,sizeof(parent[3]));
+    SpCastMember *a = f->mission->actors[r->parent.slot];
+    if (!a || a->id.generation != r->parent.generation || !a->motion.animation ||
+        !f->mission->propTag || !f->mission->propTag(a,r->tag,joint))
+        memcpy(joint,bind,sizeof(joint));
+    MatrixMultiply43(joint,parent,out);
+    return 1;
+}
+
 int Ride(Fleet *f, SpId who, SpId base, const char *tag, int snap, int absolute)
 {
     SpHost *h = f->world->host;
@@ -140,6 +168,17 @@ int Ride(Fleet *f, SpId who, SpId base, const char *tag, int snap, int absolute)
     if (!SpLink(h,who,base)) return 0;
     *r = (Rider){.id=who,.parent=base,.absolute=absolute,.yaw=parent->pose.angles[1]};
     if (tag) strcpy(r->tag,tag);
+    float joint[4][3];
+    if (BrushJoint(f,r,parent,joint)) {
+        float child[4][3], inverse[4][3], local[4][3];
+        AnglesToAxis(rider->pose.angles,child);
+        memcpy(child[3],rider->pose.origin,sizeof(child[3]));
+        MatrixInverseOrthogonal43(joint,inverse);
+        MatrixMultiply43(child,inverse,local);
+        memcpy(r->local,local[3],sizeof(r->local));
+        AxisToAngles(local,r->angle);
+        return 1;
+    }
     float axes[3][3];
     AnglesToAxis(parent->pose.angles,axes);
     for (int j = 0; j < 3; ++j) {
@@ -179,7 +218,6 @@ static void Camera(Fleet *f, SpEntity *e, SpEntity *base, Rider *r)
     float *a = e->pose.angles;
     float yaw = base->pose.angles[1];
     if (r->absolute && f->mission && f->mission->camera && *r->tag) {
-        extern void AxisToAngles(float (*)[3],float *);
         extern void MatrixMultiply(const float (*)[3],const float (*)[3],float (*)[3]);
         SpCastMember *actor = f->mission->actors[r->parent.slot];
         float local[4][3], parent[3][3], world[3][3];
@@ -248,6 +286,16 @@ void RidersStep(Fleet *f)
             Vehicle *v = FleetFind(f,r->parent);
             if (v && v->owner.generation == r->id.generation) v->owner = (SpId){0};
             *r = (Rider){0};
+            continue;
+        }
+        float joint[4][3];
+        if (BrushJoint(f,r,base,joint)) {
+            float local[4][3], world[4][3];
+            AnglesToAxis(r->angle,local);
+            memcpy(local[3],r->local,sizeof(local[3]));
+            MatrixMultiply43(local,joint,world);
+            AxisToAngles(world,e->pose.angles);
+            for (int j = 0; j < 3; ++j) e->relative[j] = world[3][j]-base->pose.origin[j];
             continue;
         }
         SpPose seat = base->pose;

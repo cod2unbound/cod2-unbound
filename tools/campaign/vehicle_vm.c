@@ -323,7 +323,10 @@ static void WaitSpeed(scr_entref_t ref) { Car(ref)->waitSpeed = Number(0); }
 
 void VehicleLink(SpId child, SpId parent, const char *tag)
 {
-    if (FleetFind(&fleet,parent) && !Ride(&fleet,child,parent,tag,0,0))
+    const char *kind = SpRead(fleet.world->records+parent.slot,"classname");
+    int panel = tag && *tag && fleet.world->bodies[child.slot].brush &&
+                kind && !strcmp(kind,"script_model");
+    if ((panel || FleetFind(&fleet,parent)) && !Ride(&fleet,child,parent,tag,0,0))
         Failure("vehicle-seat",child.slot);
 }
 

@@ -922,7 +922,9 @@ static void Link(scr_entref_t ref)
             ++i;
         if (!model || i == tagCount)
             Stop("method linkto-missing-tag");
-        MatrixMultiply43(tagPose[i],parent,anchor);
+        if (!levelWorld.bodies[ref.entnum].brush ||
+            !CallsTag(base,mission.live.actors[other.entnum],model,tag,anchor))
+            MatrixMultiply43(tagPose[i],parent,anchor);
     }
     if (args > 2) {
         vec3_t offset[4], orientation = {0}, result[4];
@@ -2265,8 +2267,11 @@ static void AdvanceTrack(SpHost *h, unsigned i, SpCastMember *a, SpTrack *track)
         track->duration = 0;
         if (track == &a->motion && levelWorld.bodies[i].dead)
             h->entities[i].visible = 0;
-        /* The player stays on the last camera pose between successive clips. */
-        if (!CallsCameraClip(track->animation)) track->animation = NULL;
+        /* A finished prop holds its last pose until cleared or replaced.
+           A linked door must stay open after its end notification. */
+        const char *kind = Read(i,"classname");
+        int prop = track == &a->motion && kind && !strcmp(kind,"script_model");
+        if (!prop && !CallsCameraClip(track->animation)) track->animation = NULL;
     }
 }
 

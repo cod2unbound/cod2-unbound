@@ -82,9 +82,12 @@ the original executable remain unverified.
 * In the native client, script models with an active clip report their
   animated tag positions and angles, even outside the camera view.
   Changing the model updates the displayed body and its joints while
-  the clip keeps its place. The headless worker reports the bind pose
-  for these props. A stationary tag or a model without a clip also uses
-  its bind pose.
+  the clip keeps its place. A brush linked to such a joint follows its
+  rotation and translation, including the offset supplied at attachment.
+  A completed prop clip holds its final pose until cleared or replaced.
+  This keeps the collision panel aligned with the open Breakout barn door.
+  The script worker without a model sampler uses the bind pose. The
+  native client samples the joint even in windowless checks.
 * An actor’s `lookforward` uses current pitch and yaw. This estimates
   the gaze from the actor pose without a separate eye or head transform.
 * The combat host starts the installed anti-tank firing routine when a
