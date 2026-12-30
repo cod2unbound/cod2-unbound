@@ -6,9 +6,11 @@
 static int Trace(void *ctx, const float *from, const float *to, int stance)
 {
     int wall = *(int *)ctx;
-    if (wall == 9 || wall == 10)
-        return from[0] < 12 && to[0] > 4 && (wall == 10 || to[1] > -4) ? 2 : 0;
-    if (wall == 8 && stance)
+    if (wall == 11 || wall == 12)
+        return from[0] < 12 && to[0] > 4 && (wall == 12 || to[1] > -4) ? 2 : 0;
+    if (wall == 8 && stance) return to[1] != 0;
+    if (wall == 9 && stance) return to[1] != 0 || to[0] < from[0];
+    if (wall == 10 && stance)
         return to[1] > 5 || to[1] < -5 || (to[0] > 100 && to[0] < 109 && to[1] < 2);
     if (wall == 7 && stance) return to[0] >= 100 && to[0] < 130 && to[1] > 12;
     if (wall == 6 && stance) return to[0] < from[0] && from[1] > 0;
@@ -19,6 +21,13 @@ static int Trace(void *ctx, const float *from, const float *to, int stance)
     if (stance)
         return wall == 3 && to[0] > from[0] && from[1] == 0 && to[1] == 0;
     return wall == 1 || (wall == 2 && (to[2] < 45 || from[2] < 45));
+}
+
+static float transmission;
+static float ThroughSmoke(const float *from, const float *to)
+{
+    assert(from[2] == 60 && to[2] == 60);
+    return transmission;
 }
 
 static void UnexpectedShot(SpId id)
@@ -91,6 +100,13 @@ static uint64_t Run(FILE *log)
     assert(a->listenUntil && ActorTick(s) && pos[0] == 6);
     wall = 0;
     assert(ActorOrder(s, a, ACT_HOLD, -1, NULL, (SpId){0}));
+    s->visibility = ThroughSmoke;
+    transmission = .19f;
+    assert(!ActorVisible(s,a,b) && !Trace(&wall,pos,friend,0));
+    assert(ActorTick(s) && !a->target.generation);
+    transmission = .2f;
+    assert(ActorVisible(s,a,b));
+    s->visibility = NULL;
     assert(ActorTick(s) && a->target.slot == 2 && !s->shots && pos[0] == 6);
     /* A less attractive opponent remains visible. A preference must
        never extend the view range or bypass a blocked sight line. */
@@ -212,6 +228,49 @@ static int Obstacle(void *context, const float *from, const float *to, int stanc
     return from[0] <= 40 && to[0] >= 30 && (from[2] < 24 || to[2] < 24);
 }
 
+static void FollowingInTraffic(void)
+{
+    SpHost h = {0};
+    SpRecord records[5] = {0};
+    SpWorld w;
+    assert(SpBegin(&h,5,1));
+    for (int i = 0; i < 5; ++i) assert(SpSpawn(&h));
+    assert(SpPrepare(&w,&h,records,""));
+    NavNode nodes[] = {{.count=1}, {.pos={320,0,0}}};
+    for (int i = 0; i < 2; ++i) {
+        nodes[i].id = h.entities[i+3].pose.id;
+        nodes[i].teams = NAV_BOTH;
+        nodes[i].stance = NAV_ANY;
+    }
+    int wall = 8;
+    NavLink edge = {.to=1,.cost=320};
+    Nav g = {.world=&w,.count=2,.nodes=nodes,.links=&edge,.trace=Trace,.context=&wall};
+    SpSquad squad;
+    assert(ActorInit(&squad,&g,3,1,NULL));
+    squad.scripted = 1;
+    squad.followStep = 11;
+    SpSoldier *a = ActorAdd(&squad,h.entities[1].pose.id,NAV_ALLY,0);
+    assert(a && ActorAdd(&squad,h.entities[0].pose.id,NAV_ALLY,1));
+    assert(ActorAdd(&squad,h.entities[2].pose.id,NAV_ALLY,1));
+    h.entities[0].pose.origin[0] = 320;
+    float *p = h.entities[1].pose.origin;
+    float *other = h.entities[2].pose.origin;
+    other[0] = 48;
+    assert(ActorOrder(&squad,a,ACT_FOLLOW,-1,NULL,h.entities[0].pose.id));
+    assert(ActorTick(&squad) && p[0] == 11);
+    /* A stride cannot cut through a second, obstructed half-step. */
+    assert(ActorTick(&squad) && p[0] == 17);
+    wall = 9;
+    assert(ActorTick(&squad) && p[0] == 17);
+    wall = 8;
+    assert(ActorTick(&squad) && p[0] == 11 && p[1] == 0);
+    other[0] = 150;
+    assert(ActorTick(&squad) && p[0] == 22);
+    h.entities[0].pose.origin[0] = 185;
+    assert(ActorTick(&squad) && p[0] == 28);
+    SpEnd(&h);
+}
+
 static void CrowdedStart(void)
 {
     SpHost h = {0};
@@ -291,7 +350,7 @@ static void CrowdedStart(void)
     assert(a->arrived);
     /* A narrow corner blocks both full sidesteps and the direct step.
        The diagonal still fits, at the same walking speed. */
-    wall = 8;
+    wall = 10;
     a->anchor = 0;
     h.entities[1].pose.origin[0] = 0;
     h.entities[1].pose.origin[1] = 0;
@@ -340,7 +399,7 @@ static void CrowdedStart(void)
        catches its edge unless the soldier steps sideways first. */
     nodes[0].type = "Scripted";
     g.groundMarks = g.playerPaths = 1;
-    wall = 9;
+    wall = 11;
     NavCheckLink(&g,nodes,&edge);
     assert(!edge.collision && edge.playerCollision == 2);
     memcpy(p,nodes[0].pos,sizeof(nodes[0].pos));
@@ -354,7 +413,7 @@ static void CrowdedStart(void)
         assert(!Trace(&wall,before,p,NAV_STAND) && NavDistance2(before,p) <= 36.01f);
     }
     assert(a->arrived && NavDistance2(p,nodes[1].pos) <= .01f);
-    wall = 10;
+    wall = 12;
     NavCheckLink(&g,nodes,&edge);
     assert(edge.collision == 2 && edge.playerCollision == 2);
     SpEnd(&h);
@@ -643,6 +702,7 @@ static void TeamContacts(void)
 
 int main(void)
 {
+    FollowingInTraffic();
     IdleArrival();
     TeamContacts();
     CrowdedStart();

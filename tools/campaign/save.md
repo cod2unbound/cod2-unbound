@@ -65,8 +65,10 @@ previous generation. This rolls back the private profile together with
 its checkpoint. The tool verifies that generation in a fresh worker
 before writing anything and keeps the backup intact.
 
-Version 33 stores the mission switch for player protection from blast damage.
-Start fresh after version 32.
+Version 34 stores the mission switch for player protection from blast damage
+and whether an actor reached a node before a listener was waiting. A new
+order or leaving the goal cancels that pending event. Each version 33
+branch recorded only one of these changes. Start fresh after either one.
 
 Version 32 stores the player and soldier threat biases used to rank visible targets.
 Start fresh after either branch that used version 31.

@@ -242,6 +242,14 @@ static int DamageHit(Fleet *f, Gun *g, SpId id, SpId source, const float *from, 
         return 1;
     }
     if (!target->damageable) return 1;
+    Vehicle *struck = FleetFind(f,id);
+    if (struck && !strcmp(struck->def->kind,"tank") && f->mission && f->mission->definition) {
+        /* The hull still stops the ray. Only apply the bullet exemption
+           to known ammunition. A tank shell need not set armorPiercing. */
+        int index = SpWeaponIndex(&f->mission->inventory,g->def.name);
+        const WeaponDef *gun = index ? f->mission->definition(index) : NULL;
+        if (gun && gun->weapType == WEAPTYPE_BULLET && !gun->armorPiercing) return 1;
+    }
     unsigned first = h->pending;
     if (!SpHurtBy(f->world,id,damage,source)) return 0;
     SpCommand *hit = h->queue+first;
@@ -250,7 +258,6 @@ static int DamageHit(Fleet *f, Gun *g, SpId id, SpId source, const float *from, 
     if (length > 0) for (int j = 0; j < 3; ++j) hit->direction[j] = (to[j]-from[j])/length;
     /* Guns run after the vehicle pass. Consume a wheel impact before
        this frame's events are published and the damage point is lost. */
-    Vehicle *struck = FleetFind(f,id);
     return !struck || DamageStep(f,struck);
 }
 int GunShot(Fleet *f, Gun *g, const float *from, const float *to)

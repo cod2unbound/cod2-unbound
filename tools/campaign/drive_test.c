@@ -9,6 +9,20 @@ static int Floor(void *context, const float *from, const float *to, int stance)
 
 int main(void)
 {
+    SpLeg route[] = {{.ticks=30},{.ticks=2,.point={-75,0,-1},.radius=14,.keys="wx"},
+                     {.ticks=5,.point={0,0,-1},.radius=-1,.keys="hf"}};
+    unsigned leg = 0;
+    SpObservation exposed = {.tick=29,.warning=1,.seen=1,.pitch=3};
+    SpControls step;
+    CHECK(!SpDriveMove(route,3,&leg,&exposed,&step) && !leg);
+    exposed.tick++;
+    CHECK(SpDriveMove(route,3,&leg,&exposed,&step) && leg == 1 && route[1].ticks == 1);
+    CHECK(!strcmp(step.keys,"wx") && step.yaw == -75 && step.pitch == 3);
+    exposed.reply = 'n';
+    CHECK(!SpDriveMove(route,3,&leg,&exposed,&step) && route[1].ticks == 1);
+    exposed.reply = 0;
+    CHECK(SpDriveMove(route,3,&leg,&exposed,&step) && leg == 2);
+    CHECK(!SpDriveMove(route,3,&leg,&exposed,&step) && route[2].ticks == 5);
     /* A prone turn can stop short even after the requested yaw has
        reached the target. A turret instead tracks the commanded aim. */
     SpObservation onFoot = {.pitch=5,.yaw=118}, atGun = onFoot;
@@ -84,6 +98,12 @@ int main(void)
     CHECK(SpDriveRange((float[]){0,1,.001f},2000) > 1600);
     CHECK(SpDriveRange((float[]){0,1,.001f},900) == 900);
     CHECK(SpDriveRange((float[]){10,500,1},900) == 500);
+    float sample[3], origin[] = {20,30,40}, left[] = {0,1,0};
+    CHECK(SpDriveSample(origin,left,9,0,sample) && sample[2] == -12);
+    CHECK(!SpDriveSample(origin,left,10,0,sample));
+    CHECK(SpDriveSample(origin,left,12,1,sample) && sample[1] == 22 && sample[2] == 86);
+    CHECK(SpDriveSample(origin,left,13,1,sample) && sample[1] == 38 && sample[2] == 86);
+    CHECK(!SpDriveSample(origin,left,20,1,sample));
     float eye[] = {2,3,4}, axis[] = {0,1,0,-1,0,0,0,0,1};
     float p[] = {2,13,4};
     CHECK(SpInFrame(eye,axis,p,90,60,0));
@@ -338,6 +358,25 @@ int main(void)
     for (; o.tick <= 68; ++o.tick) {
         o.yaw = c.yaw;
         SpReact(&t,&o,&c);
+    }
+    CHECK(!strcmp(c.keys,"z"));
+    /* A prone player can turn a little every tick yet take several
+       seconds to look behind. Compare actual and requested motion. */
+    t = (SpTactics){0};
+    o = (SpObservation){.tick=40,.warning=1,.prone=1,.yaw=165};
+    for (; o.tick <= 55; ++o.tick) {
+        SpReact(&t,&o,&c);
+        o.yaw += 2.75f;
+        if (o.yaw >= 180) o.yaw -= 360;
+    }
+    CHECK(!strcmp(c.keys,"c"));
+    t = (SpTactics){0};
+    o.tick = 40;
+    o.yaw = 135;
+    for (; o.tick <= 55; ++o.tick) {
+        SpReact(&t,&o,&c);
+        o.yaw += 8;
+        if (o.yaw >= 180) o.yaw -= 360;
     }
     CHECK(!strcmp(c.keys,"z"));
     return 0;
