@@ -16,13 +16,14 @@ typedef struct {
 typedef struct {
     Nav *nav;
     void (*vehicleCenter)(SpId, float *);
+    unsigned (*vehicleProtection)(SpId);
     void (*settleActor)(SpId, float *);
     int (*idleOrigin)(SpId, float *);
     int (*inVolume)(SpId, const float *);
     int (*goalListener)(SpId);
     float (*visibility)(const float *, const float *);
     int scripted;
-    float followStep;
+    float followStep, walkStep;
     void (*engage)(SpId);
     SpSoldier *soldiers;
     unsigned count, capacity, seed;

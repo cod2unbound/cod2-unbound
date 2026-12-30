@@ -380,10 +380,35 @@ static int GiveWay(SpSquad *s, SpSoldier *a, float *next, const float *to)
     return 0;
 }
 
+static float Stride(SpSquad *s, SpSoldier *a)
+{
+    float run = s->followStep;
+    if (!s->scripted || a->stance != NAV_STAND || !(run > NAV_WALK_UNITS && run <= 12))
+        return NAV_WALK_UNITS;
+    if (a->order == ACT_FOLLOW && !a->follow.slot &&
+        NavDistance2(Pos(s,a),Host(s)->entities[0].pose.origin) >= 192*192)
+        return run;
+    /* set_forcegoal suppresses sight to keep the actor on the path.
+       For a point mark, walk when the requested arrival diameter is
+       narrower than a running stride. Leave cover and area goals alone. */
+    if (a->order != ACT_NODE || a->goal < 0 || a->volume.generation || a->target.generation ||
+        a->sight2 > 1 || a->radius <= 0 || !(s->walkStep > 0 && s->walkStep < NAV_WALK_UNITS))
+        return NAV_WALK_UNITS;
+    NavNode *mark = s->nav->nodes+a->goal;
+    if (mark->cover || s->nav->world->bodies[mark->id.slot].radius > 0) return NAV_WALK_UNITS;
+    return a->radius*2 < run ? s->walkStep : run;
+}
+
 static int Walk(SpSquad *s, SpSoldier *a, const float *to)
 {
     float *p = Pos(s, a), next[3];
     if (!NavWalkStep(p,to,next)) return 1;
+    float stride = Stride(s,a);
+    if (stride < NAV_WALK_UNITS) {
+        float d = sqrtf(NavDistance2(p,to));
+        if (d > stride)
+            for (int k = 0; k < 3; ++k) next[k] = p[k]+(to[k]-p[k])*(stride/d);
+    }
     if (!Clear(s, a, next)) {
         float dx = next[0]-p[0], dy = next[1]-p[1];
         if (dx == 0 && dy == 0)
@@ -428,15 +453,13 @@ static int Walk(SpSquad *s, SpSoldier *a, const float *to)
                 } else Log(s,a,"diagonal");
             } else Log(s,a,"sidestep");
         } else Log(s,a,"sidestep");
-    } else if (s->scripted && a->order == ACT_FOLLOW && !a->follow.slot &&
-               a->stance == NAV_STAND && s->followStep > 6 && s->followStep <= 12 &&
-               NavDistance2(p,Host(s)->entities[0].pose.origin) >= 192*192) {
+    } else if (stride > NAV_WALK_UNITS) {
         /* Finish a standing run stride in a second swept step. Never
            lengthen a sidestep or carry excess distance past a corner. */
         memcpy(p,next,sizeof(next));
         float d = sqrtf(NavDistance2(p,to));
         if (d > 0) {
-            float scale = fminf(1,(s->followStep-6)/d);
+            float scale = fminf(1,(stride-NAV_WALK_UNITS)/d);
             for (int k = 0; k < 3; ++k) next[k] = p[k]+(to[k]-p[k])*scale;
             if (!Clear(s,a,next)) memcpy(next,p,sizeof(next));
         }

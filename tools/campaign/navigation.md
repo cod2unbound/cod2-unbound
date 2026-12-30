@@ -191,6 +191,19 @@ choices. These are test inputs, pending measurements against gameplay.
   are estimates. When both sides of a narrow passage are blocked,
   a follower can back up one walking step to make room for a teammate.
   The order of the diagonal and straight retreat attempts is estimated.
+* For a standing point order with no cover, goal volume or enemy,
+  the script can suppress sight with `set_forcegoal`. Estimate the
+  gait from the requested tolerance. Walk when the goal diameter is
+  smaller than one running stride, otherwise run. The standing walk
+  uses `stand_walk_combat_loop_01` from the installed walk script.
+  Its horizontal travel of 53.52 over 32 frames at 30 Hz gives 2.51
+  units per tick. The run uses the clip and two sweeps above. Missing
+  clips or a walk outside (0, 6) keep the ordinary step. The clip
+  selection and gait rule are estimates. Neither changes the arrival
+  test, notifies a script or delays an order. In El Daba the spawner
+  starts following a path before the mission begins observing arrivals.
+  At a constant six units per tick, some soldiers had finished their
+  entire route before the mission began listening.
 * Threat bias starts at zero for the player and soldiers. The estimated
   score subtracts the target's signed bias from distance. Lower scores
   rank first among visible opponents within sight range. A large negative
@@ -212,6 +225,10 @@ choices. These are test inputs, pending measurements against gameplay.
   Visible soldiers use the bones of their current models and clips.
   The test uses the nearest exposed point on a stance box for blast
   damage, an approximation at corners and behind low walls.
+  For a soldier linked to a vehicle, the current animation can place
+  the body away from its attachment. The native client samples the
+  clip's root motion for that box, the firing position and the test
+  player's sight checks. The script still sees the attachment point.
 * The window runs the installed difficulty, pain and death scripts.
   Weapon lists supply clip sizes and burst timing. The combat adapter
   uses the rifle reload clips for each stance. The exact choice of

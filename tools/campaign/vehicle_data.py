@@ -4,6 +4,8 @@ import re
 import zipfile
 
 VEHICLE = re.compile(r'vehicles/([a-z0-9_-]{1,63})')
+DAMAGE = ('bulletDamage', 'armorPiercingDamage', 'grenadeDamage',
+          'projectileDamage', 'projectileSplashDamage')
 
 
 def definitions(members):
@@ -42,7 +44,11 @@ def definitions(members):
                     raise ValueError('invalid vehicle motion')
                 row = ' '.join(['vehicle', name, kind, *(f'{x:.9g}' for x in values), weapon])
                 motor = ' '.join(['motor', name, f'{scale:.9g}', f'{shift:.9g}', *audio])
-                latest[name] = row + '\n' + motor
+                allowed = [data.get(key, '1') for key in DAMAGE]
+                if any(value not in ('0', '1') for value in allowed):
+                    raise ValueError('invalid vehicle damage flag')
+                protection = ' '.join(['protection', name, *allowed])
+                latest[name] = '\n'.join((row, motor, protection))
     return ''.join(line + '\n' for line in latest.values()).encode('ascii') + mounts(members)
 
 

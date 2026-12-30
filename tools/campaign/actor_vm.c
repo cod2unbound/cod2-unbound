@@ -169,6 +169,14 @@ int ActorVMGoal(SpId id)
     return first;
 }
 
+static float Stride(const char *name)
+{
+    const SpClip *clip = MissionNamedClip(name);
+    if (clip->frames <= 0) return 0;
+    float travel = hypotf(clip->finish[0]-clip->start[0],clip->finish[1]-clip->start[1]);
+    return travel * clip->rate / clip->frames * SP_TICK_MS / 1000;
+}
+
 void ActorVMReady(SpWorld *w)
 {
     if (!vm.collision)
@@ -181,11 +189,8 @@ void ActorVMReady(SpWorld *w)
         Failure("actor-world", 0);
     vm.squad.scripted = vm.scripted;
     if (vm.scripted) {
-        const SpClip *run = MissionNamedClip("combatrun_forward_1");
-        if (run->frames > 0) {
-            float travel = hypotf(run->finish[0]-run->start[0],run->finish[1]-run->start[1]);
-            vm.squad.followStep = travel * run->rate / run->frames * SP_TICK_MS / 1000;
-        }
+        vm.squad.followStep = Stride("combatrun_forward_1");
+        vm.squad.walkStep = Stride("stand_walk_combat_loop_01");
     }
     vm.squad.goalListener = GoalListener;
     vm.squad.visibility = SpVisibility;
@@ -448,13 +453,18 @@ static void Defer(SpId id, unsigned first)
     h->pending = first;
 }
 
-void ActorVMImpact(SpId id, SpId shooter, int amount, const float *from, const float *point)
+void ActorVMImpact(SpId id, SpId shooter, int amount, int weapon, const float *from, const float *point)
 {
     if (!vm.collision) return;
     SpBody *b = SpBodyFor(vm.graph.world,id);
     if (!b || b->dead || b->damageable < 0) return;
     SpSoldier *a = ActorFor(&vm.squad,id);
     if (!a && !b->damageable && b->trigger != SP_DAMAGE) return;
+    unsigned protection = !a && vm.squad.vehicleProtection ? vm.squad.vehicleProtection(id) : 0;
+    if (protection) {
+        SpMission *m = MissionLive();
+        if (protection & CombatImpact(m && m->definition ? m->definition(weapon) : NULL,0)) return;
+    }
     unsigned first = Host()->pending;
     if (a ? !ActorDamageBy(&vm.squad,a,amount,shooter) : !SpHurtBy(vm.graph.world,id,amount,shooter))
         Failure("shot-damage",id.slot);
@@ -745,8 +755,9 @@ int SpWeaponHit(SpId id, SpId shooter, int weapon, const WeaponDef *gun, int par
 int SpWeaponBlast(const SpProjectile *g, const WeaponDef *gun)
 {
     MissionBurstSight(gun->szProjExplosionEffect,g->origin);
-    return CombatBlast(&vm.squad,g->origin,gun->iExplosionRadius,gun->iExplosionInnerDamage,
-                       gun->iExplosionOuterDamage,g->owner,g->index);
+    unsigned kind = gun->weapType == WEAPTYPE_PROJECTILE ? SP_HIT_SPLASH : SP_HIT_GRENADE;
+    return CombatBlastExcept(&vm.squad,g->origin,gun->iExplosionRadius,gun->iExplosionInnerDamage,
+                             gun->iExplosionOuterDamage,g->owner,g->index,(SpId){0},kind);
 }
 
 static void CampaignPause(scr_entref_t ref)

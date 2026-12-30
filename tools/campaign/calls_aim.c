@@ -37,7 +37,7 @@ static void Fire(SpMission *m, SpLineTrace trace, const Shot *s, SpId shooter,
     float distance = sqrtf(NavDistance2(from,point));
     float t = s->far > s->near ? fmaxf(0,fminf(1,(distance-s->near)/(s->far-s->near))) : 0;
     int amount = (int)(s->damage+(s->minimum-s->damage)*t);
-    if (amount > 0) ActorVMImpact(hit.surface,shooter,amount,from,point);
+    if (amount > 0) ActorVMImpact(hit.surface,shooter,amount,(int)(s-shots),from,point);
 }
 
 extern const char *Scr_GetString(unsigned);
