@@ -23,12 +23,14 @@ function(campaign_native_client)
   # a hardware output callback alongside it, even on non-SDL hosts.
   list(FILTER sources EXCLUDE REGEX "/platform/macos_audio[.]c$")
   list(APPEND sources "${dir}/briefing_audio.c")
+  list(FILTER sources EXCLUDE REGEX "/PC/win32/snd_driver[.]c$")
+  list(APPEND sources "${dir}/briefing_driver.c")
   # Count elapsed time, not the driver's submitted buffers. The latter
   # include queued sound and stop advancing during a silent film tail.
   list(FILTER sources EXCLUDE REGEX "/PC/win32/cinematics[.]c$")
   set(film "${CMAKE_BINARY_DIR}/campaign_film.c")
   file(GENERATE OUTPUT "${film}" CONTENT
-    "#define SND_RawSamplesTime SpFilmMilliseconds\n#include \"PC/win32/cinematics.c\"\n")
+    "#define SND_RawSamplesTime SpFilmMilliseconds\n#define SND_EndRawSamples SpFilmStop\n#include \"PC/win32/cinematics.c\"\n")
   list(APPEND sources "${film}")
   list(FILTER sources EXCLUDE REGEX "/(unix/linux_common|PC/qcommon/common|PC/bgame/bg_(pmove|jump|mantle|weapons))\\.c$")
   if(MINGW)

@@ -302,9 +302,12 @@ for a silent Moscow route. On macOS check the shader log with
   Presentation checks open no audio device. They run the native mixer
   into memory and report the output frame count and peak each tick.
   Compare the start of each `Picture` interval with the preceding
-  `Audio` playback position. The audio counter stops at the last full
-  driver buffer, even when the picture continues. The final partial
-  sound buffer (less than 93 ms for stereo at 22,050 Hz) is unverified.
+  `Audio` playback position. The campaign driver submits a short
+  buffer when no complete block remains and the mixer has room.
+  At natural EOF the final mix interval runs before the channel is
+  released. A skip stops the channel immediately. Compare played
+  milliseconds with the file's audio sample count, since some films
+  have silent pictures after the last audio packet.
   Slideshow captions follow the selected sound alias and its duration.
 
 The driver streams a catalogue of local scripts and entity fields to the
