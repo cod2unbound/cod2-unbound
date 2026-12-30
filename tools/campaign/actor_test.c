@@ -6,6 +6,7 @@
 static int Trace(void *ctx, const float *from, const float *to, int stance)
 {
     int wall = *(int *)ctx;
+    if (wall == 7 && stance) return to[0] >= 100 && to[0] < 130 && to[1] > 12;
     if (wall == 6 && stance) return to[0] < from[0] && from[1] > 0;
     if (wall == 5) return !!(NavRayMask(stance) & 0x28031640);
     stance &= ~NAV_SIGHT;
@@ -241,6 +242,17 @@ static void CrowdedStart(void)
     h.entities[1].pose.origin[1] = 18;
     assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
     assert(ActorTick(&squad) && a->next == 1 && h.entities[1].pose.origin[0] > 72);
+    /* A detour around a squadmate left the soldier beside a wall.
+       The original link is clear on the other side of the corner. */
+    wall = 7;
+    h.entities[1].pose.origin[0] = 96;
+    h.entities[1].pose.origin[1] = 60;
+    for (int tick = 0; tick < 80 && !a->arrived; ++tick) {
+        assert(ActorTick(&squad));
+        float *p = h.entities[1].pose.origin;
+        assert(!Trace(&wall,p,p,NAV_STAND));
+    }
+    assert(a->arrived);
     SpEnd(&h);
 }
 

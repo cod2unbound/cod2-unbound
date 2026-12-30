@@ -323,6 +323,18 @@ static int Walk(SpSquad *s, SpSoldier *a, const float *to)
         float dx = next[0]-p[0], dy = next[1]-p[1];
         if (dx == 0 && dy == 0)
             return 0;
+        /* After going around a squadmate, the soldier may be on
+           the wrong side of a corner. At a wall, try the sidestep
+           toward the walking link first. Both steps still need the
+           full clearance check. Keep the usual side for traffic. */
+        if (s->scripted && a->anchor >= 0 && a->next >= 0 && s->nav->trace) {
+            const float *anchor = s->nav->nodes[a->anchor].pos;
+            float left = dx*(anchor[1]-p[1]) - dy*(anchor[0]-p[0]);
+            if (left < 0 && s->nav->trace(s->nav->context,p,next,a->stance)) {
+                dx = -dx;
+                dy = -dy;
+            }
+        }
         next[2] = p[2];
         next[0] = p[0]-dy;
         next[1] = p[1]+dx;
