@@ -327,6 +327,27 @@ static void Traversal(void)
         if (i == 14) assert(h.entities[1].pose.origin[0] == 0 && h.entities[1].pose.origin[2] == 72);
     }
     assert(a->arrived && !a->hopStep);
+    /* A downward traversal must clear the upper ledge before dropping.
+       The swept path and the actor must use the same samples. */
+    nodes[0].pos[2] = 144;
+    nodes[1].pos[2] = 0;
+    ceiling = 1;
+    NavCheckLinks(&g);
+    assert(edge.collision && !NavOpen(&g,0,1,a->agent));
+    ceiling = 0;
+    NavCheckLinks(&g);
+    assert(!edge.collision && NavOpen(&g,0,1,a->agent));
+    memcpy(h.entities[1].pose.origin,nodes[0].pos,sizeof(nodes[0].pos));
+    a->anchor = a->next = -1;
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    for (int i = 1; i <= 40; ++i) {
+        assert(ActorTick(&squad));
+        if (i == 8) assert(h.entities[1].pose.origin[0] == 70 && h.entities[1].pose.origin[2] == 144);
+        if (i == 20) assert(h.entities[1].pose.origin[2] == 71);
+    }
+    assert(!a->hopStep && NavDistance2(h.entities[1].pose.origin,nodes[1].pos) < .01f);
+    assert(ActorTick(&squad) && a->arrived);
+    nodes[0].pos[2] = 0;
     edge.ladder = 0;
     edge.window = 1;
     nodes[1].pos[2] = 0;

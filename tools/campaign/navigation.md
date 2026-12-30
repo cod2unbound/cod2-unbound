@@ -81,6 +81,12 @@ mission's actual waves.
   Its 29 frames at 30 Hz round up to 20 simulation ticks. The arc
   and rise are estimates. Check the full sweep against walls and movers.
   The takeoff and its approach can overlap a player-only barrier.
+* A matching `ladder_down` pair must lead to a lower landing. The
+  installed mount takes about one second and drops about 73 inches.
+  The loop drops about 48 inches every 20 frames at 30 Hz. The route
+  estimates eight ticks to cross the lip, then descends on the far
+  side. The planner and the moving actor sweep the same climbing hull.
+  The mount and descent clips also supply the poses for shot traces.
 * At each tick, changes to a solid brush's pose or solidity trigger
   a check of links near the old and new bounds. Manual closures, claims
   and team danger zones are checked separately. A soldier whose next edge closes returns toward

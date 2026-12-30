@@ -302,8 +302,28 @@ void NavHopPoint(const float *a, const float *b, int rise, int step, int steps, 
     out[2] += 4*t*(1-t)*rise;
 }
 
+/* The mount covers about 73 inches. The following loop drops about
+   48 inches in 20 frames at 30 Hz, or 3.6 inches per simulation tick. */
+int NavClimbSteps(const float *a, const float *b)
+{
+    if (b[2] >= a[2]) return NAV_CLIMB_STEPS;
+    float remaining = fmaxf(0,a[2]-b[2]-73);
+    return NAV_MOUNT_STEPS+(int)ceilf(remaining/3.6f);
+}
+
 void NavClimbPoint(const float *a, const float *b, int step, float *out)
 {
+    if (b[2] < a[2]) {
+        int steps = NavClimbSteps(a,b);
+        float lip = fminf(1,step/8.f);
+        for (int j = 0; j < 2; j++) out[j] = a[j]+(b[j]-a[j])*lip;
+        float mounted = fmaxf(b[2],a[2]-73);
+        if (step <= NAV_MOUNT_STEPS)
+            out[2] = a[2]+(mounted-a[2])*fmaxf(0,(step-8)/(float)(NAV_MOUNT_STEPS-8));
+        else
+            out[2] = mounted+(b[2]-mounted)*(step-NAV_MOUNT_STEPS)/(steps-NAV_MOUNT_STEPS);
+        return;
+    }
     /* Climb the face before crossing the lip. A straight line cuts
        through both the rungs and the floor at the top. */
     int crest = NAV_CLIMB_STEPS-8;
@@ -340,7 +360,8 @@ static void CheckHull(Nav *g, const NavNode *from, NavLink *e, int hull)
         float a[3], b[3];
         memcpy(a,from->pos,sizeof(a));
         e->stances = NAV_STAND|NAV_CROUCH;
-        for (int step = 1; step <= NAV_CLIMB_STEPS; ++step) {
+        int steps = NavClimbSteps(from->pos,to->pos);
+        for (int step = 1; step <= steps; ++step) {
             NavClimbPoint(from->pos,to->pos,step,b);
             e->collision = g->trace(g->context,a,b,hull|NAV_CLIMB|NAV_AIR|NAV_CROUCH);
             if (e->collision) break;

@@ -282,6 +282,15 @@ int SpActorPosture(SpId id, float *windowTime)
         *windowTime = (float)a->hopStep/NAV_DROP_STEPS;
         return NAV_DROP;
     }
+    if (edge && edge->ladder && vm.graph.nodes[a->next].pos[2] < vm.graph.nodes[a->anchor].pos[2]) {
+        if (a->hopStep <= NAV_MOUNT_STEPS) {
+            *windowTime = (float)a->hopStep/NAV_MOUNT_STEPS;
+            return NAV_MOUNT;
+        }
+        float cycles = (a->hopStep-NAV_MOUNT_STEPS)*SP_TICK_MS*.001f*30/20;
+        *windowTime = cycles-floorf(cycles);
+        return NAV_DESCEND;
+    }
     return edge && edge->ladder ? NAV_CLIMB : NAV_AIR;
 }
 

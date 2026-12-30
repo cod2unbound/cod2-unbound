@@ -376,13 +376,14 @@ static const char *Traverse(SpSquad *s, SpSoldier *a)
     const NavLink *edge = NavEdge(g,a->anchor,a->next);
     if (!edge) return "no-edge";
     int climb = edge->ladder;
-    int steps = climb ? NAV_CLIMB_STEPS : edge->window ? NAV_WINDOW_STEPS :
-                edge->drop ? NAV_DROP_STEPS : NAV_HOP_STEPS;
     const float *from = g->nodes[a->anchor].pos, *to = g->nodes[a->next].pos;
+    int steps = climb ? NavClimbSteps(from,to) : edge->window ? NAV_WINDOW_STEPS :
+                edge->drop ? NAV_DROP_STEPS : NAV_HOP_STEPS;
     if (climb) {
         NavClimbPoint(from,to,a->hopStep+1,next);
-        Host(s)->entities[a->agent.who.slot].pose.angles[1] =
-            atan2f(to[1]-from[1],to[0]-from[0])*57.29578f;
+        float yaw = atan2f(to[1]-from[1],to[0]-from[0])*57.29578f;
+        if (to[2] < from[2] && a->hopStep >= NAV_MOUNT_STEPS) yaw += 180;
+        Host(s)->entities[a->agent.who.slot].pose.angles[1] = yaw;
     } else NavHopPoint(from,to,a->hopRise,a->hopStep+1,steps,next);
     int hull = NAV_CROUCH|NAV_AIR|(climb ? NAV_CLIMB : edge->window ? NAV_WINDOW : edge->drop ? NAV_DROP : 0);
     if (!ClearHull(s,a,next,hull))
@@ -394,7 +395,8 @@ static const char *Traverse(SpSquad *s, SpSoldier *a)
         a->next = -1;
         a->hopStep = a->hopRise = 0;
     }
-    return climb ? "ladder-up" : edge->window ? "window-climb" : edge->drop ? "jump-down" : "wall-hop";
+    if (climb) return to[2] < from[2] ? "ladder-down" : "ladder-up";
+    return edge->window ? "window-climb" : edge->drop ? "jump-down" : "wall-hop";
 }
 
 /* A placement animation can leave the actor at a scripted mark beside

@@ -48,4 +48,16 @@ int main(void)
     records[1].fields[1].value = "0 nan 0";
     assert(NavLoad(&g, &w, data, size));
     SpEnd(&h);
+
+    const char ladder[] =
+        "{\"classname\" \"node_negotiation_begin\" \"origin\" \"0 0 120\" \"animscript\" \"ladder_down\" \"target\" \"base\"}"
+        "{\"classname\" \"node_negotiation_end\" \"origin\" \"40 0 0\" \"targetname\" \"base\"}"
+        "{\"classname\" \"node_negotiation_end\" \"origin\" \"40 8 0\" \"targetname\" \"other\"}";
+    memset(records,0,sizeof(records));
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,records,ladder,sizeof(ladder)));
+    assert(SpPrepare(&w,&h,records,"") && !NavLoad(&g,&w,data,size));
+    assert(g.links[0].ladder && !g.links[1].ladder);
+    records[1].fields[1].value = "0 0 0";
+    assert(!NavLoad(&g,&w,data,size) && !g.links[0].ladder);
+    SpEnd(&h);
 }
