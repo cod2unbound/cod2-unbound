@@ -401,6 +401,9 @@ A soldier already inside a regroup area can make room for a teammate
 on a walking link with a tighter order. This is an estimate. If the
 next step would meet the waiting soldier and both sidesteps are blocked,
 the waiting soldier tries a step sideways or ahead within the area.
+If a follower has reached his leader's area and is standing on the
+last node of a teammate's walk, he can also move aside there. The
+walker cannot go around the follower to reach an occupied destination.
 The step needs a clear hull and floor. Cover, exact marks and volume
 orders keep their positions. The original order and arrival stay valid.
 Ladders and jumps require their starting point.

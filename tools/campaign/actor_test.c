@@ -668,6 +668,25 @@ static void CrowdedCorner(void)
         assert(NavDistance2(walker,waiting) >= 30*30);
     }
     assert(a->arrived);
+    /* A follower is already close enough to his leader, but is standing
+       on another man's exact mark. Going around cannot reach that mark. */
+    wall = 0;
+    memcpy(waiting,nodes[1].pos,sizeof(nodes[1].pos));
+    memcpy(walker,(float[3]){88,0,0},sizeof(nodes[0].pos));
+    b->radius = 300;
+    b->anchor = 1;
+    assert(ActorOrder(&squad,b,ACT_FOLLOW,-1,NULL,h.entities[2].pose.id));
+    a->anchor = 0;
+    a->radius = 4;
+    assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
+    a->next = 1;
+    for (int i = 0; i < 80 && !a->arrived; ++i) {
+        float before[] = {waiting[0],waiting[1],waiting[2]};
+        assert(ActorTick(&squad) && b->arrived && b->order == ACT_FOLLOW);
+        assert(NavDistance2(before,waiting) <= 36.01f);
+        assert(NavDistance2(walker,waiting) >= 30*30);
+    }
+    assert(a->arrived && NavDistance2(walker,nodes[1].pos) < .01f);
     SpEnd(&h);
 }
 

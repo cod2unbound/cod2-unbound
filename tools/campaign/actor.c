@@ -812,19 +812,25 @@ static int AtGoal(SpSquad *s, SpSoldier *a, const float *from, const float *to, 
 
 /* A regroup area can span the only doorway. Once a teammate with
    a tighter order runs out of room on a walking link, the waiting
-   soldier can take one step without leaving the assigned area. */
+   soldier can take one step without leaving the assigned area.
+   A follower can also be standing on the destination itself. */
 static void ClearPassage(SpSquad *s, SpSoldier *a, const float *to, float radius)
 {
-    if (!s->scripted || !a->arrived || !a->agent.who.slot || a->order != ACT_NODE ||
+    int follower = a->order == ACT_FOLLOW;
+    if (!s->scripted || !a->arrived || !a->agent.who.slot ||
         a->noclip || a->volume.generation || radius < NAV_WALK_UNITS ||
-        s->nav->nodes[a->goal].cover ||
+        (!follower && (a->order != ACT_NODE || s->nav->nodes[a->goal].cover)) ||
         !(s->nav->world->bodies[a->agent.who.slot].contents & 0x02000000)) return;
     float *p = Pos(s,a);
     for (unsigned i = 0; i < s->count; i++) {
         SpSoldier *b = s->soldiers+i;
         if (b->order != ACT_NODE || b->arrived || b->passive || b->noclip ||
-            b->agent.team != a->agent.team || b->goal == a->goal || b->radius >= radius ||
+            b->agent.team != a->agent.team || b->radius >= radius ||
             b->next < 0 || b->anchor < 0 || b->hopStep || !Alive(s,b)) continue;
+        if (follower) {
+            if (b->next != b->goal || b->goal != a->anchor ||
+                NavDistance2(p,s->nav->nodes[b->goal].pos) >= 30*30) continue;
+        } else if (b->goal == a->goal) continue;
         const float *q = Pos(s,b);
         if (fabsf(q[0]-p[0]) > 30+NAV_WALK_UNITS || fabsf(q[1]-p[1]) > 30+NAV_WALK_UNITS)
             continue;
@@ -838,7 +844,7 @@ static void ClearPassage(SpSquad *s, SpSoldier *a, const float *to, float radius
             !s->nav->trace || s->nav->trace(s->nav->context,q,p,b->stance)) continue;
         float dx = step[0]-q[0], dy = step[1]-q[1];
         float left[] = {q[0]-dy,q[1]+dx,q[2]}, right[] = {q[0]+dy,q[1]-dx,q[2]};
-        if (Clear(s,b,left) || Clear(s,b,right)) continue;
+        if (!follower && (Clear(s,b,left) || Clear(s,b,right))) continue;
         const float delta[][2] = {{-dy,dx},{dy,-dx},{dx,dy}};
         for (unsigned j = 0; j < sizeof(delta)/sizeof(*delta); j++) {
             float dest[] = {p[0]+delta[j][0],p[1]+delta[j][1],p[2]};
