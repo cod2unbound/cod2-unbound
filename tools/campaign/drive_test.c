@@ -187,6 +187,9 @@ int main(void)
     SpReact(&t,&o,&c);
     CHECK(!strcmp(c.keys,"n"));
     CHECK(SpDriveArmor("xmodel/vehicle_panzer_ii"));
+    CHECK(SpDriveSurrender("soldier_surrendering_loop"));
+    CHECK(SpDriveSurrender("SURRENDER_dialogue"));
+    CHECK(!SpDriveSurrender("soldier_stand_aim") && !SpDriveSurrender(NULL));
     CHECK(SpDriveArmor("xmodel/german_artillery_flak88"));
     CHECK(!SpDriveArmor(NULL) && !SpDriveArmor("xmodel/vehicle_crusader2"));
     CHECK(!SpDriveArmor("xmodel/vehicle_panzer_ii_destroyed"));

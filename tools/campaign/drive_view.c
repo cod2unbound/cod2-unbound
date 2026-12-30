@@ -125,7 +125,8 @@ static void Observe(SpMission *m, SpObservation *o)
         }
         const SpCastMember *a = m->actors[i];
         if (!e->visible || !a || a->id.generation != e->pose.id.generation ||
-            !a->body || !SpFindText(a->body,"character_german")) continue;
+            !a->body || !SpFindText(a->body,"character_german") ||
+            SpDriveSurrender(a->motion.animation)) continue;
         const float *p = e->pose.origin;
         /* Test the silhouette, including crouching or prone soldiers.
            The rendered feet can settle below an elevated path node.

@@ -359,7 +359,9 @@ when the visibility mask lets the camera see past it. Through a scope
 it checks only the inner 90% of the lens diameter,
 an estimate to keep the dark rim out of the scan. It samples several heights and
 can miss a moving pose or a soldier partly behind cover. It cannot
-identify unrecognized uniforms. The driver uses neither an enemy's
+identify unrecognized uniforms. The driver holds fire when a soldier's
+body animation shows surrender. The soldier still blocks shots aimed
+at anyone behind him. The driver uses neither an enemy's
 remaining health nor the directions of unseen attacks.
 If three rounds leave a soldier in the same part of the sight, the
 driver steps sideways to try another angle. The two-degree tolerance,

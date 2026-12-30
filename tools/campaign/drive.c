@@ -89,6 +89,13 @@ int SpDriveArmor(const char *model)
                      !strcasecmp(model,"xmodel/german_artillery_flak88"));
 }
 
+int SpDriveSurrender(const char *motion)
+{
+    for (const char *p = motion; p && *p; ++p)
+        if (!strncasecmp(p,"surrender",9)) return 1;
+    return 0;
+}
+
 /* Project the visible hull onto the horizontal sight line. A 64-unit
    half-width can present a 91-unit diagonal. Allow for the muzzle
    below the eye and the next step of a moving column. */
