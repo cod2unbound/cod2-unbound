@@ -175,6 +175,20 @@ int DeferVehicleEvents(Fleet *f, unsigned start)
 int VehicleField(SpId id, const char *name, int set)
 {
     if (!fleet.world) return 0;
+    if (id.slot && !strcmp(name,"useable")) {
+        /* Ordinary handoffs use the mission field and ranked use ray.
+           A gunner can offer his seat before releasing the mount. */
+        SpBody *b = SpBodyFor(fleet.world,id);
+        if (!b || (!MannedBy(&fleet,id) && !(b->trigger == SP_USE &&
+            !b->brush && fleet.squad && ActorFor(fleet.squad,id)))) return 0;
+        if (set) {
+            b->trigger = Scr_GetInt(0) ? SP_USE : SP_NONE;
+            b->inside = 0;
+            b->radius = 96;
+            b->height = 72;
+        } else Scr_AddInt(b->trigger == SP_USE);
+        return 1;
+    }
     if (strcmp(name,"health")) {
         Gun *g = GunFor(&fleet,id);
         return g && TurretField(g,name,set);

@@ -105,6 +105,13 @@ void CallsCustomAnim(scr_entref_t ref)
 int CallsDirection(SpCastMember *a, const char *node, float weight)
 {
     static const char *names[] = {"combat_directions","combat_up","combat_straight","combat_down"};
+    static const char *looks[] = {"scripted","scripted_look_left","scripted_look_right"};
+    for (unsigned i = 0; i < 3; ++i) {
+        if (strcmp(node,looks[i])) continue;
+        if (!(weight >= 0 && weight <= 1)) Failure("look-weight",i);
+        if (a->scripted && a->straight && a->down) a->directions[i+1] = weight;
+        return 1;
+    }
     for (unsigned i = 0; i < 4; ++i) {
         if (strcmp(node,names[i])) continue;
         if (!(weight >= 0 && weight <= 1)) Failure("aim-weight",i);
@@ -118,6 +125,19 @@ int CallsDirection(SpCastMember *a, const char *node, float weight)
    owns a notify. Do not lose that track when the other two start. */
 int CallsCompanion(SpCastMember *a, const char *clip)
 {
+    /* anim_look starts the two leaves on the same tick. The flagged
+       left leaf owns the face notes. Neither replaces the body motion. */
+    const char *left = a->face.animation;
+    if (a->scripted && left && a->face.notify && strlen(left) > 5) {
+        size_t n = strlen(left)-5;
+        if (!strcmp(left+n,"_left") && !strncmp(clip,left,n) && !strcmp(clip+n,"_right")) {
+            a->straight = left;
+            a->down = clip;
+            a->directions[0] = a->directions[1] = 1;
+            a->directions[2] = a->directions[3] = 0;
+            return 1;
+        }
+    }
     const char *up = a->motion.animation;
     if (!up || !a->motion.notify || !a->directions[0]) return 0;
     const char *suffix = strrchr(up,'_');

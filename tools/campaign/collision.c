@@ -33,22 +33,27 @@ int SpContactBrush(const SpBody *b, const SpPose *pose, const float *point)
 float SpUseScore(SpWorld *w, const SpBody *b, const SpPose *pose)
 {
     extern void AnglesToAxis(const float *,vec3_t *);
-    if (!b->brush || b->brush >= (unsigned)cm.numSubModels) return INFINITY;
-    const cmodel_t *model = cm.cmodels+b->brush;
+    if (b->brush >= (unsigned)cm.numSubModels) return INFINITY;
     const SpClock *s = &w->host->state;
     vec3_t axis[3], center, delta;
-    AnglesToAxis(pose->angles,axis);
-    for (int j = 0; j < 3; ++j) {
-        center[j] = pose->origin[j];
-        for (int k = 0; k < 3; ++k)
-            center[j] += axis[k][j]*(model->mins[k]+model->maxs[k])*.5f;
-        delta[j] = center[j]-s->eye[j];
-    }
-    float distance = hypotf(hypotf(delta[0],delta[1]),delta[2]);
-    if (distance > 128) return INFINITY;
+    memcpy(center,pose->origin,sizeof(center));
     float height = 0;
-    for (int k = 0; k < 3; ++k)
-        height += fabsf(axis[k][2])*(model->maxs[k]-model->mins[k])*.5f;
+    if (b->brush) {
+        const cmodel_t *model = cm.cmodels+b->brush;
+        AnglesToAxis(pose->angles,axis);
+        for (int k = 0; k < 3; ++k) {
+            for (int j = 0; j < 3; ++j)
+                center[j] += axis[k][j]*(model->mins[k]+model->maxs[k])*.5f;
+            height += fabsf(axis[k][2])*(model->maxs[k]-model->mins[k])*.5f;
+        }
+    } else {
+        /* Scripted handoff. Estimate the centre from the standing hull. */
+        height = 36;
+        center[2] += height;
+    }
+    for (int j = 0; j < 3; ++j) delta[j] = center[j]-s->eye[j];
+    float distance = (float)hypot(hypot(delta[0],delta[1]),delta[2]);
+    if (distance > 128) return INFINITY;
     if (fabsf(delta[2]) > 96+height) return INFINITY;
     if (SpLineMask(w,s->eye,center,w->host->entities[0].pose.id,0x11).fraction < 1)
         return INFINITY;
@@ -95,6 +100,16 @@ int SpContactProjectile(const SpBody *b, const SpPose *pose, const float *point)
     return Contact(b,pose,point,(vec3_t){-1,-1,-1},(vec3_t){1,1,1});
 }
 
+/* G_GrenadeTouchTriggerDamage tests the segment, not the bounce hull. */
+int SpGrenadeSweep(const SpBody *b, const SpPose *pose, const float *from, const float *to)
+{
+    if (!b->brush || b->brush >= (unsigned)cm.numSubModels) return 0;
+    trace_t hit = {.fraction=1};
+    const vec3_t point = {0};
+    CM_TransformedBoxTrace(&hit,from,to,point,point,b->brush,-1,pose->origin,pose->angles);
+    return hit.startsolid || hit.fraction < 1;
+}
+
 extern void AnglesToAxis(const float *, vec3_t *);
 
 static void DeckTrace(trace_t *hit, const SpBody *b, const SpPose *pose,
@@ -122,11 +137,10 @@ static void DeckTrace(trace_t *hit, const SpBody *b, const SpPose *pose,
 }
 
 /* Preserve the world fraction while clipping against each live brush. */
-static SpId Trace(SpWorld *w, trace_t *hit, const float *from, const float *to,
+static SpId TraceObjects(SpWorld *w, trace_t *hit, const float *from, const float *to,
                   const float *mins, const float *maxs, int mask, SpId ignore)
 {
     SpId surface = {0};
-    CM_BoxTrace(hit, from, to, mins, maxs, 0, mask);
 #ifdef CAMPAIGN_WINDOW
     /* Only the window loads the static XModels. As in SV_Trace, shorten
        the world ray before clipping it against moving objects. Keep
@@ -156,10 +170,32 @@ static SpId Trace(SpWorld *w, trace_t *hit, const float *from, const float *to,
     return surface;
 }
 
+#ifdef CAMPAIGN_WINDOW
+int SpDriveSight(SpWorld *w, const float *from, const float *to, SpId me)
+{
+    const int sight = 0x00801803;
+    const vec3_t point = {0};
+    trace_t hit = {0};
+    CM_BoxTrace(&hit,from,to,point,point,0,sight);
+    /* A nosight_noclip volume in a rendered room can screen actors from
+       AI without hiding them from the camera. Recheck the whole segment
+       against solid, shot and movement clips. Keep the original sight
+       mask for props, moving brushes and vehicles. */
+    if (hit.material && !strcmp(hit.material,"nosight_noclip")) {
+        hit = (trace_t){0};
+        CM_BoxTrace(&hit,from,to,point,point,0,0x00832803);
+    }
+    if (hit.startsolid || hit.fraction < 1) return 0;
+    TraceObjects(w,&hit,from,to,point,point,sight,me);
+    return !hit.startsolid && hit.fraction == 1;
+}
+#endif
+
 SpId SpTrace(SpWorld *w, trace_t *hit, const float *from, const float *to,
              const float *mins, const float *maxs, int mask)
 {
-    return Trace(w,hit,from,to,mins,maxs,mask,(SpId){0});
+    CM_BoxTrace(hit,from,to,mins,maxs,0,mask);
+    return TraceObjects(w,hit,from,to,mins,maxs,mask,(SpId){0});
 }
 
 SpRayHit SpLine(SpWorld *w, const float *from, const float *to, SpId ignore)
@@ -172,7 +208,8 @@ SpRayHit SpLineMask(SpWorld *w, const float *from, const float *to, SpId ignore,
     trace_t hit = {0};
     const vec3_t point = {0};
     SpRayHit ray = {0};
-    ray.surface = Trace(w,&hit,from,to,point,point,mask,ignore);
+    CM_BoxTrace(&hit,from,to,point,point,0,mask);
+    ray.surface = TraceObjects(w,&hit,from,to,point,point,mask,ignore);
     ray.fraction = hit.startsolid ? 0 : hit.fraction;
     memcpy(ray.normal,hit.normal,sizeof(ray.normal));
     return ray;

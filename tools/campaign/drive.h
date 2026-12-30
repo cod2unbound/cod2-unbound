@@ -30,6 +30,8 @@ typedef struct {
     float bearing, elevation;
     float armorYaw, armorRange;
     unsigned armorSince;
+    unsigned scan, crouchUntil;
+    float scanYaw;
     int used, planted;
 } SpTactics;
 
@@ -47,6 +49,7 @@ void SpDriveTank(SpDetour *, unsigned, unsigned, float, SpControls *);
 int SpDriveAtNode(const Nav *, const float *, const float *, float, const NavLink *);
 int SpDriveSwap(const SpInventory *);
 int SpDriveArmor(const char *);
+float SpDriveAngle(float y, float x);
 float SpDriveRange(const float *, float);
 int SpInFrame(const float *, const float *, const float *, float, float, float);
 int SpReposition(SpTactics *, const SpObservation *);

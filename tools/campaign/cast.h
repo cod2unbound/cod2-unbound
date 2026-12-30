@@ -16,7 +16,8 @@ typedef struct {
     const char *prop, *propTag, *headTag, *hatTag;
     SpTrack motion, face, equipment;
     float lookWeight, painWeight;
-    /* Parent and child weights, with the flagged up clip as the clock. */
+    /* Parent and three child weights. Combat uses up/straight/down.
+       Scripted looks use body/left/right, with a separate face clock. */
     float directions[4];
     int grenade;
     float release[3], velocity[3];

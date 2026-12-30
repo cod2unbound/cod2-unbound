@@ -196,7 +196,9 @@ int NavNearest(const Nav *g, const float *p, NavAgent a)
     float cost = FLT_MAX;
     for (unsigned i = 0; i < g->count; i++) {
         float d = NavDistance2(p, g->nodes[i].pos);
-        if (d < cost && NavAllowed(g, i, a)) {
+        int linkedTwin = d == cost && best >= 0 && !g->nodes[best].count &&
+            g->nodes[i].count && !NavDistance2(g->nodes[best].pos,g->nodes[i].pos);
+        if ((d < cost || linkedTwin) && NavAllowed(g, i, a)) {
             cost = d;
             best = (int)i;
         }
@@ -293,9 +295,9 @@ int NavNextWithin(Nav *g, unsigned start, unsigned goal, NavAgent a, float radiu
 
 /* Evaluate exactly the same samples during planning and movement. A
    declared wall hop can only cross on a fully swept, clear arc. */
-void NavHopPoint(const float *a, const float *b, int rise, int step, float *out)
+void NavHopPoint(const float *a, const float *b, int rise, int step, int steps, float *out)
 {
-    float t = (float)step/NAV_HOP_STEPS;
+    float t = (float)step/steps;
     for (int i = 0; i < 3; ++i) out[i] = a[i] + (b[i]-a[i])*t;
     out[2] += 4*t*(1-t)*rise;
 }
@@ -327,18 +329,21 @@ static void CheckHull(Nav *g, const NavNode *from, NavLink *e, int hull)
         }
         return;
     }
-    if (!g->groundMarks || !e->collision) return;
-    if (e->wallHop) {
+    if (!g->groundMarks || (!e->collision && !e->window && !e->drop)) return;
+    if (e->wallHop || e->window || e->drop) {
+        int steps = e->window ? NAV_WINDOW_STEPS : e->drop ? NAV_DROP_STEPS : NAV_HOP_STEPS;
+        int airHull = hull|NAV_CROUCH|NAV_AIR|(e->window ? NAV_WINDOW : e->drop ? NAV_DROP : 0);
+        e->collision = 1;
         for (int rise = 4; rise <= 64; rise += 4) {
             float a[3], b[3];
             memcpy(a,from->pos,sizeof(a));
             int k = 1;
-            for (; k <= NAV_HOP_STEPS; k++) {
-                NavHopPoint(from->pos,to->pos,rise,k,b);
-                if (g->trace(g->context,a,b,hull|NAV_CROUCH|NAV_AIR)) break;
+            for (; k <= steps; k++) {
+                NavHopPoint(from->pos,to->pos,rise,k,steps,b);
+                if (g->trace(g->context,a,b,airHull)) break;
                 memcpy(a,b,sizeof(a));
             }
-            if (k > NAV_HOP_STEPS) {
+            if (k > steps) {
                 e->collision = 0;
                 e->clearance = rise;
                 e->stances = NAV_STAND|NAV_CROUCH;

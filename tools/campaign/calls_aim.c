@@ -29,6 +29,7 @@ static void Fire(SpMission *m, SpLineTrace trace, const Shot *s, SpId shooter,
 {
     SpRayHit hit = trace(m->world,from,target,shooter);
     SpTraceSoldiers(&hit,from,target,shooter);
+    SpBulletPass(shooter,from,target,hit.fraction);
     float point[3];
     for (int i = 0; i < 3; ++i) point[i] = from[i]+(target[i]-from[i])*hit.fraction;
     CallsAddTracer(from,point);

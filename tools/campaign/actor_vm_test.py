@@ -10,15 +10,16 @@ BUILD = Path(sys.argv.pop(1))
 
 
 class TestActors(unittest.TestCase):
-    def run_script(self, body, stop, zones=(), clips=b'', **scripts):
+    def run_script(self, body, stop, clips=b'', extra=(), **scripts):
         records = [
             ('info_player_start', '0 300 0', {}),
             ('node_pathnode', '0 0 0', {}),
             ('node_cover_crouch', '60 0 0', {'targetname': 'safe', 'radius': '18'}),
             ('actor_axis_demo', '0 0 0', {'spawnflags': '1', 'count': '1', 'targetname': 'wave'}),
         ]
+        records.extend(extra)
         data = bytearray()
-        for cls, origin, extra in [*records, *zones]:
+        for cls, origin, extra in records:
             for k, v in dict(classname=cls, origin=origin, **extra).items():
                 data.extend(f'{k}\0{v}\0'.encode())
             data.append(0)
@@ -83,7 +84,7 @@ class TestActors(unittest.TestCase):
                 complete();
             }
             reject() { self waittill("trigger"); extra_contact(); }
-            """.replace(b'TEAM', team.encode()), b'function complete', zones)
+            """.replace(b'TEAM', team.encode()), b'function complete', extra=zones)
 
     def test_combat_arrival_runs_on_the_soldier_after_reaching_cover(self):
         self.run_script(b'''
@@ -102,6 +103,22 @@ class TestActors(unittest.TestCase):
         react() {}
         arrive() { self.arrived = self.origin; }
         '''})
+
+    def test_use_prompt_starts_disabled(self):
+        self.run_script(b'''
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            if (a.useable) unexpected_prompt();
+            a.useable = true;
+            a setcursorhint("HINT_NONE");
+            a sethintstring("USE");
+            if (!a.useable) missing_prompt();
+            a.useable = false;
+            if (a.useable) stuck_prompt();
+            complete();
+        }
+        ''', b'function complete')
 
     def test_position_order_finishes_current_idle_cycle(self):
         self.run_script(b'''
@@ -142,6 +159,31 @@ class TestActors(unittest.TestCase):
             complete();
         }
         """, b'function complete')
+
+    def test_idle_uses_body_offset_for_traffic(self):
+        self.run_script(b'''
+        #using_animtree("fixture");
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            b = sp[1] dospawn();
+            a.pacifist = true;
+            b.pacifist = true;
+            b setmodel("xmodel/test");
+            b animscripted("idle", (60,0,0), (0,90,0), %rest);
+            a.goalradius = 3;
+            a setgoalpos((60,0,0));
+            wait 1;
+            if (distance(a.origin,(60,0,0)) > 3) blocked_at_marker();
+            if (distance(b.origin,(60,0,0)) > 1) moved_marker();
+            b animscripted("idle", (30,-60,0), (0,90,0), %rest);
+            a setgoalpos((0,0,0));
+            wait .1;
+            if (a.origin[0] < 59) walked_through_body();
+            complete();
+        }
+        ''', b'function complete', b'clip rest 4 20 1 60 0 0 0 60 0 0 0\n',
+                        [('actor_axis_demo', '60 0 0', {'spawnflags': '1', 'count': '1'})])
 
     def test_spawn_cover_and_goal_notify(self):
         self.run_script(b'''
@@ -341,6 +383,28 @@ class TestActors(unittest.TestCase):
             level.player dodamage(100,level.player.origin);
             if (level.player.health > 0) survived();
             level.player dodamage(level.player.health,level.player.origin);
+            complete();
+        }
+        """, b'function complete')
+
+    def test_suppression_requires_a_passing_round(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a.pacifist = true;
+            a.suppressionwait = .2;
+            magicbullet("rifle", (0,300,45), (80,-30,45));
+            if (a issuppressed()) far_miss();
+            magicbullet("rifle", (0,300,45), (0,30,45));
+            if (a issuppressed()) short_round();
+            magicbullet("rifle", (0,300,45), (40,-30,45));
+            if (!(a issuppressed()) || a.health != 100) missed_pass();
+            wait .25;
+            if (a issuppressed()) stale();
+            a.suppressionwait = 0;
+            magicbullet("rifle", (0,300,45), (40,-30,45));
+            if (a issuppressed()) disabled();
             complete();
         }
         """, b'function complete')

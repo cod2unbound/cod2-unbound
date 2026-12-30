@@ -33,7 +33,7 @@ typedef struct {
 typedef struct {
     char name[48];
     float speed, fuse, parallel[23], perpendicular[23];
-    int burst;
+    int burst, damage;
 } ThrowDef;
 static ThrowDef definitions[SP_WEAPONS];
 static unsigned throwCount;
@@ -45,7 +45,7 @@ static int LoadThrows(void)
     if (scanf("%u",&throwCount) != 1 || throwCount >= SP_WEAPONS) return 0;
     for (unsigned i = 0; i < throwCount; ++i) {
         ThrowDef *d = definitions+i;
-        if (scanf("%47s%f%f%d",d->name,&d->speed,&d->fuse,&d->burst) != 4 ||
+        if (scanf("%47s%f%f%d%d",d->name,&d->speed,&d->fuse,&d->burst,&d->damage) != 5 ||
             !(d->speed > 0 && d->speed <= 100000 && d->fuse >= 0 && d->fuse < 3600)) return 0;
         for (int j = 0; j < 46; ++j) {
             float *v = j < 23 ? d->parallel+j : d->perpendicular+(j-23);
@@ -89,7 +89,11 @@ static int Flights(SpHost *h)
         if (h->state.tick >= g->until) {
             if (d->burst && !SpEmit(h,h->entities[0].pose.id,"grenade_exploded")) return 0;
             g->index = 0;
-        } else CallsAdvanceFlight(&active->player,g,i,d->parallel,d->perpendicular);
+        } else {
+            memcpy(active->m->flight[i].from,g->origin,sizeof(g->origin));
+            active->m->flight[i].damage = d->damage;
+            CallsAdvanceFlight(&active->player,g,i,d->parallel,d->perpendicular);
+        }
     }
     return 1;
 }
@@ -491,6 +495,7 @@ int CallsWalk(const void *map, size_t length, const char *script)
     }
     SpHost *h = w.m->world->host;
     w.m->projectileContact = SpContactProjectile;
+    w.m->grenadeSweep = SpGrenadeSweep;
     w.m->projectiles = projectiles;
     w.m->throwTo = Throw;
     w.m->throwProfile = ThrowProfile;

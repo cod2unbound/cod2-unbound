@@ -19,6 +19,7 @@ static int Count(SpHost *h, const char *event)
 
 static float Reach(SpWorld *w, const SpBody *b, const SpPose *pose)
 {
+    if (!b->brush && b->id.slot == 4) return -150;
     assert(b->brush == 3);
     return -100;
 }
@@ -28,11 +29,12 @@ static void OneUse(void)
     const char map[] =
         "{\"classname\" \"trigger_use_touch\" \"radius\" \"8\" \"height\" \"64\" \"hintstring\" \"FIRST\"}"
         "{\"classname\" \"trigger_use_touch\" \"radius\" \"8\" \"height\" \"64\" \"hintstring\" \"SECOND\"}"
-        "{\"classname\" \"trigger_use\" \"model\" \"*3\" \"hintstring\" \"REACH\"}";
+        "{\"classname\" \"trigger_use\" \"model\" \"*3\" \"hintstring\" \"REACH\"}"
+        "{\"classname\" \"actor\" \"hintstring\" \"TAKE\" \"useable\" \"1\"}";
     SpHost h = {0};
-    SpRecord records[4] = {0};
+    SpRecord records[5] = {0};
     SpWorld w;
-    assert(SpBegin(&h, 4, 1) && SpSpawn(&h));
+    assert(SpBegin(&h, 5, 1) && SpSpawn(&h));
     assert(SpParse(&h, records, map, sizeof(map)));
     assert(SpPrepare(&w, &h, records, "demo"));
     w.useScore = Reach;
@@ -44,6 +46,16 @@ static void OneUse(void)
     assert(SpCheckTriggers(&w, 0, NULL) && !w.bodies[3].inside);
     assert(!strcmp(SpUseHint(&w), "REACH"));
     assert(SpCheckTriggers(&w, 1, NULL) && h.pending == 2 && h.queue[1].source.slot == 3);
+    h.entities[4].visible = 1;
+    assert(!strcmp(SpUseHint(&w), "TAKE"));
+    assert(SpCheckTriggers(&w, 1, NULL) && h.pending == 2);
+    assert(SpCheckTriggers(&w, 0, NULL) && SpCheckTriggers(&w, 1, NULL));
+    assert(h.pending == 3 && h.queue[2].source.slot == 4);
+    w.bodies[4].dead = 1;
+    assert(!strcmp(SpUseHint(&w), "REACH"));
+    w.bodies[4].dead = 0;
+    records[4].fields[2].value = "0";
+    assert(!strcmp(SpUseHint(&w), "REACH"));
     SpEnd(&h);
 }
 
@@ -56,7 +68,8 @@ static void SustainedContact(void)
 {
     const char map[] =
         "{\"classname\" \"trigger_multiple\" \"model\" \"*3\"}"
-        "{\"classname\" \"trigger_once\" \"model\" \"*3\"}";
+        "{\"classname\" \"trigger_once\" \"model\" \"*3\"}"
+        "{\"classname\" \"trigger_multiple\" \"model\" \"*3\" \"spawnflags\" \"10\"}";
     SpHost h = {0};
     SpRecord records[4] = {0};
     SpWorld w;

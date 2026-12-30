@@ -33,6 +33,9 @@ static inline SpProjectile *SpFreeProjectile(SpProjectile *pool)
 typedef struct {
     SpWorld *world;
     SpContact contact, projectileContact;
+    int (*grenadeSweep)(const SpBody *, const SpPose *, const float *, const float *);
+    /* Consumed in the same tick, after flying props get their VM ids. */
+    struct { float from[3]; int damage; } flight[SP_PROJECTILES];
     SpProjectile *projectiles;
     int (*tryThrow)(SpId, int, const float *, const float *);
     int (*throwProfile)(int, float *, float *, int *);

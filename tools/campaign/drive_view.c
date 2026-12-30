@@ -62,13 +62,12 @@ void SpDriveCamera(const refdef_t *camera)
 
 static float Bearing(const float *a, const float *b)
 {
-    return (float)atan2(b[1]-a[1],b[0]-a[0])*(float)(180/M_PI);
+    return SpDriveAngle(b[1]-a[1],b[0]-a[0]);
 }
 
 static float Elevation(const float *eye, const float *point)
 {
-    double distance = hypot(point[0]-eye[0],point[1]-eye[1]);
-    return (float)atan2(eye[2]-point[2],distance)*(float)(180/M_PI);
+    return SpDriveAngle(eye[2]-point[2],(float)hypot(point[0]-eye[0],point[1]-eye[1]));
 }
 
 /* Only return a screen direction after the ray actually intersects the
@@ -85,7 +84,7 @@ static void Observe(SpMission *m, SpObservation *o)
        approach. Engage at about 5% of the picture height for a standing
        silhouette. Looking through a scope naturally extends this range. */
     if (!o->warning && c->fov_y > 0)
-        range = fminf(range,32.f/(.05f*tanf(c->fov_y*(M_PI/360))));
+        range = fminf(range,32.f/(.05f*(float)tan(c->fov_y*(M_PI/360))));
     float best = range*range;
     for (unsigned i = 1; i < h->count; ++i) {
         const SpEntity *e = h->entities+i;
@@ -121,7 +120,7 @@ static void Observe(SpMission *m, SpObservation *o)
             vec3_t q = {p[0],p[1],p[2]+heights[k]};
             float d = NavDistance2(c->vieworg,q);
             if (d >= best || !SpInFrame(c->vieworg,c->viewaxis[0],q,c->fov_x,c->fov_y,driver.lens)) continue;
-            if (SpLineMask(w,c->vieworg,q,me,0x00801803).fraction < 1 ||
+            if (!SpDriveSight(w,c->vieworg,q,me) ||
                 SpVisibility(c->vieworg,q) < .2f) continue;
             SpRayHit hit = {.fraction=1};
             if (!SpWeaponTrace(&hit,c->vieworg,q,me,0) || hit.surface.generation != a->id.generation) continue;
@@ -159,8 +158,8 @@ static int Compass(SpMission *m, const float *p, float *to)
             if (o->markers & (1u<<k)) q = o->points[k];
         if (!q) continue;
         float a = Bearing(h->state.eye,q)*(M_PI/180);
-        to[0] = p[0]+768*cosf(a);
-        to[1] = p[1]+768*sinf(a);
+        to[0] = p[0]+768*(float)cos(a);
+        to[1] = p[1]+768*(float)sin(a);
         to[2] = p[2];
         return 1;
     }
@@ -169,7 +168,7 @@ static int Compass(SpMission *m, const float *p, float *to)
 
 static int Near(const float *p, const float *q, float r)
 {
-    return hypot(q[0]-p[0],q[1]-p[1]) <= r && fabsf(p[2]-q[2]) < 72;
+    return (float)hypot(q[0]-p[0],q[1]-p[1]) <= r && fabsf(p[2]-q[2]) < 72;
 }
 
 /* Find an entry point reachable on foot and the connected point nearest
@@ -250,9 +249,9 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
     while (driver.current < driver.count) {
         SpLeg *leg = driver.legs+driver.current;
         /* Radius zero reserves a stretch of ordinary compass navigation.
-           Its deadline is in mission ticks, including time spent fighting. */
+           With no deadline it ends on Use at a Plant prompt below. */
         if (!leg->radius) {
-            if (now < leg->ticks) break;
+            if (!leg->ticks || now < leg->ticks) break;
             driver.lastPlan = 0;
         } else if (leg->ticks) {
             /* A negative radius marks a fixed point in the route.
@@ -267,12 +266,11 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
             }
             strcpy(out->keys,leg->keys);
             char *fire = strchr(out->keys,'f');
-            if (fire) {
+            if (fire && leg->radius < 0) {
                 /* The point is scenery. Hold fire when a soldier crosses
                    the sight, but let the timed input keep running. */
                 SpRayHit hit = {.fraction=1};
-                int blocked = leg->radius > 0 ? !SpPlayerAtGun(m->world) :
-                    SpWeaponTrace(&hit,driver.camera.vieworg,leg->point,h->entities[0].pose.id,0);
+                int blocked = SpWeaponTrace(&hit,driver.camera.vieworg,leg->point,h->entities[0].pose.id,0);
                 if (blocked) memmove(fire,fire+1,strlen(fire));
             }
             if (!--leg->ticks) ++driver.current;
@@ -344,7 +342,7 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
     SpControls out = {0,o.yaw,""};
     /* Judge horizontal progress across several steps. A jump or a
        repeated slide back down a ledge can move the camera each tick. */
-    if (!driver.walking || hypotf(p[0]-driver.anchor[0],p[1]-driver.anchor[1]) >= 12) {
+    if (!driver.walking || (float)hypot(p[0]-driver.anchor[0],p[1]-driver.anchor[1]) >= 12) {
         driver.sample = now;
         memcpy(driver.anchor,p,sizeof(vec3_t));
     }
@@ -369,7 +367,10 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
        test walks straight back to the lit charge. */
     if (o.plant && out.keys[0] == 'e' && driver.current < driver.count) {
         const SpLeg *leg = driver.legs+driver.current;
-        if (!leg->ticks && Near(p,leg->point,160)) ++driver.current;
+        if (!leg->ticks && (!leg->radius || Near(p,leg->point,160))) {
+            ++driver.current;
+            driver.lastPlan = 0;
+        }
     }
     driver.detour.turning = o.driving && strpbrk(out.keys,"ad") && !strpbrk(out.keys,"ws");
     driver.walking = strchr(out.keys,'w') != NULL;

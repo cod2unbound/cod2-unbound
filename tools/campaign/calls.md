@@ -117,15 +117,32 @@ the original executable remain unverified.
   search and solid trace come from this tree's `Player_GetUseList`.
   These are estimates for single player. A `trigger_use_touch` still
   requires physical contact. Each press operates one target, chosen
-  the same way as the on-screen prompt.
-* Both `trigger_multiple` and `trigger_radius` check contact every player
-  frame. A radius with flag 16 or an explicit nonpositive wait fires once.
-  These estimates follow `G_TouchTriggers`, `SP_trigger_radius` and
-  `Touch_Multi` in this tree. A squad may start listening after the
-  player arrives. Friendly chains still report entry only.
+  the same way as the on-screen prompt. A living, visible soldier with
+  a hint and `useable` set can offer an item. Estimate the handoff point
+  at the centre of a standing hull, 36 units above the feet.
+* A `trigger_multiple` checks contact every player frame, following
+  `G_TouchTriggers` and `Touch_Multi` in this tree. This is an estimate
+  for single player. An objective can start listening while the player
+  is already inside, after the last defender falls. Flag 8 excludes
+  the player. For brush triggers, estimate the three actor bits from
+  the local trigger contents and the maps' team-specific listeners.
+  Bits 1, 2 and 4 admit Axis, Allied and neutral soldiers respectively.
+  Use the living actor's pose and pass that actor to the listener.
+  A soldier starts with Use disabled. `HINT_NONE` leaves custom text
+  available without an icon. Other cursor icons remain unsupported.
+* A radius trigger also checks each frame. Flag 16 or an explicit
+  nonpositive wait makes it fire once. Friendly chains report entry only.
 * For scripted shots the probe uses the installed minimum spread and
-  damage ranges. The spread distribution and how often the original
-  deliberately misses are unknown. The squad follows reachable points
+  damage ranges. Deliberate misses pass 32 units to either side of the
+  firing line, or 48 for a prone target. These offsets are estimates.
+* Estimate suppression from a bullet passing within 64 units of the
+  centre of a hostile soldier's current stance. Require a clear path
+  from the closest point on the flight to the soldier. A shot stopped
+  short, a visibility query or a friendly round does not count. Use
+  the script's positive `suppressionwait` in seconds as the duration
+  for `issuppressed()`. This duration rule is also an estimate.
+  The original spread distribution and miss rate are unknown.
+  The squad follows reachable points
   relative to the player. Its search interval and spacing are estimates.
 * On staged soldiers the upper clip supplies the note clock for the
   three aiming directions. Their weights are applied on each draw.
@@ -141,12 +158,14 @@ the original executable remain unverified.
   the fuse or ten seconds, whichever comes first. Manual throws use
   the supplied velocity and fuse directly, independently of any throw
   being prepared for an animation. They use the actor's grenade type.
-  Whether a scripted manual launch consumes ordinary ammunition is
-  unknown. The probe treats it as a separate scripted effect.
-  For a target-directed throw, the estimate is one grenade per launch.
-  A soldier with an empty pouch cannot launch one. The order ends and
-  the script can try again after resupply. Decoy Trenches selects a
-  living soldier without first checking the ammunition count.
+  Whether scripted launches consume ordinary ammunition is unknown.
+  Treat both manual and targeted map throws as separate from carried
+  ammunition. Trainyard repeatedly names the first surviving soldier
+  as the owner of throws from map points, even after his third throw.
+  For `enablegrenadetouchdamage`, follow this tree's
+  `G_GrenadeTouchTriggerDamage` as an estimate. Trace the centre of
+  each flight segment against enabled damage brushes. The grenade
+  itself activates the brush, with the weapon's inner explosion damage.
 
 * A minor flinch cannot replace an active scripted body animation.
   The probe preserves the body movement and its notes. The original
