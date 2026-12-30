@@ -9,6 +9,7 @@ extern struct clientStatic_t cls;
 extern void SND_Update(void), SND_SetListener(int, const float *, vec3_t *);
 extern void R_ScreenshotCommand(GfxScreenshotType);
 extern int R_HasPendingScreenshot(void);
+extern int SpMixInterval(unsigned tick, unsigned ms);
 
 static int Step(SpHost *host)
 {
@@ -37,7 +38,7 @@ int SpBriefing(SpMission *mission, int check, int skipCheck)
             SDL_Delay(1);
             continue;
         }
-        last = now;
+        last = check || now-last > 200 ? now : last+SP_TICK_MS;
         unsigned tick = host->state.tick;
         if (check && tick > 12000) {
             fprintf(stderr, "Briefing timed out at tick %u\n", tick);
@@ -56,7 +57,6 @@ int SpBriefing(SpMission *mission, int check, int skipCheck)
         cls.realtime = host->state.tick*SP_TICK_MS;
         if (!SpPlaySounds(mission,NULL,0))
             return 1;
-        SND_Update();
         int draw = !check || tick%20 == 0;
         if (draw) {
             re.BeginFrame();
@@ -78,6 +78,8 @@ int SpBriefing(SpMission *mission, int check, int skipCheck)
             re.EndFrame();
             ++frames;
         }
+        SND_Update();
+        if (check && !SpMixInterval(host->state.tick,SP_TICK_MS)) return 1;
         if (!film && ui->transition) {
             fprintf(stderr, "Briefing %s at tick %u, %d rendered, next %s\n",
                     skip ? "skipped" : "ended", host->state.tick, frames, *ui->nextMap ? ui->nextMap : "(end)");

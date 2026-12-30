@@ -370,6 +370,40 @@ static void LookAt(SpWorld *w, const SpClock *s)
     Text(Local(SpRead(record,"lookatrole")),320,295,.53f,light,1);
 }
 
+static const char *subtitle;
+static unsigned subtitleEnd;
+
+static void Subtitle(unsigned tick)
+{
+    if (!font || !subtitle || tick >= subtitleEnd) return;
+    char copy[2048], *lines[8];
+    snprintf(copy,sizeof(copy),"%s",Local(subtitle));
+    int count = 0;
+    float scale = .72f;
+    for (char *p = copy; *p && count < 8; ) {
+        lines[count++] = p;
+        char *end = p, *space = NULL;
+        while (*end && *end != '\n') {
+            end += strcspn(end," \n");
+            char save = *end;
+            *end = 0;
+            int wide = re.TextWidth(p,4096,font)*scale*sy > 530*sx;
+            *end = save;
+            if (wide && space) {
+                end = space;
+                break;
+            }
+            if (save != ' ') break;
+            space = end++;
+        }
+        if (!*end) break;
+        *end = 0;
+        p = end+1;
+    }
+    for (int i = 0; i < count; ++i)
+        Text(lines[i],320,453-20*(count-1-i),scale,light,1);
+}
+
 void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentation)
 {
     SpPresentation *ui = &mission->display;
@@ -389,7 +423,10 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
         DrawElement(ordered[i], f->state.tick);
     if (ui->hintUntil > f->state.tick)
         Text(Local(ui->hint), 320, 365, .65f, light, 1);
-    if (presentation) return;
+    if (presentation) {
+        Subtitle(f->state.tick);
+        return;
+    }
     if (mission->world->bodies[0].dead) {
         const float red[] = {.35f,0,0,.7f};
         Rect(0,0,640,480,red,white);
@@ -487,6 +524,13 @@ int SpPlaySounds(SpMission *mission, uint16_t *delays, int replay)
             SND_PlaySoundAliasAsMaster(alias,sound->source.slot,origin,0,SASYS_CGAME) :
             SND_PlaySoundAlias(alias,sound->source.slot,origin,0,SASYS_CGAME);
         fprintf(stderr, "Sound %s tick %u duration %d ms\n", sound->alias, h->state.tick, ms);
+        if (ms > 0 && alias && alias->pszSubtitle && *alias->pszSubtitle &&
+            !strncmp(sound->alias,"slideshow_",10)) {
+            subtitle = alias->pszSubtitle;
+            subtitleEnd = h->state.tick + (ms+SP_TICK_MS-1)/SP_TICK_MS;
+            fprintf(stderr,"Subtitle tick %u until %u localized %d\n",h->state.tick,
+                    subtitleEnd,strcmp(Local(subtitle),subtitle) != 0);
+        }
         if (!*sound->notify)
             *sound = (SpSound){0};
         else if (ms > 0)
@@ -510,22 +554,47 @@ int SpPlaySounds(SpMission *mission, uint16_t *delays, int replay)
     return 1;
 }
 
+static int filmStart, filmTime;
+
+int SpFilmMilliseconds(void)
+{
+    return filmTime;
+}
+
 /* Return 1 during playback, 0 at the requested transition, -1 on failure. */
 int SpFilm(SpPresentation *ui, int skip, int check, int draw)
 {
     static int handle = -1;
     static long decoded;
     if (handle < 0) {
-        handle = ROQ_PlayCinematic(ui->movie, 0,0,640,480,check ? 8 : 0);
+        decoded = 0;
+        filmTime = 0;
+        filmStart = cls.realtime;
+        handle = ROQ_PlayCinematic(ui->movie, 0,0,640,480,0);
         if (handle < 0) return -1;
         fprintf(stderr, "Film %s opened\n", ui->movie);
     }
-    e_status status = skip ? ROQ_StopCinematicFromHandle(handle) : ROQ_RunCinematicFromHandle(handle);
-    if (!skip && status != FMV_EOF && status != FMV_IDLE) {
-        if (cinTable[handle].numQuads > decoded)
-            decoded = cinTable[handle].numQuads;
-        if (draw) ROQ_DrawCinematicFromHandle(handle);
-        return 1;
+    if (skip) ROQ_StopCinematicFromHandle(handle);
+    else {
+        /* A 50 ms tick can span two pictures. Observe each decode before
+           a subsequent read at EOF clears the decoder's frame counter. */
+        int elapsed = cls.realtime-filmStart;
+        long fps = cinTable[handle].roqFPS;
+        if (fps < 1 || fps > 1000) return -1;
+        do {
+            int step = 1000/fps;
+            filmTime = filmTime+step < elapsed ? filmTime+step : elapsed;
+            e_status status = ROQ_RunCinematicFromHandle(handle);
+            if (status == FMV_EOF || status == FMV_IDLE) break;
+            if (cinTable[handle].numQuads > decoded)
+                decoded = cinTable[handle].numQuads;
+            if (filmTime == elapsed) {
+                if (check) fprintf(stderr,"Picture %d frame %ld fps %ld sound %d\n",
+                                   elapsed,decoded,fps,cinTable[handle].sound);
+                if (draw) ROQ_DrawCinematicFromHandle(handle);
+                return 1;
+            }
+        } while (filmTime < elapsed);
     }
     fprintf(stderr, "Film %s %s decoded %ld\n", ui->movie, skip ? "skipped" : "ended", decoded);
     handle = -1;
