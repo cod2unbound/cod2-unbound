@@ -408,6 +408,11 @@ static void Lookup(int array, int nodes)
         const char *value = key ? Read(i, key) : NULL;
         if (key && (!value || strcmp(value, name)))
             continue;
+        /* Named waves count the soldiers still in play. Keep the name
+           on the corpse for existing references and death callbacks. */
+        if (i && key && !strcasecmp(key,"targetname") && levelWorld.bodies[i].dead &&
+            ActorVMCanFreeCorpse(host.entities[i].pose.id))
+            continue;
         if (!array && found)
             Failure("ambiguous-entity", i);
         Scr_AddEntityNum(i, 0);

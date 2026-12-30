@@ -179,6 +179,10 @@ choices. These are test inputs, pending measurements against gameplay.
   uses the rifle reload clips for each stance. The exact choice of
   reload clip, aiming blend, helmet release pose and corpse lifetime
   have not been verified. A launched object stops at its first contact.
+* Matmata counts the survivors in each wave by target name. After the
+  death event leaves the queue, a soldier stops matching target name
+  searches. Existing references still see the name. The exact timing
+  of the original change from soldier to corpse is unknown.
 * A soldier releases cover on death. Between a fatal hit and delivery
   of the queued death event, a script can still issue an order. We treat
   this as a no-op and return false for a cover request. The original

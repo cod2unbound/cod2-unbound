@@ -316,6 +316,28 @@ class TestActors(unittest.TestCase):
         kill_later() { wait .05; self.health = 0; }
         ''', b'function complete')
 
+    def test_wave_lookup_drops_casualties_after_death_delivery(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            a = sp[0] dospawn();
+            a.targetname = "guards";
+            if (getent("guards","targetname") != a) missing_guard();
+            a.health = 0;
+            if (getent("guards","targetname") != a) early_removal();
+            a waittill("death");
+            wait .05;
+            if (isdefined(getent("guards","targetname"))) stale_guard();
+            marker = spawn("script_origin", (0,0,0));
+            marker.targetname = "guards";
+            guards = getentarray("guards","targetname");
+            if (guards.size != 1 || guards[0] != marker) stale_wave();
+            if (a.targetname != "guards" || isalive(a)) lost_reference();
+            if (getent("wave","targetname") != sp[0]) lost_spawner();
+            complete();
+        }
+        """, b'function complete')
+
     def test_dead_rider_leaves_with_parent(self):
         self.run_script(b"""
         main() {
