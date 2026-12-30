@@ -122,7 +122,9 @@ static void Observe(SpMission *m, SpObservation *o)
             if (d >= best || !SpInFrame(c->vieworg,c->viewaxis[0],q,c->fov_x,c->fov_y,driver.lens)) continue;
             if (!SpDriveSight(w,c->vieworg,q,me) ||
                 SpVisibility(c->vieworg,q) < .2f) continue;
-            SpRayHit hit = {.fraction=1};
+            /* Sight can pass through a prop that catches the shot.
+               Clip the ray first, keeping a nearer body eligible. */
+            SpRayHit hit = SpLine(w,c->vieworg,q,me);
             if (!SpWeaponTrace(&hit,c->vieworg,q,me,0) || hit.surface.generation != a->id.generation) continue;
             best = d;
             o->seen = 1;

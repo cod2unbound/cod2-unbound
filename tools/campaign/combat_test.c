@@ -49,7 +49,8 @@ int main(void)
     CombatMiss(above,below,NAV_STAND,1);
     assert(below[0] > 0 && below[1] == 0 && below[2] == 47);
     assert(!CombatTrace(&squad,&hit,from,to,self,NULL,0) && hit.fraction == .3f);
-    hit.fraction = 1;
+    /* Cover behind the closer soldier must not hide him. */
+    hit.fraction = .6f;
     assert(CombatTrace(&squad,&hit,from,to,self,NULL,0) == HITLOC_HEAD && hit.surface.slot == 1);
     a->stance = NAV_CROUCH;
     hit.fraction = 1;

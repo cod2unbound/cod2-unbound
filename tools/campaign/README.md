@@ -354,7 +354,9 @@ away after planting. The health overlay and cover warning make it back
 up, duck and stay low. A sighting needs a rendered enemy uniform inside
 the current view, a clear line through the map and static models, enough
 visibility through fog and smoke, and an unobstructed ray to the animated
-body. Through a scope it checks only the inner 90% of the lens diameter,
+body. The driver clips that ray at the first bullet obstruction, even
+when the visibility mask lets the camera see past it. Through a scope
+it checks only the inner 90% of the lens diameter,
 an estimate to keep the dark rim out of the scan. It samples several heights and
 can miss a moving pose or a soldier partly behind cover. It cannot
 identify unrecognized uniforms. The driver uses neither an enemy's
