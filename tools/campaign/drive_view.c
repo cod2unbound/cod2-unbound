@@ -115,9 +115,8 @@ static void Observe(SpMission *m, SpObservation *o)
         /* Test the silhouette, including crouching or prone soldiers.
            The rendered feet can settle below an elevated path node.
            Continue down through the visible pose in that case. */
-        static const float heights[] = {61,46,36,22,13,0,-13,-26,-39,-52};
-        for (unsigned k = 0; k < sizeof(heights)/sizeof(*heights); ++k) {
-            vec3_t q = {p[0],p[1],p[2]+heights[k]};
+        vec3_t q;
+        for (unsigned k = 0; SpDriveSample(p,c->viewaxis[1],k,o->warning,q); ++k) {
             float d = NavDistance2(c->vieworg,q);
             if (d >= best || !SpInFrame(c->vieworg,c->viewaxis[0],q,c->fov_x,c->fov_y,driver.lens)) continue;
             if (!SpDriveSight(w,c->vieworg,q,me) ||

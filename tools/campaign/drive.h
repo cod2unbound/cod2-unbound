@@ -52,6 +52,7 @@ int SpDriveArmor(const char *);
 float SpDriveAngle(float y, float x);
 int SpDriveMarker(unsigned markers, unsigned turn);
 float SpDriveRange(const float *, float);
+int SpDriveSample(const float *, const float *, unsigned, int, float *);
 int SpInFrame(const float *, const float *, const float *, float, float, float);
 int SpReposition(SpTactics *, const SpObservation *);
 void SpReact(SpTactics *, const SpObservation *, SpControls *);

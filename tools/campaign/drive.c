@@ -107,6 +107,20 @@ float SpDriveRange(const float *fog, float cull)
     return fog[1] > fog[0] ? fminf(range,fog[1]) : range;
 }
 
+/* Try the centre of each posture first. Under fire, look along the
+   shoulders too. A leaning soldier or a low wall can hide the entire
+   centre line. These points are candidates only, never hit evidence. */
+int SpDriveSample(const float *origin, const float *left, unsigned index, int warning, float *point)
+{
+    static const float heights[] = {61,46,36,22,13,0,-13,-26,-39,-52};
+    unsigned n = sizeof(heights)/sizeof(*heights);
+    if (index >= n + (warning ? 10 : 0)) return 0;
+    float offset = index < n ? 0 : (index-n)%2 ? 8 : -8;
+    for (int j = 0; j < 3; ++j) point[j] = origin[j]+offset*left[j];
+    point[2] += heights[index < n ? index : (index-n)/2];
+    return 1;
+}
+
 int SpInFrame(const float *eye, const float *axis, const float *point, float x, float y, float lens)
 {
     float local[3] = {0};
