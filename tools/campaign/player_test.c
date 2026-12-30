@@ -30,6 +30,7 @@ SpId SpTrace(SpWorld *world, trace_t *tr, const float *a, const float *b,
 }
 
 static int Step(SpHost *h) { return SpPlayerStep(h->context); }
+static int RideStep(SpHost *h) { return SpPlayerCommand(h->context,1); }
 static void Check(const SpFrame *f, void *ctx)
 {
     const SpClock *s = &f->state;
@@ -106,6 +107,21 @@ int main(void)
         if (!i) assert(rider->pose.origin[2] == 26);
     }
     assert(path->pose.origin[2] == 40 && rider->pose.origin[0] == 40);
+    /* Transport controls keep the player in the seat. A camera link
+       suppresses weapon commands, a passenger seat still allows fire. */
+    player.input.forward = player.input.right = 127;
+    player.input.buttons = 0x1001 | 0x400 | 0x100;
+    world.blockedButtons = 0x100;
+    assert(SpAdvance(&h,SP_TICK_MS,Step,NULL,NULL));
+    assert(!player.previous.buttons);
+    rider->pose.angles[1] = 45;
+    player.input.yaw = 55;
+    assert(SpAdvance(&h,SP_TICK_MS,RideStep,NULL,NULL));
+    assert(player.previous.buttons == 0x1001 && fabsf(player.ps.viewangles[1]-55) < .01f);
+    assert(!player.previous.forwardmove && !player.previous.rightmove);
+    assert(rider->pose.origin[0] == 40 && rider->pose.origin[2] == 15);
+    player.input.forward = player.input.right = player.input.buttons = 0;
+    world.blockedButtons = 0;
     assert(SpLink(&h,rider->pose.id,(SpId){0}));
     assert(SpAdvance(&h,SP_TICK_MS,Step,NULL,NULL));
     assert(h.state.grounded && rider->pose.origin[2] == 15);

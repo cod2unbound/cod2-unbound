@@ -8,6 +8,7 @@
 typedef struct {
     SpId surface;
     float fraction, normal[3];
+    unsigned surfaceType;
 } SpRayHit;
 typedef SpRayHit (*SpLineTrace)(SpWorld *,const float *,const float *,SpId);
 struct WeaponDef;
@@ -48,6 +49,7 @@ typedef struct {
     SpRayHit (*line)(SpWorld *,const float *,const float *,SpId);
     const struct WeaponDef *(*definition)(int);
     int (*tracePose)(const SpPose *, const SpCastMember *, int, const float *, const float *, float *);
+    void (*settleActor)(SpId, float *);
     int (*propTag)(const SpCastMember *, const char *, float (*)[3]);
     int (*camera)(const SpCastMember *, const char *, float (*)[3]);
     SpInventory inventory;
@@ -80,6 +82,7 @@ SP_API void SpSetLineTrace(SpLineTrace);
 SP_API void SpSetAliasLookup(int (*lookup)(const char *));
 SP_API SpMission *SpMissionStart(const char *script, SpContact contact);
 SP_API int SpMissionTick(SpHost *);
+SP_API int SpMissionTakePrimary(SpId);
 SP_API void SpMissionFinish(void);
 SP_API int SpMissionSweep(const char *script);
 SP_API int SpMissionSweepMap(const char *, SpContact);

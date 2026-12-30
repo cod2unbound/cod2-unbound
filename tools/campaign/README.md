@@ -229,6 +229,8 @@ Follow the recruits to the weapons table. Press E to use or pick up a
 weapon, left mouse to fire, right mouse to aim and R to reload. Use 1,
 2 or the wheel to switch weapons. Press B for a melee attack. G throws
 a frag grenade or a practice potato and Q throws smoke when available.
+Press L to raise or lower binoculars when equipped. With the binoculars
+up, use the left mouse button to mark a target for artillery.
 Use Y or N for the mouse direction prompts.
 The prompts read the installed menu labels and recognized responses.
 Click a reply or use 1 to 4 for difficulty.
@@ -348,21 +350,33 @@ with a steady bearing keeps the current route.
 If 64 uninterrupted steps gain less than 128 units, it tries another
 path around the current node. These are estimates for the test driver.
 It can use a door or plant a charge when the use hint appears. It backs
-away after planting. The health overlay and cover warning make it back
-up, duck and stay low. A sighting needs a rendered enemy uniform inside
+away after planting. On foot the health overlay and cover warning make
+it back up, duck and stay low. At a mounted gun it keeps aiming and
+firing through the warning. A sighting needs a rendered enemy uniform inside
 the current view, a clear line through the map and static models, enough
 visibility through fog and smoke, and an unobstructed ray to the animated
-body. Through a scope it checks only the inner 90% of the lens diameter,
+body. The driver clips that ray at the first bullet obstruction, even
+when the visibility mask lets the camera see past it. Through a scope
+it checks only the inner 90% of the lens diameter,
 an estimate to keep the dark rim out of the scan. It samples several heights and
 can miss a moving pose or a soldier partly behind cover. It cannot
-identify unrecognized uniforms. The driver uses neither an enemy's
+identify unrecognized uniforms. The driver holds fire when a soldier's
+body animation shows surrender. The soldier still blocks shots aimed
+at anyone behind him. The driver uses neither an enemy's
 remaining health nor the directions of unseen attacks.
 If three rounds leave a soldier in the same part of the sight, the
 driver steps sideways to try another angle. The two-degree tolerance,
 40-tick sighting gap and ten steps are estimates for testing on foot.
 On foot, mouse turns start from the view after movement limits, including
 the restricted turn when prone. A mounted gun keeps its requested aim
-while the barrel catches up.
+while the barrel catches up. A tank scans for visible guns and armour
+out to the fog and sight limits. It passes over targets screened by
+another visible vehicle. The driver estimates a 112-unit radius around
+the moving hull and checks from 16 units below it to 104 above it
+to allow for the lower barrel and uneven ground. For automatic shots
+the driver waits for the barrel to point within an estimated 48 units
+horizontally and 36 vertically. From 1,200 units out it aims 36 units
+high to account for the difference between the sight and muzzle.
 
 For a known route, give `--route FILE` a private text file. Use up to
 1024 instructions, with `#` for comments. These are control instructions only.
@@ -389,9 +403,11 @@ For a known route, give `--route FILE` a private text file. Use up to
   prompt gunfire.
 * `aim TICKS X Y Z KEYS` turns from the current camera toward a fixed
   point. Use `h` to settle the sight and `hf` to shoot at a stationary
-  prop on foot. Each tick uses ordinary mouse and key input. The driver
-  holds fire while a soldier crosses the line to the point. The timer
-  keeps running. Movement and weapon spread can still spoil a shot.
+  prop on foot. On a mounted gun the test player keeps aiming at the
+  point while other soldiers are in view. Each tick uses ordinary mouse
+  and key input. The driver holds fire while a soldier crosses the line
+  to the point. The timer keeps running. Movement and weapon spread can
+  still spoil a shot.
 * `compass UNTIL` follows the compass through the path graph until the
   specified mission tick (1 to 72000). Combat counts toward this deadline.
   The next leg starts when the driver is free to move again.
@@ -400,6 +416,7 @@ For a known route, give `--route FILE` a private text file. Use up to
   The input alone does not confirm that the charge went off.
 
 Use `.` for no extra keys, `c` for crouch, `z` for prone and `x` to jump.
+Use `l` for binoculars and `f` to mark a target through them.
 Other controls use the training letters. The driver fires at visible
 opponents. A timed `look` can also hold `f` to lay down covering fire
 in a chosen direction, for example across a window.

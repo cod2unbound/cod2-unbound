@@ -51,11 +51,25 @@ void VehicleJolt(Vehicle *v, const SpPose *pose, unsigned tick, const float *poi
     v->impulse[2] = -strength*fminf(1,fmaxf(-1,left/46));
 }
 
-float VehicleRoadOffset(Fleet *f, const Vehicle *v)
+float VehicleRoadAt(Fleet *f, const Vehicle *v, const float *p)
 {
-    const float *p = f->world->host->entities[v->id.slot].pose.origin;
     float high[] = {p[0],p[1],p[2]+32}, low[] = {p[0],p[1],p[2]-1024};
     SpRayHit hit = f->line(f->world,high,low,v->id);
+    /* Below a one-sided hillside the downward ray can miss the road
+       altogether. Check above the marker before looking for a valley. */
+    if ((!hit.fraction || hit.fraction == 1) && !strcmp(v->def->kind,"tank")) {
+        /* A Libya route dips more than 128 units under the slope.
+           Keep the nearer surface first when roads overlap. */
+        float bottom[] = {p[0],p[1],p[2]+31};
+        for (int rise = 128; rise <= 256; rise += 128) {
+            float top[] = {p[0],p[1],p[2]+rise};
+            SpRayHit road = f->line(f->world,top,bottom,v->id);
+            if (road.fraction > 0 && road.fraction < 1 && road.normal[2] > .6f)
+                return rise-(top[2]-bottom[2])*road.fraction;
+            if (road.fraction < 1) break;
+            bottom[2] = top[2]-1;
+        }
+    }
     /* Some desert routes cross deep valleys. Extend only a clear
        trace, never a solid start or a steep first contact. */
     if (hit.fraction == 1) {
@@ -64,6 +78,11 @@ float VehicleRoadOffset(Fleet *f, const Vehicle *v)
     }
     return hit.fraction > 0 && hit.fraction < 1 && hit.normal[2] > .6f ?
            32-(high[2]-low[2])*hit.fraction : 0;
+}
+
+float VehicleRoadOffset(Fleet *f, const Vehicle *v)
+{
+    return VehicleRoadAt(f,v,f->world->host->entities[v->id.slot].pose.origin);
 }
 
 static float Road(Fleet *f, const Vehicle *v)
@@ -211,6 +230,19 @@ int LeaveRide(Fleet *f, SpId who, int place)
     return SpLink(h,who,(SpId){0});
 }
 
+/* Delta links let the rider look and fire independently. A camera
+   cut, a controlled vehicle or a turret has its own input instead. */
+int PassengerSeat(Fleet *f)
+{
+    const Rider *r = f->riders ? f->riders[0] : NULL;
+    if (!r || r->absolute || !r->id.generation) return 0;
+    SpHost *h = f->world->host;
+    const SpEntity *e = SpResolve(h,r->id);
+    if (!e || e->parent.generation != r->parent.generation || !SpResolve(h,r->parent)) return 0;
+    const Vehicle *v = FleetFind(f,r->parent);
+    return v && v->owner.generation != r->id.generation;
+}
+
 static void Camera(Fleet *f, SpEntity *e, SpEntity *base, Rider *r)
 {
     SpHost *h = f->world->host;
@@ -237,10 +269,11 @@ static void Camera(Fleet *f, SpEntity *e, SpEntity *base, Rider *r)
         a[0] = fminf(65,fmaxf(-65,remainderf(a[0],360)));
     }
     r->yaw = yaw;
+    float height = PassengerSeat(f) ? h->state.eye[2]-h->state.player.feet[2] : 60;
     memcpy(h->state.player.feet,e->pose.origin,sizeof(h->state.player.feet));
     memcpy(h->state.viewAngles,a,sizeof(h->state.viewAngles));
     memcpy(h->state.eye,e->pose.origin,sizeof(h->state.eye));
-    h->state.eye[2] += 60;
+    h->state.eye[2] += height > 0 ? height : 60;
     h->state.player.yaw = a[1]*(float)(M_PI/180);
 }
 

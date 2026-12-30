@@ -10,7 +10,7 @@ const SpField soldierFields[] = {
     SP_FIELD(SpSoldier, friendlyChain, "slot+generation"), SP_FIELD(SpSoldier, volume, "slot+generation"),
     SP_FIELD(SpSoldier, order, "order"), SP_FIELD(SpSoldier, goal, "node"),
     SP_FIELD(SpSoldier, cover, "node"), SP_FIELD(SpSoldier, anchor, "node"),
-    SP_FIELD(SpSoldier, noclip, "bool"),
+    SP_FIELD(SpSoldier, noclip, "bool"), SP_FIELD(SpSoldier, threatBias, "i32"),
     SP_FIELD(SpSoldier, hopStep, "i32"), SP_FIELD(SpSoldier, hopRise, "i32"),
     SP_FIELD(SpSoldier, next, "node"), SP_FIELD(SpSoldier, stance, "mask"),
     SP_FIELD(SpSoldier, passive, "bool"), SP_FIELD(SpSoldier, pacifist, "bool"),
@@ -97,11 +97,14 @@ static void Release(SpSquad *s, SpSoldier *a)
 
 int ActorOrder(SpSquad *s, SpSoldier *a, int order, int node, const float *point, SpId follow)
 {
-    /* A script may assign a crouched destination while the actor still
-       has a temporary standing order. Keep the goal without reserving or
-       entering the node until the current stance restriction is lifted. */
+    /* A detour around a crowded step belongs to the old route. Test a
+       new scripted destination independently of that detour and the
+       temporary stance. Actual entry and claims still use the agent. */
     NavAgent requested = a->agent;
-    if (s->scripted) requested.stances = NAV_ANY;
+    if (s->scripted) {
+        requested.stances = NAV_ANY;
+        requested.avoid = -1;
+    }
     if (!Alive(s, a) || order < ACT_AUTO || order > ACT_COVER ||
         (order == ACT_FOLLOW && !SpResolve(Host(s), follow)) ||
         (order == ACT_POSITION && (!point || !isfinite(point[0]) || !isfinite(point[1]) ||
@@ -171,14 +174,30 @@ static void Eye(const float *feet, int stance, float *eye)
     eye[2] += stance == NAV_STAND ? 60 : stance == NAV_CROUCH ? 38 : 20;
 }
 
+/* Preserve the path marker for movement and script orders. Sight,
+   muzzle height and friendly clearance use the same feet as the rig. */
+void ActorShotOrigin(SpSquad *s, SpSoldier *a, float *feet)
+{
+    memcpy(feet,Pos(s,a),3*sizeof(float));
+    if (s->settleActor && a->agent.who.slot)
+        s->settleActor(a->agent.who,feet);
+}
+
+static void ActorEye(SpSquad *s, SpSoldier *a, float *eye)
+{
+    float feet[3];
+    ActorShotOrigin(s,a,feet);
+    Eye(feet,a->stance,eye);
+}
+
 int ActorVisible(SpSquad *s, SpSoldier *a, SpSoldier *b)
 {
     if (!s->nav->trace || !Alive(s, a) || !Alive(s, b) ||
         NavDistance2(Pos(s, a), Pos(s, b)) > a->sight2)
         return 0;
     float eye[3], target[3];
-    Eye(Pos(s, a), a->stance, eye);
-    Eye(Pos(s, b), b->stance, target);
+    ActorEye(s,a,eye);
+    ActorEye(s,b,target);
     return !s->nav->trace(s->nav->context, eye, target, NAV_SIGHT);
 }
 
@@ -194,7 +213,12 @@ int ActorSafe(SpSquad *s, SpSoldier *a, const float *from, const float *to)
         SpSoldier *b = s->soldiers+i;
         if (a == b || b->agent.team != a->agent.team || !Alive(s, b))
             continue;
-        float *p = Pos(s, b);
+        const float *mark = Pos(s,b);
+        if (mark[0] < fminf(from[0],to[0])-15 || mark[0] > fmaxf(from[0],to[0])+15 ||
+            mark[1] < fminf(from[1],to[1])-15 || mark[1] > fmaxf(from[1],to[1])+15)
+            continue;
+        float p[3];
+        ActorShotOrigin(s,b,p);
         float lo = 0, hi = 1, bottom = p[2]-from[2], top = bottom+72;
         if (z) {
             lo = fmaxf(lo, fminf(bottom/z, top/z));
@@ -223,8 +247,14 @@ static SpSoldier *Acquire(SpSquad *s, SpSoldier *a)
         if (b->agent.team == ACT_NEUTRAL || b->agent.team == a->agent.team || b->ignoreMe || !Alive(s, b))
             continue;
         float d = NavDistance2(Pos(s, a), Pos(s, b));
-        if (d > best || (target && d == best && target->agent.who.slot < b->agent.who.slot))
-            continue;
+        if (d > a->sight2) continue;
+        if (target) {
+            /* Equal biases retain nearest-first ordering and slot ties. */
+            float diff = d-best;
+            if (target->threatBias != b->threatBias)
+                diff = (sqrtf(d)-sqrtf(best)) + ((float)target->threatBias-b->threatBias);
+            if (diff > 0 || (!diff && target->agent.who.slot < b->agent.who.slot)) continue;
+        }
         if (ActorVisible(s, a, b)) {
             target = b;
             best = d;
@@ -323,6 +353,7 @@ static int Walk(SpSquad *s, SpSoldier *a, const float *to)
         float dx = next[0]-p[0], dy = next[1]-p[1];
         if (dx == 0 && dy == 0)
             return 0;
+        float forwardX = dx, forwardY = dy;
         /* After going around a squadmate, the soldier may be on
            the wrong side of a corner. At a wall, try the sidestep
            toward the walking link first. Both steps still need the
@@ -341,8 +372,20 @@ static int Walk(SpSquad *s, SpSoldier *a, const float *to)
         if (!Clear(s, a, next)) {
             next[0] = p[0]+dy;
             next[1] = p[1]-dx;
-            if (!Clear(s, a, next))
-                return 0;
+            if (!Clear(s, a, next)) {
+                /* In a crowded doorway neither full sidestep may fit.
+                   Turn the horizontal step by 45 degrees either way
+                   without increasing speed or relaxing the hull. */
+                if (!s->scripted || a->anchor < 0 || a->next < 0) return 0;
+                float x = forwardX*sqrtf(.5f), y = forwardY*sqrtf(.5f);
+                next[0] = p[0]+x-y;
+                next[1] = p[1]+y+x;
+                if (!Clear(s,a,next)) {
+                    next[0] = p[0]+x+y;
+                    next[1] = p[1]+y-x;
+                    if (!Clear(s,a,next)) return 0;
+                }
+            }
         }
         Log(s, a, "sidestep");
     }
@@ -379,13 +422,14 @@ static const char *Traverse(SpSquad *s, SpSoldier *a)
     const NavLink *edge = NavEdge(g,a->anchor,a->next);
     if (!edge) return "no-edge";
     int climb = edge->ladder;
-    int steps = climb ? NAV_CLIMB_STEPS : edge->window ? NAV_WINDOW_STEPS :
-                edge->drop ? NAV_DROP_STEPS : NAV_HOP_STEPS;
     const float *from = g->nodes[a->anchor].pos, *to = g->nodes[a->next].pos;
+    int steps = climb ? NavClimbSteps(from,to) : edge->window ? NAV_WINDOW_STEPS :
+                edge->drop ? NAV_DROP_STEPS : NAV_HOP_STEPS;
     if (climb) {
         NavClimbPoint(from,to,a->hopStep+1,next);
-        Host(s)->entities[a->agent.who.slot].pose.angles[1] =
-            atan2f(to[1]-from[1],to[0]-from[0])*57.29578f;
+        float yaw = atan2f(to[1]-from[1],to[0]-from[0])*57.29578f;
+        if (to[2] < from[2] && a->hopStep >= NAV_MOUNT_STEPS) yaw += 180;
+        Host(s)->entities[a->agent.who.slot].pose.angles[1] = yaw;
     } else NavHopPoint(from,to,a->hopRise,a->hopStep+1,steps,edge->wallHop,next);
     int hull = NAV_CROUCH|NAV_AIR|(climb ? NAV_CLIMB : edge->window ? NAV_WINDOW : edge->drop ? NAV_DROP : 0);
     if (!ClearHull(s,a,next,hull))
@@ -397,7 +441,8 @@ static const char *Traverse(SpSquad *s, SpSoldier *a)
         a->next = -1;
         a->hopStep = a->hopRise = 0;
     }
-    return climb ? "ladder-up" : edge->window ? "window-climb" : edge->drop ? "jump-down" : "wall-hop";
+    if (climb) return to[2] < from[2] ? "ladder-down" : "ladder-up";
+    return edge->window ? "window-climb" : edge->drop ? "jump-down" : "wall-hop";
 }
 
 /* A placement animation can leave the actor at a scripted mark beside
@@ -437,7 +482,36 @@ static int NextLink(SpSquad *s, SpSoldier *a, int goal)
     Nav *g = s->nav;
     float radius = s->scripted && a->order == ACT_NODE && !a->volume.generation &&
         g->world->bodies[g->nodes[goal].id.slot].radius > 0 ? a->radius : 0;
+    const NavNode *mark = g->nodes+goal;
+    if (s->scripted && a->order == ACT_NODE && !a->volume.generation && !radius &&
+        !mark->count && (mark->flags & 1))
+        return NavNextToMark(g,a->anchor,goal,a->agent,a->stance);
     return NavNextWithin(g,a->anchor,goal,a->agent,radius,NULL);
+}
+
+/* A script can leave a soldier on an isolated animation mark just
+   beside a linked cover node. Take one ordinary, clear step onto the
+   graph, only if the new anchor offers a route to the current goal. */
+static int LeaveMark(SpSquad *s, SpSoldier *a, int goal)
+{
+    Nav *g = s->nav;
+    if (!s->scripted || g->nodes[a->anchor].count) return 0;
+    const float *p = Pos(s,a);
+    int best = -1;
+    float distance = 0;
+    for (unsigned i = 0; i < g->count; ++i) {
+        const NavNode *n = g->nodes+i;
+        if (!n->count) continue;
+        float d = NavDistance2(p,n->pos);
+        if ((best >= 0 && d >= distance) || d > NAV_WALK_UNITS*NAV_WALK_UNITS ||
+            !NavAllowed(g,i,a->agent) ||
+            !Clear(s,a,n->pos) || NavNext(g,i,goal,a->agent,NULL) < 0) continue;
+        best = i;
+        distance = d;
+    }
+    if (best < 0 || !Walk(s,a,g->nodes[best].pos)) return 0;
+    a->anchor = best;
+    return 1;
 }
 
 /* A spawn can crowd the starting node. A new order mid-link can also
@@ -500,7 +574,7 @@ static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
     /* Take a short final approach from a waypoint or a new position.
        A brief opening halfway around a corner can close after one
        step and send the soldier back to the same waypoint forever. */
-    if (s->scripted && a->next < 0 && NavDistance2(Pos(s,a),to) < 192*192 && Clear(s,a,to) &&
+    if (s->scripted && a->next < 0 && NavDistance2(Pos(s,a),to) < NAV_APPROACH*NAV_APPROACH && Clear(s,a,to) &&
         Walk(s,a,to)) {
         a->anchor = a->next = -1;
         return "approach-mark";
@@ -541,7 +615,7 @@ static const char *Advance(SpSquad *s, SpSoldier *a, const float *to, int goal)
     if (a->next < 0) {
         a->next = NextLink(s,a,goal);
         if (a->next < 0)
-            return "no-route";
+            return LeaveMark(s,a,goal) ? "leave-mark" : "no-route";
     }
     if (a->next != goal && Occupied(s, a, a->next) && !RoundCorner(s,a,goal)) {
         a->agent.avoid = a->next;
@@ -608,8 +682,8 @@ static int Think(SpSquad *s, SpSoldier *a)
     SpSoldier *enemy = s->scripted && a->pacifist && a->order == ACT_AUTO ? NULL : Acquire(s,a);
     float eye[3], target[3];
     if (enemy) {
-        Eye(Pos(s, enemy), enemy->stance, target);
-        Eye(Pos(s, a), a->stance, eye);
+        ActorEye(s,enemy,target);
+        ActorEye(s,a,eye);
         /* Follow the opponent during the aim and recovery periods too.
            Only the combat adapter owns facing during these decisions. */
         if (s->engage && !a->pacifist && (target[0] != eye[0] || target[1] != eye[1]))

@@ -14,6 +14,9 @@ typedef struct {
     int frozen, disabled, buttons, use, aiming, reloading, weaponState;
 } SpInventory;
 
+/* The movement code owns the weapon state, from binocular raise to drop. */
+static inline int SpUsingBinoculars(int state) { return state >= 17 && state <= 22; }
+
 extern const SpField spWeaponFields[], spInventoryFields[];
 int SpWeaponIndex(const SpInventory *, const char *);
 int SpGive(SpInventory *, int);

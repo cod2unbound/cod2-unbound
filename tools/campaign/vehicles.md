@@ -72,6 +72,12 @@ arrival on target, even when the previous target was within one turn
 step. A mission can also use the same interaction to take or leave a
 fixed mount. The saved gun state includes the current limits.
 
+A player linked to a vehicle with a relative view can aim and fire a
+personal weapon. Mouse motion starts from the view after each turn.
+The seat fixes the player's position and prevents jumping. Crouching
+changes eye height and the script can still restrict stance and lean.
+Absolute cameras, gun mounts and the driver keep their own controls.
+
 When a passenger starts an animation at a seat tag, that transform
 replaces the earlier link offset. The final movement of an exit clip
 also updates the offset before the script detaches the passenger.
@@ -79,6 +85,13 @@ On a scripted climb the player can
 still supply movement while attached. The rope script controls travel.
 The host estimates normalized input from forward and right commands,
 limiting diagonal length to one. The original scaling is unverified.
+
+Mounted guns aimed at a fixed point or a `script_origin` fire along
+the barrel to the first body or wall. A hit leaves the marker in place
+for the next shot. Both use the same estimated spread as aircraft guns.
+A crew can request fire in response to a firing notification. Repeating
+the request while publishing that same shot does not queue another
+round for the next target. An order on a later tick still works.
 
 Route markers can sit above the road. A downward trace places moving
 trucks and tracked vehicles on the road and applies the same height
@@ -96,11 +109,37 @@ The audit reports their target names. Four lead to missing names on
 Duhoc Defend. The simulation treats those links as terminals. It rejects
 a self-link or an ambiguous destination and bounds coincident cycles.
 
+Vehicles of type `plane` follow their flight paths across the boundary
+of the playable map. A ground vehicle's chassis trace would stop the
+incoming Matmata bombers before they reach town. Gunfire, damage,
+speed limits and waypoint notifications still apply.
+
+The hidden `vehicledroneai` path carrier also has type `plane`.
+It moves a linked background runner.
+We infer that it has no physical chassis. It follows the authored points
+through terrain, still checks trigger crossings and sends normal waypoint
+and end notifications. On Decoy Town a chassis trace stopped these carriers
+short of their final markers and prevented the next group from entering.
+If the end listener deletes a vehicle during a trigger crossing, the other
+listeners for that crossing can still read its type from the event argument.
+The vehicle stays deleted.
+
+When a carrier is removed, an already dead soldier still linked to it
+leaves with it. Otherwise a passenger killed earlier can wake on the
+carrier's removal and try to read a joint on a deleted vehicle. The
+timing of corpse removal is an estimate. Live riders and casualties
+with a queued death event keep their own lifetime. Removing a corpse
+does not send another death event.
+
 Vehicle damage uses the world's health and death event. A script that
 replaces a temporary health buffer with a lower value resets the baseline
 for fire damage. A partial repair preserves the old baseline. Tagged wheel hits
 impair travel. On destruction the crew gets out and the wreck remains
 solid. A matching inline hull takes precedence over the fallback box.
+Incoming rounds also test a mounted player's vehicle against its own
+inline collision model. Some of these brushes have no world bullet
+contents, so this check uses the complete vehicle model. It leaves gaps
+in the geometry open and does not add a fallback box to a live mount.
 Only moving or articulated vehicles use the skinned model cache.
 A stationary tank can be authored well above the terrain. When a tracked vehicle attaches to a raised starting node, its tags,
 damage origin and wreck stay on the road. The route retains the marker
@@ -117,14 +156,46 @@ gun does not. Its estimates are 28 and 48 units of rise after 64 and
 128 units of range, or losing sight for over four ticks, restarts the
 attempt. These are control choices for the test window.
 
+* A four-wheel route that grazes a vertical world face can use the
+  sideways component of one step. This estimated steering correction
+  requires a clear sweep and a clear line from there to the same marker.
+  The car still has to drive to that marker before the next notification.
+* A wheeled vehicle approaching a turn behind a wall tries
+  the midpoint of a quadratic turn. The estimated lead on each side is
+  the current cruise speed times lookahead, capped at half the shorter
+  adjacent segment. If necessary the car checks the midpoint using the
+  full adjacent segments. For a marker without an explicit rotation,
+  both adjacent routes to the marker must hit an obstacle. Only clear
+  approaches and departures qualify.
+  The original marker still controls orientation and speed. Waits, stops
+  and branches keep their original positions.
 * Route interpolation, lookahead and coasting through short segments,
   default speed, acceleration and turn limits for missing definitions.
+  A lower positive speed at the next marker is an estimated arrival
+  speed. The approach uses the remaining distance and current rate
+  to start braking before crossing. Explicit speed orders take priority.
+  A zero-speed marker still holds the vehicle on arrival.
+* Blast distance and cover checks on tanks and four-wheel vehicles
+  use the estimated cannon target centre, 36 units above the physical
+  body origin. The route marker can be inside or far above the ground.
+  When a script centres radius damage exactly on a vehicle's script
+  origin, that vehicle takes the inner damage at its origin. Other
+  vehicles and all weapon splash still use the physical centre.
 * Hull footprint and suspension probes, slope and step limits, reverse
   speed, the sight height and the clearance required to exit.
   The estimated ground search extends from 1,024 to 4,096 units only
   when the first trace is clear. A route can be over 1,700 units above
   the valley floor in Libya. The body, seats, gun and wreck use the
   road height. Path waits still use the authored route coordinates.
+  On Decoy Town two tank paths dip more than 32 units into a hillside.
+  For a solid start or a miss, the second ground probe runs from 128 to
+  31 units above the path. A clear miss there checks the next band,
+  from 256 to 127 units above the path, before the deep valley search.
+  In Libya one route dips about 136 units below the slope and the long
+  ray then hits the floor far underneath it.
+  Retry a blocked chassis sweep only on a
+  continuous rise or fall (at most one unit per horizontal unit, plus
+  one unit of tolerance), with support above both route positions.
 * Passenger pitch and yaw limits, interaction distances, the fallback
   gunner position and approach tolerance when a model lacks seat tags.
 * A friendly gunner offering the seat uses an estimated 96-unit reach,

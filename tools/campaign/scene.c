@@ -55,7 +55,7 @@ static int Move(SpHost *host)
     SpPlayer *player = host->context;
     int first = player->ps.eventSequence;
     SpVehicleInput(player->input.forward,player->input.right,player->input.buttons&1,player->input.use,player->input.pitch,player->input.yaw);
-    if (!SpArmsInput(player) || !SpPlayerStep(player) || !SpArmsEvents(player, first))
+    if (!SpArmsInput(player) || !SpPlayerCommand(player,SpVehiclePassenger(player->scene)) || !SpArmsEvents(player, first))
         return 0;
     if (!SpMissionTick(host))
         return 0;
@@ -307,14 +307,14 @@ static int Training(const char **cursor, unsigned tick, int *capture)
 {
     *capture = 0;
     static char held[17] = ".";
-    static const char keys[] = "wasdxczefqrgh1234ynbvj";
+    static const char keys[] = "wasdxczefqrgh1234ynbvjl";
     static const int codes[] = {
         SDL_SCANCODE_W,SDL_SCANCODE_A,SDL_SCANCODE_S,SDL_SCANCODE_D,
         SDL_SCANCODE_SPACE,SDL_SCANCODE_C,SDL_SCANCODE_Z,SDL_SCANCODE_E,
         -SDL_BUTTON_LEFT,SDL_SCANCODE_Q,SDL_SCANCODE_R,SDL_SCANCODE_G,
         -SDL_BUTTON_RIGHT,SDL_SCANCODE_1,SDL_SCANCODE_2,SDL_SCANCODE_3,
         SDL_SCANCODE_4,SDL_SCANCODE_Y,SDL_SCANCODE_N,SDL_SCANCODE_B,
-        SDL_SCANCODE_V,SDL_SCANCODE_F};
+        SDL_SCANCODE_V,SDL_SCANCODE_F,SDL_SCANCODE_L};
     if (!**cursor) return 1;
     unsigned when;
     int x,y,bytes = 0;
@@ -444,6 +444,13 @@ static int Restore(Journal *j, View *view, SpPlayer *player)
 static int Input(SpPlayer *player, SpPresentation *ui, int check, Uint8 *keys, int *reply)
 {
     SpInput *in = &player->input;
+    /* Apply relative mouse motion to the view after the vehicle turn.
+       The input journal records the resulting command for replay. */
+    if (SpVehiclePassenger(player->scene)) {
+        const float *angles = player->scene->host->state.viewAngles;
+        in->pitch = angles[0];
+        in->yaw = angles[1];
+    }
     static int attack, aim;
     SDL_Event event;
     int click = -1;
@@ -505,7 +512,7 @@ static int Input(SpPlayer *player, SpPresentation *ui, int check, Uint8 *keys, i
     in->buttons |= (keys[SDL_SCANCODE_V] ? 0x40 : 0) | (keys[SDL_SCANCODE_F] ? 0x80 : 0);
     in->buttons |= (keys[SDL_SCANCODE_B] ? 4 : 0) | (attack ? 1 : 0) | (aim ? 0x1000 : 0) |
                    (keys[SDL_SCANCODE_R] ? 0x10 : 0) | (keys[SDL_SCANCODE_G] ? 0x10000 : 0) |
-                   (keys[SDL_SCANCODE_Q] ? 0x20000 : 0);
+                   (keys[SDL_SCANCODE_Q] ? 0x20000 : 0) | (keys[SDL_SCANCODE_L] ? 0x4000 : 0);
     if (!*ui->menu && keys[SDL_SCANCODE_1]) SpChooseWeapon(0);
     if (!*ui->menu && keys[SDL_SCANCODE_2]) SpChooseWeapon(1);
     in->use = keys[SDL_SCANCODE_E];

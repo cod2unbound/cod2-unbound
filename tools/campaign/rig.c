@@ -194,9 +194,11 @@ static int Human(SpMission *mission, const SpCastMember *a)
     return a->head || (name && !strncmp(name,"actor_",6));
 }
 
-/* Draw and trace the same resting pose while the next shot is pending. */
-static const char *RestPose(const SpCastMember *a, int posture)
+/* Draw and trace the same base pose while the next shot is pending. */
+static const char *BasePose(const SpCastMember *a, int posture)
 {
+    if (posture == NAV_MOUNT) return "ladder_climbon";
+    if (posture == NAV_DESCEND) return "ladder_climbdown";
     if (!a->weapon) return "standunarmed_idle_loop";
     if (posture == NAV_PRONE) return "prone_aim_idle";
     if (SpActorAiming(a->id))
@@ -210,6 +212,7 @@ static void Settle(SpMission *mission, SpPose *pose, const SpCastMember *a, int 
     /* Path nodes can be above ground. Settle the visual root on a
        walkable surface without shifting attached riders or jumps. */
     if (posture != NAV_AIR && posture != NAV_CLIMB && posture != NAV_WINDOW && posture != NAV_DROP &&
+        posture != NAV_MOUNT && posture != NAV_DESCEND &&
         Human(mission,a) && !e->parent.generation && (!a->scripted || fabsf(a->finish[2]) < 8)) {
         vec3_t to, mins = {-4,-4,0}, maxs = {4,4,8};
         memcpy(to,p.origin,sizeof(to));
@@ -226,6 +229,18 @@ static void Settle(SpMission *mission, SpPose *pose, const SpCastMember *a, int 
    Only clip definitions are cached. The skeleton and model bindings belong
    to this trace and never borrow a previous frame's skinning buffers. */
 static SpMission *level;
+
+static void SettleActor(SpId id, float *feet)
+{
+    const SpCastMember *a = level->actors[id.slot];
+    if (!a || a->id.generation != id.generation || !a->body) return;
+    SpEntity *e = level->world->host->entities+id.slot;
+    SpPose pose = e->pose;
+    float time;
+    Settle(level,&pose,a,SpActorPosture(id,&time),e);
+    feet[2] = pose.origin[2];
+}
+
 typedef struct {
     SpRig rig;
     DObj object;
@@ -325,7 +340,7 @@ static int TracePose(const SpPose *pose, const SpCastMember *a, int rifle,
         if (fabsf(from[j]+delta[j]*t-p.origin[j]) > 112+fabsf(a->finish[j])) return 0;
     const char *clip = a->motion.animation;
     if (!clip && Human(level,a)) clip = posture == NAV_WINDOW ? "windowclimb" :
-        posture == NAV_DROP ? "jump_down_56" : RestPose(a,posture);
+        posture == NAV_DROP ? "jump_down_56" : BasePose(a,posture);
     Sample sample = {0};
     if (!SampleRig(&sample,a,clip,windowTime)) return 0;
     GfxEntity entity = {0};
@@ -351,6 +366,7 @@ void SpRigCollision(SpMission *mission)
 {
     level = mission;
     mission->tracePose = TracePose;
+    mission->settleActor = SettleActor;
     mission->propTag = PropTag;
 }
 
@@ -407,12 +423,13 @@ static int Character(SpMission *mission, const SpPose *pose, const SpCastMember 
     const char *clip = a->motion.animation;
     if (!clip && Human(mission,a)) {
         if (posture == NAV_CLIMB) clip = "ladder_climbup";
+        else if (posture == NAV_MOUNT || posture == NAV_DESCEND) clip = BasePose(a,posture);
         else if (posture == NAV_WINDOW) clip = "windowclimb";
         else if (posture == NAV_DROP) clip = "jump_down_56";
         else if (posture == NAV_AIR) clip = "traverse_wallhop";
         else if (posture == NAV_CROUCH && walking) clip = "crouchwalk_loop";
         else if (walking) clip = a->weapon ? "patrolwalk_swagger" : "standunarmed_walk_plain";
-        else clip = RestPose(a,posture);
+        else clip = BasePose(a,posture);
     }
     int aimed = clip && clip == a->motion.animation && a->straight && a->down && a->directions[0];
     const char *face = !aimed && clip && a->lookWeight > 0 ? a->face.animation : NULL;

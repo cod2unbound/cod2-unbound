@@ -41,10 +41,21 @@ int TurretDefinition(const char *line)
     return 1;
 }
 
+static void VehicleCenter(SpId id, float *point)
+{
+    Vehicle *v = FleetFind(level,id);
+    if (!v || (strcmp(v->def->kind,"tank") && strcmp(v->def->kind,"4_wheel"))) return;
+    /* Use the same physical midpoint as a cannon shot, even where
+       the authored route passes above or below the road. */
+    SpPose body = VehicleBody(level,id);
+    LocalPoint(&body,(float[3]){0,0,36},point);
+}
+
 void TurretReady(Fleet *f)
 {
     level = f;
     f->squad = soldiers;
+    if (soldiers) soldiers->vehicleCenter = VehicleCenter;
     if (!GunsInit(f,definitions,count)) Failure("turret-list",0);
 }
 
@@ -228,7 +239,7 @@ static void StopFire(scr_entref_t ref)
 
 static void RestorePitch(scr_entref_t ref) { CallsGunRest(level,Get(ref),1); }
 
-static void Request(scr_entref_t ref) { Get(ref)->requested = 1; }
+static void Request(scr_entref_t ref) { GunRequest(level,Get(ref)); }
 static void Left(scr_entref_t ref) { TurretField(Get(ref),"leftarc",1); }
 static void Right(scr_entref_t ref) { TurretField(Get(ref),"rightarc",1); }
 static void Top(scr_entref_t ref) { TurretField(Get(ref),"toparc",1); }

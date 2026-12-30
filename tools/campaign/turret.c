@@ -302,6 +302,15 @@ int GunShot(Fleet *f, Gun *g, const float *from, const float *to)
                              gun->iExplosionOuterDamage,attacker,index,hit.surface);
 }
 
+void GunRequest(Fleet *f, Gun *g)
+{
+    /* Some crews call FireTurret from their turret_fire listener.
+       Publishing this very shot can re-enter that listener. Do not
+       turn it into a new order for the next target after reload. */
+    if (g->firing && g->next == f->world->host->state.tick+g->def.cooldown) return;
+    g->requested = 1;
+}
+
 static int Think(Fleet *f, Gun *g)
 {
     SpHost *h = f->world->host;
@@ -370,6 +379,12 @@ static int Think(Fleet *f, Gun *g)
         return 1;
     }
     g->requested = 0;
+    /* Coordinates and moving script anchors both direct suppressive
+       fire. Resolve the first hull along the barrel and keep tracking
+       the marker for the next burst. */
+    const char *kind = enemy ? SpRead(f->world->records+g->target.slot,"classname") : NULL;
+    if (g->aimPoint || (kind && !strcmp(kind,"script_origin")))
+        return GunDirected(f,g,muzzle,Number(record,"aispread",0,180));
     return GunShot(f,g,muzzle,aim);
 }
 

@@ -91,6 +91,11 @@ static void LowerPassenger(SpPlayer *p, const SpEntity *parent, int mask)
 
 int SpPlayerStep(SpPlayer *p)
 {
+    return SpPlayerCommand(p,0);
+}
+
+int SpPlayerCommand(SpPlayer *p, int passenger)
+{
     SpHost *h = p->scene->host;
     SpPose *pose = &h->entities[0].pose;
     playerState_t *ps = &p->ps;
@@ -114,8 +119,11 @@ int SpPlayerStep(SpPlayer *p)
         p->support = (SpId){0};
     }
     if (memcmp(ps->viewangles, pose->angles, sizeof(ps->viewangles))) {
-        p->input.pitch = pose->angles[0];
-        p->input.yaw = pose->angles[1];
+        /* Passenger mouse input already starts at the rotated seat view. */
+        if (!passenger) {
+            p->input.pitch = pose->angles[0];
+            p->input.yaw = pose->angles[1];
+        }
         memset(ps->delta_angles, 0, sizeof(ps->delta_angles));
     }
     if (!SpAdvanceMovers(p->scene))
@@ -137,8 +145,11 @@ int SpPlayerStep(SpPlayer *p)
     pm.cmd.rightmove = seat ? 0 : p->input.right;
     pm.cmd.weapon = p->input.weapon;
     pm.cmd.offHandIndex = p->input.offhand;
-    pm.cmd.buttons = seat ? 0 : p->input.buttons & ~blocked;
-    if (!seat && (blocked & SP_BLOCK_STAND)) {
+    /* The vehicle owns translation. A passenger may still crouch,
+       aim and use a personal weapon within the script's limits. */
+    pm.cmd.buttons = p->input.buttons & ~blocked;
+    if (seat) pm.cmd.buttons &= passenger ? ~0x400 : 0;
+    if ((!seat || passenger) && (blocked & SP_BLOCK_STAND)) {
         pm.cmd.buttons &= ~0x400;
         if (!(pm.cmd.buttons & 0x300))
             pm.cmd.buttons |= !(blocked & 0x200) ? 0x200 : !(blocked & 0x100) ? 0x100 : 0;

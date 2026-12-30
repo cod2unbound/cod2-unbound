@@ -4,11 +4,12 @@
 
 enum { NAV_ALLY = 1, NAV_AXIS = 2, NAV_BOTH = 3, NAV_NEUTRAL = 4 };
 enum { NAV_STAND = 1, NAV_CROUCH = 2, NAV_PRONE = 4, NAV_ANY = 7, NAV_AIR = 8, NAV_CLIMB = 16,
-       NAV_WINDOW = 32, NAV_DROP = 64, NAV_PLAYER = 128, NAV_SIGHT = 256,
-       NAV_HOP_STEPS = 20, NAV_CLIMB_STEPS = 36,
-       NAV_WINDOW_STEPS = 32, NAV_DROP_STEPS = 20 };
+       NAV_WINDOW = 32, NAV_DROP = 64, NAV_PLAYER = 128, NAV_STEP = 256, NAV_SIGHT = 2048,
+       NAV_MOUNT = 512, NAV_DESCEND = 1024,
+       NAV_HOP_STEPS = 20, NAV_CLIMB_STEPS = 36, NAV_MOUNT_STEPS = 20,
+       NAV_WINDOW_STEPS = 32, NAV_DROP_STEPS = 20, NAV_WALK_UNITS = 6 };
 /* Estimate for elevated walking marks: standing height plus one step. */
-enum { NAV_MARK_DROP = 72 + 18 };
+enum { NAV_MARK_DROP = 72 + 18, NAV_APPROACH = 192 };
 /* surfaceflags.c assigns playerclip and monsterclip separate bits. */
 enum { NAV_PLAYER_MASK = 0x02810011, NAV_SOLDIER_MASK = 0x02820011 };
 /* SightTracePassed includes opaque clips. A shot or blast uses its
@@ -75,6 +76,7 @@ int NavForget(Nav *, const char *);
 int NavNearest(const Nav *, const float *, NavAgent);
 int NavNext(Nav *, unsigned, unsigned, NavAgent, double *);
 int NavNextWithin(Nav *, unsigned, unsigned, NavAgent, float, double *);
+int NavNextToMark(Nav *, unsigned, unsigned, NavAgent, int);
 int NavAdmits(const Nav *, unsigned, NavAgent);
 int NavAllowed(const Nav *, unsigned, NavAgent);
 int NavSafeSegment(const Nav *, const float *, const float *, int);
@@ -86,6 +88,7 @@ int NavCollision(Nav *);
 const NavLink *NavEdge(const Nav *, unsigned, unsigned);
 void NavCheckLink(Nav *, const NavNode *, NavLink *);
 void NavClimbPoint(const float *, const float *, int, float *);
+int NavClimbSteps(const float *, const float *);
 void NavHopPoint(const float *, const float *, int, int, int, int, float *);
 void NavCheckLinks(Nav *);
 #endif

@@ -9,6 +9,32 @@ static int Door(void *context, const float *a, const float *b, int stance)
     return *(int *)context && b[1] > 0;
 }
 
+static int StairFlight(void *context, const float *a, const float *b, int stance)
+{
+    /* A straight sweep cuts into the upper steps. A closed gate also
+       blocks the shorter grounded sweeps in both directions. */
+    if (*(int *)context && (a[0] < 47) != (b[0] < 47)) return 2;
+    return b[0]-a[0] > 8 || a[0]-b[0] > 8;
+}
+
+static void StairRoute(void)
+{
+    NavNode nodes[] = {{.pos={0,0,0}, .count=1, .stance=NAV_STAND},
+                       {.pos={96,0,64}, .first=1, .count=1, .stance=NAV_STAND}};
+    NavLink links[] = {{.to=1}, {.to=0}};
+    int closed = 0;
+    Nav g = {.count=2, .nodes=nodes, .links=links, .groundMarks=1, .playerPaths=1,
+             .trace=StairFlight, .context=&closed};
+    NavCheckLinks(&g);
+    assert(!links[0].collision && !links[1].collision && !links[0].playerCollision);
+    closed = 1;
+    NavCheckLinks(&g);
+    assert(links[0].collision && links[1].collision && links[1].playerCollision);
+    closed = g.groundMarks = 0;
+    NavCheckLinks(&g);
+    assert(links[0].collision && links[1].collision);
+}
+
 static int Stairs(void *context, const float *from, const float *to, int stance)
 {
     /* A sweep to the landing clips a riser. Short grounded sweeps
@@ -19,6 +45,7 @@ static int Stairs(void *context, const float *from, const float *to, int stance)
 
 int main(void)
 {
+    StairRoute();
     SpHost h = {0};
     SpWorld w = {.host = &h};
     assert(SpBegin(&h, 8, 1));

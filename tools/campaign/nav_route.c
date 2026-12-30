@@ -230,7 +230,8 @@ int NavNext(Nav *g, unsigned start, unsigned goal, NavAgent a, double *cost)
     return NavNextWithin(g,start,goal,a,0,cost);
 }
 
-int NavNextWithin(Nav *g, unsigned start, unsigned goal, NavAgent a, float radius, double *cost)
+static int Route(Nav *g, unsigned start, unsigned goal, NavAgent a, float radius,
+                 int finishStance, double *cost)
 {
     if (start >= g->count || !NavAllowed(g, goal, a))
         return -1;
@@ -254,9 +255,17 @@ int NavNextWithin(Nav *g, unsigned start, unsigned goal, NavAgent a, float radiu
         }
         /* Preserve the route to the precise mark whenever it exists.
            Otherwise the first settled point in its area is cheapest. */
-        if (radius > 0 && nearby < 0 && u != (int)start &&
-            NavDistance2(g->nodes[u].pos,g->nodes[goal].pos) <= radius*radius)
-            nearby = u;
+        if (radius > 0 && nearby < 0 && u != (int)start) {
+            const float *from = g->nodes[u].pos, *to = g->nodes[goal].pos;
+            float d = NavDistance2(from,to);
+            if (!finishStance && d <= radius*radius)
+                nearby = u;
+            /* An isolated mark still requires a clear walk from the
+               last waypoint. Getting near it does not finish the order. */
+            if (finishStance && d < radius*radius && g->trace &&
+                NavSafeSegment(g,from,to,a.team) && !g->trace(g->context,from,to,finishStance))
+                nearby = u;
+        }
         int k = 0;
         while (2*k+1 < count) {
             int child = 2*k+1;
@@ -293,6 +302,16 @@ int NavNextWithin(Nav *g, unsigned start, unsigned goal, NavAgent a, float radiu
     return -1;
 }
 
+int NavNextWithin(Nav *g, unsigned start, unsigned goal, NavAgent a, float radius, double *cost)
+{
+    return Route(g,start,goal,a,radius,0,cost);
+}
+
+int NavNextToMark(Nav *g, unsigned start, unsigned goal, NavAgent a, int stance)
+{
+    return Route(g,start,goal,a,NAV_APPROACH,stance,NULL);
+}
+
 /* Evaluate exactly the same samples during planning and movement. A
    declared wall hop can only cross on a fully swept, clear arc. */
 void NavHopPoint(const float *a, const float *b, int rise, int step, int steps, int wallHop, float *out)
@@ -305,8 +324,28 @@ void NavHopPoint(const float *a, const float *b, int rise, int step, int steps, 
     out[2] += 4*t*(1-t)*rise;
 }
 
+/* The mount covers about 73 inches. The following loop drops about
+   48 inches in 20 frames at 30 Hz, or 3.6 inches per simulation tick. */
+int NavClimbSteps(const float *a, const float *b)
+{
+    if (b[2] >= a[2]) return NAV_CLIMB_STEPS;
+    float remaining = fmaxf(0,a[2]-b[2]-73);
+    return NAV_MOUNT_STEPS+(int)ceilf(remaining/3.6f);
+}
+
 void NavClimbPoint(const float *a, const float *b, int step, float *out)
 {
+    if (b[2] < a[2]) {
+        int steps = NavClimbSteps(a,b);
+        float lip = fminf(1,step/8.f);
+        for (int j = 0; j < 2; j++) out[j] = a[j]+(b[j]-a[j])*lip;
+        float mounted = fmaxf(b[2],a[2]-73);
+        if (step <= NAV_MOUNT_STEPS)
+            out[2] = a[2]+(mounted-a[2])*fmaxf(0,(step-8)/(float)(NAV_MOUNT_STEPS-8));
+        else
+            out[2] = mounted+(b[2]-mounted)*(step-NAV_MOUNT_STEPS)/(steps-NAV_MOUNT_STEPS);
+        return;
+    }
     /* Climb the face before crossing the lip. A straight line cuts
        through both the rungs and the floor at the top. */
     int crest = NAV_CLIMB_STEPS-8;
@@ -319,7 +358,7 @@ int NavWalkStep(const float *p, const float *to, float *next)
 {
     float d = sqrtf(NavDistance2(p, to));
     if (d == 0) return 0;
-    float scale = fminf(1, 6/d);
+    float scale = fminf(1, NAV_WALK_UNITS/d);
     for (int k = 0; k < 3; k++)
         next[k] = p[k]+(to[k]-p[k])*scale;
     return 1;
@@ -334,7 +373,7 @@ static int WalkClear(Nav *g, const float *from, const float *to, int stance)
     memcpy(p,from,sizeof(p));
     for (int i = 0; i < 256; ++i) {
         if (!NavWalkStep(p,to,next)) return 1;
-        if (g->trace(g->context,p,next,stance)) return 0;
+        if (g->trace(g->context,p,next,stance|NAV_STEP)) return 0;
         if (NavDistance2(next,to) <= .01f) return 1;
         memcpy(p,next,sizeof(p));
     }
@@ -350,7 +389,8 @@ static void CheckHull(Nav *g, const NavNode *from, NavLink *e, int hull)
         float a[3], b[3];
         memcpy(a,from->pos,sizeof(a));
         e->stances = NAV_STAND|NAV_CROUCH;
-        for (int step = 1; step <= NAV_CLIMB_STEPS; ++step) {
+        int steps = NavClimbSteps(from->pos,to->pos);
+        for (int step = 1; step <= steps; ++step) {
             NavClimbPoint(from->pos,to->pos,step,b);
             e->collision = g->trace(g->context,a,b,hull|NAV_CLIMB|NAV_AIR|NAV_CROUCH);
             if (e->collision) break;

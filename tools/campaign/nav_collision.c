@@ -58,7 +58,7 @@ static int Brushes(Obstacles *list, trace_t *hit, const float *from, const float
 /* Keep authored coordinates for script distances and graph costs. Use the
    same short drop as the character renderer for the physical hull. A mark
    high above a drop, in solid ground or over a steep slope stays put. */
-static void Feet(Obstacles *list, const float *mark, float *feet, int mask)
+static int Feet(Obstacles *list, const float *mark, float *feet, int mask)
 {
     vec3_t to, mins = {-4,-4,0}, maxs = {4,4,8};
     memcpy(feet,mark,sizeof(vec3_t));
@@ -67,8 +67,9 @@ static void Feet(Obstacles *list, const float *mark, float *feet, int mask)
     trace_t hit;
     CM_BoxTrace(&hit,mark,to,mins,maxs,0,mask);
     Brushes(list,&hit,mark,to,mins,maxs,mask,0,0);
-    if (!hit.startsolid && hit.fraction < 1 && hit.normal[2] > .65f)
-        feet[2] -= hit.fraction*NAV_MARK_DROP;
+    if (hit.startsolid || hit.fraction >= 1 || hit.normal[2] <= .65f) return 0;
+    feet[2] -= hit.fraction*NAV_MARK_DROP;
+    return 1;
 }
 
 /* Return 1 for the world and 2 for a live solid brush. Sight positions
@@ -79,12 +80,14 @@ static int Trace(void *context, const float *from, const float *to, int stance)
     vec3_t start, end;
     int airborne = stance & NAV_AIR;
     int climb = stance & NAV_CLIMB;
+    int step = stance & NAV_STEP;
     int mask = (stance & NAV_PLAYER) || !list->graph->groundMarks ? NAV_PLAYER_MASK : NAV_SOLDIER_MASK;
     if (!(stance & NAV_ANY)) mask = NavRayMask(stance);
     stance &= NAV_ANY;
     if (stance && !airborne && list->graph->groundMarks) {
-        Feet(list,from,start,mask);
-        Feet(list,to,end,mask);
+        int supported = Feet(list,from,start,mask);
+        supported &= Feet(list,to,end,mask);
+        if (step && (!supported || fabsf(end[2]-start[2]) > 18)) return 1;
         from = start;
         to = end;
     }

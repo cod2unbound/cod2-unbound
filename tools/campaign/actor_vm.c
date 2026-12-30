@@ -125,7 +125,7 @@ static void PushId(SpId id)
 
 static const char *const fields[] = {
     "type", "team", "node", "covernode", "enemy", "goalradius", "maxsightdistsqrd",
-    "pacifist", "ignoreme", "radius", "height", "health", "count", "animscript", "lookforward",
+    "pacifist", "ignoreme", "radius", "height", "health", "count", "animscript", "lookforward", "threatbias",
     NULL
 };
 static const char *const unsupported[] = {
@@ -135,7 +135,7 @@ static const char *const unsupported[] = {
     "accuracystationarymod", "combattime", "damageweapon", "damagelocation", "damagedir",
     "damageyaw", "favoriteenemy", "followmode", "goalheight", "grenade", "holdfire",
     "ignoresightpos", "keepclaimednode", "lastenemysighttime", "lastshoottime", "movemode",
-    "secondaryweapon", "suppressed", "suppressedtime", "threatbias", NULL
+    "secondaryweapon", "suppressed", "suppressedtime", NULL
 };
 void ActorVMBind(void)
 {
@@ -188,6 +188,7 @@ static int AdvanceSquad(void)
     SpHost *h = Host();
     vm.squad.inVolume = MissionInVolume;
     vm.squad.idleOrigin = MissionIdleOrigin;
+    vm.squad.settleActor = MissionLive()->settleActor;
     if (h->pending+vm.pending > SP_COMMANDS)
         return 0;
     memmove(h->queue+vm.pending, h->queue, h->pending*sizeof(SpCommand));
@@ -294,6 +295,15 @@ int SpActorPosture(SpId id, float *windowTime)
         *windowTime = (float)a->hopStep/NAV_DROP_STEPS;
         return NAV_DROP;
     }
+    if (edge && edge->ladder && vm.graph.nodes[a->next].pos[2] < vm.graph.nodes[a->anchor].pos[2]) {
+        if (a->hopStep <= NAV_MOUNT_STEPS) {
+            *windowTime = (float)a->hopStep/NAV_MOUNT_STEPS;
+            return NAV_MOUNT;
+        }
+        float cycles = (a->hopStep-NAV_MOUNT_STEPS)*SP_TICK_MS*.001f*30/20;
+        *windowTime = cycles-floorf(cycles);
+        return NAV_DESCEND;
+    }
     return edge && edge->ladder ? NAV_CLIMB : NAV_AIR;
 }
 
@@ -329,7 +339,7 @@ void SpTraceSoldiers(SpRayHit *hit, const float *from, const float *to, SpId ign
             leave = fminf(leave,far);
         }
         if (enter > leave || enter >= hit->fraction) continue;
-        *hit = (SpRayHit){.fraction=enter,.surface=id};
+        *hit = (SpRayHit){.fraction=enter,.surface=id,.surfaceType=7};
         hit->normal[axis] = side;
     }
 }
@@ -345,6 +355,22 @@ int ActorVMPending(void)
             return 1;
     }
     return vm.pending != 0;
+}
+
+static int PendingDeath(SpId id, const SpCommand *events, unsigned count)
+{
+    for (unsigned i = 0; i < count; ++i)
+        if (events[i].source.generation == id.generation && !strcmp(events[i].name,"death"))
+            return 1;
+    return 0;
+}
+
+int ActorVMCanFreeCorpse(SpId id)
+{
+    if (!vm.collision || !ActorFor(&vm.squad,id)) return 0;
+    SpBody *body = SpBodyFor(vm.graph.world,id);
+    return body && body->dead && !PendingDeath(id,vm.deferred,vm.pending) &&
+           !PendingDeath(id,Host()->queue,Host()->pending);
 }
 
 static Spawner *Source(SpId id)
@@ -458,6 +484,9 @@ int ActorVMField(SpId id, const char *name, int set)
                 Damage(a, body->health-hp);
             } else body->health = hp;
         }
+    } else if (!strcmp(name,"threatbias")) {
+        if (set) a->threatBias = Scr_GetInt(0);
+        else Scr_AddInt(a->threatBias);
     } else if (a->passive && strcmp(name,"ignoreme"))
         return 0;
     else if (!strcmp(name, "goalradius")) Number(&a->radius, set);
@@ -679,9 +708,8 @@ static int FiringLine(SpSoldier *a, float *from, float *to)
 {
     SpSoldier *b = ActorFor(&vm.squad,a->target);
     if (!b || !ActorVisible(&vm.squad,a,b)) return 0;
-    SpPose *pose = &Host()->entities[a->agent.who.slot].pose;
-    memcpy(from,pose->origin,sizeof(vec3_t));
-    memcpy(to,Host()->entities[b->agent.who.slot].pose.origin,sizeof(vec3_t));
+    ActorShotOrigin(&vm.squad,a,from);
+    ActorShotOrigin(&vm.squad,b,to);
     from[2] += a->stance == NAV_STAND ? 57 : a->stance == NAV_CROUCH ? 37 : 16;
     to[2] += b->stance == NAV_STAND ? 47 : b->stance == NAV_CROUCH ? 32 : 14;
     return ActorSafe(&vm.squad,a,from,to);

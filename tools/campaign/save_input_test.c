@@ -25,9 +25,11 @@ int main(void)
     record.input.buttons |= 2;
     assert(SpRecordInput(&save.inputs, 2, &record) == SP_DAMAGED);
     record.input.buttons &= ~2;
+    record.input.buttons |= 0x4000;
     assert(SpRecordInput(&save.inputs, 2, &record) == SP_OK);
     assert(SpCheckInputs(&save) == SP_OK);
     assert(SpReadInput(&save.inputs, 2, &out) == SP_OK && out.input.pitch == 359.915f);
+    assert(out.input.buttons == record.input.buttons);
     assert(SpReadInput(&save.inputs, 1, &out) == SP_OK);
     assert(out.input.forward == -127 && out.input.right == 127 && out.input.use == 1);
     assert(out.input.pitch == -83.5f && out.input.yaw == 602.125f);
