@@ -8,7 +8,7 @@
 
 extern void AngleVectors(const float *, float *, float *, float *);
 extern unsigned Scr_GetNumParam(void);
-extern int Scr_GetInt(unsigned), Scr_GetType(unsigned);
+extern int Scr_GetInt(unsigned), Scr_GetType(unsigned), Scr_GetPointerType(unsigned);
 extern float Scr_GetFloat(unsigned);
 extern const char *Scr_GetString(unsigned);
 extern scr_entref_t Scr_GetEntityRef(unsigned);
@@ -508,14 +508,21 @@ static void AllSpawners(void)
     List(1, ACT_ALL_TEAMS);
 }
 static void TeamSpawners(void) { List(1, Team(Scr_GetString(0))); }
+/* A gun can finish aiming after its target was removed. The VM keeps
+   a pointer to the deleted object, which has no live entity reference. */
+static SpSoldier *ActorArgument(void)
+{
+    if (Scr_GetType(0) != 1 || Scr_GetPointerType(0) != 0x15) return NULL;
+    return ActorFor(&vm.squad, Entity(Scr_GetEntityRef(0))->pose.id);
+}
 static void IsAI(void)
 {
-    SpSoldier *a = Scr_GetType(0) == 1 ? ActorFor(&vm.squad, Entity(Scr_GetEntityRef(0))->pose.id) : NULL;
+    SpSoldier *a = ActorArgument();
     Scr_AddBool(a && !a->passive);
 }
 static void IsSentient(void)
 {
-    Scr_AddBool(Scr_GetType(0) == 1 && ActorFor(&vm.squad, Entity(Scr_GetEntityRef(0))->pose.id));
+    Scr_AddBool(ActorArgument() != NULL);
 }
 
 static void SpawnTeam(scr_entref_t ref)

@@ -128,6 +128,21 @@ class TestActors(unittest.TestCase):
         }
         ''', b'function complete', clips=b'clip rest 4 20 1\n')
 
+    def test_aim_target_removed_during_wait(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            target = sp[0] dospawn();
+            if (!issentient(target) || !isai(target)) missing_actor();
+            target delete();
+            wait .05;
+            if (issentient(target) || isai(target)) stale_actor();
+            if (issentient(sp) || isai(sp)) array_is_actor();
+            if (issentient(undefined) || isai(undefined)) undefined_actor();
+            complete();
+        }
+        """, b'function complete')
+
     def test_spawn_cover_and_goal_notify(self):
         self.run_script(b'''
         main() {
