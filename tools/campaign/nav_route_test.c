@@ -71,6 +71,12 @@ static void ChangedBrushes(void)
     assert(!links[2].collision && links[2].playerCollision);
     NavCheckNear(&g,boxes,0);
     assert(calls == 4);
+    /* A second door can move into just the sidestep at a scripted mark. */
+    nodes[1].type = "Scripted";
+    g.groundMarks = 1;
+    NavBounds beside = {{-20,5,0},{-19,7,1}};
+    NavCheckNear(&g,&beside,1);
+    assert(calls == 6 && links[1].collision && links[1].playerCollision && links[1].blocked);
 }
 
 int main(void)
