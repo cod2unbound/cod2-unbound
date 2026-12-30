@@ -43,7 +43,8 @@ static SpRayHit Cast(SpWorld *world, const float *from, const float *to, SpId ig
     }
     assert(from[2] == 80 && to[2] == 0 && ignore.slot == 0);
     assert((from[0] == 10) == !ignore.generation);
-    return (SpRayHit){world->host->entities[2].pose.id,.25f,{0,0,1}};
+    return (SpRayHit){.surface=world->host->entities[2].pose.id,.fraction=.25f,
+                      .normal={0,0,1},.surfaceType=18};
 }
 static SpRayHit Masked(SpWorld *w, const float *a, const float *b, SpId ignore, int mask)
 {

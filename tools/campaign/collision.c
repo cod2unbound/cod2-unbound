@@ -211,6 +211,8 @@ SpRayHit SpLineMask(SpWorld *w, const float *from, const float *to, SpId ignore,
     CM_BoxTrace(&hit,from,to,point,point,0,mask);
     ray.surface = TraceObjects(w,&hit,from,to,point,point,mask,ignore);
     ray.fraction = hit.startsolid ? 0 : hit.fraction;
+    if (!hit.startsolid && hit.fraction < 1)
+        ray.surfaceType = ((unsigned)hit.surfaceFlags>>20)&31;
     memcpy(ray.normal,hit.normal,sizeof(ray.normal));
     return ray;
 }

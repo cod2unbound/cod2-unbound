@@ -8,6 +8,7 @@
 typedef struct {
     SpId surface;
     float fraction, normal[3];
+    unsigned surfaceType;
 } SpRayHit;
 typedef SpRayHit (*SpLineTrace)(SpWorld *,const float *,const float *,SpId);
 struct WeaponDef;

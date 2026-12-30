@@ -431,9 +431,11 @@ class TestActors(unittest.TestCase):
             a = sp[0] dospawn();
             a.pacifist = true;
             hit = bullettrace((-30,0,45),(30,0,45),true,level.player);
+            if (hit["surfacetype"] != "flesh") wrong_soldier();
             if (hit["entity"] != a || hit["fraction"] != .25 || hit["normal"] != (-1,0,0)) missed();
             hit = bullettrace((-30,0,45),(30,0,45),true,a);
             if (hit["fraction"] != 1) ignored_self();
+            if (hit["surfacetype"] != "default") wrong_miss();
             old = a setcontents(0);
             hit = bullettrace((-30,0,45),(30,0,45),true,level.player);
             if (hit["fraction"] != 1 || !old) still_solid();

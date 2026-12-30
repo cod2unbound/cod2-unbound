@@ -4,6 +4,7 @@
 #include "vehicle.h"
 #include "actor_vm.h"
 #include "controls.h"
+#include "surface.h"
 #include "world.h"
 #include <ctype.h>
 #include <strings.h>
@@ -1493,6 +1494,8 @@ static void BulletTrace(void)
     ArrayKey("position");
     Scr_AddVector(hit.normal);
     ArrayKey("normal");
+    Scr_AddString(SpSurfaceName(hit.surfaceType));
+    ArrayKey("surfacetype");
     if (SpResolve(&host,hit.surface)) {
         Scr_AddEntityNum(hit.surface.slot,0);
         ArrayKey("entity");

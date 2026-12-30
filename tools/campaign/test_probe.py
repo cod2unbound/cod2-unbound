@@ -938,6 +938,7 @@ class ScriptTests(unittest.TestCase):
                 trace = bullettrace((10,0,80),marker.origin,false,marker);
                 if (trace["entity"] != e) ignored_brush();
                 hit = bullettrace((0,0,80),(0,0,0),false,level.player);
+                if (hit["surfacetype"] != "sand") wrong_material();
                 if (hit["position"] != (0,0,60) || hit["normal"] != (0,0,1) || hit["entity"] != e) wrong_trace();
                 e rotatevelocity((0,100,0), .05);
                 level.player openmenu("invert_axis1");

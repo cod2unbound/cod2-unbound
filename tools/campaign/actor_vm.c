@@ -317,7 +317,7 @@ void SpTraceSoldiers(SpRayHit *hit, const float *from, const float *to, SpId ign
             leave = fminf(leave,far);
         }
         if (enter > leave || enter >= hit->fraction) continue;
-        *hit = (SpRayHit){.fraction=enter,.surface=id};
+        *hit = (SpRayHit){.fraction=enter,.surface=id,.surfaceType=7};
         hit->normal[axis] = side;
     }
 }

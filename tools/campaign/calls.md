@@ -55,7 +55,15 @@ surface flags 0xd00000. The soldier was 659.5 units away. This verifies
 the map and model collision data. Any additional penetration rules of
 the original executable remain unverified.
 
+For `bullettrace`, the `surfacetype` field uses the same material names
+as vehicle terrain checks. A miss, a ray starting in solid or an unknown
+material gives `default`. The artillery spotter checks this field before
+accepting the position.
+
 ## Approximations and unknown original values
+
+* A soldier hull struck before the scenery reports `flesh`. This is an
+  estimate. The trace does not distinguish clothing or equipment.
 
 * A moving vehicle enters a vehicle-enabled brush (observed flag 16)
   when the swept bounds cross it from outside. This uses a yaw-aligned
