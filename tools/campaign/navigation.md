@@ -65,7 +65,7 @@ mission's actual waves.
   different traversal. The audit does not infer extra links or adjust
   heights. Static prop models without brush collision are outside it.
   During scripted play the walking hull starts on nearby walkable ground,
-  up to 72 units below an elevated mark. The script and path search still
+  up to 90 units below an elevated mark. The script and path search still
   use the authored position. This lets a soldier pass under a low ceiling
   at the same height as the displayed model.
 * At each tick, changes to a solid brush's pose or solidity trigger
@@ -89,6 +89,10 @@ choices. These are test inputs, pending measurements against gameplay.
   heights are 72, 50 and 30. Eye heights are 60, 38 and 20. The movement
   and sight masks are 0x02810011 and 0x02802001. The clearance test
   does not measure the original actor capsule.
+* The 90-unit ground probe is an estimate of standing height plus one
+  step. At the Breakout barn a path mark sits 86 units above the floor.
+  A 72-unit probe leaves the walking hull high enough to hit the lintel.
+  Jumps, climbs and attached riders keep their own heights.
 * Sight is omnidirectional up to 900 units. The nearest visible opponent
   wins with entity slot as a tie break. Shots are heard within 640 units
   for 40 ticks. The search for protected cover runs every ten ticks

@@ -208,11 +208,11 @@ static void Settle(SpMission *mission, SpPose *pose, const SpCastMember *a, int 
     if (posture != NAV_AIR && posture != NAV_CLIMB && Human(mission,a) && !e->parent.generation && (!a->scripted || fabsf(a->finish[2]) < 8)) {
         vec3_t to, mins = {-4,-4,0}, maxs = {4,4,8};
         memcpy(to,p.origin,sizeof(to));
-        to[2] -= 72;
+        to[2] -= NAV_MARK_DROP;
         trace_t hit;
         SpTrace(mission->world,&hit,p.origin,to,mins,maxs,0x02810011);
         if (!hit.startsolid && hit.fraction < 1 && hit.normal[2] > .65f)
-            p.origin[2] -= hit.fraction*72;
+            p.origin[2] -= hit.fraction*NAV_MARK_DROP;
     }
     *pose = p;
 }

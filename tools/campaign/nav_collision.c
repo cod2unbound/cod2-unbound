@@ -35,11 +35,11 @@ static void Feet(const float *mark, float *feet)
     vec3_t to, mins = {-4,-4,0}, maxs = {4,4,8};
     memcpy(feet,mark,sizeof(vec3_t));
     memcpy(to,mark,sizeof(to));
-    to[2] -= 72;
+    to[2] -= NAV_MARK_DROP;
     trace_t hit;
     CM_BoxTrace(&hit,mark,to,mins,maxs,0,0x02810011);
     if (!hit.startsolid && hit.fraction < 1 && hit.normal[2] > .65f)
-        feet[2] -= hit.fraction*72;
+        feet[2] -= hit.fraction*NAV_MARK_DROP;
 }
 
 /* Return 1 for the world and 2 for a live solid brush. Sight positions
@@ -125,8 +125,8 @@ static void Include(float *lo, float *hi, const Brush *item)
         float a = item->origin[i] + (turn ? -r : m->mins[i]);
         float b = item->origin[i] + (turn ? r : m->maxs[i]);
         lo[i] = fminf(lo[i], a - (i == 2 ? 138 : 17));
-        /* A marker can be up to 72 units above the walking surface. */
-        hi[i] = fmaxf(hi[i], b + (i == 2 ? 74 : 17));
+        /* Recheck elevated marks whose grounded hull can touch the brush. */
+        hi[i] = fmaxf(hi[i], b + (i == 2 ? NAV_MARK_DROP+2 : 17));
     }
 }
 
