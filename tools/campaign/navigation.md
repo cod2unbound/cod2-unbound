@@ -394,6 +394,12 @@ walking link from nearby, even if the shortest exit leads straight
 to the mark. The step from his actual position must still fit.
 If there is no other way the soldier keeps the original route and
 normal collision checks.
+A soldier already inside a regroup area can make room for a teammate
+on a walking link with a tighter order. This is an estimate. If the
+next step would meet the waiting soldier and both sidesteps are blocked,
+the waiting soldier tries a step sideways or ahead within the area.
+The step needs a clear hull and floor. Cover, exact marks and volume
+orders keep their positions. The original order and arrival stay valid.
 Ladders and jumps require their starting point.
 Changing a soldier's origin with `teleport`, `setorigin` or a field write
 clears the old link and local detour. The next step uses the new position

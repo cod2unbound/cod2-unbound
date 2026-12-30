@@ -810,6 +810,48 @@ static int AtGoal(SpSquad *s, SpSoldier *a, const float *from, const float *to, 
            (!a->volume.generation || (s->inVolume && s->inVolume(a->volume,from)));
 }
 
+/* A regroup area can span the only doorway. Once a teammate with
+   a tighter order runs out of room on a walking link, the waiting
+   soldier can take one step without leaving the assigned area. */
+static void ClearPassage(SpSquad *s, SpSoldier *a, const float *to, float radius)
+{
+    if (!s->scripted || !a->arrived || !a->agent.who.slot || a->order != ACT_NODE ||
+        a->noclip || a->volume.generation || radius < NAV_WALK_UNITS ||
+        s->nav->nodes[a->goal].cover ||
+        !(s->nav->world->bodies[a->agent.who.slot].contents & 0x02000000)) return;
+    float *p = Pos(s,a);
+    for (unsigned i = 0; i < s->count; i++) {
+        SpSoldier *b = s->soldiers+i;
+        if (b->order != ACT_NODE || b->arrived || b->passive || b->noclip ||
+            b->agent.team != a->agent.team || b->goal == a->goal || b->radius >= radius ||
+            b->next < 0 || b->anchor < 0 || b->hopStep || !Alive(s,b)) continue;
+        const float *q = Pos(s,b);
+        if (fabsf(q[0]-p[0]) > 30+NAV_WALK_UNITS || fabsf(q[1]-p[1]) > 30+NAV_WALK_UNITS)
+            continue;
+        float step[3];
+        if (!NavWalkStep(q,s->nav->nodes[b->next].pos,step)) continue;
+        float x = step[0]-p[0], y = step[1]-p[1];
+        if (x*x+y*y >= 30*30 || fabsf(step[2]-p[2]) >= 72 ||
+            NavDistance2(step,p) >= NavDistance2(q,p)) continue;
+        const NavLink *edge = NavEdge(s->nav,b->anchor,b->next);
+        if (!edge || edge->clearance || edge->ladder ||
+            !s->nav->trace || s->nav->trace(s->nav->context,q,p,b->stance)) continue;
+        float dx = step[0]-q[0], dy = step[1]-q[1];
+        float left[] = {q[0]-dy,q[1]+dx,q[2]}, right[] = {q[0]+dy,q[1]-dx,q[2]};
+        if (Clear(s,b,left) || Clear(s,b,right)) continue;
+        const float delta[][2] = {{-dy,dx},{dy,-dx},{dx,dy}};
+        for (unsigned j = 0; j < sizeof(delta)/sizeof(*delta); j++) {
+            float dest[] = {p[0]+delta[j][0],p[1]+delta[j][1],p[2]};
+            if (NavDistance2(dest,q) <= NavDistance2(p,q) || !AtGoal(s,a,dest,to,radius) ||
+                !Clear(s,a,dest) || !NavWalkClear(s->nav,p,dest,a->stance)) continue;
+            memcpy(p,dest,sizeof(dest));
+            s->moves++;
+            Log(s,a,"make-room");
+            return;
+        }
+    }
+}
+
 static int Arrive(SpSquad *s, SpSoldier *a, int node)
 {
     if (node >= 0)
@@ -953,9 +995,10 @@ static int Think(SpSquad *s, SpSoldier *a)
     }
     if (!to)
         Log(s, a, "hold");
-    else if (AtGoal(s,a,Pos(s,a),to,radius))
+    else if (AtGoal(s,a,Pos(s,a),to,radius)) {
+        ClearPassage(s,a,to,radius);
         return Arrive(s,a,node);
-    else {
+    } else {
         a->arrived = a->pendingGoal = 0;
         const char *action = Advance(s, a, to, node);
         Log(s, a, action);
