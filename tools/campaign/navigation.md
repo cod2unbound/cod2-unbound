@@ -75,9 +75,9 @@ mission's actual waves.
   retries with the soldier’s estimated six-unit steps. Each sweep starts
   and ends on the local surface. The search stops after 256 steps per
   link to bound work on malformed data.
-  At either end of a climb, a walk down more than one step also checks
-  the individual steps when the long sweep clears. The long sweep
-  can pass above a ledge that blocks a soldier on the ground.
+  At either end of a climb, a walking exit also checks the individual
+  steps when the long sweep clears. Even a small rise between markers
+  can hide a ledge that blocks a soldier on the ground.
   At a scripted starting mark a swinging door can still catch one
   shoulder after opening. The soldier may take one estimated six-unit
   step sideways if that step and the whole remaining walk clear the

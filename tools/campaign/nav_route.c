@@ -448,7 +448,7 @@ static void CheckHull(Nav *g, const NavNode *from, NavLink *e, int hull)
     if (!e->collision && !e->window && !e->drop && !ledge) {
         /* Leaving a climb, a long sweep can float above the lip while
            the soldier's first grounded steps run straight into it. */
-        if (!hull && !e->wallHop && from->pos[2] - to->pos[2] > 18 &&
+        if (!hull && !e->wallHop &&
             from->type && (!strcmp(from->type,"Negotiation End") ||
                            !strcmp(from->type,"Negotiation Begin")) &&
             !NavWalkClear(g,from->pos,to->pos,NavStance(to->stance)))

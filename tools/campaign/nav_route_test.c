@@ -55,6 +55,13 @@ static void Landing(void)
     nodes[0].type = "Negotiation Begin";
     NavCheckLink(&g,nodes,&edge);
     assert(edge.collision && !edge.playerCollision);
+    /* A short rise out of the landing can hide the same obstruction.
+       The feet follow the ground between the authored heights. */
+    nodes[0].type = "Negotiation End";
+    nodes[0].pos[2] = 29;
+    nodes[1].pos[2] = 46;
+    NavCheckLink(&g,nodes,&edge);
+    assert(edge.collision && !edge.playerCollision);
     lip = 0;
     NavCheckLink(&g,nodes,&edge);
     assert(!edge.collision);
