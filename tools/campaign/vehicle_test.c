@@ -543,8 +543,9 @@ static void PassengerShot(void)
     Fleet f;
     SpSquad squad;
     const char map[] =
-        "{\"classname\" \"misc_turret\"}"
-        "{\"classname\" \"actor_axis_demo\" \"origin\" \"240 100 0\"}";
+        "{\"classname\" \"misc_turret\" \"mode\" \"manual_ai\"}"
+        "{\"classname\" \"actor_axis_demo\" \"origin\" \"240 100 0\"}"
+        "{\"classname\" \"actor_allies_demo\" \"origin\" \"10 0 0\"}";
     assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
     assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,Wall,NULL,0));
     Nav nav = {.world=&w,.trace=Clear};
@@ -566,6 +567,21 @@ static void PassengerShot(void)
     muzzle[1] = 0;
     h.entities[2].pose.origin[0] = 500;
     assert(GunDirected(&f,g,muzzle,0) && w.bodies[2].health == 80);
+    h.entities[2].pose.origin[0] = 240;
+    SpSoldier *victim = ActorFor(&squad,target);
+    g->owner = h.entities[3].pose.id;
+    assert(ActorAdd(&squad,g->owner,NAV_ALLY,1));
+    victim->ignoreMe = 1;
+    rider.scripted = 1;
+    assert(GunDirected(&f,g,muzzle,0) && g->firing && w.bodies[2].health == 80);
+    assert(GunForward(&f,g,muzzle) && w.bodies[2].health == 60);
+    rider.scripted = 0;
+    assert(GunDirected(&f,g,muzzle,0) && w.bodies[2].health == 40);
+    rider.scripted = 1;
+    victim->ignoreMe = 0;
+    assert(GunDirected(&f,g,muzzle,0) && w.bodies[2].health == 20);
+    w.bodies[2].contents = 0;
+    assert(GunForward(&f,g,muzzle) && w.bodies[2].health == 20);
     SpEnd(&h);
 }
 

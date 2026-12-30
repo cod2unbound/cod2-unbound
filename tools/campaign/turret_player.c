@@ -3,6 +3,7 @@
 #include "turret.h"
 #include <math.h>
 #include <string.h>
+#include <strings.h>
 
 extern void AngleVectors(const float *, float *, float *, float *);
 
@@ -73,7 +74,8 @@ static SpId Intersect(Fleet *f, Gun *g, const float *from, const float *dir, flo
         Vehicle *v = FleetFind(f,b->id);
         SpSoldier *soldier = i && !v && f->squad ? ActorFor(f->squad,b->id) : NULL;
         if (i && !v && !b->damageable && !soldier) continue;
-        if (soldier && (soldier->noclip || b->id.generation == g->owner.generation)) continue;
+        if (soldier && (soldier->noclip || !(b->contents & 0x02000000) ||
+                        b->id.generation == g->owner.generation)) continue;
         /* The attachment point is a poor proxy for a rider getting out of
            a vehicle. Use the same animated bones as a shot on foot. A
            clear ray past the model must also pass through the empty seat. */
@@ -143,12 +145,23 @@ int PlayerGun(Fleet *f, Gun *g)
 }
 
 /* Untargeted scripted shots follow the barrel, just like local fire. */
-static int FireRay(Fleet *f, Gun *g, const float *muzzle, const float *angles, int player)
+static int FireRay(Fleet *f, Gun *g, const float *muzzle, const float *angles, int directed)
 {
     float dir[3], aim[3];
     AngleVectors(angles,dir,NULL,NULL);
     float range = g->def.range;
-    g->target = Intersect(f,g,muzzle,dir,&range,player);
+    g->target = Intersect(f,g,muzzle,dir,&range,directed);
+    /* A manual crew firing at a mark can be part of a scripted scene.
+       An ignored performer still stops the ray, but the animation's
+       script owns the injury. Direct shots and player fire are separate. */
+    if (directed && g->owner.slot && g->target.slot && f->squad && f->mission && f->mission->actors) {
+        SpSoldier *actor = ActorFor(f->squad,g->target);
+        SpCastMember *member = f->mission->actors[g->target.slot];
+        const char *mode = SpRead(f->world->records+g->id.slot,"mode");
+        if (actor && actor->ignoreMe && member && member->id.generation == g->target.generation &&
+            member->scripted && mode && !strcasecmp(mode,"manual_ai"))
+            g->target = (SpId){0};
+    }
     for (int j = 0; j < 3; ++j) aim[j] = muzzle[j]+range*dir[j];
     if (f->line) {
         SpRayHit hit = f->line(f->world,muzzle,aim,g->id);

@@ -91,6 +91,7 @@ the barrel to the first body or wall. A hit leaves the marker in place
 for the next shot. Both use the same estimated spread as aircraft guns.
 For a soldier with a loaded rig, the ray tests the animated pose,
 including the movement away from a vehicle seat during dismount.
+A soldier whose script removes body contents leaves the line of fire.
 A gun in `manual_ai` mode can track a marker as soon as its operator
 mounts it. It waits for `shootturret` or `startfiring` before firing.
 A crew can request fire in response to a firing notification. Repeating
@@ -208,6 +209,10 @@ attempt. These are control choices for the test window.
   one unit of tolerance), with support above both route positions.
 * Passenger pitch and yaw limits, interaction distances, the fallback
   gunner position and approach tolerance when a model lacks seat tags.
+* Estimated from the El Daba door scene, a manual crew firing at a
+  marker can hit a performer marked `ignoreme` during `animscripted`.
+  The performer blocks the ray while the script controls the injury.
+  Player shots, direct targets and automatic guns retain normal damage.
 * A friendly gunner offering the seat uses an estimated 96-unit reach,
   72-unit height and a 45-degree half-angle. The player must see the
   soldier's torso, estimated at 40 units above the feet.
