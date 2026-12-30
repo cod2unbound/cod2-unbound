@@ -104,7 +104,7 @@ internal sealed partial class Window
                 owner.libraryEventPage = 0;
                 return Task.CompletedTask;
             }, "quiet");
-            var tabs = Row(Text("Map", "heading"), Text(review.Page.Title), Space(),
+            var tabs = Row(owner.Icon("map", 20), Text(review.Page.Title, "heading"), Space(),
                 Leave("Kills", 1), Leave("Players", 2), Leave("Back", review.Page.HasRounds ? 0 : 1));
             wait = Text(RecordingMapWords.Reading, "muted");
             area = Box(true, 8, tabs, wait);
