@@ -170,6 +170,7 @@ static uint64_t Run(FILE *log)
 static int Obstacle(void *context, const float *from, const float *to, int stance)
 {
     int ceiling = *(int *)context;
+    if (ceiling == 4) return from[0] <= 68 && to[0] >= 2 && (from[2] < 8 || to[2] < 8);
     if (ceiling == 3) return !(stance & NAV_DROP);
     if (ceiling == 2) return stance == NAV_STAND;
     if ((stance & NAV_AIR) && ceiling) return 1;
@@ -313,6 +314,10 @@ static void Traversal(void)
     ceiling = 0;
     NavCheckLinks(&g);
     assert(!edge.collision && edge.clearance >= 24);
+    /* The wall can be within a single horizontal step of both marks. */
+    ceiling = 4;
+    NavCheckLinks(&g);
+    assert(!edge.collision && edge.clearance >= 8);
     assert(ActorOrder(&squad,a,ACT_NODE,1,NULL,(SpId){0}));
     for (int i = 1; i <= NAV_HOP_STEPS; ++i) {
         assert(ActorTick(&squad));
@@ -320,6 +325,7 @@ static void Traversal(void)
     }
     assert(!a->hopStep && NavDistance2(h.entities[1].pose.origin,nodes[1].pos) < .01f);
     assert(ActorTick(&squad) && a->arrived);
+    ceiling = 0;
     w.bodies[nodes[1].id.slot].radius = 45;
     a->radius = 45;
     h.entities[1].pose.origin[0] = 30;

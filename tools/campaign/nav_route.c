@@ -295,10 +295,13 @@ int NavNextWithin(Nav *g, unsigned start, unsigned goal, NavAgent a, float radiu
 
 /* Evaluate exactly the same samples during planning and movement. A
    declared wall hop can only cross on a fully swept, clear arc. */
-void NavHopPoint(const float *a, const float *b, int rise, int step, int steps, float *out)
+void NavHopPoint(const float *a, const float *b, int rise, int step, int steps, int wallHop, float *out)
 {
     float t = (float)step/steps;
-    for (int i = 0; i < 3; ++i) out[i] = a[i] + (b[i]-a[i])*t;
+    /* Rise before crossing the near lip, then clear the far lip
+       before dropping. Keep the same vertical arc and sweep every step. */
+    float travel = wallHop ? t*t*(3-2*t) : t;
+    for (int i = 0; i < 3; ++i) out[i] = a[i] + (b[i]-a[i])*travel;
     out[2] += 4*t*(1-t)*rise;
 }
 
@@ -339,7 +342,7 @@ static void CheckHull(Nav *g, const NavNode *from, NavLink *e, int hull)
             memcpy(a,from->pos,sizeof(a));
             int k = 1;
             for (; k <= steps; k++) {
-                NavHopPoint(from->pos,to->pos,rise,k,steps,b);
+                NavHopPoint(from->pos,to->pos,rise,k,steps,e->wallHop,b);
                 if (g->trace(g->context,a,b,airHull)) break;
                 memcpy(a,b,sizeof(a));
             }

@@ -58,7 +58,11 @@ mission's actual waves.
   A direct trace uses the destination stance and sweeps from origin to
   origin. Scripted soldiers can crouch under low obstacles. An authored
   wall hop also checks the arc of the moving hull before committing to
-  the traversal. An obstructed edge keeps its cost and endpoints and
+  the traversal. Both `wall_hop` and `jump_over_high_wall` use that
+  estimated arc only on the matching begin and end pair. Forward travel
+  eases in and out so the feet rise before crossing the near edge and
+  clear the far edge before landing.
+  An obstructed edge keeps its cost and endpoints and
   stays unavailable until the geometry clears. A clear trace cannot
   prove floor support.
   Stairs, drops, ladders, mantle and scripted negotiation can require a

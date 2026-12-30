@@ -85,6 +85,6 @@ int NavCollision(Nav *);
 const NavLink *NavEdge(const Nav *, unsigned, unsigned);
 void NavCheckLink(Nav *, const NavNode *, NavLink *);
 void NavClimbPoint(const float *, const float *, int, float *);
-void NavHopPoint(const float *, const float *, int, int, int, float *);
+void NavHopPoint(const float *, const float *, int, int, int, int, float *);
 void NavCheckLinks(Nav *);
 #endif

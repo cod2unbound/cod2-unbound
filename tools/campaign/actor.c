@@ -384,7 +384,7 @@ static const char *Traverse(SpSquad *s, SpSoldier *a)
         NavClimbPoint(from,to,a->hopStep+1,next);
         Host(s)->entities[a->agent.who.slot].pose.angles[1] =
             atan2f(to[1]-from[1],to[0]-from[0])*57.29578f;
-    } else NavHopPoint(from,to,a->hopRise,a->hopStep+1,steps,next);
+    } else NavHopPoint(from,to,a->hopRise,a->hopStep+1,steps,edge->wallHop,next);
     int hull = NAV_CROUCH|NAV_AIR|(climb ? NAV_CLIMB : edge->window ? NAV_WINDOW : edge->drop ? NAV_DROP : 0);
     if (!ClearHull(s,a,next,hull))
         return climb ? "blocked-ladder" : "blocked-hop";
