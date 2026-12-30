@@ -134,6 +134,7 @@ int CombatHit(SpSquad *s, SpId id, SpId shooter, int weapon, const WeaponDef *gu
     SpSoldier *a = part ? ActorFor(s,id) : NULL;
     SpBody *b = SpBodyFor(world,id);
     if ((part && !a) || !b || b->dead || b->damageable < 0) return 1;
+    if (ActorProtected(s,a)) return 1;
     if (!a && s->vehicleProtection && (s->vehicleProtection(id) & CombatImpact(gun,melee))) return 1;
     float length = sqrtf(NavDistance2(from,to));
     int amount = CombatDamage(gun,length*fraction,part,melee,!id.slot);
@@ -178,6 +179,7 @@ int CombatBlastExcept(SpSquad *s, const float *origin, float radius, float inner
         if (direct.generation && b->id.generation == direct.generation) continue;
         if (b->dead || b->damageable < 0 || !SpResolve(h,b->id)) continue;
         SpSoldier *a = ActorFor(s,b->id);
+        if (!scripted && ActorProtected(s,a)) continue;
         if (!a && !b->damageable && b->trigger != SP_DAMAGE) continue;
         if (!a && !scripted && s->vehicleProtection && (s->vehicleProtection(b->id) & kind)) continue;
         const float *p = h->entities[i].pose.origin;

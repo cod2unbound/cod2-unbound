@@ -207,6 +207,7 @@ def main():
     parser.add_argument('--skip', action='store_true', help='Exercise skipping a briefing in check mode')
     parser.add_argument('--output', type=Path, required=True, help='Private output directory')
     parser.add_argument('--drive', type=int, metavar='TICKS', help='React to live combat until this tick')
+    parser.add_argument('--protect-squad', action='store_true', help='Keep allies safe from combat during a drive')
     drawing = parser.add_mutually_exclusive_group()
     drawing.add_argument('--sparse', action='store_true', help='Draw only capture frames during a drive')
     drawing.add_argument('--headless', action='store_true', help='Drive without a window or screenshots')
@@ -218,6 +219,8 @@ def main():
     parser.add_argument('--resume', metavar='RUN', help='Resume a verified checkpoint from a prior run directory under --output')
     mode.add_argument('--vehicle', action='store_true', help='Drive the tank in a separate silent test mission')
     args = parser.parse_args()
+    if args.protect_squad and (not args.check or not args.drive or args.session or args.check_profile):
+        parser.error('--protect-squad requires a direct --check --drive run')
     if args.session:
         if (not args.check or args.check_profile or args.resume or args.training or args.route or
                 args.loadout or args.skip or args.vehicle or args.record or args.headless or
@@ -318,6 +321,9 @@ def main():
     vehicle_window.configure(env, args)
     for key in ('COD2_CAMPAIGN_DRIVE', 'COD2_CAMPAIGN_ROUTE', 'COD2_CAMPAIGN_SPARSE', 'COD2_CAMPAIGN_HEADLESS'):
         env.pop(key, None)
+    env.pop('COD2_CAMPAIGN_PROTECT_SQUAD', None)
+    if args.protect_squad:
+        env['COD2_CAMPAIGN_PROTECT_SQUAD'] = '1'
     if args.drive:
         env['COD2_CAMPAIGN_DRIVE'] = str(args.drive)
         if args.sparse:

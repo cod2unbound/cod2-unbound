@@ -15,6 +15,7 @@ SP_API int SpActorAiming(SpId id);
 SP_API int SpActorPosture(SpId id, float *windowTime);
 SP_API void SpTraceSoldiers(SpRayHit *, const float *, const float *, SpId);
 SP_API Nav *SpCampaignGraph(void);
+SP_API void SpProtectTestSquad(void);
 SP_API int SpCampaignActors(const void *, size_t, int (*)(Nav *));
 SP_API int SpActorSweep(const char *, const unsigned char *, size_t, int (*)(Nav *));
 #if defined(CAMPAIGN_ACTOR_BINDINGS)
