@@ -12,6 +12,7 @@ typedef struct {
     float origin[3], angles[3];
     int solid, closed;
     unsigned brush;
+    int recheck;
 } Brush;
 
 typedef struct {
@@ -19,6 +20,7 @@ typedef struct {
     Nav *graph;
     unsigned count;
     int dirty;
+    NavBounds *bounds;
     Brush items[];
 } Obstacles;
 
@@ -121,7 +123,8 @@ static int BlockBrush(void *context, SpId id, int closed)
     for (unsigned i = 0; i < list->count; i++) {
         Brush *item = list->items+i;
         if (item->id.generation == id.generation && item->id.slot == id.slot) {
-            list->dirty |= item->closed != closed;
+            if (item->closed != closed)
+                list->dirty = item->recheck = 1;
             item->closed = closed;
             return 1;
         }
@@ -132,8 +135,9 @@ static int BlockBrush(void *context, SpId id, int closed)
 /* Rechecking every path in a large map for every step of a moving door
    can stall the player. Cover both old and new bounds, including the
    actor hull. A rotated brush uses a conservative radius about its pivot. */
-static void Include(float *lo, float *hi, const Brush *item)
+static NavBounds Bounds(const Brush *item)
 {
+    NavBounds box;
     cmodel_t *m = cm.cmodels+item->brush;
     float r = 0;
     for (int i = 0; i < 3; ++i)
@@ -142,17 +146,17 @@ static void Include(float *lo, float *hi, const Brush *item)
     for (int i = 0; i < 3; ++i) {
         float a = item->origin[i] + (turn ? -r : m->mins[i]);
         float b = item->origin[i] + (turn ? r : m->maxs[i]);
-        lo[i] = fminf(lo[i], a - (i == 2 ? 138 : 17));
+        box.lo[i] = a - (i == 2 ? 138 : 17);
         /* Recheck elevated marks whose grounded hull can touch the brush. */
-        hi[i] = fmaxf(hi[i], b + (i == 2 ? NAV_MARK_DROP+2 : 17));
+        box.hi[i] = b + (i == 2 ? NAV_MARK_DROP+2 : 17);
     }
+    return box;
 }
 
 static int Changed(void *context)
 {
     Obstacles *list = context;
-    float lo[3] = {INFINITY, INFINITY, INFINITY}, hi[3] = {-INFINITY,-INFINITY,-INFINITY};
-    int changed = list->dirty;
+    unsigned count = 0;
     list->dirty = 0;
     for (unsigned i = 0; i < list->count; i++) {
         Brush *item = list->items+i;
@@ -160,32 +164,21 @@ static int Changed(void *context)
         int solid = b && b->brush && b->brush < (unsigned)cm.numSubModels &&
                     (b->solid || item->closed);
         SpPose *pose = &list->world->host->entities[item->id.slot].pose;
-        if (solid == item->solid && (!solid ||
+        if (!item->recheck && solid == item->solid && (!solid ||
             (!memcmp(item->origin,pose->origin,sizeof(item->origin)) &&
              !memcmp(item->angles,pose->angles,sizeof(item->angles)) && item->brush == b->brush)))
             continue;
-        if (item->solid) Include(lo,hi,item);
+        item->recheck = 0;
+        if (item->solid) list->bounds[count++] = Bounds(item);
         item->solid = solid;
         if (!solid) continue;
         item->brush = b->brush;
         memcpy(item->origin,pose->origin,sizeof(item->origin));
         memcpy(item->angles,pose->angles,sizeof(item->angles));
-        Include(lo,hi,item);
+        list->bounds[count++] = Bounds(item);
     }
-    Nav *g = list->graph;
-    if (!g || changed || lo[0] > hi[0]) return changed;
-    for (unsigned i = 0; i < g->count; ++i) {
-        NavNode *from = g->nodes+i;
-        for (unsigned j = 0; j < from->count; ++j) {
-            NavLink *edge = g->links+from->first+j;
-            NavNode *to = g->nodes+edge->to;
-            int k = 0;
-            while (k < 3 && fmaxf(from->pos[k],to->pos[k]) >= lo[k] &&
-                   fminf(from->pos[k],to->pos[k]) <= hi[k]) ++k;
-            if (k == 3)
-                NavCheckLink(g,from,edge);
-        }
-    }
+    if (list->graph && count)
+        NavCheckNear(list->graph,list->bounds,count);
     return 0;
 }
 
@@ -204,6 +197,10 @@ int NavCollision(Nav *g)
             list->items[list->count++].id = b->id;
         }
     }
+    /* A moved brush can uncover links at its old pose and block others
+       at its new one. The list is scratch space for one update. */
+    list->bounds = SpAlloc(h,2*list->count*sizeof(*list->bounds));
+    if (!list->bounds) return 0;
     g->blockBrush = BlockBrush;
     g->changed = Changed;
     Changed(list);

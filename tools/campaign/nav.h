@@ -33,6 +33,7 @@ typedef struct {
     int drop;
     unsigned char playerCollision, playerStances; /* optional test driver cache */
 } NavLink;
+typedef struct { float lo[3], hi[3]; } NavBounds;
 typedef struct {
     char name[64];
     float pos[3], radius, height, planes[2][2];
@@ -91,4 +92,5 @@ void NavClimbPoint(const float *, const float *, int, float *);
 int NavClimbSteps(const float *, const float *);
 void NavHopPoint(const float *, const float *, int, int, int, int, float *);
 void NavCheckLinks(Nav *);
+void NavCheckNear(Nav *, const NavBounds *, unsigned);
 #endif
