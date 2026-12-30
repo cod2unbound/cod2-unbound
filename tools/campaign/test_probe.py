@@ -885,7 +885,7 @@ class ScriptTests(unittest.TestCase):
         setup += b'tag xmodel/prop_test tag_flash 1 0 0 0 1 0 0 0 1 12 0 0\n'
         setup += b'shock nearby generic .1 .1 .75 .05 .1 0 .25 2.5 1 .5 1 .5 .1\n'
         setup += b'rumble test 100 200 0\n2\n0 1\n1 0\n2\n0 0\n1 0\n'
-        setup += b'weapon dummy 2 4 4 4\ngun dummy xmodel/prop_test\nprojectile dummy xmodel/flying_test\nshot dummy test_voice\nballistics dummy 90 40 400 800 0\n'
+        setup += b'weapon dummy 2 4 4 4\ngun dummy xmodel/prop_test\nprojectile dummy xmodel/flying_test\nshot dummy test_voice\nballistics dummy 90 40 400 800 10\n'
         setup += b'clip swing 3 20 0\ntag xmodel/arm joint 1 0 0 0 1 0 0 0 1 0 0 3\n'
         setup += b'tag xmodel/arm idle 1 0 0 0 1 0 0 0 1 0 0 4\n'
         payload = sweep.script_input({'maps/demo.gsc': b"""
@@ -936,6 +936,9 @@ class ScriptTests(unittest.TestCase):
                 guard = getent("guard","targetname");
                 guard setmodel("xmodel/guard");
                 guard attach("xmodel/prop_test","tag_weapon_right");
+                guard setstablemissile(true);
+                guard shoot(1,(500,0,40));
+                guard setstablemissile(false);
                 guard shoot(1,(500,0,40));
                 level.player allowleanleft(false);
                 level.player allowleanright(true);

@@ -118,9 +118,11 @@ int main(void)
     assert(!strcmp(SpNextEffect(&cursor,start,end),"fx/test.efx"));
     assert(start[0] == 8 && start[2] == 10 && end[1] == -1 && !end[2]);
     assert(!SpNextEffect(&cursor,start,end) && cursor == 2);
-    assert(mission->display.tracerCount == 2);
+    assert(mission->display.tracerCount == 3);
     assert(mission->display.tracers[1].from[0] == 12 && mission->display.tracers[1].to[0] == 500);
     const SpTracer *tr = mission->display.tracers;
+    assert(tr[1].to[1] == 0 && tr[1].to[2] == 40);
+    assert(tr[2].to[1] != 0 || tr[2].to[2] != 40);
     assert(SpTracerSegment(tr,0,start,end) && !start[0] && end[0] > 159 && end[0] < 161);
     assert(SpTracerSegment(tr,1,start,end) && start[0] == 225 && end[0] == 300);
     assert(!SpTracerSegment(tr,2,start,end));

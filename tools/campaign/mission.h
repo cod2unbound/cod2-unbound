@@ -49,7 +49,7 @@ void CallsCheckThrow(SpMission *,SpCastMember *,SpLineTrace);
 int CallsRelease(SpMission *,SpCastMember *);
 BuiltinMethod CallsManualGrenade(SpMission *);
 void CallsMagicBullet(SpMission *,SpLineTrace);
-void CallsAimedShot(SpMission *,SpCastMember *,int,SpLineTrace);
+void CallsAimedShot(SpMission *,SpCastMember *,int,SpLineTrace,int stable);
 void CallsAddTracer(const float *,const float *);
 int CallsShotData(const char *);
 int MissionShotIndex(const char *);

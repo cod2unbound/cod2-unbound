@@ -165,6 +165,10 @@ accepting the position.
   the script's positive `suppressionwait` in seconds as the duration
   for `issuppressed()`. This duration rule is also an estimate.
   The original spread distribution and miss rate are unknown.
+  We interpret `setstablemissile(true)` as removing spread from a
+  scripted shot with a projectile model. The ray still starts at the
+  muzzle and checks intervening bodies and geometry. Clearing the
+  flag restores spread. The exact rocket trajectory remains unverified.
   The squad follows reachable points
   relative to the player. Its search interval and spacing are estimates.
 * On staged soldiers the upper clip supplies the note clock for the

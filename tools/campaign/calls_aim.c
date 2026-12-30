@@ -56,7 +56,7 @@ void CallsMagicBullet(SpMission *m, SpLineTrace trace)
     Fire(m,trace,shots+index,origin.surface,from,to);
 }
 
-void CallsAimedShot(SpMission *m, SpCastMember *a, int index, SpLineTrace trace)
+void CallsAimedShot(SpMission *m, SpCastMember *a, int index, SpLineTrace trace, int stable)
 {
     float scale = Scr_GetFloat(0), target[3], muzzle[4][3];
     SpHost *h = m->world->host;
@@ -72,6 +72,11 @@ void CallsAimedShot(SpMission *m, SpCastMember *a, int index, SpLineTrace trace)
         len2 += d[i]*d[i];
     }
     if (!len2) return;
+    /* A steady rocket still has to clear the muzzle and hit its target. */
+    if (stable) {
+        Fire(m,trace,s,a->id,from,target);
+        return;
+    }
     float length = sqrtf(len2);
     /* Use the host seed and clock for repeatable dispersion without
        consuming random numbers from the mission script. */

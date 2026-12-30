@@ -1132,6 +1132,12 @@ void MissionShotAlias(const char *name, const char *alias)
     shotAlias[index] = Copy(alias);
 }
 
+static void StableMissile(scr_entref_t ref)
+{
+    Actor(ref);
+    Flag(ref,"stablemissile",Scr_GetInt(0) ? "1" : "0");
+}
+
 /* During a scripted demonstration the scene supplies the firing clip
    and assigns the impact separately with dodamage. */
 static void AimLayers(scr_entref_t ref, int first);
@@ -1142,7 +1148,11 @@ static void ScriptShot(scr_entref_t ref)
     if (a->weapon) {
         for (int i = 1; i <= mission.live.inventory.count; ++i)
             if (gunModels[i] && shotAlias[i] && !strcasecmp(gunModels[i],a->weapon)) {
-                if (Scr_GetNumParam()) CallsAimedShot(&mission.live,a,i,lineTrace);
+                if (Scr_GetNumParam()) {
+                    const char *stable = Read(ref.entnum,"stablemissile");
+                    CallsAimedShot(&mission.live,a,i,lineTrace,
+                                   projectileModels[i] && stable && !strcmp(stable,"1"));
+                }
                 if (a->aimClips[3] && a->directions[0]) AimLayers(ref,3);
                 MissionSound(ref,shotAlias[i],NULL);
                 return;
@@ -2203,6 +2213,7 @@ BuiltinMethod MissionMethod(const char *name)
     if (!strcmp(name, "throwgrenade")) return (BuiltinMethod)ReleaseGrenade;
     if (!strcmp(name, "magicgrenademanual")) return CallsManualGrenade(&mission.live);
     if (!strcmp(name, "magicgrenade")) return (BuiltinMethod)MagicGrenade;
+    if (!strcmp(name, "setstablemissile")) return (BuiltinMethod)StableMissile;
     if (!strcmp(name, "shoot")) return (BuiltinMethod)ScriptShot;
     if (!strcmp(name, "setlookattext")) return (BuiltinMethod)LookAtText;
     BuiltinMethod control = CallsPlayerMethod(name, &levelWorld);
