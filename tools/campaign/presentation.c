@@ -203,6 +203,32 @@ static unsigned Ticks(unsigned arg)
     if (!(seconds >= 0 && seconds <= 3600)) Failure("hud-time",arg);
     return (unsigned)ceilf(seconds*20);
 }
+/* A text countdown uses the saved clock without a dial shader. Round
+   remaining time up to whole seconds as in CG_FormatTimerString. */
+static void TimerText(SpHud *e)
+{
+    unsigned now = host->state.tick;
+    unsigned left = now < e->clockEnd ? e->clockEnd-now : 0;
+    if (*e->text && left % e->clockPeriod) return;
+    unsigned seconds = (left+e->clockPeriod-1)/e->clockPeriod;
+    if (seconds >= 3600)
+        snprintf(e->text,sizeof(e->text),"%u:%02u:%02u",seconds/3600,seconds/60%60,seconds%60);
+    else
+        snprintf(e->text,sizeof(e->text),"%u:%02u",seconds/60,seconds%60);
+    if (!left) e->clockPeriod = 0;
+    printf("timer %u %s\n",now,e->text);
+}
+static void Timer(scr_entref_t ref)
+{
+    SpHud *e = Hud(ref);
+    if (Scr_GetNumParam() != 1) Failure("timer-arguments",ref.entnum);
+    unsigned ticks = Ticks(0);
+    if (!ticks) Failure("timer-duration",ref.entnum);
+    e->clockEnd = host->state.tick+ticks;
+    e->clockPeriod = 1000/SP_TICK_MS;
+    e->text[0] = e->shader[0] = 0;
+    TimerText(e);
+}
 static void Clock(scr_entref_t ref)
 {
     SpHud *e = Hud(ref);
@@ -310,6 +336,7 @@ void MissionFades(void)
     for (int i = 0; i < SP_HUD; ++i) {
         SpHud *e = &ui->hud[i];
         if (!e->used) continue;
+        if (e->clockPeriod && !*e->shader) TimerText(e);
         Tween(e->moveStart,&e->moveTicks,e->moveFrom,e->moveTo,&e->x,&e->y);
         Tween(e->scaleStart,&e->scaleTicks,e->scaleFrom,e->scaleTo,&e->width,&e->height);
         if (!e->duration) continue;
@@ -465,6 +492,7 @@ BuiltinMethod MissionDisplayMethod(const char *name)
     if (!strcmp(name, "openmenu")) return (BuiltinMethod)OpenMenu;
     if (!strcmp(name, "destroy")) return (BuiltinMethod)Destroy;
     if (!strcmp(name, "setclock")) return (BuiltinMethod)Clock;
+    if (!strcmp(name, "settimer")) return (BuiltinMethod)Timer;
     if (!strcmp(name, "moveovertime")) return (BuiltinMethod)MoveHud;
     if (!strcmp(name, "scaleovertime")) return (BuiltinMethod)ScaleHud;
     if (!strcmp(name, "setshader")) return (BuiltinMethod)SetShader;

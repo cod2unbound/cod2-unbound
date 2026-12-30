@@ -126,6 +126,9 @@ the original executable remain unverified.
   the same way as the on-screen prompt. A living, visible soldier with
   a hint and `useable` set can offer an item. Estimate the handoff point
   at the centre of a standing hull, 36 units above the feet.
+* `settimer` displays the remaining time next to the HUD label. It uses
+  the saved clock end tick, rounds up to whole seconds and holds at zero.
+  Replacing the text or shader cancels the countdown.
 * A `trigger_multiple` checks contact every player frame, following
   `G_TouchTriggers` and `Touch_Multi` in this tree. This is an estimate
   for single player. An objective can start listening while the player

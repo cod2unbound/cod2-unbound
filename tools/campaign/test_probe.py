@@ -1010,6 +1010,29 @@ class ScriptTests(unittest.TestCase):
         row = sweep.run_script(BUILD/'campaign_script', 'demo', weapons+payload)
         self.assertEqual(row['result'], 'returned')
 
+    def test_hud_countdown_rounds_up_and_stops_at_zero(self):
+        data = sweep.script_input({'maps/demo.gsc': b"""
+            main() {
+                e = newhudelem();
+                e.label = &"FIXTURE_LABEL";
+                e settimer(302);
+                wait .1;
+                e settimer(1.05);
+                wait 1.2;
+                if (e.label != "FIXTURE_LABEL") bad_label();
+                e settimer(3600);
+                e settext(&"DONE");
+                wait 1.1;
+                e destroy();
+            }"""})
+        run = subprocess.run([BUILD/'campaign_script', 'maps/demo'], input=data,
+                             capture_output=True, timeout=10, check=True)
+        lines = run.stdout.splitlines()
+        self.assertIn(b'returned', lines)
+        self.assertEqual([x for x in lines if x.startswith(b'timer ')],
+                         [b'timer 0 5:02', b'timer 2 0:02', b'timer 3 0:01',
+                          b'timer 23 0:00', b'timer 26 1:00:00'])
+
     def test_hud_fade_and_transition(self):
         row = self.probe(b"""
             main() {
