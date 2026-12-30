@@ -533,8 +533,9 @@ int SpArmsCheck(int fixture)
 
 static void Effects(refdef_t *camera)
 {
-    if (!arms.pending && !arms.effects && !SpVehicleFxActive() &&
-        arms.fxCursor == SpEffectCount() && camera->time > arms.effectEnd) return;
+    /* RenderScene always consumes the scheduled effect lists. Refresh
+       both counts even on a quiet frame: the previous draw may have
+       retired effects, and the FX clock can lag behind sparse views. */
     extern FxImpactTable *CG_RegisterImpactEffects(const char *);
     extern EffectTemplate *FX_RegisterEffect(const char *);
     extern float FX_GetEffectLength(EffectTemplate *);

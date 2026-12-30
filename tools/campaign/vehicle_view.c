@@ -45,7 +45,7 @@ static struct {
     Chassis **bySlot;
     MaterialHandle track;
     VehicleFx effects[SP_COMMANDS];
-    unsigned pending, active, models, bones, marks, particles, shots, engines;
+    unsigned pending, models, bones, marks, particles, shots, engines;
     int check, guns;
     float heading;
 } scene;
@@ -69,11 +69,6 @@ void SpVehicleEffects(SpWorld *world, const SpFrame *frame)
     }
 }
 
-int SpVehicleFxActive(void)
-{
-    return scene.pending || scene.active;
-}
-
 /* Use the same scheduler pump as player weapons so a grenade and a
    cannon firing together advance the effects clock exactly once. */
 void SpVehicleStartFx(void)
@@ -86,7 +81,6 @@ void SpVehicleStartFx(void)
         if (!effect) continue;
         FX_PlayEffect(effect,fx->origin,fx->direction);
         if (!strncmp(fx->name,"fx/dust/",8)) ++scene.particles;
-        scene.active = 1;
     }
     scene.pending = 0;
 }
