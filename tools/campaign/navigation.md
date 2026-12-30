@@ -94,6 +94,12 @@ mission's actual waves.
 
 ## Provisional choices
 
+For a blocked walking link with more than 18 units of rise or fall,
+retry the sweep in six-unit steps over at most 192 units. These estimates
+match a soldier's walking step and short approach range. Each step needs
+support at both ends, with at most 18 units of elevation change. Check
+the normal hull against world geometry and live brushes on every step.
+
 The scripts and data do not establish original values for the following
 choices. These are test inputs, pending measurements against gameplay.
 

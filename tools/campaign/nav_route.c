@@ -312,6 +312,25 @@ void NavClimbPoint(const float *a, const float *b, int step, float *out)
     out[2] = a[2]+(b[2]-a[2])*fminf(1,step/(float)crest);
 }
 
+/* A single sweep between landings can cut through a tread. Follow the
+   same short advances as a walking soldier. Each sweep must have floor
+   support at both ends and enough clearance for the entire hull. */
+static int StairsClear(Nav *g, const float *from, const float *to, int stance)
+{
+    if (fabsf(to[2]-from[2]) <= 18) return 0;
+    float length = sqrtf(NavDistance2(from,to));
+    if (!(length <= 192)) return 0;
+    int steps = (int)ceilf(length/6);
+    float a[3], b[3];
+    memcpy(a,from,sizeof(a));
+    for (int i = 1; i <= steps; i++) {
+        for (int k = 0; k < 3; k++) b[k] = from[k]+(to[k]-from[k])*(i/(float)steps);
+        if (g->trace(g->context,a,b,stance|NAV_STEP)) return 0;
+        memcpy(a,b,sizeof(a));
+    }
+    return 1;
+}
+
 static void CheckHull(Nav *g, const NavNode *from, NavLink *e, int hull)
 {
     NavNode *to = g->nodes+e->to;
@@ -350,6 +369,10 @@ static void CheckHull(Nav *g, const NavNode *from, NavLink *e, int hull)
                 return;
             }
         }
+        return;
+    }
+    if (StairsClear(g,from->pos,to->pos,hull|NavStance(to->stance))) {
+        e->collision = 0;
         return;
     }
     if ((to->stance & NAV_CROUCH) && !g->trace(g->context,from->pos,to->pos,hull|NAV_CROUCH)) {
