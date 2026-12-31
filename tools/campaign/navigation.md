@@ -144,6 +144,9 @@ mission's actual waves.
 
 ## Provisional choices
 
+See [combat evidence](combat-evidence.md) for the installed script and
+data checks and the observations still needed from the original game.
+
 For a blocked walking link with a change in elevation, retry the sweep
 in steps of up to six units, including the final partial step. The limit
 of 256 steps bounds work on malformed links. Each step needs
@@ -447,7 +450,7 @@ These are the behaviors in the map-backed worker.
 | Soldier | `traversemode` | Switch between gravity and an authored crossing without collision. Both transitions clear the old path. |
 | Soldier | `nearnode`, `isingoal`, `maymovetopoint` | Test node proximity, a point against the goal radius, or a straight trace at the current stance. |
 | Soldier | `allowedstances`, `isstanceallowed`, `getstance` | Replace the stance mask, test a stance or read the current one. |
-| Soldier | `cansee`, `canshoot` | Trace sight to another participant or test a target point from a supplied offset, including friendly bodies. |
+| Soldier | `cansee`, `canshoot` | Trace sight to another participant or test a target point from the muzzle plus the supplied offset, including friendly bodies. |
 | Soldier | `clearenemy`, `getclosestenemysqdist` | Drop the current target until reacquisition or report squared distance to the closest living, non-ignored enemy. With no candidate the distance is undefined. |
 | Entity or participant | `getorigin`, `geteye`, `dodamage` | Return entity position, return a participant's eye point or apply damage with a position argument. Hit location does not modify damage yet. |
 | Node fields | `type`, `animscript`, `radius`, `height` | Read the node kind and optional traversal name. Read or change dimensions. Position, angles, flags, target and script-defined keys use the existing entity services. |
