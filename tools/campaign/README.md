@@ -201,8 +201,13 @@ use the x64 MinGW client configuration with `COD2_WIN32_CLIENT=ON`,
 the campaign and project include switches shown above in both cases.
 Build `campaign_client`. Keep the VM DLL beside the Windows
 executable. Use a private subdirectory of
-`%LOCALAPPDATA%\CoD2 Unbound` for `--output` on Windows. The graphics
-path uses the game installation's Direct3D 9 shaders on those platforms.
+`%LOCALAPPDATA%\CoD2 Unbound` for `--output` on Windows. In a disposable
+Windows account, set the fixture launcher's `COD2_UNBOUND_TEST_HOME`
+to a short, new folder under that same root. Leave room for the
+generated campaign folder and run name within the client's 159-byte
+path limit. The menu helpers can report a ready campaign even when the
+client would refuse a home outside that root. The graphics path uses
+the game installation's Direct3D 9 shaders on those platforms.
 
 Set `GAME` to the game folder. The first two commands below apply to
 macOS only. Set `COD2_SHADER_HOME` to a private folder
@@ -288,6 +293,8 @@ For example, add `--resume campaign-abc12345` using your run's name.
 The new process checks the local archives, replays recorded controls,
 compares the restored state and resumes only on an exact match.
 Later checkpoints go into the new run directory. Keep both runs private.
+For a launcher save, use Continue with the same player folder instead.
+A launcher save includes campaign progress that a direct run cannot load.
 See [Campaign checkpoints](save.md) for the format and the separate
 headless progression tool.
 
