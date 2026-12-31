@@ -602,7 +602,9 @@ static MaterialHandle NoMaterial(const char *name, int flags, int track)
 
 int SpScene(int check, int headless)
 {
-    SpControlsInit(check);
+    /* A disposable profile can read and write real controls. Other checks
+       keep the default bindings for their recorded input. */
+    SpControlsInit(check && !getenv("COD2_CAMPAIGN_SLOTS"));
     int menu = getenv("COD2_CAMPAIGN_MENU") != NULL;
     int managed = getenv("COD2_CAMPAIGN_PROFILE") != NULL;
     int session = check && managed && getenv("COD2_CAMPAIGN_SESSION");
@@ -613,7 +615,7 @@ int SpScene(int check, int headless)
         SDL_SetWindowTitle(sdl_gl_window,"Campaign");
         SpOverlayInit();
         re.EndRegistration();
-        int result = SpWindowMenu(0,check);
+        int result = SpWindowMenu(NULL,check);
         SND_Shutdown();
         ShutdownRenderer();
         return result;
@@ -772,7 +774,7 @@ int SpScene(int check, int headless)
         int reply = 0;
         if (!cl_sensitivity || !m_pitch || !m_yaw || SDL_PushEvent(&lost) != 1 ||
             Input(&player,&mission->display,1,held,&reply) != 2 || held[SDL_SCANCODE_W] ||
-            SpWindowMenu(1,1) != SP_MENU_RESUME || host->state.tick != tick) return 1;
+            SpWindowMenu(&journal.save,1) != SP_MENU_RESUME || host->state.tick != tick) return 1;
         fprintf(stderr,"Campaign pause and resume checked at tick %u after focus loss, mouse %.5g %.5g\n",tick,
                 cl_sensitivity->current.value*m_yaw->current.value,cl_sensitivity->current.value*m_pitch->current.value);
     }

@@ -296,8 +296,10 @@ Use `--menu --check` for a silent tour of the campaign, chapter, level,
 difficulty, pause and restart panels. It exercises mouse and keyboard
 selection without starting or restarting a mission. Use `--check-profile`
 for a separate disposable profile. It waits for the opening film to finish,
-plays the Moscow check, verifies pause and checkpoint replay, opens
-credits and checks that restart clears the checkpoint. Use `--check` alone
+plays the Moscow check and verifies pause and checkpoint replay. It saves
+a copy through Pause, changes the forward key and subtitles, switches
+difficulty, then restores the copy with those settings in a fresh process.
+It opens credits and checks that restart clears the checkpoint. Use `--check` alone
 for a silent Moscow route. On macOS check the shader log with
 `tools/macos/game_window.py check --output output/campaign-run LOG`.
 

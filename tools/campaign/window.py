@@ -249,6 +249,19 @@ def check_profile(campaign, launch):
             f'Campaign pause and resume checked at tick {tick}' not in text):
         raise ValueError('Continue did not return to the saved frame.')
     save = campaign.home/'campaign-local/current.sp'
+    entry = campaign.slot(1)
+    if not entry or entry[1:3] != (stage, skill):
+        raise ValueError('Pause did not save the selected checkpoint.')
+    checkpoint = (entry[0]/'campaign-local/current.sp').read_bytes()
+    if checkpoint != save.read_bytes():
+        raise ValueError('The slot did not keep the published checkpoint.')
+    if campaign.choose('difficulty 2') != (stage, '2') or int(campaign.profile()[0].split()[-1]):
+        raise ValueError('The difficulty change did not restart the mission.')
+    text = launch(*campaign.choose('load 1'))
+    if (f'Checkpoint tick {tick} verified' not in text or
+            'Campaign saved controls checked' not in text or save.read_bytes() != checkpoint):
+        raise ValueError('The slot did not restore the campaign with the new controls.')
+    print(f'PASS saved checkpoint {tick}, changed difficulty, restored slot and controls')
     before = save.read_bytes()
     text = launch(*campaign.choose('credits'))
     if 'Drive end 150' not in text or save.read_bytes() != before:

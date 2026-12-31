@@ -601,6 +601,44 @@ static int SessionChoice(Panel *p, const char *choice)
     return (unsigned)skill < 4 ? ChooseRow(p,skill) : SP_MENU_ERROR;
 }
 
+/* Only --check-profile provides slots in a checked window. Exercise the
+   ordinary enabled rows after Continue, then verify them in a new process. */
+static int CheckPause(Panel *p, unsigned frame)
+{
+    if (!cl_paused->current.integer) return SP_MENU_ERROR;
+    if (menu.slots && menu.checkpoint) {
+        if (getenv("COD2_CAMPAIGN_READ_SLOT")) {
+            if (frame == 5) {
+                Uint8 held[SP_KEY_STATE] = {[SDL_SCANCODE_UP]=1};
+                if (!SpControlDown(held,SP_KEY_FORWARD) || strcmp(SpBinding("+forward"),"UP") ||
+                    ChooseRow(p,PICK_LOAD) != MORE || p->screen != LOAD_LIST)
+                    return SP_MENU_ERROR;
+            }
+            if (frame == 15 && (ChooseRow(p,1) != MORE || p->screen != CONFIRM_LOAD ||
+                                p->action[p->cursor] != BACK)) return SP_MENU_ERROR;
+            if (frame < 25 || R_HasPendingScreenshot()) return MORE;
+            if (ChooseRow(p,BACK) != MORE || ChooseRow(p,BACK) != MORE) return SP_MENU_ERROR;
+            fprintf(stderr,"Campaign saved controls checked, subtitles %d\n",SpShowSubtitles());
+        } else {
+            if (frame == 5 && (ChooseRow(p,PICK_SAVE) != MORE || p->screen != SAVE_LIST))
+                return SP_MENU_ERROR;
+            if (frame == 15 && (ChooseRow(p,1) != MORE || p->screen != SAVE_RESULT || !p->saved))
+                return SP_MENU_ERROR;
+            if (frame == 25 && (ChooseRow(p,BACK) != MORE || ChooseRow(p,EDIT_OPTIONS) != MORE ||
+                                ChooseRow(p,SP_SUBTITLES) != MORE)) return SP_MENU_ERROR;
+            if (frame == 35) {
+                SDL_Event key = {.key = {.type = SDL_KEYDOWN,.keysym.scancode = SDL_SCANCODE_UP}};
+                if (ChooseRow(p,EDIT_KEYS) != MORE || ChooseRow(p,SP_KEY_FORWARD) != MORE ||
+                    Event(p,&key) != MORE || p->screen != CONTROLS) return SP_MENU_ERROR;
+            }
+            if (frame < 45 || R_HasPendingScreenshot()) return MORE;
+            if (ChooseRow(p,BACK) != MORE || ChooseRow(p,BACK) != MORE) return SP_MENU_ERROR;
+        }
+    } else if (frame < 2) return MORE;
+    SDL_Event back = {.key = {.type = SDL_KEYDOWN, .keysym.sym = SDLK_ESCAPE}};
+    return p->screen == PAUSE ? Event(p,&back) : SP_MENU_ERROR;
+}
+
 static int WindowMenu(int screen, int check, const char *reason)
 {
     int paused = screen != HOME;
@@ -623,11 +661,8 @@ static int WindowMenu(int screen, int check, const char *reason)
         }
         if (result != MORE) break;
         if (check && paused) {
-            if (frame == 2) {
-                SDL_Event back = {.key = {.type = SDL_KEYDOWN, .keysym.sym = SDLK_ESCAPE}};
-                result = cl_paused->current.integer ? Event(&panel,&back) : SP_MENU_ERROR;
-                break;
-            }
+            result = CheckPause(&panel,frame);
+            if (result != MORE) break;
         } else if (check && getenv("COD2_CAMPAIGN_SESSION")) {
             if (frame >= 6 && !R_HasPendingScreenshot())
                 return SessionChoice(&panel,getenv("COD2_CAMPAIGN_SESSION"));
@@ -654,9 +689,10 @@ static int WindowMenu(int screen, int check, const char *reason)
     return result;
 }
 
-int SpWindowMenu(int paused, int check)
+int SpWindowMenu(const SpSave *checkpoint, int check)
 {
-    return WindowMenu(paused ? PAUSE : HOME,check,NULL);
+    menu.running = checkpoint;
+    return WindowMenu(checkpoint ? PAUSE : HOME,check,NULL);
 }
 
 int SpMissionMenu(unsigned skill, const SpSave *checkpoint, int failed, const char *reason)

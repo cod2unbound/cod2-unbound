@@ -505,13 +505,25 @@ def main():
                 local.update(COD2_CAMPAIGN_CREDITS='1', COD2_CAMPAIGN_DRIVE='150')
             else:
                 local['COD2_CAMPAIGN_PROFILE'] = str(campaign.home)
-            data = campaign.manifest() + campaign.payload(stage)
+            # Only the disposable profile check exercises the real slot
+            # writer and carries changed controls between client processes.
+            local['COD2_CAMPAIGN_SLOTS'] = '1'
+            if campaign.loading:
+                local['COD2_CAMPAIGN_READ_SLOT'] = str(campaign.loading)
+                local.update(window_options(campaign.home))
+            data = campaign.manifest(slots=True) + campaign.payload(stage)
             result = run_client(cmd, folder, data, local, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, timeout=180)
             text = result.stdout.decode('utf8', 'replace')
             print(text, file=sys.stderr, flush=True)
             if result.returncode:
                 raise ValueError(f'{stage} stopped with exit code {result.returncode}.')
+            changed = window_options(campaign.home, folder)
+            subtitle = 'COD2_CAMPAIGN_CG_SUBTITLES'
+            if changed and changed[subtitle] == local.get(subtitle, '1'):
+                raise ValueError('The subtitle change did not reach the profile.')
+            if campaign.loading and f'Campaign saved controls checked, subtitles {local.get(subtitle)}' not in text:
+                raise ValueError('The new client did not restore the subtitle setting.')
             return text
 
         try:
