@@ -290,6 +290,9 @@ def launcher_status(game, client, workers, profile):
         if profile.is_symlink():
             return dict(version=1, state='damaged')
         campaign = window.Campaign(workers, profile, stock)
+    except (FileExistsError, NotADirectoryError):
+        # A file may occupy the profile path or one of its parents.
+        return dict(version=1, state='damaged')
     except (OSError, KeyError, ValueError, zipfile.BadZipFile, StopIteration):
         return dict(version=1, state='missing')
     except subprocess.TimeoutExpired:

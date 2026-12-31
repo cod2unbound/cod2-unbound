@@ -108,6 +108,8 @@ class ScriptTests(unittest.TestCase):
                 menu.launcher_status.return_value = dict(version=1, state='ready')
                 self.assertEqual(read(), menu.launcher_status.return_value)
                 menu.launcher_choice.assert_not_called()
+                factory.side_effect = FileExistsError('Profile path is occupied')
+                self.assertEqual(read()['state'], 'damaged')
             self.assertFalse((root/'local').exists())
             run.assert_not_called()
 
