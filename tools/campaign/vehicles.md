@@ -89,6 +89,11 @@ limiting diagonal length to one. The original scaling is unverified.
 Mounted guns aimed at a fixed point or a `script_origin` fire along
 the barrel to the first body or wall. A hit leaves the marker in place
 for the next shot. Both use the same estimated spread as aircraft guns.
+Read the current `aiSpread` at each shot, then the mount record
+(including `setaispread`), then the installed weapon if neither supplied
+a value. Zero keeps the ray on the barrel axis. For example, on PC the
+Panzer II machine gun defines 4 but `maps/_mg42` assigns 2 on all four
+difficulties. This setting is independent of `playerSpread`.
 For a soldier with a loaded rig, the ray tests the animated pose,
 including the movement away from a vehicle seat during dismount.
 A soldier whose script removes body contents leaves the line of fire.

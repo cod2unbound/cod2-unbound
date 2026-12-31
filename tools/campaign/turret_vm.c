@@ -57,16 +57,16 @@ static void VehicleCenter(SpId id, float *point)
     LocalPoint(&body,(float[3]){0,0,36},point);
 }
 
-/* A mission can assign playerSpread after spawning a gun. Read that
-   ordinary script variable in place. Registering a new class field on
+/* A mission can assign playerSpread and aiSpread after spawning a gun.
+   Read the ordinary script variables in place. Registering a class field on
    every map would renumber VM objects in unrelated checkpoints. */
-static float ScriptSpread(SpId id)
+static float ScriptSpread(SpId id, const char *field)
 {
     extern scrCompilePub_t scrCompilePub;
     extern unsigned FindEntityId(int,int), SL_FindString(const char *), FindVariable(unsigned,unsigned);
     extern VariableUnion *GetVariableValueAddress(unsigned);
     extern int GetVarType(unsigned);
-    unsigned object = FindEntityId(id.slot,0), name = SL_FindString("playerspread");
+    unsigned object = FindEntityId(id.slot,0), name = SL_FindString(field);
     if (!object || !name || !scrCompilePub.canonicalStrings) return -1;
     unsigned key = scrCompilePub.canonicalStrings[name];
     unsigned entry = key ? FindVariable(object,key) : 0;

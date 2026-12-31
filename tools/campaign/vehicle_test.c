@@ -677,9 +677,10 @@ static const WeaponDef *MountRound(int index)
 {
     static const WeaponDef rounds[] = {
         {.weapType=WEAPTYPE_BULLET}, {.weapType=WEAPTYPE_BULLET,.armorPiercing=1},
-        {.weapType=WEAPTYPE_PROJECTILE}
+        {.weapType=WEAPTYPE_PROJECTILE},
+        {.weapType=WEAPTYPE_BULLET,.aiSpread=45}
     };
-    return index >= 1 && index <= 3 ? rounds+index-1 : NULL;
+    return index >= 1 && index <= 4 ? rounds+index-1 : NULL;
 }
 
 static void Suppression(void)
@@ -701,7 +702,7 @@ static void Suppression(void)
     h.entities[0].pose.origin[1] = 200;
     /* The marker directs fire through the intervening hull. Keep the
        marker for the next burst, even after hitting something else. */
-    g->burst = 6*g->def.cooldown;
+    g->burst = 7*g->def.cooldown;
     g->target = h.entities[3].pose.id;
     GunRequest(&f,g);
     assert(GunsStep(&f) && g->firing);
@@ -738,6 +739,18 @@ static void Suppression(void)
         assert(GunsStep(&f) && g->firing && g->target.slot == 3);
         assert(w.bodies[2].health == 960-20*i);
     }
+    /* With no script or map override the mount uses its weapon.
+       Test the outgoing ray independently of damage protection. */
+    strcpy(live.inventory.items[++live.inventory.count].name,"wide");
+    strcpy(g->def.name,"wide");
+    assert(GunPlayerSpread(&f,g) == 0);
+    h.state.tick += g->def.cooldown;
+    unsigned first = h.pending;
+    GunRequest(&f,g);
+    assert(GunsStep(&f) && g->firing && g->target.slot == 3);
+    assert(h.pending > first && !strcmp(h.queue[first].name,"turret_fire"));
+    const float *ray = h.queue[first].direction;
+    assert(fabsf(ray[1]) + fabsf(ray[2]) > 0);
     SpEnd(&h);
 }
 
