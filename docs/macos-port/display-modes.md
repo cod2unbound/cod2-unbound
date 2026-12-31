@@ -43,7 +43,7 @@ values use the first mode. Valid numeric enum indices still work. Thus a saved
 replayed after registration. This keeps the valid fallback saved instead of
 latching the generic enum reset. Once startup is over (`Dvar_FinishStartup`, the
 end of `Com_Init`) a size the display lacks, typed or from a file run later, is
-refused with the list of sizes, and the setting stays as it is.
+refused and reset to the default as in the original.
 
 The Windows Direct3D 9 build takes its list from the adapter in
 `R_InitNativeDisplayModes`; `R_RegisterAdapterEnum` applies the same step-down

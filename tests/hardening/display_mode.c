@@ -136,23 +136,26 @@ int main(void)
 
     Dvar_FinishStartup();
 
-    /* Typed, or from a file run later: refused, and the setting stays. */
+    /* Typed, or from a file run later: use the original enum reset. */
     console[0] = 0;
     Dvar_SetCommand("r_mode", "1600x901");
-    CHECK(!strcmp(Name(mode, mode->latched.integer), "1440x900"));
+    CHECK(mode->latched.integer == mode->reset.integer);
     CHECK(strstr(console, "'1600x901' is not a valid value for dvar 'r_mode'\n"));
-    CHECK(strstr(console, "Domain is one of the following:") && strstr(console, "1920x1080"));
+    CHECK(!strstr(console, "1920x1080"));
     CHECK(!strstr(console, "no longer offers"));
     Dvar_SetCommand("r_mode", "silly");
-    CHECK(!strcmp(Name(mode, mode->latched.integer), "1440x900"));
+    CHECK(mode->latched.integer == mode->reset.integer);
 
-    /* An offered size still waits for the restart, and a refusal keeps it. */
+    /* An offered size still waits for the restart, and a refusal resets it. */
     console[0] = 0;
     Dvar_SetCommand("r_mode", "1920x1080");
     CHECK(!strcmp(Name(mode, mode->latched.integer), "1920x1080"));
     CHECK(strstr(console, "will be changed upon restarting") && !strstr(console, "valid value"));
     Dvar_SetCommand("r_mode", "1600x900");
-    CHECK(!strcmp(Name(mode, mode->latched.integer), "1920x1080"));
+    CHECK(mode->latched.integer == mode->reset.integer);
+
+    /* Set a valid size before simulating a change of display. */
+    Dvar_SetCommand("r_mode", "1920x1080");
 
     /* Other settings with a list keep the original's rule: the reset value. */
     Dvar_SetCommand("r_displayRefresh", "75 Hz");

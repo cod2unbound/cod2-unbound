@@ -1747,17 +1747,7 @@ static void __attribute_regparm__(3) Dvar_SetFromStringFromSource(
         /* Startup +set commands are replayed after renderer registration.
          * Normalize old display sizes there too, rather than latching the
          * generic enum reset (640x480) over the renderer's native fallback. */
-        if (!strcmp(dvar->name, "r_mode")) {
-            if (dvarStartupDone) {
-                /* As the original, with two differences. Its second line is empty:
-                 * the function returns the end of the list, not its start. It then
-                 * takes the reset value, the smallest size, and saves that, which a
-                 * file run after the display changed would do to the player. */
-                Dvar_DomainToString_Internal_impl(dvar->type, dvar->domain, domainBuffer, sizeof(domainBuffer), NULL);
-                Com_Printf("'%s' is not a valid value for dvar '%s'\n", buf, dvar->name);
-                Com_Printf("  %s\n", domainBuffer);
-                return;
-            }
+        if (!dvarStartupDone && !strcmp(dvar->name, "r_mode")) {
             value.integer = MacPlatform_ChooseMode(dvar->domain.enumeration.strings, buf);
             Com_Printf("Display no longer offers r_mode %s; using %s\n", buf,
                        dvar->domain.enumeration.strings[value.integer]);
