@@ -839,6 +839,39 @@ class TestActors(unittest.TestCase):
         }
         """, b'function complete')
 
+    def test_shoot_offsets_start_at_the_weapon_tag(self):
+        # The friendly player stands halfway along the Y axis. At the
+        # midpoint the unshifted muzzle ray passes 20 units to the side.
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            sp[0] setspawnerteam("allies");
+            a = sp[0] dospawn();
+            a setmodel("xmodel/test");
+            muzzle = a gettagorigin("tag_flash");
+            if (muzzle != (40,0,57)) wrong_tag();
+            if (!(a canshoot((0,600,57), (0,0,0)))) ignored_muzzle();
+            if (a canshoot((0,600,57), (-40,0,0))) missed_friend();
+            eyeOffset = a geteye() - muzzle;
+            if (!(a canshoot((0,600,100), eyeOffset))) blocked_high_shot();
+            if (a canshoot((0,600,100), eyeOffset - (0,0,20))) ignored_crouch();
+            complete();
+        }
+        """, b'function complete',
+             clips=b'tag xmodel/test tag_flash 1 0 0 0 1 0 0 0 1 40 0 57\n')
+
+    def test_shoot_offsets_without_a_weapon_tag(self):
+        self.run_script(b"""
+        main() {
+            sp = getspawnerarray();
+            sp[0] setspawnerteam("allies");
+            a = sp[0] dospawn();
+            if (!(a canshoot((0,600,100), (0,0,0)))) blocked_high_shot();
+            if (a canshoot((0,600,100), (0,0,-20))) ignored_crouch();
+            complete();
+        }
+        """, b'function complete')
+
     def test_fractional_script_damage(self):
         self.run_script(b"""
         main() {

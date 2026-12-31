@@ -802,14 +802,22 @@ static void ShotOrigin(SpSoldier *a, float *from)
 }
 
 /* A dropped gun or an incomplete attachment can lack tag_flash.
-   In that case the suppression trace starts at the bullet origin. */
-static void CampaignMuzzle(scr_entref_t ref)
+   Keep the same fallback for suppression and script shot tests. */
+static void MuzzleOrigin(scr_entref_t ref, vec3_t from)
 {
     SpCastMember *actor = MissionLive()->actors[ref.entnum];
     vec3_t pose[4];
-    if (!actor || !CallsTag(Entity(ref),actor,actor->body,"tag_flash",pose))
-        ShotOrigin(Soldier(ref),pose[3]);
-    Scr_AddVector(pose[3]);
+    if (actor && CallsTag(Entity(ref),actor,actor->body,"tag_flash",pose))
+        memcpy(from,pose[3],sizeof(vec3_t));
+    else
+        ShotOrigin(Soldier(ref),from);
+}
+
+static void CampaignMuzzle(scr_entref_t ref)
+{
+    vec3_t from;
+    MuzzleOrigin(ref,from);
+    Scr_AddVector(from);
 }
 
 static int FiringLine(SpSoldier *a, float *from, float *to)
@@ -1074,12 +1082,14 @@ static void See(scr_entref_t ref)
 }
 static void Shoot(scr_entref_t ref)
 {
-    float point[3], origin[3];
-    Scr_GetVector(0, point);
+    vec3_t point, origin, offset;
     if (Scr_GetNumParam() != 2) Stop("method canshoot");
-    Scr_GetVector(1, origin);
+    Scr_GetVector(0, point);
+    Scr_GetVector(1, offset);
+    /* utility.gsc passes eye minus muzzle for the eye-height probe. */
+    MuzzleOrigin(ref,origin);
     for (int i = 0; i < 3; i++)
-        origin[i] += Entity(ref)->pose.origin[i];
+        origin[i] += offset[i];
     Scr_AddBool(ActorSafe(&vm.squad, Soldier(ref), origin, point));
 }
 static void ClearEnemy(scr_entref_t ref) { Soldier(ref)->target = (SpId){0}; }
