@@ -365,8 +365,8 @@ struct ConfigDirectory: Sendable {
               (1...366).contains(payload.periodDays), validDate(payload.generatedDate), payload.setups.count <= 2048,
               payload.setups.keys.allSatisfy(validID) else { return nil }
         let figures = payload.setups.compactMapValues { counts -> ConfigDirectoryPopularity.Counts? in
-            let imports = counts.imports.flatMap { $0 >= 5 ? $0 : nil }
-            let views = counts.views.flatMap { $0 >= 5 ? $0 : nil }
+            let imports = counts.imports.flatMap { $0 > 0 ? $0 : nil }
+            let views = counts.views.flatMap { $0 > 0 ? $0 : nil }
             return imports != nil || views != nil ? .init(imports: imports, views: views) : nil
         }
         return .init(periodDays: payload.periodDays, generatedDate: payload.generatedDate, setups: figures)

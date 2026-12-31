@@ -66,6 +66,10 @@ cases('recordings', 'pages', row => {
       weaponsNote: numbers.weaponsNote(player), shotsTitle: numbers.shotsTitle(player), shotsNote: numbers.shotsNote(player, part),
     }))})),
   })), parts);
+  const chat = [{time: 100, team: true, text: 'local chat'}];
+  const withChat = {...reading, facts: {...reading.facts, chat}};
+  assert.deepEqual(JSON.parse(exportText('json', withChat, page, 'file', true)).chat, chat);
+  assert(!('chat' in JSON.parse(exportText('json', withChat, page, 'file'))));
   for (const [kind, saved] of Object.entries(row.saved ?? {})) assert.equal(exportText(kind, reading, page, 'round "one".dm_1'), saved, kind);
 }, row => row.file ?? row.id);
 cases('recordings', 'headers', row => {

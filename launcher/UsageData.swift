@@ -83,6 +83,8 @@ struct UsageEndpoint: Sendable {
     private let firstBatchDelay: Duration
     private let firstRetryDelay: TimeInterval
     private let disk = DispatchQueue(label: "com.cod2unbound.usage.disk", qos: .utility)
+    // Only the current setup's typed steps wait in memory. Give them IDs and facts at Yes.
+    private var pendingSteps: [UsageEvent] = []
     private var state = SendJournal()
     private var sendTask: Task<Void, Never>?
     private var sendGeneration = UUID()
@@ -154,6 +156,7 @@ struct UsageEndpoint: Sendable {
         guard answer != consent else { return true }
         if answer == .no {
             cancelSend()
+            pendingSteps.removeAll()
             consent = .no
             state.install = nil
             state.events = []
@@ -165,11 +168,15 @@ struct UsageEndpoint: Sendable {
         let install = UUID(), stamp = minute, machine = facts()
         var candidate = SendJournal(install: install, lastOpenedDay: state.lastOpenedDay)
         candidate.events.append(occurrence(.usageDataTurnedOn(source), minute: stamp, facts: machine))
+        if source == .setup && holdSending {
+            candidate.events += pendingSteps.map { occurrence($0, minute: stamp, facts: machine) }
+        }
         guard saveSynchronously(candidate) else { return false }
         do { try persist(.yes) } catch {
             cleanInactiveJournal()
             return false
         }
+        pendingSteps.removeAll()
         state = candidate; consent = .yes
         scheduleSend(after: firstBatchDelay)
         return true
@@ -201,6 +208,15 @@ struct UsageEndpoint: Sendable {
     }
 
     func record(_ event: UsageEvent) {
+        if shouldAsk && holdSending {
+            switch event {
+            case .setupStepReached, .setupStepSkipped:
+                pendingSteps.append(event)
+                if pendingSteps.count >= Self.queueLimit { pendingSteps.removeFirst() }
+            default: break
+            }
+            return
+        }
         guard installNumber != nil else { return }
         switch event {
         case .appOpened, .usageDataTurnedOn: return // Only the consent and app lifecycle own these.
@@ -261,7 +277,10 @@ struct UsageEndpoint: Sendable {
     var holdSending = false {
         didSet {
             guard holdSending != oldValue else { return }
-            if holdSending { cancelSend() } else { scheduleSend(after: firstBatchDelay) }
+            if holdSending { cancelSend() } else {
+                pendingSteps.removeAll()
+                scheduleSend(after: firstBatchDelay)
+            }
         }
     }
 

@@ -252,7 +252,7 @@ boots, but compiles stale logic: collision, menus, HUD and more differ from Wind
 
 ## Windows releases
 
-The release targets x64 PCs running Windows 10 (22H2) or Windows 11.
+The installer requires Windows 10 build 19041 or later, or Windows 11, on x64 PCs. The Windows 10 hardware checks used 22H2.
 Setup and the launcher use build 19041 as their minimum.
 
 From a clean checkout, run `COD2_WINDOWS_COMPANY='Publisher name' tools/windows/release.sh layout`.

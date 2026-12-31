@@ -2,8 +2,9 @@
 
 ## Prepare the release commit
 
-The Windows release targets x64 PCs running Windows 10 (22H2) or Windows 11.
-Setup enforces build 19045. Check that `RELEASE_VERSION` and the Windows
+The Windows release targets x64 PCs running Windows 10 or Windows 11.
+Setup and the launcher both require build 19041 or later. The Windows 10
+hardware tests used 22H2. Earlier builds need separate verification. Check that `RELEASE_VERSION` and the Windows
 launcher's project `Version` match before publishing. The updater uses the
 launcher assembly's version and Setup uses `RELEASE_VERSION`.
 
@@ -238,7 +239,7 @@ keeps any newer verified copy.
   binaries until the new server runs.
 
 Website release data needs platform `windows`, architecture `x64`, minimum
-OS Windows 10 (22H2) or Windows 11, version and download URLs, SHA-256 and byte sizes for the
+OS Windows 10 (build 19041 or later) or Windows 11, version and download URLs, SHA-256 and byte sizes for the
 installer, server ZIP and catalog, plus the publisher identity and licensed
 game data prerequisite. Expose the ZIP and catalog together and label the
 server download separately from the installer. Keep macOS assets in their

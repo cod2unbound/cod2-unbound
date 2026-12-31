@@ -190,7 +190,7 @@ enum UsageDataQuestion {
     ]
     static let changeLater = CrashReportsQuestion.changeLater
     static let setupTitle = "Send usage data?"
-    static let setupDetail = "CoD2 Unbound can send the project a record of how the app is used: which screens and features, never who you are. It shows what to fix first, and lets Player Setups show the setups players use most. The choice is yours."
+    static let setupDetail = "CoD2 Unbound can send the project a record of how the app is used: which screens and features, never who you are. It shows what to fix first, and lets Player Setups show the setups players use most. Saying yes during setup includes steps you’ve already reached or skipped."
     static let sheetTitle = "Send usage data to CoD2 Unbound?"
     static let sheetDetail = "New in this version. The launcher can send the project a record of how it is used, so the parts players rely on get fixed first and Player Setups can show the setups players use most. The choice is yours."
     static let send = "Send Usage Data"
@@ -206,7 +206,7 @@ enum UsageDataQuestion {
     static func group(_ group: UsagePreviewGroup) -> (title: String, detail: String) {
         switch group {
         case .screens: ("Screens", "Which screens you open, such as Servers or Settings › Display. Opening the launcher is counted at most once a day.")
-        case .setup: ("Setup", "Each step you reach or skip after you say yes, and whether your game files came from Steam or your own copy.")
+        case .setup: ("Setup", "Steps you reach or skip, including earlier steps if you say yes during this setup, and whether your game files came from Steam or your own copy.")
         case .games: ("Games", "Each game you start, with its game version (CoD2x or Original 1.3), graphics (Metal or OpenGL), display mode and render scale. When the launcher can tell, how the game ended (closed normally, crashed or froze) and how many minutes it ran.")
         case .servers: ("Servers", "Refreshing the list, and which tab: All, Favorites or Recent. Asking the game to join a server: how (from a list or recent history, a favorite, a link or a typed address) and its game version when known, never which server.")
         case .playerSetups: ("Player setups", "The public catalogue ID of each player setup you view, try or import, such as “harrow”. That you made a loadout, checked a config, or shared or withdrew a setup, nothing more.")

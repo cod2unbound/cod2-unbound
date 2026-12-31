@@ -10,7 +10,7 @@
    make good signatures look invalid. Windows Update also refreshes the
    certificates Windows uses to tell who signed an installer. On a laptop
    that's been off for years, allow an hour or two and expect several restarts.
-4. Check **Settings > System > About**. The kit supports Windows 10 22H2 and
+4. Check **Settings > System > About**. The kit supports Windows 10 from build 19041 and
    Windows 11 on x64. If Windows is below build 19041, the kit records the
    build and stops before it starts the launcher.
 

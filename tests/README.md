@@ -91,10 +91,10 @@ Mac's rules with the Windows launcher's when either changes
 When the browser version, or a file it shares, changes. The page tests are started
 one by one with `node --test`, the C tests with `run_c.py` in the emscripten
 container. `call_types.py` is also part of `tools/web/check_release_input.py`.
-`release_files.py`, `test_lan_site.py` and `voice_transport.py` need aiohttp, and
-`sun.py` a browser build beside the container.
+`release_files.py`, `steam_relay.py`, `test_lan_site.py` and `voice_transport.py` need
+aiohttp. `sun.py` needs a browser build beside the container.
 
-- `browser/`: `*.mjs`, `run_c.py`, `call_types.py`, `pair_site.py`, `release_files.py`, `sun.py`, `test_lan_site.py`, `test_safari_workers.py`, `test_site_policy.py`, `test_site_server.py`, `voice_transport.py`
+- `browser/`: `*.mjs`, `run_c.py`, `call_types.py`, `pair_site.py`, `release_files.py`, `steam_relay.py`, `sun.py`, `test_lan_site.py`, `test_safari_workers.py`, `test_site_policy.py`, `test_site_server.py`, `voice_transport.py`
 
 ## By hand before a release
 

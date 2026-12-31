@@ -47,13 +47,11 @@ That check compares text without its `#include` lines.
 32-bit builds still compile. It needs no 32-bit system and takes seconds.
 
 Verify behavior against actual commands, code and the original reference.
-Use reference implementations and retail behavior to check changes. cod2engine
-and CoD2rev_Server are AGPL-3.0: read them to learn what the game does, and
-write the change yourself. Copy no code from any version of either into this
-project. The author of cod2engine gave an earlier permission to reuse it, but
-[has since said](https://github.com/nawaftahir/cod2engine/issues/3) that most of
-it came from CoD2rev_Server and should have carried that license from the
-start. Check other third-party material against its own terms.
+Use reference implementations and retail behavior to check changes. The
+[author of cod2engine](https://github.com/nawaftahir/cod2engine/issues/3)
+described its origins in CoD2rev_Server and the AGPL-3.0 terms. Check the
+provenance and terms of specific third-party material against the intended
+use, including compatibility with the project's distribution terms.
 Record evidence and uncertainties. Preserve third-party notices.
 
 ## Keep private and proprietary material out

@@ -10,7 +10,7 @@
  *
  * The file can come from a stranger. The program opens it and nothing else, gives up what the system lets it give
  * up before the first byte is read, writes only to the standard output, and ends after DEADLINE_SECONDS at the
- * latest. Names in the JSON are the stranger's text: show them as plain text, never log them. Chat is not in it. */
+ * latest. Treat names and chat as untrusted plain text. Keep them out of logs. */
 #include "PC/qcommon/demo_facts.h"
 #include "confined.h"
 
@@ -392,6 +392,16 @@ static int PutFacts(const demoFacts_t *facts, int header, int index, int late)
             PutKeyText("name", facts->players[i].name);
             Print(",\"team\":%s}", teams[facts->players[i].team]);
         }
+        if (!index && facts->chatCount) {
+            Print("],\"chat\":[");
+            for (i = 0; i < facts->chatCount; ++i) {
+                const demoChat_t *line = &facts->chat[i];
+                Print("%s{\"time\":%lld,\"team\":%s,", i ? "," : "", (long long)line->time,
+                      line->team ? "true" : "false");
+                PutKeyText("text", line->text);
+                Print("}");
+            }
+        }
         Print("],\"parts\":[");
         for (i = 0; i < facts->partCount; ++i) {
             Print("%s\n", i ? "," : "");
@@ -530,6 +540,7 @@ int main(int argc, char **argv)
         fputs("demofacts: no memory\n", stderr);
         return 2;
     }
+    facts->wantChat = !places && !header && !index;
     if (places)
         DemoFacts_WantPlaces(facts);
     if (header) {

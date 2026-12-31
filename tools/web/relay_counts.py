@@ -27,6 +27,8 @@ NAMES = {
     'match_keys': ('accepted', 'denied', 'other'),
     'downloads': ('whole', 'left', 'broken_off', 'refused', 'not_found', 'host_failed'),
     'releases': ('whole', 'left', 'broken_off', 'refused', 'not_found', 'host_failed'),
+    'steam_sessions': ('ended', 'full', 'one_each', 'no_server', 'not_sealed', 'too_long'),
+    'steam_files': ('whole', 'left', 'broken_off', 'refused', 'not_found', 'host_failed'),
     'matches': ('opened', 'site_full', 'no_port', 'too_many_from_one_address', 'failed'),
     'errors': ('unexpected',),
 }
@@ -121,6 +123,8 @@ class Counts:
 def file_kind(request):
     if request.method == 'GET' and (request.path == '/archive' or request.path.startswith('/match/files/')):
         return 'downloads'
+    if re.match(r'/steam/(list|piece)/', request.path):
+        return 'steam_files'
     # The question which release is offered is no download.
     return 'releases' if re.match(r'/release/(cod2x-files$|zpam[34]/)', request.path) else None
 

@@ -151,11 +151,14 @@ public sealed record RecordingFacts
     public required string Version { get; init; }
     public required long Length { get; init; }
     public required Player[] Players { get; init; }
+    public sealed record ChatLine(long Time, bool Team, string Text);
+    public ChatLine[]? Chat { get; init; }
     public required Part[] Parts { get; init; }
 
     /// <summary>Nothing missing inside the lists, and times a page can work with: whole, in order, and small enough to
     /// add up (two weeks at most).</summary>
-    internal bool Plausible => Fits(Length) && Whole(Players) && Parts.Length > 0 && Whole(Parts) && Parts.All(part =>
+    internal bool Plausible => Fits(Length) &&
+        (Chat is null || (Whole(Chat) && Chat.All(line => Fits(line.Time) && line.Text is not null))) && Whole(Players) && Parts.Length > 0 && Whole(Parts) && Parts.All(part =>
         Fits(part.Start) && Fits(part.End) && part.Start <= part.End && Whole(part.Rounds) && Whole(part.Kills) &&
         (part.Scoreboard is null || Whole(part.Scoreboard.Rows)) &&
         part.Rounds.All(round => Fits(round.Start) && Fits(round.Until) && Fits(round.End ?? round.Start)) && part.Kills.All(kill => Fits(kill.Time)) &&

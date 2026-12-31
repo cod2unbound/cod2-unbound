@@ -24,7 +24,7 @@ function Assert-StandardUser([switch]$RecordOlderWindows) {
     $armRehearsal = $arch -eq 'ARM64' -and $env:COD2_KIT_ARM_REHEARSAL -eq '1'
     if (($arch -ne 'AMD64' -and -not $armRehearsal) -or -not [Environment]::Is64BitProcess -or
         (-not $RecordOlderWindows -and [int]$version.CurrentBuildNumber -lt 19041)) {
-        throw 'Use 64-bit Windows PowerShell on Windows 10 (22H2) or Windows 11, on an x64 PC. The minimum Windows build is 19041.'
+        throw 'Use 64-bit Windows PowerShell on Windows 10 (build 19041 or later) or Windows 11, on an x64 PC. The minimum Windows build is 19041.'
     }
     $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
     if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {

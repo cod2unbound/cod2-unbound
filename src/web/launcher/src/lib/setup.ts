@@ -10,6 +10,7 @@ import {bytes} from './game-data.ts';
 import {normalizeKey, validKey} from './key.ts';
 import {loadoutChoices, unnamed} from './loadouts.ts';
 import type {ReadyFiles} from './setup-files.ts';
+import {gameSize, type SteamSetup, type SteamState} from './setup-steam.ts';
 import {siteEstimate} from './storage-estimate.ts';
 import {savingWords, wordsOf} from './storage-words.ts';
 
@@ -58,7 +59,7 @@ export interface SetupConfigs {
   clear(): void;
   apply(): Promise<string | null>;
 }
-type FolderFiles = {files: {path?: string; size: number}[]};
+type FolderFiles = {files: {path?: string; size: number}[]; from?: 'steam'};
 export type ImportFile = {file: File; path: string};
 type Selection = {handle: FileSystemDirectoryHandle | FileSystemFileHandle | null} |
   {files: ArrayLike<File>};
@@ -104,6 +105,8 @@ interface SetupState {
   /** What this browser can give this site, when it says. */
   room: number | null;
   short: {need: number; room: number} | null;
+  /** The way over Steam, or null in a build without it. */
+  steam: SteamState | null;
   key: string; keyStored: string; keyProblem: string; replacing: boolean;
   own: OwnConfig | null; profiles: readonly ProfileOffer[];
   name: string;
@@ -134,9 +137,6 @@ export function firstVisit(env: SetupEnvironment = pageEnv) {
   catch { /* Tab storage can also be unavailable. */ }
   return first;
 }
-
-// What a full set of the original archives takes.
-const gameSize = 3.7e9;
 
 /* What the game needs from a browser. Returns the rows of "This browser can't run the game", or null when it can. */
 export function browserCheck(env: SetupEnvironment = pageEnv) {
@@ -204,6 +204,7 @@ export class Setup {
   readonly listeners;
   readonly keys;
   readonly questions;
+  readonly steam: SteamSetup | null;
   check: object | null;
   state: SetupState;
   /** Told of a step the player passed over. */
@@ -219,13 +220,15 @@ export class Setup {
   private broughtName = '';
 
   constructor(
-    {paired, settings, questions = {asked: () => [], answer: () => true}, configs}: {
+    {paired, settings, questions = {asked: () => [], answer: () => true}, configs, steam = null}: {
       paired: boolean; settings: LauncherSettings; questions?: Questions; configs: () => Promise<SetupConfigs>;
+      steam?: SteamSetup | null;
     },
     env: SetupEnvironment = pageEnv,
   ) {
     this.questions = questions;
     this.loadConfigs = configs;
+    this.steam = steam;
     this.env = env;
     this.paired = paired;
     this.settings = settings;
@@ -234,12 +237,20 @@ export class Setup {
     this.check = null;
     this.keys = env.PlayerKeyStore ? new env.PlayerKeyStore() : null;
     this.state = this.initial();
+    if (steam) {
+      steam.subscribe(() => this.set({steam: steam.state}));
+      steam.finished = files => {
+        this.folderChosen(null);
+        this.copied({files, from: 'steam'});
+        this.set({problem: ''});
+      };
+    }
   }
   initial(): SetupState {
     const asked = this.questions.asked();
     return {
       open: false, steps: steps.filter(step => (step !== 'crash' && step !== 'usage') || asked.includes(step)), step: 0, busy: false, view: 'welcome', ready: '', files: null, filesHere: false, hosted: false, inspected: false,
-      problem: '', status: '', progress: null, missing: null, short: null, room: null,
+      problem: '', status: '', progress: null, missing: null, short: null, room: null, steam: this.steam?.state ?? null,
       key: '', keyStored: '', keyProblem: '', replacing: false,
       own: null, profiles: [], name: '', display: 'fullscreen',
       summary: null, result: '',
@@ -265,6 +276,7 @@ export class Setup {
     this.set({...this.initial(), ...this.savedYours(), open: true});
     this.loadKey();
     this.lookForCopy();
+    if (!this.direct && this.env.Cod2Fs.hasOpfs()) this.steam?.look();
     room(this.env).then(found => { if (found) this.set({room: found.left}); });
   }
   private async lookForCopy() {
@@ -328,7 +340,8 @@ export class Setup {
   }
   cancel() {
     if (this.check) this.check = null;
-    else if (this.state.busy) return false;
+    else if (this.state.busy || this.state.steam?.stage === 'downloading') return false;
+    this.steam?.leave();
     this.finish('');
     return true;
   }
@@ -345,7 +358,9 @@ export class Setup {
     if (this.state.busy) return;
     switch (this.at) {
       case 'welcome': return this.filesStep();
-      case 'data': return this.state.ready && this.forward();
+      case 'data':
+        if (this.state.steam?.stage) return this.state.steam.stage === 'offer' ? this.steam?.start() : undefined;
+        return this.state.ready && this.forward();
       case 'key': return this.saveKey();
       case 'yours': return this.saveYours();
       case 'crash': case 'usage': return this.answer(this.at, true);
@@ -354,12 +369,17 @@ export class Setup {
   }
   back() {
     if (this.state.busy || this.state.step === 0) return;
+    // The screens over Steam are one level under the choice of a folder, and what it says comes before the rest of them.
+    const stage = this.state.steam?.stage;
+    if (stage === 'downloading') return;
+    if (stage) return stage === 'offer' ? this.steam?.leave() : this.steam?.open();
     this.show(this.state.step - 1);
   }
-  /* The second button of each step: Cancel while files are copied, Skip for Now on the key and name steps, Don’t Send on
+  /* The second button of each step: Cancel while files are copied, Stop while they come from Steam, Skip for Now on the key and name steps, Don’t Send on
      the questions, Find a Server on the last. */
   skip() {
     if (this.copying) return this.copying.abort(new DOMException('Cancelled', 'AbortError'));
+    if (this.state.steam?.stage === 'downloading') return this.steam?.stop();
     if (this.at !== 'ready') this.skipped?.(this.at);
     switch (this.at) {
       case 'key': return this.forward();
@@ -381,8 +401,8 @@ export class Setup {
   dataReady(message: string, files: ReadyFiles) {
     this.set({ready: message, files, hosted: files.place === 'site', status: '', missing: null, short: null});
   }
-  private copied({files}: FolderFiles) {
-    this.dataReady(describe(files) + ' in this browser’s storage.', {place: 'browser', size: describe(files), whole: hasArchives(files)});
+  private copied({files, from}: FolderFiles) {
+    this.dataReady(describe(files) + ' in this browser’s storage.', {place: 'browser', size: describe(files), whole: hasArchives(files), from});
   }
 
   async filesStep() {
@@ -443,7 +463,7 @@ export class Setup {
   /* Add your game files: a folder picked with the File System Access API, from a folder input, or dropped. */
   async selectFolder(getSelection: () => Promise<Selection>) {
     const env = this.env;
-    if (this.state.busy || this.at !== 'data' || this.state.hosted) return;
+    if (this.state.busy || this.at !== 'data' || this.state.hosted || this.state.steam?.stage) return;
     this.set({busy: true, problem: '', missing: null, short: null});
     this.copyStart = 0;
     let folder = '';
@@ -466,7 +486,8 @@ export class Setup {
         }
         if (!fs.hasOpfs()) throw Error('Browser storage is unavailable. Choose the folder at launch.');
         this.copying = new AbortController();
-        meta = await fs.ingestHandle(handle, progress, {check: requireArchives, signal: this.copying.signal});
+        const {signal} = this.copying;
+        meta = await this.withRoom(() => fs.ingestHandle(handle, progress, {check: requireArchives, signal}));
       } else {
         if (this.direct) throw Error('Choose your folder when the game starts on this browser.');
         if (!fs.hasOpfs()) throw Error('Browser storage is unavailable. Choose the folder at launch.');
@@ -479,10 +500,12 @@ export class Setup {
           return;
         }
         this.copying = new AbortController();
-        meta = await fs.cacheFolderFiles(wanted, progress, {check: requireArchives, signal: this.copying.signal});
+        const {signal} = this.copying;
+        meta = await this.withRoom(() => fs.cacheFolderFiles(wanted, progress, {check: requireArchives, signal}));
       }
       this.copied(meta);
       this.folderChosen(chosen);
+      if (this.state.steam?.unfinished) this.steam?.discard();
     } catch (cause) {
       const error = cause instanceof Error || cause instanceof DOMException ? cause : Error(String(cause));
       if (error.name === 'AbortError') this.set({status: ''});
@@ -500,6 +523,17 @@ export class Setup {
     } finally {
       this.copying = null;
       this.set({busy: false, view: 'data', progress: null});
+    }
+  }
+
+  /* An unfinished download from Steam gives its room to a folder that needs it. */
+  private async withRoom<Result>(copy: () => Promise<Result>) {
+    try { return await copy(); }
+    catch (error) {
+      const full = error instanceof Error && (error.name === 'InstallSpaceError' || error.name === 'QuotaExceededError');
+      if (!full || !this.steam || !this.state.steam?.unfinished) throw error;
+      await this.steam.discard();
+      return copy();
     }
   }
 

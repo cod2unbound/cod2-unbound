@@ -26,7 +26,7 @@ internal static partial class Program
             Equal("Last error this session · E206 · a hosted server could not run", UsageEvent.ProblemLine(UsageProblem.Hosting));
             Equal("E404", UsageEvent.ProblemCode(UsageProblem.SaveSetup));
         });
-        Usage("nothing recorded or written before an answer", async () =>
+        Usage("no persistent record or delivery before an answer", async () =>
         {
             var f = new UsageFixture();
             var usage = await f.Start();
@@ -43,7 +43,7 @@ internal static partial class Program
             Equal(0, usage.QueuedCount);
             Equal(0, f.Captures.Count);
         });
-        Usage("yes in setup sends only consent and later steps, after setup finishes", async () =>
+        Usage("yes in setup includes earlier steps only, after setup finishes", async () =>
         {
             var f = new UsageFixture();
             var usage = await f.Start();
@@ -56,15 +56,15 @@ internal static partial class Program
             await usage.RecordAsync(UsageEvent.Setup(SetupStep.Ready));
             await Task.Delay(40);
             Equal(0, f.Captures.Count);
-            Equal(2, usage.QueuedCount);
+            Equal(4, usage.QueuedCount);
             var install = usage.InstallNumber;
             await usage.HoldAsync(false);
             await Until(() => usage.QueuedCount == 0);
             var received = Events(f.Captures);
-            Sequence(new[] { "usage data turned on", "setup step reached" }, received.Select(Name));
+            Sequence(new[] { "usage data turned on", "setup step reached", "setup step skipped", "setup step reached" }, received.Select(Name));
             Equal("setup", Props(received[0]).GetProperty("where").GetString());
-            Equal("Ready", Props(received[1]).GetProperty("step").GetString());
-            Equal("2027-01-15T08:03:00Z", received[1].GetProperty("timestamp").GetString());
+            Equal("Ready", Props(received[3]).GetProperty("step").GetString());
+            Equal("2027-01-15T08:03:00Z", received[3].GetProperty("timestamp").GetString());
             Equal(true, received.All(item => item.GetProperty("distinct_id").GetGuid() == install));
             await usage.HoldAsync(true);
         });

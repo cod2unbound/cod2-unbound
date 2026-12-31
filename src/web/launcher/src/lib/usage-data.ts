@@ -52,6 +52,7 @@ export class UsageData {
   #retry = limits.firstRetry
   #started = false
   #held = false
+  #pendingSteps: { name: UsageName, fields: object }[] = []
   /** The visitor number while usage data is on. */
   state: { readonly visitor: string | null } = { visitor: null }
 
@@ -100,6 +101,7 @@ export class UsageData {
   /** Keeps the answer. A yes makes a new number; a no stops everything first. */
   answer(yes: boolean, where: UsageFields<"usage data turned on">["where"]): boolean {
     if (this.service === null) return false
+    if (!yes) this.#pendingSteps = []
     if (yes === this.#on && (!yes || this.#read() !== null)) return this.#keepAnswer(yes ? "yes" : "no")
     if (!yes) {
       this.#forget()
@@ -112,6 +114,10 @@ export class UsageData {
       return false
     }
     this.#add("usage data turned on", { where })
+    if (where === "setup" && this.#held) {
+      for (const step of this.#pendingSteps) this.#add(step.name, step.fields)
+    }
+    this.#pendingSteps = []
     return true
   }
 
@@ -125,6 +131,12 @@ export class UsageData {
   }
 
   record<Name extends Exclude<UsageName, "app opened" | "usage data turned on" | "game ended">>(name: Name, fields: UsageFields<Name>): void {
+    if (this.#held && this.service !== null && this.#settings.page.usageData === "" &&
+        (name === "setup step reached" || name === "setup step skipped") && isUsageEvent(name, fields)) {
+      this.#pendingSteps.push({ name, fields: { ...fields } })
+      if (this.#pendingSteps.length >= limits.waiting) this.#pendingSteps.shift()
+      return
+    }
     this.#add(name, fields)
     if (name === "game started") this.#change(journal => ({ ...journal, game: this.#minute }))
   }
@@ -141,6 +153,7 @@ export class UsageData {
   hold(held: boolean): void {
     if (this.#held === held) return
     this.#held = held
+    if (!held) this.#pendingSteps = []
     if (held) this.#stop()
     else this.#later(limits.firstDelay)
   }
@@ -170,6 +183,7 @@ export class UsageData {
 
   /** The settings changed here or in another tab. */
   #follow(): void {
+    if (this.#settings.page.usageData === "no") this.#pendingSteps = []
     if (!this.#on) this.#stop()
     this.#show()
     if (this.#on) this.#later(limits.firstDelay)

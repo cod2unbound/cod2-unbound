@@ -21,7 +21,7 @@ export const crashQuestion = {
 
 export const usageQuestion = {
   title: "Send usage data to CoD2 Unbound?",
-  text: "This page can send the project a record of how it is used, so the parts players rely on get fixed first and Player Setups can show the setups players use most. The choice is yours.",
+  text: "This page can send the project a record of how it is used, so the parts players rely on get fixed first and Player Setups can show the setups players use most. Saying yes during setup includes steps you’ve already reached or skipped.",
   rows: [
     { symbol: "doc", title: "What is sent", detail: "That you opened this page, which screens you open and what you use there, such as setup steps, the games you start (game version and graphics) and how long they ran, asking the game to join a server, the player setups you view or import, and the settings you change, with the choice you pick from a set list. With the time to the minute, this page’s version, your browser and its version, your system, your display, your browser’s language and the country you connect from." },
     { symbol: "lock", title: "What never is", detail: "Your name, your CD key, server names and addresses, chat, what is in your configs, file paths, or anything you type. Your network address is used once to work out your country and continent, then discarded; nothing finer than the country is kept." },
@@ -50,7 +50,7 @@ export const crashPreview = ({ release, browser, system }: { readonly release: s
 
 export const usagePreview: readonly PreviewRow[] = [
   { title: "Screens", detail: "Which screens you open, such as Servers or Settings › Display. Opening this page is counted at most once a day." },
-  { title: "Setup", detail: "Each step you reach or skip after you say yes." },
+  { title: "Setup", detail: "Steps you reach or skip, including earlier steps if you say yes during this setup." },
   { title: "Games", detail: "Each game you start, with its game version (CoD2x or Original 1.3), graphics (Direct3D 9 or DirectX 7) and whether it opened in full screen or in the tab. When the page can tell, how the game ended (closed normally or crashed) and how many minutes it ran." },
   { title: "Servers", detail: "Refreshing the list, and which tab: All, Favorites or Recent. Asking the game to join a server: how (from the list, a favorite, a link or a typed address) and its game version when known, never which server." },
   { title: "Player setups", detail: "The public catalogue ID of each player setup you view, try or import, such as “harrow”. That you made a loadout, checked a config, or shared or withdrew a setup, nothing more." },

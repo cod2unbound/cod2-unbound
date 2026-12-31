@@ -128,6 +128,11 @@ internal static partial class Program
         }
         if (row.TryGetProperty("saved", out var saved))
         {
+            var line = new RecordingFacts.ChatLine(100, true, "local chat");
+            var chat = reading with { Facts = reading.Facts! with { Chat = [line] } };
+            using var exported = JsonDocument.Parse(RecordingExport.Json(chat, page, "file", includeChat: true));
+            Equal("local chat", exported.RootElement.GetProperty("chat")[0].GetProperty("text").GetString());
+            Equal(false, RecordingExport.Json(chat, page, "file").Contains("local chat", StringComparison.Ordinal));
             Equal(saved.String("table"), RecordingExport.Table(page));
             Equal(saved.String("json"), RecordingExport.Json(reading, page, "round \"one\".dm_1"));
         }

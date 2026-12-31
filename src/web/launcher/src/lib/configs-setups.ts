@@ -288,7 +288,7 @@ export function cardNote({ popularity, ...state }: SetupsState, { id, provenance
   const figures = popularity?.setups.get(id)
   const count = order === "mostImported" ? figures?.imports : order === "mostViewed" ? figures?.views : null
   return popularity && typeof count === "number"
-    ? `${order === "mostImported" ? "Imported" : "Viewed"} ${count} times in the last ${period(popularity.periodDays)}` : `As published by ${provenance.publishedBy}`
+    ? `${order === "mostImported" ? "Imported" : "Viewed"} ${count} ${count === 1 ? "time" : "times"} in the last ${period(popularity.periodDays)}` : `As published by ${provenance.publishedBy}`
 }
 
 /** Two letters or a digit for the round badge: "Iron Larks 2" is IL. */

@@ -17,7 +17,7 @@ internal static class PrivacyPresentation
     internal const string CrashTitle = "Send crash reports?";
     internal const string CrashDetail = "If the game crashes, CoD2 Unbound can send this project a report of what went wrong. It is how problems on PCs like yours get found and fixed. The choice is yours.";
     internal const string UsageTitle = "Send usage data?";
-    internal const string UsageDetail = "CoD2 Unbound can send the project a record of which screens and features you use, linked by a random install number. It shows what to fix first, and lets Player Setups show the setups players use most. The choice is yours.";
+    internal const string UsageDetail = "CoD2 Unbound can send the project a record of which screens and features you use, linked by a random install number. It shows what to fix first, and lets Player Setups show the setups players use most. Saying yes during setup includes steps you’ve already reached or skipped.";
     internal const string ChangeLater = "Either answer can be changed any time in Settings › Privacy.";
     internal const string CrashSwitch = "Send crash reports to CoD2 Unbound";
     internal const string Cod2xSwitch = "Send CoD2x crash reports to the CoD2x project";
@@ -57,7 +57,7 @@ internal static class PrivacyPresentation
     private static readonly (string, string)[] UsagePreviewRows =
     [
         ("Screens", "That the launcher was opened, at most once a day, and which screens you open, such as Servers or Settings › Display."),
-        ("Setup", "Each step you reach or skip after you say yes, and whether you picked your game folder yourself."),
+        ("Setup", "Steps you reach or skip, including earlier steps if you say yes during this setup, and whether you picked your game folder yourself."),
         ("Games", "Each game you start, with its game version (CoD2x or Original 1.3), graphics (Direct3D 9 or DirectX 7) and display mode; when it ends, whether it closed normally or unexpectedly, and how many whole minutes it ran."),
         ("Servers", "Refreshing the list, and which list was open: All, Favorites or Recent. Asking the game to join a server: how (from a list or recent history, a favorite, a link or a typed address) and its game version when known, never which server."),
         ("Player setups", "The catalogue ID of each player setup you view, try or import: the short public name in its link, such as “harrow” in cod2unbound.com/setups/harrow. That you made a loadout, checked a config, or shared or withdrew a setup, nothing more."),

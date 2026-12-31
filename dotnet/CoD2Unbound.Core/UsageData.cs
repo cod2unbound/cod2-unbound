@@ -142,6 +142,7 @@ public sealed partial class UsageData
     private Journal journal = new(JournalSchema, null, null, []);
     private volatile Answer answer = new(UsageConsent.NotAsked, null);
     private CancellationTokenSource? delivery;
+    private readonly Queue<UsageEvent> pendingSteps = new();
     private bool held = true;
 
     public UsageData(ISettingsFolder storage, UsageEndpoint? endpoint, Func<ValueTask<UsageFacts>> facts,
@@ -214,6 +215,7 @@ public sealed partial class UsageData
             if (choice == UsageConsent.No)
             {
                 Stop();
+                pendingSteps.Clear();
                 answer = new(choice, null);
                 journal = journal with { Install = null, Events = [] };
                 bool cleared = await ClearJournalAsync().ConfigureAwait(false);
@@ -226,7 +228,9 @@ public sealed partial class UsageData
             var candidate = journal with
             {
                 Install = Guid.NewGuid(),
-                Events = [new(newEventId(), stamp, new(UsageKind.TurnedOn, (int)source), machine)]
+                Events = [new(newEventId(), stamp, new(UsageKind.TurnedOn, (int)source), machine),
+                    .. pendingSteps.Where(_ => held && source == UsageSource.Setup)
+                        .Select(step => new UsageOccurrence(newEventId(), stamp, step, machine))]
             };
             if (!await WriteAsync(JournalFile, candidate).ConfigureAwait(false))
                 return false;
@@ -236,6 +240,7 @@ public sealed partial class UsageData
                 await ClearJournalAsync().ConfigureAwait(false);
                 throw;
             }
+            pendingSteps.Clear();
             journal = candidate;
             answer = new(choice, journal.Install);
             Schedule();
@@ -271,6 +276,7 @@ public sealed partial class UsageData
         try
         {
             held = value;
+            if (!held) pendingSteps.Clear();
             if (held) Stop(); else Schedule();
         }
         finally { gate.Release(); }
@@ -297,8 +303,21 @@ public sealed partial class UsageData
         finally { gate.Release(); }
     }
 
+    private async Task RememberStepAsync(UsageEvent item)
+    {
+        await gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (!held || !ShouldAsk || item.AddProperties(new(StringComparer.Ordinal)) is null) return;
+            pendingSteps.Enqueue(item);
+            if (pendingSteps.Count >= QueueLimit) pendingSteps.Dequeue();
+        }
+        finally { gate.Release(); }
+    }
+
     public Task RecordAsync(UsageEvent? item)
     {
+        if (ShouldAsk && item is { IsSetup: true }) return RememberStepAsync(item);
         if (InstallNumber is not { } install || item is null || item.Kind is
             UsageKind.AppOpened or UsageKind.TurnedOn or UsageKind.GameStarted or UsageKind.GameEnded)
             return Task.CompletedTask;

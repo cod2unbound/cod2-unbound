@@ -141,6 +141,13 @@ import Foundation
         let read = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]
         let map = (read?["maps"] as? [[String: Any]])?.first, players = map?["players"] as? [[String: Any]]
         check(read?["recording"] as? String == "a \"b\".dm_1" && (map?["kills"] as? [Any])?.count == 35 && (map?["rounds"] as? [Any])?.count == 6 && players?.count == 10, "the JSON is whole")
+        if var facts = reading.facts {
+            facts.chat = [.init(time: 100, team: true, text: "hello")]
+            let withChat = RecordingExport.json.text(.facts(facts), page: page, recording: "file", includeChat: true)
+            let saved = try JSONSerialization.jsonObject(with: Data(withChat.utf8)) as? [String: Any]
+            check((saved?["chat"] as? [[String: Any]])?.first?["text"] as? String == "hello", "selected chat is exported")
+            check(!RecordingExport.json.text(.facts(facts), page: page, recording: "file").contains("hello"), "ordinary export omits chat")
+        }
         check(players?.first?["shots"] as? Int == 287 && players?.first?["shotsAtLeast"] is NSNull && players?.last?["shots"] is NSNull, "unknown is null")
     }
 

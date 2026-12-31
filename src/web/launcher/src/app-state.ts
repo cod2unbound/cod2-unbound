@@ -18,6 +18,9 @@ import { CrashSender } from "@/lib/crash-reports.ts"
 import { browserName, displaySize, systemName } from "@/lib/report.ts"
 import { loadPart } from "@/lib/load-part.ts"
 import { crashService, usageService } from "@/lib/services.ts"
+import { features } from "@/lib/features.ts"
+import { SteamSetup } from "@/lib/setup-steam.ts"
+import { steamPlace } from "@/lib/steam-offer.ts"
 import { LauncherSettings } from "@/lib/settings.ts"
 import { browserCheck, firstVisit, phone, touchEnabled, Setup, type Question } from "@/lib/setup.ts"
 import { UsageData } from "@/lib/usage-data.ts"
@@ -97,8 +100,18 @@ export function createLauncher() {
       return false
     }
   }
+  const steamSite = `${location.origin}/steam/`
+  const steam = features.steamDownload ? new SteamSetup({
+    place: () => steamPlace({ fetch: fetch.bind(window), site: steamSite }),
+    download: async () => {
+      const { downloadFromSteam } = await loadPart(() => import("@/lib/steam-download.ts"))
+      return (language, events, signal) => downloadFromSteam(language, events, {
+        fetch: fetch.bind(window), site: steamSite, store: Cod2Fs.download, locks: navigator.locks,
+      }, signal)
+    },
+  }) : null
   const setup = new Setup({
-    paired, settings,
+    paired, settings, steam,
     questions: {
       asked: () => [...(crashes.service ? ["crash" as const] : []), ...(usage.service && settings.page.usageData === "" ? ["usage" as const] : [])],
       answer: (question, yes) => answer(question, yes, "setup"),

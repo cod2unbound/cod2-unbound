@@ -40,6 +40,7 @@ static demoFacts_t *read_all(const byte *data, size_t size)
     demoFacts_t *facts = DemoFacts_Open(from_memory, &source);
 
     assert(facts);
+    facts->wantChat = 1;
     while (DemoFacts_Read(facts, 7))
         ;
     DemoFacts_Finish(facts);
@@ -133,6 +134,9 @@ static void test_facts(void)
         assert(!facts->kills[i].teamKill);
     assert(!facts->firedCount && strstr(text, "\"fired\":[]"));
 
+    assert(facts->chatCount == 1 && !facts->chat[0].team);
+    assert(strstr(facts->chat[0].text, "MP_EXPLOSIVESPLANTED"));
+    assert(strstr(text, "\"chat\":[") && strstr(text, "\"team\":false"));
     assert(facts->bombCount == 2 && facts->bombs[0].what == DEMO_BOMB_PLANTED && facts->bombs[0].time == AT(14));
     assert(facts->bombs[1].what == DEMO_BOMB_EXPLODED && facts->bombs[1].time == AT(21) && facts->bombs[1].round == 1);
     assert(facts->killCamCount == 1 && facts->killCams[0].start == AT(18) && facts->killCams[0].end == AT(20));
@@ -785,6 +789,7 @@ static demoReader_t *copy_reader(const demoReader_t *from)
     COPY_LIST(places, 8);
     COPY_LIST(objectives, 9);
     COPY_LIST(stays, 10);
+    COPY_LIST(chat, 11);
     to->part = to->facts.partCount ? &to->facts.parts[to->facts.partCount - 1] : NULL;
     return to;
 }

@@ -127,7 +127,7 @@ export function Privacy({ launcher }: { launcher: Launcher }) {
       <Section title="What CoD2 Unbound contacts">
         <Group>
           <Row title="Recording links" detail={`Only when you choose Open Recording. The site sees your internet address and the launcher’s site. No cookies or recordings are sent. Sites asked in this tab: ${recordingSites().join(", ") || "none"}.`} />
-          {contacts(sends).map(({ who, when }) => (
+          {contacts({ ...sends, steam: features.steamDownload }).map(({ who, when }) => (
             <div key={who} className="flex min-h-10 items-center gap-3.5 px-5 py-2.25">
               <span className="w-47.5 shrink-0 text-sm">{who}</span>
               <span className="flex-1 text-control leading-help text-muted-foreground">{when}</span>

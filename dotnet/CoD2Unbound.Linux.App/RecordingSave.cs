@@ -9,7 +9,7 @@ internal sealed partial class Window
     async Task SaveStatisticsAsync(string recording, LinuxRecordingDetails details)
     {
         if (details is not { Page: { } page, Reading: { Facts: not null } reading }) return;
-        bool json = false;
+        bool json = false, includeChat = false;
         string? problem = null;
         while (ReferenceEquals(launcher.Library.Recording, details) && launcher.Library.Selected?.Name == recording)
         {
@@ -26,11 +26,14 @@ internal sealed partial class Window
                 gtk_combo_box_text_append_text(kind, "JSON");
                 gtk_combo_box_set_active(kind, json ? 1 : 0);
                 RecordingAccessible(kind, "Kind of file");
+                var chat = gtk_check_button_new_with_label("Include recorded chat");
+                gtk_toggle_button_set_active(chat, includeChat);
                 var explanation = Text("", "muted");
                 var name = Text("", "code");
                 void ShowKind()
                 {
                     json = gtk_combo_box_get_active(kind) == 1;
+                    gtk_widget_set_sensitive(chat, json);
                     suggested = RecordingExport.FileName(recording, json);
                     gtk_label_set_text(name, RecordingText.Isolated(RecordingText.Clean(suggested, 260)));
                     gtk_label_set_text(explanation, json ? RecordingExport.JsonDetail : RecordingExport.TableDetail);
@@ -38,7 +41,7 @@ internal sealed partial class Window
                 ShowKind();
                 On(kind, "changed", (Click)((_, _) => ShowKind()));
                 List<nint> body = [Text(RecordingExport.SheetMessage(page.Title)),
-                    Row(Text("Kind of file", "heading"), Space(), kind), explanation,
+                    Row(Text("Kind of file", "heading"), Space(), kind), explanation, chat,
                     Text("Name", "heading"), name, Text(RecordingExport.Note, "muted")];
                 if (problem is not null) body.Add(Text(problem, "warning"));
                 gtk_container_add(gtk_dialog_get_content_area(dialog), Card([.. body]));
@@ -47,6 +50,7 @@ internal sealed partial class Window
                 gtk_dialog_set_default_response(dialog, -3);
                 gtk_widget_show_all(dialog);
                 if (gtk_dialog_run(dialog) != -3) return;
+                includeChat = json && gtk_toggle_button_get_active(chat) != 0;
             }
             finally { gtk_widget_destroy(dialog); }
 
@@ -58,7 +62,7 @@ internal sealed partial class Window
                     break;
                 await Task.Run(() =>
                 {
-                    string text = json ? RecordingExport.Json(reading, page, recording) : RecordingExport.Table(page);
+                    string text = json ? RecordingExport.Json(reading, page, recording, includeChat) : RecordingExport.Table(page);
                     WriteStatistics(target, text);
                 });
                 Notice("Statistics saved.");

@@ -32,18 +32,18 @@ internal static partial class Program
             source.Responses[figuresSignature] = new([.. signed], finalSignature ?? figuresSignature, null);
         }
 
-        Check("signed setup figures suppress small counts independently", () =>
+        Check("signed setup figures include small positive counts", () =>
         {
             Offer(published);
             var result = Sync(Directory().LoadPopularityAsync())!;
             Equal(30, result.PeriodDays);
             Equal("2026-11-22", result.GeneratedDate);
             Equal(64L, result.Setups["player-1"].Imports);
-            Equal(null, result.Setups["player-1"].Views);
+            Equal(4L, result.Setups["player-1"].Views);
             Equal(null, result.Setups["player-2"].Imports);
             Equal(188L, result.Setups["player-2"].Views);
             Equal(5L, result.Setups["player-3"].Views);
-            Equal(false, result.Setups.ContainsKey("player-4"));
+            Equal(4L, result.Setups["player-4"].Imports);
         });
 
         Check("missing setup figures expose only featured order", () =>

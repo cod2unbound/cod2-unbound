@@ -71,6 +71,7 @@ export interface RecordedPart {
 }
 
 export interface RecordingFacts {
+  readonly chat?: readonly { time: number; team: boolean; text: string }[]
   readonly edition: string
   readonly version: string
   readonly length: number
@@ -211,6 +212,10 @@ function factsFrom(value: JsonValue): RecordingFacts {
   if (parts.length === 0) throw new Unexpected()
   return {
     edition: facts.neededText("edition"), version: facts.neededText("version"), length: facts.time("length"), parts,
+    chat: (facts.optionalList("chat") ?? []).map(item => {
+      const line = reader(item)
+      return { time: line.time("time"), team: line.flag("team"), text: line.neededText("text") }
+    }),
     players: facts.list("players").map(item => {
       const player = reader(item)
       return { id: player.neededWhole("id"), name: player.neededText("name"), team: player.text("team") }

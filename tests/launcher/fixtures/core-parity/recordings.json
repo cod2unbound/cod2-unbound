@@ -29148,10 +29148,10 @@
       }
     ],
     "message" : "Of Toujane · Search & Destroy, for teams that keep their own.",
-    "note" : "What the recording doesn’t hold is left empty, not set to 0. The players’ names are in the file. Chat isn’t.",
+    "note" : "Missing values stay blank. The file includes player names. You can include recorded chat in JSON.",
     "title" : "Save the statistics"
   },
-  "swiftRevision" : "fa81513d9c69fcf02f79ee992e26b8b7ad9b70bd",
+  "swiftRevision" : "99bdbfc177bf2f794cad800ba53373c8bd498ac8",
   "texts" : [
     {
       "runs" : [
