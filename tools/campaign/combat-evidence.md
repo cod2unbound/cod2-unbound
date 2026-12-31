@@ -62,8 +62,8 @@ example with a known missing tag to test the fallback.
 
 `init` 587–703 updates personal sight every 50 ms, waiting 200 ms when
 the squad is missing. A change of live enemy resets the personal time.
-A defined last sighting within 100 units of the living enemy refreshes
-it. The local 3,000 ms reacquisition value is assigned but never read
+A defined last sighting less than 100 units from the living enemy
+refreshes it. The local 3,000 ms reacquisition value is assigned but never read
 in that routine. The 500 ms default in `utility` 2966–2970 tests recent
 movement. The 32-unit checks at 2358–2381 concern reuse of a shooting
 position. None establishes when the engine forgets a sighting. The
@@ -76,6 +76,9 @@ commented out. The separate `interruptpoint` at 1906–2004 is called
 from line 856 and `utility` 165 and 177. It checks nearby cover and a
 visible shot, then works through 32, 64 and 96 unit steps, a node,
 a direct path and a proximate path. Both path branches can trim.
+The third direct path request, in `corner_axis` 351, is inside
+`tryReacquiringTheEnemy`. Its definition is the only occurrence of
+that name in the 277 map and animation scripts checked.
 The host's ordinary movement and visible-target search leave these
 native path choices unresolved.
 
@@ -103,7 +106,7 @@ of 4.5 and 5.5 seconds. The shared PC `FX_GetServerVisibility` checks
 the projection onto the segment, requires a distance strictly inside
 the radius and multiplies transmission. Its 80-unit default and the
 multiplayer sight cutoff of .2 are evidence for the implementation here.
-The single-player infantry threshold remains unverified. The active
+The single-player infantry threshold remains unverified. The only active
 `getfxvisibility` call in `maps/_tank` 1052–1067 scales vehicle aim
 error with a factor of four minus three times visibility.
 
@@ -115,14 +118,25 @@ acquisition of a second target. Compare infantry and tanks separately.
 ## Health shield
 
 `maps/_minefields` 56–58 and `maps/_flak88` 743–745 disable the
-shield around scripted damage and restore it afterwards. The 35%
-overlay cutoff and skill-specific protection windows in `maps/_gameskill`
-govern different decisions. The host leaves one point when a lethal
+shield around scripted damage and restore it afterwards. The 47
+`enableHealthShield` lines across 19 files specify no numeric threshold.
+`maps/_gameskill` 49, 67, 86 and 104 sets the overlay cutoff to 35%
+on Veteran and Hardened, 28% on Regular and 1% on Recruit. The overlay
+and skill-specific protection windows govern different decisions.
+The host leaves one point when a lethal
 hit lands above one health with the shield enabled. To measure the
 cutoff, capture ordinary lethal hits with known pre-hit health, damage
 and shield state, then a second hit at several delays. Include hits at
 one health and just above it. Without a health readout, report survival
 and the timing of the red overlay separately.
+
+For a repeatable comparison, stay on the gun during the Matmata bomb
+attacks. On Regular and Hardened, `maps/matmata` 1402–1415 requests 50
+damage three times, then current health plus one on each subsequent
+hit. On Veteran it asks for health plus one immediately. In the host
+on both middle skills, the sixth hit landed at one health and killed
+the player. Record the intervals between blasts, recovery, overlay
+and which blast kills. A recovery between hits changes the comparison.
 
 ## Throw decisions and flight
 
