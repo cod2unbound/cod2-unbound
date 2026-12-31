@@ -101,7 +101,11 @@ typedef struct {
     void *context;
     int64_t offset, messageOffset;
     int messages;
-    int capacity[12];
+#if COD2_X64
+    int capacity[12]; /* demofacts also uses this layout in its web worker. */
+#else
+    int capacity[11];
+#endif
 
     /* The connection, as the client keeps it */
     char *config[CONFIG_COUNT];
@@ -601,6 +605,7 @@ static void Demo_Command(demoReader_t *r, const char *command)
             r->exploded = 1;
         }
         return;
+#if COD2_X64
     case 'h':
     case 'i':
         if (r->facts.wantChat && Demo_Word(&at, word, sizeof(word))) {
@@ -612,6 +617,7 @@ static void Demo_Command(demoReader_t *r, const char *command)
             }
         }
         return;
+#endif
     default:
         return;
     }
@@ -1559,7 +1565,9 @@ void DemoFacts_Close(demoFacts_t *facts)
     free(facts->players);
     free(facts->rounds);
     free(facts->kills);
+#if COD2_X64
     free(facts->chat);
+#endif
     free(facts->bombs);
     free(facts->killCams);
     free(facts->fired);
