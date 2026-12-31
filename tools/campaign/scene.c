@@ -768,7 +768,7 @@ int SpScene(int check, int headless)
         int inputResult = Input(&player, &mission->display, check, keys, &reply);
         if (!inputResult) break;
         if (inputResult == 2) {
-            result = SpWindowMenu(1,0);
+            result = SpMissionMenu(mission->display.skill,journal.save.state.size != 0,0,NULL);
             if (result != SP_MENU_RESUME) break;
             result = 0;
             last = SDL_GetTicks();
@@ -792,7 +792,8 @@ int SpScene(int check, int headless)
         if (!briefing && !view.fixture && (world->bodies[0].dead || SpMissionOutcome() < 0)) {
             fprintf(stderr,"Campaign restart at tick %u (%s)\n",host->state.tick,
                     world->bodies[0].dead ? "player died" : "mission failed");
-            result = 20;
+            result = check || !managed ? SP_MENU_RETRY :
+                     SpMissionMenu(mission->display.skill,journal.save.state.size != 0,1,SpFailureReason());
             break;
         }
         if (!briefing && !view.fixture && (SpMissionOutcome() > 0 || mission->display.transition)) {

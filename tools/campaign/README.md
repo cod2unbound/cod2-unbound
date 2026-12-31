@@ -222,7 +222,10 @@ mouse or arrow keys and Enter. Esc goes back or pauses a running mission.
 New Game and Mission Select offer the four difficulty choices. The first
 mission in a chapter can include its briefing. Resume Game continues
 from the confirmed checkpoint in `--output/window-profile`. Restart Level
-drops that checkpoint and keeps previous ranks. Watching Credits from the
+drops that checkpoint and keeps previous ranks. From the pause menu,
+choose another unlocked mission or change difficulty. Changing difficulty
+restarts the current mission and keeps ranks earned on earlier missions.
+Watching Credits from the
 main menu leaves the current campaign intact. Use `--workers DIR` to select
 a separate directory for the menu and progress programs.
 
@@ -254,8 +257,9 @@ difficulty you chose. Leave out `--skill` when you resume.
 
 Stay clear of the recruits when shooting at the range. The mission
 checks friendly fire. In the street, use cover while your health
-recovers. When you die, the game restarts at the last confirmed
-checkpoint, or at the start of the stage if you have none.
+recovers. In a menu campaign, a failed mission offers the last confirmed
+checkpoint when available, a restart, or a return to the menu. A direct
+stage and automated runs still retry the last checkpoint or the opening.
 
 For a presentation, add `--map slideshow_earlygrad` or `--map movie_eastern`.
 Press Space, Return, Esc or a mouse button to skip. Presentation checks

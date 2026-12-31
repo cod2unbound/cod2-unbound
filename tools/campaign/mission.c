@@ -514,6 +514,14 @@ static void GiveAchievement(void)
     printf("Campaign achievement %s at tick %u\n",name,host.state.tick);
 }
 
+const char *SpFailureReason(void)
+{
+    const Setting *setting = FindSetting("ui_deadquote",0);
+    const char *text = setting ? setting->value : NULL;
+    if (text && *text == '@') ++text;
+    return text;
+}
+
 const char *SpMissionAward(unsigned index)
 {
     for (unsigned i = 0; i < mission.variables; ++i) {

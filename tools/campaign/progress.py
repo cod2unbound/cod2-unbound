@@ -177,6 +177,10 @@ def actions(build, files, stages):
     require(main['main_text'], 'credit', '"exec" "map credits"')
     require(main['resume_popmenu'], 'yes', '"exec" "loadgame_continue"')
     require(main['restart_popmenu'], 'yes', '"exec" "fast_restart"')
+    warning = difficulty['popmenu_ingame_difficulty_warning']
+    require(warning, 'yes', 'fast_restart"')
+    require(warning, 'yes', '"open" "popmenu_difficulty"')
+    require(warning, 'no', '"close" "popmenu_ingame_difficulty_warning"')
     for item in ('continue', 'next_mission'):
         require(victory['victoryscreen'], item, '"nextlevel"')
     skills = {}

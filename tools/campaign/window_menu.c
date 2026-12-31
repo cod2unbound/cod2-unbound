@@ -14,14 +14,14 @@ extern int R_HasPendingScreenshot(void);
 
 enum { RESUME, NEW_GAME, LIST, CREDITS, QUIT, BACK_TO_GAME, RESTART, YES, NO,
        SKILL, CHAPTER = SKILL + 4, LABELS = CHAPTER + 10 };
-enum { HOME, CHAPTERS, LEVELS, DIFFICULTY, CONFIRM_RESUME, PAUSE, CONFIRM_RESTART };
-enum { BACK = -1, RETURN_TO_MENU = -2 };
+enum { HOME, CHAPTERS, LEVELS, DIFFICULTY, CONFIRM_RESUME, PAUSE, CONFIRM_RESTART, FAILED, CONFIRM_CHANGE };
+enum { BACK = -1, RETURN_TO_MENU = -2, RETRY = -3, CHANGE = -4 };
 typedef struct {
     int page, unlocked;
     char label[96], preview[64];
 } Level;
 static struct {
-    int resume, skill, count;
+    int resume, skill, count, checkpoint;
     char labels[LABELS][96];
     char art[10][3][64];
     Level levels[27];
@@ -73,7 +73,8 @@ int SpWindowNext(const char *target, unsigned skill)
 }
 
 typedef struct {
-    int screen, page, chosen, cursor, count;
+    int screen, root, page, chosen, cursor, count;
+    const char *reason;
     const char *title, *text[12];
     int action[12], enabled[12];
 } Panel;
@@ -98,16 +99,29 @@ static void Open(Panel *p, int screen)
 {
     p->screen = screen;
     p->count = p->cursor = 0;
+    if (screen == HOME || screen == PAUSE || screen == FAILED) p->root = screen;
     switch (screen) {
     case HOME:
         p->title = "MENU_MAIN_MENU";
         for (int i = RESUME; i <= QUIT; ++i) Row(p,Label(i),i,i != RESUME || menu.resume);
         break;
     case PAUSE:
-        p->title = "CGAME_PAUSED";
-        Row(p,Label(BACK_TO_GAME),BACK_TO_GAME,1);
+    case FAILED:
+        p->title = screen == PAUSE ? "CGAME_PAUSED" : "GAME_MISSIONFAILED";
+        if (screen == PAUSE)
+            Row(p,Label(BACK_TO_GAME),BACK_TO_GAME,1);
+        else {
+            if (p->reason && *p->reason) Row(p,p->reason,0,-1);
+            if (menu.checkpoint) Row(p,"MENU_LOAD_LAST_SAVE",RETRY,1);
+        }
         Row(p,Label(RESTART),RESTART,1);
-        if (menu.count) Row(p,"MENU_MAIN_MENU",RETURN_TO_MENU,1);
+        if (menu.count) {
+            if (!getenv("COD2_CAMPAIGN_CREDITS") &&
+                (!getenv("COD2_CAMPAIGN_MAP") || strcmp(getenv("COD2_CAMPAIGN_MAP"),"credits")))
+                Row(p,"MENU_CHANGE_DIFFICULTY",CHANGE,1);
+            Row(p,Label(LIST),LIST,1);
+            Row(p,"MENU_MAIN_MENU",RETURN_TO_MENU,1);
+        }
         Row(p,Label(QUIT),QUIT,1);
         break;
     case CHAPTERS:
@@ -133,23 +147,31 @@ static void Open(Panel *p, int screen)
         Row(p,"MENU_BACK",BACK,1);
         p->cursor = menu.skill;
         break;
+    case CONFIRM_CHANGE:
+        p->title = "MENU_INGAME_DIFFICULTY_CHANGING";
+        Row(p,"MENU_OK",YES,1);
+        Row(p,"MENU_CANCEL",NO,1);
+        p->cursor = 1;
+        break;
     default:
         p->title = screen == CONFIRM_RESUME ? "MENU_RESUMEGAME_Q" : "MENU_RESTART_LEVEL_Q";
         Row(p,Label(YES),YES,1);
         Row(p,Label(NO),NO,1);
         p->cursor = 1;
     }
-    while (!p->enabled[p->cursor]) ++p->cursor;
+    while (p->enabled[p->cursor] <= 0) ++p->cursor;
 }
 
 enum { MORE = -3 };
 static int Select(Panel *p, int action)
 {
-    if (action == BACK || (action == NO && (p->screen == CONFIRM_RESUME || p->screen == CONFIRM_RESTART))) {
+    if (action == BACK || (action == NO && (p->screen == CONFIRM_RESUME ||
+            p->screen == CONFIRM_RESTART || p->screen == CONFIRM_CHANGE))) {
         if (p->screen == HOME) return SP_MENU_QUIT;
         if (p->screen == PAUSE) return SP_MENU_RESUME;
-        Open(p,p->screen == CONFIRM_RESTART ? PAUSE : p->screen == LEVELS ? CHAPTERS :
-             p->screen == DIFFICULTY && p->chosen >= 0 ? LEVELS : HOME);
+        if (p->screen == FAILED) return SP_MENU_RETURN;
+        Open(p,p->screen == LEVELS ? CHAPTERS :
+             p->screen == DIFFICULTY && p->chosen >= 0 ? LEVELS : p->root);
         return MORE;
     }
     char choice[40];
@@ -163,15 +185,22 @@ static int Select(Panel *p, int action)
     case CHAPTERS: p->page = action; Open(p,LEVELS); break;
     case LEVELS: p->chosen = action; Open(p,DIFFICULTY); break;
     case DIFFICULTY:
-        if (p->chosen < 0) snprintf(choice,sizeof(choice),"new %d",action);
+        if (p->chosen == CHANGE) snprintf(choice,sizeof(choice),"difficulty %d",action);
+        else if (p->chosen < 0) snprintf(choice,sizeof(choice),"new %d",action);
         else snprintf(choice,sizeof(choice),"select %d %d",p->chosen,action);
         return WriteChoice("selection",choice,SP_MENU_SELECT);
     case CONFIRM_RESUME: return WriteChoice("selection","continue",SP_MENU_SELECT);
     case PAUSE:
+    case FAILED:
+        if (action == RETRY) return SP_MENU_RETRY;
         if (action == BACK_TO_GAME) return SP_MENU_RESUME;
         if (action == RETURN_TO_MENU) return SP_MENU_RETURN;
         if (action == QUIT) return SP_MENU_QUIT;
-        Open(p,CONFIRM_RESTART);
+        Open(p,action == LIST ? CHAPTERS : action == CHANGE ? CONFIRM_CHANGE : CONFIRM_RESTART);
+        break;
+    case CONFIRM_CHANGE:
+        p->chosen = CHANGE;
+        Open(p,DIFFICULTY);
         break;
     case CONFIRM_RESTART: return SP_MENU_RESTART;
     }
@@ -204,7 +233,7 @@ static int Event(Panel *p, const SDL_Event *e)
     if (e->type == SDL_MOUSEMOTION || e->type == SDL_MOUSEBUTTONDOWN) {
         int click = e->type == SDL_MOUSEBUTTONDOWN;
         int i = click ? Hit(p,e->button.x,e->button.y) : Hit(p,e->motion.x,e->motion.y);
-        if (i >= 0 && p->enabled[i]) {
+        if (i >= 0 && p->enabled[i] > 0) {
             p->cursor = i;
             if (click && e->button.button == SDL_BUTTON_LEFT) return Select(p,p->action[i]);
         }
@@ -213,7 +242,7 @@ static int Event(Panel *p, const SDL_Event *e)
     SDL_Keycode key = e->key.keysym.sym;
     if (key == SDLK_UP || key == SDLK_DOWN) {
         do p->cursor = (p->cursor+(key == SDLK_UP ? -1 : 1)+p->count)%p->count;
-        while (!p->enabled[p->cursor]);
+        while (p->enabled[p->cursor] <= 0);
     } else if (!e->key.repeat) {
         if (key == SDLK_ESCAPE || key == SDLK_BACKSPACE) return Select(p,BACK);
         if (key == SDLK_RETURN || key == SDLK_KP_ENTER || key == SDLK_SPACE)
@@ -231,6 +260,8 @@ static void Paint(const Panel *p)
                menu.art[page-1][0],menu.art[page-1][1],Preview(p));
 }
 
+static int ChooseRow(Panel *p, int action);
+
 static int CheckInput(Panel *p, unsigned frame)
 {
     int w,h;
@@ -242,7 +273,18 @@ static int CheckInput(Panel *p, unsigned frame)
     if (frame == 10) return Event(p,&click) == MORE && p->screen == CHAPTERS;
     if (frame == 20) return Event(p,&enter) == MORE && p->screen == LEVELS;
     if (frame == 30) return Event(p,&enter) == MORE && p->screen == DIFFICULTY;
-    if (frame == 40) Open(p,PAUSE);
+    if (frame == 40) {
+        menu.checkpoint = 1;
+        Open(p,FAILED);
+        if (ChooseRow(p,RETRY) != SP_MENU_RETRY ||
+            ChooseRow(p,RESTART) != MORE || ChooseRow(p,NO) != MORE || p->screen != FAILED ||
+            ChooseRow(p,CHANGE) != MORE || p->screen != CONFIRM_CHANGE ||
+            p->action[p->cursor] != NO || ChooseRow(p,YES) != MORE || p->screen != DIFFICULTY ||
+            ChooseRow(p,BACK) != MORE || p->screen != FAILED) return 0;
+        Open(p,PAUSE);
+        if (ChooseRow(p,LIST) != MORE || ChooseRow(p,BACK) != MORE || p->screen != PAUSE ||
+            ChooseRow(p,CHANGE) != MORE || ChooseRow(p,NO) != MORE || p->screen != PAUSE) return 0;
+    }
     if (frame == 50) return Event(p,&down) == MORE && Event(p,&enter) == MORE &&
                             p->screen == CONFIRM_RESTART && p->action[p->cursor] == NO;
     if (frame == 60) return Event(p,&enter) == MORE && p->screen == PAUSE &&
@@ -300,10 +342,11 @@ static int SessionChoice(Panel *p, const char *choice)
     return (unsigned)skill < 4 ? ChooseRow(p,skill) : SP_MENU_ERROR;
 }
 
-int SpWindowMenu(int paused, int check)
+static int WindowMenu(int screen, int check, const char *reason)
 {
-    Panel panel = {0};
-    Open(&panel,paused ? PAUSE : HOME);
+    int paused = screen != HOME;
+    Panel panel = {.reason=reason};
+    Open(&panel,screen);
     SDL_SetRelativeMouseMode(SDL_FALSE);
     SDL_ShowCursor(SDL_ENABLE);
     if (paused) {
@@ -349,4 +392,16 @@ int SpWindowMenu(int paused, int check)
         if (!check && result == SP_MENU_RESUME) SDL_SetRelativeMouseMode(SDL_TRUE);
     }
     return result;
+}
+
+int SpWindowMenu(int paused, int check)
+{
+    return WindowMenu(paused ? PAUSE : HOME,check,NULL);
+}
+
+int SpMissionMenu(unsigned skill, int checkpoint, int failed, const char *reason)
+{
+    menu.checkpoint = checkpoint;
+    if (skill < 4) menu.skill = skill;
+    return WindowMenu(failed ? FAILED : PAUSE,0,reason);
 }

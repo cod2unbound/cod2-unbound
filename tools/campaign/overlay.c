@@ -122,7 +122,7 @@ void SpMenuDraw(const char *title, const char *const *labels, const int *enabled
         float width = font ? re.TextWidth(label,4096,font)*scale*sy : 0;
         float limit = (right-112-(enabled[i] ? 0 : 75))*sx;
         if (width > limit) scale *= limit/width;
-        Text(label,98,y+20,scale,!enabled[i] ? muted : i == cursor ? gold : light,0);
+        Text(label,98,y+20,scale,enabled[i] <= 0 ? muted : i == cursor ? gold : light,0);
         if (!enabled[i]) Text(Local("MENU_LOCKED"),right-42,y+20,.59f,muted,1);
     }
 }

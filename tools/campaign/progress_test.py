@@ -57,6 +57,33 @@ class ProgressTests(unittest.TestCase):
                                  {'ui/mission_select/missiondefs.menu': object()})
         self.assertEqual(art, {'MISSION_01_IMAGE': 'winter', 'MISSION_01_LEVEL_02_IMAGE': 'valid'})
 
+    def test_window_difficulty_restarts_the_current_level(self):
+        stock = (None, {}, {}, self.stages, IDENTITY)
+        with patch.object(window, 'labels', return_value=([], {})), \
+             patch.object(progress, 'replies', return_value={}):
+            menu = window.Campaign(BUILD, self.home, stock)
+        with self.assertRaises(ValueError):
+            menu.choose('difficulty 1')
+        self.assertFalse(self.file.exists())
+        self.assertEqual(menu.choose('new 3'), ('intro0', '3'))
+        before = self.file.read_bytes()
+        with self.assertRaises(ValueError):
+            menu.choose('difficulty 1')
+        self.assertEqual(self.file.read_bytes(), before)
+        self.call('complete', 'intro0')
+        # The first level has no separate button. Do not replay its briefing.
+        self.assertEqual(menu.choose('difficulty 2'), ('map0_0', '2'))
+        self.call('complete', 'map0_0')
+        for skill in (1, 0, 3, 2):
+            self.assertEqual(menu.choose(f'difficulty {skill}'), ('map0_1', str(skill)))
+            self.assertIn('stage map0_0 1 3', self.call())
+        before = self.file.read_bytes()
+        for bad in ('difficulty -1', 'difficulty 4', 'difficulty 1 map0_0', 'difficulty 2;quit'):
+            with self.assertRaises(ValueError):
+                menu.choose(bad)
+            self.assertEqual(self.file.read_bytes(), before)
+        self.assertEqual(self.marker.read_bytes(), b'untouched')
+
     def test_window_choices_and_checkpoint_ownership(self):
         # The first button of a chapter selects its introduction.
         buttons = {s.name: '@LABEL' for s in self.stages if s.page and s.level != 1}

@@ -76,6 +76,13 @@ class Campaign:
             pass
         elif selection == 'restart':
             self.profile('restart_level')
+        elif match := re.fullmatch(r'difficulty ([0-3])', selection):
+            # Select the actual stage, not its chapter's introductory film.
+            # The progress worker keeps earned ranks and drops the old inputs.
+            current = self.profile('continue')[0].split()[1]
+            if not any(stage.name == current and stage.level for stage in self.stages):
+                raise ValueError('Choose a difficulty during a mission.')
+            self.profile('select', current, int(match[1]))
         elif match := re.fullmatch(r'new ([0-3])', selection):
             self.profile('new', skill=int(match[1]))
         elif match := re.fullmatch(r'select ([0-9]{1,2}) ([0-3])', selection):
