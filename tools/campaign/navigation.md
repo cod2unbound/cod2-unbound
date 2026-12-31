@@ -194,6 +194,10 @@ choices. These are test inputs, pending measurements against gameplay.
   `surfaceflags.c`. In Silotown, the barrier behind the player uses
   playerclip. The squad can still follow. The input driver caches
   its own hull results and shares script closures and danger zones.
+  Moving brushes invalidate the affected player links. The driver
+  checks them before its next command using the presentation trace
+  stamps. Simulation checks only soldier hulls, so replaying recorded
+  commands uses the same collision query numbers as live movement.
   Soldiers check visibility with the local `SightTracePassed` mask
   0x02801803. This keeps closed `clip_nosight_metal` bunker doors
   opaque. After a clear trace, acquisition and tracking require at

@@ -501,15 +501,36 @@ static void CheckHull(Nav *g, const NavNode *from, NavLink *e, int hull)
         e->collision = 0;
 }
 
+enum { PLAYER_UNCHECKED = 255 };
+
 void NavCheckLink(Nav *g, const NavNode *from, NavLink *e)
 {
     CheckHull(g,from,e,0);
     if (g->playerPaths) {
-        NavLink player = *e;
-        CheckHull(g,from,&player,NAV_PLAYER);
-        e->playerCollision = player.collision;
-        e->playerStances = player.stances;
+        e->playerCollision = PLAYER_UNCHECKED;
+        g->playerDirty = 1;
     }
+}
+
+/* Moving brushes invalidate both hulls during simulation. Recheck the
+   driver's hull only during input, with the presentation trace stamps.
+   Replay consumes recorded commands and never runs the driver. */
+void NavCheckPlayerLinks(Nav *g)
+{
+    if (g->playerPaths && !g->playerDirty) return;
+    for (unsigned i = 0; i < g->count; ++i) {
+        const NavNode *from = g->nodes+i;
+        for (unsigned j = 0; j < from->count; ++j) {
+            NavLink *e = g->links+from->first+j;
+            if (g->playerPaths && e->playerCollision != PLAYER_UNCHECKED) continue;
+            NavLink player = *e;
+            CheckHull(g,from,&player,NAV_PLAYER);
+            e->playerCollision = player.collision;
+            e->playerStances = player.stances;
+        }
+    }
+    g->playerPaths = 1;
+    g->playerDirty = 0;
 }
 
 /* Retest each affected link once. A single enclosing box would also

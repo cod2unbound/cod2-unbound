@@ -526,6 +526,7 @@ static void CrowdedStart(void)
     g.groundMarks = g.playerPaths = 1;
     wall = 11;
     NavCheckLink(&g,nodes,&edge);
+    NavCheckPlayerLinks(&g);
     assert(!edge.collision && edge.playerCollision == 2);
     memcpy(p,nodes[0].pos,sizeof(nodes[0].pos));
     a->anchor = 0;
@@ -540,6 +541,7 @@ static void CrowdedStart(void)
     assert(a->arrived && NavDistance2(p,nodes[1].pos) <= .01f);
     wall = 12;
     NavCheckLink(&g,nodes,&edge);
+    NavCheckPlayerLinks(&g);
     assert(edge.collision == 2 && edge.playerCollision == 2);
     SpEnd(&h);
 }

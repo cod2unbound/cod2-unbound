@@ -26,12 +26,15 @@ static void StairRoute(void)
     Nav g = {.count=2, .nodes=nodes, .links=links, .groundMarks=1, .playerPaths=1,
              .trace=StairFlight, .context=&closed};
     NavCheckLinks(&g);
+    NavCheckPlayerLinks(&g);
     assert(!links[0].collision && !links[1].collision && !links[0].playerCollision);
     closed = 1;
     NavCheckLinks(&g);
+    NavCheckPlayerLinks(&g);
     assert(links[0].collision && links[1].collision && links[1].playerCollision);
     closed = g.groundMarks = 0;
     NavCheckLinks(&g);
+    NavCheckPlayerLinks(&g);
     assert(links[0].collision && links[1].collision);
 }
 
@@ -43,6 +46,12 @@ static int Lip(void *context, const float *a, const float *b, int stance)
     return *(int *)context && a[0] > 0 && a[0] < 16 && b[0] >= 16;
 }
 
+static void CheckLanding(Nav *g)
+{
+    NavCheckLink(g,g->nodes,g->links);
+    NavCheckPlayerLinks(g);
+}
+
 static void Landing(void)
 {
     NavNode nodes[] = {{.pos={0,0,64}, .count=1, .type="Negotiation End"},
@@ -51,24 +60,24 @@ static void Landing(void)
     int lip = 1;
     Nav g = {.count=2, .nodes=nodes, .links=&edge, .groundMarks=1, .playerPaths=1,
              .trace=Lip, .context=&lip};
-    NavCheckLink(&g,nodes,&edge);
+    CheckLanding(&g);
     assert(edge.collision && !edge.playerCollision);
     nodes[0].type = "Negotiation Begin";
-    NavCheckLink(&g,nodes,&edge);
+    CheckLanding(&g);
     assert(edge.collision && !edge.playerCollision);
     /* A short rise out of the landing can hide the same obstruction.
        The feet follow the ground between the authored heights. */
     nodes[0].type = "Negotiation End";
     nodes[0].pos[2] = 29;
     nodes[1].pos[2] = 46;
-    NavCheckLink(&g,nodes,&edge);
+    CheckLanding(&g);
     assert(edge.collision && !edge.playerCollision);
     /* A path can also enter the upper landing from below without
        taking the climb. A clear chord can hide a blocked uphill step. */
     nodes[0].type = "Path";
     nodes[1].type = "Negotiation End";
     nodes[0].pos[2] = 26;
-    NavCheckLink(&g,nodes,&edge);
+    CheckLanding(&g);
     assert(edge.collision && !edge.playerCollision);
     nodes[0].type = "Negotiation End";
     nodes[1].type = "Path";
@@ -77,17 +86,17 @@ static void Landing(void)
        descent must continue to require support along the way. */
     lip = 2;
     nodes[0].pos[2] = nodes[1].pos[2];
-    NavCheckLink(&g,nodes,&edge);
+    CheckLanding(&g);
     assert(!edge.collision && !edge.playerCollision);
     nodes[0].pos[2] += 64;
-    NavCheckLink(&g,nodes,&edge);
+    CheckLanding(&g);
     assert(edge.collision && !edge.playerCollision);
     lip = 0;
-    NavCheckLink(&g,nodes,&edge);
+    CheckLanding(&g);
     assert(!edge.collision);
     lip = 1;
     g.groundMarks = 0;
-    NavCheckLink(&g,nodes,&edge);
+    CheckLanding(&g);
     assert(!edge.collision);
 }
 
@@ -115,23 +124,34 @@ static void ChangedBrushes(void)
     };
     NavLink links[] = {{.to=1}, {.to=2,.blocked=1}, {.to=3}};
     int calls = 0;
-    Nav g = {.nodes=nodes, .links=links, .count=4, .edges=3, .playerPaths=1,
+    Nav g = {.nodes=nodes, .links=links, .count=4, .edges=3,
              .trace=Count, .context=&calls};
     NavBounds boxes[] = {
         {{-80,-1,-1},{-60,1,1}}, {{-70,0,0},{-50,1,1}}, {{100,0,0},{101,1,1}}
     };
+    /* Starting the driver after a restore must leave soldier links alone. */
+    NavCheckPlayerLinks(&g);
+    assert(calls == 3 && !links[0].collision && links[2].playerCollision);
+    calls = 0;
     NavCheckNear(&g,boxes,3);
+    /* A moving door must not spend any simulation queries on the
+       driver's hull. Replay has no driver to repeat those traces. */
+    assert(calls == 2);
+    NavCheckPlayerLinks(&g);
     assert(calls == 4); /* Each affected link once per hull, even with overlapping bounds. */
     assert(links[0].collision && !links[0].playerCollision);
-    assert(!links[1].collision && !links[1].playerCollision && links[1].blocked);
+    assert(!links[1].collision && links[1].playerCollision && links[1].blocked);
     assert(!links[2].collision && links[2].playerCollision);
     NavCheckNear(&g,boxes,0);
+    NavCheckPlayerLinks(&g);
     assert(calls == 4);
     /* A second door can move into just the sidestep at a scripted mark. */
     nodes[1].type = "Scripted";
     g.groundMarks = 1;
     NavBounds beside = {{-20,5,0},{-19,7,1}};
     NavCheckNear(&g,&beside,1);
+    assert(calls == 5);
+    NavCheckPlayerLinks(&g);
     assert(calls == 6 && links[1].collision && links[1].playerCollision && links[1].blocked);
 }
 
@@ -191,10 +211,12 @@ int main(void)
     player.stances |= NAV_PLAYER;
     closed = 2;
     NavCheckLinks(&g);
+    NavCheckPlayerLinks(&g);
     assert(NavNext(&g,0,3,a,NULL) == 1 && NavNext(&g,0,3,player,NULL) == 2);
     assert(!NavOpen(&g,0,2,a) && !NavOpen(&g,0,1,player));
     closed = 0;
     NavCheckLinks(&g);
+    NavCheckPlayerLinks(&g);
     assert(NavOpen(&g,0,2,a) && NavOpen(&g,0,1,player));
     links[2].blocked = links[3].blocked = links[4].blocked = 1;
     assert(NavNext(&g, 0, 3, a, NULL) < 0);
@@ -213,11 +235,13 @@ int main(void)
     assert(NavClaim(&g, 1, a));
     closed = 1;
     NavCheckLinks(&g);
+    NavCheckPlayerLinks(&g);
     assert(!NavOpen(&g, 0, 1, a) && NavNext(&g, 0, 3, a, NULL) == 2);
     links[0].blocked = 1;
     assert(NavNext(&g, 0, 3, a, &cost) == 3 && cost == 8);
     closed = 0;
     NavCheckLinks(&g);
+    NavCheckPlayerLinks(&g);
     assert(NavNext(&g, 0, 3, a, NULL) == 1);
     NavAgent neutral = a;
     neutral.team = NAV_NEUTRAL;

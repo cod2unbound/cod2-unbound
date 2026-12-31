@@ -27,8 +27,6 @@ static struct {
 int SpDriveStart(Nav *g)
 {
     driver.graph = g;
-    g->playerPaths = 1;
-    NavCheckLinks(g);
     driver.node = driver.from = driver.goal = driver.avoid = -1;
     const char *p = getenv("COD2_CAMPAIGN_ROUTE");
     while (p && *p) {
@@ -408,6 +406,7 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
 
 void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
 {
+    NavCheckPlayerLinks(driver.graph);
     SpHost *h = m->world->host;
     const float *p = h->entities[0].pose.origin;
     unsigned now = h->state.tick;
