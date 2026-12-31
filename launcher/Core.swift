@@ -2104,6 +2104,7 @@ struct CampaignProgress: Decodable, Sendable {
     let skill: Int
     let saved: Int64
     let checkpoint: Bool
+    let revision: Int64?
 
     static let difficulties = ["Recruit", "Regular", "Hardened", "Veteran"]
     static let descriptions = ["For your first campaign.", "For a steady challenge.",
@@ -2111,8 +2112,9 @@ struct CampaignProgress: Decodable, Sendable {
 
     var valid: Bool {
         guard missions.count == 27, missions[0].unlocked, Self.difficulties.indices.contains(skill),
-              (0...253402300799).contains(saved), !checkpoint || resume != nil,
+              (0...253402300799).contains(saved), !checkpoint || resume != nil, checkpoint == (revision != nil),
               resume.map({ (0...missions.count).contains($0) }) ?? true else { return false }
+        if let revision, revision < 0 || revision / 1_000_000_000 != saved { return false }
         return missions.allSatisfy {
             (0...4).contains($0.rank) && !$0.title.isEmpty && !$0.chapter.isEmpty &&
             $0.title.utf8.count <= 512 && $0.chapter.utf8.count <= 512
@@ -2120,7 +2122,11 @@ struct CampaignProgress: Decodable, Sendable {
     }
 
     func arguments(_ choice: CampaignChoice) -> [String]? {
-        let confirmation = requiresWarning(choice) ? ["--replace", String(saved)] : []
+        var confirmation: [String] = []
+        if requiresWarning(choice) {
+            guard let revision else { return nil }
+            confirmation = ["--replace", String(revision)]
+        }
         switch choice {
         case .resume:
             return resume == nil ? nil : ["--campaign", "continue"]

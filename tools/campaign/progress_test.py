@@ -1,5 +1,6 @@
 """Campaign state machine tests use synthetic map names and a private profile."""
 from pathlib import Path
+import os
 import struct
 import sys
 import tempfile
@@ -132,13 +133,16 @@ class ProgressTests(unittest.TestCase):
         with patch.object(window, 'labels', return_value=(['@LABEL']*23, buttons)), \
              patch.object(progress, 'replies', return_value={}):
             saved = window.Campaign(BUILD, one, stock)
+        slot = one/'campaign-local/current.sp'
+        first = 1750000000123456000
+        os.utime(slot, ns=(first, first))
         info = saved.launcher_status({})
         self.assertTrue(info['checkpoint'])
         for action, index in (('new', None), ('select', 0)):
             with self.assertRaises(ValueError):
                 saved.launcher_choice(action, 0, index)
             with self.assertRaises(ValueError):
-                saved.launcher_choice(action, 0, index, info['saved']-1)
+                saved.launcher_choice(action, 0, index, info['revision']-1)
             self.assertEqual(saved.launcher_status({}), info)
         self.assertRegex(menu.manifest(slots=True).splitlines()[-4], rb'^saved 0 3 [0-9]+$')
         self.assertEqual(menu.choose('load 1'), ('map0_0', '3'))
@@ -149,9 +153,17 @@ class ProgressTests(unittest.TestCase):
         for choice in ('load 0', 'load 5', 'load ../1', 'load 2', 'load 1;quit'):
             with self.assertRaises(ValueError):
                 menu.choose(choice)
-        self.assertEqual(saved.launcher_choice('new', 0, None, info['saved']), ('intro0', '0'))
+        # Two different checkpoints can share the time displayed by the launcher.
+        later = first + 500000000
+        os.utime(slot, ns=(later, later))
+        updated = saved.launcher_status({})
+        self.assertEqual(updated['saved'], info['saved'])
+        before = slot.read_bytes()
+        with self.assertRaisesRegex(ValueError, 'checkpoint changed'):
+            saved.launcher_choice('new', 0, None, info['revision'])
+        self.assertEqual(slot.read_bytes(), before)
+        self.assertEqual(saved.launcher_choice('new', 0, None, updated['revision']), ('intro0', '0'))
         self.assertFalse(saved.launcher_status({})['checkpoint'])
-        slot = one/'campaign-local/current.sp'
         slot.write_bytes(slot.read_bytes()[:-1])
         self.assertEqual(menu.manifest(slots=True).splitlines()[-4], b'damaged')
         with self.assertRaises(ValueError):

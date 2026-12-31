@@ -135,7 +135,7 @@ enum LaunchParity {
             precondition(access.state == expected)
             var row: [String: Any] = ["input": input, "state": access.state]
             if case .ready(let progress) = access {
-                let confirmation = replacement ? ["--replace", "123456789"] : []
+                let confirmation = replacement ? ["--replace", "123456789987654321"] : []
                 precondition(progress.arguments(.mission(26, 1)) == nil)
                 precondition(progress.arguments(.mission(-1, 1)) == nil)
                 precondition(progress.arguments(.new(4)) == nil)
@@ -165,11 +165,17 @@ enum LaunchParity {
         input["saved"] = 123456789
         try check(input, "ready")
         input["checkpoint"] = true
+        try check(input, "unavailable")
+        input["revision"] = Int64(123456790000000000)
+        try check(input, "unavailable")
+        input["revision"] = Int64(123456789987654321)
         try check(input, "ready", true)
         input["resume"] = 28
         try check(input, "unavailable")
         input["resume"] = 27
         input["checkpoint"] = false
+        try check(input, "unavailable")
+        input["revision"] = NSNull()
         try check(input, "ready")
         input["skill"] = 4
         try check(input, "unavailable")

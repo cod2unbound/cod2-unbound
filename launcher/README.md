@@ -489,7 +489,10 @@ missions, ranks and the last save time. Check that the first mission is
 open on a fresh profile. Continue keeps the saved skill. A new game or a
 different mission offers all four difficulties. With an active checkpoint,
 cancel the warning and check Continue again before trying Start over.
-A changed save time must stop the launch. The worker checks the mission
+A changed save time must stop the launch, even within the same second.
+Display `saved` in seconds. Pass the checkpoint's integer `revision`
+unchanged to `--replace` so the worker can compare the full file timestamp.
+The worker checks the mission
 number and unlock state again. Keep the saved game when changing folders.
 
 Build the plain native campaign following the [campaign instructions](../tools/campaign/README.md). The staging tool copies a fixed

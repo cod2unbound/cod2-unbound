@@ -99,9 +99,14 @@ class Campaign:
                                    unlocked=unlocked, rank=rank)
         if len(missions) != 27 or None in missions:
             raise ValueError('The campaign mission list is incomplete.')
-        saved, resume = 0, None
+        saved, resume, revision = 0, None, None
         if name != '-' and finished == '0':
-            saved = int((self.home/'campaign-local/current.sp').stat().st_mtime)
+            # Keep the display time separate. A second save can land in the
+            # same second while the replacement warning is on screen.
+            stamp = (self.home/'campaign-local/current.sp').stat().st_mtime_ns
+            saved = stamp // 1_000_000_000
+            if int(tick) > 0:
+                revision = stamp
             if name in self.choices:
                 resume = list(self.choices).index(name)
             else:
@@ -109,7 +114,7 @@ class Campaign:
                 if resume < 0:  # Final presentation or credits.
                     resume = len(missions)
         return dict(version=1, state='ready', resume=resume, skill=int(skill), saved=saved,
-                    checkpoint=resume is not None and int(tick) > 0, missions=missions)
+                    checkpoint=revision is not None, revision=revision, missions=missions)
 
     def launcher_choice(self, action, skill, index, replace=None):
         """Pass only recognized actions to the same worker as the game menu."""
@@ -117,8 +122,7 @@ class Campaign:
             return self.choose('continue')
         if skill in range(4):
             status = self.launcher_status({})
-            expected = status['saved'] if status['checkpoint'] else None
-            if replace != expected:
+            if replace != status['revision']:
                 raise ValueError('The checkpoint changed. Check your campaign before starting over.')
             if action == 'new' and index is None:
                 return self.choose(f'new {skill}')

@@ -312,7 +312,7 @@ def main():
     parser.add_argument('--session', type=Path, help='Check menu handoffs with a directory of private routes')
     parser.add_argument('--campaign', choices=('status', 'continue', 'new', 'select'),
                         help='Read launcher progress or start a campaign choice')
-    parser.add_argument('--replace', type=int, help='Confirmed checkpoint time when starting over')
+    parser.add_argument('--replace', type=int, help='Confirmed checkpoint revision when starting over')
     parser.add_argument('--mission', type=int, choices=range(27), help='Installed mission button, starting at zero')
     parser.add_argument('--menu', action='store_true', help='Start at the campaign menu')
     parser.add_argument('--workers', type=Path, help='Headless build with the menu and progress workers')
