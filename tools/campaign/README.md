@@ -398,7 +398,9 @@ to exercise normal recovery, including in a session.
 Use `--drive-seed 1` with `--check --drive` to repeat the client's random
 sequence on the same build. Pitch variation and busy channels can change
 when the script receives a sound completion. Seeded drives advance the
-offline mixer by one simulation interval each tick. The seed is an
+offline mixer and its channel clock by one simulation interval each
+tick. They wait for streamed audio to decode before mixing that interval.
+Live play still uses the system clock. The seed is an
 unsigned 32-bit integer. Without it the client seeds from the clock.
 The mission and soldier simulations keep their own seeds. Repeating a
 seed does not restore a saved position or guarantee identical play

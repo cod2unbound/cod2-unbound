@@ -26,6 +26,8 @@ function(campaign_native_client)
   list(APPEND sources "${dir}/briefing_audio.c")
   list(FILTER sources EXCLUDE REGEX "/PC/win32/snd_driver[.]c$")
   list(APPEND sources "${dir}/briefing_driver.c")
+  list(FILTER sources EXCLUDE REGEX "/PC/snd[.]c$")
+  list(APPEND sources "${dir}/sound_clock.c")
   # Count elapsed time, not the driver's submitted buffers. The latter
   # include queued sound and stop advancing during a silent film tail.
   list(FILTER sources EXCLUDE REGEX "/PC/win32/cinematics[.]c$")
