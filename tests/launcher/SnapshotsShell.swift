@@ -286,6 +286,9 @@ extension Snapshots {
             print("PASS: the player card saves the name as you type, refuses quotes, and Done closes it")
 
             // Jump to…: finds servers in memory, moves with ↓, Return opens, Escape closes.
+            // Skip for Now left this preview without a key. Restore the seeded state so
+            // the missing-key question does not come before the server password.
+            model.keyVerified = true
             model.showJump()
             await settle(900)
             try require(model.jumpPresented, "⌘K's action opens Jump to…")
