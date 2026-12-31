@@ -29,7 +29,7 @@ sha256sum --strict -c pins
 # Publish for a different RID in an isolated copy. The portable lockfiles in
 # the checkout must stay unchanged, even if restore or compilation fails.
 cd "$root"
-cp --parents RELEASE_VERSION dotnet/{Directory.Build.props,NuGet.Config,global.json} \
+cp --parents RELEASE_VERSION dotnet/{Directory.Build.props,NuGet.Config,global.json,CampaignProcess.cs} \
     dotnet/CoD2Unbound.Windows/Platform/WindowsUdpTransport.cs \
     launcher/Resources/Fonts/CourierPrime-*.ttf \
     launcher/Resources/{ConfigCatalog,ConfigRulesets,ConfigOptimizer,WeaponNames}.json "$work"
