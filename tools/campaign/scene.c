@@ -388,7 +388,8 @@ static int JournalStart(Journal *j, const char *map)
 {
     const char *profile = getenv("COD2_CAMPAIGN_PROFILE");
     j->home = profile ? profile : getenv("COD2_CAMPAIGN_HOME");
-    const char *resume = profile ? profile : getenv("COD2_CAMPAIGN_RESUME");
+    const char *slot = profile ? getenv("COD2_CAMPAIGN_READ_SLOT") : NULL;
+    const char *resume = slot ? slot : profile ? profile : getenv("COD2_CAMPAIGN_RESUME");
     SpSave *s = &j->save;
     const char *selected = getenv("COD2_CAMPAIGN_SKILL");
     if (selected && (strlen(selected) != 1 || *selected < '0' || *selected > '3')) return 0;
@@ -398,7 +399,7 @@ static int JournalStart(Journal *j, const char *map)
     strcpy(s->map,map);
     if (resume) {
         SpResult r = SpReadSave(resume,0,map,s->content,s);
-        if (r == SP_OK && (!profile || s->state.size)) r = SpCheckInputs(s);
+        if (r == SP_OK && (slot || !profile || s->state.size)) r = SpCheckInputs(s);
         if (r != SP_OK || s->progress.size != (profile ? SP_PROGRESS_BYTES : 4) || (skill = SpWord(s->progress.data)) > 3) {
             fprintf(stderr,"Cannot resume campaign. %s\n",SpMessage(r == SP_OK ? SP_DAMAGED : r));
             return 0;
@@ -645,7 +646,8 @@ int SpScene(int check, int headless)
     int briefing = !strncmp(map, "movie_", 6) || !strncmp(map, "slideshow_", 10);
     if (headless && briefing) return 2;
     Journal journal = {.disabled = briefing || view.fixture};
-    if (!journal.disabled && !JournalStart(&journal,map)) return 1;
+    int loading = managed && getenv("COD2_CAMPAIGN_READ_SLOT");
+    if (!journal.disabled && !JournalStart(&journal,map)) return loading ? SP_MENU_LOAD_ERROR : 1;
     if (credits) journal.disabled = 1;
     SpSetLineTrace(SpLine);
     SpSetMaskedLine(SpLineMask);
@@ -715,7 +717,11 @@ int SpScene(int check, int headless)
         if (journal.save.state.size) {
             if (!Restore(&journal,&view,&player)) {
                 fprintf(stderr,"Campaign resume could not reconstruct the checkpoint.\n");
-                return 1;
+                return loading ? SP_MENU_LOAD_ERROR : 1;
+            }
+            if (loading && SpPublish(journal.home,&journal.save) != SP_OK) {
+                fprintf(stderr,"Could not make the verified save the current checkpoint.\n");
+                return SP_MENU_LOAD_ERROR;
             }
             if (!view.training) end = host->state.tick + 100;
         } else Publish(&journal,mission,&player);
@@ -773,7 +779,7 @@ int SpScene(int check, int headless)
         int inputResult = Input(&player, &mission->display, check, keys, &reply);
         if (!inputResult) break;
         if (inputResult == 2) {
-            result = SpMissionMenu(mission->display.skill,journal.save.state.size != 0,0,NULL);
+            result = SpMissionMenu(mission->display.skill,&journal.save,0,NULL);
             if (result != SP_MENU_RESUME) break;
             result = 0;
             last = SDL_GetTicks();
@@ -798,7 +804,7 @@ int SpScene(int check, int headless)
             fprintf(stderr,"Campaign restart at tick %u (%s)\n",host->state.tick,
                     world->bodies[0].dead ? "player died" : "mission failed");
             result = check || !managed ? SP_MENU_RETRY :
-                     SpMissionMenu(mission->display.skill,journal.save.state.size != 0,1,SpFailureReason());
+                     SpMissionMenu(mission->display.skill,&journal.save,1,SpFailureReason());
             break;
         }
         if (!briefing && !view.fixture && (SpMissionOutcome() > 0 || mission->display.transition)) {

@@ -65,6 +65,15 @@ previous generation. This rolls back the private profile together with
 its checkpoint. The tool verifies that generation in a fresh worker
 before writing anything and keeps the backup intact.
 
+The native window can keep four additional copies under `slot-1` through
+`slot-4` in the same profile. Each uses the atomic writer and the same
+content, version and integrity checks as Continue. Save uses the published
+input prefix, excluding later play and unconfirmed requests. Load uses
+the selected copy's original progress to reconstruct the mission. After
+verification it publishes that snapshot to the active profile, including
+the ranks at the time of saving. The selected copy stays intact. Campaign
+options are stored separately and survive a load.
+
 Version 35 leaves the number of rendered bullet marks out of the replay
 check. The same shots can leave different numbers of marks with and without
 a window. Shots and projectiles are still checked. Start fresh after version 34.

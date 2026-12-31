@@ -2,9 +2,11 @@
    and validated profile. No command strings enter this event loop. */
 #include "probe.h"
 #include "window_menu.h"
+#include "progress.h"
 #include "window_controls.h"
 #include <SDL_events.h>
 #include <SDL_timer.h>
+#include <time.h>
 
 extern SDL_Window *sdl_gl_window;
 extern refexport_t re;
@@ -16,19 +18,35 @@ extern int R_HasPendingScreenshot(void);
 enum { RESUME, NEW_GAME, LIST, CREDITS, QUIT, BACK_TO_GAME, RESTART, YES, NO,
        SKILL, CHAPTER = SKILL + 4, LABELS = CHAPTER + 10 };
 enum { HOME, CHAPTERS, LEVELS, DIFFICULTY, CONFIRM_RESUME, PAUSE, CONFIRM_RESTART, FAILED, CONFIRM_CHANGE,
-       OPTIONS, CONTROLS, CAPTURE_KEY, SWAP_KEYS, RESET_KEYS };
+       OPTIONS, CONTROLS, CAPTURE_KEY, SWAP_KEYS, RESET_KEYS, LOAD_LIST, SAVE_LIST,
+       CONFIRM_LOAD, CONFIRM_SAVE, SAVE_RESULT, LOAD_ERROR };
 enum { BACK = -1, RETURN_TO_MENU = -2, RETRY = -3, CHANGE = -4, EDIT_OPTIONS = -5,
-       EDIT_KEYS = -6, MORE_KEYS = -7, DEFAULT_KEYS = -8 };
+       EDIT_KEYS = -6, MORE_KEYS = -7, DEFAULT_KEYS = -8, PICK_SAVE = -9, PICK_LOAD = -10 };
 typedef struct {
     int page, unlocked;
     char label[96], preview[64];
 } Level;
+typedef struct {
+    int level, skill;
+    char date[32];
+} Slot;
 static struct {
-    int resume, skill, count, checkpoint;
+    int resume, skill, count, checkpoint, slots, current;
+    const SpSave *running;
+    Slot saved[SP_SLOTS];
     char labels[LABELS][96];
     char art[10][3][64];
     Level levels[27];
 } menu;
+
+static void DescribeSlot(Slot *slot, int level, int skill, time_t stamp)
+{
+    slot->level = level;
+    slot->skill = skill;
+    struct tm *local = localtime(&stamp);
+    if (!local || !strftime(slot->date,sizeof(slot->date),"%Y-%m-%d %H:%M",local))
+        slot->date[0] = 0;
+}
 
 int SpWindowRead(void)
 {
@@ -55,6 +73,23 @@ int SpWindowRead(void)
             ++levels[level->page-1] > 10)
             return 0;
     }
+    menu.slots = getenv("COD2_CAMPAIGN_SLOTS") != NULL;
+    if (menu.slots) {
+        if (!fgets(line,sizeof(line),stdin) ||
+            sscanf(line,"slots %d %d",&menu.current,&menu.checkpoint) != 2 ||
+            menu.current < -1 || menu.current >= menu.count || menu.checkpoint < 0) return 0;
+        for (int i = 0; i < SP_SLOTS; ++i) {
+            if (!fgets(line,sizeof(line),stdin)) return 0;
+            int level, skill;
+            long long stamp;
+            if (!strncmp(line,"empty",5)) menu.saved[i].level = -1;
+            else if (!strncmp(line,"damaged",7)) menu.saved[i].level = -2;
+            else if (sscanf(line,"saved %d %d %lld",&level,&skill,&stamp) == 3 &&
+                     (unsigned)level < menu.count && (unsigned)skill < 4)
+                DescribeSlot(menu.saved+i,level,skill,(time_t)stamp);
+            else return 0;
+        }
+    }
     return 1;
 }
 
@@ -77,7 +112,7 @@ int SpWindowNext(const char *target, unsigned skill)
 
 typedef struct {
     int screen, root, page, chosen, cursor, count;
-    int bank, capture, code;
+    int bank, capture, code, slot, saved;
     const char *reason, *values[12];
     const char *title, *text[12];
     int action[12], enabled[12];
@@ -115,6 +150,7 @@ static void Open(Panel *p, int screen)
     case HOME:
         p->title = "MENU_MAIN_MENU";
         for (int i = RESUME; i < QUIT; ++i) Row(p,Label(i),i,i != RESUME || menu.resume);
+        if (menu.slots) Row(p,"MENU_LOADGAME",PICK_LOAD,1);
         Row(p,"MENU_OPTIONS",EDIT_OPTIONS,1);
         Row(p,Label(QUIT),QUIT,1);
         break;
@@ -133,10 +169,56 @@ static void Open(Panel *p, int screen)
                 (!getenv("COD2_CAMPAIGN_MAP") || strcmp(getenv("COD2_CAMPAIGN_MAP"),"credits")))
                 Row(p,"MENU_CHANGE_DIFFICULTY",CHANGE,1);
             Row(p,Label(LIST),LIST,1);
+            if (menu.slots) {
+                if (screen == PAUSE && menu.current >= 0 && menu.checkpoint &&
+                    getenv("COD2_CAMPAIGN_PROFILE"))
+                    Row(p,"MENU_SAVE",PICK_SAVE,1);
+                Row(p,"MENU_LOADGAME",PICK_LOAD,1);
+            }
             if (screen == PAUSE) Row(p,"MENU_OPTIONS",EDIT_OPTIONS,1);
             Row(p,"MENU_MAIN_MENU",RETURN_TO_MENU,1);
         }
         Row(p,Label(QUIT),QUIT,1);
+        break;
+    case LOAD_LIST:
+    case SAVE_LIST: {
+        int load = screen == LOAD_LIST, offered = 0;
+        p->title = load ? "MENU_LOADGAME" : "Save last checkpoint";
+        if (load && menu.checkpoint && menu.current >= 0)
+            Value(p,menu.levels[menu.current].label,0,"MENU_LOAD_LAST_SAVE");
+        for (int i = 0; i < SP_SLOTS; ++i) {
+            Slot *slot = menu.saved+i;
+            if (slot->level >= 0)
+                Value(p,menu.levels[slot->level].label,i+1,slot->date);
+            else if (slot->level == -2)
+                Row(p,"Cannot read this save",i+1,load ? -1 : 1);
+            else if (!load && !offered) {
+                Row(p,"New save",i+1,1);
+                offered = 1;
+            }
+        }
+        if (!p->count) Row(p,"No saved games",0,-1);
+        Row(p,"MENU_BACK",BACK,1);
+        break;
+    }
+    case CONFIRM_SAVE:
+    case CONFIRM_LOAD: {
+        Slot *slot = menu.saved+p->slot-1;
+        p->title = screen == CONFIRM_LOAD ? "Restore this campaign and its ranks?" : "Replace this save?";
+        if (slot->level >= 0) {
+            Row(p,menu.levels[slot->level].label,0,-1);
+            p->values[0] = Label(SKILL+slot->skill);
+        }
+        Row(p,Label(YES),YES,1);
+        Row(p,"MENU_CANCEL",BACK,1);
+        p->cursor = p->count-1;
+        break;
+    }
+    case SAVE_RESULT:
+    case LOAD_ERROR:
+        p->title = screen == LOAD_ERROR ? "Could not load this save" :
+                   p->saved ? "Checkpoint saved" : "MENU_SAVE_ERROR";
+        Row(p,"MENU_OK",BACK,1);
         break;
     case OPTIONS:
         p->title = "MENU_OPTIONS";
@@ -219,8 +301,24 @@ static void Open(Panel *p, int screen)
 }
 
 enum { MORE = -3 };
+static void Keep(Panel *p)
+{
+    const char *home = getenv("COD2_CAMPAIGN_PROFILE");
+    p->saved = menu.running && menu.running->progress.size == SP_PROGRESS_BYTES &&
+               menu.running->progress.data[SP_CURRENT_SKILL] < 4 &&
+               SpKeepCheckpoint(home,p->slot,menu.running) == SP_OK;
+    if (p->saved)
+        DescribeSlot(menu.saved+p->slot-1,menu.current,
+                     menu.running->progress.data[SP_CURRENT_SKILL],time(NULL));
+    Open(p,SAVE_RESULT);
+}
+
 static int Select(Panel *p, int action)
 {
+    if (action == PICK_SAVE || action == PICK_LOAD) {
+        Open(p,action == PICK_LOAD ? LOAD_LIST : SAVE_LIST);
+        return MORE;
+    }
     if (action == EDIT_OPTIONS) {
         Open(p,OPTIONS);
         return MORE;
@@ -230,7 +328,8 @@ static int Select(Panel *p, int action)
         if (p->screen == HOME) return SP_MENU_QUIT;
         if (p->screen == PAUSE) return SP_MENU_RESUME;
         if (p->screen == FAILED) return SP_MENU_RETURN;
-        Open(p,p->screen == CONTROLS || p->screen == RESET_KEYS ? OPTIONS :
+        Open(p,p->screen == CONFIRM_LOAD ? LOAD_LIST : p->screen == CONFIRM_SAVE ? SAVE_LIST :
+             p->screen == CONTROLS || p->screen == RESET_KEYS ? OPTIONS :
              p->screen == CAPTURE_KEY || p->screen == SWAP_KEYS ? CONTROLS :
              p->screen == LEVELS ? CHAPTERS :
              p->screen == DIFFICULTY && p->chosen >= 0 ? LEVELS : p->root);
@@ -243,6 +342,22 @@ static int Select(Panel *p, int action)
         if (action == CREDITS) return WriteChoice("selection","credits",SP_MENU_SELECT);
         p->chosen = -1;
         Open(p,action == RESUME ? CONFIRM_RESUME : action == NEW_GAME ? DIFFICULTY : CHAPTERS);
+        break;
+    case LOAD_LIST:
+        if (action == 0) return WriteChoice("selection","continue",SP_MENU_SELECT);
+        p->slot = action;
+        Open(p,CONFIRM_LOAD);
+        break;
+    case CONFIRM_LOAD:
+        snprintf(choice,sizeof(choice),"load %d",p->slot);
+        return WriteChoice("selection",choice,SP_MENU_SELECT);
+    case SAVE_LIST:
+        p->slot = action;
+        if (menu.saved[action-1].level == -1) Keep(p);
+        else Open(p,CONFIRM_SAVE);
+        break;
+    case CONFIRM_SAVE:
+        Keep(p);
         break;
     case OPTIONS:
         if (action == EDIT_KEYS) {
@@ -398,6 +513,22 @@ static int CheckInput(Panel *p, unsigned frame)
             ChooseRow(p,YES) != MORE || strcmp(SpBinding("+forward"),"W") ||
             ChooseRow(p,BACK) != MORE || p->screen != HOME) return 0;
     }
+    if (frame == 7) {
+        /* No disk writes. Exercise disabled rows and both cancel paths. */
+        menu.saved[0] = (Slot){.level=0,.skill=3};
+        menu.saved[1].level = -2;
+        menu.saved[2].level = menu.saved[3].level = -1;
+        Open(p,LOAD_LIST);
+        if (ChooseRow(p,1) != MORE || p->screen != CONFIRM_LOAD || p->action[p->cursor] != BACK ||
+            ChooseRow(p,BACK) != MORE || p->screen != LOAD_LIST ||
+            ChooseRow(p,BACK) != MORE || p->screen != HOME) return 0;
+        Open(p,PAUSE);
+        Open(p,SAVE_LIST);
+        if (p->count != 4 || ChooseRow(p,1) != MORE || p->screen != CONFIRM_SAVE ||
+            ChooseRow(p,BACK) != MORE || p->screen != SAVE_LIST ||
+            ChooseRow(p,BACK) != MORE || p->screen != PAUSE) return 0;
+        Open(p,HOME);
+    }
     if (frame == 10) return Event(p,&click) == MORE && p->screen == CHAPTERS;
     if (frame == 20) return Event(p,&enter) == MORE && p->screen == LEVELS;
     if (frame == 30) return Event(p,&enter) == MORE && p->screen == DIFFICULTY;
@@ -475,6 +606,7 @@ static int WindowMenu(int screen, int check, const char *reason)
     int paused = screen != HOME;
     Panel panel = {.reason=reason};
     Open(&panel,screen);
+    if (screen == HOME && getenv("COD2_CAMPAIGN_LOAD_ERROR")) Open(&panel,LOAD_ERROR);
     SDL_SetRelativeMouseMode(SDL_FALSE);
     SDL_ShowCursor(SDL_ENABLE);
     if (paused) {
@@ -527,9 +659,10 @@ int SpWindowMenu(int paused, int check)
     return WindowMenu(paused ? PAUSE : HOME,check,NULL);
 }
 
-int SpMissionMenu(unsigned skill, int checkpoint, int failed, const char *reason)
+int SpMissionMenu(unsigned skill, const SpSave *checkpoint, int failed, const char *reason)
 {
-    menu.checkpoint = checkpoint;
+    menu.running = checkpoint;
+    menu.checkpoint = checkpoint->state.size != 0;
     if (skill < 4) menu.skill = skill;
     return WindowMenu(failed ? FAILED : PAUSE,0,reason);
 }

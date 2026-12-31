@@ -1,12 +1,14 @@
 #ifndef CAMPAIGN_WINDOW_MENU_H
 #define CAMPAIGN_WINDOW_MENU_H
+#include "save.h"
 /* The controller owns navigation between processes. Resume stays in
    this process and never replays or advances a frame. */
 enum { SP_MENU_RESUME = -1, SP_MENU_QUIT = 0, SP_MENU_ERROR = 1,
-       SP_MENU_RETRY = 20, SP_MENU_RETURN = 22, SP_MENU_RESTART = 23, SP_MENU_SELECT = 24, SP_MENU_CHECKED = 25 };
+       SP_MENU_RETRY = 20, SP_MENU_RETURN = 22, SP_MENU_RESTART = 23, SP_MENU_SELECT = 24, SP_MENU_CHECKED = 25,
+       SP_MENU_LOAD_ERROR = 26 };
 int SpWindowRead(void);
 int SpWindowMenu(int paused, int check);
-int SpMissionMenu(unsigned skill, int checkpoint, int failed, const char *reason);
+int SpMissionMenu(unsigned skill, const SpSave *checkpoint, int failed, const char *reason);
 int SpWindowNext(const char *target, unsigned skill);
 static inline int SpMenuTop(int count) { return 55 + (480-66-30*count)/2; }
 int SpMenuRight(const char *preview);

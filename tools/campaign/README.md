@@ -225,8 +225,13 @@ from the confirmed checkpoint in `--output/window-profile`. Restart Level
 drops that checkpoint and keeps previous ranks. From the pause menu,
 choose another unlocked mission or change difficulty. Changing difficulty
 restarts the current mission and keeps ranks earned on earlier missions.
-Watching Credits from the
-main menu leaves the current campaign intact. Use `--workers DIR` to select
+Watching Credits from the main menu leaves the current campaign intact.
+
+After a checkpoint, pause and choose Save to keep a copy in one of four
+slots. This saves the last confirmed checkpoint, even if you have moved
+on. Load Game shows the current checkpoint and the dated copies. Loading
+a copy restores that campaign's progress and ranks. The current save
+changes only after the selected checkpoint replays successfully. Use `--workers DIR` to select
 a separate directory for the menu and progress programs.
 
 Use `--map moscow` for a direct stage outside the menu profile. Use

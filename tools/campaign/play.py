@@ -359,7 +359,7 @@ def main():
             campaign = window.Campaign(workers.resolve(), profile, stock)
             if not args.check:
                 settings = {**window_options(profile), **settings}
-            payload = campaign.manifest()
+            payload = campaign.manifest(slots=not args.check)
         else:
             payload = vehicle_window.fixture(game, args) if args.vehicle else catalogue(game, args.map, args.loadout)
             if stock and not args.map.startswith(('slideshow_', 'movie_')):
@@ -375,7 +375,11 @@ def main():
                COD2X_TEST_SERVICE_URL='http://127.0.0.1:9',
                COD2X_TEST_UPDATER_ADDRESS='127.0.0.1:9',
                COD2X_TEST_UPDATER_URL='http://127.0.0.1:9/api/updater/check')
-    env.pop('COD2_CAMPAIGN_KEYS', None)
+    for key in ('COD2_CAMPAIGN_KEYS', 'COD2_CAMPAIGN_SLOTS', 'COD2_CAMPAIGN_READ_SLOT',
+                'COD2_CAMPAIGN_LOAD_ERROR'):
+        env.pop(key, None)
+    if campaign and not args.check:
+        env['COD2_CAMPAIGN_SLOTS'] = '1'
     env.update(settings)
     env['COD2_CAMPAIGN_SKILL'] = str(1 if args.skill is None else args.skill)
     cmd = [str(args.client.resolve()), str(game)]
@@ -469,6 +473,14 @@ def main():
                 parser.error('Could not verify the menu after credits.')
             print('PASS campaign through credits')
             return 0
+        # A failed slot replay must leave Continue on the previous generation.
+        env.pop('COD2_CAMPAIGN_LOAD_ERROR', None)
+        if campaign:
+            if rc == 26 and campaign.loading:
+                env['COD2_CAMPAIGN_LOAD_ERROR'] = '1'
+                rc = 22
+            campaign.loading = None
+            env.pop('COD2_CAMPAIGN_READ_SLOT', None)
         if (args.check and not args.session) or rc not in (20, 21, 22, 23, 24):
             if args.session and not rc:
                 parser.error('Campaign check stopped without a transition.')
@@ -508,7 +520,9 @@ def main():
                         env['COD2_CAMPAIGN_CREDITS'] = '1'
                     else:
                         env['COD2_CAMPAIGN_PROFILE'] = str(campaign.home)
-                    payload = campaign.manifest() + campaign.payload(stage)
+                    if campaign.loading:
+                        env['COD2_CAMPAIGN_READ_SLOT'] = str(campaign.loading)
+                    payload = campaign.manifest(slots=not args.check) + campaign.payload(stage)
                 else:
                     if args.session:
                         if rc != 21 or campaign.profile()[0].split()[1::2] != ['credits', '1']:
@@ -516,7 +530,7 @@ def main():
                         env['COD2_CAMPAIGN_SESSION'] = 'finished'
                         env.pop('COD2_CAMPAIGN_DRIVE', None)
                     env['COD2_CAMPAIGN_MENU'] = '1'
-                    payload = campaign.manifest()
+                    payload = campaign.manifest(slots=not args.check)
             except (OSError, KeyError, ValueError, subprocess.TimeoutExpired) as exc:
                 parser.error(str(exc))
         elif rc == 23:

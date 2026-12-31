@@ -57,6 +57,54 @@ class ProgressTests(unittest.TestCase):
                                  {'ui/mission_select/missiondefs.menu': object()})
         self.assertEqual(art, {'MISSION_01_IMAGE': 'winter', 'MISSION_01_LEVEL_02_IMAGE': 'valid'})
 
+    def test_window_save_list_preserves_continue(self):
+        buttons = {s.name: '@LABEL' for s in self.stages if s.page and s.level != 1}
+        stock = (None, {}, {}, self.stages, IDENTITY)
+        with patch.object(window, 'labels', return_value=(['@LABEL']*23, buttons)), \
+             patch.object(progress, 'replies', return_value={}):
+            menu = window.Campaign(BUILD, self.home, stock)
+        menu.choose('new 1')
+        menu.advance('intro0', 'map0_0', '1')
+        active = self.file.read_bytes()
+        # The last chapter can link directly to the level instead of its film.
+        buttons['map9_0'] = buttons.pop('intro9')
+        self.assertEqual(menu.level_index('map9_0'), list(buttons).index('map9_0'))
+        self.assertEqual(len(menu.manifest().splitlines()), 61)
+        self.assertEqual(menu.manifest(slots=True).splitlines()[-4:], [b'empty']*4)
+        one = self.home/'slot-1'
+        progress.profile(BUILD, one, self.stages, IDENTITY, 'new', skill=3)
+        progress.profile(BUILD, one, self.stages, IDENTITY, 'complete', 'intro0')
+        with self.assertRaises(ValueError):
+            menu.choose('load 1')  # No checkpoint yet.
+        script = sweep.script_input({'maps/map0_0.gsc': b'main() { wait .05; savegame("here"); wait .1; }'})
+        status = progress.profile(BUILD, one, self.stages, IDENTITY)
+        payload = progress.settings(self.stages, status) + script
+        result = save_sweep.worker(BUILD, one, 'map0_0', payload, 'profile', '.', identity=IDENTITY)
+        self.assertIn('saved 1 1', save_sweep.lines(result))
+        self.assertRegex(menu.manifest(slots=True).splitlines()[-4], rb'^saved 0 3 [0-9]+$')
+        self.assertEqual(menu.choose('load 1'), ('map0_0', '3'))
+        self.assertEqual(menu.loading, one)
+        self.assertEqual(self.file.read_bytes(), active)
+        self.assertEqual(menu.choose('continue'), ('map0_0', '1'))
+        self.assertIsNone(menu.loading)
+        for choice in ('load 0', 'load 5', 'load ../1', 'load 2', 'load 1;quit'):
+            with self.assertRaises(ValueError):
+                menu.choose(choice)
+        slot = one/'campaign-local/current.sp'
+        slot.write_bytes(slot.read_bytes()[:-1])
+        self.assertEqual(menu.manifest(slots=True).splitlines()[-4], b'damaged')
+        with self.assertRaises(ValueError):
+            menu.choose('load 1')
+        self.assertIsNone(menu.loading)
+        self.assertEqual(self.file.read_bytes(), active)
+        linked = self.home/'slot-2'
+        linked.rmdir()
+        linked.symlink_to(one, target_is_directory=True)
+        self.assertEqual(menu.manifest(slots=True).splitlines()[-3], b'damaged')
+        with self.assertRaises(ValueError):
+            menu.choose('load 2')
+        self.assertEqual(self.file.read_bytes(), active)
+
     def test_window_difficulty_restarts_the_current_level(self):
         stock = (None, {}, {}, self.stages, IDENTITY)
         with patch.object(window, 'labels', return_value=([], {})), \

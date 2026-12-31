@@ -244,6 +244,27 @@ SpResult SpPublish(const char *home, const SpSave *save)
     return Publish(home, save, 0);
 }
 
+/* Bookmark only a published checkpoint. The live state and its input
+   tail can be ahead of it, particularly during a deferred save. */
+SpResult SpKeepCheckpoint(const char *home, unsigned slot, const SpSave *running)
+{
+    if (!home || !slot || slot > SP_SLOTS || !running || !running->state.size)
+        return SP_CHOICE;
+    char folder[4096];
+    int n = snprintf(folder,sizeof(folder),"%s/slot-%u",home,slot);
+    if (n < 0 || (size_t)n >= sizeof(folder)) return SP_IO;
+    SpSave saved = {0};
+    SpResult r = SpReadSave(home,0,running->map,running->content,&saved);
+    if (r == SP_OK && (!saved.state.size || saved.progress.size != running->progress.size ||
+        memcmp(saved.progress.data,running->progress.data,saved.progress.size) ||
+        saved.inputs.size > running->inputs.size ||
+        (saved.inputs.size && memcmp(saved.inputs.data,running->inputs.data,saved.inputs.size))))
+        r = SP_DIVERGED;
+    if (r == SP_OK) r = SpPublish(folder,&saved);
+    SpDiscard(&saved);
+    return r;
+}
+
 SpResult SpRecover(const char *home, const SpSave *save)
 {
     return Publish(home, save, 1);

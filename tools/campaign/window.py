@@ -1,5 +1,6 @@
 """Campaign window controller. Only typed choices cross the process boundary."""
 import re
+import stat
 
 import progress
 import sweep
@@ -48,12 +49,43 @@ class Campaign:
         self.home.mkdir(parents=True, exist_ok=True)
         self.scripts = None
         self.credits = False
+        self.loading = None
 
     def profile(self, *args, **kwargs):
         return progress.profile(self.build, self.home, self.stages, self.identity, *args, **kwargs)
 
-    def manifest(self):
-        status = self.profile()
+    def level_index(self, name):
+        # Prefer a direct level choice. Most first levels use a film button.
+        for i, stage in enumerate(self.stages):
+            if stage.name == name and stage.level:
+                button = self.stages[i-1].name if stage.level == 1 and name not in self.choices else name
+                return list(self.choices).index(button)
+        return -1
+
+    def slot(self, number):
+        if number not in range(1, 5):
+            raise ValueError('Unknown campaign save.')
+        folder = self.home/f'slot-{number}'
+        folder.mkdir(mode=0o700, exist_ok=True)
+        if not stat.S_ISDIR(folder.lstat().st_mode):
+            raise ValueError('Choose a private save folder.')
+        status = progress.profile(self.build, folder, self.stages, self.identity)
+        _, name, skill, finished, tick = status[0].split()
+        if name == '-':
+            return None
+        index = self.level_index(name)
+        if index < 0 or int(finished) or not int(tick):
+            raise ValueError('No playable checkpoint in this save.')
+        stamp = int((folder/'campaign-local/current.sp').stat().st_mtime)
+        return folder, name, skill, f'saved {index} {skill} {stamp}'
+
+    def selected_profile(self):
+        if self.loading:
+            return progress.profile(self.build, self.loading, self.stages, self.identity, 'continue')
+        return self.profile()
+
+    def manifest(self, slots=False):
+        status = self.selected_profile()
         _, name, skill, finished, _ = status[0].split()
         unlocked = {line.split()[1] for line in status[1:] if line.split()[2] == '1'}
         rows = [f'{int(name != "-" and finished == "0")} {skill} {len(self.choices)}']
@@ -66,10 +98,25 @@ class Campaign:
             key = f'MISSION_{stage.page:02}_LEVEL_{max(1, stage.level):02}_IMAGE'
             preview = self.art.get(key, self.art.get(f'MISSION_{stage.page:02}_IMAGE', '-'))
             rows.append(f'{stage.page} {int(target in unlocked)} {label[1:]} {preview}')
+        if slots:
+            rows.append(f'slots {self.level_index(name)} {int(status[0].split()[-1])}')
+            for number in range(1, 5):
+                try:
+                    entry = self.slot(number)
+                    rows.append(entry[3] if entry else 'empty')
+                except (OSError, ValueError):
+                    rows.append('damaged')
         return ('\n'.join(rows)+'\n').encode('ascii')
 
     def choose(self, selection):
+        self.loading = None
         self.credits = selection == 'credits'
+        if match := re.fullmatch(r'load ([1-4])', selection):
+            entry = self.slot(int(match[1]))
+            if not entry:
+                raise ValueError('This save is empty.')
+            self.loading, name, skill, _ = entry
+            return name, skill
         if self.credits:
             return 'credits', '1'
         if selection == 'continue':
@@ -103,7 +150,7 @@ class Campaign:
         if not name.startswith(('movie_', 'slideshow_')):
             prefix = self.identity
             if not self.credits:
-                status = self.profile('continue')
+                status = self.selected_profile()
                 if status[0].split()[1] != name:
                     raise ValueError('The selected mission changed.')
                 prefix += progress.settings(self.stages, status, self.prompts)
