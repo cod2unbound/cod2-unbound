@@ -16,6 +16,7 @@ internal static partial class Program
     {
         using var file = Fixtures("launch");
         var root = file.RootElement;
+        CampaignCases(root.GetProperty("campaign"));
         Check("private invitation keeps its edition and group through Connect and launch", () =>
         {
             const string group = "0123456789abcdef0123456789abcdef";
