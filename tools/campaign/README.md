@@ -335,7 +335,9 @@ for a silent Moscow route. On macOS check the shader log with
   released. A skip stops the channel immediately. Compare played
   milliseconds with the file's audio sample count, since some films
   have silent pictures after the last audio packet.
-  Slideshow captions follow the selected sound alias and its duration.
+  Dialogue and slideshow captions follow the selected sound alias and
+  its duration. A new line replaces the previous one. Opening objectives
+  or a training prompt temporarily hides the dialogue.
 
 The driver streams a catalogue of local scripts and entity fields to the
 client. The VM library owns the level and isolates its private compiler

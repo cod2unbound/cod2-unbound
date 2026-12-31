@@ -239,8 +239,11 @@ def check_profile(campaign, launch):
     stage, skill = campaign.advance(intro, end[1], skill)
     if stage != 'moscow':
         raise ValueError('Expected Moscow after the opening briefing.')
-    if 'Campaign pause and resume checked at tick 0' not in launch(stage, skill):
+    opening = launch(stage, skill)
+    if 'Campaign pause and resume checked at tick 0' not in opening:
         raise ValueError('Pause did not return to the opening frame.')
+    if not re.search(r'^Subtitle tick \d+ until \d+ localized 1$', opening, re.M):
+        raise ValueError('No localized dialogue caption during Moscow training.')
     tick = int(campaign.profile()[0].split()[-1])
     if not tick:
         raise ValueError('The Moscow route did not save a checkpoint.')

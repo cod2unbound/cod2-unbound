@@ -383,14 +383,15 @@ static void LookAt(SpWorld *w, const SpClock *s)
 static const char *subtitle;
 static unsigned subtitleEnd;
 
-static void Subtitle(unsigned tick)
+static void Subtitle(unsigned tick, int presentation)
 {
     if (!font || !subtitle || tick >= subtitleEnd) return;
     if (!SpShowSubtitles()) return;
     char copy[2048], *lines[8];
     snprintf(copy,sizeof(copy),"%s",Local(subtitle));
     int count = 0;
-    float scale = .72f;
+    float width = presentation ? 530 : 400;
+    float scale = presentation ? .72f : .8f;
     for (char *p = copy; *p && count < 8; ) {
         lines[count++] = p;
         char *end = p, *space = NULL;
@@ -398,7 +399,7 @@ static void Subtitle(unsigned tick)
             end += strcspn(end," \n");
             char save = *end;
             *end = 0;
-            int wide = re.TextWidth(p,4096,font)*scale*sy > 530*sx;
+            int wide = re.TextWidth(p,4096,font)*scale*sy > width*sx;
             *end = save;
             if (wide && space) {
                 end = space;
@@ -411,8 +412,15 @@ static void Subtitle(unsigned tick)
         *end = 0;
         p = end+1;
     }
-    for (int i = 0; i < count; ++i)
-        Text(lines[i],320,453-20*(count-1-i),scale,light,1);
+    for (int i = 0; i < count; ++i) {
+        float y = 453-20*(count-1-i);
+        if (!presentation && *lines[i]) {
+            /* Keep dialogue readable against bright sky and snow. */
+            float w = fminf(600,re.TextWidth(lines[i],4096,font)*scale*sy/sx);
+            Rect(320-w*.5f-5,y-14,w+10,20,(float[]){0,0,0,.62f},white);
+        }
+        Text(lines[i],320,y,scale,light,1);
+    }
 }
 
 void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentation)
@@ -436,7 +444,7 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
     if (ui->hintUntil > f->state.tick)
         Text(SpHintText(hintText,sizeof(hintText),Local(ui->hint),ui->hintKeys),320,365,.65f,light,1);
     if (presentation) {
-        Subtitle(f->state.tick);
+        Subtitle(f->state.tick,1);
         return;
     }
     if (mission->world->bodies[0].dead) {
@@ -452,6 +460,8 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
         LookAt(mission->world,&f->state);
         const char *hint = SpUseHint(mission->world);
         if (hint) Text(SpHintText(hintText,sizeof(hintText),Local(hint),NULL),320,325,.65f,light,1);
+        /* Leave the lower corners free for the compass and ammunition. */
+        Subtitle(f->state.tick,0);
     }
     VehicleCompass(mission->world, f);
     Objectives(ui, f, list);
@@ -536,8 +546,7 @@ int SpPlaySounds(SpMission *mission, uint16_t *delays, int replay)
             SND_PlaySoundAliasAsMaster(alias,sound->source.slot,origin,0,SASYS_CGAME) :
             SND_PlaySoundAlias(alias,sound->source.slot,origin,0,SASYS_CGAME);
         fprintf(stderr, "Sound %s tick %u duration %d ms\n", sound->alias, h->state.tick, ms);
-        if (ms > 0 && alias && alias->pszSubtitle && *alias->pszSubtitle &&
-            !strncmp(sound->alias,"slideshow_",10)) {
+        if (ms > 0 && alias && alias->pszSubtitle && *alias->pszSubtitle) {
             subtitle = alias->pszSubtitle;
             subtitleEnd = h->state.tick + (ms+SP_TICK_MS-1)/SP_TICK_MS;
             fprintf(stderr,"Subtitle tick %u until %u localized %d\n",h->state.tick,
