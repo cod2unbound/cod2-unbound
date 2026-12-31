@@ -1,6 +1,7 @@
 """Campaign window controller. Only typed choices cross the process boundary."""
 import re
 import stat
+import zipfile
 
 import progress
 import sweep
@@ -39,6 +40,23 @@ def artwork(members, menus):
     return {key: value.lower() for key, value in pairs if 'materials/'+value.lower() in members}
 
 
+def menu_words(game):
+    """Use only the installed menu strings. Localized text is display data."""
+    archives = sorted((game/'main').glob('localized_english_iw[0-9][0-9].iwd'))
+    words = {}
+    for path in archives:
+        with zipfile.ZipFile(path) as archive:
+            for info in archive.infolist():
+                if info.filename.lower().replace('\\', '/') != 'localizedstrings/menu.str':
+                    continue
+                if info.file_size > 4*sweep.MIB:
+                    raise ValueError('The menu language file is too large.')
+                data = archive.read(info).decode('cp1252', 'replace')
+                for key, text in re.findall(r'(?im)^\s*REFERENCE\s+(\w+)\s+LANG_ENGLISH[ \t]+"([^\r\n]+)"', data):
+                    words['@MENU_'+key] = ' '.join(text.split())[:128]
+    return words
+
+
 class Campaign:
     def __init__(self, build, home, stock):
         self.build, self.home = build, home
@@ -61,6 +79,48 @@ class Campaign:
                 button = self.stages[i-1].name if stage.level == 1 and name not in self.choices else name
                 return list(self.choices).index(button)
         return -1
+
+    def launcher_status(self, words):
+        """Describe progress in installed button order without changing Continue."""
+        status = self.profile()
+        _, name, skill, finished, tick = status[0].split()
+        ranks = {stage: (opened == '1', int(rank))
+                 for _, stage, opened, rank in (row.split() for row in status[1:])}
+        titles = list(self.choices.values())
+        missions = [None]*len(titles)
+        for stage in self.stages:
+            if not stage.level:
+                continue
+            index = self.level_index(stage.name)
+            unlocked, rank = ranks[stage.name]
+            chapter = self.fields[13 + stage.page-1]
+            missions[index] = dict(title=words.get(titles[index]) or f'Mission {index+1}',
+                                   chapter=words.get(chapter) or f'Chapter {stage.page}',
+                                   unlocked=unlocked, rank=rank)
+        if len(missions) != 27 or None in missions:
+            raise ValueError('The campaign mission list is incomplete.')
+        saved, resume = 0, None
+        if name != '-' and finished == '0':
+            saved = int((self.home/'campaign-local/current.sp').stat().st_mtime)
+            if name in self.choices:
+                resume = list(self.choices).index(name)
+            else:
+                resume = self.level_index(name)
+                if resume < 0:  # Final presentation or credits.
+                    resume = len(missions)
+        return dict(version=1, state='ready', resume=resume, skill=int(skill), saved=saved,
+                    checkpoint=resume is not None and int(tick) > 0, missions=missions)
+
+    def launcher_choice(self, action, skill, index):
+        """Pass only recognized actions to the same worker as the game menu."""
+        if action == 'continue' and skill is None and index is None:
+            return self.choose('continue')
+        if skill in range(4):
+            if action == 'new' and index is None:
+                return self.choose(f'new {skill}')
+            if action == 'select' and index in range(len(self.choices)):
+                return self.choose(f'select {index} {skill}')
+        raise ValueError('Invalid campaign choice.')
 
     def slot(self, number):
         if number not in range(1, 5):

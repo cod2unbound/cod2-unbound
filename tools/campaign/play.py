@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run a local campaign stage with its scripts in the native client."""
 import argparse
+import json
 import math
 import re
 import os
@@ -9,6 +10,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import zipfile
 
 import calls_data
 import sweep
@@ -267,6 +269,30 @@ def run_client(cmd, home, payload, env, **options):
     return subprocess.run(cmd, input=payload, cwd=home, env=env, **options)
 
 
+def launcher_status(game, client, workers, profile):
+    """Report one bounded object. Never send paths or diagnostics to the UI."""
+    try:
+        if not all((game/'main'/f'iw_{number:02}.iwd').is_file() for number in range(16)):
+            return dict(version=1, state='missing')
+        suffix = '.exe' if sys.platform == 'win32' else ''
+        binaries = [client, workers/('campaign_menu'+suffix), workers/('campaign_progress'+suffix)]
+        if not all(path.is_file() and os.access(path, os.X_OK) for path in binaries):
+            return dict(version=1, state='unavailable')
+        stock = progress.stock(game)
+        words = window.menu_words(game)
+        if profile.is_symlink():
+            return dict(version=1, state='damaged')
+        campaign = window.Campaign(workers, profile, stock)
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile, StopIteration):
+        return dict(version=1, state='missing')
+    except subprocess.TimeoutExpired:
+        return dict(version=1, state='unavailable')
+    try:
+        return campaign.launcher_status(words)
+    except (OSError, KeyError, ValueError, subprocess.TimeoutExpired):
+        return dict(version=1, state='damaged')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config', type=Path, help='Read display, mouse, volume and subtitle settings from a local cfg')
@@ -274,6 +300,9 @@ def main():
     parser.add_argument('--map', help='Start a stage directly, outside menu progress')
     parser.add_argument('--check-profile', action='store_true', help='Check a new private campaign and its checkpoint silently')
     parser.add_argument('--session', type=Path, help='Check menu handoffs with a directory of private routes')
+    parser.add_argument('--campaign', choices=('status', 'continue', 'new', 'select'),
+                        help='Read launcher progress or start a campaign choice')
+    parser.add_argument('--mission', type=int, choices=range(27), help='Installed mission button, starting at zero')
     parser.add_argument('--menu', action='store_true', help='Start at the campaign menu')
     parser.add_argument('--workers', type=Path, help='Headless build with the menu and progress workers')
     parser.add_argument('--client', type=Path, required=True, help='Native campaign executable')
@@ -296,6 +325,23 @@ def main():
     parser.add_argument('--resume', metavar='RUN', help='Resume a verified checkpoint from a prior run directory under --output')
     mode.add_argument('--vehicle', action='store_true', help='Drive the tank in a separate silent test mission')
     args = parser.parse_args()
+    game = args.data.resolve()
+    workers = (args.workers or args.client.resolve().parent / 'campaign').resolve()
+    if args.output.resolve().is_relative_to(game):
+        parser.error('choose a private output folder outside the game')
+    if args.campaign:
+        if (args.check or args.map or args.menu or args.check_profile or args.session or args.resume or
+                args.training or args.skip or args.record or args.loadout or args.vehicle or args.play_errors or
+                args.drive is not None or args.drive_seed is not None or args.protect_squad or args.route or
+                args.headless or args.sparse or (args.campaign == 'select') != (args.mission is not None) or
+                (args.campaign in ('select', 'new')) != (args.skill is not None)):
+            parser.error('use a single launcher action with its mission and difficulty')
+        if args.campaign == 'status':
+            profile = args.output.resolve()/'window-profile'
+            print(json.dumps(launcher_status(game, args.client, workers, profile)))
+            return 0
+    elif args.mission is not None:
+        parser.error('--mission requires --campaign select')
     if args.drive_seed is not None and (not args.check or not args.drive or args.check_profile):
         parser.error('--drive-seed requires --check --drive')
     if args.protect_squad and (not args.check or not args.drive or args.session or args.check_profile):
@@ -311,7 +357,8 @@ def main():
     if args.menu and (args.map or args.skill is not None or args.resume or args.training or
                       args.loadout or args.skip or args.vehicle or args.record or args.drive is not None):
         parser.error('choose either the campaign menu or a direct stage')
-    use_menu = args.session or args.menu or not (args.check or args.map or args.resume or args.skill is not None or args.vehicle)
+    use_menu = args.campaign or args.session or args.menu or not (
+        args.check or args.map or args.resume or args.skill is not None or args.vehicle)
     selected = args.map
     args.map = args.map or 'moscow'
     if (args.route or args.sparse or args.headless) and args.drive is None:
@@ -329,9 +376,6 @@ def main():
         parser.error('checkpoint replay needs a gameplay stage')
     if args.resume and args.skill is not None:
         parser.error('the checkpoint already contains the difficulty')
-    game = args.data.resolve()
-    if args.output.resolve().is_relative_to(game):
-        parser.error('choose a private output folder outside the game')
     campaign = None
     extra_frames = 0
     try:
@@ -355,11 +399,15 @@ def main():
                 profile = args.output.resolve() / ('session-profile' if args.session else 'window-profile')
             if profile.is_symlink():
                 parser.error('choose a private campaign profile')
-            workers = args.workers or args.client.resolve().parent / 'campaign'
-            campaign = window.Campaign(workers.resolve(), profile, stock)
+            campaign = window.Campaign(workers, profile, stock)
             if not args.check:
                 settings = {**window_options(profile), **settings}
-            payload = campaign.manifest(slots=not args.check)
+            if args.campaign:
+                args.map, skill = campaign.launcher_choice(args.campaign, args.skill, args.mission)
+                args.skill = int(skill)
+                payload = campaign.manifest(slots=True) + campaign.payload(args.map)
+            else:
+                payload = campaign.manifest(slots=not args.check)
         else:
             payload = vehicle_window.fixture(game, args) if args.vehicle else catalogue(game, args.map, args.loadout)
             if stock and not args.map.startswith(('slideshow_', 'movie_')):
@@ -390,7 +438,9 @@ def main():
     for key in ('COD2_CAMPAIGN_RESUME', 'COD2_CAMPAIGN_MENU', 'COD2_CAMPAIGN_PROFILE', 'COD2_CAMPAIGN_CREDITS',
                 'COD2_CAMPAIGN_SESSION'):
         env.pop(key, None)
-    if campaign:
+    if args.campaign:
+        env['COD2_CAMPAIGN_PROFILE'] = str(campaign.home)
+    elif campaign:
         env['COD2_CAMPAIGN_MENU'] = '1'
     if args.session:
         choice = 'continue' if args.skill is None else f'new {args.skill}'
