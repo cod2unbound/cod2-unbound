@@ -689,6 +689,7 @@ private struct OnePlayer: View {
         .background(palette.well, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(round.spoken)
+        .accessibilityAddTraits(.isStaticText)
     }
     /// A square for each kill, a ring for one with a grenade; a number when there are too many to draw.
     @ViewBuilder private func kills(_ round: RecordingStatistics.Round) -> some View {
@@ -724,6 +725,7 @@ private struct OnePlayer: View {
                 .font(.system(size: 13)).foregroundStyle(palette.text).frame(height: 30)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(weapon.name), \(RecordingStatistics.counted(weapon.kills, "kill"))")
+                .accessibilityAddTraits(.isStaticText)
             }
             let note = RecordingPage.weaponsNote(player)
             if !note.isEmpty { help(note).padding(.top, 6) }

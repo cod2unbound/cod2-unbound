@@ -122,7 +122,7 @@ try {
             if ($repeats.Count -ne 3) { throw "Expected three $edition $renderer exclusive matches." }
         }
     }
-    foreach ($id in 'launcher-jump-pointer','launcher-jump-pointer-repeat','launcher-queued-navigation','launcher-sheet-dimming',
+    foreach ($id in 'frame-wait','launcher-jump-pointer','launcher-jump-pointer-repeat','launcher-queued-navigation','launcher-sheet-dimming',
         'launcher-problem-report','launcher-close-dialogs','launcher-close-busy','launcher-setup-config',
         'launcher-servers-launch-row','launcher-servers-launch-tab','launcher-servers-launch-search',
         'launcher-settings-launch-after-close','match-cod2x-join-anyway',

@@ -2793,15 +2793,17 @@ and their reviewed commit.
 
 ## Native frame waits
 
-The capped desktop clients measure how late sleeps return and reserve a short
-spin at the end of the frame. They return to input and packet processing
+Capped Mac and Linux clients measure how late sleeps return and reserve a
+short spin at the end of the frame. They return to input and packet processing
 between waits of at most half a millisecond. An isolated late wake does not
 raise the estimate, and the reserve is limited to half the available wait.
 Mac and Linux aim at the half-millisecond boundary where the game clock
 rounds up. On Mac the final spin allowance is capped at 50 microseconds.
-Windows keeps its multimedia clock and uses a high-resolution
-timer for the portion known to remain, falling back to the original yield
-if the timer is unavailable. The integer frame budget, competitive limit,
+
+Windows clients keep the 0.6.3 loop. They check the multimedia clock on
+each pass through the event loop and yield with `NET_Sleep(0)` while time
+remains. On Windows 10, sleeping on a high-resolution timer between clock
+reads made frame intervals less even. The integer frame budget, competitive limit,
 simulation clock and command packet schedule are unchanged.
 
 ## Browser review of menu replies and packet fields

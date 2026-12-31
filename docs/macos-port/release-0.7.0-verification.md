@@ -1,15 +1,158 @@
 # CoD2 Unbound 0.7.0 verification
 
-**Linux candidate, 27 December 2026. Release checks are incomplete.**
-Both editions reached local play through the launcher in three Linux
-guests. CoD2x needed a test environment with firmware information.
-Physical Linux PC and Steam Deck checks remain open. Start with the
-[20-minute hardware checklist](../linux-quick-check.md).
+**31 December 2026.** The packages below were built from
+[`01303b07d`](https://github.com/cod2unbound/cod2-unbound/tree/01303b07dd1a5451ea61b02f058c813f58e6be0a).
+See the [changes for players](../../CHANGELOG.md#070---2026-12-31)
+and the [Linux hardware checklist](../linux-quick-check.md).
 
-The shared release version is still 0.6.3. The Linux launcher and package
-names use 0.7.0 for testing. The Linux entry in the changelog is unreleased.
+## Rebuilt packages
 
-The tests used x86-64 Linux containers on an Apple silicon Mac. Xvfb or
+The combined SHA-256 manifest covers ten downloads. The Linux, browser and
+combined manifests each have a detached Developer ID signature. All three
+signatures and the checksums of the listed files passed verification.
+
+- **Linux.** The archive, AppImage, deb and Flatpak contained matching
+  programs. The deb installed and the Flatpak repository passed its
+  integrity check. Both servers answered local queries on Toujane and
+  Carentan. Original 1.3 joined a private game in the container.
+  CoD2x could not read enough hardware information there.
+  On the Ubuntu laptop, both editions of the same archive joined a
+  private game on Toujane through the launcher. The archive updated
+  in place and the GNOME desktop entry passed validation. Home and
+  Servers opened in both themes at 1920 × 1080. The AppImage opened
+  with extract-and-run and from a separate FUSE mount.
+- **Mac.** The ZIP and disk image contained the same Developer ID
+  signed app. Apple accepted both the app and disk image for
+  notarization. Both tickets were stapled and Gatekeeper accepted
+  the results. Both servers answered local queries. Both editions
+  played Toujane with Metal and OpenGL from the disk image. Launch
+  started all four combinations from the signed app. The Join tests
+  used a separate app identifier to isolate preferences. All four
+  reached a private match. The 0.6.3 updater installed the ZIP from
+  each local feed and switched to the mirror after a download failure.
+  It kept 0.6.3 installed after a change to the middle or last byte.
+- **Windows.** The package passed 289 publisher and timestamp checks.
+  The Windows 11 guest checked 344 installed signatures, including 53
+  from Microsoft. A standard user installed and removed the app.
+  Upgrading from 0.6.3 preserved six player files byte for byte.
+  Repair replaced a deleted reader and a damaged guide. About showed
+  0.7.0 and both editions loaded Toujane through Direct3D 9.
+  The What’s New row showed keyboard focus in both themes at 150%.
+  At 200%, Demos search and Show in File Explorer were visible together.
+  The previous updater core accepted Setup from both local feeds and on
+  fallback. It rejected changes to the middle and last bytes against the
+  original checksums.
+  A separate Windows 11 test used the tagged 0.6.3 code with a local
+  feed and the installed app identity. Install reopened the signed 0.7.0
+  launcher. Two altered installers had matching altered checksums. The
+  middle-byte change failed the Windows signature check. Windows reported
+  a valid signature for the last-byte change, which the launcher rejected
+  in its own end-of-file check. Both left 0.6.3 installed.
+- **Browser.** Both editions reached the packaged game menu and passed
+  navigation checks in isolated profiles with 28 local archives each.
+  A first CoD2x navigation timed out. The same package passed on retry.
+  All 303 package checksums matched. The Steam relay tests used a local
+  stand-in. The server defaults to zero Steam downloads.
+
+## Mac launcher review
+
+The full window run passed 21 of 22 phases. It produced 3,952 images
+and 34,800 shape checks with no layout findings. All 30 recording
+accessibility reports had named controls, roles and readable elements.
+The Setup interaction test failed on different buttons across runs.
+The test now waits for stable button positions before clicking once.
+The affected phase passed three consecutive optimized runs with the
+same assertions. This test change is separate from the signed app.
+
+## Published release
+
+The [GitHub release](https://github.com/cod2unbound/cod2-unbound/releases/tag/v0.7.0)
+and the [download mirror](https://cod2unbound.com/download) each served
+all ten files and the checksum list. All 22 downloads matched the
+verified copies byte for byte. Both update feeds listed 0.7.0 first.
+The Home and What’s New checks found the Linux announcement and 0.7.0 notes.
+
+- **Browser.** All 77 files served by the [browser site](https://web.cod2unbound.com/)
+  matched the package. An open 0.6.3 tab detected the update, reloaded
+  and kept its setup. The server list refreshed. Two isolated browsers
+  tested hosting, joining and leaving in Original 1.3 and CoD2x.
+  The relay recorded two successful joins and no errors.
+- **Mac and Windows.** The 0.6.3 updater code used the public feeds and
+  downloads in three tests. The first used GitHub directly. The second
+  blocked the primary listing and the third blocked the primary download. On all three routes the Mac updater replaced an
+  isolated signed 0.6.3 app with signed 0.7.0, and the Windows updater
+  verified the published Setup. Both rejected copies damaged in the
+  middle or at the last byte. The Windows installation and publisher
+  checks above ran separately in the offline Windows 11 guest.
+- **Linux.** With an older version supplied to the update check, the
+  archive and AppImage offered the matching download on both feeds.
+  Neither started an installation. With 0.7.0 supplied, neither offered
+  an update. The deb and Flatpak showed distributor instructions without
+  contacting either feed.
+
+## Coverage limits
+
+Windows Setup requires 64-bit Windows 10 build 19041 or newer. This
+release was tested on Windows 11. Builds 19041 through 19044, a real
+Steam account download, physical input and microphone tests, Steam Deck,
+Linux server downloads and gameplay in an installed Flatpak remain open.
+The public update checks exercised the launcher code outside the desktop
+interfaces. The Windows guest had no network access.
+
+## Earlier hardware and development checks
+
+The following observations describe earlier revisions. They provide
+hardware history and do not certify the packages above.
+
+## One Ubuntu laptop
+
+On Ubuntu 26.04 running from live media, Original 1.3 opened on Wayland,
+loaded three maps and joined a public game from the launcher. The server
+list returned 482 replies. A server link selected the right destination.
+The separate AppImage opened normally. On the same laptop the launcher
+went through Setup, showed the light and dark themes, started and stopped
+a local server and returned after play. The Library found a new recording
+and opened it at a selected point. The selected loadout reached the game
+without a second profile question (through `22c315b93`).
+
+When the laptop ran from live media, CoD2x asked for an installed
+system. The earlier container tests below used simulated firmware.
+
+On 30 December 2026 the same laptop ran Ubuntu 26.04.1 installed on
+an ext4 USB drive, with GNOME on Wayland. It has a Core i5-5200U,
+Intel HD 5500 and Radeon R7 M260. The archive used the launcher from
+`3ad2d287b` and the engine from `574c4c79f`. The dock showed the
+launcher icon and 488 servers answered. CoD2x started without the
+live-media warning, joined a public CoD2x 1.4.6.7 server and spawned
+on Toujane. CoD2x and Original 1.3 each joined a public Original 1.3
+server on Decoy. The tester left a server that offered its own files
+before checking downloads.
+
+Server downloads on Linux, more computers, Steam Deck in both modes,
+physical voice and controller checks, and play in the installed
+Flatpak remain open.
+
+## Windows on the same laptop
+
+On 30 December 2026, under Windows 10 build 19045, both editions of
+`574c4c79f` and 0.6.3 started, played a map and played a recording.
+The rebuilt Windows package has not been tested on this laptop.
+
+## Other changes since 0.6.3
+
+| Change | Evidence and limits |
+| --- | --- |
+| Setup and longer paths | Mac and Windows fixtures covered two disc volumes, missing files, bad indexes, write access and setup recovery. Windows `6148221c5` published on a Windows 11 guest. Both Mac editions at `6b86fe0ea` opened a map under a 900-byte path. Real discs and a wider range of existing installations still need a check. |
+| Invitations, speech and reporting | Both Mac servers revoked and renewed private invitations without stopping. Original read back voice on and CoD2x off. Recorded samples followed the monitor switch. A real pair of players, microphone selection and Windows firewall prompts remain to be checked. |
+| Mac picture | At `d72ae9938` a replay and renderer logs covered scaling, HDR and smoke. Display wake and the selected refresh rate were checked separately. Comparing highlights on different displays remains open. |
+| Windows display and setup | Tests used simulated graphics preferences and long writable folders. The Windows 11 guest used 150% and 200% display scales. Switching between two graphics chips still needs a real PC. |
+| Recordings, votes and maps | Regression cases covered weapon angles on rewind, the first profile, vote counts and rounding. A Mac Original client joined a local server with ten extra archives. |
+| Waiting and menus | The new wait was tested on Mac and Linux. On a Windows 10 PC, the same change made frame intervals less even in a test of the game loop without rendering. Windows keeps the 0.6.3 wait. Packet tests checked the opening reply and command order. |
+| Browser | Both editions reached local play with simulated touch input. Page tests exercised the folded host controls, recording consent, switching large profiles and ignoring a single mouse jump. A phone or tablet, real keyboard entry and a physical mouse still need checking. |
+
+## Earlier Linux test systems
+
+The following tests used x86-64 Linux containers on an Apple silicon Mac. Xvfb or
 Weston provided the display and Mesa lavapipe rendered in software.
 Each match used a private server on the same loopback interface, a
 made-up player key and local replacements for network services. The
@@ -114,8 +257,8 @@ A separate Ubuntu guest ran only the launcher with a fresh profile and
 no game key. Refresh reported 470 answers and displayed a count of 470
 servers. After hiding passworded and PunkBuster servers, the first
 selected server answered Refresh This Server. Join asked for a CD key.
-Cancel returned to the launcher, which closed normally. Authentication
-and public gameplay remain untested.
+Cancel returned to the launcher, which closed normally. That run stopped before authentication
+or public play.
 
 ## First desktop archive
 
@@ -284,16 +427,10 @@ Tests covered when the launcher offers a keyboard button. Steam was
 closed throughout the trial. Adding a shortcut, opening the keyboard
 and playing with Steam Input still need a Steam Deck.
 
-## Before release
+## Further hardware checks
 
-Repeat the [package checks](../linux.md#check-the-packages) for both
-editions on a physical Linux PC. Record the package digest, distribution,
-GPU and driver, window system, resolution and scale. Exercise the installed
-Flatpak and mounted AppImage, folder access, file and link handoff after a
-restart, hosting, game audio, voice, controls, fullscreen, brightness and
-frame pacing. Repeat on Steam Deck in Desktop Mode and Game Mode. Keep
-game files and private test data out of reports.
-
-The release also needs the Mac and Windows builds and tests, browser
-program and page checks, and both source exports on the final revision.
-A successful Linux run alone does not establish those results.
+Repeat the [package checks](../linux.md#check-the-packages) on more
+Linux PCs and in both Steam Deck modes. Check folder access in the
+installed Flatpak, file and link handoff after a restart, hosting,
+game audio, voice, controls, fullscreen, brightness and frame pacing.
+Keep game files and private test data out of reports.

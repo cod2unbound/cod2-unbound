@@ -4,8 +4,8 @@ The x86-64 build produces a launcher archive, an AppImage, a Flatpak bundle,
 an optional Ubuntu package and a separate
 [dedicated server archive](../scripts/linux/server/BUILD.md).
 Each includes Original 1.3 and CoD2x. The desktop packages also contain both
-servers for Hosting, the GTK 3 launcher with its .NET runtime, and one
-recording reader shared by both editions. Game files and user settings
+servers for Hosting, the GTK 3 launcher with its .NET runtime, and the
+recording and map readers shared by both editions. Game files and user settings
 stay outside the build. See the [desktop guide](../scripts/linux/README.md)
 and [server guide](../scripts/linux/server/README.md) for running the packages.
 

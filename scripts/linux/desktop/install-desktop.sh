@@ -71,6 +71,19 @@ desktop=$data/$entry
 ours() {
     [[ ! -L $desktop && -f $desktop ]] && cmp -s -- "$desktop" <(render_entry "$@")
 }
+# Archive updates may change the name, icon or window class. Match the
+# registration marker and the full escaped command, including the old
+# percent-path spelling. Reject extra groups and ambiguous duplicate keys.
+archive_entry() {
+    local fields='^[[:space:]]*(\[|(Exec|X-CoD2Unbound-Archive)[[:space:]]*=)' actual expected
+    ! $image && [[ ! -L $desktop && -f $desktop ]] || return 1
+    actual=$(grep -aE "$fields" "$desktop") || return 1
+    expected=$(render_entry | grep -aE "$fields") || return 1
+    if [[ $actual == "$expected" ]]; then return 0; fi
+    [[ $executable == *%* ]] || return 1
+    expected=$(render_entry legacy | grep -aE "$fields") || return 1
+    [[ $actual == "$expected" ]]
+}
 installed() {
     if $image; then
         [[ ! -L $data/$1 && -f $data/$1 ]] && cmp -s -- "$data/$1" "$root/share/$1"
@@ -81,7 +94,7 @@ installed() {
 
 if $remove; then
     # Also accept the exact entry written before the GIO percent-path fix.
-    if ours || { [[ $executable == *%* ]] && ours legacy; }; then
+    if ours || archive_entry || { [[ $executable == *%* ]] && ours legacy; }; then
         rm -- "$desktop"
     elif [[ -e $desktop || -L $desktop ]]; then
         fail "The desktop entry belongs to a different copy or has changed. Leaving it in place."
@@ -93,7 +106,7 @@ if $remove; then
     done
 else
     if [[ -e $desktop || -L $desktop ]]; then
-        ours || fail "A different desktop entry exists. Uninstall its integration first."
+        ours || archive_entry || fail "A different desktop entry exists. Uninstall its integration first."
     fi
     for asset in "${assets[@]}"; do
         [[ -f $root/share/$asset ]] || fail "Missing archive asset: $asset"
@@ -137,8 +150,12 @@ else
         tmp=$(mktemp "$data/applications/.$id.XXXXXXXX")
         render_entry > "$tmp"
         chmod 644 "$tmp"
-        ln -T -- "$tmp" "$desktop"
-        rm -- "$tmp"
+        if archive_entry; then
+            mv -T -- "$tmp" "$desktop"
+        else
+            ln -T -- "$tmp" "$desktop"
+            rm -- "$tmp"
+        fi
     fi
     trap - EXIT
 fi

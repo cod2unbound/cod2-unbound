@@ -3,33 +3,25 @@
 #include <assert.h>
 #include <stdio.h>
 
-/* Simulate both a rounded native clock and an independent 1 ms tick.
+/* Simulate the rounded clock used by the Mac and Linux clients.
  * A fresh slice must leave time for events even on a coarse scheduler. */
-static void simulate(unsigned cap, int independent)
+static void simulate(unsigned cap)
 {
     frameWait_t state = {0};
     uint64_t now = (UINT64_C(0xffffffff) - 200) * 1000000;
     uint64_t slept = 0, spun = 0;
     unsigned budget = 1000 / cap;
     for (unsigned frame = 0; frame < 500; ++frame) {
-        uint64_t offset = independent ? 123456 : 500000;
-        uint32_t target = (uint32_t)((now + offset) / 1000000) + budget;
-        uint64_t deadline = 0;
+        uint32_t target = (uint32_t)((now + 500000) / 1000000) + budget;
         now += 350000 + frame % 17 * 10000;
         for (;;) {
-            int32_t left = (int32_t)(target - (uint32_t)((now + offset) / 1000000));
+            int32_t left = (int32_t)(target - (uint32_t)((now + 500000) / 1000000));
             if (left <= 0) {
                 assert(left == 0);
                 break;
             }
-            deadline = independent ? FrameWait_TickDeadline(now, left, deadline)
-                                   : FrameWait_Deadline(now, target);
-            if (deadline <= now) {
-                assert(independent && left == 1);
-                now += 1000;
-                spun += 1000;
-                continue;
-            }
+            uint64_t deadline = FrameWait_Deadline(now, target);
+            assert(deadline > now);
             frameSlice_t slice = FrameWait_Plan(&state, now, deadline);
             assert(slice.wake >= now && slice.wake <= slice.end);
             assert(slice.end <= deadline && slice.end - now <= 500000);
@@ -60,10 +52,8 @@ int main(void)
     assert(FrameWait_Deadline(1499999, 2) == 1500000);
     assert(FrameWait_Deadline(1500001, 2) == 1500001);
     const unsigned caps[] = {60, 125, 250, 333};
-    for (int i = 0; i < 4; ++i) {
-        simulate(caps[i], 0);
-        simulate(caps[i], 1);
-    }
+    for (int i = 0; i < 4; ++i)
+        simulate(caps[i]);
     uint64_t start = MacSystem_Nanoseconds();
     for (int i = 0; i < 50; ++i) {
         uint64_t deadline = MacSystem_Nanoseconds() + 500000;

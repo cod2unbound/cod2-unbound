@@ -58,6 +58,7 @@ src/win32/win_launcher_join.*
 src/win32/unbound.rc
 src/win32/unbound.manifest
 tests/launcher/
+tests/linux/archive_update.sh
 tests/linux/desktop.py
 tests/linux/desktop_match.py
 tests/linux/launcher.py
@@ -94,6 +95,7 @@ tools/tests/test_bench_state.py
 tools/tests/test_browser_source_review.py
 tools/tests/test_config_directory_sign.py
 tools/tests/test_export_review.py
+tools/tests/test_frame_wait.py
 tools/tests/test_verification.py
 tools/tests/test_recording_reader_in_app.py
 tools/tests/test_release_content.py

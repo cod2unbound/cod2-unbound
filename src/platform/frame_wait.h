@@ -51,15 +51,4 @@ static inline uint64_t FrameWait_Deadline(uint64_t now, uint32_t target)
     int32_t left = (int32_t)(target - (uint32_t)whole);
     return left > 0 ? (whole + left) * 1000000 - 500000 : now;
 }
-
-/* A counter sample taken before a tick read gives a lower bound for
- * the following tick. Retain it when the clock crosses into the final
- * millisecond so a fast event pump need not spin through that tick. */
-static inline uint64_t FrameWait_TickDeadline(uint64_t now, int32_t left, uint64_t previous)
-{
-    if (left <= 0)
-        return now;
-    uint64_t earliest = now + (uint64_t)(left - 1) * 1000000;
-    return earliest > previous ? earliest : previous;
-}
 #endif

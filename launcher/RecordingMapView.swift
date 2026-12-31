@@ -208,6 +208,7 @@ private struct MapFeed: View {
                     }
                     .opacity(clock.time - row.kill.time > RecordingPlaces.killLine ? 0.55 : 1)
                     .accessibilityElement(children: .ignore).accessibilityLabel(row.words.spoken)
+                    .accessibilityAddTraits(.isStaticText)
                 }
             }
             .font(.system(size: 12)).foregroundStyle(palette.text).fixedSize().allowsHitTesting(false)
@@ -235,6 +236,7 @@ private struct MapControls: View {
                 .font(.system(size: 13)).monospacedDigit().lineLimit(1).fixedSize()
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(RecordingText.spokenTime(clock.time)) of \(RecordingText.spokenTime(clock.end))")
+                .accessibilityAddTraits(.isStaticText)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: compact ? 0 : 2) {
                     if map.hasRounds { step("Previous Round", "backward.end.fill") { map.previousRound() } }
