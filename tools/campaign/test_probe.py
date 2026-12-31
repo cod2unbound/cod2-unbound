@@ -37,7 +37,9 @@ class ScriptTests(unittest.TestCase):
                 library = {'macos': 'campaign/libcampaign_vm.dylib', 'windows': 'libcampaign_vm.dll',
                            'linux': 'campaign/libcampaign_vm.so'}[system]
                 (build/library).write_bytes(b'local library')
-                stage.install(build, output, system)
+                manifest = stage.install(build, output, system)
+                self.assertEqual(sorted(manifest), sorted(p.relative_to(output).as_posix()
+                                                         for p in output.rglob('*') if p.is_file()))
                 self.assertTrue((output/library).is_file())
                 self.assertTrue((output/('campaign_client'+suffix)).stat().st_mode & 0o100)
                 self.assertFalse((output/'campaign/campaign_map').exists())

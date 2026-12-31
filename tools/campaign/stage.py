@@ -33,6 +33,7 @@ def install(build, output, system):
         with source.open('rb') as src, dest.open('xb') as dst:
             shutil.copyfileobj(src, dst)
         dest.chmod(mode)
+    return [name for _, name, _ in files]
 
 
 def main():

@@ -73,7 +73,7 @@ function(campaign_native_client)
     # Test bundles link with CMAKE_BUILD_WITH_INSTALL_RPATH=ON so the
     # executable never searches the build machine for its VM or SDL.
     set_target_properties(campaign_client PROPERTIES INSTALL_RPATH
-      "@executable_path/campaign;@executable_path/../CoD2 Game.app/Contents/Frameworks")
+      "@executable_path/campaign;@executable_path/../../Helpers/CoD2 Game.app/Contents/Frameworks")
   endif()
   if(NOT APPLE)
     file(STRINGS "${CMAKE_SOURCE_DIR}/RELEASE_VERSION" version LIMIT_COUNT 1)

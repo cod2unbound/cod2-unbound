@@ -8,7 +8,7 @@ private struct CampaignJob: Sendable {
     let game: String
 
     init?(home: URL, game: String) {
-        let directory = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/Campaign")
+        let directory = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/Campaign")
         let manager = FileManager.default
         let paths = [directory.appendingPathComponent("runtime/bin/python3").path,
                      "/Library/Developer/CommandLineTools/usr/bin/python3",
@@ -32,6 +32,9 @@ private struct CampaignJob: Sendable {
         child.environment = ["PATH": "/usr/bin:/bin", "HOME": home.path, "CFFIXED_USER_HOME": home.path,
                              "COD2_MAC_SHADER_CACHE": home.appendingPathComponent("shaders").path,
                              "LANG": "en_US.UTF-8"]
+        if ProcessInfo.processInfo.environment["SDL_AUDIODRIVER"] == "dummy" {
+            child.environment?["SDL_AUDIODRIVER"] = "dummy"
+        }
         child.standardInput = FileHandle.nullDevice
         child.standardOutput = FileHandle.nullDevice
         child.standardError = FileHandle.nullDevice
