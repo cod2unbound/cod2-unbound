@@ -221,7 +221,7 @@ struct SetupView: View {
                 Button("Cancel") { model.discs = nil; model.setupError = "" }.glassAction().actionControlSize()
                 Button("Install", action: model.installDiscs).glassAction().actionControlSize()
                     .disabled(!missing.isEmpty || selection.destination == nil)
-            }.padding(6)
+            }.padding(.horizontal, 16).padding(.vertical, 6)
         }
     }
 
@@ -265,7 +265,7 @@ struct SetupView: View {
                     HStack(spacing: 10) {
                         Button("Choose a Different Folder…", action: model.pickData).glassAction().actionControlSize().focused($focus, equals: .folder)
                         discButton
-                    }
+                    }.padding(.horizontal, 14)
                 }
             }
             .dropZone(model: model, targeted: $dropTarget)
