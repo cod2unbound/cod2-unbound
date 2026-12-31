@@ -101,12 +101,16 @@ struct RecordingFacts: Decodable, Equatable, Sendable {
     }
     var edition: String, version: String
     var length: Int
+    struct Chat: Decodable, Equatable, Sendable {
+        var time: Int, team: Bool, text: String
+    }
+    var chat: [Chat]?
     var players: [Player], parts: [Part]
 
     /// Times a page can work with: whole, in order, and small enough to add up (two weeks at most).
     fileprivate var plausible: Bool {
         let limit = 0...1_209_600_000
-        return limit.contains(length) && !parts.isEmpty && parts.allSatisfy { part in
+        return limit.contains(length) && (chat ?? []).allSatisfy { limit.contains($0.time) } && !parts.isEmpty && parts.allSatisfy { part in
             limit.contains(part.start) && limit.contains(part.end) && part.start <= part.end
                 && part.rounds.allSatisfy { limit.contains($0.start) && limit.contains($0.until) && limit.contains($0.end ?? $0.start) }
                 && part.kills.allSatisfy { limit.contains($0.time) }

@@ -285,7 +285,7 @@ public sealed partial class ConfigsPage
                 {
                     long? count = figures?.Setups.GetValueOrDefault(entry.Id)?.Figure(order);
                     return count is null ? $"As published by {entry.Provenance.PublishedBy}"
-                        : $"{(order == ConfigSetupOrder.MostImported ? "Imported" : "Viewed")} {count} times in the last {figures!.Period}";
+                        : $"{(order == ConfigSetupOrder.MostImported ? "Imported" : "Viewed")} {count} {(count == 1 ? "time" : "times")} in the last {figures!.Period}";
                 }
                 AddCatalogueFooter(results);
                 return;

@@ -234,7 +234,7 @@ extension Snapshots {
             discover.showAll(.classic)
         case "configs-home-sorted", "configs-home-sorted-viewed", "configs-home-sorted-none":
             // DiscoverSorted board: All setups ordered by use, with the fixture's signed figures
-            // (a setup under 5 and one without a figure keep the catalogue's order). The -none
+            // (small positive counts precede missing figures). The -none
             // state has no figures file at all.
             let figures = Data("""
                 {"schemaVersion":1,"periodDays":30,"generatedDate":"2026-11-21","setups":{

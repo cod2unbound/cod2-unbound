@@ -264,7 +264,7 @@ static void make_recording(void)
     shown_count = 0;
     restart(0, 2);                                  /* 25: round 3 */
     with_command("e \"\x14MP_ROUNDDRAW\"");         /* 26 */
-    with_command("h \"\x14MP_EXPLOSIVESPLANTED\""); /* chat is nothing */
+    with_command("h \"\x14MP_EXPLOSIVESPLANTED\""); /* chat must never trigger a bomb event */
     restart(0, 2);                                  /* 28: round 4 */
     show_kill(100, 1, 0, 3);
     quiet(1);                                       /* 29 */

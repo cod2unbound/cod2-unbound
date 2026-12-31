@@ -739,6 +739,7 @@ private struct RecordingSaveSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
     @State private var error: String?
+    @State private var includeChat = false
     private var kind: RecordingExport { recordings.statisticsKind }
     private var file: String { recordings.page?.file.key.name ?? "" }
     var body: some View {
@@ -748,6 +749,11 @@ private struct RecordingSaveSheet: View {
                 FormGroup {
                     FormRow("Kind of file", detail: kind.detail) {
                         ScopeSwitch("Kind of file", selection: $recordings.statisticsKind, options: [(.table, "Table"), (.json, "JSON")])
+                    }
+                    if kind == .json {
+                        FormRow("Include recorded chat") {
+                            Toggle("Include recorded chat", isOn: $includeChat).labelsHidden().toggleStyle(.switch)
+                        }
                     }
                     FormRow("Name", detail: RecordingText.isolated(RecordingText.clean(kind.fileName(file), limit: 200)), monospacedDetail: true) { EmptyView() }
                 }
@@ -768,7 +774,7 @@ private struct RecordingSaveSheet: View {
         panel.beginSheetModal(for: window) { response in
             guard response == .OK, let url = panel.url else { return }
             do {
-                try Data(kind.text(page.reading, page: content, recording: page.file.key.name).utf8).write(to: url, options: .atomic)
+                try Data(kind.text(page.reading, page: content, recording: page.file.key.name, includeChat: includeChat).utf8).write(to: url, options: .atomic)
                 dismiss()
             } catch { self.error = "The statistics couldn’t be saved there. Choose another folder, then try again." }
         }

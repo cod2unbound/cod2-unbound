@@ -204,7 +204,7 @@ private actor IndexGate: ConfigImportTextFetcher {
         let online = await directory(valid, signature: signature).loadPopularity()
         require(online?.periodDays == 30 && online?.generatedDate == "2026-11-21", "signed figures and period")
         require(online?.setups["synthetic"] == .init(imports: 12, views: 51), "public counts round-trip")
-        require(online?.setups["views-only"] == .init(imports: nil, views: 10) && online?.setups["small"] == nil, "figures under 5 are suppressed individually")
+        require(online?.setups["views-only"] == .init(imports: 4, views: 10) && online?.setups["small"] == .init(imports: 2, views: nil), "small positive counts are shown")
         let fallback = await ConfigDirectory(configuration: trust, cacheURL: cache, fetcher: StatusFetcher(status: 404)).loadPopularity()
         require(fallback == online, "missing figures keep the signed offline copy")
         let absent = await ConfigDirectory(configuration: trust, cacheURL: scratch.appendingPathComponent("no-figures/index.json"), fetcher: StatusFetcher(status: 404)).loadPopularity()
@@ -217,7 +217,7 @@ private actor IndexGate: ConfigImportTextFetcher {
         require(wrong == nil, "unverified figures are ignored")
         let redirected = await directory(valid, signature: signature, at: trust.indexURL, cachePath: unsafe).loadPopularity()
         require(redirected == nil, "figures require their own exact URL")
-        print("PASS: signed popularity, independent count threshold, missing file, offline cache, rollback and response identity")
+        print("PASS: signed popularity, small positive counts, missing file, offline cache, rollback and response identity")
     }
 
 }

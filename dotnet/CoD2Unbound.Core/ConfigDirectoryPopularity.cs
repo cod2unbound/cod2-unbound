@@ -119,8 +119,8 @@ public sealed partial class ConfigDirectory
         {
             if (!ConfigDirectoryIndexReader.ValidId(id) || counts is null || counts.Imports > maximumCount || counts.Views > maximumCount)
                 return null;
-            long? imports = counts.Imports >= 5 ? counts.Imports : null;
-            long? views = counts.Views >= 5 ? counts.Views : null;
+            long? imports = counts.Imports > 0 ? counts.Imports : null;
+            long? views = counts.Views > 0 ? counts.Views : null;
             if (imports is not null || views is not null)
                 setups.Add(id, new(imports, views));
         }

@@ -15,6 +15,7 @@ namespace CoD2Unbound.Windows.Views;
 /// The numbers and the file are the core's.</summary>
 internal sealed class RecordingSaveDialog : ContentDialog
 {
+    private readonly CheckBox chat = new() { Content = "Include recorded chat" };
     private readonly ComboBox kind = new() { Items = { "Table (CSV)", "JSON" }, SelectedIndex = 0, MinWidth = 140 };
     private readonly TextBlock name = MonoCaption("");
     private readonly TextBlock problem = Caption("");
@@ -53,6 +54,8 @@ internal sealed class RecordingSaveDialog : ContentDialog
         (kind.Parent as Panel)?.Children.Remove(kind);
         (name.Parent as Panel)?.Children.Remove(name);
         (problem.Parent as Panel)?.Children.Remove(problem);
+        (chat.Parent as Panel)?.Children.Remove(chat);
+        chat.Visibility = Json ? Visibility.Visible : Visibility.Collapsed;
         var note = Caption(RecordingExport.Note);
         note.Margin = new(4, 0, 4, 0);
         this.FitSheetBody(new StackPanel
@@ -72,7 +75,7 @@ internal sealed class RecordingSaveDialog : ContentDialog
                         }
                     }
                 },
-                note, problem
+                chat, note, problem
             }
         });
     }
@@ -85,7 +88,7 @@ internal sealed class RecordingSaveDialog : ContentDialog
         problem.Visibility = Visibility.Collapsed;
         try
         {
-            bool json = Json;
+            bool json = Json, includeChat = chat.IsChecked == true;
             string extension = json ? ".json" : ".csv";
             var picker = new FileSavePicker(window)
             {
@@ -94,7 +97,7 @@ internal sealed class RecordingSaveDialog : ContentDialog
             picker.FileTypeChoices.Add(json ? "JSON" : "Table (CSV)", [extension]);
             if (await picker.PickSaveFileAsync() is not { } file)
                 return;
-            await Task.Run(() => File.WriteAllBytes(file.Path, new UTF8Encoding(false).GetBytes(json ? RecordingExport.Json(reading, page, recording) : RecordingExport.Table(page))));
+            await Task.Run(() => File.WriteAllBytes(file.Path, new UTF8Encoding(false).GetBytes(json ? RecordingExport.Json(reading, page, recording, includeChat) : RecordingExport.Table(page))));
             Hide();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or COMException)

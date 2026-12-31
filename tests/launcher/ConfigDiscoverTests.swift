@@ -306,13 +306,13 @@ import Darwin
         discover.showAll(.all)
         require(discover.offersOrder && discover.availableOrders == ConfigSetupOrder.allCases, "published figures offer all three orders")
         discover.setupOrder = .mostImported
-        require(discover.setups.map(\.id) == ["player-3", "player-5", "player-1", "player-2", "player-4"],
+        require(discover.setups.map(\.id) == ["player-3", "player-5", "player-2", "player-1", "player-4"],
                 "imports rank visible figures first, with catalogue order for everything without a figure")
-        require(discover.popularityCount(for: "player-2") == nil && discover.popularity?.periodDays == 30, "only public import figures are exposed")
-        // DiscoverSorted board: the status line, each card's figure, no figure under 5; nothing says where counts come from.
+        require(discover.popularityCount(for: "player-2") == 4 && discover.popularity?.periodDays == 30, "only public import figures are exposed")
+        // DiscoverSorted board: the status line, each card's figure, nothing says where counts come from.
         require(discover.orderStatus(filtered: false) == "5 setups, the most imported in the last 30 days first", "the sorted status line")
         require(discover.figureLine(for: "player-3") == "Imported 12 times in the last 30 days", "a card's figure")
-        require(discover.figureLine(for: "player-2") == nil && discover.figureLine(for: "player-4") == nil, "no figure under 5 or without one")
+        require(discover.figureLine(for: "player-2") == "Imported 4 times in the last 30 days" && discover.figureLine(for: "player-4") == nil, "missing counts stay blank")
         let shown = [discover.orderStatus(filtered: false), discover.figureLine(for: "player-3")].compactMap { $0 }.joined(separator: " ").lowercased()
         require(!["usage", "players", "share", "posthog", "analytics", "fewer than"].contains { shown.contains($0) }, "counts carry no source or threshold")
         require(ConfigSetupOrder.allCases.map(\.title) == ["Featured First", "Most Imported", "Most Viewed"], "the Order menu's items")

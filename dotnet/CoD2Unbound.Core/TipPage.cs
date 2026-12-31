@@ -10,10 +10,10 @@ namespace CoD2Unbound.Core;
 public static partial class TipPage
 {
     public const string Address = "";
-    public const string Title = "Free, and staying free";
+    public const string Title = "Support CoD2 Unbound";
     public const string BeforeLink = "If you like CoD2 Unbound, you can ";
     public const string LinkText = "leave a tip";
-    public const string AfterLink = ". It buys nothing extra.";
+    public const string AfterLink = ".";
     public const string Body = BeforeLink + LinkText + AfterLink;
     public const string Opens = "Opens Ko-fi in your browser.";
     public const string Action = "Leave a Tip";

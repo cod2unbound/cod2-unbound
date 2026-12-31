@@ -212,7 +212,7 @@ editions and the already-running path. Follow with Servers and Hosting.
 Bind Config Studio, Library and Settings as their canvas flows are approved.
 Build against the [view model contracts](PORT-MAP.md#view-model-contracts).
 
-Use Windows 10 (22H2) or Windows 11 on x64, the .NET 10 SDK,
+Use Windows 10 (build 19041 or later) or Windows 11 on x64, the .NET 10 SDK,
 Windows SDK 10.0.26100 or a newer SDK
 supported by the pinned framework, and Windows App SDK 2.7.0. Set up Visual
 Studio 2026 with WinUI application development or Windows App Development CLI
@@ -415,10 +415,9 @@ publishing the launcher. A release publish always passes both:
 | `CrashReportDsn` | `https://<PUBLIC_KEY>@<SENTRY_INGEST_HOST>/<PROJECT_NUMBER>` |
 
 Omit a property to omit that consent step and Privacy switch. Only an explicit
-yes allows the relevant reports to leave this PC. Usage recording starts with a
-yes in Setup or Settings. The consent event names where you said yes. The launcher
-discards events from before that answer, including setup steps. Events recorded
-after a yes in Setup wait until setup finishes before sending. Setup and
+yes allows the relevant reports to leave this PC. Steps reached or skipped in this setup wait in
+memory until the answer. A yes in Setup includes those steps at the time of
+consent. Declining or leaving setup drops them. Nothing leaves during setup. Setup and
 Settings › Privacy show a preview for each configured service. The usage
 preview and the Settings › Privacy contacts card each have a “Read the full
 privacy notice” link.

@@ -101,7 +101,7 @@ typedef struct {
     void *context;
     int64_t offset, messageOffset;
     int messages;
-    int capacity[11];
+    int capacity[12];
 
     /* The connection, as the client keeps it */
     char *config[CONFIG_COUNT];
@@ -601,7 +601,18 @@ static void Demo_Command(demoReader_t *r, const char *command)
             r->exploded = 1;
         }
         return;
-    default: /* chat among them: not looked at */
+    case 'h':
+    case 'i':
+        if (r->facts.wantChat && Demo_Word(&at, word, sizeof(word))) {
+            demoChat_t *line = DEMO_ADD(r, chat, chatCount, 11, DEMO_MAX_CHAT);
+            if (line) {
+                line->time = r->time;
+                line->team = kind[0] == 'i';
+                Demo_Copy(line->text, sizeof(line->text), word, strlen(word));
+            }
+        }
+        return;
+    default:
         return;
     }
 }
@@ -1548,6 +1559,7 @@ void DemoFacts_Close(demoFacts_t *facts)
     free(facts->players);
     free(facts->rounds);
     free(facts->kills);
+    free(facts->chat);
     free(facts->bombs);
     free(facts->killCams);
     free(facts->fired);
