@@ -521,6 +521,11 @@ For a known route, give `--route FILE` a private text file. Use up to
   `sight 0` to restore the usual scan. The origin can be above ground.
   The point must pass the usual view, visibility and weapon traces.
   If it is hidden the driver tries the usual points.
+* `sight face` asks the driver on foot to aim below a visible helmet.
+  It tries three-unit steps down to 12 units, estimated for this test.
+  It only moves the sight to a visible head or neck on the same soldier.
+  A helmet above cover remains a target if nothing below it is visible.
+  Use `sight 0` or a numeric height to leave this mode.
 
 Use `.` for no extra keys, `c` for crouch, `z` for prone and `x` to jump.
 Use `l` for binoculars and `f` to mark a target through them.

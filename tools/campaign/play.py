@@ -107,6 +107,9 @@ def drive_route(lines):
                 continue
             if words[0] == 'sight':
                 _, height = words
+                if height == 'face':
+                    sight = height
+                    continue
                 sight = int(height)
                 if not 0 <= sight <= 72:
                     raise ValueError

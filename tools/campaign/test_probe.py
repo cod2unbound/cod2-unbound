@@ -164,10 +164,13 @@ class ScriptTests(unittest.TestCase):
                          '^-45.0 0.0 0 0 0 0 0 0 .;0 2000 0 0 0 0 .;')
 
     def test_drive_sight(self):
+        self.assertEqual(play.drive_route(['fire auto', 'sight face', 'compass 30 25 -4',
+                                           'sight 40', 'compass 40', 'sight 0', 'compass 50']),
+                         '!@face ^25.0 -4.0 0 30 0 0 0 0 .;!@40 0 40 0 0 0 0 .;!0 50 0 0 0 0 .;')
         self.assertEqual(play.drive_route(['compass 30', 'sight 48', 'move 1 0 w',
                                            'compass 50', 'sight 0', 'compass 60']),
                          '0 30 0 0 0 0 .;@48 0 1 0.0 0 -1 14 w;@48 0 50 0 0 0 0 .;0 60 0 0 0 0 .;')
-        for value in ('-1', '73', '23.5', '12 2'):
+        for value in ('-1', '73', '23.5', '12 2', 'face 2', 'faceoff'):
             with self.assertRaises(ValueError):
                 play.drive_route(['sight ' + value, 'compass 500'])
 

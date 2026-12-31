@@ -39,7 +39,10 @@ int SpDriveStart(Nav *g)
             leg->sustain = 1;
             ++p;
         }
-        if (*p == '@') {
+        if (!strncmp(p,"@face ",6)) {
+            leg->face = 1;
+            p += 6;
+        } else if (*p == '@') {
             if (sscanf(p,"@%2u%n",&leg->sight,&bytes) != 1 || p[bytes] != ' ' ||
                 !leg->sight || leg->sight > 72) return 0;
             p += bytes+1;
@@ -104,6 +107,18 @@ static int Screened(SpWorld *w, SpId target, const float *eye, const float *to)
     return 0;
 }
 
+static int VisiblePart(SpWorld *w, SpId me, SpId target, const float *point)
+{
+    const refdef_t *c = &driver.camera;
+    if (!SpInFrame(c->vieworg,c->viewaxis[0],point,c->fov_x,c->fov_y,driver.lens) ||
+        !SpDriveSight(w,c->vieworg,point,me) || SpVisibility(c->vieworg,point) < .2f)
+        return 0;
+    /* A prop can pass the visibility trace and still stop the bullet. */
+    SpRayHit hit = SpLine(w,c->vieworg,point,me);
+    int part = SpWeaponTrace(&hit,c->vieworg,point,me,0);
+    return hit.surface.generation == target.generation ? part : 0;
+}
+
 /* Only return a screen direction after the ray actually intersects the
    rendered uniform. The nearest animated body wins, including friends. */
 static void Observe(SpMission *m, SpObservation *o)
@@ -160,13 +175,23 @@ static void Observe(SpMission *m, SpObservation *o)
         unsigned sight = leg && !o->mounted ? leg->sight : 0;
         for (unsigned k = 0; SpDriveSample(p,c->viewaxis[1],k,o->warning,sight,q); ++k) {
             float d = NavDistance2(c->vieworg,q);
-            if (d >= best || !SpInFrame(c->vieworg,c->viewaxis[0],q,c->fov_x,c->fov_y,driver.lens)) continue;
-            if (!SpDriveSight(w,c->vieworg,q,me) ||
-                SpVisibility(c->vieworg,q) < .2f) continue;
-            /* Sight can pass through a prop that catches the shot.
-               Clip the ray first, keeping a nearer body eligible. */
-            SpRayHit hit = SpLine(w,c->vieworg,q,me);
-            if (!SpWeaponTrace(&hit,c->vieworg,q,me,0) || hit.surface.generation != a->id.generation) continue;
+            if (d >= best) continue;
+            int part = VisiblePart(w,me,a->id,q);
+            if (!part) continue;
+            if (leg && leg->face && !o->mounted && part == HITLOC_HELMET) {
+                /* Keep the original point if only the helmet is visible. */
+                for (int drop = 3; drop <= 12; drop += 3) {
+                    vec3_t lower = {q[0],q[1],q[2]-drop};
+                    int region = VisiblePart(w,me,a->id,lower);
+                    if (region != HITLOC_HEAD && region != HITLOC_NECK) continue;
+                    float range2 = NavDistance2(c->vieworg,lower);
+                    if (range2 < best) {
+                        q[2] = lower[2];
+                        d = range2;
+                    }
+                    break;
+                }
+            }
             best = d;
             o->seen = 1;
             o->aimYaw = Bearing(c->vieworg,q);

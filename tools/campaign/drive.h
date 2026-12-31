@@ -10,7 +10,7 @@ typedef struct {
     unsigned ticks, node;
     char keys[12];
     unsigned sight;
-    int facing, sustain;
+    int facing, sustain, face;
     float yaw, pitch;
 } SpLeg;
 typedef struct {
