@@ -128,8 +128,15 @@ and the timing of the red overlay separately.
 
 * `combat_utility` 1238–1259 checks live squad members strictly within
   200 units of the destination for an explosive, or the thrower for
-  smoke. The host checks all teammates out to and including the larger
-  of 200 and the blast radius and checks again at release.
+  smoke. A squadmate 199 units away blocks the explosive. One at 200
+  does not. `squadmanager` 149–200 assigns the named squad or team
+  and can move a flanker ten seconds later. `maps/_groupmove` 148–155
+  can assemble a new squad. Of 4,408 actor records on the 39 maps,
+  127 specify a squad name and ten specify a flanker. The host reads
+  the current member array when planning and again at release. Until
+  it exists, the fallback checks teammates out to and including the
+  larger of 200 and the blast radius. That fallback and the second
+  check are estimates.
 * Lines 1290–1440 cover cooldowns, the first ten seconds of the level,
   weapon and ammunition checks, and arm offsets of 80 and 65. For a
   soldier with `script_forcegrenade` set to one the cooldown check

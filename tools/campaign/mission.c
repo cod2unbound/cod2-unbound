@@ -1279,6 +1279,18 @@ static void MagicGrenade(scr_entref_t ref)
     g->owner = host.entities[ref.entnum].pose.id;
 }
 
+/* Read an existing script field without creating a VM variable, string
+   or class binding. All three can change object numbering in a save. */
+unsigned MissionScriptVariable(unsigned object, const char *name)
+{
+    extern scrCompilePub_t scrCompilePub;
+    extern unsigned SL_FindString(const char *), FindVariable(unsigned,unsigned);
+    if (!object || !scrCompilePub.canonicalStrings) return 0;
+    unsigned text = SL_FindString(name);
+    unsigned key = text ? scrCompilePub.canonicalStrings[text] : 0;
+    return key ? FindVariable(object,key) : 0;
+}
+
 static void ClosestEnt(void)
 {
     extern unsigned Scr_GetObject(unsigned), GetArraySize(unsigned), FindArrayVariable(unsigned,int);

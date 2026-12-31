@@ -62,14 +62,10 @@ static void VehicleCenter(SpId id, float *point)
    every map would renumber VM objects in unrelated checkpoints. */
 static float ScriptSpread(SpId id, const char *field)
 {
-    extern scrCompilePub_t scrCompilePub;
-    extern unsigned FindEntityId(int,int), SL_FindString(const char *), FindVariable(unsigned,unsigned);
+    extern unsigned FindEntityId(int,int);
     extern VariableUnion *GetVariableValueAddress(unsigned);
     extern int GetVarType(unsigned);
-    unsigned object = FindEntityId(id.slot,0), name = SL_FindString(field);
-    if (!object || !name || !scrCompilePub.canonicalStrings) return -1;
-    unsigned key = scrCompilePub.canonicalStrings[name];
-    unsigned entry = key ? FindVariable(object,key) : 0;
+    unsigned entry = MissionScriptVariable(FindEntityId(id.slot,0),field);
     if (!entry) return -1;
     int type = GetVarType(entry);
     if (type == 5) return GetVariableValueAddress(entry)->floatValue;

@@ -886,6 +886,55 @@ static void CampaignShot(scr_entref_t ref)
     Scr_AddBool(1);
 }
 
+static unsigned ObjectField(unsigned owner, const char *name, int type)
+{
+    extern int GetVarType(unsigned);
+    extern unsigned FindObject(unsigned);
+    unsigned field = MissionScriptVariable(owner,name);
+    if (!field || GetVarType(field) != 1) return 0;
+    unsigned object = FindObject(field);
+    return GetVarType(object) == type ? object : 0;
+}
+
+/* combat_utility::TryGrenadePosProc checks the current squad array.
+   Flankers and group moves can change it after the initial assignment. */
+static int ThrowClear(SpMission *m, SpSoldier *a, const float *point, float blast)
+{
+    extern unsigned FindEntityId(int,int), GetArraySize(unsigned), FindArrayVariable(unsigned,int);
+    extern unsigned FindObject(unsigned), Scr_GetEntityIdRef(unsigned);
+    extern int GetVarType(unsigned);
+    unsigned squad = ObjectField(FindEntityId(a->agent.who.slot,0),"squad",19);
+    unsigned members = ObjectField(squad,"members",22);
+    if (members) {
+        unsigned count = GetArraySize(members);
+        for (unsigned i = 0; i < count; ++i) {
+            unsigned entry = FindArrayVariable(members,i);
+            if (!entry || GetVarType(entry) != 1) continue;
+            unsigned object = FindObject(entry);
+            if (GetVarType(object) != 21) continue;
+            unsigned slot = Scr_GetEntityIdRef(object);
+            if (slot >= Host()->count) continue;
+            SpPose *pose = &Host()->entities[slot].pose;
+            SpBody *body = SpBodyFor(m->world,pose->id);
+            if (body && !body->dead && body->health > 0 &&
+                NavDistance2(point,pose->origin) < 200*200) return 0;
+        }
+        return 1;
+    }
+
+    /* Keep the conservative team check until a squad has been assigned. */
+    float radius = fmaxf(200,blast);
+    for (unsigned i = 0; i < vm.squad.count; ++i) {
+        SpSoldier *b = vm.squad.soldiers+i;
+        SpBody *body = SpBodyFor(m->world,b->agent.who);
+        if (!body || body->dead || b->agent.team != a->agent.team) continue;
+        vec3_t feet;
+        ActorShotOrigin(&vm.squad,b,feet);
+        if (NavDistance2(point,feet) <= radius*radius) return 0;
+    }
+    return 1;
+}
+
 /* Keep the planned destination in the VM across the animation. Check
    the arc again from the hand at release, without borrowing storage
    from a throw that a mission script may have queued in the meantime. */
@@ -904,15 +953,7 @@ static int CombatGrenade(scr_entref_t ref)
     Scr_GetVector(0,point);
     ActorShotOrigin(&vm.squad,a,from);
     from[2] += Scr_GetFloat(1);
-    float radius = fmaxf(200,gun->iExplosionRadius);
-    for (unsigned i = 0; i < vm.squad.count; ++i) {
-        SpSoldier *b = vm.squad.soldiers+i;
-        SpBody *body = SpBodyFor(m->world,b->agent.who);
-        if (!body || body->dead || b->agent.team != a->agent.team) continue;
-        vec3_t feet;
-        ActorShotOrigin(&vm.squad,b,feet);
-        if (NavDistance2(point,feet) <= radius*radius) return 0;
-    }
+    if (!ThrowClear(m,a,point,gun->iExplosionRadius)) return 0;
     SpCastMember shot = {.id=a->agent.who};
     if (!CallsPlanThrow(m,&shot,m->line,index,from,point,"min energy")) return 0;
     if (release) {

@@ -395,9 +395,11 @@ choices. These are test inputs, pending measurements against gameplay.
   throws use the 300-unit distance test, 75-unit height exception
   and random offset from `exposedcombat` 204–224. The cover roll
   comes from `cover_stand` 205–258. Applying it to all cover, the
-  timing of the attempt, other soldiers' suppression positions and
-  checking all teammates within the larger of 200 or the blast
-  radius are estimates.
+  timing of the attempt and other soldiers' suppression positions
+  are estimates. Explosive throws check living members of the
+  current script squad strictly within 200 units of the destination.
+  See [combat evidence](combat-evidence.md) for squad changes, the
+  fallback before assignment and the extra check at release.
 
   The standing and crouched arm offsets are 80 and 65. In the local
   clips, the fire notes are at frame 78 of 125 intervals and 46 of

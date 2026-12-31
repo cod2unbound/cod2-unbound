@@ -1218,6 +1218,42 @@ seta sensitivity "3"; quit
         self.assertIn(b'failed random-limit', result.stdout)
         self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
 
+    def test_live_grenade_squad(self):
+        blob = (b'classname\0info_player_start\0origin\0000 600 0\0\0'
+                b'classname\0actor_axis_test\0weapon\0dummy\0targetname\0thrower\0\0'
+                b'classname\0actor_axis_test\0origin\000301 0 0\0targetname\0guard\0\0')
+        setup = f'entities {len(blob)}\n'.encode() + blob
+        setup += b'weapon dummy 2 4 4 4\ngun dummy xmodel/prop_test\n'
+        payload = sweep.script_input({
+            'campaign/fight.gsc': b'engage() {} react() {} arrive() {}',
+            'maps/demo.gsc': b"""
+            main() {
+                a = getent("thrower","targetname");
+                b = getent("guard","targetname");
+                a.grenadeweapon = "dummy";
+                a.squad = spawnstruct();
+                a.squad.members = [];
+                a.squad.members[0] = a;
+                a.squad.members[1] = b;
+                wait .05;
+                if (!(a campaignthrow((650,0,0),80,true,0))) no_clear_throw();
+                if (a campaignthrow((500,0,0),80,true,0)) endangered_squad();
+                if (!(a campaignthrow((501,0,0),80,true,0))) blocked_boundary();
+                a.squad.members[1] = undefined;
+                if (!(a campaignthrow((300,0,0),80,true,0))) blocked_other_squad();
+                if (a campaignthrow((199,0,0),80,true,0)) endangered_thrower();
+                a.squad.members[1] = b;
+                b.health = 0;
+                if (!(a campaignthrow((300,0,0),80,true,0))) counted_dead_member();
+                a.squad = undefined;
+                if (a campaignthrow((240,0,0),80,true,0)) missed_fallback();
+                complete();
+            }"""})
+        result = subprocess.run([BUILD/'campaign_live_test', 'throw'], input=setup + payload,
+                                capture_output=True, timeout=10)
+        self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
+        self.assertIn(b'stopped function complete', result.stdout.splitlines(), result.stderr)
+
     def test_live_shared_world(self):
         blob = (b'classname\0trigger_use\0targetname\0button\0radius\00080\0height\00064\0\0'
                 b'classname\0script_brushmodel\0targetname\0lift\0model\0*2\0\0'

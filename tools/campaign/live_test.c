@@ -1,6 +1,7 @@
 /* Exercise the same entry points as the native window, including contact
    against a moving brush and two distinct presses of the use button. */
-#include "live.h"
+#include "probe.h"
+#include "actor_vm.h"
 #include "controls.h"
 #undef NDEBUG
 #include <assert.h>
@@ -34,6 +35,47 @@ static int Profile(int index, float *speed, float *fuse, int *gravity)
     *gravity = 800;
     return 1;
 }
+static const WeaponDef *Explosive(int index)
+{
+    static const WeaponDef gun = {.iExplosionRadius=256};
+    assert(index == 1);
+    return &gun;
+}
+
+static int NoWall(void *context, const float *from, const float *to, int stance)
+{
+    return 0;
+}
+
+static int ThrowMap(Nav *graph)
+{
+    graph->trace = NoWall;
+    return 1;
+}
+
+static SpRayHit ThrowLine(SpWorld *world, const float *from, const float *to, SpId ignore)
+{
+    return (SpRayHit){.fraction=1};
+}
+
+static int CheckThrow(void)
+{
+    dheader_t map = {.version=4};
+    memcpy(&map.ident,"IBSP",4);
+    static SpProjectile pool[SP_PROJECTILES];
+    assert(SpCampaignActors(&map,sizeof(map),ThrowMap));
+    SpSetLineTrace(ThrowLine);
+    mission = SpMissionStart("maps/demo",NULL);
+    assert(mission && !mission->stop);
+    mission->projectiles = pool;
+    mission->definition = Explosive;
+    mission->throwProfile = Profile;
+    mission->line = ThrowLine;
+    int ok = SpAdvance(mission->world->host,SP_TICK_MS,SpMissionTick,NULL,NULL);
+    SpMissionFinish();
+    return !ok;
+}
+
 static int HasAlias(const char *name) { return !strcmp(name,"test_voice"); }
 static SpRayHit Cast(SpWorld *world, const float *from, const float *to, SpId ignore)
 {
@@ -108,6 +150,7 @@ static int Step(SpHost *h)
 
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1],"throw")) return CheckThrow();
     SpSetMaskedLine(Masked);
     SpSetLineTrace(Cast);
     SpSetAliasLookup(HasAlias);
