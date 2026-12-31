@@ -128,8 +128,10 @@ chain and volume references, traversal state, HUD timing, room effects,
 music requests, master voice priority, deferred save IDs and damage event fields.
 A script can stage one finished tick with `savegamenocommit`. Only a matching
 `commitsave` publishes that snapshot and its input prefix. A newer request
-supersedes the previous candidate. Reloading a confirmed candidate suppresses
-the delayed second write. The native journal also stores the mixer delay
+supersedes the previous candidate. Before the first request, a save-capable
+session reports no prior failure to the autosave script. Once a request
+exists, only a successful stage or write confirms it. Reloading a confirmed
+candidate suppresses the delayed second write. The native journal also stores the mixer delay
 in ticks for each new sound with a completion event. Replay checks that
 the same slots are waiting, then applies their delays silently.
 The window uses the same

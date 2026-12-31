@@ -80,6 +80,30 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(old, self.file.read_bytes())
         self.assertFalse((self.file.parent/'previous.sp').exists())
 
+    def test_first_autosave_can_start_without_an_opening_save(self):
+        self.payload = sweep.script_input({'maps/demo.gsc': b"""
+            main() {
+                if (!issavesuccessful()) return;
+                id = savegamenocommit("first");
+                if (issavesuccessful()) premature_stage();
+                wait .05;
+                if (!issaverecentlyloaded()) {
+                    if (!issavesuccessful()) missing_stage();
+                    commitsave(id);
+                    if (issavesuccessful()) premature_commit();
+                }
+                wait .05;
+                if (!issavesuccessful()) missing_commit();
+                changelevel("next", false);
+            }
+        """})
+        before = replay.lines(self.call('save', '..'))
+        self.assertIn('transition 2 next', before)
+        after = replay.lines(self.call('load', '..'))
+        self.assertIn('restored 0', after)
+        self.assertIn('transition 2 next', after)
+        self.assertFalse((self.file.parent/'previous.sp').exists())
+
     def test_confirmation_is_post_commit_and_replayed(self):
         self.payload = sweep.script_input({'maps/demo.gsc': b"""
             main() {

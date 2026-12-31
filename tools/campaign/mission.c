@@ -2017,9 +2017,13 @@ static void Touching(scr_entref_t ref)
     }
 }
 
-/* The host can consume a request. Queueing it alone is never proof a
-   durable save was written. */
-static void Saved(void) { Scr_AddBool(CheckpointSucceeded() || CheckpointPrepared()); }
+/* The autosave script checks for a previous failure before making its
+   first request. Waiting for publication here would also prevent the
+   intro from saving while that script owns the save slot. */
+static void Saved(void)
+{
+    Scr_AddBool((saving && !mission.live.checkpoint) || CheckpointSucceeded() || CheckpointPrepared());
+}
 static void Checkpoint(void)
 {
     ++mission.live.checkpointId;
