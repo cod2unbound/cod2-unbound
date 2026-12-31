@@ -451,14 +451,16 @@ static void CheckHull(Nav *g, const NavNode *from, NavLink *e, int hull)
     if (!g->groundMarks) return;
     int ledge = !hull && e->ledge;
     if (!e->collision && !e->window && !e->drop && !ledge) {
-        /* Leaving a climb, a long sweep can float above the lip while
-           the soldier's first steps run straight into it. Use the same
-           sweeps as walking. Only a steep descent needs the additional
-           floor test, which can miss beneath elevated path marks. */
+        /* Leaving a climb or walking up to its upper landing, a long
+           sweep can float above the lip while grounded steps hit it.
+           Only a steep descent needs the additional floor test, which
+           can miss beneath elevated path marks. */
         int support = from->pos[2] - to->pos[2] > 18 ? NAV_STEP : 0;
-        if (!hull && !e->wallHop &&
-            from->type && (!strcmp(from->type,"Negotiation End") ||
-                           !strcmp(from->type,"Negotiation Begin")) &&
+        int leaving = from->type && (!strcmp(from->type,"Negotiation End") ||
+                                     !strcmp(from->type,"Negotiation Begin"));
+        int uphill = to->pos[2] - from->pos[2] > 18 && to->type &&
+                     !strcmp(to->type,"Negotiation End");
+        if (!hull && !e->wallHop && (leaving || uphill) &&
             !SweepSteps(g,from->pos,to->pos,support|NavStance(to->stance)))
             e->collision = 1;
         return;

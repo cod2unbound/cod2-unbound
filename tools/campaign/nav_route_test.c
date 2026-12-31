@@ -63,6 +63,15 @@ static void Landing(void)
     nodes[1].pos[2] = 46;
     NavCheckLink(&g,nodes,&edge);
     assert(edge.collision && !edge.playerCollision);
+    /* A path can also enter the upper landing from below without
+       taking the climb. A clear chord can hide a blocked uphill step. */
+    nodes[0].type = "Path";
+    nodes[1].type = "Negotiation End";
+    nodes[0].pos[2] = 26;
+    NavCheckLink(&g,nodes,&edge);
+    assert(edge.collision && !edge.playerCollision);
+    nodes[0].type = "Negotiation End";
+    nodes[1].type = "Path";
     /* Elevated marks across a level traverse can lack a floor sample.
        The ordinary soldier sweeps still clear every stride. A steep
        descent must continue to require support along the way. */

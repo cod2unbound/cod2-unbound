@@ -75,8 +75,11 @@ mission's actual waves.
   retries with the soldier’s estimated six-unit steps. Each sweep starts
   and ends on the local surface. The search stops after 256 steps per
   link to bound work on malformed data.
-  At either end of a climb, a walking exit also checks the individual
-  steps when the long sweep clears. Even a small rise between markers
+  At either end of a climb, a walking exit checks individual steps
+  even when the long sweep clears. A walking approach that rises more
+  than 18 units to the end of a climb uses the same check. In El Alamein
+  the long sweep clears a ledge on the way to the radio, but a soldier
+  walking uphill runs into it. Even a small rise between exit markers
   can hide a ledge that blocks a soldier on the ground. These steps
   use the walking hull. Descents over 18 units also require floor
   support at each step. The extra floor test can miss the ground
