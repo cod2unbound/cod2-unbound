@@ -17,6 +17,45 @@ BUILD = Path(sys.argv.pop(1))
 
 
 class ScriptTests(unittest.TestCase):
+    def test_stage_campaign_program(self):
+        import stage
+        for system in ('macos', 'windows', 'linux'):
+            with self.subTest(system=system), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                build = root/'build'
+                (build/'campaign').mkdir(parents=True)
+                output = root/'test install/Campaign'
+                suffix = '.exe' if system == 'windows' else ''
+                for name in ('campaign_client', 'campaign/campaign_menu', 'campaign/campaign_progress'):
+                    (build/(name+suffix)).write_bytes(b'local stub')
+                (build/'campaign/private.sp').write_bytes(b'do not ship')
+                (build/'campaign/campaign_map').write_bytes(b'probe')
+                (build/'iw_00.iwd').write_bytes(b'not game data')
+                with self.assertRaises(FileNotFoundError):
+                    stage.install(build, output, system)
+                self.assertFalse(output.exists())
+                library = {'macos': 'campaign/libcampaign_vm.dylib', 'windows': 'libcampaign_vm.dll',
+                           'linux': 'campaign/libcampaign_vm.so'}[system]
+                (build/library).write_bytes(b'local library')
+                stage.install(build, output, system)
+                self.assertTrue((output/library).is_file())
+                self.assertTrue((output/('campaign_client'+suffix)).stat().st_mode & 0o100)
+                self.assertFalse((output/'campaign/campaign_map').exists())
+                self.assertFalse(list(output.rglob('*.sp')))
+                self.assertFalse(list(output.rglob('*.iwd')))
+                entry = output/'tools/campaign/play.py'
+                self.assertTrue(entry.is_file())
+                self.assertTrue(entry.with_name('fight.gsc').is_file())
+                result = subprocess.run([sys.executable, '-I', '-B', '-S', entry, '--help'],
+                                        cwd=root, capture_output=True, timeout=10)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(b'--campaign', result.stdout)
+                marker = output/'keep'
+                marker.write_bytes(b'other installation')
+                with self.assertRaises(FileExistsError):
+                    stage.install(build, output, system)
+                self.assertEqual(marker.read_bytes(), b'other installation')
+
     def launcher(self, root, *args):
         return ['play.py', '--data', str(root/'game'), '--output', str(root/'local'),
                 '--client', str(root/'client'), '--workers', str(root/'workers'), *args]

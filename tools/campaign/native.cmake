@@ -69,6 +69,12 @@ function(campaign_native_client)
     set_property(SOURCE src/platform/macos_threads.c src/Mac/DirectX_9/COpenGLVAO.c
       APPEND PROPERTY COMPILE_OPTIONS "$<$<STREQUAL:$<TARGET_PROPERTY:NAME>,campaign_client>:-fexceptions>")
   endif()
+  if(APPLE)
+    # Test bundles link with CMAKE_BUILD_WITH_INSTALL_RPATH=ON so the
+    # executable never searches the build machine for its VM or SDL.
+    set_target_properties(campaign_client PROPERTIES INSTALL_RPATH
+      "@executable_path/campaign;@executable_path/../CoD2 Game.app/Contents/Frameworks")
+  endif()
   if(NOT APPLE)
     file(STRINGS "${CMAKE_SOURCE_DIR}/RELEASE_VERSION" version LIMIT_COUNT 1)
     set_property(SOURCE "${dir}/entry.c" APPEND PROPERTY COMPILE_DEFINITIONS COD2_RELEASE_VERSION="${version}")

@@ -12,7 +12,6 @@ import subprocess
 import sys
 import zipfile
 
-import save_sweep
 import sweep
 
 CHAPTER = re.compile(rb'\bcreateMission\s*\(\s*(\d+)\s*,\s*"([a-z0-9_-]+)"', re.I)
@@ -272,6 +271,7 @@ def play(build, home, stock_data, action, selected, skill, route, checkpoint):
         mode = 'recover'
     if mode != 'run':
         payload = settings(stages, status, replies(build, files))+payload
+    import save_sweep  # Only the standalone headless probe needs this fixture.
     result = save_sweep.worker(build, home, name, payload, mode, route,
                                checkpoint, skill, data, identity)
     if result.returncode:
