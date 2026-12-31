@@ -144,7 +144,11 @@ static void DrawElement(const SpHud *e, unsigned tick)
     int center = !strcasecmp(e->alignX, "center");
     if (*e->text || *e->label) {
         const char *label = Local(e->label), *value = Local(e->text);
-        char line[1024];
+        char line[1024], key[64];
+        if (e->boundKey && *label) {
+            const unsigned char keys[4] = {e->boundKey};
+            value = SpHintText(key,sizeof(key),"&&1",keys);
+        }
         const char *replace = strstr(label,"&&1");
         if (replace)
             snprintf(line,sizeof(line),"%.*s%s%s",(int)(replace-label),label,value,replace+3);
@@ -428,8 +432,9 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
     }
     for (int i = 0; i < count; ++i)
         DrawElement(ordered[i], f->state.tick);
+    char hintText[1024];
     if (ui->hintUntil > f->state.tick)
-        Text(Local(ui->hint), 320, 365, .65f, light, 1);
+        Text(SpHintText(hintText,sizeof(hintText),Local(ui->hint),ui->hintKeys),320,365,.65f,light,1);
     if (presentation) {
         Subtitle(f->state.tick);
         return;
@@ -446,7 +451,7 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
     if (!list) {
         LookAt(mission->world,&f->state);
         const char *hint = SpUseHint(mission->world);
-        if (hint) Text(Local(hint),320,325,.65f,light,1);
+        if (hint) Text(SpHintText(hintText,sizeof(hintText),Local(hint),NULL),320,325,.65f,light,1);
     }
     VehicleCompass(mission->world, f);
     Objectives(ui, f, list);

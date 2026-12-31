@@ -12,6 +12,7 @@ typedef struct {
     float moveFrom[2], moveTo[2], scaleFrom[2], scaleTo[2];
     char alignX[16], alignY[16], horizontal[20], vertical[20], font[24];
     char shader[128], text[512], label[512];
+    unsigned char boundKey;
 } SpHud;
 typedef struct {
     char state[16], text[512], icon[96];
@@ -77,6 +78,8 @@ typedef struct {
     unsigned blurStart, blurTicks;
     unsigned hintUntil;
     char hint[512], movie[96], nextMap[96];
+    /* Recreated by the display calls on replay. Never part of input. */
+    unsigned char hintKeys[4];
 } SpPresentation;
 extern const SpField spTracerFields[], spRumbleFields[], spBlendFields[], spPresentationFields[], spHudFields[], spObjectiveFields[], spSoundFields[];
 #endif

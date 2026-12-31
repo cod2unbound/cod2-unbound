@@ -1,6 +1,7 @@
 /* Exercise the same entry points as the native window, including contact
    against a moving brush and two distinct presses of the use button. */
 #include "live.h"
+#include "controls.h"
 #undef NDEBUG
 #include <assert.h>
 #include <string.h>
@@ -220,7 +221,22 @@ int main(int argc, char **argv)
     assert(gun->move.gravity == 800 && gun->move.duration > 1);
     assert(gun->move.to[2] > .99f && gun->move.to[2] < 1.01f && gun->move.to[0] > 0 && gun->move.to[1] < 0);
     assert(mission->display.inverted && !*mission->display.menu && mission->display.blur == 2.5f);
+    SpControlLabel(SP_KEY_FORWARD,"R");
+    SpControlLabel(SP_KEY_RELOAD,"W");
     assert(SpAdvance(h,SP_TICK_MS,Step,NULL,NULL));
+    assert(!strcmp(mission->display.hint,"TEST_HINT"));
+    const SpHud *prompt = mission->display.hud;
+    assert(!strcmp(prompt->label,"TEST_LABEL") && !strcmp(prompt->text,"W"));
+    assert(prompt->boundKey == SP_KEY_FORWARD+1);
+    char line[64];
+    const unsigned char *keys = mission->display.hintKeys;
+    assert(!strcmp(SpHintText(line,sizeof(line),"&&2 + &&1 + &&2",keys),"W + R + W"));
+    SpControlLabel(SP_KEY_FORWARD,"UP");
+    assert(!strcmp(SpHintText(line,sizeof(line),"&&1 &&3 &&4",keys),"UP MWHEELDOWN &&4"));
+    assert(!strcmp(SpHintText(line,2,"&&1",keys),"&&1"));
+    assert(!strcmp(SpHintText(line,sizeof(line),"Use &&1",NULL),"Use E"));
+    SpControlLabel(SP_KEY_USE,"MOUSE4");
+    assert(!strcmp(SpHintText(line,sizeof(line),"Use &&1",NULL),"Use MOUSE4"));
     assert(mission->stop && !strcmp(mission->stop, "function reached"));
     SpMissionFinish();
 }

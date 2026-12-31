@@ -1387,6 +1387,13 @@ seta sensitivity "3"; quit
                 if (pickup.classname != "weapon_dummy" || pickup.model != "xmodel/prop_test") wrong_drop();
                 wait .05;
                 if (!level.player hasweapon("rifle") || level.player hasweapon("launcher")) wrong_return();
+                forward = getkeybinding("+forward");
+                if (forward["key1"] != &"W") physical_key_in_script();
+                prompt = newhudelem();
+                prompt.label = &"TEST_LABEL";
+                prompt settext(forward["key1"]);
+                iprintlnbold(&"TEST_HINT", forward["key1"], getkeybinding("+reload")["key1"],
+                             getkeybinding("weapnext")["key1"]);
                 reached();
             }
             watch_swap() {

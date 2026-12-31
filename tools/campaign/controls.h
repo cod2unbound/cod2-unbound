@@ -10,6 +10,10 @@ typedef enum {
     SP_KEY_SMOKE, SP_KEY_MELEE, SP_KEY_BINOCULARS, SP_KEY_USE, SP_KEY_OBJECTIVES, SP_KEY_PRIMARY,
     SP_KEY_SECONDARY, SP_KEY_CONTROLS
 } SpControl;
+/* The interpreter keeps stable control identities. The overlay supplies
+   the current labels when it draws a localized, numbered placeholder. */
+unsigned char SpScriptKey(const char *label);
+SP_API const char *SpHintText(char *out, size_t size, const char *text, const unsigned char keys[4]);
 SP_API const char *SpBinding(const char *action);
 SP_API void SpControlLabel(SpControl control, const char *name);
 #endif
