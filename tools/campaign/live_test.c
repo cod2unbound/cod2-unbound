@@ -55,6 +55,13 @@ static int ThrowMap(Nav *graph)
 
 static SpRayHit ThrowLine(SpWorld *world, const float *from, const float *to, SpId ignore)
 {
+    /* A distant wall, a nearby wall and level ground below them. */
+    if (from[0] < 700 && to[0] > 700)
+        return (SpRayHit){.fraction=(700-from[0])/(to[0]-from[0])};
+    if (from[1] > -140 && to[1] < -140)
+        return (SpRayHit){.fraction=(-140-from[1])/(to[1]-from[1])};
+    if (from[2] >= 0 && to[2] < 0)
+        return (SpRayHit){.fraction=from[2]/(from[2]-to[2])};
     return (SpRayHit){.fraction=1};
 }
 
@@ -72,6 +79,17 @@ static int CheckThrow(void)
     mission->throwProfile = Profile;
     mission->line = ThrowLine;
     int ok = SpAdvance(mission->world->host,SP_TICK_MS,SpMissionTick,NULL,NULL);
+    /* The last accepted throw must reach the floor at the wall. */
+    const SpProjectile *shot = &pool[4];
+    assert(shot->index && !pool[5].index && shot->velocity[1] == 0);
+    float x = shot->origin[0], z = shot->origin[2], vz = shot->velocity[2];
+    const float dt = SP_TICK_MS*.001f;
+    for (unsigned i = mission->world->host->state.tick; i < shot->until && x < 699.99f; ++i) {
+        vz -= 800*dt;
+        x += shot->velocity[0]*dt;
+        z += vz*dt;
+    }
+    assert(fabsf(x-700) < .01f && fabsf(z) < .01f);
     SpMissionFinish();
     return !ok;
 }

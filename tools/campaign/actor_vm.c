@@ -935,6 +935,26 @@ static int ThrowClear(SpMission *m, SpSoldier *a, const float *point, float blas
     return 1;
 }
 
+/* The minimum-energy search already visits every permitted arrival
+   tick. After it fails, combat_utility::TryGrenadeThrow traces toward
+   the target and down from the contact point before trying again. */
+static int PlanCombatThrow(SpMission *m, SpSoldier *a, SpCastMember *shot,
+                           int index, float blast, const float *from, const float *point)
+{
+    if (!ThrowClear(m,a,point,blast)) return 0;
+    if (CallsPlanThrow(m,shot,m->line,index,from,point,"min energy")) return 1;
+    SpRayHit wall = m->line(m->world,from,point,(SpId){0});
+    vec3_t top, bottom;
+    for (int j = 0; j < 3; ++j)
+        top[j] = bottom[j] = from[j]+wall.fraction*(point[j]-from[j]);
+    top[2] += 15;
+    bottom[2] -= 500;
+    SpRayHit floor = m->line(m->world,top,bottom,(SpId){0});
+    bottom[2] = top[2]+floor.fraction*(bottom[2]-top[2]);
+    return ThrowClear(m,a,bottom,blast) &&
+           CallsPlanThrow(m,shot,m->line,index,from,bottom,"min energy");
+}
+
 /* Keep the planned destination in the VM across the animation. Check
    the arc again from the hand at release, without borrowing storage
    from a throw that a mission script may have queued in the meantime. */
@@ -953,9 +973,8 @@ static int CombatGrenade(scr_entref_t ref)
     Scr_GetVector(0,point);
     ActorShotOrigin(&vm.squad,a,from);
     from[2] += Scr_GetFloat(1);
-    if (!ThrowClear(m,a,point,gun->iExplosionRadius)) return 0;
     SpCastMember shot = {.id=a->agent.who};
-    if (!CallsPlanThrow(m,&shot,m->line,index,from,point,"min energy")) return 0;
+    if (!PlanCombatThrow(m,a,&shot,index,gun->iExplosionRadius,from,point)) return 0;
     if (release) {
         if (!CallsRelease(m,&shot)) return 0;
         g->owner = a->agent.who;

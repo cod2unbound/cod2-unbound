@@ -1245,6 +1245,9 @@ seta sensitivity "3"; quit
                 a.squad.members[1] = b;
                 b.health = 0;
                 if (!(a campaignthrow((300,0,0),80,true,0))) counted_dead_member();
+                if (!(a campaignthrow((2100,0,800),80,true,0))) missed_ground_retry();
+                if (a campaignthrow((0,-2100,800),80,true,0)) unsafe_ground_retry();
+                if (a campaignthrow((0,2100,800),80,true,0)) invented_short_throw();
                 a.squad = undefined;
                 if (a campaignthrow((240,0,0),80,true,0)) missed_fallback();
                 complete();

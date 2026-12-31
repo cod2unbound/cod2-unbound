@@ -145,15 +145,23 @@ and the timing of the red overlay separately.
   `maps/_spawner` 1912–1917 uses the map ammunition count when set
   and three otherwise. For a point target the script tries minimum
   energy, minimum time, maximum time and, for smoke, unlimited energy.
-  It can retry at the ground below a trace endpoint. The adapter's minimum-energy search examines
-  every allowed landing tick for one point. Reordering those ticks
-  cannot recover a blocked destination.
+  The adapter's minimum-energy search examines every allowed landing
+  tick for one point. Reordering those ticks cannot recover a blocked
+  destination. If that search fails, lines 1383–1401 give a second
+  point. Trace from the throwing arm toward the target, then from
+  15 units above the endpoint to 500 below it, ignoring characters.
+  The combat adapter tries this point and checks squad clearance
+  there too. That extra safety check is provisional. The installed
+  script checks the first point before entering the throw routine.
 * The roll above 50 in `cover_stand` 211–245 and `cover_crouch` 206–251
   applies to particular firing branches. Other paths, including
   `corner_axis` 255–291, do not have that same gate. `exposedcombat`
   204–224 uses distance, height and a random offset. The adapter's
   single opportunity on lost sight and common roll at cover are
-  approximations.
+  approximations. The untargeted attempt in `combat` 77 follows two
+  branches that both return. In the 277 installed map and animation
+  scripts scanned, `utility` 2973–2982 defines `canThrowGrenade` but
+  no active code calls it. Neither gives a general trigger for a throw.
 * Manual throws supply initial velocity and fuse. The displacement
   multiplier is two in `maps/_spawner` 1051–1053 and 1076–1078, four
   in `maps/trainyard` 1473–1478. `maps/hill400_defend` 3693–3711
