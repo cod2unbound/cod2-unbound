@@ -487,7 +487,9 @@ static void CheckHull(Nav *g, const NavNode *from, NavLink *e, int hull)
         }
         return;
     }
-    if (from->pos[2] != to->pos[2] &&
+    /* Equal-height marks can span uneven ground. A shorter sweep can
+       follow that ground, but only if the link takes more than one step. */
+    if (NavDistance2(from->pos,to->pos) > NAV_WALK_UNITS*NAV_WALK_UNITS &&
         NavWalkClear(g,from->pos,to->pos,hull|NavStance(to->stance))) {
         e->collision = 0;
         return;

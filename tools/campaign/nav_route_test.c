@@ -28,7 +28,17 @@ static void StairRoute(void)
     NavCheckLinks(&g);
     NavCheckPlayerLinks(&g);
     assert(!links[0].collision && !links[1].collision && !links[0].playerCollision);
+    /* Two marks at the same height can span a rise in the ground.
+       A solid gate on that rise must still block both directions. */
+    nodes[1].pos[2] = nodes[0].pos[2];
+    NavCheckLinks(&g);
+    NavCheckPlayerLinks(&g);
+    assert(!links[0].collision && !links[1].collision && !links[0].playerCollision);
     closed = 1;
+    NavCheckLinks(&g);
+    NavCheckPlayerLinks(&g);
+    assert(links[0].collision && links[1].collision && links[1].playerCollision);
+    nodes[1].pos[2] = 64;
     NavCheckLinks(&g);
     NavCheckPlayerLinks(&g);
     assert(links[0].collision && links[1].collision && links[1].playerCollision);
@@ -150,9 +160,10 @@ static void ChangedBrushes(void)
     g.groundMarks = 1;
     NavBounds beside = {{-20,5,0},{-19,7,1}};
     NavCheckNear(&g,&beside,1);
-    assert(calls == 5);
+    assert(calls == 6); /* The full sweep and the first grounded step both hit. */
     NavCheckPlayerLinks(&g);
-    assert(calls == 6 && links[1].collision && links[1].playerCollision && links[1].blocked);
+    /* The player hits on the fourth step, just beyond the midpoint. */
+    assert(calls == 11 && links[1].collision && links[1].playerCollision && links[1].blocked);
 }
 
 int main(void)

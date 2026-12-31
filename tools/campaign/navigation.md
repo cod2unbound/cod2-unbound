@@ -71,10 +71,12 @@ mission's actual waves.
   During scripted play the walking hull starts on nearby walkable ground,
   including solid brush models up to 90 units below an elevated mark.
   The same step height applies on world geometry and brush models.
-  When a straight sweep on a sloping walk link fails, the planner
-  retries with the soldier’s estimated six-unit steps. Each sweep starts
-  and ends on the local surface. The search stops after 256 steps per
-  link to bound work on malformed data.
+  When a straight sweep fails on a walk link longer than one stride,
+  the planner retries with the soldier’s estimated six-unit steps.
+  Each sweep starts and ends on the local surface. Even marks at the
+  same height can span uneven ground, as on the mortar crew’s route
+  into Silotown. The search stops after 256 steps per link to bound
+  work on malformed data.
   At either end of a climb, a walking exit checks individual steps
   even when the long sweep clears. A walking approach that rises more
   than 18 units to the end of a climb uses the same check. In El Alamein

@@ -233,7 +233,7 @@ static int Obstacle(void *context, const float *from, const float *to, int stanc
     int ceiling = *(int *)context;
     if (ceiling == 4) return from[0] <= 68 && to[0] >= 2 && (from[2] < 8 || to[2] < 8);
     if (ceiling == 3) return !(stance & NAV_DROP);
-    if (ceiling == 2) return stance == NAV_STAND;
+    if (ceiling == 2) return (stance & NAV_ANY) == NAV_STAND;
     if ((stance & NAV_AIR) && ceiling) return 1;
     return from[0] <= 40 && to[0] >= 30 && (from[2] < 24 || to[2] < 24);
 }
