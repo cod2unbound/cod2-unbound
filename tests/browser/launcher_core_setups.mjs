@@ -110,7 +110,7 @@ check('figures and lists of Player Setups', async () => {
   const figures = {schemaVersion: 1, periodDays: 30, generatedDate: '2026-12-01', setups: {wren: {imports: 9, views: 4}, morrow: {imports: 12}, quiet: {views: 1}}};
   const files = new MemoryFiles();
   const popularity = await new ConfigDirectory({...trust, publicKey: key}, files, network(pair('popularity', figures)).fetcher).popularity();
-  assert.deepEqual([...popularity.setups], [['wren', {imports: 9, views: null}], ['morrow', {imports: 12, views: null}]]);
+  assert.deepEqual([...popularity.setups], [['wren', {imports: 9, views: 4}], ['morrow', {imports: 12, views: null}], ['quiet', {imports: null, views: 1}]]);
   assert.deepEqual(await new ConfigDirectory({...trust, publicKey: key}, files, network({}).fetcher).popularity(), popularity);
   assert.equal(await new ConfigDirectory(trust, new MemoryFiles(), network(pair('popularity', figures)).fetcher).popularity(), null);
 
@@ -120,7 +120,7 @@ check('figures and lists of Player Setups', async () => {
   assert.deepEqual(lists.setupFilters(entries), ['featured', 'modern', 'all']);
   assert.deepEqual(ids(lists.findSetups(entries, 'classic', '')), ['Ash', 'morrow', 'wren']);
   assert.deepEqual(ids(lists.findSetups(entries, 'featured', ' REDS')), ['morrow', 'wren']);
-  assert.deepEqual(lists.setupOrders(popularity), ['featuredFirst', 'mostImported']);
+  assert.deepEqual(lists.setupOrders(popularity), ['featuredFirst', 'mostImported', 'mostViewed']);
   assert.deepEqual(ids(lists.orderSetups(entries, 'mostImported', popularity)), ['morrow', 'wren', 'Ash']);
   assert.deepEqual(ids(lists.heroSetups(entries)), ['Ash']);
   assert.deepEqual(lists.styleShelves(entries).map(shelf => [shelf.filter, shelf.total]), [['modern', 1]]);

@@ -134,11 +134,12 @@ import Foundation
             }
             try await f.wait("batch did not drain after yes in \(source.rawValue)") { usage.queuedCount == 0 }
             let events = f.events(since: start)
-            try check(events.compactMap { $0["event"] as? String } == ["usage data turned on", "setup step reached"],
-                      "yes in \(source.rawValue) transmitted activity from before the answer")
+            let steps = source == .setup ? ["setup step reached", "setup step skipped", "setup step reached"] : []
+            try check(events.compactMap { $0["event"] as? String } == ["usage data turned on"] + steps + ["setup step reached"],
+                      "only setup consent includes earlier steps from this session")
             let properties = events.compactMap { $0["properties"] as? [String: Any] }
-            try check(properties[0]["where"] as? String == source.rawValue && properties[1]["step"] as? String == "Ready",
-                      "only the source of the yes and the step after the yes were sent")
+            try check(properties[0]["where"] as? String == source.rawValue && properties.last?["step"] as? String == "Ready",
+                      "consent source and final step")
             try check(events.allSatisfy { $0["distinct_id"] as? String == number.uuidString.lowercased() }, "one new install number")
             await usage.savePendingEvents()
             try check(!FileManager.default.fileExists(atPath: legacy.path), "legacy setup journal removed")
@@ -176,7 +177,7 @@ import Foundation
         await disabled.savePendingEvents()
         try check(!disabled.available && !disabled.shouldAsk && disabled.installNumber == nil &&
                   !FileManager.default.fileExists(atPath: disabled.stateURL.path), "a build with no key does not write a send journal")
-        print("PASS: setup, one-time sheet and Settings send only events from consent onward, no sends nothing, daily app open")
+        print("PASS: only setup consent includes current setup steps, no sends nothing, daily app open")
     }
 
     static func gameSessionConsent(_ f: Fixture) async throws {

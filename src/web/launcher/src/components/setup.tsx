@@ -39,7 +39,10 @@ import { Badge } from "@/components/ui/badge"
 import { canDropFolder, droppedFolder } from "@/lib/dropped-folder.ts"
 import { loadPart } from "@/lib/load-part.ts"
 import { measureRoom, roomNeeded, stepNames, type OwnConfig, type ProfileOffer, type Setup } from "@/lib/setup.ts"
+import { features } from "@/lib/features.ts"
 import { filesStage, readyWords } from "@/lib/setup-files.ts"
+import { timeLeft } from "@/lib/time-left.ts"
+import { SteamDone, SteamOffer, SteamScreen, steamHeads } from "@/components/setup-steam"
 import { useStore } from "@/lib/use-store"
 
 const heads: Record<string, [string, string]> = {
@@ -47,6 +50,7 @@ const heads: Record<string, [string, string]> = {
   add: ["Add your game files", "Choose the Call of Duty 2 folder from your own copy. CoD2 Unbound copies what the game needs into this browser."],
   copying: ["Copying your game files", "From your folder into this browser’s storage on this computer. Nothing is uploaded."],
   dataFull: ["Not enough room for the game", "The files are copied into this browser’s storage on this computer."],
+  ...(features.steamDownload ? steamHeads : {}),
   key: ["Enter your CD key", "The 20-character key that came with your game. It unlocks multiplayer on official and CoD2x servers."],
   yours: ["Make it yours", "Your own config if you have one, and the name other players see. Skip this and you start with the game’s defaults."],
   crash: ["Send crash reports?", "If the game crashes, CoD2 Unbound can send this project a report of what went wrong. It is how problems in browsers like yours get found and fixed. The choice is yours."],
@@ -105,7 +109,8 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
   const { steps } = state
   const group = steps[state.step] ?? "welcome"
   const view: string = group === "data" ? filesStage(state) : state.view
-  const ready = view === "done" && state.files ? readyWords(state.files) : null
+  const steamStage = group === "data" ? state.steam?.stage ?? null : null
+  const ready = (view === "done" || view === "doneSteam") && state.files ? readyWords(state.files) : null
   // Each screen of the files step has a heading of its own, and the button pressed before is gone. The heading takes the
   // focus, so a screen reader hears once that the copy began, or that the files are ready.
   useEffect(() => {
@@ -129,13 +134,13 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
   const key = normalizeKey(state.key)
   const keyOk = key.length === 20 && validKey(key)
   const blocked =
-    (group === "data" && !state.ready) || state.busy || state.own?.phase === "reading" || (group === "key" && !keyOk && !(state.keyStored && !state.replacing))
-  const keepFiles = group === "data" && state.ready && (state.missing || state.short || state.problem)
+    (steamStage !== null ? steamStage !== "offer" || !!state.steam?.busy || !!state.steam?.short : group === "data" && !state.ready) || state.busy || state.own?.phase === "reading" || (group === "key" && !keyOk && !(state.keyStored && !state.replacing))
+  const keepFiles = group === "data" && !steamStage && state.ready && (state.missing || state.short || state.problem)
   const primary = group === "welcome" ? "Get Started"
     : group === "ready" ? (link ? "Join Server" : "Open CoD2 Unbound")
     : group === "crash" || group === "usage" ? questionWords[group].yes
     : keepFiles ? "Keep Current Files" : "Continue"
-  const alt = (group === "key" && !keyOk && !(state.keyStored && !state.replacing)) || (group === "yours" && !state.own && !state.name.trim()) ? "Skip for Now" : view === "copying" ? "Cancel" : group === "crash" || group === "usage" ? questionWords[group].no : group === "ready" ? (link ? "Not Now" : "Find a Server") : ""
+  const alt = (group === "key" && !keyOk && !(state.keyStored && !state.replacing)) || (group === "yours" && !state.own && !state.name.trim()) ? "Skip for Now" : view === "copying" ? "Cancel" : steamStage === "downloading" ? "Stop" : group === "crash" || group === "usage" ? questionWords[group].no : group === "ready" ? (link ? "Not Now" : "Find a Server") : ""
   const index = state.step
   return (
     <div
@@ -155,7 +160,7 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
           "relative flex min-h-0 flex-1 flex-col items-center gap-3 overflow-y-auto px-4 *:shrink-0",
           group === "welcome" ? "justify-center-safe"
             : view === "dataFull" ? "pbe-1 before:grow before:max-h-29"
-            : group === "key" || view === "add" || view === "checking" ? "setup-form-start pbe-3"
+            : group === "key" || view === "add" || view === "checking" || steamStage === "offer" ? "setup-form-start pbe-3"
             : "pbs-32 pbe-3"
         )}
       >
@@ -178,7 +183,7 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
             )}
             <div className={cn(panel, "p-1.5")}>
               <Group inGlass>
-                <Row tight icon={<FolderIcon aria-hidden />} strong title="Your Call of Duty 2 files" detail={state.filesHere ? "Already in this browser. They aren’t copied again." : "From a folder on this computer. About 3.7 GB, kept in this browser."} />
+                <Row tight icon={<FolderIcon aria-hidden />} strong title="Your Call of Duty 2 files" detail={state.filesHere ? "Already in this browser. They aren’t copied again." : `From a folder on this computer${state.steam?.offered ? ", or from Steam" : ""}. About 3.7 GB, kept in this browser.`} />
                 <Row tight icon={<KeyRoundIcon aria-hidden />} strong title="Your CD key" detail="For multiplayer servers. Kept encrypted in this browser." />
                 <Row tight icon={<KeyboardIcon aria-hidden />} strong title={launcher.touch ? "Touch controls" : "A keyboard and a mouse"} detail={launcher.touch ? "Turn your device sideways. Drag to move and look around." : "The game plays as it does on a PC."} />
               </Group>
@@ -220,7 +225,21 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
           </div>
         )}
 
-        {ready && (
+        {ready && view === "doneSteam" && features.steamDownload && setup.steam && state.steam && (
+          <div className={panel}>
+            <SteamDone words={ready} state={state.steam}>
+              {state.steam.signedOut === null && <Button disabled={state.busy} onClick={pick}>Choose Folder…</Button>}
+            </SteamDone>
+            <span role="status" className="t-help ps-2 empty:hidden">{state.status}</span>
+            {state.problem && <span role="alert" className="t-help ps-2 text-negative">{state.problem}</span>}
+          </div>
+        )}
+
+        {steamStage && features.steamDownload && setup.steam && state.steam && (
+          <div className={panel}><SteamScreen steam={setup.steam} state={state.steam} /></div>
+        )}
+
+        {ready && view === "done" && (
           <div className={panel}>
             <div className="flex flex-col items-center gap-2.5 rounded-crate border border-input bg-muted px-5 py-7" {...drop}>
               <CircleCheckIcon aria-hidden className="size-8.5 text-positive" strokeWidth={1.2} />
@@ -264,8 +283,9 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
                 </div>
               ))}
             </Group>
+            {features.steamDownload && setup.steam && state.steam?.offered && <SteamOffer steam={setup.steam} state={state.steam} disabled={state.busy} />}
             <span className="self-center text-control text-muted-foreground">
-              Install Call of Duty 2 with Steam on a PC, then choose the game folder.{" "}
+              {state.steam?.offered ? "Not sure which folder it is?" : "Install Call of Duty 2 with Steam on a PC, then choose the game folder."}{" "}
               <a href="https://cod2unbound.com/guides" target="_blank" rel="noopener noreferrer">Game files guide</a>
             </span>
           </div>
@@ -492,7 +512,7 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
       </div>
 
       <div className="glass relative z-10 mbs-1.5 mbe-5.5 flex h-14 w-215 max-w-dialog shrink-0 self-center items-center gap-2 rounded-capsule px-2">
-        {index > 0 && view !== "copying" && (
+        {index > 0 && view !== "copying" && steamStage !== "downloading" && (
           <Button size="md" disabled={state.busy} onClick={() => setup.back()}>Back</Button>
         )}
         <div role="img" aria-label={`Step ${index + 1} of ${steps.length}, ${stepNames[group]}`} className="flex gap-1.5 ps-2.5">
@@ -657,11 +677,6 @@ function FolderAdvice({ faults: { missing, damaged } }: { faults: FolderFaults }
   const damage = <>{list(names)} {one ? "is damaged or wasn’t" : "are damaged or weren’t"} copied completely, so parts of the game are missing.</>
   if (one && names[0] === newestArchive) return <>{damage} Install the official 1.3 update again, or let Steam verify the game, {again}</>
   return <>{damage} Copy {them} again from your disc or let Steam verify the game, {again}{note}</>
-}
-
-function timeLeft(seconds: number): string {
-  const minutes = Math.round(seconds / 60)
-  return minutes < 1 ? "less than a minute left" : `about ${minutes} ${minutes === 1 ? "minute" : "minutes"} left`
 }
 
 /* This browser can't run the game: what is missing, and the app as the other way to play. */

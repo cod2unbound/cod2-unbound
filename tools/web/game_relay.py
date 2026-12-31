@@ -28,6 +28,7 @@ import game_messages
 from match_files import MatchFiles
 from relay_counts import BROKEN_OFF, Counts, journal, refusal
 from release_files import ReleaseFiles
+from steam_relay import SteamRelay
 from server_directory import LOWEST_PORT, OOB, ServerDirectory, ipv4, public_info
 
 
@@ -2264,7 +2265,7 @@ async def run(args, *, stop=None):
     app.on_shutdown.append(say_goodbye)
 
     async def forget_people(app):
-        worker = asyncio.create_task(forget_regularly([table for table in (people, open_servers, matches) if table], counts))
+        worker = asyncio.create_task(forget_regularly([table for table in (people, open_servers, matches, steam) if table is not None], counts))
         yield
         worker.cancel()
 
@@ -2286,6 +2287,16 @@ async def run(args, *, stop=None):
             proxy_peer(request) if proxy is not None else request.remote), server_file_socket)
         app.add_routes(releases.routes)
         app.cleanup_ctx.append(releases.session)
+    steam = None
+    if getattr(args, 'steam_downloads', 0):
+        stand_in = getattr(args, 'steam_stand_in', None)
+        if stand_in and not local:
+            raise ValueError('A stand-in for Steam requires a loopback browser origin and relay')
+        steam = SteamRelay(args.origin, lambda request: person_at(peer_address(request)), args.steam_downloads,
+                           rate=args.steam_rate * 1024 * 1024, busy=lambda: workload.busy, counts=counts,
+                           public=public_server, allowance=Allowance, socket_factory=server_file_socket, stand_in=stand_in)
+        app.add_routes(steam.routes)
+        app.cleanup_ctx.append(steam.client)
     if shares_answers:
         async def end_questions(app):
             yield
@@ -2329,7 +2340,7 @@ async def run(args, *, stop=None):
         # The library would write an error with its message, which can hold a player's key.
         quiet['logger'] = logging.getLogger('site-relay')
         quiet['logger'].disabled = True
-    runner = web.AppRunner(app, access_log=None, handler_cancellation=bool(base or public_files or server_files or releases), **quiet)
+    runner = web.AppRunner(app, access_log=None, handler_cancellation=bool(base or public_files or server_files or releases or steam), **quiet)
     listener_context = proxy_listener(proxy) if proxy is not None else nullcontext()
     with listener_context as listener:
         async with archive_session(public_files, archive_socket, server_files) as http:
@@ -2408,6 +2419,11 @@ if __name__ == "__main__":
                         help="Pass on the maps and mods that the server a player joins names, and nothing else")
     parser.add_argument("--release-files", action="store_true",
                         help="Pass on zPAM's newest release and CoD2x's client release from GitHub for this site's pages")
+    parser.add_argument("--steam-downloads", metavar="NUMBER", type=int, default=0,
+                        help="Carry this many downloads of the game from Steam at once, each for an account that owns it (default: off)")
+    parser.add_argument("--steam-rate", metavar="MB", type=int, default=20,
+                        help="Megabytes a second for all --steam-downloads together (default: %(default)s)")
+    parser.add_argument("--steam-stand-in", metavar="URL", help="Ask this program on loopback instead of Steam, for tests")
     parser.add_argument("--public-downloads", action="store_true",
                         help="Allow server IWD redirects for a local player joining master-listed servers")
     parser.add_argument("--local-cod2x-identity", metavar="HELPER",
@@ -2415,6 +2431,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.connections < 1:
         parser.error("--connections must be at least 1")
+    if args.steam_downloads < 0 or args.steam_rate < 1:
+        parser.error("--steam-downloads must not be negative and --steam-rate must be at least 1")
     if args.invite and not args.host_site:
         parser.error("--invite requires --host-site")
     if not (args.server or args.list_server or args.master or args.browser_matches or args.any_server) and \

@@ -1,3 +1,5 @@
+import type { SteamStage } from "./setup-steam.ts"
+
 // The game files step of setup: which of its screens shows, and what it says once the files are there.
 
 /** Where the game reads its files from, once setup has them. */
@@ -8,6 +10,8 @@ export interface ReadyFiles {
   readonly size: string
   /** All sixteen of the game's archives were seen. */
   readonly whole: boolean
+  /** It came from Steam, not from a folder. */
+  readonly from?: "steam"
 }
 
 interface FilesState {
@@ -17,21 +21,24 @@ interface FilesState {
   readonly files: ReadyFiles | null
   readonly missing: object | null
   readonly short: object | null
+  readonly steam?: { readonly stage: SteamStage | null } | null
 }
 
-export type FilesStage = "checking" | "add" | "copying" | "dataError" | "dataFull" | "done"
+export type FilesStage = "checking" | "add" | "copying" | "dataError" | "dataFull" | "done" | "doneSteam" | `steam-${SteamStage}`
 
 /** The screen of the step. It asks for nothing until it has looked at what is there already. */
-export function filesStage({ view, busy, inspected, files, missing, short }: FilesState): FilesStage {
+export function filesStage({ view, busy, inspected, files, missing, short, steam }: FilesState): FilesStage {
+  if (steam?.stage) return `steam-${steam.stage}`
   if (view === "copying") return "copying"
   if (missing) return "dataError"
   if (short) return "dataFull"
   if (busy && !inspected) return "checking"
-  return files ? "done" : "add"
+  if (files) return files.from === "steam" ? "doneSteam" : "done"
+  return "add"
 }
 
 /** The heading and its sentence, then the card's line and the note under it. */
-export function readyWords({ place, size, whole }: ReadyFiles): { title: string; detail: string; card: string; note: string } {
+export function readyWords({ place, size, whole, from }: ReadyFiles): { title: string; detail: string; card: string; note: string } {
   if (place === "site") return {
     title: "The game files are ready",
     detail: "This site provides them, so there is nothing to choose.",
@@ -43,6 +50,12 @@ export function readyWords({ place, size, whole }: ReadyFiles): { title: string;
     detail: "The game reads the files from your folder on this computer. Nothing is copied or uploaded.",
     card: whole ? "All 16 game files are in it" : "This browser remembers your folder",
     note: size ? `${size} in your own folder.` : "You may need to allow access to it when the game starts.",
+  }
+  if (from === "steam") return {
+    title: "Your game files are ready",
+    detail: "They are in this browser’s storage on this computer.",
+    card: whole ? "All 16 game files are here" : "Your game files are here",
+    note: `${size} from Steam, in this browser’s storage on this computer`,
   }
   return {
     title: "Your game files are ready",

@@ -33,7 +33,7 @@ tests/browser/launcher_library*
 tests/browser/launcher_player_report.mjs
 tests/browser/launcher_remove.mjs
 tests/browser/launcher_sending.mjs
-tests/browser/launcher_setup.mjs
+tests/browser/launcher_setup*
 tests/browser/launcher_settings.mjs
 tests/browser/launcher_styles.mjs
 tests/browser/launcher_storage_words.mjs

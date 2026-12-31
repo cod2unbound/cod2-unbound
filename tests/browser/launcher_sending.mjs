@@ -197,6 +197,24 @@ test('nothing leaves during setup, a failed sending waits longer each time, and 
   assert.equal(requests.length, 4, 'a week later the event is too old to send');
 });
 
+test('only a yes during this setup includes its earlier steps', () => {
+  for (const answer of ['setup', 'no', 'leave']) {
+    const {tab, values, scope} = browser();
+    const {usage} = tab();
+    usage.start();
+    usage.hold(true);
+    usage.record('setup step reached', {step: 'Welcome'});
+    usage.record('setup step skipped', {step: 'CD key'});
+    assert.equal(values.has(`${scope}usage`), false);
+    if (answer === 'no') usage.answer(false, 'setup');
+    if (answer === 'leave') usage.hold(false);
+    usage.answer(true, answer === 'setup' ? 'setup' : 'settings');
+    const names = JSON.parse(values.get(`${scope}usage`)).events.map(event => event.name);
+    assert.deepEqual(names, answer === 'setup'
+      ? ['usage data turned on', 'setup step reached', 'setup step skipped'] : ['usage data turned on']);
+  }
+});
+
 test('opening the page counts once a day, a new version once, and a game with its minutes', () => {
   const {tab, values, scope, later} = browser();
   const names = () => JSON.parse(values.get(`${scope}usage`)).events.map(({name, fields}) => [name, ...Object.values(fields)]);

@@ -16,7 +16,7 @@ export const exportWords = {
     table: "One row for each player, for Numbers, Excel or another spreadsheet.",
     json: "Everything the page shows: rounds, kills and players, for a program to read.",
   },
-  note: "What the recording doesn’t hold is left empty, not set to 0. The players’ names are in the file. Chat isn’t.",
+  note: "Missing values stay blank. The file includes player names. You can include recorded chat in JSON.",
 }
 
 /** One recording as it was read. */
@@ -63,7 +63,7 @@ const savedPlayer = ({ id, name, team, madeRecording, score, numbers }: PagePlay
   rounds: numbers.rounds.map(({ number, kills, grenadeKills, died }) => ({ number, kills, grenadeKills, result: died === null ? null : died ? "died" : "lived" })),
 })
 
-function json({ state, facts }: ReadRecording, page: RecordingPage, recording: string): string {
+function json({ state, facts }: ReadRecording, page: RecordingPage, recording: string, includeChat = false): string {
   if (facts === null) return ""
   const maps = page.parts.map(shown => {
     const part = facts.parts[shown.id]!
@@ -83,9 +83,10 @@ function json({ state, facts }: ReadRecording, page: RecordingPage, recording: s
   return `${JSON.stringify({
     format: "CoD2 Unbound recording statistics", version: 1, recording: clean(recording), edition: clean(facts.edition), gameVersion: clean(facts.version),
     length: facts.length, complete: state === "facts", killsMayBeMissing: page.hasKillCams, maps,
+    ...(includeChat ? { chat: (facts.chat ?? []).map(({ time, team, text }) => ({ time, team, text: cleanName(text, 1024) })) } : {}),
   }, null, 2)}\n`
 }
 
 /** `recording` is the name of the recording's file. */
-export const exportText = (kind: ExportKind, reading: ReadRecording, page: RecordingPage, recording: string): string =>
-  kind === "table" ? table(page) : json(reading, page, recording)
+export const exportText = (kind: ExportKind, reading: ReadRecording, page: RecordingPage, recording: string, includeChat = false): string =>
+  kind === "table" ? table(page) : json(reading, page, recording, includeChat)

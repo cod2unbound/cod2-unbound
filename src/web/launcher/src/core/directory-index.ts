@@ -141,7 +141,7 @@ export interface ConfigDirectoryPopularity {
   readonly setups: ReadonlyMap<string, { readonly imports: number | null; readonly views: number | null }>
 }
 
-/** How often setups were looked at. Null when it is not as agreed; a count under five is left out. */
+/** How often setups were looked at. Only positive counts from the signed catalogue are shown. */
 export function readPopularity(bytes: Uint8Array): ConfigDirectoryPopularity | null {
   let root: JsonValue
   try {
@@ -158,7 +158,7 @@ export function readPopularity(bytes: Uint8Array): ConfigDirectoryPopularity | n
   for (const [id, value] of Object.entries(counts)) {
     const [imports, views] = ["imports", "views"].map(name => member(value, name) ?? null)
     if (!isDirectoryId(id) || !isObject(value) || !isCount(imports) || !isCount(views)) return null
-    const shown = { imports: imports !== null && imports >= 5 ? imports : null, views: views !== null && views >= 5 ? views : null }
+    const shown = { imports: imports !== null && imports > 0 ? imports : null, views: views !== null && views > 0 ? views : null }
     if (shown.imports !== null || shown.views !== null) setups.set(id, shown)
   }
   return { periodDays, generatedDate, setups }

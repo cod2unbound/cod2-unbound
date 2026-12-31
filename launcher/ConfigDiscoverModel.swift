@@ -1052,7 +1052,7 @@ enum PopularityWording {
     /// “Imported 64 times in the last 30 days”, or nil when figures are not shown on cards.
     static func figure(_ count: Int, order: ConfigSetupOrder, days: Int) -> String? {
         guard figuresOnCards else { return nil }
-        return "\(order == .mostImported ? "Imported" : "Viewed") \(count) times in the last \(period(days))"
+        return "\(order == .mostImported ? "Imported" : "Viewed") \(count) \(count == 1 ? "time" : "times") in the last \(period(days))"
     }
     private static func period(_ days: Int) -> String { days == 1 ? "day" : "\(days) days" }
 }

@@ -31,7 +31,7 @@ tested and what was not.
 
 ## 0.5 — Windows (released 0.5.0)
 
-- **CoD2 Unbound runs on Windows 10 (22H2) and Windows 11, on x64 PCs**: one
+- **CoD2 Unbound runs on Windows 10 (build 19041 or later) and Windows 11, on x64 PCs**: one
   signed installer, the same launcher, and both editions, Original 1.3 and
   CoD2x 1.4.6.8.
 - **The game draws with Direct3D 9**; DirectX 7 stays as a choice in

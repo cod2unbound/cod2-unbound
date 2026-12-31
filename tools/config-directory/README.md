@@ -101,8 +101,8 @@ in UTC and `periodDays` records the length of the measurement window.
 }
 ```
 
-Follow [popularity.schema.json](popularity.schema.json). Omit each count below 5, including zero.
-Leave out an ID when both counts are below 5. Publish an empty `setups` object when there are no
+Follow [popularity.schema.json](popularity.schema.json). Count every recorded import and view in the reporting window.
+Publish positive counts and omit an ID when it has none. Publish an empty `setups` object when there are no
 public figures. An entry in the file refers to its signed catalogue ID. Keep the JSON under
 256 KiB and sign its exact bytes with the catalogue's Ed25519 key, using the command above with
 `popularity.json` and `popularity.sig`. Publish the JSON and detached raw 64-byte signature together.

@@ -31,7 +31,7 @@ each edition, with Metal and with OpenGL. The same 117 steps passed on Windows
 11 in the virtual machine, in both editions with Direct3D 9. On the PC the bar
 drew in full screen with its own graphics card, in both editions, with Direct3D
 9 and with DirectX 7. It was pictured from 640 x 480 to 5120 x 2880. In a live
-match it never appears. All of this was scripted, not tried by hand.
+match it never appears. All of this was scripted. Nobody has judged by hand how it feels.
 
 **Going to another moment.** In both editions, players, scores, clock and
 messages after a jump are those of the recording played straight to that

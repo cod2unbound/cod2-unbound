@@ -245,7 +245,7 @@ public static class RecordingExport
     public const string SheetTitle = "Save the statistics";
     public const string TableDetail = "One row for each player, for Excel or another spreadsheet.";
     public const string JsonDetail = "Everything the page shows: rounds, kills and players, for a program to read.";
-    public const string Note = "What the recording doesn’t hold is left empty, not set to 0. The players’ names are in the file. Chat isn’t.";
+    public const string Note = "Missing values stay blank. The file includes player names. You can include recorded chat in JSON.";
     public static string SheetMessage(string title) => $"Of {title}, for teams that keep their own.";
     /// <summary>“toujane_sd_1110_2114.csv”</summary>
     public static string FileName(string recording, bool json) => Path.GetFileNameWithoutExtension(recording) + (json ? ".json" : ".csv");
@@ -291,7 +291,7 @@ public static class RecordingExport
     private static long? Least(RecordingStatistics.Count? count) => count is { AtLeast: true } ? count.Value : null;
 
     /// <param name="recording">The name of the recording's file.</param>
-    public static string Json(RecordingReading reading, RecordingPage page, string recording)
+    public static string Json(RecordingReading reading, RecordingPage page, string recording, bool includeChat = false)
     {
         if (reading.Facts is not { } facts)
             return "";
@@ -310,9 +310,13 @@ public static class RecordingExport
                 ("players", shown.Teams.SelectMany(team => team.Players).Select(Player).ToArray()));
         });
         var result = new StringBuilder();
-        Write(result, Fields(("format", "CoD2 Unbound recording statistics"), ("version", 1), ("recording", Clean(recording)), ("edition", Clean(facts.Edition)),
+        var fields = Fields(("format", "CoD2 Unbound recording statistics"), ("version", 1), ("recording", Clean(recording)), ("edition", Clean(facts.Edition)),
             ("gameVersion", Clean(facts.Version)), ("length", facts.Length), ("complete", reading.State == RecordingState.Facts), ("killsMayBeMissing", page.HasKillCams),
-            ("maps", maps.ToArray())), "");
+            ("maps", maps.ToArray()));
+        if (includeChat)
+            fields = [.. fields, ("chat", (facts.Chat ?? []).Select(line => Fields(("time", line.Time),
+                ("team", line.Team), ("text", RecordingText.Clean(line.Text, 1024)))).ToArray())];
+        Write(result, fields, "");
         return result.Append('\n').ToString();
     }
 

@@ -10,7 +10,8 @@ import type {CopyOptions, ImportFile, OnCopy} from './setup.ts';
  * plays the copy that Library made.
  */
 export interface WatchedRecording { readonly name: string; readonly time: number; readonly copied: boolean }
-type Install = {files: FileEntry[]};
+/** `from` is only there for a copy that came from Steam, not from a folder. */
+type Install = {files: FileEntry[]; from?: 'steam'};
 type Manifest = {files: (FileEntry & {sha256: string})[]; relay?: string};
 
 // The launcher and game share these classic scripts. Top-level const and class
@@ -61,6 +62,18 @@ declare global {
     ingestHandle(handle: FileSystemDirectoryHandle, progress: OnCopy, options?: CopyOptions): Promise<Install>;
     folderFiles(files: ArrayLike<File>): ImportFile[];
     cacheFolderFiles(entries: ImportFile[], progress: OnCopy, options?: CopyOptions): Promise<Install>;
+    /** The player's own copy on its way from Steam, until it is whole. */
+    download: {
+      /** Its folder in the browser's private storage. */
+      directory: string;
+      wanted(path: string): boolean;
+      /** Makes the checked files the installation, without a second copy. */
+      adopt(files: readonly FileEntry[]): Promise<Install>;
+      /** How far an unfinished one got, as an earlier visit left it. Not checked. */
+      note(): Promise<unknown>;
+      keepNote(note: object): Promise<void>;
+      discard(): Promise<void>;
+    };
     /** The files of servers hosted in this browser, and their logs. */
     hosted: {
       space(): Promise<number>;

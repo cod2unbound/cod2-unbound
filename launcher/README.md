@@ -424,7 +424,8 @@ port and checks the captured JSON. `COD2_LAUNCHER_SKIP_WINDOWS=1` runs the full 
 suite through its headless checks.
 
 Game ends and durations are recorded only for games the launcher recorded starting
-under the same install number. The sender drops events recorded before consent.
+under the same install number. Only steps reached or skipped in this setup wait in memory for a decision.
+A yes in setup includes them at the time of consent. Declining or leaving setup drops them.
 On upgrade it removes the old `usage-setup.json` without reading it.
 `usage-data.json` is a private, versioned send journal with the install UUID,
 a daily app-open marker and up to 300 typed events from the past week. The sender
@@ -459,11 +460,11 @@ of this. The words are in `UsageDataQuestion` (`ModelUsage.swift`), the sheets i
 
 Player Setups' grid has an Order pop-up: Featured First (the default), Most Imported and Most
 Viewed, over the publication's period (30 days). Ordered by use, the status line says so and each
-card with a figure shows “Imported 64 times in the last 30 days” instead of its source; a setup
-under 5 shows no figure and keeps the catalogue's order. The pop-up offers only the orders the
+card with a figure shows “Imported 64 times in the last 30 days” instead of its source.
+Every positive count ranks ahead of setups with no figure. The pop-up offers only the orders the
 published figures can honour, and none at all without a figures file: Player Setups then looks
 exactly as it does without the feature. Counts are plain facts: Player Setups never says where they
-come from or how they are gathered (the threshold above is for developers, not shown to players).
+come from or how they are gathered.
 All its words about figures are in `PopularityWording` (`ConfigDiscoverModel.swift`).
 
 ### Setup links from the website

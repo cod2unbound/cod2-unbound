@@ -179,12 +179,12 @@ enum RecordingExport: String, CaseIterable, Sendable {
     var detail: String {
         self == .table ? "One row for each player, for Numbers, Excel or another spreadsheet." : "Everything the page shows: rounds, kills and players, for a program to read."
     }
-    static let note = "What the recording doesn’t hold is left empty, not set to 0. The players’ names are in the file. Chat isn’t."
+    static let note = "Missing values stay blank. The file includes player names. You can include recorded chat in JSON."
     /// “toujane_sd_1110_2114.csv”
     func fileName(_ recording: String) -> String { (recording as NSString).deletingPathExtension + "." + fileExtension }
 
-    func text(_ reading: RecordingReading, page: RecordingPage, recording: String) -> String {
-        self == .table ? Self.table(page) : Self.json(reading, page: page, recording: recording)
+    func text(_ reading: RecordingReading, page: RecordingPage, recording: String, includeChat: Bool = false) -> String {
+        self == .table ? Self.table(page) : Self.json(reading, page: page, recording: recording, includeChat: includeChat)
     }
 
     /// Text for a spreadsheet's cell. A name can come from a stranger: one that begins like a formula, or goes on like
@@ -218,7 +218,7 @@ enum RecordingExport: String, CaseIterable, Sendable {
         return "\u{feff}" + lines.map { $0.joined(separator: ",") + "\r\n" }.joined()
     }
 
-    private static func json(_ reading: RecordingReading, page: RecordingPage, recording: String) -> String {
+    private static func json(_ reading: RecordingReading, page: RecordingPage, recording: String, includeChat: Bool) -> String {
         guard let facts = reading.facts else { return "" }
         func text(_ value: String?) -> Value { value.map { .text(RecordingText.clean($0)) } ?? .null }
         func number(_ value: Int?) -> Value { value.map(Value.number) ?? .null }
@@ -256,11 +256,17 @@ enum RecordingExport: String, CaseIterable, Sendable {
                 })),
             ])
         }
-        return Value.object([
+        var fields: [(String, Value)] = [
             ("format", .text("CoD2 Unbound recording statistics")), ("version", .number(1)), ("recording", text(recording)),
             ("edition", text(facts.edition)), ("gameVersion", text(facts.version)), ("length", .number(facts.length)), ("complete", .flag(complete)),
             ("killsMayBeMissing", .flag(page.hasKillCams)), ("maps", .array(maps)),
-        ]).written() + "\n"
+        ]
+        if includeChat {
+            fields.append(("chat", .array((facts.chat ?? []).map { line in
+                .object([("time", .number(line.time)), ("team", .flag(line.team)), ("text", .text(RecordingText.clean(line.text, limit: 1024)))])
+            })))
+        }
+        return Value.object(fields).written() + "\n"
     }
 
     /// JSON as every launcher writes it, letter for letter: two spaces for each step, the fields in this order.

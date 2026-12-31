@@ -536,6 +536,15 @@ class SiteServer(unittest.TestCase):
                 if (Path(site.__file__).parent / f'{module}.py').is_file():
                     self.assertIn(f'{module}.py', site.RELAY_FILES)
 
+    def test_steam_is_only_there_when_the_values_say_so(self):
+        off, on = self.prepare(FIRST), self.prepare(SECOND, steam_downloads=2)
+        texts = [[(folder / name).read_text() for name in ('server/relay.service', 'server/site.caddy', 'RUNS.txt')] for folder in (off, on)]
+        self.assertNotIn('steam', ''.join(texts[0][:2]))
+        self.assertIn('nothing of Steam', texts[0][2])
+        self.assertIn(' --steam-downloads 2 ', texts[1][0])
+        self.assertIn(' /steam/*\n', texts[1][1])
+        self.assertIn('2 downloads from Steam at once', texts[1][2])
+
     # The site has its address to itself
 
     def test_the_ports_open_last_and_close_first(self):
@@ -769,7 +778,7 @@ class SiteServer(unittest.TestCase):
 
     def test_wrong_values_are_refused(self):
         for values in ({'address': '192.168.1.4'}, {'host': 'play'}, {'match_ports': '80-90'}, {'busy_at': 0},
-                       {'folder': '/srv/a b'}, {'masters': ['x; reboot:1']}, {'zpam': 'yes'}, {'quiet_proxy_errors': None}, {'unknown': 1}):
+                       {'folder': '/srv/a b'}, {'masters': ['x; reboot:1']}, {'zpam': 'yes'}, {'steam_downloads': True}, {'quiet_proxy_errors': None}, {'unknown': 1}):
             given = self.tmp / 'wrong.json'
             given.write_text(json.dumps({**VALUES, **values}))
             with self.subTest(values=values), self.assertRaises(ValueError):

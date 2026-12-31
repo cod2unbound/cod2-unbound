@@ -37,7 +37,7 @@ public sealed partial class SettingsPage
         var star = new GridLength(1, GridUnitType.Star);
         var cards = Columns(4, star, star, star);
         Put(cards, 0, AboutFact("Game versions", WindowsLauncherSession.IncludedVersions, "Both included"));
-        Put(cards, 1, AboutFact("Requires", "Windows 10 22H2 or Windows 11", "x64"));
+        Put(cards, 1, AboutFact("Requires", "Windows 10 build 19041 or later, or Windows 11", "x64"));
         bool direct3D = model.Renderer == CoD2Unbound.Core.WindowsRenderMode.Direct3D9;
         Put(cards, 2, AboutFact("Graphics", direct3D ? "Direct3D 9" : "DirectX 7",
             direct3D ? "DirectX 7 stays as a choice in Settings" : "Direct3D 9 is a choice in Settings"));

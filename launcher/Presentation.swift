@@ -584,8 +584,8 @@ enum PrivacyContacts {
 enum TipPage {
     static let address = ""
     static let link = page(address)
-    static let title = "Free, and staying free"
-    static let body = "If you like CoD2 Unbound, you can leave a tip. It buys nothing extra."
+    static let title = "Support CoD2 Unbound"
+    static let body = "If you like CoD2 Unbound, you can leave a tip."
     static let opens = "Opens Ko-fi in your browser."
     static let action = "Leave a Tip"
     static let contact = (who: "Ko-fi", when: "Only when you click to leave a tip, in Settings › About or What’s New. Your browser opens our tip page there. The launcher itself sends nothing.")

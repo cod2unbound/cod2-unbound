@@ -24,6 +24,9 @@ enum {
     DEMO_MAX_PLAYERS = 1024,
     DEMO_MAX_ROUNDS = 2000,
     DEMO_MAX_KILLS = 20000,
+#if COD2_X64
+    DEMO_MAX_CHAT = 20000,
+#endif
     DEMO_MAX_BOMB_EVENTS = 2000,
     DEMO_MAX_KILL_CAMS = 20000,
     DEMO_MAX_FIRED = 30000,
@@ -165,6 +168,15 @@ typedef struct {
     short at[3];
 } demoObjective_t;
 
+#if COD2_X64
+/* Local recording export only. The command carries up to 1023 bytes. */
+typedef struct {
+    int64_t time;
+    int team;
+    char text[1024];
+} demoChat_t;
+#endif
+
 /* One map. */
 typedef struct {
     char map[64], mode[32], server[256];
@@ -195,6 +207,10 @@ typedef struct {
     demoPlayer_t *players;
     demoRound_t *rounds;
     demoKill_t *kills;
+#if COD2_X64
+    demoChat_t *chat;
+    int wantChat, chatCount;
+#endif
     demoBombEvent_t *bombs;
     demoKillCam_t *killCams;
     demoFired_t *fired;

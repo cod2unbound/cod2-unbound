@@ -14,7 +14,7 @@ CoD2 Unbound ports the reconstructed [opencod2](https://github.com/opencod2/open
 engine to native macOS arm64. It runs directly on Apple silicon, with raw mouse
 input, native audio and a Metal renderer. Bring a licensed copy of Call of
 Duty 2: no game content is included. Since 0.5 it also runs on x64 PCs with
-Windows 10 (22H2) or Windows 11, with the same launcher and both editions.
+Windows 10 (build 19041 or later) or Windows 11, with the same launcher and both editions.
 Since 0.6 it also runs in a browser, with nothing to install. Since 0.7 it also runs on x86-64 Linux. See the
 [Linux guide](scripts/linux/README.md) and
 [what has been verified](docs/macos-port/release-0.7.0-verification.md).
