@@ -1,5 +1,6 @@
 #include "probe.h"
 #include "save_input.h"
+#include "trace_counts.h"
 #undef NDEBUG
 #include <assert.h>
 #include <stdio.h>
@@ -30,8 +31,22 @@ static void CheckWeaponReplay(void)
     SpClear(&drawn);
 }
 
+static void CheckTraceReset(void)
+{
+    unsigned short partitions[] = {1,32768,65535,17};
+    int edges[] = {1,65536,18}, verts[] = {1,19};
+    clipMap_t map = {.partitionCount=3,.edgeCount=2,.vertCount=1};
+    TraceCheckCount counts = {.global=65537,.partitions=partitions,.edges=edges,.verts=verts};
+    SpClearTraceCounts(&counts,&map);
+    assert(!counts.global && !counts.partitions[0] && !counts.partitions[1] && !counts.partitions[2]);
+    assert(!counts.edges[0] && !counts.edges[1] && !counts.verts[0]);
+    assert(partitions[3] == 17 && edges[2] == 18 && verts[1] == 19);
+    SpClearTraceCounts(&(TraceCheckCount){0},&(clipMap_t){0});
+}
+
 int main(void)
 {
+    CheckTraceReset();
     CheckWeaponReplay();
     SpSave save = {0};
     SpLocalInput record = {.input = {.forward = -127, .right = 127, .use = 1,

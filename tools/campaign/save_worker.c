@@ -5,6 +5,7 @@
 #include "probe.h"
 #include "save_input.h"
 #include "collision.h"
+#include "trace_counts.h"
 #include "actor_vm.h"
 #include "vehicle.h"
 #include "calls_sound.h"
@@ -13,6 +14,7 @@
 #include "tools/shadergen/sha256.h"
 
 extern void BG_RegisterDvars(void);
+extern clipMap_t cm;
 enum { MAX_TICKS = 72000 };
 static const char keys[] = ".wasdjlcpxekyn1234";
 typedef struct {
@@ -125,7 +127,9 @@ static SpResult Restore(Session *s, SpSave *save, int *pending)
         if (!Advance(s))
             return SP_DIVERGED;
         *pending = SpCheckpointRequested();
+        if (*pending && s->collision) SpClearTraceCounts(SpTraceCounts(),&cm);
     }
+    if (!*pending && s->collision) SpClearTraceCounts(SpTraceCounts(),&cm);
     return SpVerifyCheckpoint(save, s->mission, &s->player);
 }
 
@@ -142,6 +146,7 @@ static SpResult Run(Session *s, const char *home, SpSave *save, const char *rout
     Events(opening, s);
     free(opening);
     int openingRequest = SpCheckpointRequested(), committed = 0;
+    if (s->collision) SpClearTraceCounts(SpTraceCounts(),&cm);
     if (save->state.size) {
         SpResult r = Restore(s, save, &openingRequest);
         if (r != SP_OK)
@@ -193,6 +198,7 @@ static SpResult Run(Session *s, const char *home, SpSave *save, const char *rout
         int transition = s->profile && d->transition && (!*d->movie || *route == 'k');
         int writing = publish && !outcome && !transition &&
                       (host->state.tick == checkpoint || (!checkpoint && requested));
+        if ((requested || writing) && s->collision) SpClearTraceCounts(SpTraceCounts(),&cm);
         unsigned waits;
         if (writing && !checkpoint && s->mission->deferred == 1) {
             r = SpStageCheckpoint(save,s->mission,&s->player);

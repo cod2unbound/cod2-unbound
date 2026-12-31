@@ -74,6 +74,13 @@ verification it publishes that snapshot to the active profile, including
 the ranks at the time of saving. The selected copy stays intact. Campaign
 options are stored separately and survive a load.
 
+Collision queries use a counter and a stamp on each partition, edge and
+vertex. The campaign clears them together at map load, before the first
+input and at script checkpoints, including during replay. Camera and
+test player queries use separate stamps because replay skips those
+queries. A checkpoint made before this change can fail verification if
+the old query order affected a move. Start that mission again in this case.
+
 Version 35 leaves the number of rendered bullet marks out of the replay
 check. The same shots can leave different numbers of marks with and without
 a window. Shots and projectiles are still checked. Start fresh after version 34.

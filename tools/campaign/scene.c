@@ -7,6 +7,7 @@
 #include "arms.h"
 #include "rig.h"
 #include "collision.h"
+#include "trace_counts.h"
 #include "overlay.h"
 #include "drive.h"
 #include "save_input.h"
@@ -57,6 +58,8 @@ typedef struct {
     unsigned resumeTick;
     uint16_t soundTicks[SP_SOUNDS];
     SpMission *mission;
+    TraceCheckCount simulation;
+    TraceCheckCount presentation;
     GfxBrushModel **brushes;
     unsigned numBrushes;
     float start[3];
@@ -100,6 +103,11 @@ static void DrawScene(const SpFrame *frame, void *ctx)
 {
     const SpClock *s = &frame->state;
     View *view = ctx;
+    /* A frame is frozen after movement and scripts. Presentation can
+       trace against the world, but replay does not repeat those queries. */
+    TraceCheckCount *counts = SpTraceCounts();
+    view->simulation = *counts;
+    *counts = view->presentation;
     refdef_t camera = {0};
     camera.width = cls.vidConfig.width;
     camera.height = cls.vidConfig.height;
@@ -430,6 +438,29 @@ static void Publish(Journal *j, SpMission *m, SpPlayer *player)
             r == SP_OK ? "saved" : SpMessage(r));
 }
 
+static int AdvanceScene(View *view)
+{
+    /* Preserve the original query numbering within the simulation. The
+       input driver and renderer share the engine's other set of stamps. */
+    SpHost *host = view->mission->world->host;
+    if (host->state.paused) return 1;
+    TraceCheckCount *counts = SpTraceCounts();
+    view->presentation = *counts;
+    *counts = view->simulation;
+    if (!SpAdvance(host,SP_TICK_MS,Move,DrawScene,view)) {
+        *counts = view->presentation;
+        return 0;
+    }
+    return !view->failed;
+}
+
+static int CheckpointRequest(View *view)
+{
+    int requested = SpCheckpointRequested();
+    if (requested) SpClearTraceCounts(&view->simulation,&cm);
+    return requested;
+}
+
 static int Restore(Journal *j, View *view, SpPlayer *player)
 {
     SpMission *m = view->mission;
@@ -451,8 +482,8 @@ static int Restore(Journal *j, View *view, SpPlayer *player)
         m->inventory.selected = saved.selected;
         player->input = saved.input;
         memcpy(view->soundTicks,saved.soundTicks,sizeof(view->soundTicks));
-        if (!SpAdvance(m->world->host,SP_TICK_MS,Move,DrawScene,view) || view->failed) return 0;
-        j->requested = SpCheckpointRequested();
+        if (!AdvanceScene(view)) return 0;
+        j->requested = CheckpointRequest(view);
     }
     SpResult r = SpVerifyCheckpoint(&j->save,m,player);
     if (r != SP_OK) {
@@ -637,6 +668,7 @@ int SpScene(int check, int headless)
     }
     Com_LoadBsp(path);
     CM_LoadMap(path, &checksum);
+    SpClearTraceCounts(SpTraceCounts(),&cm);
     CM_LinkWorld();
     extern const dheader_t *Com_GetBsp(int *, unsigned *);
     int bytes = 0;
@@ -666,6 +698,10 @@ int SpScene(int check, int headless)
     SpWorld *world = mission->world;
     SpHost *host = world->host;
     host->context = &player;
+    view.simulation.partitions = SpAlloc(host,cm.partitionCount * sizeof(*view.simulation.partitions));
+    view.simulation.edges = SpAlloc(host,cm.edgeCount * sizeof(*view.simulation.edges));
+    view.simulation.verts = SpAlloc(host,cm.vertCount * sizeof(*view.simulation.verts));
+    if (!view.simulation.partitions || !view.simulation.edges || !view.simulation.verts) return 1;
     const char *ray = check ? getenv("COD2_CAMPAIGN_SHOT_RAY") : NULL;
     if (ray) {
         vec3_t from, to, point = {0};
@@ -713,6 +749,8 @@ int SpScene(int check, int headless)
         SpFrame *opening = SpFreeze(host);
         if (!opening) return 1;
         free(opening);
+        /* Fresh play and replay start at the same tick-zero boundary. */
+        SpClearTraceCounts(&view.simulation,&cm);
         journal.requested = SpCheckpointRequested();
         if (journal.save.state.size) {
             if (!Restore(&journal,&view,&player)) {
@@ -794,7 +832,7 @@ int SpScene(int check, int headless)
                     host->state.tick,player.input.forward,mission->inventory.frozen,mission->inventory.disabled,
                     mission->inventory.selected,mission->inventory.current,mission->inventory.aiming,mission->inventory.reloading);
         view.list = SpControlDown(keys,SP_KEY_OBJECTIVES);
-        if (!SpAdvance(host, SP_TICK_MS, Move, DrawScene, &view) || view.failed) {
+        if (!AdvanceScene(&view)) {
             ok = 0;
             break;
         }
@@ -838,7 +876,7 @@ int SpScene(int check, int headless)
                 if (check) ok = 0;
                 continue;
             }
-            journal.requested = SpCheckpointRequested();
+            journal.requested = CheckpointRequest(&view);
             Publish(&journal,mission,&player);
         }
     }
