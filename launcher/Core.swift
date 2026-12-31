@@ -2084,3 +2084,91 @@ final class GameSessionLog: @unchecked Sendable {
         }
     }
 }
+
+// MARK: - Local campaign
+
+enum CampaignChoice: Sendable {
+    case resume
+    case new(Int)
+    case mission(Int, Int)
+}
+
+struct CampaignProgress: Decodable, Sendable {
+    struct Mission: Decodable, Sendable {
+        let title, chapter: String
+        let unlocked: Bool
+        let rank: Int
+    }
+    let missions: [Mission]
+    let resume: Int?
+    let skill: Int
+    let saved: Int64
+    let checkpoint: Bool
+
+    static let difficulties = ["Recruit", "Regular", "Hardened", "Veteran"]
+    static let descriptions = ["For your first campaign.", "For a steady challenge.",
+                               "For experienced players.", "The toughest fights."]
+
+    var valid: Bool {
+        guard missions.count == 27, missions[0].unlocked, Self.difficulties.indices.contains(skill),
+              (0...253402300799).contains(saved), !checkpoint || resume != nil,
+              resume.map({ (0...missions.count).contains($0) }) ?? true else { return false }
+        return missions.allSatisfy {
+            (0...4).contains($0.rank) && !$0.title.isEmpty && !$0.chapter.isEmpty &&
+            $0.title.utf8.count <= 512 && $0.chapter.utf8.count <= 512
+        }
+    }
+
+    func arguments(_ choice: CampaignChoice) -> [String]? {
+        let confirmation = requiresWarning(choice) ? ["--replace", String(saved)] : []
+        switch choice {
+        case .resume:
+            return resume == nil ? nil : ["--campaign", "continue"]
+        case .new(let difficulty):
+            guard Self.difficulties.indices.contains(difficulty) else { return nil }
+            return ["--campaign", "new", "--skill", String(difficulty)] + confirmation
+        case .mission(let index, let difficulty):
+            guard missions.indices.contains(index), missions[index].unlocked,
+                  Self.difficulties.indices.contains(difficulty) else { return nil }
+            return ["--campaign", "select", "--mission", String(index), "--skill", String(difficulty)] + confirmation
+        }
+    }
+
+    func requiresWarning(_ choice: CampaignChoice) -> Bool {
+        if case .resume = choice { return false }
+        return checkpoint
+    }
+}
+
+enum CampaignAccess: Sendable {
+    case ready(CampaignProgress), missing, damaged, unavailable
+    private struct Header: Decodable { let version: Int; let state: String }
+
+    static func enabled(_ environment: [String: String]) -> Bool {
+        environment["COD2_UNBOUND_CAMPAIGN"] == "1"
+    }
+
+    static func read(_ data: Data) -> Self {
+        let decoder = JSONDecoder()
+        guard data.count <= 65536, let header = try? decoder.decode(Header.self, from: data),
+              header.version == 1 else { return .unavailable }
+        switch header.state {
+        case "missing": return .missing
+        case "damaged": return .damaged
+        case "ready":
+            guard let progress = try? decoder.decode(CampaignProgress.self, from: data),
+                  progress.valid else { return .unavailable }
+            return .ready(progress)
+        default: return .unavailable
+        }
+    }
+
+    var state: String {
+        switch self {
+        case .ready: "ready"
+        case .missing: "missing"
+        case .damaged: "damaged"
+        case .unavailable: "unavailable"
+        }
+    }
+}

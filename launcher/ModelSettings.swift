@@ -661,7 +661,7 @@ extension KeyStore {
 
     func requestUpdateInstallation(fetch: @escaping AppUpdate.AssetFetch = { try await $0.download(for: $1) }) {
         guard !appIsLeaving, !checkingUpdates, let offer = updateOffer else { return }
-        if gameRunning { if !snapshot { updateFailed(AppUpdate.Failure.gameRunning) }; return }
+        if gameRunning || campaignRunning { if !snapshot { updateFailed(AppUpdate.Failure.gameRunning) }; return }
         let servers = updateHostedServers
         if !servers.isEmpty {
             if !snapshot, let refusal = AppUpdate.refusal(app: Bundle.main.bundleURL, gameRunning: false) {
@@ -697,7 +697,7 @@ extension KeyStore {
         guard !snapshot, !installingUpdate, !checkingUpdates, offer == updateOffer else { return }
         let app = Bundle.main.bundleURL, bundleID = Bundle.main.bundleIdentifier ?? ""
         let unconfirmed = hosting.running.contains { !stopping.contains($0.id) }
-        if let refusal = AppUpdate.refusal(app: app, gameRunning: gameRunning, serversRunning: unconfirmed) { updateFailed(refusal); return }
+        if let refusal = AppUpdate.refusal(app: app, gameRunning: gameRunning || campaignRunning, serversRunning: unconfirmed) { updateFailed(refusal); return }
         updateError = false; updateFailedStage = nil
         installingUpdate = true
         updateMessage = "Checking for updates…"
@@ -727,7 +727,7 @@ extension KeyStore {
                     return unpacked
                 }.value
                 try Task.checkCancellation()
-                if let refusal = AppUpdate.refusal(app: app, gameRunning: gameRunning, serversRunning: !hosting.running.isEmpty) { throw refusal }
+                if let refusal = AppUpdate.refusal(app: app, gameRunning: gameRunning || campaignRunning, serversRunning: !hosting.running.isEmpty) { throw refusal }
                 updateMessage = AppUpdate.Message.installing(offer.version)
                 try AppUpdate.swap(app, with: candidate)
                 // For the new version's first opening: Home says once that the update went in, and which

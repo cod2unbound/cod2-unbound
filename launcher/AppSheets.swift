@@ -22,6 +22,7 @@ enum AppSheet: Identifiable {
     case whatsNew
     /// Home’s What’s New in full: every release and news line (HomeView.swift).
     case news
+    case campaign
     case reportProblem
     /// Save Problem Report… (ProblemReportView.swift).
     case problemReport
@@ -61,6 +62,7 @@ enum AppSheet: Identifiable {
         case .replaceKey: "replace-key"
         case .whatsNew: "whats-new"
         case .news: "news"
+        case .campaign: "campaign"
         case .reportProblem: "report-problem"
         case .problemReport: "problem-report"
         case .acknowledgements: "acknowledgements"
@@ -91,6 +93,7 @@ struct AppSheetView: View {
         case .replaceKey: ReplaceKeySheet(model: model)
         case .whatsNew: WhatsNewSheet(model: model)
         case .news: HomeNewsSheet(model: model)
+        case .campaign: CampaignSheet(model: model)
         case .reportProblem: ReportProblemSheet(model: model)
         case .problemReport: ProblemReportSheet(model: model) { model.dismissSheet() }
         case .acknowledgements: AcknowledgementsSheet(model: model)
