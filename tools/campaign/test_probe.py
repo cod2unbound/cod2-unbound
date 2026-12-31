@@ -17,6 +17,19 @@ BUILD = Path(sys.argv.pop(1))
 
 
 class ScriptTests(unittest.TestCase):
+    def test_campaign_setup_only_accepts_a_fixture(self):
+        import stage_windows
+        with patch.dict(stage_windows.os.environ, {'COD2_UNBOUND_CAMPAIGN': '0'}), \
+             patch.object(stage_windows.release, 'has_fixture_identity', return_value=False) as fixture, \
+             patch.object(stage_windows.release, 'stage') as stage:
+            with self.assertRaisesRegex(ValueError, 'Enable the local campaign'):
+                stage_windows.main()
+            fixture.assert_not_called()
+            stage_windows.os.environ['COD2_UNBOUND_CAMPAIGN'] = '1'
+            with self.assertRaisesRegex(ValueError, 'fixture launcher'):
+                stage_windows.main()
+            stage.assert_not_called()
+
     def test_stage_campaign_program(self):
         import stage
         for system in ('macos', 'windows', 'linux'):
