@@ -1,56 +1,82 @@
 # CoD2 Unbound 0.7.0 verification
 
-**31 December 2026.** The final packages were built from
-[`daa181479`](https://github.com/cod2unbound/cod2-unbound/tree/v0.7.0).
-The release includes [checksums for all ten downloads](https://github.com/cod2unbound/cod2-unbound/releases/download/v0.7.0/SHA256SUMS).
+**31 December 2026.** The packages below were built from
+[`01303b07d`](https://github.com/cod2unbound/cod2-unbound/tree/01303b07dd1a5451ea61b02f058c813f58e6be0a).
 See the [changes for players](../../CHANGELOG.md#070---2026-12-31)
 and the [Linux hardware checklist](../linux-quick-check.md).
 
-## Final packages
+## Rebuilt packages
 
-- **Linux.** In Ubuntu 24.04, the archive, AppImage, deb and Flatpak
-  contained matching programs. The deb installed and the Flatpak
-  repository passed its integrity check. Both standalone servers
-  answered local queries on Toujane and Carentan. Original 1.3 joined
-  a private game on Toujane and closed cleanly with the launcher.
-  CoD2x reported insufficient hardware information in the container.
-  On the Ubuntu laptop below, both editions of the final archive
-  joined private games on Toujane from the launcher. The desktop
-  ran at 1920 × 1080. The AppImage
-  opened in extract-and-run mode and from a separate FUSE mount.
-  The archive replaced the previous copy in its original folder.
-  Registration and removal accepted a changed entry for that folder
-  and protected entries belonging to another copy or another app.
-- **Mac.** The ZIP and disk image contained the same signed app. Both
-  passed notarization and Gatekeeper checks. Both editions played
-  Toujane from the disk image with their original Metal and OpenGL
-  shaders. Launch started all four combinations from the signed app.
-  Both servers answered local queries. To keep saved preferences
-  separate, a test copy of the app used its own identifier for Join.
-  All four combinations reached a private match. The 0.6.3 updater
-  installed the final ZIP using local copies of each feed and switched
-  to the mirror when the first download failed. It rejected changes
-  to the middle and last bytes, keeping 0.6.3 installed.
-- **Windows.** On a Windows 11 guest (build 26300), the installed files
-  matched the signed package. Both Start menu shortcuts disappeared
-  after uninstalling as a standard user. Upgrading from 0.6.3 kept six
-  player files unchanged. Repair replaced a deleted reader and a
-  damaged server guide. About showed version 0.7.0. Launch opened
-  both editions with Direct3D 9 and each loaded Toujane. At 200%
-  display scale, the Demos search and Show in File Explorer button
-  were visible together in both themes. At 150%, Windows reported
-  keyboard focus on the What’s New row in both themes. The focus
-  outline was visible in the dark capture only.
-  The 0.6.3 updater code accepted the final Setup using local copies
-  of both feeds and switched to the mirror after a download failure.
-  It rejected changes to the middle and last bytes against the
-  release checksums. This test did not cover the Install button,
-  automatic restart or a changed file with a matching altered checksum.
-- **Browser.** Both editions passed the release input and function
-  signature checks. The revision and package checksums matched.
-  Both opened the game menu in separate Chrome profiles with local
-  game files. The console showed 1.3 and 1.4.6.8. Navigation, Quit
-  and the restart control worked in each edition.
+The combined SHA-256 manifest covers ten downloads. The Linux, browser and
+combined manifests each have a detached Developer ID signature. All three
+signatures and the checksums of the listed files passed verification.
+
+- **Linux.** The archive, AppImage, deb and Flatpak contained matching
+  programs. The deb installed and the Flatpak repository passed its
+  integrity check. Both servers answered local queries on Toujane and
+  Carentan. Original 1.3 joined a private game in the container.
+  CoD2x could not read enough hardware information there.
+  On the Ubuntu laptop, both editions of the same archive joined a
+  private game on Toujane through the launcher. The archive updated
+  in place and the GNOME desktop entry passed validation. Home and
+  Servers opened in both themes at 1920 × 1080. The AppImage opened
+  with extract-and-run and from a separate FUSE mount.
+- **Mac.** The ZIP and disk image contained the same Developer ID
+  signed app. Apple accepted both the app and disk image for
+  notarization. Both tickets were stapled and Gatekeeper accepted
+  the results. Both servers answered local queries. Both editions
+  played Toujane with Metal and OpenGL from the disk image. Launch
+  started all four combinations from the signed app. The Join tests
+  used a separate app identifier to isolate preferences. All four
+  reached a private match. The 0.6.3 updater installed the ZIP from
+  each local feed and switched to the mirror after a download failure.
+  It kept 0.6.3 installed after a change to the middle or last byte.
+- **Windows.** The package passed 289 publisher and timestamp checks.
+  The Windows 11 guest checked 344 installed signatures, including 53
+  from Microsoft. A standard user installed and removed the app.
+  Upgrading from 0.6.3 preserved six player files byte for byte.
+  Repair replaced a deleted reader and a damaged guide. About showed
+  0.7.0 and both editions loaded Toujane through Direct3D 9.
+  The What’s New row showed keyboard focus in both themes at 150%.
+  At 200%, Demos search and Show in File Explorer were visible together.
+  The previous updater core accepted Setup from both local feeds and on
+  fallback. It rejected changes to the middle and last bytes against the
+  original checksums.
+  A separate Windows 11 test used the tagged 0.6.3 code with a local
+  feed and the installed app identity. Install reopened the signed 0.7.0
+  launcher. Two altered installers had matching altered checksums. The
+  middle-byte change failed the Windows signature check. Windows reported
+  a valid signature for the last-byte change, which the launcher rejected
+  in its own end-of-file check. Both left 0.6.3 installed.
+- **Browser.** Both editions reached the packaged game menu and passed
+  navigation checks in isolated profiles with 28 local archives each.
+  A first CoD2x navigation timed out. The same package passed on retry.
+  All 303 package checksums matched. The Steam relay tests used a local
+  stand-in. The server defaults to zero Steam downloads.
+
+## Mac launcher review
+
+The full window run passed 21 of 22 phases. It produced 3,952 images
+and 34,800 shape checks with no layout findings. All 30 recording
+accessibility reports had named controls, roles and readable elements.
+The Setup interaction test failed on different buttons across runs.
+The test now waits for stable button positions before clicking once.
+The affected phase passed three consecutive optimized runs with the
+same assertions. This test change is separate from the signed app.
+
+## Coverage limits
+
+Windows Setup requires 64-bit Windows 10 build 19041 or newer. This
+candidate was tested on Windows 11. Builds 19041 through 19044, a real
+Steam account download, physical input and microphone tests, Steam Deck,
+Linux server downloads and gameplay in an installed Flatpak remain open.
+The feed tests used local responses. Production relay, public downloads,
+live updates and two-player browser joins require the deployed release.
+
+## Earlier hardware and development checks
+
+The following observations describe earlier revisions. They provide
+hardware history and do not certify the packages above.
 
 ## One Ubuntu laptop
 
@@ -84,9 +110,7 @@ Flatpak remain open.
 
 On 30 December 2026, under Windows 10 build 19045, both editions of
 `574c4c79f` and 0.6.3 started, played a map and played a recording.
-The compiled Windows frame wait in 0.7.0 is identical
-to 0.6.3’s. The release lead waived a repeat on hardware. The final
-Windows package has not been tested on this laptop.
+The rebuilt Windows package has not been tested on this laptop.
 
 ## Other changes since 0.6.3
 

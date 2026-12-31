@@ -12,6 +12,9 @@ on Mac and Windows, and try touch controls in your browser.
 
 ### Added
 
+- When you export recording statistics as JSON, you can include recorded chat.
+- If you choose to send usage data in Setup, it includes the steps you took
+  to get there.
 - On Mac and Windows, Setup can copy game files from supported discs and disc
   folders without running the old installer.
 - On Mac and Windows, invite friends on your network to a private match. Stop
