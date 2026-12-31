@@ -468,6 +468,44 @@
     return meta;
   }
 
+  // A download of the player's own copy from Steam is put together here, under the names the files have in the game. It
+  // stands in the installation's folder, so whatever clears that also clears a download that was given up.
+  const DOWNLOAD = '.steam';
+  // How far it got, for the next visit. It goes away with the files it speaks of.
+  const DOWNLOAD_NOTE = 'note.json';
+
+  async function downloadDirectory() {
+    return opfsDir(await opfsRoot(), OPFS_ROOT + '/' + DOWNLOAD, false);
+  }
+
+  // Files that were checked piece by piece become the installation, as if they came from a folder. They are renamed
+  // where they are, so no second copy needs room.
+  function adoptDownload(files) {
+    return withInstallLock(async () => {
+      if (!looksLikeInstall(files)) throw new Error('No nonempty main/*.iwd archive found.');
+      const base = await opfsDir(await opfsRoot(), OPFS_ROOT, true);
+      const objects = await base.getDirectoryHandle('.objects', {create: true});
+      const meta = {ready: true, from: 'steam', files: []};
+      for (const {path, size} of files) {
+        const staged = await opfsFileHandle(base, DOWNLOAD + '/' + path, false);
+        const file = await staged.getFile();
+        if (file.size !== size) throw new DOMException('Incomplete download.', 'NotReadableError');
+        const {storagePath, skip} = await inspectObject(base, {file, size}, new Set());
+        const name = storagePath.slice('.objects/'.length);
+        if (!skip) {
+          const target = await objects.getFileHandle(name, {create: true});
+          if (typeof staged.move === 'function') await staged.move(objects, name);
+          else await file.stream().pipeTo(await target.createWritable());
+        }
+        meta.files.push({path, size, storagePath});
+      }
+      await idbWrite(store => { store.put(meta, KEY_CACHE_META); store.delete(KEY_DIR_HANDLE); });
+      await base.removeEntry(DOWNLOAD, {recursive: true}).catch(() => {});
+      Promise.resolve().then(() => navigator.storage.persist?.()).catch(() => {});
+      return meta;
+    });
+  }
+
   // The maps and mods of servers hosted in this browser, and zPAM for them: apart from the installation and from the
   // player's own files. Each file has a name of its own here. A record says which of them stands for which path of a
   // server, so a change is complete or has not happened, and a copied server needs no second copy of its files.
@@ -832,6 +870,29 @@
       if (!record || !isInstallPath(record.path) || emptyArchive(record.path, record.size))
         throw new DOMException('File is absent from the cached installation', 'NotFoundError');
       return opfsRead(record.storagePath || record.path);
+    },
+
+    download: {
+      directory: OPFS_ROOT + '/' + DOWNLOAD,
+      // The folder import's own choice of files.
+      wanted: path => /^main\//i.test(path) && isInstallPath(path) && isWantedFile(path),
+      adopt: adoptDownload,
+      async note() {
+        try {
+          const kept = await (await downloadDirectory()).getFileHandle(DOWNLOAD_NOTE);
+          return JSON.parse(await (await kept.getFile()).text());
+        } catch { return null; }
+      },
+      // Without a file of the download there is nothing to note, so this never makes the folder.
+      async keepNote(note) {
+        const writer = await (await (await downloadDirectory()).getFileHandle(DOWNLOAD_NOTE, {create: true})).createWritable();
+        await writer.write(JSON.stringify(note));
+        await writer.close();
+      },
+      async discard() {
+        try { await (await opfsDir(await opfsRoot(), OPFS_ROOT, false)).removeEntry(DOWNLOAD, {recursive: true}); }
+        catch (error) { if (error?.name !== 'NotFoundError') throw error; }
+      },
     },
 
     hosted: {

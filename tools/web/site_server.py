@@ -42,7 +42,7 @@ import sys
 import time
 
 RELAY_FILES = ('game_relay.py', 'server_directory.py', 'game_messages.py', 'release_files.py', 'relay_counts.py',
-               'match_files.py')
+               'match_files.py', 'steam_relay.py')
 # Files whose content never changes under the same name. Everything else is
 # asked for again at each visit and costs nothing when it is unchanged.
 KEPT = '*.ttf *.webp'
@@ -61,6 +61,8 @@ DEFAULTS = {
     'match_ports': '28960-28971', 'connections': 200, 'busy_at': 70, 'memory_mib': 512,
     # zPAM for players who join, and zPAM and CoD2x's menus and icons for the site's own pages.
     'zpam': True, 'release_files': True,
+    # How many players at once can fetch their own copy of the game from Steam through the relay. None at first.
+    'steam_downloads': 0,
 }
 # These depend on the server and on its owner, so nobody else chooses them.
 REQUIRED = ('host', 'address', 'quiet_proxy_errors')
@@ -95,7 +97,8 @@ def values_from(path):
     first, last = match_ports(values)
     if not 1024 <= first <= last <= 65535 or last - first > 255:
         raise ValueError('match_ports: FIRST-LAST, at most 256 ports from 1024')
-    for key, low, high in (('connections', 8, 5000), ('busy_at', 20, 100), ('memory_mib', 128, 65536)):
+    for key, low, high in (('connections', 8, 5000), ('busy_at', 20, 100), ('memory_mib', 128, 65536),
+                           ('steam_downloads', 0, 16)):
         if type(values[key]) is not int or not low <= values[key] <= high:
             raise ValueError(f'{key}: a number from {low} to {high}')
     for key in ('zpam', 'release_files', 'quiet_proxy_errors'):
@@ -156,6 +159,8 @@ def relay_command(values, revision):
         command += ['--announce', master]
     if values['release_files']:
         command += ['--release-files']
+    if values['steam_downloads']:
+        command += ['--steam-downloads', str(values['steam_downloads'])]
     return command + ['--connections', str(values['connections']), '--busy-at', str(values['busy_at'])]
 
 
@@ -274,9 +279,10 @@ def caddy_site(values, revision, policies):
 		-Server
 	}}
 {ZPAM if values['zpam'] else ''}
-	# Joining, hosting, the server list, the key check, files of a joined server, and zPAM's and CoD2x's releases.
+	# Joining, hosting, the server list, the key check, files of a joined server, zPAM's and CoD2x's releases,
+	# and a player's own copy of the game.
 	# All of it passes through at once: nothing is held back or kept.
-	@relay path /ping /servers /route /authorize /match /match/* /archive{' /release/*' if values['release_files'] else ''}
+	@relay path /ping /servers /route /authorize /match /match/* /archive{' /release/*' if values['release_files'] else ''}{' /steam/*' if values['steam_downloads'] else ''}
 	handle @relay {{
 		reverse_proxy unix/{socket_path(revision)} {{
 			# A new version leaves running games on the one before.
@@ -428,11 +434,13 @@ Open to the internet
 
 Limits
   {values['connections']} connections, and nobody new while the relay uses {values['busy_at']} percent of one processor
+  {values['steam_downloads'] or 'no'} downloads from Steam at once, at most 20 MB a second for all
   {values['memory_mib']} MB of memory, then the system ends and restarts the relay
 
 Reached from here, besides game servers and the servers' own file hosts
   the game's server lists and its key server
   {'cod2x.me for zPAM' if values['zpam'] else 'no zPAM for players who join'}, {'GitHub for the releases of zPAM and CoD2x' if values['release_files'] else 'no releases for hosts'}
+  {'Steam: its public server lists, its connection servers (TCP 27017 and beside it) and its file servers (HTTPS)' if values['steam_downloads'] else 'nothing of Steam'}
 
 Written to disk while it runs: one line in the system's journal when the relay meets an unexpected error, with the
 kind and the place in its code and nothing of a person. The web server keeps its certificate.

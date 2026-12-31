@@ -304,6 +304,35 @@ address and the game's name for its downloader, with no cookies and nothing
 about the player. A server whose message does not fit into one packet, or one
 that names no web address, sends its files over the game connection as before.
 
+#### Pass on a player's own copy from Steam
+
+Steam answers no web page of another site, so setup's download from Steam goes
+through the relay. Start it with `--steam-downloads 2` for two at once. It is off
+by default, and the page asks `/steam/ready` and offers nothing without an answer.
+The page also has a switch of its own, `steamDownload` in
+`src/web/launcher/src/lib/features.ts`, which is on. The site still has to enable the relay.
+
+The player scans a code with the Steam app. The page seals the sign-in with a key
+that only it and Steam have (`src/core/steam-channel.ts`), so the relay carries it
+and cannot read it. A connection that isn't sealed is ended. The page signs out
+before it asks for the first file. The files come as the pieces that Steam keeps:
+only Steam gives the page the key to them, for an account that owns the game, and
+the page checks every piece. `steam_relay.py` holds all of it.
+
+| Rule | Reason |
+| --- | --- |
+| Only the parts of Call of Duty 2, by number, and names of 40 hexadecimal digits | The page names no address and no other game |
+| Only servers in Steam's own public lists, at public addresses, files only from `steamcontent.com` | No reach anywhere else |
+| Files only for a page that has a place, which it gets with the sign-in connection | No open mirror |
+| One download for each person, `--steam-downloads` in all, 6 GiB and then 4 GiB a day | A whole copy and what a second try repeats, no mirror |
+| `--steam-rate` megabytes a second for all together, 20 by default, and no new download while the relay is busy | Game packets come first |
+| A sign-in connection ends after 15 minutes, 256 KB up or 16 MB down | It is no way to use Steam for anything else |
+
+Nothing is stored or logged. `check` shows how many sign-ins and files there were,
+as numbers only. Run `python3 -B tests/browser/steam_relay.py` for the relay and
+`node --test tests/browser/launcher_core_steam.mjs` for the page's side. Both use
+a stand-in for Steam on loopback (`--steam-stand-in`).
+
 #### Pass on the files of a match that a browser hosts
 
 With `--server-downloads` and `--browser-matches`, a match gets an address of its

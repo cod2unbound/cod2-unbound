@@ -8,10 +8,10 @@ export const tipPage = (value: string): string | null => /^https:\/\/ko-fi\.com\
 
 export const tips = {
   page: tipPage(address),
-  title: "Free, and staying free",
+  title: "Support CoD2 Unbound",
   before: "If you like CoD2 Unbound, you can ",
   link: "leave a tip",
-  after: ". It buys nothing extra.",
+  after: ".",
   opens: "Opens Ko-fi in a new tab.",
   action: "Leave a Tip",
   contact: { who: "Ko-fi", when: "Only when you click to leave a tip, in Settings › About or What’s New. Your browser opens our tip page there. This page itself sends nothing." },

@@ -88,7 +88,7 @@ export async function checkFiles(
     for (const size of saved.values()) total += size
     const summary = bytes(total) + " saved in this browser."
     if (folderBytes && !saved.size) {
-      return done(bytes(total) + " in this browser’s storage on this computer, copied from your own folder." +
+      return done(`${bytes(total)} in this browser’s storage on this computer, ${cached?.from === "steam" ? "fetched from Steam" : "copied from your own folder"}.` +
         (verify ? " All saved file sizes match." : ""), "ok")
     }
     if (!verify) return done(saved.size ? summary + " Check Files compares archive sizes with this site’s file list." :

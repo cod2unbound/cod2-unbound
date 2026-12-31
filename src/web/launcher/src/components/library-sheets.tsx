@@ -2,7 +2,8 @@ import { cn } from "cn"
 import { FileTextIcon, PencilIcon, TriangleAlertIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 
-import { capsuleInput, dialogPanel } from "@/components/controls"
+import { Switch } from "@/components/ui/switch"
+import { capsuleInput, dialogPanel, switchLook } from "@/components/controls"
 import { Segments } from "@/components/configs-parts"
 import { FileName, usePicture } from "@/components/library-parts"
 import { Group, Row, Status } from "@/components/parts"
@@ -79,13 +80,14 @@ export function StatisticsSheet({ recording, title, saved, onClose }: {
   recording: string
   /** “Toujane · Search & Destroy” */
   title: string
-  saved: (kind: ExportKind) => string
+  saved: (kind: ExportKind, includeChat?: boolean) => string
   onClose: () => void
 }) {
   const [kind, setKind] = useState<ExportKind>("table")
+  const [chat, setChat] = useState(false)
   const name = exportName(recording, kind)
   const save = () => {
-    saveToComputer(new Blob([saved(kind)], { type: kind === "table" ? "text/csv" : "application/json" }), name)
+    saveToComputer(new Blob([saved(kind, chat)], { type: kind === "table" ? "text/csv" : "application/json" }), name)
     onClose()
   }
   return (
@@ -102,6 +104,11 @@ export function StatisticsSheet({ recording, title, saved, onClose }: {
         <Row tight title="Kind of file" detail={exportWords.detail[kind]}>
           <Segments label="Kind of file" value={kind} options={[{ value: "table", label: "Table" }, { value: "json", label: "JSON" }]} onPick={setKind} />
         </Row>
+        {kind === "json" && (
+          <Row tight title="Include recorded chat">
+            <Switch className={switchLook} aria-label="Include recorded chat" checked={chat} onCheckedChange={setChat} />
+          </Row>
+        )}
         <Row tight title="Name" detail={<span className="wrap-anywhere"><FileName>{cleanName(name, 200)}</FileName></span>} />
       </Group>
       <p className="t-help m-0 px-1">{exportWords.note}</p>

@@ -64,7 +64,7 @@ export interface OpenRecording {
   readonly facts: RecordingFacts | null
   readonly map: OpenMap | null
   /** The page's numbers as a file. Null when there is nothing to save. */
-  readonly saved: ((kind: ExportKind) => string) | null
+  readonly saved: ((kind: ExportKind, includeChat?: boolean) => string) | null
 }
 
 /** What came of something the player asked for. It stays until it is closed or the next thing is asked for. */
@@ -240,7 +240,7 @@ export class Library {
     }
     const { state, version, facts } = readRecording(answer)
     const page = facts && recordingPage(facts, this.#options.weapons, state !== "tooLong")
-    return { reading: { state, version }, page, facts, map: null, saved: page && (kind => exportText(kind, { state, facts }, page, file.name)) }
+    return { reading: { state, version }, page, facts, map: null, saved: page && ((kind, includeChat) => exportText(kind, { state, facts }, page, file.name, includeChat)) }
   }
 
   /** Reads where everyone was, once for the open recording, and draws its maps. */
