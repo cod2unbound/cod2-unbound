@@ -16,6 +16,13 @@ internal sealed class CampaignProcess(string root, string python, string client,
             UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = root,
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true
         };
+        if (OperatingSystem.IsLinux())
+        {
+            // The archive launcher already supplies SDL and the graphics libraries.
+            string vm = Path.Join(root, "campaign");
+            start.Environment.TryGetValue("LD_LIBRARY_PATH", out var libraries);
+            start.Environment["LD_LIBRARY_PATH"] = string.IsNullOrEmpty(libraries) ? vm : vm + ":" + libraries;
+        }
         foreach (string item in new[] { "-I", "-B", "-S", Path.Join(root, "tools", "campaign", "play.py"),
             "--client", Path.Join(root, client), "--data", data, "--output", Path.Join(home, "campaign") })
             start.ArgumentList.Add(item);

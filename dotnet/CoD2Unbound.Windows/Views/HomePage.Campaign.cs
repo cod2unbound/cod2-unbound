@@ -13,9 +13,17 @@ public sealed partial class HomePage
     {
         if (!CampaignProcess.Enabled || session.ClientIsRunning) return;
         string root = Path.Join(AppContext.BaseDirectory, "Campaign");
+        string python = Path.Join(root, "runtime", "python.exe");
+        if (!File.Exists(python))
+        {
+            string programs = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            if (Path.IsPathFullyQualified(programs))
+                python = new[] { "Python314", "Python313", "Python312", "Python311", "Python310", "Python39" }
+                    .Select(name => Path.Join(programs, name, "python.exe")).FirstOrDefault(File.Exists) ?? python;
+        }
         while (IsLoaded && !session.ClientIsRunning)
         {
-            var process = new CampaignProcess(root, Path.Join(root, "runtime", "python.exe"), "campaign_client.exe",
+            var process = new CampaignProcess(root, python, "campaign_client.exe",
                 session.Setup.DataPath, session.HomePath);
             var access = await process.ReadAsync();
             if (!IsLoaded || session.ClientIsRunning) return;

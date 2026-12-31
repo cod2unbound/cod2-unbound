@@ -66,6 +66,17 @@ for edition in plain codx; do
 done
 for helper in demofacts mapplan; do native "$plain/$helper" "$app/$helper"; done
 install -m 644 "$root/LICENSE" "$here/README.md" "$stage/"
+# Opt-in local packages only. The AppImage uses this same staged tree.
+if [[ ${COD2_UNBOUND_CAMPAIGN:-0} == 1 ]]; then
+    python3 -I -B "$root/tools/campaign/stage.py" --platform linux --build "$plain" --output "$app/Campaign"
+    for file in "$app"/Campaign/{campaign_client,campaign/{campaign_menu,campaign_progress,libcampaign_vm.so}}; do
+        info=$(readelf -Whd "$file")
+        if [[ $info != *'Advanced Micro Devices X86-64'* || $info == *'(RPATH)'* || $info == *'(RUNPATH)'* ]]; then
+            echo "Rebuild the campaign with -DCMAKE_SKIP_RPATH=ON" >&2
+            exit 1
+        fi
+    done
+fi
 touch "$app/archive"
 cd "$out"
 # Keep the optional per-user integration scripts out of the sandboxed formats.
