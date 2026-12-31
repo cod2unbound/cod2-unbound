@@ -12,6 +12,10 @@ import sys
 import tempfile
 import zipfile
 
+# Installed launchers use isolated mode. Only this package supplies helpers.
+if sys.flags.isolated:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 import calls_data
 import sweep
 import vehicle_window
@@ -302,6 +306,7 @@ def main():
     parser.add_argument('--session', type=Path, help='Check menu handoffs with a directory of private routes')
     parser.add_argument('--campaign', choices=('status', 'continue', 'new', 'select'),
                         help='Read launcher progress or start a campaign choice')
+    parser.add_argument('--replace', type=int, help='Confirmed checkpoint time when starting over')
     parser.add_argument('--mission', type=int, choices=range(27), help='Installed mission button, starting at zero')
     parser.add_argument('--menu', action='store_true', help='Start at the campaign menu')
     parser.add_argument('--workers', type=Path, help='Headless build with the menu and progress workers')
@@ -334,14 +339,15 @@ def main():
                 args.training or args.skip or args.record or args.loadout or args.vehicle or args.play_errors or
                 args.drive is not None or args.drive_seed is not None or args.protect_squad or args.route or
                 args.headless or args.sparse or (args.campaign == 'select') != (args.mission is not None) or
-                (args.campaign in ('select', 'new')) != (args.skill is not None)):
+                (args.campaign in ('select', 'new')) != (args.skill is not None) or
+                (args.replace is not None and args.campaign not in ('select', 'new'))):
             parser.error('use a single launcher action with its mission and difficulty')
         if args.campaign == 'status':
             profile = args.output.resolve()/'window-profile'
             print(json.dumps(launcher_status(game, args.client, workers, profile)))
             return 0
-    elif args.mission is not None:
-        parser.error('--mission requires --campaign select')
+    elif args.mission is not None or args.replace is not None:
+        parser.error('--mission and --replace require a campaign action')
     if args.drive_seed is not None and (not args.check or not args.drive or args.check_profile):
         parser.error('--drive-seed requires --check --drive')
     if args.protect_squad and (not args.check or not args.drive or args.session or args.check_profile):
@@ -403,7 +409,7 @@ def main():
             if not args.check:
                 settings = {**window_options(profile), **settings}
             if args.campaign:
-                args.map, skill = campaign.launcher_choice(args.campaign, args.skill, args.mission)
+                args.map, skill = campaign.launcher_choice(args.campaign, args.skill, args.mission, args.replace)
                 args.skill = int(skill)
                 payload = campaign.manifest(slots=True) + campaign.payload(args.map)
             else:

@@ -129,6 +129,17 @@ class ProgressTests(unittest.TestCase):
         payload = progress.settings(self.stages, status) + script
         result = save_sweep.worker(BUILD, one, 'map0_0', payload, 'profile', '.', identity=IDENTITY)
         self.assertIn('saved 1 1', save_sweep.lines(result))
+        with patch.object(window, 'labels', return_value=(['@LABEL']*23, buttons)), \
+             patch.object(progress, 'replies', return_value={}):
+            saved = window.Campaign(BUILD, one, stock)
+        info = saved.launcher_status({})
+        self.assertTrue(info['checkpoint'])
+        for action, index in (('new', None), ('select', 0)):
+            with self.assertRaises(ValueError):
+                saved.launcher_choice(action, 0, index)
+            with self.assertRaises(ValueError):
+                saved.launcher_choice(action, 0, index, info['saved']-1)
+            self.assertEqual(saved.launcher_status({}), info)
         self.assertRegex(menu.manifest(slots=True).splitlines()[-4], rb'^saved 0 3 [0-9]+$')
         self.assertEqual(menu.choose('load 1'), ('map0_0', '3'))
         self.assertEqual(menu.loading, one)
@@ -138,6 +149,8 @@ class ProgressTests(unittest.TestCase):
         for choice in ('load 0', 'load 5', 'load ../1', 'load 2', 'load 1;quit'):
             with self.assertRaises(ValueError):
                 menu.choose(choice)
+        self.assertEqual(saved.launcher_choice('new', 0, None, info['saved']), ('intro0', '0'))
+        self.assertFalse(saved.launcher_status({})['checkpoint'])
         slot = one/'campaign-local/current.sp'
         slot.write_bytes(slot.read_bytes()[:-1])
         self.assertEqual(menu.manifest(slots=True).splitlines()[-4], b'damaged')

@@ -111,11 +111,15 @@ class Campaign:
         return dict(version=1, state='ready', resume=resume, skill=int(skill), saved=saved,
                     checkpoint=resume is not None and int(tick) > 0, missions=missions)
 
-    def launcher_choice(self, action, skill, index):
+    def launcher_choice(self, action, skill, index, replace=None):
         """Pass only recognized actions to the same worker as the game menu."""
         if action == 'continue' and skill is None and index is None:
             return self.choose('continue')
         if skill in range(4):
+            status = self.launcher_status({})
+            expected = status['saved'] if status['checkpoint'] else None
+            if replace != expected:
+                raise ValueError('The checkpoint changed. Check your campaign before starting over.')
             if action == 'new' and index is None:
                 return self.choose(f'new {skill}')
             if action == 'select' and index in range(len(self.choices)):

@@ -67,7 +67,7 @@ class ScriptTests(unittest.TestCase):
             run.return_value.returncode = 0
             with patch.object(sys, 'argv', args):
                 self.assertEqual(play.main(), 0)
-            menu.launcher_choice.assert_called_once_with('select', 3, 2)
+            menu.launcher_choice.assert_called_once_with('select', 3, 2, None)
             _, _, payload, env = run.call_args.args
             self.assertEqual(payload, b'menustage')
             self.assertEqual(env['COD2_CAMPAIGN_PROFILE'], str(menu.home))
@@ -81,7 +81,7 @@ class ScriptTests(unittest.TestCase):
             for bad in ('--campaign select --skill 2', '--campaign new', '--mission 0',
                         '--campaign continue --skill 1', '--campaign status --check',
                         '--campaign new --skill 3 --map moscow', '--campaign status --mission 2',
-                        '--campaign continue --play-errors', '--campaign continue --menu'):
+                        '--campaign continue --replace 42', '--campaign continue --play-errors', '--campaign continue --menu'):
                 args = self.launcher(Path(folder), *bad.split())
                 with patch.object(sys, 'argv', args), self.assertRaises(SystemExit) as caught:
                     play.main()
