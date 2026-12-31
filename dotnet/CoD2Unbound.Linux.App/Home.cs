@@ -82,6 +82,7 @@ internal sealed partial class Window
                 Button("Launch", LaunchAsync, "primary", state.CanLaunch),
                 Button("Find a Server", () => HomeServers(ServerScope.All), "find-server")
             };
+            if (CampaignProcess.Enabled) actions.Add(Button("Single-player", CampaignAsync));
             var buttons = Widget(Row([.. actions]), "home-actions");
             gtk_widget_set_margin_top(buttons, 12);
             gtk_widget_set_margin_bottom(buttons, 42);
