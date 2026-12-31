@@ -36,11 +36,21 @@ extension Snapshots {
         AccessibilityTree.elements(of: window).first { $0.role == role && $0.label == label }
     }
     static func click(_ title: String, in window: NSWindow) async throws {
-        guard let button = element(title, in: window) else {
-            throw Failure(message: "Missing button: \(title) (have \(AccessibilityTree.elements(of: window).filter { $0.role == "AXButton" }.map(\.label)))")
+        // A step can expose its new controls while the previous layout is still moving.
+        // Wait for a stable target before sending one click. Never repeat an action.
+        var previous: CGRect?
+        for _ in 0..<20 {
+            let button = element(title, in: window)
+            if let button, !button.frame.isEmpty, button.frame == previous {
+                ConfigsPreview.click(window, element: button)
+                await settle(1000)
+                return
+            }
+            previous = button?.frame
+            await settle(100)
         }
-        ConfigsPreview.click(window, element: button)
-        await settle()
+        let buttons = AccessibilityTree.elements(of: window).filter { $0.role == "AXButton" }.map(\.label)
+        throw Failure(message: "No stable button: \(title) (have \(buttons))")
     }
     /// Typing into a field as a person does: click it, select what's there, and insert through the
     /// field editor, so SwiftUI's binding sees the edit.
