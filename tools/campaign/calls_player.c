@@ -56,6 +56,42 @@ BuiltinMethod CallsPlayerMethod(const char *name, SpWorld *scene)
 }
 
 #include "controls.h"
+#include <stdio.h>
+#include <strings.h>
+
+/* The window and the VM share labels. Headless workers retain defaults. */
+static char controlNames[SP_KEY_CONTROLS][64];
+void SpControlLabel(SpControl control, const char *name)
+{
+    if ((unsigned)control < SP_KEY_CONTROLS)
+        snprintf(controlNames[control],sizeof(controlNames[control]),"%s",name ? name : "");
+}
+
+const char *SpBinding(const char *action)
+{
+    static const char *defaults[SP_KEY_CONTROLS] = {
+        "W","S","A","D","SPACE","C","Z","V","F","MOUSE1","MOUSE2","R","G","Q","B","L","E","TAB","1","2"
+    };
+    static const struct { const char *name; SpControl control; } bindings[] = {
+        {"+moveup",SP_KEY_JUMP}, {"+gostand",SP_KEY_JUMP}, {"+prone",SP_KEY_PRONE}, {"+movedown",SP_KEY_CROUCH},
+        {"+melee",SP_KEY_MELEE}, {"+attack",SP_KEY_ATTACK}, {"+speed_throw",SP_KEY_AIM}, {"+reload",SP_KEY_RELOAD},
+        {"+activate",SP_KEY_USE}, {"+use",SP_KEY_USE}, {"+frag",SP_KEY_FRAG}, {"+smoke",SP_KEY_SMOKE},
+        {"+speed",SP_KEY_AIM}, {"+forward",SP_KEY_FORWARD}, {"+back",SP_KEY_BACK},
+        {"+moveleft",SP_KEY_LEFT}, {"+moveright",SP_KEY_RIGHT}, {"+leanleft",SP_KEY_LEAN_LEFT},
+        {"+leanright",SP_KEY_LEAN_RIGHT}, {"+scores",SP_KEY_OBJECTIVES}, {"+smokegrenade",SP_KEY_SMOKE},
+        {"+fraggrenade",SP_KEY_FRAG}, {"gocrouch",SP_KEY_CROUCH}, {"goprone",SP_KEY_PRONE},
+        {"+binoculars",SP_KEY_BINOCULARS}, {"weaponslot primary",SP_KEY_PRIMARY}, {"weaponslot primaryb",SP_KEY_SECONDARY}
+    };
+    if (!strcasecmp(action,"weapnext")) return "MWHEELDOWN";
+    if (!strcasecmp(action,"weapprev")) return "MWHEELUP";
+    for (unsigned i = 0; i < sizeof(bindings)/sizeof(*bindings); ++i) {
+        if (strcasecmp(action,bindings[i].name)) continue;
+        SpControl c = bindings[i].control;
+        return *controlNames[c] ? controlNames[c] : defaults[c];
+    }
+    return NULL;
+}
+
 extern scrVmPub_t scrVmPub;
 extern const char *Scr_GetString(unsigned);
 extern unsigned SL_GetString_(const char *, unsigned, int);

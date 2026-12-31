@@ -20,6 +20,7 @@ extern int FX_InitSystem(int);
 extern void BG_RegisterDvars(void), CL_Init(void);
 extern int Sys_SystemMemoryMB(void);
 extern int SpScene(int check, int headless);
+extern int SpControlsWrite(void);
 extern void SpCheckAudio(int enable);
 
 static void Settings(const char *data, const char *home, int check, int mixDrive)
@@ -125,5 +126,7 @@ int SpClient(const char *data, const char *home, int check)
     cg_marksLimit = Dvar_RegisterInt("cg_marksLimit", 1024, 1, 1024, 0x1001);
     CG_InitMarkPolys();
     if (!headless) FX_InitSystem(1);
-    return SpScene(check,headless);
+    int result = SpScene(check,headless);
+    if (!SpControlsWrite()) fprintf(stderr,"Could not save campaign options.\n");
+    return result;
 }

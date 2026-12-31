@@ -80,6 +80,56 @@ seta sensitivity "3"; quit
                 dict(SENSITIVITY='3.25', M_PITCH='-0.022', M_YAW='0.01', R_MODE='1024x768',
                      R_FULLSCREEN='1', SND_VOLUME='0.4', CG_SUBTITLES='0').items()})
             self.assertEqual(play.preferences(None), {})
+
+    def test_window_options_follow_the_profile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            profile = Path(tmp)/'profile'
+            profile.mkdir()
+            stage = Path(tmp)/'stage'
+            stage.mkdir()
+            self.assertEqual(play.window_options(profile), {})
+            self.assertEqual(play.window_options(profile, stage), {})
+            keys = ' '.join(map(str, range(4, 24)))
+            saved = f'1 2.5 -0.022 0.4 0 {keys}\n'
+            (stage/'options').write_text(saved)
+            local = play.window_options(profile, stage)
+            self.assertEqual(local, {
+                'COD2_CAMPAIGN_SENSITIVITY': '2.5', 'COD2_CAMPAIGN_M_PITCH': '-0.022',
+                'COD2_CAMPAIGN_SND_VOLUME': '0.4', 'COD2_CAMPAIGN_CG_SUBTITLES': '0',
+                'COD2_CAMPAIGN_KEYS': keys})
+            self.assertEqual(play.window_options(profile), local)
+            self.assertEqual(play.window_options(stage/'separate'), {})
+            (stage/'options').write_text(saved.replace('2.5', '4.5'))
+            with patch('os.replace', side_effect=OSError('disk full')), self.assertRaises(OSError):
+                play.window_options(profile, stage)
+            self.assertEqual(play.window_options(profile), local)
+            self.assertEqual(list(profile.iterdir()), [profile/'options'])
+
+    def test_window_options_reject_bad_records(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            profile = Path(tmp)/'profile'
+            profile.mkdir()
+            stage = Path(tmp)/'stage'
+            stage.mkdir()
+            keys = '-1 -3 ' + ' '.join(map(str, range(4, 22)))
+            record = f'1 2.5 0.022 0.75 1 {keys}\n'
+            (stage/'options').write_text(record)
+            saved = play.window_options(profile, stage)
+            self.assertEqual(saved['COD2_CAMPAIGN_KEYS'], keys)
+            for bad in (record + 'quit', record.replace('2.5', 'nan'), record.replace('0.75', '2'),
+                        record.replace('0.022', '-3'), record.replace('-1', '-3'),
+                        record.replace('-1', '41'), record.replace('-1', '512'), record[:24], '0'*1024):
+                (stage/'options').write_text(bad)
+                with self.assertRaises(ValueError):
+                    play.window_options(profile, stage)
+                self.assertEqual(play.window_options(profile), saved)
+            (stage/'options').unlink()
+            (stage/'options').symlink_to(profile/'options')
+            with self.assertRaises(ValueError):
+                play.window_options(profile, stage)
+            (profile/'options').write_text('broken')
+            self.assertEqual(play.window_options(profile), {})
+
     def test_weapon_archives_open_once_in_name_order(self):
         with tempfile.TemporaryDirectory(dir=BUILD) as folder:
             paths = [Path(folder)/f'iw_{i:02}.iwd' for i in range(2)]

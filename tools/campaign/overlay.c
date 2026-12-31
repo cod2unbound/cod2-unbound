@@ -4,7 +4,7 @@
 #include "overlay.h"
 #include "vehicle.h"
 #include "window_menu.h"
-#include "controls.h"
+#include "window_controls.h"
 #include "actor_vm.h"
 #include "collision.h"
 extern void AngleVectors(const float *, float *, float *, float *);
@@ -90,7 +90,7 @@ int SpMenuRight(const char *preview)
     return preview && *preview && *preview != '-' ? 378 : 560;
 }
 
-void SpMenuDraw(const char *title, const char *const *labels, const int *enabled, int count, int cursor,
+void SpMenuDraw(const char *title, const char *const *labels, const char *const *values, const int *enabled, int count, int cursor,
                 const char *top, const char *bottom, const char *preview)
 {
     const float muted[] = {.7f,.71f,.67f,1}, selected[] = {.26f,.28f,.22f,.95f};
@@ -120,10 +120,16 @@ void SpMenuDraw(const char *title, const char *const *labels, const int *enabled
         const char *label = Local(labels[i]);
         float scale = .8f;
         float width = font ? re.TextWidth(label,4096,font)*scale*sy : 0;
-        float limit = (right-112-(enabled[i] ? 0 : 75))*sx;
+        const char *value = values[i] ? Local(values[i]) : !enabled[i] ? Local("MENU_LOCKED") : NULL;
+        float limit = (right-112-(value ? 130 : 0))*sx;
         if (width > limit) scale *= limit/width;
         Text(label,98,y+20,scale,enabled[i] <= 0 ? muted : i == cursor ? gold : light,0);
-        if (!enabled[i]) Text(Local("MENU_LOCKED"),right-42,y+20,.59f,muted,1);
+        if (value) {
+            float size = .64f;
+            float w = font ? re.TextWidth(value,4096,font)*size*sy : 0;
+            if (w > 119*sx) size *= 119*sx/w;
+            Text(value,right-70,y+20,size,i == cursor ? gold : muted,1);
+        }
     }
 }
 
@@ -376,8 +382,7 @@ static unsigned subtitleEnd;
 static void Subtitle(unsigned tick)
 {
     if (!font || !subtitle || tick >= subtitleEnd) return;
-    const char *enabled = getenv("COD2_CAMPAIGN_CG_SUBTITLES");
-    if (enabled && !strcmp(enabled,"0")) return;
+    if (!SpShowSubtitles()) return;
     char copy[2048], *lines[8];
     snprintf(copy,sizeof(copy),"%s",Local(subtitle));
     int count = 0;

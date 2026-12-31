@@ -10,6 +10,6 @@ int SpMissionMenu(unsigned skill, int checkpoint, int failed, const char *reason
 int SpWindowNext(const char *target, unsigned skill);
 static inline int SpMenuTop(int count) { return 55 + (480-66-30*count)/2; }
 int SpMenuRight(const char *preview);
-void SpMenuDraw(const char *title, const char *const *labels, const int *enabled, int count, int cursor,
+void SpMenuDraw(const char *title, const char *const *labels, const char *const *values, const int *enabled, int count, int cursor,
                 const char *top, const char *bottom, const char *preview);
 #endif

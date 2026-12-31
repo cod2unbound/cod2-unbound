@@ -2,6 +2,7 @@
    and validated profile. No command strings enter this event loop. */
 #include "probe.h"
 #include "window_menu.h"
+#include "window_controls.h"
 #include <SDL_events.h>
 #include <SDL_timer.h>
 
@@ -14,8 +15,10 @@ extern int R_HasPendingScreenshot(void);
 
 enum { RESUME, NEW_GAME, LIST, CREDITS, QUIT, BACK_TO_GAME, RESTART, YES, NO,
        SKILL, CHAPTER = SKILL + 4, LABELS = CHAPTER + 10 };
-enum { HOME, CHAPTERS, LEVELS, DIFFICULTY, CONFIRM_RESUME, PAUSE, CONFIRM_RESTART, FAILED, CONFIRM_CHANGE };
-enum { BACK = -1, RETURN_TO_MENU = -2, RETRY = -3, CHANGE = -4 };
+enum { HOME, CHAPTERS, LEVELS, DIFFICULTY, CONFIRM_RESUME, PAUSE, CONFIRM_RESTART, FAILED, CONFIRM_CHANGE,
+       OPTIONS, CONTROLS, CAPTURE_KEY, SWAP_KEYS, RESET_KEYS };
+enum { BACK = -1, RETURN_TO_MENU = -2, RETRY = -3, CHANGE = -4, EDIT_OPTIONS = -5,
+       EDIT_KEYS = -6, MORE_KEYS = -7, DEFAULT_KEYS = -8 };
 typedef struct {
     int page, unlocked;
     char label[96], preview[64];
@@ -74,7 +77,8 @@ int SpWindowNext(const char *target, unsigned skill)
 
 typedef struct {
     int screen, root, page, chosen, cursor, count;
-    const char *reason;
+    int bank, capture, code;
+    const char *reason, *values[12];
     const char *title, *text[12];
     int action[12], enabled[12];
 } Panel;
@@ -83,6 +87,7 @@ static void Row(Panel *p, const char *name, int action, int enabled)
 {
     int i = p->count++;
     p->text[i] = name;
+    p->values[i] = NULL;
     p->action[i] = action;
     p->enabled[i] = enabled;
 }
@@ -95,6 +100,12 @@ static const char *Label(int i)
     return menu.count ? menu.labels[i] : fallback[i];
 }
 
+static void Value(Panel *p, const char *label, int action, const char *value)
+{
+    Row(p,label,action,1);
+    p->values[p->count-1] = value;
+}
+
 static void Open(Panel *p, int screen)
 {
     p->screen = screen;
@@ -103,7 +114,9 @@ static void Open(Panel *p, int screen)
     switch (screen) {
     case HOME:
         p->title = "MENU_MAIN_MENU";
-        for (int i = RESUME; i <= QUIT; ++i) Row(p,Label(i),i,i != RESUME || menu.resume);
+        for (int i = RESUME; i < QUIT; ++i) Row(p,Label(i),i,i != RESUME || menu.resume);
+        Row(p,"MENU_OPTIONS",EDIT_OPTIONS,1);
+        Row(p,Label(QUIT),QUIT,1);
         break;
     case PAUSE:
     case FAILED:
@@ -120,9 +133,52 @@ static void Open(Panel *p, int screen)
                 (!getenv("COD2_CAMPAIGN_MAP") || strcmp(getenv("COD2_CAMPAIGN_MAP"),"credits")))
                 Row(p,"MENU_CHANGE_DIFFICULTY",CHANGE,1);
             Row(p,Label(LIST),LIST,1);
+            if (screen == PAUSE) Row(p,"MENU_OPTIONS",EDIT_OPTIONS,1);
             Row(p,"MENU_MAIN_MENU",RETURN_TO_MENU,1);
         }
         Row(p,Label(QUIT),QUIT,1);
+        break;
+    case OPTIONS:
+        p->title = "MENU_OPTIONS";
+        Row(p,"MENU_CONTROLS",EDIT_KEYS,1);
+        Value(p,"MENU_MOUSE_SENSITIVITY",SP_SENSITIVITY,SpOptionText(SP_SENSITIVITY));
+        Value(p,"MENU_INVERT_MOUSE",SP_INVERT,SpOptionText(SP_INVERT));
+        Value(p,"MENU_SUBTITLES",SP_SUBTITLES,SpOptionText(SP_SUBTITLES));
+        Value(p,"MENU_MASTER_VOLUME",SP_VOLUME,SpOptionText(SP_VOLUME));
+        Row(p,"Controller",0,-1);
+        p->values[p->count-1] = "MENU_OFF";
+        Row(p,"MENU_SET_DEFAULT_CONTROLS",DEFAULT_KEYS,1);
+        Row(p,"MENU_BACK",BACK,1);
+        break;
+    case CONTROLS: {
+        static const int first[] = {SP_KEY_FORWARD,SP_KEY_ATTACK,SP_KEY_USE,SP_KEY_CONTROLS};
+        static const char *titles[] = {"MENU_MOVE","MENU_SHOOT","MENU_INTERACT"};
+        p->title = titles[p->bank];
+        for (int i = first[p->bank]; i < first[p->bank+1]; ++i)
+            Value(p,SpControlName(i),i,SpControlKey(i));
+        Row(p,titles[(p->bank+1)%3],MORE_KEYS,1);
+        Row(p,"MENU_BACK",BACK,1);
+        break;
+    }
+    case CAPTURE_KEY:
+        p->title = "Press a key or mouse button";
+        Row(p,SpControlName(p->capture),0,-1);
+        p->values[0] = SpControlKey(p->capture);
+        Row(p,"MENU_CANCEL",BACK,1);
+        break;
+    case SWAP_KEYS:
+    case RESET_KEYS:
+        p->title = screen == SWAP_KEYS ? "Swap these keys?" : "Reset all controls?";
+        if (screen == SWAP_KEYS) {
+            int other = SpControlConflict(p->code);
+            Row(p,SpControlName(p->capture),0,-1);
+            p->values[0] = SpControlKey(p->capture);
+            Row(p,SpControlName(other),0,-1);
+            p->values[1] = SpControlKey(other);
+        }
+        Row(p,Label(YES),YES,1);
+        Row(p,"MENU_CANCEL",BACK,1);
+        p->cursor = p->count-1;
         break;
     case CHAPTERS:
         p->title = Label(LIST);
@@ -165,12 +221,18 @@ static void Open(Panel *p, int screen)
 enum { MORE = -3 };
 static int Select(Panel *p, int action)
 {
+    if (action == EDIT_OPTIONS) {
+        Open(p,OPTIONS);
+        return MORE;
+    }
     if (action == BACK || (action == NO && (p->screen == CONFIRM_RESUME ||
             p->screen == CONFIRM_RESTART || p->screen == CONFIRM_CHANGE))) {
         if (p->screen == HOME) return SP_MENU_QUIT;
         if (p->screen == PAUSE) return SP_MENU_RESUME;
         if (p->screen == FAILED) return SP_MENU_RETURN;
-        Open(p,p->screen == LEVELS ? CHAPTERS :
+        Open(p,p->screen == CONTROLS || p->screen == RESET_KEYS ? OPTIONS :
+             p->screen == CAPTURE_KEY || p->screen == SWAP_KEYS ? CONTROLS :
+             p->screen == LEVELS ? CHAPTERS :
              p->screen == DIFFICULTY && p->chosen >= 0 ? LEVELS : p->root);
         return MORE;
     }
@@ -181,6 +243,33 @@ static int Select(Panel *p, int action)
         if (action == CREDITS) return WriteChoice("selection","credits",SP_MENU_SELECT);
         p->chosen = -1;
         Open(p,action == RESUME ? CONFIRM_RESUME : action == NEW_GAME ? DIFFICULTY : CHAPTERS);
+        break;
+    case OPTIONS:
+        if (action == EDIT_KEYS) {
+            p->bank = 0;
+            Open(p,CONTROLS);
+        } else if (action == DEFAULT_KEYS) Open(p,RESET_KEYS);
+        else {
+            SpChangeOption(action,1);
+            p->values[p->cursor] = SpOptionText(action);
+        }
+        break;
+    case CONTROLS:
+        if (action == MORE_KEYS) {
+            p->bank = (p->bank+1)%3;
+            Open(p,CONTROLS);
+        } else {
+            p->capture = action;
+            Open(p,CAPTURE_KEY);
+        }
+        break;
+    case SWAP_KEYS:
+        SpControlAssign(p->capture,p->code);
+        Open(p,CONTROLS);
+        break;
+    case RESET_KEYS:
+        SpControlsReset();
+        Open(p,OPTIONS);
         break;
     case CHAPTERS: p->page = action; Open(p,LEVELS); break;
     case LEVELS: p->chosen = action; Open(p,DIFFICULTY); break;
@@ -230,6 +319,24 @@ static int Hit(const Panel *p, int x, int y)
 static int Event(Panel *p, const SDL_Event *e)
 {
     if (e->type == SDL_QUIT) return SP_MENU_QUIT;
+    if (p->screen == CAPTURE_KEY) {
+        if (e->type == SDL_KEYDOWN && !e->key.repeat) {
+            if (e->key.keysym.sym == SDLK_ESCAPE) return Select(p,BACK);
+            p->code = e->key.keysym.scancode;
+        } else if (e->type == SDL_MOUSEBUTTONDOWN) {
+            if (e->button.button == SDL_BUTTON_LEFT && Hit(p,e->button.x,e->button.y) == 1)
+                return Select(p,BACK);
+            p->code = -e->button.button;
+        } else return MORE;
+        int other = SpControlConflict(p->code);
+        if (other == -2) return MORE;
+        if (other >= 0 && other != p->capture) Open(p,SWAP_KEYS);
+        else {
+            SpControlAssign(p->capture,p->code);
+            Open(p,CONTROLS);
+        }
+        return MORE;
+    }
     if (e->type == SDL_MOUSEMOTION || e->type == SDL_MOUSEBUTTONDOWN) {
         int click = e->type == SDL_MOUSEBUTTONDOWN;
         int i = click ? Hit(p,e->button.x,e->button.y) : Hit(p,e->motion.x,e->motion.y);
@@ -240,7 +347,14 @@ static int Event(Panel *p, const SDL_Event *e)
     }
     if (e->type != SDL_KEYDOWN) return MORE;
     SDL_Keycode key = e->key.keysym.sym;
-    if (key == SDLK_UP || key == SDLK_DOWN) {
+    if (p->screen == OPTIONS && p->action[p->cursor] >= 0 &&
+        (key == SDLK_LEFT || key == SDLK_RIGHT)) {
+        int option = p->action[p->cursor];
+        if (!e->key.repeat || option == SP_SENSITIVITY || option == SP_VOLUME) {
+            SpChangeOption(option,key == SDLK_RIGHT ? 1 : -1);
+            p->values[p->cursor] = SpOptionText(option);
+        }
+    } else if (key == SDLK_UP || key == SDLK_DOWN) {
         do p->cursor = (p->cursor+(key == SDLK_UP ? -1 : 1)+p->count)%p->count;
         while (p->enabled[p->cursor] <= 0);
     } else if (!e->key.repeat) {
@@ -256,7 +370,7 @@ static void Paint(const Panel *p)
     int action = p->action[p->cursor];
     int page = p->screen == CHAPTERS && action > 0 ? action :
                p->screen == LEVELS ? p->page : 1;
-    SpMenuDraw(p->title,p->text,p->enabled,p->count,p->cursor,
+    SpMenuDraw(p->title,p->text,p->values,p->enabled,p->count,p->cursor,
                menu.art[page-1][0],menu.art[page-1][1],Preview(p));
 }
 
@@ -270,6 +384,20 @@ static int CheckInput(Panel *p, unsigned frame)
                       .x = w/3, .y = (SpMenuTop(p->count)+75)*h/480}};
     SDL_Event enter = {.key = {.type = SDL_KEYDOWN, .keysym.sym = SDLK_RETURN}};
     SDL_Event down = {.key = {.type = SDL_KEYDOWN, .keysym.sym = SDLK_DOWN}};
+    if (frame == 5) {
+        SDL_Event key = {.key = {.type = SDL_KEYDOWN,.keysym.scancode = SDL_SCANCODE_R}};
+        Uint8 held[SP_KEY_STATE] = {[SDL_SCANCODE_R]=1};
+        int subtitles = SpShowSubtitles();
+        if (ChooseRow(p,EDIT_OPTIONS) != MORE || ChooseRow(p,SP_SUBTITLES) != MORE ||
+            SpShowSubtitles() == subtitles || ChooseRow(p,SP_SUBTITLES) != MORE ||
+            ChooseRow(p,EDIT_KEYS) != MORE || ChooseRow(p,SP_KEY_FORWARD) != MORE ||
+            Event(p,&key) != MORE || p->screen != SWAP_KEYS || ChooseRow(p,YES) != MORE ||
+            strcmp(SpBinding("+forward"),"R") || strcmp(SpBinding("+reload"),"W") ||
+            !SpControlDown(held,SP_KEY_FORWARD) || SpControlDown(held,SP_KEY_RELOAD) ||
+            ChooseRow(p,BACK) != MORE || ChooseRow(p,DEFAULT_KEYS) != MORE ||
+            ChooseRow(p,YES) != MORE || strcmp(SpBinding("+forward"),"W") ||
+            ChooseRow(p,BACK) != MORE || p->screen != HOME) return 0;
+    }
     if (frame == 10) return Event(p,&click) == MORE && p->screen == CHAPTERS;
     if (frame == 20) return Event(p,&enter) == MORE && p->screen == LEVELS;
     if (frame == 30) return Event(p,&enter) == MORE && p->screen == DIFFICULTY;

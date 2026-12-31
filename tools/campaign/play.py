@@ -5,6 +5,7 @@ import math
 import re
 import os
 from pathlib import Path
+import stat
 import subprocess
 import sys
 import tempfile
@@ -216,6 +217,49 @@ def preferences(path):
     return settings
 
 
+def window_options(profile, stage=None):
+    """Import one complete window record, or publish a changed one between missions."""
+    path = (stage or profile)/'options'
+    try:
+        # Options are data, never a path or a command from a config file.
+        if not stat.S_ISREG(path.lstat().st_mode):
+            raise ValueError('Choose a regular campaign options file.')
+        with path.open('rb') as stream:
+            data = stream.read(513)
+        fields = data.decode('ascii').split()
+        if (len(data) > 512 or len(fields) != 25 or fields[0] != '1' or
+                fields[4] not in ('0', '1') or
+                not all(re.fullmatch(r'-?[0-9]+(?:[.][0-9]+)?', v) for v in fields[1:4]) or
+                not all(re.fullmatch(r'-?[0-9]{1,3}', v) for v in fields[5:])):
+            raise ValueError('Invalid campaign options.')
+        sensitivity, pitch, volume = map(float, fields[1:4])
+        keys = [int(item) for item in fields[5:]]
+        if (not .01 <= sensitivity <= 100 or not -1 <= pitch <= 1 or not 0 <= volume <= 1 or
+                len(set(keys)) != len(keys) or
+                any(not (-5 <= k <= -1 or 4 <= k < 512 and k != 41) for k in keys)):
+            raise ValueError('Invalid campaign control or setting.')
+    except FileNotFoundError:
+        return {}
+    except ValueError:
+        if stage:
+            raise
+        print('Ignoring invalid campaign options.', file=sys.stderr)
+        return {}
+    if stage:
+        out = tempfile.NamedTemporaryFile(dir=profile, delete=False)
+        try:
+            with out:
+                out.write(data)
+                out.flush()
+                os.fsync(out.fileno())
+            os.replace(out.name, profile/'options')
+        finally:
+            Path(out.name).unlink(missing_ok=True)
+    return dict(COD2_CAMPAIGN_SENSITIVITY=fields[1], COD2_CAMPAIGN_M_PITCH=fields[2],
+                COD2_CAMPAIGN_SND_VOLUME=fields[3], COD2_CAMPAIGN_CG_SUBTITLES=fields[4],
+                COD2_CAMPAIGN_KEYS=' '.join(map(str, keys)))
+
+
 def run_client(cmd, home, payload, env, **options):
     (home/'.cod2').mkdir()
     (home/'.cod2/preferences').write_text('codkey=000000000000000086D3\n')
@@ -313,6 +357,8 @@ def main():
                 parser.error('choose a private campaign profile')
             workers = args.workers or args.client.resolve().parent / 'campaign'
             campaign = window.Campaign(workers.resolve(), profile, stock)
+            if not args.check:
+                settings = {**window_options(profile), **settings}
             payload = campaign.manifest()
         else:
             payload = vehicle_window.fixture(game, args) if args.vehicle else catalogue(game, args.map, args.loadout)
@@ -329,6 +375,7 @@ def main():
                COD2X_TEST_SERVICE_URL='http://127.0.0.1:9',
                COD2X_TEST_UPDATER_ADDRESS='127.0.0.1:9',
                COD2X_TEST_UPDATER_URL='http://127.0.0.1:9/api/updater/check')
+    env.pop('COD2_CAMPAIGN_KEYS', None)
     env.update(settings)
     env['COD2_CAMPAIGN_SKILL'] = str(1 if args.skill is None else args.skill)
     cmd = [str(args.client.resolve()), str(game)]
@@ -412,6 +459,11 @@ def main():
     deaths = 0
     while True:
         rc = run_client(cmd, home, payload, env).returncode
+        if campaign and not args.check and rc in (0, 20, 21, 22, 23, 24):
+            try:
+                env.update(window_options(campaign.home, home))
+            except (OSError, ValueError) as exc:
+                print(f'Could not save campaign options. {exc}', file=sys.stderr)
         if args.session and env.get('COD2_CAMPAIGN_SESSION') == 'finished':
             if rc != 25:
                 parser.error('Could not verify the menu after credits.')

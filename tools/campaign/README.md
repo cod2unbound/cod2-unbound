@@ -242,7 +242,17 @@ Use Y or N for the mouse direction prompts.
 The prompts read the installed menu labels and recognized responses.
 Click a reply or use 1 to 4 for difficulty.
 
+Open Options from the main menu or while paused. Use Left and Right
+to adjust sensitivity and volume. You can invert the mouse, switch
+subtitles on or off, and assign keys or mouse buttons under Controls.
+Choose a control and press the new key. Esc cancels. Assigning a key
+already in use asks whether to swap the two controls. The wheel still
+switches weapons. Controllers are off. When the window closes normally
+or changes missions the controller saves these settings to
+`window-profile/options`. They are separate from checkpoints.
+
 Use `--config PATH` to read settings from a local configuration file.
+Its supported values take precedence at launch.
 The client accepts numeric `sensitivity`, `m_pitch`, `m_yaw`, `snd_volume`,
 `cg_subtitles` and `r_fullscreen` values and a resolution such as
 `r_mode "1280x720"`. It ignores other commands and leaves the file alone.

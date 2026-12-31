@@ -12,6 +12,7 @@
 #include "save_input.h"
 #include "progress.h"
 #include "window_menu.h"
+#include "window_controls.h"
 extern int SpBriefing(SpMission *, int, int);
 extern int SpDriveEvents(void);
 #include <SDL_events.h>
@@ -476,7 +477,7 @@ static int Input(SpPlayer *player, SpPresentation *ui, int check, Uint8 *keys, i
         in->pitch = angles[0];
         in->yaw = angles[1];
     }
-    static int attack, aim;
+
     SDL_Event event;
     int click = -1;
     if (!check && *ui->menu && SDL_GetRelativeMouseMode()) SDL_SetRelativeMouseMode(SDL_FALSE);
@@ -486,8 +487,7 @@ static int Input(SpPlayer *player, SpPresentation *ui, int check, Uint8 *keys, i
                         event.window.event == SDL_WINDOWEVENT_FOCUS_LOST &&
                         (!check || event.window.windowID == UINT32_MAX);
         if (focusLost || (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE && !event.key.repeat)) {
-            attack = aim = 0;
-            memset(keys,0,SDL_NUM_SCANCODES);
+            memset(keys,0,SP_KEY_STATE);
             return check && !focusLost ? 0 : 2;
         }
         if (!check && *ui->menu && event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_LEFT) {
@@ -503,8 +503,9 @@ static int Input(SpPlayer *player, SpPresentation *ui, int check, Uint8 *keys, i
         }
         if ((event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP) &&
             (!check || event.button.windowID == UINT32_MAX)) {
-            if (event.button.button == SDL_BUTTON_LEFT) attack = event.type == SDL_MOUSEBUTTONDOWN;
-            if (event.button.button == SDL_BUTTON_RIGHT) aim = event.type == SDL_MOUSEBUTTONDOWN;
+            unsigned button = event.button.button;
+            if (button && button <= SP_MOUSE_BUTTONS)
+                keys[SDL_NUM_SCANCODES+button-1] = event.type == SDL_MOUSEBUTTONDOWN;
         }
         if (event.type == SDL_MOUSEWHEEL && (!check || event.wheel.windowID == UINT32_MAX))
             SpChooseWeapon(-1);
@@ -526,19 +527,22 @@ static int Input(SpPlayer *player, SpPresentation *ui, int check, Uint8 *keys, i
         if (!SpMenuInput(ui,key)) return 0;
         if (!check && *ui->reply) SDL_SetRelativeMouseMode(SDL_TRUE);
         if (*ui->reply) *reply = key < 2 ? key+1 : key-1;
-        attack = aim = 0;
+        memset(keys+SDL_NUM_SCANCODES,0,SP_MOUSE_BUTTONS);
     }
-    in->forward = (keys[SDL_SCANCODE_W] - keys[SDL_SCANCODE_S]) * 127;
-    in->right = (keys[SDL_SCANCODE_D] - keys[SDL_SCANCODE_A]) * 127;
-    in->buttons = (keys[SDL_SCANCODE_SPACE] ? 0x400 : 0) |
-                  (keys[SDL_SCANCODE_C] ? 0x200 : 0) | (keys[SDL_SCANCODE_Z] ? 0x100 : 0);
-    in->buttons |= (keys[SDL_SCANCODE_V] ? 0x40 : 0) | (keys[SDL_SCANCODE_F] ? 0x80 : 0);
-    in->buttons |= (keys[SDL_SCANCODE_B] ? 4 : 0) | (attack ? 1 : 0) | (aim ? 0x1000 : 0) |
-                   (keys[SDL_SCANCODE_R] ? 0x10 : 0) | (keys[SDL_SCANCODE_G] ? 0x10000 : 0) |
-                   (keys[SDL_SCANCODE_Q] ? 0x20000 : 0) | (keys[SDL_SCANCODE_L] ? 0x4000 : 0);
-    if (!*ui->menu && keys[SDL_SCANCODE_1]) SpChooseWeapon(0);
-    if (!*ui->menu && keys[SDL_SCANCODE_2]) SpChooseWeapon(1);
-    in->use = keys[SDL_SCANCODE_E];
+    in->forward = (SpControlDown(keys,SP_KEY_FORWARD) - SpControlDown(keys,SP_KEY_BACK))*127;
+    in->right = (SpControlDown(keys,SP_KEY_RIGHT) - SpControlDown(keys,SP_KEY_LEFT))*127;
+    static const struct { SpControl action; unsigned mask; } buttons[] = {
+        {SP_KEY_JUMP,0x400},{SP_KEY_CROUCH,0x200},{SP_KEY_PRONE,0x100},
+        {SP_KEY_LEAN_LEFT,0x40},{SP_KEY_LEAN_RIGHT,0x80},{SP_KEY_MELEE,4},
+        {SP_KEY_ATTACK,1},{SP_KEY_AIM,0x1000},{SP_KEY_RELOAD,0x10},
+        {SP_KEY_FRAG,0x10000},{SP_KEY_SMOKE,0x20000},{SP_KEY_BINOCULARS,0x4000}
+    };
+    in->buttons = 0;
+    for (unsigned i = 0; i < sizeof(buttons)/sizeof(*buttons); ++i)
+        if (SpControlDown(keys,buttons[i].action)) in->buttons |= buttons[i].mask;
+    if (!*ui->menu && SpControlDown(keys,SP_KEY_PRIMARY)) SpChooseWeapon(0);
+    if (!*ui->menu && SpControlDown(keys,SP_KEY_SECONDARY)) SpChooseWeapon(1);
+    in->use = SpControlDown(keys,SP_KEY_USE);
     return 1;
 }
 
@@ -566,6 +570,7 @@ static MaterialHandle NoMaterial(const char *name, int flags, int track)
 
 int SpScene(int check, int headless)
 {
+    SpControlsInit(check);
     int menu = getenv("COD2_CAMPAIGN_MENU") != NULL;
     int managed = getenv("COD2_CAMPAIGN_PROFILE") != NULL;
     int session = check && managed && getenv("COD2_CAMPAIGN_SESSION");
@@ -719,7 +724,7 @@ int SpScene(int check, int headless)
         unsigned tick = host->state.tick;
         SDL_Event lost = {.window = {.type = SDL_WINDOWEVENT, .windowID = UINT32_MAX,
                                      .event = SDL_WINDOWEVENT_FOCUS_LOST}};
-        Uint8 held[SDL_NUM_SCANCODES] = {[SDL_SCANCODE_W]=1};
+        Uint8 held[SP_KEY_STATE] = {[SDL_SCANCODE_W]=1};
         int reply = 0;
         if (!cl_sensitivity || !m_pitch || !m_yaw || SDL_PushEvent(&lost) != 1 ||
             Input(&player,&mission->display,1,held,&reply) != 2 || held[SDL_SCANCODE_W] ||
@@ -730,7 +735,7 @@ int SpScene(int check, int headless)
     if (view.driving && (host->state.tick >= end || !SpDriveStart(SpCampaignGraph()))) return 2;
     if (!check && SDL_SetRelativeMouseMode(SDL_TRUE))
         fprintf(stderr, "Mouse capture failed: %s\n", SDL_GetError());
-    Uint8 keys[SDL_NUM_SCANCODES] = {0};
+    Uint8 keys[SP_KEY_STATE] = {0};
     Uint32 last = SDL_GetTicks();
     int ok = 1;
     int logged = 0, result = 0;
@@ -782,7 +787,7 @@ int SpScene(int check, int headless)
             fprintf(stderr,"State %u forward %d locked %d disabled %d weapon %d current %d aim %d reload %d\n",
                     host->state.tick,player.input.forward,mission->inventory.frozen,mission->inventory.disabled,
                     mission->inventory.selected,mission->inventory.current,mission->inventory.aiming,mission->inventory.reloading);
-        view.list = keys[SDL_SCANCODE_TAB];
+        view.list = SpControlDown(keys,SP_KEY_OBJECTIVES);
         if (!SpAdvance(host, SP_TICK_MS, Move, DrawScene, &view) || view.failed) {
             ok = 0;
             break;
