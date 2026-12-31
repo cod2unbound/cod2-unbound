@@ -475,3 +475,50 @@ password, port, query or fragment (`setupLinkID`). On a cold or warm start it wa
 verified catalogue and opens Configs › Player Setups at that setup; an unknown ID shows a plain
 message and the list. A link never imports anything: Try This Setup and its review do. During
 setup the link waits and opens when setup finishes with Open CoD2 Unbound.
+
+## Private campaign checks
+
+Set `COD2_UNBOUND_CAMPAIGN=1` for the test package and its launcher.
+Leaving the switch unset keeps Single-player off Home. Launch still opens
+the multiplayer menu. The browser has no launcher entry.
+
+Home asks the local controller for `--campaign status` with the game
+folder, client path and a private output folder. The reply contains the
+installed mission order, translated titles where available, unlocked
+missions, ranks and the last save time. Check that the first mission is
+open on a fresh profile. Continue keeps the saved skill. A new game or a
+different mission offers all four difficulties. With an active checkpoint,
+cancel the warning and check Continue again before trying Start over.
+A changed save time must stop the launch. The worker checks the mission
+number and unlock state again. Keep the saved game when changing folders.
+
+Build the plain native campaign following the [campaign instructions](../tools/campaign/README.md). The staging tool copies a fixed
+list of programs and controller files into a new Campaign folder. Never
+point it at an installed app. Test builds use Python 3.9 or newer in
+isolated mode. The controller does not need third-party packages.
+
+- On Mac use `-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON` for the plain test
+  build. Build both the stock client and campaign client there. Pass
+  that stock client to the app builder with a private bundle ID and
+  the usual SDL frameworks. The builder checks the library paths and
+  applies the local ad hoc seal. The launcher checks its own runtime
+  and the developer tools for Python.
+- In the offline Windows package container run
+  `python3 -B /src/tools/windows/package/stage_campaign.py` with the usual
+  release build values, a fresh output mount, the x64 fixture launcher,
+  prepared dependencies and cached Inno Setup compiler. The test
+  installer uses the separate Test identity. It is unsigned. The
+  launcher checks Campaign/runtime and machine-wide Python folders
+  under Program Files. A machine without Python shows the unavailable
+  message. Do not distribute this installer.
+- On Linux use `-DCMAKE_SKIP_RPATH=ON` and build the campaign in the
+  plain client build. The archive script stages the program beside
+  the launcher. Pass the same tree to the AppImage script. Both look
+  for a private runtime first, then `/usr/bin/python3`.
+
+Progress, options and slots live inside `campaign/window-profile`
+under the player's data folder. Test an update by replacing the test
+package and continuing from the same checkpoint. Keeping player files
+during uninstall must leave the entire profile in place. Choosing to
+remove them on Mac or Windows moves the profile with the other player
+files. Removing the Linux desktop entry leaves the data folder alone.

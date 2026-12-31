@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent/'windows/package'))
+sys.path.insert(0, str(HERE.parents[1]/'campaign'))
 import release
 import package_installer as installer
 import stage
