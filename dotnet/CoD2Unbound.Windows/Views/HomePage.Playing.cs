@@ -133,6 +133,7 @@ public sealed partial class HomePage
         bool running = game.Running;
         LaunchButton.Visibility = IsVisible(!running);
         FindServerButton.Visibility = IsVisible(!running);
+        CampaignButton.Visibility = IsVisible(!running && CampaignProcess.Enabled);
         ReturnGameButton.Visibility = CloseGameButton.Visibility = IsVisible(running);
         LaunchButton.IsEnabled = reason is null;
         FindServerButton.IsEnabled = !running;
@@ -145,7 +146,7 @@ public sealed partial class HomePage
 
         LaunchHint.Text = running ? PlayingHint : "Ctrl+Enter";
         AutomationProperties.SetName(LaunchHint, running ? PlayingHint : "Control Enter launches to the game menu");
-        LaunchHint.Visibility = IsVisible(running || reason is null);
+        LaunchHint.Visibility = IsVisible(running || (reason is null && !CampaignProcess.Enabled));
         AutomationProperties.SetHelpText(LaunchButton, reason ?? "");
         ToolTipService.SetToolTip(LaunchButton, reason);
         RenderChips();
