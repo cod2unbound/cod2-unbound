@@ -610,13 +610,365 @@
         "state" : "ready",
         "version" : 1
       },
+      "state" : "unavailable"
+    },
+    {
+      "input" : {
+        "checkpoint" : true,
+        "missions" : [
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 1",
+            "unlocked" : true
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 2",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 3",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 4",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 5",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 6",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 7",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 8",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 9",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 10",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 11",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 12",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 13",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 14",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 15",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 16",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 17",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 18",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 19",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 20",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 21",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 22",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 23",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 24",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 25",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 26",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 27",
+            "unlocked" : false
+          }
+        ],
+        "resume" : 0,
+        "revision" : 123456790000000000,
+        "saved" : 123456789,
+        "skill" : 1,
+        "state" : "ready",
+        "version" : 1
+      },
+      "state" : "unavailable"
+    },
+    {
+      "input" : {
+        "checkpoint" : true,
+        "missions" : [
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 1",
+            "unlocked" : true
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 2",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 3",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 4",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 5",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 6",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 7",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 8",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 9",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 10",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 11",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 12",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 13",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 14",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 15",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 16",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 17",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 18",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 19",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 20",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 21",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 22",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 23",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 24",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 25",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 26",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 27",
+            "unlocked" : false
+          }
+        ],
+        "resume" : 0,
+        "revision" : 123456789987654321,
+        "saved" : 123456789,
+        "skill" : 1,
+        "state" : "ready",
+        "version" : 1
+      },
       "new" : [
         "--campaign",
         "new",
         "--skill",
         "0",
         "--replace",
-        "123456789"
+        "123456789987654321"
       ],
       "resume" : [
         "--campaign",
@@ -630,7 +982,7 @@
         "--skill",
         "3",
         "--replace",
-        "123456789"
+        "123456789987654321"
       ],
       "state" : "ready",
       "warning" : true
@@ -803,6 +1155,7 @@
           }
         ],
         "resume" : 28,
+        "revision" : 123456789987654321,
         "saved" : 123456789,
         "skill" : 1,
         "state" : "ready",
@@ -978,6 +1331,183 @@
           }
         ],
         "resume" : 27,
+        "revision" : 123456789987654321,
+        "saved" : 123456789,
+        "skill" : 1,
+        "state" : "ready",
+        "version" : 1
+      },
+      "state" : "unavailable"
+    },
+    {
+      "input" : {
+        "checkpoint" : false,
+        "missions" : [
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 1",
+            "unlocked" : true
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 2",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 3",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 4",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 5",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 6",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 7",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 8",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 9",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 10",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 11",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 12",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 13",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 14",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 15",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 16",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 17",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 18",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 19",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 20",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 21",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 22",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 23",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 24",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 25",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 26",
+            "unlocked" : false
+          },
+          {
+            "chapter" : "First",
+            "rank" : 0,
+            "title" : "Mission 27",
+            "unlocked" : false
+          }
+        ],
+        "resume" : 27,
+        "revision" : null,
         "saved" : 123456789,
         "skill" : 1,
         "state" : "ready",
@@ -1172,6 +1702,7 @@
           }
         ],
         "resume" : 27,
+        "revision" : null,
         "saved" : 123456789,
         "skill" : 4,
         "state" : "ready",
@@ -1341,6 +1872,7 @@
           }
         ],
         "resume" : 27,
+        "revision" : null,
         "saved" : 123456789,
         "skill" : 0,
         "state" : "ready",
@@ -1516,6 +2048,7 @@
           }
         ],
         "resume" : 27,
+        "revision" : null,
         "saved" : 123456789,
         "skill" : 0,
         "state" : "ready",
@@ -3090,5 +3623,5 @@
       "problem" : "This start’s command line is 3,901 characters and Original 1.3 takes 3,899. Shorten or remove lines in Extra launch options in Settings › Advanced."
     }
   ],
-  "swiftRevision" : "b528d733005d4d4498f9caa443fc0797a133a98a"
+  "swiftRevision" : "fa81513d9c69fcf02f79ee992e26b8b7ad9b70bd"
 }
