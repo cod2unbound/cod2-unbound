@@ -64,14 +64,40 @@ The test now waits for stable button positions before clicking once.
 The affected phase passed three consecutive optimized runs with the
 same assertions. This test change is separate from the signed app.
 
+## Published release
+
+The [GitHub release](https://github.com/cod2unbound/cod2-unbound/releases/tag/v0.7.0)
+and the [download mirror](https://cod2unbound.com/download) each served
+all ten files and the checksum list. All 22 downloads matched the
+verified copies byte for byte. Both update feeds listed 0.7.0 first.
+The Home and What’s New checks found the Linux announcement and 0.7.0 notes.
+
+- **Browser.** All 77 files served by the [browser site](https://web.cod2unbound.com/)
+  matched the package. An open 0.6.3 tab detected the update, reloaded
+  and kept its setup. The server list refreshed. Two isolated browsers
+  tested hosting, joining and leaving in Original 1.3 and CoD2x.
+  The relay recorded two successful joins and no errors.
+- **Mac and Windows.** The 0.6.3 updater code used the public feeds and
+  downloads in three tests. The first used GitHub directly. The second
+  blocked the primary listing and the third blocked the primary download. On all three routes the Mac updater replaced an
+  isolated signed 0.6.3 app with signed 0.7.0, and the Windows updater
+  verified the published Setup. Both rejected copies damaged in the
+  middle or at the last byte. The Windows installation and publisher
+  checks above ran separately in the offline Windows 11 guest.
+- **Linux.** With an older version supplied to the update check, the
+  archive and AppImage offered the matching download on both feeds.
+  Neither started an installation. With 0.7.0 supplied, neither offered
+  an update. The deb and Flatpak showed distributor instructions without
+  contacting either feed.
+
 ## Coverage limits
 
 Windows Setup requires 64-bit Windows 10 build 19041 or newer. This
-candidate was tested on Windows 11. Builds 19041 through 19044, a real
+release was tested on Windows 11. Builds 19041 through 19044, a real
 Steam account download, physical input and microphone tests, Steam Deck,
 Linux server downloads and gameplay in an installed Flatpak remain open.
-The feed tests used local responses. Production relay, public downloads,
-live updates and two-player browser joins require the deployed release.
+The public update checks exercised the launcher code outside the desktop
+interfaces. The Windows guest had no network access.
 
 ## Earlier hardware and development checks
 
