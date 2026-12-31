@@ -588,7 +588,6 @@ function Invoke-KitBrowserActivation {
         }
     ) | Select-Object -First 1
     if (!$browser) { throw [NotSupportedException]::new('No installed Edge or Chrome browser was available for the local link check.') }
-    $confirmations = @()
     foreach ($route in @(
         @{ Id='server'; Label='Open Test server link'; Uri='cod2-test://127.0.0.1:9'; Class='cod2-test'; Witness='Connect to an address' },
         @{ Id='setup'; Label='Open Test setup link'; Uri='cod2unbound-test://setup/sample'; Class='cod2unbound-test'; Witness='Try This Setup' }
@@ -616,16 +615,23 @@ function Invoke-KitBrowserActivation {
                         'This site is trying to open CoD2Unbound.Windows.', "Open $FixtureName") {
                         $title = [Windows.Automation.PropertyCondition]::new(
                             [Windows.Automation.AutomationElement]::NameProperty,$label)
-                        if ($root.FindFirst([Windows.Automation.TreeScope]::Descendants,$title)) { return 'confirmation' }
+                        if (!$root.FindFirst([Windows.Automation.TreeScope]::Descendants,$title)) { continue }
+                        # Only the one-time launch button in this test profile's own window.
+                        if ($handle -ne $link.Window) { continue }
+                        foreach ($button in "Open $FixtureName",'Open') {
+                            $item = Find-KitControl $handle $button -Name
+                            if ($item -and $item.Current.ControlType -eq [Windows.Automation.ControlType]::Button -and
+                                $item.Current.IsEnabled -and !$item.Current.IsOffscreen) {
+                                return @{ Window=$handle; Item=$item }
+                            }
+                        }
                     }
                 }
                 if (Find-KitActivatedLauncher $exe $since $run.SessionId) { return 'opened' }
             } 12 'the browser confirmation or Test launcher arrival'
-            if ($confirmed -eq 'confirmation') {
-                "$($route.Label) clicked. The browser requested confirmation." |
-                    Set-Content -LiteralPath (Join-Path $directory 'browser.txt')
-                $confirmations += $route.Id
-                continue
+            if ($confirmed -is [hashtable]) {
+                Assert-KitShellAssociation $route.Class $exe
+                Click-KitShellControl $confirmed
             }
             $opened = Get-KitShellArrival $exe $since
             Wait-KitCondition { Find-KitControl $opened.Window $route.Witness -Name } 18 $route.Witness | Out-Null
@@ -651,9 +657,6 @@ function Invoke-KitBrowserActivation {
                 }
             }
         }
-    }
-    if ($confirmations) {
-        throw [NotSupportedException]::new("Browser security confirmation awaits a person for: $($confirmations -join ', ').")
     }
 }
 

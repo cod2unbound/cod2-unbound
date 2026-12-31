@@ -61,7 +61,7 @@ PrivilegesRequiredOverridesAllowed=dialog
 SetupArchitecture=x64
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-MinVersion=10.0.19045
+MinVersion=10.0.19041
 OutputDir={#Artifacts}
 OutputBaseFilename=CoD2-Unbound-{#ReleaseVersion}-windows-x64-setup
 SignedUninstaller=yes
@@ -80,8 +80,8 @@ UninstallDisplayIcon={app}\launcher\{#Launcher}
 #endif
 
 [Messages]
-WinVersionTooLowError=CoD2 Unbound requires Windows 10 (22H2) or Windows 11.
-WindowsVersionNotSupported=CoD2 Unbound Setup needs an x64-compatible PC running Windows 10 (22H2) or Windows 11.
+WinVersionTooLowError=CoD2 Unbound requires Windows 10 (build 19041 or later) or Windows 11.
+WindowsVersionNotSupported=CoD2 Unbound Setup needs an x64-compatible PC running Windows 10 (build 19041 or later) or Windows 11.
 #ifdef HasLauncher
 ConfirmUninstall=Remove %1 and its installed files?
 #else
