@@ -132,7 +132,9 @@ static const char *Label(int i)
     /* A direct stage has no external menu controller. */
     static const char *const fallback[] = {"MENU_RESUMEGAME","MENU_NEWGAME","MENU_MISSION_SELECT",
         "MENU_CREDITS","MENU_QUIT","MENU_BACKTOGAME","MENU_RESTART_LEVEL","MENU_YES","MENU_NO"};
-    return menu.count ? menu.labels[i] : fallback[i];
+    if (menu.count) return menu.labels[i];
+    /* Difficulty and chapter names exist only in the controller's menu. */
+    return (unsigned)i < sizeof(fallback)/sizeof(*fallback) ? fallback[i] : "";
 }
 
 static void Value(Panel *p, const char *label, int action, const char *value)
