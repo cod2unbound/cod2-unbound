@@ -200,13 +200,13 @@ use the x64 MinGW client configuration with `COD2_WIN32_CLIENT=ON`,
 `COD2_WIN32_D3D9=ON` and the prepared SDL2 and curl directories. Add
 the campaign and project include switches shown above in both cases.
 Build `campaign_client`. Keep the VM DLL beside the Windows
-executable. Use a private subdirectory of
-`%LOCALAPPDATA%\CoD2 Unbound` for `--output` on Windows. In a disposable
-Windows account, set the fixture launcher's `COD2_UNBOUND_TEST_HOME`
-to a short, new folder under that same root. Leave room for the
-generated campaign folder and run name within the client's 159-byte
-path limit. The menu helpers can report a ready campaign even when the
-client would refuse a home outside that root. The graphics path uses
+executable. On Windows, put `--output` in a new private subdirectory
+of the client's game folder under `%LOCALAPPDATA%`. Check the folder
+name in [win_paths.c](../../src/win32/win_paths.c) for your build.
+Allow for the generated campaign folder and run name within the
+client's 159-byte path limit. The menu helpers can report a ready
+campaign even when the client would refuse a home outside that root.
+The graphics path uses
 the game installation's Direct3D 9 shaders on those platforms.
 
 Set `GAME` to the game folder. The first two commands below apply to

@@ -514,7 +514,11 @@ isolated mode. The controller does not need third-party packages.
   installer uses the separate Test identity. It is unsigned. The
   launcher checks Campaign/runtime and machine-wide Python folders
   under Program Files. A machine without Python shows the unavailable
-  message. Do not distribute this installer.
+  message. Do not distribute this installer. In a disposable Windows
+  account, set the fixture launcher's `COD2_UNBOUND_TEST_HOME` to a
+  short, new folder under `%LOCALAPPDATA%\CoD2 Unbound`. The client
+  checks the full path, including the generated run name, against a
+  159-byte limit. Verify Continue in the client after checking status.
 - On Linux use `-DCMAKE_SKIP_RPATH=ON` and build the campaign in the
   plain client build. The archive script stages the program beside
   the launcher. Pass the same tree to the AppImage script. Both look
