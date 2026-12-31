@@ -15,7 +15,7 @@ public readonly record struct CampaignChoice(CampaignAction Action, int Mission,
 }
 
 public sealed record CampaignProgress(ImmutableArray<CampaignMission> Missions, int? Resume,
-    int Skill, long Saved, bool Checkpoint)
+    int Skill, long Saved, bool Checkpoint, long? Revision)
 {
     public static ImmutableArray<string> Difficulties { get; } = ["Recruit", "Regular", "Hardened", "Veteran"];
     public static ImmutableArray<string> Descriptions { get; } = ["For your first campaign.", "For a steady challenge.",
@@ -29,7 +29,12 @@ public sealed record CampaignProgress(ImmutableArray<CampaignMission> Missions, 
             return Resume is null ? null : ["--campaign", "continue"];
         if (choice.Difficulty is < 0 or > 3) return null;
         string skill = choice.Difficulty.ToString(CultureInfo.InvariantCulture);
-        string[] confirmation = RequiresWarning(choice) ? ["--replace", Saved.ToString(CultureInfo.InvariantCulture)] : [];
+        string[] confirmation = [];
+        if (RequiresWarning(choice))
+        {
+            if (Revision is not long stamp) return null;
+            confirmation = ["--replace", stamp.ToString(CultureInfo.InvariantCulture)];
+        }
         return choice.Action switch
         {
             CampaignAction.New => ["--campaign", "new", "--skill", skill, .. confirmation],
@@ -76,9 +81,12 @@ public sealed record CampaignAccess(string State, CampaignProgress? Progress = n
             int skill = root.GetProperty("skill").GetInt32();
             long saved = root.GetProperty("saved").GetInt64();
             bool checkpoint = root.GetProperty("checkpoint").GetBoolean();
+            long? revision = root.TryGetProperty("revision", out var stamp) && stamp.ValueKind != JsonValueKind.Null
+                ? stamp.GetInt64() : null;
             if (!missions[0].Unlocked || skill is < 0 or > 3 || saved is < 0 or > 253402300799 ||
-                resume is < 0 or > 27 || (checkpoint && resume is null)) return Unavailable;
-            return new("ready", new(missions.MoveToImmutable(), resume, skill, saved, checkpoint));
+                resume is < 0 or > 27 || (checkpoint && resume is null) || checkpoint != revision.HasValue ||
+                revision is long time && (time < 0 || time / 1_000_000_000 != saved)) return Unavailable;
+            return new("ready", new(missions.MoveToImmutable(), resume, skill, saved, checkpoint, revision));
         }
         catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         { return Unavailable; }
