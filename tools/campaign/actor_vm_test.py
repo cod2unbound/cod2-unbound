@@ -850,6 +850,7 @@ class TestActors(unittest.TestCase):
             a setmodel("xmodel/test");
             muzzle = a gettagorigin("tag_flash");
             if (muzzle != (40,0,57)) wrong_tag();
+            if (a campaignmuzzle() != muzzle) wrong_muzzle();
             if (!(a canshoot((0,600,57), (0,0,0)))) ignored_muzzle();
             if (a canshoot((0,600,57), (-40,0,0))) missed_friend();
             eyeOffset = a geteye() - muzzle;

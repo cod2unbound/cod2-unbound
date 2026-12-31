@@ -805,9 +805,13 @@ static void ShotOrigin(SpSoldier *a, float *from)
    Keep the same fallback for suppression and script shot tests. */
 static void MuzzleOrigin(scr_entref_t ref, vec3_t from)
 {
-    SpCastMember *actor = MissionLive()->actors[ref.entnum];
+    SpMission *m = MissionLive();
+    SpCastMember *actor = m->actors[ref.entnum];
+    /* As in gettagorigin, the model can supply a joint before the
+       animation system has created a cast member. */
+    const char *model = SpRead(m->world->records+ref.entnum,"model");
     vec3_t pose[4];
-    if (actor && CallsTag(Entity(ref),actor,actor->body,"tag_flash",pose))
+    if (CallsTag(Entity(ref),actor,model,"tag_flash",pose))
         memcpy(from,pose[3],sizeof(vec3_t));
     else
         ShotOrigin(Soldier(ref),from);
