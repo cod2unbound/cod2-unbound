@@ -817,6 +817,41 @@ float CG_DrawScoreboard_ScoresList(float alpha)
     return 0.0f;
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/ui_mp/ui_cod2x_menu.h"
+
+/* The values are for one draw call. A translation can reuse the previous
+   call's buffer, so the UI consumes each one before requesting another. */
+const char *CG_Cod2xBoardText(int field, int count)
+{
+    static char translated[1024];
+    const char *text;
+    switch (field) {
+    case BOARD_MODE:
+        return SEH_LocalizeTextMessage(UI_GetGameTypeDisplayName(cgs->gametype), "scoreboard game type", 0);
+    case BOARD_MAP:
+        text = FS_GetMapBaseName(cgs->mapname);
+        const char *display = UI_GetMapDisplayName(text);
+        return display && *display ? UI_SafeTranslateString(display) : text;
+    case BOARD_HOST:
+        return cgs->szHostName;
+    case BOARD_ADDRESS:
+        text = CL_GetServerIPAddress();
+        return !I_stricmp(text, "0.0.0.0:0") ? UI_SafeTranslateString("CGAME_LISTENSERVER") : text;
+    case BOARD_OBJECTIVE:
+        if (!*cg->objectiveText)
+            return "";
+        CG_TranslateHudElemMessage(cg->objectiveText, "scoreboard objective", translated);
+        return translated;
+    case BOARD_PLAYERS:
+        return SEH_LocalizeTextMessage(va(count == 1 ? "CGAME_SB_PLAYER\x15%i" : "CGAME_SB_PLAYERS\x15%i",
+                                          count), "scoreboard players", 0);
+    default:
+        return "";
+    }
+}
+#endif
+
 qboolean CG_DrawScoreboard(void)
 {
     float fade;
@@ -881,7 +916,6 @@ qboolean CG_DrawScoreboard(void)
     }
 
 #if defined(COD2_CODX_147) && COD2_CODX_147
-    extern int UI_Cod2xDrawBoard(float fade, int end, int local, int offset);
     if (UI_Cod2xDrawBoard(fade, cg->predictedPlayerState.pm_type == 5,
                           cg->predictedPlayerState.clientNum, cg->scoresTop))
         return 1;

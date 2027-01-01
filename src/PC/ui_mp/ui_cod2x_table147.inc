@@ -27,7 +27,7 @@ typedef struct {
 typedef struct {
     char copy[7][COD2X_DATA_LIMIT+1];
     char *menu, *order, *footer[16], *events[200], *icons[26], *side[2];
-    int teams, columns, rows, layers, footers, eventsUsed, own, local, teamOf[64], position[68];
+    int teams, columns, rows, layers, footers, eventsUsed, halfRounds, own, local, teamOf[64], position[68];
     ViewTeam team[68];
     ViewColumn col[32];
     ViewLayer layer[4];
@@ -270,6 +270,7 @@ static int ViewLoad(char target, int snapshot, int local)
         view.side[0] = sides[1];
         view.side[1] = sides[2];
         if (p && ViewNumber(sides[0],-1,50,-1) >= 0) {
+            view.halfRounds = ViewNumber(sides[0],0,50,0);
             int icons = ViewSplit(ViewPart(&p,'|'),view.icons,26,',');
             if (icons < 0)
                 return 0;

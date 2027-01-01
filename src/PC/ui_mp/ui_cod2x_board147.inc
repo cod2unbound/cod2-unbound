@@ -175,32 +175,129 @@ static void ViewPlayer(const BoardCanvas *c, ViewRow *r, float y, int odd)
     }
 }
 
+typedef struct {
+    int first, end, slots, score[2], extra;
+} RoundSection;
+
 static void ViewRounds(const BoardCanvas *c, float y)
 {
-    float w = fminf(c->line,c->r.w/fmaxf(1,view.eventsUsed));
-    float x = c->r.x+(c->r.w-w*view.eventsUsed)*.5f;
-    for (int i = 0; i < view.eventsUsed; ++i, x += w) {
-        char *event = view.events[i];
-        if (!*event)
-            continue;
-        int timeout = *event == 'T';
-        if (timeout) ++event;
-        if (*event < '0' || *event > '2') {
-            ViewText(c,x,y,w,c->line,event,.18f,'c');
-            continue;
+    /* A timeout occupies a tile but does not award a round. Section
+       markers contribute neither a tile nor a point. */
+    RoundSection section[201] = {{0}};
+    int last = 0, overtime = 0;
+    section[0].slots = view.halfRounds;
+    for (int i = 0; i < view.eventsUsed; ++i) {
+        const char *event = view.events[i];
+        if (!strcmp(event, "H") || event[0] == 'O') {
+            section[last].end = i;
+            RoundSection *next = section + ++last;
+            next->first = i+1;
+            next->extra = *event == 'O' ? ++overtime : 0;
+            next->slots = next->extra ? 2*ViewNumber(event+1, 0, 50, 0) : view.halfRounds;
+        } else if (*event == 'T')
+            ++section[last].slots;
+        else {
+            if (*event == '1' || *event == '2')
+                ++section[last].score[*event-'1'];
         }
-        float color[] = {.48f,.5f,.54f,.8f};
-        if (*event != '0') {
-            int team = ViewFindTeam(view.side[*event-'1']);
-            if (team < 0 || !ViewTeamColor(&view.team[team],color))
-                color[*event == '1' ? 2 : 0] = .94f;
-        }
-        ViewFill(c,x,y+1,w-1,c->line-2,color);
-        if (event[1] >= 'a' && event[1] <= 'z')
-            ViewIcon(c,view.icons[event[1]-'a'],x,y,w-1,c->line,0);
-        else if (timeout)
-            ViewText(c,x,y,w,c->line,"T",.18f,'c');
     }
+    section[last].end = view.eventsUsed;
+    if (!last && view.halfRounds) {
+        section[1].first = section[1].end = view.eventsUsed;
+        section[++last].slots = view.halfRounds;
+    }
+    int slots = 0, visible = 0, skip = 0;
+    /* Keep both regulation halves and the most recent overtimes legible. */
+    for (int i = last; i >= 0; --i) {
+        RoundSection *part = section+i;
+        int n = part->end-part->first;
+        if (part->slots < n)
+            part->slots = n;
+        if (i > 1 && (skip || (visible+3)*36 + 3*(slots+part->slots) > c->r.w)) {
+            skip = i > skip ? i : skip;
+            continue;
+        }
+        slots += part->slots;
+        ++visible;
+    }
+    float label = fminf(43, c->r.w*.5f/visible);
+    float w = fminf(c->line,(c->r.w-visible*label)/fmaxf(1,slots));
+    float x = c->r.x + (c->r.w-visible*label-slots*w)*.5f;
+    for (int i = 0; i <= last; ++i) {
+        if (i > 1 && i <= skip)
+            continue;
+        RoundSection *part = section+i;
+        for (int j = 0; j < part->slots; ++j, x += w) {
+            const char *event = part->first+j < part->end ? view.events[part->first+j] : "";
+            int timeout = *event == 'T';
+            if (timeout) ++event;
+            float color[] = {.48f,.5f,.54f,*event ? .8f : .23f};
+            if (*event == '1' || *event == '2') {
+                int team = ViewFindTeam(view.side[*event-'1']);
+                if (team < 0 || !ViewTeamColor(&view.team[team],color))
+                    color[*event == '1' ? 2 : 0] = .94f;
+            }
+            float tile = w > 2 ? w-1 : w;
+            ViewFill(c,x,y+1,tile,c->line-2,color);
+            if (*event && event[1] >= 'a' && event[1] <= 'z')
+                ViewIcon(c,view.icons[event[1]-'a'],x,y,tile,c->line,0);
+            else if (timeout)
+                ViewText(c,x,y,tile,c->line,"T",.18f,'c');
+        }
+        char text[48];
+        snprintf(text,sizeof(text),"%d : %d",part->score[0],part->score[1]);
+        ViewText(c,x,y,label,c->line*.6f,text,.2f,'c');
+        if (part->extra)
+            snprintf(text,sizeof(text),"OT %d",part->extra);
+        const char *name = part->extra ? text : UI_SafeTranslateString(i ? "COD2X_SCOREBOARD_HALF2" : "COD2X_SCOREBOARD_HALF1");
+        ViewText(c,x,y+c->line*.6f,label,c->line*.4f,name,.13f,'c');
+        x += label;
+    }
+}
+
+static float ViewHeader(const BoardCanvas *c, int intermission, float *bottom)
+{
+    float x = c->r.x+5, y = c->r.y, w = c->r.w-10, h = c->line;
+    ViewText(c,x,y,w*.52f,h*1.6f,CG_Cod2xBoardText(BOARD_MODE,0),.4f,'l');
+    ViewText(c,x+w*.55f,y,w*.45f,h*1.6f,CG_Cod2xBoardText(BOARD_MAP,0),.4f,'r');
+    y += h*1.6f;
+    *bottom -= h;
+    float rule[] = {1,1,1,.4f};
+    ViewFill(c,x,y,w,1,rule);
+    ViewFill(c,x,*bottom,w,1,rule);
+    ViewText(c,x,*bottom,w*.63f,h,CG_Cod2xBoardText(BOARD_HOST,0),.2f,'l');
+    ViewText(c,x+w*.65f,*bottom,w*.35f,h,CG_Cod2xBoardText(BOARD_ADDRESS,0),.2f,'r');
+    if (intermission)
+        return y+3;
+    const char *text = CG_Cod2xBoardText(BOARD_OBJECTIVE,0);
+    FontHandle font = UI_GetFontHandle(0,.23f);
+    for (int row = 0; row < 8 && font && text && *text; ++row) {
+        char line[1024] = "";
+        int n = 0, space = 0;
+        while (text[n] && text[n] != '\n' && !(text[n] == '\\' && text[n+1] == 'n')) {
+            int bytes = Cod2x_CharBytes(text+n);
+            if (n+bytes >= (int)sizeof(line))
+                break;
+            if (text[n] == ' ')
+                space = n;
+            memcpy(line+n,text+n,bytes);
+            line[n+bytes] = 0;
+            if (n && UI_TextWidth(line,0,font,.23f) > w) {
+                if (space)
+                    n = space;
+                break;
+            }
+            n += bytes;
+        }
+        line[n] = 0;
+        ViewText(c,x,y,w,h,line,.23f,'l');
+        text += n;
+        while (*text == ' ' || *text == '\r') ++text;
+        if (*text == '\n') ++text;
+        else if (*text == '\\' && text[1] == 'n') text += 2;
+        y += h;
+    }
+    return y+3;
 }
 
 static void ViewTabs(const BoardCanvas *c)
@@ -229,7 +326,7 @@ static void ViewTabs(const BoardCanvas *c)
     }
 }
 
-static void ViewPaint(BoardCanvas *c, MenuControl *control)
+static void ViewPaint(BoardCanvas *c, MenuControl *control, int end)
 {
     int menu = control != NULL;
     float y = c->r.y, bottom = y+c->r.h;
@@ -241,6 +338,8 @@ static void ViewPaint(BoardCanvas *c, MenuControl *control)
         if (selection.pages > 1)
             y += c->line;
     }
+    else
+        y = ViewHeader(c,end,&bottom);
     if (view.eventsUsed > 0 && y+c->line <= bottom) {
         ViewRounds(c,y);
         y += c->line;
@@ -289,7 +388,11 @@ static void ViewPaint(BoardCanvas *c, MenuControl *control)
             ViewTeamColor(team,color);
             ViewFill(c,c->r.x,y,c->r.w,c->line,color);
             const char *label = *team->heading ? team->heading : team->name;
-            if (!*team->heading && i < 2) {
+            if (!*team->heading && !strcmp(team->name, "none"))
+                label = CG_Cod2xBoardText(BOARD_PLAYERS,team->count);
+            else if (!*team->heading && !strcmp(team->name, "spectator"))
+                label = UI_SafeTranslateString("CGAME_SPECTATORS");
+            else if (!*team->heading && i < 2) {
                 const char *key = Dvar_GetVariantString(i ? "g_TeamName_Axis" : "g_TeamName_Allies");
                 if (*key) label = UI_SafeTranslateString(key);
             }
@@ -321,7 +424,7 @@ int UI_Cod2xDrawBoard(float fade, int end, int local, int offset)
     if (!*CL_Cod2xDataText(COD2X_DATA_BOARD,NULL) || !ViewLoad(end ? 'i' : 't',0,local))
         return 0;
     BoardCanvas canvas = {{320-view.width*.5f,24,view.width,432,0,0},fade,15,offset};
-    ViewPaint(&canvas,NULL);
+    ViewPaint(&canvas,NULL,end);
     return 1;
 }
 
@@ -473,7 +576,7 @@ static void ViewMenu(MenuControl *state, itemDef_t *item, float opacity)
     }
     MenuControl fallback = {0};
     BoardCanvas canvas = {r,opacity,15,state ? state->scroll : 0};
-    ViewPaint(&canvas,state ? state : &fallback);
+    ViewPaint(&canvas,state ? state : &fallback,0);
     if (state)
         ViewActions(&canvas);
 }
