@@ -159,6 +159,7 @@ extension ConfigStudioModel {
 
 private struct GuidedEditor: View {
     @ObservedObject var studio: ConfigStudioModel
+    @Environment(\.undoManager) private var undo
     var compact: Bool
     @Environment(\.palette) private var palette
 
@@ -184,6 +185,14 @@ private struct GuidedEditor: View {
                 }
                 .padding(.horizontal, 4)
                 SettingsGroup {
+                    if studio.group == .gfx {
+                        let effects = studio.pictureEffects
+                        SettingsRow("Picture effects", detail: effects.detail) {
+                            SwitchToggle("Picture effects", isOn: Binding(get: { effects.on }, set: {
+                                studio.setPictureEffects($0, undo: undo)
+                            })).disabled(effects.locked)
+                        }
+                    }
                     ForEach(specs) { spec in
                         GuidedRow(studio: studio, checkup: studio.checkup, spec: spec)
                         if spec.name.lowercased() == "sensitivity" { DPIRow(studio: studio) }
