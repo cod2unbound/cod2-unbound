@@ -19,6 +19,8 @@ extern unsigned int Scr_GetNumParam(void);
 extern int Scr_GetType(unsigned int index);
 extern const char *Scr_GetString(unsigned int index);
 extern const char *Scr_GetIString(unsigned int index);
+extern int Scr_GetInt(unsigned index);
+extern gentity_t *Scr_GetEntity(unsigned index);
 extern float Scr_GetFloat(unsigned int index);
 extern void Scr_GetVector(unsigned int index, float *out);
 extern void Scr_ParamError(unsigned int index, const char *message);
@@ -149,22 +151,31 @@ static int BoardPlayer(int slot)
     return (unsigned)slot < 64 && slot < level.maxclients && level.clients && level.clients[slot].sess.connected;
 }
 
+static int BoardArgType(unsigned index)
+{
+    return index < Scr_GetNumParam() ? Scr_GetType(index) : 0;
+}
+
 #include "g_cod2x_teams147.inc"
+#include "g_cod2x_context147.inc"
 
 void G_Cod2xBoardFrame(void)
 {
     BoardTeamsFrame();
+    ActionFrame();
 }
 
 void G_Cod2xBoardLeave(int slot)
 {
     if ((unsigned)slot >= 64)
         return;
+    ActionLeave(slot);
     boardPlayerTeam[slot] = 0;
 }
 
 void G_Cod2xBoardShutdown(int complete)
 {
+    ActionClear(NULL);
     TeamsReset();
     (void)complete;
 }
@@ -172,6 +183,7 @@ void G_Cod2xBoardShutdown(int complete)
 BuiltinFunction G_Cod2xBoardFunction(const char **name, int *type)
 {
     static const struct { const char *name; void (*call)(void); } registry[] = {
+        {"contextMenuReset", ContextReset}, {"contextMenuAddItem", ContextAdd},
         {"teamsReset", TeamsReset}, {"teamsAdd", TeamsAdd}, {"teamsGet", TeamsGet}, {"teamsRemove", TeamsRemove}
     };
     for (unsigned i = 0; i < sizeof(registry)/sizeof(*registry); ++i)

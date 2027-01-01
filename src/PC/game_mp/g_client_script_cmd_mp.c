@@ -1638,6 +1638,13 @@ static int PlayerCmd_Cod2xLivePlayer(scr_entref_t entref)
     return 1;
 }
 
+static void PlayerCmd_Cod2xActionState(scr_entref_t entref)
+{
+    extern void G_Cod2xActionState(int slot);
+    if (PlayerCmd_Cod2xLivePlayer(entref))
+        G_Cod2xActionState(entref.entnum);
+}
+
 static void PlayerCmd_Cod2xAssignTeam(scr_entref_t entref)
 {
     extern void G_Cod2xAssignTeam(int slot);
@@ -1753,6 +1760,7 @@ BuiltinMethod Player_Cod2xGetMethod(const char **pName, int *type)
         { "getAuthorizationStatus", (BuiltinMethod)PlayerCmd_Cod2xGetAuthorization, 0 },
 #if defined(COD2_CODX_147) && COD2_CODX_147
         { "getLanguage", (BuiltinMethod)PlayerCmd_Cod2xGetLanguage, 0 },
+        { "contextMenuSetState", (BuiltinMethod)PlayerCmd_Cod2xActionState, 0 },
         { "teamsSetTeam", (BuiltinMethod)PlayerCmd_Cod2xAssignTeam, 0 },
         { "getPing", (BuiltinMethod)PlayerCmd_Cod2xGetPing, 0 },
         { "setPlayerColor", (BuiltinMethod)PlayerCmd_Cod2xSetPlayerColor, 0 },

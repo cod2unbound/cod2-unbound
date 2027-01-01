@@ -41,7 +41,9 @@ int GetVarType(unsigned id) { return fields[id/64][id%64].type; }
 VariableUnion *GetVariableValueAddress(unsigned id) { return &fields[id/64][id%64].u; }
 const char *SL_ConvertToString(unsigned id) { return testStrings[id]; }
 unsigned int Scr_GetNumParam(void) { unsigned i = 0; while (args[i]) ++i; return i; }
-int Scr_GetType(unsigned i) { return args[i] && *args[i] ? 2 : 0; }
+int Scr_GetInt(unsigned i) { return atoi(args[i]); }
+gentity_t *Scr_GetEntity(unsigned i) { (void)i; return NULL; }
+int Scr_GetType(unsigned i) { if (i == 3 && args[i] && *args[i] == '1') return 6; return args[i] && *args[i] ? 2 : 0; }
 const char *Scr_GetString(unsigned i) { assert(args[i]); return args[i]; }
 void Scr_ParamError(unsigned i, const char *s) { (void)i; assert(s); ++errors; }
 void Scr_Error(const char *s) { Scr_ParamError(0,s); }
@@ -102,6 +104,48 @@ static void testTeams(void)
     assert(releases == objects && boardTeamCount == 4);
 }
 
+static void testActions(void)
+{
+    args[0] = "player";
+    args[1] = "tools";
+    ContextAdd();
+    field("text", "Tools");
+    args[1] = "tools/pick";
+    ContextAdd();
+    field("text", "Pick {name}");
+    field("who", "team");
+    field("state", "hidden");
+    args[2] = "enabled";
+    G_Cod2xActionState(0);
+    args[2] = "disabled";
+    args[3] = "1";
+    G_Cod2xActionState(0);
+    args[0] = "another";
+    args[1] = "-";
+    ContextAdd();
+    args[1] = "bad/path/here";
+    ContextAdd();
+    assert(errors == 4);
+    G_Cod2xBoardFrame();
+    assert(strstr(sent[0][COD2X_DATA_ACTIONS], "|m,player|i,tools,Tools,,a,e|i,tools~2fpick,Pick+{name},,t,h"));
+    assert(!strcmp(sent[0][COD2X_DATA_ACTION_STATES], "2.e,2.d.1"));
+    assert(!*sent[1][COD2X_DATA_ACTION_STATES]);
+    char before[] = "contextmenu:player:tools/pick:1.1";
+    char after[] = "contextmenu:player:tools/pick:1.1";
+    assert(G_Cod2xCheckResponse(before) && !strcmp(before,"contextmenu:player:tools/pick:1"));
+    G_Cod2xBoardLeave(1);
+    assert(!G_Cod2xCheckResponse(after));
+    ContextReset();
+    G_Cod2xBoardFrame();
+    assert(!strcmp(sent[0][COD2X_DATA_ACTION_STATES], "1.e"));
+    G_Cod2xBoardLeave(0);
+    G_Cod2xBoardFrame();
+    assert(!*sent[0][COD2X_DATA_ACTION_STATES]);
+    memset(args, 0, sizeof(args));
+    ContextReset();
+    assert(releases == objects && !actionCount);
+}
+
 int main(void)
 {
     unsigned short table[64];
@@ -115,6 +159,7 @@ int main(void)
         clients[i].ps.clientNum = i;
     }
     testTeams();
+    testActions();
     G_Cod2xBoardShutdown(1);
     assert(releases == objects);
     puts("CoD2x scoreboard scripts pass");

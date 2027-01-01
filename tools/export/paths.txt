@@ -66,6 +66,7 @@ src/PC/qcommon/cod2x_text147.h
 src/PC/game_mp/g_cod2x_local147.inc
 src/PC/game_mp/g_cod2x_board147.c
 src/PC/game_mp/g_cod2x_teams147.inc
+src/PC/game_mp/g_cod2x_context147.inc
 src/PC/game_mp/g_cod2x_hud147.inc
 tests/cod2x/test_hudstrings147.c
 src/PC/stringed/strings147.h

@@ -698,6 +698,11 @@ void Cmd_MenuResponse_f(gentity_t *pEnt)
         strcpy(szResponse, "bad");
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    extern int G_Cod2xCheckResponse(char *response);
+    if (!G_Cod2xCheckResponse(szResponse))
+        return;
+#endif
     Scr_AddString(szResponse);
     Scr_AddString(szMenuName);
     Scr_Notify(pEnt, ((const scr_const_t *)scr_const_g)->menuresponse, 2);
