@@ -393,12 +393,11 @@ test('a chosen file that can’t be read whole is not called a full disk', async
 });
 
 test('first launch checks the browser home even if an old installation has a profile', async () => {
-  const html = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
-  const code = html.slice(html.indexOf('async function hasActiveProfile()'),html.indexOf('function setupHome()'));
+  const code = readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8');
   const existing = new Set(['/install/main/players/active.txt']);
-  const hasProfile = runInNewContext(code+'\nhasActiveProfile',{
+  const hasProfile = runInNewContext(code+'\nGameStart.playerProfile(globalThis).hasActiveProfile',{
     FS:{analyzePath:path => ({exists:existing.has(path)})},
-    FS_HOMEPATH:'/home', FS_BASEPATH:'/install', opfsHome:null,
+    FS_HOMEPATH:'/home', FS_BASEPATH:'/install',
   });
   assert.equal(await hasProfile(),false);
   existing.add('/home/main/players/active.txt');

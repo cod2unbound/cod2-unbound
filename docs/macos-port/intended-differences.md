@@ -484,6 +484,10 @@ Browser hosts use the native script field conversions, method lookup, type chang
 
 ## Browser multiplayer loading stages
 
+The 1 January review at `7c4e91e75` covers the thin HTML shell, the typed startup script and the compiled controls stylesheet (issue 1068). The shell keeps the fallback message, links and inert engine placeholder. The startup script verifies the build before running the engine. It owns the file picker, profile, launch arguments, network callbacks and shutdown. React draws the loading panel. The engine still owns the canvas and reads input directly.
+
+The picker requests access during the click and permits the same choice again after a failed read. Removing a cache cannot leave it offered as a usable copy. Repeated Retry Save clicks share a single pending sync. Failure to close the optional report no longer repeats a successful save, and canceling a server start stops its pending frame request. The input, launch and connection checks run against the built script. The themed controls matched the earlier pictures and computed layouts in all 16 comparisons.
+
 The 1 January review at `34d5a15e1` covers the page and its two scripts and stylesheet. The display callbacks still read the canvas and engine directly. Home now buffers the latest standalone status while its own card is visible. A visible card updates its text and byte counts even if the browser suspends painting. Save Log records fixed causes and HTTP codes without file paths or text from a server. A missing page script leaves a named error and a working Reload link.
 
 In Brave, both editions exposed the title and explanation to accessibility tools in all 15 standalone states. The recovery controls worked with Tab and Shift-Tab. Escape left the explanation on screen. Ten alternating warm starts per version and edition showed no later median first painted game frame. Reload, Quit and a second start also worked.
@@ -1417,7 +1421,7 @@ and their reviewed commit.
     {
       "label": "Browser game links and startup arguments",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "34d5a15e1037abde2dea1d96f06391bd1500fd02",
+      "reviewed": "7c4e91e75b15eb1aab5e5094795fe0a6eb50f806",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1568,7 +1572,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer loading stages",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "34d5a15e1037abde2dea1d96f06391bd1500fd02",
+      "reviewed": "7c4e91e75b15eb1aab5e5094795fe0a6eb50f806",
       "dependencies": [
         "src/PC/cgame_mp/cg_main_mp.c",
         "src/PC/cgame_mp/cg_registergraphics_new.c",
@@ -1606,7 +1610,7 @@ and their reviewed commit.
     {
       "label": "Browser display modes and archived graphics settings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "34d5a15e1037abde2dea1d96f06391bd1500fd02",
+      "reviewed": "7c4e91e75b15eb1aab5e5094795fe0a6eb50f806",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
@@ -2064,7 +2068,7 @@ and their reviewed commit.
     {
       "label": "Browser console toggle and menu keyboard input",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "34d5a15e1037abde2dea1d96f06391bd1500fd02",
+      "reviewed": "7c4e91e75b15eb1aab5e5094795fe0a6eb50f806",
       "dependencies": [
         "src/platform/macos_input_policy.h",
         "src/platform/macos_system.c",

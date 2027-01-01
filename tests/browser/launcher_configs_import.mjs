@@ -231,7 +231,7 @@ test('a new loadout starts with the picture of the first run, from one list', as
   const source = readFileSync(new URL('../../src/web/game_config.js', import.meta.url), 'utf8');
   const {firstRun} = vm.runInContext(source + ';GameConfig', page);
   assert.deepEqual(Object.keys(firstRun), ['r_fullscreen', 'r_mode', 'r_picmip_manual', 'r_picmip', 'r_picmip_bump', 'r_picmip_spec']);
-  const shell = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
+  const shell = readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8');
   assert.match(shell, /Object\.entries\(GameConfig\.firstRun\)/);
   const files = new ConfigsMemory();
   const configs = new Configs(files, 'cod2x', firstRun);
