@@ -1235,7 +1235,7 @@ and their reviewed commit.
     {
       "label": "Browser download text and HUD messages",
       "base": "1e7947bd97f80a0eb2b2e76250a9241d8e17f212",
-      "reviewed": "c57042e4635cb80c2f8f2947db1a6ef8ceb65a73",
+      "reviewed": "99e6ca6d814b610603f9706b6979b19d4d791628",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/client_mp/cl_box.c",
@@ -1474,7 +1474,7 @@ and their reviewed commit.
     {
       "label": "Browser retail menu controls",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "c57042e4635cb80c2f8f2947db1a6ef8ceb65a73",
+      "reviewed": "99e6ca6d814b610603f9706b6979b19d4d791628",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1665,7 +1665,7 @@ and their reviewed commit.
     {
       "label": "Browser arena game modes",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "c57042e4635cb80c2f8f2947db1a6ef8ceb65a73",
+      "reviewed": "99e6ca6d814b610603f9706b6979b19d4d791628",
       "dependencies": [
         "src/PC/ui_mp/ui_main_mp.c",
         "src/headers/cod2_platform.h",
@@ -2927,7 +2927,8 @@ Known materials and the Original edition keep their behaviour.
 
 ## Browser review of download text, messages and wall materials
 
-At `c57042e46` the download card uses the same arithmetic and progress
+At `99e6ca6d8` the waiting line replaces both estimate labels in each
+edition. The download card uses the same arithmetic and progress
 clock in both editions. The older Linux-only menu initialization guard
 does not apply in the browser. The HUD correction is after translation
 and before key-name substitution. Neither edit changes the loading
