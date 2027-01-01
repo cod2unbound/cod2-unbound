@@ -632,7 +632,8 @@ public sealed partial class ConfigsPage : Page
                 AutomationProperties.SetName(toggle, PictureEffects.Title);
                 toggle.Toggled += async (_, _) => await shell.RunAsync(() =>
                 {
-                    model.SetPictureEffects(profile, toggle.IsOn);
+                    if (model.State.Current is { } current && current.Profile.Id == profile.Profile.Id)
+                        model.SetPictureEffects(current, toggle.IsOn);
                     return Task.CompletedTask;
                 });
                 rows.Children.Add(SettingRow(PictureEffects.Title, effects.Detail, toggle, grouped: true));
