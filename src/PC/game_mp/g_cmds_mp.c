@@ -700,8 +700,10 @@ void Cmd_MenuResponse_f(gentity_t *pEnt)
 
 #if defined(COD2_CODX_147) && COD2_CODX_147
     extern int G_Cod2xCheckResponse(char *response);
+    extern void G_Cod2xBoardSoon(void);
     if (!G_Cod2xCheckResponse(szResponse))
         return;
+    G_Cod2xBoardSoon();
 #endif
     Scr_AddString(szResponse);
     Scr_AddString(szMenuName);
