@@ -9,6 +9,8 @@
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#else
+#include <fcntl.h>
 #endif
 
 FILE *FS_FileOpen(const char *path, const char *mode)
@@ -17,9 +19,14 @@ FILE *FS_FileOpen(const char *path, const char *mode)
 #ifdef _WIN32
     wchar_t wide[4096];
     if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, wide, 4096)) return NULL;
-    return _wfopen(wide, L"rb");
+    return _wfopen(wide, L"rbN");
 #else
-    return fopen(path, mode);
+    FILE *f = fopen(path, mode);
+    if (f && fcntl(fileno(f), F_SETFD, FD_CLOEXEC)) {
+        fclose(f);
+        return NULL;
+    }
+    return f;
 #endif
 }
 
