@@ -113,6 +113,7 @@ tests/cod2x/test_data147.c
 src/PC/gfx_d3d/r_cod2x_xray_d3d9.inc
 tests/cod2x/*menu147*
 tests/cod2x/test_xray147.c
+tests/cod2x/xray_device147.*
 src/PC/gfx_d3d/rb_scenetarget.c
 tests/platform/scene_scale.c
 src/win32/win_launcher_crash.*

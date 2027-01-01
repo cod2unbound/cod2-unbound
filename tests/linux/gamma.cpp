@@ -1,35 +1,8 @@
 // Presentation gamma on a real SDL + DXVK device. No assets, config or monitor ramps.
-#include <cstdint>
-#include <cstdio>
-#include <cstring>
-#include <vector>
-#include <SDL2/SDL.h>
-#include <d3d9.h>
-
+#include "d3d9_fixture.hpp"
 extern "C" {
 #include "platform/linux_gamma.h"
-void Win_D3D9_PresentParameters(const int *words, void *window, void *out);
-int Win_D3D9_ReadBackBuffer(void *device, int width, int height, unsigned char *rgba);
-
-// The standalone gamma shader must not need the game's material include service.
-int32_t IncludeClass_Open(const void *, int, const char *, const void *, const void **, void *)
-{
-    return -1;
 }
-}
-
-template<class T> struct Ref {
-    T *ptr = nullptr;
-    T *operator->() const { return ptr; }
-    ~Ref() { if (ptr) ptr->Release(); }
-};
-
-#define CHECK(expr) do { if (!(expr)) { \
-    std::fprintf(stderr, "gamma.cpp:%d failed %s\n", __LINE__, #expr); return false; \
-} } while (0)
-#define D3D(call) do { HRESULT hr = (call); if (FAILED(hr)) { \
-    std::fprintf(stderr, "%s returned %#x\n", #call, unsigned(hr)); return false; \
-} } while (0)
 
 // Every row covers all 256 codes in each channel. Different permutations detect
 // channel swaps, a flipped scene and even a single misaligned texture sample.
@@ -120,18 +93,6 @@ static bool frame(IDirect3DDevice9 *device, unsigned w, unsigned h, const unsign
     CHECK(checkPixels(device, w, h, ramp));
     D3D(device->Present(nullptr, nullptr, nullptr, nullptr));
     std::printf("PASS %s %ux%u pre/post RGB 0..255 and restored device state\n", name, w, h);
-    return true;
-}
-
-// R_InitRenderTargets supplies the depth buffer on creation and reset.
-static bool bindDepth(IDirect3DDevice9 *device, const D3DPRESENT_PARAMETERS &params)
-{
-    Ref<IDirect3DSurface9> depth;
-    CHECK(device->GetDepthStencilSurface(&depth.ptr) == D3DERR_NOTFOUND);
-    D3D(device->CreateDepthStencilSurface(params.BackBufferWidth, params.BackBufferHeight,
-        D3DFMT_D24S8, params.MultiSampleType, params.MultiSampleQuality, FALSE, &depth.ptr, nullptr));
-    D3D(device->SetDepthStencilSurface(depth.ptr));
-    D3D(device->Clear(0, nullptr, D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL, 0, 1.0f, 0));
     return true;
 }
 
