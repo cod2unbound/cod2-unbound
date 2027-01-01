@@ -25,6 +25,7 @@ internal sealed partial class Window
     private async Task ReviewServerAsync(ServerAddress target, UsageJoin source, GameEdition? requested,
         bool fromCode = false, LinuxHostedView? localRun = null)
     {
+        if (campaignRunning) { Notice(CampaignBusy); return; }
         if (!ServerAllowed(target.Address))
         {
             Notice("This address isn’t available in the current network mode.");

@@ -30,33 +30,33 @@ internal sealed class CampaignProcess(string root, string python, string client,
         return start;
     }
 
-    private async Task<byte[]?> RunAsync(string[] arguments, bool status)
+    private async Task<(int ExitCode, byte[]? Reply)> RunAsync(string[] arguments, bool status)
     {
         if (!Enabled || !File.Exists(python) || !File.Exists(Path.Join(root, "tools", "campaign", "play.py")))
-            return null;
+            return (-1, null);
         try
         {
             using var child = Process.Start(StartInfo(arguments));
-            if (child is null) return null;
+            if (child is null) return (-1, null);
             child.StandardInput.Close();
             var errors = child.StandardError.BaseStream.CopyToAsync(Stream.Null);
             var output = child.StandardOutput.BaseStream;
             byte[] reply = status ? new byte[65537] : [];
             int count = status ? await output.ReadAtLeastAsync(reply, reply.Length, throwOnEndOfStream: false) : 0;
             await Task.WhenAll(output.CopyToAsync(Stream.Null), errors, child.WaitForExitAsync());
-            return child.ExitCode == 0 ? reply[..count] : null;
+            return (child.ExitCode, child.ExitCode == 0 ? reply[..count] : null);
         }
         catch (Exception error) when (error is IOException or Win32Exception or UnauthorizedAccessException)
-        { return null; }
+        { return (-1, null); }
     }
 
     internal async Task<CampaignAccess> ReadAsync()
     {
         if (string.IsNullOrEmpty(data) || !Directory.Exists(Path.Join(data, "main"))) return new("missing");
-        return await RunAsync(["--campaign", "status"], true) is { } bytes
+        return (await RunAsync(["--campaign", "status"], true)).Reply is { } bytes
             ? CampaignAccess.Read(bytes) : CampaignAccess.Unavailable;
     }
 
-    internal async Task<bool> PlayAsync(CampaignProgress progress, CampaignChoice choice) =>
-        progress.Arguments(choice) is { } arguments && await RunAsync(arguments, false) is not null;
+    internal async Task<string?> PlayAsync(string[] arguments) =>
+        CampaignAccess.PlayProblem((await RunAsync(arguments, false)).ExitCode);
 }

@@ -134,6 +134,9 @@ public sealed partial class HomePage
         LaunchButton.Visibility = IsVisible(!running);
         FindServerButton.Visibility = IsVisible(!running);
         CampaignButton.Visibility = IsVisible(!running && CampaignProcess.Enabled);
+        CampaignButton.IsEnabled = !shell.CampaignRunning;
+        CampaignLabel.Text = shell.CampaignRunning ? "Playing single-player" : "Single-player";
+        AutomationProperties.SetName(CampaignButton, CampaignLabel.Text);
         ReturnGameButton.Visibility = CloseGameButton.Visibility = IsVisible(running);
         LaunchButton.IsEnabled = reason is null;
         FindServerButton.IsEnabled = !running;

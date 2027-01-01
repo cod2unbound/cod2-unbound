@@ -5,9 +5,27 @@ namespace CoD2Unbound.Linux;
 
 internal sealed partial class Window
 {
+    private bool campaignRunning;
+    private const string CampaignBusy = "Close single-player before starting another game.";
+
+    private async Task PlayCampaignAsync(CampaignProcess process, string[] arguments)
+    {
+        campaignRunning = true;
+        try
+        {
+            if (await process.PlayAsync(arguments) is { } problem)
+                Notice(problem);
+        }
+        finally
+        {
+            campaignRunning = false;
+            Invalidate();
+        }
+    }
+
     private async Task CampaignAsync()
     {
-        if (!CampaignProcess.Enabled || launcher.Game.Running) return;
+        if (!CampaignProcess.Enabled || launcher.Game.Running || campaignRunning) return;
         string root = Path.Join(AppContext.BaseDirectory, "Campaign");
         string runtime = Path.Join(root, "runtime", "bin", "python3");
         var process = new CampaignProcess(root, File.Exists(runtime) ? runtime : "/usr/bin/python3",
@@ -54,8 +72,10 @@ internal sealed partial class Window
             if (menu.Page == CampaignPage.Home && !menu.Returning) { menu.NewGame(); continue; }
             bool resume = menu.Page == CampaignPage.Home;
             if (!resume && !menu.Start()) continue;
-            if (!launcher.Game.Running && !await process.PlayAsync(progress, resume ? CampaignChoice.Resume : menu.Choice))
-                Notice("Single-player stopped. Check your game files and try again.");
+            // Keep the command queue available for navigation and Close.
+            if (!launcher.Game.Running && !campaignRunning &&
+                progress.Arguments(resume ? CampaignChoice.Resume : menu.Choice) is { } arguments)
+                _ = PlayCampaignAsync(process, arguments);
             return;
         }
     }

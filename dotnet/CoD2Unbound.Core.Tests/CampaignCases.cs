@@ -10,6 +10,9 @@ internal static partial class Program
         Check("Single-player is private and opt-in", () =>
         {
             Equal(false, CampaignAccess.Enabled(null));
+            Equal(true, CampaignAccess.PlayProblem(0) is null);
+            Equal("Your checkpoint changed. Open single-player again to review it.", CampaignAccess.PlayProblem(27));
+            Equal("Single-player is already running.", CampaignAccess.PlayProblem(28));
             Equal(false, CampaignAccess.Enabled("true"));
             Equal(true, CampaignAccess.Enabled("1"));
             Equal("unavailable", CampaignAccess.Read("{"u8.ToArray()).State);

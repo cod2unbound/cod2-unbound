@@ -52,6 +52,14 @@ public sealed record CampaignAccess(string State, CampaignProgress? Progress = n
     public static bool Enabled(string? setting) => setting == "1";
     public static CampaignAccess Unavailable { get; } = new("unavailable");
 
+    public static string? PlayProblem(int exitCode) => exitCode switch
+    {
+        0 => null,
+        27 => "Your checkpoint changed. Open single-player again to review it.",
+        28 => "Single-player is already running.",
+        _ => "Single-player stopped. Check your game files and try again."
+    };
+
     public static CampaignAccess Read(ReadOnlyMemory<byte> data)
     {
         if (data.Length > 65536) return Unavailable;

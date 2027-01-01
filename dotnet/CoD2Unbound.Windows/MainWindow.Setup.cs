@@ -55,6 +55,11 @@ public sealed partial class MainWindow
 
     internal async Task<GameStartState?> RunGameStartAsync(GameEdition edition, Func<Task<GameStartState>> start)
     {
+        if (CampaignRunning)
+        {
+            ShowShellNotice(CampaignBusy, InfoBarSeverity.Informational);
+            return null;
+        }
         if (playerCard is not null)
             await playerCard.FlushNameAsync();
         while (true)

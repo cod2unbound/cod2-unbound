@@ -107,7 +107,7 @@
                                 <StackPanel Orientation="Horizontal" Spacing="10">
                                     <FontIcon FontFamily="{StaticResource FluentRegular}" Glyph="{StaticResource FluentPerson}"
                                               FontSize="16" VerticalAlignment="Center" />
-                                    <TextBlock Text="Single-player" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="CampaignLabel" Text="Single-player" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Button>
                             <Button x:Name="ReturnGameButton" Style="{StaticResource AccentButtonStyle}" Click="OnReturnGame"

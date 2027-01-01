@@ -12,7 +12,7 @@ internal sealed partial class Window
     bool automaticUpdate;
     string? updateProblem;
 
-    LauncherActivity UpdateActivity => new(launcher.Game.Running, dashboard.HasActive);
+    LauncherActivity UpdateActivity => new(launcher.Game.Running || campaignRunning, dashboard.HasActive);
     bool ShowingUpdates => launcher.Desktop.Page == LinuxPage.Home ||
         launcher.Desktop.Page == LinuxPage.Settings && app.Settings.LastSettingsPane == 4;
 

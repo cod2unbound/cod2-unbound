@@ -11,7 +11,7 @@ public sealed partial class HomePage
 
     private async Task CampaignAsync()
     {
-        if (!CampaignProcess.Enabled || session.ClientIsRunning) return;
+        if (!CampaignProcess.Enabled || session.ClientIsRunning || shell.CampaignRunning) return;
         string root = Path.Join(AppContext.BaseDirectory, "Campaign");
         string python = Path.Join(root, "runtime", "python.exe");
         if (!File.Exists(python))
@@ -54,13 +54,7 @@ public sealed partial class HomePage
             }
             var choice = await CampaignChoiceAsync(progress);
             if (choice is null || !IsLoaded || session.ClientIsRunning) return;
-            CampaignButton.IsEnabled = false;
-            try
-            {
-                if (!await process.PlayAsync(progress, choice.Value))
-                    throw new IOException("Single-player stopped. Check your game files and try again.");
-            }
-            finally { CampaignButton.IsEnabled = true; }
+            if (progress.Arguments(choice.Value) is { } arguments) shell.StartCampaign(process, arguments);
             return;
         }
     }
