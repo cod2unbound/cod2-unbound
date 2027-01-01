@@ -210,13 +210,11 @@ test('a refused password is forgotten, and another one kept for that server is n
 });
 
 test('the game page tells the store the first answer of the server it was opened for', () => {
-  const shell = load('shell.html');
-  const start = shell.indexOf('function passwordAnswer(join) {');
-  const code = shell.slice(start, shell.indexOf('// A server the player saved in the launcher and started.', start));
+  const code = load('game_start.js');
   const run = (...states) => {
     const told = [];
     const gameLaunch = {address};
-    const passwordAnswer = runInNewContext(`${code}; passwordAnswer`, {
+    const passwordAnswer = runInNewContext(code + '\njoin => GameStart.passwordAnswer(gameLaunch,join,console)', {
       gameLaunch, console, ServerPasswords: class { async answered(...args) { told.push(args); } },
     });
     gameLaunch.answered = passwordAnswer({password: secret, keep: true});
@@ -318,19 +316,16 @@ test('a launch request with anything but the name of a stored password or server
 });
 
 test('the game page passes the password on before the game starts, and stops without it', async () => {
-  const shell = load('shell.html');
-  const start = shell.indexOf('if (gameLaunch?.password) {');
-  const code = shell.slice(start, shell.indexOf('watchDisplayRate();', start));
-  assert(start > 0 && shell.indexOf('Module.callMain(GAME_ARGS)', start) > start);
+  const code = load('game_start.js') + '\nGameStart.enterGame(globalThis)';
   const run = async (stored, accepted = 1) => {
     const calls = [];
-    await runInNewContext(`(async () => { ${code} })()`, {
-      gameLaunch: {password: 'name'}, ServerPasswords: class { async takeJoin(id) { assert.equal(id, 'name'); return {password: stored, keep: true}; } },
-      Module: {ccall: (...args) => { calls.push(args); return accepted; }}, Error, passwordAnswer: () => null,
+    await runInNewContext(code, {
+      watchDisplayRate() {}, transport:{}, gameLaunch: {password: 'name', commit() {}}, ServerPasswords: class { async takeJoin(id) { assert.equal(id, 'name'); return {password: stored, keep: true}; } },
+      Module: {ccall: (...args) => { calls.push(args); return accepted; }, callMain() { calls.push('started'); }}, Error,
     });
     return calls;
   };
-  assert.equal(JSON.stringify(await run(secret)), JSON.stringify([['cod2_set_server_password', 'number', ['string'], [secret]]]));
+  assert.equal(JSON.stringify(await run(secret)), JSON.stringify([['cod2_set_server_password', 'number', ['string'], [secret]], 'started']));
   await assert.rejects(run(''), /Join again/);
   await assert.rejects(run(secret, 0), error => /Join again/.test(error.message) && !error.message.includes(secret));
 });

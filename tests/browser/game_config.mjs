@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 
 const load = name => readFileSync(new URL('../../src/web/' + name, import.meta.url), 'utf8');
 const source = load('game_config.js');
-const shell = load('shell.html');
 const scope = 'cod2:/site/:';
 const key = scope + 'preferences';
 
@@ -123,11 +122,11 @@ test('first launch preserves imported graphics settings and hands the game clean
   values.set(key,JSON.stringify({pending}));
   const calls = [];
   const Module = {callMain:args => calls.push([...args])};
-  const block = shell.slice(shell.indexOf('async function startGame()'),shell.indexOf('// ---- Buttons'));
-  const start = runInNewContext(block + '\nstartGame', {
+  const block = load('game_start.js');
+  const start = runInNewContext(block + '\n() => GameStart.startGame(globalThis)', {
     started:false, transport:{}, GameConfig:api, gameLaunch:{scope,commit() {},args:['+set','r_rendererPreference','dx9']},
     document:{getElementById:() => ({})}, canvas:{style:{}}, showLoading() {}, showBar() {}, setMsg() {},
-    requestAnimationFrame:cb => cb(), opfsHome:null, hasActiveProfile:async () => false, placeCod2xFiles:async () => {}, watchDisplayRate() {}, watchCanvasSize() {},
+    requestAnimationFrame:cb => cb(), profile:{home:null}, hasActiveProfile:async () => false, watchDisplayRate() {}, watchCanvasSize() {},
     playerKeys:{load:async () => null}, GAME_ARGS:[], FS:{chdir() {}}, FS_BASEPATH:'/install', Module,
   });
   await start();
@@ -144,9 +143,8 @@ test('first launch preserves imported graphics settings and hands the game clean
   assert.equal(new TextDecoder().decode(heap.slice(0,heap.indexOf(0))),pending);
   assert.equal(transfer(),0);
   assert(api.pending(scope));
-  const finish = shell.slice(shell.indexOf('function finishConfigImport()'),shell.indexOf('async function returnHome()'));
-  const saved = shell.slice(shell.indexOf('configSaved() {'),shell.indexOf('clientState: function'));
-  const ack = runInNewContext(finish+'\n({'+saved+'}).configSaved',{Module,isWasmfsBuild:() => true});
+  const ack = runInNewContext(load('game_start.js') + '\nGameStart.playerProfile(globalThis).configSaved',
+    {Module,isWasmfsBuild:() => true});
   ack();
   assert.equal(api.pending(scope),null);
 });

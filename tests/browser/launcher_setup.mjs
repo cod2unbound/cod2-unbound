@@ -673,57 +673,162 @@ test('a late manifest response cannot change a newly reopened setup', async () =
   assert(!s().ready && !s().busy);
 });
 
+const folderTick = () => new Promise(resolve=>setImmediate(resolve));
+
+async function gamePicker({fromHome=false,direct=false,permission='denied',cache=true,remember=true,grant=true}={}) {
+  const calls=[], view={};
+  const controls={pick:new EventTarget(),change:new EventTarget(),resume:new EventTarget(),clear:new EventTarget(),
+    input:Object.assign(new EventTarget(),{click(){calls.push('pick');}})};
+  const meta={files:[{path:'main/iw_00.iwd'}]}, handle={name:'Game'};
+  const fs={
+    hasFsAccess:()=>remember,hasOpfs:()=>true,
+    async getCacheMeta(){assert(!direct);return cache?meta:null;},
+    async getSavedHandle(){calls.push('handle');return handle;},
+    async queryHandlePermission(h){assert.equal(h,handle);return permission;},
+    async requestHandlePermission(h){assert.equal(h,handle);calls.push('permission');return grant?'granted':'denied';},
+    async clearCache(){calls.push('clear');},async forgetHandle(){calls.push('forget');}
+  };
+  const {chooseFolder}=runInNewContext(load('game_start.js')+'\nGameStart',{Cod2Fs:fs,DOMException,Error});
+  const files={
+    async fromCache(data){assert.equal(data, meta);calls.push('cache');},
+    async fromHandle(h){assert.equal(h,handle);calls.push('folder');},
+    async fromInput(chosen){calls.push(chosen[0].name);throw new Error('incomplete');}
+  };
+  const card={fail(message,offer){assert.match(message,/Set up again/);assert.equal(offer,true);calls.push('fail');},close(){calls.push('close');}};
+  await chooseFolder({controls,direct,fromHome,files,card,showLoading:patch=>Object.assign(view,patch),setMsg(text){view.message=text;}});
+  return {calls,view,controls,files,fs};
+}
+
 test('launcher reuses cached files while a direct visit still checks the installation', async () => {
-  const shell = load('shell.html');
-  const block = shell.slice(shell.indexOf('async function afterRuntime()'), shell.indexOf('const hosting = GameStart.installHosting'));
-  const meta = {files: [{path: 'main/iw_00.iwd'}]};
-  for (const [launch, direct, expected] of [[true, false, 'cache'], [false, false, 'handle'], [true, true, 'handle']]) {
-    const calls = [];
-    const start = runInNewContext(block + '\nafterRuntime', {
-      transport: {configureRuntime() {}}, Module: {}, configureFsBackend() {},
-      HostedAssets: {manifest: async () => null}, GameLaunch: {siteRelay: async () => null}, gameRelay: null, gameLaunch: launch,
-      showLoading() {}, setBusy() {},
-      Cod2Fs: {hasFsAccess: () => true, hasOpfs: () => true,
-        getCacheMeta: async () => { assert(!direct); return meta; },
-        getSavedHandle: async () => { calls.push('handle'); return {}; }, queryHandlePermission: async () => 'granted'},
-      isWorkerfsBuild: () => direct, ingestAndBoot: async () => {},
-      bootFromCache: async data => { assert.equal(data, meta); calls.push('cache'); },
-    });
-    await start();
-    assert.deepEqual(calls, [expected]);
+  for(const [fromHome,direct,expected] of [[true,false,['cache']],[false,false,['handle','folder']],[true,true,['handle','folder']]]) {
+    const page=await gamePicker({fromHome,direct,permission:'granted'});
+    assert.deepEqual(page.calls,expected);
   }
 });
 
 test('Play from Cache starts once without also asking for an old folder', async () => {
-  const shell = load('shell.html');
-  const block = shell.slice(shell.indexOf('pickBtn.addEventListener'), shell.indexOf('const hosting = GameStart.installHosting'));
-  const calls = [], handlers = [];
-  const resumeBtn = {addEventListener(name, fn) {assert.equal(name, 'click'); handlers.push(fn);}};
-  const other = {addEventListener() {}}, meta = {files:[{path:'main/iw_00.iwd'}]};
-  const start = runInNewContext(block + '\nafterRuntime', {
-    pickBtn: other, changeBtn: other, folderIn: other, clearBtn: other, resumeBtn, busy:false,
-    transport:{configureRuntime() {}}, Module:{}, configureFsBackend() {},
-    HostedAssets:{manifest:async () => null}, GameLaunch:{siteRelay:async () => null}, gameRelay:null, gameLaunch:null,
-    showLoading() {}, setBusy() {}, setMsg() {},
-    Cod2Fs:{hasFsAccess:()=>true, hasOpfs:()=>true, getCacheMeta:async()=>meta,
-      getSavedHandle:async()=>({}), queryHandlePermission:async()=>'denied',
-      requestHandlePermission:async()=>{calls.push('permission'); return 'granted';}},
-    isWorkerfsBuild:()=>false, ingestAndBoot:async()=>calls.push('folder'),
-    bootFromCache:async data=>{assert.equal(data, meta); calls.push('cache');},
+  const {controls,calls,view}=await gamePicker();
+  assert.equal(view.resume,'Play from Cache');
+  controls.resume.dispatchEvent(new Event('click'));
+  controls.resume.dispatchEvent(new Event('click'));
+  await folderTick();
+  assert.deepEqual(calls,['handle','close','cache']);
+});
+
+test('Use This Folder asks during the click and falls back only to a saved copy', async () => {
+  for (const [grant,cache,last] of [[true,true,'folder'],[false,true,'cache'],[false,false,null]]){
+    const {view,calls,controls}=await gamePicker({permission:'prompt',grant,cache});
+    assert.equal(view.resume,'Use This Folder');
+    controls.resume.dispatchEvent(new Event('click'));
+    assert.equal(calls.at(-1),'permission');
+    await folderTick();
+    assert.deepEqual(calls,['handle','close','permission',...(last?[last]:[])]);
+    if(!last){assert.equal(view.disabled,false);assert.match(view.message,/Allow access/);}
+  }
+});
+
+test('the same repaired folder can be picked after an incomplete read', async () => {
+  const {controls,calls,view}=await gamePicker({remember:false,cache:false});
+  assert.equal(view.disabled,false);
+  for(let i=0;i<2;++i){
+    controls.pick.dispatchEvent(new Event('click'));
+    controls.input.value='game';
+    controls.input.files=[{name:'iw_00.iwd'}];
+    controls.input.dispatchEvent(new Event('change'));
+    assert.equal(controls.input.value,'');
+    await folderTick();
+    assert.equal(view.disabled,false);
+    assert.equal(view.showProgress,false);
+    assert.equal(view.message,'incomplete');
+  }
+  assert.deepEqual(calls,['fail','pick','iw_00.iwd','pick','iw_00.iwd']);
+});
+
+test('clearing a copy drops the old folder and restores the picker even on a storage refusal', async () => {
+  const {controls,calls,view,fs}=await gamePicker();
+  fs.clearCache=async()=>{throw new Error('refused');};
+  controls.clear.dispatchEvent(new Event('click'));await folderTick();
+  assert.equal(view.message,'refused');
+  assert.equal(view.disabled,false);
+  assert.equal(view.resume,'Play from Cache');
+  fs.clearCache=async()=>calls.push('clear');
+  controls.clear.dispatchEvent(new Event('click'));await folderTick();
+  assert.deepEqual(calls,['handle','close','clear','forget']);
+  assert.equal(view.resume,'');
+  assert.equal(view.clear,false);
+  assert.equal(view.disabled,false);
+});
+
+test('a later failure forgetting the folder cannot offer a copy that was already cleared', async () => {
+  const {controls,calls,view,fs}=await gamePicker();
+  fs.forgetHandle=async()=>{throw new Error('forget failed');};
+  controls.clear.dispatchEvent(new Event('click'));await folderTick();
+  assert.equal(view.message,'forget failed');
+  assert.equal(view.disabled,false);
+  assert.equal(view.resume,'');
+  assert.equal(view.clear,true);
+  controls.resume.dispatchEvent(new Event('click'));
+  assert.deepEqual(calls,['handle','close','clear']);
+});
+
+test('selected, cached and hosted archives retain their separate mount paths and bytes', async () => {
+  const path='main/iw_00.iwd',file=new Blob(['AB']),sha256='a'.repeat(64);
+  const entry={path,size:2,storagePath:'packs/active.iwd',sha256};
+  const {gameFiles}=runInNewContext(load('game_start.js')+'\nGameStart',{
+    setTimeout, Cod2Fs:{OPFS_ROOT:'cod2',readCached:async item=>{assert.equal(item,entry);return file;},
+      enumerateInstall:async()=>({files:[{path,file}]}),folderFiles:()=>[{path,file}]},
+    HostedAssets:{diskDirectory:'packs',async load(files,write,progress,disk){
+      assert.equal(files[0],entry);write(entry,disk?undefined:new Uint8Array([65,66]));progress(2,2,path);
+    }}
   });
-  await start();
-  for (const fn of handlers) fn();
-  resumeBtn.onclick?.();
-  await new Promise(resolve=>setImmediate(resolve));
-  assert.deepEqual(calls, ['cache']);
+  for(const [source,disk,direct,target] of [
+    ['fromCache',true,false,['/opfs/cod2/packs/active.iwd','/install/'+path]],
+    ['fromSite',true,false,['/opfs/packs/'+sha256,'/hosted/'+path]],
+    ['fromHandle',true,true,['/install',path]],
+    ['fromInput',true,true,['/install',path]],
+    ...['fromCache','fromInput','fromSite'].map(source=>[source,false,false,['/cod2/'+path,65,66]])
+  ]){
+    const calls=[];
+    const page={base:'/cod2',home:'/home',direct,disk,
+      fs:{mkdirTree(){},symlink(...args){calls.push(args);},writeFile(name,bytes,opts){assert.equal(opts.canOwn,true);calls.push([name,...bytes]);}},
+      async setupHome(){calls.push('home');},select(files,base){if(base)page.base=base;},
+      mountPicked(files){assert.equal(files[0].file,file);calls.push([page.base,files[0].path]);},
+      setMsg(){},showBar(){},setProgress(done,total,name){assert.deepEqual([done,total,name],[2,2,path]);},
+      async startGame(){calls.push('start');}
+    };
+    await gameFiles(page)[source]({files:[entry]});
+    assert.deepEqual(calls,['home',target,'start'],source);
+  }
 });
 
 test('the game page shows the starting card only for a launcher start, and fails on it in plain words', () => {
   const shell = load('shell.html');
-  assert.match(shell, /cod2StartCard\?\.open\(home\)/);
-  assert.match(shell, /new GameStart\.LaunchCard\(\)/);
-  assert.match(shell, /cod2StartCard\?\.fail\('Your game files aren’t in this browser\. Set up again to add them\.', true\)/);
-  assert.match(shell, /overlay\.style\.display = 'none';\n\s*globalThis\.cod2StartCard\?\.close\(\);/);
+  assert.match(shell, /GameStart\.initialize\(GamePage, console, launcher,/);
+  assert.doesNotMatch(shell, /callMain|[.]clientState|[.]loadEngine/);
+  const inline = shell.slice(shell.indexOf('<script>') + '<script>'.length, shell.indexOf('</script>',shell.indexOf('<script>')));
+  const visits = [], nodes = new Map();
+  function getElementById(id) {
+    if (!nodes.has(id)) nodes.set(id, {focus() { visits.push('focus ' + id); }});
+    return nodes.get(id);
+  }
+  const context = {location:{pathname:'/stock/cod2.html'}, document:{getElementById}, GamePage:{mount() {}},
+    GameStart:{initialize(page) { assert.equal(page, context.GamePage); visits.push('ready'); }}};
+  runInNewContext(inline,context);
+  assert.deepEqual(visits,['ready']);
+  for (const missing of ['GameStart','GamePage']) {
+    visits.length = 0;
+    runInNewContext(inline,{...context,[missing]:undefined});
+    assert.deepEqual(visits,['focus reloadPage']);
+    assert.match(getElementById('runtimeStatus').textContent,/reload/);
+  }
+  const overlay = {style:{display:'grid'}}, closed = [];
+  const report = runInNewContext(load('game_start.js') + '\nGameStart.clientState(globalThis)', {
+    overlay, Module:{}, transport:{}, voiceInput:{reset() {}}, enableBackgroundHost() {},
+    canvas:{focus() {}}, input:{refreshHiddenCursor() {}},
+    cod2StartCard:{close() { closed.push(overlay.style.display); }},
+  });
+  report(8);
+  assert.deepEqual(closed, ['none']);
 });
 
 test('the starting card says that it waits for the game in another tab, and only while it does', async () => {

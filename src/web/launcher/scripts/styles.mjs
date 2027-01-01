@@ -11,6 +11,16 @@ const physicalUtility =
 const physicalProperty =
   /(?:^|[;{])\s*(?:(?:margin|padding|border)-)?(?:left|right|top|bottom)(?:-(?:width|color|style))?\s*:/
 
+const gameStyles = [
+  [/#[a-f\d]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\s*\(/i, "raw colour"],
+  [
+    /(?:\b(?:background|color|fill|stroke)\s*:\s*|\bsolid\s+|shadow\s*:[^;]*\s+)\b(?!transparent\b|none\b|inherit\b|currentcolor\b|initial\b|unset\b)[a-z]+\s*(?=[,;)}])/i,
+    "named colour",
+  ],
+  [/(?:\d*\.)?\d+(?:rem|em|pt)\b/i, "length outside the spacing scale"],
+]
+const gameChecks = [...checks, ...gameStyles]
+
 const suppression =
   /(?:\/{2,}|\/\*+|^\s*\*|<!--)\s*(?:@ts-(?:ignore|expect-error|nocheck)|(?:eslint|oxlint)-disable|(?:prettier|oxfmt)-ignore)\b/i
 
@@ -39,6 +49,7 @@ export function checkSource(path, text) {
 
   // Registry components keep their upstream styles. The directive rule applies everywhere.
   const checkStyles = (path === "index.html" || path.startsWith("src/")) && !registry.has(path)
+  const rules = path.startsWith("src/game/") ? gameChecks : checks
   for (const [index, line] of text.split("\n").entries()) {
     if (suppression.test(line)) {
       throw Error(`${path}:${index + 1} contains a lint or type suppression.`)
@@ -56,7 +67,7 @@ export function checkSource(path, text) {
     if (physicalUtility.test(line)) {
       throw Error(`${path}:${index + 1} needs an inline start or end utility or its block equivalent.`)
     }
-    for (const [pattern, problem] of checks) {
+    for (const [pattern, problem] of rules) {
       const match = pattern.exec(line)
       if (match) {
         throw Error(

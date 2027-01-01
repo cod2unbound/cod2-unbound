@@ -133,12 +133,10 @@ test('CoD2x finds the files, the original game does not, and a strange copy is l
 });
 
 test('the game page puts them there for CoD2x only, and a failure stops no game', async () => {
-  const shell = readFileSync(new URL('src/web/shell.html', repository), 'utf8');
-  const code = shell.slice(shell.indexOf('async function placeCod2xFiles()'), shell.indexOf('function setupHome()'));
-  assert(shell.indexOf('await placeCod2xFiles();') < shell.indexOf('Module.callMain(GAME_ARGS)'));
+  const code = readFileSync(new URL('src/web/game_start.js', repository), 'utf8');
   const run = async (opfsHome, Module, own, fail) => {
     const placed = [], warned = [];
-    await runInNewContext(code + '\nplaceCod2xFiles()', {opfsHome, Module, installFiles: own ? [1] : [], console: {warn: text => warned.push(text)},
+    await runInNewContext(code + '\nGameEdition.place(opfsHome,GameEdition.extended(Module),installFiles,console.warn)', {opfsHome, Module, installFiles: own ? [1] : [], console: {warn: text => warned.push(text)},
       Cod2Fs: {cod2xFiles: {isIn: files => files.length > 0, place: async (home, wanted) => { placed.push(wanted); if (fail) throw Error('full'); }}}});
     return [placed, warned.length];
   };

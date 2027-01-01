@@ -1,3 +1,5 @@
+import type { gameFiles } from "./files.ts"
+import type { ServerStart } from "@/lib/server-start.ts"
 interface RunningMatch {
   serverRunning(running: boolean): Promise<void>
   reported(rotation: boolean, roster: Uint8Array): void
@@ -11,6 +13,21 @@ interface StoredMatch {
   over?: boolean
   broken?: { map?: string }
   running(on: boolean): void
+}
+export interface SavedServer extends StoredMatch {
+  readonly idle: boolean
+  readonly server: StoredMatch["server"] & { name: string }
+  readonly log: ReadonlyArray<string>
+  readonly missing?: string | null
+  launched?: boolean
+  stuck?: () => void
+  claim(): Promise<boolean>
+  mount(fs: Parameters<typeof gameFiles>[0]["fs"], own: Array<string>): void
+  into(args: Array<string>): void
+  leave(): void
+  failed(reason: string): (ServerStart & { start?: boolean }) | null
+  broke(reason: string, map?: string): void
+  add(line: string): void
 }
 interface HostTransport {
   suspended: boolean
@@ -68,7 +85,10 @@ interface HostPage {
 }
 declare global {
   const CoD2GameHost: new (options: MatchOptions) => RunningMatch
-  const CoD2HostedServer: { told(scope: string): void }
+  const CoD2HostedServer: {
+    told(scope: string): void
+    read(text: string, options: { scope: string; storage: typeof Cod2Fs.hosted }): SavedServer | null
+  }
 }
 
 type StartWorker = (url: string, generation: number) => boolean
