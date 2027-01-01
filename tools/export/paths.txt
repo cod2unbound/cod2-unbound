@@ -69,11 +69,13 @@ tests/cod2x/test_hudstrings147.c
 src/PC/stringed/strings147.h
 tests/cod2x/test_strings147.c
 src/PC/qcommon/cod2x_data147.h
+src/PC/qcommon/cod2x_fields147.h
 src/PC/qcommon/cod2x_hud147.h
 src/PC/qcommon/cod2x_lag147.h
 src/PC/cgame_mp/cg_cod2x_lag147.inc
 tests/cod2x/test_hud147.c
 src/PC/server_mp/sv_cod2x_colors147.inc
+src/PC/server_mp/sv_cod2x_data147.inc
 src/win32/win_cod2x_timer147.inc
 tests/cod2x/test_timer147.c
 src/PC/client_mp/cl_cod2x_data147.c

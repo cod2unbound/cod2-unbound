@@ -104,7 +104,7 @@ void I_strncat(char *b, int n, const char *s);
 
 static int scriptParams, scriptType, scriptClient, scriptErrors, scriptUndefined, scriptDrops;
 static const char *scriptReason;
-static char scriptResult[512], scriptBroadcast[512], scriptCommand[64];
+static char scriptResult[1024], scriptBroadcast[512], scriptCommand[64];
 
 unsigned int Scr_GetNumParam(void) { return scriptParams; }
 static int scriptInt;
@@ -455,6 +455,21 @@ static void script_147(void)
     PlayerCmd_Cod2xSetPlayerColor(player);
     SV_Cod2xShutdownColors(1);
     Verify(!SV_Cod2xGetPlayerColor(1, scriptVector), "map change clears colours");
+    char payload[4300];
+    memset(payload, 'z', sizeof(payload)-1);
+    payload[sizeof(payload)-1] = 0;
+    scriptDrops = 0;
+    Verify(SV_Cod2xPublish(0, COD2X_DATA_TABLE, payload), "queue a long table");
+    SV_Cod2xColorFrame();
+    Verify(scriptDrops == 4 && strstr(scriptResult, " 3 5 zzz"), "only four parts at a time");
+    payload[4] = 'a';
+    Verify(SV_Cod2xPublish(0, COD2X_DATA_TABLE, payload), "queue changed table before last part");
+    SV_Cod2xColorFrame();
+    Verify(scriptDrops == 6 && strstr(scriptResult, " 0 1 zzzza$"), "publish previous end then a short delta");
+    Verify(!SV_Cod2xPublish(0, 0, "bad\nline") && !SV_Cod2xPublish(0, 19, "bad"), "reject invalid data");
+    SV_Cod2xColorFrame();
+    Verify(scriptDrops == 6, "unchanged table sends nothing");
+    SV_Cod2xShutdownColors(1);
     memset(entities, 0, sizeof(entities));
 }
 

@@ -27,6 +27,7 @@ int SV_Cod2xGetPlayerColor(int slot, float *rgb);
 void SV_Cod2xForgetColors(int slot);
 void SV_Cod2xShutdownColors(int complete);
 void SV_Cod2xColorFrame(void);
+int SV_Cod2xPublish(int slot, int channel, const char *text);
 /* Empty when the client has no valid language in its userinfo. */
 const char *SV_Cod2xClientLanguage(int clientNum);
 /* Returns 0 for an invalid slot. The frame applies kicks outside the script VM. */
