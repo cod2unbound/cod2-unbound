@@ -110,13 +110,15 @@ unsigned int Scr_GetNumParam(void) { return scriptParams; }
 static int scriptInt;
 static float scriptVector[3];
 static gclient_t scriptPlayers[2];
-static int messageTypes[7], messageMode;
-static const char *args147[7];
+static int messageTypes[10], messageMode;
+static const char *args147[10];
+int G_ShaderIndex(const char *name) { return atoi(name); }
+int G_GetWeaponIndexForName(const char *name) { assert(!strcmp(name, "rifle")); return 18; }
 #define g_entities entities
 static level_locals_t level;
 unsigned char scrMemTreeGlob[16];
 void * const imp_scrVarPub = NULL;
-int Scr_GetType(unsigned int n) { assert(n < 7); return messageMode ? messageTypes[n] : scriptType; }
+int Scr_GetType(unsigned int n) { assert(n < 10); return messageMode ? messageTypes[n] : scriptType; }
 int Scr_GetPointerType(unsigned int i) { return i == 2 ? 0x16 : 0x15; }
 gentity_t *Scr_GetEntity(unsigned int i) { (void)i; return entities; }
 const char *Scr_GetIString(unsigned int i) { return args147[i]; }
@@ -374,6 +376,19 @@ static void script_147(void)
            "localized kick dialog receives separate translation arguments");
     Verify(!strcmp(scriptBroadcast, "e \"\x15" "fixture player^7 \x17" "AFK\x15" "60\x18\""),
            "the other players receive a name and a nested translation");
+    scriptParams = 10;
+    args147[2] = "rifle";
+    for (int i = 4; i < 10; ++i)
+        messageTypes[i] = 2;
+    args147[4] = "5";
+    args147[5] = "";
+    args147[6] = "21";
+    args147[7] = "79";
+    args147[8] = "255";
+    args147[9] = "1";
+    GScr_Cod2xObituaryIcons(entities);
+    Verify((unsigned)entities[0].s.dmgFlags == 0xff4f1505u && entities[0].s.weapon == 18,
+           "kill feed preserves four icons including shader 255, skips empty slots and caps extras");
     messageMode = 0;
 
     reset();

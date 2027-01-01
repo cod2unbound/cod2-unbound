@@ -1155,8 +1155,13 @@ void GScr_WorldEntNumber(void)
 static void GScr_Cod2xObituaryIcons(gentity_t *ent)
 {
     unsigned int params = Scr_GetNumParam();
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    unsigned int icons = 0;
+    int count = 0;
+#else
     int icons = 0;
     int count = 0;
+#endif
     for (unsigned int i = 4; i < params && count < 4; ++i) {
         const char *shader;
         if (Scr_GetType(i) == 0)
@@ -1164,7 +1169,12 @@ static void GScr_Cod2xObituaryIcons(gentity_t *ent)
         shader = Scr_GetString(i);
         if (!shader[0])
             continue;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        /* The fourth shader may occupy the high bit of the event. */
+        icons |= ((unsigned)G_ShaderIndex(shader) & 0xffu) << (8 * count);
+#else
         icons |= (G_ShaderIndex(shader) & 0xff) << (8 * count);
+#endif
         ++count;
     }
     if (!icons)

@@ -208,6 +208,9 @@ static void execute(const char *cmd, const char *a, const char *b)
 
 static void testNames(void)
 {
+    short feed[] = {0x0aff,0x0bb0,0x0c00,0x07c3,0x07a9,0x132d,0x112d,0x12ff,0x0741};
+    assert(Cod2x_KillfeedWidth(feed, 9) == 5);
+    assert(Cod2x_KillfeedWidth(feed, 4) == 1);
     char name[32], line[] = "^$19&1@+Tom@- #1";
     unsigned int c;
     char wire[64];

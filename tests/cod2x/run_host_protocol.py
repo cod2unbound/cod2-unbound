@@ -83,6 +83,7 @@ def main():
             generated += '#include "PC/game_mp/g_cod2x_local147.inc"\n'
             generated += function(script, 'Scr_ConstructMessageString')
             generated += function(script, 'GScr_KickPlayer')
+            generated += function(script, 'GScr_Cod2xObituaryIcons')
             zpam = active('src/PC/server_mp/cod2x_zpam.c')
             source = re.search(r'^typedef struct \{\n    char zpam\[.*?\} ZpamState;', zpam, re.M | re.S)[0] + '\n'
             source += ''.join(function(zpam, name) for name in ('ZPAM_Path', 'ZPAM_ReadState', 'SV_Cod2xZpamFrame'))

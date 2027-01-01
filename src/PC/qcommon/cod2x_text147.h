@@ -56,6 +56,29 @@ static inline int Cod2x_CharCount(const char *text, int length)
     return count;
 }
 
+/* Icon payloads and team colours occupy cells, not text columns. Decode
+   UTF-8 only inside one run, so a control value cannot complete a name. */
+static inline int Cod2x_KillfeedWidth(const short *cells, int count)
+{
+    char bytes[79];
+    int width = 0, used = 0;
+    for (int i = 0; i < count && i < 78; ++i) {
+        unsigned value = (unsigned short)cells[i];
+        unsigned type = value >> 8;
+        if (type < 10 || type >= 0x40) {
+            bytes[used++] = (char)value;
+            continue;
+        }
+        bytes[used] = 0;
+        width += Cod2x_CharCount(bytes, used);
+        used = 0;
+        if (type == 0x10 || type == 0x13)
+            width += ((value & 255)+15)/16;
+    }
+    bytes[used] = 0;
+    return width + Cod2x_CharCount(bytes, used);
+}
+
 static inline int Cod2x_IsUtf8(const char *text)
 {
     while (*text) {
