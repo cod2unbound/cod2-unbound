@@ -27,13 +27,10 @@ int wmain(int argc, wchar_t **argv)
         free(data);
         return 2;
     }
-    size_t size = strlen(data) + strlen(home) + 64;
-    char *options = malloc(size);
-    if (!options) { free(data); return 2; }
-    snprintf(options, size, "+set fs_basepath \"%s\" +set fs_homepath \"%s\"", data, home);
+    /* A drive root ends in a backslash. Quoting it again as command text
+       would escape the closing quote and join it to the home option. */
+    int ok = Win_ConfigureFolders(data, home);
     free(data);
-    int ok = Win_ConfigurePaths(options);
-    free(options);
     wchar_t *directory = Win_UTF16(home);
     if (!ok || !directory || _wputenv_s(L"HOME", directory) ||
         _wputenv_s(L"CFFIXED_USER_HOME", directory) || _wchdir(directory)) {
