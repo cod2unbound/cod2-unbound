@@ -103,6 +103,8 @@ int MacRawMouse_Read(int *dx, int *dy) { (void)dx; (void)dy; return 0; }
 #endif
 
 #if defined(COD2_CODX_147) && COD2_CODX_147
+#include "win_recording147.inc"
+
 void Sys_RevealLocalFile(const char *path, int recording)
 {
     (void)recording;

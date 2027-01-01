@@ -8,6 +8,20 @@
 #endif
 
 #if defined(COD2_CODX_147) && COD2_CODX_147
+int Sys_RenameRecording(const char *from, const char *to)
+{
+    return !renamex_np(from, to, RENAME_EXCL);
+}
+
+int Sys_TrashRecording(const char *path)
+{
+    @autoreleasepool {
+        NSFileManager *manager = NSFileManager.defaultManager;
+        NSString *name = [manager stringWithFileSystemRepresentation:path length:strlen(path)];
+        return name && [manager trashItemAtURL:[NSURL fileURLWithPath:name] resultingItemURL:nil error:nil];
+    }
+}
+
 void Sys_RevealLocalFile(const char *path, int recording)
 {
     (void)recording;

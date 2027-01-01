@@ -91,6 +91,7 @@ src/win32/win_cod2x_benchmark147.h
 src/win32/win_cod2x_cores147.h
 src/win32/win_cod2x_cpu147.inc
 src/win32/win_cod2x_timer147.inc
+src/win32/win_recording147.inc
 tests/cod2x/test_timer147.c
 tests/cod2x/test_tune147.c
 src/PC/qcommon/cod2x_history147.h

@@ -234,6 +234,31 @@ static int Linux_OpenAddress(const char *address)
 #if COD2_HOSTED
 #include "linux_common/02.inc"
 #elif !defined(__APPLE__)
+#include <sys/syscall.h>
+int Sys_RenameRecording(const char *from, const char *to)
+{
+    return !syscall(SYS_renameat2, AT_FDCWD, from, AT_FDCWD, to, 1 /* RENAME_NOREPLACE */);
+}
+
+int Sys_TrashRecording(const char *path)
+{
+    /* GIO uses the desktop trash for the file's volume and fails if
+       that volume offers no trash. Never request a permanent delete. */
+    pid_t child = fork();
+    if (child < 0)
+        return 0;
+    if (!child) {
+        execl("/usr/bin/gio", "gio", "trash", "--", path, (char *)NULL);
+        _exit(127);
+    }
+    int status;
+    pid_t result;
+    do {
+        result = waitpid(child, &status, 0);
+    } while (result < 0 && errno == EINTR);
+    return result == child && WIFEXITED(status) && WEXITSTATUS(status) == 0;
+}
+
 void Sys_RevealLocalFile(const char *path, int recording)
 {
     (void)recording;

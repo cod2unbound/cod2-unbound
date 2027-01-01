@@ -1,5 +1,11 @@
 /* Leave private paths in the game. The existing link in the page lets
    the player choose when to open the corresponding launcher tab. */
+int Sys_TrashRecording(const char *path)
+{
+    (void)path;
+    return 0;
+}
+
 void Sys_RevealLocalFile(const char *path, int recording)
 {
     (void)path;
