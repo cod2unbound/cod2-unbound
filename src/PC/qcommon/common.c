@@ -125,9 +125,6 @@ extern int *com_fileAccessed;
 #endif
 extern void Dvar_ClearModified(const dvar_t *dvar);
 extern void SetAnimCheck(int enabled);
-#if COD2_WINDOWS_NATIVE && defined(COD2_WIN_QPC_WAIT) && !defined(DEDICATED)
-extern int Win_FrameWait(int cap, int budget, int rawMsec, unsigned int tick);
-#endif
 extern void NET_Sleep(int msec);
 #if COD2_APPLE_SDK && !COD2_WINDOWS_NATIVE && !defined(DEDICATED)
 extern void Sys_WaitUntilMilliseconds(unsigned int target);
@@ -2362,22 +2359,9 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
         if (com_frameTime < com_lastFrameTime)
             com_lastFrameTime = com_frameTime;
         rawMsec = com_frameTime - com_lastFrameTime;
-#if COD2_WINDOWS_NATIVE && defined(COD2_WIN_QPC_WAIT) && !defined(DEDICATED)
-        /* Observe the edge even on the final pass. A sleep only replaces
-         * a yield, never the pump or the test at the bottom of the loop. */
-        int slept = Win_FrameWait(com_dedicated->current.integer ? 0 : matchFrameCap,
-                                  minMsec, rawMsec, (unsigned int)com_frameTime);
-#endif
         if (rawMsec < minMsec)
 #if COD2_WINDOWS_NATIVE
-#if defined(COD2_WIN_QPC_WAIT) && !defined(DEDICATED)
-        {
-            if (!slept)
-                NET_Sleep(0);
-        }
-#else
             NET_Sleep(0);
-#endif
 #elif COD2_APPLE_SDK && defined(DEDICATED)
             NET_Sleep(minMsec - rawMsec);
 #elif COD2_APPLE_SDK

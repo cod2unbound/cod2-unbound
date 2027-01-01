@@ -1450,7 +1450,7 @@ and their reviewed commit.
     {
       "label": "Browser game links and startup arguments",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "6e3a9ca2db03186403af1210e616a4cc2349bc73",
+      "reviewed": "bfb0ca0c7fab4b83f4dee39201aa38e760c37531",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -2857,20 +2857,11 @@ raise the estimate, and the reserve is limited to half the available wait.
 Mac and Linux aim at the half-millisecond boundary where the game clock
 rounds up. On Mac the final spin allowance is capped at 50 microseconds.
 
-Release Windows clients keep the 0.6.3 loop. They check the multimedia clock on
+Windows clients keep the 0.6.3 loop. They check the multimedia clock on
 each pass through the event loop and yield with `NET_Sleep(0)` while time
 remains. On Windows 10, sleeping on a high-resolution timer between clock
 reads made frame intervals less even. The integer frame budget, competitive limit,
 simulation clock and command packet schedule are unchanged.
-
-The experimental Windows x64 client (`COD2_WIN_QPC_WAIT=ON`) observes
-a step of the multimedia clock between close event polls. It uses that
-observation to sleep in slices of up to half a millisecond before the
-expected last tick. The reserve starts at 300 microseconds, follows
-repeated wake delays and grows after a missed boundary. The original
-event time still decides every frame, including after a late wake.
-A timer failure restores the original yield loop. This experiment is
-off by default and does not apply to dedicated servers.
 
 ## Browser review of menu replies and packet fields
 
@@ -2948,9 +2939,3 @@ restores the controls and shows the error. Startup uses the exception
 name when its message is empty. The download card distinguishes the
 game server from the file host. These edits to the startup script keep
 the order of engine startup, input, server selection and mode checks.
-
-## Browser review of the experimental Windows wait
-
-At `6e3a9ca2d` the timer call in `common.c` is confined to the native
-Windows client and the build option defaults to off. The hosted loop
-and startup arguments use the same paths as before.
