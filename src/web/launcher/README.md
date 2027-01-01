@@ -31,9 +31,18 @@ After changing anything under `src/`, `index.html` or `design-tokens.json`:
 ```sh
 cd src/web/launcher
 pnpm install --offline --frozen-lockfile
-node scripts/build.mjs           # checks the tokens, then writes dist/
-pnpm check                       # type-checks and compares dist/ with a fresh build
+pnpm build                       # checks the sources, then writes dist/
+pnpm check                       # checks the sources and compares dist/ with a fresh build
 ```
+
+Both commands check tokens, styles, type-aware Oxlint, Oxfmt and TypeScript 7.
+The same checks run when calling `node scripts/build.mjs` directly.
+For individual checks use `pnpm lint`, `pnpm format:check` and `pnpm typecheck`.
+Run `pnpm format` to apply Oxfmt and sort Tailwind classes against `src/styles/global.css`.
+
+Keep `oxlint.shared.ts` identical to the file in the website repository.
+It uses the plain Cloudflare config with tsrs. Both projects run their own
+build tools directly. The website adds Astro’s read-only global binding.
 
 `design-tokens.json` is a copy of the design system's token file.
 `scripts/tokens.mjs` turns it into `src/styles/tokens.css`; `--check` fails
@@ -47,16 +56,16 @@ also checks side-effect imports, switch fallthrough and missing return paths.
 
 The token generator expresses design lengths in rem at the default root size.
 Use scale utilities and named theme values in the screens. The build checks
-for physical CSS edges, inline spacing utilities that assume a direction,
+for physical CSS edges, directional spacing and position utilities,
 pixel lengths, arbitrary values and inline styles in the app, including
-the generated token CSS. Keep the upstream files in `src/components/ui/`
+the generated token CSS. Keep the styles of the twelve registry components below
 unchanged. Apply variants at the call site. Vite compiles the class merging
 rules for this theme so a custom size can override a component default
 without displacing its colour.
 
-The build rejects JavaScript modules under `src/` and lint or TypeScript
+The build rejects JavaScript modules under `src/` and lint, format or TypeScript
 suppression comments in launcher sources, registry components, build scripts
-and the Vite config.
+and the Vite and Oxlint configs.
 
 The React launcher uses TypeScript throughout `src/`. The page loads shared
 classic scripts such as `game_launch.js` and `cod2_fs.js` before the bundle.
@@ -78,12 +87,12 @@ The dialog, switch, text field, progress bar, tabs and toggle group in
 fetched on 18 December 2026 with the `shadcn` tool this folder pins (4.23.0):
 `shadcn view` for the items as published, and `shadcn add --dry-run --view`
 for the files as the tool writes them into this project (its alias and icon
-rewrites), which are the files kept. Nothing else came down and no package
+rewrites). Nothing else came down and no package
 was installed. The segmented control is the registry's toggle group, which
 needs its toggle. The form's parts (field, label, separator, textarea and
 checkbox) followed in the same way on 23 December 2026.
 
-| File               | Registry item                                                | SHA-256 of the file kept                                           |
+| File               | Registry item                                                | SHA-256 at import                                                  |
 | ------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------ |
 | `dialog.tsx`       | `https://ui.shadcn.com/r/styles/base-nova/dialog.json`       | `e1a331d1617ef6381511f537c5652b13e1f9a4d627a25d80853d6171b7e8b8a5` |
 | `switch.tsx`       | `https://ui.shadcn.com/r/styles/base-nova/switch.json`       | `367ad27cfe2f4ce5648fd3941410d3c3504876ee23e4360a220f1e6cd05f5c2d` |
@@ -98,7 +107,9 @@ checkbox) followed in the same way on 23 December 2026.
 | `checkbox.tsx`     | `https://ui.shadcn.com/r/styles/base-nova/checkbox.json`     | `d1b341a2b439da009e42388cde8a829adcf55ecb0d447449271aacad752e73ba` |
 | `toggle.tsx`       | `https://ui.shadcn.com/r/styles/base-nova/toggle.json`       | `039be815aed401e7e652271040fad53286ffa734743381a65f84ac61cb2ea4db` |
 
-These files stay as they came, so a later fetch can be compared with them.
+The hashes above identify the original files in commits `8b7c56b5d` and
+`18281ca5b`. Compare a later registry fetch with those files. The current
+copies include formatting, type imports and the dialog’s focus handling.
 The boards' look is given where they are used, as classes from
 `src/components/controls.ts`, and the few inner parts that take no classes
 (the dialog's backdrop, the switch's knob, the progress track and fill) are

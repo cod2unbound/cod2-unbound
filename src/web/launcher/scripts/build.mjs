@@ -1,6 +1,6 @@
 // Builds the launcher's screens into dist/, the files CMake and tools/web/pair_site.py copy beside the game.
-//   node scripts/build.mjs           check the tokens, then build into dist/
-//   node scripts/build.mjs --check   type-check, then compare dist/ with a fresh build
+//   node scripts/build.mjs           check sources, then build into dist/
+//   node scripts/build.mjs --check   check sources, then compare dist/ with a fresh build
 // dist/ is committed, so a build of the game needs neither Node nor this folder's packages.
 import { checkSource } from "./styles.mjs"
 import { checkTypes } from "./types.mjs"
@@ -31,6 +31,8 @@ function files(folder, prefix = "") {
 const sources = [
   "index.html",
   "vite.config.ts",
+  "oxlint.config.ts",
+  "oxlint.shared.ts",
   ...files(join(root, "src"), "src/"),
   ...files(join(root, "scripts"), "scripts/"),
 ]
@@ -43,12 +45,20 @@ for (const path of sources) {
   checkTypes(path, source)
 }
 
-if (check) {
-  execFileSync(process.execPath, [join(root, "node_modules", "typescript", "bin", "tsc"), "--noEmit"], {
+// Keep the same gate for a local build, a release check and a direct invocation without pnpm.
+function run(tool, args) {
+  execFileSync(process.execPath, [join(root, "node_modules", tool, "bin", tool), ...args], {
     stdio: "inherit",
     cwd: root,
   })
 }
+
+run("oxlint", ["--threads", "2", "--deny-warnings"])
+run("oxfmt", ["--threads", "2", "--check", "."])
+execFileSync(process.execPath, [join(root, "node_modules", "typescript", "bin", "tsc"), "--noEmit"], {
+  stdio: "inherit",
+  cwd: root,
+})
 
 const out = check ? mkdtempSync(join(tmpdir(), "cod2-launcher-")) : join(root, "dist")
 try {
