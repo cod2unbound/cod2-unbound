@@ -76,6 +76,37 @@ static NSString *LauncherPhysicalGame(NSString *folder)
     return complete ? folder : nil;
 }
 
+/* Native Steam libraries can live on linked drives. A bottle scan must not
+   follow even a linked parent. Read the bounded record on the verified file
+   descriptor, then accept the same single folder name as Cod2xAddSteamLibrary. */
+static NSString *LauncherBottleSteamName(NSString *apps)
+{
+    NSString *path = [apps stringByAppendingPathComponent:@"appmanifest_2630.acf"];
+    int file = open(path.fileSystemRepresentation, O_RDONLY | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW_ANY);
+    if (file < 0) return nil;
+    struct stat info;
+    NSMutableData *record = nil;
+    if (fstat(file, &info) == 0 && S_ISREG(info.st_mode) && info.st_size > 0 && info.st_size <= 64 * 1024) {
+        record = [NSMutableData dataWithLength:(NSUInteger)info.st_size];
+        if (read(file, record.mutableBytes, record.length) != (ssize_t)record.length) record = nil;
+    }
+    close(file);
+    if (!record) return nil;
+    NSString *manifest = [[NSString alloc] initWithData:record encoding:NSUTF8StringEncoding];
+    NSRegularExpression *pattern = [NSRegularExpression regularExpressionWithPattern:@"\"installdir\"\\s*\"([^\"]*)\"" options:NSRegularExpressionCaseInsensitive error:nil];
+    NSTextCheckingResult *match = manifest ? [pattern firstMatchInString:manifest options:0 range:NSMakeRange(0, manifest.length)] : nil;
+    if (match) {
+        /* One folder name only: never a path, so a manifest cannot point outside the library. */
+        NSString *name = [manifest substringWithRange:[match rangeAtIndex:1]];
+        NSCharacterSet *unsafe = [NSCharacterSet characterSetWithCharactersInString:@"/\\:"];
+        if (name.length && ![name isEqualToString:@"."] && ![name isEqualToString:@".."] &&
+            [name rangeOfCharacterFromSet:unsafe].location == NSNotFound &&
+            [name rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location == NSNotFound)
+            return name;
+    }
+    return nil;
+}
+
 static NSString *LauncherDataInDrive(NSString *drive)
 {
     int fd = open(drive.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW_ANY | O_CLOEXEC);
@@ -91,7 +122,7 @@ static NSString *LauncherDataInDrive(NSString *drive)
         for (NSString *relative in @[@"Steam/steamapps", @"Steam/SteamApps"]) {
             NSString *apps = [programs stringByAppendingPathComponent:relative];
             NSString *common = [apps stringByAppendingPathComponent:@"common"];
-            NSString *name = Cod2xSteamInstallName(apps, O_NOFOLLOW_ANY);
+            NSString *name = LauncherBottleSteamName(apps);
             NSString *data = name ? LauncherPhysicalGame([common stringByAppendingPathComponent:name]) : nil;
             if (!data) data = LauncherPhysicalGame([common stringByAppendingPathComponent:@"Call of Duty 2"]);
             if (data) return data;
