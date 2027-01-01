@@ -166,6 +166,14 @@ void CL_SystemInfoChanged(void)
 #if defined(COD2_CODX) && COD2_CODX
     /* Clear previous server policy before applying a new systeminfo, including demos. */
 #if COD2_RECONCILED
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    /* Demos have no handshake. Read their first gamestate before the demo
+       early return, including when a newer recorder wrote the file. */
+    if (clc->demoplaying) {
+        const char *revision = Info_ValueForKey(systemInfo, "g_cod2x");
+        Cod2x_SetClientDvar("g_cod2x", atoi(revision) > COD2X_REVISION ? "7" : revision);
+    } else
+#endif
     Cod2x_SetClientDvar("g_cod2x", Info_ValueForKey(systemInfo, "g_cod2x"));
     Cod2x_SetClientDvar("g_competitive", Info_ValueForKey(systemInfo, "g_competitive"));
 #else

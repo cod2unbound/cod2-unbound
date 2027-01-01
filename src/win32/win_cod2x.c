@@ -26,7 +26,7 @@
 #include "win32/win_freeze_watch.h"
 #include "win32/win_paths.h"
 
-#define COD2X_APP_VERSION "1.4.6.8"
+#define COD2X_APP_VERSION COD2X_RELEASE
 #define COD2X_STATE_KEY "Software\\CoD2 Unbound\\CoD2x"
 
 extern const void *Dvar_RegisterBool(const char *name, unsigned char value, unsigned short flags);

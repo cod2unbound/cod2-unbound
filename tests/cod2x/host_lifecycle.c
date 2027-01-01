@@ -350,6 +350,11 @@ int main(void)
 #ifndef DEDICATED
     Dvar_SetInt(com_dedicated, 0);
     Cod2x_Init();
+    Cod2x_PrepareConnect();
+    const dvar_t *version = Dvar_FindVar("protocol_cod2x");
+    CHECK(version && (version->flags & 2) && version->current.integer == COD2X_REVISION);
+    CHECK(version->domain.integer.min == COD2X_REVISION && version->domain.integer.max == COD2X_REVISION);
+    CHECK(!strcmp(Dvar_FindVar("cl_cod2x_version")->current.string, COD2X_VERSION));
     CHECK(Dvar_FindVar("g_cod2x") == shared && identityReads == 1);
     CHECK(Cod2x_GameVersion() == EXPECTED_HOST_REVISION);
 
@@ -422,6 +427,20 @@ int main(void)
 #endif
 
 #ifndef DEDICATED
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    systemInfo("\\g_cod2x\\7", 0);
+    CHECK(Cod2x_GameVersion() == 7);
+    systemInfo("\\g_cod2x\\6", 0);
+    CHECK(Cod2x_GameVersion() == 6);
+    systemInfo("\\g_cod2x\\7", 1);
+    CHECK(Cod2x_GameVersion() == 7);
+    systemInfo("\\sv_serverid\\18", 1);
+    CHECK(Cod2x_GameVersion() == 0);
+    systemInfo("\\g_cod2x\\8", 1);
+    CHECK(Cod2x_GameVersion() == 7);
+    Cod2x_Disconnect();
+    CHECK(Cod2x_GameVersion() == 0);
+#endif
     /* Actual systeminfo/reliable dispatch drives remote 0 -> 6 -> 0 transitions. */
     const dvar_t *fps = Dvar_RegisterInt("com_maxfps", 333, 0, 1000, 1);
     systemInfo("\\sv_serverid\\19", 0);

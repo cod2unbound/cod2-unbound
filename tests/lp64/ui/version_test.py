@@ -23,8 +23,9 @@ flags = [x for x in flags if x != '-DNDEBUG' and not x.startswith(('-DCOD2_X64='
 flags += ['-UNDEBUG', '-w', '-fsanitize=address,undefined', '-fno-omit-frame-pointer']
 path = 'src/PC/client_mp/cl_console_mp.c'
 source = subprocess.check_output(['git', 'show', a.baseline + ':' + path], cwd=ROOT) if a.baseline else (ROOT / path).read_bytes()
-cod2x_release = re.search(r'^#define COD2X_RELEASE "([^"]+)"',
-                         (ROOT / 'src/PC/qcommon/cod2x.h').read_text(), re.M)[1]
+pins = re.findall(r'^#define COD2X_RELEASE "([^"]+)"',
+                  (ROOT / 'src/PC/qcommon/cod2x.h').read_text(), re.M)
+cod2x_release = pins[-1] if '-DCOD2_CODX_147=1' in flags else pins[0]
 
 
 def function(source, name):

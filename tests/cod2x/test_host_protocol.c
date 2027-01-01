@@ -649,6 +649,7 @@ int main(void)
     local.type = NA_BOT;
     connect_case(COD2X_REVISION,118,0,"",local,1,0);
     reject_case(115,COD2X_REVISION,hwid,"error\nEXE_SERVER_IS_DIFFERENT_VER\x15" COD2X_RELEASE "\n\nYour version is 1.0\nYou need version 1.3 and CoD2x\n");
+    reject_case(116,COD2X_REVISION,hwid,"error\nEXE_SERVER_IS_DIFFERENT_VER\x15" COD2X_RELEASE "\n\nYour version is 1.1\nYou need version 1.3 and CoD2x\n");
     reject_case(117,COD2X_REVISION,hwid,"error\nEXE_SERVER_IS_DIFFERENT_VER\x15" COD2X_RELEASE "\n\nYour version is 1.2\nYou need version 1.3 and CoD2x\n");
     reject_case(120,COD2X_REVISION,hwid,"error\nEXE_SERVER_IS_DIFFERENT_VER\x15" COD2X_RELEASE "\n\nYour CoD2 version is unknown\n");
     reject_case(118,0,hwid,"error\nEXE_SERVER_IS_DIFFERENT_VER\x15" COD2X_RELEASE "\n\nDownload CoD2x at:\nhttp://cod2x.me/\n");
@@ -665,9 +666,11 @@ int main(void)
     reject_host_case(6,115,6,hwid,"error\nEXE_SERVER_IS_DIFFERENT_VER\x15" "1.4.6.8\n\nYour version is 1.0\nYou need version 1.3 and CoD2x\n");
 #if defined(COD2_CODX_147) && COD2_CODX_147
     Verify(ConfiguredCod2x_HostRevision() == 7, "opt-in host revision is seven");
-    Verify(COD2X_REVISION == 6, "client revision remains six");
+    Verify(COD2X_REVISION == 7, "opt-in client revision is seven");
+    Verify(!strcmp(ConfiguredCod2x_HostRelease(), COD2X_RELEASE), "client and host pins agree");
+    connect_case(0,118,7,hwid,remote,1,123);
     reject_host_case(7,118,6,hwid,"error\nEXE_SERVER_IS_DIFFERENT_VER\x15"
-                     "1.4.7.1-test.1\n\nUpdate CoD2x to version 1.4.7.1-test.1 or above\n");
+                     "1.4.7.1-test.3\n\nUpdate CoD2x to version 1.4.7.1-test.3 or above\n");
     connect_case(7,118,7,hwid,remote,1,-2033168971);
     connect_case(7,118,8,hwid,remote,1,-2033168971);
     script_147();

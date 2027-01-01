@@ -434,7 +434,11 @@ void Cod2x_FeaturesClientState(int state)
     }
     if (!game)
         return;
-    if (game->current.integer > 0 && changed && state <= CA_CONNECTED) {
+    if (game->current.integer > 0 && changed && state <= CA_CONNECTED
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        && !Cod2x_ServerGameVersion()
+#endif
+    ) {
         Dvar_SetInt(game, 0);
         game->modified = 1;
     }

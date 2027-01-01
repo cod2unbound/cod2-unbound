@@ -140,6 +140,10 @@ char *Info_ValueForKey(const char *s, const char *key)
 {
     return !strcmp(key, "sv_hideServerIp") && !strcmp(s, "\\sv_hideServerIp\\1") ? (char *)"1" : (char *)"";
 }
+#if defined(COD2_CODX_147) && COD2_CODX_147
+static int listenRevision;
+int Cod2x_ServerGameVersion(void) { return listenRevision; }
+#endif
 static int serverRevision = 6;
 int Cod2x_GameVersion(void) { return serverRevision; }
 /* The revision this build runs as. The text codes are tested as the build that has them (7);
@@ -263,6 +267,15 @@ int main(void)
             Cod2x_FeaturesClientState(state);
             assert(game->current.integer == 0 && !game->modified);
         }
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        listenRevision = game->current.integer = 7;
+        Cod2x_FeaturesClientState(CA_CONNECTING);
+        Cod2x_FeaturesClientState(CA_CONNECTED);
+        assert(game->current.integer == 7);
+        listenRevision = 0;
+        Cod2x_FeaturesClientState(CA_DISCONNECTED);
+        assert(!game->current.integer);
+#endif
         dvar_t *join = (dvar_t *)Dvar_RegisterInt("ui_joinGametype", 3, 0, 10, 0);
         int priorSets = setterCalls;
         Cod2x_IwdFrame(CA_DISCONNECTED); /* First observed disconnected frame counts. */

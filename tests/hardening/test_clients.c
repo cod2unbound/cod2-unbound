@@ -56,6 +56,9 @@ void SV_ArchiveSnapshot(void) {}
 void SV_SendClientMessages(void) {}
 void SV_MasterHeartbeat(const char *name) { (void)name; }
 void SV_Cod2xFrame(void) {}
+#if defined(COD2_CODX_147) && COD2_CODX_147
+void SV_Cod2xRunScriptKicks(void) {}
+#endif
 void SV_DropClient(client_t *drop, const char *reason)
 {
     CHECK(!strcmp(reason, "EXE_TIMEDOUT"));
