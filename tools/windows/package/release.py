@@ -189,6 +189,7 @@ def build_engine(edition, is_client, tree, work, version, company, jobs):
         "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
         "-DCOD2_WIN32_LEGACY=OFF", f"-DCOD2_WIN32_CLIENT={on_off}",
         f"-DCOD2_WIN32_D3D9={on_off}", f"-DCOD2_FEATURE_CFLAGS={features}",
+        *(["-DCOD2_CODX_147=ON"] if features and os.environ.get("COD2_CODX_147") == "1" else []),
         f"-DCOD2_GIT_HASH={os.environ['COD2_WINDOWS_COMMIT']}",
         f"-DCOD2_PRODUCT_VERSION={os.environ['COD2_PRODUCT_VERSION']}",
         f"-DCOD2_WINDOWS_COMPANY={company}",
