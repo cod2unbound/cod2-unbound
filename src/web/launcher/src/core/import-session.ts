@@ -183,6 +183,14 @@ export class ConfigImportSession {
     this.#refresh()
   }
 
+  #document(file: string) {
+    const document = this.#documents.get(file)
+    if (!document) {
+      throw new ConfigImportSessionError("invalidBundle")
+    }
+    return document
+  }
+
   get target(): ConfigImportTarget {
     return this.#target
   }
@@ -295,7 +303,7 @@ export class ConfigImportSession {
           size++
         }
         const start = size
-        parts.push(this.#documents.get(file)!.bytes.subarray(span.start, span.end), Uint8Array.of(10))
+        parts.push(this.#document(file).bytes.subarray(span.start, span.end), Uint8Array.of(10))
         size += span.end - span.start + 1
         if (size > maxConfigBytes) {
           throw new ConfigImportError("tooLarge")
@@ -338,7 +346,7 @@ export class ConfigImportSession {
       newMetadata(this.#target.kind === "newLoadout" ? this.#target.displayName : "", { origin: this.origin })
     const lastImportedValues = new Map(metadata.lastImportedValues)
     for (const { candidate } of chosen) {
-      const assignment = this.#assignment(candidate.command, this.#documents.get(candidate.location.file)!)
+      const assignment = this.#assignment(candidate.command, this.#document(candidate.location.file))
       if (assignment) {
         lastImportedValues.set(assignment.name, latin1(assignment.value))
       }
@@ -418,7 +426,7 @@ export class ConfigImportSession {
       location: { file, span },
       reasons,
     } = candidate
-    const document = this.#documents.get(file)!
+    const document = this.#document(file)
     const secret = reasons.includes("credential")
     const assignment = this.#assignment(command, document)
     const binding = command.kind === "bind" ? commandBinding(command, document) : null

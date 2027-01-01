@@ -224,8 +224,8 @@ export function displaySetting(spec: ConfigSettingSpec, value: string | null): s
       (left, right) => (leadingNumber(left) ?? 0) - (leadingNumber(right) ?? 0) || (left < right ? -1 : 1)
     )
     .find((key) => sameSetting(spec, key, value))
-  if (label !== undefined) {
-    const title = labels![label]
+  if (labels && label !== undefined) {
+    const title = labels[label]
     return number !== null && unit ? `${title} (${formatNumber(number, type === "int")} ${unit})` : title
   }
   if (type === "bool") {
@@ -263,7 +263,7 @@ export function mousePitch(value: string | null, inverted: boolean): string {
   if (number === 0) {
     return "0"
   }
-  const magnitude = number === null ? "0.022" : /^[+-]?([\d.]+(?:[eE][+-]?\d+)?)/.exec(text)![1]
+  const magnitude = (number === null ? null : /^[+-]?([\d.]+(?:[eE][+-]?\d+)?)/.exec(text)?.[1]) ?? "0.022"
   return inverted ? `-${magnitude}` : magnitude
 }
 

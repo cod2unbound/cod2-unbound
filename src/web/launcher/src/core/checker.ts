@@ -146,6 +146,7 @@ export function checkConfig(
 
   for (const { command, location, reasons, set, line } of candidates) {
     const range = location.span
+    const lastStart = set ? last.get(set.name.toLowerCase()) : undefined
     const verb = command.tokens[0].text
     const has = (reason: (typeof reasons)[number]): boolean => reasons.includes(reason)
     // A value that a script runs is code. Changing it here could change what the script does.
@@ -243,8 +244,8 @@ export function checkConfig(
         "A quote is left open or the line is too long, so the game would read something else than what is written.",
         "Can’t be read"
       )
-    } else if (set && last.get(set.name.toLowerCase()) !== range.start) {
-      const winner = lineOf(last.get(set.name.toLowerCase())!)
+    } else if (set && lastStart !== undefined && lastStart !== range.start) {
+      const winner = lineOf(lastStart)
       add(
         "different",
         `${set.name} is set twice`,
@@ -259,7 +260,7 @@ export function checkConfig(
       const maximum = literalNumber(settingMaximum(variant))
       const standard = standardText(settingDefault(variant))
       const below = number !== null && minimum !== null && number < minimum
-      const above = number !== null && maximum !== null && number > maximum
+      const limit = below ? minimum : number !== null && maximum !== null && number > maximum ? maximum : null
       const rule = constraints.find(
         (item) =>
           !item.advisory &&
@@ -280,8 +281,8 @@ export function checkConfig(
           `On a server with cheats off the game puts it back to ${standard}.`,
           "Only works with cheats on"
         )
-      } else if (below || above) {
-        const bound = numberText((below ? minimum : maximum)!)
+      } else if (limit !== null) {
+        const bound = numberText(limit)
         change(
           "different",
           `${name} is ${below ? "below" : "above"} the limit`,
@@ -296,7 +297,7 @@ export function checkConfig(
         rules.evaluate(name, value, [policy.id], dialect).status === "violation"
       ) {
         const { constraint } = rule
-        const title = policy.title.split(" / ").at(-1)!
+        const title = policy.title.split(" / ").at(-1) ?? policy.title
         if (constraint.kind === "range") {
           const [low, high] = [constraint.minimum ?? null, constraint.maximum ?? null]
           const target =
@@ -377,7 +378,7 @@ export function shownLines(report: ConfigCheckReport, ids: ReadonlySet<number>):
     if (isBlank(editedLine(report.bytes, line, fixes))) {
       return { id: line.id, text: line.text, mark: "removed", note: "Removed" }
     }
-    const label = fixes.length === 1 ? fixes[0].fix!.label : ""
+    const label = fixes.length === 1 ? fixes[0].fix.label : ""
     const note = label.startsWith("Set to ")
       ? `Changed to ${label.slice(7)}`
       : label === "Rename"
@@ -385,7 +386,7 @@ export function shownLines(report: ConfigCheckReport, ids: ReadonlySet<number>):
         : "Changed"
     const visible = fixes
       .filter(({ range }) => !line.redactions.some(({ span }) => overlaps(span, range)))
-      .map(({ range, fix }) => ({ span: range, text: fix!.replacement }))
+      .map(({ range, fix }) => ({ span: range, text: fix.replacement }))
     return {
       id: line.id,
       text: shownText(report.bytes, line.range, [...visible, ...line.redactions]),
@@ -395,14 +396,16 @@ export function shownLines(report: ConfigCheckReport, ids: ReadonlySet<number>):
   })
 }
 
+type LineFix = ConfigCheckFinding & { readonly fix: NonNullable<ConfigCheckFinding["fix"]> }
+
 const lineFixes = (
   { findings }: ConfigCheckReport,
   { range }: ConfigCheckLine,
   ids: ReadonlySet<number>
-): Array<ConfigCheckFinding> =>
+): Array<LineFix> =>
   findings.filter(
-    (finding) =>
-      finding.fix &&
+    (finding): finding is LineFix =>
+      finding.fix !== null &&
       ids.has(finding.id) &&
       range.start <= finding.range.start &&
       range.end >= finding.range.end
@@ -414,14 +417,18 @@ const inOrder = (edits: ReadonlyArray<Replacement>): Array<Replacement> =>
 function editedLine(
   bytes: Uint8Array,
   { range }: ConfigCheckLine,
-  fixes: ReadonlyArray<ConfigCheckFinding>
+  fixes: ReadonlyArray<LineFix>
 ): Uint8Array {
   const parts: Array<Uint8Array> = []
   let cursor = range.start
   for (const { span, text } of inOrder(
-    fixes.map(({ range: at, fix }) => ({ span: at, text: fix!.replacement }))
+    fixes.map(({ range: at, fix }) => ({ span: at, text: fix.replacement }))
   )) {
-    parts.push(bytes.subarray(cursor, span.start), latin1Bytes(text ?? "")!)
+    const replacement = latin1Bytes(text ?? "")
+    if (!replacement) {
+      throw new TypeError("The replacement does not fit in a config file.")
+    }
+    parts.push(bytes.subarray(cursor, span.start), replacement)
     cursor = span.end
   }
   return concatBytes(...parts, bytes.subarray(cursor, range.end))
@@ -527,5 +534,5 @@ function editDistance(typed: Uint8Array, other: Uint8Array, limit: number): numb
     beforeLast = previous
     previous = current
   }
-  return previous.at(-1)!
+  return previous.at(-1) ?? limit + 1
 }

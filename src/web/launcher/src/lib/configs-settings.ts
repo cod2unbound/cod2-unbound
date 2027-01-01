@@ -275,7 +275,16 @@ export class RuleBook {
     const broken = evaluation.status === "violation"
     // A rule that allows whatever the game itself allows is nothing to tell.
     const [low, high] = spec.type === "bool" ? [0, 1] : [spec.minimum, spec.maximum]
-    if (kind === "range" && !broken && low !== null && high !== null && minimum! <= low && maximum! >= high) {
+    if (
+      kind === "range" &&
+      !broken &&
+      low !== null &&
+      high !== null &&
+      typeof minimum === "number" &&
+      typeof maximum === "number" &&
+      minimum <= low &&
+      maximum >= high
+    ) {
       return null
     }
     return {

@@ -80,28 +80,30 @@ export function checkConfigText(
       )
     }
   }
-  for (const { kind, tokens } of catalog ? document.commands : []) {
-    if (kind !== "setting" || tokens.length < 3) {
-      continue
-    }
-    const { text: name, span } = tokens[1]
-    const setting = catalog!.setting(name)
-    if (!setting) {
-      add(
-        span,
-        "The game doesn’t register this setting. It keeps the line, but nothing reads it unless a mod does.",
-        false
-      )
-    } else if (
-      setting.availability === "registered" &&
-      setting.variants[dialect] &&
-      !isEditable(setting, dialect)
-    ) {
-      add(
-        span,
-        `The game protects ${setting.title.toLowerCase()} and normally refuses it from a config.`,
-        false
-      )
+  if (catalog) {
+    for (const { kind, tokens } of document.commands) {
+      if (kind !== "setting" || tokens.length < 3) {
+        continue
+      }
+      const { text: name, span } = tokens[1]
+      const setting = catalog.setting(name)
+      if (!setting) {
+        add(
+          span,
+          "The game doesn’t register this setting. It keeps the line, but nothing reads it unless a mod does.",
+          false
+        )
+      } else if (
+        setting.availability === "registered" &&
+        setting.variants[dialect] &&
+        !isEditable(setting, dialect)
+      ) {
+        add(
+          span,
+          `The game protects ${setting.title.toLowerCase()} and normally refuses it from a config.`,
+          false
+        )
+      }
     }
   }
   issues.sort((left, right) => left.line - right.line || left.column - right.column)

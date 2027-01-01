@@ -179,10 +179,11 @@ export function execPath(bytes: Uint8Array): string | null {
     return null
   }
   const segments = name.split("/").filter(Boolean)
-  if (segments.includes(".")) {
+  const leaf = segments.at(-1)
+  if (!leaf || segments.includes(".")) {
     return null
   }
-  const path = segments.join("/") + (segments.at(-1)!.includes(".") ? "" : ".cfg")
+  const path = segments.join("/") + (leaf.includes(".") ? "" : ".cfg")
   return path.length <= 63 ? path : null
 }
 
