@@ -21,6 +21,9 @@ typedef struct {
     unsigned stamp;
     int scroll, maximum, page;
     unsigned content;
+    float width, scale;
+    FontHandle font;
+    int rows;
 } MenuControl;
 
 static MenuControl controls[64];
@@ -32,6 +35,8 @@ static struct {
 } picker;
 
 static void PreviewClear(void);
+static int NewsClick(displayContextDef_t *dc, MenuControl *state);
+static void NewsRemember(MenuControl *, const rectDef_t *, float, float, float, float, const char *);
 
 void UI_Cod2xForgetMenu(menuDef_t *menu)
 {
@@ -78,7 +83,7 @@ static MenuControl *RememberControl(displayContextDef_t *dc, itemDef_t *item)
         if (!c->item || (oldest->item && now - c->stamp > now - oldest->stamp))
             oldest = c;
     }
-    *oldest = (MenuControl){item, item->parent, now, 0, 0, 0, 0};
+    *oldest = (MenuControl){.item = item, .menu = item->parent, .stamp = now};
     return oldest;
 }
 
@@ -280,6 +285,10 @@ qboolean UI_Cod2xControlKey(displayContextDef_t *dc, menuDef_t *menu, int key, q
         if (key != 0xc8)
             continue;
         switch (item->window.ownerDraw) {
+        case 401:
+        case 402:
+        case 403:
+            return NewsClick(dc, c);
         case 503:
             OpenColor(dc, item);
             return 1;
@@ -311,13 +320,25 @@ static void PanelDraw(MenuControl *state, itemDef_t *item, FontHandle font, cons
     unsigned hash = 0;
     for (const unsigned char *p = (const unsigned char *)text; *p; ++p)
         hash = hash * 33 + *p;
-    if (state && hash != state->content) {
-        state->scroll = 0;
+    if (state && (hash != state->content || state->width != width || state->scale != scale || state->font != font)) {
+        state->scroll = state->rows = 0;
         state->content = hash;
+        state->width = width;
+        state->scale = scale;
+        state->font = font;
     }
     int first = state ? state->scroll : 0, row = 0;
     char line[512];
-    while (*text && row < 2048) {
+    int news = item->window.ownerDraw >= 401 && item->window.ownerDraw <= 403;
+    int start = 1;
+    while (*text && row < 8192) {
+        /* Once measured, the rest of a long changelog need not be
+           typeset again on every frame. */
+        if (row >= first+page && (!state || state->rows)) {
+            if (state)
+                row = state->rows;
+            break;
+        }
         int n = 0, space = -1;
         while (text[n] && text[n] != '\n') {
             int bytes = Cod2x_CharBytes(text+n);
@@ -335,9 +356,13 @@ static void PanelDraw(MenuControl *state, itemDef_t *item, FontHandle font, cons
             n += bytes;
         }
         line[n] = 0;
-        if (row >= first && row < first + page && n)
+        if (row >= first && row < first + page && n) {
             UI_DrawText(line, INT_MAX, font, r->x + pad, r->y + height + (row-first)*dy,
                         r->horzAlign, r->vertAlign, scale, color, item->textStyle);
+            if (news && start && (!text[n] || text[n] == '\n'))
+                NewsRemember(state, r, r->x + pad, r->y+(row-first)*dy, UI_TextWidth(line, 0, font, scale), dy, line);
+        }
+        start = text[n] == '\n';
         text += n;
         while (*text == ' ' || *text == '\r')
             ++text;
@@ -346,6 +371,7 @@ static void PanelDraw(MenuControl *state, itemDef_t *item, FontHandle font, cons
         ++row;
     }
     if (state) {
+        state->rows = row;
         state->page = page;
         state->maximum = row > page ? row - page : 0;
         if (state->scroll > state->maximum)
@@ -401,6 +427,8 @@ static void PanelFormat(char *dst, int size, const char *input)
     }
     dst[pos] = 0;
 }
+
+#include "ui_cod2x_news147.inc"
 
 static void OptionHelp(char *out, int size)
 {
@@ -475,7 +503,7 @@ static void NamePreview(itemDef_t *item, FontHandle font, const float *color)
 qboolean UI_Cod2xControlPaint(displayContextDef_t *dc, itemDef_t *item, FontHandle font, const float *color)
 {
     int id = item->window.ownerDraw;
-    if ((id < 404 || id > 414) && id != 501 && (id < 503 || id > 505))
+    if ((id < 401 || id > 414) && id != 501 && (id < 503 || id > 505))
         return 0;
     const rectDef_t *r = item->window.rect;
     if (!(r->w > 0 && r->h > 0) || !item->parent)
@@ -500,6 +528,10 @@ qboolean UI_Cod2xControlPaint(displayContextDef_t *dc, itemDef_t *item, FontHand
     float u, v;
     int focused = Menu_GetFocused(dc) == item->parent;
     MenuControl *state = focused ? RememberControl(dc, item) : NULL;
+    if (id >= 401 && id <= 403) {
+        NewsDraw(dc, state, item, font, color);
+        return 1;
+    }
     if (id == 408) {
         NamePreview(item, font, color);
         return 1;

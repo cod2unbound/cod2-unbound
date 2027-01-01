@@ -952,6 +952,47 @@ static void testPreviews(void)
     puts("PASS HUD, console and team previews, sky, patch sampling, cache and truncated picture");
 }
 
+#include "PC/qcommon/cod2x_news147.h"
+static Cod2xNews feed;
+static int openedNews;
+const Cod2xNews *Cod2x_MenuNews(int panel) { return &feed; }
+int Sys_OpenWebPage(const char *url)
+{
+    assert(!strcmp(url, "https://example.invalid/news"));
+    ++openedNews;
+    return 1;
+}
+static void testNews(void)
+{
+    reset();
+    feed.generation = feed.events = feed.posts = 1;
+    strcpy(feed.event[0].title, "Cup");
+    strcpy(feed.event[0].start, "2099-12-31T23:59:59.000Z");
+    strcpy(feed.event[0].url, "https://name@example.invalid/");
+    strcpy(feed.post[0].body, "Today");
+    strcpy(feed.post[0].url, "https://example.invalid/news");
+    assert(load(
+        "menudef { name main fullscreen 1 rect 0 0 640 480 0 0 "
+        "itemdef { name news rect 10 10 400 240 0 0 visible 1 textscale 1 decoration ownerdraw 401 } }"));
+    assert(Menus_OpenByName(dc, "main"));
+    paint();
+    const draw_t *link = findDraw(feed.post[0].url);
+    assert(findDraw("Today") && link && !findDraw(feed.event[0].url) && !openedNews);
+    int countdown = 0;
+    for (int i = 0; i < drawCount; ++i)
+        if (strstr(draws[i].text, " (") && strstr(draws[i].text, ")"))
+            ++countdown;
+    assert(countdown == 1);
+    dc->cursorx = link->x+5;
+    dc->cursory = link->y-3;
+    strcpy(feed.post[0].url, "https://different.invalid");
+    assert(UI_Cod2xControlKey(dc, Menu_GetFocused(dc), MOUSE1, 1));
+    assert(openedNews == 1);
+    dc->realTime += 300;
+    assert(!UI_Cod2xControlKey(dc, Menu_GetFocused(dc), MOUSE1, 1) && openedNews == 1);
+    puts("PASS announcements, countdown, visible address, stale click and URL checks");
+}
+
 static void testPanels(void)
 {
     reset();
@@ -1635,6 +1676,7 @@ int main(int argc, char **argv)
     testControls();
     testCustomBinds();
     testPanels();
+    testNews();
     testPreviews();
     testConfigEditor();
     testRecordings();

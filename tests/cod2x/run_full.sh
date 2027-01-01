@@ -52,6 +52,9 @@ done
 clang $flags tests/cod2x/test_features_engine.c src/PC/qcommon/cod2x_features.c src/PC/qcommon/cod2x_text.c src/PC/qcommon/cod2x_protocol.c \
     src/PC/qcommon/cod2x_policy.c src/PC/qcommon/cod2x_json.c -o "$work/features-engine"
 "$work/features-engine"
+clang $flags -DCOD2_CODX_147=1 tests/cod2x/test_features_engine.c src/PC/qcommon/cod2x_features.c src/PC/qcommon/cod2x_text.c src/PC/qcommon/cod2x_protocol.c \
+    src/PC/qcommon/cod2x_policy.c src/PC/qcommon/cod2x_json.c -o "$work/features-engine147"
+"$work/features-engine147"
 clang $flags -Wl,-dead_strip tests/cod2x/test_radar_engine.c -o "$work/radar-engine"
 "$work/radar-engine"
 clang $flags tests/cod2x/test_pose.c -o "$work/pose"

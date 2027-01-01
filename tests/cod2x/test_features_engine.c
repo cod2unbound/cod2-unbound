@@ -179,6 +179,10 @@ const char *NET_AdrToString(netadr_t a) { (void)a; return ""; }
 qboolean NET_StringToAdr(const char *s, netadr_t *a) { (void)s; memset(a, 0, sizeof(*a)); a->type = NA_IP; return resolveUpdate; }
 qboolean NET_CompareBaseAdr(netadr_t a, netadr_t b) { (void)a, (void)b; return 0; }
 Bool NET_OutOfBandPrint(netsrc_t sock, netadr_t adr, const char *data) { (void)sock, (void)adr, (void)data; ++udpSends; return 1; }
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_news147.h"
+#include "PC/qcommon/cod2x_json.h"
+#endif
 static Cod2xHttpDone updateDone;
 static void *updateContext;
 int Cod2x_HttpStart(const Cod2xHttpRequest *request, Cod2xHttpDone done, void *context)
@@ -434,9 +438,40 @@ int main(void)
         Cod2xHttpResponse response = {0};
         response.status = 200;
         response.body = "{\"update\":{\"available\":2,\"url\":\"https://example.invalid/upstream.dll\",\"version\":\"9.0\"}}";
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        response.body = "{\"update\":{\"available\":2,\"url\":\"https://example.invalid/release\",\"version\":\"9.0\","
+                        "\"changeList\":[\"Fix one\",\"Fix two\"]},\"announcements\":[{},"
+                        "{\"title\":\"Today\",\"url\":\"https://example.invalid/news\"}],"
+                        "\"events\":[{\"body\":\"Cup\",\"startsAt\":\"2027-01-02T00:00:00Z\"}]}";
+#endif
         Cod2x_FeaturesUpdateFrame();
         assert(updateDone);
         updateDone(updateContext, &response);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        char nested[4097];
+        memset(nested, '[', 2048);
+        memset(nested+2048, ']', 2048);
+        nested[4096] = 0;
+        assert(!Cod2x_JsonFind(nested, "$", NULL));
+        const Cod2xNews *news = Cod2x_MenuNews(401);
+        assert(news->events == 1 && news->posts == 1 && !strcmp(news->post[0].title, "Today"));
+        assert(!strcmp(news->event[0].body, "Cup") && !strcmp(news->changes, "Fix one\nFix two\n"));
+        Cod2xHttpDone savedDone = updateDone;
+        void *savedContext = updateContext;
+        int requests = httpStarts;
+        Cod2x_MenuNews(403);
+        Cod2x_MenuNews(403);
+        assert(httpStarts == requests+1);
+        response.body = "{\"versions\":[{\"version\":\"9.0\",\"notes\":\"New\"},"
+                        "{\"version\":\"" COD2X_RELEASE "\",\"notes\":\"Current\"}]}";
+        updateDone(updateContext, &response);
+        assert(strstr(news->versions, "Current") && strstr(news->versions, "New") &&
+               strstr(news->versions, "Current") < strstr(news->versions, "New"));
+        Cod2x_MenuNews(403);
+        assert(httpStarts == requests+1);
+        updateDone = savedDone;
+        updateContext = savedContext;
+#endif
         errorCount = 0;
         Cod2x_FeaturesClientState(CA_CONNECTING);
         assert(errorCount == 0);

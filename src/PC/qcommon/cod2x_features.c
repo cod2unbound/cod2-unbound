@@ -125,6 +125,9 @@ extern char *Cmd_Argv(int);
 extern void Com_Printf(const char *, ...);
 extern void Com_Error(int, const char *, ...);
 
+#if defined(COD2_CODX_147) && COD2_CODX_147 && !defined(DEDICATED)
+#include "cod2x_news147.inc"
+#endif
 static const dvar_t *thirdPersonMode, *debugBullets;
 /* The CoD2x release whose client behaviour this implements. */
 #define COD2X_APP_VERSION COD2X_RELEASE
@@ -787,6 +790,9 @@ static void Cod2x_UpdateCheck(void)
     request.timeoutMs = 5000;
     request.connectTimeoutMs = 5000;
     Com_Printf("Auto-Updater: Checking for updates...\n");
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    request.maxBody = 1024*1024;
+#endif
     updateRunning = Cod2x_HttpStart(&request, Cod2x_UpdateDone, NULL);
     Cod2x_TextFree(&body);
     if (!updateRunning)
@@ -935,6 +941,9 @@ static void Cod2x_UpdateDone(void *context, const Cod2xHttpResponse *response)
             Cod2x_Log("[UPDATER-HTTPS] Failed to parse response: %s", response->body);
         } else {
             Cod2x_Log("[UPDATER-HTTPS] available=%d version='%s' url='%s'", available[0] - '0', version, url);
+#if defined(COD2_CODX_147) && COD2_CODX_147 && !defined(DEDICATED)
+            NewsUpdate(response->body, available[0] != '0');
+#endif
             Cod2x_UpdateAnswer(available[0] - '0', url, version);
             return;
         }
