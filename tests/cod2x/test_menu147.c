@@ -293,7 +293,8 @@ void Key_KeynumToStringBuf(int key, char *buffer, int size) { snprintf(buffer, (
 void Key_SetBinding(int key, const char *binding) { assert(key >= 0 && key < 256); snprintf(bindings[key], 1024, "%s", binding); }
 int Key_GetCatcher(void) { return catcher; }
 void Key_SetCatcher(int value) { catcher = value; }
-void Cbuf_ExecuteText(int when, const char *text) { (void)when; (void)text; }
+static char lastCommand[1024];
+void Cbuf_ExecuteText(int when, const char *text) { (void)when; snprintf(lastCommand,sizeof(lastCommand),"%s",text); }
 int CIN_PlayCinematic(const char *name, int x, int y, int w, int h, int flags) { (void)name; (void)x; (void)y; (void)w; (void)h; (void)flags; return -1; }
 e_status CIN_RunCinematic(int handle) { (void)handle; return (e_status)0; }
 e_status CIN_StopCinematic(int handle) { (void)handle; return (e_status)0; }
@@ -1141,6 +1142,70 @@ static void testCustomBinds(void)
     puts("PASS custom bind list, capture, punctuation, conflict, validation, cancel and delete");
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_data147.h"
+static const char *testChannels[COD2X_DATA_COUNT];
+const char *CL_Cod2xDataText(int channel, int *version)
+{
+    assert((unsigned)channel < COD2X_DATA_COUNT);
+    if (version) *version = 1;
+    return testChannels[channel] ? testChannels[channel] : "";
+}
+void GetClientState(uiClientState_t *c) { c->clientNum = 0; }
+
+#endif
+static void testScoreboard(void)
+{
+    reset();
+    assert(!UI_Cod2xDrawBoard(1,0,0,0));
+    assert(load("menudef { name player fullscreen 1 rect 0 0 640 480 0 0 "
+                "itemdef { name table rect 20 20 400 320 0 0 visible 1 decoration ownerdraw 506 } }"));
+    assert(Menus_OpenByName(dc,"player"));
+    const char *teamData = "1|t,allies,Blue+team,,5577cc,12,0,p|t,axis,Red,,aa3300,4,0,p|p,0.0,1.1";
+    testChannels[COD2X_DATA_TEAMS] = teamData;
+    testChannels[COD2X_DATA_BOARD] = "1|w,480,555|o,own|m,player|f,310,200"
+        "|c,name,t,0,l,Name,1,210,220,tmi,l|c,ping,t,40,c,Ping,1,210,220,tm,"
+        "|c,alt,t,40,c,,1,210,220,tmi,,1|c,tag,i,18,c,,1,210,220,tmi,a|b,tint,g,400,300,tmi";
+    testChannels[COD2X_DATA_TABLE] = "0.5,t,,abcdef.250,Jo~2b~2c:24::flag/500/ff0000|1.7,e,,,Mo:-:32:";
+    testChannels[COD2X_DATA_PROGRESS] = "3,allies,axis|flag|1a,H,T2";
+    testChannels[COD2X_DATA_FOOTER] = "rule,tmi,All+clear";
+    testChannels[COD2X_DATA_ACTIONS] = "1|m,player|i,pick,Pick+{name},,t,h|i,bad~3bquit,Unsafe,,a,e";
+    testChannels[COD2X_DATA_ACTION_STATES] = "0.e.0";
+    testChannels[COD2X_DATA_HISTORY] = "18,Map+one";
+    testChannels[COD2X_DATA_FIRST_SNAPSHOT] = "18;1|c,name,t,0,l,Name,1,210,220,m,;;;-1.1,,allies,,Past;1|t,allies,Archived,,,3,0,s";
+    assert(UI_Cod2xDrawBoard(1,0,0,0) && findDraw("Blue team") && findDraw("Jo+,") && findDraw("32"));
+    drawCount = 0;
+    assert(UI_Cod2xDrawBoard(1,1,0,0) && !findDraw("Ping") && !findDraw("24"));
+    paint();
+    assert(findDraw("Map one") && findDraw("All clear") && pictures == 2);
+    hacks.ui_scriptMenuAllowResponse = 1;
+    const draw_t *name = findDraw("Jo+,");
+    assert(name);
+    int y = (int)name->y;
+    clickAt(55,y);
+    paint();
+    assert(findDraw("Pick Jo+,") && !findDraw("Unsafe"));
+    lastCommand[0] = 0;
+    clickAt(56,y+3);
+    assert(strstr(lastCommand,"contextmenu:player:pick:0.5") && !strstr(lastCommand,"quit"));
+    hacks.ui_scriptMenuAllowResponse = 0;
+    clickAt(355,23);
+    paint();
+    assert(findDraw("Past") && !findDraw("Jo+,"));
+    clickAt(44,23);
+    paint();
+    assert(findDraw("Jo+,") && !findDraw("Past"));
+    testChannels[COD2X_DATA_TEAMS] = "1|t,x,,,,0,0,p|p,-1.0";
+    assert(!UI_Cod2xDrawBoard(1,0,0,0));
+    testChannels[COD2X_DATA_TEAMS] = teamData;
+    testChannels[COD2X_DATA_TABLE] = "64.0,t,,,bad";
+    assert(!UI_Cod2xDrawBoard(1,0,0,0));
+    testChannels[COD2X_DATA_TABLE] = "0.0,t,,,bad";
+    assert(!UI_Cod2xDrawBoard(1,0,0,0));
+    memset(testChannels,0,sizeof(testChannels));
+    UI_Cod2xForgetMenu(NULL);
+}
+
 static void testControls(void)
 {
     extern void Menus_Close(displayContextDef_t *, menuDef_t *);
@@ -1737,6 +1802,7 @@ int main(int argc, char **argv)
     testNumbers();
 #if ON
     testEdit();
+    testScoreboard();
     testControls();
     testCustomBinds();
     testPanels();

@@ -34,6 +34,7 @@ static struct {
     int alpha, dragging;
 } picker;
 
+static void ViewClose(menuDef_t *menu);
 static void PreviewClear(void);
 static void PicturesClear(void);
 static int NewsClick(displayContextDef_t *dc, MenuControl *state);
@@ -41,6 +42,7 @@ static void NewsRemember(MenuControl *, const rectDef_t *, float, float, float, 
 
 void UI_Cod2xForgetMenu(menuDef_t *menu)
 {
+    ViewClose(menu);
     if (!menu) {
         PreviewClear();
         PicturesClear();
@@ -116,6 +118,7 @@ static float Unit(float value)
 
 #include "ui_cod2x_preview147.inc"
 #include "ui_cod2x_picture147.inc"
+#include "ui_cod2x_board147.inc"
 
 static int BoxColor(itemDef_t *item, float color[4])
 {
@@ -267,6 +270,13 @@ qboolean UI_Cod2xControlKey(displayContextDef_t *dc, menuDef_t *menu, int key, q
         UI_Cod2xRecordingCommand(dc, key == KEY_ENTER ? "play" : "delete", "");
         return 1;
     }
+    if (key == KEY_ESCAPE && menu == selection.menu && selection.slot >= 0) {
+        if (selection.parent[0])
+            selection.parent[0] = 0;
+        else
+            selection.slot = -1;
+        return 1;
+    }
     if (key == KEY_ESCAPE && menu == picker.popup)
         UI_Cod2xCancelColor();
     for (unsigned i = 0; i < 64; ++i) {
@@ -303,6 +313,8 @@ qboolean UI_Cod2xControlKey(displayContextDef_t *dc, menuDef_t *menu, int key, q
             return 1;
         case 505:
             return ControlReset(item->dvar, 1);
+        case 506:
+            return ViewClick(dc,c,u,v);
         }
     }
     return 0;
@@ -507,7 +519,7 @@ static void NamePreview(itemDef_t *item, FontHandle font, const float *color)
 qboolean UI_Cod2xControlPaint(displayContextDef_t *dc, itemDef_t *item, FontHandle font, const float *color)
 {
     int id = item->window.ownerDraw;
-    if ((id < 401 || id > 414) && (id < 501 || id > 505))
+    if ((id < 401 || id > 414) && (id < 501 || id > 506))
         return 0;
     const rectDef_t *r = item->window.rect;
     if (!(r->w > 0 && r->h > 0) || !item->parent)
@@ -537,6 +549,10 @@ qboolean UI_Cod2xControlPaint(displayContextDef_t *dc, itemDef_t *item, FontHand
     float u, v;
     int focused = Menu_GetFocused(dc) == item->parent;
     MenuControl *state = focused ? RememberControl(dc, item) : NULL;
+    if (id == 506) {
+        ViewMenu(state,item,color[3]);
+        return 1;
+    }
     if (id >= 401 && id <= 403) {
         NewsDraw(dc, state, item, font, color);
         return 1;

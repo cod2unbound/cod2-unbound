@@ -8,6 +8,7 @@
 /* The menu engine of CoD2x 1.4.7. ui_shared_obj.c and ui_shared_mp.c call these
    where the game's own behaviour ends; nothing here runs with the switch off. */
 
+int UI_Cod2xDrawBoard(float fade, int end, int local, int offset);
 void UI_Cod2xEchoText(const char *input, char *out, int size);
 void UI_Cod2xRecordingsInit(void);
 void UI_Cod2xRecordingsFrame(displayContextDef_t *dc);

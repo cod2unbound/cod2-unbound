@@ -65,7 +65,6 @@ static inline int FieldDecode(const char *text, char *out, size_t cap)
 {
     if (!cap)
         return 0;
-    *out = 0;
     size_t n = 0;
     while (*text) {
         int c = (unsigned char)*text++;
@@ -80,8 +79,8 @@ static inline int FieldDecode(const char *text, char *out, size_t cap)
         if (!c || n+1 >= cap)
             return 0;
         out[n++] = (char)c;
-        out[n] = 0;
     }
+    out[n] = 0;
     return 1;
 }
 #endif

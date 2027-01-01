@@ -876,6 +876,13 @@ qboolean CG_DrawScoreboard(void)
         }
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    extern int UI_Cod2xDrawBoard(float fade, int end, int local, int offset);
+    if (UI_Cod2xDrawBoard(fade, cg->predictedPlayerState.pm_type == 5,
+                          cg->predictedPlayerState.clientNum, cg->scoresTop))
+        return 1;
+
+#endif
     {
         const vec_t *cb = (const vec_t *)imp_colorBlack;
         color[0] = cb[0];
