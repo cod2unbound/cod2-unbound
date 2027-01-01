@@ -1,0 +1,19 @@
+# The launcher controller reads only local game archives. Its data
+# converters are checked against the developer tools independently.
+if(NOT EMSCRIPTEN)
+  add_library(campaign_catalogue OBJECT controller/archive.c controller/pack_files.c
+    ${pc}/zlib/unzip.c ${root}/tools/shadergen/sha256.c)
+  campaign_settings(campaign_catalogue)
+  target_link_libraries(campaign_catalogue PUBLIC ${campaign_zlib})
+  if(BUILD_TESTING AND CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    function(campaign_conversion_test section)
+      campaign_target(campaign_${section}_test controller/${section}_test.c ${ARGN})
+      target_link_libraries(campaign_${section}_test PRIVATE campaign_catalogue)
+      if(NOT CMAKE_CROSSCOMPILING)
+        add_test(NAME ${section} COMMAND "${Python3_EXECUTABLE}" -B
+          "${CMAKE_CURRENT_SOURCE_DIR}/controller/${section}_test.py" "$<TARGET_FILE:campaign_${section}_test>")
+      endif()
+    endfunction()
+    campaign_conversion_test(archive)
+  endif()
+endif()

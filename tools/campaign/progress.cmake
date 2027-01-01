@@ -11,3 +11,5 @@ if(BUILD_TESTING AND CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   add_test(NAME progress COMMAND "${Python3_EXECUTABLE}" -B
     "${CMAKE_CURRENT_SOURCE_DIR}/progress_test.py" "$<TARGET_FILE_DIR:campaign_progress>")
 endif()
+
+include(controller.cmake)

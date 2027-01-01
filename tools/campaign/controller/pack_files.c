@@ -1,0 +1,97 @@
+/* Only inspect the supplied main folder. No mod search or loose assets. */
+#include "archive.h"
+#include "../checksum.h"
+#include <dirent.h>
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
+
+FILE *FS_FileOpen(const char *path, const char *mode)
+{
+    if (strcmp(mode, "rb")) return NULL;
+#ifdef _WIN32
+    wchar_t wide[4096];
+    if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, wide, 4096)) return NULL;
+    return _wfopen(wide, L"rb");
+#else
+    return fopen(path, mode);
+#endif
+}
+
+size_t FS_FileRead(void *p, size_t size, size_t n, FILE *file) { return fread(p, size, n, file); }
+int FS_FileSeek(FILE *file, long offset, int origin) { return fseek(file, offset, origin); }
+int FS_FileClose(FILE *file) { return fclose(file); }
+uint32_t SpMemberCRC(const unsigned char *p, size_t size) { return SpChecksum(p, size); }
+
+static int Compare(const void *a, const void *b) { return strcmp(a, b); }
+
+static int Number(const char *s)
+{
+    return strlen(s) == 6 && strspn(s, "0123456789") == 2 && !strcmp(s + 2, ".iwd");
+}
+
+int SpListPacks(const char *main, char names[][SP_PACK_NAME], unsigned *numbered, int *english)
+{
+#ifdef _WIN32
+    wchar_t wide[4096];
+    if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, main, -1, wide, 4096)) return 0;
+    _WDIR *dir = _wopendir(wide);
+#else
+    DIR *dir = opendir(main);
+#endif
+    if (!dir) return 0;
+    char language[SP_PACK_NAME] = "";
+    unsigned stock = 0, voices = 0;
+    int ok = 0;
+    for (;;) {
+        errno = 0;
+#ifdef _WIN32
+        struct _wdirent *entry = _wreaddir(dir);
+        if (!entry) { ok = !errno; break; }
+        char name[SP_PACK_NAME];
+        if (!WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, entry->d_name, -1,
+                                 name, sizeof(name), NULL, NULL)) continue;
+#else
+        struct dirent *entry = readdir(dir);
+        if (!entry) { ok = !errno; break; }
+        const char *name = entry->d_name;
+#endif
+        if (strlen(name) >= SP_PACK_NAME) continue;
+        if (!strncmp(name, "iw_", 3) && Number(name + 3)) {
+            if (stock == 100) break;
+            strcpy(names[stock++], name);
+        } else if (!strncmp(name, "localized_", 10)) {
+            const char *p = name + 10;
+            size_t n = strspn(p, "abcdefghijklmnopqrstuvwxyz");
+            if (!n || strncmp(p + n, "_iw", 3) || !Number(p + n + 3)) continue;
+            char locale[SP_PACK_NAME];
+            memcpy(locale, p, n);
+            locale[n] = 0;
+            if (strcmp(locale, language)) {
+                if (*language && (!strcmp(language, "english") ||
+                    (strcmp(locale, "english") && strcmp(locale, language) > 0))) continue;
+                strcpy(language, locale);
+                voices = 0;
+            }
+            if (voices == 100) break;
+            strcpy(names[100 + voices++], name);
+        }
+    }
+#ifdef _WIN32
+    _wclosedir(dir);
+#else
+    closedir(dir);
+#endif
+    if (!ok || !stock) return 0;
+    *numbered = stock;
+    *english = !strcmp(language, "english");
+    memmove(names + stock, names + 100, voices * SP_PACK_NAME);
+    qsort(names, stock, SP_PACK_NAME, Compare);
+    qsort(names + stock, voices, SP_PACK_NAME, Compare);
+    return stock + voices;
+}
