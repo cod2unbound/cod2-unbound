@@ -4,6 +4,12 @@
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include <string.h>
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#define COD2X_LIGHT_PREFIX '&'
+#else
+#define COD2X_LIGHT_PREFIX '#'
+#endif
+
 /* ---- Text codes (CoD2x src/mss32/text.cpp, src/shared/shared.cpp) ----------
    Besides the vanilla ^0-^9, CoD2x reads $N, #N and @N as dark, light and deep
    shades of ten colour families, $* $- as rainbow on/off, @+ @= @- as bold,
@@ -14,7 +20,7 @@ static char Cod2x_StyleCode(char prefix, char symbol)
 {
     static const char styles[][3] = {
         {'$', '*', '*'}, {'$', '-', '!'}, {'@', '+', '+'}, {'@', '=', '='},
-        {'@', '-', '-'}, {'#', '_', '_'}, {'#', '-', '.'},
+        {'@', '-', '-'}, {COD2X_LIGHT_PREFIX, '_', '_'}, {COD2X_LIGHT_PREFIX, '-', '.'},
     };
     size_t i;
     for (i = 0; i < sizeof(styles) / sizeof(styles[0]); ++i)
@@ -67,23 +73,27 @@ int Cod2x_TextCode(const char *p, char *code)
     }
     if (!Cod2x_TextEnabled())
         return 0;
-    shade = p[0] == '$' ? 0 : p[0] == '#' ? 1 : p[0] == '@' ? 2 : -1;
+    shade = p[0] == '$' ? 0 : p[0] == COD2X_LIGHT_PREFIX ? 1 : p[0] == '@' ? 2 : -1;
     if (shade < 0)
         return 0;
+#if !defined(COD2_CODX_147) || !COD2_CODX_147
     if (p[1] == p[0] && p[2] >= '0' && p[2] <= '9' && p[3] >= '0' && p[3] <= '9') {
         int index = shade * 10 + p[3] - '0';
         *code = (char)(index < 20 ? 'a' + index : 'A' + index - 20);
         return 4;
     }
+#endif
     if (p[1] >= '0' && p[1] <= '9') {
         int index = shade * 10 + p[1] - '0';
         *code = (char)(index < 20 ? 'a' + index : 'A' + index - 20);
         return 2;
     }
+#if !defined(COD2_CODX_147) || !COD2_CODX_147
     if (p[1] == p[0] && p[2] && p[3] == p[2] && Cod2x_StyleCode(p[0], p[2])) {
         *code = Cod2x_StyleCode(p[0], p[2]);
         return 4;
     }
+#endif
     if (Cod2x_StyleCode(p[0], p[1])) {
         *code = Cod2x_StyleCode(p[0], p[1]);
         return 2;

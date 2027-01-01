@@ -231,13 +231,20 @@ static void CG_Cod2xChatState(Cod2xChatState *state, char code)
     }
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_text147.h"
+#endif
 static int CG_Cod2xColorText(char code, char *out)
 {
     if (code >= 'a' && code <= 'j') {
         out[0] = '$';
         out[1] = (char)('0' + code - 'a');
     } else if (code >= 'k' && code <= 't') {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        out[0] = '&';
+#else
         out[0] = '#';
+#endif
         out[1] = (char)('0' + code - 'k');
     } else if (code >= 'A' && code <= 'J') {
         out[0] = '@';
@@ -256,7 +263,11 @@ static int CG_Cod2xChatPrefix(const Cod2xChatState *state, char *out)
     char *p = out;
     if (state->bar) {
         p += CG_Cod2xColorText(state->bar, p);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        *p++ = '&';
+#else
         *p++ = '#';
+#endif
         *p++ = '_';
     }
     if (!state->bar || state->color != '7')
@@ -322,7 +333,14 @@ static void __attribute_regparm__(1) CG_AddToTeamChat(const char *str)
             lastSpace = dst;
             spaceCodes = codes;
         }
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        length = Cod2x_CharBytes(str);
+        memcpy(dst, str, (size_t)length);
+        dst += length;
+        str += length;
+#else
         *dst++ = *str++;
+#endif
         len++;
     }
 
@@ -979,11 +997,16 @@ static void CG_ServerCommandChat(const char *context, qboolean addToTeamChat)
 
     if (addToTeamChat) {
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        /* The host strips player names. A mod may choose its own chat layout. */
+        CG_AddToTeamChat(message);
+#else
         /* CoD2x text.cpp: the name in the chat shows in its team colour, without its own codes. */
         char line[sizeof(message)];
         I_strncpyz(line, message, sizeof(line));
         Cod2x_StripChatName(line);
         CG_AddToTeamChat(line);
+#endif
 #else
         CG_AddToTeamChat(message);
 #endif

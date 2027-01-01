@@ -1,6 +1,7 @@
 #include "ui_cod2x_menu.h"
 
 #if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_text147.h"
 #include <float.h>
 #include <limits.h>
 #include <math.h>
@@ -344,13 +345,17 @@ enum { KEY_TAB = 9, KEY_ENTER = 0xd, KEY_ESCAPE = 0x1b, KEY_UP = 0x9a, KEY_DOWN 
 
 int UI_Cod2xCharAt(const char *text, int pos)
 {
-    return text[pos] != '\0';
+    return Cod2x_CharBytes(text + pos);
 }
 
 int UI_Cod2xCharBefore(const char *text, int pos)
 {
-    (void)text;
-    return pos > 0;
+    int start = pos - 1;
+    if (pos <= 0)
+        return 0;
+    while (start > 0 && pos - start < 4 && ((unsigned char)text[start] & 0xc0) == 0x80)
+        --start;
+    return start + Cod2x_CharBytes(text + start) == pos ? pos - start : 1;
 }
 
 /* The next piece of text that holds no code: every character a code can start with
@@ -366,13 +371,13 @@ static int Cod2x_LiteralPiece(const char *text, int length, char *piece, int siz
         SEH_ReadCharFromString(&next, NULL);
         bytes = (int)(next - (text + used));
         if (bytes > length - used)
-            bytes = length - used;
+            break;
         if (used + bytes >= size)
             break;
         memcpy(piece + used, text + used, (size_t)bytes);
         used += bytes;
         ++*chars;
-        if (bytes == 1 && strchr("^$#@", text[used - 1]))
+        if (bytes == 1 && strchr("^$&@", text[used - 1]))
             break;
     }
     piece[used] = '\0';
@@ -433,7 +438,7 @@ static int Cod2x_EditText(const itemDef_t *item, const editFieldDef_t *edit, cha
     I_strncpyz(text, Dvar_GetVariantString(item->dvar), COD2X_EDIT_SIZE);
     length = (int)strlen(text);
     if (edit->maxChars > 0 && length > edit->maxChars) {
-        length = edit->maxChars;
+        length = Cod2x_WholeBytes(text, edit->maxChars);
         text[length] = '\0';
     }
     return length;
@@ -450,6 +455,8 @@ static void Cod2x_PlaceCursor(itemDef_t *item, editFieldDef_t *edit, const char 
         cursor = length;
     if (offset < 0 || offset > length)
         offset = 0;
+    cursor = Cod2x_WholeBytes(text, cursor);
+    offset = Cod2x_WholeBytes(text, offset);
     if (offset > cursor)
         offset = cursor;
     while (edit->maxPaintChars > 0 && cursor - offset > edit->maxPaintChars)
@@ -587,6 +594,7 @@ qboolean UI_Cod2xEditKey(displayContextDef_t *dc, itemDef_t *item, int key)
     cursor = item->cursorPos[0];
     if (cursor < 0 || cursor > length)
         cursor = length;
+    cursor = Cod2x_WholeBytes(text, cursor);
     fixed = Cod2x_IsNumberForm(item->dvar);
 
     if (key == (KEY_CHAR | 8)) {

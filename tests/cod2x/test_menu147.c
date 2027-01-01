@@ -859,6 +859,19 @@ static void testEdit(void)
     paint();
     assert(findDraw("1234")->cursor == 4);
 
+    field("4", "^1", "");
+    point(110, 105);
+    press(13);
+    press(K_HOME);
+    typeText("é\xf0\x9f\x90\x92");
+    assert(cursor() == 6);
+    press(LEFT);
+    assert(cursor() == 2);
+    press(DEL);
+    assert(!strcmp(value(), "é^1"));
+    press(K_CHAR | 8);
+    assert(!strcmp(value(), "^1") && cursor() == 0);
+
     /* maxChars, and moving on to the next field when it is full. */
     field("4", "ab", "maxChars 3");
     press(DOWN);

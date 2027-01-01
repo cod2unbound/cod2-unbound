@@ -746,7 +746,9 @@ void G_Say(gentity_t *ent, gentity_t *target, int mode, const char *chatText)
     /* Names keep their colours only on the scoreboard, as on CoD2x servers. */
     SV_Cod2xStripTextCodes(cleanname, cleanname, strlen(cleanname) + 1);
 #endif
+#if !defined(COD2_CODX_147) || !COD2_CODX_147
     I_CleanStr(cleanname);
+#endif
 
     switch (ent->client->sess.cs.team) {
     case TEAM_AXIS:

@@ -203,8 +203,34 @@ static void execute(const char *cmd, const char *a, const char *b)
     assert(0);
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_text147.h"
+
+static void testNames(void)
+{
+    char name[32], line[] = "^$19&1@+Tom@- #1";
+    unsigned int c;
+    Cod2x_StripCodes(line, line, sizeof(line));
+    assert(!strcmp(line, "Tom #1"));
+    Cod2x_CleanName("  ^0René    10%&&1\x14", name);
+    assert(!strcmp(name, "^0René   10" COD2X_PERCENT "&1."));
+    Cod2x_CleanName("$1@+&_&-^2", name);
+    assert(!strcmp(name, "UnnamedPlayer"));
+    Cod2x_CleanName("123456789012345678901234567890é", name);
+    assert(strlen(name) == 30);
+    Cod2x_CleanName("a\x92%", name);
+    assert(!strcmp(name, "a\x92."));
+    assert(Cod2x_ReadScalar("\xf0\x9f\x90\x92", &c) == 4 && c == 0x1f412);
+    assert(!Cod2x_IsUtf8("\xc0\x80") && !Cod2x_IsUtf8("\xed\xa0\x80"));
+    assert(!Cod2x_IsUtf8("\xf4\x90\x80\x80") && !Cod2x_IsUtf8("\xf0\x9f\x90"));
+}
+#endif
+
 int main(void)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    testNames();
+#endif
     const dvar_t *integer = Dvar_RegisterInt("test_int", 7, -100, 100, 0);
     const dvar_t *number = Dvar_RegisterFloat("test_float", .25f, -100, 100, 0);
     dvar_t *cheats = (dvar_t *)Dvar_RegisterBool("sv_cheats", 0, 0);
@@ -301,7 +327,14 @@ int main(void)
         for (revision = 0; revision <= 7; revision += revision ? 1 : 6) {
             Cod2x_FeaturesClientState(CA_ACTIVE);
             serverRevision = revision;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+            assert(!Cod2x_TextCode("#1", &code));
+            assert(Cod2x_TextCode("&1", &code) == (revision >= 7 ? 2 : 0));
+            assert(Cod2x_TextCode("&_", &code) == (revision >= 7 ? 2 : 0));
+            assert(!Cod2x_TextCode("$$11", &code) && !Cod2x_TextCode("@@++", &code));
+#else
             assert(Cod2x_TextCode("#1", &code) == (revision >= 7 ? 2 : 0));
+#endif
             assert(Cod2x_TextCode("$5", &code) == (revision >= 7 ? 2 : 0));
             assert(Cod2x_TextCode("^1", &code) == 2);
             strcpy(line, "^2^1Alice^7: Rank #1");
@@ -312,7 +345,11 @@ int main(void)
         }
         serverRevision = 0;
         Cod2x_FeaturesClientState(CA_DISCONNECTED);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        assert(Cod2x_TextCode("&1", &code) == 2);
+#else
         assert(Cod2x_TextCode("#1", &code) == 2);
+#endif
         /* Running as 1.4.6.8, which has no text codes of its own: none in the menus, none in a game. */
         buildRevision = 6;
         assert(!Cod2x_TextEnabled() && Cod2x_TextCode("#1", &code) == 0 && Cod2x_TextCode("^1", &code) == 2);

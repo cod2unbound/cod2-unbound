@@ -3,6 +3,10 @@
 #include "imports.h"
 #include <string.h>
 #include <stdlib.h>
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_text147.h"
+#endif
+
 /* dvar globals */
 extern const dvar_t *g_inactivity;
 
@@ -781,6 +785,9 @@ void ClientUserinfoChanged(int clientNum)
             const char *name = Info_ValueForKey(userinfo, "name");
             char *shortName = client->sess.newnetname;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+            Cod2x_CleanName(name, shortName);
+#else
             {
                 int len = 0, colorlessLen = 0, spaces = 0;
                 char *dst = shortName;
@@ -833,6 +840,7 @@ void ClientUserinfoChanged(int clientNum)
                 }
             }
 
+#endif
             {
                 char *longName = client->sess.cs.name;
                 goto do_score_update;
@@ -847,6 +855,9 @@ void ClientUserinfoChanged(int clientNum)
 
         {
             const char *name = Info_ValueForKey(userinfo, "name");
+#if defined(COD2_CODX_147) && COD2_CODX_147
+            Cod2x_CleanName(name, longName);
+#else
             int len = 0, colorlessLen = 0, spaces = 0;
             char *dst = longName;
             const char *src = name;
@@ -896,6 +907,7 @@ void ClientUserinfoChanged(int clientNum)
             if (*longName == 0 || colorlessLen == 0) {
                 I_strncpyz(longName, "UnnamedPlayer", 0x1f);
             }
+#endif
         }
 
         I_strncpyz(client->sess.newnetname, longName, 0x20);
