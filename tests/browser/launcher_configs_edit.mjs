@@ -57,6 +57,43 @@ test('a typed number is saved as the game reads it, or refused', () => {
   assert.equal(settings.wordText('plain'), 'plain');
 });
 
+test('the picture switch is an optional, reversible change to just three effects', async () => {
+  const before = 'seta r_Glow "1"\r\nseta r_distortion "1"\r\nseta r_mode "1600x900"\r\n// keep this\r\n';
+  const configs = await loadout(before);
+  const choice = () => settings.pictureEffects(configs.state.current);
+  const steps = configs.state.history.length;
+  assert.deepEqual(choice(), {on:true, mixed:false, locked:false});
+  assert.equal(content(configs), before);
+  await save(configs, settings.setPictureEffects(false));
+  assert.equal(choice().on, false);
+  for (const name of ['r_glow','r_distortion','r_zfeather'])
+    assert.equal(configs.state.current.document.effectiveSetting(name), '0');
+  assert.match(content(configs), /r_mode "1600x900"\r\n\/\/ keep this/);
+  await save(configs, settings.setPictureEffects(false));
+  assert.equal(configs.state.history.length, steps + 1);
+  await save(configs, settings.setPictureEffects(true));
+  for (const name of ['r_glow','r_distortion','r_zfeather'])
+    assert.equal(configs.state.current.document.effectiveSetting(name), '1');
+  assert.equal(configs.state.history.length, steps + 2);
+  await configs.undo();
+  assert.equal(choice().on, false);
+  await configs.undo();
+  assert.equal(content(configs), before);
+
+  await save(configs, settings.setLock(spec('r_zFeather'), true));
+  assert.equal(choice().locked, true);
+  const locked = configs.state.history.length;
+  await save(configs, settings.setPictureEffects(false));
+  assert.equal(content(configs), before);
+  assert.equal(configs.state.history.length, locked);
+  await save(configs, settings.setSetting(spec('r_zFeather'), '0'));
+  assert.deepEqual(choice(), {on:true, mixed:true, locked:true});
+  await save(configs, settings.setLock(spec('r_zFeather'), false));
+  assert.deepEqual(choice(), {on:true, mixed:true, locked:false});
+  await save(configs, settings.setPictureEffects(false));
+  assert.equal(choice().on, false);
+});
+
 test('a setting is changed, locked, noted and reset, each as its own step', async () => {
   const configs = await loadout();
   const speed = spec('sensitivity');
