@@ -12,4 +12,5 @@ int SpShock(SpBuffer *, const SpStock *);
 int SpRumble(SpBuffer *, const SpStock *);
 int SpModels(SpBuffer *, const SpStock *);
 int SpSight(SpBuffer *, const SpStock *);
+int SpCatalogue(SpBuffer *, const SpStock *, const unsigned char *, size_t);
 #endif
