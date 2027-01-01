@@ -197,6 +197,40 @@ void Init(void) {
         self.assertEqual(facts['settings']['shared'][0]['flags'], 8)
         self.assertEqual(facts['settings']['shared'][0]['line'], 2)
 
+    def test_menu_font_limits_take_flags_from_the_registration(self):
+        helper = self.root / 'src/PC/ui_mp/ui_cod2x_menu.c'
+        helper.parent.mkdir(parents=True)
+        helper.write_text("""
+const dvar_t *UI_Cod2xFontLimit(const char *name, float value) {
+    return Dvar_RegisterFloat(name, value, 0, 1, 0x1040);
+}
+""")
+        call = self.root / 'src/fixture.c'
+        call.write_text('void Init(void) { UI_Cod2xFontLimit("ui_bigFont", .4f); }')
+        site, = catalog.extract_source(self.root, 'cod2x')['settings']['ui_bigfont']
+        self.assertEqual((site['flags'], site['minimum']['value'], site['maximum']['value']), (0x1040, 0, 1))
+        self.assertAlmostEqual(site['default']['value'], 0.4)
+        helper.write_text('')
+        with self.assertRaisesRegex(catalog.CatalogError, 'unresolved font limit'):
+            catalog.extract_source(self.root, 'cod2x')
+
+    def test_sized_string_table_requires_its_own_element_count(self):
+        path = self.root / 'src/fixture.c'
+        source = """
+void Init(void) {
+    static const char *const fields[] = {"first", "second"};
+    for (unsigned i = 0; i < sizeof(fields) / sizeof(*fields); ++i)
+        Dvar_RegisterString(fields[i], "", 0);
+}
+"""
+        path.write_text(source)
+        self.assertEqual(set(catalog.extract_source(self.root, 'stock')['settings']), {'first', 'second'})
+        for invalid in [source.replace('*fields)', '*other)'), source.replace('sizeof(fields)', 'sizeof(other)'),
+                        source.replace('"second"', 'anotherName'), source.replace('fields[]', 'fields[3]')]:
+            path.write_text(invalid)
+            with self.assertRaisesRegex(catalog.CatalogError, 'unreviewed table registration'):
+                catalog.extract_source(self.root, 'stock')
+
     def test_constant_name_index_does_not_claim_the_rest_of_the_table(self):
         (self.root / 'src/fixture.c').write_text('static const char *names[] = {"present", "never_registered"}; void Init(void) { Dvar_RegisterBool(names[0], 0, 1); }')
         facts = catalog.extract_source(self.root, 'stock')

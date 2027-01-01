@@ -10,6 +10,7 @@ import ast
 import collections
 import json
 import operator
+import os
 import re
 import subprocess
 import struct
@@ -25,7 +26,7 @@ FLAG_NAMES = {1: 'archive', 2: 'userinfo', 4: 'serverinfo', 8: 'systeminfo',
               16: 'writeProtected', 32: 'latched', 64: 'readOnly', 128: 'cheatProtected',
               256: 'gameplaySynced', 512: 'savedBit', 1024: 'scriptinfo',
               4096: 'engineOwned', 8192: 'rendererOwned', 16384: 'external', 32768: 'autoexec'}
-CALL = re.compile(r'\b(Dvar_Register(?:Bool|Int|Float|String|Enum|Color|Vec[234])(?:_mac|_inl)?|Dvar_RegisterVariantReg|Cmd_AddCommand|CL_AddCgameCommand)\s*\(')
+CALL = re.compile(r'\b(Dvar_Register(?:Bool|Int|Float|String|Enum|Color|Vec[234])(?:_mac|_inl)?|Dvar_RegisterVariantReg|Cmd_AddCommand|CL_AddCgameCommand|UI_Cod2xFontLimit)\s*\(')
 ANY_REGISTER = re.compile(r'\b(Dvar_Register\w+)\s*\(')
 STRING = re.compile(r'"(?:\\.|[^"\\])*"')
 
@@ -234,7 +235,9 @@ def preprocess(root, path, mode, expanded=None, cache=None):
     language = {'.m': 'objective-c', '.cpp': 'c++'}.get(path.suffix, 'c')
     result = subprocess.run(['clang', '-E', '-x', language, '-DCOD2_X64=1', '-DCOD2_APPLE_SDK=1',
                              '-D__APPLE__=1', '-D__aarch64__=1', '-D__arm64__=1',
-                             *(['-DCOD2_CODX=1'] if mode == 'cod2x' else []), '-'],
+                             *(['-DCOD2_CODX=1'] if mode == 'cod2x' else []),
+                             *(['-DCOD2_CODX_147=1'] if mode == 'cod2x' and os.environ.get('COD2_CODX_147') == '1' else []),
+                             '-'],
                             input=source, text=True, capture_output=True, check=True)
     included_paths = set(re.findall(r'^#line \d+ "([^"]+)"', source, re.M))
     evidence_paths = {rel}
@@ -392,6 +395,7 @@ def extract_source(root, mode):
     root = Path(root).resolve()
     settings, commands, dispatch = (collections.defaultdict(list) for _ in range(3))
     dynamic, unresolved = [], []
+    font_calls, font_limits = [], set()
     include_cache = {}
     expanded_cache = {}
     for path in native_sources(root, mode):
@@ -447,6 +451,19 @@ def extract_source(root, mode):
                     or rel == 'src/stubs/link_stubs.c' and owner in {
                         'Dvar_RegisterString_mac', 'Dvar_RegisterBool_mac'}):
                 continue  # Constructor forwarding, not another registration.
+            # The menu sets a fixed limit after registering it. Preserve the
+            # literal at each call and take bounds and flags from the helper.
+            if func == 'UI_Cod2xFontLimit':
+                if len(args) != 2 or not isinstance(names[0], str) or not isinstance(literal(args[1]), (float, int)):
+                    raise CatalogError('unreviewed font limit: ' + ', '.join(args))
+                font_calls.append(dict(site, name=names[0], type='float', default=fact(args[1], 'float')))
+                continue
+            if (rel == 'src/PC/ui_mp/ui_cod2x_menu.c' and owner == 'UI_Cod2xFontLimit'
+                    and func == 'Dvar_RegisterFloat' and args[:2] == ['name', 'value'] and len(args) == 5
+                    and all(isinstance(literal(arg), (float, int)) for arg in args[2:])
+                    and isinstance(literal(args[4]), int)):
+                font_limits.add(tuple(args[2:]))
+                continue
             if not isinstance(names[0], str):
                 table = re.fullmatch(r'(\w+)\[[^]]+\](?:\.cmd)?', args[0])
                 if table and table[1] in arrays:
@@ -463,13 +480,27 @@ def extract_source(root, mode):
                         names = [names[index]]
                     else:
                         variable = re.escape(index_expression)
-                        loops = list(re.finditer(r'for\s*\(\s*(?:int\s+)?' + variable + r'\s*=\s*(\d+)\s*;\s*' + variable + r'\s*<\s*(\d+)\s*;\s*(?:\+\+\s*' + variable + '|' + variable + r'\s*\+\+)\s*\)', text[:match.start()]))
+                        array = re.escape(table[1])
+                        bounds = r'\d+'
+                        # Accept a full array traversal only for an inferred-size
+                        # array of literals, using the same array in both sizeofs.
+                        declaration = next((pos for name, pos, _ in reversed(defined)
+                                            if name == table[1] and pos < match.start()), None)
+                        if (declaration is not None and re.match(array + r'\s*\[\s*\]', text[declaration:])
+                                and re.fullmatch(r'\s*(?:' + STRING.pattern + r'\s*,\s*)*' + STRING.pattern + r'\s*,?\s*', body)):
+                            bounds += (r'|sizeof\s*\(\s*' + array + r'\s*\)\s*/\s*sizeof\s*\(\s*\*\s*'
+                                       + array + r'\s*\)')
+                        loops = list(re.finditer(
+                            r'for\s*\(\s*(?:(?:int|unsigned)\s+)?' + variable + r'\s*=\s*(\d+)\s*;\s*'
+                            + variable + r'\s*<\s*(' + bounds + r')\s*;\s*(?:\+\+\s*' + variable + '|'
+                            + variable + r'\s*\+\+)\s*\)', text[:match.start()]))
                         loop = loops[-1] if loops else None
                         prefix = text[loop.end():match.start()] if loop else ''
+                        stop = int(loop[2]) if loop and loop[2].isdigit() else len(names)
                         if (not loop or not re.fullmatch(r'\s*\{?\s*(?:[^;{}]*;\s*)*(?:\w+(?:\[[^]]+\])?\s*=\s*)?(?:\(\s*\w+\s*\*?\s*\)\s*)?', prefix)
-                                or not 0 <= int(loop[1]) <= int(loop[2]) <= len(names)):
+                                or not 0 <= int(loop[1]) <= stop <= len(names)):
                             raise CatalogError('unreviewed table registration index: ' + args[0])
-                        names = names[int(loop[1]):int(loop[2])]
+                        names = names[int(loop[1]):stop]
                     site['mechanism'] += ':table:' + table[1]
                 elif formatted := formatted_table(text, match.start(), args, arrays):
                     names, name_defaults = formatted[1], formatted[2]
@@ -533,6 +564,13 @@ def extract_source(root, mode):
                 if additions:
                     named_site['flagAdditions'] = additions
                 settings[name.lower()].append(named_site)
+    if font_calls or font_limits:
+        if len(font_limits) != 1 or not font_calls:
+            raise CatalogError('unresolved font limit registration')
+        minimum, maximum, flags = next(iter(font_limits))
+        for site in font_calls:
+            site.update(minimum=fact(minimum, 'float'), maximum=fact(maximum, 'float'), flags=literal(flags))
+            settings[site['name'].lower()].append(site)
     if unresolved:
         raise CatalogError('\n'.join(unresolved))
     def unique(sites):
