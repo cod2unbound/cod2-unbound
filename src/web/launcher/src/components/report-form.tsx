@@ -329,9 +329,11 @@ function Fact({
   const id = useId()
   const path: FieldPath<Typed> = `facts.${name}`
   const shown =
-    { app: `CoD2 Unbound ${text.replace(/, in the browser$/, "")}`, window: `Picture ${text}` }[
-      name as "app" | "window"
-    ] ?? text
+    name === "app"
+      ? `CoD2 Unbound ${text.replace(/, in the browser$/, "")}`
+      : name === "window"
+        ? `Picture ${text}`
+        : text
   return (
     <Controller
       control={control}

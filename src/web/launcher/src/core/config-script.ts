@@ -28,7 +28,10 @@ export function catalogNames(catalog: ConfigCatalog): ConfigNames {
       if (!variant) {
         return null
       }
-      const flags = variant.sites.reduce((all, site) => all | conservativeFlags(site), variant.flags)
+      let flags = variant.flags
+      for (const site of variant.sites) {
+        flags |= conservativeFlags(site)
+      }
       return {
         archived:
           (flags & 1) !== 0 &&

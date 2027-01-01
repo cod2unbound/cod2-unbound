@@ -333,9 +333,7 @@ function readMe(
   parts.push(
     server.reach === "listed"
       ? "The server lists itself on the public master servers. On Windows, change dedicated to 1 in start-windows.bat to keep it unlisted. A Linux server always lists itself: see below.\n\n"
-      : "On Windows this server stays unlisted: nothing is announced.\n\n"
-  )
-  parts.push(
+      : "On Windows this server stays unlisted: nothing is announced.\n\n",
     "On Linux the game's server program ignores the dedicated setting and always reports to the public master server, so the server shows in everyone's server list. To keep a Linux server unlisted, add this line to /etc/hosts on that machine before you start it:\n\n127.0.0.1 cod2master.activision.com\n\n"
   )
   if (cod2x) {

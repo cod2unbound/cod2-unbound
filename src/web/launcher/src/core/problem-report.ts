@@ -1,4 +1,4 @@
-import { compareText, latin1, sameBytes, utf8Bytes, utf8Text } from "./bytes.ts"
+import { blobBytes, compareText, latin1, sameBytes, utf8Bytes, utf8Text } from "./bytes.ts"
 import { safePassword, serverConfigName } from "./hosting-config.ts"
 import { IwdDirectory } from "./iwd-directory.ts"
 import { carriesKey, passwordsIn } from "./log-filter.ts"
@@ -256,7 +256,7 @@ export async function problemReport(
   const data = await zipFile(entries)
 
   await step(4)
-  const directory = await IwdDirectory.open(new Blob([data as Uint8Array<ArrayBuffer>]))
+  const directory = await IwdDirectory.open(new Blob([blobBytes(data)]))
   for (const entry of entries) {
     const text = await directory?.text(entry.name, Number.MAX_SAFE_INTEGER)
     if (typeof text !== "string" || !sameBytes(utf8Bytes(text), entry.data)) {

@@ -82,7 +82,8 @@ async function keep(archive: Uint8Array<ArrayBuffer>, env: Environment) {
         error,
         "Couldn’t save the files in this browser. Check that it has room, then try again.",
         env
-      )
+      ),
+      { cause: error }
     )
   }
 }

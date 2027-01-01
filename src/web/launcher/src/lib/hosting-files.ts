@@ -195,7 +195,7 @@ export class HostedFiles {
   add(server: HostedServer, { file, parts }: Chosen): Promise<HostedContent> {
     return this.change(async (change) => {
       const there = this.read((await change.records()).find(([id]) => id === server.id)?.[1])
-      const copied = await this.copy(file.name, parts, change.add)
+      const copied = await this.copy(file.name, parts, (file) => change.add(file))
       const { content } = withFile(server, there.content, file)
       await change.set(server.id, this.record(content, { ...there.stored, ...copied }))
       return content
@@ -255,7 +255,7 @@ export class HostedFiles {
     { version, template, parts }: { version: string; template: string; parts: Chosen["parts"] }
   ) {
     return this.change(async (change) => {
-      const stored = await this.copy("zPAM", parts, change.add)
+      const stored = await this.copy("zPAM", parts, (file) => change.add(file))
       await change.set(zpamKey(line), {
         content: new TextEncoder().encode(JSON.stringify({ version, template })),
         stored,

@@ -129,7 +129,7 @@ export function Column({
             aria-current={place === "loadout" && shown === id ? "page" : undefined}
             aria-label={[displayName, ...spoken].filter(Boolean).join(", ")}
           >
-            <Tile>{[...displayName][0] ?? "?"}</Tile>
+            <Tile>{Array.from(displayName)[0] ?? "?"}</Tile>
             <span className="flex min-w-0 flex-1 flex-col gap-0.75">
               <span className="truncate">{displayName}</span>
               <span

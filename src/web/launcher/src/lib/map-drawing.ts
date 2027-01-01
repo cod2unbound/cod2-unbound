@@ -238,7 +238,7 @@ const toneOf = (tones: MapTones, side: Side): number =>
 /** A name on the map is cut; the list beside it has all of it. */
 const longestName = 18
 const cut = (name: string): string => {
-  const letters = [...name]
+  const letters = Array.from(name)
   return letters.length > longestName
     ? `${letters
         .slice(0, longestName - 1)

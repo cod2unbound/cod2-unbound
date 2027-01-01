@@ -99,7 +99,7 @@ export class IwdDirectory {
       return packed && packed.body
     }
     const expanded = await inflated(packed.body, packed.expanded)
-    return expanded && new Blob([expanded as Uint8Array<ArrayBuffer>])
+    return expanded && new Blob([expanded])
   }
 
   async #packed(
@@ -127,7 +127,7 @@ const view = async (file: Blob, start: number, end: number): Promise<DataView<Ar
   new DataView(await file.slice(start, end).arrayBuffer())
 
 /** Exactly as many bytes as the archive promised. More than that stops the unpacking at once. */
-async function inflated(body: Blob, size: number): Promise<Uint8Array | null> {
+async function inflated(body: Blob, size: number): Promise<Uint8Array<ArrayBuffer> | null> {
   const result = new Uint8Array(size)
   const reader = body.stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader()
   let length = 0

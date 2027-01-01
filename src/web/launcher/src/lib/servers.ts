@@ -38,12 +38,13 @@ type RecentServer = Pick<ServerReply, "name" | "map" | "mode" | "extended"> & { 
 interface BrowserOptions {
   paired: boolean
   extended: boolean
-  preferences(): LaunchPreferences
-  autoRefresh(): boolean
-  setupOpen(): boolean
+  preferences(this: void): LaunchPreferences
+  autoRefresh(this: void): boolean
+  setupOpen(this: void): boolean
   /** Whether a CD key is stored here. A promise while the store is still being asked. */
-  hasKey?(): boolean | Promise<boolean>
+  hasKey?(this: void): boolean | Promise<boolean>
   launch(
+    this: void,
     address: Address,
     options: LaunchPreferences,
     folder: string,

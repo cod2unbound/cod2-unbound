@@ -257,7 +257,7 @@ const cleanedName = (name: string): string => name.normalize().split(" ").filter
 /** What is wrong with the name a setup is credited to, or null. An empty one has no problem yet. */
 export function shareNameProblem(name: string): string | null {
   const cleaned = cleanedName(name)
-  if ([...cleaned].length > 32) {
+  if (Array.from(cleaned).length > 32) {
     return "A name can be up to 32 characters."
   }
   return /^[\p{L}\p{N} \-_.|[\]()!^~*'+=]*$/u.test(cleaned) ? null : nameProblem

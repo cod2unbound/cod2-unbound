@@ -105,7 +105,16 @@ function SettingsBody({
   onClose: () => void
 }) {
   return (
-    <Tabs value={pane} onValueChange={(value) => onPane(value as PaneName)} className="max-h-dialog gap-0">
+    <Tabs
+      value={pane}
+      onValueChange={(value) => {
+        const found = settingsPanes.find(({ id }) => id === value)
+        if (found) {
+          onPane(found.id)
+        }
+      }}
+      className="max-h-dialog gap-0"
+    >
       <div className="relative flex flex-col items-center gap-2.5 border-be border-separator px-4 pbs-4 pbe-3">
         <Button
           variant="icon"
@@ -167,7 +176,7 @@ function useSave({ settings }: Launcher) {
         {problem}
       </p>
     ),
-    save(patch: Partial<typeof settings.preferences>, page: Partial<typeof settings.page> = {}) {
+    save: (patch: Partial<typeof settings.preferences>, page: Partial<typeof settings.page> = {}) => {
       try {
         settings.save({ ...settings.preferences, ...patch }, undefined, { ...settings.page, ...page })
         setProblem("")

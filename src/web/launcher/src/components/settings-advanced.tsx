@@ -83,11 +83,11 @@ export function Advanced({ launcher, onClose }: { launcher: Launcher; onClose: (
 
 function Logs({ onProblem }: { onProblem: (problem: string) => void }) {
   const [copied, setCopied] = useState("")
-  const withLog = async (use: (log: File) => void | Promise<void>) => {
+  const withLog = async (action: (log: File) => void | Promise<void>) => {
     const log = await lastLog()
     onProblem(log ? "" : "There’s no game log yet. Launch the game once, then try again.")
     if (log) {
-      await use(log)
+      await action(log)
     }
   }
   return (

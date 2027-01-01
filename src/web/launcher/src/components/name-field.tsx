@@ -84,7 +84,7 @@ export function NameShown({ player }: { player: PlayerName }) {
   return (
     <>
       Shows as <GameName runs={colourRuns(name)} className="font-semibold text-foreground" />.{" "}
-      <AddColours onAdd={player.addColour} />
+      <AddColours onAdd={(code) => player.addColour(code)} />
     </>
   )
 }

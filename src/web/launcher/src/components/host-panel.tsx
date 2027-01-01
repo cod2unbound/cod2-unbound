@@ -201,7 +201,7 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
             )}
             <div className="flex items-center gap-1">
               {over ? (
-                <Button size="md" onClick={actions.dismiss}>
+                <Button size="md" onClick={() => actions.dismiss()}>
                   OK
                 </Button>
               ) : (
@@ -261,7 +261,7 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
           {open ? (
             <Manage state={state} actions={actions} onStop={stop} />
           ) : (
-            <LetIn state={state} onOpen={actions.open} />
+            <LetIn state={state} onOpen={(listed, password) => actions.open(listed, password)} />
           )}
         </DialogContent>
       </Dialog>
@@ -523,7 +523,7 @@ function Manage({ state, actions, onStop }: { state: HostState; actions: HostAct
           size="md"
           className={sheetButton}
           disabled={!state.rotation || state.rotating}
-          onClick={actions.nextMap}
+          onClick={() => actions.nextMap()}
         >
           Next Map
         </Button>

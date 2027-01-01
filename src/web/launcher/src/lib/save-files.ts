@@ -100,7 +100,7 @@ export async function bundle(files: ReadonlyArray<FoundFile>): Promise<Blob> {
   const directory: Array<BlobPart> = []
   let [offset, directorySize] = [0, 0]
   for (const { path, file } of files) {
-    const title = utf8Bytes(path) as Uint8Array<ArrayBuffer>
+    const title = utf8Bytes(path)
     // Version 2.0, a UTF-8 name, stored as it is.
     const facts = [
       ...word(20),

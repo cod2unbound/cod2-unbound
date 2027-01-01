@@ -1,3 +1,4 @@
+import type { SteamNote } from "./setup-steam.ts"
 import type { JsonValue } from "../core/json.ts"
 import type { FileEntry } from "./game-files.ts"
 import type { HostedRecord } from "./hosting-files.ts"
@@ -88,7 +89,7 @@ declare global {
       adopt(files: ReadonlyArray<FileEntry>): Promise<Install>
       /** How far an unfinished one got, as an earlier visit left it. Not checked. */
       note(): Promise<JsonValue>
-      keepNote(note: object): Promise<void>
+      keepNote(note: SteamNote): Promise<void>
       discard(): Promise<void>
     }
     /** The files of servers hosted in this browser, and their logs. */

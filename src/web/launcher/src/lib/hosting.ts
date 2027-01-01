@@ -1055,7 +1055,7 @@ export class Hosting {
     )
     return {
       name: folder + ".zip",
-      data: new Blob([data as Uint8Array<ArrayBuffer>], { type: "application/zip" }),
+      data: new Blob([data], { type: "application/zip" }),
     }
   }
   /** What the server said the last time it ran. */

@@ -66,7 +66,7 @@ export class UsageData {
   #retry = limits.firstRetry
   #started = false
   #held = false
-  #pendingSteps: Array<{ name: UsageName; fields: object }> = []
+  #pendingSteps: Array<{ name: UsageName; fields: UsageOccurrence["fields"] }> = []
   /** The visitor number while usage data is on. */
   state: UsageState = { visitor: null }
 
@@ -332,7 +332,7 @@ export class UsageData {
     }
   }
 
-  #add(name: UsageName, fields: object): void {
+  #add(name: UsageName, fields: UsageOccurrence["fields"]): void {
     if (!this.#on || !isUsageEvent(name, fields)) {
       return
     }

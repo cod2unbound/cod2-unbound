@@ -280,7 +280,11 @@ export function Servers({
               <>
                 <DropdownMenuRadioGroup
                   value={state.version}
-                  onValueChange={(value) => browser.setFilter("version", value)}
+                  onValueChange={(value: unknown) => {
+                    if (typeof value === "string") {
+                      browser.setFilter("version", value)
+                    }
+                  }}
                 >
                   <DropdownMenuLabel>Game version</DropdownMenuLabel>
                   <DropdownMenuRadioItem value="">Any</DropdownMenuRadioItem>
@@ -292,7 +296,11 @@ export function Servers({
             )}
             <DropdownMenuRadioGroup
               value={state.ping}
-              onValueChange={(value) => browser.setFilter("ping", value)}
+              onValueChange={(value: unknown) => {
+                if (typeof value === "string") {
+                  browser.setFilter("ping", value)
+                }
+              }}
             >
               <DropdownMenuLabel>Ping</DropdownMenuLabel>
               {[
@@ -310,7 +318,11 @@ export function Servers({
             <DropdownMenuSeparator />
             <DropdownMenuRadioGroup
               value={state.mode}
-              onValueChange={(value) => browser.setFilter("mode", value)}
+              onValueChange={(value: unknown) => {
+                if (typeof value === "string") {
+                  browser.setFilter("mode", value)
+                }
+              }}
             >
               <DropdownMenuLabel>Game mode</DropdownMenuLabel>
               <DropdownMenuRadioItem value="">Any mode</DropdownMenuRadioItem>

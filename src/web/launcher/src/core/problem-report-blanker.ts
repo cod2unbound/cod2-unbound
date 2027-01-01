@@ -38,7 +38,7 @@ function anyOf(words: ReadonlyArray<string>, wholeWord: (word: string) => boolea
 const found = (pattern: RegExp | null, text: string): boolean => pattern !== null && text.search(pattern) >= 0
 
 const valuesOf = (pattern: RegExp, text: string): ReadonlyArray<string> =>
-  [...text.matchAll(pattern)].flatMap(([, ...values]) => values.filter((value) => Boolean(value)))
+  [...text.matchAll(pattern)].flatMap(([, ...values]) => values.filter(Boolean))
 
 /** The passwords that a config or the launch options set. */
 export const configPasswords = (config: string): ReadonlyArray<string> => [

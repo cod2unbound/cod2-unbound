@@ -31,7 +31,7 @@ export interface ConfigFetchRequest {
   readonly url: string
   readonly maximumBytes: number
   /** Check every address with it before asking, the ones a server redirects to as well. */
-  allows(url: string): boolean
+  allows(this: void, url: string): boolean
 }
 
 export interface ConfigTextResponse {
@@ -74,7 +74,7 @@ export const isCredentialFile = (path: string): boolean =>
 export function suggestedName(fileName: string): string {
   const base = fileName.split(/[/\\]/).at(-1)!
   const name = base.replace(/\.[^.]*$/, "").replace(/\.cfg$/i, "")
-  return name.trim() === "" || name === "raw" ? "Imported config" : [...name].slice(0, 80).join("")
+  return name.trim() === "" || name === "raw" ? "Imported config" : Array.from(name).slice(0, 80).join("")
 }
 
 export function checkImportText(

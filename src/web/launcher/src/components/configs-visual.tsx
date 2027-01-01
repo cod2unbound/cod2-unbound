@@ -577,7 +577,7 @@ function Chosen({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <span className="t-label w-33 shrink-0">In the config file</span>
           <code className="min-w-0 flex-1 basis-40 rounded-well border border-input bg-sunken px-3 py-2 font-mono text-xs wrap-anywhere text-address select-text">
-            bind {keySpelling(entry.key).toUpperCase()} "{entry.text}"
+            bind {keySpelling(entry.key).toUpperCase()} &quot;{entry.text}&quot;
           </code>
         </div>
       )}

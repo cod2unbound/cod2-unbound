@@ -116,7 +116,7 @@ export class SteamSession {
       // One after the other: a packed message must not be overtaken by the next.
       this.#reading = this.#reading
         .then(() => this.#take(message))
-        .catch((error) =>
+        .catch((error: unknown) =>
           this.#end(error instanceof Error ? error : new SteamConnectionError("Steam’s answer can’t be read"))
         )
     }

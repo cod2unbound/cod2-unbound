@@ -41,8 +41,8 @@ export interface CapRow {
 }
 
 type Place = readonly [string, string, number]
-const letters = (text: string): Array<Place> => [...text].map((letter) => [`Key${letter}`, letter, 4])
-const digits: ReadonlyArray<Place> = [..."1234567890"].map((digit) => [`Digit${digit}`, digit, 4])
+const letters = (text: string): Array<Place> => Array.from(text).map((letter) => [`Key${letter}`, letter, 4])
+const digits: ReadonlyArray<Place> = Array.from("1234567890").map((digit) => [`Digit${digit}`, digit, 4])
 
 const swapped: Readonly<Record<KeyboardLayout, ReadonlyArray<readonly [string, string]>>> = {
   ABC: [],

@@ -82,9 +82,9 @@ export const placeRules = {
 }
 
 const digits = new Uint8Array(128).fill(64)
-for (const [value, digit] of [
-  ..."ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",
-].entries()) {
+for (const [value, digit] of Array.from(
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+).entries()) {
   digits[digit.charCodeAt(0)] = value
 }
 

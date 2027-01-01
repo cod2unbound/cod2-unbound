@@ -47,7 +47,7 @@ function text(value: JsonValue | undefined, limit: number): string {
     .split(" ")
     .filter((part) => part !== "")
     .join(" ")
-  const letters = [...line]
+  const letters = Array.from(line)
   return letters.length > limit
     ? `${letters
         .slice(0, limit - 1)
