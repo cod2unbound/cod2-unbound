@@ -352,7 +352,7 @@ static int ClearHull(SpSquad *s, SpSoldier *a, const float *p, int stance)
 {
     float *from = Pos(s, a);
     if (!s->nav->trace || !NavSafeSegment(s->nav, from, p, a->agent.team) ||
-        s->nav->trace(s->nav->context, from, p, stance))
+        s->nav->trace(s->nav->context, from, p, stance | NAV_WALK))
         return 0;
     for (unsigned i = 0; i < s->count; i++) {
         SpSoldier *b = s->soldiers+i;

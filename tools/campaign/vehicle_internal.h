@@ -71,6 +71,7 @@ float VehicleScriptSpeed(const Vehicle *);
 int Drive(Fleet *, Vehicle *);
 void VehicleRouteSlope(Fleet *, Vehicle *, SpPose *);
 int DamageStep(Fleet *, Vehicle *);
+int VehicleTouch(Fleet *, Vehicle *, const SpPose *, SpVehiclePush);
 int VehicleHealth(Fleet *, Vehicle *);
 const float *VehicleTag(Fleet *, SpId, const char *);
 void LocalPoint(const SpPose *, const float *, float *);

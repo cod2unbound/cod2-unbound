@@ -16,6 +16,12 @@ extern void Scr_AddEntityNum(int,int);
 
 static Fleet fleet;
 static SpVehicleContacts contacts;
+static SpVehiclePush pushBody;
+
+void SpVehiclePushProvider(SpVehiclePush query)
+{
+    pushBody = query;
+}
 
 void SpVehicleContactProvider(SpVehicleContacts query)
 {
@@ -120,6 +126,17 @@ int VehicleSpeed(SpId id, float *speed)
     if (!v || (!v->running && !v->owner.generation)) return 0;
     *speed = VehicleScriptSpeed(v);
     return 1;
+}
+
+/* Route markers can sit far above the road. Use the same physical
+   transform as damage and wrecks, without the visual suspension jolt. */
+unsigned SpVehicleHull(SpWorld *w, SpId id, SpPose *pose)
+{
+    if (!w || fleet.world != w) return 0;
+    Vehicle *v = FleetFind(&fleet,id);
+    if (!v || v->wreck || !v->hull || !w->host->entities[id.slot].visible) return 0;
+    if (pose) *pose = VehicleBody(&fleet,id);
+    return v->hull;
 }
 
 int SpVehicleViewFor(SpWorld *w, SpId id, SpVehicleView *view)
@@ -287,7 +304,13 @@ int VehicleTick(void)
     fleet.pending = 0;
     for (unsigned i = 0; i < fleet.count; ++i) {
         Vehicle *v = fleet.bySlot[fleet.slots[i]];
-        if (!DamageStep(&fleet,v) || !Drive(&fleet,v) || !RouteStep(&fleet,v)) return 0;
+        if (!DamageStep(&fleet,v)) return 0;
+        SpPose before;
+        SpBody *b = SpBodyFor(fleet.world,v->id);
+        unsigned hull = pushBody && (v->running || v->owner.generation) && b && b->solid ?
+                        SpVehicleHull(fleet.world,v->id,&before) : 0;
+        if (!Drive(&fleet,v) || !RouteStep(&fleet,v)) return 0;
+        if (hull && !VehicleTouch(&fleet,v,&before,pushBody)) return 0;
     }
     RidersStep(&fleet);
     return GunsStep(&fleet);

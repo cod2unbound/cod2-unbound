@@ -713,6 +713,7 @@ int SpScene(int check, int headless)
     SpSetMaskedLine(SpLineMask);
     SpVehicleGroundProvider(VehicleTerrain);
     SpVehicleContactProvider(CallsVehicleContacts);
+    SpVehiclePushProvider(VehiclePush);
     if (view.driving && getenv("COD2_CAMPAIGN_PROTECT_SQUAD")) {
         SpProtectTestSquad();
         fprintf(stderr,"Drive check: squad protected from weapon fire and blasts\n");
