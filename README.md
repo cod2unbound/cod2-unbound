@@ -20,9 +20,10 @@ Since 0.6 it also runs in a browser, with nothing to install. Since 0.7 it also 
 [what has been verified](docs/macos-port/release-0.7.0-verification.md).
 Until 0.3.6 the app was called CoD2 Silicon.
 
-**To play on Mac:** download the disk image from
-[cod2unbound.com](https://cod2unbound.com/download) or
-[Releases](https://github.com/cod2unbound/cod2-unbound/releases), drag the app
+Download CoD2 Unbound only from [cod2unbound.com](https://cod2unbound.com/download)
+or [our GitHub releases](https://github.com/cod2unbound/cod2-unbound/releases).
+
+**To play on Mac:** download the disk image, drag the app
 to Applications, open it, and point it at your Call of Duty 2 folder. Setup
 does the rest. A Windows 1.3 install's folder works as it is.
 
@@ -68,6 +69,16 @@ Keep the game outside this repository. The data folder must contain
 Existing Windows 1.3 data works as it is. If you own the game on Steam and
 have it installed nowhere, setup can download it for you. See
 [getting your game data](docs/macos-port/game-data.md).
+
+**If Setup doesn’t accept your folder**
+
+1. Connect the drive and check that you can open your Call of Duty 2 folder.
+2. Choose the folder containing `main`. Keep it outside the CoD2 Unbound installation.
+3. Check that `main` contains all 16 archives from `iw_00.iwd` to `iw_15.iwd`
+   and the files for your language.
+4. Let Steam finish downloading the game. If files are missing or damaged,
+   verify them in Steam under **Properties → Installed Files**, then choose
+   the folder again. See the [folder checklist](https://cod2unbound.com/guides#game-folder).
 
 ## Install on Mac
 
