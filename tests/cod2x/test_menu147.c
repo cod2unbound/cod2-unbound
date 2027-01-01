@@ -717,6 +717,21 @@ int DemoFacts_Read(demoFacts_t *f, int n) { assert(n == 64); return 0; }
 void DemoFacts_Finish(demoFacts_t *f) { }
 void DemoFacts_Close(demoFacts_t *f) { free(f); }
 
+int Sys_RenameRecording(const char *from, const char *to)
+{
+    return access(to, F_OK) && !rename(from, to);
+}
+
+static int trashAvailable;
+static char recycled[1024];
+int Sys_TrashRecording(const char *path)
+{
+    if (!trashAvailable)
+        return 0;
+    snprintf(recycled, sizeof(recycled), "%s.trash", path);
+    return !rename(path, recycled);
+}
+
 static void testRecordings(void)
 {
     extern void Menus_Close(displayContextDef_t *, menuDef_t *);
@@ -804,6 +819,25 @@ static void testRecordings(void)
     UI_Cod2xRecordingCommand(dc, "yes", "");
     checkProfileFile(deleted, "a2");
     assert(access(moved, F_OK) != 0 && !UI_Cod2xRecordingCount());
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        trashAvailable = attempt;
+        f = fopen(moved, "wb");
+        assert(f && fputs("again", f) >= 0 && !fclose(f));
+        UI_Cod2xRecordingCommand(dc, "refresh", "");
+        UI_Cod2xRecordingCommand(dc, "delete", "");
+        UI_Cod2xRecordingCommand(dc, "yes", "");
+        checkProfileFile(deleted, "a2");
+        assert(access(moved, F_OK) != 0 && !UI_Cod2xRecordingCount());
+        if (attempt)
+            checkProfileFile(recycled, "again");
+        else {
+            char second[1024];
+            snprintf(second, sizeof(second), "%s.1.deleted", moved);
+            checkProfileFile(second, "again");
+            assert(strstr(Dvar_GetVariantString("ui_demoBrowserStatus"), ".1.deleted"));
+        }
+    }
+    trashAvailable = 0;
     snprintf(dir, sizeof(dir), "%s/mod", testRoot.current.string);
     assert(!mkdir(dir, 0700));
     strcat(dir, "/demos");

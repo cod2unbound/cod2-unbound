@@ -339,9 +339,23 @@ static int RecordingNewName(const char *s)
         s[3] >= '0' && s[3] <= '9');
 }
 
-/* Move only within the scanned directory. Even a confirmed delete keeps
-   the original bytes under an unlisted suffix so it can be undone. */
-static const char *RecordingMove(const MenuRecording *e, int deleting)
+extern int Sys_TrashRecording(const char *path);
+
+static int RecordingRename(const char *from, const char *to)
+{
+#if COD2_WINDOWS_NATIVE
+    return Win_Move(from, to, 0);
+#elif COD2_HOSTED
+#include "ui_cod2x_demos147/01.inc"
+#else
+    extern int Sys_RenameRecording(const char *, const char *);
+    return Sys_RenameRecording(from, to);
+#endif
+}
+
+/* Only change the selected home recording. If there is no system bin on
+   this disk, keep a separate recoverable copy under an unlisted suffix. */
+static const char *RecordingMove(const MenuRecording *e, int deleting, char *notice, size_t capacity)
 {
     if (e->installed)
         return "Recordings in the game folder are read-only.";
@@ -351,32 +365,36 @@ static const char *RecordingMove(const MenuRecording *e, int deleting)
     if (!deleting && (!RecordingNewName(name) ||
         strlen(e->relative)-strlen(e->path+dir)+strlen(name)+5 >= 249))
         return "COD2X_DEMOS_ERROR_INVALID";
-    int count = deleting ? snprintf(dest, sizeof(dest), "%s.deleted", e->path)
-                         : snprintf(dest, sizeof(dest), "%.*s%s.dm_1", dir, e->path, name);
-    if (count < 0 || count >= (int)sizeof(dest))
-        return "COD2X_DEMOS_ERROR_INVALID";
-    if (!strcmp(e->path, dest))
-        return NULL;
     if (CL_RecordingBusy147())
         return "COD2X_DEMOS_ERROR_IN_USE";
     if (!RecordingCurrent(e))
         return "COD2X_DEMOS_ERROR_MISSING";
-    struct stat status;
-    if (RecordingStat(dest, &status, 0))
-        return "COD2X_DEMOS_ERROR_EXISTS";
-#if COD2_WINDOWS_NATIVE
-    if (Win_Move(e->path, dest, 0))
+    if (deleting && Sys_TrashRecording(e->path))
         return NULL;
-#elif COD2_HOSTED
-#include "ui_cod2x_demos147/01.inc"
-#else
-    if (!link(e->path, dest)) {
-        if (!unlink(e->path))
+    for (int n = 0; n < 1000; ++n) {
+        int count;
+        if (!deleting)
+            count = snprintf(dest, sizeof(dest), "%.*s%s.dm_1", dir, e->path, name);
+        else if (!n)
+            count = snprintf(dest, sizeof(dest), "%s.deleted", e->path);
+        else
+            count = snprintf(dest, sizeof(dest), "%s.%d.deleted", e->path, n);
+        if (count < 0 || count >= (int)sizeof(dest))
+            return "COD2X_DEMOS_ERROR_INVALID";
+        if (!strcmp(e->path, dest))
             return NULL;
-        unlink(dest);
+        struct stat status;
+        if (!RecordingStat(dest, &status, 0)) {
+            if (!RecordingRename(e->path, dest))
+                return deleting ? "COD2X_DEMOS_ERROR_DELETE" : "COD2X_DEMOS_ERROR_RENAME";
+            if (deleting)
+                snprintf(notice, capacity, "No trash on this drive. Kept as %s.", dest+dir);
+            return NULL;
+        }
+        if (!deleting)
+            return "COD2X_DEMOS_ERROR_EXISTS";
     }
-#endif
-    return deleting ? "COD2X_DEMOS_ERROR_DELETE" : "COD2X_DEMOS_ERROR_RENAME";
+    return "COD2X_DEMOS_ERROR_DELETE";
 }
 
 static void RecordingError(displayContextDef_t *dc, const char *key)
@@ -399,12 +417,16 @@ void UI_Cod2xRecordingCommand(displayContextDef_t *dc, const char *action, const
         if ((unsigned)id >= (unsigned)library147.count)
             return;
         RecordingCloseReader();
-        const char *error = RecordingMove(library147.files+id, deleting);
+        char notice[512] = "";
+        const char *error = RecordingMove(library147.files+id, deleting, notice, sizeof(notice));
         Menus_Close(dc, menu);
         if (error)
             RecordingError(dc, error);
-        else
+        else {
             RecordingRefresh(dc);
+            if (*notice)
+                Dvar_SetFromStringByName("ui_demoBrowserStatus", notice);
+        }
         return;
     }
     if (!InMenu(menu, "cod2x_demos"))
