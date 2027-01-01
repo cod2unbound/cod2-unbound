@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react"
 import { cn } from "cn"
 import { BugIcon, ChartNoAxesColumnIcon, FileTextIcon, GlobeIcon, LockIcon } from "lucide-react"
 import { useState } from "react"
@@ -8,7 +9,7 @@ import { Sheet, SheetButton } from "@/components/sheet"
 import { Button } from "@/components/ui/button"
 import { copyText } from "@/lib/copy.ts"
 import { crashPreview, crashQuestion, usagePreview, usageQuestion } from "@/lib/questions.ts"
-import type { PreviewRow, QuestionRow } from "@/lib/questions.ts"
+import type { PreviewRow, QuestionRow, QuestionText } from "@/lib/questions.ts"
 import type { Question } from "@/lib/setup.ts"
 import { privacyAddress } from "@/lib/sites.ts"
 
@@ -16,11 +17,11 @@ import { privacyAddress } from "@/lib/sites.ts"
 
 const icons = { doc: FileTextIcon, lock: LockIcon, globe: GlobeIcon } satisfies Record<
   QuestionRow["symbol"],
-  unknown
+  LucideIcon
 >
 export const questionWords = { crash: crashQuestion, usage: usageQuestion } satisfies Record<
   Question,
-  unknown
+  QuestionText
 >
 
 export function QuestionRows({ question }: { question: Question }) {
@@ -86,7 +87,7 @@ export function TitledRows({
           <span className={cn("shrink-0 text-control font-semibold", narrow ? "w-30" : "w-37.5")}>
             {title}
           </span>
-          <span className="t-help flex-1">{detail}</span>
+          <span className="flex-1 t-help">{detail}</span>
         </div>
       ))}
     </Group>
@@ -126,7 +127,7 @@ function SentSheet({
       }
       footer={
         <>
-          <SheetButton className="me-auto" onClick={copy}>
+          <SheetButton className="me-auto" onClick={() => void copy()}>
             {copied || "Copy"}
           </SheetButton>
           <SheetButton variant="prominent" onClick={onClose}>
@@ -148,7 +149,7 @@ function SentSheet({
               {example}
             </pre>
           </div>
-          <span className="t-help ps-1.5">
+          <span className="ps-1.5 t-help">
             The visitor number is made at random in this browser. It links your sessions together, not to you,
             and is forgotten when you turn usage data off. The server’s name and address are not in it.
           </span>
@@ -205,9 +206,9 @@ export function QuestionSheet({
       }
     >
       <QuestionRows question={question} />
-      <span className="t-help ps-1.5">{words.later}</span>
+      <span className="ps-1.5 t-help">{words.later}</span>
       {problem && (
-        <span role="alert" className="t-help ps-1.5 text-negative">
+        <span role="alert" className="ps-1.5 t-help text-negative">
           {problem}
         </span>
       )}

@@ -146,7 +146,7 @@ export function reviewScripts(profile: ConfigProfileRead, catalog: ConfigCatalog
       continue
     }
     const chain = owned?.chains.find((item) => sameKey(item.key, spelling))
-    if (!chain || !sameBytes(binding, owned!.document.effectiveBindBytes(spelling))) {
+    if (!owned || !chain || !sameBytes(binding, owned.document.effectiveBindBytes(spelling))) {
       review(new ConfigDocument(binding, dialect), false)
     } else if (chain.behavior.kind === "settingCycle") {
       changedSettings.add(chain.behavior.setting.toLowerCase())

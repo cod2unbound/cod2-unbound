@@ -1,3 +1,5 @@
+import type { SteamNote } from "./setup-steam.ts"
+import type { JsonValue } from "../core/json.ts"
 import type { FileEntry } from "./game-files.ts"
 import type { HostedRecord } from "./hosting-files.ts"
 import type { PlayerConfig } from "./profile-config.ts"
@@ -22,6 +24,19 @@ type Manifest = { files: Array<FileEntry & { sha256: string }>; relay?: string }
 // bindings can be read by name even when window has no matching property.
 declare global {
   const GameLaunch: {
+    prepare(): {
+      args: Array<string>
+      home: string
+      scope: string
+      relay: string | null
+      address: string | null
+      reloaded?: boolean
+      copied?: boolean
+      password?: string
+      hosted?: string
+      loadout?: string
+      commit(): void
+    } | null
     scope: string
     settings(options?: unknown): LaunchPreferences
     /** The extra options as the game gets them. Throws with the reason when it can't take one. */
@@ -49,10 +64,12 @@ declare global {
     pending(scope: string): PlayerConfig | null
   }
   const HostedAssets: {
+    download(name: string, options: RequestInit): Promise<Response>
     diskDirectory: string
     manifest(directory?: URL): Promise<Manifest | null>
   }
   const Cod2Fs: {
+    discardAbandonedProfileWrites(home: FileSystemDirectoryHandle): Promise<void>
     hasFsAccess(): boolean
     hasOpfs(): boolean
     /** Whether the browser refused a file. Its storage or the player's folder can be meant. */
@@ -86,8 +103,8 @@ declare global {
       /** Makes the checked files the installation, without a second copy. */
       adopt(files: ReadonlyArray<FileEntry>): Promise<Install>
       /** How far an unfinished one got, as an earlier visit left it. Not checked. */
-      note(): Promise<unknown>
-      keepNote(note: object): Promise<void>
+      note(): Promise<JsonValue>
+      keepNote(note: SteamNote): Promise<void>
       discard(): Promise<void>
     }
     /** The files of servers hosted in this browser, and their logs. */

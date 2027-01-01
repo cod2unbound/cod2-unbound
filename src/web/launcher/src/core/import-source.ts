@@ -31,7 +31,7 @@ export interface ConfigFetchRequest {
   readonly url: string
   readonly maximumBytes: number
   /** Check every address with it before asking, the ones a server redirects to as well. */
-  allows(url: string): boolean
+  allows(this: void, url: string): boolean
 }
 
 export interface ConfigTextResponse {
@@ -72,9 +72,9 @@ export const isCredentialFile = (path: string): boolean =>
 
 /** The name a file gives a new loadout. */
 export function suggestedName(fileName: string): string {
-  const base = fileName.split(/[/\\]/).at(-1)!
+  const base = fileName.split(/[/\\]/).at(-1) ?? ""
   const name = base.replace(/\.[^.]*$/, "").replace(/\.cfg$/i, "")
-  return name.trim() === "" || name === "raw" ? "Imported config" : [...name].slice(0, 80).join("")
+  return name.trim() === "" || name === "raw" ? "Imported config" : Array.from(name).slice(0, 80).join("")
 }
 
 export function checkImportText(
@@ -243,11 +243,13 @@ async function openLink(
   limits: ConfigImportLimits
 ): Promise<OpenedSource> {
   const { url, root, path, kind } = configLink(link)
+  const allows = (candidate: string): boolean => isInside(root, candidate)
+
   const read = async (address: string): Promise<ConfigTextResponse> => {
     if (!fetcher) {
       throw new ConfigImportError("missingEntry")
     }
-    const allows = (candidate: string): boolean => isInside(root, candidate)
+
     if (!allows(address)) {
       throw new ConfigImportError("outsideRoot")
     }
@@ -275,11 +277,12 @@ interface ConfigLink {
   readonly kind: ConfigImportSourceKind
 }
 
+const refuse = (): never => {
+  throw new ConfigImportError("invalidUrl")
+}
+
 /** Where a link's text is, and the folder its other files may come from. Throws for a link we do not open. */
 export function configLink(link: string): ConfigLink {
-  const refuse = (): never => {
-    throw new ConfigImportError("invalidUrl")
-  }
   if (!isPermittedUrl(link)) {
     refuse()
   }

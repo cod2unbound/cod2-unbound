@@ -134,6 +134,12 @@ const sameTokens = (left: ConfigCommand, right: ConfigCommand): boolean =>
 const boundKey = ({ kind, tokens }: ConfigCommand): number | null =>
   kind === "bind" && tokens.length > 1 ? keyNumber(tokens[1].text) : null
 
+const unsafe = (): never => {
+  throw new ConfigImportSessionError("unsafeComposition")
+}
+
+type ImportedConfig = { readonly document: ConfigDocument; readonly metadata: ConfigMetadata }
+
 export class ConfigImportSession {
   readonly review: ConfigImportReview
   readonly dialect: ConfigDialect
@@ -175,6 +181,14 @@ export class ConfigImportSession {
       displayName,
     }
     this.#refresh()
+  }
+
+  #document(file: string) {
+    const document = this.#documents.get(file)
+    if (!document) {
+      throw new ConfigImportSessionError("invalidBundle")
+    }
+    return document
   }
 
   get target(): ConfigImportTarget {
@@ -261,7 +275,7 @@ export class ConfigImportSession {
   }
 
   /** The loadout as it would be after the import. */
-  preview(): { readonly document: ConfigDocument; readonly metadata: ConfigMetadata } {
+  preview(): ImportedConfig {
     this.#checkOpen()
     const chosen = this.#rows.filter((row) => this.#selected.has(row.id))
     if (chosen.length === 0) {
@@ -271,9 +285,7 @@ export class ConfigImportSession {
     if (baseline && baseline.document.dialect !== this.dialect) {
       throw new ConfigImportSessionError("unavailableSelection")
     }
-    const unsafe = (): never => {
-      throw new ConfigImportSessionError("unsafeComposition")
-    }
+
     if (baseline && !sameBytes(baseline.version.config, baseline.document.bytes)) {
       unsafe()
     }
@@ -291,7 +303,7 @@ export class ConfigImportSession {
           size++
         }
         const start = size
-        parts.push(this.#documents.get(file)!.bytes.subarray(span.start, span.end), Uint8Array.of(10))
+        parts.push(this.#document(file).bytes.subarray(span.start, span.end), Uint8Array.of(10))
         size += span.end - span.start + 1
         if (size > maxConfigBytes) {
           throw new ConfigImportError("tooLarge")
@@ -334,7 +346,7 @@ export class ConfigImportSession {
       newMetadata(this.#target.kind === "newLoadout" ? this.#target.displayName : "", { origin: this.origin })
     const lastImportedValues = new Map(metadata.lastImportedValues)
     for (const { candidate } of chosen) {
-      const assignment = this.#assignment(candidate.command, this.#documents.get(candidate.location.file)!)
+      const assignment = this.#assignment(candidate.command, this.#document(candidate.location.file))
       if (assignment) {
         lastImportedValues.set(assignment.name, latin1(assignment.value))
       }
@@ -414,7 +426,7 @@ export class ConfigImportSession {
       location: { file, span },
       reasons,
     } = candidate
-    const document = this.#documents.get(file)!
+    const document = this.#document(file)
     const secret = reasons.includes("credential")
     const assignment = this.#assignment(command, document)
     const binding = command.kind === "bind" ? commandBinding(command, document) : null
@@ -551,7 +563,7 @@ export class ConfigImportSession {
         }
       }
     }
-    for (const name of [...touched]) {
+    for (const name of touched) {
       if (name.startsWith("-")) {
         touched.add(`+${name.slice(1)}`)
       }

@@ -93,9 +93,9 @@ export function spokenTime(milliseconds: number): string {
     [Math.floor(seconds / 60) % 60, "minute"],
     [seconds % 60, "second"],
   ]
-  const words = parts
-    .filter(([value]) => value > 0)
-    .map(([value, unit]) => `${value} ${unit}${value === 1 ? "" : "s"}`)
+  const words = parts.flatMap(([value, unit]) =>
+    value > 0 ? [`${value} ${unit}${value === 1 ? "" : "s"}`] : []
+  )
   return words.join(" ") || "0 seconds"
 }
 

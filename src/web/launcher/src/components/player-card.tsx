@@ -40,7 +40,7 @@ export function PlayerCard({
         <Popover.Positioner className="isolate z-50 outline-none" align="start" sideOffset={6}>
           <Popover.Popup
             aria-label="Player card"
-            className="glass flex w-107.5 max-w-(--available-width) flex-col gap-3.5 rounded-panel p-4.5 text-interface outline-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
+            className="flex w-107.5 max-w-(--available-width) flex-col gap-3.5 rounded-panel glass p-4.5 text-interface outline-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
           >
             <CardBody launcher={launcher} />
           </Popover.Popup>
@@ -101,7 +101,7 @@ function CardBody({ launcher }: { launcher: Launcher }) {
               <DropdownMenuContent align="end">
                 <DropdownMenuRadioGroup
                   value={inUse?.id ?? ""}
-                  onValueChange={(id) => launcher.useLoadout(String(id))}
+                  onValueChange={(id) => void launcher.useLoadout(String(id))}
                 >
                   {loadouts.map(({ id, name }) => (
                     <DropdownMenuRadioItem key={id} value={id} closeOnClick>
@@ -139,9 +139,9 @@ function TagMark() {
 function tagLines(name: string): Array<string> {
   const words = (plainName(name) || "Player").toUpperCase().split(" ")
   const [first = "", ...rest] = words
-  return [first, rest.join(" ")]
-    .filter(Boolean)
-    .map((line) => (line.length > 8 ? `${line.slice(0, 7)}…` : line))
+  return [first, rest.join(" ")].flatMap((line) =>
+    line ? [line.length > 8 ? `${line.slice(0, 7)}…` : line] : []
+  )
 }
 
 function NameTag({ name }: { name: string }) {

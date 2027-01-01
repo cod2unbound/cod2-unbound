@@ -56,11 +56,11 @@ export function DropToAdd({ onFiles }: { onFiles: (files: ReadonlyArray<File>) =
     <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-scrim">
       <div
         role="status"
-        className="flex w-155 max-w-dialog flex-col items-center gap-3 rounded-window border-2 border-dashed border-selection-stroke bg-card px-10 py-13.5 text-center"
+        className="flex w-155 flex-col items-center gap-3 rounded-window border-2 border-dashed border-selection-stroke bg-card px-10 py-13.5 text-center max-w-dialog"
       >
         <DownloadIcon aria-hidden className="size-11 text-brand" strokeWidth={1.2} />
         <span className="font-stencil text-page font-extrabold tracking-wider text-heading">DROP TO ADD</span>
-        <p className="t-sub m-0 max-w-105">
+        <p className="m-0 max-w-105 t-sub">
           Recordings go to your Library. They are copied into this browser; nothing is uploaded, and your own
           files stay where they are.
         </p>

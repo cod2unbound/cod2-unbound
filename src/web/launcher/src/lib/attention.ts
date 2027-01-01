@@ -59,11 +59,11 @@ export async function gameFilesHere(
   folders: ReadonlyArray<string>,
   env: FilesEnvironment = pageEnv
 ): Promise<boolean> {
-  // Then the folder is chosen when the game starts.
-  if (env.document.body.dataset.storage === "direct" || !env.Cod2Fs.hasOpfs()) {
-    return true
-  }
   try {
+    // The browser can refuse access to the storage API itself.
+    if (env.document.body.dataset.storage === "direct" || !env.Cod2Fs.hasOpfs()) {
+      return true
+    }
     if ((await env.Cod2Fs.getCacheMeta())?.files.length) {
       return true
     }

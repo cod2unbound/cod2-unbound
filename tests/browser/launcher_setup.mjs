@@ -427,6 +427,10 @@ test('a folder dropped where the browser only lists it is read like one from the
   assert.deepEqual((await dropped('Downloads', {'notes.txt': 'n', get other() { return {get deep() { throw Error('walked'); }}; }})).files, []);
   await assert.rejects(droppedFolder({webkitGetAsEntry: () => ({name: 'x', isDirectory: true, createReader: () => ({
     readEntries: (_, failed) => failed(new DOMException('gone', 'NotFoundError'))})})}), {name: 'NotFoundError'});
+  // Never import a partial list from a browser that can't open one of its entries.
+  const chunks = [[{name: 'iw_00.iwd', isDirectory: false}], []];
+  await assert.rejects(droppedFolder({webkitGetAsEntry: () => ({name: 'main', isDirectory: true,
+    createReader: () => ({readEntries: done => done(chunks.shift())})})}), {name: 'NotReadableError'});
   const folder = {kind: 'directory'};
   assert.deepEqual(await droppedFolder({getAsFileSystemHandle: async () => folder, webkitGetAsEntry() { throw Error('asked'); }}), {handle: folder});
   for (const item of [undefined, {webkitGetAsEntry: () => null}, {webkitGetAsEntry: () => entry('a.zip', 'z')}])
@@ -692,32 +696,75 @@ test('launcher reuses cached files while a direct visit still checks the install
 
 test('the game page shows the starting card only for a launcher start, and fails on it in plain words', () => {
   const shell = load('shell.html');
-  assert.match(shell, /cod2StartCard\?\.open\(GameLaunch\.prepare\(\)\?\.home\)/);
+  assert.match(shell, /cod2StartCard\?\.open\(home\)/);
   assert.match(shell, /this\.send\(\{failed: String\(message\), offerSetup, server\}\)/);
   assert.match(shell, /cod2StartCard\?\.fail\('Your game files aren’t in this browser\. Set up again to add them\.', true\)/);
   assert.match(shell, /overlay\.style\.display = 'none';\n\s*globalThis\.cod2StartCard\?\.close\(\);/);
 });
 
 test('the starting card says that it waits for the game in another tab, and only while it does', async () => {
-  const shell = load('shell.html'), code = shell.slice(shell.indexOf('function acquireHome()'), shell.indexOf('async function mountHome()'));
-  const start = held => {
-    const sent = [], timers = [];
-    let grant;
-    const run = new Function('navigator', 'setTimeout', 'clearTimeout', 'setMsg', 'mountHome', 'Module', 'globalThis', code + 'return acquireHome();');
-    const ready = run({locks: {request: (name, task) => new Promise(() => { grant = task; if (!held) task(); })}}, task => timers.push(task) - 1,
-      timer => { timers[timer] = null; }, () => {}, async () => {}, {}, {cod2StartCard: {send: patch => sent.push(patch)}});
-    return {sent, ready, wait: () => timers[0]?.(), grant: () => grant()};
+  const start = request => {
+    const sent = [], timers = [], mounted = [];
+    const {acquireHome} = runInNewContext(load('game_start.js') + '\nGameStart', {
+      navigator:{locks:{request}},
+      setTimeout(task, delay) {assert.equal(delay,500); return timers.push(task)-1;},
+      clearTimeout(timer) {timers[timer] = null;}
+    });
+    const ready = acquireHome(async () => {mounted.push('mount');}, detail => sent.push(detail), () => mounted.push('ready'));
+    return {sent, ready, mounted, wait: () => timers[0]?.()};
   };
-  const free = start(false);
+  const free = start((name,task) => {assert.equal(name,'cod2-player-home'); return task();});
   await free.ready;
   free.wait();
   assert.deepEqual(free.sent, []);
-  const held = start(true);
+  assert.deepEqual(free.mounted,['mount','ready']);
+  let grant;
+  const held = start((name,task)=>new Promise(resolve=>{grant=()=>resolve(task());}));
   held.wait();
-  assert.match(held.sent[0].detail, /running in another tab/);
-  held.grant();
+  assert.match(held.sent[0], /running in another tab/);
+  grant();
   await held.ready;
-  assert.deepEqual(held.sent[1], {detail: undefined});
+  assert.equal(held.sent.length,2);
+  assert.equal(held.sent[1],undefined);
+  for (const request of [() => {throw Error('Denied');}, async () => {throw Error('Denied');}]) {
+    const denied = start(request);
+    await assert.rejects(denied.ready,/Denied/);
+    denied.wait();
+    assert.deepEqual(denied.sent,[]);
+    assert.deepEqual(denied.mounted,[]);
+  }
+});
+
+test('both profile mounts can retry a failure and remove temporary callbacks', async () => {
+  const calls = [], directory = {};
+  const root = {async getDirectoryHandle(name, options) {assert.equal(options.create,true); calls.push(name); return directory;}};
+  const storage = {getDirectory:async()=>root};
+  const {mountHome} = runInNewContext(load('game_start.js') + '\nGameStart', {
+    navigator:{storage}, DOMException,
+    Cod2Fs:{async discardAbandonedProfileWrites(home) {assert.equal(home,directory); calls.push('discard');}}
+  });
+  const engine = {_cod2_mount_opfs() {throw Error('failed');}};
+  await assert.rejects(mountHome(engine),/failed/);
+  assert.equal('opfsMounted' in engine,false);
+  engine._cod2_mount_opfs = () => -2;
+  await assert.rejects(mountHome(engine),/storage \(-2\)/);
+  assert.equal('opfsMounted' in engine,false);
+  engine._cod2_mount_opfs = function () {queueMicrotask(()=>this.opfsMounted(0)); return 0;};
+  assert.equal(await mountHome(engine),directory);
+  assert.equal('opfsMounted' in engine,false);
+  assert.deepEqual(calls,['home','discard']);
+  const denied = new DOMException('Full','QuotaExceededError');
+  storage.getDirectory = async () => { throw denied; };
+  await assert.rejects(mountHome(engine),error=>error===denied);
+  const fs = {filesystems:{IDBFS:42}, mkdirTree:path=>calls.push(path),
+    mount(backend,options,path) {calls.push(backend,options.autoPersist,path);},
+    syncfs(read,done) {assert.equal(read,true); done(Error('sync'));},
+    unmount(path) {calls.push('unmount',path);}};
+  await assert.rejects(mountHome({},fs,'/legacy'),/sync/);
+  assert.deepEqual(calls.slice(2),['/legacy',42,true,'/legacy','unmount','/legacy']);
+  fs.syncfs = (read,done)=>done(null);
+  assert.equal(await mountHome({},fs,'/legacy'),undefined);
+  assert.equal(calls.filter(c=>c==='unmount').length,1);
 });
 
 test('Home and the starting card retry each failed script once without restarting the page', () => {
@@ -850,4 +897,59 @@ test('touch is a choice for this tab, never a way past graphics or storage check
   env.matchMedia = query => ({matches: query === '(pointer: coarse)'});
   env.sessionStorage.getItem = () => { throw Error('unavailable'); };
   assert(!touchEnabled(env));
+});
+
+test('Next waits for the summary, even when the browser answers late', async () => {
+  const {setup, env, s} = page();
+  setup.open();
+  setup.show(s().steps.indexOf('yours'));
+  const storage = Promise.withResolvers();
+  env.navigator.storage.persisted = () => storage.promise;
+  let finished = false;
+  const next = setup.next().then(() => { finished = true; });
+  await later();
+  assert.equal(s().view, 'ready');
+  assert.equal(finished, false);
+  storage.resolve(true);
+  await next;
+  assert.equal(s().summary.kept, 'kept');
+});
+
+test('a late answer from the previous summary cannot replace the current one', async () => {
+  const {setup, env, s} = page();
+  setup.open();
+  const first = Promise.withResolvers();
+  env.navigator.storage.persisted = () => first.promise;
+  const old = setup.summary();
+  setup.back();
+  env.navigator.storage.persisted = async () => true;
+  await setup.summary();
+  assert.equal(s().summary.kept, 'kept');
+  first.resolve(false);
+  await old;
+  assert.equal(s().summary.kept, 'kept');
+});
+
+test('Setup still opens when the browser refuses the first storage probe', async () => {
+  const {setup, s} = page({fs: {hasOpfs() { throw Error('Storage access blocked'); }}});
+  setup.open();
+  assert.equal(s().view, 'welcome');
+  await setup.next();
+  assert.equal(s().view, 'data');
+  assert.equal(s().busy, false);
+});
+
+test('Setup explains a refused paste and never replaces later typing with a delayed reply', async () => {
+  const {setup, s} = page();
+  setup.open();
+  setup.show(s().steps.indexOf('key'));
+  await setup.pasteKey(async () => { throw Error('Clipboard blocked'); });
+  assert.match(s().keyProblem, /paste/i);
+  const clip = Promise.withResolvers();
+  const pasting = setup.pasteKey(() => clip.promise);
+  setup.setKey('typed');
+  clip.resolve('old text');
+  await pasting;
+  assert.equal(s().key, 'typed');
+  assert.equal(s().keyProblem, '');
 });

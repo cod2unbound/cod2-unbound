@@ -51,7 +51,7 @@ export function RecordingLink({ hash, library }: { hash: string; library: Librar
   }
   return (
     <ConfirmDialog
-      close={close}
+      close={(accepted) => void close(accepted)}
       ask={
         failed || !link
           ? {

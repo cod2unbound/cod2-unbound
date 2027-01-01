@@ -71,6 +71,12 @@ function waitCount(text: string): number {
   return match?.[1] === "-" ? -number : number
 }
 
+const refused = (problem: ConfigChainProblem): ConfigChainTrace => ({
+  commands: [],
+  issues: [{ problem, name: null }],
+  complete: false,
+})
+
 export class ConfigChainMachine {
   readonly #dialect: ConfigDialect
   readonly #files: ReadonlyMap<string, Uint8Array>
@@ -124,11 +130,6 @@ export class ConfigChainMachine {
   }
 
   execute(bytes: Uint8Array): ConfigChainTrace {
-    const refused = (problem: ConfigChainProblem): ConfigChainTrace => ({
-      commands: [],
-      issues: [{ problem, name: null }],
-      complete: false,
-    })
     if (bytes.includes(0)) {
       return refused("invalidTokens")
     }
@@ -259,10 +260,10 @@ export class ConfigChainMachine {
 
   /** Every variable and its value in one string, to notice when a cycle is back where it started. */
   state(includeArchived = false): string {
-    const names = [...this.#variables.keys()].sort(compareText)
-    const values = names
-      .map((name) => {
-        const value = latin1(this.#variables.get(name)!)
+    const values = [...this.#variables]
+      .sort(([left], [right]) => compareText(left, right))
+      .map(([name, bytes]) => {
+        const value = latin1(bytes)
         return `${name.length}:${name}${value.length}:${value}`
       })
       .join("")

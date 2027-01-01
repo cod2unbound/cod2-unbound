@@ -39,7 +39,7 @@ export function PhoneNotice({ light }: { light: boolean }) {
       </div>
       <div className="relative flex min-h-screen flex-col items-center gap-3.5 px-6 pbs-24 pbe-8 text-center">
         <Mark size={96} />
-        <span className="eyebrow pbs-3.5">CoD2 Unbound</span>
+        <span className="pbs-3.5 eyebrow">CoD2 Unbound</span>
         <h1 className="m-0 text-notice leading-display font-bold tracking-page text-on-art">
           Best with a keyboard and mouse
         </h1>
@@ -47,7 +47,7 @@ export function PhoneNotice({ light }: { light: boolean }) {
           Touch controls are experimental. Turn your device sideways to play. The game needs about 3.7 GB of
           storage and may close if memory runs low.
         </p>
-        <div className={cn("glass mbs-2.5 rounded-sidebar p-1.5 text-start", column)}>
+        <div className={cn("mbs-2.5 rounded-sidebar glass p-1.5 text-start", column)}>
           <Group inGlass>
             <Row
               tight
@@ -66,10 +66,15 @@ export function PhoneNotice({ light }: { light: boolean }) {
           </Group>
         </div>
         <div className="flex-1" />
-        <span role="status" className="t-help min-h-4">
+        <span role="status" className="min-h-4 t-help">
           {shared}
         </span>
-        <Button variant="prominent" size="md" className={cn("h-12 text-base", column)} onClick={share}>
+        <Button
+          variant="prominent"
+          size="md"
+          className={cn("h-12 text-base", column)}
+          onClick={() => void share()}
+        >
           <ShareIcon aria-hidden className="size-4.25" />
           Share This Page
         </Button>

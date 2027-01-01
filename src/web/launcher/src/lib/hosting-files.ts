@@ -1,3 +1,4 @@
+import { parseJson, isObject } from "../core/json.ts"
 /* The maps and mods of hosted servers, copied into this browser's own storage (Cod2Fs.hosted). What may be added, and
  * under which name, is decided by the shared rules in core/hosting-files.ts. */
 import type { HostedContent, HostedFile } from "../core/hosted-content.ts"
@@ -44,17 +45,18 @@ export interface HostedRecord {
 export const mapSources = (files: Iterable<File>): Array<HostingSource> =>
   Array.from(files, (file) => ({ kind: "map", name: file.name, file }))
 
-/** A folder chosen in a picker that gives a handle. Its files are only read as far as the rules allow. */
-export function folderSource(folder: FileSystemDirectoryHandle): HostingSource {
-  async function* walk(directory: FileSystemDirectoryHandle, prefix: string): AsyncGenerator<FolderFile> {
-    for await (const entry of directory.values()) {
-      if (entry.kind === "directory") {
-        yield* walk(entry, prefix + entry.name + "/")
-      } else {
-        yield { path: prefix + entry.name, file: await entry.getFile() }
-      }
+async function* walk(directory: FileSystemDirectoryHandle, prefix: string): AsyncGenerator<FolderFile> {
+  for await (const entry of directory.values()) {
+    if (entry.kind === "directory") {
+      yield* walk(entry, prefix + entry.name + "/")
+    } else {
+      yield { path: prefix + entry.name, file: await entry.getFile() }
     }
   }
+}
+
+/** A folder chosen in a picker that gives a handle. Its files are only read as far as the rules allow. */
+export function folderSource(folder: FileSystemDirectoryHandle): HostingSource {
   return { kind: "mod", name: folder.name, files: walk(folder, "") }
 }
 /** The same from a file field that takes a folder. Null when the folder was empty. */
@@ -95,7 +97,13 @@ export async function inspectSource(source: HostingSource): Promise<Chosen> {
     )
     return {
       file,
-      parts: file.copied.map((path) => ({ path: `${source.name}/${path}`, file: seen.get(path)! })),
+      parts: file.copied.map((path) => {
+        const part = seen.get(path)
+        if (!part) {
+          throw new HostingFileError("changed", source.name)
+        }
+        return { path: `${source.name}/${path}`, file: part }
+      }),
     }
   } catch (error) {
     throw changedMeanwhile(error) ? new HostingFileError("changed", source.name) : error
@@ -193,7 +201,7 @@ export class HostedFiles {
   add(server: HostedServer, { file, parts }: Chosen): Promise<HostedContent> {
     return this.change(async (change) => {
       const there = this.read((await change.records()).find(([id]) => id === server.id)?.[1])
-      const copied = await this.copy(file.name, parts, change.add)
+      const copied = await this.copy(file.name, parts, (file) => change.add(file))
       const { content } = withFile(server, there.content, file)
       await change.set(server.id, this.record(content, { ...there.stored, ...copied }))
       return content
@@ -239,9 +247,11 @@ export class HostedFiles {
     if (!record) {
       return null
     }
-    const { version, template }: { version?: unknown; template?: unknown } = JSON.parse(
-      new TextDecoder().decode(record.content)
-    )
+    const stored = parseJson(record.content)
+    if (!isObject(stored)) {
+      return null
+    }
+    const { version, template } = stored
     return typeof version === "string" && typeof template === "string"
       ? { version, template, stored: record.stored }
       : null
@@ -251,7 +261,7 @@ export class HostedFiles {
     { version, template, parts }: { version: string; template: string; parts: Chosen["parts"] }
   ) {
     return this.change(async (change) => {
-      const stored = await this.copy("zPAM", parts, change.add)
+      const stored = await this.copy("zPAM", parts, (file) => change.add(file))
       await change.set(zpamKey(line), {
         content: new TextEncoder().encode(JSON.stringify({ version, template })),
         stored,

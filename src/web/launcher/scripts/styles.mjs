@@ -3,11 +3,34 @@
 const checks = [
   [/\dpx\b/i, "pixel length"],
   [/\bstyle\s*=/, "inline style"],
-  [/[\w-]+-\[[^\]\n]+\](?![:/])|(?:^|[\s"'\x60:])\[(?:--)?[a-z][\w-]*:[^\]]+\](?!:)/, "arbitrary value"],
+  [/[\w-]+-\[[^\]\n]+\](?![:/])|(?:^|[\s"'\u0060:])\[(?:--)?[a-z][\w-]*:[^\]]+\](?!:)/, "arbitrary value"],
 ]
 
+const physicalUtility =
+  /(?:^|[\s"'\u0060:])-?(?:(?:(?:scroll-)?[pm][lrtb]|left|right|top|bottom)-(?:\d|auto|full|px|safe-|sheet-)|text-(?:left|right)\b|(?:border-[lrtb]|rounded-(?:[bt][lr]|[blrt]))\b)/
+const physicalProperty =
+  /(?:^|[;{])\s*(?:(?:margin|padding|border)-)?(?:left|right|top|bottom)(?:-(?:width|color|style))?\s*:/
+
 const suppression =
-  /(?:\/{2,}|\/\*+|^\s*\*|<!--)\s*(?:@ts-(?:ignore|expect-error|nocheck)|(?:eslint|oxlint)-disable)\b/i
+  /(?:\/{2,}|\/\*+|^\s*\*|<!--)\s*(?:@ts-(?:ignore|expect-error|nocheck)|(?:eslint|oxlint)-disable|(?:prettier|oxfmt)-ignore)\b/i
+
+// These are the registry items documented in README.md. Other components in ui/ are authored here.
+const registry = new Set(
+  [
+    "checkbox",
+    "dialog",
+    "field",
+    "input",
+    "label",
+    "progress",
+    "separator",
+    "switch",
+    "tabs",
+    "textarea",
+    "toggle",
+    "toggle-group",
+  ].map((name) => `src/components/ui/${name}.tsx`)
+)
 
 export function checkSource(path, text) {
   if (path.startsWith("src/") && /\.[cm]?jsx?$/.test(path)) {
@@ -15,8 +38,7 @@ export function checkSource(path, text) {
   }
 
   // Registry components keep their upstream styles. The directive rule applies everywhere.
-  const checkStyles =
-    (path === "index.html" || path.startsWith("src/")) && !/^src\/components\/ui\/[^/]+\.tsx$/.test(path)
+  const checkStyles = (path === "index.html" || path.startsWith("src/")) && !registry.has(path)
   for (const [index, line] of text.split("\n").entries()) {
     if (suppression.test(line)) {
       throw Error(`${path}:${index + 1} contains a lint or type suppression.`)
@@ -28,20 +50,11 @@ export function checkSource(path, text) {
     if (path !== "src/components/secret-input.tsx" && /\btype=(?:"password"|\{[^}]*"password")/.test(line)) {
       throw Error(`${path}:${index + 1} has a password field of its own. Use SecretInput.`)
     }
-    if (
-      /\.css$/.test(path) &&
-      /(?:^|[;{])\s*(?:(?:margin|padding|border)-)?(?:left|right|top|bottom)(?:-(?:width|color|style))?\s*:/.test(
-        line
-      )
-    ) {
+    if (/\.css$/.test(path) && physicalProperty.test(line)) {
       throw Error(`${path}:${index + 1} needs a logical CSS property.`)
     }
-    if (
-      /(?:^|[\s"'\x60:])-?(?:(?:pl|pr|ml|mr|scroll-pl|scroll-pr|scroll-ml|scroll-mr|left|right)-(?:\d|auto|full|px)|text-(?:left|right)\b)/.test(
-        line
-      )
-    ) {
-      throw Error(`${path}:${index + 1} needs an inline start or end utility.`)
+    if (physicalUtility.test(line)) {
+      throw Error(`${path}:${index + 1} needs an inline start or end utility or its block equivalent.`)
     }
     for (const [pattern, problem] of checks) {
       const match = pattern.exec(line)

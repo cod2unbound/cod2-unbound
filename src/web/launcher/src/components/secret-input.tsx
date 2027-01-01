@@ -63,10 +63,7 @@ export function SecretInput({
         onFocus?.(event)
       }}
       onChange={(event) => {
-        if (
-          event.nativeEvent instanceof InputEvent &&
-          event.nativeEvent.inputType === "insertReplacementText"
-        ) {
+        if ("inputType" in event.nativeEvent && event.nativeEvent.inputType === "insertReplacementText") {
           return
         }
         onChange?.(event)

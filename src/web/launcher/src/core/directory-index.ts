@@ -81,7 +81,7 @@ function checkedText(value: JsonValue | undefined, limit: number): string {
   if (typeof value !== "string" || value.trim() === "" || utf8Bytes(value).length > limit) {
     return invalid()
   }
-  return /[\0-\x09\x0b-\x1f\x7f]/.test(value) ? invalid() : value
+  return /[^\n\u0020-\u007e\u0080-\uffff]/.test(value) ? invalid() : value
 }
 
 const optionalText = (from: JsonObject, name: string, limit = 256): string | null =>

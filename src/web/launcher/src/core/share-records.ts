@@ -87,7 +87,7 @@ function decode(bytes: Uint8Array | null): ConfigShareRecordFile {
 
 const encode = ({ name, loadouts }: ConfigShareRecordFile): Uint8Array =>
   utf8Bytes(
-    JSON.stringify({ version: 1, ...(name === null ? {} : { name }), loadouts: Object.fromEntries(loadouts) })
+    JSON.stringify({ version: 1, ...(name !== null && { name }), loadouts: Object.fromEntries(loadouts) })
   )
 
 export class ConfigShareRecords {

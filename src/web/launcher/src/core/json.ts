@@ -5,10 +5,17 @@ export interface JsonObject {
   readonly [key: string]: JsonValue
 }
 
+// With no reviver, the native parser returns only JSON values. Keep that contract
+// here so callers have to check the shape before using a particular field.
+const parseText: (source: string) => JsonValue = JSON.parse
+
+export const isJsonArray = (value: JsonValue | undefined): value is ReadonlyArray<JsonValue> =>
+  Array.isArray(value)
+
 /** Parsed JSON whose shape is still unknown. Throws SyntaxError. */
 export function parseJson(input: Uint8Array | string): JsonValue {
   const text = typeof input === "string" ? input : utf8Text(input)
-  return JSON.parse(text) as JsonValue
+  return parseText(text)
 }
 
 export const isObject = (value: JsonValue | undefined): value is JsonObject =>
@@ -22,10 +29,9 @@ export function sameJson(left: JsonValue | undefined, right: JsonValue | undefin
   if (left === right) {
     return true
   }
-  if (Array.isArray(left) && Array.isArray(right)) {
+  if (isJsonArray(left) && isJsonArray(right)) {
     return (
-      left.length === right.length &&
-      left.every((value: JsonValue, index) => sameJson(value, right[index] as JsonValue))
+      left.length === right.length && left.every((value: JsonValue, index) => sameJson(value, right[index]))
     )
   }
   if (!isObject(left) || !isObject(right)) {

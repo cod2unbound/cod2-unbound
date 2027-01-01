@@ -1,8 +1,9 @@
+import { lookup } from "@/core/lookup.ts"
+import { isNode } from "@/lib/targets.ts"
 import { cn } from "cn"
 import {
   BugIcon,
   CalendarClockIcon,
-  CheckIcon,
   CircleCheckIcon,
   FileTextIcon,
   FolderIcon,
@@ -18,7 +19,7 @@ import {
   UsersIcon,
 } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import type * as React from "react"
+import type { ComponentProps, DragEvent as ReactDragEvent, ReactNode } from "react"
 
 import { FolderWord } from "@/components/folder-word"
 import { Banner, GameName, Group, HeroScene, KeyLooksRight, Mark, Row, Status } from "@/components/parts"
@@ -52,7 +53,9 @@ import { timeLeft } from "@/lib/time-left.ts"
 import { SteamDone, SteamOffer, SteamScreen, steamHeads } from "@/components/setup-steam"
 import { useStore } from "@/lib/use-store"
 
-const heads: Record<string, [string, string]> = {
+type SetupHeadings = Record<string, [string, string]>
+
+const heads = {
   checking: ["Your game files", "Looking for files that this browser already has."],
   add: [
     "Add your game files",
@@ -66,7 +69,7 @@ const heads: Record<string, [string, string]> = {
     "Not enough room for the game",
     "The files are copied into this browser’s storage on this computer.",
   ],
-  ...(features.steamDownload ? steamHeads : {}),
+  ...(features.steamDownload && steamHeads),
   key: [
     "Enter your CD key",
     "The 20-character key that came with your game. It unlocks multiplayer on official and CoD2x servers.",
@@ -88,7 +91,7 @@ const heads: Record<string, [string, string]> = {
     "This browser can’t run the game",
     "CoD2 Unbound in the browser needs a current desktop browser, with a keyboard and a mouse.",
   ],
-}
+} satisfies SetupHeadings
 
 /* The full-page backdrop setup and the browser notice share: the hero picture under a soft vignette. */
 export function SetupBackdrop({ light }: { light: boolean }) {
@@ -127,7 +130,7 @@ function Head({
       ]
     : ready
       ? [ready.title, ready.detail]
-      : heads[view]
+      : (lookup(heads, view) ?? heads.cant)
   return (
     <>
       <span className="eyebrow">{eyebrow}</span>
@@ -147,7 +150,7 @@ const panel = "glass mbs-3.5 flex w-165 max-w-dialog flex-col gap-3 rounded-side
 
 /* First visit: up to seven steps, one bar at the bottom with Back, the step dots, and the step's actions. */
 /* A join link opened before setup: setup says so first, and its last step offers to join that server. */
-function LinkBanner({ children, className }: { children: React.ReactNode; className?: string }) {
+function LinkBanner({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <Banner
       tone="tip"
@@ -190,17 +193,17 @@ export function SetupPage({
   }, [state.step, group, view])
   const pick = () => {
     if (Cod2Fs.hasFsAccess()) {
-      setup.selectFolder(async () => ({ handle: await Cod2Fs.pickDirectory() }))
+      void setup.selectFolder(async () => ({ handle: await Cod2Fs.pickDirectory() }))
     } else {
       folderInput.current?.click()
     }
   }
   const drop = {
-    onDragOver: (event: React.DragEvent) => event.preventDefault(),
-    onDrop: (event: React.DragEvent) => {
+    onDragOver: (event: ReactDragEvent) => event.preventDefault(),
+    onDrop: (event: ReactDragEvent) => {
       event.preventDefault()
       // Asked for at once, while the browser still knows what was dropped.
-      setup.selectFolder(() => droppedFolder(event.dataTransfer.items[0]))
+      void setup.selectFolder(() => droppedFolder(event.dataTransfer.items[0]))
     },
   }
   const chooseConfig = () => configInput.current?.click()
@@ -254,7 +257,7 @@ export function SetupPage({
         if (
           event.key === "Escape" &&
           !state.busy &&
-          event.target instanceof Node &&
+          isNode(event.target) &&
           event.currentTarget.contains(event.target)
         ) {
           setup.cancel()
@@ -269,7 +272,7 @@ export function SetupPage({
           group === "welcome"
             ? "justify-center-safe"
             : view === "dataFull"
-              ? "pbe-1 before:grow before:max-h-29"
+              ? "pbe-1 before:max-h-29 before:grow"
               : group === "key" || view === "add" || view === "checking" || steamStage === "offer"
                 ? "setup-form-start pbe-3"
                 : "pbs-32 pbe-3"
@@ -278,7 +281,7 @@ export function SetupPage({
         {group === "welcome" ? (
           <>
             <Mark size={124} />
-            <span className="eyebrow pbs-3.5">Reporting for duty</span>
+            <span className="pbs-3.5 eyebrow">Reporting for duty</span>
             <h1
               id="setup-title"
               tabIndex={-1}
@@ -368,7 +371,7 @@ export function SetupPage({
                 return
               }
               // Clearing a directory input also empties its live FileList.
-              setup
+              void setup
                 .selectFolder(async () => ({ files }))
                 .finally(() => {
                   input.value = ""
@@ -395,11 +398,11 @@ export function SetupPage({
                 </Button>
               )}
             </SteamDone>
-            <span role="status" className="t-help ps-2 empty:hidden">
+            <span role="status" className="ps-2 t-help empty:hidden">
               {state.status}
             </span>
             {state.problem && (
-              <span role="alert" className="t-help ps-2 text-negative">
+              <span role="alert" className="ps-2 t-help text-negative">
                 {state.problem}
               </span>
             )}
@@ -420,12 +423,12 @@ export function SetupPage({
             >
               <CircleCheckIcon aria-hidden className="size-8.5 text-positive" strokeWidth={1.2} />
               <span className="text-intro font-semibold">{ready.card}</span>
-              <span className="t-help text-center">{ready.note}</span>
-              <span role="status" className="t-help text-center empty:hidden">
+              <span className="text-center t-help">{ready.note}</span>
+              <span role="status" className="text-center t-help empty:hidden">
                 {state.status}
               </span>
               {state.problem && (
-                <span role="alert" className="t-help text-center text-negative">
+                <span role="alert" className="text-center t-help text-negative">
                   {state.problem}
                 </span>
               )}
@@ -453,11 +456,11 @@ export function SetupPage({
                   ? "Drag your Call of Duty 2 folder here"
                   : "Choose your Call of Duty 2 folder"}
               </span>
-              <span role="status" className="t-help text-center">
+              <span role="status" className="text-center t-help">
                 {state.status || "It’s the folder that contains “main”. A Windows or a Mac copy both work."}
               </span>
               {state.problem && (
-                <span role="alert" className="t-help text-center text-negative">
+                <span role="alert" className="text-center t-help text-negative">
                   {state.problem}
                 </span>
               )}
@@ -504,7 +507,7 @@ export function SetupPage({
                     {bytes(state.progress.done)} of {bytes(state.progress.total)}
                     {state.progress.left !== null && ` · ${timeLeft(state.progress.left)}`}
                   </span>
-                  <span className="t-help truncate font-mono">{state.progress.file}</span>
+                  <span className="truncate font-mono t-help">{state.progress.file}</span>
                 </div>
                 <Progress
                   value={Math.round((100 * state.progress.done) / state.progress.total)}
@@ -516,7 +519,7 @@ export function SetupPage({
               Your browser may ask whether this site can keep its files. Allow it, so the game is not cleared
               when this computer runs low on space.
             </Banner>
-            <span className="t-help ps-2">Keep this tab open. Other tabs are fine to use meanwhile.</span>
+            <span className="ps-2 t-help">Keep this tab open. Other tabs are fine to use meanwhile.</span>
           </div>
         )}
 
@@ -597,7 +600,7 @@ export function SetupPage({
                   <Button onClick={() => setup.replaceKey()}>Replace…</Button>
                 </Row>
               </Group>
-              <span className="t-help ps-2">
+              <span className="ps-2 t-help">
                 Continue keeps this key. You never have to type it again to move on. {keyDecided}
               </span>
             </div>
@@ -608,7 +611,7 @@ export function SetupPage({
                 onSubmit={(event) => {
                   event.preventDefault()
                   if (!blocked) {
-                    setup.next()
+                    void setup.next()
                   }
                 }}
               >
@@ -622,19 +625,14 @@ export function SetupPage({
                   autoComplete="off"
                   spellCheck={false}
                   className={cn(
-                    "block h-14.5 min-w-0 flex-1 rounded-capsule border bg-muted px-6 font-mono text-dialog font-bold tracking-empty text-heading uppercase outline-none placeholder:text-tertiary focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring/75",
+                    "block h-14.5 min-w-0 flex-1 rounded-capsule border bg-muted px-6 font-mono text-dialog font-bold tracking-empty text-heading uppercase outline-none placeholder:text-tertiary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring/75 focus-visible:outline-solid",
                     keyOk ? "border-positive" : state.keyProblem ? "border-negative" : "border-input"
                   )}
                 />
                 <Button
                   type="button"
                   size="md"
-                  onClick={() =>
-                    navigator.clipboard?.readText().then(
-                      (text) => setup.setKey(text),
-                      () => {}
-                    )
-                  }
+                  onClick={() => void setup.pasteKey(() => navigator.clipboard.readText())}
                 >
                   Paste
                 </Button>
@@ -642,11 +640,11 @@ export function SetupPage({
               {keyOk ? (
                 <KeyLooksRight />
               ) : state.keyProblem ? (
-                <span role="alert" className="t-help ps-2 text-negative">
+                <span role="alert" className="ps-2 t-help text-negative">
                   {state.keyProblem}
                 </span>
               ) : (
-                <span className="t-help ps-2">
+                <span className="ps-2 t-help">
                   Spaces and dashes are fine. Find it on the manual, the disc sleeve, or in Steam under Manage
                   › CD keys.
                 </span>
@@ -680,35 +678,26 @@ export function SetupPage({
         {group === "yours" && (
           <div className={cn(panel, "gap-4")}>
             <div role="radiogroup" aria-label="Your config" className="flex flex-col gap-2">
-              <span className="t-sec ps-1.5">Your config</span>
+              <span className="ps-1.5 t-sec">Your config</span>
               <div className="flex items-stretch gap-2.5">
-                {[
-                  {
-                    on: !state.own,
-                    t: "The game’s defaults",
-                    d: "Start as the game ships. Change anything later in Configs.",
-                    act: () => setup.useDefaults(),
-                  },
-                  {
-                    on: !!state.own,
-                    t: "My own config",
-                    d: "A .cfg file, or a player profile from a Windows install. You review it before anything is used.",
-                    act: () => {
-                      if (!state.own) {
-                        chooseConfig()
-                      }
-                    },
-                  },
-                ].map((item) => (
-                  <Crate
-                    key={item.t}
-                    on={item.on}
-                    title={item.t}
-                    detail={item.d}
-                    disabled={state.busy}
-                    onChoose={item.act}
-                  />
-                ))}
+                <Crate
+                  on={!state.own}
+                  title="The game’s defaults"
+                  detail="Start as the game ships. Change anything later in Configs."
+                  disabled={state.busy}
+                  onChoose={() => setup.useDefaults()}
+                />
+                <Crate
+                  on={!!state.own}
+                  title="My own config"
+                  detail="A .cfg file, or a player profile from a Windows install. You review it before anything is used."
+                  disabled={state.busy}
+                  onChoose={() => {
+                    if (!state.own) {
+                      chooseConfig()
+                    }
+                  }}
+                />
               </div>
               <input
                 ref={configInput}
@@ -718,7 +707,7 @@ export function SetupPage({
                 aria-hidden
                 tabIndex={-1}
                 onChange={(event) => {
-                  setup.readConfig(event.target.files?.[0])
+                  void setup.readConfig(event.target.files?.[0])
                   event.target.value = ""
                 }}
               />
@@ -730,12 +719,12 @@ export function SetupPage({
                 <Profiles
                   profiles={state.profiles}
                   disabled={state.busy}
-                  onUse={(id) => setup.useProfile(id)}
+                  onUse={(id) => void setup.useProfile(id)}
                 />
               )
             )}
             <label className="flex flex-col gap-2">
-              <span className="t-sec ps-1.5">Name other players see</span>
+              <span className="ps-1.5 t-sec">Name other players see</span>
               <span className="flex items-center gap-3">
                 <Input
                   className={cn(capsuleInput, "flex-1")}
@@ -758,7 +747,7 @@ export function SetupPage({
               </span>
             </label>
             <div role="radiogroup" aria-label="How the game opens" className="flex flex-col gap-2">
-              <span className="t-sec ps-1.5">How the game opens</span>
+              <span className="ps-1.5 t-sec">How the game opens</span>
               <div className="flex items-stretch gap-2.5">
                 {opens.map(({ display, title, detail }) => (
                   <Crate
@@ -773,11 +762,11 @@ export function SetupPage({
               </div>
             </div>
             {state.problem && (
-              <span role="alert" className="t-help ps-1.5 text-negative">
+              <span role="alert" className="ps-1.5 t-help text-negative">
                 {state.problem}
               </span>
             )}
-            <span className="t-help ps-1.5">
+            <span className="ps-1.5 t-help">
               All three can be changed any time: the config in Configs, the name on your player card, how the
               game opens in Settings.
             </span>
@@ -924,7 +913,7 @@ export function SetupPage({
         )}
       </div>
 
-      <div className="glass relative z-10 mbs-1.5 mbe-5.5 flex h-14 w-215 max-w-dialog shrink-0 self-center items-center gap-2 rounded-capsule px-2">
+      <div className="relative z-10 mbs-1.5 mbe-5.5 flex h-14 w-215 shrink-0 items-center gap-2 self-center rounded-capsule glass px-2 max-w-dialog">
         {index > 0 && view !== "copying" && steamStage !== "downloading" && (
           <Button size="md" disabled={state.busy} onClick={() => setup.back()}>
             Back
@@ -946,7 +935,7 @@ export function SetupPage({
             />
           ))}
         </div>
-        <span className="t-help ps-2">
+        <span className="ps-2 t-help">
           Step {index + 1} of {steps.length}
         </span>
         <div className="flex-1" />
@@ -954,12 +943,12 @@ export function SetupPage({
           <Button
             size="md"
             disabled={state.busy && view !== "copying"}
-            onClick={() => (link && group === "ready" ? setup.notNow() : setup.skip())}
+            onClick={() => void (link && group === "ready" ? setup.notNow() : setup.skip())}
           >
             {alt}
           </Button>
         )}
-        <Button variant="prominent" size="md" disabled={blocked} onClick={() => setup.next()}>
+        <Button variant="prominent" size="md" disabled={blocked} onClick={() => void setup.next()}>
           {primary}
         </Button>
       </div>
@@ -1000,7 +989,7 @@ function Crate({
       onClick={onChoose}
       disabled={disabled}
       className={cn(
-        "flex min-w-0 flex-1 cursor-pointer flex-col gap-1.5 rounded-crate border border-input bg-crate px-4 py-3.5 text-start outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-ring/75",
+        "flex min-w-0 flex-1 cursor-pointer flex-col gap-1.5 rounded-crate border border-input bg-crate px-4 py-3.5 text-start outline-none focus-visible:outline-3 focus-visible:outline-ring/75 focus-visible:outline-solid",
         on && "border-selection-stroke bg-selection"
       )}
     >
@@ -1017,10 +1006,10 @@ const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`
 
 /** The player's own config: what of it becomes a loadout, or why nothing can. */
 function Own({ own, setup, onChoose }: { own: OwnConfig; setup: Setup; onChoose: () => void }) {
-  const [review, setReview] = useState<React.ReactNode>(null)
+  const [review, setReview] = useState<ReactNode>(null)
   if (own.phase === "reading") {
     return (
-      <span role="status" className="t-help ps-1.5">
+      <span role="status" className="ps-1.5 t-help">
         Reading {own.source}…
       </span>
     )
@@ -1049,7 +1038,7 @@ function Own({ own, setup, onChoose }: { own: OwnConfig; setup: Setup; onChoose:
       loadPart(() => import("@/components/setup-import")),
       setup.openConfigs(),
     ])
-    if (configs instanceof SetupImport) {
+    if (SetupImport.is(configs)) {
       setReview(<SetupReview own={configs} onClose={() => setReview(null)} />)
     }
   }
@@ -1071,7 +1060,7 @@ function Own({ own, setup, onChoose }: { own: OwnConfig; setup: Setup; onChoose:
         </Row>
       </Group>
       <div className="-mbs-1.5 flex items-center gap-2">
-        <span className="t-help me-auto ps-1.5">
+        <span className="me-auto ps-1.5 t-help">
           {own.left > 0 && `${count(own.left, "line")} left out. `}Passwords and file paths are never
           imported.
         </span>
@@ -1156,9 +1145,10 @@ function Profiles({
   )
 }
 
+const file = (name: string) => <span className="font-mono">{name}</span>
+
 /** Why a folder can't be used and what to do, as the desktop launchers say it. */
 function FolderAdvice({ faults: { missing, damaged } }: { faults: FolderFaults }) {
-  const file = (name: string) => <span className="font-mono">{name}</span>
   const list = (names: ReadonlyArray<string>) =>
     names.length > 5 ? (
       <>
@@ -1276,7 +1266,7 @@ export function CantRun({
             ))}
           </Group>
           <div className="flex items-center justify-between">
-            <span className="t-help ps-2">The app for Mac and Windows needs none of this.</span>
+            <span className="ps-2 t-help">The app for Mac and Windows needs none of this.</span>
             <a
               className={buttonVariants({ variant: "prominent", size: "md" })}
               href="https://cod2unbound.com/download"
@@ -1292,4 +1282,4 @@ export function CantRun({
   )
 }
 
-export type SetupState = React.ComponentProps<typeof SetupPage>
+export type SetupState = ComponentProps<typeof SetupPage>

@@ -560,6 +560,8 @@ test('the notice after a reload shows over the main menu only', () => {
 test('the panel has a line for every way a page can end its match, and none during a match', async t => {
   const {overLine} = await import('../../src/web/launcher/src/core/host-notice.ts');
   assert.equal(overLine({phase:'none', notice:''}), null);
+  for (const notice of ['constructor', '__proto__', 'toString'])
+    assert.equal(overLine({phase:'none', notice}), null);
   assert.match(overLine({phase:'none', notice:'reloaded'}), /page was reloaded/);
   const {control} = host(t);
   await control.serverRunning(true);

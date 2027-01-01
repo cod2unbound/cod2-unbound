@@ -1,7 +1,7 @@
 import { cn } from "cn"
 import { CircleCheckIcon, ClockIcon, LayersIcon, PlayIcon, TriangleAlertIcon, UserIcon } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import type * as React from "react"
+import type { ReactNode } from "react"
 
 import {
   dialogFooter,
@@ -26,7 +26,7 @@ import {
   DialogFooter,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { activeMod, hostedMapName, runningLine, serverGameTypes } from "@/core/hosted-content"
+import { hostedMapName, runningLine, serverGameTypes } from "@/core/hosted-content"
 import type { HostedServer } from "@/core/hosted-server"
 import { gameTypeTitle } from "@/core/hosted-server"
 import { serverGameType, serverMaps } from "@/core/hosting-config"
@@ -156,7 +156,7 @@ export function HostingRunning({
         </Tile>
       </div>
       {line && (
-        <p role="note" className="t-sub m-0 flex items-start gap-2 px-1.5">
+        <p role="note" className="m-0 flex items-start gap-2 px-1.5 t-sub">
           <LayersIcon aria-hidden className="mbs-0.25 size-3.75 shrink-0 text-tertiary" />
           <span>{line}</span>
         </p>
@@ -284,11 +284,11 @@ export function HostingRunning({
   )
 }
 
-function Tile({ caption, children }: { caption: string; children: React.ReactNode }) {
+function Tile({ caption, children }: { caption: string; children: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col justify-end gap-1.25 rounded-panel border border-border bg-card p-4">
       {children}
-      <span className="t-help truncate">{caption}</span>
+      <span className="truncate t-help">{caption}</span>
     </div>
   )
 }
@@ -356,7 +356,7 @@ function Log({ lines }: { lines: ReadonlyArray<string> }) {
         const { scrollTop, scrollHeight, clientHeight } = event.currentTarget
         atEnd.current = scrollHeight - scrollTop - clientHeight < 24
       }}
-      className="min-h-0 flex-1 overflow-y-auto rounded-well border border-well-stroke bg-well px-3.5 py-3 font-mono text-xs leading-relaxed text-muted-foreground outline-none select-text focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-ring/75"
+      className="min-h-0 flex-1 overflow-y-auto rounded-well border border-well-stroke bg-well px-3.5 py-3 font-mono text-xs leading-relaxed text-muted-foreground outline-none select-text focus-visible:outline-3 focus-visible:outline-ring/75 focus-visible:outline-solid"
     >
       {lines.map((line, index) => (
         <div key={index} className="wrap-anywhere whitespace-pre-wrap">

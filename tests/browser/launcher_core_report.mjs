@@ -128,3 +128,15 @@ check('Short passwords and names count as whole words, and a password far along 
   for (const line of ['proxy99 and the Allies', 'about', 'Sound file not found: weapons/kar98k_fire_01.wav']) assert.equal(blanker.log(line), line);
   assert.equal(blanker.log('[tnw] pike left, al too'), '[name omitted] left, [name omitted] too');
 });
+
+check('report blobs take exactly the bytes of a view and copy shared memory only', async () => {
+  const {blobBytes} = await core('bytes');
+  const bytes = Uint8Array.of(9, 2, 3, 9);
+  const own = bytes.subarray(1, 3);
+  assert.equal(blobBytes(own), own);
+  const shared = new Uint8Array(new SharedArrayBuffer(bytes.length));
+  shared.set(bytes);
+  const copy = blobBytes(shared.subarray(1, 3));
+  shared.fill(0);
+  assert.deepEqual(new Uint8Array(await new Blob([copy]).arrayBuffer()), Uint8Array.of(2, 3));
+});

@@ -1,6 +1,6 @@
 import { cn } from "cn"
 import { createContext, useCallback, useContext, useRef, useState } from "react"
-import type * as React from "react"
+import type { ReactNode } from "react"
 
 import { Mark } from "@/components/parts"
 import { Button } from "@/components/ui/button"
@@ -25,7 +25,7 @@ const ConfirmContext = createContext<(ask: Ask) => Promise<boolean>>(async () =>
 
 /* A short question before something that cannot be undone, as a Mac alert: the app mark, the question, and the two
    buttons side by side with Cancel on the left. A browser has no Trash, so removing here deletes for good. */
-export function ConfirmProvider({ children }: { children: React.ReactNode }) {
+export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [ask, setAsk] = useState<Ask | null>(null)
   const answer = useRef<(value: boolean) => void>(() => {})
   const confirm = useCallback((next: Ask) => {
@@ -62,14 +62,14 @@ export function ConfirmDialog({ ask, close }: { ask: Ask | null; close: (accepte
         role="alertdialog"
         className={cn(
           dialogPanel,
-          "glass bg-glass z-60 flex max-h-dialog w-75 flex-col overflow-y-auto items-center gap-2 rounded-(--radius-window) px-4.5 pbs-5.5 pbe-4 text-center"
+          "z-60 flex w-75 flex-col items-center gap-2 overflow-y-auto rounded-(--radius-window) glass bg-glass px-4.5 pbs-5.5 pbe-4 text-center max-h-dialog"
         )}
       >
         <Mark size={56} />
         <DialogTitle className={cn(dialogTitle, "pbs-1.5 text-sm font-bold wrap-anywhere")}>
           {ask?.title}
         </DialogTitle>
-        <DialogDescription className={cn(dialogText, "pbe-2 wrap-anywhere text-xs leading-help")}>
+        <DialogDescription className={cn(dialogText, "pbe-2 text-xs leading-help wrap-anywhere")}>
           {ask?.body}
         </DialogDescription>
         <div

@@ -57,10 +57,14 @@ export interface ConfigDirectoryTrust {
 }
 
 const productionRoot = "https://raw.githubusercontent.com/cod2unbound/cod2-configs/main/"
+const publicKey = base64Bytes("iTOphG+NSxzT4k9BumMTP7h3Ui408zuH63b8S+3klSs=")
+if (publicKey?.length !== 32) {
+  throw new TypeError("Invalid catalogue verification key.")
+}
 export const productionDirectory: ConfigDirectoryTrust = {
   indexUrl: `${productionRoot}index.json`,
   signatureUrl: `${productionRoot}index.sig`,
-  publicKey: base64Bytes("iTOphG+NSxzT4k9BumMTP7h3Ui408zuH63b8S+3klSs=")!,
+  publicKey,
   mirrorRoot: "https://cod2unbound.com/setups/catalogue/",
 }
 
@@ -294,7 +298,7 @@ export class ConfigDirectory {
         throw error
       }
       const mirror = `${trust.mirrorRoot.replace(/\/+$/, "")}/`
-      const there = (address: string): string => mirror + new URL(address).pathname.split("/").at(-1)!
+      const there = (address: string): string => mirror + (new URL(address).pathname.split("/").at(-1) ?? "")
       return read(there(url), there(signatureUrl))
     }
   }

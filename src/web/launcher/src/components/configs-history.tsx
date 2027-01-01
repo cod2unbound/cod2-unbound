@@ -165,14 +165,14 @@ export function History({
             />
           ))}
           {rows.length === 0 && (
-            <li className="t-sub py-3 ps-12.5">
+            <li className="py-3 ps-12.5 t-sub">
               {filter === "all"
                 ? "No snapshots yet. Every change you save here adds one."
                 : "No snapshots of this kind yet."}
             </li>
           )}
         </ol>
-        <p className="t-help m-0 px-1 tabular-nums">
+        <p className="m-0 px-1 t-help tabular-nums">
           CoD2 Unbound keeps the last {kept} snapshots of each loadout. This one has {history.length} of{" "}
           {kept}. Older ones are removed on their own.
         </p>
@@ -188,7 +188,7 @@ export function History({
           <>
             <div className="flex flex-col gap-1">
               <span className="t-label">Compare with now</span>
-              <h2 className="t-panel m-0 wrap-anywhere">{titleOf(entry, current.metadata.displayName)}</h2>
+              <h2 className="m-0 t-panel wrap-anywhere">{titleOf(entry, current.metadata.displayName)}</h2>
               <span className="t-help tabular-nums">{when(historyDate(entry))}</span>
             </div>
             <Differences changes={since} />
@@ -200,7 +200,7 @@ export function History({
                 </Status>
               </div>
             )}
-            <p className="t-help m-0">
+            <p className="m-0 t-help">
               Restoring saves how things are now as a new snapshot first, so you can always come back.
             </p>
             <div className="flex items-center justify-between gap-2">
@@ -237,7 +237,7 @@ export function History({
           </>
         ) : (
           <Empty title="This is now" className="flex-1 justify-center px-2 py-5">
-            <p className="t-sub m-0">
+            <p className="m-0 t-sub">
               Pick an earlier snapshot to see what has changed since then, or to go back to it.
             </p>
           </Empty>

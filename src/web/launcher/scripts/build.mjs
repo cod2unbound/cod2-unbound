@@ -1,13 +1,14 @@
 // Builds the launcher's screens into dist/, the files CMake and tools/web/pair_site.py copy beside the game.
-//   node scripts/build.mjs           check the tokens, then build into dist/
-//   node scripts/build.mjs --check   type-check, then compare dist/ with a fresh build
+//   node scripts/build.mjs           check sources, then build into dist/
+//   node scripts/build.mjs --check   check sources, then compare dist/ with a fresh build
 // dist/ is committed, so a build of the game needs neither Node nor this folder's packages.
 import { checkSource } from "./styles.mjs"
 import { checkTypes } from "./types.mjs"
 import { execFileSync } from "node:child_process"
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs"
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { build } from "vite"
 import { fileURLToPath } from "node:url"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
@@ -31,6 +32,8 @@ function files(folder, prefix = "") {
 const sources = [
   "index.html",
   "vite.config.ts",
+  "oxlint.config.ts",
+  "oxlint.shared.ts",
   ...files(join(root, "src"), "src/"),
   ...files(join(root, "scripts"), "scripts/"),
 ]
@@ -43,11 +46,46 @@ for (const path of sources) {
   checkTypes(path, source)
 }
 
-if (check) {
-  execFileSync(process.execPath, [join(root, "node_modules", "typescript", "bin", "tsc"), "--noEmit"], {
+// Keep the same gate for a local build, a release check and a direct invocation without pnpm.
+function run(tool, args) {
+  execFileSync(process.execPath, [join(root, "node_modules", tool, "bin", tool), ...args], {
     stdio: "inherit",
     cwd: root,
   })
+}
+
+run("oxlint", ["--threads", "2", "--deny-warnings"])
+run("oxfmt", ["--threads", "2", "--check", "."])
+execFileSync(process.execPath, [join(root, "node_modules", "typescript", "bin", "tsc"), "--noEmit"], {
+  stdio: "inherit",
+  cwd: root,
+})
+
+// A standalone game also ships without Home. Keep this bundle self-contained.
+const game = await build({
+  root,
+  configFile: false,
+  publicDir: false,
+  logLevel: "error",
+  build: {
+    target: "es2022",
+    minify: false,
+    write: false,
+    lib: { entry: join(root, "src/game/start.ts"), formats: ["iife"], name: "GameStart" },
+  },
+})
+const [chunk] = (Array.isArray(game) ? game[0] : game).output
+if (chunk.type !== "chunk") {
+  throw new Error("Missing game entry")
+}
+const target = join(root, "../game_start.js")
+const script = "// Generated from launcher/src/game/start.ts by launcher/scripts/build.mjs.\n" + chunk.code
+if (check) {
+  if (readFileSync(target, "utf8") !== script) {
+    throw new Error("game_start.js is stale. Run: node scripts/build.mjs")
+  }
+} else {
+  writeFileSync(target, script)
 }
 
 const out = check ? mkdtempSync(join(tmpdir(), "cod2-launcher-")) : join(root, "dist")
@@ -67,15 +105,15 @@ try {
         !readFileSync(join(out, name)).equals(readFileSync(join(root, "dist", name)))
     )
     if (differ.length) {
-      console.error(
-        "dist/ is not the build of these sources: " + differ.join(", ") + ". Run: node scripts/build.mjs"
+      process.stderr.write(
+        "dist/ is not the build of these sources: " + differ.join(", ") + ". Run: node scripts/build.mjs\n"
       )
       process.exitCode = 1
     } else {
-      console.log("dist/ matches a fresh build (" + want.join(", ") + ")")
+      process.stdout.write("dist/ matches a fresh build (" + want.join(", ") + ")" + "\n")
     }
   } else {
-    console.log("built dist/: " + files(out).join(", "))
+    process.stdout.write("built dist/: " + files(out).join(", ") + "\n")
   }
 } finally {
   if (check) {

@@ -1,3 +1,4 @@
+import { isObject, parseJson } from "../core/json.ts"
 import type { CrashNote } from "../game-record.ts"
 import { ReportBlanker } from "../core/problem-report-blanker.ts"
 import { crashReason, redactReport } from "../core/log-filter.ts"
@@ -58,6 +59,8 @@ export function sendable(text: string, { names, passwords }: PrivateWords): stri
   return redacted === null ? null : redactReport(new ReportBlanker(passwords, names).log(redacted))
 }
 
+const size = (part: string): number => utf8Bytes(part).length
+
 /** One envelope: the event, and the blanked report as its attachment. It names no user, and asks the service never to
  *  keep the address it came from. */
 export function envelope(
@@ -91,7 +94,7 @@ export function envelope(
     contexts: { os: { type: "os", name: system }, browser: { type: "browser", name: browserName, version } },
     sdk: { name: "cod2-unbound.browser", version: release, settings: { infer_ip: "never" } },
   })
-  const size = (part: string): number => utf8Bytes(part).length
+
   return [
     JSON.stringify({ event_id: id, dsn, sent_at: new Date(sent).toISOString() }),
     JSON.stringify({ type: "event", length: size(event) }),
@@ -102,6 +105,8 @@ export function envelope(
   ].join("\n")
 }
 
+type CrashReportState = { readonly status: string; readonly stopper: Stopper | null }
+
 export class CrashSender {
   readonly service: CrashService | null
   readonly #env: CrashEnvironment
@@ -111,7 +116,7 @@ export class CrashSender {
   readonly #listeners = new Set<() => void>()
   #sending: AbortController | null = null
   /** What Home says about the report of the last game, or nothing, and what stopped it when something did. */
-  state: { readonly status: string; readonly stopper: Stopper | null } = { status: "", stopper: null }
+  state: CrashReportState = { status: "", stopper: null }
 
   constructor(
     {
@@ -174,12 +179,12 @@ export class CrashSender {
   #take(): CrashNote | null {
     const key = `${this.#env.GameLaunch.scope}crash`
     try {
-      const note: unknown = JSON.parse(this.#env.localStorage.getItem(key) ?? "null")
+      const note = parseJson(this.#env.localStorage.getItem(key) ?? "null")
       this.#env.localStorage.removeItem(key)
-      if (typeof note !== "object" || note === null) {
+      if (!isObject(note)) {
         return null
       }
-      const { name, at, extended }: Partial<Record<keyof CrashNote, unknown>> = note
+      const { name, at, extended } = note
       return typeof name === "string" && crashFiles.test(name) && typeof at === "number"
         ? { name, at, extended: extended === true }
         : null

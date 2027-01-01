@@ -22,7 +22,7 @@ const steamKey =
   "46e87b8774a2184631a9031479828ee945a24912a923687389cf69a1b16146bdc1bebfd6011bd881d4dc90fbfe4f527366cb9570d7c58eba1c" +
   "7a3375a1623446bb60b78068fa13a77a8a374b9ec6f45d5f3a99f99ec43ae963a2bb881928e0e714c04289020111"
 export const steamPublicKey: Uint8Array<ArrayBuffer> = Uint8Array.from(steamKey.match(/../g) ?? [], (pair) =>
-  parseInt(pair, 16)
+  Number.parseInt(pair, 16)
 )
 
 const magic = 0x31_30_54_56 // "VT01"
@@ -69,11 +69,7 @@ export async function openSealed(
     first.map((byte) => byte ^ 16)
   )
   const iv = new Uint8Array(
-    await crypto.subtle.decrypt(
-      { name: "AES-CBC", iv: new Uint8Array(16) },
-      key,
-      concatBytes(first, padding) as Uint8Array<ArrayBuffer>
-    )
+    await crypto.subtle.decrypt({ name: "AES-CBC", iv: new Uint8Array(16) }, key, concatBytes(first, padding))
   )
   const plain = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-CBC", iv }, key, sealed.slice(16)))
   return { plain, iv }
@@ -127,11 +123,7 @@ export class SteamChannel {
         ["encrypt"]
       )
       const wrapped = new Uint8Array(
-        await crypto.subtle.encrypt(
-          { name: "RSA-OAEP" },
-          wrapping,
-          concatBytes(secret, challenge) as Uint8Array<ArrayBuffer>
-        )
+        await crypto.subtle.encrypt({ name: "RSA-OAEP" }, wrapping, concatBytes(secret, challenge))
       )
       const answer = new Uint8Array(headerSize + 8 + wrapped.length + 8)
       const fields = view(answer)
@@ -176,7 +168,7 @@ export class SteamChannel {
         throw new ChannelError("The channel to Steam is closed")
       }
       const random = crypto.getRandomValues(new Uint8Array(3))
-      const iv = concatBytes(await this.#checksum(random, message), random) as Uint8Array<ArrayBuffer>
+      const iv = concatBytes(await this.#checksum(random, message), random)
       const body = await crypto.subtle.encrypt({ name: "AES-CBC", iv }, this.#key, message.slice())
       this.#pipe.send(framed(concatBytes(await encryptBlock(this.#key, iv), new Uint8Array(body))))
     })
@@ -191,11 +183,7 @@ export class SteamChannel {
   }
 
   async #checksum(random: Uint8Array, message: Uint8Array): Promise<Uint8Array> {
-    const sum = await crypto.subtle.sign(
-      "HMAC",
-      this.#proof,
-      concatBytes(random, message) as Uint8Array<ArrayBuffer>
-    )
+    const sum = await crypto.subtle.sign("HMAC", this.#proof, concatBytes(random, message))
     return new Uint8Array(sum, 0, 13)
   }
 

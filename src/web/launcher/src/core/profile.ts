@@ -230,7 +230,9 @@ class Reader {
 const encode = (value: JsonObject): Uint8Array => utf8Bytes(JSON.stringify(value))
 // JSON.stringify drops members that are undefined, as the desktop launchers leave out empty ones.
 const present = (values: Record<string, JsonValue | undefined>): JsonObject =>
-  Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined)) as JsonObject
+  Object.fromEntries(
+    Object.entries(values).filter((pair): pair is [string, JsonValue] => pair[1] !== undefined)
+  )
 const encoded = (bytes: Uint8Array | null): string | undefined => (bytes ? base64(bytes) : undefined)
 const sortedObject = (values: ReadonlyMap<string, string>): JsonObject =>
   Object.fromEntries([...values].sort(([left], [right]) => compareText(left, right)))
@@ -262,8 +264,8 @@ export function decodeMetadata(bytes: Uint8Array | null, id: string): ConfigMeta
     notes: read.textMap(member(file, "notes")),
     origin: {
       kind: read.oneOf(member(origin, "kind"), originKinds),
-      ...(source === undefined ? {} : { source }),
-      ...(credit === undefined ? {} : { credit }),
+      ...(source !== undefined && { source }),
+      ...(credit !== undefined && { credit }),
     },
     dpi: dpi === undefined || dpi === null ? null : read.number(dpi),
     lastImportedValues: read.textMap(member(file, "lastImportedValues")),

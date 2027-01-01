@@ -173,11 +173,13 @@ interface LineReview {
   readonly tokens: ReadonlyArray<string>
 }
 
+const refuse = (tokens: ReadonlyArray<string> = []): LineReview => ({ refusal: "notAccepted", tokens })
+
 /** The server's own rules for one line. */
 function reviewLine(given: string): LineReview {
   const line = given.replace(/\r$/, "")
-  const refuse = (tokens: ReadonlyArray<string> = []): LineReview => ({ refusal: "notAccepted", tokens })
-  if (line.length > maximumLineBytes || /[^\t\x20-\x7e]/.test(line)) {
+
+  if (line.length > maximumLineBytes || /[^\t\u0020-\u007e]/.test(line)) {
     return refuse()
   }
   if (line.trim() === "") {
@@ -255,7 +257,7 @@ const cleanedName = (name: string): string => name.normalize().split(" ").filter
 /** What is wrong with the name a setup is credited to, or null. An empty one has no problem yet. */
 export function shareNameProblem(name: string): string | null {
   const cleaned = cleanedName(name)
-  if ([...cleaned].length > 32) {
+  if (Array.from(cleaned).length > 32) {
     return "A name can be up to 32 characters."
   }
   return /^[\p{L}\p{N} \-_.|[\]()!^~*'+=]*$/u.test(cleaned) ? null : nameProblem
@@ -271,7 +273,7 @@ export function appVersion(version: string): string {
     .split(".")
     .filter(Boolean)
     .slice(0, 3)
-    .map((part) => /^\d*/.exec(part)![0])
+    .map((part) => /^\d+/.exec(part)?.[0] ?? "")
   return parts.length === 3 && parts.every((part) => part.length >= 1 && part.length <= 4)
     ? parts.join(".")
     : "0.0.0"

@@ -27,12 +27,18 @@ if (retrying()) {
   mount()
 }
 
+type HostPanelState = { state?: HostState; actions?: HostActions }
+
 function mount() {
   const launcher = createLauncher()
   if (launcher.touch) {
     document.documentElement.classList.add("touch-launcher")
   }
-  const root = createRoot(document.getElementById("launcher")!)
+  const container = document.getElementById("launcher")
+  if (!container) {
+    throw new Error("Missing launcher container.")
+  }
+  const root = createRoot(container)
 
   /* `?host` is the panel over a running game: who can join the match in this tab, and why a server is gone. The page is transparent, and the
      game page reports the match through `cod2Host.update`.
@@ -40,7 +46,7 @@ function mount() {
      starting card. The game page reports progress through `cod2Start.update`; nothing else on the page runs. */
   const query = new URLSearchParams(location.search)
   if (query.has("host")) {
-    let shown: { state?: HostState; actions?: HostActions } = {}
+    let shown: HostPanelState = {}
     const listeners = new Set<() => void>()
     const set = (patch: typeof shown) => {
       shown = { ...shown, ...patch }

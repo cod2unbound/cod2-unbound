@@ -1,3 +1,5 @@
+import { openAccess } from "./sync-access.ts"
+import type { Access } from "./sync-access.ts"
 import { utf8Bytes } from "../core/bytes.ts"
 import { filterLogLine } from "../core/log-filter.ts"
 import {
@@ -23,31 +25,37 @@ async function folder(): Promise<FileSystemDirectoryHandle> {
   return home.getDirectoryHandle(logFolder, { create: true })
 }
 
-/** The one writer of a file in this browser's storage. Not in every description of the web yet. */
-interface Access {
-  write(bytes: Uint8Array): number
-  truncate(size: number): void
-  flush(): void
-  close(): void
+async function open(place: FileSystemDirectoryHandle, name: string): Promise<Access> {
+  const access = await openAccess(place, name)
+  try {
+    access.truncate(0)
+    return access
+  } catch (error) {
+    access.close()
+    throw error
+  }
 }
 
-async function open(place: FileSystemDirectoryHandle, name: string): Promise<Access> {
-  const file = (await place.getFileHandle(name, { create: true })) as FileSystemFileHandle & {
-    createSyncAccessHandle(): Promise<Access>
+function write(access: Access, bytes: Uint8Array): void {
+  if (access.write(bytes) !== bytes.length) {
+    throw Error("Incomplete log write")
   }
-  const access = await file.createSyncAccessHandle()
-  access.truncate(0)
-  return access
 }
 
 async function begin(): Promise<{
   readonly place: FileSystemDirectoryHandle
   readonly access: Access
   readonly log: SessionLog
-}> {
-  const place = await folder()
-  const access = await open(place, logName)
-  return { place, access, log: new SessionLog((bytes) => access.write(bytes)) }
+} | null> {
+  try {
+    const place = await folder()
+    const access = await open(place, logName)
+    return { place, access, log: new SessionLog((bytes) => write(access, bytes)) }
+  } catch {
+    // Opening may fail before the first message arrives. Remember the refusal
+    // so each queued write still gets an answer.
+    return null
+  }
 }
 
 async function keep(
@@ -57,15 +65,19 @@ async function keep(
   files: RegExp
 ): Promise<void> {
   const access = await open(place, name)
-  access.write(
-    utf8Bytes(
-      text
-        .split("\n")
-        .map((line) => filterLogLine(line))
-        .join("\n")
+  try {
+    write(
+      access,
+      utf8Bytes(
+        text
+          .split("\n")
+          .map((line) => filterLogLine(line))
+          .join("\n")
+      )
     )
-  )
-  access.close()
+  } finally {
+    access.close()
+  }
   const names: Array<string> = []
   for await (const kept of place.keys()) {
     if (files.test(kept)) {
@@ -77,10 +89,11 @@ async function keep(
   }
 }
 
-const session = begin()
-
-async function answer(request: RecordRequest): Promise<void> {
-  const { place, access, log } = await session
+async function answer(request: RecordRequest, active: Awaited<ReturnType<typeof begin>>): Promise<void> {
+  if (!active) {
+    throw Error("Session log unavailable")
+  }
+  const { place, access, log } = active
   if ("lines" in request) {
     for (const line of request.lines) {
       log.add(line)
@@ -95,13 +108,18 @@ async function answer(request: RecordRequest): Promise<void> {
   }
 }
 
-// One after the other: what is asked to be written before the end is written before it.
-let last: Promise<unknown> = session
-addEventListener("message", ({ data }: MessageEvent<RecordRequest>) => {
-  last = last
-    .then(() => answer(data))
-    .then(
-      () => postMessage(true),
-      () => postMessage(false)
-    )
-})
+// This classic worker must install its listener synchronously. Queue every
+// request behind the opening of the log, including a close sent right away.
+function listen(session: ReturnType<typeof begin>) {
+  let last = Promise.resolve()
+  addEventListener("message", ({ data }: MessageEvent<RecordRequest>) => {
+    last = last
+      .then(async () => answer(data, await session))
+      .then(
+        () => postMessage(true),
+        () => postMessage(false)
+      )
+  })
+}
+
+listen(begin())

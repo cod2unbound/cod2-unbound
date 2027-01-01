@@ -1,3 +1,5 @@
+import { sameDocument } from "./configs-text.ts"
+import { lookup } from "../core/lookup.ts"
 import { checkConfig } from "../core/checker.ts"
 import type { ConfigCatalog } from "../core/config-catalog.ts"
 import { encodeConfigText } from "../core/config-document.ts"
@@ -13,7 +15,7 @@ import {
 } from "../core/config-values.ts"
 import type { ConfigSettingSpec } from "../core/config-values.ts"
 import { isCredentialName } from "../core/credentials.ts"
-import { isLocked } from "../core/profile.ts"
+import { ConfigProfileError, isLocked } from "../core/profile.ts"
 import type { ConfigMetadata, ConfigProfileRead } from "../core/profile.ts"
 import { isChanged } from "../core/settings-list.ts"
 import type { ConfigEditor } from "./configs.ts"
@@ -110,7 +112,9 @@ export const frameCaps = ["125", "250", "333"] as const
 
 /** The steps of texture filtering the graphics card has, within what the game takes. */
 export const filterSteps = ({ minimum, maximum }: ConfigSettingSpec): Array<string> =>
-  [1, 2, 4, 8, 16, 32, 64].filter((step) => step >= (minimum ?? 1) && step <= (maximum ?? 16)).map(String)
+  [1, 2, 4, 8, 16, 32, 64].flatMap((step) =>
+    step >= (minimum ?? 1) && step <= (maximum ?? 16) ? [String(step)] : []
+  )
 
 /** The picture sizes the game offers in a browser. It builds this list itself, so the engine's list of settings has none. */
 export const pictureSizes = [
@@ -202,9 +206,16 @@ export const setDpi = (dpi: number | null): Change => ({
   editor: ({ metadata }) => (metadata.dpi === dpi ? null : { metadata: { ...metadata, dpi } }),
 })
 
-export const setText = (document: ConfigDocument): Change => ({
+// This edit replaces the entire file. Check again in the queue, where a refresh
+// or a profile switch can have run since the editor last rendered.
+export const setText = (document: ConfigDocument, base: ConfigDocument, id: string): Change => ({
   summary: "Edited as text",
-  editor: () => ({ document }),
+  editor: (saved) => {
+    if (saved.profile.id !== id || !sameDocument(base, saved.document)) {
+      throw new ConfigProfileError("conflict")
+    }
+    return sameDocument(saved.document, document) ? null : { document }
+  },
 })
 
 // Rules
@@ -272,7 +283,16 @@ export class RuleBook {
     const broken = evaluation.status === "violation"
     // A rule that allows whatever the game itself allows is nothing to tell.
     const [low, high] = spec.type === "bool" ? [0, 1] : [spec.minimum, spec.maximum]
-    if (kind === "range" && !broken && low !== null && high !== null && minimum! <= low && maximum! >= high) {
+    if (
+      kind === "range" &&
+      !broken &&
+      low !== null &&
+      high !== null &&
+      typeof minimum === "number" &&
+      typeof maximum === "number" &&
+      minimum <= low &&
+      maximum >= high
+    ) {
       return null
     }
     return {
@@ -303,9 +323,10 @@ export class RuleBook {
   }
 
   broken(specs: ReadonlyArray<ConfigSettingSpec>, document: ConfigDocument): Array<ConfigSettingSpec> {
-    return specs.filter(
-      (spec) => this.view(spec, document.effectiveSetting(spec.setting.name))?.issue != null
-    )
+    return specs.filter((spec) => {
+      const issue = this.view(spec, document.effectiveSetting(spec.setting.name))?.issue
+      return issue !== undefined && issue !== null
+    })
   }
 }
 
@@ -375,16 +396,17 @@ export function numberText(spec: ConfigSettingSpec, typed: string): string | nul
   return formatNumber(value, spec.type === "int")
 }
 
-const parts: Readonly<Record<string, number>> = { vec2: 2, vec3: 3, vec4: 4, color: 4 }
+const parts = { vec2: 2, vec3: 3, vec4: 4, color: 4 } as const satisfies Readonly<Record<string, number>>
 
 /** The same for a colour or a position, which is a row of numbers. */
 export function vectorText({ type }: ConfigSettingSpec, typed: string): string | null {
   const words = typed.trim().split(/[\s,]+/)
-  return words.length === parts[type] && words.every((word) => /^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(word))
+  return words.length === lookup(parts, type) &&
+    words.every((word) => /^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(word))
     ? words.map((word) => formatNumber(Number(word))).join(" ")
     : null
 }
 
 /** Text the game can hold: single bytes, no quote and no line break. */
 export const wordText = (typed: string): string | null =>
-  /^[^"\r\n\0]*$/.test(typed) && !/[^\0-\xff]/.test(typed) ? typed : null
+  /^[^"\r\n\0]*$/.test(typed) && !/[^\0-\u00ff]/.test(typed) ? typed : null

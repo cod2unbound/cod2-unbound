@@ -70,9 +70,9 @@ export function KeySheet({
       }
       footer={
         <>
-          <span className="t-help me-auto">Kept encrypted, in this browser only.</span>
+          <span className="me-auto t-help">Kept encrypted, in this browser only.</span>
           <SheetButton onClick={onClose}>Cancel</SheetButton>
-          <SheetButton variant="prominent" disabled={!good || saving} onClick={save}>
+          <SheetButton variant="prominent" disabled={!good || saving} onClick={() => void save()}>
             {joining !== undefined ? (
               <>
                 <PlayIcon aria-hidden fill="currentColor" className="size-3.25" />
@@ -91,7 +91,7 @@ export function KeySheet({
         className="flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault()
-          save()
+          void save()
         }}
       >
         <input
@@ -107,18 +107,18 @@ export function KeySheet({
           autoComplete="off"
           spellCheck={false}
           className={cn(
-            "h-14 w-full min-w-0 rounded-capsule border bg-muted px-6 font-mono text-dialog font-bold tracking-empty text-heading uppercase outline-none placeholder:text-tertiary focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring/75",
+            "h-14 w-full min-w-0 rounded-capsule border bg-muted px-6 font-mono text-dialog font-bold tracking-empty text-heading uppercase outline-none placeholder:text-tertiary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring/75 focus-visible:outline-solid",
             good ? "border-positive" : wrong ? "border-negative" : "border-input"
           )}
         />
         {good && !problem ? (
           <KeyLooksRight />
         ) : wrong ? (
-          <span role="alert" className="t-help ps-2 text-negative">
+          <span role="alert" className="ps-2 t-help text-negative">
             {wrong}
           </span>
         ) : (
-          <span className="t-help ps-2">
+          <span className="ps-2 t-help">
             Spaces and dashes are fine.
             {joining !== undefined &&
               " Find it on the manual, the disc sleeve, or in Steam under Manage › CD keys."}

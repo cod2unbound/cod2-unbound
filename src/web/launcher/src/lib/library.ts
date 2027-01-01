@@ -20,7 +20,7 @@ import { RecordingRows } from "../core/recording-rows.ts"
 import type { RecordingFile } from "../core/recording-rows.ts"
 import type { SavedFiles } from "../core/saved-files.ts"
 import { ConfigProfileError } from "../core/profile.ts"
-import { ReaderUnavailable } from "./recording-reader.ts"
+import { ReaderUnavailableError } from "./recording-reader.ts"
 import type { NoReader } from "./recording-reader.ts"
 import type { WatchedRecording } from "./env.ts"
 import { siteEstimate } from "./storage-estimate.ts"
@@ -175,6 +175,8 @@ export function stamp(time: number): string {
 export const totalSize = (items: ReadonlyArray<LibraryItem>): string =>
   mediaSize(items.reduce((sum, { file }) => sum + file.size, 0))
 
+const refused = (problem: string) => ({ name: null, problem })
+
 export class Library {
   readonly #options: LibraryOptions
   readonly #rows: RecordingRows
@@ -290,7 +292,7 @@ export class Library {
     try {
       answer = await this.#pageReader.read(file)
     } catch (error) {
-      if (!(error instanceof ReaderUnavailable)) {
+      if (!(error instanceof ReaderUnavailableError)) {
         throw error
       }
       return { reading: { state: error.reason, version: "" }, ...nothing }
@@ -437,7 +439,7 @@ export class Library {
     file: File
   ): Promise<{ readonly name: string } | { readonly name: null; readonly problem: string }> {
     const shown = cleanName(file.name, 200)
-    const refused = (problem: string) => ({ name: null, problem })
+
     const stem = /^(.+)\.dm_1$/is.exec(file.name)?.[1]
     if (stem === undefined) {
       return refused(`${shown} isn’t a Call of Duty 2 recording. A recording’s name ends in .dm_1.`)

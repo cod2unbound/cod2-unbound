@@ -192,8 +192,8 @@ export function ChainList({
   return (
     <section aria-label="Advanced binds" className="shrink-0">
       <div className="flex items-center gap-2 ps-1.5 pbe-2">
-        <h2 className="t-sec m-0 shrink-0">Advanced binds</h2>
-        <span className="t-help flex-1">One key that does more than one thing.</span>
+        <h2 className="m-0 shrink-0 t-sec">Advanced binds</h2>
+        <span className="flex-1 t-help">One key that does more than one thing.</span>
         <Button
           variant="quiet"
           className="-my-1"
@@ -209,7 +209,7 @@ export function ChainList({
           {problem}
         </Banner>
       ) : rows.length === 0 ? (
-        <p className="t-help m-0 px-1.5">
+        <p className="m-0 px-1.5 t-help">
           None yet. A toggle, a cycle of messages, or several actions on one press start here.
         </p>
       ) : (
@@ -231,7 +231,7 @@ export function ChainList({
                     ? chainTitle(draft, words)
                     : "New bind"}
                 </span>
-                <span className="t-help truncate">
+                <span className="truncate t-help">
                   {bound ? chainSummary(draft, words) : "Its key does something else now."}
                 </span>
               </span>
@@ -419,7 +419,7 @@ export function ChainEditor({
       )}
       {part &&
         chainNotes(part.issues, current.document.dialect).map((note) => (
-          <p key={note} className="t-help m-0 flex gap-2 px-1.5">
+          <p key={note} className="m-0 flex gap-2 px-1.5 t-help">
             <InfoIcon aria-hidden className="mbs-0.25 size-3.5 shrink-0" />
             {note}
           </p>
@@ -466,7 +466,7 @@ export function ChainEditor({
         <Button size="md" variant="danger" disabled={disabled && !isNew} onClick={() => bench.remove()}>
           {isNew ? "Discard" : "Delete Bind"}
         </Button>
-        <span role="status" className="t-help text-end">
+        <span role="status" className="text-end t-help">
           {standing.phase === "missing"
             ? `Not saved yet. ${standing.reason}`
             : standing.phase === "ask" || standing.phase === "blocked"
@@ -511,7 +511,7 @@ function Steps({
   return (
     <section aria-label={`${name}s`} className="shrink-0">
       <div className="flex items-center justify-between ps-1.5 pbe-2">
-        <h3 className="t-sec m-0">{name}s, in order</h3>
+        <h3 className="m-0 t-sec">{name}s, in order</h3>
         <Button
           variant="quiet"
           className="-my-1"

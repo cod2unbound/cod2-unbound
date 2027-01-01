@@ -1016,8 +1016,7 @@ test('indexed archives share one read buffer, verify the tail and release every 
 });
 
 test('rate limits on the build record and engine files explain when to reload', async () => {
-  const code = shell.slice(shell.indexOf('    async function currentBuild('), shell.indexOf('    function checkGraphics('));
-  const {currentBuild, verifiedFile} = runInNewContext(load('hosted_assets.js') + code + '\n({currentBuild, verifiedFile})', {
+  const {currentBuild, verifiedFile} = runInNewContext(load('hosted_assets.js') + '\n' + load('game_start.js') + '\nGameStart', {
     URL, document:{baseURI:home}, AbortSignal, fetch:async () => ({status:429, ok:false})
   });
   await assert.rejects(currentBuild(), /too many requests.*reload/);
@@ -1031,25 +1030,46 @@ test('startup checks thread isolation and WebGL before fetching the engine or co
   const launch = page();
   const requests = [];
   let context, released = 0, threaded = true;
-  const code = shell.slice(shell.indexOf('    function checkGraphics('),shell.indexOf('      const source = URL.createObjectURL('));
+  const files = {'cod2.js':[1, 2], 'cod2.wasm':[3, 4]};
+  const record = Object.values(files).map(bytes => createHash('sha256').update(new Uint8Array(bytes)).digest('hex')).join('.');
+  let version = record, seen, now = 0, onVisible, failed = false;
+  const engine = {}, notice = {hidden:true}, opened = [];
   const globals = {
-    crypto, GameLaunch:launch, keepRecord() {}, currentBuild:async()=>true, engineRecord:'js.wasm',
+    crypto, GameLaunch:launch, Blob, AbortSignal,
+    URL:{createObjectURL:blob=>{assert.equal(blob.size,2); return 'blob:verified';}},
+    performance:{now:()=>now},
     matchMedia:query => ({matches:query === '(pointer: coarse)'}), sessionStorage,
-    canvas:{}, Module:{}, inputEvents:new AbortController(), gameCommand() {}, acceptsGameInput() {},
-    TouchControls:{install({scope}) { return scope; }},
-    verifiedFile:async name=>requests.push(name),
+    HostedAssets:{async download(name, options) {
+      assert.equal(options.credentials,'omit');
+      assert.equal(options.redirect,'error');
+      if (name === 'cod2-build.txt') {
+        if (failed) throw new Error('offline');
+        assert.equal(options.cache,'no-store');
+        return new Response(version);
+      }
+      requests.push(name);
+      assert.equal(options.cache,'no-cache');
+      return new Response(new Uint8Array(files[name]));
+    }},
     crossOriginIsolated:false,
     document:{
+      head:{append(script) { seen = script.src; }},
+      addEventListener(name, fn) { assert.equal(name,'visibilitychange'); onVisible = fn; },
+      removeEventListener(name, fn) { assert.equal(fn,onVisible); onVisible = null; },
+      getElementById(id) { assert.equal(id,'buildNotice'); return notice; },
       querySelector:selector=>threaded && selector==='meta[name="cod2-threads"]' ? {} : null,
       createElement:()=>({getContext:type=>type==='webgl2'?context:null})
     }
   };
-  const boot = runInNewContext(`
-    let gameLaunch;
-    ${code}
-      return gameLaunch;
-    }
-    loadEngine`, globals);
+  const entry = runInNewContext(load('game_start.js') + '\nGameStart', globals);
+  const boot = async () => {
+    let request;
+    await entry.loadEngine(record, engine, home => opened.push(home), (start,touch) => {
+      request = start;
+      if (touch) globals.touchCapture = start.scope;
+    });
+    return request;
+  };
   await assert.rejects(boot(), /shared memory.*cross-origin isolation/i);
   assert.deepEqual(requests, []);
   assert.match(location.hash, /^#launch=/);
@@ -1065,7 +1085,17 @@ test('startup checks thread isolation and WebGL before fetching the engine or co
   sessionStorage.getItem = () => { throw new DOMException('Denied','SecurityError'); };
   await assert.rejects(boot(), /Allow site storage/);
   sessionStorage.getItem = read;
+  files['cod2.wasm'][1] = 5;
+  await assert.rejects(boot(), /cod2.wasm does not match/);
+  assert.equal(seen,undefined);
+  assert.equal(engine.wasmBinary,undefined);
+  assert.match(location.hash, /^#launch=/);
+  files['cod2.wasm'][1] = 4;
   const first = await boot();
+  assert.equal(opened[0],first.home);
+  assert.equal(seen,'blob:verified');
+  assert.equal(engine.mainScriptUrlOrBlob,seen);
+  assert.deepEqual([...engine.wasmBinary],[3,4]);
   assert.equal(first.address,'192.0.2.2:28960');
   assert.equal(globals.touchCapture,undefined);
   sessionStorage.setItem(first.scope + 'touch','1');
@@ -1076,8 +1106,22 @@ test('startup checks thread isolation and WebGL before fetching the engine or co
   assert.equal(globals.touchCapture,first.scope);
   assert.deepEqual([...next.args],['+connect','192.0.2.2:28960']);
   next.commit();
-  assert.equal(released,3);
+  assert.equal(released,4);
   assert.equal(launch.consume(),null);
+  version = record.split('.').reverse().join('.');
+  const show = async () => {onVisible(); await new Promise(resolve=>setImmediate(resolve));};
+  now = 59_999;
+  await show();
+  assert.equal(notice.hidden,true);
+  failed = true;
+  now = 60_000;
+  await show();
+  assert.equal(notice.hidden,true);
+  failed = false;
+  now = 120_000;
+  await show();
+  assert.equal(notice.hidden,false);
+  assert.equal(onVisible,null);
 });
 
 test('only the verified engine can report a runtime exception before startup', () => {
@@ -1347,7 +1391,7 @@ test('Save Log keeps only bounded, fixed startup events and waits for a click', 
   let saved, clicks = 0, revoked;
   const link = {click() { ++clicks; }};
   const setMsg = runInNewContext(code + '\nsetMsg', {
-    document:{getElementById:() => button, createElement:() => link},
+    document:{querySelector:() => ({content:'test'}), getElementById:() => button, createElement:() => link},
     msgEl:{}, runtimeReady:true, started:false, performance:{now:() => 23}, Blob,
     URL:{createObjectURL(blob) { saved = blob; return 'blob:test'; }, revokeObjectURL(url) { revoked = url; }},
     setTimeout:callback => callback()

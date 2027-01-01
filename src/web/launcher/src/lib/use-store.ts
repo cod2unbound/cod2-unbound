@@ -6,9 +6,9 @@ export function useStore<Value>(
   store: { subscribe(listener: () => void): () => void },
   read: () => Value
 ): Value
-export function useStore(
-  store: { subscribe(listener: () => void): () => void; state?: unknown },
-  read?: () => unknown
+export function useStore<Value>(
+  store: { subscribe(listener: () => void): () => void; state?: Value },
+  read?: () => Value
 ) {
   return useSyncExternalStore((listener) => store.subscribe(listener), read ?? (() => store.state))
 }

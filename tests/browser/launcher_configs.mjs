@@ -202,6 +202,21 @@ test('a loadout that cannot be read stays in the list and says why', async () =>
   assert.match(configs.state.failure.message, /metadata is invalid/);
 });
 
+test('Configs discards a broken list so it can be fetched again', async () => {
+  for (const [name, breakList] of [
+    ['ConfigOptimizer', data => {data.rules = [null];}],
+    ['ConfigRulesets', data => {data.rulesets[0].rules[0].constraint.kind = 'not-a-constraint';}],
+    ['ConfigCatalog', data => {data.settings[0].control.kind = 'not-a-control';}],
+  ]) {
+    const fetch = async path => {
+      const data = structuredClone(resource(path.replace('.json', '')));
+      if (path === name + '.json') breakList(data);
+      return Response.json(data);
+    };
+    await assert.rejects(loadConfigsData({fetch}), new RegExp(name + '.json'));
+  }
+});
+
 test('the lists are asked for once, and again after a failure', async () => {
   const asked = [];
   let fail = true;
@@ -225,4 +240,48 @@ test('an address names a place in Configs and nothing else', () => {
   assert.deepEqual(route.configsRoute(route.loadoutHash('Scrim_nights', 'history')), {place: 'loadout', id: 'Scrim_nights', tab: 'history', match: null});
   assert.deepEqual(route.configsRoute('#configs/loadout/..%2f/binds'), {place: 'loadout', id: null, tab: 'binds', match: null});
   assert.deepEqual(route.configsRoute(route.checkerHash), {place: 'checker'});
+});
+
+test('the text editor keeps a refused draft and shares a save between blur and its timer', async () => {
+  const {TextDraft} = await lib('configs-text');
+  const base = ConfigDocument.fromText('seta sensitivity "2"','cod2x');
+  const next = base.setSetting('sensitivity','4');
+  const draft = new TextDraft('seta sensitivity "4"',base);
+  let finish, calls = 0;
+  const slow = () => { calls++; return new Promise(resolve => {finish = resolve;}); };
+  const blur = draft.save(next,slow);
+  const timer = draft.save(next,slow);
+  assert.equal(calls, 1);
+  finish(null);
+  assert.deepEqual(await Promise.all([blur, timer]), [false, false]);
+  assert.equal(draft.text, 'seta sensitivity "4"');
+  const retry = draft.save(next,slow);
+  await Promise.resolve();
+  assert.equal(calls, 2);
+  finish();
+  assert.equal(await retry, true);
+  assert.equal(await draft.save(next,slow), true);
+  assert.equal(calls, 2);
+});
+
+test('typing during a save follows only successful writes from the same draft', async () => {
+  const {TextDraft} = await lib('configs-text');
+  for (const result of [null,undefined]) {
+    const base = ConfigDocument.fromText('seta sensitivity "2"','cod2x');
+    const first = base.setSetting('sensitivity','4');
+    const last = first.setSetting('sensitivity','5');
+    const before = new TextDraft(words(first.bytes),base);
+    let finish;
+    const pending = before.save(first,()=>new Promise(resolve=>{finish=resolve;}));
+    const after = new TextDraft(words(last.bytes),before);
+    const bases = [];
+    const queued = after.save(last,async from=>{bases.push(from);});
+    assert.equal(bases.length,0);
+    finish(result);
+    await pending;
+    await queued;
+    assert.equal(bases[0],result===null?base:first);
+    assert(after.matches(last));
+    assert(!after.matches(base));
+  }
 });

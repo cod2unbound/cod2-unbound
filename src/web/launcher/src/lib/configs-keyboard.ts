@@ -1,3 +1,5 @@
+import { parseJson, isObject } from "../core/json.ts"
+import { lookup } from "../core/lookup.ts"
 import { keyFromEvent } from "../core/page-keys.ts"
 import { isSystemKey } from "./configs-binds.ts"
 
@@ -39,8 +41,8 @@ export interface CapRow {
 }
 
 type Place = readonly [string, string, number]
-const letters = (text: string): Array<Place> => [...text].map((letter) => [`Key${letter}`, letter, 4])
-const digits: ReadonlyArray<Place> = [..."1234567890"].map((digit) => [`Digit${digit}`, digit, 4])
+const letters = (text: string): Array<Place> => Array.from(text).map((letter) => [`Key${letter}`, letter, 4])
+const digits: ReadonlyArray<Place> = Array.from("1234567890").map((digit) => [`Digit${digit}`, digit, 4])
 
 const swapped: Readonly<Record<KeyboardLayout, ReadonlyArray<readonly [string, string]>>> = {
   ABC: [],
@@ -246,6 +248,8 @@ export function keyboardRows(keyboard: Keyboard): Array<CapRow> {
   return size === "65" || size === "60" ? rows.slice(1) : rows
 }
 
+const num = (code: string, text: string, width = 4): Place => [`Numpad${code}`, text, width]
+
 function sideRows(keyboard: Keyboard, pad: boolean): Array<Array<Cap>> {
   let gaps = 0
   const gap = (width: number): Cap => ({
@@ -258,7 +262,7 @@ function sideRows(keyboard: Keyboard, pad: boolean): Array<Array<Cap>> {
   })
   const draw = (...places: Array<Place>) => places.map((place) => cap(place, keyboard))
   const tall = (place: Place) => cap(place, keyboard, "tall")
-  const num = (code: string, text: string, width = 4): Place => [`Numpad${code}`, text, width]
+
   const nav = [
     draw(["PrintScreen", "prt", 4], ["ScrollLock", "scr", 4], ["Pause", "pau", 4]),
     draw(["Insert", "ins", 4], ["Home", "hm", 4], ["PageUp", "pg↑", 4]),
@@ -281,7 +285,7 @@ function sideRows(keyboard: Keyboard, pad: boolean): Array<Array<Cap>> {
 export const rowWidth = ({ caps }: CapRow): number =>
   caps.reduce((sum, item) => sum + ("code" in item ? item.width : item[0].width), 0)
 
-const layoutByLanguage: Readonly<Record<string, KeyboardLayout>> = {
+const layoutByLanguage = {
   de: "German",
   fr: "French",
   es: "Spanish",
@@ -291,7 +295,7 @@ const layoutByLanguage: Readonly<Record<string, KeyboardLayout>> = {
   nb: "Nordic",
   no: "Nordic",
   "en-gb": "British",
-}
+} as const satisfies Readonly<Record<string, KeyboardLayout>>
 
 /** A first guess, from the layout where the browser tells it and from the language where it does not. */
 export function guessKeyboard(
@@ -315,7 +319,7 @@ export function guessKeyboard(
     said ??
     (map && tag !== "en-gb"
       ? "ABC"
-      : (layoutByLanguage[tag] ?? layoutByLanguage[tag.split("-")[0] ?? ""] ?? "ABC"))
+      : (lookup(layoutByLanguage, tag) ?? lookup(layoutByLanguage, tag.split("-")[0] ?? "") ?? "ABC"))
   const shape = tag.startsWith("ja") ? "jis" : map?.has("IntlBackslash") || layout !== "ABC" ? "iso" : "ansi"
   return { shape, size: mac ? "75" : "full", layout, mac, pressed: {} }
 }
@@ -332,14 +336,11 @@ export function withPress(
   return { ...keyboard, shape, pressed: { ...keyboard.pressed, [code]: { key, label } } }
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null
-
 /** The keyboard the page kept, or null when it kept none that can be read. */
 export function readKeyboard(text: string | null): Keyboard | null {
   try {
-    const value: unknown = JSON.parse(text ?? "null")
-    if (!isRecord(value)) {
+    const value = parseJson(text ?? "null")
+    if (!isObject(value)) {
       return null
     }
     const shape = shapes.find((known) => known === value.shape)
@@ -348,8 +349,8 @@ export function readKeyboard(text: string | null): Keyboard | null {
     if (!shape || !size || !layout || typeof value.mac !== "boolean") {
       return null
     }
-    const pressed = Object.entries(isRecord(value.pressed) ? value.pressed : {}).flatMap(([code, seen]) => {
-      if (!isRecord(seen) || !/^\w{1,20}$/.test(code)) {
+    const pressed = Object.entries(isObject(value.pressed) ? value.pressed : {}).flatMap(([code, seen]) => {
+      if (!isObject(seen) || !/^\w{1,20}$/.test(code)) {
         return []
       }
       const key =

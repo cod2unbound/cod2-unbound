@@ -1,3 +1,4 @@
+import { isObject, parseJson } from "../core/json.ts"
 import { pageEnv } from "./env.ts"
 import type { UsageService } from "./services.ts"
 import type { LauncherSettings } from "./settings.ts"
@@ -47,6 +48,11 @@ interface UsageOptions {
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 
+const count = (stored: unknown): number =>
+  typeof stored === "number" && Number.isSafeInteger(stored) ? stored : 0
+
+type UsageState = { readonly visitor: string | null }
+
 export class UsageData {
   readonly service: UsageService | null
   readonly #env: UsageEnvironment
@@ -60,9 +66,9 @@ export class UsageData {
   #retry = limits.firstRetry
   #started = false
   #held = false
-  #pendingSteps: Array<{ name: UsageName; fields: object }> = []
+  #pendingSteps: Array<{ name: UsageName; fields: UsageOccurrence["fields"] }> = []
   /** The visitor number while usage data is on. */
-  state: { readonly visitor: string | null } = { visitor: null }
+  state: UsageState = { visitor: null }
 
   constructor({ service, settings, facts, now = Date.now }: UsageOptions, env: UsageEnvironment = pageEnv) {
     this.service = service
@@ -270,16 +276,15 @@ export class UsageData {
 
   #read(): Journal | null {
     try {
-      const value: unknown = JSON.parse(this.#env.localStorage.getItem(this.#key) ?? "null")
-      if (typeof value !== "object" || value === null) {
+      const value = parseJson(this.#env.localStorage.getItem(this.#key) ?? "null")
+      if (!isObject(value)) {
         return null
       }
-      const { visitor, day, version, game, events }: Partial<Record<keyof Journal, unknown>> = value
+      const { visitor, day, version, game, events } = value
       if (typeof visitor !== "string" || !uuid.test(visitor)) {
         return null
       }
-      const count = (stored: unknown): number =>
-        typeof stored === "number" && Number.isSafeInteger(stored) ? stored : 0
+
       return {
         visitor,
         day: count(day),
@@ -327,7 +332,7 @@ export class UsageData {
     }
   }
 
-  #add(name: UsageName, fields: object): void {
+  #add(name: UsageName, fields: UsageOccurrence["fields"]): void {
     if (!this.#on || !isUsageEvent(name, fields)) {
       return
     }
