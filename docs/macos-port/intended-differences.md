@@ -2873,3 +2873,10 @@ Every multiplayer client keeps the longest prefix of a translated HUD
 or server message that fits in 255 bytes and ends on a character boundary.
 Previously, a message of 256 bytes or more left the caller's buffer unset.
 Directives in the retained text still use the player's bindings.
+
+## Unknown surfaces in CoD2x
+
+The map encodes a material in five bits. The CoD2x penetration tables
+have entries 0 through 22. All CoD2x servers use the default material
+for numbers 23 through 31 when tracing a shot, including its exit.
+Known materials and the Original edition keep their behaviour.
