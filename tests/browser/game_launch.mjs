@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 
 const load = name => readFileSync(new URL('../../src/web/' + name, import.meta.url), 'utf8');
 const shell = load('shell.html');
+const reportClient = load('game_start.js') + '\n({clientState:GameStart.clientState(globalThis)})';
 const storage = () => {
   const values = new Map();
   return {getItem:k => values.get(k) ?? null, setItem:(k,v) => values.set(k,v), removeItem:k => values.delete(k)};
@@ -183,11 +184,10 @@ test('rejects command separators and malformed destinations before navigating', 
 });
 
 test('Join shows the connection stage on the starting card until play begins', () => {
-  const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
   const details = [], messages = [];
   const asked = [];
   const card = {active:true, waiting(detail, forKey) { details.push(detail); if (forKey) asked.push(detail); }, close() { this.active = false; }};
-  const client = runInNewContext('({' + state + '})', {Module:{}, gameLaunch:null, joinedServer:null, failed:false,
+  const client = runInNewContext(reportClient, {Module:{}, gameLaunch:null, joinedServer:null, failed:false,
     cod2StartCard:card, setMsg:text => messages.push(text), enableBackgroundHost() {}, transport:{workerRoute:{}},
     voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{display:'none'}}});
   // The server can request authorization without advancing past CA_CONNECTING.
@@ -206,13 +206,12 @@ test('Join shows the connection stage on the starting card until play begins', (
 });
 
 test('a server that needs PunkBuster is named on the starting card, with its own words, and the game is closed', () => {
-  const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
   const refusal = shell.slice(shell.indexOf("    let refusalWords = ''"), shell.indexOf('    function startupError('));
   const words = 'PunkBuster must be Enabled before joining this server. PunkBuster can be Enabled/Disabled in the Multiplayer Options menu.';
   const run = ({link = {address: '192.0.2.1:28960'}, active = true, needs = true, late = false} = {}) => {
     const shown = {}, commands = [], failures = [];
     const card = {active, send: patch => Object.assign(shown, patch), close() { this.active = false; }};
-    const page = runInNewContext(refusal + ';({hearRefusal, ' + state + '})', {Module:{}, gameLaunch:link, joinedServer:null, failed:false,
+    const page = runInNewContext(load('game_start.js') + '\n' + refusal + ';({hearRefusal, clientState:GameStart.clientState(globalThis)})', {Module:{}, gameLaunch:link, joinedServer:null, failed:false,
       cod2StartCard:card, startCard:card, startupError:(...args) => failures.push(args), gameCommand:line => commands.push(line),
       enableBackgroundHost() {}, transport:{workerRoute:{}}, voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{display:'grid'}},
       input:{refreshHiddenCursor() {}}});
@@ -322,13 +321,12 @@ test('a guest learns that the game\u2019s key server is silent, only from the re
 });
 
 test('only a guest whose server has said nothing yet asks about the key server, with the server\u2019s address', async () => {
-  const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
   const given = [], asked = [];
   const context = {Module:{}, gameLaunch:{address:'192.0.2.1:28961'}, joinedServer:null, failed:false, setMsg() {}, enableBackgroundHost() {},
     cod2StartCard:{active:true, waiting:(_detail, forKey, askKeys) => given.push([forKey, askKeys]), close() {}},
     transport:{workerRoute:{}, keyServer:async address => { asked.push(address); return 'silent'; }},
     voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{display:'none'}}};
-  const client = runInNewContext('({' + state + '})', context);
+  const client = runInNewContext(reportClient, context);
   client.clientState(3, null, false);
   client.clientState(3, null, false, false, null, null, true);
   client.clientState(4, null, false);
@@ -430,8 +428,7 @@ test('a key pressed in the game page reaches the starting card, and the game onl
 test('only active matches contribute to a bounded, per-edition recent list', () => {
   const {page} = tab();
   const GameLaunch = page();
-  const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
-  const client = runInNewContext('({' + state + '})', {GameLaunch, Module:{}, gameLaunch:{}, joinedServer:null, failed:false,
+  const client = runInNewContext(reportClient, {GameLaunch, Module:{}, gameLaunch:{}, joinedServer:null, failed:false,
     enableBackgroundHost() {}, transport:{}, voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{display:'none'}}});
   client.clientState(3, '192.0.2.1:1234');
   client.clientState(8, null);
@@ -555,8 +552,7 @@ test('Jump back in follows the last active map and mode on the same server after
     launcher.launch(address,{},edition);
     const GameLaunch = page();
     const gameLaunch = GameLaunch.consume();
-    const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
-    const client = runInNewContext('({' + state + '})', {GameLaunch, Module:{}, gameLaunch, failed:false,
+    const client = runInNewContext(reportClient, {GameLaunch, Module:{}, gameLaunch, failed:false,
       enableBackgroundHost() {}, transport:{}, voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{display:'none'}}});
     const report = (state,map,mode) => client.clientState(state,address,false,false,map,mode);
     report(8,'mp_brecourt','tdm');
@@ -573,7 +569,6 @@ test('Jump back in follows the last active map and mode on the same server after
 
 test('after a second admission Recent uses the active peer without borrowing the selected listing', () => {
   const first = '127.0.0.1:28960', second = '127.0.0.1:28961';
-  const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
   for (const edition of ['stock','cod2x']) for (const cached of [false,true]) {
     const {page,localStorage,location} = tab();
     const launcher = page(), key = launcher.scope + 'recentInfo';
@@ -583,7 +578,7 @@ test('after a second admission Recent uses the active peer without borrowing the
     launcher.launch(first,{},edition);
     const GameLaunch = page(), gameLaunch = GameLaunch.consume();
     assert.equal(gameLaunch.args.at(-1),first);
-    const client = runInNewContext('({' + state + '})', {GameLaunch, gameLaunch, Module:{}, failed:false,
+    const client = runInNewContext(reportClient, {GameLaunch, gameLaunch, Module:{}, failed:false,
       joinedServer:null, performance, enableBackgroundHost() {}, transport:{}, voiceInput:{reset() {}},
       canvas:{focus() {}}, overlay:{style:{display:'none'}}});
     client.clientState(8,first,false,false,original.map,original.mode);
@@ -1336,14 +1331,13 @@ test('a game that only lacks a CD key says so to Home, and is no crash', () => {
 
 test('a saved server that the game came up without says so on the starting card, and the player who ended one hears nothing', () => {
   const failure = shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    const loadError'));
-  const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
   const frame = load('game_start.js') + '\nconst {backgroundFrameComplete}=GameStart.installConnection({engine:Module,transport});';
   const start = ({server = {start:true}, idle = true} = {}) => {
     const cards = [], ends = [], lines = [], stored = new Map(), overlay = {style:{display:'grid'}}, timers = [], leaving = [];
     const saved = {idle, missing:server.map, server:{name:'LAN night'}, log:['one', 'two'], failed() { this.idle = false; return server; }};
     let asked = 0;
     const module = {gameClosed() { ends.push('closed'); }, gameStopped() { ends.push('stopped'); }, _Sys_WebFrame() { ++asked; }};
-    const page = runInNewContext(failure + '\n' + frame + '\n({startupError, serverStuck, ...{backgroundFrameComplete,' + state + '}})', {
+    const page = runInNewContext(failure + '\n' + frame + '\n({startupError, serverStuck, backgroundFrameComplete, clientState:GameStart.clientState(globalThis)})', {
       inputEvents:{abort() {}}, voiceInput:{reset() {}}, overlay, hostedHostRelay:'', enableBackgroundHost() {}, transport:{}, canvas:{focus() {}},
       failed:false, connectionState:0, joinedServer:null, document:{getElementById:() => ({})}, showBar() {}, setMsg() {}, console:{error() {}},
       Module:module, GameLaunch:{},

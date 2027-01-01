@@ -24,6 +24,7 @@ type Manifest = { files: Array<FileEntry & { sha256: string }>; relay?: string; 
 // bindings can be read by name even when window has no matching property.
 declare global {
   const GameLaunch: {
+    remember(address: string, map?: string | null, mode?: string | null): void
     prepare(): {
       args: Array<string>
       home: string

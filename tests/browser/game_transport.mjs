@@ -467,7 +467,6 @@ function lifecycle(hidden = false, schedule = setTimeout, overrides = {}) {
   const stopped = [];
   const handlers = readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8') + '\n' + shell.slice(shell.indexOf('const hosting = GameStart.installHosting'), shell.indexOf('let touchCapture;'));
   const complete = shell.slice(shell.indexOf('connectionEventComplete:'), shell.indexOf('      renderFrame: GameStart.frameMeter(overlay)'));
-  const client = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
   const Module = runInNewContext(handlers + `
     if (openMatch) Object.defineProperty(hosting,'control',{value:openMatch});
     const Module = {
@@ -475,8 +474,14 @@ function lifecycle(hidden = false, schedule = setTimeout, overrides = {}) {
       _cod2_web_stop_host(id) { stopped.push(id); },
       _Sys_WebFrame() { frames.push(1); },
       ${complete}
-      ${client}
     };
+    Module.clientState = GameStart.clientState({
+      ...globalThis, Module, enableBackgroundHost,
+      set connectionState(n) { connectionState = n; },
+      get joinedServer() { return joinedServer; },
+      set joinedServer(s) { joinedServer = s; },
+      set endedServer(s) { endedServer = s; },
+    });
     Module`, {
     window:{addEventListener(key, fn) { events[key] = fn; }},
     document:{hidden, getElementById(id) { assert.equal(id,'hostError'); return notice; }},

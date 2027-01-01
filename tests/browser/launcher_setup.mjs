@@ -806,7 +806,14 @@ test('the game page shows the starting card only for a launcher start, and fails
   assert.match(shell, /cod2StartCard\?\.open\(home\)/);
   assert.match(shell, /new GameStart\.LaunchCard\(\)/);
   assert.match(shell, /GameStart\.chooseFolder\(/);
-  assert.match(shell, /overlay\.style\.display = 'none';\n\s*globalThis\.cod2StartCard\?\.close\(\);/);
+  const overlay = {style:{display:'grid'}}, closed = [];
+  const report = runInNewContext(load('game_start.js') + '\nGameStart.clientState(globalThis)', {
+    overlay, Module:{}, transport:{}, voiceInput:{reset() {}}, enableBackgroundHost() {},
+    canvas:{focus() {}}, input:{refreshHiddenCursor() {}},
+    cod2StartCard:{close() { closed.push(overlay.style.display); }},
+  });
+  report(8);
+  assert.deepEqual(closed, ['none']);
 });
 
 test('the starting card says that it waits for the game in another tab, and only while it does', async () => {

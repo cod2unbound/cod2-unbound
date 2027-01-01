@@ -145,7 +145,7 @@ test('first launch preserves imported graphics settings and hands the game clean
   assert.equal(transfer(),0);
   assert(api.pending(scope));
   const finish = shell.slice(shell.indexOf('function finishConfigImport()'),shell.indexOf('async function returnHome()'));
-  const saved = shell.slice(shell.indexOf('configSaved() {'),shell.indexOf('clientState: function'));
+  const saved = shell.slice(shell.indexOf('configSaved() {'),shell.indexOf('onAbort: startupError'));
   const ack = runInNewContext(finish+'\n({'+saved+'}).configSaved',{Module,isWasmfsBuild:() => true});
   ack();
   assert.equal(api.pending(scope),null);

@@ -642,57 +642,6 @@
           catch { setMsg('Could not clear the pending config import.', true); }
         }
       },
-      clientState: function (state, address, downloading, receivingFromServer, map, mode, awaitingKey, refusedPassword, needsPunkBuster) {
-        connectionState = state;
-        gameLaunch?.answered?.(state, refusedPassword);
-        if (receivingFromServer || state === 3 || state === 8) Module.dismissDownloadError?.();
-        if (gameLaunch && !failed && state === 8 && address) GameLaunch.remember(address, map, mode);
-        if (state === 8 && address && gameLaunch) {
-          joinedServer = address;
-          globalThis.cod2HostPanel?.prepare();
-          endedServer = null;
-        } else if (state < 5) {
-          if (joinedServer) endedServer = {address:joinedServer, time:performance.now()};
-          joinedServer = null;
-        }
-        if (state !== 8) voiceInput.reset();
-        enableBackgroundHost();
-        globalThis.cod2HostPanel?.show();
-        if (failed) return;
-        // A direct join borrows the canvas for the transfer. Restore its
-        // loading panel while the filesystem and renderer restart. A join
-        // from the game already owns the canvas throughout.
-        const restore = Module.restoreLoadingPanel;
-        Module.restoreLoadingPanel = downloading && (restore || overlay.style.display !== 'none');
-        if (!downloading && (transport.socket || transport.workerRoute) && state >= 3 && state < 8) {
-          if (restore) overlay.style.display = 'grid';
-          // Only fixed connection messages belong on the launcher card. Loading logs stay in the console.
-          const detail = {
-            3: awaitingKey ? 'Waiting for CD key authorization…' : 'Waiting for the server to respond…',
-            4: 'Requesting a server slot…',
-            5: 'Receiving game state…',
-            6: 'Loading the map…',
-            7: 'Waiting for the first game update…',
-          }[state];
-          setMsg(detail);
-          if (globalThis.cod2StartCard?.active) {
-            const server = state === 3 && !awaitingKey && gameLaunch?.address;
-            globalThis.cod2StartCard.waiting(detail, state === 3 && !!awaitingKey, server ? () => transport.keyServer(server) : null);
-          }
-          return;
-        }
-        // A server joined from the launcher sent the player away: the card says why, and leads back to the servers.
-        if (needsPunkBuster && gameLaunch?.address && globalThis.cod2StartCard?.active) return refusedForPunkBuster();
-        // The game's own menu would say nothing about a server that doesn't start.
-        if (state < 3 && globalThis.cod2HostedServer?.idle && !hostedHostRelay) return awaitServer();
-        const revealingGame = overlay.style.display !== 'none';
-        overlay.style.display = 'none';
-        globalThis.cod2StartCard?.close();
-        globalThis.cod2HostPanel?.show();
-        canvas.focus();
-        Module.showRecording?.(state);
-        if (revealingGame) input.refreshHiddenCursor();
-      },
       onAbort: startupError,
       canvas: canvas,
       arguments: GAME_ARGS,
@@ -711,6 +660,19 @@
       }
     };
 
+    Module.clientState = GameStart.clientState({
+      Module, transport, voiceInput, canvas, overlay, input, enableBackgroundHost, setMsg, refusedForPunkBuster, awaitServer,
+      get gameLaunch() { return gameLaunch; },
+      get failed() { return failed; },
+      get hostedHostRelay() { return hostedHostRelay; },
+      get cod2StartCard() { return globalThis.cod2StartCard; },
+      get cod2HostPanel() { return globalThis.cod2HostPanel; },
+      get cod2HostedServer() { return globalThis.cod2HostedServer; },
+      set connectionState(n) { connectionState = n; },
+      get joinedServer() { return joinedServer; },
+      set joinedServer(s) { joinedServer = s; },
+      set endedServer(s) { endedServer = s; }
+    });
     Module.archiveProgress = GameStart.downloadProgress({
       get failed() { return failed; },
       engine:Module, overlay, notice:document.getElementById('downloadError'),

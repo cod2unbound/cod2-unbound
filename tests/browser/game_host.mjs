@@ -993,9 +993,18 @@ test('a lost server shows its reason only to a player who was on it', () => {
 
 test('the game page tells the panel about every change of the mouse, the connection and the server', () => {
   assert.match(shell, /showHost\(\) \{ globalThis\.cod2HostPanel\?\.show\(\); \}/);
-  for (const [from, to] of [['clientState: function', 'if (failed) return;'],
-                            ["const revealingGame = overlay", 'canvas.focus()']])
-    assert.match(shell.slice(shell.indexOf(from), shell.indexOf(to, shell.indexOf(from))), /cod2HostPanel\?\.show\(\)/);
+  const shown = [];
+  const page = {
+    Module:{}, voiceInput:{reset() {}}, enableBackgroundHost() {}, transport:{},
+    canvas:{focus() {}}, overlay:{style:{display:'grid'}}, input:{refreshHiddenCursor() {}},
+    cod2HostPanel:{show() { shown.push(page.overlay.style.display); }},
+  };
+  const report = runInNewContext(readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8') + '\nGameStart.clientState(page)', {page});
+  report(8);
+  assert.deepEqual(shown, ['grid','none']);
+  page.failed = true;
+  report(0);
+  assert.deepEqual(shown, ['grid','none','none']);
   assert.match(shell, /lostHost\(\) \{ hosting\.control\?\.disconnected\(\); \}/);
   assert.match(shell.slice(shell.indexOf('gameQuit() {'), shell.indexOf('shaderResult: shaderResult')),
     /cod2HostPanel\?\.remove\(\)[^]*transport\.close\(\)/);

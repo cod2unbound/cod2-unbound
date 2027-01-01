@@ -1,6 +1,68 @@
 // Generated from launcher/src/game by launcher/scripts/build.mjs.
 var GameStart = (function(exports) {
 	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
+	// src/game/client.ts
+	function waitingFor(state, key) {
+		switch (state) {
+			case 3: return key ? "Waiting for CD key authorization…" : "Waiting for the server to respond…";
+			case 4: return "Requesting a server slot…";
+			case 5: return "Receiving game state…";
+			case 6: return "Loading the map…";
+			case 7: return "Waiting for the first game update…";
+			default: return;
+		}
+	}
+	function clientState(page) {
+		return (state, address, downloading, receivingFromServer, map, mode, awaitingKey, refusedPassword, needsPunkBuster) => {
+			const { Module: engine, gameLaunch, transport, overlay } = page;
+			page.connectionState = state;
+			gameLaunch?.answered?.(state, refusedPassword);
+			if (receivingFromServer || state === 3 || state === 8) engine.dismissDownloadError?.();
+			if (state === 8 && address && gameLaunch) {
+				if (!page.failed) GameLaunch.remember(address, map, mode);
+				page.joinedServer = address;
+				page.cod2HostPanel?.prepare();
+				page.endedServer = null;
+			} else if (state < 5) {
+				if (page.joinedServer) page.endedServer = {
+					address: page.joinedServer,
+					time: performance.now()
+				};
+				page.joinedServer = null;
+			}
+			if (state !== 8) page.voiceInput.reset();
+			page.enableBackgroundHost();
+			page.cod2HostPanel?.show();
+			if (page.failed) return;
+			const restore = engine.restoreLoadingPanel;
+			engine.restoreLoadingPanel = !!downloading && (!!restore || overlay.style.display !== "none");
+			const detail = waitingFor(state, awaitingKey);
+			if (!downloading && (transport.socket || transport.workerRoute) && detail) {
+				if (restore) overlay.style.display = "grid";
+				page.setMsg(detail);
+				if (page.cod2StartCard?.active) {
+					const server = state === 3 && !awaitingKey && gameLaunch?.address;
+					page.cod2StartCard.waiting(detail, state === 3 && !!awaitingKey, server ? () => transport.keyServer(server) : null);
+				}
+				return;
+			}
+			if (needsPunkBuster && gameLaunch?.address && page.cod2StartCard?.active) {
+				page.refusedForPunkBuster();
+				return;
+			}
+			if (state < 3 && page.cod2HostedServer?.idle && !page.hostedHostRelay) {
+				page.awaitServer();
+				return;
+			}
+			const revealing = overlay.style.display !== "none";
+			overlay.style.display = "none";
+			page.cod2StartCard?.close();
+			page.cod2HostPanel?.show();
+			page.canvas.focus();
+			engine.showRecording?.(state);
+			if (revealing) page.input.refreshHiddenCursor();
+		};
+	}
 	// src/game/link.ts
 	function openGameURL(link, text, releasePage) {
 		link.hidden = true;
@@ -1640,6 +1702,7 @@ var GameStart = (function(exports) {
 	exports.acquireHome = acquireHome;
 	exports.canvasSize = canvasSize;
 	exports.chooseFolder = chooseFolder;
+	exports.clientState = clientState;
 	exports.currentBuild = currentBuild;
 	exports.downloadProgress = downloadProgress;
 	exports.fmtMB = fmtMB;
