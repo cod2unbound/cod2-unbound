@@ -475,6 +475,9 @@ Bool FS_RegisterDvars(void)
     if (fs_debug)
         return 0;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    Dvar_RegisterInt("fs_cod2xInstallPath", 0, 0, 2, 0x1000);
+#endif
     fs_debug = Dvar_RegisterInt("fs_debug", 0, 0, 2, 0x1000);
 #if COD2_WINDOWS_NATIVE
     /* These roots were bound before engine initialization. Configs and mods
@@ -2818,6 +2821,14 @@ void FS_Startup(const char *gameName)
     Com_Printf("----- FS_Startup -----\n");
     FS_RegisterDvars();
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    /* Preserve shared configs while keeping the original game data read-only. */
+    static int explainedHome;
+    if (!explainedHome && Dvar_GetInt("fs_cod2xInstallPath") == 1) {
+        explainedHome = 1;
+        Com_Printf("fs_cod2xInstallPath 1: CoD2x files go in your user folder. The game folder stays read-only.\n");
+    }
+#endif
     if (fs_useOldAssets->current.enabled) {
         path = fs_basepath->current.string;
         if (*path) {

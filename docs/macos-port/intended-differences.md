@@ -1033,6 +1033,14 @@ The game works the value out at each connection, so a new key counts from the ne
 
 `tests/browser/cod2x_player_identity.c` checks the value, the refused keys and each connection against `tests/browser/cod2x_player_identity.json`, which was computed separately and which the relay's check shares. No server has accepted a browser player with this value yet.
 
+## CoD2x installation folders
+
+With `COD2_CODX_147` enabled, the launcher installs the verified client
+archives in the player's home. A dedicated server also needs its own
+writable home for zPAM updates. All three values of `fs_cod2xInstallPath`
+use that home. Value 1 prints a reminder once at startup so a shared
+configuration can still be used without writing into the game data.
+
 ## CoD2x revision 7 host
 
 With `COD2_CODX_147` enabled, a rifle shot stops at the sky or an unknown
