@@ -81,7 +81,11 @@ export function TryKeys({
     >
       <DialogContent
         showCloseButton={false}
-        className={cn(dialogPanel, sheetPanel, "top-19 w-115 translate-y-0 short-window:top-4")}
+        className={cn(
+          dialogPanel,
+          sheetPanel,
+          "dialog-content:inset-bs-19 w-115 translate-y-0 short-window:dialog-content:inset-bs-4"
+        )}
       >
         <div className={sheetHead}>
           <span aria-hidden className={sheetSymbol}>

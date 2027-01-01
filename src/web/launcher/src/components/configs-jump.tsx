@@ -52,7 +52,7 @@ export function Jump({
         showCloseButton={false}
         className={cn(
           dialogPanel,
-          "glass top-30 flex max-h-3/4 w-160 translate-y-0 flex-col gap-0 rounded-panel bg-glass-solid p-2 short-window:top-4"
+          "glass dialog-content:inset-bs-30 flex max-h-3/4 w-160 translate-y-0 flex-col gap-0 rounded-panel bg-glass-solid p-2 short-window:dialog-content:inset-bs-4"
         )}
       >
         <DialogTitle className="sr-only">Jump to any setting</DialogTitle>

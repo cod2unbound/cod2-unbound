@@ -277,7 +277,7 @@ function ReadyMap({
             size={size}
             onFollow={follow}
           />
-          <div className="absolute start-5 top-5 flex items-center gap-2">
+          <div className="absolute start-5 inset-bs-5 flex items-center gap-2">
             <div className={cn(plate, "p-0.75")}>
               <Segments
                 isPlain
@@ -308,7 +308,7 @@ function ReadyMap({
             )}
           </div>
           {plan?.upstairs && (
-            <div className={cn(plate, "absolute end-5 top-5 p-0.75")}>
+            <div className={cn(plate, "absolute end-5 inset-bs-5 p-0.75")}>
               <Segments
                 isPlain
                 label="Floor"
@@ -324,7 +324,7 @@ function ReadyMap({
           <div
             role="group"
             aria-label="Size of the map"
-            className={cn(plate, "absolute end-5 bottom-5 flex flex-col p-0.5")}
+            className={cn(plate, "absolute end-5 inset-be-5 flex flex-col p-0.5")}
           >
             <Button
               variant="icon"
@@ -911,7 +911,7 @@ function Feed({
     return null
   }
   return (
-    <ul className="pointer-events-none absolute start-5 bottom-4 m-0 flex list-none flex-col gap-0.75 p-0 text-xs">
+    <ul className="pointer-events-none absolute start-5 inset-be-4 m-0 flex list-none flex-col gap-0.75 p-0 text-xs">
       {recent.map((kill) => {
         const place = index.part.kills.indexOf(kill),
           words = kills[place]
@@ -944,7 +944,7 @@ function Feed({
 function MapNote({ text }: { text: string | null }) {
   return (
     text !== null && (
-      <div role="status" className="pointer-events-none absolute inset-x-16 bottom-3.5 flex justify-center">
+      <div role="status" className="pointer-events-none absolute inset-x-16 inset-be-3.5 flex justify-center">
         <p className="m-0 flex max-w-107.5 items-center gap-2.5 rounded-panel border border-glass-stroke bg-glass px-4 py-2.5 text-control leading-copy backdrop-blur-glass">
           <InfoIcon aria-hidden className="size-4.25 shrink-0 text-brand" />
           {text}

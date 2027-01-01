@@ -37,6 +37,8 @@
   --row-positive: color-mix(in srgb, var(--positive), var(--text) 18%);
 }
 
+/* Override the registry dialog's physical centering without changing the component. */
+@custom-variant dialog-content (&[data-slot="dialog-content"]);
 @custom-variant short-window {
   @media (height < 37.5rem) {
     @slot;
