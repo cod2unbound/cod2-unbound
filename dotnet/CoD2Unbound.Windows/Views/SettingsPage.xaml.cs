@@ -266,6 +266,7 @@ public sealed partial class SettingsPage : Page
             data.Path, data.Problem is { } wrong ? GameFilesWords.Shown(wrong) : (data.State == SetupDataState.Found ? SetupSession.FoundSummary : "")
         }.Where(line => line.Length != 0)), dataActions, Fluent("Folder", 14));
         GameFilesRow();
+        Cod2xMenus();
         bool hasKey = session.Setup.HasStoredKey;
         var changeKey = Action(hasKey ? "Replace…" : "Add Key…", ReplaceKeyAsync);
         changeKey.IsEnabled = !session.ClientIsRunning;
@@ -882,7 +883,11 @@ public sealed partial class SettingsPage : Page
     }
 
     /// Called as the Settings window closes, before its owner flushes the settings.
-    internal void Detach() => detached = true;
+    internal void Detach()
+    {
+        detached = true;
+        menus?.Cancel();
+    }
 
     /// Completes when every save this page started has finished.
     internal Task SettledAsync() => savesRunning == 0

@@ -219,6 +219,7 @@ internal sealed partial class Window
                 Separator(),
                 GameFilesRow()),
             KeyActions(),
+            Cod2xMenus(),
             Text("Your files", "heading"),
             Card(Row(Text("Loadouts, demos and screenshots"), Space(),
                     Button("Show in Files", () => dialogs.ShowFolderAsync(app.Home))),
