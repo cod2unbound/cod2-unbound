@@ -5,12 +5,14 @@
 #include <string.h>
 #include <direct.h>
 #include "win32/win_paths.h"
+#include "win_long.h"
 #else
 #define main MultiplayerEntry
 #include "unix/linux_common.c"
 #undef main
 #endif
 #include "location.h"
+#include "client_lock.h"
 #include <stdlib.h>
 #include <unistd.h>
 #include "PC/qcommon/crash_handler.h"
@@ -19,6 +21,7 @@ extern int SpClient(const char *data, const char *home, int check);
 #ifdef _WIN32
 int wmain(int argc, wchar_t **argv)
 {
+    if (!SpKeepClientLock()) return 2;
     const char *home = SpPathEnv("COD2_CAMPAIGN_HOME");
     if (argc < 2 || argc > 3 || (argc == 3 && wcscmp(argv[2], L"--check")) ||
         !SpAbsolute(home) || strpbrk(home, "\"\r\n")) return 2;
@@ -32,15 +35,14 @@ int wmain(int argc, wchar_t **argv)
     int ok = Win_ConfigureFolders(data, home);
     free(data);
     wchar_t *directory = Win_UTF16(home);
-    if (!ok || !directory || _wputenv_s(L"HOME", directory) ||
-        _wputenv_s(L"CFFIXED_USER_HOME", directory) || _wchdir(directory)) {
-        free(directory);
-        return 2;
-    }
+    ok = ok && directory && !_wputenv_s(L"HOME", directory) &&
+         !_wputenv_s(L"CFFIXED_USER_HOME", directory) && SpEnterRun(home);
     free(directory);
+    if (!ok) return 2;
 #else
 int main(int argc, char **argv)
 {
+    if (!SpKeepClientLock()) return 2;
     const char *home = SpPathEnv("COD2_CAMPAIGN_HOME");
     if (argc < 2 || argc > 3 || (argc == 3 && strcmp(argv[2], "--check")) ||
         !SpAbsolute(argv[1]) || !SpAbsolute(home) || strlen(home) >= 160 ||

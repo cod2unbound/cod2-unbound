@@ -98,6 +98,40 @@ int SpNext(const SpOrder *order, SpProgress *p, const char *completed)
     return 1;
 }
 
+/* Validate the requested destination before changing ranks or difficulty.
+   The final level queues the victory film even when it asks for credits. */
+int SpAdvanceProgress(const SpOrder *order, SpProgress *p, const char *completed, const char *target, unsigned skill)
+{
+    SpProgress next = *p;
+    next.skill = skill;
+    if (skill > 3 || !SpNext(order, &next, completed)) return 0;
+    if (strcmp(target, "-") && strcmp(target, order->stages[next.stage].name) &&
+        !(next.stage == SP_VICTORY && !strcmp(target, "credits")) &&
+        !(next.finished && !strcmp(target, "training"))) return 0;
+    *p = next;
+    return 1;
+}
+
+/* Both catalogues supply ten pages and at most five missions per page. */
+void SpSettings(unsigned char *out, const SpOrder *order, const SpProgress *p,
+                const unsigned *pages, const unsigned char *prompts)
+{
+    unsigned char best[SP_CHAPTERS];
+    memset(best, 5, sizeof(best));
+    memset(out, 0, SP_CHAPTERS);
+    memset(out + SP_CHAPTERS, '0', 5*SP_CHAPTERS);
+    for (unsigned i = 0; i < SP_VICTORY; ++i) {
+        unsigned level = order->stages[i].level, page = pages[i]-1;
+        if (!level) continue;
+        out[SP_CHAPTERS + 5*page + level-1] += p->best[i];
+        if (SpUnlocked(order, p, i)) out[page] = level;
+        if (best[page] > p->best[i]) best[page] = p->best[i];
+    }
+    for (unsigned i = 0; i < SP_CHAPTERS; ++i)
+        if (best[i] && best[i] <= 4) out[i] = best[i]+9;
+    memcpy(out + 6*SP_CHAPTERS, prompts, SP_CHAPTERS);
+}
+
 SpResult SpDecodeProgress(const SpOrder *order, const SpSave *save, SpProgress *out)
 {
     if (save->progress.size != SP_PROGRESS_BYTES)
