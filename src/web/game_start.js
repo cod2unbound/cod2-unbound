@@ -728,7 +728,7 @@ var GameStart = (function(exports) {
 	}
 	// src/game/failure.ts
 	function reasonText(reason) {
-		if (typeof reason === "object" && reason !== null && "message" in reason && typeof reason.message === "string") return reason.message;
+		if (typeof reason === "object" && reason !== null && "message" in reason && typeof reason.message === "string" && reason.message.length > 0) return reason.message;
 		return String(reason);
 	}
 	function reasonName(reason) {
@@ -900,10 +900,10 @@ var GameStart = (function(exports) {
 		[-3, "We couldn’t install the file. Check for an existing file or low storage."],
 		[-4, "We couldn’t reach the file host."],
 		[-5, "No data arrived for 30 seconds."],
-		[-6, "The file doesn’t match the version the server asked for."],
+		[-6, "The file doesn’t match the version the game server asked for."],
 		[-7, "The download was interrupted."],
 		[-8, "The file arrived damaged. Join again to download it once more."],
-		[-429, "The site has too many requests at the moment. Wait a minute, then try again."]
+		[-429, "The file host has too many requests at the moment. Wait a minute, then try again."]
 	]);
 	function downloadProgress(page) {
 		const { overlay, notice, engine } = page;
@@ -1257,12 +1257,11 @@ var GameStart = (function(exports) {
 		}
 		function failed(reason) {
 			disable(false);
-			if (reason instanceof DOMException && reason.name === "AbortError") return;
 			page.showLoading({
 				showProgress: false,
 				file: ""
 			});
-			page.setMsg(reason instanceof Error ? reason.message : String(reason), true);
+			page.setMsg(reason instanceof Error && reason.message ? reason.message : String(reason), true);
 		}
 		function run(action) {
 			if (!busy) action().catch(failed);
@@ -1283,8 +1282,17 @@ var GameStart = (function(exports) {
 				controls.input.click();
 				return;
 			}
-			disable(true);
-			await open(await Cod2Fs.pickDirectory());
+			busy = true;
+			let handle;
+			try {
+				handle = await Cod2Fs.pickDirectory();
+			} catch (error) {
+				if (error instanceof DOMException && error.name === "AbortError") return;
+				throw error;
+			} finally {
+				busy = false;
+			}
+			await open(handle);
 		}
 		let resume;
 		controls.pick.addEventListener("click", () => run(pick));

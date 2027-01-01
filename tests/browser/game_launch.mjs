@@ -1267,6 +1267,14 @@ test('a large shared profile offers the other edition without exposing a setting
 });
 // export-end
 
+test('an exception without a message still replaces startup progress with an error', () => {
+  for (const error of [new Error(),new DOMException('', 'NotReadableError')]) {
+    const message = runInNewContext(failureCode + '\nstartupMessage(error)', {error});
+    assert.equal(message, String(error));
+    assert.ok(message);
+  }
+});
+
 test('a start that can keep no file says whether the disk is full, never the browser\u2019s own words', async () => {
   const code = failureCode;
   const full = 'This browser has no room left for CoD2 Unbound. Free some space on this computer, then launch again.';
