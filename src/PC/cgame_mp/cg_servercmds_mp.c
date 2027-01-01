@@ -1,4 +1,7 @@
 #include "PC/qcommon/port_debug.h"
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_data147.h"
+#endif
 #include "common_types.h"
 #include "PC/client_mp/cl_demo_seek.h"
 #if COD2_RECONCILED
@@ -838,10 +841,18 @@ void CG_SetConfigValues(void)
     }
 
     for (i = 0x17; i < 0x1f; i++) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (!CL_Cod2xAllowIcon(CL_GetConfigString(i)))
+            continue;
+#endif
         CL_RegisterMaterialNoMip(CL_GetConfigString(i), 7);
     }
 
     for (i = 0x1f; i < 0x2e; i++) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (!CL_Cod2xAllowIcon(CL_GetConfigString(i)))
+            continue;
+#endif
         CL_RegisterMaterial(CL_GetConfigString(i), 7);
     }
 
@@ -850,6 +861,10 @@ void CG_SetConfigValues(void)
         if (*str == '\0') {
             continue;
         }
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (!CL_Cod2xAllowIcon(str))
+            continue;
+#endif
         CL_RegisterMaterialNoMip(str, 7);
     }
 }
@@ -1070,7 +1085,12 @@ static void CG_ParseScores(void)
         iconIndex = atoi(CG_Argv(argBase + 4));
 
         if ((unsigned int)(iconIndex - 1) <= 7) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+            const char *name = CL_GetConfigString(iconIndex + 0x16);
+            score->hStatusIcon = CL_Cod2xAllowIcon(name) ? CL_RegisterMaterialNoMip(name, 7) : NULL;
+#else
             score->hStatusIcon = CL_RegisterMaterialNoMip(CL_GetConfigString(iconIndex + 0x16), 7);
+#endif
         }
 
 #if COD2_RECONCILED
@@ -1233,6 +1253,11 @@ static void CG_ConfigStringModified(int index)
         return;
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (((unsigned int)(index - 0x17) <= 0x16 || (unsigned int)(index - 0x61e) <= 0x7f) &&
+        !CL_Cod2xAllowIcon(configString))
+        return;
+#endif
     if ((unsigned int)(index - 0x17) <= 7) {
         CL_RegisterMaterialNoMip(configString, 7);
         return;

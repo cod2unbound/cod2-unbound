@@ -82,6 +82,21 @@ static void roundTrip(void)
 int main(void)
 {
     roundTrip();
+    CL_Cod2xDataReset();
+    char icon[64];
+    memset(icon, 'x', 54);
+    icon[54] = 0;
+    assert(!CL_Cod2xAllowIcon(icon) && !CL_Cod2xAllowIcon(""));
+    icon[53] = 0;
+    assert(CL_Cod2xAllowIcon(icon));
+    for (int i = 1; i < 256; ++i) {
+        snprintf(icon, sizeof(icon), "icon_%d", i);
+        assert(CL_Cod2xAllowIcon(icon) && CL_Cod2xAllowIcon(icon));
+    }
+    CL_Cod2xDataRestore(&checkpoint);
+    assert(!CL_Cod2xAllowIcon("too_many") && CL_Cod2xAllowIcon("icon_1"));
+    CL_Cod2xDataReset();
+    assert(CL_Cod2xAllowIcon("new_map"));
     Cod2xFields fields;
     FieldsClear(&fields);
     FieldsPrint(&fields, "%d|", 1);

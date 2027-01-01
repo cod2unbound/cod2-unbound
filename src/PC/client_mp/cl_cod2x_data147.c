@@ -12,8 +12,27 @@ static DataChannel channels[COD2X_DATA_COUNT];
 static char assembled[COD2X_DATA_LIMIT + 1];
 static struct { int set; float rgb[3]; } colors[64];
 
+/* Renderer registrations persist across scoreboard changes and replay seeks.
+   Share one budget for all material names selected by the server on this map. */
+static char iconNames[256][54];
+static int iconCount;
+
+int CL_Cod2xAllowIcon(const char *name)
+{
+    if (!name || !*name || strlen(name) >= sizeof(iconNames[0]))
+        return 0;
+    for (int i = 0; i < iconCount; ++i)
+        if (!strcmp(iconNames[i], name))
+            return 1;
+    if (iconCount == (int)(sizeof(iconNames) / sizeof(iconNames[0])))
+        return 0;
+    strcpy(iconNames[iconCount++], name);
+    return 1;
+}
+
 void CL_Cod2xDataReset(void)
 {
+    iconCount = 0;
     memset(channels, 0, sizeof(channels));
     memset(colors, 0, sizeof(colors));
 }
