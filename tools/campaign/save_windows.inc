@@ -3,6 +3,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <io.h>
+#include "win_long.h"
 
 typedef struct {
     HANDLE root, folder, lock;
@@ -45,9 +46,12 @@ static int Directory(SaveDir *dir, const char *home, int create)
     *dir = (SaveDir){INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE, {0}};
     errno = EIO;
     wchar_t root[1024];
-    if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, home, -1, root, 1024))
-        return 0;
-    DWORD length = GetFullPathNameW(root, 1024, dir->path, NULL);
+    if (!SpDiskPath(root, 1024, home)) return 0;
+    DWORD length;
+    if (SpAbsolute(home)) {
+        length = (DWORD)wcslen(root);
+        wcscpy(dir->path, root);
+    } else length = GetFullPathNameW(root, 1024, dir->path, NULL);
     if (!length || length > 980) return 0;
     dir->root = Pin(dir->path);
     if (!Plain(dir->root, 1)) goto fail;

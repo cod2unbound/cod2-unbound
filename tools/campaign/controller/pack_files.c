@@ -9,6 +9,7 @@
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include "../win_long.h"
 #else
 #include <fcntl.h>
 #endif
@@ -18,7 +19,7 @@ FILE *FS_FileOpen(const char *path, const char *mode)
     if (strcmp(mode, "rb")) return NULL;
 #ifdef _WIN32
     wchar_t wide[4096];
-    if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, wide, 4096)) return NULL;
+    if (!SpDiskPath(wide, 4096, path)) return NULL;
     return _wfopen(wide, L"rbN");
 #else
     FILE *f = fopen(path, mode);
@@ -51,7 +52,7 @@ int SpListPacks(const char *main, SpPackName *names, unsigned *numbered, int *en
 {
 #ifdef _WIN32
     wchar_t wide[4096];
-    if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, main, -1, wide, 4096)) return 0;
+    if (!SpDiskPath(wide, 4096, main)) return 0;
     _WDIR *dir = _wopendir(wide);
 #else
     DIR *dir = opendir(main);

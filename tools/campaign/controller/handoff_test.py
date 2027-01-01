@@ -81,6 +81,15 @@ def exercise(client, root):
         return header.encode() + ref.manifest(slots=True) + (ref.payload(name) if name else b'')
 
     assert run('--menu') == packet()
+    if os.name == 'nt':
+        # Include the private client directory and its relative files.
+        deep = root.joinpath(*(['campaign-' + 'd'*39] * 6))
+        assert 260 < len(str(deep)) < 400
+        assert inspect_output(deep)[0] == 'ready'
+        (deep / 'actions').write_text('0\n', encoding='ascii')
+        trial = subprocess.run([*args[:-1], deep, '--menu'], check=True, env=env,
+                               capture_output=True, timeout=15)
+        assert trial.stdout == packet() and (deep / 'step').read_text() == '1'
     if os.name == 'posix':
         # A launcher can stop reading diagnostics while the game continues.
         (output / 'actions').write_text('22\n0\n', encoding='ascii')

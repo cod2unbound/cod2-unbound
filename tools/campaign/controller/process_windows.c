@@ -3,6 +3,7 @@
 #include "files.h"
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include "../win_long.h"
 #include <stdio.h>
 #include <wchar.h>
 
@@ -27,7 +28,8 @@ static HANDLE Output(DWORD stream)
 int SpRun(const char *client, const char *game, const char *home, const SpBuffer *input)
 {
     wchar_t exe[SP_PATH], data[SP_PATH], dir[SP_PATH], command[4*SP_PATH + 8];
-    if (input->failed || !SpWide(exe, client) || !SpWide(data, game) || !SpWide(dir, home) ||
+    if (input->failed || !SpDiskPath(exe, SP_PATH, client) || !SpWide(data, game) ||
+        !SpDiskPath(dir, SP_PATH, home) ||
         wcschr(exe, L'"') || wcschr(data, L'"')) return 2;
     /* A trailing backslash inside quotes needs a second backslash,
        including for a drive root such as D:\. */
@@ -44,9 +46,12 @@ int SpRun(const char *client, const char *game, const char *home, const SpBuffer
     if (!CreatePipe(&start.hStdInput, &writer, &attr, 0)) return 2;
     start.hStdOutput = Output(STD_OUTPUT_HANDLE);
     start.hStdError = Output(STD_ERROR_HANDLE);
+    /* CreateProcess limits the initial working directory even for
+       extended paths. The client enters its private home at startup. */
+    const wchar_t *initial = wcslen(dir) < MAX_PATH ? dir : NULL;
     int ok = start.hStdOutput != INVALID_HANDLE_VALUE && start.hStdError != INVALID_HANDLE_VALUE &&
              SetHandleInformation(writer, HANDLE_FLAG_INHERIT, 0) &&
-             CreateProcessW(exe, command, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, dir, &start, &process);
+             CreateProcessW(exe, command, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, initial, &start, &process);
     CloseHandle(start.hStdInput);
     if (start.hStdOutput != INVALID_HANDLE_VALUE) CloseHandle(start.hStdOutput);
     if (start.hStdError != INVALID_HANDLE_VALUE) CloseHandle(start.hStdError);

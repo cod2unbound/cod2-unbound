@@ -6,6 +6,7 @@
 #include "../client_lock.h"
 #ifdef _WIN32
 #include <windows.h>
+#include "../win_long.h"
 #include <io.h>
 #include <fcntl.h>
 #else
@@ -40,6 +41,10 @@ int main(int argc, char **argv)
 #ifdef _WIN32
     _setmode(_fileno(stdin), _O_BINARY);
     _setmode(_fileno(stdout), _O_BINARY);
+    if (!SpEnterRun(SpPathEnv("COD2_CAMPAIGN_HOME"))) {
+        fprintf(stderr, "Working directory error %lu\n", GetLastError());
+        return 111;
+    }
 #else
     struct sigaction action;
     if (sigaction(SIGPIPE, NULL, &action) || action.sa_handler != SIG_DFL) return 104;

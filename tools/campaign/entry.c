@@ -5,6 +5,7 @@
 #include <string.h>
 #include <direct.h>
 #include "win32/win_paths.h"
+#include "win_long.h"
 #else
 #define main MultiplayerEntry
 #include "unix/linux_common.c"
@@ -34,12 +35,10 @@ int wmain(int argc, wchar_t **argv)
     int ok = Win_ConfigureFolders(data, home);
     free(data);
     wchar_t *directory = Win_UTF16(home);
-    if (!ok || !directory || _wputenv_s(L"HOME", directory) ||
-        _wputenv_s(L"CFFIXED_USER_HOME", directory) || _wchdir(directory)) {
-        free(directory);
-        return 2;
-    }
+    ok = ok && directory && !_wputenv_s(L"HOME", directory) &&
+         !_wputenv_s(L"CFFIXED_USER_HOME", directory) && SpEnterRun(home);
     free(directory);
+    if (!ok) return 2;
 #else
 int main(int argc, char **argv)
 {
