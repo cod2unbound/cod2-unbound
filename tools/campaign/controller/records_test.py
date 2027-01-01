@@ -40,7 +40,8 @@ if __name__ == '__main__':
             archive.writestr('weapons/sp/ab_turret', rb'WEAPONFILE\fireTime\0.1\damage\8')
             archive.writestr('vehicles/buggy', rb'VEHICLEFILE\type\four wheels\maxSpeed\43\accel\2'
                              rb'\rotRate\50\turretHorizSpanLeft\0\turretHorizSpanRight\0'
-                             rb'\turretVertSpanUp\0\turretVertSpanDown\0\turretRotRate\1')
+                             rb'\turretVertSpanUp\0\turretVertSpanDown\0\turretRotRate\1'
+                             rb'\collisionDamage\80\collisionSpeed\20')
             archive.writestr('soundaliases/test.csv', 'name,file,loadspec,other\r\n'
                              'tap,test.wav, one  two ,"ignored,cell"\r\n'
                              'tap,other.wav,one two\r\nsecond,missing.wav,\r\n')
@@ -56,6 +57,7 @@ if __name__ == '__main__':
         with zipfile.ZipFile(main / 'localized_english_iw00.iwd', 'w') as archive:
             archive.writestr('sound/test.wav', b'RIFF\x28\0\0\0WAVEfmt \x10\0\0\0'
                              b'\x01\0\x01\0\x10\0\0\0\x10\0\0\0\x01\0\x08\0data\x04\0\0\0test')
+        assert b'impact buggy 80 20\n' in subprocess.check_output([sys.argv[1], main, 'equipment'])
         compare(sys.argv[1], game)
         with zipfile.ZipFile(main / 'iw_01.iwd', 'w') as archive:
             archive.writestr('weapons/sp/field', rb'WEAPONFILE\clipSize\70000')

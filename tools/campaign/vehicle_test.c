@@ -407,6 +407,49 @@ static int Clear(void *ctx, const float *from, const float *to, int stance)
     return obstruction;
 }
 
+static int PushActor(SpWorld *w, unsigned hull, const SpPose *old, const SpPose *next,
+                     SpPose *pose, int height)
+{
+    assert(hull == 15 && pose->id.slot == 2 && height == 50);
+    pose->origin[0] += next->origin[0]-old->origin[0];
+    return 1;
+}
+
+static void Pedestrians(void)
+{
+    SpHost h = {0};
+    SpRecord r[8] = {0};
+    SpWorld w;
+    Fleet f;
+    SpSquad squad;
+    const char map[] =
+        "{\"classname\" \"script_vehicle\" \"model\" \"demo\" \"vehicletype\" \"heavy\"}"
+        "{\"classname\" \"actor_axis_demo\" \"origin\" \"55 0 0\"}"
+        "{\"classname\" \"actor_ally_demo\"}"
+        "{\"classname\" \"script_vehicle_collmap\" \"targetname\" \"demo\" \"model\" \"*15\"}";
+    const VehicleDef def = {.kind="tank",.name="heavy",.collisionDamage=200,.collisionSpeed=15};
+    assert(SpBegin(&h,8,1) && SpSpawn(&h) && SpParse(&h,r,map,sizeof(map)));
+    assert(SpPrepare(&w,&h,r,"test") && FleetInit(&f,&w,Trace,&def,1));
+    Nav nav = {.world=&w,.trace=Clear};
+    assert(ActorInit(&squad,&nav,8,1,NULL));
+    f.squad = &squad;
+    SpPose *truck = &h.entities[1].pose;
+    Vehicle *v = FleetFind(&f,truck->id);
+    h.entities[0].parent = truck->id;
+    SpSoldier *a = ActorAdd(&squad,h.entities[2].pose.id,NAV_AXIS,0);
+    SpSoldier *b = ActorAdd(&squad,h.entities[3].pose.id,NAV_ALLY,0);
+    assert(v && a && b);
+    a->stance = NAV_CROUCH;
+    b->noclip = 1;
+    SpPose old = *truck;
+    truck->origin[0] = 20;
+    assert(VehicleTouch(&f,v,&old,PushActor));
+    assert(h.entities[2].pose.origin[0] == 75 && w.bodies[2].dead && squad.deaths == 1);
+    assert(h.queue[h.pending-1].attacker.generation == truck->id.generation);
+    assert(!w.bodies[0].dead && !w.bodies[3].dead);
+    SpEnd(&h);
+}
+
 static void Mounts(void)
 {
     SpHost h = {0};
@@ -891,6 +934,7 @@ int main(void)
     Mounts();
     PlayerSpread();
     Damage();
+    Pedestrians();
     Seats();
     SlowMarker();
     FlightPath();

@@ -152,6 +152,32 @@ replaces a temporary health buffer with a lower value resets the baseline
 for fire damage. A partial repair preserves the old baseline. Tagged wheel hits
 impair travel. On destruction the crew gets out and the wreck remains
 solid. A matching inline hull takes precedence over the fallback box.
+
+On foot, the player and soldiers collide with a visible, solid vehicle's
+inline hull even when its engine stops or the script changes the display
+model. The transform follows the road, without cosmetic suspension jolts.
+A live vehicle without a matching collision model has no guessed box.
+Soldiers check the vehicle when taking a step so a passing truck cannot
+leave a blocked link in the navigation cache.
+
+On each move the vehicle tests the new hull against unlinked pedestrians.
+It carries a touching body through the translation and yaw change if the
+destination is clear. On uneven ground it also tries the nearby four-unit
+offsets used by moving platforms. A blocked push can crush the pedestrian. Side
+contact alone displaces the body. Frontal damage scales with the angle
+and speed of approach, using the vehicle's collisionDamage and
+collisionSpeed in miles per hour. A prone pedestrian can be run over.
+Normal health protection still applies. Pedestrians do not cancel a
+route order. World obstacles, disabled tracks, stops and mission scripts
+still control travel.
+
+In El Daba the script releases the player at the truck's seat tag.
+If the tag lies inside the truck, the first free step traces down to
+the deck above that tag. A different obstruction cannot serve as the
+deck. The player's existing support handle records the seat during
+the ride. Earlier test checkpoints that depended on walking through
+vehicles can fail replay verification. Restart that mission in this case.
+
 Incoming rounds also test a mounted player's vehicle against its own
 inline collision model. Some of these brushes have no world bullet
 contents, so this check uses the complete vehicle model. It leaves gaps
@@ -165,6 +191,11 @@ clock, particle effects and sound channels are rebuilt for presentation.
 These native handles do not belong in a saved game.
 
 ## Values still to verify against original play
+
+* The exact threshold for frontal damage, crush behaviour at walls,
+  rotation on slopes and script-specific avoidance. The current model
+  uses a horizontal direction cosine above 0.8 and the distance actually
+  moved in the tick. It does not simulate a rigid body for a pedestrian.
 
 The test driver tries higher aim when the sight clears a ridge but the
 gun does not. Its estimates are 28 and 48 units of rise after 64 and

@@ -13,7 +13,10 @@ void SpDriveFacing(SpObservation *o, const float *view)
     /* Pmove can limit a prone turn and keep the offset after standing.
        Move the mouse from the resulting view. A mounted gun slews
        toward a separate command, so keep its requested direction. */
-    if (o->mounted) return;
+    if (o->mounted) {
+        o->pitch = remainderf(o->pitch,360);
+        return;
+    }
     o->pitch = remainderf(view[0],360);
     o->yaw = remainderf(view[1],360);
 }

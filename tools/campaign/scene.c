@@ -536,6 +536,10 @@ static int Input(SpPlayer *player, SpPresentation *ui, int check, Uint8 *keys, i
         in->yaw = angles[1];
     }
 
+    /* A mounted gun can slew from 359 degrees through 360. Use
+       signed pitch before applying mouse limits and recording the
+       command, including frames without a mouse event. */
+    in->pitch = remainderf(in->pitch,360);
     SDL_Event event;
     int click = -1;
     if (!check && *ui->menu && SDL_GetRelativeMouseMode()) SDL_SetRelativeMouseMode(SDL_FALSE);
@@ -713,6 +717,7 @@ int SpScene(int check, int headless)
     SpSetMaskedLine(SpLineMask);
     SpVehicleGroundProvider(VehicleTerrain);
     SpVehicleContactProvider(CallsVehicleContacts);
+    SpVehiclePushProvider(VehiclePush);
     if (view.driving && getenv("COD2_CAMPAIGN_PROTECT_SQUAD")) {
         SpProtectTestSquad();
         fprintf(stderr,"Drive check: squad protected from weapon fire and blasts\n");

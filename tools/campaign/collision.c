@@ -152,7 +152,8 @@ static SpId TraceObjects(SpWorld *w, trace_t *hit, const float *from, const floa
     for (unsigned j = 0; j < w->traceCount; ++j) {
         unsigned i = w->traceSlots[j];
         SpBody *b = &w->bodies[i];
-        if (b->dead && b->solid && VehicleClip(w,b->id,ignore,hit,from,to,mins,maxs,mask)) surface = b->id;
+        if (b->solid && (b->dead || (!b->brush && (mask & 0x30000))) &&
+            VehicleClip(w,b->id,ignore,hit,from,to,mins,maxs,mask)) surface = b->id;
         if (!b->deck && (!b->solid || !b->brush || b->brush >= (unsigned)cm.numSubModels))
             continue;
         SpEntity *e = SpResolve(w->host, b->id);

@@ -89,6 +89,31 @@ static void LowerPassenger(SpPlayer *p, const SpEntity *parent, int mask)
     rider->relative[2] = to[2]-parent->pose.origin[2];
 }
 
+/* A mission can unlink the passenger at a seat tag below the truck's
+   collision deck. Find the first clear standing space directly above
+   those feet and trace back to the same vehicle. Leave scripted exits
+   and obstructions belonging to the map alone. */
+static void Dismount(SpPlayer *p, SpId seat, int mask)
+{
+    playerState_t *ps = &p->ps;
+    vec3_t high;
+    memcpy(high,ps->origin,sizeof(high));
+    trace_t hit;
+    for (int rise = 0; rise <= 72; rise += 4) {
+        high[2] = ps->origin[2]+rise;
+        SpId surface = SpTrace(p->scene,&hit,high,high,ps->mins,ps->maxs,mask);
+        if (!hit.startsolid && !hit.allsolid) {
+            if (!rise) return;
+            surface = SpTrace(p->scene,&hit,high,ps->origin,ps->mins,ps->maxs,mask);
+            if (surface.generation == seat.generation && !hit.startsolid &&
+                hit.fraction < 1 && hit.normal[2] >= .7f)
+                ps->origin[2] = high[2]-rise*hit.fraction;
+            return;
+        }
+        if (surface.generation != seat.generation) return;
+    }
+}
+
 int SpPlayerStep(SpPlayer *p)
 {
     return SpPlayerCommand(p,0);
@@ -100,6 +125,7 @@ int SpPlayerCommand(SpPlayer *p, int passenger)
     SpPose *pose = &h->entities[0].pose;
     playerState_t *ps = &p->ps;
     unsigned blocked = p->scene->blockedButtons;
+    SpId lastSupport = p->support;
     if (blocked & SP_CAMERA_CUT) {
         /* A cut can change the support and viewing transform even when
            the old and new world origins happen to coincide. */
@@ -139,6 +165,9 @@ int SpPlayerCommand(SpPlayer *p, int passenger)
     } else if (base)
         for (int i = 0; i < 3; i++)
             ps->origin[i] += base->pose.origin[i] - p->supportOrigin[i];
+    SpBody *support = SpBodyFor(p->scene,lastSupport);
+    if (!seat && support && (support->contents & 0x00800000) && !support->brush)
+        Dismount(p,lastSupport,pm.tracemask);
     pm.oldcmd = p->previous;
     pm.cmd.serverTime = ps->commandTime + SP_TICK_MS;
     pm.cmd.forwardmove = seat ? 0 : p->input.forward;
@@ -181,7 +210,9 @@ int SpPlayerCommand(SpPlayer *p, int passenger)
     if (seat) {
         memcpy(ps->origin, pose->origin, sizeof(ps->origin));
         memset(ps->velocity, 0, sizeof(ps->velocity));
-        p->support = (SpId){0};
+        p->support = passenger ? seat->pose.id : (SpId){0};
+        if (passenger)
+            memcpy(p->supportOrigin,seat->pose.origin,sizeof(p->supportOrigin));
     }
     memcpy(pose->origin, ps->origin, sizeof(pose->origin));
     memcpy(pose->angles, ps->viewangles, sizeof(pose->angles));

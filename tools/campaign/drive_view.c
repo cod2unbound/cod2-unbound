@@ -442,7 +442,7 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
             o.automatic = gun && gun->weapType == WEAPTYPE_BULLET && !gun->bSemiAuto && !gun->bBoltAction;
         }
     }
-    if (now) SpDriveFacing(&o,h->state.viewAngles);
+    if (now || o.mounted) SpDriveFacing(&o,h->state.viewAngles);
     SpControls out = {0,o.yaw,""};
     /* Judge horizontal progress across several steps. A jump or a
        repeated slide back down a ledge can move the camera each tick. */
