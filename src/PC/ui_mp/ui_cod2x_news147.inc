@@ -89,13 +89,101 @@ static struct {
     struct { rectDef_t area; char url[256]; } link[32];
 } newsView;
 
+/* Link ranges refer to the displayed bytes. The line wrapper uses this same
+   text, so a link split over two rows gets two independent hit rectangles. */
+static struct {
+    char text[sizeof(((Cod2xNews *)0)->versions)];
+    int count;
+    struct { int start, end; char url[256]; } span[32];
+} newsLabels;
+
+static const char *NewsLabels(const char *text)
+{
+    int used = 0;
+    newsLabels.count = 0;
+    while (*text && used < (int)sizeof(newsLabels.text)-1) {
+        if (*text == '[') {
+            size_t label = strcspn(text+1, "[]\r\n");
+            const char *close = text+1+label;
+            if (label && close[0] == ']' && close[1] == '(') {
+                size_t size = strcspn(close+2, ")\r\n");
+                if (close[2+size] == ')' && used+label < sizeof(newsLabels.text)) {
+                    if (newsLabels.count < 32 && size && size < 256) {
+                        int index = newsLabels.count++;
+                        newsLabels.span[index].start = used;
+                        newsLabels.span[index].end = used+(int)label;
+                        memcpy(newsLabels.span[index].url, close+2, size);
+                        newsLabels.span[index].url[size] = 0;
+                    }
+                    memcpy(newsLabels.text+used, text+1, label);
+                    used += (int)label;
+                    text = close+3+size;
+                    continue;
+                }
+            }
+        }
+        newsLabels.text[used++] = *text++;
+    }
+    newsLabels.text[used] = 0;
+    return newsLabels.text;
+}
+
+static int NewsServer(const char *address)
+{
+    /* A server destination is a decimal IPv4 address and port. Never
+       interpret arbitrary markup as a command or a console argument. */
+    for (int field = 0; field < 5; ++field) {
+        size_t digits = strspn(address, "0123456789");
+        if (!digits || digits > (field == 4 ? 5 : 3) || (digits > 1 && *address == '0'))
+            return 0;
+        int value = atoi(address);
+        address += digits;
+        if (field == 4)
+            return !*address && value > 0 && value <= 65535;
+        if (value > 255 || *address++ != (field == 3 ? ':' : '.'))
+            return 0;
+    }
+    return 0;
+}
+
+static void NewsSpans(MenuControl *state, const rectDef_t *r, const char *text, char *line,
+                      FontHandle font, float scale, float x, float y, float dy)
+{
+    int at = (int)(text - newsLabels.text), length = (int)strlen(line);
+    for (int i = 0; i < newsLabels.count; ++i) {
+        int left = newsLabels.span[i].start-at, right = newsLabels.span[i].end-at;
+        if (left < 0) left = 0;
+        if (right > length) right = length;
+        if (right <= left)
+            continue;
+        char a = line[left], b = line[right];
+        line[left] = 0;
+        int first = UI_TextWidth(line, 0, font, scale);
+        line[left] = a;
+        line[right] = 0;
+        int width = UI_TextWidth(line, 0, font, scale)-first;
+        line[right] = b;
+        int marks = newsView.marks;
+        NewsRemember(state, r, x+first, y, width, dy, newsLabels.span[i].url);
+        if (newsView.marks != marks) {
+            vec4_t color = {.55f,.80f,1,.85f};
+            UI_FillRect(x+first, y+dy-1, width, 1, r->horzAlign, r->vertAlign, color);
+        }
+    }
+}
+
 /* Save the address that was painted, not a row number in a changing feed.
    A clipped link cannot open a destination the player could not see. */
 static void NewsRemember(MenuControl *state, const rectDef_t *r, float x, float y, float w, float h, const char *line)
 {
     webAddress_t dest;
-    if (!state || newsView.marks >= 32 || !CL_CheckWebAddress(line, &dest))
+    if (!state || newsView.marks >= 32 || w <= 0 || h <= 0)
         return;
+    if (!CL_CheckWebAddress(line, &dest)) {
+        if (!NewsServer(line))
+            return;
+        I_strncpyz(dest.text, line, sizeof(dest.text));
+    }
     int slot = newsView.marks++;
     newsView.link[slot].area = *r;
     rectDef_t *a = &newsView.link[slot].area;
@@ -115,6 +203,13 @@ static int NewsClick(displayContextDef_t *dc, MenuControl *state)
         if (!ControlCursor(dc, &newsView.link[i].area, &x, &y))
             continue;
         const char *url = newsView.link[i].url;
+        if (NewsServer(url)) {
+            extern void Cbuf_ExecuteText(int, const char *);
+            char command[40];
+            snprintf(command, sizeof(command), "connect %s\n", url);
+            Cbuf_ExecuteText(2, command);
+            return 1;
+        }
 #if COD2_HOSTED
 #include "ui_cod2x_news147/01.inc"
 #else
@@ -198,6 +293,7 @@ static void NewsDraw(displayContextDef_t *dc, MenuControl *state, itemDef_t *ite
             image.h = image.w;
             image.x += pad;
             if (PictureDraw(feed->post[0].image, &image)) {
+                NewsRemember(state, &image, image.x, image.y, image.w, image.h, feed->post[0].url);
                 r->x += image.w+pad;
                 r->w -= image.w+pad;
             }
@@ -225,6 +321,7 @@ static void NewsDraw(displayContextDef_t *dc, MenuControl *state, itemDef_t *ite
         image.x += pad;
         image.w = fminf(r->w*.3f, r->h);
         if (image.w > 0 && PictureDraw(card->image, &image)) {
+            NewsRemember(state, &image, image.x, image.y, image.w, image.h, card->url);
             r->x += image.w+pad;
             r->w -= image.w+pad;
         }
