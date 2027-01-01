@@ -140,6 +140,37 @@ import Foundation
         require(model.state(speed).raw == "5" && !model.state(speed).changed && session.history.first?.summary == "Reset Mouse speed")
         print("PASS: control edits save exact bytes as History transactions with undo and redo")
 
+        let pictureBefore = try Data(contentsOf: mainFile)
+        let pictureSteps = session.history.count
+        require(model.pictureEffects.on && !model.pictureEffects.locked)
+        require(try Data(contentsOf: mainFile) == pictureBefore)
+        undo.beginUndoGrouping(); model.setPictureEffects(false, undo: undo); undo.endUndoGrouping()
+        require(!model.pictureEffects.on)
+        for name in ["r_glow", "r_distortion", "r_zfeather"] {
+            require(model.current?.document.effectiveSetting(named: name) == "0")
+        }
+        model.setPictureEffects(false)
+        require(session.history.count == pictureSteps + 1 && session.history.first?.beforeData == pictureBefore)
+        undo.beginUndoGrouping(); model.setPictureEffects(true, undo: undo); undo.endUndoGrouping()
+        require(session.history.count == pictureSteps + 2 && model.pictureEffects.on && !model.pictureEffects.mixed)
+        for name in ["r_glow", "r_distortion", "r_zfeather"] {
+            require(model.current?.document.effectiveSetting(named: name) == "1")
+        }
+        undo.undo()
+        require(!model.pictureEffects.on)
+        undo.undo()
+        require(try Data(contentsOf: mainFile) == pictureBefore)
+        let glow = model.spec(named: "r_glow")!
+        model.setLock(glow, true)
+        require(model.pictureEffects.locked)
+        model.setPictureEffects(false)
+        require(try Data(contentsOf: mainFile) == pictureBefore)
+        model.setLock(glow, false)
+        undo.beginUndoGrouping(); model.set(glow, to: "0", undo: undo); undo.endUndoGrouping()
+        require(model.pictureEffects.on && model.pictureEffects.mixed)
+        undo.undo()
+        print("PASS picture effects saves three effects together and respects a lock")
+
         // Locks, notes and DPI are metadata transactions; Take theirs respects the lock.
         model.setLock(speed, true)
         model.setNote(speed, "  Matched to my old pad.  ")

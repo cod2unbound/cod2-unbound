@@ -899,6 +899,48 @@ struct ConfigStudioFailure: Identifiable {
         } catch { fail("Couldn’t choose this loadout", error) }
     }
 
+    struct PictureEffects {
+        let on: Bool
+        let mixed: Bool
+        let locked: Bool
+
+        var detail: String {
+            if locked { return "Unlock the picture effects in Expert to change them together." }
+            return (mixed ? "Some are on. " : "") + "Glow, heat haze and soft smoke edges. Turn them off if the game feels slow."
+        }
+    }
+
+    private static let effects = ["r_glow", "r_distortion", "r_zFeather"]
+
+    var pictureEffects: PictureEffects {
+        guard let current else { return PictureEffects(on: false, mixed: false, locked: true) }
+        let count = Self.effects.filter { current.document.effectiveSetting(named: $0) != "0" }.count
+        let locked = Self.effects.contains { name in
+            current.metadata.locks.contains { $0.caseInsensitiveCompare(name) == .orderedSame }
+        }
+        return PictureEffects(on: count > 0, mixed: count > 0 && count < Self.effects.count, locked: locked)
+    }
+
+    func setPictureEffects(_ on: Bool, undo: UndoManager? = nil) {
+        let effects = pictureEffects
+        guard !effects.locked, effects.on != on, let current else { return }
+        let value = on ? "1" : "0"
+        commit(summary: on ? "Turned on picture effects" : "Turned off picture effects",
+               undo: undo, undoName: "Picture effects",
+               retry: { [weak self] in self?.setPictureEffects(on, undo: undo) }, edit: { document in
+            for name in Self.effects where document.effectiveSetting(named: name) != value {
+                try document.setSetting(named: name, value: value)
+            }
+        }, revert: { [weak self] in self?.restorePicture(current.document, undo: undo) })
+    }
+
+    // commit checks the profile and exact version before undo or redo.
+    private func restorePicture(_ before: ConfigDocument, undo: UndoManager?) {
+        guard let current else { return }
+        commit(summary: "Restored picture effects", undo: undo, undoName: "Picture effects", retry: nil,
+               edit: { $0 = before }, revert: { [weak self] in self?.restorePicture(current.document, undo: undo) })
+    }
+
     /// Sets one setting's config text. Locks never block the person's own edit.
     func set(_ spec: ConfigSettingSpec, to value: String, summary: String? = nil, undo: UndoManager? = nil) {
         guard !spec.launcherOwned else { return }
