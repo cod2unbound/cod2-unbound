@@ -190,7 +190,7 @@ export function SetupPage({
   }, [state.step, group, view])
   const pick = () => {
     if (Cod2Fs.hasFsAccess()) {
-      setup.selectFolder(async () => ({ handle: await Cod2Fs.pickDirectory() }))
+      void setup.selectFolder(async () => ({ handle: await Cod2Fs.pickDirectory() }))
     } else {
       folderInput.current?.click()
     }
@@ -200,7 +200,7 @@ export function SetupPage({
     onDrop: (event: React.DragEvent) => {
       event.preventDefault()
       // Asked for at once, while the browser still knows what was dropped.
-      setup.selectFolder(() => droppedFolder(event.dataTransfer.items[0]))
+      void setup.selectFolder(() => droppedFolder(event.dataTransfer.items[0]))
     },
   }
   const chooseConfig = () => configInput.current?.click()
@@ -368,7 +368,7 @@ export function SetupPage({
                 return
               }
               // Clearing a directory input also empties its live FileList.
-              setup
+              void setup
                 .selectFolder(async () => ({ files }))
                 .finally(() => {
                   input.value = ""
@@ -608,7 +608,7 @@ export function SetupPage({
                 onSubmit={(event) => {
                   event.preventDefault()
                   if (!blocked) {
-                    setup.next()
+                    void setup.next()
                   }
                 }}
               >
@@ -629,12 +629,7 @@ export function SetupPage({
                 <Button
                   type="button"
                   size="md"
-                  onClick={() =>
-                    navigator.clipboard?.readText().then(
-                      (text) => setup.setKey(text),
-                      () => {}
-                    )
-                  }
+                  onClick={() => void setup.pasteKey(() => navigator.clipboard.readText())}
                 >
                   Paste
                 </Button>
@@ -718,7 +713,7 @@ export function SetupPage({
                 aria-hidden
                 tabIndex={-1}
                 onChange={(event) => {
-                  setup.readConfig(event.target.files?.[0])
+                  void setup.readConfig(event.target.files?.[0])
                   event.target.value = ""
                 }}
               />
@@ -730,7 +725,7 @@ export function SetupPage({
                 <Profiles
                   profiles={state.profiles}
                   disabled={state.busy}
-                  onUse={(id) => setup.useProfile(id)}
+                  onUse={(id) => void setup.useProfile(id)}
                 />
               )
             )}
@@ -954,12 +949,12 @@ export function SetupPage({
           <Button
             size="md"
             disabled={state.busy && view !== "copying"}
-            onClick={() => (link && group === "ready" ? setup.notNow() : setup.skip())}
+            onClick={() => void (link && group === "ready" ? setup.notNow() : setup.skip())}
           >
             {alt}
           </Button>
         )}
-        <Button variant="prominent" size="md" disabled={blocked} onClick={() => setup.next()}>
+        <Button variant="prominent" size="md" disabled={blocked} onClick={() => void setup.next()}>
           {primary}
         </Button>
       </div>

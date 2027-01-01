@@ -138,6 +138,9 @@ test('Home knows whether the game has its files here', async () => {
   assert.equal(await gameFilesHere([''], env({meta: Error('blocked')})), true, 'no answer is not a missing file');
   assert.equal(await gameFilesHere([''], env({storage: 'direct'})), true);
   assert.equal(await gameFilesHere([''], env({opfs: false})), true);
+  const blocked = env();
+  blocked.Cod2Fs.hasOpfs = () => { throw Error('Storage access blocked'); };
+  assert.equal(await gameFilesHere(both, blocked), true, 'a refused storage probe does not mean files are missing');
 });
 
 const match = more => JSON.stringify({

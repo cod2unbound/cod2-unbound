@@ -1026,3 +1026,15 @@ test('a link whose server answered never reads as a failed join, whatever the li
     assert.equal(servers.linkAnswered(), false);
   }
 });
+
+test('blocked file helpers leave the Game Data check with an answer', async t => {
+  const prior = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'document', {configurable: true, value: {body: {dataset: {storage: 'cache'}}}});
+  t.after(() => {
+    if (prior) Object.defineProperty(globalThis, 'document', prior);
+    else delete globalThis.document;
+  });
+  const result = await checkFiles(false, true);
+  assert.equal(result.state, 'bad');
+  assert.match(result.text, /Could not verify/);
+});

@@ -851,3 +851,58 @@ test('touch is a choice for this tab, never a way past graphics or storage check
   env.sessionStorage.getItem = () => { throw Error('unavailable'); };
   assert(!touchEnabled(env));
 });
+
+test('Next waits for the summary, even when the browser answers late', async () => {
+  const {setup, env, s} = page();
+  setup.open();
+  setup.show(s().steps.indexOf('yours'));
+  const storage = Promise.withResolvers();
+  env.navigator.storage.persisted = () => storage.promise;
+  let finished = false;
+  const next = setup.next().then(() => { finished = true; });
+  await later();
+  assert.equal(s().view, 'ready');
+  assert.equal(finished, false);
+  storage.resolve(true);
+  await next;
+  assert.equal(s().summary.kept, 'kept');
+});
+
+test('a late answer from the previous summary cannot replace the current one', async () => {
+  const {setup, env, s} = page();
+  setup.open();
+  const first = Promise.withResolvers();
+  env.navigator.storage.persisted = () => first.promise;
+  const old = setup.summary();
+  setup.back();
+  env.navigator.storage.persisted = async () => true;
+  await setup.summary();
+  assert.equal(s().summary.kept, 'kept');
+  first.resolve(false);
+  await old;
+  assert.equal(s().summary.kept, 'kept');
+});
+
+test('Setup still opens when the browser refuses the first storage probe', async () => {
+  const {setup, s} = page({fs: {hasOpfs() { throw Error('Storage access blocked'); }}});
+  setup.open();
+  assert.equal(s().view, 'welcome');
+  await setup.next();
+  assert.equal(s().view, 'data');
+  assert.equal(s().busy, false);
+});
+
+test('Setup explains a refused paste and never replaces later typing with a delayed reply', async () => {
+  const {setup, s} = page();
+  setup.open();
+  setup.show(s().steps.indexOf('key'));
+  await setup.pasteKey(async () => { throw Error('Clipboard blocked'); });
+  assert.match(s().keyProblem, /paste/i);
+  const clip = Promise.withResolvers();
+  const pasting = setup.pasteKey(() => clip.promise);
+  setup.setKey('typed');
+  clip.resolve('old text');
+  await pasting;
+  assert.equal(s().key, 'typed');
+  assert.equal(s().keyProblem, '');
+});

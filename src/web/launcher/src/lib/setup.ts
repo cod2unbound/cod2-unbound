@@ -334,6 +334,7 @@ export class Setup {
   private copying: AbortController | null = null
   private copyStart = 0
   private opened: object | null = null
+  private summaryRequest = 0
   private configs: SetupConfigs | null = null
   private readonly loadConfigs: () => Promise<SetupConfigs>
   private folder: GameFolder | null = null
@@ -426,15 +427,13 @@ export class Setup {
   }
 
   open() {
+    ++this.summaryRequest
     this.folder = null
     this.dropConfig()
     this.set({ ...this.initial(), ...this.savedYours(), open: true })
-    this.loadKey()
-    this.lookForCopy()
-    if (!this.direct && this.env.Cod2Fs.hasOpfs()) {
-      this.steam?.look()
-    }
-    room(this.env).then((found) => {
+    void this.loadKey()
+    void this.lookForCopy()
+    void room(this.env).then((found) => {
       if (found) {
         this.set({ room: found.left })
       }
@@ -442,10 +441,11 @@ export class Setup {
   }
   private async lookForCopy() {
     const opened = (this.opened = {})
-    if (this.direct || !this.env.Cod2Fs.hasOpfs()) {
-      return
-    }
     try {
+      if (this.direct || !this.env.Cod2Fs.hasOpfs()) {
+        return
+      }
+      void this.steam?.look()
       const meta = await this.env.Cod2Fs.getCacheMeta()
       const filesHere = !!meta?.files.length && (await missingFiles(this.env)) === 0
       if (this.opened === opened) {
@@ -469,6 +469,7 @@ export class Setup {
     }
   }
   show(step: number) {
+    ++this.summaryRequest
     this.set({ step, view: this.state.steps[step], problem: "", keyProblem: "", missing: null, short: null })
   }
 
@@ -508,6 +509,7 @@ export class Setup {
   }
   /* Close setup. `servers` goes to the Servers page (Find a Server on the last step). */
   finish(result: SetupState["result"] = "finish", servers = false) {
+    ++this.summaryRequest
     this.dropConfig()
     this.rememberDismissal()
     this.set({ open: false, result })
@@ -543,7 +545,7 @@ export class Setup {
     }
     this.show(next)
     if (this.at === "yours") {
-      this.lookForProfiles()
+      void this.lookForProfiles()
     }
     return undefined
   }
@@ -619,7 +621,7 @@ export class Setup {
     })
     // A no needs nothing to be saved: without an answer nothing is sent either.
     if (!yes) {
-      this.forward()
+      return this.forward()
     }
     return undefined
   }
@@ -805,7 +807,7 @@ export class Setup {
       this.copied(meta)
       this.folderChosen(chosen)
       if (this.state.steam?.unfinished) {
-        this.steam?.discard()
+        await this.steam?.discard()
       }
     } catch (cause) {
       const error = cause instanceof Error || cause instanceof DOMException ? cause : Error(String(cause))
@@ -859,6 +861,20 @@ export class Setup {
     }
   }
 
+  async pasteKey(read: () => Promise<string>) {
+    const before = this.state
+    const current = () => this.state.open && this.state.view === "key" && this.state.key === before.key
+    try {
+      const text = await read()
+      if (current()) {
+        this.setKey(text)
+      }
+    } catch {
+      if (current()) {
+        this.set({ keyProblem: "This browser couldn’t paste. Select the field and press ⌘V or Ctrl+V." })
+      }
+    }
+  }
   setKey(value: string) {
     this.set({ key: value, keyProblem: "" })
   }
@@ -883,7 +899,7 @@ export class Setup {
     try {
       await this.keys.save(key)
       this.set({ key: "", keyStored: key.slice(-4), replacing: false })
-      this.forward()
+      return this.forward()
     } catch (error) {
       this.set({
         keyProblem: await savingWords(
@@ -991,7 +1007,7 @@ export class Setup {
         { ...this.settings.preferences, name: name.trim(), display },
         this.takesOwn() ? null : undefined
       )
-      this.forward()
+      return this.forward()
     } catch (error) {
       this.set({ problem: await savingWords(error, "Couldn’t save your name and settings.", this.env) })
     }
@@ -1019,18 +1035,23 @@ export class Setup {
   }
   async summary() {
     this.show(this.state.steps.indexOf("ready"))
+    const request = this.summaryRequest
     let kept: NonNullable<SetupState["summary"]>["kept"] = "unknown"
     try {
       kept = (await this.env.navigator.storage.persisted()) ? "kept" : "not-kept"
     } catch {
       /* Not reported. */
     }
+    const player = await this.player()
+    if (request !== this.summaryRequest) {
+      return
+    }
     this.set({
       summary: {
         files: (this.state.ready || "Choose a game folder when you launch.").replace(/\.$/, ""),
         filesDone: !!this.state.ready,
         key: !!this.state.keyStored,
-        ...(await this.player()),
+        ...player,
         kept,
         reports: this.state.steps.includes("crash") ? this.settings.page.crashReports === "yes" : null,
       },
