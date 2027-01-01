@@ -696,32 +696,75 @@ test('launcher reuses cached files while a direct visit still checks the install
 
 test('the game page shows the starting card only for a launcher start, and fails on it in plain words', () => {
   const shell = load('shell.html');
-  assert.match(shell, /cod2StartCard\?\.open\(GameLaunch\.prepare\(\)\?\.home\)/);
+  assert.match(shell, /cod2StartCard\?\.open\(home\)/);
   assert.match(shell, /this\.send\(\{failed: String\(message\), offerSetup, server\}\)/);
   assert.match(shell, /cod2StartCard\?\.fail\('Your game files aren’t in this browser\. Set up again to add them\.', true\)/);
   assert.match(shell, /overlay\.style\.display = 'none';\n\s*globalThis\.cod2StartCard\?\.close\(\);/);
 });
 
 test('the starting card says that it waits for the game in another tab, and only while it does', async () => {
-  const shell = load('shell.html'), code = shell.slice(shell.indexOf('function acquireHome()'), shell.indexOf('async function mountHome()'));
-  const start = held => {
-    const sent = [], timers = [];
-    let grant;
-    const run = new Function('navigator', 'setTimeout', 'clearTimeout', 'setMsg', 'mountHome', 'Module', 'globalThis', code + 'return acquireHome();');
-    const ready = run({locks: {request: (name, task) => new Promise(() => { grant = task; if (!held) task(); })}}, task => timers.push(task) - 1,
-      timer => { timers[timer] = null; }, () => {}, async () => {}, {}, {cod2StartCard: {send: patch => sent.push(patch)}});
-    return {sent, ready, wait: () => timers[0]?.(), grant: () => grant()};
+  const start = request => {
+    const sent = [], timers = [], mounted = [];
+    const {acquireHome} = runInNewContext(load('game_start.js') + '\nGameStart', {
+      navigator:{locks:{request}},
+      setTimeout(task, delay) {assert.equal(delay,500); return timers.push(task)-1;},
+      clearTimeout(timer) {timers[timer] = null;}
+    });
+    const ready = acquireHome(async () => {mounted.push('mount');}, detail => sent.push(detail), () => mounted.push('ready'));
+    return {sent, ready, mounted, wait: () => timers[0]?.()};
   };
-  const free = start(false);
+  const free = start((name,task) => {assert.equal(name,'cod2-player-home'); return task();});
   await free.ready;
   free.wait();
   assert.deepEqual(free.sent, []);
-  const held = start(true);
+  assert.deepEqual(free.mounted,['mount','ready']);
+  let grant;
+  const held = start((name,task)=>new Promise(resolve=>{grant=()=>resolve(task());}));
   held.wait();
-  assert.match(held.sent[0].detail, /running in another tab/);
-  held.grant();
+  assert.match(held.sent[0], /running in another tab/);
+  grant();
   await held.ready;
-  assert.deepEqual(held.sent[1], {detail: undefined});
+  assert.equal(held.sent.length,2);
+  assert.equal(held.sent[1],undefined);
+  for (const request of [() => {throw Error('Denied');}, async () => {throw Error('Denied');}]) {
+    const denied = start(request);
+    await assert.rejects(denied.ready,/Denied/);
+    denied.wait();
+    assert.deepEqual(denied.sent,[]);
+    assert.deepEqual(denied.mounted,[]);
+  }
+});
+
+test('both profile mounts can retry a failure and remove temporary callbacks', async () => {
+  const calls = [], directory = {};
+  const root = {async getDirectoryHandle(name, options) {assert.equal(options.create,true); calls.push(name); return directory;}};
+  const storage = {getDirectory:async()=>root};
+  const {mountHome} = runInNewContext(load('game_start.js') + '\nGameStart', {
+    navigator:{storage}, DOMException,
+    Cod2Fs:{async discardAbandonedProfileWrites(home) {assert.equal(home,directory); calls.push('discard');}}
+  });
+  const engine = {_cod2_mount_opfs() {throw Error('failed');}};
+  await assert.rejects(mountHome(engine),/failed/);
+  assert.equal('opfsMounted' in engine,false);
+  engine._cod2_mount_opfs = () => -2;
+  await assert.rejects(mountHome(engine),/storage \(-2\)/);
+  assert.equal('opfsMounted' in engine,false);
+  engine._cod2_mount_opfs = function () {queueMicrotask(()=>this.opfsMounted(0)); return 0;};
+  assert.equal(await mountHome(engine),directory);
+  assert.equal('opfsMounted' in engine,false);
+  assert.deepEqual(calls,['home','discard']);
+  const denied = new DOMException('Full','QuotaExceededError');
+  storage.getDirectory = async () => { throw denied; };
+  await assert.rejects(mountHome(engine),error=>error===denied);
+  const fs = {filesystems:{IDBFS:42}, mkdirTree:path=>calls.push(path),
+    mount(backend,options,path) {calls.push(backend,options.autoPersist,path);},
+    syncfs(read,done) {assert.equal(read,true); done(Error('sync'));},
+    unmount(path) {calls.push('unmount',path);}};
+  await assert.rejects(mountHome({},fs,'/legacy'),/sync/);
+  assert.deepEqual(calls.slice(2),['/legacy',42,true,'/legacy','unmount','/legacy']);
+  fs.syncfs = (read,done)=>done(null);
+  assert.equal(await mountHome({},fs,'/legacy'),undefined);
+  assert.equal(calls.filter(c=>c==='unmount').length,1);
 });
 
 test('Home and the starting card retry each failed script once without restarting the page', () => {

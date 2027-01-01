@@ -5,9 +5,10 @@
 import { checkSource } from "./styles.mjs"
 import { checkTypes } from "./types.mjs"
 import { execFileSync } from "node:child_process"
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs"
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { build } from "vite"
 import { fileURLToPath } from "node:url"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
@@ -59,6 +60,33 @@ execFileSync(process.execPath, [join(root, "node_modules", "typescript", "bin", 
   stdio: "inherit",
   cwd: root,
 })
+
+// A standalone game also ships without Home. Keep this bundle self-contained.
+const game = await build({
+  root,
+  configFile: false,
+  publicDir: false,
+  logLevel: "error",
+  build: {
+    target: "es2022",
+    minify: false,
+    write: false,
+    lib: { entry: join(root, "src/game/start.ts"), formats: ["iife"], name: "GameStart" },
+  },
+})
+const [chunk] = (Array.isArray(game) ? game[0] : game).output
+if (chunk.type !== "chunk") {
+  throw new Error("Missing game entry")
+}
+const target = join(root, "../game_start.js")
+const script = "// Generated from launcher/src/game/start.ts by launcher/scripts/build.mjs.\n" + chunk.code
+if (check) {
+  if (readFileSync(target, "utf8") !== script) {
+    throw new Error("game_start.js is stale. Run: node scripts/build.mjs")
+  }
+} else {
+  writeFileSync(target, script)
+}
 
 const out = check ? mkdtempSync(join(tmpdir(), "cod2-launcher-")) : join(root, "dist")
 try {

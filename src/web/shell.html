@@ -5,6 +5,7 @@
 #if PTHREADS
   <meta name="cod2-threads" content="required">
 #endif
+  <meta name="cod2-engine-record" content="COD2_ENGINE_RECORD">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Call of Duty 2 (Web)</title>
   <link rel="stylesheet" href="launcher.css">
@@ -80,6 +81,7 @@
   <script src="touch_controls.js"></script>
   <script src="voice_input.js"></script>
   <script src="cod2_fs.js"></script>
+  <script src="game_start.js"></script>
   <script>
   (function () {
     'use strict';
@@ -154,7 +156,7 @@
       if (window.Module) Module.arguments = GAME_ARGS;
     }
 
-    const engineRecord = 'COD2_ENGINE_RECORD';
+    const engineRecord = document.querySelector('meta[name="cod2-engine-record"]').content;
     const saveLog = document.getElementById('saveLog');
     // Console lines and status details can contain private values. Keep only
     // fixed event names and elapsed times, even for an unrecognized error.
@@ -434,71 +436,16 @@
     // export-end
 
     function setupHome() {
-      if (!homeReady) homeReady = acquireHome().catch(error => {
+      if (!homeReady) homeReady = GameStart.acquireHome(async () => {
+        opfsHome = await GameStart.mountHome(Module, isWasmfsBuild() ? undefined : FS, FS_HOMEPATH);
+      }, detail => {
+        if (detail) setMsg('Waiting for the other game tab to close…');
+        globalThis.cod2StartCard?.send({detail});
+      }, () => Module.homeMounted?.()).catch(error => {
         homeReady = null;
         throw error;
       });
       return homeReady;
-    }
-
-    function acquireHome() {
-      if (!navigator.locks) {
-        return Promise.reject(new Error('This browser needs Web Locks to protect saved player profiles.'));
-      }
-      return new Promise((resolve, reject) => {
-        let waited = false;
-        const notice = setTimeout(() => {
-          waited = true;
-          setMsg('Waiting for the other game tab to close…');
-          globalThis.cod2StartCard?.send({detail:'The game is running in another tab. It starts here when you quit it there.'});
-        }, 500);
-        // All profiles share active.txt. Keep ownership through the final game writes.
-        navigator.locks.request('cod2-player-home', async () => {
-          clearTimeout(notice);
-          if (waited) globalThis.cod2StartCard?.send({detail:undefined});
-          await mountHome();
-          resolve();
-          Module.homeMounted?.();
-          // The browser releases this lock when it destroys the document.
-          await new Promise(() => {});
-        }).catch(error => {
-          clearTimeout(notice);
-          reject(error);
-        });
-      });
-    }
-
-    async function mountHome() {
-      if (isWasmfsBuild()) {
-        // Surface a storage denial before the WasmFS worker starts its mount.
-        let root;
-        try {
-          root = await navigator.storage.getDirectory();
-        } catch (error) {
-          if (error?.name === 'QuotaExceededError') throw error;
-          throw new Error('Could not open browser storage for game files and profiles. Allow site storage in this browser, then reload.');
-        }
-        const status = await new Promise(resolve => {
-          Module['opfsMounted'] = resolve;
-          const error = Module._cod2_mount_opfs();
-          if (error) resolve(error);
-        });
-        delete Module['opfsMounted'];
-        if (status !== 0) throw new DOMException('Could not mount browser storage (' + status + ').', 'UnknownError');
-        // A synchronous WasmFS call on the page can block Safari's OPFS worker.
-        opfsHome = await root.getDirectoryHandle('home', {create: true});
-        await Cod2Fs.discardAbandonedProfileWrites(opfsHome);
-      } else {
-        mkdirTree(FS_HOMEPATH);
-        FS.mount(FS.filesystems.IDBFS, {autoPersist: true}, FS_HOMEPATH);
-        try {
-          await new Promise((resolve, reject) =>
-            FS.syncfs(true, error => error ? reject(error) : resolve()));
-        } catch (error) {
-          FS.unmount(FS_HOMEPATH);
-          throw error;
-        }
-      }
     }
 
     // The game worker reads the selected files. Only the player home uses OPFS.
@@ -726,7 +673,7 @@
     }
     document.getElementById('retry').onclick = () => location.reload();
     const loadError = 'Could not load the game files. Check your connection and restart the client.';
-    if (typeof GameLaunch === 'undefined' || typeof HostedAssets === 'undefined' ||
+    if (typeof GameStart === 'undefined' || typeof GameLaunch === 'undefined' || typeof HostedAssets === 'undefined' ||
         typeof HostedAssets.download !== 'function' || typeof PlayerKeyStore === 'undefined' ||
         typeof CoD2GameTransport === 'undefined' || !voiceInput || typeof Cod2Fs === 'undefined') {
       window.Module = {noInitialRun: true};
@@ -2125,84 +2072,16 @@
       }
     };
 
-    async function currentBuild() {
-      const response = await HostedAssets.download('cod2-build.txt', {
-        cache:'no-store', credentials:'omit', redirect:'error', signal:AbortSignal.timeout(10000)
-      });
-      if (!response.ok) throw Error('Could not check the game build. Reload to try again.');
-      const record = (await response.text()).trim();
-      if (!/^[a-f0-9]{64}\.[a-f0-9]{64}$/.test(record))
-        throw Error('The game build record is incomplete. Reload to try again.');
-      return record === engineRecord;
-    }
-
-    async function verifiedFile(name, expected) {
-      const response = await HostedAssets.download(name, {cache:'no-cache', credentials:'omit', redirect:'error'});
-      if (!response.ok) throw Error('Could not load ' + name + '. Reload to try again.');
-      const bytes = await response.arrayBuffer();
-      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-      const actual = Array.from(digest, b => b.toString(16).padStart(2, '0')).join('');
-      if (actual !== expected) throw Error(name + ' does not match this build. Reload to get the current files.');
-      return bytes;
-    }
-
-    function checkGraphics() {
-      // Getting a context on the game canvas would prevent transfer to the worker.
-      const probe = document.createElement('canvas');
-      probe.width = probe.height = 1;
-      let gl;
-      try {
-        gl = probe.getContext('webgl2', {alpha:false, antialias:false, powerPreference:'high-performance'});
-      } catch { /* A browser may throw instead of returning null. */ }
-      if (!gl || gl.isContextLost())
-        throw Error('WebGL 2 is unavailable. Enable graphics acceleration or use a browser with WebGL 2, then reload.');
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
-    }
-
-    async function loadEngine() {
-      // Reading the launch request changes nothing until it is committed, so the card can open before the checks.
-      try { globalThis.cod2StartCard?.open(GameLaunch.prepare()?.home); } catch { /* The page's own panel reports it below. */ }
-      if (!globalThis.crypto?.subtle)
-        throw Error('Game file verification requires HTTPS or localhost.');
-      if (!await currentBuild()) throw Error('This page is out of date. Reload to get the current game.');
-      // A rejected worker transfer can leave the runtime waiting forever.
-      if (!globalThis.crossOriginIsolated && document.querySelector('meta[name="cod2-threads"]'))
-        throw Error('This build needs shared memory. The host must enable cross-origin isolation before you reload.');
-      checkGraphics();
-      const [js, wasm] = engineRecord.split('.');
-      const [script, binary] = await Promise.all([
-        verifiedFile('cod2.js', js), verifiedFile('cod2.wasm', wasm)
-      ]);
-      gameLaunch = GameLaunch.prepare();
-      if (gameLaunch && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches &&
-          !matchMedia('(hover: hover)').matches && sessionStorage.getItem(gameLaunch.scope + 'touch') === '1') {
+    GameStart.loadEngine(engineRecord, Module, home => globalThis.cod2StartCard?.open(home), (request, touch) => {
+      gameLaunch = request;
+      if (touch) {
         touchCapture = TouchControls.install({scope:gameLaunch.scope, canvas, module:Module,
           command:gameCommand, accepts:acceptsGameInput, signal:inputEvents.signal});
       }
       // export-begin: app
       if (gameLaunch) keepRecord();
       // export-end
-      // A second URL fetch for a pthread could straddle a site update.
-      // All workers use the same verified script as the page.
-      const source = URL.createObjectURL(new Blob([script], {type:'text/javascript'}));
-      Module.mainScriptUrlOrBlob = source;
-      Module.wasmBinary = new Uint8Array(binary);
-      const element = document.createElement('script');
-      element.src = source;
-      document.head.appendChild(element);
-      let checked = performance.now();
-      document.addEventListener('visibilitychange', async function checkBuild() {
-        if (document.hidden || performance.now() - checked < 60000) return;
-        checked = performance.now();
-        try {
-          if (!await currentBuild()) {
-            document.getElementById('buildNotice').hidden = false;
-            document.removeEventListener('visibilitychange', checkBuild);
-          }
-        } catch { /* An offline check must never end a match. */ }
-      });
-    }
-    loadEngine().catch(startupError);
+    }).catch(startupError);
   })();
   </script>
   <!-- The generated script stays inert. Start only the verified bytes below. -->
