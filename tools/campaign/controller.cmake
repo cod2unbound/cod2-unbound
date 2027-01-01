@@ -48,6 +48,7 @@ if(NOT EMSCRIPTEN)
     campaign_conversion_test(scripts ${campaign_records} save.c)
     if(TARGET campaign_parser)
       campaign_conversion_test(handoff)
+      # export-begin: app
       if(MINGW)
         # Match the real client's longPathAware working-directory behavior.
         enable_language(RC)
@@ -56,6 +57,7 @@ if(NOT EMSCRIPTEN)
           COMPILE_OPTIONS "-I${root}/src/win32"
           OBJECT_DEPENDS "${root}/src/win32/unbound.manifest")
       endif()
+      # export-end
       add_dependencies(campaign_handoff_test campaign_controller campaign_menu campaign_progress campaign_map)
       campaign_conversion_test(menu_read controller/records.c save.c)
       target_link_libraries(campaign_menu_read_test PRIVATE campaign_parser)
