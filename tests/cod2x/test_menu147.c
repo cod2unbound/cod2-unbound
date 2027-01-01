@@ -1166,6 +1166,22 @@ int main(int argc, char **argv)
     testNumbers();
 #if ON
     testEdit();
+    {
+        int x = 320, y = 240;
+        UI_Cod2xCursorInit();
+        assert(!UI_Cod2xDesktopCursor(0));
+        Dvar_SetFromStringByName("m_menuSensitivity", "0.25");
+        for (int i = 0; i < 4; ++i)
+            UI_Cod2xCursorStep(&x, &y, 1, -1);
+        assert(x == 321 && y == 239);
+        UI_Cod2xCursorStep(&x, &y, 10000, -10000);
+        assert(x == 640 && y == 0);
+        Dvar_SetFromStringByName("m_useDesktopCursor", "1");
+        assert(UI_Cod2xDesktopCursor(0) && !UI_Cod2xDesktopCursor(1));
+        Dvar_RegisterFloat("ui_bigFont", 0, 0, 1, 0x1001);
+        const dvar_t *limit = UI_Cod2xFontLimit("ui_bigFont", .4f);
+        assert(limit->current.value == .4f && (limit->flags & 0x41) == 0x40);
+    }
 #endif
     testBroken();
 #if ON

@@ -6,6 +6,9 @@
 #define COD2_IMAGE_CONSTANT_4096 (int)&__mh_execute_header
 #endif
 #include "imports.h"
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "ui_cod2x_menu.h"
+#endif
 #include "bytematch.h"
 #include "cod2_feature_config.h"
 #include "pb_public.h"
@@ -1409,9 +1412,16 @@ void UI_Init(void)
     Dvar_RegisterString_mac("server16", "", 0x1001);
 
     ui_netSource = (const dvar_t *)(Dvar_RegisterInt("ui_netSource", 0, 0, 2, 0x1001));
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    UI_Cod2xCursorInit();
+    ui_smallFont = UI_Cod2xFontLimit("ui_smallFont", .25f);
+    ui_bigFont = UI_Cod2xFontLimit("ui_bigFont", .4f);
+    ui_extraBigFont = UI_Cod2xFontLimit("ui_extraBigFont", .55f);
+#else
     ui_smallFont = (const dvar_t *)(Dvar_RegisterFloat("ui_smallFont", 0.25f, 0.0f, 1.0f, 0x1001));
     ui_bigFont = (const dvar_t *)(Dvar_RegisterFloat("ui_bigFont", 0.4f, 0.0f, 1.0f, 0x1001));
     ui_extraBigFont = (const dvar_t *)(Dvar_RegisterFloat("ui_extraBigFont", 0.55f, 0.0f, 1.0f, 0x1001));
+#endif
     ui_currentMap = (const dvar_t *)(Dvar_RegisterInt("ui_currentMap", 0, 0, 0x7fffffff, 0x1001));
     ui_gametype = (const dvar_t *)(Dvar_RegisterInt("ui_gametype", 3, 0, 0x7fffffff, 0x1001));
     ui_joinGameType = (const dvar_t *)(Dvar_RegisterInt("ui_joinGametype", 0, 0, 0x7fffffff, 0x1001));
@@ -1588,6 +1598,9 @@ void UI_MouseEvent(int dx, int dy)
     int *cursorX = &uiInfo->uiDC.cursorx;
     int *cursorY = &uiInfo->uiDC.cursory;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    UI_Cod2xCursorStep(cursorX, cursorY, dx, dy);
+#else
     *cursorX += dx;
     if (*cursorX < 0)
         *cursorX = 0;
@@ -1599,6 +1612,7 @@ void UI_MouseEvent(int dx, int dy)
         *cursorY = 0;
     else if (*cursorY > 480)
         *cursorY = 480;
+#endif
 
     CL_WebQuestionPointer(*cursorX, *cursorY);
     if (Menu_Count(&uiInfo->uiDC) > 0 && !CL_BoxActive()) {
@@ -1623,6 +1637,9 @@ void UI_MouseEventAbsolute(int x, int y)
     else if (y > 480)
         y = 480;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    UI_Cod2xCursorReset();
+#endif
     *cursorX = x;
     *cursorY = y;
 

@@ -16,6 +16,65 @@ extern int I_isforfilename(int c);
 extern char Com_GetDecimalDelimiter(void);
 extern int ___toupper(int c);
 extern const dvar_t *Dvar_FindVar(const char *name);
+extern const dvar_t *Dvar_RegisterFloat(const char *, float, float, float, unsigned short);
+extern const dvar_t *Dvar_RegisterBool(const char *, unsigned char, unsigned short);
+extern void Dvar_SetBool(const dvar_t *, unsigned char);
+extern void Dvar_SetFloat(const dvar_t *, float);
+
+static const dvar_t *menuSpeed, *useDesktop, *desktopActive;
+static float cursorRemainder[2];
+
+void UI_Cod2xCursorReset(void)
+{
+    cursorRemainder[0] = cursorRemainder[1] = 0;
+}
+
+void UI_Cod2xCursorInit(void)
+{
+    menuSpeed = Dvar_RegisterFloat("m_menuSensitivity", 1, .1f, 10, 0x1001);
+    useDesktop = Dvar_RegisterBool("m_useDesktopCursor", 0, 0x1001);
+    desktopActive = Dvar_RegisterBool("ui_desktopCursor", 0, 0);
+    UI_Cod2xCursorReset();
+}
+
+int UI_Cod2xDesktopCursor(int fullscreen)
+{
+    int active = !fullscreen && useDesktop && useDesktop->current.enabled;
+    if (desktopActive && desktopActive->current.enabled != active) {
+        Dvar_SetBool(desktopActive, active);
+        UI_Cod2xCursorReset();
+    }
+    return active;
+}
+
+static int CursorAxis(int position, int delta, int limit, float *fraction)
+{
+    float scale = menuSpeed ? menuSpeed->current.value : 1;
+    float movement = delta * scale + *fraction;
+    if (movement <= -position || movement >= limit - position) {
+        *fraction = 0;
+        return movement <= -position ? 0 : limit;
+    }
+    *fraction = movement - (int)movement;
+    return position + (int)movement;
+}
+
+void UI_Cod2xCursorStep(int *x, int *y, int dx, int dy)
+{
+    *x = CursorAxis(*x, dx, 640, &cursorRemainder[0]);
+    *y = CursorAxis(*y, dy, 480, &cursorRemainder[1]);
+}
+
+const dvar_t *UI_Cod2xFontLimit(const char *name, float value)
+{
+    /* A saved zero from an older profile would select the wrong font for
+       every item. Registration preserves the old value and archive bit. */
+    const dvar_t *d = Dvar_RegisterFloat(name, value, 0, 1, 0x1040);
+    Dvar_SetFloat(d, value);
+    ((dvar_t *)d)->flags &= ~1;
+    return d;
+}
+
 extern const char *Dvar_GetVariantString(const char *dvarName);
 extern void Dvar_SetFromStringByName(const char *dvarName, const char *string);
 extern qboolean PC_ReadTokenHandle(int handle, void *token);

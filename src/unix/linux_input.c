@@ -132,6 +132,9 @@ static int win_cursor_mode;
 
 
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/ui_mp/ui_cod2x_menu.h"
+#endif
 #include "platform/cod2x_native_mouse.h"
 #include "platform/macos_system.h"
 extern const dvar_t *Dvar_RegisterInt(const char *, int, int, int, unsigned short);
@@ -950,6 +953,11 @@ void IN_Frame(void)
             0
 #endif
         );
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    int desktopCursor = UI_Cod2xDesktopCursor(fullscreen);
+    if (!desktopCursor && !(mouseCatchers & 1) && (mouseCatchers & 8 || !client || !client->active))
+        wantRelative = focused && in_mouse && in_mouse->current.enabled && SDL_GetMouseFocus() == sdl_gl_window;
+#endif
 #if COD2_LINUX_CLIENT
     int noGrab = in_nograb && in_nograb->current.enabled;
     if (noGrab)
@@ -964,6 +972,11 @@ void IN_Frame(void)
          (!m_enable || m_enable->current.enabled));
     wantRelative = focused && in_mouse && in_mouse->current.enabled && (fullscreen ||
         (!menu && (win_cursor_mode || SDL_GetMouseFocus() == sdl_gl_window)));
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (menu && !desktopCursor && !fullscreen)
+        wantRelative = focused && in_mouse && in_mouse->current.enabled &&
+                       (win_cursor_mode || SDL_GetMouseFocus() == sdl_gl_window);
+#endif
     int wantCursor = wantRelative;
 #else
     int wantCursor = wantRelative && !(in_rawmouse && in_rawmouse->current.enabled);

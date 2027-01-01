@@ -3007,7 +3007,11 @@ void Com_Init_Try_Block_Function(char *commandLine)
 #if COD2_HOSTED
     com_maxfps = Dvar_RegisterInt("com_maxfps", 0, 0, 1000, 0x1001);
 #else
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    com_maxfps = Dvar_RegisterInt("com_maxfps", 250, 0, 1000, 0x1001);
+#else
     com_maxfps = Dvar_RegisterInt("com_maxfps", 85, 0, 1000, 0x1001);
+#endif
 #endif
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     Dvar_RegisterBool("com_writeConfig", 1, 0x1);

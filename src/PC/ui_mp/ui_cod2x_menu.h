@@ -8,6 +8,12 @@
 /* The menu engine of CoD2x 1.4.7. ui_shared_obj.c and ui_shared_mp.c call these
    where the game's own behaviour ends; nothing here runs with the switch off. */
 
+void UI_Cod2xCursorInit(void);
+int UI_Cod2xDesktopCursor(int fullscreen);
+void UI_Cod2xCursorStep(int *x, int *y, int dx, int dy);
+void UI_Cod2xCursorReset(void);
+const dvar_t *UI_Cod2xFontLimit(const char *name, float value);
+
 /* ---- The dvar of a slider or a value field --------------------------------
    Its name may be "name[index]", "name/divisor", "offset-name" or a mix of them,
    or name a whole-number dvar. */

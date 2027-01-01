@@ -821,6 +821,9 @@ void UI_MouseEvent(int dx, int dy)
     int *cursorX = &uiInfo->uiDC.cursorx;
     int *cursorY = &uiInfo->uiDC.cursory;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    UI_Cod2xCursorStep(cursorX, cursorY, dx, dy);
+#else
     *cursorX += dx;
     if (*cursorX < 0)
         *cursorX = 0;
@@ -832,6 +835,7 @@ void UI_MouseEvent(int dx, int dy)
         *cursorY = 0;
     else if (*cursorY > 480)
         *cursorY = 480;
+#endif
 
     if (Menu_Count(&uiInfo->uiDC) > 0) {
         Display_MouseMove(&uiInfo->uiDC, 0, *cursorX, *cursorY);
@@ -853,6 +857,9 @@ void UI_MouseEventAbsolute(int x, int y)
     else if (y > 480)
         y = 480;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    UI_Cod2xCursorReset();
+#endif
     *cursorX = x;
     *cursorY = y;
 
