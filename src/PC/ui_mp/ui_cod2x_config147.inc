@@ -11,6 +11,7 @@ extern void FS_BuildOSPath(const char *, const char *, const char *, char *, siz
 extern FILE *FS_FileOpen(const char *, const char *);
 extern const char *Dvar_DisplayableLatchedValue(const dvar_t *);
 extern void Dvar_SetCommand(const char *, const char *);
+extern Bool Dvar_Cod2xCanSet(const char *, const char *);
 extern void Dvar_AddFlags(const dvar_t *, int);
 extern dvar_t *sortedDvars;
 extern int I_strnicmp(const char *, const char *, size_t);
@@ -491,6 +492,8 @@ static int ProfileSave(int cleaning, char backup[COD2_OSPATH])
                     memcpy(value, arg+1, n-2);
             } else
                 I_strncpyz(value, arg, sizeof(value));
+            if (edited.kind != CFG_BIND && !Dvar_Cod2xCanSet(edited.name, value))
+                return -1;
         }
     }
     int used = 0;

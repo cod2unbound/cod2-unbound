@@ -2661,6 +2661,23 @@ const dvar_t *Dvar_SetFromStringByNameFromSource(const char *dvarName, const cha
     return Dvar_RegisterString_inl(dvarName, string, 0x4000);
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+/* The editor must reject a protected or out-of-range value before replacing
+   the profile. A rejected edit must not change a latched value either. */
+Bool Dvar_Cod2xCanSet(const char *name, const char *text)
+{
+    const dvar_t *dvar = Dvar_FindVar(name);
+    if (!dvar)
+        return Dvar_IsValidName(name);
+    if (!Dvar_CanChangeValue(dvar, DVAR_SOURCE_EXTERNAL))
+        return 0;
+    DvarValue value = Dvar_StringToValue_impl(dvar->type, dvar->domain, text);
+    if (dvar->type == DVAR_TYPE_ENUM && value.integer == DVAR_INVALID_ENUM_INDEX)
+        return 0;
+    return Dvar_ValueInDomain(dvar->type, value, dvar->domain);
+}
+#endif
+
 void Dvar_SetCommand(const char *dvarName, const char *string)
 {
     const dvar_t *dvar;

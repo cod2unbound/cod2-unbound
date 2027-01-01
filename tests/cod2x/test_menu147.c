@@ -925,7 +925,8 @@ static void testConfigEditor(void)
         "menudef { name options_game_config fullscreen 1 rect 0 0 640 480 0 0 "
         "itemdef { name info rect 10 10 400 72 0 0 visible 1 textscale 1 decoration ownerdraw 413 } } "
         "menudef { name cod2x_config_edit rect 0 0 640 480 0 0 popup } "
-        "menudef { name cod2x_config_message rect 0 0 640 480 0 0 popup } "
+        "menudef { name cod2x_config_message rect 0 0 640 480 0 0 popup "
+        "itemdef { name feedback rect 10 10 400 72 0 0 visible 1 textscale 1 decoration ownerdraw 414 } } "
         "menudef { name cod2x_config_confirm rect 0 0 640 480 0 0 popup "
         "itemdef { name question rect 10 10 400 72 0 0 visible 1 textscale 1 decoration ownerdraw 414 } }"));
     assert(Menus_OpenByName(dc, "options_game_config"));
@@ -1018,6 +1019,16 @@ static void testConfigEditor(void)
     assert(f && fputs(kept, f) >= 0 && !fclose(f));
     dc->realTime += 501;
     assert(UI_Cod2xProfileCount(dc) == 6);
+    Dvar_RegisterInt("cg_profile_test", 5, 0, 10, 0);
+    UI_Cod2xProfileSelect(5);
+    UI_Cod2xProfileCommand(dc, "edit", "");
+    Dvar_SetFromStringByName("ui_configLine", "seta cg_profile_test \"42\"");
+    UI_Cod2xProfileCommand(dc, "ok", "");
+    paint();
+    assert(findDraw("COD2X_CONFIG_ERROR_VALUE"));
+    checkProfileFile(path, kept);
+    assert(!*backupPath && Dvar_FindVar("cg_profile_test")->current.integer == 5);
+    Menus_Close(dc, Menu_GetFocused(dc));
     UI_Cod2xProfileSelect(5);
     UI_Cod2xProfileCommand(dc, "edit", "");
     Dvar_SetFromStringByName("ui_configLine", "seta j4lChallenge_9 \"4\"");
