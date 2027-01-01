@@ -109,6 +109,10 @@ int Cod2x_InLayer(const void *address);
 void Cod2x_Log(const char *format, ...);
 size_t Cod2x_LoggerRecent(char *out, size_t size);
 void Cod2x_ReportInit(void);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#define COD2X_LANGUAGE_CONSENT_ENV "COD2_UNBOUND_COD2X_LANGUAGES"
+void Cod2x_LanguageFrame(void);
+#endif
 /* Name of an environment variable that must be "1" for reports to be sent; undefined means always send, as CoD2x does.
    This build asks first: the launcher sets the variable only after the player has
    agreed to send CoD2x-layer crash and error reports to CoD2x. */

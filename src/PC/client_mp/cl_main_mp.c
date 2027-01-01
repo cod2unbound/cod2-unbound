@@ -3118,6 +3118,9 @@ void CL_Frame(int msec)
     if (legacyHacks->cl_running == 0)
         return;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147 && COD2_X64 && !defined(DEDICATED)
+    Cod2x_LanguageFrame();
+#endif
 #if defined(COD2_CODX) && COD2_CODX && !defined(COD2_X64)
     Cod2x_Frame(clc_p->state >= CA_PRIMED, clc_p->demoplaying);
 #if COD2_HOSTED
