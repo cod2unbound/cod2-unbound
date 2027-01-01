@@ -1,5 +1,5 @@
-/* Start the installed executable by its full name. Only stdin and the
-   launcher's diagnostic streams are inherited, never the profile lock. */
+/* Start the installed executable by its full name. Inherit the profile
+   lock and standard streams. Keep the pipe writer in the controller. */
 #include "files.h"
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>

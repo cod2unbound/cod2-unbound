@@ -1,4 +1,4 @@
-/* The lock stays in the controller, including between client processes.
+/* The controller and each live client share the profile lock.
    All files read from a run folder are regular files with bounded sizes. */
 #include "files.h"
 #include <dirent.h>
@@ -84,7 +84,12 @@ int SpLockProfile(SpLock *lock, const char *home)
         close(fd);
         return result;
     }
-    lock->handle = fd;
+    /* flock belongs to the open file description. Give the client an
+       inheritable descriptor outside stdio, even if stdin was closed.
+       Only the last close releases the profile after a controller crash. */
+    lock->handle = fcntl(fd, F_DUPFD, 3);
+    close(fd);
+    if (lock->handle < 0) return -1;
     return 1;
 }
 

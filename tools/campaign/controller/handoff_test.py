@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import zipfile
 
 import choices_test
@@ -56,6 +57,24 @@ def exercise(client, root):
         header = f'{name or "menu"} {skill} {int(bool(name) and not credits)} {credits} {slot} {error} {setup}|'
         return header.encode() + ref.manifest(slots=True) + (ref.payload(name) if name else b'')
 
+    assert run('--menu') == packet()
+    # Losing the launcher helper must leave the live client's profile busy.
+    (output / 'step').unlink()
+    with subprocess.Popen([*args, '--menu'], env=dict(env, SP_WAIT_FOR_RELEASE='1'),
+                          stdout=subprocess.DEVNULL, stderr=subprocess.PIPE) as parent:
+        try:
+            for _ in range(250):
+                if (output / 'alive').exists():
+                    break
+                assert parent.poll() is None
+                time.sleep(.02)
+            assert (output / 'alive').exists()
+            parent.kill()
+            parent.wait(timeout=5)
+            run('--menu', code=28)
+        finally:
+            (output / 'release').touch()
+            parent.communicate(timeout=12)
     assert run('--menu') == packet()
     for bad in (['select', '--skill', 1], ['new'], ['continue', '--replace', 1],
                 ['new', '--skill', 4], ['status', '--mission', 1]):

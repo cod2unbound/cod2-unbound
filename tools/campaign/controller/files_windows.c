@@ -108,24 +108,19 @@ int SpLockProfile(SpLock *lock, const char *home)
     SpPath path;
     wchar_t wide[SP_PATH];
     if (!SpJoin(path, home, "playing.lock") || !SpWide(wide, path)) return -1;
-    HANDLE h = CreateFileW(wide, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                           NULL, OPEN_ALWAYS, FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+    /* Deny other writers until the last inherited handle closes. A
+       byte-range lock alone belongs to the controller process. */
+    SECURITY_ATTRIBUTES attr = {sizeof(attr), NULL, TRUE};
+    HANDLE h = CreateFileW(wide, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ,
+                           &attr, OPEN_ALWAYS, FILE_FLAG_OPEN_REPARSE_POINT, NULL);
     if (h == INVALID_HANDLE_VALUE) return GetLastError() == ERROR_SHARING_VIOLATION ? 0 : -1;
     if (!Plain(h, 0)) { CloseHandle(h); return -1; }
-    OVERLAPPED at = {0};
-    if (!LockFileEx(h, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, &at)) {
-        int result = GetLastError() == ERROR_LOCK_VIOLATION ? 0 : -1;
-        CloseHandle(h);
-        return result;
-    }
     lock->handle = (intptr_t)h;
     return 1;
 }
 
 void SpUnlockProfile(SpLock *lock)
 {
-    OVERLAPPED at = {0};
-    UnlockFileEx((HANDLE)lock->handle, 0, 1, 0, &at);
     CloseHandle((HANDLE)lock->handle);
 }
 

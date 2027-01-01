@@ -193,6 +193,9 @@ the installed archives and owns the profile lock until the last window
 closes. The test package also includes the VM library and `fight.gsc`.
 Players need no Python installation. Keep `play.py` and the worker
 programs in the development checkout for route tests and comparisons.
+The installed client inherits the lock and can finish a mission even
+if the controller exits unexpectedly. The developer driver `play.py`
+holds the lock only while the driver itself is alive.
 The standalone `handoff` test uses a small child process in place of
 the window to compare client inputs, save choices and status replies.
 

@@ -3,6 +3,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <windows.h>
+#include <io.h>
+#include <fcntl.h>
+#else
+#include <unistd.h>
+#endif
 
 static int Put(const char *file, const char *line)
 {
@@ -17,6 +24,10 @@ static const char *Value(const char *name)
 
 int main(int argc, char **argv)
 {
+#ifdef _WIN32
+    _setmode(_fileno(stdin), _O_BINARY);
+    _setmode(_fileno(stdout), _O_BINARY);
+#endif
     if (argc != 2 || !*argv[1] || !getenv("COD2_CAMPAIGN_HOME") ||
         strcmp(Value("HOME"), Value("COD2_CAMPAIGN_HOME")) ||
         strcmp(Value("HOME"), Value("CFFIXED_USER_HOME")) ||
@@ -49,5 +60,18 @@ int main(int argc, char **argv)
     size_t bytes;
     while ((bytes = fread(buf, 1, sizeof(buf), stdin)))
         if (fwrite(buf, 1, bytes, stdout) != bytes) return 100;
+    if (getenv("SP_WAIT_FOR_RELEASE")) {
+        if (!Put("../alive", "ready")) return 102;
+        for (int i = 0; i < 500; ++i) {
+            FILE *done = fopen("../release", "rb");
+            if (done) { fclose(done); return 0; }
+#ifdef _WIN32
+            Sleep(20);
+#else
+            usleep(20000);
+#endif
+        }
+        return 103;
+    }
     return ferror(stdin) ? 101 : rc;
 }
