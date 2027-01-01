@@ -57,3 +57,10 @@ export function keepRecord(
     engine.gameWrote = null
   })
 }
+
+export interface Brand {
+  keepRecord: typeof keepRecord
+  releasePage: typeof releasePage
+  guide: typeof guide
+  tooManySettings: typeof tooManySettings
+}

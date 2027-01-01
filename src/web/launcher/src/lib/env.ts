@@ -1,3 +1,4 @@
+import type { GameTransport } from "../game/runtime.ts"
 import type { SteamNote } from "./setup-steam.ts"
 import type { JsonValue } from "../core/json.ts"
 import type { FileEntry } from "./game-files.ts"
@@ -55,7 +56,7 @@ declare global {
     cancelStart(gameURL: string): string
     readList(name: "favorites" | "recent"): Array<string>
     invitation(hash: string): ServerState["invite"]
-    siteRelay(preferred: string | null, signal: AbortSignal): Promise<string | null>
+    siteRelay(preferred: string | null, signal?: AbortSignal): Promise<string | null>
   }
   const GameConfig: {
     /** The settings a new profile starts with, by console name. */
@@ -170,7 +171,7 @@ declare global {
     save(id: string, passwords: { join: string; admin: string }): Promise<void>
     forget(id: string): Promise<void>
   }
-  const CoD2GameTransport: new () => object
+  const CoD2GameTransport: new () => GameTransport
   const LauncherServers: new (
     transport: InstanceType<typeof CoD2GameTransport>,
     extended: boolean,

@@ -5,7 +5,6 @@ import {runInNewContext} from 'node:vm';
 import assert from 'node:assert/strict';
 
 const load = name => readFileSync(new URL('../../src/web/' + name, import.meta.url), 'utf8');
-const shell = load('shell.html');
 const reportClient = load('game_start.js') + '\n({clientState:GameStart.clientState(globalThis)})';
 const storage = () => {
   const values = new Map();
@@ -1205,7 +1204,7 @@ test('startup checks thread isolation and WebGL before fetching the engine or co
 });
 
 test('only the verified engine can report a runtime exception before startup', () => {
-  const code = shell.slice(shell.indexOf("window.addEventListener('error'"), shell.indexOf('    const {shaderResult,gpuProgramResult}'));
+  const code = load('game_start.js') + '\nGameStart.watchErrors(globalThis,startupError)';
   let handler;
   const messages = [];
   const window = {Module:{mainScriptUrlOrBlob:'blob:game'}, addEventListener(type, cb) {
@@ -1219,6 +1218,8 @@ test('only the verified engine can report a runtime exception before startup', (
   assert.deepEqual(messages,[]);
   handler({target:window, filename:'blob:game', error});
   assert.deepEqual(messages,[error]);
+  handler({target:{nodeType:1, namespaceURI:'http://www.w3.org/1999/xhtml', localName:'script'}});
+  assert.match(messages[1], /Could not load the game files/);
 });
 
 const failureCode = load('game_start.js') + '\nconst {startupError, startupMessage, folderMessage} = GameStart.gameFailure(globalThis);\n';

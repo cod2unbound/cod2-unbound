@@ -803,9 +803,24 @@ test('selected, cached and hosted archives retain their separate mount paths and
 
 test('the game page shows the starting card only for a launcher start, and fails on it in plain words', () => {
   const shell = load('shell.html');
-  assert.match(shell, /cod2StartCard\?\.open\(home\)/);
-  assert.match(shell, /new GameStart\.LaunchCard\(\)/);
-  assert.match(shell, /GameStart\.chooseFolder\(/);
+  assert.match(shell, /GameStart\.initialize\(GamePage, console, launcher,/);
+  assert.doesNotMatch(shell, /callMain|[.]clientState|[.]loadEngine/);
+  const inline = shell.slice(shell.indexOf('<script>') + '<script>'.length, shell.indexOf('</script>',shell.indexOf('<script>')));
+  const visits = [], nodes = new Map();
+  function getElementById(id) {
+    if (!nodes.has(id)) nodes.set(id, {focus() { visits.push('focus ' + id); }});
+    return nodes.get(id);
+  }
+  const context = {location:{pathname:'/stock/cod2.html'}, document:{getElementById}, GamePage:{mount() {}},
+    GameStart:{initialize(page) { assert.equal(page, context.GamePage); visits.push('ready'); }}};
+  runInNewContext(inline,context);
+  assert.deepEqual(visits,['ready']);
+  for (const missing of ['GameStart','GamePage']) {
+    visits.length = 0;
+    runInNewContext(inline,{...context,[missing]:undefined});
+    assert.deepEqual(visits,['focus reloadPage']);
+    assert.match(getElementById('runtimeStatus').textContent,/reload/);
+  }
   const overlay = {style:{display:'grid'}}, closed = [];
   const report = runInNewContext(load('game_start.js') + '\nGameStart.clientState(globalThis)', {
     overlay, Module:{}, transport:{}, voiceInput:{reset() {}}, enableBackgroundHost() {},

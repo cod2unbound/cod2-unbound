@@ -573,7 +573,6 @@ test('the panel has a line for every way a page can end its match, and none duri
 });
 // export-end
 
-const shell = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
 function gamePage({origin = 'https://game.example/', home = 'https://game.example/index.html?old=1#home', relay = null, cod2x = false,
                    reloaded, shared = false, saved} = {}) {
   const block = readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8');
@@ -995,7 +994,6 @@ test('a lost server shows its reason only to a player who was on it', () => {
 });
 
 test('the game page tells the panel about every change of the mouse, the connection and the server', () => {
-  assert.match(shell, /showHost\(\) \{ globalThis\.cod2HostPanel\?\.show\(\); \}/);
   const shown = [];
   const page = {
     Module:{}, voiceInput:{reset() {}}, enableBackgroundHost() {}, transport:{},
