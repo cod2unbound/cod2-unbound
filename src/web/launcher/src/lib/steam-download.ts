@@ -57,43 +57,58 @@ function webPipe(address: string): Promise<BytePipe> {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(address)
     socket.binaryType = "arraybuffer"
-    const early: Uint8Array[] = []
+    const early: Array<Uint8Array> = []
     let received: BytePipe["received"] = null
     let opened = false
     const pipe: BytePipe = {
-      send: bytes => socket.send(bytes),
+      send: (bytes) => socket.send(bytes),
       close: () => socket.close(),
       get received() {
         return received
       },
       set received(next) {
         received = next
-        for (const bytes of early.splice(0)) next?.(bytes)
+        for (const bytes of early.splice(0)) {
+          next?.(bytes)
+        }
       },
       closed: null,
     }
     socket.addEventListener("message", ({ data }: MessageEvent<ArrayBuffer>) => {
       const bytes = new Uint8Array(data)
       // Steam's greeting is the site's yes: before it, the site can still say that it is full.
-      if (received) received(bytes)
-      else early.push(bytes)
-      if (!opened) resolve(pipe)
+      if (received) {
+        received(bytes)
+      } else {
+        early.push(bytes)
+      }
+      if (!opened) {
+        resolve(pipe)
+      }
       opened = true
     })
     socket.addEventListener("close", ({ code }) => {
-      if (opened) pipe.closed?.()
-      else reject(new SteamDownloadError(endings[code] ?? "unreachable"))
+      if (opened) {
+        pipe.closed?.()
+      } else {
+        reject(new SteamDownloadError(endings[code] ?? "unreachable"))
+      }
     })
   })
 }
 
 interface Plan {
-  readonly files: readonly WantedFile[]
+  readonly files: ReadonlyArray<WantedFile>
   readonly keys: ReadonlyMap<number, Uint8Array<ArrayBuffer>>
 }
 
 /** Signs in, asks for what the files need, and signs out again whatever happened in between. */
-async function askSteam(language: SteamLanguage, events: DownloadEvents, env: DownloadEnvironment, signal: AbortSignal): Promise<Plan> {
+async function askSteam(
+  language: SteamLanguage,
+  events: DownloadEvents,
+  env: DownloadEnvironment,
+  signal: AbortSignal
+): Promise<Plan> {
   const address = `${env.site.replace(/^http/, "ws")}session`
   const channel = await SteamChannel.open(await (env.openPipe ?? webPipe)(address), env.steamKey)
   const session = new SteamSession(channel)
@@ -103,9 +118,15 @@ async function askSteam(language: SteamLanguage, events: DownloadEvents, env: Do
     try {
       await session.signInByCode("CoD2 Unbound", events.code, signal)
     } catch (error) {
-      if (error instanceof SteamRefusal && error.result === SteamResult.expired) throw new SteamDownloadError("expired", error)
-      if (error instanceof SteamRefusal && (error.result === SteamResult.fileNotFound || error.result === SteamResult.accessDenied))
+      if (error instanceof SteamRefusal && error.result === SteamResult.expired) {
+        throw new SteamDownloadError("expired", error)
+      }
+      if (
+        error instanceof SteamRefusal &&
+        (error.result === SteamResult.fileNotFound || error.result === SteamResult.accessDenied)
+      ) {
         throw new SteamDownloadError("cancelled", error)
+      }
       throw error
     }
     events.approved()
@@ -120,79 +141,132 @@ async function askSteam(language: SteamLanguage, events: DownloadEvents, env: Do
       signal.throwIfAborted()
     }
     const newest = newestLists(await session.productInfo(steamApp))
-    const lists = new Map<number, readonly SteamFile[]>()
+    const lists = new Map<number, ReadonlyArray<SteamFile>>()
     for (const part of parts) {
       const list = newest.get(part)
-      if (list === undefined) throw new SteamDownloadError("unreachable")
+      if (list === undefined) {
+        throw new SteamDownloadError("unreachable")
+      }
       signal.throwIfAborted()
       const code = await session.listCode(steamApp, part, list)
-      const reply = await env.fetch(`${env.site}list/${part}/${list}/${code}`, { cache: "no-store", credentials: "same-origin", redirect: "error", signal })
-      if (!reply.ok) throw new SteamDownloadError("unreachable")
+      const reply = await env.fetch(`${env.site}list/${part}/${list}/${code}`, {
+        cache: "no-store",
+        credentials: "same-origin",
+        redirect: "error",
+        signal,
+      })
+      if (!reply.ok) {
+        throw new SteamDownloadError("unreachable")
+      }
       lists.set(part, await readList(await reply.blob(), part, list, await aesKey(keys.get(part)!)))
     }
     return { files: wantedFiles(lists, env.store.wanted), keys }
   } finally {
     const ending = await session.signOut()
-    if (ending !== "none") events.signedOut(ending === "confirmed")
+    if (ending !== "none") {
+      events.signedOut(ending === "confirmed")
+    }
   }
 }
 
-async function fetchFiles({ files, keys }: Plan, events: DownloadEvents, env: DownloadEnvironment, signal: AbortSignal): Promise<void> {
+async function fetchFiles(
+  { files, keys }: Plan,
+  events: DownloadEvents,
+  env: DownloadEnvironment,
+  signal: AbortSignal
+): Promise<void> {
   const total = files.reduce((sum, { file }) => sum + file.size, 0)
   let done = 0
   let fetched = 0
   const workers = new Set<FileWorker>()
   const end = (): void => {
-    for (const worker of workers) worker.terminate()
+    for (const worker of workers) {
+      worker.terminate()
+    }
     workers.clear()
   }
-  const fetchFile = (worker: FileWorker, { part, file }: WantedFile): Promise<void> => new Promise((resolve, reject) => {
-    const stopped = (): void => reject(signal.reason)
-    signal.addEventListener("abort", stopped, { once: true })
-    worker.onerror = () => reject(new SteamDownloadError("storage"))
-    worker.onmessage = ({ data }: MessageEvent<FileReport>) => {
-      if ("done" in data) {
-        signal.removeEventListener("abort", stopped)
-        resolve()
-      } else if ("failed" in data) {
-        reject(new SteamDownloadError(data.failed === "room" || data.failed === "storage" ? data.failed : "stopped"))
-      } else {
-        if ("fetched" in data) fetched += data.fetched
-        done += "kept" in data ? data.kept : data.fetched
-        events.progress({ done, total, fetched, file: file.path })
+  const fetchFile = (worker: FileWorker, { part, file }: WantedFile): Promise<void> =>
+    new Promise((resolve, reject) => {
+      const stopped = (): void => reject(signal.reason)
+      signal.addEventListener("abort", stopped, { once: true })
+      worker.onerror = () => reject(new SteamDownloadError("storage"))
+      worker.onmessage = ({ data }: MessageEvent<FileReport>) => {
+        if ("done" in data) {
+          signal.removeEventListener("abort", stopped)
+          resolve()
+        } else if ("failed" in data) {
+          reject(
+            new SteamDownloadError(
+              data.failed === "room" || data.failed === "storage" ? data.failed : "stopped"
+            )
+          )
+        } else {
+          if ("fetched" in data) {
+            fetched += data.fetched
+          }
+          done += "kept" in data ? data.kept : data.fetched
+          events.progress({ done, total, fetched, file: file.path })
+        }
       }
-    }
-    const job: FileJob = { file, key: keys.get(part)!, pieces: `${env.site}piece/${part}/`, folder: env.store.directory }
-    worker.postMessage(job)
-  })
+      const job: FileJob = {
+        file,
+        key: keys.get(part)!,
+        pieces: `${env.site}piece/${part}/`,
+        folder: env.store.directory,
+      }
+      worker.postMessage(job)
+    })
   const queue = files.values()
   try {
     signal.throwIfAborted()
     events.progress({ done, total, fetched, file: files[0]?.file.path ?? "" })
-    await Promise.all(Array.from({ length: filesAtOnce }, async () => {
-      const worker = (env.startWorker ?? newWorker)()
-      workers.add(worker)
-      for (const file of queue) await fetchFile(worker, file)
-    }))
+    await Promise.all(
+      Array.from({ length: filesAtOnce }, async () => {
+        const worker = (env.startWorker ?? newWorker)()
+        workers.add(worker)
+        for (const file of queue) {
+          await fetchFile(worker, file)
+        }
+      })
+    )
   } finally {
     end()
   }
 }
 
 /** The whole way. It throws a SteamDownloadError, or the signal's reason after a stop. What was fetched stays for the next try. */
-export function downloadFromSteam(language: SteamLanguage, events: DownloadEvents, env: DownloadEnvironment, signal: AbortSignal): Promise<{ files: FileEntry[] }> {
-  return env.locks.request(lockName, { ifAvailable: true }, async lock => {
-    if (!lock) throw new SteamDownloadError("another")
+export function downloadFromSteam(
+  language: SteamLanguage,
+  events: DownloadEvents,
+  env: DownloadEnvironment,
+  signal: AbortSignal
+): Promise<{ files: Array<FileEntry> }> {
+  return env.locks.request(lockName, { ifAvailable: true }, async (lock) => {
+    if (!lock) {
+      throw new SteamDownloadError("another")
+    }
     try {
       const plan = await askSteam(language, events, env, signal)
       await fetchFiles(plan, events, env, signal)
       signal.throwIfAborted()
       return await env.store.adopt(plan.files.map(({ file }) => ({ path: file.path, size: file.size })))
     } catch (error) {
-      if (signal.aborted) throw signal.reason
-      if (error instanceof SteamDownloadError) throw error
-      if (error instanceof DOMException && error.name === "QuotaExceededError") throw new SteamDownloadError("room", error)
-      if (error instanceof SteamConnectionError || error instanceof SteamRefusal || error instanceof TypeError) throw new SteamDownloadError("stopped", error)
+      if (signal.aborted) {
+        throw signal.reason
+      }
+      if (error instanceof SteamDownloadError) {
+        throw error
+      }
+      if (error instanceof DOMException && error.name === "QuotaExceededError") {
+        throw new SteamDownloadError("room", error)
+      }
+      if (
+        error instanceof SteamConnectionError ||
+        error instanceof SteamRefusal ||
+        error instanceof TypeError
+      ) {
+        throw new SteamDownloadError("stopped", error)
+      }
       throw error
     }
   })

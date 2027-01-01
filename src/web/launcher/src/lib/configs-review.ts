@@ -36,7 +36,7 @@ export interface ReviewItem {
   readonly inert: boolean
   /** The loadout has this value already. */
   readonly unchanged: boolean
-  readonly risks: readonly string[]
+  readonly risks: ReadonlyArray<string>
 }
 
 const riskWords: Readonly<Record<ConfigImportRisk, string>> = {
@@ -67,63 +67,116 @@ const riskWords: Readonly<Record<ConfigImportRisk, string>> = {
 
 const bindsGroup = "Key bindings"
 const othersGroup = "Other commands"
-const groupTitle = (catalog: ConfigCatalog, id: string): string => catalog.data.groups.find(group => group.id === id)?.title ?? id
+const groupTitle = (catalog: ConfigCatalog, id: string): string =>
+  catalog.data.groups.find((group) => group.id === id)?.title ?? id
 /** The groups of an import in the order of the settings pages, then the keys and the rest. */
-export const reviewGroups = (catalog: ConfigCatalog): string[] => [...catalog.data.groups.map(({ title }) => title), bindsGroup, othersGroup]
+export const reviewGroups = (catalog: ConfigCatalog): Array<string> => [
+  ...catalog.data.groups.map(({ title }) => title),
+  bindsGroup,
+  othersGroup,
+]
 
-const sentence = (parts: readonly (string | null)[]): string | null => parts.filter(part => part !== null).join(". ") || null
+const sentence = (parts: ReadonlyArray<string | null>): string | null =>
+  parts.filter((part) => part !== null).join(". ") || null
 
 /** What a key runs, in words: the name of one action, or that it is a chain. */
 function actionWords(text: string | null, catalog: ConfigCatalog): string | null {
-  if (text === null) return null
+  if (text === null) {
+    return null
+  }
   const command = text.trim()
-  if (command === "") return "Nothing"
+  if (command === "") {
+    return "Nothing"
+  }
   const known = /[; ]/.test(command) ? null : catalog.command(command)
-  return known ? known.menuLabel ?? known.title : "A chain of commands"
+  return known ? (known.menuLabel ?? known.title) : "A chain of commands"
 }
 
-export function reviewItems(session: ConfigImportSession, catalog: ConfigCatalog, mac: boolean): ReviewItem[] {
+export function reviewItems(
+  session: ConfigImportSession,
+  catalog: ConfigCatalog,
+  mac: boolean
+): Array<ReviewItem> {
   const names = catalogNames(catalog)
-  const documents = new Map(session.review.bundle.files.map(file => [file.path, file.document]))
+  const documents = new Map(session.review.bundle.files.map((file) => [file.path, file.document]))
   const describe = ({ candidate, oldValue, newValue }: ConfigImportRow) => {
     const { command, reasons, location } = candidate
     const secret = reasons.includes("credential") ? "Hidden, because it holds a password or key" : null
     const [first] = reasons
-    const other = { kind: "other", title: first ? riskWords[first] : "A config command", detail: null, group: othersGroup, setting: null, before: null, after: null, previous: null } as const
+    const other = {
+      kind: "other",
+      title: first ? riskWords[first] : "A config command",
+      detail: null,
+      group: othersGroup,
+      setting: null,
+      before: null,
+      after: null,
+      previous: null,
+    } as const
     const document = documents.get(location.file)
     const assignment = document ? commandAssignment(command, document, names, () => false) : null
     if (assignment) {
       const setting = catalog.setting(assignment.name)
       const spec = setting && settingSpec(setting, session.dialect)
-      const show = (value: string | null): string | null => value === null || !spec ? value : displaySetting(spec, value)
+      const show = (value: string | null): string | null =>
+        value === null || !spec ? value : displaySetting(spec, value)
       const [before, after] = [show(oldValue), show(newValue)]
       return {
-        kind: "setting", setting: assignment.name, before, after,
-        title: setting ? setting.title : reasons.includes("inertName") ? "A setting from another game" : "A helper setting the config creates",
+        kind: "setting",
+        setting: assignment.name,
+        before,
+        after,
+        title: setting
+          ? setting.title
+          : reasons.includes("inertName")
+            ? "A setting from another game"
+            : "A helper setting the config creates",
         group: setting ? groupTitle(catalog, setting.group) : othersGroup,
-        detail: secret ?? (after === null ? null : before === null ? `Set to ${after}` : before === after ? `Already ${after}` : `${before} → ${after}`),
+        detail:
+          secret ??
+          (after === null
+            ? null
+            : before === null
+              ? `Set to ${after}`
+              : before === after
+                ? `Already ${after}`
+                : `${before} → ${after}`),
         previous: secret || oldValue === null ? null : `${assignment.name} "${oldValue}"`,
       } as const
     }
     const spelling = command.kind === "bind" ? command.tokens[1]?.text : undefined
-    if (spelling === undefined) return other
+    if (spelling === undefined) {
+      return other
+    }
     const number = keyNumber(spelling)
     const key = number === null ? spelling : keyName(number, mac)
     const before = actionWords(oldValue, catalog)
     return {
-      kind: "bind", setting: null, before, after: actionWords(newValue, catalog), group: bindsGroup,
+      kind: "bind",
+      setting: null,
+      before,
+      after: actionWords(newValue, catalog),
+      group: bindsGroup,
       title: secret ? `${key} key` : `${key}: ${actionWords(newValue, catalog) ?? "A chain of commands"}`,
-      detail: secret ?? (session.target.kind === "newLoadout" ? null : before === null ? "Not bound before" : `Was ${before}`),
+      detail:
+        secret ??
+        (session.target.kind === "newLoadout"
+          ? null
+          : before === null
+            ? "Not bound before"
+            : `Was ${before}`),
       previous: secret || oldValue === null ? null : `bind ${spelling} "${oldValue}"`,
     } as const
   }
 
-  return session.rows.flatMap((row): ReviewItem[] => {
+  return session.rows.flatMap((row): Array<ReviewItem> => {
     const { candidate, lockedNames, platformNote, canSelect, oldValue, newValue } = row
-    if (candidate.command.tokens.length === 0) return []
+    if (candidate.command.tokens.length === 0) {
+      return []
+    }
     const said = describe(row)
-    const risks = candidate.reasons.map(reason => riskWords[reason])
-    const consequences = risks.filter(text => text !== said.title)
+    const risks = candidate.reasons.map((reason) => riskWords[reason])
+    const consequences = risks.filter((text) => text !== said.title)
     const needsOk = candidate.classification === "needsOk"
     let { title, detail }: { title: string; detail: string | null } = said
     let section: ReviewSection = { kind: "change", group: said.group }
@@ -131,9 +184,12 @@ export function reviewItems(session: ConfigImportSession, catalog: ConfigCatalog
       section = { kind: "protected" }
       if (said.kind === "setting" && said.before !== null) {
         title = `${title} stays ${said.before}`
-        detail = said.after === null ? "Locked by you" : `They use ${said.after}. Unlock it in Settings if you want theirs`
+        detail =
+          said.after === null
+            ? "Locked by you"
+            : `They use ${said.after}. Unlock it in Settings if you want theirs`
       } else {
-        title = `${said.kind === "bind" ? title.split(":")[0]! : title} stays as it is`
+        title = `${said.kind === "bind" ? title.split(":")[0] : title} stays as it is`
         detail = "Locked by you, so this import leaves it alone"
       }
     } else if (platformNote) {
@@ -146,20 +202,37 @@ export function reviewItems(session: ConfigImportSession, catalog: ConfigCatalog
       section = { kind: "needsOk" }
       detail = sentence([detail, ...consequences])
     }
-    return [{
-      id: row.id, section, title, detail: detail === null ? null : `${detail}.`, exact: candidate.details, previous: said.previous,
-      kind: said.kind, setting: said.setting, selectable: canSelect, selected: session.selected.has(row.id), risky: needsOk,
-      inert: candidate.reasons.includes("inertName"), risks,
-      unchanged: oldValue !== null && newValue !== null && said.before === said.after && (said.kind === "setting" || oldValue === newValue),
-    }]
+    return [
+      {
+        id: row.id,
+        section,
+        title,
+        detail: detail === null ? null : `${detail}.`,
+        exact: candidate.details,
+        previous: said.previous,
+        kind: said.kind,
+        setting: said.setting,
+        selectable: canSelect,
+        selected: session.selected.has(row.id),
+        risky: needsOk,
+        inert: candidate.reasons.includes("inertName"),
+        risks,
+        unchanged:
+          oldValue !== null &&
+          newValue !== null &&
+          said.before === said.after &&
+          (said.kind === "setting" || oldValue === newValue),
+      },
+    ]
   })
 }
 
 const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`
-const inSection = (items: readonly ReviewItem[], kind: ReviewSection["kind"]): ReviewItem[] => items.filter(({ section }) => section.kind === kind)
+const inSection = (items: ReadonlyArray<ReviewItem>, kind: ReviewSection["kind"]): Array<ReviewItem> =>
+  items.filter(({ section }) => section.kind === kind)
 
 /** "10 changes, grouped by what they do. 1 setting is locked, so it stays yours." */
-export function reviewSummary(items: readonly ReviewItem[]): string {
+export function reviewSummary(items: ReadonlyArray<ReviewItem>): string {
   const lines = [...inSection(items, "change"), ...inSection(items, "needsOk")]
   const same = lines.filter(({ unchanged }) => unchanged).length
   const kept = inSection(items, "protected").length
@@ -167,61 +240,114 @@ export function reviewSummary(items: readonly ReviewItem[]): string {
   return [
     `${plural(lines.length - same, "change", "changes")}, grouped by what they do.`,
     same > 0 ? `${plural(same, "line matches", "lines match")} what you have already.` : "",
-    kept > 0 ? kept === 1 ? "1 setting is locked, so it stays yours." : `${kept} settings are locked, so they stay yours.` : "",
+    kept > 0
+      ? kept === 1
+        ? "1 setting is locked, so it stays yours."
+        : `${kept} settings are locked, so they stay yours.`
+      : "",
     never > 0 ? `${plural(never, "line is", "lines are")} never imported.` : "",
-  ].filter(Boolean).join(" ")
+  ]
+    .filter(Boolean)
+    .join(" ")
 }
 
-const takenRisks = (items: readonly ReviewItem[]): ReviewItem[] => items.filter(({ selected, risky }) => selected && risky)
+const takenRisks = (items: ReadonlyArray<ReviewItem>): Array<ReviewItem> =>
+  items.filter(({ selected, risky }) => selected && risky)
 
 /** What the ticked lines that need an OK would do, each once. */
-export function consequencesOf(items: readonly ReviewItem[]): string[] {
-  return [...new Set(takenRisks(items).flatMap(({ title, inert, risks }) => {
-    const others = risks.filter(text => text !== riskWords.inertName)
-    return others.length > 0 ? others : inert ? [`${title} has no effect in CoD2`] : [title]
-  }))]
+export function consequencesOf(items: ReadonlyArray<ReviewItem>): Array<string> {
+  return [
+    ...new Set(
+      takenRisks(items).flatMap(({ title, inert, risks }) => {
+        const others = risks.filter((text) => text !== riskWords.inertName)
+        return others.length > 0 ? others : inert ? [`${title} has no effect in CoD2`] : [title]
+      })
+    ),
+  ]
 }
 
-export function applyWords(items: readonly ReviewItem[], everything: boolean): string {
+export function applyWords(items: ReadonlyArray<ReviewItem>, everything: boolean): string {
   const count = items.filter(({ selected }) => selected).length
   const risky = takenRisks(items).length
   const including = risky > 0 ? `, Including ${risky} Risky` : ""
-  if (count === 0) return "Apply Nothing"
-  return everything ? `Import All ${count}${including}` : `Apply ${plural(count, "Change", "Changes")}${including}`
+  if (count === 0) {
+    return "Apply Nothing"
+  }
+  return everything
+    ? `Import All ${count}${including}`
+    : `Apply ${plural(count, "Change", "Changes")}${including}`
 }
 
 /** The question before lines that need an OK go in, or null when nothing has to be asked. */
-export function confirmWords(items: readonly ReviewItem[], everything: boolean, into: { readonly name: string; readonly isNew: boolean }): { title: string; body: string } | null {
+export function confirmWords(
+  items: ReadonlyArray<ReviewItem>,
+  everything: boolean,
+  into: { readonly name: string; readonly isNew: boolean }
+): { title: string; body: string } | null {
   const count = items.filter(({ selected }) => selected).length
   const risky = takenRisks(items).length
-  if (!everything && risky === 0) return null
+  if (!everything && risky === 0) {
+    return null
+  }
   return {
     title: `Import ${plural(count, "change", "changes")}${risky > 0 ? `, including ${risky} that need${risky === 1 ? "s" : ""} your OK` : ""}?`,
-    body: [...consequencesOf(items), into.isNew ? `They go into a new loadout, ${into.name}` : `This changes ${into.name}. History keeps the version from before`].map(text => `${text}.`).join(" "),
+    body: [
+      ...consequencesOf(items),
+      into.isNew
+        ? `They go into a new loadout, ${into.name}`
+        : `This changes ${into.name}. History keeps the version from before`,
+    ]
+      .map((text) => `${text}.`)
+      .join(" "),
   }
 }
 
 /** What went wrong with an import, for the player. */
 export function importProblem(error: unknown): string {
   if (error instanceof ConfigProfileError) {
-    if (error.failure === "gameRunning") return "Configs are read-only while Call of Duty 2 is running. Close the game, then import."
-    if (error.failure === "conflict") return "This loadout changed while you were reviewing. Close the review and start the import again."
+    if (error.failure === "gameRunning") {
+      return "Configs are read-only while Call of Duty 2 is running. Close the game, then import."
+    }
+    if (error.failure === "conflict") {
+      return "This loadout changed while you were reviewing. Close the review and start the import again."
+    }
   }
   if (error instanceof ConfigImportSessionError) {
-    if (error.failure === "emptySelection") return "Tick at least one change to import."
-    if (error.failure === "unsafeComposition")
+    if (error.failure === "emptySelection") {
+      return "Tick at least one change to import."
+    }
+    if (error.failure === "unsafeComposition") {
       return "These lines can’t be combined safely with this loadout. Leave out the ones that run commands, or import into a new loadout."
-    if (error.failure === "alreadyApplied") return "This import is already done."
+    }
+    if (error.failure === "alreadyApplied") {
+      return "This import is already done."
+    }
   }
   if (error instanceof ConfigImportError) {
-    if (error.failure === "nonText") return "That isn’t config text. Choose a .cfg file or plain text, not a web page or a binary file."
-    if (error.failure === "tooLarge") return "This config is longer than the 65,535 characters the game reads."
-    if (error.failure === "httpStatus") return `The server answered with error ${error.status}. Check the link and try again.`
-    if (error.failure === "missingEntry") return "The file couldn’t be read. Choose it again."
+    if (error.failure === "nonText") {
+      return "That isn’t config text. Choose a .cfg file or plain text, not a web page or a binary file."
+    }
+    if (error.failure === "tooLarge") {
+      return "This config is longer than the 65,535 characters the game reads."
+    }
+    if (error.failure === "httpStatus") {
+      return `The server answered with error ${error.status}. Check the link and try again.`
+    }
+    if (error.failure === "missingEntry") {
+      return "The file couldn’t be read. Choose it again."
+    }
   }
-  if (error instanceof ConfigDirectoryError && (error.failure === "profileMismatch" || error.failure === "identityMismatch"))
+  if (
+    error instanceof ConfigDirectoryError &&
+    (error.failure === "profileMismatch" || error.failure === "identityMismatch")
+  ) {
     return "The downloaded setup doesn’t match its signed catalogue entry, so it wasn’t opened."
-  if (isSilence(error)) return isOffline() ? "You’re offline. Connect to the internet and try again." : "The server didn’t answer. Try again in a moment."
+  }
+  if (isSilence(error)) {
+    return isOffline()
+      ? "You’re offline. Connect to the internet and try again."
+      : "The server didn’t answer. Try again in a moment."
+  }
   return wordsOf(error, "This config can’t be read.")
 }
 
@@ -243,7 +369,7 @@ export interface SetupChange {
 export interface SetupSummary {
   /** The loadout it is compared with: the one the next game uses. */
   readonly comparedWith: string | null
-  readonly changes: readonly SetupChange[]
+  readonly changes: ReadonlyArray<SetupChange>
   readonly more: number
   readonly settings: number
   readonly keys: number
@@ -256,45 +382,92 @@ export interface SetupSummary {
 const shownChanges = 6
 
 /** Reads a session whose target is the player's own loadout. Nothing is written. */
-export function setupSummary(session: ConfigImportSession, catalog: ConfigCatalog, mac: boolean): SetupSummary {
-  const items = new Map(reviewItems(session, catalog, mac).map(item => [item.id, item]))
+export function setupSummary(
+  session: ConfigImportSession,
+  catalog: ConfigCatalog,
+  mac: boolean
+): SetupSummary {
+  const items = new Map(reviewItems(session, catalog, mac).map((item) => [item.id, item]))
   const read = session.target.kind === "existing" ? session.target.read : null
   const values = new Map<string, string>()
   const lines = new Map<string, { item: ReviewItem; spec: ConfigSettingSpec; row: ConfigImportRow }>()
   for (const row of session.rows) {
     const item = items.get(row.id)
     const kept = row.lockedNames.length > 0
-    if (!item?.setting || row.newValue === null || !(kept || (row.canSelect && row.candidate.selectedByDefault))) continue
+    if (
+      !item?.setting ||
+      row.newValue === null ||
+      !(kept || (row.canSelect && row.candidate.selectedByDefault))
+    ) {
+      continue
+    }
     const name = item.setting.toLowerCase()
     values.set(name, row.newValue)
     const setting = catalog.setting(name)
     const spec = setting && settingSpec(setting, session.dialect)
     // The last line of a setting wins, so it is told once.
     lines.delete(name)
-    if (spec) lines.set(name, { item, spec, row })
+    if (spec) {
+      lines.set(name, { item, spec, row })
+    }
   }
-  const all = [...lines.values()].flatMap(({ item, spec, row }): (SetupChange & { guided: boolean })[] => {
-    const theirs = displaySetting(spec, row.newValue!)
-    const mine = read && displaySetting(spec, read.document.effectiveSetting(spec.setting.name) ?? spec.defaultText)
+  const all = [...lines.values()].flatMap(({ item, spec, row }): Array<SetupChange & { guided: boolean }> => {
+    const theirs = displaySetting(spec, row.newValue)
+    const mine =
+      read && displaySetting(spec, read.document.effectiveSetting(spec.setting.name) ?? spec.defaultText)
     const { title, guided } = spec.setting
-    if (mine === theirs) return []
+    if (mine === theirs) {
+      return []
+    }
     return row.lockedNames.length > 0
-      ? [{ id: item.id, guided, kept: true, title: `${title} stays ${mine ?? "as it is"}`, detail: `They use ${theirs}, but you locked yours, so it won’t change.` }]
-      : [{ id: item.id, guided, kept: false, title: `${title}: ${theirs}`, detail: mine === null ? "Set to their value." : `Yours is ${mine}.` }]
+      ? [
+          {
+            id: item.id,
+            guided,
+            kept: true,
+            title: `${title} stays ${mine ?? "as it is"}`,
+            detail: `They use ${theirs}, but you locked yours, so it won’t change.`,
+          },
+        ]
+      : [
+          {
+            id: item.id,
+            guided,
+            kept: false,
+            title: `${title}: ${theirs}`,
+            detail: mine === null ? "Set to their value." : `Yours is ${mine}.`,
+          },
+        ]
   })
-  const kept = all.filter(change => change.kept)
-  const open = all.filter(change => !change.kept)
+  const kept = all.filter((change) => change.kept)
+  const open = all.filter((change) => !change.kept)
   const ordered = [...open.filter(({ guided }) => guided), ...open.filter(({ guided }) => !guided)]
   const room = Math.max(0, shownChanges - kept.length)
-  const selectable = [...items.values()].filter(item => item.selectable)
-  const keys = selectable.filter(item => item.kind === "bind" && item.section.kind !== "needsOk").length
-  const binds: SetupChange = keys === 0
-    ? { id: "binds", title: "Your binds stay yours", detail: "This setup doesn’t include any keys.", kept: true }
-    : { id: "binds", title: plural(keys, "key binding changes", "key bindings change"), detail: "You choose which ones to keep when you review the setup.", kept: false }
+  const selectable = [...items.values()].filter((item) => item.selectable)
+  const keys = selectable.filter((item) => item.kind === "bind" && item.section.kind !== "needsOk").length
+  const binds: SetupChange =
+    keys === 0
+      ? {
+          id: "binds",
+          title: "Your binds stay yours",
+          detail: "This setup doesn’t include any keys.",
+          kept: true,
+        }
+      : {
+          id: "binds",
+          title: plural(keys, "key binding changes", "key bindings change"),
+          detail: "You choose which ones to keep when you review the setup.",
+          kept: false,
+        }
   const listed = [...items.values()]
   return {
-    comparedWith: read?.metadata.displayName ?? null, changes: [...ordered.slice(0, room), ...kept, binds], more: Math.max(0, ordered.length - room),
-    settings: selectable.filter(item => item.kind === "setting").length, keys, needsOk: inSection(listed, "needsOk").length,
-    never: inSection(listed, "never").length + inSection(listed, "device").length, values,
+    comparedWith: read?.metadata.displayName ?? null,
+    changes: [...ordered.slice(0, room), ...kept, binds],
+    more: Math.max(0, ordered.length - room),
+    settings: selectable.filter((item) => item.kind === "setting").length,
+    keys,
+    needsOk: inSection(listed, "needsOk").length,
+    never: inSection(listed, "never").length + inSection(listed, "device").length,
+    values,
   }
 }

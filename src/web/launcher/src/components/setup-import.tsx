@@ -12,11 +12,25 @@ export { SetupImport }
 
 export async function openSetupImport(dialect: ConfigDialect): Promise<SetupImport> {
   const { catalog } = await loadConfigsData()
-  return new SetupImport(new Configs(new ProfileFiles(), dialect, GameConfig.firstRun), catalog, /Mac/.test(navigator.userAgent))
+  return new SetupImport(
+    new Configs(new ProfileFiles(), dialect, GameConfig.firstRun),
+    catalog,
+    /Mac/.test(navigator.userAgent)
+  )
 }
 
 /** Review… in Setup: what is ticked is kept, and written when setup ends. */
 export function SetupReview({ own, onClose }: { own: SetupImport; onClose: () => void }) {
   const { review } = useStore(own.importer)
-  return review && <ReviewSheet importer={own.importer} configs={own.configs} catalog={own.catalog} review={review} onKeep={onClose} />
+  return (
+    review && (
+      <ReviewSheet
+        importer={own.importer}
+        configs={own.configs}
+        catalog={own.catalog}
+        review={review}
+        onKeep={onClose}
+      />
+    )
+  )
 }

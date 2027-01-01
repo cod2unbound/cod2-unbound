@@ -28,12 +28,13 @@ export interface ServerReply {
 export interface ServerClaims {
   readonly fields: Readonly<Record<string, string>>
   /** Fields on which its two replies disagree. */
-  readonly conflicts: readonly string[]
+  readonly conflicts: ReadonlyArray<string>
   /** In milliseconds since 1970. */
   readonly observedAt: number
 }
 
-export type ServerRow = ServerReply
+export type ServerRow =
+  | ServerReply
   | { address: string; unresolved: true; pending: true; lastName?: string; reason?: never }
   | { address: string; unresolved: true; pending: false; lastName?: string; reason: string }
 
@@ -52,8 +53,8 @@ interface ServerDetails {
   files?: string
   join: string
   favorite: boolean
-  facts: [string, string][]
-  roster: { name: string; displayName?: string; score: string; ping: string }[]
+  facts: Array<[string, string]>
+  roster: Array<{ name: string; displayName?: string; score: string; ping: string }>
   rosterCount: string
   rosterNote: string
   claims?: ServerClaims
@@ -97,7 +98,7 @@ export interface ServerState {
   page: "servers" | "favorites" | "recent" | null
   search: string
   mode: string
-  modes: string[]
+  modes: Array<string>
   version: string
   ping: string
   open: boolean
@@ -112,7 +113,7 @@ export interface ServerState {
   /** The one server that is being asked again. */
   asking: string | null
   status: string
-  rows: ServerRow[]
+  rows: Array<ServerRow>
   count: string
   empty: boolean
   showFirst: boolean

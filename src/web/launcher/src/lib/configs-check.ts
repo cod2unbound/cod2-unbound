@@ -18,24 +18,26 @@ export interface CheckState {
   readonly ruleset: string | null
   readonly report: ConfigCheckReport
   /** The findings fixed so far, one set for each press of a button. */
-  readonly fixes: readonly ReadonlySet<number>[]
+  readonly fixes: ReadonlyArray<ReadonlySet<number>>
 }
 
 export const fixedIds = ({ fixes }: CheckState): ReadonlySet<number> => fixes.at(-1) ?? new Set()
 
 export const severityWords: Readonly<Record<ConfigCheckSeverity, string>> = {
-  broken: "Won’t work", different: "Won’t do what it says", note: "Worth knowing",
+  broken: "Won’t work",
+  different: "Won’t do what it says",
+  note: "Worth knowing",
 }
 
 /** "2 won’t work, 3 won’t do what they say, 2 are worth knowing." */
 export function summaryOf(findings: ConfigCheckReport["findings"]): string {
-  const count = (kind: ConfigCheckSeverity) => findings.filter(finding => finding.kind === kind).length
+  const count = (kind: ConfigCheckSeverity) => findings.filter((finding) => finding.kind === kind).length
   const [broken, different, notes] = [count("broken"), count("different"), count("note")]
   const parts = [
     broken > 0 ? `${broken} won’t work` : null,
     different > 0 ? `${different} won’t do what ${different === 1 ? "it says" : "they say"}` : null,
     notes > 0 ? `${notes} ${notes === 1 ? "is" : "are"} worth knowing` : null,
-  ].filter(part => part !== null)
+  ].filter((part) => part !== null)
   return `${parts.join(", ")}.`
 }
 
@@ -71,7 +73,9 @@ export class Checker {
 
   async checkFile(file: File): Promise<void> {
     try {
-      if (file.size > importLimits.maximumFileBytes) throw new ConfigImportError("tooLarge")
+      if (file.size > importLimits.maximumFileBytes) {
+        throw new ConfigImportError("tooLarge")
+      }
       this.check(file.name, "file", new Uint8Array(await file.arrayBuffer()))
     } catch (error) {
       this.#fail(error)
@@ -80,7 +84,9 @@ export class Checker {
 
   checkText(text: string): void {
     this.#try(() => {
-      if (text.trim() === "") throw Error("The clipboard has no text. Copy a config first.")
+      if (text.trim() === "") {
+        throw Error("The clipboard has no text. Copy a config first.")
+      }
       this.check("Pasted config", "paste", encodeConfigText(text))
     })
   }
@@ -90,18 +96,24 @@ export class Checker {
     this.ruleset = ruleset
     const { state } = this
     this.#try(() => {
-      if (state) this.state = this.#report(state.name, state.from, state.bytes)
+      if (state) {
+        this.state = this.#report(state.name, state.from, state.bytes)
+      }
     })
   }
 
-  fix(ids: readonly number[]): void {
-    if (!this.state) return
+  fix(ids: ReadonlyArray<number>): void {
+    if (!this.state) {
+      return
+    }
     this.state = { ...this.state, fixes: [...this.state.fixes, new Set([...fixedIds(this.state), ...ids])] }
     this.#tell()
   }
 
   undo(): void {
-    if (!this.state) return
+    if (!this.state) {
+      return
+    }
     this.state = { ...this.state, fixes: this.state.fixes.slice(0, -1) }
     this.#tell()
   }
@@ -124,7 +136,15 @@ export class Checker {
 
   #report(name: string, from: CheckState["from"], bytes: Uint8Array): CheckState {
     const { dialect, ruleset } = this
-    return { name, from, bytes, dialect, ruleset, fixes: [], report: checkConfig(bytes, dialect, ruleset, this.#data.catalog, this.#data.rules) }
+    return {
+      name,
+      from,
+      bytes,
+      dialect,
+      ruleset,
+      fixes: [],
+      report: checkConfig(bytes, dialect, ruleset, this.#data.catalog, this.#data.rules),
+    }
   }
 
   #try(action: () => void): void {
@@ -142,6 +162,8 @@ export class Checker {
   }
 
   #tell(): void {
-    for (const listener of this.#listeners) listener()
+    for (const listener of this.#listeners) {
+      listener()
+    }
   }
 }

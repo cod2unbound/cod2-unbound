@@ -8,16 +8,38 @@ export const privateMark = "[Private connection or key details omitted]"
 export const addressMark = "[address omitted]"
 
 const privateWords = [
-  "password", "passwd", "cdkey", "cd_key", "codkey", "cd key", "cd-key", "rcon", "login", "token",
-  "secret", "cl_hwid", "apikey", "api_key", "authorization", "getkeyauthorize", "getchallenge", "userinfo", "cod2x://", "cod2://",
+  "password",
+  "passwd",
+  "cdkey",
+  "cd_key",
+  "codkey",
+  "cd key",
+  "cd-key",
+  "rcon",
+  "login",
+  "token",
+  "secret",
+  "cl_hwid",
+  "apikey",
+  "api_key",
+  "authorization",
+  "getkeyauthorize",
+  "getchallenge",
+  "userinfo",
+  "cod2x://",
+  "cod2://",
 ]
 const identifiers = /\b(hwid\d*|serial(?:[ _-]*number)?|machine[ _-]*guid)\b/i
 
 /** Whether a text holds a CD key: one with the right checksum, in groups or not. */
 export function containsKey(text: string): boolean {
-  if (/codkey/i.test(text)) return true
+  if (/codkey/i.test(text)) {
+    return true
+  }
   // Looked for from every place, so that letters in front cannot hide a key.
-  return [...text.matchAll(/(?<![A-Za-z0-9])(?=((?:[A-Za-z0-9]{4}[- ]?){4}[A-Fa-f0-9]{4})(?![A-Za-z0-9]))/g)].some(([, key = ""]) => validKey(key))
+  return [
+    ...text.matchAll(/(?<![A-Za-z0-9])(?=((?:[A-Za-z0-9]{4}[- ]?){4}[A-Fa-f0-9]{4})(?![A-Za-z0-9]))/g),
+  ].some(([, key = ""]) => validKey(key))
 }
 
 /** The same with color codes inside the key. */
@@ -25,15 +47,19 @@ export const carriesKey = (text: string): boolean => containsKey(text) || contai
 
 export function hasPrivateWord(line: string): boolean {
   const plain = withoutColors(line)
-  return privateWords.some(word => plain.toLowerCase().includes(word)) || identifiers.test(plain)
+  return privateWords.some((word) => plain.toLowerCase().includes(word)) || identifiers.test(plain)
 }
 
-function isPrivate(line: string, secrets: readonly string[]): boolean {
+function isPrivate(line: string, secrets: ReadonlyArray<string>): boolean {
   const plain = withoutColors(line)
-  return hasPrivateWord(line) || carriesKey(line) || secrets.some(secret => secret !== "" && (line.includes(secret) || plain.includes(secret)))
+  return (
+    hasPrivateWord(line) ||
+    carriesKey(line) ||
+    secrets.some((secret) => secret !== "" && (line.includes(secret) || plain.includes(secret)))
+  )
 }
 
-const addresses: readonly RegExp[] = [
+const addresses: ReadonlyArray<RegExp> = [
   /[A-Za-z][A-Za-z0-9+.-]*:\/\/[^\s"'<>]+/g,
   /^[^\s]+(?= resolved to )/g,
   /\[[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*(?:%[A-Za-z0-9]+)?\](?::[0-9]{1,5})?/g,
@@ -60,23 +86,35 @@ export function hideHomes(text: string, home = ""): string {
 /** A report as it may leave the computer, or null when something in it looks like a CD key. Lines with the game's
  *  command line, a password or the computer's own numbers go. */
 export function redactReport(text: string, home = ""): string | null {
-  if (carriesKey(text)) return null
+  if (carriesKey(text)) {
+    return null
+  }
   const shorter = home !== "" && home !== "/" ? text.replaceAll(home, "~") : text
-  const redacted = shorter.replaceAll(/\/Users\/[^/\s"'<>:]+/gi, "~").split("\n").filter(line =>
-    !/^\s*(command|command ?line|cmdline|arguments|argv|args)\s*[:=]/i.test(line) &&
-    !/\+(set|seta|exec|connect|password|demo)\b/i.test(line) && !hasPrivateWord(line)).map(hideAddresses).join("\n")
+  const redacted = shorter
+    .replaceAll(/\/Users\/[^/\s"'<>:]+/gi, "~")
+    .split("\n")
+    .filter(
+      (line) =>
+        !/^\s*(command|command ?line|cmdline|arguments|argv|args)\s*[:=]/i.test(line) &&
+        !/\+(set|seta|exec|connect|password|demo)\b/i.test(line) &&
+        !hasPrivateWord(line)
+    )
+    .map(hideAddresses)
+    .join("\n")
   return containsKey(redacted) ? null : redacted
 }
 
 /** A line of a log as it may be kept. */
-export function filterLogLine(line: string, secrets: readonly string[] = [], home = ""): string {
-  if (isPrivate(line, secrets)) return privateMark
+export function filterLogLine(line: string, secrets: ReadonlyArray<string> = [], home = ""): string {
+  if (isPrivate(line, secrets)) {
+    return privateMark
+  }
   return redactReport(hideHomes(line, home)) ?? "[Private details omitted]"
 }
 
 const passwordName = "(?:g_password|rcon_password|rconPassword|sv_privatePassword|password)"
 const passwordValue = '(?:"([^"]*)"|([^\\s;"][^;"]*))'
-const passwordPatterns: readonly RegExp[] = [
+const passwordPatterns: ReadonlyArray<RegExp> = [
   new RegExp(`\\bset[asu]?\\s+${passwordName}\\s+${passwordValue}`, "gi"),
   /\brcon\s+login\s+(?:"([^"]*)"|([^\s;"]+))/gi,
   // What the player types follows a "]"; the setting's name alone is a command.
@@ -86,16 +124,21 @@ const passwordPatterns: readonly RegExp[] = [
 ]
 
 /** The passwords that a log's lines set or show. */
-export const passwordsIn = (log: string): readonly string[] =>
-  log.split("\n").filter(line => /password|login/i.test(line))
-    .flatMap(line => passwordPatterns.flatMap(pattern => [...line.matchAll(pattern)]))
-    .flatMap(([, ...values]) => values.map(value => (value ?? "").trim())).filter(value => value !== "")
+export const passwordsIn = (log: string): ReadonlyArray<string> =>
+  log
+    .split("\n")
+    .filter((line) => /password|login/i.test(line))
+    .flatMap((line) => passwordPatterns.flatMap((pattern) => [...line.matchAll(pattern)]))
+    .flatMap(([, ...values]) => values.map((value) => (value ?? "").trim()))
+    .filter((value) => value !== "")
 
 /** What a crash report says went wrong. */
 export function crashReason(text: string, name: string): string {
   for (const line of text.split("\n")) {
     const [, key = "", reason = ""] = /^([^:]+):[ \t]*(.*?)[ \t]*$/.exec(line) ?? []
-    if (/^(crash|reason|signal)$/i.test(key.trim()) && reason !== "") return firstCharacters(reason, 200)
+    if (/^(crash|reason|signal)$/i.test(key.trim()) && reason !== "") {
+      return firstCharacters(reason, 200)
+    }
   }
   return name.includes("freeze") ? "The game stopped responding" : "The game crashed"
 }

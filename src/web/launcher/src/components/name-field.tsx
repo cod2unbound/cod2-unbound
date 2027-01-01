@@ -5,7 +5,13 @@ import type { Launcher } from "@/app-state"
 import { fieldInput } from "@/components/controls"
 import { GameName } from "@/components/parts"
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuShortcut, DropdownMenuTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { colourRuns } from "@/lib/names"
@@ -22,7 +28,9 @@ export function usePlayerName({ settings }: Launcher) {
   const [problem, setProblem] = useState("")
   useEffect(() => setName(saved), [saved])
   const save = (next: string) => {
-    if (next.trim() === settings.preferences.name) return true
+    if (next.trim() === settings.preferences.name) {
+      return true
+    }
     try {
       settings.save({ ...settings.preferences, name: next.trim() })
       setProblem("")
@@ -33,7 +41,10 @@ export function usePlayerName({ settings }: Launcher) {
     }
   }
   return {
-    name, problem, setName, save: () => save(name),
+    name,
+    problem,
+    setName,
+    save: () => save(name),
     addColour(code: string) {
       const next = (name + code).slice(0, longest)
       setName(next)
@@ -53,9 +64,13 @@ export function NameInput({ player, className }: { player: PlayerName; className
       placeholder="Use game profile"
       aria-label="In-game name"
       aria-invalid={player.problem !== "" || undefined}
-      onChange={event => player.setName(event.target.value)}
+      onChange={(event) => player.setName(event.target.value)}
       onBlur={player.save}
-      onKeyDown={event => { if (event.key === "Enter") player.save() }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          player.save()
+        }
+      }}
     />
   )
 }
@@ -63,17 +78,25 @@ export function NameInput({ player, className }: { player: PlayerName; className
 /** "Shows as Morrow. Add colours…", or what a blank name means. */
 export function NameShown({ player }: { player: PlayerName }) {
   const name = player.name.trim()
-  if (name === "") return <>Blank uses the name in your game profile.</>
+  if (name === "") {
+    return <>Blank uses the name in your game profile.</>
+  }
   return (
     <>
-      Shows as <GameName runs={colourRuns(name)} className="font-semibold text-foreground" />. <AddColours onAdd={player.addColour} />
+      Shows as <GameName runs={colourRuns(name)} className="font-semibold text-foreground" />.{" "}
+      <AddColours onAdd={player.addColour} />
     </>
   )
 }
 
 const gameColours = [
-  ["1", "Red", "bg-game-red"], ["2", "Green", "bg-game-green"], ["3", "Yellow", "bg-game-yellow"], ["4", "Blue", "bg-game-blue"],
-  ["5", "Cyan", "bg-game-cyan"], ["6", "Pink", "bg-game-violet"], ["7", "White, back to normal", "bg-heading"],
+  ["1", "Red", "bg-game-red"],
+  ["2", "Green", "bg-game-green"],
+  ["3", "Yellow", "bg-game-yellow"],
+  ["4", "Blue", "bg-game-blue"],
+  ["5", "Cyan", "bg-game-cyan"],
+  ["6", "Pink", "bg-game-violet"],
+  ["7", "White, back to normal", "bg-heading"],
 ] as const
 
 /* The game's colour codes as a menu: each one adds its code to the end of the name, so the colour starts there. */

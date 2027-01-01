@@ -4,5 +4,8 @@ const sameForAll = 2 ** 31
 /** What the browser says about this site's room, without a limit where the one it names means nothing. */
 export async function siteEstimate(storage: Pick<StorageManager, "estimate">): Promise<StorageEstimate> {
   const { quota, usage } = await storage.estimate()
-  return { ...(quota !== undefined && quota !== sameForAll && { quota }), ...(usage !== undefined && { usage }) }
+  return {
+    ...(quota !== undefined && quota !== sameForAll && { quota }),
+    ...(usage !== undefined && { usage }),
+  }
 }

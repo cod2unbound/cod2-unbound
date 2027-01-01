@@ -18,13 +18,22 @@ export function Advanced({ launcher, onClose }: { launcher: Launcher; onClose: (
   const [removing, setRemoving] = useState(false)
   const [problem, setProblem] = useState("")
   const reset = async () => {
-    if (!await confirm({
-      title: "Reset the settings of this page?", action: "Reset Settings", danger: true,
-      body: "Everything in the Settings window goes back to how it started. Loadouts, recordings, screenshots and your CD key stay.",
-    })) return
+    if (
+      !(await confirm({
+        title: "Reset the settings of this page?",
+        action: "Reset Settings",
+        danger: true,
+        body: "Everything in the Settings window goes back to how it started. Loadouts, recordings, screenshots and your CD key stay.",
+      }))
+    ) {
+      return
+    }
     setProblem("")
-    try { settings.reset() }
-    catch { setProblem("Couldn’t reset the settings. Check your browser storage and try again.") }
+    try {
+      settings.reset()
+    } catch {
+      setProblem("Couldn’t reset the settings. Check your browser storage and try again.")
+    }
   }
   return (
     <>
@@ -32,18 +41,29 @@ export function Advanced({ launcher, onClose }: { launcher: Launcher; onClose: (
       <Section title="Troubleshooting">
         <Group>
           <Logs onProblem={setProblem} />
-          <Row title="Settings of this page" detail="Returns everything in this window to how it started. Loadouts, recordings, screenshots and your CD key stay.">
-            <Button variant="danger" onClick={reset}>Reset Settings…</Button>
+          <Row
+            title="Settings of this page"
+            detail="Returns everything in this window to how it started. Loadouts, recordings, screenshots and your CD key stay."
+          >
+            <Button variant="danger" onClick={reset}>
+              Reset Settings…
+            </Button>
           </Row>
         </Group>
-        {problem && <p role="alert" className="t-help px-1.5 pbs-2 text-negative">{problem}</p>}
+        {problem && (
+          <p role="alert" className="t-help px-1.5 pbs-2 text-negative">
+            {problem}
+          </p>
+        )}
       </Section>
       <Group>
         <Row
           title="Remove everything from this browser"
           detail="Deletes all that this site stored here: game files, loadouts, recordings, screenshots and settings. You choose whether your CD key stays."
         >
-          <Button variant="danger" aria-haspopup="dialog" onClick={() => setRemoving(true)}>Remove Everything…</Button>
+          <Button variant="danger" aria-haspopup="dialog" onClick={() => setRemoving(true)}>
+            Remove Everything…
+          </Button>
         </Row>
       </Group>
       {removing && (
@@ -66,12 +86,27 @@ function Logs({ onProblem }: { onProblem: (problem: string) => void }) {
   const withLog = async (use: (log: File) => void | Promise<void>) => {
     const log = await lastLog()
     onProblem(log ? "" : "There’s no game log yet. Launch the game once, then try again.")
-    if (log) await use(log)
+    if (log) {
+      await use(log)
+    }
   }
   return (
-    <Row title="Logs" detail="What the game wrote the last time it ran, without passwords, keys and addresses.">
-      <Button onClick={() => withLog(log => saveToComputer(log, "CoD2 Unbound game log.txt"))}>Save to Computer…</Button>
-      <Button onClick={() => withLog(async log => setCopied(await copyText(withoutColors(await logEnd(log))) ? "Copied" : "Couldn’t Copy"))}>{copied || "Copy Last Game Log"}</Button>
+    <Row
+      title="Logs"
+      detail="What the game wrote the last time it ran, without passwords, keys and addresses."
+    >
+      <Button onClick={() => withLog((log) => saveToComputer(log, "CoD2 Unbound game log.txt"))}>
+        Save to Computer…
+      </Button>
+      <Button
+        onClick={() =>
+          withLog(async (log) =>
+            setCopied((await copyText(withoutColors(await logEnd(log)))) ? "Copied" : "Couldn’t Copy")
+          )
+        }
+      >
+        {copied || "Copy Last Game Log"}
+      </Button>
     </Row>
   )
 }
@@ -82,7 +117,10 @@ function LaunchOptions({ launcher: { settings } }: { launcher: Launcher }) {
   const [text, setText] = useState(saved)
   const [problem, setProblem] = useState("")
   const help = useId()
-  useEffect(() => { setText(saved); setProblem("") }, [saved])
+  useEffect(() => {
+    setText(saved)
+    setProblem("")
+  }, [saved])
   const change = (next: string) => {
     setText(next)
     try {
@@ -93,8 +131,11 @@ function LaunchOptions({ launcher: { settings } }: { launcher: Launcher }) {
     }
   }
   const save = (next: string) => {
-    try { settings.save({ ...settings.preferences, extraOptions: next }) }
-    catch { /* The line under the field says why. */ }
+    try {
+      settings.save({ ...settings.preferences, extraOptions: next })
+    } catch {
+      /* The line under the field says why. */
+    }
   }
   return (
     <Section title="Extra launch options">
@@ -107,7 +148,7 @@ function LaunchOptions({ launcher: { settings } }: { launcher: Launcher }) {
           autoComplete="off"
           value={text}
           placeholder={"+set com_introPlayed 1\n+set developer 0"}
-          onChange={event => change(event.target.value)}
+          onChange={(event) => change(event.target.value)}
           onBlur={() => save(text)}
           className={cn(
             "h-24 resize-none rounded-field border border-input bg-field px-3 py-2.5 font-mono text-control leading-normal text-foreground outline-none placeholder:text-tertiary focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-ring/75",
@@ -116,11 +157,23 @@ function LaunchOptions({ launcher: { settings } }: { launcher: Launcher }) {
         />
         <div className="flex items-start justify-between gap-3">
           <span id={help} className="t-help">
-            {problem
-              ? <span role="alert" className="text-negative">{problem} Your last valid options still apply.</span>
-              : "Passed to the game when it starts, one per line. For experts: a wrong option can stop the game from starting."}
+            {problem ? (
+              <span role="alert" className="text-negative">
+                {problem} Your last valid options still apply.
+              </span>
+            ) : (
+              "Passed to the game when it starts, one per line. For experts: a wrong option can stop the game from starting."
+            )}
           </span>
-          <Button disabled={text === ""} onClick={() => { change(""); save("") }}>Clear</Button>
+          <Button
+            disabled={text === ""}
+            onClick={() => {
+              change("")
+              save("")
+            }}
+          >
+            Clear
+          </Button>
         </div>
       </div>
     </Section>

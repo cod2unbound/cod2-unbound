@@ -12,8 +12,8 @@ export interface SavedFiles {
 
 export interface SavedFolders extends SavedFiles {
   /** The names of the folders in a folder. None when it does not exist. */
-  folders(path: string): Promise<readonly string[]>
-  files(path: string): Promise<readonly string[]>
+  folders(path: string): Promise<ReadonlyArray<string>>
+  files(path: string): Promise<ReadonlyArray<string>>
   /** Gives a finished folder a name that does not exist yet. */
   moveFolder(from: string, to: string): Promise<void>
   removeFolder(path: string): Promise<void>

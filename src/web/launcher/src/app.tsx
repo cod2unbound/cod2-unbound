@@ -29,7 +29,13 @@ import { useStore } from "@/lib/use-store"
 /* The faint contour lines behind the server list, as drawn. */
 function Contours() {
   return (
-    <svg width="1440" height="900" viewBox="0 0 1440 900" aria-hidden className="pointer-events-none absolute inset-bs-0 inset-s-0 -translate-x-57.5 opacity-50">
+    <svg
+      width="1440"
+      height="900"
+      viewBox="0 0 1440 900"
+      aria-hidden
+      className="pointer-events-none absolute inset-bs-0 inset-s-0 -translate-x-57.5 opacity-50"
+    >
       <g fill="none" stroke="var(--accent)" strokeOpacity="0.07" strokeWidth="1.2">
         <path d="M260 120 C 420 60 620 90 760 150 S 1100 260 1440 180" />
         <path d="M260 170 C 430 110 610 140 770 200 S 1110 310 1440 230" />
@@ -43,18 +49,28 @@ function Contours() {
 
 /* A reload ends a server that runs beside the page, and its players with it. */
 function reloadAsk(hosting: Launcher["hosting"]) {
-  const server = hosting.running(), players = hosting.state.live?.host.players.filter(player => !player.host).length ?? 0
-  return server && hosting.state.live && {
-    title: `Stop “${server.name}” and reload?`,
-    body: `${players ? `${players === 1 ? "1 player is" : `${players} players are`} on it and will be disconnected. ` : ""}The server stays stopped after the reload. Start it again in Servers › Hosting.`,
-    action: "Stop and Reload",
-    danger: true,
-  }
+  const server = hosting.running(),
+    players = hosting.state.live?.host.players.filter((player) => !player.host).length ?? 0
+  return (
+    server &&
+    hosting.state.live && {
+      title: `Stop “${server.name}” and reload?`,
+      body: `${players ? `${players === 1 ? "1 player is" : `${players} players are`} on it and will be disconnected. ` : ""}The server stays stopped after the reload. Start it again in Servers › Hosting.`,
+      action: "Stop and Reload",
+      danger: true,
+    }
+  )
 }
 
 /* The page as a whole: Home, Servers, Library or Configs under the top bar, Settings over them, setup over everything on a first
    visit, and the starting card after Launch. */
-export function App({ launcher, start }: { launcher: Launcher; start?: { state: StartState; leave: (setup?: StartState["offerSetup"]) => void } }) {
+export function App({
+  launcher,
+  start,
+}: {
+  launcher: Launcher
+  start?: { state: StartState; leave: (setup?: StartState["offerSetup"]) => void }
+}) {
   const light = useLight()
   const page = useStore(launcher.page)
   const servers = useStore(launcher.servers)
@@ -64,25 +80,41 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
   const pageSettings = useStore(launcher.settings, () => launcher.settings.page)
   const [starting, setStarting] = useState<StartState | null>(null)
   const [stopped, setStopped] = useState(() => {
-    try { return sessionStorage.getItem(GameLaunch.scope + "stopped") } catch { return null }
+    try {
+      return sessionStorage.getItem(GameLaunch.scope + "stopped")
+    } catch {
+      return null
+    }
   })
   const notice = servers.notice || page.notice
   useEffect(() => {
-    if (!notice) return
-    const timer = setTimeout(() => { launcher.page.set({ notice: "" }); launcher.servers.notify("") }, 8000)
+    if (!notice) {
+      return
+    }
+    const timer = setTimeout(() => {
+      launcher.page.set({ notice: "" })
+      launcher.servers.notify("")
+    }, 8000)
     return () => clearTimeout(timer)
   }, [notice])
 
   // Paint the card before navigating. Dismissing it cancels either pending frame.
   useLayoutEffect(() => {
-    if (!starting) return
+    if (!starting) {
+      return
+    }
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
         const { watching } = launcher.page.state
         launcher.page.set({ watching: null })
-        if (watching) launcher.servers.watch(watching)
-        else launcher.servers.start(null)
-        if (launcher.servers.state.notice) setStarting(null)
+        if (watching) {
+          launcher.servers.watch(watching)
+        } else {
+          launcher.servers.start(null)
+        }
+        if (launcher.servers.state.notice) {
+          setStarting(null)
+        }
       })
     })
     return () => cancelAnimationFrame(frame)
@@ -90,7 +122,11 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
 
   const dismissStopped = () => {
     setStopped(null)
-    try { sessionStorage.removeItem(GameLaunch.scope + "stopped") } catch { /* Nothing to forget. */ }
+    try {
+      sessionStorage.removeItem(GameLaunch.scope + "stopped")
+    } catch {
+      /* Nothing to forget. */
+    }
   }
   const launch = () => {
     dismissStopped()
@@ -103,20 +139,32 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
   const busy = !!start || !!starting || setup.open || launcher.phone || !!launcher.unsupported
   const go = useCommands(launcher, { enabled: !busy, launch })
 
-  if (launcher.phone && !start) return <PhoneNotice light={light} />
-  if (launcher.unsupported && !start) return <CantRun checks={launcher.unsupported} light={light} />
+  if (launcher.phone && !start) {
+    return <PhoneNotice light={light} />
+  }
+  if (launcher.unsupported && !start) {
+    return <CantRun checks={launcher.unsupported} light={light} />
+  }
 
   const onHosting = hosting.open && !start
   const onServers = (!!servers.page || onHosting) && !start
   const onConfigs = page.page === "configs" && !start
   const onLibrary = page.page === "library" && !start
-  const current = page.settingsOpen ? "settings" : onServers ? "servers" : onLibrary ? "library" : onConfigs ? "configs" : "home"
+  const current = page.settingsOpen
+    ? "settings"
+    : onServers
+      ? "servers"
+      : onLibrary
+        ? "library"
+        : onConfigs
+          ? "configs"
+          : "home"
   const top = (
     <TopBar
       current={current}
       newer={page.newer && pageSettings.newerNotice && !start}
       onSettings={() => launcher.openSettings()}
-      onSheet={sheet => launcher.page.set({ sheet })}
+      onSheet={(sheet) => launcher.page.set({ sheet })}
       onReload={() => location.reload()}
       reloadAsk={reloadAsk(launcher.hosting)}
     />
@@ -134,18 +182,32 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
           <Contours />
           {top}
           <div className="min-h-0 flex-1">
-            {onHosting
-              ? <HostingPage hosting={launcher.hosting} />
-              : <Servers browser={launcher.servers} settings={launcher.settings} paired={launcher.paired} choices={launcher.choices} hasLoadouts={page.loadouts.length > 0} />}
+            {onHosting ? (
+              <HostingPage hosting={launcher.hosting} />
+            ) : (
+              <Servers
+                browser={launcher.servers}
+                settings={launcher.settings}
+                paired={launcher.paired}
+                choices={launcher.choices}
+                hasLoadouts={page.loadouts.length > 0}
+              />
+            )}
           </div>
         </div>
       ) : onLibrary ? (
-        <div className="relative flex h-screen min-h-150 flex-col overflow-clip" inert={!!cardState || setup.open}>
+        <div
+          className="relative flex h-screen min-h-150 flex-col overflow-clip"
+          inert={!!cardState || setup.open}
+        >
           {top}
           <LibraryDoor launcher={launcher} onWatch={watch} />
         </div>
       ) : onConfigs ? (
-        <div className="relative flex h-screen min-h-150 flex-col overflow-clip" inert={!!cardState || setup.open}>
+        <div
+          className="relative flex h-screen min-h-150 flex-col overflow-clip"
+          inert={!!cardState || setup.open}
+        >
           <Contours />
           {top}
           <ConfigsDoor launcher={launcher} />
@@ -166,36 +228,76 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
       {page.sheet === "jump" && <JumpPalette launcher={launcher} onClose={closeSheet} onGo={go} />}
       {page.sheet === "shortcuts" && <ShortcutsSheet onClose={closeSheet} />}
       {page.sheet === "news" && <NewsSheet launcher={launcher} onClose={closeSheet} />}
-      {page.sheet === "report" && <ReportSheet launcher={launcher} overDialog={page.settingsOpen} onClose={closeSheet} />}
-      {page.sheet === "key" && <KeySheet launcher={launcher} onStored={() => { if (stopped === "key") dismissStopped() }} onClose={closeSheet} />}
+      {page.sheet === "report" && (
+        <ReportSheet launcher={launcher} overDialog={page.settingsOpen} onClose={closeSheet} />
+      )}
+      {page.sheet === "key" && (
+        <KeySheet
+          launcher={launcher}
+          onStored={() => {
+            if (stopped === "key") {
+              dismissStopped()
+            }
+          }}
+          onClose={closeSheet}
+        />
+      )}
       {servers.keyJoin && !start && (
         <KeySheet
           launcher={launcher}
-          joining={servers.keyJoin.fromLink ? servers.keyJoin.address : `“${servers.keyJoin.name || servers.keyJoin.address}”`}
+          joining={
+            servers.keyJoin.fromLink
+              ? servers.keyJoin.address
+              : `“${servers.keyJoin.name || servers.keyJoin.address}”`
+          }
           onStored={() => launcher.servers.answerKey(true)}
           onClose={() => launcher.servers.answerKey(false)}
         />
       )}
-      {page.sheet === "saveReport" && <ProblemReportSheet launcher={launcher} overDialog={page.settingsOpen} onClose={closeSheet} />}
-      {page.sheet === "log" && <LogSheet overDialog={page.settingsOpen} onClose={closeSheet} onReport={() => launcher.page.set({ sheet: "saveReport" })} />}
+      {page.sheet === "saveReport" && (
+        <ProblemReportSheet launcher={launcher} overDialog={page.settingsOpen} onClose={closeSheet} />
+      )}
+      {page.sheet === "log" && (
+        <LogSheet
+          overDialog={page.settingsOpen}
+          onClose={closeSheet}
+          onReport={() => launcher.page.set({ sheet: "saveReport" })}
+        />
+      )}
       {page.sheet === "allowReports" && <AllowReportsSheet crashes={launcher.crashes} onClose={closeSheet} />}
-      {page.sheet === "acknowledgements" && <AcknowledgementsSheet overDialog={page.settingsOpen} onClose={closeSheet} />}
+      {page.sheet === "acknowledgements" && (
+        <AcknowledgementsSheet overDialog={page.settingsOpen} onClose={closeSheet} />
+      )}
       {(page.sheet === "crash" || page.sheet === "usage") && (
-        <QuestionSheet key={page.sheet} launcher={launcher} question={page.sheet} onClose={() => launcher.asked()} />
+        <QuestionSheet
+          key={page.sheet}
+          launcher={launcher}
+          question={page.sheet}
+          onClose={() => launcher.asked()}
+        />
       )}
       {setup.open && !start && <SetupPage launcher={launcher} light={light} link={servers.waiting} />}
       {cardState && (
         <StartCard
           state={cardState}
           onCancel={() => {
-            if (start) start.leave()
-            else setStarting(null)
+            if (start) {
+              start.leave()
+            } else {
+              setStarting(null)
+            }
           }}
           onSetup={start ? () => start.leave(start.state.offerSetup) : undefined}
         />
       )}
       {notice && !cardState && (
-        <output role="alert" className={cn("glass fixed inset-s-1/2 z-30 max-w-180 -translate-x-1/2 rounded-capsule px-4.5 py-2.5 text-control", !stopped || page.page !== "home" ? "inset-be-6" : stopper === null ? "inset-be-24" : "inset-be-36")}>
+        <output
+          role="alert"
+          className={cn(
+            "glass fixed inset-s-1/2 z-30 max-w-180 -translate-x-1/2 rounded-capsule px-4.5 py-2.5 text-control",
+            !stopped || page.page !== "home" ? "inset-be-6" : stopper === null ? "inset-be-24" : "inset-be-36"
+          )}
+        >
           {notice}
         </output>
       )}

@@ -20,8 +20,10 @@ const plain = { credentials: "omit", redirect: "error", referrerPolicy: "no-refe
 
 async function readBody({ body }: Response, maximumBytes: number): Promise<Uint8Array> {
   const reader = body?.getReader()
-  if (!reader) return new Uint8Array()
-  const parts: Uint8Array[] = []
+  if (!reader) {
+    return new Uint8Array()
+  }
+  const parts: Array<Uint8Array> = []
   let size = 0
   for (let part = await reader.read(); !part.done; part = await reader.read()) {
     size += part.value.length
@@ -34,19 +36,37 @@ async function readBody({ body }: Response, maximumBytes: number): Promise<Uint8
   return concatBytes(...parts)
 }
 
-export const textFetcher = (env: FetchEnvironment = pageEnv): ConfigTextFetcher => async ({ url, maximumBytes, allows }) => {
-  if (!allows(url)) throw new ConfigImportError("outsideRoot")
-  const response = await env.fetch(url, { ...plain, cache: "no-cache", signal: AbortSignal.timeout(patience) })
-  if (!response.ok) {
-    await response.body?.cancel().catch(() => undefined)
-    throw new ConfigImportError("httpStatus", response.status)
+export const textFetcher =
+  (env: FetchEnvironment = pageEnv): ConfigTextFetcher =>
+  async ({ url, maximumBytes, allows }) => {
+    if (!allows(url)) {
+      throw new ConfigImportError("outsideRoot")
+    }
+    const response = await env.fetch(url, {
+      ...plain,
+      cache: "no-cache",
+      signal: AbortSignal.timeout(patience),
+    })
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined)
+      throw new ConfigImportError("httpStatus", response.status)
+    }
+    return {
+      data: await readBody(response, maximumBytes),
+      finalUrl: response.url || url,
+      contentType: response.headers.get("Content-Type"),
+    }
   }
-  return { data: await readBody(response, maximumBytes), finalUrl: response.url || url, contentType: response.headers.get("Content-Type") }
-}
 
-export const sharePost = (env: FetchEnvironment = pageEnv): ConfigShareTransport => async (method, payload) => {
-  const response = await env.fetch(shareAddress + method, {
-    ...plain, method: "POST", headers: { "Content-Type": "application/json" }, body: payload.slice(), signal: AbortSignal.timeout(patience),
-  })
-  return { status: response.status, body: await readBody(response, maximumReplyBytes) }
-}
+export const sharePost =
+  (env: FetchEnvironment = pageEnv): ConfigShareTransport =>
+  async (method, payload) => {
+    const response = await env.fetch(shareAddress + method, {
+      ...plain,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: payload.slice(),
+      signal: AbortSignal.timeout(patience),
+    })
+    return { status: response.status, body: await readBody(response, maximumReplyBytes) }
+  }
