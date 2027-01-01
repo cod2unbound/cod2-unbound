@@ -179,6 +179,12 @@ int SpPlayerAtGun(SpWorld *w)
                g->mounted && g->owner.generation == player->pose.id.generation;
 }
 
+const char *SpMountedWeapon(SpWorld *w)
+{
+    if (!SpPlayerAtGun(w)) return NULL;
+    return GunFor(&fleet,w->host->entities[0].parent)->def.name;
+}
+
 const char *SpGunFlash(SpWorld *w, SpId id)
 {
     Gun *g = w && fleet.world == w ? GunFor(&fleet,id) : NULL;
