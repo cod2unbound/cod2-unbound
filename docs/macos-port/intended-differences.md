@@ -1450,7 +1450,7 @@ and their reviewed commit.
     {
       "label": "Browser game links and startup arguments",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "bfb0ca0c7fab4b83f4dee39201aa38e760c37531",
+      "reviewed": "a33bb7c9e9a07ac803274835a0a6b8e396613aa5",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -2944,3 +2944,9 @@ restores the controls and shows the error. Startup uses the exception
 name when its message is empty. The download card distinguishes the
 game server from the file host. These edits to the startup script keep
 the order of engine startup, input, server selection and mode checks.
+
+## Browser review of the experimental Windows wait
+
+At `a33bb7c9e` the new call in `common.c` is confined to the native
+Windows client and the build option defaults to off. The hosted loop
+and startup arguments use the same paths as before.
