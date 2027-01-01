@@ -13,6 +13,11 @@
     {
       "action" : "Launch",
       "normal" : "cod2x",
+      "server" : "1.4.7.1-test.3"
+    },
+    {
+      "action" : "Launch",
+      "normal" : "cod2x",
       "server" : null
     },
     {
@@ -24,6 +29,11 @@
       "action" : "ConfirmVersion",
       "normal" : "original",
       "server" : "1.4.6.8"
+    },
+    {
+      "action" : "ConfirmVersion",
+      "normal" : "original",
+      "server" : "1.4.7.1-test.3"
     },
     {
       "action" : "LookUp",
@@ -3649,5 +3659,5 @@
       "problem" : "This start’s command line is 3,901 characters and Original 1.3 takes 3,899. Shorten or remove lines in Extra launch options in Settings › Advanced."
     }
   ],
-  "swiftRevision" : "82f0afda148d58eca50e8f76081448b2a1c38cbc"
+  "swiftRevision" : "95b59c230d98fea047ed7abfaf01fb7936817663"
 }

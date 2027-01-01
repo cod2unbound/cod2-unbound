@@ -28358,6 +28358,243 @@
       "status" : 0
     },
     {
+      "id" : "revision-seven",
+      "output" : "{\"format\":1,\"readable\":true,\"stopped\":\"end\",\"edition\":\"cod2x\",\"version\":\"1.4.7.1-test.3\",\"length\":200000,\"players\":[{\"id\":0,\"name\":\"^2Alpha\",\"team\":\"allies\"},{\"id\":1,\"name\":\"^1\",\"team\":\"axis\"},{\"id\":2,\"name\":\"Watcher\",\"team\":\"spectator\"}],\"parts\":[{\"map\":\"mp_toujane\",\"mode\":\"sd\",\"server\":\"\",\"start\":0,\"end\":100000,\"recorder\":0,\"rounds\":[{\"number\":1,\"start\":0,\"end\":60000,\"until\":70000,\"allies\":1,\"axis\":0},{\"number\":2,\"start\":70000,\"end\":null,\"until\":100000,\"allies\":null,\"axis\":null}],\"kills\":[],\"killCams\":[],\"scoreboard\":null},{\"map\":\"mp_carentan\",\"mode\":\"sd\",\"server\":\"\",\"start\":100000,\"end\":200000,\"recorder\":0,\"rounds\":[{\"number\":1,\"start\":100000,\"end\":160000,\"until\":170000,\"allies\":1,\"axis\":0},{\"number\":2,\"start\":170000,\"end\":null,\"until\":200000,\"allies\":null,\"axis\":null}],\"kills\":[],\"killCams\":[],\"scoreboard\":null}]}",
+      "page" : {
+        "facts" : "CoD2x · 2 maps · 0 players · 3:20",
+        "killCams" : false,
+        "killsTitle" : "Kills",
+        "length" : "3:20",
+        "map" : "mp_toujane",
+        "parts" : [
+          {
+            "columns" : [
+              [
+                "Kills",
+                "Kills"
+              ],
+              [
+                "Deaths",
+                "Deaths"
+              ],
+              [
+                "Head shots",
+                "Head"
+              ],
+              [
+                "First kills",
+                "First"
+              ],
+              [
+                "3+ kills",
+                "3+"
+              ]
+            ],
+            "kills" : [
+
+            ],
+            "map" : "Toujane",
+            "note" : "Nobody else is in this recording.",
+            "rounds" : [
+              {
+                "ended" : "",
+                "length" : "1:00",
+                "number" : 1,
+                "score" : "1 – 0",
+                "spoken" : "Round 1, Allies 1, Axis 0, 1 minute",
+                "start" : 0,
+                "title" : "Round 1 · 0 kills",
+                "why" : ""
+              },
+              {
+                "ended" : "",
+                "length" : "0:30",
+                "number" : 2,
+                "score" : "Cut off",
+                "spoken" : "Round 2, cut off, 30 seconds",
+                "start" : 70000,
+                "title" : "Round 2 · 0 kills",
+                "why" : ""
+              }
+            ],
+            "scoreboard" : false,
+            "teams" : [
+              {
+                "name" : null,
+                "players" : [
+                  {
+                    "about" : "made this recording",
+                    "figures" : [
+                      [
+                        "Kills",
+                        "0"
+                      ],
+                      [
+                        "Deaths",
+                        "0"
+                      ],
+                      [
+                        "Head shots",
+                        "0"
+                      ],
+                      [
+                        "First kills",
+                        "0"
+                      ],
+                      [
+                        "3+ rounds",
+                        "0"
+                      ],
+                      [
+                        "Shots",
+                        "–"
+                      ]
+                    ],
+                    "madeRecording" : true,
+                    "name" : "^2Alpha",
+                    "rounds" : [
+                      "Round 1, 0 kills",
+                      "Round 2, 0 kills"
+                    ],
+                    "row" : [
+                      0,
+                      0,
+                      0,
+                      0,
+                      0
+                    ],
+                    "shotsNote" : "The server sent ⁨Alpha⁩, who made this recording, no shots of this player, so how many there were isn’t known.",
+                    "shotsTitle" : "Own shots",
+                    "spoken" : "Alpha, made this recording, 0 kills, 0 deaths, 0 head shots, 0 first kills, 0 rounds with 3 or more kills",
+                    "weapons" : [
+
+                    ],
+                    "weaponsNote" : "No kills."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "columns" : [
+              [
+                "Kills",
+                "Kills"
+              ],
+              [
+                "Deaths",
+                "Deaths"
+              ],
+              [
+                "Head shots",
+                "Head"
+              ],
+              [
+                "First kills",
+                "First"
+              ],
+              [
+                "3+ kills",
+                "3+"
+              ]
+            ],
+            "kills" : [
+
+            ],
+            "map" : "Carentan",
+            "note" : "Nobody else is in this recording.",
+            "rounds" : [
+              {
+                "ended" : "",
+                "length" : "1:00",
+                "number" : 1,
+                "score" : "1 – 0",
+                "spoken" : "Round 1, Allies 1, Axis 0, 1 minute",
+                "start" : 100000,
+                "title" : "Round 1 · 0 kills",
+                "why" : ""
+              },
+              {
+                "ended" : "",
+                "length" : "0:30",
+                "number" : 2,
+                "score" : "Cut off",
+                "spoken" : "Round 2, cut off, 30 seconds",
+                "start" : 170000,
+                "title" : "Round 2 · 0 kills",
+                "why" : ""
+              }
+            ],
+            "scoreboard" : false,
+            "teams" : [
+              {
+                "name" : null,
+                "players" : [
+                  {
+                    "about" : "made this recording",
+                    "figures" : [
+                      [
+                        "Kills",
+                        "0"
+                      ],
+                      [
+                        "Deaths",
+                        "0"
+                      ],
+                      [
+                        "Head shots",
+                        "0"
+                      ],
+                      [
+                        "First kills",
+                        "0"
+                      ],
+                      [
+                        "3+ rounds",
+                        "0"
+                      ],
+                      [
+                        "Shots",
+                        "–"
+                      ]
+                    ],
+                    "madeRecording" : true,
+                    "name" : "^2Alpha",
+                    "rounds" : [
+                      "Round 1, 0 kills",
+                      "Round 2, 0 kills"
+                    ],
+                    "row" : [
+                      0,
+                      0,
+                      0,
+                      0,
+                      0
+                    ],
+                    "shotsNote" : "The server sent ⁨Alpha⁩, who made this recording, no shots of this player, so how many there were isn’t known.",
+                    "shotsTitle" : "Own shots",
+                    "spoken" : "Alpha, made this recording, 0 kills, 0 deaths, 0 head shots, 0 first kills, 0 rounds with 3 or more kills",
+                    "weapons" : [
+
+                    ],
+                    "weaponsNote" : "No kills."
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "server" : "",
+        "title" : "Toujane · Search & Destroy"
+      },
+      "saved" : {
+        "json" : "{\n  \"format\": \"CoD2 Unbound recording statistics\",\n  \"version\": 1,\n  \"recording\": \"round \\\"one\\\".dm_1\",\n  \"edition\": \"cod2x\",\n  \"gameVersion\": \"1.4.7.1-test.3\",\n  \"length\": 200000,\n  \"complete\": true,\n  \"killsMayBeMissing\": false,\n  \"maps\": [\n    {\n      \"map\": \"mp_toujane\",\n      \"mapName\": \"Toujane\",\n      \"mode\": \"sd\",\n      \"server\": \"\",\n      \"start\": 0,\n      \"end\": 100000,\n      \"rounds\": [\n        {\n          \"number\": 1,\n          \"start\": 0,\n          \"end\": 60000,\n          \"winner\": null,\n          \"how\": null,\n          \"allies\": 1,\n          \"axis\": 0\n        },\n        {\n          \"number\": 2,\n          \"start\": 70000,\n          \"end\": null,\n          \"winner\": null,\n          \"how\": null,\n          \"allies\": null,\n          \"axis\": null\n        }\n      ],\n      \"kills\": [],\n      \"players\": [\n        {\n          \"id\": 0,\n          \"name\": \"Alpha\",\n          \"team\": null,\n          \"madeRecording\": true,\n          \"score\": null,\n          \"kills\": 0,\n          \"deaths\": 0,\n          \"headShots\": 0,\n          \"meleeKills\": 0,\n          \"grenadeKills\": 0,\n          \"firstKills\": 0,\n          \"roundsWith3Kills\": 0,\n          \"teamKills\": null,\n          \"shots\": null,\n          \"shotsAtLeast\": null,\n          \"grenadesThrown\": null,\n          \"grenadesThrownAtLeast\": null,\n          \"weapons\": [],\n          \"rounds\": [\n            {\n              \"number\": 1,\n              \"kills\": 0,\n              \"grenadeKills\": 0,\n              \"result\": null\n            },\n            {\n              \"number\": 2,\n              \"kills\": 0,\n              \"grenadeKills\": 0,\n              \"result\": null\n            }\n          ]\n        }\n      ]\n    },\n    {\n      \"map\": \"mp_carentan\",\n      \"mapName\": \"Carentan\",\n      \"mode\": \"sd\",\n      \"server\": \"\",\n      \"start\": 100000,\n      \"end\": 200000,\n      \"rounds\": [\n        {\n          \"number\": 1,\n          \"start\": 100000,\n          \"end\": 160000,\n          \"winner\": null,\n          \"how\": null,\n          \"allies\": 1,\n          \"axis\": 0\n        },\n        {\n          \"number\": 2,\n          \"start\": 170000,\n          \"end\": null,\n          \"winner\": null,\n          \"how\": null,\n          \"allies\": null,\n          \"axis\": null\n        }\n      ],\n      \"kills\": [],\n      \"players\": [\n        {\n          \"id\": 0,\n          \"name\": \"Alpha\",\n          \"team\": null,\n          \"madeRecording\": true,\n          \"score\": null,\n          \"kills\": 0,\n          \"deaths\": 0,\n          \"headShots\": 0,\n          \"meleeKills\": 0,\n          \"grenadeKills\": 0,\n          \"firstKills\": 0,\n          \"roundsWith3Kills\": 0,\n          \"teamKills\": null,\n          \"shots\": null,\n          \"shotsAtLeast\": null,\n          \"grenadesThrown\": null,\n          \"grenadesThrownAtLeast\": null,\n          \"weapons\": [],\n          \"rounds\": [\n            {\n              \"number\": 1,\n              \"kills\": 0,\n              \"grenadeKills\": 0,\n              \"result\": null\n            },\n            {\n              \"number\": 2,\n              \"kills\": 0,\n              \"grenadeKills\": 0,\n              \"result\": null\n            }\n          ]\n        }\n      ]\n    }\n  ]\n}\n",
+        "table" : "﻿\"Map\",\"Player\",\"Team\",\"Made the recording\",\"Score\",\"Kills\",\"Deaths\",\"Head shots\",\"Melee kills\",\"Grenade kills\",\"First kills\",\"Rounds with 3 or more kills\",\"Team kills\",\"Shots\",\"Shots at least\",\"Grenades thrown\",\"Grenades thrown at least\"\r\n\"Toujane\",\"Alpha\",\"\",\"Yes\",,0,0,0,0,0,0,0,,,,,\r\n\"Carentan\",\"Alpha\",\"\",\"Yes\",,0,0,0,0,0,0,0,,,,,\r\n"
+      },
+      "state" : "facts",
+      "status" : 0
+    },
+    {
       "id" : "too-long-second-map",
       "output" : "{\"format\":1,\"readable\":true,\"stopped\":\"limit\",\"edition\":\"cod2x\",\"version\":\"1.4.6.8\",\"length\":200000,\"players\":[{\"id\":0,\"name\":\"^2Alpha\",\"team\":\"allies\"},{\"id\":1,\"name\":\"^1\",\"team\":\"axis\"},{\"id\":2,\"name\":\"Watcher\",\"team\":\"spectator\"}],\"parts\":[{\"map\":\"mp_toujane\",\"mode\":\"sd\",\"server\":\"\",\"start\":0,\"end\":100000,\"recorder\":0,\"rounds\":[{\"number\":1,\"start\":0,\"end\":60000,\"until\":70000,\"allies\":1,\"axis\":0},{\"number\":2,\"start\":70000,\"end\":null,\"until\":100000,\"allies\":null,\"axis\":null}],\"kills\":[],\"killCams\":[],\"scoreboard\":null},{\"map\":\"mp_carentan\",\"mode\":\"sd\",\"server\":\"\",\"start\":100000,\"end\":200000,\"recorder\":0,\"rounds\":[{\"number\":1,\"start\":100000,\"end\":160000,\"until\":170000,\"allies\":1,\"axis\":0},{\"number\":2,\"start\":170000,\"end\":null,\"until\":200000,\"allies\":null,\"axis\":null}],\"kills\":[],\"killCams\":[],\"scoreboard\":null}]}",
       "page" : {
@@ -29151,7 +29388,7 @@
     "note" : "Missing values stay blank. The file includes player names. You can include recorded chat in JSON.",
     "title" : "Save the statistics"
   },
-  "swiftRevision" : "82f0afda148d58eca50e8f76081448b2a1c38cbc",
+  "swiftRevision" : "95b59c230d98fea047ed7abfaf01fb7936817663",
   "texts" : [
     {
       "runs" : [
