@@ -465,7 +465,7 @@ function lifecycle(hidden = false, schedule = setTimeout, overrides = {}) {
   const shell = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
   const notice = {hidden:true};
   const stopped = [];
-  const handlers = shell.slice(shell.indexOf('let localServerRunning ='), shell.indexOf('let gameWantsMouse'));
+  const handlers = shell.slice(shell.indexOf('let localServerRunning ='), shell.indexOf('let touchCapture;'));
   const complete = shell.slice(shell.indexOf('connectionEventComplete:'), shell.indexOf('      renderFrame: frameMeter()'));
   const client = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
   const Module = runInNewContext(handlers + `

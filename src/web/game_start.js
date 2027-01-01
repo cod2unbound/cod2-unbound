@@ -1,6 +1,490 @@
 // Generated from launcher/src/game/start.ts by launcher/scripts/build.mjs.
 var GameStart = (function(exports) {
 	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
+	// src/game/input.ts
+	function control(id) {
+		const element = document.getElementById(id);
+		if (!element) throw new Error("Missing game control " + id);
+		return element;
+	}
+	function movementKey(event) {
+		if (event.location === 3) {
+			if (event.code === "NumpadEnter") return 255;
+			if (event.code === "NumpadDecimal") return 110;
+			if (/^Numpad[0-9]$/.test(event.code)) return 96 + Number(event.code[6]);
+		}
+		return event.keyCode;
+	}
+	function installInput(page) {
+		const { canvas, signal, acceptsGameInput, startCard, voiceInput } = page;
+		const { keyboard } = navigator;
+		let gameWantsMouse = false;
+		let rawMouse = false;
+		let movementBindings;
+		let captureAttempt = null;
+		function cancelCaptureAttempt() {
+			if (captureAttempt?.timer !== void 0) clearTimeout(captureAttempt.timer);
+			captureAttempt = null;
+		}
+		function captureFocused(selectionKey) {
+			return document.hasFocus() && (selectionKey ? document.activeElement === canvas : canvas.matches(":hover"));
+		}
+		function requestCapture(attempt, raw) {
+			if (attempt !== captureAttempt || !gameWantsMouse || !acceptsGameInput() || document.hidden || document.pointerLockElement || typeof canvas.requestPointerLock !== "function") return;
+			function refused() {
+				if (attempt !== captureAttempt) return;
+				attempt.onError = void 0;
+				attempt.asking = false;
+				if (raw) return requestCapture(attempt, false);
+				if (attempt.retried) {
+					if (!attempt.fromMenu) cancelCaptureAttempt();
+					return;
+				}
+				attempt.retried = true;
+				attempt.timer = setTimeout(() => {
+					if (attempt !== captureAttempt) return;
+					attempt.timer = void 0;
+					if (!captureFocused(attempt.selectionKey) || attempt.activation && !attempt.activation.isActive) return cancelCaptureAttempt();
+					requestCapture(attempt, rawMouse);
+				}, 1100);
+			}
+			attempt.asking = true;
+			try {
+				const result = raw ? canvas.requestPointerLock({ unadjustedMovement: true }) : canvas.requestPointerLock();
+				if (result !== void 0) result.catch(refused);
+				else attempt.onError = refused;
+			} catch {
+				refused();
+			}
+		}
+		function changeCapture() {
+			try {
+				canvas.requestPointerLock(rawMouse ? { unadjustedMovement: true } : void 0)?.catch(() => {});
+			} catch {}
+		}
+		function rememberPlayGesture(selectionKey = false, pointerId) {
+			if (page.connectionState !== 8 || !acceptsGameInput() || !document.hasFocus() || document.hidden) return;
+			cancelCaptureAttempt();
+			const activation = navigator.userActivation;
+			captureAttempt = {
+				menu: true,
+				activation,
+				selectionKey,
+				pointerId,
+				timer: setTimeout(cancelCaptureAttempt, activation?.isActive ? 5e3 : 500)
+			};
+		}
+		canvas.addEventListener("pointerdown", (event) => {
+			if (!event.isTrusted || document.pointerLockElement) return;
+			cancelCaptureAttempt();
+			if (!gameWantsMouse) {
+				if (event.button === 0 && event.pointerType === "mouse") rememberPlayGesture(false, event.pointerId);
+				return;
+			}
+			if (event.pointerType === "mouse" && event.button === 0 && typeof canvas.requestPointerLock === "function" && acceptsGameInput()) {
+				event.preventDefault();
+				canvas.focus({ preventScroll: true });
+			}
+			captureAttempt = {};
+			requestCapture(captureAttempt, rawMouse);
+		});
+		canvas.addEventListener("pointerup", (event) => {
+			if (!event.isTrusted || event.pointerType !== "mouse" || event.button !== 0 || !captureAttempt?.retried || captureAttempt.pointerId !== event.pointerId || page.connectionState !== 8 || !captureFocused(false)) return;
+			cancelCaptureAttempt();
+			captureAttempt = {};
+			requestCapture(captureAttempt, rawMouse);
+		});
+		canvas.addEventListener("pointerleave", cancelCaptureAttempt);
+		document.addEventListener("pointerlockerror", () => captureAttempt?.onError?.());
+		function waitForMovement() {
+			cancelCaptureAttempt();
+			if (gameWantsMouse && movementBindings && page.connectionState === 8) captureAttempt = {
+				fromMenu: true,
+				retried: true,
+				movement: movementBindings
+			};
+		}
+		let recordingWaits = false;
+		let toldFreesMouse = false;
+		const watchRecording = control("watchRecording");
+		const watchButton = control("watchButton");
+		const freesMouse = control("freesMouse");
+		function recordingStarted() {
+			recordingWaits = !navigator.userActivation?.hasBeenActive;
+			return recordingWaits;
+		}
+		function watchNow() {
+			recordingWaits = false;
+			watchRecording.hidden = true;
+			page.engine._cod2_web_watch();
+			canvas.focus();
+		}
+		watchButton.onclick = watchNow;
+		function showRecording(state) {
+			if (!recordingWaits) return;
+			if (state === 8 && navigator.userActivation?.hasBeenActive) return watchNow();
+			watchRecording.hidden = state !== 8;
+			if (state === 8) watchButton.focus();
+		}
+		function tellFreesMouse(captured) {
+			if (!captured) {
+				freesMouse.hidden = true;
+				return;
+			}
+			if (toldFreesMouse) return;
+			toldFreesMouse = true;
+			freesMouse.hidden = false;
+			setTimeout(() => {
+				freesMouse.hidden = true;
+			}, 8e3);
+		}
+		let recordingCamera = false;
+		function setGameMouseCapture(wanted, raw, movement) {
+			gameWantsMouse = wanted;
+			const rawChanged = raw !== rawMouse;
+			rawMouse = raw;
+			if (wanted && rawChanged && document.pointerLockElement === canvas) changeCapture();
+			page.showHost();
+			movementBindings = wanted ? movement : void 0;
+			if (page.touchCapture) return page.touchCapture(wanted);
+			if (wanted && captureAttempt?.escape) return waitForMovement();
+			if (wanted && captureAttempt?.menu) {
+				const { activation, selectionKey, pointerId } = captureAttempt;
+				cancelCaptureAttempt();
+				if (activation && !activation.isActive) return;
+				if (page.connectionState === 8 && captureFocused(selectionKey)) {
+					captureAttempt = {
+						fromMenu: true,
+						selectionKey,
+						activation,
+						pointerId,
+						movement
+					};
+					requestCapture(captureAttempt, rawMouse);
+				}
+			}
+			if (wanted && recordingCamera && !captureAttempt && !document.pointerLockElement && document.activeElement === canvas) {
+				captureAttempt = {
+					fromMenu: true,
+					selectionKey: true,
+					movement
+				};
+				requestCapture(captureAttempt, rawMouse);
+			}
+			if (!wanted) {
+				cancelCaptureAttempt();
+				cancelUnlockEscape();
+			}
+			if (!wanted && document.pointerLockElement === canvas) document.exitPointerLock();
+		}
+		let usedPointerLock = false;
+		const recentMotion = [];
+		let pendingMotion = null, replayMotion = null;
+		function clearMotion() {
+			recentMotion.length = 0;
+			pendingMotion = null;
+		}
+		window.addEventListener("mousemove", (event) => {
+			if (event === replayMotion || event.target !== canvas) return;
+			if (!gameWantsMouse) {
+				clearMotion();
+				if (document.pointerLockElement === canvas) event.stopPropagation();
+				return;
+			}
+			if (document.pointerLockElement !== canvas) {
+				clearMotion();
+				if (usedPointerLock) event.stopPropagation();
+				return;
+			}
+			const now = event.timeStamp;
+			const size = Math.max(Math.abs(event.movementX || 0), Math.abs(event.movementY || 0));
+			if (!size) return;
+			while (recentMotion.length && now - recentMotion[0].at > 100) recentMotion.shift();
+			if (pendingMotion) {
+				const previous = pendingMotion;
+				pendingMotion = null;
+				if (now - previous.timeStamp <= 40 && size >= 64) {
+					replayMotion = new MouseEvent("mousemove", previous);
+					canvas.dispatchEvent(replayMotion);
+					replayMotion = null;
+					clearMotion();
+				}
+			}
+			if (size >= 384 && recentMotion.length >= 3 && recentMotion.every((m) => size > 8 * m.size)) {
+				pendingMotion = event;
+				event.stopPropagation();
+				return;
+			}
+			recentMotion.push({
+				at: now,
+				size
+			});
+		}, {
+			capture: true,
+			passive: true,
+			signal
+		});
+		window.addEventListener("keydown", (event) => startCard.press(event), {
+			capture: true,
+			signal
+		});
+		let hadPointerLock = false;
+		let escapePressed = false;
+		let escapeReleaseArmed = false;
+		let unlockEscape;
+		function cancelUnlockEscape() {
+			if (unlockEscape !== void 0) clearTimeout(unlockEscape);
+			unlockEscape = void 0;
+		}
+		const sideButtons = /* @__PURE__ */ new Set();
+		function sideButton(event) {
+			const { button, type } = event;
+			if (!event.isTrusted || button !== 3 && button !== 4) return;
+			const release = type === "mouseup" && sideButtons.has(button);
+			if (!release && (event.target !== canvas || !acceptsGameInput())) return;
+			event.preventDefault();
+			if (type === "mousedown" && !sideButtons.has(button)) {
+				sideButtons.add(button);
+				page.engine._cod2_web_side_button(button, 1);
+			} else if (release) {
+				sideButtons.delete(button);
+				page.engine._cod2_web_side_button(button, 0);
+			}
+		}
+		function releaseSideButtons() {
+			for (const button of sideButtons) page.engine._cod2_web_side_button(button, 0);
+			sideButtons.clear();
+		}
+		signal.addEventListener("abort", () => sideButtons.clear());
+		for (const type of [
+			"mousedown",
+			"mouseup",
+			"auxclick"
+		]) window.addEventListener(type, sideButton, {
+			capture: true,
+			signal
+		});
+		for (const type of [
+			"mousedown",
+			"mouseup",
+			"keydown",
+			"keyup"
+		]) window.addEventListener(type, (event) => voiceInput.input(event, type.endsWith("down")), {
+			capture: true,
+			signal
+		});
+		document.addEventListener("keydown", (event) => {
+			const menuKey = !gameWantsMouse && !document.pointerLockElement && event.target === canvas && event.isTrusted && !event.repeat && !event.isComposing && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
+			if (menuKey) {
+				const selectionKey = event.key === "Enter" || /^[0-9]$/.test(event.key);
+				if (selectionKey || event.code === "Backquote" || event.key === "`" || event.key === "~") rememberPlayGesture(selectionKey);
+			}
+			if (gameWantsMouse && captureAttempt?.fromMenu && captureAttempt.retried && event.target === canvas && event.isTrusted && !event.repeat && !event.isComposing && !event.altKey && !event.ctrlKey && !event.metaKey && page.connectionState === 8 && captureAttempt.movement?.[movementKey(event)] && captureFocused(true)) {
+				cancelCaptureAttempt();
+				captureAttempt = {};
+				requestCapture(captureAttempt, rawMouse);
+			}
+			if (event.key === "Tab" && event.target === canvas && acceptsGameInput() && !event.altKey && !event.ctrlKey && !event.metaKey) event.preventDefault();
+			if (event.key === "Escape") {
+				if (event.repeat && acceptsGameInput()) {
+					event.stopPropagation();
+					return;
+				}
+				escapeReleaseArmed = false;
+				cancelCaptureAttempt();
+				cancelUnlockEscape();
+				if (menuKey && page.connectionState === 8 && acceptsGameInput() && !document.hidden && captureFocused(true)) captureAttempt = {
+					escape: true,
+					timer: setTimeout(cancelCaptureAttempt, 500)
+				};
+				escapePressed = true;
+			}
+		}, true);
+		document.addEventListener("keyup", (event) => {
+			if (event.key !== "Escape") return;
+			const missed = escapeReleaseArmed && event.isTrusted && event.target === canvas;
+			escapeReleaseArmed = false;
+			escapePressed = false;
+			const captured = gameWantsMouse && document.pointerLockElement === canvas;
+			const menu = !gameWantsMouse && !document.pointerLockElement && document.fullscreenElement;
+			if (missed && (captured || menu) && page.connectionState === 8 && !document.hidden && captureFocused(true) && acceptsGameInput()) page.engine._cod2_web_escape();
+		}, true);
+		document.addEventListener("pointerlockchange", () => {
+			cancelCaptureAttempt();
+			cancelUnlockEscape();
+			const locked = document.pointerLockElement === canvas;
+			if (locked && (!gameWantsMouse || !acceptsGameInput())) {
+				document.exitPointerLock();
+				return;
+			}
+			tellFreesMouse(locked && recordingCamera);
+			const openedMenu = hadPointerLock && !locked && !gameWantsMouse && !!document.fullscreenElement;
+			escapeReleaseArmed = !escapePressed && (locked || openedMenu);
+			clearMotion();
+			if (locked) usedPointerLock = true;
+			else {
+				releaseSideButtons();
+				voiceInput.reset();
+			}
+			if (hadPointerLock && !locked && gameWantsMouse && !escapePressed && !fullscreenAsking && acceptsGameInput()) unlockEscape = setTimeout(() => {
+				unlockEscape = void 0;
+				if (!document.hidden && document.hasFocus() && !document.pointerLockElement && gameWantsMouse && acceptsGameInput()) {
+					waitForMovement();
+					page.engine._cod2_web_escape();
+				}
+			}, 16);
+			if (hadPointerLock && !locked) refreshHiddenCursor();
+			hadPointerLock = locked;
+			if (fullscreenTries) goFullscreen();
+		});
+		function refreshHiddenCursor() {
+			canvas.dataset.unlocking = "";
+			requestAnimationFrame(() => setTimeout(() => {
+				delete canvas.dataset.unlocking;
+			}, 250));
+		}
+		function clearGameKeys() {
+			escapeReleaseArmed = false;
+			cancelCaptureAttempt();
+			cancelUnlockEscape();
+			releaseSideButtons();
+			voiceInput.reset();
+			escapePressed = false;
+			if (acceptsGameInput()) page.engine._cod2_web_input_blur();
+		}
+		window.addEventListener("blur", clearGameKeys);
+		document.addEventListener("visibilitychange", () => {
+			if (document.hidden) clearGameKeys();
+		});
+		document.addEventListener("paste", (event) => {
+			if (!acceptsGameInput() || document.activeElement !== canvas) return;
+			const line = event.clipboardData?.getData("text/plain")?.split(/[\r\n\t]/, 1)[0];
+			if (!line) return;
+			event.preventDefault();
+			for (const c of line.slice(0, 255)) page.engine._cod2_web_paste_char(c.codePointAt(0) ?? 0);
+		});
+		const fullscreenButton = control("enterFullscreen");
+		let toldScreen = null, screenTimer;
+		function trueScreen() {
+			if (!toldScreen || page.failed || !document.fullscreenElement) return;
+			const { width, height } = toldScreen, scale = window.devicePixelRatio || 1;
+			toldScreen = null;
+			if (Math.abs(window.innerWidth * scale - width) > 1 || Math.abs(window.innerHeight * scale - height) > 1) page.engine._cod2_web_fit_display();
+		}
+		function lookAtScreen() {
+			clearTimeout(screenTimer);
+			if (toldScreen && document.fullscreenElement) screenTimer = setTimeout(trueScreen, 500);
+		}
+		window.addEventListener("resize", lookAtScreen, { signal });
+		let fullscreenWanted = false, fullscreenRefused = false, fullscreenAsking = false;
+		let fullscreenTries = 0, fullscreenTimer, gamePress = null;
+		function offerFullscreen() {
+			fullscreenButton.hidden = page.failed || signal.aborted || !document.fullscreenEnabled || !!document.fullscreenElement || !fullscreenWanted || !fullscreenRefused || !!document.pointerLockElement;
+		}
+		document.addEventListener("pointerlockchange", offerFullscreen, { signal });
+		function goFullscreen(waited = false) {
+			clearTimeout(fullscreenTimer);
+			const attempt = captureAttempt, active = navigator.userActivation?.isActive !== false;
+			if (attempt && (attempt.asking || attempt.timer !== void 0 && !attempt.escape && !(attempt.menu && waited)) && active && --fullscreenTries > 0) {
+				fullscreenTimer = setTimeout(() => goFullscreen(true), 250);
+				return;
+			}
+			fullscreenTries = 0;
+			if (active && acceptsGameInput() && !document.hidden) enterFullscreen();
+		}
+		function askForMouse() {
+			if (page.touchCapture || document.pointerLockElement || captureAttempt) return;
+			waitForMovement();
+			if (captureAttempt) requestCapture(captureAttempt, rawMouse);
+		}
+		async function enterFullscreen() {
+			if (!fullscreenWanted || fullscreenAsking || !document.fullscreenEnabled || document.fullscreenElement) return;
+			if (captureAttempt?.menu) captureAttempt.activation = null;
+			fullscreenAsking = true;
+			try {
+				await document.documentElement.requestFullscreen();
+			} catch {}
+			fullscreenAsking = false;
+			const granted = !!document.fullscreenElement;
+			if (page.failed || !fullscreenWanted) {
+				if (granted) await document.exitFullscreen().catch(() => {});
+				return;
+			}
+			fullscreenButton.textContent = fullscreenRefused && !granted ? "Try Full Screen Again" : "Full Screen";
+			fullscreenRefused = !granted;
+			offerFullscreen();
+			if (!granted) return;
+			canvas.focus();
+			askForMouse();
+			try {
+				await keyboard?.lock(["Escape"]);
+			} catch {}
+		}
+		fullscreenButton.onclick = () => enterFullscreen();
+		function pressedGame() {
+			if (!fullscreenWanted || document.fullscreenElement || !document.fullscreenEnabled) return;
+			if (fullscreenRefused && document.pointerLockElement) return;
+			askForMouse();
+			fullscreenTries = 16;
+			goFullscreen();
+		}
+		const intoGame = (event) => event.isTrusted && !startCard.active;
+		window.addEventListener("pointerdown", (event) => {
+			gamePress = intoGame(event) && event.target === canvas && event.button === 0 ? event.pointerId : null;
+		}, { signal });
+		window.addEventListener("pointerup", (event) => {
+			const whole = gamePress !== null && gamePress === event.pointerId && event.target === canvas;
+			gamePress = null;
+			if (whole && intoGame(event)) pressedGame();
+		}, { signal });
+		window.addEventListener("keydown", (event) => {
+			if (event.key === "Escape") {
+				clearTimeout(fullscreenTimer);
+				fullscreenTries = 0;
+			}
+			if (intoGame(event) && event.target === canvas && !event.repeat && !event.isComposing && !event.altKey && !event.ctrlKey && !event.metaKey && !/^(?:Escape|F\d+)$/.test(event.key)) pressedGame();
+		}, { signal });
+		function configureFullscreen(wanted) {
+			toldScreen = page.engine.toldWidth ? {
+				width: page.engine.toldWidth,
+				height: page.engine.toldHeight ?? 0
+			} : null;
+			page.engine.toldWidth = 0;
+			fullscreenWanted = wanted;
+			if (!wanted) fullscreenRefused = false;
+			offerFullscreen();
+			if (!wanted && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+		}
+		signal.addEventListener("abort", () => {
+			setGameMouseCapture(false, false);
+			watchRecording.hidden = freesMouse.hidden = true;
+			configureFullscreen(false);
+		});
+		document.addEventListener("fullscreenchange", () => {
+			lookAtScreen();
+			if (document.fullscreenElement) return;
+			keyboard?.unlock?.();
+			offerFullscreen();
+			if (!acceptsGameInput() || document.hidden || document.pointerLockElement) return;
+			refreshHiddenCursor();
+			waitForMovement();
+		});
+		return {
+			get wantsMouse() {
+				return gameWantsMouse;
+			},
+			refreshHiddenCursor,
+			callbacks: {
+				setGameMouseCapture,
+				recordingStarted,
+				recordingCamera(on) {
+					recordingCamera = on;
+				},
+				showRecording,
+				configureFullscreen
+			}
+		};
+	}
 	// src/game/home.ts
 	function acquireHome(mount, waiting, mounted) {
 		if (!navigator.locks) return Promise.reject(/* @__PURE__ */ new Error("This browser needs Web Locks to protect saved player profiles."));
@@ -143,6 +627,7 @@ var GameStart = (function(exports) {
 	}
 	exports.acquireHome = acquireHome;
 	exports.currentBuild = currentBuild;
+	exports.installInput = installInput;
 	exports.loadEngine = loadEngine;
 	exports.mountHome = mountHome;
 	exports.verifiedFile = verifiedFile;

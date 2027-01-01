@@ -587,7 +587,7 @@ function gamePage({origin = 'https://game.example/', home = 'https://game.exampl
       _cod2_web_match_address:(...ip) => lines.push(['address', ...ip]), ccall:(name, _type, _types, args) => lines.push([name, ...args]),
       ...(cod2x ? {_cod2_set_local_identity() {}} : {})}, transport:{}, canvas:{focus() {}},
     sessionStorage:{getItem:key => notes.get(key) ?? null, setItem:(key, value) => notes.set(key, value), removeItem:key => notes.delete(key)},
-    enableBackgroundHost() {}, connectionState:8, gameWantsMouse:false, acceptsGameInput:() => true, leavingPage:false, leavingFor:undefined,
+    enableBackgroundHost() {}, connectionState:8, input:{wantsMouse:false}, acceptsGameInput:() => true, leavingPage:false, leavingFor:undefined,
     CoD2GameHost:class { constructor(options) { made.push(options); } serverRunning(value) { running.push(value); } },
     CoD2HostPanel:class { constructor(options) { Object.assign(this, options); } show() {} }};
   const state = shell.slice(shell.indexOf('async function localServerState'), shell.indexOf('let connectionState = 0;'));
@@ -613,9 +613,9 @@ test('the game page hands its server lines to the game and links to the address'
   assert.deepEqual(first.running, [true, false]);
   const {free, menu} = first.context.cod2HostPanel;
   assert.deepEqual([free(), menu()], [true, false]);
-  first.context.gameWantsMouse = true;
+  first.context.input.wantsMouse = true;
   assert.equal(free(), false);
-  first.context.gameWantsMouse = false;
+  first.context.input.wantsMouse = false;
   first.context.connectionState = 0;
   assert.deepEqual([free(), menu()], [false, true]);
 });
@@ -953,7 +953,7 @@ test('leaving from a card closes the game first, so that the profile is saved', 
 });
 
 test('a lost server shows its reason only to a player who was on it', () => {
-  const block = shell.slice(shell.indexOf('transport.onDisconnect ='), shell.indexOf('let gameWantsMouse'));
+  const block = shell.slice(shell.indexOf('transport.onDisconnect ='), shell.indexOf('let touchCapture;'));
   const run = overrides => {
     const cards = [], calls = [];
     const context = {voiceInput:{reset() {}}, stopBackgroundClock() {}, localServerRunning:false, failed:false, connectionState:8,
@@ -972,11 +972,11 @@ test('a lost server shows its reason only to a player who was on it', () => {
 });
 
 test('the game page tells the panel about every change of the mouse, the connection and the server', () => {
-  for (const [from, to] of [['function setGameMouseCapture', 'if (wanted && captureAttempt?.escape)'],
-                            ['clientState: function', 'if (failed) return;'],
+  assert.match(shell, /showHost\(\) \{ globalThis\.cod2HostPanel\?\.show\(\); \}/);
+  for (const [from, to] of [['clientState: function', 'if (failed) return;'],
                             ["const revealingGame = overlay", 'canvas.focus()']])
     assert.match(shell.slice(shell.indexOf(from), shell.indexOf(to, shell.indexOf(from))), /cod2HostPanel\?\.show\(\)/);
-  assert.match(shell.slice(shell.indexOf('transport.onDisconnect ='), shell.indexOf('let gameWantsMouse')),
+  assert.match(shell.slice(shell.indexOf('transport.onDisconnect ='), shell.indexOf('let touchCapture;')),
     /if \(localServerRunning\) gameHost\?\.disconnected\(\)/);
   assert.match(shell.slice(shell.indexOf('gameQuit() {'), shell.indexOf('archiveProgress:')),
     /cod2HostPanel\?\.remove\(\)[^]*transport\.close\(\)/);

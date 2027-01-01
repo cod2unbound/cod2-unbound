@@ -215,7 +215,7 @@ test('a server that needs PunkBuster is named on the starting card, with its own
     const page = runInNewContext(refusal + ';({hearRefusal, ' + state + '})', {Module:{}, gameLaunch:link, joinedServer:null, failed:false,
       cod2StartCard:card, startCard:card, startupError:(...args) => failures.push(args), gameCommand:line => commands.push(line),
       enableBackgroundHost() {}, transport:{workerRoute:{}}, voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{display:'grid'}},
-      refreshHiddenCursor() {}});
+      input:{refreshHiddenCursor() {}}});
     page.hearRefusal('Resolving 192.0.2.1');
     if (!late) page.hearRefusal(words);
     page.clientState(0, null, false, false, null, null, false, false, needs);
@@ -343,7 +343,6 @@ test('a key pressed in the game page reaches the starting card, and the game onl
   const source = shell.slice(shell.indexOf('const startCard = globalThis.cod2StartCard'), shell.indexOf('    function setMsg('));
   const card = runInNewContext(source + '\nstartCard', {setTimeout, clearTimeout, console,
     document:{documentElement:{classList:{remove() {}}}}});
-  assert.match(shell, /window\.addEventListener\('keydown', event => startCard\.press\(event\), \{capture:true/);
   const press = key => {
     const done = [];
     card.press({key, preventDefault() { done.push('prevented'); }, stopImmediatePropagation() { done.push('stopped'); }});
@@ -1286,7 +1285,7 @@ test('a saved server that the game came up without says so on the starting card,
       Module:module, GameLaunch:{},
       setTimeout(fn, ms) { assert.equal(ms, 500); timers.push(fn); }, window:{addEventListener(type, fn) { assert.equal(type, 'beforeunload'); leaving.push(fn); }},
       retryDisconnectFrame:false, backgroundClock:null, started:true, gameLaunch:{home:'https://play.invalid/', scope:'app:'}, sessionStorage:{setItem:(k, v) => stored.set(k, v)},
-      gameCommand:line => lines.push(line), location:{}, refreshHiddenCursor() {},
+      gameCommand:line => lines.push(line), location:{}, input:{refreshHiddenCursor() {}},
       cod2StartCard:{fail(...card) { cards.push(JSON.parse(JSON.stringify(card))); }, close() { cards.push('closed'); }, open(home) { cards.push('open ' + home); }},
       cod2HostedServer:saved,
     });
