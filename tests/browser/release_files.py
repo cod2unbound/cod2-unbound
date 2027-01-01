@@ -3,6 +3,7 @@ import asyncio
 import base64
 import hashlib
 import json
+import os
 import re
 import socket
 import sys
@@ -50,7 +51,13 @@ class Rules(unittest.TestCase):
     def test_the_pinned_release_is_the_desktops(self):
         source = (ROOT / 'launcher/Core.swift').read_text('utf-8')
 
+        if os.environ.get('COD2_CODX_147') != '1':
+            source = re.sub(r'#if COD2_CODX_147\n[^#]*?#else\n', '', source)
+
         def pinned(name):
+            if name == 'releaseURL' and os.environ.get('COD2_CODX_147') == '1':
+                literal = re.search(r'static let releaseURL = URL\(string: "([^"]+)"', source)[1]
+                return literal.replace(r'\(version)', pinned('version'))
             return re.search(rf'static let {name} = (?:URL\(string: )?"?([^"\s)]+)', source)[1]
 
         self.assertEqual(release_files.COD2X, release_files.Release(

@@ -1,5 +1,6 @@
 <Project>
   <PropertyGroup>
+    <DefineConstants Condition="'$(COD2_CODX_147)' == '1' Or '$(COD2_CODX_147)' == 'true'">$(DefineConstants);COD2_CODX_147</DefineConstants>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>

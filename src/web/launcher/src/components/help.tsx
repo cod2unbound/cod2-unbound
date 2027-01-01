@@ -154,9 +154,7 @@ export function reportFacts({ paired, edition, settings }: Launcher): ReportFact
   const display = displaySize(window)
   return {
     version: document.body.dataset.version ?? "",
-    editions: paired
-      ? ["CoD2x 1.4.6.8", "Original 1.3"]
-      : [edition === "CoD2x" ? "CoD2x 1.4.6.8" : "Original 1.3"],
+    editions: paired ? [COD2X_TITLE, "Original 1.3"] : [edition === "CoD2x" ? COD2X_TITLE : "Original 1.3"],
     browser: browserName(navigator),
     system: systemName(navigator),
     graphics: graphicsName(settings.preferences.renderer),

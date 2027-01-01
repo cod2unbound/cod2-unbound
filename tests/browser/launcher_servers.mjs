@@ -1503,7 +1503,7 @@ test('a silent invitation gets one more pair within the same three-second deadli
 });
 
 test('a late invitation can identify its edition after only the repeated info arrives', async () => {
-  for (const version of ['1.3','1.4.6.8','cancel','known','late status']) {
+  for (const version of ['1.3','1.4.6.8','1.4.7.1-test.3','cancel','known','late status']) {
     const {servers,sent,reply,advance,timers} = fixture(true);
     const joined=[];
     await servers.refresh('/route',{address,join:()=>joined.push(servers.servers.get(address).extended)});
@@ -1522,7 +1522,7 @@ test('a late invitation can identify its edition after only the repeated info ar
       assert.deepEqual(joined,[version!=='1.3']);
     }
     advance(3000);
-    assert.deepEqual(joined,version==='cancel'?[]:[version==='1.4.6.8']);
+    assert.deepEqual(joined,version==='cancel'?[]:[version.startsWith('1.4.')]);
     assert.equal(sent.length,version.startsWith('1.')?5:4);
     assert.equal(timers.size,0);
   }

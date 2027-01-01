@@ -2,10 +2,12 @@
   <PropertyGroup>
     <Version>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../../RELEASE_VERSION').Trim())</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <ConfigCatalog>ConfigCatalog.json</ConfigCatalog>
+    <ConfigCatalog Condition="'$(COD2_CODX_147)' == '1' Or '$(COD2_CODX_147)' == 'true'">ConfigCatalog147.json</ConfigCatalog>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="BouncyCastle.Cryptography" Version="[2.7.0]" />
-    <EmbeddedResource Include="../../launcher/Resources/ConfigCatalog.json" LogicalName="ConfigCatalog.json" />
+    <EmbeddedResource Include="../../launcher/Resources/$(ConfigCatalog)" LogicalName="ConfigCatalog.json" />
     <EmbeddedResource Include="../../launcher/Resources/ConfigRulesets.json" LogicalName="ConfigRulesets.json" />
     <EmbeddedResource Include="../../launcher/Resources/ConfigOptimizer.json" LogicalName="ConfigOptimizer.json" />
     <EmbeddedResource Include="../../launcher/Resources/WeaponNames.json" LogicalName="WeaponNames.json" />

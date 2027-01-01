@@ -191,7 +191,7 @@ function Chips({ launcher }: { launcher: Launcher }) {
   const page = useStore(pageState)
   const preferences = useStore(settings, () => settings.preferences)
   const extended = paired ? preferences.preferExtended : edition === "CoD2x"
-  const version = extended ? "CoD2x 1.4.6.8" : "Original 1.3"
+  const version = extended ? COD2X_TITLE : "Original 1.3"
   const inTab = preferences.display === "window"
   const inUse = page.loadouts.find((loadout) => loadout.inUse)
   const size = inUse?.size ?? null
@@ -268,7 +268,8 @@ function Chips({ launcher }: { launcher: Launcher }) {
             <DropdownMenuRadioGroup value={extended ? "cod2x" : "stock"} onValueChange={setVersion}>
               <DropdownMenuLabel>The game’s menu opens in</DropdownMenuLabel>
               <DropdownMenuRadioItem closeOnClick value="cod2x" className="group/item">
-                CoD2x 1.4.6.8<DropdownMenuShortcut>Community patch</DropdownMenuShortcut>
+                {COD2X_TITLE}
+                <DropdownMenuShortcut>Community patch</DropdownMenuShortcut>
               </DropdownMenuRadioItem>
               <DropdownMenuRadioItem closeOnClick value="stock" className="group/item">
                 Original 1.3<DropdownMenuShortcut>Final official patch</DropdownMenuShortcut>

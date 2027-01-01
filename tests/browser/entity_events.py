@@ -22,13 +22,18 @@ CASES = ('oriented-fx', 'perspective', 'local-actions', 'reload-start', 'reload-
          'rechamber', 'quake', 'obituary-icons', 'obituary-message', 'controls')
 
 
-def compile_object(database, path, source, output):
+def compile_command(database, path):
     # The recording reader compiles some of these files too. Only the game's own command counts.
     commands = ((r, list(r['arguments']) if 'arguments' in r else shlex.split(r['command']))
                 for r in database if Path(r['file']).resolve() == ROOT / path)
     (row, cmd), = ((r, c) for r, c in commands if 'CMakeFiles/cod2.dir/' in c[c.index('-o') + 1])
     if Path(cmd[0]).stem != 'emcc':
         raise ValueError(f'Expected an Emscripten build for {path}')
+    return row, cmd
+
+
+def compile_object(database, path, source, output):
+    row, cmd = compile_command(database, path)
     cmd[cmd.index(row['file'])] = str(source)
     cmd[cmd.index('-o') + 1] = str(output)
     # Keep CMake's working directory for relative include response files.
@@ -67,12 +72,21 @@ def main():
         zoom_timing(database, out)
         # Reuse the Mac test's stubs, inputs and assertions with the wasm32 layout.
         (out / 'events_source.h').write_text(f'#include "{ROOT / EVENTS}"\n')
-        cod2x = '-DCOD2_CODX=1' in (args.build / 'compile_commands.json').read_text()
+        cod2x = '-DCOD2_CODX=1' in compile_command(database, EVENTS)[1]
         if cod2x:
-            # The real text-code filter, as in tests/camera/run_events.py.
-            text = (ROOT / 'src/PC/server_mp/cod2x_server.c').read_text()
-            (out / 'events_text.h').write_text('\n'.join(
-                extract_function(text, name) for name in ('SV_Cod2xIsStyleCode', 'SV_Cod2xStripTextCodes')))
+            # Preprocess with the server's own flags, including response files.
+            # The two releases define different filters in this translation unit.
+            row, cmd = compile_command(database, 'src/PC/server_mp/cod2x_server.c')
+            target = cmd.index('-o')
+            del cmd[target:target + 2]
+            cmd.remove('-c')
+            text = subprocess.run([*cmd, '-E', '-P'], cwd=row['directory'], check=True,
+                                  capture_output=True, text=True).stdout
+            if '-DCOD2_CODX_147=1' in cmd:
+                code = '#include "PC/qcommon/cod2x_text147.h"\n'
+            else:
+                code = extract_function(text, 'SV_Cod2xIsStyleCode') + '\n'
+            (out / 'events_text.h').write_text(code + extract_function(text, 'SV_Cod2xStripTextCodes'))
         cmd = compile_object(database, EVENTS, ROOT / 'tests/camera/events.c', out / 'events.o')
         compile_object(database, MATH, ROOT / MATH, out / 'math.o')
         link(cmd, out, 'events.js', 'events.o', 'math.o')

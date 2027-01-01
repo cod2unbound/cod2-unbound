@@ -65,13 +65,21 @@ def main():
         generated += '#define WS76_IDENTITY_IMPLEMENTED ' + str(int(implemented)) + '\n'
         generated += function(client, 'SV_ClientNumForClient')
         if enabled:
+            if '-DCOD2_CODX_147=1' in flags:
+                # The identity cleanup also clears a deferred kick for this slot.
+                generated += re.search(r'^enum \{ COD2X_SCRIPT_CLIENTS[^\n]*\nstatic char scriptKickReasons[^\n]*\n',
+                                       client, re.M)[0]
             start = client.index('typedef struct Cod2x_ChallengeIdentity')
             end = client.index('\nvoid SV_AuthorizeRequest', start)
             generated += client[start:end] + '\n'
         if enabled:
             generated += ''.join(function(client, n) for n in ('SV_Cod2xTempBanned', 'SV_Cod2xAdmitConnect'))
             server = active('src/PC/server_mp/cod2x_server.c')
-            generated += ''.join(function(server, n) for n in ('SV_Cod2xIsStyleCode', 'SV_Cod2xStripTextCodes'))
+            if '-DCOD2_CODX_147=1' in flags:
+                generated += '#include "PC/qcommon/cod2x_text147.h"\n'
+            else:
+                generated += function(server, 'SV_Cod2xIsStyleCode')
+            generated += function(server, 'SV_Cod2xStripTextCodes')
         if '-DCOD2_CODX=1' in flags:
             runtime = active('src/PC/qcommon/cod2x_runtime.c')
             for name in ('Cod2x_HostRevision', 'Cod2x_HostRelease'):

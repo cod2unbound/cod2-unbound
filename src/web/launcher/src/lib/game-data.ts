@@ -72,7 +72,13 @@ export async function installedArchives(home: FileSystemDirectoryHandle, active 
         continue
       }
       // CoD2x's own menus and icons are no download from a server. They have a row of their own.
-      if (/^iw_CoD2x_01\.iwd$/i.test(handle.name) && /^(main|cod2x)$/i.test(folders.join("/"))) {
+      if (
+        (typeof COD2_CODX_147 === "boolean" && COD2_CODX_147
+          ? /^(iw_CoD2x_0[12]|localized_CoD2x_01)\.iwd$/i
+          : /^iw_CoD2x_01\.iwd$/i
+        ).test(handle.name) &&
+        /^(main|cod2x)$/i.test(folders.join("/"))
+      ) {
         continue
       }
       const file = await handle.getFile()

@@ -7,6 +7,7 @@ stored. The page checks the size and the SHA-256 again before it keeps a file.
 import asyncio
 import hashlib
 import json
+import os
 import re
 import socket
 from contextlib import asynccontextmanager
@@ -47,6 +48,11 @@ class Release:
 COD2X = Release('CoD2x_1.4.6.8_windows.zip', '1.4.6.8',
                 'https://github.com/callofduty2x/CoD2x/releases/download/v1.4.6.8/CoD2x_1.4.6.8_windows.zip',
                 2577745, 'c33f52037e67eaa948746a93967d27d8c70ab58623abab48d07803600a6a8555')
+
+if os.environ.get('COD2_CODX_147') == '1':
+    COD2X = Release('CoD2x_1.4.7.1-test.3_windows.zip', '1.4.7.1-test.3',
+                    'https://github.com/callofduty2x/CoD2x/releases/download/v1.4.7.1-test.3/CoD2x_1.4.7.1-test.3_windows.zip',
+                    6732605, '25669c06b3eba20a8abdff6aa0967fc3aafdd656d0b730e2460b3baad1e600a6')
 
 
 def no_constant(name):

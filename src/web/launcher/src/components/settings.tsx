@@ -266,7 +266,7 @@ function General({ launcher, onClose }: { launcher: Launcher; onClose: () => voi
                 value={preferences.preferExtended ? "cod2x" : "stock"}
                 onValueChange={(value) => save({ preferExtended: value === "cod2x" })}
                 options={[
-                  { value: "cod2x", label: "CoD2x 1.4.6.8" },
+                  { value: "cod2x", label: COD2X_TITLE },
                   { value: "stock", label: "Original 1.3" },
                 ]}
               />
@@ -582,7 +582,7 @@ function Updates({ launcher }: { launcher: Launcher }) {
       <Section title="Game versions">
         <Group>
           <Row
-            title="CoD2x 1.4.6.8"
+            title={COD2X_TITLE}
             detail="The version current CoD2x servers expect. Updates arrive with the page."
           >
             <Status>Current</Status>

@@ -52,6 +52,9 @@ internal sealed partial class LinuxLauncherSession
         Library = new(Media);
         var host = new LinuxGameSession(Processes, Home,
             () => SaveAsync(Settings with { IntroFilmsPlayed = true }), Configs.Open, () => Settings);
+#if COD2_CODX_147
+        host.TranslationSettingsPath = Path.Join(paths.Config.Root, GameSettingsStorage.FileName);
+#endif
         Game = new(Processes, host, files, TimeProvider.System, LinuxGameDiscovery.SteamDownloadUnfinished, playback ?? Media.Playback);
     }
 

@@ -30,17 +30,30 @@ endif()
 if(WEB_USAGE_ADDRESS AND NOT WEB_USAGE_ADDRESS MATCHES "^http://127\\.0\\.0\\.1:[0-9]+/?$")
   message(FATAL_ERROR "COD2_USAGE_URL is only for a stand-in on 127.0.0.1.")
 endif()
+set(launcher_dist "${CMAKE_CURRENT_LIST_DIR}/dist")
+if(COD2_CODX_147)
+  string(APPEND launcher_dist "147")
+  if(NOT EXISTS "${launcher_dist}/index.html")
+    message(FATAL_ERROR "Build the preview launcher in src/web/launcher with COD2_CODX_147=1 node scripts/build.mjs")
+  endif()
+  configure_file("${launcher_dist}/game_start.js" "${CMAKE_BINARY_DIR}/game_start.js" COPYONLY)
+endif()
 # How the page is split into files is the packager's own business, so whatever it made is taken.
-file(GLOB launcher_files CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_LIST_DIR}/dist" "${CMAKE_CURRENT_LIST_DIR}/dist/home*")
+file(GLOB launcher_files CONFIGURE_DEPENDS RELATIVE "${launcher_dist}" "${launcher_dist}/home*")
 foreach(asset ${launcher_files})
-  configure_file("src/web/launcher/dist/${asset}" "${CMAKE_BINARY_DIR}/${asset}" COPYONLY)
+  configure_file("${launcher_dist}/${asset}" "${CMAKE_BINARY_DIR}/${asset}" COPYONLY)
 endforeach()
 configure_file(src/web/launcher_servers.js "${CMAKE_BINARY_DIR}/launcher_servers.js" COPYONLY)
 foreach(asset mark.svg wordmark.svg wordmark-ink.svg)
   configure_file("docs/brand/${asset}" "${CMAKE_BINARY_DIR}/${asset}" COPYONLY)
 endforeach()
 # The lists behind Configs, read when that page opens.
-foreach(asset ConfigCatalog.json ConfigRulesets.json ConfigOptimizer.json)
+if(COD2_CODX_147)
+  configure_file(launcher/Resources/ConfigCatalog147.json "${CMAKE_BINARY_DIR}/ConfigCatalog.json" COPYONLY)
+else()
+  configure_file(launcher/Resources/ConfigCatalog.json "${CMAKE_BINARY_DIR}/ConfigCatalog.json" COPYONLY)
+endif()
+foreach(asset ConfigRulesets.json ConfigOptimizer.json)
   configure_file("launcher/Resources/${asset}" "${CMAKE_BINARY_DIR}/${asset}" COPYONLY)
 endforeach()
 foreach(asset BigShouldersStencilDisplay.ttf OFL-BigShouldersStencilDisplay.txt
@@ -49,7 +62,7 @@ foreach(asset BigShouldersStencilDisplay.ttf OFL-BigShouldersStencilDisplay.txt
 endforeach()
 
 # Identify the common launcher independently of the two game binaries.
-file(SHA256 "${CMAKE_CURRENT_LIST_DIR}/dist/index.html" launcher_hashes)
+file(SHA256 "${launcher_dist}/index.html" launcher_hashes)
 foreach(asset ${launcher_files} ConfigCatalog.json ConfigRulesets.json ConfigOptimizer.json
               launcher_servers.js game_launch.js game_config.js game_transport.js
               hosted_assets.js cod2_fs.js player_key.js)
@@ -65,4 +78,4 @@ foreach(source cmake/demofacts.cmake tools/demofacts/demofacts.c tools/demofacts
 endforeach()
 string(SHA256 WEB_LAUNCHER_REVISION "${launcher_hashes}${WEB_STORAGE}${WEB_VERSION}${WEB_CRASH_REPORTS}${WEB_USAGE_KEY}${WEB_USAGE_ADDRESS}")
 file(WRITE "${CMAKE_BINARY_DIR}/launcher-revision.txt" "${WEB_LAUNCHER_REVISION}\n")
-configure_file(src/web/launcher/dist/index.html "${CMAKE_BINARY_DIR}/index.html" @ONLY)
+configure_file("${launcher_dist}/index.html" "${CMAKE_BINARY_DIR}/index.html" @ONLY)

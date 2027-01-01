@@ -60,6 +60,10 @@ public static class GameSettingsJson
             }, lenient: true),
             SendCrashReports = Read("sendCrashReports", defaults.SendCrashReports, value => value.GetBoolean(), lenient: true),
             SendCoD2xReports = Read("sendCoD2xReports", defaults.SendCoD2xReports, value => value.GetBoolean(), lenient: true),
+#if COD2_CODX_147
+            TranslationInstallId = Read("shareCoD2xTranslations", false, value => value.GetBoolean(), lenient: true)
+                ? Read<Guid?>("translationInstallId", null, value => value.GetGuid(), lenient: true) : null,
+#endif
             UsageConsent = usageConsent,
             WindowsRenderer = Known<WindowsRenderMode?>("windowsRenderer", null, value => value switch
             {

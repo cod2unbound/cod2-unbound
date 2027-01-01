@@ -14,6 +14,10 @@ const tables = "node_modules/.cache/launcher-tables.mjs"
 
 export default defineConfig(({ mode }) => ({
   base: "./",
+  define: {
+    COD2_CODX_147: JSON.stringify(process.env.COD2_CODX_147 === "1"),
+    COD2X_TITLE: JSON.stringify(process.env.COD2_CODX_147 === "1" ? "CoD2x 1.4.7.1-test.3" : "CoD2x 1.4.6.8"),
+  },
   plugins: [react(), tailwindcss(), cn({ content: ["src/**/*.{ts,tsx}"], out: tables })],
   resolve: {
     alias: [

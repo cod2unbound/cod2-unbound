@@ -26,6 +26,23 @@ const char *SEH_StringEd_GetString(const char *s) { (void)s; return NULL; }
 void GScr_Cod2xMatchPlayerGetData(scr_entref_t r) { (void)r; abort(); }
 void GScr_Cod2xMatchPlayerSetData(scr_entref_t r) { (void)r; abort(); }
 void GScr_Cod2xMatchPlayerIsAllowed(scr_entref_t r) { (void)r; abort(); }
+#if defined(COD2_CODX_147) && COD2_CODX_147
+/* The real method table also holds non-identity commands. This VM must never
+   execute them. The host protocol fixture exercises their implementations. */
+void G_Cod2xActionState(int slot) { (void)slot; abort(); }
+void G_Cod2xAssignTeam(int slot) { (void)slot; abort(); }
+void G_Cod2xScoreColor(int slot) { (void)slot; abort(); }
+void G_Cod2xScoreValue(int slot) { (void)slot; abort(); }
+void G_Cod2xScoreHistoryClear(void) {}
+const char *SV_Cod2xClientLanguage(int slot) { (void)slot; abort(); }
+int SV_Cod2xPlayerPing(int slot) { (void)slot; abort(); }
+void SV_Cod2xSetPlayerColor(int slot, const float *rgb) { (void)slot; (void)rgb; abort(); }
+int SV_Cod2xGetPlayerColor(int slot, float *rgb) { (void)slot; (void)rgb; abort(); }
+void Scr_AddInt(int value) { (void)value; abort(); }
+int Scr_GetType(unsigned int index) { (void)index; abort(); }
+void Scr_GetVector(unsigned int index, float *v) { (void)index; (void)v; abort(); }
+void Scr_ParamError(unsigned int index, const char *why) { (void)index; (void)why; abort(); }
+#endif
 #include "host_fixture.h"
 #if defined(COD2_CODX) && COD2_CODX
 static const char *fixture_challenge_digest(netadr_t from, int challenge) {

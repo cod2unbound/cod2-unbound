@@ -97,7 +97,9 @@ void ZN10LargeLocalD1Ev(LargeLocal *l) { (void)l; }
 int Com_sprintf(char *b, int n, const char *f, ...);
 void I_strncat(char *b, int n, const char *s);
 
-#if defined(COD2_CODX_147) && COD2_CODX_147
+/* The identity harness reuses admission with its own script VM and stubs.
+   The complete host harness also exercises scripts, shots and updates. */
+#if defined(COD2_CODX_147) && COD2_CODX_147 && !defined(COD2X_SCRIPT_IDENTITY_FIXTURE)
 #include "PC/game_mp/g_cod2x_wallbang.h"
 #include "PC/qcommon/cod2x_json.h"
 #include "PC/server_mp/cod2x_server.h"
@@ -277,7 +279,7 @@ static const netadr_t remote = {NA_IP, {8,7,6,5}, 100};
 static const char *digest = "00112233445566778899aabbccddeeff";
 static const char *hwid = "0123456789abcdef0123456789abcdef";
 
-#if defined(COD2_CODX_147) && COD2_CODX_147
+#if defined(COD2_CODX_147) && COD2_CODX_147 && !defined(COD2X_SCRIPT_IDENTITY_FIXTURE)
 static void script_147(void)
 {
     scr_entref_t player = {0};
@@ -850,10 +852,12 @@ int main(void)
                      "1.4.7.1-test.3\n\nUpdate CoD2x to version 1.4.7.1-test.3 or above\n");
     connect_case(7,118,7,hwid,remote,1,-2033168971);
     connect_case(7,118,8,hwid,remote,1,-2033168971);
+#if !defined(COD2X_SCRIPT_IDENTITY_FIXTURE)
     script_147();
     wallbang_147();
     reset();
     zpam_147();
+#endif
 #else
     Verify(ConfiguredCod2x_HostRevision() == 6 &&
            !strcmp(ConfiguredCod2x_HostRelease(), "1.4.6.8"), "default host stays on the stable release");

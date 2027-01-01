@@ -63,7 +63,7 @@ internal sealed partial class Window
     }
 
     private static string SettingsEdition(GameEdition edition) =>
-        edition == GameEdition.Cod2x ? "CoD2x 1.4.6.8" : "Original 1.3";
+        edition == GameEdition.Cod2x ? "CoD2x " + Cod2xFiles.Version : "Original 1.3";
 
     private nint SettingsConfigs(string description) => Card(Text(description, "muted"),
         Row(Button("Open Configs", () => { Navigate(LinuxPage.Configs); return Task.CompletedTask; })));
@@ -287,6 +287,11 @@ internal sealed partial class Window
             Row(Button("Delete Match Summaries…", DeleteMatchSummariesAsync, "danger", !launcher.Game.Running),
                 Text(launcher.Game.Running ? "Quit the game before deleting summaries." : "", "muted"))),
         Text("Sharing", "heading"),
+#if COD2_CODX_147
+        Card(Toggle(TranslationConsent.Title, app.Settings.ShareCoD2xTranslations,
+                on => SettingsSaveAsync(app.Settings.ShareTranslations(on))),
+            Text(TranslationConsent.Description, "muted")),
+#endif
         Card(Toggle("Send CoD2x crash reports to the CoD2x project", app.Settings.SendCoD2xReports, async on =>
             {
                 if (on && !await AskAsync("Allow automatic CoD2x reports?",

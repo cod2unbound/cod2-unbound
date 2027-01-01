@@ -10,7 +10,7 @@ namespace CoD2Unbound.Linux;
 /// There is no submission service.</summary>
 internal sealed class LinuxProblemReport
 {
-    private const string Editions = "CoD2x 1.4.6.8 · Original 1.3";
+    private const string Editions = "CoD2x " + Cod2xFiles.Version + " · Original 1.3";
     private const string Renderer = "DXVK Native · Vulkan";
     private const string SettingsName = "settings/launcher.txt";
     private readonly string settingsText, archiveText;

@@ -24,6 +24,8 @@ type Manifest = { files: Array<FileEntry & { sha256: string }>; relay?: string; 
 // The launcher and game share these classic scripts. Top-level const and class
 // bindings can be read by name even when window has no matching property.
 declare global {
+  const COD2X_TITLE: string
+  const COD2_CODX_147: boolean
   const GameLaunch: {
     remember(address: string, map?: string | null, mode?: string | null): void
     prepare(): {
@@ -143,9 +145,10 @@ declare global {
     cod2xFiles: {
       place(home: FileSystemDirectoryHandle, wanted: boolean): Promise<void>
       placed(home: FileSystemDirectoryHandle): Promise<string | null>
+      readonly menuPaths?: Array<string>
       isIn(files: ReadonlyArray<{ path: string }>): boolean
       read(): Promise<File | null>
-      keep(file: Blob): Promise<void>
+      keep(file: Blob, signal?: AbortSignal): Promise<void>
       /** False while the game runs, with nothing removed. */
       remove(): Promise<boolean>
     }

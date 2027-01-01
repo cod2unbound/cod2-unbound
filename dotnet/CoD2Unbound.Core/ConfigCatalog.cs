@@ -187,8 +187,29 @@ public sealed class ConfigCatalog
     {
         using var stream = typeof(ConfigCatalog).Assembly.GetManifestResourceStream("ConfigCatalog.json")
             ?? throw new MissingManifestResourceException("ConfigCatalog.json");
+#if COD2_CODX_147
+        return LoadPreview(stream, OperatingSystem.IsWindows());
+#else
         return Load(stream);
+#endif
     }
+
+#if COD2_CODX_147
+    internal static ConfigCatalog LoadPreview(Stream stream, bool windows)
+    {
+        var resource = JsonSerializer.Deserialize(stream, ConfigCatalogJson.Default.ConfigCatalogResource)
+            ?? throw new JsonException("Expected a config catalogue object.");
+        if (!windows)
+            return new(resource);
+        var timing = resource.WindowsTiming ?? throw new InvalidDataException("Missing Windows timing settings.");
+        return new(resource with
+        {
+            Settings = [.. resource.Settings.Where(s => s.Name is not ("com_autoaffinity" or "r_autopriority" or "com_affinity"))
+                .Concat(timing.Settings).OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase)],
+            Commands = [.. resource.Commands.Concat(timing.Commands).OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase)]
+        });
+    }
+#endif
 
     public static ConfigCatalog Load(Stream stream) =>
         new(JsonSerializer.Deserialize(stream, ConfigCatalogJson.Default.ConfigCatalogResource) ??
@@ -211,7 +232,17 @@ public sealed class ConfigCatalog
 
 internal sealed record ConfigCatalogResource(int SchemaVersion, string SourceRevision, ImmutableArray<ConfigCatalogGroup> Groups,
     ImmutableArray<ConfigCatalogSetting> Settings, ImmutableArray<ConfigCatalogCommand> Commands,
-    ImmutableDictionary<string, ImmutableArray<ConfigDynamicRegistration>> DynamicRegistrations);
+    ImmutableDictionary<string, ImmutableArray<ConfigDynamicRegistration>> DynamicRegistrations)
+{
+#if COD2_CODX_147
+    public ConfigTimingResource? WindowsTiming { get; init; }
+#endif
+}
+
+#if COD2_CODX_147
+internal sealed record ConfigTimingResource(ImmutableArray<ConfigCatalogSetting> Settings,
+    ImmutableArray<ConfigCatalogCommand> Commands);
+#endif
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, RespectNullableAnnotations = true,
     RespectRequiredConstructorParameters = true)]

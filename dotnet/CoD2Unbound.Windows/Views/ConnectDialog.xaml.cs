@@ -58,7 +58,7 @@ public sealed partial class ConnectDialog : ContentDialog
     internal GameServer? Observation { get; private set; }
     internal bool AddFavorite => Target?.Invitation is null && Favorite.IsOn;
 
-    internal static string EditionName(GameEdition edition) => edition == GameEdition.Cod2x ? "CoD2x 1.4.6.8" : "Original 1.3";
+    internal static string EditionName(GameEdition edition) => edition == GameEdition.Cod2x ? "CoD2x " + Cod2xFiles.Version : "Original 1.3";
 
     private void BuildRecent(LauncherLibrary library)
     {
