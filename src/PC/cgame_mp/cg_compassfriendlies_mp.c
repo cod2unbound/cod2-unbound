@@ -683,4 +683,15 @@ draw_enemies:
             UI_DrawHandlePic(px, py, pw, ph, rect->horzAlign, rect->vertAlign, fadedColor, pingMat);
         }
     }
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    /* The small upright arrow belongs to the player being followed. */
+    if (cg->snap && CL_Cod2xPlayerColor(cg->snap->ps.clientNum, fadedColor)) {
+        extern MaterialHandle CL_RegisterMaterial(const char *, int);
+        float side = 7 * compassSize;
+        fadedColor[3] = fminf(color[3], compassFadeOutAlpha);
+        if (fadedColor[3] > 0)
+            UI_DrawHandlePic(centerX - side * .5f, centerY - side * .5f, side, side,
+                             rect->horzAlign, rect->vertAlign, fadedColor, CL_RegisterMaterial("compass_friendly_w", 7));
+    }
+#endif
 }

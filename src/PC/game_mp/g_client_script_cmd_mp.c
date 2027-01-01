@@ -1618,10 +1618,56 @@ static void PlayerCmd_Cod2xGetAuthorization(scr_entref_t entref)
 }
 
 #if defined(COD2_CODX_147) && COD2_CODX_147
+static int PlayerCmd_Cod2xLivePlayer(scr_entref_t entref)
+{
+    if (!PlayerCmd_Cod2xPlayer(entref))
+        return 0;
+    const gentity_t *entity = (const gentity_t *)imp_g_entities + entref.entnum;
+    if (entref.classnum || !entity->client || !entity->r.inuse) {
+        Scr_Error(va("entity %i is not a player", (int)entref.entnum));
+        Scr_AddUndefined();
+        return 0;
+    }
+    return 1;
+}
+
+static void PlayerCmd_Cod2xGetPing(scr_entref_t entref)
+{
+    if (PlayerCmd_Cod2xLivePlayer(entref))
+        Scr_AddInt(SV_Cod2xPlayerPing(entref.entnum));
+}
+
+static void PlayerCmd_Cod2xSetPlayerColor(scr_entref_t entref)
+{
+    if (!PlayerCmd_Cod2xLivePlayer(entref))
+        return;
+    int type = Scr_GetNumParam() ? Scr_GetType(0) : 0;
+    if (!type) {
+        SV_Cod2xSetPlayerColor(entref.entnum, NULL);
+    } else if (type == 4) {
+        vec3_t rgb;
+        Scr_GetVector(0, rgb);
+        SV_Cod2xSetPlayerColor(entref.entnum, rgb);
+    } else {
+        Scr_ParamError(0, "Expected a colour vector or undefined");
+    }
+}
+
+static void PlayerCmd_Cod2xGetPlayerColor(scr_entref_t entref)
+{
+    vec3_t rgb;
+    if (!PlayerCmd_Cod2xLivePlayer(entref))
+        return;
+    if (SV_Cod2xGetPlayerColor(entref.entnum, rgb))
+        Scr_AddVector(rgb);
+    else
+        Scr_AddUndefined();
+}
+
 static void PlayerCmd_Cod2xGetLanguage(scr_entref_t entref)
 {
     const char *language;
-    if (!PlayerCmd_Cod2xPlayer(entref))
+    if (!PlayerCmd_Cod2xLivePlayer(entref))
         return;
     language = SV_Cod2xClientLanguage(entref.entnum);
     if (*language)
@@ -1693,6 +1739,9 @@ BuiltinMethod Player_Cod2xGetMethod(const char **pName, int *type)
         { "getAuthorizationStatus", (BuiltinMethod)PlayerCmd_Cod2xGetAuthorization, 0 },
 #if defined(COD2_CODX_147) && COD2_CODX_147
         { "getLanguage", (BuiltinMethod)PlayerCmd_Cod2xGetLanguage, 0 },
+        { "getPing", (BuiltinMethod)PlayerCmd_Cod2xGetPing, 0 },
+        { "setPlayerColor", (BuiltinMethod)PlayerCmd_Cod2xSetPlayerColor, 0 },
+        { "getPlayerColor", (BuiltinMethod)PlayerCmd_Cod2xGetPlayerColor, 0 },
 #endif
         { "getViewOrigin", (BuiltinMethod)PlayerCmd_Cod2xGetViewOrigin, 0 },
         { "getStance", (BuiltinMethod)PlayerCmd_Cod2xGetStance, 0 },

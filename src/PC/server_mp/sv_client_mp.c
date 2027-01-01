@@ -243,6 +243,7 @@ gentity_t *SV_AddTestClient(void);
 #if defined(COD2_CODX_147) && COD2_CODX_147
 enum { COD2X_SCRIPT_CLIENTS = 64 };
 static char scriptKickReasons[COD2X_SCRIPT_CLIENTS][256];
+#include "sv_cod2x_colors147.inc"
 
 const char *SV_Cod2xClientLanguage(int clientNum)
 {

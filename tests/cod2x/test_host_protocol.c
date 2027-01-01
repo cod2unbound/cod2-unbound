@@ -107,7 +107,14 @@ static const char *scriptReason;
 static char scriptResult[512], scriptBroadcast[512], scriptCommand[64];
 
 unsigned int Scr_GetNumParam(void) { return scriptParams; }
-int Scr_GetType(unsigned int n) { assert(n == 1); return scriptType; }
+static int scriptInt;
+static float scriptVector[3];
+static gclient_t scriptPlayers[2];
+int Scr_GetType(unsigned int n) { assert(n <= 1); return scriptType; }
+void Scr_GetVector(unsigned int n, float *v) { assert(!n); memcpy(v, scriptVector, sizeof(scriptVector)); }
+void Scr_AddVector(const float *v) { memcpy(scriptVector, v, sizeof(scriptVector)); }
+void Scr_AddInt(int value) { scriptInt = value; }
+void Scr_ParamError(unsigned int n, const char *why) { (void)n; (void)why; ++scriptErrors; }
 const char *Scr_GetString(unsigned int n) { assert(n == 1); return scriptReason; }
 int Scr_GetInt(unsigned int n) { assert(n == 0); return scriptClient; }
 void Scr_Error(const char *text) { (void)text; ++scriptErrors; }
@@ -256,6 +263,8 @@ static void script_147(void)
     clients[0].state = 4;
     clients[0].netchan.remoteAddress = remote;
     strcpy(clients[0].name, "fixture player");
+    entities[0].client = scriptPlayers;
+    entities[0].r.inuse = 1;
     const char *languages[] = {"german", "abcdefghijklmno", "", "German", "de2", "abcdefghijklmnop"};
     for (unsigned int i = 0; i < sizeof(languages) / sizeof(languages[0]); ++i) {
         scriptUndefined = 0;
@@ -312,6 +321,72 @@ static void script_147(void)
     SV_Cod2xClearClientIdentity(&clients[0]);
     SV_Cod2xRunScriptKicks();
     Verify(scriptDrops == 1, "slot cleanup cancels a reason queued for its previous client");
+
+    reset();
+    for (int i = 0; i < 2; ++i) {
+        entities[i].client = &scriptPlayers[i];
+        entities[i].r.inuse = 1;
+        scriptPlayers[i].ps.clientNum = i;
+        scriptPlayers[i].sess.cs.team = 1;
+        clients[i].state = 4;
+    }
+    player.entnum = 1;
+    clients[1].ping = 89;
+    PlayerCmd_Cod2xGetPing(player);
+    Verify(scriptInt == 89, "active ping");
+    clients[1].state = 3;
+    PlayerCmd_Cod2xGetPing(player);
+    Verify(scriptInt == -1, "connecting ping");
+    clients[1].state = 4;
+    clients[1].ping = 999;
+    clients[1].bIsTestClient = 1;
+    PlayerCmd_Cod2xGetPing(player);
+    Verify(scriptInt == 999, "bot ping");
+    scriptParams = 1;
+    scriptType = 4;
+    scriptVector[0] = 2;
+    scriptVector[1] = -1;
+    scriptVector[2] = .5f;
+    PlayerCmd_Cod2xSetPlayerColor(player);
+    PlayerCmd_Cod2xGetPlayerColor(player);
+    Verify(scriptVector[0] == 1 && !scriptVector[1] && scriptVector[2] == .5f, "script RGB clamp");
+    scriptDrops = 0;
+    clients[0].reliableSequence = 65;
+    SV_Cod2xColorFrame();
+    Verify(!scriptDrops, "wait for reliable queue space");
+    clients[0].reliableAcknowledge = 1;
+    SV_Cod2xColorFrame();
+    Verify(scriptDrops == 1 && !strcmp(scriptResult, "S 7 0 1 0 1 1.ff0080"), "teammate colour");
+    clients[0].reliableAcknowledge = 65;
+    SV_Cod2xColorFrame();
+    Verify(scriptDrops == 1, "unchanged colours stay quiet");
+    scriptPlayers[0].sess.cs.team = 2;
+    scriptPlayers[0].ps.clientNum = 1;
+    SV_Cod2xColorFrame();
+    Verify(scriptDrops == 2 && !strcmp(scriptResult, "S 7 0 2 0 1 "), "no enemy colour for a dead player");
+    scriptPlayers[0].sess.cs.team = 3;
+    SV_Cod2xColorFrame();
+    Verify(scriptDrops == 3 && strstr(scriptResult, "1.ff0080"), "spectator follows target");
+    SV_Cod2xShutdownColors(0);
+    SV_Cod2xColorFrame();
+    Verify(scriptDrops == 4 && strstr(scriptResult, "1.ff0080"), "fast restart keeps colours");
+    SV_Cod2xForgetColors(1);
+    SV_Cod2xColorFrame();
+    Verify(scriptDrops == 5 && !strstr(scriptResult, "1.ff0080"), "leave clears colour");
+    int errors = scriptErrors;
+    entities[1].r.inuse = 0;
+    PlayerCmd_Cod2xSetPlayerColor(player);
+    Verify(scriptErrors == errors + 1 && !SV_Cod2xGetPlayerColor(1, scriptVector), "no writes after disconnect");
+    entities[1].r.inuse = 1;
+    PlayerCmd_Cod2xSetPlayerColor(player);
+    scriptType = 0;
+    PlayerCmd_Cod2xSetPlayerColor(player);
+    Verify(!SV_Cod2xGetPlayerColor(1, scriptVector), "undefined clears colour");
+    scriptType = 4;
+    PlayerCmd_Cod2xSetPlayerColor(player);
+    SV_Cod2xShutdownColors(1);
+    Verify(!SV_Cod2xGetPlayerColor(1, scriptVector), "map change clears colours");
+    memset(entities, 0, sizeof(entities));
 }
 
 static void wallbang_147(void)

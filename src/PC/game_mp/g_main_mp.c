@@ -1338,6 +1338,10 @@ void G_ShutdownGame(qboolean freeScripts)
     Com_Printf("==== ShutdownGame ====\n");
 #endif
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    extern void SV_Cod2xShutdownColors(int complete);
+    SV_Cod2xShutdownColors(freeScripts);
+#endif
     if (level.logFile) {
         G_LogPrintf("ShutdownGame:\n");
         G_LogPrintf("------------------------------------------------------------\n");
@@ -1817,6 +1821,12 @@ int G_RunFrame(int levelTime)
     *(void **)imp_bgs = NULL;
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     extern void SV_Cod2xMapChangeFrameDone(void);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    extern int Cod2x_ServerGameVersion(void);
+    extern void SV_Cod2xColorFrame(void);
+    if (Cod2x_ServerGameVersion() >= 7)
+        SV_Cod2xColorFrame();
+#endif
     SV_Cod2xMapChangeFrameDone();
 #endif
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX

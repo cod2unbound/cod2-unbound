@@ -180,6 +180,10 @@ void ClientDisconnect(int clientNum)
         Scr_PlayerDisconnect(ent);
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    extern void SV_Cod2xForgetColors(int slot);
+    SV_Cod2xForgetColors(clientNum);
+#endif
     G_FreeEntity(ent);
 
     client->sess.connected = (clientConnected_t)(0);
