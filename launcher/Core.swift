@@ -2147,7 +2147,7 @@ struct CampaignProgress: Decodable, Sendable {
 }
 
 enum CampaignAccess: Sendable {
-    case ready(CampaignProgress), missing, damaged, unavailable
+    case ready(CampaignProgress), missing, damaged, version, content, unavailable
     private struct Header: Decodable { let version: Int; let state: String }
 
     static func enabled(_ environment: [String: String]) -> Bool {
@@ -2161,6 +2161,8 @@ enum CampaignAccess: Sendable {
         switch header.state {
         case "missing": return .missing
         case "damaged": return .damaged
+        case "version": return .version
+        case "content": return .content
         case "ready":
             guard let progress = try? decoder.decode(CampaignProgress.self, from: data),
                   progress.valid else { return .unavailable }
@@ -2174,6 +2176,8 @@ enum CampaignAccess: Sendable {
         case .ready: "ready"
         case .missing: "missing"
         case .damaged: "damaged"
+        case .version: "version"
+        case .content: "content"
         case .unavailable: "unavailable"
         }
     }

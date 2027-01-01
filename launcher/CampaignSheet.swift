@@ -54,13 +54,13 @@ private struct CampaignJob: Sendable {
         } catch { return .unavailable }
     }
 
-    func play(_ arguments: [String]) -> Bool {
+    func play(_ arguments: [String]) -> Int32 {
         let child = process(arguments)
         do {
             try child.run()
             child.waitUntilExit()
-            return child.terminationStatus == 0
-        } catch { return false }
+            return child.terminationStatus
+        } catch { return -1 }
     }
 }
 
@@ -88,11 +88,20 @@ struct CampaignSheet: View {
                               actions: [.cancel { model.dismissSheet() }, .primary("Choose folder", chooseFolder)]) {
                     if !folderError.isEmpty { Text(folderError).foregroundStyle(palette.negative) }
                 }
-            case .unavailable, .damaged:
+            case .unavailable:
                 SheetScaffold(icon: .symbol("exclamationmark.triangle"), title: "Single-player isn’t ready on this system",
-                              message: access?.state == "damaged" ? "We couldn’t read your saved campaign. Your files haven’t changed."
-                              : "You can still play multiplayer. Choose Launch on Home to open the game menu.",
+                              message: "You can still play multiplayer. Choose Launch on Home to open the game menu.",
                               actions: [.cancel("Close") { model.dismissSheet() }]) { EmptyView() }
+            case .damaged, .version, .content:
+                let reason = switch access {
+                case .version: "Your last checkpoint uses a different save format."
+                case .content: "Your last checkpoint was made with different game files."
+                default: "We couldn’t read your last checkpoint."
+                }
+                SheetScaffold(icon: .symbol("exclamationmark.triangle"), title: "Checkpoint unavailable",
+                              message: reason + " Load a saved game or start a new one. We’ll keep a copy of the old checkpoint.",
+                              actions: [.cancel("Close") { model.dismissSheet() },
+                                        .primary("Open game menu") { play(["--menu"]) }]) { EmptyView() }
             case .ready(let progress):
                 pages(progress)
             }
@@ -133,20 +142,29 @@ struct CampaignSheet: View {
     }
 
     private func start(_ progress: CampaignProgress, _ choice: CampaignChoice) {
-        guard model.campaignEnabled, model.canNavigate, !model.snapshot, !model.shaderBusy, !model.approximate,
-              let job = CampaignJob(home: model.home, game: model.dataPath),
-              let arguments = progress.arguments(choice) else { access = .unavailable; return }
+        guard let arguments = progress.arguments(choice) else { access = .unavailable; return }
         if progress.requiresWarning(choice), page != .warning { page = .warning; return }
+        play(arguments)
+    }
+
+    private func play(_ arguments: [String]) {
+        guard model.campaignEnabled, model.canNavigate, !model.snapshot, !model.shaderBusy, !model.approximate,
+              let job = CampaignJob(home: model.home, game: model.dataPath) else { access = .unavailable; return }
         model.campaignRunning = true
         model.dismissSheet()
         Task { [model] in
-            let success = await Task.detached(priority: .userInitiated) { job.play(arguments) }.value
+            let result = await Task.detached(priority: .userInitiated) { job.play(arguments) }.value
             model.campaignRunning = false
             if model.quitAfterCampaign {
                 model.quitAfterCampaign = false
                 NSApp.terminate(nil)
             }
-            if !success { model.notice = "Single-player stopped. Check your game files and try again." }
+            switch result {
+            case 0: break
+            case 27: model.notice = "Your checkpoint changed. Open single-player again to review it."
+            case 28: model.notice = "Single-player is already running."
+            default: model.notice = "Single-player stopped. Check your game files and try again."
+            }
         }
     }
 
