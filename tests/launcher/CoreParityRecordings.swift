@@ -238,6 +238,7 @@ enum RecordingsParity {
                 ("kinds-of-kills", all, 0),
                 ("nobody-killed", whole("end", rounds: "[]", kills: [], recorder: "2"), 0),
                 ("too-long", whole("limit", rounds: rounds, kills: [], recorder: "null"), 0),
+                ("revision-seven", maps("end").replacingOccurrences(of: "1.4.6.8", with: "1.4.7.1-test.3"), 0),
                 ("too-long-second-map", maps("limit"), 0), ("cut-second-map", maps("cut"), 0),
                 ("damaged", whole("damaged", rounds: rounds, kills: [], recorder: "0"), 0),
                 ("other-version", #"{"format":1,"readable":false,"stopped":"otherVersion","stopOffset":0,"edition":"original","version":"1.0","protocol":115}"#, 1),

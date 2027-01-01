@@ -7,6 +7,7 @@ import Foundation
         let revision = args[3]
         let root = URL(fileURLWithPath: args[4])
         var cases = try ConfigParity.build(catalogURL: root.appendingPathComponent("launcher/Resources/ConfigCatalog.json"))
+        cases["catalogue147"] = try ConfigParity.catalogue(root.appendingPathComponent("launcher/Resources/ConfigCatalog147.json"))
         cases["swiftRevision"] = revision
         try fixture("config", payload: cases, mode: mode, output: output)
         var wire = try WireParity.build(root: root)

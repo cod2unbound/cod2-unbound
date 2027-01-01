@@ -109,7 +109,7 @@ enum LaunchParity {
             throw CocoaError(.coderInvalidValue)
         }
         let admission: [[String: Any]] = GameEngine.allCases.flatMap { normal in
-            ["1.3", "1.4.6.8", nil].map { version in
+            ["1.3", "1.4.6.8", "1.4.7.1-test.3", nil].map { version in
                 let server = version.map { GameServer(address: link.address, fields: ["shortversion": $0], ping: 20, players: []) }
                 let action: String
                 switch normal.check(server: server, lookedUp: false) {
