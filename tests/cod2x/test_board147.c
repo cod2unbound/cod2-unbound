@@ -3,6 +3,23 @@
 #include <strings.h>
 
 level_locals_t level;
+static dvar_t teamTint;
+const dvar_t *Dvar_FindVar(const char *name)
+{
+    if (!strcmp(name, "g_TeamColor_Allies")) {
+        teamTint.type = 8;
+        teamTint.current.color[0] = 0xcc;
+        teamTint.current.color[1] = 0xaa;
+        return &teamTint;
+    }
+    return NULL;
+}
+const char *Dvar_GetString(const char *name)
+{
+    if (!strcmp(name, "g_ScoresBanner_Allies")) return "mpflag_example";
+    if (!strcmp(name, "g_TeamName_Allies")) return "TEST_NAME";
+    return "";
+}
 static gclient_t clients[3];
 static struct scrVarPub_t variables;
 void * const imp_scrVarPub = &variables;
@@ -289,6 +306,7 @@ static void testScores(void)
     assert(!strcmp(sent[0][COD2X_DATA_HISTORY],"1,First"));
     assert(strstr(sent[0][COD2X_DATA_FIRST_SNAPSHOT],"-1.1,,allies,,One:50:2:"));
     assert(strstr(sent[0][COD2X_DATA_FIRST_SNAPSHOT],"only+mates"));
+    assert(strstr(sent[0][COD2X_DATA_FIRST_SNAPSHOT],"|t,allies,~14TEST_NAME,hudicon_example,ccaa00,9,0,p,g"));
     assert(!strstr(sent[1][COD2X_DATA_FIRST_SNAPSHOT],"only+mates"));
     args[1] = "Replacement";
     ScoreSave();

@@ -115,7 +115,10 @@ static int BoardTeamOf(int slot)
     }
 }
 
-static void BoardTeamRecord(int i)
+extern const dvar_t *Dvar_FindVar(const char *);
+extern const char *Dvar_GetString(const char *);
+
+static void BoardTeamRecord(int i, int archived)
 {
     BoardTeam *team = boardTeams+i;
     unsigned object = team->object;
@@ -125,6 +128,28 @@ static void BoardTeamRecord(int i)
     VariableValue color = BoardField(object, "color");
     if (color.type == 4)
         BoardRGB(rgb, SCR_VEC_PTR(color.u));
+    /* A saved game may be opened after the next map has changed the factions. */
+    int gameColor = 0;
+    if (archived && i < 2) {
+        if (!*heading) {
+            const char *s = Dvar_GetString(i ? "g_TeamName_Axis" : "g_TeamName_Allies");
+            int localized = strchr(s,'_') && !s[strspn(s,"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")];
+            snprintf(heading,sizeof(heading),"%s%s",localized ? "\x14" : "",s);
+        }
+        if (!*icon) {
+            const char *s = Dvar_GetString(i ? "g_ScoresBanner_Axis" : "g_ScoresBanner_Allies");
+            if (!strncmp(s,"mpflag_",7))
+                snprintf(icon,sizeof(icon),"hudicon_%s",s+7);
+        }
+        if (!*rgb) {
+            const dvar_t *tint = Dvar_FindVar(i ? "g_TeamColor_Axis" : "g_TeamColor_Allies");
+            if (tint && tint->type == 8) {
+                const byte *c = tint->current.color;
+                snprintf(rgb,sizeof(rgb),"%02x%02x%02x",c[0],c[1],c[2]);
+                gameColor = 1;
+            }
+        }
+    }
     BoardText(BoardField(object, "group"), team->group, sizeof(team->group));
     if (!team->group[0])
         strcpy(team->group, team->name);
@@ -149,6 +174,8 @@ static void BoardTeamRecord(int i)
     int show = BoardFlag(object, "showempty", -1);
     FieldsPrint(&teamsText, ",%d,%s", order, !BoardField(object, "showempty").type ?
                 (i < 2 ? "p" : "") : (show ? "s" : ""));
+    if (gameColor)
+        FieldsPrint(&teamsText,",g");
 }
 
 static int BoardMates(int viewer, int slot)
@@ -165,7 +192,7 @@ static void BoardTeamsFrame(void)
     FieldsClear(&teamsText);
     FieldsPrint(&teamsText, "1");
     for (int i = 0; i < boardTeamCount; ++i)
-        BoardTeamRecord(i);
+        BoardTeamRecord(i,0);
     int first = 1;
     for (int i = 0; i < 64; ++i) {
         if (!BoardPlayer(i))
