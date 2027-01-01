@@ -18,7 +18,7 @@ import {
   UsersIcon,
 } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import type * as React from "react"
+import type { ComponentProps, DragEvent as ReactDragEvent, ReactNode } from "react"
 
 import { FolderWord } from "@/components/folder-word"
 import { Banner, GameName, Group, HeroScene, KeyLooksRight, Mark, Row, Status } from "@/components/parts"
@@ -147,7 +147,7 @@ const panel = "glass mbs-3.5 flex w-165 max-w-dialog flex-col gap-3 rounded-side
 
 /* First visit: up to seven steps, one bar at the bottom with Back, the step dots, and the step's actions. */
 /* A join link opened before setup: setup says so first, and its last step offers to join that server. */
-function LinkBanner({ children, className }: { children: React.ReactNode; className?: string }) {
+function LinkBanner({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <Banner
       tone="tip"
@@ -196,8 +196,8 @@ export function SetupPage({
     }
   }
   const drop = {
-    onDragOver: (event: React.DragEvent) => event.preventDefault(),
-    onDrop: (event: React.DragEvent) => {
+    onDragOver: (event: ReactDragEvent) => event.preventDefault(),
+    onDrop: (event: ReactDragEvent) => {
       event.preventDefault()
       // Asked for at once, while the browser still knows what was dropped.
       void setup.selectFolder(() => droppedFolder(event.dataTransfer.items[0]))
@@ -1012,7 +1012,7 @@ const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`
 
 /** The player's own config: what of it becomes a loadout, or why nothing can. */
 function Own({ own, setup, onChoose }: { own: OwnConfig; setup: Setup; onChoose: () => void }) {
-  const [review, setReview] = useState<React.ReactNode>(null)
+  const [review, setReview] = useState<ReactNode>(null)
   if (own.phase === "reading") {
     return (
       <span role="status" className="t-help ps-1.5">
@@ -1287,4 +1287,4 @@ export function CantRun({
   )
 }
 
-export type SetupState = React.ComponentProps<typeof SetupPage>
+export type SetupState = ComponentProps<typeof SetupPage>

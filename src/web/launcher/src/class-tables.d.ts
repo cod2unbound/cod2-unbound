@@ -1,4 +1,5 @@
 declare module "launcher-class-tables" {
-  const tables: Parameters<typeof import("cn/engine").createCn>[0]
+  import type { createCn } from "cn/engine"
+  const tables: Parameters<typeof createCn>[0]
   export default tables
 }

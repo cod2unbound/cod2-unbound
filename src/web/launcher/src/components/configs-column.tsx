@@ -8,7 +8,7 @@ import {
   ShieldCheckIcon,
   UsersIcon,
 } from "lucide-react"
-import type * as React from "react"
+import type { ReactNode } from "react"
 
 import { AddMenu } from "@/components/configs-import"
 import type { AddActions } from "@/components/configs-import"
@@ -26,7 +26,7 @@ const row = cn(
   "min-h-12 shrink-0 gap-2.5 rounded-well px-2.5 py-1.5 text-sm font-semibold no-underline aria-[current=page]:border-selection-stroke aria-[current=page]:bg-selection disabled:pointer-events-none disabled:opacity-45"
 )
 
-function Tile({ children, dashed = false }: { children: React.ReactNode; dashed?: boolean }) {
+function Tile({ children, dashed = false }: { children: ReactNode; dashed?: boolean }) {
   return (
     <span
       aria-hidden

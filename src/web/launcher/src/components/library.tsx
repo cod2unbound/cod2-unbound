@@ -17,7 +17,7 @@ import {
   XIcon,
 } from "lucide-react"
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
-import type * as React from "react"
+import type { ReactNode } from "react"
 
 import weaponList from "../../../../../launcher/Resources/WeaponNames.json"
 
@@ -528,7 +528,7 @@ function Note({
   tone: "ok" | "bad" | "tip"
   text: string
   onClose: () => void
-  children?: React.ReactNode
+  children?: ReactNode
 }) {
   return (
     <Banner
@@ -586,7 +586,7 @@ const FindServer = () => (
 
 const connections: Record<
   MatchConnection,
-  { readonly tone: "ok" | "warn" | "none"; readonly icon: React.ReactNode }
+  { readonly tone: "ok" | "warn" | "none"; readonly icon: ReactNode }
 > = {
   Steady: { tone: "ok", icon: true },
   "Some dips": { tone: "warn", icon: true },

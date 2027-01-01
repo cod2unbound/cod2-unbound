@@ -23,7 +23,7 @@ import {
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { useEffect, useEffectEvent, useRef, useState } from "react"
-import type * as React from "react"
+import type { ReactElement, ReactNode } from "react"
 
 import { PopUp, Segments } from "@/components/configs-parts"
 import { useConfirm } from "@/components/confirm"
@@ -75,10 +75,7 @@ export interface AddActions {
 }
 
 /** The file field and the clipboard behind every Add a Config, once for the page. */
-export function useAdd(
-  configs: Configs,
-  importer: Importer
-): { actions: AddActions; field: React.ReactNode } {
+export function useAdd(configs: Configs, importer: Importer): { actions: AddActions; field: ReactNode } {
   const picker = useRef<HTMLInputElement>(null)
   const paste = async () => {
     let text: string
@@ -144,7 +141,7 @@ export function AddMenu({
 }: {
   importer: Importer
   actions: AddActions
-  trigger: React.ReactElement
+  trigger: ReactElement
 }) {
   return (
     <DropdownMenu>
@@ -590,7 +587,7 @@ function ProfileRow({
   )
 }
 
-const Reading = ({ children }: { children: React.ReactNode }) => (
+const Reading = ({ children }: { children: ReactNode }) => (
   <p role="status" className="t-sub m-0 flex items-center justify-center gap-2.5 py-10">
     <LoaderCircleIcon aria-hidden className="size-4 animate-spin" />
     {children}
@@ -617,7 +614,7 @@ function reviewTitle({ from, name }: ImportReview): string {
       : "Review this config"
 }
 
-function Chip({ icon: Icon, children }: { icon: LucideIcon; children: React.ReactNode }) {
+function Chip({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
   return (
     <span className="inline-flex h-6.5 shrink-0 items-center gap-2 rounded-capsule border border-button-stroke bg-button px-3 text-xs font-medium text-chip-text">
       <Icon aria-hidden className="size-3.5 text-chip-icon" />

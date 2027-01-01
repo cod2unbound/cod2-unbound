@@ -12,7 +12,7 @@ import {
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { useEffect } from "react"
-import type * as React from "react"
+import type { ReactNode } from "react"
 
 import { discoverBody } from "@/components/configs-parts"
 import { Badge, SaveButton, setupLink } from "@/components/configs-setups"
@@ -150,9 +150,9 @@ function Panel({
 }: {
   title: string
   detail?: string | null
-  children: React.ReactNode
+  children: ReactNode
   className?: string
-  actions?: React.ReactNode
+  actions?: ReactNode
 }) {
   return (
     <section

@@ -1,7 +1,7 @@
 import { cva } from "class-variance-authority"
 import type { VariantProps } from "class-variance-authority"
 import { cn } from "cn"
-import type * as React from "react"
+import type { ComponentProps } from "react"
 
 /* A small outlined label: the edition on a server row, a mod name. */
 const badgeVariants = cva(
@@ -23,7 +23,7 @@ function Badge({
   className,
   variant,
   ...props
-}: React.ComponentProps<"span"> & VariantProps<typeof badgeVariants>) {
+}: ComponentProps<"span"> & VariantProps<typeof badgeVariants>) {
   return <span data-slot="badge" className={cn(badgeVariants({ variant }), className)} {...props} />
 }
 

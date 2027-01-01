@@ -2,7 +2,7 @@ import { Popover } from "@base-ui/react/popover"
 import { cn } from "cn"
 import { ChevronDownIcon, InfoIcon, KeyboardIcon } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import type * as React from "react"
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react"
 
 import { samePlace } from "@/components/configs-binds"
 import type { KeyChanger } from "@/components/configs-binds"
@@ -82,7 +82,7 @@ interface Props {
   mac: boolean
   /** The advanced bind a key runs, if it runs one. */
   chainNamed: (key: number) => { readonly id: string; readonly title: string } | null
-  children: React.ReactNode
+  children: ReactNode
 }
 
 const Swatch = ({ role }: { role: KeyRole }) => (
@@ -211,7 +211,7 @@ export function VisualBinds(props: Props) {
 }
 
 /** Arrow keys go to the nearest key in their direction. */
-function moveFocus(event: React.KeyboardEvent, board: HTMLElement | null) {
+function moveFocus(event: ReactKeyboardEvent, board: HTMLElement | null) {
   const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key]
   const from = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>("[data-key]") : null
   if (!step || !from || !board) {

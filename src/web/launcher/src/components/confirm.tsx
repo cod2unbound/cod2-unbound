@@ -1,6 +1,6 @@
 import { cn } from "cn"
 import { createContext, useCallback, useContext, useRef, useState } from "react"
-import type * as React from "react"
+import type { ReactNode } from "react"
 
 import { Mark } from "@/components/parts"
 import { Button } from "@/components/ui/button"
@@ -25,7 +25,7 @@ const ConfirmContext = createContext<(ask: Ask) => Promise<boolean>>(async () =>
 
 /* A short question before something that cannot be undone, as a Mac alert: the app mark, the question, and the two
    buttons side by side with Cancel on the left. A browser has no Trash, so removing here deletes for good. */
-export function ConfirmProvider({ children }: { children: React.ReactNode }) {
+export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [ask, setAsk] = useState<Ask | null>(null)
   const answer = useRef<(value: boolean) => void>(() => {})
   const confirm = useCallback((next: Ask) => {

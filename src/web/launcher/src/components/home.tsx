@@ -12,7 +12,7 @@ import {
   XIcon,
 } from "lucide-react"
 import { useState } from "react"
-import type * as React from "react"
+import type { ReactNode } from "react"
 
 import type { Launcher } from "@/app-state"
 import { Choice } from "@/components/choice"
@@ -69,7 +69,7 @@ export function Home({
   stopped: string | null
   onDismissStopped: () => void
   inert: boolean
-  children: React.ReactNode
+  children: ReactNode
 }) {
   const { running } = useStore(launcher.gameTab)
   const { lastFour } = useStore(launcher.playerKey)
@@ -346,7 +346,7 @@ function WarningChip({
 }
 
 /** An empty card: what is not there yet, and how it gets there. */
-function CardEmpty({ title, text, children }: { title: string; text: string; children?: React.ReactNode }) {
+function CardEmpty({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-2 px-2.5 py-4 text-center">
       <span className="font-stencil text-xl font-extrabold tracking-empty text-chip-icon uppercase">

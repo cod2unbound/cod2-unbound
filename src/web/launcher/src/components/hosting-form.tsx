@@ -1,7 +1,7 @@
 import { cn } from "cn"
 import { CheckIcon, ChevronDownIcon, TriangleAlertIcon } from "lucide-react"
 import { useEffect, useId, useState } from "react"
-import type * as React from "react"
+import type { ReactNode } from "react"
 
 import { Choice } from "@/components/choice"
 import { fieldInput, switchLook } from "@/components/controls"
@@ -67,7 +67,7 @@ function PopUp({
   onChoose: (id: string) => void
   disabled?: boolean
   describedBy?: string
-  children?: React.ReactNode
+  children?: ReactNode
 }) {
   const chosen = title ?? options.find((option) => option.id === value)?.title ?? value
   return (

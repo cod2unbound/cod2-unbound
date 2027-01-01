@@ -19,7 +19,7 @@ import {
   XIcon,
 } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import type * as React from "react"
+import type { ReactNode } from "react"
 
 import type { Launcher } from "@/app-state"
 import { Choice } from "@/components/choice"
@@ -622,7 +622,7 @@ function About({ launcher }: { launcher: Launcher }) {
         ? "Copied"
         : "Couldn’t Copy"
     )
-  const link = (href: string, icon: React.ReactNode, label: string) => (
+  const link = (href: string, icon: ReactNode, label: string) => (
     <a className={buttonVariants({ size: "md" })} href={href} target="_blank" rel="noopener noreferrer">
       {icon}
       {label}

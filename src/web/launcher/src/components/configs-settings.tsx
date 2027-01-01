@@ -8,7 +8,7 @@ import {
   TriangleAlertIcon,
 } from "lucide-react"
 import { useMemo } from "react"
-import type * as React from "react"
+import type { ReactNode } from "react"
 
 import { GuidedControl } from "@/components/configs-controls"
 import { groupBlurb, groupIcon } from "@/components/configs-groups"
@@ -433,7 +433,7 @@ function Expert({
   )
 }
 
-function Rows({ grouped, children }: { grouped: boolean; children: React.ReactNode }) {
+function Rows({ grouped, children }: { grouped: boolean; children: ReactNode }) {
   return (
     <div
       className={cn(

@@ -1,5 +1,5 @@
 import { cn } from "cn"
-import type * as React from "react"
+import type { ComponentProps, ReactNode } from "react"
 
 import {
   dialogFooter,
@@ -43,13 +43,13 @@ export function Sheet({
   closable?: boolean
   /** Opened from inside Settings, which has to go dark too. */
   overDialog?: boolean
-  icon: React.ReactNode
+  icon: ReactNode
   iconClass?: string
   title: string
-  text?: React.ReactNode
+  text?: ReactNode
   className?: string
-  children?: React.ReactNode
-  footer?: React.ReactNode
+  children?: ReactNode
+  footer?: ReactNode
 }) {
   return (
     <Dialog
@@ -83,7 +83,7 @@ export function Sheet({
   )
 }
 
-type SheetButtonProps = React.ComponentProps<typeof Button>
+type SheetButtonProps = ComponentProps<typeof Button>
 export function SheetButton({ className, variant, ...props }: SheetButtonProps) {
   return (
     <Button
@@ -96,7 +96,7 @@ export function SheetButton({ className, variant, ...props }: SheetButtonProps) 
 }
 
 /** One key as it is printed on the keyboard. */
-export function KeyCap({ children }: { children: React.ReactNode }) {
+export function KeyCap({ children }: { children: ReactNode }) {
   return (
     <kbd className="inline-flex h-5.5 min-w-5.5 items-center justify-center rounded-key border border-button-stroke bg-button px-1.5 font-sans text-xs font-semibold text-chip-text">
       {children}

@@ -1,6 +1,6 @@
 import { cn } from "cn"
 import { useEffect, useState } from "react"
-import type * as React from "react"
+import type { ReactNode } from "react"
 
 import { GameName, Scene } from "@/components/parts"
 import type { Side } from "@/core/recording-places"
@@ -61,9 +61,7 @@ export function SideMark({
 }
 
 /** A name in the page's own color. */
-export const FileName = ({ children }: { children: React.ReactNode }) => (
-  <bdi className="font-mono">{children}</bdi>
-)
+export const FileName = ({ children }: { children: ReactNode }) => <bdi className="font-mono">{children}</bdi>
 
 /** An address for a picture while a component shows it. */
 export function usePicture(file: File): string | null {

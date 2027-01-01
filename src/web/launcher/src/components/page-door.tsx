@@ -1,6 +1,6 @@
 import { LoaderCircleIcon } from "lucide-react"
 import { useEffect, useState } from "react"
-import type * as React from "react"
+import type { ReactNode } from "react"
 
 import { Empty } from "@/components/parts"
 import { Button } from "@/components/ui/button"
@@ -8,7 +8,7 @@ import { loadPart } from "@/lib/load-part.ts"
 
 /* Configs and the Library are large, so each loads when it is opened for the first time. */
 
-type Page<Props> = (props: Props) => React.ReactNode
+type Page<Props> = (props: Props) => ReactNode
 
 export function pageDoor<Props extends object>({
   name,

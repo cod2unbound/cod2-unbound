@@ -17,7 +17,8 @@ export function firstCharacters(text: string, count: number): string {
 }
 
 /** Text from a file or a server without control characters and characters that could not be read. */
-export const cleanLine = (text: string): string => text.replaceAll(/[\u0000-\u001f\u007f\ufffd]/g, "").trim()
+export const cleanLine = (text: string): string =>
+  text.replaceAll(/[^\u0020-\u007e\u0080-\ufffc\ufffe-\uffff]/g, "").trim()
 
 export const withoutColors = (text: string): string => text.replaceAll(/\^[0-9]/g, "")
 

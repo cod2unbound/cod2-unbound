@@ -4,7 +4,7 @@ import { BugIcon, CircleCheckIcon, ExternalLinkIcon, EyeIcon, TriangleAlertIcon 
 import { useEffect, useId, useRef, useState } from "react"
 import { Controller, useForm } from "react-hook-form"
 import type { Control, FieldPath } from "react-hook-form"
-import type * as z from "zod"
+import type { z } from "zod"
 
 import type { Launcher } from "@/app-state"
 import { PopUp, Segments } from "@/components/configs-parts"
@@ -19,13 +19,14 @@ import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from
 import { Textarea } from "@/components/ui/textarea"
 import {
   factNames,
+  reportFactKeys,
   oftenNames,
   placeNames,
   publicIssue,
   reportSchema,
   wordLimits,
 } from "@/core/player-report"
-import type { Often, Place, PlayerReport, ReportFactName } from "@/core/player-report"
+import type { PlayerReport, ReportFactName } from "@/core/player-report"
 import { reportWords } from "@/core/problem-report-words"
 import { copyText } from "@/lib/copy.ts"
 import { formFacts, writtenIssueAddress } from "@/lib/report.ts"
@@ -39,8 +40,8 @@ import { openSite } from "@/lib/sites.ts"
 type Typed = z.input<typeof reportSchema>
 type Written = "what" | "before" | "expected"
 
-const places = (Object.keys(placeNames) as Array<Place>).map((value) => ({ value, label: placeNames[value] }))
-const often = (Object.keys(oftenNames) as Array<Often>).map((value) => ({ value, label: oftenNames[value] }))
+const places = reportSchema.shape.place.unwrap().options.map((value) => ({ value, label: placeNames[value] }))
+const often = reportSchema.shape.often.unwrap().options.map((value) => ({ value, label: oftenNames[value] }))
 
 const refusals: Readonly<Record<Refusal, { readonly title: string; readonly text: string }>> = {
   offline: {
@@ -241,7 +242,7 @@ export function ReportForm({
             Sent with it. Clear what you want to leave out.
           </FieldLegend>
           <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-            {(Object.keys(factNames) as Array<ReportFactName>).map((name) => (
+            {reportFactKeys.map((name) => (
               <Fact key={name} control={control} name={name} text={facts[name]} />
             ))}
           </div>

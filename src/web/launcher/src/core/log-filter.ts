@@ -113,7 +113,7 @@ export function filterLogLine(line: string, secrets: ReadonlyArray<string> = [],
 }
 
 const passwordName = "(?:g_password|rcon_password|rconPassword|sv_privatePassword|password)"
-const passwordValue = '(?:"([^"]*)"|([^\\s;"][^;"]*))'
+const passwordValue = String.raw`(?:"([^"]*)"|([^\s;"][^;"]*))`
 const passwordPatterns: ReadonlyArray<RegExp> = [
   new RegExp(`\\bset[asu]?\\s+${passwordName}\\s+${passwordValue}`, "gi"),
   /\brcon\s+login\s+(?:"([^"]*)"|([^\s;"]+))/gi,

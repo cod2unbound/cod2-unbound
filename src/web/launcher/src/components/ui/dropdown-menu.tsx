@@ -1,7 +1,7 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu"
 import { cn } from "cn"
 import { CheckIcon } from "lucide-react"
-import type * as React from "react"
+import type { ComponentProps } from "react"
 
 /* The website's shadcn menu on Base UI, in the launcher's look: a solid menu, so that no words behind it show, items
    24 px high, and the highlighted item in dark ink on gold, as macOS draws an accent-coloured highlight. */
@@ -114,7 +114,7 @@ function DropdownMenuSeparator({ className, ...props }: MenuPrimitive.Separator.
 }
 
 /* The quiet text at the end of an item, such as what an edition is. */
-function DropdownMenuShortcut({ className, ...props }: React.ComponentProps<"span">) {
+function DropdownMenuShortcut({ className, ...props }: ComponentProps<"span">) {
   return (
     <span
       data-slot="dropdown-menu-shortcut"

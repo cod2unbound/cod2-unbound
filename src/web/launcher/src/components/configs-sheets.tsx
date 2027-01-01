@@ -1,7 +1,7 @@
 import { cn } from "cn"
 import { PencilIcon, PlusIcon } from "lucide-react"
 import { useState } from "react"
-import type * as React from "react"
+import type { ReactNode } from "react"
 
 import { PopUp } from "@/components/configs-parts"
 import {
@@ -39,11 +39,11 @@ function NameSheet({
 }: {
   title: string
   detail: string
-  icon: React.ReactNode
+  icon: ReactNode
   action: string
   start: string
   taken: ReadonlyArray<string>
-  children?: React.ReactNode
+  children?: ReactNode
   onDone: (name: string) => void
   onClose: () => void
 }) {

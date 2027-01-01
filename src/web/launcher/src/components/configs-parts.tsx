@@ -1,7 +1,7 @@
 import { cn } from "cn"
 import { ChevronDownIcon } from "lucide-react"
 import { useState } from "react"
-import type * as React from "react"
+import type { ComponentProps, ReactNode } from "react"
 
 import { fieldInput, segmentGroup, segmentItem } from "@/components/controls"
 import { SecretInput } from "@/components/secret-input"
@@ -117,7 +117,7 @@ export function PopUp<Value extends string>({
   disabled?: boolean
   className?: string
   id?: string
-  before?: React.ReactNode
+  before?: ReactNode
 }) {
   const shown = options.find((option) => option.value === value)?.label ?? value ?? placeholder
   return (
@@ -163,7 +163,7 @@ export function CommitField({
   className,
   secret = false,
   ...props
-}: Omit<React.ComponentProps<typeof SecretInput>, "onChange" | "shown"> & {
+}: Omit<ComponentProps<typeof SecretInput>, "onChange" | "shown"> & {
   /** Covered, and kept out of the browser's own passwords. */
   secret?: boolean
   /** Answers the text to save, or null when it cannot be. */
@@ -182,7 +182,7 @@ export function CommitField({
       onCommit(text)
     }
   }
-  const field: React.ComponentProps<typeof SecretInput> = {
+  const field: ComponentProps<typeof SecretInput> = {
     ...props,
     className: cn(fieldInput, "text-foreground", bad && "border-negative", className),
     value: draft ?? value,
@@ -274,7 +274,7 @@ export function GroupHeading({
 }: {
   title: string
   detail: string
-  children?: React.ReactNode
+  children?: ReactNode
 }) {
   return (
     <div className="flex min-h-11 shrink-0 items-end justify-between gap-4 px-1.5">
@@ -288,7 +288,7 @@ export function GroupHeading({
 }
 
 /** A key as it is printed on the keyboard. */
-export function KeyCap({ children, className }: { children: React.ReactNode; className?: string }) {
+export function KeyCap({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <kbd
       className={cn(

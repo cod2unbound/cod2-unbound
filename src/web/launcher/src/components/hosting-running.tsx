@@ -1,7 +1,7 @@
 import { cn } from "cn"
 import { CircleCheckIcon, ClockIcon, LayersIcon, PlayIcon, TriangleAlertIcon, UserIcon } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import type * as React from "react"
+import type { ReactNode } from "react"
 
 import {
   dialogFooter,
@@ -284,7 +284,7 @@ export function HostingRunning({
   )
 }
 
-function Tile({ caption, children }: { caption: string; children: React.ReactNode }) {
+function Tile({ caption, children }: { caption: string; children: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col justify-end gap-1.25 rounded-panel border border-border bg-card p-4">
       {children}

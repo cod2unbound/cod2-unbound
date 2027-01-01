@@ -1,7 +1,7 @@
 import { cn } from "cn"
 import { InfoIcon, SearchIcon, TriangleAlertIcon, XIcon } from "lucide-react"
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
-import type * as React from "react"
+import type { ReactNode } from "react"
 
 import { ChainEditor, ChainList, useChains } from "@/components/configs-chains"
 import { Segments } from "@/components/configs-parts"
@@ -303,7 +303,7 @@ function List({
   words: ChainWords
   current: ConfigProfileRead
   owned: ReturnType<typeof readChains>
-  children: React.ReactNode
+  children: ReactNode
 }) {
   const wide = useWide()
   const bench = useChains({ configs, view, catalog, words, current, mac, ...owned })

@@ -12,7 +12,7 @@ import {
   TriangleAlertIcon,
   UsersIcon,
 } from "lucide-react"
-import type * as React from "react"
+import type { ReactNode } from "react"
 
 import { Banner, Group, Row, Status } from "@/components/parts"
 import { Button } from "@/components/ui/button"
@@ -138,9 +138,9 @@ function Problem({
   icon = <TriangleAlertIcon aria-hidden />,
 }: {
   title: string
-  children: React.ReactNode
+  children: ReactNode
   tone?: "bad" | "tip"
-  icon?: React.ReactNode
+  icon?: ReactNode
 }) {
   return (
     <Banner tone={tone} role={tone === "bad" ? "alert" : "status"} icon={icon}>
@@ -161,7 +161,7 @@ function Again({
   steam: SteamSetup
   state: SteamState
   label: string
-  children?: React.ReactNode
+  children?: ReactNode
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -178,7 +178,7 @@ function Again({
 
 export function SteamScreen({ steam, state }: { steam: SteamSetup; state: SteamState }) {
   const { stage, signedOut } = state
-  const again = (label: string, children?: React.ReactNode) => (
+  const again = (label: string, children?: ReactNode) => (
     <Again steam={steam} state={state} label={label}>
       {children}
     </Again>
@@ -498,7 +498,7 @@ export function SteamDone({
 }: {
   words: { card: string; note: string }
   state: SteamState
-  children?: React.ReactNode
+  children?: ReactNode
 }) {
   return (
     <>

@@ -17,7 +17,7 @@ import {
   SkipForwardIcon,
 } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
-import type * as React from "react"
+import type { PointerEvent as ReactPointerEvent, ReactNode } from "react"
 
 import { choiceRow, PopUp, Segments } from "@/components/configs-parts"
 import type { Option } from "@/components/configs-parts"
@@ -85,7 +85,7 @@ interface MapProps {
   readonly followed: number | null
   readonly onFollow: (player: number | null) => void
   /** Kills, Players or Map. */
-  readonly chooser: React.ReactNode
+  readonly chooser: ReactNode
   readonly onWatch: (time: number) => void
 }
 
@@ -728,7 +728,7 @@ function Stage({
     return () => canvas.removeEventListener("wheel", turn)
   }, [whole, size])
 
-  const under = ({ clientX, clientY, currentTarget }: React.PointerEvent): number | null => {
+  const under = ({ clientX, clientY, currentTarget }: ReactPointerEvent): number | null => {
     const box = currentTarget.getBoundingClientRect()
     return (
       drawing.current.spots
@@ -1193,7 +1193,7 @@ function HeatSide({
   onPick: (heat: HeatChoice) => void
 }) {
   const { part } = index
-  const choice = (of: HeatOf, className: string, children: React.ReactNode) => {
+  const choice = (of: HeatOf, className: string, children: ReactNode) => {
     const isOn = JSON.stringify(of) === JSON.stringify(heat.of)
     return (
       <li key={JSON.stringify(of)} className={row} aria-current={isOn ? "true" : undefined}>

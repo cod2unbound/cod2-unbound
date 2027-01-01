@@ -8,7 +8,7 @@ import {
   TriangleAlertIcon,
 } from "lucide-react"
 import { useEffect, useState } from "react"
-import type * as React from "react"
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react"
 
 import { choiceRow, Segments } from "@/components/configs-parts"
 import { RecordingMap } from "@/components/library-map"
@@ -104,8 +104,8 @@ export function RecordingView({
   known: LibraryItem | null
   header: RecordingHeader | null
   recording: OpenRecording | null
-  notes: React.ReactNode
-  menu: React.ReactNode
+  notes: ReactNode
+  menu: ReactNode
   /** From the beginning, or from a time in the recording. */
   onWatch: (time?: number) => void
   onRetry: () => void
@@ -282,7 +282,7 @@ function Notice({
 }
 
 /* Up and Down go through a list, Left and Right from one list to the other. The focus is on the button that chooses. */
-function moveFocus(event: React.KeyboardEvent<HTMLElement>): void {
+function moveFocus(event: ReactKeyboardEvent<HTMLElement>): void {
   if (
     event.altKey ||
     event.ctrlKey ||

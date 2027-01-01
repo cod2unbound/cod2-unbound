@@ -13,7 +13,7 @@ import {
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import type * as React from "react"
+import type { ReactNode } from "react"
 
 import { AddButton } from "@/components/configs-import"
 import type { AddActions } from "@/components/configs-import"
@@ -756,7 +756,7 @@ function Promo({
   eyebrow: string
   title: string
   text: string
-  children: React.ReactNode
+  children: ReactNode
 }) {
   return (
     <div className="relative flex min-w-0 flex-1 flex-col items-start gap-2 overflow-hidden rounded-panel border border-border bg-card p-5">

@@ -1,6 +1,6 @@
 import { BugIcon, InfoIcon, KeyboardIcon } from "lucide-react"
 import { useEffect, useState } from "react"
-import type * as React from "react"
+import type { ComponentType } from "react"
 
 import type { Launcher } from "@/app-state"
 import { Banner, Group, Mark, Row } from "@/components/parts"
@@ -173,7 +173,7 @@ interface ReportProps {
 
 /** Report a Problem: the form, which is a part of its own and loads when it is opened. */
 export function ReportSheet(props: ReportProps) {
-  const [part, setPart] = useState<{ readonly Form: React.ComponentType<ReportProps> | null } | null>(null)
+  const [part, setPart] = useState<{ readonly Form: ComponentType<ReportProps> | null } | null>(null)
   useEffect(() => {
     let here = true
     void loadPart(() => import("@/components/report-form"))

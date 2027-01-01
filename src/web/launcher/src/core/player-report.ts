@@ -1,4 +1,4 @@
-import * as z from "zod"
+import { z } from "zod"
 
 import { addressMark, carriesKey, hideAddresses, hideHomes } from "./log-filter.ts"
 import { firstCharacters } from "./text.ts"
@@ -14,6 +14,11 @@ import { validKey } from "../lib/key.ts"
 // The page's content policy runs no code made from text, and zod would try to.
 z.config({ jitless: true })
 
+const places = z.enum(["setup", "servers", "joining", "game", "library", "configs", "hosting", "other"])
+const frequencies = z.enum(["always", "sometimes", "once"])
+export type Place = z.infer<typeof places>
+export type Often = z.infer<typeof frequencies>
+
 export const placeNames = {
   setup: "Setup",
   servers: "Servers",
@@ -23,10 +28,12 @@ export const placeNames = {
   configs: "Configs",
   hosting: "Hosting",
   other: "Something else",
-} as const
-export const oftenNames = { always: "Always", sometimes: "Sometimes", once: "Once" } as const
-export type Place = keyof typeof placeNames
-export type Often = keyof typeof oftenNames
+} as const satisfies Record<Place, string>
+export const oftenNames = {
+  always: "Always",
+  sometimes: "Sometimes",
+  once: "Once",
+} as const satisfies Record<Often, string>
 
 export const wordLimits = { what: 2000, before: 2000, expected: 1000 } as const
 /** The most a request may weigh, in bytes. */
@@ -163,8 +170,8 @@ export const reportSchema = z.strictObject({
   ),
   before: words(wordLimits.before),
   expected: words(wordLimits.expected),
-  place: z.enum(Object.keys(placeNames) as [Place, ...Array<Place>]).nullable(),
-  often: z.enum(Object.keys(oftenNames) as [Often, ...Array<Often>]).nullable(),
+  place: places.nullable(),
+  often: frequencies.nullable(),
   /** Null for each one the player left out. */
   facts: z.strictObject({
     app: fact,
@@ -176,6 +183,7 @@ export const reportSchema = z.strictObject({
   }),
 })
 export type PlayerReport = z.output<typeof reportSchema>
+export const reportFactKeys = reportSchema.shape.facts.keyof().options
 export type ReportFactName = keyof PlayerReport["facts"]
 
 export const requestSchema = reportSchema.extend({
@@ -220,9 +228,7 @@ export function publicIssue({ what, before, expected, place, often, facts }: Pla
   const details = [
     ...(place ? [`Where: ${placeNames[place]}`] : []),
     ...(often ? [`How often: ${oftenNames[often]}`] : []),
-    ...(Object.keys(factNames) as Array<ReportFactName>).flatMap((name) =>
-      facts[name] === null ? [] : [`${factNames[name]}: ${facts[name]}`]
-    ),
+    ...reportFactKeys.flatMap((name) => (facts[name] === null ? [] : [`${factNames[name]}: ${facts[name]}`])),
   ]
   const from =
     place && place !== "other"
