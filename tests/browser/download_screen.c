@@ -84,10 +84,17 @@ static void checkWaiting(int now, int count, int waiting)
     legacy.cl_downloadCount = count;
     draws = 0;
     UI_DisplayDownloadInfo("test.iwd", 320, 89, NULL, 0.5f);
-    assert(!strcmp(rows[3].text, "test.iwd (80%)"));
-    assert((!strcmp(rows[4].text, "Waiting for the server\x85")) == waiting);
-    assert(strstr(rows[5].text, "136.21 EXE_MEGABYTE"));
-    assert(draws == (waiting ? 6 : 7)); /* no stale rate while waiting */
+    /* The full waiting sentence replaces both estimates. A translated
+       ETA label alongside it can overlap the message. */
+    assert(draws == (waiting ? 4 : 7));
+    int name = waiting ? 1 : 3;
+    assert(!strcmp(rows[name].text, "test.iwd (80%)"));
+    assert((!strcmp(rows[name + 1].text, "Waiting for the server\x85")) == waiting);
+    assert(strstr(rows[name + 2].text, "136.21 EXE_MEGABYTE"));
+    if (!waiting) {
+        assert(!strcmp(rows[1].text, etaText));
+        assert(!strcmp(rows[2].text, xferText));
+    }
 }
 
 int main(void)

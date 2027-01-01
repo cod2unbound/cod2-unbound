@@ -2905,7 +2905,7 @@ percentage. The byte counts, units and rounding rules are unchanged.
 
 The download screen keeps the copied byte count visible when the server
 pauses. After five seconds without progress it shows “Waiting for the
-server…” and hides the old speed. Receiving more bytes restores the
+server…” in place of both estimate labels and the old speed. More bytes restore the
 estimate. This display does not control the connection. Native HTTP
 downloads already retry after 30 seconds without data and ask for the
 remaining bytes when the server identifies the file version. A second
