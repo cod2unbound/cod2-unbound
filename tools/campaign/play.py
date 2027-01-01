@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run a local campaign stage with its scripts in the native client."""
 import argparse
+from contextlib import ExitStack
 import json
 import math
 import re
@@ -307,7 +308,32 @@ def launcher_status(game, client, workers, profile):
         return dict(version=1, state='damaged')
 
 
+def lock_profile(stack, profile):
+    """Keep the same lock across the gaps between native clients."""
+    profile.mkdir(mode=0o700, parents=True, exist_ok=True)
+    file = profile/'playing.lock'
+    if file.is_symlink():
+        raise ValueError('Choose a private campaign profile.')
+    handle = stack.enter_context(file.open('a+b'))
+    handle.seek(0)
+    try:
+        if sys.platform == 'win32':
+            import msvcrt
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except (BlockingIOError, PermissionError):
+        return False
+    return True
+
+
 def main():
+    with ExitStack() as stack:
+        return play(stack)
+
+
+def play(stack):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config', type=Path, help='Read display, mouse, volume and subtitle settings from a local cfg')
     parser.add_argument('--skill', type=int, choices=range(4), help='Starting difficulty, 0 to 3')
@@ -415,6 +441,8 @@ def main():
                 profile = args.output.resolve() / ('session-profile' if args.session else 'window-profile')
             if profile.is_symlink():
                 parser.error('choose a private campaign profile')
+            if not args.check and not lock_profile(stack, profile):
+                return 28
             campaign = window.Campaign(workers, profile, stock)
             if not args.check:
                 settings = {**window_options(profile), **settings}

@@ -270,6 +270,7 @@ struct MediaEntry: Identifiable {
     var pendingJoinAddress: String?
     /// The player chose Quit Launcher Only or Quit Both, so quitting no longer asks.
     var quitConfirmed = false
+    var quitAfterCampaign = false
     var hostingQuitConfirmed = false
     var quitGameTask: Task<Void, Never>?
     /// The game was already running when the launcher started: its window hides when it first appears.

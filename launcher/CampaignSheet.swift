@@ -142,6 +142,10 @@ struct CampaignSheet: View {
         Task { [model] in
             let success = await Task.detached(priority: .userInitiated) { job.play(arguments) }.value
             model.campaignRunning = false
+            if model.quitAfterCampaign {
+                model.quitAfterCampaign = false
+                NSApp.terminate(nil)
+            }
             if !success { model.notice = "Single-player stopped. Check your game files and try again." }
         }
     }

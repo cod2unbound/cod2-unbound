@@ -143,6 +143,28 @@ class ScriptTests(unittest.TestCase):
             self.assertEqual(env['COD2_CAMPAIGN_SKILL'], '3')
             self.assertNotIn('COD2_CAMPAIGN_MENU', env)
 
+    def test_campaign_excludes_a_second_launcher_until_exit(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(play, 'run_client') as run, \
+             patch.object(play.progress, 'stock'), patch.object(play.window, 'Campaign') as factory, \
+             patch.dict(play.os.environ, {'COD2_MAC_SHADER_CACHE': folder}):
+            root = Path(folder)
+            args = self.launcher(root, '--campaign', 'new', '--skill', '1')
+            menu = factory.return_value
+            menu.home = root/'local/window-profile'
+            menu.launcher_choice.return_value = ('custom', '1')
+            def client(cmd, home, payload, env):
+                # Another launcher must fail before it can replace the checkpoint.
+                run.side_effect = None
+                run.return_value.returncode = 0
+                self.assertEqual(play.main(), 28)
+                self.assertEqual(menu.launcher_choice.call_count, 1)
+                return subprocess.CompletedProcess(cmd, 0)
+            run.side_effect = client
+            with patch.object(sys, 'argv', args):
+                self.assertEqual(play.main(), 0)
+                self.assertEqual(play.main(), 0)
+            self.assertEqual(menu.launcher_choice.call_count, 2)
+
     def test_failed_continue_returns_to_the_menu_with_slots(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(play, 'run_client') as run, \
              patch.object(play.progress, 'stock'), patch.object(play.window, 'Campaign') as factory, \
