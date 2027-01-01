@@ -36,9 +36,11 @@ void MacSystem_ObserveFrame(int engineTime)
 #define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
 #endif
 
-/* Main thread only. The timer never supplies an event timestamp. */
+/* Only the main thread touches the timer and the tick observations. */
 static HANDLE frameTimer;
+static uint64_t frameFrequency;
 static int frameTimerFailed;
+static winFrameClock_t frameClock;
 
 static void Win_CloseFrameTimer(void)
 {
@@ -47,21 +49,41 @@ static void Win_CloseFrameTimer(void)
     frameTimer = NULL;
 }
 
-int Win_FrameWait(int cap, int budget, int rawMsec)
+int Win_FrameWait(int cap, int budget, int rawMsec, unsigned int tick)
 {
-    LARGE_INTEGER due;
-    if (frameTimerFailed || !WinFrame_CanSleep(cap, budget, rawMsec))
+    LARGE_INTEGER counter, due;
+    if (cap <= 0 || frameTimerFailed) {
+        frameClock = (winFrameClock_t){0};
+        return 0;
+    }
+    if (!frameFrequency) {
+        if (!QueryPerformanceFrequency(&counter) || counter.QuadPart < 10000 ||
+            counter.QuadPart > 10000000000LL)
+            goto failed;
+        frameFrequency = (uint64_t)counter.QuadPart;
+    }
+    if (!QueryPerformanceCounter(&counter) || counter.QuadPart < 0)
+        goto failed;
+    uint64_t now = (uint64_t)counter.QuadPart;
+    uint64_t wait = WinFrame_Plan(&frameClock, frameFrequency, now, cap, budget, rawMsec, tick);
+    if (!wait)
         return 0;
     if (!frameTimer) {
         frameTimer = CreateWaitableTimerExW(NULL, NULL, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
                                             TIMER_MODIFY_STATE | SYNCHRONIZE);
         if (!frameTimer || atexit(Win_CloseFrameTimer))
             goto failed;
+        /* Creation took unmeasured time. Pump again before waiting. */
+        return 0;
     }
-    due.QuadPart = -WIN_FRAME_SLICE_100NS;
-    if (SetWaitableTimer(frameTimer, &due, 0, NULL, NULL, FALSE) &&
-        WaitForSingleObject(frameTimer, 50) == WAIT_OBJECT_0)
-        return 1;
+    due.QuadPart = -(LONGLONG)(wait * 10000000 / frameFrequency);
+    if (!SetWaitableTimer(frameTimer, &due, 0, NULL, NULL, FALSE) ||
+        WaitForSingleObject(frameTimer, 50) != WAIT_OBJECT_0 ||
+        !QueryPerformanceCounter(&counter) || counter.QuadPart < 0 ||
+        (uint64_t)counter.QuadPart < now)
+        goto failed;
+    WinFrame_Observe(&frameClock, frameFrequency, now + wait, (uint64_t)counter.QuadPart);
+    return 1;
 failed:
     Win_CloseFrameTimer();
     frameTimerFailed = 1;

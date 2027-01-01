@@ -2,50 +2,62 @@
 #include <assert.h>
 #include <stdio.h>
 
-/* Microseconds on an independent 1 ms clock. Only the timer gets the
- * artificial wake delay. A and C both pay for every event pump. */
-static int frame(int *time, int cap, int late, int *sleeps)
+/* The multimedia tick has a different phase from the performance counter.
+ * Sleep can move the next sample. It cannot itself admit a frame. */
+static void simulate(int cap, uint64_t hz, int lateUs)
 {
-    int last = *time / 1000;
-    int budget = 1000 / cap;
-    int raw;
-    do {
-        *time += 5;
-        raw = *time / 1000 - last;
-        if (late >= 0 && WinFrame_CanSleep(cap, budget, raw)) {
-            assert(raw < budget);
-            *time += WIN_FRAME_SLICE_100NS / 10 + late;
-            ++*sleeps;
+    winFrameClock_t clock = {0};
+    uint64_t now = UINT64_C(1) << 52, base = now - hz / 5000;
+    uint64_t slept = 0, polls = 0;
+    int budget = 1000 / cap, last = 0;
+    for (int i = 0; i < 80; ++i) {
+        for (;;) {
+            now += hz / 200000;
+            ++polls;
+            int tick = (int)((now - base) * 1000 / hz);
+            int raw = tick - last;
+            uint64_t wait = WinFrame_Plan(&clock, hz, now, cap, budget, raw, tick);
+            if (raw >= budget) {
+                assert(!wait);
+                if (lateUs <= 100) assert(raw == budget);
+                last = tick;
+                break;
+            }
+            if (wait) {
+                assert(wait <= hz / 2000);
+                uint64_t wake = now + wait;
+                now = wake + lateUs * hz / 1000000;
+                WinFrame_Observe(&clock, hz, wake, now);
+                slept += wait;
+            }
+            assert(clock.margin <= hz * budget / 1000);
         }
-    } while (raw < budget);
-    return raw;
+    }
+    if (budget >= 3 && lateUs <= 100)
+        assert(slept > polls * (hz / 200000));
 }
 
 int main(void)
 {
-    int sleeps = 0;
-    for (int cap = 20; cap <= 1000; ++cap) {
-        for (int late = 0; late <= 3000; late += 125) {
-            int before = sleeps;
-            int a = 0, c = 0;
-            for (int i = 0; i < 32; ++i) {
-                int expected = frame(&a, cap, -1, &sleeps);
-                int actual = frame(&c, cap, late, &sleeps);
-                assert(expected == 1000 / cap && actual == expected);
-                assert(a / 1000 == c / 1000);
-            }
-            assert((sleeps != before) == (1000 / cap >= 4));
-            for (int phase = 0; phase < 1000; phase += 37) {
-                int t = phase;
-                int step = frame(&t, cap, late, &sleeps);
-                assert(step == 1000 / cap);
-            }
-        }
-    }
-    assert(!WinFrame_CanSleep(0, 8, 0));
-    assert(!WinFrame_CanSleep(125, 8, -1));
-    assert(!WinFrame_CanSleep(125, 8, 8));
-    assert(!WinFrame_CanSleep(125, 8, 9));
-    puts("PASS 20 through 1000, multiple clock phases, timer wakes 0 to 3 ms late");
+    const int caps[] = {60, 125, 250, 333, 1000};
+    for (int i = 0; i < 5; ++i)
+        simulate(caps[i], 3579545, 50);
+    for (int cap = 20; cap <= 1000; ++cap)
+        for (int late = 0; late <= 3000; late += 500)
+            simulate(cap, 10000000, late);
+    winFrameClock_t clock = {0};
+    uint64_t hz = 10000000;
+    assert(!WinFrame_Plan(&clock, hz, 1, 250, 4, 0, 0));
+    assert(!WinFrame_Plan(&clock, hz, 20000, 250, 4, 2, 2));
+    assert(!WinFrame_Plan(&clock, hz, 29999, 250, 4, 2, 2));
+    assert(WinFrame_Plan(&clock, hz, 30005, 250, 4, 3, 3) > 0);
+    uint64_t margin = clock.margin;
+    WinFrame_Observe(&clock, hz, 35005, 40500);
+    assert(clock.margin > margin);
+    assert(!WinFrame_Plan(&clock, hz, 40501, 250, 4, 4, 4));
+    assert(!WinFrame_Plan(&clock, hz, 40506, 125, 8, 0, 4));
+    assert(!WinFrame_Plan(&clock, hz, 40511, 0, 1, 0, 4));
+    assert(!clock.cap);
+    puts("PASS millisecond acceptance, observed phase, adaptive guard, resets and 0 to 3 ms late wakes");
     return 0;
 }

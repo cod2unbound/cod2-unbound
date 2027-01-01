@@ -2863,13 +2863,14 @@ remains. On Windows 10, sleeping on a high-resolution timer between clock
 reads made frame intervals less even. The integer frame budget, competitive limit,
 simulation clock and command packet schedule are unchanged.
 
-The experimental Windows x64 client (`COD2_WIN_QPC_WAIT=ON`) may
-sleep for 400 microseconds when at least four whole clock ticks remain.
-That allows a wake up to three milliseconds late on a one-millisecond
-clock without skipping the target tick. The last three ticks keep the
-usual event pump and yield. Only the original multimedia clock reading
-can start a frame. A timer failure restores the original yield loop.
-The experiment is off by default and does not apply to dedicated servers.
+The experimental Windows x64 client (`COD2_WIN_QPC_WAIT=ON`) observes
+a step of the multimedia clock between close event polls. It uses that
+observation to sleep in slices of up to half a millisecond before the
+expected last tick. The reserve starts at 300 microseconds, follows
+repeated wake delays and grows after a missed boundary. The original
+event time still decides every frame, including after a late wake.
+A timer failure restores the original yield loop. This experiment is
+off by default and does not apply to dedicated servers.
 
 ## Browser review of menu replies and packet fields
 
