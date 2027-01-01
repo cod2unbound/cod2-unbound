@@ -94,6 +94,16 @@ X-ray, the Windows timer and playback of a revision 7 recording. Confirm
 reporting and translation sharing each start off and work independently
 against local test services.
 
+Repeat these two checks with the final menus. Both regressions were
+reproduced with test.3 data and checked in the reader and menu tests.
+
+- Open Demos with a recording that starts with script data. Check that
+  it shows the full duration and plays to the end. The test recording
+  lasts 14.35 seconds and used to appear damaged at byte 7,603.
+- Open the config editor and check the log for menu load errors. A
+  button that names its setting before its type (line 183 in the test.3
+  config menu) must load. Check that reset arrows fit their buttons.
+
 Use private profiles, a synthetic key, loopback services and the game shader
 cache for connection tests. A revision 7 client must join revision 7, 1.4.6.8
 and Original 1.3 hosts. A 1.4.6.8 player joining a revision 7 host sees the
