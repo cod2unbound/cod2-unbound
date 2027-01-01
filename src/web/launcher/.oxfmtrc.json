@@ -10,5 +10,9 @@
     "pnpm-lock.yaml",
     "design-tokens.json",
     "src/styles/tokens.css"
-  ]
+  ],
+  "sortTailwindcss": {
+    "stylesheet": "./src/styles/global.css",
+    "functions": ["cn", "cva"]
+  }
 }

@@ -105,7 +105,7 @@ export function Settings(props: Props) {
       </div>
       <nav
         aria-label={expert ? "Setting groups and filters" : "Setting groups"}
-        className="flex w-46 shrink-0 flex-col gap-1 overflow-y-auto p-1 -m-1 max-xl:w-40 @max-xl/page:hidden"
+        className="-m-1 flex w-46 shrink-0 flex-col gap-1 overflow-y-auto p-1 max-xl:w-40 @max-xl/page:hidden"
       >
         {data.catalog.data.groups.map(({ id, title }) => {
           const Icon = groupIcon(id)
@@ -125,7 +125,7 @@ export function Settings(props: Props) {
         {expert && (
           <>
             <hr className="mx-3 mbs-2.5 mbe-3 h-px w-auto border-0 bg-separator" />
-            <span className="t-label px-3 pbe-1.5">Filters</span>
+            <span className="px-3 pbe-1.5 t-label">Filters</span>
             {filters.map(([id, title, Icon]) => (
               <button
                 key={id}
@@ -215,7 +215,7 @@ function Guided({
           )
         })}
       </Group>
-      <p className="t-help m-0 px-1.5">
+      <p className="m-0 px-1.5 t-help">
         Changes save to this loadout as you make them. Undo anytime from History.
       </p>
     </section>
@@ -378,7 +378,7 @@ function Expert({
         </Button>
       </div>
       <GroupHeading title={heading.title} detail={heading.detail}>
-        <span className="t-help shrink-0 whitespace-nowrap tabular-nums">{heading.count}</span>
+        <span className="shrink-0 t-help whitespace-nowrap tabular-nums">{heading.count}</span>
       </GroupHeading>
       {text ? (
         <TextEditor
@@ -395,7 +395,7 @@ function Expert({
           {sections.map(({ group: id, specs }) => (
             <section key={id} aria-label={titleOf(id)}>
               {filter !== null && (
-                <h3 className="t-sec m-0 flex justify-between px-1.5 pbe-2">
+                <h3 className="m-0 flex justify-between px-1.5 pbe-2 t-sec">
                   {titleOf(id)}
                   <span className="t-help font-normal tabular-nums">{count(specs.length)}</span>
                 </h3>
@@ -419,7 +419,7 @@ function Expert({
           ))}
           {sections.length === 0 && (
             <Empty title="All clear">
-              <p className="t-sub m-0 max-w-100">
+              <p className="m-0 max-w-100 t-sub">
                 {filter === "locked"
                   ? "Nothing is locked. Lock a setting to keep imports and Check-up away from it."
                   : "Everything here matches the game’s defaults."}

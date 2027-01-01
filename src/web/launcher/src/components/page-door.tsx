@@ -53,13 +53,13 @@ export function pageDoor<Props extends object>({
       <main className="flex min-h-0 flex-1 flex-col items-center justify-center">
         {state === "failed" ? (
           <Empty title={`${name} didn’t load`}>
-            <p className="t-sub m-0 max-w-90">Check your connection, then load the page again. {safe}</p>
+            <p className="m-0 max-w-90 t-sub">Check your connection, then load the page again. {safe}</p>
             <Button size="md" variant="prominent" onClick={() => location.reload()}>
               Load Again
             </Button>
           </Empty>
         ) : (
-          <p role="status" className="t-sub flex items-center gap-2">
+          <p role="status" className="flex items-center gap-2 t-sub">
             <LoaderCircleIcon aria-hidden className="size-4 animate-spin" />
             Opening {name}…
           </p>

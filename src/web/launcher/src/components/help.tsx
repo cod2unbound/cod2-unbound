@@ -138,7 +138,7 @@ export function NewsSheet({ launcher, onClose }: { launcher: Launcher; onClose: 
         })}
       </Group>
       {tips.page !== null && (
-        <p className="t-help m-0 px-1.5">
+        <p className="m-0 px-1.5 t-help">
           {tips.before}
           <a href={tips.page} target="_blank" rel="noopener noreferrer">
             {tips.link}
@@ -253,7 +253,7 @@ export function GitHubReportSheet({ launcher, overDialog, onClose }: ReportProps
           </SheetButton>
         </Row>
       </Group>
-      <span className="t-help ps-1.5">Never includes your CD key or your name.</span>
+      <span className="ps-1.5 t-help">Never includes your CD key or your name.</span>
     </Sheet>
   )
 }

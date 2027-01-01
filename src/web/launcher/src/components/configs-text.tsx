@@ -67,7 +67,7 @@ export function TextEditor({
 
   return (
     <>
-      <div className="grid min-h-0 flex-1 grid-cols-text overflow-auto rounded-well @max-xl/page:min-h-60 border border-input bg-sunken py-2.5 font-mono text-control leading-6 has-focus-visible:outline-3 has-focus-visible:outline-ring/75">
+      <div className="grid min-h-0 flex-1 grid-cols-text overflow-auto rounded-well border border-input bg-sunken py-2.5 font-mono text-control leading-6 has-focus-visible:outline-3 has-focus-visible:outline-ring/75 @max-xl/page:min-h-60">
         <ol
           aria-hidden
           className="sticky inset-s-0 z-1 m-0 list-none bg-ground p-0 text-end text-xs leading-6 text-tertiary tabular-nums"
@@ -118,7 +118,7 @@ export function TextEditor({
           />
         </div>
       </div>
-      <p id="config-text-state" role="status" className="t-help m-0 flex shrink-0 items-start gap-2 px-1.5">
+      <p id="config-text-state" role="status" className="m-0 flex shrink-0 items-start gap-2 px-1.5 t-help">
         {problem ? (
           <>
             <CircleAlertIcon aria-hidden className="size-3.5 shrink-0 text-negative" />

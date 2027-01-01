@@ -86,13 +86,13 @@ export function Home({
       ? `${unready ? "Setup asks for your game folder first. " : "You’re set up. "}Launch opens the game’s own menu, exactly as on a PC. Or pick a server here first.`
       : `${unready ? "Setup asks for your game folder first. " : ""}Launch opens the game’s own menu, exactly as on a PC: join, host or change your options.`
   return (
-    <div className="relative flex min-h-home flex-col" inert={inert}>
+    <div className="relative flex flex-col min-h-home" inert={inert}>
       <div
         className="pointer-events-none absolute inset-x-0 inset-bs-0 h-160 overflow-hidden bg-background"
         aria-hidden
       >
         <HeroScene tone={light ? "day" : "dusk"} className="absolute inset-0" />
-        <div className="home-scrim absolute inset-0" />
+        <div className="absolute inset-0 home-scrim" />
         <div className="absolute inset-0 bg-linear-to-b from-transparent from-60% to-background" />
       </div>
       {children}
@@ -106,7 +106,7 @@ export function Home({
           </span>
           <h1
             id="hero-title"
-            className="stencil m-0 text-hero-small leading-hero text-on-art xl:text-hero dark:title-glow"
+            className="m-0 stencil text-hero-small leading-hero text-on-art xl:text-hero dark:title-glow"
           >
             CoD2 Unbound
           </h1>
@@ -150,7 +150,7 @@ export function Home({
       {stopped && !emptied && (stopped === "key" || stopper === null) && (
         <div
           role="status"
-          className="glass fixed inset-be-6 inset-s-1/2 z-30 flex max-w-180 -translate-x-1/2 items-center gap-3 rounded-capsule py-2.5 pe-3 ps-4.5 text-control"
+          className="fixed inset-s-1/2 inset-be-6 z-30 flex max-w-180 -translate-x-1/2 items-center gap-3 rounded-capsule glass py-2.5 ps-4.5 pe-3 text-control"
         >
           <TriangleAlertIcon aria-hidden className="size-4 text-brand" />
           {stopped === "key" ? (
@@ -365,7 +365,7 @@ function JumpBackIn({ launcher, blocked }: { launcher: Launcher; blocked: boolea
   return (
     <section aria-labelledby="recent-title" className={cn(card, "gap-2")}>
       <div className={cardHead}>
-        <h2 id="recent-title" className="t-panel m-0">
+        <h2 id="recent-title" className="m-0 t-panel">
           Jump back in
         </h2>
         <div className="flex items-baseline gap-3.5">
@@ -406,7 +406,7 @@ function JumpBackIn({ launcher, blocked }: { launcher: Launcher; blocked: boolea
 function SavedRow({ launcher, row, blocked }: { launcher: Launcher; row: SavedServer; blocked: boolean }) {
   const name = plainName(row.name) || row.address
   return (
-    <div className="-mx-2 flex items-center gap-3 rounded-crate py-1.75 pe-2 ps-1.75 hover:row-tones hover:bg-hover has-data-popup-open:bg-selection has-data-popup-open:row-tones">
+    <div className="-mx-2 flex items-center gap-3 rounded-crate py-1.75 ps-1.75 pe-2 hover:bg-hover hover:row-tones has-data-popup-open:bg-selection has-data-popup-open:row-tones">
       {row.silent ? (
         <span
           aria-hidden
@@ -425,7 +425,7 @@ function SavedRow({ launcher, row, blocked }: { launcher: Launcher; row: SavedSe
         <span className="truncate text-xs text-muted-foreground lg:hidden">{row.brief}</span>
       </span>
       {row.when && (
-        <span className="t-help font-mono whitespace-nowrap uppercase max-lg:hidden">{row.when}</span>
+        <span className="font-mono t-help whitespace-nowrap uppercase max-lg:hidden">{row.when}</span>
       )}
       <Button aria-label={`Join ${name}`} disabled={blocked} onClick={() => void launcher.join(row.address)}>
         <PlayIcon aria-hidden fill="currentColor" className="size-2.75" />
@@ -516,7 +516,7 @@ function LastMatchCard({ launcher }: { launcher: Launcher }) {
   return (
     <section aria-labelledby="match-title" className={cn(card, "gap-3")}>
       <div className={cardHead}>
-        <h2 id="match-title" className="t-panel m-0">
+        <h2 id="match-title" className="m-0 t-panel">
           Last match
         </h2>
         {hasPage("library") && (
@@ -535,7 +535,7 @@ function LastMatchCard({ launcher }: { launcher: Launcher }) {
               <span className="truncate text-sm font-semibold" title={match.title}>
                 {match.title}
               </span>
-              <span className="t-help truncate font-mono uppercase">{match.when}</span>
+              <span className="truncate font-mono t-help uppercase">{match.when}</span>
             </span>
           </div>
           <div className="flex flex-col">
@@ -575,7 +575,7 @@ function NewsCard({ launcher }: { launcher: Launcher }) {
   return (
     <section aria-labelledby="news-title" className={cn(card, "gap-3.5 max-xl:hidden")}>
       <div className={cardHead}>
-        <h2 id="news-title" className="t-panel m-0">
+        <h2 id="news-title" className="m-0 t-panel">
           What’s New
         </h2>
         <Button
@@ -591,7 +591,7 @@ function NewsCard({ launcher }: { launcher: Launcher }) {
         <button
           key={item.title}
           type="button"
-          className="flex cursor-pointer flex-col gap-1 rounded-field text-start outline-none hover:underline focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-4 focus-visible:outline-ring/75"
+          className="flex cursor-pointer flex-col gap-1 rounded-field text-start outline-none hover:underline focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-ring/75 focus-visible:outline-solid"
           onClick={newsAction(launcher, item)?.run ?? (() => launcher.page.set({ sheet: "news" }))}
         >
           <span className="font-mono text-xs text-address">{item.stamp}</span>

@@ -384,7 +384,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
           {(paired || launcher.extended) && <Cod2xFilesRow launcher={launcher} />}
         </Group>
         {problem && (
-          <p role="alert" className="t-help px-1.5 pbs-2 text-negative">
+          <p role="alert" className="px-1.5 pbs-2 t-help text-negative">
             {problem}
           </p>
         )}
@@ -457,7 +457,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
                   <span role="cell" title={entry.handle.name} className="truncate text-control">
                     {entry.handle.name}
                   </span>
-                  <span role="cell" className="t-help text-end tabular-nums">
+                  <span role="cell" className="text-end t-help tabular-nums">
                     {downloadSize(entry.bytes)}
                   </span>
                   <span role="cell" className="t-help tabular-nums">
@@ -479,12 +479,12 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
             </div>
           </div>
         ) : (
-          <p role="status" className="t-sub m-0 px-1.5">
+          <p role="status" className="m-0 px-1.5 t-sub">
             {downloads.info === none ? "No maps or mods downloaded yet." : downloads.info}
           </p>
         )}
         {downloads.entries && (
-          <span className="t-help px-1.5">
+          <span className="px-1.5 t-help">
             {count(entries.length)}, {downloadSize(total)}. Both game versions share them. Removing one
             deletes it from this browser.
           </span>

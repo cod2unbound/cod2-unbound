@@ -23,7 +23,7 @@ import type { ConfigsPlace, ConfigsTab } from "@/lib/configs-route"
 
 const row = cn(
   choiceRow,
-  "min-h-12 shrink-0 gap-2.5 rounded-well px-2.5 py-1.5 text-sm font-semibold no-underline aria-[current=page]:border-selection-stroke aria-[current=page]:bg-selection disabled:pointer-events-none disabled:opacity-45"
+  "min-h-12 shrink-0 gap-2.5 rounded-well px-2.5 py-1.5 text-sm font-semibold no-underline disabled:pointer-events-none disabled:opacity-45 aria-[current=page]:border-selection-stroke aria-[current=page]:bg-selection"
 )
 
 function Tile({ children, dashed = false }: { children: ReactNode; dashed?: boolean }) {
@@ -82,7 +82,7 @@ export function Column({
     >
       {/* Not a heading: the title of the page beside it is the page's only h1. */}
       <p className="mx-2.5 mbs-0 mbe-4 text-dialog leading-display font-bold text-heading">Configs</p>
-      <span className="t-label px-2.5 pbe-1.5">Discover</span>
+      <span className="px-2.5 pbe-1.5 t-label">Discover</span>
       <a
         className={row}
         href={setupsHash()}
@@ -112,7 +112,7 @@ export function Column({
         </Tile>
         Check a Config
       </a>
-      <span className="t-label px-2.5 pbs-5.5 pbe-1.5">My loadouts</span>
+      <span className="px-2.5 pbs-5.5 pbe-1.5 t-label">My loadouts</span>
       {loadouts.map(({ id, displayName, isActive, problem }) => {
         const shared = problem === null ? shareWords[shareOf(id).phase] : null
         const says =
@@ -170,7 +170,7 @@ export function Column({
         }
       />
       <div className="flex-1" />
-      <p className="m-0 px-2.5 pbs-4 text-caption leading-help text-pretty text-tertiary short-window:hidden max-xl:hidden">
+      <p className="m-0 px-2.5 pbs-4 text-caption leading-help text-pretty text-tertiary max-xl:hidden short-window:hidden">
         Each loadout is its own Call of Duty 2 player profile, so the game sees exactly what you set here.
       </p>
     </nav>

@@ -250,7 +250,7 @@ function Note({
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner align="end" sideOffset={6} className="z-50">
-          <Popover.Popup className="glass flex w-80 flex-col gap-2.5 rounded-banner bg-glass-solid p-4 text-control outline-none">
+          <Popover.Popup className="flex w-80 flex-col gap-2.5 rounded-banner glass bg-glass-solid p-4 text-control outline-none">
             <Popover.Title className="m-0 text-control font-semibold text-heading">
               Note on {title}
             </Popover.Title>

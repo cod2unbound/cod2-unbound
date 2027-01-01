@@ -280,7 +280,7 @@ export function GroupHeading({
     <div className="flex min-h-11 shrink-0 items-end justify-between gap-4 px-1.5">
       <div className="flex min-w-0 flex-col gap-1">
         <h2 className="m-0 text-xl leading-interface font-bold text-heading">{title}</h2>
-        <p className="t-sub m-0">{detail}</p>
+        <p className="m-0 t-sub">{detail}</p>
       </div>
       {children}
     </div>

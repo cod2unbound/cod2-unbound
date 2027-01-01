@@ -51,7 +51,7 @@ export function Advanced({ launcher, onClose }: { launcher: Launcher; onClose: (
           </Row>
         </Group>
         {problem && (
-          <p role="alert" className="t-help px-1.5 pbs-2 text-negative">
+          <p role="alert" className="px-1.5 pbs-2 t-help text-negative">
             {problem}
           </p>
         )}
@@ -136,7 +136,7 @@ function LaunchOptions({ launcher: { settings } }: { launcher: Launcher }) {
           onChange={(event) => change(event.target.value)}
           onBlur={() => save(text)}
           className={cn(
-            "h-24 resize-none rounded-field border border-input bg-field px-3 py-2.5 font-mono text-control leading-normal text-foreground outline-none placeholder:text-tertiary focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-ring/75",
+            "h-24 resize-none rounded-field border border-input bg-field px-3 py-2.5 font-mono text-control leading-normal text-foreground outline-none placeholder:text-tertiary focus-visible:outline-3 focus-visible:outline-ring/75 focus-visible:outline-solid",
             problem && "border-negative"
           )}
         />

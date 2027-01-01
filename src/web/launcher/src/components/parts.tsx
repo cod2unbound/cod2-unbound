@@ -114,7 +114,7 @@ export function Section({
         <Heading className="px-1.5 pbe-2 text-control font-semibold text-muted-foreground">{title}</Heading>
       )}
       {children}
-      {foot && <p className="t-help px-1.5 pbs-2">{foot}</p>}
+      {foot && <p className="px-1.5 pbs-2 t-help">{foot}</p>}
     </section>
   )
 }

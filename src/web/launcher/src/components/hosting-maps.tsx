@@ -127,7 +127,7 @@ export function Rotation({ hosting, server }: { hosting: Hosting; server: Hosted
                     move(map, index + step, true)
                   }}
                   className={cn(
-                    "relative flex min-w-0 cursor-grab flex-col gap-1.5 rounded-control outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring/75",
+                    "relative flex min-w-0 cursor-grab flex-col gap-1.5 rounded-control outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring/75 focus-visible:outline-solid",
                     dragged === map && "opacity-45",
                     dragged !== null &&
                       dragged !== map &&
@@ -140,7 +140,7 @@ export function Rotation({ hosting, server }: { hosting: Hosting; server: Hosted
                     aria-hidden
                     className={cn(
                       tag,
-                      "inset-bs-1.5 inset-s-1.5 h-5 min-w-5 rounded-key px-1.25 font-stencil text-control font-extrabold"
+                      "inset-s-1.5 inset-bs-1.5 h-5 min-w-5 rounded-key px-1.25 font-stencil text-control font-extrabold"
                     )}
                   >
                     {index + 1}
@@ -153,7 +153,7 @@ export function Rotation({ hosting, server }: { hosting: Hosting; server: Hosted
                     onClick={() => hosting.removeMap(map)}
                     className={cn(
                       tag,
-                      "inset-e-1.25 inset-bs-1.25 size-5.5 cursor-pointer rounded-full border border-art-tag-edge outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-ring/75 disabled:cursor-default disabled:opacity-40"
+                      "inset-e-1.25 inset-bs-1.25 size-5.5 cursor-pointer rounded-full border border-art-tag-edge outline-none focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-ring/75 focus-visible:outline-solid disabled:cursor-default disabled:opacity-40"
                     )}
                   >
                     <XIcon aria-hidden className="size-2.5" strokeWidth={2.8} />
@@ -163,7 +163,7 @@ export function Rotation({ hosting, server }: { hosting: Hosting; server: Hosted
                       aria-hidden
                       className={cn(
                         tag,
-                        "inset-be-7 inset-s-1.5 h-4.5 rounded-key px-1.5 text-caption font-semibold"
+                        "inset-s-1.5 inset-be-7 h-4.5 rounded-key px-1.5 text-caption font-semibold"
                       )}
                     >
                       Custom
@@ -178,7 +178,7 @@ export function Rotation({ hosting, server }: { hosting: Hosting; server: Hosted
             <Popover.Trigger
               disabled={!left.length && !leftCustom.length}
               aria-label="Add Map. Shows the maps that aren’t in the rotation yet"
-              className="flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-control text-start text-brand outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring/75 disabled:cursor-default disabled:opacity-45"
+              className="flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-control text-start text-brand outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring/75 focus-visible:outline-solid disabled:cursor-default disabled:opacity-45"
             >
               <span className="flex aspect-4/3 w-full items-center justify-center rounded-control border border-dashed border-selection-stroke">
                 <PlusIcon aria-hidden className="size-4.5" />
@@ -187,9 +187,9 @@ export function Rotation({ hosting, server }: { hosting: Hosting; server: Hosted
             </Popover.Trigger>
             <Popover.Portal>
               <Popover.Positioner className="isolate z-50" side="left" sideOffset={10} collisionPadding={16}>
-                <Popover.Popup className="glass bg-glass-solid flex max-h-(--available-height) w-123 max-w-(--available-width) flex-col gap-3 rounded-panel p-3.5 text-foreground outline-none">
+                <Popover.Popup className="flex max-h-(--available-height) w-123 max-w-(--available-width) flex-col gap-3 rounded-panel glass bg-glass-solid p-3.5 text-foreground outline-none">
                   <div className="flex items-baseline justify-between px-1 pbs-0.5">
-                    <Popover.Title className="t-panel m-0">Add a map</Popover.Title>
+                    <Popover.Title className="m-0 t-panel">Add a map</Popover.Title>
                     <span role="status" className="t-help tabular-nums">
                       {left.length + leftCustom.length
                         ? `${left.length + leftCustom.length} not in the rotation`
@@ -206,7 +206,7 @@ export function Rotation({ hosting, server }: { hosting: Hosting; server: Hosted
                     )}
                     {leftCustom.length > 0 && (
                       <>
-                        <h3 className="t-label m-0 px-1 pbs-0.5">From this server’s custom files</h3>
+                        <h3 className="m-0 px-1 pbs-0.5 t-label">From this server’s custom files</h3>
                         <Picks
                           maps={leftCustom.map(({ map, file }) => ({ map, second: file }))}
                           title={title}
@@ -259,7 +259,7 @@ function Picks({
             }
             add(map)
           }}
-          className="flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-banner border border-transparent p-1.5 text-start outline-none hover:border-selection-stroke hover:bg-selection focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-ring/75"
+          className="flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-banner border border-transparent p-1.5 text-start outline-none hover:border-selection-stroke hover:bg-selection focus-visible:outline-3 focus-visible:outline-ring/75 focus-visible:outline-solid"
         >
           <MapPicture map={map} />
           <span className="flex min-w-0 flex-col gap-px px-0.5">

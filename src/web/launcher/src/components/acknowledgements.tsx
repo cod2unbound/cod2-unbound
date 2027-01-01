@@ -68,7 +68,7 @@ export function AcknowledgementsSheet({ onClose, overDialog }: { onClose: () => 
       }
       footer={
         <>
-          <span className="t-help me-auto">Made when this page was built.</span>
+          <span className="me-auto t-help">Made when this page was built.</span>
           <SheetButton
             disabled={list === null}
             onClick={() => {

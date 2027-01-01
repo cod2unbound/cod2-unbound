@@ -190,7 +190,7 @@ export function Privacy({ launcher }: { launcher: Launcher }) {
         </Group>
       </Section>
       {problem && (
-        <p role="alert" className="t-help m-0 px-1.5 text-negative">
+        <p role="alert" className="m-0 px-1.5 t-help text-negative">
           {problem}
         </p>
       )}
@@ -238,7 +238,7 @@ export function Privacy({ launcher }: { launcher: Launcher }) {
           href={privacyAddress}
           target="_blank"
           rel="noopener noreferrer"
-          className="mbs-2.5 ms-1.5 inline-block text-control"
+          className="ms-1.5 mbs-2.5 inline-block text-control"
         >
           Read the full privacy notice
         </a>

@@ -99,7 +99,7 @@ export function CheckerPage({
         {state && (
           <Button
             variant="icon"
-            className="glass h-11 px-4 text-control text-foreground"
+            className="h-11 glass px-4 text-control text-foreground"
             onClick={() => checker.close()}
           >
             <XIcon aria-hidden />
@@ -220,8 +220,8 @@ function Drop({ checker, configs, problem }: { checker: Checker; configs: Config
         )}
       >
         <FileTextIcon aria-hidden strokeWidth={1.2} className="size-11 text-muted-foreground" />
-        <h2 className="stencil m-0 text-page text-heading">Drop a config here</h2>
-        <p className="t-sub m-0 max-w-110">
+        <h2 className="m-0 stencil text-page text-heading">Drop a config here</h2>
+        <p className="m-0 max-w-110 t-sub">
           Or paste one. It is read in this browser only: nothing is uploaded, and nothing is added to your
           loadouts unless you ask.
         </p>
@@ -267,7 +267,7 @@ function Drop({ checker, configs, problem }: { checker: Checker; configs: Config
         )}
       </section>
       <section aria-label="What is checked" className={cn(panel, "gap-3.5 overflow-y-auto p-5")}>
-        <h2 className="t-panel m-0">What gets checked</h2>
+        <h2 className="m-0 t-panel">What gets checked</h2>
         {checks.map(({ icon: Icon, title, detail }) => (
           <div key={title} className="flex items-start gap-3">
             <span
@@ -384,7 +384,7 @@ function Result({
       >
         <div className="flex items-center justify-between gap-4 px-5">
           <div className="flex min-w-0 flex-col gap-0.75">
-            <h2 className="t-panel m-0 truncate">{state.name}</h2>
+            <h2 className="m-0 truncate t-panel">{state.name}</h2>
             <span className="t-help">
               {plural(report.lines.length, "line", "lines")} · {places[state.from]}
             </span>
@@ -443,7 +443,7 @@ function Result({
               </li>
             )
           })}
-          {shown.length === 0 && <li className="t-sub px-3.5 py-2 font-sans">No line is marked.</li>}
+          {shown.length === 0 && <li className="px-3.5 py-2 font-sans t-sub">No line is marked.</li>}
         </ol>
       </section>
 
@@ -466,7 +466,7 @@ function Result({
           </div>
           {actions}
           {problem && (
-            <p role="alert" className="t-help m-0 text-negative">
+            <p role="alert" className="m-0 t-help text-negative">
               {problem}
             </p>
           )}
@@ -491,7 +491,7 @@ function Result({
           </div>
         ) : (
           <div className={cn(panel, "flex-1 gap-3 overflow-y-auto p-5")}>
-            <h2 className="t-panel m-0">{clean ? "Nothing to fix" : "Nothing left to fix"}</h2>
+            <h2 className="m-0 t-panel">{clean ? "Nothing to fix" : "Nothing left to fix"}</h2>
             {clean &&
               [
                 `${plural(report.commands, "setting or key", "settings and keys")}, all known to ${state.dialect === "cod2x" ? "CoD2x" : "the original game"}`,
@@ -540,7 +540,7 @@ function Findings({
         <div
           key={id}
           className={cn(
-            "flex shrink-0 items-start gap-2.5 rounded-well border border-transparent px-2 py-1.75 hover:row-tones hover:bg-hover",
+            "flex shrink-0 items-start gap-2.5 rounded-well border border-transparent px-2 py-1.75 hover:bg-hover hover:row-tones",
             line === chosen && "border-selection-stroke bg-selection row-tones"
           )}
         >

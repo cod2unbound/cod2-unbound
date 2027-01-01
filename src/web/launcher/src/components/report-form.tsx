@@ -236,7 +236,7 @@ export function ReportForm({
         <FieldSet className="m-0 gap-2 border-0 px-1.5 py-0">
           <FieldLegend
             variant="label"
-            className="t-sec mbe-2 p-0 font-semibold data-[variant=label]:text-control"
+            className="mbe-2 p-0 t-sec font-semibold data-[variant=label]:text-control"
           >
             Sent with it. Clear what you want to leave out.
           </FieldLegend>
@@ -254,7 +254,7 @@ export function ReportForm({
       </form>
       <Reported what={() => getValues("what")} />
       {refusal && <Refused {...refusal} />}
-      <span className="t-help px-1.5">
+      <span className="px-1.5 t-help">
         CD keys, passwords and addresses are blanked before anything leaves this page.
       </span>
     </Sheet>
@@ -301,7 +301,7 @@ function Words({
             aria-invalid={!!error}
             aria-describedby={`${id}note${error ? ` ${id}error` : ""}`}
             className={cn(
-              "max-h-48 resize-none rounded-(--radius-field) bg-field px-3 text-control text-foreground leading-copy md:text-control dark:bg-field",
+              "max-h-48 resize-none rounded-(--radius-field) bg-field px-3 text-control leading-copy text-foreground md:text-control dark:bg-field",
               rows === 1 ? "min-h-9" : rows === 2 ? "min-h-14" : "min-h-19"
             )}
           />
@@ -450,7 +450,7 @@ function IssuePreview({ report }: { report: PlayerReport }) {
       className="flex flex-col gap-3 rounded-well border border-input bg-muted px-4 py-3.5 select-text"
     >
       <h3 className="m-0 text-intro font-panel break-words text-heading">{title}</h3>
-      <p className="t-sub m-0">{intro}</p>
+      <p className="m-0 t-sub">{intro}</p>
       {parts.map((part) => (
         <section key={part.title} className="flex flex-col gap-1.5">
           <h4 className="m-0 text-control font-semibold">{part.title}</h4>

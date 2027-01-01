@@ -40,7 +40,7 @@ export function PlayerCard({
         <Popover.Positioner className="isolate z-50 outline-none" align="start" sideOffset={6}>
           <Popover.Popup
             aria-label="Player card"
-            className="glass flex w-107.5 max-w-(--available-width) flex-col gap-3.5 rounded-panel p-4.5 text-interface outline-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
+            className="flex w-107.5 max-w-(--available-width) flex-col gap-3.5 rounded-panel glass p-4.5 text-interface outline-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
           >
             <CardBody launcher={launcher} />
           </Popover.Popup>

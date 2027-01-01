@@ -256,7 +256,7 @@ export function RemoveAllSheet({
       )}
       <Group inGlass>
         {items === null && !problem && (
-          <p role="status" className="t-sub m-0 px-4 py-2.5">
+          <p role="status" className="m-0 px-4 py-2.5 t-sub">
             Looking at what is stored…
           </p>
         )}
@@ -319,7 +319,7 @@ export function RemoveAllSheet({
         </Banner>
       )}
       {problem && (
-        <p role="alert" className="t-help m-0 px-1.5 text-negative">
+        <p role="alert" className="m-0 px-1.5 t-help text-negative">
           {problem}
         </p>
       )}

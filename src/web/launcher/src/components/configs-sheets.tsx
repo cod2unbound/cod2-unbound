@@ -64,7 +64,7 @@ function NameSheet({
         className={cn(
           dialogPanel,
           sheetPanel,
-          "dialog-content:inset-bs-19 w-115 translate-y-0 short-window:dialog-content:inset-bs-4"
+          "w-115 translate-y-0 dialog-content:inset-bs-19 short-window:dialog-content:inset-bs-4"
         )}
       >
         <form
@@ -105,7 +105,7 @@ function NameSheet({
             <span
               id="loadout-name-note"
               role="status"
-              className={cn("t-help me-auto wrap-anywhere", wrong && "text-negative")}
+              className={cn("me-auto t-help wrap-anywhere", wrong && "text-negative")}
             >
               {problem}
             </span>

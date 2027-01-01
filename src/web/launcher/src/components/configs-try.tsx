@@ -84,7 +84,7 @@ export function TryKeys({
         className={cn(
           dialogPanel,
           sheetPanel,
-          "dialog-content:inset-bs-19 w-115 translate-y-0 short-window:dialog-content:inset-bs-4"
+          "w-115 translate-y-0 dialog-content:inset-bs-19 short-window:dialog-content:inset-bs-4"
         )}
       >
         <div className={sheetHead}>
@@ -107,7 +107,7 @@ export function TryKeys({
           className="m-0 flex min-h-40 list-none flex-col gap-1.5 rounded-crate border border-input bg-muted p-4 text-control"
         >
           {presses.length === 0 && (
-            <li className="t-sub m-auto">{keys ? "Waiting for a key…" : "Waiting for a button…"}</li>
+            <li className="m-auto t-sub">{keys ? "Waiting for a key…" : "Waiting for a button…"}</li>
           )}
           {presses.map(({ key, code, label }) => (
             <li key={`${code} ${key}`} className="flex items-center gap-2.5 not-first:text-muted-foreground">

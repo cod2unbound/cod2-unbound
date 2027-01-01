@@ -196,7 +196,7 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
             aria-label="Who can join this match"
             onPointerEnter={() => setHeld(true)}
             onPointerLeave={() => setHeld(false)}
-            className="glass flex flex-col items-end gap-1 rounded-panel bg-glass-solid p-1 shadow-none!"
+            className="flex flex-col items-end gap-1 rounded-panel glass bg-glass-solid p-1 shadow-none!"
           >
             {(expanded || over) && (
               <span role="status" className="px-3 py-1 text-end text-control">
@@ -260,7 +260,7 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
         <DialogContent
           finalFocus={toggle}
           showCloseButton={false}
-          className={cn(dialogPanel, sheetPanel, "max-h-dialog overflow-y-auto")}
+          className={cn(dialogPanel, sheetPanel, "overflow-y-auto max-h-dialog")}
         >
           {open ? (
             <Manage state={state} actions={actions} onStop={stop} />

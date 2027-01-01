@@ -509,7 +509,7 @@ function ReadyMap({
                 )
               })}
             </div>
-            {about && <p className="t-help m-0 shrink-0 px-2.5 pbs-2 pbe-1">{footWord(about, !isWide)}</p>}
+            {about && <p className="m-0 shrink-0 px-2.5 pbs-2 pbe-1 t-help">{footWord(about, !isWide)}</p>}
           </>
         )}
       </section>
@@ -972,7 +972,7 @@ function Keys() {
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner className="isolate z-50 outline-none" side="top" align="end" sideOffset={12}>
-          <Popover.Popup aria-label="Keys" className="glass rounded-panel px-4 py-3.5 text-xs outline-none">
+          <Popover.Popup aria-label="Keys" className="rounded-panel glass px-4 py-3.5 text-xs outline-none">
             <h3 className="m-0 pbe-2.5 text-interface font-semibold text-heading">Keys</h3>
             <dl className="m-0 grid grid-cols-2 gap-x-3 gap-y-1.25">
               {keys.map(([key, what]) => (
@@ -1053,7 +1053,7 @@ function TimeLine({
           max={end}
           step={1}
           value={time}
-          className="time-line peer m-0 h-full w-full cursor-pointer"
+          className="peer m-0 time-line h-full w-full cursor-pointer"
           onChange={(event) => clock.seek(event.target.valueAsNumber)}
         />
         <span
@@ -1230,7 +1230,7 @@ function HeatSide({
   return (
     <>
       <div className="shrink-0 px-2.5 pbe-1.5">
-        <h3 className="t-label m-0 pbe-1.5">Show</h3>
+        <h3 className="m-0 pbe-1.5 t-label">Show</h3>
         <Segments
           label="What to add up"
           value={heat.kind}
@@ -1241,7 +1241,7 @@ function HeatSide({
           ]}
           onPick={(kind) => onPick({ ...heat, kind })}
         />
-        <h3 className="t-label m-0 pbs-3">Of</h3>
+        <h3 className="m-0 pbs-3 t-label">Of</h3>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <ul className="m-0 list-none p-0">{choice(null, "", "Everyone")}</ul>
@@ -1303,11 +1303,11 @@ function Legend({
     >
       <p className="m-0 flex items-center gap-2.5 text-control">
         <span className="text-muted-foreground">Less</span>
-        <span aria-hidden className="heat-ramp h-2.5 w-30 shrink-0 rounded-capsule" />
+        <span aria-hidden className="h-2.5 w-30 shrink-0 rounded-capsule heat-ramp" />
         <span className="text-muted-foreground">More</span>
         <span className="truncate ps-2.5">{shows}</span>
       </p>
-      <p className="t-help m-0 truncate">{lacks}</p>
+      <p className="m-0 truncate t-help">{lacks}</p>
     </div>
   )
 }

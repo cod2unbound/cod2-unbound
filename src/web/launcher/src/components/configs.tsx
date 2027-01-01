@@ -538,8 +538,8 @@ function Pages({
             <div className={pageBody}>
               <header className="flex shrink-0 flex-wrap items-end justify-between gap-x-5 gap-y-3 ps-1 pbe-5">
                 <div className="flex max-w-full min-w-0 flex-auto flex-col gap-1">
-                  <h1 className="t-page m-0 truncate">{profile.displayName}</h1>
-                  <p className="t-sub m-0 truncate tabular-nums">{about(current.metadata, history[0])}</p>
+                  <h1 className="m-0 truncate t-page">{profile.displayName}</h1>
+                  <p className="m-0 truncate t-sub tabular-nums">{about(current.metadata, history[0])}</p>
                 </div>
                 <div className="flex min-w-0 flex-wrap items-center gap-3">
                   {profile.isActive ? (
@@ -620,7 +620,7 @@ function Pages({
               <Failure title={failure.title} message={failure.message} onClose={() => configs.dismiss()} />
             ) : (
               <Empty title="No loadouts yet" className="flex-1 justify-center">
-                <p className="t-sub m-0 max-w-90">
+                <p className="m-0 max-w-90 t-sub">
                   A loadout keeps your settings and binds under one name. Make one here, or start the game
                   once and its own player profile appears in this list.
                 </p>
@@ -684,7 +684,7 @@ function Pages({
       />
       <ShareSheets sharing={sharing} version={pageVersion()} />
       {notice && (
-        <output className="glass fixed inset-be-6 inset-s-1/2 z-30 flex min-h-11 max-w-180 -translate-x-1/2 items-center gap-3 rounded-capsule py-1 ps-4.5 pe-1.5 text-control">
+        <output className="fixed inset-s-1/2 inset-be-6 z-30 flex min-h-11 max-w-180 -translate-x-1/2 items-center gap-3 rounded-capsule glass py-1 ps-4.5 pe-1.5 text-control">
           <span className="min-w-0 truncate">{notice.text}</span>
           {notice.undo ? <Button onClick={() => void configs.undo()}>Undo</Button> : <span className="w-3" />}
         </output>

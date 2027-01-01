@@ -170,7 +170,7 @@ export function ProblemReportSheet({
         <span className="t-label">{reportWords.outTitle}</span>
         <TitledRows narrow rows={rows.staysOut} />
       </div>
-      <span className="t-help px-1.5">{reportWords.staysIn}</span>
+      <span className="px-1.5 t-help">{reportWords.staysIn}</span>
     </Sheet>
   )
 }

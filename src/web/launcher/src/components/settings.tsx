@@ -79,7 +79,7 @@ export function SettingsDialog({ launcher }: { launcher: Launcher }) {
         showCloseButton={false}
         className={cn(
           dialogPanel,
-          "block w-225 sm:max-w-dialog overflow-hidden rounded-(--radius-window) bg-background shadow-settings in-data-[theme=light]:shadow-settings-light"
+          "block w-225 overflow-hidden rounded-(--radius-window) bg-background shadow-settings in-data-[theme=light]:shadow-settings-light sm:max-w-dialog"
         )}
       >
         <SettingsBody
@@ -113,13 +113,13 @@ function SettingsBody({
           onPane(found.id)
         }
       }}
-      className="max-h-dialog gap-0"
+      className="gap-0 max-h-dialog"
     >
       <div className="relative flex flex-col items-center gap-2.5 border-be border-separator px-4 pbs-4 pbe-3">
         <Button
           variant="icon"
           size="icon"
-          className="absolute inset-bs-2.5 inset-e-3"
+          className="absolute inset-e-3 inset-bs-2.5"
           aria-label="Close Settings"
           onClick={onClose}
         >
@@ -173,7 +173,7 @@ function useSave({ settings }: Launcher) {
   const [problem, setProblem] = useState("")
   return {
     problem: problem && (
-      <p role="alert" className="t-help m-0 px-1.5 text-negative">
+      <p role="alert" className="m-0 px-1.5 t-help text-negative">
         {problem}
       </p>
     ),
@@ -249,7 +249,7 @@ function General({ launcher, onClose }: { launcher: Launcher; onClose: () => voi
           </Row>
         </Group>
         {player.problem && (
-          <p role="alert" className="t-help px-1.5 pbs-2 text-negative">
+          <p role="alert" className="px-1.5 pbs-2 t-help text-negative">
             {player.problem}
           </p>
         )}
@@ -374,7 +374,7 @@ function ScreenPicture({ inTab, scale }: { inTab: boolean; scale: number }) {
           )}
         </span>
       </div>
-      <span className="t-help text-center">The screen this window is on</span>
+      <span className="text-center t-help">The screen this window is on</span>
     </div>
   )
 }
@@ -489,7 +489,7 @@ function Display({ launcher, onClose }: { launcher: Launcher; onClose: () => voi
       />
       {problem || (
         <div className="flex items-center justify-between gap-3">
-          <span className="t-help flex items-center gap-1.5">
+          <span className="flex items-center gap-1.5 t-help">
             <CheckIcon aria-hidden className="size-3.25" />
             Saved. Applies the next time the game starts.
           </span>
@@ -666,7 +666,7 @@ function About({ launcher }: { launcher: Launcher }) {
               {reportWords.action}
             </Button>
           </span>
-          <p className="t-sub m-0 max-w-130">
+          <p className="m-0 max-w-130 t-sub">
             Call of Duty 2 multiplayer, on every platform. Free and open source. You bring your own copy of
             the game.
           </p>
@@ -726,7 +726,7 @@ function About({ launcher }: { launcher: Launcher }) {
           ))}
         </Group>
       </Section>
-      <p className="t-help m-0 px-1.5">
+      <p className="m-0 px-1.5 t-help">
         Call of Duty is a registered trademark of Activision Publishing, Inc. CoD2 Unbound is a community
         project and is not affiliated with or endorsed by Activision. No game content is included.
       </p>

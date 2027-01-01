@@ -116,7 +116,7 @@ const gameColours = [
 function AddColours({ onAdd }: { onAdd: (code: string) => void }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="cursor-pointer text-link outline-none hover:underline focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-ring/75">
+      <DropdownMenuTrigger className="cursor-pointer text-link outline-none hover:underline focus-visible:outline-3 focus-visible:outline-ring/75 focus-visible:outline-solid">
         Add colours…
       </DropdownMenuTrigger>
       <DropdownMenuContent className="min-w-57.5">

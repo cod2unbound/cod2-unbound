@@ -173,7 +173,7 @@ function NoServers({ onNew, onExport }: { onNew: () => void; onExport: () => voi
           Download a server.cfg…
         </Button>
       </div>
-      <p className="t-help m-0">
+      <p className="m-0 t-help">
         The server uses your own game files. Nothing is contacted until you start it.
       </p>
     </div>
@@ -240,7 +240,7 @@ function ServerList({
       aria-label="Your servers"
       className="flex w-75 shrink-0 flex-col gap-1.5 rounded-panel border border-border bg-card px-3 py-3.5 max-lg:w-55"
     >
-      <h2 className="t-label m-0 px-2 pbs-1 pbe-1.5">Your servers</h2>
+      <h2 className="m-0 px-2 pbs-1 pbe-1.5 t-label">Your servers</h2>
       <div className="-m-1 flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto p-1">
         {state.draft && (
           <ListRow
@@ -301,7 +301,7 @@ function ServerList({
           )
         })}
       </div>
-      <p className="t-help m-0 px-2">
+      <p className="m-0 px-2 t-help">
         A running server lives in this tab. It ends when you close the tab, and when this computer goes to
         sleep.
       </p>
@@ -329,12 +329,12 @@ function ListRow({
       type="button"
       aria-current={chosen || undefined}
       onClick={onChoose}
-      className="flex w-full cursor-default items-center gap-3 rounded-banner border border-transparent px-2.5 py-2.25 text-start text-foreground outline-none hover:row-tones hover:bg-hover focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-ring/75 aria-[current=true]:border-selection-stroke aria-[current=true]:bg-selection aria-[current=true]:row-tones"
+      className="flex w-full cursor-default items-center gap-3 rounded-banner border border-transparent px-2.5 py-2.25 text-start text-foreground outline-none hover:bg-hover hover:row-tones focus-visible:outline-3 focus-visible:outline-ring/75 focus-visible:outline-solid aria-[current=true]:border-selection-stroke aria-[current=true]:bg-selection aria-[current=true]:row-tones"
     >
       <Icon aria-hidden className={cn("size-4 shrink-0", tone)} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.75">
         <span className="truncate text-sm font-semibold">{name}</span>
-        <span className="t-help truncate">{detail}</span>
+        <span className="truncate t-help">{detail}</span>
       </span>
     </button>
   )

@@ -87,7 +87,7 @@ export function TitledRows({
           <span className={cn("shrink-0 text-control font-semibold", narrow ? "w-30" : "w-37.5")}>
             {title}
           </span>
-          <span className="t-help flex-1">{detail}</span>
+          <span className="flex-1 t-help">{detail}</span>
         </div>
       ))}
     </Group>
@@ -149,7 +149,7 @@ function SentSheet({
               {example}
             </pre>
           </div>
-          <span className="t-help ps-1.5">
+          <span className="ps-1.5 t-help">
             The visitor number is made at random in this browser. It links your sessions together, not to you,
             and is forgotten when you turn usage data off. The server’s name and address are not in it.
           </span>
@@ -206,9 +206,9 @@ export function QuestionSheet({
       }
     >
       <QuestionRows question={question} />
-      <span className="t-help ps-1.5">{words.later}</span>
+      <span className="ps-1.5 t-help">{words.later}</span>
       {problem && (
-        <span role="alert" className="t-help ps-1.5 text-negative">
+        <span role="alert" className="ps-1.5 t-help text-negative">
           {problem}
         </span>
       )}

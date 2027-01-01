@@ -172,10 +172,10 @@ export function HostingForm({
             {isNew ? "New server" : server.name || "My Server"}
           </h1>
           {/* A narrow page has no room for it beside the buttons. */}
-          <span className="t-help hidden @max-4xl:block">{hint}</span>
+          <span className="hidden t-help @max-4xl:block">{hint}</span>
         </div>
         <div className="flex shrink-0 items-center gap-2.5">
-          <span className="t-help max-w-80 truncate @max-4xl:hidden">{hint}</span>
+          <span className="max-w-80 truncate t-help @max-4xl:hidden">{hint}</span>
           {running ? (
             <Button variant="prominent" size="md" onClick={() => hosting.edit(null)}>
               Done

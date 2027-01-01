@@ -177,7 +177,7 @@ export function StatisticsSheet({
           }
         />
       </Group>
-      <p className="t-help m-0 px-1">{exportWords.note}</p>
+      <p className="m-0 px-1 t-help">{exportWords.note}</p>
     </Sheet>
   )
 }
@@ -217,7 +217,7 @@ export function ScreenshotSheet({
         showCloseButton={false}
         className={cn(
           dialogPanel,
-          "glass bg-glass sheet-top flex w-260 max-w-dialog sm:max-w-dialog translate-y-0 flex-col gap-3 rounded-(--radius-window) p-3"
+          "sheet-top flex w-260 translate-y-0 flex-col gap-3 rounded-(--radius-window) glass bg-glass p-3 max-w-dialog sm:max-w-dialog"
         )}
         onKeyDown={(event) => {
           const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]

@@ -374,7 +374,7 @@
     @apply bg-background;
   }
   body {
-    @apply bg-background text-foreground font-sans antialiased;
+    @apply bg-background font-sans text-foreground antialiased;
     margin: 0;
     @apply text-interface leading-interface;
   }
@@ -406,30 +406,30 @@
 
 /* Type styles from the design system (app faces). Size is part of each style. */
 @utility stencil {
-  @apply font-stencil font-extrabold uppercase tracking-stencil leading-stencil;
+  @apply font-stencil leading-stencil font-extrabold tracking-stencil uppercase;
 }
 @utility eyebrow {
-  @apply font-stencil text-brand text-control font-bold uppercase leading-none tracking-eyebrow;
+  @apply font-stencil text-control leading-none font-bold tracking-eyebrow text-brand uppercase;
 }
 @utility t-page {
-  @apply text-heading text-page font-bold leading-page tracking-page;
+  @apply text-page leading-page font-bold tracking-page text-heading;
 }
 @utility t-panel {
-  @apply text-heading text-subhead font-panel;
+  @apply text-subhead font-panel text-heading;
 }
 @utility t-sub {
-  @apply text-muted-foreground text-control leading-copy;
+  @apply text-control leading-copy text-muted-foreground;
   text-wrap: pretty;
 }
 @utility t-help {
-  @apply text-tertiary text-xs leading-help;
+  @apply text-xs leading-help text-tertiary;
   text-wrap: pretty;
 }
 @utility t-sec {
-  @apply text-muted-foreground text-control font-semibold;
+  @apply text-control font-semibold text-muted-foreground;
 }
 @utility t-label {
-  @apply text-tertiary text-caption font-semibold;
+  @apply text-caption font-semibold text-tertiary;
 }
 
 /* The time line of a recording: the browser's own slider, for the pointer, the keyboard and screen readers, under a drawn
@@ -458,7 +458,7 @@
 
 /* Glass: the chrome material (top bar, chips, menus, setup panels). A backdrop blur has no single utility. */
 @utility glass {
-  @apply bg-glass border border-glass-stroke backdrop-blur-glass backdrop-saturate-170;
+  @apply border border-glass-stroke bg-glass backdrop-blur-glass backdrop-saturate-170;
   box-shadow:
     inset 0 0.0625rem 0 var(--glass-highlight),
     0 1.125rem 3rem var(--glass-shadow);
