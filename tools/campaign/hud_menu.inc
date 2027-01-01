@@ -119,7 +119,7 @@ static void CompassGoals(const itemDef_t *item, const SpPresentation *ui,
                 if (f->poses[j].id.generation == o->entity.generation &&
                     f->poses[j].id.slot == o->entity.slot) main = f->poses[j].origin;
         }
-        MaterialHandle icon = CL_RegisterMaterial(*o->icon ? o->icon : "objective",7);
+        MaterialHandle icon = SpHudMaterial(*o->icon ? o->icon : "objective",7);
         for (int n = -1; n < 32; ++n) {
             if (n >= 0 && !(o->markers & (1u<<n))) continue;
             const float *p = n < 0 ? main : o->points[n];
@@ -131,7 +131,7 @@ static void CompassGoals(const itemDef_t *item, const SpPresentation *ui,
                 unsigned elapsed = (hud.tick+1000/SP_TICK_MS-o->ringUntil)*SP_TICK_MS;
                 float phase = (elapsed%1000)*.001f;
                 CompassIcon(item,p,phase*(elapsed < 1000 ? 64 : 32),0,
-                            CL_RegisterMaterial("objective_ring",7),
+                            SpHudMaterial("objective_ring",7),
                             fminf(alpha,1-fabsf(2*phase-1)),range);
             }
         }
@@ -188,7 +188,7 @@ static void HudObjectives(const itemDef_t *item, rectDef_t r, const SpPresentati
         if (!*title) continue;
         const char *box = !strcmp(o->state,"done") ? "checkbox_done" :
                           hud.clock.selected & (1u<<i) ? "checkbox_current" : "checkbox_active";
-        HudPicture(item,r,CL_RegisterMaterial(box,7),0,1);
+        HudPicture(item,r,SpHudMaterial(box,7),0,1);
         float x = r.x+r.w+4*sy;
         HudText(item,title,x,r.y+48*item->textscale*sy,cls.vidConfig.width-x-16*sy,0,1);
         r.y += r.h+4*sy;
@@ -228,7 +228,7 @@ static void DrawHud(const SpMission *m, const SpFrame *f, int list)
             if (!world->vehicle.generation && !SpPlayerAtGun(world)) {
                 const char *name = hud.stance == 1 ? "stance_prone" :
                                    hud.stance == 2 ? "stance_crouch" : "stance_stand";
-                HudPicture(item,r,CL_RegisterMaterial(name,7),0,
+                HudPicture(item,r,SpHudMaterial(name,7),0,
                            hud.stance ? 1 : HudFade(hud.stanceTime,hud.tick,1700));
             }
             break;

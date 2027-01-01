@@ -3,8 +3,46 @@
 #include "hud.h"
 #include "hud_messages.h"
 
+typedef int *MaterialHandle;
+static int registrations, icon;
+static MaterialHandle CL_RegisterMaterial(const char *name, int track)
+{
+    assert(name && *name && (track == 6 || track == 7));
+    ++registrations;
+    return &icon;
+}
+
+#include "hud_material.inc"
+
+static void CheckMaterialHandles(void)
+{
+    ClearHudMaterials();
+    char key[24] = "objectiveA";
+    assert(SpHudMaterial(key,7) == &icon);
+    strcpy(key,"other");
+    for (int i = 1; i < 600; ++i)
+        assert(SpHudMaterial("objectiveA",7) == &icon);
+    assert(registrations == 1);
+    SpHudMaterial("objectivea",7);
+    SpHudMaterial("objectiveA",6);
+    assert(registrations == 3);
+    ClearHudMaterials();
+    SpHudMaterial("objectiveA",7);
+    assert(registrations == 4);
+    for (int i = 1; i < HUD_MATERIALS; ++i) {
+        snprintf(key,sizeof(key),"icon%d",i);
+        SpHudMaterial(key,7);
+    }
+    int full = registrations;
+    assert(SpHudMaterial("extra",7) == &icon);
+    assert(SpHudMaterial("extra",7) == &icon);
+    assert(SpHudMaterial("objectiveA",7) == &icon);
+    assert(registrations == full+2);
+}
+
 int main(void)
 {
+    CheckMaterialHandles();
     float p[3] = {0, 0, 0}, east[3] = {750, 0, 500}, north[3] = {0, 9000, 10};
     float x, y;
     HudProject(p,0,east,1500,&x,&y);
