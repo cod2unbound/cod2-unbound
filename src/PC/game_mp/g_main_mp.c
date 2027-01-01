@@ -676,6 +676,10 @@ void G_InitGame(int levelTime, int randomSeed, qboolean restart, qboolean savepe
     memset(&level, 0, sizeof(level));
     level.initializing = 1;
     level.time = levelTime;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    extern void G_ResetHudStrings147(int);
+    G_ResetHudStrings147(restart);
+#endif
     level.startTime = levelTime;
     level.currentEntityThink = -1;
 
@@ -1558,6 +1562,10 @@ int G_RunFrame(int levelTime)
     level.time = levelTime;
     level.frametime = levelTime - level.previousTime;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    extern void G_FlushHudStrings147(void);
+    G_FlushHudStrings147();
+#endif
     level_bgs.time = levelTime;
     level_bgs.latestSnapshotTime = levelTime;
     level_bgs.frametime = level.frametime;

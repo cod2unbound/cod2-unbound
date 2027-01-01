@@ -531,6 +531,10 @@ static void HECmd_Destroy(struct scr_entref_t entref)
     hud->elem.type = HE_TYPE_FREE;
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "g_cod2x_hud147.inc"
+
+#endif
 static void HECmd_SetText(scr_entref_t entref)
 {
     game_hudelem_t *hud = HECmd_GetHudElem(entref);
@@ -541,7 +545,18 @@ static void HECmd_SetText(scr_entref_t entref)
 
     HECmd_ClearTimingFieldsForValue(&hud->elem);
     hud->elem.type = HE_TYPE_TEXT;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    int key = G_LocalizedStringIndex(text);
+    int count = Scr_GetNumParam();
+    if (key && count > 1) {
+        char value[1024];
+        Scr_ConstructMessageString(0, count-1, "HUD text", value, sizeof(value));
+        HudSetMessage147(hud, key, value);
+    } else
+        hud->elem.text = key;
+#else
     hud->elem.text = G_LocalizedStringIndex(text);
+#endif
 }
 
 static void HECmd_SetPlayerNameString(scr_entref_t entref)
