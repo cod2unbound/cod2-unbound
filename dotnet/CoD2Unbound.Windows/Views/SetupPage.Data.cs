@@ -52,7 +52,8 @@ public sealed partial class SetupPage
             var items = new List<UIElement>
             {
                 Group(Row("folder", data.Path, detail, trailing: choose, mono: true, negative: true)),
-                Banner(SetupBannerTone.Error, "warning", GameFilesWords.Shown(data.Problem ?? SetupSession.SteamUnfinishedMessage))
+                Banner(SetupBannerTone.Error, "warning", GameFilesWords.Shown(data.Problem ?? SetupSession.SteamUnfinishedMessage),
+                    Action("Folder Help", async (_, _) => await shell.ShowProblemAsync(() => OpenAsync("https://cod2unbound.com/guides#game-folder"))))
             };
             if (unfinished)
                 items.Add(Cornered(Action("Finish in Steam", async (_, _) =>
