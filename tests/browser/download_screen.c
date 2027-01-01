@@ -19,6 +19,7 @@ static const float expectedScale = 0.35f, spacing = 20;
 static const float expectedScale = 0.5f, spacing = 25;
 #endif
 
+#define CL_BoxEllipsis() "\x85"
 #define UI_FillRect(...) ((void)0)
 #define UI_SafeTranslateString(key) (key)
 #define CL_NormalizedTextScale(font, factor) (factor)
@@ -77,6 +78,18 @@ static void checkPercent(int total, int count, const char *name)
     assert(draws == 6 && !strcmp(rows[3].text, name));
 }
 
+static void checkWaiting(int now, int count, int waiting)
+{
+    clockState.uiDC.realTime = now;
+    legacy.cl_downloadCount = count;
+    draws = 0;
+    UI_DisplayDownloadInfo("test.iwd", 320, 89, NULL, 0.5f);
+    assert(!strcmp(rows[3].text, "test.iwd (80%)"));
+    assert((!strcmp(rows[4].text, "Waiting for the server\x85")) == waiting);
+    assert(strstr(rows[5].text, "136.21 EXE_MEGABYTE"));
+    assert(draws == (waiting ? 6 : 7)); /* no stale rate while waiting */
+}
+
 int main(void)
 {
     checkTransfer(11886, 2048, "test.iwd (17%)",
@@ -100,6 +113,17 @@ int main(void)
     draws = tleIndex = 0;
     UI_DisplayDownloadInfo("test.iwd", 320, 89, NULL, 0.5f);
     assert(draws == 7 && tleEstimates[0] == 95);
+    legacy.cl_downloadTime = 100;
+    legacy.cl_downloadSize = 178090148;
+    const int paused = 142826537;
+    checkWaiting(18100, paused, 0);
+    checkWaiting(23099, paused, 0);
+    checkWaiting(23100, paused, 1);
+    checkWaiting(33100, paused, 1);
+    checkWaiting(33200, paused + 1, 0);
+    checkWaiting(39500, paused + 1, 1);
+    legacy.cl_downloadTime = 36500;
+    checkWaiting(39600, paused + 1, 0);
     printf("PASS download labels, counts and rate at scale %.2f and row spacing %.0f\n",
            expectedScale, spacing);
 }

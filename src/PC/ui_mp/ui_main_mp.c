@@ -4879,6 +4879,17 @@ static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, 
     int downloadTime = legacyBase->cl_downloadTime;
 #if COD2_RECONCILED
     int transferStarted = downloadCount > 0xfff && downloadTime != 0;
+    /* The transfer can still recover. Keep the byte count but do not
+       predict a finish time from a rate that has stopped. */
+    static int lastStart, lastCount;
+    static unsigned int lastChange;
+    unsigned int now = (unsigned int)uiInfo->uiDC.realTime;
+    if (downloadTime != lastStart || downloadCount != lastCount) {
+        lastStart = downloadTime;
+        lastCount = downloadCount;
+        lastChange = now;
+    }
+    int waiting = downloadTime && (!downloadSize || downloadCount < downloadSize) && now - lastChange >= 5000;
 #endif
     vec_t color[4];
     float y1, y2, y3;
@@ -4944,6 +4955,10 @@ static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, 
         UI_ReadableSize_wrap(dlSizeBuf, 64, downloadCount);
         UI_ReadableSize_wrap(totalSizeBuf, 64, downloadSize);
 
+#if COD2_RECONCILED
+        if (waiting)
+            goto estimating;
+#endif
         if (downloadCount > 0xfff && downloadTime != 0) {
 
             int elapsedMs = uiInfo->uiDC.realTime - downloadTime;
@@ -5037,10 +5052,11 @@ static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, 
         } else {
 
         estimating:
-            text = UI_SafeTranslateString("EXE_ESTIMATING");
 #if COD2_RECONCILED
+            text = waiting ? va("Waiting for the server%s", CL_BoxEllipsis()) : UI_SafeTranslateString("EXE_ESTIMATING");
             UI_DrawCenteredTextAt(text, font, scale, centerPoint, yEta, ltGrey, 6);
 #else
+            text = UI_SafeTranslateString("EXE_ESTIMATING");
             UI_DrawCenteredText(text, font, scale, yEta, ltGrey, 6);
 #endif
 

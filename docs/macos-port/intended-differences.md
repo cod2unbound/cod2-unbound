@@ -2867,6 +2867,14 @@ The stock percentage wrapped at just over 20 MiB. At 136.21 of 169.84 MiB
 a native client showed 7% instead of 80%. The browser already used a wide
 percentage. The byte counts, units and rounding rules are unchanged.
 
+The download screen keeps the copied byte count visible when the server
+pauses. After five seconds without progress it shows “Waiting for the
+server…” and hides the old speed. Receiving more bytes restores the
+estimate. This display does not control the connection. Native HTTP
+downloads already retry after 30 seconds without data and ask for the
+remaining bytes when the server identifies the file version. A second
+timeout returns control to the game for the server download.
+
 ## Long translated messages
 
 Every multiplayer client keeps the longest prefix of a translated HUD
