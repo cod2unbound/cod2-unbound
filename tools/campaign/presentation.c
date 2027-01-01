@@ -153,8 +153,10 @@ void MissionHudField(int n, int field, int set)
             if (field <= 1) e->moveTicks = 0;
         }
     } else if (field == 5) {
-        if (set) Scr_GetVector(0, e->color);
-        else Scr_AddVector(e->color);
+        if (set) {
+            if (e->start != host->state.tick) e->colorTicks = 0;
+            Scr_GetVector(0, e->color);
+        } else Scr_AddVector(e->color);
     } else if (field == 6) {
         if (set) e->foreground = Scr_GetInt(0);
         else Scr_AddBool(e->foreground);
@@ -271,8 +273,9 @@ static void ScaleHud(scr_entref_t ref)
 static void Fade(scr_entref_t ref)
 {
     SpHud *e = Hud(ref);
+    SpHudColor(e,host->state.tick,e->colorFrom);
     e->start = host->state.tick;
-    e->duration = Ticks(0);
+    e->colorTicks = e->duration = Ticks(0);
     e->from = e->target = e->alpha;
 }
 static void Environment(scr_entref_t ref, int enable)
@@ -355,12 +358,25 @@ void MissionFades(void)
 }
 static void Hint(void)
 {
+    ui->hintStyle = 1;
     STORE(ui->hint, Text(0));
     for (unsigned i = 0; i < 4; ++i)
         ui->hintKeys[i] = i+1 < Scr_GetNumParam() && Scr_GetType(i+1) == 3 ?
                           SpScriptKey(Scr_GetIString(i+1)) : 0;
     ui->hintUntil = host->state.tick + 60;
 }
+static void BoldHint(void)
+{
+    Hint();
+    ui->hintStyle = 2;
+}
+
+static void BoldHintPlayer(scr_entref_t ref)
+{
+    if (ref.classnum || ref.entnum) Stop("method nonplayer-hint");
+    BoldHint();
+}
+
 static void HintPlayer(scr_entref_t ref)
 {
     if (ref.classnum || ref.entnum) Stop("method nonplayer-hint");
@@ -398,6 +414,13 @@ static void SetState(int i, const char *state)
         else obj->additional = ui->current != i;
     } else if (ui->current == i) ui->current = -1;
 }
+static void Announce(SpObjective *obj)
+{
+    STORE(obj->notice,obj->text);
+    STORE(obj->noticeArgument,obj->argument);
+    obj->noticeTick = host->state.tick+1;
+}
+
 static void AddObjective(void)
 {
     int i = ObjectiveIndex();
@@ -406,6 +429,7 @@ static void AddObjective(void)
     SetState(i,Scr_GetString(1));
     if (Scr_GetNumParam() > 2 && Scr_GetType(2)) STORE(obj->text, Text(2));
     if (Scr_GetNumParam() > 3 && Scr_GetType(3)) Position(obj, 3);
+    Announce(obj);
     printf("objective %u %d %s %s\n", host->state.tick, i, obj->state, obj->text);
 }
 static void State(void)
@@ -415,13 +439,16 @@ static void State(void)
     SetState(index,Scr_GetString(1));
     printf("objective-state %u %d %s\n",host->state.tick,index,obj->state);
 }
-static void String(void)
+static void SetTitle(int announce)
 {
     SpObjective *obj = ui->objectives+ObjectiveIndex();
     STORE(obj->text, Text(1));
     STORE(obj->argument, Scr_GetNumParam() > 2 && Scr_GetType(2) ? Text(2) : "");
+    if (announce) Announce(obj);
     printf("objective text %u %s %s\n",host->state.tick,obj->text,obj->argument);
 }
+static void String(void) { SetTitle(1); }
+static void SilentString(void) { SetTitle(0); }
 static void Icon(void) { SpObjective *obj = ui->objectives+ObjectiveIndex(); STORE(obj->icon, Scr_GetString(1)); }
 static void MoveObjective(void) { Position(ui->objectives+ObjectiveIndex(), 1); }
 static void RemoveObjective(void)
@@ -478,10 +505,10 @@ BuiltinFunction MissionDisplayFunction(const char *name)
         {"setsunlight",CallsSetSun}, {"resetsunlight",CallsResetSun},
         {"bullettracer",CallsTracer}, {"playrumbleonpos",CallsRumbleAt}, {"earthquake",CallsEarthquake}, {"setblur",Blur}, {"objective_add",AddObjective}, {"objective_current",CallsCurrent},
         {"objective_additionalcurrent",CallsAdditional}, {"objective_additionalposition",CallsMarker},
-        {"objective_ring",CallsRing}, {"objective_string_nomessage",String}, {"objective_state",State},
+        {"objective_ring",CallsRing}, {"objective_string_nomessage",SilentString}, {"objective_state",State},
         {"objective_string",String}, {"objective_icon",Icon}, {"objective_delete",RemoveObjective},
         {"objective_position",MoveObjective}, {"objective_onentity",MoveObjective},
-        {"iprintln",Hint}, {"iprintlnbold",Hint}, {"cinematic",Cinematic}, {"changelevel",ChangeLevel}, {0}
+        {"iprintln",Hint}, {"iprintlnbold",BoldHint}, {"cinematic",Cinematic}, {"changelevel",ChangeLevel}, {0}
     };
     for (int i = 0; table[i].name; ++i)
         if (!strcmp(table[i].name, name)) return (BuiltinFunction)table[i].fn;
@@ -506,7 +533,8 @@ BuiltinMethod MissionDisplayMethod(const char *name)
     if (!strcmp(name, "setshader")) return (BuiltinMethod)SetShader;
     if (!strcmp(name, "settext")) return (BuiltinMethod)SetText;
     if (!strcmp(name, "fadeovertime")) return (BuiltinMethod)Fade;
-    if (!strcmp(name, "iprintln") || !strcmp(name, "iprintlnbold")) return (BuiltinMethod)HintPlayer;
+    if (!strcmp(name, "iprintln")) return (BuiltinMethod)HintPlayer;
+    if (!strcmp(name, "iprintlnbold")) return (BuiltinMethod)BoldHintPlayer;
     if (!strcmp(name, "playsoundasmaster")) return (BuiltinMethod)MasterSound;
     if (!strcmp(name, "playsound")) return (BuiltinMethod)Sound;
     return NULL;

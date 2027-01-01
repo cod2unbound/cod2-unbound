@@ -13,7 +13,20 @@ typedef struct {
     char alignX[16], alignY[16], horizontal[20], vertical[20], font[24];
     char shader[128], text[512], label[512];
     unsigned char boundKey;
+    /* The VM and the journal keep the target colour. Replaying the
+       fade reconstructs its initial colour for the display. */
+    float colorFrom[3];
+    unsigned colorTicks;
 } SpHud;
+
+static inline void SpHudColor(const SpHud *e, unsigned tick, float out[3])
+{
+    unsigned elapsed = tick-e->start;
+    float t = elapsed < e->colorTicks ? (float)elapsed/e->colorTicks : 1;
+    for (int i = 0; i < 3; ++i)
+        out[i] = t == 1 ? e->color[i] : e->colorFrom[i]+(e->color[i]-e->colorFrom[i])*t;
+}
+
 typedef struct {
     char state[16], text[512], icon[96];
     float location[3];
@@ -22,6 +35,9 @@ typedef struct {
     float points[32][3];
     char argument[64];
     SpId entity;
+    /* The objective list can change silently after an announcement. */
+    char notice[512], noticeArgument[64];
+    unsigned noticeTick;
 } SpObjective;
 typedef struct {
     SpId source;
@@ -79,7 +95,7 @@ typedef struct {
     unsigned hintUntil;
     char hint[512], movie[96], nextMap[96];
     /* Recreated by the display calls on replay. Never part of input. */
-    unsigned char hintKeys[4];
+    unsigned char hintKeys[4], hintStyle;
 } SpPresentation;
 extern const SpField spTracerFields[], spRumbleFields[], spBlendFields[], spPresentationFields[], spHudFields[], spObjectiveFields[], spSoundFields[];
 #endif

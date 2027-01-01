@@ -457,7 +457,8 @@ static void Publish(Journal *j, SpMission *m, SpPlayer *player)
                     SpWord(j->save.staged.data) : m->checkpointTick;
     SpResult r = SpFinishCheckpoint(j->home,&j->save,m,player,NULL);
     j->committed = r == SP_OK;
-    if (!j->committed) {
+    if (j->committed) SpSaveNotice(m->world->host->state.tick);
+    else {
         SpSaveWarning(m->checkpointTick,0);
         j->failed = 1;
     }

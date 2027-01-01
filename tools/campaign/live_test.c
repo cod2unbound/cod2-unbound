@@ -250,6 +250,7 @@ int main(int argc, char **argv)
     assert(obj[2].positioned && obj[2].location[2] == 9 && !obj[2].markers);
     assert(obj[3].additional);
     assert(obj->ringUntil == 20);
+    assert(!strcmp(obj->notice,"SECOND") && !*obj->noticeArgument);
     assert(obj->markers == 2 && obj->points[1][2] == 6);
     assert(!strcmp(obj->text,"LEFT") && !strcmp(obj->argument,"7") && !mission->display.hintUntil);
     assert(mission->display.rumbles[0].loop && !mission->display.rumbles[1].def);
