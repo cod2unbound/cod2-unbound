@@ -83,7 +83,11 @@ internal static class GameProcessCases
         await using (var intro = await session.ReserveAsync(request, default))
         {
             Check(intro.Plan.PlaysIntroFilms, "First launch");
+#if COD2_CODX_147
+            Check(!File.Exists(placed) && File.Exists(stored), "A partial menu set never mounts");
+#else
             Check(File.ReadAllText(placed) == "private menu", "CoD2x launch places menus before starting the process");
+#endif
             using var timeout = new CancellationTokenSource();
             var competing = LinuxGameSession.OpenLeaseAsync(home, ".launcher-start.lock", timeout.Token);
             timeout.Cancel();
@@ -109,7 +113,11 @@ internal static class GameProcessCases
         }
         var plain = new LinuxGameSession(new LinuxProcessSupervisor([original], logs), home, () => ValueTask.CompletedTask);
         await using (var launch = await plain.ReserveAsync(request with { Edition = original.Edition }, default))
+#if COD2_CODX_147
+            Check(!File.Exists(placed) && File.Exists(stored), "A partial menu set never mounts");
+#else
             Check(!File.Exists(placed) && File.Exists(stored), "Original launch removes only the private mounted copy");
+#endif
         var (logPath, _) = session.FindExitFiles(DateTimeOffset.MinValue);
         CheckPrivate(logPath!);
         string log = File.ReadAllText(logPath!);

@@ -76,12 +76,22 @@ internal static class Cod2xFileCases
         await session.RunAsync(Cod2xMenuAction.Copy, Path.Join(data, "empty"));
         Check(!session.Installed && session.Message != null);
         await session.RunAsync(Cod2xMenuAction.Copy, data);
+#if COD2_CODX_147
+        Check(!session.Installed && session.Message is not null);
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            await session.RunAsync(Cod2xMenuAction.Download);
+            Check(!session.Installed && session.Message!.Contains(Cod2xFiles.Version, StringComparison.Ordinal));
+        }
+        Check(reply.Requests == 4);
+#else
         Check(session.Installed);
         await session.RunAsync(Cod2xMenuAction.Download);
         Check(session.Installed && session.Message!.Contains(Cod2xFiles.Version, StringComparison.Ordinal));
         await session.RunAsync(Cod2xMenuAction.Download);
         Check(session.Installed && session.Message!.Contains(Cod2xFiles.Version, StringComparison.Ordinal));
         Check(Cod2xFiles.Status(files, data).Installed && reply.Requests == 4);
+#endif
         await session.RunAsync(Cod2xMenuAction.Remove);
         Check(!session.Installed);
     }
@@ -99,6 +109,46 @@ internal static class Cod2xFileCases
             string dll = Path.Join(data, "MSS32.DLL");
             File.WriteAllBytes(dll, first);
             Choices(files, data).GetAwaiter().GetResult();
+#if COD2_CODX_147
+            string[] names = [Cod2xFiles.ArchiveName, "iw_CoD2x_02.iwd", "localized_CoD2x_01.iwd"];
+            byte[][] archives = [first[128..], second[128..], ProgramFile("third")[128..]];
+            var set = new Cod2xMenuSet([.. names.Select((name, i) => new Cod2xMenuSet.Pin(
+                name, archives[i].Length, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(archives[i]))))]);
+            byte[] bundle = [.. first, .. archives[2], .. archives[1]];
+            void Refuse(Action operation)
+            {
+                try { operation(); }
+                catch (InvalidDataException) { return; }
+                throw new InvalidOperationException("The menu set should have been rejected.");
+            }
+            Refuse(() => Cod2xFiles.InstallFromDll(files, bundle));
+            Refuse(() => set.Install(files, first, default));
+            Refuse(() => set.Install(files, [.. bundle, .. archives[0]], default));
+            var changed = bundle.ToArray();
+            changed[180] ^= 1;
+            Refuse(() => set.Install(files, changed, default));
+            Check(!set.Installed(files));
+            set.Install(files, bundle, default);
+            Check(set.Installed(files));
+            Check(set.Prepare(files, GameEdition.Cod2x) == Cod2xPlacement.Placed);
+            Check(set.Prepare(files, GameEdition.Cod2x) == Cod2xPlacement.InPlace);
+            for (int i = 0; i < names.Length; i++)
+                Check(File.ReadAllBytes(Path.Join(home, "main", names[i])).SequenceEqual(archives[i]));
+            Check(set.Prepare(files, GameEdition.Original) == Cod2xPlacement.Removed);
+            Check(!Directory.EnumerateFiles(Path.Join(home, "main")).Any());
+            string unrelated = Path.Join(home, "main", names[1]);
+            File.WriteAllText(unrelated, "unrelated");
+            try
+            {
+                set.Prepare(files, GameEdition.Cod2x);
+                throw new InvalidOperationException("An unrelated file should block the whole set.");
+            }
+            catch (IOException) { }
+            Check(!File.Exists(Path.Join(home, Cod2xFiles.PlacedPath)));
+            set.Remove(files);
+            Check(File.ReadAllText(unrelated) == "unrelated");
+            Check(!set.Installed(files) && File.ReadAllBytes(dll).AsSpan().SequenceEqual(first));
+#else
             Check(!Cod2xFiles.Status(files, data).Installed);
             Cod2xFiles.InstallFromDll(files, files.ReadDll(data));
             Check(Cod2xFiles.Status(files, data).Message == "Installed · from your CoD2x folder");
@@ -143,6 +193,7 @@ internal static class Cod2xFileCases
                 Check(Cod2xFiles.Prepare(files, GameEdition.Cod2x, data) == Cod2xPlacement.Failed);
                 Check(!File.Exists(original));
             }
+#endif
         }
         finally { temp.Delete(true); }
         Console.WriteLine("PASS CoD2x menus, replacement, refusal, both editions and untouched game folder");

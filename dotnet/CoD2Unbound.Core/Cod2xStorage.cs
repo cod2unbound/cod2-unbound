@@ -42,7 +42,11 @@ public abstract class Cod2xStorage(string home, string game) : ICod2xFiles
 
     private static void CheckSlot(string name)
     {
+#if COD2_CODX_147
+        if (!Cod2xMenuSet.Release.Owns(name))
+#else
         if (name is not (Cod2xFiles.StoredPath or Cod2xFiles.PlacedPath))
+#endif
             throw new IOException("Unexpected CoD2x file name.");
     }
 

@@ -21,15 +21,47 @@ public interface ICod2xFiles
 
 public static class Cod2xFiles
 {
+#if COD2_CODX_147
+    public const string Version = "1.4.7.1-test.3";
+    public const int ReleaseSize = 6_732_605;
+    public const string ReleaseSha256 = "25669c06b3eba20a8abdff6aa0967fc3aafdd656d0b730e2460b3baad1e600a6";
+#else
     public const string Version = "1.4.6.8";
     public const int ReleaseSize = 2_577_745;
     public const string ReleaseSha256 = "c33f52037e67eaa948746a93967d27d8c70ab58623abab48d07803600a6a8555";
+#endif
+
     public const string ArchiveSha256 = "fcb20f972cea3ed57eb2479976626fbe34bc1a58cea2d626135e379b51c2fa16";
     public const string ArchiveName = "iw_CoD2x_01.iwd";
     public const string StoredPath = "cod2x/" + ArchiveName;
     public const string PlacedPath = "main/" + ArchiveName;
     internal const int DllLimit = 256 * 1024 * 1024;
     internal const int ArchiveLimit = 64 * 1024 * 1024;
+#if COD2_CODX_147
+    public static Uri ReleaseUrl { get; } =
+        new($"https://github.com/callofduty2x/CoD2x/releases/download/v{Version}/CoD2x_{Version}_windows.zip");
+
+    public static (bool Installed, string Message) Status(ICod2xFiles files, string dataRoot) =>
+        Cod2xMenuSet.Release.Installed(files) ? (true, $"Installed · {Version}") : (false, "Not installed");
+
+    public static void InstallRelease(ICod2xFiles files, Stream zip, CancellationToken token = default) =>
+        InstallFromDll(files, ExtractDll(zip, ReleaseSize, ReleaseSha256), token);
+
+    public static void InstallFromDll(ICod2xFiles files, ReadOnlySpan<byte> dll, CancellationToken token = default) =>
+        Cod2xMenuSet.Release.Install(files, dll, token);
+
+    public static void Remove(ICod2xFiles files) => Cod2xMenuSet.Release.Remove(files);
+
+    public static Cod2xPlacement Prepare(ICod2xFiles files, GameEdition edition, string dataRoot)
+    {
+        if (dataRoot.Length == 0) return Cod2xPlacement.None;
+        try { return Cod2xMenuSet.Release.Prepare(files, edition); }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            return Cod2xPlacement.Failed;
+        }
+    }
+#else
     public static Uri ReleaseUrl { get; } = new("https://github.com/callofduty2x/CoD2x/releases/download/v1.4.6.8/CoD2x_1.4.6.8_windows.zip");
 
     public static (bool Installed, string Message) Status(ICod2xFiles files, string dataRoot)
@@ -114,6 +146,7 @@ public static class Cod2xFiles
             return Cod2xPlacement.Failed;
         }
     }
+#endif
 
     public static byte[] ExtractDll(Stream zip, int length, string sha256)
     {
