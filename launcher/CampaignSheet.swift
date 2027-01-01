@@ -1,33 +1,27 @@
 import AppKit
 import SwiftUI
 
-/// The interpreter and controller are selected by the app. A mission name from
+/// The app selects its own native controller. A mission name from
 /// the player's files is display text and never becomes a path or argument.
 private struct CampaignJob: Sendable {
-    let directory, interpreter, home: URL
+    let directory, controller, home: URL
     let game: String
 
     init?(home: URL, game: String) {
         let directory = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/Campaign")
-        let manager = FileManager.default
-        let paths = [directory.appendingPathComponent("runtime/bin/python3").path,
-                     "/Library/Developer/CommandLineTools/usr/bin/python3",
-                     "/Applications/Xcode.app/Contents/Developer/usr/bin/python3"]
-        guard let path = paths.first(where: { manager.isExecutableFile(atPath: $0) }),
-              manager.isReadableFile(atPath: directory.appendingPathComponent("tools/campaign/play.py").path)
-        else { return nil }
+        let controller = directory.appendingPathComponent("campaign/campaign")
+        guard FileManager.default.isExecutableFile(atPath: controller.path) else { return nil }
         self.directory = directory
-        interpreter = URL(fileURLWithPath: path)
+        self.controller = controller
         self.home = home
         self.game = game
     }
 
     private func process(_ arguments: [String]) -> Process {
         let child = Process()
-        child.executableURL = interpreter
+        child.executableURL = controller
         child.currentDirectoryURL = directory
-        child.arguments = ["-I", "-B", "-S", directory.appendingPathComponent("tools/campaign/play.py").path,
-                           "--client", directory.appendingPathComponent("campaign_client").path,
+        child.arguments = ["--client", directory.appendingPathComponent("campaign_client").path,
                            "--data", game, "--output", home.appendingPathComponent("campaign").path] + arguments
         child.environment = ["PATH": "/usr/bin:/bin", "HOME": home.path, "CFFIXED_USER_HOME": home.path,
                              "COD2_MAC_SHADER_CACHE": home.appendingPathComponent("shaders").path,

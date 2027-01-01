@@ -184,8 +184,17 @@ For a short check with a mouse and keyboard, use the
 
 Use CMake 3.19 or later and the matching platform client dependencies.
 Configure a separate plain client build. The project include adds an
-excluded executable and private workers. An ordinary game build never
-includes this file.
+excluded client, its native controller and the developer probes. An
+ordinary game build never includes this file.
+
+The launchers start `Campaign/campaign/campaign` (`campaign.exe` on
+Windows) with an absolute client, game folder and output path. It reads
+the installed archives and owns the profile lock until the last window
+closes. The test package also includes the VM library and `fight.gsc`.
+Players need no Python installation. Keep `play.py` and the worker
+programs in the development checkout for route tests and comparisons.
+The standalone `handoff` test uses a small child process in place of
+the window to compare client inputs, save choices and status replies.
 
 ```sh
 cmake -S . -B output/campaign-window -DCOD2_X64=ON -DCOD2_FEATURE_CFLAGS= \
