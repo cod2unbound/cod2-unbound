@@ -1,3 +1,5 @@
+import { openAccess } from "./sync-access.ts"
+import type { Access } from "./sync-access.ts"
 import type { SteamFile, SteamPiece } from "../core/steam-content.ts"
 import { aesKey } from "../core/steam-channel.ts"
 import { openPiece, sha1 } from "../core/steam-content.ts"
@@ -25,16 +27,6 @@ export type FileReport =
   | { readonly failed: "network" | "place" | "damaged" | "room" | "storage" }
 
 type Failure = Extract<FileReport, { readonly failed: string }>["failed"]
-
-/** Only a worker has it, so the page's own types leave it out. */
-interface Access {
-  getSize(): number
-  read(bytes: Uint8Array, options: { readonly at: number }): number
-  write(bytes: Uint8Array, options: { readonly at: number }): number
-  truncate(size: number): void
-  flush(): void
-  close(): void
-}
 
 class JobError extends Error {
   readonly reason: Failure
@@ -110,14 +102,14 @@ async function run(job: FileJob, report: (report: FileReport) => void): Promise<
   const key = await aesKey(job.key)
   let directory = await navigator.storage.getDirectory()
   const names = `${folder}/${file.path}`.split("/")
-  const name = names.pop()!
+  const name = names.pop()
+  if (!name) {
+    throw new JobError("storage")
+  }
   for (const part of names) {
     directory = await directory.getDirectoryHandle(part, { create: true })
   }
-  const handle = (await directory.getFileHandle(name, { create: true })) as FileSystemFileHandle & {
-    createSyncAccessHandle(): Promise<Access>
-  }
-  const access = await handle.createSyncAccessHandle()
+  const access = await openAccess(directory, name)
   try {
     let wanted = await missing(access, file.pieces)
     report({ kept: file.size - wanted.reduce((sum, { size }) => sum + size, 0) })

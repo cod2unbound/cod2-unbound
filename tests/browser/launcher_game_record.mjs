@@ -61,6 +61,40 @@ beforeEach(() => {
 const env = {Cod2Fs: {opfsHomeDir: async () => storage.getDirectoryHandle('home')}};
 const until = async ready => { for (let tries = 0; tries < 200; tries++) { if (await ready()) return; await new Promise(done => setTimeout(done, 5)); } assert.fail('it never came'); };
 
+test('a refused truncate releases the writer, even before the first log message', async t => {
+  const close = t.mock.method(Access.prototype, 'close');
+  t.mock.method(Access.prototype, 'truncate', () => { throw new DOMException('full', 'QuotaExceededError'); });
+  const replies = [];
+  const send = await startWorker({listeners: {message: ({data}) => replies.push(data)}});
+  send({close: true});
+  await until(() => replies.length === 1);
+  assert.deepEqual(replies, [false]);
+  assert.equal(close.mock.callCount(), 1);
+});
+
+test('a partial report write fails and leaves the log free to close', async t => {
+  const close = t.mock.method(Access.prototype, 'close');
+  t.mock.method(Access.prototype, 'write', () => 1);
+  const replies = [];
+  const send = await startWorker({listeners: {message: ({data}) => replies.push(data)}});
+  send({crash: {name: 'test.txt', text: 'not complete'}});
+  send({close: true});
+  await until(() => replies.length === 2);
+  assert.deepEqual(replies, [false, true]);
+  assert.equal(close.mock.callCount(), 2);
+});
+
+test('a session log refused before the first line still answers each request', async () => {
+  storage.getDirectoryHandle = async () => { throw new DOMException('refused', 'NotAllowedError'); };
+  const replies = [];
+  const send = await startWorker({listeners: {message: ({data}) => replies.push(data)}});
+  await new Promise(done => setImmediate(done));
+  send({lines: ['one']});
+  send({close: true});
+  await until(() => replies.length === 2);
+  assert.deepEqual(replies, [false, false]);
+});
+
 test('the log blanks keys and passwords, a password typed earlier too, and leaves long lines out', () => {
   const lines = [];
   const log = new SessionLog(bytes => lines.push(read(bytes)));
