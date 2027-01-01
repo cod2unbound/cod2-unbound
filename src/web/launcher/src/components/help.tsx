@@ -1,6 +1,6 @@
 import { BugIcon, InfoIcon, KeyboardIcon } from "lucide-react"
 import { useEffect, useState } from "react"
-import type * as React from "react"
+import type { ComponentType } from "react"
 
 import type { Launcher } from "@/app-state"
 import { Banner, Group, Mark, Row } from "@/components/parts"
@@ -138,7 +138,7 @@ export function NewsSheet({ launcher, onClose }: { launcher: Launcher; onClose: 
         })}
       </Group>
       {tips.page !== null && (
-        <p className="t-help m-0 px-1.5">
+        <p className="m-0 px-1.5 t-help">
           {tips.before}
           <a href={tips.page} target="_blank" rel="noopener noreferrer">
             {tips.link}
@@ -173,7 +173,7 @@ interface ReportProps {
 
 /** Report a Problem: the form, which is a part of its own and loads when it is opened. */
 export function ReportSheet(props: ReportProps) {
-  const [part, setPart] = useState<{ readonly Form: React.ComponentType<ReportProps> | null } | null>(null)
+  const [part, setPart] = useState<{ readonly Form: ComponentType<ReportProps> | null } | null>(null)
   useEffect(() => {
     let here = true
     void loadPart(() => import("@/components/report-form"))
@@ -214,7 +214,9 @@ export function GitHubReportSheet({ launcher, overDialog, onClose }: ReportProps
         <>
           <SheetButton
             className="me-auto"
-            onClick={async () => setCopied((await copyText(lines.join("\n"))) ? "Copied" : "Couldn’t Copy")}
+            onClick={() =>
+              void copyText(lines.join("\n")).then((ok) => setCopied(ok ? "Copied" : "Couldn’t Copy"))
+            }
           >
             {copied || "Copy Details"}
           </SheetButton>
@@ -251,7 +253,7 @@ export function GitHubReportSheet({ launcher, overDialog, onClose }: ReportProps
           </SheetButton>
         </Row>
       </Group>
-      <span className="t-help ps-1.5">Never includes your CD key or your name.</span>
+      <span className="ps-1.5 t-help">Never includes your CD key or your name.</span>
     </Sheet>
   )
 }

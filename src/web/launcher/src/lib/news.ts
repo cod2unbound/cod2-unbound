@@ -41,13 +41,13 @@ function text(value: JsonValue | undefined, limit: number): string {
   if (typeof value !== "string") {
     return ""
   }
-  const line = [...value.slice(0, 2000)]
-    .map((character) => (/[\p{Cc}\p{Zl}\p{Zp}]/u.test(character) ? " " : character))
-    .join("")
+  const line = value
+    .slice(0, 2000)
+    .replaceAll(/[\p{Cc}\p{Zl}\p{Zp}]/gu, " ")
     .split(" ")
     .filter((part) => part !== "")
     .join(" ")
-  const letters = [...line]
+  const letters = Array.from(line)
   return letters.length > limit
     ? `${letters
         .slice(0, limit - 1)

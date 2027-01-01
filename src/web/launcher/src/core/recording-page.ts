@@ -265,7 +265,7 @@ const ways: ReadonlyMap<string, { weapon: string; missing: boolean }> = new Map(
 ])
 
 // The original game sends either the weapon or the way, never both; nothing is guessed.
-function weaponOf(kill: RecordedKill, weapons: WeaponNames): { weapon: string; missing: boolean } {
+function weaponOf(kill: RecordedKill, weapons: WeaponNames) {
   if (kill.withBomb) {
     return { weapon: "Bomb explosion", missing: false }
   }
@@ -275,6 +275,8 @@ function weaponOf(kill: RecordedKill, weapons: WeaponNames): { weapon: string; m
   return ways.get(kill.way ?? "") ?? { weapon: notRecorded, missing: true }
 }
 
+type RecordingTeams = { teams: ReadonlyArray<PageTeam>; playing: ReadonlyArray<number> }
+
 /** Who played on one map, by side: the scoreboard's rows first, in its order, then others who took part. Spectators
  *  are left out, except the one who made the recording. `only` has the players when there is no other map. */
 function teamsOf(
@@ -282,7 +284,7 @@ function teamsOf(
   only: RecordingFacts | null,
   nameOf: NameOf,
   weapons: WeaponNames
-): { teams: ReadonlyArray<PageTeam>; playing: ReadonlyArray<number> } {
+): RecordingTeams {
   const sides = new Map<number, string>()
   const add = (id: number | null, team: string | null): void => {
     if (id !== null && team !== null && team !== "spectator" && nameOf(id) !== null && !sides.has(id)) {
@@ -291,7 +293,7 @@ function teamsOf(
   }
   const scores = new Map((part.scoreboard ?? []).toReversed().map((row) => [row.player, row]))
   for (const { player } of part.scoreboard ?? []) {
-    add(player, scores.get(player)!.team)
+    add(player, scores.get(player)?.team ?? null)
   }
   for (const kill of part.kills.toReversed()) {
     add(kill.victim, kill.victimTeam)
@@ -311,16 +313,24 @@ function teamsOf(
   const numbers = countPlayers(part, order, hasTeams, (kill) => weaponOf(kill, weapons))
   const group = (name: string | null, team: (side: string) => boolean): PageTeam => ({
     name,
-    players: order
-      .filter((id) => team(sides.get(id)!))
-      .map((id) => ({
-        id,
-        name: nameOf(id)!,
-        madeRecording: id === part.recorder,
-        team: name,
-        score: scores.get(id)?.score ?? null,
-        numbers: numbers.get(id)!,
-      })),
+    players: order.flatMap((id) => {
+      const side = sides.get(id)
+      const player = nameOf(id)
+      const stats = numbers.get(id)
+      if (side === undefined || !team(side) || player === null || !stats) {
+        return []
+      }
+      return [
+        {
+          id,
+          name: player,
+          madeRecording: id === part.recorder,
+          team: name,
+          score: scores.get(id)?.score ?? null,
+          numbers: stats,
+        },
+      ]
+    }),
   })
   const teams = [
     group("Allies", (side) => side === "allies"),

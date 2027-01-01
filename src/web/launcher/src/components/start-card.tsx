@@ -59,7 +59,7 @@ export function StartCard({
         aria-modal="true"
         aria-labelledby="start-title"
         aria-describedby="start-detail"
-        className="glass flex w-130 max-w-dialog flex-col gap-4 rounded-window p-5.5"
+        className="flex w-130 flex-col gap-4 rounded-window glass p-5.5 max-w-dialog"
       >
         <div className="flex items-center gap-3.5">
           <Mark size={44} />

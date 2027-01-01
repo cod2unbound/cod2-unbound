@@ -197,7 +197,7 @@ export function createLauncher() {
           }),
         failed: (reason) => {
           servers.notify(reason)
-          look()
+          void look()
         },
       })
     },
@@ -255,7 +255,7 @@ export function createLauncher() {
     page.set({ page: next })
     // Home draws from what the other pages may have changed.
     if (next === "home" && before !== "home") {
-      look()
+      void look()
     }
   }
 
@@ -274,13 +274,13 @@ export function createLauncher() {
     )
   /* What another tab, the game or the browser itself may have changed since the page last looked. */
   const look = async () => {
-    gameTab.look()
+    void gameTab.look()
     // The game may have played with another loadout on one server. Before anything reads which one is in use, that ends.
     if (!choices.starting && !page.state.watching) {
       await settleJoin().catch(() => undefined)
     }
-    lookAtMatches()
-    gameFilesHere(paired ? ["stock/", "cod2x/"] : [""]).then((here) => page.set({ noFiles: !here }))
+    void lookAtMatches()
+    void gameFilesHere(paired ? ["stock/", "cod2x/"] : [""]).then((here) => page.set({ noFiles: !here }))
     attention().then(
       (found) => page.set({ attention: found }),
       () => page.set({ attention: null })
@@ -292,7 +292,7 @@ export function createLauncher() {
     const over = playing && !gameTab.state.running
     playing = gameTab.state.running
     if (over) {
-      look()
+      void look()
     }
   })
   const loadoutUsed = async (id: string) => {
@@ -337,8 +337,8 @@ export function createLauncher() {
     if (setup.state.result === "finish" || (page.state.emptied && setup.state.ready)) {
       page.set({ emptied: false, recordsChanged: page.state.recordsChanged + 1 })
     }
-    playerKey.load()
-    look()
+    void playerKey.load()
+    void look()
   })
 
   return {
@@ -392,8 +392,8 @@ export function createLauncher() {
       servers.reloadSaved(null)
       servers.forgetList()
       hosting.startOver()
-      playerKey.load()
-      look()
+      void playerKey.load()
+      void look()
     },
     unsupported: browserCheck(),
     phone: phone() && !touchEnabled(),
@@ -401,8 +401,8 @@ export function createLauncher() {
     checkUpdate,
     /** The page behind the starting card: only what Home draws, with nothing asked of the network. */
     showBehindStart() {
-      lookAtMatches()
-      showLoadouts()
+      void lookAtMatches()
+      void showLoadouts()
     },
     start() {
       // Before Setup can open: what a page sends waits until setup is over.
@@ -421,7 +421,7 @@ export function createLauncher() {
         if (document.visibilityState !== "visible") {
           return
         }
-        look()
+        void look()
         // A server that ended with its tab has told nobody.
         if (hosting.state.open) {
           void hosting.followRuns()
@@ -434,7 +434,7 @@ export function createLauncher() {
           servers.reloadSaved(null)
           hosting.reload(null)
           follow()
-          trim()
+          void trim()
         }
       })
       // Setup opens first, so that a join link opened on a first visit waits for it and its last step offers to join.
@@ -471,13 +471,13 @@ export function createLauncher() {
         }, 1500)
       }
       follow()
-      trim()
+      void trim()
       if (settings.page.newerNotice) {
-        checkUpdate()
+        void checkUpdate()
       }
-      news.load()
-      playerKey.load()
-      look()
+      void news.load()
+      void playerKey.load()
+      void look()
     },
   }
 }

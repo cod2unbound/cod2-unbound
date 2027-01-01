@@ -106,14 +106,16 @@ function matchFrom(line: string): MatchSummary | null {
     ? hitchList.map((item: JsonValue): MatchHitch => {
         const [atMS, msec, frame] = [member(item, "atMS"), member(item, "msec"), member(item, "frame")]
         const fits =
+          typeof atMS === "number" &&
           Number.isInteger(atMS) &&
-          (atMS as number) >= 0 &&
+          atMS >= 0 &&
           typeof msec === "number" &&
           msec > 100 &&
           msec <= longest &&
+          typeof frame === "number" &&
           Number.isInteger(frame) &&
-          (frame as number) >= 0 &&
-          (frame as number) <= Number(member(value, "frameCount"))
+          frame >= 0 &&
+          frame <= Number(member(value, "frameCount"))
         if (!fits) {
           whole = false
         }
@@ -157,12 +159,14 @@ function matchFrom(line: string): MatchSummary | null {
   return whole && isPlausible(match) ? match : null
 }
 
+const none = (...values: ReadonlyArray<number | null>): boolean => values.every((value) => value === null)
+
 /** Numbers that fit each other: a summary with impossible ones says nothing. */
 function isPlausible(match: MatchSummary): boolean {
-  const none = (...values: ReadonlyArray<number | null>): boolean => values.every((value) => value === null)
   const rising = (...values: ReadonlyArray<number | null>): boolean =>
     values.every(
-      (value, index) => value !== null && value <= longest && (index === 0 || values[index - 1]! <= value)
+      (value, index) =>
+        value !== null && value <= longest && (index === 0 || (values[index - 1] ?? Infinity) <= value)
     )
   const {
     frameCount,

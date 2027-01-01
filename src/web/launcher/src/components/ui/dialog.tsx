@@ -1,4 +1,6 @@
-import * as React from "react"
+import { isHtmlElement } from "@/lib/targets.ts"
+import { useEffect, useRef, useState } from "react"
+import type { ComponentProps } from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { cn } from "cn"
 
@@ -43,16 +45,16 @@ function stillThere(opener: Element | null | undefined): HTMLElement | null {
     const panel = opener.closest(panels)
     opener = panel && openers.get(panel)
   }
-  return opener instanceof HTMLElement && opener !== document.body ? opener : null
+  return isHtmlElement(opener) && opener !== document.body ? opener : null
 }
 
 /* A field with autoFocus takes the focus before the dialog has noted where it was. This part exists only while the
    dialog is open, so it can note that first and give the focus back there. */
 function DialogPopup(props: DialogPrimitive.Popup.Props) {
-  const [opener] = React.useState(() => document.activeElement)
-  const panel = React.useRef<HTMLDivElement>(null)
+  const [opener] = useState(() => document.activeElement)
+  const panel = useRef<HTMLDivElement>(null)
   // The focus can start on a button at the end. A long sheet still opens at its title.
-  React.useEffect(() => {
+  useEffect(() => {
     if (panel.current) {
       openers.set(panel.current, opener)
     }
@@ -106,7 +108,7 @@ function DialogContent({
   )
 }
 
-function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
+function DialogHeader({ className, ...props }: ComponentProps<"div">) {
   return <div data-slot="dialog-header" className={cn("flex flex-col gap-2", className)} {...props} />
 }
 
@@ -115,7 +117,7 @@ function DialogFooter({
   showCloseButton = false,
   children,
   ...props
-}: React.ComponentProps<"div"> & {
+}: ComponentProps<"div"> & {
   showCloseButton?: boolean
 }) {
   return (

@@ -139,7 +139,7 @@ export class WireMessage {
 
   bytes(field: number): Uint8Array {
     const value = this.all(field).at(-1)
-    return value instanceof Uint8Array ? value : new Uint8Array()
+    return typeof value === "object" ? value : new Uint8Array()
   }
 
   text(field: number): string {
@@ -147,8 +147,6 @@ export class WireMessage {
   }
 
   messages(field: number): Array<WireMessage> {
-    return this.all(field)
-      .filter((value) => value instanceof Uint8Array)
-      .map((value) => new WireMessage(value))
+    return this.all(field).flatMap((value) => (typeof value === "bigint" ? [] : [new WireMessage(value)]))
   }
 }

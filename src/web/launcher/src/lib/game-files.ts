@@ -1,3 +1,5 @@
+import { pageEnv } from "./env.ts"
+
 /** The folder importer and the hosted archive loader have separate stores.
  * Only folder imports are removed by Cod2Fs.clearCache(). */
 export interface FileStatus {
@@ -61,7 +63,7 @@ export async function checkFiles(
   verify: boolean,
   paired: boolean,
   isCurrent = () => true,
-  env: FileEnvironment = { document, navigator, Cod2Fs, HostedAssets }
+  env: FileEnvironment = pageEnv
 ): Promise<FileStatus | null> {
   const direct = env.document.body.dataset.storage === "direct"
   let folderBytes = 0

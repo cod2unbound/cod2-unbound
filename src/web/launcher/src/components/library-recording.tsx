@@ -1,3 +1,4 @@
+import { isHtmlElement } from "@/lib/targets.ts"
 import { cn } from "cn"
 import {
   ChevronLeftIcon,
@@ -8,7 +9,7 @@ import {
   TriangleAlertIcon,
 } from "lucide-react"
 import { useEffect, useState } from "react"
-import type * as React from "react"
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react"
 
 import { choiceRow, Segments } from "@/components/configs-parts"
 import { RecordingMap } from "@/components/library-map"
@@ -104,8 +105,8 @@ export function RecordingView({
   known: LibraryItem | null
   header: RecordingHeader | null
   recording: OpenRecording | null
-  notes: React.ReactNode
-  menu: React.ReactNode
+  notes: ReactNode
+  menu: ReactNode
   /** From the beginning, or from a time in the recording. */
   onWatch: (time?: number) => void
   onRetry: () => void
@@ -141,7 +142,7 @@ export function RecordingView({
       <main className="flex min-h-0 flex-1 flex-col px-6">
         <div className="ps-2">{back}</div>
         <Empty title="Recording not found" className="pbs-32">
-          <p className="t-sub m-0 max-w-105">
+          <p className="m-0 max-w-105 t-sub">
             It isn’t in this browser under this name. It may have been renamed or deleted.
           </p>
         </Empty>
@@ -168,7 +169,7 @@ export function RecordingView({
         <header className="flex items-center gap-5 ps-3.5 pe-1">
           <MapScene map={map ?? name} className={cn("h-22.5 w-30 rounded-banner", spare)} />
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <h1 className="t-page m-0 truncate">
+            <h1 className="m-0 truncate t-page">
               <bdi>{title ?? file}</bdi>
             </h1>
             {page && (
@@ -185,7 +186,7 @@ export function RecordingView({
             {state === "otherVersion" && (
               <p className="m-0 truncate text-sm text-muted-foreground">version {version}</p>
             )}
-            <p className={cn("t-sub m-0 truncate", spare)}>
+            <p className={cn("m-0 truncate t-sub", spare)}>
               {title !== null && (
                 <>
                   <FileName>{file}</FileName> ·{" "}
@@ -212,7 +213,7 @@ export function RecordingView({
       {notes}
       <Notice state={state} version={version} length={page?.length ?? ""} onRetry={onRetry} />
       {state === "loading" && (
-        <p role="status" className="t-sub m-0 flex items-center justify-center gap-2.5 pbs-42">
+        <p role="status" className="m-0 flex items-center justify-center gap-2.5 pbs-42 t-sub">
           <LoaderCircleIcon aria-hidden className="size-4 animate-spin" />
           Reading the recording…
         </p>
@@ -231,6 +232,12 @@ export function RecordingView({
   )
 }
 
+const info = (text: string) => (
+  <Banner role="status" className="shrink-0" icon={<InfoIcon aria-hidden />}>
+    {text}
+  </Banner>
+)
+
 function Notice({
   state,
   version,
@@ -242,11 +249,6 @@ function Notice({
   length: string
   onRetry: () => void
 }) {
-  const info = (text: string) => (
-    <Banner role="status" className="shrink-0" icon={<InfoIcon aria-hidden />}>
-      {text}
-    </Banner>
-  )
   if (state === "stopsEarly") {
     return info(recordingWords.stopsEarly(length))
   }
@@ -282,12 +284,12 @@ function Notice({
 }
 
 /* Up and Down go through a list, Left and Right from one list to the other. The focus is on the button that chooses. */
-function moveFocus(event: React.KeyboardEvent<HTMLElement>): void {
+function moveFocus(event: ReactKeyboardEvent<HTMLElement>): void {
   if (
     event.altKey ||
     event.ctrlKey ||
     event.metaKey ||
-    !(event.target instanceof HTMLElement) ||
+    !isHtmlElement(event.target) ||
     !event.target.matches("[data-choice]")
   ) {
     return
@@ -318,7 +320,7 @@ function moveFocus(event: React.KeyboardEvent<HTMLElement>): void {
 const weaponColumn = "flex-5 max-xl:flex-11"
 
 const heading = (name: string) => (
-  <h3 className="t-label m-0 flex h-9 shrink-0 items-end px-2.5 pbe-1">{name}</h3>
+  <h3 className="m-0 flex h-9 shrink-0 items-end px-2.5 pbe-1 t-label">{name}</h3>
 )
 
 function Lists({
@@ -406,7 +408,7 @@ function Lists({
       >
         <div className="flex shrink-0 items-center justify-between gap-3 ps-2.5 pe-1.5 pbe-3">
           <div className="flex min-w-0 items-baseline gap-2.5" aria-live="polite">
-            <h2 className="t-panel m-0 truncate">
+            <h2 className="m-0 truncate t-panel">
               {side === "players" ? "Players" : killsTitle(page, round)}
             </h2>
             {side === "kills" && ended && (
@@ -615,7 +617,7 @@ function Kills({
         </ul>
       </div>
       {page.hasKillCams && (
-        <p className="t-help m-0 shrink-0 px-2.5 pbs-2 pbe-3.5">{recordingWords.killCams}</p>
+        <p className="m-0 shrink-0 px-2.5 pbs-2 pbe-3.5 t-help">{recordingWords.killCams}</p>
       )}
     </>
   )
@@ -679,7 +681,7 @@ function Players({
               onOpen({ part: shown.id, id })
             }}
           />
-          <p className="t-help m-0 px-2.5 pbs-2">{playersNote(shown, recordingWords.noScoreboard)}</p>
+          <p className="m-0 px-2.5 pbs-2 t-help">{playersNote(shown, recordingWords.noScoreboard)}</p>
         </div>
       ))}
     </div>
@@ -700,7 +702,7 @@ function PlayersTable({
   const line = (player: PagePlayer) => (
     <tr
       key={player.id}
-      className="h-8.5 cursor-pointer hover:row-tones hover:bg-hover"
+      className="h-8.5 cursor-pointer hover:bg-hover hover:row-tones"
       onClick={() => onOpen(player.id)}
     >
       <th scope="row" className="rounded-s-well px-2.5 text-start font-semibold">
@@ -733,7 +735,7 @@ function PlayersTable({
     <tbody key={name ?? "all"}>
       {name !== null && (
         <tr>
-          <th scope="rowgroup" colSpan={columns.length + 2} className="t-sec px-2.5 pbs-2 pbe-1 text-start">
+          <th scope="rowgroup" colSpan={columns.length + 2} className="px-2.5 pbs-2 pbe-1 text-start t-sec">
             {name}
           </th>
         </tr>
@@ -745,7 +747,7 @@ function PlayersTable({
     <table className="w-full table-fixed border-separate border-spacing-0 text-control">
       <thead>
         <tr>
-          <th scope="col" className="t-label px-2.5 pbe-1.5 text-start">
+          <th scope="col" className="px-2.5 pbe-1.5 text-start t-label">
             Player
           </th>
           {columns.map(({ title, short }) => (
@@ -753,7 +755,7 @@ function PlayersTable({
               key={title}
               scope="col"
               aria-label={title}
-              className="t-label w-22.5 pbe-1.5 text-end max-xl:w-15"
+              className="w-22.5 pbe-1.5 text-end t-label max-xl:w-15"
             >
               {wide ? title : short}
             </th>
@@ -799,7 +801,7 @@ function OnePlayer({
           Players
         </Button>
         <TeamMark team={player.team} className="ms-1.5" />
-        <h3 className="t-panel m-0 min-w-0 truncate">
+        <h3 className="m-0 min-w-0 truncate t-panel">
           <RecordedName name={player.name} />
         </h3>
         <span className="shrink-0 text-control text-muted-foreground">
@@ -821,18 +823,18 @@ function OnePlayer({
       </dl>
       {rounds.length > 0 && (
         <section aria-label="Round by round" className="shrink-0">
-          <h4 className="t-sec m-0 pbe-1.5">Round by round</h4>
+          <h4 className="m-0 pbe-1.5 t-sec">Round by round</h4>
           <ul className="m-0 grid list-none grid-cols-rounds gap-1 p-0">
             {rounds.map((round) => (
               <RoundCell key={round.number} round={round} />
             ))}
           </ul>
-          <p className="t-help m-0 pbs-1.5">{recordingWords.roundsNote}</p>
+          <p className="m-0 pbs-1.5 t-help">{recordingWords.roundsNote}</p>
         </section>
       )}
       <div className="flex shrink-0 gap-7">
         <section aria-label="Kills by weapon" className="min-w-0 flex-1">
-          <h4 className="t-sec m-0 pbe-1">Kills by weapon</h4>
+          <h4 className="m-0 pbe-1 t-sec">Kills by weapon</h4>
           <ul className="m-0 list-none p-0">
             {weapons.map(({ name, kills }) => (
               <li key={name} className="flex h-7.5 items-center gap-3 text-control">
@@ -846,11 +848,11 @@ function OnePlayer({
               </li>
             ))}
           </ul>
-          <p className="t-help m-0 pbs-1.5">{weaponsNote(player)}</p>
+          <p className="m-0 pbs-1.5 t-help">{weaponsNote(player)}</p>
         </section>
         <section aria-label={shotsTitle(player)} className="min-w-0 flex-2">
-          <h4 className="t-sec m-0 pbe-1">{shotsTitle(player)}</h4>
-          <p className="t-help m-0 max-w-115 pbs-1">{shotsNote(player, part)}</p>
+          <h4 className="m-0 pbe-1 t-sec">{shotsTitle(player)}</h4>
+          <p className="m-0 max-w-115 pbs-1 t-help">{shotsNote(player, part)}</p>
         </section>
       </div>
     </div>
@@ -894,7 +896,7 @@ function RoundCell({ round }: { round: PlayerRound }) {
       <span
         aria-hidden
         className={cn(
-          "t-label min-h-4 font-medium",
+          "min-h-4 t-label font-medium",
           died === false ? "text-positive" : "text-muted-foreground"
         )}
       >

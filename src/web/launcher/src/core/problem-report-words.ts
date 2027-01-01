@@ -110,12 +110,15 @@ export interface ReportContents {
   readonly withheld: ReadonlyArray<string>
 }
 
+const listed = (title: string, files: ReadonlyArray<string>): ReadonlyArray<string> =>
+  files.length === 0 ? [] : ["", title, ...files]
+
+const said = (list: ReadonlyArray<ReportRow>): ReadonlyArray<string> =>
+  list.map(({ title, detail }) => `${title}: ${detail}`)
+
 export function aboutReport(stamp: string, rows: ReportRows, contents: ReportContents): string {
   const { blanked } = contents
-  const said = (list: ReadonlyArray<ReportRow>): ReadonlyArray<string> =>
-    list.map(({ title, detail }) => `${title}: ${detail}`)
-  const listed = (title: string, files: ReadonlyArray<string>): ReadonlyArray<string> =>
-    files.length === 0 ? [] : ["", title, ...files]
+
   return [
     `CoD2 Unbound problem report, ${stamp}`,
     reportWords.message,

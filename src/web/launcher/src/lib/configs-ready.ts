@@ -70,6 +70,8 @@ const nothing: ReadyState = {
   problem: null,
 }
 
+type ReadinessMessage = { title: string; text: string; again: boolean }
+
 export class ReadyWords {
   readonly #data: ConfigsData
   readonly #dialect: ConfigDialect
@@ -170,7 +172,7 @@ export class ReadyWords {
     { rulesetIds, details, dialect }: ConfigReadyReport,
     loadout: string,
     age: number
-  ): { title: string; text: string; again: boolean } {
+  ): ReadinessMessage {
     if (age > 60_000 || age < 0) {
       return {
         title: "Not checked",

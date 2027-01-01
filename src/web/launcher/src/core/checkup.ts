@@ -180,8 +180,11 @@ export class ConfigCheckup {
       ) {
         return null
       }
-      if (rule.when === "greaterThan" && number <= ruleNumber(proposed)!) {
-        return null
+      if (rule.when === "greaterThan") {
+        const threshold = ruleNumber(proposed)
+        if (threshold === null || number <= threshold) {
+          return null
+        }
       }
       if (rule.when === "outsideCompetitiveBand") {
         const minimum =

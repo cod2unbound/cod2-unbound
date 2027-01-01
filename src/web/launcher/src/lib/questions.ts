@@ -6,6 +6,15 @@ export interface QuestionRow {
   readonly detail: string
 }
 
+export interface QuestionText {
+  readonly title: string
+  readonly text: string
+  readonly rows: ReadonlyArray<QuestionRow>
+  readonly later: string
+  readonly yes: string
+  readonly no: string
+}
+
 const later = "Either answer can be changed any time in Settings › Privacy."
 
 export const crashQuestion = {
@@ -34,7 +43,7 @@ export const crashQuestion = {
   later,
   yes: "Send Crash Reports",
   no: "Don’t Send",
-} as const satisfies { readonly rows: ReadonlyArray<QuestionRow>; readonly [word: string]: unknown }
+} as const satisfies QuestionText
 
 export const usageQuestion = {
   title: "Send usage data to CoD2 Unbound?",
@@ -62,7 +71,7 @@ export const usageQuestion = {
   later,
   yes: "Send Usage Data",
   no: "Don’t Send",
-} as const satisfies { readonly rows: ReadonlyArray<QuestionRow>; readonly [word: string]: unknown }
+} as const satisfies QuestionText
 
 export interface PreviewRow {
   readonly title: string

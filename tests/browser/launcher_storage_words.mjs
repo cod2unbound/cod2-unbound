@@ -55,6 +55,13 @@ test('a refused file becomes one of two sentences, and the console keeps the bro
   assert.equal(await storageError(told, env('fine')), told, 'a sentence is not looked at twice');
 });
 
+test('a private storage diagnostic gets the name alone, without a second copy on the console', async t => {
+  const logged = listen(t), sent = [];
+  await storageError(denied(), {...env('fine'), diagnostics: {error: (...words) => sent.push(words)}}, true);
+  assert.deepEqual(sent, [['[storage]', 'NotAllowedError']]);
+  assert.deepEqual(logged, []);
+});
+
 test('a browser that never answers about room does not keep the player waiting', async t => {
   listen(t);
   t.mock.timers.enable({apis: ['setTimeout']});
@@ -212,8 +219,8 @@ test('an old CD key is said to be there only when there is one', async t => {
 
 test('no screen shows an error’s own message without the helper', () => {
   const allowed = {
-    // The form's own checks, the report's own sentences, and the game's answer about its options.
-    'report-form.tsx': 1, 'problem-report.tsx': 1, 'settings-advanced.tsx': 1,
+    // The form's own checks and the report's own sentences.
+    'report-form.tsx': 1, 'problem-report.tsx': 1,
   };
   const folder = new URL('components/', sources);
   for (const name of readdirSync(folder).filter(name => name.endsWith('.tsx')))

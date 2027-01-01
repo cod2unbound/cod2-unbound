@@ -38,7 +38,7 @@ function anyOf(words: ReadonlyArray<string>, wholeWord: (word: string) => boolea
 const found = (pattern: RegExp | null, text: string): boolean => pattern !== null && text.search(pattern) >= 0
 
 const valuesOf = (pattern: RegExp, text: string): ReadonlyArray<string> =>
-  [...text.matchAll(pattern)].flatMap(([, ...values]) => values.filter((value) => Boolean(value)))
+  [...text.matchAll(pattern)].flatMap(([, ...values]) => values.filter(Boolean))
 
 /** The passwords that a config or the launch options set. */
 export const configPasswords = (config: string): ReadonlyArray<string> => [
@@ -54,6 +54,10 @@ export const configNames = (config: string): ReadonlyArray<string> =>
   valuesOf(/\bset[asu]?\s+name\s+(?:"([^"]*)"|([^\s;"]+))/gi, config)
 
 const linkSecret = /(?<=:\/\/)[^/@\s"';]+@|(?<=:\/\/)([^\s"';?#]+)[?#][^\s"';]*/gi
+
+const trimmed = (text: string): string => text.replaceAll(/^[ .]+|[ .]+$/g, "")
+
+const marks = (value: string): number => value.split(addressMark).length
 
 export class ReportBlanker {
   readonly #secrets: RegExp | null
@@ -88,7 +92,7 @@ export class ReportBlanker {
       if (filtered === "" || filtered === privateMark) {
         return this.#leaveOut(privateMark)
       }
-      const marks = (value: string): number => value.split(addressMark).length
+
       if (marks(filtered) > marks(line)) {
         this.#count("addresses")
       }
@@ -168,7 +172,7 @@ export class ReportBlanker {
     const counts = this.#counts
     const safe = this.#scrub(name).replaceAll(/[\p{Cc}/\\:*?"<>|]/gu, "-")
     this.#counts = counts
-    const trimmed = (text: string): string => text.replaceAll(/^[ .]+|[ .]+$/g, "")
+
     const folder = trimmed(firstCharacters(trimmed(safe), 64))
     return isSafeFileName(folder) ? folder : fallback
   }

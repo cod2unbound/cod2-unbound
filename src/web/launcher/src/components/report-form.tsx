@@ -4,7 +4,7 @@ import { BugIcon, CircleCheckIcon, ExternalLinkIcon, EyeIcon, TriangleAlertIcon 
 import { useEffect, useId, useRef, useState } from "react"
 import { Controller, useForm } from "react-hook-form"
 import type { Control, FieldPath } from "react-hook-form"
-import type * as z from "zod"
+import type { z } from "zod"
 
 import type { Launcher } from "@/app-state"
 import { PopUp, Segments } from "@/components/configs-parts"
@@ -18,14 +18,14 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
 import {
-  factNames,
+  reportFactKeys,
   oftenNames,
   placeNames,
   publicIssue,
   reportSchema,
   wordLimits,
 } from "@/core/player-report"
-import type { Often, Place, PlayerReport, ReportFactName } from "@/core/player-report"
+import type { PlayerReport, ReportFactName } from "@/core/player-report"
 import { reportWords } from "@/core/problem-report-words"
 import { copyText } from "@/lib/copy.ts"
 import { formFacts, writtenIssueAddress } from "@/lib/report.ts"
@@ -39,8 +39,8 @@ import { openSite } from "@/lib/sites.ts"
 type Typed = z.input<typeof reportSchema>
 type Written = "what" | "before" | "expected"
 
-const places = (Object.keys(placeNames) as Array<Place>).map((value) => ({ value, label: placeNames[value] }))
-const often = (Object.keys(oftenNames) as Array<Often>).map((value) => ({ value, label: oftenNames[value] }))
+const places = reportSchema.shape.place.unwrap().options.map((value) => ({ value, label: placeNames[value] }))
+const often = reportSchema.shape.often.unwrap().options.map((value) => ({ value, label: oftenNames[value] }))
 
 const refusals: Readonly<Record<Refusal, { readonly title: string; readonly text: string }>> = {
   offline: {
@@ -176,7 +176,11 @@ export function ReportForm({
       text="It becomes a public issue on GitHub, where the project works on it. You need no account, and it doesn’t say who you are."
       footer={
         <>
-          <SheetButton className="me-auto" disabled={sending} onClick={handleSubmit(setShown)}>
+          <SheetButton
+            className="me-auto"
+            disabled={sending}
+            onClick={(event) => void handleSubmit(setShown)(event)}
+          >
             See What’s Public
           </SheetButton>
           <SheetButton disabled={sending} onClick={close}>
@@ -197,7 +201,7 @@ export function ReportForm({
         </>
       }
     >
-      <form id={id} noValidate className="contents" onSubmit={handleSubmit(send)}>
+      <form id={id} noValidate className="contents" onSubmit={(event) => void handleSubmit(send)(event)}>
         <FieldGroup className="gap-4">
           <Words control={control} name="what" title="What happened?" rows={3} />
           <Words control={control} name="before" title="What did you do just before?" rows={2} />
@@ -232,12 +236,12 @@ export function ReportForm({
         <FieldSet className="m-0 gap-2 border-0 px-1.5 py-0">
           <FieldLegend
             variant="label"
-            className="t-sec mbe-2 p-0 font-semibold data-[variant=label]:text-control"
+            className="mbe-2 p-0 t-sec font-semibold data-[variant=label]:text-control"
           >
             Sent with it. Clear what you want to leave out.
           </FieldLegend>
           <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-            {(Object.keys(factNames) as Array<ReportFactName>).map((name) => (
+            {reportFactKeys.map((name) => (
               <Fact key={name} control={control} name={name} text={facts[name]} />
             ))}
           </div>
@@ -250,7 +254,7 @@ export function ReportForm({
       </form>
       <Reported what={() => getValues("what")} />
       {refusal && <Refused {...refusal} />}
-      <span className="t-help px-1.5">
+      <span className="px-1.5 t-help">
         CD keys, passwords and addresses are blanked before anything leaves this page.
       </span>
     </Sheet>
@@ -297,7 +301,7 @@ function Words({
             aria-invalid={!!error}
             aria-describedby={`${id}note${error ? ` ${id}error` : ""}`}
             className={cn(
-              "max-h-48 resize-none rounded-(--radius-field) bg-field px-3 text-control text-foreground leading-copy md:text-control dark:bg-field",
+              "max-h-48 resize-none rounded-(--radius-field) bg-field px-3 text-control leading-copy text-foreground md:text-control dark:bg-field",
               rows === 1 ? "min-h-9" : rows === 2 ? "min-h-14" : "min-h-19"
             )}
           />
@@ -325,9 +329,11 @@ function Fact({
   const id = useId()
   const path: FieldPath<Typed> = `facts.${name}`
   const shown =
-    { app: `CoD2 Unbound ${text.replace(/, in the browser$/, "")}`, window: `Picture ${text}` }[
-      name as "app" | "window"
-    ] ?? text
+    name === "app"
+      ? `CoD2 Unbound ${text.replace(/, in the browser$/, "")}`
+      : name === "window"
+        ? `Picture ${text}`
+        : text
   return (
     <Controller
       control={control}
@@ -424,7 +430,7 @@ function Refused({ why, report }: { why: Refusal; report: PlayerReport }) {
             Your text is too long to be filled in on GitHub. Copy it first.
             <Button
               size="sm"
-              onClick={async () => setCopied((await copyText(written)) ? "Copied" : "Couldn’t Copy")}
+              onClick={() => void copyText(written).then((ok) => setCopied(ok ? "Copied" : "Couldn’t Copy"))}
             >
               {copied || "Copy Text"}
             </Button>
@@ -444,7 +450,7 @@ function IssuePreview({ report }: { report: PlayerReport }) {
       className="flex flex-col gap-3 rounded-well border border-input bg-muted px-4 py-3.5 select-text"
     >
       <h3 className="m-0 text-intro font-panel break-words text-heading">{title}</h3>
-      <p className="t-sub m-0">{intro}</p>
+      <p className="m-0 t-sub">{intro}</p>
       {parts.map((part) => (
         <section key={part.title} className="flex flex-col gap-1.5">
           <h4 className="m-0 text-control font-semibold">{part.title}</h4>
@@ -480,7 +486,7 @@ function SentSheet({
           <>
             <SheetButton
               className="me-auto"
-              onClick={async () => setCopied((await copyText(address)) ? "Copied" : "Couldn’t Copy")}
+              onClick={() => void copyText(address).then((ok) => setCopied(ok ? "Copied" : "Couldn’t Copy"))}
             >
               {copied || "Copy Link"}
             </SheetButton>

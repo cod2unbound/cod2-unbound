@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import type * as React from "react"
+import type { ReactNode } from "react"
 
 import type { JoinChoices } from "@/lib/join-choice"
 import { loadPart } from "@/lib/load-part"
@@ -17,7 +17,7 @@ export interface ReadyProps {
   readonly onAgain: () => void
 }
 
-type Part = (props: ReadyProps) => React.ReactNode
+type Part = (props: ReadyProps) => ReactNode
 let opened: Part | null = null
 
 /* The ready check works with the rules of Configs, which are large. They load when the first server is shown to a player

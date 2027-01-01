@@ -70,7 +70,7 @@ const recorderOf = ({ recorder }: MapFacts): string => recorder ?? "the player w
 
 /** Those of whom something is missing: one side, or “the others”. */
 function missing({ shares }: MapFacts): string | null {
-  const sides = [...shares].filter(([, share]) => !isComplete(share)).map(([side]) => side)
+  const sides = [...shares].flatMap(([side, share]) => (isComplete(share) ? [] : [side]))
   const only = sides.length === 1 ? sideName(sides[0] ?? "none") : null
   return sides.length === 0 ? null : (only ?? "the others")
 }
@@ -419,11 +419,10 @@ export function groundTone(value: number, theme: "dark" | "light"): number {
   )
 }
 
+type HeatTone = { readonly tone: number; readonly cover: number }
+
 /** The color of a strength in a heat map, from 1 to 255, and how much it covers, in 255ths. */
-export function heatTone(
-  strength: number,
-  theme: "dark" | "light"
-): { readonly tone: number; readonly cover: number } {
+export function heatTone(strength: number, theme: "dark" | "light"): HeatTone {
   const { heat } = mapTones[theme]
   const step = Math.min(2, Math.floor((strength * 3) / 255)),
     rest = strength * 3 - step * 255

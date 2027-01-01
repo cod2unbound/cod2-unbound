@@ -1,7 +1,7 @@
 import { cn } from "cn"
 import { CheckIcon, CircleCheckIcon, TriangleAlertIcon } from "lucide-react"
 import { useId } from "react"
-import type * as React from "react"
+import type { ComponentProps, ReactNode } from "react"
 
 import { keyDecided, keyLooksRight } from "@/lib/key-words.ts"
 
@@ -13,7 +13,7 @@ export function Group({
   className,
   inGlass = false,
   ...props
-}: React.ComponentProps<"div"> & { inGlass?: boolean }) {
+}: ComponentProps<"div"> & { inGlass?: boolean }) {
   return (
     <div
       className={cn(
@@ -33,8 +33,8 @@ export function WideRow({
   children,
 }: {
   title: string
-  controls: React.ReactNode
-  children: React.ReactNode
+  controls: ReactNode
+  children: ReactNode
 }) {
   return (
     <div className="flex flex-col gap-1.5 px-5 py-2.25">
@@ -58,10 +58,10 @@ export function Row({
   tight = false,
   wraps = false,
   ...props
-}: Omit<React.ComponentProps<"div">, "title"> & {
-  icon?: React.ReactNode
-  title?: React.ReactNode
-  detail?: React.ReactNode
+}: Omit<ComponentProps<"div">, "title"> & {
+  icon?: ReactNode
+  title?: ReactNode
+  detail?: ReactNode
   strong?: boolean
   tight?: boolean
   /** Puts the control under the words where the row has no room for both. */
@@ -104,8 +104,8 @@ export function Section({
   title?: string
   /** A pane of a sheet is under its title (h2). A section right under a page's own title is one step higher. */
   heading?: "h2" | "h3"
-  foot?: React.ReactNode
-  children: React.ReactNode
+  foot?: ReactNode
+  children: ReactNode
   className?: string
 }) {
   return (
@@ -114,7 +114,7 @@ export function Section({
         <Heading className="px-1.5 pbe-2 text-control font-semibold text-muted-foreground">{title}</Heading>
       )}
       {children}
-      {foot && <p className="t-help px-1.5 pbs-2">{foot}</p>}
+      {foot && <p className="px-1.5 pbs-2 t-help">{foot}</p>}
     </section>
   )
 }
@@ -138,9 +138,9 @@ export function Status({
   circle = true,
 }: {
   tone?: "ok" | "bad" | "warn" | "none"
-  children: React.ReactNode
+  children: ReactNode
   className?: string
-  icon?: boolean | React.ReactNode
+  icon?: boolean | ReactNode
   circle?: boolean
 }) {
   const colour = {
@@ -180,7 +180,7 @@ export function Banner({
   children,
   className,
   ...props
-}: React.ComponentProps<"div"> & { tone?: "plain" | "tip" | "bad" | "ok"; icon?: React.ReactNode }) {
+}: ComponentProps<"div"> & { tone?: "plain" | "tip" | "bad" | "ok"; icon?: ReactNode }) {
   return (
     <div
       className={cn(
@@ -221,7 +221,7 @@ export function Empty({
   className,
 }: {
   title?: string
-  children?: React.ReactNode
+  children?: ReactNode
   className?: string
 }) {
   return (

@@ -1,6 +1,6 @@
 import { cn } from "cn"
 import { FileTextIcon, PencilIcon, TriangleAlertIcon } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 
 import { Switch } from "@/components/ui/switch"
 import { capsuleInput, dialogPanel, switchLook } from "@/components/controls"
@@ -177,7 +177,7 @@ export function StatisticsSheet({
           }
         />
       </Group>
-      <p className="t-help m-0 px-1">{exportWords.note}</p>
+      <p className="m-0 px-1 t-help">{exportWords.note}</p>
     </Sheet>
   )
 }
@@ -199,13 +199,10 @@ export function ScreenshotSheet({
   onStep: (step: number) => void
   onClose: () => void
 }) {
-  const url = usePicture(shot.file)
-  const [size, setSize] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
-  useEffect(() => {
-    setSize(null)
-    setCopied(false)
-  }, [shot])
+  const picture = usePicture(shot.file)
+  const [dimensions, setDimensions] = useState<{ file: File; size: string } | null>(null)
+  const size = dimensions?.file === shot.file ? dimensions.size : null
+  const [copied, setCopied] = useState<File | null>(null)
   const date = stamp(shot.file.lastModified)
   return (
     <Dialog
@@ -220,7 +217,7 @@ export function ScreenshotSheet({
         showCloseButton={false}
         className={cn(
           dialogPanel,
-          "glass bg-glass sheet-top flex w-260 max-w-dialog sm:max-w-dialog translate-y-0 flex-col gap-3 rounded-(--radius-window) p-3"
+          "sheet-top flex w-260 translate-y-0 flex-col gap-3 rounded-(--radius-window) glass bg-glass p-3 max-w-dialog sm:max-w-dialog"
         )}
         onKeyDown={(event) => {
           const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
@@ -230,16 +227,14 @@ export function ScreenshotSheet({
         }}
       >
         <span className="flex h-160 min-h-0 shrink items-center justify-center overflow-hidden rounded-crate bg-crate">
-          {url !== null && (
-            <img
-              src={url}
-              alt={`Screenshot, ${title}, ${date}`}
-              className="size-full object-contain"
-              onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) =>
-                setSize(`${naturalWidth} by ${naturalHeight}`)
-              }
-            />
-          )}
+          <img
+            ref={picture}
+            alt={`Screenshot, ${title}, ${date}`}
+            className="size-full object-contain"
+            onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) =>
+              setDimensions({ file: shot.file, size: `${naturalWidth} by ${naturalHeight}` })
+            }
+          />
         </span>
         <div className="flex shrink-0 items-center gap-2 ps-2 pe-1 pbe-0.5">
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -250,8 +245,12 @@ export function ScreenshotSheet({
               {[date, size].filter(Boolean).join(" · ")}
             </DialogDescription>
           </span>
-          <Button size="md" disabled={size === null} onClick={() => void onCopy().then(setCopied)}>
-            {copied ? "Copied" : "Copy Image"}
+          <Button
+            size="md"
+            disabled={size === null}
+            onClick={() => void onCopy().then((ok) => setCopied(ok ? shot.file : null))}
+          >
+            {copied === shot.file ? "Copied" : "Copy Image"}
           </Button>
           <Button size="md" onClick={onSave}>
             Save to Computer…

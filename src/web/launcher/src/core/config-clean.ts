@@ -252,8 +252,8 @@ function judge(
   }
   const words: ReadonlyArray<string> =
     tokens
-      .at(-1)!
-      .text.toLowerCase()
+      .at(-1)
+      ?.text.toLowerCase()
       .match(/[\p{L}\p{N}_]+/gu) ?? []
   if (words.some(isHostingSetting)) {
     leaveOut("hosting")

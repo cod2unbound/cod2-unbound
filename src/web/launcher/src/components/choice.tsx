@@ -20,8 +20,9 @@ export function Choice<Value extends string>({
       className={segmentGroup}
       value={[value]}
       onValueChange={(next) => {
-        if (next[0]) {
-          onValueChange(next[0] as Value)
+        const chosen = options.find((option) => option.value === next[0])
+        if (chosen && !chosen.disabled) {
+          onValueChange(chosen.value)
         }
       }}
     >

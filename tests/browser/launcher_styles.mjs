@@ -9,7 +9,6 @@ test('launcher screens use the scale and theme, including under variants', () =>
   assert.throws(() => checkSource(screen, 'focus:[color:red]'), /arbitrary value/);
   assert.throws(() => checkSource(screen, '<div style={{ height }} />'), /inline style/);
   assert.throws(() => checkSource('src/styles/tokens.css', '--radius: 0.5px'), /pixel length/);
-  checkSource('src/components/ui/button.tsx', 'h-[24px]');
 });
 
 test('launcher rejects lint and type suppressions even in upstream components and tools', () => {
@@ -18,6 +17,8 @@ test('launcher rejects lint and type suppressions even in upstream components an
     ['src/lib/env.ts', '/// <reference types="vite/client" />\n// @ts-expect-error reason'],
     ['src/lib/env.d.ts', '/* @ts-nocheck */'],
     ['vite.config.ts', '/* eslint-disable no-console */'],
+    ['oxlint.shared.ts', '// oxfmt-ignore'],
+    ['src/components/ui/dialog.tsx', '{/* prettier-ignore */}'],
     ['scripts/tokens.mjs', 'run(); // oxlint-disable-line no-console'],
     ['src/components/home.tsx', '{/* oxlint-disable-next-line */}'],
     ['src/components/setup.tsx', '/*\n * eslint-disable-next-line no-console\n */'],
@@ -45,13 +46,20 @@ test('every covered field is the one that browsers neither save nor fill in', ()
 });
 
 test('launcher styling uses logical properties and inline spacing without flagging ordinary data', () => {
-  for (const utility of ['md:pl-3', '-mr-2', 'hover:text-right', 'left-1/2', 'scroll-pr-3']) {
+  for (const utility of ['md:pl-3', '-mr-2', 'hover:text-right', 'left-1/2', 'scroll-pr-3', 'short-window:top-4', '-bottom-1', 'mt-3', 'scroll-pb-px', 'border-l', 'rounded-tr-lg']) {
     assert.throws(() => checkSource('src/app.tsx', utility), /inline start or end/);
   }
   for (const style of ['left: 0', '.panel { margin-top: 1rem }', 'border-right-width: 0']) {
     assert.throws(() => checkSource('src/styles/global.css', style), /logical CSS/);
   }
   checkSource('src/app.tsx', 'const entry = {left: 0, right: 2};');
-  checkSource('src/app.tsx', 'md:ps-3 -me-2 hover:text-end start-1/2 scroll-pe-3');
+  checkSource('src/app.tsx', 'md:ps-3 -me-2 hover:text-end start-1/2 scroll-pe-3 inset-bs-4 inset-be-1 mbs-3 border-s rounded-se-lg');
   checkSource('src/styles/global.css', '--caption-left: 0; padding-block-start: 1rem;');
+});
+
+test('only the named registry components keep upstream styling', () => {
+  for (const file of ['button', 'badge', 'dropdown-menu', 'new-panel']) {
+    assert.throws(() => checkSource('src/components/ui/' + file + '.tsx', 'h-[24px]'), /arbitrary value|pixel length/);
+  }
+  checkSource('src/components/ui/dialog.tsx', 'max-w-[calc(100%-2rem)]');
 });

@@ -12,7 +12,7 @@ import {
   TriangleAlertIcon,
   UsersIcon,
 } from "lucide-react"
-import type * as React from "react"
+import type { ReactNode } from "react"
 
 import { Banner, Group, Row, Status } from "@/components/parts"
 import { Button } from "@/components/ui/button"
@@ -138,9 +138,9 @@ function Problem({
   icon = <TriangleAlertIcon aria-hidden />,
 }: {
   title: string
-  children: React.ReactNode
+  children: ReactNode
   tone?: "bad" | "tip"
-  icon?: React.ReactNode
+  icon?: ReactNode
 }) {
   return (
     <Banner tone={tone} role={tone === "bad" ? "alert" : "status"} icon={icon}>
@@ -161,7 +161,7 @@ function Again({
   steam: SteamSetup
   state: SteamState
   label: string
-  children?: React.ReactNode
+  children?: ReactNode
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -178,7 +178,7 @@ function Again({
 
 export function SteamScreen({ steam, state }: { steam: SteamSetup; state: SteamState }) {
   const { stage, signedOut } = state
-  const again = (label: string, children?: React.ReactNode) => (
+  const again = (label: string, children?: ReactNode) => (
     <Again steam={steam} state={state} label={label}>
       {children}
     </Again>
@@ -212,7 +212,7 @@ export function SteamScreen({ steam, state }: { steam: SteamSetup; state: SteamS
           </Problem>
           {again("Resume")}
           <SignOutNote signedOut={signedOut} />
-          <span className="t-help ps-2">
+          <span className="ps-2 t-help">
             Resume shows a new code to scan, because your Steam sign-in is not kept between tries.
           </span>
         </>
@@ -229,7 +229,7 @@ export function SteamScreen({ steam, state }: { steam: SteamSetup; state: SteamS
             again in a while.
           </Problem>
           {again("Try Again")}
-          <span className="t-help ps-2">Your own game folder works at any time, and needs no download.</span>
+          <span className="ps-2 t-help">Your own game folder works at any time, and needs no download.</span>
         </>
       )
     case "another":
@@ -240,7 +240,7 @@ export function SteamScreen({ steam, state }: { steam: SteamSetup; state: SteamS
             again when it is done.
           </Problem>
           {again("Try Again")}
-          <span className="t-help ps-2">Your own game folder works at any time, and needs no download.</span>
+          <span className="ps-2 t-help">Your own game folder works at any time, and needs no download.</span>
         </>
       )
     case "cancelled":
@@ -290,7 +290,7 @@ export function SteamScreen({ steam, state }: { steam: SteamSetup; state: SteamS
           </Problem>
           {again("Try Again")}
           <SignOutNote signedOut={signedOut} />
-          <span className="t-help ps-2">Your own game folder works at any time, and needs no download.</span>
+          <span className="ps-2 t-help">Your own game folder works at any time, and needs no download.</span>
         </>
       )
     case null:
@@ -371,7 +371,7 @@ function Offer({ steam, state }: { steam: SteamSetup; state: SteamState }) {
           </span>
         </Banner>
       )}
-      <span role="status" className="t-help ps-2">
+      <span role="status" className="ps-2 t-help">
         {busy ? "Looking for room and a free place…" : "Steam only lets an account download games it owns."}
       </span>
     </>
@@ -431,7 +431,7 @@ function Code({ state: { code, approved } }: { state: SteamState }) {
           </span>
         </div>
       </div>
-      <span className="t-help flex items-start gap-2 ps-2">
+      <span className="flex items-start gap-2 ps-2 t-help">
         <LockIcon aria-hidden className="mbs-0.5 size-3.25 shrink-0" />
         No Steam name or password is typed on this page. The sign-in is sealed between this page and Steam;
         our server only passes it on and can’t read it. You are signed out before the files start.
@@ -462,7 +462,7 @@ function Downloading({ state: { progress, language, signedOut } }: { state: Stea
           value={Math.round((100 * done) / total)}
           aria-label={`Downloading Call of Duty 2, ${amount(progress)}`}
         />
-        <span className="t-help truncate font-mono">{file}</span>
+        <span className="truncate font-mono t-help">{file}</span>
       </div>
       <Group inGlass>
         <Row tight strong title="Steam sign-in">
@@ -484,7 +484,7 @@ function Downloading({ state: { progress, language, signedOut } }: { state: Stea
         </Row>
       </Group>
       <SignOutNote signedOut={signedOut} />
-      <span className="t-help ps-2">
+      <span className="ps-2 t-help">
         Keep this tab open. If you stop, what is downloaded stays, and the next try picks up from there.
       </span>
     </>
@@ -498,7 +498,7 @@ export function SteamDone({
 }: {
   words: { card: string; note: string }
   state: SteamState
-  children?: React.ReactNode
+  children?: ReactNode
 }) {
   return (
     <>
@@ -519,7 +519,7 @@ export function SteamDone({
         )}
       </Group>
       <SignOutNote signedOut={signedOut} />
-      <span className="t-help ps-2">
+      <span className="ps-2 t-help">
         Your CD key is in Steam: right-click the game, then Manage › CD keys. The next step asks for it.
       </span>
     </>

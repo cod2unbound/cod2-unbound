@@ -138,6 +138,9 @@ test('Home knows whether the game has its files here', async () => {
   assert.equal(await gameFilesHere([''], env({meta: Error('blocked')})), true, 'no answer is not a missing file');
   assert.equal(await gameFilesHere([''], env({storage: 'direct'})), true);
   assert.equal(await gameFilesHere([''], env({opfs: false})), true);
+  const blocked = env();
+  blocked.Cod2Fs.hasOpfs = () => { throw Error('Storage access blocked'); };
+  assert.equal(await gameFilesHere(both, blocked), true, 'a refused storage probe does not mean files are missing');
 });
 
 const match = more => JSON.stringify({
@@ -376,4 +379,15 @@ test('files are saved to the computer as one ZIP that others can open', async t 
   const script = 'import json,sys,zipfile\nz=zipfile.ZipFile(sys.argv[1])\nassert z.testzip() is None\nprint(json.dumps({n:z.read(n).decode() for n in z.namelist()}))';
   assert.deepEqual(JSON.parse(execFileSync('python3', ['-c', script, path])),
     {'main/demos/caf\u00e9.dm_1': 'recording', 'main/players/Main/config_mp.cfg': 'seta name "x"'});
+});
+
+test('launcher shortcuts respect controls from a different document', async () => {
+  const {keyIsTaken, returnIsTaken} = await lib('shortcuts');
+  const field = runInNewContext('({nodeType: 1, closest(selector) { return selector.includes("input") ? this : null; }})');
+  const button = runInNewContext('({nodeType: 1, closest(selector) { return selector.includes("button") ? this : null; }})');
+  const page = {querySelector: () => null, body: {inert: false}};
+  assert.equal(keyIsTaken(field, page), true);
+  assert.equal(returnIsTaken(button), true);
+  assert.equal(keyIsTaken(null, page), false);
+  assert.equal(returnIsTaken({nodeType: 3}), false);
 });

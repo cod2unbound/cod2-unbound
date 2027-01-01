@@ -484,6 +484,9 @@ Browser hosts use the native script field conversions, method lookup, type chang
 
 ## Browser multiplayer loading stages
 
+The game page loads a separate startup script. In both editions it checks the build before it takes the pending launch, starts workers with the verified bytes and installs touch input only on request. The script and page are reviewed together. Both editions kept the same 14 setup and error screens in Brave. Each reached the menu on a cold start, a reload and a second launch after quitting. The profile lock still covers final writes. A denied request now cancels the delayed notice about another tab.
+
+
 The browser forwards each nonempty engine loading string to the page on the main thread. The engine still copies the string into the retail loading screen, prints it and refreshes the screen. The host check in Chrome verifies all 13 notifications and their page messages when a player starts a Beltot server from the retail menu. A keyless Chrome replay in each edition displayed all 13 Farmhouse stages in native Mac order, including inline models before server models. In both runs the shader display reported 150 material stages loaded, zero failed and ten of ten GPU programs linked, including scene depth, soft particles and the debug normal display.
 
 The 25 December review at `af540807` found one changed dependency, the page. Its changes concern full screen, the raw mouse and one more startup argument. The loading messages and what shows them are unchanged.
@@ -756,6 +759,11 @@ Keep the native alpha test for standing grass. In the Original DX9 replay, 223 o
 The grenade name, icon and count use the alpha returned by the HUD fade function. The earlier Wasm draws initialized only the RGB components. In an 800×600 CoD2x Farmhouse replay, the grenade HUD crop's mean absolute RGB error against the Mac capture fell from 4.233 to 0.799 on a 0–255 scale. Both editions completed the replay in Chrome. The offhand dvar declaration retains the reviewed unsigned-short flags parameter.
 
 ## Browser console toggle and menu keyboard input
+
+The typed page entry owns pointer capture, full screen and recording controls. They still run on the original input event. A late full screen grant after Quit can end while the browser is already leaving the page. A refusal to exit at that point no longer leaves an unhandled error. The page also tolerates a blocked background timer and shows a notice if sharing a match fails.
+
+On a private loopback server, both editions downloaded ten archives, disconnected, rejoined, received a kick, played a new recording and returned to Home. The browser tests exercise the shipped listeners, including raw mouse fallback, the keyboard and touch, and verify that the final disconnect packets use the existing route.
+
 
 The browser reads the physical Shift key when handling backtick. Shift with an open console toggles expanded output and keeps the prompt active. Stock and CoD2x each passed all eight combinations of Shift, a backtick binding and an open or closed console. In both renderer modes the retail output window and its scrollbar appeared and disappeared on successive Shift–backtick presses. The release compiler also selects the retail keyboard handler for menu input in both editions. After a failed runtime request and a restart in Chrome, both editions accepted commands in the expanded and compact consoles and restored the original menu binding after an edit.
 
@@ -1404,7 +1412,7 @@ and their reviewed commit.
     {
       "label": "Browser game links and startup arguments",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "3ee503e041099adea0d1aeefab09edefa2c117b7",
+      "reviewed": "64b85ee23e52df57470c76477960f6b478a08c31",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1417,6 +1425,7 @@ and their reviewed commit.
         "src/web/seams/linux_common/01.inc",
         "src/PC/ui_mp/ui_shared_mp.c",
         "src/web/shell.html",
+        "src/web/game_start.js",
         "src/web/launcher.css"
       ],
       "sources": [
@@ -1553,11 +1562,12 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer loading stages",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
+      "reviewed": "64b85ee23e52df57470c76477960f6b478a08c31",
       "dependencies": [
         "src/PC/cgame_mp/cg_main_mp.c",
         "src/PC/cgame_mp/cg_registergraphics_new.c",
         "src/web/shell.html",
+        "src/web/game_start.js",
         "src/headers/cod2_platform.h",
         "src/PC/qcommon/cod2x_features.h"
       ],
@@ -1588,10 +1598,11 @@ and their reviewed commit.
     {
       "label": "Browser display modes and archived graphics settings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
+      "reviewed": "64b85ee23e52df57470c76477960f6b478a08c31",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
+        "src/web/game_start.js",
         "src/PC/qcommon/dvar_cmds.c",
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
@@ -2043,12 +2054,13 @@ and their reviewed commit.
     {
       "label": "Browser console toggle and menu keyboard input",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "3ee503e041099adea0d1aeefab09edefa2c117b7",
+      "reviewed": "64b85ee23e52df57470c76477960f6b478a08c31",
       "dependencies": [
         "src/platform/macos_input_policy.h",
         "src/platform/macos_system.c",
         "src/PC/client_mp/cl_console_mp.c",
         "src/web/shell.html",
+        "src/web/game_start.js",
         "src/web/touch_controls.js",
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",

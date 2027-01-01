@@ -24,7 +24,7 @@ export function latin1Bytes(text: string): Uint8Array | null {
   return bytes
 }
 
-export const utf8Bytes = (text: string): Uint8Array => utf8.encode(text)
+export const utf8Bytes = (text: string): Uint8Array<ArrayBuffer> => utf8.encode(text)
 
 export function utf8Text(bytes: Uint8Array): string {
   return new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes)
@@ -47,7 +47,9 @@ export function compareBytes(left: Uint8Array, right: Uint8Array): number {
   return left.length - right.length
 }
 
-export function concatBytes(...parts: ReadonlyArray<Uint8Array | ReadonlyArray<number>>): Uint8Array {
+export function concatBytes(
+  ...parts: ReadonlyArray<Uint8Array | ReadonlyArray<number>>
+): Uint8Array<ArrayBuffer> {
   const result = new Uint8Array(parts.reduce((size, part) => size + part.length, 0))
   let offset = 0
   for (const part of parts) {
@@ -77,3 +79,13 @@ export const compareText = (left: string, right: string): number => (left < righ
 
 export const hex = (bytes: Uint8Array): string =>
   Array.from(bytes, (value) => value.toString(16).padStart(2, "0")).join("")
+
+function unshared(data: Uint8Array): data is Uint8Array<ArrayBuffer> {
+  return data.buffer[Symbol.toStringTag] === "ArrayBuffer"
+}
+
+/** Blob and Response accept ordinary buffers only. Keep the original byte range,
+ * copying only when the caller really has a shared buffer. */
+export function blobBytes(data: Uint8Array): Uint8Array<ArrayBuffer> {
+  return unshared(data) ? data : Uint8Array.from(data)
+}

@@ -52,7 +52,7 @@ export function Jump({
         showCloseButton={false}
         className={cn(
           dialogPanel,
-          "glass top-30 flex max-h-3/4 w-160 translate-y-0 flex-col gap-0 rounded-panel bg-glass-solid p-2 short-window:top-4"
+          "flex max-h-3/4 w-160 translate-y-0 flex-col gap-0 rounded-panel glass bg-glass-solid p-2 dialog-content:inset-bs-30 short-window:dialog-content:inset-bs-4"
         )}
       >
         <DialogTitle className="sr-only">Jump to any setting</DialogTitle>
@@ -118,12 +118,12 @@ export function Jump({
             )
           })}
           {results.length === 0 && (
-            <p role="status" className="t-sub m-0 p-3">
+            <p role="status" className="m-0 p-3 t-sub">
               No setting matches. Try a word like “jump”, “turn” or “sound”.
             </p>
           )}
         </div>
-        <div className="t-help flex shrink-0 items-center gap-3 border-bs border-separator ps-3 pe-1.5 pbs-2.5 pbe-1">
+        <div className="flex shrink-0 items-center gap-3 border-bs border-separator ps-3 pe-1.5 pbs-2.5 pbe-1 t-help">
           <span className="flex items-center gap-1">
             <KeyCap>↑</KeyCap>
             <KeyCap>↓</KeyCap>to move

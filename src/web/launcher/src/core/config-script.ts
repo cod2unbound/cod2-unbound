@@ -28,7 +28,11 @@ export function catalogNames(catalog: ConfigCatalog): ConfigNames {
       if (!variant) {
         return null
       }
-      const flags = variant.sites.reduce((all, site) => all | conservativeFlags(site), variant.flags)
+      let flags = variant.flags
+      for (const site of variant.sites) {
+        const siteFlags = conservativeFlags(site)
+        flags |= siteFlags
+      }
       return {
         archived:
           (flags & 1) !== 0 &&
@@ -175,10 +179,11 @@ export function execPath(bytes: Uint8Array): string | null {
     return null
   }
   const segments = name.split("/").filter(Boolean)
-  if (segments.includes(".")) {
+  const leaf = segments.at(-1)
+  if (!leaf || segments.includes(".")) {
     return null
   }
-  const path = segments.join("/") + (segments.at(-1)!.includes(".") ? "" : ".cfg")
+  const path = segments.join("/") + (leaf.includes(".") ? "" : ".cfg")
   return path.length <= 63 ? path : null
 }
 

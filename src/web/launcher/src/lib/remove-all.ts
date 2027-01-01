@@ -228,7 +228,10 @@ export async function removeEverything(
         storage.removeItem(name)
       }
     }
-    const steps: ReadonlyArray<{ readonly name: string; readonly run: () => Promise<unknown> }> = [
+    const steps: ReadonlyArray<{
+      readonly name: string
+      readonly run: () => Promise<void | boolean | null>
+    }> = [
       { name: "your game files", run: () => folder(installFolder) },
       { name: "your game files", run: () => folder(hostedFolder) },
       { name: "your game files", run: async () => env.caches?.delete(hostedCache) },

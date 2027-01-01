@@ -73,11 +73,13 @@ export function chainProblem(error: unknown, dialect: ConfigDialect): string {
   return wordsOf(error, "This bind can’t be saved.")
 }
 
-/** A loadout's advanced binds, or why they can't be changed here. */
-export function readChains(read: ConfigProfileRead): {
+type LoadoutChains = {
   readonly chains: ReadonlyArray<ConfigChain>
   readonly problem: string | null
-} {
+}
+
+/** A loadout's advanced binds, or why they can't be changed here. */
+export function readChains(read: ConfigProfileRead): LoadoutChains {
   try {
     return { chains: ownedChains(read), problem: null }
   } catch (error) {
@@ -163,13 +165,16 @@ function stepWords({ kind, text }: ChainStep, { bindings }: ChainWords, short = 
 const specOf = (name: string, { settings }: ChainWords): ConfigSettingSpec | null =>
   settings.specs.find(({ setting }) => setting.name.toLowerCase() === name.toLowerCase()) ?? null
 
+type PressDescription = {
+  readonly lead: string
+  readonly parts: ReadonlyArray<string>
+  readonly joiner: string
+}
+
 /** What one press after the other does. */
-export function presses(
-  draft: ChainDraft,
-  words: ChainWords
-): { readonly lead: string; readonly parts: ReadonlyArray<string>; readonly joiner: string } {
+export function presses(draft: ChainDraft, words: ChainWords): PressDescription {
   const filled = (steps: ReadonlyArray<ChainStep>) =>
-    steps.filter(({ text }) => text.trim() !== "").map((step) => stepWords(step, words))
+    steps.flatMap((step) => (step.text.trim() === "" ? [] : [stepWords(step, words)]))
   if (draft.kind === "several") {
     return { lead: "One press:", parts: filled(draft.several), joiner: "then" }
   }
@@ -215,14 +220,13 @@ export function chainTitle(draft: ChainDraft, words: ChainWords): string {
   return spec ? thing(spec) : chainSummary(draft, words)
 }
 
+type ChainDetails = { readonly lines: string; readonly issues: ReadonlyArray<ConfigChainIssue> }
+
 /**
  * What one bind adds by itself: the lines it writes, and what the game does with them. A preview tells both for all of a
  * loadout's advanced binds together.
  */
-export function ownPart(
-  draft: ChainDraft,
-  read: ConfigProfileRead
-): { readonly lines: string; readonly issues: ReadonlyArray<ConfigChainIssue> } {
+export function ownPart(draft: ChainDraft, read: ConfigProfileRead): ChainDetails {
   const document = new ConfigDocument(new Uint8Array(), read.document.dialect)
   const metadata = { ...read.metadata, chainDefinitions: null, locks: [] }
   const edit = prepareChains([buildChain(draft)], {
@@ -233,8 +237,10 @@ export function ownPart(
   })
   return {
     lines: [edit.document.bytes, edit.script]
-      .map((bytes) => latin1(bytes).trim())
-      .filter((text) => text !== "")
+      .flatMap((bytes) => {
+        const text = latin1(bytes).trim()
+        return text ? [text] : []
+      })
       .join("\n\n"),
     issues: edit.issues,
   }

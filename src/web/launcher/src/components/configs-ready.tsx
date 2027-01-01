@@ -1,6 +1,6 @@
 import { CircleCheckIcon, MinusCircleIcon, TriangleAlertIcon } from "lucide-react"
 import { useEffect, useState } from "react"
-import type * as React from "react"
+import type { ReactNode } from "react"
 
 import { useConfirm } from "@/components/confirm"
 import { Banner, Status } from "@/components/parts"
@@ -15,7 +15,7 @@ import { useStore } from "@/lib/use-store"
 
 const discarded = "Anything you change in the game during this connection is discarded when you leave."
 
-export function readyPart(data: ConfigsData): (props: ReadyProps) => React.ReactNode {
+export function readyPart(data: ConfigsData): (props: ReadyProps) => ReactNode {
   let check: ReadyCheck | null = null
   return function Ready(props) {
     const { choices, target } = props

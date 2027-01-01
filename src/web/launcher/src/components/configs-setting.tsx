@@ -118,7 +118,7 @@ export function ExpertRow({
             onSet={(value) => onChange(setSetting(spec, value))}
             theirs={other}
             theirName={compare?.name ?? ""}
-            bad={rule?.issue != null}
+            bad={rule?.issue !== undefined && rule.issue !== null}
             forbidden={(value) => (rules?.view(spec, value)?.issue ? `not allowed by ${rules.title}` : null)}
           />
         )}
@@ -250,7 +250,7 @@ function Note({
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner align="end" sideOffset={6} className="z-50">
-          <Popover.Popup className="glass flex w-80 flex-col gap-2.5 rounded-banner bg-glass-solid p-4 text-control outline-none">
+          <Popover.Popup className="flex w-80 flex-col gap-2.5 rounded-banner glass bg-glass-solid p-4 text-control outline-none">
             <Popover.Title className="m-0 text-control font-semibold text-heading">
               Note on {title}
             </Popover.Title>

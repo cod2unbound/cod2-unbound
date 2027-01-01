@@ -46,7 +46,7 @@ export function BlockedNotice({
   return (
     <div
       role="status"
-      className="glass fixed inset-x-6 inset-be-6 z-30 mx-auto flex max-w-160 items-start gap-3 rounded-sidebar py-3.5 ps-4.5 pe-3.5 text-control"
+      className="fixed inset-x-6 inset-be-6 z-30 mx-auto flex max-w-160 items-start gap-3 rounded-sidebar glass py-3.5 ps-4.5 pe-3.5 text-control"
     >
       <TriangleAlertIcon aria-hidden className="mbs-0.5 size-4 shrink-0 text-brand" />
       <div className="flex min-w-0 flex-1 flex-col gap-2.5">
@@ -140,7 +140,7 @@ export function AllowReportsSheet({
           </div>
         ))}
       </Group>
-      <span className="t-help px-1.5">
+      <span className="px-1.5 t-help">
         After that, the report of the next crash can go through. This one isn’t sent again. To hand it over
         yourself, save the log and add it when you report a problem.
       </span>

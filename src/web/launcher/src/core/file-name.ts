@@ -16,7 +16,7 @@ export const isPlayableName = (name: string): boolean => /^[A-Za-z0-9_.-]+$/.tes
 
 /** A playable name for a recording that has none. */
 export function playableAlias(name: string): string {
-  const alias = [...name]
+  const alias = Array.from(name)
     .slice(0, 230)
     .map((character) => (isPlayableName(character) ? character : "_"))
     .join("")

@@ -1,4 +1,4 @@
-import * as z from "zod"
+import { z } from "zod"
 
 import type { PlayerReport } from "../core/player-report.ts"
 import { searchWords, shortestSeconds } from "../core/player-report.ts"

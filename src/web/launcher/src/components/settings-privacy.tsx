@@ -77,7 +77,7 @@ export function Privacy({ launcher }: { launcher: Launcher }) {
     await attempt("Couldn’t delete the summaries.", async () => {
       await deleteSummaries()
       setMatches(0)
-      launcher.lookAtMatches()
+      void launcher.lookAtMatches()
     })
   }
   const answer = (question: Question, yes: boolean) =>
@@ -118,7 +118,7 @@ export function Privacy({ launcher }: { launcher: Launcher }) {
               {lastFour ? "Replace…" : "Add…"}
             </Button>
             {lastFour && (
-              <Button variant="danger" onClick={forget}>
+              <Button variant="danger" onClick={() => void forget()}>
                 Forget Key…
               </Button>
             )}
@@ -190,7 +190,7 @@ export function Privacy({ launcher }: { launcher: Launcher }) {
         </Group>
       </Section>
       {problem && (
-        <p role="alert" className="t-help m-0 px-1.5 text-negative">
+        <p role="alert" className="m-0 px-1.5 t-help text-negative">
           {problem}
         </p>
       )}
@@ -204,7 +204,7 @@ export function Privacy({ launcher }: { launcher: Launcher }) {
               title="Match summaries"
               detail="Notes on how each match ran, such as its ping and connection. Kept in this browser, the last 200 matches."
             >
-              <Button disabled={matches === 0} onClick={remove}>
+              <Button disabled={matches === 0} onClick={() => void remove()}>
                 Delete Summaries…
               </Button>
               <Switch
@@ -212,7 +212,7 @@ export function Privacy({ launcher }: { launcher: Launcher }) {
                 aria-label="Match summaries"
                 checked={summariesOn}
                 onCheckedChange={(on) =>
-                  attempt("Couldn’t save your choice.", () =>
+                  void attempt("Couldn’t save your choice.", () =>
                     settings.save({ ...settings.preferences, matchSummaries: on })
                   )
                 }
@@ -238,7 +238,7 @@ export function Privacy({ launcher }: { launcher: Launcher }) {
           href={privacyAddress}
           target="_blank"
           rel="noopener noreferrer"
-          className="mbs-2.5 ms-1.5 inline-block text-control"
+          className="ms-1.5 mbs-2.5 inline-block text-control"
         >
           Read the full privacy notice
         </a>

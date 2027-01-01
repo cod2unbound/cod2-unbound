@@ -12,7 +12,7 @@ import {
 } from "./config-document.ts"
 import type { ConfigDialect, ConfigToken } from "./config-document.ts"
 import { sameKey } from "./config-script.ts"
-import { member, parseJson } from "./json.ts"
+import { isJsonArray, member, parseJson } from "./json.ts"
 import type { JsonValue } from "./json.ts"
 import { ConfigProfileError, encodeMetadata, isProfileId, sameVersion } from "./profile.ts"
 import type { ConfigMetadata, ConfigProfileRead, ConfigProfileVersion } from "./profile.ts"
@@ -338,6 +338,14 @@ export function windowsExport(read: ConfigProfileRead): Uint8Array {
   return bytes
 }
 
+function triggerNumber(key: string) {
+  const number = keyNumber(key)
+  if (number === null) {
+    throw new ConfigEditError("invalidKey")
+  }
+  return number
+}
+
 /** Every key the game knows once, by the name it writes. */
 function everyKey(): Array<string> {
   const keys = new Map<string, string>()
@@ -369,8 +377,8 @@ function compile(
       fail("invalidIdentity")
     }
     ids.add(id.toLowerCase())
-    const number = keyNumber(key)
-    if (number === null || number === 96 || number === 126) {
+    const number = triggerNumber(key)
+    if (number === 96 || number === 126) {
       throw new ConfigEditError("invalidKey")
     }
     const spelling = keySpelling(number)
@@ -415,9 +423,10 @@ function compile(
     const machine = new ConfigChainMachine(dialect, { waitDisabled })
     observe(machine.execute(script))
     for (const [key, trigger] of bindings) {
+      const number = triggerNumber(key)
       for (let press = 0; press < presses; press++) {
-        observe(machine.keyEvent(trigger, keyNumber(key)!, true, 100))
-        observe(machine.keyEvent(trigger, keyNumber(key)!, false, 200))
+        observe(machine.keyEvent(trigger, number, true, 100))
+        observe(machine.keyEvent(trigger, number, false, 200))
       }
     }
   }
@@ -602,7 +611,7 @@ function previewUntilRepeat(
   observe: (trace: ConfigChainTrace) => void,
   failure: ConfigChainFailure | null
 ): void {
-  const number = keyNumber(key)!
+  const number = triggerNumber(key)
   const seen = new Set<string>()
   for (let turn = 0; turn <= previewTurns; turn++) {
     const state = machine.state(true)
@@ -640,11 +649,13 @@ function encodeChains(chains: ReadonlyArray<ConfigChain>): Uint8Array {
   )
 }
 
+const list = (value: JsonValue | undefined): ReadonlyArray<JsonValue> =>
+  isJsonArray(value) ? value : fail("opaqueOwnedFile")
+
+const text = (value: JsonValue | undefined): string =>
+  typeof value === "string" ? value : fail("opaqueOwnedFile")
+
 function decodeChains(bytes: Uint8Array): ReadonlyArray<ConfigChain> {
-  const text = (value: JsonValue | undefined): string =>
-    typeof value === "string" ? value : fail("opaqueOwnedFile")
-  const list = (value: JsonValue | undefined): ReadonlyArray<JsonValue> =>
-    Array.isArray(value) ? value : fail("opaqueOwnedFile")
   const texts = (value: JsonValue | undefined): ReadonlyArray<string> => list(value).map(text)
   let root: JsonValue
   try {
@@ -678,7 +689,7 @@ function decodeChains(bytes: Uint8Array): ReadonlyArray<ConfigChain> {
       id: text(member(item, "id")),
       key: text(member(item, "key")),
       behavior,
-      ...(name === undefined || name === null ? {} : { name: text(name) }),
+      ...(name !== undefined && name !== null && { name: text(name) }),
     }
   })
 }

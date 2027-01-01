@@ -117,6 +117,14 @@ export const moved = (
 
 // ---- The ground --------------------------------------------------------------------------------------------
 
+const word = (color: (shift: number) => number): number => {
+  const bytes = new Uint8Array(4)
+  bytes.set([color(16), color(8), color(0), 255])
+  return new Uint32Array(bytes.buffer)[0] ?? 0
+}
+
+const channel = (tone: number, shift: number): number => (tone >> shift) & 255
+
 /** The plan as a picture, one pixel a cell. With `upper` its upper floors stand over a fainter ground. */
 export function groundPicture(plan: MapPlan, theme: Theme, upper: boolean): HTMLCanvasElement {
   const canvas = document.createElement("canvas")
@@ -129,14 +137,10 @@ export function groundPicture(plan: MapPlan, theme: Theme, upper: boolean): HTML
   const image = context.createImageData(plan.width, plan.height)
   const tones = Array.from({ length: 256 }, (_, value) => groundTone(value, theme)),
     outside = mapTones[theme].outside
-  const channel = (tone: number, shift: number): number => (tone >> shift) & 255
+
   // The four bytes of each value, so that a large map takes one step a cell.
   const words = new Uint32Array(image.data.buffer)
-  const word = (color: (shift: number) => number): number => {
-    const bytes = new Uint8Array(4)
-    bytes.set([color(16), color(8), color(0), 255])
-    return new Uint32Array(bytes.buffer)[0] ?? 0
-  }
+
   const plain = tones.map((tone) => word((shift) => channel(tone, shift)))
   const faint = tones.map((tone) =>
     word((shift) => Math.round(channel(tone, shift) * 0.45 + channel(outside, shift) * 0.55))
@@ -234,7 +238,7 @@ const toneOf = (tones: MapTones, side: Side): number =>
 /** A name on the map is cut; the list beside it has all of it. */
 const longestName = 18
 const cut = (name: string): string => {
-  const letters = [...name]
+  const letters = Array.from(name)
   return letters.length > longestName
     ? `${letters
         .slice(0, longestName - 1)

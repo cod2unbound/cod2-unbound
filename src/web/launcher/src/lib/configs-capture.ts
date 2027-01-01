@@ -13,12 +13,12 @@ export interface Heard {
 }
 
 type Events = Pick<EventTarget, "addEventListener" | "removeEventListener">
-const has = <Name extends string>(event: Event, name: Name): event is Event & Record<Name, unknown> =>
-  name in event
 const isKey = (event: Event): event is Event & PageKey & { readonly key: string; readonly repeat: boolean } =>
-  has(event, "keyCode") && has(event, "code")
-const isPress = (event: Event): event is Event & { readonly button: number } => has(event, "button")
-const isWheel = (event: Event): event is Event & { readonly deltaY: number } => has(event, "deltaY")
+  "keyCode" in event && typeof event.keyCode === "number" && "code" in event && typeof event.code === "string"
+const isPress = (event: Event): event is Event & { readonly button: number } =>
+  "button" in event && typeof event.button === "number"
+const isWheel = (event: Event): event is Event & { readonly deltaY: number } =>
+  "deltaY" in event && typeof event.deltaY === "number"
 
 const inputs = [
   "keydown",
@@ -41,6 +41,14 @@ const tail: Readonly<Record<Input, ReadonlyArray<string>>> = {
 }
 const release = { afterButton: 60, afterWheel: 400, atMost: 2000 }
 
+const swallow = (event: Event) => {
+  // Without its pointer event's default a browser sends no mouse event at all.
+  if (event.type !== "pointerdown") {
+    event.preventDefault()
+  }
+  event.stopImmediatePropagation()
+}
+
 /** Calls `heard` for each key until it answers true or `stop` is called. Escape and a lost window end it. */
 export function listenForKeys(
   target: Events,
@@ -51,13 +59,7 @@ export function listenForKeys(
   let listening = true
   let last: Input | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
-  const swallow = (event: Event) => {
-    // Without its pointer event's default a browser sends no mouse event at all.
-    if (event.type !== "pointerdown") {
-      event.preventDefault()
-    }
-    event.stopImmediatePropagation()
-  }
+
   const remove = () => {
     clearTimeout(timer)
     for (const name of inputs) {

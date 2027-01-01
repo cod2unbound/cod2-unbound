@@ -1,3 +1,5 @@
+import { isElement } from "@/lib/targets.ts"
+import { copyText } from "@/lib/copy"
 import { Checkbox } from "@base-ui/react/checkbox"
 import { ContextMenu } from "@base-ui/react/context-menu"
 import { cn } from "cn"
@@ -23,7 +25,7 @@ import {
   UsersIcon,
   XIcon,
 } from "lucide-react"
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react"
+import { useId, useLayoutEffect, useRef, useState } from "react"
 
 import { ConfirmDialog } from "@/components/confirm"
 import { Banner, Empty, GameName, Group, Row, Scene, Status } from "@/components/parts"
@@ -120,7 +122,7 @@ export function Servers({
     if (state.page === "favorites" && browser.favorites.has(address)) {
       removedFavorite.current = address
     }
-    browser.toggleFavorite(address)
+    void browser.toggleFavorite(address)
   }
 
   // Removing a favorite can unmount the focused star or give it a new target.
@@ -254,7 +256,7 @@ export function Servers({
     <div className="relative flex h-full flex-col">
       <div className="z-5 flex h-14.5 shrink-0 items-start gap-3 ps-8 pe-6 max-lg:gap-2 max-lg:px-4">
         <ServerScopes current={tab} currentRef={scopeRef} />
-        <label className="glass flex h-11 max-w-70 min-w-40 basis-70 max-lg:min-w-32 max-md:min-w-22 items-center gap-2 rounded-capsule px-3.5 text-tertiary focus-within:outline-3 focus-within:outline-solid focus-within:outline-offset-2 focus-within:outline-ring/75">
+        <label className="flex h-11 max-w-70 min-w-40 basis-70 items-center gap-2 rounded-capsule glass px-3.5 text-tertiary focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-ring/75 focus-within:outline-solid max-lg:min-w-32 max-md:min-w-22">
           <SearchIcon aria-hidden className="size-3.75" />
           <input
             type="search"
@@ -262,7 +264,7 @@ export function Servers({
             onChange={(event) => browser.setFilter("search", event.target.value)}
             placeholder="Search servers, maps or mods"
             aria-label="Search servers, maps or mods"
-            className="min-w-0 flex-1 bg-transparent text-ellipsis text-control text-foreground outline-none placeholder:text-tertiary"
+            className="min-w-0 flex-1 bg-transparent text-control text-ellipsis text-foreground outline-none placeholder:text-tertiary"
           />
         </label>
         <DropdownMenu>
@@ -279,7 +281,11 @@ export function Servers({
               <>
                 <DropdownMenuRadioGroup
                   value={state.version}
-                  onValueChange={(value) => browser.setFilter("version", value)}
+                  onValueChange={(value: unknown) => {
+                    if (typeof value === "string") {
+                      browser.setFilter("version", value)
+                    }
+                  }}
                 >
                   <DropdownMenuLabel>Game version</DropdownMenuLabel>
                   <DropdownMenuRadioItem value="">Any</DropdownMenuRadioItem>
@@ -291,7 +297,11 @@ export function Servers({
             )}
             <DropdownMenuRadioGroup
               value={state.ping}
-              onValueChange={(value) => browser.setFilter("ping", value)}
+              onValueChange={(value: unknown) => {
+                if (typeof value === "string") {
+                  browser.setFilter("ping", value)
+                }
+              }}
             >
               <DropdownMenuLabel>Ping</DropdownMenuLabel>
               {[
@@ -309,7 +319,11 @@ export function Servers({
             <DropdownMenuSeparator />
             <DropdownMenuRadioGroup
               value={state.mode}
-              onValueChange={(value) => browser.setFilter("mode", value)}
+              onValueChange={(value: unknown) => {
+                if (typeof value === "string") {
+                  browser.setFilter("mode", value)
+                }
+              }}
             >
               <DropdownMenuLabel>Game mode</DropdownMenuLabel>
               <DropdownMenuRadioItem value="">Any mode</DropdownMenuRadioItem>
@@ -353,7 +367,7 @@ export function Servers({
           </DropdownMenuContent>
         </DropdownMenu>
         <div className="flex-1" />
-        <div className="glass flex h-11 items-center gap-1.5 rounded-capsule pe-1 ps-4">
+        <div className="flex h-11 items-center gap-1.5 rounded-capsule glass ps-4 pe-1">
           <span
             role="status"
             title={statusLine}
@@ -377,7 +391,7 @@ export function Servers({
               variant="icon"
               size="icon"
               aria-label="Refresh the list"
-              onClick={() => browser.refresh()}
+              onClick={() => void browser.refresh()}
             >
               <RefreshCwIcon aria-hidden className="size-4.25" />
             </Button>
@@ -386,6 +400,7 @@ export function Servers({
         <button
           type="button"
           className={cn(glassButton, "ps-3 max-md:px-3")}
+          aria-label="Connect to Address…"
           aria-haspopup="dialog"
           onClick={() => browser.openConnect()}
         >
@@ -398,10 +413,10 @@ export function Servers({
 
       <div className="flex min-h-0 flex-1 gap-6.5 ps-8.5 pe-6 max-lg:gap-4 max-lg:px-4">
         <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="flex items-end gap-4 pbs-3 pe-0 pbe-4.5 ps-4 max-lg:flex-wrap">
+          <div className="flex items-end gap-4 ps-4 pe-0 pbs-3 pbe-4.5 max-lg:flex-wrap">
             <div className="flex min-w-0 flex-1 flex-col gap-1.5 max-lg:basis-70">
-              <h1 className="t-page m-0">Servers</h1>
-              <p className="t-sub m-0">
+              <h1 className="m-0 t-page">Servers</h1>
+              <p className="m-0 t-sub">
                 Original 1.3 and CoD2x servers from the public master lists, reached through the CoD2 Unbound
                 relay. Nothing is contacted until you refresh.
               </p>
@@ -413,7 +428,7 @@ export function Servers({
             )}
           </div>
           {state.progress && (
-            <div className="mbe-3 ms-2.5 flex items-center gap-2.5 rounded-banner border bg-well px-3.5 py-3 text-control">
+            <div className="ms-2.5 mbe-3 flex items-center gap-2.5 rounded-banner border bg-well px-3.5 py-3 text-control">
               <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <span>
                   Asking {state.progress.total} {state.progress.total === 1 ? "server" : "servers"}.{" "}
@@ -433,13 +448,13 @@ export function Servers({
               tone="bad"
               role="alert"
               icon={<TriangleAlertIcon aria-hidden />}
-              className="mbe-3 ms-2.5 items-center"
+              className="ms-2.5 mbe-3 items-center"
             >
               <div className="flex items-center gap-2.5">
                 <span className="min-w-0 flex-1">
                   The relay didn’t answer. You’re seeing the list from {clock(state.updated)}.
                 </span>
-                <Button onClick={() => browser.refresh()}>Try Again</Button>
+                <Button onClick={() => void browser.refresh()}>Try Again</Button>
               </div>
             </Banner>
           )}
@@ -452,7 +467,7 @@ export function Servers({
               </p>
               <Progress value={null} aria-label="Waiting for the server" className="w-55" />
               {invite.name && (
-                <p className="t-help m-0 max-w-105 pbs-1">
+                <p className="m-0 max-w-105 pbs-1 t-help">
                   The link names you “{invite.name.replaceAll(/\^\d/g, "")}” for this game. Your saved name
                   doesn’t change.
                 </p>
@@ -481,10 +496,10 @@ export function Servers({
                 )}
               </p>
               <div className="mbs-1.5 flex justify-center gap-2.5">
-                <Button size="md" onClick={() => browser.showAll()}>
+                <Button size="md" onClick={() => void browser.showAll()}>
                   Show All Servers
                 </Button>
-                <Button variant="prominent" size="md" onClick={() => browser.retry()}>
+                <Button variant="prominent" size="md" onClick={() => void browser.retry()}>
                   Retry Join
                 </Button>
               </div>
@@ -495,7 +510,7 @@ export function Servers({
                 Ask the public master servers who’s online. CoD2 Unbound contacts them only when you refresh,
                 through its relay.
               </p>
-              <Button variant="prominent" size="md" className="mbs-1.5" onClick={() => browser.retry()}>
+              <Button variant="prominent" size="md" className="mbs-1.5" onClick={() => void browser.retry()}>
                 Refresh Server List
               </Button>
             </Empty>
@@ -515,7 +530,7 @@ export function Servers({
             </Empty>
           ) : (
             <>
-              <div className="flex items-center gap-4 ps-2.5 pe-5 pbe-2 max-lg:gap-2 max-lg:pe-3 text-caption font-semibold text-tertiary">
+              <div className="flex items-center gap-4 ps-2.5 pe-5 pbe-2 text-caption font-semibold text-tertiary max-lg:gap-2 max-lg:pe-3">
                 <span className="w-20 max-lg:hidden">Map</span>
                 {tab === "recent" ? (
                   <>
@@ -550,10 +565,9 @@ export function Servers({
                 <ContextMenu.Trigger
                   ref={listRef}
                   onContextMenu={(event) => {
-                    const row =
-                      event.target instanceof Element
-                        ? event.target.closest<HTMLElement>("[data-server]")
-                        : null
+                    const row = isElement(event.target)
+                      ? event.target.closest<HTMLElement>("[data-server]")
+                      : null
                     const address = row?.dataset["server"]
                     // Beside the rows the page's own menu opens.
                     if (!address) {
@@ -565,7 +579,7 @@ export function Servers({
                   role="list"
                   aria-describedby="server-navigation"
                   aria-label="Servers"
-                  className="-mx-1 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto scroll-pbs-2 scroll-pbe-12 px-1 pbe-10 server-fade"
+                  className="-mx-1 flex min-h-0 flex-1 scroll-pbs-2 scroll-pbe-12 flex-col gap-1 overflow-y-auto server-fade px-1 pbe-10"
                 >
                   {state.rows.map((server, index) => (
                     <ServerRow
@@ -583,7 +597,7 @@ export function Servers({
                   {state.empty && (
                     <Empty title={state.emptyTitle}>
                       {state.showFirst && (
-                        <Button variant="prominent" size="md" onClick={() => browser.retry()}>
+                        <Button variant="prominent" size="md" onClick={() => void browser.retry()}>
                           {state.firstLabel}
                         </Button>
                       )}
@@ -644,7 +658,7 @@ export function Servers({
       {state.badLink && (
         <div
           role="alert"
-          className="glass absolute inset-be-6 inset-s-1/2 z-8 flex max-w-180 -translate-x-1/2 items-center gap-3 rounded-capsule py-2.5 pe-3 ps-4.5 text-control"
+          className="absolute inset-s-1/2 inset-be-6 z-8 flex max-w-180 -translate-x-1/2 items-center gap-3 rounded-capsule glass py-2.5 ps-4.5 pe-3 text-control"
         >
           <TriangleAlertIcon aria-hidden className="size-4 shrink-0 text-negative" />
           <span>
@@ -688,7 +702,7 @@ function ServerRow({
       role="listitem"
       data-server={server.address}
       className={cn(
-        "flex items-center gap-4 rounded-panel border border-transparent py-2.5 ps-2.5 pe-5 hover:row-tones hover:bg-hover max-lg:gap-2 max-lg:pe-3",
+        "flex items-center gap-4 rounded-panel border border-transparent py-2.5 ps-2.5 pe-5 hover:bg-hover hover:row-tones max-lg:gap-2 max-lg:pe-3",
         selected && "border-selection-stroke bg-selection row-tones hover:bg-selection"
       )}
     >
@@ -700,7 +714,7 @@ function ServerRow({
         aria-pressed={selected}
         onClick={onSelect}
         onDoubleClick={server.unresolved ? undefined : onJoin}
-        className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 rounded-well text-start max-lg:gap-2 outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-4 focus-visible:outline-ring/75"
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 rounded-well text-start outline-none focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-ring/75 focus-visible:outline-solid max-lg:gap-2"
         aria-label={serverLabel(server)}
       >
         <span
@@ -752,7 +766,7 @@ function ServerRow({
             )}
           </span>
         </span>
-        <span className="w-20 shrink-0 text-end text-subhead max-lg:w-16 font-panel text-heading tabular-nums">
+        <span className="w-20 shrink-0 text-end text-subhead font-panel text-heading tabular-nums max-lg:w-16">
           {server.unresolved ? (
             <span className="text-tertiary">–</span>
           ) : (
@@ -762,7 +776,7 @@ function ServerRow({
             </>
           )}
         </span>
-        <span className="flex w-21 shrink-0 items-center justify-end max-lg:w-18 gap-1.5 text-xs text-muted-foreground tabular-nums">
+        <span className="flex w-21 shrink-0 items-center justify-end gap-1.5 text-xs text-muted-foreground tabular-nums max-lg:w-18">
           {ping === null ? (
             <span className="text-tertiary">–</span>
           ) : (
@@ -826,12 +840,11 @@ function Details({
   const state = useStore(browser)
   const { choice } = useStore(choices)
   const details = state.details
-  const [copied, setCopied] = useState(false)
-  useEffect(() => setCopied(false), [details?.address])
+  const [copied, setCopied] = useState("")
   return (
     <aside
       aria-label="Server details"
-      className="mbs-2 mbe-6 flex w-88 shrink-0 flex-col gap-3 rounded-window border p-3.5 bg-link-panel max-lg:gap-2 short-window:mbs-0 short-window:mbe-2 short-window:gap-1.5 short-window:p-2.5"
+      className="mbs-2 mbe-6 flex w-88 shrink-0 flex-col gap-3 rounded-window border bg-link-panel p-3.5 max-lg:gap-2 short-window:mbs-0 short-window:mbe-2 short-window:gap-1.5 short-window:p-2.5"
     >
       {link ? (
         <div className="my-auto flex flex-col items-center gap-2 px-5 text-center">
@@ -873,13 +886,15 @@ function Details({
                 <Button
                   variant="icon"
                   className="size-6 rounded-full p-0"
-                  aria-label={copied ? "Address copied" : "Copy address"}
-                  onClick={() =>
-                    navigator.clipboard?.writeText(details.address).then(
-                      () => setCopied(true),
-                      () => {}
-                    )
-                  }
+                  aria-label={copied === details.address ? "Address copied" : "Copy address"}
+                  onClick={() => {
+                    void copyText(details.address).then((ok) => {
+                      setCopied(ok ? details.address : "")
+                      if (!ok) {
+                        browser.notify("This browser didn’t let the page copy.")
+                      }
+                    })
+                  }}
                 >
                   <CopyIcon aria-hidden className="size-3.25" />
                 </Button>
@@ -1020,11 +1035,7 @@ function ServerMenu({
   const state = useStore(browser)
   const server = browser.list.servers.get(address)
   const copy = (text: string, done: string) => {
-    const failed = () => browser.notify("This browser didn’t let the page copy.")
-    if (!navigator.clipboard) {
-      return failed()
-    }
-    navigator.clipboard.writeText(text).then(() => browser.notify(done), failed)
+    void copyText(text).then((ok) => browser.notify(ok ? done : "This browser didn’t let the page copy."))
   }
   return (
     <DropdownMenuContent className="min-w-59" aria-label={server?.name.replaceAll(/\^\d/g, "") || address}>
@@ -1043,7 +1054,10 @@ function ServerMenu({
         Copy Join Link
       </DropdownMenuItem>
       <DropdownMenuSeparator />
-      <DropdownMenuItem disabled={state.asking === address} onClick={() => browser.refreshServer(address)}>
+      <DropdownMenuItem
+        disabled={state.asking === address}
+        onClick={() => void browser.refreshServer(address)}
+      >
         Refresh This Server
       </DropdownMenuItem>
     </DropdownMenuContent>
@@ -1143,7 +1157,7 @@ function ConnectDialog({ browser }: { browser: ServerBrowser }) {
                 ))}
               {line?.text}
             </span>
-            {line?.help && <span className="t-help ps-7.25">{line.help}</span>}
+            {line?.help && <span className="ps-7.25 t-help">{line.help}</span>}
           </div>
           <PasswordInput
             value={connect.password}
@@ -1171,7 +1185,7 @@ function ConnectDialog({ browser }: { browser: ServerBrowser }) {
                   key={server.address}
                   type="button"
                   aria-label={`Use ${server.address}${server.name && `, ${server.name}`}`}
-                  className="flex h-7.5 cursor-pointer items-center gap-2 rounded-tile px-2 text-control outline-none hover:bg-hover focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-ring/75"
+                  className="flex h-7.5 cursor-pointer items-center gap-2 rounded-tile px-2 text-control outline-none hover:bg-hover focus-visible:outline-3 focus-visible:outline-ring/75 focus-visible:outline-solid"
                   onClick={() => browser.setTarget(server.address)}
                 >
                   <span className="w-42.5 truncate text-start font-mono text-address">{server.address}</span>
@@ -1266,7 +1280,7 @@ function PunkBusterSheet({ browser }: { browser: ServerBrowser }) {
         </>
       }
     >
-      <span className="t-help ps-1.5">
+      <span className="ps-1.5 t-help">
         Try Anyway helps only if the server has switched PunkBuster off since it last answered.
       </span>
     </Sheet>
@@ -1347,7 +1361,7 @@ function PasswordForm({
           </Checkbox.Root>
           Remember for this server, in this browser only
         </label>
-        <span id={help} className="t-help ps-7.5">
+        <span id={help} className="ps-7.5 t-help">
           {request.saved
             ? "You saved this one before. Untick to forget it when you join."
             : "Kept encrypted. It is never in a link you copy."}
@@ -1395,7 +1409,7 @@ function SortHeading({
     <button
       type="button"
       className={cn(
-        "flex cursor-pointer items-center gap-1 outline-none hover:text-muted-foreground focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-ring/75",
+        "flex cursor-pointer items-center gap-1 outline-none hover:text-muted-foreground focus-visible:outline-3 focus-visible:outline-ring/75 focus-visible:outline-solid",
         on && "text-muted-foreground",
         className
       )}
