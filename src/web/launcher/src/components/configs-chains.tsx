@@ -1,5 +1,14 @@
 import { cn } from "cn"
-import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon, ChevronRightIcon, CircleMinusIcon, InfoIcon, PlusIcon, TriangleAlertIcon } from "lucide-react"
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  CircleMinusIcon,
+  InfoIcon,
+  PlusIcon,
+  TriangleAlertIcon,
+} from "lucide-react"
 import { Fragment, useEffect, useEffectEvent, useState } from "react"
 
 import { CommitField, KeyCap, PopUp, Segments, choiceRow } from "@/components/configs-parts"
@@ -15,8 +24,23 @@ import type { Configs } from "@/lib/configs"
 import { actionGroups, keyName, refusal } from "@/lib/configs-binds"
 import { listenForKeys } from "@/lib/configs-capture"
 import {
-  chainKinds, chainNotes, chainStanding, chainSummary, chainTitle, deleteChain, isBound, kindName, newDraft, ownPart, presses, readChains, saveChain, stepKinds, thing,
-  toggleSettings, toggleValues,
+  chainKinds,
+  chainNotes,
+  chainStanding,
+  chainSummary,
+  chainTitle,
+  deleteChain,
+  isBound,
+  kindName,
+  newDraft,
+  ownPart,
+  presses,
+  readChains,
+  saveChain,
+  stepKinds,
+  thing,
+  toggleSettings,
+  toggleValues,
 } from "@/lib/configs-chains"
 import type { ChainStanding, ChainWords } from "@/lib/configs-chains"
 import type { ConfigsView } from "@/lib/configs-view"
@@ -46,7 +70,16 @@ export interface ChainBench {
   remove(): void
 }
 
-export function useChains({ configs, view, catalog, words, current, mac, chains, problem }: {
+export function useChains({
+  configs,
+  view,
+  catalog,
+  words,
+  current,
+  mac,
+  chains,
+  problem,
+}: {
   configs: Configs
   view: ConfigsView
   catalog: ConfigCatalog
@@ -59,7 +92,7 @@ export function useChains({ configs, view, catalog, words, current, mac, chains,
   const { chain: picked } = useStore(view)
   const [edited, setEdited] = useState<Edited | null>(null)
   const [accepted, setAccepted] = useState<ReadonlySet<string>>(new Set())
-  const savedOf = (id: string) => chains.find(chain => chain.id === id)
+  const savedOf = (id: string) => chains.find((chain) => chain.id === id)
   const own = edited && markOf(savedOf(edited.draft.id)) === edited.from ? edited.draft : null
   const chosen = chains.find(({ id }) => id === picked) ?? chains[0]
   const open = own ?? (chosen ? chainDraft(chosen) : null)
@@ -77,7 +110,9 @@ export function useChains({ configs, view, catalog, words, current, mac, chains,
   const save = (draft: ChainDraft) => {
     const { summary, editor } = saveChain(draft, chainTitle(draft, words), catalog)
     void configs.edit(summary, editor)
-    const chain = configs.state.current ? readChains(configs.state.current).chains.find(({ id }) => id === draft.id) : undefined
+    const chain = configs.state.current
+      ? readChains(configs.state.current).chains.find(({ id }) => id === draft.id)
+      : undefined
     setEdited({ draft, from: markOf(chain) })
     view.set({ chain: draft.id })
   }
@@ -86,14 +121,18 @@ export function useChains({ configs, view, catalog, words, current, mac, chains,
     setEdited(draft && { draft, from: markOf(undefined) })
   }
   return {
-    chains, problem, open, isNew, words,
+    chains,
+    problem,
+    open,
+    isNew,
+    words,
     standing: open && standingOf(open, agreed(open.id)),
-    pick: id => {
+    pick: (id) => {
       show(null)
       view.set({ chain: id })
     },
     create: () => show(newDraft(chains, toggleSettings(words.settings))),
-    change: patch => {
+    change: (patch) => {
       if (!open) return
       const draft = { ...open, ...patch }
       setEdited({ draft, from: markOf(savedOf(draft.id)) })
@@ -117,18 +156,48 @@ export function useChains({ configs, view, catalog, words, current, mac, chains,
   }
 }
 
-export function ChainList({ bench, current, disabled, mac }: { bench: ChainBench; current: ConfigProfileRead; disabled: boolean; mac: boolean }) {
+export function ChainList({
+  bench,
+  current,
+  disabled,
+  mac,
+}: {
+  bench: ChainBench
+  current: ConfigProfileRead
+  disabled: boolean
+  mac: boolean
+}) {
   const { chains, problem, open, isNew, words } = bench
-  const rows = [...chains.map(chain => ({ draft: open?.id === chain.id ? open : chainDraft(chain), bound: isBound(chain, current) })), ...(open && isNew ? [{ draft: open, bound: true }] : [])]
+  const rows = [
+    ...chains.map((chain) => ({
+      draft: open?.id === chain.id ? open : chainDraft(chain),
+      bound: isBound(chain, current),
+    })),
+    ...(open && isNew ? [{ draft: open, bound: true }] : []),
+  ]
   return (
     <section aria-label="Advanced binds" className="shrink-0">
       <div className="flex items-center gap-2 ps-1.5 pbe-2">
         <h2 className="t-sec m-0 shrink-0">Advanced binds</h2>
         <span className="t-help flex-1">One key that does more than one thing.</span>
-        <Button variant="quiet" className="-my-1" disabled={disabled || problem !== null || isNew} onClick={() => bench.create()}><PlusIcon aria-hidden />New Bind</Button>
+        <Button
+          variant="quiet"
+          className="-my-1"
+          disabled={disabled || problem !== null || isNew}
+          onClick={() => bench.create()}
+        >
+          <PlusIcon aria-hidden />
+          New Bind
+        </Button>
       </div>
-      {problem !== null ? <Banner role="status" icon={<InfoIcon aria-hidden />}>{problem}</Banner> : rows.length === 0 ? (
-        <p className="t-help m-0 px-1.5">None yet. A toggle, a cycle of messages, or several actions on one press start here.</p>
+      {problem !== null ? (
+        <Banner role="status" icon={<InfoIcon aria-hidden />}>
+          {problem}
+        </Banner>
+      ) : rows.length === 0 ? (
+        <p className="t-help m-0 px-1.5">
+          None yet. A toggle, a cycle of messages, or several actions on one press start here.
+        </p>
       ) : (
         <div className="flex flex-col gap-1 rounded-panel border border-border bg-card p-1">
           {rows.map(({ draft, bound }) => (
@@ -139,10 +208,18 @@ export function ChainList({ bench, current, disabled, mac }: { bench: ChainBench
               onClick={() => bench.pick(draft.id)}
               className={cn(choiceRow, "min-h-12 gap-3 rounded-crate py-1.5 ps-3 pe-4")}
             >
-              <KeyCap className="h-6.5 min-w-7.5">{draft.key === null ? "–" : keyName(draft.key, mac)}</KeyCap>
+              <KeyCap className="h-6.5 min-w-7.5">
+                {draft.key === null ? "–" : keyName(draft.key, mac)}
+              </KeyCap>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="truncate text-sm font-semibold">{!isNew || draft.id !== open?.id || draft.name !== "" ? chainTitle(draft, words) : "New bind"}</span>
-                <span className="t-help truncate">{bound ? chainSummary(draft, words) : "Its key does something else now."}</span>
+                <span className="truncate text-sm font-semibold">
+                  {!isNew || draft.id !== open?.id || draft.name !== ""
+                    ? chainTitle(draft, words)
+                    : "New bind"}
+                </span>
+                <span className="t-help truncate">
+                  {bound ? chainSummary(draft, words) : "Its key does something else now."}
+                </span>
               </span>
               <Badge>{kindName(draft.kind)}</Badge>
             </button>
@@ -153,7 +230,19 @@ export function ChainList({ bench, current, disabled, mac }: { bench: ChainBench
   )
 }
 
-export function ChainEditor({ bench, current, disabled, mac, className }: { bench: ChainBench; current: ConfigProfileRead; disabled: boolean; mac: boolean; className?: string }) {
+export function ChainEditor({
+  bench,
+  current,
+  disabled,
+  mac,
+  className,
+}: {
+  bench: ChainBench
+  current: ConfigProfileRead
+  disabled: boolean
+  mac: boolean
+  className?: string
+}) {
   const { open: draft, isNew, standing, words } = bench
   const [listening, setListening] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
@@ -167,10 +256,14 @@ export function ChainEditor({ bench, current, disabled, mac, className }: { benc
   })
   useEffect(() => {
     if (!listening) return
-    return listenForKeys(window, press => {
-      heard(press.key)
-      return true
-    }, () => setListening(false))
+    return listenForKeys(
+      window,
+      (press) => {
+        heard(press.key)
+        return true
+      },
+      () => setListening(false)
+    )
   }, [listening])
   if (!draft || !standing) return null
 
@@ -184,12 +277,22 @@ export function ChainEditor({ bench, current, disabled, mac, className }: { benc
     <section aria-label={`Edit ${title}`} className={cn("flex flex-col gap-3", className)}>
       <div className="flex flex-col gap-0.75">
         <h2 className="m-0 text-xl leading-interface font-bold wrap-anywhere text-heading">{title}</h2>
-        <span className="t-sub">{key === null ? "Advanced bind, no key chosen yet" : `Advanced bind on ${key}`}</span>
+        <span className="t-sub">
+          {key === null ? "Advanced bind, no key chosen yet" : `Advanced bind on ${key}`}
+        </span>
       </div>
       <Group className="shrink-0">
         <div className="flex min-h-11 items-center gap-3 px-5 py-2">
           <span className="flex-1 text-sm">Name</span>
-          <CommitField aria-label="Name" className="w-50" maxLength={40} placeholder="Optional" disabled={disabled} value={draft.name} onCommit={name => bench.change({ name })} />
+          <CommitField
+            aria-label="Name"
+            className="w-50"
+            maxLength={40}
+            placeholder="Optional"
+            disabled={disabled}
+            value={draft.name}
+            onCommit={(name) => bench.change({ name })}
+          />
         </div>
         <div className="flex min-h-11 items-center gap-3 px-5 py-2">
           <span className="flex-1 text-sm">Key</span>
@@ -207,20 +310,46 @@ export function ChainEditor({ bench, current, disabled, mac, className }: { benc
               listening && "border-ring text-brand"
             )}
           >
-            {listening ? "Listening…" : key ?? "Choose…"}
+            {listening ? "Listening…" : (key ?? "Choose…")}
           </button>
         </div>
         <div className="flex flex-col gap-1.5 px-5 py-2.25">
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm">Type</span>
-            <Segments label="What a press does" value={draft.kind} options={chainKinds} disabled={disabled} onPick={kind => bench.change({ kind })} />
+            <Segments
+              label="What a press does"
+              value={draft.kind}
+              options={chainKinds}
+              disabled={disabled}
+              onPick={(kind) => bench.change({ kind })}
+            />
           </div>
           <span className="t-help">{chainKinds.find(({ value }) => value === draft.kind)?.detail}</span>
         </div>
       </Group>
-      {refused !== null && <Banner role="alert" icon={<InfoIcon aria-hidden />}>{refused}</Banner>}
-      {draft.kind === "several" && <Steps kind="action" steps={draft.several} words={words} disabled={disabled} onChange={several => bench.change({ several })} />}
-      {draft.kind === "cycle" && <Steps kind="step" steps={draft.cycle} words={words} disabled={disabled} onChange={cycle => bench.change({ cycle })} />}
+      {refused !== null && (
+        <Banner role="alert" icon={<InfoIcon aria-hidden />}>
+          {refused}
+        </Banner>
+      )}
+      {draft.kind === "several" && (
+        <Steps
+          kind="action"
+          steps={draft.several}
+          words={words}
+          disabled={disabled}
+          onChange={(several) => bench.change({ several })}
+        />
+      )}
+      {draft.kind === "cycle" && (
+        <Steps
+          kind="step"
+          steps={draft.cycle}
+          words={words}
+          disabled={disabled}
+          onChange={(cycle) => bench.change({ cycle })}
+        />
+      )}
       {draft.kind === "toggle" && (
         <Group className="shrink-0">
           <div className="flex min-h-13 items-center gap-3 px-5 py-2">
@@ -229,9 +358,12 @@ export function ChainEditor({ bench, current, disabled, mac, className }: { benc
               label="Turns on or off"
               className="max-w-55"
               disabled={disabled}
-              value={settings.find(({ setting }) => setting.name.toLowerCase() === draft.setting.toLowerCase())?.setting.name ?? draft.setting}
-              options={settings.map(spec => ({ value: spec.setting.name, label: thing(spec) }))}
-              onPick={name => {
+              value={
+                settings.find(({ setting }) => setting.name.toLowerCase() === draft.setting.toLowerCase())
+                  ?.setting.name ?? draft.setting
+              }
+              options={settings.map((spec) => ({ value: spec.setting.name, label: thing(spec) }))}
+              onPick={(name) => {
                 const spec = settings.find(({ setting }) => setting.name === name)
                 if (spec) bench.change({ setting: name, values: toggleValues(spec) })
               }}
@@ -244,36 +376,81 @@ export function ChainEditor({ bench, current, disabled, mac, className }: { benc
           <span>{lead}</span>
           {parts.map((part, index) => (
             <Fragment key={index}>
-              {index > 0 && <span aria-hidden={joiner !== "then"} className="text-tertiary">{joiner}</span>}
-              <b className={cn("wrap-anywhere", draft.kind === "cycle" && index === parts.length - 1 ? "font-normal" : "font-semibold text-foreground")}>{part}</b>
+              {index > 0 && (
+                <span aria-hidden={joiner !== "then"} className="text-tertiary">
+                  {joiner}
+                </span>
+              )}
+              <b
+                className={cn(
+                  "wrap-anywhere",
+                  draft.kind === "cycle" && index === parts.length - 1
+                    ? "font-normal"
+                    : "font-semibold text-foreground"
+                )}
+              >
+                {part}
+              </b>
             </Fragment>
           ))}
         </p>
       )}
-      {part && chainNotes(part.issues, current.document.dialect).map(note => (
-        <p key={note} className="t-help m-0 flex gap-2 px-1.5"><InfoIcon aria-hidden className="mbs-0.25 size-3.5 shrink-0" />{note}</p>
-      ))}
+      {part &&
+        chainNotes(part.issues, current.document.dialect).map((note) => (
+          <p key={note} className="t-help m-0 flex gap-2 px-1.5">
+            <InfoIcon aria-hidden className="mbs-0.25 size-3.5 shrink-0" />
+            {note}
+          </p>
+        ))}
       {part && (
         <div className="flex flex-col items-start gap-2">
-          <Button variant="quiet" className="-ms-1" aria-expanded={linesOpen} onClick={() => setLines(!linesOpen)}>
+          <Button
+            variant="quiet"
+            className="-ms-1"
+            aria-expanded={linesOpen}
+            onClick={() => setLines(!linesOpen)}
+          >
             {linesOpen ? <ChevronDownIcon aria-hidden /> : <ChevronRightIcon aria-hidden />}
             Show the Lines
           </Button>
-          {linesOpen && <pre aria-label="What is written into the config" className="m-0 w-full rounded-well border border-input bg-sunken px-3 py-2.5 font-mono text-xs leading-help wrap-anywhere whitespace-pre-wrap text-address select-text">{part.lines}</pre>}
+          {linesOpen && (
+            <pre
+              aria-label="What is written into the config"
+              className="m-0 w-full rounded-well border border-input bg-sunken px-3 py-2.5 font-mono text-xs leading-help wrap-anywhere whitespace-pre-wrap text-address select-text"
+            >
+              {part.lines}
+            </pre>
+          )}
         </div>
       )}
       {standing.phase === "ask" && (
         <Banner role="alert" tone="tip" icon={<TriangleAlertIcon aria-hidden />}>
           <div className="flex flex-col items-start gap-2.5">
-            {standing.reasons.map(reason => <span key={reason}>{reason}</span>)}
-            <Button disabled={disabled} onClick={() => bench.accept()}>Save Bind</Button>
+            {standing.reasons.map((reason) => (
+              <span key={reason}>{reason}</span>
+            ))}
+            <Button disabled={disabled} onClick={() => bench.accept()}>
+              Save Bind
+            </Button>
           </div>
         </Banner>
       )}
-      {standing.phase === "blocked" && <Banner role="alert" tone="bad" icon={<TriangleAlertIcon aria-hidden />}>This bind can’t be saved. {standing.reasons.map(reason => `${reason}.`).join(" ")}</Banner>}
+      {standing.phase === "blocked" && (
+        <Banner role="alert" tone="bad" icon={<TriangleAlertIcon aria-hidden />}>
+          This bind can’t be saved. {standing.reasons.map((reason) => `${reason}.`).join(" ")}
+        </Banner>
+      )}
       <div className="mbs-auto flex items-center justify-between gap-3 pbs-1">
-        <Button size="md" variant="danger" disabled={disabled && !isNew} onClick={() => bench.remove()}>{isNew ? "Discard" : "Delete Bind"}</Button>
-        <span role="status" className="t-help text-end">{standing.phase === "missing" ? `Not saved yet. ${standing.reason}` : standing.phase === "ask" || standing.phase === "blocked" ? "Not saved yet" : "Saved as you go"}</span>
+        <Button size="md" variant="danger" disabled={disabled && !isNew} onClick={() => bench.remove()}>
+          {isNew ? "Discard" : "Delete Bind"}
+        </Button>
+        <span role="status" className="t-help text-end">
+          {standing.phase === "missing"
+            ? `Not saved yet. ${standing.reason}`
+            : standing.phase === "ask" || standing.phase === "blocked"
+              ? "Not saved yet"
+              : "Saved as you go"}
+        </span>
       </div>
     </section>
   )
@@ -282,14 +459,22 @@ export function ChainEditor({ bench, current, disabled, mac, className }: { benc
 /** What the last choice of an action list stands for: a command the player types. */
 const typed = ":console"
 
-function Steps({ kind, steps, words, disabled, onChange }: {
+function Steps({
+  kind,
+  steps,
+  words,
+  disabled,
+  onChange,
+}: {
   kind: "action" | "step"
   steps: readonly ChainStep[]
   words: ChainWords
   disabled: boolean
   onChange: (steps: readonly ChainStep[]) => void
 }) {
-  const actions = actionGroups.flatMap(group => words.bindings.actions.filter(action => action.group === group)).map(({ name, title }) => ({ value: name, label: title }))
+  const actions = actionGroups
+    .flatMap((group) => words.bindings.actions.filter((action) => action.group === group))
+    .map(({ name, title }) => ({ value: name, label: title }))
   const only = kind === "action"
   const name = only ? "Action" : "Step"
   const set = (index: number, step: ChainStep) => onChange(steps.with(index, step))
@@ -297,28 +482,53 @@ function Steps({ kind, steps, words, disabled, onChange }: {
     const [step, other] = [steps[index], steps[index + by]]
     if (step && other) onChange(steps.with(index, other).with(index + by, step))
   }
-  const pickKind = (index: number, next: ChainStepKind) => set(index, { kind: next, text: next === "action" ? "gocrouch" : "" })
+  const pickKind = (index: number, next: ChainStepKind) =>
+    set(index, { kind: next, text: next === "action" ? "gocrouch" : "" })
   return (
     <section aria-label={`${name}s`} className="shrink-0">
       <div className="flex items-center justify-between ps-1.5 pbe-2">
         <h3 className="t-sec m-0">{name}s, in order</h3>
-        <Button variant="quiet" className="-my-1" disabled={disabled} onClick={() => onChange([...steps, only ? { kind: "action", text: "gocrouch" } : { kind: "say", text: "" }])}>
-          <PlusIcon aria-hidden />Add {name}
+        <Button
+          variant="quiet"
+          className="-my-1"
+          disabled={disabled}
+          onClick={() =>
+            onChange([...steps, only ? { kind: "action", text: "gocrouch" } : { kind: "say", text: "" }])
+          }
+        >
+          <PlusIcon aria-hidden />
+          Add {name}
         </Button>
       </div>
       <Group>
         {steps.map((step, index) => (
           <div key={index} className="flex min-h-11 flex-wrap items-center gap-2 py-2 ps-4 pe-3">
-            <span aria-hidden className="w-3.5 shrink-0 text-control font-semibold text-tertiary tabular-nums">{index + 1}</span>
+            <span
+              aria-hidden
+              className="w-3.5 shrink-0 text-control font-semibold text-tertiary tabular-nums"
+            >
+              {index + 1}
+            </span>
             <span className="flex min-w-0 flex-1 items-center gap-2">
-              {!only && <PopUp label={`Step ${index + 1} action`} value={step.kind} options={stepKinds} disabled={disabled} className="max-w-45 shrink-0" onPick={next => pickKind(index, next)} />}
+              {!only && (
+                <PopUp
+                  label={`Step ${index + 1} action`}
+                  value={step.kind}
+                  options={stepKinds}
+                  disabled={disabled}
+                  className="max-w-45 shrink-0"
+                  onPick={(next) => pickKind(index, next)}
+                />
+              )}
               {step.kind === "action" ? (
                 <PopUp
                   label={`${name} ${index + 1}`}
                   value={step.text}
                   options={only ? [...actions, { value: typed, label: "Console command…" }] : actions}
                   disabled={disabled}
-                  onPick={text => set(index, text === typed ? { kind: "console", text: "" } : { kind: "action", text })}
+                  onPick={(text) =>
+                    set(index, text === typed ? { kind: "console", text: "" } : { kind: "action", text })
+                  }
                 />
               ) : (
                 <CommitField
@@ -327,14 +537,38 @@ function Steps({ kind, steps, words, disabled, onChange }: {
                   className={cn("min-w-0 flex-1", step.kind === "console" && "font-mono text-xs")}
                   disabled={disabled}
                   value={step.text}
-                  onCommit={text => set(index, { ...step, text })}
+                  onCommit={(text) => set(index, { ...step, text })}
                 />
               )}
             </span>
             <span className="flex shrink-0">
-              <Button variant="icon" size="icon-sm" disabled={disabled || index === 0} aria-label={`Move ${name.toLowerCase()} ${index + 1} up`} onClick={() => move(index, -1)}><ArrowUpIcon aria-hidden /></Button>
-              <Button variant="icon" size="icon-sm" disabled={disabled || index === steps.length - 1} aria-label={`Move ${name.toLowerCase()} ${index + 1} down`} onClick={() => move(index, 1)}><ArrowDownIcon aria-hidden /></Button>
-              <Button variant="icon" size="icon-sm" disabled={disabled || steps.length === 1} aria-label={`Remove ${name.toLowerCase()} ${index + 1}`} onClick={() => onChange(steps.toSpliced(index, 1))}><CircleMinusIcon aria-hidden /></Button>
+              <Button
+                variant="icon"
+                size="icon-sm"
+                disabled={disabled || index === 0}
+                aria-label={`Move ${name.toLowerCase()} ${index + 1} up`}
+                onClick={() => move(index, -1)}
+              >
+                <ArrowUpIcon aria-hidden />
+              </Button>
+              <Button
+                variant="icon"
+                size="icon-sm"
+                disabled={disabled || index === steps.length - 1}
+                aria-label={`Move ${name.toLowerCase()} ${index + 1} down`}
+                onClick={() => move(index, 1)}
+              >
+                <ArrowDownIcon aria-hidden />
+              </Button>
+              <Button
+                variant="icon"
+                size="icon-sm"
+                disabled={disabled || steps.length === 1}
+                aria-label={`Remove ${name.toLowerCase()} ${index + 1}`}
+                onClick={() => onChange(steps.toSpliced(index, 1))}
+              >
+                <CircleMinusIcon aria-hidden />
+              </Button>
             </span>
           </div>
         ))}

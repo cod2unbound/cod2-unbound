@@ -12,4 +12,10 @@ export function saveToComputer(name: string, bytes: Uint8Array, type = "applicat
 
 /** A name every system takes for a file. */
 export const fileName = (name: string, ending: string): string =>
-  `${name.replace(/\.cfg$/i, "").replace(/[^\p{L}\p{N} ._()-]+/gu, "_").replace(/^[. ]+|[. ]+$/g, "").slice(0, 80) || "config"}${ending}`
+  `${
+    name
+      .replace(/\.cfg$/i, "")
+      .replace(/[^\p{L}\p{N} ._()-]+/gu, "_")
+      .replace(/^[. ]+|[. ]+$/g, "")
+      .slice(0, 80) || "config"
+  }${ending}`

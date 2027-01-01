@@ -48,15 +48,31 @@ const counted = (value: number, word: string): string => `${value} ${word}${valu
 
 /** The numbers of every player of one map, by their number in the recording. */
 export function countPlayers(
-  part: RecordedPart, players: readonly number[], teams: boolean, weaponOf: (kill: RecordedKill) => { weapon: string; missing: boolean },
+  part: RecordedPart,
+  players: readonly number[],
+  teams: boolean,
+  weaponOf: (kill: RecordedKill) => { weapon: string; missing: boolean }
 ): ReadonlyMap<number, PlayerNumbers> {
   const hasRounds = part.rounds.length > 0
   // The first kill of a round that began before the recording isn't known.
-  const open = new Set(part.rounds.filter(round => round.startSeen).map(round => round.number))
-  const tallies = new Map(players.map(id => [id, {
-    kills: 0, deaths: 0, headShots: 0, meleeKills: 0, grenadeKills: 0, firstKills: 0, teamKills: 0, weaponMissing: false,
-    weapons: new Map<string, number>(), rounds: new Map<number, { kills: number; grenades: number; died: boolean }>(),
-  }]))
+  const open = new Set(part.rounds.filter((round) => round.startSeen).map((round) => round.number))
+  const tallies = new Map(
+    players.map((id) => [
+      id,
+      {
+        kills: 0,
+        deaths: 0,
+        headShots: 0,
+        meleeKills: 0,
+        grenadeKills: 0,
+        firstKills: 0,
+        teamKills: 0,
+        weaponMissing: false,
+        weapons: new Map<string, number>(),
+        rounds: new Map<number, { kills: number; grenades: number; died: boolean }>(),
+      },
+    ])
+  )
   type Tally = NonNullable<ReturnType<typeof tallies.get>>
   const roundOf = (tally: Tally, number: number) => {
     const here = tally.rounds.get(number) ?? { kills: 0, grenades: 0, died: false }
@@ -69,7 +85,10 @@ export function countPlayers(
       victim.deaths++
       if (kill.round !== null) roundOf(victim, kill.round).died = true
     }
-    const player = kill.withBomb || kill.attacker === null || kill.attacker === kill.victim ? undefined : tallies.get(kill.attacker)
+    const player =
+      kill.withBomb || kill.attacker === null || kill.attacker === kill.victim
+        ? undefined
+        : tallies.get(kill.attacker)
     if (!player) continue
     if (teams && kill.teamKill) {
       player.teamKills++
@@ -89,29 +108,43 @@ export function countPlayers(
     here.kills++
     if (grenade) here.grenades++
   }
-  return new Map([...tallies].map(([id, tally]): [number, PlayerNumbers] => {
-    const own = id === part.recorder
-    const fired = part.fired?.filter(entry => entry.player === id)
-    const known = (values: readonly number[] | undefined): Count | null => {
-      const value = values?.reduce((sum, more) => sum + more, 0)
-      return value === undefined || (value === 0 && !own) ? null : { value, atLeast: !own }
-    }
-    return [id, {
-      kills: tally.kills, deaths: tally.deaths, headShots: tally.headShots, meleeKills: tally.meleeKills, grenadeKills: tally.grenadeKills,
-      firstKills: hasRounds ? tally.firstKills : null,
-      bigRounds: hasRounds ? [...tally.rounds.values()].filter(round => round.kills >= bigRound).length : null,
-      teamKills: teams ? tally.teamKills : null,
-      shots: known(fired?.map(entry => entry.shots)), grenades: known(fired?.map(entry => entry.grenades)),
-      // Those with as many kills stay in the order of their first one.
-      weapons: [...tally.weapons].map(([name, kills]) => ({ name, kills })).toSorted((left, right) => right.kills - left.kills),
-      weaponMissing: tally.weaponMissing,
-      rounds: part.rounds.map(round => {
-        const here = tally.rounds.get(round.number)
-        const died = here?.died === true ? true : round.played.includes(id) ? false : null
-        return { number: round.number, kills: here?.kills ?? 0, grenadeKills: here?.grenades ?? 0, died }
-      }),
-    }]
-  }))
+  return new Map(
+    [...tallies].map(([id, tally]): [number, PlayerNumbers] => {
+      const own = id === part.recorder
+      const fired = part.fired?.filter((entry) => entry.player === id)
+      const known = (values: readonly number[] | undefined): Count | null => {
+        const value = values?.reduce((sum, more) => sum + more, 0)
+        return value === undefined || (value === 0 && !own) ? null : { value, atLeast: !own }
+      }
+      return [
+        id,
+        {
+          kills: tally.kills,
+          deaths: tally.deaths,
+          headShots: tally.headShots,
+          meleeKills: tally.meleeKills,
+          grenadeKills: tally.grenadeKills,
+          firstKills: hasRounds ? tally.firstKills : null,
+          bigRounds: hasRounds
+            ? [...tally.rounds.values()].filter((round) => round.kills >= bigRound).length
+            : null,
+          teamKills: teams ? tally.teamKills : null,
+          shots: known(fired?.map((entry) => entry.shots)),
+          grenades: known(fired?.map((entry) => entry.grenades)),
+          // Those with as many kills stay in the order of their first one.
+          weapons: [...tally.weapons]
+            .map(([name, kills]) => ({ name, kills }))
+            .toSorted((left, right) => right.kills - left.kills),
+          weaponMissing: tally.weaponMissing,
+          rounds: part.rounds.map((round) => {
+            const here = tally.rounds.get(round.number)
+            const died = here?.died === true ? true : round.played.includes(id) ? false : null
+            return { number: round.number, kills: here?.kills ?? 0, grenadeKills: here?.grenades ?? 0, died }
+          }),
+        },
+      ]
+    })
+  )
 }
 
 /** The word under a round: how it ended for this player. */
@@ -121,8 +154,14 @@ export function roundWord(round: PlayerRound): string {
 }
 
 export const spokenRound = (round: PlayerRound): string =>
-  [`Round ${round.number}`, counted(round.kills, "kill"), round.grenadeKills > 0 ? `${round.grenadeKills} with a grenade` : "", roundWord(round).toLowerCase()]
-    .filter(Boolean).join(", ")
+  [
+    `Round ${round.number}`,
+    counted(round.kills, "kill"),
+    round.grenadeKills > 0 ? `${round.grenadeKills} with a grenade` : "",
+    roundWord(round).toLowerCase(),
+  ]
+    .filter(Boolean)
+    .join(", ")
 
 export interface PlayerColumn {
   readonly title: string
@@ -133,19 +172,24 @@ export interface PlayerColumn {
 
 /** The table's heads and one player's numbers under them, without what this map can't have. */
 export const playerColumns = (part: PagePart): readonly PlayerColumn[] => [
-  ...(part.hasScoreboard ? [{ title: "Score", short: "Score", value: (player: PagePlayer) => player.score }] : []),
-  { title: "Kills", short: "Kills", value: player => player.numbers.kills },
-  { title: "Deaths", short: "Deaths", value: player => player.numbers.deaths },
-  { title: "Head shots", short: "Head", value: player => player.numbers.headShots },
-  ...(part.rounds.length > 0 ? [
-    { title: "First kills", short: "First", value: (player: PagePlayer) => player.numbers.firstKills },
-    { title: "3+ kills", short: "3+", value: (player: PagePlayer) => player.numbers.bigRounds },
-  ] : []),
+  ...(part.hasScoreboard
+    ? [{ title: "Score", short: "Score", value: (player: PagePlayer) => player.score }]
+    : []),
+  { title: "Kills", short: "Kills", value: (player) => player.numbers.kills },
+  { title: "Deaths", short: "Deaths", value: (player) => player.numbers.deaths },
+  { title: "Head shots", short: "Head", value: (player) => player.numbers.headShots },
+  ...(part.rounds.length > 0
+    ? [
+        { title: "First kills", short: "First", value: (player: PagePlayer) => player.numbers.firstKills },
+        { title: "3+ kills", short: "3+", value: (player: PagePlayer) => player.numbers.bigRounds },
+      ]
+    : []),
 ]
 
 /** Under the table of the players. */
 export function playersNote(part: PagePart, noScoreboard: string): string {
-  if (part.teams.reduce((sum, team) => sum + team.players.length, 0) === 1) return "Nobody else is in this recording."
+  if (part.teams.reduce((sum, team) => sum + team.players.length, 0) === 1)
+    return "Nobody else is in this recording."
   const start = part.hasScoreboard
     ? "Score is the last scoreboard the server sent. The rest is counted from the recording"
     : `${noScoreboard} The numbers are counted from the recording`
@@ -156,11 +200,17 @@ export function playersNote(part: PagePart, noScoreboard: string): string {
 export function playerFigures({ numbers }: PagePlayer): readonly (readonly [string, string])[] {
   const { shots } = numbers
   const figures: readonly (readonly [string, number | null])[] = [
-    ["Kills", numbers.kills], ["Deaths", numbers.deaths], ["Head shots", numbers.headShots],
-    ["First kills", numbers.firstKills], ["3+ rounds", numbers.bigRounds], ["Team kills", numbers.teamKills],
+    ["Kills", numbers.kills],
+    ["Deaths", numbers.deaths],
+    ["Head shots", numbers.headShots],
+    ["First kills", numbers.firstKills],
+    ["3+ rounds", numbers.bigRounds],
+    ["Team kills", numbers.teamKills],
   ]
   return [
-    ...figures.filter(([, value]) => value !== null).map(([title, value]): [string, string] => [title, String(value)]),
+    ...figures
+      .filter(([, value]) => value !== null)
+      .map(([title, value]): [string, string] => [title, String(value)]),
     ["Shots", shots === null ? "–" : `${shots.atLeast ? "At least " : ""}${shots.value}`],
   ]
 }
@@ -172,12 +222,13 @@ export const aboutPlayer = (player: PagePlayer): string =>
 /** Under the kills by weapon. */
 export function weaponsNote({ numbers: { weapons, grenades, weaponMissing } }: PagePlayer): string {
   const words = weapons.length === 0 ? ["No kills."] : []
-  if (grenades !== null && !grenades.atLeast) words.push(grenades.value === 0 ? "No grenades thrown." : `${counted(grenades.value, "grenade")} thrown.`)
+  if (grenades !== null && !grenades.atLeast)
+    words.push(grenades.value === 0 ? "No grenades thrown." : `${counted(grenades.value, "grenade")} thrown.`)
   if (weaponMissing) words.push("The game doesn’t record which weapon made a head shot or a melee kill.")
   return words.join(" ")
 }
 
-export const shotsTitle = (player: PagePlayer): string => player.madeRecording ? "Own shots" : "Shots"
+export const shotsTitle = (player: PagePlayer): string => (player.madeRecording ? "Own shots" : "Shots")
 
 /** What the number of shots is, and what the recording can't know about it. */
 export function shotsNote({ numbers: { shots } }: PagePlayer, part: PagePart): string {
@@ -186,17 +237,26 @@ export function shotsNote({ numbers: { shots } }: PagePlayer, part: PagePart): s
     return recorder === null
       ? "This recording has no shots of this player, so how many there were isn’t known."
       : `The server sent ${recorder}, who made this recording, no shots of this player, so how many there were isn’t known.`
-  if (!shots.atLeast) return `${counted(shots.value, "shot")}, counted from the magazine. How many of them hit isn’t shown.`
-  return "Of other players a recording has only the shots the server sent to the player who made it, " +
+  if (!shots.atLeast)
+    return `${counted(shots.value, "shot")}, counted from the magazine. How many of them hit isn’t shown.`
+  return (
+    "Of other players a recording has only the shots the server sent to the player who made it, " +
     `${recorder === null ? "" : `here ${recorder}, `}so there may have been more.`
+  )
 }
 
 /** A row of the table as a screen reader says it. */
 export function spokenPlayer({ name, madeRecording, score, numbers }: PagePlayer): string {
   return [
-    plainName(name), madeRecording && "made this recording", score !== null && `score ${score}`,
-    counted(numbers.kills, "kill"), counted(numbers.deaths, "death"), counted(numbers.headShots, "head shot"),
+    plainName(name),
+    madeRecording && "made this recording",
+    score !== null && `score ${score}`,
+    counted(numbers.kills, "kill"),
+    counted(numbers.deaths, "death"),
+    counted(numbers.headShots, "head shot"),
     numbers.firstKills !== null && counted(numbers.firstKills, "first kill"),
     numbers.bigRounds !== null && `${counted(numbers.bigRounds, "round")} with 3 or more kills`,
-  ].filter(Boolean).join(", ")
+  ]
+    .filter(Boolean)
+    .join(", ")
 }

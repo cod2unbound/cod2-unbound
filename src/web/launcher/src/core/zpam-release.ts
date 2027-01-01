@@ -28,12 +28,28 @@ export function newestZpam(line: 3 | 4, listing: Uint8Array): ZpamRelease | null
   for (const release of items(releases)) {
     if (member(release, "draft") === true || member(release, "prerelease") === true) continue
     for (const file of items(member(release, "assets"))) {
-      const [asset, url, digest] = [member(file, "name"), member(file, "browser_download_url"), member(file, "digest")]
+      const [asset, url, digest] = [
+        member(file, "name"),
+        member(file, "browser_download_url"),
+        member(file, "digest"),
+      ]
       const bytes = member(file, "size")
-      if (typeof asset !== "string" || typeof url !== "string" || typeof digest !== "string" || !Number.isInteger(bytes)) continue
+      if (
+        typeof asset !== "string" ||
+        typeof url !== "string" ||
+        typeof digest !== "string" ||
+        !Number.isInteger(bytes)
+      )
+        continue
       const [, major, minor] = /^zpam([34])(\d\d)\.zip$/.exec(asset) ?? []
       const size = bytes as number
-      if (major !== String(line) || size < 1 || size > 1_073_741_824 || !/^sha256:[0-9a-f]{64}$/i.test(digest)) continue
+      if (
+        major !== String(line) ||
+        size < 1 ||
+        size > 1_073_741_824 ||
+        !/^sha256:[0-9a-f]{64}$/i.test(digest)
+      )
+        continue
       if (!url.startsWith(`${zpamProjectUrl}/releases/download/`) || !isPermittedUrl(url)) continue
       return { version: `${major}.${minor}`, asset, url, bytes: size, sha256: digest.slice(7).toLowerCase() }
     }

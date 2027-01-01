@@ -17,7 +17,10 @@ export async function sharedSetups(files: SavedFiles = new RecordFiles()): Promi
 }
 
 /** Takes them all back, one after the other. Answers what to tell the player for each, and how many are still shared. */
-export async function takeBackSetups(files: SavedFiles = new RecordFiles(), post: ConfigShareTransport = sharePost()): Promise<{ readonly left: number | null; readonly said: readonly string[] }> {
+export async function takeBackSetups(
+  files: SavedFiles = new RecordFiles(),
+  post: ConfigShareTransport = sharePost()
+): Promise<{ readonly left: number | null; readonly said: readonly string[] }> {
   const records = new ConfigShareRecords(files)
   const said: string[] = []
   try {

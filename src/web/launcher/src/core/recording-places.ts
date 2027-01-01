@@ -70,25 +70,39 @@ export interface PartPlaces {
 }
 
 /** Two places belong together when they are at most `gap` apart in time, and no farther than a player or a grenade goes. */
-export const placeRules = { gap: 750, held: 500, trail: 5000, killLine: 2000, feed: 5000, step: 500, cell: 32, complete: 99 }
+export const placeRules = {
+  gap: 750,
+  held: 500,
+  trail: 5000,
+  killLine: 2000,
+  feed: 5000,
+  step: 500,
+  cell: 32,
+  complete: 99,
+}
 
 const digits = new Uint8Array(128).fill(64)
-for (const [value, digit] of [..."ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"].entries()) digits[digit.charCodeAt(0)] = value
+for (const [value, digit] of [
+  ..."ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",
+].entries())
+  digits[digit.charCodeAt(0)] = value
 
 /** Base64 as our programs write it. */
 export function unpacked(text: string): Uint8Array {
   if (text.length % 4 !== 0) throw new Unexpected()
   const missing = text.endsWith("==") ? 2 : text.endsWith("=") ? 1 : 0
-  const bytes = new Uint8Array(text.length / 4 * 3 - missing)
-  let bits = 0, count = 0, at = 0
+  const bytes = new Uint8Array((text.length / 4) * 3 - missing)
+  let bits = 0,
+    count = 0,
+    at = 0
   for (let index = 0; index < text.length - missing; index++) {
     const value = digits[text.charCodeAt(index)] ?? 64
     if (value === 64) throw new Unexpected()
-    bits = (bits << 6 | value) & 0xffffff
+    bits = ((bits << 6) | value) & 0xffffff
     count += 6
     if (count < 8) continue
     count -= 8
-    bytes[at++] = bits >> count & 255
+    bytes[at++] = (bits >> count) & 255
   }
   return bytes
 }
@@ -96,8 +110,11 @@ export function unpacked(text: string): Uint8Array {
 /** A track: from each place to the next the time and the three steps, seven bits a byte and folded, then the look. */
 function track(text: string, start: number, end: number, side: Side): Path {
   const bytes = unpacked(text)
-  const times: number[] = [], places: [number[], number[], number[]] = [[], [], []], looks: number[] = []
-  let at = 0, time = start
+  const times: number[] = [],
+    places: [number[], number[], number[]] = [[], [], []],
+    looks: number[] = []
+  let at = 0,
+    time = start
   const from = [0, 0, 0]
   const number = (): number => {
     let value = 0
@@ -125,28 +142,39 @@ function track(text: string, start: number, end: number, side: Side): Path {
     looks.push(look)
   }
   return {
-    times: Int32Array.from(times), x: Int16Array.from(places[0]), y: Int16Array.from(places[1]), z: Int16Array.from(places[2]),
-    looks: Uint8Array.from(looks), sides: times.map(() => side),
+    times: Int32Array.from(times),
+    x: Int16Array.from(places[0]),
+    y: Int16Array.from(places[1]),
+    z: Int16Array.from(places[2]),
+    looks: Uint8Array.from(looks),
+    sides: times.map(() => side),
   }
 }
 
 /** The places of a player who was on both sides, one after the other. */
 function joined(first: Path, second: Path): Path {
   if ((first.times.at(-1) ?? 0) > (second.times[0] ?? 0)) throw new Unexpected()
-  const both = <List extends Int32Array | Int16Array | Uint8Array>(list: List, one: List, other: List): List => {
+  const both = <List extends Int32Array | Int16Array | Uint8Array>(
+    list: List,
+    one: List,
+    other: List
+  ): List => {
     list.set(one)
     list.set(other, one.length)
     return list
   }
   const count = first.times.length + second.times.length
   return {
-    times: both(new Int32Array(count), first.times, second.times), x: both(new Int16Array(count), first.x, second.x),
-    y: both(new Int16Array(count), first.y, second.y), z: both(new Int16Array(count), first.z, second.z),
-    looks: both(new Uint8Array(count), first.looks, second.looks), sides: [...first.sides, ...second.sides],
+    times: both(new Int32Array(count), first.times, second.times),
+    x: both(new Int16Array(count), first.x, second.x),
+    y: both(new Int16Array(count), first.y, second.y),
+    z: both(new Int16Array(count), first.z, second.z),
+    looks: both(new Uint8Array(count), first.looks, second.looks),
+    sides: [...first.sides, ...second.sides],
   }
 }
 
-const sideOf = (team: string | null): Side => team === "allies" || team === "axis" ? team : "none"
+const sideOf = (team: string | null): Side => (team === "allies" || team === "axis" ? team : "none")
 const markKinds: readonly string[] = ["siteA", "siteB", "bomb", "mark"] satisfies MarkKind[]
 
 /** One map's places beside what the list says about it. The two answers are about the same file, so they have to agree. */
@@ -156,21 +184,30 @@ function partPlaces(value: JsonValue, part: RecordedPart): PartPlaces {
   const players = new Map<number, Path>()
   for (const item of found.list("tracks")) {
     const entry = reader(item)
-    const player = entry.neededWhole("player"), before = players.get(player)
+    const player = entry.neededWhole("player"),
+      before = players.get(player)
     const path = track(entry.neededText("places"), part.start, part.end, sideOf(entry.text("team")))
     players.set(player, before ? joined(before, path) : path)
   }
   const kills = found.list("kills")
   if (kills.length !== part.kills.length) throw new Unexpected()
   return {
-    start: part.start, end: part.end, recorder: part.recorder, players,
+    start: part.start,
+    end: part.end,
+    recorder: part.recorder,
+    players,
     // The last moment of the recording belongs to its last round.
     rounds: part.rounds.map(({ start, until }) => ({ start, end: until === part.end ? until + 1 : until })),
-    stays: found.list("stays").map(item => {
+    stays: found.list("stays").map((item) => {
       const stay = reader(item)
-      return { player: stay.neededWhole("player"), side: sideOf(stay.text("team")), start: stay.time("start"), end: stay.time("end") }
+      return {
+        player: stay.neededWhole("player"),
+        side: sideOf(stay.text("team")),
+        start: stay.time("start"),
+        end: stay.time("end"),
+      }
     }),
-    flights: found.list("flights").map(item => {
+    flights: found.list("flights").map((item) => {
       if (typeof item !== "string") throw new Unexpected()
       return track(item, part.start, part.end, "none")
     }),
@@ -178,25 +215,30 @@ function partPlaces(value: JsonValue, part: RecordedPart): PartPlaces {
       const kill = reader(kills[index])
       return { time, victim, attacker, victimAt: kill.point("victim"), attackerAt: kill.point("attacker") }
     }),
-    marks: found.list("objectives").map(item => {
+    marks: found.list("objectives").map((item) => {
       const mark = reader(item)
-      const what = mark.neededText("what"), at = mark.point("at")
+      const what = mark.neededText("what"),
+        at = mark.point("at")
       if (!markKinds.includes(what) || at === null) throw new Unexpected()
       return { start: mark.time("start"), end: mark.time("end"), what: what as MarkKind, at }
     }),
-    planted: found.list("planted").map(time => {
+    planted: found.list("planted").map((time) => {
       if (typeof time !== "number" || !Number.isSafeInteger(time) || time < 0) throw new Unexpected()
       return time
     }),
-    killCams: found.list("killCams").map(item => {
-      if (!Array.isArray(item) || item.length !== 2 || !item.every(time => Number.isSafeInteger(time))) throw new Unexpected()
+    killCams: found.list("killCams").map((item) => {
+      if (!Array.isArray(item) || item.length !== 2 || !item.every((time) => Number.isSafeInteger(time)))
+        throw new Unexpected()
       return { start: item[0] as number, end: item[1] as number }
     }),
   }
 }
 
 /** The places of every map of the recording, in the order of its list. Null when there is no answer that fits. */
-export const readPlaces = (answer: RecordingAnswer | null, parts: readonly RecordedPart[]): readonly PartPlaces[] | null =>
+export const readPlaces = (
+  answer: RecordingAnswer | null,
+  parts: readonly RecordedPart[]
+): readonly PartPlaces[] | null =>
   answered(answer, (value, _stopped, readable) => {
     const found = reader(value).list("parts")
     if (!readable || found.length !== parts.length) return null
@@ -225,36 +267,51 @@ export interface PlayerMark {
 }
 
 /** The last entry whose time is not after `time`, or -1. */
-export function lastAt(times: { readonly length: number; readonly [index: number]: number }, time: number): number {
-  let low = 0, high = times.length
+export function lastAt(
+  times: { readonly length: number; readonly [index: number]: number },
+  time: number
+): number {
+  let low = 0,
+    high = times.length
   while (low < high) {
-    const middle = low + high >> 1
+    const middle = (low + high) >> 1
     if ((times[middle] ?? 0) <= time) low = middle + 1
     else high = middle
   }
   return low - 1
 }
 
-const placeAt = (path: Path, index: number): Point => [path.x[index] ?? 0, path.y[index] ?? 0, path.z[index] ?? 0]
+const placeAt = (path: Path, index: number): Point => [
+  path.x[index] ?? 0,
+  path.y[index] ?? 0,
+  path.z[index] ?? 0,
+]
 
 /** Whether a player or a grenade went from one place to the next, and nothing is missing between them. */
 export function linked(path: Path, index: number): boolean {
   if (index < 0 || index + 1 >= path.times.length) return false
   const apart = (path.times[index + 1] ?? 0) - (path.times[index] ?? 0)
-  const [x, y] = placeAt(path, index), [nextX, nextY] = placeAt(path, index + 1)
+  const [x, y] = placeAt(path, index),
+    [nextX, nextY] = placeAt(path, index + 1)
   return apart <= placeRules.gap && (nextX - x) ** 2 + (nextY - y) ** 2 <= 4 * apart ** 2
 }
 
 function between(path: Path, index: number, time: number): { at: Point; look: number } {
-  const at = placeAt(path, index), look = (path.looks[index] ?? 0) * 16
+  const at = placeAt(path, index),
+    look = (path.looks[index] ?? 0) * 16
   if (!linked(path, index)) return { at, look }
-  const next = placeAt(path, index + 1), from = path.times[index] ?? 0
-  const passed = time - from, whole = (path.times[index + 1] ?? 0) - from
+  const next = placeAt(path, index + 1),
+    from = path.times[index] ?? 0
+  const passed = time - from,
+    whole = (path.times[index + 1] ?? 0) - from
   if (whole <= 0) return { at, look }
-  const part = (one: number, other: number): number => one + Math.trunc((other - one) * passed / whole)
+  const part = (one: number, other: number): number => one + Math.trunc(((other - one) * passed) / whole)
   // The short way around.
-  const turn = ((path.looks[index + 1] ?? 0) * 16 - look + 6144) % 4096 - 2048
-  return { at: [part(at[0], next[0]), part(at[1], next[1]), part(at[2], next[2])], look: (look + Math.trunc(turn * passed / whole) + 4096) % 4096 }
+  const turn = (((path.looks[index + 1] ?? 0) * 16 - look + 6144) % 4096) - 2048
+  return {
+    at: [part(at[0], next[0]), part(at[1], next[1]), part(at[2], next[2])],
+    look: (look + Math.trunc((turn * passed) / whole) + 4096) % 4096,
+  }
 }
 
 /** What can be said about one map at any moment. */
@@ -282,20 +339,27 @@ export class PlaceIndex {
   /** What happened before this moment's round, or before its warm-up, says nothing about it. */
   #begun(time: number): number {
     const round = this.part.rounds[this.roundAt(time)]
-    return round ? round.start : this.part.rounds.reduce((begun, { end }) => end <= time ? Math.max(begun, end) : begun, this.part.start)
+    return round
+      ? round.start
+      : this.part.rounds.reduce(
+          (begun, { end }) => (end <= time ? Math.max(begun, end) : begun),
+          this.part.start
+        )
   }
 
   /** Null while the player isn't in the match. */
   player(player: number, time: number, begun = this.#begun(time)): PlayerMark | null {
     const stay = this.#stays.get(player)?.findLast(({ start }) => start <= time)
     if (!stay || time > stay.end) return null
-    const path = this.part.players.get(player), deaths = this.#deaths.get(player) ?? []
+    const path = this.part.players.get(player),
+      deaths = this.#deaths.get(player) ?? []
     let index = path ? lastAt(path.times, time) : -1
     if (path && (path.times[index] ?? -1) < begun) index = -1
-    const seen = path && index >= 0 ? path.times[index] ?? 0 : -1
-    const death = deaths.findLast(kill => kill.time <= time && kill.time >= begun)
+    const seen = path && index >= 0 ? (path.times[index] ?? 0) : -1
+    const death = deaths.findLast((kill) => kill.time <= time && kill.time >= begun)
     const mark = { player, side: stay.side }
-    if (death && seen <= death.time) return { ...mark, presence: "dead", at: death.victimAt, look: 0, since: time - death.time }
+    if (death && seen <= death.time)
+      return { ...mark, presence: "dead", at: death.victimAt, look: 0, since: time - death.time }
     if (!path || index < 0) return { ...mark, presence: "unseen", at: null, look: 0, since: 0 }
     const { at, look } = between(path, index, time)
     const here = linked(path, index) || time - seen <= placeRules.held
@@ -304,7 +368,7 @@ export class PlaceIndex {
 
   players(time: number): readonly PlayerMark[] {
     const begun = this.#begun(time)
-    return this.everyone.flatMap(player => this.player(player, time, begun) ?? [])
+    return this.everyone.flatMap((player) => this.player(player, time, begun) ?? [])
   }
 
   /** The way of the last seconds, up to where the player is now, in pieces: a new one after a place that is missing. */
@@ -317,7 +381,7 @@ export class PlaceIndex {
 
   /** The grenades in the air, each with its way so far. */
   flights(time: number): readonly { readonly at: Point; readonly way: readonly (readonly Trailed[])[] }[] {
-    return this.part.flights.flatMap(path => {
+    return this.part.flights.flatMap((path) => {
       const index = lastAt(path.times, time)
       if (index < 0) return []
       if (time - (path.times[index] ?? 0) > placeRules.gap && index + 1 === path.times.length) return []
@@ -328,13 +392,17 @@ export class PlaceIndex {
 
   /** Bomb sites and the bomb. The last ones stay until the end of the recording. */
   marks(time: number): readonly ObjectiveMark[] {
-    return this.part.marks.filter(({ start, end }) => start <= time && (time < end || end === this.part.end && time <= end))
+    return this.part.marks.filter(
+      ({ start, end }) => start <= time && (time < end || (end === this.part.end && time <= end))
+    )
   }
 
   /** The kills whose line is drawn, and those named in the corner, the newest last. */
   recent(time: number, within: number): readonly PlacedKill[] {
     const begun = this.#begun(time)
-    return this.part.kills.filter(kill => kill.time <= time && time - kill.time <= within && kill.time >= begun)
+    return this.part.kills.filter(
+      (kill) => kill.time <= time && time - kill.time <= within && kill.time >= begun
+    )
   }
 
   /**
@@ -342,12 +410,17 @@ export class PlaceIndex {
    * player isn't counted. A server sends the rest of it only to those who watch somebody else.
    */
   share(side: Side, { start, end }: Span = this.part): Share {
-    let seen = 0, all = 0
+    let seen = 0,
+      all = 0
     const { recorder, rounds, killCams } = this.part
-    const playing = this.everyone.filter(player => player !== recorder)
-    for (let time = start + (placeRules.step - start % placeRules.step) % placeRules.step; time < end; time += placeRules.step) {
+    const playing = this.everyone.filter((player) => player !== recorder)
+    for (
+      let time = start + ((placeRules.step - (start % placeRules.step)) % placeRules.step);
+      time < end;
+      time += placeRules.step
+    ) {
       if (rounds.length > 0 && this.roundAt(time) < 0) continue
-      if (killCams.some(cam => cam.start <= time && time < cam.end)) continue
+      if (killCams.some((cam) => cam.start <= time && time < cam.end)) continue
       const begun = this.#begun(time)
       if (recorder !== null && this.player(recorder, time, begun)?.presence !== "seen") continue
       for (const player of playing) {
@@ -392,7 +465,8 @@ export interface Share {
 }
 
 /** In whole hundredths, never more than there is. Null when nobody was there to be seen. */
-export const percent = ({ seen, all }: Share): number | null => all === 0 ? null : Math.floor(seen * 100 / all)
+export const percent = ({ seen, all }: Share): number | null =>
+  all === 0 ? null : Math.floor((seen * 100) / all)
 
 // ---- A heat map --------------------------------------------------------------------------------------------
 
@@ -421,25 +495,40 @@ const spread = [1, 4, 6, 4, 1] as const
 export function heatMap(part: PartPlaces, kind: HeatKind, of: HeatOf, { start, end }: Span = part): HeatMap {
   const points: Point[] = []
   let count = 0
-  const wanted = (player: number, side: Side): boolean => of === null || ("player" in of ? of.player === player : of.side === side)
+  const wanted = (player: number, side: Side): boolean =>
+    of === null || ("player" in of ? of.player === player : of.side === side)
   if (kind === "places") {
     for (const [player, path] of part.players)
-      for (let index = lastAt(path.times, start - 1) + 1; index < path.times.length && (path.times[index] ?? 0) < end; index++)
+      for (
+        let index = lastAt(path.times, start - 1) + 1;
+        index < path.times.length && (path.times[index] ?? 0) < end;
+        index++
+      )
         if (wanted(player, path.sides[index] ?? "none")) points.push(placeAt(path, index))
     count = points.length
   } else {
     for (const kill of part.kills) {
       const player = kind === "kills" ? kill.attacker : kill.victim
-      if (kill.time < start || kill.time >= end || player === null || (kind === "kills" && player === kill.victim)) continue
+      if (
+        kill.time < start ||
+        kill.time >= end ||
+        player === null ||
+        (kind === "kills" && player === kill.victim)
+      )
+        continue
       if (!wanted(player, sideAt(part, player, kill.time))) continue
       const at = kind === "kills" ? kill.attackerAt : kill.victimAt
       count++
       if (at) points.push(at)
     }
   }
-  if (points.length === 0) return { left: 0, top: 0, columns: 0, rows: 0, strengths: new Uint8Array(), points: [], count }
+  if (points.length === 0)
+    return { left: 0, top: 0, columns: 0, rows: 0, strengths: new Uint8Array(), points: [], count }
   const cell = placeRules.cell
-  let west = 32767, east = -32768, south = 32767, north = -32768
+  let west = 32767,
+    east = -32768,
+    south = 32767,
+    north = -32768
   for (const [x, y] of points) {
     west = Math.min(west, Math.floor(x / cell))
     east = Math.max(east, Math.floor(x / cell))
@@ -449,18 +538,30 @@ export function heatMap(part: PartPlaces, kind: HeatKind, of: HeatOf, { start, e
   // Two cells more on each side, for what spreads there.
   west -= 2
   north += 2
-  const columns = east - west + 3, rows = north - south + 3
+  const columns = east - west + 3,
+    rows = north - south + 3
   const counts = new Float64Array(columns * rows)
   for (const [x, y] of points) {
     const at = (north - Math.floor(y / cell)) * columns + Math.floor(x / cell) - west
     counts[at] = (counts[at] ?? 0) + 1
   }
-  const across = spreadOver(counts, 1), values = spreadOver(across, columns)
-  const sorted = values.filter(value => value > 0).toSorted()
-  const most = sorted[Math.floor((sorted.length - 1) * 98 / 100)] ?? 1
+  const across = spreadOver(counts, 1),
+    values = spreadOver(across, columns)
+  const sorted = values.filter((value) => value > 0).toSorted()
+  const most = sorted[Math.floor(((sorted.length - 1) * 98) / 100)] ?? 1
   // Less than an eighth of that is left out: it would only be a haze.
-  const strengths = Uint8Array.from(values, value => value * 8 < most ? 0 : Math.min(255, Math.floor(value * 255 / most)))
-  return { left: west * cell, top: (north + 1) * cell, columns, rows, strengths, points: kind === "places" ? [] : points, count }
+  const strengths = Uint8Array.from(values, (value) =>
+    value * 8 < most ? 0 : Math.min(255, Math.floor((value * 255) / most))
+  )
+  return {
+    left: west * cell,
+    top: (north + 1) * cell,
+    columns,
+    rows,
+    strengths,
+    points: kind === "places" ? [] : points,
+    count,
+  }
 }
 
 function spreadOver(values: Float64Array, step: number): Float64Array {
@@ -478,7 +579,7 @@ function spreadOver(values: Float64Array, step: number): Float64Array {
 
 /** The side a player was on, or "none" when that isn't known. */
 export function sideAt(part: PartPlaces, player: number, time: number): Side {
-  return part.stays.findLast(stay => stay.player === player && stay.start <= time)?.side ?? "none"
+  return part.stays.findLast((stay) => stay.player === player && stay.start <= time)?.side ?? "none"
 }
 
 // ---- The ground --------------------------------------------------------------------------------------------
@@ -501,7 +602,16 @@ export interface MapPlan {
   readonly upstairs: Uint8Array | null
 }
 
-export const groundKinds: readonly GroundKind[] = ["earth", "grass", "wood", "stone", "sand", "snow", "metal", "water"]
+export const groundKinds: readonly GroundKind[] = [
+  "earth",
+  "grass",
+  "wood",
+  "stone",
+  "sand",
+  "snow",
+  "metal",
+  "water",
+]
 export const planLevels = 31
 /** The largest plan the program draws is 4,096 cells wide and high. */
 const mostSide = 4096
@@ -513,10 +623,12 @@ export function groundAt(value: number): { readonly kind: GroundKind; readonly l
 }
 
 function cells(text: string, count: number): Uint8Array {
-  const pairs = unpacked(text), result = new Uint8Array(count)
+  const pairs = unpacked(text),
+    result = new Uint8Array(count)
   let at = 0
   for (let index = 0; index + 1 < pairs.length; index += 2) {
-    const length = (pairs[index] ?? 0) + 1, value = pairs[index + 1] ?? 0
+    const length = (pairs[index] ?? 0) + 1,
+      value = pairs[index + 1] ?? 0
     if (at + length > count || value >= 2 + groundKinds.length * planLevels) throw new Unexpected()
     result.fill(value, at, at + length)
     at += length
@@ -530,15 +642,42 @@ export function readPlan(answer: RecordingAnswer | null): MapPlan | null {
   if (answer === null || answer.status !== 0) return null
   try {
     const plan = reader(parseJson(answer.output))
-    const [width, height, unit, low, high] = [plan.neededWhole("width"), plan.neededWhole("height"), plan.neededWhole("unit"), plan.neededWhole("low"), plan.neededWhole("high")]
-    if (plan.neededWhole("format") !== 1 || plan.neededWhole("levels") !== planLevels || plan.list("kinds").join() !== groundKinds.join()) return null
+    const [width, height, unit, low, high] = [
+      plan.neededWhole("width"),
+      plan.neededWhole("height"),
+      plan.neededWhole("unit"),
+      plan.neededWhole("low"),
+      plan.neededWhole("high"),
+    ]
+    if (
+      plan.neededWhole("format") !== 1 ||
+      plan.neededWhole("levels") !== planLevels ||
+      plan.list("kinds").join() !== groundKinds.join()
+    )
+      return null
     const [left, top] = [plan.neededWhole("left"), plan.neededWhole("top")]
-    if (width < 1 || height < 1 || width > mostSide || height > mostSide || unit < 1 || unit > 1024 || low >= high) return null
-    if ([left, top, low, high].some(value => Math.abs(value) > 1_000_000)) return null
+    if (
+      width < 1 ||
+      height < 1 ||
+      width > mostSide ||
+      height > mostSide ||
+      unit < 1 ||
+      unit > 1024 ||
+      low >= high
+    )
+      return null
+    if ([left, top, low, high].some((value) => Math.abs(value) > 1_000_000)) return null
     const upstairs = plan.text("upstairs")
     return {
-      left, top, unit, width, height, low, high,
-      ground: cells(plan.neededText("ground"), width * height), upstairs: upstairs === null ? null : cells(upstairs, width * height),
+      left,
+      top,
+      unit,
+      width,
+      height,
+      low,
+      high,
+      ground: cells(plan.neededText("ground"), width * height),
+      upstairs: upstairs === null ? null : cells(upstairs, width * height),
     }
   } catch (error) {
     if (error instanceof Unexpected || error instanceof SyntaxError) return null
@@ -549,9 +688,12 @@ export function readPlan(answer: RecordingAnswer | null): MapPlan | null {
 /** Whether somebody at this place is on an upper floor: nearer to it than to the ground below. */
 export function isUpstairs(plan: MapPlan, [x, y, z]: Point): boolean {
   if (plan.upstairs === null) return false
-  const column = Math.floor((x - plan.left) / plan.unit), row = Math.floor((plan.top - y) / plan.unit)
+  const column = Math.floor((x - plan.left) / plan.unit),
+    row = Math.floor((plan.top - y) / plan.unit)
   if (column < 0 || row < 0 || column >= plan.width || row >= plan.height) return false
-  const [above, below] = [plan.upstairs, plan.ground].map(floor => groundAt(floor[row * plan.width + column] ?? 0))
+  const [above, below] = [plan.upstairs, plan.ground].map((floor) =>
+    groundAt(floor[row * plan.width + column] ?? 0)
+  )
   if (!above) return false
   if (!below) return true
   const middle = (above.level + below.level) * (plan.high - plan.low)

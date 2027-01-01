@@ -24,11 +24,14 @@ export interface HostedFile {
 
 export type HostedContent = readonly HostedFile[]
 
-export const hostedFileId = (file: Pick<HostedFile, "kind" | "name">): string => `${file.kind}:${file.name.toLowerCase()}`
-export const modsOf = (content: HostedContent): readonly HostedFile[] => content.filter(file => file.kind === "mod")
-export const mapArchivesOf = (content: HostedContent): readonly HostedFile[] => content.filter(file => file.kind === "map")
+export const hostedFileId = (file: Pick<HostedFile, "kind" | "name">): string =>
+  `${file.kind}:${file.name.toLowerCase()}`
+export const modsOf = (content: HostedContent): readonly HostedFile[] =>
+  content.filter((file) => file.kind === "mod")
+export const mapArchivesOf = (content: HostedContent): readonly HostedFile[] =>
+  content.filter((file) => file.kind === "map")
 export const modNamed = (content: HostedContent, folder: string): HostedFile | null =>
-  modsOf(content).find(file => file.name.toLowerCase() === folder.toLowerCase()) ?? null
+  modsOf(content).find((file) => file.name.toLowerCase() === folder.toLowerCase()) ?? null
 
 export const hostedFileTitle = (file: HostedFile): string =>
   file.kind === "map" ? file.name : file.title || tidyName(file.name)
@@ -40,17 +43,21 @@ export function hostedFileBadge(file: HostedFile): string {
 }
 
 export function hostedFileDetail(file: HostedFile): string {
-  const maps = file.maps.map(map => file.names.get(map.toLowerCase()) ?? mapName(map)).join(", ")
+  const maps = file.maps.map((map) => file.names.get(map.toLowerCase()) ?? mapName(map)).join(", ")
   if (file.kind === "map") return maps || "No maps inside"
-  const types = file.gameTypes.map(type => modTypeTitle(file, type)).join(", ")
-  return [`Folder ${file.name}`, types && `game types ${types}`, maps && `maps ${maps}`].filter(Boolean).join(" · ")
+  const types = file.gameTypes.map((type) => modTypeTitle(file, type)).join(", ")
+  return [`Folder ${file.name}`, types && `game types ${types}`, maps && `maps ${maps}`]
+    .filter(Boolean)
+    .join(" · ")
 }
 
-const modTypeTitle = (mod: HostedFile | null, type: string): string => mod?.names.get(type.toLowerCase()) ?? gameTypeTitle(type)
+const modTypeTitle = (mod: HostedFile | null, type: string): string =>
+  mod?.names.get(type.toLowerCase()) ?? gameTypeTitle(type)
 
 /** A map's name as one of the files gives it, or else by its key. */
 export const hostedMapName = (content: HostedContent, map: string): string =>
-  content.map(file => file.names.get(map.toLowerCase())).find(name => name !== undefined) ?? mapName(stockMap(map))
+  content.map((file) => file.names.get(map.toLowerCase())).find((name) => name !== undefined) ??
+  mapName(stockMap(map))
 
 /** The mod a server starts with. Match rules bring their own. */
 export const activeMod = (server: HostedServer, content: HostedContent): HostedFile | null =>
@@ -93,9 +100,15 @@ export function customMaps(server: HostedServer, content: HostedContent): readon
   return found
 }
 
-export const serverGameTypes = (server: HostedServer, content: HostedContent): readonly { id: string; title: string }[] => {
+export const serverGameTypes = (
+  server: HostedServer,
+  content: HostedContent
+): readonly { id: string; title: string }[] => {
   const mod = activeMod(server, content)
-  return [...gameTypes.map(type => type.id), ...(mod?.gameTypes ?? [])].map(id => ({ id, title: modTypeTitle(mod, id) }))
+  return [...gameTypes.map((type) => type.id), ...(mod?.gameTypes ?? [])].map((id) => ({
+    id,
+    title: modTypeTitle(mod, id),
+  }))
 }
 
 const units = ["bytes", "KB", "MB", "GB", "TB", "PB"]
@@ -110,14 +123,16 @@ export function fileSize(bytes: number): string {
     // Whole steps, so that a half is one in decimals too.
     const step = 1000 ** unit / 10 ** digits
     const steps = Math.floor((bytes + step / 2) / step)
-    if (steps < 1000 * 10 ** digits || unit + 1 === units.length) return `${steps / 10 ** digits} ${units[unit]}`
+    if (steps < 1000 * 10 ** digits || unit + 1 === units.length)
+      return `${steps / 10 ** digits} ${units[unit]}`
     unit++
   }
 }
 
 export const fileCount = (count: number): string => (count === 1 ? "1 file" : `${count} files`)
 
-const archiveCount = (content: HostedContent): number => content.reduce((sum, file) => sum + file.archives.length, 0)
+const archiveCount = (content: HostedContent): number =>
+  content.reduce((sum, file) => sum + file.archives.length, 0)
 const byteCount = (content: HostedContent): number => content.reduce((sum, file) => sum + file.bytes, 0)
 
 export const contentSummary = (content: HostedContent): string =>
@@ -125,7 +140,9 @@ export const contentSummary = (content: HostedContent): string =>
 
 export function contentFooter(content: HostedContent): string {
   const copied = "Added files are copied into this server’s own folder. Your game folder is never changed."
-  return content.length === 0 ? copied : `${fileCount(archiveCount(content))}, ${fileSize(byteCount(content))}. ${copied}`
+  return content.length === 0
+    ? copied
+    : `${fileCount(archiveCount(content))}, ${fileSize(byteCount(content))}. ${copied}`
 }
 
 function downloadsOf(server: HostedServer, content: HostedContent): { files: number; bytes: number } {
@@ -145,7 +162,10 @@ export function downloadWait(bytes: number, rate = serverRate): { words: string;
   const minutes = Math.floor((bytes + (step * minute) / 2) / (step * minute)) * step
   const count = (value: number, unit: string): string => `${value} ${unit}${value === 1 ? "" : "s"}`
   const rest = minutes % 60 === 0 ? "" : ` ${count(minutes % 60, "minute")}`
-  return { words: minutes < 60 ? count(minutes, "minute") : count(Math.floor(minutes / 60), "hour") + rest, underAMinute: false }
+  return {
+    words: minutes < 60 ? count(minutes, "minute") : count(Math.floor(minutes / 60), "hour") + rest,
+    underAMinute: false,
+  }
 }
 
 function waitForEach(bytes: number, rate?: number): string {
@@ -163,7 +183,10 @@ export interface DownloadAddress {
 /** The web address where players get a server's files, faster than from the server. */
 export function checkDownloadAddress(text: string): DownloadAddress {
   const example = "https://maps.example.net/cod2"
-  const refused = (problem: string): DownloadAddress => ({ address: null, problem: `${problem}, for example ${example}` })
+  const refused = (problem: string): DownloadAddress => ({
+    address: null,
+    problem: `${problem}, for example ${example}`,
+  })
   const address = text.trim().replace(/\/+$/, "")
   if (text.trim() === "") return { address: null, problem: null }
   if (!/^https?:\/\//i.test(text.trim())) return refused("Start the address with http:// or https://")
@@ -176,7 +199,11 @@ export function checkDownloadAddress(text: string): DownloadAddress {
 }
 
 /** The text under the web address while it has no problem. */
-export function downloadAddressDetail(server: HostedServer, content: HostedContent, rate = serverRate): string {
+export function downloadAddressDetail(
+  server: HostedServer,
+  content: HostedContent,
+  rate = serverRate
+): string {
   const { bytes } = downloadsOf(server, content)
   if (!server.allowDownload || bytes <= 0)
     return "Optional, and much faster than the server. Put the same files there, in the same folders."
@@ -185,8 +212,10 @@ export function downloadAddressDetail(server: HostedServer, content: HostedConte
   const { words, underAMinute } = downloadWait(bytes, rate)
   if (rate > serverRate)
     return `Without one, they come from here while the server runs: ${underAMinute ? "" : "about "}${words} for each player on an ordinary home connection.`
-  return `Without one, each player waits ${underAMinute ? "" : "at least "}${words}: a game server sends no more than ${rate / 1000} KB a second. ` +
+  return (
+    `Without one, each player waits ${underAMinute ? "" : "at least "}${words}: a game server sends no more than ${rate / 1000} KB a second. ` +
     "Put the same files on a web server, in the same folders."
+  )
 }
 
 const downloadsOff = "Players need these files already to join."
@@ -206,7 +235,8 @@ export function runningLine(server: HostedServer, content: HostedContent, rate?:
   const { files, bytes } = downloadsOf(server, content)
   const runs = `Runs ${mod === null ? "" : `the mod ${hostedFileTitle(mod)} `}with ${files} custom ${files === 1 ? "file" : "files"}, ${fileSize(bytes)}.`
   if (!server.allowDownload) return `${runs} ${downloadsOff}`
-  const fromAddress = server.rules === "public" && checkDownloadAddress(server.downloadAddress).address !== null
+  const fromAddress =
+    server.rules === "public" && checkDownloadAddress(server.downloadAddress).address !== null
   return `${runs} Players who don’t have them download them from ${fromAddress ? "your web address" : `this server${waitForEach(bytes, rate)}`}.`
 }
 
@@ -214,7 +244,10 @@ export function runningLine(server: HostedServer, content: HostedContent, rate?:
 export function customServerLine(mod: string, map: string, allowsDownload = false): string | null {
   const modTitle = firstCharacters(cleanLine(mod), 32)
   const key = mapKey(map)
-  const parts = [modTitle && `the mod ${modTitle}`, key !== null && !isStockMap(key) && `the custom map ${mapName(map)}`].filter(Boolean)
+  const parts = [
+    modTitle && `the mod ${modTitle}`,
+    key !== null && !isStockMap(key) && `the custom map ${mapName(map)}`,
+  ].filter(Boolean)
   if (parts.length === 0) return null
   return `Runs ${parts.join(" and ")}.${allowsDownload ? " The game downloads what you don’t have when you join." : ""}`
 }

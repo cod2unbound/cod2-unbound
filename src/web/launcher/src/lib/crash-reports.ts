@@ -61,15 +61,32 @@ export function sendable(text: string, { names, passwords }: PrivateWords): stri
 /** One envelope: the event, and the blanked report as its attachment. It names no user, and asks the service never to
  *  keep the address it came from. */
 export function envelope(
-  { name, text, occurred, sent, extended, id }: {
-    readonly name: string; readonly text: string; readonly occurred: number; readonly sent: number; readonly extended: boolean; readonly id: string
+  {
+    name,
+    text,
+    occurred,
+    sent,
+    extended,
+    id,
+  }: {
+    readonly name: string
+    readonly text: string
+    readonly occurred: number
+    readonly sent: number
+    readonly extended: boolean
+    readonly id: string
   },
-  { release, browser, system }: CrashFacts, dsn: string,
+  { release, browser, system }: CrashFacts,
+  dsn: string
 ): string {
   const [browserName = "", version = ""] = browser.split(" ")
   const event = JSON.stringify({
-    event_id: id, timestamp: Math.floor(occurred / 1000), platform: "native", level: "fatal",
-    logentry: { formatted: crashReason(text, name) }, release,
+    event_id: id,
+    timestamp: Math.floor(occurred / 1000),
+    platform: "native",
+    level: "fatal",
+    logentry: { formatted: crashReason(text, name) },
+    release,
     tags: { engine: extended ? "cod2x" : "original", browser, system },
     contexts: { os: { type: "os", name: system }, browser: { type: "browser", name: browserName, version } },
     sdk: { name: "cod2-unbound.browser", version: release, settings: { infer_ip: "never" } },
@@ -77,8 +94,11 @@ export function envelope(
   const size = (part: string): number => utf8Bytes(part).length
   return [
     JSON.stringify({ event_id: id, dsn, sent_at: new Date(sent).toISOString() }),
-    JSON.stringify({ type: "event", length: size(event) }), event,
-    JSON.stringify({ type: "attachment", length: size(text), filename: name, content_type: "text/plain" }), text, "",
+    JSON.stringify({ type: "event", length: size(event) }),
+    event,
+    JSON.stringify({ type: "attachment", length: size(text), filename: name, content_type: "text/plain" }),
+    text,
+    "",
   ].join("\n")
 }
 
@@ -94,20 +114,27 @@ export class CrashSender {
   state: { readonly status: string; readonly stopper: Stopper | null } = { status: "", stopper: null }
 
   constructor(
-    { service, settings, facts, privateWords }: {
+    {
+      service,
+      settings,
+      facts,
+      privateWords,
+    }: {
       readonly service: CrashService | null
       readonly settings: Pick<LauncherSettings, "page" | "reload" | "subscribe">
       readonly facts: () => CrashFacts
       readonly privateWords: () => Promise<PrivateWords>
     },
-    env: CrashEnvironment = pageEnv,
+    env: CrashEnvironment = pageEnv
   ) {
     this.service = service
     this.#settings = settings
     this.#facts = facts
     this.#privateWords = privateWords
     this.#env = env
-    settings.subscribe(() => { if (!this.#on) this.#stop() })
+    settings.subscribe(() => {
+      if (!this.#on) this.#stop()
+    })
   }
 
   subscribe(listener: () => void): () => void {
@@ -123,7 +150,7 @@ export class CrashSender {
   async send(): Promise<void> {
     const note = this.#take()
     if (note === null || this.service === null || !this.#on) return
-    const sending = this.#sending = new AbortController()
+    const sending = (this.#sending = new AbortController())
     this.#say("Sending report…")
     const outcome = await this.#post(note, this.service, sending.signal)
     if (sending.signal.aborted) return
@@ -141,16 +168,22 @@ export class CrashSender {
       this.#env.localStorage.removeItem(key)
       if (typeof note !== "object" || note === null) return null
       const { name, at, extended }: Partial<Record<keyof CrashNote, unknown>> = note
-      return typeof name === "string" && crashFiles.test(name) && typeof at === "number" ? { name, at, extended: extended === true } : null
+      return typeof name === "string" && crashFiles.test(name) && typeof at === "number"
+        ? { name, at, extended: extended === true }
+        : null
     } catch {
       return null
     }
   }
 
-  async #post({ name, at, extended }: CrashNote, service: CrashService, signal: AbortSignal): Promise<Refusal | Stopper | null> {
+  async #post(
+    { name, at, extended }: CrashNote,
+    service: CrashService,
+    signal: AbortSignal
+  ): Promise<Refusal | Stopper | null> {
     let text: string | null
     try {
-      const file = (await crashReports(this.#env)).find(report => report.name === name)
+      const file = (await crashReports(this.#env)).find((report) => report.name === name)
       if (!file) return "unreadable"
       if (file.size > largest) return "tooLarge"
       text = await file.text()
@@ -169,9 +202,17 @@ export class CrashSender {
     const id = crypto.randomUUID().replaceAll("-", "")
     try {
       const response = await this.#env.fetch(service.endpoint, {
-        method: "POST", body: envelope({ name, text, occurred: at, sent: Date.now(), extended, id }, this.#facts(), service.dsn),
+        method: "POST",
+        body: envelope(
+          { name, text, occurred: at, sent: Date.now(), extended, id },
+          this.#facts(),
+          service.dsn
+        ),
         signal: AbortSignal.any([signal, AbortSignal.timeout(patience)]),
-        cache: "no-store", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
+        cache: "no-store",
+        credentials: "omit",
+        redirect: "error",
+        referrerPolicy: "no-referrer",
       })
       return response.ok ? null : "refused"
     } catch (error) {
@@ -182,9 +223,18 @@ export class CrashSender {
 
   /** A page isn't told why a request failed. When this site still answers, the connection is fine. */
   async #stopper(signal: AbortSignal): Promise<Stopper> {
-    const answers = await this.#env.fetch("launcher-revision.txt", {
-      method: "HEAD", signal: AbortSignal.any([signal, AbortSignal.timeout(sitePatience)]), cache: "no-store", credentials: "omit", redirect: "error",
-    }).then(({ ok }) => ok, () => false)
+    const answers = await this.#env
+      .fetch("launcher-revision.txt", {
+        method: "HEAD",
+        signal: AbortSignal.any([signal, AbortSignal.timeout(sitePatience)]),
+        cache: "no-store",
+        credentials: "omit",
+        redirect: "error",
+      })
+      .then(
+        ({ ok }) => ok,
+        () => false
+      )
     if (!answers) return "offline"
     return this.#facts().browser.startsWith("Brave ") ? "brave" : "browser"
   }

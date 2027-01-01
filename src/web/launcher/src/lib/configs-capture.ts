@@ -13,21 +13,41 @@ export interface Heard {
 }
 
 type Events = Pick<EventTarget, "addEventListener" | "removeEventListener">
-const has = <Name extends string>(event: Event, name: Name): event is Event & Record<Name, unknown> => name in event
-const isKey = (event: Event): event is Event & PageKey & { readonly key: string; readonly repeat: boolean } => has(event, "keyCode") && has(event, "code")
+const has = <Name extends string>(event: Event, name: Name): event is Event & Record<Name, unknown> =>
+  name in event
+const isKey = (event: Event): event is Event & PageKey & { readonly key: string; readonly repeat: boolean } =>
+  has(event, "keyCode") && has(event, "code")
 const isPress = (event: Event): event is Event & { readonly button: number } => has(event, "button")
 const isWheel = (event: Event): event is Event & { readonly deltaY: number } => has(event, "deltaY")
 
-const inputs = ["keydown", "keyup", "mousedown", "mouseup", "wheel", "pointerdown", "pointerup", "click", "auxclick", "contextmenu"] as const
+const inputs = [
+  "keydown",
+  "keyup",
+  "mousedown",
+  "mouseup",
+  "wheel",
+  "pointerdown",
+  "pointerup",
+  "click",
+  "auxclick",
+  "contextmenu",
+] as const
 type Input = "key" | "button" | "wheel"
 /** What still belongs to the press that was taken: the page must not see its release or its click either. */
 const tail: Readonly<Record<Input, readonly string[]>> = {
-  key: ["keyup"], button: ["mouseup", "pointerup", "click", "auxclick", "contextmenu"], wheel: ["wheel"],
+  key: ["keyup"],
+  button: ["mouseup", "pointerup", "click", "auxclick", "contextmenu"],
+  wheel: ["wheel"],
 }
 const release = { afterButton: 60, afterWheel: 400, atMost: 2000 }
 
 /** Calls `heard` for each key until it answers true or `stop` is called. Escape and a lost window end it. */
-export function listenForKeys(target: Events, heard: (press: Heard) => boolean, ended: () => void, own: (event: Event) => boolean = () => false): () => void {
+export function listenForKeys(
+  target: Events,
+  heard: (press: Heard) => boolean,
+  ended: () => void,
+  own: (event: Event) => boolean = () => false
+): () => void {
   let listening = true
   let last: Input | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -74,8 +94,13 @@ export function listenForKeys(target: Events, heard: (press: Heard) => boolean, 
       if (event.repeat) return
       last = "key"
       if (event.code === "Escape") return end()
-      tell("key", { key: keyFromEvent(event), code: event.code, label: event.key.length === 1 ? event.key.toUpperCase() : null })
-    } else if (event.type === "mousedown" && isPress(event)) tell("button", { key: keyFromButton(event.button), code: null, label: null })
+      tell("key", {
+        key: keyFromEvent(event),
+        code: event.code,
+        label: event.key.length === 1 ? event.key.toUpperCase() : null,
+      })
+    } else if (event.type === "mousedown" && isPress(event))
+      tell("button", { key: keyFromButton(event.button), code: null, label: null })
     else if (event.type === "wheel" && isWheel(event)) {
       const key = keyFromWheel(event.deltaY)
       if (key !== null) tell("wheel", { key, code: null, label: null })

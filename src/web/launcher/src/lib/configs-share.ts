@@ -33,8 +33,10 @@ export interface SharingState {
 }
 
 /** What to say when nothing came back though there is a connection. A browser doesn't tell a page why. */
-const silence = "cod2unbound.com doesn’t answer this page, so nothing was sent. It may not take setups from a web page yet. Share it from the CoD2 Unbound app for Mac or Windows, or try again later."
-const stopSilence = "cod2unbound.com doesn’t answer this page, so the setup is still shared. Try again later, or use Ask to remove or correct this setup on its page in Player Setups."
+const silence =
+  "cod2unbound.com doesn’t answer this page, so nothing was sent. It may not take setups from a web page yet. Share it from the CoD2 Unbound app for Mac or Windows, or try again later."
+const stopSilence =
+  "cod2unbound.com doesn’t answer this page, so the setup is still shared. Try again later, or use Ask to remove or correct this setup on its page in Player Setups."
 
 export class Sharing {
   readonly #configs: Configs
@@ -47,7 +49,13 @@ export class Sharing {
   #silent = false
   state: SharingState = { sheet: null, changes: 0 }
 
-  constructor(configs: Configs, catalog: ConfigCatalog, records: SavedFiles, post: ConfigShareTransport, app: string) {
+  constructor(
+    configs: Configs,
+    catalog: ConfigCatalog,
+    records: SavedFiles,
+    post: ConfigShareTransport,
+    app: string
+  ) {
     this.#configs = configs
     this.#catalog = catalog
     this.#records = records
@@ -91,7 +99,18 @@ export class Sharing {
         // The sheet says that it can't be read.
       }
       const notice = shareNotice(loadout, prepared ? prepared.problem : "unreadable")
-      this.#set({ sheet: { id, loadout, phase: "form", prepared, notice, name: this.#session?.lastName ?? "", url: null, recorded: true } })
+      this.#set({
+        sheet: {
+          id,
+          loadout,
+          phase: "form",
+          prepared,
+          notice,
+          name: this.#session?.lastName ?? "",
+          url: null,
+          recorded: true,
+        },
+      })
     } catch (error) {
       this.#configs.fail("Couldn’t open sharing", error)
     }
@@ -107,7 +126,13 @@ export class Sharing {
     if (!sheet?.prepared || !this.#session || sheet.phase !== "form") return
     this.#set({ sheet: { ...sheet, phase: "sending", notice: null } })
     this.#silent = false
-    const result = await this.#session.share(sheet.id, sheet.prepared, sheet.name, this.#configs.dialect, this.#app)
+    const result = await this.#session.share(
+      sheet.id,
+      sheet.prepared,
+      sheet.name,
+      this.#configs.dialect,
+      this.#app
+    )
     const now = this.state.sheet ?? sheet
     if (!result) return this.#set({ sheet: { ...now, phase: "form" } })
     if (result.outcome === "sent") {
@@ -116,7 +141,14 @@ export class Sharing {
     }
     this.#configs.count("error shown", { kind: "a setup could not be shared" })
     const notice = shareNotice(sheet.loadout, result.outcome)
-    this.#set({ sheet: { ...now, phase: "form", notice: notice && result.outcome === "unreachable" && this.#shut ? { ...notice, message: silence } : notice } })
+    this.#set({
+      sheet: {
+        ...now,
+        phase: "form",
+        notice:
+          notice && result.outcome === "unreachable" && this.#shut ? { ...notice, message: silence } : notice,
+      },
+    })
   }
 
   async stop(id: string, loadout: string): Promise<void> {

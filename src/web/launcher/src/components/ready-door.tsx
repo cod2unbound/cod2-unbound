@@ -6,7 +6,12 @@ import { loadPart } from "@/lib/load-part"
 import type { ServerClaims } from "@/lib/server-state"
 
 export interface ReadyProps {
-  readonly target: { readonly address: string; readonly name: string; readonly dialect: "stock" | "cod2x"; readonly claims: ServerClaims }
+  readonly target: {
+    readonly address: string
+    readonly name: string
+    readonly dialect: "stock" | "cod2x"
+    readonly claims: ServerClaims
+  }
   readonly choices: JoinChoices
   /** Asks the server once more. */
   readonly onAgain: () => void
@@ -22,10 +27,15 @@ export function ReadyDoor(props: ReadyProps) {
   useEffect(() => {
     if (opened) return
     let here = true
-    loadPart(() => import("@/components/configs")).then(({ openReady }) => openReady()).then(part => {
-      opened = part
-      if (here) setReady(true)
-    }, () => undefined)
+    loadPart(() => import("@/components/configs"))
+      .then(({ openReady }) => openReady())
+      .then(
+        (part) => {
+          opened = part
+          if (here) setReady(true)
+        },
+        () => undefined
+      )
     return () => {
       here = false
     }

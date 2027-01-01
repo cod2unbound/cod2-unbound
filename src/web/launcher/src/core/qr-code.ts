@@ -25,7 +25,8 @@ for (let index = 0, value = 1; index < 255; index++) {
   logs[value] = index
   value = (value << 1) ^ (value & 128 ? 0x11d : 0)
 }
-const times = (left: number, right: number): number => (left && right ? powers[(logs[left]! + logs[right]!) % 255]! : 0)
+const times = (left: number, right: number): number =>
+  left && right ? powers[(logs[left]! + logs[right]!) % 255]! : 0
 
 function correction(data: readonly number[], count: number): number[] {
   let divisor = [1]
@@ -45,19 +46,29 @@ function correction(data: readonly number[], count: number): number[] {
 function codewords(text: Uint8Array, { correction: count, blocks }: (typeof shapes)[number]): number[] {
   const room = blocks.reduce((sum: number, size) => sum + size, 0)
   // Four bits "bytes", eight bits of length, the bytes, and four bits of end: always whole bytes together.
-  const nibbles = [4, text.length >> 4, text.length & 15, ...Array.from(text).flatMap(byte => [byte >> 4, byte & 15]), 0]
-  const data = Array.from({ length: nibbles.length / 2 }, (_, at) => nibbles[at * 2]! * 16 + nibbles[at * 2 + 1]!)
+  const nibbles = [
+    4,
+    text.length >> 4,
+    text.length & 15,
+    ...Array.from(text).flatMap((byte) => [byte >> 4, byte & 15]),
+    0,
+  ]
+  const data = Array.from(
+    { length: nibbles.length / 2 },
+    (_, at) => nibbles[at * 2]! * 16 + nibbles[at * 2 + 1]!
+  )
   for (let fill = 0xec; data.length < room; fill ^= 0xec ^ 0x11) data.push(fill)
   let from = 0
-  const parts = blocks.map(size => data.slice(from, (from += size)))
-  const corrections = parts.map(part => correction(part, count))
-  const woven = (rows: readonly number[][]): number[] => rows[0]!.flatMap((_, column) => rows.map(row => row[column]!))
+  const parts = blocks.map((size) => data.slice(from, (from += size)))
+  const corrections = parts.map((part) => correction(part, count))
+  const woven = (rows: readonly number[][]): number[] =>
+    rows[0]!.flatMap((_, column) => rows.map((row) => row[column]!))
   return [...woven(parts), ...woven(corrections)]
 }
 
 const masks: readonly ((row: number, column: number) => boolean)[] = [
   (row, column) => (row + column) % 2 === 0,
-  row => row % 2 === 0,
+  (row) => row % 2 === 0,
   (_, column) => column % 3 === 0,
   (row, column) => (row + column) % 3 === 0,
   (row, column) => (Math.floor(row / 2) + Math.floor(column / 3)) % 2 === 0,
@@ -80,7 +91,12 @@ class Grid {
       this.#set(6, at, at % 2 === 0)
       this.#set(at, 6, at % 2 === 0)
     }
-    for (const [row, column] of [[3, 3], [3, last - 3], [last - 3, 3]] as const) this.#rings(row, column, 4, 2)
+    for (const [row, column] of [
+      [3, 3],
+      [3, last - 3],
+      [last - 3, 3],
+    ] as const)
+      this.#rings(row, column, 4, 2)
     if (version > 1) this.#rings(last - 6, last - 6, 2, 1)
     this.format(0)
   }
@@ -144,7 +160,10 @@ class Grid {
   trouble(): number {
     const { size, dark } = this
     const lines = Array.from({ length: size }, (_, line) => [
-      dark.slice(line * size, (line + 1) * size).map(Number).join(""),
+      dark
+        .slice(line * size, (line + 1) * size)
+        .map(Number)
+        .join(""),
       Array.from({ length: size }, (_, at) => Number(dark[at * size + line])).join(""),
     ]).flat()
     let sum = 0
@@ -155,7 +174,8 @@ class Grid {
     for (let row = 0; row + 1 < size; row++)
       for (let column = 0; column + 1 < size; column++) {
         const at = row * size + column
-        if (dark[at] === dark[at + 1] && dark[at] === dark[at + size] && dark[at] === dark[at + size + 1]) sum += 3
+        if (dark[at] === dark[at + 1] && dark[at] === dark[at + size] && dark[at] === dark[at + size + 1])
+          sum += 3
       }
     const share = dark.filter(Boolean).length / dark.length
     return sum + 10 * Math.floor(Math.abs(share * 100 - 50) / 5)
@@ -164,7 +184,10 @@ class Grid {
 
 export function qrCode(text: string): QrCode {
   const bytes = utf8Bytes(text)
-  const version = shapes.findIndex(({ blocks }) => blocks.reduce((sum: number, size) => sum + size, 0) >= bytes.length + 2) + 1
+  const version =
+    shapes.findIndex(
+      ({ blocks }) => blocks.reduce((sum: number, size) => sum + size, 0) >= bytes.length + 2
+    ) + 1
   if (version === 0) throw new RangeError("Too long for this code")
   const words = codewords(bytes, shapes[version - 1]!)
   const grids = masks.map((_, which) => {

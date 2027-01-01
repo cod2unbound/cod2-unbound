@@ -45,7 +45,12 @@ export class IwdDirectory {
     for (let index = 0, offset = 0; index < count; index++) {
       if (offset + 46 > size || directory.getUint32(offset, true) !== 0x02014b50) return null
       const nameSize = directory.getUint16(offset + 28, true)
-      const next = offset + 46 + nameSize + directory.getUint16(offset + 30, true) + directory.getUint16(offset + 32, true)
+      const next =
+        offset +
+        46 +
+        nameSize +
+        directory.getUint16(offset + 30, true) +
+        directory.getUint16(offset + 32, true)
       if (nameSize === 0 || next > size) return null
       const name = utf8Text(new Uint8Array(directory.buffer, offset + 46, nameSize))
       if (!entries.has(name.toLowerCase())) {
@@ -79,7 +84,10 @@ export class IwdDirectory {
     return expanded && new Blob([expanded as Uint8Array<ArrayBuffer>])
   }
 
-  async #packed(name: string, limit: number): Promise<{ method: number; body: Blob; expanded: number } | null> {
+  async #packed(
+    name: string,
+    limit: number
+  ): Promise<{ method: number; body: Blob; expanded: number } | null> {
     const entry = this.#entries.get(name.toLowerCase())
     if (entry === undefined || (entry.method !== 0 && entry.method !== 8)) return null
     if (entry.expanded > limit || entry.compressed > limit || entry.offset + 30 > this.#file.size) return null

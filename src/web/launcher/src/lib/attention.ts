@@ -32,7 +32,9 @@ interface FilesEnvironment {
 export async function room(env: Pick<AttentionEnvironment, "navigator"> = pageEnv): Promise<Room | null> {
   try {
     const { usage, quota } = await siteEstimate(env.navigator.storage)
-    return usage === undefined || quota === undefined ? null : { used: usage, left: Math.max(0, quota - usage) }
+    return usage === undefined || quota === undefined
+      ? null
+      : { used: usage, left: Math.max(0, quota - usage) }
   } catch {
     return null
   }
@@ -41,19 +43,30 @@ export async function room(env: Pick<AttentionEnvironment, "navigator"> = pageEn
 /** How many of the copied game files are gone or cut short. */
 export async function missingFiles(env: Pick<AttentionEnvironment, "Cod2Fs"> = pageEnv): Promise<number> {
   const meta = env.Cod2Fs.hasOpfs() ? await env.Cod2Fs.getCacheMeta().catch(() => null) : null
-  const whole = await Promise.all((meta?.files ?? []).map(file =>
-    env.Cod2Fs.readCached(file).then(({ size }) => size === file.size, () => false)))
-  return whole.filter(found => !found).length
+  const whole = await Promise.all(
+    (meta?.files ?? []).map((file) =>
+      env.Cod2Fs.readCached(file).then(
+        ({ size }) => size === file.size,
+        () => false
+      )
+    )
+  )
+  return whole.filter((found) => !found).length
 }
 
 /** Whether the game finds its files: copied ones, or those that this site brings itself. What can't be told counts as yes. */
-export async function gameFilesHere(folders: readonly string[], env: FilesEnvironment = pageEnv): Promise<boolean> {
+export async function gameFilesHere(
+  folders: readonly string[],
+  env: FilesEnvironment = pageEnv
+): Promise<boolean> {
   // Then the folder is chosen when the game starts.
   if (env.document.body.dataset.storage === "direct" || !env.Cod2Fs.hasOpfs()) return true
   try {
     if ((await env.Cod2Fs.getCacheMeta())?.files.length) return true
-    const lists = await Promise.all(folders.map(folder => env.HostedAssets.manifest(new URL(`${folder}game-data/`, env.document.baseURI))))
-    return lists.every(list => list !== null)
+    const lists = await Promise.all(
+      folders.map((folder) => env.HostedAssets.manifest(new URL(`${folder}game-data/`, env.document.baseURI)))
+    )
+    return lists.every((list) => list !== null)
   } catch {
     return true
   }
@@ -61,7 +74,11 @@ export async function gameFilesHere(folders: readonly string[], env: FilesEnviro
 
 /** About how much, in the words of the boards: 40 MB, 38 GB. */
 export const about = (bytes: number): string =>
-  bytes >= 1e10 ? `${Math.round(bytes / 1e9)} GB` : bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${bytes > 0 ? Math.max(1, Math.round(bytes / 1e6)) : 0} MB`
+  bytes >= 1e10
+    ? `${Math.round(bytes / 1e9)} GB`
+    : bytes >= 1e9
+      ? `${(bytes / 1e9).toFixed(1)} GB`
+      : `${bytes > 0 ? Math.max(1, Math.round(bytes / 1e6)) : 0} MB`
 
 export async function attention(env: AttentionEnvironment = pageEnv): Promise<Attention | null> {
   const missing = await missingFiles(env)
@@ -71,5 +88,9 @@ export async function attention(env: AttentionEnvironment = pageEnv): Promise<At
   }
   const free = await room(env)
   if (free === null || free.left >= littleRoom) return null
-  return { kind: "storage", title: "Storage is nearly full", spoken: `This browser has about ${about(free.left)} left for this site. Open Game Data settings` }
+  return {
+    kind: "storage",
+    title: "Storage is nearly full",
+    spoken: `This browser has about ${about(free.left)} left for this site. Open Game Data settings`,
+  }
 }

@@ -41,7 +41,11 @@ function split(path: string): { folder: string; name: string } {
   return { folder: path.slice(0, Math.max(at, 0)), name: path.slice(at + 1) }
 }
 
-async function writeFile(folder: FileSystemDirectoryHandle, name: string, data: Uint8Array | Blob): Promise<void> {
+async function writeFile(
+  folder: FileSystemDirectoryHandle,
+  name: string,
+  data: Uint8Array | Blob
+): Promise<void> {
   // The browser writes a copy and puts it in place on close, so a page that goes away leaves the old contents.
   const stream = await (await folder.getFileHandle(name, { create: true })).createWritable()
   try {
@@ -74,7 +78,7 @@ export class ProfileFiles implements SavedFolders {
         this.#running = true
         return run()
       }
-      const outcome = await locks.request(gameLock, { ifAvailable: true }, async lock => {
+      const outcome = await locks.request(gameLock, { ifAvailable: true }, async (lock) => {
         this.#running = !lock
         return lock ? { value: await run() } : null
       })
@@ -95,11 +99,12 @@ export class ProfileFiles implements SavedFolders {
   /** Waits a moment for a short holder, then calls whoever still has the lock the game. */
   async #busy(): Promise<boolean> {
     const { locks } = this.#env.navigator
-    if (this.#running) return locks.request(gameLock, { ifAvailable: true }, async lock => !lock)
+    if (this.#running) return locks.request(gameLock, { ifAvailable: true }, async (lock) => !lock)
     try {
       return await locks.request(gameLock, { signal: AbortSignal.timeout(patience) }, async () => false)
     } catch (error) {
-      if (error instanceof DOMException && (error.name === "AbortError" || error.name === "TimeoutError")) return true
+      if (error instanceof DOMException && (error.name === "AbortError" || error.name === "TimeoutError"))
+        return true
       throw error
     }
   }
@@ -107,7 +112,7 @@ export class ProfileFiles implements SavedFolders {
   async read(path: string): Promise<Uint8Array | null> {
     const { folder, name } = split(path)
     const handle = await orNull(this.#folder(folder))
-    const file = handle && await orNull(handle.getFileHandle(name))
+    const file = handle && (await orNull(handle.getFileHandle(name)))
     return file ? new Uint8Array(await (await file.getFile()).arrayBuffer()) : null
   }
 
@@ -146,18 +151,20 @@ export class ProfileFiles implements SavedFolders {
   async folders(path: string): Promise<readonly string[]> {
     const names: string[] = []
     for (const [name, handle] of await this.#entries(path))
-      if (isFolder(handle) && !await orNull(handle.getFileHandle(unfinished))) names.push(name)
+      if (isFolder(handle) && !(await orNull(handle.getFileHandle(unfinished)))) names.push(name)
     return names
   }
 
   async files(path: string): Promise<readonly string[]> {
-    return (await this.#entries(path)).flatMap(([name, handle]) => handle.kind === "file" ? [name] : [])
+    return (await this.#entries(path)).flatMap(([name, handle]) => (handle.kind === "file" ? [name] : []))
   }
 
   /** The files of a folder themselves: names, sizes and dates now, what is in them when somebody reads it. */
   async open(path: string): Promise<readonly File[]> {
-    const opened = await Promise.all((await this.#entries(path)).map(([, handle]) => isFile(handle) ? orNull(handle.getFile()) : null))
-    return opened.filter(file => file !== null)
+    const opened = await Promise.all(
+      (await this.#entries(path)).map(([, handle]) => (isFile(handle) ? orNull(handle.getFile()) : null))
+    )
+    return opened.filter((file) => file !== null)
   }
 
   moveFolder(from: string, to: string): Promise<void> {
@@ -167,7 +174,7 @@ export class ProfileFiles implements SavedFolders {
       const parent = await this.#folder(folder, true)
       const old = await orNull(parent.getDirectoryHandle(name))
       if (old) {
-        if (!await orNull(old.getFileHandle(unfinished))) throw new ConfigProfileError("alreadyExists")
+        if (!(await orNull(old.getFileHandle(unfinished)))) throw new ConfigProfileError("alreadyExists")
         await parent.removeEntry(name, { recursive: true })
       }
       await this.write(`${to}/${unfinished}`, new Uint8Array())
@@ -191,7 +198,11 @@ export class ProfileFiles implements SavedFolders {
     return this.exclusive(async () => {
       if (this.#running) return
       for (const [name, handle] of await this.#entries(path))
-        if (isFolder(handle) && (name.startsWith(staging) || await orNull(handle.getFileHandle(unfinished)))) await this.removeFolder(`${path}/${name}`)
+        if (
+          isFolder(handle) &&
+          (name.startsWith(staging) || (await orNull(handle.getFileHandle(unfinished))))
+        )
+          await this.removeFolder(`${path}/${name}`)
     })
   }
 
@@ -202,7 +213,7 @@ export class ProfileFiles implements SavedFolders {
   async #copy(from: string, to: string): Promise<void> {
     for (const [name, handle] of await this.#entries(from)) {
       if (isFolder(handle)) await this.#copy(`${from}/${name}`, `${to}/${name}`)
-      else await this.write(`${to}/${name}`, await this.read(`${from}/${name}`) ?? new Uint8Array())
+      else await this.write(`${to}/${name}`, (await this.read(`${from}/${name}`)) ?? new Uint8Array())
     }
   }
 
@@ -215,7 +226,8 @@ export class ProfileFiles implements SavedFolders {
 
   async #folder(path: string, create = false): Promise<FileSystemDirectoryHandle> {
     let folder = await this.#env.Cod2Fs.opfsHomeDir(create)
-    for (const name of path.split("/").filter(part => part !== "")) folder = await folder.getDirectoryHandle(name, { create })
+    for (const name of path.split("/").filter((part) => part !== ""))
+      folder = await folder.getDirectoryHandle(name, { create })
     return folder
   }
 }
@@ -266,7 +278,7 @@ export class RecordFiles implements SavedFiles {
 
   async #file(path: string): Promise<File | null> {
     const folder = await orNull(this.#folder())
-    const handle = folder && await orNull(folder.getFileHandle(path))
+    const handle = folder && (await orNull(folder.getFileHandle(path)))
     return handle && handle.getFile()
   }
 
@@ -276,4 +288,5 @@ export class RecordFiles implements SavedFiles {
 }
 
 const isFile = (handle: FileSystemHandle): handle is FileSystemFileHandle => handle.kind === "file"
-const isFolder = (handle: FileSystemHandle): handle is FileSystemDirectoryHandle => handle.kind === "directory"
+const isFolder = (handle: FileSystemHandle): handle is FileSystemDirectoryHandle =>
+  handle.kind === "directory"

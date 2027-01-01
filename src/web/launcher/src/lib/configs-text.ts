@@ -34,19 +34,27 @@ function settingLines(document: ConfigDocument, starts: readonly number[]): Map<
   for (const { kind, tokens, span } of document.commands) {
     while (line + 1 < starts.length && starts[line + 1]! <= span.start) line++
     const name = kind === "setting" ? tokens[1]?.text.toLowerCase() : undefined
-    if (name !== undefined) lines.set(line, [...lines.get(line) ?? [], name])
+    if (name !== undefined) lines.set(line, [...(lines.get(line) ?? []), name])
   }
   return lines
 }
 
-export function configLines(text: string, { document, issues }: ConfigTextReview, changed: ReadonlySet<string>, broken: ReadonlySet<string>): TextLine[] {
+export function configLines(
+  text: string,
+  { document, issues }: ConfigTextReview,
+  changed: ReadonlySet<string>,
+  broken: ReadonlySet<string>
+): TextLine[] {
   const lines = text.split("\n")
   const starts = [0, ...[...text.matchAll(/\n/g)].map(({ index }) => index + 1)]
   const settings = document ? settingLines(document, starts) : new Map<number, string[]>()
   const wrong = new Set(issues.filter(({ blocking }) => blocking).map(({ line }) => line - 1))
   return lines.map((line, index) => {
     const names = settings.get(index) ?? []
-    const isBroken = wrong.has(index) || names.some(name => broken.has(name))
-    return { runs: split(line, isBroken), mark: isBroken ? "broken" : names.some(name => changed.has(name)) ? "changed" : null }
+    const isBroken = wrong.has(index) || names.some((name) => broken.has(name))
+    return {
+      runs: split(line, isBroken),
+      mark: isBroken ? "broken" : names.some((name) => changed.has(name)) ? "changed" : null,
+    }
   })
 }

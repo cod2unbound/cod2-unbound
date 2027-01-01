@@ -8,8 +8,26 @@ export const privateMark = "[Private connection or key details omitted]"
 export const addressMark = "[address omitted]"
 
 const privateWords = [
-  "password", "passwd", "cdkey", "cd_key", "codkey", "cd key", "cd-key", "rcon", "login", "token",
-  "secret", "cl_hwid", "apikey", "api_key", "authorization", "getkeyauthorize", "getchallenge", "userinfo", "cod2x://", "cod2://",
+  "password",
+  "passwd",
+  "cdkey",
+  "cd_key",
+  "codkey",
+  "cd key",
+  "cd-key",
+  "rcon",
+  "login",
+  "token",
+  "secret",
+  "cl_hwid",
+  "apikey",
+  "api_key",
+  "authorization",
+  "getkeyauthorize",
+  "getchallenge",
+  "userinfo",
+  "cod2x://",
+  "cod2://",
 ]
 const identifiers = /\b(hwid\d*|serial(?:[ _-]*number)?|machine[ _-]*guid)\b/i
 
@@ -17,7 +35,9 @@ const identifiers = /\b(hwid\d*|serial(?:[ _-]*number)?|machine[ _-]*guid)\b/i
 export function containsKey(text: string): boolean {
   if (/codkey/i.test(text)) return true
   // Looked for from every place, so that letters in front cannot hide a key.
-  return [...text.matchAll(/(?<![A-Za-z0-9])(?=((?:[A-Za-z0-9]{4}[- ]?){4}[A-Fa-f0-9]{4})(?![A-Za-z0-9]))/g)].some(([, key = ""]) => validKey(key))
+  return [
+    ...text.matchAll(/(?<![A-Za-z0-9])(?=((?:[A-Za-z0-9]{4}[- ]?){4}[A-Fa-f0-9]{4})(?![A-Za-z0-9]))/g),
+  ].some(([, key = ""]) => validKey(key))
 }
 
 /** The same with color codes inside the key. */
@@ -25,12 +45,16 @@ export const carriesKey = (text: string): boolean => containsKey(text) || contai
 
 export function hasPrivateWord(line: string): boolean {
   const plain = withoutColors(line)
-  return privateWords.some(word => plain.toLowerCase().includes(word)) || identifiers.test(plain)
+  return privateWords.some((word) => plain.toLowerCase().includes(word)) || identifiers.test(plain)
 }
 
 function isPrivate(line: string, secrets: readonly string[]): boolean {
   const plain = withoutColors(line)
-  return hasPrivateWord(line) || carriesKey(line) || secrets.some(secret => secret !== "" && (line.includes(secret) || plain.includes(secret)))
+  return (
+    hasPrivateWord(line) ||
+    carriesKey(line) ||
+    secrets.some((secret) => secret !== "" && (line.includes(secret) || plain.includes(secret)))
+  )
 }
 
 const addresses: readonly RegExp[] = [
@@ -62,9 +86,17 @@ export function hideHomes(text: string, home = ""): string {
 export function redactReport(text: string, home = ""): string | null {
   if (carriesKey(text)) return null
   const shorter = home !== "" && home !== "/" ? text.replaceAll(home, "~") : text
-  const redacted = shorter.replaceAll(/\/Users\/[^/\s"'<>:]+/gi, "~").split("\n").filter(line =>
-    !/^\s*(command|command ?line|cmdline|arguments|argv|args)\s*[:=]/i.test(line) &&
-    !/\+(set|seta|exec|connect|password|demo)\b/i.test(line) && !hasPrivateWord(line)).map(hideAddresses).join("\n")
+  const redacted = shorter
+    .replaceAll(/\/Users\/[^/\s"'<>:]+/gi, "~")
+    .split("\n")
+    .filter(
+      (line) =>
+        !/^\s*(command|command ?line|cmdline|arguments|argv|args)\s*[:=]/i.test(line) &&
+        !/\+(set|seta|exec|connect|password|demo)\b/i.test(line) &&
+        !hasPrivateWord(line)
+    )
+    .map(hideAddresses)
+    .join("\n")
   return containsKey(redacted) ? null : redacted
 }
 
@@ -87,9 +119,12 @@ const passwordPatterns: readonly RegExp[] = [
 
 /** The passwords that a log's lines set or show. */
 export const passwordsIn = (log: string): readonly string[] =>
-  log.split("\n").filter(line => /password|login/i.test(line))
-    .flatMap(line => passwordPatterns.flatMap(pattern => [...line.matchAll(pattern)]))
-    .flatMap(([, ...values]) => values.map(value => (value ?? "").trim())).filter(value => value !== "")
+  log
+    .split("\n")
+    .filter((line) => /password|login/i.test(line))
+    .flatMap((line) => passwordPatterns.flatMap((pattern) => [...line.matchAll(pattern)]))
+    .flatMap(([, ...values]) => values.map((value) => (value ?? "").trim()))
+    .filter((value) => value !== "")
 
 /** What a crash report says went wrong. */
 export function crashReason(text: string, name: string): string {

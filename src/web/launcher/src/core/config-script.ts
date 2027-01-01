@@ -28,10 +28,12 @@ export function catalogNames(catalog: ConfigCatalog): ConfigNames {
       if (!variant) return null
       const flags = variant.sites.reduce((all, site) => all | conservativeFlags(site), variant.flags)
       return {
-        archived: (flags & 1) !== 0 && variant.sites.every(site => protectionKnown(site) && (conservativeFlags(site) & 1) !== 0),
+        archived:
+          (flags & 1) !== 0 &&
+          variant.sites.every((site) => protectionKnown(site) && (conservativeFlags(site) & 1) !== 0),
         cheatProtected: (flags & 128) !== 0,
         readOnly: (flags & 64) !== 0,
-        writeProtected: (flags & 16) !== 0 || variant.sites.some(site => !protectionKnown(site)),
+        writeProtected: (flags & 16) !== 0 || variant.sites.some((site) => !protectionKnown(site)),
       }
     },
     command(name, dialect) {
@@ -42,16 +44,61 @@ export function catalogNames(catalog: ConfigCatalog): ConfigNames {
 }
 
 const reservedCommands: ReadonlySet<string> = new Set([
-  "toggle", "togglep", "reset", "setfromdvar", "increase", "decrease", "wait",
-  "connect", "reconnect", "disconnect", "quit", "rcon", "openscriptmenu", "match", "mr", "say", "say_team", "tell",
-  "cmd", "callvote", "vote", "voicechat", "voiceteamchat", "mp_quickmessage", "writeconfig", "writedefaults",
-  "condump", "record", "screenshot", "screenshotjpeg",
+  "toggle",
+  "togglep",
+  "reset",
+  "setfromdvar",
+  "increase",
+  "decrease",
+  "wait",
+  "connect",
+  "reconnect",
+  "disconnect",
+  "quit",
+  "rcon",
+  "openscriptmenu",
+  "match",
+  "mr",
+  "say",
+  "say_team",
+  "tell",
+  "cmd",
+  "callvote",
+  "vote",
+  "voicechat",
+  "voiceteamchat",
+  "mp_quickmessage",
+  "writeconfig",
+  "writedefaults",
+  "condump",
+  "record",
+  "screenshot",
+  "screenshotjpeg",
 ])
 const executableNames: ReadonlySet<string> = new Set([
-  "connect", "reconnect", "quit", "rcon", "openscriptmenu", "match", "mr", "say", "say_team",
-  "wait", "toggle", "togglep", "setfromdvar", "writeconfig",
+  "connect",
+  "reconnect",
+  "quit",
+  "rcon",
+  "openscriptmenu",
+  "match",
+  "mr",
+  "say",
+  "say_team",
+  "wait",
+  "toggle",
+  "togglep",
+  "setfromdvar",
+  "writeconfig",
 ])
-const executableKinds: ReadonlySet<string> = new Set(["setting", "bind", "exec", "vstr", "unbind", "unbindall"])
+const executableKinds: ReadonlySet<string> = new Set([
+  "setting",
+  "bind",
+  "exec",
+  "vstr",
+  "unbind",
+  "unbindall",
+])
 
 const alone = (command: ConfigCommand, document: ConfigDocument): ConfigDocument =>
   new ConfigDocument(document.commandBytes(command), document.dialect)
@@ -62,14 +109,24 @@ export interface ConfigAssignment {
 }
 
 /** The setting a command writes, with or without set in front of it. */
-export function commandAssignment(command: ConfigCommand, document: ConfigDocument, names: ConfigNames,
-  isKnown: (name: string) => boolean): ConfigAssignment | null {
+export function commandAssignment(
+  command: ConfigCommand,
+  document: ConfigDocument,
+  names: ConfigNames,
+  isKnown: (name: string) => boolean
+): ConfigAssignment | null {
   const { tokens, kind } = command
   const explicit = kind === "setting"
   if (tokens.length < (explicit ? 3 : 2)) return null
   const name = tokens[explicit ? 1 : 0]!.text.toLowerCase()
-  if (!explicit && (kind !== "unknown" || names.command(name, document.dialect) !== null || reservedCommands.has(name) ||
-    (names.setting(name, document.dialect) === null && !isKnown(name)))) return null
+  if (
+    !explicit &&
+    (kind !== "unknown" ||
+      names.command(name, document.dialect) !== null ||
+      reservedCommands.has(name) ||
+      (names.setting(name, document.dialect) === null && !isKnown(name)))
+  )
+    return null
   const value = alone(command, document).effectiveSettingBytes(name)
   return value && { name, value }
 }
@@ -78,7 +135,7 @@ export const commandBinding = (command: ConfigCommand, document: ConfigDocument)
   command.tokens.length < 3 ? null : alone(command, document).effectiveBindBytes(command.tokens[1]!.text)
 
 export function bindingWasTruncated(command: ConfigCommand): boolean {
-  const values = command.tokens.slice(2).map(token => token.value)
+  const values = command.tokens.slice(2).map((token) => token.value)
   if (values.length === 1) return values[0]!.length > 1023
   const spaces = Math.max(0, values.length - 1)
   return values.reduce((length, value) => length + value.length + (value.includes(32) ? 2 : 0), spaces) > 1023
@@ -90,12 +147,19 @@ export function looksExecutable(bytes: Uint8Array, dialect: ConfigDialect): bool
   const command = populated[0]
   if (!command || populated.length > 1) return populated.length > 1
   const { name, kind } = command
-  return /^[+-]/.test(name) || isCredentialName(name) || name.includes("login") || executableKinds.has(kind) || executableNames.has(name)
+  return (
+    /^[+-]/.test(name) ||
+    isCredentialName(name) ||
+    name.includes("login") ||
+    executableKinds.has(kind) ||
+    executableNames.has(name)
+  )
 }
 
 /** The file an exec runs, inside the game's folder, or null when the name leaves it. */
 export function execPath(bytes: Uint8Array): string | null {
-  if (bytes.length === 0 || bytes.length > 63 || bytes.some(value => value < 32 || value >= 127)) return null
+  if (bytes.length === 0 || bytes.length > 63 || bytes.some((value) => value < 32 || value >= 127))
+    return null
   const name = latin1(bytes).replaceAll("\\", "/")
   if (name.startsWith("/") || name.endsWith("/") || name.includes("..") || /[:%?#]/.test(name)) return null
   const segments = name.split("/").filter(Boolean)

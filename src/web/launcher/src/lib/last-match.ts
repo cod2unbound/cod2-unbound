@@ -29,7 +29,7 @@ async function statsFolder(env: MatchEnvironment): Promise<FileSystemDirectoryHa
 export async function matchSummaries(env: MatchEnvironment = pageEnv): Promise<readonly MatchSummary[]> {
   try {
     const folder = await statsFolder(env)
-    const file = folder && await folder.getFileHandle(fileName)
+    const file = folder && (await folder.getFileHandle(fileName))
     return file ? await readMatches(await file.getFile()) : []
   } catch (error) {
     if (missing(error)) return []
@@ -69,7 +69,9 @@ export function lastMatch(matches: readonly MatchSummary[], now = new Date()): L
     endedAt: match.endedAt,
     map: match.map,
     title: [mapName(match.map), modeName(match.mode)].join(" · "),
-    when: [matchDay(match.endedAt, now), matchDuration(match.durationSeconds)].filter(part => part !== "").join(" · "),
+    when: [matchDay(match.endedAt, now), matchDuration(match.durationSeconds)]
+      .filter((part) => part !== "")
+      .join(" · "),
     ping: match.pingAverageMS === null ? "Not measured" : `${Math.round(match.pingAverageMS)} ms`,
     connection: matchConnection(match),
     slow: ranSlowly(match),

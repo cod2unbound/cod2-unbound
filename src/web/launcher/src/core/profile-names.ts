@@ -7,10 +7,11 @@ export function profileIdentifier(name: string, existing: readonly string[]): st
   let stem = ""
   for (const character of name.normalize("NFKD")) {
     if (/[A-Za-z0-9]/.test(character)) stem += character
-    else if (/[._\s-]/.test(character) && stem !== "" && !stem.endsWith("_")) stem += character === "." || character === "-" ? character : "_"
+    else if (/[._\s-]/.test(character) && stem !== "" && !stem.endsWith("_"))
+      stem += character === "." || character === "-" ? character : "_"
   }
   stem = stem.replace(/[._-]+$/, "").slice(0, 36) || "Loadout"
-  const reserved = new Set(existing.map(item => item.toLowerCase()))
+  const reserved = new Set(existing.map((item) => item.toLowerCase()))
   let candidate = stem
   for (let suffix = 2; reserved.has(candidate.toLowerCase()) || !isSafeFileName(candidate); suffix++) {
     const tail = `_${suffix}`
@@ -22,7 +23,8 @@ export function profileIdentifier(name: string, existing: readonly string[]): st
 export function copyName(name: string, existing: readonly string[]): string {
   const stem = `Copy of ${name}`
   let result = stem
-  for (let suffix = 2; existing.some(item => sameName.compare(item, result) === 0); suffix++) result = `${stem} ${suffix}`
+  for (let suffix = 2; existing.some((item) => sameName.compare(item, result) === 0); suffix++)
+    result = `${stem} ${suffix}`
   return result
 }
 
@@ -30,5 +32,7 @@ export function copyName(name: string, existing: readonly string[]): string {
 export function profileNameProblem(name: string, existing: readonly string[]): string | null {
   const trimmed = name.trim()
   if (trimmed === "") return "Type a name for the loadout."
-  return existing.some(item => sameName.compare(item, trimmed) === 0) ? `You already have a loadout called “${trimmed}”.` : null
+  return existing.some((item) => sameName.compare(item, trimmed) === 0)
+    ? `You already have a loadout called “${trimmed}”.`
+    : null
 }

@@ -7,9 +7,20 @@ import { execPath } from "./config-script.ts"
 // variables, files, waits and loops, inside fixed limits.
 
 export type ConfigChainProblem =
-  | "usesWait" | "waitDisabled" | "nonYieldingRecursion" | "yieldingLoop" | "executionLimit" | "bufferLimit"
-  | "unresolvedVariable" | "unresolvedFile" | "invalidTokens" | "negativeWait" | "releaseTail"
-  | "heldActionWithoutRelease" | "symbolicSetting" | "vstrTooLong"
+  | "usesWait"
+  | "waitDisabled"
+  | "nonYieldingRecursion"
+  | "yieldingLoop"
+  | "executionLimit"
+  | "bufferLimit"
+  | "unresolvedVariable"
+  | "unresolvedFile"
+  | "invalidTokens"
+  | "negativeWait"
+  | "releaseTail"
+  | "heldActionWithoutRelease"
+  | "symbolicSetting"
+  | "vstrTooLong"
 
 export interface ConfigChainIssue {
   readonly problem: ConfigChainProblem
@@ -24,7 +35,13 @@ export interface ConfigChainTrace {
 }
 
 const blocking: ReadonlySet<ConfigChainProblem> = new Set([
-  "nonYieldingRecursion", "yieldingLoop", "executionLimit", "bufferLimit", "invalidTokens", "negativeWait", "vstrTooLong",
+  "nonYieldingRecursion",
+  "yieldingLoop",
+  "executionLimit",
+  "bufferLimit",
+  "invalidTokens",
+  "negativeWait",
+  "vstrTooLong",
 ])
 export const blocksCompilation = (issue: ConfigChainIssue): boolean => blocking.has(issue.problem)
 
@@ -61,7 +78,10 @@ export class ConfigChainMachine {
   readonly #archived = new Set<string>()
   readonly #unsafeArchived = new Set<string>()
 
-  constructor(dialect: ConfigDialect, options: { files?: ReadonlyMap<string, Uint8Array>; waitDisabled?: boolean } = {}) {
+  constructor(
+    dialect: ConfigDialect,
+    options: { files?: ReadonlyMap<string, Uint8Array>; waitDisabled?: boolean } = {}
+  ) {
     this.#dialect = dialect
     this.#files = options.files ?? new Map()
     this.#waitDisabled = options.waitDisabled ?? false
@@ -87,14 +107,17 @@ export class ConfigChainMachine {
     const trace = this.execute(text)
     const issues = [...trace.issues]
     if (held && binding.includes(59)) issues.push({ problem: "releaseTail", name: null })
-    if (trace.commands.slice(held ? 1 : 0).some(tokens => tokens[0]!.value[0] === plus))
+    if (trace.commands.slice(held ? 1 : 0).some((tokens) => tokens[0]!.value[0] === plus))
       issues.push({ problem: "heldActionWithoutRelease", name: null })
     return { ...trace, issues }
   }
 
   execute(bytes: Uint8Array): ConfigChainTrace {
-    const refused = (problem: ConfigChainProblem): ConfigChainTrace =>
-      ({ commands: [], issues: [{ problem, name: null }], complete: false })
+    const refused = (problem: ConfigChainProblem): ConfigChainTrace => ({
+      commands: [],
+      issues: [{ problem, name: null }],
+      complete: false,
+    })
     if (bytes.includes(0)) return refused("invalidTokens")
     if (bytes.length >= bufferLimit) return refused("bufferLimit")
 
@@ -103,7 +126,7 @@ export class ConfigChainMachine {
     let complete = true
     const flag = (problem: ConfigChainProblem, name: string | null = null, unresolved = false) => {
       const issue = { problem, name }
-      if (!issues.some(known => known.problem === problem && known.name === name)) issues.push(issue)
+      if (!issues.some((known) => known.problem === problem && known.name === name)) issues.push(issue)
       if (blocksCompilation(issue) || unresolved) complete = false
     }
 
@@ -153,7 +176,7 @@ export class ConfigChainMachine {
         } else if ((name === "toggle" || name === "togglep") && tokens.length >= 3) {
           const current = latin1(this.#variables.get(argument) ?? new Uint8Array()).toLowerCase()
           const values = tokens.slice(2)
-          const at = values.slice(0, -1).findIndex(token => token.text.toLowerCase() === current)
+          const at = values.slice(0, -1).findIndex((token) => token.text.toLowerCase() === current)
           this.#variables.set(argument, values[at + 1]!.value)
           flag("symbolicSetting", argument)
         } else if (name === "setfromdvar" && tokens.length === 3) {
@@ -183,7 +206,7 @@ export class ConfigChainMachine {
       if (!expansion) continue
       const { label, text } = expansion
       const state = this.state()
-      const previous = frames.findLast(candidate => candidate.label === label && candidate.state === state)
+      const previous = frames.findLast((candidate) => candidate.label === label && candidate.state === state)
       if (previous) {
         flag(previous.epoch === epoch ? "nonYieldingRecursion" : "yieldingLoop")
         break
@@ -201,16 +224,28 @@ export class ConfigChainMachine {
   /** Every variable and its value in one string, to notice when a cycle is back where it started. */
   state(includeArchived = false): string {
     const names = [...this.#variables.keys()].sort(compareText)
-    const values = names.map(name => {
-      const value = latin1(this.#variables.get(name)!)
-      return `${name.length}:${name}${value.length}:${value}`
-    }).join("")
+    const values = names
+      .map((name) => {
+        const value = latin1(this.#variables.get(name)!)
+        return `${name.length}:${name}${value.length}:${value}`
+      })
+      .join("")
     if (!includeArchived) return values
-    return `${values}|${[...this.#archived].sort(compareText).map(name => `${name.length}:${name}`).join("")}`
+    return `${values}|${[...this.#archived]
+      .sort(compareText)
+      .map((name) => `${name.length}:${name}`)
+      .join("")}`
   }
 
   #frame(bytes: Uint8Array, label: string | null, state: string, epoch: number): Frame {
-    return { commands: new ConfigDocument(bytes, this.#dialect).commands, length: bytes.length, label, state, epoch, index: 0 }
+    return {
+      commands: new ConfigDocument(bytes, this.#dialect).commands,
+      length: bytes.length,
+      label,
+      state,
+      epoch,
+      index: 0,
+    }
   }
 
   #recordArchivedValues(): void {

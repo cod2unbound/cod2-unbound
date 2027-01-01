@@ -30,14 +30,31 @@ const unreadable = (): never => {
 }
 
 const sameRecord = (left: ConfigShareRecord, right: ConfigShareRecord): boolean =>
-  left.request === right.request && left.url === right.url && left.token === right.token && left.sent === right.sent &&
-  left.sha256 === right.sha256 && left.name === right.name
+  left.request === right.request &&
+  left.url === right.url &&
+  left.token === right.token &&
+  left.sent === right.sent &&
+  left.sha256 === right.sha256 &&
+  left.name === right.name
 
 function readRecord(value: JsonValue): ConfigShareRecord {
-  const [request, url, token, sent, sha256, name] = ["request", "url", "token", "sent", "sha256", "name"].map(key => member(value, key))
-  if (typeof request !== "number" || !Number.isSafeInteger(request) || typeof url !== "string" || !isShareUrl(url, request) ||
-    typeof token !== "string" || !isDigest(token) || typeof sent !== "string" || !isDay(sent) ||
-    typeof sha256 !== "string" || !isDigest(sha256) || typeof name !== "string") return unreadable()
+  const [request, url, token, sent, sha256, name] = ["request", "url", "token", "sent", "sha256", "name"].map(
+    (key) => member(value, key)
+  )
+  if (
+    typeof request !== "number" ||
+    !Number.isSafeInteger(request) ||
+    typeof url !== "string" ||
+    !isShareUrl(url, request) ||
+    typeof token !== "string" ||
+    !isDigest(token) ||
+    typeof sent !== "string" ||
+    !isDay(sent) ||
+    typeof sha256 !== "string" ||
+    !isDigest(sha256) ||
+    typeof name !== "string"
+  )
+    return unreadable()
   return { request, url, token, sent, sha256, name }
 }
 
@@ -51,15 +68,23 @@ function decode(bytes: Uint8Array | null): ConfigShareRecordFile {
   }
   const name = member(root, "name") ?? null
   const loadouts = member(root, "loadouts")
-  if (member(root, "version") !== 1 || !isObject(loadouts) || (name !== null && typeof name !== "string")) return unreadable()
+  if (member(root, "version") !== 1 || !isObject(loadouts) || (name !== null && typeof name !== "string"))
+    return unreadable()
   return {
     name,
-    loadouts: new Map(Object.entries(loadouts).map(([id, value]) => [isProfileId(id) && id === id.toLowerCase() ? id : unreadable(), readRecord(value)])),
+    loadouts: new Map(
+      Object.entries(loadouts).map(([id, value]) => [
+        isProfileId(id) && id === id.toLowerCase() ? id : unreadable(),
+        readRecord(value),
+      ])
+    ),
   }
 }
 
 const encode = ({ name, loadouts }: ConfigShareRecordFile): Uint8Array =>
-  utf8Bytes(JSON.stringify({ version: 1, ...(name === null ? {} : { name }), loadouts: Object.fromEntries(loadouts) }))
+  utf8Bytes(
+    JSON.stringify({ version: 1, ...(name === null ? {} : { name }), loadouts: Object.fromEntries(loadouts) })
+  )
 
 export class ConfigShareRecords {
   readonly #files: SavedFiles
@@ -75,7 +100,10 @@ export class ConfigShareRecords {
   remember(loadout: string, record: ConfigShareRecord): Promise<void> {
     return this.#files.exclusive(async () => {
       const { loadouts } = await this.#read()
-      await this.#files.write(path, encode({ name: record.name, loadouts: new Map([...loadouts, [loadout.toLowerCase(), record]]) }))
+      await this.#files.write(
+        path,
+        encode({ name: record.name, loadouts: new Map([...loadouts, [loadout.toLowerCase(), record]]) })
+      )
     })
   }
 
@@ -85,7 +113,10 @@ export class ConfigShareRecords {
       const { name, loadouts } = await this.#read()
       const current = loadouts.get(loadout.toLowerCase())
       if (!current || !sameRecord(current, expected)) return false
-      await this.#files.write(path, encode({ name, loadouts: new Map([...loadouts].filter(([id]) => id !== loadout.toLowerCase())) }))
+      await this.#files.write(
+        path,
+        encode({ name, loadouts: new Map([...loadouts].filter(([id]) => id !== loadout.toLowerCase())) })
+      )
       return true
     })
   }

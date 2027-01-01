@@ -11,10 +11,13 @@ const choices = [["default_localize_mp.cfg", "default_mp.cfg"], ["language.cfg"]
 export const gameKeyFiles: readonly string[] = choices.flat()
 
 /** What each key runs before the player's own file, by the texts of the files that were found. */
-export function gameKeys(files: ReadonlyMap<string, Uint8Array>, dialect: ConfigDialect): ReadonlyMap<number, Uint8Array> {
-  const run = choices.flatMap(names => {
+export function gameKeys(
+  files: ReadonlyMap<string, Uint8Array>,
+  dialect: ConfigDialect
+): ReadonlyMap<number, Uint8Array> {
+  const run = choices.flatMap((names) => {
     // An empty file counts as missing.
-    const found = names.find(name => (files.get(name)?.length ?? 0) > 0)
+    const found = names.find((name) => (files.get(name)?.length ?? 0) > 0)
     const text = found === undefined ? undefined : files.get(found)
     return text ? [text, [10]] : []
   })
@@ -29,7 +32,10 @@ export function gameKeys(files: ReadonlyMap<string, Uint8Array>, dialect: Config
 }
 
 /** The game's keys that stay as they are with this file. */
-export function standingKeys(document: ConfigDocument, keys: ReadonlyMap<number, Uint8Array>): ReadonlyMap<number, Uint8Array> {
+export function standingKeys(
+  document: ConfigDocument,
+  keys: ReadonlyMap<number, Uint8Array>
+): ReadonlyMap<number, Uint8Array> {
   if (keys.size === 0) return keys
   const named = new Set<number | null>()
   for (const { kind, tokens } of document.commands) {

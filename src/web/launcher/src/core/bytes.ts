@@ -65,4 +65,5 @@ export function base64Bytes(text: string): Uint8Array | null {
 /** Order by UTF-16 code unit, the same in every browser language. */
 export const compareText = (left: string, right: string): number => (left < right ? -1 : left > right ? 1 : 0)
 
-export const hex = (bytes: Uint8Array): string => Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("")
+export const hex = (bytes: Uint8Array): string =>
+  Array.from(bytes, (value) => value.toString(16).padStart(2, "0")).join("")

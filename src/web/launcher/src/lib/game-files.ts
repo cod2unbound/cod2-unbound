@@ -10,7 +10,10 @@ export interface FileStatus {
 interface FileEnvironment {
   document: Pick<Document, "baseURI" | "body">
   navigator: Pick<Navigator, "storage">
-  Cod2Fs: Pick<typeof Cod2Fs, "hasOpfs" | "getSavedHandle" | "queryHandlePermission" | "inspectInstall" | "getCacheMeta" | "readCached">
+  Cod2Fs: Pick<
+    typeof Cod2Fs,
+    "hasOpfs" | "getSavedHandle" | "queryHandlePermission" | "inspectInstall" | "getCacheMeta" | "readCached"
+  >
   HostedAssets: Pick<typeof HostedAssets, "diskDirectory" | "manifest">
 }
 
@@ -48,13 +51,16 @@ export async function checkFiles(
   verify: boolean,
   paired: boolean,
   isCurrent = () => true,
-  env: FileEnvironment = { document, navigator, Cod2Fs, HostedAssets },
+  env: FileEnvironment = { document, navigator, Cod2Fs, HostedAssets }
 ): Promise<FileStatus | null> {
   const direct = env.document.body.dataset.storage === "direct"
   let folderBytes = 0
   let total = 0
   const done = (text: string, state: FileStatus["state"] = "none"): FileStatus => ({
-    text, state, bytes: total, folderBytes,
+    text,
+    state,
+    bytes: total,
+    folderBytes,
   })
   try {
     if (!isCurrent()) return null
@@ -63,7 +69,8 @@ export async function checkFiles(
       if (handle) {
         if (!verify) return done("A game folder is saved. The game reads it directly.", "ok")
         const permission = await env.Cod2Fs.queryHandlePermission(handle)
-        if (permission !== "granted") return done("Choose the folder again in Set Up Again to allow access.", "warn")
+        if (permission !== "granted")
+          return done("Choose the folder again in Set Up Again to allow access.", "warn")
         if (!isCurrent()) return null
         const install = await env.Cod2Fs.inspectInstall(handle)
         return done(install.files.length + " game files found in the selected folder.", "ok")
@@ -88,11 +95,18 @@ export async function checkFiles(
     for (const size of saved.values()) total += size
     const summary = bytes(total) + " saved in this browser."
     if (folderBytes && !saved.size) {
-      return done(`${bytes(total)} in this browser’s storage on this computer, ${cached?.from === "steam" ? "fetched from Steam" : "copied from your own folder"}.` +
-        (verify ? " All saved file sizes match." : ""), "ok")
+      return done(
+        `${bytes(total)} in this browser’s storage on this computer, ${cached?.from === "steam" ? "fetched from Steam" : "copied from your own folder"}.` +
+          (verify ? " All saved file sizes match." : ""),
+        "ok"
+      )
     }
-    if (!verify) return done(saved.size ? summary + " Check Files compares archive sizes with this site’s file list." :
-      "No game files saved yet. Check Files looks for files on this site.")
+    if (!verify)
+      return done(
+        saved.size
+          ? summary + " Check Files compares archive sizes with this site’s file list."
+          : "No game files saved yet. Check Files looks for files on this site."
+      )
 
     const paths = paired ? ["stock/", "cod2x/"] : [""]
     const complete: boolean[] = []
@@ -101,21 +115,35 @@ export async function checkFiles(
       if (!isCurrent()) return null
       const list = await env.HostedAssets.manifest(new URL(path + "game-data/", env.document.baseURI))
       if (list) ++found
-      complete.push(!!list && list.files.every(file => saved.get(file.sha256) === file.size))
+      complete.push(!!list && list.files.every((file) => saved.get(file.sha256) === file.size))
     }
     if (!isCurrent()) return null
-    if (!found) return done(total ? summary + " No file list is available to check." : "Choose a folder in Set Up Again.")
+    if (!found)
+      return done(
+        total ? summary + " No file list is available to check." : "Choose a folder in Set Up Again."
+      )
     if (!saved.size) {
-      if (found < paths.length) return done("This site provides files for only one edition. Choose a folder for the other.", "warn")
+      if (found < paths.length)
+        return done("This site provides files for only one edition. Choose a folder for the other.", "warn")
       return done("This site provides the game files. They will be checked at launch.")
     }
     if (complete.every(Boolean)) {
-      return done(summary + (paired ? " File sizes match both editions." : " All listed file sizes match."), "ok")
+      return done(
+        summary + (paired ? " File sizes match both editions." : " All listed file sizes match."),
+        "ok"
+      )
     }
     if (complete.some(Boolean)) {
       const [ready, other] = complete[0] ? ["Original 1.3", "CoD2x"] : ["CoD2x", "Original 1.3"]
-      return done(summary + " File sizes match " + ready + ". " + other +
-        (found === 1 ? " has no file list." : " needs more files at launch."), "warn")
+      return done(
+        summary +
+          " File sizes match " +
+          ready +
+          ". " +
+          other +
+          (found === 1 ? " has no file list." : " needs more files at launch."),
+        "warn"
+      )
     }
     return done(summary + " Missing or changed files will be checked at launch.", "warn")
   } catch {

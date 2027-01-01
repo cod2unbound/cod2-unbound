@@ -24,18 +24,20 @@ export interface CheckState {
 export const fixedIds = ({ fixes }: CheckState): ReadonlySet<number> => fixes.at(-1) ?? new Set()
 
 export const severityWords: Readonly<Record<ConfigCheckSeverity, string>> = {
-  broken: "Won’t work", different: "Won’t do what it says", note: "Worth knowing",
+  broken: "Won’t work",
+  different: "Won’t do what it says",
+  note: "Worth knowing",
 }
 
 /** "2 won’t work, 3 won’t do what they say, 2 are worth knowing." */
 export function summaryOf(findings: ConfigCheckReport["findings"]): string {
-  const count = (kind: ConfigCheckSeverity) => findings.filter(finding => finding.kind === kind).length
+  const count = (kind: ConfigCheckSeverity) => findings.filter((finding) => finding.kind === kind).length
   const [broken, different, notes] = [count("broken"), count("different"), count("note")]
   const parts = [
     broken > 0 ? `${broken} won’t work` : null,
     different > 0 ? `${different} won’t do what ${different === 1 ? "it says" : "they say"}` : null,
     notes > 0 ? `${notes} ${notes === 1 ? "is" : "are"} worth knowing` : null,
-  ].filter(part => part !== null)
+  ].filter((part) => part !== null)
   return `${parts.join(", ")}.`
 }
 
@@ -124,7 +126,15 @@ export class Checker {
 
   #report(name: string, from: CheckState["from"], bytes: Uint8Array): CheckState {
     const { dialect, ruleset } = this
-    return { name, from, bytes, dialect, ruleset, fixes: [], report: checkConfig(bytes, dialect, ruleset, this.#data.catalog, this.#data.rules) }
+    return {
+      name,
+      from,
+      bytes,
+      dialect,
+      ruleset,
+      fixes: [],
+      report: checkConfig(bytes, dialect, ruleset, this.#data.catalog, this.#data.rules),
+    }
   }
 
   #try(action: () => void): void {

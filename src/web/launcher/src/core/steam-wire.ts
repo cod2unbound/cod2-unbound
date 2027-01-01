@@ -138,6 +138,8 @@ export class WireMessage {
   }
 
   messages(field: number): WireMessage[] {
-    return this.all(field).filter(value => value instanceof Uint8Array).map(value => new WireMessage(value))
+    return this.all(field)
+      .filter((value) => value instanceof Uint8Array)
+      .map((value) => new WireMessage(value))
   }
 }

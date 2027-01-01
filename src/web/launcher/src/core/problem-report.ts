@@ -80,34 +80,58 @@ function endOf(data: Uint8Array): { text: string; cut: boolean } {
   return { text: utf8Text(end.subarray(end.indexOf(10) + 1)), cut: true }
 }
 
-const small = (file: ReportFile | null): Uint8Array | null => (file?.data && file.data.length <= settingsLimit ? file.data : null)
+const small = (file: ReportFile | null): Uint8Array | null =>
+  file?.data && file.data.length <= settingsLimit ? file.data : null
 
 /** Everything that must be found in the files is read first: every password and every name in the game. */
 function blankerFor(input: ReportInput): ReportBlanker {
-  const configs = [...input.loadouts.map(loadout => small(loadout.config)).filter(data => data !== null).map(configText), input.launchOptions]
-  const serverConfigs = input.servers.map(server => small(server.config)).filter(data => data !== null).map(configText)
-  const logs = [...input.logs, ...input.lastMinutes, ...input.crashes, ...input.servers.flatMap(server => server.logs)].flatMap(file => (file.data ? [endOf(file.data).text] : []))
+  const configs = [
+    ...input.loadouts
+      .map((loadout) => small(loadout.config))
+      .filter((data) => data !== null)
+      .map(configText),
+    input.launchOptions,
+  ]
+  const serverConfigs = input.servers
+    .map((server) => small(server.config))
+    .filter((data) => data !== null)
+    .map(configText)
+  const logs = [
+    ...input.logs,
+    ...input.lastMinutes,
+    ...input.crashes,
+    ...input.servers.flatMap((server) => server.logs),
+  ].flatMap((file) => (file.data ? [endOf(file.data).text] : []))
   // The config holds a password without its spaces and quotes, so both forms are looked for.
-  const saved = input.servers.flatMap(server => [server.joinPassword, server.adminPassword]).flatMap(password => [password, safePassword(password)])
+  const saved = input.servers
+    .flatMap((server) => [server.joinPassword, server.adminPassword])
+    .flatMap((password) => [password, safePassword(password)])
   return new ReportBlanker(
     [...saved, ...[...configs, ...serverConfigs].flatMap(configPasswords), ...logs.flatMap(passwordsIn)],
-    configs.flatMap(configNames),
+    configs.flatMap(configNames)
   )
 }
 
 function factsText({ details, keyStored, archives }: ReportInput): string {
-  const there = archives.filter(archive => archive.bytes !== null).length
+  const there = archives.filter((archive) => archive.bytes !== null).length
   return [
-    details.trimEnd(), `CD key stored: ${keyStored ? "yes" : "no"}`, "", `Game archives: ${there} of ${archives.length}`,
-    ...archives.map(({ name, bytes }) => `${name}: ${bytes === null ? "missing" : `${bytes} bytes`}`), "",
+    details.trimEnd(),
+    `CD key stored: ${keyStored ? "yes" : "no"}`,
+    "",
+    `Game archives: ${there} of ${archives.length}`,
+    ...archives.map(({ name, bytes }) => `${name}: ${bytes === null ? "missing" : `${bytes} bytes`}`),
+    "",
   ].join("\n")
 }
 
 /** Builds the file and reads it back. Rejects with the signal's reason when the player cancels. */
-export async function problemReport(input: ReportInput, { now = new Date(), progress, signal }: ReportOptions = {}): Promise<ProblemReport> {
+export async function problemReport(
+  input: ReportInput,
+  { now = new Date(), progress, signal }: ReportOptions = {}
+): Promise<ProblemReport> {
   // A breath lets the page draw the step and hear Cancel.
   const breathe = async (): Promise<void> => {
-    await new Promise(resolve => setTimeout(resolve))
+    await new Promise((resolve) => setTimeout(resolve))
     signal?.throwIfAborted()
   }
   const step = (place: number): Promise<void> => {
@@ -162,7 +186,7 @@ export async function problemReport(input: ReportInput, { now = new Date(), prog
 
   await step(1)
   const taken = new Set<string>()
-  const servers = input.servers.map(server => {
+  const servers = input.servers.map((server) => {
     const start = blanker.folderName(server.name, "Server")
     let folder = start
     for (let number = 2; taken.has(folder.toLowerCase()); number++) folder = `${start} ${number}`
@@ -170,20 +194,27 @@ export async function problemReport(input: ReportInput, { now = new Date(), prog
     return { ...server, folder }
   })
   add("facts.txt", blanker.text(factsText(input)), now)
-  for (const file of input.settings) addFile(`settings/${file.name}`, file, data => blanker.json(data))
+  for (const file of input.settings) addFile(`settings/${file.name}`, file, (data) => blanker.json(data))
   for (const { name, config } of input.loadouts)
-    addFile(`settings/loadouts/${blanker.folderName(name, "Loadout")}/config_mp.cfg`, config, data => blanker.config(configText(data)))
+    addFile(`settings/loadouts/${blanker.folderName(name, "Loadout")}/config_mp.cfg`, config, (data) =>
+      blanker.config(configText(data))
+    )
   for (const { folder, config } of servers)
-    if (config !== null) addFile(`settings/hosting/${folder}/${serverConfigName}`, config, data => blanker.serverConfig(configText(data)))
+    if (config !== null)
+      addFile(`settings/hosting/${folder}/${serverConfigName}`, config, (data) =>
+        blanker.serverConfig(configText(data))
+      )
 
   await step(2)
   const newest = (files: readonly ReportFile[]): readonly ReportFile[] =>
     files.toSorted((left, right) => compareText(right.name, left.name)).slice(0, sessionLimit)
   const logs = [
-    ...newest(input.logs).map(file => ({ folder: "logs/game/", file })),
-    ...servers.flatMap(server => newest(server.logs).map(file => ({ folder: `logs/servers/${server.folder}/`, file }))),
-    ...input.lastMinutes.map(file => ({ folder: "logs/last-minute/", file })),
-    ...input.crashes.map(file => ({ folder: "logs/crash/", file })),
+    ...newest(input.logs).map((file) => ({ folder: "logs/game/", file })),
+    ...servers.flatMap((server) =>
+      newest(server.logs).map((file) => ({ folder: `logs/servers/${server.folder}/`, file }))
+    ),
+    ...input.lastMinutes.map((file) => ({ folder: "logs/last-minute/", file })),
+    ...input.crashes.map((file) => ({ folder: "logs/crash/", file })),
   ]
   for (const { folder, file } of logs) {
     await breathe()
@@ -191,7 +222,13 @@ export async function problemReport(input: ReportInput, { now = new Date(), prog
   }
 
   await step(3)
-  const contents: ReportContents = { blanked: blanker.counts, files: entries.map(entry => entry.name), shortened, unread, withheld }
+  const contents: ReportContents = {
+    blanked: blanker.counts,
+    files: entries.map((entry) => entry.name),
+    shortened,
+    unread,
+    withheld,
+  }
   const about = aboutReport(reportStamp(now), reportRows(input.release, input.system), contents)
   entries.push({ name: reportWords.aboutName, data: utf8Bytes(about), modified: now })
   const data = await zipFile(entries)
@@ -200,7 +237,8 @@ export async function problemReport(input: ReportInput, { now = new Date(), prog
   const directory = await IwdDirectory.open(new Blob([data as Uint8Array<ArrayBuffer>]))
   for (const entry of entries) {
     const text = await directory?.text(entry.name, Number.MAX_SAFE_INTEGER)
-    if (typeof text !== "string" || !sameBytes(utf8Bytes(text), entry.data)) throw new Error(reportWords.failedTitle)
+    if (typeof text !== "string" || !sameBytes(utf8Bytes(text), entry.data))
+      throw new Error(reportWords.failedTitle)
   }
   signal?.throwIfAborted()
   return { data, contents }

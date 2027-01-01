@@ -33,7 +33,8 @@ export interface ServerClaims {
   readonly observedAt: number
 }
 
-export type ServerRow = ServerReply
+export type ServerRow =
+  | ServerReply
   | { address: string; unresolved: true; pending: true; lastName?: string; reason?: never }
   | { address: string; unresolved: true; pending: false; lastName?: string; reason: string }
 

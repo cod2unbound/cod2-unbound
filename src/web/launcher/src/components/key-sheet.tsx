@@ -11,7 +11,12 @@ import { wordsOf } from "@/lib/storage-words.ts"
 
 /* Replace your CD key, from the player card, Settings › Privacy and a game that lacked it, and the key that a join waits for. The key is
    only in this form until it is stored. */
-export function KeySheet({ launcher, joining, onStored, onClose }: {
+export function KeySheet({
+  launcher,
+  joining,
+  onStored,
+  onClose,
+}: {
   launcher: Launcher
   /** The server that the game goes on to. */
   joining?: string
@@ -24,7 +29,9 @@ export function KeySheet({ launcher, joining, onStored, onClose }: {
   const [saving, setSaving] = useState(false)
   const whole = normalizeKey(typed).length === 20
   const good = validKey(typed)
-  const wrong = problem || (whole && !good ? "That isn’t a valid Call of Duty 2 key. Check each character and try again." : "")
+  const wrong =
+    problem ||
+    (whole && !good ? "That isn’t a valid Call of Duty 2 key. Check each character and try again." : "")
   const save = async () => {
     if (!good || saving) return
     setSaving(true)
@@ -43,25 +50,53 @@ export function KeySheet({ launcher, joining, onStored, onClose }: {
       open
       onClose={onClose}
       icon={<KeyRoundIcon aria-hidden />}
-      title={joining !== undefined ? "Add your CD key to join" : replacing ? "Replace your CD key" : "Add your CD key"}
-      text={joining !== undefined
-        ? `Joining a server needs the 20-character key that came with your game. After this, the game goes on to ${joining}.`
-        : replacing ? "The key you have now keeps working until you press Replace." : "The 20-character key that came with your game. Official and CoD2x servers ask for it."}
+      title={
+        joining !== undefined
+          ? "Add your CD key to join"
+          : replacing
+            ? "Replace your CD key"
+            : "Add your CD key"
+      }
+      text={
+        joining !== undefined
+          ? `Joining a server needs the 20-character key that came with your game. After this, the game goes on to ${joining}.`
+          : replacing
+            ? "The key you have now keeps working until you press Replace."
+            : "The 20-character key that came with your game. Official and CoD2x servers ask for it."
+      }
       footer={
         <>
           <span className="t-help me-auto">Kept encrypted, in this browser only.</span>
           <SheetButton onClick={onClose}>Cancel</SheetButton>
           <SheetButton variant="prominent" disabled={!good || saving} onClick={save}>
-            {joining !== undefined ? <><PlayIcon aria-hidden fill="currentColor" className="size-3.25" />Save and Join</> : replacing ? "Replace Key" : "Add Key"}
+            {joining !== undefined ? (
+              <>
+                <PlayIcon aria-hidden fill="currentColor" className="size-3.25" />
+                Save and Join
+              </>
+            ) : replacing ? (
+              "Replace Key"
+            ) : (
+              "Add Key"
+            )}
           </SheetButton>
         </>
       }
     >
-      <form className="flex flex-col gap-4" onSubmit={event => { event.preventDefault(); save() }}>
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault()
+          save()
+        }}
+      >
         <input
           autoFocus
           value={groupKey(typed)}
-          onChange={event => { setTyped(event.target.value); setProblem("") }}
+          onChange={(event) => {
+            setTyped(event.target.value)
+            setProblem("")
+          }}
           placeholder="XXXX XXXX XXXX XXXX XXXX"
           aria-label="CD key, twenty characters"
           aria-invalid={wrong !== "" || undefined}
@@ -72,9 +107,19 @@ export function KeySheet({ launcher, joining, onStored, onClose }: {
             good ? "border-positive" : wrong ? "border-negative" : "border-input"
           )}
         />
-        {good && !problem ? <KeyLooksRight />
-          : wrong ? <span role="alert" className="t-help ps-2 text-negative">{wrong}</span>
-            : <span className="t-help ps-2">Spaces and dashes are fine.{joining !== undefined && " Find it on the manual, the disc sleeve, or in Steam under Manage › CD keys."}</span>}
+        {good && !problem ? (
+          <KeyLooksRight />
+        ) : wrong ? (
+          <span role="alert" className="t-help ps-2 text-negative">
+            {wrong}
+          </span>
+        ) : (
+          <span className="t-help ps-2">
+            Spaces and dashes are fine.
+            {joining !== undefined &&
+              " Find it on the manual, the disc sleeve, or in Steam under Manage › CD keys."}
+          </span>
+        )}
       </form>
     </Sheet>
   )

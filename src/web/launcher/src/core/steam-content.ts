@@ -53,7 +53,13 @@ export function newestLists(description: string): ReadonlyMap<number, bigint> {
       const [, depots, part, manifests, branch] = path
       const direct = path.length === 4 && name.toLowerCase() === "public"
       const nested = path.length === 5 && branch === "public" && name.toLowerCase() === "gid"
-      if (depots === "depots" && manifests === "manifests" && (direct || nested) && /^[0-9]{1,9}$/.test(part!) && /^[0-9]{1,20}$/.test(text!))
+      if (
+        depots === "depots" &&
+        manifests === "manifests" &&
+        (direct || nested) &&
+        /^[0-9]{1,9}$/.test(part!) &&
+        /^[0-9]{1,20}$/.test(text!)
+      )
         lists.set(Number(part), BigInt(text!))
       name = null
     }
@@ -69,7 +75,7 @@ export async function readList(file: Blob, part: number, list: bigint, key: Cryp
   const bytes = new Uint8Array(await inside.arrayBuffer())
   const view = new DataView(bytes.buffer)
   const sections = new Map<number, WireMessage>()
-  for (let at = 0; at + 8 <= bytes.length; ) {
+  for (let at = 0; at + 8 <= bytes.length;) {
     const kind = view.getUint32(at, true)
     if (kind === 0x32c415ab) break
     const length = view.getUint32(at + 4, true)
@@ -79,12 +85,15 @@ export async function readList(file: Blob, part: number, list: bigint, key: Cryp
   }
   const files = sections.get(0x71f617d0)
   const about = sections.get(0x1f4812be)
-  if (!files || about?.number(1) !== part || about.big(2) !== list) throw new PackedError("That isn’t the list that was asked for")
+  if (!files || about?.number(1) !== part || about.big(2) !== list)
+    throw new PackedError("That isn’t the list that was asked for")
   const sealedNames = about.number(4) !== 0
   const result: SteamFile[] = []
   for (const entry of files.messages(1)) {
     if (entry.number(3) & (folderFlag | linkFlag) || entry.has(7)) continue
-    const path = (sealedNames ? await openName(entry.text(1), key) : entry.text(1)).replace(/\0+$/, "").replaceAll("\\", "/")
+    const path = (sealedNames ? await openName(entry.text(1), key) : entry.text(1))
+      .replace(/\0+$/, "")
+      .replaceAll("\\", "/")
     if (!safePath(path)) throw new PackedError("Steam’s list names a file outside the game")
     result.push({ path, size: entry.number(2), pieces: readPieces(entry) })
   }
@@ -92,12 +101,19 @@ export async function readList(file: Blob, part: number, list: bigint, key: Cryp
 }
 
 function readPieces(entry: WireMessage): SteamPiece[] {
-  const pieces = entry.messages(6).map(piece => ({
-    id: hex(piece.bytes(1)), offset: piece.number(3), size: piece.number(4), packed: piece.number(5),
-  })).toSorted((left, right) => left.offset - right.offset)
+  const pieces = entry
+    .messages(6)
+    .map((piece) => ({
+      id: hex(piece.bytes(1)),
+      offset: piece.number(3),
+      size: piece.number(4),
+      packed: piece.number(5),
+    }))
+    .toSorted((left, right) => left.offset - right.offset)
   let end = 0
   for (const { id, offset, size } of pieces) {
-    if (id.length !== 40 || offset !== end || size < 1 || size > largestPiece) throw new PackedError("Steam’s list has a gap")
+    if (id.length !== 40 || offset !== end || size < 1 || size > largestPiece)
+      throw new PackedError("Steam’s list has a gap")
     end += size
   }
   if (end !== entry.number(2)) throw new PackedError("Steam’s list has a gap")
@@ -111,22 +127,32 @@ async function openName(text: string, key: CryptoKey): Promise<string> {
 
 /** Whether a name stays in the game's own folder. */
 const safePath = (path: string): boolean =>
-  path.length > 0 && path.length < 260 && !/[:\u0000-\u001f]/.test(path) && path.split("/").every(part => part !== "" && !/^\.+$/.test(part))
+  path.length > 0 &&
+  path.length < 260 &&
+  !/[:\u0000-\u001f]/.test(path) &&
+  path.split("/").every((part) => part !== "" && !/^\.+$/.test(part))
 
 /** Decrypts, unpacks and checks one piece. */
-export async function openPiece(sealed: Uint8Array, piece: SteamPiece, key: CryptoKey): Promise<Uint8Array<ArrayBuffer>> {
+export async function openPiece(
+  sealed: Uint8Array,
+  piece: SteamPiece,
+  key: CryptoKey
+): Promise<Uint8Array<ArrayBuffer>> {
   const { plain } = await openSealed(key, sealed)
   const bytes = await unpackPiece(plain, piece.size)
-  if (bytes.length !== piece.size || (await sha1(bytes)) !== piece.id) throw new PackedError("A piece isn’t the one that was asked for")
+  if (bytes.length !== piece.size || (await sha1(bytes)) !== piece.id)
+    throw new PackedError("A piece isn’t the one that was asked for")
   return bytes
 }
 
 async function unpackPiece(plain: Uint8Array<ArrayBuffer>, size: number): Promise<Uint8Array<ArrayBuffer>> {
   const starts = (...bytes: number[]): boolean => bytes.every((byte, index) => plain[index] === byte)
   // "VSZa", a checksum, a Zstandard frame, and 15 bytes that end in "zsv".
-  if (starts(0x56, 0x53, 0x5a, 0x61) && plain.length > 23) return unpackZstd(plain.subarray(8, plain.length - 15), size)
+  if (starts(0x56, 0x53, 0x5a, 0x61) && plain.length > 23)
+    return unpackZstd(plain.subarray(8, plain.length - 15), size)
   // "VZa", a checksum, how LZMA was used, its bytes, and 10 bytes that end in "zv".
-  if (starts(0x56, 0x5a, 0x61) && plain.length > 22) return unpackLzma(plain.subarray(7, 12), plain.subarray(12, plain.length - 10), size)
+  if (starts(0x56, 0x5a, 0x61) && plain.length > 22)
+    return unpackLzma(plain.subarray(7, 12), plain.subarray(12, plain.length - 10), size)
   if (starts(0x50, 0x4b, 3, 4)) {
     const packed = await IwdDirectory.open(new Blob([plain]))
     // What can't be packed gets a little longer. The size itself is checked with the piece.

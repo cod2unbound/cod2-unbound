@@ -23,7 +23,14 @@ function useSaveLog() {
   return { label, save: () => void save() }
 }
 
-export function BlockedNotice({ status, blocked, running, onAllow, onLaunch, onDismiss }: {
+export function BlockedNotice({
+  status,
+  blocked,
+  running,
+  onAllow,
+  onLaunch,
+  onDismiss,
+}: {
   status: string
   /** Something in this browser stopped it, so there is something to allow. */
   blocked: boolean
@@ -34,20 +41,33 @@ export function BlockedNotice({ status, blocked, running, onAllow, onLaunch, onD
 }) {
   const log = useSaveLog()
   return (
-    <div role="status" className="glass fixed inset-x-6 inset-be-6 z-30 mx-auto flex max-w-160 items-start gap-3 rounded-sidebar py-3.5 ps-4.5 pe-3.5 text-control">
+    <div
+      role="status"
+      className="glass fixed inset-x-6 inset-be-6 z-30 mx-auto flex max-w-160 items-start gap-3 rounded-sidebar py-3.5 ps-4.5 pe-3.5 text-control"
+    >
       <TriangleAlertIcon aria-hidden className="mbs-0.5 size-4 shrink-0 text-brand" />
       <div className="flex min-w-0 flex-1 flex-col gap-2.5">
         <div className="flex flex-col gap-0.75">
-          <span className="font-semibold">The game closed unexpectedly. Your settings and loadouts are safe.</span>
+          <span className="font-semibold">
+            The game closed unexpectedly. Your settings and loadouts are safe.
+          </span>
           <span className="text-muted-foreground">{status}</span>
         </div>
         <div className="flex flex-wrap gap-2">
-          {blocked && <Button aria-haspopup="dialog" onClick={onAllow}>Allow Reports…</Button>}
+          {blocked && (
+            <Button aria-haspopup="dialog" onClick={onAllow}>
+              Allow Reports…
+            </Button>
+          )}
           <Button onClick={log.save}>{log.label}</Button>
-          <Button disabled={running} onClick={onLaunch}>Launch Again</Button>
+          <Button disabled={running} onClick={onLaunch}>
+            Launch Again
+          </Button>
         </div>
       </div>
-      <Button variant="icon" size="icon-sm" aria-label="Dismiss" onClick={onDismiss}><XIcon aria-hidden /></Button>
+      <Button variant="icon" size="icon-sm" aria-label="Dismiss" onClick={onDismiss}>
+        <XIcon aria-hidden />
+      </Button>
     </div>
   )
 }
@@ -66,13 +86,22 @@ const words = {
     title: "Let this browser send crash reports",
     text: `${optional} This site answers, but the service that takes its crash reports doesn’t. A content blocker or a strict privacy setting is the usual reason.`,
     steps: [
-      { title: "Open your blocker, often a button beside the address bar", detail: "Or your browser’s own privacy settings for this site." },
+      {
+        title: "Open your blocker, often a button beside the address bar",
+        detail: "Or your browser’s own privacy settings for this site.",
+      },
       { title: "Allow this site, then reload the page", detail: "Nothing changes for other sites." },
     ],
   },
 } as const
 
-export function AllowReportsSheet({ crashes, onClose }: { crashes: Launcher["crashes"]; onClose: () => void }) {
+export function AllowReportsSheet({
+  crashes,
+  onClose,
+}: {
+  crashes: Launcher["crashes"]
+  onClose: () => void
+}) {
   const { stopper } = useStore(crashes)
   const { title, text, steps } = words[stopper === "brave" ? "brave" : "browser"]
   const log = useSaveLog()
@@ -86,15 +115,21 @@ export function AllowReportsSheet({ crashes, onClose }: { crashes: Launcher["cra
       text={text}
       footer={
         <>
-          <SheetButton className="me-auto" onClick={log.save}>{log.label}</SheetButton>
-          <SheetButton variant="prominent" onClick={onClose}>Done</SheetButton>
+          <SheetButton className="me-auto" onClick={log.save}>
+            {log.label}
+          </SheetButton>
+          <SheetButton variant="prominent" onClick={onClose}>
+            Done
+          </SheetButton>
         </>
       }
     >
       <Group inGlass className="shrink-0" role="list">
         {steps.map((step, index) => (
           <div key={step.title} role="listitem" className="flex items-start gap-3.5 px-4 py-2.5">
-            <span aria-hidden className="w-4.5 shrink-0 text-control font-semibold text-brand">{index + 1}</span>
+            <span aria-hidden className="w-4.5 shrink-0 text-control font-semibold text-brand">
+              {index + 1}
+            </span>
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="text-control font-semibold">{step.title}</span>
               <span className="t-help">{step.detail}</span>
@@ -102,7 +137,10 @@ export function AllowReportsSheet({ crashes, onClose }: { crashes: Launcher["cra
           </div>
         ))}
       </Group>
-      <span className="t-help px-1.5">After that, the report of the next crash can go through. This one isn’t sent again. To hand it over yourself, save the log and add it when you report a problem.</span>
+      <span className="t-help px-1.5">
+        After that, the report of the next crash can go through. This one isn’t sent again. To hand it over
+        yourself, save the log and add it when you report a problem.
+      </span>
     </Sheet>
   )
 }

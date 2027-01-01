@@ -2,7 +2,15 @@ import type { ByteSpan, ConfigCommand, ConfigDocument } from "./config-document.
 
 // What an import brought in, and what the safety review says about every line of it.
 
-export type ConfigImportSourceKind = "file" | "folder" | "paste" | "drop" | "https" | "github" | "gist" | "localhost"
+export type ConfigImportSourceKind =
+  | "file"
+  | "folder"
+  | "paste"
+  | "drop"
+  | "https"
+  | "github"
+  | "gist"
+  | "localhost"
 
 const importMessages = {
   missingEntry: "The selected config could not be read.",

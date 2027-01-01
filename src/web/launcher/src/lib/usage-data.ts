@@ -8,7 +8,15 @@ import type { UsageFacts, UsageFields, UsageName, UsageOccurrence } from "./usag
 // later. A no deletes both and stops what is on its way. Every step reads the stored record first, so several tabs can
 // share it, and an answer given in one counts in all.
 
-const limits = { waiting: 300, batch: 32, minutes: 7 * 24 * 60, firstDelay: 2_000, firstRetry: 5_000, lastRetry: 3_600_000, patience: 20_000 }
+const limits = {
+  waiting: 300,
+  batch: 32,
+  minutes: 7 * 24 * 60,
+  firstDelay: 2_000,
+  firstRetry: 5_000,
+  lastRetry: 3_600_000,
+  patience: 20_000,
+}
 
 interface Journal {
   readonly visitor: string
@@ -52,7 +60,7 @@ export class UsageData {
   #retry = limits.firstRetry
   #started = false
   #held = false
-  #pendingSteps: { name: UsageName, fields: object }[] = []
+  #pendingSteps: { name: UsageName; fields: object }[] = []
   /** The visitor number while usage data is on. */
   state: { readonly visitor: string | null } = { visitor: null }
 
@@ -89,11 +97,12 @@ export class UsageData {
     const version = usageVersion(this.#facts().app)
     if (journal.day < day) {
       this.#add("app opened", {})
-      this.#change(kept => ({ ...kept, day }))
+      this.#change((kept) => ({ ...kept, day }))
     }
     if (journal.version !== version) {
-      if (journal.version !== "" && version !== "unknown") this.record("update installed", { from: journal.version, to: version })
-      this.#change(kept => ({ ...kept, version }))
+      if (journal.version !== "" && version !== "unknown")
+        this.record("update installed", { from: journal.version, to: version })
+      this.#change((kept) => ({ ...kept, version }))
     }
     this.#later(limits.firstDelay)
   }
@@ -107,7 +116,13 @@ export class UsageData {
       this.#forget()
       return this.#keepAnswer("no")
     }
-    const fresh = { visitor: crypto.randomUUID(), day: 0, version: usageVersion(this.#facts().app), game: null, events: [] }
+    const fresh = {
+      visitor: crypto.randomUUID(),
+      day: 0,
+      version: usageVersion(this.#facts().app),
+      game: null,
+      events: [],
+    }
     if (!this.#write(fresh)) return false
     if (!this.#keepAnswer("yes")) {
       this.#forget()
@@ -130,15 +145,23 @@ export class UsageData {
     return done
   }
 
-  record<Name extends Exclude<UsageName, "app opened" | "usage data turned on" | "game ended">>(name: Name, fields: UsageFields<Name>): void {
-    if (this.#held && this.service !== null && this.#settings.page.usageData === "" &&
-        (name === "setup step reached" || name === "setup step skipped") && isUsageEvent(name, fields)) {
+  record<Name extends Exclude<UsageName, "app opened" | "usage data turned on" | "game ended">>(
+    name: Name,
+    fields: UsageFields<Name>
+  ): void {
+    if (
+      this.#held &&
+      this.service !== null &&
+      this.#settings.page.usageData === "" &&
+      (name === "setup step reached" || name === "setup step skipped") &&
+      isUsageEvent(name, fields)
+    ) {
       this.#pendingSteps.push({ name, fields: { ...fields } })
       if (this.#pendingSteps.length >= limits.waiting) this.#pendingSteps.shift()
       return
     }
     this.#add(name, fields)
-    if (name === "game started") this.#change(journal => ({ ...journal, game: this.#minute }))
+    if (name === "game started") this.#change((journal) => ({ ...journal, game: this.#minute }))
   }
 
   /** How the game that this browser started last ended. Counted only under the number it was started with. */
@@ -146,7 +169,7 @@ export class UsageData {
     const started = this.#read()?.game ?? null
     if (started === null) return
     this.#add("game ended", { how, minutes: Math.max(0, Math.floor(ended / 60_000) - started) })
-    this.#change(journal => ({ ...journal, game: null }))
+    this.#change((journal) => ({ ...journal, game: null }))
   }
 
   /** Nothing leaves during setup: what a yes given there started waits until setup is over. */
@@ -161,9 +184,20 @@ export class UsageData {
   /** One real event as it would leave this browser. Before a yes its number is all zeros. */
   example(): string {
     const visitor = this.state.visitor ?? "00000000-0000-0000-0000-000000000000"
-    return JSON.stringify(usageCapture({
-      id: crypto.randomUUID(), minute: this.#minute, name: "server joined", fields: { how: "from the list", game: "CoD2x" }, facts: this.#facts(),
-    }, visitor), null, 2)
+    return JSON.stringify(
+      usageCapture(
+        {
+          id: crypto.randomUUID(),
+          minute: this.#minute,
+          name: "server joined",
+          fields: { how: "from the list", game: "CoD2x" },
+          facts: this.#facts(),
+        },
+        visitor
+      ),
+      null,
+      2
+    )
   }
 
   get #minute(): number {
@@ -190,7 +224,7 @@ export class UsageData {
   }
 
   #show(): void {
-    const visitor = this.#on ? this.#read()?.visitor ?? null : null
+    const visitor = this.#on ? (this.#read()?.visitor ?? null) : null
     if (visitor === this.state.visitor) return
     this.state = { visitor }
     for (const listener of this.#listeners) listener()
@@ -202,11 +236,14 @@ export class UsageData {
       if (typeof value !== "object" || value === null) return null
       const { visitor, day, version, game, events }: Partial<Record<keyof Journal, unknown>> = value
       if (typeof visitor !== "string" || !uuid.test(visitor)) return null
-      const count = (stored: unknown): number => (typeof stored === "number" && Number.isSafeInteger(stored) ? stored : 0)
+      const count = (stored: unknown): number =>
+        typeof stored === "number" && Number.isSafeInteger(stored) ? stored : 0
       return {
-        visitor, day: count(day), version: typeof version === "string" && usageVersion(version) !== "unknown" ? version : "",
+        visitor,
+        day: count(day),
+        version: typeof version === "string" && usageVersion(version) !== "unknown" ? version : "",
         game: typeof game === "number" ? count(game) : null,
-        events: (Array.isArray(events) ? events : []).filter(event => this.#current(event)),
+        events: (Array.isArray(events) ? events : []).filter((event) => this.#current(event)),
       }
     } catch {
       return null
@@ -218,8 +255,16 @@ export class UsageData {
     if (typeof event !== "object" || event === null) return false
     const { id, minute, name, fields, facts }: Partial<UsageOccurrence> = event
     const now = this.#minute
-    return typeof id === "string" && uuid.test(id) && typeof minute === "number" && minute <= now && minute >= now - limits.minutes &&
-      isUsageEvent(name, fields) && typeof facts === "object" && facts !== null
+    return (
+      typeof id === "string" &&
+      uuid.test(id) &&
+      typeof minute === "number" &&
+      minute <= now &&
+      minute >= now - limits.minutes &&
+      isUsageEvent(name, fields) &&
+      typeof facts === "object" &&
+      facts !== null
+    )
   }
 
   #write(journal: Journal): boolean {
@@ -238,15 +283,25 @@ export class UsageData {
 
   #add(name: UsageName, fields: object): void {
     if (!this.#on || !isUsageEvent(name, fields)) return
-    const event: UsageOccurrence = { id: crypto.randomUUID(), minute: this.#minute, name, fields: { ...fields }, facts: usageFacts(this.#facts()) }
-    this.#change(journal => ({ ...journal, events: [...journal.events, event].slice(-limits.waiting) }))
+    const event: UsageOccurrence = {
+      id: crypto.randomUUID(),
+      minute: this.#minute,
+      name,
+      fields: { ...fields },
+      facts: usageFacts(this.#facts()),
+    }
+    this.#change((journal) => ({ ...journal, events: [...journal.events, event].slice(-limits.waiting) }))
     this.#later(limits.firstDelay)
   }
 
   /** Deletes the number and what waits, and stops what is on its way. */
   #forget(): void {
     this.#stop()
-    try { this.#env.localStorage.removeItem(this.#key) } catch { /* Without storage there is nothing to forget. */ }
+    try {
+      this.#env.localStorage.removeItem(this.#key)
+    } catch {
+      /* Without storage there is nothing to forget. */
+    }
     this.#show()
   }
 
@@ -269,10 +324,14 @@ export class UsageData {
   /** One tab sends at a time. */
   async #send(): Promise<void> {
     if (this.#sending !== null) return
-    const sending = this.#sending = new AbortController()
+    const sending = (this.#sending = new AbortController())
     const post = (): Promise<boolean | null> => this.#post(sending.signal)
     const { locks } = this.#env.navigator
-    const sent = await (locks ? locks.request(`${this.#key}-sending`, { ifAvailable: true }, lock => (lock ? post() : null)) : post()).catch(() => false)
+    const sent = await (
+      locks
+        ? locks.request(`${this.#key}-sending`, { ifAvailable: true }, (lock) => (lock ? post() : null))
+        : post()
+    ).catch(() => false)
     if (sending.signal.aborted) return
     this.#sending = null
     // Null when there was nothing to send, or another tab is at it.
@@ -286,21 +345,29 @@ export class UsageData {
     this.#settings.reload()
     const { service } = this
     const journal = this.#read()
-    if (signal.aborted || service === null || !this.#on || journal === null || journal.events.length === 0) return null
+    if (signal.aborted || service === null || !this.#on || journal === null || journal.events.length === 0)
+      return null
     const batch = journal.events.slice(0, limits.batch)
     try {
       const response = await this.#env.fetch(service.endpoint, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ api_key: service.key, batch: batch.map(event => usageCapture(event, journal.visitor)) }),
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          api_key: service.key,
+          batch: batch.map((event) => usageCapture(event, journal.visitor)),
+        }),
         signal: AbortSignal.any([signal, AbortSignal.timeout(limits.patience)]),
-        cache: "no-store", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
+        cache: "no-store",
+        credentials: "omit",
+        redirect: "error",
+        referrerPolicy: "no-referrer",
       })
       if (!response.ok) return false
     } catch {
       return false
     }
     const gone = new Set(batch.map(({ id }) => id))
-    this.#change(kept => ({ ...kept, events: kept.events.filter(({ id }) => !gone.has(id)) }))
+    this.#change((kept) => ({ ...kept, events: kept.events.filter(({ id }) => !gone.has(id)) }))
     return true
   }
 }

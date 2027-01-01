@@ -6,7 +6,13 @@ import { FolderWord } from "@/components/folder-word"
 import { Row, Status } from "@/components/parts"
 import { Button } from "@/components/ui/button"
 import { cod2xRelease } from "@/core/cod2x-files"
-import { cod2xStatus, getCod2xFiles, removeCod2xFiles, takeCod2xFiles, type Cod2xStatus } from "@/lib/cod2x-files"
+import {
+  cod2xStatus,
+  getCod2xFiles,
+  removeCod2xFiles,
+  takeCod2xFiles,
+  type Cod2xStatus,
+} from "@/lib/cod2x-files"
 import { useStore } from "@/lib/use-store"
 import { wordsOf } from "@/lib/storage-words.ts"
 
@@ -28,21 +34,30 @@ export function Cod2xFilesRow({ launcher }: { launcher: Launcher }) {
   }, [launcher])
 
   const change = async (words: string, action: (signal: AbortSignal) => Promise<void>) => {
-    const { signal } = task.current = new AbortController()
+    const { signal } = (task.current = new AbortController())
     setWork(words)
     setSaid("")
     try {
       await action(signal)
       launcher.usage.record("setting changed", { setting: "CoD2x menus and icons" })
     } catch (error) {
-      setSaid(signal.aborted ? "Download cancelled. You can try again whenever you’re ready." : wordsOf(error, "That didn’t work. Try again."))
+      setSaid(
+        signal.aborted
+          ? "Download cancelled. You can try again whenever you’re ready."
+          : wordsOf(error, "That didn’t work. Try again.")
+      )
     }
     setStatus(await cod2xStatus().catch(() => ({ installed: false, version: null })))
     setWork("")
   }
-  const download = () => change("Downloading…", signal => getCod2xFiles({
-    signal, onBytes: received => setWork(`Downloading… ${megabytes(received)} of ${megabytes(cod2xRelease.bytes)} MB`),
-  }))
+  const download = () =>
+    change("Downloading…", (signal) =>
+      getCod2xFiles({
+        signal,
+        onBytes: (received) =>
+          setWork(`Downloading… ${megabytes(received)} of ${megabytes(cod2xRelease.bytes)} MB`),
+      })
+    )
 
   return (
     <Row
@@ -50,10 +65,20 @@ export function Cod2xFilesRow({ launcher }: { launcher: Launcher }) {
       title="CoD2x menus and icons"
       detail={
         <>
-          CoD2x’s own menus and icons, which can’t ship with this page: download them from the CoD2x project ({megabytes(cod2xRelease.bytes)} MB) or copy them from a
-          Windows game folder with CoD2x.
-          {status && !status.installed && !work && <FolderWord always className="block" lead="Your browser may call the copy an “upload”." />}
-          <span role="status" className="block tabular-nums empty:hidden">{work || said || (status?.installed ? status.version ? `Installed · ${status.version}` : "Installed · from your CoD2x folder" : "")}</span>
+          CoD2x’s own menus and icons, which can’t ship with this page: download them from the CoD2x project (
+          {megabytes(cod2xRelease.bytes)} MB) or copy them from a Windows game folder with CoD2x.
+          {status && !status.installed && !work && (
+            <FolderWord always className="block" lead="Your browser may call the copy an “upload”." />
+          )}
+          <span role="status" className="block tabular-nums empty:hidden">
+            {work ||
+              said ||
+              (status?.installed
+                ? status.version
+                  ? `Installed · ${status.version}`
+                  : "Installed · from your CoD2x folder"
+                : "")}
+          </span>
         </>
       }
     >
@@ -64,24 +89,33 @@ export function Cod2xFilesRow({ launcher }: { launcher: Launcher }) {
         hidden
         aria-hidden
         tabIndex={-1}
-        onChange={event => {
-          const files = [...event.target.files ?? []]
+        onChange={(event) => {
+          const files = [...(event.target.files ?? [])]
           event.target.value = ""
           if (files.length > 0) void change("Copying…", () => takeCod2xFiles(files))
         }}
       />
-      {work ? work.startsWith("Downloading") && <Button onClick={() => task.current?.abort()}>Cancel</Button>
-        : status?.installed ? (
+      {work ? (
+        work.startsWith("Downloading") && <Button onClick={() => task.current?.abort()}>Cancel</Button>
+      ) : status?.installed ? (
+        <>
+          <Status>Installed</Status>
+          <Button disabled={running} onClick={() => void change("Removing…", () => removeCod2xFiles())}>
+            Remove
+          </Button>
+        </>
+      ) : (
+        status && (
           <>
-            <Status>Installed</Status>
-            <Button disabled={running} onClick={() => void change("Removing…", () => removeCod2xFiles())}>Remove</Button>
+            <Button disabled={running} onClick={() => folder.current?.click()}>
+              Copy From Folder…
+            </Button>
+            <Button disabled={running} onClick={() => void download()}>
+              Download
+            </Button>
           </>
-        ) : status && (
-          <>
-            <Button disabled={running} onClick={() => folder.current?.click()}>Copy From Folder…</Button>
-            <Button disabled={running} onClick={() => void download()}>Download</Button>
-          </>
-        )}
+        )
+      )}
     </Row>
   )
 }

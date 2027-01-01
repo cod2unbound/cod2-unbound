@@ -32,16 +32,64 @@ export interface ConfigCleanResult {
 }
 
 const leftOutRisks: ReadonlySet<ConfigImportRisk> = new Set([
-  "identity", "chat", "credential", "filesystemPath", "remoteConsole", "connect", "quit", "unknownSetting", "inertName",
-  "protectedSetting", "malformed", "limit", "cycle", "negativeWait", "unresolvedExec", "unresolvedVariable",
+  "identity",
+  "chat",
+  "credential",
+  "filesystemPath",
+  "remoteConsole",
+  "connect",
+  "quit",
+  "unknownSetting",
+  "inertName",
+  "protectedSetting",
+  "malformed",
+  "limit",
+  "cycle",
+  "negativeWait",
+  "unresolvedExec",
+  "unresolvedVariable",
 ])
 const keptKinds: ReadonlySet<string> = new Set(["setting", "bind", "unbind", "unbindall"])
 /** What a key does in the match: no release, no chat and nothing that takes a value. */
 const mainActions: ReadonlySet<string> = new Set([
-  "+activate", "+attack", "+back", "+binoculars", "+breath_binoculars", "+forward", "+frag", "+gostand", "+holdbreath",
-  "+leanleft", "+leanright", "+left", "+lookdown", "+lookup", "+melee", "+melee_breath", "+mlook", "+movedown", "+moveleft",
-  "+moveright", "+moveup", "+prone", "+reload", "+right", "+scores", "+smoke", "+speed", "+stance", "+strafe", "+usereload",
-  "gocrouch", "goprone", "mp_quickmessage", "toggleads", "togglecrouch", "toggleprone", "weapnext", "weapprev",
+  "+activate",
+  "+attack",
+  "+back",
+  "+binoculars",
+  "+breath_binoculars",
+  "+forward",
+  "+frag",
+  "+gostand",
+  "+holdbreath",
+  "+leanleft",
+  "+leanright",
+  "+left",
+  "+lookdown",
+  "+lookup",
+  "+melee",
+  "+melee_breath",
+  "+mlook",
+  "+movedown",
+  "+moveleft",
+  "+moveright",
+  "+moveup",
+  "+prone",
+  "+reload",
+  "+right",
+  "+scores",
+  "+smoke",
+  "+speed",
+  "+stance",
+  "+strafe",
+  "+usereload",
+  "gocrouch",
+  "goprone",
+  "mp_quickmessage",
+  "toggleads",
+  "togglecrouch",
+  "toggleprone",
+  "weapnext",
+  "weapprev",
 ])
 
 /** A setting that belongs to whoever runs the server. */
@@ -63,10 +111,14 @@ export function cleanConfig(source: Uint8Array, names: ConfigNames): ConfigClean
     const bundle = pastedConfig(source, dialect, names)
     const { document } = bundle.files[0]!
     for (const candidate of reviewImport(bundle, names).candidates) {
-      const { command, location: { span } } = candidate
+      const {
+        command,
+        location: { span },
+      } = candidate
       const mainAction = command.kind === "bind" ? firstMainAction(command, document) : null
       let verdict = verdicts.get(span.start)
-      if (!verdict) verdicts.set(span.start, verdict = { span, command, reasons: new Set(), keep: true, mainAction })
+      if (!verdict)
+        verdicts.set(span.start, (verdict = { span, command, reasons: new Set(), keep: true, mainAction }))
       if (verdict.mainAction !== mainAction) verdict.mainAction = null
       judge(candidate, verdict)
     }
@@ -80,7 +132,9 @@ export function cleanConfig(source: Uint8Array, names: ConfigNames): ConfigClean
   let settingLines = 0
   let binds = 0
   let comments = 0
-  for (const { span, command, reasons, keep, mainAction } of [...verdicts.values()].sort((left, right) => left.span.start - right.span.start)) {
+  for (const { span, command, reasons, keep, mainAction } of [...verdicts.values()].sort(
+    (left, right) => left.span.start - right.span.start
+  )) {
     const { tokens, kind } = command
     const text = source.slice(span.start, span.end)
     if (tokens.length === 0) {
@@ -89,7 +143,7 @@ export function cleanConfig(source: Uint8Array, names: ConfigNames): ConfigClean
     }
     if (!keep) {
       const rejected = reasons.size === 0 ? ["notImportable"] : [...reasons].sort(compareText)
-      const line = { span, text, reasons: rejected, tokens: tokens.map(token => token.text) }
+      const line = { span, text, reasons: rejected, tokens: tokens.map((token) => token.text) }
       if (mainAction === null) {
         leftOut.push(line)
         for (const reason of rejected) reasonCounts.set(reason, (reasonCounts.get(reason) ?? 0) + 1)
@@ -97,7 +151,9 @@ export function cleanConfig(source: Uint8Array, names: ConfigNames): ConfigClean
       }
       shortened.push(line)
       const key = tokens[1]!.span
-      lines.push(concatBytes(utf8Bytes("bind "), source.subarray(key.start, key.end), utf8Bytes(` "${mainAction}"\n`)))
+      lines.push(
+        concatBytes(utf8Bytes("bind "), source.subarray(key.start, key.end), utf8Bytes(` "${mainAction}"\n`))
+      )
       binds++
       continue
     }
@@ -111,25 +167,50 @@ export function cleanConfig(source: Uint8Array, names: ConfigNames): ConfigClean
   const bytes = concatBytes(...lines)
   // Read the values from the cleaned text, so that a line left out cannot bring its value back.
   const cleaned = new ConfigDocument(bytes, "stock")
-  const settings = new Map([...settingNames].flatMap((name): [string, string][] => {
-    const value = cleaned.effectiveSetting(name)
-    return value === null ? [] : [[name, value]]
-  }))
-  return { bytes, settingLines, binds, kept: lines.length, comments, leftOut, shortened, settings, reasons: reasonCounts }
+  const settings = new Map(
+    [...settingNames].flatMap((name): [string, string][] => {
+      const value = cleaned.effectiveSetting(name)
+      return value === null ? [] : [[name, value]]
+    })
+  )
+  return {
+    bytes,
+    settingLines,
+    binds,
+    kept: lines.length,
+    comments,
+    leftOut,
+    shortened,
+    settings,
+    reasons: reasonCounts,
+  }
 }
 
 /** The first main action of a key's script. Null when the bind runs one plain action, none, or cannot be read. */
 function firstMainAction(command: ConfigCommand, document: ConfigDocument): string | null {
-  if (document.ignoredSuffix || command.splitAtLimit || command.failure || command.tokens.some(token => !token.closed) ||
-    command.tokens.length < 3 || keyNumber(command.tokens[1]!.text) === null || bindingWasTruncated(command)) return null
+  if (
+    document.ignoredSuffix ||
+    command.splitAtLimit ||
+    command.failure ||
+    command.tokens.some((token) => !token.closed) ||
+    command.tokens.length < 3 ||
+    keyNumber(command.tokens[1]!.text) === null ||
+    bindingWasTruncated(command)
+  )
+    return null
   const script = commandBinding(command, document)
   if (!script) return null
-  const steps = new ConfigDocument(script, document.dialect).commands.filter(({ tokens }) => tokens.length > 0)
+  const steps = new ConfigDocument(script, document.dialect).commands.filter(
+    ({ tokens }) => tokens.length > 0
+  )
   if (steps.length === 1 && steps[0]!.tokens.length === 1) return null
   return steps.find(({ name }) => mainActions.has(name))?.name ?? null
 }
 
-function judge({ command, classification, importable, reasons }: ConfigImportCandidate, verdict: Verdict): void {
+function judge(
+  { command, classification, importable, reasons }: ConfigImportCandidate,
+  verdict: Verdict
+): void {
   const { kind, tokens } = command
   const leaveOut = (reason: string) => {
     verdict.keep = false
@@ -137,12 +218,17 @@ function judge({ command, classification, importable, reasons }: ConfigImportCan
   }
   if (tokens.length === 0) verdict.keep = false
   else if (!keptKinds.has(kind)) leaveOut("looseCommand")
-  if (classification === "blocked" || !importable || reasons.some(reason => leftOutRisks.has(reason))) verdict.keep = false
+  if (classification === "blocked" || !importable || reasons.some((reason) => leftOutRisks.has(reason)))
+    verdict.keep = false
   for (const reason of reasons) verdict.reasons.add(reason)
 
   if (kind === "setting" && tokens.length > 1 && isHostingSetting(tokens[1]!.text)) leaveOut("hosting")
   if (kind !== "bind") return
-  const words: readonly string[] = tokens.at(-1)!.text.toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? []
+  const words: readonly string[] =
+    tokens
+      .at(-1)!
+      .text.toLowerCase()
+      .match(/[\p{L}\p{N}_]+/gu) ?? []
   if (words.some(isHostingSetting)) leaveOut("hosting")
   if (words.includes("wait")) leaveOut("macro")
 }

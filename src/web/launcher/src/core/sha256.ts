@@ -5,13 +5,13 @@
 function firstPrimes(count: number): number[] {
   const primes: number[] = []
   for (let value = 2; primes.length < count; value++)
-    if (primes.every(prime => value % prime !== 0)) primes.push(value)
+    if (primes.every((prime) => value % prime !== 0)) primes.push(value)
   return primes
 }
 
 const fraction = (value: number): number => ((value - Math.floor(value)) * 2 ** 32) | 0
-const rounds = Int32Array.from(firstPrimes(64), prime => fraction(Math.cbrt(prime)))
-const initial = Int32Array.from(firstPrimes(8), prime => fraction(Math.sqrt(prime)))
+const rounds = Int32Array.from(firstPrimes(64), (prime) => fraction(Math.cbrt(prime)))
+const initial = Int32Array.from(firstPrimes(8), (prime) => fraction(Math.sqrt(prime)))
 const rotate = (value: number, bits: number): number => (value >>> bits) | (value << (32 - bits))
 
 export function sha256(input: Uint8Array): Uint8Array {
@@ -33,10 +33,20 @@ export function sha256(input: Uint8Array): Uint8Array {
       const mixLate = rotate(late, 17) ^ rotate(late, 19) ^ (late >>> 10)
       words[index] = words[index - 16]! + mixEarly + words[index - 7]! + mixLate
     }
-    let [a, b, c, d, e, f, g, h] = state as unknown as [number, number, number, number, number, number, number, number]
+    let [a, b, c, d, e, f, g, h] = state as unknown as [
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+    ]
     for (let index = 0; index < 64; index++) {
       const choice = (e & f) ^ (~e & g)
-      const first = (h + (rotate(e, 6) ^ rotate(e, 11) ^ rotate(e, 25)) + choice + rounds[index]! + words[index]!) | 0
+      const first =
+        (h + (rotate(e, 6) ^ rotate(e, 11) ^ rotate(e, 25)) + choice + rounds[index]! + words[index]!) | 0
       const second = ((rotate(a, 2) ^ rotate(a, 13) ^ rotate(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0
       h = g
       g = f

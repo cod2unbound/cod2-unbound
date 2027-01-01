@@ -5,5 +5,5 @@ export default defineConfig({
   extends: [cloudflare],
   env: cloudflare.env,
   ignorePatterns: [...(cloudflare.ignorePatterns ?? []), "**/dist/**", "**/.astro/**", "**/.vercel/**"],
-  options: {typeAware: true},
+  options: { typeAware: true },
 })

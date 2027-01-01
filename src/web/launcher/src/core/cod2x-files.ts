@@ -18,7 +18,8 @@ const archiveLimit = 64 * 1024 * 1024
 /** The mss32.dll of a release that was checked against its size and SHA-256. Null when it holds none, or two. */
 export async function dllFromRelease(release: Blob): Promise<Uint8Array | null> {
   const directory = await IwdDirectory.open(release)
-  const [name, ...more] = directory?.names.filter(path => path.split(/[/\\]/).at(-1)!.toLowerCase() === "mss32.dll") ?? []
+  const [name, ...more] =
+    directory?.names.filter((path) => path.split(/[/\\]/).at(-1)!.toLowerCase() === "mss32.dll") ?? []
   if (name === undefined || more.length > 0) return null
   const dll = await directory!.file(name, dllLimit)
   return dll && new Uint8Array(await dll.arrayBuffer())
@@ -41,10 +42,17 @@ export function archiveFromDll(dll: Uint8Array): Uint8Array<ArrayBuffer> | null 
     const size = view.getUint32(at + 12, true)
     const directory = view.getUint32(at + 16, true)
     const end = at + 22 + view.getUint16(at + 20, true)
-    if (view.getUint32(at + 4, true) !== 0 || view.getUint16(at + 8, true) !== count || size + directory > at || end > length) continue
+    if (
+      view.getUint32(at + 4, true) !== 0 ||
+      view.getUint16(at + 8, true) !== count ||
+      size + directory > at ||
+      end > length
+    )
+      continue
     const begin = at - size - directory
     if (view.getUint32(begin, true) !== 0x04034b50 || end - begin > archiveLimit) continue
-    if (!isMenuArchive(new DataView(dll.buffer, dll.byteOffset + begin, end - begin), directory, size, count)) continue
+    if (!isMenuArchive(new DataView(dll.buffer, dll.byteOffset + begin, end - begin), directory, size, count))
+      continue
     // Two are no release of CoD2x.
     if (found) return null
     found = dll.slice(begin, end)
@@ -63,8 +71,15 @@ function isMenuArchive(archive: DataView, start: number, size: number, count: nu
     const length = archive.getUint16(at + 28, true)
     if (at + 46 + length > end) return false
     if (length < 256) {
-      const letters = String.fromCharCode(...new Uint8Array(archive.buffer, archive.byteOffset + at + 46, length))
-      names.add(letters.split("\0", 1)[0]!.replaceAll("\\", "/").replace(/[A-Z]+/g, capitals => capitals.toLowerCase()))
+      const letters = String.fromCharCode(
+        ...new Uint8Array(archive.buffer, archive.byteOffset + at + 46, length)
+      )
+      names.add(
+        letters
+          .split("\0", 1)[0]!
+          .replaceAll("\\", "/")
+          .replace(/[A-Z]+/g, (capitals) => capitals.toLowerCase())
+      )
     }
     at += 46 + length + archive.getUint16(at + 30, true) + archive.getUint16(at + 32, true)
   }

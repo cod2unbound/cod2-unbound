@@ -6,7 +6,13 @@ import type { ChainDraft, ChainEditorKind, ChainStep, ChainStepKind } from "../c
 import type { ConfigChainIssue } from "../core/chain-machine.ts"
 import { previewChain } from "../core/chain-preview.ts"
 import type { ConfigChainPreview } from "../core/chain-preview.ts"
-import { ConfigChainError, chainEditVersion, confirmChains, ownedChains, prepareChains } from "../core/chains.ts"
+import {
+  ConfigChainError,
+  chainEditVersion,
+  confirmChains,
+  ownedChains,
+  prepareChains,
+} from "../core/chains.ts"
 import type { ConfigChain, ConfigChainEdit, ConfigChainFailure } from "../core/chains.ts"
 import type { ConfigCatalog } from "../core/config-catalog.ts"
 import { ConfigDocument } from "../core/config-document.ts"
@@ -23,22 +29,31 @@ import { wordsOf } from "./storage-words.ts"
 
 // Advanced binds: one key that does more than one thing. This is what the page says about them, and the changes it makes.
 
-export const chainKinds: readonly { readonly value: ChainEditorKind; readonly label: string; readonly detail: string }[] = [
+export const chainKinds: readonly {
+  readonly value: ChainEditorKind
+  readonly label: string
+  readonly detail: string
+}[] = [
   { value: "several", label: "Several", detail: "These run together on one press, top to bottom." },
   { value: "toggle", label: "Toggle", detail: "Each press turns one thing on, the next press turns it off." },
   { value: "cycle", label: "Cycle", detail: "Each press moves to the next step, then back to the start." },
 ]
-export const kindName = (kind: ChainEditorKind): string => chainKinds.find(({ value }) => value === kind)?.label ?? kind
+export const kindName = (kind: ChainEditorKind): string =>
+  chainKinds.find(({ value }) => value === kind)?.label ?? kind
 
 export const stepKinds: readonly { readonly value: ChainStepKind; readonly label: string }[] = [
-  { value: "name", label: "Set my name to" }, { value: "say", label: "Say to everyone" }, { value: "team", label: "Say to team" },
-  { value: "action", label: "Do an action" }, { value: "console", label: "Run a console command" },
+  { value: "name", label: "Set my name to" },
+  { value: "say", label: "Say to everyone" },
+  { value: "team", label: "Say to team" },
+  { value: "action", label: "Do an action" },
+  { value: "console", label: "Run a console command" },
 ]
 
 /** The rules' refusals in the words of this page, each saying what to change. */
 const refusals: Readonly<Partial<Record<ConfigChainFailure, string>>> = {
   helperTooLong: "This step is too long for the game. Split it into shorter steps.",
-  heldActionInCycle: "A cycle can’t hold an action down, like Fire or Lean. Use Several, starting with that action.",
+  heldActionInCycle:
+    "A cycle can’t hold an action down, like Fire or Lean. Use Several, starting with that action.",
   invalidCommands: "Each step needs a complete command that fits on one game line.",
   unsafeExecution: "This bind would keep running by itself. Remove the step that starts it again.",
   duplicateKey: "Another advanced bind already uses this key. Choose a different key.",
@@ -56,7 +71,10 @@ export function chainProblem(error: unknown, dialect: ConfigDialect): string {
 }
 
 /** A loadout's advanced binds, or why they can't be changed here. */
-export function readChains(read: ConfigProfileRead): { readonly chains: readonly ConfigChain[]; readonly problem: string | null } {
+export function readChains(read: ConfigProfileRead): {
+  readonly chains: readonly ConfigChain[]
+  readonly problem: string | null
+} {
   try {
     return { chains: ownedChains(read), problem: null }
   } catch (error) {
@@ -66,15 +84,22 @@ export function readChains(read: ConfigProfileRead): { readonly chains: readonly
 }
 
 /** The advanced bind that a key runs, when the key still does what the bind says. */
-export function chainOn(key: number, { chains }: ReturnType<typeof readChains>, read: ConfigProfileRead): ConfigChain | null {
-  const chain = chains.find(item => parseKey(item.key) === key)
+export function chainOn(
+  key: number,
+  { chains }: ReturnType<typeof readChains>,
+  read: ConfigProfileRead
+): ConfigChain | null {
+  const chain = chains.find((item) => parseKey(item.key) === key)
   return chain && isBound(chain, read) ? chain : null
 }
 
 export function isBound(chain: ConfigChain, read: ConfigProfileRead): boolean {
   try {
     const { document, conflictingKeys } = prepareChains(ownedChains(read), read)
-    return !conflictingKeys.includes(chain.key) && sameBytes(document.effectiveBindBytes(chain.key), read.document.effectiveBindBytes(chain.key))
+    return (
+      !conflictingKeys.includes(chain.key) &&
+      sameBytes(document.effectiveBindBytes(chain.key), read.document.effectiveBindBytes(chain.key))
+    )
   } catch {
     return false
   }
@@ -90,10 +115,18 @@ export function thing({ setting: { title } }: ConfigSettingSpec): string {
 
 /** What a key can turn on and off: switches and menus the loadout owns, the everyday ones first. */
 export function toggleSettings(list: ConfigSettingsList): ConfigSettingSpec[] {
-  return list.specs.filter(({ type, choices, launcherOwned }) => !launcherOwned && (type === "bool" || (type === "enum" && choices.length > 1)))
-    .toSorted((left, right) => Number(right.setting.guided) - Number(left.setting.guided) || thing(left).localeCompare(thing(right)))
+  return list.specs
+    .filter(
+      ({ type, choices, launcherOwned }) =>
+        !launcherOwned && (type === "bool" || (type === "enum" && choices.length > 1))
+    )
+    .toSorted(
+      (left, right) =>
+        Number(right.setting.guided) - Number(left.setting.guided) || thing(left).localeCompare(thing(right))
+    )
 }
-export const toggleValues = ({ type, choices }: ConfigSettingSpec): readonly string[] => type === "bool" ? ["1", "0"] : choices
+export const toggleValues = ({ type, choices }: ConfigSettingSpec): readonly string[] =>
+  type === "bool" ? ["1", "0"] : choices
 
 export function newDraft(chains: readonly ConfigChain[], settings: readonly ConfigSettingSpec[]): ChainDraft {
   const first = settings.find(({ setting }) => setting.name === "cg_drawLagometer") ?? settings[0]
@@ -117,25 +150,35 @@ const specOf = (name: string, { settings }: ChainWords): ConfigSettingSpec | nul
   settings.specs.find(({ setting }) => setting.name.toLowerCase() === name.toLowerCase()) ?? null
 
 /** What one press after the other does. */
-export function presses(draft: ChainDraft, words: ChainWords): { readonly lead: string; readonly parts: readonly string[]; readonly joiner: string } {
-  const filled = (steps: readonly ChainStep[]) => steps.filter(({ text }) => text.trim() !== "").map(step => stepWords(step, words))
+export function presses(
+  draft: ChainDraft,
+  words: ChainWords
+): { readonly lead: string; readonly parts: readonly string[]; readonly joiner: string } {
+  const filled = (steps: readonly ChainStep[]) =>
+    steps.filter(({ text }) => text.trim() !== "").map((step) => stepWords(step, words))
   if (draft.kind === "several") return { lead: "One press:", parts: filled(draft.several), joiner: "then" }
-  if (draft.kind === "cycle") return { lead: "Each press:", parts: [...filled(draft.cycle), "back to the start"], joiner: "→" }
+  if (draft.kind === "cycle")
+    return { lead: "Each press:", parts: [...filled(draft.cycle), "back to the start"], joiner: "→" }
   const spec = specOf(draft.setting, words)
   if (!spec) return { lead: "Each press:", parts: [draft.setting, ...draft.values], joiner: "→" }
-  const [first = "", ...rest] = draft.values.map(value => displaySetting(spec, value))
+  const [first = "", ...rest] = draft.values.map((value) => displaySetting(spec, value))
   return spec.type === "bool"
-    ? { lead: "Each press:", parts: [`${thing(spec)} ${first.toLowerCase()}`, ...rest.map(value => value.toLowerCase())], joiner: "↔" }
+    ? {
+        lead: "Each press:",
+        parts: [`${thing(spec)} ${first.toLowerCase()}`, ...rest.map((value) => value.toLowerCase())],
+        joiner: "↔",
+      }
     : { lead: "Each press:", parts: [`${thing(spec)}: ${first}`, ...rest], joiner: "→" }
 }
 
 /** The second line of a bind in the list. */
 export function chainSummary(draft: ChainDraft, words: ChainWords): string {
-  if (draft.kind === "several") return draft.several.map(step => stepWords(step, words)).join(", then ")
-  if (draft.kind === "cycle") return `Each press: ${draft.cycle.map(step => stepWords(step, words, true)).join(" → ")}`
+  if (draft.kind === "several") return draft.several.map((step) => stepWords(step, words)).join(", then ")
+  if (draft.kind === "cycle")
+    return `Each press: ${draft.cycle.map((step) => stepWords(step, words, true)).join(" → ")}`
   const spec = specOf(draft.setting, words)
   if (spec?.type === "bool") return `${thing(spec)} on or off`
-  return `${spec ? thing(spec) : draft.setting}: ${draft.values.map(value => spec ? displaySetting(spec, value) : value).join(" → ")}`
+  return `${spec ? thing(spec) : draft.setting}: ${draft.values.map((value) => (spec ? displaySetting(spec, value) : value)).join(" → ")}`
 }
 export function chainTitle(draft: ChainDraft, words: ChainWords): string {
   if (draft.name.trim() !== "") return draft.name.trim()
@@ -148,11 +191,25 @@ export function chainTitle(draft: ChainDraft, words: ChainWords): string {
  * What one bind adds by itself: the lines it writes, and what the game does with them. A preview tells both for all of a
  * loadout's advanced binds together.
  */
-export function ownPart(draft: ChainDraft, read: ConfigProfileRead): { readonly lines: string; readonly issues: readonly ConfigChainIssue[] } {
+export function ownPart(
+  draft: ChainDraft,
+  read: ConfigProfileRead
+): { readonly lines: string; readonly issues: readonly ConfigChainIssue[] } {
   const document = new ConfigDocument(new Uint8Array(), read.document.dialect)
   const metadata = { ...read.metadata, chainDefinitions: null, locks: [] }
-  const edit = prepareChains([buildChain(draft)], { ...read, document, metadata, version: { ...read.version, chain: null } })
-  return { lines: [edit.document.bytes, edit.script].map(bytes => latin1(bytes).trim()).filter(text => text !== "").join("\n\n"), issues: edit.issues }
+  const edit = prepareChains([buildChain(draft)], {
+    ...read,
+    document,
+    metadata,
+    version: { ...read.version, chain: null },
+  })
+  return {
+    lines: [edit.document.bytes, edit.script]
+      .map((bytes) => latin1(bytes).trim())
+      .filter((text) => text !== "")
+      .join("\n\n"),
+    issues: edit.issues,
+  }
 }
 
 /** What the game does with a bind that the player might not expect. */
@@ -160,14 +217,25 @@ export function chainNotes(issues: readonly ConfigChainIssue[], dialect: ConfigD
   const found = new Set(issues.map(({ problem }) => problem))
   const waits = found.has("waitDisabled") || (found.has("usesWait") && dialect === "cod2x")
   return [
-    waits ? "Competitive CoD2x servers turn off wait, so there everything in this bind happens in the same frame."
-      : found.has("usesWait") ? "This bind waits between commands." : null,
-    found.has("heldActionWithoutRelease") ? "Only the first held action is let go when you release the key. Later ones keep running." : null,
+    waits
+      ? "Competitive CoD2x servers turn off wait, so there everything in this bind happens in the same frame."
+      : found.has("usesWait")
+        ? "This bind waits between commands."
+        : null,
+    found.has("heldActionWithoutRelease")
+      ? "Only the first held action is let go when you release the key. Later ones keep running."
+      : null,
     found.has("releaseTail") ? "Some commands run again when you let go of the key." : null,
-    ...issues.map(({ problem, name }) => name === null ? null
-      : problem === "unresolvedFile" ? `Runs ${name}, which isn’t part of this loadout, so its effect can’t be shown.`
-        : problem === "unresolvedVariable" ? `Uses ${name}, which isn’t set in this loadout, so its effect can’t be shown.` : null),
-  ].filter(note => note !== null)
+    ...issues.map(({ problem, name }) =>
+      name === null
+        ? null
+        : problem === "unresolvedFile"
+          ? `Runs ${name}, which isn’t part of this loadout, so its effect can’t be shown.`
+          : problem === "unresolvedVariable"
+            ? `Uses ${name}, which isn’t set in this loadout, so its effect can’t be shown.`
+            : null
+    ),
+  ].filter((note) => note !== null)
 }
 
 // Saving
@@ -194,14 +262,18 @@ export interface ChainPlace {
 function risksOf(preview: ConfigChainPreview, { kind, several, cycle }: ChainDraft): string[] {
   const steps = kind === "several" ? several : kind === "cycle" ? cycle : []
   const expected = new Set<string>([riskSummaries.keyRelease])
-  if (steps.some(step => step.kind === "name")) expected.add(riskSummaries.identity)
-  if (steps.some(step => step.kind === "say" || step.kind === "team")) expected.add(riskSummaries.chat)
-  return preview.risks.filter(risk => !expected.has(risk))
+  if (steps.some((step) => step.kind === "name")) expected.add(riskSummaries.identity)
+  if (steps.some((step) => step.kind === "say" || step.kind === "team")) expected.add(riskSummaries.chat)
+  return preview.risks.filter((risk) => !expected.has(risk))
 }
 
-const sameChain = (left: ConfigChain | undefined, right: ConfigChain): boolean => left !== undefined && JSON.stringify(left) === JSON.stringify(right)
+const sameChain = (left: ConfigChain | undefined, right: ConfigChain): boolean =>
+  left !== undefined && JSON.stringify(left) === JSON.stringify(right)
 
-export function chainStanding(draft: ChainDraft, { read, catalog, bindings, mac, accepted }: ChainPlace): ChainStanding {
+export function chainStanding(
+  draft: ChainDraft,
+  { read, catalog, bindings, mac, accepted }: ChainPlace
+): ChainStanding {
   let preview: ConfigChainPreview
   try {
     preview = previewChain(draft, read, catalog)
@@ -211,13 +283,26 @@ export function chainStanding(draft: ChainDraft, { read, catalog, bindings, mac,
   }
   const before = ownedChains(read).find(({ id }) => id === draft.id)
   const chain = buildChain(draft)
-  if (sameChain(before, chain) && preview.edit.conflictingKeys.length === 0 && sameBytes(preview.edit.document.bytes, read.document.bytes))
+  if (
+    sameChain(before, chain) &&
+    preview.edit.conflictingKeys.length === 0 &&
+    sameBytes(preview.edit.document.bytes, read.document.bytes)
+  )
     return { phase: "saved", preview }
   if (preview.blocked) return { phase: "blocked", preview, reasons: preview.risks }
   const entry = draft.key === null ? null : bindings.entry(draft.key)
-  const replaces = entry && (entry.fromGame || preview.edit.conflictingKeys.length > 0)
-    ? [`${keyName(entry.key, mac)} already does “${bindings.titleOf(entry)}”${entry.fromGame ? ", which the game set by itself" : ""}. Saving replaces it.`] : []
-  const reasons = [...replaces, ...risksOf(preview, draft).filter(risk => !accepted.has(risk)).map(risk => `${risk}.`)]
+  const replaces =
+    entry && (entry.fromGame || preview.edit.conflictingKeys.length > 0)
+      ? [
+          `${keyName(entry.key, mac)} already does “${bindings.titleOf(entry)}”${entry.fromGame ? ", which the game set by itself" : ""}. Saving replaces it.`,
+        ]
+      : []
+  const reasons = [
+    ...replaces,
+    ...risksOf(preview, draft)
+      .filter((risk) => !accepted.has(risk))
+      .map((risk) => `${risk}.`),
+  ]
   return reasons.length > 0 ? { phase: "ask", preview, reasons } : { phase: "ready", preview }
 }
 
@@ -228,10 +313,16 @@ function saved(edit: ConfigChainEdit): ConfigEdit {
 
 export const saveChain = (draft: ChainDraft, name: string, catalog: ConfigCatalog): Change => ({
   summary: `Changed the advanced bind ${name}`,
-  editor: now => saved(confirmChains(previewChain(draft, now, catalog).edit, now, true)),
+  editor: (now) => saved(confirmChains(previewChain(draft, now, catalog).edit, now, true)),
 })
 
 export const deleteChain = (id: string, name: string): Change => ({
   summary: `Deleted the advanced bind ${name}`,
-  editor: now => saved(prepareChains(ownedChains(now).filter(chain => chain.id !== id), now)),
+  editor: (now) =>
+    saved(
+      prepareChains(
+        ownedChains(now).filter((chain) => chain.id !== id),
+        now
+      )
+    ),
 })

@@ -20,7 +20,11 @@ import { saveToComputer } from "@/lib/save-files"
 
 /* A recording's new name, its statistics as a file, and a screenshot in full size. */
 
-export function RenameSheet({ item, onRename, onClose }: {
+export function RenameSheet({
+  item,
+  onRename,
+  onClose,
+}: {
   item: LibraryItem
   /** Answers why the recording can't have the name. Null closes the sheet. */
   onRename: (typed: string) => Promise<string | null>
@@ -38,10 +42,17 @@ export function RenameSheet({ item, onRename, onClose }: {
     else setProblem(refused)
   }
   return (
-    <Sheet open onClose={onClose} icon={<PencilIcon aria-hidden />} title="Rename recording" text="Choose a name you’ll recognize in your library." className="w-115">
+    <Sheet
+      open
+      onClose={onClose}
+      icon={<PencilIcon aria-hidden />}
+      title="Rename recording"
+      text="Choose a name you’ll recognize in your library."
+      className="w-115"
+    >
       <form
         className="flex flex-col gap-4"
-        onSubmit={event => {
+        onSubmit={(event) => {
           event.preventDefault()
           if (!busy && name.trim() !== "") void rename()
         }}
@@ -51,31 +62,50 @@ export function RenameSheet({ item, onRename, onClose }: {
             autoFocus
             autoComplete="off"
             spellCheck={false}
-            className={cn(capsuleInput, "font-mono text-intro font-bold", problem !== null && "border-negative")}
+            className={cn(
+              capsuleInput,
+              "font-mono text-intro font-bold",
+              problem !== null && "border-negative"
+            )}
             aria-label="Recording name"
             aria-invalid={problem !== null || undefined}
             aria-describedby="recording-name-note"
             value={name}
-            onFocus={event => event.target.select()}
-            onChange={event => {
+            onFocus={(event) => event.target.select()}
+            onChange={(event) => {
               setName(event.target.value)
               setProblem(null)
             }}
           />
           <span id="recording-name-note" role="alert">
-            {problem !== null && <Status tone="bad" icon={<TriangleAlertIcon aria-hidden />} className="ps-2 font-normal whitespace-normal">{problem}</Status>}
+            {problem !== null && (
+              <Status
+                tone="bad"
+                icon={<TriangleAlertIcon aria-hidden />}
+                className="ps-2 font-normal whitespace-normal"
+              >
+                {problem}
+              </Status>
+            )}
           </span>
         </div>
         <div className="flex items-center justify-end gap-2 pbs-0.5">
           <SheetButton onClick={onClose}>Cancel</SheetButton>
-          <SheetButton type="submit" variant="prominent" disabled={busy || name.trim() === ""}>Rename</SheetButton>
+          <SheetButton type="submit" variant="prominent" disabled={busy || name.trim() === ""}>
+            Rename
+          </SheetButton>
         </div>
       </form>
     </Sheet>
   )
 }
 
-export function StatisticsSheet({ recording, title, saved, onClose }: {
+export function StatisticsSheet({
+  recording,
+  title,
+  saved,
+  onClose,
+}: {
   /** The name of the recording's file. */
   recording: string
   /** “Toujane · Search & Destroy” */
@@ -87,36 +117,75 @@ export function StatisticsSheet({ recording, title, saved, onClose }: {
   const [chat, setChat] = useState(false)
   const name = exportName(recording, kind)
   const save = () => {
-    saveToComputer(new Blob([saved(kind, chat)], { type: kind === "table" ? "text/csv" : "application/json" }), name)
+    saveToComputer(
+      new Blob([saved(kind, chat)], { type: kind === "table" ? "text/csv" : "application/json" }),
+      name
+    )
     onClose()
   }
   return (
     <Sheet
-      open onClose={onClose} icon={<FileTextIcon aria-hidden />} title={exportWords.title} text={exportWords.message(title)} className="w-130"
+      open
+      onClose={onClose}
+      icon={<FileTextIcon aria-hidden />}
+      title={exportWords.title}
+      text={exportWords.message(title)}
+      className="w-130"
       footer={
         <>
           <SheetButton onClick={onClose}>Cancel</SheetButton>
-          <SheetButton variant="prominent" onClick={save}>Save…</SheetButton>
+          <SheetButton variant="prominent" onClick={save}>
+            Save…
+          </SheetButton>
         </>
       }
     >
       <Group inGlass className="shrink-0">
         <Row tight title="Kind of file" detail={exportWords.detail[kind]}>
-          <Segments label="Kind of file" value={kind} options={[{ value: "table", label: "Table" }, { value: "json", label: "JSON" }]} onPick={setKind} />
+          <Segments
+            label="Kind of file"
+            value={kind}
+            options={[
+              { value: "table", label: "Table" },
+              { value: "json", label: "JSON" },
+            ]}
+            onPick={setKind}
+          />
         </Row>
         {kind === "json" && (
           <Row tight title="Include recorded chat">
-            <Switch className={switchLook} aria-label="Include recorded chat" checked={chat} onCheckedChange={setChat} />
+            <Switch
+              className={switchLook}
+              aria-label="Include recorded chat"
+              checked={chat}
+              onCheckedChange={setChat}
+            />
           </Row>
         )}
-        <Row tight title="Name" detail={<span className="wrap-anywhere"><FileName>{cleanName(name, 200)}</FileName></span>} />
+        <Row
+          tight
+          title="Name"
+          detail={
+            <span className="wrap-anywhere">
+              <FileName>{cleanName(name, 200)}</FileName>
+            </span>
+          }
+        />
       </Group>
       <p className="t-help m-0 px-1">{exportWords.note}</p>
     </Sheet>
   )
 }
 
-export function ScreenshotSheet({ shot, title, onCopy, onSave, onDelete, onStep, onClose }: {
+export function ScreenshotSheet({
+  shot,
+  title,
+  onCopy,
+  onSave,
+  onDelete,
+  onStep,
+  onClose,
+}: {
   shot: LibraryItem
   title: string
   onCopy: () => Promise<boolean>
@@ -134,11 +203,19 @@ export function ScreenshotSheet({ shot, title, onCopy, onSave, onDelete, onStep,
   }, [shot])
   const date = stamp(shot.file.lastModified)
   return (
-    <Dialog open onOpenChange={open => { if (!open) onClose() }}>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
       <DialogContent
         showCloseButton={false}
-        className={cn(dialogPanel, "glass bg-glass sheet-top flex w-260 max-w-dialog sm:max-w-dialog translate-y-0 flex-col gap-3 rounded-(--radius-window) p-3")}
-        onKeyDown={event => {
+        className={cn(
+          dialogPanel,
+          "glass bg-glass sheet-top flex w-260 max-w-dialog sm:max-w-dialog translate-y-0 flex-col gap-3 rounded-(--radius-window) p-3"
+        )}
+        onKeyDown={(event) => {
           const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
           if (step !== undefined) onStep(step)
         }}
@@ -149,18 +226,30 @@ export function ScreenshotSheet({ shot, title, onCopy, onSave, onDelete, onStep,
               src={url}
               alt={`Screenshot, ${title}, ${date}`}
               className="size-full object-contain"
-              onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => setSize(`${naturalWidth} by ${naturalHeight}`)}
+              onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) =>
+                setSize(`${naturalWidth} by ${naturalHeight}`)
+              }
             />
           )}
         </span>
         <div className="flex shrink-0 items-center gap-2 ps-2 pe-1 pbe-0.5">
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <DialogTitle className="m-0 truncate text-sm leading-parent font-semibold text-heading"><bdi>{title}</bdi></DialogTitle>
-            <DialogDescription className="m-0 text-xs leading-help text-muted-foreground tabular-nums">{[date, size].filter(Boolean).join(" · ")}</DialogDescription>
+            <DialogTitle className="m-0 truncate text-sm leading-parent font-semibold text-heading">
+              <bdi>{title}</bdi>
+            </DialogTitle>
+            <DialogDescription className="m-0 text-xs leading-help text-muted-foreground tabular-nums">
+              {[date, size].filter(Boolean).join(" · ")}
+            </DialogDescription>
           </span>
-          <Button size="md" disabled={size === null} onClick={() => void onCopy().then(setCopied)}>{copied ? "Copied" : "Copy Image"}</Button>
-          <Button size="md" onClick={onSave}>Save to Computer…</Button>
-          <Button size="md" onClick={onDelete}>Delete…</Button>
+          <Button size="md" disabled={size === null} onClick={() => void onCopy().then(setCopied)}>
+            {copied ? "Copied" : "Copy Image"}
+          </Button>
+          <Button size="md" onClick={onSave}>
+            Save to Computer…
+          </Button>
+          <Button size="md" onClick={onDelete}>
+            Delete…
+          </Button>
           <DialogClose render={<Button size="md" variant="prominent" />}>Done</DialogClose>
         </div>
       </DialogContent>

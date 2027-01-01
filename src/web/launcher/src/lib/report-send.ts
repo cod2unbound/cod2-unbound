@@ -12,12 +12,19 @@ import { pageEnv } from "./env.ts"
 const serviceAddress = "https://cod2unbound.com/api/reports"
 const repository = "cod2unbound/cod2-unbound"
 const patience = 20_000
-const plain = { credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", cache: "no-store" } as const
+const plain = {
+  credentials: "omit",
+  redirect: "error",
+  referrerPolicy: "no-referrer",
+  cache: "no-store",
+} as const
 
 /** Why a report wasn't posted. `hour`, `network` and `day` are the limits: three an hour and ten a day from one
  *  connection, and what the project takes from everybody in a day. */
 export type Refusal = "offline" | "busy" | "hour" | "network" | "day" | "off" | "refused"
-export type SendAnswer = { readonly sent: true; readonly address: string } | { readonly sent: false; readonly why: Refusal }
+export type SendAnswer =
+  | { readonly sent: true; readonly address: string }
+  | { readonly sent: false; readonly why: Refusal }
 
 const issueNumber = z.int().min(1).max(9_999_999)
 export const issueLink = (number: number): string => `https://github.com/${repository}/issues/${number}`
@@ -36,7 +43,10 @@ interface Clock {
 }
 const pageClock: Clock = {
   now: () => performance.now(),
-  wait: milliseconds => new Promise(resolve => { setTimeout(resolve, milliseconds) }),
+  wait: (milliseconds) =>
+    new Promise((resolve) => {
+      setTimeout(resolve, milliseconds)
+    }),
 }
 
 export class ReportSender {
@@ -50,7 +60,11 @@ export class ReportSender {
   }
 
   async #ask(init: RequestInit): Promise<{ readonly status: number; readonly body: unknown }> {
-    const response = await this.#env.fetch(serviceAddress, { ...plain, ...init, signal: AbortSignal.timeout(patience) })
+    const response = await this.#env.fetch(serviceAddress, {
+      ...plain,
+      ...init,
+      signal: AbortSignal.timeout(patience),
+    })
     return { status: response.status, body: await response.json().catch(() => null) }
   }
 
@@ -59,7 +73,8 @@ export class ReportSender {
     try {
       const { status, body } = await this.#ask({ method: "GET" })
       const answer = opened.safeParse(body)
-      if (status === 200 && answer.success) this.#ticket = { text: answer.data.ticket, since: this.#clock.now() }
+      if (status === 200 && answer.success)
+        this.#ticket = { text: answer.data.ticket, since: this.#clock.now() }
       else return refused.safeParse(body).data?.error === "off" ? "off" : "busy"
       return null
     } catch {
@@ -79,7 +94,9 @@ export class ReportSender {
       const wait = since + shortestSeconds * 1000 + 250 - this.#clock.now()
       if (wait > 0) await this.#clock.wait(wait)
       const result = await this.#ask({
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ v: 1, ticket: text, subject, ...report }),
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ v: 1, ticket: text, subject, ...report }),
       }).catch(() => null)
       if (!result) return { sent: false, why: "offline" }
       const issue = posted.safeParse(result.body)
@@ -90,7 +107,8 @@ export class ReportSender {
         this.#ticket = null
         continue
       }
-      if (result.status === 429) return { sent: false, why: scope === "hour" || scope === "network" ? scope : "day" }
+      if (result.status === 429)
+        return { sent: false, why: scope === "hour" || scope === "network" ? scope : "day" }
       if (error === "off") return { sent: false, why: "off" }
       return { sent: false, why: result.status >= 500 ? "busy" : "refused" }
     }
@@ -104,15 +122,28 @@ export interface SimilarIssue {
 const found = z.object({ items: z.array(z.object({ number: issueNumber, title: z.string() })) })
 
 /** Up to three open issues with one of the report's words in the title, or null without an answer. */
-export async function similarIssues(what: string, env: FetchEnvironment = pageEnv): Promise<readonly SimilarIssue[] | null> {
+export async function similarIssues(
+  what: string,
+  env: FetchEnvironment = pageEnv
+): Promise<readonly SimilarIssue[] | null> {
   const words = searchWords(what)
   if (words.length === 0) return []
   const address = new URL("https://api.github.com/search/issues")
-  address.search = new URLSearchParams({ q: `repo:${repository} is:issue is:open in:title (${words.join(" OR ")})`, per_page: "3" }).toString()
+  address.search = new URLSearchParams({
+    q: `repo:${repository} is:issue is:open in:title (${words.join(" OR ")})`,
+    per_page: "3",
+  }).toString()
   try {
-    const response = await env.fetch(address, { ...plain, headers: { Accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(patience) })
+    const response = await env.fetch(address, {
+      ...plain,
+      headers: { Accept: "application/vnd.github+json" },
+      signal: AbortSignal.timeout(patience),
+    })
     if (!response.ok) return null
-    return found.parse(await response.json()).items.slice(0, 3).map(({ number, title }) => ({ title, address: issueLink(number) }))
+    return found
+      .parse(await response.json())
+      .items.slice(0, 3)
+      .map(({ number, title }) => ({ title, address: issueLink(number) }))
   } catch {
     return null
   }

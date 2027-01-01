@@ -91,8 +91,15 @@ function matchFrom(line: string): MatchSummary | null {
   const hitches = Array.isArray(hitchList)
     ? hitchList.map((item: JsonValue): MatchHitch => {
         const [atMS, msec, frame] = [member(item, "atMS"), member(item, "msec"), member(item, "frame")]
-        const fits = Number.isInteger(atMS) && (atMS as number) >= 0 && typeof msec === "number" && msec > 100 && msec <= longest &&
-          Number.isInteger(frame) && (frame as number) >= 0 && (frame as number) <= Number(member(value, "frameCount"))
+        const fits =
+          Number.isInteger(atMS) &&
+          (atMS as number) >= 0 &&
+          typeof msec === "number" &&
+          msec > 100 &&
+          msec <= longest &&
+          Number.isInteger(frame) &&
+          (frame as number) >= 0 &&
+          (frame as number) <= Number(member(value, "frameCount"))
         if (!fits) whole = false
         return { atMS: Number(atMS), msec: Number(msec) }
       })
@@ -100,40 +107,82 @@ function matchFrom(line: string): MatchSummary | null {
   if (hitchList !== null && hitches === null) whole = false
   if (!isObject(member(value, "ruleHints"))) whole = false
   const match: MatchSummary = {
-    endedAt: text("endedAt"), endReason: text("endReason"), map: text("map"), mode: text("mode"), serverAddress: text("serverAddress"),
-    durationSeconds: needed(measured("durationSeconds")), frameCount: needed(count("frameCount")),
-    frameTimeP50MS: measured("frameTimeP50MS"), frameTimeP99MS: measured("frameTimeP99MS"), frameTimeMaxMS: measured("frameTimeMaxMS"),
-    frameTimeHistogramLimitMS: measured("frameTimeHistogramLimitMS"), framesUnderCap: count("framesUnderCap"),
-    capSampleFrames: needed(count("capSampleFrames")), capFPS: needed(count("capFPS")),
-    pingAverageMS: measured("pingAverageMS"), pingMaximumMS: measured("pingMaximumMS"), pingSamples: needed(count("pingSamples")),
-    packetsReceived: needed(count("packetsReceived")), packetsLost: needed(count("packetsLost")), packetLossPercent: measured("packetLossPercent"),
-    snapshotsReceived: needed(count("snapshotsReceived")), hitchCount: count("hitchCount"), hitchesOmitted: count("hitchesOmitted"), hitches,
-    windowSamples: count("windowSamples"), windowHiddenSamples: count("windowHiddenSamples"),
+    endedAt: text("endedAt"),
+    endReason: text("endReason"),
+    map: text("map"),
+    mode: text("mode"),
+    serverAddress: text("serverAddress"),
+    durationSeconds: needed(measured("durationSeconds")),
+    frameCount: needed(count("frameCount")),
+    frameTimeP50MS: measured("frameTimeP50MS"),
+    frameTimeP99MS: measured("frameTimeP99MS"),
+    frameTimeMaxMS: measured("frameTimeMaxMS"),
+    frameTimeHistogramLimitMS: measured("frameTimeHistogramLimitMS"),
+    framesUnderCap: count("framesUnderCap"),
+    capSampleFrames: needed(count("capSampleFrames")),
+    capFPS: needed(count("capFPS")),
+    pingAverageMS: measured("pingAverageMS"),
+    pingMaximumMS: measured("pingMaximumMS"),
+    pingSamples: needed(count("pingSamples")),
+    packetsReceived: needed(count("packetsReceived")),
+    packetsLost: needed(count("packetsLost")),
+    packetLossPercent: measured("packetLossPercent"),
+    snapshotsReceived: needed(count("snapshotsReceived")),
+    hitchCount: count("hitchCount"),
+    hitchesOmitted: count("hitchesOmitted"),
+    hitches,
+    windowSamples: count("windowSamples"),
+    windowHiddenSamples: count("windowHiddenSamples"),
   }
   return whole && isPlausible(match) ? match : null
 }
 
 /** Numbers that fit each other: a summary with impossible ones says nothing. */
 function isPlausible(match: MatchSummary): boolean {
-  const none = (...values: readonly (number | null)[]): boolean => values.every(value => value === null)
+  const none = (...values: readonly (number | null)[]): boolean => values.every((value) => value === null)
   const rising = (...values: readonly (number | null)[]): boolean =>
-    values.every((value, index) => value !== null && value <= longest && (index === 0 || values[index - 1]! <= value))
-  const { frameCount, capSampleFrames, framesUnderCap, frameTimeHistogramLimitMS, pingSamples, packetsReceived, packetsLost, packetLossPercent } = match
-  if (match.capFPS > 1000 || capSampleFrames > frameCount || pingSamples > match.snapshotsReceived) return false
-  if (frameTimeHistogramLimitMS !== null && (frameTimeHistogramLimitMS === 0 || frameTimeHistogramLimitMS > longest)) return false
+    values.every(
+      (value, index) => value !== null && value <= longest && (index === 0 || values[index - 1]! <= value)
+    )
+  const {
+    frameCount,
+    capSampleFrames,
+    framesUnderCap,
+    frameTimeHistogramLimitMS,
+    pingSamples,
+    packetsReceived,
+    packetsLost,
+    packetLossPercent,
+  } = match
+  if (match.capFPS > 1000 || capSampleFrames > frameCount || pingSamples > match.snapshotsReceived)
+    return false
+  if (
+    frameTimeHistogramLimitMS !== null &&
+    (frameTimeHistogramLimitMS === 0 || frameTimeHistogramLimitMS > longest)
+  )
+    return false
   if (match.hitches !== null) {
     const { hitchCount, hitchesOmitted, hitches } = match
     if (hitches.length > 8) return false
     if (hitchCount !== null && (hitchCount < hitches.length || hitchCount > frameCount)) return false
-    if (hitchCount !== null && hitchesOmitted !== null && hitchesOmitted !== hitchCount - hitches.length) return false
+    if (hitchCount !== null && hitchesOmitted !== null && hitchesOmitted !== hitchCount - hitches.length)
+      return false
   }
   const frames = [match.frameTimeP50MS, match.frameTimeP99MS, match.frameTimeMaxMS]
   if (!(frameCount === 0 ? none(...frames) : rising(...frames))) return false
-  if (capSampleFrames === 0 ? framesUnderCap !== null : framesUnderCap === null || framesUnderCap > capSampleFrames) return false
+  if (
+    capSampleFrames === 0
+      ? framesUnderCap !== null
+      : framesUnderCap === null || framesUnderCap > capSampleFrames
+  )
+    return false
   const pings = [match.pingAverageMS, match.pingMaximumMS]
   if (!(pingSamples === 0 ? none(...pings) : rising(...pings))) return false
   if (packetsReceived === 0) return packetsLost === 0 && packetLossPercent === null
-  return packetLossPercent !== null && Math.abs(packetLossPercent - (100 * packetsLost) / (packetsReceived + packetsLost)) <= 0.001
+  return (
+    packetLossPercent !== null &&
+    Math.abs(packetLossPercent - (100 * packetsLost) / (packetsReceived + packetsLost)) <= 0.001
+  )
 }
 
 export function matchDuration(seconds: number): string {
@@ -144,7 +193,8 @@ export function matchDuration(seconds: number): string {
   return minutes < 60n ? `${minutes} min` : `${minutes / 60n} h ${minutes % 60n} min`
 }
 
-const day = (date: Date): number => Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000)
+const day = (date: Date): number =>
+  Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000)
 
 /** TODAY, YESTERDAY or 21 NOV, in the player's own time zone. */
 export function matchDay(endedAt: string, now = new Date()): string {
@@ -153,7 +203,10 @@ export function matchDay(endedAt: string, now = new Date()): string {
   const age = day(now) - day(ended)
   if (age === 0) return "TODAY"
   if (age === 1) return "YESTERDAY"
-  return new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short" }).format(ended).slice(0, 6).toUpperCase()
+  return new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short" })
+    .format(ended)
+    .slice(0, 6)
+    .toUpperCase()
 }
 
 export type MatchConnection = "Steady" | "Some dips" | "Not measured"
@@ -164,7 +217,8 @@ export function matchConnection({ packetsReceived, packetLossPercent }: MatchSum
 }
 
 const freezeLength = (milliseconds: number): string => `${(milliseconds / 1000).toFixed(2)} s`
-const timeOf = ({ atMS }: MatchHitch): string => `${Math.floor(atMS / 60_000)}:${String(Math.floor(atMS / 1000) % 60).padStart(2, "0")}`
+const timeOf = ({ atMS }: MatchHitch): string =>
+  `${Math.floor(atMS / 60_000)}:${String(Math.floor(atMS / 1000) % 60).padStart(2, "0")}`
 
 const slowFrameMS = 25
 const enoughMS = 120_000
@@ -185,15 +239,18 @@ export function ranSlowly(match: MatchSummary): boolean {
 export function freezeSummary(match: MatchSummary): string | null {
   const { frameTimeMaxMS: longestFreeze, hitchCount, hitches } = match
   if (longestFreeze === null || longestFreeze <= 100) return null
-  if (!hitchCount) return `A frame froze for ${freezeLength(longestFreeze)}. This older summary didn’t record when it happened.`
-  const hitch = hitches?.find(item => item.msec === longestFreeze)
+  if (!hitchCount)
+    return `A frame froze for ${freezeLength(longestFreeze)}. This older summary didn’t record when it happened.`
+  const hitch = hitches?.find((item) => item.msec === longestFreeze)
   return `${hitchCount} ${hitchCount === 1 ? "freeze" : "freezes"} over 0.1 s, the longest ${freezeLength(longestFreeze)}${hitch ? ` at ${timeOf(hitch)}` : ""}.`
 }
 
 export function freezeTimes({ hitches, hitchesOmitted }: MatchSummary): string | null {
   if (!hitches?.length) return null
-  const more = hitchesOmitted ? ` ${hitchesOmitted} more not listed here. Check the game log for details.` : ""
-  return `Time into the match: ${hitches.map(hitch => `${timeOf(hitch)} (${freezeLength(hitch.msec)})`).join(", ")}.${more}`
+  const more = hitchesOmitted
+    ? ` ${hitchesOmitted} more not listed here. Check the game log for details.`
+    : ""
+  return `Time into the match: ${hitches.map((hitch) => `${timeOf(hitch)} (${freezeLength(hitch.msec)})`).join(", ")}.${more}`
 }
 
 export type MatchHistoryState = "ready" | "offWithHistory" | "off" | "empty"
@@ -202,4 +259,8 @@ export const matchHistoryState = (enabled: boolean, matches: readonly MatchSumma
   matches.length > 0 ? (enabled ? "ready" : "offWithHistory") : enabled ? "empty" : "off"
 
 export const deleteMatchesTitle = (count: number): string =>
-  count === 0 ? "Delete match summaries?" : count === 1 ? "Delete your match summary?" : `Delete all ${count} match summaries?`
+  count === 0
+    ? "Delete match summaries?"
+    : count === 1
+      ? "Delete your match summary?"
+      : `Delete all ${count} match summaries?`

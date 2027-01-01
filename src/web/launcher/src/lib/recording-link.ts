@@ -5,9 +5,13 @@ const sites = new Set<string>()
 
 function site(name: string): boolean {
   const labels = name.split(".")
-  return name.length <= 253 && labels.length > 1 &&
-    labels.every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)) &&
-    /^[a-z]{2,63}$/.test(labels.at(-1)!) && !/\.(?:arpa|internal|local|localhost|lan|home|onion)$/.test(name)
+  return (
+    name.length <= 253 &&
+    labels.length > 1 &&
+    labels.every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)) &&
+    /^[a-z]{2,63}$/.test(labels.at(-1)!) &&
+    !/\.(?:arpa|internal|local|localhost|lan|home|onion)$/.test(name)
+  )
 }
 
 export function recordingLink(hash: string) {
@@ -20,17 +24,26 @@ export function recordingLink(hash: string) {
     if (url.hostname !== parts[1]!.toLowerCase() || !site(url.hostname)) return null
     const path = decodeURIComponent(parts[2]!)
     const name = path.split("/").at(-1)!
-    if (/[\p{Cc}\p{Cf}]/u.test(path) || path.split("/").some(part => part === "." || part === "..") ||
-        !/^.{1,200}\.dm_1$/i.test(name)) return null
+    if (
+      /[\p{Cc}\p{Cf}]/u.test(path) ||
+      path.split("/").some((part) => part === "." || part === "..") ||
+      !/^.{1,200}\.dm_1$/i.test(name)
+    )
+      return null
     return { address: url.href, host: url.hostname, name }
-  } catch { return null }
+  } catch {
+    return null
+  }
 }
 
 export function recordingSites(): string[] {
   try {
     const list: unknown = JSON.parse(sessionStorage.getItem(GameLaunch.scope + "recording-sites") ?? "[]")
-    if (Array.isArray(list)) for (const name of list) if (typeof name === "string" && site(name)) sites.add(name)
-  } catch { /* Storage is optional. */ }
+    if (Array.isArray(list))
+      for (const name of list) if (typeof name === "string" && site(name)) sites.add(name)
+  } catch {
+    /* Storage is optional. */
+  }
   return [...sites]
 }
 
@@ -40,9 +53,17 @@ export async function fetchRecording(hash: string, signal: AbortSignal, request 
   signal.throwIfAborted()
   sites.add(link.host)
   const contacted = recordingSites()
-  try { sessionStorage.setItem(GameLaunch.scope + "recording-sites", JSON.stringify(contacted)) } catch { /* Keep it in memory. */ }
+  try {
+    sessionStorage.setItem(GameLaunch.scope + "recording-sites", JSON.stringify(contacted))
+  } catch {
+    /* Keep it in memory. */
+  }
   const response = await request(link.address, {
-    mode: "cors", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", cache: "no-store",
+    mode: "cors",
+    credentials: "omit",
+    redirect: "error",
+    referrerPolicy: "no-referrer",
+    cache: "no-store",
     signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]),
   })
   const reader = response.body?.getReader()
@@ -50,7 +71,11 @@ export async function fetchRecording(hash: string, signal: AbortSignal, request 
   const chunks: BlobPart[] = []
   let bytes = 0
   try {
-    if (response.status !== 200 || response.redirected || Number(response.headers.get("content-length")) > maximum)
+    if (
+      response.status !== 200 ||
+      response.redirected ||
+      Number(response.headers.get("content-length")) > maximum
+    )
       throw Error("Recording unavailable")
     for (;;) {
       const part = await reader.read()
@@ -61,5 +86,7 @@ export async function fetchRecording(hash: string, signal: AbortSignal, request 
     }
     if (!bytes) throw Error("Empty recording")
     return new File(chunks, link.name)
-  } finally { void reader.cancel().catch(() => {}) }
+  } finally {
+    void reader.cancel().catch(() => {})
+  }
 }

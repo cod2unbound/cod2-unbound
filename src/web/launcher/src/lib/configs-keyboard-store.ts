@@ -9,7 +9,11 @@ interface KeyboardApi {
 }
 export interface KeyboardEnvironment {
   readonly localStorage: Pick<Storage, "getItem" | "setItem">
-  readonly navigator: { readonly language: string; readonly userAgent: string; readonly keyboard?: KeyboardApi }
+  readonly navigator: {
+    readonly language: string
+    readonly userAgent: string
+    readonly keyboard?: KeyboardApi
+  }
   readonly GameLaunch: { readonly scope: string }
 }
 

@@ -6,6 +6,11 @@ export type PageName = (typeof order)[number]
 
 const built: ReadonlySet<PageName> = new Set(["home", "servers", "library", "configs"])
 
-export const pageLabels: Readonly<Record<PageName, string>> = { home: "Home", servers: "Servers", library: "Library", configs: "Configs" }
+export const pageLabels: Readonly<Record<PageName, string>> = {
+  home: "Home",
+  servers: "Servers",
+  library: "Library",
+  configs: "Configs",
+}
 export const hasPage = (name: PageName): boolean => built.has(name)
 export const pages: readonly PageName[] = order.filter(hasPage)

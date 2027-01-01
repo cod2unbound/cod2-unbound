@@ -10,13 +10,19 @@ import { loadPart } from "@/lib/load-part.ts"
 
 /* Settings › About › Acknowledgements. The texts are long, so they load when this opens. */
 export function AcknowledgementsSheet({ onClose, overDialog }: { onClose: () => void; overDialog: boolean }) {
-  const [list, setList] = useState<{ readonly all: readonly Acknowledgement[]; readonly text: () => string } | null>(null)
+  const [list, setList] = useState<{
+    readonly all: readonly Acknowledgement[]
+    readonly text: () => string
+  } | null>(null)
   const [failed, setFailed] = useState(false)
   const [open, setOpen] = useState<Acknowledgement | null>(null)
   const [copied, setCopied] = useState("")
   useEffect(() => {
     loadPart(() => import("@/lib/acknowledgements.ts")).then(
-      ({ acknowledgements, acknowledgementsText }) => setList({ all: acknowledgements, text: acknowledgementsText }), () => setFailed(true))
+      ({ acknowledgements, acknowledgementsText }) =>
+        setList({ all: acknowledgements, text: acknowledgementsText }),
+      () => setFailed(true)
+    )
   }, [])
   if (open) {
     return (
@@ -29,12 +35,22 @@ export function AcknowledgementsSheet({ onClose, overDialog }: { onClose: () => 
         text={`${open.author} · ${open.licence}. ${open.role}`}
         footer={
           <>
-            <SheetButton className="me-auto" onClick={() => setOpen(null)}>Back</SheetButton>
-            <SheetButton variant="prominent" onClick={onClose}>Done</SheetButton>
+            <SheetButton className="me-auto" onClick={() => setOpen(null)}>
+              Back
+            </SheetButton>
+            <SheetButton variant="prominent" onClick={onClose}>
+              Done
+            </SheetButton>
           </>
         }
       >
-        <pre tabIndex={0} aria-label={`The licence of ${open.name}`} className="m-0 max-h-95 overflow-y-auto rounded-well border border-input bg-muted px-3.5 py-3 font-mono text-caption leading-relaxed whitespace-pre-wrap select-text">{open.text.trim()}</pre>
+        <pre
+          tabIndex={0}
+          aria-label={`The licence of ${open.name}`}
+          className="m-0 max-h-95 overflow-y-auto rounded-well border border-input bg-muted px-3.5 py-3 font-mono text-caption leading-relaxed whitespace-pre-wrap select-text"
+        >
+          {open.text.trim()}
+        </pre>
       </Sheet>
     )
   }
@@ -45,17 +61,30 @@ export function AcknowledgementsSheet({ onClose, overDialog }: { onClose: () => 
       onClose={onClose}
       icon={<UsersIcon aria-hidden />}
       title="Acknowledgements"
-      text={failed ? "The list couldn’t be loaded. Check your connection and try again." : "CoD2 Unbound stands on other people’s work. Select one to read its licence."}
+      text={
+        failed
+          ? "The list couldn’t be loaded. Check your connection and try again."
+          : "CoD2 Unbound stands on other people’s work. Select one to read its licence."
+      }
       footer={
         <>
           <span className="t-help me-auto">Made when this page was built.</span>
-          <SheetButton disabled={list === null} onClick={async () => setCopied(list && await copyText(list.text()) ? "Copied" : "Couldn’t Copy")}>{copied || "Copy All"}</SheetButton>
-          <SheetButton variant="prominent" onClick={onClose}>Done</SheetButton>
+          <SheetButton
+            disabled={list === null}
+            onClick={async () =>
+              setCopied(list && (await copyText(list.text())) ? "Copied" : "Couldn’t Copy")
+            }
+          >
+            {copied || "Copy All"}
+          </SheetButton>
+          <SheetButton variant="prominent" onClick={onClose}>
+            Done
+          </SheetButton>
         </>
       }
     >
       <Group inGlass className="max-h-95 overflow-y-auto">
-        {list?.all.map(item => (
+        {list?.all.map((item) => (
           <button
             key={item.name}
             type="button"

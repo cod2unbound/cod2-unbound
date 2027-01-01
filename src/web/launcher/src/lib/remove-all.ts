@@ -61,7 +61,10 @@ async function orNull<Value>(value: Promise<Value>): Promise<Value | null> {
 
 /** Adds up the files under a folder, by the group that `groupOf` gives a path. */
 async function measure<Group extends string>(
-  folder: FileSystemDirectoryHandle, groupOf: (path: string) => Group, sums: Map<Group, number>, path = "",
+  folder: FileSystemDirectoryHandle,
+  groupOf: (path: string) => Group,
+  sums: Map<Group, number>,
+  path = ""
 ): Promise<void> {
   for await (const [name, entry] of folder.entries()) {
     const inner = path === "" ? name : `${path}/${name}`
@@ -77,13 +80,14 @@ async function measure<Group extends string>(
 
 const isUnder = (path: string, folder: string): boolean => path.startsWith(`${folder}/`)
 const homeGroup = (path: string): "loadouts" | "media" | "rest" =>
-  isUnder(path, players) ? "loadouts" : recordings.some(folder => isUnder(path, folder)) ? "media" : "rest"
+  isUnder(path, players) ? "loadouts" : recordings.some((folder) => isUnder(path, folder)) ? "media" : "rest"
 
 async function cachedSize(env: RemovalEnvironment): Promise<number> {
-  if (!await env.caches?.has(hostedCache)) return 0
+  if (!(await env.caches?.has(hostedCache))) return 0
   const cache = await env.caches?.open(hostedCache)
   let total = 0
-  for (const request of await cache?.keys() ?? []) total += Number((await cache?.match(request))?.headers.get("Content-Length") ?? 0)
+  for (const request of (await cache?.keys()) ?? [])
+    total += Number((await cache?.match(request))?.headers.get("Content-Length") ?? 0)
   return total
 }
 
@@ -91,7 +95,8 @@ async function cachedSize(env: RemovalEnvironment): Promise<number> {
 async function passwordCount(env: RemovalEnvironment): Promise<number> {
   const known = await env.indexedDB.databases()
   let total = 0
-  for (const name of passwordDatabases) if (known.some(database => database.name === name)) total += await passwordsIn(env, name)
+  for (const name of passwordDatabases)
+    if (known.some((database) => database.name === name)) total += await passwordsIn(env, name)
   return total
 }
 
@@ -106,7 +111,8 @@ async function passwordsIn(env: RemovalEnvironment, name: string): Promise<numbe
     return await new Promise<number>((resolve, reject) => {
       const request = database.transaction("vault", "readonly").objectStore("vault").getAllKeys()
       // One that waits for a single start is no saved password.
-      request.onsuccess = () => resolve(request.result.filter(key => !String(key).startsWith("start:")).length)
+      request.onsuccess = () =>
+        resolve(request.result.filter((key) => !String(key).startsWith("start:")).length)
       request.onerror = () => reject(request.error)
     })
   } finally {
@@ -129,17 +135,23 @@ export async function storedItems(env: RemovalEnvironment = pageEnv): Promise<St
   if (home) await measure(home, homeGroup, sums)
   const size = (group: "game" | "loadouts" | "media" | "rest" | "hosting"): number => sums.get(group) ?? 0
   return {
-    game: size("game") + await cachedSize(env), loadouts: size("loadouts"), media: size("media"),
-    hosting: size("hosting"), rest: size("rest"),
+    game: size("game") + (await cachedSize(env)),
+    loadouts: size("loadouts"),
+    media: size("media"),
+    hosting: size("hosting"),
+    rest: size("rest"),
     passwords: await passwordCount(env),
   }
 }
 
-export const itemsSize = ({ game, loadouts, media, hosting, rest }: StoredItems): number => game + loadouts + media + hosting + rest
+export const itemsSize = ({ game, loadouts, media, hosting, rest }: StoredItems): number =>
+  game + loadouts + media + hosting + rest
 
 /** The launcher's own records: this site's, with the ones of its two game folders. */
 const recordNames = (storage: Storage, scope: string): string[] =>
-  Array.from({ length: storage.length }, (_, index) => storage.key(index) ?? "").filter(name => name.startsWith(scope.slice(0, -1)))
+  Array.from({ length: storage.length }, (_, index) => storage.key(index) ?? "").filter((name) =>
+    name.startsWith(scope.slice(0, -1))
+  )
 
 function dropDatabase(env: RemovalEnvironment, name: string): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -155,13 +167,23 @@ function dropDatabase(env: RemovalEnvironment, name: string): Promise<void> {
 async function alone<Result>(env: RemovalEnvironment, action: () => Promise<Result>): Promise<Result | null> {
   const { locks } = env.navigator
   if (!locks) throw Error("This browser can’t tell whether the game is running. Update it, then try again.")
-  return locks.request("cod2-player-home", { ifAvailable: true }, async game =>
-    game && locks.request("cod2-folder-install", { ifAvailable: true }, async install =>
-      install && locks.request("cod2-hosting-files", { ifAvailable: true }, async files => {
-        if (!files) return null
-        const { held = [] } = await locks.query()
-        return held.some(({ name }) => name?.startsWith(serverLock)) ? null : action()
-      })))
+  return locks.request(
+    "cod2-player-home",
+    { ifAvailable: true },
+    async (game) =>
+      game &&
+      locks.request(
+        "cod2-folder-install",
+        { ifAvailable: true },
+        async (install) =>
+          install &&
+          locks.request("cod2-hosting-files", { ifAvailable: true }, async (files) => {
+            if (!files) return null
+            const { held = [] } = await locks.query()
+            return held.some(({ name }) => name?.startsWith(serverLock)) ? null : action()
+          })
+      )
+  )
 }
 
 /**
@@ -169,7 +191,9 @@ async function alone<Result>(env: RemovalEnvironment, action: () => Promise<Resu
  * Answers null, with nothing removed, while the game or a hosted server runs, or files are being copied.
  */
 export async function removeEverything(
-  withKey: boolean, progress: (share: number) => void = () => undefined, env: RemovalEnvironment = pageEnv,
+  withKey: boolean,
+  progress: (share: number) => void = () => undefined,
+  env: RemovalEnvironment = pageEnv
 ): Promise<Removal | null> {
   return alone(env, async () => {
     const before = await storedItems(env)
@@ -186,8 +210,14 @@ export async function removeEverything(
       { name: "loadouts, recordings, screenshots and server downloads", run: () => folder(homeFolder) },
       { name: "the maps and mods of your servers", run: () => folder(serverFolder) },
       { name: "Player Setups and what you shared", run: () => folder(recordsFolder) },
-      ...plainDatabases.map(name => ({ name: "the list of your game files", run: () => dropDatabase(env, name) })),
-      ...passwordDatabases.map(name => ({ name: "saved server passwords", run: () => dropDatabase(env, name) })),
+      ...plainDatabases.map((name) => ({
+        name: "the list of your game files",
+        run: () => dropDatabase(env, name),
+      })),
+      ...passwordDatabases.map((name) => ({
+        name: "saved server passwords",
+        run: () => dropDatabase(env, name),
+      })),
       ...(withKey ? [{ name: "your CD key", run: () => dropDatabase(env, keyDatabase) }] : []),
       { name: "the settings of this page", run: async () => records(env.localStorage) },
       { name: "the settings of this page", run: async () => records(env.sessionStorage) },

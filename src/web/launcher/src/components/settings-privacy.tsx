@@ -31,33 +31,68 @@ export function Privacy({ launcher }: { launcher: Launcher }) {
   const { matchSummaries: summariesOn } = useStore(settings, () => settings.preferences)
   const [matches, setMatches] = useState(0)
   const [problem, setProblem] = useState("")
-  useEffect(() => { matchSummaries().then(found => setMatches(found.length), () => setMatches(0)) }, [])
+  useEffect(() => {
+    matchSummaries().then(
+      (found) => setMatches(found.length),
+      () => setMatches(0)
+    )
+  }, [])
   /** Runs a change and says when this browser refused it. */
   const attempt = async (failed: string, change: () => void | Promise<void>) => {
     setProblem("")
-    try { await change() }
-    catch (error) { setProblem(await savingWords(error, failed)) }
+    try {
+      await change()
+    } catch (error) {
+      setProblem(await savingWords(error, failed))
+    }
   }
   const forget = async () => {
-    if (!await confirm({ title: "Forget your CD key?", body: "It’s removed from this browser. You’re asked for it again when you join a server.", action: "Forget Key", danger: true })) return
-    try { await playerKey.forget() }
-    catch { setProblem("Could not remove the key from this browser’s storage.") }
+    if (
+      !(await confirm({
+        title: "Forget your CD key?",
+        body: "It’s removed from this browser. You’re asked for it again when you join a server.",
+        action: "Forget Key",
+        danger: true,
+      }))
+    )
+      return
+    try {
+      await playerKey.forget()
+    } catch {
+      setProblem("Could not remove the key from this browser’s storage.")
+    }
   }
   const remove = async () => {
-    if (!await confirm({ title: deleteMatchesTitle(matches), body: "Home forgets your last match and starts again from the next one. This can’t be undone.", action: "Delete Summaries", danger: true })) return
+    if (
+      !(await confirm({
+        title: deleteMatchesTitle(matches),
+        body: "Home forgets your last match and starts again from the next one. This can’t be undone.",
+        action: "Delete Summaries",
+        danger: true,
+      }))
+    )
+      return
     await attempt("Couldn’t delete the summaries.", async () => {
       await deleteSummaries()
       setMatches(0)
       launcher.lookAtMatches()
     })
   }
-  const answer = (question: Question, yes: boolean) => setProblem(
-    launcher.answer(question, yes, "settings") ? "" : "Couldn’t save your answer, so nothing is sent. Check your browser storage and try again.")
+  const answer = (question: Question, yes: boolean) =>
+    setProblem(
+      launcher.answer(question, yes, "settings")
+        ? ""
+        : "Couldn’t save your answer, so nothing is sent. Check your browser storage and try again."
+    )
   const unsent = "This version has no service to send to, so nothing is sent."
   return (
     <>
       <Banner tone="tip" icon={<LockIcon aria-hidden />}>
-        CoD2 Unbound has no account. {sends.crash || sends.usage ? "Its crash reports and usage data stay off unless you turn them on." : "This version sends no crash reports and no usage data."} The game and this page also contact the services listed below.
+        CoD2 Unbound has no account.{" "}
+        {sends.crash || sends.usage
+          ? "Its crash reports and usage data stay off unless you turn them on."
+          : "This version sends no crash reports and no usage data."}{" "}
+        The game and this page also contact the services listed below.
       </Banner>
       <Section title="CD key">
         <Group>
@@ -65,14 +100,26 @@ export function Privacy({ launcher }: { launcher: Launcher }) {
             title="Your key"
             detail={
               <>
-                <span className="font-mono">{lastFour ? maskKey(lastFour) : lastFour === "" ? "No key in this browser. You’re asked for it when you join a server." : "Checking…"}</span>
+                <span className="font-mono">
+                  {lastFour
+                    ? maskKey(lastFour)
+                    : lastFour === ""
+                      ? "No key in this browser. You’re asked for it when you join a server."
+                      : "Checking…"}
+                </span>
                 {lastFour && <span className="block">{keyDecided}</span>}
               </>
             }
           >
             {lastFour && <Status>{keyLooksRight}</Status>}
-            <Button onClick={() => launcher.page.set({ sheet: "key" })}>{lastFour ? "Replace…" : "Add…"}</Button>
-            {lastFour && <Button variant="danger" onClick={forget}>Forget Key…</Button>}
+            <Button onClick={() => launcher.page.set({ sheet: "key" })}>
+              {lastFour ? "Replace…" : "Add…"}
+            </Button>
+            {lastFour && (
+              <Button variant="danger" onClick={forget}>
+                Forget Key…
+              </Button>
+            )}
           </Row>
           <Row
             icon={<LockIcon aria-hidden />}
@@ -85,40 +132,88 @@ export function Privacy({ launcher }: { launcher: Launcher }) {
         <Group>
           <Row
             title="Send crash reports to CoD2 Unbound"
-            detail={sends.crash ? "If the game crashes: what failed and when, the game version, your browser and its version, your system, and where in the program it stopped. Reports that may contain your CD key stay in this browser." : unsent}
+            detail={
+              sends.crash
+                ? "If the game crashes: what failed and when, the game version, your browser and its version, your system, and where in the program it stopped. Reports that may contain your CD key stay in this browser."
+                : unsent
+            }
           >
             {sends.crash && <SeeWhatsSent launcher={launcher} question="crash" />}
-            <Switch className={switchLook} aria-label="Send crash reports to CoD2 Unbound" disabled={!sends.crash} checked={sends.crash && page.crashReports === "yes"} onCheckedChange={on => answer("crash", on)} />
+            <Switch
+              className={switchLook}
+              aria-label="Send crash reports to CoD2 Unbound"
+              disabled={!sends.crash}
+              checked={sends.crash && page.crashReports === "yes"}
+              onCheckedChange={(on) => answer("crash", on)}
+            />
           </Row>
           <Row
             title="Send usage data to CoD2 Unbound"
-            detail={sends.usage ? "Which pages and features you use, how long games ran and the choices you pick, with your browser, system, versions and country, to PostHog in the EU. Never your name, CD key, servers or configs." : unsent}
+            detail={
+              sends.usage
+                ? "Which pages and features you use, how long games ran and the choices you pick, with your browser, system, versions and country, to PostHog in the EU. Never your name, CD key, servers or configs."
+                : unsent
+            }
           >
             {sends.usage && <SeeWhatsSent launcher={launcher} question="usage" />}
-            <Switch className={switchLook} aria-label="Send usage data to CoD2 Unbound" disabled={!sends.usage} checked={sends.usage && page.usageData === "yes"} onCheckedChange={on => answer("usage", on)} />
+            <Switch
+              className={switchLook}
+              aria-label="Send usage data to CoD2 Unbound"
+              disabled={!sends.usage}
+              checked={sends.usage && page.usageData === "yes"}
+              onCheckedChange={(on) => answer("usage", on)}
+            />
           </Row>
           {visitor && (
-            <Row title="Visitor number" detail="Made at random in this browser, it links your usage data from one visit to the next. Reset starts a new one; turning usage data off forgets it.">
-              <span className="font-mono text-xs text-address" title={visitor}>{visitor.slice(0, 8)}…</span>
-              <Button onClick={() => setProblem(usage.resetNumber() ? "" : "Couldn’t make a new number. Check your browser storage and try again.")}>Reset Number</Button>
+            <Row
+              title="Visitor number"
+              detail="Made at random in this browser, it links your usage data from one visit to the next. Reset starts a new one; turning usage data off forgets it."
+            >
+              <span className="font-mono text-xs text-address" title={visitor}>
+                {visitor.slice(0, 8)}…
+              </span>
+              <Button
+                onClick={() =>
+                  setProblem(
+                    usage.resetNumber()
+                      ? ""
+                      : "Couldn’t make a new number. Check your browser storage and try again."
+                  )
+                }
+              >
+                Reset Number
+              </Button>
             </Row>
           )}
         </Group>
       </Section>
-      {problem && <p role="alert" className="t-help m-0 px-1.5 text-negative">{problem}</p>}
+      {problem && (
+        <p role="alert" className="t-help m-0 px-1.5 text-negative">
+          {problem}
+        </p>
+      )}
       <Section
         title="In this browser"
         foot={`This page keeps the log of the last game, up to 4 MB, what led up to the game’s last ${reportsKept} errors or crashes, and the last ${reportsKept} crash reports. Passwords and CD keys are removed. Find the log in Advanced › Logs.`}
       >
         {features.matchSummaries && (
           <Group>
-            <Row title="Match summaries" detail="Notes on how each match ran, such as its ping and connection. Kept in this browser, the last 200 matches.">
-              <Button disabled={matches === 0} onClick={remove}>Delete Summaries…</Button>
+            <Row
+              title="Match summaries"
+              detail="Notes on how each match ran, such as its ping and connection. Kept in this browser, the last 200 matches."
+            >
+              <Button disabled={matches === 0} onClick={remove}>
+                Delete Summaries…
+              </Button>
               <Switch
                 className={switchLook}
                 aria-label="Match summaries"
                 checked={summariesOn}
-                onCheckedChange={on => attempt("Couldn’t save your choice.", () => settings.save({ ...settings.preferences, matchSummaries: on }))}
+                onCheckedChange={(on) =>
+                  attempt("Couldn’t save your choice.", () =>
+                    settings.save({ ...settings.preferences, matchSummaries: on })
+                  )
+                }
               />
             </Row>
           </Group>
@@ -126,7 +221,10 @@ export function Privacy({ launcher }: { launcher: Launcher }) {
       </Section>
       <Section title="What CoD2 Unbound contacts">
         <Group>
-          <Row title="Recording links" detail={`Only when you choose Open Recording. The site sees your internet address and the launcher’s site. No cookies or recordings are sent. Sites asked in this tab: ${recordingSites().join(", ") || "none"}.`} />
+          <Row
+            title="Recording links"
+            detail={`Only when you choose Open Recording. The site sees your internet address and the launcher’s site. No cookies or recordings are sent. Sites asked in this tab: ${recordingSites().join(", ") || "none"}.`}
+          />
           {contacts({ ...sends, steam: features.steamDownload }).map(({ who, when }) => (
             <div key={who} className="flex min-h-10 items-center gap-3.5 px-5 py-2.25">
               <span className="w-47.5 shrink-0 text-sm">{who}</span>
@@ -134,7 +232,14 @@ export function Privacy({ launcher }: { launcher: Launcher }) {
             </div>
           ))}
         </Group>
-        <a href={privacyAddress} target="_blank" rel="noopener noreferrer" className="mbs-2.5 ms-1.5 inline-block text-control">Read the full privacy notice</a>
+        <a
+          href={privacyAddress}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mbs-2.5 ms-1.5 inline-block text-control"
+        >
+          Read the full privacy notice
+        </a>
       </Section>
     </>
   )

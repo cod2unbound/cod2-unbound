@@ -52,10 +52,13 @@ export function nameRuns(text: string): readonly ColorRun[] {
     left -= characters(part)
     runs.push({ text: cut && left === 0 ? `${part}…` : part, code: run.code })
   }
-  return runs.some(run => run.text.trim() !== "") ? runs : []
+  return runs.some((run) => run.text.trim() !== "") ? runs : []
 }
 
-export const plainName = (text: string): string => nameRuns(text).map(run => run.text).join("")
+export const plainName = (text: string): string =>
+  nameRuns(text)
+    .map((run) => run.text)
+    .join("")
 
 /** Keeps a name's own direction inside it, so that one written from right to left can't turn the words beside it round. */
 export const isolated = (text: string): string => `\u2068${text}\u2069`
@@ -74,9 +77,14 @@ export function recordingTime(milliseconds: number): string {
 /** The same time as a screen reader says it. */
 export function spokenTime(milliseconds: number): string {
   const seconds = Math.floor(Math.max(0, milliseconds) / 1000)
-  const parts: readonly (readonly [number, string])[] =
-    [[Math.floor(seconds / 3600), "hour"], [Math.floor(seconds / 60) % 60, "minute"], [seconds % 60, "second"]]
-  const words = parts.filter(([value]) => value > 0).map(([value, unit]) => `${value} ${unit}${value === 1 ? "" : "s"}`)
+  const parts: readonly (readonly [number, string])[] = [
+    [Math.floor(seconds / 3600), "hour"],
+    [Math.floor(seconds / 60) % 60, "minute"],
+    [seconds % 60, "second"],
+  ]
+  const words = parts
+    .filter(([value]) => value > 0)
+    .map(([value, unit]) => `${value} ${unit}${value === 1 ? "" : "s"}`)
   return words.join(" ") || "0 seconds"
 }
 

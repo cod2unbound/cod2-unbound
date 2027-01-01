@@ -23,10 +23,13 @@ function readRecord(record: Uint8Array): ReadonlyMap<string, number> {
   const [first, ...lines] = latin1(record).split("\n").slice(0, -1)
   if (first !== header) return noted
   for (const line of lines) {
-    const [, size, path] = line.length > lineLimit ? [] : /^(\d+) (.+)$/s.exec(line) ?? []
+    const [, size, path] = line.length > lineLimit ? [] : (/^(\d+) (.+)$/s.exec(line) ?? [])
     if (size === undefined || path === undefined || !Number.isSafeInteger(Number(size))) continue
     try {
-      noted.set(decoder.decode(Uint8Array.from(path, letter => letter.charCodeAt(0))).toLowerCase(), Number(size))
+      noted.set(
+        decoder.decode(Uint8Array.from(path, (letter) => letter.charCodeAt(0))).toLowerCase(),
+        Number(size)
+      )
     } catch {
       // Another program's line, not a name the game wrote.
     }
@@ -34,20 +37,33 @@ function readRecord(record: Uint8Array): ReadonlyMap<string, number> {
   return noted
 }
 
-export function serverDownloads(record: Uint8Array, files: Iterable<StoredFile>, limit = 2_000): readonly StoredFile[] {
+export function serverDownloads(
+  record: Uint8Array,
+  files: Iterable<StoredFile>,
+  limit = 2_000
+): readonly StoredFile[] {
   const noted = readRecord(record)
   const found: { file: StoredFile; folder: string; name: string }[] = []
   for (const file of files) {
     const parts = file.path.split("/")
     const name = parts.at(-1)!
     if (noted.get(file.path.toLowerCase()) !== file.bytes || parts.length < 2 || parts.length > 4) continue
-    if (parts.some(part => part.startsWith(".") || !isSafeFileName(part)) || launcherFolders.includes(parts[0]!.toLowerCase())) continue
-    if (hasIwdEnding(name) && !isStockArchive(name)) found.push({ file, folder: parts.slice(0, -1).join("/"), name })
+    if (
+      parts.some((part) => part.startsWith(".") || !isSafeFileName(part)) ||
+      launcherFolders.includes(parts[0]!.toLowerCase())
+    )
+      continue
+    if (hasIwdEnding(name) && !isStockArchive(name))
+      found.push({ file, folder: parts.slice(0, -1).join("/"), name })
   }
   const isMain = (folder: string): number => (folder.toLowerCase() === "main" ? 0 : 1)
   return found
-    .toSorted((left, right) => isMain(left.folder) - isMain(right.folder) || compareText(left.folder, right.folder) ||
-      compareText(left.name.toUpperCase(), right.name.toUpperCase()))
+    .toSorted(
+      (left, right) =>
+        isMain(left.folder) - isMain(right.folder) ||
+        compareText(left.folder, right.folder) ||
+        compareText(left.name.toUpperCase(), right.name.toUpperCase())
+    )
     .slice(0, limit)
     .map(({ file }) => file)
 }

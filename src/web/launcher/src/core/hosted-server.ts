@@ -34,7 +34,10 @@ export interface HostedServer {
 
 export const defaultServerPort = 28960
 
-export const newHostedServer = (id: string = crypto.randomUUID(), engine: GameEdition = "cod2x"): HostedServer => ({
+export const newHostedServer = (
+  id: string = crypto.randomUUID(),
+  engine: GameEdition = "cod2x"
+): HostedServer => ({
   id,
   name: "My Server",
   engine,
@@ -78,12 +81,40 @@ function serverFrom(value: JsonValue): HostedServer | null {
     return Number.isInteger(found) ? (found as number) : null
   }
   if (!isObject(value)) return null
-  const [id, name, joinPassword, adminPassword] = [text("id"), text("name"), text("joinPassword"), text("adminPassword")]
-  const [gameType, matchMode, players, port] = [text("gameType"), text("matchMode"), whole("players"), whole("port")]
+  const [id, name, joinPassword, adminPassword] = [
+    text("id"),
+    text("name"),
+    text("joinPassword"),
+    text("adminPassword"),
+  ]
+  const [gameType, matchMode, players, port] = [
+    text("gameType"),
+    text("matchMode"),
+    whole("players"),
+    whole("port"),
+  ]
   const [engine, reach, rules] = [text("engine"), text("reach"), text("rules")]
-  const [friendlyFire, maps, allowDownload] = [member(value, "friendlyFire"), member(value, "maps"), member(value, "allowDownload") ?? true]
-  if (!id || name === null || joinPassword === null || adminPassword === null || gameType === null || matchMode === null) return null
-  if (players === null || port === null || typeof friendlyFire !== "boolean" || typeof allowDownload !== "boolean") return null
+  const [friendlyFire, maps, allowDownload] = [
+    member(value, "friendlyFire"),
+    member(value, "maps"),
+    member(value, "allowDownload") ?? true,
+  ]
+  if (
+    !id ||
+    name === null ||
+    joinPassword === null ||
+    adminPassword === null ||
+    gameType === null ||
+    matchMode === null
+  )
+    return null
+  if (
+    players === null ||
+    port === null ||
+    typeof friendlyFire !== "boolean" ||
+    typeof allowDownload !== "boolean"
+  )
+    return null
   const voiceChat = member(value, "voiceChat") ?? false
   if (typeof voiceChat !== "boolean") return null
   if (engine !== "original" && engine !== "cod2x") return null
@@ -92,8 +123,23 @@ function serverFrom(value: JsonValue): HostedServer | null {
   if (!Array.isArray(maps) || !maps.every((map: JsonValue) => typeof map === "string")) return null
   // Older lists have neither the voice setting nor the custom file options.
   return {
-    id, name, engine, reach, players, joinPassword, adminPassword, rules, gameType, friendlyFire, matchMode, maps, port,
-    voiceChat, mod: text("mod") ?? "", allowDownload, downloadAddress: text("downloadAddress") ?? "",
+    id,
+    name,
+    engine,
+    reach,
+    players,
+    joinPassword,
+    adminPassword,
+    rules,
+    gameType,
+    friendlyFire,
+    matchMode,
+    maps,
+    port,
+    voiceChat,
+    mod: text("mod") ?? "",
+    allowDownload,
+    downloadAddress: text("downloadAddress") ?? "",
   }
 }
 
@@ -101,11 +147,12 @@ function serverFrom(value: JsonValue): HostedServer | null {
 export function readHostedServers(data: Uint8Array): readonly HostedServer[] {
   const list = parseJson(data)
   const servers = Array.isArray(list) ? list.map(serverFrom) : [null]
-  if (!servers.every(server => server !== null)) throw new SyntaxError("The hosted server list is invalid.")
+  if (!servers.every((server) => server !== null)) throw new SyntaxError("The hosted server list is invalid.")
   return servers
 }
 
-export const writeHostedServers = (servers: readonly HostedServer[]): Uint8Array => utf8Bytes(JSON.stringify(servers))
+export const writeHostedServers = (servers: readonly HostedServer[]): Uint8Array =>
+  utf8Bytes(JSON.stringify(servers))
 
 export interface HostingChoice {
   readonly id: string
@@ -138,14 +185,27 @@ export const matchModes = choices({
 })
 
 export const hostedMaps: readonly string[] = [
-  "breakout", "brecourt", "burgundy", "carentan", "dawnville", "decoy", "downtown", "farmhouse",
-  "harbor", "leningrad", "matmata", "railyard", "rhine", "toujane", "trainstation",
-].map(map => `mp_${map}`)
+  "breakout",
+  "brecourt",
+  "burgundy",
+  "carentan",
+  "dawnville",
+  "decoy",
+  "downtown",
+  "farmhouse",
+  "harbor",
+  "leningrad",
+  "matmata",
+  "railyard",
+  "rhine",
+  "toujane",
+  "trainstation",
+].map((map) => `mp_${map}`)
 
 /** zPAM brings its own copies of the game's maps, named mp_toujane_fix. */
 export const stockMap = (map: string): string => map.replace(/_fix$/, "")
 
-export const matchModeTitle = (id: string): string => matchModes.find(mode => mode.id === id)?.title ?? id
+export const matchModeTitle = (id: string): string => matchModes.find((mode) => mode.id === id)?.title ?? id
 
 /** A folder's or file's name as a title: old_mill.iwd is Old Mill, and a short one such as awe is AWE. */
 export function tidyName(name: string): string {
@@ -154,4 +214,5 @@ export function tidyName(name: string): string {
   return plain.split(/[_-]/).filter(Boolean).map(capitalized).join(" ")
 }
 
-export const gameTypeTitle = (id: string): string => gameTypes.find(type => type.id === id)?.title ?? tidyName(id)
+export const gameTypeTitle = (id: string): string =>
+  gameTypes.find((type) => type.id === id)?.title ?? tidyName(id)

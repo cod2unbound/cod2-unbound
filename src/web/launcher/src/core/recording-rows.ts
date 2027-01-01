@@ -66,7 +66,7 @@ export class RecordingRows {
   async #read(): Promise<void> {
     if (this.#known === null) {
       this.#known = await this.#load()
-      if (this.#files.some(file => this.of(file) !== null)) this.#options.changed()
+      if (this.#files.some((file) => this.of(file) !== null)) this.#options.changed()
     }
     const known = this.#known
     let unsaved = this.#forget(known)
@@ -96,14 +96,14 @@ export class RecordingRows {
   }
 
   #next(known: ReadonlyMap<string, Known>): RecordingFile | undefined {
-    return this.#files.find(file => {
+    return this.#files.find((file) => {
       const entry = known.get(file.name)
       return !(entry !== undefined && same(entry.file, file)) && !this.#unanswered.has(JSON.stringify(file))
     })
   }
 
   #forget(known: Map<string, Known>): number {
-    const gone = [...known.values()].filter(entry => !this.#files.some(file => same(file, entry.file)))
+    const gone = [...known.values()].filter((entry) => !this.#files.some((file) => same(file, entry.file)))
     for (const { file } of gone) known.delete(file.name)
     return gone.length
   }
@@ -113,14 +113,28 @@ export class RecordingRows {
     try {
       const data = await this.#options.files.read(this.#path)
       const record = data && parseJson(data)
-      const entries = member(record ?? undefined, "format") === 1 ? member(record ?? undefined, "entries") : null
+      const entries =
+        member(record ?? undefined, "format") === 1 ? member(record ?? undefined, "entries") : null
       for (const entry of Array.isArray(entries) ? entries : []) {
         const [file, header] = [member(entry, "file"), member(entry, "header")]
-        const [name, modified, bytes] = [member(file, "name"), member(file, "modified"), member(file, "bytes")]
+        const [name, modified, bytes] = [
+          member(file, "name"),
+          member(file, "modified"),
+          member(file, "bytes"),
+        ]
         const [map, mode, server] = [member(header, "map"), member(header, "mode"), member(header, "server")]
         if (typeof name !== "string" || typeof modified !== "number" || typeof bytes !== "number") continue
-        const complete = isObject(header) && typeof map === "string" && mapKey(map) !== null && typeof mode === "string" && typeof server === "string"
-        if (complete || header === null) known.set(name, { file: { name, modified, bytes }, header: complete ? { map, mode, server } : null })
+        const complete =
+          isObject(header) &&
+          typeof map === "string" &&
+          mapKey(map) !== null &&
+          typeof mode === "string" &&
+          typeof server === "string"
+        if (complete || header === null)
+          known.set(name, {
+            file: { name, modified, bytes },
+            header: complete ? { map, mode, server } : null,
+          })
       }
     } catch {
       // Rows that can't be remembered are read again.
@@ -131,7 +145,10 @@ export class RecordingRows {
 
   async #save(known: ReadonlyMap<string, Known>): Promise<void> {
     try {
-      await this.#options.files.write(this.#path, utf8Bytes(JSON.stringify({ format: 1, entries: [...known.values()] })))
+      await this.#options.files.write(
+        this.#path,
+        utf8Bytes(JSON.stringify({ format: 1, entries: [...known.values()] }))
+      )
     } catch {
       // They are read again at the next start.
     }

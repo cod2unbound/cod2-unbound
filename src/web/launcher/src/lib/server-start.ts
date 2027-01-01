@@ -9,6 +9,7 @@ export const serverStartTitle = "The server couldn’t start"
 export const serverEndTitle = "The server stopped with an error"
 export function serverStartWords({ map, name, damaged }: ServerStart): string {
   if (!map) return "The server stopped while starting. Its log says why."
-  return damaged ? `The game couldn’t load the map “${name || mapName(map)}”. The server’s log says why.`
+  return damaged
+    ? `The game couldn’t load the map “${name || mapName(map)}”. The server’s log says why.`
     : `The game couldn’t find the map “${name || mapName(map)}”. Check the server’s map list and its custom files, then start it again.`
 }

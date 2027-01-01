@@ -14,8 +14,11 @@ export interface ServerInput {
 
 /** The one spelling of a server address: lower case, with its port as a number. Null when the game accepts no such address. */
 export function canonicalAddress(text: string): string | null {
-  const [, host = "", port = String(defaultPort)] = /^([a-z0-9.-]{1,253})(?::(\d+))?$/i.exec(text.trim()) ?? []
-  return host !== "" && Number(port) >= 1 && Number(port) <= 65535 ? `${host.toLowerCase()}:${Number(port)}` : null
+  const [, host = "", port = String(defaultPort)] =
+    /^([a-z0-9.-]{1,253})(?::(\d+))?$/i.exec(text.trim()) ?? []
+  return host !== "" && Number(port) >= 1 && Number(port) <= 65535
+    ? `${host.toLowerCase()}:${Number(port)}`
+    : null
 }
 
 /** The text of a link: percent signs and plus signs undone. Null when it holds what the game's console must not see. */
@@ -31,7 +34,8 @@ function decoded(link: string): string | null {
     } else if (character === "+") {
       character = " "
     }
-    if (!/^[ -~]$/.test(character) || character === ";" || character === "\\" || text.length === 1023) return null
+    if (!/^[ -~]$/.test(character) || character === ";" || character === "\\" || text.length === 1023)
+      return null
     text += character
   }
   return text
@@ -43,7 +47,10 @@ function linkCommands(link: string): ServerInput | null {
   if (text === null) return null
   let address: string | null = null
   let password: string | null = null
-  let rest = text.replace(/\/$/, "").replace(/^connect\//, "connect ").trim()
+  let rest = text
+    .replace(/\/$/, "")
+    .replace(/^connect\//, "connect ")
+    .trim()
   while (rest !== "") {
     const [whole, name, quoted, plain] = /^\+?(\w+) +(?:"([^"]*)"|([^" ][^ ]*))(?: +|$)/.exec(rest) ?? []
     if (whole === undefined) return null
@@ -51,7 +58,12 @@ function linkCommands(link: string): ServerInput | null {
     if (name === "connect" && address === null && !value.includes(" ")) {
       address = canonicalAddress(value)
       if (address === null) return null
-    } else if (name === "password" && password === null && value.length <= passwordLength && !value.includes('"')) {
+    } else if (
+      name === "password" &&
+      password === null &&
+      value.length <= passwordLength &&
+      !value.includes('"')
+    ) {
       password = value
     } else {
       return null
@@ -69,9 +81,13 @@ export function parseServer(input: string): ServerInput | null {
   if (linked !== null) return linked
   // A join link of this site names a server after the page's address.
   const [, joined] = /^https?:\/\/[^#\s]+#(.*)$/i.exec(text) ?? []
-  const target = joined === undefined
-    ? text.slice(scheme.length).replace(/\/+$/, "").replace(/^connect[/ ]+/i, "")
-    : new URLSearchParams(joined).get("join") ?? ""
+  const target =
+    joined === undefined
+      ? text
+          .slice(scheme.length)
+          .replace(/\/+$/, "")
+          .replace(/^connect[/ ]+/i, "")
+      : (new URLSearchParams(joined).get("join") ?? "")
   const address = canonicalAddress(target)
   return address === null ? null : { address, password: "", link: scheme !== "" || joined !== undefined }
 }

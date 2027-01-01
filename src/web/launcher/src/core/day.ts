@@ -9,4 +9,8 @@ export function isDay(text: string): boolean {
 }
 
 export const dayWords = (day: string, month: "short" | "long"): string =>
-  isDay(day) ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month, year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`)) : day
+  isDay(day)
+    ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month, year: "numeric", timeZone: "UTC" }).format(
+        new Date(`${day}T00:00:00Z`)
+      )
+    : day

@@ -13,7 +13,11 @@ function bitsAt(bytes: Uint8Array, start: number, at: number, count: number): nu
     return missing >= count ? 0 : bitsAt(bytes, start, 0, count - missing) << missing
   }
   const first = start + (at >> 3)
-  const word = (bytes[first] ?? 0) | ((bytes[first + 1] ?? 0) << 8) | ((bytes[first + 2] ?? 0) << 16) | ((bytes[first + 3] ?? 0) << 24)
+  const word =
+    (bytes[first] ?? 0) |
+    ((bytes[first + 1] ?? 0) << 8) |
+    ((bytes[first + 2] ?? 0) << 16) |
+    ((bytes[first + 3] ?? 0) << 24)
   return (word >>> (at & 7)) & ((1 << count) - 1)
 }
 
@@ -79,7 +83,13 @@ function stateTable(chances: readonly number[], bits: number): StateTable {
 }
 
 /** Reads how often each symbol comes. Returns the table and where the bytes after it start. */
-function readTable(bytes: Uint8Array, start: number, end: number, most: number, mostBits: number): { table: StateTable; next: number } {
+function readTable(
+  bytes: Uint8Array,
+  start: number,
+  end: number,
+  most: number,
+  mostBits: number
+): { table: StateTable; next: number } {
   let at = 0
   const read = (count: number): number => {
     const value = bitsAt(bytes, start, at, count)
@@ -179,7 +189,13 @@ function literalTable(bytes: Uint8Array, start: number, end: number): { table: L
   return { table: { bits, symbols, counts }, next }
 }
 
-function readLiterals(table: LiteralTable, bytes: Uint8Array, start: number, end: number, target: Uint8Array): void {
+function readLiterals(
+  table: LiteralTable,
+  bytes: Uint8Array,
+  start: number,
+  end: number,
+  target: Uint8Array
+): void {
   const { left, start: first } = new BackwardBits(bytes, start, end)
   let at = left
   for (let index = 0; index < target.length; index++) {
@@ -190,14 +206,116 @@ function readLiterals(table: LiteralTable, bytes: Uint8Array, start: number, end
   if (at !== 0) throw broken("the literals")
 }
 
-const literalBases = [...Array.from({ length: 16 }, (_, index) => index), 16, 18, 20, 22, 24, 28, 32, 40, 48, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536]
-const literalBits = [...Array.from({ length: 16 }, () => 0), 1, 1, 1, 1, 2, 2, 3, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
-const matchBases = [...Array.from({ length: 32 }, (_, index) => index + 3), 35, 37, 39, 41, 43, 47, 51, 59, 67, 83, 99, 131, 259, 515, 1027, 2051, 4099, 8195, 16387, 32771, 65539]
-const matchBits = [...Array.from({ length: 32 }, () => 0), 1, 1, 1, 1, 2, 2, 3, 3, 4, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+const literalBases = [
+  ...Array.from({ length: 16 }, (_, index) => index),
+  16,
+  18,
+  20,
+  22,
+  24,
+  28,
+  32,
+  40,
+  48,
+  64,
+  128,
+  256,
+  512,
+  1024,
+  2048,
+  4096,
+  8192,
+  16384,
+  32768,
+  65536,
+]
+const literalBits = [
+  ...Array.from({ length: 16 }, () => 0),
+  1,
+  1,
+  1,
+  1,
+  2,
+  2,
+  3,
+  3,
+  4,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+]
+const matchBases = [
+  ...Array.from({ length: 32 }, (_, index) => index + 3),
+  35,
+  37,
+  39,
+  41,
+  43,
+  47,
+  51,
+  59,
+  67,
+  83,
+  99,
+  131,
+  259,
+  515,
+  1027,
+  2051,
+  4099,
+  8195,
+  16387,
+  32771,
+  65539,
+]
+const matchBits = [
+  ...Array.from({ length: 32 }, () => 0),
+  1,
+  1,
+  1,
+  1,
+  2,
+  2,
+  3,
+  3,
+  4,
+  4,
+  5,
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+]
 
-const usualLiterals = stateTable([4, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 2, 1, 1, 1, 1, 1, -1, -1, -1, -1], 6)
-const usualMatches = stateTable([1, 4, 3, 2, 2, 2, 2, 2, 2, ...Array.from({ length: 37 }, () => 1), -1, -1, -1, -1, -1, -1, -1], 6)
-const usualOffsets = stateTable([1, 1, 1, 1, 1, 1, 2, 2, 2, ...Array.from({ length: 15 }, () => 1), -1, -1, -1, -1, -1], 5)
+const usualLiterals = stateTable(
+  [
+    4, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 2, 1, 1, 1, 1, 1, -1, -1,
+    -1, -1,
+  ],
+  6
+)
+const usualMatches = stateTable(
+  [1, 4, 3, 2, 2, 2, 2, 2, 2, ...Array.from({ length: 37 }, () => 1), -1, -1, -1, -1, -1, -1, -1],
+  6
+)
+const usualOffsets = stateTable(
+  [1, 1, 1, 1, 1, 1, 2, 2, 2, ...Array.from({ length: 15 }, () => 1), -1, -1, -1, -1, -1],
+  5
+)
 
 /** What one block leaves for the next. */
 interface Kept {
@@ -211,7 +329,13 @@ interface Kept {
 class Unpacker {
   readonly #bytes: Uint8Array
   readonly #result: Uint8Array<ArrayBuffer>
-  readonly #kept: Kept = { literals: null, literalLengths: null, offsets: null, matches: null, recent: [1, 4, 8] }
+  readonly #kept: Kept = {
+    literals: null,
+    literalLengths: null,
+    offsets: null,
+    matches: null,
+    recent: [1, 4, 8],
+  }
   #written = 0
 
   constructor(bytes: Uint8Array, size: number) {
@@ -238,7 +362,7 @@ class Unpacker {
       if (size !== this.#result.length) throw broken("its size")
     }
     at += width
-    for (let last = false; !last; ) {
+    for (let last = false; !last;) {
       const head = number(at, 3)
       last = (head & 1) !== 0
       const size = head >> 3
@@ -293,7 +417,10 @@ class Unpacker {
       const from = start + head
       const next = from + (kind === 0 ? size : 1)
       if (next > end || size > 131072) throw broken("the literals")
-      return { literals: kind === 0 ? bytes.subarray(from, next) : new Uint8Array(size).fill(bytes[from]!), next }
+      return {
+        literals: kind === 0 ? bytes.subarray(from, next) : new Uint8Array(size).fill(bytes[from]!),
+        next,
+      }
     }
     const width = [10, 10, 14, 18][form]!
     const size = field(4, width)
@@ -317,7 +444,13 @@ class Unpacker {
       for (let index = 0; index < 4; index++) {
         const stop = index < 3 ? stream + bitsAt(bytes, from, index * 16, 16) : next
         if (stop > next) throw broken("the literals")
-        readLiterals(table, bytes, stream, stop, literals.subarray(index * part, index < 3 ? (index + 1) * part : size))
+        readLiterals(
+          table,
+          bytes,
+          stream,
+          stop,
+          literals.subarray(index * part, index < 3 ? (index + 1) * part : size)
+        )
         stream = stop
       }
     }
@@ -341,12 +474,23 @@ class Unpacker {
     }
     const modes = bytes[at++]!
     if (modes & 3) throw broken("the sequences")
-    const choose = (mode: number, usual: StateTable, before: StateTable | null, most: number, mostBits: number): StateTable => {
+    const choose = (
+      mode: number,
+      usual: StateTable,
+      before: StateTable | null,
+      most: number,
+      mostBits: number
+    ): StateTable => {
       if (mode === 0) return usual
       if (mode === 1) {
         const symbol = bytes[at++]!
         if (symbol > most) throw broken("a table")
-        return { bits: 0, symbols: Uint8Array.of(symbol), counts: new Uint8Array(1), bases: new Uint16Array(1) }
+        return {
+          bits: 0,
+          symbols: Uint8Array.of(symbol),
+          counts: new Uint8Array(1),
+          bases: new Uint16Array(1),
+        }
       }
       if (mode === 2) {
         const read = readTable(bytes, at, end, most, mostBits)
@@ -408,4 +552,5 @@ class Unpacker {
   }
 }
 
-export const unpackZstd = (packed: Uint8Array, size: number): Uint8Array<ArrayBuffer> => new Unpacker(packed, size).run()
+export const unpackZstd = (packed: Uint8Array, size: number): Uint8Array<ArrayBuffer> =>
+  new Unpacker(packed, size).run()

@@ -82,16 +82,22 @@ function reasonText(reasons: readonly string[]): string {
 export function loadoutText({ version: { config, chain } }: ConfigProfileRead): Uint8Array {
   if (!chain || chain.length === 0) return config
   const last = config.at(-1)
-  return last === undefined || last === 10 || last === 13 ? concatBytes(config, chain) : concatBytes(config, [10], chain)
+  return last === undefined || last === 10 || last === 13
+    ? concatBytes(config, chain)
+    : concatBytes(config, [10], chain)
 }
 
 /** Throws ConfigImportError for text that is not a config or too large to read. */
 export function prepareShare(source: Uint8Array, names: ConfigNames): ConfigSharePrepared {
   const clean = cleanConfig(source, names)
-  const rows = [...clean.leftOut.map(row => ({ row, shortened: false })), ...clean.shortened.map(row => ({ row, shortened: true }))]
-    .sort((left, right) => left.row.span.start - right.row.span.start)
+  const rows = [
+    ...clean.leftOut.map((row) => ({ row, shortened: false })),
+    ...clean.shortened.map((row) => ({ row, shortened: true })),
+  ].sort((left, right) => left.row.span.start - right.row.span.start)
   const leftOut = rows.map(({ row, shortened }): ConfigShareLeftOut => ({
-    shown: shownLine(row.text, row.tokens, row.reasons), reasons: row.reasons, shortened,
+    shown: shownLine(row.text, row.tokens, row.reasons),
+    reasons: row.reasons,
+    shortened,
     because: shortened ? "Keeps only its main action" : reasonText(row.reasons),
   }))
 
@@ -105,7 +111,12 @@ export function prepareShare(source: Uint8Array, names: ConfigNames): ConfigShar
     start = end + 1
     const { refusal, tokens } = reviewLine(latin1(line))
     if (refusal) {
-      leftOut.push({ shown: shownLine(line, tokens, [refusal]), reasons: [refusal], because: reasonText([refusal]), shortened: false })
+      leftOut.push({
+        shown: shownLine(line, tokens, [refusal]),
+        reasons: [refusal],
+        because: reasonText([refusal]),
+        shortened: false,
+      })
       continue
     }
     kept.push(line, Uint8Array.of(10))
@@ -116,16 +127,30 @@ export function prepareShare(source: Uint8Array, names: ConfigNames): ConfigShar
   }
   const bytes = concatBytes(...kept)
   return {
-    bytes, lines, settings, binds, leftOut, digest: hex(sha256(bytes)),
-    reasons: [...new Set(leftOut.flatMap(line => line.reasons))].sort(compareText),
-    problem: lines < minimumLines ? "nothingToShare" : bytes.length > maxConfigBytes || lines > maximumLines ? "tooLarge" : null,
+    bytes,
+    lines,
+    settings,
+    binds,
+    leftOut,
+    digest: hex(sha256(bytes)),
+    reasons: [...new Set(leftOut.flatMap((line) => line.reasons))].sort(compareText),
+    problem:
+      lines < minimumLines
+        ? "nothingToShare"
+        : bytes.length > maxConfigBytes || lines > maximumLines
+          ? "tooLarge"
+          : null,
   }
 }
 
 function shownLine(bytes: Uint8Array, tokens: readonly string[], reasons: readonly string[]): string {
   if (reasons.includes("credential")) {
     const [verb = "", name] = [tokens[0]?.toLowerCase(), tokens[1]]
-    if (name !== undefined && ((settingVerbs.has(verb) && validSettingName(name)) || (verb === "bind" && keyNumber(name) !== null))) return `${verb} ${name} …`
+    if (
+      name !== undefined &&
+      ((settingVerbs.has(verb) && validSettingName(name)) || (verb === "bind" && keyNumber(name) !== null))
+    )
+      return `${verb} ${name} …`
     return validSettingName(verb) ? `${verb} …` : "…"
   }
   const line = utf8Text(bytes).replaceAll("\r", "").replaceAll("\n", " ")
@@ -151,7 +176,9 @@ function reviewLine(given: string): LineReview {
   if (settingVerbs.has(verb) && tokens.length >= 3 && validSettingName(name))
     return { refusal: settingRefusal(name) ?? scriptRefusal(tokens.slice(2).join(" ")), tokens }
   if (verb === "bind" && isKey) return { refusal: scriptRefusal(tokens.slice(2).join(" ")), tokens }
-  return (verb === "unbind" && tokens.length === 2 && isKey) || (verb === "unbindall" && tokens.length === 1) ? { refusal: null, tokens } : refuse(tokens)
+  return (verb === "unbind" && tokens.length === 2 && isKey) || (verb === "unbindall" && tokens.length === 1)
+    ? { refusal: null, tokens }
+    : refuse(tokens)
 }
 
 /** Null for an open quote, a comment or a second command. */
@@ -170,17 +197,26 @@ function settingRefusal(name: string): string | null {
   const lower = name.toLowerCase()
   if (isHostingSetting(lower)) return "hosting"
   if (lower === "name" || lower === "cl_guid") return "identity"
-  return /password|cdkey/.test(lower) || lower.split("_").some(word => word === "key" || word === "keys") ? "credential" : null
+  return /password|cdkey/.test(lower) || lower.split("_").some((word) => word === "key" || word === "keys")
+    ? "credential"
+    : null
 }
 
 const refusedWords: ReadonlyMap<string, string> = new Map([
-  ["say", "chat"], ["say_team", "chat"], ["sayteam", "chat"], ["connect", "connect"], ["reconnect", "connect"],
-  ["wait", "macro"], ["exec", "unresolvedExec"], ["quit", "quit"],
+  ["say", "chat"],
+  ["say_team", "chat"],
+  ["sayteam", "chat"],
+  ["connect", "connect"],
+  ["reconnect", "connect"],
+  ["wait", "macro"],
+  ["exec", "unresolvedExec"],
+  ["quit", "quit"],
 ])
 
 function scriptRefusal(text: string): string | null {
   for (const [word] of text.toLowerCase().matchAll(/[a-z0-9_]+/g)) {
-    const reason = refusedWords.get(word) ?? (word.startsWith("rcon") ? "remoteConsole" : settingRefusal(word))
+    const reason =
+      refusedWords.get(word) ?? (word.startsWith("rcon") ? "remoteConsole" : settingRefusal(word))
     if (reason) return reason
   }
   return null
@@ -197,16 +233,32 @@ export function shareNameProblem(name: string): string | null {
 }
 
 /** The name as it is sent, or null when it cannot be. */
-export const shareName = (name: string): string | null => cleanedName(name) !== "" && !shareNameProblem(name) ? cleanedName(name) : null
+export const shareName = (name: string): string | null =>
+  cleanedName(name) !== "" && !shareNameProblem(name) ? cleanedName(name) : null
 
 /** A version of three plain numbers. Anything else is sent as 0.0.0. */
 export function appVersion(version: string): string {
-  const parts = version.split(".").filter(Boolean).slice(0, 3).map(part => /^\d*/.exec(part)![0])
-  return parts.length === 3 && parts.every(part => part.length >= 1 && part.length <= 4) ? parts.join(".") : "0.0.0"
+  const parts = version
+    .split(".")
+    .filter(Boolean)
+    .slice(0, 3)
+    .map((part) => /^\d*/.exec(part)![0])
+  return parts.length === 3 && parts.every((part) => part.length >= 1 && part.length <= 4)
+    ? parts.join(".")
+    : "0.0.0"
 }
 
-export const shareRequest = (prepared: ConfigSharePrepared, name: string, dialect: ConfigDialect, app: string): ConfigShareRequest => ({
-  v: 1, name, config: utf8Text(prepared.bytes), game: dialect, app: appVersion(app),
+export const shareRequest = (
+  prepared: ConfigSharePrepared,
+  name: string,
+  dialect: ConfigDialect,
+  app: string
+): ConfigShareRequest => ({
+  v: 1,
+  name,
+  config: utf8Text(prepared.bytes),
+  game: dialect,
+  app: appVersion(app),
   left: { lines: Math.min(prepared.leftOut.length, 5000), reasons: prepared.reasons.slice(0, 16) },
 })
 
@@ -240,15 +292,25 @@ function replyReader(body: Uint8Array): (name: string) => JsonValue | undefined 
   } catch {
     // An answer that is not JSON says nothing, which is what an empty one says.
   }
-  return name => member(value, name)
+  return (name) => member(value, name)
 }
 
 export function shareReply(status: number, body: Uint8Array): ConfigShareReply {
   const read = replyReader(body)
   if (status === 201) {
     const [request, url, id, token] = ["request", "url", "id", "token"].map(read)
-    if (typeof request === "number" && Number.isSafeInteger(request) && request > 0 && typeof url === "string" && isShareUrl(url, request) &&
-      typeof id === "string" && id !== "" && typeof token === "string" && isDigest(token)) return { kind: "sent", receipt: { request, url, token } }
+    if (
+      typeof request === "number" &&
+      Number.isSafeInteger(request) &&
+      request > 0 &&
+      typeof url === "string" &&
+      isShareUrl(url, request) &&
+      typeof id === "string" &&
+      id !== "" &&
+      typeof token === "string" &&
+      isDigest(token)
+    )
+      return { kind: "sent", receipt: { request, url, token } }
   }
   if (status === 409 && read("error") === "already") return { kind: "already" }
   if (status === 413) return { kind: "tooLarge" }
@@ -260,11 +322,16 @@ export function withdrawReply(status: number, body: Uint8Array): ConfigWithdrawR
   const read = replyReader(body)
   const url = read("url")
   if (status === 200 && read("state") === "withdrawn") return { kind: "withdrawn" }
-  if (status === 200 && read("state") === "removal" && typeof url === "string" && isShareUrl(url)) return { kind: "removal", url }
+  if (status === 200 && read("state") === "removal" && typeof url === "string" && isShareUrl(url))
+    return { kind: "removal", url }
   return { kind: status === 403 && read("error") === "forbidden" ? "forbidden" : "unreachable" }
 }
 
 /** Sends JSON to the share service, without cookies and without following a redirect. Throws when there is no answer. */
-export type ConfigShareTransport = (method: "share" | "withdraw", payload: Uint8Array) => Promise<{ readonly status: number; readonly body: Uint8Array }>
+export type ConfigShareTransport = (
+  method: "share" | "withdraw",
+  payload: Uint8Array
+) => Promise<{ readonly status: number; readonly body: Uint8Array }>
 
-export const encodeShareRequest = (request: ConfigShareRequest): Uint8Array => utf8Bytes(JSON.stringify(request))
+export const encodeShareRequest = (request: ConfigShareRequest): Uint8Array =>
+  utf8Bytes(JSON.stringify(request))

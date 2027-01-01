@@ -20,18 +20,31 @@ const nothing: ReadonlyMap<number, Uint8Array> = new Map()
  * The archives in the order the game searches them: the last by name first, and the ones of a language after all others.
  * A build with CoD2x opens only the game's own archives there. The game in a browser starts in English.
  */
-export function searched<Item extends { readonly name: string }>(items: readonly Item[], dialect: ConfigDialect): readonly Item[] {
+export function searched<Item extends { readonly name: string }>(
+  items: readonly Item[],
+  dialect: ConfigDialect
+): readonly Item[] {
   const upper = ({ name }: Item): string => name.toUpperCase()
   const language = ({ name }: Item): boolean => name.startsWith("localized_")
   return items
-    .filter(item => language(item) ? /^localized_english_iw/i.test(item.name) : dialect === "stock" || /^iw_(?:[01]\d|2[0-4]|cod2x_01.*)\.iwd$/i.test(item.name))
-    .toSorted((left, right) => Number(language(left)) - Number(language(right)) || (upper(left) < upper(right) ? 1 : -1))
+    .filter((item) =>
+      language(item)
+        ? /^localized_english_iw/i.test(item.name)
+        : dialect === "stock" || /^iw_(?:[01]\d|2[0-4]|cod2x_01.*)\.iwd$/i.test(item.name)
+    )
+    .toSorted(
+      (left, right) =>
+        Number(language(left)) - Number(language(right)) || (upper(left) < upper(right) ? 1 : -1)
+    )
 }
 
-async function readKeys(env: ArchivesEnvironment, dialect: ConfigDialect): Promise<ReadonlyMap<number, Uint8Array>> {
+async function readKeys(
+  env: ArchivesEnvironment,
+  dialect: ConfigDialect
+): Promise<ReadonlyMap<number, Uint8Array>> {
   const found = new Map<string, Uint8Array>()
   for (const archive of searched(await mainArchives(env), dialect)) {
-    if (gameKeyFiles.every(name => found.has(name))) break
+    if (gameKeyFiles.every((name) => found.has(name))) break
     const directory = await IwdDirectory.open(await archive.open())
     for (const name of gameKeyFiles) {
       const text = found.has(name) ? null : await directory?.text(name)

@@ -19,10 +19,17 @@ export function Choice<Value extends string>({
       {...props}
       className={segmentGroup}
       value={[value]}
-      onValueChange={next => { if (next[0]) onValueChange(next[0] as Value) }}
+      onValueChange={(next) => {
+        if (next[0]) onValueChange(next[0] as Value)
+      }}
     >
-      {options.map(option => (
-        <ToggleGroupItem key={option.value} value={option.value} disabled={option.disabled} className={segmentItem}>
+      {options.map((option) => (
+        <ToggleGroupItem
+          key={option.value}
+          value={option.value}
+          disabled={option.disabled}
+          className={segmentItem}
+        >
           {option.label}
         </ToggleGroupItem>
       ))}

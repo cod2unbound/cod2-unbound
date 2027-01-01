@@ -20,4 +20,5 @@ export function takeSent(): readonly File[] {
   return files
 }
 
-export const isLibraryHash = (hash: string): boolean => hash === libraryHash || hash.startsWith(`${libraryHash}/`)
+export const isLibraryHash = (hash: string): boolean =>
+  hash === libraryHash || hash.startsWith(`${libraryHash}/`)

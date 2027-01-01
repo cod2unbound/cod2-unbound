@@ -4,11 +4,31 @@ import { ConfigDocument, tokenize } from "./config-document.ts"
 import type { ConfigDialect } from "./config-document.ts"
 import type { ConfigImportReceipt, ConfigImportStore, ConfigImportWrite } from "./import-session.ts"
 import {
-  ConfigProfileError, decodeCompanion, decodeHistory, decodeMetadata, decodeTransaction, encodeCompanion, encodeHistory, encodeMetadata,
-  encodeTransaction, historySeconds, isHistoryId, isProfileId, newMetadata, sameHistory, sameVersion,
+  ConfigProfileError,
+  decodeCompanion,
+  decodeHistory,
+  decodeMetadata,
+  decodeTransaction,
+  encodeCompanion,
+  encodeHistory,
+  encodeMetadata,
+  encodeTransaction,
+  historySeconds,
+  isHistoryId,
+  isProfileId,
+  newMetadata,
+  sameHistory,
+  sameVersion,
 } from "./profile.ts"
 import type {
-  ConfigHistoryEntry, ConfigHistorySource, ConfigMetadata, ConfigProfile, ConfigProfileFailure, ConfigProfileRead, ConfigProfileVersion, ConfigTransaction,
+  ConfigHistoryEntry,
+  ConfigHistorySource,
+  ConfigMetadata,
+  ConfigProfile,
+  ConfigProfileFailure,
+  ConfigProfileRead,
+  ConfigProfileVersion,
+  ConfigTransaction,
 } from "./profile.ts"
 import type { SavedFolders } from "./saved-files.ts"
 
@@ -54,7 +74,7 @@ function fail(failure: ConfigProfileFailure): never {
   throw new ConfigProfileError(failure)
 }
 
-const folderOf = (id: string): string => isProfileId(id) ? `${players}/${id}` : fail("invalidIdentifier")
+const folderOf = (id: string): string => (isProfileId(id) ? `${players}/${id}` : fail("invalidIdentifier"))
 const configPath = (id: string): string => `${folderOf(id)}/config_mp.cfg`
 const metadataPath = (id: string): string => `${folderOf(id)}/studio.json`
 const journalPath = (id: string): string => `${folderOf(id)}/.studio-transaction.json`
@@ -82,7 +102,11 @@ export class ConfigProfileStore implements ConfigImportStore {
    * of the player's own choice stays behind until the game is over (Cod2Fs.settleConnection puts it back). Answers the
    * record's name, for the start that may use it.
    */
-  stageConnection(id: string, expected: ConfigProfileVersion, values: ReadonlyMap<string, string>): Promise<string> {
+  stageConnection(
+    id: string,
+    expected: ConfigProfileVersion,
+    values: ReadonlyMap<string, string>
+  ): Promise<string> {
     return this.#change(async () => {
       const { document, metadata, version } = await this.#readExpected(id, expected)
       const { bytes } = await this.#selection()
@@ -90,11 +114,24 @@ export class ConfigProfileStore implements ConfigImportStore {
       if (await this.#files.read(connectionPath)) return conflict()
       const name = crypto.randomUUID()
       const copy = values.size > 0 ? `csconn${name.replaceAll("-", "")}` : null
-      await this.#write(connectionPath, utf8Bytes(JSON.stringify({ schemaVersion: 1, id: name, before: base64(bytes), applied: copy ?? id, copy })))
+      await this.#write(
+        connectionPath,
+        utf8Bytes(
+          JSON.stringify({ schemaVersion: 1, id: name, before: base64(bytes), applied: copy ?? id, copy })
+        )
+      )
       if (copy !== null) {
-        const changed = [...values].reduce((edited, [setting, value]) => edited.setSetting(setting, value), document)
+        const changed = [...values].reduce(
+          (edited, [setting, value]) => edited.setSetting(setting, value),
+          document
+        )
         const details = encodeMetadata({ ...metadata, origin: { kind: "copied", source: id } })
-        await this.#create(copy, { config: this.#checked(changed).bytes, metadata: details, chain: version.chain }, "you", "Copied loadout")
+        await this.#create(
+          copy,
+          { config: this.#checked(changed).bytes, metadata: details, chain: version.chain },
+          "you",
+          "Copied loadout"
+        )
       }
       await this.#write(activePath, utf8Bytes(copy ?? id))
       return name
@@ -111,12 +148,15 @@ export class ConfigProfileStore implements ConfigImportStore {
         const listing = { id, displayName: id, isActive: sameId(id, profileId), problem: null }
         try {
           await this.#recover(id)
-          if (!await this.#files.read(configPath(id))) continue
+          if (!(await this.#files.read(configPath(id)))) continue
           const { displayName } = decodeMetadata(await this.#files.read(metadataPath(id)), id)
           result.push({ ...listing, displayName })
         } catch (error) {
           if (!(error instanceof Error)) throw error
-          result.push({ ...listing, problem: error instanceof DOMException ? "This loadout can’t be read." : error.message })
+          result.push({
+            ...listing,
+            problem: error instanceof DOMException ? "This loadout can’t be read." : error.message,
+          })
         }
       }
       return result
@@ -147,8 +187,7 @@ export class ConfigProfileStore implements ConfigImportStore {
     return this.#change(async () => {
       if ((await this.#selection()).profileId !== null) return null
       const found: string[] = []
-      for (const name of await this.#own())
-        if (await this.#files.read(configPath(name))) found.push(name)
+      for (const name of await this.#own()) if (await this.#files.read(configPath(name))) found.push(name)
       if (found.length === 0) return null
       const chosen = id ?? (found.length === 1 ? found[0]! : fail("chooseLoadout"))
       await this.#read(chosen)
@@ -157,15 +196,29 @@ export class ConfigProfileStore implements ConfigImportStore {
     })
   }
 
-  create(id: string, displayName: string, document: ConfigDocument, metadata: ConfigMetadata = newMetadata(displayName)): Promise<ConfigProfileRead> {
+  create(
+    id: string,
+    displayName: string,
+    document: ConfigDocument,
+    metadata: ConfigMetadata = newMetadata(displayName)
+  ): Promise<ConfigProfileRead> {
     return this.#change(async () => {
-      const version = { config: this.#checked(document).bytes, metadata: encodeMetadata({ ...metadata, displayName }), chain: null }
+      const version = {
+        config: this.#checked(document).bytes,
+        metadata: encodeMetadata({ ...metadata, displayName }),
+        chain: null,
+      }
       await this.#create(id, version, "you", "Created loadout")
       return this.#read(id)
     })
   }
 
-  duplicate(id: string, newId: string, displayName: string, expected: ConfigProfileVersion): Promise<ConfigProfileRead> {
+  duplicate(
+    id: string,
+    newId: string,
+    displayName: string,
+    expected: ConfigProfileVersion
+  ): Promise<ConfigProfileRead> {
     return this.#change(async () => {
       const { version, metadata } = await this.#readExpected(id, expected)
       const copied = encodeMetadata({ ...metadata, displayName, origin: { kind: "copied", source: id } })
@@ -175,32 +228,69 @@ export class ConfigProfileStore implements ConfigImportStore {
   }
 
   /** Saves an edited config, and its details when they are given. */
-  update(id: string, document: ConfigDocument, expected: ConfigProfileVersion, metadata: ConfigMetadata | null, summary: string,
-    source: ConfigHistorySource = "you"): Promise<ConfigHistoryEntry> {
+  update(
+    id: string,
+    document: ConfigDocument,
+    expected: ConfigProfileVersion,
+    metadata: ConfigMetadata | null,
+    summary: string,
+    source: ConfigHistorySource = "you"
+  ): Promise<ConfigHistoryEntry> {
     const details = metadata ? encodeMetadata(metadata) : expected.metadata
-    return this.#change(() => this.#update(id, expected, { ...expected, config: this.#checked(document).bytes, metadata: details }, source, summary))
+    return this.#change(() =>
+      this.#update(
+        id,
+        expected,
+        { ...expected, config: this.#checked(document).bytes, metadata: details },
+        source,
+        summary
+      )
+    )
   }
 
   /** Saves a version with its helper file, as `chainEditVersion` makes one. */
-  updateVersion(id: string, version: ConfigProfileVersion, expected: ConfigProfileVersion, summary: string,
-    source: ConfigHistorySource = "you"): Promise<ConfigHistoryEntry> {
+  updateVersion(
+    id: string,
+    version: ConfigProfileVersion,
+    expected: ConfigProfileVersion,
+    summary: string,
+    source: ConfigHistorySource = "you"
+  ): Promise<ConfigHistoryEntry> {
     return this.#change(() => this.#update(id, expected, version, source, summary))
   }
 
-  commitReviewed({ profileId, document, metadata, expected, summary, operationId }: ConfigImportWrite): Promise<ConfigImportReceipt> {
+  commitReviewed({
+    profileId,
+    document,
+    metadata,
+    expected,
+    summary,
+    operationId,
+  }: ConfigImportWrite): Promise<ConfigImportReceipt> {
     return this.#change(async () => {
       if (this.#options.hasDraft?.()) conflict()
       if (!isHistoryId(operationId)) fail("invalidHistory")
-      const target = { config: this.#checked(document).bytes, metadata: encodeMetadata(metadata), chain: expected?.chain ?? null }
+      const target = {
+        config: this.#checked(document).bytes,
+        metadata: encodeMetadata(metadata),
+        chain: expected?.chain ?? null,
+      }
       if (await this.#exists(profileId)) {
         await this.#recover(profileId)
-        const entry = (await this.#history(folderOf(profileId))).find(item => item.id === operationId)
+        const entry = (await this.#history(folderOf(profileId))).find((item) => item.id === operationId)
         if (entry) {
-          if (entry.source !== "import" || entry.summary !== summary || !sameVersion(entry.before, expected ?? target) || !sameVersion(entry.after, target)) conflict()
+          if (
+            entry.source !== "import" ||
+            entry.summary !== summary ||
+            !sameVersion(entry.before, expected ?? target) ||
+            !sameVersion(entry.after, target)
+          )
+            conflict()
           return { profileId, entry }
         }
       }
-      const entry = expected ? await this.#update(profileId, expected, target, "import", summary, operationId)
+      const entry = expected
+        ? await this.#update(profileId, expected, target, "import", summary, operationId)
         : await this.#create(profileId, target, "import", summary, operationId)
       return { profileId, entry }
     })
@@ -219,42 +309,63 @@ export class ConfigProfileStore implements ConfigImportStore {
     return this.#change(() => this.#update(id, expected, expected, "you", "Saved a snapshot"))
   }
 
-  restore(id: string, entryId: string, expected: ConfigProfileVersion, revision: "before" | "after" = "after"): Promise<ConfigHistoryEntry> {
+  restore(
+    id: string,
+    entryId: string,
+    expected: ConfigProfileVersion,
+    revision: "before" | "after" = "after"
+  ): Promise<ConfigHistoryEntry> {
     return this.#change(async () => {
       await this.#recover(id)
-      const entry = (await this.#history(folderOf(id))).find(item => item.id === entryId) ?? fail("invalidHistory")
+      const entry =
+        (await this.#history(folderOf(id))).find((item) => item.id === entryId) ?? fail("invalidHistory")
       decodeMetadata(entry[revision].metadata, id)
       return this.#update(id, expected, entry[revision], "restore", "Restored snapshot")
     })
   }
 
   /** Notes what the game itself saved while it ran. Safe to call twice for one session. */
-  recordGameSession(id: string, before: ConfigProfileVersion, sessionId: string, summary = "Game session"): Promise<void> {
+  recordGameSession(
+    id: string,
+    before: ConfigProfileVersion,
+    sessionId: string,
+    summary = "Game session"
+  ): Promise<void> {
     return this.#change(async () => {
       if (!isHistoryId(sessionId)) fail("invalidHistory")
       const { version } = await this.#read(id)
       if (sameVersion(version, before)) return
-      const recorded = (await this.#history(folderOf(id))).find(entry => entry.id === sessionId)
+      const recorded = (await this.#history(folderOf(id))).find((entry) => entry.id === sessionId)
       if (recorded) {
         if (recorded.source !== "gameSession" || !sameVersion(recorded.before, before)) conflict()
         return
       }
-      await this.#write(historyPath(folderOf(id), sessionId), encodeHistory(this.#entry("gameSession", summary, before, version, sessionId)))
+      await this.#write(
+        historyPath(folderOf(id), sessionId),
+        encodeHistory(this.#entry("gameSession", summary, before, version, sessionId))
+      )
       await this.#prune(id)
     })
   }
 
   /** An interrupted change that cannot be finished, because the files changed since. */
   inspectRecovery(id: string): Promise<ConfigRecovery> {
-    return this.#files.exclusive(async () =>
-      ({ profileId: id, current: await this.#version(id), journal: await this.#files.read(journalPath(id)) ?? conflict() }))
+    return this.#files.exclusive(async () => ({
+      profileId: id,
+      current: await this.#version(id),
+      journal: (await this.#files.read(journalPath(id))) ?? conflict(),
+    }))
   }
 
   /** Gives up the interrupted change for the files as they are. The change itself is kept under recovery/. */
   keepDiskVersion({ profileId: id, current, journal }: ConfigRecovery): Promise<void> {
     return this.#change(async () => {
       const check = async () => {
-        if (!sameBytes(await this.#files.read(journalPath(id)), journal) || !sameVersion(await this.#version(id), current)) conflict()
+        if (
+          !sameBytes(await this.#files.read(journalPath(id)), journal) ||
+          !sameVersion(await this.#version(id), current)
+        )
+          conflict()
       }
       await check()
       const { entry } = decodeTransaction(journal)
@@ -294,7 +405,14 @@ export class ConfigProfileStore implements ConfigImportStore {
   restoreRemoved({ id, version, history }: RemovedProfile): Promise<ConfigProfileRead> {
     return this.#change(async () => {
       const details = version.metadata ?? encodeMetadata(decodeMetadata(null, id))
-      await this.#create(id, { ...version, metadata: details }, "restore", "Restored loadout", undefined, history)
+      await this.#create(
+        id,
+        { ...version, metadata: details },
+        "restore",
+        "Restored loadout",
+        undefined,
+        history
+      )
       return this.#read(id)
     })
   }
@@ -330,11 +448,11 @@ export class ConfigProfileStore implements ConfigImportStore {
 
   async #exists(id: string): Promise<boolean> {
     folderOf(id)
-    return (await this.#files.folders(players)).some(name => sameId(name, id))
+    return (await this.#files.folders(players)).some((name) => sameId(name, id))
   }
 
   async #own(): Promise<string[]> {
-    return (await this.#files.folders(players)).filter(id => isProfileId(id) && !isConnectionCopy(id))
+    return (await this.#files.folders(players)).filter((id) => isProfileId(id) && !isConnectionCopy(id))
   }
 
   /** The loadout in use. While a game plays with a copy it is the one the copy was made of. */
@@ -353,7 +471,7 @@ export class ConfigProfileStore implements ConfigImportStore {
 
   async #version(id: string): Promise<ConfigProfileVersion> {
     return {
-      config: await this.#files.read(configPath(id)) ?? fail("missingProfile"),
+      config: (await this.#files.read(configPath(id))) ?? fail("missingProfile"),
       metadata: await this.#files.read(metadataPath(id)),
       chain: await this.#files.read(chainPath(id)),
     }
@@ -365,7 +483,9 @@ export class ConfigProfileStore implements ConfigImportStore {
     const metadata = decodeMetadata(version.metadata, id)
     return {
       profile: { id, displayName: metadata.displayName, isActive: sameId(id, await this.#chosen()) },
-      document: new ConfigDocument(version.config, this.dialect), metadata, version,
+      document: new ConfigDocument(version.config, this.dialect),
+      metadata,
+      version,
     }
   }
 
@@ -374,23 +494,44 @@ export class ConfigProfileStore implements ConfigImportStore {
     return sameVersion(read.version, expected) ? read : conflict()
   }
 
-  #entry(source: ConfigHistorySource, summary: string, before: ConfigProfileVersion, after: ConfigProfileVersion,
-    id: string = crypto.randomUUID()): ConfigHistoryEntry {
+  #entry(
+    source: ConfigHistorySource,
+    summary: string,
+    before: ConfigProfileVersion,
+    after: ConfigProfileVersion,
+    id: string = crypto.randomUUID()
+  ): ConfigHistoryEntry {
     return { id, date: historySeconds(this.#options.now?.() ?? new Date()), source, summary, before, after }
   }
 
   /** Builds the loadout under another name and moves it into place, so it is there whole or not at all. */
-  async #create(id: string, version: ConfigProfileVersion, source: ConfigHistorySource, summary: string, entryId?: string,
-    history: readonly ConfigHistoryEntry[] = []): Promise<ConfigHistoryEntry> {
+  async #create(
+    id: string,
+    version: ConfigProfileVersion,
+    source: ConfigHistorySource,
+    summary: string,
+    entryId?: string,
+    history: readonly ConfigHistoryEntry[] = []
+  ): Promise<ConfigHistoryEntry> {
     const target = folderOf(id)
     const companionPath = `${players}/.studio-companion-${chainFileName(id)}.json`
     const record = await this.#files.read(companionPath)
     const intent = record && decodeCompanion(record)
-    if (intent && (intent.profileId !== id || !sameVersion(intent.version, version) || intent.entry.source !== source || intent.entry.summary !== summary))
+    if (
+      intent &&
+      (intent.profileId !== id ||
+        !sameVersion(intent.version, version) ||
+        intent.entry.source !== source ||
+        intent.entry.summary !== summary)
+    )
       conflict()
     if (await this.#exists(id)) {
       if (!intent) return fail("alreadyExists")
-      if (!sameVersion(await this.#version(id), version) || !(await this.#history(target)).some(entry => sameHistory(entry, intent.entry))) conflict()
+      if (
+        !sameVersion(await this.#version(id), version) ||
+        !(await this.#history(target)).some((entry) => sameHistory(entry, intent.entry))
+      )
+        conflict()
       await this.#remove(companionPath)
       return intent.entry
     }
@@ -400,7 +541,8 @@ export class ConfigProfileStore implements ConfigImportStore {
     const staging = `${players}/.studio-create-${crypto.randomUUID().replaceAll("-", "")}`
     const entry = intent?.entry ?? this.#entry(source, summary, version, version, entryId)
     try {
-      for (const item of [entry, ...history]) await this.#write(historyPath(staging, item.id), encodeHistory(item))
+      for (const item of [entry, ...history])
+        await this.#write(historyPath(staging, item.id), encodeHistory(item))
       await this.#write(`${staging}/config_mp.cfg`, version.config)
       if (version.metadata) await this.#write(`${staging}/studio.json`, version.metadata)
       if (version.chain) {
@@ -418,11 +560,21 @@ export class ConfigProfileStore implements ConfigImportStore {
     return entry
   }
 
-  async #update(id: string, expected: ConfigProfileVersion, after: ConfigProfileVersion, source: ConfigHistorySource, summary: string,
-    entryId?: string): Promise<ConfigHistoryEntry> {
+  async #update(
+    id: string,
+    expected: ConfigProfileVersion,
+    after: ConfigProfileVersion,
+    source: ConfigHistorySource,
+    summary: string,
+    entryId?: string
+  ): Promise<ConfigHistoryEntry> {
     await this.#readExpected(id, expected)
     await this.#history(folderOf(id))
-    const transaction = { before: expected, after, entry: this.#entry(source, summary, expected, after, entryId) }
+    const transaction = {
+      before: expected,
+      after,
+      entry: this.#entry(source, summary, expected, after, entryId),
+    }
     await this.#write(journalPath(id), encodeTransaction(transaction))
     await this.#finish(id, transaction)
     return transaction.entry
@@ -459,8 +611,12 @@ export class ConfigProfileStore implements ConfigImportStore {
     if (!sameVersion(await this.#version(id), { ...current, chain: after.chain })) conflict()
     if (!sameBytes(current.config, after.config)) await this.#write(configPath(id), after.config)
     const written = await this.#version(id)
-    if (!sameBytes(written.config, after.config) || !sameBytes(written.chain, after.chain) ||
-      (!sameBytes(written.metadata, before.metadata) && !sameBytes(written.metadata, after.metadata))) conflict()
+    if (
+      !sameBytes(written.config, after.config) ||
+      !sameBytes(written.chain, after.chain) ||
+      (!sameBytes(written.metadata, before.metadata) && !sameBytes(written.metadata, after.metadata))
+    )
+      conflict()
     if (!sameBytes(written.metadata, after.metadata)) await this.#replace(metadataPath(id), after.metadata)
     if (!sameVersion(await this.#version(id), after)) conflict()
     await this.#prune(id)
@@ -481,7 +637,8 @@ export class ConfigProfileStore implements ConfigImportStore {
 
   async #prune(id: string): Promise<void> {
     const folder = folderOf(id)
-    for (const expired of (await this.#history(folder)).slice(historyRetention)) await this.#remove(historyPath(folder, expired.id))
+    for (const expired of (await this.#history(folder)).slice(historyRetention))
+      await this.#remove(historyPath(folder, expired.id))
   }
 }
 

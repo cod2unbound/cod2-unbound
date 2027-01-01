@@ -46,14 +46,23 @@ class JobError extends Error {
 
 const atOnce = 2
 const tries = 5
-const pause = (time: number): Promise<void> => new Promise(resolve => setTimeout(resolve, time))
+const pause = (time: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, time))
 
-async function fetchPiece(pieces: string, piece: SteamPiece, key: CryptoKey): Promise<Uint8Array<ArrayBuffer>> {
+async function fetchPiece(
+  pieces: string,
+  piece: SteamPiece,
+  key: CryptoKey
+): Promise<Uint8Array<ArrayBuffer>> {
   let reason: Failure = "network"
   for (let attempt = 0; attempt < tries; attempt++) {
     if (attempt) await pause(500 * 2 ** attempt)
     try {
-      const reply = await fetch(pieces + piece.id, { cache: "no-store", credentials: "same-origin", referrerPolicy: "no-referrer", redirect: "error" })
+      const reply = await fetch(pieces + piece.id, {
+        cache: "no-store",
+        credentials: "same-origin",
+        referrerPolicy: "no-referrer",
+        redirect: "error",
+      })
       // The site has let this download go, after a long pause for instance. Asking again changes nothing.
       if (reply.status === 403) throw new JobError("place")
       if (!reply.ok) continue
@@ -74,7 +83,8 @@ async function missing(access: Access, pieces: readonly SteamPiece[]): Promise<S
   for (const piece of pieces) {
     if (piece.offset + piece.size <= size) {
       const bytes = new Uint8Array(piece.size)
-      if (access.read(bytes, { at: piece.offset }) === piece.size && (await sha1(bytes)) === piece.id) continue
+      if (access.read(bytes, { at: piece.offset }) === piece.size && (await sha1(bytes)) === piece.id)
+        continue
     }
     wrong.push(piece)
   }
@@ -88,7 +98,9 @@ async function run(job: FileJob, report: (report: FileReport) => void): Promise<
   const names = `${folder}/${file.path}`.split("/")
   const name = names.pop()!
   for (const part of names) directory = await directory.getDirectoryHandle(part, { create: true })
-  const handle = await directory.getFileHandle(name, { create: true }) as FileSystemFileHandle & { createSyncAccessHandle(): Promise<Access> }
+  const handle = (await directory.getFileHandle(name, { create: true })) as FileSystemFileHandle & {
+    createSyncAccessHandle(): Promise<Access>
+  }
   const access = await handle.createSyncAccessHandle()
   try {
     let wanted = await missing(access, file.pieces)
@@ -97,14 +109,16 @@ async function run(job: FileJob, report: (report: FileReport) => void): Promise<
     for (let round = 0; wanted.length; round++) {
       if (round === 2) throw new JobError("storage")
       const queue = wanted.values()
-      await Promise.all(Array.from({ length: atOnce }, async () => {
-        for (const piece of queue) {
-          const bytes = await fetchPiece(pieces, piece, key)
-          // On a full disk a browser may store part of a piece instead of raising an error.
-          if (access.write(bytes, { at: piece.offset }) !== bytes.length) throw new JobError("room")
-          if (round === 0) report({ fetched: piece.size })
-        }
-      }))
+      await Promise.all(
+        Array.from({ length: atOnce }, async () => {
+          for (const piece of queue) {
+            const bytes = await fetchPiece(pieces, piece, key)
+            // On a full disk a browser may store part of a piece instead of raising an error.
+            if (access.write(bytes, { at: piece.offset }) !== bytes.length) throw new JobError("room")
+            if (round === 0) report({ fetched: piece.size })
+          }
+        })
+      )
       access.truncate(file.size)
       access.flush()
       wanted = await missing(access, file.pieces)
@@ -117,8 +131,13 @@ async function run(job: FileJob, report: (report: FileReport) => void): Promise<
 }
 
 addEventListener("message", ({ data }: MessageEvent<FileJob>) => {
-  run(data, report => postMessage(report)).then(() => postMessage({ done: true } satisfies FileReport), (error: unknown) => {
-    const name = error instanceof DOMException ? error.name : ""
-    postMessage({ failed: error instanceof JobError ? error.reason : name === "QuotaExceededError" ? "room" : "storage" } satisfies FileReport)
-  })
+  run(data, (report) => postMessage(report)).then(
+    () => postMessage({ done: true } satisfies FileReport),
+    (error: unknown) => {
+      const name = error instanceof DOMException ? error.name : ""
+      postMessage({
+        failed: error instanceof JobError ? error.reason : name === "QuotaExceededError" ? "room" : "storage",
+      } satisfies FileReport)
+    }
+  )
 })

@@ -10,7 +10,15 @@ import { loadPart } from "@/lib/load-part.ts"
 
 type Page<Props> = (props: Props) => React.ReactNode
 
-export function pageDoor<Props extends object>({ name, safe, load }: { name: string; safe: string; load: () => Promise<Page<Props>> }): Page<Props> {
+export function pageDoor<Props extends object>({
+  name,
+  safe,
+  load,
+}: {
+  name: string
+  safe: string
+  load: () => Promise<Page<Props>>
+}): Page<Props> {
   let opened: Page<Props> | null = null
   return function PageDoor(props) {
     const [state, setState] = useState<"loading" | "failed" | "open">(opened ? "open" : "loading")
@@ -18,7 +26,7 @@ export function pageDoor<Props extends object>({ name, safe, load }: { name: str
       if (opened) return
       let here = true
       loadPart(load).then(
-        page => {
+        (page) => {
           opened = page
           if (here) setState("open")
         },
@@ -40,7 +48,9 @@ export function pageDoor<Props extends object>({ name, safe, load }: { name: str
         {state === "failed" ? (
           <Empty title={`${name} didn’t load`}>
             <p className="t-sub m-0 max-w-90">Check your connection, then load the page again. {safe}</p>
-            <Button size="md" variant="prominent" onClick={() => location.reload()}>Load Again</Button>
+            <Button size="md" variant="prominent" onClick={() => location.reload()}>
+              Load Again
+            </Button>
           </Empty>
         ) : (
           <p role="status" className="t-sub flex items-center gap-2">

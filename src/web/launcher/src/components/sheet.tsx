@@ -1,9 +1,27 @@
 import { cn } from "cn"
 import type * as React from "react"
 
-import { dialogFooter, dialogPanel, dialogText, dialogTitle, sheetButton, sheetHead, sheetPanel, sheetProminent, sheetSymbol } from "@/components/controls"
+import {
+  dialogFooter,
+  dialogPanel,
+  dialogText,
+  dialogTitle,
+  sheetButton,
+  sheetHead,
+  sheetPanel,
+  sheetProminent,
+  sheetSymbol,
+} from "@/components/controls"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogOverlay, DialogPortal, DialogTitle } from "@/components/ui/dialog"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogOverlay,
+  DialogPortal,
+  DialogTitle,
+} from "@/components/ui/dialog"
 
 /* A sheet over the page: a symbol, a title with a sentence, the content, and its buttons at the end. It opens near the
    top of the page and scrolls when the window is too short for it. */
@@ -34,9 +52,21 @@ export function Sheet({
   footer?: React.ReactNode
 }) {
   return (
-    <Dialog open={open} onOpenChange={next => { if (!next && closable) onClose() }}>
-      {overDialog && <DialogPortal><DialogOverlay forceRender className="z-54" /></DialogPortal>}
-      <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, "sheet-top z-55 translate-y-0 overflow-y-auto", className)}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && closable) onClose()
+      }}
+    >
+      {overDialog && (
+        <DialogPortal>
+          <DialogOverlay forceRender className="z-54" />
+        </DialogPortal>
+      )}
+      <DialogContent
+        showCloseButton={false}
+        className={cn(dialogPanel, sheetPanel, "sheet-top z-55 translate-y-0 overflow-y-auto", className)}
+      >
         <div className={sheetHead}>
           <span className={cn(sheetSymbol, iconClass)}>{icon}</span>
           <div className="flex flex-col gap-1">
@@ -53,7 +83,14 @@ export function Sheet({
 
 type SheetButtonProps = React.ComponentProps<typeof Button>
 export function SheetButton({ className, variant, ...props }: SheetButtonProps) {
-  return <Button size="md" variant={variant} className={cn(variant === "prominent" ? sheetProminent : sheetButton, className)} {...props} />
+  return (
+    <Button
+      size="md"
+      variant={variant}
+      className={cn(variant === "prominent" ? sheetProminent : sheetButton, className)}
+      {...props}
+    />
+  )
 }
 
 /** One key as it is printed on the keyboard. */

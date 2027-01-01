@@ -36,18 +36,39 @@ export class SetupImport implements SetupConfigs {
     const { review } = this.importer.state
     if (!review) return null
     const { phase, name, items } = review
-    const base = { source: this.#source, into: name, playerName: this.#name, settings: 0, binds: 0, left: 0, problem: "" }
+    const base = {
+      source: this.#source,
+      into: name,
+      playerName: this.#name,
+      settings: 0,
+      binds: 0,
+      left: 0,
+      problem: "",
+    }
     if (phase === "loading") return { ...base, phase: "reading" }
     if (phase === "failed") return { ...base, phase: "failed", problem: review.problem ?? "" }
-    if (!items.some(({ selectable }) => selectable)) return { ...base, phase: "failed", problem: `${this.#source} has no settings or key bindings to bring in.` }
+    if (!items.some(({ selectable }) => selectable))
+      return {
+        ...base,
+        phase: "failed",
+        problem: `${this.#source} has no settings or key bindings to bring in.`,
+      }
     const chosen = items.filter(({ selected }) => selected)
     const binds = chosen.filter(({ kind }) => kind === "bind").length
-    return { ...base, phase: "ready", settings: chosen.length - binds, binds, left: items.length - chosen.length }
+    return {
+      ...base,
+      phase: "ready",
+      settings: chosen.length - binds,
+      binds,
+      left: items.length - chosen.length,
+    }
   }
 
   async file(file: File): Promise<void> {
     const small = !isCredentialFile(file.name) && file.size <= importLimits.maximumFileBytes
-    await this.#begin(file.name, small ? async () => new Uint8Array(await file.arrayBuffer()) : null, () => this.importer.file(file, loadoutName))
+    await this.#begin(file.name, small ? async () => new Uint8Array(await file.arrayBuffer()) : null, () =>
+      this.importer.file(file, loadoutName)
+    )
   }
 
   /** The player profiles in the chosen game folder, the one used last first. Copies put aside are left to Configs. */
@@ -59,8 +80,13 @@ export class SetupImport implements SetupConfigs {
   }
 
   async profile(id: string): Promise<void> {
-    const found = this.#found.find(profile => profile.id === id)
-    if (found) await this.#begin(found.name, () => found.read(found.file, importLimits.maximumFileBytes), () => this.importer.profile(found.name, found.file, found.read, loadoutName))
+    const found = this.#found.find((profile) => profile.id === id)
+    if (found)
+      await this.#begin(
+        found.name,
+        () => found.read(found.file, importLimits.maximumFileBytes),
+        () => this.importer.profile(found.name, found.file, found.read, loadoutName)
+      )
   }
 
   clear(): void {
@@ -71,13 +97,20 @@ export class SetupImport implements SetupConfigs {
   /** Makes the loadout and chooses it for the next game. Answers why it couldn't, or null. */
   async apply(): Promise<string | null> {
     const id = await this.importer.apply()
-    if (id === null) return this.importer.state.review?.problem ?? "The config couldn’t be written. Check your browser storage."
+    if (id === null)
+      return (
+        this.importer.state.review?.problem ?? "The config couldn’t be written. Check your browser storage."
+      )
     await this.configs.use(id)
     const { failure } = this.configs.state
     return failure && `${failure.title}. ${failure.message}`
   }
 
-  async #begin(source: string, bytes: (() => Promise<Uint8Array>) | null, begin: () => Promise<void>): Promise<void> {
+  async #begin(
+    source: string,
+    bytes: (() => Promise<Uint8Array>) | null,
+    begin: () => Promise<void>
+  ): Promise<void> {
     this.#source = source
     this.#name = ""
     // The names of the loadouts there are, so that this one gets a name of its own.

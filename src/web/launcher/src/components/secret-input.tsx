@@ -2,7 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { Input } from "@/components/ui/input"
 
-type SecretInputProps = Omit<React.ComponentProps<typeof Input>, "type" | "form" | "autoComplete" | "value" | "ref"> & {
+type SecretInputProps = Omit<
+  React.ComponentProps<typeof Input>,
+  "type" | "form" | "autoComplete" | "value" | "ref"
+> & {
   value: string
   /** The person asked to see it. */
   shown?: boolean
@@ -17,7 +20,14 @@ type SecretInputProps = Omit<React.ComponentProps<typeof Input>, "type" | "form"
  * - Firefox fills in a password it already has. What it puts there is not taken.
  * A small key can still show in the address bar. It opens only when it is clicked, and no real password field can prevent it.
  */
-export function SecretInput({ value, shown = false, onChange, onKeyDown, onFocus, ...props }: SecretInputProps) {
+export function SecretInput({
+  value,
+  shown = false,
+  onChange,
+  onKeyDown,
+  onFocus,
+  ...props
+}: SecretInputProps) {
   const field = useRef<HTMLInputElement>(null)
   const [left, setLeft] = useState(false)
   useEffect(() => {
@@ -33,7 +43,9 @@ export function SecretInput({ value, shown = false, onChange, onKeyDown, onFocus
   }, [])
   useLayoutEffect(() => {
     const input = field.current
-    return () => { if (input) input.value = "" }
+    return () => {
+      if (input) input.value = ""
+    }
   }, [])
   return (
     <Input
@@ -44,19 +56,26 @@ export function SecretInput({ value, shown = false, onChange, onKeyDown, onFocus
       autoComplete="one-time-code"
       form=""
       value={left ? "" : value}
-      onFocus={event => {
+      onFocus={(event) => {
         setLeft(false)
         onFocus?.(event)
       }}
-      onChange={event => {
-        if (event.nativeEvent instanceof InputEvent && event.nativeEvent.inputType === "insertReplacementText") return
+      onChange={(event) => {
+        if (
+          event.nativeEvent instanceof InputEvent &&
+          event.nativeEvent.inputType === "insertReplacementText"
+        )
+          return
         onChange?.(event)
       }}
-      onKeyDown={event => {
+      onKeyDown={(event) => {
         onKeyDown?.(event)
         // Return sends the form around the field, as it would if the field were part of it.
         if (event.key === "Enter" && !event.nativeEvent.isComposing && !event.defaultPrevented) {
-          event.currentTarget.closest("form")?.querySelector<HTMLButtonElement>("button[type=submit]")?.click()
+          event.currentTarget
+            .closest("form")
+            ?.querySelector<HTMLButtonElement>("button[type=submit]")
+            ?.click()
         }
       }}
     />

@@ -1,4 +1,11 @@
-import { isEditable, settingDefault, settingEnumValues, settingMaximum, settingMinimum, settingType } from "./config-catalog.ts"
+import {
+  isEditable,
+  settingDefault,
+  settingEnumValues,
+  settingMaximum,
+  settingMinimum,
+  settingType,
+} from "./config-catalog.ts"
 import type { ConfigCatalogFact, ConfigCatalogSetting, ConfigSettingVariant } from "./config-catalog.ts"
 import { ruleNumber } from "./config-rules.ts"
 import type { ConfigDialect, ConfigDocument } from "./config-document.ts"
@@ -27,12 +34,16 @@ export function settingSpec(setting: ConfigCatalogSetting, dialect: ConfigDialec
   const type = variant && settingType(variant)
   if (!variant || !type || !isEditable(setting, dialect)) return null
   const values = settingEnumValues(variant)
-  const choices = values?.status === "literal" && Array.isArray(values.value)
-    ? values.value.filter((value: JsonValue): value is string => typeof value === "string") : []
+  const choices =
+    values?.status === "literal" && Array.isArray(values.value)
+      ? values.value.filter((value: JsonValue): value is string => typeof value === "string")
+      : []
   const standard = settingDefault(variant)
   const { step } = setting.control
   return {
-    setting, type, choices,
+    setting,
+    type,
+    choices,
     minimum: literalNumber(settingMinimum(variant)),
     maximum: literalNumber(settingMaximum(variant)),
     defaultText: standard?.status === "literal" ? defaultText(standard.value, type, choices) : null,
@@ -42,7 +53,12 @@ export function settingSpec(setting: ConfigCatalogSetting, dialect: ConfigDialec
 }
 
 /** The span a slider covers, or null when the setting needs a field instead. */
-export function sliderRange({ setting, minimum, maximum, step }: ConfigSettingSpec): { min: number; max: number } | null {
+export function sliderRange({
+  setting,
+  minimum,
+  maximum,
+  step,
+}: ConfigSettingSpec): { min: number; max: number } | null {
   const range = setting.control.practicalRange
   if (range) {
     const min = Math.max(range.min, minimum ?? range.min)
@@ -76,7 +92,11 @@ export function typedNumber(text: string, type: string): number | null {
 }
 
 /** Whether a suggested value is a plain number the game takes for this setting. */
-export function acceptsNumber(value: string, variant: ConfigSettingVariant, { strictSwitch = false } = {}): boolean {
+export function acceptsNumber(
+  value: string,
+  variant: ConfigSettingVariant,
+  { strictSwitch = false } = {}
+): boolean {
   const number = ruleNumber(value)
   const type = settingType(variant)
   if (number === null) return false
@@ -90,18 +110,25 @@ export function acceptsNumber(value: string, variant: ConfigSettingVariant, { st
 }
 
 /** Centimetres of mouse movement for a full turn, or null without a mouse DPI or a sensitivity. */
-export function turnDistance(document: ConfigDocument, dpi: number | null, defaultSensitivity: string | null): number | null {
+export function turnDistance(
+  document: ConfigDocument,
+  dpi: number | null,
+  defaultSensitivity: string | null
+): number | null {
   const sensitivity = leadingNumber(document.effectiveSetting("sensitivity") ?? defaultSensitivity ?? "")
   const yaw = document.effectiveSetting("m_yaw")
   if (dpi === null || sensitivity === null) return null
-  return yaw === null ? centimetresPer360(dpi, sensitivity) : centimetresPer360(dpi, sensitivity, Math.abs(leadingNumber(yaw) ?? 0))
+  return yaw === null
+    ? centimetresPer360(dpi, sensitivity)
+    : centimetresPer360(dpi, sensitivity, Math.abs(leadingNumber(yaw) ?? 0))
 }
 
-const isVector = (type: string): boolean => type === "vec2" || type === "vec3" || type === "vec4" || type === "color"
-const vector = (text: string): number[] => text.split(" ").flatMap(word => leadingNumber(word) ?? [])
+const isVector = (type: string): boolean =>
+  type === "vec2" || type === "vec3" || type === "vec4" || type === "color"
+const vector = (text: string): number[] => text.split(" ").flatMap((word) => leadingNumber(word) ?? [])
 
 function choiceIndex(text: string, choices: readonly string[]): number | null {
-  const named = choices.findIndex(choice => choice.toLowerCase() === text.toLowerCase())
+  const named = choices.findIndex((choice) => choice.toLowerCase() === text.toLowerCase())
   if (named >= 0) return named
   const number = /^\s*\+?\d+\s*$/.test(text) ? Number(text) : -1
   return number >= 0 && number < choices.length ? number : null
@@ -119,8 +146,12 @@ export function sameSetting({ type, choices }: ConfigSettingSpec, left: string, 
     const b = leadingInteger(right)
     return a !== null && b !== null ? (a !== 0) === (b !== 0) : left === right
   }
-  const read = type === "enum" ? (text: string) => choiceIndex(text, choices)
-    : type === "int" || type === "float" ? (text: string) => typedNumber(text, type) : null
+  const read =
+    type === "enum"
+      ? (text: string) => choiceIndex(text, choices)
+      : type === "int" || type === "float"
+        ? (text: string) => typedNumber(text, type)
+        : null
   const value = read?.(left) ?? null
   return value === null || !read ? left === right : value === read(right)
 }
@@ -128,7 +159,9 @@ export function sameSetting({ type, choices }: ConfigSettingSpec, left: string, 
 /** A number as text: at most six decimals, no exponent. */
 export function formatNumber(value: number, integer = false): string {
   if (!Number.isFinite(value)) return "0"
-  const text = integer ? (Math.sign(value) * Math.round(Math.abs(value))).toFixed(0) : value.toFixed(6).replace(/\.?0+$/, "")
+  const text = integer
+    ? (Math.sign(value) * Math.round(Math.abs(value))).toFixed(0)
+    : value.toFixed(6).replace(/\.?0+$/, "")
   return text === "-0" ? "0" : text
 }
 
@@ -137,13 +170,16 @@ export function formatDigits(value: number, digits = 6): string {
   if (value === 0) return "0"
   const [mantissa = "", exponent = "0"] = value.toExponential(digits - 1).split("e")
   const power = Number(exponent)
-  const trim = (text: string): string => text.includes(".") ? text.replace(/\.?0+$/, "") : text
+  const trim = (text: string): string => (text.includes(".") ? text.replace(/\.?0+$/, "") : text)
   if (power >= -4 && power < digits) return trim(value.toFixed(digits - 1 - power))
   return `${trim(mantissa)}e${power < 0 ? "-" : "+"}${String(Math.abs(power)).padStart(2, "0")}`
 }
 
 export function clampedSetting(value: number, { type, minimum, maximum }: ConfigSettingSpec): string {
-  return formatNumber(Math.min(Math.max(value, minimum ?? value), maximum ?? Number.POSITIVE_INFINITY), type === "int")
+  return formatNumber(
+    Math.min(Math.max(value, minimum ?? value), maximum ?? Number.POSITIVE_INFINITY),
+    type === "int"
+  )
 }
 
 export function displaySetting(spec: ConfigSettingSpec, value: string | null): string {
@@ -152,8 +188,10 @@ export function displaySetting(spec: ConfigSettingSpec, value: string | null): s
   const { labels, unit } = setting.control
   const number = type === "int" || type === "float" ? typedNumber(value, type) : null
   const label = Object.keys(labels ?? {})
-    .sort((left, right) => (leadingNumber(left) ?? 0) - (leadingNumber(right) ?? 0) || (left < right ? -1 : 1))
-    .find(key => sameSetting(spec, key, value))
+    .sort(
+      (left, right) => (leadingNumber(left) ?? 0) - (leadingNumber(right) ?? 0) || (left < right ? -1 : 1)
+    )
+    .find((key) => sameSetting(spec, key, value))
   if (label !== undefined) {
     const title = labels![label]!
     return number !== null && unit ? `${title} (${formatNumber(number, type === "int")} ${unit})` : title
@@ -167,7 +205,10 @@ export function displaySetting(spec: ConfigSettingSpec, value: string | null): s
     if (setting.name.toLowerCase().includes("password")) return value === "" ? "None" : "Hidden"
     return value === "" ? "Empty" : value
   }
-  if (isVector(type)) return vector(value).map(item => formatNumber(item)).join(" ")
+  if (isVector(type))
+    return vector(value)
+      .map((item) => formatNumber(item))
+      .join(" ")
   if (number === null) return value
   if (setting.name.toLowerCase() === "snd_volume") return `${formatNumber(number * 100, true)}%`
   const text = formatNumber(number, type === "int")
@@ -185,8 +226,13 @@ export function mousePitch(value: string | null, inverted: boolean): string {
 
 function defaultText(value: JsonValue | undefined, type: string, choices: readonly string[]): string | null {
   if (typeof value === "boolean") return type === "bool" ? (value ? "1" : "0") : null
-  if (typeof value === "number") return (type === "enum" ? choices[value] : undefined) ?? formatNumber(value, type === "int")
+  if (typeof value === "number")
+    return (type === "enum" ? choices[value] : undefined) ?? formatNumber(value, type === "int")
   if (typeof value === "string") return value
-  const numbers = Array.isArray(value) ? value.filter((item: JsonValue): item is number => typeof item === "number") : []
-  return Array.isArray(value) && numbers.length === value.length ? numbers.map(item => formatNumber(item)).join(" ") : null
+  const numbers = Array.isArray(value)
+    ? value.filter((item: JsonValue): item is number => typeof item === "number")
+    : []
+  return Array.isArray(value) && numbers.length === value.length
+    ? numbers.map((item) => formatNumber(item)).join(" ")
+    : null
 }

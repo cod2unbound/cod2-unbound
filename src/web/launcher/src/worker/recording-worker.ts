@@ -52,7 +52,11 @@ async function whyNot(script: URL): Promise<NoReader> {
 
 async function run({ program, files, words }: ReaderRequest): Promise<ReaderReply> {
   const lines: string[] = []
-  const started = await start(program, { noInitialRun: true, print: line => lines.push(line), printErr: () => undefined })
+  const started = await start(program, {
+    noInitialRun: true,
+    print: (line) => lines.push(line),
+    printErr: () => undefined,
+  })
   if (typeof started === "string") return started
   started.FS.mkdir(readerFolder)
   started.FS.mount(started.WORKERFS, { files }, readerFolder)
@@ -62,5 +66,8 @@ async function run({ program, files, words }: ReaderRequest): Promise<ReaderRepl
 
 addEventListener("message", ({ data }: MessageEvent<ReaderRequest>) => {
   // A program that breaks down becomes an error of this worker, which the page answers by ending it.
-  void run(data).then(reply => postMessage(reply), (error: unknown) => reportError(error))
+  void run(data).then(
+    (reply) => postMessage(reply),
+    (error: unknown) => reportError(error)
+  )
 })

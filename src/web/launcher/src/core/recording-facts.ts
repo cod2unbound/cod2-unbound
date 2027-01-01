@@ -124,7 +124,8 @@ export function reader(value: JsonValue | undefined) {
     return found
   }
   return {
-    text, whole,
+    text,
+    whole,
     neededText: (name: string): string => needed(text(name)),
     neededWhole: (name: string): number => needed(whole(name)),
     /** Two weeks at most, so that times can be added up. */
@@ -161,7 +162,8 @@ export function reader(value: JsonValue | undefined) {
       if (!Array.isArray(found) || found.length !== 3) throw new Unexpected()
       const [x, y, z] = found
       if (typeof x !== "number" || typeof y !== "number" || typeof z !== "number") throw new Unexpected()
-      if (![x, y, z].every(value => Number.isInteger(value) && Math.abs(value) <= 32000)) throw new Unexpected()
+      if (![x, y, z].every((value) => Number.isInteger(value) && Math.abs(value) <= 32000))
+        throw new Unexpected()
       return [x, y, z]
     },
     has: (name: string): boolean => (member(object, name) ?? null) !== null,
@@ -173,36 +175,68 @@ function partFrom(value: JsonValue): RecordedPart {
   const [start, end] = [part.time("start"), part.time("end")]
   if (start > end) throw new Unexpected()
   return {
-    map: part.neededText("map"), mode: part.neededText("mode"), server: part.neededText("server"), start, end, recorder: part.whole("recorder"),
-    rounds: part.list("rounds").map(item => {
+    map: part.neededText("map"),
+    mode: part.neededText("mode"),
+    server: part.neededText("server"),
+    start,
+    end,
+    recorder: part.whole("recorder"),
+    rounds: part.list("rounds").map((item) => {
       const round = reader(item)
       return {
-        number: round.neededWhole("number"), start: round.time("start"), end: round.has("end") ? round.time("end") : null,
-        until: round.time("until"), allies: round.whole("allies"), axis: round.whole("axis"),
-        winner: round.text("winner"), how: round.text("how"), startSeen: round.optionalFlag("startSeen") ?? true,
-        played: (round.optionalList("played") ?? []).map(id => {
+        number: round.neededWhole("number"),
+        start: round.time("start"),
+        end: round.has("end") ? round.time("end") : null,
+        until: round.time("until"),
+        allies: round.whole("allies"),
+        axis: round.whole("axis"),
+        winner: round.text("winner"),
+        how: round.text("how"),
+        startSeen: round.optionalFlag("startSeen") ?? true,
+        played: (round.optionalList("played") ?? []).map((id) => {
           if (typeof id !== "number") throw new Unexpected()
           return id
         }),
       }
     }),
-    kills: part.list("kills").map(item => {
+    kills: part.list("kills").map((item) => {
       const kill = reader(item)
       return {
-        time: kill.time("time"), round: kill.whole("round"), victim: kill.neededWhole("victim"), victimTeam: kill.text("victimTeam"),
-        attacker: kill.whole("attacker"), attackerTeam: kill.text("attackerTeam"), weaponName: kill.text("weaponName"),
-        way: kill.text("way"), withBomb: kill.flag("withBomb"), teamKill: kill.optionalFlag("teamKill") ?? false,
+        time: kill.time("time"),
+        round: kill.whole("round"),
+        victim: kill.neededWhole("victim"),
+        victimTeam: kill.text("victimTeam"),
+        attacker: kill.whole("attacker"),
+        attackerTeam: kill.text("attackerTeam"),
+        weaponName: kill.text("weaponName"),
+        way: kill.text("way"),
+        withBomb: kill.flag("withBomb"),
+        teamKill: kill.optionalFlag("teamKill") ?? false,
       }
     }),
     killCams: part.list("killCams").length,
-    scoreboard: !part.has("scoreboard") ? null : reader(member(value, "scoreboard")).list("rows").map(item => {
-      const row = reader(item)
-      return { player: row.neededWhole("player"), team: row.text("team"), score: row.neededWhole("score"), deaths: row.neededWhole("deaths") }
-    }),
-    fired: part.optionalList("fired")?.map(item => {
-      const entry = reader(item)
-      return { player: entry.neededWhole("player"), shots: entry.time("shots"), grenades: entry.time("grenades") }
-    }) ?? null,
+    scoreboard: !part.has("scoreboard")
+      ? null
+      : reader(member(value, "scoreboard"))
+          .list("rows")
+          .map((item) => {
+            const row = reader(item)
+            return {
+              player: row.neededWhole("player"),
+              team: row.text("team"),
+              score: row.neededWhole("score"),
+              deaths: row.neededWhole("deaths"),
+            }
+          }),
+    fired:
+      part.optionalList("fired")?.map((item) => {
+        const entry = reader(item)
+        return {
+          player: entry.neededWhole("player"),
+          shots: entry.time("shots"),
+          grenades: entry.time("grenades"),
+        }
+      }) ?? null,
   }
 }
 
@@ -211,12 +245,15 @@ function factsFrom(value: JsonValue): RecordingFacts {
   const parts = facts.list("parts").map(partFrom)
   if (parts.length === 0) throw new Unexpected()
   return {
-    edition: facts.neededText("edition"), version: facts.neededText("version"), length: facts.time("length"), parts,
-    chat: (facts.optionalList("chat") ?? []).map(item => {
+    edition: facts.neededText("edition"),
+    version: facts.neededText("version"),
+    length: facts.time("length"),
+    parts,
+    chat: (facts.optionalList("chat") ?? []).map((item) => {
       const line = reader(item)
       return { time: line.time("time"), team: line.flag("team"), text: line.neededText("text") }
     }),
-    players: facts.list("players").map(item => {
+    players: facts.list("players").map((item) => {
       const player = reader(item)
       return { id: player.neededWhole("id"), name: player.neededText("name"), team: player.text("team") }
     }),
@@ -224,7 +261,10 @@ function factsFrom(value: JsonValue): RecordingFacts {
 }
 
 /** Runs a reader on an answer of format 1 that fits how the program ended. */
-export function answered<Result>(answer: RecordingAnswer | null, read: (value: JsonValue, stopped: string, readable: boolean) => Result | null): Result | null {
+export function answered<Result>(
+  answer: RecordingAnswer | null,
+  read: (value: JsonValue, stopped: string, readable: boolean) => Result | null
+): Result | null {
   if (answer === null || (answer.status !== 0 && answer.status !== 1)) return null
   try {
     const value = parseJson(answer.output)
@@ -245,7 +285,8 @@ export function readRecording(answer: RecordingAnswer | null): RecordingReading 
       return version === "" ? null : { state: "otherVersion", facts: null, version }
     }
     if (!readable || stopped === "header") return null
-    const state = stopped === "cut" || stopped === "damaged" ? "stopsEarly" : stopped === "limit" ? "tooLong" : "facts"
+    const state =
+      stopped === "cut" || stopped === "damaged" ? "stopsEarly" : stopped === "limit" ? "tooLong" : "facts"
     return { state, facts: factsFrom(value), version: "" }
   })
   return reading ?? { state: "cannotBeRead", facts: null, version: "" }
@@ -263,5 +304,9 @@ export const readRecordingHeader = (answer: RecordingAnswer | null): RecordingHe
     const header = reader(value)
     const map = header.text("map")
     if (!readable || map === null || mapKey(map) === null) return null
-    return { map, mode: cleanName(header.text("mode") ?? "", 32), server: cleanName(header.text("server") ?? "") }
+    return {
+      map,
+      mode: cleanName(header.text("mode") ?? "", 32),
+      server: cleanName(header.text("server") ?? ""),
+    }
   })

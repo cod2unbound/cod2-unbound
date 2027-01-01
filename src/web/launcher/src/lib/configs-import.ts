@@ -4,7 +4,13 @@ import { catalogNames } from "../core/config-script.ts"
 import type { ConfigImportBundle } from "../core/import-review.ts"
 import { ConfigImportSession } from "../core/import-session.ts"
 import type { ConfigImportMode, ConfigImportPlatform } from "../core/import-session.ts"
-import { acceptsLink, importLimits, isCredentialFile, loadConfig, suggestedName } from "../core/import-source.ts"
+import {
+  acceptsLink,
+  importLimits,
+  isCredentialFile,
+  loadConfig,
+  suggestedName,
+} from "../core/import-source.ts"
 import type { ConfigFolderReader, ConfigTextFetcher } from "../core/import-source.ts"
 import { ConfigImportError } from "../core/import-review.ts"
 import { profileIdentifier, profileNameProblem } from "../core/profile-names.ts"
@@ -65,7 +71,8 @@ interface ImportPlan {
 }
 
 const emptyLink: LinkStep = { text: "", phase: "asking", problem: null }
-const badLink = "Use an https:// link, or a GitHub file or gist. Links with passwords in them aren’t accepted."
+const badLink =
+  "Use an https:// link, or a GitHub file or gist. Links with passwords in them aren’t accepted."
 
 export class Importer {
   readonly #configs: Configs
@@ -100,7 +107,8 @@ export class Importer {
       origin: { kind: "imported", source: file.name },
       load: async () => {
         // A file with the player's CD key is refused before it is read.
-        if (isCredentialFile(file.name)) throw Error("This looks like a CD key file. Configs never opens those.")
+        if (isCredentialFile(file.name))
+          throw Error("This looks like a CD key file. Configs never opens those.")
         if (file.size > importLimits.maximumFileBytes) throw new ConfigImportError("tooLarge")
         return this.#load({ kind: "file", name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) })
       },
@@ -122,7 +130,9 @@ export class Importer {
   /** A config that Check a Config has looked at, with the fixes the player made there. */
   checked(name: string, bytes: Uint8Array): Promise<void> {
     return this.begin({
-      name: suggestedName(name), from: { kind: "checker", source: "Checked config" }, origin: { kind: "imported", source: "paste" },
+      name: suggestedName(name),
+      from: { kind: "checker", source: "Checked config" },
+      origin: { kind: "imported", source: "paste" },
       load: () => this.#load({ kind: "paste", bytes }),
     })
   }
@@ -130,7 +140,8 @@ export class Importer {
   /** One player profile of a folder the player chose. Files it runs come from the same place. */
   profile(name: string, entryPath: string, read: ConfigFolderReader, as = name): Promise<void> {
     return this.begin({
-      name: as, platform: "windows",
+      name: as,
+      platform: "windows",
       from: { kind: "folder", source: "Windows profile", detail: `${name}/${entryPath}`, windows: true },
       origin: { kind: "imported", source: `Windows profile ${name}` },
       load: () => this.#load({ kind: "folder", entryPath, read }),
@@ -156,7 +167,8 @@ export class Importer {
   async openLink(): Promise<void> {
     const text = this.state.link.text.trim()
     if (text === "" || this.state.link.phase === "reading") return
-    const refuse = (kind: "refused" | "shut" | "failed", words: string) => this.#set({ link: { text, phase: "asking", problem: { kind, text: words } } })
+    const refuse = (kind: "refused" | "shut" | "failed", words: string) =>
+      this.#set({ link: { text, phase: "asking", problem: { kind, text: words } } })
     // The rules let a server on this computer through; a page that came over the internet can't ask one.
     if (!acceptsLink(text) || !text.startsWith("https://")) return refuse("refused", badLink)
     const turn = ++this.#turn
@@ -167,13 +179,18 @@ export class Importer {
       if (turn !== this.#turn) return
       await this.begin({
         name: suggestedName(pathname),
-        from: { kind: "link", source: /(^|\.)github(usercontent)?\.com$/.test(hostname) ? "GitHub" : "Link", detail: hostname + pathname },
+        from: {
+          kind: "link",
+          source: /(^|\.)github(usercontent)?\.com$/.test(hostname) ? "GitHub" : "Link",
+          detail: hostname + pathname,
+        },
         origin: { kind: "imported", source: href },
         load: async () => bundle,
       })
     } catch (error) {
       if (turn !== this.#turn) return
-      if (isSilence(error) && !isOffline()) refuse("shut", `${hostname} doesn’t let other web pages read its files.`)
+      if (isSilence(error) && !isOffline())
+        refuse("shut", `${hostname} doesn’t let other web pages read its files.`)
       else refuse("failed", importProblem(error))
     }
   }
@@ -187,14 +204,47 @@ export class Importer {
     this.#setup = setup ?? null
     if (setup !== undefined) this.#configs.count("player setup tried", { setup_id: setup })
     const { loadouts } = this.#configs.state
-    const free = freeName(name, loadouts.map(({ displayName }) => displayName))
-    const whole: ImportFrom = { detail: null, credit: null, publishedBy: null, signed: false, windows: false, ...from }
-    this.#set({ step: "review", review: { from: whole, name: free, phase: "loading", problem: null, mode: "review", items: [], into: null } })
+    const free = freeName(
+      name,
+      loadouts.map(({ displayName }) => displayName)
+    )
+    const whole: ImportFrom = {
+      detail: null,
+      credit: null,
+      publishedBy: null,
+      signed: false,
+      windows: false,
+      ...from,
+    }
+    this.#set({
+      step: "review",
+      review: {
+        from: whole,
+        name: free,
+        phase: "loading",
+        problem: null,
+        mode: "review",
+        items: [],
+        into: null,
+      },
+    })
     try {
       const bundle = await load()
       if (turn !== this.#turn) return
-      const session = new ConfigImportSession(bundle, this.#configs.dialect, catalogNames(this.#catalog), free, { sourcePlatform: platform, origin })
-      session.renameNewTarget(profileIdentifier(free, loadouts.map(({ id }) => id)), free)
+      const session = new ConfigImportSession(
+        bundle,
+        this.#configs.dialect,
+        catalogNames(this.#catalog),
+        free,
+        { sourcePlatform: platform, origin }
+      )
+      session.renameNewTarget(
+        profileIdentifier(
+          free,
+          loadouts.map(({ id }) => id)
+        ),
+        free
+      )
       this.#session = session
       this.#show({ phase: "ready" })
     } catch (error) {
@@ -205,13 +255,14 @@ export class Importer {
   }
 
   setMode(mode: ConfigImportMode): void {
-    this.#change(session => session.setMode(mode))
+    this.#change((session) => session.setMode(mode))
   }
 
   toggle(id: string): void {
-    this.#change(session => {
+    this.#change((session) => {
       // Leaving one line out of Import Everything goes back to Review with all the others still ticked.
-      if (session.mode === "everything") session.replaceSelection([...session.selected].filter(other => other !== id))
+      if (session.mode === "everything")
+        session.replaceSelection([...session.selected].filter((other) => other !== id))
       else session.select(id, !session.selected.has(id))
     })
   }
@@ -225,8 +276,18 @@ export class Importer {
       const read = id === null ? null : await this.#configs.peek(id)
       if (session !== this.#session) return
       const { loadouts } = this.#configs.state
-      session.setTarget(read ? { kind: "existing", read }
-        : { kind: "newLoadout", id: profileIdentifier(review.name, loadouts.map(loadout => loadout.id)), displayName: review.name })
+      session.setTarget(
+        read
+          ? { kind: "existing", read }
+          : {
+              kind: "newLoadout",
+              id: profileIdentifier(
+                review.name,
+                loadouts.map((loadout) => loadout.id)
+              ),
+              displayName: review.name,
+            }
+      )
       this.#show({ into: read && { id: read.profile.id, name: read.metadata.displayName }, problem: null })
     } catch (error) {
       if (session === this.#session) this.#show({ problem: importProblem(error) })

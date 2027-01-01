@@ -17,17 +17,36 @@ function focusSearch(tries = 20): void {
   } else if (tries > 0) requestAnimationFrame(() => focusSearch(tries - 1))
 }
 
-function act(launcher: Launcher, action: Exclude<JumpTarget, { kind: "server" | "loadout" | "pane" }> | { kind: "key"; action: Action }, launch: () => void): void {
+function act(
+  launcher: Launcher,
+  action: Exclude<JumpTarget, { kind: "server" | "loadout" | "pane" }> | { kind: "key"; action: Action },
+  launch: () => void
+): void {
   const { page, servers } = launcher
   if (action.kind === "page") return launcher.goTo(action.page)
   switch (action.action) {
-    case "home": case "servers": case "library": case "configs": return launcher.goTo(action.action)
-    case "settings": return launcher.openSettings()
-    case "jump": case "shortcuts": case "news": case "report": return page.set({ sheet: action.action })
-    case "help": return openSite(helpAddress)
-    case "launch": return launch()
-    case "update": launcher.openSettings("updates"); void launcher.checkUpdate(true); return
-    case "clearRecent": return servers.clearRecent()
+    case "home":
+    case "servers":
+    case "library":
+    case "configs":
+      return launcher.goTo(action.action)
+    case "settings":
+      return launcher.openSettings()
+    case "jump":
+    case "shortcuts":
+    case "news":
+    case "report":
+      return page.set({ sheet: action.action })
+    case "help":
+      return openSite(helpAddress)
+    case "launch":
+      return launch()
+    case "update":
+      launcher.openSettings("updates")
+      void launcher.checkUpdate(true)
+      return
+    case "clearRecent":
+      return servers.clearRecent()
     case "find":
       if (!document.querySelector("input[type=search]")) launcher.goTo("servers")
       return focusSearch()
@@ -44,10 +63,18 @@ function act(launcher: Launcher, action: Exclude<JumpTarget, { kind: "server" | 
   }
 }
 
-export function useCommands(launcher: Launcher, { enabled, launch }: { enabled: boolean; launch: () => void }) {
-  const start = () => { if (!launcher.gameTab.state.running) launch() }
+export function useCommands(
+  launcher: Launcher,
+  { enabled, launch }: { enabled: boolean; launch: () => void }
+) {
+  const start = () => {
+    if (!launcher.gameTab.state.running) launch()
+  }
   const press = useEffectEvent((event: KeyboardEvent) => {
-    const action = enabled && !event.defaultPrevented && !keyIsTaken(event.target, document) ? actionFor(event, isMac(navigator.platform)) : null
+    const action =
+      enabled && !event.defaultPrevented && !keyIsTaken(event.target, document)
+        ? actionFor(event, isMac(navigator.platform))
+        : null
     if (action === null) return
     // On a button Return presses it, and only on the list of servers does it join.
     if (action === "join" && (!launcher.servers.page || returnIsTaken(event.target))) return

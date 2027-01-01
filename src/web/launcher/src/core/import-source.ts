@@ -5,7 +5,13 @@ import { commandAssignment, commandBinding, execPath, looksExecutable } from "./
 import type { ConfigNames } from "./config-script.ts"
 import { hasCredentialQuery } from "./credentials.ts"
 import { ConfigImportError } from "./import-review.ts"
-import type { ConfigImportBundle, ConfigImportFile, ConfigImportSource, ConfigImportSourceKind, ConfigImportUnresolved } from "./import-review.ts"
+import type {
+  ConfigImportBundle,
+  ConfigImportFile,
+  ConfigImportSource,
+  ConfigImportSourceKind,
+  ConfigImportUnresolved,
+} from "./import-review.ts"
 
 // Gathers the text of an import and the files it runs, inside fixed limits. Nothing here
 // opens a file or a connection: the caller hands in how to read them.
@@ -15,7 +21,11 @@ export interface ConfigImportLimits {
   readonly maximumFileBytes: number
   readonly maximumTotalBytes: number
 }
-export const importLimits: ConfigImportLimits = { maximumFiles: 64, maximumFileBytes: maxConfigBytes, maximumTotalBytes: 262_140 }
+export const importLimits: ConfigImportLimits = {
+  maximumFiles: 64,
+  maximumFileBytes: maxConfigBytes,
+  maximumTotalBytes: 262_140,
+}
 
 export interface ConfigFetchRequest {
   readonly url: string
@@ -47,13 +57,18 @@ export interface ConfigImportOptions {
   readonly limits?: ConfigImportLimits
 }
 
-const textTypes: ReadonlySet<string> = new Set(["text/plain", "application/octet-stream", "application/x-config", "text/x-config"])
+const textTypes: ReadonlySet<string> = new Set([
+  "text/plain",
+  "application/octet-stream",
+  "application/x-config",
+  "text/x-config",
+])
 const otherFormats = ["<!doctype", "<html", "<?xml", "%pdf-", "pk\u0003\u0004", "mz"]
 const keyFiles: ReadonlySet<string> = new Set(["cdkey", "cd_key", "codkey", "cod2key"])
 
 /** A file that holds the player's CD key. It is never opened as a config. */
 export const isCredentialFile = (path: string): boolean =>
-  path.split(/[/\\]/).some(part => keyFiles.has(part.split(".", 1)[0]!.toLowerCase()))
+  path.split(/[/\\]/).some((part) => keyFiles.has(part.split(".", 1)[0]!.toLowerCase()))
 
 /** The name a file gives a new loadout. */
 export function suggestedName(fileName: string): string {
@@ -62,38 +77,69 @@ export function suggestedName(fileName: string): string {
   return name.trim() === "" || name === "raw" ? "Imported config" : [...name].slice(0, 80).join("")
 }
 
-export function checkImportText(data: Uint8Array, contentType: string | null = null, limits = importLimits): void {
+export function checkImportText(
+  data: Uint8Array,
+  contentType: string | null = null,
+  limits = importLimits
+): void {
   if (data.length > limits.maximumFileBytes) throw new ConfigImportError("tooLarge")
-  if (contentType !== null && !textTypes.has(contentType.split(";", 1)[0]!.toLowerCase())) throw new ConfigImportError("nonText")
-  if (data.some(value => value < 32 && value !== 9 && value !== 10 && value !== 13)) throw new ConfigImportError("nonText")
+  if (contentType !== null && !textTypes.has(contentType.split(";", 1)[0]!.toLowerCase()))
+    throw new ConfigImportError("nonText")
+  if (data.some((value) => value < 32 && value !== 9 && value !== 10 && value !== 13))
+    throw new ConfigImportError("nonText")
   const start = data[0] === 239 && data[1] === 187 && data[2] === 191 ? 3 : 0
-  const sample = utf8Text(data.subarray(start, start + 256)).trim().toLowerCase()
-  if (otherFormats.some(prefix => sample.startsWith(prefix))) throw new ConfigImportError("nonText")
+  const sample = utf8Text(data.subarray(start, start + 256))
+    .trim()
+    .toLowerCase()
+  if (otherFormats.some((prefix) => sample.startsWith(prefix))) throw new ConfigImportError("nonText")
 }
 
 /** Pasted text as a bundle of one file. The files it runs are listed as missing. */
-export function pastedConfig(bytes: Uint8Array, dialect: ConfigDialect, names: ConfigNames,
-  kind: "paste" | "drop" | "file" = "paste", entryPath = "import.cfg"): ConfigImportBundle {
+export function pastedConfig(
+  bytes: Uint8Array,
+  dialect: ConfigDialect,
+  names: ConfigNames,
+  kind: "paste" | "drop" | "file" = "paste",
+  entryPath = "import.cfg"
+): ConfigImportBundle {
   checkImportText(bytes)
   const document = new ConfigDocument(bytes, dialect)
-  const unresolved = execRequests(document, names).map(request => unread(entryPath, request, null) ?? {
-    fromFile: entryPath, requestedName: latin1(request), failure: "missingEntry", status: null,
-  } as const)
+  const unresolved = execRequests(document, names).map(
+    (request) =>
+      unread(entryPath, request, null) ??
+      ({
+        fromFile: entryPath,
+        requestedName: latin1(request),
+        failure: "missingEntry",
+        status: null,
+      } as const)
+  )
   return { source: { kind }, entryPath, files: [{ path: entryPath, document }], unresolved }
 }
 
-export async function loadConfig(input: ConfigImportInput, dialect: ConfigDialect, names: ConfigNames,
-  { fetcher, limits = importLimits }: ConfigImportOptions = {}): Promise<ConfigImportBundle> {
-  if (limits.maximumFiles <= 0 || limits.maximumFileBytes < 1 || limits.maximumFileBytes > maxConfigBytes || limits.maximumTotalBytes <= 0)
+export async function loadConfig(
+  input: ConfigImportInput,
+  dialect: ConfigDialect,
+  names: ConfigNames,
+  { fetcher, limits = importLimits }: ConfigImportOptions = {}
+): Promise<ConfigImportBundle> {
+  if (
+    limits.maximumFiles <= 0 ||
+    limits.maximumFileBytes < 1 ||
+    limits.maximumFileBytes > maxConfigBytes ||
+    limits.maximumTotalBytes <= 0
+  )
     throw new ConfigImportError("limits")
-  if (input.kind === "paste" || input.kind === "drop") return pastedConfig(input.bytes, dialect, names, input.kind)
+  if (input.kind === "paste" || input.kind === "drop")
+    return pastedConfig(input.bytes, dialect, names, input.kind)
   if (input.kind === "file") {
-    if (!isPlainPath(input.name) || input.name.includes("/") || isCredentialFile(input.name)) throw new ConfigImportError("outsideRoot")
+    if (!isPlainPath(input.name) || input.name.includes("/") || isCredentialFile(input.name))
+      throw new ConfigImportError("outsideRoot")
     return pastedConfig(input.bytes, dialect, names, "file", input.name)
   }
 
-  const { source, entryPath, entry, read } = input.kind === "folder"
-    ? await openFolder(input, limits) : await openLink(input.url, fetcher, limits)
+  const { source, entryPath, entry, read } =
+    input.kind === "folder" ? await openFolder(input, limits) : await openLink(input.url, fetcher, limits)
   let total = 0
   const files: ConfigImportFile[] = []
   const add = (path: string, data: Uint8Array) => {
@@ -122,7 +168,12 @@ export async function loadConfig(input: ConfigImportInput, dialect: ConfigDialec
       } catch (error) {
         const known = error instanceof ConfigImportError ? error : new ConfigImportError("missingEntry")
         if (known.failure === "limits") throw known
-        unresolved.push({ fromFile: file.path, requestedName: latin1(request), failure: known.failure, status: known.status })
+        unresolved.push({
+          fromFile: file.path,
+          requestedName: latin1(request),
+          failure: known.failure,
+          status: known.status,
+        })
         continue
       }
       add(path, data)
@@ -138,15 +189,23 @@ interface OpenedSource {
 }
 
 const isPlainPath = (path: string): boolean =>
-  !/[\\:\0]/.test(path) && path.split("/").every(part => part !== "" && part !== "." && part !== "..")
+  !/[\\:\0]/.test(path) && path.split("/").every((part) => part !== "" && part !== "." && part !== "..")
 
-function unread(fromFile: string, request: Uint8Array, path = execPath(request)): ConfigImportUnresolved | null {
+function unread(
+  fromFile: string,
+  request: Uint8Array,
+  path = execPath(request)
+): ConfigImportUnresolved | null {
   const allowed = path ?? execPath(request)
   return allowed === null || isCredentialFile(allowed)
-    ? { fromFile, requestedName: latin1(request), failure: "outsideRoot", status: null } : null
+    ? { fromFile, requestedName: latin1(request), failure: "outsideRoot", status: null }
+    : null
 }
 
-async function openFolder({ entryPath, read }: Extract<ConfigImportInput, { kind: "folder" }>, limits: ConfigImportLimits): Promise<OpenedSource> {
+async function openFolder(
+  { entryPath, read }: Extract<ConfigImportInput, { kind: "folder" }>,
+  limits: ConfigImportLimits
+): Promise<OpenedSource> {
   if (!isPlainPath(entryPath) || isCredentialFile(entryPath)) throw new ConfigImportError("outsideRoot")
   const checked = async (path: string): Promise<Uint8Array> => {
     const data = await read(path, limits.maximumFileBytes)
@@ -156,7 +215,11 @@ async function openFolder({ entryPath, read }: Extract<ConfigImportInput, { kind
   return { source: { kind: "folder" }, entryPath, entry: await checked(entryPath), read: checked }
 }
 
-async function openLink(link: string, fetcher: ConfigTextFetcher | undefined, limits: ConfigImportLimits): Promise<OpenedSource> {
+async function openLink(
+  link: string,
+  fetcher: ConfigTextFetcher | undefined,
+  limits: ConfigImportLimits
+): Promise<OpenedSource> {
   const { url, root, path, kind } = configLink(link)
   const read = async (address: string): Promise<ConfigTextResponse> => {
     if (!fetcher) throw new ConfigImportError("missingEntry")
@@ -173,7 +236,7 @@ async function openLink(link: string, fetcher: ConfigTextFetcher | undefined, li
     source: { kind, originalUrl: link, rootUrl: root, fetchedUrl: entry.finalUrl },
     entryPath: path,
     entry: entry.data,
-    read: async file => (await read(`${folder}/${file.split("/").map(encodeURIComponent).join("/")}`)).data,
+    read: async (file) => (await read(`${folder}/${file.split("/").map(encodeURIComponent).join("/")}`)).data,
   }
 }
 
@@ -195,7 +258,9 @@ export function configLink(link: string): ConfigLink {
   let segments = url.pathname.split("/").filter(Boolean)
   if (url.host === "github.com") {
     if (segments.length < 5 || segments[2] !== "blob") refuse()
-    url = new URL(`https://raw.githubusercontent.com/${[...segments.slice(0, 2), ...segments.slice(3)].join("/")}`)
+    url = new URL(
+      `https://raw.githubusercontent.com/${[...segments.slice(0, 2), ...segments.slice(3)].join("/")}`
+    )
   } else if (url.host === "gist.github.com") {
     if (segments.length !== 2) refuse()
     url = new URL(`https://gist.githubusercontent.com/${segments.join("/")}/raw`)
@@ -210,10 +275,17 @@ export function configLink(link: string): ConfigLink {
   if (url.host === "gist.githubusercontent.com") {
     if (segments.length < 3 || segments[2] !== "raw") refuse()
     const root = `https://gist.githubusercontent.com/${segments.slice(0, 3).join("/")}`
-    return { url: url.href, root, path: segments.length >= 5 ? unescaped(segments.slice(4).join("/")) : "import.cfg", kind: "gist" }
+    return {
+      url: url.href,
+      root,
+      path: segments.length >= 5 ? unescaped(segments.slice(4).join("/")) : "import.cfg",
+      kind: "gist",
+    }
   }
   return {
-    url: url.href, root: new URL(".", url).href, path: unescaped(segments.at(-1) ?? ""),
+    url: url.href,
+    root: new URL(".", url).href,
+    path: unescaped(segments.at(-1) ?? ""),
     kind: url.protocol === "http:" ? "localhost" : "https",
   }
 }
@@ -240,10 +312,18 @@ export function isPermittedUrl(address: string): boolean {
   // A URL object tidies up dots and slashes, so look at the text as it was given first.
   if (!URL.canParse(address) || /[\\\p{Cc}]/u.test(address)) return false
   const url = new URL(address)
-  if (url.protocol !== "https:" && !(url.protocol === "http:" && (url.hostname === "localhost" || url.hostname === "127.0.0.1"))) return false
+  if (
+    url.protocol !== "https:" &&
+    !(url.protocol === "http:" && (url.hostname === "localhost" || url.hostname === "127.0.0.1"))
+  )
+    return false
   const [, authority = "", path = ""] = /^[^:/?#]+:\/\/([^/?#]*)([^?#]*)/.exec(address) ?? []
   if (authority === "" || authority.includes("@")) return false
-  return !/%2e|%2f|%5c|%25/i.test(path) && !path.split("/").some(part => part === "." || part === "..") && !hasCredentialQuery(url)
+  return (
+    !/%2e|%2f|%5c|%25/i.test(path) &&
+    !path.split("/").some((part) => part === "." || part === "..") &&
+    !hasCredentialQuery(url)
+  )
 }
 
 /** Whether an address is the root itself or below it, on the same server. */
@@ -272,7 +352,8 @@ function execRequests(entry: ConfigDocument, names: ConfigNames): Uint8Array[] {
     const text = latin1(document.bytes)
     if (visited.has(text)) continue
     visited.add(text)
-    const follow = (bytes: Uint8Array) => pending.push({ document: new ConfigDocument(bytes, document.dialect), depth: depth + 1 })
+    const follow = (bytes: Uint8Array) =>
+      pending.push({ document: new ConfigDocument(bytes, document.dialect), depth: depth + 1 })
     for (const command of document.commands) {
       if (++seen > 8192) throw new ConfigImportError("limits")
       const { tokens, name, kind } = command
@@ -282,9 +363,10 @@ function execRequests(entry: ConfigDocument, names: ConfigNames): Uint8Array[] {
         const binding = commandBinding(command, document)
         if (binding) follow(binding)
       }
-      const stored = commandAssignment(command, document, names, known => known === name)
+      const stored = commandAssignment(command, document, names, (known) => known === name)
       const values = stored ? [stored.value] : []
-      if (tokens.length > 2 && (name === "toggle" || name === "togglep")) values.push(...tokens.slice(2).map(token => token.value))
+      if (tokens.length > 2 && (name === "toggle" || name === "togglep"))
+        values.push(...tokens.slice(2).map((token) => token.value))
       for (const value of values) if (looksExecutable(value, document.dialect)) follow(value)
     }
   }

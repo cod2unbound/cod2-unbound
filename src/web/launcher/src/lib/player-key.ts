@@ -37,14 +37,15 @@ export class PlayerKey {
   }
 
   async load(): Promise<void> {
-    const key = await this.#store?.load().catch(() => "") ?? ""
+    const key = (await this.#store?.load().catch(() => "")) ?? ""
     this.#set(validKey(key) ? key.slice(-4) : "")
   }
 
   /** Keeps a key in place of the one before it. The old one stays until the new one is stored. */
   async replace(typed: string): Promise<void> {
     const key = normalizeKey(typed)
-    if (!validKey(key)) throw Error("That isn’t a valid Call of Duty 2 key. Check each character and try again.")
+    if (!validKey(key))
+      throw Error("That isn’t a valid Call of Duty 2 key. Check each character and try again.")
     if (!this.#store) throw Error("This browser can’t store the key.")
     await this.#store.save(key).catch(async (error: unknown) => {
       const why = await savingWords(error, "This browser couldn’t store the key.", this.#env, true)

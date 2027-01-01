@@ -29,16 +29,29 @@ export interface News {
 
 /** Shown until the news has arrived. */
 const builtIn: NewsItem = {
-  stamp: "NOW", title: "CoD2 Unbound in your browser", summary: "The same game, in a tab. Nothing to install.", link: null, open: null,
+  stamp: "NOW",
+  title: "CoD2 Unbound in your browser",
+  summary: "The same game, in a tab. Nothing to install.",
+  link: null,
+  open: null,
 }
 
 /** One line of plain text: control characters become spaces and runs of spaces close up. */
 function text(value: JsonValue | undefined, limit: number): string {
   if (typeof value !== "string") return ""
-  const line = [...value.slice(0, 2000)].map(character => /[\p{Cc}\p{Zl}\p{Zp}]/u.test(character) ? " " : character).join("")
-    .split(" ").filter(part => part !== "").join(" ")
+  const line = [...value.slice(0, 2000)]
+    .map((character) => (/[\p{Cc}\p{Zl}\p{Zp}]/u.test(character) ? " " : character))
+    .join("")
+    .split(" ")
+    .filter((part) => part !== "")
+    .join(" ")
   const letters = [...line]
-  return letters.length > limit ? `${letters.slice(0, limit - 1).join("").trim()}…` : line
+  return letters.length > limit
+    ? `${letters
+        .slice(0, limit - 1)
+        .join("")
+        .trim()}…`
+    : line
 }
 
 /** The start of a YYYY-MM-DD day here, or null for anything else, days that don't exist included. */
@@ -50,7 +63,8 @@ function day(value: JsonValue | undefined): Date | null {
 }
 
 const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
-const stampOf = (date: Date): string => `${String(date.getDate()).padStart(2, "0")} ${months[date.getMonth()]}`
+const stampOf = (date: Date): string =>
+  `${String(date.getDate()).padStart(2, "0")} ${months[date.getMonth()]}`
 
 function itemFrom(value: JsonValue | undefined, stamp: string): NewsItem | null {
   const title = text(member(value, "title"), 80)
@@ -58,9 +72,17 @@ function itemFrom(value: JsonValue | undefined, stamp: string): NewsItem | null 
   const link = member(value, "link")
   const open = member(value, "open")
   return {
-    stamp, title, summary: text(member(value, "summary"), 160),
-    link: typeof link === "string" && link.startsWith("https://github.com/") && link.length <= 256 && !/\s/.test(link) ? link : null,
-    open: places.find(place => place === open) ?? null,
+    stamp,
+    title,
+    summary: text(member(value, "summary"), 160),
+    link:
+      typeof link === "string" &&
+      link.startsWith("https://github.com/") &&
+      link.length <= 256 &&
+      !/\s/.test(link)
+        ? link
+        : null,
+    open: places.find((place) => place === open) ?? null,
   }
 }
 
@@ -75,7 +97,10 @@ export function parseNews(source: string, now = new Date()): NewsItem[] {
     const item = date && date <= now ? itemFrom(value, stampOf(date)) : null
     return date && item ? [{ date, item }] : []
   })
-  const items = dated.toSorted((left, right) => right.date.getTime() - left.date.getTime()).slice(0, shownItems).map(({ item }) => item)
+  const items = dated
+    .toSorted((left, right) => right.date.getTime() - left.date.getTime())
+    .slice(0, shownItems)
+    .map(({ item }) => item)
   const next = itemFrom(member(file, "next"), "NEXT")
   return next ? [...items, next] : items
 }
@@ -97,7 +122,11 @@ export class NewsFeed {
   async load(now = new Date()): Promise<void> {
     try {
       const response = await this.#fetch(newsAddress, {
-        cache: "no-cache", credentials: "omit", referrerPolicy: "no-referrer", redirect: "error", signal: AbortSignal.timeout(15_000),
+        cache: "no-cache",
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+        redirect: "error",
+        signal: AbortSignal.timeout(15_000),
       })
       if (!response.ok) throw Error(`The news file answered ${response.status}.`)
       const items = parseNews(await response.text(), now)

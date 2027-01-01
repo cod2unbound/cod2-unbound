@@ -14,7 +14,14 @@ import { configLines } from "@/lib/configs-text"
 
 const pause = 1200
 
-export function TextEditor({ document, catalog, disabled, changed, broken, onChange }: {
+export function TextEditor({
+  document,
+  catalog,
+  disabled,
+  changed,
+  broken,
+  onChange,
+}: {
   document: ConfigDocument
   catalog: ConfigCatalog
   disabled: boolean
@@ -27,15 +34,18 @@ export function TextEditor({ document, catalog, disabled, changed, broken, onCha
   const [draft, setDraft] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const text = draft ?? saved
-  const review = useMemo(() => checkConfigText(text, document.dialect, catalog), [text, document.dialect, catalog])
+  const review = useMemo(
+    () => checkConfigText(text, document.dialect, catalog),
+    [text, document.dialect, catalog]
+  )
   const lines = useMemo(() => configLines(text, review, changed, broken), [text, review, changed, broken])
-  const problem = review.issues.find(issue => issue.blocking) ?? null
+  const problem = review.issues.find((issue) => issue.blocking) ?? null
 
   const save = useEffectEvent(async () => {
     clearTimeout(timer.current)
     if (draft === null || disabled || !review.canApply || !review.document) return
     await onChange(setText(review.document))
-    setDraft(now => now === draft ? null : now)
+    setDraft((now) => (now === draft ? null : now))
   })
   useEffect(() => {
     if (draft === null) return
@@ -48,12 +58,19 @@ export function TextEditor({ document, catalog, disabled, changed, broken, onCha
   return (
     <>
       <div className="grid min-h-0 flex-1 grid-cols-text overflow-auto rounded-well @max-xl/page:min-h-60 border border-input bg-sunken py-2.5 font-mono text-control leading-6 has-focus-visible:outline-3 has-focus-visible:outline-ring/75">
-        <ol aria-hidden className="sticky inset-s-0 z-1 m-0 list-none bg-ground p-0 text-end text-xs leading-6 text-tertiary tabular-nums">
+        <ol
+          aria-hidden
+          className="sticky inset-s-0 z-1 m-0 list-none bg-ground p-0 text-end text-xs leading-6 text-tertiary tabular-nums"
+        >
           {lines.map(({ mark }, index) => (
             <li key={index} className="flex h-6 items-center justify-end gap-2 ps-3">
               {index + 1}
               <span className="flex w-3 justify-center">
-                {mark === "broken" ? <CircleAlertIcon className="size-3 text-negative" /> : mark === "changed" && <span className="size-1.5 rounded-full bg-brand" />}
+                {mark === "broken" ? (
+                  <CircleAlertIcon className="size-3 text-negative" />
+                ) : (
+                  mark === "changed" && <span className="size-1.5 rounded-full bg-brand" />
+                )}
               </span>
             </li>
           ))}
@@ -63,7 +80,15 @@ export function TextEditor({ document, catalog, disabled, changed, broken, onCha
             {lines.map(({ runs }, index) => (
               <span key={index} className="block h-6">
                 {runs.map(({ text: part, tone, wrong }, place) => (
-                  <span key={place} className={cn(tones[tone], wrong && "underline decoration-negative decoration-wavy underline-offset-3")}>{part}</span>
+                  <span
+                    key={place}
+                    className={cn(
+                      tones[tone],
+                      wrong && "underline decoration-negative decoration-wavy underline-offset-3"
+                    )}
+                  >
+                    {part}
+                  </span>
                 ))}
               </span>
             ))}
@@ -77,7 +102,7 @@ export function TextEditor({ document, catalog, disabled, changed, broken, onCha
             spellCheck={false}
             readOnly={disabled}
             value={text}
-            onChange={event => setDraft(event.target.value)}
+            onChange={(event) => setDraft(event.target.value)}
             onBlur={() => void save()}
             className="absolute inset-0 size-full resize-none overflow-hidden border-0 bg-transparent py-0 ps-1 pe-4 font-mono text-control leading-6 whitespace-pre text-transparent caret-foreground outline-none selection:bg-selection-stroke"
           />
@@ -87,7 +112,12 @@ export function TextEditor({ document, catalog, disabled, changed, broken, onCha
         {problem ? (
           <>
             <CircleAlertIcon aria-hidden className="size-3.5 shrink-0 text-negative" />
-            <span><span className="text-negative">Not saved. Line {problem.line}: {problem.message}</span> Correct it, and the rest is saved with it.</span>
+            <span>
+              <span className="text-negative">
+                Not saved. Line {problem.line}: {problem.message}
+              </span>{" "}
+              Correct it, and the rest is saved with it.
+            </span>
           </>
         ) : (
           <>
@@ -100,7 +130,12 @@ export function TextEditor({ document, catalog, disabled, changed, broken, onCha
   )
 }
 
-const tones = { word: "text-foreground", quiet: "text-muted-foreground", value: "text-brand", comment: "text-tertiary italic" }
+const tones = {
+  word: "text-foreground",
+  quiet: "text-muted-foreground",
+  value: "text-brand",
+  comment: "text-tertiary italic",
+}
 
 /** A text field only knows one kind of line end. */
 const plain = ({ bytes }: ConfigDocument): string => latin1(bytes).replace(/\r\n?/g, "\n")

@@ -36,10 +36,12 @@ export class GameRecord {
 
   /** The player's saved files belong to this page now, so the log of the game before may go. */
   open(): void {
-    const worker = this.#worker = new Worker(new URL("./worker/game-record-worker.ts", import.meta.url))
+    const worker = (this.#worker = new Worker(new URL("./worker/game-record-worker.ts", import.meta.url)))
     // The browser's own report of the error would end up in the log it can't write.
-    worker.addEventListener("error", event => event.preventDefault())
-    worker.addEventListener("message", () => { if (--this.#asked === 0) this.#written?.() })
+    worker.addEventListener("error", (event) => event.preventDefault())
+    worker.addEventListener("message", () => {
+      if (--this.#asked === 0) this.#written?.()
+    })
     this.#flush()
   }
 
@@ -52,7 +54,10 @@ export class GameRecord {
 
   /** What the game kept of its last minute, at an error or after a crash. It stays in this browser. */
   minute(text: string): void {
-    if (!this.#over && text !== "") this.#ask({ minute: { name: `last-minute-${new Date().toISOString().replaceAll(":", "-")}.log`, text } })
+    if (!this.#over && text !== "")
+      this.#ask({
+        minute: { name: `last-minute-${new Date().toISOString().replaceAll(":", "-")}.log`, text },
+      })
   }
 
   /** The game stopped by itself. */
@@ -65,10 +70,14 @@ export class GameRecord {
     this.#ask({ crash: { name, text: crashText(reason, extended, now) } })
     this.#ask({ close: true })
     try {
-      const { page } = JSON.parse(localStorage.getItem(`${this.#scope}preferences`) ?? "{}") as { readonly page?: { readonly crashReports?: unknown } }
+      const { page } = JSON.parse(localStorage.getItem(`${this.#scope}preferences`) ?? "{}") as {
+        readonly page?: { readonly crashReports?: unknown }
+      }
       const note: CrashNote = { name, at: now.getTime(), extended }
       if (page?.crashReports === "yes") localStorage.setItem(`${this.#scope}crash`, JSON.stringify(note))
-    } catch { /* The report stays in this browser. */ }
+    } catch {
+      /* The report stays in this browser. */
+    }
   }
 
   /** The player quit. Resolves when the last lines are written, or after a moment. */
@@ -76,7 +85,7 @@ export class GameRecord {
     if (this.#over) return
     this.#end("closed normally", new Date())
     if (this.#worker === null) return
-    await new Promise<void>(resolve => {
+    await new Promise<void>((resolve) => {
       setTimeout(resolve, patience)
       this.#written = resolve
       this.#ask({ close: true })
@@ -98,7 +107,11 @@ export class GameRecord {
     this.#flush()
     this.#over = true
     const end: GameEnd = { how, at: now.getTime() }
-    try { sessionStorage.setItem(`${this.#scope}ended`, JSON.stringify(end)) } catch { /* Only the count is lost. */ }
+    try {
+      sessionStorage.setItem(`${this.#scope}ended`, JSON.stringify(end))
+    } catch {
+      /* Only the count is lost. */
+    }
   }
 }
 

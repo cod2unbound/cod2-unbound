@@ -32,8 +32,11 @@ export type ReaderWorker = Pick<Worker, "postMessage" | "terminate" | "addEventL
 const startWorker = (): ReaderWorker => new Worker(new URL("../worker/recording-worker.ts", import.meta.url))
 
 /** Under a name of ours: the player's name for the file never reaches the program. */
-const aboutRecording = (file: File, words: readonly string[]): ReaderRequest =>
-  ({ program: "demofacts", files: [new File([file], "recording.dm_1")], words: [...words, `${readerFolder}/recording.dm_1`] })
+const aboutRecording = (file: File, words: readonly string[]): ReaderRequest => ({
+  program: "demofacts",
+  files: [new File([file], "recording.dm_1")],
+  words: [...words, `${readerFolder}/recording.dm_1`],
+})
 
 /** One question at a time. */
 export class RecordingReader {
@@ -61,13 +64,17 @@ export class RecordingReader {
   /** A map from above. The archives come in the order they are searched in. */
   plan(map: string, archives: readonly File[]): Promise<RecordingAnswer | null> {
     const files = archives.map((archive, index) => new File([archive], `${index}.iwd`))
-    return this.#ask({ program: "mapplan", files, words: [map, ...files.map(({ name }) => `${readerFolder}/${name}`)] })
+    return this.#ask({
+      program: "mapplan",
+      files,
+      words: [map, ...files.map(({ name }) => `${readerFolder}/${name}`)],
+    })
   }
 
   #ask(request: ReaderRequest): Promise<RecordingAnswer | null> {
     if (this.#unavailable) return Promise.reject(new ReaderUnavailable(this.#unavailable))
     this.close()
-    const worker = this.#worker ??= this.#start()
+    const worker = (this.#worker ??= this.#start())
     return new Promise((resolve, reject) => {
       const answered = new AbortController()
       const finish = (): void => {
@@ -83,22 +90,30 @@ export class RecordingReader {
       }
       const timer = setTimeout(fail, this.#seconds * 1000)
       this.#stop = fail
-      worker.addEventListener("message", ({ data }: MessageEvent<ReaderReply>) => {
-        finish()
-        if (typeof data === "string") {
-          this.#unavailable = data
-          this.#worker = null
-          worker.terminate()
-          reject(new ReaderUnavailable(data))
-        } else {
-          resolve(data.output.length <= recordingAnswerLimits.bytes ? data : null)
-        }
-      }, { signal: answered.signal })
-      worker.addEventListener("error", event => {
-        // The browser's own report of the error could name the player's file.
-        event.preventDefault()
-        fail()
-      }, { signal: answered.signal })
+      worker.addEventListener(
+        "message",
+        ({ data }: MessageEvent<ReaderReply>) => {
+          finish()
+          if (typeof data === "string") {
+            this.#unavailable = data
+            this.#worker = null
+            worker.terminate()
+            reject(new ReaderUnavailable(data))
+          } else {
+            resolve(data.output.length <= recordingAnswerLimits.bytes ? data : null)
+          }
+        },
+        { signal: answered.signal }
+      )
+      worker.addEventListener(
+        "error",
+        (event) => {
+          // The browser's own report of the error could name the player's file.
+          event.preventDefault()
+          fail()
+        },
+        { signal: answered.signal }
+      )
       worker.postMessage(request)
     })
   }

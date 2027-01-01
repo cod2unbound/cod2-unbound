@@ -88,7 +88,11 @@ class LengthReader {
 }
 
 /** `properties` are the five bytes in front of every LZMA run: how it was packed, and the size of its window. */
-export function unpackLzma(properties: Uint8Array, packed: Uint8Array, size: number): Uint8Array<ArrayBuffer> {
+export function unpackLzma(
+  properties: Uint8Array,
+  packed: Uint8Array,
+  size: number
+): Uint8Array<ArrayBuffer> {
   const how = properties[0]!
   if (properties.length !== 5 || how >= 225) throw new PackedError("The packed bytes name no known way")
   const lc = how % 9
@@ -179,7 +183,8 @@ export function unpackLzma(properties: Uint8Array, packed: Uint8Array, size: num
       if (away === 0xffffffff) throw new PackedError("The packed bytes end too early")
       distance = away + 1
     }
-    if (distance > at || length > size - at) throw new PackedError("The packed bytes point outside their file")
+    if (distance > at || length > size - at)
+      throw new PackedError("The packed bytes point outside their file")
     if (distance >= length) {
       result.copyWithin(at, at - distance, at - distance + length)
       at += length

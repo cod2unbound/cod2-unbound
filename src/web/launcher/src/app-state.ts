@@ -29,7 +29,17 @@ import { recordEnd, recordStart, watchUsage } from "@/lib/usage-watch.ts"
 
 type Listener = () => void
 /** The one sheet that is open over the page, if any. Settings is a dialog of its own and can lie under one. */
-export type SheetName = "jump" | "shortcuts" | "news" | "report" | "key" | "saveReport" | "log" | "allowReports" | "acknowledgements" | Question
+export type SheetName =
+  | "jump"
+  | "shortcuts"
+  | "news"
+  | "report"
+  | "key"
+  | "saveReport"
+  | "log"
+  | "allowReports"
+  | "acknowledgements"
+  | Question
 
 /* Page-level state that is not owned by one controller: which page, the notice line, the update check. */
 class PageState {
@@ -75,7 +85,11 @@ export function createLauncher() {
   const extended = paired || edition === "CoD2x"
   const settings = new LauncherSettings()
   const page = new PageState()
-  const facts = () => ({ release: body.version ?? "", browser: browserName(navigator), system: systemName(navigator) })
+  const facts = () => ({
+    release: body.version ?? "",
+    browser: browserName(navigator),
+    system: systemName(navigator),
+  })
   const usage = new UsageData({
     service: usageService(body.usageKey, body.usageAddress),
     settings,
@@ -83,11 +97,20 @@ export function createLauncher() {
       const { release: app, browser, system } = facts()
       // Zero counts as unknown.
       const { width, height } = displaySize(window) ?? { width: 0, height: 0 }
-      return usageFacts({ app, browser, system, display_width: width, display_height: height, language: navigator.language.split("-")[0] })
+      return usageFacts({
+        app,
+        browser,
+        system,
+        display_width: width,
+        display_height: height,
+        language: navigator.language.split("-")[0],
+      })
     },
   })
   const crashes = new CrashSender({
-    service: crashService(body.crashReports), settings, facts,
+    service: crashService(body.crashReports),
+    settings,
+    facts,
     privateWords: async () => (await loadPart(() => import("@/lib/report-files.ts"))).privateWords(settings),
   })
   /** Keeps an answer, which counts at once. */
@@ -101,28 +124,50 @@ export function createLauncher() {
     }
   }
   const steamSite = `${location.origin}/steam/`
-  const steam = features.steamDownload ? new SteamSetup({
-    place: () => steamPlace({ fetch: fetch.bind(window), site: steamSite }),
-    download: async () => {
-      const { downloadFromSteam } = await loadPart(() => import("@/lib/steam-download.ts"))
-      return (language, events, signal) => downloadFromSteam(language, events, {
-        fetch: fetch.bind(window), site: steamSite, store: Cod2Fs.download, locks: navigator.locks,
-      }, signal)
-    },
-  }) : null
+  const steam = features.steamDownload
+    ? new SteamSetup({
+        place: () => steamPlace({ fetch: fetch.bind(window), site: steamSite }),
+        download: async () => {
+          const { downloadFromSteam } = await loadPart(() => import("@/lib/steam-download.ts"))
+          return (language, events, signal) =>
+            downloadFromSteam(
+              language,
+              events,
+              {
+                fetch: fetch.bind(window),
+                site: steamSite,
+                store: Cod2Fs.download,
+                locks: navigator.locks,
+              },
+              signal
+            )
+        },
+      })
+    : null
   const setup = new Setup({
-    paired, settings, steam,
+    paired,
+    settings,
+    steam,
     questions: {
-      asked: () => [...(crashes.service ? ["crash" as const] : []), ...(usage.service && settings.page.usageData === "" ? ["usage" as const] : [])],
+      asked: () => [
+        ...(crashes.service ? ["crash" as const] : []),
+        ...(usage.service && settings.page.usageData === "" ? ["usage" as const] : []),
+      ],
       answer: (question, yes) => answer(question, yes, "setup"),
     },
-    configs: async () => (await loadPart(() => import("@/components/setup-import")))
-      .openSetupImport((paired ? settings.preferences.preferExtended : extended) ? "cod2x" : "stock"),
+    configs: async () =>
+      (await loadPart(() => import("@/components/setup-import"))).openSetupImport(
+        (paired ? settings.preferences.preferExtended : extended) ? "cod2x" : "stock"
+      ),
   })
   const choices = new JoinChoices()
   /** The one question this player still owes an answer, asked over Home once the page is still. */
   const owed = (): Question | null =>
-    crashes.service && settings.page.crashReports === "" ? "crash" : usage.service && settings.page.usageData === "" ? "usage" : null
+    crashes.service && settings.page.crashReports === ""
+      ? "crash"
+      : usage.service && settings.page.usageData === ""
+        ? "usage"
+        : null
   const servers = new ServerBrowser({
     paired,
     extended,
@@ -135,11 +180,13 @@ export function createLauncher() {
       const how = address === null ? null : jump?.address === address ? jump.how : servers.joinSource(address)
       jump = null
       choices.launch(address, options, folder, relay, password, recording, {
-        started: () => recordStart(usage, {
-          extended: paired ? folder === "cod2x" : extended, preferences: options,
-          join: how && { how, extended: servers.list.servers.get(address ?? "")?.extended ?? null },
-        }),
-        failed: reason => {
+        started: () =>
+          recordStart(usage, {
+            extended: paired ? folder === "cod2x" : extended,
+            preferences: options,
+            join: how && { how, extended: servers.list.servers.get(address ?? "")?.extended ?? null },
+          }),
+        failed: (reason) => {
           servers.notify(reason)
           look()
         },
@@ -153,10 +200,18 @@ export function createLauncher() {
   const playerKey = new PlayerKey()
   const hosting = new Hosting({
     gameTab,
-    notify: notice => page.set({ notice }),
+    notify: (notice) => page.set({ notice }),
     games: paired ? hostEngines : [extended ? "cod2x" : "original"],
     play: (handed, game) => {
-      GameLaunch.launch(null, settings.preferences, paired ? game.edition : "", null, undefined, undefined, handed)
+      GameLaunch.launch(
+        null,
+        settings.preferences,
+        paired ? game.edition : "",
+        null,
+        undefined,
+        undefined,
+        handed
+      )
       const reach = hosting.running()?.reach === "listed" ? "the internet" : "people with the address"
       usage.record("hosting started", { reach, game: game.name })
       recordStart(usage, { extended: game.extended, preferences: settings.preferences, join: null })
@@ -178,9 +233,14 @@ export function createLauncher() {
     servers.navigate()
     const before = page.state.page
     hosting.navigate()
-    const next = servers.page || hosting.state.open ? "servers"
-      : isLibraryHash(location.hash) ? "library"
-      : isConfigsHash(location.hash) ? "configs" : "home"
+    const next =
+      servers.page || hosting.state.open
+        ? "servers"
+        : isLibraryHash(location.hash)
+          ? "library"
+          : isConfigsHash(location.hash)
+            ? "configs"
+            : "home"
     page.set({ page: next })
     // Home draws from what the other pages may have changed.
     if (next === "home" && before !== "home") look()
@@ -192,15 +252,22 @@ export function createLauncher() {
   }
 
   const showLoadouts = async () => page.set({ loadouts: await loadoutChoices().catch(() => []) })
-  const lookAtMatches = () => matchSummaries().then(matches => page.set({ match: lastMatch(matches) }), () => page.set({ match: null }))
+  const lookAtMatches = () =>
+    matchSummaries().then(
+      (matches) => page.set({ match: lastMatch(matches) }),
+      () => page.set({ match: null })
+    )
   /* What another tab, the game or the browser itself may have changed since the page last looked. */
   const look = async () => {
     gameTab.look()
     // The game may have played with another loadout on one server. Before anything reads which one is in use, that ends.
     if (!choices.starting && !page.state.watching) await settleJoin().catch(() => undefined)
     lookAtMatches()
-    gameFilesHere(paired ? ["stock/", "cod2x/"] : [""]).then(here => page.set({ noFiles: !here }))
-    attention().then(found => page.set({ attention: found }), () => page.set({ attention: null }))
+    gameFilesHere(paired ? ["stock/", "cod2x/"] : [""]).then((here) => page.set({ noFiles: !here }))
+    attention().then(
+      (found) => page.set({ attention: found }),
+      () => page.set({ attention: null })
+    )
     await showLoadouts()
   }
   let playing = false
@@ -210,7 +277,10 @@ export function createLauncher() {
     if (over) look()
   })
   const loadoutUsed = async (id: string) => {
-    const failure = await loadPart(() => import("@/components/configs")).then(({ chooseLoadout }) => chooseLoadout(id), () => "Couldn’t choose this loadout. Load the page again, then try once more.")
+    const failure = await loadPart(() => import("@/components/configs")).then(
+      ({ chooseLoadout }) => chooseLoadout(id),
+      () => "Couldn’t choose this loadout. Load the page again, then try once more."
+    )
     await showLoadouts()
     if (failure) page.set({ notice: failure })
     return failure === null
@@ -239,7 +309,8 @@ export function createLauncher() {
     if (setup.state.open || setup.state.result === undefined) return
     servers.setupClosed(setup.state.result === "finish")
     // Setup can be left before its last step and still have brought the game files back.
-    if (setup.state.result === "finish" || (page.state.emptied && setup.state.ready)) page.set({ emptied: false, recordsChanged: page.state.recordsChanged + 1 })
+    if (setup.state.result === "finish" || (page.state.emptied && setup.state.ready))
+      page.set({ emptied: false, recordsChanged: page.state.recordsChanged + 1 })
     playerKey.load()
     look()
   })
@@ -263,10 +334,12 @@ export function createLauncher() {
       location.hash = place
       follow()
     },
-    openSettings(pane: PaneName = "general") { page.set({ settingsOpen: true, settingsPane: pane, sheet: null }) },
+    openSettings(pane: PaneName = "general") {
+      page.set({ settingsOpen: true, settingsPane: pane, sheet: null })
+    },
     /** Joins through a link, as every join from outside the list does: that one server is asked first. */
     async join(address: string, loadout?: string) {
-      if (loadout !== undefined && !await loadoutUsed(loadout)) return
+      if (loadout !== undefined && !(await loadoutUsed(loadout))) return
       jump = { address, how: servers.favorites.has(address) ? "from a favourite" : "from the list" }
       location.hash = "join=" + address
     },
@@ -276,7 +349,14 @@ export function createLauncher() {
     facts,
     answer,
     /** A question was answered or put off. The next one follows only an answer. */
-    asked() { page.set({ sheet: page.state.sheet === "crash" && settings.page.crashReports !== "" && owed() === "usage" ? "usage" : null }) },
+    asked() {
+      page.set({
+        sheet:
+          page.state.sheet === "crash" && settings.page.crashReports !== "" && owed() === "usage"
+            ? "usage"
+            : null,
+      })
+    },
     /** Everything was removed: the page shows a browser that has nothing. */
     startOver() {
       page.set({ emptied: true, recordsChanged: page.state.recordsChanged + 1 })
@@ -301,7 +381,7 @@ export function createLauncher() {
       usage.start()
       recordEnd(usage, GameLaunch.scope, sessionStorage)
       void crashes.send()
-      addEventListener("storage", event => {
+      addEventListener("storage", (event) => {
         if (event.key === settings.key || event.key === null) settings.reload()
         servers.reloadSaved(event.key)
         hosting.reload(event.key)
@@ -314,7 +394,7 @@ export function createLauncher() {
         if (hosting.state.open) void hosting.followRuns()
       })
       addEventListener("pagehide", () => servers.pagehide())
-      addEventListener("pageshow", event => {
+      addEventListener("pageshow", (event) => {
         if (event.persisted) {
           settings.reload()
           servers.reloadSaved(null)
@@ -332,13 +412,27 @@ export function createLauncher() {
         history.replaceState(null, "", "#home")
         page.set({ sheet: "key" })
       } else if (firstVisit()) setup.open()
-      else setTimeout(() => {
-        // One thing at a time: Home says first that the game crashed.
-        let crashed = false
-        try { crashed = sessionStorage.getItem(`${GameLaunch.scope}stopped`) !== null } catch { /* No storage, no notice. */ }
-        const question = owed()
-        if (question && !location.hash.startsWith("#library/watch=") && !crashed && !setup.state.open && !page.state.settingsOpen && page.state.sheet === null && !crashes.state.status) page.set({ sheet: question })
-      }, 1500)
+      else
+        setTimeout(() => {
+          // One thing at a time: Home says first that the game crashed.
+          let crashed = false
+          try {
+            crashed = sessionStorage.getItem(`${GameLaunch.scope}stopped`) !== null
+          } catch {
+            /* No storage, no notice. */
+          }
+          const question = owed()
+          if (
+            question &&
+            !location.hash.startsWith("#library/watch=") &&
+            !crashed &&
+            !setup.state.open &&
+            !page.state.settingsOpen &&
+            page.state.sheet === null &&
+            !crashes.state.status
+          )
+            page.set({ sheet: question })
+        }, 1500)
       follow()
       trim()
       if (settings.page.newerNotice) checkUpdate()

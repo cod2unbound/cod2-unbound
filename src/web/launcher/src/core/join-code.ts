@@ -30,7 +30,10 @@ export function joinCode(address: string): string | null {
 /** Reads a typed or pasted text. Capitals, spaces and dashes don't matter. Null when it isn't in the shape of a code;
  *  an empty address when it is, but no server can have it. */
 export function readJoinCode(text: string): { address: string } | null {
-  const letters = text.replace(/[\t\n\r \u00a0\u2010-\u2015\u2212-]/g, "").replace(/[IiLl]/g, "1").replace(/[Oo]/g, "0")
+  const letters = text
+    .replace(/[\t\n\r \u00a0\u2010-\u2015\u2212-]/g, "")
+    .replace(/[IiLl]/g, "1")
+    .replace(/[Oo]/g, "0")
   if (!/^(?:[0-9A-Za-z]{8}|[0-9A-Za-z]{12})$/.test(letters) || /[Uu]/.test(letters)) return null
   let value = 0n
   for (const letter of letters.toUpperCase()) value = (value << 5n) | BigInt(digits.indexOf(letter))
@@ -39,14 +42,27 @@ export function readJoinCode(text: string): { address: string } | null {
   const host = usual ? held : held >> 16n
   const port = usual ? usualPort : held & 0xffffn
   // The usual port has the short code only, so that a server has one code.
-  const right = (value & (usual ? 0xffn : 0xfffn)) === check(held, usual) && port !== 0n && (usual || port !== usualPort) && canServe(host)
-  return { address: right ? `${[24n, 16n, 8n, 0n].map(shift => (host >> shift) & 255n).join(".")}:${port}` : "" }
+  const right =
+    (value & (usual ? 0xffn : 0xfffn)) === check(held, usual) &&
+    port !== 0n &&
+    (usual || port !== usualPort) &&
+    canServe(host)
+  return {
+    address: right ? `${[24n, 16n, 8n, 0n].map((shift) => (host >> shift) & 255n).join(".")}:${port}` : "",
+  }
 }
 
 /** Whether an address, with or without a port, is one that only people on the same network reach. */
 export function isPrivateAddress(address: string): boolean {
   const host = hostNumber(address.replace(/:.*$/, ""))
-  return host !== null && (host >> 24n === 10n || host >> 20n === 0xac1n || host >> 16n === 0xc0a8n || host >> 16n === 0xa9fen || host >> 22n === 0x191n)
+  return (
+    host !== null &&
+    (host >> 24n === 10n ||
+      host >> 20n === 0xac1n ||
+      host >> 16n === 0xc0a8n ||
+      host >> 16n === 0xa9fen ||
+      host >> 22n === 0x191n)
+  )
 }
 
 /** "This network", this computer, multicast and what lies above it are nobody's server. */
@@ -57,7 +73,7 @@ function canServe(host: bigint): boolean {
 
 function hostNumber(text: string): bigint | null {
   const parts = text.split(".")
-  if (parts.length !== 4 || parts.some(part => !/^\d{1,5}$/.test(part) || Number(part) > 255)) return null
+  if (parts.length !== 4 || parts.some((part) => !/^\d{1,5}$/.test(part) || Number(part) > 255)) return null
   return parts.reduce((host, part) => (host << 8n) | BigInt(part), 0n)
 }
 

@@ -21,8 +21,14 @@ export const member = (value: JsonValue | undefined, name: string): JsonValue | 
 export function sameJson(left: JsonValue | undefined, right: JsonValue | undefined): boolean {
   if (left === right) return true
   if (Array.isArray(left) && Array.isArray(right))
-    return left.length === right.length && left.every((value: JsonValue, index) => sameJson(value, right[index] as JsonValue))
+    return (
+      left.length === right.length &&
+      left.every((value: JsonValue, index) => sameJson(value, right[index] as JsonValue))
+    )
   if (!isObject(left) || !isObject(right)) return false
   const names = Object.keys(left)
-  return names.length === Object.keys(right).length && names.every(name => sameJson(left[name], member(right, name)))
+  return (
+    names.length === Object.keys(right).length &&
+    names.every((name) => sameJson(left[name], member(right, name)))
+  )
 }
