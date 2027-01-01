@@ -629,12 +629,12 @@ static int SessionChoice(Panel *p, const char *choice)
     return result == MORE && p->screen == CONFIRM_MISSION ? ChooseRow(p,YES) : result;
 }
 
-/* Only --check-profile provides slots in a checked window. Exercise the
+/* Only --check-profile may write slots in a checked window. Exercise the
    ordinary enabled rows after Continue, then verify them in a new process. */
 static int CheckPause(Panel *p, unsigned frame)
 {
     if (!cl_paused->current.integer) return SP_MENU_ERROR;
-    if (menu.slots && menu.checkpoint) {
+    if (menu.slots && menu.checkpoint && !getenv("COD2_CAMPAIGN_SESSION")) {
         if (SpPathEnv("COD2_CAMPAIGN_READ_SLOT")) {
             if (frame == 5) {
                 Uint8 held[SP_KEY_STATE] = {[SDL_SCANCODE_UP]=1};
@@ -667,6 +667,34 @@ static int CheckPause(Panel *p, unsigned frame)
     return p->screen == PAUSE ? Event(p,&back) : SP_MENU_ERROR;
 }
 
+/* Only checked, windowed sessions reach this driver. Let the failure
+   panel draw before choosing an enabled row through the keyboard path. */
+static int CheckFailure(Panel *p, unsigned frame)
+{
+    if (!cl_paused->current.integer || p->screen != FAILED) return SP_MENU_ERROR;
+    if (frame < 6 || R_HasPendingScreenshot()) return MORE;
+    const char *choice = getenv("COD2_CAMPAIGN_FAILURE_CHOICE");
+    if (!choice) choice = menu.checkpoint ? "retry" : "restart";
+    fprintf(stderr,"Campaign failure menu choice %s\n",choice);
+    if (!strcmp(choice,"retry")) return ChooseRow(p,RETRY);
+    if (!strcmp(choice,"menu")) return ChooseRow(p,RETURN_TO_MENU);
+    if (!strcmp(choice,"quit")) return ChooseRow(p,QUIT);
+    if (!strcmp(choice,"load")) {
+        if (ChooseRow(p,PICK_LOAD) != MORE || p->screen != LOAD_LIST)
+            return SP_MENU_ERROR;
+        return ChooseRow(p,0);
+    }
+    if (!strcmp(choice,"mission"))
+        return SessionChoice(p,"select 0 1");
+    int change = !strcmp(choice,"difficulty");
+    if (!change && strcmp(choice,"restart")) return SP_MENU_ERROR;
+    if (ChooseRow(p,change ? CHANGE : RESTART) != MORE || p->action[p->cursor] != NO)
+        return SP_MENU_ERROR;
+    int result = ChooseRow(p,YES);
+    if (!change) return result;
+    return result == MORE && p->screen == DIFFICULTY ? ChooseRow(p,2) : SP_MENU_ERROR;
+}
+
 static int WindowMenu(int screen, int check, const char *reason)
 {
     int paused = screen != HOME;
@@ -689,7 +717,7 @@ static int WindowMenu(int screen, int check, const char *reason)
         }
         if (result != MORE) break;
         if (check && paused) {
-            result = CheckPause(&panel,frame);
+            result = screen == FAILED ? CheckFailure(&panel,frame) : CheckPause(&panel,frame);
             if (result != MORE) break;
         } else if (check && getenv("COD2_CAMPAIGN_SESSION")) {
             if (frame >= 6 && !R_HasPendingScreenshot())
@@ -723,10 +751,10 @@ int SpWindowMenu(const SpSave *checkpoint, int check)
     return WindowMenu(checkpoint ? PAUSE : HOME,check,NULL);
 }
 
-int SpMissionMenu(unsigned skill, const SpSave *checkpoint, int failed, const char *reason)
+int SpMissionMenu(unsigned skill, const SpSave *checkpoint, int failed, const char *reason, int check)
 {
     menu.running = checkpoint;
     menu.checkpoint = checkpoint->state.size != 0;
     if (skill < 4) menu.skill = skill;
-    return WindowMenu(failed ? FAILED : PAUSE,0,reason);
+    return WindowMenu(failed ? FAILED : PAUSE,check,reason);
 }

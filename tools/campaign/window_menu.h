@@ -8,7 +8,7 @@ enum { SP_MENU_RESUME = -1, SP_MENU_QUIT = 0, SP_MENU_ERROR = 1,
        SP_MENU_LOAD_ERROR = 26 };
 int SpWindowRead(void);
 int SpWindowMenu(const SpSave *checkpoint, int check);
-int SpMissionMenu(unsigned skill, const SpSave *checkpoint, int failed, const char *reason);
+int SpMissionMenu(unsigned skill, const SpSave *checkpoint, int failed, const char *reason, int check);
 int SpWindowNext(const char *target, unsigned skill);
 static inline int SpMenuTop(int count) { return 55 + (480-66-30*count)/2; }
 int SpMenuRight(const char *preview);

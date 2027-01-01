@@ -586,6 +586,15 @@ out without starting another mission. Use `--sparse` to draw fewer
 mission frames. A drive logs each scripted camera cut and requests the
 first view after the cut if the previous capture has finished.
 
+On death the windowed session draws the failure panel and chooses Retry,
+or Restart before the first checkpoint. To test a different row, set
+`COD2_CAMPAIGN_FAILURE_CHOICE` to `retry`, `restart`, `difficulty` (Hardened),
+`mission` (the first mission on Regular), `load` (last checkpoint), `menu`
+or `quit`. Use a disposable session for these checks. Confirmed changes
+replace progress, and returning early or choosing a missing row stops the
+check. The three-retry limit includes restarts and selections from this
+panel.
+
 Use `--sparse` to draw only requested frames while exploring routes.
 Movement, scripts, weapon traces and sound scheduling still run every
 tick. Skipped particle bursts and animation draws make these captures

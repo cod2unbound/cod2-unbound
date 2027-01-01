@@ -453,6 +453,7 @@ def play(stack):
         stock = None
         if not args.loadout and not args.vehicle:
             stock = progress.stock(game)
+        slots = not args.check or bool(args.session and os.getenv('COD2_CAMPAIGN_FAILURE_CHOICE') == 'load')
         if use_menu:
             if args.check_profile:
                 args.output.mkdir(parents=True, exist_ok=True)
@@ -471,7 +472,7 @@ def play(stack):
                 args.skill = int(skill)
                 payload = campaign.manifest(slots=True) + campaign.payload(args.map)
             else:
-                payload = campaign.manifest(slots=not args.check)
+                payload = campaign.manifest(slots=slots)
         else:
             payload = vehicle_window.fixture(game, args) if args.vehicle else catalogue(game, args.map, args.loadout)
             if stock and not args.map.startswith(('slideshow_', 'movie_')):
@@ -492,7 +493,7 @@ def play(stack):
     for key in ('COD2_CAMPAIGN_KEYS', 'COD2_CAMPAIGN_SLOTS', 'COD2_CAMPAIGN_READ_SLOT',
                 'COD2_CAMPAIGN_LOAD_ERROR'):
         env.pop(key, None)
-    if campaign and not args.check:
+    if campaign and slots:
         env['COD2_CAMPAIGN_SLOTS'] = '1'
     env.update(settings)
     env['COD2_CAMPAIGN_SKILL'] = str(1 if args.skill is None else args.skill)
@@ -617,6 +618,11 @@ def play(stack):
             break
         if campaign:
             try:
+                # A selection from the opening menu is not a failed attempt.
+                if args.session and 'COD2_CAMPAIGN_PROFILE' in env and rc in (20, 23, 24):
+                    deaths += 1
+                    if deaths > 3:
+                        parser.error('Three retries exhausted.')
                 if rc == 24:
                     launch = campaign.choose((home/'selection').read_text(encoding='ascii').strip())
                 elif rc == 22:
@@ -628,10 +634,6 @@ def play(stack):
                 elif campaign.credits:
                     launch = ('credits', '1')
                 else:
-                    if args.session and rc == 20:
-                        deaths += 1
-                        if deaths > 3:
-                            parser.error('Three retries exhausted.')
                     launch = campaign.choose('restart' if rc == 23 else 'continue')
                 for key in ('COD2_CAMPAIGN_MENU', 'COD2_CAMPAIGN_PROFILE', 'COD2_CAMPAIGN_CREDITS'):
                     env.pop(key, None)
@@ -652,7 +654,7 @@ def play(stack):
                         env['COD2_CAMPAIGN_PROFILE'] = str(campaign.home)
                     if campaign.loading:
                         env['COD2_CAMPAIGN_READ_SLOT'] = str(campaign.loading)
-                    payload = campaign.manifest(slots=not args.check) + campaign.payload(stage)
+                    payload = campaign.manifest(slots=slots) + campaign.payload(stage)
                 else:
                     if args.session:
                         if rc != 21 or campaign.profile()[0].split()[1::2] != ['credits', '1']:
@@ -660,7 +662,7 @@ def play(stack):
                         env['COD2_CAMPAIGN_SESSION'] = 'finished'
                         env.pop('COD2_CAMPAIGN_DRIVE', None)
                     env['COD2_CAMPAIGN_MENU'] = '1'
-                    payload = campaign.manifest(slots=not args.check)
+                    payload = campaign.manifest(slots=slots)
             except (OSError, KeyError, ValueError, subprocess.TimeoutExpired) as exc:
                 parser.error(str(exc))
         elif rc == 23:

@@ -207,6 +207,34 @@ class ScriptTests(unittest.TestCase):
             menu.advance.assert_not_called()
             menu.choose.assert_not_called()
 
+    def test_failure_panel_is_limited_even_without_a_checkpoint(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(play, 'run_client') as run, \
+             patch.object(play.progress, 'stock'), patch.object(play.window, 'Campaign') as factory, \
+             patch.dict(play.os.environ, {'COD2_MAC_SHADER_CACHE': folder,
+                                         'COD2_CAMPAIGN_FAILURE_CHOICE': 'load'}):
+            root = Path(folder)
+            args = self.launcher(root, '--check', '--session', folder)
+            (root/'custom.route').touch()
+            menu = factory.return_value
+            menu.home = root/'local/session-profile'
+            menu.credits = False
+            menu.loading = None
+            menu.choose.return_value = ('custom', '1')
+            menu.profile.return_value = ['profile custom 1 0 0']
+            menu.manifest.return_value = b'menu'
+            menu.payload.return_value = b'stage'
+            exits = iter([24, 23, 24, 20, 23, 1])
+            def client(cmd, home, payload, env):
+                (home/'selection').write_text('continue')
+                return subprocess.CompletedProcess(cmd, next(exits))
+            run.side_effect = client
+            with patch.object(sys, 'argv', args), patch.object(sys, 'stderr', StringIO()) as log:
+                with self.assertRaises(SystemExit):
+                    play.main()
+                self.assertIn('Three retries exhausted.', log.getvalue())
+            self.assertEqual(run.call_count, 5)
+            menu.manifest.assert_called_with(slots=True)
+
     def test_clean_handoff_removes_only_the_finished_run(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(play, 'run_client') as run, \
              patch.object(play.progress, 'stock'), patch.object(play.window, 'Campaign') as factory, \
