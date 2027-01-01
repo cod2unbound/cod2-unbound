@@ -250,6 +250,11 @@ static void testScores(void)
     assert(strstr(one,"1.2,e,,,Two:51:-::|0.1,t,,,One:50:2:flag1/500/ff0080:only+mates|-1.0,,allies,,::0::"));
     assert(strstr(two,"0.1,e,,ff0080.750,One:50:-:flag1/500/ff0080:") && !strstr(two,"only+mates"));
     assert(strstr(observer,"One:50:2:") && !strstr(observer,"only+mates"));
+    strcpy(scores.row[64].group, "retired");
+    ScorePrepare();
+    ScoreTable(0,0);
+    assert(strstr(rowText.text, "-1.0,,none,,::-::"));
+    strcpy(scores.row[64].group, "allies");
     clients[0].ps.clientNum = 1;
     int due = scores.nextUpdate;
     G_Cod2xBoardFrame();

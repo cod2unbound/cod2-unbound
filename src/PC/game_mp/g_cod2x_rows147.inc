@@ -76,7 +76,7 @@ static void ScorePrepare(void)
             BoardLower(team);
             r->team = TeamIndex(*team ? team : r->group);
             if (r->team < 0)
-                continue;
+                r->team = 2; /* The built-in unaffiliated team. */
         }
         int j = scoreTable.count++;
         while (j && ScoreBefore(i,scoreTable.index[j-1])) {
