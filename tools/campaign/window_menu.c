@@ -20,7 +20,7 @@ enum { RESUME, NEW_GAME, LIST, CREDITS, QUIT, BACK_TO_GAME, RESTART, YES, NO,
        SKILL, CHAPTER = SKILL + 4, LABELS = CHAPTER + 10 };
 enum { HOME, CHAPTERS, LEVELS, DIFFICULTY, CONFIRM_RESUME, PAUSE, CONFIRM_RESTART, FAILED, CONFIRM_CHANGE,
        OPTIONS, CONTROLS, CAPTURE_KEY, SWAP_KEYS, RESET_KEYS, LOAD_LIST, SAVE_LIST,
-       CONFIRM_LOAD, CONFIRM_SAVE, SAVE_RESULT, LOAD_ERROR };
+       CONFIRM_LOAD, CONFIRM_SAVE, SAVE_RESULT, LOAD_ERROR, CONFIRM_MISSION };
 enum { BACK = -1, RETURN_TO_MENU = -2, RETRY = -3, CHANGE = -4, EDIT_OPTIONS = -5,
        EDIT_KEYS = -6, MORE_KEYS = -7, DEFAULT_KEYS = -8, PICK_SAVE = -9, PICK_LOAD = -10 };
 typedef struct {
@@ -113,7 +113,7 @@ int SpWindowNext(const char *target, unsigned skill)
 
 typedef struct {
     int screen, root, page, chosen, cursor, count;
-    int bank, capture, code, slot, saved;
+    int bank, capture, code, slot, saved, difficulty;
     const char *reason, *values[12];
     const char *title, *text[12];
     int action[12], enabled[12];
@@ -288,8 +288,10 @@ static void Open(Panel *p, int screen)
         Row(p,"MENU_BACK",BACK,1);
         p->cursor = menu.skill;
         break;
+    case CONFIRM_MISSION:
     case CONFIRM_CHANGE:
-        p->title = "MENU_INGAME_DIFFICULTY_CHANGING";
+        p->title = screen == CONFIRM_MISSION ? "Replace your last checkpoint?" :
+                   "MENU_INGAME_DIFFICULTY_CHANGING";
         Row(p,"MENU_OK",YES,1);
         Row(p,"MENU_CANCEL",NO,1);
         p->cursor = 1;
@@ -327,7 +329,13 @@ static int Select(Panel *p, int action)
         return MORE;
     }
     if (action == BACK || (action == NO && (p->screen == CONFIRM_RESUME ||
-            p->screen == CONFIRM_RESTART || p->screen == CONFIRM_CHANGE))) {
+            p->screen == CONFIRM_RESTART || p->screen == CONFIRM_CHANGE ||
+            p->screen == CONFIRM_MISSION))) {
+        if (p->screen == CONFIRM_MISSION) {
+            Open(p,DIFFICULTY);
+            p->cursor = p->difficulty;
+            return MORE;
+        }
         if (p->screen == HOME) return SP_MENU_QUIT;
         if (p->screen == PAUSE) return SP_MENU_RESUME;
         if (p->screen == FAILED) return SP_MENU_RETURN;
@@ -339,6 +347,15 @@ static int Select(Panel *p, int action)
         return MORE;
     }
     char choice[40];
+    if (p->screen == CONFIRM_MISSION) {
+        action = p->difficulty;
+        p->screen = DIFFICULTY;
+    } else if (p->screen == DIFFICULTY && p->chosen != CHANGE &&
+               (p->root != HOME || menu.checkpoint)) {
+        p->difficulty = action;
+        Open(p,CONFIRM_MISSION);
+        return MORE;
+    }
     switch (p->screen) {
     case HOME:
         if (action == QUIT) return SP_MENU_QUIT;
@@ -537,6 +554,12 @@ static int CheckInput(Panel *p, unsigned frame)
     if (frame == 30) return Event(p,&enter) == MORE && p->screen == DIFFICULTY;
     if (frame == 40) {
         menu.checkpoint = 1;
+        for (int i = 0; i < 2; ++i) {
+            Open(p,i ? FAILED : PAUSE);
+            if (ChooseRow(p,LIST) != MORE || Event(p,&enter) != MORE || Event(p,&enter) != MORE ||
+                p->screen != DIFFICULTY || Event(p,&enter) != MORE || p->action[p->cursor] != NO ||
+                Event(p,&enter) != MORE || p->screen != DIFFICULTY) return 0;
+        }
         Open(p,FAILED);
         if (ChooseRow(p,RETRY) != SP_MENU_RETRY ||
             ChooseRow(p,RESTART) != MORE || ChooseRow(p,NO) != MORE || p->screen != FAILED ||
@@ -601,7 +624,9 @@ static int SessionChoice(Panel *p, const char *choice)
             return SP_MENU_ERROR;
     } else if (sscanf(choice,"new %d",&skill) != 1 || ChooseRow(p,NEW_GAME) != MORE)
         return SP_MENU_ERROR;
-    return (unsigned)skill < 4 ? ChooseRow(p,skill) : SP_MENU_ERROR;
+    if ((unsigned)skill >= 4) return SP_MENU_ERROR;
+    int result = ChooseRow(p,skill);
+    return result == MORE && p->screen == CONFIRM_MISSION ? ChooseRow(p,YES) : result;
 }
 
 /* Only --check-profile provides slots in a checked window. Exercise the
