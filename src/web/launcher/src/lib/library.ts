@@ -30,7 +30,7 @@ import { StorageError } from "./storage-words.ts"
 
 export interface LibraryFiles extends SavedFiles {
   readonly gameIsRunning: boolean
-  open(path: string): Promise<readonly File[]>
+  open(path: string): Promise<ReadonlyArray<File>>
   write(path: string, data: Uint8Array | Blob): Promise<void>
   rename(folder: string, name: string, newName: string): Promise<void>
 }
@@ -60,7 +60,7 @@ export type OpenMap =
   | { readonly state: "reading" | "failed" }
   | {
       readonly state: "ready"
-      readonly parts: readonly PartPlaces[]
+      readonly parts: ReadonlyArray<PartPlaces>
       /** By part. Missing while a map is still being drawn. */
       readonly plans: ReadonlyMap<number, MapPlan | null>
     }
@@ -86,11 +86,11 @@ export interface LibraryNote {
 
 export interface LibraryState {
   readonly status: "loading" | "ready" | "failed"
-  readonly demos: readonly LibraryItem[]
-  readonly screenshots: readonly LibraryItem[]
-  readonly matches: readonly MatchSummary[]
+  readonly demos: ReadonlyArray<LibraryItem>
+  readonly screenshots: ReadonlyArray<LibraryItem>
+  readonly matches: ReadonlyArray<MatchSummary>
   readonly recording: OpenRecording | null
-  readonly notes: readonly LibraryNote[]
+  readonly notes: ReadonlyArray<LibraryNote>
   /** Bytes this browser still has for the site. Null when it doesn't say. */
   readonly room: number | null
 }
@@ -131,13 +131,17 @@ const newestFirst = (left: File, right: File): number =>
 const sameName = (left: string, right: string): boolean => left.toLowerCase() === right.toLowerCase()
 
 async function sameContent(left: Blob, right: Blob): Promise<boolean> {
-  if (left.size !== right.size) return false
+  if (left.size !== right.size) {
+    return false
+  }
   const piece = 4 * 1024 * 1024
   for (let start = 0; start < left.size; start += piece) {
     const [one, other] = await Promise.all(
       [left, right].map(async (blob) => new Uint8Array(await blob.slice(start, start + piece).arrayBuffer()))
     )
-    if (one!.some((byte, index) => byte !== other![index])) return false
+    if (one.some((byte, index) => byte !== other[index])) {
+      return false
+    }
   }
   return true
 }
@@ -150,7 +154,7 @@ const whyNot = (error: unknown): string =>
       : "Try again."
 
 /** "a, b and c"; more than three are only counted. */
-const listed = (names: readonly string[]): string =>
+const listed = (names: ReadonlyArray<string>): string =>
   names.length > 3 ? `${names.length} recordings` : new Intl.ListFormat("en-GB").format(names)
 
 /** What a recording that comes to nearly all the room left would need. A long match can take 20 MB. */
@@ -168,7 +172,7 @@ export function stamp(time: number): string {
   return `${day} ${date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`
 }
 
-export const totalSize = (items: readonly LibraryItem[]): string =>
+export const totalSize = (items: ReadonlyArray<LibraryItem>): string =>
   mediaSize(items.reduce((sum, { file }) => sum + file.size, 0))
 
 export class Library {
@@ -237,7 +241,7 @@ export class Library {
     const { files } = this.#options
     // A file that is still the same stays the same item, so the page draws its picture once.
     const kept = [...this.state.demos, ...this.state.screenshots]
-    const list = async (kind: LibraryItem["kind"]): Promise<readonly LibraryItem[]> =>
+    const list = async (kind: LibraryItem["kind"]): Promise<ReadonlyArray<LibraryItem>> =>
       (await files.open(mediaFolders[kind]))
         .filter(({ name }) => isMedia(name, kind))
         .toSorted(newestFirst)
@@ -267,12 +271,18 @@ export class Library {
       return
     }
     const { recording } = this.state
-    if (recording && same(recording.file, file) && recording.reading.state !== "notLoaded") return
-    if (recording?.reading.state === "notLoaded") this.#pageReader = this.#options.newReader()
+    if (recording && same(recording.file, file) && recording.reading.state !== "notLoaded") {
+      return
+    }
+    if (recording?.reading.state === "notLoaded") {
+      this.#pageReader = this.#options.newReader()
+    }
     const loading: OpenRecording = { file, reading: { state: "loading", version: "" }, ...nothing }
     this.#set({ recording: loading })
     const read = await this.#read(file)
-    if (this.state.recording === loading) this.#set({ recording: { file, ...read } })
+    if (this.state.recording === loading) {
+      this.#set({ recording: { file, ...read } })
+    }
   }
 
   async #read(file: File): Promise<Omit<OpenRecording, "file">> {
@@ -280,7 +290,9 @@ export class Library {
     try {
       answer = await this.#pageReader.read(file)
     } catch (error) {
-      if (!(error instanceof ReaderUnavailable)) throw error
+      if (!(error instanceof ReaderUnavailable)) {
+        throw error
+      }
       return { reading: { state: error.reason, version: "" }, ...nothing }
     }
     const { state, version, facts } = readRecording(answer)
@@ -298,18 +310,24 @@ export class Library {
   /** Reads where everyone was, once for the open recording, and draws its maps. */
   async openMap(): Promise<void> {
     const { recording } = this.state
-    if (!recording?.facts || (recording.map !== null && recording.map.state !== "failed")) return
+    if (!recording?.facts || (recording.map !== null && recording.map.state !== "failed")) {
+      return
+    }
     const { file, facts } = recording
     const isOpen = (): boolean => this.state.recording?.file === file
     const show = (map: OpenMap): void => {
-      if (this.state.recording && isOpen()) this.#set({ recording: { ...this.state.recording, map } })
+      if (this.state.recording && isOpen()) {
+        this.#set({ recording: { ...this.state.recording, map } })
+      }
     }
     show({ state: "reading" })
     const parts = await this.#pageReader.places(file).then(
       (answer) => readPlaces(answer, facts.parts),
       () => null
     )
-    if (!isOpen()) return
+    if (!isOpen()) {
+      return
+    }
     if (parts === null) {
       show({ state: "failed" })
       return
@@ -318,16 +336,21 @@ export class Library {
     show({ state: "ready", parts, plans: new Map(plans) })
     for (const [part, { map }] of facts.parts.entries()) {
       const plan = (await this.#options.planOf?.(map).catch(() => null)) ?? null
-      if (!isOpen()) return
+      if (!isOpen()) {
+        return
+      }
       plans.set(part, plan)
       show({ state: "ready", parts, plans: new Map(plans) })
     }
   }
 
   closeRecording(): void {
-    if (!this.state.recording) return
-    if (this.state.recording.reading.state === "loading" || this.state.recording.map?.state === "reading")
+    if (!this.state.recording) {
+      return
+    }
+    if (this.state.recording.reading.state === "loading" || this.state.recording.map?.state === "reading") {
       this.#pageReader.close()
+    }
     this.#set({ recording: null })
   }
 
@@ -343,23 +366,30 @@ export class Library {
    * its own, which goes when the game is over. Answers what to start, or null when it can't be, and says why.
    */
   async prepare({ name, file }: LibraryItem, time: number): Promise<WatchedRecording | null> {
-    if (isPlayable(name)) return { name, time, copied: false }
+    if (isPlayable(name)) {
+      return { name, time, copied: false }
+    }
     const { files } = this.#options
     try {
       const problem = await files.exclusive(async () => {
         await files.remove(watchedCopy)
         const room = await this.#room()
-        if (room !== null && file.size > room)
+        if (room !== null && file.size > room) {
           return `This recording can’t be watched. The game needs a copy of ${mediaSize(file.size)}, and this browser has ${room > 0 ? mediaSize(room) : "no room"} left for this site.`
+        }
         try {
           await files.write(watchedCopy, file)
         } catch (error) {
-          if (!files.gameIsRunning) await files.remove(watchedCopy)
+          if (!files.gameIsRunning) {
+            await files.remove(watchedCopy)
+          }
           throw error
         }
         return null
       })
-      if (problem === null) return { name, time, copied: true }
+      if (problem === null) {
+        return { name, time, copied: true }
+      }
       this.note(problem)
     } catch (error) {
       this.note(`This recording couldn’t be prepared for the game. ${whyNot(error)}`)
@@ -374,17 +404,22 @@ export class Library {
   /** The player went to another list, or to a recording's page. What was said before belongs to the place they left. */
   moved(recording: string | null): void {
     const notes = this.state.notes.filter(({ about }) => about !== undefined && about === recording)
-    if (notes.length !== this.state.notes.length) this.#set({ notes })
+    if (notes.length !== this.state.notes.length) {
+      this.#set({ notes })
+    }
   }
 
   /** Copies recordings of the player's own into the Library, each under a name that the game can play. */
-  async add(files: readonly File[]): Promise<readonly string[]> {
-    const added: string[] = []
-    const problems: string[] = []
+  async add(files: ReadonlyArray<File>): Promise<ReadonlyArray<string>> {
+    const added: Array<string> = []
+    const problems: Array<string> = []
     for (const file of files) {
       const outcome = await this.#addOne(file)
-      if (outcome.name === null) problems.push(outcome.problem)
-      else added.push(outcome.name)
+      if (outcome.name === null) {
+        problems.push(outcome.problem)
+      } else {
+        added.push(outcome.name)
+      }
     }
     await this.#reload()
     this.#set({
@@ -404,8 +439,9 @@ export class Library {
     const shown = cleanName(file.name, 200)
     const refused = (problem: string) => ({ name: null, problem })
     const stem = /^(.+)\.dm_1$/is.exec(file.name)?.[1]
-    if (stem === undefined)
+    if (stem === undefined) {
       return refused(`${shown} isn’t a Call of Duty 2 recording. A recording’s name ends in .dm_1.`)
+    }
     const { files } = this.#options
     const base = playableAlias(stem)
     try {
@@ -414,20 +450,27 @@ export class Library {
         let name = `${base}.dm_1`
         for (let index = 2; ; index++) {
           const taken = there.find((old) => sameName(old.name, name))
-          if (!taken) break
-          if (await sameContent(taken, file)) return { name: taken.name }
+          if (!taken) {
+            break
+          }
+          if (await sameContent(taken, file)) {
+            return { name: taken.name }
+          }
           name = `${base}-${index}.dm_1`
         }
         const room = await this.#room()
-        if (room !== null && file.size > room)
+        if (room !== null && file.size > room) {
           return refused(
             `${shown} wasn’t added. It needs ${mediaSize(file.size)}, and this browser has ${room > 0 ? mediaSize(room) : "no room"} left for this site.`
           )
+        }
         try {
           await files.write(`${mediaFolders.demo}/${name}`, file)
         } catch (error) {
           // What a copy that failed leaves behind would look like a recording.
-          if (!files.gameIsRunning) await files.remove(`${mediaFolders.demo}/${name}`)
+          if (!files.gameIsRunning) {
+            await files.remove(`${mediaFolders.demo}/${name}`)
+          }
           throw error
         }
         return { name }
@@ -445,17 +488,22 @@ export class Library {
     { readonly name: string; readonly problem: null } | { readonly name: null; readonly problem: string }
   > {
     const renamed = renamedMedia(name, typed)
-    if (renamed.name === null || renamed.name === name) return renamed
+    if (renamed.name === null || renamed.name === name) {
+      return renamed
+    }
     const { files } = this.#options
     try {
       const taken = await files.exclusive(async () => {
         const there = await files.open(mediaFolders.demo)
-        if (there.some((old) => old.name !== name && sameName(old.name, renamed.name))) return true
+        if (there.some((old) => old.name !== name && sameName(old.name, renamed.name))) {
+          return true
+        }
         await files.rename(mediaFolders.demo, name, renamed.name)
         return false
       })
-      if (taken)
+      if (taken) {
         return { name: null, problem: "You already have a recording with this name. Choose another." }
+      }
     } catch (error) {
       return { name: null, problem: `This recording couldn’t be renamed. ${whyNot(error)}` }
     }
@@ -465,12 +513,14 @@ export class Library {
   }
 
   /** Deletes them for good. Whether all of them are gone. */
-  async remove(items: readonly LibraryItem[]): Promise<boolean> {
+  async remove(items: ReadonlyArray<LibraryItem>): Promise<boolean> {
     const { files } = this.#options
     let problem: string | null = null
     try {
       await files.exclusive(async () => {
-        for (const { kind, name } of items) await files.remove(`${mediaFolders[kind]}/${name}`)
+        for (const { kind, name } of items) {
+          await files.remove(`${mediaFolders[kind]}/${name}`)
+        }
       })
     } catch (error) {
       problem = `${items.length === 1 ? "It wasn’t" : "Not all of them were"} deleted. ${whyNot(error)}`
@@ -497,6 +547,8 @@ export class Library {
 
   #set(change: Partial<LibraryState>): void {
     this.state = { ...this.state, ...change }
-    for (const listener of this.#listeners) listener()
+    for (const listener of this.#listeners) {
+      listener()
+    }
   }
 }

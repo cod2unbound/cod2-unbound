@@ -57,7 +57,7 @@ export function Segments<Value extends string>({
   mark,
 }: {
   value: Value | null
-  options: readonly Option<Value>[]
+  options: ReadonlyArray<Option<Value>>
   onPick: (value: Value) => void
   label: string
   large?: boolean
@@ -75,7 +75,9 @@ export function Segments<Value extends string>({
       value={value === null ? [] : [value]}
       onValueChange={(next) => {
         const picked = options.find((option) => option.value === next[0])
-        if (picked) onPick(picked.value)
+        if (picked) {
+          onPick(picked.value)
+        }
       }}
     >
       {options.map((option) => {
@@ -108,7 +110,7 @@ export function PopUp<Value extends string>({
   before,
 }: {
   value: Value | null
-  options: readonly Option<Value>[]
+  options: ReadonlyArray<Option<Value>>
   onPick: (value: Value) => void
   label: string
   placeholder?: string
@@ -136,7 +138,9 @@ export function PopUp<Value extends string>({
             value={value}
             onValueChange={(next) => {
               const picked = options.find((option) => option.value === next)
-              if (picked) onPick(picked.value)
+              if (picked) {
+                onPick(picked.value)
+              }
             }}
           >
             {options.map((option) => (
@@ -169,10 +173,14 @@ export function CommitField({
   const [draft, setDraft] = useState<string | null>(null)
   const bad = draft !== null && check !== undefined && check(draft) === null
   const commit = () => {
-    if (draft === null) return
+    if (draft === null) {
+      return
+    }
     const text = check ? check(draft) : draft
     setDraft(null)
-    if (text !== null && text !== value) onCommit(text)
+    if (text !== null && text !== value) {
+      onCommit(text)
+    }
   }
   const field: React.ComponentProps<typeof SecretInput> = {
     ...props,
@@ -182,8 +190,12 @@ export function CommitField({
     onChange: (event) => setDraft(event.target.value),
     onBlur: commit,
     onKeyDown: (event) => {
-      if (event.key === "Enter") commit()
-      if (event.key !== "Escape" || draft === null) return
+      if (event.key === "Enter") {
+        commit()
+      }
+      if (event.key !== "Escape" || draft === null) {
+        return
+      }
       event.stopPropagation()
       setDraft(null)
     },
@@ -225,9 +237,13 @@ export function Slider({
     onMove?.(next)
   }
   const commit = () => {
-    if (draft === null) return
+    if (draft === null) {
+      return
+    }
     move(null)
-    if (draft !== value) onCommit(draft)
+    if (draft !== value) {
+      onCommit(draft)
+    }
   }
   return (
     <input

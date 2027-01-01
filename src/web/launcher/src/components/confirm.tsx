@@ -52,7 +52,9 @@ export function ConfirmDialog({ ask, close }: { ask: Ask | null; close: (accepte
     <Dialog
       open={!!ask}
       onOpenChange={(open) => {
-        if (!open) close(false)
+        if (!open) {
+          close(false)
+        }
       }}
     >
       <DialogContent

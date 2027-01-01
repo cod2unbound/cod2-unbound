@@ -10,7 +10,7 @@ import type { ConfigMetadata } from "./profile.ts"
 export type ConfigExpertFilter = "group" | "changed" | "locked"
 
 /** What players change most comes first. */
-const importance: readonly string[] = [
+const importance: ReadonlyArray<string> = [
   "com_maxfps",
   "cg_drawfps",
   "sensitivity",
@@ -40,7 +40,7 @@ function rank({ setting: { name, guided } }: ConfigSettingSpec): number {
   return !guided ? importance.length + 1 : index < 0 ? importance.length : index
 }
 
-const byRank = (specs: readonly ConfigSettingSpec[]): ConfigSettingSpec[] =>
+const byRank = (specs: ReadonlyArray<ConfigSettingSpec>): Array<ConfigSettingSpec> =>
   [...specs].sort((left, right) => rank(left) - rank(right))
 const includes = (text: string, search: string): boolean => text.toLocaleLowerCase().includes(search)
 
@@ -51,7 +51,7 @@ export function isChanged(spec: ConfigSettingSpec, document: ConfigDocument): bo
 }
 
 export class ConfigSettingsList {
-  readonly specs: readonly ConfigSettingSpec[]
+  readonly specs: ReadonlyArray<ConfigSettingSpec>
   readonly #catalog: ConfigCatalog
 
   constructor(catalog: ConfigCatalog, dialect: ConfigDialect) {
@@ -62,7 +62,7 @@ export class ConfigSettingsList {
       .sort((left, right) => order.compare(left.setting.title, right.setting.title))
   }
 
-  guided(group: string): ConfigSettingSpec[] {
+  guided(group: string): Array<ConfigSettingSpec> {
     return byRank(
       this.specs.filter(
         ({ setting, launcherOwned }) => setting.group === group && setting.guided && !launcherOwned
@@ -77,13 +77,16 @@ export class ConfigSettingsList {
     query: string,
     document: ConfigDocument,
     metadata: ConfigMetadata
-  ): { readonly group: string; readonly specs: readonly ConfigSettingSpec[] }[] {
+  ): Array<{ readonly group: string; readonly specs: ReadonlyArray<ConfigSettingSpec> }> {
     const search = query.trim().toLocaleLowerCase()
     const fits = (spec: ConfigSettingSpec): boolean => {
       const { setting } = spec
-      if (search !== "")
+      if (search !== "") {
         return [setting.title, setting.summary, setting.name].some((text) => includes(text, search))
-      if (filter === "changed") return !spec.launcherOwned && isChanged(spec, document)
+      }
+      if (filter === "changed") {
+        return !spec.launcherOwned && isChanged(spec, document)
+      }
       return filter === "locked" ? isLocked(metadata, setting.name) : setting.group === group
     }
     const chosen = this.specs.filter(fits)
@@ -93,9 +96,11 @@ export class ConfigSettingsList {
   }
 
   /** For the search field: names first, then descriptions. */
-  search(query: string): ConfigSettingSpec[] {
+  search(query: string): Array<ConfigSettingSpec> {
     const search = query.trim().toLocaleLowerCase()
-    if (search === "") return this.specs.filter(({ setting }) => setting.guided).slice(0, 8)
+    if (search === "") {
+      return this.specs.filter(({ setting }) => setting.guided).slice(0, 8)
+    }
     const named = this.specs.filter(
       ({ setting }) => includes(setting.title, search) || includes(setting.name, search)
     )

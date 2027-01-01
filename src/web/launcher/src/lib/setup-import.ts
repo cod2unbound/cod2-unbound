@@ -17,7 +17,7 @@ export class SetupImport implements SetupConfigs {
   readonly configs: Configs
   readonly catalog: ConfigCatalog
   readonly importer: Importer
-  #found: readonly FoundProfile[] = []
+  #found: ReadonlyArray<FoundProfile> = []
   #source = ""
   #name = ""
 
@@ -34,7 +34,9 @@ export class SetupImport implements SetupConfigs {
 
   get own(): OwnConfig | null {
     const { review } = this.importer.state
-    if (!review) return null
+    if (!review) {
+      return null
+    }
     const { phase, name, items } = review
     const base = {
       source: this.#source,
@@ -45,14 +47,19 @@ export class SetupImport implements SetupConfigs {
       left: 0,
       problem: "",
     }
-    if (phase === "loading") return { ...base, phase: "reading" }
-    if (phase === "failed") return { ...base, phase: "failed", problem: review.problem ?? "" }
-    if (!items.some(({ selectable }) => selectable))
+    if (phase === "loading") {
+      return { ...base, phase: "reading" }
+    }
+    if (phase === "failed") {
+      return { ...base, phase: "failed", problem: review.problem ?? "" }
+    }
+    if (!items.some(({ selectable }) => selectable)) {
       return {
         ...base,
         phase: "failed",
         problem: `${this.#source} has no settings or key bindings to bring in.`,
       }
+    }
     const chosen = items.filter(({ selected }) => selected)
     const binds = chosen.filter(({ kind }) => kind === "bind").length
     return {
@@ -72,7 +79,7 @@ export class SetupImport implements SetupConfigs {
   }
 
   /** The player profiles in the chosen game folder, the one used last first. Copies put aside are left to Configs. */
-  async look(folder: GameFolder): Promise<readonly ProfileOffer[]> {
+  async look(folder: GameFolder): Promise<ReadonlyArray<ProfileOffer>> {
     const root = "handle" in folder ? handleFolder(folder.handle) : listedFolder(folder.files)
     const { profiles } = root ? await findProfiles(root) : { profiles: [] }
     this.#found = profiles.filter(({ backup, settings, binds }) => !backup && settings + binds > 0)
@@ -81,12 +88,13 @@ export class SetupImport implements SetupConfigs {
 
   async profile(id: string): Promise<void> {
     const found = this.#found.find((profile) => profile.id === id)
-    if (found)
+    if (found) {
       await this.#begin(
         found.name,
         () => found.read(found.file, importLimits.maximumFileBytes),
         () => this.importer.profile(found.name, found.file, found.read, loadoutName)
       )
+    }
   }
 
   clear(): void {
@@ -97,10 +105,11 @@ export class SetupImport implements SetupConfigs {
   /** Makes the loadout and chooses it for the next game. Answers why it couldn't, or null. */
   async apply(): Promise<string | null> {
     const id = await this.importer.apply()
-    if (id === null)
+    if (id === null) {
       return (
         this.importer.state.review?.problem ?? "The config couldn’t be written. Check your browser storage."
       )
+    }
     await this.configs.use(id)
     const { failure } = this.configs.state
     return failure && `${failure.title}. ${failure.message}`
@@ -115,7 +124,9 @@ export class SetupImport implements SetupConfigs {
     this.#name = ""
     // The names of the loadouts there are, so that this one gets a name of its own.
     await this.configs.refresh()
-    if (bytes) this.#name = configuredName(latin1(await bytes().catch(() => new Uint8Array())))
+    if (bytes) {
+      this.#name = configuredName(latin1(await bytes().catch(() => new Uint8Array())))
+    }
     await begin()
   }
 }

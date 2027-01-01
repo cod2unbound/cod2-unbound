@@ -37,7 +37,8 @@ import { joinLink } from "@/core/server-address"
 import { checkupHash } from "@/lib/configs-door"
 import { loadoutHash } from "@/lib/configs-route"
 import { copyText } from "@/lib/copy.ts"
-import { savedServers, type SavedServer } from "@/lib/home-servers.ts"
+import { savedServers } from "@/lib/home-servers.ts"
+import type { SavedServer } from "@/lib/home-servers.ts"
 import { canDraw, sizeWords } from "@/lib/loadouts.ts"
 import { plainName, scene } from "@/lib/names"
 import { features } from "@/lib/features.ts"
@@ -463,7 +464,9 @@ function SavedMenu({
         action: "Remove",
         danger: true,
       }))
-    if (asked) await servers.toggleFavorite(address)
+    if (asked) {
+      await servers.toggleFavorite(address)
+    }
   }
   return (
     <DropdownMenu>

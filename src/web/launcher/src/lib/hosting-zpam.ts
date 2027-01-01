@@ -18,7 +18,9 @@ export async function findZpam(
   try {
     const reply = await askSite("zpam" + line, { fetch, home, signal: AbortSignal.timeout(30_000) })
     status = reply.status
-    if (!reply.ok) throw Error()
+    if (!reply.ok) {
+      throw Error()
+    }
     offer = new Uint8Array(await reply.arrayBuffer())
   } catch {
     throw Error(
@@ -28,7 +30,9 @@ export async function findZpam(
     )
   }
   const release = offered(line, offer)
-  if (!release) throw Error("The zPAM project’s releases don’t list a download with a checksum right now.")
+  if (!release) {
+    throw Error("The zPAM project’s releases don’t list a download with a checksum right now.")
+  }
   return release
 }
 
@@ -36,7 +40,9 @@ export async function findZpam(
 function offered(line: 3 | 4, answer: Uint8Array): ZpamRelease | null {
   try {
     const offer = parseJson(answer)
-    if (!isObject(offer)) return null
+    if (!isObject(offer)) {
+      return null
+    }
     const { name = null, url = null, size = null, sha256 } = offer
     return newestZpam(
       line,
@@ -61,12 +67,18 @@ export async function getZpam(
   const directory = await IwdDirectory.open(archive)
   const parts: Chosen["parts"] = []
   for (const name of directory?.names ?? []) {
-    if (!/^main\/zpam[A-Za-z0-9_.]*\.iwd$/i.test(name)) continue
+    if (!/^main\/zpam[A-Za-z0-9_.]*\.iwd$/i.test(name)) {
+      continue
+    }
     const file = await directory!.file(name, 1024 ** 3)
-    if (!file) throw Error("The zPAM download couldn’t be unpacked.")
+    if (!file) {
+      throw Error("The zPAM download couldn’t be unpacked.")
+    }
     parts.push({ path: "main/" + name.slice(5), file })
   }
   const config = await directory?.file("main/server.cfg", 1024 ** 2)
-  if (!config || !parts.length) throw Error("The zPAM download doesn’t hold the files a server needs.")
+  if (!config || !parts.length) {
+    throw Error("The zPAM download doesn’t hold the files a server needs.")
+  }
   return { version, template: latin1(new Uint8Array(await config.arrayBuffer())), parts }
 }

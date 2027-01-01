@@ -32,7 +32,7 @@ export interface Acknowledgement {
   readonly text: string
 }
 
-export const acknowledgements: readonly Acknowledgement[] = [
+export const acknowledgements: ReadonlyArray<Acknowledgement> = [
   {
     name: "opencod2",
     author: "The opencod2 authors",

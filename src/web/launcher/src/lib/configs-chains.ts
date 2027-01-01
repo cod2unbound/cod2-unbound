@@ -29,11 +29,11 @@ import { wordsOf } from "./storage-words.ts"
 
 // Advanced binds: one key that does more than one thing. This is what the page says about them, and the changes it makes.
 
-export const chainKinds: readonly {
+export const chainKinds: ReadonlyArray<{
   readonly value: ChainEditorKind
   readonly label: string
   readonly detail: string
-}[] = [
+}> = [
   { value: "several", label: "Several", detail: "These run together on one press, top to bottom." },
   { value: "toggle", label: "Toggle", detail: "Each press turns one thing on, the next press turns it off." },
   { value: "cycle", label: "Cycle", detail: "Each press moves to the next step, then back to the start." },
@@ -41,7 +41,7 @@ export const chainKinds: readonly {
 export const kindName = (kind: ChainEditorKind): string =>
   chainKinds.find(({ value }) => value === kind)?.label ?? kind
 
-export const stepKinds: readonly { readonly value: ChainStepKind; readonly label: string }[] = [
+export const stepKinds: ReadonlyArray<{ readonly value: ChainStepKind; readonly label: string }> = [
   { value: "name", label: "Set my name to" },
   { value: "say", label: "Say to everyone" },
   { value: "team", label: "Say to team" },
@@ -62,23 +62,28 @@ const refusals: Readonly<Partial<Record<ConfigChainFailure, string>>> = {
 }
 
 export function chainProblem(error: unknown, dialect: ConfigDialect): string {
-  if (error instanceof ConfigChainError && error.failure === "unsafeQuotes")
+  if (error instanceof ConfigChainError && error.failure === "unsafeQuotes") {
     return dialect === "stock"
       ? "The original game drops quote marks when it loads a bind, so text with spaces or quote marks can’t be saved here. Use single words, or play with CoD2x."
       : "A step has quote marks inside it, which the game would read differently. Remove them."
-  if (error instanceof ConfigChainError) return refusals[error.failure] ?? error.message
+  }
+  if (error instanceof ConfigChainError) {
+    return refusals[error.failure] ?? error.message
+  }
   return wordsOf(error, "This bind can’t be saved.")
 }
 
 /** A loadout's advanced binds, or why they can't be changed here. */
 export function readChains(read: ConfigProfileRead): {
-  readonly chains: readonly ConfigChain[]
+  readonly chains: ReadonlyArray<ConfigChain>
   readonly problem: string | null
 } {
   try {
     return { chains: ownedChains(read), problem: null }
   } catch (error) {
-    if (!(error instanceof Error)) throw error
+    if (!(error instanceof Error)) {
+      throw error
+    }
     return { chains: [], problem: chainProblem(error, read.document.dialect) }
   }
 }
@@ -114,7 +119,7 @@ export function thing({ setting: { title } }: ConfigSettingSpec): string {
 }
 
 /** What a key can turn on and off: switches and menus the loadout owns, the everyday ones first. */
-export function toggleSettings(list: ConfigSettingsList): ConfigSettingSpec[] {
+export function toggleSettings(list: ConfigSettingsList): Array<ConfigSettingSpec> {
   return list.specs
     .filter(
       ({ type, choices, launcherOwned }) =>
@@ -125,10 +130,13 @@ export function toggleSettings(list: ConfigSettingsList): ConfigSettingSpec[] {
         Number(right.setting.guided) - Number(left.setting.guided) || thing(left).localeCompare(thing(right))
     )
 }
-export const toggleValues = ({ type, choices }: ConfigSettingSpec): readonly string[] =>
+export const toggleValues = ({ type, choices }: ConfigSettingSpec): ReadonlyArray<string> =>
   type === "bool" ? ["1", "0"] : choices
 
-export function newDraft(chains: readonly ConfigChain[], settings: readonly ConfigSettingSpec[]): ChainDraft {
+export function newDraft(
+  chains: ReadonlyArray<ConfigChain>,
+  settings: ReadonlyArray<ConfigSettingSpec>
+): ChainDraft {
   const first = settings.find(({ setting }) => setting.name === "cg_drawLagometer") ?? settings[0]
   const draft = newChainDraft(chains)
   return first ? { ...draft, setting: first.setting.name, values: toggleValues(first) } : draft
@@ -141,9 +149,15 @@ export interface ChainWords {
 
 function stepWords({ kind, text }: ChainStep, { bindings }: ChainWords, short = false): string {
   const said = text.trim()
-  if (said === "") return "…"
-  if (kind === "action") return bindings.action(said)?.title ?? said
-  if (short || kind === "name" || kind === "console") return said
+  if (said === "") {
+    return "…"
+  }
+  if (kind === "action") {
+    return bindings.action(said)?.title ?? said
+  }
+  if (short || kind === "name" || kind === "console") {
+    return said
+  }
   return kind === "say" ? `Say “${said}”` : `Say to team “${said}”`
 }
 const specOf = (name: string, { settings }: ChainWords): ConfigSettingSpec | null =>
@@ -153,14 +167,19 @@ const specOf = (name: string, { settings }: ChainWords): ConfigSettingSpec | nul
 export function presses(
   draft: ChainDraft,
   words: ChainWords
-): { readonly lead: string; readonly parts: readonly string[]; readonly joiner: string } {
-  const filled = (steps: readonly ChainStep[]) =>
+): { readonly lead: string; readonly parts: ReadonlyArray<string>; readonly joiner: string } {
+  const filled = (steps: ReadonlyArray<ChainStep>) =>
     steps.filter(({ text }) => text.trim() !== "").map((step) => stepWords(step, words))
-  if (draft.kind === "several") return { lead: "One press:", parts: filled(draft.several), joiner: "then" }
-  if (draft.kind === "cycle")
+  if (draft.kind === "several") {
+    return { lead: "One press:", parts: filled(draft.several), joiner: "then" }
+  }
+  if (draft.kind === "cycle") {
     return { lead: "Each press:", parts: [...filled(draft.cycle), "back to the start"], joiner: "→" }
+  }
   const spec = specOf(draft.setting, words)
-  if (!spec) return { lead: "Each press:", parts: [draft.setting, ...draft.values], joiner: "→" }
+  if (!spec) {
+    return { lead: "Each press:", parts: [draft.setting, ...draft.values], joiner: "→" }
+  }
   const [first = "", ...rest] = draft.values.map((value) => displaySetting(spec, value))
   return spec.type === "bool"
     ? {
@@ -173,16 +192,25 @@ export function presses(
 
 /** The second line of a bind in the list. */
 export function chainSummary(draft: ChainDraft, words: ChainWords): string {
-  if (draft.kind === "several") return draft.several.map((step) => stepWords(step, words)).join(", then ")
-  if (draft.kind === "cycle")
+  if (draft.kind === "several") {
+    return draft.several.map((step) => stepWords(step, words)).join(", then ")
+  }
+  if (draft.kind === "cycle") {
     return `Each press: ${draft.cycle.map((step) => stepWords(step, words, true)).join(" → ")}`
+  }
   const spec = specOf(draft.setting, words)
-  if (spec?.type === "bool") return `${thing(spec)} on or off`
+  if (spec?.type === "bool") {
+    return `${thing(spec)} on or off`
+  }
   return `${spec ? thing(spec) : draft.setting}: ${draft.values.map((value) => (spec ? displaySetting(spec, value) : value)).join(" → ")}`
 }
 export function chainTitle(draft: ChainDraft, words: ChainWords): string {
-  if (draft.name.trim() !== "") return draft.name.trim()
-  if (draft.kind === "cycle") return `Cycle of ${draft.cycle.length}`
+  if (draft.name.trim() !== "") {
+    return draft.name.trim()
+  }
+  if (draft.kind === "cycle") {
+    return `Cycle of ${draft.cycle.length}`
+  }
   const spec = draft.kind === "toggle" ? specOf(draft.setting, words) : null
   return spec ? thing(spec) : chainSummary(draft, words)
 }
@@ -194,7 +222,7 @@ export function chainTitle(draft: ChainDraft, words: ChainWords): string {
 export function ownPart(
   draft: ChainDraft,
   read: ConfigProfileRead
-): { readonly lines: string; readonly issues: readonly ConfigChainIssue[] } {
+): { readonly lines: string; readonly issues: ReadonlyArray<ConfigChainIssue> } {
   const document = new ConfigDocument(new Uint8Array(), read.document.dialect)
   const metadata = { ...read.metadata, chainDefinitions: null, locks: [] }
   const edit = prepareChains([buildChain(draft)], {
@@ -213,7 +241,7 @@ export function ownPart(
 }
 
 /** What the game does with a bind that the player might not expect. */
-export function chainNotes(issues: readonly ConfigChainIssue[], dialect: ConfigDialect): string[] {
+export function chainNotes(issues: ReadonlyArray<ConfigChainIssue>, dialect: ConfigDialect): Array<string> {
   const found = new Set(issues.map(({ problem }) => problem))
   const waits = found.has("waitDisabled") || (found.has("usesWait") && dialect === "cod2x")
   return [
@@ -244,9 +272,13 @@ export type ChainStanding =
   /** Something is missing or not possible, so nothing is saved. */
   | { readonly phase: "missing"; readonly reason: string }
   /** The rules refuse it. */
-  | { readonly phase: "blocked"; readonly preview: ConfigChainPreview; readonly reasons: readonly string[] }
+  | {
+      readonly phase: "blocked"
+      readonly preview: ConfigChainPreview
+      readonly reasons: ReadonlyArray<string>
+    }
   /** The player has to say yes first. */
-  | { readonly phase: "ask"; readonly preview: ConfigChainPreview; readonly reasons: readonly string[] }
+  | { readonly phase: "ask"; readonly preview: ConfigChainPreview; readonly reasons: ReadonlyArray<string> }
   | { readonly phase: "ready" | "saved"; readonly preview: ConfigChainPreview }
 
 export interface ChainPlace {
@@ -259,11 +291,15 @@ export interface ChainPlace {
 }
 
 /** What needs a yes. A name to take or a line to say was asked for by choosing that step, and a note tells what a key does when it is let go. */
-function risksOf(preview: ConfigChainPreview, { kind, several, cycle }: ChainDraft): string[] {
+function risksOf(preview: ConfigChainPreview, { kind, several, cycle }: ChainDraft): Array<string> {
   const steps = kind === "several" ? several : kind === "cycle" ? cycle : []
   const expected = new Set<string>([riskSummaries.keyRelease])
-  if (steps.some((step) => step.kind === "name")) expected.add(riskSummaries.identity)
-  if (steps.some((step) => step.kind === "say" || step.kind === "team")) expected.add(riskSummaries.chat)
+  if (steps.some((step) => step.kind === "name")) {
+    expected.add(riskSummaries.identity)
+  }
+  if (steps.some((step) => step.kind === "say" || step.kind === "team")) {
+    expected.add(riskSummaries.chat)
+  }
   return preview.risks.filter((risk) => !expected.has(risk))
 }
 
@@ -278,7 +314,9 @@ export function chainStanding(
   try {
     preview = previewChain(draft, read, catalog)
   } catch (error) {
-    if (!(error instanceof Error)) throw error
+    if (!(error instanceof Error)) {
+      throw error
+    }
     return { phase: "missing", reason: chainProblem(error, read.document.dialect) }
   }
   const before = ownedChains(read).find(({ id }) => id === draft.id)
@@ -287,9 +325,12 @@ export function chainStanding(
     sameChain(before, chain) &&
     preview.edit.conflictingKeys.length === 0 &&
     sameBytes(preview.edit.document.bytes, read.document.bytes)
-  )
+  ) {
     return { phase: "saved", preview }
-  if (preview.blocked) return { phase: "blocked", preview, reasons: preview.risks }
+  }
+  if (preview.blocked) {
+    return { phase: "blocked", preview, reasons: preview.risks }
+  }
   const entry = draft.key === null ? null : bindings.entry(draft.key)
   const replaces =
     entry && (entry.fromGame || preview.edit.conflictingKeys.length > 0)

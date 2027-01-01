@@ -53,13 +53,16 @@ function readRecord(value: JsonValue): ConfigShareRecord {
     typeof sha256 !== "string" ||
     !isDigest(sha256) ||
     typeof name !== "string"
-  )
+  ) {
     return unreadable()
+  }
   return { request, url, token, sent, sha256, name }
 }
 
 function decode(bytes: Uint8Array | null): ConfigShareRecordFile {
-  if (!bytes) return { name: null, loadouts: new Map() }
+  if (!bytes) {
+    return { name: null, loadouts: new Map() }
+  }
   let root: JsonValue
   try {
     root = parseJson(bytes)
@@ -68,8 +71,9 @@ function decode(bytes: Uint8Array | null): ConfigShareRecordFile {
   }
   const name = member(root, "name") ?? null
   const loadouts = member(root, "loadouts")
-  if (member(root, "version") !== 1 || !isObject(loadouts) || (name !== null && typeof name !== "string"))
+  if (member(root, "version") !== 1 || !isObject(loadouts) || (name !== null && typeof name !== "string")) {
     return unreadable()
+  }
   return {
     name,
     loadouts: new Map(
@@ -112,7 +116,9 @@ export class ConfigShareRecords {
     return this.#files.exclusive(async () => {
       const { name, loadouts } = await this.#read()
       const current = loadouts.get(loadout.toLowerCase())
-      if (!current || !sameRecord(current, expected)) return false
+      if (!current || !sameRecord(current, expected)) {
+        return false
+      }
       await this.#files.write(
         path,
         encode({ name, loadouts: new Map([...loadouts].filter(([id]) => id !== loadout.toLowerCase())) })

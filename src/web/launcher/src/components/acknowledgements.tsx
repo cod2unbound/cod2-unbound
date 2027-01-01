@@ -11,7 +11,7 @@ import { loadPart } from "@/lib/load-part.ts"
 /* Settings › About › Acknowledgements. The texts are long, so they load when this opens. */
 export function AcknowledgementsSheet({ onClose, overDialog }: { onClose: () => void; overDialog: boolean }) {
   const [list, setList] = useState<{
-    readonly all: readonly Acknowledgement[]
+    readonly all: ReadonlyArray<Acknowledgement>
     readonly text: () => string
   } | null>(null)
   const [failed, setFailed] = useState(false)

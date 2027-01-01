@@ -4,7 +4,7 @@ import type { PlayerReport, ReportFactName } from "../core/player-report.ts"
 
 export interface ReportFacts {
   readonly version: string
-  readonly editions: readonly string[]
+  readonly editions: ReadonlyArray<string>
   readonly browser: string
   readonly system: string
   readonly graphics: string
@@ -21,7 +21,7 @@ interface BrowserFacts {
 
 /** The browser and its version, from what it says about itself. Brave calls itself Chrome there, with Chrome's version. */
 export function browserName({ userAgent, brave }: BrowserFacts): string {
-  const known: readonly (readonly [string, RegExp])[] = [
+  const known: ReadonlyArray<readonly [string, RegExp]> = [
     ["Edge", /\bEdg\/(\d+)/],
     ["Opera", /\bOPR\/(\d+)/],
     ["Firefox", /\bFirefox\/(\d+)/],
@@ -30,7 +30,9 @@ export function browserName({ userAgent, brave }: BrowserFacts): string {
   ]
   for (const [name, pattern] of known) {
     const version = pattern.exec(userAgent)?.[1]
-    if (version !== undefined) return `${name === "Chrome" && brave ? "Brave" : name} ${version}`
+    if (version !== undefined) {
+      return `${name === "Chrome" && brave ? "Brave" : name} ${version}`
+    }
   }
   return "Unknown browser"
 }
@@ -49,7 +51,7 @@ export const systemName = ({ userAgent }: BrowserFacts): string =>
 export const graphicsName = (renderer: string): "DirectX 7" | "Direct3D 9" =>
   renderer === "dx7" ? "DirectX 7" : "Direct3D 9"
 
-export const reportLines = (facts: ReportFacts): string[] => [
+export const reportLines = (facts: ReportFacts): Array<string> => [
   `CoD2 Unbound ${facts.version}, in the browser`,
   facts.editions.join(" · "),
   `${facts.browser} · ${facts.system}`,

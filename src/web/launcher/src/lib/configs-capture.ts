@@ -34,7 +34,7 @@ const inputs = [
 ] as const
 type Input = "key" | "button" | "wheel"
 /** What still belongs to the press that was taken: the page must not see its release or its click either. */
-const tail: Readonly<Record<Input, readonly string[]>> = {
+const tail: Readonly<Record<Input, ReadonlyArray<string>>> = {
   key: ["keyup"],
   button: ["mouseup", "pointerup", "click", "auxclick", "contextmenu"],
   wheel: ["wheel"],
@@ -53,12 +53,16 @@ export function listenForKeys(
   let timer: ReturnType<typeof setTimeout> | undefined
   const swallow = (event: Event) => {
     // Without its pointer event's default a browser sends no mouse event at all.
-    if (event.type !== "pointerdown") event.preventDefault()
+    if (event.type !== "pointerdown") {
+      event.preventDefault()
+    }
     event.stopImmediatePropagation()
   }
   const remove = () => {
     clearTimeout(timer)
-    for (const name of inputs) target.removeEventListener(name, take, { capture: true })
+    for (const name of inputs) {
+      target.removeEventListener(name, take, { capture: true })
+    }
     target.removeEventListener("blur", end)
   }
   const removeAfter = (delay: number) => {
@@ -66,47 +70,72 @@ export function listenForKeys(
     timer = setTimeout(remove, delay)
   }
   const stop = () => {
-    if (!listening) return
+    if (!listening) {
+      return
+    }
     listening = false
-    if (last === null) remove()
-    else removeAfter(last === "wheel" ? release.afterWheel : release.atMost)
+    if (last === null) {
+      remove()
+    } else {
+      removeAfter(last === "wheel" ? release.afterWheel : release.atMost)
+    }
   }
   const end = () => {
-    if (!listening) return
+    if (!listening) {
+      return
+    }
     stop()
     ended()
   }
   const tell = (input: Input, press: Heard) => {
     last = input
-    if (heard(press)) stop()
+    if (heard(press)) {
+      stop()
+    }
   }
   function take(event: Event) {
     if (!listening) {
-      if (last === null || !tail[last].includes(event.type)) return
+      if (last === null || !tail[last].includes(event.type)) {
+        return
+      }
       swallow(event)
-      if (event.type === "keyup") remove()
-      if (event.type === "mouseup") removeAfter(release.afterButton)
+      if (event.type === "keyup") {
+        remove()
+      }
+      if (event.type === "mouseup") {
+        removeAfter(release.afterButton)
+      }
       return
     }
-    if (own(event)) return
+    if (own(event)) {
+      return
+    }
     swallow(event)
     if (event.type === "keydown" && isKey(event)) {
-      if (event.repeat) return
+      if (event.repeat) {
+        return
+      }
       last = "key"
-      if (event.code === "Escape") return end()
+      if (event.code === "Escape") {
+        return end()
+      }
       tell("key", {
         key: keyFromEvent(event),
         code: event.code,
         label: event.key.length === 1 ? event.key.toUpperCase() : null,
       })
-    } else if (event.type === "mousedown" && isPress(event))
+    } else if (event.type === "mousedown" && isPress(event)) {
       tell("button", { key: keyFromButton(event.button), code: null, label: null })
-    else if (event.type === "wheel" && isWheel(event)) {
+    } else if (event.type === "wheel" && isWheel(event)) {
       const key = keyFromWheel(event.deltaY)
-      if (key !== null) tell("wheel", { key, code: null, label: null })
+      if (key !== null) {
+        tell("wheel", { key, code: null, label: null })
+      }
     }
   }
-  for (const name of inputs) target.addEventListener(name, take, { capture: true, passive: false })
+  for (const name of inputs) {
+    target.addEventListener(name, take, { capture: true, passive: false })
+  }
   target.addEventListener("blur", end)
   return stop
 }

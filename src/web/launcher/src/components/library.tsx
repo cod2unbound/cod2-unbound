@@ -101,7 +101,7 @@ function useHash(): string {
 const pill =
   "glass flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-capsule px-4 text-control font-semibold text-foreground outline-none hover:text-heading focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-ring/75 [&_svg]:size-4"
 
-const save = (items: readonly LibraryItem[]) => void saveEach(items.map(({ file }) => file))
+const save = (items: ReadonlyArray<LibraryItem>) => void saveEach(items.map(({ file }) => file))
 
 /* What a player can do with a recording or a screenshot, wherever it is shown. */
 interface Actions {
@@ -109,7 +109,7 @@ interface Actions {
   readonly watch: (item: LibraryItem, time?: number) => Promise<void>
   readonly rename: (item: LibraryItem) => void
   /** Asks first. Whether they are gone. */
-  readonly remove: (items: readonly LibraryItem[]) => Promise<boolean>
+  readonly remove: (items: ReadonlyArray<LibraryItem>) => Promise<boolean>
 }
 
 function useFreshLists() {
@@ -118,7 +118,9 @@ function useFreshLists() {
     let waiting: AbortController | null = null
     const load = async () => {
       await library.load()
-      if (!files.gameIsRunning || waiting?.signal.aborted === false) return
+      if (!files.gameIsRunning || waiting?.signal.aborted === false) {
+        return
+      }
       waiting = new AbortController()
       const { signal } = waiting
       if (await files.whenFree(signal)) {
@@ -127,7 +129,9 @@ function useFreshLists() {
       }
     }
     const look = () => {
-      if (document.visibilityState === "visible") void load()
+      if (document.visibilityState === "visible") {
+        void load()
+      }
     }
     void load()
     document.addEventListener("visibilitychange", look)
@@ -147,7 +151,7 @@ export function LibraryPage({ launcher, onWatch }: LibraryProps) {
   const page = useStore(launcher.page)
   const { demos, screenshots, matches, status } = state
   const showsMatches = features.matchSummaries || matches.length > 0
-  const tabs: readonly LibraryTab[] = showsMatches
+  const tabs: ReadonlyArray<LibraryTab> = showsMatches
     ? ["matches", "demos", "screenshots"]
     : ["demos", "screenshots"]
   const shown = tabs.includes(tab) ? tab : "demos"
@@ -161,13 +165,20 @@ export function LibraryPage({ launcher, onWatch }: LibraryProps) {
   useFreshLists()
   useEffect(() => {
     const sent = takeSent()
-    if (sent.length > 0) void library.add(sent)
+    if (sent.length > 0) {
+      void library.add(sent)
+    }
   }, [])
 
   useEffect(() => {
-    if (status !== "ready") return
-    if (recording === null) library.closeRecording()
-    else void library.openRecording(recording)
+    if (status !== "ready") {
+      return
+    }
+    if (recording === null) {
+      library.closeRecording()
+    } else {
+      void library.openRecording(recording)
+    }
   }, [demos, recording, status])
   // What was said, and what was chosen, belongs to the place it was about.
   useEffect(() => {
@@ -183,8 +194,11 @@ export function LibraryPage({ launcher, onWatch }: LibraryProps) {
 
   const actions: Actions = {
     open: ({ kind, name }) => {
-      if (kind === "demo") location.hash = recordingHash(name)
-      else setViewing(name)
+      if (kind === "demo") {
+        location.hash = recordingHash(name)
+      } else {
+        setViewing(name)
+      }
     },
     watch: async (item, time = 0) => {
       if (await library.gameRuns()) {
@@ -192,14 +206,20 @@ export function LibraryPage({ launcher, onWatch }: LibraryProps) {
         return
       }
       const recording = await library.prepare(item, time)
-      if (recording) onWatch(recording)
+      if (recording) {
+        onWatch(recording)
+      }
     },
     rename: setRenaming,
     remove: async (removed) => {
       const [item] = removed
-      if (!item || !(await confirm(questionFor(removed)))) return false
+      if (!item || !(await confirm(questionFor(removed)))) {
+        return false
+      }
       const gone = await library.remove(removed)
-      if (gone && item.kind === "demo" && item.name === recording) location.replace(tabHash("demos"))
+      if (gone && item.kind === "demo" && item.name === recording) {
+        location.replace(tabHash("demos"))
+      }
       return gone
     },
   }
@@ -210,14 +230,18 @@ export function LibraryPage({ launcher, onWatch }: LibraryProps) {
       action: "Delete Summaries",
       danger: true,
     })
-    if (!sure) return
+    if (!sure) {
+      return
+    }
     const problem = await deleteSummaries().then(
       () => null,
       (error: unknown) => wordsOf(error, "Try again.")
     )
     await library.load()
     void launcher.lookAtMatches()
-    if (problem !== null) library.note(problem)
+    if (problem !== null) {
+      library.note(problem)
+    }
   }
 
   const { title, sub } = headings[shown]
@@ -300,7 +324,9 @@ export function LibraryPage({ launcher, onWatch }: LibraryProps) {
                   disabled={picked.length === 0}
                   onClick={() =>
                     void actions.remove(picked).then((gone) => {
-                      if (gone) setChosen(null)
+                      if (gone) {
+                        setChosen(null)
+                      }
                     })
                   }
                 >
@@ -323,7 +349,9 @@ export function LibraryPage({ launcher, onWatch }: LibraryProps) {
         onChange={(event) => {
           const files = [...(event.target.files ?? [])]
           event.target.value = ""
-          if (files.length > 0) void library.add(files)
+          if (files.length > 0) {
+            void library.add(files)
+          }
         }}
       />
       {recording !== null && status === "ready" ? (
@@ -344,7 +372,9 @@ export function LibraryPage({ launcher, onWatch }: LibraryProps) {
             )
           }
           onWatch={(time) => {
-            if (known) void actions.watch(known, time)
+            if (known) {
+              void actions.watch(known, time)
+            }
           }}
           onRetry={() => void library.openRecording(recording)}
           onMap={() => void library.openMap()}
@@ -417,7 +447,9 @@ export function LibraryPage({ launcher, onWatch }: LibraryProps) {
       )}
       <DropToAdd
         onFiles={(dropped) => {
-          if (shown !== "demos" || recording !== null) location.hash = tabHash("demos")
+          if (shown !== "demos" || recording !== null) {
+            location.hash = tabHash("demos")
+          }
           void library.add(dropped)
         }}
       />
@@ -427,8 +459,9 @@ export function LibraryPage({ launcher, onWatch }: LibraryProps) {
           onClose={() => setRenaming(null)}
           onRename={async (typed) => {
             const { name, problem } = await library.rename(renaming, typed)
-            if (name !== null && recording === renaming.name && name !== recording)
+            if (name !== null && recording === renaming.name && name !== recording) {
               location.replace(recordingHash(name))
+            }
             return problem
           }}
         />
@@ -443,11 +476,11 @@ export function LibraryPage({ launcher, onWatch }: LibraryProps) {
       )}
       {viewed >= 0 && (
         <ScreenshotSheet
-          shot={screenshots[viewed]!}
-          title={titleOf(screenshots[viewed]!)}
-          onCopy={() => copyImage(screenshots[viewed]!.file)}
-          onSave={() => save([screenshots[viewed]!])}
-          onDelete={() => void actions.remove([screenshots[viewed]!])}
+          shot={screenshots[viewed]}
+          title={titleOf(screenshots[viewed])}
+          onCopy={() => copyImage(screenshots[viewed].file)}
+          onSave={() => save([screenshots[viewed]])}
+          onDelete={() => void actions.remove([screenshots[viewed]])}
           onStep={(step) => setViewing(screenshots[viewed + step]?.name ?? viewing)}
           onClose={() => setViewing(null)}
         />
@@ -456,11 +489,11 @@ export function LibraryPage({ launcher, onWatch }: LibraryProps) {
   )
 }
 
-function questionFor(items: readonly LibraryItem[]) {
+function questionFor(items: ReadonlyArray<LibraryItem>) {
   const [item] = items
   const kind = item?.kind === "screenshot" ? "screenshot" : "recording"
   const first = { label: "Save to Computer…", run: () => save(items) }
-  if (items.length > 1)
+  if (items.length > 1) {
     return {
       title: `Delete ${items.length} ${kind}s?`,
       body: `${totalSize(items)}. They are deleted from this browser for good. Save them to your computer first if you want to keep them.`,
@@ -468,13 +501,15 @@ function questionFor(items: readonly LibraryItem[]) {
       danger: true,
       first,
     }
-  if (kind === "screenshot")
+  }
+  if (kind === "screenshot") {
     return {
       title: "Delete this screenshot?",
       body: "It is deleted from this browser for good.",
       action: "Delete",
       danger: true,
     }
+  }
   return {
     title: `Delete “${cleanName(item?.name ?? "", 200)}”?`,
     body: "It is deleted from this browser for good. Save it to your computer first if you want to keep it.",
@@ -522,7 +557,9 @@ function Note({
 /** Whether the picture is on the clipboard. A clipboard takes PNG, so a photo is turned into one. */
 async function copyImage(file: File): Promise<boolean> {
   const png = async (): Promise<Blob> => {
-    if (file.type === "image/png") return file
+    if (file.type === "image/png") {
+      return file
+    }
     const picture = await createImageBitmap(file)
     const canvas = new OffscreenCanvas(picture.width, picture.height)
     canvas.getContext("2d")?.drawImage(picture, 0, 0)
@@ -561,7 +598,7 @@ function Matches({
   on,
   onTurnOn,
 }: {
-  matches: readonly MatchSummary[]
+  matches: ReadonlyArray<MatchSummary>
   on: boolean
   onTurnOn: () => void
 }) {
@@ -571,7 +608,7 @@ function Matches({
       Turn On in Settings…
     </Button>
   )
-  if (history === "off")
+  if (history === "off") {
     return (
       <Empty title="Match summaries are off" className="pbs-32">
         <p className="t-sub m-0 max-w-105">
@@ -580,7 +617,8 @@ function Matches({
         <div className="mbs-2">{turnOn}</div>
       </Empty>
     )
-  if (history === "empty")
+  }
+  if (history === "empty") {
     return (
       <Empty title="No matches yet" className="pbs-32">
         <p className="t-sub m-0 max-w-105">
@@ -590,6 +628,7 @@ function Matches({
         <FindServer />
       </Empty>
     )
+  }
   return (
     <>
       {history === "offWithHistory" && (
@@ -681,7 +720,9 @@ const steps = [
 
 /** What a row says under the file's name, for a screen reader too. */
 function placeOf({ mapHint }: LibraryItem, header: RecordingHeader | null): string {
-  if (header) return recordingPlace(header.map, header.mode)
+  if (header) {
+    return recordingPlace(header.map, header.mode)
+  }
   return [mapHint === null ? null : mapName(mapHint), "Recorded match"].filter(Boolean).join(" · ")
 }
 
@@ -769,13 +810,13 @@ function Demos({
   onChoose,
   onAdd,
 }: {
-  demos: readonly LibraryItem[]
+  demos: ReadonlyArray<LibraryItem>
   actions: Actions
   chosen: Chosen
   onChoose: (chosen: Chosen) => void
   onAdd: () => void
 }) {
-  if (demos.length === 0)
+  if (demos.length === 0) {
     return (
       <Empty title="No recordings" className="pbs-32">
         <p className="t-sub m-0 max-w-105">
@@ -798,6 +839,7 @@ function Demos({
         </Button>
       </Empty>
     )
+  }
   return (
     <>
       <div aria-hidden className={listHead}>
@@ -889,12 +931,12 @@ function Screenshots({
   chosen,
   onChoose,
 }: {
-  screenshots: readonly LibraryItem[]
+  screenshots: ReadonlyArray<LibraryItem>
   actions: Actions
   chosen: Chosen
   onChoose: (chosen: Chosen) => void
 }) {
-  if (screenshots.length === 0)
+  if (screenshots.length === 0) {
     return (
       <Empty title="No screenshots" className="pbs-32">
         <p className="t-sub m-0 max-w-105">
@@ -903,6 +945,7 @@ function Screenshots({
         <FindServer />
       </Empty>
     )
+  }
   return (
     <>
       <ul className="m-0 grid list-none grid-cols-4 gap-4.5 p-0 max-md:grid-cols-2">

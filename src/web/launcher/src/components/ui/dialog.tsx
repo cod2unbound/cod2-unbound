@@ -53,7 +53,9 @@ function DialogPopup(props: DialogPrimitive.Popup.Props) {
   const panel = React.useRef<HTMLDivElement>(null)
   // The focus can start on a button at the end. A long sheet still opens at its title.
   React.useEffect(() => {
-    if (panel.current) openers.set(panel.current, opener)
+    if (panel.current) {
+      openers.set(panel.current, opener)
+    }
     const opened = requestAnimationFrame(() => requestAnimationFrame(() => panel.current?.scrollTo(0, 0)))
     return () => cancelAnimationFrame(opened)
   }, [opener])

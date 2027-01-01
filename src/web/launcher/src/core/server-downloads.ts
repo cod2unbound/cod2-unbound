@@ -21,10 +21,14 @@ function readRecord(record: Uint8Array): ReadonlyMap<string, number> {
   const noted = new Map<string, number>()
   // The last piece is a line that the game has not finished.
   const [first, ...lines] = latin1(record).split("\n").slice(0, -1)
-  if (first !== header) return noted
+  if (first !== header) {
+    return noted
+  }
   for (const line of lines) {
     const [, size, path] = line.length > lineLimit ? [] : (/^(\d+) (.+)$/s.exec(line) ?? [])
-    if (size === undefined || path === undefined || !Number.isSafeInteger(Number(size))) continue
+    if (size === undefined || path === undefined || !Number.isSafeInteger(Number(size))) {
+      continue
+    }
     try {
       noted.set(
         decoder.decode(Uint8Array.from(path, (letter) => letter.charCodeAt(0))).toLowerCase(),
@@ -40,21 +44,25 @@ function readRecord(record: Uint8Array): ReadonlyMap<string, number> {
 export function serverDownloads(
   record: Uint8Array,
   files: Iterable<StoredFile>,
-  limit = 2_000
-): readonly StoredFile[] {
+  limit = 2000
+): ReadonlyArray<StoredFile> {
   const noted = readRecord(record)
-  const found: { file: StoredFile; folder: string; name: string }[] = []
+  const found: Array<{ file: StoredFile; folder: string; name: string }> = []
   for (const file of files) {
     const parts = file.path.split("/")
     const name = parts.at(-1)!
-    if (noted.get(file.path.toLowerCase()) !== file.bytes || parts.length < 2 || parts.length > 4) continue
+    if (noted.get(file.path.toLowerCase()) !== file.bytes || parts.length < 2 || parts.length > 4) {
+      continue
+    }
     if (
       parts.some((part) => part.startsWith(".") || !isSafeFileName(part)) ||
-      launcherFolders.includes(parts[0]!.toLowerCase())
-    )
+      launcherFolders.includes(parts[0].toLowerCase())
+    ) {
       continue
-    if (hasIwdEnding(name) && !isStockArchive(name))
+    }
+    if (hasIwdEnding(name) && !isStockArchive(name)) {
       found.push({ file, folder: parts.slice(0, -1).join("/"), name })
+    }
   }
   const isMain = (folder: string): number => (folder.toLowerCase() === "main" ? 0 : 1)
   return found
@@ -68,7 +76,7 @@ export function serverDownloads(
     .map(({ file }) => file)
 }
 
-export const downloadsSummary = (files: readonly StoredFile[]): string =>
+export const downloadsSummary = (files: ReadonlyArray<StoredFile>): string =>
   files.length === 0
     ? "None yet. Maps and mods the game downloads from servers you join show up here."
     : `${fileCount(files.length)} · ${fileSize(files.reduce((sum, file) => sum + file.bytes, 0))}, from servers you joined`

@@ -22,7 +22,7 @@ export interface ReportServer {
   readonly joinPassword: string
   readonly adminPassword: string
   readonly config: ReportFile | null
-  readonly logs: readonly ReportFile[]
+  readonly logs: ReadonlyArray<ReportFile>
 }
 
 export interface ReportInput {
@@ -34,18 +34,18 @@ export interface ReportInput {
   readonly details: string
   readonly keyStored: boolean
   /** The game archives the launcher needs, null for one that is missing. */
-  readonly archives: readonly { readonly name: string; readonly bytes: number | null }[]
+  readonly archives: ReadonlyArray<{ readonly name: string; readonly bytes: number | null }>
   /** The extra launch options, which can set a password. */
   readonly launchOptions: string
   /** Newest first. */
-  readonly logs: readonly ReportFile[]
+  readonly logs: ReadonlyArray<ReportFile>
   /** What the game kept of the minutes before an error or a crash. */
-  readonly lastMinutes: readonly ReportFile[]
-  readonly crashes: readonly ReportFile[]
-  readonly servers: readonly ReportServer[]
-  readonly loadouts: readonly { readonly name: string; readonly config: ReportFile }[]
+  readonly lastMinutes: ReadonlyArray<ReportFile>
+  readonly crashes: ReadonlyArray<ReportFile>
+  readonly servers: ReadonlyArray<ReportServer>
+  readonly loadouts: ReadonlyArray<{ readonly name: string; readonly config: ReportFile }>
   /** The launcher's own JSON files: its settings and the list of servers. */
-  readonly settings: readonly ReportFile[]
+  readonly settings: ReadonlyArray<ReportFile>
 }
 
 export interface ProblemReport {
@@ -75,7 +75,9 @@ function configText(data: Uint8Array): string {
 
 /** A log's last bytes, from a whole line on. */
 function endOf(data: Uint8Array): { text: string; cut: boolean } {
-  if (data.length <= logLimit) return { text: utf8Text(data), cut: false }
+  if (data.length <= logLimit) {
+    return { text: utf8Text(data), cut: false }
+  }
   const end = data.subarray(data.length - logLimit)
   return { text: utf8Text(end.subarray(end.indexOf(10) + 1)), cut: true }
 }
@@ -140,17 +142,19 @@ export async function problemReport(
   }
   await step(0)
   const blanker = blankerFor(input)
-  const entries: { name: string; data: Uint8Array; modified: Date }[] = []
-  const shortened: string[] = []
-  const unread: string[] = []
-  const withheld: string[] = []
+  const entries: Array<{ name: string; data: Uint8Array; modified: Date }> = []
+  const shortened: Array<string> = []
+  const unread: Array<string> = []
+  const withheld: Array<string> = []
   const used = new Set([reportWords.aboutName])
 
   // Two servers may share a name, and two names may blank to one.
   const unique = (path: string): string => {
     const [, start = path, ending = ""] = /^(.*)(\.[^./]*)$/s.exec(path) ?? []
     let result = path
-    for (let number = 2; used.has(result.toLowerCase()); number++) result = `${start} ${number}${ending}`
+    for (let number = 2; used.has(result.toLowerCase()); number++) {
+      result = `${start} ${number}${ending}`
+    }
     used.add(result.toLowerCase())
     return result
   }
@@ -169,10 +173,15 @@ export async function problemReport(
     try {
       text = data && blank(data)
     } catch (error) {
-      if (!(error instanceof SyntaxError)) throw error
+      if (!(error instanceof SyntaxError)) {
+        throw error
+      }
     }
-    if (text === null) unread.push(unique(path))
-    else add(path, text, file.modified)
+    if (text === null) {
+      unread.push(unique(path))
+    } else {
+      add(path, text, file.modified)
+    }
   }
   const addLog = (folder: string, file: ReportFile): void => {
     if (file.data === null) {
@@ -181,7 +190,9 @@ export async function problemReport(
     }
     const { text, cut } = endOf(file.data)
     const name = add(folder + file.name, blanker.log(text), file.modified)
-    if (name !== null && cut) shortened.push(name)
+    if (name !== null && cut) {
+      shortened.push(name)
+    }
   }
 
   await step(1)
@@ -189,24 +200,31 @@ export async function problemReport(
   const servers = input.servers.map((server) => {
     const start = blanker.folderName(server.name, "Server")
     let folder = start
-    for (let number = 2; taken.has(folder.toLowerCase()); number++) folder = `${start} ${number}`
+    for (let number = 2; taken.has(folder.toLowerCase()); number++) {
+      folder = `${start} ${number}`
+    }
     taken.add(folder.toLowerCase())
     return { ...server, folder }
   })
   add("facts.txt", blanker.text(factsText(input)), now)
-  for (const file of input.settings) addFile(`settings/${file.name}`, file, (data) => blanker.json(data))
-  for (const { name, config } of input.loadouts)
+  for (const file of input.settings) {
+    addFile(`settings/${file.name}`, file, (data) => blanker.json(data))
+  }
+  for (const { name, config } of input.loadouts) {
     addFile(`settings/loadouts/${blanker.folderName(name, "Loadout")}/config_mp.cfg`, config, (data) =>
       blanker.config(configText(data))
     )
-  for (const { folder, config } of servers)
-    if (config !== null)
+  }
+  for (const { folder, config } of servers) {
+    if (config !== null) {
       addFile(`settings/hosting/${folder}/${serverConfigName}`, config, (data) =>
         blanker.serverConfig(configText(data))
       )
+    }
+  }
 
   await step(2)
-  const newest = (files: readonly ReportFile[]): readonly ReportFile[] =>
+  const newest = (files: ReadonlyArray<ReportFile>): ReadonlyArray<ReportFile> =>
     files.toSorted((left, right) => compareText(right.name, left.name)).slice(0, sessionLimit)
   const logs = [
     ...newest(input.logs).map((file) => ({ folder: "logs/game/", file })),
@@ -237,8 +255,9 @@ export async function problemReport(
   const directory = await IwdDirectory.open(new Blob([data as Uint8Array<ArrayBuffer>]))
   for (const entry of entries) {
     const text = await directory?.text(entry.name, Number.MAX_SAFE_INTEGER)
-    if (typeof text !== "string" || !sameBytes(utf8Bytes(text), entry.data))
+    if (typeof text !== "string" || !sameBytes(utf8Bytes(text), entry.data)) {
       throw new Error(reportWords.failedTitle)
+    }
   }
   signal?.throwIfAborted()
   return { data, contents }

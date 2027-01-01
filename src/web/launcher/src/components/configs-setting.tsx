@@ -64,7 +64,9 @@ export function ExpertRow({
   const byServer = setting.variants[dialect]?.serverControlled === true
 
   useEffect(() => {
-    if (!found) return
+    if (!found) {
+      return
+    }
     row.current?.scrollIntoView({ block: "center" })
     row.current?.focus({ preventScroll: true })
   }, [found])
@@ -138,7 +140,9 @@ export function ExpertRow({
           }
           disabled={disabled || !state.changed || spec.launcherOwned || reset === null}
           onClick={() => {
-            if (reset) onChange(reset)
+            if (reset) {
+              onChange(reset)
+            }
           }}
         >
           <Undo2Icon aria-hidden />

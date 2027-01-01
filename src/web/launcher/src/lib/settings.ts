@@ -35,7 +35,7 @@ function fields(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" ? { ...value } : {}
 }
 
-export const downloadLimits = [512, 1024, 2048, 4096, 8192, 16384]
+export const downloadLimits = [512, 1024, 2048, 4096, 8192, 16_384]
 export const validLimit = (value: unknown) =>
   typeof value === "number" && downloadLimits.includes(value) ? value : 0
 export const limitName = (value: number) => (value < 1024 ? value + " MB" : value / 1024 + " GB")
@@ -79,7 +79,9 @@ export class LauncherSettings {
 
   private read() {
     const value: unknown = JSON.parse(this.env.localStorage.getItem(this.key) || "{}")
-    if (!value || typeof value !== "object") throw Error("Invalid saved settings.")
+    if (!value || typeof value !== "object") {
+      throw Error("Invalid saved settings.")
+    }
     return fields(value)
   }
 
@@ -88,7 +90,9 @@ export class LauncherSettings {
     return () => this.listeners.delete(listener)
   }
   emit() {
-    for (const listener of this.listeners) listener()
+    for (const listener of this.listeners) {
+      listener()
+    }
   }
 
   /* Page settings never reach the game. Unknown values fall back to the defaults. */
@@ -135,7 +139,9 @@ export class LauncherSettings {
 
   cancelImport() {
     const current = this.read()
-    if (!current.pending) return
+    if (!current.pending) {
+      return
+    }
     const configName = typeof current.previousConfigName === "string" ? current.previousConfigName : ""
     this.save(this.launchSettings(current), null, { ...this.pageSettings(current.page), configName })
   }
@@ -154,7 +160,9 @@ export class LauncherSettings {
       page = { ...page, configName: this.pageSettings(this.read().page).configName }
     }
     // A version change or an old settings window must not re-enable cleanup.
-    if (page.downloadLimit === undefined) page = { ...page, downloadLimit: this.storedLimit() }
+    if (page.downloadLimit === undefined) {
+      page = { ...page, downloadLimit: this.storedLimit() }
+    }
     // A replacement is only queued. Remember the last applied name across
     // further file choices and page reloads until the game consumes the queue.
     let previousConfigName

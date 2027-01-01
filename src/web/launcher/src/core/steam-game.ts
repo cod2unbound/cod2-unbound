@@ -15,7 +15,7 @@ const languages: Readonly<Record<SteamLanguage, number>> = {
   italian: 2639,
 }
 
-export const steamParts = (language: SteamLanguage): readonly number[] => [...shared, languages[language]]
+export const steamParts = (language: SteamLanguage): ReadonlyArray<number> => [...shared, languages[language]]
 
 export interface WantedFile {
   readonly part: number
@@ -27,14 +27,17 @@ export interface WantedFile {
  * later one, as Steam lays them over each other.
  */
 export function wantedFiles(
-  parts: ReadonlyMap<number, readonly SteamFile[]>,
+  parts: ReadonlyMap<number, ReadonlyArray<SteamFile>>,
   wanted: (path: string) => boolean
-): WantedFile[] {
+): Array<WantedFile> {
   const files = new Map<string, WantedFile>()
-  for (const [part, list] of parts)
+  for (const [part, list] of parts) {
     for (const file of list) {
       const path = file.path.replace(/^main\//i, "main/")
-      if (file.size > 0 && wanted(path)) files.set(path.toLowerCase(), { part, file: { ...file, path } })
+      if (file.size > 0 && wanted(path)) {
+        files.set(path.toLowerCase(), { part, file: { ...file, path } })
+      }
     }
+  }
   return [...files.values()].toSorted((left, right) => (left.file.path < right.file.path ? -1 : 1))
 }

@@ -13,7 +13,9 @@ export function joinCode(address: string): string | null {
   const [, host = "", port = ""] = /^([\d.]+):(\d{1,5})$/.exec(address) ?? []
   const number = hostNumber(host)
   const door = BigInt(port)
-  if (number === null || !canServe(number) || door === 0n || door > 65535n) return null
+  if (number === null || !canServe(number) || door === 0n || door > 65_535n) {
+    return null
+  }
   const usual = door === usualPort
   const held = usual ? number : (number << 16n) | door
   const count = usual ? 8 : 12
@@ -22,7 +24,9 @@ export function joinCode(address: string): string | null {
   for (let place = 1; place <= count; place++) {
     code = digits.charAt(Number(value & 31n)) + code
     value >>= 5n
-    if (place % 4 === 0 && place < count) code = `-${code}`
+    if (place % 4 === 0 && place < count) {
+      code = `-${code}`
+    }
   }
   return code
 }
@@ -31,19 +35,23 @@ export function joinCode(address: string): string | null {
  *  an empty address when it is, but no server can have it. */
 export function readJoinCode(text: string): { address: string } | null {
   const letters = text
-    .replace(/[\t\n\r \u00a0\u2010-\u2015\u2212-]/g, "")
-    .replace(/[IiLl]/g, "1")
-    .replace(/[Oo]/g, "0")
-  if (!/^(?:[0-9A-Za-z]{8}|[0-9A-Za-z]{12})$/.test(letters) || /[Uu]/.test(letters)) return null
+    .replaceAll(/[\t\n\r \u00a0\u2010-\u2015\u2212-]/g, "")
+    .replaceAll(/[IiLl]/g, "1")
+    .replaceAll(/[Oo]/g, "0")
+  if (!/^(?:[0-9A-Za-z]{8}|[0-9A-Za-z]{12})$/.test(letters) || /[Uu]/.test(letters)) {
+    return null
+  }
   let value = 0n
-  for (const letter of letters.toUpperCase()) value = (value << 5n) | BigInt(digits.indexOf(letter))
+  for (const letter of letters.toUpperCase()) {
+    value = (value << 5n) | BigInt(digits.indexOf(letter))
+  }
   const usual = letters.length === 8
   const held = value >> BigInt(letters.length)
   const host = usual ? held : held >> 16n
-  const port = usual ? usualPort : held & 0xffffn
+  const port = usual ? usualPort : held & 0xff_ffn
   // The usual port has the short code only, so that a server has one code.
   const right =
-    (value & (usual ? 0xffn : 0xfffn)) === check(held, usual) &&
+    (value & (usual ? 0xffn : 0xf_ffn)) === check(held, usual) &&
     port !== 0n &&
     (usual || port !== usualPort) &&
     canServe(host)
@@ -58,10 +66,10 @@ export function isPrivateAddress(address: string): boolean {
   return (
     host !== null &&
     (host >> 24n === 10n ||
-      host >> 20n === 0xac1n ||
-      host >> 16n === 0xc0a8n ||
-      host >> 16n === 0xa9fen ||
-      host >> 22n === 0x191n)
+      host >> 20n === 0xa_c1n ||
+      host >> 16n === 0xc0_a8n ||
+      host >> 16n === 0xa9_fen ||
+      host >> 22n === 0x1_91n)
   )
 }
 
@@ -73,18 +81,22 @@ function canServe(host: bigint): boolean {
 
 function hostNumber(text: string): bigint | null {
   const parts = text.split(".")
-  if (parts.length !== 4 || parts.some((part) => !/^\d{1,5}$/.test(part) || Number(part) > 255)) return null
+  if (parts.length !== 4 || parts.some((part) => !/^\d{1,5}$/.test(part) || Number(part) > 255)) {
+    return null
+  }
   return parts.reduce((host, part) => (host << 8n) | BigInt(part), 0n)
 }
 
 /** The remainder of a division without carries (a CRC), the highest bit first. */
 function check(value: bigint, usual: boolean): bigint {
-  const [bits, divisor, width] = usual ? [32n, 0x07n, 8n] : [48n, 0x80fn, 12n]
+  const [bits, divisor, width] = usual ? [32n, 0x07n, 8n] : [48n, 0x8_0fn, 12n]
   let rest = 0n
   for (let bit = bits - 1n; bit >= 0n; bit--) {
     const carry = ((rest >> (width - 1n)) ^ (value >> bit)) & 1n
     rest = (rest << 1n) & ((1n << width) - 1n)
-    if (carry === 1n) rest ^= divisor
+    if (carry === 1n) {
+      rest ^= divisor
+    }
   }
   return rest
 }

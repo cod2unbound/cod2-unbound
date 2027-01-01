@@ -32,7 +32,7 @@ export const exportName = (recording: string, kind: ExportKind): string =>
 /** Text for a spreadsheet's cell. A name can come from a stranger: one that begins like a formula, or goes on like one
  *  after something a spreadsheet may split at, gets an apostrophe before that place, which makes it text. */
 export const tableCell = (text: string): string =>
-  `"${text.replace(/(^|[,;|\t]) *(?=[=+\-@＝＋－＠])/g, "$&'").replaceAll('"', '""')}"`
+  `"${text.replaceAll(/(^|[,;|\t]) *(?=[=+\-@＝＋－＠])/g, "$&'").replaceAll('"', '""')}"`
 
 const whole = (count: Count | null): number | null => (count === null || count.atLeast ? null : count.value)
 const least = (count: Count | null): number | null => (count === null || !count.atLeast ? null : count.value)
@@ -119,9 +119,11 @@ function json(
   recording: string,
   includeChat = false
 ): string {
-  if (facts === null) return ""
+  if (facts === null) {
+    return ""
+  }
   const maps = page.parts.map((shown) => {
-    const part = facts.parts[shown.id]!
+    const part = facts.parts[shown.id]
     return {
       map: clean(part.map),
       mapName: plainName(shown.mapName),
@@ -139,7 +141,7 @@ function json(
         axis,
       })),
       kills: part.kills.map((kill, index) => {
-        const { weapon } = shown.kills[index]!
+        const { weapon } = shown.kills[index]
         return {
           time: kill.time,
           round: kill.round,

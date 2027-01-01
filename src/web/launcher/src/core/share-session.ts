@@ -80,18 +80,21 @@ export function withdrawalNotice(
 ): ConfigShareNotice {
   const failed = (message: string): ConfigShareNotice =>
     notice("error", message, `Couldn’t stop sharing ${loadout}`)
-  if (reply === "forbidden")
+  if (reply === "forbidden") {
     return failed(
       "cod2unbound.com doesn’t recognise this request any more, so nothing was taken back. To have the setup removed, use Ask to remove or correct this setup on its page in Player Setups."
     )
-  if (reply === "unreachable")
+  }
+  if (reply === "unreachable") {
     return failed(
       "Couldn’t reach cod2unbound.com, so the setup is still shared. Check your connection, then choose Stop sharing again."
     )
-  if (!forgotten)
+  }
+  if (!forgotten) {
     return failed(
       "The request was taken back, but this browser couldn’t update its record. Check that it still has storage for this site."
     )
+  }
   return notice(
     "success",
     "",
@@ -110,7 +113,9 @@ export function shareStatus(
   record: ConfigShareRecord | null,
   snapshot: ConfigDirectorySnapshot | null
 ): ConfigShareStatus {
-  if (!record) return { phase: "notShared" }
+  if (!record) {
+    return { phase: "notShared" }
+  }
   const entry = snapshot?.index.entries.find(
     (item) => item.sha256 === record.sha256 && item.sourceUrl === record.url
   )
@@ -195,7 +200,9 @@ export class ConfigShareSession {
     app: string
   ): Promise<ConfigSharePublication | null> {
     const credit = shareName(name)
-    if (!this.canShare(id) || credit === null || prepared.problem) return null
+    if (!this.canShare(id) || credit === null || prepared.problem) {
+      return null
+    }
     const loadout = id.toLowerCase()
     this.#busy = { kind: "sharing", id: loadout }
     try {
@@ -204,14 +211,18 @@ export class ConfigShareSession {
         encodeShareRequest(shareRequest(prepared, credit, dialect, app)),
         shareReply
       )
-      if (reply.kind !== "sent") return { outcome: reply.kind, saved: false, url: null }
+      if (reply.kind !== "sent") {
+        return { outcome: reply.kind, saved: false, url: null }
+      }
       const record = { ...reply.receipt, sent: dayOf(this.#now()), sha256: prepared.digest, name: credit }
       this.#file = { name: credit, loadouts: new Map([...this.#file.loadouts, [loadout, record]]) }
       const saved = await this.#records.remember(loadout, record).then(
         () => true,
         () => false
       )
-      if (!saved) this.#unsaved.add(loadout)
+      if (!saved) {
+        this.#unsaved.add(loadout)
+      }
       return { outcome: "sent", saved, url: record.url }
     } finally {
       this.#busy = null
@@ -221,7 +232,9 @@ export class ConfigShareSession {
   async stop(id: string, displayName: string): Promise<ConfigShareNotice | null> {
     const loadout = id.toLowerCase()
     const record = this.#record(id)
-    if (!record || !this.canStop(id)) return null
+    if (!record || !this.canStop(id)) {
+      return null
+    }
     this.#busy = { kind: "stopping", id: loadout }
     try {
       const { kind } = await this.#send(
@@ -232,11 +245,12 @@ export class ConfigShareSession {
       const forgotten =
         (kind === "withdrawn" || kind === "removal") &&
         ((await this.#records.forget(loadout, record).catch(() => false)) || this.#unsaved.delete(loadout))
-      if (forgotten)
+      if (forgotten) {
         this.#file = {
           ...this.#file,
           loadouts: new Map([...this.#file.loadouts].filter(([item]) => item !== loadout)),
         }
+      }
       return withdrawalNotice(displayName, kind, forgotten)
     } finally {
       this.#busy = null

@@ -20,24 +20,22 @@ export interface ConfigOptimizerRule {
   readonly when: "outsideCompetitiveBand" | "different" | "greaterThan"
   readonly setting: string
   readonly suggest: Readonly<Partial<Record<ConfigDialect, string>>>
-  readonly additionalChanges?:
-    | readonly {
-        readonly setting: string
-        readonly suggest: Readonly<Partial<Record<ConfigDialect, string>>>
-      }[]
-    | null
+  readonly additionalChanges?: ReadonlyArray<{
+    readonly setting: string
+    readonly suggest: Readonly<Partial<Record<ConfigDialect, string>>>
+  }> | null
   readonly title: string
   readonly why: string
   readonly notice: string
   readonly evidence: string
-  readonly sources: readonly ConfigRuleSource[]
-  readonly tuneFor: readonly ConfigTuneFor[]
+  readonly sources: ReadonlyArray<ConfigRuleSource>
+  readonly tuneFor: ReadonlyArray<ConfigTuneFor>
 }
 
 export interface ConfigOptimizerData {
   readonly schemaVersion: number
   readonly version: string
-  readonly rules: readonly ConfigOptimizerRule[]
+  readonly rules: ReadonlyArray<ConfigOptimizerRule>
 }
 
 export interface ConfigCheckupMeasurements {
@@ -68,30 +66,30 @@ export interface ConfigCheckupSuggestion {
   readonly title: string
   readonly why: string
   readonly notice: string
-  readonly changes: readonly ConfigCheckupChange[]
-  readonly evidence: readonly {
+  readonly changes: ReadonlyArray<ConfigCheckupChange>
+  readonly evidence: ReadonlyArray<{
     readonly kind: "configuration" | "policy" | "inference"
     readonly detail: string
-  }[]
-  readonly sources: readonly ConfigRuleSource[]
+  }>
+  readonly sources: ReadonlyArray<ConfigRuleSource>
 }
 
 export interface ConfigCheckupReport {
   readonly profileId: string
   readonly expectedVersion: ConfigProfileVersion
-  readonly rulesetIds: readonly string[]
+  readonly rulesetIds: ReadonlyArray<string>
   readonly tuneFor: ConfigTuneFor
   readonly dialect: ConfigDialect
-  readonly suggestions: readonly ConfigCheckupSuggestion[]
-  readonly dials: readonly ConfigCheckupDial[]
-  readonly policy: readonly ConfigRuleEvaluation[]
-  readonly limitations: readonly string[]
+  readonly suggestions: ReadonlyArray<ConfigCheckupSuggestion>
+  readonly dials: ReadonlyArray<ConfigCheckupDial>
+  readonly policy: ReadonlyArray<ConfigRuleEvaluation>
+  readonly limitations: ReadonlyArray<string>
   readonly unresolvedScripts: boolean
 }
 
 export interface ConfigCheckupEdit {
   readonly document: ConfigDocument
-  readonly changes: readonly ConfigCheckupChange[]
+  readonly changes: ReadonlyArray<ConfigCheckupChange>
   readonly summary: string
 }
 
@@ -108,7 +106,9 @@ export class ConfigCheckup {
   readonly #optimizer: ConfigOptimizerData
 
   constructor(catalog: ConfigCatalog, rules: ConfigRules, optimizer: ConfigOptimizerData) {
-    if (optimizer.schemaVersion !== 1) throw Error(`Unsupported optimizer schema ${optimizer.schemaVersion}.`)
+    if (optimizer.schemaVersion !== 1) {
+      throw Error(`Unsupported optimizer schema ${optimizer.schemaVersion}.`)
+    }
     this.#catalog = catalog
     this.#rules = rules
     this.#optimizer = optimizer
@@ -116,7 +116,7 @@ export class ConfigCheckup {
 
   evaluate(
     profile: ConfigProfileRead,
-    rulesetIds: readonly string[],
+    rulesetIds: ReadonlyArray<string>,
     tuneFor: ConfigTuneFor,
     {
       dialect = profile.document.dialect,
@@ -132,16 +132,22 @@ export class ConfigCheckup {
     const limitations = [
       "Advice uses direct config values and cited code. Performance and compatibility beyond the listed rules are not assessed.",
     ]
-    if (!known) limitations.push("Unknown rules or a client-mode mismatch: compatibility is not assessed.")
-    if (script.unresolved)
+    if (!known) {
+      limitations.push("Unknown rules or a client-mode mismatch: compatibility is not assessed.")
+    }
+    if (script.unresolved) {
       limitations.push(
         "Scripts, external configs or parser diagnostics prevent a complete static review. Resolve them before applying advice."
       )
-    if (script.changedSettings.size > 0)
+    }
+    if (script.changedSettings.size > 0) {
       limitations.push(
         "Config commands or binds can change the listed settings; their runtime values are not assessed."
       )
-    if (typeof measurements.packetLossPercent !== "number") limitations.push("Packet loss: Not measured.")
+    }
+    if (typeof measurements.packetLossPercent !== "number") {
+      limitations.push("Packet loss: Not measured.")
+    }
 
     const covered = rules.bySetting(rulesetIds)
     const canChange = (name: string, value: string): boolean => {
@@ -171,26 +177,37 @@ export class ConfigCheckup {
         current === null ||
         number === null ||
         sameValues(current, proposed)
-      )
+      ) {
         return null
-      if (rule.when === "greaterThan" && number <= ruleNumber(proposed)!) return null
+      }
+      if (rule.when === "greaterThan" && number <= ruleNumber(proposed)!) {
+        return null
+      }
       if (rule.when === "outsideCompetitiveBand") {
         const minimum =
           covered
             .get(rule.setting.toLowerCase())
             ?.find(({ constraint }) => constraint.kind === "range" && constraint.maximum === 250)?.constraint
             .minimum ?? null
-        if (minimum === null || (number >= minimum && number <= 250 && Number.isInteger(number))) return null
+        if (minimum === null || (number >= minimum && number <= 250 && Number.isInteger(number))) {
+          return null
+        }
       }
-      const changes: ConfigCheckupChange[] = [
+      const changes: Array<ConfigCheckupChange> = [
         { setting: rule.setting, oldValue: current, newValue: proposed },
       ]
       for (const extra of rule.additionalChanges ?? []) {
         const oldValue = document.effectiveSetting(extra.setting)
         const newValue = extra.suggest[dialect]
-        if (newValue === undefined || script.changedSettings.has(extra.setting.toLowerCase())) return null
-        if (oldValue !== null && sameValues(oldValue, newValue)) continue
-        if (!canChange(extra.setting, newValue)) return null
+        if (newValue === undefined || script.changedSettings.has(extra.setting.toLowerCase())) {
+          return null
+        }
+        if (oldValue !== null && sameValues(oldValue, newValue)) {
+          continue
+        }
+        if (!canChange(extra.setting, newValue)) {
+          return null
+        }
         changes.push({ setting: extra.setting, oldValue, newValue })
       }
       const { id, area, title, why, notice, sources } = rule
@@ -220,19 +237,21 @@ export class ConfigCheckup {
       const disabled = matched.some(({ constraint }) => constraint.kind === "disabledCommand")
       const value = disabled ? (script.commands.has(name) ? "used" : null) : document.effectiveSetting(name)
       const result = rules.evaluate(name, value, rulesetIds, dialect)
-      if (!disabled && script.changedSettings.has(name))
+      if (!disabled && script.changedSettings.has(name)) {
         return {
           ...result,
           status: "unknown",
           reason: "A config or bind command can change this setting; its runtime value is not assessed.",
         }
-      if (script.unresolved && result.status !== "violation" && result.status !== "conflict")
+      }
+      if (script.unresolved && result.status !== "violation" && result.status !== "conflict") {
         return {
           ...result,
           status: "unknown",
           reason:
             "Only direct assignments are visible; unresolved scripts or parser diagnostics prevent a policy judgment.",
         }
+      }
       return result
     })
     const sensitivity = catalog.setting("sensitivity")
@@ -265,11 +284,15 @@ export class ConfigCheckup {
     ids: ReadonlySet<string>,
     current: ConfigProfileRead
   ): ConfigCheckupEdit {
-    if (ids.size === 0) throw Error("Choose at least one suggestion.")
-    if (!this.#rules.knowsSelection(report.rulesetIds, report.dialect))
+    if (ids.size === 0) {
+      throw Error("Choose at least one suggestion.")
+    }
+    if (!this.#rules.knowsSelection(report.rulesetIds, report.dialect)) {
       throw Error("The selected rules are unknown.")
-    if (current.profile.id !== report.profileId || !sameVersion(current.version, report.expectedVersion))
+    }
+    if (current.profile.id !== report.profileId || !sameVersion(current.version, report.expectedVersion)) {
       throw new ConfigProfileError("conflict")
+    }
     const reviewed = this.evaluate(current, report.rulesetIds, report.tuneFor, { dialect: report.dialect })
     const chosen = reviewed.suggestions.filter((item) => ids.has(item.id))
     const seen = new Set(report.suggestions.map((item) => JSON.stringify(item)))
@@ -278,8 +301,9 @@ export class ConfigCheckup {
       chosen.length !== ids.size ||
       !chosen.every((item) => seen.has(JSON.stringify(item))) ||
       new Set(changes.map((change) => change.setting.toLowerCase())).size !== changes.length
-    )
+    ) {
       throw new ConfigProfileError("conflict")
+    }
     const document = changes.reduce(
       (edited, change) => edited.setSetting(change.setting, change.newValue),
       current.document
@@ -289,14 +313,18 @@ export class ConfigCheckup {
 
   /** Throws unless the version from before these changes may come back. */
   checkUndo(
-    changes: readonly ConfigCheckupChange[],
+    changes: ReadonlyArray<ConfigCheckupChange>,
     after: ConfigProfileVersion,
     current: ConfigProfileRead,
-    rulesetIds: readonly string[],
+    rulesetIds: ReadonlyArray<string>,
     dialect: ConfigDialect = current.document.dialect
   ): void {
-    if (!sameVersion(current.version, after)) throw new ConfigProfileError("conflict")
-    if (!this.#rules.knowsSelection(rulesetIds, dialect)) throw Error("The selected rules are unknown.")
+    if (!sameVersion(current.version, after)) {
+      throw new ConfigProfileError("conflict")
+    }
+    if (!this.#rules.knowsSelection(rulesetIds, dialect)) {
+      throw Error("The selected rules are unknown.")
+    }
     for (const { setting: name } of changes) {
       const setting = this.#catalog.setting(name)
       if (
@@ -304,13 +332,14 @@ export class ConfigCheckup {
         this.#rules.isServerOwned(name, rulesetIds) ||
         !setting ||
         !isEditable(setting, dialect)
-      )
+      ) {
         throw Error(`Unlock ${name} before changing this setting.`)
+      }
     }
   }
 }
 
-function dials(data: ConfigCheckupMeasurements, aim: string | null): ConfigCheckupDial[] {
+function dials(data: ConfigCheckupMeasurements, aim: string | null): Array<ConfigCheckupDial> {
   const source = data.source?.trim() ? data.source : null
   const measured = (value: number | null | undefined, zero: boolean): number | null =>
     source !== null && typeof value === "number" && Number.isFinite(value) && (zero ? value >= 0 : value > 0)

@@ -35,14 +35,14 @@ export interface Cap {
 
 export interface CapRow {
   readonly low: boolean
-  readonly caps: readonly (Cap | readonly [Cap, Cap])[]
+  readonly caps: ReadonlyArray<Cap | readonly [Cap, Cap]>
 }
 
 type Place = readonly [string, string, number]
-const letters = (text: string): Place[] => [...text].map((letter) => [`Key${letter}`, letter, 4])
-const digits: readonly Place[] = [..."1234567890"].map((digit) => [`Digit${digit}`, digit, 4])
+const letters = (text: string): Array<Place> => [...text].map((letter) => [`Key${letter}`, letter, 4])
+const digits: ReadonlyArray<Place> = [..."1234567890"].map((digit) => [`Digit${digit}`, digit, 4])
 
-const swapped: Readonly<Record<KeyboardLayout, readonly (readonly [string, string])[]>> = {
+const swapped: Readonly<Record<KeyboardLayout, ReadonlyArray<readonly [string, string]>>> = {
   ABC: [],
   British: [],
   Spanish: [],
@@ -59,7 +59,7 @@ const swapped: Readonly<Record<KeyboardLayout, readonly (readonly [string, strin
     ["Semicolon", "KeyM"],
   ],
 }
-const printed: Readonly<Record<KeyboardLayout, readonly (readonly [string, string])[]>> = {
+const printed: Readonly<Record<KeyboardLayout, ReadonlyArray<readonly [string, string]>>> = {
   ABC: [],
   British: [],
   German: [
@@ -105,7 +105,7 @@ const printed: Readonly<Record<KeyboardLayout, readonly (readonly [string, strin
     ["Slash", "-"],
   ],
 }
-const japanese: readonly (readonly [string, string])[] = [
+const japanese: ReadonlyArray<readonly [string, string]> = [
   ["Equal", "^"],
   ["BracketLeft", "@"],
   ["BracketRight", "["],
@@ -121,8 +121,9 @@ function cap(
   look: Cap["shape"] = "plain"
 ): Cap {
   const seen = pressed[code]
-  if (seen)
+  if (seen) {
     return { code, label: seen.label?.trim() || text, width, key: seen.key, unsure: false, shape: look }
+  }
   const other = swapped[layout].find(([place]) => place === code)?.[1]
   const own = [...printed[layout], ...(shape === "jis" ? japanese : [])].find(
     ([place]) => place === code
@@ -139,15 +140,15 @@ function cap(
 }
 
 /** The rows of the drawing. Every row of the main block is 58 quarters wide, 14 and a half letter keys. */
-export function keyboardRows(keyboard: Keyboard): CapRow[] {
+export function keyboardRows(keyboard: Keyboard): Array<CapRow> {
   const { shape, size, mac } = keyboard
   const [iso, jis] = [shape === "iso", shape === "jis"]
-  const draw = (places: readonly Place[]) => places.map((place) => cap(place, keyboard))
+  const draw = (places: ReadonlyArray<Place>) => places.map((place) => cap(place, keyboard))
   const modifiers = mac
     ? { control: "⌃", alt: "⌥", system: "⌘" }
     : { control: "Ctrl", alt: "Alt", system: "Win" }
   // Beside the left Shift an Apple keyboard has the key that other makers put left of 1.
-  const [corner, beside]: readonly Place[] = mac
+  const [corner, beside]: ReadonlyArray<Place> = mac
     ? [
         ["IntlBackslash", "§", 4],
         ["Backquote", "`", 4],
@@ -160,12 +161,12 @@ export function keyboardRows(keyboard: Keyboard): CapRow[] {
   const enter = (place: Place) => cap(place, keyboard, "return")
   const compact = size === "75" || size === "65"
 
-  const top: Place[] = [
+  const top: Array<Place> = [
     ["Escape", "esc", 6],
     ...Array.from({ length: 12 }, (_, index): Place => [`F${index + 1}`, `F${index + 1}`, 4]),
     ["Touch", "", 4],
   ]
-  const numbers: Place[] = jis
+  const numbers: Array<Place> = jis
     ? [
         ["Digit1", "1", 6],
         ...digits.slice(1),
@@ -174,26 +175,31 @@ export function keyboardRows(keyboard: Keyboard): CapRow[] {
         ["IntlYen", "¥", 4],
         back,
       ]
-    : [iso ? corner! : ["Backquote", "`", 4], ...digits, ["Minus", "-", 4], ["Equal", "=", 4], back]
-  const upper: Place[] = [
+    : [iso ? corner : ["Backquote", "`", 4], ...digits, ["Minus", "-", 4], ["Equal", "=", 4], back]
+  const upper: Array<Place> = [
     ["Tab", "tab", 6],
     ...letters("QWERTYUIOP"),
     ["BracketLeft", "[", 4],
     ["BracketRight", "]", 4],
   ]
-  const home: Place[] = [
+  const home: Array<Place> = [
     ["CapsLock", "caps", 7],
     ...letters("ASDFGHJKL"),
     ["Semicolon", ";", 4],
     ["Quote", "'", 4],
   ]
-  const lower: Place[] = [...letters("ZXCVBNM"), ["Comma", ",", 4], ["Period", ".", 4], ["Slash", "/", 4]]
+  const lower: Array<Place> = [
+    ...letters("ZXCVBNM"),
+    ["Comma", ",", 4],
+    ["Period", ".", 4],
+    ["Slash", "/", 4],
+  ]
   const arrows: readonly [Cap, Cap] = [
     cap(["ArrowUp", "↑", 4], keyboard),
     cap(["ArrowDown", "↓", 4], keyboard),
   ]
 
-  const main: CapRow["caps"][] = [
+  const main: Array<CapRow["caps"]> = [
     draw(top),
     draw(numbers),
     iso || jis ? [...draw(upper), enter(["Enter", "↩", 4])] : draw([...upper, ["Backslash", "\\", 4]]),
@@ -202,7 +208,7 @@ export function keyboardRows(keyboard: Keyboard): CapRow[] {
       jis
         ? [["ShiftLeft", "shift", 7], ...lower, ["IntlRo", "_", 4], ["ShiftRight", "shift", 7]]
         : iso
-          ? [["ShiftLeft", "shift", 5], beside!, ...lower, ["ShiftRight", "shift", 9]]
+          ? [["ShiftLeft", "shift", 5], beside, ...lower, ["ShiftRight", "shift", 9]]
           : [["ShiftLeft", "shift", 9], ...lower, ["ShiftRight", "shift", 9]]
     ),
     compact
@@ -240,7 +246,7 @@ export function keyboardRows(keyboard: Keyboard): CapRow[] {
   return size === "65" || size === "60" ? rows.slice(1) : rows
 }
 
-function sideRows(keyboard: Keyboard, pad: boolean): Cap[][] {
+function sideRows(keyboard: Keyboard, pad: boolean): Array<Array<Cap>> {
   let gaps = 0
   const gap = (width: number): Cap => ({
     code: `gap${++gaps}`,
@@ -250,7 +256,7 @@ function sideRows(keyboard: Keyboard, pad: boolean): Cap[][] {
     unsure: false,
     shape: "gap",
   })
-  const draw = (...places: Place[]) => places.map((place) => cap(place, keyboard))
+  const draw = (...places: Array<Place>) => places.map((place) => cap(place, keyboard))
   const tall = (place: Place) => cap(place, keyboard, "tall")
   const num = (code: string, text: string, width = 4): Place => [`Numpad${code}`, text, width]
   const nav = [
@@ -269,7 +275,7 @@ function sideRows(keyboard: Keyboard, pad: boolean): Cap[][] {
     [...draw(num("1", "1"), num("2", "2"), num("3", "3")), tall(num("Enter", "↩"))],
     [...draw(num("0", "0", 8), num("Decimal", ".")), gap(4)],
   ]
-  return nav.map((caps, index) => [gap(1), ...caps, ...(pad ? [gap(1), ...numbers[index]!] : [])])
+  return nav.map((caps, index) => [gap(1), ...caps, ...(pad ? [gap(1), ...numbers[index]] : [])])
 }
 
 export const rowWidth = ({ caps }: CapRow): number =>
@@ -333,13 +339,19 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 export function readKeyboard(text: string | null): Keyboard | null {
   try {
     const value: unknown = JSON.parse(text ?? "null")
-    if (!isRecord(value)) return null
+    if (!isRecord(value)) {
+      return null
+    }
     const shape = shapes.find((known) => known === value.shape)
     const size = sizes.find((known) => known === value.size)
     const layout = layouts.find((known) => known === value.layout)
-    if (!shape || !size || !layout || typeof value.mac !== "boolean") return null
+    if (!shape || !size || !layout || typeof value.mac !== "boolean") {
+      return null
+    }
     const pressed = Object.entries(isRecord(value.pressed) ? value.pressed : {}).flatMap(([code, seen]) => {
-      if (!isRecord(seen) || !/^\w{1,20}$/.test(code)) return []
+      if (!isRecord(seen) || !/^\w{1,20}$/.test(code)) {
+        return []
+      }
       const key =
         typeof seen.key === "number" && Number.isInteger(seen.key) && seen.key > 0 && seen.key < 256
           ? seen.key

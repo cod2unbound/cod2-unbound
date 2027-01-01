@@ -64,12 +64,20 @@ const scanCodes: ReadonlyMap<number, number> = new Map([
 export function keyFromSdl(code: number): number | null {
   if (code >= scanCodeMask) {
     const scan = code ^ scanCodeMask
-    if (scan >= 58 && scan <= 69) return 167 + scan - 58
-    if (scan >= 104 && scan <= 106) return 179 + scan - 104
+    if (scan >= 58 && scan <= 69) {
+      return 167 + scan - 58
+    }
+    if (scan >= 104 && scan <= 106) {
+      return 179 + scan - 104
+    }
     return scanCodes.get(scan) ?? null
   }
-  if (code === 8) return 127
-  if (code === 127) return 162
+  if (code === 8) {
+    return 127
+  }
+  if (code === 127) {
+    return 162
+  }
   return code === 9 || code === 13 || code === 27 || (code >= 32 && code < 127) ? code : null
 }
 
@@ -120,7 +128,7 @@ export interface ConfigBindingEntry {
 
 export interface ConfigBindingRow {
   readonly action: ConfigBindingAction
-  readonly keys: readonly number[]
+  readonly keys: ReadonlyArray<number>
 }
 
 export interface ConfigBindingEdit {
@@ -175,8 +183,8 @@ const groups: ReadonlyMap<string, ConfigBindingGroup> = new Map([
 
 export class ConfigBindings {
   readonly document: ConfigDocument
-  readonly actions: readonly ConfigBindingAction[]
-  readonly entries: readonly ConfigBindingEntry[]
+  readonly actions: ReadonlyArray<ConfigBindingAction>
+  readonly entries: ReadonlyArray<ConfigBindingEntry>
   readonly #actions: ReadonlyMap<string, ConfigBindingAction>
   readonly #gameKeys: ReadonlyMap<number, Uint8Array>
 
@@ -197,8 +205,9 @@ export class ConfigBindings {
     this.actions = catalog.data.commands
       .flatMap((command) => {
         const title = titles.get(command.name.toLowerCase()) ?? command.menuLabel
-        if (!title || !command.bindable || !command.variants[dialect] || command.name.startsWith("-"))
+        if (!title || !command.bindable || !command.variants[dialect] || command.name.startsWith("-")) {
           return []
+        }
         return [
           {
             name: command.name,
@@ -210,11 +219,15 @@ export class ConfigBindings {
       })
       .sort((left, right) => compareText(left.name, right.name))
     this.#actions = new Map(this.actions.map((action) => [action.name.toLowerCase(), action]))
-    const entries: ConfigBindingEntry[] = []
+    const entries: Array<ConfigBindingEntry> = []
     for (let key = 1; key < 256; key++) {
-      if (key >= 65 && key <= 90) continue
+      if (key >= 65 && key <= 90) {
+        continue
+      }
       const bytes = standing.get(key) ?? document.effectiveBindBytes(keySpelling(key))
-      if (!bytes || bytes.length === 0) continue
+      if (!bytes || bytes.length === 0) {
+        continue
+      }
       const text = latin1(bytes)
       entries.push({
         key,
@@ -247,7 +260,7 @@ export class ConfigBindings {
   }
 
   /** The actions a key's own script runs, each once. */
-  actionsOf(entry: ConfigBindingEntry): readonly ConfigBindingAction[] {
+  actionsOf(entry: ConfigBindingEntry): ReadonlyArray<ConfigBindingAction> {
     const commands = new ConfigDocument(entry.bytes, this.document.dialect).commands.filter(
       ({ tokens }) => tokens.length === 1
     )
@@ -271,7 +284,9 @@ export class ConfigBindings {
   ): ConfigBindingEdit {
     this.#checkSource(profile)
     const row = this.row(name)
-    if (!row) throw new ConfigBindingError("unavailableAction")
+    if (!row) {
+      throw new ConfigBindingError("unavailableAction")
+    }
     return this.#prepareRow(profile, row, row.keys[slot === "primary" ? 0 : 1] ?? null, key)
   }
 
@@ -280,9 +295,13 @@ export class ConfigBindings {
     this.#checkSource(profile)
     checkKey(key)
     const previous = this.entry(old)
-    if (!previous) throw new ConfigProfileError("conflict")
+    if (!previous) {
+      throw new ConfigProfileError("conflict")
+    }
     const row = previous.action === null ? null : this.row(previous.action)
-    if (row) return this.#prepareRow(profile, row, old, key)
+    if (row) {
+      return this.#prepareRow(profile, row, old, key)
+    }
     const document = key === old ? this.document : this.#clear(old).setBind(keySpelling(key), previous.bytes)
     return this.#edit(profile, null, old, key, key === old ? null : this.entry(key), document)
   }
@@ -312,11 +331,17 @@ export class ConfigBindings {
     key: number | null
   ): ConfigBindingEdit {
     checkKey(key)
-    if (key !== null && key !== old && keys.includes(key)) throw new ConfigBindingError("duplicateActionKey")
+    if (key !== null && key !== old && keys.includes(key)) {
+      throw new ConfigBindingError("duplicateActionKey")
+    }
     let { document } = this
     if (key !== old) {
-      if (old !== null) document = this.#clear(old)
-      if (key !== null) document = document.setBind(keySpelling(key), action.name)
+      if (old !== null) {
+        document = this.#clear(old)
+      }
+      if (key !== null) {
+        document = document.setBind(keySpelling(key), action.name)
+      }
     }
     return this.#edit(
       profile,
@@ -366,8 +391,9 @@ export class ConfigBindings {
     if (
       profile.document.dialect !== this.document.dialect ||
       !sameBytes(profile.version.config, this.document.bytes)
-    )
+    ) {
       throw new ConfigProfileError("conflict")
+    }
   }
 }
 
@@ -377,19 +403,26 @@ export function confirmBinding(
   current: ConfigProfileRead,
   replaceConflict = false
 ): ConfigDocument {
-  if (!sameVersion(current.version, edit.before) || current.document.dialect !== edit.document.dialect)
+  if (!sameVersion(current.version, edit.before) || current.document.dialect !== edit.document.dialect) {
     throw new ConfigProfileError("conflict")
+  }
   checkBindingLocks(edit, current)
-  if (edit.conflict && !replaceConflict) throw new ConfigBindingError("conflictNeedsReview")
+  if (edit.conflict && !replaceConflict) {
+    throw new ConfigBindingError("conflictNeedsReview")
+  }
   return edit.document
 }
 
 function checkKey(key: number | null): void {
-  if (key !== null && isReservedKey(key)) throw new ConfigBindingError("reservedKey")
+  if (key !== null && isReservedKey(key)) {
+    throw new ConfigBindingError("reservedKey")
+  }
 }
 
 function checkBindingLocks(edit: ConfigBindingEdit, profile: ConfigProfileRead): void {
-  if (profile.metadata.locks.length === 0) return
+  if (profile.metadata.locks.length === 0) {
+    return
+  }
   const keys = [edit.oldKey, edit.key].filter((key) => key !== null)
   const names = new Set<string>(edit.action ? [edit.action.name.toLowerCase()] : [])
   const texts = keys.flatMap((key) =>
@@ -397,12 +430,18 @@ function checkBindingLocks(edit: ConfigBindingEdit, profile: ConfigProfileRead):
   )
   for (const bytes of [...texts, edit.conflict?.bytes]) {
     const first = bytes && new ConfigDocument(bytes, edit.document.dialect).commands[0]
-    if (first && first.tokens.length > 0) names.add(first.name)
+    if (first && first.tokens.length > 0) {
+      names.add(first.name)
+    }
   }
   for (const lock of [...profile.metadata.locks].sort(compareText)) {
     const name = lock.toLowerCase()
     const key = name.startsWith("bind:") ? parseKey(name.slice(5)) : null
-    if ((key !== null && keys.includes(key)) || names.has(name.startsWith("action:") ? name.slice(7) : name))
+    if (
+      (key !== null && keys.includes(key)) ||
+      names.has(name.startsWith("action:") ? name.slice(7) : name)
+    ) {
       throw new ConfigBindingError("locked", lock)
+    }
   }
 }

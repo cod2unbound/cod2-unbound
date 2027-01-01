@@ -38,7 +38,8 @@ import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { reportWords } from "@/core/problem-report-words"
 import { copyText } from "@/lib/copy.ts"
-import { settingsPanes, type PaneName } from "@/lib/jump.ts"
+import { settingsPanes } from "@/lib/jump.ts"
+import type { PaneName } from "@/lib/jump.ts"
 import { renderScales, scaleName, slowScale } from "@/lib/render-scale.ts"
 import { reportLines } from "@/lib/report.ts"
 import { helpAddress, newsPageAddress, releaseNotesAddress } from "@/lib/sites.ts"
@@ -66,7 +67,9 @@ export function SettingsDialog({ launcher }: { launcher: Launcher }) {
     <Dialog
       open={page.settingsOpen}
       onOpenChange={(open) => {
-        if (!open) close()
+        if (!open) {
+          close()
+        }
       }}
     >
       <DialogContent
@@ -369,7 +372,9 @@ function useSlowHint({ settings, page }: Launcher): {
   const [open, setOpen] = useState(() => !settings.page.slowHintSeen)
   const shown = open && settingsOpen && match?.slow === true && settings.preferences.renderScale > slowScale
   useEffect(() => {
-    if (!shown) return
+    if (!shown) {
+      return
+    }
     try {
       settings.save(settings.preferences, undefined, { ...settings.page, slowHintSeen: true })
     } catch {

@@ -34,7 +34,7 @@ const unmodeled: ReadonlySet<string> = new Set([
   "addip",
   "removeip",
 ])
-const knownTargets: ReadonlyMap<string, readonly string[]> = new Map([
+const knownTargets: ReadonlyMap<string, ReadonlyArray<string>> = new Map([
   ["sizeup", ["cg_viewsize"]],
   ["sizedown", ["cg_viewsize"]],
   ["match", ["match_login"]],
@@ -78,27 +78,40 @@ export function reviewScripts(profile: ConfigProfileRead, catalog: ConfigCatalog
     if (
       text.diagnostics.length > 0 ||
       text.unresolvedCommands.some(({ name }) => topLevel || !boundCommands.has(name))
-    )
+    ) {
       unresolved = true
+    }
     for (const { tokens, name, kind } of text.commands) {
-      if (tokens.length === 0) continue
+      if (tokens.length === 0) {
+        continue
+      }
       commands.add(name)
       const target = tokens[1]?.text.toLowerCase()
-      if (kind === "bind") unresolved ||= !topLevel
-      else if (kind === "setting") {
-        if (!topLevel && target !== undefined) changedSettings.add(target)
+      if (kind === "bind") {
+        unresolved ||= !topLevel
+      } else if (kind === "setting") {
+        if (!topLevel && target !== undefined) {
+          changedSettings.add(target)
+        }
       } else if (changers.has(name)) {
-        if (target === undefined) unresolved = true
-        else changedSettings.add(target)
+        if (target === undefined) {
+          unresolved = true
+        } else {
+          changedSettings.add(target)
+        }
       } else if (catalog.setting(name)) {
-        if (!topLevel && target !== undefined) changedSettings.add(name)
+        if (!topLevel && target !== undefined) {
+          changedSettings.add(name)
+        }
       } else if (
         unmodeled.has(name) ||
         (name === "cg_shellshock" && tokens.length > 2) ||
         !catalog.command(name)
       ) {
         unresolved = true
-        for (const setting of knownTargets.get(name) ?? []) changedSettings.add(setting)
+        for (const setting of knownTargets.get(name) ?? []) {
+          changedSettings.add(setting)
+        }
       }
     }
   }
@@ -109,31 +122,39 @@ export function reviewScripts(profile: ConfigProfileRead, catalog: ConfigCatalog
     try {
       owned = prepareChains(ownedChains(profile), profile)
     } catch (error) {
-      if (!(error instanceof ConfigChainError || error instanceof ConfigEditError)) throw error
+      if (!(error instanceof ConfigChainError || error instanceof ConfigEditError)) {
+        throw error
+      }
       unresolved = true
     }
   } else if (version.chain) {
     const chain = new ConfigDocument(version.chain, dialect)
-    if (chain.diagnostics.length > 0 || chain.commands.some(({ tokens }) => tokens.length > 0))
+    if (chain.diagnostics.length > 0 || chain.commands.some(({ tokens }) => tokens.length > 0)) {
       unresolved = true
+    }
   }
 
   const keys = new Set(
     document.commands
       .filter(({ kind, tokens }) => kind === "bind" && tokens.length > 1)
-      .flatMap(({ tokens }) => keyNumber(tokens[1]!.text) ?? [])
+      .flatMap(({ tokens }) => keyNumber(tokens[1].text) ?? [])
   )
   for (const key of keys) {
     const spelling = keySpelling(key)
     const binding = document.effectiveBindBytes(spelling)
-    if (!binding) continue
+    if (!binding) {
+      continue
+    }
     const chain = owned?.chains.find((item) => sameKey(item.key, spelling))
-    if (!chain || !sameBytes(binding, owned!.document.effectiveBindBytes(spelling)))
+    if (!chain || !sameBytes(binding, owned!.document.effectiveBindBytes(spelling))) {
       review(new ConfigDocument(binding, dialect), false)
-    else if (chain.behavior.kind === "settingCycle") changedSettings.add(chain.behavior.setting.toLowerCase())
-    else
-      for (const text of behaviorTexts(chain.behavior))
+    } else if (chain.behavior.kind === "settingCycle") {
+      changedSettings.add(chain.behavior.setting.toLowerCase())
+    } else {
+      for (const text of behaviorTexts(chain.behavior)) {
         review(new ConfigDocument(encodeConfigText(text), dialect), false)
+      }
+    }
   }
   return { commands, changedSettings, unresolved }
 }

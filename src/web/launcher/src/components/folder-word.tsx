@@ -14,6 +14,8 @@ export function FolderWord({
   always?: boolean
   className?: string
 }) {
-  if (!always && Cod2Fs.hasFsAccess()) return null
+  if (!always && Cod2Fs.hasFsAccess()) {
+    return null
+  }
   return <span className={cn("t-help", className)}>{lead} The files stay on this computer.</span>
 }

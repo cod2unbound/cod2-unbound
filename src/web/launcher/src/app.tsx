@@ -88,7 +88,9 @@ export function App({
   })
   const notice = servers.notice || page.notice
   useEffect(() => {
-    if (!notice) return
+    if (!notice) {
+      return
+    }
     const timer = setTimeout(() => {
       launcher.page.set({ notice: "" })
       launcher.servers.notify("")
@@ -98,14 +100,21 @@ export function App({
 
   // Paint the card before navigating. Dismissing it cancels either pending frame.
   useLayoutEffect(() => {
-    if (!starting) return
+    if (!starting) {
+      return
+    }
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
         const { watching } = launcher.page.state
         launcher.page.set({ watching: null })
-        if (watching) launcher.servers.watch(watching)
-        else launcher.servers.start(null)
-        if (launcher.servers.state.notice) setStarting(null)
+        if (watching) {
+          launcher.servers.watch(watching)
+        } else {
+          launcher.servers.start(null)
+        }
+        if (launcher.servers.state.notice) {
+          setStarting(null)
+        }
       })
     })
     return () => cancelAnimationFrame(frame)
@@ -130,8 +139,12 @@ export function App({
   const busy = !!start || !!starting || setup.open || launcher.phone || !!launcher.unsupported
   const go = useCommands(launcher, { enabled: !busy, launch })
 
-  if (launcher.phone && !start) return <PhoneNotice light={light} />
-  if (launcher.unsupported && !start) return <CantRun checks={launcher.unsupported} light={light} />
+  if (launcher.phone && !start) {
+    return <PhoneNotice light={light} />
+  }
+  if (launcher.unsupported && !start) {
+    return <CantRun checks={launcher.unsupported} light={light} />
+  }
 
   const onHosting = hosting.open && !start
   const onServers = (!!servers.page || onHosting) && !start
@@ -222,7 +235,9 @@ export function App({
         <KeySheet
           launcher={launcher}
           onStored={() => {
-            if (stopped === "key") dismissStopped()
+            if (stopped === "key") {
+              dismissStopped()
+            }
           }}
           onClose={closeSheet}
         />
@@ -266,8 +281,11 @@ export function App({
         <StartCard
           state={cardState}
           onCancel={() => {
-            if (start) start.leave()
-            else setStarting(null)
+            if (start) {
+              start.leave()
+            } else {
+              setStarting(null)
+            }
           }}
           onSetup={start ? () => start.leave(start.state.offerSetup) : undefined}
         />

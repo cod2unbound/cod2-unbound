@@ -44,7 +44,9 @@ export function SecretInput({
   useLayoutEffect(() => {
     const input = field.current
     return () => {
-      if (input) input.value = ""
+      if (input) {
+        input.value = ""
+      }
     }
   }, [])
   return (
@@ -64,8 +66,9 @@ export function SecretInput({
         if (
           event.nativeEvent instanceof InputEvent &&
           event.nativeEvent.inputType === "insertReplacementText"
-        )
+        ) {
           return
+        }
         onChange?.(event)
       }}
       onKeyDown={(event) => {

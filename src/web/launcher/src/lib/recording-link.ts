@@ -15,32 +15,44 @@ function site(name: string): boolean {
 }
 
 export function recordingLink(hash: string) {
-  if (!hash.startsWith(watchPrefix) || hash.length > 8192) return null
+  if (!hash.startsWith(watchPrefix) || hash.length > 8192) {
+    return null
+  }
   try {
     const input = decodeURIComponent(hash.slice(watchPrefix.length))
     const parts = /^https:\/\/([a-z0-9.-]+)(?::443)?(\/[^?#\\]+)$/i.exec(input)
-    if (!parts || /\p{Cc}|%2e|%2f|%25|%5c/iu.test(input)) return null
+    if (!parts || /\p{Cc}|%2e|%2f|%25|%5c/iu.test(input)) {
+      return null
+    }
     const url = new URL(input)
-    if (url.hostname !== parts[1]!.toLowerCase() || !site(url.hostname)) return null
-    const path = decodeURIComponent(parts[2]!)
+    if (url.hostname !== parts[1].toLowerCase() || !site(url.hostname)) {
+      return null
+    }
+    const path = decodeURIComponent(parts[2])
     const name = path.split("/").at(-1)!
     if (
       /[\p{Cc}\p{Cf}]/u.test(path) ||
       path.split("/").some((part) => part === "." || part === "..") ||
       !/^.{1,200}\.dm_1$/i.test(name)
-    )
+    ) {
       return null
+    }
     return { address: url.href, host: url.hostname, name }
   } catch {
     return null
   }
 }
 
-export function recordingSites(): string[] {
+export function recordingSites(): Array<string> {
   try {
     const list: unknown = JSON.parse(sessionStorage.getItem(GameLaunch.scope + "recording-sites") ?? "[]")
-    if (Array.isArray(list))
-      for (const name of list) if (typeof name === "string" && site(name)) sites.add(name)
+    if (Array.isArray(list)) {
+      for (const name of list) {
+        if (typeof name === "string" && site(name)) {
+          sites.add(name)
+        }
+      }
+    }
   } catch {
     /* Storage is optional. */
   }
@@ -49,7 +61,9 @@ export function recordingSites(): string[] {
 
 export async function fetchRecording(hash: string, signal: AbortSignal, request = fetch): Promise<File> {
   const link = recordingLink(hash)
-  if (!link) throw Error("Invalid recording link")
+  if (!link) {
+    throw Error("Invalid recording link")
+  }
   signal.throwIfAborted()
   sites.add(link.host)
   const contacted = recordingSites()
@@ -64,27 +78,36 @@ export async function fetchRecording(hash: string, signal: AbortSignal, request 
     redirect: "error",
     referrerPolicy: "no-referrer",
     cache: "no-store",
-    signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
   })
   const reader = response.body?.getReader()
-  if (!reader) throw Error("Empty response")
-  const chunks: BlobPart[] = []
+  if (!reader) {
+    throw Error("Empty response")
+  }
+  const chunks: Array<BlobPart> = []
   let bytes = 0
   try {
     if (
       response.status !== 200 ||
       response.redirected ||
       Number(response.headers.get("content-length")) > maximum
-    )
+    ) {
       throw Error("Recording unavailable")
+    }
     for (;;) {
       const part = await reader.read()
-      if (part.done) break
+      if (part.done) {
+        break
+      }
       bytes += part.value.byteLength
-      if (bytes > maximum) throw Error("Recording too large")
+      if (bytes > maximum) {
+        throw Error("Recording too large")
+      }
       chunks.push(part.value)
     }
-    if (!bytes) throw Error("Empty recording")
+    if (!bytes) {
+      throw Error("Empty recording")
+    }
     return new File(chunks, link.name)
   } finally {
     void reader.cancel().catch(() => {})

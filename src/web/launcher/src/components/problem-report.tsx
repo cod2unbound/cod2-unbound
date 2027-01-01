@@ -55,7 +55,9 @@ export function ProblemReportSheet({
         { facts, graphics: graphicsWords(document), settings: launcher.settings, keyStored },
         { now, signal, progress: (step) => setStage({ at: "saving", step }) }
       )
-      if (signal.aborted) return
+      if (signal.aborted) {
+        return
+      }
       const [file, name] = [
         new Blob([new Uint8Array(data)], { type: "application/zip" }),
         reportFileName(reportStamp(now)),
@@ -63,7 +65,9 @@ export function ProblemReportSheet({
       saveToComputer(file, name)
       setStage({ at: "saved", file, name })
     } catch (error) {
-      if (signal.aborted) return
+      if (signal.aborted) {
+        return
+      }
       const damaged = error instanceof Error && error.message === reportWords.failedTitle
       setStage({
         at: "failed",
@@ -187,14 +191,18 @@ export function LogSheet({
     let here = true
     void lastLog().then(async (file) => {
       const text = file ? withoutColors(await logEnd(file)) : ""
-      if (here) setLog({ file, text })
+      if (here) {
+        setLog({ file, text })
+      }
     })
     return () => {
       here = false
     }
   }, [])
   useEffect(() => {
-    if (end.current) end.current.scrollTop = end.current.scrollHeight
+    if (end.current) {
+      end.current.scrollTop = end.current.scrollHeight
+    }
   }, [log])
   const file = log?.file
   return (

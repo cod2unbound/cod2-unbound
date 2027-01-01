@@ -57,7 +57,7 @@ interface Edited {
 const markOf = (chain: ConfigChain | undefined): string => JSON.stringify(chain ?? null)
 
 export interface ChainBench {
-  readonly chains: readonly ConfigChain[]
+  readonly chains: ReadonlyArray<ConfigChain>
   readonly problem: string | null
   readonly open: ChainDraft | null
   readonly isNew: boolean
@@ -86,7 +86,7 @@ export function useChains({
   words: ChainWords
   current: ConfigProfileRead
   mac: boolean
-  chains: readonly ConfigChain[]
+  chains: ReadonlyArray<ConfigChain>
   problem: string | null
 }): ChainBench {
   const { chain: picked } = useStore(view)
@@ -102,7 +102,9 @@ export function useChains({
   // What a saved bind does was agreed to when it was saved.
   const agreed = (id: string): ReadonlySet<string> => {
     const chain = savedOf(id)
-    if (!chain) return accepted
+    if (!chain) {
+      return accepted
+    }
     const standing = standingOf(chainDraft(chain), new Set())
     return "preview" in standing ? new Set([...accepted, ...standing.preview.risks]) : accepted
   }
@@ -133,22 +135,34 @@ export function useChains({
     },
     create: () => show(newDraft(chains, toggleSettings(words.settings))),
     change: (patch) => {
-      if (!open) return
+      if (!open) {
+        return
+      }
       const draft = { ...open, ...patch }
       setEdited({ draft, from: markOf(savedOf(draft.id)) })
-      if (standingOf(draft, agreed(draft.id)).phase === "ready") save(draft)
+      if (standingOf(draft, agreed(draft.id)).phase === "ready") {
+        save(draft)
+      }
     },
     accept: () => {
-      if (!open) return
+      if (!open) {
+        return
+      }
       const standing = standingOf(open, new Set())
-      if (standing.phase !== "ask") return
+      if (standing.phase !== "ask") {
+        return
+      }
       setAccepted(new Set([...accepted, ...standing.preview.risks]))
       save(open)
     },
     remove: () => {
-      if (!open) return
+      if (!open) {
+        return
+      }
       show(null)
-      if (isNew) return
+      if (isNew) {
+        return
+      }
       const { summary, editor } = deleteChain(open.id, chainTitle(open, words))
       void configs.edit(summary, editor)
       view.set({ chain: null })
@@ -252,10 +266,14 @@ export function ChainEditor({
     setListening(false)
     const reason = refusal(key, mac)
     setRefused(reason)
-    if (reason === null) bench.change({ key })
+    if (reason === null) {
+      bench.change({ key })
+    }
   })
   useEffect(() => {
-    if (!listening) return
+    if (!listening) {
+      return
+    }
     return listenForKeys(
       window,
       (press) => {
@@ -265,7 +283,9 @@ export function ChainEditor({
       () => setListening(false)
     )
   }, [listening])
-  if (!draft || !standing) return null
+  if (!draft || !standing) {
+    return null
+  }
 
   const title = isNew && draft.name === "" ? "New bind" : chainTitle(draft, words)
   const key = draft.key === null ? null : keyName(draft.key, mac)
@@ -365,7 +385,9 @@ export function ChainEditor({
               options={settings.map((spec) => ({ value: spec.setting.name, label: thing(spec) }))}
               onPick={(name) => {
                 const spec = settings.find(({ setting }) => setting.name === name)
-                if (spec) bench.change({ setting: name, values: toggleValues(spec) })
+                if (spec) {
+                  bench.change({ setting: name, values: toggleValues(spec) })
+                }
               }}
             />
           </div>
@@ -467,10 +489,10 @@ function Steps({
   onChange,
 }: {
   kind: "action" | "step"
-  steps: readonly ChainStep[]
+  steps: ReadonlyArray<ChainStep>
   words: ChainWords
   disabled: boolean
-  onChange: (steps: readonly ChainStep[]) => void
+  onChange: (steps: ReadonlyArray<ChainStep>) => void
 }) {
   const actions = actionGroups
     .flatMap((group) => words.bindings.actions.filter((action) => action.group === group))
@@ -480,7 +502,9 @@ function Steps({
   const set = (index: number, step: ChainStep) => onChange(steps.with(index, step))
   const move = (index: number, by: 1 | -1) => {
     const [step, other] = [steps[index], steps[index + by]]
-    if (step && other) onChange(steps.with(index, other).with(index + by, step))
+    if (step && other) {
+      onChange(steps.with(index, other).with(index + by, step))
+    }
   }
   const pickKind = (index: number, next: ChainStepKind) =>
     set(index, { kind: next, text: next === "action" ? "gocrouch" : "" })

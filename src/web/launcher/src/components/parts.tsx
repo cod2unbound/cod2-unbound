@@ -455,7 +455,7 @@ export function GameName({
   runs,
   className,
 }: {
-  runs: { text: string; colour: number }[]
+  runs: Array<{ text: string; colour: number }>
   className?: string
 }) {
   return (

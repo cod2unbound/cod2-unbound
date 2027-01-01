@@ -13,8 +13,8 @@ import { pastedConfig } from "./import-source.ts"
 export interface ConfigCleanLine {
   readonly span: ByteSpan
   readonly text: Uint8Array
-  readonly reasons: readonly string[]
-  readonly tokens: readonly string[]
+  readonly reasons: ReadonlyArray<string>
+  readonly tokens: ReadonlyArray<string>
 }
 
 export interface ConfigCleanResult {
@@ -23,9 +23,9 @@ export interface ConfigCleanResult {
   readonly binds: number
   readonly kept: number
   readonly comments: number
-  readonly leftOut: readonly ConfigCleanLine[]
+  readonly leftOut: ReadonlyArray<ConfigCleanLine>
   /** Binds that kept only their main action. */
-  readonly shortened: readonly ConfigCleanLine[]
+  readonly shortened: ReadonlyArray<ConfigCleanLine>
   readonly settings: ReadonlyMap<string, string>
   /** How many lines each reason left out. */
   readonly reasons: ReadonlyMap<string, number>
@@ -109,7 +109,7 @@ export function cleanConfig(source: Uint8Array, names: ConfigNames): ConfigClean
   const verdicts = new Map<number, Verdict>()
   for (const dialect of ["stock", "cod2x"] as const) {
     const bundle = pastedConfig(source, dialect, names)
-    const { document } = bundle.files[0]!
+    const { document } = bundle.files[0]
     for (const candidate of reviewImport(bundle, names).candidates) {
       const {
         command,
@@ -117,16 +117,19 @@ export function cleanConfig(source: Uint8Array, names: ConfigNames): ConfigClean
       } = candidate
       const mainAction = command.kind === "bind" ? firstMainAction(command, document) : null
       let verdict = verdicts.get(span.start)
-      if (!verdict)
+      if (!verdict) {
         verdicts.set(span.start, (verdict = { span, command, reasons: new Set(), keep: true, mainAction }))
-      if (verdict.mainAction !== mainAction) verdict.mainAction = null
+      }
+      if (verdict.mainAction !== mainAction) {
+        verdict.mainAction = null
+      }
       judge(candidate, verdict)
     }
   }
 
-  const lines: Uint8Array[] = []
-  const leftOut: ConfigCleanLine[] = []
-  const shortened: ConfigCleanLine[] = []
+  const lines: Array<Uint8Array> = []
+  const leftOut: Array<ConfigCleanLine> = []
+  const shortened: Array<ConfigCleanLine> = []
   const reasonCounts = new Map<string, number>()
   const settingNames = new Set<string>()
   let settingLines = 0
@@ -146,11 +149,13 @@ export function cleanConfig(source: Uint8Array, names: ConfigNames): ConfigClean
       const line = { span, text, reasons: rejected, tokens: tokens.map((token) => token.text) }
       if (mainAction === null) {
         leftOut.push(line)
-        for (const reason of rejected) reasonCounts.set(reason, (reasonCounts.get(reason) ?? 0) + 1)
+        for (const reason of rejected) {
+          reasonCounts.set(reason, (reasonCounts.get(reason) ?? 0) + 1)
+        }
         continue
       }
       shortened.push(line)
-      const key = tokens[1]!.span
+      const key = tokens[1].span
       lines.push(
         concatBytes(utf8Bytes("bind "), source.subarray(key.start, key.end), utf8Bytes(` "${mainAction}"\n`))
       )
@@ -158,17 +163,23 @@ export function cleanConfig(source: Uint8Array, names: ConfigNames): ConfigClean
       continue
     }
     lines.push(concatBytes(text, [10]))
-    if (kind === "bind") binds++
-    if (kind !== "setting") continue
+    if (kind === "bind") {
+      binds++
+    }
+    if (kind !== "setting") {
+      continue
+    }
     settingLines++
-    if (tokens.length > 1) settingNames.add(tokens[1]!.text.toLowerCase())
+    if (tokens.length > 1) {
+      settingNames.add(tokens[1].text.toLowerCase())
+    }
   }
 
   const bytes = concatBytes(...lines)
   // Read the values from the cleaned text, so that a line left out cannot bring its value back.
   const cleaned = new ConfigDocument(bytes, "stock")
   const settings = new Map(
-    [...settingNames].flatMap((name): [string, string][] => {
+    [...settingNames].flatMap((name): Array<[string, string]> => {
       const value = cleaned.effectiveSetting(name)
       return value === null ? [] : [[name, value]]
     })
@@ -194,16 +205,21 @@ function firstMainAction(command: ConfigCommand, document: ConfigDocument): stri
     command.failure ||
     command.tokens.some((token) => !token.closed) ||
     command.tokens.length < 3 ||
-    keyNumber(command.tokens[1]!.text) === null ||
+    keyNumber(command.tokens[1].text) === null ||
     bindingWasTruncated(command)
-  )
+  ) {
     return null
+  }
   const script = commandBinding(command, document)
-  if (!script) return null
+  if (!script) {
+    return null
+  }
   const steps = new ConfigDocument(script, document.dialect).commands.filter(
     ({ tokens }) => tokens.length > 0
   )
-  if (steps.length === 1 && steps[0]!.tokens.length === 1) return null
+  if (steps.length === 1 && steps[0].tokens.length === 1) {
+    return null
+  }
   return steps.find(({ name }) => mainActions.has(name))?.name ?? null
 }
 
@@ -216,19 +232,33 @@ function judge(
     verdict.keep = false
     verdict.reasons.add(reason)
   }
-  if (tokens.length === 0) verdict.keep = false
-  else if (!keptKinds.has(kind)) leaveOut("looseCommand")
-  if (classification === "blocked" || !importable || reasons.some((reason) => leftOutRisks.has(reason)))
+  if (tokens.length === 0) {
     verdict.keep = false
-  for (const reason of reasons) verdict.reasons.add(reason)
+  } else if (!keptKinds.has(kind)) {
+    leaveOut("looseCommand")
+  }
+  if (classification === "blocked" || !importable || reasons.some((reason) => leftOutRisks.has(reason))) {
+    verdict.keep = false
+  }
+  for (const reason of reasons) {
+    verdict.reasons.add(reason)
+  }
 
-  if (kind === "setting" && tokens.length > 1 && isHostingSetting(tokens[1]!.text)) leaveOut("hosting")
-  if (kind !== "bind") return
-  const words: readonly string[] =
+  if (kind === "setting" && tokens.length > 1 && isHostingSetting(tokens[1].text)) {
+    leaveOut("hosting")
+  }
+  if (kind !== "bind") {
+    return
+  }
+  const words: ReadonlyArray<string> =
     tokens
       .at(-1)!
       .text.toLowerCase()
       .match(/[\p{L}\p{N}_]+/gu) ?? []
-  if (words.some(isHostingSetting)) leaveOut("hosting")
-  if (words.includes("wait")) leaveOut("macro")
+  if (words.some(isHostingSetting)) {
+    leaveOut("hosting")
+  }
+  if (words.includes("wait")) {
+    leaveOut("macro")
+  }
 }

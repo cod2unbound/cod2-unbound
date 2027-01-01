@@ -33,7 +33,8 @@ import { Input } from "@/components/ui/input"
 import { capsuleInput } from "@/components/controls"
 import { Progress } from "@/components/ui/progress"
 import { clearsAfterWeek, fullScreenNote } from "@/lib/browser-notes.ts"
-import { newestArchive, refusedRow, refusedTitle, type FolderFaults } from "@/lib/game-archives.ts"
+import { newestArchive, refusedRow, refusedTitle } from "@/lib/game-archives.ts"
+import type { FolderFaults } from "@/lib/game-archives.ts"
 import { bytes } from "@/lib/game-data.ts"
 import { keyDecided, keyLooksRight } from "@/lib/key-words.ts"
 import { groupKey, maskKey, normalizeKey, validKey } from "@/lib/key.ts"
@@ -43,14 +44,8 @@ import { QuestionRows, questionWords, SeeWhatsSent } from "@/components/question
 import { Badge } from "@/components/ui/badge"
 import { canDropFolder, droppedFolder } from "@/lib/dropped-folder.ts"
 import { loadPart } from "@/lib/load-part.ts"
-import {
-  measureRoom,
-  roomNeeded,
-  stepNames,
-  type OwnConfig,
-  type ProfileOffer,
-  type Setup,
-} from "@/lib/setup.ts"
+import { measureRoom, roomNeeded, stepNames } from "@/lib/setup.ts"
+import type { OwnConfig, ProfileOffer, Setup } from "@/lib/setup.ts"
 import { features } from "@/lib/features.ts"
 import { filesStage, readyWords } from "@/lib/setup-files.ts"
 import { timeLeft } from "@/lib/time-left.ts"
@@ -189,11 +184,16 @@ export function SetupPage({
   useEffect(() => {
     const heading = document.getElementById("setup-title")
     heading?.focus({ preventScroll: true })
-    if (group === "key") keyInput.current?.focus()
+    if (group === "key") {
+      keyInput.current?.focus()
+    }
   }, [state.step, group, view])
   const pick = () => {
-    if (Cod2Fs.hasFsAccess()) setup.selectFolder(async () => ({ handle: await Cod2Fs.pickDirectory() }))
-    else folderInput.current?.click()
+    if (Cod2Fs.hasFsAccess()) {
+      setup.selectFolder(async () => ({ handle: await Cod2Fs.pickDirectory() }))
+    } else {
+      folderInput.current?.click()
+    }
   }
   const drop = {
     onDragOver: (event: React.DragEvent) => event.preventDefault(),
@@ -256,8 +256,9 @@ export function SetupPage({
           !state.busy &&
           event.target instanceof Node &&
           event.currentTarget.contains(event.target)
-        )
+        ) {
           setup.cancel()
+        }
       }}
     >
       <SetupBackdrop light={light} />
@@ -363,7 +364,9 @@ export function SetupPage({
             onChange={(event) => {
               const input = event.currentTarget
               const files = input.files
-              if (!files?.length) return
+              if (!files?.length) {
+                return
+              }
               // Clearing a directory input also empties its live FileList.
               setup
                 .selectFolder(async () => ({ files }))
@@ -604,7 +607,9 @@ export function SetupPage({
                 className="flex items-center gap-2.5"
                 onSubmit={(event) => {
                   event.preventDefault()
-                  if (!blocked) setup.next()
+                  if (!blocked) {
+                    setup.next()
+                  }
                 }}
               >
                 <input
@@ -689,7 +694,9 @@ export function SetupPage({
                     t: "My own config",
                     d: "A .cfg file, or a player profile from a Windows install. You review it before anything is used.",
                     act: () => {
-                      if (!state.own) chooseConfig()
+                      if (!state.own) {
+                        chooseConfig()
+                      }
                     },
                   },
                 ].map((item) => (
@@ -1011,12 +1018,13 @@ const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`
 /** The player's own config: what of it becomes a loadout, or why nothing can. */
 function Own({ own, setup, onChoose }: { own: OwnConfig; setup: Setup; onChoose: () => void }) {
   const [review, setReview] = useState<React.ReactNode>(null)
-  if (own.phase === "reading")
+  if (own.phase === "reading") {
     return (
       <span role="status" className="t-help ps-1.5">
         Reading {own.source}…
       </span>
     )
+  }
   if (own.phase === "failed") {
     return (
       <Banner tone="bad" icon={<TriangleAlertIcon aria-hidden />} role="alert">
@@ -1041,8 +1049,9 @@ function Own({ own, setup, onChoose }: { own: OwnConfig; setup: Setup; onChoose:
       loadPart(() => import("@/components/setup-import")),
       setup.openConfigs(),
     ])
-    if (configs instanceof SetupImport)
+    if (configs instanceof SetupImport) {
       setReview(<SetupReview own={configs} onClose={() => setReview(null)} />)
+    }
   }
   return (
     <>
@@ -1082,12 +1091,14 @@ function Profiles({
   disabled,
   onUse,
 }: {
-  profiles: readonly ProfileOffer[]
+  profiles: ReadonlyArray<ProfileOffer>
   disabled: boolean
   onUse: (id: string) => void
 }) {
   const [first] = profiles
-  if (!first) return null
+  if (!first) {
+    return null
+  }
   const name = <span className="font-mono font-bold text-foreground">{first.name}</span>
   if (profiles.length === 1) {
     return (
@@ -1148,7 +1159,7 @@ function Profiles({
 /** Why a folder can't be used and what to do, as the desktop launchers say it. */
 function FolderAdvice({ faults: { missing, damaged } }: { faults: FolderFaults }) {
   const file = (name: string) => <span className="font-mono">{name}</span>
-  const list = (names: readonly string[]) =>
+  const list = (names: ReadonlyArray<string>) =>
     names.length > 5 ? (
       <>
         {file(names.slice(0, 5).join(", "))} and {names.length - 5} more
@@ -1165,15 +1176,17 @@ function FolderAdvice({ faults: { missing, damaged } }: { faults: FolderFaults }
   const [first = ""] = missing
   const again = "then choose the folder again."
   const update = <> {file(newestArchive)} comes with the official 1.3 update, not the disc.</>
-  if (missing.length + damaged.length === 0 || missing.length === 16)
+  if (missing.length + damaged.length === 0 || missing.length === 16) {
     return <>This folder has none of the game’s archives. {range}</>
-  if (missing.length > 5)
+  }
+  if (missing.length > 5) {
     return (
       <>
         This folder is missing {file(first)} and {missing.length - 1} more game archives. {range}
       </>
     )
-  if (missing.length > 0 && damaged.length > 0)
+  }
+  if (missing.length > 0 && damaged.length > 0) {
     return (
       <>
         Missing: {list(missing)}. Damaged or not copied completely: {list(damaged)}. Copy them from your disc
@@ -1181,18 +1194,20 @@ function FolderAdvice({ faults: { missing, damaged } }: { faults: FolderFaults }
         {[...missing, ...damaged].includes(newestArchive) && update}
       </>
     )
-  if (missing.length === 1 && first === newestArchive)
+  }
+  if (missing.length === 1 && first === newestArchive) {
     return (
       <>
         This is an older version of the game: {file(newestArchive)} comes with the 1.3 update. Install the
         official 1.3 update, or let Steam verify the game, {again}
       </>
     )
+  }
   const names = missing.length > 0 ? missing : damaged
   const one = names.length === 1
   const them = one ? "it" : "them"
   const note = names.includes(newestArchive) && update
-  if (missing.length > 0)
+  if (missing.length > 0) {
     return (
       <>
         {one ? "This file is" : "These files are"} missing: {list(names)}. Copy {them} from your disc or let
@@ -1200,18 +1215,20 @@ function FolderAdvice({ faults: { missing, damaged } }: { faults: FolderFaults }
         {note}
       </>
     )
+  }
   const damage = (
     <>
       {list(names)} {one ? "is damaged or wasn’t" : "are damaged or weren’t"} copied completely, so parts of
       the game are missing.
     </>
   )
-  if (one && names[0] === newestArchive)
+  if (one && names[0] === newestArchive) {
     return (
       <>
         {damage} Install the official 1.3 update again, or let Steam verify the game, {again}
       </>
     )
+  }
   return (
     <>
       {damage} Copy {them} again from your disc or let Steam verify the game, {again}
@@ -1225,14 +1242,16 @@ export function CantRun({
   checks: found,
   light,
 }: {
-  checks: { t: string; d: string; ok: boolean; state: string }[]
+  checks: Array<{ t: string; d: string; ok: boolean; state: string }>
   light: boolean
 }) {
   const [checks, setChecks] = useState(found)
   useEffect(() => {
     let shown = true
     void measureRoom(found).then((rows) => {
-      if (shown) setChecks(rows)
+      if (shown) {
+        setChecks(rows)
+      }
     })
     return () => {
       shown = false

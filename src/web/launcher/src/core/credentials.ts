@@ -16,7 +16,7 @@ export function hasCredentialQuery(url: URL): boolean {
     .split("&")
     .filter(Boolean)
     .some((item) => {
-      const raw = item.split("=", 1)[0]!
+      const raw = item.split("=", 1)[0]
       let name = raw
       try {
         name = decodeURIComponent(raw)
@@ -30,7 +30,9 @@ export function hasCredentialQuery(url: URL): boolean {
 
 /** Whether text is a web address that carries a login or a key. */
 export function hasCredentialUrl(text: string): boolean {
-  if (!URL.canParse(text)) return false
+  if (!URL.canParse(text)) {
+    return false
+  }
   const url = new URL(text)
   return (
     (url.protocol === "http:" || url.protocol === "https:") &&

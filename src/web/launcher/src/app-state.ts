@@ -1,13 +1,16 @@
 /* Wiring: one settings record, one server list and one setup for the page, created once from the page's globals. */
 import { isConfigsHash } from "@/lib/configs-door"
-import { attention, gameFilesHere, type Attention } from "@/lib/attention.ts"
+import { attention, gameFilesHere } from "@/lib/attention.ts"
+import type { Attention } from "@/lib/attention.ts"
 import { checkRevision, trimDownloads } from "@/lib/game-data.ts"
 import type { WatchedRecording } from "@/lib/env"
 import { GameTab } from "@/lib/game-tab.ts"
 import type { PaneName } from "@/lib/jump.ts"
 import { JoinChoices, settleJoin } from "@/lib/join-choice.ts"
-import { lastMatch, matchSummaries, type LastMatch } from "@/lib/last-match.ts"
-import { loadoutChoices, type LoadoutChoice } from "@/lib/loadouts.ts"
+import { lastMatch, matchSummaries } from "@/lib/last-match.ts"
+import type { LastMatch } from "@/lib/last-match.ts"
+import { loadoutChoices } from "@/lib/loadouts.ts"
+import type { LoadoutChoice } from "@/lib/loadouts.ts"
 import { NewsFeed } from "@/lib/news.ts"
 import type { PageName } from "@/lib/pages.ts"
 import { PlayerKey } from "@/lib/player-key.ts"
@@ -22,9 +25,11 @@ import { features } from "@/lib/features.ts"
 import { SteamSetup } from "@/lib/setup-steam.ts"
 import { steamPlace } from "@/lib/steam-offer.ts"
 import { LauncherSettings } from "@/lib/settings.ts"
-import { browserCheck, firstVisit, phone, touchEnabled, Setup, type Question } from "@/lib/setup.ts"
+import { browserCheck, firstVisit, phone, touchEnabled, Setup } from "@/lib/setup.ts"
+import type { Question } from "@/lib/setup.ts"
 import { UsageData } from "@/lib/usage-data.ts"
-import { usageFacts, type JoinSource } from "@/lib/usage-events.ts"
+import { usageFacts } from "@/lib/usage-events.ts"
+import type { JoinSource } from "@/lib/usage-events.ts"
 import { recordEnd, recordStart, watchUsage } from "@/lib/usage-watch.ts"
 
 type Listener = () => void
@@ -65,7 +70,7 @@ class PageState {
     recordsChanged: 0,
     // What Home says about the next game and the last one.
     attention: null as Attention | null,
-    loadouts: [] as LoadoutChoice[],
+    loadouts: [] as Array<LoadoutChoice>,
     match: null as LastMatch | null,
   }
   subscribe(listener: Listener) {
@@ -74,7 +79,9 @@ class PageState {
   }
   set(patch: Partial<PageState["state"]>) {
     this.state = { ...this.state, ...patch }
-    for (const listener of this.listeners) listener()
+    for (const listener of this.listeners) {
+      listener()
+    }
   }
 }
 
@@ -115,7 +122,9 @@ export function createLauncher() {
   })
   /** Keeps an answer, which counts at once. */
   const answer = (question: Question, yes: boolean, where: "setup" | "sheet" | "settings"): boolean => {
-    if (question === "usage") return usage.answer(yes, where)
+    if (question === "usage") {
+      return usage.answer(yes, where)
+    }
     try {
       settings.save(settings.preferences, undefined, { ...settings.page, crashReports: yes ? "yes" : "no" })
       return true
@@ -217,7 +226,9 @@ export function createLauncher() {
       recordStart(usage, { extended: game.extended, preferences: settings.preferences, join: null })
     },
   })
-  if (settings.problem) page.set({ notice: settings.problem })
+  if (settings.problem) {
+    page.set({ notice: settings.problem })
+  }
   watchUsage({ usage, settings, page, setup, servers, hosting })
 
   // Theme: the saved choice, or the system's while "Match System" is chosen.
@@ -243,12 +254,16 @@ export function createLauncher() {
             : "home"
     page.set({ page: next })
     // Home draws from what the other pages may have changed.
-    if (next === "home" && before !== "home") look()
+    if (next === "home" && before !== "home") {
+      look()
+    }
   }
 
   const trim = async () => {
     const notice = await trimDownloads(() => settings.storedLimit())
-    if (notice) page.set({ notice })
+    if (notice) {
+      page.set({ notice })
+    }
   }
 
   const showLoadouts = async () => page.set({ loadouts: await loadoutChoices().catch(() => []) })
@@ -261,7 +276,9 @@ export function createLauncher() {
   const look = async () => {
     gameTab.look()
     // The game may have played with another loadout on one server. Before anything reads which one is in use, that ends.
-    if (!choices.starting && !page.state.watching) await settleJoin().catch(() => undefined)
+    if (!choices.starting && !page.state.watching) {
+      await settleJoin().catch(() => undefined)
+    }
     lookAtMatches()
     gameFilesHere(paired ? ["stock/", "cod2x/"] : [""]).then((here) => page.set({ noFiles: !here }))
     attention().then(
@@ -274,7 +291,9 @@ export function createLauncher() {
   gameTab.subscribe(() => {
     const over = playing && !gameTab.state.running
     playing = gameTab.state.running
-    if (over) look()
+    if (over) {
+      look()
+    }
   })
   const loadoutUsed = async (id: string) => {
     const failure = await loadPart(() => import("@/components/configs")).then(
@@ -282,7 +301,9 @@ export function createLauncher() {
       () => "Couldn’t choose this loadout. Load the page again, then try once more."
     )
     await showLoadouts()
-    if (failure) page.set({ notice: failure })
+    if (failure) {
+      page.set({ notice: failure })
+    }
     return failure === null
   }
 
@@ -294,7 +315,9 @@ export function createLauncher() {
     page.set({ revision: "checking" })
     const result = await checkRevision(body.revision, current.signal)
     clearTimeout(timer)
-    if (checking !== current) return
+    if (checking !== current) {
+      return
+    }
     checking = null
     const time = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
     page.set({
@@ -306,11 +329,14 @@ export function createLauncher() {
   }
 
   setup.subscribe(() => {
-    if (setup.state.open || setup.state.result === undefined) return
+    if (setup.state.open || setup.state.result === undefined) {
+      return
+    }
     servers.setupClosed(setup.state.result === "finish")
     // Setup can be left before its last step and still have brought the game files back.
-    if (setup.state.result === "finish" || (page.state.emptied && setup.state.ready))
+    if (setup.state.result === "finish" || (page.state.emptied && setup.state.ready)) {
       page.set({ emptied: false, recordsChanged: page.state.recordsChanged + 1 })
+    }
     playerKey.load()
     look()
   })
@@ -339,7 +365,9 @@ export function createLauncher() {
     },
     /** Joins through a link, as every join from outside the list does: that one server is asked first. */
     async join(address: string, loadout?: string) {
-      if (loadout !== undefined && !(await loadoutUsed(loadout))) return
+      if (loadout !== undefined && !(await loadoutUsed(loadout))) {
+        return
+      }
       jump = { address, how: servers.favorites.has(address) ? "from a favourite" : "from the list" }
       location.hash = "join=" + address
     },
@@ -382,16 +410,22 @@ export function createLauncher() {
       recordEnd(usage, GameLaunch.scope, sessionStorage)
       void crashes.send()
       addEventListener("storage", (event) => {
-        if (event.key === settings.key || event.key === null) settings.reload()
+        if (event.key === settings.key || event.key === null) {
+          settings.reload()
+        }
         servers.reloadSaved(event.key)
         hosting.reload(event.key)
       })
       addEventListener("hashchange", follow)
       document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState !== "visible") return
+        if (document.visibilityState !== "visible") {
+          return
+        }
         look()
         // A server that ended with its tab has told nobody.
-        if (hosting.state.open) void hosting.followRuns()
+        if (hosting.state.open) {
+          void hosting.followRuns()
+        }
       })
       addEventListener("pagehide", () => servers.pagehide())
       addEventListener("pageshow", (event) => {
@@ -411,8 +445,9 @@ export function createLauncher() {
       } else if (location.hash === "#key") {
         history.replaceState(null, "", "#home")
         page.set({ sheet: "key" })
-      } else if (firstVisit()) setup.open()
-      else
+      } else if (firstVisit()) {
+        setup.open()
+      } else {
         setTimeout(() => {
           // One thing at a time: Home says first that the game crashed.
           let crashed = false
@@ -430,12 +465,16 @@ export function createLauncher() {
             !page.state.settingsOpen &&
             page.state.sheet === null &&
             !crashes.state.status
-          )
+          ) {
             page.set({ sheet: question })
+          }
         }, 1500)
+      }
       follow()
       trim()
-      if (settings.page.newerNotice) checkUpdate()
+      if (settings.page.newerNotice) {
+        checkUpdate()
+      }
       news.load()
       playerKey.load()
       look()

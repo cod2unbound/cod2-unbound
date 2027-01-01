@@ -69,7 +69,7 @@ export { sharedSetups, takeBackSetups } from "@/lib/shared-setups"
 
 /* Configs: the loadouts beside the page, and for the one shown its settings, binds and history. */
 
-const tabs: readonly { readonly tab: ConfigsTab; readonly label: string }[] = [
+const tabs: ReadonlyArray<{ readonly tab: ConfigsTab; readonly label: string }> = [
   { tab: "settings", label: "Settings" },
   { tab: "binds", label: "Binds" },
   { tab: "checkup", label: "Check-up" },
@@ -121,8 +121,9 @@ export async function openConfigs() {
   return function ConfigsPage({ launcher }: { launcher: Launcher }) {
     const dialect = useStore(launcher.settings, () => dialectOf(launcher))
     const changed = useStore(launcher.page, () => launcher.page.state.recordsChanged)
-    if (!tools || made !== changed)
+    if (!tools || made !== changed) {
       tools = makeTools(data, dialect, (name, fields) => launcher.usage.record(name, fields))
+    }
     made = changed
     const summariesOn = useStore(launcher.settings, () => launcher.settings.preferences.matchSummaries)
     return (
@@ -162,10 +163,15 @@ function about({ origin }: ConfigMetadata, last: ConfigHistoryEntry | undefined)
 }
 
 function originWords({ source, credit }: ConfigOrigin): string | null {
-  if (!source) return null
-  if (credit) return `From ${credit}’s setup`
-  if (source === "paste" || source === "drop")
+  if (!source) {
+    return null
+  }
+  if (credit) {
+    return `From ${credit}’s setup`
+  }
+  if (source === "paste" || source === "drop") {
     return source === "paste" ? "From pasted text" : "From dropped text"
+  }
   return `From ${URL.canParse(source) && source.startsWith("https:") ? new URL(source).hostname : source}`
 }
 
@@ -214,28 +220,38 @@ function Pages({
     // Without its records the page offers no Stop Sharing. Opening the Share sheet says why.
     sharing.remember().catch(() => undefined)
     const look = () => {
-      if (document.visibilityState === "visible") void configs.refresh()
+      if (document.visibilityState === "visible") {
+        void configs.refresh()
+      }
     }
     document.addEventListener("visibilitychange", look)
     return () => document.removeEventListener("visibilitychange", look)
   }, [configs, setups, sharing])
   useEffect(() => void configs.setDialect(dialect), [configs, dialect])
   useEffect(() => {
-    if (configs.state.status === "ready" && wanted !== null) void configs.show(wanted)
+    if (configs.state.status === "ready" && wanted !== null) {
+      void configs.show(wanted)
+    }
   }, [configs, wanted])
 
   // The game gives the files back when it closes. What it saved is read then, and becomes a snapshot.
   useEffect(() => {
-    if (!running) return
+    if (!running) {
+      return
+    }
     const waiting = new AbortController()
     void files.whenFree(waiting.signal).then((free) => {
-      if (free) open()
+      if (free) {
+        open()
+      }
     })
     return () => waiting.abort()
   }, [files, running])
 
   useEffect(() => {
-    if (!notice) return
+    if (!notice) {
+      return
+    }
     const timer = setTimeout(() => configs.dismiss(), 8000)
     return () => clearTimeout(timer)
   }, [configs, notice])
@@ -246,8 +262,9 @@ function Pages({
       event.shiftKey ||
       event.altKey ||
       document.querySelector("[role=dialog], [role=alertdialog]")
-    )
+    ) {
       return
+    }
     const key = event.key.toLowerCase()
     if (key === "z" && !typing(event.target) && configs.canUndo) {
       event.preventDefault()
@@ -267,11 +284,15 @@ function Pages({
   const create = async (name: string, from: string | null) => {
     setSheet(null)
     const id = await configs.create(name, from)
-    if (id !== null) location.hash = loadoutHash(id, tab)
+    if (id !== null) {
+      location.hash = loadoutHash(id, tab)
+    }
   }
   const duplicate = async (id: string) => {
     const copy = await configs.duplicate(id)
-    if (copy !== null) location.hash = loadoutHash(copy, tab)
+    if (copy !== null) {
+      location.hash = loadoutHash(copy, tab)
+    }
   }
   const remove = async ({ id, displayName }: { id: string; displayName: string }) => {
     const sure = await confirm({
@@ -280,9 +301,13 @@ function Pages({
       action: "Delete Loadout",
       danger: true,
     })
-    if (!sure) return
+    if (!sure) {
+      return
+    }
     await configs.remove(id)
-    if (!configs.state.failure) location.replace(loadoutsHash)
+    if (!configs.state.failure) {
+      location.replace(loadoutsHash)
+    }
   }
 
   const save = async (id: string) => {
@@ -299,12 +324,16 @@ function Pages({
       body: "It is taken off Player Setups for everyone. Copies other players already imported stay with them.",
       action: "Stop Sharing",
     })
-    if (sure) await sharing.stop(id, displayName)
+    if (sure) {
+      await sharing.stop(id, displayName)
+    }
   }
   const compareWith = (id: string) => {
     const compare = setups.comparison(id)
     const inUse = loadouts.find(({ isActive, problem }) => isActive && problem === null)
-    if (!compare || !inUse) return
+    if (!compare || !inUse) {
+      return
+    }
     view.set({ level: "expert", filter: null, text: false, found: null, compare })
     location.hash = loadoutHash(inUse.id, "settings")
   }
@@ -402,7 +431,9 @@ function Pages({
             setups={setups}
             status={route.place !== "setup"}
             onSearch={() => {
-              if (route.place !== "setups") location.hash = setupsHash()
+              if (route.place !== "setups") {
+                location.hash = setupsHash()
+              }
             }}
           />
         )}
@@ -615,7 +646,9 @@ function Pages({
               text: false,
               found: setting.name,
             })
-            if (tab !== "settings") location.hash = loadoutHash(profile.id, "settings")
+            if (tab !== "settings") {
+              location.hash = loadoutHash(profile.id, "settings")
+            }
           }}
         />
       )}

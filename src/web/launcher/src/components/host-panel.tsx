@@ -49,7 +49,7 @@ export type HostState = {
   /** The server asks for a password already. */
   locked: boolean
   status: { name: string; map: string; mode: string; limit: number } | null
-  players: Player[]
+  players: Array<Player>
   rotation: boolean
   rotating: boolean
   problem: "" | "busy" | "limit" | "offline"
@@ -106,7 +106,9 @@ const problems = {
 
 /* The page's own words over the game: why a server is gone, or who can join the match in this tab. */
 export function HostPanel({ state, actions }: { state: HostState; actions: HostActions }) {
-  if (state.ended) return <Ended ended={state.ended} actions={actions} />
+  if (state.ended) {
+    return <Ended ended={state.ended} actions={actions} />
+  }
   return state.phase !== "none" || overLine(state) ? <Bar state={state} actions={actions} /> : null
 }
 
@@ -133,26 +135,34 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
     setPinned(false)
   }, [open, alert, state.notice])
   useEffect(() => {
-    if (pinned || held || wide || over || !expanded) return
+    if (pinned || held || wide || over || !expanded) {
+      return
+    }
     const timer = setTimeout(() => setExpanded(false), 5000)
     return () => clearTimeout(timer)
   }, [open, alert, state.notice, pinned, held, wide, over, expanded])
 
   // The player asked for a server that others can reach: say at once that they can't.
   useEffect(() => {
-    if (state.startFailed) setSheet(true)
+    if (state.startFailed) {
+      setSheet(true)
+    }
   }, [state.startFailed])
   useEffect(() => actions.wide(wide), [actions, wide])
   useEffect(() => {
     const element = bar.current
-    if (!element) return
+    if (!element) {
+      return
+    }
     const observer = new ResizeObserver(() => actions.size(element.offsetWidth, element.offsetHeight))
     observer.observe(element)
     return () => observer.disconnect()
   }, [actions])
 
   const stop = () => {
-    if (others) return setAsk(true)
+    if (others) {
+      return setAsk(true)
+    }
     setSheet(false)
     actions.stop()
   }
@@ -233,9 +243,13 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
       <Dialog
         open={sheet}
         onOpenChange={(next) => {
-          if (next) return
+          if (next) {
+            return
+          }
           setSheet(false)
-          if (state.startFailed) actions.dismiss()
+          if (state.startFailed) {
+            actions.dismiss()
+          }
         }}
       >
         <DialogContent
@@ -263,7 +277,9 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
         }
         close={(accepted) => {
           setAsk(false)
-          if (!accepted) return
+          if (!accepted) {
+            return
+          }
           setSheet(false)
           actions.stop()
         }}
@@ -284,7 +300,9 @@ function Ended({ ended, actions }: { ended: NonNullable<HostState["ended"]>; act
     <Dialog
       open
       onOpenChange={(next) => {
-        if (!next) actions.dismiss()
+        if (!next) {
+          actions.dismiss()
+        }
       }}
     >
       <DialogContent showCloseButton={false} role="alertdialog" className={cn(dialogPanel, sheetPanel)}>
@@ -315,7 +333,9 @@ function Ended({ ended, actions }: { ended: NonNullable<HostState["ended"]>; act
 export function CopyButton({ text, label, size }: { text: string; label: string; size?: "md" }) {
   const [copied, setCopied] = useState("")
   useEffect(() => {
-    if (!copied) return
+    if (!copied) {
+      return
+    }
     const timer = setTimeout(() => setCopied(""), 2000)
     return () => clearTimeout(timer)
   }, [copied])
@@ -381,7 +401,9 @@ function LetIn({ state, onOpen }: { state: HostState; onOpen: (listed: boolean, 
             disabled={opening}
             value={[listed ? "internet" : "link"]}
             onValueChange={(next) => {
-              if (next[0]) setChoice(next[0])
+              if (next[0]) {
+                setChoice(next[0])
+              }
             }}
           >
             <ToggleGroupItem value="internet" className={segmentItem} disabled={!state.listing}>

@@ -16,17 +16,13 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { about, littleRoom, room, type Room } from "@/lib/attention.ts"
+import { about, littleRoom, room } from "@/lib/attention.ts"
+import type { Room } from "@/lib/attention.ts"
 import { clearsAfterWeek } from "@/lib/browser-notes.ts"
-import {
-  downloadSize,
-  persistence,
-  reviewDownloads,
-  trimDownloads,
-  type DownloadReview,
-  type ServerArchive,
-} from "@/lib/game-data.ts"
-import { checkFiles, type FileStatus } from "@/lib/game-files"
+import { downloadSize, persistence, reviewDownloads, trimDownloads } from "@/lib/game-data.ts"
+import type { DownloadReview, ServerArchive } from "@/lib/game-data.ts"
+import { checkFiles } from "@/lib/game-files"
+import type { FileStatus } from "@/lib/game-files"
 import { hasPage } from "@/lib/pages.ts"
 import { storedItems } from "@/lib/remove-all.ts"
 import { saveAll } from "@/lib/save-files.ts"
@@ -60,7 +56,9 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
     const current = (checking.current = {})
     setFiles({ text: "Checking saved files…", state: "none", bytes: 0, folderBytes: 0, busy: true })
     const result = await checkFiles(verify, paired, () => checking.current === current)
-    if (result && checking.current === current) setFiles(result)
+    if (result && checking.current === current) {
+      setFiles(result)
+    }
   }
   const measure = () => {
     room().then(setSpace)
@@ -70,14 +68,18 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
     )
   }
   // The downloads list, read when the pane opens and again after a removal.
-  const review = async (remove?: ServerArchive | ServerArchive[]) => {
+  const review = async (remove?: ServerArchive | Array<ServerArchive>) => {
     const current = (reviewing.current = {})
     setBusy(true)
     const result = await reviewDownloads(remove, () => reviewing.current === current)
-    if (reviewing.current !== current) return
+    if (reviewing.current !== current) {
+      return
+    }
     setDownloads(result)
     setBusy(false)
-    if (remove) measure()
+    if (remove) {
+      measure()
+    }
   }
   useEffect(() => {
     run(false)
@@ -98,8 +100,9 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
         action: "Remove",
         danger: true,
       })
-    )
+    ) {
       review(entry)
+    }
   }
   const removeAll = async () => {
     if (
@@ -110,12 +113,15 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
         action: "Remove All",
         danger: true,
       }))
-    )
+    ) {
       return
+    }
     await review(entries)
   }
   const chooseLimit = async (value: number) => {
-    if (value === limit) return
+    if (value === limit) {
+      return
+    }
     if (value) {
       // Oldest first: what would go now to fit under the new limit.
       let excess = total - value * 1024 * 1024
@@ -131,13 +137,16 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
           body: `${now} Past ${limitName(value)}, the oldest are removed each time this page opens, and a server you join downloads what it needs again.`,
           action: "Set Limit",
         }))
-      )
+      ) {
         return
+      }
     }
     settings.save(settings.preferences, undefined, { ...settings.page, downloadLimit: value })
     setLimit(value)
     const notice = await trimDownloads(() => settings.storedLimit())
-    if (notice) launcher.page.set({ notice })
+    if (notice) {
+      launcher.page.set({ notice })
+    }
     review()
   }
   const removeTitle =
@@ -158,8 +167,9 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
         action: "Remove",
         danger: true,
       }))
-    )
+    ) {
       return
+    }
     try {
       await Cod2Fs.clearCache()
       run(false)
@@ -191,8 +201,9 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
         body: "Your game files, loadouts, recordings and screenshots stay, and you can cancel at any step.",
         action: "Set Up Again",
       }))
-    )
+    ) {
       return
+    }
     onClose()
     launcher.setup.open()
   }

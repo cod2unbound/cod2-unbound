@@ -71,7 +71,7 @@ import { useWide } from "@/lib/use-wide"
 /* The match of a recording seen from above: the map with everyone on it, its time line, and the players beside it.
    Who is where, and every word about it, comes from core; the pictures from lib/map-drawing. */
 
-const sides: readonly Side[] = ["allies", "axis", "none"]
+const sides: ReadonlyArray<Side> = ["allies", "axis", "none"]
 const plate = "rounded-capsule border border-glass-stroke bg-glass backdrop-blur-glass"
 const panel = "flex flex-col overflow-hidden rounded-panel border border-border bg-card"
 const speedOptions = speeds.map(({ value, label }): Option => ({ value: String(value), label }))
@@ -94,7 +94,9 @@ export function RecordingMap({
   onRetry,
   ...props
 }: MapProps & { map: OpenMap | null; onRetry: () => void }) {
-  if (map?.state === "ready") return <ReadyMap {...props} parts={map.parts} plans={map.plans} />
+  if (map?.state === "ready") {
+    return <ReadyMap {...props} parts={map.parts} plans={map.plans} />
+  }
   return (
     <div className="flex min-h-0 flex-1 gap-4 max-xl:gap-3">
       <section aria-label="Map" className={cn(panel, "min-w-0 flex-1 items-center justify-center")}>
@@ -148,7 +150,7 @@ function ReadyMap({
   parts,
   plans,
 }: MapProps & {
-  parts: readonly PartPlaces[]
+  parts: ReadonlyArray<PartPlaces>
   plans: ReadonlyMap<number, MapPlan | null>
 }) {
   const { time, isPlaying, speed } = useStore(clock)
@@ -179,7 +181,9 @@ function ReadyMap({
   // Nobody is in the first moments of a recording yet.
   useEffect(() => {
     const first = places?.stays.toSorted((one, other) => one.start - other.start)[0]
-    if (first && clock.time < first.start) clock.seek(first.start)
+    if (first && clock.time < first.start) {
+      clock.seek(first.start)
+    }
   }, [clock, places])
 
   const step = useRef<(event: KeyboardEvent) => void>(() => undefined)
@@ -192,10 +196,14 @@ function ReadyMap({
     { step: "whole", count: 0 }
   )
   const resize = (next: "larger" | "smaller" | "whole") => {
-    if (next === "whole") onFollow(null)
+    if (next === "whole") {
+      onFollow(null)
+    }
     setSize({ step: next, count: size.count + 1 })
   }
-  if (!places || !index) return null
+  if (!places || !index) {
+    return null
+  }
 
   const marks = index.players(time)
   const roundIndex = index.roundAt(time)
@@ -204,15 +212,20 @@ function ReadyMap({
     marks.filter((mark) => mark.side === side).map(({ player }) => player)
   )
   const jump = (to: number | null) => {
-    if (to !== null) clock.seek(to)
+    if (to !== null) {
+      clock.seek(to)
+    }
   }
   const follow = (player: number | null) => {
     onFollow(player)
-    if (player !== null && hidden.has(player)) setHidden(new Set([...hidden].filter((id) => id !== player)))
+    if (player !== null && hidden.has(player)) {
+      setHidden(new Set([...hidden].filter((id) => id !== player)))
+    }
   }
   step.current = (event) => {
-    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || isTyping(event.target))
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || isTyping(event.target)) {
       return
+    }
     const run = (
       {
         "0": () => resize("whole"),
@@ -230,7 +243,9 @@ function ReadyMap({
         }),
       } as Readonly<Record<string, (() => void) | undefined>>
     )[event.key]
-    if (!run) return
+    if (!run) {
+      return
+    }
     event.preventDefault()
     run()
   }
@@ -278,7 +293,9 @@ function ReadyMap({
                 part={part}
                 heat={heat}
                 onPick={(to, chosen) => {
-                  if (to !== part) clock.seek(parts[to]?.start ?? 0)
+                  if (to !== part) {
+                    clock.seek(parts[to]?.start ?? 0)
+                  }
                   setHeat({ ...heat, of: to === part ? heat.of : null, round: chosen })
                 }}
               />
@@ -469,7 +486,9 @@ function ReadyMap({
                             isUpstairs={plan !== null && mark.at !== null && isUpstairs(plan, mark.at)}
                             onFollow={() => follow(mark.player === followed ? null : mark.player)}
                             onHide={() => {
-                              if (mark.player === followed) onFollow(null)
+                              if (mark.player === followed) {
+                                onFollow(null)
+                              }
                               setHidden(
                                 new Set(
                                   hidden.has(mark.player)
@@ -498,7 +517,9 @@ function ReadyMap({
 function useMapFacts(index: PlaceIndex | null, names: ReadonlyMap<number, string>): MapFacts | null {
   const [found, setFound] = useState<{ readonly index: PlaceIndex; readonly facts: MapFacts } | null>(null)
   useEffect(() => {
-    if (!index) return undefined
+    if (!index) {
+      return undefined
+    }
     const timer = setTimeout(() => setFound({ index, facts: mapFacts(index, names) }), 0)
     return () => clearTimeout(timer)
   }, [index, names])
@@ -567,7 +588,9 @@ function Stage({
   const bounds = useMemo(() => boundsOf(index.part, plan), [index, plan])
   const whole = useMemo(() => size && wholeMap(bounds, size), [bounds, size])
   const added = useMemo(() => {
-    if (!heat) return null
+    if (!heat) {
+      return null
+    }
     const round = heat.round === null ? undefined : index.part.rounds[heat.round - 1]
     return heatMap(index.part, heat.kind, heat.of, round)
   }, [index, heat])
@@ -586,10 +609,13 @@ function Stage({
 
   useEffect(() => {
     const canvas = marks.current
-    if (!canvas) return undefined
+    if (!canvas) {
+      return undefined
+    }
     const observer = new ResizeObserver(([entry]) => {
-      if (entry)
+      if (entry) {
         setSize({ width: Math.round(entry.contentRect.width), height: Math.round(entry.contentRect.height) })
+      }
     })
     observer.observe(canvas)
     return () => observer.disconnect()
@@ -600,10 +626,14 @@ function Stage({
   const pictureId = useRef<{ of: HTMLCanvasElement | null; id: number }>({ of: null, id: 0 })
   const draw = useRef<() => void>(() => undefined)
   draw.current = () => {
-    if (!size || !whole || size.width === 0 || size.height === 0) return
+    if (!size || !whole || size.width === 0 || size.height === 0) {
+      return
+    }
     const pixels = devicePixelRatio
     const contexts = [ground.current, marks.current].map((canvas) => {
-      if (!canvas) return null
+      if (!canvas) {
+        return null
+      }
       const [width, height] = [Math.round(size.width * pixels), Math.round(size.height * pixels)]
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width
@@ -615,20 +645,28 @@ function Stage({
       return context ?? null
     })
     const [below, above] = contexts
-    if (!below || !above) return
+    if (!below || !above) {
+      return
+    }
     const time = Math.floor(clock.time)
     const at = followed === null ? null : (index.player(followed, time)?.at ?? null)
     view.current ??= whole
-    if (at) view.current = following(view.current, whole, size, at)
-    if (pictureId.current.of !== picture) pictureId.current = { of: picture, id: pictureId.current.id + 1 }
+    if (at) {
+      view.current = following(view.current, whole, size, at)
+    }
+    if (pictureId.current.of !== picture) {
+      pictureId.current = { of: picture, id: pictureId.current.id + 1 }
+    }
     const { x, y, scale } = view.current
     const now = [x, y, scale, theme, pictureId.current.id, size.width, size.height, pixels].join()
-    if (drawn.current !== now) drawGround(below, plan, picture, view.current, size, theme)
+    if (drawn.current !== now) {
+      drawGround(below, plan, picture, view.current, size, theme)
+    }
     drawn.current = now
     if (heat && added) {
       drawHeat(above, added, heat.kind, isDotted, { index, time: index.part.end }, view.current, size, theme)
       drawing.current = { spots: [], names: new Map() }
-    } else
+    } else {
       drawing.current = drawMoment(
         above,
         { index, time, names, plan, isUpper, hidden, followed, pointed },
@@ -637,15 +675,21 @@ function Stage({
         theme,
         drawing.current.names
       )
+    }
   }
   // Another map or another size of the window starts with all of the map again.
   useEffect(() => {
     view.current = whole
   }, [whole])
   useEffect(() => {
-    if (!whole || !size || !view.current) return
-    if (asked.step === "whole") view.current = whole
-    else view.current = zoomed(view.current, asked.step === "larger" ? 1.5 : 1 / 1.5, whole, size)
+    if (!whole || !size || !view.current) {
+      return
+    }
+    if (asked.step === "whole") {
+      view.current = whole
+    } else {
+      view.current = zoomed(view.current, asked.step === "larger" ? 1.5 : 1 / 1.5, whole, size)
+    }
     draw.current()
   }, [asked])
   useEffect(() => {
@@ -663,9 +707,13 @@ function Stage({
   // The wheel makes the map larger under the pointer. React's own listener could not keep the page from scrolling.
   useEffect(() => {
     const canvas = marks.current
-    if (!canvas) return undefined
+    if (!canvas) {
+      return undefined
+    }
     const turn = (event: WheelEvent) => {
-      if (!whole || !size || !view.current) return
+      if (!whole || !size || !view.current) {
+        return
+      }
       event.preventDefault()
       view.current = zoomed(
         view.current,
@@ -701,17 +749,27 @@ function Stage({
         }
         className={cn("absolute inset-0 size-full touch-none", pointed !== null && "cursor-pointer")}
         onPointerDown={(event) => {
-          if (event.button !== 0) return
+          if (event.button !== 0) {
+            return
+          }
           event.currentTarget.setPointerCapture(event.pointerId)
           drag.current = { x: event.clientX, y: event.clientY, isMoving: false }
         }}
         onPointerMove={(event) => {
           const from = drag.current
-          if (!from) setPointed(under(event))
-          if (!from || !view.current) return
+          if (!from) {
+            setPointed(under(event))
+          }
+          if (!from || !view.current) {
+            return
+          }
           const [right, below] = [event.clientX - from.x, event.clientY - from.y]
-          if (!from.isMoving && Math.hypot(right, below) < 4) return
-          if (!from.isMoving && followed !== null) onFollow(null)
+          if (!from.isMoving && Math.hypot(right, below) < 4) {
+            return
+          }
+          if (!from.isMoving && followed !== null) {
+            onFollow(null)
+          }
           drag.current = { x: event.clientX, y: event.clientY, isMoving: true }
           view.current = moved(view.current, right, below, bounds)
           draw.current()
@@ -723,9 +781,13 @@ function Stage({
         onPointerUp={(event) => {
           const from = drag.current
           drag.current = null
-          if (!from || from.isMoving) return
+          if (!from || from.isMoving) {
+            return
+          }
           const player = under(event)
-          if (player !== null) onFollow(player === followed ? null : player)
+          if (player !== null) {
+            onFollow(player === followed ? null : player)
+          }
         }}
       />
     </>
@@ -738,8 +800,9 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)")
 function following(view: View, whole: View, size: Size, [x, y]: readonly [number, number, number]): View {
   const scale = Math.max(view.scale, whole.scale * followZoom)
   const [right, below] = [Math.abs(x - view.x) * scale, Math.abs(y - view.y) * scale]
-  if (reduced.matches && scale === view.scale && right < size.width * 0.35 && below < size.height * 0.35)
+  if (reduced.matches && scale === view.scale && right < size.width * 0.35 && below < size.height * 0.35) {
     return view
+  }
   return { x, y, scale }
 }
 
@@ -765,7 +828,9 @@ function Now({
     isWide ? score : score.replaceAll(/[^\d– ]/g, "").trim(),
   ].filter((word) => word !== "")
   const [first = "", ...rest] = place === "" ? words : [place, words.join(" · ")]
-  if (first === "") return null
+  if (first === "") {
+    return null
+  }
   return (
     <span className={cn(plate, "flex h-8.5 items-center gap-2 px-3.5 text-control whitespace-nowrap")}>
       <b className="font-semibold">{first}</b>
@@ -788,14 +853,16 @@ function HeatRounds({
   onPick: (part: number, round: number | null) => void
 }) {
   const several = page.parts.length > 1
-  const options = page.parts.flatMap(({ id, mapName }): readonly Option[] => [
+  const options = page.parts.flatMap(({ id, mapName }): ReadonlyArray<Option> => [
     { value: `${id}`, label: several ? mapName : "All rounds" },
     ...(facts.parts[id]?.rounds ?? []).map(({ number }, place) => ({
       value: `${id} ${place + 1}`,
       label: several ? `${mapName} · Round ${number}` : `Round ${number}`,
     })),
   ])
-  if (options.length < 2) return null
+  if (options.length < 2) {
+    return null
+  }
   return (
     <PopUp
       label="Rounds"
@@ -823,7 +890,9 @@ function Feed({
 }) {
   const kills = page.parts.find(({ id }) => id === part)?.kills ?? []
   const recent = index.recent(time, placeRules.feed).slice(-3)
-  if (recent.length === 0) return null
+  if (recent.length === 0) {
+    return null
+  }
   return (
     <ul className="pointer-events-none absolute start-5 bottom-4 m-0 flex list-none flex-col gap-0.75 p-0 text-xs">
       {recent.map((kill) => {
@@ -868,7 +937,7 @@ function MapNote({ text }: { text: string | null }) {
   )
 }
 
-const keys: readonly (readonly [string, string])[] = [
+const keys: ReadonlyArray<readonly [string, string]> = [
   ["Space", "Play and pause"],
   ["Left, Right Arrow", "5 seconds back, forward"],
   ["Shift + the same", "Previous, next round"],
@@ -918,8 +987,8 @@ function TimeLine({
   time,
   said,
 }: {
-  pieces: readonly Segment[]
-  parts: readonly PartPlaces[]
+  pieces: ReadonlyArray<Segment>
+  parts: ReadonlyArray<PartPlaces>
   clock: MapClock
   time: number
   said: string

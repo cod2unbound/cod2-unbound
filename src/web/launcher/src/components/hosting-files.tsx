@@ -18,7 +18,8 @@ import {
   switchLook,
 } from "@/components/controls"
 import { FolderWord } from "@/components/folder-word"
-import { Problem, WideRow, type SettingsProps } from "@/components/hosting-rows"
+import { Problem, WideRow } from "@/components/hosting-rows"
+import type { SettingsProps } from "@/components/hosting-rows"
 import { Banner, Group, Row, Section } from "@/components/parts"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -51,7 +52,8 @@ import {
 } from "@/core/hosted-content"
 import type { HostedServer } from "@/core/hosted-server"
 import type { Hosting } from "@/lib/hosting"
-import { folderFieldSource, folderSource, mapSources, type HostingSource } from "@/lib/hosting-files"
+import { folderFieldSource, folderSource, mapSources } from "@/lib/hosting-files"
+import type { HostingSource } from "@/lib/hosting-files"
 import { browserRate } from "@/lib/hosting-list"
 import { saveFile } from "@/lib/save-file"
 import { useStore } from "@/lib/use-store"
@@ -73,7 +75,7 @@ export function FilesSheet({
   const content = hosting.content(server.id)
   const none = !content.length
   const busy = state.copying || hosting.running()?.id === server.id
-  const add = (sources: readonly HostingSource[]) =>
+  const add = (sources: ReadonlyArray<HostingSource>) =>
     void hosting.addFiles(sources, ({ title, message }) =>
       confirm({ title, body: message, action: "Replace", keep: "Keep Current" })
     )
@@ -81,7 +83,9 @@ export function FilesSheet({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!next && !state.copying) onClose()
+        if (!next && !state.copying) {
+          onClose()
+        }
       }}
     >
       <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, sheetTop, "w-150")}>
@@ -182,13 +186,15 @@ function AddFiles({
 }: {
   hosting: Hosting
   prominent: boolean
-  onAdd: (sources: readonly HostingSource[]) => void
+  onAdd: (sources: ReadonlyArray<HostingSource>) => void
 }) {
   const { copying } = useStore(hosting)
   const files = useRef<HTMLInputElement>(null),
     folder = useRef<HTMLInputElement>(null)
   const chooseFolder = async () => {
-    if (!Cod2Fs.hasFsAccess()) return folder.current?.click()
+    if (!Cod2Fs.hasFsAccess()) {
+      return folder.current?.click()
+    }
     try {
       onAdd([folderSource(await Cod2Fs.pickDirectory())])
     } catch {
@@ -221,7 +227,9 @@ function AddFiles({
           const input = event.currentTarget
           const source = folderFieldSource(input.files ?? [])
           input.value = ""
-          if (source) onAdd([source])
+          if (source) {
+            onAdd([source])
+          }
         }}
       />
       <DropdownMenu>
@@ -250,12 +258,16 @@ export function PlayerDownloads({ hosting, server, update }: SettingsProps) {
   const [packing, setPacking] = useState(false)
   const content = hosting.content(server.id)
   const { problem } = checkDownloadAddress(server.downloadAddress)
-  if (!content.length) return null
+  if (!content.length) {
+    return null
+  }
   const download = async () => {
     setPacking(true)
     const found = await hosting.downloadFiles(server.id, true)
     setPacking(false)
-    if (found) saveFile(found)
+    if (found) {
+      saveFile(found)
+    }
   }
   return (
     <Section heading="h2" title="Player downloads">

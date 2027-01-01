@@ -45,6 +45,8 @@ export class ConfigsView {
 
   set(patch: Partial<ConfigsViewState>): void {
     this.state = { ...this.state, ...patch }
-    for (const listener of this.#listeners) listener()
+    for (const listener of this.#listeners) {
+      listener()
+    }
   }
 }

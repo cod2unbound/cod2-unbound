@@ -38,9 +38,13 @@ export async function storageError(
   env: StorageEnvironment = pageEnv,
   secret = false
 ): Promise<unknown> {
-  if (!(error instanceof DOMException)) return error
+  if (!(error instanceof DOMException)) {
+    return error
+  }
   const full = error.name === "QuotaExceededError"
-  if (!full && error.name !== "SecurityError" && !env.Cod2Fs.refusedStorage(error)) return error
+  if (!full && error.name !== "SecurityError" && !env.Cod2Fs.refusedStorage(error)) {
+    return error
+  }
   console.error("[storage]", secret ? error.name : `${error.name}: ${error.message}`)
   return new StorageError(full || (await isFull(env)) ? noRoom : refused)
 }

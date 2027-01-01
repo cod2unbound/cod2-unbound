@@ -29,7 +29,7 @@ export interface GameSettings {
   readonly appearance: "system" | "light" | "dark"
   readonly refreshServersOnOpen: boolean
   readonly checkUpdatesAutomatically: boolean
-  readonly dismissedWarnings: readonly string[]
+  readonly dismissedWarnings: ReadonlyArray<string>
   readonly introFilmsPlayed: boolean
 }
 
@@ -65,16 +65,18 @@ const isFlag = (value: JsonValue): value is boolean => typeof value === "boolean
 const isNumber = (value: JsonValue): value is number => typeof value === "number" && Number.isFinite(value)
 const isInteger = (value: JsonValue): value is number => Number.isInteger(value)
 const isOneOf =
-  <Value extends string | number>(...values: readonly Value[]) =>
+  <Value extends string | number>(...values: ReadonlyArray<Value>) =>
   (value: JsonValue): value is Value =>
     values.some((known) => known === value)
-const isTextList = (value: JsonValue): value is readonly string[] =>
+const isTextList = (value: JsonValue): value is ReadonlyArray<string> =>
   Array.isArray(value) && value.every(isText)
 
 /** Reads a launcher settings file. Throws when it is damaged. A value from a newer version keeps the default. */
 export function decodeGameSettings(input: Uint8Array | string): GameSettings {
   const root = parseJson(input)
-  if (!isObject(root)) throw Error("Expected an object for launcher settings.")
+  if (!isObject(root)) {
+    throw Error("Expected an object for launcher settings.")
+  }
   const read = <Value>(
     key: string,
     fallback: Value,
@@ -82,9 +84,15 @@ export function decodeGameSettings(input: Uint8Array | string): GameSettings {
     strict: boolean
   ): Value => {
     const value = member(root, key)
-    if (value === undefined || value === null) return fallback
-    if (valid(value)) return value
-    if (strict) throw Error(`Invalid launcher setting ${key}.`)
+    if (value === undefined || value === null) {
+      return fallback
+    }
+    if (valid(value)) {
+      return value
+    }
+    if (strict) {
+      throw Error(`Invalid launcher setting ${key}.`)
+    }
     return fallback
   }
   const flag = (key: string, fallback: boolean, strict = false) => read(key, fallback, isFlag, strict)
@@ -137,7 +145,7 @@ export interface DisplaySize {
   readonly height: number
 }
 
-const standardSizes: readonly DisplaySize[] = [
+const standardSizes: ReadonlyArray<DisplaySize> = [
   [640, 480],
   [800, 600],
   [1024, 768],
@@ -148,7 +156,7 @@ const standardSizes: readonly DisplaySize[] = [
   [3840, 2160],
   [5120, 2880],
   [6016, 3384],
-].map(([width, height]) => ({ width: width!, height: height! }))
+].map(([width, height]) => ({ width: width, height: height }))
 
 const fits = (size: DisplaySize, within: DisplaySize): boolean =>
   size.width <= within.width && size.height <= within.height
@@ -157,13 +165,18 @@ export const displaySizeText = ({ width, height }: DisplaySize): string => `${wi
 
 export function parseDisplaySize(text: string): DisplaySize | null {
   const match = /^([1-9]\d{2,4})x([1-9]\d{2,4})$/.exec(text)
-  if (!match) return null
+  if (!match) {
+    return null
+  }
   const width = Number(match[1])
   const height = Number(match[2])
-  return width >= 640 && width <= 32768 && height >= 480 && height <= 32768 ? { width, height } : null
+  return width >= 640 && width <= 32_768 && height >= 480 && height <= 32_768 ? { width, height } : null
 }
 
-export function offeredDisplaySizes(native: DisplaySize, modes: readonly DisplaySize[]): DisplaySize[] {
+export function offeredDisplaySizes(
+  native: DisplaySize,
+  modes: ReadonlyArray<DisplaySize>
+): Array<DisplaySize> {
   const sizes = [...standardSizes, ...modes, native].filter(
     (size) => size.width >= 640 && size.height >= 480 && fits(size, native)
   )
@@ -173,8 +186,8 @@ export function offeredDisplaySizes(native: DisplaySize, modes: readonly Display
 }
 
 /** The largest offered size within the saved one. */
-export function fittingDisplaySize(saved: string, sizes: readonly DisplaySize[]): DisplaySize {
-  const fallback = sizes[0] ?? standardSizes[0]!
+export function fittingDisplaySize(saved: string, sizes: ReadonlyArray<DisplaySize>): DisplaySize {
+  const fallback = sizes[0] ?? standardSizes[0]
   const requested = parseDisplaySize(saved)
   return requested ? (sizes.findLast((size) => fits(size, requested)) ?? fallback) : fallback
 }
@@ -188,8 +201,12 @@ export type JoinCheck = "go" | "needsCoD2x" | "lookUp"
 
 /** Whether an edition can join. `serverIsCod2x` is null for a server that is not in the list. */
 export function checkJoin(edition: GameEdition, serverIsCod2x: boolean | null, lookedUp: boolean): JoinCheck {
-  if (edition === "cod2x") return "go"
-  if (serverIsCod2x !== null) return serverIsCod2x ? "needsCoD2x" : "go"
+  if (edition === "cod2x") {
+    return "go"
+  }
+  if (serverIsCod2x !== null) {
+    return serverIsCod2x ? "needsCoD2x" : "go"
+  }
   return lookedUp ? "go" : "lookUp"
 }
 

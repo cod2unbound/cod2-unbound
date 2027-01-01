@@ -19,7 +19,7 @@ export interface Path {
   /** Where the player looks: 256 steps, 0 is east, 64 is north. */
   readonly looks: Uint8Array
   /** The side at each place. */
-  readonly sides: readonly Side[]
+  readonly sides: ReadonlyArray<Side>
 }
 
 export interface Stay {
@@ -59,14 +59,14 @@ export interface PartPlaces {
   /** Who made the recording. */
   readonly recorder: number | null
   /** From the start of each round until the next one begins. Empty in a mode without rounds. */
-  readonly rounds: readonly Span[]
+  readonly rounds: ReadonlyArray<Span>
   readonly players: ReadonlyMap<number, Path>
-  readonly stays: readonly Stay[]
-  readonly flights: readonly Path[]
-  readonly kills: readonly PlacedKill[]
-  readonly marks: readonly ObjectiveMark[]
-  readonly planted: readonly number[]
-  readonly killCams: readonly Span[]
+  readonly stays: ReadonlyArray<Stay>
+  readonly flights: ReadonlyArray<Path>
+  readonly kills: ReadonlyArray<PlacedKill>
+  readonly marks: ReadonlyArray<ObjectiveMark>
+  readonly planted: ReadonlyArray<number>
+  readonly killCams: ReadonlyArray<Span>
 }
 
 /** Two places belong together when they are at most `gap` apart in time, and no farther than a player or a grenade goes. */
@@ -84,12 +84,15 @@ export const placeRules = {
 const digits = new Uint8Array(128).fill(64)
 for (const [value, digit] of [
   ..."ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",
-].entries())
+].entries()) {
   digits[digit.charCodeAt(0)] = value
+}
 
 /** Base64 as our programs write it. */
 export function unpacked(text: string): Uint8Array {
-  if (text.length % 4 !== 0) throw new Unexpected()
+  if (text.length % 4 !== 0) {
+    throw new Unexpected()
+  }
   const missing = text.endsWith("==") ? 2 : text.endsWith("=") ? 1 : 0
   const bytes = new Uint8Array((text.length / 4) * 3 - missing)
   let bits = 0,
@@ -97,10 +100,14 @@ export function unpacked(text: string): Uint8Array {
     at = 0
   for (let index = 0; index < text.length - missing; index++) {
     const value = digits[text.charCodeAt(index)] ?? 64
-    if (value === 64) throw new Unexpected()
-    bits = ((bits << 6) | value) & 0xffffff
+    if (value === 64) {
+      throw new Unexpected()
+    }
+    bits = ((bits << 6) | value) & 0xff_ff_ff
     count += 6
-    if (count < 8) continue
+    if (count < 8) {
+      continue
+    }
     count -= 8
     bytes[at++] = (bits >> count) & 255
   }
@@ -110,9 +117,9 @@ export function unpacked(text: string): Uint8Array {
 /** A track: from each place to the next the time and the three steps, seven bits a byte and folded, then the look. */
 function track(text: string, start: number, end: number, side: Side): Path {
   const bytes = unpacked(text)
-  const times: number[] = [],
-    places: [number[], number[], number[]] = [[], [], []],
-    looks: number[] = []
+  const times: Array<number> = [],
+    places: [Array<number>, Array<number>, Array<number>] = [[], [], []],
+    looks: Array<number> = []
   let at = 0,
     time = start
   const from = [0, 0, 0]
@@ -120,25 +127,35 @@ function track(text: string, start: number, end: number, side: Side): Path {
     let value = 0
     for (let shift = 1, count = 0; count < 5; count++, shift *= 128) {
       const byte = bytes[at++]
-      if (byte === undefined) break
+      if (byte === undefined) {
+        break
+      }
       value += (byte & 127) * shift
-      if (byte < 128) return value % 2 === 1 ? -(value + 1) / 2 : value / 2
+      if (byte < 128) {
+        return value % 2 === 1 ? -(value + 1) / 2 : value / 2
+      }
     }
     throw new Unexpected()
   }
   while (at < bytes.length) {
     const step = number()
     time += step
-    if (step < 0 || time > end) throw new Unexpected()
+    if (step < 0 || time > end) {
+      throw new Unexpected()
+    }
     times.push(time)
     for (const [axis, list] of places.entries()) {
       const value = (from[axis] ?? 0) + number()
-      if (Math.abs(value) > 32000) throw new Unexpected()
+      if (Math.abs(value) > 32_000) {
+        throw new Unexpected()
+      }
       from[axis] = value
       list.push(value)
     }
     const look = bytes[at++]
-    if (look === undefined) throw new Unexpected()
+    if (look === undefined) {
+      throw new Unexpected()
+    }
     looks.push(look)
   }
   return {
@@ -153,7 +170,9 @@ function track(text: string, start: number, end: number, side: Side): Path {
 
 /** The places of a player who was on both sides, one after the other. */
 function joined(first: Path, second: Path): Path {
-  if ((first.times.at(-1) ?? 0) > (second.times[0] ?? 0)) throw new Unexpected()
+  if ((first.times.at(-1) ?? 0) > (second.times[0] ?? 0)) {
+    throw new Unexpected()
+  }
   const both = <List extends Int32Array | Int16Array | Uint8Array>(
     list: List,
     one: List,
@@ -175,12 +194,14 @@ function joined(first: Path, second: Path): Path {
 }
 
 const sideOf = (team: string | null): Side => (team === "allies" || team === "axis" ? team : "none")
-const markKinds: readonly string[] = ["siteA", "siteB", "bomb", "mark"] satisfies MarkKind[]
+const markKinds: ReadonlyArray<string> = ["siteA", "siteB", "bomb", "mark"] satisfies Array<MarkKind>
 
 /** One map's places beside what the list says about it. The two answers are about the same file, so they have to agree. */
 function partPlaces(value: JsonValue, part: RecordedPart): PartPlaces {
   const found = reader(value)
-  if (found.time("start") !== part.start) throw new Unexpected()
+  if (found.time("start") !== part.start) {
+    throw new Unexpected()
+  }
   const players = new Map<number, Path>()
   for (const item of found.list("tracks")) {
     const entry = reader(item)
@@ -190,7 +211,9 @@ function partPlaces(value: JsonValue, part: RecordedPart): PartPlaces {
     players.set(player, before ? joined(before, path) : path)
   }
   const kills = found.list("kills")
-  if (kills.length !== part.kills.length) throw new Unexpected()
+  if (kills.length !== part.kills.length) {
+    throw new Unexpected()
+  }
   return {
     start: part.start,
     end: part.end,
@@ -208,7 +231,9 @@ function partPlaces(value: JsonValue, part: RecordedPart): PartPlaces {
       }
     }),
     flights: found.list("flights").map((item) => {
-      if (typeof item !== "string") throw new Unexpected()
+      if (typeof item !== "string") {
+        throw new Unexpected()
+      }
       return track(item, part.start, part.end, "none")
     }),
     kills: part.kills.map(({ time, victim, attacker }, index) => {
@@ -219,16 +244,21 @@ function partPlaces(value: JsonValue, part: RecordedPart): PartPlaces {
       const mark = reader(item)
       const what = mark.neededText("what"),
         at = mark.point("at")
-      if (!markKinds.includes(what) || at === null) throw new Unexpected()
+      if (!markKinds.includes(what) || at === null) {
+        throw new Unexpected()
+      }
       return { start: mark.time("start"), end: mark.time("end"), what: what as MarkKind, at }
     }),
     planted: found.list("planted").map((time) => {
-      if (typeof time !== "number" || !Number.isSafeInteger(time) || time < 0) throw new Unexpected()
+      if (typeof time !== "number" || !Number.isSafeInteger(time) || time < 0) {
+        throw new Unexpected()
+      }
       return time
     }),
     killCams: found.list("killCams").map((item) => {
-      if (!Array.isArray(item) || item.length !== 2 || !item.every((time) => Number.isSafeInteger(time)))
+      if (!Array.isArray(item) || item.length !== 2 || !item.every((time) => Number.isSafeInteger(time))) {
         throw new Unexpected()
+      }
       return { start: item[0] as number, end: item[1] as number }
     }),
   }
@@ -237,14 +267,18 @@ function partPlaces(value: JsonValue, part: RecordedPart): PartPlaces {
 /** The places of every map of the recording, in the order of its list. Null when there is no answer that fits. */
 export const readPlaces = (
   answer: RecordingAnswer | null,
-  parts: readonly RecordedPart[]
-): readonly PartPlaces[] | null =>
+  parts: ReadonlyArray<RecordedPart>
+): ReadonlyArray<PartPlaces> | null =>
   answered(answer, (value, _stopped, readable) => {
     const found = reader(value).list("parts")
-    if (!readable || found.length !== parts.length) return null
+    if (!readable || found.length !== parts.length) {
+      return null
+    }
     return found.map((item, index) => {
       const part = parts[index]
-      if (!part) throw new Unexpected()
+      if (!part) {
+        throw new Unexpected()
+      }
       return partPlaces(item, part)
     })
   })
@@ -275,8 +309,11 @@ export function lastAt(
     high = times.length
   while (low < high) {
     const middle = (low + high) >> 1
-    if ((times[middle] ?? 0) <= time) low = middle + 1
-    else high = middle
+    if ((times[middle] ?? 0) <= time) {
+      low = middle + 1
+    } else {
+      high = middle
+    }
   }
   return low - 1
 }
@@ -289,7 +326,9 @@ const placeAt = (path: Path, index: number): Point => [
 
 /** Whether a player or a grenade went from one place to the next, and nothing is missing between them. */
 export function linked(path: Path, index: number): boolean {
-  if (index < 0 || index + 1 >= path.times.length) return false
+  if (index < 0 || index + 1 >= path.times.length) {
+    return false
+  }
   const apart = (path.times[index + 1] ?? 0) - (path.times[index] ?? 0)
   const [x, y] = placeAt(path, index),
     [nextX, nextY] = placeAt(path, index + 1)
@@ -299,12 +338,16 @@ export function linked(path: Path, index: number): boolean {
 function between(path: Path, index: number, time: number): { at: Point; look: number } {
   const at = placeAt(path, index),
     look = (path.looks[index] ?? 0) * 16
-  if (!linked(path, index)) return { at, look }
+  if (!linked(path, index)) {
+    return { at, look }
+  }
   const next = placeAt(path, index + 1),
     from = path.times[index] ?? 0
   const passed = time - from,
     whole = (path.times[index + 1] ?? 0) - from
-  if (whole <= 0) return { at, look }
+  if (whole <= 0) {
+    return { at, look }
+  }
   const part = (one: number, other: number): number => one + Math.trunc(((other - one) * passed) / whole)
   // The short way around.
   const turn = (((path.looks[index + 1] ?? 0) * 16 - look + 6144) % 4096) - 2048
@@ -317,17 +360,21 @@ function between(path: Path, index: number, time: number): { at: Point; look: nu
 /** What can be said about one map at any moment. */
 export class PlaceIndex {
   readonly part: PartPlaces
-  readonly #deaths = new Map<number, PlacedKill[]>()
-  readonly #stays = new Map<number, Stay[]>()
+  readonly #deaths = new Map<number, Array<PlacedKill>>()
+  readonly #stays = new Map<number, Array<Stay>>()
 
   constructor(part: PartPlaces) {
     this.part = part
-    for (const kill of part.kills) entries(this.#deaths, kill.victim).push(kill)
-    for (const stay of part.stays) entries(this.#stays, stay.player).push(stay)
+    for (const kill of part.kills) {
+      entries(this.#deaths, kill.victim).push(kill)
+    }
+    for (const stay of part.stays) {
+      entries(this.#stays, stay.player).push(stay)
+    }
   }
 
   /** The players of the list, by number. */
-  get everyone(): readonly number[] {
+  get everyone(): ReadonlyArray<number> {
     return [...this.#stays.keys()].toSorted((one, other) => one - other)
   }
 
@@ -350,55 +397,70 @@ export class PlaceIndex {
   /** Null while the player isn't in the match. */
   player(player: number, time: number, begun = this.#begun(time)): PlayerMark | null {
     const stay = this.#stays.get(player)?.findLast(({ start }) => start <= time)
-    if (!stay || time > stay.end) return null
+    if (!stay || time > stay.end) {
+      return null
+    }
     const path = this.part.players.get(player),
       deaths = this.#deaths.get(player) ?? []
     let index = path ? lastAt(path.times, time) : -1
-    if (path && (path.times[index] ?? -1) < begun) index = -1
+    if (path && (path.times[index] ?? -1) < begun) {
+      index = -1
+    }
     const seen = path && index >= 0 ? (path.times[index] ?? 0) : -1
     const death = deaths.findLast((kill) => kill.time <= time && kill.time >= begun)
     const mark = { player, side: stay.side }
-    if (death && seen <= death.time)
+    if (death && seen <= death.time) {
       return { ...mark, presence: "dead", at: death.victimAt, look: 0, since: time - death.time }
-    if (!path || index < 0) return { ...mark, presence: "unseen", at: null, look: 0, since: 0 }
+    }
+    if (!path || index < 0) {
+      return { ...mark, presence: "unseen", at: null, look: 0, since: 0 }
+    }
     const { at, look } = between(path, index, time)
     const here = linked(path, index) || time - seen <= placeRules.held
     return { ...mark, presence: here ? "seen" : "lost", at, look, since: here ? 0 : time - seen }
   }
 
-  players(time: number): readonly PlayerMark[] {
+  players(time: number): ReadonlyArray<PlayerMark> {
     const begun = this.#begun(time)
     return this.everyone.flatMap((player) => this.player(player, time, begun) ?? [])
   }
 
   /** The way of the last seconds, up to where the player is now, in pieces: a new one after a place that is missing. */
-  trail(player: number, time: number): readonly (readonly Trailed[])[] {
+  trail(player: number, time: number): ReadonlyArray<ReadonlyArray<Trailed>> {
     const path = this.part.players.get(player)
     const now = this.player(player, time)
-    if (!path || now?.presence !== "seen" || now.at === null) return []
+    if (!path || now?.presence !== "seen" || now.at === null) {
+      return []
+    }
     return trailOf(path, time, Math.max(this.#begun(time), time - placeRules.trail), now.at)
   }
 
   /** The grenades in the air, each with its way so far. */
-  flights(time: number): readonly { readonly at: Point; readonly way: readonly (readonly Trailed[])[] }[] {
+  flights(
+    time: number
+  ): ReadonlyArray<{ readonly at: Point; readonly way: ReadonlyArray<ReadonlyArray<Trailed>> }> {
     return this.part.flights.flatMap((path) => {
       const index = lastAt(path.times, time)
-      if (index < 0) return []
-      if (time - (path.times[index] ?? 0) > placeRules.gap && index + 1 === path.times.length) return []
+      if (index < 0) {
+        return []
+      }
+      if (time - (path.times[index] ?? 0) > placeRules.gap && index + 1 === path.times.length) {
+        return []
+      }
       const { at } = between(path, index, time)
       return [{ at, way: trailOf(path, time, path.times[0] ?? 0, at) }]
     })
   }
 
   /** Bomb sites and the bomb. The last ones stay until the end of the recording. */
-  marks(time: number): readonly ObjectiveMark[] {
+  marks(time: number): ReadonlyArray<ObjectiveMark> {
     return this.part.marks.filter(
       ({ start, end }) => start <= time && (time < end || (end === this.part.end && time <= end))
     )
   }
 
   /** The kills whose line is drawn, and those named in the corner, the newest last. */
-  recent(time: number, within: number): readonly PlacedKill[] {
+  recent(time: number, within: number): ReadonlyArray<PlacedKill> {
     const begun = this.#begun(time)
     return this.part.kills.filter(
       (kill) => kill.time <= time && time - kill.time <= within && kill.time >= begun
@@ -419,15 +481,25 @@ export class PlaceIndex {
       time < end;
       time += placeRules.step
     ) {
-      if (rounds.length > 0 && this.roundAt(time) < 0) continue
-      if (killCams.some((cam) => cam.start <= time && time < cam.end)) continue
+      if (rounds.length > 0 && this.roundAt(time) < 0) {
+        continue
+      }
+      if (killCams.some((cam) => cam.start <= time && time < cam.end)) {
+        continue
+      }
       const begun = this.#begun(time)
-      if (recorder !== null && this.player(recorder, time, begun)?.presence !== "seen") continue
+      if (recorder !== null && this.player(recorder, time, begun)?.presence !== "seen") {
+        continue
+      }
       for (const player of playing) {
         const mark = this.player(player, time, begun)
-        if (mark === null || mark.side !== side || mark.presence === "dead") continue
+        if (mark === null || mark.side !== side || mark.presence === "dead") {
+          continue
+        }
         all++
-        if (mark.presence === "seen") seen++
+        if (mark.presence === "seen") {
+          seen++
+        }
       }
     }
     return { seen, all }
@@ -440,21 +512,25 @@ export interface Trailed {
   readonly ago: number
 }
 
-function trailOf(path: Path, time: number, from: number, now: Point): readonly (readonly Trailed[])[] {
-  const pieces: Trailed[][] = [[]]
+function trailOf(path: Path, time: number, from: number, now: Point): ReadonlyArray<ReadonlyArray<Trailed>> {
+  const pieces: Array<Array<Trailed>> = [[]]
   const last = lastAt(path.times, time)
   for (let index = lastAt(path.times, from - 1) + 1; index <= last; index++) {
     pieces.at(-1)?.push({ at: placeAt(path, index), ago: time - (path.times[index] ?? 0) })
-    if (index < last && !linked(path, index)) pieces.push([])
+    if (index < last && !linked(path, index)) {
+      pieces.push([])
+    }
   }
   pieces.at(-1)?.push({ at: now, ago: 0 })
   return pieces.filter(({ length }) => length > 1)
 }
 
-function entries<Value>(map: Map<number, Value[]>, key: number): Value[] {
+function entries<Value>(map: Map<number, Array<Value>>, key: number): Array<Value> {
   const known = map.get(key)
-  if (known) return known
-  const list: Value[] = []
+  if (known) {
+    return known
+  }
+  const list: Array<Value> = []
   map.set(key, list)
   return list
 }
@@ -484,7 +560,7 @@ export interface HeatMap {
   /** 0 for a cell that isn't drawn, up to 255 for the busiest ones. */
   readonly strengths: Uint8Array
   /** Kills or deaths among them that have a place, and where. */
-  readonly points: readonly Point[]
+  readonly points: ReadonlyArray<Point>
   /** All of them. For places, how many there are. */
   readonly count: number
 }
@@ -493,18 +569,22 @@ const spread = [1, 4, 6, 4, 1] as const
 
 /** Counted in cells of 32 units, each spread over its neighbors; the busiest two hundredths count as one strength. */
 export function heatMap(part: PartPlaces, kind: HeatKind, of: HeatOf, { start, end }: Span = part): HeatMap {
-  const points: Point[] = []
+  const points: Array<Point> = []
   let count = 0
   const wanted = (player: number, side: Side): boolean =>
     of === null || ("player" in of ? of.player === player : of.side === side)
   if (kind === "places") {
-    for (const [player, path] of part.players)
+    for (const [player, path] of part.players) {
       for (
         let index = lastAt(path.times, start - 1) + 1;
         index < path.times.length && (path.times[index] ?? 0) < end;
         index++
-      )
-        if (wanted(player, path.sides[index] ?? "none")) points.push(placeAt(path, index))
+      ) {
+        if (wanted(player, path.sides[index] ?? "none")) {
+          points.push(placeAt(path, index))
+        }
+      }
+    }
     count = points.length
   } else {
     for (const kill of part.kills) {
@@ -514,21 +594,27 @@ export function heatMap(part: PartPlaces, kind: HeatKind, of: HeatOf, { start, e
         kill.time >= end ||
         player === null ||
         (kind === "kills" && player === kill.victim)
-      )
+      ) {
         continue
-      if (!wanted(player, sideAt(part, player, kill.time))) continue
+      }
+      if (!wanted(player, sideAt(part, player, kill.time))) {
+        continue
+      }
       const at = kind === "kills" ? kill.attackerAt : kill.victimAt
       count++
-      if (at) points.push(at)
+      if (at) {
+        points.push(at)
+      }
     }
   }
-  if (points.length === 0)
+  if (points.length === 0) {
     return { left: 0, top: 0, columns: 0, rows: 0, strengths: new Uint8Array(), points: [], count }
+  }
   const cell = placeRules.cell
-  let west = 32767,
-    east = -32768,
-    south = 32767,
-    north = -32768
+  let west = 32_767,
+    east = -32_768,
+    south = 32_767,
+    north = -32_768
   for (const [x, y] of points) {
     west = Math.min(west, Math.floor(x / cell))
     east = Math.max(east, Math.floor(x / cell))
@@ -567,7 +653,9 @@ export function heatMap(part: PartPlaces, kind: HeatKind, of: HeatOf, { start, e
 function spreadOver(values: Float64Array, step: number): Float64Array {
   const result = new Float64Array(values.length)
   for (const [index, value] of values.entries()) {
-    if (value === 0) continue
+    if (value === 0) {
+      continue
+    }
     // The two empty cells at each edge keep this inside.
     for (const [place, weight] of spread.entries()) {
       const at = index + (place - 2) * step
@@ -602,7 +690,7 @@ export interface MapPlan {
   readonly upstairs: Uint8Array | null
 }
 
-export const groundKinds: readonly GroundKind[] = [
+export const groundKinds: ReadonlyArray<GroundKind> = [
   "earth",
   "grass",
   "wood",
@@ -629,17 +717,23 @@ function cells(text: string, count: number): Uint8Array {
   for (let index = 0; index + 1 < pairs.length; index += 2) {
     const length = (pairs[index] ?? 0) + 1,
       value = pairs[index + 1] ?? 0
-    if (at + length > count || value >= 2 + groundKinds.length * planLevels) throw new Unexpected()
+    if (at + length > count || value >= 2 + groundKinds.length * planLevels) {
+      throw new Unexpected()
+    }
     result.fill(value, at, at + length)
     at += length
   }
-  if (at !== count || pairs.length % 2 !== 0) throw new Unexpected()
+  if (at !== count || pairs.length % 2 !== 0) {
+    throw new Unexpected()
+  }
   return result
 }
 
 /** The drawing of a map, from the program that draws it (tools/mapplan). Null when there is none. */
 export function readPlan(answer: RecordingAnswer | null): MapPlan | null {
-  if (answer === null || answer.status !== 0) return null
+  if (answer === null || answer.status !== 0) {
+    return null
+  }
   try {
     const plan = reader(parseJson(answer.output))
     const [width, height, unit, low, high] = [
@@ -653,8 +747,9 @@ export function readPlan(answer: RecordingAnswer | null): MapPlan | null {
       plan.neededWhole("format") !== 1 ||
       plan.neededWhole("levels") !== planLevels ||
       plan.list("kinds").join() !== groundKinds.join()
-    )
+    ) {
       return null
+    }
     const [left, top] = [plan.neededWhole("left"), plan.neededWhole("top")]
     if (
       width < 1 ||
@@ -664,9 +759,12 @@ export function readPlan(answer: RecordingAnswer | null): MapPlan | null {
       unit < 1 ||
       unit > 1024 ||
       low >= high
-    )
+    ) {
       return null
-    if ([left, top, low, high].some((value) => Math.abs(value) > 1_000_000)) return null
+    }
+    if ([left, top, low, high].some((value) => Math.abs(value) > 1_000_000)) {
+      return null
+    }
     const upstairs = plan.text("upstairs")
     return {
       left,
@@ -680,22 +778,32 @@ export function readPlan(answer: RecordingAnswer | null): MapPlan | null {
       upstairs: upstairs === null ? null : cells(upstairs, width * height),
     }
   } catch (error) {
-    if (error instanceof Unexpected || error instanceof SyntaxError) return null
+    if (error instanceof Unexpected || error instanceof SyntaxError) {
+      return null
+    }
     throw error
   }
 }
 
 /** Whether somebody at this place is on an upper floor: nearer to it than to the ground below. */
 export function isUpstairs(plan: MapPlan, [x, y, z]: Point): boolean {
-  if (plan.upstairs === null) return false
+  if (plan.upstairs === null) {
+    return false
+  }
   const column = Math.floor((x - plan.left) / plan.unit),
     row = Math.floor((plan.top - y) / plan.unit)
-  if (column < 0 || row < 0 || column >= plan.width || row >= plan.height) return false
+  if (column < 0 || row < 0 || column >= plan.width || row >= plan.height) {
+    return false
+  }
   const [above, below] = [plan.upstairs, plan.ground].map((floor) =>
     groundAt(floor[row * plan.width + column] ?? 0)
   )
-  if (!above) return false
-  if (!below) return true
+  if (!above) {
+    return false
+  }
+  if (!below) {
+    return true
+  }
   const middle = (above.level + below.level) * (plan.high - plan.low)
   // Both sides times twice the number of steps, to stay with whole numbers.
   return (z - plan.low) * 2 * (planLevels - 1) > middle

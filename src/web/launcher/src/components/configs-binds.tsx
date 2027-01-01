@@ -99,29 +99,39 @@ function useKeyChanger({
 
   const save = ({ summary, editor }: KeyChange, key: number | null) => {
     void configs.edit(summary, editor).then(() => {
-      if (!configs.state.failure) onChanged(key)
+      if (!configs.state.failure) {
+        onChanged(key)
+      }
     })
   }
   const change = (place: KeyPlace, key: number | null, both?: boolean) => {
     try {
       const next = changeKey(current, rules, place, key, both)
-      if (next.conflict && key !== null && both === undefined)
+      if (next.conflict && key !== null && both === undefined) {
         setClash({ place, key, entry: next.conflict, canShare: next.canShare })
-      else save(next, key)
+      } else {
+        save(next, key)
+      }
     } catch (error) {
       setNote(wordsOf(error, "This key can’t be used here."))
     }
   }
   const heard = useEffectEvent((key: number | null) => {
     const place = waiting
-    if (!place) return
+    if (!place) {
+      return
+    }
     setWaiting(null)
     const refused = refusal(key, mac)
     setNote(refused)
-    if (refused === null) change(place, key)
+    if (refused === null) {
+      change(place, key)
+    }
   })
   useEffect(() => {
-    if (!waiting) return
+    if (!waiting) {
+      return
+    }
     return listenForKeys(
       window,
       (press) => {
@@ -148,7 +158,9 @@ function useKeyChanger({
     },
     settle: (choice) => {
       setClash(null)
-      if (clash && choice !== "keep") change(clash.place, clash.key, choice === "both")
+      if (clash && choice !== "keep") {
+        change(clash.place, clash.key, choice === "both")
+      }
     },
   }
 }
@@ -187,7 +199,9 @@ export function Binds({
     current,
     mac,
     onChanged: (key) => {
-      if (key !== null) view.set({ chosen: { key, code: null } })
+      if (key !== null) {
+        view.set({ chosen: { key, code: null } })
+      }
     },
   })
   const { clash, note } = changer
@@ -259,7 +273,9 @@ export function Binds({
 }
 
 function titleOfPlace(bindings: ConfigBindings, place: KeyPlace, mac: boolean): string {
-  if (place.kind === "slot") return bindings.action(place.action)?.title ?? place.action
+  if (place.kind === "slot") {
+    return bindings.action(place.action)?.title ?? place.action
+  }
   const entry = bindings.entry(place.key)
   return entry ? bindings.titleOf(entry) : keyName(place.key, mac)
 }
@@ -317,9 +333,12 @@ function List({
         event.ctrlKey ||
         event.altKey ||
         document.querySelector("[role=dialog], [role=alertdialog]")
-      )
+      ) {
         return
-      if (event.target instanceof HTMLElement && event.target.matches("input, textarea")) return
+      }
+      if (event.target instanceof HTMLElement && event.target.matches("input, textarea")) {
+        return
+      }
       event.preventDefault()
       search.current?.focus()
     }
@@ -446,17 +465,17 @@ function ActionRow({
   mac,
 }: {
   row: ConfigBindingRow
-  own: readonly number[]
-  shared: readonly number[]
+  own: ReadonlyArray<number>
+  shared: ReadonlyArray<number>
   advanced: (key: number) => boolean
   changer: KeyChanger
   running: boolean
   mac: boolean
 }) {
-  const names = (list: readonly number[]) => list.map((key) => keyName(key, mac)).join(", ")
+  const names = (list: ReadonlyArray<number>) => list.map((key) => keyName(key, mac)).join(", ")
   const chained = shared.filter(advanced)
   const others = shared.filter((key) => !advanced(key))
-  const slots: readonly (readonly [ConfigBindingSlot, string])[] = [
+  const slots: ReadonlyArray<readonly [ConfigBindingSlot, string]> = [
     ["primary", "Primary key"],
     ["secondary", "Second key"],
   ]
@@ -506,7 +525,7 @@ function ActionRow({
 }
 
 /** Which of an action's keys the game set. `named` is null when it set them all. */
-const ownWords = (named: readonly string[] | null, count: number): string =>
+const ownWords = (named: ReadonlyArray<string> | null, count: number): string =>
   named === null
     ? count === 1
       ? "The game’s own key"

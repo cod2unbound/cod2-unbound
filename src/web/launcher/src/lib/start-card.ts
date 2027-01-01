@@ -48,8 +48,10 @@ export const escapeCancels = ({ failed }: StartState, event: PressedKey): boolea
 /** The starting card's buttons, from left to right. The last one has the focus. A start that failed offers the way
  * to put it right there, in gold, and leads home only where nothing helps. While the game still starts, that place
  * is Cancel's. */
-export function startButtons({ failed, offerSetup, server, punkbuster }: StartState): StartButton[] {
-  if (failed && punkbuster !== undefined) return [{ act: "back", label: "Back to Servers", gold: true }]
+export function startButtons({ failed, offerSetup, server, punkbuster }: StartState): Array<StartButton> {
+  if (failed && punkbuster !== undefined) {
+    return [{ act: "back", label: "Back to Servers", gold: true }]
+  }
   if (failed && server) {
     const back = { act: "back", label: "Back to Hosting", gold: true } as const
     return server.map && !server.damaged ? [back] : [{ act: "log", label: "Download Log", gold: false }, back]

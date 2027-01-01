@@ -47,7 +47,9 @@ export function ExportSheet({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!next) onClose()
+        if (!next) {
+          onClose()
+        }
       }}
     >
       <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, sheetTop, "w-140")}>

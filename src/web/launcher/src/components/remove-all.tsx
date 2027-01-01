@@ -9,7 +9,8 @@ import { size } from "@/components/settings-data"
 import { Sheet, SheetButton } from "@/components/sheet"
 import { Progress } from "@/components/ui/progress"
 import { Switch } from "@/components/ui/switch"
-import { removeEverything, storedItems, type Removal, type StoredItems } from "@/lib/remove-all.ts"
+import { removeEverything, storedItems } from "@/lib/remove-all.ts"
+import type { Removal, StoredItems } from "@/lib/remove-all.ts"
 import { saveAll } from "@/lib/save-files.ts"
 import { loadPart } from "@/lib/load-part.ts"
 import { useStore } from "@/lib/use-store"
@@ -18,7 +19,7 @@ import { wordsOf } from "@/lib/storage-words.ts"
 /** Setups the player shared from this browser, which only its records can take back. `count` is null when they can't be read. */
 interface Shared {
   readonly count: number | null
-  readonly said: readonly string[]
+  readonly said: ReadonlyArray<string>
   readonly busy: boolean
 }
 
@@ -34,7 +35,7 @@ const sharedWords = (count: number | null): string =>
       ? "You have 1 setup in Player Setups. After this you can’t take it back from here."
       : `You have ${count} setups in Player Setups. After this you can’t take them back from here.`
 
-const list = (items: readonly string[]): string =>
+const list = (items: ReadonlyArray<string>): string =>
   new Intl.ListFormat("en", { type: "conjunction" }).format(items)
 
 /* Settings › Advanced › Remove Everything…: what this browser keeps, with sizes, and what happened to it. Nothing here
@@ -79,7 +80,9 @@ export function RemoveAllSheet({
       body: `${shared?.count === 1 ? "It is" : "They are"} taken off Player Setups for everyone. Copies other players already imported stay with them.`,
       action: "Stop Sharing",
     })
-    if (!sure || !shared) return
+    if (!sure || !shared) {
+      return
+    }
     setShared({ ...shared, said: [], busy: true })
     const { takeBackSetups } = await loadPart(() => import("@/components/configs"))
     const { left, said } = await takeBackSetups()
@@ -187,7 +190,7 @@ export function RemoveAllSheet({
     )
   }
 
-  const rows: readonly { title: string; value: string; there: boolean; save?: boolean }[] = items
+  const rows: ReadonlyArray<{ title: string; value: string; there: boolean; save?: boolean }> = items
     ? [
         { title: "Game files", value: size(items.game), there: items.game > 0 },
         {

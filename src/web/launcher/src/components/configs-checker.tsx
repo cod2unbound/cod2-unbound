@@ -123,30 +123,31 @@ export function CheckerPage({
   )
 }
 
-const checks: readonly { readonly icon: LucideIcon; readonly title: string; readonly detail: string }[] = [
-  {
-    icon: CircleXIcon,
-    title: "Settings that don’t exist",
-    detail: "Typos and settings from other games, with the likely fix.",
-  },
-  {
-    icon: GaugeIcon,
-    title: "Values outside the limits",
-    detail: "Values the game refuses, and the nearest one it takes.",
-  },
-  { icon: LockIcon, title: "Protected settings", detail: "Read-only, or only changing with cheats on." },
-  {
-    icon: ShieldCheckIcon,
-    title: "What server rules change",
-    detail: "Settings that zPAM and other rule sets fix or limit.",
-  },
-  { icon: CopyIcon, title: "Repeats", detail: "The same setting written twice, and which line wins." },
-  {
-    icon: KeyRoundIcon,
-    title: "Passwords and logins",
-    detail: "Pointed out before you share the file, and never shown.",
-  },
-]
+const checks: ReadonlyArray<{ readonly icon: LucideIcon; readonly title: string; readonly detail: string }> =
+  [
+    {
+      icon: CircleXIcon,
+      title: "Settings that don’t exist",
+      detail: "Typos and settings from other games, with the likely fix.",
+    },
+    {
+      icon: GaugeIcon,
+      title: "Values outside the limits",
+      detail: "Values the game refuses, and the nearest one it takes.",
+    },
+    { icon: LockIcon, title: "Protected settings", detail: "Read-only, or only changing with cheats on." },
+    {
+      icon: ShieldCheckIcon,
+      title: "What server rules change",
+      detail: "Settings that zPAM and other rule sets fix or limit.",
+    },
+    { icon: CopyIcon, title: "Repeats", detail: "The same setting written twice, and which line wins." },
+    {
+      icon: KeyRoundIcon,
+      title: "Passwords and logins",
+      detail: "Pointed out before you share the file, and never shown.",
+    },
+  ]
 
 function Drop({ checker, configs, problem }: { checker: Checker; configs: Configs; problem: string | null }) {
   const { loadouts } = useStore(configs)
@@ -156,9 +157,13 @@ function Drop({ checker, configs, problem }: { checker: Checker; configs: Config
 
   useEffect(() => {
     const paste = (event: ClipboardEvent) => {
-      if (event.target instanceof HTMLElement && event.target.matches("input, textarea")) return
+      if (event.target instanceof HTMLElement && event.target.matches("input, textarea")) {
+        return
+      }
       const text = event.clipboardData?.getData("text/plain")
-      if (text) checker.checkText(text)
+      if (text) {
+        checker.checkText(text)
+      }
     }
     addEventListener("paste", paste)
     return () => removeEventListener("paste", paste)
@@ -190,16 +195,22 @@ function Drop({ checker, configs, problem }: { checker: Checker; configs: Config
           setOver(true)
         }}
         onDragLeave={(event) => {
-          if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)))
+          if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) {
             setOver(false)
+          }
         }}
         onDrop={(event) => {
           event.preventDefault()
           setOver(false)
-          if (sendToLibrary([...event.dataTransfer.files])) return
+          if (sendToLibrary([...event.dataTransfer.files])) {
+            return
+          }
           const [file] = event.dataTransfer.files
-          if (file) void checker.checkFile(file)
-          else checker.checkText(event.dataTransfer.getData("text/plain"))
+          if (file) {
+            void checker.checkFile(file)
+          } else {
+            checker.checkText(event.dataTransfer.getData("text/plain"))
+          }
         }}
         className={cn(
           panel,
@@ -238,7 +249,9 @@ function Drop({ checker, configs, problem }: { checker: Checker; configs: Config
           onChange={(event) => {
             const file = event.target.files?.[0]
             event.target.value = ""
-            if (file) void checker.checkFile(file)
+            if (file) {
+              void checker.checkFile(file)
+            }
           }}
         />
         {problem && (
@@ -512,7 +525,7 @@ function Findings({
   onFix,
 }: {
   kind: ConfigCheckSeverity
-  findings: readonly ConfigCheckFinding[]
+  findings: ReadonlyArray<ConfigCheckFinding>
   chosen: number | null
   onChoose: (line: number) => void
   onFix: (id: number) => void

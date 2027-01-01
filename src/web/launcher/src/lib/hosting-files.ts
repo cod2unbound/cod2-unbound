@@ -14,7 +14,8 @@ import {
   writeHostedContent,
 } from "../core/hosting-files.ts"
 import { storedZip } from "../core/zip.ts"
-import { saving, type StorageEnvironment } from "./storage-words.ts"
+import { saving } from "./storage-words.ts"
+import type { StorageEnvironment } from "./storage-words.ts"
 import type { pageEnv } from "./env.ts"
 
 /** What the player chose: archives with maps, or a mod's folder. */
@@ -25,7 +26,7 @@ export type HostingSource =
 /** A chosen file or folder, looked at. Each part has its path in a game folder, such as main/old_mill.iwd. */
 export interface Chosen {
   file: HostedFile
-  parts: { path: string; file: Blob }[]
+  parts: Array<{ path: string; file: Blob }>
 }
 /** The name in storage of every path. */
 export type StoredFiles = Readonly<Record<string, string>>
@@ -40,15 +41,18 @@ export interface HostedRecord {
   saved: number
 }
 
-export const mapSources = (files: Iterable<File>): HostingSource[] =>
+export const mapSources = (files: Iterable<File>): Array<HostingSource> =>
   Array.from(files, (file) => ({ kind: "map", name: file.name, file }))
 
 /** A folder chosen in a picker that gives a handle. Its files are only read as far as the rules allow. */
 export function folderSource(folder: FileSystemDirectoryHandle): HostingSource {
   async function* walk(directory: FileSystemDirectoryHandle, prefix: string): AsyncGenerator<FolderFile> {
     for await (const entry of directory.values()) {
-      if (entry.kind === "directory") yield* walk(entry, prefix + entry.name + "/")
-      else yield { path: prefix + entry.name, file: await entry.getFile() }
+      if (entry.kind === "directory") {
+        yield* walk(entry, prefix + entry.name + "/")
+      } else {
+        yield { path: prefix + entry.name, file: await entry.getFile() }
+      }
     }
   }
   return { kind: "mod", name: folder.name, files: walk(folder, "") }
@@ -56,10 +60,12 @@ export function folderSource(folder: FileSystemDirectoryHandle): HostingSource {
 /** The same from a file field that takes a folder. Null when the folder was empty. */
 export function folderFieldSource(files: ArrayLike<File>): HostingSource | null {
   const list = Array.from(files)
-  if (!list.length) return null
+  if (!list.length) {
+    return null
+  }
   return {
     kind: "mod",
-    name: list[0]!.webkitRelativePath.split("/", 1)[0]!,
+    name: list[0].webkitRelativePath.split("/", 1)[0],
     files: list.map((file) => ({ path: file.webkitRelativePath.split("/").slice(1).join("/"), file })),
   }
 }
@@ -70,11 +76,12 @@ const changedMeanwhile = (error: unknown) =>
 
 export async function inspectSource(source: HostingSource): Promise<Chosen> {
   try {
-    if (source.kind === "map")
+    if (source.kind === "map") {
       return {
         file: await inspectArchive(source.name, source.file),
         parts: [{ path: "main/" + source.name, file: source.file }],
       }
+    }
     const seen = new Map<string, Blob>()
     const { files } = source
     const file = await inspectMod(
@@ -123,13 +130,15 @@ export class HostedFiles {
 
   /* A file whose copy is gone is no longer one of the server's. */
   private read(record: HostedRecord | undefined): ServerFiles {
-    if (!record) return { content: [], stored: {} }
+    if (!record) {
+      return { content: [], stored: {} }
+    }
     const content = readHostedContent(record.content).filter((file) =>
       pathsOf(file).every((path) => record.stored[path])
     )
     return {
       content,
-      stored: Object.fromEntries(content.flatMap(pathsOf).map((path) => [path, record.stored[path]!])),
+      stored: Object.fromEntries(content.flatMap(pathsOf).map((path) => [path, record.stored[path]])),
     }
   }
   /** The files of every server, by its id. What belonged to a server that was never saved is deleted after a day. */
@@ -138,12 +147,15 @@ export class HostedFiles {
     const lost = records.filter(
       ([id, { saved }]) => !known.has(id) && !id.startsWith("zpam-") && Date.now() - saved > day
     )
-    if (lost.length)
+    if (lost.length) {
       this.store
         .change(async (change) => {
-          for (const [id] of lost) await change.delete(id)
+          for (const [id] of lost) {
+            await change.delete(id)
+          }
         })
         .catch(() => {})
+    }
     return new Map(records.filter(([id]) => known.has(id)).map(([id, record]) => [id, this.read(record)]))
   }
   async of(id: string): Promise<ServerFiles> {
@@ -159,7 +171,9 @@ export class HostedFiles {
   ) {
     const needed = parts.reduce((sum, { file }) => sum + file.size, 0)
     const free = await this.store.space()
-    if (needed > free) throw new HostingFileError("room", name, needed, free)
+    if (needed > free) {
+      throw new HostingFileError("room", name, needed, free)
+    }
     const stored: Record<string, string> = {}
     let copied = 0
     try {
@@ -168,8 +182,9 @@ export class HostedFiles {
         onBytes?.((copied += file.size))
       }
     } catch (error) {
-      if (error instanceof Error && error.name === "QuotaExceededError")
+      if (error instanceof Error && error.name === "QuotaExceededError") {
         throw new HostingFileError("room", name, needed, await this.store.space())
+      }
       throw changedMeanwhile(error) ? new HostingFileError("changed", name) : error
     }
     return stored
@@ -201,14 +216,16 @@ export class HostedFiles {
     return {
       content: writeHostedContent(content),
       saved: Date.now(),
-      stored: Object.fromEntries(content.flatMap(pathsOf).map((path) => [path, stored[path]!])),
+      stored: Object.fromEntries(content.flatMap(pathsOf).map((path) => [path, stored[path]])),
     }
   }
   /** Give another server the same files. Storage keeps each only once. */
   duplicate(from: string, to: string) {
     return this.change(async (change) => {
       const there = this.read((await change.records()).find(([id]) => id === from)?.[1])
-      if (there.content.length) await change.set(to, this.record(there.content, there.stored))
+      if (there.content.length) {
+        await change.set(to, this.record(there.content, there.stored))
+      }
       return there.content
     })
   }
@@ -219,7 +236,9 @@ export class HostedFiles {
 
   async zpam(line: 3 | 4): Promise<ZpamFiles | null> {
     const record = (await this.store.records()).find(([id]) => id === zpamKey(line))?.[1]
-    if (!record) return null
+    if (!record) {
+      return null
+    }
     const { version, template }: { version?: unknown; template?: unknown } = JSON.parse(
       new TextDecoder().decode(record.content)
     )
@@ -251,7 +270,7 @@ export class HostedFiles {
     return storedZip(
       await Promise.all(
         paths.map(async (path) => {
-          const file = await this.store.read(stored[path]!)
+          const file = await this.store.read(stored[path])
           return { name: path, file, modified: new Date(file.lastModified) }
         })
       )

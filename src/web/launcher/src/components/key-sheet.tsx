@@ -33,12 +33,16 @@ export function KeySheet({
     problem ||
     (whole && !good ? "That isn’t a valid Call of Duty 2 key. Check each character and try again." : "")
   const save = async () => {
-    if (!good || saving) return
+    if (!good || saving) {
+      return
+    }
     setSaving(true)
     try {
       await launcher.playerKey.replace(typed)
       onStored()
-      if (joining === undefined) onClose()
+      if (joining === undefined) {
+        onClose()
+      }
     } catch (error) {
       setProblem(wordsOf(error, "This browser couldn’t store the key."))
       setSaving(false)

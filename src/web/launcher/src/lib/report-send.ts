@@ -73,9 +73,11 @@ export class ReportSender {
     try {
       const { status, body } = await this.#ask({ method: "GET" })
       const answer = opened.safeParse(body)
-      if (status === 200 && answer.success)
+      if (status === 200 && answer.success) {
         this.#ticket = { text: answer.data.ticket, since: this.#clock.now() }
-      else return refused.safeParse(body).data?.error === "off" ? "off" : "busy"
+      } else {
+        return refused.safeParse(body).data?.error === "off" ? "off" : "busy"
+      }
       return null
     } catch {
       return "offline"
@@ -87,29 +89,40 @@ export class ReportSender {
     for (let tries = 0; ; tries++) {
       if (!this.#ticket) {
         const why = await this.open()
-        if (why) return { sent: false, why }
+        if (why) {
+          return { sent: false, why }
+        }
       }
       const { text = "", since = 0 } = this.#ticket ?? {}
       // The service takes nothing sooner after the form was opened.
       const wait = since + shortestSeconds * 1000 + 250 - this.#clock.now()
-      if (wait > 0) await this.#clock.wait(wait)
+      if (wait > 0) {
+        await this.#clock.wait(wait)
+      }
       const result = await this.#ask({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ v: 1, ticket: text, subject, ...report }),
       }).catch(() => null)
-      if (!result) return { sent: false, why: "offline" }
+      if (!result) {
+        return { sent: false, why: "offline" }
+      }
       const issue = posted.safeParse(result.body)
-      if (result.status === 201 && issue.success) return { sent: true, address: issueLink(issue.data.number) }
+      if (result.status === 201 && issue.success) {
+        return { sent: true, address: issueLink(issue.data.number) }
+      }
       const { error = "", scope = "" } = refused.safeParse(result.body).data ?? {}
       if (error === "ticket" && tries === 0) {
         // The form was open for more than a day.
         this.#ticket = null
         continue
       }
-      if (result.status === 429)
+      if (result.status === 429) {
         return { sent: false, why: scope === "hour" || scope === "network" ? scope : "day" }
-      if (error === "off") return { sent: false, why: "off" }
+      }
+      if (error === "off") {
+        return { sent: false, why: "off" }
+      }
       return { sent: false, why: result.status >= 500 ? "busy" : "refused" }
     }
   }
@@ -125,9 +138,11 @@ const found = z.object({ items: z.array(z.object({ number: issueNumber, title: z
 export async function similarIssues(
   what: string,
   env: FetchEnvironment = pageEnv
-): Promise<readonly SimilarIssue[] | null> {
+): Promise<ReadonlyArray<SimilarIssue> | null> {
   const words = searchWords(what)
-  if (words.length === 0) return []
+  if (words.length === 0) {
+    return []
+  }
   const address = new URL("https://api.github.com/search/issues")
   address.search = new URLSearchParams({
     q: `repo:${repository} is:issue is:open in:title (${words.join(" OR ")})`,
@@ -139,7 +154,9 @@ export async function similarIssues(
       headers: { Accept: "application/vnd.github+json" },
       signal: AbortSignal.timeout(patience),
     })
-    if (!response.ok) return null
+    if (!response.ok) {
+      return null
+    }
     return found
       .parse(await response.json())
       .items.slice(0, 3)

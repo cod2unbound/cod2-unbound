@@ -12,8 +12,8 @@ const limits = {
   waiting: 300,
   batch: 32,
   minutes: 7 * 24 * 60,
-  firstDelay: 2_000,
-  firstRetry: 5_000,
+  firstDelay: 2000,
+  firstRetry: 5000,
   lastRetry: 3_600_000,
   patience: 20_000,
 }
@@ -26,7 +26,7 @@ interface Journal {
   readonly version: string
   /** The game that was started last, until it is known how it ended. */
   readonly game: number | null
-  readonly events: readonly UsageOccurrence[]
+  readonly events: ReadonlyArray<UsageOccurrence>
 }
 
 interface UsageEnvironment {
@@ -60,7 +60,7 @@ export class UsageData {
   #retry = limits.firstRetry
   #started = false
   #held = false
-  #pendingSteps: { name: UsageName; fields: object }[] = []
+  #pendingSteps: Array<{ name: UsageName; fields: object }> = []
   /** The visitor number while usage data is on. */
   state: { readonly visitor: string | null } = { visitor: null }
 
@@ -87,7 +87,9 @@ export class UsageData {
   /** The page is open and may send. A yes without its number, after its record was lost, counts as a no. */
   start(): void {
     this.#started = true
-    if (!this.#on) return this.#forget()
+    if (!this.#on) {
+      return this.#forget()
+    }
     const journal = this.#read()
     if (journal === null) {
       this.#keepAnswer("no")
@@ -100,8 +102,9 @@ export class UsageData {
       this.#change((kept) => ({ ...kept, day }))
     }
     if (journal.version !== version) {
-      if (journal.version !== "" && version !== "unknown")
+      if (journal.version !== "" && version !== "unknown") {
         this.record("update installed", { from: journal.version, to: version })
+      }
       this.#change((kept) => ({ ...kept, version }))
     }
     this.#later(limits.firstDelay)
@@ -109,9 +112,15 @@ export class UsageData {
 
   /** Keeps the answer. A yes makes a new number; a no stops everything first. */
   answer(yes: boolean, where: UsageFields<"usage data turned on">["where"]): boolean {
-    if (this.service === null) return false
-    if (!yes) this.#pendingSteps = []
-    if (yes === this.#on && (!yes || this.#read() !== null)) return this.#keepAnswer(yes ? "yes" : "no")
+    if (this.service === null) {
+      return false
+    }
+    if (!yes) {
+      this.#pendingSteps = []
+    }
+    if (yes === this.#on && (!yes || this.#read() !== null)) {
+      return this.#keepAnswer(yes ? "yes" : "no")
+    }
     if (!yes) {
       this.#forget()
       return this.#keepAnswer("no")
@@ -123,14 +132,18 @@ export class UsageData {
       game: null,
       events: [],
     }
-    if (!this.#write(fresh)) return false
+    if (!this.#write(fresh)) {
+      return false
+    }
     if (!this.#keepAnswer("yes")) {
       this.#forget()
       return false
     }
     this.#add("usage data turned on", { where })
     if (where === "setup" && this.#held) {
-      for (const step of this.#pendingSteps) this.#add(step.name, step.fields)
+      for (const step of this.#pendingSteps) {
+        this.#add(step.name, step.fields)
+      }
     }
     this.#pendingSteps = []
     return true
@@ -138,7 +151,9 @@ export class UsageData {
 
   resetNumber(): boolean {
     const journal = this.#read()
-    if (!this.#on || journal === null) return false
+    if (!this.#on || journal === null) {
+      return false
+    }
     this.#stop()
     const done = this.#write({ ...journal, visitor: crypto.randomUUID(), game: null, events: [] })
     this.#show()
@@ -157,28 +172,41 @@ export class UsageData {
       isUsageEvent(name, fields)
     ) {
       this.#pendingSteps.push({ name, fields: { ...fields } })
-      if (this.#pendingSteps.length >= limits.waiting) this.#pendingSteps.shift()
+      if (this.#pendingSteps.length >= limits.waiting) {
+        this.#pendingSteps.shift()
+      }
       return
     }
     this.#add(name, fields)
-    if (name === "game started") this.#change((journal) => ({ ...journal, game: this.#minute }))
+    if (name === "game started") {
+      this.#change((journal) => ({ ...journal, game: this.#minute }))
+    }
   }
 
   /** How the game that this browser started last ended. Counted only under the number it was started with. */
   gameEnded(how: UsageFields<"game ended">["how"], ended: number): void {
     const started = this.#read()?.game ?? null
-    if (started === null) return
+    if (started === null) {
+      return
+    }
     this.#add("game ended", { how, minutes: Math.max(0, Math.floor(ended / 60_000) - started) })
     this.#change((journal) => ({ ...journal, game: null }))
   }
 
   /** Nothing leaves during setup: what a yes given there started waits until setup is over. */
   hold(held: boolean): void {
-    if (this.#held === held) return
+    if (this.#held === held) {
+      return
+    }
     this.#held = held
-    if (!held) this.#pendingSteps = []
-    if (held) this.#stop()
-    else this.#later(limits.firstDelay)
+    if (!held) {
+      this.#pendingSteps = []
+    }
+    if (held) {
+      this.#stop()
+    } else {
+      this.#later(limits.firstDelay)
+    }
   }
 
   /** One real event as it would leave this browser. Before a yes its number is all zeros. */
@@ -217,25 +245,39 @@ export class UsageData {
 
   /** The settings changed here or in another tab. */
   #follow(): void {
-    if (this.#settings.page.usageData === "no") this.#pendingSteps = []
-    if (!this.#on) this.#stop()
+    if (this.#settings.page.usageData === "no") {
+      this.#pendingSteps = []
+    }
+    if (!this.#on) {
+      this.#stop()
+    }
     this.#show()
-    if (this.#on) this.#later(limits.firstDelay)
+    if (this.#on) {
+      this.#later(limits.firstDelay)
+    }
   }
 
   #show(): void {
     const visitor = this.#on ? (this.#read()?.visitor ?? null) : null
-    if (visitor === this.state.visitor) return
+    if (visitor === this.state.visitor) {
+      return
+    }
     this.state = { visitor }
-    for (const listener of this.#listeners) listener()
+    for (const listener of this.#listeners) {
+      listener()
+    }
   }
 
   #read(): Journal | null {
     try {
       const value: unknown = JSON.parse(this.#env.localStorage.getItem(this.#key) ?? "null")
-      if (typeof value !== "object" || value === null) return null
+      if (typeof value !== "object" || value === null) {
+        return null
+      }
       const { visitor, day, version, game, events }: Partial<Record<keyof Journal, unknown>> = value
-      if (typeof visitor !== "string" || !uuid.test(visitor)) return null
+      if (typeof visitor !== "string" || !uuid.test(visitor)) {
+        return null
+      }
       const count = (stored: unknown): number =>
         typeof stored === "number" && Number.isSafeInteger(stored) ? stored : 0
       return {
@@ -252,7 +294,9 @@ export class UsageData {
 
   /** An event that may still go out: one of ours, not too old and not from the future. */
   #current(event: unknown): event is UsageOccurrence {
-    if (typeof event !== "object" || event === null) return false
+    if (typeof event !== "object" || event === null) {
+      return false
+    }
     const { id, minute, name, fields, facts }: Partial<UsageOccurrence> = event
     const now = this.#minute
     return (
@@ -278,11 +322,15 @@ export class UsageData {
 
   #change(edit: (journal: Journal) => Journal): void {
     const journal = this.#read()
-    if (this.#on && journal !== null) this.#write(edit(journal))
+    if (this.#on && journal !== null) {
+      this.#write(edit(journal))
+    }
   }
 
   #add(name: UsageName, fields: object): void {
-    if (!this.#on || !isUsageEvent(name, fields)) return
+    if (!this.#on || !isUsageEvent(name, fields)) {
+      return
+    }
     const event: UsageOccurrence = {
       id: crypto.randomUUID(),
       minute: this.#minute,
@@ -308,13 +356,17 @@ export class UsageData {
   #stop(): void {
     this.#sending?.abort()
     this.#sending = null
-    if (this.#timer !== null) this.#env.clearTimeout(this.#timer)
+    if (this.#timer !== null) {
+      this.#env.clearTimeout(this.#timer)
+    }
     this.#timer = null
     this.#retry = limits.firstRetry
   }
 
   #later(delay: number): void {
-    if (!this.#started || this.#held || !this.#on || this.#timer !== null || this.#sending !== null) return
+    if (!this.#started || this.#held || !this.#on || this.#timer !== null || this.#sending !== null) {
+      return
+    }
     this.#timer = this.#env.setTimeout(() => {
       this.#timer = null
       void this.#send()
@@ -323,7 +375,9 @@ export class UsageData {
 
   /** One tab sends at a time. */
   async #send(): Promise<void> {
-    if (this.#sending !== null) return
+    if (this.#sending !== null) {
+      return
+    }
     const sending = (this.#sending = new AbortController())
     const post = (): Promise<boolean | null> => this.#post(sending.signal)
     const { locks } = this.#env.navigator
@@ -332,10 +386,14 @@ export class UsageData {
         ? locks.request(`${this.#key}-sending`, { ifAvailable: true }, (lock) => (lock ? post() : null))
         : post()
     ).catch(() => false)
-    if (sending.signal.aborted) return
+    if (sending.signal.aborted) {
+      return
+    }
     this.#sending = null
     // Null when there was nothing to send, or another tab is at it.
-    if (sent === null) return
+    if (sent === null) {
+      return
+    }
     this.#retry = sent ? limits.firstRetry : Math.min(limits.lastRetry, this.#retry * 2)
     this.#later(sent ? limits.firstDelay : this.#retry / 2)
   }
@@ -345,8 +403,9 @@ export class UsageData {
     this.#settings.reload()
     const { service } = this
     const journal = this.#read()
-    if (signal.aborted || service === null || !this.#on || journal === null || journal.events.length === 0)
+    if (signal.aborted || service === null || !this.#on || journal === null || journal.events.length === 0) {
       return null
+    }
     const batch = journal.events.slice(0, limits.batch)
     try {
       const response = await this.#env.fetch(service.endpoint, {
@@ -362,7 +421,9 @@ export class UsageData {
         redirect: "error",
         referrerPolicy: "no-referrer",
       })
-      if (!response.ok) return false
+      if (!response.ok) {
+        return false
+      }
     } catch {
       return false
     }

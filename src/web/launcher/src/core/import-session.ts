@@ -66,7 +66,7 @@ export interface ConfigImportRow {
   readonly newValue: string | null
   readonly sourceLine: string | null
   readonly previousLine: string | null
-  readonly lockedNames: readonly string[]
+  readonly lockedNames: ReadonlyArray<string>
   readonly platformNote: ConfigPlatformNote | null
   readonly canSelect: boolean
 }
@@ -126,13 +126,13 @@ const windowsDeviceSettings: ReadonlySet<string> = new Set([
 const commandKey = 150
 
 const writesSetting = ({ kind, name }: ConfigCommand): boolean => kind === "setting" || mutations.has(name)
-const allCommands = ({ command, effects }: ConfigImportCandidate): ConfigCommand[] =>
+const allCommands = ({ command, effects }: ConfigImportCandidate): Array<ConfigCommand> =>
   [command, ...effects.map((effect) => effect.command)].filter(({ tokens }) => tokens.length > 0)
 const sameTokens = (left: ConfigCommand, right: ConfigCommand): boolean =>
   left.tokens.length === right.tokens.length &&
-  left.tokens.every((token, index) => sameBytes(token.value, right.tokens[index]!.value))
+  left.tokens.every((token, index) => sameBytes(token.value, right.tokens[index].value))
 const boundKey = ({ kind, tokens }: ConfigCommand): number | null =>
-  kind === "bind" && tokens.length > 1 ? keyNumber(tokens[1]!.text) : null
+  kind === "bind" && tokens.length > 1 ? keyNumber(tokens[1].text) : null
 
 export class ConfigImportSession {
   readonly review: ConfigImportReview
@@ -144,7 +144,7 @@ export class ConfigImportSession {
   readonly #operationId = crypto.randomUUID()
   #target: ConfigImportTarget
   #mode: ConfigImportMode = "review"
-  #rows: readonly ConfigImportRow[] = []
+  #rows: ReadonlyArray<ConfigImportRow> = []
   #selected: ReadonlySet<string> = new Set()
   #receipt: ConfigImportReceipt | null = null
   #applying = false
@@ -161,8 +161,9 @@ export class ConfigImportSession {
       this.#documents.size !== bundle.files.length ||
       !this.#documents.has(bundle.entryPath) ||
       bundle.files.some((file) => file.document.dialect !== dialect)
-    )
+    ) {
       throw new ConfigImportSessionError("invalidBundle")
+    }
     this.#names = names
     this.dialect = dialect
     this.sourcePlatform = sourcePlatform
@@ -184,7 +185,7 @@ export class ConfigImportSession {
     return this.#mode
   }
 
-  get rows(): readonly ConfigImportRow[] {
+  get rows(): ReadonlyArray<ConfigImportRow> {
     return this.#rows
   }
 
@@ -219,7 +220,9 @@ export class ConfigImportSession {
   /** Names the new loadout without touching what is selected. */
   renameNewTarget(id: string, displayName: string): void {
     this.#checkOpen()
-    if (this.#target.kind !== "newLoadout") throw new ConfigImportSessionError("unavailableSelection")
+    if (this.#target.kind !== "newLoadout") {
+      throw new ConfigImportSessionError("unavailableSelection")
+    }
     this.#target = { kind: "newLoadout", id, displayName }
   }
 
@@ -231,23 +234,28 @@ export class ConfigImportSession {
 
   select(id: string, selected: boolean): void {
     const ids = new Set(this.#selected)
-    if (selected) ids.add(id)
-    else {
-      if (!this.#rows.some((row) => row.id === id && row.canSelect))
+    if (selected) {
+      ids.add(id)
+    } else {
+      if (!this.#rows.some((row) => row.id === id && row.canSelect)) {
         throw new ConfigImportSessionError("unavailableSelection")
+      }
       ids.delete(id)
     }
     const { mode } = this
     this.replaceSelection(ids)
-    if (selected) this.#mode = mode
+    if (selected) {
+      this.#mode = mode
+    }
   }
 
   replaceSelection(ids: Iterable<string>): void {
     this.#checkOpen()
     const replacement = new Set(ids)
     const available = new Set(this.#rows.filter((row) => row.canSelect).map((row) => row.id))
-    if ([...replacement].some((id) => !available.has(id)))
+    if ([...replacement].some((id) => !available.has(id))) {
       throw new ConfigImportSessionError("unavailableSelection")
+    }
     this.#mode = "review"
     this.#selected = replacement
   }
@@ -256,16 +264,21 @@ export class ConfigImportSession {
   preview(): { readonly document: ConfigDocument; readonly metadata: ConfigMetadata } {
     this.#checkOpen()
     const chosen = this.#rows.filter((row) => this.#selected.has(row.id))
-    if (chosen.length === 0) throw new ConfigImportSessionError("emptySelection")
+    if (chosen.length === 0) {
+      throw new ConfigImportSessionError("emptySelection")
+    }
     const baseline = this.#baseline
-    if (baseline && baseline.document.dialect !== this.dialect)
+    if (baseline && baseline.document.dialect !== this.dialect) {
       throw new ConfigImportSessionError("unavailableSelection")
+    }
     const unsafe = (): never => {
       throw new ConfigImportSessionError("unsafeComposition")
     }
-    if (baseline && !sameBytes(baseline.version.config, baseline.document.bytes)) unsafe()
+    if (baseline && !sameBytes(baseline.version.config, baseline.document.bytes)) {
+      unsafe()
+    }
 
-    const parts: Uint8Array[] = baseline ? [baseline.version.config] : []
+    const parts: Array<Uint8Array> = baseline ? [baseline.version.config] : []
     let size = parts[0]?.length ?? 0
     const starts = chosen.map(
       ({
@@ -280,7 +293,9 @@ export class ConfigImportSession {
         const start = size
         parts.push(this.#documents.get(file)!.bytes.subarray(span.start, span.end), Uint8Array.of(10))
         size += span.end - span.start + 1
-        if (size > maxConfigBytes) throw new ConfigImportError("tooLarge")
+        if (size > maxConfigBytes) {
+          throw new ConfigImportError("tooLarge")
+        }
         return start
       }
     )
@@ -289,15 +304,19 @@ export class ConfigImportSession {
     const document = new ConfigDocument(concatBytes(...parts), this.dialect)
     const commands = new Map(document.commands.map((command) => [command.span.start, command]))
     for (const command of baseline?.document.commands ?? []) {
-      if (command.tokens.length === 0) continue
+      if (command.tokens.length === 0) {
+        continue
+      }
       const actual = commands.get(command.span.start)
-      if (!actual || !sameTokens(command, actual)) unsafe()
+      if (!actual || !sameTokens(command, actual)) {
+        unsafe()
+      }
     }
     const reviewed = new Map(
       this.#reviewDocument(document).map((candidate) => [candidate.location.span.start, candidate])
     )
     chosen.forEach(({ candidate }, index) => {
-      const actual = reviewed.get(starts[index]!)
+      const actual = reviewed.get(starts[index])
       if (
         !actual ||
         !sameTokens(candidate.command, actual.command) ||
@@ -305,8 +324,9 @@ export class ConfigImportSession {
         importLevels.indexOf(actual.classification) > importLevels.indexOf(candidate.classification) ||
         this.#lockedNames(actual, this.#reviewBaseline()).length > 0 ||
         this.#platformNote(actual)
-      )
+      ) {
         unsafe()
+      }
     })
 
     const metadata =
@@ -315,14 +335,18 @@ export class ConfigImportSession {
     const lastImportedValues = new Map(metadata.lastImportedValues)
     for (const { candidate } of chosen) {
       const assignment = this.#assignment(candidate.command, this.#documents.get(candidate.location.file)!)
-      if (assignment) lastImportedValues.set(assignment.name, latin1(assignment.value))
+      if (assignment) {
+        lastImportedValues.set(assignment.name, latin1(assignment.value))
+      }
     }
     return { document, metadata: { ...metadata, lastImportedValues } }
   }
 
   async apply(store: ConfigImportStore): Promise<ConfigImportReceipt> {
     this.#checkOpen()
-    if (store.dialect !== this.dialect) throw new ConfigImportSessionError("invalidBundle")
+    if (store.dialect !== this.dialect) {
+      throw new ConfigImportSessionError("invalidBundle")
+    }
     const { document, metadata } = this.preview()
     this.#applying = true
     try {
@@ -344,8 +368,12 @@ export class ConfigImportSession {
   }
 
   #checkOpen(): void {
-    if (this.#receipt) throw new ConfigImportSessionError("alreadyApplied")
-    if (this.#applying) throw new ConfigImportSessionError("applyInProgress")
+    if (this.#receipt) {
+      throw new ConfigImportSessionError("alreadyApplied")
+    }
+    if (this.#applying) {
+      throw new ConfigImportSessionError("applyInProgress")
+    }
   }
 
   #refresh(): void {
@@ -362,7 +390,7 @@ export class ConfigImportSession {
     )
   }
 
-  #reviewDocument(document: ConfigDocument): readonly ConfigImportCandidate[] {
+  #reviewDocument(document: ConfigDocument): ReadonlyArray<ConfigImportCandidate> {
     const path = "composed.cfg"
     return reviewImport(
       { source: { kind: "paste" }, entryPath: path, files: [{ path, document }], unresolved: [] },
@@ -370,7 +398,7 @@ export class ConfigImportSession {
     ).candidates
   }
 
-  #reviewBaseline(): readonly ConfigImportCandidate[] {
+  #reviewBaseline(): ReadonlyArray<ConfigImportCandidate> {
     const baseline = this.#baseline
     return baseline ? this.#reviewDocument(new ConfigDocument(baseline.version.config, this.dialect)) : []
   }
@@ -379,7 +407,7 @@ export class ConfigImportSession {
     return commandAssignment(command, document, this.#names, () => false)
   }
 
-  #row(candidate: ConfigImportCandidate, prior: readonly ConfigImportCandidate[]): ConfigImportRow {
+  #row(candidate: ConfigImportCandidate, prior: ReadonlyArray<ConfigImportCandidate>): ConfigImportRow {
     const baseline = this.#baseline
     const {
       command,
@@ -394,7 +422,7 @@ export class ConfigImportSession {
     let title = reasons[0] ? riskSummaries[reasons[0]] : "Config command"
     let group: ConfigImportRow["group"] = "Commands"
     let oldValue: string | null = null
-    let previous: readonly ConfigImportCandidate[] = []
+    let previous: ReadonlyArray<ConfigImportCandidate> = []
     if (assignment) {
       title = `Set ${assignment.name}`
       group = "Settings"
@@ -405,7 +433,7 @@ export class ConfigImportSession {
         oldValue = secret ? null : baseline.document.effectiveSetting(assignment.name)
       }
     } else if (binding) {
-      const spelling = command.tokens[1]!.text
+      const spelling = command.tokens[1].text
       title = `Bind ${spelling}`
       group = "Bindings"
       previous = prior.filter(
@@ -417,7 +445,9 @@ export class ConfigImportSession {
       oldValue = baseline?.document.effectiveBind(spelling) ?? null
     }
     // One password in the old lines hides them all: which of them is in force is not worth a mistake.
-    if (previous.some((item) => item.reasons.includes("credential"))) oldValue = null
+    if (previous.some((item) => item.reasons.includes("credential"))) {
+      oldValue = null
+    }
     const replaced = oldValue === null ? null : (previous.at(-1)?.location.span ?? null)
     const lockedNames = this.#lockedNames(candidate, prior)
     const platformNote = this.#platformNote(candidate)
@@ -447,38 +477,61 @@ export class ConfigImportSession {
     const windows = this.sourcePlatform === "windows"
     for (const command of allCommands(candidate)) {
       const { tokens, kind } = command
-      const name = writesSetting(command) && tokens.length > 1 ? tokens[1]!.text.toLowerCase() : command.name
-      if (displaySettings.has(name)) return "display"
-      if (machineSettings.has(name) || name === "r_rendererpreference") return "launcher"
-      if (windows && windowsDeviceSettings.has(name)) return "device"
+      const name = writesSetting(command) && tokens.length > 1 ? tokens[1].text.toLowerCase() : command.name
+      if (displaySettings.has(name)) {
+        return "display"
+      }
+      if (machineSettings.has(name) || name === "r_rendererpreference") {
+        return "launcher"
+      }
+      if (windows && windowsDeviceSettings.has(name)) {
+        return "device"
+      }
       if (kind === "bind" || (kind === "unbind" && tokens.length > 1)) {
-        const key = tokens.length > 1 ? keyNumber(tokens[1]!.text) : null
-        if (key === null || key <= 0) return "key"
-        if (windows && key === commandKey) return "commandKey"
+        const key = tokens.length > 1 ? keyNumber(tokens[1].text) : null
+        if (key === null || key <= 0) {
+          return "key"
+        }
+        if (windows && key === commandKey) {
+          return "commandKey"
+        }
       }
     }
     return null
   }
 
-  #lockedNames(candidate: ConfigImportCandidate, prior: readonly ConfigImportCandidate[]): readonly string[] {
+  #lockedNames(
+    candidate: ConfigImportCandidate,
+    prior: ReadonlyArray<ConfigImportCandidate>
+  ): ReadonlyArray<string> {
     const baseline = this.#baseline
-    if (!baseline || baseline.metadata.locks.length === 0) return []
+    if (!baseline || baseline.metadata.locks.length === 0) {
+      return []
+    }
     const touched = new Set<string>()
     const keys = new Set<number>()
     let allBinds = false
     for (const command of allCommands(candidate)) {
       const { tokens, kind, name } = command
       touched.add(name)
-      if (writesSetting(command) && tokens.length > 1) touched.add(tokens[1]!.text.toLowerCase())
+      if (writesSetting(command) && tokens.length > 1) {
+        touched.add(tokens[1].text.toLowerCase())
+      }
       allBinds ||= kind === "unbindall"
       const key =
-        (kind === "bind" || kind === "unbind") && tokens.length > 1 ? keyNumber(tokens[1]!.text) : null
-      if (key === null) continue
+        (kind === "bind" || kind === "unbind") && tokens.length > 1 ? keyNumber(tokens[1].text) : null
+      if (key === null) {
+        continue
+      }
       keys.add(key)
-      const old = baseline.document.effectiveBindBytes(tokens[1]!.text)
-      if (old)
-        for (const { name: action, tokens: words } of new ConfigDocument(old, this.dialect).commands)
-          if (words.length > 0) touched.add(action)
+      const old = baseline.document.effectiveBindBytes(tokens[1].text)
+      if (old) {
+        for (const { name: action, tokens: words } of new ConfigDocument(old, this.dialect).commands) {
+          if (words.length > 0) {
+            touched.add(action)
+          }
+        }
+      }
     }
 
     // A locked action also stays as it is when the import would change a variable that its bind runs.
@@ -488,17 +541,28 @@ export class ConfigImportSession {
         key === null ||
         (!keys.has(key) &&
           !dependencies.some(({ kind, name }) => kind === "vstr" && touched.has(name.toLowerCase())))
-      )
+      ) {
         continue
+      }
       keys.add(key)
-      for (const effect of effects) if (effect.command.tokens.length > 0) touched.add(effect.command.name)
+      for (const effect of effects) {
+        if (effect.command.tokens.length > 0) {
+          touched.add(effect.command.name)
+        }
+      }
     }
-    for (const name of [...touched]) if (name.startsWith("-")) touched.add(`+${name.slice(1)}`)
+    for (const name of [...touched]) {
+      if (name.startsWith("-")) {
+        touched.add(`+${name.slice(1)}`)
+      }
+    }
 
     return [...baseline.metadata.locks].sort(compareText).filter((lock) => {
       const name = lock.toLowerCase()
       const key = name.startsWith("bind:") ? keyNumber(name.slice(5)) : null
-      if (key !== null) return allBinds || keys.has(key)
+      if (key !== null) {
+        return allBinds || keys.has(key)
+      }
       const isAction = name.startsWith("action:")
       const action = isAction ? name.slice(7) : name
       return (

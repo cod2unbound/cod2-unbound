@@ -43,30 +43,34 @@ const sameLocation = (left: ConfigImportLocation, right: ConfigImportLocation): 
 
 function entryOf<Value>(map: Map<string, Value>, name: string, create: () => Value): Value {
   let value = map.get(name)
-  if (value === undefined) map.set(name, (value = create()))
+  if (value === undefined) {
+    map.set(name, (value = create()))
+  }
   return value
 }
 
 /** Every variable an import may define, copy or run. */
 class ImportGraph {
   readonly values = new Map<string, Values>()
-  readonly origins = new Map<string, ConfigImportLocation[]>()
+  readonly origins = new Map<string, Array<ConfigImportLocation>>()
   readonly referenced = new Set<string>()
   readonly credentialSources = new Set<string>()
   readonly archivedNames = new Set<string>()
   limited = false
   readonly #names: ConfigNames
-  readonly #copies: { destination: string; source: string }[] = []
+  readonly #copies: Array<{ destination: string; source: string }> = []
   readonly #visited = new Set<string>()
   #count = 0
 
-  constructor(files: readonly ConfigImportFile[], names: ConfigNames) {
+  constructor(files: ReadonlyArray<ConfigImportFile>, names: ConfigNames) {
     this.#names = names
     // A bare write can come before the line that defines its variable, so go over everything twice.
     for (let pass = 0; pass < 2; pass++) {
       this.#visited.clear()
       this.#count = 0
-      for (const file of files) this.#collect(file.document, file.path, [], 0)
+      for (const file of files) {
+        this.#collect(file.document, file.path, [], 0)
+      }
     }
     this.#resolveCopies()
   }
@@ -75,26 +79,32 @@ class ImportGraph {
     return entryOf(this.values, name, () => new Map())
   }
 
-  #originsOf(name: string): ConfigImportLocation[] {
+  #originsOf(name: string): Array<ConfigImportLocation> {
     return entryOf(this.origins, name, () => [])
   }
 
-  #collect(document: ConfigDocument, file: string, context: readonly string[], depth: number): void {
+  #collect(document: ConfigDocument, file: string, context: ReadonlyArray<string>, depth: number): void {
     if (depth > 16 || this.#count >= maximumCommands) {
       this.limited = true
       return
     }
     const text = latin1(document.bytes)
-    if (this.#visited.has(text)) return
+    if (this.#visited.has(text)) {
+      return
+    }
     this.#visited.add(text)
     const follow = (bytes: Uint8Array, step: string) =>
       this.#collect(new ConfigDocument(bytes, document.dialect), file, [...context, step], depth + 1)
 
     for (const { kind, name, tokens } of document.commands) {
-      if (kind !== "setting" || tokens.length < 3) continue
-      const variable = tokens[1]!.text.toLowerCase()
+      if (kind !== "setting" || tokens.length < 3) {
+        continue
+      }
+      const variable = tokens[1].text.toLowerCase()
       this.valuesOf(variable)
-      if (name === "seta") this.archivedNames.add(variable)
+      if (name === "seta") {
+        this.archivedNames.add(variable)
+      }
     }
     for (const command of document.commands) {
       if (++this.#count >= maximumCommands) {
@@ -107,23 +117,35 @@ class ImportGraph {
       if (assignment) {
         this.valuesOf(assignment.name).set(latin1(assignment.value), assignment.value)
         const origins = this.#originsOf(assignment.name)
-        if (!origins.some((origin) => sameLocation(origin, location))) origins.push(location)
-        if (looksExecutable(assignment.value, document.dialect))
+        if (!origins.some((origin) => sameLocation(origin, location))) {
+          origins.push(location)
+        }
+        if (looksExecutable(assignment.value, document.dialect)) {
           follow(assignment.value, `variable:${assignment.name}`)
+        }
       } else if (kind === "bind") {
         const binding = commandBinding(command, document)
-        if (binding) follow(binding, `bind:${tokens[1]!.text}`)
+        if (binding) {
+          follow(binding, `bind:${tokens[1].text}`)
+        }
       }
 
-      if (tokens.length === 0) continue
+      if (tokens.length === 0) {
+        continue
+      }
       const target = tokens[1]?.text.toLowerCase() ?? ""
-      if (kind === "vstr" && tokens.length === 2) this.referenced.add(target)
+      if (kind === "vstr" && tokens.length === 2) {
+        this.referenced.add(target)
+      }
       if (name === "setfromdvar" && tokens.length === 3) {
-        this.#copies.push({ destination: target, source: tokens[2]!.text.toLowerCase() })
+        this.#copies.push({ destination: target, source: tokens[2].text.toLowerCase() })
         this.#originsOf(target).push(location)
       }
-      if ((name === "toggle" || name === "togglep") && tokens.length > 2)
-        for (const token of tokens.slice(2)) this.valuesOf(target).set(token.text, token.value)
+      if ((name === "toggle" || name === "togglep") && tokens.length > 2) {
+        for (const token of tokens.slice(2)) {
+          this.valuesOf(target).set(token.text, token.value)
+        }
+      }
     }
   }
 
@@ -140,9 +162,13 @@ class ImportGraph {
           changed = true
         }
         const target = this.valuesOf(destination)
-        if (destination === source) continue
+        if (destination === source) {
+          continue
+        }
         for (const [text, value] of this.values.get(source) ?? []) {
-          if (target.has(text)) continue
+          if (target.has(text)) {
+            continue
+          }
           target.set(text, value)
           changed = true
           if (++size > maximumCopies) {
@@ -151,7 +177,9 @@ class ImportGraph {
           }
         }
       }
-      if (!changed) return
+      if (!changed) {
+        return
+      }
     }
     this.limited = true
   }
@@ -161,8 +189,8 @@ class Assessment {
   level: ConfigImportClassification = "safe"
   importable = true
   readonly reasons = new Set<ConfigImportRisk>()
-  readonly effects: ConfigImportEffect[] = []
-  readonly dependencies: ConfigImportDependency[] = []
+  readonly effects: Array<ConfigImportEffect> = []
+  readonly dependencies: Array<ConfigImportDependency> = []
 
   block(risk: ConfigImportRisk): void {
     this.add(risk, "blocked", false)
@@ -175,7 +203,9 @@ class Assessment {
   }
 
   merge(child: Assessment): void {
-    for (const reason of child.reasons) this.reasons.add(reason)
+    for (const reason of child.reasons) {
+      this.reasons.add(reason)
+    }
     this.#raise(child.level)
     this.importable &&= child.importable
     this.effects.push(...child.effects)
@@ -183,7 +213,9 @@ class Assessment {
   }
 
   #raise(level: ConfigImportClassification): void {
-    if (importLevels.indexOf(level) > importLevels.indexOf(this.level)) this.level = level
+    if (importLevels.indexOf(level) > importLevels.indexOf(this.level)) {
+      this.level = level
+    }
   }
 }
 
@@ -191,7 +223,7 @@ interface Scope {
   readonly document: ConfigDocument
   readonly location: ConfigImportLocation
   /** The variables, binds and files being followed, to notice a loop. */
-  readonly stack: readonly string[]
+  readonly stack: ReadonlyArray<string>
   readonly detectCycles: boolean
   /** A line of the import itself, rather than text stored for later. */
   readonly root: boolean
@@ -305,14 +337,15 @@ function survivesSaving(
     saved.splitAtLimit ||
     saved.failure ||
     saved.tokens.length !== 3
-  )
+  ) {
     return false
+  }
   const [verb, target, stored] = saved.tokens
   return (
     saved.tokens.every((token) => token.closed) &&
-    verb!.text === command &&
-    target!.text === name &&
-    sameBytes(stored!.value, value)
+    verb.text === command &&
+    target.text === name &&
+    sameBytes(stored.value, value)
   )
 }
 
@@ -348,8 +381,9 @@ class Reviewer {
       command.splitAtLimit ||
       command.failure ||
       tokens.some((token) => !token.closed)
-    )
+    ) {
       result.block("malformed")
+    }
     if (tokens.length === 0) {
       result.importable = false
       return result
@@ -360,8 +394,12 @@ class Reviewer {
     )
     if (assignment) {
       this.#assessSetting(assignment.name, assignment.value, document.dialect, result)
-      if (this.#graph.credentialSources.has(assignment.name)) result.block("credential")
-      if (name === "sets" || name === "setu") result.add("network")
+      if (this.#graph.credentialSources.has(assignment.name)) {
+        result.block("credential")
+      }
+      if (name === "sets" || name === "setu") {
+        result.add("network")
+      }
       if (
         this.#graph.referenced.has(assignment.name) ||
         looksExecutable(assignment.value, document.dialect)
@@ -385,34 +423,55 @@ class Reviewer {
     }
 
     const words = tokens.slice(1).map((token) => token.text.toLowerCase())
-    if (name === "bind") this.#assessBinding(command, scope, result)
-    else if (name === "unbind") {
-      if (tokens.length !== 2 || keyNumber(tokens[1]!.text, false) === null)
+    if (name === "bind") {
+      this.#assessBinding(command, scope, result)
+    } else if (name === "unbind") {
+      if (tokens.length !== 2 || keyNumber(tokens[1].text, false) === null) {
         result.add("malformed", "needsOk", false)
-    } else if (name === "unbindall") result.add("unbindAll")
-    else if (name === "exec") this.#assessExec(tokens, scope, result)
-    else if (name === "vstr") this.#assessVariable(tokens, scope, result)
-    else if (mutations.has(name)) this.#assessMutation(name, tokens, scope, result)
-    else if (name === "wait") {
-      if (tokens.length === 2 && words[0]!.trim().startsWith("-")) result.block("negativeWait")
-      else result.add("sideEffect")
-    } else if (connectCommands.has(name)) result.add("connect")
-    else if (name === "quit") result.add("quit")
-    else if (name === "rcon") {
-      if (words.some((word) => isCredentialName(word) || word.split(" ").includes("login")))
+      }
+    } else if (name === "unbindall") {
+      result.add("unbindAll")
+    } else if (name === "exec") {
+      this.#assessExec(tokens, scope, result)
+    } else if (name === "vstr") {
+      this.#assessVariable(tokens, scope, result)
+    } else if (mutations.has(name)) {
+      this.#assessMutation(name, tokens, scope, result)
+    } else if (name === "wait") {
+      if (tokens.length === 2 && words[0].trim().startsWith("-")) {
+        result.block("negativeWait")
+      } else {
+        result.add("sideEffect")
+      }
+    } else if (connectCommands.has(name)) {
+      result.add("connect")
+    } else if (name === "quit") {
+      result.add("quit")
+    } else if (name === "rcon") {
+      if (words.some((word) => isCredentialName(word) || word.split(" ").includes("login"))) {
         result.block("credential")
-      else result.add("remoteConsole")
+      } else {
+        result.add("remoteConsole")
+      }
     } else if (menuCommands.has(name)) {
-      if (words.some((word) => word.includes("login") || word.includes("password")))
+      if (words.some((word) => word.includes("login") || word.includes("password"))) {
         result.block("credential")
-      else result.add("chat")
-    } else if (name === "name") result.add("identity")
-    else if (chatCommands.has(name)) result.add("chat")
-    else if (fileCommands.has(name)) {
+      } else {
+        result.add("chat")
+      }
+    } else if (name === "name") {
+      result.add("identity")
+    } else if (chatCommands.has(name)) {
+      result.add("chat")
+    } else if (fileCommands.has(name)) {
       result.add("fileWrite")
-      if (words.some(isPathValue)) result.block("filesystemPath")
+      if (words.some(isPathValue)) {
+        result.block("filesystemPath")
+      }
       // mp_quickmessage only opens the game's own menu. Nothing is said until the player picks a line there.
-    } else if (name !== "mp_quickmessage") this.#assessOther(name, document.dialect, result)
+    } else if (name !== "mp_quickmessage") {
+      this.#assessOther(name, document.dialect, result)
+    }
     return result
   }
 
@@ -426,17 +485,25 @@ class Reviewer {
       result.block("malformed")
       return
     }
-    if (bindingWasTruncated(command)) result.block("limit")
-    if (!survivesSaving(binding, "bind", keySpelling(key), dialect)) result.block("malformed")
+    if (bindingWasTruncated(command)) {
+      result.block("limit")
+    }
+    if (!survivesSaving(binding, "bind", keySpelling(key), dialect)) {
+      result.block("malformed")
+    }
     if (binding[0] === 43) {
-      if (binding.includes(59)) result.add("keyRelease")
+      if (binding.includes(59)) {
+        result.add("keyRelease")
+      }
       // The game adds the key and the time to a held action when the key goes down and up.
       const event = new ConfigDocument(
         concatBytes(binding, utf8Bytes(` ${key} 1\n`)).subarray(0, 1023),
         dialect
       )
       for (const generated of event.commands) {
-        if (generated.tokens.length === 0 || generated.tokens[0]!.span.start < binding.length) continue
+        if (generated.tokens.length === 0 || generated.tokens[0].span.start < binding.length) {
+          continue
+        }
         result.add("unknownForwardedCommand", "needsOk", false)
         result.effects.push({
           location: {
@@ -459,32 +526,35 @@ class Reviewer {
     )
   }
 
-  #assessExec(tokens: readonly ConfigToken[], scope: Scope, result: Assessment): void {
+  #assessExec(tokens: ReadonlyArray<ConfigToken>, scope: Scope, result: Assessment): void {
     result.importable = false
     result.add("script")
-    const path = tokens.length === 2 ? execPath(tokens[1]!.value) : null
+    const path = tokens.length === 2 ? execPath(tokens[1].value) : null
     const target = path === null ? undefined : this.#files.get(path)
-    if (path !== null)
+    if (path !== null) {
       result.dependencies.push({ kind: "exec", name: path, resolved: target !== undefined, locations: [] })
+    }
     if (path === null || !target) {
       result.add("unresolvedExec")
       return
     }
     const key = `file:${path}`
     if (scope.stack.includes(key)) {
-      if (scope.detectCycles) result.block("cycle")
+      if (scope.detectCycles) {
+        result.block("cycle")
+      }
       return
     }
     const location = { file: path, context: [], span: { start: 0, end: 0 } }
     this.#expand(target.document.bytes, null, { ...scope, location, stack: [...scope.stack, key] }, result)
   }
 
-  #assessVariable(tokens: readonly ConfigToken[], scope: Scope, result: Assessment): void {
+  #assessVariable(tokens: ReadonlyArray<ConfigToken>, scope: Scope, result: Assessment): void {
     if (tokens.length !== 2) {
       result.add("malformed", "needsOk", false)
       return
     }
-    const variable = tokens[1]!.text.toLowerCase()
+    const variable = tokens[1].text.toLowerCase()
     const key = `variable:${variable}`
     const values = this.#sortedValues(variable)
     result.dependencies.push({
@@ -494,7 +564,9 @@ class Reviewer {
       locations: this.#graph.origins.get(variable) ?? [],
     })
     if (scope.stack.includes(key)) {
-      if (scope.detectCycles) result.block("cycle")
+      if (scope.detectCycles) {
+        result.block("cycle")
+      }
       return
     }
     if (values.length === 0) {
@@ -502,8 +574,11 @@ class Reviewer {
       return
     }
     for (const value of values) {
-      if (value.length > 1022) result.block("limit")
-      else this.#expand(value, key, { ...scope, stack: [...scope.stack, key] }, result)
+      if (value.length > 1022) {
+        result.block("limit")
+      } else {
+        this.#expand(value, key, { ...scope, stack: [...scope.stack, key] }, result)
+      }
       if (scope.budget.left <= 0) {
         result.block("limit")
         break
@@ -511,7 +586,7 @@ class Reviewer {
     }
   }
 
-  #assessMutation(name: string, tokens: readonly ConfigToken[], scope: Scope, result: Assessment): void {
+  #assessMutation(name: string, tokens: ReadonlyArray<ConfigToken>, scope: Scope, result: Assessment): void {
     const { dialect } = scope.document
     if ((name === "increase" || name === "decrease") && this.#names.command(name, dialect) === null) {
       result.add("unknownForwardedCommand", "needsOk", false)
@@ -521,24 +596,30 @@ class Reviewer {
       result.add("malformed", "needsOk", false)
       return
     }
-    const destination = tokens[1]!.text.toLowerCase()
+    const destination = tokens[1].text.toLowerCase()
     const later = { ...scope, detectCycles: false }
     const values = tokens.length > 2 ? tokens.slice(2).map((token) => token.value) : [new Uint8Array()]
     for (const value of values) {
       this.#assessSetting(destination, value, dialect, result)
-      if (name === "setfromdvar" || !looksExecutable(value, dialect)) continue
+      if (name === "setfromdvar" || !looksExecutable(value, dialect)) {
+        continue
+      }
       result.add("script")
       this.#expand(value, `value:${destination}`, later, result)
     }
-    if (name !== "setfromdvar") return
+    if (name !== "setfromdvar") {
+      return
+    }
     if (tokens.length !== 3) {
       result.add("malformed", "needsOk", false)
       return
     }
 
-    const source = tokens[2]!.text.toLowerCase()
+    const source = tokens[2].text.toLowerCase()
     const copied = this.#sortedValues(source)
-    if (copied.length === 0) result.add("unresolvedVariable", "needsOk", false)
+    if (copied.length === 0) {
+      result.add("unresolvedVariable", "needsOk", false)
+    }
     for (const value of copied) {
       this.#assessSetting(destination, value, dialect, result)
       if (looksExecutable(value, dialect) || this.#graph.referenced.has(destination)) {
@@ -550,20 +631,29 @@ class Reviewer {
         break
       }
     }
-    if (isCredentialName(source)) result.block("credential")
+    if (isCredentialName(source)) {
+      result.block("credential")
+    }
   }
 
   #assessOther(name: string, dialect: ConfigDialect, result: Assessment): void {
     const command = this.#names.command(name, dialect)
-    if (isCredentialName(name) || name.includes("login")) result.block("credential")
-    else if (isPathName(name)) result.block("filesystemPath")
-    else if (isInert(name)) {
+    if (isCredentialName(name) || name.includes("login")) {
+      result.block("credential")
+    } else if (isPathName(name)) {
+      result.block("filesystemPath")
+    } else if (isInert(name)) {
       result.add("inertName", "needsOk", false)
       result.add("unknownForwardedCommand", "needsOk", false)
     } else if (command) {
-      if (!command.bindable || !(/^[+-]/.test(name) || safeActions.has(name))) result.add("sideEffect")
-    } else if (this.#names.setting(name, dialect)) result.importable = false
-    else result.add("unknownForwardedCommand", "needsOk", false)
+      if (!command.bindable || !(/^[+-]/.test(name) || safeActions.has(name))) {
+        result.add("sideEffect")
+      }
+    } else if (this.#names.setting(name, dialect)) {
+      result.importable = false
+    } else {
+      result.add("unknownForwardedCommand", "needsOk", false)
+    }
   }
 
   #assessSetting(name: string, value: Uint8Array, dialect: ConfigDialect, result: Assessment): void {
@@ -571,20 +661,40 @@ class Reviewer {
     if (
       (this.#graph.archivedNames.has(name) || info?.archived) &&
       !survivesSaving(value, "seta", name, dialect)
-    )
+    ) {
       result.block("malformed")
+    }
     const text = latin1(value)
-    if (isCredentialName(name) || hasCredentialUrl(text)) result.block("credential")
-    if (isPathName(name) || isPathValue(text)) result.block("filesystemPath")
-    if (name.startsWith("cg_fov")) result.block("protectedSetting")
+    if (isCredentialName(name) || hasCredentialUrl(text)) {
+      result.block("credential")
+    }
+    if (isPathName(name) || isPathValue(text)) {
+      result.block("filesystemPath")
+    }
+    if (name.startsWith("cg_fov")) {
+      result.block("protectedSetting")
+    }
     if (info) {
-      if (info.inert) result.add("inertName")
-      if (info.cheatProtected || info.readOnly || info.writeProtected) result.block("protectedSetting")
-      else if (!info.inert && !info.archived) result.add("sideEffect")
-    } else result.add(isInert(name) ? "inertName" : "unknownSetting")
-    if (name === "name" || name === "cl_anonymous") result.add("identity")
-    if (isNetwork(name)) result.add("network")
-    if (sessionSettings.has(name)) result.add("sideEffect")
+      if (info.inert) {
+        result.add("inertName")
+      }
+      if (info.cheatProtected || info.readOnly || info.writeProtected) {
+        result.block("protectedSetting")
+      } else if (!info.inert && !info.archived) {
+        result.add("sideEffect")
+      }
+    } else {
+      result.add(isInert(name) ? "inertName" : "unknownSetting")
+    }
+    if (name === "name" || name === "cl_anonymous") {
+      result.add("identity")
+    }
+    if (isNetwork(name)) {
+      result.add("network")
+    }
+    if (sessionSettings.has(name)) {
+      result.add("sideEffect")
+    }
   }
 
   /** Reviews stored text as if it ran here. `label` says where the text is stored. */
@@ -593,7 +703,9 @@ class Reviewer {
     const context = label === null ? [] : [...scope.location.context, label]
     const stack = label?.startsWith("bind:") ? [...scope.stack, label] : scope.stack
     for (const command of document.commands) {
-      if (command.tokens.length === 0 && !command.failure && !command.splitAtLimit) continue
+      if (command.tokens.length === 0 && !command.failure && !command.splitAtLimit) {
+        continue
+      }
       if (scope.budget.left <= 0) {
         result.block("limit")
         break
@@ -611,7 +723,7 @@ class Reviewer {
     }
   }
 
-  #sortedValues(name: string): Uint8Array[] {
+  #sortedValues(name: string): Array<Uint8Array> {
     const values = [...(this.#graph.values.get(name) ?? [])]
     return values.sort(([left], [right]) => compareText(left, right)).map(([, value]) => value)
   }
@@ -626,7 +738,11 @@ export function reviewImport(
   { maximumEffects = 4096, maximumDepth = 32 } = {}
 ): ConfigImportReview {
   const files = new Map<string, ConfigImportFile>()
-  for (const file of bundle.files) if (!files.has(file.path)) files.set(file.path, file)
+  for (const file of bundle.files) {
+    if (!files.has(file.path)) {
+      files.set(file.path, file)
+    }
+  }
   const tooLarge =
     bundle.files.length > importLimits.maximumFiles ||
     bundle.files.reduce((size, file) => size + file.document.bytes.length, 0) >
@@ -648,7 +764,9 @@ export function reviewImport(
           root: true,
           budget,
         })
-        if (tooLarge || graph.limited) result.block("limit")
+        if (tooLarge || graph.limited) {
+          result.block("limit")
+        }
         return {
           id: `${path}:${command.span.start}`,
           location,

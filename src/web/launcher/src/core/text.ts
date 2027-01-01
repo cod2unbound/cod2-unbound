@@ -2,11 +2,15 @@
 
 /** The first characters of a text, a letter with its accents counted as one. */
 export function firstCharacters(text: string, count: number): string {
-  if (text.length <= count) return text
+  if (text.length <= count) {
+    return text
+  }
   let end = 0
   let seen = 0
   for (const { index, segment } of new Intl.Segmenter().segment(text)) {
-    if (seen++ === count) break
+    if (seen++ === count) {
+      break
+    }
     end = index + segment.length
   }
   return text.slice(0, end)

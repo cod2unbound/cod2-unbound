@@ -55,7 +55,9 @@ async function fetchPiece(
 ): Promise<Uint8Array<ArrayBuffer>> {
   let reason: Failure = "network"
   for (let attempt = 0; attempt < tries; attempt++) {
-    if (attempt) await pause(500 * 2 ** attempt)
+    if (attempt) {
+      await pause(500 * 2 ** attempt)
+    }
     try {
       const reply = await fetch(pieces + piece.id, {
         cache: "no-store",
@@ -64,27 +66,36 @@ async function fetchPiece(
         redirect: "error",
       })
       // The site has let this download go, after a long pause for instance. Asking again changes nothing.
-      if (reply.status === 403) throw new JobError("place")
-      if (!reply.ok) continue
+      if (reply.status === 403) {
+        throw new JobError("place")
+      }
+      if (!reply.ok) {
+        continue
+      }
       const sealed = new Uint8Array(await reply.arrayBuffer())
       reason = "damaged"
       return await openPiece(sealed, piece, key)
     } catch (error) {
-      if (error instanceof JobError) throw error
-      if (error instanceof TypeError) reason = "network"
+      if (error instanceof JobError) {
+        throw error
+      }
+      if (error instanceof TypeError) {
+        reason = "network"
+      }
     }
   }
   throw new JobError(reason)
 }
 
-async function missing(access: Access, pieces: readonly SteamPiece[]): Promise<SteamPiece[]> {
+async function missing(access: Access, pieces: ReadonlyArray<SteamPiece>): Promise<Array<SteamPiece>> {
   const size = access.getSize()
-  const wrong: SteamPiece[] = []
+  const wrong: Array<SteamPiece> = []
   for (const piece of pieces) {
     if (piece.offset + piece.size <= size) {
       const bytes = new Uint8Array(piece.size)
-      if (access.read(bytes, { at: piece.offset }) === piece.size && (await sha1(bytes)) === piece.id)
+      if (access.read(bytes, { at: piece.offset }) === piece.size && (await sha1(bytes)) === piece.id) {
         continue
+      }
     }
     wrong.push(piece)
   }
@@ -97,7 +108,9 @@ async function run(job: FileJob, report: (report: FileReport) => void): Promise<
   let directory = await navigator.storage.getDirectory()
   const names = `${folder}/${file.path}`.split("/")
   const name = names.pop()!
-  for (const part of names) directory = await directory.getDirectoryHandle(part, { create: true })
+  for (const part of names) {
+    directory = await directory.getDirectoryHandle(part, { create: true })
+  }
   const handle = (await directory.getFileHandle(name, { create: true })) as FileSystemFileHandle & {
     createSyncAccessHandle(): Promise<Access>
   }
@@ -107,15 +120,21 @@ async function run(job: FileJob, report: (report: FileReport) => void): Promise<
     report({ kept: file.size - wanted.reduce((sum, { size }) => sum + size, 0) })
     // Once is the rule. A second round only follows when the storage gave back something else than was written.
     for (let round = 0; wanted.length; round++) {
-      if (round === 2) throw new JobError("storage")
+      if (round === 2) {
+        throw new JobError("storage")
+      }
       const queue = wanted.values()
       await Promise.all(
         Array.from({ length: atOnce }, async () => {
           for (const piece of queue) {
             const bytes = await fetchPiece(pieces, piece, key)
             // On a full disk a browser may store part of a piece instead of raising an error.
-            if (access.write(bytes, { at: piece.offset }) !== bytes.length) throw new JobError("room")
-            if (round === 0) report({ fetched: piece.size })
+            if (access.write(bytes, { at: piece.offset }) !== bytes.length) {
+              throw new JobError("room")
+            }
+            if (round === 0) {
+              report({ fetched: piece.size })
+            }
           }
         })
       )
@@ -123,7 +142,9 @@ async function run(job: FileJob, report: (report: FileReport) => void): Promise<
       access.flush()
       wanted = await missing(access, file.pieces)
     }
-    if (access.getSize() !== file.size) access.truncate(file.size)
+    if (access.getSize() !== file.size) {
+      access.truncate(file.size)
+    }
     access.flush()
   } finally {
     access.close()

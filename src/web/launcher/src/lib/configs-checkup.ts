@@ -23,7 +23,7 @@ import { matchSummaries } from "./last-match.ts"
 // Check-up: what the last match measured, how a loadout stands against the rules, and the changes with a cited reason.
 // It says what was measured and nothing else. A suggestion comes from the settings and the rules, never from a match.
 
-export const tunes: readonly { readonly value: ConfigTuneFor; readonly label: string }[] = [
+export const tunes: ReadonlyArray<{ readonly value: ConfigTuneFor; readonly label: string }> = [
   { value: "competitive", label: "Competitive" },
   { value: "balanced", label: "Balanced" },
   { value: "bestLooking", label: "Best Looking" },
@@ -46,15 +46,15 @@ interface Applied {
   readonly suggestion: ConfigCheckupSuggestion
   readonly before: ConfigProfileRead
   readonly after: ConfigProfileVersion
-  readonly rulesetIds: readonly string[]
+  readonly rulesetIds: ReadonlyArray<string>
 }
 
 export interface CheckupState {
   readonly tune: ConfigTuneFor
   /** Newest first. Null until they are read. */
-  readonly matches: readonly MatchSummary[] | null
+  readonly matches: ReadonlyArray<MatchSummary> | null
   readonly unread: boolean
-  readonly applied: readonly Applied[]
+  readonly applied: ReadonlyArray<Applied>
   /** What was set aside, by loadout, rules and purpose. */
   readonly hidden: ReadonlyMap<string, ReadonlySet<string>>
 }
@@ -63,14 +63,14 @@ export class Checkup {
   readonly #data: ConfigsData
   readonly #configs: Configs
   readonly #engine: ConfigCheckup
-  readonly #read: () => Promise<readonly MatchSummary[]>
+  readonly #read: () => Promise<ReadonlyArray<MatchSummary>>
   readonly #listeners = new Set<() => void>()
   state: CheckupState = { tune: "competitive", matches: null, unread: false, applied: [], hidden: new Map() }
 
   constructor(
     data: ConfigsData,
     configs: Configs,
-    read: () => Promise<readonly MatchSummary[]> = matchSummaries
+    read: () => Promise<ReadonlyArray<MatchSummary>> = matchSummaries
   ) {
     this.#data = data
     this.#configs = configs
@@ -139,7 +139,9 @@ export class Checkup {
       "checkup"
     )
     const { current, failure } = this.#configs.state
-    if (failure || before === null || current?.profile.id !== report.profileId) return
+    if (failure || before === null || current?.profile.id !== report.profileId) {
+      return
+    }
     this.#set({
       applied: [
         { suggestion, before, after: current.version, rulesetIds: report.rulesetIds },
@@ -151,7 +153,7 @@ export class Checkup {
   /** What was applied to this loadout here, and whether it can still be taken back in one step. */
   appliedTo(
     current: ConfigProfileRead
-  ): readonly { readonly suggestion: ConfigCheckupSuggestion; readonly canUndo: boolean }[] {
+  ): ReadonlyArray<{ readonly suggestion: ConfigCheckupSuggestion; readonly canUndo: boolean }> {
     return this.state.applied
       .filter(({ before }) => before.profile.id === current.profile.id)
       .map(({ suggestion, after }) => ({ suggestion, canUndo: sameVersion(after, current.version) }))
@@ -159,7 +161,9 @@ export class Checkup {
 
   async undo(id: string): Promise<void> {
     const applied = this.state.applied.find(({ suggestion }) => suggestion.id === id)
-    if (!applied) return
+    if (!applied) {
+      return
+    }
     const { suggestion, before, after, rulesetIds } = applied
     await this.#configs.edit(
       `Took back: ${suggestion.title}`,
@@ -169,8 +173,9 @@ export class Checkup {
       },
       "checkup"
     )
-    if (!this.#configs.state.failure)
+    if (!this.#configs.state.failure) {
       this.#set({ applied: this.state.applied.filter((other) => other !== applied) })
+    }
   }
 
   #scope({ document, profile }: ConfigProfileRead, ruleset: string | null): string {
@@ -179,7 +184,9 @@ export class Checkup {
 
   #set(patch: Partial<CheckupState>): void {
     this.state = { ...this.state, ...patch }
-    for (const listener of this.#listeners) listener()
+    for (const listener of this.#listeners) {
+      listener()
+    }
   }
 
   dials(
@@ -187,7 +194,7 @@ export class Checkup {
     current: ConfigProfileRead,
     match: MatchSummary | null,
     summariesOn: boolean
-  ): readonly Dial[] {
+  ): ReadonlyArray<Dial> {
     const { catalog, rules } = this.#data
     const titles = report.rulesetIds
       .flatMap((id) => rules.ruleset(id)?.title ?? [])
@@ -209,7 +216,7 @@ export const matchName = ({ endedAt }: MatchSummary): string => endedAt
 
 /** The match asked for, or the last one when it is gone or none was. */
 export function chosenMatch(
-  matches: readonly MatchSummary[] | null,
+  matches: ReadonlyArray<MatchSummary> | null,
   name: string | null
 ): { readonly match: MatchSummary | null; readonly missing: boolean } {
   const [last = null] = matches ?? []
@@ -232,7 +239,9 @@ const isExact = ({ frameTimeP99MS: slowest, frameTimeHistogramLimitMS: limit }: 
   slowest !== null && (limit === null || slowest < limit)
 
 function measured(match: MatchSummary | null): ConfigCheckupMeasurements {
-  if (!match) return {}
+  if (!match) {
+    return {}
+  }
   return {
     frameTimeP99: isExact(match) ? match.frameTimeP99MS : null,
     ping: match.pingAverageMS,
@@ -257,11 +266,12 @@ const inHundred = (percent: number): string => `about ${Math.max(1, Math.round(p
 
 /** How often the game kept up with its frame rate cap. The cap can change during a match, so no number is tied to one. */
 function movement(match: MatchSummary | null, summariesOn: boolean): Reading {
-  if (!match || match.frameCount === 0 || match.frameTimeP99MS === null)
+  if (!match || match.frameCount === 0 || match.frameTimeP99MS === null) {
     return wait(summariesOn, "how smoothly the game runs here")
+  }
   const { framesUnderCap: kept, capSampleFrames: counted, frameTimeHistogramLimitMS: limit } = match
   const share = kept !== null && counted > 0 ? (100 * kept) / counted : null
-  if (!isExact(match))
+  if (!isExact(match)) {
     return {
       value: "Pauses",
       status: "Long pauses",
@@ -269,9 +279,11 @@ function movement(match: MatchSummary | null, summariesOn: boolean): Reading {
       share,
       text: `Some pictures took ${limit === null ? "a long time" : `${formatNumber(limit)} ms`} or more, long enough to feel like a freeze.`,
     }
-  if (share === null)
+  }
+  if (share === null) {
     return nothing("No frame rate cap was on, so there was no cap to keep up with.", "No cap")
-  if (share >= 99)
+  }
+  if (share >= 99) {
     return {
       value: "Steady",
       status: "Smooth",
@@ -279,7 +291,8 @@ function movement(match: MatchSummary | null, summariesOn: boolean): Reading {
       share,
       text: `Your computer kept up with your frame rate cap ${share === 100 ? "the whole match" : "for almost the whole match"}.`,
     }
-  if (share >= 95)
+  }
+  if (share >= 95) {
     return {
       value: "Some dips",
       status: "Watch",
@@ -287,6 +300,7 @@ function movement(match: MatchSummary | null, summariesOn: boolean): Reading {
       share,
       text: `Now and then your computer fell below your frame rate cap, ${inHundred(100 - share)} frames. Jumps can feel different when it does.`,
     }
+  }
   return {
     value: "Uneven",
     status: "Could be better",
@@ -303,10 +317,11 @@ function aim({ document, metadata: { dpi } }: ConfigProfileRead, catalog: Config
     dpi,
     setting && (settingSpec(setting, document.dialect)?.defaultText ?? null)
   )
-  if (distance === null || dpi === null)
+  if (distance === null || dpi === null) {
     return nothing(
       "Enter your mouse’s DPI in Binds, under Visual, to see how far you move it for a full turn."
     )
+  }
   return {
     value: `${distance.toFixed(1)} cm`,
     status: "From your settings",
@@ -317,11 +332,13 @@ function aim({ document, metadata: { dpi } }: ConfigProfileRead, catalog: Config
 }
 
 function connection(match: MatchSummary | null, summariesOn: boolean): Reading {
-  if (!match) return wait(summariesOn, "your ping and how steady your connection was")
+  if (!match) {
+    return wait(summariesOn, "your ping and how steady your connection was")
+  }
   const { pingAverageMS: average, pingMaximumMS: highest, packetLossPercent: lost, packetsReceived } = match
   const value = average === null ? "—" : `${Math.round(average)} ms`
   const said = highest === null ? "" : ` Your highest ping was ${Math.round(highest)} ms.`
-  if (lost === null || packetsReceived === 0)
+  if (lost === null || packetsReceived === 0) {
     return {
       ...nothing(
         average === null
@@ -330,8 +347,9 @@ function connection(match: MatchSummary | null, summariesOn: boolean): Reading {
       ),
       value,
     }
+  }
   const share = 100 - lost
-  if (lost < 1)
+  if (lost < 1) {
     return {
       value,
       status: "Steady",
@@ -339,13 +357,14 @@ function connection(match: MatchSummary | null, summariesOn: boolean): Reading {
       share,
       text: `Almost every update from the server arrived.${said}`,
     }
+  }
   const gone = `${inHundred(lost).replace(/^a/, "A")} updates from the server never arrived, so other players`
   return lost < 5
     ? { value, status: "Watch", tone: "warn", share, text: `${gone} may have skipped now and then.${said}` }
     : { value, status: "Could be better", tone: "warn", share, text: `${gone} often skipped.${said}` }
 }
 
-const ranks: readonly ConfigRuleStatus[] = ["ok", "unknown", "warning", "conflict", "violation"]
+const ranks: ReadonlyArray<ConfigRuleStatus> = ["ok", "unknown", "warning", "conflict", "violation"]
 
 function visibility(
   { policy, unresolvedScripts }: ConfigCheckupReport,
@@ -353,8 +372,9 @@ function visibility(
   titles: string
 ): Reading {
   const relevant = policy.filter(({ setting }) => catalog.setting(setting)?.group === "vis")
-  if (relevant.length === 0)
+  if (relevant.length === 0) {
     return nothing("The chosen rules say nothing about brightness or texture detail.", "Not assessed")
+  }
   const worst = ranks[Math.max(...relevant.map(({ status }) => ranks.indexOf(status)))]
   const share = (100 * relevant.filter(({ status }) => status === "ok").length) / relevant.length
   switch (worst) {
@@ -439,7 +459,7 @@ export interface Standing {
 
 /** One row within the rules never speaks for rows that weren't assessed. */
 export function standing({ policy, rulesetIds, tuneFor }: ConfigCheckupReport, title: string): Standing {
-  if (rulesetIds.length === 0)
+  if (rulesetIds.length === 0) {
     return {
       status: null,
       more: false,
@@ -448,6 +468,7 @@ export function standing({ policy, rulesetIds, tuneFor }: ConfigCheckupReport, t
         text: "Choose the rules you play under in Settings, Expert, to get advice for them.",
       },
     }
+  }
   const count = (status: ConfigRuleStatus) => policy.filter((row) => row.status === status).length
   const [broken, disagreeing, open, advised, fine] = [
     count("violation"),

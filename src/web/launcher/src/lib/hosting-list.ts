@@ -16,7 +16,7 @@ const sum = 12
 export function archiveRoom(
   server: HostedServer,
   content: HostedContent,
-  zpam: readonly string[] = []
+  zpam: ReadonlyArray<string> = []
 ): { files: number; fit: number } {
   const mod = activeMod(server, content)
   // Named twice, the second time with its folder.
@@ -30,7 +30,11 @@ export function archiveRoom(
         .flatMap((file) => file.archives)
         .map((name) => name.toLowerCase())
     )
-    for (const name of zpam) if (!own.has(name.toLowerCase())) left -= size(name, "main")
+    for (const name of zpam) {
+      if (!own.has(name.toLowerCase())) {
+        left -= size(name, "main")
+      }
+    }
   }
   const sizes = [
     ...mapArchivesOf(content).flatMap((file) => file.archives.map((name) => size(name, "main"))),

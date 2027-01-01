@@ -59,11 +59,13 @@ export async function getReleaseFile(
   request: ReleaseRequest
 ): Promise<Blob> {
   const { title, version, bytes, sha256 } = release
-  const chunks: BlobPart[] = []
+  const chunks: Array<BlobPart> = []
   let received = 0
   try {
     const reply = await askSite(path, request)
-    if (!reply.ok || !reply.body) throw refusal(reply.status, release)
+    if (!reply.ok || !reply.body) {
+      throw refusal(reply.status, release)
+    }
     const reader = reply.body.getReader()
     for (let { done, value } = await reader.read(); !done; { done, value } = await reader.read()) {
       received += value!.length
@@ -76,15 +78,17 @@ export async function getReleaseFile(
     }
   } catch (error) {
     // The browser's own words for a lost connection mean nothing to a player. The site also breaks off a wrong file.
-    if (error instanceof TypeError)
+    if (error instanceof TypeError) {
       throw Error(`${title}’s download broke off. Check your connection and try again.`)
+    }
     throw error
   }
   const file = new Blob(chunks)
   if (
     received !== bytes ||
     hex(new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()))) !== sha256
-  )
+  ) {
     throw Error(`The download didn’t match ${title} ${version}, so it wasn’t kept.`)
+  }
   return file
 }

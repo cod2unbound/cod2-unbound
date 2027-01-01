@@ -58,16 +58,16 @@ export interface PagePlayer {
 
 export interface PageTeam {
   readonly name: string | null
-  readonly players: readonly PagePlayer[]
+  readonly players: ReadonlyArray<PagePlayer>
 }
 
 export interface PagePart {
   /** The place among the recording's maps. */
   readonly id: number
   readonly mapName: string
-  readonly rounds: readonly PageRound[]
-  readonly kills: readonly PageKill[]
-  readonly teams: readonly PageTeam[]
+  readonly rounds: ReadonlyArray<PageRound>
+  readonly kills: ReadonlyArray<PageKill>
+  readonly teams: ReadonlyArray<PageTeam>
   readonly hasScoreboard: boolean
   readonly hasKillCams: boolean
   /** The name of the player who made the recording. */
@@ -84,7 +84,7 @@ export interface RecordingPage {
   readonly facts: string
   /** Where the list ends. */
   readonly length: string
-  readonly parts: readonly PagePart[]
+  readonly parts: ReadonlyArray<PagePart>
   readonly hasKillCams: boolean
 }
 
@@ -146,7 +146,9 @@ export function recordingPage(facts: RecordingFacts, weapons: WeaponNames, whole
   const playing = new Set<number>()
   const parts = shown.map(({ id, part }): PagePart => {
     const sides = teamsOf(part, shown.length === 1 ? facts : null, nameOf, weapons)
-    for (const player of sides.playing) playing.add(player)
+    for (const player of sides.playing) {
+      playing.add(player)
+    }
     const listEnds = (place: number): boolean =>
       !whole && id === facts.parts.length - 1 && place === part.rounds.length - 1
     return {
@@ -160,7 +162,7 @@ export function recordingPage(facts: RecordingFacts, weapons: WeaponNames, whole
       recorder: part.recorder === null ? null : nameOf(part.recorder),
     }
   })
-  const first = shown[0]!.part
+  const first = shown[0].part
   const version = cleanName(facts.version, 16)
   const length = recordingTime(facts.length)
   return {
@@ -182,13 +184,16 @@ export function recordingPage(facts: RecordingFacts, weapons: WeaponNames, whole
 function pageRound(round: RecordedRound, part: RecordedPart, id: number, listEnds: boolean): PageRound {
   const at = { part: id, number: round.number, start: round.start, ...ending(round) }
   // The list ends in the middle of this round; the round itself goes on.
-  if (round.end === null && listEnds)
+  if (round.end === null && listEnds) {
     return { ...at, score: "–", length: "–", spoken: `Round ${round.number}, not listed in full` }
+  }
   const length = Math.max(0, (round.end ?? Math.min(round.until, part.end)) - round.start)
   let [score, spoken] = ["–", ""]
-  if (round.end === null) [score, spoken] = ["Cut off", "cut off"]
-  else if (round.allies !== null && round.axis !== null)
-    [score, spoken] = [`${round.allies} – ${round.axis}`, `Allies ${round.allies}, Axis ${round.axis}`]
+  if (round.end === null) {
+    ;[score, spoken] = ["Cut off", "cut off"]
+  } else if (round.allies !== null && round.axis !== null) {
+    ;[score, spoken] = [`${round.allies} – ${round.axis}`, `Allies ${round.allies}, Axis ${round.axis}`]
+  }
   return {
     ...at,
     score,
@@ -212,7 +217,9 @@ function ending(round: RecordedRound): Pick<PageRound, "why" | "ended"> {
     const won = round.winner === "allies" ? "Allies won" : "Axis won"
     return { why, ended: why === "" ? won : `${won} · ${why.toLowerCase()}` }
   }
-  if (round.winner !== "draw") return { why: "", ended: "" }
+  if (round.winner !== "draw") {
+    return { why: "", ended: "" }
+  }
   // Both teams were gone at once.
   return round.how === "time" ? { why, ended: "Draw · time ran out" } : { why: "Draw", ended: "Draw" }
 }
@@ -228,11 +235,12 @@ function pageKill(
   const player = kill.withBomb || kill.attacker === null ? null : nameOf(kill.attacker)
   const killed = nameOf(kill.victim)
   let deed = "a kill"
-  if (killed !== null)
+  if (killed !== null) {
     deed =
       player === null || kill.attacker === kill.victim
         ? `${plainName(killed)} died`
         : `${plainName(player)} killed ${plainName(killed)}`
+  }
   const how = missing && weapon !== notRecorded ? `${weapon}, weapon not recorded` : weapon
   return {
     part: id,
@@ -258,9 +266,12 @@ const ways: ReadonlyMap<string, { weapon: string; missing: boolean }> = new Map(
 
 // The original game sends either the weapon or the way, never both; nothing is guessed.
 function weaponOf(kill: RecordedKill, weapons: WeaponNames): { weapon: string; missing: boolean } {
-  if (kill.withBomb) return { weapon: "Bomb explosion", missing: false }
-  if (kill.weaponName !== null && plainName(kill.weaponName) !== "")
+  if (kill.withBomb) {
+    return { weapon: "Bomb explosion", missing: false }
+  }
+  if (kill.weaponName !== null && plainName(kill.weaponName) !== "") {
     return { weapon: weaponName(weapons, kill.weaponName), missing: false }
+  }
   return ways.get(kill.way ?? "") ?? { weapon: notRecorded, missing: true }
 }
 
@@ -271,22 +282,28 @@ function teamsOf(
   only: RecordingFacts | null,
   nameOf: NameOf,
   weapons: WeaponNames
-): { teams: readonly PageTeam[]; playing: readonly number[] } {
+): { teams: ReadonlyArray<PageTeam>; playing: ReadonlyArray<number> } {
   const sides = new Map<number, string>()
   const add = (id: number | null, team: string | null): void => {
-    if (id !== null && team !== null && team !== "spectator" && nameOf(id) !== null && !sides.has(id))
+    if (id !== null && team !== null && team !== "spectator" && nameOf(id) !== null && !sides.has(id)) {
       sides.set(id, team)
+    }
   }
   const scores = new Map((part.scoreboard ?? []).toReversed().map((row) => [row.player, row]))
-  for (const { player } of part.scoreboard ?? []) add(player, scores.get(player)!.team)
+  for (const { player } of part.scoreboard ?? []) {
+    add(player, scores.get(player)!.team)
+  }
   for (const kill of part.kills.toReversed()) {
     add(kill.victim, kill.victimTeam)
     add(kill.attacker, kill.attackerTeam)
   }
-  for (const player of only?.players ?? []) add(player.id, player.team)
+  for (const player of only?.players ?? []) {
+    add(player.id, player.team)
+  }
   const playing = [...sides.keys()]
-  if (part.recorder !== null && nameOf(part.recorder) !== null && !sides.has(part.recorder))
+  if (part.recorder !== null && nameOf(part.recorder) !== null && !sides.has(part.recorder)) {
     sides.set(part.recorder, "")
+  }
   // Without a scoreboard the order is the recording's own.
   const order =
     scores.size === 0 ? [...sides.keys()].toSorted((left, right) => left - right) : [...sides.keys()]
@@ -314,7 +331,7 @@ function teamsOf(
 }
 
 /** The maps a choice covers, with that round's kills only. Null is all rounds. */
-export const killsIn = (page: RecordingPage, round: RoundChoice): readonly PagePart[] =>
+export const killsIn = (page: RecordingPage, round: RoundChoice): ReadonlyArray<PagePart> =>
   round === null
     ? page.parts.filter((part) => part.kills.length > 0)
     : page.parts
@@ -325,7 +342,11 @@ export const killsIn = (page: RecordingPage, round: RoundChoice): readonly PageP
 export function killsTitle(page: RecordingPage, round: RoundChoice): string {
   const count = killsIn(page, round).reduce((sum, part) => sum + part.kills.length, 0)
   const kills = `${count} ${count === 1 ? "kill" : "kills"}`
-  if (round !== null) return `Round ${round.number} · ${kills}`
-  if (count === 0) return "Kills"
+  if (round !== null) {
+    return `Round ${round.number} · ${kills}`
+  }
+  if (count === 0) {
+    return "Kills"
+  }
   return page.parts.some((part) => part.rounds.length > 0) ? `All rounds · ${kills}` : kills
 }

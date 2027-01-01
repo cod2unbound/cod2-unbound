@@ -89,8 +89,11 @@ export function useAdd(
         "Your browser didn’t let the page read the clipboard. Press ⌘V or Ctrl+V on this page instead."
       )
     }
-    if (text.trim() === "") configs.tell("The clipboard has no text. Copy a config first.")
-    else void importer.text(text)
+    if (text.trim() === "") {
+      configs.tell("The clipboard has no text. Copy a config first.")
+    } else {
+      void importer.text(text)
+    }
   }
   const actions = { chooseFile: () => picker.current?.click(), paste: () => void paste() }
   const press = useEffectEvent((event: KeyboardEvent) => {
@@ -102,9 +105,12 @@ export function useAdd(
       event.shiftKey ||
       event.repeat ||
       keyIsTaken(event.target, document)
-    )
+    ) {
       return
-    if (!configs.state.running) actions.chooseFile()
+    }
+    if (!configs.state.running) {
+      actions.chooseFile()
+    }
   })
   useEffect(() => {
     const listen = (event: KeyboardEvent) => press(event)
@@ -122,7 +128,9 @@ export function useAdd(
       onChange={(event) => {
         const file = event.target.files?.[0]
         event.target.value = ""
-        if (file) void importer.file(file)
+        if (file) {
+          void importer.file(file)
+        }
       }}
     />
   )
@@ -192,21 +200,32 @@ export function DropArea({ importer, disabled }: { importer: Importer; disabled:
   // A place on the page that takes the event itself has already answered it.
   const paste = useEffectEvent((event: ClipboardEvent) => {
     const text = event.clipboardData?.getData("text/plain") ?? ""
-    if (event.defaultPrevented || busy || text.trim() === "" || keyIsTaken(event.target, document)) return
+    if (event.defaultPrevented || busy || text.trim() === "" || keyIsTaken(event.target, document)) {
+      return
+    }
     event.preventDefault()
     void importer.text(text)
   })
   const drop = useEffectEvent((event: DragEvent) => {
-    if (own.current || event.defaultPrevented) return
+    if (own.current || event.defaultPrevented) {
+      return
+    }
     event.preventDefault()
     setOver(false)
-    if (busy) return
+    if (busy) {
+      return
+    }
     const files = [...(event.dataTransfer?.files ?? [])]
-    if (sendToLibrary(files)) return
+    if (sendToLibrary(files)) {
+      return
+    }
     const file = files[0]
     const text = event.dataTransfer?.getData("text/plain") ?? ""
-    if (file) void importer.file(file)
-    else if (text.trim() !== "") void importer.text(text, "drop")
+    if (file) {
+      void importer.file(file)
+    } else if (text.trim() !== "") {
+      void importer.text(text, "drop")
+    }
   })
   const hold = useEffectEvent((event: DragEvent) => {
     const { dataTransfer } = event
@@ -215,18 +234,23 @@ export function DropArea({ importer, disabled }: { importer: Importer; disabled:
       event.defaultPrevented ||
       !dataTransfer ||
       ![...dataTransfer.types].some((type) => type === "Files" || type === "text/plain")
-    )
+    ) {
       return
+    }
     event.preventDefault()
     dataTransfer.dropEffect = busy ? "none" : "copy"
-    if (!busy) setOver(true)
+    if (!busy) {
+      setOver(true)
+    }
   })
   useEffect(() => {
     const pasted = (event: ClipboardEvent) => paste(event)
     const held = (event: DragEvent) => hold(event)
     const dropped = (event: DragEvent) => drop(event)
     const left = (event: DragEvent) => {
-      if (event.relatedTarget === null) setOver(false)
+      if (event.relatedTarget === null) {
+        setOver(false)
+      }
     }
     const began = () => {
       own.current = true
@@ -249,7 +273,9 @@ export function DropArea({ importer, disabled }: { importer: Importer; disabled:
       removeEventListener("dragleave", left)
     }
   }, [])
-  if (!over) return null
+  if (!over) {
+    return null
+  }
   return (
     <div className="pointer-events-none fixed inset-0 z-55 flex items-center justify-center bg-scrim p-6">
       <div
@@ -281,8 +307,12 @@ export function ImportSheets({
   onDone: (id: string) => void
 }) {
   const { step, link, review } = useStore(importer)
-  if (step === "link") return <LinkSheet importer={importer} link={link} chooseFile={actions.chooseFile} />
-  if (step === "folder") return <FolderSheet importer={importer} />
+  if (step === "link") {
+    return <LinkSheet importer={importer} link={link} chooseFile={actions.chooseFile} />
+  }
+  if (step === "folder") {
+    return <FolderSheet importer={importer} />
+  }
   return step === "review" && review ? (
     <ReviewSheet importer={importer} configs={configs} catalog={catalog} review={review} onDone={onDone} />
   ) : null
@@ -414,7 +444,9 @@ function FolderSheet({ importer }: { importer: Importer }) {
   const profile = look?.profiles.find(({ id }) => id === chosen) ?? null
 
   const search = async (folder: Parameters<typeof findProfiles>[0] | null) => {
-    if (!folder) return
+    if (!folder) {
+      return
+    }
     setState("looking")
     try {
       const found = await findProfiles(folder)
@@ -427,16 +459,22 @@ function FolderSheet({ importer }: { importer: Importer }) {
     }
   }
   const choose = async () => {
-    if (!canPickFolder()) return field.current?.click()
+    if (!canPickFolder()) {
+      return field.current?.click()
+    }
     try {
       await search(handleFolder(await Cod2Fs.pickDirectory()))
     } catch (error) {
       // Closing the browser's window without a folder is not a failure.
-      if (!(error instanceof DOMException && error.name === "AbortError")) setState("failed")
+      if (!(error instanceof DOMException && error.name === "AbortError")) {
+        setState("failed")
+      }
     }
   }
   const review = () => {
-    if (profile) void importer.profile(profile.name, profile.file, profile.read)
+    if (profile) {
+      void importer.profile(profile.name, profile.file, profile.read)
+    }
   }
   return (
     <Sheet
@@ -623,10 +661,16 @@ export function ReviewSheet({
 
   const apply = async () => {
     const question = confirmWords(items, everything, { name: into?.name ?? name, isNew: into === null })
-    if (question && !(await confirm({ ...question, action: "Import" }))) return
-    if (onKeep) return onKeep()
+    if (question && !(await confirm({ ...question, action: "Import" }))) {
+      return
+    }
+    if (onKeep) {
+      return onKeep()
+    }
     const id = await importer.apply()
-    if (id !== null) onDone?.(id)
+    if (id !== null) {
+      onDone?.(id)
+    }
   }
   const close = onKeep ? () => void apply() : () => importer.close()
 
@@ -634,7 +678,9 @@ export function ReviewSheet({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && phase !== "applying") close()
+        if (!open && phase !== "applying") {
+          close()
+        }
       }}
     >
       <DialogContent
@@ -775,7 +821,7 @@ export function ReviewSheet({
   )
 }
 
-function EverythingBanner({ items }: { items: readonly ReviewItem[] }) {
+function EverythingBanner({ items }: { items: ReadonlyArray<ReviewItem> }) {
   const risky = items.filter(({ selected, risky: needsOk }) => selected && needsOk).length
   return (
     <Banner role="alert" tone="bad" icon={<TriangleAlertIcon aria-hidden />}>
@@ -794,7 +840,7 @@ function EverythingBanner({ items }: { items: readonly ReviewItem[] }) {
 interface Block {
   readonly title: string
   readonly note: string
-  readonly items: readonly ReviewItem[]
+  readonly items: ReadonlyArray<ReviewItem>
 }
 
 function Lines({
@@ -805,10 +851,10 @@ function Lines({
   disabled,
   onToggle,
 }: {
-  items: readonly ReviewItem[]
+  items: ReadonlyArray<ReviewItem>
   everything: boolean
   details: boolean
-  groups: readonly string[]
+  groups: ReadonlyArray<string>
   disabled: boolean
   onToggle: (id: string) => void
 }) {
@@ -817,15 +863,16 @@ function Lines({
   const risky = inSection("needsOk")
   const ticked = risky.filter(({ selected }) => selected).length
   const kept = inSection("protected")
-  const blocks: Block[] = groups.flatMap((title) => {
+  const blocks: Array<Block> = groups.flatMap((title) => {
     const own = items.filter(({ section }) => section.kind === "change" && section.group === title)
     return own.length > 0
       ? [{ title, items: own, note: `${own.filter(({ selected }) => selected).length} of ${own.length}` }]
       : []
   })
-  if (kept.length > 0)
+  if (kept.length > 0) {
     blocks.push({ title: "Protected", note: "Locked by you · never imported", items: kept })
-  const wide: Block[] = [
+  }
+  const wide: Array<Block> = [
     { title: "Choose in this browser", note: "Set in Settings or Binds instead", items: inSection("device") },
     {
       title: "Never imported",

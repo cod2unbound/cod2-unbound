@@ -21,8 +21,9 @@ export function PhoneNotice({ light }: { light: boolean }) {
   }
   const share = async () => {
     try {
-      if (navigator.share) await navigator.share({ title: "CoD2 Unbound", url: location.href })
-      else {
+      if (navigator.share) {
+        await navigator.share({ title: "CoD2 Unbound", url: location.href })
+      } else {
         await navigator.clipboard.writeText(location.href)
         setShared("Address copied.")
       }

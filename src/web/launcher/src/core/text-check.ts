@@ -17,7 +17,7 @@ export interface ConfigTextIssue {
 
 export interface ConfigTextReview {
   readonly document: ConfigDocument | null
-  readonly issues: readonly ConfigTextIssue[]
+  readonly issues: ReadonlyArray<ConfigTextIssue>
   readonly canApply: boolean
 }
 
@@ -46,13 +46,13 @@ export function checkConfigText(
   catalog: ConfigCatalog | null
 ): ConfigTextReview {
   const lineStarts = [0, ...[...text.matchAll(/\r\n|\r|\n/g)].map((match) => match.index + match[0].length)]
-  const issues: ConfigTextIssue[] = []
+  const issues: Array<ConfigTextIssue> = []
   const add = (range: ByteSpan, message: string, blocking: boolean) => {
     const line = lineStarts.findLastIndex((start) => start <= range.start)
     const end = Math.min(text.length, Math.max(range.start + 1, Math.min(range.end, range.start + 60)))
     issues.push({
       line: line + 1,
-      column: range.start - lineStarts[line]! + 1,
+      column: range.start - lineStarts[line] + 1,
       message,
       blocking,
       range,
@@ -72,33 +72,37 @@ export function checkConfigText(
   const document = new ConfigDocument(encodeConfigText(text), dialect)
   for (const diagnostic of document.diagnostics) {
     const message = diagnosticMessage(diagnostic)
-    if (message)
+    if (message) {
       add(
         diagnostic.span ?? { start: 65_535, end: Math.min(text.length, 65_536) },
         message,
         diagnostic.kind !== "ignoredNulSuffix"
       )
+    }
   }
   for (const { kind, tokens } of catalog ? document.commands : []) {
-    if (kind !== "setting" || tokens.length < 3) continue
-    const { text: name, span } = tokens[1]!
+    if (kind !== "setting" || tokens.length < 3) {
+      continue
+    }
+    const { text: name, span } = tokens[1]
     const setting = catalog!.setting(name)
-    if (!setting)
+    if (!setting) {
       add(
         span,
         "The game doesn’t register this setting. It keeps the line, but nothing reads it unless a mod does.",
         false
       )
-    else if (
+    } else if (
       setting.availability === "registered" &&
       setting.variants[dialect] &&
       !isEditable(setting, dialect)
-    )
+    ) {
       add(
         span,
         `The game protects ${setting.title.toLowerCase()} and normally refuses it from a config.`,
         false
       )
+    }
   }
   issues.sort((left, right) => left.line - right.line || left.column - right.column)
   return { document, issues, canApply: !issues.some((issue) => issue.blocking) }

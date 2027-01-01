@@ -27,8 +27,8 @@ export interface ReportRow {
 }
 
 export interface ReportRows {
-  readonly goesIn: readonly ReportRow[]
-  readonly staysOut: readonly ReportRow[]
+  readonly goesIn: ReadonlyArray<ReportRow>
+  readonly staysOut: ReadonlyArray<ReportRow>
 }
 
 /** `release` is “CoD2 Unbound 0.6.0”, `system` the browser and what it runs on, “Safari 27 on macOS”. */
@@ -76,7 +76,7 @@ const steps = [
   "Checking the saved file",
 ]
 
-export const reportSteps: readonly string[] = steps.map(
+export const reportSteps: ReadonlyArray<string> = steps.map(
   (step, index) => `${step} · ${index + 1} of ${steps.length}`
 )
 
@@ -102,19 +102,19 @@ export interface BlankedCounts {
 export interface ReportContents {
   readonly blanked: BlankedCounts
   /** Paths in the ZIP. */
-  readonly files: readonly string[]
+  readonly files: ReadonlyArray<string>
   /** Logs of which only the end went in. */
-  readonly shortened: readonly string[]
-  readonly unread: readonly string[]
+  readonly shortened: ReadonlyArray<string>
+  readonly unread: ReadonlyArray<string>
   /** Left out because something in them still looked like a CD key. */
-  readonly withheld: readonly string[]
+  readonly withheld: ReadonlyArray<string>
 }
 
 export function aboutReport(stamp: string, rows: ReportRows, contents: ReportContents): string {
   const { blanked } = contents
-  const said = (list: readonly ReportRow[]): readonly string[] =>
+  const said = (list: ReadonlyArray<ReportRow>): ReadonlyArray<string> =>
     list.map(({ title, detail }) => `${title}: ${detail}`)
-  const listed = (title: string, files: readonly string[]): readonly string[] =>
+  const listed = (title: string, files: ReadonlyArray<string>): ReadonlyArray<string> =>
     files.length === 0 ? [] : ["", title, ...files]
   return [
     `CoD2 Unbound problem report, ${stamp}`,

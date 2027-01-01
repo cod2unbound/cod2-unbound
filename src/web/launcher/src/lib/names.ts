@@ -13,8 +13,12 @@ const shortModes = new Map([
 
 export const editionName = (extended: boolean) => (extended ? "CoD2x" : "Original 1.3")
 export function version(server: Pick<ServerReply, "extended" | "checkingEdition" | "lastKnownEdition">) {
-  if (server.checkingEdition) return "Checking version…"
-  if (server.extended === null) return "Unknown"
+  if (server.checkingEdition) {
+    return "Checking version…"
+  }
+  if (server.extended === null) {
+    return "Unknown"
+  }
   return editionName(server.extended) + (server.lastKnownEdition ? " (last confirmed)" : "")
 }
 export const modeName = (key: string) => (key ? knownMode(key) : "Unknown mode")
@@ -48,9 +52,10 @@ const places = new Map([
 export const mapPlace = (key: string) => places.get(key.toLowerCase()) ?? ""
 /** Announce the same facts as the visible row, including its icons and badges. */
 export function serverLabel(server: ServerRow) {
-  if (server.unresolved)
+  if (server.unresolved) {
     return [server.lastName, server.address, server.reason || "waiting for reply"].filter(Boolean).join(", ")
-  const name = server.name.replace(/\^\d/g, "").trim() || server.address
+  }
+  const name = server.name.replaceAll(/\^\d/g, "").trim() || server.address
   return [
     name,
     mapName(server.map),
@@ -71,14 +76,16 @@ const scenes = { desert: "desert", europe: "village", winter: "winter" } as cons
 export const scene = (key: string) => scenes[mapScenery(key)]
 
 /** A name without the game's colour codes. */
-export const plainName = (name: string) => name.replace(/\^\d/g, "")
+export const plainName = (name: string) => name.replaceAll(/\^\d/g, "")
 
 /** Split a name on the game's ^digit colour codes into runs: [{text, colour}] with colour 1 to 7 (7 = default). */
 export function colourRuns(name: string) {
   const parts = String(name).split(/\^(\d)/)
   const runs = []
   for (let i = 0; i < parts.length; i += 2) {
-    if (!parts[i]) continue
+    if (!parts[i]) {
+      continue
+    }
     runs.push({ text: parts[i], colour: Number(parts[i - 1] || 7) })
   }
   return runs
@@ -86,11 +93,17 @@ export function colourRuns(name: string) {
 
 /** The day something happened, as Home and Connect to Address write it. */
 export function dayOf(time?: number) {
-  if (!time) return undefined
+  if (!time) {
+    return undefined
+  }
   const day = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
-  const days = Math.round((day(new Date()) - day(new Date(time))) / 86400000)
-  if (days === 0) return "Today"
-  if (days === 1) return "Yesterday"
+  const days = Math.round((day(new Date()) - day(new Date(time))) / 86_400_000)
+  if (days === 0) {
+    return "Today"
+  }
+  if (days === 1) {
+    return "Yesterday"
+  }
   return new Date(time).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })
 }
 

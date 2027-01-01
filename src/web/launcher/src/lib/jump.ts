@@ -20,7 +20,7 @@ export const settingsPanes = [
 export type PaneName = (typeof settingsPanes)[number]["id"]
 
 /** Rows by the names they have in the panes. Keep the two in step. */
-export const settingsRows: readonly (readonly [string, PaneName])[] = [
+export const settingsRows: ReadonlyArray<readonly [string, PaneName]> = [
   ["Name other players see", "general"],
   ["Game version", "general"],
   ["Appearance", "general"],
@@ -75,20 +75,20 @@ export interface JumpItem {
 }
 
 export interface JumpSource {
-  readonly servers: readonly ServerReply[]
+  readonly servers: ReadonlyArray<ServerReply>
   /** Shown while nothing is typed. */
-  readonly recent: readonly { readonly address: string; readonly name: string; readonly map: string }[]
-  readonly loadouts: readonly { readonly id: string; readonly name: string; readonly inUse: boolean }[]
+  readonly recent: ReadonlyArray<{ readonly address: string; readonly name: string; readonly map: string }>
+  readonly loadouts: ReadonlyArray<{ readonly id: string; readonly name: string; readonly inUse: boolean }>
   readonly refreshing: boolean
   readonly launchKeys: string
 }
 
-const plain = (name: string): string => name.replace(/\^\d/g, "")
+const plain = (name: string): string => name.replaceAll(/\^\d/g, "")
 const sectionLimit = 6
 
-export function jumpItems(source: JumpSource, typed: string): JumpItem[] {
+export function jumpItems(source: JumpSource, typed: string): Array<JumpItem> {
   const query = typed.trim().toLocaleLowerCase()
-  const matches = (...fields: readonly string[]): boolean =>
+  const matches = (...fields: ReadonlyArray<string>): boolean =>
     query === "" || fields.some((field) => field.toLocaleLowerCase().includes(query))
   const serverItem = (address: string, name: string, detail: string): JumpItem => ({
     id: `server-${address}`,
@@ -173,7 +173,7 @@ export function jumpItems(source: JumpSource, typed: string): JumpItem[] {
   )
 }
 
-function actions({ refreshing, launchKeys, recent }: JumpSource): JumpItem[] {
+function actions({ refreshing, launchKeys, recent }: JumpSource): Array<JumpItem> {
   const item = (title: string, key: string, target: JumpTarget): JumpItem => ({
     id: `action-${title}`,
     section: "Actions",

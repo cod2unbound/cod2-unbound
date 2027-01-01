@@ -23,7 +23,7 @@ export interface FoundProfile {
 
 export interface FolderLook {
   readonly folder: string
-  readonly profiles: readonly FoundProfile[]
+  readonly profiles: ReadonlyArray<FoundProfile>
   /** The folder is so full that the search ended early. */
   readonly cut: boolean
 }
@@ -36,8 +36,8 @@ export interface ChosenFolder {
   file(name: string): Promise<File | null>
   /** The names in it, at most this many. */
   names(limit: number): Promise<{
-    readonly folders: readonly string[]
-    readonly files: readonly string[]
+    readonly folders: ReadonlyArray<string>
+    readonly files: ReadonlyArray<string>
     readonly cut: boolean
   }>
 }
@@ -52,8 +52,9 @@ async function orNull<Value>(value: Promise<Value>): Promise<Value | null> {
     if (
       error instanceof DOMException &&
       (error.name === "NotFoundError" || error.name === "TypeMismatchError")
-    )
+    ) {
       return null
+    }
     throw error
   }
 }
@@ -70,10 +71,12 @@ export function handleFolder(handle: FileSystemDirectoryHandle): ChosenFolder {
       return found && found.getFile()
     },
     async names(limit) {
-      const folders: string[] = []
-      const files: string[] = []
+      const folders: Array<string> = []
+      const files: Array<string> = []
       for await (const [name, entry] of handle.entries()) {
-        if (folders.length + files.length >= limit) return { folders, files, cut: true }
+        if (folders.length + files.length >= limit) {
+          return { folders, files, cut: true }
+        }
         ;(entry.kind === "directory" ? folders : files).push(name)
       }
       return { folders, files, cut: false }
@@ -85,10 +88,12 @@ export function handleFolder(handle: FileSystemDirectoryHandle): ChosenFolder {
 export function listedFolder(files: Iterable<File>): ChosenFolder | null {
   const all = [...files].map((file) => ({ file, path: file.webkitRelativePath.split("/") }))
   const name = all[0]?.path[0]
-  if (name === undefined) return null
+  if (name === undefined) {
+    return null
+  }
   const level = (
     title: string,
-    inside: readonly { file: File; path: readonly string[] }[]
+    inside: ReadonlyArray<{ file: File; path: ReadonlyArray<string> }>
   ): ChosenFolder => ({
     name: title,
     async folder(wanted) {
@@ -99,8 +104,8 @@ export function listedFolder(files: Iterable<File>): ChosenFolder | null {
     },
     file: async (wanted) => inside.find(({ path }) => path.length === 1 && path[0] === wanted)?.file ?? null,
     async names(limit) {
-      const folders = [...new Set(inside.flatMap(({ path }) => (path.length > 1 ? path[0]! : [])))]
-      const own = inside.flatMap(({ path }) => (path.length === 1 ? path[0]! : []))
+      const folders = [...new Set(inside.flatMap(({ path }) => (path.length > 1 ? path[0] : [])))]
+      const own = inside.flatMap(({ path }) => (path.length === 1 ? path[0] : []))
       return {
         folders: folders.slice(0, limit),
         files: own.slice(0, Math.max(0, limit - folders.length)),
@@ -120,10 +125,16 @@ const readerOf =
   async (path, maximumBytes) => {
     const parts = path.split("/")
     let inside: ChosenFolder | null = folder
-    for (const part of parts.slice(0, -1)) inside = inside && (await inside.folder(part))
+    for (const part of parts.slice(0, -1)) {
+      inside = inside && (await inside.folder(part))
+    }
     const file = (await inside?.file(parts.at(-1)!)) ?? null
-    if (!file) throw new ConfigImportError("missingEntry")
-    if (file.size > maximumBytes) throw new ConfigImportError("tooLarge")
+    if (!file) {
+      throw new ConfigImportError("missingEntry")
+    }
+    if (file.size > maximumBytes) {
+      throw new ConfigImportError("tooLarge")
+    }
     return new Uint8Array(await file.arrayBuffer())
   }
 
@@ -147,9 +158,13 @@ export async function findProfiles(root: ChosenFolder): Promise<FolderLook> {
   ) => {
     for (const name of (await names(folder)).files) {
       const id = `${path}/${name}`
-      if (!/^config_mp.*\.cfg(\.bak)?$/i.test(name) || isCredentialFile(name) || found.has(id)) continue
+      if (!/^config_mp.*\.cfg(\.bak)?$/i.test(name) || isCredentialFile(name) || found.has(id)) {
+        continue
+      }
       const file = await folder.file(name)
-      if (!file) continue
+      if (!file) {
+        continue
+      }
       const commands =
         file.size > maxConfigBytes
           ? []
@@ -177,7 +192,9 @@ export async function findProfiles(root: ChosenFolder): Promise<FolderLook> {
     await configs(folder, path, name, inUse, false)
     for (const aside of backupFolders) {
       const inside = await folder.folder(aside)
-      if (inside) await configs(inside, `${path}/${aside}`, name, inUse, true)
+      if (inside) {
+        await configs(inside, `${path}/${aside}`, name, inUse, true)
+      }
     }
   }
   const players = async (folder: ChosenFolder, path: string) => {
@@ -186,24 +203,31 @@ export async function findProfiles(root: ChosenFolder): Promise<FolderLook> {
       selection && selection.size <= 256 ? latin1(new Uint8Array(await selection.arrayBuffer())).trim() : ""
     for (const name of (await names(folder)).folders) {
       const inside = await folder.folder(name)
-      if (inside)
+      if (inside) {
         await profile(
           inside,
           `${path}/${name}`,
           name,
           active !== "" && name.toLowerCase() === active.toLowerCase()
         )
+      }
     }
   }
 
   const main = await root.folder("main")
   const [inMain, own] = [(await main?.folder("players")) ?? null, await root.folder("players")]
-  if (inMain) await players(inMain, "main/players")
-  if (own) await players(own, "players")
+  if (inMain) {
+    await players(inMain, "main/players")
+  }
+  if (own) {
+    await players(own, "players")
+  }
   // Not an install: the chosen folder may be the players folder or a profile.
   if (!inMain && !own) {
     await profile(root, ".", root.name, false)
-    if (found.size === 0) await players(root, ".")
+    if (found.size === 0) {
+      await players(root, ".")
+    }
   }
   const byName = new Intl.Collator("en", { sensitivity: "base", numeric: true })
   const profiles = [...found.values()].sort(

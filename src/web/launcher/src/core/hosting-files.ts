@@ -103,12 +103,12 @@ function detailOf(failure: Exclude<HostingFileFailure, "room">, name: string): s
   }
 }
 
-const modLimits = { files: 2_000, bytes: 8_000_000_000 }
+const modLimits = { files: 2000, bytes: 8_000_000_000 }
 
 /** Folders that every game or server folder has already. */
-const serverFolders: readonly string[] = ["main", "logs", "user"]
+const serverFolders: ReadonlyArray<string> = ["main", "logs", "user"]
 /** Folders that the launchers keep their own files in, on every platform a mod can come from. */
-export const launcherFolders: readonly string[] = [
+export const launcherFolders: ReadonlyArray<string> = [
   "hosting",
   "cod2x",
   "shaders",
@@ -141,11 +141,15 @@ export const isModFolder = (name: string): boolean =>
   ![...serverFolders, ...launcherFolders].includes(name.toLowerCase())
 
 function checkArchiveName(name: string, folder?: string): void {
-  if (isStockArchive(name)) throw new HostingFileError("stock", name)
-  if (!isArchiveName(name, folder)) throw new HostingFileError("badName", name)
+  if (isStockArchive(name)) {
+    throw new HostingFileError("stock", name)
+  }
+  if (!isArchiveName(name, folder)) {
+    throw new HostingFileError("badName", name)
+  }
 }
 
-const inFolder = (names: readonly string[], folder: string, ending: string): readonly string[] =>
+const inFolder = (names: ReadonlyArray<string>, folder: string, ending: string): ReadonlyArray<string> =>
   [
     ...new Set(
       names
@@ -156,14 +160,15 @@ const inFolder = (names: readonly string[], folder: string, ending: string): rea
     ),
   ].toSorted(compareText)
 
-const mapsIn = (archive: IwdDirectory): readonly string[] => inFolder(archive.names, "maps/mp/", ".d3dbsp")
-const gameTypesIn = (archive: IwdDirectory): readonly string[] =>
+const mapsIn = (archive: IwdDirectory): ReadonlyArray<string> =>
+  inFolder(archive.names, "maps/mp/", ".d3dbsp")
+const gameTypesIn = (archive: IwdDirectory): ReadonlyArray<string> =>
   inFolder(archive.names, "maps/mp/gametypes/", ".gsc").filter(
     (type) => !type.startsWith("_") && !gameTypes.some(({ id }) => id === type)
   )
 
 /** The words of one of the game's text files: quoted, or apart by spaces and braces. */
-const wordsOf = (text: string): readonly string[] =>
+const wordsOf = (text: string): ReadonlyArray<string> =>
   [...text.matchAll(/"([^"]*)"?|([^\s{}"]+)/g)].map(([, quoted, plain = ""]) => quoted ?? plain)
 
 /** A name to show, or null for one that is empty, long or only a key into the game's translations. */
@@ -175,32 +180,42 @@ function readable(text: string | undefined): string | null {
 /** Adds the names that an archive gives its maps and these game types. */
 async function readNames(
   archive: IwdDirectory,
-  types: readonly string[],
+  types: ReadonlyArray<string>,
   names: Map<string, string>
 ): Promise<void> {
   for (const type of types) {
     const title = readable(wordsOf((await archive.text(`maps/mp/gametypes/${type}.txt`, 1023)) ?? "")[0])
-    if (title !== null) names.set(type, title)
+    if (title !== null) {
+      names.set(type, title)
+    }
   }
   for (const entry of archive.names.filter((name) => /^mp\/.*\.arena$/is.test(name))) {
     const words = wordsOf((await archive.text(entry)) ?? "")
     let map: string | null = null
     for (let index = 0; index + 1 < words.length; index++) {
-      const word = words[index]!.toLowerCase()
-      if (word === "map") map = words[index + 1]!.toLowerCase()
+      const word = words[index].toLowerCase()
+      if (word === "map") {
+        map = words[index + 1].toLowerCase()
+      }
       const title = map !== null && word === "longname" ? readable(words[index + 1]) : null
       // “Beltot, France”: players know the place, so the country stays out.
-      if (map !== null && title !== null) names.set(map, title.split(",").find(Boolean)?.trim() ?? title)
+      if (map !== null && title !== null) {
+        names.set(map, title.split(",").find(Boolean)?.trim() ?? title)
+      }
     }
   }
 }
 
 /** An archive with maps, as it would stand in the server's main folder. */
 export async function inspectArchive(name: string, file: Blob): Promise<HostedFile> {
-  if (!hasIwdEnding(name)) throw new HostingFileError("notArchive", name)
+  if (!hasIwdEnding(name)) {
+    throw new HostingFileError("notArchive", name)
+  }
   checkArchiveName(name)
   const archive = await IwdDirectory.open(file)
-  if (archive === null) throw new HostingFileError("notArchive", name)
+  if (archive === null) {
+    throw new HostingFileError("notArchive", name)
+  }
   const names = new Map<string, string>()
   await readNames(archive, [], names)
   return {
@@ -228,39 +243,60 @@ export async function inspectMod(
   name: string,
   files: Iterable<FolderFile> | AsyncIterable<FolderFile>
 ): Promise<HostedFile> {
-  if (!isModFolder(name)) throw new HostingFileError("badFolder", name)
+  if (!isModFolder(name)) {
+    throw new HostingFileError("badFolder", name)
+  }
   const seen = new Set<string>()
-  const copied: string[] = []
-  const archives: { name: string; directory: IwdDirectory }[] = []
+  const copied: Array<string> = []
+  const archives: Array<{ name: string; directory: IwdDirectory }> = []
   let [bytes, archiveBytes, title] = [0, 0, ""]
   for await (const { path, file } of files) {
     const parts = path.split("/")
     const leaf = parts.at(-1)!
-    if (parts.some((part) => part.startsWith("."))) continue
-    if (!parts.every(isSafeFileName)) throw new HostingFileError("unsafePath", leaf)
-    if (seen.has(path.toLowerCase())) throw new HostingFileError("nameClash", leaf)
+    if (parts.some((part) => part.startsWith("."))) {
+      continue
+    }
+    if (!parts.every(isSafeFileName)) {
+      throw new HostingFileError("unsafePath", leaf)
+    }
+    if (seen.has(path.toLowerCase())) {
+      throw new HostingFileError("nameClash", leaf)
+    }
     seen.add(path.toLowerCase())
-    if (utf8Bytes(`@user/${name}/${path}`).length > 255) throw new HostingFileError("longPath", name)
+    if (utf8Bytes(`@user/${name}/${path}`).length > 255) {
+      throw new HostingFileError("longPath", name)
+    }
     copied.push(path)
     bytes += file.size
-    if (copied.length > modLimits.files || bytes > modLimits.bytes)
+    if (copied.length > modLimits.files || bytes > modLimits.bytes) {
       throw new HostingFileError("tooMuch", name)
-    if (path === "description.txt") title = await modTitle(file)
-    if (parts.length > 1 || !hasIwdEnding(leaf)) continue
+    }
+    if (path === "description.txt") {
+      title = await modTitle(file)
+    }
+    if (parts.length > 1 || !hasIwdEnding(leaf)) {
+      continue
+    }
     checkArchiveName(leaf, name)
     const directory = await IwdDirectory.open(file)
-    if (directory === null) throw new HostingFileError("notArchive", leaf)
+    if (directory === null) {
+      throw new HostingFileError("notArchive", leaf)
+    }
     archives.push({ name: leaf, directory })
     archiveBytes += file.size
   }
-  if (archives.length === 0) throw new HostingFileError("noArchives", name)
+  if (archives.length === 0) {
+    throw new HostingFileError("noArchives", name)
+  }
   // The game reads its archives in this order, and the last name it finds is the one it shows.
   archives.sort((left, right) => compareText(left.name, right.name))
-  const all = (list: (archive: IwdDirectory) => readonly string[]): readonly string[] =>
+  const all = (list: (archive: IwdDirectory) => ReadonlyArray<string>): ReadonlyArray<string> =>
     [...new Set(archives.flatMap(({ directory }) => list(directory)))].toSorted(compareText)
   const types = all(gameTypesIn)
   const names = new Map<string, string>()
-  for (const { directory } of archives) await readNames(directory, types, names)
+  for (const { directory } of archives) {
+    await readNames(directory, types, names)
+  }
   return {
     kind: "mod",
     name,
@@ -323,14 +359,20 @@ const withKnownType = (server: HostedServer, content: HostedContent): HostedServ
 
 /** The server with another mod, or none for an empty name. */
 export function withMod(server: HostedServer, content: HostedContent, mod: string): HostedServer {
-  if (server.rules !== "public" || (mod !== "" && modNamed(content, mod) === null)) return server
+  if (server.rules !== "public" || (mod !== "" && modNamed(content, mod) === null)) {
+    return server
+  }
   return withKnownType({ ...server, mod }, content)
 }
 
 /** The mod that an open form keeps when the server's files changed behind it. */
 export function modInForm(chosen: string, before: HostedContent, after: HostedContent): string {
-  if (chosen !== "" && modNamed(after, chosen) !== null) return chosen
-  if (chosen !== "" && modNamed(before, chosen) !== null) return ""
+  if (chosen !== "" && modNamed(after, chosen) !== null) {
+    return chosen
+  }
+  if (chosen !== "" && modNamed(before, chosen) !== null) {
+    return ""
+  }
   return modsOf(after).find((mod) => modNamed(before, mod.name) === null)?.name ?? chosen
 }
 
@@ -359,14 +401,16 @@ export function readHostedContent(data: Uint8Array): HostedContent {
   const files = member(record, "version") === 1 ? member(record, "files") : null
   const seen = new Set<string>()
   return (Array.isArray(files) ? files : []).map(savedFile).filter((file) => {
-    if (file === null || seen.has(hostedFileId(file))) return false
+    if (file === null || seen.has(hostedFileId(file))) {
+      return false
+    }
     seen.add(hostedFileId(file))
     return true
   }) as HostedContent
 }
 
 function savedFile(value: JsonValue): HostedFile | null {
-  const texts = (name: string): readonly string[] | null => {
+  const texts = (name: string): ReadonlyArray<string> | null => {
     const list = member(value, name)
     return Array.isArray(list) && list.every((item: JsonValue) => typeof item === "string") ? list : null
   }
@@ -380,10 +424,16 @@ function savedFile(value: JsonValue): HostedFile | null {
     texts("copied"),
     texts("archives"),
   ]
-  if (typeof name !== "string" || copied === null || archives === null) return null
-  if (new Set(copied.map((path) => path.toLowerCase())).size !== copied.length) return null
+  if (typeof name !== "string" || copied === null || archives === null) {
+    return null
+  }
+  if (new Set(copied.map((path) => path.toLowerCase())).size !== copied.length) {
+    return null
+  }
   if (kind === "map") {
-    if (!isArchiveName(name) || isStockArchive(name) || copied.length !== 1 || copied[0] !== name) return null
+    if (!isArchiveName(name) || isStockArchive(name) || copied.length !== 1 || copied[0] !== name) {
+      return null
+    }
   } else if (
     kind !== "mod" ||
     !isModFolder(name) ||

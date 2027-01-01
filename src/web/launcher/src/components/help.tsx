@@ -17,8 +17,8 @@ import {
   issueAddress,
   reportLines,
   systemName,
-  type ReportFacts,
 } from "@/lib/report.ts"
+import type { ReportFacts } from "@/lib/report.ts"
 import { isMac, shortcutRows } from "@/lib/shortcuts.ts"
 import { newsPageAddress, openSite } from "@/lib/sites.ts"
 import { tips } from "@/lib/tips.ts"
@@ -69,7 +69,7 @@ export function newsAction(
   launcher: Launcher,
   { link, open }: NewsItem
 ): { label: string; run: () => void } | null {
-  if (open === "updates")
+  if (open === "updates") {
     return {
       label: "Open Updates",
       run: () => {
@@ -77,7 +77,8 @@ export function newsAction(
         launcher.openSettings("updates")
       },
     }
-  if (open !== null && hasPage(open))
+  }
+  if (open !== null && hasPage(open)) {
     return {
       label: `Open ${pageLabels[open]}`,
       run: () => {
@@ -85,6 +86,7 @@ export function newsAction(
         location.hash = open
       },
     }
+  }
   return link === null ? null : { label: "Read More", run: () => openSite(link) }
 }
 
@@ -180,13 +182,17 @@ export function ReportSheet(props: ReportProps) {
         () => null
       )
       .then((Form) => {
-        if (here) setPart({ Form })
+        if (here) {
+          setPart({ Form })
+        }
       })
     return () => {
       here = false
     }
   }, [])
-  if (!part) return null
+  if (!part) {
+    return null
+  }
   return part.Form ? <part.Form {...props} /> : <GitHubReportSheet {...props} />
 }
 

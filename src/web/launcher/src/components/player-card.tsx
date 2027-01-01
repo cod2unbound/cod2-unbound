@@ -136,7 +136,7 @@ function TagMark() {
 }
 
 /** The name on up to two lines of the tag, eight letters each, cut at a space when there is one. */
-function tagLines(name: string): string[] {
+function tagLines(name: string): Array<string> {
   const words = (plainName(name) || "Player").toUpperCase().split(" ")
   const [first = "", ...rest] = words
   return [first, rest.join(" ")]

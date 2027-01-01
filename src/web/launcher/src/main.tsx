@@ -5,8 +5,10 @@ import { createRoot } from "react-dom/client"
 
 import { App } from "@/app"
 import { createLauncher } from "@/app-state"
-import { HostPanel, type HostActions, type HostState } from "@/components/host-panel"
-import { escapeCancels, serversPage, type StartState } from "@/lib/start-card.ts"
+import { HostPanel } from "@/components/host-panel"
+import type { HostActions, HostState } from "@/components/host-panel"
+import { escapeCancels, serversPage } from "@/lib/start-card.ts"
+import type { StartState } from "@/lib/start-card.ts"
 
 // A failed classic script can still be loading when the module runs.
 // The page reports any permanent failure after the last retry finishes.
@@ -15,7 +17,9 @@ if (retrying()) {
   window.addEventListener(
     "load",
     () => {
-      if (!retrying()) mount()
+      if (!retrying()) {
+        mount()
+      }
     },
     { once: true }
   )
@@ -25,7 +29,9 @@ if (retrying()) {
 
 function mount() {
   const launcher = createLauncher()
-  if (launcher.touch) document.documentElement.classList.add("touch-launcher")
+  if (launcher.touch) {
+    document.documentElement.classList.add("touch-launcher")
+  }
   const root = createRoot(document.getElementById("launcher")!)
 
   /* `?host` is the panel over a running game: who can join the match in this tab, and why a server is gone. The page is transparent, and the
@@ -38,7 +44,9 @@ function mount() {
     const listeners = new Set<() => void>()
     const set = (patch: typeof shown) => {
       shown = { ...shown, ...patch }
-      for (const listener of listeners) listener()
+      for (const listener of listeners) {
+        listener()
+      }
     }
     window.cod2Host = { connect: (actions) => set({ actions }), update: (state) => set({ state }) }
     // The frame is as large as the bar. A scroll bar that takes room would leave too little of it, and so stay for good.
@@ -67,17 +75,22 @@ function mount() {
     const listeners = new Set<() => void>()
     window.cod2Start = {
       update(patch: Partial<StartState>) {
-        if (patch.failed && !state.failed)
+        if (patch.failed && !state.failed) {
           launcher.usage.record("error shown", { kind: "the game couldn’t start" })
+        }
         state = {
           ...state,
           ...patch,
           progress: Math.max(state.progress, Math.min(1, patch.progress ?? state.progress)),
         }
-        for (const listener of listeners) listener()
+        for (const listener of listeners) {
+          listener()
+        }
       },
       press(event) {
-        if (!escapeCancels(state, event)) return false
+        if (!escapeCancels(state, event)) {
+          return false
+        }
         leave()
         return true
       },
@@ -85,7 +98,9 @@ function mount() {
     // The first way out counts. A second one would find the launch request gone and forget where it began.
     let left = false
     function leave(setup: StartState["offerSetup"] = false) {
-      if (left) return
+      if (left) {
+        return
+      }
       left = true
       const back = GameLaunch.cancelStart(window.parent.location.href)
       // A start that failed offers Home by name, or Hosting. One that was canceled goes back to where it began.

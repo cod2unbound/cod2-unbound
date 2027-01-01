@@ -5,7 +5,7 @@ import type { ConfigDirectoryEntry, ConfigDirectoryPopularity, ConfigSetupOrder 
 export type ConfigSetupFilter = "featured" | "classic" | "cod2x" | "modern" | "all"
 export interface ConfigSetupShelf {
   readonly filter: ConfigSetupFilter
-  readonly entries: readonly ConfigDirectoryEntry[]
+  readonly entries: ReadonlyArray<ConfigDirectoryEntry>
   readonly total: number
 }
 
@@ -19,17 +19,17 @@ const featuredFirst = (left: ConfigDirectoryEntry, right: ConfigDirectoryEntry):
 const keeps = (filter: ConfigSetupFilter, entry: ConfigDirectoryEntry): boolean =>
   filter === "all" || (filter === "featured" ? entry.featured : entry.styleTags.includes(styles[filter]))
 
-export const setupFilters = (entries: readonly ConfigDirectoryEntry[]): ConfigSetupFilter[] =>
+export const setupFilters = (entries: ReadonlyArray<ConfigDirectoryEntry>): Array<ConfigSetupFilter> =>
   (["featured", ...styleFilters, "all"] as const).filter((filter) =>
     entries.some((entry) => keeps(filter, entry))
   )
 
 /** The setups of a filter, or those that a search finds anywhere in the list. */
 export function findSetups(
-  entries: readonly ConfigDirectoryEntry[],
+  entries: ReadonlyArray<ConfigDirectoryEntry>,
   filter: ConfigSetupFilter,
   query: string
-): ConfigDirectoryEntry[] {
+): Array<ConfigDirectoryEntry> {
   const search = query.trim().toLocaleLowerCase()
   const shown = setupFilters(entries).includes(filter) ? filter : "all"
   return entries
@@ -58,7 +58,7 @@ const figure = (
   return (order === "mostImported" ? counts?.imports : order === "mostViewed" ? counts?.views : null) ?? null
 }
 
-export const setupOrders = (popularity: ConfigDirectoryPopularity | null): ConfigSetupOrder[] =>
+export const setupOrders = (popularity: ConfigDirectoryPopularity | null): Array<ConfigSetupOrder> =>
   (["featuredFirst", "mostImported", "mostViewed"] as const).filter(
     (order) =>
       order === "featuredFirst" ||
@@ -66,10 +66,10 @@ export const setupOrders = (popularity: ConfigDirectoryPopularity | null): Confi
   )
 
 export const orderSetups = (
-  entries: readonly ConfigDirectoryEntry[],
+  entries: ReadonlyArray<ConfigDirectoryEntry>,
   order: ConfigSetupOrder,
   popularity: ConfigDirectoryPopularity | null
-): ConfigDirectoryEntry[] =>
+): Array<ConfigDirectoryEntry> =>
   order === "featuredFirst" || !setupOrders(popularity).includes(order)
     ? [...entries].sort(featuredFirst)
     : [...entries].sort(
@@ -77,12 +77,12 @@ export const orderSetups = (
           (figure(popularity, right.id, order) ?? 0) - (figure(popularity, left.id, order) ?? 0)
       )
 
-export function heroSetups(entries: readonly ConfigDirectoryEntry[]): ConfigDirectoryEntry[] {
+export function heroSetups(entries: ReadonlyArray<ConfigDirectoryEntry>): Array<ConfigDirectoryEntry> {
   const featured = entries.filter((entry) => entry.featured)
   return (featured.length > 0 ? featured : entries).slice(0, 5)
 }
 
-export const styleShelves = (entries: readonly ConfigDirectoryEntry[]): ConfigSetupShelf[] =>
+export const styleShelves = (entries: ReadonlyArray<ConfigDirectoryEntry>): Array<ConfigSetupShelf> =>
   styleFilters
     .map((filter) => {
       const matching = entries.filter((entry) => keeps(filter, entry)).sort(featuredFirst)
@@ -91,16 +91,16 @@ export const styleShelves = (entries: readonly ConfigDirectoryEntry[]): ConfigSe
     .filter((shelf) => shelf.total > 0)
 
 export function eraShelves(
-  entries: readonly ConfigDirectoryEntry[]
-): { readonly era: string; readonly entries: readonly ConfigDirectoryEntry[] }[] {
+  entries: ReadonlyArray<ConfigDirectoryEntry>
+): Array<{ readonly era: string; readonly entries: ReadonlyArray<ConfigDirectoryEntry> }> {
   const eras = [...new Set(entries.map((entry) => entry.era))]
   return eras.map((era) => ({ era, entries: entries.filter((entry) => entry.era === era) }))
 }
 
 /** Teams with more than one setup, the largest first. */
 export function setupTeams(
-  entries: readonly ConfigDirectoryEntry[]
-): { readonly name: string; readonly count: number }[] {
+  entries: ReadonlyArray<ConfigDirectoryEntry>
+): Array<{ readonly name: string; readonly count: number }> {
   const teams = [...new Set(entries.flatMap((entry) => entry.team || []))]
   return teams
     .map((name) => ({ name, count: entries.filter((entry) => entry.team === name).length }))

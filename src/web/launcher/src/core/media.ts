@@ -38,13 +38,17 @@ export const mapInName = (name: string): string | null =>
     .find(isStockMap) ?? null
 
 export function mediaSize(bytes: number): string {
-  if (bytes < 1000) return `${Math.max(0, bytes)} B`
+  if (bytes < 1000) {
+    return `${Math.max(0, bytes)} B`
+  }
   // Halves go up, in decimals too.
   const rounded = (unit: number, digits: number): string => {
     const step = unit / 10 ** digits
     return (Math.floor((bytes + step / 2) / step) / 10 ** digits).toFixed(digits)
   }
-  if (bytes < 1_000_000) return `${rounded(1000, 0)} KB`
+  if (bytes < 1_000_000) {
+    return `${rounded(1000, 0)} KB`
+  }
   return bytes < 1_000_000_000 ? `${rounded(1_000_000, 1)} MB` : `${rounded(1_000_000_000, 1)} GB`
 }
 
@@ -57,15 +61,21 @@ export function renamedMedia(file: string, typed: string): Renamed {
   const refused = (problem: string): Renamed => ({ name: null, problem })
   const stem = typed.trim()
   const ending = /^.+(\.[^.]*)$/s.exec(file)?.[1]
-  if (stem.startsWith("."))
+  if (stem.startsWith(".")) {
     return refused("Choose a name that doesn’t start with a dot, so the recording stays visible.")
-  if (!isSafeFileName(stem)) return refused("Enter a name without slashes or colons.")
-  if (ending === undefined || !isSafeFileName(file))
+  }
+  if (!isSafeFileName(stem)) {
+    return refused("Enter a name without slashes or colons.")
+  }
+  if (ending === undefined || !isSafeFileName(file)) {
     return refused("This recording couldn’t be renamed. Check that it’s still in the folder and try again.")
-  if (/^\.dm_1$/i.test(ending) && !isPlayableName(stem))
+  }
+  if (/^\.dm_1$/i.test(ending) && !isPlayableName(stem)) {
     return refused("Use only letters, numbers, dots, underscores or hyphens, so the game can play it.")
-  if (/^\.cfg$/i.test(ending) && isManagedConfig(stem))
+  }
+  if (/^\.cfg$/i.test(ending) && isManagedConfig(stem)) {
     return refused("Choose a name that isn’t used by the launcher.")
+  }
   return isSafeFileName(stem + ending)
     ? { name: stem + ending, problem: null }
     : refused("Enter a name without slashes or colons.")

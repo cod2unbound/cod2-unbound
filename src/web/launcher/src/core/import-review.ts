@@ -56,12 +56,12 @@ export interface ConfigImportUnresolved {
 export interface ConfigImportBundle {
   readonly source: ConfigImportSource
   readonly entryPath: string
-  readonly files: readonly ConfigImportFile[]
-  readonly unresolved: readonly ConfigImportUnresolved[]
+  readonly files: ReadonlyArray<ConfigImportFile>
+  readonly unresolved: ReadonlyArray<ConfigImportUnresolved>
 }
 
 export type ConfigImportClassification = "safe" | "needsOk" | "blocked"
-export const importLevels: readonly ConfigImportClassification[] = ["safe", "needsOk", "blocked"]
+export const importLevels: ReadonlyArray<ConfigImportClassification> = ["safe", "needsOk", "blocked"]
 
 export const riskSummaries = {
   unknownForwardedCommand: "Unknown command; the game may send it to the server",
@@ -93,7 +93,7 @@ export type ConfigImportRisk = keyof typeof riskSummaries
 export interface ConfigImportLocation {
   readonly file: string
   /** The bind or variable whose stored text holds the command, outermost first. */
-  readonly context: readonly string[]
+  readonly context: ReadonlyArray<string>
   readonly span: ByteSpan
 }
 
@@ -101,14 +101,14 @@ export interface ConfigImportDependency {
   readonly kind: "exec" | "vstr"
   readonly name: string
   readonly resolved: boolean
-  readonly locations: readonly ConfigImportLocation[]
+  readonly locations: ReadonlyArray<ConfigImportLocation>
 }
 
 export interface ConfigImportEffect {
   readonly location: ConfigImportLocation
   readonly command: ConfigCommand
   readonly classification: ConfigImportClassification
-  readonly reasons: readonly ConfigImportRisk[]
+  readonly reasons: ReadonlyArray<ConfigImportRisk>
   /** The command as text, or a placeholder when it holds a password, key or login. */
   readonly details: string
 }
@@ -117,11 +117,11 @@ export interface ConfigImportCandidate extends ConfigImportEffect {
   readonly id: string
   readonly importable: boolean
   readonly selectedByDefault: boolean
-  readonly effects: readonly ConfigImportEffect[]
-  readonly dependencies: readonly ConfigImportDependency[]
+  readonly effects: ReadonlyArray<ConfigImportEffect>
+  readonly dependencies: ReadonlyArray<ConfigImportDependency>
 }
 
 export interface ConfigImportReview {
   readonly bundle: ConfigImportBundle
-  readonly candidates: readonly ConfigImportCandidate[]
+  readonly candidates: ReadonlyArray<ConfigImportCandidate>
 }

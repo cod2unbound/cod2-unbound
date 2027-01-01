@@ -27,11 +27,18 @@ export const serverConfigName = "unbound_server.cfg"
 
 /** A port next to a taken one: first those that a search of a local network finds. */
 export function otherPort(server: HostedServer, free: (port: number) => boolean): number {
-  for (let port = defaultServerPort; port <= lastListedPort(server); port++)
-    if (port !== server.port && free(port)) return port
-  const current = Math.min(Math.max(server.port, 1025), 65535)
-  for (let port = current + 1; port <= Math.min(current + 50, 65535); port++) if (free(port)) return port
-  return current < 65535 ? current + 1 : defaultServerPort
+  for (let port = defaultServerPort; port <= lastListedPort(server); port++) {
+    if (port !== server.port && free(port)) {
+      return port
+    }
+  }
+  const current = Math.min(Math.max(server.port, 1025), 65_535)
+  for (let port = current + 1; port <= Math.min(current + 50, 65_535); port++) {
+    if (free(port)) {
+      return port
+    }
+  }
+  return current < 65_535 ? current + 1 : defaultServerPort
 }
 
 /** A value that cannot leave its quotes or start a command of its own, in letters the game has. */
@@ -49,7 +56,10 @@ export const safePassword = (value: string): string =>
 export const isMapName = (name: string): boolean => /^[A-Za-z0-9_]{1,64}$/.test(name)
 
 /** The maps a server starts with. One that no file brings any more is left out when the files are known. */
-export function serverMaps(server: HostedServer, content: HostedContent | null = null): readonly string[] {
+export function serverMaps(
+  server: HostedServer,
+  content: HostedContent | null = null
+): ReadonlyArray<string> {
   const known = new Set([
     ...hostedMaps,
     ...(content === null ? [] : customMaps(server, content)).map(({ map }: CustomMap) => map.toLowerCase()),
@@ -62,7 +72,8 @@ export function serverMaps(server: HostedServer, content: HostedContent | null =
   return maps.length === 0 ? ["mp_toujane"] : maps
 }
 
-const matchParts = (server: HostedServer): readonly string[] => server.matchMode.split(":").filter(Boolean)
+const matchParts = (server: HostedServer): ReadonlyArray<string> =>
+  server.matchMode.split(":").filter(Boolean)
 
 export function serverGameType(server: HostedServer, content: HostedContent = []): string {
   const type = server.rules === "zpam" ? (matchParts(server)[0] ?? "sd") : server.gameType
@@ -84,8 +95,8 @@ function configLines(
   server: HostedServer,
   passwords: boolean,
   content: HostedContent
-): readonly ConfigLine[] {
-  const lines: ConfigLine[] = []
+): ReadonlyArray<ConfigLine> {
+  const lines: Array<ConfigLine> = []
   const add = (name: string, value: string, comment: string): void =>
     void lines.push({ name, value, comment })
   const type = serverGameType(server, content)
@@ -122,7 +133,9 @@ function configLines(
     add("pam_mode", matchFormat(server), `zPAM’s match format: ${matchModeTitle(server.matchMode)}`)
     add("sv_wwwDownload", "1", "Players’ games fetch zPAM and its maps over the web")
     add("sv_wwwBaseURL", "http://cod2x.me/zpam", "Where they fetch them from, zPAM’s own default")
-    if (content.length > 0) addDownloads()
+    if (content.length > 0) {
+      addDownloads()
+    }
   } else {
     add("scr_friendlyfire", server.friendlyFire ? "1" : "0", "Friendly fire: 1 on, 0 off")
     add("sv_pure", "1", "Players must have the same game files as the server")
@@ -172,7 +185,9 @@ export function serverConfig(
   { template = null, passwords = true, content = [] }: ConfigOptions = {}
 ): string {
   const lines = configLines(server, passwords, content)
-  if (template !== null && server.rules === "zpam") return filledTemplate(template, lines)
+  if (template !== null && server.rules === "zpam") {
+    return filledTemplate(template, lines)
+  }
   return [
     `// ${safeValue(server.name, 64)}: written by CoD2 Unbound. Lines starting with // are comments.`,
     ...lines.flatMap(({ name, value, comment }) => [
@@ -185,10 +200,10 @@ export function serverConfig(
   ].join("\n")
 }
 
-function filledTemplate(template: string, lines: readonly ConfigLine[]): string {
+function filledTemplate(template: string, lines: ReadonlyArray<ConfigLine>): string {
   const managed = new Map(lines.map((line) => [line.name.toLowerCase(), line]))
   const written = new Set<string>()
-  const output: string[] = []
+  const output: Array<string> = []
   const render = ({ name, value, comment }: ConfigLine, command?: string): string =>
     `${setCommand(name, command)} ${name} "${value}"  // ${comment}`
   let started = false
@@ -198,10 +213,14 @@ function filledTemplate(template: string, lines: readonly ConfigLine[]): string 
     const replacement = /^set[as]?$/i.test(command) ? managed.get(name.toLowerCase()) : undefined
     if (replacement !== undefined) {
       // A second line for the same setting could still hold zPAM's sample password.
-      if (!written.has(replacement.name)) output.push(render(replacement, command))
+      if (!written.has(replacement.name)) {
+        output.push(render(replacement, command))
+      }
       written.add(replacement.name)
     } else if (words.length === 2 && command.toLowerCase() === "map") {
-      if (!started) output.push("map_rotate")
+      if (!started) {
+        output.push("map_rotate")
+      }
       started = true
     } else {
       output.push(line)
@@ -210,7 +229,9 @@ function filledTemplate(template: string, lines: readonly ConfigLine[]): string 
   const extra = lines.filter((line) => !written.has(line.name)).map((line) => render(line))
   const start = output.lastIndexOf("map_rotate")
   output.splice(start < 0 ? output.length : start, 0, ...extra)
-  if (!started) output.push("map_rotate")
+  if (!started) {
+    output.push("map_rotate")
+  }
   return output.join("\n") + (output.at(-1) === "" ? "" : "\n")
 }
 
@@ -276,34 +297,39 @@ function readMe(
       "2. Start the server with start-linux.sh or start-windows.bat from the game folder.\n" +
       `3. Open UDP port ${server.port} to the server.\n\nGame files are not included: use your own licensed copy.\n`,
   ]
-  if (cod2x)
+  if (cod2x) {
     parts.push(
       "Who can join is decided by the CoD2x on that machine: a CoD2x server takes players on its own version or a newer one.\n\n"
     )
-  if (!passwords)
+  }
+  if (!passwords) {
     parts.push(`Passwords are not included. Replace every CHANGE_ME in ${name} before starting.\n\n`)
+  }
   if (content.length > 0) {
     const archives = mapArchivesOf(content)
     const mod = activeMod(server, content)
-    if (archives.length > 0)
+    if (archives.length > 0) {
       parts.push(
         `Custom maps, not included: copy ${archives.map((file) => file.name).join(", ")} into main/ beside ${name}.\n`
       )
-    if (mod !== null)
+    }
+    if (mod !== null) {
       parts.push(
         `The mod ${hostedFileTitle(mod)}, not included: copy its folder ${mod.name} beside main/, with ${mod.archives.join(", ")} in it. The start commands load it.\n`
       )
+    }
     parts.push(
       server.allowDownload
         ? "Players who lack these files download them from the server. Keep them on that machine as they are here.\n\n"
         : "Players need these files already to join.\n\n"
     )
   }
-  if (server.rules === "zpam")
+  if (server.rules === "zpam") {
     parts.push(
       `This server uses zPAM${release === null ? "" : ` ${release.version}`}, which is not included. Download ${release?.asset ?? "its archive"} from ${zpamProjectUrl}/releases and copy its .iwd files into main/ beside ${name}.\n`,
       "A zPAM server asks CoD2x’s update service for newer versions, and players’ games fetch zPAM’s maps from cod2x.me.\n\n"
     )
+  }
   parts.push(
     server.reach === "listed"
       ? "The server lists itself on the public master servers. On Windows, change dedicated to 1 in start-windows.bat to keep it unlisted. A Linux server always lists itself: see below.\n\n"
@@ -312,6 +338,8 @@ function readMe(
   parts.push(
     "On Linux the game's server program ignores the dedicated setting and always reports to the public master server, so the server shows in everyone's server list. To keep a Linux server unlisted, add this line to /etc/hosts on that machine before you start it:\n\n127.0.0.1 cod2master.activision.com\n\n"
   )
-  if (cod2x) parts.push("A CoD2x server also reports to CoD2x's own master, master.cod2x.me.\n")
+  if (cod2x) {
+    parts.push("A CoD2x server also reports to CoD2x's own master, master.cod2x.me.\n")
+  }
   return parts.join("")
 }

@@ -7,14 +7,8 @@ import { Group } from "@/components/parts"
 import { Sheet, SheetButton } from "@/components/sheet"
 import { Button } from "@/components/ui/button"
 import { copyText } from "@/lib/copy.ts"
-import {
-  crashPreview,
-  crashQuestion,
-  usagePreview,
-  usageQuestion,
-  type PreviewRow,
-  type QuestionRow,
-} from "@/lib/questions.ts"
+import { crashPreview, crashQuestion, usagePreview, usageQuestion } from "@/lib/questions.ts"
+import type { PreviewRow, QuestionRow } from "@/lib/questions.ts"
 import type { Question } from "@/lib/setup.ts"
 import { privacyAddress } from "@/lib/sites.ts"
 
@@ -77,7 +71,7 @@ export function TitledRows({
   narrow = false,
   long = false,
 }: {
-  rows: readonly PreviewRow[]
+  rows: ReadonlyArray<PreviewRow>
   narrow?: boolean
   long?: boolean
 }) {
@@ -185,11 +179,13 @@ export function QuestionSheet({
   const words = questionWords[question]
   const [problem, setProblem] = useState("")
   const answer = (yes: boolean) => {
-    if (launcher.answer(question, yes, "sheet") || !yes) onClose()
-    else
+    if (launcher.answer(question, yes, "sheet") || !yes) {
+      onClose()
+    } else {
       setProblem(
         "This browser couldn’t save your answer, so nothing is sent. Allow site storage and try again."
       )
+    }
   }
   return (
     <Sheet

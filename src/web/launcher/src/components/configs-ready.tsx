@@ -38,14 +38,19 @@ export function readyPart(data: ConfigsData): (props: ReadyProps) => React.React
 function ReadyCard({ target, onAgain, check }: ReadyProps & { check: ReadyCheck }) {
   const { address, own, using, fixed, finding, fitting, running, problem } = useStore(check)
   const confirm = useConfirm()
-  if (address !== target.address) return null
-  if (problem !== null)
+  if (address !== target.address) {
+    return null
+  }
+  if (problem !== null) {
     return (
       <Status tone="none" icon={<MinusCircleIcon aria-hidden />} className="px-1.5 whitespace-normal">
         {problem}
       </Status>
     )
-  if (!own || !finding) return null
+  }
+  if (!own || !finding) {
+    return null
+  }
   const played = using ?? own
 
   const fix = async (fixes: string) => {
@@ -55,7 +60,9 @@ function ReadyCard({ target, onAgain, check }: ReadyProps & { check: ReadyCheck 
       action: "Fix for This Server Only",
       stacked: true,
     })
-    if (sure) await check.fix()
+    if (sure) {
+      await check.fix()
+    }
   }
   const done = (title: string, text: string) => (
     <Banner
@@ -74,11 +81,12 @@ function ReadyCard({ target, onAgain, check }: ReadyProps & { check: ReadyCheck 
     </Banner>
   )
 
-  if (fixed !== null)
+  if (fixed !== null) {
     return done(
       "Fixed for this server only",
       `${fixed} while you play here. Your ${played.name} loadout is unchanged. ${discarded}`
     )
+  }
   return (
     <>
       {using && done(`Using your ${using.name} loadout`, `For this game only. ${own.name} stays as it is.`)}

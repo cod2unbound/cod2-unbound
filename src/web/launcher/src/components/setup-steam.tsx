@@ -27,13 +27,8 @@ import {
 import { Progress } from "@/components/ui/progress"
 import { qrCode } from "@/core/qr-code.ts"
 import { bytes } from "@/lib/game-data.ts"
-import {
-  gameSize,
-  steamLanguages,
-  type SteamSetup,
-  type SteamStage,
-  type SteamState,
-} from "@/lib/setup-steam.ts"
+import { gameSize, steamLanguages } from "@/lib/setup-steam.ts"
+import type { SteamSetup, SteamStage, SteamState } from "@/lib/setup-steam.ts"
 import { timeLeft } from "@/lib/time-left.ts"
 
 /* The game files step for a player who owns the game on Steam. Every line about the sign-in and the files is a promise:
@@ -125,7 +120,9 @@ export function SteamOffer({
 
 /** Said wherever this try ended, when Steam didn't answer the sign-out. */
 function SignOutNote({ signedOut }: { signedOut: boolean | null }) {
-  if (signedOut !== false) return null
+  if (signedOut !== false) {
+    return null
+  }
   return (
     <Banner tone="tip" role="status" icon={<LockIcon aria-hidden />}>
       The sign-in was removed from this browser, but Steam didn’t confirm that it is over. You can end it
@@ -336,7 +333,9 @@ function Offer({ steam, state }: { steam: SteamSetup; state: SteamState }) {
                   value={language}
                   onValueChange={(next) => {
                     const picked = steamLanguages.find(({ value }) => value === next)
-                    if (picked) steam.choose(picked.value)
+                    if (picked) {
+                      steam.choose(picked.value)
+                    }
                   }}
                 >
                   {steamLanguages.map(({ value, label: name }) => (
@@ -442,7 +441,9 @@ function Code({ state: { code, approved } }: { state: SteamState }) {
 }
 
 function Downloading({ state: { progress, language, signedOut } }: { state: SteamState }) {
-  if (!progress) return null
+  if (!progress) {
+    return null
+  }
   const { done, total, file, left } = progress
   const whole = done === total
   return (

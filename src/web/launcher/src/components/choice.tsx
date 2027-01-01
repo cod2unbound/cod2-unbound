@@ -10,7 +10,7 @@ export function Choice<Value extends string>({
 }: {
   "aria-label": string
   "aria-describedby"?: string
-  options: readonly { value: Value; label: string; disabled?: boolean }[]
+  options: ReadonlyArray<{ value: Value; label: string; disabled?: boolean }>
   value: Value
   onValueChange: (value: Value) => void
 }) {
@@ -20,7 +20,9 @@ export function Choice<Value extends string>({
       className={segmentGroup}
       value={[value]}
       onValueChange={(next) => {
-        if (next[0]) onValueChange(next[0] as Value)
+        if (next[0]) {
+          onValueChange(next[0] as Value)
+        }
       }}
     >
       {options.map((option) => (

@@ -55,7 +55,9 @@ export function Sheet({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!next && closable) onClose()
+        if (!next && closable) {
+          onClose()
+        }
       }}
     >
       {overDialog && (

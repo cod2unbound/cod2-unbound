@@ -58,9 +58,13 @@ const configsNames: Readonly<Record<string, ScreenName>> = {
 
 /** The page of Configs from the part of the address behind "#configs", which can also name a loadout. That is left out. */
 export function configsScreen(hash: string): ScreenName | null {
-  if (!isConfigsHash(hash)) return null
+  if (!isConfigsHash(hash)) {
+    return null
+  }
   const [place = "", , tab] = hash.slice(configsHash.length + 1).split("/")
-  if (place !== "loadout") return configsNames[place] ?? null
+  if (place !== "loadout") {
+    return configsNames[place] ?? null
+  }
   return configsNames[configsTabs.find((known) => known === tab) ?? "settings"] ?? null
 }
 
@@ -70,10 +74,15 @@ interface Choices {
 }
 
 /** The events for the settings that one change changed. */
-export function settingChanges(before: Choices, after: Choices): readonly UsageFields<"setting changed">[] {
-  const changes: UsageFields<"setting changed">[] = []
+export function settingChanges(
+  before: Choices,
+  after: Choices
+): ReadonlyArray<UsageFields<"setting changed">> {
+  const changes: Array<UsageFields<"setting changed">> = []
   const compare = <Value>(old: Value, now: Value, change: UsageFields<"setting changed">): void => {
-    if (old !== now) changes.push(change)
+    if (old !== now) {
+      changes.push(change)
+    }
   }
   compare(before.preferences.preferExtended, after.preferences.preferExtended, {
     setting: "Game version",
@@ -150,12 +159,16 @@ export function watchUsage({
   }>
 }): void {
   settings.saved = (before, after) => {
-    for (const change of settingChanges(before, after)) usage.record("setting changed", change)
+    for (const change of settingChanges(before, after)) {
+      usage.record("setting changed", change)
+    }
   }
 
-  let screens: readonly ScreenName[] = []
+  let screens: ReadonlyArray<ScreenName> = []
   const look = (): void => {
-    if (setup.state.open) return
+    if (setup.state.open) {
+      return
+    }
     const { page: place, settingsOpen, settingsPane } = page.state
     const inside =
       place === "servers" && hosting.state.open
@@ -168,7 +181,11 @@ export function watchUsage({
       ...(place === "configs" && inside ? [inside] : []),
       ...(settingsOpen ? [paneNames[settingsPane]] : []),
     ]
-    for (const screen of now) if (!screens.includes(screen)) usage.record("screen opened", { screen })
+    for (const screen of now) {
+      if (!screens.includes(screen)) {
+        usage.record("screen opened", { screen })
+      }
+    }
     screens = now
   }
 
@@ -176,31 +193,38 @@ export function watchUsage({
   let refused: Setup["state"]["missing"] = null
   setup.skipped = (passed) => {
     const name = stepNames[passed]
-    if (name === "CD key" || name === "Make it yours" || name === "Crash reports")
+    if (name === "CD key" || name === "Make it yours" || name === "Crash reports") {
       usage.record("setup step skipped", { step: name })
+    }
   }
   setup.subscribe(() => {
     const { open, steps, step: place, missing } = setup.state
     usage.hold(open)
     const now = open ? (steps[place] ?? null) : null
-    if (now !== null && now !== step) usage.record("setup step reached", { step: stepNames[now] })
-    if (open && missing !== null && missing !== refused)
+    if (now !== null && now !== step) {
+      usage.record("setup step reached", { step: stepNames[now] })
+    }
+    if (open && missing !== null && missing !== refused) {
       usage.record("error shown", { kind: "game data could not be used" })
+    }
     refused = missing
     step = now
     look()
   })
   let { revision } = page.state
   page.subscribe(() => {
-    if (page.state.revision === "failed" && revision !== "failed" && !page.state.revisionOnOpen)
+    if (page.state.revision === "failed" && revision !== "failed" && !page.state.revisionOnOpen) {
       usage.record("error shown", { kind: "update check failed" })
+    }
     revision = page.state.revision
     look()
   })
   const broken = (): number => Object.values(hosting.state.phases).filter(({ at }) => at === "failed").length
   let failed = broken()
   hosting.subscribe(() => {
-    if (broken() > failed) usage.record("error shown", { kind: "a hosted server could not run" })
+    if (broken() > failed) {
+      usage.record("error shown", { kind: "a hosted server could not run" })
+    }
     failed = broken()
     look()
   })
@@ -208,12 +232,15 @@ export function watchUsage({
   let { refreshing, linkProblem } = servers.state
   servers.subscribe(() => {
     const { state } = servers
-    if (state.refreshing && !refreshing && state.page !== null && !state.invite)
+    if (state.refreshing && !refreshing && state.page !== null && !state.invite) {
       usage.record("server list refreshed", { list: lists[state.page] })
-    if (!state.refreshing && refreshing && listLost(state.status))
+    }
+    if (!state.refreshing && refreshing && listLost(state.status)) {
       usage.record("error shown", { kind: "the server list could not be refreshed" })
-    if (state.linkProblem !== "" && linkProblem === "")
+    }
+    if (state.linkProblem !== "" && linkProblem === "") {
       usage.record("error shown", { kind: "the server could not be joined" })
+    }
     ;({ refreshing, linkProblem } = state)
   })
 }
@@ -231,11 +258,12 @@ export function recordStart(
     readonly join: { readonly how: JoinSource; readonly extended: boolean | null } | null
   }
 ): void {
-  if (join)
+  if (join) {
     usage.record("server joined", {
       how: join.how,
       ...(join.extended !== null && { game: gameNames(join.extended) }),
     })
+  }
   usage.record("game started", {
     game: gameNames(extended),
     renderer: graphicsName(preferences.renderer),
@@ -253,9 +281,13 @@ export function recordEnd(
     const key = `${scope}ended`
     const end = JSON.parse(storage.getItem(key) ?? "null") as Partial<GameEnd> | null
     storage.removeItem(key)
-    if (typeof end?.at !== "number" || (end.how !== "closed normally" && end.how !== "crashed")) return
+    if (typeof end?.at !== "number" || (end.how !== "closed normally" && end.how !== "crashed")) {
+      return
+    }
     usage.gameEnded(end.how, end.at)
-    if (end.how === "crashed") usage.record("error shown", { kind: "the game closed unexpectedly" })
+    if (end.how === "crashed") {
+      usage.record("error shown", { kind: "the game closed unexpectedly" })
+    }
   } catch {
     /* Only the count is lost. */
   }

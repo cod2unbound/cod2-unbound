@@ -6,13 +6,8 @@ import { FolderWord } from "@/components/folder-word"
 import { Row, Status } from "@/components/parts"
 import { Button } from "@/components/ui/button"
 import { cod2xRelease } from "@/core/cod2x-files"
-import {
-  cod2xStatus,
-  getCod2xFiles,
-  removeCod2xFiles,
-  takeCod2xFiles,
-  type Cod2xStatus,
-} from "@/lib/cod2x-files"
+import { cod2xStatus, getCod2xFiles, removeCod2xFiles, takeCod2xFiles } from "@/lib/cod2x-files"
+import type { Cod2xStatus } from "@/lib/cod2x-files"
 import { useStore } from "@/lib/use-store"
 import { wordsOf } from "@/lib/storage-words.ts"
 
@@ -92,7 +87,9 @@ export function Cod2xFilesRow({ launcher }: { launcher: Launcher }) {
         onChange={(event) => {
           const files = [...(event.target.files ?? [])]
           event.target.value = ""
-          if (files.length > 0) void change("Copying…", () => takeCod2xFiles(files))
+          if (files.length > 0) {
+            void change("Copying…", () => takeCod2xFiles(files))
+          }
         }}
       />
       {work ? (

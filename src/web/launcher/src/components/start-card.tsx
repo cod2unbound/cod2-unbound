@@ -7,7 +7,8 @@ import { exportName } from "@/core/hosting-config"
 import { keysSilentWords } from "@/lib/key-silence.ts"
 import { saveFile } from "@/lib/save-file"
 import { serverEndTitle, serverStartTitle, serverStartWords } from "@/lib/server-start.ts"
-import { escapeCancels, refusedTitle, refusedWords, startButtons, type StartState } from "@/lib/start-card.ts"
+import { escapeCancels, refusedTitle, refusedWords, startButtons } from "@/lib/start-card.ts"
+import type { StartState } from "@/lib/start-card.ts"
 
 /* The one card a player sees between Launch and the game: Home dimmed behind it, one bar for the whole start, and
    Cancel. A start that fails says why on the same card, with the way to put it right. File names, counts and graphics
@@ -30,17 +31,20 @@ export function StartCard({
     back: onCancel,
     help: onSetup,
     log: () => {
-      if (server)
+      if (server) {
         saveFile({
           name: exportName({ name: server.called }) + "-log.txt",
           data: new Blob([server.log], { type: "text/plain" }),
         })
+      }
     },
   }
   const buttons = startButtons(state)
   // On the whole page: a click beside the card takes the focus from Cancel, and Escape still has to work.
   const press = useEffectEvent((event: KeyboardEvent) => {
-    if (!escapeCancels(state, event)) return
+    if (!escapeCancels(state, event)) {
+      return
+    }
     event.preventDefault()
     onCancel()
   })

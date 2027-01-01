@@ -70,7 +70,9 @@ function withoutKeys(line: string): string {
   let end = 0
   // Looked for from every place, so that a word in front can't hide a key.
   for (const { index, 1: key = "" } of line.matchAll(keyShaped)) {
-    if (index < end || !isKey(key)) continue
+    if (index < end || !isKey(key)) {
+      continue
+    }
     result += line.slice(end, index) + marks.key
     end = index + key.length
   }
@@ -132,7 +134,9 @@ export function cleanWords(text: string): string {
   // What is blanked can uncover the edge of something else, so it is done until nothing changes.
   for (let pass = 0; pass < 8; pass++) {
     const next = plain(clean.split("\n").map(blankedLine).join("\n"))
-    if (next === clean) break
+    if (next === clean) {
+      break
+    }
     clean = next
   }
   return clean
@@ -159,8 +163,8 @@ export const reportSchema = z.strictObject({
   ),
   before: words(wordLimits.before),
   expected: words(wordLimits.expected),
-  place: z.enum(Object.keys(placeNames) as [Place, ...Place[]]).nullable(),
-  often: z.enum(Object.keys(oftenNames) as [Often, ...Often[]]).nullable(),
+  place: z.enum(Object.keys(placeNames) as [Place, ...Array<Place>]).nullable(),
+  often: z.enum(Object.keys(oftenNames) as [Often, ...Array<Often>]).nullable(),
   /** Null for each one the player left out. */
   facts: z.strictObject({
     app: fact,
@@ -194,7 +198,7 @@ export const factNames: Readonly<Record<ReportFactName, string>> = {
 export interface PublicIssue {
   readonly title: string
   readonly intro: string
-  readonly parts: readonly { readonly title: string; readonly text: string }[]
+  readonly parts: ReadonlyArray<{ readonly title: string; readonly text: string }>
 }
 
 const titleLetters = 70
@@ -216,7 +220,7 @@ export function publicIssue({ what, before, expected, place, often, facts }: Pla
   const details = [
     ...(place ? [`Where: ${placeNames[place]}`] : []),
     ...(often ? [`How often: ${oftenNames[often]}`] : []),
-    ...(Object.keys(factNames) as ReportFactName[]).flatMap((name) =>
+    ...(Object.keys(factNames) as Array<ReportFactName>).flatMap((name) =>
       facts[name] === null ? [] : [`${factNames[name]}: ${facts[name]}`]
     ),
   ]
@@ -257,7 +261,7 @@ const common = new Set(
 )
 
 /** The words an open issue about the same thing could have in its title, for GitHub's search. */
-export const searchWords = (what: string): readonly string[] =>
+export const searchWords = (what: string): ReadonlyArray<string> =>
   [
     ...new Set(
       cleanWords(what)

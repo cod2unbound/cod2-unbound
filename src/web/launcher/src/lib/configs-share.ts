@@ -77,7 +77,9 @@ export class Sharing {
 
   /** Reads what was shared before. */
   async remember(): Promise<void> {
-    if (this.#session) return
+    if (this.#session) {
+      return
+    }
     this.#session = await ConfigShareSession.open(new ConfigShareRecords(this.#records), this.#post)
     this.#set({})
   }
@@ -118,12 +120,16 @@ export class Sharing {
 
   rename(name: string): void {
     const { sheet } = this.state
-    if (sheet) this.#set({ sheet: { ...sheet, name } })
+    if (sheet) {
+      this.#set({ sheet: { ...sheet, name } })
+    }
   }
 
   async send(): Promise<void> {
     const { sheet } = this.state
-    if (!sheet?.prepared || !this.#session || sheet.phase !== "form") return
+    if (!sheet?.prepared || !this.#session || sheet.phase !== "form") {
+      return
+    }
     this.#set({ sheet: { ...sheet, phase: "sending", notice: null } })
     this.#silent = false
     const result = await this.#session.share(
@@ -134,7 +140,9 @@ export class Sharing {
       this.#app
     )
     const now = this.state.sheet ?? sheet
-    if (!result) return this.#set({ sheet: { ...now, phase: "form" } })
+    if (!result) {
+      return this.#set({ sheet: { ...now, phase: "form" } })
+    }
     if (result.outcome === "sent") {
       this.#configs.count("setup shared", {})
       return this.#set({ sheet: { ...now, phase: "sent", url: result.url, recorded: result.saved } })
@@ -152,13 +160,17 @@ export class Sharing {
   }
 
   async stop(id: string, loadout: string): Promise<void> {
-    if (!this.#session) return
+    if (!this.#session) {
+      return
+    }
     this.#silent = false
     const asked = this.#session.stop(id, loadout)
     this.#set({})
     const notice = await asked
     this.#set({})
-    if (!notice) return
+    if (!notice) {
+      return
+    }
     if (notice.level === "success") {
       this.#configs.count("setup withdrawn", {})
       return this.#configs.tell(notice.title)
@@ -169,7 +181,9 @@ export class Sharing {
 
   close(): void {
     // What is on its way can't be called back, so the sheet stays until the answer is there.
-    if (this.state.sheet?.phase !== "sending") this.#set({ sheet: null })
+    if (this.state.sheet?.phase !== "sending") {
+      this.#set({ sheet: null })
+    }
   }
 
   /** No answer at all, though the browser has a connection. */
@@ -179,6 +193,8 @@ export class Sharing {
 
   #set(patch: Partial<SharingState>): void {
     this.state = { ...this.state, ...patch, changes: this.state.changes + 1 }
-    for (const listener of this.#listeners) listener()
+    for (const listener of this.#listeners) {
+      listener()
+    }
   }
 }

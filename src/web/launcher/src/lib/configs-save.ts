@@ -15,7 +15,7 @@ export const fileName = (name: string, ending: string): string =>
   `${
     name
       .replace(/\.cfg$/i, "")
-      .replace(/[^\p{L}\p{N} ._()-]+/gu, "_")
-      .replace(/^[. ]+|[. ]+$/g, "")
+      .replaceAll(/[^\p{L}\p{N} ._()-]+/gu, "_")
+      .replaceAll(/^[. ]+|[. ]+$/g, "")
       .slice(0, 80) || "config"
   }${ending}`

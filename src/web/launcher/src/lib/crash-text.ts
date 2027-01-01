@@ -12,7 +12,9 @@ export function crashText(reason: unknown, extended: boolean, time: Date): strin
     .split("\n")
     .flatMap((line) => {
       const [inside] = /wasm-function\[\d+\]:0x[0-9a-f]+/.exec(line) ?? []
-      if (inside !== undefined) return [inside]
+      if (inside !== undefined) {
+        return [inside]
+      }
       // The engine's own script runs from memory, under an address that means nothing.
       const [, file = "", place] =
         /(?:\/([\w.-]+\.(?:js|html|wasm))|blob:[^\s)]+?)(?:\?[^\s:)]*)?:(\d+(?::\d+)?)\)?$/.exec(

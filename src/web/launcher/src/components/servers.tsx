@@ -84,8 +84,10 @@ import {
   shortMode,
   version,
 } from "@/lib/names"
-import { idleStatus, type ServerRow as Server, type ServerState } from "@/lib/server-state"
-import { listLost, serverProblem, type ServerBrowser } from "@/lib/servers"
+import { idleStatus } from "@/lib/server-state"
+import type { ServerRow as Server, ServerState } from "@/lib/server-state"
+import { listLost, serverProblem } from "@/lib/servers"
+import type { ServerBrowser } from "@/lib/servers"
 import type { LauncherSettings } from "@/lib/settings"
 import { useStore } from "@/lib/use-store"
 
@@ -115,7 +117,9 @@ export function Servers({
   const [menuFor, setMenuFor] = useState<string | null>(null)
 
   function toggleFavorite(address: string) {
-    if (state.page === "favorites" && browser.favorites.has(address)) removedFavorite.current = address
+    if (state.page === "favorites" && browser.favorites.has(address)) {
+      removedFavorite.current = address
+    }
     browser.toggleFavorite(address)
   }
 
@@ -123,7 +127,9 @@ export function Servers({
   useLayoutEffect(() => {
     const removed = removedFavorite.current
     removedFavorite.current = null
-    if (!removed || browser.favorites.has(removed)) return
+    if (!removed || browser.favorites.has(removed)) {
+      return
+    }
     const selected = listRef.current?.querySelector<HTMLButtonElement>('[data-server-row][tabindex="0"]')
     const target = selected ?? scopeRef.current
     target?.focus()
@@ -135,7 +141,9 @@ export function Servers({
     : state.rows[0]?.address
 
   function move(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+      return
+    }
     const last = state.rows.length - 1
     let next: number
     switch (event.key) {
@@ -157,7 +165,9 @@ export function Servers({
     event.preventDefault()
     const row = state.rows[next]
     const button = listRef.current?.querySelectorAll<HTMLButtonElement>("[data-server-row]")[next]
-    if (!row || !button) return
+    if (!row || !button) {
+      return
+    }
     browser.choose(row.address)
     button.focus({ preventScroll: true })
     button.scrollIntoView({ block: "nearest" })
@@ -236,7 +246,9 @@ export function Servers({
   // The button goes with the list it empties: the focus moves to the page's own tab.
   const clearRecent = () => {
     browser.clearRecent()
-    if (!browser.recent.length) scopeRef.current?.focus()
+    if (!browser.recent.length) {
+      scopeRef.current?.focus()
+    }
   }
   return (
     <div className="relative flex h-full flex-col">
@@ -441,7 +453,7 @@ export function Servers({
               <Progress value={null} aria-label="Waiting for the server" className="w-55" />
               {invite.name && (
                 <p className="t-help m-0 max-w-105 pbs-1">
-                  The link names you “{invite.name.replace(/\^\d/g, "")}” for this game. Your saved name
+                  The link names you “{invite.name.replaceAll(/\^\d/g, "")}” for this game. Your saved name
                   doesn’t change.
                 </p>
               )}
@@ -544,7 +556,9 @@ export function Servers({
                         : null
                     const address = row?.dataset["server"]
                     // Beside the rows the page's own menu opens.
-                    if (!address) return event.preventBaseUIHandler()
+                    if (!address) {
+                      return event.preventBaseUIHandler()
+                    }
                     setMenuFor(address)
                     browser.choose(address)
                   }}
@@ -768,7 +782,7 @@ function ServerRow({
           tabIndex={tabIndex}
           onKeyDown={onKeyDown}
           aria-pressed={favorite}
-          aria-description={name.replace(/\^\d/g, "") || server.address}
+          aria-description={name.replaceAll(/\^\d/g, "") || server.address}
           aria-label={favorite ? "Remove from Favorites" : "Add to Favorites"}
           onClick={onFavorite}
         >
@@ -1007,11 +1021,13 @@ function ServerMenu({
   const server = browser.list.servers.get(address)
   const copy = (text: string, done: string) => {
     const failed = () => browser.notify("This browser didn’t let the page copy.")
-    if (!navigator.clipboard) return failed()
+    if (!navigator.clipboard) {
+      return failed()
+    }
     navigator.clipboard.writeText(text).then(() => browser.notify(done), failed)
   }
   return (
-    <DropdownMenuContent className="min-w-59" aria-label={server?.name.replace(/\^\d/g, "") || address}>
+    <DropdownMenuContent className="min-w-59" aria-label={server?.name.replaceAll(/\^\d/g, "") || address}>
       <DropdownMenuItem
         disabled={!server || !browser.joinable(server)}
         onClick={() => browser.start(address)}
@@ -1066,7 +1082,9 @@ function ConnectDialog({ browser }: { browser: ServerBrowser }) {
     <Dialog
       open={connect.open}
       onOpenChange={(open) => {
-        if (!open) browser.closeConnect()
+        if (!open) {
+          browser.closeConnect()
+        }
       }}
     >
       <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, sheetTop)}>
@@ -1262,7 +1280,9 @@ function PasswordDialog({ browser }: { browser: ServerBrowser }) {
     <Dialog
       open={!!request}
       onOpenChange={(open) => {
-        if (!open) browser.cancelPassword()
+        if (!open) {
+          browser.cancelPassword()
+        }
       }}
     >
       <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, sheetTop, "w-115")}>
@@ -1405,9 +1425,13 @@ function filterCount(state: ServerState) {
 }
 
 function ago(time: number) {
-  const minutes = Math.floor((Date.now() - time) / 60000)
-  if (minutes < 1) return "just now"
-  if (minutes < 60) return `${minutes} min ago`
+  const minutes = Math.floor((Date.now() - time) / 60_000)
+  if (minutes < 1) {
+    return "just now"
+  }
+  if (minutes < 60) {
+    return `${minutes} min ago`
+  }
   return minutes < 1440 ? `${Math.floor(minutes / 60)} h ago` : day(time)
 }
 /* "14:02" today, otherwise "8 Nov, 14:02". */

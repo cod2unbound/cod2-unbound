@@ -23,15 +23,21 @@ export function pageDoor<Props extends object>({
   return function PageDoor(props) {
     const [state, setState] = useState<"loading" | "failed" | "open">(opened ? "open" : "loading")
     useEffect(() => {
-      if (opened) return
+      if (opened) {
+        return
+      }
       let here = true
       loadPart(load).then(
         (page) => {
           opened = page
-          if (here) setState("open")
+          if (here) {
+            setState("open")
+          }
         },
         () => {
-          if (here) setState("failed")
+          if (here) {
+            setState("failed")
+          }
         }
       )
       return () => {

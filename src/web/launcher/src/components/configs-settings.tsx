@@ -20,7 +20,8 @@ import { Button } from "@/components/ui/button"
 import { displaySetting } from "@/core/config-values"
 import type { ConfigSettingSpec } from "@/core/config-values"
 import type { ConfigProfileRead } from "@/core/profile"
-import { ConfigSettingsList, isChanged } from "@/core/settings-list"
+import type { ConfigSettingsList } from "@/core/settings-list"
+import { isChanged } from "@/core/settings-list"
 import type { Configs } from "@/lib/configs"
 import type { ConfigsData } from "@/lib/configs-data"
 import { RuleBook, rulesetTitle, setSetting, settingState } from "@/lib/configs-settings"
@@ -226,15 +227,17 @@ function guidedWords(
   { setting: { name, title, summary } }: ConfigSettingSpec,
   dpi: number | null
 ): { title: string; detail: string } {
-  if (name === "m_pitch")
+  if (name === "m_pitch") {
     return { title: "Invert up and down", detail: "Moving the mouse forward looks down." }
-  if (name === "in_rawmouse")
+  }
+  if (name === "in_rawmouse") {
     return {
       title,
       detail:
         "Uses your mouse directly, without the pointer acceleration of your system. Works in Chrome, Brave and Edge; other browsers always add it.",
     }
-  if (name === "sensitivity")
+  }
+  if (name === "sensitivity") {
     return {
       title,
       detail:
@@ -242,6 +245,7 @@ function guidedWords(
           ? `${summary} Enter your mouse’s DPI in Binds to see the distance.`
           : `Worked out from the ${dpi} DPI you entered in Binds.`,
     }
+  }
   return { title, detail: summary }
 }
 
@@ -257,7 +261,7 @@ function Expert({
   onChange,
 }: Props & {
   rules: RuleBook | null
-  changed: readonly ConfigSettingSpec[]
+  changed: ReadonlyArray<ConfigSettingSpec>
   onChange: (change: Change) => Promise<unknown>
 }) {
   const { group, filter, text, compare, rules: chosen, found } = useStore(view)
@@ -269,7 +273,7 @@ function Expert({
     [list, group, filter, document, metadata]
   )
   const broken = useMemo(() => rules?.broken(list.specs, document) ?? [], [rules, list, document])
-  const names = (specs: readonly ConfigSettingSpec[]) =>
+  const names = (specs: ReadonlyArray<ConfigSettingSpec>) =>
     new Set(specs.map(({ setting }) => setting.name.toLowerCase()))
   const titleOf = (id: string) => data.catalog.data.groups.find((known) => known.id === id)?.title ?? id
   const others = loadouts.filter(({ id, problem }) => id !== profile.id && problem === null)
@@ -302,7 +306,9 @@ function Expert({
           }
 
   const compareWith = async (id: string) => {
-    if (id === nobody) return view.set({ compare: null })
+    if (id === nobody) {
+      return view.set({ compare: null })
+    }
     try {
       const read = await configs.peek(id)
       view.set({ compare: { id, name: read.metadata.displayName, document: read.document } })
@@ -356,7 +362,9 @@ function Expert({
             ...others.map(({ id, displayName }) => ({ value: id, label: displayName })),
           ]}
           onPick={(id) => {
-            if (id !== other?.id) void compareWith(id)
+            if (id !== other?.id) {
+              void compareWith(id)
+            }
           }}
           before={other && <Diamond />}
         />

@@ -121,8 +121,9 @@ export function RecordingView({
         event.key !== "Escape" ||
         event.defaultPrevented ||
         document.querySelector("[role=dialog], [role=alertdialog], [role=menu]")
-      )
+      ) {
         return
+      }
       location.hash = tabHash("demos")
     }
     addEventListener("keydown", leave)
@@ -135,7 +136,7 @@ export function RecordingView({
       Demos
     </a>
   )
-  if (!known)
+  if (!known) {
     return (
       <main className="flex min-h-0 flex-1 flex-col px-6">
         <div className="ps-2">{back}</div>
@@ -146,6 +147,7 @@ export function RecordingView({
         </Empty>
       </main>
     )
+  }
 
   const { state, version } = recording?.reading ?? { state: "loading", version: "" }
   const page = recording?.page ?? null
@@ -245,18 +247,28 @@ function Notice({
       {text}
     </Banner>
   )
-  if (state === "stopsEarly") return info(recordingWords.stopsEarly(length))
-  if (state === "tooLong") return info(recordingWords.tooLong(length))
-  if (state === "otherVersion") return info(recordingWords.otherVersion(version))
-  if (state === "cannotBeRead")
+  if (state === "stopsEarly") {
+    return info(recordingWords.stopsEarly(length))
+  }
+  if (state === "tooLong") {
+    return info(recordingWords.tooLong(length))
+  }
+  if (state === "otherVersion") {
+    return info(recordingWords.otherVersion(version))
+  }
+  if (state === "cannotBeRead") {
     return (
       <Banner role="status" className="shrink-0" icon={<TriangleAlertIcon aria-hidden />}>
         {recordingWords.cannotBeRead}
       </Banner>
     )
-  if (state === "missing")
+  }
+  if (state === "missing") {
     return info("This version of the page can’t list the rounds and kills of a recording.")
-  if (state !== "notLoaded") return null
+  }
+  if (state !== "notLoaded") {
+    return null
+  }
   return (
     <Banner role="alert" className="shrink-0 items-center" icon={<TriangleAlertIcon aria-hidden />}>
       <div className="flex items-center gap-3">
@@ -277,8 +289,9 @@ function moveFocus(event: React.KeyboardEvent<HTMLElement>): void {
     event.metaKey ||
     !(event.target instanceof HTMLElement) ||
     !event.target.matches("[data-choice]")
-  )
+  ) {
     return
+  }
   const list = event.currentTarget
   const choices = [...list.querySelectorAll<HTMLElement>("[data-choice]")]
   const step = { ArrowUp: -1, ArrowDown: 1 }[event.key]
@@ -290,9 +303,13 @@ function moveFocus(event: React.KeyboardEvent<HTMLElement>): void {
     return
   }
   const side = { ArrowLeft: "rounds", ArrowRight: "kills" }[event.key]
-  if (side === undefined || list.dataset.list === side) return
+  if (side === undefined || list.dataset.list === side) {
+    return
+  }
   const other = document.querySelector<HTMLElement>(`[data-list=${side}] [data-choice][tabindex="0"]`)
-  if (!other) return
+  if (!other) {
+    return
+  }
   event.preventDefault()
   other.focus()
 }
@@ -342,11 +359,15 @@ function Lists({
   const show = (picked: Side) => {
     onSide(picked)
     setOpened(null)
-    if (picked !== "map") return
+    if (picked !== "map") {
+      return
+    }
     onMap()
     // The round that was chosen in the list, unless the map is in it already.
     const from = round && facts?.parts[round.part]?.rounds.find(({ number }) => number === round.number)
-    if (from && (clock.time < from.start || clock.time >= from.until)) clock.seek(from.start)
+    if (from && (clock.time < from.start || clock.time >= from.until)) {
+      clock.seek(from.start)
+    }
   }
   const chooser = (
     <Segments
@@ -360,7 +381,7 @@ function Lists({
       onPick={show}
     />
   )
-  if (side === "map" && facts)
+  if (side === "map" && facts) {
     return (
       <RecordingMap
         map={map}
@@ -375,6 +396,7 @@ function Lists({
         onWatch={onWatch}
       />
     )
+  }
   return (
     <div className="flex min-h-0 flex-1 gap-4">
       {hasRounds && <Rounds page={page} chosen={chosen} onChoose={setRound} onWatch={onWatch} />}
@@ -403,7 +425,9 @@ function Lists({
               const there = facts?.parts[player.part]
               show("map")
               setFollowed(player.id)
-              if (there && (clock.time < there.start || clock.time >= there.end)) clock.seek(there.start)
+              if (there && (clock.time < there.start || clock.time >= there.end)) {
+                clock.seek(there.start)
+              }
             }}
           />
         ) : (
@@ -507,12 +531,13 @@ function Kills({
   const [chosen, setChosen] = useState<PageKill | null>(null)
   const parts = killsIn(page, round)
   const first = parts.find((part) => part.kills.length > 0)?.kills[0]
-  if (page.parts.every((part) => part.kills.length === 0))
+  if (page.parts.every((part) => part.kills.length === 0)) {
     return (
       <p className="m-0 flex-1 pbs-30 text-center text-control text-muted-foreground">
         {recordingWords.nobodyKilled}
       </p>
     )
+  }
   const time = page.length.length > 5 ? "w-13.5" : "w-11"
   return (
     <>
@@ -617,7 +642,7 @@ function Players({
   onOpen,
   onShowOnMap,
 }: {
-  parts: readonly PagePart[]
+  parts: ReadonlyArray<PagePart>
   severalMaps: boolean
   opened: PlayerChoice
   onOpen: (player: PlayerChoice) => void
@@ -627,7 +652,7 @@ function Players({
   const [last, setLast] = useState<PlayerChoice>(null)
   const part = parts.find(({ id }) => id === opened?.part)
   const player = part?.teams.flatMap((team) => team.players).find(({ id }) => id === opened?.id)
-  if (part && player)
+  if (part && player) {
     return (
       <OnePlayer
         key={`${part.id} ${player.id}`}
@@ -638,6 +663,7 @@ function Players({
         onShowOnMap={() => onShowOnMap({ part: part.id, id: player.id })}
       />
     )
+  }
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       {parts.map((shown) => (
@@ -759,7 +785,9 @@ function OnePlayer({
     <div
       className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-2.5 pbs-1.5 pbe-3.5 max-xl:gap-2.5"
       onKeyDown={(event) => {
-        if (event.key !== "Escape") return
+        if (event.key !== "Escape") {
+          return
+        }
         // Back to the players, and not yet to the list of recordings.
         event.preventDefault()
         onBack()

@@ -1,6 +1,6 @@
 import { utf8Text } from "./bytes.ts"
 
-export type JsonValue = null | boolean | number | string | readonly JsonValue[] | JsonObject
+export type JsonValue = null | boolean | number | string | ReadonlyArray<JsonValue> | JsonObject
 export interface JsonObject {
   readonly [key: string]: JsonValue
 }
@@ -19,13 +19,18 @@ export const member = (value: JsonValue | undefined, name: string): JsonValue | 
   isObject(value) && Object.hasOwn(value, name) ? value[name] : undefined
 
 export function sameJson(left: JsonValue | undefined, right: JsonValue | undefined): boolean {
-  if (left === right) return true
-  if (Array.isArray(left) && Array.isArray(right))
+  if (left === right) {
+    return true
+  }
+  if (Array.isArray(left) && Array.isArray(right)) {
     return (
       left.length === right.length &&
       left.every((value: JsonValue, index) => sameJson(value, right[index] as JsonValue))
     )
-  if (!isObject(left) || !isObject(right)) return false
+  }
+  if (!isObject(left) || !isObject(right)) {
+    return false
+  }
   const names = Object.keys(left)
   return (
     names.length === Object.keys(right).length &&

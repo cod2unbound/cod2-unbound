@@ -25,8 +25,9 @@ export function Advanced({ launcher, onClose }: { launcher: Launcher; onClose: (
         danger: true,
         body: "Everything in the Settings window goes back to how it started. Loadouts, recordings, screenshots and your CD key stay.",
       }))
-    )
+    ) {
       return
+    }
     setProblem("")
     try {
       settings.reset()
@@ -85,7 +86,9 @@ function Logs({ onProblem }: { onProblem: (problem: string) => void }) {
   const withLog = async (use: (log: File) => void | Promise<void>) => {
     const log = await lastLog()
     onProblem(log ? "" : "There’s no game log yet. Launch the game once, then try again.")
-    if (log) await use(log)
+    if (log) {
+      await use(log)
+    }
   }
   return (
     <Row

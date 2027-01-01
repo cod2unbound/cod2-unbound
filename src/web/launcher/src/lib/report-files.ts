@@ -41,11 +41,15 @@ const read = async (file: File): Promise<ReportFile> => ({
 
 async function loadoutConfigs(
   env: Pick<GatherEnvironment, "Cod2Fs">
-): Promise<readonly { readonly name: string; readonly config: ReportFile }[]> {
+): Promise<ReadonlyArray<{ readonly name: string; readonly config: ReportFile }>> {
   const choices = await loadoutChoices(env)
-  if (choices.length === 0) return []
+  if (choices.length === 0) {
+    return []
+  }
   let players = await env.Cod2Fs.opfsHomeDir(false)
-  for (const folder of ["main", "players"]) players = await players.getDirectoryHandle(folder)
+  for (const folder of ["main", "players"]) {
+    players = await players.getDirectoryHandle(folder)
+  }
   return Promise.all(
     choices.map(async ({ id, name }) => ({
       name,
@@ -59,15 +63,20 @@ async function loadoutConfigs(
 /** The game's sixteen archives and their sizes, null for one that isn't in this browser. A folder that the game reads
  *  where it is can't be looked into without asking, so then there is no list. */
 async function archives(env: GatherEnvironment): Promise<ReportInput["archives"]> {
-  if (env.document.body.dataset.storage === "direct") return []
+  if (env.document.body.dataset.storage === "direct") {
+    return []
+  }
   const sizes = new Map<string, number>()
   const saved = await hostedSizes(env, () => true)
   for (const folder of saved.size > 0 ? ["", "stock/", "cod2x/"] : []) {
     const list = await env.HostedAssets.manifest(new URL(`${folder}game-data/`, env.document.baseURI)).catch(
       () => null
     )
-    for (const { path, size, sha256 } of list?.files ?? [])
-      if (saved.get(sha256) === size) sizes.set(path.toLowerCase(), size)
+    for (const { path, size, sha256 } of list?.files ?? []) {
+      if (saved.get(sha256) === size) {
+        sizes.set(path.toLowerCase(), size)
+      }
+    }
   }
   const copied = env.Cod2Fs.hasOpfs() ? await env.Cod2Fs.getCacheMeta().catch(() => null) : null
   for (const file of copied?.files ?? []) {
@@ -75,7 +84,9 @@ async function archives(env: GatherEnvironment): Promise<ReportInput["archives"]
       (found) => found.size,
       () => null
     )
-    if (size !== null) sizes.set(file.path.toLowerCase(), size)
+    if (size !== null) {
+      sizes.set(file.path.toLowerCase(), size)
+    }
   }
   return Array.from({ length: 16 }, (_, number) => `main/iw_${String(number).padStart(2, "0")}.iwd`).map(
     (name) => ({ name, bytes: sizes.get(name) ?? null })
@@ -90,7 +101,7 @@ interface SavedServer {
 /** The servers the player set up here, each with the log of its last session. Their passwords are read only to find them in the logs. */
 async function hosted(
   env: GatherEnvironment
-): Promise<{ readonly records: readonly SavedServer[]; readonly servers: ReportInput["servers"] }> {
+): Promise<{ readonly records: ReadonlyArray<SavedServer>; readonly servers: ReportInput["servers"] }> {
   const list: unknown = JSON.parse(env.localStorage.getItem(`${env.GameLaunch.scope}hosting`) ?? "[]")
   const records = (Array.isArray(list) ? list : []).filter(
     (server): server is SavedServer =>
@@ -214,7 +225,9 @@ export async function makeReport(
 export function graphicsWords(document: Pick<Document, "createElement">): string {
   try {
     const context = document.createElement("canvas").getContext("webgl2")
-    if (!context) return "WebGL 2 is off"
+    if (!context) {
+      return "WebGL 2 is off"
+    }
     const names = context.getExtension("WEBGL_debug_renderer_info")
     const words = String(context.getParameter(names?.UNMASKED_RENDERER_WEBGL ?? context.RENDERER))
     context.getExtension("WEBGL_lose_context")?.loseContext()

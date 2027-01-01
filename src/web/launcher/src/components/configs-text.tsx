@@ -43,12 +43,16 @@ export function TextEditor({
 
   const save = useEffectEvent(async () => {
     clearTimeout(timer.current)
-    if (draft === null || disabled || !review.canApply || !review.document) return
+    if (draft === null || disabled || !review.canApply || !review.document) {
+      return
+    }
     await onChange(setText(review.document))
     setDraft((now) => (now === draft ? null : now))
   })
   useEffect(() => {
-    if (draft === null) return
+    if (draft === null) {
+      return
+    }
     timer.current = setTimeout(() => void save(), pause)
     return () => clearTimeout(timer.current)
   }, [draft])
@@ -138,4 +142,4 @@ const tones = {
 }
 
 /** A text field only knows one kind of line end. */
-const plain = ({ bytes }: ConfigDocument): string => latin1(bytes).replace(/\r\n?/g, "\n")
+const plain = ({ bytes }: ConfigDocument): string => latin1(bytes).replaceAll(/\r\n?/g, "\n")

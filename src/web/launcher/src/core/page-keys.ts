@@ -19,7 +19,7 @@ const [capsLock, firstFunction, pause, numLock] = [57, 58, 72, 83]
 const [control, shift, alt, command] = [224, 225, 226, 227]
 
 /** SDL’s symbols that are one after another: the first browser number, the last one, and the first symbol. */
-const runs: readonly (readonly [number, number, number])[] = [
+const runs: ReadonlyArray<readonly [number, number, number]> = [
   [48, 57, 48],
   [65, 90, 97],
   [97, 105, scan(keypad.one)],
@@ -164,8 +164,12 @@ const places: ReadonlyMap<string, number> = new Map<string, number>([
 /** The game's key for a KeyboardEvent, or null for a key the game cannot hear. */
 export function keyFromEvent({ code, keyCode, location }: PageKey): number | null {
   // SDL drops a key without a place, such as one from a screen keyboard.
-  if (code === "" || code === "Unidentified" || nameless.has(keyCode)) return null
+  if (code === "" || code === "Unidentified" || nameless.has(keyCode)) {
+    return null
+  }
   const symbol = symbols.get(keyCode)
-  if (symbol === undefined) return keyFromSdl(places.get(code) ?? 0)
+  if (symbol === undefined) {
+    return keyFromSdl(places.get(code) ?? 0)
+  }
   return keyFromSdl((location === 3 ? keypadSymbols.get(symbol) : undefined) ?? symbol)
 }

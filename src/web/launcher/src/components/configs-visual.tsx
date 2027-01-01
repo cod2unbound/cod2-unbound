@@ -98,13 +98,19 @@ export function VisualBinds(props: Props) {
   useEffect(() => void keyboard.ask(), [keyboard])
 
   const does = (key: number | null): string => {
-    if (key === null) return "the game can’t use this key"
-    if (isReservedKey(key)) return "Opens the console"
+    if (key === null) {
+      return "the game can’t use this key"
+    }
+    if (isReservedKey(key)) {
+      return "Opens the console"
+    }
     const entry = bindings.entry(key)
     return entry ? (props.chainNamed(key)?.title ?? bindings.titleOf(entry)) : "not bound"
   }
   const key = (cap: Cap, half = false) => {
-    if (cap.shape === "gap") return <span key={cap.code} className={spans[cap.width]} />
+    if (cap.shape === "gap") {
+      return <span key={cap.code} className={spans[cap.width]} />
+    }
     const role = cap.unsure ? "free" : keyRole(bindings, cap.key)
     const action = role === "free" || role === "unusable" ? null : does(cap.key)
     const picked =
@@ -208,7 +214,9 @@ export function VisualBinds(props: Props) {
 function moveFocus(event: React.KeyboardEvent, board: HTMLElement | null) {
   const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key]
   const from = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>("[data-key]") : null
-  if (!step || !from || !board) return
+  if (!step || !from || !board) {
+    return
+  }
   event.preventDefault()
   const middle = (element: Element) => {
     const { left, top, width, height } = element.getBoundingClientRect()
@@ -345,7 +353,7 @@ function Pointer({
   )
   const fill = (key: number) =>
     cn(fills[keyRole(bindings, key)], chosen.key === key && "outline-2 -outline-offset-2 outline-brand")
-  const rows: readonly { readonly key: number; readonly label: string; readonly as?: string }[] = trackpad
+  const rows: ReadonlyArray<{ readonly key: number; readonly label: string; readonly as?: string }> = trackpad
     ? gestures
     : buttons
   return (

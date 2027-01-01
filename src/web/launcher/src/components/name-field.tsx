@@ -28,7 +28,9 @@ export function usePlayerName({ settings }: Launcher) {
   const [problem, setProblem] = useState("")
   useEffect(() => setName(saved), [saved])
   const save = (next: string) => {
-    if (next.trim() === settings.preferences.name) return true
+    if (next.trim() === settings.preferences.name) {
+      return true
+    }
     try {
       settings.save({ ...settings.preferences, name: next.trim() })
       setProblem("")
@@ -65,7 +67,9 @@ export function NameInput({ player, className }: { player: PlayerName; className
       onChange={(event) => player.setName(event.target.value)}
       onBlur={player.save}
       onKeyDown={(event) => {
-        if (event.key === "Enter") player.save()
+        if (event.key === "Enter") {
+          player.save()
+        }
       }}
     />
   )
@@ -74,7 +78,9 @@ export function NameInput({ player, className }: { player: PlayerName; className
 /** "Shows as Morrow. Add colours…", or what a blank name means. */
 export function NameShown({ player }: { player: PlayerName }) {
   const name = player.name.trim()
-  if (name === "") return <>Blank uses the name in your game profile.</>
+  if (name === "") {
+    return <>Blank uses the name in your game profile.</>
+  }
   return (
     <>
       Shows as <GameName runs={colourRuns(name)} className="font-semibold text-foreground" />.{" "}

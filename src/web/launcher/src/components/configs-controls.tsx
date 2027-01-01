@@ -53,7 +53,7 @@ function Choice({
   options,
   mark,
 }: ControlProps & {
-  options: readonly { value: string; label: string }[]
+  options: ReadonlyArray<{ value: string; label: string }>
   mark?: (value: string) => { readonly className: string; readonly say: string } | null
 }) {
   const known = options.find(({ value }) => sameSetting(spec, value, state.value))
@@ -129,7 +129,9 @@ function FrameCap({
         mark={mark}
         onPick={(value) => {
           setOpen(value === custom)
-          if (value !== custom) onSet(value)
+          if (value !== custom) {
+            onSet(value)
+          }
         }}
       />
       {own && <NumberField spec={spec} state={state} disabled={disabled} onSet={onSet} bad={bad} />}
@@ -163,8 +165,10 @@ function sizes(state: SettingState) {
 function common(props: ControlProps) {
   const { spec, state, disabled, onSet } = props
   const named = namedValues(spec)
-  if (named) return <Choice {...props} options={named} />
-  if (spec.type === "bool")
+  if (named) {
+    return <Choice {...props} options={named} />
+  }
+  if (spec.type === "bool") {
     return (
       <Switch
         className={switchLook}
@@ -174,7 +178,8 @@ function common(props: ControlProps) {
         onCheckedChange={(on) => onSet(on ? "1" : "0")}
       />
     )
-  if (spec.setting.name === "r_mode")
+  }
+  if (spec.setting.name === "r_mode") {
     return (
       <PopUp
         label={spec.setting.title}
@@ -184,11 +189,16 @@ function common(props: ControlProps) {
         disabled={disabled}
       />
     )
-  if (spec.choices.length > 0)
+  }
+  if (spec.choices.length > 0) {
     return <Choice {...props} options={spec.choices.map((value) => ({ value, label: value }))} />
-  if (spec.setting.name === "r_anisotropy")
+  }
+  if (spec.setting.name === "r_anisotropy") {
     return <Choice {...props} options={filterSteps(spec).map((value) => ({ value, label: `${value}×` }))} />
-  if (spec.type !== "int" && spec.type !== "float") return <Words {...props} />
+  }
+  if (spec.type !== "int" && spec.type !== "float") {
+    return <Words {...props} />
+  }
   return null
 }
 
@@ -196,7 +206,7 @@ function common(props: ControlProps) {
 export function GuidedControl(props: ControlProps & { document: ConfigDocument; dpi: number | null }) {
   const { spec, state, disabled, onSet, document, dpi } = props
   const [moved, setMoved] = useState<number | null>(null)
-  if (spec.setting.name === "m_pitch")
+  if (spec.setting.name === "m_pitch") {
     return (
       <Switch
         className={switchLook}
@@ -206,8 +216,11 @@ export function GuidedControl(props: ControlProps & { document: ConfigDocument; 
         onCheckedChange={(inverted) => onSet(mousePitch(state.value, inverted))}
       />
     )
-  if (spec.setting.name === "com_maxfps") return <FrameCap {...props} />
-  if (spec.setting.name === "name")
+  }
+  if (spec.setting.name === "com_maxfps") {
+    return <FrameCap {...props} />
+  }
+  if (spec.setting.name === "name") {
     return (
       <>
         {state.value.includes("^") && (
@@ -216,10 +229,15 @@ export function GuidedControl(props: ControlProps & { document: ConfigDocument; 
         <Words {...props} />
       </>
     )
+  }
   const range = sliderRange(spec)
   const control = common(props)
-  if (control) return control
-  if (!range) return <NumberField {...props} />
+  if (control) {
+    return control
+  }
+  if (!range) {
+    return <NumberField {...props} />
+  }
   const value = Math.min(Math.max(numberOf(spec, state.value) ?? range.min, range.min), range.max)
   const text = moved === null ? state.value : clampedSetting(moved, spec)
   return (
@@ -259,7 +277,9 @@ export function ExpertControl(
       (sameSetting(spec, theirs, value) ||
         (value === custom && !frameCaps.some((cap) => sameSetting(spec, cap, theirs))))
     const rule = value === custom ? null : forbidden(value)
-    if (!theirChoice && rule === null) return null
+    if (!theirChoice && rule === null) {
+      return null
+    }
     return {
       className: cn(
         theirChoice && "ring-1 ring-compare ring-inset",
@@ -268,13 +288,21 @@ export function ExpertControl(
       say: [theirChoice ? `${theirName}’s choice` : null, rule].filter(Boolean).join(", "),
     }
   }
-  if (spec.setting.name === "com_maxfps") return <FrameCap {...props} mark={mark} />
+  if (spec.setting.name === "com_maxfps") {
+    return <FrameCap {...props} mark={mark} />
+  }
   const named = namedValues(spec)
-  if (named) return <Choice {...props} options={named} mark={mark} />
+  if (named) {
+    return <Choice {...props} options={named} mark={mark} />
+  }
   const control = common(props)
-  if (control) return control
+  if (control) {
+    return control
+  }
   const range = sliderRange(spec)
-  if (!range) return <NumberField aligned {...props} />
+  if (!range) {
+    return <NumberField aligned {...props} />
+  }
   const number = numberOf(spec, state.value) ?? range.min
   const other = theirs === null ? null : numberOf(spec, theirs)
   const place =

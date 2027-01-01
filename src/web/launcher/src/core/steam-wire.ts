@@ -8,8 +8,8 @@ export class WireError extends Error {
   override readonly name = "WireError"
 }
 
-function varint(value: bigint): number[] {
-  const bytes: number[] = []
+function varint(value: bigint): Array<number> {
+  const bytes: Array<number> = []
   let rest = BigInt.asUintN(64, value)
   while (rest > 127n) {
     bytes.push(Number(rest & 127n) | 128)
@@ -19,11 +19,11 @@ function varint(value: bigint): number[] {
   return bytes
 }
 
-const tag = (field: number, kind: number): number[] => varint(BigInt(field * 8 + kind))
+const tag = (field: number, kind: number): Array<number> => varint(BigInt(field * 8 + kind))
 
 /** One message being written. Every call appends a field, in the order of the calls. */
 export class WireWriter {
-  readonly #parts: (Uint8Array | number[])[] = []
+  readonly #parts: Array<Uint8Array | Array<number>> = []
 
   number(field: number, value: number | bigint | boolean): this {
     this.#parts.push(tag(field, 0), varint(BigInt(value)))
@@ -57,7 +57,7 @@ export class WireWriter {
 
 /** A message that was read whole. A field that is missing reads as 0, "" or nothing, as in the format itself. */
 export class WireMessage {
-  readonly #fields = new Map<number, FieldValue[]>()
+  readonly #fields = new Map<number, Array<FieldValue>>()
 
   constructor(bytes: Uint8Array) {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
@@ -66,14 +66,20 @@ export class WireMessage {
       let value = 0n
       for (let shift = 0n; shift < 70n; shift += 7n) {
         const byte = bytes[at++]
-        if (byte === undefined) throw new WireError("A number ends too early")
+        if (byte === undefined) {
+          throw new WireError("A number ends too early")
+        }
         value |= BigInt(byte & 127) << shift
-        if (byte < 128) return BigInt.asUintN(64, value)
+        if (byte < 128) {
+          return BigInt.asUintN(64, value)
+        }
       }
       throw new WireError("A number is too long")
     }
     const take = (length: number): number => {
-      if (length > bytes.length - at) throw new WireError("A field ends too early")
+      if (length > bytes.length - at) {
+        throw new WireError("A field ends too early")
+      }
       at += length
       return at - length
     }
@@ -101,8 +107,11 @@ export class WireMessage {
           throw new WireError("A field has an unknown form")
       }
       const known = this.#fields.get(field)
-      if (known) known.push(value)
-      else this.#fields.set(field, [value])
+      if (known) {
+        known.push(value)
+      } else {
+        this.#fields.set(field, [value])
+      }
     }
   }
 
@@ -110,7 +119,7 @@ export class WireMessage {
     return this.#fields.has(field)
   }
 
-  all(field: number): readonly FieldValue[] {
+  all(field: number): ReadonlyArray<FieldValue> {
     return this.#fields.get(field) ?? []
   }
 
@@ -137,7 +146,7 @@ export class WireMessage {
     return utf8Text(this.bytes(field))
   }
 
-  messages(field: number): WireMessage[] {
+  messages(field: number): Array<WireMessage> {
     return this.all(field)
       .filter((value) => value instanceof Uint8Array)
       .map((value) => new WireMessage(value))

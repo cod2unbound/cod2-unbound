@@ -19,7 +19,7 @@ export interface ConfigChainPreview {
   /** What is written into the loadout. */
   readonly lines: string
   readonly blocked: boolean
-  readonly risks: readonly string[]
+  readonly risks: ReadonlyArray<string>
   readonly needsApproval: boolean
 }
 
@@ -39,7 +39,7 @@ export function previewChain(
   )
   const { document, script } = edit
   const bindsKey = ({ kind, tokens }: ConfigCommand): boolean =>
-    kind === "bind" && tokens.length >= 2 && parseKey(tokens[1]!.text) === draft.key
+    kind === "bind" && tokens.length >= 2 && parseKey(tokens[1].text) === draft.key
 
   const path = "profile.cfg"
   const whole = new ConfigDocument(concatBytes(document.bytes, [10], script), document.dialect)

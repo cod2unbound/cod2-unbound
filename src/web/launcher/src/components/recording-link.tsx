@@ -18,7 +18,9 @@ export function RecordingLink({ hash, library }: { hash: string; library: Librar
       location.replace(tabHash("demos"))
       return
     }
-    if (request.current) return
+    if (request.current) {
+      return
+    }
     const controller = (request.current = new AbortController())
     const { signal } = controller
     const reader = new RecordingReader()
@@ -28,13 +30,20 @@ export function RecordingLink({ hash, library }: { hash: string; library: Librar
       const file = await fetchRecording(hash, signal)
       signal.throwIfAborted()
       const header = readRecordingHeader(await reader.read(file, true))
-      if (signal.aborted || location.hash !== hash) return
-      if (!header) throw Error("Unreadable recording")
+      if (signal.aborted || location.hash !== hash) {
+        return
+      }
+      if (!header) {
+        throw Error("Unreadable recording")
+      }
       const [saved] = await library.add([file])
-      if (!signal.aborted && location.hash === hash)
+      if (!signal.aborted && location.hash === hash) {
         location.replace(saved ? recordingHash(saved) : tabHash("demos"))
+      }
     } catch {
-      if (!signal.aborted) setFailed(true)
+      if (!signal.aborted) {
+        setFailed(true)
+      }
     } finally {
       reader.close()
       setBusy(false)

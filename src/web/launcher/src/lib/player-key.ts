@@ -1,6 +1,7 @@
 import { pageEnv } from "./env.ts"
 import { normalizeKey, validKey } from "./key.ts"
-import { savingWords, type StorageEnvironment } from "./storage-words.ts"
+import { savingWords } from "./storage-words.ts"
+import type { StorageEnvironment } from "./storage-words.ts"
 
 // The CD key in this browser, as the page may show it: its last four characters. The key itself stays in the encrypted
 // store, which the game page reads it from.
@@ -44,9 +45,12 @@ export class PlayerKey {
   /** Keeps a key in place of the one before it. The old one stays until the new one is stored. */
   async replace(typed: string): Promise<void> {
     const key = normalizeKey(typed)
-    if (!validKey(key))
+    if (!validKey(key)) {
       throw Error("That isn’t a valid Call of Duty 2 key. Check each character and try again.")
-    if (!this.#store) throw Error("This browser can’t store the key.")
+    }
+    if (!this.#store) {
+      throw Error("This browser can’t store the key.")
+    }
     await this.#store.save(key).catch(async (error: unknown) => {
       const why = await savingWords(error, "This browser couldn’t store the key.", this.#env, true)
       throw Error(this.state.lastFour ? `${why} Your old key is still there.` : why)
@@ -61,6 +65,8 @@ export class PlayerKey {
 
   #set(lastFour: string): void {
     this.state = { lastFour }
-    for (const listener of this.#listeners) listener()
+    for (const listener of this.#listeners) {
+      listener()
+    }
   }
 }

@@ -36,18 +36,22 @@ export function TryKeys({
   mac: boolean
   onClose: () => void
 }) {
-  const [presses, setPresses] = useState<readonly Heard[]>([])
+  const [presses, setPresses] = useState<ReadonlyArray<Heard>>([])
   const buttons = useRef<HTMLDivElement>(null)
   const keys = kind === "keys"
   const heard = useEffectEvent((press: Heard) => {
-    if (keys !== (press.code !== null)) return
+    if (keys !== (press.code !== null)) {
+      return
+    }
     setPresses((before) =>
       [press, ...before.filter((other) => other.key !== press.key || other.code !== press.code)].slice(
         0,
         kept
       )
     )
-    if (press.code !== null) keyboard.set(withPress(keyboard.state, press.code, press.key, press.label))
+    if (press.code !== null) {
+      keyboard.set(withPress(keyboard.state, press.code, press.key, press.label))
+    }
   })
   const close = useEffectEvent(onClose)
   useEffect(
@@ -71,7 +75,9 @@ export function TryKeys({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) onClose()
+        if (!open) {
+          onClose()
+        }
       }}
     >
       <DialogContent

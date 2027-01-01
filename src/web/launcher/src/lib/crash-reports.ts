@@ -37,7 +37,7 @@ const isStopper = (outcome: string): outcome is Stopper => Object.hasOwn(stopper
 const largest = 1 << 20
 const patience = 15_000
 /** How long this site may take to answer when it is asked whether the connection works. */
-const sitePatience = 8_000
+const sitePatience = 8000
 
 interface CrashEnvironment {
   readonly GameLaunch: Pick<typeof GameLaunch, "scope">
@@ -48,8 +48,8 @@ interface CrashEnvironment {
 
 /** What a report may not say: the player's own names in the game and the passwords that the configs hold. */
 export interface PrivateWords {
-  readonly names: readonly string[]
-  readonly passwords: readonly string[]
+  readonly names: ReadonlyArray<string>
+  readonly passwords: ReadonlyArray<string>
 }
 
 /** The report as it may leave this browser, or null when something in it looks like a CD key. */
@@ -133,7 +133,9 @@ export class CrashSender {
     this.#privateWords = privateWords
     this.#env = env
     settings.subscribe(() => {
-      if (!this.#on) this.#stop()
+      if (!this.#on) {
+        this.#stop()
+      }
     })
   }
 
@@ -149,15 +151,23 @@ export class CrashSender {
   /** Sends the report that the last game left, if it left one that may be sent. */
   async send(): Promise<void> {
     const note = this.#take()
-    if (note === null || this.service === null || !this.#on) return
+    if (note === null || this.service === null || !this.#on) {
+      return
+    }
     const sending = (this.#sending = new AbortController())
     this.#say("Sending report…")
     const outcome = await this.#post(note, this.service, sending.signal)
-    if (sending.signal.aborted) return
+    if (sending.signal.aborted) {
+      return
+    }
     this.#sending = null
-    if (outcome === null) this.#say("Report sent.")
-    else if (isStopper(outcome)) this.#say(stoppers[outcome], outcome)
-    else this.#say(`Report not sent: ${refusals[outcome]}`)
+    if (outcome === null) {
+      this.#say("Report sent.")
+    } else if (isStopper(outcome)) {
+      this.#say(stoppers[outcome], outcome)
+    } else {
+      this.#say(`Report not sent: ${refusals[outcome]}`)
+    }
   }
 
   /** The note is taken away before anything is sent, so no other tab and no later visit sends the same report. */
@@ -166,7 +176,9 @@ export class CrashSender {
     try {
       const note: unknown = JSON.parse(this.#env.localStorage.getItem(key) ?? "null")
       this.#env.localStorage.removeItem(key)
-      if (typeof note !== "object" || note === null) return null
+      if (typeof note !== "object" || note === null) {
+        return null
+      }
       const { name, at, extended }: Partial<Record<keyof CrashNote, unknown>> = note
       return typeof name === "string" && crashFiles.test(name) && typeof at === "number"
         ? { name, at, extended: extended === true }
@@ -184,8 +196,12 @@ export class CrashSender {
     let text: string | null
     try {
       const file = (await crashReports(this.#env)).find((report) => report.name === name)
-      if (!file) return "unreadable"
-      if (file.size > largest) return "tooLarge"
+      if (!file) {
+        return "unreadable"
+      }
+      if (file.size > largest) {
+        return "tooLarge"
+      }
       text = await file.text()
     } catch {
       return "unreadable"
@@ -195,10 +211,14 @@ export class CrashSender {
     } catch {
       return "unchecked"
     }
-    if (text === null) return "key"
+    if (text === null) {
+      return "key"
+    }
     // The answer as it is stored now, which another tab may have changed a moment ago.
     this.#settings.reload()
-    if (signal.aborted || !this.#on) return null
+    if (signal.aborted || !this.#on) {
+      return null
+    }
     const id = crypto.randomUUID().replaceAll("-", "")
     try {
       const response = await this.#env.fetch(service.endpoint, {
@@ -216,7 +236,9 @@ export class CrashSender {
       })
       return response.ok ? null : "refused"
     } catch (error) {
-      if (signal.aborted) return null
+      if (signal.aborted) {
+        return null
+      }
       return error instanceof DOMException && error.name === "TimeoutError" ? "silent" : this.#stopper(signal)
     }
   }
@@ -235,7 +257,9 @@ export class CrashSender {
         ({ ok }) => ok,
         () => false
       )
-    if (!answers) return "offline"
+    if (!answers) {
+      return "offline"
+    }
     return this.#facts().browser.startsWith("Brave ") ? "brave" : "browser"
   }
 
@@ -246,8 +270,12 @@ export class CrashSender {
   }
 
   #say(status: string, stopper: Stopper | null = null): void {
-    if (this.state.status === status) return
+    if (this.state.status === status) {
+      return
+    }
     this.state = { status, stopper }
-    for (const listener of this.#listeners) listener()
+    for (const listener of this.#listeners) {
+      listener()
+    }
   }
 }

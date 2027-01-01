@@ -20,8 +20,10 @@ const plain = { credentials: "omit", redirect: "error", referrerPolicy: "no-refe
 
 async function readBody({ body }: Response, maximumBytes: number): Promise<Uint8Array> {
   const reader = body?.getReader()
-  if (!reader) return new Uint8Array()
-  const parts: Uint8Array[] = []
+  if (!reader) {
+    return new Uint8Array()
+  }
+  const parts: Array<Uint8Array> = []
   let size = 0
   for (let part = await reader.read(); !part.done; part = await reader.read()) {
     size += part.value.length
@@ -37,7 +39,9 @@ async function readBody({ body }: Response, maximumBytes: number): Promise<Uint8
 export const textFetcher =
   (env: FetchEnvironment = pageEnv): ConfigTextFetcher =>
   async ({ url, maximumBytes, allows }) => {
-    if (!allows(url)) throw new ConfigImportError("outsideRoot")
+    if (!allows(url)) {
+      throw new ConfigImportError("outsideRoot")
+    }
     const response = await env.fetch(url, {
       ...plain,
       cache: "no-cache",

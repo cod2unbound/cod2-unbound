@@ -14,15 +14,21 @@ export function render(bytes) {
   const tokens = JSON.parse(bytes)
   const digest = createHash("sha256").update(bytes).digest("hex")
   const themes = tokens.color.themes.map((theme) => theme.id)
-  if (themes.join() !== "dark,light") throw Error("Expected the dark and light themes, in that order.")
+  if (themes.join() !== "dark,light") {
+    throw Error("Expected the dark and light themes, in that order.")
+  }
   const name = (value) => {
-    if (!/^[a-z][a-z0-9-]*$/.test(value)) throw Error("Unexpected token name: " + value)
+    if (!/^[a-z][a-z0-9-]*$/.test(value)) {
+      throw Error("Unexpected token name: " + value)
+    }
     return value
   }
   const value = (text) => {
-    if (typeof text !== "string" || /[;{}]/.test(text)) throw Error("Unexpected token value: " + text)
+    if (typeof text !== "string" || /[;{}]/.test(text)) {
+      throw Error("Unexpected token value: " + text)
+    }
     // Preserve the design file as supplied. Emit lengths relative to the browser's root type size.
-    return text.replace(/(\d+(?:\.\d+)?)px\b/g, (_, length) => Number(length) / 16 + "rem")
+    return text.replaceAll(/(\d+(?:\.\d+)?)px\b/g, (_, length) => Number(length) / 16 + "rem")
   }
   const block = (selector, lines) =>
     selector + " {\n" + lines.map((line) => "  " + line + "\n").join("") + "}\n"

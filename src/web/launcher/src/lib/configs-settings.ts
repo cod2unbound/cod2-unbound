@@ -47,7 +47,9 @@ const saysOff = (document: ConfigDocument, name: string): boolean =>
   !isOn(document.effectiveSetting(name) ?? "1")
 
 function rawMouseIn(document: ConfigDocument): string | null {
-  if (document.dialect === "cod2x" && saysOff(document, cod2xRaw)) return "0"
+  if (document.dialect === "cod2x" && saysOff(document, cod2xRaw)) {
+    return "0"
+  }
   return document.effectiveSetting(windowsRaw) ?? document.effectiveSetting(rawSwitch)
 }
 
@@ -92,7 +94,7 @@ export function namedValues({
   type,
   minimum,
   maximum,
-}: ConfigSettingSpec): { value: string; label: string }[] | null {
+}: ConfigSettingSpec): Array<{ value: string; label: string }> | null {
   const labels = setting.control.labels ?? {}
   const named = Object.entries(labels).map(([value, label]) => ({ value, label }))
   const every =
@@ -107,7 +109,7 @@ export function namedValues({
 export const frameCaps = ["125", "250", "333"] as const
 
 /** The steps of texture filtering the graphics card has, within what the game takes. */
-export const filterSteps = ({ minimum, maximum }: ConfigSettingSpec): string[] =>
+export const filterSteps = ({ minimum, maximum }: ConfigSettingSpec): Array<string> =>
   [1, 2, 4, 8, 16, 32, 64].filter((step) => step >= (minimum ?? 1) && step <= (maximum ?? 16)).map(String)
 
 /** The picture sizes the game offers in a browser. It builds this list itself, so the engine's list of settings has none. */
@@ -158,8 +160,9 @@ export const setSetting = (
 ): Change => ({
   summary,
   editor: ({ document }) => {
-    if (name !== rawSwitch)
+    if (name !== rawSwitch) {
       return document.effectiveSetting(name) === value ? null : { document: document.setSetting(name, value) }
+    }
     return document.effectiveSetting(name) !== null && rawMouseIn(document) === value
       ? null
       : { document: withRawMouse(document, value) }
@@ -172,7 +175,9 @@ export const resetSetting = (spec: ConfigSettingSpec): Change | null =>
 export const setLock = ({ setting: { name, title } }: ConfigSettingSpec, locked: boolean): Change => ({
   summary: `${locked ? "Locked" : "Unlocked"} ${title}`,
   editor: ({ metadata }) => {
-    if (isLocked(metadata, name) === locked) return null
+    if (isLocked(metadata, name) === locked) {
+      return null
+    }
     const others = metadata.locks.filter((lock) => !sameName(lock, name))
     return { metadata: { ...metadata, locks: locked ? [...others, name] : others } }
   },
@@ -235,12 +240,17 @@ export class RuleBook {
   view(spec: ConfigSettingSpec, raw: string | null): RuleView | null {
     const name = spec.setting.name
     const mentioned = this.#rules.rulesOf(this.id).filter((rule) => sameName(rule.setting, name))
-    if (mentioned.length === 0) return null
+    if (mentioned.length === 0) {
+      return null
+    }
     const evaluation = this.#rules.evaluate(name, raw, [this.id], this.#dialect)
-    if (evaluation.serverOwned)
+    if (evaluation.serverOwned) {
       return { badge: "Set by the server", tone: "default", evaluation, issue: null }
+    }
     const constraint = mentioned.find((rule) => rule.constraint.kind !== "ownership")?.constraint
-    if (!constraint) return null
+    if (!constraint) {
+      return null
+    }
     const show = (value: string | number): string =>
       displaySetting(spec, typeof value === "number" ? formatNumber(value) : value)
     const { kind, minimum, maximum, value, forbiddenValues } = constraint
@@ -256,12 +266,15 @@ export class RuleBook {
           : kind === "forbiddenValues"
             ? `Not ${(forbiddenValues ?? []).map(show).join(" or ")}`
             : "Not allowed"
-    if (badge === null) return null
+    if (badge === null) {
+      return null
+    }
     const broken = evaluation.status === "violation"
     // A rule that allows whatever the game itself allows is nothing to tell.
     const [low, high] = spec.type === "bool" ? [0, 1] : [spec.minimum, spec.maximum]
-    if (kind === "range" && !broken && low !== null && high !== null && minimum! <= low && maximum! >= high)
+    if (kind === "range" && !broken && low !== null && high !== null && minimum! <= low && maximum! >= high) {
       return null
+    }
     return {
       badge,
       evaluation,
@@ -278,7 +291,9 @@ export class RuleBook {
 
   /** The value the checker would write instead, or null when it has none. */
   fix(spec: ConfigSettingSpec, raw: string): string | null {
-    if (/["\r\n]/.test(raw)) return null
+    if (/["\r\n]/.test(raw)) {
+      return null
+    }
     const line = encodeConfigText(`seta ${spec.setting.name} "${raw}"`)
     const label =
       checkConfig(line, this.#dialect, this.id, this.#catalog, this.#rules).findings.find(
@@ -287,7 +302,7 @@ export class RuleBook {
     return label.startsWith("Set to ") ? label.slice("Set to ".length) : null
   }
 
-  broken(specs: readonly ConfigSettingSpec[], document: ConfigDocument): ConfigSettingSpec[] {
+  broken(specs: ReadonlyArray<ConfigSettingSpec>, document: ConfigDocument): Array<ConfigSettingSpec> {
     return specs.filter(
       (spec) => this.view(spec, document.effectiveSetting(spec.setting.name))?.issue != null
     )
@@ -300,7 +315,7 @@ export const rulesetTitle = (title: string): string => title.split(" / ").at(-1)
 /** Rule texts use console names. A page for everybody says the setting's own title instead. */
 export function plainReason(reason: string, { setting: { name, title } }: ConfigSettingSpec): string {
   const inner = /^.[a-z]/.test(title) ? title.charAt(0).toLowerCase() + title.slice(1) : title
-  const text = reason.replace(new RegExp(`\\b${name}\\b`, "gi"), () => inner)
+  const text = reason.replaceAll(new RegExp(`\\b${name}\\b`, "gi"), () => inner)
   return text.startsWith(inner) ? title + text.slice(inner.length) : text
 }
 
@@ -333,9 +348,12 @@ export function keptValue(
   dialect: ConfigDialect,
   rules: RuleBook | null
 ): string | null {
-  if (isLocked(metadata, spec.setting.name)) return "Locked, so it stays yours"
-  if (spec.setting.variants[dialect]?.serverControlled)
+  if (isLocked(metadata, spec.setting.name)) {
+    return "Locked, so it stays yours"
+  }
+  if (spec.setting.variants[dialect]?.serverControlled) {
     return "The server sets this when you join, so it stays yours"
+  }
   return rules?.isServerOwned(spec) ? `Set by the server under ${rules.title}, so it stays yours` : null
 }
 
@@ -344,11 +362,16 @@ export function keptValue(
 /** The text a number field saves, or null when the game would refuse it. */
 export function numberText(spec: ConfigSettingSpec, typed: string): string | null {
   const text = typed.trim().replace(",", ".")
-  if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(text)) return null
-  const value = Number(text)
-  if (spec.type === "int" && !Number.isInteger(value)) return null
-  if ((spec.minimum !== null && value < spec.minimum) || (spec.maximum !== null && value > spec.maximum))
+  if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(text)) {
     return null
+  }
+  const value = Number(text)
+  if (spec.type === "int" && !Number.isInteger(value)) {
+    return null
+  }
+  if ((spec.minimum !== null && value < spec.minimum) || (spec.maximum !== null && value > spec.maximum)) {
+    return null
+  }
   return formatNumber(value, spec.type === "int")
 }
 

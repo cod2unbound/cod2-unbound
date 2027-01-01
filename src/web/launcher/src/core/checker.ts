@@ -16,7 +16,7 @@ import { pastedConfig } from "./import-source.ts"
 
 export type ConfigCheckSeverity = "broken" | "different" | "note"
 export type ConfigCheckMark = ConfigCheckSeverity | "removed" | "changed"
-export const checkSeverities: readonly ConfigCheckSeverity[] = ["broken", "different", "note"]
+export const checkSeverities: ReadonlyArray<ConfigCheckSeverity> = ["broken", "different", "note"]
 
 export interface ConfigCheckFinding {
   /** Where the command starts, which names the finding. */
@@ -40,7 +40,7 @@ export interface ConfigCheckLine {
   readonly id: number
   readonly range: ByteSpan
   readonly text: string
-  readonly redactions: readonly Replacement[]
+  readonly redactions: ReadonlyArray<Replacement>
 }
 
 export interface ConfigCheckShownLine {
@@ -52,8 +52,8 @@ export interface ConfigCheckShownLine {
 
 export interface ConfigCheckReport {
   readonly bytes: Uint8Array
-  readonly lines: readonly ConfigCheckLine[]
-  readonly findings: readonly ConfigCheckFinding[]
+  readonly lines: ReadonlyArray<ConfigCheckLine>
+  readonly findings: ReadonlyArray<ConfigCheckFinding>
   readonly commands: number
 }
 
@@ -66,7 +66,7 @@ const isBlank = (content: Uint8Array): boolean =>
 const assignmentOf = ({ kind, tokens }: ConfigCommand): { name: string; value: string } | null =>
   kind === "setting" && tokens.length > 2
     ? {
-        name: tokens[1]!.text,
+        name: tokens[1].text,
         value: tokens
           .slice(2)
           .map((token) => token.text)
@@ -75,7 +75,7 @@ const assignmentOf = ({ kind, tokens }: ConfigCommand): { name: string; value: s
     : null
 
 /** The findings Fix All applies. */
-export const fixableFindings = (report: ConfigCheckReport): ConfigCheckFinding[] =>
+export const fixableFindings = (report: ConfigCheckReport): Array<ConfigCheckFinding> =>
   report.findings.filter(({ kind, fix }) => kind !== "note" && fix)
 
 export function checkConfig(
@@ -87,17 +87,19 @@ export function checkConfig(
 ): ConfigCheckReport {
   const names = catalogNames(catalog)
   const bundle = pastedConfig(input, dialect, names)
-  const { document } = bundle.files[0]!
+  const { document } = bundle.files[0]
   const { bytes } = document
   const [game, other] = dialect === "cod2x" ? ["CoD2x", "the original 1.3"] : ["the original 1.3", "CoD2x"]
 
-  const ranges: ByteSpan[] = []
+  const ranges: Array<ByteSpan> = []
   let start = 0
   for (let end = bytes.indexOf(10); end >= 0; end = bytes.indexOf(10, start)) {
     ranges.push({ start, end })
     start = end + 1
   }
-  if (start < bytes.length) ranges.push({ start, end: bytes.length })
+  if (start < bytes.length) {
+    ranges.push({ start, end: bytes.length })
+  }
   const lineOf = (offset: number): number => ranges.findLastIndex((range) => range.start <= offset) + 1
 
   const candidates = reviewImport(bundle, names)
@@ -111,15 +113,20 @@ export function checkConfig(
   const last = new Map<string, number>()
   for (const { command, set, location } of candidates) {
     const from = command.kind === "setting" ? 2 : command.kind === "unknown" ? 0 : 1
-    for (const token of command.tokens.slice(from))
-      for (const [word] of token.text.matchAll(/\w+/g)) references.add(word.toLowerCase())
-    if (set) last.set(set.name.toLowerCase(), location.span.start)
+    for (const token of command.tokens.slice(from)) {
+      for (const [word] of token.text.matchAll(/\w+/g)) {
+        references.add(word.toLowerCase())
+      }
+    }
+    if (set) {
+      last.set(set.name.toLowerCase(), location.span.start)
+    }
   }
 
   const policy = ruleset === null ? null : (rules?.ruleset(ruleset) ?? null)
   const constraints = policy && rules ? rules.rulesOf(policy.id) : []
-  const findings: ConfigCheckFinding[] = []
-  const secrets = new Map<number, Replacement[]>()
+  const findings: Array<ConfigCheckFinding> = []
+  const secrets = new Map<number, Array<Replacement>>()
   // A plain number with an open quote can be shown. Any other text that cannot be read may hide a script or a password.
   const maskedLines = new Set(
     candidates
@@ -131,12 +138,15 @@ export function checkConfig(
       )
       .map(({ line }) => line)
   )
-  if (document.ignoredSuffix)
-    for (let line = lineOf(document.ignoredSuffix.start); line <= ranges.length; line++) maskedLines.add(line)
+  if (document.ignoredSuffix) {
+    for (let line = lineOf(document.ignoredSuffix.start); line <= ranges.length; line++) {
+      maskedLines.add(line)
+    }
+  }
 
   for (const { command, location, reasons, set, line } of candidates) {
     const range = location.span
-    const verb = command.tokens[0]!.text
+    const verb = command.tokens[0].text
     const has = (reason: (typeof reasons)[number]): boolean => reasons.includes(reason)
     // A value that a script runs is code. Changing it here could change what the script does.
     const isScript = set !== null && has("script")
@@ -188,8 +198,10 @@ export function checkConfig(
       )
     } else if (set && (has("unknownSetting") || has("inertName") || !variant)) {
       const { name, value } = set
-      if (references.has(name.toLowerCase())) continue
-      if (maskedLines.has(line) || has("malformed"))
+      if (references.has(name.toLowerCase())) {
+        continue
+      }
+      if (maskedLines.has(line) || has("malformed")) {
         add(
           "note",
           "The game can’t read this setting reliably",
@@ -197,16 +209,16 @@ export function checkConfig(
           "Can’t be read",
           false
         )
-      else if (known && Object.keys(known.variants).length > 0 && !variant)
+      } else if (known && Object.keys(known.variants).length > 0 && !variant) {
         add(
           "note",
           `“${name}” isn’t built into ${game}`,
           `Only ${other} has this built-in setting. A mod may still use it.`,
           `Not in ${dialect === "cod2x" ? "CoD2x" : "1.3"}`
         )
-      else {
+      } else {
         const near = nearestSetting(name, catalog, dialect)
-        if (near !== null)
+        if (near !== null) {
           change(
             "note",
             `Unknown setting “${name}”`,
@@ -215,22 +227,23 @@ export function checkConfig(
             value,
             near
           )
-        else
+        } else {
           add(
             "note",
             `“${name}” isn’t a built-in Call of Duty 2 setting`,
             "It may be a custom variable or belong to a mod.",
             "Unknown setting"
           )
+        }
       }
-    } else if (maskedLines.has(line) || has("malformed"))
+    } else if (maskedLines.has(line) || has("malformed")) {
       add(
         "broken",
         "The game can’t read this line",
         "A quote is left open or the line is too long, so the game would read something else than what is written.",
         "Can’t be read"
       )
-    else if (set && last.get(set.name.toLowerCase()) !== range.start) {
+    } else if (set && last.get(set.name.toLowerCase()) !== range.start) {
       const winner = lineOf(last.get(set.name.toLowerCase())!)
       add(
         "different",
@@ -253,21 +266,21 @@ export function checkConfig(
           item.constraint.kind !== "ownership" &&
           item.setting.toLowerCase() === name.toLowerCase()
       )
-      if (!flags.has("archive") && (flags.has("readOnly") || flags.has("writeProtected")))
+      if (!flags.has("archive") && (flags.has("readOnly") || flags.has("writeProtected"))) {
         add(
           "different",
           `The game sets ${name} itself`,
           "It is read-only, so the game ignores this line.",
           "Read-only"
         )
-      else if (flags.has("cheatProtected") && standard !== null && !sameValues(standard, value))
+      } else if (flags.has("cheatProtected") && standard !== null && !sameValues(standard, value)) {
         add(
           "different",
           `${name} only changes with cheats on`,
           `On a server with cheats off the game puts it back to ${standard}.`,
           "Only works with cheats on"
         )
-      else if (below || above) {
+      } else if (below || above) {
         const bound = numberText((below ? minimum : maximum)!)
         change(
           "different",
@@ -298,7 +311,7 @@ export function checkConfig(
             `${title} keeps this ${span}`,
             target === null ? null : numberText(target)
           )
-        } else if (constraint.kind === "exact")
+        } else if (constraint.kind === "exact") {
           change(
             "note",
             `${title} sets ${name}`,
@@ -306,7 +319,7 @@ export function checkConfig(
             `${title} needs ${constraint.value ?? "its own value"}`,
             constraint.value ?? null
           )
-        else {
+        } else {
           const reset = constraint.resetValue ?? null
           change(
             "note",
@@ -336,10 +349,14 @@ export function checkConfig(
 
 /** The config with the chosen fixes. Every other byte stays. */
 export function applyFixes(report: ConfigCheckReport, ids: ReadonlySet<number>): Uint8Array {
-  if (ids.size === 0) return report.bytes
+  if (ids.size === 0) {
+    return report.bytes
+  }
   const parts = report.lines.map((line) => {
     const fixes = lineFixes(report, line, ids)
-    if (fixes.length === 0) return report.bytes.subarray(line.range.start, line.range.end + 1)
+    if (fixes.length === 0) {
+      return report.bytes.subarray(line.range.start, line.range.end + 1)
+    }
     const edited = editedLine(report.bytes, line, fixes)
     return isBlank(edited)
       ? new Uint8Array()
@@ -349,7 +366,7 @@ export function applyFixes(report: ConfigCheckReport, ids: ReadonlySet<number>):
 }
 
 /** The lines as the checker shows them, with the chosen fixes in place and passwords still hidden. */
-export function shownLines(report: ConfigCheckReport, ids: ReadonlySet<number>): ConfigCheckShownLine[] {
+export function shownLines(report: ConfigCheckReport, ids: ReadonlySet<number>): Array<ConfigCheckShownLine> {
   return report.lines.map((line) => {
     const fixes = lineFixes(report, line, ids)
     if (fixes.length === 0) {
@@ -357,9 +374,10 @@ export function shownLines(report: ConfigCheckReport, ids: ReadonlySet<number>):
       const worst = checkSeverities.flatMap((kind) => here.find((finding) => finding.kind === kind) ?? [])[0]
       return { id: line.id, text: line.text, mark: worst?.kind ?? null, note: worst?.note ?? "" }
     }
-    if (isBlank(editedLine(report.bytes, line, fixes)))
+    if (isBlank(editedLine(report.bytes, line, fixes))) {
       return { id: line.id, text: line.text, mark: "removed", note: "Removed" }
-    const label = fixes.length === 1 ? fixes[0]!.fix!.label : ""
+    }
+    const label = fixes.length === 1 ? fixes[0].fix!.label : ""
     const note = label.startsWith("Set to ")
       ? `Changed to ${label.slice(7)}`
       : label === "Rename"
@@ -381,7 +399,7 @@ const lineFixes = (
   { findings }: ConfigCheckReport,
   { range }: ConfigCheckLine,
   ids: ReadonlySet<number>
-): ConfigCheckFinding[] =>
+): Array<ConfigCheckFinding> =>
   findings.filter(
     (finding) =>
       finding.fix &&
@@ -390,15 +408,15 @@ const lineFixes = (
       range.end >= finding.range.end
   )
 
-const inOrder = (edits: readonly Replacement[]): Replacement[] =>
+const inOrder = (edits: ReadonlyArray<Replacement>): Array<Replacement> =>
   [...edits].sort((left, right) => left.span.start - right.span.start)
 
 function editedLine(
   bytes: Uint8Array,
   { range }: ConfigCheckLine,
-  fixes: readonly ConfigCheckFinding[]
+  fixes: ReadonlyArray<ConfigCheckFinding>
 ): Uint8Array {
-  const parts: Uint8Array[] = []
+  const parts: Array<Uint8Array> = []
   let cursor = range.start
   for (const { span, text } of inOrder(
     fixes.map(({ range: at, fix }) => ({ span: at, text: fix!.replacement }))
@@ -409,7 +427,7 @@ function editedLine(
   return concatBytes(...parts, bytes.subarray(cursor, range.end))
 }
 
-function shownText(bytes: Uint8Array, range: ByteSpan, edits: readonly Replacement[]): string {
+function shownText(bytes: Uint8Array, range: ByteSpan, edits: ReadonlyArray<Replacement>): string {
   let text = ""
   let cursor = range.start
   for (const edit of inOrder(edits)) {
@@ -421,7 +439,9 @@ function shownText(bytes: Uint8Array, range: ByteSpan, edits: readonly Replaceme
 
 function credentialPreview(verb: string, name: string | null): string {
   const word = verb.toLowerCase()
-  if (!validSettingName(word)) return mask
+  if (!validSettingName(word)) {
+    return mask
+  }
   return name !== null && validSettingName(name) && isCredentialName(name.toLowerCase())
     ? `${word} ${name} ${mask}`
     : `${word} ${mask}`
@@ -432,60 +452,78 @@ const numberText = (value: number): string =>
 
 function standardText(fact: ConfigCatalogFact | null): string | null {
   const value = fact?.status === "literal" ? fact.value : null
-  if (typeof value === "number") return numberText(value)
-  if (typeof value === "boolean") return value ? "1" : "0"
+  if (typeof value === "number") {
+    return numberText(value)
+  }
+  if (typeof value === "boolean") {
+    return value ? "1" : "0"
+  }
   return typeof value === "string" ? value : null
 }
 
 function spanText(low: number | null, high: number | null, policy: boolean): string {
-  if (low !== null && high !== null)
+  if (low !== null && high !== null) {
     return policy
       ? `between ${numberText(low)} and ${numberText(high)}`
       : `${numberText(low)} to ${numberText(high)}`
+  }
   const at = policy ? "at " : ""
-  if (low !== null) return `${at}${numberText(low)} or more`
+  if (low !== null) {
+    return `${at}${numberText(low)} or more`
+  }
   return high === null ? "in its own range" : `${at}${numberText(high)} or less`
 }
 
 /** The one setting a mistyped name is closest to, or null when none or several are as close. */
 export function nearestSetting(name: string, catalog: ConfigCatalog, dialect: ConfigDialect): string | null {
   const typed = utf8Bytes(name.toLowerCase())
-  if (typed.length < 4) return null
+  if (typed.length < 4) {
+    return null
+  }
   const allowed = typed.length < 7 ? 1 : 2
   let bestDistance = allowed + 1
   let best: string | null = null
   for (const setting of catalog.data.settings) {
-    if (!setting.variants[dialect]) continue
+    if (!setting.variants[dialect]) {
+      continue
+    }
     const other = utf8Bytes(setting.name.toLowerCase())
-    if (Math.abs(other.length - typed.length) > allowed) continue
+    if (Math.abs(other.length - typed.length) > allowed) {
+      continue
+    }
     const distance = editDistance(typed, other, allowed)
     if (distance < bestDistance) {
       best = setting.name
       bestDistance = distance
-    } else if (distance === bestDistance) best = null
+    } else if (distance === bestDistance) {
+      best = null
+    }
   }
   return bestDistance > 0 && bestDistance <= allowed ? best : null
 }
 
 /** Letters added, removed, replaced or swapped with their neighbour, up to `limit`. */
 function editDistance(typed: Uint8Array, other: Uint8Array, limit: number): number {
-  let beforeLast: number[] = []
+  let beforeLast: Array<number> = []
   let previous = Array.from({ length: other.length + 1 }, (_, index) => index)
   for (let row = 1; row <= typed.length; row++) {
     const current = [row]
     for (let column = 1; column <= other.length; column++) {
       const cost = typed[row - 1] === other[column - 1] ? 0 : 1
-      let distance = Math.min(previous[column - 1]! + cost, previous[column]! + 1, current[column - 1]! + 1)
+      let distance = Math.min(previous[column - 1] + cost, previous[column] + 1, current[column - 1] + 1)
       if (
         row > 1 &&
         column > 1 &&
         typed[row - 1] === other[column - 2] &&
         typed[row - 2] === other[column - 1]
-      )
-        distance = Math.min(distance, beforeLast[column - 2]! + 1)
+      ) {
+        distance = Math.min(distance, beforeLast[column - 2] + 1)
+      }
       current.push(distance)
     }
-    if (Math.min(...current) > limit) return limit + 1
+    if (Math.min(...current) > limit) {
+      return limit + 1
+    }
     beforeLast = previous
     previous = current
   }

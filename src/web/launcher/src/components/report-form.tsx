@@ -2,7 +2,8 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { cn } from "cn"
 import { BugIcon, CircleCheckIcon, ExternalLinkIcon, EyeIcon, TriangleAlertIcon } from "lucide-react"
 import { useEffect, useId, useRef, useState } from "react"
-import { Controller, useForm, type Control, type FieldPath } from "react-hook-form"
+import { Controller, useForm } from "react-hook-form"
+import type { Control, FieldPath } from "react-hook-form"
 import type * as z from "zod"
 
 import type { Launcher } from "@/app-state"
@@ -23,15 +24,13 @@ import {
   publicIssue,
   reportSchema,
   wordLimits,
-  type Often,
-  type Place,
-  type PlayerReport,
-  type ReportFactName,
 } from "@/core/player-report"
+import type { Often, Place, PlayerReport, ReportFactName } from "@/core/player-report"
 import { reportWords } from "@/core/problem-report-words"
 import { copyText } from "@/lib/copy.ts"
 import { formFacts, writtenIssueAddress } from "@/lib/report.ts"
-import { ReportSender, similarIssues, type Refusal, type SimilarIssue } from "@/lib/report-send.ts"
+import { ReportSender, similarIssues } from "@/lib/report-send.ts"
+import type { Refusal, SimilarIssue } from "@/lib/report-send.ts"
 import { openSite } from "@/lib/sites.ts"
 
 /* Report a Problem: a form that becomes a public issue on GitHub without an account. What is typed is cleaned here before
@@ -40,8 +39,8 @@ import { openSite } from "@/lib/sites.ts"
 type Typed = z.input<typeof reportSchema>
 type Written = "what" | "before" | "expected"
 
-const places = (Object.keys(placeNames) as Place[]).map((value) => ({ value, label: placeNames[value] }))
-const often = (Object.keys(oftenNames) as Often[]).map((value) => ({ value, label: oftenNames[value] }))
+const places = (Object.keys(placeNames) as Array<Place>).map((value) => ({ value, label: placeNames[value] }))
+const often = (Object.keys(oftenNames) as Array<Often>).map((value) => ({ value, label: oftenNames[value] }))
 
 const refusals: Readonly<Record<Refusal, { readonly title: string; readonly text: string }>> = {
   offline: {
@@ -110,7 +109,9 @@ export function ReportForm({
   useEffect(() => {
     let here = true
     void sender.open().then((why) => {
-      if (here && why === "off") setOff(true)
+      if (here && why === "off") {
+        setOff(true)
+      }
     })
     return () => {
       here = false
@@ -126,8 +127,9 @@ export function ReportForm({
     setRefusal(null)
     const answer = await sender.send(report, subject.current?.value)
     setSending(false)
-    if (answer.sent) setAddress(answer.address)
-    else {
+    if (answer.sent) {
+      setAddress(answer.address)
+    } else {
       // The words about it stand on the form.
       setShown(null)
       setRefusal({ why: answer.why, report })
@@ -135,9 +137,12 @@ export function ReportForm({
   }
 
   const sheet = { open: true, overDialog, onClose: close, closable: !sending, className: "w-150" }
-  if (address) return <SentSheet launcher={launcher} address={address} sheet={sheet} />
-  if (off && !isDirty && draft === null)
+  if (address) {
+    return <SentSheet launcher={launcher} address={address} sheet={sheet} />
+  }
+  if (off && !isDirty && draft === null) {
     return <GitHubReportSheet launcher={launcher} overDialog={overDialog} onClose={onClose} />
+  }
   if (shown) {
     return (
       <Sheet
@@ -232,7 +237,7 @@ export function ReportForm({
             Sent with it. Clear what you want to leave out.
           </FieldLegend>
           <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-            {(Object.keys(factNames) as ReportFactName[]).map((name) => (
+            {(Object.keys(factNames) as Array<ReportFactName>).map((name) => (
               <Fact key={name} control={control} name={name} text={facts[name]} />
             ))}
           </div>
@@ -349,7 +354,7 @@ function Fact({
   )
 }
 
-type Asked = "no" | "nothing" | "asking" | "failed" | readonly SimilarIssue[]
+type Asked = "no" | "nothing" | "asking" | "failed" | ReadonlyArray<SimilarIssue>
 const counts = ["No open issue has", "One open issue has", "Two open issues have", "Three open issues have"]
 
 /** Has this been reported? GitHub is asked when the button is pressed, never before. */
@@ -357,7 +362,9 @@ function Reported({ what }: { what: () => string }) {
   const [asked, setAsked] = useState<Asked>("no")
   const ask = async () => {
     const text = what()
-    if (text.trim() === "") return setAsked("nothing")
+    if (text.trim() === "") {
+      return setAsked("nothing")
+    }
     setAsked("asking")
     setAsked((await similarIssues(text)) ?? "failed")
   }
@@ -401,7 +408,9 @@ function Refused({ why, report }: { why: Refusal; report: PlayerReport }) {
   // With the buttons under it, one of which is the other way.
   useEffect(() => {
     const sheet = banner.current?.closest("[role=dialog]")
-    if (sheet) sheet.scrollTop = sheet.scrollHeight
+    if (sheet) {
+      sheet.scrollTop = sheet.scrollHeight
+    }
   }, [])
   const written = [report.what, report.before, report.expected].filter(Boolean).join("\n\n")
   return (

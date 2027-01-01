@@ -6,25 +6,37 @@ import { useEffect, useEffectEvent, useState } from "react"
 const holdsFiles = (event: DragEvent): boolean => event.dataTransfer?.types.includes("Files") ?? false
 const busy = (): boolean => document.querySelector("[role=dialog], [role=alertdialog]") !== null
 
-export function DropToAdd({ onFiles }: { onFiles: (files: readonly File[]) => void }) {
+export function DropToAdd({ onFiles }: { onFiles: (files: ReadonlyArray<File>) => void }) {
   const [over, setOver] = useState(false)
   const drop = useEffectEvent(onFiles)
   useEffect(() => {
     const drag = (event: DragEvent) => {
-      if (!holdsFiles(event)) return
+      if (!holdsFiles(event)) {
+        return
+      }
       event.preventDefault()
-      if (event.dataTransfer) event.dataTransfer.dropEffect = busy() ? "none" : "copy"
-      if (!busy()) setOver(true)
+      if (event.dataTransfer) {
+        event.dataTransfer.dropEffect = busy() ? "none" : "copy"
+      }
+      if (!busy()) {
+        setOver(true)
+      }
     }
     // The pointer left the window, not only one part of it for another.
     const leave = (event: DragEvent) => {
-      if (event.relatedTarget === null) setOver(false)
+      if (event.relatedTarget === null) {
+        setOver(false)
+      }
     }
     const finish = (event: DragEvent) => {
-      if (!holdsFiles(event)) return
+      if (!holdsFiles(event)) {
+        return
+      }
       event.preventDefault()
       setOver(false)
-      if (!busy() && event.dataTransfer) drop([...event.dataTransfer.files])
+      if (!busy() && event.dataTransfer) {
+        drop([...event.dataTransfer.files])
+      }
     }
     addEventListener("dragenter", drag)
     addEventListener("dragover", drag)
@@ -37,7 +49,9 @@ export function DropToAdd({ onFiles }: { onFiles: (files: readonly File[]) => vo
       removeEventListener("drop", finish)
     }
   }, [])
-  if (!over) return null
+  if (!over) {
+    return null
+  }
   return (
     <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-scrim">
       <div

@@ -14,7 +14,7 @@ interface DataEnvironment {
 }
 
 export interface ServerArchive {
-  folders: string[]
+  folders: Array<string>
   handle: FileSystemFileHandle
   path: string
   bytes: number
@@ -23,16 +23,22 @@ export interface ServerArchive {
 
 export interface DownloadReview {
   info: string
-  entries: ServerArchive[] | null
+  entries: Array<ServerArchive> | null
 }
 
 // Use the same decimal units in the list, totals and removal prompts.
 // Round before choosing the unit so a near-megabyte file never reads 1000 KB.
 export function downloadSize(count: number) {
-  if (count < 1000) return count + " B"
+  if (count < 1000) {
+    return count + " B"
+  }
   const roundedBytes = Number(count.toPrecision(3))
-  if (roundedBytes < 1e6) return roundedBytes / 1e3 + " KB"
-  if (roundedBytes < 1e9) return roundedBytes / 1e6 + " MB"
+  if (roundedBytes < 1e6) {
+    return roundedBytes / 1e3 + " KB"
+  }
+  if (roundedBytes < 1e9) {
+    return roundedBytes / 1e6 + " MB"
+  }
   return roundedBytes / 1e9 + " GB"
 }
 
@@ -40,8 +46,9 @@ async function downloadHome(env: DataEnvironment) {
   try {
     return await env.Cod2Fs.opfsHomeDir(false)
   } catch (error) {
-    if (!error || typeof error !== "object" || !("name" in error) || error.name !== "NotFoundError")
+    if (!error || typeof error !== "object" || !("name" in error) || error.name !== "NotFoundError") {
       throw error
+    }
     return undefined
   }
 }
@@ -49,18 +56,25 @@ async function downloadHome(env: DataEnvironment) {
 // Setup caches the installation separately. Match its one- and two-level
 // game folders, including nested server mods such as mods/league.
 export async function installedArchives(home: FileSystemDirectoryHandle, active = () => true) {
-  const entries: ServerArchive[] = []
-  async function collect(dir: FileSystemDirectoryHandle, folders: string[]): Promise<void> {
+  const entries: Array<ServerArchive> = []
+  async function collect(dir: FileSystemDirectoryHandle, folders: Array<string>): Promise<void> {
     for await (const handle of dir.values()) {
-      if (!active()) return
+      if (!active()) {
+        return
+      }
       if (handle.kind === "directory") {
-        if (folders.length < 2 && !/^(players|profiles|save|saves|demos|screenshots)$/i.test(handle.name))
+        if (folders.length < 2 && !/^(players|profiles|save|saves|demos|screenshots)$/i.test(handle.name)) {
           await collect(handle, [...folders, handle.name])
+        }
         continue
       }
-      if (!folders.length || handle.kind !== "file" || !/\.iwd$/i.test(handle.name)) continue
+      if (!folders.length || handle.kind !== "file" || !/\.iwd$/i.test(handle.name)) {
+        continue
+      }
       // CoD2x's own menus and icons are no download from a server. They have a row of their own.
-      if (/^iw_CoD2x_01\.iwd$/i.test(handle.name) && /^(main|cod2x)$/i.test(folders.join("/"))) continue
+      if (/^iw_CoD2x_01\.iwd$/i.test(handle.name) && /^(main|cod2x)$/i.test(folders.join("/"))) {
+        continue
+      }
       const file = await handle.getFile()
       const path = [...folders, handle.name].join("/")
       entries.push({ folders, handle, path, bytes: file.size, time: file.lastModified })
@@ -72,7 +86,9 @@ export async function installedArchives(home: FileSystemDirectoryHandle, active 
 
 async function removeArchive(home: FileSystemDirectoryHandle, entry: ServerArchive, active: () => boolean) {
   let dir = home
-  for (const name of entry.folders) dir = await dir.getDirectoryHandle(name)
+  for (const name of entry.folders) {
+    dir = await dir.getDirectoryHandle(name)
+  }
   const handle = await dir.getFileHandle(entry.handle.name)
   const file = await handle.getFile()
   if (
@@ -80,8 +96,9 @@ async function removeArchive(home: FileSystemDirectoryHandle, entry: ServerArchi
     file.size !== entry.bytes ||
     file.lastModified !== entry.time ||
     !active()
-  )
+  ) {
     return false
+  }
   await dir.removeEntry(handle.name)
   return true
 }
@@ -92,29 +109,43 @@ async function removeArchive(home: FileSystemDirectoryHandle, entry: ServerArchi
 /** @returns {Promise<string>} A notice for the page, or '' when nothing happened. */
 export async function trimDownloads(storedLimit: () => number, env: DataEnvironment = pageEnv) {
   const budget = storedLimit()
-  if (!budget) return ""
+  if (!budget) {
+    return ""
+  }
   const active = () => storedLimit() === budget
   try {
-    if (!env.navigator.locks || !env.Cod2Fs.hasOpfs()) throw Error()
+    if (!env.navigator.locks || !env.Cod2Fs.hasOpfs()) {
+      throw Error()
+    }
     const count = await withoutGame(env.navigator.locks, async () => {
       const home = await downloadHome(env)
-      if (!home) return 0
+      if (!home) {
+        return 0
+      }
       const entries = await installedArchives(home)
       let excess = entries.reduce((sum, f) => sum + f.bytes, 0) - budget * 1024 * 1024
       let removed = 0
       for (const entry of entries) {
-        if (excess <= 0 || !active()) break
-        if (!entry.bytes) continue
-        if (!(await removeArchive(home, entry, active))) throw Error()
+        if (excess <= 0 || !active()) {
+          break
+        }
+        if (!entry.bytes) {
+          continue
+        }
+        if (!(await removeArchive(home, entry, active))) {
+          throw Error()
+        }
         excess -= entry.bytes
         ++removed
       }
       return removed
     })
-    if (count === null)
+    if (count === null) {
       return "Downloads are in use. Close the game and reopen the launcher to retry cleanup."
-    if (count)
+    }
+    if (count) {
       return "Removed " + count + (count === 1 ? " file" : " files") + " to meet your download storage limit."
+    }
     return ""
   } catch {
     return "Could not finish download cleanup. Review server downloads in Game Data."
@@ -124,29 +155,41 @@ export async function trimDownloads(storedLimit: () => number, env: DataEnvironm
 /* Server downloads › Review: list installed archives oldest first, optionally removing the reviewed selection first.
  * Returns {info, entries}. `isCurrent` lets a newer review win over an older one still running. */
 export async function reviewDownloads(
-  remove?: ServerArchive | ServerArchive[],
+  remove?: ServerArchive | Array<ServerArchive>,
   isCurrent = () => true,
   env: DataEnvironment = pageEnv
 ): Promise<DownloadReview> {
   try {
-    if (!env.navigator.locks || !env.Cod2Fs.hasOpfs())
+    if (!env.navigator.locks || !env.Cod2Fs.hasOpfs()) {
       return { info: "This browser cannot manage saved downloads.", entries: null }
+    }
     const result = await withoutGame(env.navigator.locks, async () => {
-      if (!isCurrent()) return null
+      if (!isCurrent()) {
+        return null
+      }
       const home = await downloadHome(env)
-      if (!home) return []
+      if (!home) {
+        return []
+      }
       // A new download can arrive while the confirmation is open. Only remove the
       // confirmed handles, under one lock, then read the current directory once.
       const selection = !remove ? [] : Array.isArray(remove) ? remove : [remove]
       for (const entry of selection) {
-        if (!(await removeArchive(home, entry, isCurrent)))
+        if (!(await removeArchive(home, entry, isCurrent))) {
           return "Downloads changed. Review the files again."
+        }
       }
       return installedArchives(home, isCurrent)
     })
-    if (!result) return { info: "Close the game in the other tab and try again.", entries: null }
-    if (typeof result === "string") return { info: result, entries: null }
-    if (!result.length) return { info: "No downloaded maps or mods.", entries: null }
+    if (!result) {
+      return { info: "Close the game in the other tab and try again.", entries: null }
+    }
+    if (typeof result === "string") {
+      return { info: result, entries: null }
+    }
+    if (!result.length) {
+      return { info: "No downloaded maps or mods.", entries: null }
+    }
     const total = result.reduce((sum, f) => sum + f.bytes, 0)
     return {
       info:
@@ -165,7 +208,9 @@ export async function reviewDownloads(
 /* Whether this browser keeps the site's files when space runs low; `ask` requests it. */
 export async function persistence(ask = false, env: DataEnvironment = pageEnv) {
   try {
-    if (ask && !(await env.navigator.storage.persisted())) await env.navigator.storage.persist()
+    if (ask && !(await env.navigator.storage.persisted())) {
+      await env.navigator.storage.persist()
+    }
     return (await env.navigator.storage.persisted()) ? "kept" : "not-kept"
   } catch {
     return "unknown"
@@ -185,9 +230,13 @@ export async function checkRevision(
       redirect: "error",
       signal,
     })
-    if (!response.ok) throw Error()
+    if (!response.ok) {
+      throw Error()
+    }
     const revision = (await response.text()).trim()
-    if (!/^[a-f0-9]{64}$/.test(revision)) throw Error()
+    if (!/^[a-f0-9]{64}$/.test(revision)) {
+      throw Error()
+    }
     return revision === current ? "current" : "newer"
   } catch {
     return "failed"

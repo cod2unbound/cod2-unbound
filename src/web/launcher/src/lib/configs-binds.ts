@@ -23,10 +23,15 @@ export const roleNames: Readonly<Record<KeyRole, string>> = {
   free: "Not bound",
   unusable: "The game can’t use it",
 }
-export const actionGroups: readonly ConfigBindingGroup[] = ["movement", "combat", "communication", "gameUI"]
+export const actionGroups: ReadonlyArray<ConfigBindingGroup> = [
+  "movement",
+  "combat",
+  "communication",
+  "gameUI",
+]
 
 /** What is used most comes first in its group, and the rest follows by name. */
-const order: readonly string[] = [
+const order: ReadonlyArray<string> = [
   "+forward",
   "+back",
   "+moveleft",
@@ -61,7 +66,7 @@ export function actionRows(
   group: ConfigBindingGroup,
   query: string,
   mac: boolean
-): ConfigBindingRow[] {
+): Array<ConfigBindingRow> {
   const search = query.trim().toLocaleLowerCase()
   return bindings.actions
     .filter((action) => action.group === group)
@@ -81,7 +86,11 @@ export function actionRows(
 }
 
 /** Keys that run something else than one action: scripts, several actions, commands of a mod. */
-export function otherEntries(bindings: ConfigBindings, query: string, mac: boolean): ConfigBindingEntry[] {
+export function otherEntries(
+  bindings: ConfigBindings,
+  query: string,
+  mac: boolean
+): Array<ConfigBindingEntry> {
   const search = query.trim().toLocaleLowerCase()
   return bindings.entries
     .filter(({ action }) => action === null)
@@ -95,7 +104,7 @@ export function otherEntries(bindings: ConfigBindings, query: string, mac: boole
 }
 
 /** Keys that run this action together with something else. They belong to no place of its own. */
-export function sharedKeys(bindings: ConfigBindings, action: string): number[] {
+export function sharedKeys(bindings: ConfigBindings, action: string): Array<number> {
   return bindings.entries
     .filter((entry) => entry.action === null && bindings.actionsOf(entry).some(({ name }) => name === action))
     .map(({ key }) => key)
@@ -157,10 +166,18 @@ const pcNames: ReadonlyMap<number, string> = new Map([
 
 export function keyName(key: number, mac: boolean): string {
   const name = named.get(key) ?? (mac ? macNames : pcNames).get(key)
-  if (name !== undefined) return name
-  if (key >= 200 && key <= 204) return `Mouse ${key - 199}`
-  if (key >= 167 && key <= 181) return `F${key - 166}`
-  if (key > 32 && key < 127) return String.fromCharCode(key).toUpperCase()
+  if (name !== undefined) {
+    return name
+  }
+  if (key >= 200 && key <= 204) {
+    return `Mouse ${key - 199}`
+  }
+  if (key >= 167 && key <= 181) {
+    return `F${key - 166}`
+  }
+  if (key > 32 && key < 127) {
+    return String.fromCharCode(key).toUpperCase()
+  }
   return key > 127 && key < 148 ? String.fromCharCode(Number(keySpelling(key))) : keySpelling(key)
 }
 
@@ -168,18 +185,28 @@ export function keyName(key: number, mac: boolean): string {
 export const isSystemKey = (key: number): boolean => key === 150
 
 export function keyRole(bindings: ConfigBindings, key: number | null): KeyRole {
-  if (key === null || isSystemKey(key)) return "unusable"
-  if (isReservedKey(key)) return "gameUI"
+  if (key === null || isSystemKey(key)) {
+    return "unusable"
+  }
+  if (isReservedKey(key)) {
+    return "gameUI"
+  }
   const entry = bindings.entry(key)
-  if (!entry) return "free"
+  if (!entry) {
+    return "free"
+  }
   const [first] = bindings.actionsOf(entry)
   return first?.group ?? "gameUI"
 }
 
 /** Why a pressed key cannot be bound, or null when it can. */
 export function refusal(key: number | null, mac: boolean): string | null {
-  if (key === null) return "The game can’t hear this key."
-  if (isReservedKey(key)) return "This key opens the console, so it can’t do anything else."
+  if (key === null) {
+    return "The game can’t hear this key."
+  }
+  if (isReservedKey(key)) {
+    return "This key opens the console, so it can’t do anything else."
+  }
   return isSystemKey(key)
     ? `Your system or your browser keeps ${keyName(key, mac)} for itself, so the game never sees it.`
     : null
@@ -208,7 +235,9 @@ function prepare(
   key: number | null
 ): ConfigBindingEdit {
   const bindings = bindingsOf(read.document, rules)
-  if (place.kind === "slot") return bindings.prepare(read, place.action, place.slot, key)
+  if (place.kind === "slot") {
+    return bindings.prepare(read, place.action, place.slot, key)
+  }
   return key === null
     ? bindings.prepareKey(read, place.key, null)
     : bindings.prepareMove(read, place.key, key)

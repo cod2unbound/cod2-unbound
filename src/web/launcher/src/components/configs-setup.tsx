@@ -50,7 +50,9 @@ export function SetupPage({
   useEffect(() => void setups.open(), [setups])
   // The comparison is with the loadout in use, so it waits for the loadouts and follows a change of them.
   useEffect(() => {
-    if (phase === "ready" && status !== "loading") void setups.look(id)
+    if (phase === "ready" && status !== "loading") {
+      void setups.look(id)
+    }
   }, [setups, id, phase, status, dialect, inUse?.id])
 
   const shown = detail?.id === id ? detail : null

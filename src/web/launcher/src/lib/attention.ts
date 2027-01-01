@@ -56,13 +56,17 @@ export async function missingFiles(env: Pick<AttentionEnvironment, "Cod2Fs"> = p
 
 /** Whether the game finds its files: copied ones, or those that this site brings itself. What can't be told counts as yes. */
 export async function gameFilesHere(
-  folders: readonly string[],
+  folders: ReadonlyArray<string>,
   env: FilesEnvironment = pageEnv
 ): Promise<boolean> {
   // Then the folder is chosen when the game starts.
-  if (env.document.body.dataset.storage === "direct" || !env.Cod2Fs.hasOpfs()) return true
+  if (env.document.body.dataset.storage === "direct" || !env.Cod2Fs.hasOpfs()) {
+    return true
+  }
   try {
-    if ((await env.Cod2Fs.getCacheMeta())?.files.length) return true
+    if ((await env.Cod2Fs.getCacheMeta())?.files.length) {
+      return true
+    }
     const lists = await Promise.all(
       folders.map((folder) => env.HostedAssets.manifest(new URL(`${folder}game-data/`, env.document.baseURI)))
     )
@@ -87,7 +91,9 @@ export async function attention(env: AttentionEnvironment = pageEnv): Promise<At
     return { kind: "files", title, spoken: `${title} from this browser. Open Game Data settings` }
   }
   const free = await room(env)
-  if (free === null || free.left >= littleRoom) return null
+  if (free === null || free.left >= littleRoom) {
+    return null
+  }
   return {
     kind: "storage",
     title: "Storage is nearly full",

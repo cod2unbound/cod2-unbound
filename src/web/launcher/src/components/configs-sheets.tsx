@@ -42,7 +42,7 @@ function NameSheet({
   icon: React.ReactNode
   action: string
   start: string
-  taken: readonly string[]
+  taken: ReadonlyArray<string>
   children?: React.ReactNode
   onDone: (name: string) => void
   onClose: () => void
@@ -54,7 +54,9 @@ function NameSheet({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) onClose()
+        if (!open) {
+          onClose()
+        }
       }}
     >
       <DialogContent
@@ -65,7 +67,9 @@ function NameSheet({
           className="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault()
-            if (problem === null) onDone(name)
+            if (problem === null) {
+              onDone(name)
+            }
           }}
         >
           <div className={sheetHead}>
@@ -123,7 +127,7 @@ export function NewLoadoutSheet({
   onCreate,
   onClose,
 }: {
-  loadouts: readonly ConfigProfileListing[]
+  loadouts: ReadonlyArray<ConfigProfileListing>
   onCreate: (name: string, from: string | null) => void
   onClose: () => void
 }) {
@@ -167,7 +171,7 @@ export function RenameLoadoutSheet({
   onClose,
 }: {
   loadout: { readonly id: string; readonly displayName: string }
-  loadouts: readonly ConfigProfileListing[]
+  loadouts: ReadonlyArray<ConfigProfileListing>
   onRename: (name: string) => void
   onClose: () => void
 }) {

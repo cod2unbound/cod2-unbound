@@ -7,7 +7,8 @@ import { Choice } from "@/components/choice"
 import { fieldInput, switchLook } from "@/components/controls"
 import { PlayerDownloads } from "@/components/hosting-files"
 import { Rotation } from "@/components/hosting-maps"
-import { Problem, WideRow, type SettingsProps } from "@/components/hosting-rows"
+import { Problem, WideRow } from "@/components/hosting-rows"
+import type { SettingsProps } from "@/components/hosting-rows"
 import { Banner, Group, Row, Section, Status } from "@/components/parts"
 import { SecretInput } from "@/components/secret-input"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -39,14 +40,8 @@ import type { HostedReach, HostedServer } from "@/core/hosted-server"
 import { gameTypes, matchModes, tidyName } from "@/core/hosted-server"
 import { saveFile } from "@/lib/save-file"
 import { serverEndTitle, serverStartTitle, serverStartWords } from "@/lib/server-start.ts"
-import {
-  hostStart,
-  nameLength,
-  passwordFits,
-  passwordLength,
-  playerCounts,
-  type Hosting,
-} from "@/lib/hosting"
+import { hostStart, nameLength, passwordFits, passwordLength, playerCounts } from "@/lib/hosting"
+import type { Hosting } from "@/lib/hosting"
 import { useStore } from "@/lib/use-store"
 
 interface Option {
@@ -68,7 +63,7 @@ function PopUp({
   label: string
   value: string
   title?: string
-  options: readonly Option[]
+  options: ReadonlyArray<Option>
   onChoose: (id: string) => void
   disabled?: boolean
   describedBy?: string
@@ -219,7 +214,9 @@ export function HostingForm({
               <Button
                 onClick={async () => {
                   const log = await hosting.log(server)
-                  if (log) saveFile(log)
+                  if (log) {
+                    saveFile(log)
+                  }
                 }}
               >
                 Download Log

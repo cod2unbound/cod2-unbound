@@ -6,7 +6,7 @@
 /** Spaces and dashes are fine; letters are compared in capitals, as printed on the game's sleeve. */
 export function normalizeKey(text: string) {
   return String(text)
-    .replace(/[\s-]+/g, "")
+    .replaceAll(/[\s-]+/g, "")
     .toUpperCase()
 }
 
@@ -15,9 +15,13 @@ export function keyChecksum(first16: string) {
   for (let i = 0; i < 16; i++) {
     // The engine reads each character as a signed char before the XOR.
     let ch = first16.charCodeAt(i) & 0xff
-    if (ch > 127) ch -= 256
+    if (ch > 127) {
+      ch -= 256
+    }
     crc = (crc ^ ch) >>> 0
-    for (let bit = 0; bit < 8; bit++) crc = crc & 1 ? ((crc >>> 1) ^ 0xa001) >>> 0 : crc >>> 1
+    for (let bit = 0; bit < 8; bit++) {
+      crc = crc & 1 ? ((crc >>> 1) ^ 0xa0_01) >>> 0 : crc >>> 1
+    }
   }
   return (crc >>> 0).toString(16).padStart(4, "0")
 }
@@ -31,7 +35,7 @@ export function validKey(text: string) {
 export function groupKey(text: string) {
   return normalizeKey(text)
     .slice(0, 20)
-    .replace(/(.{4})(?=.)/g, "$1 ")
+    .replaceAll(/(.{4})(?=.)/g, "$1 ")
 }
 
 /** What the page shows of a stored key: the last four characters only. */

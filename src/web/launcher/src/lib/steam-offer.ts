@@ -40,9 +40,13 @@ export async function steamPlace(env: {
       credentials: "same-origin",
       redirect: "error",
     })
-    if (!reply.ok) return null
+    if (!reply.ok) {
+      return null
+    }
     const answer: unknown = await reply.json()
-    if (typeof answer !== "object" || answer === null || !("free" in answer)) return null
+    if (typeof answer !== "object" || answer === null || !("free" in answer)) {
+      return null
+    }
     return answer.free === true ? "free" : "full"
   } catch {
     return null

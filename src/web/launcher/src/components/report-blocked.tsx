@@ -17,8 +17,11 @@ function useSaveLog() {
   const [label, setLabel] = useState("Save the Log")
   const save = async () => {
     const file = await lastLog()
-    if (file) saveToComputer(file, "CoD2 Unbound game log.txt")
-    else setLabel("No Log Was Kept")
+    if (file) {
+      saveToComputer(file, "CoD2 Unbound game log.txt")
+    } else {
+      setLabel("No Log Was Kept")
+    }
   }
   return { label, save: () => void save() }
 }

@@ -37,8 +37,8 @@ export interface ConfigToken {
 }
 
 export interface ConfigTokenization {
-  readonly tokens: readonly ConfigToken[]
-  readonly comments: readonly ByteSpan[]
+  readonly tokens: ReadonlyArray<ConfigToken>
+  readonly comments: ReadonlyArray<ByteSpan>
   readonly failure: ConfigTokenizationFailure | null
 }
 
@@ -123,7 +123,11 @@ function activeLength(bytes: Uint8Array): number {
 }
 
 function lineBreakIn(bytes: Uint8Array, start: number, end = bytes.length): number {
-  for (let index = start; index < end; index++) if (isLineBreak(bytes[index])) return index
+  for (let index = start; index < end; index++) {
+    if (isLineBreak(bytes[index])) {
+      return index
+    }
+  }
   return -1
 }
 
@@ -132,7 +136,9 @@ export const validSettingName = (name: string): boolean => /^[A-Za-z0-9_]+$/.tes
 /** Text as the game stores it. Throws for a character that does not fit in one byte. */
 export function encodeConfigText(text: string): Uint8Array {
   const bytes = latin1Bytes(text)
-  if (bytes === null) throw new ConfigEditError("unrepresentableText")
+  if (bytes === null) {
+    throw new ConfigEditError("unrepresentableText")
+  }
   return bytes
 }
 
@@ -143,8 +149,8 @@ export function tokenize(
   byteOffset = 0
 ): ConfigTokenization {
   const source = input.subarray(0, activeLength(input))
-  const tokens: ConfigToken[] = []
-  const comments: ByteSpan[] = []
+  const tokens: Array<ConfigToken> = []
+  const comments: Array<ByteSpan> = []
   let position = 0
   let used = 0
   const span = (start: number, end: number): ByteSpan => ({
@@ -160,16 +166,26 @@ export function tokenize(
     tokens.push({ span: span(start, end), value, text: latin1(value), kind, closed })
 
   for (;;) {
-    if (tokens.length === 512) return result("tooManyTokens")
+    if (tokens.length === 512) {
+      return result("tooManyTokens")
+    }
     if (tokenLimit > 0 && tokens.length === tokenLimit - 1) {
-      if (position === source.length) return result()
-      if (used + source.length - position + 1 > maxTokenBuffer) return result("tokenBufferOverflow")
+      if (position === source.length) {
+        return result()
+      }
+      if (used + source.length - position + 1 > maxTokenBuffer) {
+        return result("tokenBufferOverflow")
+      }
       add(position, source.length, source.slice(position), "remainder", true)
       return result()
     }
 
-    while (isWhitespace(source[position])) position++
-    if (position === source.length) return result()
+    while (isWhitespace(source[position])) {
+      position++
+    }
+    if (position === source.length) {
+      return result()
+    }
     if (isLineComment(source, position, dialect)) {
       comments.push(span(position, source.length))
       return result()
@@ -177,8 +193,12 @@ export function tokenize(
     if (isBlockStart(source, position)) {
       const start = position++
       // The opener and closer can overlap in /*/.
-      while (position < source.length && !(source[position] === 42 && source[position + 1] === 47)) position++
-      if (position < source.length) position += 2
+      while (position < source.length && !(source[position] === 42 && source[position + 1] === 47)) {
+        position++
+      }
+      if (position < source.length) {
+        position += 2
+      }
       comments.push(span(start, position))
       continue
     }
@@ -188,14 +208,18 @@ export function tokenize(
     let closed = true
     let value: Uint8Array
     if (quoted) {
-      const decoded: number[] = []
+      const decoded: Array<number> = []
       position++
       while (position < source.length && source[position] !== quote) {
-        if (source[position] === backslash && source[position + 1] === quote) position++
-        decoded.push(source[position++]!)
+        if (source[position] === backslash && source[position + 1] === quote) {
+          position++
+        }
+        decoded.push(source[position++])
       }
       closed = position < source.length
-      if (closed) position++
+      if (closed) {
+        position++
+      }
       value = Uint8Array.from(decoded)
     } else {
       while (
@@ -204,53 +228,76 @@ export function tokenize(
         source[position] !== quote &&
         !isLineComment(source, position, dialect) &&
         !isBlockStart(source, position)
-      )
+      ) {
         position++
+      }
       value = source.slice(start, position)
     }
 
     used += value.length + 1
-    if (used > maxTokenBuffer) return result("tokenBufferOverflow")
+    if (used > maxTokenBuffer) {
+      return result("tokenBufferOverflow")
+    }
     add(start, position, value, quoted ? "quoted" : "bare", closed)
     // The engine accepts exactly 512 tokens when the last one reaches the end of the text.
-    if (position === source.length) return result()
-    if (isWhitespace(source[position])) position++
+    if (position === source.length) {
+      return result()
+    }
+    if (isWhitespace(source[position])) {
+      position++
+    }
   }
 }
 
 /** The words from `first` on as the game joins them into one value. */
-export function combineTokens(tokens: readonly ConfigToken[], first: number, binding: boolean): Uint8Array {
+export function combineTokens(
+  tokens: ReadonlyArray<ConfigToken>,
+  first: number,
+  binding: boolean
+): Uint8Array {
   const limit = binding ? 1023 : 4095
-  if (binding && tokens.length === 3) return tokens[2]!.value.slice(0, limit)
-  const parts: (Uint8Array | number[])[] = []
+  if (binding && tokens.length === 3) {
+    return tokens[2].value.slice(0, limit)
+  }
+  const parts: Array<Uint8Array | Array<number>> = []
   let valueBytes = 0
   for (let index = first; index < tokens.length; index++) {
-    const { value } = tokens[index]!
+    const { value } = tokens[index]
     valueBytes += value.length
-    if (!binding && valueBytes > 4093) break
+    if (!binding && valueBytes > 4093) {
+      break
+    }
     const quoted = binding && value.includes(32)
-    if (quoted) parts.push([quote])
+    if (quoted) {
+      parts.push([quote])
+    }
     parts.push(value)
-    if (quoted) parts.push([quote])
-    if (index + 1 < tokens.length) parts.push([32])
+    if (quoted) {
+      parts.push([quote])
+    }
+    if (index + 1 < tokens.length) {
+      parts.push([32])
+    }
   }
   return concatBytes(...parts).slice(0, limit)
 }
 
 function assignmentStart(command: ConfigCommand, name: string): number {
   const { tokens } = command
-  if (tokens.length >= 3 && command.kind === "setting" && tokens[1]!.text.toLowerCase() === name) return 2
+  if (tokens.length >= 3 && command.kind === "setting" && tokens[1].text.toLowerCase() === name) {
+    return 2
+  }
   return tokens.length >= 2 && command.name === name ? 1 : -1
 }
 
 const changesSetting = (command: ConfigCommand, name: string): boolean =>
   command.tokens.length > 1 &&
   dynamicCommands.has(command.name) &&
-  command.tokens[1]!.text.toLowerCase() === name
+  command.tokens[1].text.toLowerCase() === name
 
-const sameValues = (command: ConfigCommand, expected: readonly Uint8Array[]): boolean =>
+const sameValues = (command: ConfigCommand, expected: ReadonlyArray<Uint8Array>): boolean =>
   command.tokens.length === expected.length &&
-  command.tokens.every((token, index) => sameBytes(token.value, expected[index]!))
+  command.tokens.every((token, index) => sameBytes(token.value, expected[index]))
 
 const spanKey = ({ start, end }: ByteSpan): string => `${start}:${end}`
 
@@ -258,31 +305,39 @@ export class ConfigDocument {
   readonly dialect: ConfigDialect
   /** The whole file, unchanged. Never write into it. */
   readonly bytes: Uint8Array
-  readonly commands: readonly ConfigCommand[]
-  readonly diagnostics: readonly ConfigDiagnostic[]
+  readonly commands: ReadonlyArray<ConfigCommand>
+  readonly diagnostics: ReadonlyArray<ConfigDiagnostic>
   /** Bytes after a NUL, which the game never reads. */
   readonly ignoredSuffix: ByteSpan | null
   readonly #activeEnd: number
-  #lines: readonly CanonicalLine[] | null | undefined
+  #lines: ReadonlyArray<CanonicalLine> | null | undefined
 
   constructor(input: Uint8Array, dialect: ConfigDialect) {
     this.dialect = dialect
     this.bytes = input.slice()
     this.#activeEnd = activeLength(input)
     const end = this.#activeEnd
-    const commands: ConfigCommand[] = []
-    const diagnostics: ConfigDiagnostic[] = []
+    const commands: Array<ConfigCommand> = []
+    const diagnostics: Array<ConfigDiagnostic> = []
     this.ignoredSuffix = end < input.length ? { start: end, end: input.length } : null
-    if (this.ignoredSuffix) diagnostics.push({ kind: "ignoredNulSuffix", span: this.ignoredSuffix })
-    if (end > maxConfigBytes) diagnostics.push({ kind: "commandBufferOverflow" })
+    if (this.ignoredSuffix) {
+      diagnostics.push({ kind: "ignoredNulSuffix", span: this.ignoredSuffix })
+    }
+    if (end > maxConfigBytes) {
+      diagnostics.push({ kind: "commandBufferOverflow" })
+    }
 
     for (let start = 0, after = 0; start < end; start = after) {
       let scan = start
       let quoted = false
       for (; scan < end; scan++) {
         const value = this.bytes[scan]
-        if (value === quote) quoted = !quoted
-        if (isLineBreak(value) || (value === semicolon && !quoted)) break
+        if (value === quote) {
+          quoted = !quoted
+        }
+        if (isLineBreak(value) || (value === semicolon && !quoted)) {
+          break
+        }
       }
       const stop = Math.min(scan, start + maxSafeLine + 1)
       after = stop < end ? stop + 1 : stop
@@ -298,11 +353,17 @@ export class ConfigDocument {
             ? "comment"
             : "empty"
       commands.push({ ...syntax, span, separator, name, kind, splitAtLimit })
-      if (splitAtLimit) diagnostics.push({ kind: "lineLimit", span, discarded: separator })
-      if (syntax.failure) diagnostics.push({ kind: "tokenizationFailure", span, failure: syntax.failure })
-      for (const token of syntax.tokens)
-        if (token.kind === "quoted" && !token.closed)
+      if (splitAtLimit) {
+        diagnostics.push({ kind: "lineLimit", span, discarded: separator })
+      }
+      if (syntax.failure) {
+        diagnostics.push({ kind: "tokenizationFailure", span, failure: syntax.failure })
+      }
+      for (const token of syntax.tokens) {
+        if (token.kind === "quoted" && !token.closed) {
           diagnostics.push({ kind: "unterminatedQuote", span: token.span })
+        }
+      }
     }
     this.commands = commands
     this.diagnostics = diagnostics
@@ -318,7 +379,7 @@ export class ConfigDocument {
   }
 
   /** Commands whose effect depends on something outside this file or on a value only the game knows. */
-  get unresolvedCommands(): ConfigCommand[] {
+  get unresolvedCommands(): Array<ConfigCommand> {
     return this.commands.filter(({ name }) => name === "exec" || name === "vstr" || dynamicCommands.has(name))
   }
 
@@ -327,13 +388,18 @@ export class ConfigDocument {
   }
 
   effectiveSettingBytes(name: string): Uint8Array | null {
-    if (!validSettingName(name)) return null
+    if (!validSettingName(name)) {
+      return null
+    }
     const wanted = name.toLowerCase()
     let value: Uint8Array | null = null
     for (const command of this.commands) {
       const first = assignmentStart(command, wanted)
-      if (first >= 0) value = combineTokens(command.tokens, first, false)
-      else if (changesSetting(command, wanted)) value = null
+      if (first >= 0) {
+        value = combineTokens(command.tokens, first, false)
+      } else if (changesSetting(command, wanted)) {
+        value = null
+      }
     }
     return value
   }
@@ -355,17 +421,24 @@ export class ConfigDocument {
 
   setSetting(name: string, value: string | Uint8Array): ConfigDocument {
     const data = typeof value === "string" ? encodeConfigText(value) : value
-    if (!validSettingName(name)) throw new ConfigEditError("invalidSettingName")
-    if (data.some((byte) => byte === 0 || isLineBreak(byte) || byte === quote) || data.at(-1) === backslash)
+    if (!validSettingName(name)) {
+      throw new ConfigEditError("invalidSettingName")
+    }
+    if (data.some((byte) => byte === 0 || isLineBreak(byte) || byte === quote) || data.at(-1) === backslash) {
       throw new ConfigEditError("unsafeValue")
+    }
 
     const spelling = concatBytes([quote], data, [quote])
     const wanted = name.toLowerCase()
     for (let index = this.commands.length - 1; index >= 0; index--) {
-      const command = this.commands[index]!
-      if (changesSetting(command, wanted)) break
+      const command = this.commands[index]
+      if (changesSetting(command, wanted)) {
+        break
+      }
       const first = assignmentStart(command, wanted)
-      if (first >= 0) return this.#replaceValue(index, first, spelling, data)
+      if (first >= 0) {
+        return this.#replaceValue(index, first, spelling, data)
+      }
     }
     return this.#insert(concatBytes(encodeConfigText(`seta ${name} `), spelling), { setting: wanted }, [
       encodeConfigText("seta"),
@@ -377,19 +450,28 @@ export class ConfigDocument {
   setBind(key: string, binding: string | Uint8Array): ConfigDocument {
     const data = typeof binding === "string" ? encodeConfigText(binding) : binding
     const number = keyNumber(key)
-    if (number === null) throw new ConfigEditError("invalidKey")
-    if (data.length > 1023) throw new ConfigEditError("bindTooLong")
-    if (data.some((byte) => byte === 0 || isLineBreak(byte)) || data.at(-1) === backslash)
+    if (number === null) {
+      throw new ConfigEditError("invalidKey")
+    }
+    if (data.length > 1023) {
+      throw new ConfigEditError("bindTooLong")
+    }
+    if (data.some((byte) => byte === 0 || isLineBreak(byte)) || data.at(-1) === backslash) {
       throw new ConfigEditError("unsafeBinding")
+    }
 
     const spelling = [quote]
     for (const byte of data) {
-      if (byte === quote) spelling.push(backslash)
+      if (byte === quote) {
+        spelling.push(backslash)
+      }
       spelling.push(byte)
     }
     spelling.push(quote)
     const existing = this.#bindingState(number)
-    if (existing) return this.#replaceValue(existing.index, 2, Uint8Array.from(spelling), data)
+    if (existing) {
+      return this.#replaceValue(existing.index, 2, Uint8Array.from(spelling), data)
+    }
     const name = keySpelling(number)
     return this.#insert(concatBytes(encodeConfigText(`bind ${name} `), spelling), { key: number }, [
       encodeConfigText("bind"),
@@ -399,27 +481,32 @@ export class ConfigDocument {
   }
 
   removeSetting(name: string): ConfigDocument {
-    if (!validSettingName(name)) throw new ConfigEditError("invalidSettingName")
+    if (!validSettingName(name)) {
+      throw new ConfigEditError("invalidSettingName")
+    }
     const wanted = name.toLowerCase()
     return this.#remove((command) => assignmentStart(command, wanted) >= 0)
   }
 
   removeBind(key: string): ConfigDocument {
     const number = keyNumber(key)
-    if (number === null) throw new ConfigEditError("invalidKey")
+    if (number === null) {
+      throw new ConfigEditError("invalidKey")
+    }
     return this.#remove(
-      ({ kind, tokens }) => kind === "bind" && tokens.length >= 3 && keyNumber(tokens[1]!.text) === number
+      ({ kind, tokens }) => kind === "bind" && tokens.length >= 3 && keyNumber(tokens[1].text) === number
     )
   }
 
   #replaceValue(index: number, first: number, spelling: Uint8Array, value: Uint8Array): ConfigDocument {
-    const command = this.commands[index]!
-    const span = { start: command.tokens[first]!.span.start, end: command.tokens.at(-1)!.span.end }
+    const command = this.commands[index]
+    const span = { start: command.tokens[first].span.start, end: command.tokens.at(-1)!.span.end }
     if (
       command.splitAtLimit ||
       command.comments.some((comment) => comment.start < span.end && span.start < comment.end)
-    )
+    ) {
       throw new ConfigEditError("lossyEdit")
+    }
     const expected = [...command.tokens.slice(0, first).map((token) => token.value), value]
     return this.#apply([{ span, replacement: spelling }], new Set([index]), [expected])
   }
@@ -427,9 +514,11 @@ export class ConfigDocument {
   #insert(
     line: Uint8Array,
     target: { setting: string } | { key: number },
-    expected: readonly Uint8Array[]
+    expected: ReadonlyArray<Uint8Array>
   ): ConfigDocument {
-    if (line.length > maxSafeLine) throw new ConfigEditError("commandTooLong")
+    if (line.length > maxSafeLine) {
+      throw new ConfigEditError("commandTooLong")
+    }
     const split = new ConfigDocument(line, this.dialect).commands
     const only = split[0]
     if (
@@ -438,16 +527,19 @@ export class ConfigDocument {
       only.span.end !== line.length ||
       only.failure ||
       !sameValues(only, expected)
-    )
+    ) {
       throw new ConfigEditError("lossyEdit")
+    }
 
     // A file in the game's own order keeps it. Any other file gets the line at its end.
     const after = this.#canonicalLines()
       ?.slice(3)
       .find((row) => {
-        const command = this.commands[row.index]!
-        const name = command.tokens[1]!.text
-        if ("key" in target) return command.kind === "setting" || keyNumber(name)! > target.key
+        const command = this.commands[row.index]
+        const name = command.tokens[1].text
+        if ("key" in target) {
+          return command.kind === "setting" || keyNumber(name)! > target.key
+        }
         return command.kind === "setting" && name.toLowerCase() > target.setting
       })
     const position = after?.span.start ?? this.#activeEnd
@@ -459,13 +551,21 @@ export class ConfigDocument {
 
   #remove(matches: (command: ConfigCommand) => boolean): ConfigDocument {
     const indices = new Set<number>()
-    for (const [index, command] of this.commands.entries()) if (matches(command)) indices.add(index)
-    if (indices.size === 0) return this
+    for (const [index, command] of this.commands.entries()) {
+      if (matches(command)) {
+        indices.add(index)
+      }
+    }
+    if (indices.size === 0) {
+      return this
+    }
     const rows = new Map(this.#canonicalLines()?.map((row) => [row.index, row.span]))
-    const edits: Edit[] = []
+    const edits: Array<Edit> = []
     for (const index of indices) {
-      const command = this.commands[index]!
-      if (command.splitAtLimit) throw new ConfigEditError("lossyEdit")
+      const command = this.commands[index]
+      if (command.splitAtLimit) {
+        throw new ConfigEditError("lossyEdit")
+      }
       edits.push({ span: rows.get(index) ?? command.span, replacement: new Uint8Array() })
     }
     return this.#apply(edits, indices, [])
@@ -473,11 +573,11 @@ export class ConfigDocument {
 
   // Read the result again and compare every other command at its shifted place before accepting an edit.
   #apply(
-    edits: readonly Edit[],
+    edits: ReadonlyArray<Edit>,
     affected: ReadonlySet<number>,
-    expected: readonly (readonly Uint8Array[])[]
+    expected: ReadonlyArray<ReadonlyArray<Uint8Array>>
   ): ConfigDocument {
-    const parts: Uint8Array[] = []
+    const parts: Array<Uint8Array> = []
     let source = 0
     for (const edit of edits) {
       parts.push(this.bytes.subarray(source, edit.span.start), edit.replacement)
@@ -485,23 +585,33 @@ export class ConfigDocument {
     }
     parts.push(this.bytes.subarray(source))
     const candidate = new ConfigDocument(concatBytes(...parts), this.dialect)
-    if (candidate.#activeEnd > maxConfigBytes) throw new ConfigEditError("commandBufferOverflow")
+    if (candidate.#activeEnd > maxConfigBytes) {
+      throw new ConfigEditError("commandBufferOverflow")
+    }
 
     const bySpan = new Map(candidate.commands.map((command) => [spanKey(command.span), command]))
     const matched = new Set<string>()
     let nextEdit = 0
     let shift = 0
     for (const [index, command] of this.commands.entries()) {
-      if (affected.has(index)) continue
-      for (let edit = edits[nextEdit]; edit && edit.span.end <= command.span.start; edit = edits[++nextEdit])
+      if (affected.has(index)) {
+        continue
+      }
+      for (
+        let edit = edits[nextEdit];
+        edit && edit.span.end <= command.span.start;
+        edit = edits[++nextEdit]
+      ) {
         shift += edit.replacement.length - (edit.span.end - edit.span.start)
+      }
       // Removing a whole line can take the empty command between CR and LF with it.
       if (
         command.span.start === command.span.end &&
         nextEdit < edits.length &&
-        edits[nextEdit]!.span.start <= command.span.start
-      )
+        edits[nextEdit].span.start <= command.span.start
+      ) {
         continue
+      }
       const key = spanKey({ start: command.span.start + shift, end: command.span.end + shift })
       const match = bySpan.get(key)
       if (
@@ -512,55 +622,71 @@ export class ConfigDocument {
           match,
           command.tokens.map((token) => token.value)
         )
-      )
+      ) {
         throw new ConfigEditError("lossyEdit")
+      }
       matched.add(key)
     }
 
     const changed = candidate.commands.filter(
       ({ span }) => span.end > span.start && !matched.has(spanKey(span))
     )
-    if (changed.length !== expected.length) throw new ConfigEditError("lossyEdit")
+    if (changed.length !== expected.length) {
+      throw new ConfigEditError("lossyEdit")
+    }
     for (const [index, command] of changed.entries()) {
-      if (command.span.end - command.span.start > maxSafeLine) throw new ConfigEditError("commandTooLong")
-      if (command.failure || !sameValues(command, expected[index]!)) throw new ConfigEditError("lossyEdit")
+      if (command.span.end - command.span.start > maxSafeLine) {
+        throw new ConfigEditError("commandTooLong")
+      }
+      if (command.failure || !sameValues(command, expected[index])) {
+        throw new ConfigEditError("lossyEdit")
+      }
     }
     return candidate
   }
 
-  #canonicalLines(): readonly CanonicalLine[] | null {
-    if (this.#lines === undefined) this.#lines = this.#readCanonicalLines()
+  #canonicalLines(): ReadonlyArray<CanonicalLine> | null {
+    if (this.#lines === undefined) {
+      this.#lines = this.#readCanonicalLines()
+    }
     return this.#lines
   }
 
-  #readCanonicalLines(): CanonicalLine[] | null {
-    if (this.diagnostics.length > 0) return null
+  #readCanonicalLines(): Array<CanonicalLine> | null {
+    if (this.diagnostics.length > 0) {
+      return null
+    }
     const { bytes, commands } = this
-    const rows: CanonicalLine[] = []
+    const rows: Array<CanonicalLine> = []
     let index = 0
     for (let start = 0, end = 0; start < bytes.length; start = end) {
       const lineBreak = lineBreakIn(bytes, start)
       const contentEnd = lineBreak < 0 ? bytes.length : lineBreak
       const span = commands[index]?.span
-      if (!span || span.start !== start || span.end !== contentEnd) return null
+      if (!span || span.start !== start || span.end !== contentEnd) {
+        return null
+      }
       end = contentEnd
-      if (end < bytes.length) end += bytes[end] === 13 && bytes[end + 1] === 10 ? 2 : 1
+      if (end < bytes.length) {
+        end += bytes[end] === 13 && bytes[end + 1] === 10 ? 2 : 1
+      }
       rows.push({ span: { start, end }, index })
       index += end - contentEnd === 2 ? 2 : 1
     }
-    const lineText = (row: CanonicalLine): string => latin1(this.commandBytes(commands[row.index]!))
+    const lineText = (row: CanonicalLine): string => latin1(this.commandBytes(commands[row.index]))
     if (
       rows.length < 3 ||
-      lineText(rows[0]!) !== header ||
-      lineText(rows[1]!) !== "unbindall" ||
-      lineText(rows[2]!) !== "unbindall"
-    )
+      lineText(rows[0]) !== header ||
+      lineText(rows[1]) !== "unbindall" ||
+      lineText(rows[2]) !== "unbindall"
+    ) {
       return null
+    }
 
     let lastKey = -1
     let lastName: string | null = null
     for (const row of rows.slice(3)) {
-      const { tokens, comments } = commands[row.index]!
+      const { tokens, comments } = commands[row.index]
       const [verb, target, value] = tokens
       if (
         tokens.length !== 3 ||
@@ -572,11 +698,14 @@ export class ConfigDocument {
         value.kind !== "quoted" ||
         !value.closed ||
         comments.length > 0
-      )
+      ) {
         return null
+      }
       if (verb.text === "bind") {
         const key = keyNumber(target.text)
-        if (lastName !== null || key === null || key <= lastKey || value.value.length > 1023) return null
+        if (lastName !== null || key === null || key <= lastKey || value.value.length > 1023) {
+          return null
+        }
         lastKey = key
       } else if (verb.text === "seta") {
         const name = target.text.toLowerCase()
@@ -584,32 +713,41 @@ export class ConfigDocument {
           !validSettingName(target.text) ||
           (lastName !== null && compareText(name, lastName) <= 0) ||
           value.value.includes(quote)
-        )
+        ) {
           return null
+        }
         lastName = name
-      } else return null
+      } else {
+        return null
+      }
       const spelling = latin1(bytes.subarray(value.span.start, value.span.end))
-      if (lineText(row) !== `${verb.text} ${target.text} ${spelling}`) return null
+      if (lineText(row) !== `${verb.text} ${target.text} ${spelling}`) {
+        return null
+      }
     }
     return rows
   }
 
-  #lineEnding(): readonly number[] {
+  #lineEnding(): ReadonlyArray<number> {
     const first = lineBreakIn(this.bytes, 0, this.#activeEnd)
-    if (first < 0 || this.bytes[first] === 10) return [10]
+    if (first < 0 || this.bytes[first] === 10) {
+      return [10]
+    }
     return first + 1 < this.#activeEnd && this.bytes[first + 1] === 10 ? [13, 10] : [13]
   }
 
   #bindingState(key: number): { value: Uint8Array; index: number } | null {
     for (let index = this.commands.length - 1; index >= 0; index--) {
-      const { kind, tokens } = this.commands[index]!
+      const { kind, tokens } = this.commands[index]
       if (
         kind === "unbindall" ||
-        (kind === "unbind" && tokens.length === 2 && keyNumber(tokens[1]!.text, false) === key)
-      )
+        (kind === "unbind" && tokens.length === 2 && keyNumber(tokens[1].text, false) === key)
+      ) {
         break
-      if (kind === "bind" && tokens.length >= 3 && keyNumber(tokens[1]!.text) === key)
+      }
+      if (kind === "bind" && tokens.length >= 3 && keyNumber(tokens[1].text) === key) {
         return { value: combineTokens(tokens, 2, true), index }
+      }
     }
     return null
   }
@@ -642,9 +780,15 @@ const keyNames: ReadonlyMap<string, number> = (() => {
     ["semicolon", 59],
     ["command", 150],
   ])
-  for (let index = 1; index <= 15; index++) names.set(`f${index}`, 166 + index)
-  for (let index = 1; index <= 5; index++) names.set(`mouse${index}`, 199 + index)
-  for (let index = 1; index <= 16; index++) names.set(`aux${index}`, 206 + index)
+  for (let index = 1; index <= 15; index++) {
+    names.set(`f${index}`, 166 + index)
+  }
+  for (let index = 1; index <= 5; index++) {
+    names.set(`mouse${index}`, 199 + index)
+  }
+  for (let index = 1; index <= 16; index++) {
+    names.set(`aux${index}`, 206 + index)
+  }
   const keypad = [
     "home",
     "uparrow",
@@ -665,11 +809,15 @@ const keyNames: ReadonlyMap<string, number> = (() => {
     "star",
     "equals",
   ]
-  for (const [index, name] of keypad.entries()) names.set(`kp_${name}`, 182 + index)
+  for (const [index, name] of keypad.entries()) {
+    names.set(`kp_${name}`, 182 + index)
+  }
   const extended = [
     181, 191, 223, 224, 225, 228, 229, 230, 231, 232, 233, 236, 241, 242, 243, 246, 248, 249, 250, 252,
   ]
-  for (const [index, code] of extended.entries()) names.set(String(code), 128 + index)
+  for (const [index, code] of extended.entries()) {
+    names.set(String(code), 128 + index)
+  }
   return names
 })()
 const keySpellings: ReadonlyMap<number, string> = new Map(
@@ -680,16 +828,23 @@ const hexDigit = (digit: string): number => (/[0-9a-f]/.test(digit) ? Number.par
 
 /** The game's number for a key name. Capital letters count as small ones unless `folding` is off. */
 export function keyNumber(name: string, folding = true): number | null {
-  if (latin1Bytes(name) === null) return null
+  if (latin1Bytes(name) === null) {
+    return null
+  }
   let value: number | null
-  if (name.length === 1) value = name.charCodeAt(0) < 128 ? name.charCodeAt(0) : null
-  else if (name.length === 4 && name.startsWith("0x"))
+  if (name.length === 1) {
+    value = name.charCodeAt(0) < 128 ? name.charCodeAt(0) : null
+  } else if (name.length === 4 && name.startsWith("0x")) {
     value = hexDigit(name.charAt(2)) * 16 + hexDigit(name.charAt(3))
-  else value = keyNames.get(name.toLowerCase()) ?? null
+  } else {
+    value = keyNames.get(name.toLowerCase()) ?? null
+  }
   return folding && value !== null && value >= 65 && value <= 90 ? value + 32 : value
 }
 
 export function keySpelling(key: number): string {
-  if (key > 32 && key < 127 && key !== quote && key !== semicolon) return String.fromCharCode(key)
+  if (key > 32 && key < 127 && key !== quote && key !== semicolon) {
+    return String.fromCharCode(key)
+  }
   return keySpellings.get(key) ?? `0x${key.toString(16).padStart(2, "0")}`
 }

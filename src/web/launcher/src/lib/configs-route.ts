@@ -8,7 +8,7 @@ import { configsHash, loadoutsHash } from "./configs-door.ts"
 export const configsTabs = ["settings", "binds", "checkup", "history"] as const
 export type ConfigsTab = (typeof configsTabs)[number]
 
-const filters: readonly ConfigSetupFilter[] = ["featured", "classic", "cod2x", "modern", "all"]
+const filters: ReadonlyArray<ConfigSetupFilter> = ["featured", "classic", "cod2x", "modern", "all"]
 
 export type ConfigsRoute =
   | {
@@ -25,9 +25,15 @@ export type ConfigsPlace = ConfigsRoute["place"]
 
 export function configsRoute(hash: string): ConfigsRoute {
   const [place, id, tab, match] = hash.slice(configsHash.length + 1).split("/")
-  if (place === "checker" || place === "saved") return { place }
-  if (place === "setup" && id !== undefined && isDirectoryId(id)) return { place, id }
-  if (place !== "loadout") return { place: "setups", filter: filters.find((known) => known === id) ?? null }
+  if (place === "checker" || place === "saved") {
+    return { place }
+  }
+  if (place === "setup" && id !== undefined && isDirectoryId(id)) {
+    return { place, id }
+  }
+  if (place !== "loadout") {
+    return { place: "setups", filter: filters.find((known) => known === id) ?? null }
+  }
   return {
     place,
     id: id !== undefined && isProfileId(id) ? id : null,

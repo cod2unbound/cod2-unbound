@@ -248,7 +248,7 @@ function SuggestionCard({
   top: boolean
   /** Whether its Apply is the one gold button of the page. */
   gold: boolean
-  changes: readonly string[]
+  changes: ReadonlyArray<string>
   running: boolean
   onLater: () => void
   onApply: () => void

@@ -21,9 +21,9 @@ const nothing: ReadonlyMap<number, Uint8Array> = new Map()
  * A build with CoD2x opens only the game's own archives there. The game in a browser starts in English.
  */
 export function searched<Item extends { readonly name: string }>(
-  items: readonly Item[],
+  items: ReadonlyArray<Item>,
   dialect: ConfigDialect
-): readonly Item[] {
+): ReadonlyArray<Item> {
   const upper = ({ name }: Item): string => name.toUpperCase()
   const language = ({ name }: Item): boolean => name.startsWith("localized_")
   return items
@@ -44,11 +44,15 @@ async function readKeys(
 ): Promise<ReadonlyMap<number, Uint8Array>> {
   const found = new Map<string, Uint8Array>()
   for (const archive of searched(await mainArchives(env), dialect)) {
-    if (gameKeyFiles.every((name) => found.has(name))) break
+    if (gameKeyFiles.every((name) => found.has(name))) {
+      break
+    }
     const directory = await IwdDirectory.open(await archive.open())
     for (const name of gameKeyFiles) {
       const text = found.has(name) ? null : await directory?.text(name)
-      if (text) found.set(name, encodeConfigText(text))
+      if (text) {
+        found.set(name, encodeConfigText(text))
+      }
     }
   }
   return gameKeys(found, dialect)
@@ -71,7 +75,9 @@ export class GameKeys {
   }
 
   async look(dialect: ConfigDialect): Promise<void> {
-    if (this.#dialect === dialect && this.state.phase !== "missing") return
+    if (this.#dialect === dialect && this.state.phase !== "missing") {
+      return
+    }
     this.#dialect = dialect
     let keys = nothing
     try {
@@ -79,8 +85,12 @@ export class GameKeys {
     } catch {
       // Without its files the page only knows what the loadout says itself.
     }
-    if (this.#dialect !== dialect) return
+    if (this.#dialect !== dialect) {
+      return
+    }
     this.state = { phase: keys.size > 0 ? "found" : "missing", keys }
-    for (const listener of this.#listeners) listener()
+    for (const listener of this.#listeners) {
+      listener()
+    }
   }
 }

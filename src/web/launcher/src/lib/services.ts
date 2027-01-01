@@ -34,11 +34,14 @@ export function crashService(text: string | undefined): CrashService | null {
     url.password ||
     url.search ||
     url.hash
-  )
+  ) {
     return null
+  }
   const place = url.pathname.split("/").filter(Boolean)
   const project = place.pop() ?? ""
-  if (!/^\d{1,20}$/.test(project)) return null
+  if (!/^\d{1,20}$/.test(project)) {
+    return null
+  }
   const endpoint = new URL(["", ...place, "api", project, "envelope", ""].join("/"), url.origin)
   // In the address and not in a header, so that the browser doesn't have to ask the service first.
   endpoint.search = new URLSearchParams({
@@ -51,8 +54,12 @@ export function crashService(text: string | undefined): CrashService | null {
 
 /** `standIn` replaces the real service, on this computer only. */
 export function usageService(key: string | undefined, standIn = ""): UsageService | null {
-  if (!/^phc_[A-Za-z0-9_-]{1,200}$/.test(key ?? "") || key === undefined) return null
-  if (standIn === "") return { key, endpoint: "https://eu.i.posthog.com/batch/" }
+  if (!/^phc_[A-Za-z0-9_-]{1,200}$/.test(key ?? "") || key === undefined) {
+    return null
+  }
+  if (standIn === "") {
+    return { key, endpoint: "https://eu.i.posthog.com/batch/" }
+  }
   const url = parsed(standIn)
   return url !== null && allowed(url) && loopback(url)
     ? { key, endpoint: new URL("/batch/", url).href }

@@ -43,14 +43,18 @@ export function Rotation({ hosting, server }: { hosting: Hosting; server: Hosted
 
   // Moving a tile takes it out of the page for a moment, and its focus with it.
   useEffect(() => {
-    if (!refocus.current) return
+    if (!refocus.current) {
+      return
+    }
     refocus.current = false
     const place = server.maps.indexOf(moved)
     list.current?.querySelectorAll<HTMLElement>("[data-map]")[place]?.focus()
   }, [moved, server.maps])
 
   function move(map: string, place: number, keyboard = false) {
-    if (hosting.moveMap(map, place) === null) return
+    if (hosting.moveMap(map, place) === null) {
+      return
+    }
     refocus.current = keyboard
     setMoved(map)
   }
@@ -91,12 +95,16 @@ export function Rotation({ hosting, server }: { hosting: Hosting; server: Hosted
                     setOver(null)
                   }}
                   onDragOver={(event) => {
-                    if (dragged === null) return
+                    if (dragged === null) {
+                      return
+                    }
                     event.preventDefault()
                     setOver(index)
                   }}
                   onDrop={(event) => {
-                    if (dragged === null) return
+                    if (dragged === null) {
+                      return
+                    }
                     event.preventDefault()
                     move(dragged, index)
                   }}
@@ -107,10 +115,13 @@ export function Rotation({ hosting, server }: { hosting: Hosting; server: Hosted
                       event.ctrlKey ||
                       event.metaKey ||
                       event.shiftKey
-                    )
+                    ) {
                       return
+                    }
                     const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
-                    if (step === undefined) return
+                    if (step === undefined) {
+                      return
+                    }
                     event.preventDefault()
                     move(map, index + step, true)
                   }}
@@ -224,7 +235,7 @@ function Picks({
   add,
   custom = false,
 }: {
-  maps: { map: string; second: string }[]
+  maps: Array<{ map: string; second: string }>
   title: (map: string) => string
   add: (map: string) => void
   custom?: boolean
@@ -242,7 +253,9 @@ function Picks({
             // The tile goes away: its neighbour takes the focus, so that several can be added in a row.
             const tiles = event.currentTarget.parentElement?.children
             const next = tiles?.[index + 1] ?? tiles?.[index - 1]
-            if (next instanceof HTMLElement) next.focus({ preventScroll: true })
+            if (next instanceof HTMLElement) {
+              next.focus({ preventScroll: true })
+            }
             add(map)
           }}
           className="flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-banner border border-transparent p-1.5 text-start outline-none hover:border-selection-stroke hover:bg-selection focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-ring/75"

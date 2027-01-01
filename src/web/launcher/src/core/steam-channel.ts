@@ -25,7 +25,7 @@ export const steamPublicKey: Uint8Array<ArrayBuffer> = Uint8Array.from(steamKey.
   parseInt(pair, 16)
 )
 
-const magic = 0x31305456 // "VT01"
+const magic = 0x31_30_54_56 // "VT01"
 const requestType = 1303
 const responseType = 1304
 const resultType = 1305
@@ -35,10 +35,12 @@ const longestMessage = 8 * 1024 * 1024
 const view = (bytes: Uint8Array): DataView => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
 
 export function crc32(bytes: Uint8Array): number {
-  let sum = 0xffffffff
+  let sum = 0xff_ff_ff_ff
   for (const byte of bytes) {
     sum ^= byte
-    for (let bit = 0; bit < 8; bit++) sum = (sum >>> 1) ^ (0xedb88320 & -(sum & 1))
+    for (let bit = 0; bit < 8; bit++) {
+      sum = (sum >>> 1) ^ (0xed_b8_83_20 & -(sum & 1))
+    }
   }
   return ~sum >>> 0
 }
@@ -57,8 +59,9 @@ export async function openSealed(
   key: CryptoKey,
   sealed: Uint8Array
 ): Promise<{ plain: Uint8Array<ArrayBuffer>; iv: Uint8Array<ArrayBuffer> }> {
-  if (sealed.length < 32 || sealed.length % 16 !== 0)
+  if (sealed.length < 32 || sealed.length % 16 !== 0) {
     throw new ChannelError("Sealed bytes have a wrong length")
+  }
   const first = sealed.slice(0, 16)
   // A second block that opens to nothing but padding, so the browser accepts the first one alone.
   const padding = await encryptBlock(
@@ -112,8 +115,9 @@ export class SteamChannel {
         asked.getUint32(0, true) !== requestType ||
         asked.getUint32(headerSize, true) !== 1 ||
         asked.getUint32(headerSize + 4, true) !== 1
-      )
+      ) {
         throw new ChannelError("Steam didn’t offer the channel this page needs")
+      }
       const challenge = request.slice(headerSize + 8)
       const wrapping = await crypto.subtle.importKey(
         "spki",
@@ -152,8 +156,9 @@ export class SteamChannel {
         result.length < headerSize + 4 ||
         view(result).getUint32(0, true) !== resultType ||
         view(result).getUint32(headerSize, true) !== 1
-      )
+      ) {
         throw new ChannelError("Steam refused the channel")
+      }
       const channel = new SteamChannel(pipe, key, proof)
       void channel.#read(frames)
       return channel
@@ -167,7 +172,9 @@ export class SteamChannel {
 
   send(message: Uint8Array): Promise<void> {
     this.#sending = this.#sending.then(async () => {
-      if (this.#ended) throw new ChannelError("The channel to Steam is closed")
+      if (this.#ended) {
+        throw new ChannelError("The channel to Steam is closed")
+      }
       const random = crypto.getRandomValues(new Uint8Array(3))
       const iv = concatBytes(await this.#checksum(random, message), random) as Uint8Array<ArrayBuffer>
       const body = await crypto.subtle.encrypt({ name: "AES-CBC", iv }, this.#key, message.slice())
@@ -197,9 +204,12 @@ export class SteamChannel {
       for (;;) {
         const { plain, iv } = await openSealed(this.#key, await frames.next())
         const expected = await this.#checksum(iv.subarray(13), plain)
-        if (expected.reduce((wrong, byte, index) => wrong | (byte ^ iv[index]!), 0) !== 0)
+        if (expected.reduce((wrong, byte, index) => wrong | (byte ^ iv[index]), 0) !== 0) {
           throw new ChannelError("A message was changed on its way")
-        if (this.#ended) return
+        }
+        if (this.#ended) {
+          return
+        }
         this.received?.(plain)
       }
     } catch (error) {
@@ -208,7 +218,9 @@ export class SteamChannel {
   }
 
   #end(reason: Error | null): void {
-    if (this.#ended) return
+    if (this.#ended) {
+      return
+    }
     this.#ended = true
     this.#pipe.close()
     this.closed?.(reason)
@@ -225,7 +237,7 @@ function framed(payload: Uint8Array): Uint8Array<ArrayBuffer> {
 
 /** Cuts what arrives into the pieces Steam sent. */
 class Frames {
-  readonly #whole: Uint8Array[] = []
+  readonly #whole: Array<Uint8Array> = []
   #rest: Uint8Array = new Uint8Array()
   #waiting: { done: (frame: Uint8Array) => void; failed: (error: Error) => void } | null = null
   #failure: Error | null = null
@@ -237,15 +249,21 @@ class Frames {
 
   next(): Promise<Uint8Array> {
     const frame = this.#whole.shift()
-    if (frame) return Promise.resolve(frame)
-    if (this.#failure) return Promise.reject(this.#failure)
+    if (frame) {
+      return Promise.resolve(frame)
+    }
+    if (this.#failure) {
+      return Promise.reject(this.#failure)
+    }
     return new Promise((done, failed) => {
       this.#waiting = { done, failed }
     })
   }
 
   #add(bytes: Uint8Array): void {
-    if (this.#failure) return
+    if (this.#failure) {
+      return
+    }
     let rest = this.#rest.length ? concatBytes(this.#rest, bytes) : bytes
     while (rest.length >= 8) {
       const length = view(rest).getUint32(0, true)
@@ -253,13 +271,18 @@ class Frames {
         this.#fail(new ChannelError("That isn’t Steam’s connection"))
         return
       }
-      if (rest.length < 8 + length) break
+      if (rest.length < 8 + length) {
+        break
+      }
       const frame = rest.slice(8, 8 + length)
       rest = rest.subarray(8 + length)
       const waiting = this.#waiting
       this.#waiting = null
-      if (waiting) waiting.done(frame)
-      else this.#whole.push(frame)
+      if (waiting) {
+        waiting.done(frame)
+      } else {
+        this.#whole.push(frame)
+      }
     }
     this.#rest = rest.slice()
   }

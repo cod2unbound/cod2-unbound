@@ -43,7 +43,9 @@ export function Jump({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) onClose()
+        if (!open) {
+          onClose()
+        }
       }}
     >
       <DialogContent
@@ -78,7 +80,9 @@ export function Jump({
                 setAt((at + step + results.length) % results.length)
               }
               const spec = results[at]
-              if (event.key === "Enter" && spec) onPick(spec)
+              if (event.key === "Enter" && spec) {
+                onPick(spec)
+              }
             }}
             className="min-w-0 flex-1 border-0 bg-transparent p-0 text-subhead text-foreground outline-none placeholder:text-tertiary"
           />

@@ -45,13 +45,14 @@ const down = ({ y, scale }: View, { height }: Size, north: number): number => (y
 
 /** The plan's edges, or without a plan those of all places that are known. */
 export function boundsOf(part: PartPlaces, plan: MapPlan | null): Bounds {
-  if (plan)
+  if (plan) {
     return {
       west: plan.left,
       east: plan.left + plan.width * plan.unit,
       south: plan.top - plan.height * plan.unit,
       north: plan.top,
     }
+  }
   let [west, east, south, north] = [Infinity, -Infinity, Infinity, -Infinity]
   const take = (x: number, y: number): void => {
     west = Math.min(west, x)
@@ -59,12 +60,16 @@ export function boundsOf(part: PartPlaces, plan: MapPlan | null): Bounds {
     south = Math.min(south, y)
     north = Math.max(north, y)
   }
-  for (const { x, y } of [...part.players.values(), ...part.flights])
-    for (const [index, value] of x.entries()) take(value, y[index] ?? 0)
+  for (const { x, y } of [...part.players.values(), ...part.flights]) {
+    for (const [index, value] of x.entries()) {
+      take(value, y[index] ?? 0)
+    }
+  }
   for (const {
     at: [x, y],
-  } of part.marks)
+  } of part.marks) {
     take(x, y)
+  }
   const edge = 256
   return west > east
     ? { west: -1024, east: 1024, south: -1024, north: 1024 }
@@ -90,7 +95,9 @@ export function zoomed(
   at = { x: size.width / 2, y: size.height / 2 }
 ): View {
   const scale = Math.min(whole.scale * 16, Math.max(whole.scale, view.scale * factor))
-  if (scale === whole.scale) return whole
+  if (scale === whole.scale) {
+    return whole
+  }
   const east = view.x + (at.x - size.width / 2) / view.scale,
     north = view.y - (at.y - size.height / 2) / view.scale
   return { x: east - (at.x - size.width / 2) / scale, y: north + (at.y - size.height / 2) / scale, scale }
@@ -116,7 +123,9 @@ export function groundPicture(plan: MapPlan, theme: Theme, upper: boolean): HTML
   canvas.width = plan.width
   canvas.height = plan.height
   const context = canvas.getContext("2d")
-  if (!context) return canvas
+  if (!context) {
+    return canvas
+  }
   const image = context.createImageData(plan.width, plan.height)
   const tones = Array.from({ length: 256 }, (_, value) => groundTone(value, theme)),
     outside = mapTones[theme].outside
@@ -165,7 +174,7 @@ export function drawGround(
     return
   }
   // Without a picture a plain grid says how far things are apart.
-  context.strokeStyle = theme === "dark" ? toned(0xffffff, 0.05) : toned(0x504628, 0.1)
+  context.strokeStyle = theme === "dark" ? toned(0xff_ff_ff, 0.05) : toned(0x50_46_28, 0.1)
   context.lineWidth = 1
   context.beginPath()
   const step = 256
@@ -206,7 +215,7 @@ export interface Moment {
 
 /** One drawing: where the players are on the canvas, and which names stood above (true) or below their marks. */
 export interface Drawing {
-  readonly spots: readonly Spot[]
+  readonly spots: ReadonlyArray<Spot>
   readonly names: ReadonlyMap<number, boolean>
 }
 
@@ -254,11 +263,11 @@ class Pen {
   }
 
   line(
-    points: readonly (readonly [number, number])[],
+    points: ReadonlyArray<readonly [number, number]>,
     tone: number,
     width: number,
     cover = 1,
-    dash: readonly number[] = []
+    dash: ReadonlyArray<number> = []
   ): void {
     const context = this.#context
     context.strokeStyle = toned(tone, cover)
@@ -266,7 +275,9 @@ class Pen {
     context.lineCap = "round"
     context.setLineDash([...dash])
     context.beginPath()
-    for (const [x, y] of points) context.lineTo(x, y)
+    for (const [x, y] of points) {
+      context.lineTo(x, y)
+    }
     context.stroke()
     context.setLineDash([])
   }
@@ -311,7 +322,7 @@ class Pen {
     tone: number,
     width: number,
     cover = 1,
-    dash: readonly number[] = []
+    dash: ReadonlyArray<number> = []
   ): void {
     const context = this.#context
     context.strokeStyle = toned(tone, cover)
@@ -380,7 +391,9 @@ class Pen {
       context.lineTo(x, y + radius)
       context.lineTo(x - radius, y)
       context.closePath()
-    } else context.arc(x, y, radius, 0, 2 * Math.PI)
+    } else {
+      context.arc(x, y, radius, 0, 2 * Math.PI)
+    }
     context.lineWidth = 2
     context.fillStyle = isHollow ? toned(this.tones.halo, 0.55) : css(tone)
     context.fill()
@@ -409,17 +422,18 @@ class Pen {
   }
 
   /** The older a step, the fainter. */
-  trail(pieces: readonly (readonly Trailed[])[], tone: number): void {
+  trail(pieces: ReadonlyArray<ReadonlyArray<Trailed>>, tone: number): void {
     for (const piece of pieces) {
       let before: Trailed | null = null
       for (const step of piece) {
-        if (before)
+        if (before) {
           this.line(
             [this.place(before.at), this.place(step.at)],
             tone,
             3,
             0.12 + 0.6 * (1 - Math.min(1, step.ago / placeRules.trail))
           )
+        }
         before = step
       }
     }
@@ -428,10 +442,14 @@ class Pen {
 
 function drawSites(pen: Pen, { index, time }: Pick<Moment, "index" | "time">): void {
   for (const { what, at } of index.marks(time)) {
-    if (what === "bomb") continue
+    if (what === "bomb") {
+      continue
+    }
     const [x, y] = pen.place(at)
     pen.ring([x, y], 15, pen.tones.site, 1.5, 0.5, [4, 3])
-    if (what !== "mark") pen.letter(what === "siteA" ? "A" : "B", x, y + 4.5, pen.tones.site, 0.6)
+    if (what !== "mark") {
+      pen.letter(what === "siteA" ? "A" : "B", x, y + 4.5, pen.tones.site, 0.6)
+    }
   }
 }
 
@@ -452,7 +470,11 @@ export function drawMoment(
 
   const shown = index.players(time).filter(({ player }) => !hidden.has(player))
   const dead = shown.filter(({ presence, at }) => presence === "dead" && at !== null)
-  for (const { at, side } of dead) if (at) pen.cross(pen.place(at), 5, toneOf(tones, side), 2.4, 0.55)
+  for (const { at, side } of dead) {
+    if (at) {
+      pen.cross(pen.place(at), 5, toneOf(tones, side), 2.4, 0.55)
+    }
+  }
 
   const here = shown.flatMap((mark) =>
     mark.at === null || mark.presence === "dead"
@@ -461,13 +483,18 @@ export function drawMoment(
   )
   for (const { mark, isAbove } of here) {
     const draw = (): void => pen.trail(index.trail(mark.player, time), toneOf(tones, mark.side))
-    if (isUpper && !isAbove) pen.faint(0.5, draw)
-    else draw()
+    if (isUpper && !isAbove) {
+      pen.faint(0.5, draw)
+    } else {
+      draw()
+    }
   }
 
-  const wishes: Named[] = []
+  const wishes: Array<Named> = []
   for (const { victim, attacker, victimAt, attackerAt } of index.recent(time, placeRules.killLine)) {
-    if (victimAt === null || hidden.has(victim)) continue
+    if (victimAt === null || hidden.has(victim)) {
+      continue
+    }
     const fallen = pen.place(victimAt),
       side = shown.find(({ player }) => player === victim)?.side ?? "none"
     if (attackerAt !== null && attacker !== null && attacker !== victim && !hidden.has(attacker)) {
@@ -496,7 +523,7 @@ export function drawMoment(
   }
 
   for (const { at, way } of index.flights(time)) {
-    for (const piece of way)
+    for (const piece of way) {
       pen.line(
         piece.map((step) => pen.place(step.at)),
         tones.text,
@@ -504,10 +531,14 @@ export function drawMoment(
         0.8,
         [1, 5]
       )
+    }
     pen.dot(pen.place(at), 4, tones.text, 1.5)
   }
-  for (const { what, at } of index.marks(time))
-    if (what === "bomb") pen.diamond(pen.place(at), 8, tones.bomb, 1.5)
+  for (const { what, at } of index.marks(time)) {
+    if (what === "bomb") {
+      pen.diamond(pen.place(at), 8, tones.bomb, 1.5)
+    }
+  }
 
   const players = here.map(({ mark, at, isAbove }): Drawn => {
     const floor = isUpper === isAbove ? "" : isAbove ? " ↑" : " ↓"
@@ -520,7 +551,9 @@ export function drawMoment(
       isRecorder: mark.player === index.part.recorder,
     }
   })
-  for (const player of players) pen.faint(player.isFaint ? 0.5 : 1, () => drawPlayer(pen, player))
+  for (const player of players) {
+    pen.faint(player.isFaint ? 0.5 : 1, () => drawPlayer(pen, player))
+  }
   for (const {
     mark,
     spot: [x, y],
@@ -551,11 +584,15 @@ export function drawMoment(
   const placed = placeNames(wishes, before)
   for (const { player, x, y, lines, name, look, tone, word, isFaint } of wishes) {
     const isAbove = placed.get(player)
-    if (isAbove === undefined) continue
+    if (isAbove === undefined) {
+      continue
+    }
     const line = isAbove ? y - 17 - 14 * (lines - 1) : y + 25
     pen.faint(isFaint ? 0.5 : 1, () => {
       pen.word(name, x, line, tone, look)
-      if (word !== "") pen.word(word, x, line + 14, tone, font(11, 400))
+      if (word !== "") {
+        pen.word(word, x, line + 14, tone, font(11, 400))
+      }
     })
   }
   return { spots: players.map(({ mark, spot: [x, y] }) => ({ player: mark.player, x, y })), names: placed }
@@ -581,10 +618,16 @@ interface Drawn {
 function drawPlayer(pen: Pen, { mark, spot, isFollowed, isRecorder }: Drawn): void {
   const { tones } = pen,
     isLost = mark.presence === "lost"
-  if (isFollowed) pen.ring(spot, 16, tones.bomb, 2)
-  if (!isLost) pen.arrow(spot, mark.look, toneOf(tones, mark.side))
+  if (isFollowed) {
+    pen.ring(spot, 16, tones.bomb, 2)
+  }
+  if (!isLost) {
+    pen.arrow(spot, mark.look, toneOf(tones, mark.side))
+  }
   pen.player(spot, mark.side, isLost)
-  if (isRecorder && !isLost) pen.dot(spot, 2.6, tones.halo)
+  if (isRecorder && !isLost) {
+    pen.dot(spot, 2.6, tones.halo)
+  }
 }
 
 // ---- A heat map --------------------------------------------------------------------------------------------
@@ -608,10 +651,14 @@ export function drawHeat(
     const column = index % heat.columns,
       row = Math.floor(index / heat.columns),
       color = colors[strength]
-    if (strength === 0 || !color || (isDotted && (column + row) % 2 === 1)) continue
+    if (strength === 0 || !color || (isDotted && (column + row) % 2 === 1)) {
+      continue
+    }
     const x = across(view, size, heat.left + column * placeRules.cell),
       y = down(view, size, heat.top - row * placeRules.cell)
-    if (x > size.width || y > size.height || x + cell < 0 || y + cell < 0) continue
+    if (x > size.width || y > size.height || x + cell < 0 || y + cell < 0) {
+      continue
+    }
     context.fillStyle = toned(color.tone, color.cover / 255)
     if (isDotted) {
       context.beginPath()
@@ -626,8 +673,9 @@ export function drawHeat(
   drawSites(pen, sites)
   for (const at of kind === "places" ? [] : heat.points) {
     const spot = pen.place(at)
-    if (kind === "kills") pen.dot(spot, 3.5, pen.tones.text, 1.5)
-    else {
+    if (kind === "kills") {
+      pen.dot(spot, 3.5, pen.tones.text, 1.5)
+    } else {
       pen.cross(spot, 4, pen.tones.halo, 5)
       pen.cross(spot, 4, pen.tones.text, 2)
     }

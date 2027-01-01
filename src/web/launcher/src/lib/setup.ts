@@ -5,12 +5,14 @@
 import { missingFiles, room } from "./attention.ts"
 import type { LauncherSettings } from "./settings.ts"
 import { pageEnv } from "./env.ts"
-import { FolderFaultsError, hasArchives, requireArchives, type FolderFaults } from "./game-archives.ts"
+import { FolderFaultsError, hasArchives, requireArchives } from "./game-archives.ts"
+import type { FolderFaults } from "./game-archives.ts"
 import { bytes } from "./game-data.ts"
 import { normalizeKey, validKey } from "./key.ts"
 import { loadoutChoices, unnamed } from "./loadouts.ts"
 import type { ReadyFiles } from "./setup-files.ts"
-import { gameSize, type SteamSetup, type SteamState } from "./setup-steam.ts"
+import { gameSize } from "./setup-steam.ts"
+import type { SteamSetup, SteamState } from "./setup-steam.ts"
 import { siteEstimate } from "./storage-estimate.ts"
 import { savingWords, wordsOf } from "./storage-words.ts"
 
@@ -32,19 +34,19 @@ const steps = [
   "crash",
   "usage",
   "ready",
-] as const satisfies readonly Step[]
+] as const satisfies ReadonlyArray<Step>
 
 /** The two things a player is asked. Each answer is kept at once and can be changed in Settings. */
 export type Question = "crash" | "usage"
 export interface Questions {
   /** Which of them this run asks. A build that has nowhere to send to asks nothing. */
-  readonly asked: () => readonly Question[]
+  readonly asked: () => ReadonlyArray<Question>
   /** Keeps the answer. False when this browser couldn't. */
   readonly answer: (question: Question, yes: boolean) => boolean
 }
 
 /** The game folder the player chose, from either way a browser has to choose one. */
-export type GameFolder = { handle: FileSystemDirectoryHandle } | { files: readonly File[] }
+export type GameFolder = { handle: FileSystemDirectoryHandle } | { files: ReadonlyArray<File> }
 /** A player profile found in it. */
 export interface ProfileOffer {
   readonly id: string
@@ -73,12 +75,12 @@ export interface SetupConfigs {
   readonly own: OwnConfig | null
   subscribe(listener: () => void): () => void
   file(file: File): Promise<void>
-  look(folder: GameFolder): Promise<readonly ProfileOffer[]>
+  look(folder: GameFolder): Promise<ReadonlyArray<ProfileOffer>>
   profile(id: string): Promise<void>
   clear(): void
   apply(): Promise<string | null>
 }
-type FolderFiles = { files: { path?: string; size: number }[]; from?: "steam" }
+type FolderFiles = { files: Array<{ path?: string; size: number }>; from?: "steam" }
 export type ImportFile = { file: File; path: string }
 type Selection =
   | { handle: FileSystemDirectoryHandle | FileSystemFileHandle | null }
@@ -96,7 +98,7 @@ type CopyEvent =
 export type OnCopy = (info: CopyEvent) => void
 export interface CopyOptions {
   /** Looks at the files of the folder, and refuses it by throwing. */
-  check?(files: readonly { path: string; file: Blob }[]): Promise<void>
+  check?(files: ReadonlyArray<{ path: string; file: Blob }>): Promise<void>
   signal?: AbortSignal
 }
 
@@ -130,7 +132,7 @@ interface SetupEnvironment {
 
 interface SetupState {
   open: boolean
-  steps: readonly Step[]
+  steps: ReadonlyArray<Step>
   step: number
   busy: boolean
   view: Step | "copying"
@@ -164,7 +166,7 @@ interface SetupState {
   keyProblem: string
   replacing: boolean
   own: OwnConfig | null
-  profiles: readonly ProfileOffer[]
+  profiles: ReadonlyArray<ProfileOffer>
   name: string
   display: "fullscreen" | "window"
   summary: {
@@ -221,7 +223,9 @@ export function browserCheck(env: SetupEnvironment = pageEnv) {
   const saves =
     env.document.body.dataset.storage === "direct" ||
     "createWritable" in (env.FileSystemFileHandle?.prototype ?? {})
-  if (webgl && pointer && storage && saves) return null
+  if (webgl && pointer && storage && saves) {
+    return null
+  }
   return [
     {
       t: "3D graphics",
@@ -262,11 +266,13 @@ export function browserCheck(env: SetupEnvironment = pageEnv) {
  * site: a fixed figure, or a share of the disk's size. More than the game needs therefore proves nothing about the
  * disk, and only less than that is worth a word. */
 export async function measureRoom<Row extends { t: string; d: string; ok: boolean; state: string }>(
-  rows: Row[],
+  rows: Array<Row>,
   env: SetupEnvironment = pageEnv
 ) {
   const last = rows.at(-1)
-  if (!last?.ok) return rows
+  if (!last?.ok) {
+    return rows
+  }
   let estimate: StorageEstimate = {}
   try {
     estimate = await siteEstimate(env.navigator.storage)
@@ -274,9 +280,13 @@ export async function measureRoom<Row extends { t: string; d: string; ok: boolea
     /* Not every browser says. */
   }
   const { quota, usage = 0 } = estimate
-  if (quota === undefined) return rows
+  if (quota === undefined) {
+    return rows
+  }
   const left = Math.max(0, quota - usage)
-  if (left >= gameSize) return rows
+  if (left >= gameSize) {
+    return rows
+  }
   return [
     ...rows.slice(0, -1),
     {
@@ -405,7 +415,9 @@ export class Setup {
   }
   set(patch: Partial<SetupState>) {
     this.state = { ...this.state, ...patch }
-    for (const listener of this.listeners) listener()
+    for (const listener of this.listeners) {
+      listener()
+    }
   }
 
   private savedYours() {
@@ -419,27 +431,39 @@ export class Setup {
     this.set({ ...this.initial(), ...this.savedYours(), open: true })
     this.loadKey()
     this.lookForCopy()
-    if (!this.direct && this.env.Cod2Fs.hasOpfs()) this.steam?.look()
+    if (!this.direct && this.env.Cod2Fs.hasOpfs()) {
+      this.steam?.look()
+    }
     room(this.env).then((found) => {
-      if (found) this.set({ room: found.left })
+      if (found) {
+        this.set({ room: found.left })
+      }
     })
   }
   private async lookForCopy() {
     const opened = (this.opened = {})
-    if (this.direct || !this.env.Cod2Fs.hasOpfs()) return
+    if (this.direct || !this.env.Cod2Fs.hasOpfs()) {
+      return
+    }
     try {
       const meta = await this.env.Cod2Fs.getCacheMeta()
       const filesHere = !!meta?.files.length && (await missingFiles(this.env)) === 0
-      if (this.opened === opened) this.set({ filesHere })
+      if (this.opened === opened) {
+        this.set({ filesHere })
+      }
     } catch {
       /* The files step looks again and says what is wrong. */
     }
   }
   async loadKey() {
-    if (!this.keys) return
+    if (!this.keys) {
+      return
+    }
     try {
       const saved = await this.keys.load()
-      if (saved && validKey(saved)) this.set({ keyStored: saved.slice(-4) })
+      if (saved && validKey(saved)) {
+        this.set({ keyStored: saved.slice(-4) })
+      }
     } catch {
       /* A missing or unreadable key leaves the field empty. */
     }
@@ -458,7 +482,9 @@ export class Setup {
   /* Leave the last step. The player's own config becomes a loadout first; what went wrong with it is said here, and the
      next click goes on without it. */
   private async conclude(leave: () => void) {
-    if (this.state.busy) return
+    if (this.state.busy) {
+      return
+    }
     if (this.configs && this.takesOwn()) {
       this.set({ busy: true, problem: "" })
       const problem = await this.configs.apply().catch(() => "Check your browser storage.")
@@ -485,7 +511,9 @@ export class Setup {
     this.dropConfig()
     this.rememberDismissal()
     this.set({ open: false, result })
-    if (servers) this.env.location.hash = "servers"
+    if (servers) {
+      this.env.location.hash = "servers"
+    }
   }
   /* Not Now on the last step after a join link: setup is done, the link is dropped, and Home shows. */
   notNow() {
@@ -495,8 +523,11 @@ export class Setup {
     })
   }
   cancel() {
-    if (this.check) this.check = null
-    else if (this.state.busy || this.state.steam?.stage === "downloading") return false
+    if (this.check) {
+      this.check = null
+    } else if (this.state.busy || this.state.steam?.stage === "downloading") {
+      return false
+    }
     this.steam?.leave()
     this.finish("")
     return true
@@ -507,19 +538,26 @@ export class Setup {
   }
   private forward() {
     const next = this.state.step + 1
-    if (this.state.steps[next] === "ready") return this.summary()
+    if (this.state.steps[next] === "ready") {
+      return this.summary()
+    }
     this.show(next)
-    if (this.at === "yours") this.lookForProfiles()
+    if (this.at === "yours") {
+      this.lookForProfiles()
+    }
     return undefined
   }
   async next() {
-    if (this.state.busy) return
+    if (this.state.busy) {
+      return
+    }
     switch (this.at) {
       case "welcome":
         return this.filesStep()
       case "data":
-        if (this.state.steam?.stage)
+        if (this.state.steam?.stage) {
           return this.state.steam.stage === "offer" ? this.steam?.start() : undefined
+        }
         return this.state.ready && this.forward()
       case "key":
         return this.saveKey()
@@ -533,19 +571,31 @@ export class Setup {
     }
   }
   back() {
-    if (this.state.busy || this.state.step === 0) return
+    if (this.state.busy || this.state.step === 0) {
+      return
+    }
     // The screens over Steam are one level under the choice of a folder, and what it says comes before the rest of them.
     const stage = this.state.steam?.stage
-    if (stage === "downloading") return
-    if (stage) return stage === "offer" ? this.steam?.leave() : this.steam?.open()
+    if (stage === "downloading") {
+      return
+    }
+    if (stage) {
+      return stage === "offer" ? this.steam?.leave() : this.steam?.open()
+    }
     this.show(this.state.step - 1)
   }
   /* The second button of each step: Cancel while files are copied, Stop while they come from Steam, Skip for Now on the key and name steps, Don’t Send on
      the questions, Find a Server on the last. */
   skip() {
-    if (this.copying) return this.copying.abort(new DOMException("Cancelled", "AbortError"))
-    if (this.state.steam?.stage === "downloading") return this.steam?.stop()
-    if (this.at !== "ready") this.skipped?.(this.at)
+    if (this.copying) {
+      return this.copying.abort(new DOMException("Cancelled", "AbortError"))
+    }
+    if (this.state.steam?.stage === "downloading") {
+      return this.steam?.stop()
+    }
+    if (this.at !== "ready") {
+      this.skipped?.(this.at)
+    }
     switch (this.at) {
       case "key":
         return this.forward()
@@ -560,13 +610,17 @@ export class Setup {
     }
   }
   private answer(question: Question, yes: boolean) {
-    if (this.questions.answer(question, yes)) return this.forward()
+    if (this.questions.answer(question, yes)) {
+      return this.forward()
+    }
     this.set({
       problem:
         "This browser couldn’t save your answer, so nothing is sent. Choose Don’t Send to go on, or allow site storage and try again.",
     })
     // A no needs nothing to be saved: without an answer nothing is sent either.
-    if (!yes) this.forward()
+    if (!yes) {
+      this.forward()
+    }
     return undefined
   }
 
@@ -591,7 +645,9 @@ export class Setup {
 
   async filesStep() {
     this.show(1)
-    if (this.state.inspected) return
+    if (this.state.inspected) {
+      return
+    }
     const env = this.env
     this.set({ busy: true, status: "Checking game files…" })
     const current = (this.check = {})
@@ -600,8 +656,12 @@ export class Setup {
       const available = []
       for (const path of folders) {
         const manifest = await env.HostedAssets.manifest(new URL(path + "game-data/", env.document.baseURI))
-        if (this.check !== current) return
-        if (manifest) available.push(path)
+        if (this.check !== current) {
+          return
+        }
+        if (manifest) {
+          available.push(path)
+        }
       }
       if (available.length === folders.length) {
         this.dataReady(this.paired ? "File lists found for both editions." : "Multiplayer file list found.", {
@@ -611,32 +671,40 @@ export class Setup {
         })
         return
       }
-      if (available.length)
+      if (available.length) {
         this.set({ problem: "Only one edition has a file list. Choose a folder for the other edition." })
+      }
       this.set({ status: "" })
       if (this.direct) {
         const handle = await env.Cod2Fs.getSavedHandle()
-        if (current === this.check && handle)
+        if (current === this.check && handle) {
           this.dataReady("Folder remembered. You may need to allow access at launch.", {
             place: "folder",
             size: "",
             whole: false,
           })
+        }
       } else if (env.Cod2Fs.hasOpfs()) {
         const meta = await env.Cod2Fs.getCacheMeta()
         if (meta?.files.length) {
           // The list can outlive files that the browser cleared.
           const gone = await missingFiles(env)
-          if (current !== this.check) return
-          if (gone === 0) this.copied(meta)
-          else
+          if (current !== this.check) {
+            return
+          }
+          if (gone === 0) {
+            this.copied(meta)
+          } else {
             this.set({
               problem: `${gone === 1 ? "1 game file is" : `${gone} game files are`} missing from this browser. Choose your folder again to copy ${gone === 1 ? "it" : "them"}.`,
             })
+          }
         }
       }
     } catch {
-      if (this.check !== current) return
+      if (this.check !== current) {
+        return
+      }
       this.set({ status: "", problem: "Could not check saved files. You can try again when you launch." })
     } finally {
       if (this.check === current) {
@@ -647,8 +715,12 @@ export class Setup {
   }
 
   progress(info: CopyEvent) {
-    if (info.phase === "scan") this.set({ status: "Checking the selected folder…" })
-    if (!info.bytesTotal) return
+    if (info.phase === "scan") {
+      this.set({ status: "Checking the selected folder…" })
+    }
+    if (!info.bytesTotal) {
+      return
+    }
     this.copyStart ||= Date.now()
     const spent = (Date.now() - this.copyStart) / 1000
     // The first files say little about the rest.
@@ -670,7 +742,9 @@ export class Setup {
   /* Add your game files: a folder picked with the File System Access API, from a folder input, or dropped. */
   async selectFolder(getSelection: () => Promise<Selection>) {
     const env = this.env
-    if (this.state.busy || this.at !== "data" || this.state.hosted || this.state.steam?.stage) return
+    if (this.state.busy || this.at !== "data" || this.state.hosted || this.state.steam?.stage) {
+      return
+    }
     this.set({ busy: true, problem: "", missing: null, short: null })
     this.copyStart = 0
     let folder = ""
@@ -682,10 +756,11 @@ export class Setup {
       let meta: FolderFiles
       if ("handle" in selection) {
         const { handle } = selection
-        if (handle?.kind !== "directory")
+        if (handle?.kind !== "directory") {
           throw Error(
             "That can’t be used here. Drop your Call of Duty 2 folder itself, or choose it with the button."
           )
+        }
         folder = handle.name
         chosen = { handle }
         if (this.direct) {
@@ -698,15 +773,21 @@ export class Setup {
           this.folderChosen(chosen)
           return
         }
-        if (!fs.hasOpfs()) throw Error("Browser storage is unavailable. Choose the folder at launch.")
+        if (!fs.hasOpfs()) {
+          throw Error("Browser storage is unavailable. Choose the folder at launch.")
+        }
         this.copying = new AbortController()
         const { signal } = this.copying
         meta = await this.withRoom(() =>
           fs.ingestHandle(handle, progress, { check: requireArchives, signal })
         )
       } else {
-        if (this.direct) throw Error("Choose your folder when the game starts on this browser.")
-        if (!fs.hasOpfs()) throw Error("Browser storage is unavailable. Choose the folder at launch.")
+        if (this.direct) {
+          throw Error("Choose your folder when the game starts on this browser.")
+        }
+        if (!fs.hasOpfs()) {
+          throw Error("Browser storage is unavailable. Choose the folder at launch.")
+        }
         const wanted = fs.folderFiles(selection.files)
         folder = selection.files[0]?.webkitRelativePath?.split("/")[0] ?? ""
         // The field empties its own list as soon as it is cleared.
@@ -723,11 +804,14 @@ export class Setup {
       }
       this.copied(meta)
       this.folderChosen(chosen)
-      if (this.state.steam?.unfinished) this.steam?.discard()
+      if (this.state.steam?.unfinished) {
+        this.steam?.discard()
+      }
     } catch (cause) {
       const error = cause instanceof Error || cause instanceof DOMException ? cause : Error(String(cause))
-      if (error.name === "AbortError") this.set({ status: "" })
-      else if (
+      if (error.name === "AbortError") {
+        this.set({ status: "" })
+      } else if (
         error.name === "InstallSpaceError" &&
         "need" in error &&
         typeof error.need === "number" &&
@@ -748,11 +832,12 @@ export class Setup {
         })
       } else if (/does not look like|No game archives|No nonempty/.test(error.message)) {
         this.set({ status: "", missing: { folder: folder || "That folder", missing: [], damaged: [] } })
-      } else
+      } else {
         this.set({
           status: "",
           problem: wordsOf(error, "This browser didn’t let CoD2 Unbound read that folder. Choose it again."),
         })
+      }
     } finally {
       this.copying = null
       this.set({ busy: false, view: "data", progress: null })
@@ -766,7 +851,9 @@ export class Setup {
     } catch (error) {
       const full =
         error instanceof Error && (error.name === "InstallSpaceError" || error.name === "QuotaExceededError")
-      if (!full || !this.steam || !this.state.steam?.unfinished) throw error
+      if (!full || !this.steam || !this.state.steam?.unfinished) {
+        throw error
+      }
       await this.steam.discard()
       return copy()
     }
@@ -779,15 +866,19 @@ export class Setup {
   async saveKey() {
     const key = normalizeKey(this.state.key)
     if (!key) {
-      if (this.state.keyStored && !this.state.replacing) return this.forward()
+      if (this.state.keyStored && !this.state.replacing) {
+        return this.forward()
+      }
       return this.set({ keyProblem: "Enter your key, or choose Skip for Now." })
     }
-    if (!validKey(key))
+    if (!validKey(key)) {
       return this.set({
         keyProblem: "That key doesn’t match its checksum. Check each character and try again.",
       })
-    if (!this.keys)
+    }
+    if (!this.keys) {
       return this.set({ keyProblem: "This browser cannot store the key. Enter it in the game instead." })
+    }
     this.set({ busy: true })
     try {
       await this.keys.save(key)
@@ -817,7 +908,9 @@ export class Setup {
     this.set({ profiles: [] })
   }
   async openConfigs() {
-    if (this.configs) return this.configs
+    if (this.configs) {
+      return this.configs
+    }
     const configs = (this.configs = await this.loadConfigs())
     configs.subscribe(() => this.showOwn())
     return configs
@@ -827,7 +920,9 @@ export class Setup {
     let { name } = this.state
     // A config can replace its own suggestion, but a player’s edit takes precedence.
     if (own?.phase !== "reading" && (this.nameFromConfig || !name.trim())) {
-      if (!this.nameFromConfig) this.typedName = name
+      if (!this.nameFromConfig) {
+        this.typedName = name
+      }
       this.broughtName = own?.playerName ?? ""
       name = this.broughtName || this.typedName
     }
@@ -839,10 +934,14 @@ export class Setup {
   }
   private async lookForProfiles() {
     const { folder } = this
-    if (!folder || this.state.profiles.length) return
+    if (!folder || this.state.profiles.length) {
+      return
+    }
     try {
       const profiles = await (await this.openConfigs()).look(folder)
-      if (folder === this.folder) this.set({ profiles })
+      if (folder === this.folder) {
+        this.set({ profiles })
+      }
     } catch {
       /* Only the offer is missing. The player can still choose a file. */
     }
@@ -859,7 +958,9 @@ export class Setup {
     return this.read((configs) => configs.profile(id))
   }
   private async read(begin: (configs: SetupConfigs) => Promise<void>) {
-    if (this.state.busy) return
+    if (this.state.busy) {
+      return
+    }
     this.set({ busy: true, problem: "" })
     try {
       await begin(await this.openConfigs())
@@ -903,8 +1004,9 @@ export class Setup {
       ? undefined
       : (await loadoutChoices(this.env).catch(() => [])).find(({ inUse }) => inUse)
     const { name } = this.settings.preferences
-    if (!name && loadout?.player)
+    if (!name && loadout?.player) {
       return { name: loadout.player, config: `The name in your loadout “${loadout.name}”` }
+    }
     const start = own
       ? `your own ${own.source}`
       : loadout
@@ -943,7 +1045,9 @@ export function configuredName(text: string) {
   let found = ""
   for (const line of String(text).split(/[\r\n]+/)) {
     const match = /^\s*seta?\s+name\s+(?:"([^"]*)"|(\S+))\s*$/i.exec(line)
-    if (match) found = (match[1] ?? match[2]).trim()
+    if (match) {
+      found = (match[1] ?? match[2]).trim()
+    }
   }
   return /^[a-zA-Z0-9 ._()^|[\]{}!@#=-]{1,31}$/.test(found) ? found : ""
 }

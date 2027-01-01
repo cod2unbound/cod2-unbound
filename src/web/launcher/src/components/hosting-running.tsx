@@ -14,7 +14,8 @@ import {
   sheetSymbol,
   sheetTop,
 } from "@/components/controls"
-import { CopyButton, type HostState } from "@/components/host-panel"
+import { CopyButton } from "@/components/host-panel"
+import type { HostState } from "@/components/host-panel"
 import { Banner, Group, Row, Section, Status, WideRow } from "@/components/parts"
 import { Button } from "@/components/ui/button"
 import {
@@ -76,7 +77,9 @@ export function HostingRunning({
           : "the public list isn’t available"
   const saveLog = async () => {
     const log = await hosting.log(server)
-    if (log) saveFile(log)
+    if (log) {
+      saveFile(log)
+    }
   }
   return (
     <section
@@ -143,7 +146,7 @@ export function HostingRunning({
           </span>
         </Tile>
         <Tile caption={starting ? "The first map is loading" : mode}>
-          <Words>{hostedMapName(content, host?.status?.map || serverMaps(server, content)[0]!)}</Words>
+          <Words>{hostedMapName(content, host?.status?.map || serverMaps(server, content)[0])}</Words>
         </Tile>
         <Tile caption={server.rules === "zpam" ? "Competitive · zPAM" : "Public"}>
           <Words>{editionName(server.engine === "cod2x")}</Words>
@@ -326,18 +329,22 @@ function Uptime({ since }: { since: number }) {
     return () => clearInterval(timer)
   }, [])
   const minutes = Math.floor((now - since) / 60_000)
-  if (minutes < 1) return "Running"
+  if (minutes < 1) {
+    return "Running"
+  }
   return minutes < 60
     ? `Running for ${minutes} min`
     : `Running for ${Math.floor(minutes / 60)} h ${minutes % 60} min`
 }
 
 /* The newest lines stay in view until the player scrolls back. */
-function Log({ lines }: { lines: readonly string[] }) {
+function Log({ lines }: { lines: ReadonlyArray<string> }) {
   const box = useRef<HTMLDivElement>(null),
     atEnd = useRef(true)
   useEffect(() => {
-    if (atEnd.current && box.current) box.current.scrollTop = box.current.scrollHeight
+    if (atEnd.current && box.current) {
+      box.current.scrollTop = box.current.scrollHeight
+    }
   }, [lines])
   return (
     <div

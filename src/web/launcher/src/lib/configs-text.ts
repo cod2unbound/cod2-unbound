@@ -10,16 +10,20 @@ export interface TextRun {
 }
 
 export interface TextLine {
-  readonly runs: readonly TextRun[]
+  readonly runs: ReadonlyArray<TextRun>
   readonly mark: "broken" | "changed" | null
 }
 
 const lineShape = /^(\s*)(seta|sets|setu|set|bind|unbind|unset|reset|exec|vstr)(\s+)("[^"]*"|\S+)(.*)$/i
 
-function split(line: string, wrong: boolean): TextRun[] {
-  if (/^\s*\/\//.test(line)) return [{ text: line, tone: "comment", wrong }]
+function split(line: string, wrong: boolean): Array<TextRun> {
+  if (/^\s*\/\//.test(line)) {
+    return [{ text: line, tone: "comment", wrong }]
+  }
   const [, space, verb, gap, name, rest] = lineShape.exec(line) ?? []
-  if (verb === undefined) return line === "" ? [] : [{ text: line, tone: "word", wrong }]
+  if (verb === undefined) {
+    return line === "" ? [] : [{ text: line, tone: "word", wrong }]
+  }
   return [
     { text: `${space}${verb}${gap}`, tone: "quiet" as const, wrong: false },
     { text: name ?? "", tone: "word" as const, wrong: wrong && !rest?.trim() },
@@ -28,13 +32,17 @@ function split(line: string, wrong: boolean): TextRun[] {
 }
 
 /** The settings each line sets, in lower case, by line number from 0. */
-function settingLines(document: ConfigDocument, starts: readonly number[]): Map<number, string[]> {
-  const lines = new Map<number, string[]>()
+function settingLines(document: ConfigDocument, starts: ReadonlyArray<number>): Map<number, Array<string>> {
+  const lines = new Map<number, Array<string>>()
   let line = 0
   for (const { kind, tokens, span } of document.commands) {
-    while (line + 1 < starts.length && starts[line + 1]! <= span.start) line++
+    while (line + 1 < starts.length && starts[line + 1] <= span.start) {
+      line++
+    }
     const name = kind === "setting" ? tokens[1]?.text.toLowerCase() : undefined
-    if (name !== undefined) lines.set(line, [...(lines.get(line) ?? []), name])
+    if (name !== undefined) {
+      lines.set(line, [...(lines.get(line) ?? []), name])
+    }
   }
   return lines
 }
@@ -44,10 +52,10 @@ export function configLines(
   { document, issues }: ConfigTextReview,
   changed: ReadonlySet<string>,
   broken: ReadonlySet<string>
-): TextLine[] {
+): Array<TextLine> {
   const lines = text.split("\n")
   const starts = [0, ...[...text.matchAll(/\n/g)].map(({ index }) => index + 1)]
-  const settings = document ? settingLines(document, starts) : new Map<number, string[]>()
+  const settings = document ? settingLines(document, starts) : new Map<number, Array<string>>()
   const wrong = new Set(issues.filter(({ blocking }) => blocking).map(({ line }) => line - 1))
   return lines.map((line, index) => {
     const names = settings.get(index) ?? []

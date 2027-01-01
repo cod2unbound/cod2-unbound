@@ -120,8 +120,9 @@ export class ConfigDirectory {
         parentOf(trust.indexUrl) !== parentOf(trust.signatureUrl) ||
         (trust.mirrorRoot !== undefined && !isPublicUrl(trust.mirrorRoot)) ||
         trust.publicKey.length !== 32)
-    )
+    ) {
       throw new ConfigDirectoryError("invalidConfiguration")
+    }
     this.#trust = trust
     this.#files = files
     this.#fetcher = fetcher
@@ -130,12 +131,13 @@ export class ConfigDirectory {
   /** The newest list, or the saved one when no server answers. */
   async load(): Promise<ConfigDirectoryLoad> {
     const trust = this.#trust
-    if (!trust)
+    if (!trust) {
       return {
         snapshot: null,
         unavailableReason: "Player setups aren’t available in this build.",
         refreshError: null,
       }
+    }
     const cached = await this.cachedSnapshot()
     let publication: Publication
     try {
@@ -145,8 +147,9 @@ export class ConfigDirectory {
       if (
         !(error instanceof Error) ||
         !(isUnreachable(error) || (status !== null && (status >= 500 || cached)))
-      )
+      ) {
         throw error
+      }
       const unavailableReason = cached
         ? null
         : "The directory is unavailable and no verified offline copy exists."
@@ -161,8 +164,9 @@ export class ConfigDirectory {
         (snapshot.index.revision < latest.snapshot.index.revision ||
           (snapshot.index.revision === latest.snapshot.index.revision &&
             !sameBytes(publication.bytes, latest.publication.bytes)))
-      )
+      ) {
         throw new ConfigDirectoryError("rollback")
+      }
       await this.#files.write(cachePath, encodeCache(trust.indexUrl, trust.signatureUrl, trust, publication))
     })
     return { snapshot, unavailableReason: null, refreshError: null }
@@ -183,8 +187,9 @@ export class ConfigDirectory {
     this.#check(snapshot)
     const entry = findEntry(snapshot, id) ?? missing()
     const data = await this.#fetch(entry.configUrl, entry.byteCount)
-    if (data.length !== entry.byteCount || hex(sha256(data)) !== entry.sha256)
+    if (data.length !== entry.byteCount || hex(sha256(data)) !== entry.sha256) {
       throw new ConfigDirectoryError("profileMismatch")
+    }
     const source = {
       kind: "https",
       originalUrl: entry.sourceUrl,
@@ -197,7 +202,7 @@ export class ConfigDirectory {
   /** The setups the player saved. The entry is null when the list no longer has it. */
   saved(
     snapshot: ConfigDirectorySnapshot
-  ): Promise<{ readonly id: string; readonly entry: ConfigDirectoryEntry | null }[]> {
+  ): Promise<Array<{ readonly id: string; readonly entry: ConfigDirectoryEntry | null }>> {
     this.#check(snapshot)
     return this.#files.exclusive(async () =>
       [...(await this.#readSaved())].sort(compareText).map((id) => ({ id, entry: findEntry(snapshot, id) }))
@@ -206,12 +211,19 @@ export class ConfigDirectory {
 
   setSaved(id: string, saved: boolean, snapshot: ConfigDirectorySnapshot): Promise<void> {
     this.#check(snapshot)
-    if (!isDirectoryId(id) || (saved && !findEntry(snapshot, id))) missing()
+    if (!isDirectoryId(id) || (saved && !findEntry(snapshot, id))) {
+      missing()
+    }
     return this.#files.exclusive(async () => {
       const ids = await this.#readSaved()
-      if (saved) ids.add(id)
-      else ids.delete(id)
-      if (ids.size > maximumDirectoryEntries) throw new ConfigDirectoryError("invalidCache")
+      if (saved) {
+        ids.add(id)
+      } else {
+        ids.delete(id)
+      }
+      if (ids.size > maximumDirectoryEntries) {
+        throw new ConfigDirectoryError("invalidCache")
+      }
       await this.#files.write(
         savedPath,
         utf8Bytes(JSON.stringify({ schemaVersion: 1, ids: [...ids].sort(compareText) }))
@@ -222,7 +234,9 @@ export class ConfigDirectory {
   /** How often setups were imported and viewed, or null. Never a reason to fail: the list works without it. */
   async popularity(): Promise<ConfigDirectoryPopularity | null> {
     const trust = this.#trust
-    if (!trust) return null
+    if (!trust) {
+      return null
+    }
     const url = new URL("popularity.json", trust.indexUrl).href
     const signatureUrl = new URL("popularity.sig", trust.indexUrl).href
     const read = async (publication: Publication): Promise<ConfigDirectoryPopularity | null> =>
@@ -248,15 +262,18 @@ export class ConfigDirectory {
         return figures
       }
     } catch (error) {
-      if (error instanceof Error && error.name === "AbortError") throw error
+      if (error instanceof Error && error.name === "AbortError") {
+        throw error
+      }
     }
     return cached().catch(() => null)
   }
 
   #check(snapshot: ConfigDirectorySnapshot): void {
     const trust = verified.get(snapshot)
-    if (!trust || !this.#trust || !sameTrust(this.#trust, trust))
+    if (!trust || !this.#trust || !sameTrust(this.#trust, trust)) {
       throw new ConfigDirectoryError("invalidConfiguration")
+    }
   }
 
   /** The list and its signature from one server: a pair put together from two would never match. */
@@ -273,8 +290,9 @@ export class ConfigDirectory {
     try {
       return await read(url, signatureUrl)
     } catch (error) {
-      if (trust.mirrorRoot === undefined || !(isUnreachable(error) || (statusOf(error) ?? 0) >= 400))
+      if (trust.mirrorRoot === undefined || !(isUnreachable(error) || (statusOf(error) ?? 0) >= 400)) {
         throw error
+      }
       const mirror = `${trust.mirrorRoot.replace(/\/+$/, "")}/`
       const there = (address: string): string => mirror + new URL(address).pathname.split("/").at(-1)!
       return read(there(url), there(signatureUrl))
@@ -288,8 +306,12 @@ export class ConfigDirectory {
       maximumBytes,
       allows: (address) => isInside(root, address),
     })
-    if (!sameResource(url, finalUrl)) throw new ConfigDirectoryError("identityMismatch")
-    if (data.length > maximumBytes) throw new ConfigImportError("tooLarge")
+    if (!sameResource(url, finalUrl)) {
+      throw new ConfigDirectoryError("identityMismatch")
+    }
+    if (data.length > maximumBytes) {
+      throw new ConfigImportError("tooLarge")
+    }
     return data
   }
 
@@ -297,12 +319,16 @@ export class ConfigDirectory {
     trust: ConfigDirectoryTrust
   ): Promise<{ snapshot: ConfigDirectorySnapshot; publication: Publication } | null> {
     const bytes = await this.#files.read(cachePath)
-    if (!bytes) return null
+    if (!bytes) {
+      return null
+    }
     try {
       const publication = decodeCache(bytes, maximumIndexBytes, trust.indexUrl, trust.signatureUrl, trust)
       return publication && { publication, snapshot: await verify(trust, publication, "cache") }
     } catch (error) {
-      if (!(error instanceof ConfigDirectoryError) || error.failure === "cannotVerify") throw error
+      if (!(error instanceof ConfigDirectoryError) || error.failure === "cannotVerify") {
+        throw error
+      }
       await this.#files.remove(cachePath)
       return null
     }
@@ -310,14 +336,23 @@ export class ConfigDirectory {
 
   async #readSaved(): Promise<Set<string>> {
     const bytes = await this.#files.read(savedPath)
-    if (!bytes) return new Set()
+    if (!bytes) {
+      return new Set()
+    }
     const record = parseCache(bytes, maximumSavedBytes)
     const ids = member(record, "ids")
-    if (member(record, "schemaVersion") !== 1 || !Array.isArray(ids) || ids.length > maximumDirectoryEntries)
+    if (
+      member(record, "schemaVersion") !== 1 ||
+      !Array.isArray(ids) ||
+      ids.length > maximumDirectoryEntries
+    ) {
       throw new ConfigDirectoryError("invalidCache")
+    }
     return new Set(
       ids.map((id: JsonValue) => {
-        if (typeof id !== "string" || !isDirectoryId(id)) throw new ConfigDirectoryError("invalidCache")
+        if (typeof id !== "string" || !isDirectoryId(id)) {
+          throw new ConfigDirectoryError("invalidCache")
+        }
         return id
       })
     )
@@ -335,7 +370,9 @@ async function isSigned(
   { publicKey }: ConfigDirectoryTrust,
   { bytes, signature }: Publication
 ): Promise<boolean> {
-  if (signature.length !== signatureSize) return false
+  if (signature.length !== signatureSize) {
+    return false
+  }
   // The copies are plain buffers, which is what the browser's functions take.
   let key: CryptoKey
   try {
@@ -351,8 +388,9 @@ async function verify(
   publication: Publication,
   origin: ConfigDirectorySnapshot["origin"]
 ): Promise<ConfigDirectorySnapshot> {
-  if (publication.bytes.length > maximumIndexBytes || !(await isSigned(trust, publication)))
+  if (publication.bytes.length > maximumIndexBytes || !(await isSigned(trust, publication))) {
     throw new ConfigDirectoryError("invalidSignature")
+  }
   let index: ConfigDirectoryIndex
   try {
     index = readDirectoryIndex(publication.bytes)
@@ -382,7 +420,9 @@ const encodeCache = (
   )
 
 function parseCache(bytes: Uint8Array, limit: number): JsonValue {
-  if (bytes.length > limit) throw new ConfigDirectoryError("invalidCache")
+  if (bytes.length > limit) {
+    throw new ConfigDirectoryError("invalidCache")
+  }
   try {
     return parseJson(bytes)
   } catch (error) {
@@ -401,12 +441,15 @@ function decodeCache(
   const record = parseCache(data, limit * 2)
   const text = (name: string): string => {
     const value = member(record, name)
-    if (typeof value !== "string") throw new ConfigDirectoryError("invalidCache")
+    if (typeof value !== "string") {
+      throw new ConfigDirectoryError("invalidCache")
+    }
     return value
   }
   const [key, bytes, signature] = ["publicKey", "index", "signature"].map((name) => base64Bytes(text(name)))
-  if (member(record, "schemaVersion") !== 1 || !key || !bytes || !signature)
+  if (member(record, "schemaVersion") !== 1 || !key || !bytes || !signature) {
     throw new ConfigDirectoryError("invalidCache")
+  }
   return sameResource(indexUrl, text("indexURL")) &&
     sameResource(signatureUrl, text("signatureURL")) &&
     sameBytes(key, publicKey)

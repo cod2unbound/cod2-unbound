@@ -20,7 +20,9 @@ export async function dllFromRelease(release: Blob): Promise<Uint8Array | null> 
   const directory = await IwdDirectory.open(release)
   const [name, ...more] =
     directory?.names.filter((path) => path.split(/[/\\]/).at(-1)!.toLowerCase() === "mss32.dll") ?? []
-  if (name === undefined || more.length > 0) return null
+  if (name === undefined || more.length > 0) {
+    return null
+  }
   const dll = await directory!.file(name, dllLimit)
   return dll && new Uint8Array(await dll.arrayBuffer())
 }
@@ -32,12 +34,18 @@ export async function dllFromRelease(release: Blob): Promise<Uint8Array | null> 
 export function archiveFromDll(dll: Uint8Array): Uint8Array<ArrayBuffer> | null {
   const view = new DataView(dll.buffer, dll.byteOffset, dll.byteLength)
   const { byteLength: length } = view
-  if (length < 64 || length > dllLimit || view.getUint16(0, true) !== 0x5a4d) return null
+  if (length < 64 || length > dllLimit || view.getUint16(0, true) !== 0x5a_4d) {
+    return null
+  }
   const program = view.getUint32(60, true)
-  if (program > length - 4 || view.getUint32(program, true) !== 0x4550) return null
+  if (program > length - 4 || view.getUint32(program, true) !== 0x45_50) {
+    return null
+  }
   let found: Uint8Array<ArrayBuffer> | null = null
   for (let at = dll.indexOf(0x50); at >= 0 && at + 22 <= length; at = dll.indexOf(0x50, at + 1)) {
-    if (view.getUint32(at, true) !== 0x06054b50) continue
+    if (view.getUint32(at, true) !== 0x06_05_4b_50) {
+      continue
+    }
     const count = view.getUint16(at + 10, true)
     const size = view.getUint32(at + 12, true)
     const directory = view.getUint32(at + 16, true)
@@ -47,14 +55,22 @@ export function archiveFromDll(dll: Uint8Array): Uint8Array<ArrayBuffer> | null 
       view.getUint16(at + 8, true) !== count ||
       size + directory > at ||
       end > length
-    )
+    ) {
       continue
+    }
     const begin = at - size - directory
-    if (view.getUint32(begin, true) !== 0x04034b50 || end - begin > archiveLimit) continue
-    if (!isMenuArchive(new DataView(dll.buffer, dll.byteOffset + begin, end - begin), directory, size, count))
+    if (view.getUint32(begin, true) !== 0x04_03_4b_50 || end - begin > archiveLimit) {
       continue
+    }
+    if (
+      !isMenuArchive(new DataView(dll.buffer, dll.byteOffset + begin, end - begin), directory, size, count)
+    ) {
+      continue
+    }
     // Two are no release of CoD2x.
-    if (found) return null
+    if (found) {
+      return null
+    }
     found = dll.slice(begin, end)
   }
   return found
@@ -66,19 +82,23 @@ function isMenuArchive(archive: DataView, start: number, size: number, count: nu
   const names = new Set<string>()
   let expanded = 0
   for (let index = 0, at = start; index < count; index++) {
-    if (at + 46 > end || archive.getUint32(at, true) !== 0x02014b50) return false
+    if (at + 46 > end || archive.getUint32(at, true) !== 0x02_01_4b_50) {
+      return false
+    }
     expanded += archive.getUint32(at + 24, true)
     const length = archive.getUint16(at + 28, true)
-    if (at + 46 + length > end) return false
+    if (at + 46 + length > end) {
+      return false
+    }
     if (length < 256) {
       const letters = String.fromCharCode(
         ...new Uint8Array(archive.buffer, archive.byteOffset + at + 46, length)
       )
       names.add(
         letters
-          .split("\0", 1)[0]!
+          .split("\0", 1)[0]
           .replaceAll("\\", "/")
-          .replace(/[A-Z]+/g, (capitals) => capitals.toLowerCase())
+          .replaceAll(/[A-Z]+/g, (capitals) => capitals.toLowerCase())
       )
     }
     at += 46 + length + archive.getUint16(at + 30, true) + archive.getUint16(at + 32, true)

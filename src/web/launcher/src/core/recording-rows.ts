@@ -40,7 +40,7 @@ export class RecordingRows {
   #known: Map<string, Known> | null = null
   /** Files without an answer. They are left alone until the page starts again. */
   readonly #unanswered = new Set<string>()
-  #files: readonly RecordingFile[] = []
+  #files: ReadonlyArray<RecordingFile> = []
   #reading: Promise<void> | null = null
 
   constructor(options: RecordingRowsOptions) {
@@ -55,7 +55,7 @@ export class RecordingRows {
   }
 
   /** The list was read again. Files that aren't known are read one after the other while the list is already there. */
-  update(files: readonly RecordingFile[]): Promise<void> {
+  update(files: ReadonlyArray<RecordingFile>): Promise<void> {
     this.#files = files
     this.#reading ??= this.#read().finally(() => {
       this.#reading = null
@@ -66,7 +66,9 @@ export class RecordingRows {
   async #read(): Promise<void> {
     if (this.#known === null) {
       this.#known = await this.#load()
-      if (this.#files.some((file) => this.of(file) !== null)) this.#options.changed()
+      if (this.#files.some((file) => this.of(file) !== null)) {
+        this.#options.changed()
+      }
     }
     const known = this.#known
     let unsaved = this.#forget(known)
@@ -91,8 +93,12 @@ export class RecordingRows {
         unsaved = 0
       }
     }
-    if (waiting) this.#options.changed()
-    if (unsaved + this.#forget(known) > 0) await this.#save(known)
+    if (waiting) {
+      this.#options.changed()
+    }
+    if (unsaved + this.#forget(known) > 0) {
+      await this.#save(known)
+    }
   }
 
   #next(known: ReadonlyMap<string, Known>): RecordingFile | undefined {
@@ -104,7 +110,9 @@ export class RecordingRows {
 
   #forget(known: Map<string, Known>): number {
     const gone = [...known.values()].filter((entry) => !this.#files.some((file) => same(file, entry.file)))
-    for (const { file } of gone) known.delete(file.name)
+    for (const { file } of gone) {
+      known.delete(file.name)
+    }
     return gone.length
   }
 
@@ -123,18 +131,21 @@ export class RecordingRows {
           member(file, "bytes"),
         ]
         const [map, mode, server] = [member(header, "map"), member(header, "mode"), member(header, "server")]
-        if (typeof name !== "string" || typeof modified !== "number" || typeof bytes !== "number") continue
+        if (typeof name !== "string" || typeof modified !== "number" || typeof bytes !== "number") {
+          continue
+        }
         const complete =
           isObject(header) &&
           typeof map === "string" &&
           mapKey(map) !== null &&
           typeof mode === "string" &&
           typeof server === "string"
-        if (complete || header === null)
+        if (complete || header === null) {
           known.set(name, {
             file: { name, modified, bytes },
             header: complete ? { map, mode, server } : null,
           })
+        }
       }
     } catch {
       // Rows that can't be remembered are read again.
@@ -156,7 +167,9 @@ export class RecordingRows {
 }
 
 /** The game's words for watching a recording, from a time in milliseconds after its start. Null for a name the game can't be given. */
-export function watchArguments(name: string, time: number | null): readonly string[] | null {
-  if (!isPlayableName(name)) return null
+export function watchArguments(name: string, time: number | null): ReadonlyArray<string> | null {
+  if (!isPlayableName(name)) {
+    return null
+  }
   return ["+demo", name, ...(time !== null && Number.isSafeInteger(time) && time > 0 ? [String(time)] : [])]
 }

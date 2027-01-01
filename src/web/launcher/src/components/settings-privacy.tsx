@@ -54,8 +54,9 @@ export function Privacy({ launcher }: { launcher: Launcher }) {
         action: "Forget Key",
         danger: true,
       }))
-    )
+    ) {
       return
+    }
     try {
       await playerKey.forget()
     } catch {
@@ -70,8 +71,9 @@ export function Privacy({ launcher }: { launcher: Launcher }) {
         action: "Delete Summaries",
         danger: true,
       }))
-    )
+    ) {
       return
+    }
     await attempt("Couldn’t delete the summaries.", async () => {
       await deleteSummaries()
       setMatches(0)

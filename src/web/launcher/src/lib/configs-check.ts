@@ -18,7 +18,7 @@ export interface CheckState {
   readonly ruleset: string | null
   readonly report: ConfigCheckReport
   /** The findings fixed so far, one set for each press of a button. */
-  readonly fixes: readonly ReadonlySet<number>[]
+  readonly fixes: ReadonlyArray<ReadonlySet<number>>
 }
 
 export const fixedIds = ({ fixes }: CheckState): ReadonlySet<number> => fixes.at(-1) ?? new Set()
@@ -73,7 +73,9 @@ export class Checker {
 
   async checkFile(file: File): Promise<void> {
     try {
-      if (file.size > importLimits.maximumFileBytes) throw new ConfigImportError("tooLarge")
+      if (file.size > importLimits.maximumFileBytes) {
+        throw new ConfigImportError("tooLarge")
+      }
       this.check(file.name, "file", new Uint8Array(await file.arrayBuffer()))
     } catch (error) {
       this.#fail(error)
@@ -82,7 +84,9 @@ export class Checker {
 
   checkText(text: string): void {
     this.#try(() => {
-      if (text.trim() === "") throw Error("The clipboard has no text. Copy a config first.")
+      if (text.trim() === "") {
+        throw Error("The clipboard has no text. Copy a config first.")
+      }
       this.check("Pasted config", "paste", encodeConfigText(text))
     })
   }
@@ -92,18 +96,24 @@ export class Checker {
     this.ruleset = ruleset
     const { state } = this
     this.#try(() => {
-      if (state) this.state = this.#report(state.name, state.from, state.bytes)
+      if (state) {
+        this.state = this.#report(state.name, state.from, state.bytes)
+      }
     })
   }
 
-  fix(ids: readonly number[]): void {
-    if (!this.state) return
+  fix(ids: ReadonlyArray<number>): void {
+    if (!this.state) {
+      return
+    }
     this.state = { ...this.state, fixes: [...this.state.fixes, new Set([...fixedIds(this.state), ...ids])] }
     this.#tell()
   }
 
   undo(): void {
-    if (!this.state) return
+    if (!this.state) {
+      return
+    }
     this.state = { ...this.state, fixes: this.state.fixes.slice(0, -1) }
     this.#tell()
   }
@@ -152,6 +162,8 @@ export class Checker {
   }
 
   #tell(): void {
-    for (const listener of this.#listeners) listener()
+    for (const listener of this.#listeners) {
+      listener()
+    }
   }
 }

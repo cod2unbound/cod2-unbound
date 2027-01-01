@@ -11,7 +11,8 @@ import {
 } from "lucide-react"
 
 import type { SheetName } from "@/app-state"
-import { useConfirm, type Ask } from "@/components/confirm"
+import { useConfirm } from "@/components/confirm"
+import type { Ask } from "@/components/confirm"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -21,7 +22,8 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { pageLabels, pages, type PageName } from "@/lib/pages.ts"
+import { pageLabels, pages } from "@/lib/pages.ts"
+import type { PageName } from "@/lib/pages.ts"
 import { helpAddress, openSite, releaseNotesAddress } from "@/lib/sites.ts"
 
 const icons = {
@@ -101,7 +103,9 @@ export function TopBar({
           <Button
             size="md"
             onClick={async () => {
-              if (!reloadAsk || (await confirm(reloadAsk))) onReload()
+              if (!reloadAsk || (await confirm(reloadAsk))) {
+                onReload()
+              }
             }}
           >
             Reload

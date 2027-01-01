@@ -17,7 +17,7 @@ export const contacts = ({
   readonly crash: boolean
   readonly usage: boolean
   readonly steam?: boolean
-}): readonly Contact[] => [
+}): ReadonlyArray<Contact> => [
   { who: "This site", when: "This page and its files." },
   {
     who: "cod2unbound.com",

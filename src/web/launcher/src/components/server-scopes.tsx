@@ -2,7 +2,7 @@ import type { Ref } from "react"
 
 export type ServerScope = "servers" | "favorites" | "recent" | "hosting"
 
-const scopes: readonly { id: ServerScope; label: string }[] = [
+const scopes: ReadonlyArray<{ id: ServerScope; label: string }> = [
   { id: "servers", label: "All" },
   { id: "favorites", label: "Favorites" },
   { id: "recent", label: "Recent" },

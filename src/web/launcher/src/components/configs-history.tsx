@@ -60,9 +60,15 @@ const fits = (filter: Filter, source: ConfigHistorySource): boolean =>
 const created = "Created loadout"
 
 function titleOf({ source, summary }: ConfigHistoryEntry, name: string): string {
-  if (summary === created) return `Created ${name}`
-  if (source === "gameSession") return "Changed while you played"
-  if (source === "migration") return "Brought over your launcher settings"
+  if (summary === created) {
+    return `Created ${name}`
+  }
+  if (source === "gameSession") {
+    return "Changed while you played"
+  }
+  if (source === "migration") {
+    return "Brought over your launcher settings"
+  }
   return source === "restore" && summary === "Restored snapshot" ? "Restored a snapshot" : summary
 }
 
@@ -123,8 +129,9 @@ export function History({
   // stays where it is, so that the row that has the focus never leaves the window.
   const beside = useRef<HTMLElement>(null)
   useEffect(() => {
-    if (chosen !== null && !document.activeElement?.matches(":focus-visible"))
+    if (chosen !== null && !document.activeElement?.matches(":focus-visible")) {
       beside.current?.scrollIntoView({ block: "nearest" })
+    }
   }, [chosen])
 
   return (
@@ -218,7 +225,9 @@ export function History({
                 disabled={running || sameVersion(entry.after, current.version)}
                 onClick={() =>
                   void configs.restore(entry).then(() => {
-                    if (!configs.state.failure) setRestored(entry.id)
+                    if (!configs.state.failure) {
+                      setRestored(entry.id)
+                    }
                   })
                 }
               >
@@ -288,7 +297,7 @@ function Snapshot({
   )
 }
 
-function Differences({ changes }: { changes: readonly ConfigChange[] }) {
+function Differences({ changes }: { changes: ReadonlyArray<ConfigChange> }) {
   return (
     <table className="w-full table-fixed border-collapse text-start text-control tabular-nums">
       <caption className="sr-only">What differs from now</caption>

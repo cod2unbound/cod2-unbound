@@ -24,7 +24,7 @@ type Saved = Pick<ServerBrowser, "recent" | "favorites" | "list" | "env">
 export function savedServers(
   { recent, favorites, list, env }: Saved,
   which: "recent" | "favorites"
-): SavedServer[] {
+): Array<SavedServer> {
   const info = recentInfo(env)
   return (which === "recent" ? recent : [...favorites]).map((address) => {
     const live = list.servers.get(address)

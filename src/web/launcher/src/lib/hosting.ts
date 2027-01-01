@@ -38,7 +38,7 @@ import { ReleaseReplaced } from "./release-files.ts"
 import { StorageError, saving, wordsOf } from "./storage-words.ts"
 
 /** The games a browser can host for others. The game page and the relay keep the same list. */
-export const hostEngines: readonly GameEdition[] = ["original", "cod2x"]
+export const hostEngines: ReadonlyArray<GameEdition> = ["original", "cod2x"]
 /** What the game a server runs is called: by the game page that opens it, and in usage data. */
 const hostedGames = {
   original: { edition: "stock", name: "Original 1.3", extended: false },
@@ -85,7 +85,7 @@ export interface HostedStart {
   /** What its own maps and its game type are called, by their lower-case keys. */
   names: Record<string, string>
   /** Words that the server's log must never show. */
-  secrets: string[]
+  secrets: Array<string>
 }
 
 /** Why a server can't be started as it is. */
@@ -102,7 +102,7 @@ export type Blocker =
 
 export interface HostingState {
   open: boolean
-  servers: HostedServer[]
+  servers: Array<HostedServer>
   /** The server shown, or null while the new one is in front. */
   selection: string | null
   /** A new server, not saved yet. */
@@ -119,7 +119,7 @@ export interface HostingState {
   /** Why the last file wasn't added. */
   filesProblem: { title: string; detail: string } | null
   /** Servers whose password to join this browser no longer has. */
-  lost: string[]
+  lost: Array<string>
   /** The server that runs beside this page, as it is now. One in the game has the game page's own panel instead. */
   live: LiveServer | null
 }
@@ -127,7 +127,7 @@ export interface LiveServer {
   host: HostState
   /** When it was reachable first, or 0 before that. */
   since: number
-  log: readonly string[]
+  log: ReadonlyArray<string>
 }
 /** What a server beside this page can be told: what the game page's panel does, to end it, and to play on it. */
 export interface LiveControl extends Pick<HostActions, "open" | "nextMap" | "kick"> {
@@ -172,7 +172,7 @@ interface Options {
   /** Opens a server's own game with what the encrypted store holds of it under this name. */
   play?: (handed: string, game: HostedGame) => void
   /** The games this site has. A server of another one would start as something else than it says. */
-  games?: readonly GameEdition[]
+  games?: ReadonlyArray<GameEdition>
   /** Whether the game runs in another tab. The two would write to the same player files, so a server here has to wait. */
   gameTab?: { readonly state: { readonly running: boolean }; subscribe(listener: () => void): unknown }
 }
@@ -189,12 +189,16 @@ const zpamLine = (server: HostedServer): ZpamLine => (server.engine === "cod2x" 
 
 /* One saved server, or null when it is not one. A value this version doesn't know becomes the default. */
 function readServer(value: unknown): SavedServer | null {
-  if (!value || typeof value !== "object") return null
+  if (!value || typeof value !== "object") {
+    return null
+  }
   const saved: Partial<Record<keyof SavedServer, unknown>> = value
   const { joinPassword: _join, adminPassword: _admin, ...base } = newHostedServer("", "original")
   const text = (field: unknown, fallback: string, limit: number) =>
     typeof field === "string" ? field.slice(0, limit) : fallback
-  if (typeof saved.id !== "string" || !/^[\w-]{1,64}$/.test(saved.id)) return null
+  if (typeof saved.id !== "string" || !/^[\w-]{1,64}$/.test(saved.id)) {
+    return null
+  }
   const rotation = Array.isArray(saved.maps)
     ? [...new Set(saved.maps.filter((map) => typeof map === "string" && isMapName(map)))]
     : []
@@ -229,7 +233,7 @@ export class Hosting {
   readonly key
   readonly notify
   readonly play
-  readonly games: readonly GameEdition[]
+  readonly games: ReadonlyArray<GameEdition>
   private readonly gameTab: Options["gameTab"]
   readonly listeners = new Set<() => void>()
   state: HostingState = {
@@ -250,7 +254,7 @@ export class Hosting {
   readonly files
   /** For a server beside this page. */
   control: LiveControl | null = null
-  private saved: SavedServer[]
+  private saved: Array<SavedServer>
   /* The last write failed: the list in memory is the newer one. */
   private ahead = false
   private passwords = new Map<string, Passwords>()
@@ -265,7 +269,7 @@ export class Hosting {
   private releases = new Map<ZpamLine, ZpamRelease>()
   private asked = new Set<ZpamLine>()
   /* The archives of the zPAM that is in this browser. */
-  private zpamArchives = new Map<ZpamLine, string[]>()
+  private zpamArchives = new Map<ZpamLine, Array<string>>()
   private download: AbortController | null = null
 
   constructor({ env = pageEnv, notify, play, games = hostEngines, gameTab }: Options) {
@@ -292,19 +296,29 @@ export class Hosting {
       return { ...server, joinPassword: join, adminPassword: admin }
     })
     const has = (id: string | null) => next.servers.some((server) => server.id === id)
-    if (!has(next.selection)) next.selection = next.draft ? null : (next.servers[0]?.id ?? null)
-    if (!has(next.editing)) next.editing = null
+    if (!has(next.selection)) {
+      next.selection = next.draft ? null : (next.servers[0]?.id ?? null)
+    }
+    if (!has(next.editing)) {
+      next.editing = null
+    }
     next.lost = next.lost.filter(has)
     this.state = next
-    for (const listener of this.listeners) listener()
+    for (const listener of this.listeners) {
+      listener()
+    }
   }
 
   /* The stored list, or null when this browser doesn't give it. */
-  private stored(): SavedServer[] | null {
-    if (this.ahead) return null
+  private stored(): Array<SavedServer> | null {
+    if (this.ahead) {
+      return null
+    }
     try {
       const list: unknown = JSON.parse(this.env.localStorage.getItem(this.key) || "[]")
-      if (!Array.isArray(list)) return null
+      if (!Array.isArray(list)) {
+        return null
+      }
       const servers = new Map(
         list
           .map(readServer)
@@ -316,7 +330,7 @@ export class Hosting {
       return null
     }
   }
-  private change(edit: (servers: SavedServer[]) => SavedServer[], patch?: Partial<HostingState>) {
+  private change(edit: (servers: Array<SavedServer>) => Array<SavedServer>, patch?: Partial<HostingState>) {
     this.saved = edit(this.stored() ?? this.saved)
     try {
       this.env.localStorage.setItem(this.key, JSON.stringify(this.saved))
@@ -331,8 +345,12 @@ export class Hosting {
   /* Follow the address bar. The passwords and the files are read when the page is first shown. */
   navigate() {
     const open = this.env.location.hash === "#hosting"
-    if (open !== this.state.open) this.show({ open })
-    if (open) this.read()
+    if (open !== this.state.open) {
+      this.show({ open })
+    }
+    if (open) {
+      this.read()
+    }
   }
   private read() {
     this.readEnding()
@@ -343,20 +361,28 @@ export class Hosting {
   /* Another tab changed the list, or a server started or ended there. The page can also be back from the browser's
      history, where a start had left it. */
   reload(key: string | null) {
-    if (key === this.key + "-run") return void this.followRuns()
-    if (key !== null && key !== this.key) return
+    if (key === this.key + "-run") {
+      return void this.followRuns()
+    }
+    if (key !== null && key !== this.key) {
+      return
+    }
     this.saved = this.stored() ?? this.saved
     const phases = Object.fromEntries(
       Object.entries(this.state.phases).filter(([, { at }]) => at !== "starting" || this.control)
     )
     this.show({ phases })
-    if (this.state.open) this.read()
+    if (this.state.open) {
+      this.read()
+    }
   }
   /* Everything was removed from this browser: nothing that was only in memory comes back. */
   startOver() {
     this.cancelZpam()
     this.ahead = false
-    for (const memory of [this.passwords, this.known, this.unsaved, this.asked]) memory.clear()
+    for (const memory of [this.passwords, this.known, this.unsaved, this.asked]) {
+      memory.clear()
+    }
     this.fileChanges++
     this.filesRead = ""
     this.saved = this.stored() ?? []
@@ -370,7 +396,9 @@ export class Hosting {
       lost: [],
       filesProblem: null,
     })
-    if (this.state.open) this.read()
+    if (this.state.open) {
+      this.read()
+    }
   }
   private setPhase(id: string, phase: HostPhase) {
     this.show({ phases: { ...this.state.phases, [id]: phase } })
@@ -380,30 +408,44 @@ export class Hosting {
       page that opens asks again before it says so. */
   async followRuns(again = 0) {
     const locks = await this.env.navigator.locks?.query().catch(() => null)
-    if (!locks) return
+    if (!locks) {
+      return
+    }
     const held = new Set(locks.held?.map(({ name }) => name))
     const phases = { ...this.state.phases }
     let wait = false
     for (const { id } of this.saved) {
-      if (["starting", "running"].includes(this.phase(id).at)) continue
-      if (held.has(runLock + id) && again && this.phase(id).at !== "elsewhere") wait = true
-      else if (held.has(runLock + id)) phases[id] = { at: "elsewhere" }
-      else if (this.phase(id).at === "elsewhere") phases[id] = stopped
+      if (["starting", "running"].includes(this.phase(id).at)) {
+        continue
+      }
+      if (held.has(runLock + id) && again && this.phase(id).at !== "elsewhere") {
+        wait = true
+      } else if (held.has(runLock + id)) {
+        phases[id] = { at: "elsewhere" }
+      } else if (this.phase(id).at === "elsewhere") {
+        phases[id] = stopped
+      }
     }
     this.show({ phases })
-    if (wait) this.env.setTimeout(() => void this.followRuns(again - 1), 500)
+    if (wait) {
+      this.env.setTimeout(() => void this.followRuns(again - 1), 500)
+    }
   }
   /* The game page's note about a server that ended without being stopped. It is told once. */
   private readEnding() {
     const key = this.key + "-ended"
     try {
       const note = this.env.sessionStorage.getItem(key)
-      if (!note) return
+      if (!note) {
+        return
+      }
       this.env.sessionStorage.removeItem(key)
       const { id, error, start, map, name, damaged }: Record<string, unknown> = JSON.parse(note)
       const text = (value: unknown) => (typeof value === "string" && value ? value : undefined)
       const lost = { map: text(map), name: text(name), damaged: damaged === true }
-      if (typeof id !== "string" || !this.saved.some((server) => server.id === id)) return
+      if (typeof id !== "string" || !this.saved.some((server) => server.id === id)) {
+        return
+      }
       this.setPhase(
         id,
         start
@@ -422,8 +464,12 @@ export class Hosting {
 
   private async readPasswords() {
     const due = this.saved.filter((server) => this.known.get(server.id) !== server.saved)
-    if (!due.length) return
-    for (const server of due) this.known.set(server.id, server.saved)
+    if (!due.length) {
+      return
+    }
+    for (const server of due) {
+      this.known.set(server.id, server.saved)
+    }
     this.reads++
     this.show({ reading: true })
     const store = new this.env.HostedPasswords()
@@ -431,9 +477,14 @@ export class Hosting {
       due.map(async ({ id, saved, locked }) => {
         const kept = saved ? await store.load(id).catch(() => null) : null
         // Typed in this tab, or saved again in the other one, while this was read.
-        if (this.unsaved.has(id) || this.known.get(id) !== saved) return
-        if (kept) this.passwords.set(id, { join: String(kept.join ?? ""), admin: String(kept.admin ?? "") })
-        else this.passwords.delete(id)
+        if (this.unsaved.has(id) || this.known.get(id) !== saved) {
+          return
+        }
+        if (kept) {
+          this.passwords.set(id, { join: String(kept.join ?? ""), admin: String(kept.admin ?? "") })
+        } else {
+          this.passwords.delete(id)
+        }
         const lost = this.state.lost.filter((other) => other !== id)
         this.state = { ...this.state, lost: locked && !kept?.join ? [...lost, id] : lost }
       })
@@ -447,7 +498,9 @@ export class Hosting {
     this.saving = this.saving.then(async () => {
       // One write for everything typed since the last one.
       const latest = this.passwords.get(id)
-      if (!this.unsaved.has(id) || !latest) return
+      if (!this.unsaved.has(id) || !latest) {
+        return
+      }
       let saved = 0
       try {
         await new this.env.HostedPasswords().save(id, latest)
@@ -458,7 +511,9 @@ export class Hosting {
         )
       }
       // More was typed meanwhile: its own turn is next.
-      if (this.passwords.get(id) !== latest) return
+      if (this.passwords.get(id) !== latest) {
+        return
+      }
       this.unsaved.delete(id)
       this.known.set(id, saved)
       this.change((servers) =>
@@ -471,7 +526,9 @@ export class Hosting {
   /* Every server's files. The rules need them before a server with a mod can start. */
   private async readFiles() {
     const stamp = this.filesStamp()
-    if (stamp === this.filesRead) return
+    if (stamp === this.filesRead) {
+      return
+    }
     this.filesRead = stamp
     const { draft } = this.state,
       changes = this.fileChanges
@@ -520,16 +577,34 @@ export class Hosting {
   }
   blocker(server: HostedServer): Blocker | null {
     const running = this.running()
-    if (running && running.id !== server.id) return "second"
-    if (this.phase(server.id).at === "elsewhere") return "elsewhere"
-    if (this.gameTab?.state.running) return "game"
-    if (!this.games.includes(server.engine)) return "edition"
-    if (this.state.lost.includes(server.id)) return "lost"
-    if (!passwordFits(server.joinPassword) || !passwordFits(server.adminPassword)) return "password"
-    if (missingModMessage(server, this.content(server.id)) !== null) return "mod"
-    if (server.rules === "zpam" && this.zpam(server).at !== "ready") return "zpam"
+    if (running && running.id !== server.id) {
+      return "second"
+    }
+    if (this.phase(server.id).at === "elsewhere") {
+      return "elsewhere"
+    }
+    if (this.gameTab?.state.running) {
+      return "game"
+    }
+    if (!this.games.includes(server.engine)) {
+      return "edition"
+    }
+    if (this.state.lost.includes(server.id)) {
+      return "lost"
+    }
+    if (!passwordFits(server.joinPassword) || !passwordFits(server.adminPassword)) {
+      return "password"
+    }
+    if (missingModMessage(server, this.content(server.id)) !== null) {
+      return "mod"
+    }
+    if (server.rules === "zpam" && this.zpam(server).at !== "ready") {
+      return "zpam"
+    }
     const { files, fit } = this.room(server)
-    if (server.engine === "original" && fit < files) return "room"
+    if (server.engine === "original" && fit < files) {
+      return "room"
+    }
     return null
   }
 
@@ -544,7 +619,9 @@ export class Hosting {
   private freeName(base: string) {
     const names = new Set(this.saved.map((server) => server.name.toLowerCase()))
     let name = base
-    for (let count = 2; names.has(name.toLowerCase()); count++) name = `${base} ${count}`
+    for (let count = 2; names.has(name.toLowerCase()); count++) {
+      name = `${base} ${count}`
+    }
     return name
   }
   /* A new server that was already begun is shown again, not replaced. */
@@ -557,11 +634,15 @@ export class Hosting {
   }
   cancelDraft() {
     const { draft } = this.state
-    if (draft) this.dropFiles(draft.id)
+    if (draft) {
+      this.dropFiles(draft.id)
+    }
     this.show({ draft: null, selection: this.state.selection ?? this.saved[0]?.id ?? null })
   }
   private dropFiles(id: string) {
-    if (!this.content(id).length) return
+    if (!this.content(id).length) {
+      return
+    }
     const { [id]: _gone, ...contents } = this.state.contents
     this.show({ contents })
     // What can't be deleted now goes with the next change, or when it is a day old.
@@ -570,44 +651,57 @@ export class Hosting {
 
   /** Change the server in front. A saved one is saved at once, a running one uses it the next time it starts. */
   update(id: string, patch: Partial<Omit<HostedServer, "id">>) {
-    if (this.state.draft?.id === id) return this.show({ draft: { ...this.state.draft, ...patch } })
+    if (this.state.draft?.id === id) {
+      return this.show({ draft: { ...this.state.draft, ...patch } })
+    }
     const server = this.state.servers.find((one) => one.id === id)
-    if (!server) return
+    if (!server) {
+      return
+    }
     const { joinPassword, adminPassword, ...rest } = patch
     if ((joinPassword !== undefined || adminPassword !== undefined) && !this.state.reading) {
-      if (joinPassword !== undefined)
+      if (joinPassword !== undefined) {
         this.state = { ...this.state, lost: this.state.lost.filter((other) => other !== id) }
+      }
       void this.keepPasswords(id, {
         join: joinPassword ?? server.joinPassword,
         admin: adminPassword ?? server.adminPassword,
       })
     }
-    if (Object.keys(rest).length)
+    if (Object.keys(rest).length) {
       this.change((servers) => servers.map((one) => (one.id === id ? { ...one, ...rest } : one)))
-    else this.show()
+    } else {
+      this.show()
+    }
   }
   /** A server always has a name once its field is left. */
   finishName(id: string) {
     const server = this.current()
-    if (server?.id === id && !safeValue(server.name)) this.update(id, { name: this.freeName("My Server") })
+    if (server?.id === id && !safeValue(server.name)) {
+      this.update(id, { name: this.freeName("My Server") })
+    }
   }
 
   /* The rotation of the server in front. It always keeps one map. */
   addMap(map: string) {
     const server = this.current()
-    if (server && isMapName(map) && !server.maps.includes(map))
+    if (server && isMapName(map) && !server.maps.includes(map)) {
       this.update(server.id, { maps: [...server.maps, map] })
+    }
   }
   removeMap(map: string) {
     const server = this.current()
-    if (server && server.maps.length > 1)
+    if (server && server.maps.length > 1) {
       this.update(server.id, { maps: server.maps.filter((other) => other !== map) })
+    }
   }
   /** Put a map in another map's place. Gives its new place, or null when nothing moved. */
   moveMap(map: string, place: number) {
     const server = this.current(),
       from = server?.maps.indexOf(map) ?? -1
-    if (!server || from < 0 || place === from || place < 0 || place >= server.maps.length) return null
+    if (!server || from < 0 || place === from || place < 0 || place >= server.maps.length) {
+      return null
+    }
     const maps = server.maps.toSpliced(from, 1).toSpliced(place, 0, map)
     this.update(server.id, { maps })
     return place
@@ -615,16 +709,20 @@ export class Hosting {
   /** The mod the server starts with. A game type that only the old one had goes back to the first. */
   chooseMod(mod: string) {
     const server = this.current()
-    if (server) this.update(server.id, withMod(server, this.content(server.id), mod))
+    if (server) {
+      this.update(server.id, withMod(server, this.content(server.id), mod))
+    }
   }
 
   /** Copy chosen maps and mods into the server in front, one after the other. The first problem stops it. */
   async addFiles(
-    sources: readonly HostingSource[],
+    sources: ReadonlyArray<HostingSource>,
     ask: (question: { title: string; message: string }) => Promise<boolean>
   ) {
     const id = this.current()?.id
-    if (!id || !sources.length || this.state.copying) return
+    if (!id || !sources.length || this.state.copying) {
+      return
+    }
     this.show({ copying: true, filesProblem: null })
     let name = ""
     try {
@@ -632,13 +730,21 @@ export class Hosting {
         name = source.name
         const chosen = await inspectSource(source)
         const there = this.content(id).find((file) => hostedFileId(file) === hostedFileId(chosen.file))
-        if (there && this.running()?.id === id) throw new HostingFileError("inUse", there.name)
-        if (there && !(await ask(replaceQuestion(chosen.file, there)))) continue
+        if (there && this.running()?.id === id) {
+          throw new HostingFileError("inUse", there.name)
+        }
+        if (there && !(await ask(replaceQuestion(chosen.file, there)))) {
+          continue
+        }
         const server = this.server(id)
-        if (!server) return
+        if (!server) {
+          return
+        }
         const content = await this.files.add(server, chosen)
         const now = this.server(id)
-        if (!now) return void this.files.forget(id).catch(() => {})
+        if (!now) {
+          return void this.files.forget(id).catch(() => {})
+        }
         this.filesChanged(withFile(now, content, chosen.file).server, content)
       }
     } catch (error) {
@@ -661,12 +767,16 @@ export class Hosting {
   /** Delete this browser's copy of a file, with what only it brought: its maps, its game types, the mod itself. */
   async removeFile(file: HostedFile) {
     const server = this.current()
-    if (!server || this.state.copying || this.running()?.id === server.id) return
+    if (!server || this.state.copying || this.running()?.id === server.id) {
+      return
+    }
     this.show({ copying: true, filesProblem: null })
     try {
       const content = await this.files.remove(server, file)
       const now = this.server(server.id)
-      if (now) this.filesChanged(withoutFile(now, [...content, file], file).server, content)
+      if (now) {
+        this.filesChanged(withoutFile(now, [...content, file], file).server, content)
+      }
     } catch (error) {
       const why = error instanceof StorageError ? error.message : "Try again."
       this.show({
@@ -677,12 +787,16 @@ export class Hosting {
     }
   }
   clearFilesProblem() {
-    if (this.state.filesProblem) this.show({ filesProblem: null })
+    if (this.state.filesProblem) {
+      this.show({ filesProblem: null })
+    }
   }
   private filesChanged(server: HostedServer, content: HostedContent) {
     this.fileChanges++
     const contents = { ...this.state.contents, [server.id]: content }
-    if (this.state.draft?.id === server.id) return this.show({ contents, draft: server })
+    if (this.state.draft?.id === server.id) {
+      return this.show({ contents, draft: server })
+    }
     const { id, mod, gameType, maps } = server
     this.change(
       (servers) =>
@@ -696,7 +810,9 @@ export class Hosting {
   /** One .zip with a server's files, for the player's own web server or another computer. */
   async downloadFiles(id: string, forPlayers = false): Promise<Download | null> {
     const server = this.server(id)
-    if (!server) return null
+    if (!server) {
+      return null
+    }
     try {
       return { name: exportName(server) + "-files.zip", data: await this.files.zip(id, forPlayers) }
     } catch (error) {
@@ -712,7 +828,7 @@ export class Hosting {
   private setZpam(line: ZpamLine, zpam: ZpamState) {
     this.show({ zpam: { ...this.state.zpam, [line]: zpam } })
   }
-  private gotZpam(line: ZpamLine, version: string, paths: string[]) {
+  private gotZpam(line: ZpamLine, version: string, paths: Array<string>) {
     this.zpamArchives.set(
       line,
       paths.filter((path) => /^main\/[^/]+\.iwd$/i.test(path)).map((path) => path.slice("main/".length))
@@ -722,44 +838,62 @@ export class Hosting {
   /** Which zPAM is in this browser, and which one its project offers. Asked once, when a server has its rules. */
   async lookUpZpam(server: HostedServer) {
     const line = zpamLine(server)
-    if (this.asked.has(line)) return
+    if (this.asked.has(line)) {
+      return
+    }
     this.asked.add(line)
     const kept = await this.files.zpam(line).catch(() => null)
-    if (kept) this.gotZpam(line, kept.version, Object.keys(kept.stored))
+    if (kept) {
+      this.gotZpam(line, kept.version, Object.keys(kept.stored))
+    }
     try {
       const release = await findZpam(line, { fetch: this.env.fetch, home: this.env.location.href })
       this.releases.set(line, release)
       const { version, bytes } = release
-      if (!kept) this.setZpam(line, { at: "missing", version, bytes })
-      else if (kept.version !== version)
+      if (!kept) {
+        this.setZpam(line, { at: "missing", version, bytes })
+      } else if (kept.version !== version) {
         this.setZpam(line, { at: "ready", version: kept.version, newer: version })
+      }
     } catch (error) {
       // An answer that failed is asked for again the next time.
       this.asked.delete(line)
-      if (!kept) this.setZpam(line, { at: "missing", problem: wordsOf(error, "") })
+      if (!kept) {
+        this.setZpam(line, { at: "missing", problem: wordsOf(error, "") })
+      }
     }
   }
   async getZpam(server: HostedServer) {
     const line = zpamLine(server),
       before = this.zpam(server)
-    if (before.at === "getting") return
-    if (!this.releases.has(line)) await this.lookUpZpam(server)
+    if (before.at === "getting") {
+      return
+    }
+    if (!this.releases.has(line)) {
+      await this.lookUpZpam(server)
+    }
     const release = this.releases.get(line)
-    if (!release || this.zpam(server).at === "getting") return
+    if (!release || this.zpam(server).at === "getting") {
+      return
+    }
     const { version, bytes } = release,
       { signal } = (this.download = new AbortController())
     const getting = (received: number) => this.setZpam(line, { at: "getting", version, bytes, received })
     getting(0)
     try {
       const free = await this.env.Cod2Fs.hosted.space()
-      if (bytes > free) throw new HostingFileError("room", "zPAM", bytes, free)
+      if (bytes > free) {
+        throw new HostingFileError("room", "zPAM", bytes, free)
+      }
       let shown = 0
       const found = await getZpam(release, {
         fetch: this.env.fetch,
         home: this.env.location.href,
         signal,
         onBytes: (received) => {
-          if (received - shown > bytes / 200) getting((shown = received))
+          if (received - shown > bytes / 200) {
+            getting((shown = received))
+          }
         },
       })
       await this.files.keepZpam(line, found)
@@ -799,14 +933,19 @@ export class Hosting {
       selection: server.id,
     })
     this.filesRead = this.filesStamp()
-    if (lost) this.known.set(server.id, 0)
-    else void this.keepPasswords(server.id, { join: joinPassword, admin: adminPassword })
+    if (lost) {
+      this.known.set(server.id, 0)
+    } else {
+      void this.keepPasswords(server.id, { join: joinPassword, admin: adminPassword })
+    }
     return server.id
   }
   /** Keep the new server. Gives its id. */
   saveDraft() {
     const { draft } = this.state
-    if (!draft) return null
+    if (!draft) {
+      return null
+    }
     return this.add(
       {
         ...draft,
@@ -819,13 +958,17 @@ export class Hosting {
   duplicate(id: string) {
     const server = this.state.servers.find((one) => one.id === id)
     // Its passwords and its files come along, so they have to be read first.
-    if (!server || this.state.reading || this.state.copying) return null
+    if (!server || this.state.reading || this.state.copying) {
+      return null
+    }
     const copy = {
       ...server,
       id: crypto.randomUUID(),
       name: this.freeName(("Copy of " + server.name).slice(0, nameLength - 4)),
     }
-    if (this.state.lost.includes(id)) this.state = { ...this.state, lost: [...this.state.lost, copy.id] }
+    if (this.state.lost.includes(id)) {
+      this.state = { ...this.state, lost: [...this.state.lost, copy.id] }
+    }
     const content = this.content(id)
     if (content.length) {
       this.fileChanges++
@@ -845,7 +988,9 @@ export class Hosting {
   }
   /** Delete a server for good. One that runs is stopped first, by its own button. */
   async remove(id: string) {
-    if (["starting", "running", "elsewhere"].includes(this.phase(id).at) || this.state.copying) return false
+    if (["starting", "running", "elsewhere"].includes(this.phase(id).at) || this.state.copying) {
+      return false
+    }
     this.unsaved.delete(id)
     this.passwords.delete(id)
     this.known.delete(id)
@@ -920,7 +1065,9 @@ export class Hosting {
   /* Whether this site can give a server an address. The same question as the game page's. */
   private async siteHosts() {
     const address = new URL("/match", this.env.location.href)
-    if (address.protocol !== "https:") return false
+    if (address.protocol !== "https:") {
+      return false
+    }
     try {
       const reply = await this.env.fetch(address, {
         method: "HEAD",
@@ -965,19 +1112,27 @@ export class Hosting {
   /** Start the server in front, keeping it first when it is new. */
   async start() {
     const server = this.current()
-    if (!server || this.state.reading || this.state.copying || this.blocker(server) || this.running()) return
+    if (!server || this.state.reading || this.state.copying || this.blocker(server) || this.running()) {
+      return
+    }
     const id = this.state.selection === null ? this.saveDraft() : server.id
     const saved = this.state.servers.find((one) => one.id === id)
-    if (!saved) return
+    if (!saved) {
+      return
+    }
     this.setPhase(saved.id, { at: "starting" })
-    if (!(await this.siteHosts())) return this.setPhase(saved.id, { at: "failed", why: "offline" })
+    if (!(await this.siteHosts())) {
+      return this.setPhase(saved.id, { at: "failed", why: "offline" })
+    }
     try {
       const start = JSON.stringify(await this.handoff(saved))
       // It holds the password to join, so only the name of an error may be logged.
       const handed = await saving(() => new this.env.ServerPasswords().hand(start), this.env, true)
       // The page is left now. Its last changes come first.
       await this.saving
-      if (!this.play) throw Error("This site can’t start a server.")
+      if (!this.play) {
+        throw Error("This site can’t start a server.")
+      }
       this.play(handed, hostedGames[saved.engine])
     } catch (error) {
       this.setPhase(saved.id, stopped)

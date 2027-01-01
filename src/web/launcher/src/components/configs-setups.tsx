@@ -71,7 +71,9 @@ function SetupSearch({ setups, onSearch }: { setups: Setups; onSearch: () => voi
         value={query}
         onChange={(event) => {
           setups.search(event.target.value)
-          if (event.target.value.trim() !== "") onSearch()
+          if (event.target.value.trim() !== "") {
+            onSearch()
+          }
         }}
         placeholder="Search players, teams or styles"
         aria-label="Search players, teams or styles"
@@ -371,12 +373,13 @@ function ShareYourSetup({
       Share Your Setup…
     </>
   )
-  if (loadouts.length === 1 && free[0])
+  if (loadouts.length === 1 && free[0]) {
     return (
-      <Button size="md" disabled={running} onClick={() => void sharing.open(free[0]!.id)}>
+      <Button size="md" disabled={running} onClick={() => void sharing.open(free[0].id)}>
         {face}
       </Button>
     )
+  }
   return (
     <DropdownMenu>
       <DropdownMenuTrigger disabled={running} render={<Button size="md" />}>
@@ -443,13 +446,15 @@ function Hero({
   light,
 }: {
   setups: Setups
-  entries: readonly ConfigDirectoryEntry[]
+  entries: ReadonlyArray<ConfigDirectoryEntry>
   light: boolean
 }) {
   const [place, setPlace] = useState(0)
   const at = Math.min(place, entries.length - 1)
   const entry = entries[at]
-  if (!entry) return null
+  if (!entry) {
+    return null
+  }
   const turn = (step: number) => setPlace((at + step + entries.length) % entries.length)
   return (
     <section
@@ -587,7 +592,7 @@ function SetupGrid({
 }: {
   setups: Setups
   state: SetupsState
-  entries: readonly ConfigDirectoryEntry[]
+  entries: ReadonlyArray<ConfigDirectoryEntry>
   /** Whether a saved setup carries its mark. Among the saved ones it says nothing. */
   marked?: boolean
 }) {
@@ -614,7 +619,9 @@ function Shelf({ shelf: { filter, entries, total } }: { shelf: ConfigSetupShelf 
   const [longer, setLonger] = useState(false)
   useEffect(() => {
     const list = row.current
-    if (!list) return
+    if (!list) {
+      return
+    }
     const observer = new ResizeObserver(() => setLonger(list.scrollWidth > list.clientWidth + 1))
     observer.observe(list)
     return () => observer.disconnect()
@@ -665,9 +672,11 @@ function Shelf({ shelf: { filter, entries, total } }: { shelf: ConfigSetupShelf 
   )
 }
 
-function Teams({ setups, entries }: { setups: Setups; entries: readonly ConfigDirectoryEntry[] }) {
+function Teams({ setups, entries }: { setups: Setups; entries: ReadonlyArray<ConfigDirectoryEntry> }) {
   const teams = setupTeams(entries).slice(0, 5)
-  if (teams.length === 0) return null
+  if (teams.length === 0) {
+    return null
+  }
   return (
     <section aria-label="Teams" className="flex shrink-0 flex-col gap-3">
       <div className="flex flex-col gap-0.5">

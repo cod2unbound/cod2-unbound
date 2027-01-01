@@ -13,7 +13,7 @@ import {
 // last lines are there even when the page breaks down.
 
 export type RecordRequest =
-  | { readonly lines: readonly string[] }
+  | { readonly lines: ReadonlyArray<string> }
   | { readonly crash: { readonly name: string; readonly text: string } }
   | { readonly minute: { readonly name: string; readonly text: string } }
   | { readonly close: true }
@@ -66,9 +66,15 @@ async function keep(
     )
   )
   access.close()
-  const names: string[] = []
-  for await (const kept of place.keys()) if (files.test(kept)) names.push(kept)
-  for (const old of names.toSorted().slice(0, -reportsKept)) await place.removeEntry(old)
+  const names: Array<string> = []
+  for await (const kept of place.keys()) {
+    if (files.test(kept)) {
+      names.push(kept)
+    }
+  }
+  for (const old of names.toSorted().slice(0, -reportsKept)) {
+    await place.removeEntry(old)
+  }
 }
 
 const session = begin()
@@ -76,7 +82,9 @@ const session = begin()
 async function answer(request: RecordRequest): Promise<void> {
   const { place, access, log } = await session
   if ("lines" in request) {
-    for (const line of request.lines) log.add(line)
+    for (const line of request.lines) {
+      log.add(line)
+    }
     access.flush()
   } else if ("crash" in request) {
     await keep(place, request.crash.name, request.crash.text, crashFiles)

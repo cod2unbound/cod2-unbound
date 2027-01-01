@@ -25,7 +25,9 @@ export function catalogNames(catalog: ConfigCatalog): ConfigNames {
   return {
     setting(name, dialect) {
       const variant = catalog.setting(name)?.variants[dialect]
-      if (!variant) return null
+      if (!variant) {
+        return null
+      }
       const flags = variant.sites.reduce((all, site) => all | conservativeFlags(site), variant.flags)
       return {
         archived:
@@ -117,26 +119,31 @@ export function commandAssignment(
 ): ConfigAssignment | null {
   const { tokens, kind } = command
   const explicit = kind === "setting"
-  if (tokens.length < (explicit ? 3 : 2)) return null
-  const name = tokens[explicit ? 1 : 0]!.text.toLowerCase()
+  if (tokens.length < (explicit ? 3 : 2)) {
+    return null
+  }
+  const name = tokens[explicit ? 1 : 0].text.toLowerCase()
   if (
     !explicit &&
     (kind !== "unknown" ||
       names.command(name, document.dialect) !== null ||
       reservedCommands.has(name) ||
       (names.setting(name, document.dialect) === null && !isKnown(name)))
-  )
+  ) {
     return null
+  }
   const value = alone(command, document).effectiveSettingBytes(name)
   return value && { name, value }
 }
 
 export const commandBinding = (command: ConfigCommand, document: ConfigDocument): Uint8Array | null =>
-  command.tokens.length < 3 ? null : alone(command, document).effectiveBindBytes(command.tokens[1]!.text)
+  command.tokens.length < 3 ? null : alone(command, document).effectiveBindBytes(command.tokens[1].text)
 
 export function bindingWasTruncated(command: ConfigCommand): boolean {
   const values = command.tokens.slice(2).map((token) => token.value)
-  if (values.length === 1) return values[0]!.length > 1023
+  if (values.length === 1) {
+    return values[0].length > 1023
+  }
   const spaces = Math.max(0, values.length - 1)
   return values.reduce((length, value) => length + value.length + (value.includes(32) ? 2 : 0), spaces) > 1023
 }
@@ -145,7 +152,9 @@ export function bindingWasTruncated(command: ConfigCommand): boolean {
 export function looksExecutable(bytes: Uint8Array, dialect: ConfigDialect): boolean {
   const populated = new ConfigDocument(bytes, dialect).commands.filter(({ tokens }) => tokens.length > 0)
   const command = populated[0]
-  if (!command || populated.length > 1) return populated.length > 1
+  if (!command || populated.length > 1) {
+    return populated.length > 1
+  }
   const { name, kind } = command
   return (
     /^[+-]/.test(name) ||
@@ -158,12 +167,17 @@ export function looksExecutable(bytes: Uint8Array, dialect: ConfigDialect): bool
 
 /** The file an exec runs, inside the game's folder, or null when the name leaves it. */
 export function execPath(bytes: Uint8Array): string | null {
-  if (bytes.length === 0 || bytes.length > 63 || bytes.some((value) => value < 32 || value >= 127))
+  if (bytes.length === 0 || bytes.length > 63 || bytes.some((value) => value < 32 || value >= 127)) {
     return null
+  }
   const name = latin1(bytes).replaceAll("\\", "/")
-  if (name.startsWith("/") || name.endsWith("/") || name.includes("..") || /[:%?#]/.test(name)) return null
+  if (name.startsWith("/") || name.endsWith("/") || name.includes("..") || /[:%?#]/.test(name)) {
+    return null
+  }
   const segments = name.split("/").filter(Boolean)
-  if (segments.includes(".")) return null
+  if (segments.includes(".")) {
+    return null
+  }
   const path = segments.join("/") + (segments.at(-1)!.includes(".") ? "" : ".cfg")
   return path.length <= 63 ? path : null
 }

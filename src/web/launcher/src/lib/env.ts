@@ -15,8 +15,8 @@ export interface WatchedRecording {
   readonly copied: boolean
 }
 /** `from` is only there for a copy that came from Steam, not from a folder. */
-type Install = { files: FileEntry[]; from?: "steam" }
-type Manifest = { files: (FileEntry & { sha256: string })[]; relay?: string }
+type Install = { files: Array<FileEntry>; from?: "steam" }
+type Manifest = { files: Array<FileEntry & { sha256: string }>; relay?: string }
 
 // The launcher and game share these classic scripts. Top-level const and class
 // bindings can be read by name even when window has no matching property.
@@ -25,7 +25,7 @@ declare global {
     scope: string
     settings(options?: unknown): LaunchPreferences
     /** The extra options as the game gets them. Throws with the reason when it can't take one. */
-    launchOptions(text: string): readonly (readonly string[])[]
+    launchOptions(text: string): ReadonlyArray<ReadonlyArray<string>>
     launch(
       address: string | null,
       options: LaunchPreferences,
@@ -37,7 +37,7 @@ declare global {
       loadout?: string
     ): void
     cancelStart(gameURL: string): string
-    readList(name: "favorites" | "recent"): string[]
+    readList(name: "favorites" | "recent"): Array<string>
     invitation(hash: string): ServerState["invite"]
     siteRelay(preferred: string | null, signal: AbortSignal): Promise<string | null>
   }
@@ -67,7 +67,7 @@ declare global {
     settleWatched(home: FileSystemDirectoryHandle, keep?: boolean): Promise<boolean>
     getSavedHandle(): Promise<FileSystemDirectoryHandle | undefined>
     queryHandlePermission(handle: FileSystemDirectoryHandle): Promise<PermissionState>
-    inspectInstall(handle: FileSystemDirectoryHandle): Promise<{ files: (FileEntry & { file: File })[] }>
+    inspectInstall(handle: FileSystemDirectoryHandle): Promise<{ files: Array<FileEntry & { file: File }> }>
     getCacheMeta(): Promise<Install | null>
     readCached(file: FileEntry): Promise<File>
     clearCache(): Promise<void>
@@ -76,15 +76,15 @@ declare global {
       options?: Pick<CopyOptions, "check">
     ): Promise<Install>
     ingestHandle(handle: FileSystemDirectoryHandle, progress: OnCopy, options?: CopyOptions): Promise<Install>
-    folderFiles(files: ArrayLike<File>): ImportFile[]
-    cacheFolderFiles(entries: ImportFile[], progress: OnCopy, options?: CopyOptions): Promise<Install>
+    folderFiles(files: ArrayLike<File>): Array<ImportFile>
+    cacheFolderFiles(entries: Array<ImportFile>, progress: OnCopy, options?: CopyOptions): Promise<Install>
     /** The player's own copy on its way from Steam, until it is whole. */
     download: {
       /** Its folder in the browser's private storage. */
       directory: string
       wanted(path: string): boolean
       /** Makes the checked files the installation, without a second copy. */
-      adopt(files: readonly FileEntry[]): Promise<Install>
+      adopt(files: ReadonlyArray<FileEntry>): Promise<Install>
       /** How far an unfinished one got, as an earlier visit left it. Not checked. */
       note(): Promise<unknown>
       keepNote(note: object): Promise<void>
@@ -93,11 +93,11 @@ declare global {
     /** The files of servers hosted in this browser, and their logs. */
     hosted: {
       space(): Promise<number>
-      records(): Promise<[id: string, record: HostedRecord][]>
+      records(): Promise<Array<[id: string, record: HostedRecord]>>
       /** Runs one change alone, whatever tab it comes from. */
       change<Result>(
         task: (change: {
-          records(): Promise<[id: string, record: HostedRecord][]>
+          records(): Promise<Array<[id: string, record: HostedRecord]>>
           /** Copies a file. Gives its name for a record. */
           add(file: Blob): Promise<string>
           set(id: string, record: HostedRecord): Promise<void>

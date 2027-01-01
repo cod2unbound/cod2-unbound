@@ -21,7 +21,7 @@ export interface ReadyServer {
   /** When the server answered, in milliseconds since 1970. */
   readonly observedAt: number | null
   /** Fields on which its two replies disagree. */
-  readonly conflicts?: readonly string[]
+  readonly conflicts?: ReadonlyArray<string>
 }
 
 export interface ConfigReadyReport {
@@ -29,14 +29,14 @@ export interface ConfigReadyReport {
   readonly profileId: string
   readonly expectedVersion: ConfigProfileVersion
   readonly dialect: ConfigDialect
-  readonly rulesetIds: readonly string[]
+  readonly rulesetIds: ReadonlyArray<string>
   readonly status: ConfigReadyStatus
   readonly summary: string
-  readonly details: readonly ConfigRuleEvaluation[]
+  readonly details: ReadonlyArray<ConfigRuleEvaluation>
   readonly facts: ReadonlyMap<string, string>
   /** Settings to use on this server only. Empty when anything is unknown. */
   readonly fixes: ReadonlyMap<string, string>
-  readonly limitations: readonly string[]
+  readonly limitations: ReadonlyArray<string>
 }
 
 const observedKeys: ReadonlySet<string> = new Set([
@@ -86,7 +86,9 @@ export function checkReady(
     compareText(left, right)
   )) {
     const name = key.toLowerCase()
-    if (facts.has(name) && facts.get(name) !== value) ambiguous = true
+    if (facts.has(name) && facts.get(name) !== value) {
+      ambiguous = true
+    }
     facts.set(name, value)
   }
   const address = server && canonicalAddress(server.address)
@@ -104,41 +106,58 @@ export function checkReady(
     unknown = true
     limitations.push(limitation)
   }
-  if (!fresh)
+  if (!fresh) {
     limitations.push("No fresh status observation is available. Refresh before reviewing a connection fix.")
+  }
   const conflicts = (server?.conflicts ?? []).map((name) => name.toLowerCase())
-  if (conflicts.some((name) => observedKeys.has(name)))
+  if (conflicts.some((name) => observedKeys.has(name))) {
     doubt("Status and info replies advertise conflicting rule facts.")
-  if (reason !== null) limitations.push(reason)
-  if (ambiguous) limitations.push("Conflicting case variants of advertised fields prevent a verified review.")
-  if (ids.length > 0 && !known) limitations.push("The advertised rules do not match this client mode.")
+  }
+  if (reason !== null) {
+    limitations.push(reason)
+  }
+  if (ambiguous) {
+    limitations.push("Conflicting case variants of advertised fields prevent a verified review.")
+  }
+  if (ids.length > 0 && !known) {
+    limitations.push("The advertised rules do not match this client mode.")
+  }
 
   const script = reviewScripts(profile, catalog)
-  if (script.unresolved)
+  if (script.unresolved) {
     doubt("External configs, dynamic commands or parser diagnostics prevent a complete static review.")
+  }
   for (const key of ["sv_fps", "sv_minrate", "sv_maxrate"]) {
     const text = facts.get(key)
-    if (text === undefined) continue
+    if (text === undefined) {
+      continue
+    }
     const number = ruleNumber(text)
-    if (number === null || number < 0 || !Number.isInteger(number))
+    if (number === null || number < 0 || !Number.isInteger(number)) {
       doubt(`The advertised ${key} value is not a valid nonnegative integer.`)
+    }
   }
   const minimumRate = ruleNumber(facts.get("sv_minrate") ?? "")
   const maximumRate = ruleNumber(facts.get("sv_maxrate") ?? "")
-  if (minimumRate !== null && maximumRate !== null && maximumRate > 0 && minimumRate > maximumRate)
+  if (minimumRate !== null && maximumRate !== null && maximumRate > 0 && minimumRate > maximumRate) {
     doubt("The advertised rate bounds contradict each other.")
-  if (facts.has("sv_maxfps") || facts.has("g_maxfps"))
+  }
+  if (facts.has("sv_maxfps") || facts.has("g_maxfps")) {
     doubt("The advertised custom FPS limit has no verified rule mapping.")
-  if ((facts.get("com_maxfps_limit") ?? "0") !== "0")
+  }
+  if ((facts.get("com_maxfps_limit") ?? "0") !== "0") {
     doubt("The legacy FPS-limit flag has no verified advertised policy mapping.")
+  }
 
-  const details: ConfigRuleEvaluation[] = []
+  const details: Array<ConfigRuleEvaluation> = []
   const fixes = new Map<string, string>()
   const covered = rules.bySetting(ids)
-  if (conflicts.some((name) => covered.has(name))) unknown = true
+  if (conflicts.some((name) => covered.has(name))) {
+    unknown = true
+  }
   for (const [name, matched] of covered) {
     if (matched.some(({ constraint }) => constraint.kind === "disabledCommand")) {
-      if (script.commands.has(name))
+      if (script.commands.has(name)) {
         details.push({
           setting: name,
           value: null,
@@ -147,6 +166,7 @@ export function checkReady(
           sources: matched.flatMap((rule) => rule.sources),
           reason: `This server disables ${name}. Binds that pause with wait will not work here; review the bind before joining.`,
         })
+      }
       continue
     }
     const value = profile.document.effectiveSetting(name)
@@ -165,8 +185,9 @@ export function checkReady(
       advertised !== undefined &&
       matched.some(({ constraint }) => constraint.kind !== "ownership") &&
       rules.evaluate(name, advertised, ids, dialect).status !== "ok"
-    )
+    ) {
       doubt(`The advertised ${name} value contradicts or cannot verify the cited rule.`)
+    }
     const unavailable =
       name === "com_maxfps" &&
       value !== null &&
@@ -179,10 +200,15 @@ export function checkReady(
         result.reason +
         (result.serverOwned ? " The server controls this value; no temporary override is offered." : ""),
     })
-    if (result.serverOwned) continue
-    if (result.status === "unknown") unknown = true
-    if (result.status !== "violation" || isLocked(profile.metadata, name) || !connectionSettings.has(name))
+    if (result.serverOwned) {
       continue
+    }
+    if (result.status === "unknown") {
+      unknown = true
+    }
+    if (result.status !== "violation" || isLocked(profile.metadata, name) || !connectionSettings.has(name)) {
+      continue
+    }
     const setting = catalog.setting(name)
     const variant = setting?.variants[dialect]
     const proposed = replacement(value, matched)
@@ -194,8 +220,9 @@ export function checkReady(
       proposed !== null &&
       acceptsNumber(proposed, variant, { strictSwitch: true }) &&
       rules.evaluate(name, proposed, ids, dialect).status === "ok"
-    )
+    ) {
       fixes.set(name, proposed)
+    }
   }
 
   const rate = profile.document.effectiveSetting("rate")
@@ -204,7 +231,7 @@ export function checkReady(
     current !== null &&
     ((minimumRate !== null && minimumRate > 0 && current < minimumRate) ||
       (maximumRate !== null && maximumRate > 0 && current > maximumRate))
-  )
+  ) {
     details.push({
       setting: "rate",
       value: rate,
@@ -214,6 +241,7 @@ export function checkReady(
       reason:
         "Your saved rate is outside the server's advertised bounds. These bounds are claims; their runtime effect is not measured.",
     })
+  }
 
   const status = unknown
     ? "unknown"
@@ -241,62 +269,89 @@ export function checkReady(
 function identifyRules(
   facts: ReadonlyMap<string, string>,
   rules: ConfigRules
-): { ids: readonly string[]; reason: string | null } {
+): { ids: ReadonlyArray<string>; reason: string | null } {
   const none = (reason: string) => ({ ids: [], reason })
   const protocol = facts.get("protocol")
-  if (protocol !== "118" && protocol !== "120") return none("No supported protocol was advertised.")
+  if (protocol !== "118" && protocol !== "120") {
+    return none("No supported protocol was advertised.")
+  }
   const cod2x = protocol === "120" || (facts.get("shortversion") ?? "").startsWith("1.4.")
   const mod = facts.get("fs_game")?.toLowerCase()
   const version = facts.get("_zpam")
-  if (mod === undefined && facts.get("mod") !== "0" && version === undefined)
+  if (mod === undefined && facts.get("mod") !== "0" && version === undefined) {
     return none("The server didn’t say which mod it runs, or that it runs Original 1.3.")
+  }
   const competitive = facts.get("g_competitive")
-  if (competitive !== undefined && competitive !== "0" && competitive !== "1")
+  if (competitive !== undefined && competitive !== "0" && competitive !== "1") {
     return none("The competitive flag is unknown.")
-  if (facts.has("zpam_version") || facts.has("_pam"))
+  }
+  if (facts.has("zpam_version") || facts.has("_pam")) {
     return none("An unverified mod identity key was advertised.")
+  }
   const folderVersion = mod === undefined ? undefined : rules.zpam({ folder: mod })?.version
-  if (version !== undefined && folderVersion !== undefined && version !== folderVersion)
+  if (version !== undefined && folderVersion !== undefined && version !== folderVersion) {
     return none("The zPAM identities contradict each other.")
+  }
 
   let basis: string
   const zpam = version ?? folderVersion
   if (zpam !== undefined) {
-    if (mod !== undefined && mod !== "" && mod !== "zpam" && folderVersion === undefined)
+    if (mod !== undefined && mod !== "" && mod !== "zpam" && folderVersion === undefined) {
       return none("The zPAM version does not identify this mod folder.")
+    }
     const policy = rules.zpam({ version: zpam })?.ruleset
-    if (!policy) return none("This zPAM version has no cited policy.")
+    if (!policy) {
+      return none("This zPAM version has no cited policy.")
+    }
     if (policy.mode === "stock") {
-      if (cod2x || competitive === "1")
+      if (cod2x || competitive === "1") {
         return none(`The zPAM ${zpam} rules are checked only for Original 1.3 players.`)
-    } else if (!cod2x || competitive === "0")
+      }
+    } else if (!cod2x || competitive === "0") {
       return none(`zPAM ${zpam} requires CoD2x competitive rules, including pub.`)
+    }
     basis = policy.id
   } else {
-    if (mod) return none("This mod has no verified policy mapping.")
-    if (cod2x && competitive === undefined)
+    if (mod) {
+      return none("This mod has no verified policy mapping.")
+    }
+    if (cod2x && competitive === undefined) {
       return none("CoD2x status does not advertise whether competitive rules apply.")
-    if (!cod2x && competitive === "1")
+    }
+    if (!cod2x && competitive === "1") {
       return none("The server says it runs Original 1.3 but also turns on CoD2x competitive rules.")
+    }
     basis = !cod2x ? "stock-1.3" : competitive === "1" ? "cod2x-competitive" : "public-cod2x"
   }
   const extra = facts.get("sv_ruleset")
-  if (extra === undefined || extra === basis) return { ids: [basis], reason: null }
+  if (extra === undefined || extra === basis) {
+    return { ids: [basis], reason: null }
+  }
   const selected = rules.ruleset(extra)
   return selected && selected.mode === rules.ruleset(basis)?.mode
     ? { ids: [basis, extra], reason: null }
     : none("The advertised extra ruleset has no compatible cited policy.")
 }
 
-function replacement(value: string | null, matched: readonly ConfigSettingRule[]): string | null {
+function replacement(value: string | null, matched: ReadonlyArray<ConfigSettingRule>): string | null {
   for (const { constraint, advisory } of matched) {
-    if (advisory) continue
-    if (constraint.kind === "exact") return constraint.value ?? null
-    if (constraint.kind !== "range") continue
-    if (typeof constraint.resetValue === "string") return constraint.resetValue
+    if (advisory) {
+      continue
+    }
+    if (constraint.kind === "exact") {
+      return constraint.value ?? null
+    }
+    if (constraint.kind !== "range") {
+      continue
+    }
+    if (typeof constraint.resetValue === "string") {
+      return constraint.resetValue
+    }
     const number = value === null ? null : ruleNumber(value)
     const { minimum, maximum } = constraint
-    if (number === null || typeof minimum !== "number" || typeof maximum !== "number") continue
+    if (number === null || typeof minimum !== "number" || typeof maximum !== "number") {
+      continue
+    }
     const bounded = Math.min(Math.max(number, minimum), maximum)
     const text = String(constraint.integer === true ? Math.floor(bounded) : bounded)
     return /[.e]/.test(text) ? text : `${text}.0`
@@ -328,7 +383,9 @@ export class ServerConnection {
 
   select(address: string | null): void {
     const canonical = address === null ? null : canonicalAddress(address)
-    if (canonical === this.#address) return
+    if (canonical === this.#address) {
+      return
+    }
     this.#address = canonical
     this.clear()
   }
@@ -339,20 +396,24 @@ export class ServerConnection {
   }
 
   useProfile(id: string): void {
-    if (this.#address === null) throw Error(staleReview)
+    if (this.#address === null) {
+      throw Error(staleReview)
+    }
     this.clear()
     this.#profileId = id
   }
 
   fix(report: ConfigReadyReport): void {
-    if (report.status === "unknown" || report.fixes.size === 0)
+    if (report.status === "unknown" || report.fixes.size === 0) {
       throw Error("There is no verified temporary fix for this server and loadout.")
+    }
     if (
       this.#address === null ||
       this.#address !== report.address ||
       (this.#profileId !== null && this.#profileId !== report.profileId)
-    )
+    ) {
       throw Error(staleReview)
+    }
     this.#review = report
   }
 
@@ -363,7 +424,9 @@ export class ServerConnection {
     report: ConfigReadyReport
   ): ReadonlyMap<string, string> | null {
     const review = this.#review
-    if (!review || canonicalAddress(address) !== this.#address) return null
+    if (!review || canonicalAddress(address) !== this.#address) {
+      return null
+    }
     if (
       report.status === "unknown" ||
       report.address !== this.#address ||
@@ -375,8 +438,9 @@ export class ServerConnection {
       report.rulesetIds.join("\n") !== review.rulesetIds.join("\n") ||
       !sameMap(report.facts, review.facts) ||
       !sameMap(report.fixes, review.fixes)
-    )
+    ) {
       throw Error(staleReview)
+    }
     return review.fixes
   }
 }

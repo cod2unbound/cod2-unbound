@@ -8,7 +8,8 @@ import { dialogPanel } from "@/components/controls"
 import { KeyCap } from "@/components/sheet"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { savedServers } from "@/lib/home-servers.ts"
-import { jumpItems, type JumpItem, type JumpSection, type JumpTarget } from "@/lib/jump.ts"
+import { jumpItems } from "@/lib/jump.ts"
+import type { JumpItem, JumpSection, JumpTarget } from "@/lib/jump.ts"
 import { commandKey, isMac, launchKeys } from "@/lib/shortcuts.ts"
 import { useStore } from "@/lib/use-store"
 
@@ -60,7 +61,9 @@ export function JumpPalette({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) onClose()
+        if (!open) {
+          onClose()
+        }
       }}
     >
       <DialogContent
@@ -93,7 +96,9 @@ export function JumpPalette({
               className="min-w-0 flex-1 border-0 bg-transparent text-subhead text-foreground outline-none placeholder:text-tertiary focus-visible:outline-none"
               onKeyDown={(event) => {
                 const command = mac ? event.metaKey : event.ctrlKey
-                if (event.key !== "Enter" || !command || chosen.current?.target.kind !== "server") return
+                if (event.key !== "Enter" || !command || chosen.current?.target.kind !== "server") {
+                  return
+                }
                 event.preventDefault()
                 go(chosen.current)
               }}

@@ -22,7 +22,7 @@ export interface NewsItem {
 
 export interface News {
   /** Newest first, then what comes next. */
-  readonly items: readonly NewsItem[]
+  readonly items: ReadonlyArray<NewsItem>
   readonly checked: Date | null
   readonly state: "asking" | "ready" | "failed"
 }
@@ -38,7 +38,9 @@ const builtIn: NewsItem = {
 
 /** One line of plain text: control characters become spaces and runs of spaces close up. */
 function text(value: JsonValue | undefined, limit: number): string {
-  if (typeof value !== "string") return ""
+  if (typeof value !== "string") {
+    return ""
+  }
   const line = [...value.slice(0, 2000)]
     .map((character) => (/[\p{Cc}\p{Zl}\p{Zp}]/u.test(character) ? " " : character))
     .join("")
@@ -57,7 +59,9 @@ function text(value: JsonValue | undefined, limit: number): string {
 /** The start of a YYYY-MM-DD day here, or null for anything else, days that don't exist included. */
 function day(value: JsonValue | undefined): Date | null {
   const parts = typeof value === "string" ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null
-  if (!parts || Number(parts[1]) < 2026) return null
+  if (!parts || Number(parts[1]) < 2026) {
+    return null
+  }
   const date = new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]))
   return date.getMonth() === Number(parts[2]) - 1 && date.getDate() === Number(parts[3]) ? date : null
 }
@@ -68,7 +72,9 @@ const stampOf = (date: Date): string =>
 
 function itemFrom(value: JsonValue | undefined, stamp: string): NewsItem | null {
   const title = text(member(value, "title"), 80)
-  if (title === "") return null
+  if (title === "") {
+    return null
+  }
   const link = member(value, "link")
   const open = member(value, "open")
   return {
@@ -87,10 +93,14 @@ function itemFrom(value: JsonValue | undefined, stamp: string): NewsItem | null 
 }
 
 /** Reads the news file. An item dated in the future stays hidden until that day. */
-export function parseNews(source: string, now = new Date()): NewsItem[] {
-  if (new TextEncoder().encode(source).length > largest) throw Error("The news file is too large.")
+export function parseNews(source: string, now = new Date()): Array<NewsItem> {
+  if (new TextEncoder().encode(source).length > largest) {
+    throw Error("The news file is too large.")
+  }
   const file = parseJson(source)
-  if (!isObject(file)) throw Error("The news file is damaged.")
+  if (!isObject(file)) {
+    throw Error("The news file is damaged.")
+  }
   const list = member(file, "items")
   const dated = (Array.isArray(list) ? list.slice(0, 50) : []).flatMap((value: JsonValue) => {
     const date = day(member(value, "date"))
@@ -128,7 +138,9 @@ export class NewsFeed {
         redirect: "error",
         signal: AbortSignal.timeout(15_000),
       })
-      if (!response.ok) throw Error(`The news file answered ${response.status}.`)
+      if (!response.ok) {
+        throw Error(`The news file answered ${response.status}.`)
+      }
       const items = parseNews(await response.text(), now)
       this.#set({ items: items.length > 0 ? items : [builtIn], checked: now, state: "ready" })
     } catch {
@@ -138,6 +150,8 @@ export class NewsFeed {
 
   #set(state: News): void {
     this.state = state
-    for (const listener of this.#listeners) listener()
+    for (const listener of this.#listeners) {
+      listener()
+    }
   }
 }

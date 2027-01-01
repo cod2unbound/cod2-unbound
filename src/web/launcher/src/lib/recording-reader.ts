@@ -8,8 +8,8 @@ export interface ReaderRequest {
   /** The one that reads recordings, or the one that draws a map from above. */
   readonly program: "demofacts" | "mapplan"
   /** What the program finds in `readerFolder`, under these names. */
-  readonly files: readonly File[]
-  readonly words: readonly string[]
+  readonly files: ReadonlyArray<File>
+  readonly words: ReadonlyArray<string>
 }
 
 export const readerFolder = "/files"
@@ -32,7 +32,7 @@ export type ReaderWorker = Pick<Worker, "postMessage" | "terminate" | "addEventL
 const startWorker = (): ReaderWorker => new Worker(new URL("../worker/recording-worker.ts", import.meta.url))
 
 /** Under a name of ours: the player's name for the file never reaches the program. */
-const aboutRecording = (file: File, words: readonly string[]): ReaderRequest => ({
+const aboutRecording = (file: File, words: ReadonlyArray<string>): ReaderRequest => ({
   program: "demofacts",
   files: [new File([file], "recording.dm_1")],
   words: [...words, `${readerFolder}/recording.dm_1`],
@@ -62,7 +62,7 @@ export class RecordingReader {
   }
 
   /** A map from above. The archives come in the order they are searched in. */
-  plan(map: string, archives: readonly File[]): Promise<RecordingAnswer | null> {
+  plan(map: string, archives: ReadonlyArray<File>): Promise<RecordingAnswer | null> {
     const files = archives.map((archive, index) => new File([archive], `${index}.iwd`))
     return this.#ask({
       program: "mapplan",
@@ -72,7 +72,9 @@ export class RecordingReader {
   }
 
   #ask(request: ReaderRequest): Promise<RecordingAnswer | null> {
-    if (this.#unavailable) return Promise.reject(new ReaderUnavailable(this.#unavailable))
+    if (this.#unavailable) {
+      return Promise.reject(new ReaderUnavailable(this.#unavailable))
+    }
     this.close()
     const worker = (this.#worker ??= this.#start())
     return new Promise((resolve, reject) => {

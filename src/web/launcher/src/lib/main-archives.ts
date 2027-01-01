@@ -16,11 +16,16 @@ export interface Archive {
 }
 
 /** The archives in the game's main folder, in this browser's storage or in the folder the page reads itself. */
-export async function mainArchives({ document, Cod2Fs }: ArchivesEnvironment): Promise<readonly Archive[]> {
+export async function mainArchives({
+  document,
+  Cod2Fs,
+}: ArchivesEnvironment): Promise<ReadonlyArray<Archive>> {
   const own = (path: string): string | null => /^main\/([^/]+\.iwd)$/i.exec(path)?.[1] ?? null
   if (document.body.dataset.storage === "direct") {
     const handle = await Cod2Fs.getSavedHandle()
-    if (!handle || (await Cod2Fs.queryHandlePermission(handle)) !== "granted") return []
+    if (!handle || (await Cod2Fs.queryHandlePermission(handle)) !== "granted") {
+      return []
+    }
     const { files } = await Cod2Fs.inspectInstall(handle)
     return files.flatMap(({ path, file }) => {
       const name = own(path)

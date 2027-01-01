@@ -62,7 +62,7 @@ export function Column({
   onNew,
   onFront,
 }: {
-  loadouts: readonly ConfigProfileListing[]
+  loadouts: ReadonlyArray<ConfigProfileListing>
   shown: string | null
   place: ConfigsPlace
   tab: ConfigsTab

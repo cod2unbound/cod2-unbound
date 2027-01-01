@@ -25,9 +25,10 @@ import { glassButton } from "@/components/servers"
 import { Button } from "@/components/ui/button"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import type { HostState } from "@/components/host-panel"
-import { hostedMapName, type HostedContent } from "@/core/hosted-content"
+import { hostedMapName } from "@/core/hosted-content"
+import type { HostedContent } from "@/core/hosted-content"
 import type { HostedServer } from "@/core/hosted-server"
-import { type HostPhase, type Hosting } from "@/lib/hosting"
+import type { HostPhase, Hosting } from "@/lib/hosting"
 import { editionName } from "@/lib/names"
 import { saveFile } from "@/lib/save-file"
 import { useStore } from "@/lib/use-store"
@@ -43,7 +44,9 @@ export function HostingPage({ hosting }: { hosting: Hosting }) {
 
   async function download(server: HostedServer) {
     const found = await hosting.downloadFiles(server.id)
-    if (found) saveFile(found)
+    if (found) {
+      saveFile(found)
+    }
   }
   function exportIt(server: HostedServer) {
     hosting.select(server.id)
@@ -57,7 +60,9 @@ export function HostingPage({ hosting }: { hosting: Hosting }) {
       action: "Delete",
       danger: true,
     })
-    if (sure) await hosting.remove(server.id)
+    if (sure) {
+      await hosting.remove(server.id)
+    }
   }
 
   return (

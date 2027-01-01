@@ -19,7 +19,7 @@ export interface ConfigDirectoryEntry {
   readonly role: string | null
   readonly feel: string
   readonly story: string
-  readonly styleTags: readonly string[]
+  readonly styleTags: ReadonlyArray<string>
   readonly favoriteMap: string | null
   readonly credit: string
   readonly sourceUrl: string
@@ -43,7 +43,7 @@ export interface ConfigDirectoryEntry {
 
 export interface ConfigDirectoryIndex {
   readonly revision: number
-  readonly entries: readonly ConfigDirectoryEntry[]
+  readonly entries: ReadonlyArray<ConfigDirectoryEntry>
 }
 
 export const maximumDirectoryEntries = 2048
@@ -60,15 +60,16 @@ const invalid = (): never => {
 
 function shape(
   value: JsonValue | undefined,
-  required: readonly string[],
-  optional: readonly string[] = []
+  required: ReadonlyArray<string>,
+  optional: ReadonlyArray<string> = []
 ): JsonObject {
   if (
     !isObject(value) ||
     !required.every((name) => Object.hasOwn(value, name)) ||
     !Object.keys(value).every((name) => required.includes(name) || optional.includes(name))
-  )
+  ) {
     return invalid()
+  }
   return value
 }
 
@@ -77,7 +78,9 @@ function text(from: JsonObject, name: string, limit = 256): string {
 }
 
 function checkedText(value: JsonValue | undefined, limit: number): string {
-  if (typeof value !== "string" || value.trim() === "" || utf8Bytes(value).length > limit) return invalid()
+  if (typeof value !== "string" || value.trim() === "" || utf8Bytes(value).length > limit) {
+    return invalid()
+  }
   return /[\0-\x09\x0b-\x1f\x7f]/.test(value) ? invalid() : value
 }
 
@@ -89,7 +92,7 @@ function url(from: JsonObject, name: string): string {
   return typeof value === "string" && isPublicUrl(value) ? value : invalid()
 }
 
-function oneOf<Value extends string>(from: JsonObject, name: string, known: readonly Value[]): Value {
+function oneOf<Value extends string>(from: JsonObject, name: string, known: ReadonlyArray<Value>): Value {
   return known.find((item) => item === member(from, name)) ?? invalid()
 }
 
@@ -117,18 +120,25 @@ function readEntry(value: JsonValue): ConfigDirectoryEntry {
   const sha256 = text(from, "sha256")
   const byteCount = member(from, "byteCount")
   const tags = member(from, "styleTags")
-  if (!isDirectoryId(id) || !isDigest(sha256) || !Array.isArray(tags) || tags.length > 16) return invalid()
+  if (!isDirectoryId(id) || !isDigest(sha256) || !Array.isArray(tags) || tags.length > 16) {
+    return invalid()
+  }
   if (
     typeof byteCount !== "number" ||
     !Number.isInteger(byteCount) ||
     byteCount < 1 ||
     byteCount > maxConfigBytes
-  )
+  ) {
     return invalid()
+  }
   const styleTags = tags.map((tag: JsonValue) => checkedText(tag, 64))
-  if (new Set(styleTags.map((tag) => tag.normalize())).size !== styleTags.length) return invalid()
+  if (new Set(styleTags.map((tag) => tag.normalize())).size !== styleTags.length) {
+    return invalid()
+  }
   const featured = member(from, "featured") ?? null
-  if (featured !== null && typeof featured !== "boolean") return invalid()
+  if (featured !== null && typeof featured !== "boolean") {
+    return invalid()
+  }
 
   const provenance = shape(member(from, "provenance"), [
     "publishedBy",
@@ -137,7 +147,9 @@ function readEntry(value: JsonValue): ConfigDirectoryEntry {
     "changes",
   ])
   const retrievedAt = text(provenance, "retrievedAt")
-  if (!isDay(retrievedAt)) return invalid()
+  if (!isDay(retrievedAt)) {
+    return invalid()
+  }
   const facts = Object.hasOwn(from, "facts")
     ? shape(member(from, "facts"), [], ["sensitivity", "frameCap", "resolution"])
     : null
@@ -184,8 +196,9 @@ export function readDirectoryIndex(bytes: Uint8Array): ConfigDirectoryIndex {
     revision < 1 ||
     !Array.isArray(entries) ||
     entries.length > maximumDirectoryEntries
-  )
+  ) {
     return invalid()
+  }
   const read = entries.map(readEntry)
   return new Set(read.map((entry) => entry.id)).size === read.length ? { revision, entries: read } : invalid()
 }
@@ -218,17 +231,22 @@ export function readPopularity(bytes: Uint8Array): ConfigDirectoryPopularity | n
     !isDay(generatedDate) ||
     !isObject(counts) ||
     Object.keys(counts).length > maximumDirectoryEntries
-  )
+  ) {
     return null
+  }
   const setups = new Map<string, { imports: number | null; views: number | null }>()
   for (const [id, value] of Object.entries(counts)) {
     const [imports, views] = ["imports", "views"].map((name) => member(value, name) ?? null)
-    if (!isDirectoryId(id) || !isObject(value) || !isCount(imports) || !isCount(views)) return null
+    if (!isDirectoryId(id) || !isObject(value) || !isCount(imports) || !isCount(views)) {
+      return null
+    }
     const shown = {
       imports: imports !== null && imports > 0 ? imports : null,
       views: views !== null && views > 0 ? views : null,
     }
-    if (shown.imports !== null || shown.views !== null) setups.set(id, shown)
+    if (shown.imports !== null || shown.views !== null) {
+      setups.set(id, shown)
+    }
   }
   return { periodDays, generatedDate, setups }
 }

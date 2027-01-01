@@ -2,7 +2,7 @@
 // host name with an optional port, a cod2x:// or cod2:// link, or a join link of this site. The relay has the last
 // word on where a player can go.
 
-export const defaultPort = 28960
+export const defaultPort = 28_960
 
 export interface ServerInput {
   /** Host name or IPv4 address with its port. */
@@ -16,7 +16,7 @@ export interface ServerInput {
 export function canonicalAddress(text: string): string | null {
   const [, host = "", port = String(defaultPort)] =
     /^([a-z0-9.-]{1,253})(?::(\d+))?$/i.exec(text.trim()) ?? []
-  return host !== "" && Number(port) >= 1 && Number(port) <= 65535
+  return host !== "" && Number(port) >= 1 && Number(port) <= 65_535
     ? `${host.toLowerCase()}:${Number(port)}`
     : null
 }
@@ -28,14 +28,17 @@ function decoded(link: string): string | null {
     let character = link.charAt(i)
     if (character === "%") {
       const digits = link.slice(i + 1, i + 3)
-      if (!/^[0-9a-f]{2}$/i.test(digits)) return null
+      if (!/^[0-9a-f]{2}$/i.test(digits)) {
+        return null
+      }
       character = String.fromCharCode(Number.parseInt(digits, 16))
       i += 2
     } else if (character === "+") {
       character = " "
     }
-    if (!/^[ -~]$/.test(character) || character === ";" || character === "\\" || text.length === 1023)
+    if (!/^[ -~]$/.test(character) || character === ";" || character === "\\" || text.length === 1023) {
       return null
+    }
     text += character
   }
   return text
@@ -44,7 +47,9 @@ function decoded(link: string): string | null {
 /** The commands a cod2x:// link holds: connect and password, each once, and nothing else. */
 function linkCommands(link: string): ServerInput | null {
   const text = decoded(link)
-  if (text === null) return null
+  if (text === null) {
+    return null
+  }
   let address: string | null = null
   let password: string | null = null
   let rest = text
@@ -53,11 +58,15 @@ function linkCommands(link: string): ServerInput | null {
     .trim()
   while (rest !== "") {
     const [whole, name, quoted, plain] = /^\+?(\w+) +(?:"([^"]*)"|([^" ][^ ]*))(?: +|$)/.exec(rest) ?? []
-    if (whole === undefined) return null
+    if (whole === undefined) {
+      return null
+    }
     const value = quoted ?? plain ?? ""
     if (name === "connect" && address === null && !value.includes(" ")) {
       address = canonicalAddress(value)
-      if (address === null) return null
+      if (address === null) {
+        return null
+      }
     } else if (
       name === "password" &&
       password === null &&
@@ -78,7 +87,9 @@ export function parseServer(input: string): ServerInput | null {
   const text = input.trim()
   const [scheme = ""] = /^cod2x?:\/\//i.exec(text) ?? []
   const linked = scheme === "" ? null : linkCommands(text.slice(scheme.length))
-  if (linked !== null) return linked
+  if (linked !== null) {
+    return linked
+  }
   // A join link of this site names a server after the page's address.
   const [, joined] = /^https?:\/\/[^#\s]+#(.*)$/i.exec(text) ?? []
   const target =

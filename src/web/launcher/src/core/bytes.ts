@@ -5,8 +5,9 @@ const utf8 = new TextEncoder()
 
 export function latin1(bytes: Uint8Array): string {
   let text = ""
-  for (let start = 0; start < bytes.length; start += 4096)
+  for (let start = 0; start < bytes.length; start += 4096) {
     text += String.fromCharCode(...bytes.subarray(start, start + 4096))
+  }
   return text
 }
 
@@ -15,7 +16,9 @@ export function latin1Bytes(text: string): Uint8Array | null {
   const bytes = new Uint8Array(text.length)
   for (let index = 0; index < text.length; index++) {
     const code = text.charCodeAt(index)
-    if (code > 255) return null
+    if (code > 255) {
+      return null
+    }
     bytes[index] = code
   }
   return bytes
@@ -28,18 +31,23 @@ export function utf8Text(bytes: Uint8Array): string {
 }
 
 export function sameBytes(left: Uint8Array | null, right: Uint8Array | null): boolean {
-  if (left === null || right === null) return left === right
+  if (left === null || right === null) {
+    return left === right
+  }
   return left.length === right.length && left.every((value, index) => value === right[index])
 }
 
 export function compareBytes(left: Uint8Array, right: Uint8Array): number {
   const shared = Math.min(left.length, right.length)
-  for (let index = 0; index < shared; index++)
-    if (left[index] !== right[index]) return left[index]! - right[index]!
+  for (let index = 0; index < shared; index++) {
+    if (left[index] !== right[index]) {
+      return left[index] - right[index]
+    }
+  }
   return left.length - right.length
 }
 
-export function concatBytes(...parts: readonly (Uint8Array | readonly number[])[]): Uint8Array {
+export function concatBytes(...parts: ReadonlyArray<Uint8Array | ReadonlyArray<number>>): Uint8Array {
   const result = new Uint8Array(parts.reduce((size, part) => size + part.length, 0))
   let offset = 0
   for (const part of parts) {
@@ -54,7 +62,9 @@ export const base64 = (bytes: Uint8Array): string => btoa(latin1(bytes))
 /** Decoded base64, or null when the text is not base64. */
 export function base64Bytes(text: string): Uint8Array | null {
   // atob also accepts white space and missing padding, which the desktop launchers refuse.
-  if (text.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(text)) return null
+  if (text.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(text)) {
+    return null
+  }
   try {
     return latin1Bytes(atob(text))
   } catch {

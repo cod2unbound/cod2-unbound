@@ -20,14 +20,16 @@ export const passwordMark = "[password omitted]"
 
 /** Any of the words, in any case, longest first. The game writes a letter outside ASCII as one byte, which a log read
  *  as UTF-8 shows as a replacement mark, so those match too. */
-function anyOf(words: readonly string[], wholeWord: (word: string) => boolean): RegExp | null {
+function anyOf(words: ReadonlyArray<string>, wholeWord: (word: string) => boolean): RegExp | null {
   const patterns = [...new Set(words.filter(Boolean))]
     .toSorted((left, right) => right.length - left.length)
     .map((word) => {
       const body = Array.from(word, (letter) =>
         letter <= "\u007f" ? patternOf(letter) : String.raw`(?:${letter}|\ufffd+)`
       ).join("")
-      if (!wholeWord(word)) return body
+      if (!wholeWord(word)) {
+        return body
+      }
       return `${/^[\p{L}\p{N}]/u.test(word) ? String.raw`(?<![\p{L}\p{N}])` : ""}${body}${/[\p{L}\p{N}]$/u.test(word) ? String.raw`(?![\p{L}\p{N}])` : ""}`
     })
   return patterns.length === 0 ? null : new RegExp(patterns.join("|"), "giu")
@@ -35,11 +37,11 @@ function anyOf(words: readonly string[], wholeWord: (word: string) => boolean): 
 
 const found = (pattern: RegExp | null, text: string): boolean => pattern !== null && text.search(pattern) >= 0
 
-const valuesOf = (pattern: RegExp, text: string): readonly string[] =>
+const valuesOf = (pattern: RegExp, text: string): ReadonlyArray<string> =>
   [...text.matchAll(pattern)].flatMap(([, ...values]) => values.filter((value) => Boolean(value)))
 
 /** The passwords that a config or the launch options set. */
-export const configPasswords = (config: string): readonly string[] => [
+export const configPasswords = (config: string): ReadonlyArray<string> => [
   ...valuesOf(
     /\bset[asu]?\s+(?:g_password|rcon_password|rconPassword|sv_privatePassword|password)\s+(?:"([^"]*)"|([^\s;"]+))/gi,
     config
@@ -48,7 +50,7 @@ export const configPasswords = (config: string): readonly string[] => [
 ]
 
 /** The names in the game that a config sets, also in a bind. */
-export const configNames = (config: string): readonly string[] =>
+export const configNames = (config: string): ReadonlyArray<string> =>
   valuesOf(/\bset[asu]?\s+name\s+(?:"([^"]*)"|([^\s;"]+))/gi, config)
 
 const linkSecret = /(?<=:\/\/)[^/@\s"';]+@|(?<=:\/\/)([^\s"';?#]+)[?#][^\s"';]*/gi
@@ -58,7 +60,7 @@ export class ReportBlanker {
   readonly #names: RegExp | null
   #counts: BlankedCounts = { leftOut: 0, passwords: 0, names: 0, accounts: 0, addresses: 0 }
 
-  constructor(secrets: readonly string[], names: readonly string[]) {
+  constructor(secrets: ReadonlyArray<string>, names: ReadonlyArray<string>) {
     // One or two letters would take half a log with them and give nothing away; up to five count as a whole word.
     this.#secrets = anyOf(
       secrets.filter((secret) => secret.length > 2),
@@ -78,13 +80,21 @@ export class ReportBlanker {
   /** A log of the game or a server: the log filter first, then the passwords and names it doesn't know. */
   log(text: string): string {
     return lines(text, (line) => {
-      if (line === "" || line === privateMark) return line
+      if (line === "" || line === privateMark) {
+        return line
+      }
       const filtered = this.#hasSecret(line) ? privateMark : filterLogLine(line)
       // The filter empties a line that holds the game's command line.
-      if (filtered === "" || filtered === privateMark) return this.#leaveOut(privateMark)
+      if (filtered === "" || filtered === privateMark) {
+        return this.#leaveOut(privateMark)
+      }
       const marks = (value: string): number => value.split(addressMark).length
-      if (marks(filtered) > marks(line)) this.#count("addresses")
-      if (withoutAccounts(line) !== line) this.#count("accounts")
+      if (marks(filtered) > marks(line)) {
+        this.#count("addresses")
+      }
+      if (withoutAccounts(line) !== line) {
+        this.#count("accounts")
+      }
       return this.#withoutName(withoutAccounts(filtered))
     })
   }
@@ -108,11 +118,13 @@ export class ReportBlanker {
         /\b(set[asu]?\s+\w*(?:password|passwd|secret|token)\w*\s+)(?:"[^"]+"|[^\s;"]+)/gi,
         `$1"${passwordMark}"`
       )
-      if (blanked !== line) this.#count("passwords")
+      if (blanked !== line) {
+        this.#count("passwords")
+      }
       // The launcher's comments name the passwords; what isn't a comment and still does is dropped.
       const command = blanked
         .replaceAll(/\bset[asu]?\s+\w+\s+"(?:\[password omitted\])?"(?=\s|;|$)/gi, "")
-        .split("//", 1)[0]!
+        .split("//", 1)[0]
       return carriesKey(blanked) || hasPrivateWord(command) || this.#hasSecret(blanked)
         ? this.#leaveOut(`// ${privateMark}`)
         : this.#scrub(blanked)
@@ -125,12 +137,17 @@ export class ReportBlanker {
   }
 
   #jsonValue(value: JsonValue, key: string): JsonValue {
-    if (Array.isArray(value)) return value.map((item: JsonValue) => this.#jsonValue(item, key))
-    if (isObject(value))
+    if (Array.isArray(value)) {
+      return value.map((item: JsonValue) => this.#jsonValue(item, key))
+    }
+    if (isObject(value)) {
       return Object.fromEntries(
         Object.entries(value).map(([name, item]) => [name, this.#jsonValue(item, name)])
       )
-    if (typeof value !== "string" || value === "") return value
+    }
+    if (typeof value !== "string" || value === "") {
+      return value
+    }
     if (/password|token|secret/i.test(key)) {
       this.#count("passwords")
       return passwordMark
@@ -145,7 +162,9 @@ export class ReportBlanker {
 
   /** A server's or loadout's name as one folder name in the ZIP. One that gives something away is blanked like a line. */
   folderName(name: string, fallback: string): string {
-    if (this.#isPrivate(name)) return fallback
+    if (this.#isPrivate(name)) {
+      return fallback
+    }
     const counts = this.#counts
     const safe = this.#scrub(name).replaceAll(/[\p{Cc}/\\:*?"<>|]/gu, "-")
     this.#counts = counts
@@ -176,16 +195,22 @@ export class ReportBlanker {
     if (line.includes("://")) {
       // The first match may be the sign-in part, with the rest of the same address after it.
       text = line.replaceAll(linkSecret, "$1").replaceAll(linkSecret, "$1")
-      if (text !== line) this.#count("passwords")
+      if (text !== line) {
+        this.#count("passwords")
+      }
     }
     const blanked = withoutAccounts(text)
-    if (blanked !== text) this.#count("accounts")
+    if (blanked !== text) {
+      this.#count("accounts")
+    }
     return this.#withoutName(blanked)
   }
 
   #withoutName(line: string): string {
     const plain = withoutColors(line)
-    if (this.#names === null || !found(this.#names, plain)) return line
+    if (this.#names === null || !found(this.#names, plain)) {
+      return line
+    }
     this.#count("names")
     return plain.replaceAll(this.#names, nameMark)
   }

@@ -39,7 +39,7 @@ export interface ConfigOrigin {
 
 export interface ConfigMetadata {
   readonly displayName: string
-  readonly locks: readonly string[]
+  readonly locks: ReadonlyArray<string>
   readonly notes: ReadonlyMap<string, string>
   readonly origin: ConfigOrigin
   readonly dpi: number | null
@@ -126,8 +126,8 @@ export const sameHistory = (left: ConfigHistoryEntry, right: ConfigHistoryEntry)
   sameVersion(left.before, right.before) &&
   sameVersion(left.after, right.after)
 
-const originKinds: readonly ConfigOriginKind[] = ["created", "copied", "imported", "migration"]
-const historySources: readonly ConfigHistorySource[] = [
+const originKinds: ReadonlyArray<ConfigOriginKind> = ["created", "copied", "imported", "migration"]
+const historySources: ReadonlyArray<ConfigHistorySource> = [
   "you",
   "import",
   "checkup",
@@ -181,11 +181,11 @@ class Reader {
     return value === undefined || value === null ? null : this.bytes(value)
   }
 
-  oneOf<Value extends string>(value: JsonValue | undefined, known: readonly Value[]): Value {
+  oneOf<Value extends string>(value: JsonValue | undefined, known: ReadonlyArray<Value>): Value {
     return known.find((item) => item === value) ?? this.fail()
   }
 
-  texts(value: JsonValue | undefined): string[] {
+  texts(value: JsonValue | undefined): Array<string> {
     return Array.isArray(value) ? value.map((item: JsonValue) => this.text(item)) : this.fail()
   }
 
@@ -205,7 +205,9 @@ class Reader {
   history(value: JsonValue | undefined): ConfigHistoryEntry {
     const file = this.object(value)
     const id = this.text(member(file, "id"))
-    if (!isHistoryId(id)) this.fail()
+    if (!isHistoryId(id)) {
+      this.fail()
+    }
     return {
       id,
       date: this.number(member(file, "date")),
@@ -242,10 +244,14 @@ function validMetadata(metadata: ConfigMetadata): boolean {
 
 /** Reads studio.json. A loadout the game made has none and carries its folder's name. */
 export function decodeMetadata(bytes: Uint8Array | null, id: string): ConfigMetadata {
-  if (!bytes) return newMetadata(id)
+  if (!bytes) {
+    return newMetadata(id)
+  }
   const read = new Reader("invalidMetadata")
   const file = read.root(bytes)
-  if (member(file, "schemaVersion") !== 1) read.fail()
+  if (member(file, "schemaVersion") !== 1) {
+    read.fail()
+  }
   const origin = read.object(member(file, "origin"))
   const source = read.optionalText(member(origin, "source"))
   const credit = read.optionalText(member(origin, "credit"))
@@ -267,7 +273,9 @@ export function decodeMetadata(bytes: Uint8Array | null, id: string): ConfigMeta
 }
 
 export function encodeMetadata(metadata: ConfigMetadata): Uint8Array {
-  if (!validMetadata(metadata)) throw new ConfigProfileError("invalidMetadata")
+  if (!validMetadata(metadata)) {
+    throw new ConfigProfileError("invalidMetadata")
+  }
   return encode(
     present({
       schemaVersion: 1,
@@ -317,7 +325,9 @@ export const encodeHistory = (entry: ConfigHistoryEntry): Uint8Array => encode(h
 export function decodeTransaction(bytes: Uint8Array): ConfigTransaction {
   const read = new Reader("invalidHistory")
   const file = read.root(bytes)
-  if (member(file, "schemaVersion") !== 1) read.fail()
+  if (member(file, "schemaVersion") !== 1) {
+    read.fail()
+  }
   const before = read.version(member(file, "before"))
   const after = read.version(member(file, "after"))
   const entry = read.history(member(file, "entry"))
@@ -337,10 +347,14 @@ export const encodeTransaction = ({ before, after, entry }: ConfigTransaction): 
 export function decodeCompanion(bytes: Uint8Array): ConfigCompanion {
   const read = new Reader("invalidHistory")
   const file = read.root(bytes)
-  if (member(file, "schemaVersion") !== 1) read.fail()
+  if (member(file, "schemaVersion") !== 1) {
+    read.fail()
+  }
   const version = read.version(member(file, "version"))
   const entry = read.history(member(file, "entry"))
-  if (!version.chain || !sameVersion(entry.before, version) || !sameVersion(entry.after, version)) read.fail()
+  if (!version.chain || !sameVersion(entry.before, version) || !sameVersion(entry.after, version)) {
+    read.fail()
+  }
   return { profileId: read.text(member(file, "profileID")), version, entry }
 }
 

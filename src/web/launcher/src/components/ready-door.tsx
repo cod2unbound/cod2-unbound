@@ -25,14 +25,18 @@ let opened: Part | null = null
 export function ReadyDoor(props: ReadyProps) {
   const [ready, setReady] = useState(opened !== null)
   useEffect(() => {
-    if (opened) return
+    if (opened) {
+      return
+    }
     let here = true
     loadPart(() => import("@/components/configs"))
       .then(({ openReady }) => openReady())
       .then(
         (part) => {
           opened = part
-          if (here) setReady(true)
+          if (here) {
+            setReady(true)
+          }
         },
         () => undefined
       )

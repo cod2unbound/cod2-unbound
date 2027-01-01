@@ -8,7 +8,7 @@ import type { ConfigDialect } from "./config-document.ts"
 
 const choices = [["default_localize_mp.cfg", "default_mp.cfg"], ["language.cfg"]] as const
 /** Every file that can hold the game's keys. */
-export const gameKeyFiles: readonly string[] = choices.flat()
+export const gameKeyFiles: ReadonlyArray<string> = choices.flat()
 
 /** What each key runs before the player's own file, by the texts of the files that were found. */
 export function gameKeys(
@@ -24,9 +24,13 @@ export function gameKeys(
   const document = new ConfigDocument(concatBytes(...run), dialect)
   const keys = new Map<number, Uint8Array>()
   for (let key = 1; key < 256; key++) {
-    if (key >= 65 && key <= 90) continue
+    if (key >= 65 && key <= 90) {
+      continue
+    }
     const bytes = document.effectiveBindBytes(keySpelling(key))
-    if (bytes && bytes.length > 0) keys.set(key, bytes)
+    if (bytes && bytes.length > 0) {
+      keys.set(key, bytes)
+    }
   }
   return keys
 }
@@ -36,12 +40,20 @@ export function standingKeys(
   document: ConfigDocument,
   keys: ReadonlyMap<number, Uint8Array>
 ): ReadonlyMap<number, Uint8Array> {
-  if (keys.size === 0) return keys
+  if (keys.size === 0) {
+    return keys
+  }
   const named = new Set<number | null>()
   for (const { kind, tokens } of document.commands) {
-    if (kind === "unbindall") return new Map()
-    if (kind === "unbind" && tokens.length === 2) named.add(keyNumber(tokens[1]!.text, false))
-    if (kind === "bind" && tokens.length >= 3) named.add(keyNumber(tokens[1]!.text))
+    if (kind === "unbindall") {
+      return new Map()
+    }
+    if (kind === "unbind" && tokens.length === 2) {
+      named.add(keyNumber(tokens[1].text, false))
+    }
+    if (kind === "bind" && tokens.length >= 3) {
+      named.add(keyNumber(tokens[1].text))
+    }
   }
   return new Map([...keys].filter(([key]) => !named.has(key)))
 }

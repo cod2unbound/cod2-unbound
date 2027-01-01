@@ -35,7 +35,9 @@ const sources = [
   ...files(join(root, "scripts"), "scripts/"),
 ]
 for (const path of sources) {
-  if (!/\.(css|html|[cm]?[jt]sx?)$/.test(path)) continue
+  if (!/\.(css|html|[cm]?[jt]sx?)$/.test(path)) {
+    continue
+  }
   const source = readFileSync(join(root, path), "utf8")
   checkSource(path, source)
   checkTypes(path, source)
@@ -69,8 +71,14 @@ try {
         "dist/ is not the build of these sources: " + differ.join(", ") + ". Run: node scripts/build.mjs"
       )
       process.exitCode = 1
-    } else console.log("dist/ matches a fresh build (" + want.join(", ") + ")")
-  } else console.log("built dist/: " + files(out).join(", "))
+    } else {
+      console.log("dist/ matches a fresh build (" + want.join(", ") + ")")
+    }
+  } else {
+    console.log("built dist/: " + files(out).join(", "))
+  }
 } finally {
-  if (check) rmSync(out, { recursive: true, force: true })
+  if (check) {
+    rmSync(out, { recursive: true, force: true })
+  }
 }

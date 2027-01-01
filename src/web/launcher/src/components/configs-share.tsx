@@ -29,10 +29,15 @@ const count = (number: number, one: string, many: string): string => `${number} 
 export function ShareSheets({ sharing, version }: { sharing: Sharing; version: string }) {
   const { sheet } = useStore(sharing)
   const [preview, setPreview] = useState(false)
-  if (!sheet) return null
-  if (sheet.phase === "sent") return <Sent sheet={sheet} onClose={() => sharing.close()} />
-  if (preview && sheet.prepared)
+  if (!sheet) {
+    return null
+  }
+  if (sheet.phase === "sent") {
+    return <Sent sheet={sheet} onClose={() => sharing.close()} />
+  }
+  if (preview && sheet.prepared) {
     return <Preview prepared={sheet.prepared} version={version} onClose={() => setPreview(false)} />
+  }
   return <Form sharing={sharing} sheet={sheet} onPreview={() => setPreview(true)} />
 }
 
@@ -105,7 +110,9 @@ function Form({
         className="flex flex-col gap-1.5"
         onSubmit={(event) => {
           event.preventDefault()
-          if (!nothing && !over && shareName(name) !== null) void sharing.send()
+          if (!nothing && !over && shareName(name) !== null) {
+            void sharing.send()
+          }
         }}
       >
         <Input

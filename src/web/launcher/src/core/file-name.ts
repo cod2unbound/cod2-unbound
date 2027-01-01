@@ -1,6 +1,6 @@
 const isDevice = (name: string): boolean =>
   /^(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(COM|LPT)[0-9¹²³])$/.test(
-    name.split(".", 1)[0]!.replace(/ +$/, "").toUpperCase()
+    name.split(".", 1)[0].replace(/ +$/, "").toUpperCase()
   )
 
 /** A name that every system can store as one file or folder. */

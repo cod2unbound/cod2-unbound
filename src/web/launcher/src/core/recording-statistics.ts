@@ -36,10 +36,10 @@ export interface PlayerNumbers {
   readonly shots: Count | null
   readonly grenades: Count | null
   /** The most used first. */
-  readonly weapons: readonly { readonly name: string; readonly kills: number }[]
+  readonly weapons: ReadonlyArray<{ readonly name: string; readonly kills: number }>
   /** One of them is a head shot or a melee kill whose weapon the game didn't record. */
   readonly weaponMissing: boolean
-  readonly rounds: readonly PlayerRound[]
+  readonly rounds: ReadonlyArray<PlayerRound>
 }
 
 const bigRound = 3
@@ -49,7 +49,7 @@ const counted = (value: number, word: string): string => `${value} ${word}${valu
 /** The numbers of every player of one map, by their number in the recording. */
 export function countPlayers(
   part: RecordedPart,
-  players: readonly number[],
+  players: ReadonlyArray<number>,
   teams: boolean,
   weaponOf: (kill: RecordedKill) => { weapon: string; missing: boolean }
 ): ReadonlyMap<number, PlayerNumbers> {
@@ -83,13 +83,17 @@ export function countPlayers(
     const victim = tallies.get(kill.victim)
     if (victim) {
       victim.deaths++
-      if (kill.round !== null) roundOf(victim, kill.round).died = true
+      if (kill.round !== null) {
+        roundOf(victim, kill.round).died = true
+      }
     }
     const player =
       kill.withBomb || kill.attacker === null || kill.attacker === kill.victim
         ? undefined
         : tallies.get(kill.attacker)
-    if (!player) continue
+    if (!player) {
+      continue
+    }
     if (teams && kill.teamKill) {
       player.teamKills++
       continue
@@ -97,22 +101,36 @@ export function countPlayers(
     const { weapon, missing } = weaponOf(kill)
     const grenade = kill.weaponName?.toLowerCase().includes("grenade") === true
     player.kills++
-    if (kill.way === "headShot") player.headShots++
-    if (kill.way === "melee") player.meleeKills++
-    if (grenade) player.grenadeKills++
-    if (missing && (kill.way === "headShot" || kill.way === "melee")) player.weaponMissing = true
+    if (kill.way === "headShot") {
+      player.headShots++
+    }
+    if (kill.way === "melee") {
+      player.meleeKills++
+    }
+    if (grenade) {
+      player.grenadeKills++
+    }
+    if (missing && (kill.way === "headShot" || kill.way === "melee")) {
+      player.weaponMissing = true
+    }
     player.weapons.set(weapon, (player.weapons.get(weapon) ?? 0) + 1)
-    if (kill.round === null) continue
-    if (open.delete(kill.round)) player.firstKills++
+    if (kill.round === null) {
+      continue
+    }
+    if (open.delete(kill.round)) {
+      player.firstKills++
+    }
     const here = roundOf(player, kill.round)
     here.kills++
-    if (grenade) here.grenades++
+    if (grenade) {
+      here.grenades++
+    }
   }
   return new Map(
     [...tallies].map(([id, tally]): [number, PlayerNumbers] => {
       const own = id === part.recorder
       const fired = part.fired?.filter((entry) => entry.player === id)
-      const known = (values: readonly number[] | undefined): Count | null => {
+      const known = (values: ReadonlyArray<number> | undefined): Count | null => {
         const value = values?.reduce((sum, more) => sum + more, 0)
         return value === undefined || (value === 0 && !own) ? null : { value, atLeast: !own }
       }
@@ -149,7 +167,9 @@ export function countPlayers(
 
 /** The word under a round: how it ended for this player. */
 export function roundWord(round: PlayerRound): string {
-  if (round.died === null) return ""
+  if (round.died === null) {
+    return ""
+  }
   return round.died ? "Died" : "Lived"
 }
 
@@ -171,7 +191,7 @@ export interface PlayerColumn {
 }
 
 /** The table's heads and one player's numbers under them, without what this map can't have. */
-export const playerColumns = (part: PagePart): readonly PlayerColumn[] => [
+export const playerColumns = (part: PagePart): ReadonlyArray<PlayerColumn> => [
   ...(part.hasScoreboard
     ? [{ title: "Score", short: "Score", value: (player: PagePlayer) => player.score }]
     : []),
@@ -188,8 +208,9 @@ export const playerColumns = (part: PagePart): readonly PlayerColumn[] => [
 
 /** Under the table of the players. */
 export function playersNote(part: PagePart, noScoreboard: string): string {
-  if (part.teams.reduce((sum, team) => sum + team.players.length, 0) === 1)
+  if (part.teams.reduce((sum, team) => sum + team.players.length, 0) === 1) {
     return "Nobody else is in this recording."
+  }
   const start = part.hasScoreboard
     ? "Score is the last scoreboard the server sent. The rest is counted from the recording"
     : `${noScoreboard} The numbers are counted from the recording`
@@ -197,9 +218,9 @@ export function playersNote(part: PagePart, noScoreboard: string): string {
 }
 
 /** The large numbers of one player. */
-export function playerFigures({ numbers }: PagePlayer): readonly (readonly [string, string])[] {
+export function playerFigures({ numbers }: PagePlayer): ReadonlyArray<readonly [string, string]> {
   const { shots } = numbers
-  const figures: readonly (readonly [string, number | null])[] = [
+  const figures: ReadonlyArray<readonly [string, number | null]> = [
     ["Kills", numbers.kills],
     ["Deaths", numbers.deaths],
     ["Head shots", numbers.headShots],
@@ -222,9 +243,12 @@ export const aboutPlayer = (player: PagePlayer): string =>
 /** Under the kills by weapon. */
 export function weaponsNote({ numbers: { weapons, grenades, weaponMissing } }: PagePlayer): string {
   const words = weapons.length === 0 ? ["No kills."] : []
-  if (grenades !== null && !grenades.atLeast)
+  if (grenades !== null && !grenades.atLeast) {
     words.push(grenades.value === 0 ? "No grenades thrown." : `${counted(grenades.value, "grenade")} thrown.`)
-  if (weaponMissing) words.push("The game doesn’t record which weapon made a head shot or a melee kill.")
+  }
+  if (weaponMissing) {
+    words.push("The game doesn’t record which weapon made a head shot or a melee kill.")
+  }
   return words.join(" ")
 }
 
@@ -233,12 +257,14 @@ export const shotsTitle = (player: PagePlayer): string => (player.madeRecording 
 /** What the number of shots is, and what the recording can't know about it. */
 export function shotsNote({ numbers: { shots } }: PagePlayer, part: PagePart): string {
   const recorder = part.recorder === null ? null : isolated(plainName(part.recorder))
-  if (shots === null)
+  if (shots === null) {
     return recorder === null
       ? "This recording has no shots of this player, so how many there were isn’t known."
       : `The server sent ${recorder}, who made this recording, no shots of this player, so how many there were isn’t known.`
-  if (!shots.atLeast)
+  }
+  if (!shots.atLeast) {
     return `${counted(shots.value, "shot")}, counted from the magazine. How many of them hit isn’t shown.`
+  }
   return (
     "Of other players a recording has only the shots the server sent to the player who made it, " +
     `${recorder === null ? "" : `here ${recorder}, `}so there may have been more.`

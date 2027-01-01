@@ -18,7 +18,7 @@ export interface StartChoice {
   /** The name the game page knows the choice by. */
   readonly id: string
   /** Settings the choice decides. The launcher's extra options for them wait this time. */
-  readonly settings: readonly string[]
+  readonly settings: ReadonlyArray<string>
 }
 
 interface HomeEnvironment {
@@ -47,7 +47,9 @@ export class JoinChoices {
 
   set(choice: JoinChoice | null): void {
     this.state = { choice }
-    for (const listener of this.#listeners) listener()
+    for (const listener of this.#listeners) {
+      listener()
+    }
   }
 
   /** Starts the game. A choice for this server is made to stand first. */
@@ -89,7 +91,7 @@ export class JoinChoices {
       })
   }
 
-  #without(options: LaunchPreferences, settings: readonly string[]): LaunchPreferences {
+  #without(options: LaunchPreferences, settings: ReadonlyArray<string>): LaunchPreferences {
     const decided = new Set(settings.map((name) => name.toLowerCase()))
     const extra = this.#env.GameLaunch.launchOptions(options.extraOptions).filter(
       ([name = ""]) => !decided.has(name.toLowerCase())
@@ -114,7 +116,8 @@ export async function settleJoin(env: HomeEnvironment = pageEnv): Promise<void> 
     // The game runs, or none has run here yet.
     if (
       !(error instanceof DOMException && ["AbortError", "TimeoutError", "NotFoundError"].includes(error.name))
-    )
+    ) {
       throw error
+    }
   }
 }

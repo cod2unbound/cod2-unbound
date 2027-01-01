@@ -25,21 +25,24 @@ export async function lastLog(env: LogEnvironment = pageEnv): Promise<File | nul
   }
 }
 
-async function kept(env: LogEnvironment, names: RegExp): Promise<readonly File[]> {
-  const files: File[] = []
+async function kept(env: LogEnvironment, names: RegExp): Promise<ReadonlyArray<File>> {
+  const files: Array<File> = []
   const place = await logPlace(env)
-  if (place)
-    for await (const [name, entry] of place.entries())
-      if (entry.kind === "file" && names.test(name))
-        files.push(await (entry as FileSystemFileHandle).getFile())
+  if (place) {
+    for await (const [name, entry] of place.entries()) {
+      if (entry.kind === "file" && names.test(name)) {
+        files.push(await entry.getFile())
+      }
+    }
+  }
   return files.toSorted((left, right) => (left.name < right.name ? 1 : -1))
 }
 
 /** Newest first. */
-export const crashReports = async (env: LogEnvironment = pageEnv): Promise<readonly File[]> =>
+export const crashReports = async (env: LogEnvironment = pageEnv): Promise<ReadonlyArray<File>> =>
   kept(env, crashFiles)
 /** What the game kept of the minutes before an error or a crash, newest first. */
-export const lastMinutes = async (env: LogEnvironment = pageEnv): Promise<readonly File[]> =>
+export const lastMinutes = async (env: LogEnvironment = pageEnv): Promise<ReadonlyArray<File>> =>
   kept(env, lastMinuteFiles)
 
 const longestCopy = 256 * 1024

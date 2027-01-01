@@ -42,7 +42,7 @@ export interface ImportReview {
   readonly phase: "loading" | "failed" | "ready" | "applying"
   readonly problem: string | null
   readonly mode: ConfigImportMode
-  readonly items: readonly ReviewItem[]
+  readonly items: ReadonlyArray<ReviewItem>
   /** The loadout it goes into, or null for a new one. */
   readonly into: { readonly id: string; readonly name: string } | null
 }
@@ -107,9 +107,12 @@ export class Importer {
       origin: { kind: "imported", source: file.name },
       load: async () => {
         // A file with the player's CD key is refused before it is read.
-        if (isCredentialFile(file.name))
+        if (isCredentialFile(file.name)) {
           throw Error("This looks like a CD key file. Configs never opens those.")
-        if (file.size > importLimits.maximumFileBytes) throw new ConfigImportError("tooLarge")
+        }
+        if (file.size > importLimits.maximumFileBytes) {
+          throw new ConfigImportError("tooLarge")
+        }
         return this.#load({ kind: "file", name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) })
       },
     })
@@ -121,7 +124,9 @@ export class Importer {
       from: { kind: "text", source: kind === "paste" ? "Pasted text" : "Dropped text" },
       origin: { kind: "imported", source: kind },
       load: async () => {
-        if (text.trim() === "") throw Error("There is no text to review. Copy a config first.")
+        if (text.trim() === "") {
+          throw Error("There is no text to review. Copy a config first.")
+        }
         return this.#load({ kind, bytes: encodeConfigText(text) })
       },
     })
@@ -166,17 +171,23 @@ export class Importer {
 
   async openLink(): Promise<void> {
     const text = this.state.link.text.trim()
-    if (text === "" || this.state.link.phase === "reading") return
+    if (text === "" || this.state.link.phase === "reading") {
+      return
+    }
     const refuse = (kind: "refused" | "shut" | "failed", words: string) =>
       this.#set({ link: { text, phase: "asking", problem: { kind, text: words } } })
     // The rules let a server on this computer through; a page that came over the internet can't ask one.
-    if (!acceptsLink(text) || !text.startsWith("https://")) return refuse("refused", badLink)
+    if (!acceptsLink(text) || !text.startsWith("https://")) {
+      return refuse("refused", badLink)
+    }
     const turn = ++this.#turn
     const { hostname, pathname, href } = new URL(text)
     this.#set({ link: { text, phase: "reading", problem: null } })
     try {
       const bundle = await this.#load({ kind: "link", url: text })
-      if (turn !== this.#turn) return
+      if (turn !== this.#turn) {
+        return
+      }
       await this.begin({
         name: suggestedName(pathname),
         from: {
@@ -188,10 +199,14 @@ export class Importer {
         load: async () => bundle,
       })
     } catch (error) {
-      if (turn !== this.#turn) return
-      if (isSilence(error) && !isOffline())
+      if (turn !== this.#turn) {
+        return
+      }
+      if (isSilence(error) && !isOffline()) {
         refuse("shut", `${hostname} doesn’t let other web pages read its files.`)
-      else refuse("failed", importProblem(error))
+      } else {
+        refuse("failed", importProblem(error))
+      }
     }
   }
 
@@ -202,7 +217,9 @@ export class Importer {
     const turn = ++this.#turn
     this.#session = null
     this.#setup = setup ?? null
-    if (setup !== undefined) this.#configs.count("player setup tried", { setup_id: setup })
+    if (setup !== undefined) {
+      this.#configs.count("player setup tried", { setup_id: setup })
+    }
     const { loadouts } = this.#configs.state
     const free = freeName(
       name,
@@ -230,7 +247,9 @@ export class Importer {
     })
     try {
       const bundle = await load()
-      if (turn !== this.#turn) return
+      if (turn !== this.#turn) {
+        return
+      }
       const session = new ConfigImportSession(
         bundle,
         this.#configs.dialect,
@@ -248,7 +267,9 @@ export class Importer {
       this.#session = session
       this.#show({ phase: "ready" })
     } catch (error) {
-      if (turn !== this.#turn) return
+      if (turn !== this.#turn) {
+        return
+      }
       this.#configs.count("error shown", { kind: "a config could not be imported" })
       this.#show({ phase: "failed", problem: importProblem(error) })
     }
@@ -261,9 +282,11 @@ export class Importer {
   toggle(id: string): void {
     this.#change((session) => {
       // Leaving one line out of Import Everything goes back to Review with all the others still ticked.
-      if (session.mode === "everything")
+      if (session.mode === "everything") {
         session.replaceSelection([...session.selected].filter((other) => other !== id))
-      else session.select(id, !session.selected.has(id))
+      } else {
+        session.select(id, !session.selected.has(id))
+      }
     })
   }
 
@@ -271,10 +294,14 @@ export class Importer {
   async into(id: string | null): Promise<void> {
     const session = this.#session
     const { review } = this.state
-    if (!session || !review) return
+    if (!session || !review) {
+      return
+    }
     try {
       const read = id === null ? null : await this.#configs.peek(id)
-      if (session !== this.#session) return
+      if (session !== this.#session) {
+        return
+      }
       const { loadouts } = this.#configs.state
       session.setTarget(
         read
@@ -290,25 +317,35 @@ export class Importer {
       )
       this.#show({ into: read && { id: read.profile.id, name: read.metadata.displayName }, problem: null })
     } catch (error) {
-      if (session === this.#session) this.#show({ problem: importProblem(error) })
+      if (session === this.#session) {
+        this.#show({ problem: importProblem(error) })
+      }
     }
   }
 
   /** Writes what is ticked. Answers the loadout it went into, or null when nothing was written. */
   async apply(): Promise<string | null> {
     const session = this.#session
-    if (!session || this.state.review?.phase !== "ready") return null
+    if (!session || this.state.review?.phase !== "ready") {
+      return null
+    }
     const { into } = this.state.review
     const setup = this.#setup
     this.#show({ phase: "applying", problem: null })
     try {
       const { profileId } = await this.#configs.import(session)
-      if (setup !== null) this.#configs.count("player setup imported", { setup_id: setup })
-      if (into === null) this.#configs.count("loadout made", {})
+      if (setup !== null) {
+        this.#configs.count("player setup imported", { setup_id: setup })
+      }
+      if (into === null) {
+        this.#configs.count("loadout made", {})
+      }
       this.close()
       return profileId
     } catch (error) {
-      if (session === this.#session) this.#show({ phase: "ready", problem: importProblem(error) })
+      if (session === this.#session) {
+        this.#show({ phase: "ready", problem: importProblem(error) })
+      }
       return null
     }
   }
@@ -324,7 +361,9 @@ export class Importer {
   }
 
   #change(change: (session: ConfigImportSession) => void): void {
-    if (!this.#session || this.state.review?.phase !== "ready") return
+    if (!this.#session || this.state.review?.phase !== "ready") {
+      return
+    }
     try {
       change(this.#session)
       this.#show({ problem: null })
@@ -335,7 +374,9 @@ export class Importer {
 
   #show(patch: Partial<ImportReview>): void {
     const { review } = this.state
-    if (!review) return
+    if (!review) {
+      return
+    }
     const session = this.#session
     const read = session ? { mode: session.mode, items: reviewItems(session, this.#catalog, this.#mac) } : {}
     this.#set({ review: { ...review, ...read, ...patch } })
@@ -343,13 +384,17 @@ export class Importer {
 
   #set(patch: Partial<ImportState>): void {
     this.state = { ...this.state, ...patch }
-    for (const listener of this.#listeners) listener()
+    for (const listener of this.#listeners) {
+      listener()
+    }
   }
 }
 
 /** The name itself, or with a number when there is a loadout called that. */
-function freeName(name: string, taken: readonly string[]): string {
+function freeName(name: string, taken: ReadonlyArray<string>): string {
   let result = name
-  for (let suffix = 2; profileNameProblem(result, taken) !== null; suffix++) result = `${name} ${suffix}`
+  for (let suffix = 2; profileNameProblem(result, taken) !== null; suffix++) {
+    result = `${name} ${suffix}`
+  }
   return result
 }

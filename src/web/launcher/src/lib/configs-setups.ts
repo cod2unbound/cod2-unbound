@@ -43,7 +43,7 @@ export interface SetupsState {
   readonly stale: boolean
   readonly fetched: Date | null
   readonly problem: { readonly title: string; readonly text: string } | null
-  readonly saved: readonly { readonly id: string; readonly entry: ConfigDirectoryEntry | null }[]
+  readonly saved: ReadonlyArray<{ readonly id: string; readonly entry: ConfigDirectoryEntry | null }>
   readonly popularity: ConfigDirectoryPopularity | null
   readonly query: string
   readonly order: ConfigSetupOrder
@@ -120,7 +120,7 @@ export class Setups {
     return () => this.#listeners.delete(listener)
   }
 
-  get entries(): readonly ConfigDirectoryEntry[] {
+  get entries(): ReadonlyArray<ConfigDirectoryEntry> {
     return this.state.snapshot?.index.entries ?? []
   }
 
@@ -134,10 +134,14 @@ export class Setups {
 
   /** Reads the copy of last time and asks nobody. */
   async remember(): Promise<void> {
-    if (this.state.phase !== "idle") return
+    if (this.state.phase !== "idle") {
+      return
+    }
     try {
       const snapshot = await this.#directory.cachedSnapshot()
-      if (!snapshot || this.state.phase !== "idle") return
+      if (!snapshot || this.state.phase !== "idle") {
+        return
+      }
       this.#set({ snapshot, saved: await this.#directory.saved(snapshot), fetched: await this.#written() })
     } catch {
       // The pages of Player Setups load it properly and say what is wrong.
@@ -166,7 +170,9 @@ export class Setups {
 
   async save(id: string, saved: boolean): Promise<void> {
     const { snapshot } = this.state
-    if (!snapshot) return
+    if (!snapshot) {
+      return
+    }
     try {
       await this.#directory.setSaved(id, saved, snapshot)
       this.#set({ saved: await this.#directory.saved(snapshot) })
@@ -179,16 +185,24 @@ export class Setups {
   async look(id: string): Promise<void> {
     const turn = ++this.#turn
     const show = (detail: Partial<SetupDetail> & Pick<SetupDetail, "phase">) => {
-      if (turn === this.#turn) this.#set({ detail: { id, problem: null, summary: null, ...detail } })
+      if (turn === this.#turn) {
+        this.#set({ detail: { id, problem: null, summary: null, ...detail } })
+      }
     }
-    if (!this.entry(id)) return this.#set({ detail: null })
-    if (this.#viewed !== id) this.#configs.count("player setup viewed", { setup_id: id })
+    if (!this.entry(id)) {
+      return this.#set({ detail: null })
+    }
+    if (this.#viewed !== id) {
+      this.#configs.count("player setup viewed", { setup_id: id })
+    }
     this.#viewed = id
     show({ phase: "loading" })
     try {
       const session = await this.#session(id)
       const inUse = this.#configs.state.loadouts.find(({ isActive, problem }) => isActive && problem === null)
-      if (inUse) session.setTarget({ kind: "existing", read: await this.#configs.peek(inUse.id) })
+      if (inUse) {
+        session.setTarget({ kind: "existing", read: await this.#configs.peek(inUse.id) })
+      }
       show({ phase: "ready", summary: setupSummary(session, this.#catalog, this.#mac) })
     } catch (error) {
       show({ phase: "failed", problem: importProblem(error) })
@@ -198,7 +212,9 @@ export class Setups {
   /** Opens the review with a setup of the list. */
   try(id: string, importer: Importer): void {
     const entry = this.entry(id)
-    if (!entry) return
+    if (!entry) {
+      return
+    }
     const { credit, provenance, player, sourceUrl, platform } = entry
     void importer.begin({
       name: player,
@@ -221,7 +237,9 @@ export class Setups {
   comparison(id: string): Comparison | null {
     const { detail } = this.state
     const entry = this.entry(id)
-    if (!entry || detail?.id !== id || !detail.summary) return null
+    if (!entry || detail?.id !== id || !detail.summary) {
+      return null
+    }
     let document = new ConfigDocument(new Uint8Array(), this.#configs.dialect)
     for (const [name, value] of detail.summary.values) {
       try {
@@ -246,7 +264,7 @@ export class Setups {
 
   async #download(id: string): Promise<ConfigImportBundle> {
     const { dialect } = this.#configs
-    if (this.#bundle?.id !== id || this.#bundle.dialect !== dialect)
+    if (this.#bundle?.id !== id || this.#bundle.dialect !== dialect) {
       this.#bundle = {
         id,
         dialect,
@@ -257,6 +275,7 @@ export class Setups {
           catalogNames(this.#catalog)
         ),
       }
+    }
     return this.#bundle.bundle
   }
 
@@ -270,8 +289,12 @@ export class Setups {
     const popularity = this.#directory.popularity().catch(() => null)
     try {
       const { snapshot, refreshError } = await this.#directory.load()
-      if (refreshError !== null) this.#unread()
-      if (!snapshot) return this.#set({ phase: "failed", snapshot: null, saved: [], problem: unreachable })
+      if (refreshError !== null) {
+        this.#unread()
+      }
+      if (!snapshot) {
+        return this.#set({ phase: "failed", snapshot: null, saved: [], problem: unreachable })
+      }
       const stale = refreshError !== null
       this.#set({
         phase: "ready",
@@ -300,7 +323,9 @@ export class Setups {
 
   #set(patch: Partial<SetupsState>): void {
     this.state = { ...this.state, ...patch }
-    for (const listener of this.#listeners) listener()
+    for (const listener of this.#listeners) {
+      listener()
+    }
   }
 }
 
@@ -317,10 +342,16 @@ function fail(): never {
 
 /** "59 setups · updated today", in the bar over the page. */
 export function setupsStatus({ phase, snapshot, stale, fetched }: SetupsState, today = new Date()): string {
-  if (phase === "failed") return "Catalogue not loaded"
-  if (phase !== "ready" || !snapshot) return "Getting the catalogue…"
+  if (phase === "failed") {
+    return "Catalogue not loaded"
+  }
+  if (phase !== "ready" || !snapshot) {
+    return "Getting the catalogue…"
+  }
   const count = setupsWord(snapshot.index.entries.length)
-  if (!fetched) return count
+  if (!fetched) {
+    return count
+  }
   return !stale && fetched.toDateString() === today.toDateString()
     ? `${count} · updated today`
     : `${count} · saved ${day(fetched, "short")}`
@@ -332,7 +363,7 @@ export const staleWords = ({ fetched }: SetupsState): string =>
 export interface SetupsList {
   readonly title: string
   readonly detail: string
-  readonly entries: readonly ConfigDirectoryEntry[]
+  readonly entries: ReadonlyArray<ConfigDirectoryEntry>
 }
 
 /** The order that counts: the chosen one while there are figures for it. */
@@ -346,7 +377,7 @@ export function setupsList(state: SetupsState, filter: ConfigSetupFilter): Setup
   const order = orderIn(state)
   const entries = orderSetups(findSetups(all, filter, query), order, state.popularity)
   const total = setupsWord(all.length)
-  if (query !== "")
+  if (query !== "") {
     return {
       title: "Results",
       entries,
@@ -355,6 +386,7 @@ export function setupsList(state: SetupsState, filter: ConfigSetupFilter): Setup
           ? `None of ${total}`
           : `${entries.length} of ${total} ${entries.length === 1 ? "matches" : "match"} “${query}”`,
     }
+  }
   const some = filter === "all" ? total : `${entries.length} of ${total}`
   const detail =
     order === "featuredFirst" || !state.popularity
@@ -414,7 +446,7 @@ export function setupFacts({
   team,
   role,
   favoriteMap,
-}: ConfigDirectoryEntry): { label: string; value: string }[] {
+}: ConfigDirectoryEntry): Array<{ label: string; value: string }> {
   return [
     { label: "Era", value: era },
     { label: "Team", value: team ?? "None listed" },

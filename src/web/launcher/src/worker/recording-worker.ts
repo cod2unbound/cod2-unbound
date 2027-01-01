@@ -6,10 +6,10 @@ import type { NoReader, ReaderReply, ReaderRequest } from "../lib/recording-read
 // its own, so one file can leave nothing behind for the next.
 
 interface Program {
-  callMain(words: readonly string[]): number
+  callMain(words: ReadonlyArray<string>): number
   readonly FS: {
     mkdir(path: string): void
-    mount(type: object, options: { readonly files: readonly File[] }, path: string): void
+    mount(type: object, options: { readonly files: ReadonlyArray<File> }, path: string): void
   }
   /** Reads from the File itself, piece by piece. */
   readonly WORKERFS: object
@@ -23,7 +23,7 @@ interface ProgramOptions {
 
 type Start = (options: ProgramOptions) => Promise<Program>
 
-declare function importScripts(...scripts: readonly string[]): void
+declare function importScripts(...scripts: ReadonlyArray<string>): void
 declare const demofacts: Start
 declare const mapplan: Start
 
@@ -32,7 +32,9 @@ const loaded = new Set<ReaderRequest["program"]>()
 async function start(name: ReaderRequest["program"], options: ProgramOptions): Promise<Program | NoReader> {
   const script = new URL(`${name}.js`, location.href)
   try {
-    if (!loaded.has(name)) importScripts(script.href)
+    if (!loaded.has(name)) {
+      importScripts(script.href)
+    }
     loaded.add(name)
     return await (name === "demofacts" ? demofacts : mapplan)(options)
   } catch {
@@ -51,13 +53,15 @@ async function whyNot(script: URL): Promise<NoReader> {
 }
 
 async function run({ program, files, words }: ReaderRequest): Promise<ReaderReply> {
-  const lines: string[] = []
+  const lines: Array<string> = []
   const started = await start(program, {
     noInitialRun: true,
     print: (line) => lines.push(line),
     printErr: () => undefined,
   })
-  if (typeof started === "string") return started
+  if (typeof started === "string") {
+    return started
+  }
   started.FS.mkdir(readerFolder)
   started.FS.mount(started.WORKERFS, { files }, readerFolder)
   const status = started.callMain(words)

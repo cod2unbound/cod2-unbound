@@ -11,7 +11,8 @@ import {
 import { pageEnv } from "./env.ts"
 import type { ReleaseRequest } from "./release-files.ts"
 import { getReleaseFile } from "./release-files.ts"
-import { savingWords, type StorageEnvironment } from "./storage-words.ts"
+import { savingWords } from "./storage-words.ts"
+import type { StorageEnvironment } from "./storage-words.ts"
 
 interface Environment {
   readonly Cod2Fs: Pick<typeof Cod2Fs, "cod2xFiles"> & StorageEnvironment["Cod2Fs"]
@@ -26,7 +27,9 @@ export interface Cod2xStatus {
 
 export async function cod2xStatus({ Cod2Fs }: Environment = pageEnv): Promise<Cod2xStatus> {
   const kept = await Cod2Fs.cod2xFiles.read()
-  if (!kept) return { installed: false, version: null }
+  if (!kept) {
+    return { installed: false, version: null }
+  }
   const sum = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", await kept.arrayBuffer())))
   return { installed: true, version: sum === cod2xArchiveSha256 ? cod2xRelease.version : null }
 }
@@ -43,7 +46,9 @@ export async function getCod2xFiles(
   )
   const dll = await dllFromRelease(release),
     archive = dll && archiveFromDll(dll)
-  if (!archive) throw Error(`The download didn’t match CoD2x ${cod2xRelease.version}, so it wasn’t kept.`)
+  if (!archive) {
+    throw Error(`The download didn’t match CoD2x ${cod2xRelease.version}, so it wasn’t kept.`)
+  }
   signal.throwIfAborted()
   await keep(archive, env)
 }
@@ -62,7 +67,9 @@ export async function takeCod2xFiles(files: Iterable<File>, env: Environment = p
       throw Error("Couldn’t read that folder.")
     }
   }
-  if (!archive) throw Error("This folder doesn’t have CoD2x installed.")
+  if (!archive) {
+    throw Error("This folder doesn’t have CoD2x installed.")
+  }
   await keep(archive, env)
 }
 
@@ -87,5 +94,7 @@ export async function removeCod2xFiles({ Cod2Fs }: Environment = pageEnv) {
   } catch {
     throw Error("Couldn’t remove the files.")
   }
-  if (!removed) throw Error("The game is running in another tab. Close it, then try again.")
+  if (!removed) {
+    throw Error("The game is running in another tab. Close it, then try again.")
+  }
 }

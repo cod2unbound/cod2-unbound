@@ -38,8 +38,11 @@ export function RenameSheet({
     setBusy(true)
     const refused = await onRename(name)
     setBusy(false)
-    if (refused === null) onClose()
-    else setProblem(refused)
+    if (refused === null) {
+      onClose()
+    } else {
+      setProblem(refused)
+    }
   }
   return (
     <Sheet
@@ -54,7 +57,9 @@ export function RenameSheet({
         className="flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault()
-          if (!busy && name.trim() !== "") void rename()
+          if (!busy && name.trim() !== "") {
+            void rename()
+          }
         }}
       >
         <div className="flex flex-col gap-2">
@@ -206,7 +211,9 @@ export function ScreenshotSheet({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) onClose()
+        if (!open) {
+          onClose()
+        }
       }}
     >
       <DialogContent
@@ -217,7 +224,9 @@ export function ScreenshotSheet({
         )}
         onKeyDown={(event) => {
           const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
-          if (step !== undefined) onStep(step)
+          if (step !== undefined) {
+            onStep(step)
+          }
         }}
       >
         <span className="flex h-160 min-h-0 shrink items-center justify-center overflow-hidden rounded-crate bg-crate">

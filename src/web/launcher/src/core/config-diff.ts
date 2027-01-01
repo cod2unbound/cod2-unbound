@@ -30,14 +30,14 @@ export function configChanges(
   dialect: ConfigDialect,
   catalog: ConfigCatalog,
   gameKeys: ReadonlyMap<number, Uint8Array> = new Map()
-): ConfigChange[] {
+): Array<ConfigChange> {
   const old = new ConfigDocument(before.config, dialect)
   const changed = new ConfigDocument(after.config, dialect)
   const commands = [...old.commands, ...changed.commands].filter(({ tokens }) => tokens.length >= 2)
   const names = new Set(
-    commands.filter(({ kind }) => kind === "setting").map(({ tokens }) => tokens[1]!.text.toLowerCase())
+    commands.filter(({ kind }) => kind === "setting").map(({ tokens }) => tokens[1].text.toLowerCase())
   )
-  const changes: ConfigChange[] = []
+  const changes: Array<ConfigChange> = []
   const add = (id: string, label: string, from: string, to: string, setting: string | null = null) =>
     changes.push({
       id,
@@ -52,15 +52,20 @@ export function configChanges(
   for (const name of [...names].sort(compareText)) {
     const from = old.effectiveSetting(name)
     const to = changed.effectiveSetting(name)
-    if (from === to) continue
+    if (from === to) {
+      continue
+    }
     const setting = catalog.setting(name)
     const spec = setting && settingSpec(setting, dialect)
-    if (!setting) others++
-    else if (spec) {
+    if (!setting) {
+      others++
+    } else if (spec) {
       const was = from ?? spec.defaultText
       const now = to ?? spec.defaultText
       const same = was === null || now === null ? was === now : sameSetting(spec, was, now)
-      if (!same) add(name, setting.title, displaySetting(spec, was), displaySetting(spec, now), setting.name)
+      if (!same) {
+        add(name, setting.title, displaySetting(spec, was), displaySetting(spec, now), setting.name)
+      }
     } else {
       const shown = (value: string | null): string =>
         value === null ? unset : /password|cdkey|^codkey$/.test(name) ? "Hidden" : value
@@ -69,7 +74,7 @@ export function configChanges(
   }
   const named = commands
     .filter(({ kind }) => kind === "bind" || kind === "unbind")
-    .flatMap(({ tokens }) => keyNumber(tokens[1]!.text) ?? [])
+    .flatMap(({ tokens }) => keyNumber(tokens[1].text) ?? [])
   const keys = new Set([...gameKeys.keys(), ...named])
   const runs = (document: ConfigDocument): ((key: number) => Uint8Array) => {
     const standing = standingKeys(document, gameKeys)
@@ -77,31 +82,47 @@ export function configChanges(
   }
   const [ran, run] = [runs(old), runs(changed)]
   const binds = [...keys].filter((key) => !sameBytes(ran(key), run(key))).length
-  if (binds > 0) add("binds", "Key bindings", "", binds === 1 ? "1 key changed" : `${binds} keys changed`)
-  if (others > 0) add("other", "Other lines", "", others === 1 ? "1 line changed" : `${others} lines changed`)
-  if (!sameBytes(before.chain, after.chain))
+  if (binds > 0) {
+    add("binds", "Key bindings", "", binds === 1 ? "1 key changed" : `${binds} keys changed`)
+  }
+  if (others > 0) {
+    add("other", "Other lines", "", others === 1 ? "1 line changed" : `${others} lines changed`)
+  }
+  if (!sameBytes(before.chain, after.chain)) {
     add("chain", "Advanced binds", "", !before.chain ? "Added" : !after.chain ? "Removed" : "Changed")
+  }
 
   const was = readable(before.metadata)
   const now = readable(after.metadata)
-  if (!was || !now) return changes
+  if (!was || !now) {
+    return changes
+  }
   const list = (items: Iterable<string>): string =>
     [...items]
       .map((item) => catalog.setting(item)?.title ?? item)
       .sort(compareText)
       .join(", ") || "None"
   const dpi = (value: number | null): string => (value === null ? unset : `${formatNumber(value)} DPI`)
-  if (was.displayName !== now.displayName) add("name", "Loadout name", was.displayName, now.displayName)
-  if (!sameItems(was.locks, now.locks)) add("locks", "Locked settings", list(was.locks), list(now.locks))
+  if (was.displayName !== now.displayName) {
+    add("name", "Loadout name", was.displayName, now.displayName)
+  }
+  if (!sameItems(was.locks, now.locks)) {
+    add("locks", "Locked settings", list(was.locks), list(now.locks))
+  }
   const noted = sameItems([...was.notes.keys()], [...now.notes.keys()])
-  if (!noted || [...was.notes].some(([name, text]) => now.notes.get(name) !== text))
+  if (!noted || [...was.notes].some(([name, text]) => now.notes.get(name) !== text)) {
     add("notes", noted ? "Edited notes" : "Notes", list(was.notes.keys()), list(now.notes.keys()))
-  if (was.dpi !== now.dpi) add("dpi", "Mouse DPI", dpi(was.dpi), dpi(now.dpi))
+  }
+  if (was.dpi !== now.dpi) {
+    add("dpi", "Mouse DPI", dpi(was.dpi), dpi(now.dpi))
+  }
   return changes
 }
 
-export function changeSentence(changes: readonly ConfigChange[]): string {
-  if (changes.length === 0) return "No settings changed."
+export function changeSentence(changes: ReadonlyArray<ConfigChange>): string {
+  if (changes.length === 0) {
+    return "No settings changed."
+  }
   // What the game wrote out for the first time, with a default nobody knows here, says the least.
   const weight = ({ before, minor }: ConfigChange): number => (before === unset ? 2 : Number(minor))
   const first = changes.toSorted((left, right) => weight(left) - weight(right))
@@ -116,14 +137,16 @@ export function changeSentence(changes: readonly ConfigChange[]): string {
 const none = new Uint8Array()
 const unset = "Not set"
 
-const sameItems = (left: readonly string[], right: readonly string[]): boolean =>
+const sameItems = (left: ReadonlyArray<string>, right: ReadonlyArray<string>): boolean =>
   left.length === right.length && left.every((item) => right.includes(item))
 
 function readable(bytes: Uint8Array | null): ConfigMetadata | null {
   try {
     return bytes && decodeMetadata(bytes, "snapshot")
   } catch (error) {
-    if (error instanceof ConfigProfileError) return null
+    if (error instanceof ConfigProfileError) {
+      return null
+    }
     throw error
   }
 }

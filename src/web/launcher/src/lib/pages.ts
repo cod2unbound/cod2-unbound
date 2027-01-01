@@ -13,4 +13,4 @@ export const pageLabels: Readonly<Record<PageName, string>> = {
   configs: "Configs",
 }
 export const hasPage = (name: PageName): boolean => built.has(name)
-export const pages: readonly PageName[] = order.filter(hasPage)
+export const pages: ReadonlyArray<PageName> = order.filter(hasPage)

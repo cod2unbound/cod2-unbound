@@ -34,7 +34,7 @@ export const crashQuestion = {
   later,
   yes: "Send Crash Reports",
   no: "Don’t Send",
-} as const satisfies { readonly rows: readonly QuestionRow[]; readonly [word: string]: unknown }
+} as const satisfies { readonly rows: ReadonlyArray<QuestionRow>; readonly [word: string]: unknown }
 
 export const usageQuestion = {
   title: "Send usage data to CoD2 Unbound?",
@@ -62,7 +62,7 @@ export const usageQuestion = {
   later,
   yes: "Send Usage Data",
   no: "Don’t Send",
-} as const satisfies { readonly rows: readonly QuestionRow[]; readonly [word: string]: unknown }
+} as const satisfies { readonly rows: ReadonlyArray<QuestionRow>; readonly [word: string]: unknown }
 
 export interface PreviewRow {
   readonly title: string
@@ -78,7 +78,7 @@ export const crashPreview = ({
   readonly release: string
   readonly browser: string
   readonly system: string
-}): readonly PreviewRow[] => [
+}): ReadonlyArray<PreviewRow> => [
   {
     title: "What failed",
     detail: "The reason the browser or the game gave, such as “memory access out of bounds”.",
@@ -100,7 +100,7 @@ export const crashPreview = ({
   },
 ]
 
-export const usagePreview: readonly PreviewRow[] = [
+export const usagePreview: ReadonlyArray<PreviewRow> = [
   {
     title: "Screens",
     detail:

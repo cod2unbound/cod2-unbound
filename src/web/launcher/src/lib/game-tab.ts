@@ -20,7 +20,9 @@ export async function withoutGame<Result>(
       return task()
     })
   } catch (error) {
-    if (ours) throw error
+    if (ours) {
+      throw error
+    }
     return null
   }
 }
@@ -47,12 +49,18 @@ export class GameTab {
   /** Looks now, and once more when a game that runs has ended. */
   async look(): Promise<void> {
     const { locks } = this.#env.navigator
-    if (!locks || this.#looking) return
+    if (!locks || this.#looking) {
+      return
+    }
     this.#looking = true
     try {
-      if (await this.#free(locks, AbortSignal.timeout(patience))) return this.#set(false)
+      if (await this.#free(locks, AbortSignal.timeout(patience))) {
+        return this.#set(false)
+      }
       this.#set(true)
-      if (await this.#free(locks)) this.#set(false)
+      if (await this.#free(locks)) {
+        this.#set(false)
+      }
     } finally {
       this.#looking = false
     }
@@ -68,8 +76,12 @@ export class GameTab {
   }
 
   #set(running: boolean): void {
-    if (this.state.running === running) return
+    if (this.state.running === running) {
+      return
+    }
     this.state = { running }
-    for (const listener of this.#listeners) listener()
+    for (const listener of this.#listeners) {
+      listener()
+    }
   }
 }

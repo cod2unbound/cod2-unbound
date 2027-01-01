@@ -20,7 +20,9 @@ export interface ConfigsData {
 
 async function read<Data>(name: string, env: DataEnvironment): Promise<Data> {
   const response = await env.fetch(name, { credentials: "omit", redirect: "error" })
-  if (!response.ok) throw Error(`${name} answered ${response.status}.`)
+  if (!response.ok) {
+    throw Error(`${name} answered ${response.status}.`)
+  }
   const data: Data = await response.json()
   return data
 }
