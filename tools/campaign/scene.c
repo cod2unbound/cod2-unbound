@@ -14,6 +14,7 @@
 #include "progress.h"
 #include "window_menu.h"
 #include "window_controls.h"
+#include "run_file.h"
 extern int SpBriefing(SpMission *, int, int);
 extern int SpDriveEvents(void);
 #include <SDL_events.h>
@@ -851,7 +852,7 @@ int SpScene(int check, int headless)
             const char *next = SpMissionOutcome() > 0 ? SpMissionDestination() : mission->display.nextMap;
             fprintf(stderr,"Campaign transition at tick %u to %s\n",host->state.tick,next);
             if (SpMissionAward(0)) {
-                FILE *out = fopen("awards.txt","wx");
+                FILE *out = SpRunFile("awards.txt");
                 if (!out) ok = 0;
                 else {
                     const char *award;

@@ -1,4 +1,5 @@
 #include "save.h"
+#include "run_file.h"
 #undef NDEBUG
 #include <assert.h>
 #include <stdio.h>
@@ -38,6 +39,13 @@ int main(void)
     char dir[] = "profile-test-XXXXXX";
     assert(mkdtemp(dir) && !chdir(dir));
 #endif
+    FILE *record = SpRunFile("options");
+    assert(record && fputs("one\n", record) >= 0 && !fclose(record));
+    assert(!SpRunFile("options"));
+    record = fopen("options", "rb");
+    char line[8];
+    assert(record && fgets(line, sizeof(line), record) && !strcmp(line, "one\n"));
+    assert(!fclose(record) && !unlink("options"));
     SpSave save = {.map = "demo", .content = {1}}, live = {0};
     SpNumber(&save.progress, 1);
     SpNumber(&save.state, 7);

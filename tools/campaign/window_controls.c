@@ -2,6 +2,7 @@
    the commands directly, so changing a key never changes movement. */
 #include "probe.h"
 #include "window_controls.h"
+#include "run_file.h"
 #include <SDL_keyboard.h>
 #include <ctype.h>
 #include <stdio.h>
@@ -142,7 +143,7 @@ void SpChangeOption(int option, int direction)
 int SpControlsWrite(void)
 {
     if (!changed || checking) return 1;
-    FILE *f = fopen("options","wx");
+    FILE *f = SpRunFile("options");
     if (!f) return 0;
     int ok = fprintf(f,"1 %.9f %.9f %.9f %d",cl_sensitivity->current.value,
                      m_pitch->current.value,snd_volume->current.value,subtitles) > 0;
