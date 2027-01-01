@@ -1449,7 +1449,7 @@ and their reviewed commit.
     {
       "label": "Browser game links and startup arguments",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "7c4e91e75b15eb1aab5e5094795fe0a6eb50f806",
+      "reviewed": "bfb0ca0c7fab4b83f4dee39201aa38e760c37531",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1600,7 +1600,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer loading stages",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "c57042e4635cb80c2f8f2947db1a6ef8ceb65a73",
+      "reviewed": "bfb0ca0c7fab4b83f4dee39201aa38e760c37531",
       "dependencies": [
         "src/PC/cgame_mp/cg_main_mp.c",
         "src/PC/cgame_mp/cg_registergraphics_new.c",
@@ -1638,7 +1638,7 @@ and their reviewed commit.
     {
       "label": "Browser display modes and archived graphics settings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "7c4e91e75b15eb1aab5e5094795fe0a6eb50f806",
+      "reviewed": "bfb0ca0c7fab4b83f4dee39201aa38e760c37531",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
@@ -2096,7 +2096,7 @@ and their reviewed commit.
     {
       "label": "Browser console toggle and menu keyboard input",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "7c4e91e75b15eb1aab5e5094795fe0a6eb50f806",
+      "reviewed": "bfb0ca0c7fab4b83f4dee39201aa38e760c37531",
       "dependencies": [
         "src/platform/macos_input_policy.h",
         "src/platform/macos_system.c",
@@ -2926,3 +2926,12 @@ sequence, menu input, server list or available game modes. The CoD2x
 host checks the material at the shared lookup, before the entry, further
 surfaces and exit use it. Its record is separate from changes to voting
 and identity. The inactive i386 paths retain their earlier code.
+
+## Browser review of cancelled folder choices
+
+At  the chooser keeps focus and treats only its own cancellation
+as a dismissal. An aborted import, permission request or cache operation
+restores the controls and shows the error. Startup uses the exception
+name when its message is empty. The download card distinguishes the
+game server from the file host. These edits to the startup script keep
+the order of engine startup, input, server selection and mode checks.
