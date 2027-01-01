@@ -79,7 +79,7 @@
     const back = document.getElementById('launcherPage');
     back.href = /\/(?:stock|cod2x)\/cod2\.html$/.test(location.pathname) ? '../index.html' : 'index.html';
     back.hidden = false;
-    launcher = {home:back.href, guide:'https://cod2unbound.com/guides'};
+    launcher = {home:back.href, guide:globalThis.GameBrand?.guide};
     // export-end
     if (typeof GamePage === 'undefined' || typeof GameStart === 'undefined') {
       document.getElementById('runtimeHeading').textContent = 'Call of Duty 2 couldn’t start';
@@ -158,30 +158,6 @@
       Module.importedConfig = null;
     }
 
-    // export-begin: app
-    // The launcher's record of this game: its log, how it ended, and a report when it crashed. The game never waits for
-    // it, and plays on without it.
-    function keepRecord() {
-      const early = [];
-      Module.gameWrote = line => { if (early.length < 5000) early.push(line); };
-      const mounted = new Promise(resolve => { Module.homeMounted = resolve; });
-      import(new URL('home-game-record.js', gameLaunch.home).href).then(() => {
-        const record = new CoD2GameRecord(gameLaunch.scope);
-        early.forEach(line => record.line(line));
-        Module.gameWrote = line => record.line(line);
-        Module.gameMinute = text => record.minute(text);
-        Module.gameStopped = reason => {
-          let minute = '';
-          // A game that broke down may not answer any more.
-          try { minute = Module.ccall('cod2_last_minute', 'string', [], []); } catch { /* The report goes without it. */ }
-          record.stopped(reason, !!Module._cod2_set_local_identity, minute);
-        };
-        Module.gameClosed = () => record.closed();
-        return mounted.then(() => record.open());
-      }).catch(() => { Module.gameWrote = null; });
-    }
-    // export-end
-
     let leavingFor;
     async function returnHome() {
       try {
@@ -222,29 +198,6 @@
       }
     }
 
-    // export-begin: codx
-    // CoD2x's own menus and icons, when the player has them: there for CoD2x, away for the original game. An
-    // installation with its own keeps those in charge.
-    async function placeCod2xFiles() {
-      if (!opfsHome) return;
-      try { await Cod2Fs.cod2xFiles.place(opfsHome, !!Module._cod2_set_local_identity && !Cod2Fs.cod2xFiles.isIn(installFiles)); }
-      // Without them the game still runs, with the plain menus.
-      catch (error) { console.warn('CoD2x menus and icons: ' + error.message); }
-    }
-    // CoD2x has a switch of its own for the raw mouse, and it is off until something turns it on.
-    async function startWithRawMouse() {
-      try { if (opfsHome) await Cod2Fs.putRawMouseRight(opfsHome); }
-      catch (error) { console.warn('Raw mouse in older profiles: ' + error.message); }
-      try {
-        const mode = await Cod2Fs.rawMouse(opfsHome, Module.importedConfig?.script);
-        return mode === null ? [] : ['+set', 'm_rinput', mode];
-      } catch (error) {
-        console.warn('Raw mouse: ' + error.message);
-        return [];
-      }
-    }
-    // export-end
-
     function setupHome() {
       if (!homeReady) homeReady = GameStart.acquireHome(async () => {
         opfsHome = await GameStart.mountHome(Module, isWasmfsBuild() ? undefined : FS, FS_HOMEPATH);
@@ -269,7 +222,7 @@
         // The two editions can use the same profile, but only one has room for 4,096 settings.
         // export-begin: app
         if (gameLaunch?.home && gameLaunch.scope !== GameLaunch.scope)
-          return 'This config has too many settings for Original 1.3. Choose CoD2x on Home or use a smaller config.';
+          return GameBrand.tooManySettings;
         // export-end
         return 'This config has too many settings for Original 1.3. Remove unused settings or use a smaller config.';
       }
@@ -451,7 +404,7 @@
         if (opfsHome && !await Cod2Fs.settleWatched(opfsHome, gameLaunch?.copied).catch(() => false) && gameLaunch?.copied)
           throw Error('The copy of this recording is gone. Watch it again from Library.');
         // export-begin: codx
-        await placeCod2xFiles();
+        await globalThis.GameEdition?.place(opfsHome, !!Module._cod2_set_local_identity, installFiles, console.warn);
         // export-end
         if (!await hasActiveProfile()) {
           for (const [name,value] of Object.entries(GameConfig.firstRun)) {
@@ -460,7 +413,7 @@
           }
         }
         // export-begin: codx
-        if (Module._cod2_set_local_identity) GAME_ARGS.push(...await startWithRawMouse());
+        if (Module._cod2_set_local_identity) GAME_ARGS.push(...await GameEdition.rawMouse(opfsHome, Module.importedConfig?.script, console.warn));
         // export-end
         GAME_ARGS.push('+set', 'com_introPlayed', '1');
         const binds = opfsHome && await Cod2Fs.advancedBinds(opfsHome);
@@ -473,15 +426,7 @@
           const savedKey = await playerKeys.load();
           if (savedKey) Module.ccall('cod2_set_session_key', 'number', ['string'], [savedKey]);
         } catch { keyStatus.textContent = 'The saved key could not be loaded.'; }
-        // export-begin: codx
-        // CoD2x registers its read-only identity during engine startup. Waiting
-        // for the first game packet is too late. Leave the play socket to the worker.
-        if (transport.acceptIdentity && transport.routeURL && transport.pageHost === '127.0.0.1') {
-          try { await transport.ensureRoute(); }
-          catch { console.warn('Local CoD2x relay unavailable. Continuing offline.'); }
-          finally { transport.close(); }
-        }
-        // export-end
+        await globalThis.GameEdition?.localRoute(transport, console.warn);
         if (gameLaunch?.password) {
           const join = await new ServerPasswords().takeJoin(gameLaunch.password).catch(() => ({password:''}));
           const {password} = join;
@@ -523,7 +468,7 @@
       const own = [];
       // export-begin: codx
       // CoD2x's own menus and icons are the player's, and belong to the game.
-      const menus = opfsHome && await Cod2Fs.cod2xFiles.placed(opfsHome);
+      const menus = opfsHome && await GameEdition.ownMenus(opfsHome);
       if (menus) own.push(menus);
       // export-end
       hosted.mount(FS, own);
@@ -651,24 +596,7 @@
           'This browser stores your key encrypted. ' + recipients;
       },
       openGameURL(text) {
-        const link = document.getElementById('openGameLink');
-        link.hidden = true;
-        let url;
-        try { url = new URL(text); } catch { return; }
-        if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return;
-        link.href = url.href;
-        link.textContent = 'Open ' + url.host;
-        link.onclick = () => { link.hidden = true; };
-        // export-begin: app
-        // A server redirect can arrive during an unrelated click or keypress.
-        // Only the fixed update destination may use the menu's gesture.
-        if (url.href === 'https://github.com/cod2unbound/cod2-unbound/releases' &&
-            navigator.userActivation?.isActive) {
-          link.click();
-          return;
-        }
-        // export-end
-        link.hidden = false;
+        GameStart.openGameURL(document.getElementById('openGameLink'),text,globalThis.GameBrand?.releasePage);
       },
       gameQuit() {
         const preserveError = failed;
@@ -796,7 +724,7 @@
           command:gameCommand, accepts:acceptsGameInput, signal:inputEvents.signal});
       }
       // export-begin: app
-      if (gameLaunch) keepRecord();
+      if (gameLaunch) GameBrand.keepRecord(Module,gameLaunch);
       // export-end
     }).catch(startupError);
   })();

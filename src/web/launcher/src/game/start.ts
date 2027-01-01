@@ -1,3 +1,4 @@
+export { openGameURL } from "./link.ts"
 export { downloadProgress } from "./downloads.ts"
 export { gameFiles, chooseFolder } from "./files.ts"
 export { canvasSize, frameMeter, watchDisplayRate, graphicsProgress } from "./display.ts"

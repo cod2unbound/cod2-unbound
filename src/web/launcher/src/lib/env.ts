@@ -135,7 +135,12 @@ declare global {
       log(id: string): Promise<string | undefined>
     }
     /** CoD2x's own menus and icons. The game page puts them in place. */
+    rawMouse(home: FileSystemDirectoryHandle | null | undefined, script?: string): Promise<string | null>
+    putRawMouseRight(home: FileSystemDirectoryHandle): Promise<void>
     cod2xFiles: {
+      place(home: FileSystemDirectoryHandle, wanted: boolean): Promise<void>
+      placed(home: FileSystemDirectoryHandle): Promise<string | null>
+      isIn(files: ReadonlyArray<{ path: string }>): boolean
       read(): Promise<File | null>
       keep(file: Blob): Promise<void>
       /** False while the game runs, with nothing removed. */

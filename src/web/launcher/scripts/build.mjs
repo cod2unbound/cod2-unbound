@@ -65,22 +65,31 @@ execFileSync(process.execPath, [join(root, "node_modules", "typescript", "bin", 
 // Vite makes the source comments in the unminified script relative to the
 // caller’s working directory, even with an explicit project root.
 process.chdir(root)
-const game = await build({
-  root,
-  configFile: false,
-  publicDir: false,
-  logLevel: "error",
-  build: {
-    target: "es2022",
-    minify: false,
-    write: false,
-    lib: { entry: join(root, "src/game/start.ts"), formats: ["iife"], name: "GameStart" },
-  },
-})
-const [chunk] = (Array.isArray(game) ? game[0] : game).output
-if (chunk.type !== "chunk") {
-  throw new Error("Missing game entry")
+async function gameScript(entry, name) {
+  const game = await build({
+    root,
+    configFile: false,
+    publicDir: false,
+    logLevel: "error",
+    build: {
+      target: "es2022",
+      minify: false,
+      write: false,
+      lib: { entry: join(root, "src/game", entry + ".ts"), formats: ["iife"], name },
+    },
+  })
+  const [chunk] = (Array.isArray(game) ? game[0] : game).output
+  if (chunk.type !== "chunk") {
+    throw new Error("Missing game entry")
+  }
+  return chunk.code
 }
+// Give the exporter complete blocks. The game still loads one classic script
+// and plain sources need neither the branded launcher nor the other edition.
+const shared = await gameScript("start", "GameStart")
+const brand = await gameScript("brand", "GameBrand")
+const edition = await gameScript("edition", "GameEdition")
+
 function generated(name, content) {
   const target = join(root, "..", name)
   if (check) {
@@ -93,7 +102,14 @@ function generated(name, content) {
 }
 generated(
   "game_start.js",
-  "// Generated from launcher/src/game/start.ts by launcher/scripts/build.mjs.\n" + chunk.code
+  "// Generated from launcher/src/game by launcher/scripts/build.mjs.\n" +
+    shared +
+    "// export-begin: app\n" +
+    brand +
+    "// export-end\n" +
+    "// export-begin: codx\n" +
+    edition +
+    "// export-end\n"
 )
 const page = await build({
   root,

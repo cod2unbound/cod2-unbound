@@ -1235,7 +1235,7 @@ test('fatal startup offers a reload and distinguishes memory from permanent stor
   }
 });
 
-const startupMessageCode = shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    // The browser made no file.'));
+const startupMessageCode = load('game_start.js') + '\n' + shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    // The browser made no file.'));
 // export-begin: app
 test('a large shared profile offers the other edition without exposing a setting name', () => {
   const error = "Error during initialization:\nCan't create dvar 'example': 1280 dvars already exist\n";
@@ -1628,8 +1628,7 @@ test('a loadout chosen for one server travels with a join and never with a plain
 });
 
 test('the game page keeps the words from before the record was there, and plays on without a record', async () => {
-  const code = shell.slice(shell.indexOf('    function keepRecord('), shell.indexOf('    // export-end', shell.indexOf('    function keepRecord(')))
-    .replace('import(new URL(', 'load(new URL(');
+  const code = load('game_start.js');
   const run = async load => {
     const calls = [], Module = {};
     class CoD2GameRecord {
@@ -1639,7 +1638,7 @@ test('the game page keeps the words from before the record was there, and plays 
       stopped(reason, extended) { calls.push([reason, extended]); }
       async closed() { calls.push('closed'); }
     }
-    runInNewContext(code + '\nkeepRecord()', {Module, URL, CoD2GameRecord, load, gameLaunch:{home:'http://127.0.0.1/', scope:'cod2:/:'}});
+    runInNewContext(code + '\nGameBrand.keepRecord(Module,gameLaunch,load)', {Module, URL, CoD2GameRecord, load, gameLaunch:{home:'http://127.0.0.1/', scope:'cod2:/:'}});
     Module.gameWrote('early');
     await new Promise(done => setTimeout(done));
     return {calls, Module};

@@ -1,6 +1,27 @@
-// Generated from launcher/src/game/start.ts by launcher/scripts/build.mjs.
+// Generated from launcher/src/game by launcher/scripts/build.mjs.
 var GameStart = (function(exports) {
 	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
+	// src/game/link.ts
+	function openGameURL(link, text, releasePage) {
+		link.hidden = true;
+		let url;
+		try {
+			url = new URL(text);
+		} catch {
+			return;
+		}
+		if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) return;
+		link.href = url.href;
+		link.textContent = "Open " + url.host;
+		link.onclick = () => {
+			link.hidden = true;
+		};
+		if (url.href === releasePage && navigator.userActivation?.isActive) {
+			link.click();
+			return;
+		}
+		link.hidden = false;
+	}
 	// src/game/downloads.ts
 	var failures = /* @__PURE__ */ new Map([
 		[-1, "The transfer was interrupted or the file was invalid."],
@@ -1631,8 +1652,107 @@ var GameStart = (function(exports) {
 	exports.installStatus = installStatus;
 	exports.loadEngine = loadEngine;
 	exports.mountHome = mountHome;
+	exports.openGameURL = openGameURL;
 	exports.panelUpdates = panelUpdates;
 	exports.verifiedFile = verifiedFile;
 	exports.watchDisplayRate = watchDisplayRate;
 	return exports;
 })({});
+// export-begin: app
+var GameBrand = (function(exports) {
+	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
+	// src/game/brand.ts
+	var releasePage = "https://github.com/cod2unbound/cod2-unbound/releases";
+	var guide = "https://cod2unbound.com/guides";
+	var tooManySettings = "This config has too many settings for Original 1.3. Choose CoD2x on Home or use a smaller config.";
+	function keepRecord(engine, launch, load = async (url) => {
+		await import(url);
+	}) {
+		const early = [];
+		engine.gameWrote = (line) => {
+			if (early.length < 5e3) early.push(line);
+		};
+		const mounted = new Promise((resolve) => {
+			engine.homeMounted = resolve;
+		});
+		async function connect() {
+			await load(new URL("home-game-record.js", launch.home).href);
+			const record = new CoD2GameRecord(launch.scope);
+			for (const line of early) record.line(line);
+			engine.gameWrote = (line) => record.line(line);
+			engine.gameMinute = (text) => record.minute(text);
+			engine.gameStopped = (reason) => {
+				let minute = "";
+				try {
+					minute = engine.ccall("cod2_last_minute", "string", [], []);
+				} catch {}
+				record.stopped(reason, !!engine._cod2_set_local_identity, minute);
+			};
+			engine.gameClosed = () => record.closed();
+			await mounted;
+			record.open();
+		}
+		connect().catch(() => {
+			engine.gameWrote = null;
+		});
+	}
+	exports.guide = guide;
+	exports.keepRecord = keepRecord;
+	exports.releasePage = releasePage;
+	exports.tooManySettings = tooManySettings;
+	return exports;
+})({});
+// export-end
+// export-begin: codx
+var GameEdition = (function(exports) {
+	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
+	// src/game/edition.ts
+	function detail(reason) {
+		return reason instanceof Error ? reason.message : String(reason);
+	}
+	async function place(home, extended, files, warn) {
+		if (!home) return;
+		try {
+			await Cod2Fs.cod2xFiles.place(home, extended && !Cod2Fs.cod2xFiles.isIn(files));
+		} catch (error) {
+			warn("CoD2x menus and icons: " + detail(error));
+		}
+	}
+	async function rawMouse(home, script, warn) {
+		try {
+			if (home) await Cod2Fs.putRawMouseRight(home);
+		} catch (error) {
+			warn("Raw mouse in older profiles: " + detail(error));
+		}
+		try {
+			const mode = await Cod2Fs.rawMouse(home, script);
+			return mode === null ? [] : [
+				"+set",
+				"m_rinput",
+				mode
+			];
+		} catch (error) {
+			warn("Raw mouse: " + detail(error));
+			return [];
+		}
+	}
+	function ownMenus(home) {
+		return Cod2Fs.cod2xFiles.placed(home);
+	}
+	async function localRoute(transport, warn) {
+		if (!transport.acceptIdentity || !transport.routeURL || transport.pageHost !== "127.0.0.1") return;
+		try {
+			await transport.ensureRoute();
+		} catch {
+			warn("Local CoD2x relay unavailable. Continuing offline.");
+		} finally {
+			transport.close();
+		}
+	}
+	exports.localRoute = localRoute;
+	exports.ownMenus = ownMenus;
+	exports.place = place;
+	exports.rawMouse = rawMouse;
+	return exports;
+})({});
+// export-end

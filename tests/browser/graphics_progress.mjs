@@ -41,7 +41,7 @@ test('launcher joins keep graphics details hidden when the loading panel returns
       requestAnimationFrame:cb => frames.push(cb),
       document:{getElementById:id => id === 'gpuPrograms' ? gpuPrograms : {}},
       canvas:{style:{}}, showLoading() {}, watchCanvasSize() {}, showBar() {}, setMsg() {},
-      GameConfig:{pending:() => null}, opfsHome:null, hasActiveProfile:async () => true, placeCod2xFiles:async () => {}, watchDisplayRate() {},
+      GameConfig:{pending:() => null}, opfsHome:null, hasActiveProfile:async () => true, installFiles:[], watchDisplayRate() {},
       GAME_ARGS:[], FS:{chdir() {}}, FS_BASEPATH:'/cod2', transport:{},
       playerKeys:{load:async () => null}, Module:{callMain() {}},
     };

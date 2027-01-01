@@ -50,13 +50,13 @@ async function home(profiles = {}, {active = Object.keys(profiles)[0], seen = tr
   return {root, configs};
 }
 
-const block = shell.slice(shell.indexOf('async function startWithRawMouse()'), shell.indexOf('function setupHome()')) +
+const block = load('game_start.js') + '\n' +
   shell.slice(shell.indexOf('async function startGame()'), shell.indexOf('async function afterRuntime()'));
 async function start(opfsHome, {cod2x = true, imported = '', args = []} = {}) {
   const calls = [], warned = [];
   const Cod2Fs = runInNewContext(load('cod2_fs.js') + '\nCod2Fs', {navigator:{}, crypto, atob, TextEncoder, TextDecoder, Uint8Array, Blob});
   await runInNewContext(block + '\nstartGame()', {
-    started:false, transport:{}, Cod2Fs, opfsHome, gameLaunch:{args, commit() {}},
+    started:false, transport:{}, Cod2Fs, opfsHome, installFiles:[], gameLaunch:{args, commit() {}},
     GameConfig:{pending:() => imported ? {script:imported} : null, firstRun:{}}, document:{getElementById:() => ({})},
     canvas:{style:{}}, showLoading() {}, showBar() {}, setMsg() {}, requestAnimationFrame:run => run(), console:{warn:text => warned.push(text)},
     hasActiveProfile:async () => true, placeCod2xFiles:async () => {}, watchDisplayRate() {}, watchCanvasSize() {},
