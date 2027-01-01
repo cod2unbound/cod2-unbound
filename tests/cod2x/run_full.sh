@@ -17,6 +17,8 @@ fi
 sh tests/cod2x/run.sh
 # export-begin: app
 sh tests/cod2x/run_menu147.sh
+clang $flags -DCOD2_CODX_147=1 -DCOD2_WIN32_D3D9=1 -Wl,-dead_strip tests/cod2x/test_xray147.c -o "$work/xray147"
+"$work/xray147"
 # export-end
 clang $flags -Wno-deprecated-declarations tests/cod2x/test_cod2x.c tests/cod2x/test_identity_sdk.c \
     src/PC/qcommon/cod2x_identity.c src/PC/qcommon/cod2x_protocol.c \
