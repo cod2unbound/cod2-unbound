@@ -88,6 +88,40 @@ internal static partial class Program
             preview = ConfigChainPreview.Create(draft, studio.State.Current!, catalog, ConfigCatalogMode.Stock);
             Equal(false, preview.Edit.Script.IsEmpty);
         });
+        foreach (var dialect in new[] { ConfigDialect.Stock, ConfigDialect.Cod2x })
+        {
+            Check($"{dialect} picture switch respects locks and saves three effects as one change", () =>
+            {
+                var studio = new ConfigStudioSession(new FixtureProfileFiles(), dialect, () => false, new FixedClock());
+                var profile = studio.Create("Main", "Main", new("seta r_Glow \"1\"\r\nseta r_mode \"1600x900\"\r\n// keep this\r\n"u8, dialect));
+                studio.Select("Main");
+                var steps = studio.State.History.Length;
+                var locked = profile with { Metadata = profile.Metadata with { Locks = profile.Metadata.Locks.Add("R_ZFEATHER") } };
+                Equal(true, PictureEffects.Read(locked).Locked);
+                Equal<ConfigDocument?>(null, PictureEffects.Set(locked, false));
+                Equal(true, PictureEffects.Read(profile).On);
+                var document = PictureEffects.Set(profile, false)!;
+                Equal(steps, studio.State.History.Length);
+                studio.SetDraft(document);
+                studio.SaveSettingDraft("Turned off picture effects");
+                var saved = studio.State.Current!;
+                Equal(false, PictureEffects.Read(saved).On);
+                Equal<ConfigDocument?>(null, PictureEffects.Set(saved, false));
+                foreach (string name in new[] { "r_glow", "r_distortion", "r_zfeather" })
+                    Equal("0", saved.Document.EffectiveSetting(name));
+                Equal("1600x900", saved.Document.EffectiveSetting("r_mode"));
+                Equal(steps + 1, studio.State.History.Length);
+                Equal(true, profile.Version.Matches(studio.State.History[0].Before));
+                var mixed = saved with { Document = saved.Document.SetSetting("r_glow", "1") };
+                Equal(true, PictureEffects.Read(mixed).On);
+                Equal(true, PictureEffects.Read(mixed).Mixed);
+                studio.SetDraft(PictureEffects.Set(saved, true)!);
+                studio.SaveSettingDraft("Turned on picture effects");
+                Equal(steps + 2, studio.State.History.Length);
+                foreach (string name in new[] { "r_glow", "r_distortion", "r_zfeather" })
+                    Equal("1", studio.State.Current!.Document.EffectiveSetting(name));
+            });
+        }
         Check("Expert notes, locks, reset, DPI and text share one serialized loadout history", () =>
         {
             var catalog = ConfigCatalog.LoadBundled();

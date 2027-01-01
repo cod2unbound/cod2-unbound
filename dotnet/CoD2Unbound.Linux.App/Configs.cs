@@ -291,6 +291,21 @@ internal sealed partial class Window
                     .SelectMany(group => group.Rows)).Where(Supported).ToArray();
             if (specs.Length == 0) rows.Add(Empty("search", "No matching settings.", "Try another name or group."));
         }
+        if (guided && configGroup == "gfx" && configOffset == 0)
+        {
+            var effects = PictureEffects.Read(current);
+            var caption = Box(true, 4, Text(PictureEffects.Title, "name"), Text(effects.Detail, "muted"));
+            gtk_widget_set_hexpand(caption, true);
+            Task SetEffects(bool on)
+            {
+                if (PictureEffects.Set(current, on) is { } document)
+                    SaveSetting(studio, current, document, "picture effects");
+                return Task.CompletedTask;
+            }
+            var toggle = Switch(PictureEffects.Title, effects.On, SetEffects);
+            gtk_widget_set_sensitive(toggle, !effects.Locked && !studio.State.ReadOnly && studio.State.Draft == null);
+            rows.Add(Row(caption, toggle));
+        }
         if (specs.Length > 8) rows.Add(ConfigPages(specs.Length));
         foreach (var spec in specs.Skip(configOffset).Take(8))
         {

@@ -620,6 +620,23 @@ public sealed partial class ConfigsPage : Page
             }
 
             var rows = new StackPanel();
+            if (!expert && group == "gfx")
+            {
+                var effects = PictureEffects.Read(profile);
+                var toggle = new ToggleSwitch
+                {
+                    IsOn = effects.On, OnContent = "On", OffContent = "Off", MinWidth = 0,
+                    IsEnabled = !effects.Locked && !state.ReadOnly && state.Draft is null
+                };
+                AutomationProperties.SetAutomationId(toggle, "PictureEffects");
+                AutomationProperties.SetName(toggle, PictureEffects.Title);
+                toggle.Toggled += async (_, _) => await shell.RunAsync(() =>
+                {
+                    model.SetPictureEffects(profile, toggle.IsOn);
+                    return Task.CompletedTask;
+                });
+                rows.Children.Add(SettingRow(PictureEffects.Title, effects.Detail, toggle, grouped: true));
+            }
             foreach (var spec in specs)
             {
                 if (rows.Children.Count > 0)
