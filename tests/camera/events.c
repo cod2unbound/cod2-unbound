@@ -321,9 +321,17 @@ static void Cod2xObituary(void)
     }
     /* Names lose their colours and CoD2x's codes in the line when the codes count. */
     Reset(); text_codes = 1;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    /* Revision 7 moved the third colour prefix to '&'. A literal #5 survives. */
+    strcpy(cg->bgs.clientinfo[4].name, "^1ta&5rget");
+    strcpy(cg->bgs.clientinfo[5].name, "at^^22tacker#5");
+    Obit(0x80 | 8, 4, 5);
+    assert(!strcmp(death_target, "target") && !strcmp(death_attacker, "attacker#5"));
+#else
     strcpy(cg->bgs.clientinfo[4].name, "^1ta#5rget"); strcpy(cg->bgs.clientinfo[5].name, "at^^22tacker");
     Obit(0x80 | 8, 4, 5);
     assert(!strcmp(death_target, "target") && !strcmp(death_attacker, "attacker"));
+#endif
 }
 #endif
 
