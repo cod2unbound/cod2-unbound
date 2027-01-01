@@ -182,6 +182,8 @@ void ClientDisconnect(int clientNum)
 
 #if defined(COD2_CODX_147) && COD2_CODX_147
     extern void SV_Cod2xForgetColors(int slot);
+    extern void G_Cod2xBoardLeave(int slot);
+    G_Cod2xBoardLeave(clientNum);
     SV_Cod2xForgetColors(clientNum);
 #endif
     G_FreeEntity(ent);

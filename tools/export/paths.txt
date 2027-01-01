@@ -64,6 +64,8 @@ src/PC/qcommon/cod2x_news147.h
 src/PC/qcommon/cod2x_news147.inc
 src/PC/qcommon/cod2x_text147.h
 src/PC/game_mp/g_cod2x_local147.inc
+src/PC/game_mp/g_cod2x_board147.c
+src/PC/game_mp/g_cod2x_teams147.inc
 src/PC/game_mp/g_cod2x_hud147.inc
 tests/cod2x/test_hudstrings147.c
 src/PC/stringed/strings147.h
@@ -81,6 +83,7 @@ tests/cod2x/test_timer147.c
 src/PC/client_mp/cl_cod2x_data147.c
 src/PC/client_mp/cl_cod2x_join147.*
 tests/cod2x/test_join147.c
+tests/cod2x/test_board147.c
 tests/cod2x/test_data147.c
 src/PC/gfx_d3d/r_cod2x_xray_d3d9.inc
 tests/cod2x/*menu147*

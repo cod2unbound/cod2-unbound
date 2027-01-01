@@ -1344,6 +1344,8 @@ void G_ShutdownGame(qboolean freeScripts)
 
 #if defined(COD2_CODX_147) && COD2_CODX_147
     extern void SV_Cod2xShutdownColors(int complete);
+    extern void G_Cod2xBoardShutdown(int complete);
+    G_Cod2xBoardShutdown(level.savepersist == 0);
     SV_Cod2xShutdownColors(freeScripts);
 #endif
     if (level.logFile) {
@@ -1832,8 +1834,11 @@ int G_RunFrame(int levelTime)
 #if defined(COD2_CODX_147) && COD2_CODX_147
     extern int Cod2x_ServerGameVersion(void);
     extern void SV_Cod2xColorFrame(void);
-    if (Cod2x_ServerGameVersion() >= 7)
+    extern void G_Cod2xBoardFrame(void);
+    if (Cod2x_ServerGameVersion() >= 7) {
+        G_Cod2xBoardFrame();
         SV_Cod2xColorFrame();
+    }
 #endif
     SV_Cod2xMapChangeFrameDone();
 #endif

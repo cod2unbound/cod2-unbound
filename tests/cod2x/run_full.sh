@@ -19,6 +19,8 @@ sh tests/cod2x/run.sh
 sh tests/cod2x/run_menu147.sh
 clang $flags -DCOD2_CODX_147=1 -DCOD2_WIN32_D3D9=1 -Wl,-dead_strip tests/cod2x/test_xray147.c -o "$work/xray147"
 "$work/xray147"
+clang $flags -DCOD2_CODX_147=1 tests/cod2x/test_board147.c -o "$work/board147"
+"$work/board147"
 clang $flags -DCOD2_CODX_147=1 tests/cod2x/test_data147.c src/PC/client_mp/cl_cod2x_data147.c -o "$work/data147"
 "$work/data147"
 clang $flags tests/cod2x/test_timer147.c -o "$work/timer147"

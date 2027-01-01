@@ -1,7 +1,8 @@
 /* A colour belongs to the player, never the next occupant of the slot.
    The receiver only gets the subset visible from their current viewpoint. */
 static struct {
-    int active;
+    int active, defined, all;
+    unsigned long long mates;
     float rgb[3];
 } playerColors[COD2X_SCRIPT_CLIENTS];
 #include "sv_cod2x_data147.inc"
@@ -61,10 +62,19 @@ static gclient_t *SV_Cod2xColorClient(int slot)
     return ent && ent->r.inuse ? ent->client : NULL;
 }
 
+void SV_Cod2xRelations(int slot, unsigned long long mates, int all)
+{
+    if ((unsigned)slot >= COD2X_SCRIPT_CLIENTS)
+        return;
+    playerColors[slot].defined = 1;
+    playerColors[slot].mates = mates;
+    playerColors[slot].all = all;
+}
+
 static int SV_Cod2xColorViewer(int slot, const gclient_t *self)
 {
     int target = self->ps.clientNum;
-    if (self->sess.cs.team == 3 && target != slot && SV_Cod2xColorClient(target))
+    if ((playerColors[slot].defined ? playerColors[slot].all : self->sess.cs.team == 3) && target != slot && SV_Cod2xColorClient(target))
         return target;
     return slot;
 }
@@ -91,7 +101,8 @@ void SV_Cod2xColorFrame(void)
             if (!playerColors[j].active)
                 continue;
             const gclient_t *mate = SV_Cod2xColorClient(j);
-            if (!mate || (j != viewer && (!team || mate->sess.cs.team != team)))
+            if (!mate || (playerColors[viewer].defined ? !(playerColors[viewer].mates & (1ULL << j)) :
+                          (j != viewer && (!team || mate->sess.cs.team != team))))
                 continue;
             const float *rgb = playerColors[j].rgb;
             /* At most 64 entries of ten bytes including the comma. */

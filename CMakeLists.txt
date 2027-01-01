@@ -137,6 +137,7 @@ if(COD2_CODX_147)
   add_compile_definitions(COD2_CODX_147=1)
 else()
   set_source_files_properties(src/PC/ui_mp/ui_cod2x_menu.c src/PC/client_mp/cl_cod2x_data147.c
+                             src/PC/game_mp/g_cod2x_board147.c
     PROPERTIES HEADER_FILE_ONLY TRUE)
 endif()
 # export-end

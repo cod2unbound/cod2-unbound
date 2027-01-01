@@ -2740,6 +2740,10 @@ BuiltinFunction Scr_GetFunction(const char **pName, int *type)
 
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #if defined(COD2_CODX_147) && COD2_CODX_147
+    extern BuiltinFunction G_Cod2xBoardFunction(const char **name, int *type);
+    BuiltinFunction boardCall = G_Cod2xBoardFunction(pName, type);
+    if (boardCall)
+        return boardCall;
     if (I_stricmp(*pName, "localizedMessage") == 0) {
         *pName = "localizedMessage";
         *type = 0;
