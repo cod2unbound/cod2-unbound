@@ -62,6 +62,9 @@ execFileSync(process.execPath, [join(root, "node_modules", "typescript", "bin", 
 })
 
 // A standalone game also ships without Home. Keep this bundle self-contained.
+// Vite makes the source comments in the unminified script relative to the
+// caller’s working directory, even with an explicit project root.
+process.chdir(root)
 const game = await build({
   root,
   configFile: false,
