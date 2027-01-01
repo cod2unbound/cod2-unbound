@@ -66,6 +66,7 @@ static void ScoreReset(void)
     for (int i = 64; i < 128; ++i)
         BoardRelease(&scores.row[i].object);
     memset(&scores, 0, sizeof(scores));
+    rounds.shown = 0;
     scores.tab = scores.end = 382;
     scores.size[0] = 220;
     scores.size[1] = 210;
@@ -260,8 +261,12 @@ static void ScoreRowColor(void) { ScoreSet(ScoreRowArg(), 1); }
 
 static const char *RoundSide(int n)
 {
-    n ^= rounds.swapped;
-    return rounds.sides[n][0] ? rounds.sides[n] : n ? "axis" : "allies";
+    const char *a = *rounds.sides[0] ? rounds.sides[0] : "allies";
+    const char *b = *rounds.sides[1] ? rounds.sides[1] : "axis";
+    if (rounds.swapped && ((!strcmp(a,"allies") && !strcmp(b,"axis")) ||
+                           (!strcmp(a,"axis") && !strcmp(b,"allies"))))
+        n ^= 1;
+    return n ? b : a;
 }
 
 static void ScoreShowProgress(void)
