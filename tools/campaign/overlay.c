@@ -197,60 +197,7 @@ static void DrawElement(const SpHud *e, unsigned tick)
     }
 }
 
-#include "vehicle_compass.inc"
-
-static void Objectives(const SpPresentation *ui, const SpFrame *f, int list)
-{
-    float y = 44;
-    for (int i = 0; i < SP_OBJECTIVES; ++i) {
-        const SpObjective *o = &ui->objectives[i];
-        if (!*o->state || !strcmp(o->state, "invisible") || !strcmp(o->state, "empty"))
-            continue;
-        int current = (ui->current == i || o->additional) && strcmp(o->state, "done");
-        int ping = o->ringUntil > f->state.tick;
-        if (!current && !ping && !list)
-            continue;
-        const char *title = Local(o->text), *slot = strstr(title,"&&1");
-        char line[1024];
-        if (slot && *o->argument) {
-            snprintf(line,sizeof(line),"%.*s%s%s",(int)(slot-title),title,o->argument,slot+3);
-            title = line;
-        }
-        Text(title, 24, y, .63f, current ? gold : light, 0);
-        y += 18;
-        if ((!current && !ping) || (!o->positioned && !o->markers)) continue;
-        const float *point = o->positioned ? o->location : NULL;
-        if (o->entity.generation) {
-            point = NULL;
-            for (unsigned j = 0; j < f->count; ++j)
-                if (f->poses[j].id.slot == o->entity.slot && f->poses[j].id.generation == o->entity.generation)
-                    point = f->poses[j].origin;
-        }
-        float radius = 30;
-        for (int j = 0; j < 32; ++j) {
-            float a = j*(float)M_PI/16;
-            Rect(55-radius*sinf(a)*sy/sx, 421-radius*cosf(a), 1, j%8 ? 1 : 3, light, white);
-        }
-        Text("N",55-21*cosf(f->state.player.yaw)*sy/sx,425-21*sinf(f->state.player.yaw),.45f,light,1);
-        for (int k = -1; k < 32; ++k) {
-            if (k >= 0 && !(o->markers & (1u<<k))) continue;
-            const float *p = k < 0 ? point : o->points[k];
-            if (!p) continue;
-            float bearing = atan2f(p[1]-f->state.eye[1],p[0]-f->state.eye[0])-f->state.player.yaw;
-            float x = 55-radius*sinf(bearing)*sy/sx, y = 421-radius*cosf(bearing);
-            Rect(x-2,y-3,4,6,gold,white);
-            if (ping) {
-                float remaining = (o->ringUntil-f->state.tick)*SP_TICK_MS*.001f;
-                float r = 4+10*(1-remaining);
-                float color[4] = {gold[0],gold[1],gold[2],remaining};
-                for (int j = 0; j < 32; ++j) {
-                    float a = j*(float)M_PI/16;
-                    Rect(x+r*cosf(a)*sy/sx,y+r*sinf(a),1.5f,1.5f,color,white);
-                }
-            }
-        }
-    }
-}
+#include "hud_menu.inc"
 
 /* Parse through the engine's menu reader. Only recognized training
    choices are data for the VM. Never dispatch an archive console script. */
@@ -273,14 +220,7 @@ static Prompt *PromptFor(const char *name)
     Prompt *p = prompts+n;
     if (p->name) return p;
     extern MenuList *UI_LoadMenu(const char *,int);
-    extern void String_Init(void), Menu_Setup(displayContextDef_t *);
-    static displayContextDef_t dc;
-    static int initialized;
-    if (!initialized) {
-        String_Init();
-        Menu_Setup(&dc);
-        initialized = 1;
-    }
+    MenuReader();
     char path[80];
     snprintf(path,sizeof(path),"ui/scriptmenus/%s.menu",names[n]);
     MenuList *list = UI_LoadMenu(path,3);
@@ -450,7 +390,11 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
         ordered[j] = e;
     }
     for (int i = 0; i < count; ++i)
-        DrawElement(ordered[i], f->state.tick);
+        if (!ordered[i]->foreground) DrawElement(ordered[i], f->state.tick);
+    if (!presentation && !mission->world->bodies[0].dead && !*ui->menu)
+        DrawHud(mission,f,list);
+    for (int i = 0; i < count; ++i)
+        if (ordered[i]->foreground) DrawElement(ordered[i], f->state.tick);
     char hintText[1024];
     if (ui->hintUntil > f->state.tick)
         Text(SpHintText(hintText,sizeof(hintText),Local(ui->hint),ui->hintKeys),320,365,.65f,light,1);
@@ -480,8 +424,6 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
         /* Leave the lower corners free for the compass and ammunition. */
         Subtitle(f->state.tick,0);
     }
-    VehicleCompass(mission->world, f);
-    Objectives(ui, f, list);
     const SpInventory *inv = &mission->inventory;
     int mounted = SpPlayerAtGun(mission->world);
     if (inv->current && !inv->disabled && !mounted) {
