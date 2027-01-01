@@ -219,8 +219,8 @@ test('an old CD key is said to be there only when there is one', async t => {
 
 test('no screen shows an error’s own message without the helper', () => {
   const allowed = {
-    // The form's own checks, the report's own sentences, and the game's answer about its options.
-    'report-form.tsx': 1, 'problem-report.tsx': 1, 'settings-advanced.tsx': 1,
+    // The form's own checks and the report's own sentences.
+    'report-form.tsx': 1, 'problem-report.tsx': 1,
   };
   const folder = new URL('components/', sources);
   for (const name of readdirSync(folder).filter(name => name.endsWith('.tsx')))

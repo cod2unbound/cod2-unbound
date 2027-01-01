@@ -33,7 +33,7 @@ export function JumpPalette({
 }) {
   const [typed, setTyped] = useState("")
   const chosen = useRef<JumpItem | undefined>(undefined)
-  const { refreshing, rows } = useStore(launcher.servers)
+  const browser = useStore(launcher.servers)
   const { loadouts } = useStore(launcher.page)
   const mac = isMac(navigator.platform)
   const items = useMemo(
@@ -43,12 +43,12 @@ export function JumpPalette({
           servers: [...launcher.servers.list.servers.values()],
           recent: savedServers(launcher.servers, "recent"),
           loadouts,
-          refreshing,
+          refreshing: browser.refreshing,
           launchKeys: launchKeys(mac),
         },
         typed
       ),
-    [launcher, loadouts, mac, refreshing, rows, typed]
+    [browser, launcher, loadouts, mac, typed]
   )
   const sections = [...new Set(items.map(({ section }) => section))].map((value) => ({
     value,

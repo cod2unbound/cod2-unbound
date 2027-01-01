@@ -550,7 +550,8 @@ function MatchSettings({ hosting, server, update, onFiles }: SettingsProps & { o
 function ZpamRows({ hosting, server, update }: SettingsProps) {
   useStore(hosting)
   const zpam = hosting.zpam(server)
-  useEffect(() => void hosting.lookUpZpam(server), [hosting, server.engine])
+  const { engine } = server
+  useEffect(() => void hosting.lookUpZpam({ engine }), [hosting, engine])
   if (zpam.at === "missing") {
     const size = zpam.bytes
       ? `${fileSize(zpam.bytes)} with its map pack, from`

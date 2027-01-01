@@ -96,7 +96,7 @@ export function App({
       launcher.servers.notify("")
     }, 8000)
     return () => clearTimeout(timer)
-  }, [notice])
+  }, [launcher, notice])
 
   // Paint the card before navigating. Dismissing it cancels either pending frame.
   useLayoutEffect(() => {

@@ -18,7 +18,7 @@ import {
   SkipBackIcon,
   SkipForwardIcon,
 } from "lucide-react"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react"
 
 import { choiceRow, PopUp, Segments } from "@/components/configs-parts"
@@ -188,12 +188,6 @@ function ReadyMap({
     }
   }, [clock, places])
 
-  const step = useRef<(event: KeyboardEvent) => void>(() => undefined)
-  useEffect(() => {
-    const press = (event: KeyboardEvent) => step.current(event)
-    addEventListener("keydown", press)
-    return () => removeEventListener("keydown", press)
-  }, [])
   const [size, setSize] = useState<{ readonly step: "larger" | "smaller" | "whole"; readonly count: number }>(
     { step: "whole", count: 0 }
   )
@@ -203,13 +197,7 @@ function ReadyMap({
     }
     setSize({ step: next, count: size.count + 1 })
   }
-  if (!places || !index) {
-    return null
-  }
-
-  const marks = index.players(time)
-  const roundIndex = index.roundAt(time)
-  const round = facts.parts[part]?.rounds[roundIndex]?.number ?? null
+  const marks = index?.players(time) ?? []
   const inOrder = sides.flatMap((side) =>
     marks.filter((mark) => mark.side === side).map(({ player }) => player)
   )
@@ -224,7 +212,12 @@ function ReadyMap({
       setHidden(new Set([...hidden].filter((id) => id !== player)))
     }
   }
-  step.current = (event) => {
+  const changeSpeed = (by: number) =>
+    clock.setSpeed(speeds[speeds.findIndex(({ value }) => value === speed) + by]?.value ?? speed)
+  const step = useEffectEvent((event: KeyboardEvent) => {
+    if (!places || !index) {
+      return
+    }
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || isTyping(event.target)) {
       return
     }
@@ -251,9 +244,17 @@ function ReadyMap({
     }
     event.preventDefault()
     run()
+  })
+  useEffect(() => {
+    const press = (event: KeyboardEvent) => step(event)
+    addEventListener("keydown", press)
+    return () => removeEventListener("keydown", press)
+  }, [])
+  if (!places || !index) {
+    return null
   }
-  const changeSpeed = (by: number) =>
-    clock.setSpeed(speeds[speeds.findIndex(({ value }) => value === speed) + by]?.value ?? speed)
+  const roundIndex = index.roundAt(time)
+  const round = facts.parts[part]?.rounds[roundIndex]?.number ?? null
   const showHeat = (on: boolean) => {
     clock.pause()
     setHeat(on ? { kind: "places", of: null, round: null } : null)
@@ -627,8 +628,7 @@ function Stage({
   /** What the last drawing of the ground showed. It is drawn again only when that changes. */
   const drawn = useRef("")
   const pictureId = useRef<{ of: HTMLCanvasElement | null; id: number }>({ of: null, id: 0 })
-  const draw = useRef<() => void>(() => undefined)
-  draw.current = () => {
+  const draw = useCallback(() => {
     if (!size || !whole || size.width === 0 || size.height === 0) {
       return
     }
@@ -679,30 +679,44 @@ function Stage({
         drawing.current.names
       )
     }
-  }
+  }, [
+    size,
+    whole,
+    clock,
+    followed,
+    index,
+    picture,
+    theme,
+    plan,
+    heat,
+    added,
+    isDotted,
+    names,
+    isUpper,
+    hidden,
+    pointed,
+  ])
+  const drawFrame = useEffectEvent(draw)
   // Another map or another size of the window starts with all of the map again.
   useEffect(() => {
     view.current = whole
   }, [whole])
-  useEffect(() => {
+  const resize = useEffectEvent((step: typeof asked.step) => {
     if (!whole || !size || !view.current) {
       return
     }
-    if (asked.step === "whole") {
-      view.current = whole
-    } else {
-      view.current = zoomed(view.current, asked.step === "larger" ? 1.5 : 1 / 1.5, whole, size)
-    }
-    draw.current()
-  }, [asked])
-  useEffect(() => {
-    draw.current()
+    view.current =
+      step === "whole" ? whole : zoomed(view.current, step === "larger" ? 1.5 : 1 / 1.5, whole, size)
   })
-  useEffect(() => clock.onFrame(() => draw.current()), [clock])
+  useEffect(() => {
+    resize(asked.step)
+  }, [asked])
+  useEffect(() => draw(), [draw, asked])
+  useEffect(() => clock.onFrame(() => drawFrame()), [clock])
   // A screen of another kind, or the window moved to one.
   useEffect(() => {
     const screen = matchMedia(`(resolution: ${devicePixelRatio}dppx)`)
-    const again = () => draw.current()
+    const again = () => drawFrame()
     screen.addEventListener("change", again)
     return () => screen.removeEventListener("change", again)
   }, [])
@@ -725,7 +739,7 @@ function Stage({
         size,
         { x: event.offsetX, y: event.offsetY }
       )
-      draw.current()
+      drawFrame()
     }
     canvas.addEventListener("wheel", turn, { passive: false })
     return () => canvas.removeEventListener("wheel", turn)
@@ -775,7 +789,7 @@ function Stage({
           }
           drag.current = { x: event.clientX, y: event.clientY, isMoving: true }
           view.current = moved(view.current, right, below, bounds)
-          draw.current()
+          draw()
         }}
         onPointerLeave={() => setPointed(null)}
         onPointerCancel={() => {

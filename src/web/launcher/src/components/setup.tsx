@@ -680,33 +680,24 @@ export function SetupPage({
             <div role="radiogroup" aria-label="Your config" className="flex flex-col gap-2">
               <span className="t-sec ps-1.5">Your config</span>
               <div className="flex items-stretch gap-2.5">
-                {[
-                  {
-                    on: !state.own,
-                    t: "The game’s defaults",
-                    d: "Start as the game ships. Change anything later in Configs.",
-                    act: () => setup.useDefaults(),
-                  },
-                  {
-                    on: !!state.own,
-                    t: "My own config",
-                    d: "A .cfg file, or a player profile from a Windows install. You review it before anything is used.",
-                    act: () => {
-                      if (!state.own) {
-                        chooseConfig()
-                      }
-                    },
-                  },
-                ].map((item) => (
-                  <Crate
-                    key={item.t}
-                    on={item.on}
-                    title={item.t}
-                    detail={item.d}
-                    disabled={state.busy}
-                    onChoose={item.act}
-                  />
-                ))}
+                <Crate
+                  on={!state.own}
+                  title="The game’s defaults"
+                  detail="Start as the game ships. Change anything later in Configs."
+                  disabled={state.busy}
+                  onChoose={() => setup.useDefaults()}
+                />
+                <Crate
+                  on={!!state.own}
+                  title="My own config"
+                  detail="A .cfg file, or a player profile from a Windows install. You review it before anything is used."
+                  disabled={state.busy}
+                  onChoose={() => {
+                    if (!state.own) {
+                      chooseConfig()
+                    }
+                  }}
+                />
               </div>
               <input
                 ref={configInput}

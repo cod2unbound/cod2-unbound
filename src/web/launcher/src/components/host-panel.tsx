@@ -116,7 +116,7 @@ export function HostPanel({ state, actions }: { state: HostState; actions: HostA
 /* Over the game while its own menu is open: a bar that says who can join, and one sheet to open the match or to look
    after it. The game page makes the frame as small as the bar, so that the rest of the menu stays in reach. */
 function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
-  const [sheet, setSheet] = useState(false)
+  const [sheet, setSheet] = useState(!!state.startFailed)
   const [ask, setAsk] = useState(false)
   const bar = useRef<HTMLDivElement>(null)
   // Manage pins the bar on focus and disappears when it folds. Return from the
@@ -131,10 +131,12 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
   const [pinned, setPinned] = useState(false)
   const alert = state.notice === "lost" || state.keysSilent
   // Roster polls must not keep restarting the timer. A manual choice lasts until sharing changes.
-  useEffect(() => {
+  const [previous, setPrevious] = useState({ open, alert, notice: state.notice })
+  if (previous.open !== open || previous.alert !== alert || previous.notice !== state.notice) {
+    setPrevious({ open, alert, notice: state.notice })
     setExpanded(true)
     setPinned(false)
-  }, [open, alert, state.notice])
+  }
   useEffect(() => {
     if (pinned || held || wide || over || !expanded) {
       return
@@ -144,11 +146,13 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
   }, [open, alert, state.notice, pinned, held, wide, over, expanded])
 
   // The player asked for a server that others can reach: say at once that they can't.
-  useEffect(() => {
+  const [failed, setFailed] = useState(state.startFailed)
+  if (failed !== state.startFailed) {
+    setFailed(state.startFailed)
     if (state.startFailed) {
       setSheet(true)
     }
-  }, [state.startFailed])
+  }
   useEffect(() => actions.wide(wide), [actions, wide])
   useEffect(() => {
     const element = bar.current

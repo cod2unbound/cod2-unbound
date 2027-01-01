@@ -187,7 +187,7 @@ const stopped: HostPhase = { at: "stopped" }
 /** The lock that a running server's page holds (src/web/game_host.js). */
 const runLock = "cod2-hosting:"
 /** zPAM 4 is made for CoD2x, 3 for the original game. */
-const zpamLine = (server: HostedServer): ZpamLine => (server.engine === "cod2x" ? 4 : 3)
+const zpamLine = (server: Pick<HostedServer, "engine">): ZpamLine => (server.engine === "cod2x" ? 4 : 3)
 
 const text = (field: unknown, fallback: string, limit: number) =>
   typeof field === "string" ? field.slice(0, limit) : fallback
@@ -845,7 +845,7 @@ export class Hosting {
     this.setZpam(line, { at: "ready", version })
   }
   /** Which zPAM is in this browser, and which one its project offers. Asked once, when a server has its rules. */
-  async lookUpZpam(server: HostedServer) {
+  async lookUpZpam(server: Pick<HostedServer, "engine">) {
     const line = zpamLine(server)
     if (this.asked.has(line)) {
       return
