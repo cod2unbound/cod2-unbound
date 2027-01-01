@@ -17,8 +17,8 @@ export interface WatchedRecording {
   readonly copied: boolean
 }
 /** `from` is only there for a copy that came from Steam, not from a folder. */
-type Install = { files: Array<FileEntry>; from?: "steam" }
-type Manifest = { files: Array<FileEntry & { sha256: string }>; relay?: string }
+type Install = { files: Array<FileEntry & { storagePath?: string }>; from?: "steam" }
+type Manifest = { files: Array<FileEntry & { sha256: string }>; relay?: string; hostRelay?: string }
 
 // The launcher and game share these classic scripts. Top-level const and class
 // bindings can be read by name even when window has no matching property.
@@ -65,10 +65,20 @@ declare global {
   }
   const HostedAssets: {
     download(name: string, options: RequestInit): Promise<Response>
+    load(
+      files: Manifest["files"],
+      mount: (file: Manifest["files"][number], bytes?: Uint8Array) => void,
+      progress: (done: number, total: number, name: string) => void,
+      diskBacked: boolean
+    ): Promise<void>
     diskDirectory: string
     manifest(directory?: URL): Promise<Manifest | null>
   }
   const Cod2Fs: {
+    readonly OPFS_ROOT: string
+    forgetHandle(): Promise<void>
+    requestHandlePermission(handle: FileSystemDirectoryHandle): Promise<PermissionState>
+    folderOpens(handle: FileSystemDirectoryHandle): Promise<boolean>
     discardAbandonedProfileWrites(home: FileSystemDirectoryHandle): Promise<void>
     hasFsAccess(): boolean
     hasOpfs(): boolean
@@ -91,7 +101,7 @@ declare global {
     enumerateInstall(
       handle: FileSystemDirectoryHandle,
       options?: Pick<CopyOptions, "check">
-    ): Promise<Install>
+    ): Promise<{ files: Array<FileEntry & { file: File }> }>
     ingestHandle(handle: FileSystemDirectoryHandle, progress: OnCopy, options?: CopyOptions): Promise<Install>
     folderFiles(files: ArrayLike<File>): Array<ImportFile>
     cacheFolderFiles(entries: Array<ImportFile>, progress: OnCopy, options?: CopyOptions): Promise<Install>

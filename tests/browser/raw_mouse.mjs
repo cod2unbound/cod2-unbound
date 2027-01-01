@@ -51,7 +51,7 @@ async function home(profiles = {}, {active = Object.keys(profiles)[0], seen = tr
 }
 
 const block = shell.slice(shell.indexOf('async function startWithRawMouse()'), shell.indexOf('function setupHome()')) +
-  shell.slice(shell.indexOf('async function startGame()'), shell.indexOf('// ---- Buttons'));
+  shell.slice(shell.indexOf('async function startGame()'), shell.indexOf('async function afterRuntime()'));
 async function start(opfsHome, {cod2x = true, imported = '', args = []} = {}) {
   const calls = [], warned = [];
   const Cod2Fs = runInNewContext(load('cod2_fs.js') + '\nCod2Fs', {navigator:{}, crypto, atob, TextEncoder, TextDecoder, Uint8Array, Blob});

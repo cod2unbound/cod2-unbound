@@ -102,7 +102,6 @@
     var clearBtn  = document.getElementById('clearBtn');
     var folderIn  = document.getElementById('folderInput');
     var runtimeReady = false;
-    var busy = false;
     var started = false;
     let gameRelay = launchParams.get('relay');
     let hostedHostRelay = launchParams.get('hostRelay');
@@ -124,23 +123,12 @@
 
     const engineRecord = document.querySelector('meta[name="cod2-engine-record"]').content;
     const startCard = globalThis.cod2StartCard = new GameStart.LaunchCard();
-    const {fmtMB} = GameStart;
     const {setMsg, showBar, setProgress} = GameStart.installStatus({
       engineRecord, card:startCard, showLoading,
       log(level, message) { console[level]('[startup]', message); },
       get runtimeReady() { return runtimeReady; },
       get started() { return started; }
     });
-
-    function setBusy(b) {
-      busy = b;
-      showLoading({disabled:b || !runtimeReady});
-    }
-
-    // ---- emscripten FS helpers (legacy MEMFS path) ----------------------
-    function mkdirTree(path) {
-      FS.mkdirTree(path);
-    }
 
     function isWasmfsBuild() {
       // The WASMFS build links src/web/cod2_wasmfs_mount.c, which exports
@@ -268,103 +256,6 @@
         throw error;
       });
       return homeReady;
-    }
-
-    // The game worker reads the selected files. Only the player home uses OPFS.
-    async function mountDirect(files) {
-      await setupHome();
-      installFiles = files;
-      FS_BASEPATH = '/install';
-      buildArgs();
-      setMsg('Opening ' + files.length + ' game files…');
-      Module.mountPickedFiles(FS_BASEPATH, files);
-    }
-
-    // Mount the cached assets so FS_Startup sees <fs_basepath>/main/*.iwd.
-    // WASMFS  -> mount OPFS at /opfs (engine reads iwd bytes on demand).
-    // MEMFS   -> stream each cached file from OPFS into MEMFS once.
-    async function mountAssets(meta) {
-      await setupHome();
-      installFiles = meta.files;
-      if (isWasmfsBuild()) {
-        FS_BASEPATH = '/install';
-        buildArgs();
-        for (const file of meta.files) {
-          const path = FS_BASEPATH + '/' + file.path;
-          mkdirTree(path.slice(0, path.lastIndexOf('/')));
-          FS.symlink('/opfs/' + Cod2Fs.OPFS_ROOT + '/' + (file.storagePath || file.path), path);
-        }
-        return;
-      }
-      mkdirTree(FS_BASEPATH);
-      mkdirTree(FS_HOMEPATH);
-      var files = meta.files;
-      var total = 0, done = 0, i;
-      for (i = 0; i < files.length; i++) total += files[i].size;
-      showBar(true);
-      for (i = 0; i < files.length; i++) {
-        var rec = files[i];
-        var dst = FS_BASEPATH + '/' + rec.path;
-        var slash = dst.lastIndexOf('/');
-        if (slash >= 0) mkdirTree(dst.slice(0, slash));
-        var f = await Cod2Fs.readCached(rec);
-        var buf = new Uint8Array(await f.arrayBuffer());
-        FS.writeFile(dst, buf, { canOwn: true });
-        done += rec.size;
-        setMsg('Opening ' + (i + 1) + '/' + files.length + ' (' + fmtMB(done) + ')');
-        setProgress(done, total, rec.path);
-        if ((i & 7) === 0) await new Promise(function (r) { setTimeout(r, 0); });
-      }
-      showBar(false);
-    }
-
-    // ---- Flow -----------------------------------------------------------
-    function onProgress(p) {
-      if (p.phase === 'scan')  { setMsg('Checking your game folder…'); showBar(false); return; }
-      if (p.phase === 'done')  { showBar(false); return; }
-      if (p.phase === 'copy' || p.phase === 'skip' || p.phase === 'progress') {
-        showBar(true);
-        setMsg((p.phase === 'skip' ? 'Cached ' : 'Copying ') +
-               p.fileIndex + '/' + p.fileCount + '  (' +
-               fmtMB(p.bytesDone) + ' / ' + fmtMB(p.bytesTotal) + ')');
-        setProgress(p.bytesDone, p.bytesTotal, p.fileName);
-      }
-    }
-
-    async function ingestAndBoot(handle) {
-      setBusy(true);
-      try {
-        if (isWorkerfsBuild()) {
-          // Enumerate the picked folder's File objects and mount
-          // them directly. The handle is remembered (inside enumerateInstall)
-          // so reloads re-mount with no re-pick and no copy.
-          setMsg('Reading your game files…'); showBar(false);
-          var install = await Cod2Fs.enumerateInstall(handle);
-          await mountDirect(install.files);
-          setMsg('Starting…');
-          startGame();
-          return;
-        }
-        var meta = await Cod2Fs.ingestHandle(handle, onProgress);
-        await bootFromCache(meta);
-      } catch (err) {
-        setBusy(false);
-        const [message, offerSetup] = await folderMessage(err, handle);
-        setMsg(message, true);
-        globalThis.cod2StartCard?.fail(message, offerSetup);
-      }
-    }
-
-    async function bootFromCache(meta) {
-      if (!meta) meta = await Cod2Fs.getCacheMeta();
-      if (!meta) {
-        setMsg('Your game files aren’t in this browser. Choose your game folder.', true); setBusy(false);
-        globalThis.cod2StartCard?.fail('Your game files aren’t in this browser. Set up again to add them.', true);
-        return;
-      }
-      await mountAssets(meta);
-      setMsg('Starting…');
-      startGame();
     }
 
     let failed = false;
@@ -641,97 +532,6 @@
       globalThis.cod2HostedServer = hosted;
     }
 
-    // ---- Buttons --------------------------------------------------------
-    pickBtn.addEventListener('click', function () {
-      if (busy || !runtimeReady) return;
-      (async function () {
-        if (!Cod2Fs.hasFsAccess()) { showLoading({picking:true}); folderIn.click(); return; }
-        var handle;
-        try { handle = await Cod2Fs.pickDirectory(); }
-        catch (e) { if (e && e.name === 'AbortError') return; throw e; }
-        await ingestAndBoot(handle);
-      })().catch(function (err) { setMsg((err && err.message) || String(err), true); });
-    });
-
-    // Cache-only starts replace this action when folder access has been denied.
-    resumeBtn.onclick = function () {
-      if (busy || !runtimeReady) return;
-      (async function () {
-        var handle = await Cod2Fs.getSavedHandle();
-        if (!handle) return;
-        var perm = await Cod2Fs.requestHandlePermission(handle);
-        if (perm !== 'granted') {
-          // The direct-file build has no asset cache: the folder is required.
-          if (!isWorkerfsBuild()) {
-            var meta = await Cod2Fs.getCacheMeta();
-            if (meta) { setBusy(true); await bootFromCache(meta); return; }
-          }
-          setMsg('Allow access to your game folder to play.', true);
-          return;
-        }
-        await ingestAndBoot(handle);
-      })().catch(function (err) { setMsg((err && err.message) || String(err), true); });
-    };
-
-    changeBtn.addEventListener('click', function () {
-      if (busy || !runtimeReady) return;
-      (async function () {
-        if (!Cod2Fs.hasFsAccess()) { showLoading({picking:true}); folderIn.click(); return; }
-        var handle = await Cod2Fs.pickDirectory();
-        await ingestAndBoot(handle);
-      })().catch(function (err) { if (err && err.name === 'AbortError') return; setMsg((err && err.message) || String(err), true); });
-    });
-
-    clearBtn.addEventListener('click', function () {
-      if (busy || !runtimeReady) return;
-      (async function () {
-        await Cod2Fs.clearCache();
-        await Cod2Fs.forgetHandle();
-        setMsg('Cache cleared. Choose your game folder.');
-        showLoading({resume:'', change:false, clear:false});
-      })().catch(function (err) { setMsg((err && err.message) || String(err), true); });
-    });
-
-    folderIn.addEventListener('change', function () {
-      var files = Array.prototype.slice.call(folderIn.files || []);
-      if (!files.length) return;
-      (async function () {
-        setBusy(true);
-        var wanted = Cod2Fs.folderFiles(files);
-        if (!wanted.length) { setMsg('We couldn’t find the game files in that folder. Choose your Call of Duty 2 folder.', true); setBusy(false); return; }
-        if (isWorkerfsBuild()) {
-          await mountDirect(wanted);
-          setMsg('Starting…');
-          await startGame();
-          return;
-        }
-        if (isWasmfsBuild()) {
-          await bootFromCache(await Cod2Fs.cacheFolderFiles(wanted, onProgress));
-          return;
-        }
-        await setupHome();
-        mkdirTree(FS_BASEPATH); mkdirTree(FS_HOMEPATH);
-        var total = 0, done = 0;
-        wanted.forEach(function (entry) { total += entry.file.size; });
-        showBar(true);
-        for (var i = 0; i < wanted.length; i++) {
-          var f = wanted[i].file;
-          var rel = wanted[i].path;
-          var dst = FS_BASEPATH + '/' + rel;
-          var s = dst.lastIndexOf('/'); if (s >= 0) mkdirTree(dst.slice(0, s));
-          FS.writeFile(dst, new Uint8Array(await f.arrayBuffer()), { canOwn: true });
-          done += f.size;
-          setMsg('Loading ' + (i + 1) + '/' + wanted.length + ' (' + fmtMB(done) + ')');
-          setProgress(done, total, rel);
-          if ((i & 7) === 0) await new Promise(function (r) { setTimeout(r, 0); });
-        }
-        showBar(false);
-        setMsg('Starting…');
-        startGame();
-      })().catch(function (err) { setBusy(false); setMsg((err && err.message) || String(err), true); });
-    });
-
-    // ---- On runtime ready: try to resume silently -----------------------
     async function afterRuntime() {
       runtimeReady = true;
       transport.onPacket = Module._cod2_web_packet_ready;
@@ -740,94 +540,29 @@
       gameRelay ||= await GameLaunch.siteRelay(gameLaunch?.relay) || hosted?.relay;
       transport.configureRuntime(gameRelay, Module);
       if (gameLaunch?.address) await transport.checkJoin(gameLaunch.address);
-      if (hosted) {
-        hostedHostRelay ||= hosted.hostRelay;
-        setBusy(true);
-        try {
-          setMsg('Preparing game files…');
-          showBar(true);
-          await setupHome();
-          installFiles = hosted.files;
-          const diskBacked = isWasmfsBuild();
-          if (diskBacked) {
-            FS_BASEPATH = '/hosted';
+      const files = GameStart.gameFiles({
+        disk:isWasmfsBuild(), direct:isWorkerfsBuild(), fs:FS, home:FS_HOMEPATH,
+        get base() { return FS_BASEPATH; },
+        select(files, base) {
+          installFiles = files;
+          if (base) {
+            FS_BASEPATH = base;
             buildArgs();
           }
-          const folders = new Set(hosted.files.map(file => file.path.slice(0, file.path.lastIndexOf('/'))));
-          for (const folder of folders) mkdirTree(FS_BASEPATH + '/' + folder);
-          if (!diskBacked) mkdirTree(FS_HOMEPATH);
-          await HostedAssets.load(hosted.files, (file, bytes) => {
-            const path = FS_BASEPATH + '/' + file.path;
-            if (diskBacked) FS.symlink('/opfs/' + HostedAssets.diskDirectory + '/' + file.sha256, path);
-            else FS.writeFile(path, bytes, {canOwn: true});
-          }, setProgress, diskBacked);
-          showBar(false);
-          await startGame();
-        } catch (error) {
-          startupError(error);
-        }
+        },
+        mountPicked(files) { Module.mountPickedFiles(FS_BASEPATH, files); },
+        setupHome, setMsg, showBar, setProgress, startGame
+      });
+      if (hosted) {
+        hostedHostRelay ||= hosted.hostRelay;
+        await files.fromSite(hosted);
         return;
       }
-      showLoading({setup:true});
-      setBusy(false);
-
-      var fsa = Cod2Fs.hasFsAccess();
-      var opfs = Cod2Fs.hasOpfs();
-      var workerfs = isWorkerfsBuild();
-      if (!fsa) {
-        setMsg('This browser can’t remember your folder. Choose it each time you play.', true);
-      }
-      // The direct-file build persists only the directory handle (in
-      // IndexedDB), not an OPFS asset cache -- so it resumes from the handle
-      // alone and never offers "play from cache".
-      var meta = workerfs ? null : (opfs ? await Cod2Fs.getCacheMeta() : null);
-      if (!workerfs && !opfs) { return; }   // no persistence available
-      // A launcher start uses the installation selected during setup. Do not
-      // reread and hash the entire PC folder when the cache is already ready.
-      if (gameLaunch && meta?.files.length) {
-        setBusy(true);
-        await bootFromCache(meta);
-        return;
-      }
-      var handle = fsa ? await Cod2Fs.getSavedHandle() : null;
-
-      if (handle) {
-        var perm = await Cod2Fs.queryHandlePermission(handle);
-        if (perm === 'granted') {
-          // Silent resume from disk (re-validates freshness, cheap if unchanged).
-          showLoading({change:true, clear:true});
-          setBusy(true);
-          await ingestAndBoot(handle);
-          return;
-        }
-        if (perm === 'prompt') {
-          showLoading({resume:'Use This Folder', change:true, clear:true});
-          setMsg('Allow access to “' + (handle.name || 'your game folder') + '” again.' +
-                 (meta ? ' Without access, the game uses the copy in this browser.' : ''));
-          // The browser asks again for the folder only after a click on this page.
-          globalThis.cod2StartCard?.close();
-          return;
-        }
-      }
-
-      if (meta) {
-        // Disk handle gone but OPFS cache present -> offer straight boot.
-        showLoading({resume:'Play from Cache', change:fsa, clear:true});
-        setMsg('Play from the copy in this browser or choose a folder to update it.');
-        // Rewire resume to boot from cache directly.
-        resumeBtn.onclick = function () {
-          if (busy) return;
-          setBusy(true);
-          bootFromCache(meta).catch(function (err) {
-            setBusy(false); setMsg((err && err.message) || String(err), true);
-          });
-        };
-        globalThis.cod2StartCard?.close();
-        return;
-      }
-
-      setMsg('Install Call of Duty 2 with Steam on a PC, then choose the folder you installed it in.');
-      globalThis.cod2StartCard?.fail('Your game files aren’t in this browser. Set up again to add them.', true);
+      await GameStart.chooseFolder({
+        direct:isWorkerfsBuild(), fromHome:!!gameLaunch, files, card:startCard,
+        controls:{pick:pickBtn, change:changeBtn, clear:clearBtn, resume:resumeBtn, input:folderIn},
+        showLoading, setMsg, folderMessage
+      });
     }
 
     const hosting = GameStart.installHosting({

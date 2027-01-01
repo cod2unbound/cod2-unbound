@@ -473,7 +473,7 @@ test('Quit awaits the last profile write and offers a retry on storage failure',
 });
 
 test('the actual shell passes Join to callMain once, after startup settings', async () => {
-  const block = shell.slice(shell.indexOf('async function startGame()'), shell.indexOf('// ---- Buttons'));
+  const block = shell.slice(shell.indexOf('async function startGame()'), shell.indexOf('async function afterRuntime()'));
   for (const address of [null, '192.0.2.1:28960']) {
     const {page} = tab();
     page().launch(address);
@@ -491,7 +491,7 @@ test('the actual shell passes Join to callMain once, after startup settings', as
 });
 
 test('the game puts an old choice back first, runs the advanced binds and stops when its own choice is gone', async () => {
-  const block = shell.slice(shell.indexOf('async function startGame()'), shell.indexOf('// ---- Buttons'));
+  const block = shell.slice(shell.indexOf('async function startGame()'), shell.indexOf('async function afterRuntime()'));
   const loadout = 'b4b84cc0-3b2a-489e-a80c-36ffef482b56';
   for (const [chosen, stands] of [[undefined, false], [loadout, true], [loadout, false]]) {
     const {page} = tab();

@@ -31,7 +31,7 @@ test('loading reports the renderer total, including retries and failures', async
 
 test('launcher joins keep graphics details hidden when the loading panel returns after a download', async () => {
   const html = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
-  const start = html.slice(html.indexOf('async function startGame()'), html.indexOf('// ---- Buttons'));
+  const start = html.slice(html.indexOf('async function startGame()'), html.indexOf('async function afterRuntime()'));
   for (const launched of [true, false]) {
     const shaderLine = {hidden:true};
     const gpuPrograms = {hidden:true};

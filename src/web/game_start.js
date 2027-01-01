@@ -1,6 +1,401 @@
 // Generated from launcher/src/game/start.ts by launcher/scripts/build.mjs.
 var GameStart = (function(exports) {
 	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
+	// src/game/words.ts
+	var messages = /* @__PURE__ */ new Map([
+		["Could not check the game build. Reload to try again.", ["Game version check failed", "We couldn’t check the game’s version. Reload to try again."]],
+		["The game build record is incomplete. Reload to try again.", ["Incomplete build record", "The site didn’t send the game’s version. Reload to try again."]],
+		["This page is out of date. Reload to get the current game.", ["Build record mismatch", "This page is out of date. Reload to get the latest version."]],
+		["The game host is receiving too many requests. Wait a moment, then reload.", ["HTTP 429", "Too many requests at the moment. Wait a minute, then reload."]],
+		["WebGL 2 is unavailable. Enable graphics acceleration or use a browser with WebGL 2, then reload.", ["WebGL 2 unavailable", "This browser can’t draw the game. Turn on graphics acceleration in its settings, or use a current Chrome, Brave, Edge or Firefox."]],
+		["Could not open browser storage for game files and profiles. Allow site storage in this browser, then reload.", ["Could not open browser storage for game files and profiles", "This browser won’t let the site save files. Allow storage for this site, then reload."]],
+		["Could not mount browser storage.", ["Browser storage mount failed", "We couldn’t open your saved files. Close other game tabs and reload."]],
+		["This browser needs Web Locks to protect saved player profiles.", ["Web Locks unavailable", "This browser can’t keep your profile safe across tabs. Update it or try another browser."]],
+		["This build needs shared memory. The host must enable cross-origin isolation before you reload.", ["Cross-origin isolation required for shared memory", "The site hasn’t given the game access to shared memory. Open the game in its own tab. If that doesn’t help, tell the site owner."]],
+		["The game needs shared memory. Open the game page directly. If this continues, the host must enable cross-origin isolation.", ["Shared memory unavailable", "Open the game in its own tab. If it still can’t use shared memory, tell the site owner."]],
+		["Game file verification requires HTTPS or localhost.", ["Insecure context for file verification", "Open the game over HTTPS so the browser can check its files."]],
+		["Invalid multiplayer file list.", ["Invalid multiplayer file list", "The site sent a game file list we couldn’t read. Reload to try again."]],
+		["Could not load the game files. Check your connection and restart the client.", ["Runtime script unavailable", "We couldn’t load the game files. Check your connection and reload."]],
+		["Game files need browser storage. Allow site storage or try another browser, then reload.", ["Browser file storage unavailable", "This browser won’t let the site save files. Allow storage for this site, then reload."]],
+		["Could not read the pending config. Using the game profile.", ["Pending config unreadable", "We couldn’t read your settings. The game will use your profile instead."]],
+		["The server password could not be read. Join again from the launcher.", ["Server password handoff failed", "We couldn’t read the server password. Join again from the launcher."]]
+	]);
+	for (const file of ["cod2.js", "cod2.wasm"]) {
+		messages.set("Could not load " + file + ". Reload to try again.", [file + " unavailable", "We couldn’t load a game file. Check your connection and reload."]);
+		messages.set(file + " does not match this build. Reload to get the current files.", [file + " does not match this build", "The game files don’t match this version. Reload to get the latest files."]);
+	}
+	function startProblem(message) {
+		const fixed = messages.get(message);
+		if (fixed) return {
+			cause: fixed[0],
+			words: fixed[1]
+		};
+		const mount = /^Could not mount browser storage \((-?\d+)\)\.$/.exec(message);
+		if (mount) return {
+			cause: "Browser storage mount failed (" + mount[1] + ")",
+			words: "We couldn’t open your saved files. Close other game tabs and reload."
+		};
+		const status = /^Could not read the multiplayer file list \(HTTP (\d{3})\)\.$/.exec(message);
+		if (status) return {
+			cause: "Multiplayer file list HTTP " + status[1],
+			words: "We couldn’t get the list of game files. Check your connection and reload."
+		};
+		if (/^(?:Unexpected archive size|Incomplete download|Checksum mismatch) for /.test(message)) return {
+			cause: message.split(" for ")[0],
+			words: "A game file arrived incomplete or damaged. Reload to download it again."
+		};
+		if (message.startsWith("Download failed for ")) {
+			const code = /\(HTTP (\d{3})\)\.$/.exec(message);
+			return {
+				cause: code ? "Game archive HTTP " + code[1] : "Game archive download failed",
+				words: "We couldn’t download a game file. Check your connection and reload."
+			};
+		}
+		return {
+			cause: void 0,
+			words: message
+		};
+	}
+	// src/game/status.ts
+	function installStatus(page) {
+		const events = [];
+		const stages = [
+			[/^(Checking your|Scanning|Reading|Opening|Mounting|Preparing|Copying|Cached) /, "game files"],
+			[/^Starting/, "starting game"],
+			[/^(Waiting for server|Requesting a server|Receiving game|Waiting for the first)/, "connecting"],
+			[/^Downloading /, "downloading"],
+			[/^Loading /, "loading"],
+			[/^Saving /, "saving profile"]
+		];
+		const failures = [
+			[/out of memory/i, "out of memory"],
+			[/storage|quota|free (?:some )?space|save files/i, "storage"],
+			[/does not match this build|out of date|build record/i, "build mismatch"],
+			[/too many requests/i, "host busy"],
+			[/WebGL|graphics/i, "graphics"],
+			[/could not download/i, "download"],
+			[/could not save/i, "save failed"]
+		];
+		function recordStatus(text, error, cause) {
+			const event = cause ?? (error ? failures : stages).find(([pattern]) => pattern.test(text))?.[1];
+			const label = error ? "error - " + (event ?? "other") : event;
+			if (!label || events.at(-1)?.label === label) return;
+			if (events.length === 32) events.shift();
+			events.push({
+				ms: Math.round(performance.now()),
+				label
+			});
+		}
+		const saveLog = document.getElementById("saveLog");
+		if (saveLog) saveLog.onclick = () => {
+			const lines = [
+				"Multiplayer startup log",
+				"Build " + page.engineRecord,
+				"Runtime ready " + String(page.runtimeReady),
+				"Game started " + String(page.started),
+				...events.map((e) => String(e.ms) + " ms  " + e.label)
+			];
+			const link = document.createElement("a");
+			link.download = "multiplayer-log.txt";
+			link.href = URL.createObjectURL(new Blob([lines.join("\n") + "\n"], { type: "text/plain" }));
+			try {
+				link.click();
+			} finally {
+				setTimeout(() => URL.revokeObjectURL(link.href), 1e3);
+			}
+		};
+		function setMsg(message = "", error = false) {
+			if (page.card.active && message) page.log(error ? "warn" : "info", message);
+			const problem = error ? startProblem(message) : void 0;
+			recordStatus(message, error, problem?.cause);
+			page.showLoading({
+				message: problem?.words ?? message,
+				error
+			});
+		}
+		function showBar(showProgress) {
+			page.showLoading({ showProgress });
+		}
+		function setProgress(done, total, file = "") {
+			const fraction = total > 0 ? Math.max(0, Math.min(1, done / total)) : void 0;
+			if (page.card.active && !page.started) {
+				if (fraction !== void 0) page.card.progress(.05 + .4 * fraction);
+				if (file) page.log("debug", file);
+			}
+			page.showLoading({
+				file,
+				percent: fraction === void 0 ? void 0 : 100 * fraction
+			});
+		}
+		return {
+			setMsg,
+			showBar,
+			setProgress
+		};
+	}
+	function fmtMB(n) {
+		return (n / 1048576).toFixed(1) + " MB";
+	}
+	function panelUpdates(overlay, render) {
+		const root = document.documentElement;
+		let pending;
+		let scheduled = false;
+		function hidden() {
+			return overlay.style.display === "none" || root.classList.contains("starting");
+		}
+		function flush() {
+			if (!pending || hidden()) return;
+			const patch = pending;
+			pending = void 0;
+			render(patch);
+		}
+		const changes = new MutationObserver(flush);
+		changes.observe(root, {
+			attributes: true,
+			attributeFilter: ["class"]
+		});
+		changes.observe(overlay, {
+			attributes: true,
+			attributeFilter: ["style"]
+		});
+		return (patch) => {
+			pending = Object.assign(pending ?? {}, patch);
+			if (hidden()) return;
+			if (patch.error || "disabled" in patch || "setup" in patch || "picking" in patch) flush();
+			else if (!scheduled) {
+				scheduled = true;
+				setTimeout(() => {
+					scheduled = false;
+					flush();
+				}, 16);
+			}
+		};
+	}
+	// src/game/files.ts
+	function gameFiles(page) {
+		const progress = (info) => {
+			if (info.phase === "scan") {
+				page.setMsg("Checking your game folder…");
+				page.showBar(false);
+				return;
+			}
+			if (info.phase === "done") {
+				page.showBar(false);
+				return;
+			}
+			if (info.bytesTotal === void 0) return;
+			page.showBar(true);
+			const verb = info.phase === "skip" ? "Cached" : "Copying";
+			page.setMsg(`${verb} ${info.fileIndex}/${info.fileCount}  (${fmtMB(info.bytesDone)} / ${fmtMB(info.bytesTotal)})`);
+			page.setProgress(info.bytesDone, info.bytesTotal, info.fileName);
+		};
+		async function ready() {
+			page.showBar(false);
+			page.setMsg("Starting…");
+			await page.startGame();
+		}
+		async function copy(files, verb) {
+			page.fs.mkdirTree(page.base);
+			page.fs.mkdirTree(page.home);
+			let total = 0, done = 0, index = 0;
+			for (const entry of files) total += "file" in entry ? entry.file.size : entry.size;
+			page.showBar(true);
+			for (const entry of files) {
+				const path = page.base + "/" + entry.path;
+				page.fs.mkdirTree(path.slice(0, path.lastIndexOf("/")));
+				const file = "file" in entry ? entry.file : await Cod2Fs.readCached(entry);
+				page.fs.writeFile(path, new Uint8Array(await file.arrayBuffer()), { canOwn: true });
+				done += "file" in entry ? entry.file.size : entry.size;
+				page.setMsg(`${verb} ${index + 1}/${files.length} (${fmtMB(done)})`);
+				page.setProgress(done, total, entry.path);
+				if (index % 8 === 0) await new Promise((resolve) => {
+					setTimeout(resolve, 0);
+				});
+				index++;
+			}
+		}
+		async function fromCache(meta) {
+			await page.setupHome();
+			page.select(meta.files, page.disk ? "/install" : void 0);
+			if (page.disk) for (const file of meta.files) {
+				const path = page.base + "/" + file.path;
+				page.fs.mkdirTree(path.slice(0, path.lastIndexOf("/")));
+				page.fs.symlink("/opfs/" + Cod2Fs.OPFS_ROOT + "/" + (file.storagePath || file.path), path);
+			}
+			else await copy(meta.files, "Opening");
+			await ready();
+		}
+		async function mountDirect(files) {
+			await page.setupHome();
+			page.select(files, "/install");
+			page.setMsg(`Opening ${files.length} game files…`);
+			page.mountPicked(files);
+			await ready();
+		}
+		async function fromHandle(handle) {
+			if (page.direct) {
+				page.setMsg("Reading your game files…");
+				page.showBar(false);
+				await mountDirect((await Cod2Fs.enumerateInstall(handle)).files);
+			} else await fromCache(await Cod2Fs.ingestHandle(handle, progress));
+		}
+		async function fromInput(files) {
+			const wanted = Cod2Fs.folderFiles(files);
+			if (!wanted.length) throw new Error("We couldn’t find the game files in that folder. Choose your Call of Duty 2 folder.");
+			if (page.direct) {
+				await mountDirect(wanted);
+				return;
+			}
+			if (page.disk) {
+				await fromCache(await Cod2Fs.cacheFolderFiles(wanted, progress));
+				return;
+			}
+			await page.setupHome();
+			page.select(wanted);
+			await copy(wanted, "Loading");
+			await ready();
+		}
+		async function fromSite({ files }) {
+			page.setMsg("Preparing game files…");
+			page.showBar(true);
+			await page.setupHome();
+			page.select(files, page.disk ? "/hosted" : void 0);
+			const folders = new Set(files.map((file) => file.path.slice(0, file.path.lastIndexOf("/"))));
+			for (const folder of folders) page.fs.mkdirTree(page.base + "/" + folder);
+			if (!page.disk) page.fs.mkdirTree(page.home);
+			await HostedAssets.load(files, (file, bytes) => {
+				const path = page.base + "/" + file.path;
+				if (page.disk) page.fs.symlink("/opfs/" + HostedAssets.diskDirectory + "/" + file.sha256, path);
+				else if (bytes) page.fs.writeFile(path, bytes, { canOwn: true });
+				else throw new Error("The browser could not read a game file. Reload to try again.");
+			}, (done, total, name) => page.setProgress(done, total, name), page.disk);
+			page.showBar(false);
+			await page.startGame();
+		}
+		return {
+			fromCache,
+			fromHandle,
+			fromInput,
+			fromSite
+		};
+	}
+	async function chooseFolder(page) {
+		const { controls, files } = page;
+		const remembers = Cod2Fs.hasFsAccess();
+		const cached = page.direct || !Cod2Fs.hasOpfs() ? null : await Cod2Fs.getCacheMeta();
+		if (page.fromHome && cached?.files.length) {
+			await files.fromCache(cached);
+			return;
+		}
+		const saved = remembers ? await Cod2Fs.getSavedHandle() : void 0;
+		const permission = saved ? await Cod2Fs.queryHandlePermission(saved) : void 0;
+		let busy = false;
+		function disable(disabled) {
+			busy = disabled;
+			page.showLoading({
+				disabled,
+				setup: true
+			});
+		}
+		function failed(reason) {
+			disable(false);
+			if (reason instanceof DOMException && reason.name === "AbortError") return;
+			page.showLoading({
+				showProgress: false,
+				file: ""
+			});
+			page.setMsg(reason instanceof Error ? reason.message : String(reason), true);
+		}
+		function run(action) {
+			if (!busy) action().catch(failed);
+		}
+		async function open(handle) {
+			disable(true);
+			try {
+				await files.fromHandle(handle);
+			} catch (error) {
+				const [message, offerSetup] = await page.folderMessage(error, handle);
+				failed(message);
+				page.card.fail(message, offerSetup);
+			}
+		}
+		async function pick() {
+			if (!remembers) {
+				page.showLoading({ picking: true });
+				controls.input.click();
+				return;
+			}
+			disable(true);
+			await open(await Cod2Fs.pickDirectory());
+		}
+		let resume;
+		controls.pick.addEventListener("click", () => run(pick));
+		controls.change.addEventListener("click", () => run(pick));
+		controls.resume.addEventListener("click", () => {
+			if (resume) run(resume);
+		});
+		controls.input.addEventListener("change", () => {
+			const chosen = Array.from(controls.input.files ?? []);
+			controls.input.value = "";
+			if (chosen.length) run(async () => {
+				disable(true);
+				await files.fromInput(chosen);
+			});
+		});
+		controls.clear.addEventListener("click", () => run(async () => {
+			disable(true);
+			await Cod2Fs.clearCache();
+			resume = void 0;
+			page.showLoading({
+				resume: "",
+				change: false,
+				picking: false
+			});
+			await Cod2Fs.forgetHandle();
+			page.setMsg("Cache cleared. Choose your game folder.");
+			page.showLoading({ clear: false });
+			disable(false);
+		}));
+		if (saved && permission === "granted") {
+			page.showLoading({
+				change: true,
+				clear: true
+			});
+			await open(saved);
+			return;
+		}
+		if (saved && permission === "prompt") {
+			resume = async () => {
+				disable(true);
+				if (await Cod2Fs.requestHandlePermission(saved) === "granted") await open(saved);
+				else if (cached) await files.fromCache(cached);
+				else throw new Error("Allow access to your game folder or choose another folder.");
+			};
+			page.showLoading({
+				resume: "Use This Folder",
+				change: true,
+				clear: true
+			});
+			page.setMsg("Allow access to “" + (saved.name || "your game folder") + "” again." + (cached ? " Without access, the game uses the copy in this browser." : ""));
+			page.card.close();
+		} else if (cached) {
+			resume = async () => {
+				disable(true);
+				await files.fromCache(cached);
+			};
+			page.showLoading({
+				resume: "Play from Cache",
+				change: remembers,
+				clear: true
+			});
+			page.setMsg("Play from the copy in this browser or choose a folder to update it.");
+			page.card.close();
+		} else {
+			page.setMsg("Install Call of Duty 2 with Steam on a PC, then choose the folder you installed it in.");
+			page.card.fail("Your game files aren’t in this browser. Set up again to add them.", true);
+		}
+		disable(false);
+	}
 	// src/game/display.ts
 	function canvasSize(canvas, page) {
 		let publishCanvasSize;
@@ -133,61 +528,6 @@ var GameStart = (function(exports) {
 			gpuProgramResult
 		};
 	}
-	// src/game/words.ts
-	var messages = /* @__PURE__ */ new Map([
-		["Could not check the game build. Reload to try again.", ["Game version check failed", "We couldn’t check the game’s version. Reload to try again."]],
-		["The game build record is incomplete. Reload to try again.", ["Incomplete build record", "The site didn’t send the game’s version. Reload to try again."]],
-		["This page is out of date. Reload to get the current game.", ["Build record mismatch", "This page is out of date. Reload to get the latest version."]],
-		["The game host is receiving too many requests. Wait a moment, then reload.", ["HTTP 429", "Too many requests at the moment. Wait a minute, then reload."]],
-		["WebGL 2 is unavailable. Enable graphics acceleration or use a browser with WebGL 2, then reload.", ["WebGL 2 unavailable", "This browser can’t draw the game. Turn on graphics acceleration in its settings, or use a current Chrome, Brave, Edge or Firefox."]],
-		["Could not open browser storage for game files and profiles. Allow site storage in this browser, then reload.", ["Could not open browser storage for game files and profiles", "This browser won’t let the site save files. Allow storage for this site, then reload."]],
-		["Could not mount browser storage.", ["Browser storage mount failed", "We couldn’t open your saved files. Close other game tabs and reload."]],
-		["This browser needs Web Locks to protect saved player profiles.", ["Web Locks unavailable", "This browser can’t keep your profile safe across tabs. Update it or try another browser."]],
-		["This build needs shared memory. The host must enable cross-origin isolation before you reload.", ["Cross-origin isolation required for shared memory", "The site hasn’t given the game access to shared memory. Open the game in its own tab. If that doesn’t help, tell the site owner."]],
-		["The game needs shared memory. Open the game page directly. If this continues, the host must enable cross-origin isolation.", ["Shared memory unavailable", "Open the game in its own tab. If it still can’t use shared memory, tell the site owner."]],
-		["Game file verification requires HTTPS or localhost.", ["Insecure context for file verification", "Open the game over HTTPS so the browser can check its files."]],
-		["Invalid multiplayer file list.", ["Invalid multiplayer file list", "The site sent a game file list we couldn’t read. Reload to try again."]],
-		["Could not load the game files. Check your connection and restart the client.", ["Runtime script unavailable", "We couldn’t load the game files. Check your connection and reload."]],
-		["Game files need browser storage. Allow site storage or try another browser, then reload.", ["Browser file storage unavailable", "This browser won’t let the site save files. Allow storage for this site, then reload."]],
-		["Could not read the pending config. Using the game profile.", ["Pending config unreadable", "We couldn’t read your settings. The game will use your profile instead."]],
-		["The server password could not be read. Join again from the launcher.", ["Server password handoff failed", "We couldn’t read the server password. Join again from the launcher."]]
-	]);
-	for (const file of ["cod2.js", "cod2.wasm"]) {
-		messages.set("Could not load " + file + ". Reload to try again.", [file + " unavailable", "We couldn’t load a game file. Check your connection and reload."]);
-		messages.set(file + " does not match this build. Reload to get the current files.", [file + " does not match this build", "The game files don’t match this version. Reload to get the latest files."]);
-	}
-	function startProblem(message) {
-		const fixed = messages.get(message);
-		if (fixed) return {
-			cause: fixed[0],
-			words: fixed[1]
-		};
-		const mount = /^Could not mount browser storage \((-?\d+)\)\.$/.exec(message);
-		if (mount) return {
-			cause: "Browser storage mount failed (" + mount[1] + ")",
-			words: "We couldn’t open your saved files. Close other game tabs and reload."
-		};
-		const status = /^Could not read the multiplayer file list \(HTTP (\d{3})\)\.$/.exec(message);
-		if (status) return {
-			cause: "Multiplayer file list HTTP " + status[1],
-			words: "We couldn’t get the list of game files. Check your connection and reload."
-		};
-		if (/^(?:Unexpected archive size|Incomplete download|Checksum mismatch) for /.test(message)) return {
-			cause: message.split(" for ")[0],
-			words: "A game file arrived incomplete or damaged. Reload to download it again."
-		};
-		if (message.startsWith("Download failed for ")) {
-			const code = /\(HTTP (\d{3})\)\.$/.exec(message);
-			return {
-				cause: code ? "Game archive HTTP " + code[1] : "Game archive download failed",
-				words: "We couldn’t download a game file. Check your connection and reload."
-			};
-		}
-		return {
-			cause: void 0,
-			words: message
-		};
-	}
 	// src/game/card.ts
 	var LaunchCard = class {
 		frame = null;
@@ -317,121 +657,6 @@ var GameStart = (function(exports) {
 			document.documentElement.classList.remove("starting");
 		}
 	};
-	// src/game/status.ts
-	function installStatus(page) {
-		const events = [];
-		const stages = [
-			[/^(Checking your|Scanning|Reading|Opening|Mounting|Preparing|Copying|Cached) /, "game files"],
-			[/^Starting/, "starting game"],
-			[/^(Waiting for server|Requesting a server|Receiving game|Waiting for the first)/, "connecting"],
-			[/^Downloading /, "downloading"],
-			[/^Loading /, "loading"],
-			[/^Saving /, "saving profile"]
-		];
-		const failures = [
-			[/out of memory/i, "out of memory"],
-			[/storage|quota|free (?:some )?space|save files/i, "storage"],
-			[/does not match this build|out of date|build record/i, "build mismatch"],
-			[/too many requests/i, "host busy"],
-			[/WebGL|graphics/i, "graphics"],
-			[/could not download/i, "download"],
-			[/could not save/i, "save failed"]
-		];
-		function recordStatus(text, error, cause) {
-			const event = cause ?? (error ? failures : stages).find(([pattern]) => pattern.test(text))?.[1];
-			const label = error ? "error - " + (event ?? "other") : event;
-			if (!label || events.at(-1)?.label === label) return;
-			if (events.length === 32) events.shift();
-			events.push({
-				ms: Math.round(performance.now()),
-				label
-			});
-		}
-		const saveLog = document.getElementById("saveLog");
-		if (saveLog) saveLog.onclick = () => {
-			const lines = [
-				"Multiplayer startup log",
-				"Build " + page.engineRecord,
-				"Runtime ready " + String(page.runtimeReady),
-				"Game started " + String(page.started),
-				...events.map((e) => String(e.ms) + " ms  " + e.label)
-			];
-			const link = document.createElement("a");
-			link.download = "multiplayer-log.txt";
-			link.href = URL.createObjectURL(new Blob([lines.join("\n") + "\n"], { type: "text/plain" }));
-			try {
-				link.click();
-			} finally {
-				setTimeout(() => URL.revokeObjectURL(link.href), 1e3);
-			}
-		};
-		function setMsg(message = "", error = false) {
-			if (page.card.active && message) page.log(error ? "warn" : "info", message);
-			const problem = error ? startProblem(message) : void 0;
-			recordStatus(message, error, problem?.cause);
-			page.showLoading({
-				message: problem?.words ?? message,
-				error
-			});
-		}
-		function showBar(showProgress) {
-			page.showLoading({ showProgress });
-		}
-		function setProgress(done, total, file = "") {
-			const fraction = total > 0 ? Math.max(0, Math.min(1, done / total)) : void 0;
-			if (page.card.active && !page.started) {
-				if (fraction !== void 0) page.card.progress(.05 + .4 * fraction);
-				if (file) page.log("debug", file);
-			}
-			page.showLoading({
-				file,
-				percent: fraction === void 0 ? void 0 : 100 * fraction
-			});
-		}
-		return {
-			setMsg,
-			showBar,
-			setProgress
-		};
-	}
-	function fmtMB(n) {
-		return (n / 1048576).toFixed(1) + " MB";
-	}
-	function panelUpdates(overlay, render) {
-		const root = document.documentElement;
-		let pending;
-		let scheduled = false;
-		function hidden() {
-			return overlay.style.display === "none" || root.classList.contains("starting");
-		}
-		function flush() {
-			if (!pending || hidden()) return;
-			const patch = pending;
-			pending = void 0;
-			render(patch);
-		}
-		const changes = new MutationObserver(flush);
-		changes.observe(root, {
-			attributes: true,
-			attributeFilter: ["class"]
-		});
-		changes.observe(overlay, {
-			attributes: true,
-			attributeFilter: ["style"]
-		});
-		return (patch) => {
-			pending = Object.assign(pending ?? {}, patch);
-			if (hidden()) return;
-			if (patch.error || "disabled" in patch || "setup" in patch || "picking" in patch) flush();
-			else if (!scheduled) {
-				scheduled = true;
-				setTimeout(() => {
-					scheduled = false;
-					flush();
-				}, 16);
-			}
-		};
-	}
 	// src/game/hosting.ts
 	function hostNotice(message = "") {
 		const notice = document.getElementById("hostError");
@@ -1328,9 +1553,11 @@ var GameStart = (function(exports) {
 	exports.LaunchCard = LaunchCard;
 	exports.acquireHome = acquireHome;
 	exports.canvasSize = canvasSize;
+	exports.chooseFolder = chooseFolder;
 	exports.currentBuild = currentBuild;
 	exports.fmtMB = fmtMB;
 	exports.frameMeter = frameMeter;
+	exports.gameFiles = gameFiles;
 	exports.graphicsProgress = graphicsProgress;
 	exports.installConnection = installConnection;
 	exports.installHosting = installHosting;
