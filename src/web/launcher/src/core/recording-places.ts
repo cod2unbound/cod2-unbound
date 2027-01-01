@@ -168,20 +168,22 @@ function track(text: string, start: number, end: number, side: Side): Path {
   }
 }
 
+const both = <List extends Int32Array | Int16Array | Uint8Array>(
+  list: List,
+  one: List,
+  other: List
+): List => {
+  list.set(one)
+  list.set(other, one.length)
+  return list
+}
+
 /** The places of a player who was on both sides, one after the other. */
 function joined(first: Path, second: Path): Path {
   if ((first.times.at(-1) ?? 0) > (second.times[0] ?? 0)) {
     throw new Unexpected()
   }
-  const both = <List extends Int32Array | Int16Array | Uint8Array>(
-    list: List,
-    one: List,
-    other: List
-  ): List => {
-    list.set(one)
-    list.set(other, one.length)
-    return list
-  }
+
   const count = first.times.length + second.times.length
   return {
     times: both(new Int32Array(count), first.times, second.times),

@@ -91,6 +91,14 @@ export function chainDraft({ id, key, name, behavior }: ConfigChain): ChainDraft
   return { ...draft, kind: "cycle", cycle }
 }
 
+const commands = (steps: ReadonlyArray<ChainStep>, minimum: number, missing: string): Array<string> => {
+  const lines = steps.filter((step) => step.text.trim() !== "").map(stepCommand)
+  if (lines.length < minimum) {
+    throw Error(missing)
+  }
+  return lines
+}
+
 /** The bind a draft describes. Throws an Error whose message tells the player what is missing. */
 export function buildChain({
   id,
@@ -105,13 +113,7 @@ export function buildChain({
   if (key === null) {
     throw Error("Choose a key for this bind.")
   }
-  const commands = (steps: ReadonlyArray<ChainStep>, minimum: number, missing: string): Array<string> => {
-    const lines = steps.filter((step) => step.text.trim() !== "").map(stepCommand)
-    if (lines.length < minimum) {
-      throw Error(missing)
-    }
-    return lines
-  }
+
   let behavior: ConfigChainBehavior
   if (kind === "several") {
     behavior = { kind: "commands", steps: commands(several, 1, "Add what this key should do.") }

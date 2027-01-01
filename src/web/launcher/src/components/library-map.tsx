@@ -980,6 +980,8 @@ const tickTone: Readonly<Record<Side, string>> = {
   none: "fill-tertiary",
 }
 
+const middle = (piece: Segment): number => (piece.start + piece.end) / 2
+
 function TimeLine({
   pieces,
   parts,
@@ -998,7 +1000,7 @@ function TimeLine({
   const at = (moment: number): string => `${((moment - start) / whole) * 100}%`
   const hasRounds = pieces.some(({ round }) => round !== null)
   // A number needs a fiftieth of the line. The one of this moment is always there, and its neighbors make room.
-  const middle = (piece: Segment): number => (piece.start + piece.end) / 2
+
   const now = pieces.find((piece) => time >= piece.start && time < piece.end)
   const hasRoom = (piece: Segment): boolean =>
     piece === now ||

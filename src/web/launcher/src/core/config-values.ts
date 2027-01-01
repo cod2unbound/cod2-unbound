@@ -189,6 +189,8 @@ export function formatNumber(value: number, integer = false): string {
   return text === "-0" ? "0" : text
 }
 
+const trim = (text: string): string => (text.includes(".") ? text.replace(/\.?0+$/, "") : text)
+
 /** A number with six digits, as the game's %g writes it. */
 export function formatDigits(value: number, digits = 6): string {
   if (value === 0) {
@@ -196,7 +198,7 @@ export function formatDigits(value: number, digits = 6): string {
   }
   const [mantissa = "", exponent = "0"] = value.toExponential(digits - 1).split("e")
   const power = Number(exponent)
-  const trim = (text: string): string => (text.includes(".") ? text.replace(/\.?0+$/, "") : text)
+
   if (power >= -4 && power < digits) {
     return trim(value.toFixed(digits - 1 - power))
   }

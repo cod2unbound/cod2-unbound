@@ -210,6 +210,11 @@ export function VisualBinds(props: Props) {
   )
 }
 
+const middle = (element: Element) => {
+  const { left, top, width, height } = element.getBoundingClientRect()
+  return [left + width / 2, top + height / 2] as const
+}
+
 /** Arrow keys go to the nearest key in their direction. */
 function moveFocus(event: ReactKeyboardEvent, board: HTMLElement | null) {
   const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key]
@@ -218,10 +223,7 @@ function moveFocus(event: ReactKeyboardEvent, board: HTMLElement | null) {
     return
   }
   event.preventDefault()
-  const middle = (element: Element) => {
-    const { left, top, width, height } = element.getBoundingClientRect()
-    return [left + width / 2, top + height / 2] as const
-  }
+
   const [x, y] = middle(from)
   const [stepX = 0, stepY = 0] = step
   const near = [...board.querySelectorAll<HTMLElement>("[data-key]")]

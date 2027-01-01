@@ -1150,9 +1150,10 @@ function Profiles({
   )
 }
 
+const file = (name: string) => <span className="font-mono">{name}</span>
+
 /** Why a folder can't be used and what to do, as the desktop launchers say it. */
 function FolderAdvice({ faults: { missing, damaged } }: { faults: FolderFaults }) {
-  const file = (name: string) => <span className="font-mono">{name}</span>
   const list = (names: ReadonlyArray<string>) =>
     names.length > 5 ? (
       <>

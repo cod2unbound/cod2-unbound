@@ -157,9 +157,10 @@ function matchFrom(line: string): MatchSummary | null {
   return whole && isPlausible(match) ? match : null
 }
 
+const none = (...values: ReadonlyArray<number | null>): boolean => values.every((value) => value === null)
+
 /** Numbers that fit each other: a summary with impossible ones says nothing. */
 function isPlausible(match: MatchSummary): boolean {
-  const none = (...values: ReadonlyArray<number | null>): boolean => values.every((value) => value === null)
   const rising = (...values: ReadonlyArray<number | null>): boolean =>
     values.every(
       (value, index) => value !== null && value <= longest && (index === 0 || values[index - 1]! <= value)

@@ -98,6 +98,8 @@ interface Answer {
 /* The desktop waits as long after the last key before it asks. */
 const typingPause = 600
 
+const plain = (server: ServerReply) => server.name.replaceAll(/\^\d/g, "").toLowerCase()
+
 export class ServerBrowser {
   readonly env
   readonly paired
@@ -714,7 +716,7 @@ export class ServerBrowser {
     if (page !== "recent") {
       // Ping, lowest first, unless the player sorts by a column heading; a second click reverses it.
       const { key, reverse } = state.sort
-      const plain = (server: ServerReply) => server.name.replaceAll(/\^\d/g, "").toLowerCase()
+
       const order: (a: ServerReply, b: ServerReply) => number =
         key === "name"
           ? (a, b) => plain(a).localeCompare(plain(b)) || a.ping - b.ping

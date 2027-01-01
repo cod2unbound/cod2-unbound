@@ -246,6 +246,8 @@ export function keyboardRows(keyboard: Keyboard): Array<CapRow> {
   return size === "65" || size === "60" ? rows.slice(1) : rows
 }
 
+const num = (code: string, text: string, width = 4): Place => [`Numpad${code}`, text, width]
+
 function sideRows(keyboard: Keyboard, pad: boolean): Array<Array<Cap>> {
   let gaps = 0
   const gap = (width: number): Cap => ({
@@ -258,7 +260,7 @@ function sideRows(keyboard: Keyboard, pad: boolean): Array<Array<Cap>> {
   })
   const draw = (...places: Array<Place>) => places.map((place) => cap(place, keyboard))
   const tall = (place: Place) => cap(place, keyboard, "tall")
-  const num = (code: string, text: string, width = 4): Place => [`Numpad${code}`, text, width]
+
   const nav = [
     draw(["PrintScreen", "prt", 4], ["ScrollLock", "scr", 4], ["Pause", "pau", 4]),
     draw(["Insert", "ins", 4], ["Home", "hm", 4], ["PageUp", "pg↑", 4]),

@@ -126,6 +126,9 @@ function factsText({ details, keyStored, archives }: ReportInput): string {
   ].join("\n")
 }
 
+const newest = (files: ReadonlyArray<ReportFile>): ReadonlyArray<ReportFile> =>
+  files.toSorted((left, right) => compareText(right.name, left.name)).slice(0, sessionLimit)
+
 /** Builds the file and reads it back. Rejects with the signal's reason when the player cancels. */
 export async function problemReport(
   input: ReportInput,
@@ -226,8 +229,7 @@ export async function problemReport(
   }
 
   await step(2)
-  const newest = (files: ReadonlyArray<ReportFile>): ReadonlyArray<ReportFile> =>
-    files.toSorted((left, right) => compareText(right.name, left.name)).slice(0, sessionLimit)
+
   const logs = [
     ...newest(input.logs).map((file) => ({ folder: "logs/game/", file })),
     ...servers.flatMap((server) =>

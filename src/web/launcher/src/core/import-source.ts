@@ -243,11 +243,13 @@ async function openLink(
   limits: ConfigImportLimits
 ): Promise<OpenedSource> {
   const { url, root, path, kind } = configLink(link)
+  const allows = (candidate: string): boolean => isInside(root, candidate)
+
   const read = async (address: string): Promise<ConfigTextResponse> => {
     if (!fetcher) {
       throw new ConfigImportError("missingEntry")
     }
-    const allows = (candidate: string): boolean => isInside(root, candidate)
+
     if (!allows(address)) {
       throw new ConfigImportError("outsideRoot")
     }
@@ -275,11 +277,12 @@ interface ConfigLink {
   readonly kind: ConfigImportSourceKind
 }
 
+const refuse = (): never => {
+  throw new ConfigImportError("invalidUrl")
+}
+
 /** Where a link's text is, and the folder its other files may come from. Throws for a link we do not open. */
 export function configLink(link: string): ConfigLink {
-  const refuse = (): never => {
-    throw new ConfigImportError("invalidUrl")
-  }
   if (!isPermittedUrl(link)) {
     refuse()
   }

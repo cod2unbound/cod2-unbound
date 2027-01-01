@@ -55,6 +55,10 @@ export const configNames = (config: string): ReadonlyArray<string> =>
 
 const linkSecret = /(?<=:\/\/)[^/@\s"';]+@|(?<=:\/\/)([^\s"';?#]+)[?#][^\s"';]*/gi
 
+const trimmed = (text: string): string => text.replaceAll(/^[ .]+|[ .]+$/g, "")
+
+const marks = (value: string): number => value.split(addressMark).length
+
 export class ReportBlanker {
   readonly #secrets: RegExp | null
   readonly #names: RegExp | null
@@ -88,7 +92,7 @@ export class ReportBlanker {
       if (filtered === "" || filtered === privateMark) {
         return this.#leaveOut(privateMark)
       }
-      const marks = (value: string): number => value.split(addressMark).length
+
       if (marks(filtered) > marks(line)) {
         this.#count("addresses")
       }
@@ -168,7 +172,7 @@ export class ReportBlanker {
     const counts = this.#counts
     const safe = this.#scrub(name).replaceAll(/[\p{Cc}/\\:*?"<>|]/gu, "-")
     this.#counts = counts
-    const trimmed = (text: string): string => text.replaceAll(/^[ .]+|[ .]+$/g, "")
+
     const folder = trimmed(firstCharacters(trimmed(safe), 64))
     return isSafeFileName(folder) ? folder : fallback
   }

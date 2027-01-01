@@ -177,6 +177,8 @@ function downloadsOf(server: HostedServer, content: HostedContent): { files: num
 /** The most a game server sends one player, in bytes a second: a limit of the game's own network protocol. */
 const serverRate = 25_000
 
+const count = (value: number, unit: string): string => `${value} ${unit}${value === 1 ? "" : "s"}`
+
 /** How long one player waits, at best, for these bytes from the server itself, in steps that suit the length:
  *  whole minutes under ten, five under an hour, ten from there. */
 export function downloadWait(bytes: number, rate = serverRate): { words: string; underAMinute: boolean } {
@@ -186,7 +188,7 @@ export function downloadWait(bytes: number, rate = serverRate): { words: string;
   }
   const step = bytes < 10 * minute ? 1 : bytes < 60 * minute ? 5 : 10
   const minutes = Math.floor((bytes + (step * minute) / 2) / (step * minute)) * step
-  const count = (value: number, unit: string): string => `${value} ${unit}${value === 1 ? "" : "s"}`
+
   const rest = minutes % 60 === 0 ? "" : ` ${count(minutes % 60, "minute")}`
   return {
     words: minutes < 60 ? count(minutes, "minute") : count(Math.floor(minutes / 60), "hour") + rest,

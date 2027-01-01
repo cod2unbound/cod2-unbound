@@ -203,6 +203,11 @@ function Story({ entry }: { entry: ConfigDirectoryEntry }) {
   )
 }
 
+const line = (icon: LucideIcon, count: number, one: string, many: string) => ({
+  icon,
+  text: `${count} ${count === 1 ? one : many}`,
+})
+
 function Contents({
   entry,
   detail,
@@ -213,10 +218,7 @@ function Contents({
   into: string | null
 }) {
   const summary = detail?.summary
-  const line = (icon: LucideIcon, count: number, one: string, many: string) => ({
-    icon,
-    text: `${count} ${count === 1 ? one : many}`,
-  })
+
   const lines = summary && [
     line(SlidersHorizontalIcon, summary.settings, "setting", "settings"),
     line(KeyboardIcon, summary.keys, "key binding", "key bindings"),

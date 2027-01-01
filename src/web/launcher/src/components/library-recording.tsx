@@ -231,6 +231,12 @@ export function RecordingView({
   )
 }
 
+const info = (text: string) => (
+  <Banner role="status" className="shrink-0" icon={<InfoIcon aria-hidden />}>
+    {text}
+  </Banner>
+)
+
 function Notice({
   state,
   version,
@@ -242,11 +248,6 @@ function Notice({
   length: string
   onRetry: () => void
 }) {
-  const info = (text: string) => (
-    <Banner role="status" className="shrink-0" icon={<InfoIcon aria-hidden />}>
-      {text}
-    </Banner>
-  )
   if (state === "stopsEarly") {
     return info(recordingWords.stopsEarly(length))
   }

@@ -187,6 +187,9 @@ const runLock = "cod2-hosting:"
 /** zPAM 4 is made for CoD2x, 3 for the original game. */
 const zpamLine = (server: HostedServer): ZpamLine => (server.engine === "cod2x" ? 4 : 3)
 
+const text = (field: unknown, fallback: string, limit: number) =>
+  typeof field === "string" ? field.slice(0, limit) : fallback
+
 /* One saved server, or null when it is not one. A value this version doesn't know becomes the default. */
 function readServer(value: unknown): SavedServer | null {
   if (!value || typeof value !== "object") {
@@ -194,8 +197,7 @@ function readServer(value: unknown): SavedServer | null {
   }
   const saved: Partial<Record<keyof SavedServer, unknown>> = value
   const { joinPassword: _join, adminPassword: _admin, ...base } = newHostedServer("", "original")
-  const text = (field: unknown, fallback: string, limit: number) =>
-    typeof field === "string" ? field.slice(0, limit) : fallback
+
   if (typeof saved.id !== "string" || !/^[\w-]{1,64}$/.test(saved.id)) {
     return null
   }
@@ -227,6 +229,8 @@ function readServer(value: unknown): SavedServer | null {
     files: typeof saved.files === "number" ? saved.files : 0,
   }
 }
+
+const endingText = (value: unknown) => (typeof value === "string" && value ? value : undefined)
 
 export class Hosting {
   readonly env
@@ -441,8 +445,8 @@ export class Hosting {
       }
       this.env.sessionStorage.removeItem(key)
       const { id, error, start, map, name, damaged }: Record<string, unknown> = JSON.parse(note)
-      const text = (value: unknown) => (typeof value === "string" && value ? value : undefined)
-      const lost = { map: text(map), name: text(name), damaged: damaged === true }
+
+      const lost = { map: endingText(map), name: endingText(name), damaged: damaged === true }
       if (typeof id !== "string" || !this.saved.some((server) => server.id === id)) {
         return
       }

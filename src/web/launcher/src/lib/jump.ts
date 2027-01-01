@@ -86,18 +86,20 @@ export interface JumpSource {
 const plain = (name: string): string => name.replaceAll(/\^\d/g, "")
 const sectionLimit = 6
 
+const serverItem = (address: string, name: string, detail: string): JumpItem => ({
+  id: `server-${address}`,
+  section: "Servers",
+  title: plain(name) || address,
+  detail,
+  key: "Join ↩",
+  target: { kind: "server", address },
+})
+
 export function jumpItems(source: JumpSource, typed: string): Array<JumpItem> {
   const query = typed.trim().toLocaleLowerCase()
   const matches = (...fields: ReadonlyArray<string>): boolean =>
     query === "" || fields.some((field) => field.toLocaleLowerCase().includes(query))
-  const serverItem = (address: string, name: string, detail: string): JumpItem => ({
-    id: `server-${address}`,
-    section: "Servers",
-    title: plain(name) || address,
-    detail,
-    key: "Join ↩",
-    target: { kind: "server", address },
-  })
+
   const servers =
     query === ""
       ? source.recent
@@ -173,15 +175,16 @@ export function jumpItems(source: JumpSource, typed: string): Array<JumpItem> {
   )
 }
 
+const item = (title: string, key: string, target: JumpTarget): JumpItem => ({
+  id: `action-${title}`,
+  section: "Actions",
+  title,
+  detail: "",
+  key,
+  target,
+})
+
 function actions({ refreshing, launchKeys, recent }: JumpSource): Array<JumpItem> {
-  const item = (title: string, key: string, target: JumpTarget): JumpItem => ({
-    id: `action-${title}`,
-    section: "Actions",
-    title,
-    detail: "",
-    key,
-    target,
-  })
   const run = (title: string, key: string, action: JumpAction): JumpItem =>
     item(title, key, { kind: "action", action })
   return [

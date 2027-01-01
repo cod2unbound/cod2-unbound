@@ -20,6 +20,8 @@ export interface ConfigChange {
   readonly after: string
 }
 
+const dpi = (value: number | null): string => (value === null ? unset : `${formatNumber(value)} DPI`)
+
 /**
  * A setting without a line has the game's default, and a key without one keeps what the game gives it (`gameKeys`). The
  * game writes all of them out when it saves, so a line that says the same is no change.
@@ -102,7 +104,7 @@ export function configChanges(
       .map((item) => catalog.setting(item)?.title ?? item)
       .sort(compareText)
       .join(", ") || "None"
-  const dpi = (value: number | null): string => (value === null ? unset : `${formatNumber(value)} DPI`)
+
   if (was.displayName !== now.displayName) {
     add("name", "Loadout name", was.displayName, now.displayName)
   }

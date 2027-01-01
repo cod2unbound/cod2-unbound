@@ -134,6 +134,10 @@ const sameTokens = (left: ConfigCommand, right: ConfigCommand): boolean =>
 const boundKey = ({ kind, tokens }: ConfigCommand): number | null =>
   kind === "bind" && tokens.length > 1 ? keyNumber(tokens[1].text) : null
 
+const unsafe = (): never => {
+  throw new ConfigImportSessionError("unsafeComposition")
+}
+
 export class ConfigImportSession {
   readonly review: ConfigImportReview
   readonly dialect: ConfigDialect
@@ -271,9 +275,7 @@ export class ConfigImportSession {
     if (baseline && baseline.document.dialect !== this.dialect) {
       throw new ConfigImportSessionError("unavailableSelection")
     }
-    const unsafe = (): never => {
-      throw new ConfigImportSessionError("unsafeComposition")
-    }
+
     if (baseline && !sameBytes(baseline.version.config, baseline.document.bytes)) {
       unsafe()
     }

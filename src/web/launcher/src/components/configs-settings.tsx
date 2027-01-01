@@ -249,6 +249,9 @@ function guidedWords(
   return { title, detail: summary }
 }
 
+const names = (specs: ReadonlyArray<ConfigSettingSpec>) =>
+  new Set(specs.map(({ setting }) => setting.name.toLowerCase()))
+
 function Expert({
   configs,
   view,
@@ -273,8 +276,7 @@ function Expert({
     [list, group, filter, document, metadata]
   )
   const broken = useMemo(() => rules?.broken(list.specs, document) ?? [], [rules, list, document])
-  const names = (specs: ReadonlyArray<ConfigSettingSpec>) =>
-    new Set(specs.map(({ setting }) => setting.name.toLowerCase()))
+
   const titleOf = (id: string) => data.catalog.data.groups.find((known) => known.id === id)?.title ?? id
   const others = loadouts.filter(({ id, problem }) => id !== profile.id && problem === null)
   const other = compare?.partial || others.some(({ id }) => id === compare?.id) ? compare : null

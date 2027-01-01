@@ -173,10 +173,12 @@ interface LineReview {
   readonly tokens: ReadonlyArray<string>
 }
 
+const refuse = (tokens: ReadonlyArray<string> = []): LineReview => ({ refusal: "notAccepted", tokens })
+
 /** The server's own rules for one line. */
 function reviewLine(given: string): LineReview {
   const line = given.replace(/\r$/, "")
-  const refuse = (tokens: ReadonlyArray<string> = []): LineReview => ({ refusal: "notAccepted", tokens })
+
   if (line.length > maximumLineBytes || /[^\t\u0020-\u007e]/.test(line)) {
     return refuse()
   }

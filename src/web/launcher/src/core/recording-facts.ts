@@ -108,6 +108,13 @@ function fields(value: JsonValue | undefined): JsonObject {
   return value
 }
 
+const needed = <Value>(found: Value | null): Value => {
+  if (found === null) {
+    throw new Unexpected()
+  }
+  return found
+}
+
 /** The readers of one object: a needed field throws, an optional one may be null or missing. */
 export function reader(value: JsonValue | undefined) {
   const object = fields(value)
@@ -125,12 +132,7 @@ export function reader(value: JsonValue | undefined) {
     }
     return found as number | null
   }
-  const needed = <Value>(found: Value | null): Value => {
-    if (found === null) {
-      throw new Unexpected()
-    }
-    return found
-  }
+
   return {
     text,
     whole,

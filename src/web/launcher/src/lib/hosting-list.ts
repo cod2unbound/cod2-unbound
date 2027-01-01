@@ -12,6 +12,10 @@ const game = 492
 /** A checksum with its sign, and the space after it. */
 const sum = 12
 
+// Named twice, the second time with its folder.
+const size = (name: string, folder: string) =>
+  2 * (name.replace(/\.iwd$/i, "").length + 1 + sum) + folder.length + 1
+
 /** How many archives this server has, and how many of them the original game has room for beside zPAM's. */
 export function archiveRoom(
   server: HostedServer,
@@ -19,9 +23,7 @@ export function archiveRoom(
   zpam: ReadonlyArray<string> = []
 ): { files: number; fit: number } {
   const mod = activeMod(server, content)
-  // Named twice, the second time with its folder.
-  const size = (name: string, folder: string) =>
-    2 * (name.replace(/\.iwd$/i, "").length + 1 + sum) + folder.length + 1
+
   let left = limit - game - (mod ? `\\fs_game\\${mod.name}`.length : 0)
   if (server.rules === "zpam") {
     // The host's own file takes the place of one of zPAM's with the same name.

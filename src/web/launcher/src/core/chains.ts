@@ -640,11 +640,13 @@ function encodeChains(chains: ReadonlyArray<ConfigChain>): Uint8Array {
   )
 }
 
+const list = (value: JsonValue | undefined): ReadonlyArray<JsonValue> =>
+  Array.isArray(value) ? value : fail("opaqueOwnedFile")
+
+const text = (value: JsonValue | undefined): string =>
+  typeof value === "string" ? value : fail("opaqueOwnedFile")
+
 function decodeChains(bytes: Uint8Array): ReadonlyArray<ConfigChain> {
-  const text = (value: JsonValue | undefined): string =>
-    typeof value === "string" ? value : fail("opaqueOwnedFile")
-  const list = (value: JsonValue | undefined): ReadonlyArray<JsonValue> =>
-    Array.isArray(value) ? value : fail("opaqueOwnedFile")
   const texts = (value: JsonValue | undefined): ReadonlyArray<string> => list(value).map(text)
   let root: JsonValue
   try {

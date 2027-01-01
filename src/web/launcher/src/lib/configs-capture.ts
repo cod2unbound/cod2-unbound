@@ -41,6 +41,14 @@ const tail: Readonly<Record<Input, ReadonlyArray<string>>> = {
 }
 const release = { afterButton: 60, afterWheel: 400, atMost: 2000 }
 
+const swallow = (event: Event) => {
+  // Without its pointer event's default a browser sends no mouse event at all.
+  if (event.type !== "pointerdown") {
+    event.preventDefault()
+  }
+  event.stopImmediatePropagation()
+}
+
 /** Calls `heard` for each key until it answers true or `stop` is called. Escape and a lost window end it. */
 export function listenForKeys(
   target: Events,
@@ -51,13 +59,7 @@ export function listenForKeys(
   let listening = true
   let last: Input | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
-  const swallow = (event: Event) => {
-    // Without its pointer event's default a browser sends no mouse event at all.
-    if (event.type !== "pointerdown") {
-      event.preventDefault()
-    }
-    event.stopImmediatePropagation()
-  }
+
   const remove = () => {
     clearTimeout(timer)
     for (const name of inputs) {

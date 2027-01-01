@@ -58,6 +58,8 @@ export function sendable(text: string, { names, passwords }: PrivateWords): stri
   return redacted === null ? null : redactReport(new ReportBlanker(passwords, names).log(redacted))
 }
 
+const size = (part: string): number => utf8Bytes(part).length
+
 /** One envelope: the event, and the blanked report as its attachment. It names no user, and asks the service never to
  *  keep the address it came from. */
 export function envelope(
@@ -91,7 +93,7 @@ export function envelope(
     contexts: { os: { type: "os", name: system }, browser: { type: "browser", name: browserName, version } },
     sdk: { name: "cod2-unbound.browser", version: release, settings: { infer_ip: "never" } },
   })
-  const size = (part: string): number => utf8Bytes(part).length
+
   return [
     JSON.stringify({ event_id: id, dsn, sent_at: new Date(sent).toISOString() }),
     JSON.stringify({ type: "event", length: size(event) }),

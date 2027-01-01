@@ -153,6 +153,8 @@ export const fitsStoredZip = (entries: ReadonlyArray<StoredEntry>): boolean =>
   entries.reduce((sum, { name, file }) => sum + file.size + 2 * utf8Bytes(name).length + 76, 22) <
     0xff_ff_ff_ff
 
+const bytes = (part: Part): Uint8Array<ArrayBuffer> => Uint8Array.from(part)
+
 /** A ZIP of files that are packed already, such as game archives. It reads each once and copies none into memory. */
 export async function storedZip(entries: ReadonlyArray<StoredEntry>): Promise<Blob> {
   if (!fitsStoredZip(entries)) {
@@ -160,7 +162,7 @@ export async function storedZip(entries: ReadonlyArray<StoredEntry>): Promise<Bl
   }
   const parts: Array<BlobPart> = []
   const directory = new Directory()
-  const bytes = (part: Part): Uint8Array<ArrayBuffer> => Uint8Array.from(part)
+
   for (const { name, file, modified } of entries) {
     let sum = 0xff_ff_ff_ff
     const reader = file.stream().getReader()

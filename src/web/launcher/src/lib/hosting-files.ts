@@ -44,17 +44,18 @@ export interface HostedRecord {
 export const mapSources = (files: Iterable<File>): Array<HostingSource> =>
   Array.from(files, (file) => ({ kind: "map", name: file.name, file }))
 
-/** A folder chosen in a picker that gives a handle. Its files are only read as far as the rules allow. */
-export function folderSource(folder: FileSystemDirectoryHandle): HostingSource {
-  async function* walk(directory: FileSystemDirectoryHandle, prefix: string): AsyncGenerator<FolderFile> {
-    for await (const entry of directory.values()) {
-      if (entry.kind === "directory") {
-        yield* walk(entry, prefix + entry.name + "/")
-      } else {
-        yield { path: prefix + entry.name, file: await entry.getFile() }
-      }
+async function* walk(directory: FileSystemDirectoryHandle, prefix: string): AsyncGenerator<FolderFile> {
+  for await (const entry of directory.values()) {
+    if (entry.kind === "directory") {
+      yield* walk(entry, prefix + entry.name + "/")
+    } else {
+      yield { path: prefix + entry.name, file: await entry.getFile() }
     }
   }
+}
+
+/** A folder chosen in a picker that gives a handle. Its files are only read as far as the rules allow. */
+export function folderSource(folder: FileSystemDirectoryHandle): HostingSource {
   return { kind: "mod", name: folder.name, files: walk(folder, "") }
 }
 /** The same from a file field that takes a folder. Null when the folder was empty. */

@@ -47,6 +47,9 @@ interface UsageOptions {
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 
+const count = (stored: unknown): number =>
+  typeof stored === "number" && Number.isSafeInteger(stored) ? stored : 0
+
 export class UsageData {
   readonly service: UsageService | null
   readonly #env: UsageEnvironment
@@ -278,8 +281,7 @@ export class UsageData {
       if (typeof visitor !== "string" || !uuid.test(visitor)) {
         return null
       }
-      const count = (stored: unknown): number =>
-        typeof stored === "number" && Number.isSafeInteger(stored) ? stored : 0
+
       return {
         visitor,
         day: count(day),

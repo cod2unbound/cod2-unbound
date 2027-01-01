@@ -41,6 +41,8 @@ function readRecord(record: Uint8Array): ReadonlyMap<string, number> {
   return noted
 }
 
+const isMain = (folder: string): number => (folder.toLowerCase() === "main" ? 0 : 1)
+
 export function serverDownloads(
   record: Uint8Array,
   files: Iterable<StoredFile>,
@@ -64,7 +66,7 @@ export function serverDownloads(
       found.push({ file, folder: parts.slice(0, -1).join("/"), name })
     }
   }
-  const isMain = (folder: string): number => (folder.toLowerCase() === "main" ? 0 : 1)
+
   return found
     .toSorted(
       (left, right) =>

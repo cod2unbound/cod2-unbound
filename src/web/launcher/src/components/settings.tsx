@@ -603,6 +603,13 @@ const builtOn = [
   { name: "Typefaces", what: "Big Shoulders Stencil and Courier Prime.", licence: "OFL-1.1" },
 ]
 
+const link = (href: string, icon: ReactNode, label: string) => (
+  <a className={buttonVariants({ size: "md" })} href={href} target="_blank" rel="noopener noreferrer">
+    {icon}
+    {label}
+  </a>
+)
+
 function About({ launcher }: { launcher: Launcher }) {
   const [copied, setCopied] = useState("")
   const [details] = useState(() => reportFacts(launcher))
@@ -622,12 +629,7 @@ function About({ launcher }: { launcher: Launcher }) {
         ? "Copied"
         : "Couldn’t Copy"
     )
-  const link = (href: string, icon: ReactNode, label: string) => (
-    <a className={buttonVariants({ size: "md" })} href={href} target="_blank" rel="noopener noreferrer">
-      {icon}
-      {label}
-    </a>
-  )
+
   return (
     <>
       <div className="flex items-center gap-5.5 px-1 pbs-1">
