@@ -125,6 +125,9 @@ extern int *com_fileAccessed;
 #endif
 extern void Dvar_ClearModified(const dvar_t *dvar);
 extern void SetAnimCheck(int enabled);
+#if COD2_WINDOWS_NATIVE && defined(COD2_WIN_QPC_WAIT) && !defined(DEDICATED)
+extern int Win_FrameWait(int cap, int budget, int rawMsec);
+#endif
 extern void NET_Sleep(int msec);
 #if COD2_APPLE_SDK && !COD2_WINDOWS_NATIVE && !defined(DEDICATED)
 extern void Sys_WaitUntilMilliseconds(unsigned int target);
@@ -2354,11 +2357,23 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
         minMsec = 1;
     }
 
+#if COD2_WINDOWS_NATIVE && defined(COD2_WIN_QPC_WAIT) && !defined(DEDICATED)
+    int step;
+#endif
     do {
         com_frameTime = Com_EventLoop();
         if (com_frameTime < com_lastFrameTime)
             com_lastFrameTime = com_frameTime;
         rawMsec = com_frameTime - com_lastFrameTime;
+#if COD2_WINDOWS_NATIVE && defined(COD2_WIN_QPC_WAIT) && !defined(DEDICATED)
+        /* Always pump once more after a sleep. Use the final event time
+         * for simulation, even if the millisecond clock has not advanced. */
+        step = Win_FrameWait(com_dedicated->current.integer ? 0 : matchFrameCap, minMsec, rawMsec);
+        if (step > 0)
+            break;
+        if (step == 0)
+            continue;
+#endif
         if (rawMsec < minMsec)
 #if COD2_WINDOWS_NATIVE
             NET_Sleep(0);
@@ -2375,7 +2390,11 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
 #else
             NET_Sleep(0);
 #endif
+#if COD2_WINDOWS_NATIVE && defined(COD2_WIN_QPC_WAIT) && !defined(DEDICATED)
+    } while (step == 0 || rawMsec < minMsec);
+#else
     } while (rawMsec < minMsec);
+#endif
 #endif
 
 #if COD2_APPLE_SDK && !defined(DEDICATED)

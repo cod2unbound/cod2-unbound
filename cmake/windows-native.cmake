@@ -7,6 +7,7 @@ option(COD2_WIN32_D3D9 "Client: render through the system d3d9.dll instead of Op
 if(COD2_WIN32_D3D9 AND NOT COD2_WIN32_CLIENT)
   message(FATAL_ERROR "COD2_WIN32_D3D9 needs COD2_WIN32_CLIENT")
 endif()
+option(COD2_WIN_QPC_WAIT "Test the performance-counter frame wait in Windows x64 clients" OFF)
 enable_language(CXX RC)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
@@ -173,6 +174,9 @@ target_include_directories(${WIN_TARGET} PRIVATE
 target_compile_options(${WIN_TARGET} PRIVATE -g "$<$<COMPILE_LANGUAGE:C>:${COD2_WIN_C_OPTIONS}>")
 target_compile_definitions(${WIN_TARGET} PRIVATE _GNU_SOURCE=1 WIN32 _WIN32 SDL_DISABLE_IMMINTRIN_H
   COD2_WINDOWS_NATIVE=1)
+if(COD2_WIN_QPC_WAIT AND COD2_WIN32_CLIENT AND CMAKE_SIZEOF_VOID_P EQUAL 8)
+  target_compile_definitions(${WIN_TARGET} PRIVATE COD2_WIN_QPC_WAIT=1)
+endif()
 target_compile_features(${WIN_TARGET} PRIVATE cxx_std_17)
 target_compile_options(${WIN_TARGET} PRIVATE -ffunction-sections -fdata-sections)
 # C symbols carry a leading '_' on 32-bit PE only.

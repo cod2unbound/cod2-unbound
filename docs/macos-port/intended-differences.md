@@ -2857,11 +2857,19 @@ raise the estimate, and the reserve is limited to half the available wait.
 Mac and Linux aim at the half-millisecond boundary where the game clock
 rounds up. On Mac the final spin allowance is capped at 50 microseconds.
 
-Windows clients keep the 0.6.3 loop. They check the multimedia clock on
+Release Windows clients keep the 0.6.3 loop. They check the multimedia clock on
 each pass through the event loop and yield with `NET_Sleep(0)` while time
 remains. On Windows 10, sleeping on a high-resolution timer between clock
 reads made frame intervals less even. The integer frame budget, competitive limit,
 simulation clock and command packet schedule are unchanged.
+
+For a Windows client built explicitly with `COD2_WIN_QPC_WAIT=ON`, the
+performance counter measures the same integer budget from the last
+accepted frame. The client pumps events between short timer waits and
+polls through a measured margin. It keeps the last event time and the
+existing simulation minimum. A clock or timer failure restores the
+original yield loop. This experiment is off by default and does not
+apply to dedicated servers.
 
 ## Browser review of menu replies and packet fields
 
