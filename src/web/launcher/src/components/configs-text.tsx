@@ -8,7 +8,7 @@ import type { ConfigDocument } from "@/core/config-document"
 import { checkConfigText } from "@/core/text-check"
 import { setText } from "@/lib/configs-settings"
 import type { Change } from "@/lib/configs-settings"
-import { configLines } from "@/lib/configs-text"
+import { configLines, TextDraft } from "@/lib/configs-text"
 
 /* The whole loadout as text. What is typed is saved when the typing stops, as long as the game can read it. */
 
@@ -31,9 +31,10 @@ export function TextEditor({
   onChange: (change: Change) => Promise<void | null>
 }) {
   const saved = useMemo(() => plain(document), [document])
-  const [draft, setDraft] = useState<string | null>(null)
+  const [draft, setDraft] = useState<TextDraft | null>(null)
+  const [failed, setFailed] = useState<TextDraft | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const text = draft ?? saved
+  const text = draft?.text ?? saved
   const review = useMemo(
     () => checkConfigText(text, document.dialect, catalog),
     [text, document.dialect, catalog]
@@ -41,23 +42,28 @@ export function TextEditor({
   const lines = useMemo(() => configLines(text, review, changed, broken), [text, review, changed, broken])
   const problem = review.issues.find((issue) => issue.blocking) ?? null
 
-  const save = useEffectEvent(async () => {
+  const save = async () => {
     clearTimeout(timer.current)
     if (draft === null || disabled || !review.canApply || !review.document) {
       return
     }
-    await onChange(setText(review.document))
-    setDraft((now) => (now === draft ? null : now))
-  })
+    const change = setText(review.document)
+    if (await draft.save(() => onChange(change))) {
+      setDraft((now) => (now === draft ? null : now))
+    } else {
+      setFailed(draft)
+    }
+  }
+  const saveLatest = useEffectEvent(save)
   useEffect(() => {
     if (draft === null) {
       return
     }
-    timer.current = setTimeout(() => void save(), pause)
+    timer.current = setTimeout(() => void saveLatest(), pause)
     return () => clearTimeout(timer.current)
   }, [draft])
   // Leaving the page or the text saves what is there.
-  useEffect(() => () => void save(), [])
+  useEffect(() => () => void saveLatest(), [])
 
   return (
     <>
@@ -106,7 +112,7 @@ export function TextEditor({
             spellCheck={false}
             readOnly={disabled}
             value={text}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => setDraft(new TextDraft(event.target.value))}
             onBlur={() => void save()}
             className="absolute inset-0 size-full resize-none overflow-hidden border-0 bg-transparent py-0 ps-1 pe-4 font-mono text-control leading-6 whitespace-pre text-transparent caret-foreground outline-none selection:bg-selection-stroke"
           />
@@ -123,6 +129,8 @@ export function TextEditor({
               Correct it, and the rest is saved with it.
             </span>
           </>
+        ) : draft && failed === draft ? (
+          <span className="text-negative">Not saved. Leave the text field to try again.</span>
         ) : (
           <>
             <RefreshCwIcon aria-hidden className="size-3.5 shrink-0 text-positive" />

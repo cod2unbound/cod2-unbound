@@ -66,3 +66,25 @@ export function configLines(
     }
   })
 }
+
+/** One revision, shared by the idle timer, blur and the cleanup on leaving the page.
+ * Configs reports failed writes with null. A failed revision can be tried again. */
+export class TextDraft {
+  readonly text: string
+  #saving: Promise<boolean> | null = null
+
+  constructor(text: string) {
+    this.text = text
+  }
+
+  save(write: () => Promise<void | null>): Promise<boolean> {
+    this.#saving ??= write().then((result) => {
+      if (result === null) {
+        this.#saving = null
+        return false
+      }
+      return true
+    })
+    return this.#saving
+  }
+}

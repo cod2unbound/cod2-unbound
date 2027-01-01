@@ -241,3 +241,22 @@ test('an address names a place in Configs and nothing else', () => {
   assert.deepEqual(route.configsRoute('#configs/loadout/..%2f/binds'), {place: 'loadout', id: null, tab: 'binds', match: null});
   assert.deepEqual(route.configsRoute(route.checkerHash), {place: 'checker'});
 });
+
+test('the text editor keeps a refused draft and shares a save between blur and its timer', async () => {
+  const {TextDraft} = await lib('configs-text');
+  const draft = new TextDraft('seta sensitivity "4"');
+  let finish, calls = 0;
+  const slow = () => { calls++; return new Promise(resolve => {finish = resolve;}); };
+  const blur = draft.save(slow);
+  const timer = draft.save(slow);
+  assert.equal(calls, 1);
+  finish(null);
+  assert.deepEqual(await Promise.all([blur, timer]), [false, false]);
+  assert.equal(draft.text, 'seta sensitivity "4"');
+  const retry = draft.save(slow);
+  assert.equal(calls, 2);
+  finish();
+  assert.equal(await retry, true);
+  assert.equal(await draft.save(slow), true);
+  assert.equal(calls, 2);
+});
