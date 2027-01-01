@@ -1,5 +1,5 @@
-/* CoD2x's own menus and icons in this browser (Settings > Game Data). One archive is kept in the player's own folder, as
- * on the desktop. The game page puts it where CoD2x finds it, and takes it away for the original 1.3. */
+/* CoD2x menus and icons in Settings. The game page places the player's
+ * verified files for CoD2x and removes them for Original 1.3. */
 import { hex } from "../core/bytes.ts"
 import {
   archiveFromDll,
@@ -7,6 +7,7 @@ import {
   cod2xRelease,
   dllFromRelease,
   dllLimit,
+  menuSet147,
 } from "../core/cod2x-files.ts"
 import { pageEnv } from "./env.ts"
 import type { ReleaseRequest } from "./release-files.ts"
@@ -45,12 +46,16 @@ export async function getCod2xFiles(
     { fetch: env.fetch, home: env.location.href, signal, onBytes }
   )
   const dll = await dllFromRelease(release),
-    archive = dll && archiveFromDll(dll)
+    archive = dll && (menuSet147 ? dll.slice() : archiveFromDll(dll))
   if (!archive) {
     throw Error(`The download didn’t match CoD2x ${cod2xRelease.version}, so it wasn’t kept.`)
   }
   signal.throwIfAborted()
-  await keep(archive, env)
+  if (menuSet147) {
+    await keepSet(archive, env, signal)
+  } else {
+    await keep(archive, env)
+  }
 }
 
 /** The files of a Windows game folder the player chose. Its mss32.dll is read and never changed. */
@@ -62,7 +67,9 @@ export async function takeCod2xFiles(files: Iterable<File>, env: Environment = p
   let archive = null
   if (dll && dll.size <= dllLimit) {
     try {
-      archive = archiveFromDll(new Uint8Array(await dll.arrayBuffer()))
+      archive = menuSet147
+        ? new Uint8Array(await dll.arrayBuffer())
+        : archiveFromDll(new Uint8Array(await dll.arrayBuffer()))
     } catch {
       throw Error("Couldn’t read that folder.")
     }
@@ -70,7 +77,30 @@ export async function takeCod2xFiles(files: Iterable<File>, env: Environment = p
   if (!archive) {
     throw Error("This folder doesn’t have CoD2x installed.")
   }
-  await keep(archive, env)
+  if (menuSet147) {
+    await keepSet(archive, env)
+  } else {
+    await keep(archive, env)
+  }
+}
+
+async function keepSet(dll: Uint8Array<ArrayBuffer>, env: Environment, signal?: AbortSignal) {
+  try {
+    await env.Cod2Fs.cod2xFiles.keep(new Blob([dll]), signal)
+  } catch (error) {
+    signal?.throwIfAborted()
+    if (error instanceof Error && error.name === "Error") {
+      throw error
+    }
+    throw Error(
+      await savingWords(
+        error,
+        "Couldn’t save the files in this browser. Check that it has room, then try again.",
+        env
+      ),
+      { cause: error }
+    )
+  }
 }
 
 async function keep(archive: Uint8Array<ArrayBuffer>, env: Environment) {

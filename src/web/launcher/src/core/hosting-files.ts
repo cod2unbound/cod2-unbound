@@ -126,7 +126,10 @@ export const launcherFolders: ReadonlyArray<string> = [
 export const hasIwdEnding = (name: string): boolean => name.toLowerCase().endsWith(".iwd")
 
 export const isStockArchive = (name: string): boolean =>
-  /^(iw_\d{2}|localized_[a-z]+_iw\d{2}|iw_CoD2x_01)\.iwd$/i.test(name)
+  (typeof COD2_CODX_147 === "boolean" && COD2_CODX_147
+    ? /^(iw_\d{2}|localized_[a-z]+_iw\d{2}|iw_CoD2x_0[12]|localized_CoD2x_01)\.iwd$/i
+    : /^(iw_\d{2}|localized_[a-z]+_iw\d{2}|iw_CoD2x_01)\.iwd$/i
+  ).test(name)
 
 /** Whether players' games can download an archive of this name. The game's path buffer has 64 bytes, and a downloaded
  *  copy may get nine more characters before its ending. */

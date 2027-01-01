@@ -130,7 +130,8 @@ endif()
 
 # export-begin: app
 option(COD2_CODX_147 "Enable experimental CoD2x 1.4.7 support" OFF)
-if(COD2_CODX_147)
+# Paired web builds share one launcher, even when the game is Original.
+if(COD2_CODX_147 AND (NOT EMSCRIPTEN OR COD2_FEATURE_CFLAGS MATCHES "(^| )-DCOD2_CODX=1( |$)"))
   if(NOT COD2_FEATURE_CFLAGS MATCHES "(^| )-DCOD2_CODX=1( |$)")
     message(FATAL_ERROR "COD2_CODX_147 requires COD2_CODX (-DCOD2_FEATURE_CFLAGS=-DCOD2_CODX=1)")
   endif()
@@ -298,6 +299,11 @@ include(cmake/demofacts.cmake)
 cod2_add_web_demofacts()
 include(cmake/mapplan.cmake)
 cod2_add_web_mapplan()
+if(COD2_CODX_147)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${COD2_SRC_DIR}/web/menu-set147.js")
+  file(READ "${COD2_SRC_DIR}/web/menu-set147.js" menu_set)
+  file(APPEND "${CMAKE_BINARY_DIR}/cod2_fs.js" "\n${menu_set}")
+endif()
 include(src/web/launcher/assets.cmake)
 # export-else
 #| add_custom_command(TARGET cod2 POST_BUILD

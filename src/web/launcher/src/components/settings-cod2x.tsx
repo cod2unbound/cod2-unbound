@@ -60,7 +60,9 @@ export function Cod2xFilesRow({ launcher }: { launcher: Launcher }) {
       title="CoD2x menus and icons"
       detail={
         <>
-          CoD2x’s own menus and icons, which can’t ship with this page: download them from the CoD2x project (
+          {COD2_CODX_147
+            ? "Get menus, icons, fonts and translations from the CoD2x project ("
+            : "CoD2x’s own menus and icons, which can’t ship with this page: download them from the CoD2x project ("}
           {megabytes(cod2xRelease.bytes)} MB) or copy them from a Windows game folder with CoD2x.
           {status && !status.installed && !work && (
             <FolderWord always className="block" lead="Your browser may call the copy an “upload”." />

@@ -1,6 +1,7 @@
 """Assemble one local launcher for two completed browser builds, without game data."""
 import argparse
 import filecmp
+import os
 from pathlib import Path
 import shutil
 import tempfile
@@ -14,7 +15,7 @@ else:
 SHARED = ('game_launch.js', 'game_config.js', 'game_transport.js', 'hosted_assets.js', 'cod2_fs.js', 'player_key.js')
 # The home files are the launcher's screens, built ahead of time from src/web/launcher. Configs reads the three lists,
 # and Library reads recordings with demofacts and draws their maps with mapplan.
-SCREENS = Path(__file__).resolve().parents[2] / 'src/web/launcher/dist'
+SCREENS = Path(__file__).resolve().parents[2] / 'src/web/launcher' / ('dist147' if os.environ.get('COD2_CODX_147') == '1' else 'dist')
 HOME = SHARED + tuple(sorted(file.name for file in SCREENS.glob('home*'))) + (
     'ConfigCatalog.json', 'ConfigRulesets.json', 'ConfigOptimizer.json', 'demofacts.js', 'demofacts.wasm',
     'mapplan.js', 'mapplan.wasm',
