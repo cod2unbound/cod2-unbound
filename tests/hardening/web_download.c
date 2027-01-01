@@ -128,6 +128,8 @@ int main(int argc, char **argv)
     int seconds;
     int began;
     long long largest = 0;
+    int watch = getenv("WEB_DL_WATCH") ? atoi(getenv("WEB_DL_WATCH")) : 0;
+    int calls = 0, first = 0, last = 0;
 
     if (argc != 5) {
         fprintf(stderr, "usage: web_download <url> <local file> <announced size> <seconds>\n");
@@ -151,6 +153,10 @@ int main(int argc, char **argv)
     status = DL_GetStatus();
     while (began && status == DL_STATUS_IN_PROGRESS && Sys_Milliseconds() < seconds * 1000) {
         DL_DownloadLoop();
+        if (watch && hacks.cl_downloadCount == watch) {
+            last = Sys_Milliseconds();
+            if (!calls++) first = last;
+        }
         status = DL_GetStatus();
         /* The most the file held at any time: never more than it may. */
         if (lstat(argv[2], &info) == 0 && S_ISREG(info.st_mode) && info.st_size > largest)
@@ -162,6 +168,8 @@ int main(int argc, char **argv)
     }
     if (lstat(argv[2], &info) == 0 && S_ISREG(info.st_mode) && info.st_size > largest)
         largest = info.st_size;
+    if (watch)
+        printf("WATCH calls=%d ms=%d\n", calls, last - first);
     printf("RESULT began=%d status=%s milliseconds=%d count=%d in_progress=%d largest=%lld file=%s size=%lld "
            "reason=%s\n",
            began, names[status], Sys_Milliseconds(), hacks.cl_downloadCount, DL_InProgress(), largest,
