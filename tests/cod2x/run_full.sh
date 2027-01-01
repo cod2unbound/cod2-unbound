@@ -15,6 +15,9 @@ if [ "${COD2X_SANITIZERS:-0}" = 1 ]; then
     flags="$flags -fsanitize=address,undefined -fno-omit-frame-pointer"
 fi
 sh tests/cod2x/run.sh
+# export-begin: app
+sh tests/cod2x/run_menu147.sh
+# export-end
 clang $flags -Wno-deprecated-declarations tests/cod2x/test_cod2x.c tests/cod2x/test_identity_sdk.c \
     src/PC/qcommon/cod2x_identity.c src/PC/qcommon/cod2x_protocol.c \
     src/stubs/iokit_stubs.c src/stubs/carbon_stubs.c -framework IOKit \

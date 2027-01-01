@@ -1,0 +1,1165 @@
+/* The menu engine with the game's whole menu code: loader, painter, keys and mouse,
+   its script reader and its dvars. Only the renderer, the sound system, the files and
+   the memory are stand-ins, and every menu file here is written for this test. */
+#include "common_types.h"
+#include <assert.h>
+#include <ctype.h>
+#include <math.h>
+#include <setjmp.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/ui_mp/ui_cod2x_menu.h"
+#define ON 1
+#define MENUS 512
+#else
+#define ON 0
+#define MENUS 128
+#endif
+
+extern MenuList *UI_LoadMenus(const char *menuFile, int imageTrack);
+extern MenuList *UI_LoadMenu(const char *menuFile, int imageTrack);
+extern void UI_AddMenuList(displayContextDef_t *dc, MenuList *menuList);
+extern void Menu_Setup(displayContextDef_t *dc);
+extern void String_Init(void);
+extern menuDef_t *Menus_FindByName(displayContextDef_t *dc, const char *p);
+extern qboolean Menus_OpenByName(displayContextDef_t *dc, const char *p);
+extern void Menus_CloseAll(displayContextDef_t *dc);
+extern menuDef_t *Menu_GetFocused(displayContextDef_t *dc);
+extern void Menu_HandleKey(displayContextDef_t *dc, menuDef_t *menu, int key, qboolean down);
+extern void Menu_PaintAll(displayContextDef_t *dc);
+extern qboolean Display_MouseMove(displayContextDef_t *dc, void *p, int x, int y);
+extern itemDef_t *Menu_GetMatchingItemByNumber(menuDef_t *menu, int index, const char *name);
+extern qboolean g_editingField;
+extern editFieldDef_t *Item_GetEditFieldDef(itemDef_t *);
+extern void Com_InitThreadData(int);
+extern void Dvar_Init(void);
+extern const dvar_t *Dvar_FindVar(const char *);
+extern const char *Dvar_GetVariantString(const char *);
+extern const char *Dvar_GetString(const char *);
+extern void Dvar_SetFromStringByName(const char *, const char *);
+extern const dvar_t *Dvar_RegisterInt(const char *, int, int, int, unsigned short);
+extern const dvar_t *Dvar_RegisterBool(const char *, unsigned char, unsigned short);
+extern const dvar_t *Dvar_RegisterFloat(const char *, float, float, float, unsigned short);
+extern const dvar_t *Dvar_RegisterVec2(const char *, float, float, float, float, unsigned short);
+extern const dvar_t *Dvar_RegisterVec4(const char *, float, float, float, float, float, float, unsigned short);
+extern const dvar_t *Dvar_RegisterEnum(const char *, const char **, int, unsigned short);
+
+enum { MOUSE1 = 0xc8, MOUSE2 = 0xc9, K_CHAR = 0x400, UP = 0x9a, DOWN = 0x9b, LEFT = 0x9c, RIGHT = 0x9d, INS = 0xa1,
+       DEL = 0xa2, K_HOME = 0xa5, K_END = 0xa6, KP_LEFT = 0xb9, KP_ENTER = 0xbf };
+
+/* ---- Data the engine keeps in its tables ---------------------------------- */
+
+const char str_002157b8[] = "", str_00219524[] = "off", str_00219528[] = "on", str_0021a570[] = "origin",
+           str_0021eb5c[] = "type", str_002ace30[] = "text";
+int scriptCommandCount = 28;
+define_t *globaldefines;
+source_t *sourceFiles[64];
+int numtokens;
+dvar_t *sortedDvars;
+int dvarCount, dvar_modifiedFlags;
+TraceThreadInfo g_traceThreadInfo[1];
+keywordHash_t *itemParseKeywordHash[512];
+qboolean g_waitingForKey;
+itemDef_t *g_editItem;
+static float white[4] = {1, 1, 1, 1};
+void *imp_colorWhite = white;
+static LegacyHacks hacks;
+static LegacyHacks *hacksPointer = &hacks;
+void *imp_legacyHacks = &hacksPointer;
+static sharedUiInfo_t shared;
+void *imp_clc;
+void CL_AddReliableCommand(const char *cmd) { (void)cmd; abort(); }
+void CL_WritePacket(void) { abort(); }
+void *imp_sharedUiInfo = &shared;
+static void *values[8];
+void *Sys_GetValue(int index) { return values[index]; }
+void Sys_SetValue(int index, void *value) { values[index] = value; }
+
+/* The table of character kinds dvar.c looks names up in. */
+static struct { char head[0x34]; int kinds[128]; } kinds;
+byte *__DefaultRuneLocale = (byte *)&kinds;
+int ___maskrune(int character, unsigned long mask) { (void)character; (void)mask; return 0; }
+int stricmp(const char *a, const char *b) { return strcasecmp(a, b); }
+int strnicmp(const char *a, const char *b, size_t size) { return strncasecmp(a, b, size); }
+
+/* ---- Memory and files ------------------------------------------------------ */
+
+static void *blocks[400000];
+static int blockCount;
+static void *block(size_t size)
+{
+    assert(blockCount < (int)(sizeof(blocks) / sizeof(blocks[0])));
+    return blocks[blockCount++] = calloc(1, size ? size : 1);
+}
+void *Hunk_AllocAlignInternal(int size, int alignment) { assert(size >= 0); (void)alignment; return block((size_t)size); }
+void *Hunk_AllocLowAlignInternal(int size, int alignment) { return Hunk_AllocAlignInternal(size, alignment); }
+void *GetMemory(unsigned long size) { return malloc(size); }
+void *GetClearedMemory(unsigned long size) { return calloc(1, size); }
+void FreeMemory(void *memory) { free(memory); }
+void *Z_MallocInternal(int size) { return calloc(1, (size_t)size); }
+void Z_FreeInternal(void *memory) { free(memory); }
+char *CopyStringInternal(const char *text) { return strdup(text); }
+
+typedef struct { const char *name; const char *text; int position; } file_t;
+static file_t files[8];
+static int openHandles;
+static void put(int slot, const char *name, const char *text) { files[slot] = (file_t){name, text, 0}; }
+static int openFile(const char *name, fileHandle_t *handle)
+{
+    for (int i = 0; i < 8; i++)
+        if (files[i].name && !strcasecmp(files[i].name, name)) {
+            files[i].position = 0;
+            *handle = (fileHandle_t)(i + 1);
+            openHandles++;
+            return (int)strlen(files[i].text);
+        }
+    *handle = 0;
+    return -1;
+}
+int FS_FOpenFileRead(const char *name, fileHandle_t *file, qboolean unique) { (void)unique; return openFile(name, file); }
+int FS_FOpenFileByMode(const char *name, fileHandle_t *file, fsMode_t mode) { (void)mode; return openFile(name, file); }
+int FS_Read(void *buffer, int length, fileHandle_t handle)
+{
+    file_t *file = &files[handle - 1];
+    int left = (int)strlen(file->text) - file->position;
+    if (length > left)
+        length = left;
+    memcpy(buffer, file->text + file->position, (size_t)length);
+    file->position += length;
+    return length;
+}
+void FS_FCloseFile(fileHandle_t handle) { (void)handle; openHandles--; }
+int FS_ReadFile(const char *name, void **buffer) { (void)name; *buffer = NULL; return -1; }
+void FS_FreeFile(void *buffer) { free(buffer); }
+
+/* ---- The game's messages ---------------------------------------------------- */
+
+static char messages[1 << 16];
+static char dropped[1024];
+static jmp_buf drop;
+static int quiet;
+static void add(const char *text)
+{
+    size_t length = strlen(messages);
+    snprintf(messages + length, sizeof(messages) - length, "%s", text);
+}
+void Com_Printf(const char *format, ...)
+{
+    char text[4096];
+    va_list args;
+    va_start(args, format);
+    vsnprintf(text, sizeof(text), format, args);
+    va_end(args);
+    if (!quiet)
+        add(text);
+}
+void Com_PrintMessage(int channel, const char *text) { (void)channel; if (!quiet) add(text); }
+void Com_Error(int code, const char *format, ...)
+{
+    va_list args;
+    (void)code;
+    va_start(args, format);
+    vsnprintf(dropped, sizeof(dropped), format, args);
+    va_end(args);
+    longjmp(drop, 1);
+}
+static int said(const char *text) { return strstr(messages, text) != NULL; }
+
+/* ---- Drawing: 10 units for each character of a text at scale 1 -------------- */
+
+typedef struct { char text[1100]; float x, y; int cursor; char cursorChar; } draw_t;
+static draw_t draws[4096];
+static int drawCount, ownerDraws, pictures;
+static float pictureX[64];
+unsigned int SEH_ReadCharFromString(const char **text, qboolean *trailing)
+{
+    if (trailing)
+        *trailing = 0;
+    return (unsigned char)*(*text)++;
+}
+int CL_TextWidth(const char *text, int maxChars, FontHandle font)
+{
+    int width = 0;
+    (void)font;
+    if (maxChars <= 0)
+        maxChars = 0x7fffffff;
+    for (; *text && maxChars > 0; text++) {
+        if (text[0] == '^' && text[1] >= '0' && text[1] <= '9') {   /* the renderer's colour code */
+            text++;
+            continue;
+        }
+        width += 10;
+        maxChars--;
+    }
+    return width;
+}
+float CL_NormalizedTextScale(FontHandle font, float scale) { (void)font; return scale; }
+int UI_TextWidth(const char *text, int maxChars, FontHandle font, float scale)
+{
+    return (int)((float)CL_TextWidth(text, maxChars, font) * scale);
+}
+int UI_TextHeight(FontHandle font, float scale) { (void)font; return (int)(10 * scale); }
+FontHandle UI_GetFontHandle(int font, float scale) { static int fonts; (void)font; (void)scale; return (FontHandle)&fonts; }
+static void drawn(const char *text, float x, float y, int cursor, int character)
+{
+    draw_t *entry = &draws[drawCount < 4095 ? drawCount++ : 4095];
+    snprintf(entry->text, sizeof(entry->text), "%s", text);
+    entry->x = x;
+    entry->y = y;
+    entry->cursor = cursor;
+    entry->cursorChar = (char)character;
+}
+void UI_DrawText(const char *text, int maxChars, FontHandle font, float x, float y, int h, int v, float scale,
+                 const vec_t *color, int style)
+{
+    (void)maxChars; (void)font; (void)h; (void)v; (void)scale; (void)color; (void)style;
+    drawn(text, x, y, -1, 0);
+}
+void UI_DrawTextWithCursor(const char *text, int maxChars, FontHandle font, float x, float y, int h, int v, float scale,
+                           const vec_t *color, int style, int cursor, int character)
+{
+    (void)maxChars; (void)font; (void)h; (void)v; (void)scale; (void)color; (void)style;
+    drawn(text, x, y, cursor, character);
+}
+void UI_DrawHandlePic(float x, float y, float w, float h, int ha, int va, const vec_t *color, MaterialHandle material)
+{
+    (void)y; (void)w; (void)h; (void)ha; (void)va; (void)color; (void)material;
+    assert(isfinite(x));
+    if (pictures < 64)
+        pictureX[pictures++] = x;
+}
+void UI_DrawRect(float x, float y, float w, float h, int ha, int va, float s, const vec_t *c) { (void)x; (void)y; (void)w; (void)h; (void)ha; (void)va; (void)s; (void)c; }
+void UI_FillRect(float x, float y, float w, float h, int ha, int va, const vec_t *c) { (void)x; (void)y; (void)w; (void)h; (void)ha; (void)va; (void)c; }
+void UI_DrawSides(float x, float y, float w, float h, int ha, int va, float s, const vec_t *c) { (void)x; (void)y; (void)w; (void)h; (void)ha; (void)va; (void)s; (void)c; }
+void UI_DrawTopBottom(float x, float y, float w, float h, int ha, int va, float s, const vec_t *c) { (void)x; (void)y; (void)w; (void)h; (void)ha; (void)va; (void)s; (void)c; }
+void UI_DrawLoadBar(float x, float y, float w, float h, int ha, int va, const vec_t *c, MaterialHandle m) { (void)x; (void)y; (void)w; (void)h; (void)ha; (void)va; (void)c; (void)m; }
+void CalcScreenPlacement(float *x, float *y, float *w, float *h, int ha, int va) { (void)x; (void)y; (void)w; (void)h; (void)ha; (void)va; }
+void CalcScreenX(float *x, int align) { (void)x; (void)align; }
+void CalcScreenY(float *y, int align) { (void)y; (void)align; }
+void *CL_RegisterMaterialNoMip(const char *name, int track) { static int material; (void)name; (void)track; return &material; }
+MaterialHandle CL_Material_Duplicate(MaterialHandle material, const char *name) { (void)name; return material; }
+FontHandle CL_RegisterFont(const char *name, int track) { (void)name; (void)track; return UI_GetFontHandle(0, 1); }
+void CL_DuplicateFont(FontHandle font, const char *name) { (void)font; (void)name; }
+int CG_DemoBarHidesItem(const struct displayContextDef_s *dc, const void *rect) { (void)dc; (void)rect; return 0; }
+
+/* ---- Sound ------------------------------------------------------------------ */
+
+static SoundFile soundFile;
+static snd_alias_t aliases[2] = {{.pszAliasName = "loop", .soundFile = &soundFile, .fVolMin = 0.5f, .fVolMax = 0.8f, .flags = 1},
+                                 {.pszAliasName = "click", .fVolMin = 1, .fVolMax = 1}};
+static snd_alias_list_t aliasLists[2] = {{.aliasName = "loop", .head = &aliases[0], .count = 1},
+                                         {.aliasName = "click", .head = &aliases[1], .count = 1}};
+static int loops;
+static float loopVolume;
+static const char *loopName;
+snd_alias_list_t *Com_FindSoundAlias(const char *name)
+{
+    for (int i = 0; i < 2; i++)
+        if (!strcasecmp(name, aliasLists[i].aliasName))
+            return &aliasLists[i];
+    return NULL;
+}
+snd_alias_t *Com_PickSoundAlias(const char *name)
+{
+    snd_alias_list_t *list = name ? Com_FindSoundAlias(name) : NULL;
+    return list ? list->head : NULL;
+}
+int UI_PlayLocalSoundAlias(snd_alias_list_t *list)
+{
+    if (!list || !(list->head->flags & 1))
+        return 0;
+    loops++;
+    loopVolume = list->head->fVolMin;
+    loopName = list->head->pszAliasName;
+    assert(list->head->soundFile == &soundFile);
+    return 0;
+}
+int UI_PlayLocalSoundAliasByName(const char *name) { return UI_PlayLocalSoundAlias(Com_FindSoundAlias(name)); }
+void Com_DuplicateSoundAlias(snd_alias_list_t *alias, const char *name) { (void)alias; (void)name; }
+
+/* ---- The rest of the game ---------------------------------------------------- */
+
+static int overstrike, catcher = 8;
+int Key_GetOverstrikeMode(void) { return overstrike; }
+void Key_SetOverstrikeMode(qboolean state) { overstrike = state; }
+void Key_GetBindingBuf(int key, char *buffer, int size) { (void)key; if (size) *buffer = 0; }
+void Key_KeynumToStringBuf(int key, char *buffer, int size) { snprintf(buffer, (size_t)size, "KEY%d", key); }
+void Key_SetBinding(int key, const char *binding) { (void)key; (void)binding; }
+int Key_GetCatcher(void) { return catcher; }
+void Key_SetCatcher(int value) { catcher = value; }
+void Cbuf_ExecuteText(int when, const char *text) { (void)when; (void)text; }
+int CIN_PlayCinematic(const char *name, int x, int y, int w, int h, int flags) { (void)name; (void)x; (void)y; (void)w; (void)h; (void)flags; return -1; }
+e_status CIN_RunCinematic(int handle) { (void)handle; return (e_status)0; }
+e_status CIN_StopCinematic(int handle) { (void)handle; return (e_status)0; }
+void CIN_DrawCinematic(int handle) { (void)handle; }
+void CIN_SetExtents(int handle, int x, int y, int w, int h) { (void)handle; (void)x; (void)y; (void)w; (void)h; }
+const char *CL_GetConfigString(int index) { (void)index; return ""; }
+int SEH_GetCurrentLanguage(void) { return 0; }
+const char *SEH_StringEd_GetString(const char *key) { return key; }
+const char *UI_SafeTranslateString(const char *key) { return key; }
+void AngleVectors(const vec_t *a, vec_t *f, vec_t *r, vec_t *u) { (void)a; (void)f; (void)r; (void)u; }
+char Com_GetDecimalDelimiter(void) { return ','; }
+void Com_LocalizedFloatToString(float value, char *buffer, unsigned int size, unsigned int decimals)
+{
+    snprintf(buffer, size, "%.*f", (int)decimals, (double)value);
+    char *point = strchr(buffer, '.');
+    if (point)
+        *point = ',';
+}
+void Cod2x_UpdateConfirmed(void) {}
+void Dvar_AddCommands(void) {}
+qboolean UI_ClientIsInGame(void) { return 0; }
+int UI_FeederCount(float feeder) { (void)feeder; return 3; }
+MaterialHandle UI_FeederItemImage(const float feeder, int index) { (void)feeder; (void)index; return NULL; }
+const char *UI_FeederItemText(float feeder, int index, int column, MaterialHandle *handle) { (void)feeder; (void)index; (void)column; *handle = NULL; return "row"; }
+void UI_FeederSelection(float feeder, int index) { (void)feeder; (void)index; }
+void UI_OverrideCursorPos(itemDef_t *item) { (void)item; }
+void UI_OwnerDraw(float x, float y, float w, float h, int ha, int va, float tx, float ty, int owner, int flags, int align,
+                  float special, FontHandle font, float scale, vec_t *color, MaterialHandle material, int style)
+{
+    (void)x; (void)y; (void)w; (void)h; (void)ha; (void)va; (void)tx; (void)ty; (void)owner; (void)flags; (void)align;
+    (void)special; (void)font; (void)scale; (void)color; (void)material; (void)style;
+    ownerDraws++;
+}
+qboolean UI_OwnerDrawHandleKey(int owner, int flags, int *special, int key) { (void)owner; (void)flags; (void)special; (void)key; return 0; }
+qboolean UI_OwnerDrawVisible(int flags) { (void)flags; return 1; }
+int UI_OwnerDrawWidth(int owner, FontHandle font, float scale) { (void)owner; (void)font; (void)scale; return 0; }
+void UI_Pause(qboolean pause) { (void)pause; }
+void UI_RunMenuScript(const char **args) { (void)args; }
+
+/* ---- Driving the menus --------------------------------------------------------- */
+
+/* The interface's context and the in-game display's, side by side as in the game. */
+static struct { displayContextDef_t dc; int guard; } ui, hud;
+static displayContextDef_t *dc = &ui.dc;
+
+static void reset(void)
+{
+    while (blockCount)
+        free(blocks[--blockCount]);
+    for (int i = 0; i < 64; i++) {
+        extern int PC_FreeSourceHandle(int handle);
+        if (sourceFiles[i])
+            PC_FreeSourceHandle(i);
+    }
+    memset(files, 0, sizeof(files));
+    memset(&ui, 0, sizeof(ui));
+    memset(&hud, 0, sizeof(hud));
+    ui.guard = hud.guard = 0x5a5a5a5a;
+    messages[0] = dropped[0] = 0;
+    openHandles = 0;
+    g_editingField = 0;
+    g_waitingForKey = 0;
+    g_editItem = NULL;
+    dc = &ui.dc;
+    dc->screenWidth = 640;
+    dc->screenHeight = 480;
+    String_Init();
+    Menu_Setup(&ui.dc);
+    Menu_Setup(&hud.dc);
+}
+
+/* Loads one menu file. Returns 0 when it ended in the game's error. */
+static int load(const char *text)
+{
+    jmp_buf outer;
+    volatile int loaded = 0;
+    memcpy(outer, drop, sizeof(drop));
+    put(0, "test.menu", text);
+    if (!setjmp(drop)) {
+        UI_AddMenuList(dc, UI_LoadMenu("test.menu", 3));
+        loaded = 1;
+    }
+    memcpy(drop, outer, sizeof(drop));
+    return loaded;
+}
+
+static void paint(void)
+{
+    drawCount = pictures = ownerDraws = loops = 0;
+    dc->realTime += 16;
+    Menu_PaintAll(dc);
+}
+
+static void press(int key)
+{
+    menuDef_t *menu = Menu_GetFocused(dc);
+    if (menu) {
+        Menu_HandleKey(dc, menu, key, 1);
+        Menu_HandleKey(dc, menu, key, 0);
+    }
+}
+static void typeText(const char *text)
+{
+    for (; *text; text++)
+        press(K_CHAR | (unsigned char)*text);
+}
+static void point(int x, int y)
+{
+    dc->cursorx = x;
+    dc->cursory = y;
+    Display_MouseMove(dc, NULL, x, y);
+}
+static void clickAt(int x, int y) { point(x, y); press(MOUSE1); }
+
+static const draw_t *findDraw(const char *text)
+{
+    for (int i = 0; i < drawCount; i++)
+        if (!strcmp(draws[i].text, text))
+            return &draws[i];
+    return NULL;
+}
+static itemDef_t *named(const char *name)
+{
+    itemDef_t *found = Menu_GetMatchingItemByNumber(Menu_GetFocused(dc), 0, name);
+    assert(found);
+    return found;
+}
+static float number(const char *name) { return (float)atof(Dvar_GetVariantString(name)); }
+
+/* ---- 512 menus ------------------------------------------------------------------- */
+
+static char *manyMenus(int count)
+{
+    char *text = malloc((size_t)count * 200 + 1), *end = text;
+    for (int i = 1; i <= count; i++)
+        end += sprintf(end, "menudef { name \"m%d\" rect 0 0 640 480 0 0 onOpen { setdvar opened m%d ; } itemdef { name it type 1 "
+                            "rect 10 10 100 20 0 0 visible 1 text \"T%d\" action { setdvar pressed m%d ; } } }\n", i, i, i, i);
+    *end = 0;
+    return text;
+}
+
+static void openAndUse(int number)
+{
+    char name[16], shown[16];
+    snprintf(name, sizeof(name), "m%d", number);
+    snprintf(shown, sizeof(shown), "T%d", number);
+    Menus_CloseAll(dc);
+    assert(Menus_OpenByName(dc, name));
+    assert(Menu_GetFocused(dc) == Menus_FindByName(dc, name));
+    assert(!strcmp(Dvar_GetString("opened"), name));
+    paint();
+    assert(findDraw(shown));
+    Dvar_SetFromStringByName("pressed", "");
+    clickAt(20, 20);
+    assert(!strcmp(Dvar_GetString("pressed"), name));
+    Dvar_SetFromStringByName("pressed", "");
+    press(DOWN);
+    press(13);
+    assert(!strcmp(Dvar_GetString("pressed"), name));
+}
+
+static void testLimit(void)
+{
+    char *text = manyMenus(MENUS), *extra;
+    reset();
+    assert(load(text));
+    assert(dc->menuCount == MENUS);
+    openAndUse(1);
+    if (MENUS > 129)
+        openAndUse(129);
+    openAndUse(MENUS);
+    assert(ui.guard == 0x5a5a5a5a);
+
+    /* The in-game display has its own list. */
+    dc = &hud.dc;
+    assert(dc->menuCount == 0 && load(text) && dc->menuCount == MENUS);
+    dc->cursorx = 0;
+    openAndUse(MENUS);
+    assert(hud.guard == 0x5a5a5a5a && ui.dc.menuCount == MENUS);
+
+    /* One more, from another file. */
+    dc = &ui.dc;
+    assert(!load("menudef { name extra rect 0 0 640 480 0 0 }"));
+    snprintf(messages, sizeof(messages), "\025The main folder has more menus than the game can load (%d). Remove the files you added to it.", MENUS);
+    assert(!strcmp(dropped, messages));
+    assert(dc->menuCount == MENUS && ui.guard == 0x5a5a5a5a);
+    openAndUse(MENUS);
+    free(text);
+
+    /* One more, in one file. */
+    extra = manyMenus(MENUS + 1);
+    for (int again = 0; again < 70; again++) {   /* more often than files can be open at a time */
+        reset();
+        assert(!load(extra));
+        assert(strstr(dropped, ON ? "(512)" : "(128)"));
+        if (ON)
+            assert(!sourceFiles[1]);
+        assert(ui.guard == 0x5a5a5a5a);
+    }
+    free(extra);
+
+    /* A list of files, the way menus.txt names them. */
+    reset();
+    text = manyMenus(100);
+    put(1, "a.menu", text);
+    put(2, "b.menu", "menudef { name last rect 0 0 640 480 0 0 }");
+    put(3, "list.txt", "{ loadMenu { \"a.menu\" } loadMenu { \"b.menu\" } }");
+    UI_AddMenuList(dc, UI_LoadMenus("list.txt", 3));
+    assert(!strcmp(dc->Menus[0]->window.name, "m1") && !openHandles);
+    free(text);
+}
+
+/* ---- soundLoopDvar ---------------------------------------------------------------- */
+
+static void testSoundLoop(void)
+{
+    reset();
+#if ON
+    static const char *const files[] = {
+        "menudef { name main fullscreen 1 rect 0 0 640 480 0 0 soundLoopDvar \"loop\", \"music\" }",
+        "menudef { name main fullscreen 1 rect 0 0 640 480 0 0 SOUNDLOOPDVAR loop music visible 0 }",
+    };
+    for (int i = 0; i < 2; i++) {
+        reset();
+        Dvar_SetFromStringByName("music", "0.5");
+        assert(load(files[i]));
+        assert(!said("error"));
+        loops = 0;
+        assert(Menus_OpenByName(dc, "main"));
+        assert(loops == 1 && loopVolume == 0.25f && loopName == aliases[0].pszAliasName);
+        paint();
+        assert(loops == 1 && loopVolume == 0.25f);
+        Dvar_SetFromStringByName("music", "1");
+        paint();
+        assert(loops == 1 && loopVolume == 0.5f);
+        Dvar_SetFromStringByName("music", "50");   /* an alias holds 0 to 1 */
+        paint();
+        assert(loops == 1 && loopVolume == 1.0f);
+        static const char *const silent[] = {"0", "-1", "nan", "off"};
+        for (int j = 0; j < 4; j++) {
+            Dvar_SetFromStringByName("music", silent[j]);
+            paint();
+            assert(!loops);
+        }
+        Menus_CloseAll(dc);
+        paint();
+        assert(!loops);
+        assert(aliases[0].fVolMin == 0.5f && aliases[0].fVolMax == 0.8f);
+    }
+
+    /* Other kinds of dvar, and none. */
+    Dvar_RegisterBool("musicOn", 0, 0);
+    Dvar_RegisterInt("musicInt", 1, 0, 9, 0);
+    reset();
+    assert(load("menudef { name a rect 0 0 9 9 0 0 soundLoopDvar loop musicOn }"
+                "menudef { name b rect 0 0 9 9 0 0 soundLoopDvar loop musicInt }"
+                "menudef { name c rect 0 0 9 9 0 0 soundLoopDvar loop noSuchDvar }"
+                "menudef { name d rect 0 0 9 9 0 0 soundLoopDvar loop \"\" }"
+                "menudef { name e rect 0 0 9 9 0 0 soundLoopDvar nosuchalias music }"
+                "menudef { name f rect 0 0 9 9 0 0 soundLoopDvar \"\" music }"
+                "menudef { name g rect 0 0 9 9 0 0 soundLoopDvar loop musicOn soundLoop loop }"));
+    static const struct { const char *menu; int loops; } played[] = {
+        {"a", 0}, {"b", 1}, {"c", 1}, {"d", 1}, {"e", 0}, {"f", 0}, {"g", 1}};
+    for (int i = 0; i < 7; i++) {
+        Menus_CloseAll(dc);
+        assert(Menus_OpenByName(dc, played[i].menu));
+        paint();
+        assert(loops == played[i].loops && (!loops || loopVolume == 0.5f));
+    }
+    Dvar_SetFromStringByName("musicOn", "1");
+    Menus_CloseAll(dc);
+    Menus_OpenByName(dc, "a");
+    paint();
+    assert(loops == 1);
+
+    /* Two menus with the same sound: only the one with the dvar follows it. */
+    reset();
+    Dvar_SetFromStringByName("music", "0");
+    assert(load("menudef { name a rect 0 0 9 9 0 0 soundLoopDvar loop music } menudef { name b rect 0 0 9 9 0 0 soundLoop loop }"));
+    Menus_OpenByName(dc, "b");
+    paint();
+    assert(loops == 1 && loopVolume == 0.5f);
+
+    /* More pairs than copies are kept, with long names. */
+    char *text = malloc(100000), *end = text;
+    for (int i = 0; i < 100; i++)
+        end += sprintf(end, "menudef { name p%d rect 0 0 9 9 0 0 visible 1 soundLoopDvar loop %0200d }", i, i);
+    reset();
+    assert(load(text));
+    paint();
+    assert(loops == 100 && loopVolume == 0.5f);
+    free(text);
+#else
+    assert(load("menudef { name main rect 0 0 9 9 0 0 soundLoopDvar loop music visible 1 }"));
+    assert(said("unknown menu keyword soundLoopDvar"));
+#endif
+}
+
+/* ---- Sliders and value fields ------------------------------------------------------- */
+
+/* A slider at 100,100 without a label: its bar starts there and is 84 units long from 106 on. */
+static void slider(const char *name, const char *range)
+{
+    static char text[2048];
+    reset();
+    snprintf(text, sizeof(text),
+             "menudef { name main fullscreen 1 rect 0 0 640 480 0 0 "
+             "itemdef { name s type 10 rect 100 100 100 20 0 0 visible 1 dvarFloat \"%s\" %s } "
+             "itemdef { name v type 17 rect 100 200 100 20 0 0 visible 1 dvarFloat \"%s\" %s } }", name, range, name, range);
+    assert(load(text));
+    Menus_OpenByName(dc, "main");
+    point(110, 105);
+    paint();
+}
+static float thumb(void) { return pictureX[1] + 5.0f; }
+static int isThumb(float part) { return fabsf(thumb() - (106.0f + 84.0f * part)) < 0.01f; }
+
+static void testNumbers(void)
+{
+    static const char *names[] = {"low", "middle", "high", NULL};
+    Dvar_RegisterFloat("plain", 0.5f, 0, 1, 0);
+    slider("plain", "0 0 1");
+    assert(isThumb(0.5f) && findDraw("0,50"));
+    clickAt(190, 105);
+    assert(number("plain") == 1.0f);
+    press(LEFT);
+    assert(fabsf(number("plain") - 0.95f) < 0.001f);
+
+#if ON
+    Dvar_RegisterVec2("pair", 5, 150, 0, 640, 0);
+    Dvar_RegisterVec4("four", 1, 2, 3, 4, 0, 10, 0);
+    Dvar_RegisterInt("time", 12000, 0, 30000, 0);
+    Dvar_RegisterBool("flag", 0, 0);
+    Dvar_RegisterEnum("choice", names, 1, 0);
+    Dvar_RegisterFloat("lod", 1, 0, 1, 0);
+    Dvar_RegisterInt("few", 3, 0, 5, 0);
+
+    slider("pair[1]", "0 0 300");
+    assert(isThumb(0.5f) && findDraw("150,00"));
+    clickAt(190, 105);
+    assert(!strcmp(Dvar_GetVariantString("pair"), "5 300"));
+    press(LEFT);
+    assert(!strcmp(Dvar_GetVariantString("pair"), "5 285"));
+    paint();
+    assert(findDraw("285,00"));
+
+    slider("four[2]", "0 0 10");
+    clickAt(106, 105);
+    assert(!strcmp(Dvar_GetVariantString("four"), "1 2 0 4"));
+
+    slider("time/1000", "12 0 30");
+    assert(isThumb(0.4f) && findDraw("12,00"));
+    clickAt(148, 105);
+    assert(number("time") == 15000);
+    press(RIGHT);
+    assert(number("time") == 16500);
+
+    slider("flag", "0 0 1");
+    assert(isThumb(0) && findDraw("0,00"));
+    clickAt(160, 105);
+    assert(number("flag") == 1);
+    press(LEFT);
+    assert(number("flag") == 0);
+    press(RIGHT);
+    assert(number("flag") == 1);
+
+    slider("choice", "0 0 2");
+    assert(isThumb(0.5f) && findDraw("1,00"));
+    clickAt(190, 105);
+    assert(!strcmp(Dvar_GetVariantString("choice"), "high"));
+
+    slider("1-lod", "0 0 1");
+    assert(isThumb(0) && findDraw("0,00"));
+    clickAt(190, 105);
+    assert(number("lod") == 0);
+
+    slider("300-pair[0]/100", "0 0 3");
+    assert(findDraw("2,95"));
+    clickAt(106, 105);
+    assert(!strcmp(Dvar_GetVariantString("pair"), "300 285"));
+
+    /* Every step of a short range of whole numbers can be reached. */
+    slider("few", "0 0 5");
+    for (int i = 2; i >= 0; i--) {
+        press(LEFT);
+        assert(number("few") == i);
+    }
+    press(LEFT);
+    assert(number("few") == 0);
+    for (int i = 1; i <= 5; i++) {
+        press(RIGHT);
+        assert(number("few") == i);
+    }
+
+    /* Dragging the thumb. */
+    slider("time/1000", "0 0 30");
+    press(LEFT);
+    Dvar_SetFromStringByName("time", "0");
+    point(106, 105);
+    Menu_HandleKey(dc, Menu_GetFocused(dc), MOUSE1, 1);
+    point(190, 105);
+    paint();
+    assert(number("time") == 30000);
+    Menu_HandleKey(dc, Menu_GetFocused(dc), MOUSE1, 0);
+    point(150, 105);
+    paint();
+    assert(number("time") == 30000);
+
+    /* Names that are no number: the item shows 0 and changes nothing. */
+    char longName[300], before[64];
+    memset(longName, 'x', sizeof(longName));
+    strcpy(longName + 290, "[1]");
+    const char *const wrong[] = {"pair", "pair/2", "pair[2]", "pair[-1]", "pair[99999999999999999999]", "plain[0]", "none[1]",
+                                 "none/3", "1-none", "[1]", "/", "1e999-lod", "opened/2", "", longName};
+    strcpy(before, Dvar_GetVariantString("pair"));
+    int dvars = dvarCount;
+    for (int i = (int)(sizeof(wrong) / sizeof(wrong[0])) - 1; i >= 0; i--) {
+        int index;
+        const dvar_t *dvar = UI_Cod2xItemDvar(wrong[i], &index);
+        slider(wrong[i], "0 0 1");
+        /* A plain name of several numbers stays with the game, which reads the first and sets them all. */
+        if (!strcmp(wrong[i], "pair")) {
+            assert(dvar == Dvar_FindVar("pair") && index == -1);
+            continue;
+        }
+        assert(!dvar && isThumb(0));
+        clickAt(190, 105);
+        press(RIGHT);
+        point(110, 205);
+        press(13);
+        typeText("5");
+        press(27);
+        assert(!strcmp(before, Dvar_GetVariantString("pair")) && dvarCount == dvars);
+    }
+    slider("time/0", "0 0 30000");   /* divided by 1 */
+    assert(isThumb(1));
+    slider("lod/1e-45", "0 0 1");
+    slider("lod", "3 3 3");
+    assert(isThumb(0));
+
+    int index;
+    assert(UI_Cod2xItemDvar("300-pair[1]/100", &index) == Dvar_FindVar("pair") && index == 1);
+    assert(UI_Cod2xItemDvar("time/1000", &index) == Dvar_FindVar("time") && index == -1);
+    assert(UI_Cod2xItemDvar("plain", &index) == Dvar_FindVar("plain") && index == -1);
+#else
+    (void)names;
+#endif
+}
+
+/* ---- Edit fields ----------------------------------------------------------------------- */
+
+#if ON
+/* The label is 30 units wide at 100, so the value starts at 138. */
+static void field(const char *kind, const char *value, const char *extra)
+{
+    static char text[2048];
+    reset();
+    Dvar_SetFromStringByName("edit", value);
+    Dvar_SetFromStringByName("other", "abc");
+    snprintf(text, sizeof(text),
+             "menudef { name main fullscreen 1 rect 0 0 640 480 0 0 onOpen { %s } "
+             "itemdef { name e type %s rect 100 100 300 20 0 0 visible 1 textscale 1 text \"^1Nam\" dvar edit %s "
+             "accept { setdvar accepted 1 ; } } "
+             "itemdef { name n type 4 rect 100 200 300 20 0 0 visible 1 textscale 1 dvar other } "
+             "itemdef { name b type 1 rect 100 300 300 20 0 0 visible 1 textscale 1 text button } }",
+             strstr(extra, "FOCUS") ? "setfocus e ;" : "", kind, strstr(extra, "FOCUS") ? "" : extra);
+    assert(load(text));
+    Menus_OpenByName(dc, "main");
+    paint();
+}
+static const char *value(void) { return Dvar_GetString("edit"); }
+static int cursor(void) { return named("e")->cursorPos[0]; }
+
+static void testEdit(void)
+{
+    /* A click puts the cursor at the nearest place; codes show as characters. */
+    field("4", "^1Name", "");
+    const draw_t *draw = findDraw("^");
+    assert(draw && draw->x == 138 && findDraw("1Name")->x == 148 && findDraw("^1Nam"));
+    clickAt(138 + 31, 105);
+    assert(g_editingField && cursor() == 3 && !overstrike);
+    paint();
+    draw = findDraw("1Name");
+    assert(draw->cursor == 2 && draw->cursorChar == '|' && findDraw("^")->cursor == -1);
+    typeText("x");
+    assert(!strcmp(value(), "^1Nxame") && cursor() == 4);
+    press(LEFT);
+    press(LEFT);
+    press(LEFT);
+    assert(cursor() == 1);
+    press(LEFT);
+    press(LEFT);
+    assert(cursor() == 0);
+    paint();
+    assert(findDraw("^")->cursor == 0);
+    press(RIGHT);
+    assert(cursor() == 1);
+    press(DEL);
+    assert(!strcmp(value(), "^Nxame") && cursor() == 1);
+    press(K_CHAR | 8);
+    assert(!strcmp(value(), "Nxame") && cursor() == 0);
+    press(K_CHAR | 8);
+    assert(!strcmp(value(), "Nxame") && cursor() == 0);
+    press(INS);
+    assert(!overstrike);
+    typeText("y");
+    assert(!strcmp(value(), "yNxame"));
+    press(K_END);
+    assert(cursor() == 6);
+    press(DEL);
+    press(RIGHT);
+    assert(cursor() == 6 && !strcmp(value(), "yNxame"));
+    paint();
+    assert(findDraw("yNxame")->cursor == 6);
+    press(K_HOME);
+    assert(cursor() == 0);
+    press(KP_LEFT);   /* a keypad key that types a digit moves nothing */
+    press(0xc1);
+    assert(cursor() == 0 && !strcmp(value(), "yNxame"));
+    clickAt(138 + 500 - 300, 105);   /* behind the text, while editing */
+    assert(g_editingField && cursor() == 6);
+    clickAt(100, 105);
+    assert(cursor() == 0);
+    char full[256];
+    memset(full, 'f', 255);
+    full[255] = 0;
+    Dvar_SetFromStringByName("edit", full);
+    typeText("a");
+    assert(!strcmp(value(), full));
+    Dvar_SetFromStringByName("edit", "yNxame");
+    Dvar_SetFromStringByName("accepted", "0");
+    press(KP_ENTER);
+    assert(!g_editingField && number("accepted") == 1);
+
+    /* ENTER and a script put it behind the text. */
+    press(13);
+    assert(g_editingField && cursor() == 6);
+    press(27);
+    assert(!g_editingField);
+    field("4", "abc", "FOCUS");
+    assert(g_editingField && cursor() == 3);
+
+    /* Codes of CoD2x and doubled ones are characters too. */
+    field("4", "$1a^^11b", "");
+    assert(findDraw("$")->x == 138 && findDraw("1a^")->x == 148 && findDraw("^")->x == 178 && findDraw("11b")->x == 188);
+
+    /* A text longer than the field: the end shows, and a click counts from what shows. */
+    field("4", "0123456789", "maxPaintChars 4");
+    assert(findDraw("0123"));
+    press(DOWN);
+    point(110, 105);
+    press(13);
+    paint();
+    assert(cursor() == 10 && findDraw("6789")->cursor == 4);
+    clickAt(138 + 10, 105);
+    assert(cursor() == 7);
+    paint();
+    assert(findDraw("6789")->cursor == 1);
+    press(K_HOME);
+    paint();
+    assert(findDraw("0123")->cursor == 0);
+    for (int i = 0; i < 5; i++)
+        press(RIGHT);
+    paint();
+    assert(findDraw("1234")->cursor == 4);
+
+    /* maxChars, and moving on to the next field when it is full. */
+    field("4", "ab", "maxChars 3");
+    press(DOWN);
+    point(110, 105);
+    press(13);
+    typeText("cd");
+    assert(!strcmp(value(), "abc") && cursor() == 3);
+    field("4", "ab", "maxChars 3 maxCharsGotoNext");
+    point(110, 105);
+    press(13);
+    typeText("cXY");
+    assert(!strcmp(value(), "abc") && !strcmp(Dvar_GetString("other"), "abcXY"));
+    press(9);
+    press(UP);
+    press(UP);
+    typeText("!");
+    assert(g_editingField);
+
+    /* What each kind of field takes. */
+    field("9", "1", "");
+    point(110, 105);
+    press(13);
+    typeText("2");
+    assert(!strcmp(value(), "12") && g_editingField);
+    typeText("x");
+    assert(!strcmp(value(), "12") && !g_editingField);
+    field("18", "a", "");
+    point(110, 105);
+    press(13);
+    typeText("b");
+    assert(!strcmp(value(), "aB"));
+    field("16", "a", "");
+    point(110, 105);
+    press(13);
+    typeText("/b");
+    assert(!strcmp(value(), "ab"));
+    field("17", "1", "");
+    point(110, 105);
+    press(13);
+    typeText("2,5");
+    assert(!strcmp(value(), "12.5"));
+
+    /* Typed bytes above 127 are characters like any other. */
+    field("4", "a", "");
+    point(110, 105);
+    press(13);
+    typeText("\x9b\xbf\xb7");
+    assert(!strcmp(value(), "a\x9b\xbf\xb7") && g_editingField);
+
+    /* The text changes under the cursor. */
+    field("4", "0123456789", "");
+    point(110, 105);
+    press(13);
+    Dvar_SetFromStringByName("edit", "ab");
+    paint();
+    press(K_CHAR | 8);
+    assert(!strcmp(value(), "a") && cursor() == 1);
+
+    /* A very long value, and typing at its end. */
+    char longValue[990];   /* the game sets no longer one */
+    memset(longValue, '^', sizeof(longValue));
+    longValue[989] = 0;
+    field("4", longValue, "");
+    point(110, 105);
+    press(13);
+    typeText("a");   /* typing stops at 255 */
+    assert(strlen(value()) == 989 && cursor() == 989);
+    press(K_CHAR | 8);
+    assert(strlen(value()) == 988 && cursor() == 988);
+    clickAt(300, 105);
+    paint();
+}
+#endif
+
+/* ---- Broken files ------------------------------------------------------------------------ */
+
+static void useAll(void)
+{
+    static const int keys[] = {MOUSE1, 13, 'a' | K_CHAR, '1' | K_CHAR, 8 | K_CHAR, LEFT, RIGHT, UP, DOWN, DEL, K_HOME, K_END, 9,
+                               0xcd, 0xce, 0xa3, 0xa4, MOUSE2, 0xca, KP_ENTER, 'x', 27, 9, 13, 9, 13, 9, 13};
+    jmp_buf outer;
+    memcpy(outer, drop, sizeof(drop));
+    if (setjmp(drop)) {
+        memcpy(drop, outer, sizeof(drop));
+        return;
+    }
+    for (int i = 0; i < dc->menuCount; i++) {
+        menuDef_t *menu = dc->Menus[i];
+        if (dc->openMenuCount >= 15)
+            Menus_CloseAll(dc);
+        if (!menu->window.name || !Menus_OpenByName(dc, menu->window.name))
+            continue;
+        paint();
+        for (int j = 0; j < (int)(sizeof(keys) / sizeof(keys[0])); j++) {
+            if (j % 5 == 0 && menu->itemCount) {
+                const itemDef_t *at = menu->items[(j / 5) % menu->itemCount];
+                point((int)fmaxf(0, fminf(640, at->window.rect[0].x + 2)), (int)fmaxf(0, fminf(480, at->window.rect[0].y + 2)));
+            }
+            press(keys[j]);
+            paint();
+        }
+    }
+    memcpy(drop, outer, sizeof(drop));
+}
+
+static void testBroken(void)
+{
+    static const struct { const char *text; const char *message; } broken[] = {
+        {"menudef { name a rect 0 0 9 9 0 0", "end of file inside menu"},
+        {"menudef { name a itemdef { name i", "end of file inside menu item"},
+        {"menudef { name a itemdef { name i text x", "end of file inside menu item"},
+        {"menudef { rect 0 0 9 9 0 0 }", "menu has no name"},
+        {"menudef { name a rect 0 0 nine 9 }", "expected float but found nine"},
+        {"menudef { name a itemdef { type x } }", "expected integer but found x"},
+        {"menudef { name a nosuchword 1 }", "unknown menu keyword nosuchword"},
+        {"menudef { name a itemdef { nosuchword 1 } }", "unknown menu item keyword nosuchword"},
+        {"menudef { name a onOpen { play x", "couldn't parse menu keyword onOpen"},
+        {"menudef { name a itemdef { type 12 dvarStrList { a b c", "couldn't parse menu item keyword dvarStrList"},
+#if ON
+        {"menudef { name a soundLoopDvar", "couldn't parse menu keyword soundLoopDvar"},
+        {"menudef { name a soundLoopDvar loop", "couldn't parse menu keyword soundLoopDvar"},
+        {"menudef { name a soundLoopDvar loop ,", "couldn't parse menu keyword soundLoopDvar"},
+        {"menudef { name a soundLoopDvar loop }", "couldn't parse menu keyword soundLoopDvar"},
+        {"menudef { name a soundLoopDvar loop , }", "couldn't parse menu keyword soundLoopDvar"},
+        {"menudef { name a soundLoopDvar { loop music } }", "couldn't parse menu keyword soundLoopDvar"},
+#endif
+    };
+    for (int i = 0; i < (int)(sizeof(broken) / sizeof(broken[0])); i++) {
+        reset();
+        load(broken[i].text);
+        if (!said(broken[i].message)) {
+            fprintf(stderr, "%s\n-> %s%s\n", broken[i].text, messages, dropped);
+            assert(!"the game's message is missing");
+        }
+        if (ON)   /* the game's own menus break when nothing can take the focus */
+            useAll();
+    }
+
+    /* Very long values: a word ends in the reader's own message, a script in the game's. */
+    char *text = malloc(70000);
+    static const char *const words[] = {
+        "menudef { name ", "menudef { name a rect 0 0 9 9 0 0 visible 1 background ", "menudef { name a itemdef { visible 1 text ",
+        "menudef { name a itemdef { type 4 visible 1 dvar ",
+#if ON
+        "menudef { name a visible 1 soundLoopDvar ", "menudef { name a visible 1 soundLoopDvar loop ",
+        "menudef { name a itemdef { type 10 visible 1 dvarFloat ",
+#endif
+        "menudef { name a onOpen { setdvar x "};
+    static const int lengths[] = {63, 64, 127, 128, 255, 256, 1000, 1018, 1019, 1020, 1021, 1022, 1023, 1024, 1025, 5000, 60000};
+    for (int i = 0; i < (int)(sizeof(words) / sizeof(words[0])); i++)
+        for (int j = 0; j < (int)(sizeof(lengths) / sizeof(lengths[0])); j++)
+            for (int quoted = 0; quoted < 2; quoted++) {
+                char *end = text + sprintf(text, "%s%s", words[i], quoted ? "\"" : "");
+                memset(end, 'q', (size_t)lengths[j]);
+                sprintf(end + lengths[j], "%s 0 0 1 } } }", quoted ? "\"" : "");
+                reset();
+                load(text);
+                if (ON)
+                    useAll();
+                assert(ui.guard == 0x5a5a5a5a);
+            }
+    free(text);
+}
+
+/* Files a mod or a server could send to break the game. "hostile <n>" runs one alone, which
+   with the switch off shows what the game's own code does with it. */
+static int testHostile(int only)
+{
+    static char big[5001];
+    static const struct { const char *what; const char *text; } files[] = {
+        {"no item can take the focus", "menudef { name a itemdef { rect 1 1 200 90 0 0 decoration visible 1 type 1 text x } }"},
+        {"a text file longer than its room", "menudef { name a itemdef { rect 1 1 200 90 0 0 visible 1 textfile \"big.txt\" } }"},
+        {"a list for an edit field", "menudef { name a itemdef { rect 1 1 200 90 0 0 visible 1 type 4 dvar x type 12 dvarStrList { a 1 b 2 c 3 d 4 e 5 } } }"},
+        {"numbers for an edit field", "menudef { name a itemdef { rect 1 1 200 90 0 0 visible 1 type 4 dvar x type 12 dvarFloatList { a 1 b 2 c 3 d 4 e 5 } } }"},
+        {"an edit field that turns into a list", "menudef { name a itemdef { rect 1 1 200 90 0 0 visible 1 type 4 dvar x maxChars 9 type 12 } }"},
+        {"an edit field that turns into a choice", "menudef { name a itemdef { rect 1 1 200 90 0 0 visible 1 type 4 dvar x maxChars 9 type 13 } }"},
+        {"a list that turns into an edit field", "menudef { name a itemdef { rect 1 1 200 90 0 0 visible 1 type 12 dvar x dvarStrList { a 1 } type 4 } }"},
+        {"a list box that turns into a slider", "menudef { name a itemdef { rect 1 1 200 90 0 0 visible 1 type 6 dvar x feeder 1 type 10 } }"},
+        {"a slider that turns into a list box", "menudef { name a itemdef { rect 1 1 200 90 0 0 visible 1 dvarFloat x 0 0 1 type 6 } }"},
+        {"a choice without its dvar", "menudef { name a itemdef { rect 1 1 200 90 0 0 visible 1 type 13 dvar x dvarEnumList nosuchdvar } }"},
+        {"a choice without a list", "menudef { name a itemdef { rect 1 1 200 90 0 0 visible 1 type 13 dvar x } }"},
+        {"a list without its values", "menudef { name a itemdef { rect 1 1 200 90 0 0 visible 1 type 12 } }"},
+        {"a list without a dvar", "menudef { name a itemdef { rect 1 1 200 90 0 0 visible 1 type 12 dvarStrList { a 1 b 2 } } }"},
+        {"a list of 40", "menudef { name a itemdef { rect 1 1 200 90 0 0 visible 1 type 12 dvar x dvarStrList { a a a a a a a a a a a a a a a a a a a a "
+                         "a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a } } }"},
+        {"fields of no length", "menudef { name a itemdef { rect 1 1 200 90 0 0 visible 1 type 4 dvar x maxChars -5 maxPaintChars -7 } }"},
+        {"a field of the greatest length", "menudef { name a itemdef { rect 1 1 200 90 0 0 visible 1 type 4 dvar x maxChars 2147483647 maxPaintChars 2147483647 } }"},
+        {"a picture named by no dvar", "menudef { name a itemdef { visible 1 style 6 rect 0 0 9 9 0 0 } }"},
+        {"a slider without a dvar", "menudef { name a itemdef { rect 1 1 200 90 0 0 visible 1 type 10 maxChars 1 } }"},
+        {"a yes or no without a dvar", "menudef { name a itemdef { rect 1 1 200 90 0 0 visible 1 type 11 } }"},
+        {"a field without a dvar", "menudef { name a itemdef { rect 1 1 200 90 0 0 visible 1 type 4 } }"},
+        {"a key without a dvar", "menudef { name a itemdef { rect 1 1 200 90 0 0 visible 1 type 14 } }"},
+        {"a list box of nothing", "menudef { name a itemdef { visible 1 type 6 rect 0 0 0 0 0 0 } }"},
+        {"a list box of empty rows", "menudef { name a itemdef { visible 1 type 6 feeder 1 rect 0 0 90 90 0 0 elementheight 0 elementwidth 0 } }"},
+        {"a wide list box of empty rows", "menudef { name a itemdef { visible 1 type 6 feeder 1 rect 0 0 90 90 0 0 elementheight 0 elementwidth 0 horizontalscroll } }"},
+        {"a list box of columns", "menudef { name a itemdef { visible 1 type 6 feeder 1 rect 0 0 90 90 0 0 elementheight 9 columns 99 1 1 -1 } }"},
+        {"fewer than no columns", "menudef { name a itemdef { visible 1 type 6 feeder 1 rect 0 0 90 90 0 0 elementheight 9 columns -9 } }"},
+        {"a type that is none", "menudef { name a itemdef { rect 1 1 200 90 0 0 visible 1 type -28 dvar x } itemdef { rect 1 1 200 90 0 0 visible 1 type 999 dvar x } }"},
+        {"scripts for an item that is none", "menudef { name a onOpen { openforgametype \"%s\" ; closeforgametype \"%s\" ; setitemcolor x forecolor 1 1 1 1 ; "
+                                             "setbackground x ; setcolor forecolor 1 1 1 1 ; setfocusbydvar x ; setfocus x ; } onESC { openforgametype a ; } }"},
+        {"a menu that opens itself", "menudef { name a onOpen { open a ; } }"},
+        {"menus that open each other", "menudef { name a onOpen { open b ; } } menudef { name b onOpen { open a ; } }"},
+    };
+    const int count = (int)(sizeof(files) / sizeof(files[0]));
+    memset(big, 'b', sizeof(big) - 1);
+    for (int i = only < 0 ? 0 : only; i < (only < 0 ? count : only + 1) && i < count; i++) {
+        reset();
+        fprintf(only < 0 ? stdout : stderr, "%s%s\n", only < 0 ? "ok: " : "", files[i].what);
+        put(1, "big.txt", big);
+        Dvar_SetFromStringByName("x", "abc");
+        load(files[i].text);
+        useAll();
+    }
+    return count;
+}
+
+/* Random files made of the words a menu file knows. */
+static unsigned int seed;
+static int pick(int count) { seed = seed * 1103515245u + 12345u; return (int)((seed >> 8) % (unsigned int)count); }
+static const char *anyValue(void)
+{
+    static const char *const list[] = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "16", "17", "18", "19",
+        "-1", "-7", "31", "32", "255", "256", "-2147483648", "2147483647", "99999999999", "0.5", "-0.5", "1e30", "200", "\"\"", "x", "few",
+        "pair[1]", "pair[0]/0", "300-pair[0]/2", "time/1000", "1-lod", "choice", "\"^1a^^11\"", "\"@TEXT\"", "loop", "\"loop\", \"music\"", "a", "b",
+        "{ }", "{ a 1 b 2 ; c 3 }", "{ \"\" }", ",", "\"%s%n\"", "{ setfocus a ; open b ; }", "{ close a ; ingameopen b ; }", "{ setdvar x 99999 ; play loop ; }",
+        "{ transition a 1 1 1 1 2 2 2 2 0 0 ; }", "{ orbit a 1 1 1 1 0 ; hide a ; show b ; }", "{ setfocusbydvar x ; }", "{ fadein a ; fadeout b ; }",
+        "{ openforgametype \"%s\" ; }", "{ scriptMenuResponse x ; }", "{ execnowondvarintvalue x 1 y ; }", "{ setcolor backcolor 1 1 ; }"};
+    return list[pick((int)(sizeof(list) / sizeof(list[0])))];
+}
+static void testRandom(unsigned int from, int count)
+{
+    static const char *const itemWords[] = {"name", "text", "textfile", "group", "style", "type", "type", "type", "dvar", "dvar", "maxChars", "maxCharsGotoNext",
+        "maxPaintChars", "dvarFloat", "dvarStrList", "dvarFloatList", "dvarEnumList", "enableDvar", "dvarTest", "disableDvar", "showDvar", "hideDvar", "focusDvar",
+        "feeder", "elementwidth", "elementheight", "elementtype", "columns", "notselectable", "noscrollbars", "horizontalscroll", "wrapped", "autowrapped",
+        "textalign", "textalignx", "textaligny", "textscale", "textstyle", "textfont", "ownerdraw", "ownerdrawflag", "border", "bordersize", "decoration",
+        "action", "accept", "onFocus", "leaveFocus", "mouseEnter", "mouseExit", "mouseEnterText", "mouseExitText", "doubleclick", "execKey", "execKeyInt",
+        "special", "origin", "background", "cinematic", "focusSound", "textsavegame", "align", "backcolor", "forecolor", "bordercolor", "outlinecolor", "visible 1", "visible 1"};
+    static const char *const menuWords[] = {"onOpen", "onClose", "onESC", "soundLoop", "soundLoopDvar", "soundLoopDvar", "style", "border", "borderSize", "fullscreen",
+        "popup", "outOfBoundsClick", "execKey", "execKeyInt", "fadeClamp", "fadeCycle", "fadeAmount", "fadeInAmount", "blurWorld", "background", "ownerdraw",
+        "ownerdrawFlag", "legacySplitScreenScale", "focuscolor", "disablecolor", "cinematic"};
+    static char text[60000];
+    for (int run = 0; run < count; run++) {
+        char *end = text;
+        seed = from + (unsigned int)run * 7919u;
+        for (int menus = 1 + pick(3); menus > 0; menus--) {
+            end += sprintf(end, "menudef { name %c rect 0 0 640 480 0 0 visible 1\n", "ab"[pick(2)]);
+            for (int words = pick(4); words > 0; words--)
+                end += sprintf(end, "%s %s\n", menuWords[pick((int)(sizeof(menuWords) / sizeof(menuWords[0])))], anyValue());
+            for (int items = pick(6); items > 0; items--) {
+                end += sprintf(end, "itemdef { name %c rect %d %d %d %d 0 0 visible 1\n", "ab"[pick(2)], pick(600), pick(400), pick(200), pick(90));
+                for (int words = pick(12); words > 0; words--) {
+                    end += sprintf(end, "%s", itemWords[pick((int)(sizeof(itemWords) / sizeof(itemWords[0])))]);
+                    for (int values = pick(12) ? 1 : pick(5); values > 0; values--)
+                        end += sprintf(end, " %s", anyValue());
+                    *end++ = '\n';
+                    *end = 0;
+                }
+                end += sprintf(end, "}\n");
+            }
+            end += sprintf(end, "}\n");
+        }
+        if (!pick(8))
+            text[pick((int)(end - text))] = 0;
+        reset();
+        put(1, "x", "a short text");
+        Dvar_SetFromStringByName("x", "1");
+        load(text);
+        useAll();
+        assert(ui.guard == 0x5a5a5a5a);
+    }
+}
+
+int main(int argc, char **argv)
+{
+    for (int i = 0; i < 128; i++)
+        kinds.kinds[i] = isalnum(i) ? 0x500 : 0;
+    Com_InitThreadData(0);
+    Dvar_Init();
+    if (setjmp(drop)) {
+        fprintf(stderr, "unexpected error: %s\n", dropped);
+        return 1;
+    }
+    Dvar_RegisterInt("developer", 0, 0, 2, 0);
+    if (argc > 2 && !strcmp(argv[1], "hostile"))
+        return testHostile(atoi(argv[2])) > atoi(argv[2]) ? 0 : 9;
+    if (argc > 3 && !strcmp(argv[1], "random")) {
+        testRandom((unsigned int)atoi(argv[2]), atoi(argv[3]));
+        return 0;
+    }
+    testLimit();
+    testSoundLoop();
+    testNumbers();
+#if ON
+    testEdit();
+#endif
+    testBroken();
+#if ON
+    testHostile(-1);
+    testRandom(147, 3000);
+#endif
+    reset();
+    printf("PASS %d menus%s\n", MENUS, ON ? ", soundLoopDvar, slider names, edit fields, broken menu files" : ", broken menu files");
+    return 0;
+}
