@@ -83,10 +83,14 @@ src/PC/cgame_mp/cg_cod2x_lag147.inc
 tests/cod2x/test_hud147.c
 src/PC/server_mp/sv_cod2x_colors147.inc
 src/PC/server_mp/sv_cod2x_data147.inc
+src/PC/qcommon/cod2x_tune147.inc
+src/PC/ui_mp/ui_cod2x_tune147.inc
+src/win32/win_cod2x_benchmark147.h
 src/win32/win_cod2x_cores147.h
 src/win32/win_cod2x_cpu147.inc
 src/win32/win_cod2x_timer147.inc
 tests/cod2x/test_timer147.c
+tests/cod2x/test_tune147.c
 src/PC/client_mp/cl_cod2x_data147.c
 src/PC/client_mp/cl_cod2x_zpam147.inc
 src/PC/client_mp/cl_cod2x_join147.*

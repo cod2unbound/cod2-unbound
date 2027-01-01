@@ -155,3 +155,16 @@ static void Win_Cod2xCpuStop(void)
     cpu147.timer = NULL;
     cpu147.priority = cpu147.original = 0;
 }
+
+long long Win_Cod2xSampleTime(void)
+{
+    return Win_Cod2xNowUs();
+}
+
+unsigned Win_Cod2xAvailableModes(void)
+{
+    unsigned result = 1;
+    for (unsigned i = 1; i < 4; ++i)
+        if (cpu147.mask[i]) result |= 1u<<i;
+    return result;
+}

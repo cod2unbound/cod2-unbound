@@ -2301,7 +2301,12 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
     int msec, rawMsec, minMsec, maxMsec;
     qboolean useTimescale;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147 && COD2_WINDOWS_NATIVE && !defined(DEDICATED)
+    extern int Cod2x_Tuning(void);
+    if (com_fullyInitialized && (dvar_modifiedFlags & 1) && !Cod2x_Tuning()) {
+#else
     if (com_fullyInitialized && (dvar_modifiedFlags & 1)) {
+#endif
         dvar_modifiedFlags &= ~1;
 #if COD2_APPLE_SDK && defined(DEDICATED)
         /* Linux 1.3 Com_WriteConfiguration: one fixed file, no profile. */

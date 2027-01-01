@@ -127,6 +127,9 @@ extern void Com_Error(int, const char *, ...);
 
 #if defined(COD2_CODX_147) && COD2_CODX_147 && !defined(DEDICATED)
 #include "cod2x_news147.inc"
+#if COD2_WINDOWS_NATIVE
+#include "cod2x_tune147.inc"
+#endif
 #endif
 static const dvar_t *thirdPersonMode, *debugBullets;
 /* The CoD2x release whose client behaviour this implements. */
@@ -361,6 +364,7 @@ void Cod2x_FeaturesInit(void)
     Dvar_RegisterInt("com_priority", 0, 0, 2, 0x1001);
     Dvar_RegisterInt("com_frameSleepType", 0, 0, 2, 0x1001);
     Dvar_RegisterInt("ui_fpstune", 0, 0, 3, 0);
+    Cmd_AddCommand("fpstune", TuneCommand147);
 #endif
 #endif
     CG_Cod2xSpectatorInit();

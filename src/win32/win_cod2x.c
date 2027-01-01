@@ -721,6 +721,8 @@ void Cod2xNative_Init(void)
 void Cod2xNative_Frame(void)
 {
 #if defined(COD2_CODX_147) && COD2_CODX_147
+    extern void Cod2x_TuneFrame(void);
+    Cod2x_TuneFrame();
     Win_Cod2xTimerFrame();
     Win_Cod2xCpuFrame();
 #endif

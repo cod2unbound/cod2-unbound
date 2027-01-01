@@ -3862,6 +3862,9 @@ static void UI_REGPARM1 UI_BuildServerStatus(int force)
 #if COD2_HOSTED
 #include "ui_main_mp/01.inc"
 #endif
+#if defined(COD2_CODX_147) && COD2_CODX_147 && COD2_WINDOWS_NATIVE
+#include "ui_cod2x_tune147.inc"
+#endif
 void UI_Refresh(void)
 {
     int netSource;
@@ -3927,6 +3930,9 @@ void UI_Refresh(void)
 #if defined(COD2_CODX_147) && COD2_CODX_147
     UI_JoinFrame();
     UI_Cod2xRecordingsFrame(&uiInfo->uiDC);
+#if COD2_WINDOWS_NATIVE
+    UI_Cod2xTuneDraw();
+#endif
 #endif
     Menu_PaintAll(&uiInfo->uiDC);
 
