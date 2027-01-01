@@ -45,14 +45,20 @@ internal sealed partial class Window
         }
         if (access.Progress is not { } progress)
         {
-            var dialog = CampaignDialog("Single-player isn’t ready on this system");
-            string message = access.State == "damaged" ? "We couldn’t read your saved campaign. Your files haven’t changed."
-                : "You can still play multiplayer. Choose Launch on Home to open the game menu.";
-            gtk_container_add(gtk_dialog_get_content_area(dialog), Card(Text(message)));
+            string? reason = access.SaveProblem;
+            var dialog = CampaignDialog(reason is null ? "Single-player isn’t ready on this system" : "Checkpoint unavailable");
+            string message = reason is null ? "You can still play multiplayer. Choose Launch on Home to open the game menu."
+                : reason + " Load a saved game or start a new one. We’ll keep a copy of the old checkpoint.";
+            var label = Text(message);
+            gtk_label_set_max_width_chars(label, 55);
+            gtk_container_add(gtk_dialog_get_content_area(dialog), Card(label));
             DialogAction(dialog, "Close", -6);
+            if (reason is not null) DialogAction(dialog, "Open game menu", 1);
             gtk_widget_show_all(dialog);
-            gtk_dialog_run(dialog);
+            int answer = gtk_dialog_run(dialog);
             gtk_widget_destroy(dialog);
+            if (answer == 1 && reason is not null && !closed && !quitting && !launcher.Game.Running)
+                _ = PlayCampaignAsync(process, ["--menu"]);
             return;
         }
         var menu = new CampaignMenu(progress);

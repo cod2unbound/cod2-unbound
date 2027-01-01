@@ -43,13 +43,16 @@ public sealed partial class HomePage
             }
             if (access.Progress is not { } progress)
             {
+                string? reason = access.SaveProblem;
                 var problem = new ContentDialog
                 {
-                    XamlRoot = XamlRoot, Title = "Single-player isn’t ready on this system", CloseButtonText = "Close"
-                }.WithSymbol("FluentPerson", access.State == "damaged"
-                    ? "We couldn’t read your saved campaign. Your files haven’t changed."
-                    : "You can still play multiplayer. Choose Launch on Home to open the game menu.");
-                await problem.ShowSheetAsync();
+                    XamlRoot = XamlRoot, Title = reason is null ? "Single-player isn’t ready on this system" : "Checkpoint unavailable",
+                    CloseButtonText = "Close", PrimaryButtonText = reason is null ? "" : "Open game menu"
+                }.WithSymbol("FluentPerson", reason is null
+                    ? "You can still play multiplayer. Choose Launch on Home to open the game menu."
+                    : reason + " Load a saved game or start a new one. We’ll keep a copy of the old checkpoint.");
+                if (await problem.ShowSheetAsync() == ContentDialogResult.Primary && reason is not null && IsLoaded)
+                    shell.StartCampaign(process, ["--menu"]);
                 return;
             }
             var choice = await CampaignChoiceAsync(progress);

@@ -52,6 +52,14 @@ public sealed record CampaignAccess(string State, CampaignProgress? Progress = n
     public static bool Enabled(string? setting) => setting == "1";
     public static CampaignAccess Unavailable { get; } = new("unavailable");
 
+    public string? SaveProblem => State switch
+    {
+        "damaged" => "We couldn’t read your last checkpoint.",
+        "version" => "Your last checkpoint uses a different save format.",
+        "content" => "Your last checkpoint was made with different game files.",
+        _ => null
+    };
+
     public static string? PlayProblem(int exitCode) => exitCode switch
     {
         0 => null,
@@ -69,7 +77,7 @@ public sealed record CampaignAccess(string State, CampaignProgress? Progress = n
             var root = json.RootElement;
             if (root.GetProperty("version").GetInt32() != 1) return Unavailable;
             string? state = root.GetProperty("state").GetString();
-            if (state is "missing" or "damaged") return new(state);
+            if (state is "missing" or "damaged" or "version" or "content") return new(state);
             if (state != "ready") return Unavailable;
             var rows = root.GetProperty("missions");
             if (rows.GetArrayLength() != 27) return Unavailable;

@@ -13,6 +13,9 @@ internal static partial class Program
             Equal(true, CampaignAccess.PlayProblem(0) is null);
             Equal("Your checkpoint changed. Open single-player again to review it.", CampaignAccess.PlayProblem(27));
             Equal("Single-player is already running.", CampaignAccess.PlayProblem(28));
+            Equal(true, CampaignAccess.Unavailable.SaveProblem is null);
+            foreach (var state in new[] { "damaged", "version", "content" })
+                Equal(true, CampaignAccess.Read(Encoding.UTF8.GetBytes($$"""{"version":1,"state":"{{state}}"}""")).SaveProblem is not null);
             Equal(false, CampaignAccess.Enabled("true"));
             Equal(true, CampaignAccess.Enabled("1"));
             Equal("unavailable", CampaignAccess.Read("{"u8.ToArray()).State);
