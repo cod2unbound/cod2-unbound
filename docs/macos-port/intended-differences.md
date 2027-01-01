@@ -1254,12 +1254,12 @@ and their reviewed commit.
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
   "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
-  "wasm_reviewed": "254ceef93e10f018216ef25866503ed20a851c2b",
+  "wasm_reviewed": "34db0da4e7a9674af33a3a3344d1306a9e9f23a1",
   "wasm_source_reviews": [
     {
       "label": "Browser CoD2x wall materials",
       "base": "1e7947bd97f80a0eb2b2e76250a9241d8e17f212",
-      "reviewed": "c57042e4635cb80c2f8f2947db1a6ef8ceb65a73",
+      "reviewed": "34db0da4e7a9674af33a3a3344d1306a9e9f23a1",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/game_mp/g_weapon_mp.c",
@@ -1272,7 +1272,7 @@ and their reviewed commit.
     {
       "label": "Browser download text and HUD messages",
       "base": "1e7947bd97f80a0eb2b2e76250a9241d8e17f212",
-      "reviewed": "c57042e4635cb80c2f8f2947db1a6ef8ceb65a73",
+      "reviewed": "34db0da4e7a9674af33a3a3344d1306a9e9f23a1",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/client_mp/cl_box.c",
@@ -1487,7 +1487,7 @@ and their reviewed commit.
     {
       "label": "Browser game links and startup arguments",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "7c4e91e75b15eb1aab5e5094795fe0a6eb50f806",
+      "reviewed": "34db0da4e7a9674af33a3a3344d1306a9e9f23a1",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -2134,7 +2134,7 @@ and their reviewed commit.
     {
       "label": "Browser console toggle and menu keyboard input",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "7c4e91e75b15eb1aab5e5094795fe0a6eb50f806",
+      "reviewed": "34db0da4e7a9674af33a3a3344d1306a9e9f23a1",
       "dependencies": [
         "src/platform/macos_input_policy.h",
         "src/platform/macos_system.c",
@@ -2395,7 +2395,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x client controls, identity and match host",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "254ceef93e10f018216ef25866503ed20a851c2b",
+      "reviewed": "34db0da4e7a9674af33a3a3344d1306a9e9f23a1",
       "dependencies": [
         "src/web/seams/cod2x_runtime/01.inc",
         "src/PC/cgame_mp/cg_cod2x_spectator.c",
