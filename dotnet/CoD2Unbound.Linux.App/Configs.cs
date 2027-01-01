@@ -37,7 +37,7 @@ internal sealed partial class Window
         try
         {
             var studio = OpenStudio();
-            if (failedSetting is { } failed) return SettingRecovery(studio, failed);
+            if (failedSetting is { } failed) return SettingRecovery(studio, failed.Title);
             if (launcher.Desktop.Import is { } review)
                 return ConfigReview(studio, review);
             if (installedProfiles is { } profiles)
@@ -299,7 +299,8 @@ internal sealed partial class Window
             Task SetEffects(bool on)
             {
                 if (PictureEffects.Set(current, on) is { } document)
-                    SaveSetting(studio, current, document, "picture effects");
+                    SaveSetting(studio, current, document, "picture effects",
+                        on ? LinuxHistoryReview.EffectsOn : LinuxHistoryReview.EffectsOff);
                 return Task.CompletedTask;
             }
             var toggle = Switch(PictureEffects.Title, effects.On, SetEffects);

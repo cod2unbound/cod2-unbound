@@ -89,6 +89,22 @@ internal static class HistoryReviewCases
         var changed = store.Update(id, latest.Document.SetSetting("sensitivity", "4"), latest.Version, null, "External edit");
         Reject(() => stale.Restore(true), ConfigProfileFailure.Conflict);
         Check(store.Read(id).Version.Matches(changed.After), "newer disk version retained");
+
+        studio.Refresh();
+        var count = studio.State.History.Length;
+        foreach (bool on in new[] { false, true })
+        {
+            studio.SetDraft(PictureEffects.Set(studio.State.Current!, on)!);
+            string title = on ? "Turned on picture effects" : "Turned off picture effects";
+            studio.SaveSettingDraft(title);
+            var review = new LinuxHistoryReview(studio, catalog);
+            Check(review.Count == ++count && review.Rows(ConfigHistoryFilter.You).First().Title == title,
+                "one named history entry for the whole picture edit");
+        }
+        studio.SetDraft(studio.State.Current!.Document.SetSetting("sensitivity", "6"));
+        studio.SaveSettingDraft("Turned on picture effects SAMPLE_TEXT");
+        Check(new LinuxHistoryReview(studio, catalog).Rows(ConfigHistoryFilter.You).First().Title == "Edited loadout",
+            "a free-form summary cannot supply a title");
     }
 
     private static void Reject(Action action, ConfigProfileFailure expected)
