@@ -66,7 +66,9 @@ void SpOverlayTick(const SpMission *m, const SpClock *s, int list)
         hud.stance = m->world->playerStance;
         hud.stanceTime = s->tick;
     }
+    unsigned previous = hud.clock.selected;
     HudCompassTick(&hud.clock,ui,s->tick,show);
+    MessageTick(ui,s->tick,hud.clock.selected & ~previous);
     HudGearTick(&hud.gear,&m->inventory,s->tick,list);
     hud.tick = s->tick;
 }
@@ -181,12 +183,8 @@ static void HudObjectives(const itemDef_t *item, rectDef_t r, const SpPresentati
     for (int i = 0; i < SP_OBJECTIVES; ++i) {
         const SpObjective *o = ui->objectives+i;
         if (!*o->state || !strcmp(o->state,"invisible") || !strcmp(o->state,"empty")) continue;
-        const char *title = Local(o->text), *slot = strstr(title,"&&1");
         char line[1024];
-        if (slot && *o->argument) {
-            snprintf(line,sizeof(line),"%.*s%s%s",(int)(slot-title),title,o->argument,slot+3);
-            title = line;
-        }
+        const char *title = ObjectiveTitle(o->text,o->argument,line,sizeof(line));
         if (!*title) continue;
         const char *box = !strcmp(o->state,"done") ? "checkbox_done" :
                           hud.clock.selected & (1u<<i) ? "checkbox_current" : "checkbox_active";
