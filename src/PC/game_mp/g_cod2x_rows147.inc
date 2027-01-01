@@ -290,7 +290,8 @@ static void ScoreFrame(void)
             end |= 1ULL << i;
         if (followed[i] != level.clients[i].ps.clientNum) {
             followed[i] = level.clients[i].ps.clientNum;
-            scores.nextUpdate = 0;
+            if (boardTeams[boardMembership[i]].all)
+                G_Cod2xBoardSoon();
         }
     }
     if (!scores.columns)

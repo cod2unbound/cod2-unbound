@@ -210,6 +210,13 @@ static char ScoreVisibility(const char *s)
     return !I_stricmp(s, "team") ? 't' : !I_stricmp(s, "enemy") ? 'e' : 'a';
 }
 
+void G_Cod2xBoardSoon(void)
+{
+    unsigned wait = (unsigned)scores.nextUpdate-(unsigned)level.time;
+    if (wait <= 1000 && wait > 200)
+        scores.nextUpdate = (int)((unsigned)level.time+200);
+}
+
 static void ScoreSet(int slot, int layer)
 {
     if ((unsigned)slot >= 128)
@@ -239,11 +246,8 @@ static void ScoreSet(int slot, int layer)
         value.scale = layer ? -1 : 1000;
         if ((layer || icon) && BoardArgType(arg+2))
             value.scale = ScoreRange(Scr_GetFloat(arg+2)*1000., layer ? 0 : 100, 1000);
-        if (icon || layer) {
-            unsigned wait = (unsigned)scores.nextUpdate-(unsigned)level.time;
-            if (wait <= 1000 && wait > 200)
-                scores.nextUpdate = (int)((unsigned)level.time+200);
-        }
+        if (icon || layer)
+            G_Cod2xBoardSoon();
         scores.row[slot].values[i] = value;
         return;
     }

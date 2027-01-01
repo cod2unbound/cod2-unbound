@@ -175,7 +175,10 @@ void G_Cod2xBoardLeave(int slot)
     ActionLeave(slot);
     memset(scores.row+slot,0,sizeof(ScoreRow));
     boardRelations[slot] = 0;
-    scores.nextUpdate = 0;
+    /* A departed teammate should not force an immediate rebuild through BoardTeamsFrame. */
+    for (int i = 0; i < 64; ++i)
+        boardRelations[i] &= ~(1ULL << slot);
+    G_Cod2xBoardSoon();
     boardPlayerTeam[slot] = 0;
 }
 

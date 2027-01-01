@@ -248,10 +248,20 @@ static void testScores(void)
     assert(strstr(one,"1.2,e,,,Two:51:-::|0.1,t,,,One:50:2:flag1/500/ff0080:only+mates|-1.0,,allies,,::0::"));
     assert(strstr(two,"0.1,e,,ff0080.750,One:50:-:flag1/500/ff0080:") && !strstr(two,"only+mates"));
     assert(strstr(observer,"One:50:2:") && !strstr(observer,"only+mates"));
+    clients[0].ps.clientNum = 1;
+    int due = scores.nextUpdate;
+    G_Cod2xBoardFrame();
+    assert(scores.nextUpdate == due);
     clients[2].ps.clientNum = 0;
+    G_Cod2xBoardFrame();
+    assert(scores.nextUpdate == level.time + 200 && !strstr(observer,"only+mates"));
+    level.time += 200;
     G_Cod2xBoardFrame();
     assert(strstr(observer,"only+mates"));
     clients[2].ps.clientNum = 1;
+    G_Cod2xBoardFrame();
+    assert(strstr(observer,"only+mates"));
+    level.time += 200;
     G_Cod2xBoardFrame();
     assert(!strstr(observer,"only+mates") && strstr(observer,"ff0080.750"));
     clients[1].sess.sessionState = SESS_STATE_INTERMISSION;
@@ -276,6 +286,7 @@ static void testScores(void)
     args[1] = "Replacement";
     ScoreSave();
     G_Cod2xBoardLeave(0);
+    assert(scores.nextUpdate == level.time + 200);
     G_Cod2xBoardShutdown(1);
     G_Cod2xBoardFrame();
     assert(!*one && !*sent[0][COD2X_DATA_BOARD]);
