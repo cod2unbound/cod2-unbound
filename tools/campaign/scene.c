@@ -425,7 +425,10 @@ static void Publish(Journal *j, SpMission *m, SpPlayer *player)
     if (!j->requested) return;
     if (m->deferred == 1) {
         SpResult r = SpStageCheckpoint(&j->save,m,player);
-        if (r != SP_OK) j->failed = 1;
+        if (r != SP_OK) {
+            SpSaveWarning(m->checkpointTick,0);
+            j->failed = 1;
+        }
         else j->committed = 2;
         fprintf(stderr,"Checkpoint tick %u %s\n",m->checkpointTick,
                 r == SP_OK ? "staged" : SpMessage(r));
@@ -435,7 +438,10 @@ static void Publish(Journal *j, SpMission *m, SpPlayer *player)
                     SpWord(j->save.staged.data) : m->checkpointTick;
     SpResult r = SpFinishCheckpoint(j->home,&j->save,m,player,NULL);
     j->committed = r == SP_OK;
-    if (!j->committed) j->failed = 1;
+    if (!j->committed) {
+        SpSaveWarning(m->checkpointTick,0);
+        j->failed = 1;
+    }
     fprintf(stderr,"Checkpoint tick %u %s\n",tick,
             r == SP_OK ? "saved" : SpMessage(r));
 }
@@ -876,6 +882,7 @@ int SpScene(int check, int headless)
             SpResult r = SpRecordInput(&journal.save.inputs,host->state.tick,&saved);
             if (r != SP_OK) {
                 fprintf(stderr,"Campaign recording suspended. %s\n",SpMessage(r));
+                SpSaveWarning(host->state.tick,1);
                 journal.disabled = 1;
                 if (check) ok = 0;
                 continue;

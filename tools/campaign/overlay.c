@@ -26,8 +26,19 @@ static FontHandle font;
 static MaterialHandle white;
 static float sx, sy;
 static const float gold[] = {1,.86f,.52f,1}, light[] = {1,1,1,1};
+static unsigned warningUntil;
+static int recordingSuspended;
+
+void SpSaveWarning(unsigned tick, int suspended)
+{
+    warningUntil = tick + 6000 / SP_TICK_MS;
+    recordingSuspended = suspended;
+}
+
 void SpOverlayInit(void)
 {
+    warningUntil = 0;
+    recordingSuspended = 0;
     font = re.RegisterFont("fonts/normalFont", 3);
     white = CL_RegisterMaterial("white", 7);
     sx = cls.vidConfig.width / 640.f;
@@ -446,6 +457,12 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
     if (presentation) {
         Subtitle(f->state.tick,1);
         return;
+    }
+    if (f->state.tick < warningUntil) {
+        const float shade[] = {0,0,0,.8f};
+        Rect(90,63,460,26,shade,white);
+        Text(recordingSuspended ? "Saving stopped. Restart the mission to save again." :
+             "Couldn't save this checkpoint.",320,81,.65f,gold,1);
     }
     if (mission->world->bodies[0].dead) {
         const float red[] = {.35f,0,0,.7f};

@@ -3,7 +3,8 @@
 #include "save_state.h"
 static unsigned saveSkill = 1;
 static int saving, outcome;
-static const char *lastRequest, *written, *prepared;
+static const char *lastRequest, *written, *prepared, *reportedFailure;
+static unsigned failureTick;
 static const unsigned char *profileSettings;
 static const char *destination;
 
@@ -96,6 +97,25 @@ void SpCheckpointCommitted(void)
 static int CheckpointSucceeded(void)
 {
     return written && written == mission.live.checkpoint;
+}
+
+/* The script polls this both to confirm a request and to decide whether
+   it may try another. A failed request must be seen as failed for the
+   entire first poll tick. Later polls may retry. Never mark it committed.
+   Replay follows the same branch from the recorded acknowledgement. */
+static int CheckpointReady(void)
+{
+    if (CheckpointSucceeded() || CheckpointPrepared())
+        return 1;
+    if (!saving || !mission.live.checkpoint)
+        return saving;
+    if (lastRequest != mission.live.checkpoint || mission.live.checkpointTick == host.state.tick)
+        return 0;
+    if (reportedFailure != lastRequest) {
+        reportedFailure = lastRequest;
+        failureTick = host.state.tick;
+    }
+    return host.state.tick != failureTick;
 }
 
 static int MissionArray(SpBuffer *out, const void *obj, const SpField *field)

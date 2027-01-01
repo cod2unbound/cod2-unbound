@@ -2034,7 +2034,7 @@ static void Touching(scr_entref_t ref)
    intro from saving while that script owns the save slot. */
 static void Saved(void)
 {
-    Scr_AddBool((saving && !mission.live.checkpoint) || CheckpointSucceeded() || CheckpointPrepared());
+    Scr_AddBool(CheckpointReady());
 }
 static void Checkpoint(void)
 {
