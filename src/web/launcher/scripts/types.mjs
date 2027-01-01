@@ -1,16 +1,20 @@
-// The compiler accepts explicit any even under strict mode. Visit type nodes
+// TypeScript accepts explicit any even under strict mode. Use Vite's TS parser
 // so comments, user-facing text and identifiers named "any" stay legal.
-import ts from 'typescript';
+import {parseSync} from 'vite';
 
 export function checkTypes(path, source) {
   if (!/\.[cm]?tsx?$/.test(path)) return;
-  const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest);
+  const {program, errors} = parseSync(path, source);
+  if (errors.length) throw Error(path + ': ' + errors[0].message);
   function visit(node) {
-    if (node.kind === ts.SyntaxKind.AnyKeyword) {
-      const {line, character} = file.getLineAndCharacterOfPosition(node.getStart(file));
-      throw Error(`${path}:${line + 1}:${character + 1} has an explicit any type. Narrow unknown input before using it.`);
+    if (!node || typeof node !== 'object') return;
+    if (node.type === 'TSAnyKeyword') {
+      const prefix = source.slice(0, node.start);
+      const line = prefix.split('\n').length;
+      const column = prefix.length - prefix.lastIndexOf('\n');
+      throw Error(`${path}:${line}:${column} has an explicit any type. Narrow unknown input before using it.`);
     }
-    ts.forEachChild(node, visit);
+    for (const child of Object.values(node)) visit(child);
   }
-  visit(file);
+  visit(program);
 }
