@@ -14,14 +14,31 @@ const physicalProperty =
 const suppression =
   /(?:\/{2,}|\/\*+|^\s*\*|<!--)\s*(?:@ts-(?:ignore|expect-error|nocheck)|(?:eslint|oxlint)-disable|(?:prettier|oxfmt)-ignore)\b/i
 
+// These are the registry items documented in README.md. Other components in ui/ are authored here.
+const registry = new Set(
+  [
+    "checkbox",
+    "dialog",
+    "field",
+    "input",
+    "label",
+    "progress",
+    "separator",
+    "switch",
+    "tabs",
+    "textarea",
+    "toggle",
+    "toggle-group",
+  ].map((name) => `src/components/ui/${name}.tsx`)
+)
+
 export function checkSource(path, text) {
   if (path.startsWith("src/") && /\.[cm]?jsx?$/.test(path)) {
     throw Error(`${path} must use TypeScript.`)
   }
 
   // Registry components keep their upstream styles. The directive rule applies everywhere.
-  const checkStyles =
-    (path === "index.html" || path.startsWith("src/")) && !/^src\/components\/ui\/[^/]+\.tsx$/.test(path)
+  const checkStyles = (path === "index.html" || path.startsWith("src/")) && !registry.has(path)
   for (const [index, line] of text.split("\n").entries()) {
     if (suppression.test(line)) {
       throw Error(`${path}:${index + 1} contains a lint or type suppression.`)

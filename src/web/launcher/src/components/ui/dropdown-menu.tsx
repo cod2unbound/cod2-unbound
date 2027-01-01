@@ -34,7 +34,7 @@ function DropdownMenuContent({
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"
           className={cn(
-            "z-50 flex max-h-(--available-height) min-w-58 origin-(--transform-origin) flex-col overflow-y-auto rounded-banner glass bg-glass-solid p-[5px] text-[13px] text-foreground outline-none *:shrink-0 data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+            "z-50 flex max-h-(--available-height) min-w-58 origin-(--transform-origin) flex-col overflow-y-auto rounded-banner glass bg-glass-solid p-1.25 text-control text-foreground outline-none *:shrink-0 data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
             className
           )}
           {...props}
@@ -52,7 +52,7 @@ function DropdownMenuLabel({ className, ...props }: MenuPrimitive.GroupLabel.Pro
   return (
     <MenuPrimitive.GroupLabel
       data-slot="dropdown-menu-label"
-      className={cn("px-2.5 pt-1 pb-0.5 text-[11px] font-semibold text-tertiary", className)}
+      className={cn("px-2.5 pbs-1 pbe-0.5 text-caption font-semibold text-tertiary", className)}
       {...props}
     />
   )
@@ -73,7 +73,7 @@ function DropdownMenuRadioItem({ className, children, ...props }: MenuPrimitive.
   return (
     <MenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
-      className={cn(itemClass, "pl-2.5", className)}
+      className={cn(itemClass, "ps-2.5", className)}
       {...props}
     >
       <span className="flex w-3 justify-center" data-slot="dropdown-menu-radio-item-indicator">
@@ -90,7 +90,7 @@ function DropdownMenuCheckboxItem({ className, children, ...props }: MenuPrimiti
   return (
     <MenuPrimitive.CheckboxItem
       data-slot="dropdown-menu-checkbox-item"
-      className={cn(itemClass, "pl-2.5", className)}
+      className={cn(itemClass, "ps-2.5", className)}
       {...props}
     >
       <span className="flex w-3 justify-center" data-slot="dropdown-menu-checkbox-item-indicator">
@@ -107,7 +107,7 @@ function DropdownMenuSeparator({ className, ...props }: MenuPrimitive.Separator.
   return (
     <MenuPrimitive.Separator
       data-slot="dropdown-menu-separator"
-      className={cn("mx-2.5 my-[5px] h-px bg-separator", className)}
+      className={cn("mx-2.5 my-1.25 h-px bg-separator", className)}
       {...props}
     />
   )
@@ -119,7 +119,7 @@ function DropdownMenuShortcut({ className, ...props }: ComponentProps<"span">) {
     <span
       data-slot="dropdown-menu-shortcut"
       className={cn(
-        "ml-auto pl-6 text-[13px] tracking-[0.02em] text-muted-foreground group-data-highlighted/item:text-prominent-text/75 in-data-highlighted:text-prominent-text/75",
+        "ms-auto ps-6 text-control tracking-stencil text-muted-foreground group-data-highlighted/item:text-prominent-text/75 in-data-highlighted:text-prominent-text/75",
         className
       )}
       {...props}
