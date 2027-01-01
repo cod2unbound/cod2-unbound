@@ -170,7 +170,7 @@ struct CampaignSheet: View {
     @ViewBuilder private func pages(_ progress: CampaignProgress) -> some View {
         switch page {
         case .home:
-            SheetScaffold(icon: .symbol("person.fill"), title: progress.resume == nil ? "New game" : "Continue your campaign",
+            SheetScaffold(icon: .symbol("person.fill"), title: progress.homeTitle,
                           message: progress.resume == nil
                               ? "Start with the Soviet campaign. The game saves your progress at checkpoints."
                               : "Resume your campaign on this Mac.", actions: homeActions(progress)) {
@@ -236,7 +236,7 @@ struct CampaignSheet: View {
     private func homeActions(_ progress: CampaignProgress) -> [SheetAction] {
         var actions: [SheetAction] = [.cancel { model.dismissSheet() }]
         if progress.resume != nil || progress.missions.dropFirst().contains(where: { $0.unlocked }) {
-            actions.append(SheetAction(title: "Mission select") {
+            actions.append(SheetAction(title: CampaignProgress.missionSelectLabel) {
                 mission = progress.resume.flatMap { index in
                     progress.missions.indices.contains(index) && progress.missions[index].unlocked ? index : nil
                 } ?? 0
@@ -244,7 +244,7 @@ struct CampaignSheet: View {
             })
         }
         if progress.resume != nil {
-            actions.append(SheetAction(title: "New game") { mission = nil; page = .difficulty })
+            actions.append(SheetAction(title: CampaignProgress.newGameLabel) { mission = nil; page = .difficulty })
             actions.append(.primary("Continue") { start(progress, .resume) })
         } else {
             actions.append(.primary("Choose difficulty") { mission = nil; page = .difficulty })
