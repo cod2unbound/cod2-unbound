@@ -547,10 +547,10 @@ def main():
                 parser.error('Could not verify the menu after credits.')
             print('PASS campaign through credits')
             return 0
-        # A failed slot replay must leave Continue on the previous generation.
+        # A failed managed replay leaves Continue intact. Offer the other saves.
         env.pop('COD2_CAMPAIGN_LOAD_ERROR', None)
         if campaign:
-            if rc == 26 and campaign.loading:
+            if rc == 26 and not args.check and 'COD2_CAMPAIGN_PROFILE' in env:
                 env['COD2_CAMPAIGN_LOAD_ERROR'] = '1'
                 rc = 22
             campaign.loading = None

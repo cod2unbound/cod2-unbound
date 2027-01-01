@@ -135,6 +135,36 @@ class ScriptTests(unittest.TestCase):
             self.assertEqual(env['COD2_CAMPAIGN_SKILL'], '3')
             self.assertNotIn('COD2_CAMPAIGN_MENU', env)
 
+    def test_failed_continue_returns_to_the_menu_with_slots(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(play, 'run_client') as run, \
+             patch.object(play.progress, 'stock'), patch.object(play.window, 'Campaign') as factory, \
+             patch.dict(play.os.environ, {'COD2_MAC_SHADER_CACHE': folder}):
+            root = Path(folder)
+            args = self.launcher(root, '--campaign', 'continue')
+            menu = factory.return_value
+            menu.home = root/'local/window-profile'
+            menu.loading = None
+            menu.launcher_choice.return_value = ('custom', '1')
+            menu.manifest.return_value = b'menu'
+            menu.payload.return_value = b'stage'
+            calls = []
+            def client(cmd, home, payload, env):
+                calls.append((payload, env.copy()))
+                return subprocess.CompletedProcess(cmd, 26 if len(calls) == 1 else 0)
+            run.side_effect = client
+            with patch.object(sys, 'argv', args):
+                self.assertEqual(play.main(), 0)
+            self.assertEqual(len(calls), 2)
+            payload, env = calls[1]
+            self.assertEqual(payload, b'menu')
+            self.assertEqual(env['COD2_CAMPAIGN_MENU'], '1')
+            self.assertEqual(env['COD2_CAMPAIGN_LOAD_ERROR'], '1')
+            self.assertNotIn('COD2_CAMPAIGN_PROFILE', env)
+            self.assertNotIn('COD2_CAMPAIGN_READ_SLOT', env)
+            menu.manifest.assert_called_with(slots=True)
+            menu.advance.assert_not_called()
+            menu.choose.assert_not_called()
+
     def test_campaign_launcher_invalid(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(play.progress, 'stock') as stock, \
              patch.object(sys, 'stderr', StringIO()):

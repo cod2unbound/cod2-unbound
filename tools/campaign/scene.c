@@ -681,7 +681,7 @@ int SpScene(int check, int headless)
     if (headless && briefing) return 2;
     Journal journal = {.disabled = briefing || view.fixture};
     int loading = managed && getenv("COD2_CAMPAIGN_READ_SLOT");
-    if (!journal.disabled && !JournalStart(&journal,map)) return loading ? SP_MENU_LOAD_ERROR : 1;
+    if (!journal.disabled && !JournalStart(&journal,map)) return managed ? SP_MENU_LOAD_ERROR : 1;
     if (credits) journal.disabled = 1;
     SpSetLineTrace(SpLine);
     SpSetMaskedLine(SpLineMask);
@@ -757,7 +757,7 @@ int SpScene(int check, int headless)
         if (journal.save.state.size) {
             if (!Restore(&journal,&view,&player)) {
                 fprintf(stderr,"Campaign resume could not reconstruct the checkpoint.\n");
-                return loading ? SP_MENU_LOAD_ERROR : 1;
+                return managed ? SP_MENU_LOAD_ERROR : 1;
             }
             if (loading && SpPublish(journal.home,&journal.save) != SP_OK) {
                 fprintf(stderr,"Could not make the verified save the current checkpoint.\n");
