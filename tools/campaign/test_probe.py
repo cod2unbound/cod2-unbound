@@ -195,6 +195,23 @@ class ScriptTests(unittest.TestCase):
             menu.advance.assert_not_called()
             menu.choose.assert_not_called()
 
+    @unittest.skipIf(sys.platform == 'win32', 'The Windows client uses virtual roots')
+    def test_path_limits_before_replacing_a_checkpoint(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(play.progress, 'stock') as stock, \
+             patch.dict(play.os.environ, {'COD2_MAC_SHADER_CACHE': folder}):
+            root = Path(folder)
+            for place in ('--data', '--output'):
+                args = self.launcher(root, '--campaign', 'status')
+                args[args.index(place)+1] = str(root/('é'*80))
+                with patch.object(sys, 'argv', args), patch.object(sys, 'stdout', StringIO()) as out:
+                    self.assertEqual(play.main(), 0)
+                    self.assertEqual(json.loads(out.getvalue())['state'], 'unavailable')
+                args[-1:] = ['new', '--skill', '1']
+                with patch.object(sys, 'argv', args), patch.object(sys, 'stderr', StringIO()):
+                    with self.assertRaises(SystemExit):
+                        play.main()
+            stock.assert_not_called()
+
     def test_campaign_launcher_invalid(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(play.progress, 'stock') as stock, \
              patch.object(sys, 'stderr', StringIO()):

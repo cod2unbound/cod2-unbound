@@ -277,6 +277,17 @@ def run_client(cmd, home, payload, env, **options):
     return subprocess.run(cmd, input=payload, cwd=home, env=env, **options)
 
 
+def client_paths_fit(game, output):
+    # Account for the generated run name before a launcher choice can
+    # replace the active save. Windows maps the two roots to short aliases.
+    home = output/'campaign-XXXXXXXX'
+    if sys.platform == 'win32':
+        return (all(len(path.drive) == 2 and path.drive[1] == ':' for path in (game, home))
+                and len(str(output/'window-profile/slot-4').encode('utf-16-le')) <= 2*980
+                and len(str(game).encode('utf-16-le')) < 2*32767)
+    return all(len(os.fsencode(path)) < 160 for path in (game, home))
+
+
 def launcher_status(game, client, workers, profile):
     """Report one bounded object. Never send paths or diagnostics to the UI."""
     try:
@@ -366,9 +377,12 @@ def play(stack):
     parser.add_argument('--resume', metavar='RUN', help='Resume a verified checkpoint from a prior run directory under --output')
     mode.add_argument('--vehicle', action='store_true', help='Drive the tank in a separate silent test mission')
     args = parser.parse_args()
-    game = args.data.resolve()
+    # resolve() turns a mapped Windows drive into a network path. Keep the
+    # drive for the client and resolve separately for the containment check.
+    game = Path(os.path.abspath(args.data)) if sys.platform == 'win32' else args.data.resolve()
+    output = Path(os.path.abspath(args.output)) if sys.platform == 'win32' else args.output.resolve()
     workers = (args.workers or args.client.resolve().parent / 'campaign').resolve()
-    if args.output.resolve().is_relative_to(game):
+    if output.resolve().is_relative_to(game.resolve()):
         parser.error('choose a private output folder outside the game')
     if args.campaign:
         if (args.check or args.map or args.menu or args.check_profile or args.session or args.resume or
@@ -379,11 +393,16 @@ def play(stack):
                 (args.replace is not None and args.campaign not in ('select', 'new'))):
             parser.error('use a single launcher action with its mission and difficulty')
         if args.campaign == 'status':
-            profile = args.output.resolve()/'window-profile'
+            if not client_paths_fit(game, output):
+                print(json.dumps(dict(version=1, state='unavailable')))
+                return 0
+            profile = output/'window-profile'
             print(json.dumps(launcher_status(game, args.client, workers, profile)))
             return 0
     elif args.mission is not None or args.replace is not None:
         parser.error('--mission and --replace require a campaign action')
+    if not client_paths_fit(game, output):
+        parser.error('Choose shorter local paths for the game and campaign folders.')
     if args.drive_seed is not None and (not args.check or not args.drive or args.check_profile):
         parser.error('--drive-seed requires --check --drive')
     if args.protect_squad and (not args.check or not args.drive or args.session or args.check_profile):
@@ -436,9 +455,9 @@ def play(stack):
         if use_menu:
             if args.check_profile:
                 args.output.mkdir(parents=True, exist_ok=True)
-                profile = Path(tempfile.mkdtemp(prefix='check-', dir=args.output.resolve()))
+                profile = Path(tempfile.mkdtemp(prefix='check-', dir=output))
             else:
-                profile = args.output.resolve() / ('session-profile' if args.session else 'window-profile')
+                profile = output / ('session-profile' if args.session else 'window-profile')
             if profile.is_symlink():
                 parser.error('choose a private campaign profile')
             if not args.check and not lock_profile(stack, profile):
@@ -461,7 +480,7 @@ def play(stack):
     except (OSError, KeyError, ValueError, subprocess.TimeoutExpired) as exc:
         parser.error(str(exc))
     args.output.mkdir(parents=True, exist_ok=True)
-    home = Path(tempfile.mkdtemp(prefix='campaign-', dir=args.output.resolve()))
+    home = Path(tempfile.mkdtemp(prefix='campaign-', dir=output))
     env = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home),
                COD2_CAMPAIGN_HOME=str(home), COD2_CAMPAIGN_MAP=args.map,
                COD2X_TEST_SERVICE_URL='http://127.0.0.1:9',
@@ -494,7 +513,7 @@ def play(stack):
             choice = f'select {list(campaign.choices).index(selected)} {args.skill}'
         env['COD2_CAMPAIGN_SESSION'] = choice
     if args.resume:
-        prior = args.output.resolve() / args.resume
+        prior = output / args.resume
         if not re.fullmatch(r'campaign-[a-zA-Z0-9_-]+', args.resume) or prior.is_symlink() or not prior.is_dir():
             parser.error('expected a prior campaign run directory under --output')
         env['COD2_CAMPAIGN_RESUME'] = str(prior)
@@ -657,7 +676,7 @@ def play(stack):
             payload = catalogue(game, stage)
             if not stage.startswith(('movie_', 'slideshow_')):
                 payload = stock[4] + payload
-        home = Path(tempfile.mkdtemp(prefix='campaign-', dir=args.output.resolve()))
+        home = Path(tempfile.mkdtemp(prefix='campaign-', dir=output))
         env.update(HOME=str(home), CFFIXED_USER_HOME=str(home), COD2_CAMPAIGN_HOME=str(home))
     if args.check and not rc and not args.drive and not args.map.startswith(('movie_', 'slideshow_')):
         shots = sorted((home/'main/screenshots').glob('shot*.jpg'))

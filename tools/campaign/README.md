@@ -203,9 +203,11 @@ Build `campaign_client`. Keep the VM DLL beside the Windows
 executable. On Windows, put `--output` in a new private subdirectory
 of the client's game folder under `%LOCALAPPDATA%`. Check the folder
 name in [win_paths.c](../../src/win32/win_paths.c) for your build.
-Allow for the generated campaign folder and run name within the
-client's 159-byte path limit. The menu helpers can report a ready
-campaign even when the client would refuse a home outside that root.
+Windows uses wide paths and short virtual roots. Keep mapped drives
+in drive-letter form. The controller checks path lengths before
+replacing progress. The client also checks the Windows home location.
+On macOS and Linux, allow for the generated run name within the
+client's 159-byte limit for each path.
 The graphics path uses
 the game installation's Direct3D 9 shaders on those platforms.
 
