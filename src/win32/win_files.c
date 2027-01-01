@@ -126,7 +126,13 @@ FILE *Win_FileOpen(const char *path, const char *mode)
         /* A running client keeps the old archive handle when another
            installation atomically replaces its copy of the IWD. */
         const wchar_t *ext = wcsrchr(filename,L'.');
-        if (ext && !_wcsicmp(ext,L".iwd") && !strcmp(mode,"rb")) {
+        if (!strcmp(mode, "wbx")) {
+            /* Older CRTs can ignore the exclusive marker. A config backup
+               must never truncate a name already in use. */
+            HANDLE h = CreateFileW(filename, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
+            if (h == INVALID_HANDLE_VALUE) FileError();
+            else file = HistoryStream(h, _O_WRONLY, "wb");
+        } else if (ext && !_wcsicmp(ext,L".iwd") && !strcmp(mode,"rb")) {
             HANDLE h = CreateFileW(filename,GENERIC_READ,FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                                    NULL,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,NULL);
             if (h == INVALID_HANDLE_VALUE) FileError();

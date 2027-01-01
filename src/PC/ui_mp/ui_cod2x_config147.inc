@@ -389,7 +389,9 @@ static int ProfilePublish(const char *data, int size, char *backup)
         if (attempt == 31)
             return 0;
     }
-    snprintf(temporary, sizeof(temporary), "%s.tmp.%u.%u", profile.path, stamp, serial);
+    int n = snprintf(temporary, sizeof(temporary), "%s.tmp.%u.%u", profile.path, stamp, serial);
+    if (n < 0 || (size_t)n >= sizeof(temporary))
+        return 0;
     if (!ProfileNewFile(temporary, data, size))
         return 0;
     int ok = ProfileCurrent();
