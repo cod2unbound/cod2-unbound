@@ -139,9 +139,9 @@ function TagMark() {
 function tagLines(name: string): Array<string> {
   const words = (plainName(name) || "Player").toUpperCase().split(" ")
   const [first = "", ...rest] = words
-  return [first, rest.join(" ")]
-    .filter(Boolean)
-    .map((line) => (line.length > 8 ? `${line.slice(0, 7)}…` : line))
+  return [first, rest.join(" ")].flatMap((line) =>
+    line ? [line.length > 8 ? `${line.slice(0, 7)}…` : line] : []
+  )
 }
 
 function NameTag({ name }: { name: string }) {

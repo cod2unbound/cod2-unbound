@@ -174,7 +174,7 @@ type PressDescription = {
 /** What one press after the other does. */
 export function presses(draft: ChainDraft, words: ChainWords): PressDescription {
   const filled = (steps: ReadonlyArray<ChainStep>) =>
-    steps.filter(({ text }) => text.trim() !== "").map((step) => stepWords(step, words))
+    steps.flatMap((step) => (step.text.trim() === "" ? [] : [stepWords(step, words)]))
   if (draft.kind === "several") {
     return { lead: "One press:", parts: filled(draft.several), joiner: "then" }
   }
@@ -237,8 +237,10 @@ export function ownPart(draft: ChainDraft, read: ConfigProfileRead): ChainDetail
   })
   return {
     lines: [edit.document.bytes, edit.script]
-      .map((bytes) => latin1(bytes).trim())
-      .filter((text) => text !== "")
+      .flatMap((bytes) => {
+        const text = latin1(bytes).trim()
+        return text ? [text] : []
+      })
       .join("\n\n"),
     issues: edit.issues,
   }

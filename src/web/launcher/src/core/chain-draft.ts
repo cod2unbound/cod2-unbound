@@ -92,7 +92,7 @@ export function chainDraft({ id, key, name, behavior }: ConfigChain): ChainDraft
 }
 
 const commands = (steps: ReadonlyArray<ChainStep>, minimum: number, missing: string): Array<string> => {
-  const lines = steps.filter((step) => step.text.trim() !== "").map(stepCommand)
+  const lines = steps.flatMap((step) => (step.text.trim() === "" ? [] : [stepCommand(step)]))
   if (lines.length < minimum) {
     throw Error(missing)
   }

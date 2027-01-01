@@ -229,9 +229,9 @@ export function playerFigures({ numbers }: PagePlayer): ReadonlyArray<readonly [
     ["Team kills", numbers.teamKills],
   ]
   return [
-    ...figures
-      .filter(([, value]) => value !== null)
-      .map(([title, value]): [string, string] => [title, String(value)]),
+    ...figures.flatMap<[string, string]>(([title, value]) =>
+      value === null ? [] : [[title, String(value)]]
+    ),
     ["Shots", shots === null ? "–" : `${shots.atLeast ? "At least " : ""}${shots.value}`],
   ]
 }

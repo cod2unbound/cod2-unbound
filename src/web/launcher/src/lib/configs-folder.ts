@@ -97,9 +97,9 @@ export function listedFolder(files: Iterable<File>): ChosenFolder | null {
   ): ChosenFolder => ({
     name: title,
     async folder(wanted) {
-      const below = inside
-        .filter(({ path }) => path.length > 1 && path[0] === wanted)
-        .map(({ file, path }) => ({ file, path: path.slice(1) }))
+      const below = inside.flatMap(({ file, path }) =>
+        path.length > 1 && path[0] === wanted ? [{ file, path: path.slice(1) }] : []
+      )
       return below.length > 0 ? level(wanted, below) : null
     },
     file: async (wanted) => inside.find(({ path }) => path.length === 1 && path[0] === wanted)?.file ?? null,

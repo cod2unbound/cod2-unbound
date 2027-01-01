@@ -840,7 +840,7 @@ export class Hosting {
   private gotZpam(line: ZpamLine, version: string, paths: Array<string>) {
     this.zpamArchives.set(
       line,
-      paths.filter((path) => /^main\/[^/]+\.iwd$/i.test(path)).map((path) => path.slice("main/".length))
+      paths.flatMap((path) => (/^main\/[^/]+\.iwd$/i.test(path) ? [path.slice("main/".length)] : []))
     )
     this.setZpam(line, { at: "ready", version })
   }

@@ -499,16 +499,14 @@ function Result({
                 "Every value inside the game’s limits",
                 "Nothing that needs cheats",
                 "No repeats",
-                rules && `Nothing ${rules} would change`,
+                ...(rules ? [`Nothing ${rules} would change`] : []),
                 "No passwords or logins",
-              ]
-                .filter(Boolean)
-                .map((text) => (
-                  <span key={text} className="flex items-center gap-2.5 text-control">
-                    <CircleCheckIcon aria-hidden className="size-3.75 shrink-0 text-positive" />
-                    {text}
-                  </span>
-                ))}
+              ].map((text) => (
+                <span key={text} className="flex items-center gap-2.5 text-control">
+                  <CircleCheckIcon aria-hidden className="size-3.75 shrink-0 text-positive" />
+                  {text}
+                </span>
+              ))}
             <div className="flex-1" />
             <span className="t-help">A server can still apply rules of its own.</span>
           </div>

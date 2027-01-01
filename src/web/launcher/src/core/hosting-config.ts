@@ -226,7 +226,7 @@ function filledTemplate(template: string, lines: ReadonlyArray<ConfigLine>): str
       output.push(line)
     }
   }
-  const extra = lines.filter((line) => !written.has(line.name)).map((line) => render(line))
+  const extra = lines.flatMap((line) => (written.has(line.name) ? [] : [render(line)]))
   const start = output.lastIndexOf("map_rotate")
   output.splice(start < 0 ? output.length : start, 0, ...extra)
   if (!started) {

@@ -260,19 +260,20 @@ export function RemoveAllSheet({
             Looking at what is stored…
           </p>
         )}
-        {rows
-          .filter(({ there }) => there)
-          .map(({ title, value, save: canSave }) => (
-            <div key={title} className="flex min-h-9 items-center gap-3.5 px-4 py-1.5 text-control">
-              <span className="flex-1">{title}</span>
-              <span className="text-muted-foreground tabular-nums">{value}</span>
-              {canSave && (
-                <SheetButton size="sm" disabled={saving} onClick={() => void save()}>
-                  {saving ? "Saving…" : "Save to Computer…"}
-                </SheetButton>
-              )}
-            </div>
-          ))}
+        {rows.map(
+          ({ there, title, value, save: canSave }) =>
+            there && (
+              <div key={title} className="flex min-h-9 items-center gap-3.5 px-4 py-1.5 text-control">
+                <span className="flex-1">{title}</span>
+                <span className="text-muted-foreground tabular-nums">{value}</span>
+                {canSave && (
+                  <SheetButton size="sm" disabled={saving} onClick={() => void save()}>
+                    {saving ? "Saving…" : "Save to Computer…"}
+                  </SheetButton>
+                )}
+              </div>
+            )
+        )}
       </Group>
       {lastFour && (
         <Group inGlass>

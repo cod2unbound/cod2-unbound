@@ -149,26 +149,34 @@ export function jumpItems(source: JumpSource, typed: string): Array<JumpItem> {
     query === ""
       ? []
       : [
-          ...settingsPanes
-            .filter(({ label }) => matches(label))
-            .map(({ id, label }): JumpItem => ({
-              id: `pane-${id}`,
-              section: "Settings",
-              title: label,
-              detail: "Settings",
-              key: "",
-              target: { kind: "pane", pane: id },
-            })),
-          ...settingsRows
-            .filter(([title]) => matches(title))
-            .map(([title, pane]): JumpItem => ({
-              id: `row-${title}`,
-              section: "Settings",
-              title,
-              detail: `Settings › ${settingsPanes.find(({ id }) => id === pane)?.label ?? ""}`,
-              key: "",
-              target: { kind: "pane", pane },
-            })),
+          ...settingsPanes.flatMap<JumpItem>(({ id, label }) =>
+            matches(label)
+              ? [
+                  {
+                    id: `pane-${id}`,
+                    section: "Settings",
+                    title: label,
+                    detail: "Settings",
+                    key: "",
+                    target: { kind: "pane", pane: id },
+                  },
+                ]
+              : []
+          ),
+          ...settingsRows.flatMap<JumpItem>(([title, pane]) =>
+            matches(title)
+              ? [
+                  {
+                    id: `row-${title}`,
+                    section: "Settings",
+                    title,
+                    detail: `Settings › ${settingsPanes.find(({ id }) => id === pane)?.label ?? ""}`,
+                    key: "",
+                    target: { kind: "pane", pane },
+                  },
+                ]
+              : []
+          ),
         ]
   return [servers, loadouts, settings, actions(source).filter(({ title }) => matches(title))].flatMap(
     (items) => items.slice(0, sectionLimit)

@@ -70,7 +70,7 @@ const recorderOf = ({ recorder }: MapFacts): string => recorder ?? "the player w
 
 /** Those of whom something is missing: one side, or “the others”. */
 function missing({ shares }: MapFacts): string | null {
-  const sides = [...shares].filter(([, share]) => !isComplete(share)).map(([side]) => side)
+  const sides = [...shares].flatMap(([side, share]) => (isComplete(share) ? [] : [side]))
   const only = sides.length === 1 ? sideName(sides[0] ?? "none") : null
   return sides.length === 0 ? null : (only ?? "the others")
 }

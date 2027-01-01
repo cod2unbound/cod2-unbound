@@ -111,7 +111,9 @@ export const frameCaps = ["125", "250", "333"] as const
 
 /** The steps of texture filtering the graphics card has, within what the game takes. */
 export const filterSteps = ({ minimum, maximum }: ConfigSettingSpec): Array<string> =>
-  [1, 2, 4, 8, 16, 32, 64].filter((step) => step >= (minimum ?? 1) && step <= (maximum ?? 16)).map(String)
+  [1, 2, 4, 8, 16, 32, 64].flatMap((step) =>
+    step >= (minimum ?? 1) && step <= (maximum ?? 16) ? [String(step)] : []
+  )
 
 /** The picture sizes the game offers in a browser. It builds this list itself, so the engine's list of settings has none. */
 export const pictureSizes = [

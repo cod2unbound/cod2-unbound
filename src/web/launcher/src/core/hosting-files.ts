@@ -149,16 +149,19 @@ function checkArchiveName(name: string, folder?: string): void {
   }
 }
 
-const inFolder = (names: ReadonlyArray<string>, folder: string, ending: string): ReadonlyArray<string> =>
-  [
-    ...new Set(
-      names
-        .map((name) => name.toLowerCase())
-        .filter((name) => name.startsWith(folder) && name.endsWith(ending))
-        .map((name) => name.slice(folder.length, -ending.length))
-        .filter(isMapName)
-    ),
-  ].toSorted(compareText)
+const inFolder = (names: ReadonlyArray<string>, folder: string, ending: string): ReadonlyArray<string> => {
+  const found = new Set<string>()
+  for (const entry of names) {
+    const name = entry.toLowerCase()
+    if (name.startsWith(folder) && name.endsWith(ending)) {
+      const stem = name.slice(folder.length, -ending.length)
+      if (isMapName(stem)) {
+        found.add(stem)
+      }
+    }
+  }
+  return [...found].sort(compareText)
+}
 
 const mapsIn = (archive: IwdDirectory): ReadonlyArray<string> =>
   inFolder(archive.names, "maps/mp/", ".d3dbsp")
