@@ -1,5 +1,5 @@
+import { isObject, parseJson } from "../core/json.ts"
 import { lookup } from "../core/lookup.ts"
-import type { GameEnd } from "../game-record.ts"
 import { configsTabs } from "./configs-route.ts"
 import { isConfigsHash, configsHash } from "./configs-door.ts"
 import { graphicsName } from "./report.ts"
@@ -280,9 +280,13 @@ export function recordEnd(
 ): void {
   try {
     const key = `${scope}ended`
-    const end = JSON.parse(storage.getItem(key) ?? "null") as Partial<GameEnd> | null
+    const end = parseJson(storage.getItem(key) ?? "null")
     storage.removeItem(key)
-    if (typeof end?.at !== "number" || (end.how !== "closed normally" && end.how !== "crashed")) {
+    if (
+      !isObject(end) ||
+      typeof end.at !== "number" ||
+      (end.how !== "closed normally" && end.how !== "crashed")
+    ) {
       return
     }
     usage.gameEnded(end.how, end.at)

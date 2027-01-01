@@ -147,7 +147,7 @@ export function Settings(props: Props) {
       {expert ? (
         <Expert {...props} rules={rules} changed={changed} onChange={change} />
       ) : (
-        <Guided {...props} rules={rules} onChange={change} />
+        <Guided {...props} rules={rules} onChange={(edit) => void change(edit)} />
       )}
     </div>
   )
@@ -161,7 +161,7 @@ function Guided({
   running,
   rules,
   onChange,
-}: Props & { rules: RuleBook | null; onChange: (change: Change) => unknown }) {
+}: Props & { rules: RuleBook | null; onChange: (change: Change) => void }) {
   const { group } = useStore(view)
   const { document, metadata } = current
   const title = data.catalog.data.groups.find(({ id }) => id === group)?.title ?? ""
@@ -262,7 +262,7 @@ function Expert({
 }: Props & {
   rules: RuleBook | null
   changed: ReadonlyArray<ConfigSettingSpec>
-  onChange: (change: Change) => Promise<unknown>
+  onChange: (change: Change) => Promise<void | null>
 }) {
   const { group, filter, text, compare, rules: chosen, found } = useStore(view)
   const { loadouts } = useStore(configs)

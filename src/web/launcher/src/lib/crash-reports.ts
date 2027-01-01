@@ -1,3 +1,4 @@
+import { isObject, parseJson } from "../core/json.ts"
 import type { CrashNote } from "../game-record.ts"
 import { ReportBlanker } from "../core/problem-report-blanker.ts"
 import { crashReason, redactReport } from "../core/log-filter.ts"
@@ -178,12 +179,12 @@ export class CrashSender {
   #take(): CrashNote | null {
     const key = `${this.#env.GameLaunch.scope}crash`
     try {
-      const note: unknown = JSON.parse(this.#env.localStorage.getItem(key) ?? "null")
+      const note = parseJson(this.#env.localStorage.getItem(key) ?? "null")
       this.#env.localStorage.removeItem(key)
-      if (typeof note !== "object" || note === null) {
+      if (!isObject(note)) {
         return null
       }
-      const { name, at, extended }: Partial<Record<keyof CrashNote, unknown>> = note
+      const { name, at, extended } = note
       return typeof name === "string" && crashFiles.test(name) && typeof at === "number"
         ? { name, at, extended: extended === true }
         : null

@@ -202,6 +202,21 @@ test('a loadout that cannot be read stays in the list and says why', async () =>
   assert.match(configs.state.failure.message, /metadata is invalid/);
 });
 
+test('Configs discards a broken list so it can be fetched again', async () => {
+  for (const [name, breakList] of [
+    ['ConfigOptimizer', data => {data.rules = [null];}],
+    ['ConfigRulesets', data => {data.rulesets[0].rules[0].constraint.kind = 'not-a-constraint';}],
+    ['ConfigCatalog', data => {data.settings[0].control.kind = 'not-a-control';}],
+  ]) {
+    const fetch = async path => {
+      const data = structuredClone(resource(path.replace('.json', '')));
+      if (path === name + '.json') breakList(data);
+      return Response.json(data);
+    };
+    await assert.rejects(loadConfigsData({fetch}), new RegExp(name + '.json'));
+  }
+});
+
 test('the lists are asked for once, and again after a failure', async () => {
   const asked = [];
   let fail = true;

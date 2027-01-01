@@ -1,5 +1,5 @@
 import type { JsonValue } from "./json.ts"
-import { parseJson } from "./json.ts"
+import { isJsonArray, parseJson } from "./json.ts"
 import { answered, reader, Unexpected } from "./recording-facts.ts"
 import type { RecordedPart, RecordingAnswer } from "./recording-facts.ts"
 
@@ -196,7 +196,7 @@ function joined(first: Path, second: Path): Path {
 }
 
 const sideOf = (team: string | null): Side => (team === "allies" || team === "axis" ? team : "none")
-const markKinds: ReadonlyArray<string> = ["siteA", "siteB", "bomb", "mark"] satisfies Array<MarkKind>
+const markKinds: ReadonlyArray<MarkKind> = ["siteA", "siteB", "bomb", "mark"]
 
 /** One map's places beside what the list says about it. The two answers are about the same file, so they have to agree. */
 function partPlaces(value: JsonValue, part: RecordedPart): PartPlaces {
@@ -244,12 +244,13 @@ function partPlaces(value: JsonValue, part: RecordedPart): PartPlaces {
     }),
     marks: found.list("objectives").map((item) => {
       const mark = reader(item)
-      const what = mark.neededText("what"),
+      const kind = mark.neededText("what"),
+        what = markKinds.find((name) => name === kind),
         at = mark.point("at")
-      if (!markKinds.includes(what) || at === null) {
+      if (what === undefined || at === null) {
         throw new Unexpected()
       }
-      return { start: mark.time("start"), end: mark.time("end"), what: what as MarkKind, at }
+      return { start: mark.time("start"), end: mark.time("end"), what, at }
     }),
     planted: found.list("planted").map((time) => {
       if (typeof time !== "number" || !Number.isSafeInteger(time) || time < 0) {
@@ -258,10 +259,19 @@ function partPlaces(value: JsonValue, part: RecordedPart): PartPlaces {
       return time
     }),
     killCams: found.list("killCams").map((item) => {
-      if (!Array.isArray(item) || item.length !== 2 || !item.every((time) => Number.isSafeInteger(time))) {
+      if (!isJsonArray(item) || item.length !== 2) {
         throw new Unexpected()
       }
-      return { start: item[0] as number, end: item[1] as number }
+      const [start, end] = item
+      if (
+        typeof start !== "number" ||
+        typeof end !== "number" ||
+        !Number.isSafeInteger(start) ||
+        !Number.isSafeInteger(end)
+      ) {
+        throw new Unexpected()
+      }
+      return { start, end }
     }),
   }
 }

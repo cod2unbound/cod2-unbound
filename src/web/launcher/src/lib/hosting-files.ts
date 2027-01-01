@@ -1,3 +1,4 @@
+import { parseJson, isObject } from "../core/json.ts"
 /* The maps and mods of hosted servers, copied into this browser's own storage (Cod2Fs.hosted). What may be added, and
  * under which name, is decided by the shared rules in core/hosting-files.ts. */
 import type { HostedContent, HostedFile } from "../core/hosted-content.ts"
@@ -240,9 +241,11 @@ export class HostedFiles {
     if (!record) {
       return null
     }
-    const { version, template }: { version?: unknown; template?: unknown } = JSON.parse(
-      new TextDecoder().decode(record.content)
-    )
+    const stored = parseJson(record.content)
+    if (!isObject(stored)) {
+      return null
+    }
+    const { version, template } = stored
     return typeof version === "string" && typeof template === "string"
       ? { version, template, stored: record.stored }
       : null

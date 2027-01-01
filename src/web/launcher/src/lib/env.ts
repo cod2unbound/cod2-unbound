@@ -1,3 +1,4 @@
+import type { JsonValue } from "../core/json.ts"
 import type { FileEntry } from "./game-files.ts"
 import type { HostedRecord } from "./hosting-files.ts"
 import type { PlayerConfig } from "./profile-config.ts"
@@ -86,7 +87,7 @@ declare global {
       /** Makes the checked files the installation, without a second copy. */
       adopt(files: ReadonlyArray<FileEntry>): Promise<Install>
       /** How far an unfinished one got, as an earlier visit left it. Not checked. */
-      note(): Promise<unknown>
+      note(): Promise<JsonValue>
       keepNote(note: object): Promise<void>
       discard(): Promise<void>
     }

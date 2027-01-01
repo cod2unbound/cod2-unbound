@@ -82,7 +82,7 @@ function serverFrom(value: JsonValue): HostedServer | null {
   }
   const whole = (name: string): number | null => {
     const found = member(value, name)
-    return Number.isInteger(found) ? (found as number) : null
+    return typeof found === "number" && Number.isInteger(found) ? found : null
   }
   if (!isObject(value)) {
     return null

@@ -1,3 +1,4 @@
+import { parseJson, isObject } from "../core/json.ts"
 import { lookup } from "../core/lookup.ts"
 import { keyFromEvent } from "../core/page-keys.ts"
 import { isSystemKey } from "./configs-binds.ts"
@@ -335,14 +336,11 @@ export function withPress(
   return { ...keyboard, shape, pressed: { ...keyboard.pressed, [code]: { key, label } } }
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null
-
 /** The keyboard the page kept, or null when it kept none that can be read. */
 export function readKeyboard(text: string | null): Keyboard | null {
   try {
-    const value: unknown = JSON.parse(text ?? "null")
-    if (!isRecord(value)) {
+    const value = parseJson(text ?? "null")
+    if (!isObject(value)) {
       return null
     }
     const shape = shapes.find((known) => known === value.shape)
@@ -351,8 +349,8 @@ export function readKeyboard(text: string | null): Keyboard | null {
     if (!shape || !size || !layout || typeof value.mac !== "boolean") {
       return null
     }
-    const pressed = Object.entries(isRecord(value.pressed) ? value.pressed : {}).flatMap(([code, seen]) => {
-      if (!isRecord(seen) || !/^\w{1,20}$/.test(code)) {
+    const pressed = Object.entries(isObject(value.pressed) ? value.pressed : {}).flatMap(([code, seen]) => {
+      if (!isObject(seen) || !/^\w{1,20}$/.test(code)) {
         return []
       }
       const key =

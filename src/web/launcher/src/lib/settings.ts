@@ -1,3 +1,4 @@
+import { parseJson, isObject } from "../core/json.ts"
 /* What the launcher keeps in this browser: the launch settings (name, display, graphics, game version), the queued
  * config import and the page's own settings. Moved from the hand-written home.js and settings.js with the same
  * storage record, so a player's saved choices carry over. */
@@ -31,7 +32,16 @@ interface SettingsEnvironment {
 
 const answer = (value: unknown): Answer => (value === "yes" || value === "no" ? value : "")
 
-function fields(value: unknown): Record<string, unknown> {
+function fields(value: unknown): {
+  slowHintSeen?: unknown
+  appearance?: unknown
+  autoRefresh?: unknown
+  newerNotice?: unknown
+  configName?: unknown
+  crashReports?: unknown
+  usageData?: unknown
+  downloadLimit?: unknown
+} {
   return value && typeof value === "object" ? { ...value } : {}
 }
 
@@ -78,11 +88,11 @@ export class LauncherSettings {
   }
 
   private read() {
-    const value: unknown = JSON.parse(this.env.localStorage.getItem(this.key) || "{}")
-    if (!value || typeof value !== "object") {
+    const value = parseJson(this.env.localStorage.getItem(this.key) || "{}")
+    if (!isObject(value)) {
       throw Error("Invalid saved settings.")
     }
-    return fields(value)
+    return value
   }
 
   subscribe(listener: () => void) {

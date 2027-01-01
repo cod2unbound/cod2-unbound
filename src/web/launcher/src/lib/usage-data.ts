@@ -1,3 +1,4 @@
+import { isObject, parseJson } from "../core/json.ts"
 import { pageEnv } from "./env.ts"
 import type { UsageService } from "./services.ts"
 import type { LauncherSettings } from "./settings.ts"
@@ -275,11 +276,11 @@ export class UsageData {
 
   #read(): Journal | null {
     try {
-      const value: unknown = JSON.parse(this.#env.localStorage.getItem(this.#key) ?? "null")
-      if (typeof value !== "object" || value === null) {
+      const value = parseJson(this.#env.localStorage.getItem(this.#key) ?? "null")
+      if (!isObject(value)) {
         return null
       }
-      const { visitor, day, version, game, events }: Partial<Record<keyof Journal, unknown>> = value
+      const { visitor, day, version, game, events } = value
       if (typeof visitor !== "string" || !uuid.test(visitor)) {
         return null
       }

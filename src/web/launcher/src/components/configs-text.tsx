@@ -28,7 +28,7 @@ export function TextEditor({
   /** Settings that differ from the game's defaults, and those that break the rules, by name in lower case. */
   changed: ReadonlySet<string>
   broken: ReadonlySet<string>
-  onChange: (change: Change) => Promise<unknown>
+  onChange: (change: Change) => Promise<void | null>
 }) {
   const saved = useMemo(() => plain(document), [document])
   const [draft, setDraft] = useState<string | null>(null)

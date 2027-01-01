@@ -1,6 +1,6 @@
 import { utf8Bytes } from "./bytes.ts"
 import { isPlayableName } from "./file-name.ts"
-import { isObject, member, parseJson } from "./json.ts"
+import { isObject, isJsonArray, member, parseJson } from "./json.ts"
 import { mapKey } from "./maps.ts"
 import type { RecordingAnswer, RecordingHeader } from "./recording-facts.ts"
 import { readRecordingHeader } from "./recording-facts.ts"
@@ -123,7 +123,7 @@ export class RecordingRows {
       const record = data && parseJson(data)
       const entries =
         member(record ?? undefined, "format") === 1 ? member(record ?? undefined, "entries") : null
-      for (const entry of Array.isArray(entries) ? entries : []) {
+      for (const entry of isJsonArray(entries) ? entries : []) {
         const [file, header] = [member(entry, "file"), member(entry, "header")]
         const [name, modified, bytes] = [
           member(file, "name"),

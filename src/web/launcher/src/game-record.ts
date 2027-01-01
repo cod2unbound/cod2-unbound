@@ -1,3 +1,4 @@
+import { parseJson, member } from "./core/json.ts"
 import { crashName, crashText } from "./lib/crash-text.ts"
 import type { RecordRequest } from "./worker/game-record-worker.ts"
 
@@ -79,11 +80,9 @@ export class GameRecord {
     this.#ask({ crash: { name, text: crashText(reason, extended, now) } })
     this.#ask({ close: true })
     try {
-      const { page } = JSON.parse(localStorage.getItem(`${this.#scope}preferences`) ?? "{}") as {
-        readonly page?: { readonly crashReports?: unknown }
-      }
+      const page = member(parseJson(localStorage.getItem(`${this.#scope}preferences`) ?? "{}"), "page")
       const note: CrashNote = { name, at: now.getTime(), extended }
-      if (page?.crashReports === "yes") {
+      if (member(page, "crashReports") === "yes") {
         localStorage.setItem(`${this.#scope}crash`, JSON.stringify(note))
       }
     } catch {

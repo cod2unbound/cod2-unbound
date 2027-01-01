@@ -13,12 +13,12 @@ export interface Heard {
 }
 
 type Events = Pick<EventTarget, "addEventListener" | "removeEventListener">
-const has = <Name extends string>(event: Event, name: Name): event is Event & Record<Name, unknown> =>
-  name in event
 const isKey = (event: Event): event is Event & PageKey & { readonly key: string; readonly repeat: boolean } =>
-  has(event, "keyCode") && has(event, "code")
-const isPress = (event: Event): event is Event & { readonly button: number } => has(event, "button")
-const isWheel = (event: Event): event is Event & { readonly deltaY: number } => has(event, "deltaY")
+  "keyCode" in event && typeof event.keyCode === "number" && "code" in event && typeof event.code === "string"
+const isPress = (event: Event): event is Event & { readonly button: number } =>
+  "button" in event && typeof event.button === "number"
+const isWheel = (event: Event): event is Event & { readonly deltaY: number } =>
+  "deltaY" in event && typeof event.deltaY === "number"
 
 const inputs = [
   "keydown",

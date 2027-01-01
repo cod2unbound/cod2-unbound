@@ -1,5 +1,5 @@
 import type { JsonObject, JsonValue } from "./json.ts"
-import { isObject, member, parseJson } from "./json.ts"
+import { isObject, isJsonArray, member, parseJson } from "./json.ts"
 import { mapKey } from "./maps.ts"
 import { cleanName } from "./recording-text.ts"
 
@@ -127,10 +127,10 @@ export function reader(value: JsonValue | undefined) {
   }
   const whole = (name: string): number | null => {
     const found = member(object, name) ?? null
-    if (found !== null && !Number.isSafeInteger(found)) {
+    if (found !== null && (typeof found !== "number" || !Number.isSafeInteger(found))) {
       throw new Unexpected()
     }
-    return found as number | null
+    return found
   }
 
   return {
@@ -163,14 +163,14 @@ export function reader(value: JsonValue | undefined) {
     },
     optionalList: (name: string): ReadonlyArray<JsonValue> | null => {
       const found = member(object, name) ?? null
-      if (found !== null && !Array.isArray(found)) {
+      if (found !== null && !isJsonArray(found)) {
         throw new Unexpected()
       }
       return found
     },
     list: (name: string): ReadonlyArray<JsonValue> => {
       const found = member(object, name)
-      if (!Array.isArray(found)) {
+      if (!isJsonArray(found)) {
         throw new Unexpected()
       }
       return found
@@ -181,7 +181,7 @@ export function reader(value: JsonValue | undefined) {
       if (found === null) {
         return null
       }
-      if (!Array.isArray(found) || found.length !== 3) {
+      if (!isJsonArray(found) || found.length !== 3) {
         throw new Unexpected()
       }
       const [x, y, z] = found

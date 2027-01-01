@@ -12,7 +12,7 @@ import {
 } from "./config-document.ts"
 import type { ConfigDialect, ConfigToken } from "./config-document.ts"
 import { sameKey } from "./config-script.ts"
-import { member, parseJson } from "./json.ts"
+import { isJsonArray, member, parseJson } from "./json.ts"
 import type { JsonValue } from "./json.ts"
 import { ConfigProfileError, encodeMetadata, isProfileId, sameVersion } from "./profile.ts"
 import type { ConfigMetadata, ConfigProfileRead, ConfigProfileVersion } from "./profile.ts"
@@ -641,7 +641,7 @@ function encodeChains(chains: ReadonlyArray<ConfigChain>): Uint8Array {
 }
 
 const list = (value: JsonValue | undefined): ReadonlyArray<JsonValue> =>
-  Array.isArray(value) ? value : fail("opaqueOwnedFile")
+  isJsonArray(value) ? value : fail("opaqueOwnedFile")
 
 const text = (value: JsonValue | undefined): string =>
   typeof value === "string" ? value : fail("opaqueOwnedFile")

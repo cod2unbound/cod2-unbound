@@ -34,11 +34,11 @@ async function isFull({ Cod2Fs }: StorageEnvironment): Promise<boolean> {
 
 /** A refusal of the browser's storage as a sentence, and any other error as it is. The console gets the browser's words,
  *  or only the name of the error when it was about a secret. */
-export async function storageError(
-  error: unknown,
+export async function storageError<Cause>(
+  error: Cause,
   env: StorageEnvironment = pageEnv,
   secret = false
-): Promise<unknown> {
+): Promise<Cause | StorageError> {
   if (!(error instanceof DOMException)) {
     return error
   }

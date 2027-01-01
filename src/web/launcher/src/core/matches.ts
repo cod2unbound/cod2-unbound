@@ -106,14 +106,16 @@ function matchFrom(line: string): MatchSummary | null {
     ? hitchList.map((item: JsonValue): MatchHitch => {
         const [atMS, msec, frame] = [member(item, "atMS"), member(item, "msec"), member(item, "frame")]
         const fits =
+          typeof atMS === "number" &&
           Number.isInteger(atMS) &&
-          (atMS as number) >= 0 &&
+          atMS >= 0 &&
           typeof msec === "number" &&
           msec > 100 &&
           msec <= longest &&
+          typeof frame === "number" &&
           Number.isInteger(frame) &&
-          (frame as number) >= 0 &&
-          (frame as number) <= Number(member(value, "frameCount"))
+          frame >= 0 &&
+          frame <= Number(member(value, "frameCount"))
         if (!fits) {
           whole = false
         }
