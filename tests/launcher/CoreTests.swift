@@ -754,6 +754,26 @@ import Foundation
     static func cod2xFiles(scratch: URL) throws {
         let fm = FileManager.default
 #if COD2_CODX_147
+        let decoder = JSONDecoder()
+        var privacy = try decoder.decode(GameSettings.self, from: Data(#"{"sendCoD2xReports":true}"#.utf8))
+        var environment = ["COD2_UNBOUND_COD2X_LANGUAGES": "1", "COD2_UNBOUND_LANGUAGE_INSTALL_ID": "inherited", "COD2_UNBOUND_SYSTEM_LANGUAGE": "xx"]
+        privacy.applyTranslationConsent(to: &environment, engine: .cod2x)
+        precondition(environment.isEmpty && privacy.translationInstallId == nil && privacy.sendCoD2xReports)
+        privacy.sendCoD2xReports = false
+        privacy.shareCoD2xTranslations = true
+        let saved = try decoder.decode(GameSettings.self, from: JSONEncoder().encode(privacy))
+        precondition(saved == privacy && saved.translationInstallId != nil)
+        saved.applyTranslationConsent(to: &environment, engine: .cod2x, language: "pl")
+        precondition(environment["COD2_UNBOUND_COD2X_LANGUAGES"] == "1" &&
+                     environment["COD2_UNBOUND_LANGUAGE_INSTALL_ID"] == saved.translationInstallId?.uuidString.lowercased() &&
+                     environment["COD2_UNBOUND_SYSTEM_LANGUAGE"] == "pl" && !saved.sendCoD2xReports)
+        saved.applyTranslationConsent(to: &environment, engine: .original)
+        precondition(environment.isEmpty)
+        privacy.shareCoD2xTranslations = false
+        precondition(privacy.translationInstallId == nil)
+        let incomplete = try decoder.decode(GameSettings.self, from: Data(#"{"shareCoD2xTranslations":true}"#.utf8))
+        precondition(!incomplete.shareCoD2xTranslations)
+
         let files = (1...3).map { zip([("test.txt", Data(repeating: UInt8($0), count: 15), false)]) }
         let pins = files.enumerated().map { index, bytes in
             CoD2xFiles.Pin(name: CoD2xFiles.menus.pins[index].name, size: bytes.count, hash: CoD2xFiles.sha256(bytes))

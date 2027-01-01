@@ -1682,6 +1682,22 @@ struct GameSettings: Codable, Sendable, Equatable {
     /// Settings › Privacy: crash reports to this project's Sentry, and CoD2x's own to CoD2x. Off until turned on.
     var sendCrashReports = false
     var sendCoD2xReports = false
+#if COD2_CODX_147
+    private(set) var translationInstallId: UUID?
+    var shareCoD2xTranslations = false {
+        didSet {
+            translationInstallId = shareCoD2xTranslations ? (translationInstallId ?? UUID()) : nil
+        }
+    }
+
+    func applyTranslationConsent(to environment: inout [String: String], engine: GameEngine,
+                                 language: String? = Locale.current.language.languageCode?.identifier) {
+        let id = engine == .cod2x && shareCoD2xTranslations ? translationInstallId : nil
+        environment["COD2_UNBOUND_COD2X_LANGUAGES"] = id == nil ? nil : "1"
+        environment["COD2_UNBOUND_LANGUAGE_INSTALL_ID"] = id?.uuidString.lowercased()
+        environment["COD2_UNBOUND_SYSTEM_LANGUAGE"] = id == nil ? nil : language
+    }
+#endif
     /// The player has answered “Send crash reports?” (Setup's sixth step, or the one-time sheet for
     /// people set up before the question existed). Until then nothing is sent and the question is owed.
     var crashReportsAsked = false
@@ -1744,6 +1760,13 @@ struct GameSettings: Codable, Sendable, Equatable {
         hdr = (try? c.decodeIfPresent(Bool.self, forKey: .hdr)) == true ? true : nil
         sendCrashReports = (try? c.decodeIfPresent(Bool.self, forKey: .sendCrashReports)) ?? d.sendCrashReports
         sendCoD2xReports = (try? c.decodeIfPresent(Bool.self, forKey: .sendCoD2xReports)) ?? d.sendCoD2xReports
+#if COD2_CODX_147
+        if (try? c.decodeIfPresent(Bool.self, forKey: .shareCoD2xTranslations)) == true,
+           let id = try? c.decodeIfPresent(UUID.self, forKey: .translationInstallId) {
+            translationInstallId = id
+            shareCoD2xTranslations = true
+        }
+#endif
         crashReportsAsked = (try? c.decodeIfPresent(Bool.self, forKey: .crashReportsAsked)) ?? d.crashReportsAsked
         usageConsent = (try? c.decodeIfPresent(UsageConsent.self, forKey: .usageConsent)) ?? d.usageConsent
         // ship-settings: launcher preferences; a value this version doesn't know keeps the default.
