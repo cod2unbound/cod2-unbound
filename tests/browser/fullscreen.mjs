@@ -20,7 +20,7 @@ const input = readFileSync(new URL('../../src/web/game_start.js', import.meta.ur
     showHost() {++hostUpdates;}
   });
 `;
-const quit = section('gameQuit() {', 'archiveProgress:');
+const quit = section('gameQuit() {', 'shaderResult: shaderResult');
 const failure = section('function startupMessage(', 'const loadError');
 
 function shell(keyboard, userActivation, brave) {
@@ -1137,7 +1137,7 @@ test('r_fullscreen 0 in the game, Quit and a stop end it', async () => {
 
 test('the full screen button lies under the bar for a match and the recording\u2019s own words', () => {
   const css = readFileSync(new URL('../../src/web/launcher.css', import.meta.url), 'utf8');
-  const level = id => Number(new RegExp(`^#${id} \\{[^}]*z-index: (\\d+)`, 'm').exec(css)[1]);
+  const level = id => Number(new RegExp(`#${id}\\s*\\{[^}]*z-index:\\s*(\\d+)`).exec(css)[1]);
   for (const above of ['hostPanel', 'watchRecording', 'startCard']) assert(level('enterFullscreen') < level(above), above);
 });
 

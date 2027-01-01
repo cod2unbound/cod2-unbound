@@ -1,3 +1,4 @@
+export { downloadProgress } from "./downloads.ts"
 export { gameFiles, chooseFolder } from "./files.ts"
 export { canvasSize, frameMeter, watchDisplayRate, graphicsProgress } from "./display.ts"
 export { LaunchCard } from "./card.ts"

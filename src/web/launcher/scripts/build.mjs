@@ -111,8 +111,8 @@ generated(
   "game_page.js",
   "// Generated from launcher/src/game/loading.tsx by launcher/scripts/build.mjs.\n" + script.code
 )
-// One stylesheet request before the first paint. Leave the input geometry readable.
-generated("launcher.css", sheet.source + "\n" + readFileSync(join(root, "src/game/controls.css"), "utf8"))
+// The controls use the same Tailwind scale and theme as the loading card.
+generated("launcher.css", sheet.source)
 
 const out = check ? mkdtempSync(join(tmpdir(), "cod2-launcher-")) : join(root, "dist")
 try {

@@ -442,12 +442,13 @@ test('download failures remain visible after joining from inside the game', asyn
   const shell = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
   const notice = {hidden:true}, overlay = {style:{display:'none'}}, timers = new Map();
   const messages = [];
-  const Module = runInNewContext(`
+  const Module = runInNewContext(readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8') + `
     const Module = {
-      ${shell.slice(shell.indexOf('archiveProgress: function'),shell.indexOf('shaderResult: shaderResult'))}
       ${shell.slice(shell.indexOf('clientState: function'),shell.indexOf('onAbort: startupError'))}
     };
+    Module.archiveProgress=GameStart.downloadProgress({engine:Module,notice,overlay,failed,showLoading,setMsg,showBar,setProgress});
     Module`, {
+    notice,
     document:{getElementById:id=>id==='downloadError' ? notice : null},
     overlay, showLoading() {}, canvas:{focus() {}}, failed:false, gameLaunch:null, joinedServer:null,
     transport:{workerRoute:{}}, voiceInput:{reset() {}}, enableBackgroundHost() {},

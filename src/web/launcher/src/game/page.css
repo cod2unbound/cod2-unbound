@@ -1,4 +1,6 @@
 @import "../styles/global.css";
+@import "../styles/game-theme.css";
+@import "./controls.css";
 @source "./loading.tsx";
 @source "../components/start-frame.tsx";
 @source "../components/parts.tsx";

@@ -1,0 +1,39 @@
+/* The controls drawn over a match keep their contrast against the game
+   in either appearance. Keep the existing sizes for touch and key hints. */
+@theme {
+  --color-game-watch-scrim: rgb(0 0 0 / 0.45);
+  --watch-icon-gap: 0.55em;
+  --key-gap: 0.5em;
+  --game-icon-size: 1em;
+  --game-action-weight: 650;
+  --color-game-notice-surface: #101510dc;
+  --color-game-notice-text: #faf2ce;
+  --color-game-notice-error: #ffc0a6;
+  --color-game-watch-detail: #ffffffc7;
+  --color-game-keycap-edge: #899184;
+  --color-game-privacy-surface: #171913;
+  --color-game-start-backdrop: #0e0f0d;
+  --color-game-touch-edge: #ffffff85;
+  --color-game-touch-key: #11192399;
+  --color-game-touch-accent: #ffcb6b;
+  --color-game-touch-stick-center: #fff5;
+  --color-game-touch-stick-rim: #10182055;
+  --color-game-touch-pressed: #8d6327ca;
+  --color-game-touch-editor-tint: #10152055;
+  --color-game-touch-toolbar: #171b20f5;
+  --color-game-touch-accent-text: #281c0e;
+  --color-game-touch-chat-field: #f5f3edf5;
+  --color-game-touch-chat-text: #1f2429;
+  --game-stroke: 0.0625rem;
+  --touch-stroke: 0.125rem;
+  --program-height: 0.55rem;
+  --meter-inset: 0.3rem;
+  --meter-padding: 0.6rem;
+  --privacy-padding: 0.8rem;
+  --game-privacy-size: 0.85rem;
+  --game-hint-size: 0.82rem;
+  --game-key-hint-radius: 6.1875rem;
+  --game-touch-key-radius: 6.25rem;
+  --touch-key-padding: 0.5625rem;
+  --touch-hint-blur: 0.3125rem;
+}

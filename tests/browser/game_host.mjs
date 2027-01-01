@@ -997,7 +997,7 @@ test('the game page tells the panel about every change of the mouse, the connect
                             ["const revealingGame = overlay", 'canvas.focus()']])
     assert.match(shell.slice(shell.indexOf(from), shell.indexOf(to, shell.indexOf(from))), /cod2HostPanel\?\.show\(\)/);
   assert.match(shell, /lostHost\(\) \{ hosting\.control\?\.disconnected\(\); \}/);
-  assert.match(shell.slice(shell.indexOf('gameQuit() {'), shell.indexOf('archiveProgress:')),
+  assert.match(shell.slice(shell.indexOf('gameQuit() {'), shell.indexOf('shaderResult: shaderResult')),
     /cod2HostPanel\?\.remove\(\)[^]*transport\.close\(\)/);
   // A game that stopped by itself leaves no open match either.
   assert.match(shell.slice(shell.indexOf('function startupError'), shell.indexOf('const needsKey')), /cod2HostPanel\?\.remove\(\)/);

@@ -1,6 +1,71 @@
 // Generated from launcher/src/game/start.ts by launcher/scripts/build.mjs.
 var GameStart = (function(exports) {
 	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
+	// src/game/downloads.ts
+	var failures = /* @__PURE__ */ new Map([
+		[-1, "The transfer was interrupted or the file was invalid."],
+		[-3, "We couldn’t install the file. Check for an existing file or low storage."],
+		[-4, "We couldn’t reach the file host."],
+		[-5, "No data arrived for 30 seconds."],
+		[-6, "The file doesn’t match the version the server asked for."],
+		[-7, "The download was interrupted."],
+		[-8, "The file arrived damaged. Join again to download it once more."],
+		[-429, "The site has too many requests at the moment. Wait a minute, then try again."]
+	]);
+	function downloadProgress(page) {
+		const { overlay, notice, engine } = page;
+		function schedule(text, delay, hideAfter) {
+			let timer;
+			const dismiss = () => {
+				clearTimeout(timer);
+				notice.hidden = true;
+				notice.textContent = "";
+				engine.dismissDownloadError = null;
+			};
+			engine.dismissDownloadError = dismiss;
+			const show = () => {
+				if (page.failed || overlay.style.display !== "none") {
+					dismiss();
+					return;
+				}
+				notice.textContent = text;
+				notice.hidden = false;
+				if (hideAfter) timer = setTimeout(dismiss, hideAfter);
+			};
+			if (!delay) show();
+			else timer = setTimeout(show, delay);
+		}
+		return (path, percent) => {
+			if (page.failed) return;
+			engine.dismissDownloadError?.();
+			page.showBar(!!path && percent >= 0);
+			if (!path) {
+				page.showLoading({ file: "" });
+				return;
+			}
+			const file = path.slice(path.lastIndexOf("/") + 1).replace(/\.tmp$/, "");
+			if (percent < 0) {
+				page.showLoading({ file: "" });
+				if (percent === -2 || percent === -9) {
+					page.setMsg(percent === -2 ? "Not enough room for " + file + ". Free some space on this computer, then join again." : "Could not save " + file + ". Free some space on this computer or restart the browser, then join again.", true);
+					return;
+				}
+				const reason = failures.get(percent) ?? "HTTP " + String(-percent);
+				const message = "Could not download " + file + ". " + reason;
+				page.setMsg(message, true);
+				if (overlay.style.display === "none") schedule(message, percent === -3 ? 0 : 1e3, 8e3);
+				return;
+			}
+			if (percent > 100) {
+				page.setMsg("Checking server files…");
+				page.setProgress(100, 100, file);
+				schedule("Checking " + file + "…", 300);
+				return;
+			}
+			page.setMsg("Downloading server files…");
+			page.setProgress(percent, 100, file + " · " + String(percent) + "%");
+		};
+	}
 	// src/game/words.ts
 	var messages = /* @__PURE__ */ new Map([
 		["Could not check the game build. Reload to try again.", ["Game version check failed", "We couldn’t check the game’s version. Reload to try again."]],
@@ -1555,6 +1620,7 @@ var GameStart = (function(exports) {
 	exports.canvasSize = canvasSize;
 	exports.chooseFolder = chooseFolder;
 	exports.currentBuild = currentBuild;
+	exports.downloadProgress = downloadProgress;
 	exports.fmtMB = fmtMB;
 	exports.frameMeter = frameMeter;
 	exports.gameFiles = gameFiles;
