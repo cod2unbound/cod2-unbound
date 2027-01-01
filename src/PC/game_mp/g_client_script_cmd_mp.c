@@ -759,7 +759,14 @@ void PlayerCmd_SetClientDvar(scr_entref_t entref)
 
     pszDvar = Scr_GetString(0);
     if (Scr_GetType(1) == 3) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        /* A lone key otherwise looks like a literal dvar value. */
+        int prefix = Scr_GetNumParam() == 2;
+        szString[0] = 0x14;
+        Scr_ConstructMessageString(1, Scr_GetNumParam()-1, "Client Dvar Value", szString+prefix, sizeof(szString)-prefix);
+#else
         Scr_ConstructMessageString(1, Scr_GetNumParam() - 1, "Client Dvar Value", szString, sizeof(szString));
+#endif
         pszText = szString;
     } else {
         pszText = Scr_GetString(1);

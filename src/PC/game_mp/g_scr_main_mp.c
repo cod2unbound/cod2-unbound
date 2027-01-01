@@ -2362,12 +2362,27 @@ void GScr_SetVoteNoCount(void)
         SV_SetConfigstring(0x12, va("%i", Scr_GetInt(0)));
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "g_cod2x_local147.inc"
+
+#endif
 void GScr_KickPlayer(void)
 {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #if defined(COD2_CODX_147) && COD2_CODX_147
-    if (Scr_GetNumParam() >= 2 && Scr_GetType(1) == 2) {
-        const char *reason = Scr_GetString(1);
+    int count = Scr_GetNumParam();
+    if (count > 1 && (Scr_GetType(1) == 2 || Scr_GetType(1) == 3)) {
+        char nested[512];
+        const char *reason;
+        if (Scr_GetType(1) == 3) {
+            if (!Scr_GetIString(1)[0])
+                reason = "";
+            else {
+                if (!GScr_EncodeMessage(1, count-1, "kick", nested, sizeof(nested), 1))
+                    return;
+                reason = nested;
+            }
+        } else
+            reason = Scr_GetString(1);
         if (reason[0]) {
             int clientNum = Scr_GetInt(0);
             if (!SV_Cod2xQueueScriptKick(clientNum, reason))
@@ -2375,7 +2390,6 @@ void GScr_KickPlayer(void)
             return;
         }
     }
-#endif
 #endif
     if (Scr_GetNumParam())
         Cbuf_ExecuteText(2, va("tempBanClient %i\n", Scr_GetInt(0)));
@@ -2715,6 +2729,13 @@ BuiltinFunction Scr_GetFunction(const char **pName, int *type)
 #endif
 
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (I_stricmp(*pName, "localizedMessage") == 0) {
+        *pName = "localizedMessage";
+        *type = 0;
+        return (BuiltinFunction)GScr_LocalizedMessage;
+    }
+#endif
     if (I_stricmp(*pName, "stripColorCodes") == 0) {
         *pName = "stripColorCodes";
         *type = 0;
@@ -3541,6 +3562,10 @@ void Scr_PlayLoopedFX(void)
 
 unsigned int Scr_ConstructMessageString(int firstParmIndex, int lastParmIndex, const char *errorContext, char *string, int stringLimit)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    GScr_EncodeMessage(firstParmIndex, lastParmIndex, errorContext, string, stringLimit, 0);
+    return 0;
+#else
     int parmIndex;
     int stringLen;
     qboolean useLocalization;
@@ -3645,6 +3670,7 @@ unsigned int Scr_ConstructMessageString(int firstParmIndex, int lastParmIndex, c
 
     string[stringLen] = '\0';
     return 0;
+#endif
 }
 
 void GScr_MakeDvarServerInfo(void)

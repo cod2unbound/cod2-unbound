@@ -612,6 +612,17 @@ restart:
         }
 #endif
 #if COD2_RECONCILED
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (Cod2x_GameVersion() >= 7 && Cmd_Argv(1)[0] == 0x17) {
+            extern const char *SEH_LocalizeTextMessage(const char *, const char *, msgLocErrType_t);
+            const char *reason = SEH_LocalizeTextMessage(Cmd_Argv(1), "Disconnect", 0);
+            if (reason) {
+                const char *base = SEH_SafeTranslateString("EXE_SERVERDISCONNECTREASON");
+                Com_Error(ERR_SERVERDISCONNECT, "\x15%s", UI_ReplaceConversionString(base, reason));
+                return 0;
+            }
+        }
+#endif
         LastMinute_ServerReason(Cmd_Argv(1));
 #endif
         {

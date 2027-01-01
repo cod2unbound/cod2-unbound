@@ -110,12 +110,32 @@ unsigned int Scr_GetNumParam(void) { return scriptParams; }
 static int scriptInt;
 static float scriptVector[3];
 static gclient_t scriptPlayers[2];
-int Scr_GetType(unsigned int n) { assert(n <= 1); return scriptType; }
+static int messageTypes[7], messageMode;
+static const char *args147[7];
+#define g_entities entities
+static level_locals_t level;
+unsigned char scrMemTreeGlob[16];
+void * const imp_scrVarPub = NULL;
+int Scr_GetType(unsigned int n) { assert(n < 7); return messageMode ? messageTypes[n] : scriptType; }
+int Scr_GetPointerType(unsigned int i) { return i == 2 ? 0x16 : 0x15; }
+gentity_t *Scr_GetEntity(unsigned int i) { (void)i; return entities; }
+const char *Scr_GetIString(unsigned int i) { return args147[i]; }
+unsigned int Scr_GetObject(unsigned int i) { assert(i == 2); return 42; }
+unsigned int GetArraySize(unsigned int id) { assert(id == 42); return 3; }
+unsigned int FindArrayVariable(unsigned int id, int i) { assert(id == 42); return i+1; }
+int GetVarType(unsigned int id) { return id == 1 ? 2 : id == 2 ? 6 : 0; }
+VariableUnion *GetVariableValueAddress(unsigned int id)
+{
+    static VariableUnion data[3] = {{0}, {.stringValue=1}, {.intValue=17}};
+    return &data[id];
+}
+const char *SL_ConvertToString(unsigned int value) { assert(value == 1); return "side"; }
+unsigned int Scr_GetEntityIdRef(unsigned int id) { (void)id; return 0; }
 void Scr_GetVector(unsigned int n, float *v) { assert(!n); memcpy(v, scriptVector, sizeof(scriptVector)); }
 void Scr_AddVector(const float *v) { memcpy(scriptVector, v, sizeof(scriptVector)); }
 void Scr_AddInt(int value) { scriptInt = value; }
 void Scr_ParamError(unsigned int n, const char *why) { (void)n; (void)why; ++scriptErrors; }
-const char *Scr_GetString(unsigned int n) { assert(n == 1); return scriptReason; }
+const char *Scr_GetString(unsigned int n) { if (messageMode) return args147[n]; assert(n == 1); return scriptReason; }
 int Scr_GetInt(unsigned int n) { assert(n == 0); return scriptClient; }
 void Scr_Error(const char *text) { (void)text; ++scriptErrors; }
 void Scr_AddUndefined(void) { ++scriptUndefined; }
@@ -321,6 +341,40 @@ static void script_147(void)
     SV_Cod2xClearClientIdentity(&clients[0]);
     SV_Cod2xRunScriptKicks();
     Verify(scriptDrops == 1, "slot cleanup cancels a reason queued for its previous client");
+
+    messageMode = 1;
+    messageTypes[0] = 3;
+    messageTypes[1] = 2;
+    messageTypes[2] = 1;
+    messageTypes[3] = 0;
+    messageTypes[4] = 2;
+    args147[0] = "SCORE";
+    args147[1] = "";
+    args147[4] = "\x17" "ROUND\x15" "4\x18";
+    scriptParams = 5;
+    GScr_LocalizedMessage();
+    Verify(!strcmp(scriptResult, "\x17SCORE\x15\x15side\x15" "17\x17ROUND\x15" "4\x18\x18"),
+           "nested messages preserve empty values, array order and missing arguments");
+    char tiny[6] = "unch";
+    int beforeErrors = scriptErrors;
+    Scr_ConstructMessageString(0, 1, "test", tiny, sizeof(tiny));
+    Verify(!tiny[0] && scriptErrors == beforeErrors+1, "a marker cannot displace the terminator");
+    args147[1] = "\x17\x17\x17\x17X\x18\x18\x18\x18";
+    GScr_LocalizedMessage();
+    Verify(scriptErrors == beforeErrors+2, "excessive nesting rejected");
+    clients[0].state = 4;
+    messageTypes[1] = 3;
+    messageTypes[2] = 2;
+    args147[1] = "AFK";
+    args147[2] = "60";
+    scriptParams = 3;
+    GScr_KickPlayer();
+    SV_Cod2xRunScriptKicks();
+    Verify(scriptDrops == 2 && !strcmp(scriptResult, "w \"\x17" "AFK\x15" "60\x18\""),
+           "localized kick dialog receives separate translation arguments");
+    Verify(!strcmp(scriptBroadcast, "e \"\x15" "fixture player^7 \x17" "AFK\x15" "60\x18\""),
+           "the other players receive a name and a nested translation");
+    messageMode = 0;
 
     reset();
     for (int i = 0; i < 2; ++i) {
