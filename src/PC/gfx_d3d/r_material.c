@@ -1209,15 +1209,6 @@ MaterialHandle Material_Register(const char *name, int imageTrack)
         return Material_Duplicate(rgpPtr->defaultMaterial, name);
     }
 
-    /* The file may spell its name differently from the lookup key. Keep
-     * the key we hashed even after the caller reuses its name buffer. */
-    if (strcmp(material->info.name, name) != 0) {
-        size_t length = strlen(name) + 1;
-        char *key = ri.Hunk_AllocInternal((int)length);
-        memcpy(key, name, length);
-        material->info.name = key;
-    }
-
     r_global_permanent_t *rgpPtr = (r_global_permanent_t *)imp_rgp;
     rgpPtr->materialLoaded = 1;
     material->info.hashIndex = (unsigned short)hash;

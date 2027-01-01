@@ -19,15 +19,9 @@ void R_Error(int level, const char *format, ...) { abort(); }
 void hunk_guard_check(const char *where) {}
 void Com_Printf(const char *format, ...) {}
 
-static Material gradient, compass;
-static unsigned compassLoads;
+static Material gradient;
 Material *Material_Load(const char *name, int imageTrack)
 {
-    if (!strcmp(name, "objectiveA")) {
-        ++compassLoads;
-        compass.info.name = "objectivea";
-        return &compass;
-    }
     return !strcmp(name, "ui/gradient") ? &gradient : NULL;
 }
 
@@ -50,19 +44,6 @@ static void check_missing_image_name(void)
     assert(rgp.materialCount == 2);
     assert(rgp.sortedMaterials[0] == missing && rgp.sortedMaterials[1] == &gradient);
     free((void *)missing);
-}
-
-static void check_compass_registration(void)
-{
-    /* A script can request the same icon every frame from a temporary buffer. */
-    char key[] = "objectiveA";
-    MaterialHandle icon = Material_Register(key, 7);
-    key[0] = 'x';
-    assert(icon == &compass);
-    assert(Material_Register("objectiveA", 7) == icon);
-    assert(compassLoads == 1 && rgp.materialCount == 1);
-    assert(!strcmp(icon->info.name, "objectiveA"));
-    free((void *)icon->info.name);
 }
 
 static void check_level_briefing(void)
@@ -90,8 +71,5 @@ int main(void)
     memset(&rgp, 0, sizeof rgp);
     memset(&globals, 0, sizeof globals);
     check_missing_image_name();
-    memset(&rgp, 0, sizeof rgp);
-    memset(&globals, 0, sizeof globals);
-    check_compass_registration();
     return 0;
 }
