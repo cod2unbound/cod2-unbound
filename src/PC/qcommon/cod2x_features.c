@@ -1030,6 +1030,18 @@ static const char *zpamRemote = "";
 static size_t zpamTriedCount;
 static int zpamActive;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+void Cod2x_ZpamJoined(void)
+{
+    while (zpamTriedCount)
+        free(zpamTried[--zpamTriedCount]);
+    free(zpamTried);
+    zpamTried = NULL;
+    zpamRemote = "";
+    zpamActive = 0;
+}
+
+#endif
 static int Cod2x_ZpamVersion(const char *name, const char *prefix)
 {
     size_t length = strlen(prefix);

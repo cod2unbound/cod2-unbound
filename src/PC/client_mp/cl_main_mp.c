@@ -120,6 +120,10 @@ int CL_ClearStaticDownload(void)
     cls.wwwDlDisconnected = 0;
     cls.downloadFlags = 0;
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+#if defined(COD2_CODX_147) && COD2_CODX_147 && COD2_FEATURE_WWW_DOWNLOAD && !defined(DEDICATED)
+    extern void CL_ForgetDownload147(void);
+    CL_ForgetDownload147();
+#endif
     Cod2x_ZpamDirectEnd(1);
 #endif
     DL_CancelDownload();
@@ -4115,6 +4119,10 @@ static int CL_Cod2xDirectDownload(const char *localName, const char *remoteName)
     cls.wwwDlInProgress = 1;
     return 1;
 }
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/net_hardening.h"
+#include "cl_cod2x_zpam147.inc"
+#endif
 #endif
 
 void CL_BeginDownload(const char *localName, const char *remoteName)
@@ -4125,8 +4133,12 @@ void CL_BeginDownload(const char *localName, const char *remoteName)
 
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED) && \
     COD2_FEATURE_WWW_DOWNLOAD
+#if defined(COD2_CODX_147) && COD2_CODX_147 && COD2_FEATURE_WWW_DOWNLOAD && !defined(DEDICATED)
+    CL_RememberDownload(localName,remoteName);
+#else
     if (CL_Cod2xDirectDownload(localName, remoteName))
         return;
+#endif
 #endif
     Com_DPrintf((const char *)"***** CL_BeginDownload *****\nLocalname: %s\nRemotename: %s\n****************************\n", localName, remoteName);
     conn = (clientConnection_t *)clc;

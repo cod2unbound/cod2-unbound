@@ -242,6 +242,12 @@ static inline __attribute__((always_inline)) void CL_FirstSnapshot(void)
     clientActive_t *cl = CL_LOCAL;
     clientConnection_t *clui = CLUI_STATE;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147 && COD2_FEATURE_WWW_DOWNLOAD && !defined(DEDICATED)
+    extern void Cod2x_ZpamJoined(void);
+    extern void CL_ForgetDownload147(void);
+    CL_ForgetDownload147();
+    Cod2x_ZpamJoined();
+#endif
     clui->state = (connstate_t)(8);
     int serverTime = cl->snap.serverTime;
     clientStatic_t *cls = CLS;

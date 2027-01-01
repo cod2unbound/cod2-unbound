@@ -7,6 +7,67 @@
 #include <string.h>
 #include <stdarg.h>
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+static clientStatic_t cls;
+static clientConnection_t downloadPeer;
+static int stopSent, startResult;
+static int NetHardening_ValidDownloadName(const char *s, int iwd)
+{
+    return iwd && !strncmp(s,"main/",5) && !strstr(s,"..");
+}
+static void CL_AddReliableCommand(const char *s)
+{
+    assert(!strcmp(s,"stopdl"));
+    ++downloadPeer.reliableSequence;
+    ++stopSent;
+}
+static int CL_Cod2xDirectDownload(const char *file, const char *remote)
+{
+    char url[256];
+    assert(!strcmp(file,"main/zpam411.0001.iwd") && !strcmp(remote,"main/zpam411.iwd"));
+    if (!Cod2x_ZpamDirectURL(remote,1,url,sizeof(url)))
+        return 0;
+    strcpy(cls.downloadName,url);
+    cls.wwwDlInProgress = startResult;
+    cls.wwwDlDisconnected = 0;
+    if (!startResult) Cod2x_ZpamDirectEnd(0);
+    return startResult;
+}
+#include "PC/client_mp/cl_cod2x_zpam147.inc"
+
+static void testDownloadOrder(void)
+{
+    clientConnection_t *peer = &downloadPeer;
+    strcpy(peer->downloadTempName,"main/zpam411.0001.iwd.tmp");
+    CL_RememberDownload("main/zpam411.0001.iwd","main/zpam411.iwd");
+    assert(!Cod2x_ZpamDirectActive() && !stopSent);
+    startResult = 1;
+    peer->demoplaying = 1;
+    assert(!CL_ZpamAlternative147(peer,0,0));
+    peer->demoplaying = 0;
+    assert(CL_ZpamAlternative147(peer,0,0) && !CL_ZpamRedirect147() && stopSent == 1);
+    assert(CL_SkippingDownload147(peer));
+    peer->reliableAcknowledge = peer->reliableSequence;
+    assert(!CL_SkippingDownload147(peer));
+    Cod2x_ZpamDirectEnd(0);
+    cls.wwwDlInProgress = 0;
+    assert(!CL_ZpamAlternative147(peer,0,0));
+    Cod2x_ZpamJoined();
+    assert(CL_ZpamAlternative147(peer,0,1) && stopSent == 1);
+    Cod2x_ZpamJoined();
+    cls.wwwDlDisconnected = 1;
+    strcpy(cls.downloadName,"server");
+    startResult = 0;
+    assert(!CL_ZpamAlternative147(peer,1,0) && !strcmp(cls.downloadName,"server") && cls.wwwDlDisconnected);
+    Cod2x_ZpamJoined();
+    startResult = 1;
+    assert(CL_ZpamAlternative147(peer,1,0) && CL_ZpamRedirect147() && cls.wwwDlDisconnected && stopSent == 1);
+    Cod2x_ZpamJoined();
+    CL_ForgetDownload147();
+    assert(!CL_ZpamAlternative147(peer,1,0));
+}
+
+#endif
 static dvar_t variables[32];
 static char stringValues[32][2048];
 static uint64_t serviceTicks;
@@ -433,6 +494,12 @@ int main(void)
         assert(Cod2x_ZpamDirectURL("main/zpam_maps_v999.iwd", 1, url, sizeof(url)));
         Cod2x_ZpamDirectEnd(0);
         assert(!Cod2x_ZpamDirectURL("main/zpam_maps_v999.iwd", 1, url, sizeof(url)));
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        Cod2x_ZpamJoined();
+        assert(Cod2x_ZpamDirectURL("main/zpam_maps_v999.iwd", 1, url, sizeof(url)));
+        Cod2x_ZpamJoined();
+        testDownloadOrder();
+#endif
     }
     {
         Cod2xHttpResponse response = {0};

@@ -483,6 +483,11 @@ static void CL_RefuseDownload(clientConnection_t *clc, LargeLocal *data, const c
     Com_Error(1, "Download failure while getting '%s': %s\n", name, reason);
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147 && COD2_FEATURE_WWW_DOWNLOAD && !defined(DEDICATED)
+extern int CL_ZpamAlternative147(clientConnection_t *conn, int redirect, int refused);
+extern int CL_ZpamRedirect147(void);
+extern int CL_SkippingDownload147(const clientConnection_t *conn);
+#endif
 void CL_ParseDownload(msg_t *msg)
 {
     LargeLocal data_large_local;
@@ -534,6 +539,13 @@ void CL_ParseDownload(msg_t *msg)
         size = clc->downloadSize;
         if (size < 0) {
 
+#if defined(COD2_CODX_147) && COD2_CODX_147 && COD2_FEATURE_WWW_DOWNLOAD && !defined(DEDICATED)
+            if (CL_SkippingDownload147(clc) || (!msg->overflowed && CL_ZpamAlternative147(clc,0,1))) {
+                MSG_ReadString(msg);
+                ZN10LargeLocalD1Ev(&data_large_local);
+                return;
+            }
+#endif
             Com_Error(1, "%s", va("%s", MSG_ReadString(msg)));
             ZN10LargeLocalD1Ev(&data_large_local);
             return;
@@ -559,6 +571,12 @@ void CL_ParseDownload(msg_t *msg)
     }
 
     clc = (clientConnection_t *)*clc_ptr;
+#if defined(COD2_CODX_147) && COD2_CODX_147 && COD2_FEATURE_WWW_DOWNLOAD && !defined(DEDICATED)
+    if (CL_SkippingDownload147(clc) || (!block && !msg->overflowed && CL_ZpamAlternative147(clc,0,0))) {
+        ZN10LargeLocalD1Ev(&data_large_local);
+        return;
+    }
+#endif
     if (clc->downloadBlock != block) {
 
         Com_DPrintf("CL_ParseDownload: Expected block %d, got %d\n",
@@ -844,6 +862,11 @@ void CL_ParseWWWDownload(msg_t *msg)
            cannot start; "fail" alone makes it drop the player. */
         CL_AddReliableCommand("wwwdl ack");
 #endif
+#if defined(COD2_CODX_147) && COD2_CODX_147 && COD2_FEATURE_WWW_DOWNLOAD && !defined(DEDICATED)
+        if (NetHardening_ValidDownloadName(cls.originalDownloadName,1) &&
+            CL_ZpamAlternative147((clientConnection_t *)*clc_ptr,1,0))
+            return;
+#endif
         CL_AddReliableCommand("wwwdl fail");
         DL_CancelDownload();
         cls.wwwDlInProgress = 0;
@@ -907,6 +930,10 @@ void CL_ParseWWWDownload(msg_t *msg)
         CL_CannotKeepFile(cls.originalDownloadName, DL_FailureIsLocal() == DL_NO_ROOM);
         return;
     }
+#endif
+#if defined(COD2_CODX_147) && COD2_CODX_147 && COD2_FEATURE_WWW_DOWNLOAD && !defined(DEDICATED)
+    if (CL_ZpamAlternative147((clientConnection_t *)*clc_ptr,1,0))
+        return;
 #endif
     CL_AddReliableCommand("wwwdl fail");
 #if defined(COD2_X64)
@@ -1041,7 +1068,11 @@ void CL_WWWDownload(void)
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
         /* CoD2x: the server did not redirect a zPAM download from CoD2x's site, so it gets
            no "wwwdl done"; the client's next "donedl" is enough. */
+#if defined(COD2_CODX_147) && COD2_CODX_147 && COD2_FEATURE_WWW_DOWNLOAD && !defined(DEDICATED)
+        else if (!Cod2x_ZpamDirectActive() || CL_ZpamRedirect147())
+#else
         else if (!Cod2x_ZpamDirectActive())
+#endif
             CL_AddReliableCommand("wwwdl done");
         Cod2x_ZpamDirectEnd(0);
 #else
@@ -1064,6 +1095,21 @@ void CL_WWWDownload(void)
         }
 #endif
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+#if defined(COD2_CODX_147) && COD2_CODX_147 && COD2_FEATURE_WWW_DOWNLOAD && !defined(DEDICATED)
+        if (!notSaved && !Cod2x_ZpamDirectActive() &&
+            CL_ZpamAlternative147((clientConnection_t *)*clc_ptr,1,0))
+            return;
+        if (!notSaved && Cod2x_ZpamDirectActive() && CL_ZpamRedirect147()) {
+            /* The server is still waiting for a reply to its redirect. */
+            Cod2x_ZpamDirectEnd(0);
+            remove(cls.downloadTempName);
+            if (!cls.wwwDlDisconnected) {
+                CL_AddReliableCommand("wwwdl fail");
+                cls.wwwDlInProgress = 0;
+                return;
+            }
+        }
+#endif
         if (!notSaved && Cod2x_ZpamDirectActive()) {
             /* CoD2x: the download from CoD2x's site failed, so the game server is asked. */
             char localName[64], remoteName[64];
