@@ -31,7 +31,8 @@ public sealed partial class HomePage
             {
                 var files = new ContentDialog
                 {
-                    XamlRoot = XamlRoot, Title = "Choose your game folder", PrimaryButtonText = "Choose folder",
+                    XamlRoot = XamlRoot, RequestedTheme = shell.DialogTheme,
+                    Title = "Choose your game folder", PrimaryButtonText = "Choose folder",
                     CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Primary
                 }.WithSymbol("FluentPerson", "We couldn’t find the campaign files. Choose the folder that contains your original game’s main folder. Your saved progress stays on this computer.");
                 if (await files.ShowSheetAsync() != ContentDialogResult.Primary ||
@@ -46,7 +47,8 @@ public sealed partial class HomePage
                 string? reason = access.SaveProblem;
                 var problem = new ContentDialog
                 {
-                    XamlRoot = XamlRoot, Title = reason is null ? "Single-player isn’t ready on this system" : "Checkpoint unavailable",
+                    XamlRoot = XamlRoot, RequestedTheme = shell.DialogTheme,
+                    Title = reason is null ? "Single-player isn’t ready on this system" : "Checkpoint unavailable",
                     CloseButtonText = "Close", PrimaryButtonText = reason is null ? "" : "Open game menu"
                 }.WithSymbol("FluentPerson", reason is null
                     ? "You can still play multiplayer. Choose Launch on Home to open the game menu."
@@ -69,7 +71,7 @@ public sealed partial class HomePage
         {
             var dialog = new ContentDialog
             {
-                XamlRoot = XamlRoot, Title = menu.Title,
+                XamlRoot = XamlRoot, RequestedTheme = shell.DialogTheme, Title = menu.Title,
                 CloseButtonText = menu.Page is CampaignPage.Home or CampaignPage.Warning ? "Cancel" : "Back",
                 DefaultButton = menu.Page == CampaignPage.Warning ? ContentDialogButton.Close : ContentDialogButton.Primary
             }.WithSymbol("FluentPerson", menu.Message);

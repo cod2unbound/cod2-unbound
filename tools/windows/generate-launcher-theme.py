@@ -174,6 +174,20 @@ def generate(source):
     return ET.tostring(root, encoding="unicode") + "\n"
 
 
+def dialogs_without_theme():
+    # ContentDialog is hosted in a separate popup. Without an explicit
+    # theme it follows Windows even when the launcher appearance differs.
+    root = OUTPUT.parents[1]
+    for path in sorted(root.rglob("*.cs")):
+        if {"obj", "bin"}.intersection(path.relative_to(root).parts):
+            continue
+        source = path.read_text(encoding="utf-8")
+        for dialog in re.finditer(r"\bnew\s+ContentDialog\b[^;]*", source):
+            if not re.search(r"\bRequestedTheme\s*=", dialog.group()):
+                line = source.count("\n", 0, dialog.start()) + 1
+                yield f"{path.relative_to(ROOT)}:{line}: ContentDialog needs RequestedTheme"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="fail when the committed resources are stale")
@@ -182,6 +196,9 @@ def main():
     if args.check:
         if OUTPUT.read_text(encoding="utf-8") != xaml:
             parser.exit(1, "Launcher tokens drifted. Run python3 tools/windows/generate-launcher-theme.py.\n")
+        problems = list(dialogs_without_theme())
+        if problems:
+            parser.exit(1, "\n".join(problems) + "\n")
         print("Windows launcher theme colours match the Mac palette.")
     else:
         OUTPUT.write_text(xaml, encoding="utf-8")
