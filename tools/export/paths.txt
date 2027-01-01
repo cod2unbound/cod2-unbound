@@ -73,6 +73,7 @@ src/PC/game_mp/g_cod2x_score147.inc
 src/PC/game_mp/g_cod2x_rows147.inc
 src/PC/game_mp/g_cod2x_hud147.inc
 tests/cod2x/test_hudstrings147.c
+tests/cod2x/test_messages147.c
 src/PC/stringed/strings147.h
 tests/cod2x/test_strings147.c
 src/PC/qcommon/cod2x_data147.h

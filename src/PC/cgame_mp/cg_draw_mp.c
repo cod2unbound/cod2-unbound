@@ -402,7 +402,11 @@ void CG_DrawDisconnect(void)
 
 void CG_PriorityCenterPrint(const char *str, float charWidth, int priority)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    char hudElemString[1024];
+#else
     char hudElemString[256];
+#endif
     const char *s;
     qboolean needNewline;
     int count;
@@ -413,7 +417,11 @@ void CG_PriorityCenterPrint(const char *str, float charWidth, int priority)
     }
 
     CG_TranslateHudElemMessage(str, "Center Print", hudElemString);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    I_strncpyz(cgArray[0].centerPrint, hudElemString, sizeof(cgArray[0].centerPrint));
+#else
     I_strncpyz(cgArray[0].centerPrint, hudElemString, 0x100);
+#endif
     cgArray[0].centerPrintPriority = priority;
 
     s = cgArray[0].centerPrint;
