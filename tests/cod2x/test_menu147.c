@@ -1119,6 +1119,7 @@ static byte *pictureFixture(int slot, int team)
 
 static void testPictures(void)
 {
+    webRequests = webUploads = webClock = 0;
     const byte blocked[][4] = {{0}, {10}, {100, 64}, {127}, {169,254}, {172,31}, {192,168}, {198,18}, {224}};
     for (unsigned i = 0; i < sizeof(blocked)/sizeof(*blocked); ++i)
         assert(!Cod2x_PublicPictureAddress(blocked[i], 4, 443));
@@ -1232,7 +1233,34 @@ static void testNews(void)
     assert(openedNews == 1);
     dc->realTime += 300;
     assert(!UI_Cod2xControlKey(dc, Menu_GetFocused(dc), MOUSE1, 1) && openedNews == 1);
-    puts("PASS announcements, countdown, visible address, stale click and URL checks");
+    ++feed.generation;
+    *lastCommand = 0;
+    strcpy(feed.post[0].body, "Go [Read more](https://example.invalid/news) here\n"
+        "[Play now](192.0.2.1:28960)\n[No](192.0.2.1:28960;quit)");
+    strcpy(feed.post[0].url, "https://example.invalid/news");
+    strcpy(feed.post[0].image, "https://example.invalid/news.bmp");
+    paint();
+    byte file[58] = {'B','M', [10]=54, [14]=40, [18]=1, [22]=1, [26]=1, [28]=24, [54]=1, 2, 3};
+    Cod2xHttpResponse reply = {.body=(char *)file, .length=58, .status=200};
+    webDone(webContext, &reply);
+    paint();
+    const draw_t *read = findDraw("Go Read more here"), *join = findDraw("Play now"), *refuse = findDraw("No");
+    assert(read && join && refuse);
+    dc->cursorx = read->x+50;
+    dc->cursory = read->y-3;
+    assert(UI_Cod2xControlKey(dc, Menu_GetFocused(dc), MOUSE1, 1) && openedNews == 2);
+    dc->cursorx = refuse->x+5;
+    dc->cursory = refuse->y-3;
+    UI_Cod2xControlKey(dc, Menu_GetFocused(dc), MOUSE1, 1);
+    assert(!*lastCommand && openedNews == 2);
+    dc->cursorx = join->x+5;
+    dc->cursory = join->y-3;
+    assert(UI_Cod2xControlKey(dc, Menu_GetFocused(dc), MOUSE1, 1));
+    assert(!strcmp(lastCommand, "connect 192.0.2.1:28960\n"));
+    dc->cursorx = dc->cursory = 20;
+    assert(UI_Cod2xControlKey(dc, Menu_GetFocused(dc), MOUSE1, 1) && openedNews == 3);
+    assert(webRequests == 1 && webUploads == 1);
+    puts("PASS announcements, countdown, links, game addresses, pictures and stale clicks");
 }
 
 static void testPanels(void)

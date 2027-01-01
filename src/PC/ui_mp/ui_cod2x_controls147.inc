@@ -39,6 +39,8 @@ static void PreviewClear(void);
 static void PicturesClear(void);
 static int NewsClick(displayContextDef_t *dc, MenuControl *state);
 static void NewsRemember(MenuControl *, const rectDef_t *, float, float, float, float, const char *);
+static const char *NewsLabels(const char *text);
+static void NewsSpans(MenuControl *, const rectDef_t *, const char *, char *, FontHandle, float, float, float, float);
 
 void UI_Cod2xForgetMenu(menuDef_t *menu)
 {
@@ -346,6 +348,8 @@ static void PanelDraw(MenuControl *state, itemDef_t *item, FontHandle font, cons
     int first = state ? state->scroll : 0, row = 0;
     char line[512];
     int news = item->window.ownerDraw >= 401 && item->window.ownerDraw <= 403;
+    if (news)
+        text = NewsLabels(text);
     int start = 1;
     while (*text && row < 8192) {
         /* Once measured, the rest of a long changelog need not be
@@ -375,6 +379,8 @@ static void PanelDraw(MenuControl *state, itemDef_t *item, FontHandle font, cons
         if (row >= first && row < first + page && n) {
             UI_DrawText(line, INT_MAX, font, r->x + pad, r->y + height + (row-first)*dy,
                         r->horzAlign, r->vertAlign, scale, color, item->textStyle);
+            if (news)
+                NewsSpans(state, r, text, line, font, scale, r->x + pad, r->y+(row-first)*dy, dy);
             if (news && start && (!text[n] || text[n] == '\n'))
                 NewsRemember(state, r, r->x + pad, r->y+(row-first)*dy, UI_TextWidth(line, 0, font, scale), dy, line);
         }
