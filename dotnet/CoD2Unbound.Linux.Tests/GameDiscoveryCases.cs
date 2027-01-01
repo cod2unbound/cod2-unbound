@@ -79,7 +79,9 @@ internal static class GameDiscoveryCases
         string flatpak = Install(home, ".var/app/com.valvesoftware.Steam/data/Steam/steamapps/common/Call of Duty 2");
         string proton = Install(old, "steamapps/compatdata/2630/pfx/drive_c/Program Files/Activision/Call of Duty 2");
         string wine = Install(home, ".wine/drive_c/Program Files (x86)/Activision/Call of Duty 2");
-        string custom = Install(prefix, "drive_c/Program Files/Steam/steamapps/common/Call of Duty 2");
+        string custom = Install(prefix, "drive_c/Program Files/Steam/steamapps/common/Juniper");
+        File.WriteAllText(Path.Join(prefix, "drive_c/Program Files/Steam/steamapps/appmanifest_2630.acf"),
+            "\"installdir\" \"Juniper\"");
         string heroic = Install(home, "Games/Heroic/Prefixes/default/renamed/drive_c/Games/Call of Duty 2");
         string direct = Install(home, "Games/Heroic/Renamed");
         string lutris = Install(home, "Games/call-of-duty-2/drive_c/Program Files/Call of Duty 2");

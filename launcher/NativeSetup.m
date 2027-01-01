@@ -81,12 +81,19 @@ static NSString *LauncherDataInDrive(NSString *drive)
     int fd = open(drive.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW_ANY | O_CLOEXEC);
     if (fd < 0) return nil;
     close(fd);
-    NSArray<NSString *> *installs = @[@"Activision/Call of Duty 2", @"Call of Duty 2",
-                                     @"Steam/steamapps/common/Call of Duty 2"];
+    NSArray<NSString *> *installs = @[@"Activision/Call of Duty 2", @"Call of Duty 2"];
     for (NSString *programFiles in @[@"Program Files (x86)", @"Program Files"]) {
         NSString *programs = [drive stringByAppendingPathComponent:programFiles];
         for (NSString *install in installs) {
             NSString *data = LauncherPhysicalGame([programs stringByAppendingPathComponent:install]);
+            if (data) return data;
+        }
+        for (NSString *relative in @[@"Steam/steamapps", @"Steam/SteamApps"]) {
+            NSString *apps = [programs stringByAppendingPathComponent:relative];
+            NSString *common = [apps stringByAppendingPathComponent:@"common"];
+            NSString *name = Cod2xSteamInstallName(apps, O_NOFOLLOW_ANY);
+            NSString *data = name ? LauncherPhysicalGame([common stringByAppendingPathComponent:name]) : nil;
+            if (!data) data = LauncherPhysicalGame([common stringByAppendingPathComponent:@"Call of Duty 2"]);
             if (data) return data;
         }
     }

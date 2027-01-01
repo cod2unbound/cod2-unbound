@@ -75,15 +75,23 @@ static BOOL Cod2xGameDirectoryValid(NSString *path)
 
 /* Steam records the folder each game was installed into in the library's app
    manifest (2630 is Call of Duty 2). It is usually "Call of Duty 2", but not
-   always, so the recorded name is tried before the usual one. */
-static void Cod2xAddSteamLibrary(NSMutableArray<NSString *> *folders, NSString *library)
+   always, so the recorded name is tried before the usual one.
+   A native Steam library may be on a linked drive. In a bottle, even its
+   parent folders must be physical. Check the same file we read in both cases. */
+static NSString *Cod2xSteamInstallName(NSString *apps, int noFollow)
 {
-    NSString *apps = [library stringByAppendingPathComponent:@"steamapps"];
-    NSString *common = [apps stringByAppendingPathComponent:@"common"];
-    NSString *manifest = nil;
-    NSDictionary *attributes = [NSFileManager.defaultManager attributesOfItemAtPath:[apps stringByAppendingPathComponent:@"appmanifest_2630.acf"] error:nil];
-    if ([attributes[NSFileType] isEqual:NSFileTypeRegular] && [attributes[NSFileSize] unsignedLongLongValue] <= 64 * 1024)
-        manifest = [NSString stringWithContentsOfFile:[apps stringByAppendingPathComponent:@"appmanifest_2630.acf"] encoding:NSUTF8StringEncoding error:nil];
+    NSString *path = [apps stringByAppendingPathComponent:@"appmanifest_2630.acf"];
+    int file = open(path.fileSystemRepresentation, O_RDONLY | O_NONBLOCK | O_CLOEXEC | noFollow);
+    if (file < 0) return nil;
+    struct stat info;
+    NSMutableData *record = nil;
+    if (fstat(file, &info) == 0 && S_ISREG(info.st_mode) && info.st_size > 0 && info.st_size <= 64 * 1024) {
+        record = [NSMutableData dataWithLength:(NSUInteger)info.st_size];
+        if (read(file, record.mutableBytes, record.length) != (ssize_t)record.length) record = nil;
+    }
+    close(file);
+    if (!record) return nil;
+    NSString *manifest = [[NSString alloc] initWithData:record encoding:NSUTF8StringEncoding];
     NSRegularExpression *pattern = [NSRegularExpression regularExpressionWithPattern:@"\"installdir\"\\s*\"([^\"]*)\"" options:NSRegularExpressionCaseInsensitive error:nil];
     NSTextCheckingResult *match = manifest ? [pattern firstMatchInString:manifest options:0 range:NSMakeRange(0, manifest.length)] : nil;
     if (match) {
@@ -93,8 +101,17 @@ static void Cod2xAddSteamLibrary(NSMutableArray<NSString *> *folders, NSString *
         if (name.length && ![name isEqualToString:@"."] && ![name isEqualToString:@".."] &&
             [name rangeOfCharacterFromSet:unsafe].location == NSNotFound &&
             [name rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location == NSNotFound)
-            [folders addObject:[common stringByAppendingPathComponent:name]];
+            return name;
     }
+    return nil;
+}
+
+static void Cod2xAddSteamLibrary(NSMutableArray<NSString *> *folders, NSString *library)
+{
+    NSString *apps = [library stringByAppendingPathComponent:@"steamapps"];
+    NSString *common = [apps stringByAppendingPathComponent:@"common"];
+    NSString *name = Cod2xSteamInstallName(apps, O_NOFOLLOW);
+    if (name) [folders addObject:[common stringByAppendingPathComponent:name]];
     NSString *usual = [common stringByAppendingPathComponent:@"Call of Duty 2"];
     if (![folders containsObject:usual]) [folders addObject:usual];
 }
