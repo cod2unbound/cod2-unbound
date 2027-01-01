@@ -1297,6 +1297,15 @@ const char *CL_Cod2xDataText(int channel, int *version)
 void GetClientState(uiClientState_t *c) { c->clientNum = 0; }
 
 #endif
+const char *CG_Cod2xBoardText(int field, int count)
+{
+    static const char *names[] = {"Search", "Harbor", "Club", "192.0.2.1:28960", "Defend\\nthe bridge"};
+    if (field == 5)
+        return count == 1 ? "One player" : "Players";
+    assert(field >= 0 && field < 5);
+    return names[field];
+}
+
 static void testScoreboard(void)
 {
     reset();
@@ -1317,6 +1326,18 @@ static void testScoreboard(void)
     testChannels[COD2X_DATA_HISTORY] = "18,Map+one";
     testChannels[COD2X_DATA_FIRST_SNAPSHOT] = "18;1|c,name,t,0,l,Name,1,210,220,m,;;;-1.1,,allies,,Past;1|t,allies,Archived,hudicon_test,992211,3,0,s,g";
     assert(UI_Cod2xDrawBoard(1,0,0,0) && findDraw("Blue team") && findDraw("Jo+,") && findDraw("32"));
+    assert(findDraw("Harbor") && findDraw("Search") && findDraw("Club") && findDraw("192.0.2.1:28960"));
+    assert(findDraw("Defend") && findDraw("the bridge"));
+    assert(findDraw("COD2X_SCOREBOARD_HALF1") && findDraw("COD2X_SCOREBOARD_HALF2"));
+    const char *progressData = testChannels[COD2X_DATA_PROGRESS];
+    testChannels[COD2X_DATA_PROGRESS] = "3,allies,axis||1,2,H,1,T2,1,O2,2,2,2,0";
+    testChannels[COD2X_DATA_TEAMS] = "1|t,none,,,,0,0,p|t,spectator,,,,0,0,p|p,0.0,1.1";
+    drawCount = 0;
+    assert(UI_Cod2xDrawBoard(1,1,0,0) && !findDraw("Defend") && findDraw("OT 1"));
+    assert(findDraw("1 : 1") && findDraw("2 : 0") && findDraw("0 : 3"));
+    assert(findDraw("One player") && findDraw("CGAME_SPECTATORS"));
+    testChannels[COD2X_DATA_PROGRESS] = progressData;
+    testChannels[COD2X_DATA_TEAMS] = teamData;
     const char *table = testChannels[COD2X_DATA_TABLE];
     testChannels[COD2X_DATA_TABLE] = "0.5,t,,abcdef.250,Jo~2b~2c:24::abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz12";
     pictures = 0;

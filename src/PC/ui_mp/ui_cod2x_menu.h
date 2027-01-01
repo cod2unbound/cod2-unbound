@@ -8,6 +8,8 @@
 /* The menu engine of CoD2x 1.4.7. ui_shared_obj.c and ui_shared_mp.c call these
    where the game's own behaviour ends; nothing here runs with the switch off. */
 
+enum { BOARD_MODE, BOARD_MAP, BOARD_HOST, BOARD_ADDRESS, BOARD_OBJECTIVE, BOARD_PLAYERS };
+const char *CG_Cod2xBoardText(int field, int count);
 int UI_Cod2xDrawBoard(float fade, int end, int local, int offset);
 void UI_Cod2xEchoText(const char *input, char *out, int size);
 void UI_Cod2xRecordingsInit(void);
