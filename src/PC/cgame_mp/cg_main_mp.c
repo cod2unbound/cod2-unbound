@@ -343,11 +343,7 @@ const char *cg_soundRoomTypes[27] = {
 const char *cg_drawSoundOverlayStrings[5] = {
     "None", "3D",
     "Stream", "2D",
-#if defined(COD2_CODX_147) && COD2_CODX_147
-    "Number", "NumberMin", NULL
-#else
     /* [4] = NULL */
-#endif
 };
 
 /* cg_drawFpsNames: migrated from the ILP32 data blob to typed C (re-lays-out per
@@ -363,7 +359,11 @@ const char *cg_drawFpsNames[5] = {
     "Simple",  /* "Simple"  */
     "Verbose",
     "Time",  /* "Time"    */
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    "Number", "NumberMin", NULL
+#else
     /* [4] = NULL */
+#endif
 };
 
 void CG_GetEntityOrientation(int entnum, vec_t *origin_out, vec3_t *axis_out);
