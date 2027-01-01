@@ -135,6 +135,9 @@ export function installHosting(page: HostPage) {
       start: savedServer ? { listed: !!savedServer.server.listed } : null,
       names: savedServer?.server.names,
       changed({ phase }) {
+        if (phase === "open") {
+          hostNotice()
+        }
         if (!page.leaving) {
           try {
             if (phase === "open") {
@@ -201,7 +204,7 @@ export function installHosting(page: HostPage) {
       try {
         await gameHost?.serverRunning(running)
       } catch {
-        if (generation === hostGeneration && !page.leaving) {
+        if (running && generation === hostGeneration && !page.leaving) {
           hostNotice("Could not share this match. Try again from the game menu.")
         }
       }

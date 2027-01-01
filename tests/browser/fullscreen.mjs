@@ -74,13 +74,19 @@ function shell(keyboard, userActivation, brave) {
     overlay:{style:{display:'none'}}, started:true, failed:false,
     connectionState:8, hosting:{quit() {}}, connection:{pending:false}, stopBackgroundClock() {}, transport:{close() {}}, showBar() {}, setMsg() {},
   };
+  const keyListeners = [];
+  scope.window.addEventListener = (name, fn, options) => {
+    if (name === 'keydown') keyListeners.push(options);
+    EventTarget.prototype.addEventListener.call(scope.window, name, fn, options);
+  };
   runInNewContext(input+failure+'\nObject.assign(Module, {...controls.callbacks, onAbort:startupError, '+quit+'});', scope);
   Module.configureFullscreen(true);
-  return {button, document, calls, Module, voiceInput, window:scope.window, canvas, timers, click, release, keydown, keyup, frames, scope, elements};
+  return {keyListeners, button, document, calls, Module, voiceInput, window:scope.window, canvas, timers, click, release, keydown, keyup, frames, scope, elements};
 }
 
 test('the start card hears keys before they reach the game', () => {
-  const {window,scope}=shell();
+  const {window,scope,keyListeners}=shell();
+  assert.equal(keyListeners[0].capture, true);
   const heard=[];
   scope.startCard.press=event=>{heard.push(event.type);event.stopImmediatePropagation();};
   window.addEventListener('keydown',()=>heard.push('game'));

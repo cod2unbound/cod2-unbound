@@ -50,6 +50,7 @@ var GameStart = (function(exports) {
 				start: savedServer ? { listed: !!savedServer.server.listed } : null,
 				names: savedServer?.server.names,
 				changed({ phase }) {
+					if (phase === "open") hostNotice();
 					if (!page.leaving) try {
 						if (phase === "open") sessionStorage.setItem(note, "1");
 						else sessionStorage.removeItem(note);
@@ -95,7 +96,7 @@ var GameStart = (function(exports) {
 				try {
 					await gameHost?.serverRunning(running);
 				} catch {
-					if (generation === hostGeneration && !page.leaving) hostNotice("Could not share this match. Try again from the game menu.");
+					if (running && generation === hostGeneration && !page.leaving) hostNotice("Could not share this match. Try again from the game menu.");
 				}
 				return;
 			}
