@@ -69,7 +69,10 @@ for edition in plain codx; do
     mkdir -p "$app/engine/$edition"
     for file in cod2_linux cod2_lnxded; do native "$build/$file" "$app/engine/$edition/$file"; done
 done
-for helper in demofacts mapplan; do native "$plain/$helper" "$app/$helper"; done
+reader=$plain
+if [[ ${COD2_CODX_147:-0} == 1 || ${COD2_CODX_147:-0} == true ]]; then reader=$codx; fi
+native "$reader/demofacts" "$app/demofacts"
+native "$plain/mapplan" "$app/mapplan"
 python3 -B "$here/check-abi.py" "$stage"
 install -m 644 "$root/LICENSE" "$here/README.md" "$stage/"
 # Opt-in local packages only. The AppImage uses this same staged tree.

@@ -120,6 +120,9 @@ typedef struct {
     char commands[COMMANDS][COMMAND_CHARS];
     int commandNumbers[COMMANDS];
     int commandsReceived, commandsRun;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    int initialData; /* only sequence-zero S commands before the first snapshot */
+#endif
     int lastMessage, haveMessage;
 
     /* The part being read */
@@ -1383,6 +1386,10 @@ static int Demo_ReadCommand(demoReader_t *r, msg_t *msg)
 
     if (msg->overflowed || !Demo_ReadText(msg, text, sizeof(text)))
         return 0;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (number != 0 || text[0] != 'S' || text[1] != ' ')
+        r->initialData = 0;
+#endif
     /* The server repeats a command until the client has confirmed it. */
     if (number <= r->commandsReceived)
         return 1;
@@ -1401,9 +1408,19 @@ static int Demo_ReadMessage(demoReader_t *r, int messageNum, int length)
     /* The first four bytes are the client's own command number, not packed. */
     msg.cursize = MSG_ReadBitsCompress(r->packet + 4, r->plain, length - 4);
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    /* CoD2x records its existing script data just before the first
+       server packet. Several commands or packets may share its number. */
+    r->initialData = r->facts.extended && r->facts.partCount == 1 && !r->haveTime &&
+                     msg.cursize > 0 && msg.data[0] == SVC_COMMAND;
+#endif
     while (r->facts.stop == DEMO_STOP_NONE) {
         int command = MSG_ReadByte(&msg);
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (command != SVC_COMMAND && command != SVC_EOF)
+            r->initialData = 0;
+#endif
         if (!r->part && command != SVC_GAMESTATE && command != SVC_NOP)
             return 0;
         switch (command) {
@@ -1475,7 +1492,12 @@ int DemoFacts_Read(demoFacts_t *facts, int messages)
             return Demo_Stop(r, DEMO_STOP_LIMIT);
         r->offset += (int)sizeof(header) + length;
         /* The numbers rise for as long as the connection lasts, and the recording ends with it. */
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (r->haveMessage && (messageNum < r->lastMessage ||
+                               (messageNum == r->lastMessage && !r->initialData)))
+#else
         if (r->haveMessage && messageNum <= r->lastMessage)
+#endif
             return Demo_Stop(r, DEMO_STOP_DAMAGED);
         r->lastMessage = messageNum;
         r->haveMessage = 1;

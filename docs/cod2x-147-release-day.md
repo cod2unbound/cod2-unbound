@@ -72,6 +72,9 @@ fixtures. Keep the environment variable set for all candidate jobs.
   for CoD2x clients and dedicated servers. Check the actual Linux commands.
   The Mac release script selects both renderers and the Windows package script
   selects CoD2x targets. Leave both flags off for native Original builds.
+  Pass the environment variable into the Linux and Windows packaging
+  containers so they stage the recording reader from the CoD2x build.
+  Check a recording that begins with script data in each packaged launcher.
 - Check Swift received `-DCOD2_CODX_147`. Pass `-p:COD2_CODX_147=1` to
   .NET restore, test and publish. Verify each package has one catalogue
   named or embedded as `ConfigCatalog.json` matching the selected input.

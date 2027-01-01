@@ -300,6 +300,8 @@ cod2_add_web_demofacts()
 include(cmake/mapplan.cmake)
 cod2_add_web_mapplan()
 if(COD2_CODX_147)
+  # The recording reader is shared by the two game pages, like the launcher.
+  target_compile_definitions(cod2_demofacts PRIVATE COD2_CODX_147=1)
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${COD2_SRC_DIR}/web/menu-set147.js")
   file(READ "${COD2_SRC_DIR}/web/menu-set147.js" menu_set)
   file(APPEND "${CMAKE_BINARY_DIR}/cod2_fs.js" "\n${menu_set}")

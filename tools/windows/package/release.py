@@ -234,7 +234,10 @@ def stage(tree, work, version, company, jobs, launcher=None):
         for is_client in (True, False):
             build_engine(edition, is_client, tree, work, version, company, jobs)
     if launcher is not None:
-        expected |= {stage_reader(work / "original-client", tree, version, company, name) for name in READERS}
+        for name in READERS:
+            preview = name == "demofacts.exe" and os.environ.get("COD2_CODX_147") == "1"
+            build = work / ("cod2x-client" if preview else "original-client")
+            expected.add(stage_reader(build, tree, version, company, name))
 
     (tree / "RELEASE_VERSION").write_text(f"{version}\n")
     for name in ("LICENSE", "NOTICE.md", "CREDITS.md"):

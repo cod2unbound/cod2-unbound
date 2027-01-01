@@ -1087,6 +1087,12 @@ from the launcher's Library. The game passes the exact file path to
 `CL_PlayRecording147` so two mods can have recordings with the same name.
 The file stays on the player's device. No separate web player opens.
 
+The initial script data in a revision 7 recording shares a message
+number with the first server packet. The recording reader accepts that
+number again after a packet of sequence-zero `S` commands before the
+first snapshot. Otherwise it still rejects repeated and decreasing
+message numbers. The in-game list and the launcher use the same reader.
+
 ## Browser CoD2x match host
 
 A CoD2x match hosted in a page makes the desktop host's join checks in the same order: game version, CoD2x version, a 32-character `cl_hwid2`, the challenge, then bans. A player older than the host is refused and a newer one is let in. Bans follow a number made from `cl_hwid2`, not the key server's number. The host's own player may join without a key, which the desktop never needs because it always has an identity. When the key server is silent, a player gets in after five seconds. `sv_cracked`, `unbanAll` and `showPacketStrings` work, and `getstatus` reports protocol 120.
