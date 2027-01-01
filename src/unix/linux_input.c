@@ -1,4 +1,8 @@
 #include <SDL2/SDL.h>
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_text147.h"
+extern int Cod2x_TextEnabled(void);
+#endif
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -229,6 +233,24 @@ static void MacInput_MeasureRaw(int registered)
  * four-byte characters, then continue with the rest of the commit. */
 static int LinuxInput_Encode(const char *text, size_t left, char *bytes, size_t room)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (Cod2x_TextEnabled()) {
+        int count = 0;
+        while (left && *text) {
+            int n = Cod2x_CharBytes(text);
+            if ((size_t)n > left || (size_t)n > room)
+                break;
+            if ((unsigned char)*text >= 32 && *text != 127) {
+                memcpy(bytes + count, text, n);
+                count += n;
+                room -= n;
+            }
+            left -= n;
+            text += n;
+        }
+        return count;
+    }
+#endif
     const char *encoding = "CP1252";
     switch (loc_language ? loc_language->current.integer : 0) {
     case 6: encoding = "CP1251"; break;
@@ -278,6 +300,13 @@ static int LinuxInput_Text(const char *text, int eventTime)
     return count;
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+void Cod2x_LegacyName(const char *text, char *out, int size)
+{
+    int n = LinuxInput_Encode(text, strlen(text), out, size - 1);
+    out[n] = 0;
+}
+#endif
 char *Sys_GetClipboardData(void)
 {
     extern void *Z_MallocInternal(int size);
@@ -296,15 +325,43 @@ char *Sys_GetClipboardData(void)
     return result;
 }
 #else
+#if defined(COD2_CODX_147) && COD2_CODX_147
+static char *Cod2x_InputBytes(const char *text, int utf8)
+{
+    if (utf8) {
+        size_t n = strlen(text) + 1;
+        char *bytes = malloc(n);
+        if (bytes)
+            memcpy(bytes, text, n);
+        return bytes;
+    }
+#if COD2_WINDOWS_NATIVE && COD2_X64
+    return Win_InputTextToAnsi(text);
+#else
+    return MacText_EncodeUTF8(text, loc_language ? loc_language->current.integer : 0);
+#endif
+}
+
+void Cod2x_LegacyName(const char *text, char *out, int size)
+{
+    char *bytes = Cod2x_InputBytes(text, 0);
+    snprintf(out, size, "%s", bytes ? bytes : text);
+    free(bytes);
+}
+#endif
 char *Sys_GetClipboardData(void)
 {
     extern void *Z_MallocInternal(int size);
     char *utf8 = SDL_GetClipboardText();
     if (!utf8) return NULL;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    char *bytes = Cod2x_InputBytes(utf8, Cod2x_TextEnabled());
+#else
 #if COD2_WINDOWS_NATIVE && COD2_X64
     char *bytes = Win_InputTextToAnsi(utf8);
 #else
     char *bytes = MacText_EncodeUTF8(utf8, loc_language ? loc_language->current.integer : 0);
+#endif
 #endif
     SDL_free(utf8);
     if (!bytes) return NULL;
@@ -755,7 +812,11 @@ int SDL_PumpInputEvents(void)
             inputEventCount += LinuxInput_Text(ev.text.text, eventTime);
 #elif defined(__APPLE__) && defined(COD2_X64)
             {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+                char *bytes = Cod2x_InputBytes(ev.text.text, Cod2x_TextEnabled());
+#else
                 char *bytes = MacText_EncodeUTF8(ev.text.text, loc_language ? loc_language->current.integer : 0);
+#endif
                 if (bytes) {
                     for (const unsigned char *p = (const unsigned char *)bytes; *p; ++p) {
                         if (*p >= 0x20 && *p != 0x7f) {
@@ -768,7 +829,11 @@ int SDL_PumpInputEvents(void)
             }
 #elif COD2_WINDOWS_NATIVE && defined(COD2_X64)
             {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+                char *bytes = Cod2x_InputBytes(ev.text.text, Cod2x_TextEnabled());
+#else
                 char *bytes = Win_InputTextToAnsi(ev.text.text);
+#endif
                 if (bytes)
                     for (const unsigned char *p = (const unsigned char *)bytes; *p; ++p)
                         if (*p >= 32 && *p != 127) {

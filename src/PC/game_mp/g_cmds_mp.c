@@ -3,6 +3,10 @@
 #include "bytematch.h"
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "PC/server_mp/cod2x_server.h"
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_text147.h"
+#endif
+
 #endif
 extern scr_const_t scr_const;
 
@@ -788,7 +792,15 @@ void G_Say(gentity_t *ent, gentity_t *target, int mode, const char *chatText)
         break;
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    {
+        int n = Cod2x_WholeBytes(chatText, sizeof(text) - 1);
+        memcpy(text, chatText, n);
+        text[n] = 0;
+    }
+#else
     I_strncpyz(text, chatText, sizeof(text));
+#endif
 
     if (target) {
         G_SayTo(ent, target, mode, color, name, text);

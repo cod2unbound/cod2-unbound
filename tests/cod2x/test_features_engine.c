@@ -210,6 +210,12 @@ static void testNames(void)
 {
     char name[32], line[] = "^$19&1@+Tom@- #1";
     unsigned int c;
+    char wire[64];
+    const char *chat = "say René 50%";
+    assert(!strcmp(Cod2x_ChatWire(chat, 4, 1, wire, sizeof(wire)), "say \"René 50" COD2X_PERCENT "\""));
+    assert(!strcmp(Cod2x_ChatWire(chat, 4, 0, wire, sizeof(wire)), "say \"René 50%\""));
+    assert(Cod2x_ChatWire(chat, 4, 1, wire, 8) == chat);
+    assert(!strcmp(Cod2x_ChatWire("userinfo \"20%\"", 0, 1, wire, sizeof(wire)), "userinfo \"20" COD2X_PERCENT "\""));
     Cod2x_StripCodes(line, line, sizeof(line));
     assert(!strcmp(line, "Tom #1"));
     Cod2x_CleanName("  ^0René    10%&&1\x14", name);

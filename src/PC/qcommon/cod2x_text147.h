@@ -34,6 +34,28 @@ static inline int Cod2x_CharBytes(const char *text)
     return Cod2x_ReadScalar(text, &c);
 }
 
+static inline int Cod2x_PrevChar(const char *text, int pos)
+{
+    int start = pos - 1;
+    if (pos <= 0)
+        return 0;
+    while (start > 0 && pos - start < 4 && ((unsigned char)text[start] & 0xc0) == 0x80)
+        --start;
+    return start + Cod2x_CharBytes(text + start) == pos ? pos - start : 1;
+}
+
+static inline int Cod2x_CharCount(const char *text, int length)
+{
+    int count = 0;
+    while (length > 0 && *text) {
+        int n = Cod2x_CharBytes(text);
+        length -= n;
+        text += n;
+        ++count;
+    }
+    return count;
+}
+
 static inline int Cod2x_IsUtf8(const char *text)
 {
     while (*text) {
@@ -89,6 +111,45 @@ static inline void Cod2x_StripCodes(const char *src, char *out, size_t size)
 }
 
 #define COD2X_PERCENT "\xef\xbc\x85"
+
+/* Expand a whole client command or leave it to the old writer. A quoted
+   argument keeps non-ASCII bytes together in the server command parser. */
+static inline const char *Cod2x_ChatWire(const char *src, int prefix, int modern, char *out, size_t size)
+{
+    size_t i, used = 0;
+    int quote = 0, percent = modern && strchr(src, '%') && Cod2x_IsUtf8(src);
+    if (prefix && !strchr(src, '"')) {
+        quote = percent;
+        for (i = prefix; src[i]; ++i)
+            if ((unsigned char)src[i] >= 128)
+                quote = 1;
+    }
+    if (!quote && !percent)
+        return src;
+    for (i = 0; src[i]; ++i) {
+        if (quote && i == (size_t)prefix) {
+            if (used + 1 >= size)
+                return src;
+            out[used++] = '"';
+        }
+        if (percent && src[i] == '%') {
+            if (used + 3 >= size)
+                return src;
+            memcpy(out + used, COD2X_PERCENT, 3);
+            used += 3;
+        } else {
+            if (used + 1 >= size)
+                return src;
+            out[used++] = src[i];
+        }
+    }
+    if (used + quote >= size)
+        return src;
+    if (quote)
+        out[used++] = '"';
+    out[used] = 0;
+    return out;
+}
 
 static inline void Cod2x_CleanName(const char *src, char *out)
 {

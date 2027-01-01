@@ -1,5 +1,9 @@
 #include "common_types.h"
 #include "imports.h"
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_text147.h"
+#endif
+
 
 extern int I_stricmp(const char *s1, const char *s2);
 extern void R_Error(int code, const char *fmt, ...);
@@ -558,6 +562,16 @@ static int R_Cod2xPiece(const char *text, int len, int start, char *piece, int s
     int n = 0;
     while (start + n < len && n < size - 1) {
         char c = text[start + n], next;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        int bytes = Cod2x_CharBytes(text + start + n);
+        if (bytes > 1) {
+            if (n + bytes >= size)
+                break;
+            memcpy(piece + n, text + start + n, (size_t)bytes);
+            n += bytes;
+            continue;
+        }
+#endif
         piece[n++] = c;
         next = start + n < len ? text[start + n] : '\0';
         if (c == '^' && next >= '0' && next <= '9')
@@ -633,8 +647,13 @@ int R_Cod2xDrawText(const char *text, int maxChars, FontHandle font, float x, fl
         if (!last) {
             length = Cod2x_TextCode(p, &code);
             if (!length && *p != '\n' && *p != '\r') {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+                p += Cod2x_CharBytes(p);
+                --left;
+#else
                 ++p;
                 --left;
+#endif
                 continue;
             }
         }
@@ -677,7 +696,11 @@ static int R_Cod2xTextWidth(const char *text, int maxChars, FontHandle font)
     const char *p = text;
     R_Cod2xStyleInit(&style, white);
     while (*p && left > 0) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        char code, c[5];
+#else
         char code, c[2];
+#endif
         float scale;
         FontHandle charFont;
         int length = Cod2x_TextCode(p, &code);
@@ -694,10 +717,18 @@ static int R_Cod2xTextWidth(const char *text, int maxChars, FontHandle font)
             continue;
         }
         charFont = R_Cod2xStyleFont(style.font, font, &scale);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        length = Cod2x_CharBytes(p);
+        memcpy(c, p, (size_t)length);
+        c[length] = 0;
+        width += (float)R_TextWidth_inl(c, 1, charFont) * scale;
+        p += length;
+#else
         c[0] = *p;
         c[1] = '\0';
         width += (float)R_TextWidth_inl(c, 1, charFont) * scale;
         ++p;
+#endif
         --left;
     }
     if (width > widest)

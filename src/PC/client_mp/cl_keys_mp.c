@@ -180,6 +180,9 @@ qboolean Key_GetOverstrikeMode(void)
     return *key_overstrikeMode;
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_text147.h"
+#endif
 void Field_AdjustScroll(field_t *edit)
 {
     typedef float (*GetFontHeightFn)(FontHandle font, float scale);
@@ -218,13 +221,25 @@ void Field_AdjustScroll(field_t *edit)
         goto compute_visible;
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    edit->scroll = Cod2x_WholeBytes(bufStart, edit->scroll);
+#endif
     scroll = edit->scroll;
     while (scroll > 0) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        int back = Cod2x_PrevChar(bufStart, scroll);
+        int endWidth = re.TextWidth(bufStart + scroll - back, 0, font);
+#else
         int endWidth = re.TextWidth(bufStart + scroll - 1, 0, font);
+#endif
         float endWidthScaled = (float)endWidth * actualScale;
         if (endWidthScaled >= lineWidth)
             break;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        scroll -= back;
+#else
         scroll--;
+#endif
         edit->scroll = scroll;
     }
 
@@ -241,7 +256,11 @@ compute_visible: {
 
     if (diff < 0.0f) {
         if (edit->scroll > 0) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+            edit->scroll -= Cod2x_PrevChar(bufStart, edit->scroll);
+#else
             edit->scroll--;
+#endif
             scroll = edit->scroll;
             goto compute_visible;
         }
@@ -253,14 +272,25 @@ compute_visible: {
             goto compute_drawWidth;
 #endif
     } else if (diff >= lineWidth) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (!bufStart[edit->scroll] || lineWidth <= 0)
+            goto compute_drawWidth;
+        edit->scroll += Cod2x_CharBytes(bufStart + edit->scroll);
+#else
         edit->scroll++;
+#endif
         scroll = edit->scroll;
         goto compute_visible;
     }
 
 compute_drawWidth: {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    int len = Cod2x_CharCount(bufStart + scroll, 255);
+    int visChars = Cod2x_CharCount(bufStart + scroll, edit->cursor - scroll);
+#else
     int len = (int)strlen(bufStart + scroll);
     int visChars = edit->cursor - scroll;
+#endif
     edit->drawWidth = visChars;
 
     if (lineWidth > 0.0f && visChars < len) {
@@ -512,7 +542,11 @@ void Field_Draw(field_t *edit, int x, int y, int horzAlign, int vertAlign, qbool
 
     I_strncpyz(str, edit->buffer + edit->scroll, 0x100 - edit->scroll);
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    cursorPos = Cod2x_CharCount(str, edit->cursor - edit->scroll);
+#else
     cursorPos = edit->cursor - edit->scroll;
+#endif
 
     if (edit->fixedSize != 0) {
 
@@ -710,10 +744,17 @@ void Field_CharEvent(field_t *edit, int ch)
 
     if (ch == 8) {
         if (edit->cursor > 0) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+            int bytes = Cod2x_PrevChar(edit->buffer, edit->cursor);
+            memmove(edit->buffer + edit->cursor - bytes, edit->buffer + edit->cursor,
+                    (size_t)(len - edit->cursor + 1));
+            edit->cursor -= bytes;
+#else
             memmove(edit->buffer + edit->cursor - 1,
                     edit->buffer + edit->cursor,
                     (size_t)(len - edit->cursor + 1));
             edit->cursor--;
+#endif
         }
         Field_AdjustScroll(edit);
         return;
@@ -820,17 +861,28 @@ void Field_KeyDownEvent(field_t *edit, int key)
 
     if (key == K_DEL) {
         if (edit->cursor < len) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+            int bytes = Cod2x_CharBytes(edit->buffer + edit->cursor);
+            memmove(edit->buffer + edit->cursor, edit->buffer + edit->cursor + bytes,
+                    (size_t)(len - edit->cursor - bytes + 1));
+#else
             memmove(edit->buffer + edit->cursor,
                     edit->buffer + edit->cursor + 1,
                     (size_t)(len - edit->cursor));
+#endif
         }
         Field_AdjustScrollForKey(edit);
         return;
     }
 
     if (key == K_RIGHTARROW) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (edit->cursor < len)
+            edit->cursor += Cod2x_CharBytes(edit->buffer + edit->cursor);
+#else
         if (edit->cursor < len)
             edit->cursor++;
+#endif
 
         if (Key_IsDown(K_CTRL)) {
             while (edit->cursor < len && Field_IsWordChar(edit->buffer[edit->cursor]))
@@ -843,8 +895,13 @@ void Field_KeyDownEvent(field_t *edit, int key)
     }
 
     if (key == K_LEFTARROW) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (edit->cursor > 0)
+            edit->cursor -= Cod2x_PrevChar(edit->buffer, edit->cursor);
+#else
         if (edit->cursor > 0)
             edit->cursor--;
+#endif
 
 #if COD2_RECONCILED
         if (Key_IsDown(K_CTRL)) {

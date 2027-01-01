@@ -350,12 +350,7 @@ int UI_Cod2xCharAt(const char *text, int pos)
 
 int UI_Cod2xCharBefore(const char *text, int pos)
 {
-    int start = pos - 1;
-    if (pos <= 0)
-        return 0;
-    while (start > 0 && pos - start < 4 && ((unsigned char)text[start] & 0xc0) == 0x80)
-        --start;
-    return start + Cod2x_CharBytes(text + start) == pos ? pos - start : 1;
+    return Cod2x_PrevChar(text, pos);
 }
 
 /* The next piece of text that holds no code: every character a code can start with

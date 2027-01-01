@@ -1,4 +1,8 @@
 #include "cod2x_policy.h"
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_text147.h"
+#endif
+
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -193,6 +197,13 @@ int Cod2x_Tokenize(const char *p, int limit, char **argv, char *out, size_t capa
 
     if (!p || !capacity)
         return 0;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    /* Preserve complete UTF-8 words in unquoted commands. Legacy single
+       high bytes still delimit tokens as they did in the old parser. */
+    if (!strncmp(p, "\xef\xbb\xbf", 3))
+        p += 3;
+    int utf8 = Cod2x_IsUtf8(p);
+#endif
     for (;;) {
         if (argc == 512)
             return 0;
@@ -207,7 +218,11 @@ int Cod2x_Tokenize(const char *p, int limit, char **argv, char *out, size_t capa
             memcpy(out + used, p, remaining);
             return argc + 1;
         }
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        while (*p && (utf8 ? (unsigned char)*p : (signed char)*p) <= ' ')
+#else
         while (*p && (signed char)*p <= ' ')
+#endif
             ++p;
         if (!*p || (p[0] == '/' && p[1] == '/' && (p == input || p[-1] != ':')))
             return argc;
@@ -233,7 +248,11 @@ int Cod2x_Tokenize(const char *p, int limit, char **argv, char *out, size_t capa
             if (*p)
                 ++p;
         } else {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+            while ((utf8 ? (unsigned char)*p : (signed char)*p) > ' ') {
+#else
             while ((signed char)*p > ' ') {
+#endif
                 if (*p == '"' || (p[0] == '/' && (p[1] == '*' ||
                     (p[1] == '/' && (p == input || p[-1] != ':')))))
                     break;
@@ -247,7 +266,11 @@ int Cod2x_Tokenize(const char *p, int limit, char **argv, char *out, size_t capa
         out[used++] = '\0';
         if (!*p)
             return argc;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if ((utf8 ? (unsigned char)*p : (signed char)*p) <= ' ')
+#else
         if ((signed char)*p <= ' ')
+#endif
             ++p;
     }
 #else

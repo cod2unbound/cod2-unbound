@@ -167,6 +167,15 @@ void CL_SystemInfoChanged(void)
     /* Clear previous server policy before applying a new systeminfo, including demos. */
 #if COD2_RECONCILED
 #if defined(COD2_CODX_147) && COD2_CODX_147
+    if (!clc->demoplaying && Cod2x_GameVersion() < 7 && atoi(Info_ValueForKey(systemInfo, "g_cod2x")) >= 7) {
+        const unsigned char *p = (const unsigned char *)Dvar_GetString("name");
+        for (; p && *p; ++p) {
+            if (*p == '%' || *p >= 128) {
+                *(int *)imp_dvar_modifiedFlags |= 2;
+                break;
+            }
+        }
+    }
     /* Demos have no handshake. Read their first gamestate before the demo
        early return, including when a newer recorder wrote the file. */
     if (clc->demoplaying) {

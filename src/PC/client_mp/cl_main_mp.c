@@ -525,6 +525,29 @@ const char *CL_GetUsernameForLocalClient(int controllerIndex)
     return name->current.string;
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_text147.h"
+
+static int CL_ChatPrefix(const char *cmd)
+{
+    if (!I_strnicmp(cmd, "say ", 4))
+        return 4;
+    return !I_strnicmp(cmd, "say_team ", 9) ? 9 : 0;
+}
+
+static void CL_WriteReliableText(const char *cmd, char *out, int size)
+{
+    char wire[1024];
+    int prefix = CL_ChatPrefix(cmd), modern = Cod2x_GameVersion() >= 7;
+    if (prefix || !I_strnicmp(cmd, "userinfo ", 9))
+        cmd = Cod2x_ChatWire(cmd, prefix, modern, wire, sizeof(wire));
+    MSG_WriteReliableCommandToBuffer(cmd, out, size);
+    if (!modern)
+        for (; *out; ++out)
+            if ((unsigned char)*out == 0x92)
+                *out = '\'';
+}
+#endif
 static inline __attribute__((always_inline)) void CL_AddReliableCommand_core(const char *cmd)
 {
     clientConnection_t *conn;
@@ -535,7 +558,11 @@ static inline __attribute__((always_inline)) void CL_AddReliableCommand_core(con
     conn = (clientConnection_t *)clc;
     conn->reliableSequence += 1;
     index = conn->reliableSequence & 0x7f;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    CL_WriteReliableText(cmd, (char *)conn->reliableCommands[index], 0x400);
+#else
     MSG_WriteReliableCommandToBuffer(cmd, (char *)conn->reliableCommands[index], 0x400);
+#endif
 }
 
 void CL_AddReliableCommand(const char *cmd)
@@ -740,6 +767,26 @@ void CL_Configstrings_f(void)
 }
 
 extern const char *Dvar_InfoString(int bit);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+extern void Cod2x_LegacyName(const char *text, char *out, int size);
+
+static const char *CL_WireUserInfo(void)
+{
+    static char info[1024];
+    const char *original = Dvar_InfoString(2);
+    const char *value = CL_GetUsernameForLocalClient(0);
+    if (Cod2x_GameVersion() < 7 && value && Cod2x_IsUtf8(value)) {
+        char legacy[1024];
+        Cod2x_LegacyName(value, legacy, sizeof(legacy));
+        if (strcmp(value, legacy)) {
+            I_strncpyz(info, original, sizeof(info));
+            Info_SetValueForKey(info, "name", legacy);
+            return info;
+        }
+    }
+    return original;
+}
+#endif
 extern void Info_Print(const char *s);
 void CL_Clientinfo_f(void)
 {
@@ -2260,7 +2307,11 @@ void CL_CheckForResend(void)
 #if defined(COD2_CODX) && COD2_CODX
     Cod2x_PrepareConnect();
 #endif
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    I_strncpyz(info, CL_WireUserInfo(), sizeof(info));
+#else
     I_strncpyz(info, Dvar_InfoString(2), sizeof(info));
+#endif
     Info_SetValueForKey(info, (const char *)"protocol", va((const char *)"%i", 0x76));
     Info_SetValueForKey(info, (const char *)"challenge", va((const char *)"%i", conn->challenge));
     Info_SetValueForKey(info, (const char *)"qport", va((const char *)"%i", conn->qport));
@@ -3125,13 +3176,22 @@ L183:
 
 Luserinfo:
     *(int *)imp_dvar_modifiedFlags &= ~2;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    info = CL_WireUserInfo();
+#else
     info = Dvar_InfoString(2);
+#endif
     info = va("userinfo \"%s\"", info);
     if (clc_p->reliableSequence - clc_p->reliableAcknowledge - 0x80 > 0)
         Com_Error(1, "EXE_ERR_CLIENT_CMD_OVERFLOW");
     clc_p->reliableSequence += 1;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    CL_WriteReliableText(info,
+                                     (char *)clc_p->reliableCommands[clc_p->reliableSequence & 0x7f], 0x400);
+#else
     MSG_WriteReliableCommandToBuffer(info,
                                      (char *)clc_p->reliableCommands[clc_p->reliableSequence & 0x7f], 0x400);
+#endif
     goto Lc6;
 
 Ltail:
@@ -3722,17 +3782,28 @@ void CL_ForwardCommandToServer(const char *string)
         return;
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    reliableCommand = (Cmd_Argc() > 1 || CL_ChatPrefix(string)) ? string : cmd;
+#else
     reliableCommand = (Cmd_Argc() > 1) ? string : cmd;
+#endif
     seq = conn->reliableSequence;
     if (seq - conn->reliableAcknowledge - 128 > 0) {
         Com_Error(1, (const char *)"EXE_ERR_CLIENT_CMD_OVERFLOW");
     }
 
     conn->reliableSequence = seq + 1;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    CL_WriteReliableText(
+        reliableCommand,
+        conn->reliableCommands[conn->reliableSequence & 0x7f],
+        0x400);
+#else
     MSG_WriteReliableCommandToBuffer(
         reliableCommand,
         conn->reliableCommands[conn->reliableSequence & 0x7f],
         0x400);
+#endif
 }
 
 void CL_ForwardToServer_f(void)
@@ -3758,7 +3829,11 @@ void CL_ForwardToServer_f(void)
     }
     conn->reliableSequence = seq + 1;
     slot = conn->reliableSequence & 0x7f;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    CL_WriteReliableText(cmd, (char *)conn->reliableCommands[slot], 0x400);
+#else
     MSG_WriteReliableCommandToBuffer(cmd, (char *)conn->reliableCommands[slot], 0x400);
+#endif
 }
 
 static void CL_SendPureChecksums(void)
@@ -3953,7 +4028,11 @@ void CL_BeginDownload(const char *localName, const char *remoteName)
         Com_Error(1, (const char *)"EXE_ERR_CLIENT_CMD_OVERFLOW");
 
     conn->reliableSequence = sequence + 1;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    CL_WriteReliableText(cmd, conn->reliableCommands[conn->reliableSequence & 0x7f], 0x400);
+#else
     MSG_WriteReliableCommandToBuffer(cmd, conn->reliableCommands[conn->reliableSequence & 0x7f], 0x400);
+#endif
 #if COD2_HOSTED && COD2_IS_PATCH_13
     fileRequest = conn->reliableSequence;
 #endif

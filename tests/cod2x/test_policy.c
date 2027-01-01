@@ -71,6 +71,12 @@ int main(void)
     assert(Cod2x_IwdDirty(1) && !Cod2x_IwdDirty(0));
     Cod2x_IwdSystemInfo("");
     assert(Cod2x_IwdDirty(1) && !Cod2x_IwdNames()[0]);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    n = Cod2x_Tokenize("\xef\xbb\xbfset name C09Œé%", 0, argv, output, sizeof(output));
+    assert(n == 3 && !strcmp(argv[0], "set") && !strcmp(argv[2], "C09Œé%"));
+    n = Cod2x_Tokenize("say привет", 0, argv, output, sizeof(output));
+    assert(n == 2 && !strcmp(argv[1], "привет"));
+#endif
     n = Cod2x_Tokenize("upload https://host/demo // comment", 16, argv, output, sizeof(output));
     assert(n == 2 && !strcmp(argv[1], "https://host/demo"));
     n = Cod2x_Tokenize("a /* block */ \"b \\\"c\\\"\" d", 16, argv, output, sizeof(output));

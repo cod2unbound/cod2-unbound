@@ -374,6 +374,9 @@ static int SEH_IsThaiDoubleByte(unsigned char hi, unsigned char lo)
     return 1;
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_text147.h"
+#endif
 unsigned int SEH_ReadCharFromString(const char **ppsText, qboolean *pbIsTrailingPunctuation)
 {
     const char *p = *ppsText;
@@ -381,6 +384,17 @@ unsigned int SEH_ReadCharFromString(const char **ppsText, qboolean *pbIsTrailing
     unsigned char lead, follow;
     int language;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if ((unsigned char)*p >= 0xc2) {
+        int n = Cod2x_ReadScalar(p, &uiLetter);
+        if (n > 1) {
+            *ppsText += n;
+            if (pbIsTrailingPunctuation)
+                *pbIsTrailingPunctuation = 0;
+            return uiLetter == 0xff05 ? '%' : uiLetter;
+        }
+    }
+#endif
     if (g_currentAsian) {
         language = loc_language->current.integer;
 
