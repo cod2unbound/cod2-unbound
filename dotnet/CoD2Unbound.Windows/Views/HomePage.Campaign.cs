@@ -23,7 +23,7 @@ public sealed partial class HomePage
                 var files = new ContentDialog
                 {
                     XamlRoot = XamlRoot, RequestedTheme = shell.DialogTheme,
-                    Title = "Choose your game folder", PrimaryButtonText = "Choose folder",
+                    Title = "Choose your game folder", PrimaryButtonText = "Choose Folder",
                     CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Primary
                 }.WithSymbol("FluentPerson", "We couldn’t find the campaign files. Choose the folder that contains your original game’s main folder. Your saved progress stays on this computer.");
                 if (await files.ShowSheetAsync() != ContentDialogResult.Primary ||
@@ -40,7 +40,7 @@ public sealed partial class HomePage
                 {
                     XamlRoot = XamlRoot, RequestedTheme = shell.DialogTheme,
                     Title = reason is null ? "Single-player isn’t ready on this system" : "Checkpoint unavailable",
-                    CloseButtonText = "Close", PrimaryButtonText = reason is null ? "" : "Open game menu"
+                    CloseButtonText = "Close", PrimaryButtonText = reason is null ? "" : "Open Game Menu"
                 }.WithSymbol("FluentPerson", reason is null
                     ? "You can still play multiplayer. Choose Launch on Home to open the game menu."
                     : reason + " Load a saved game or start a new one. We’ll keep a copy of the old checkpoint.");
@@ -71,10 +71,10 @@ public sealed partial class HomePage
             if (menu.Page is CampaignPage.Home or CampaignPage.Warning)
             {
                 body.Children.Add(new TextBlock { Text = menu.Summary, TextWrapping = TextWrapping.Wrap });
-                if (menu.Page == CampaignPage.Warning) dialog.PrimaryButtonText = "Start over";
+                if (menu.Page == CampaignPage.Warning) dialog.PrimaryButtonText = "Start Over";
                 else
                 {
-                    dialog.PrimaryButtonText = menu.Returning ? "Continue" : "Choose difficulty";
+                    dialog.PrimaryButtonText = menu.Returning ? "Continue" : "Choose Difficulty";
                     if (menu.Returning) dialog.SecondaryButtonText = CampaignMenu.NewGameLabel;
                     if (menu.CanSelect)
                     {
@@ -87,7 +87,7 @@ public sealed partial class HomePage
             else
             {
                 bool missions = menu.Page == CampaignPage.Missions;
-                dialog.PrimaryButtonText = missions ? "Choose difficulty" : "Start";
+                dialog.PrimaryButtonText = missions ? "Choose Difficulty" : "Start";
                 var options = new StackPanel { Spacing = 6 };
                 int count = missions ? progress.Missions.Length : CampaignProgress.Difficulties.Length;
                 for (int i = 0; i < count; ++i)
