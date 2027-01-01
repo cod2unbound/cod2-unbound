@@ -27,7 +27,11 @@ class StandIn(BaseHTTPRequestHandler):
             manifest = json.loads(data)
             keys = [f['key'] for f in manifest['files'] if f['path'].startswith('fonts/')]
             if reply == 'invalid':
-                keys.append('unknown')
+                keys.append(None)
+            if reply == 'withdraw':
+                settings.write_text('{"shareCoD2xTranslations":false}')
+            if reply == 'unknown':
+                keys.extend(('unknown', 'old build key which exceeds the local key length'))
             response = json.dumps({'wanted': keys + keys}).encode()
         self.send_response(503 if reply == 'fail' and self.path.endswith('/upload') else 200)
         self.send_header('Content-Length', str(len(response)))
@@ -52,7 +56,9 @@ with tempfile.TemporaryDirectory() as work, HTTPServer(('127.0.0.1', 0), StandIn
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     url = f'http://127.0.0.1:{server.server_port}'
+    settings = root / 'launcher-settings.json'
     environment = {
+        'COD2_UNBOUND_LANGUAGE_SETTINGS': str(settings),
         'HOME': work, 'CFFIXED_USER_HOME': work, 'NO_PROXY': '*',
         'COD2X_TEST_SERVICE_URL': url, 'COD2X_TEST_UPDATER_ADDRESS': '127.0.0.1:9',
         'COD2X_TEST_UPDATER_URL': url + '/api/updater/check',
@@ -73,13 +79,30 @@ with tempfile.TemporaryDirectory() as work, HTTPServer(('127.0.0.1', 0), StandIn
         run('1', 0, url + '/other')
         run('1', 0, 'http://127.0.0.1:99@invalid')
         assert not calls and not (root / '.cod2x-language-test').exists()
+        run('1', 1)  # No saved answer.
+        settings.write_text(json.dumps({'shareCoD2xTranslations': True, 'translationInstallId': 'other'}))
+        run('1', 1)
+        assert not calls
+        choice = json.dumps({'shareCoD2xTranslations': True,
+                             'translationInstallId': environment['COD2_UNBOUND_LANGUAGE_INSTALL_ID']})
+        for rejected in (choice[:-1], choice + '{}', choice + '\0', choice.replace('true', '1'),
+                         choice.replace('true', 'false')):
+            settings.write_text(rejected)
+            run('1', 1)
+        assert not calls
+        settings.write_text(choice)
+        reply = 'withdraw'
+        run('1', 1)
+        assert len(calls) == 1 and not (root / '.cod2x-language-test').exists()
+        settings.write_text(choice)
+        calls.clear()
         reply = 'invalid'
         run('1', 1)
         assert len(calls) == 1
         reply = 'fail'
         run('1', 1)
         assert len(calls) == 3 and not (root / '.cod2x-language-test').exists()
-        reply = 'normal'
+        reply = 'unknown'
         run('1', 1)
         run('1', 1)
         assert len(calls) == 5

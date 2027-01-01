@@ -111,6 +111,7 @@ size_t Cod2x_LoggerRecent(char *out, size_t size);
 void Cod2x_ReportInit(void);
 #if defined(COD2_CODX_147) && COD2_CODX_147
 #define COD2X_LANGUAGE_CONSENT_ENV "COD2_UNBOUND_COD2X_LANGUAGES"
+void Cod2x_LanguageCapture(void);
 void Cod2x_LanguageFrame(void);
 #endif
 /* Name of an environment variable that must be "1" for reports to be sent; undefined means always send, as CoD2x does.
