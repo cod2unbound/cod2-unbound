@@ -23,7 +23,7 @@ export interface HostedServer {
   readonly friendlyFire: boolean
   /** zPAM's game type and format, such as sd:comp_mr15. */
   readonly matchMode: string
-  readonly maps: readonly string[]
+  readonly maps: ReadonlyArray<string>
   readonly port: number
   /** The mod's folder, empty for none. */
   readonly mod: string
@@ -32,9 +32,12 @@ export interface HostedServer {
   readonly downloadAddress: string
 }
 
-export const defaultServerPort = 28960
+export const defaultServerPort = 28_960
 
-export const newHostedServer = (id: string = crypto.randomUUID(), engine: GameEdition = "cod2x"): HostedServer => ({
+export const newHostedServer = (
+  id: string = crypto.randomUUID(),
+  engine: GameEdition = "cod2x"
+): HostedServer => ({
   id,
   name: "My Server",
   engine,
@@ -58,15 +61,19 @@ export const newHostedServer = (id: string = crypto.randomUUID(), engine: GameEd
 export function randomPassword(): string {
   const alphabet = "abcdefghjkmnpqrstuvwxyz23456789"
   let password = ""
-  while (password.length < 16)
-    for (const value of crypto.getRandomValues(new Uint8Array(32)))
+  while (password.length < 16) {
+    for (const value of crypto.getRandomValues(new Uint8Array(32))) {
       // Values past the last whole round of the alphabet would favor its first letters.
-      if (value < 248 && password.length < 16) password += alphabet.charAt(value % alphabet.length)
+      if (value < 248 && password.length < 16) {
+        password += alphabet.charAt(value % alphabet.length)
+      }
+    }
+  }
   return password
 }
 
 /** The last port that the game's own search of a local network asks. */
-export const lastListedPort = (server: HostedServer): number => (server.engine === "cod2x" ? 28991 : 28963)
+export const lastListedPort = (server: HostedServer): number => (server.engine === "cod2x" ? 28_991 : 28_963)
 
 function serverFrom(value: JsonValue): HostedServer | null {
   const text = (name: string): string | null => {
@@ -77,42 +84,102 @@ function serverFrom(value: JsonValue): HostedServer | null {
     const found = member(value, name)
     return Number.isInteger(found) ? (found as number) : null
   }
-  if (!isObject(value)) return null
-  const [id, name, joinPassword, adminPassword] = [text("id"), text("name"), text("joinPassword"), text("adminPassword")]
-  const [gameType, matchMode, players, port] = [text("gameType"), text("matchMode"), whole("players"), whole("port")]
+  if (!isObject(value)) {
+    return null
+  }
+  const [id, name, joinPassword, adminPassword] = [
+    text("id"),
+    text("name"),
+    text("joinPassword"),
+    text("adminPassword"),
+  ]
+  const [gameType, matchMode, players, port] = [
+    text("gameType"),
+    text("matchMode"),
+    whole("players"),
+    whole("port"),
+  ]
   const [engine, reach, rules] = [text("engine"), text("reach"), text("rules")]
-  const [friendlyFire, maps, allowDownload] = [member(value, "friendlyFire"), member(value, "maps"), member(value, "allowDownload") ?? true]
-  if (!id || name === null || joinPassword === null || adminPassword === null || gameType === null || matchMode === null) return null
-  if (players === null || port === null || typeof friendlyFire !== "boolean" || typeof allowDownload !== "boolean") return null
+  const [friendlyFire, maps, allowDownload] = [
+    member(value, "friendlyFire"),
+    member(value, "maps"),
+    member(value, "allowDownload") ?? true,
+  ]
+  if (
+    !id ||
+    name === null ||
+    joinPassword === null ||
+    adminPassword === null ||
+    gameType === null ||
+    matchMode === null
+  ) {
+    return null
+  }
+  if (
+    players === null ||
+    port === null ||
+    typeof friendlyFire !== "boolean" ||
+    typeof allowDownload !== "boolean"
+  ) {
+    return null
+  }
   const voiceChat = member(value, "voiceChat") ?? false
-  if (typeof voiceChat !== "boolean") return null
-  if (engine !== "original" && engine !== "cod2x") return null
-  if (reach !== "network" && reach !== "listed") return null
-  if (rules !== "public" && rules !== "zpam") return null
-  if (!Array.isArray(maps) || !maps.every((map: JsonValue) => typeof map === "string")) return null
+  if (typeof voiceChat !== "boolean") {
+    return null
+  }
+  if (engine !== "original" && engine !== "cod2x") {
+    return null
+  }
+  if (reach !== "network" && reach !== "listed") {
+    return null
+  }
+  if (rules !== "public" && rules !== "zpam") {
+    return null
+  }
+  if (!Array.isArray(maps) || !maps.every((map: JsonValue) => typeof map === "string")) {
+    return null
+  }
   // Older lists have neither the voice setting nor the custom file options.
   return {
-    id, name, engine, reach, players, joinPassword, adminPassword, rules, gameType, friendlyFire, matchMode, maps, port,
-    voiceChat, mod: text("mod") ?? "", allowDownload, downloadAddress: text("downloadAddress") ?? "",
+    id,
+    name,
+    engine,
+    reach,
+    players,
+    joinPassword,
+    adminPassword,
+    rules,
+    gameType,
+    friendlyFire,
+    matchMode,
+    maps,
+    port,
+    voiceChat,
+    mod: text("mod") ?? "",
+    allowDownload,
+    downloadAddress: text("downloadAddress") ?? "",
   }
 }
 
 /** The saved list. Throws when it cannot be read, so that a damaged list is never taken for an empty one. */
-export function readHostedServers(data: Uint8Array): readonly HostedServer[] {
+export function readHostedServers(data: Uint8Array): ReadonlyArray<HostedServer> {
   const list = parseJson(data)
   const servers = Array.isArray(list) ? list.map(serverFrom) : [null]
-  if (!servers.every(server => server !== null)) throw new SyntaxError("The hosted server list is invalid.")
+  if (!servers.every((server) => server !== null)) {
+    throw new SyntaxError("The hosted server list is invalid.")
+  }
   return servers
 }
 
-export const writeHostedServers = (servers: readonly HostedServer[]): Uint8Array => utf8Bytes(JSON.stringify(servers))
+export const writeHostedServers = (servers: ReadonlyArray<HostedServer>): Uint8Array =>
+  utf8Bytes(JSON.stringify(servers))
 
 export interface HostingChoice {
   readonly id: string
   readonly title: string
 }
 
-const choices = (list: Readonly<Record<string, string>>): readonly HostingChoice[] =>
+const choices = (list: Readonly<Record<string, string>>): ReadonlyArray<HostingChoice> =>
   Object.entries(list).map(([id, title]) => ({ id, title }))
 
 export const gameTypes = choices({
@@ -137,21 +204,37 @@ export const matchModes = choices({
   "sd:pub": "Search & Destroy · public rules",
 })
 
-export const hostedMaps: readonly string[] = [
-  "breakout", "brecourt", "burgundy", "carentan", "dawnville", "decoy", "downtown", "farmhouse",
-  "harbor", "leningrad", "matmata", "railyard", "rhine", "toujane", "trainstation",
-].map(map => `mp_${map}`)
+export const hostedMaps: ReadonlyArray<string> = [
+  "breakout",
+  "brecourt",
+  "burgundy",
+  "carentan",
+  "dawnville",
+  "decoy",
+  "downtown",
+  "farmhouse",
+  "harbor",
+  "leningrad",
+  "matmata",
+  "railyard",
+  "rhine",
+  "toujane",
+  "trainstation",
+].map((map) => `mp_${map}`)
 
 /** zPAM brings its own copies of the game's maps, named mp_toujane_fix. */
 export const stockMap = (map: string): string => map.replace(/_fix$/, "")
 
-export const matchModeTitle = (id: string): string => matchModes.find(mode => mode.id === id)?.title ?? id
+export const matchModeTitle = (id: string): string => matchModes.find((mode) => mode.id === id)?.title ?? id
 
 /** A folder's or file's name as a title: old_mill.iwd is Old Mill, and a short one such as awe is AWE. */
 export function tidyName(name: string): string {
   const plain = name.replace(/\.iwd$/, "")
-  if (plain.length <= 4 && !plain.includes("_")) return plain.toUpperCase()
+  if (plain.length <= 4 && !plain.includes("_")) {
+    return plain.toUpperCase()
+  }
   return plain.split(/[_-]/).filter(Boolean).map(capitalized).join(" ")
 }
 
-export const gameTypeTitle = (id: string): string => gameTypes.find(type => type.id === id)?.title ?? tidyName(id)
+export const gameTypeTitle = (id: string): string =>
+  gameTypes.find((type) => type.id === id)?.title ?? tidyName(id)

@@ -70,6 +70,7 @@ for edition in plain codx; do
     for file in cod2_linux cod2_lnxded; do native "$build/$file" "$app/engine/$edition/$file"; done
 done
 for helper in demofacts mapplan; do native "$plain/$helper" "$app/$helper"; done
+python3 -B "$here/check-abi.py" "$stage"
 install -m 644 "$root/LICENSE" "$here/README.md" "$stage/"
 # Opt-in local packages only. The AppImage uses this same staged tree.
 if [[ ${COD2_UNBOUND_CAMPAIGN:-0} == 1 ]]; then

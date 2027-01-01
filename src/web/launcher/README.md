@@ -83,20 +83,20 @@ was installed. The segmented control is the registry's toggle group, which
 needs its toggle. The form's parts (field, label, separator, textarea and
 checkbox) followed in the same way on 23 December 2026.
 
-| File | Registry item | SHA-256 of the file kept |
-| --- | --- | --- |
-| `dialog.tsx` | `https://ui.shadcn.com/r/styles/base-nova/dialog.json` | `e1a331d1617ef6381511f537c5652b13e1f9a4d627a25d80853d6171b7e8b8a5` |
-| `switch.tsx` | `https://ui.shadcn.com/r/styles/base-nova/switch.json` | `367ad27cfe2f4ce5648fd3941410d3c3504876ee23e4360a220f1e6cd05f5c2d` |
-| `input.tsx` | `https://ui.shadcn.com/r/styles/base-nova/input.json` | `dab990dfefa0ba78854ab6602ad074270dba9d7d1262184d9bfbb62bd990903b` |
-| `progress.tsx` | `https://ui.shadcn.com/r/styles/base-nova/progress.json` | `2c104695a495968e9ee426039e291abc4fb2ff32f36b5faa4e8b450c2a4cc14c` |
-| `tabs.tsx` | `https://ui.shadcn.com/r/styles/base-nova/tabs.json` | `04c251a62bddfe55d09bf157ce150b1fc527b1fcfdbb10d51188b1e36dd3e3c0` |
+| File               | Registry item                                                | SHA-256 of the file kept                                           |
+| ------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------ |
+| `dialog.tsx`       | `https://ui.shadcn.com/r/styles/base-nova/dialog.json`       | `e1a331d1617ef6381511f537c5652b13e1f9a4d627a25d80853d6171b7e8b8a5` |
+| `switch.tsx`       | `https://ui.shadcn.com/r/styles/base-nova/switch.json`       | `367ad27cfe2f4ce5648fd3941410d3c3504876ee23e4360a220f1e6cd05f5c2d` |
+| `input.tsx`        | `https://ui.shadcn.com/r/styles/base-nova/input.json`        | `dab990dfefa0ba78854ab6602ad074270dba9d7d1262184d9bfbb62bd990903b` |
+| `progress.tsx`     | `https://ui.shadcn.com/r/styles/base-nova/progress.json`     | `2c104695a495968e9ee426039e291abc4fb2ff32f36b5faa4e8b450c2a4cc14c` |
+| `tabs.tsx`         | `https://ui.shadcn.com/r/styles/base-nova/tabs.json`         | `04c251a62bddfe55d09bf157ce150b1fc527b1fcfdbb10d51188b1e36dd3e3c0` |
 | `toggle-group.tsx` | `https://ui.shadcn.com/r/styles/base-nova/toggle-group.json` | `ea72fb41374a94a1585e282cc77b4c90de0c50715f912286646ec24f4c092c2d` |
-| `field.tsx` | `https://ui.shadcn.com/r/styles/base-nova/field.json` | `d7c372e8df76de0b4714c02497fefba29299e6baefb7c12fba289a2a374362bb` |
-| `label.tsx` | `https://ui.shadcn.com/r/styles/base-nova/label.json` | `86232709f634da7f357a8aaec0e815f3f562604bb67202c88997fae97659b450` |
-| `separator.tsx` | `https://ui.shadcn.com/r/styles/base-nova/separator.json` | `9a80ff8c110e0c55489509f4f82ebcc929c0174b59544047147b7134f86a54e7` |
-| `textarea.tsx` | `https://ui.shadcn.com/r/styles/base-nova/textarea.json` | `82601c91ffc6c727d924162c78d7cb853114bcced4e2eb922a68ca12d4239c0f` |
-| `checkbox.tsx` | `https://ui.shadcn.com/r/styles/base-nova/checkbox.json` | `d1b341a2b439da009e42388cde8a829adcf55ecb0d447449271aacad752e73ba` |
-| `toggle.tsx` | `https://ui.shadcn.com/r/styles/base-nova/toggle.json` | `039be815aed401e7e652271040fad53286ffa734743381a65f84ac61cb2ea4db` |
+| `field.tsx`        | `https://ui.shadcn.com/r/styles/base-nova/field.json`        | `d7c372e8df76de0b4714c02497fefba29299e6baefb7c12fba289a2a374362bb` |
+| `label.tsx`        | `https://ui.shadcn.com/r/styles/base-nova/label.json`        | `86232709f634da7f357a8aaec0e815f3f562604bb67202c88997fae97659b450` |
+| `separator.tsx`    | `https://ui.shadcn.com/r/styles/base-nova/separator.json`    | `9a80ff8c110e0c55489509f4f82ebcc929c0174b59544047147b7134f86a54e7` |
+| `textarea.tsx`     | `https://ui.shadcn.com/r/styles/base-nova/textarea.json`     | `82601c91ffc6c727d924162c78d7cb853114bcced4e2eb922a68ca12d4239c0f` |
+| `checkbox.tsx`     | `https://ui.shadcn.com/r/styles/base-nova/checkbox.json`     | `d1b341a2b439da009e42388cde8a829adcf55ecb0d447449271aacad752e73ba` |
+| `toggle.tsx`       | `https://ui.shadcn.com/r/styles/base-nova/toggle.json`       | `039be815aed401e7e652271040fad53286ffa734743381a65f84ac61cb2ea4db` |
 
 These files stay as they came, so a later fetch can be compared with them.
 The boards' look is given where they are used, as classes from
@@ -230,12 +230,12 @@ doesn't play it.
 
 These are all the addresses Configs asks, and only when the page needs them:
 
-| Address | When |
-| --- | --- |
-| `https://raw.githubusercontent.com/cod2unbound/cod2-configs/main/` | Player Setups, Saved or a setup is opened |
-| `https://cod2unbound.com/setups/catalogue/` | the first one does not answer |
-| `https://cod2unbound.com/api/configs/share` and `/withdraw` | the player shares a loadout or takes it back |
-| the link the player typed | **From a Link** |
+| Address                                                            | When                                         |
+| ------------------------------------------------------------------ | -------------------------------------------- |
+| `https://raw.githubusercontent.com/cod2unbound/cod2-configs/main/` | Player Setups, Saved or a setup is opened    |
+| `https://cod2unbound.com/setups/catalogue/`                        | the first one does not answer                |
+| `https://cod2unbound.com/api/configs/share` and `/withdraw`        | the player shares a loadout or takes it back |
+| the link the player typed                                          | **From a Link**                              |
 
 They are asked without cookies, a referrer or redirects. A server that does not
 allow other pages to read its files can't be used by link; the page then offers
@@ -301,11 +301,11 @@ player to hand on. Nothing sends it.
 Sending needs a build made with these variables in its environment, as for the
 desktop launchers. They are checked by their form and never shown.
 
-| Variable | What it is |
-| --- | --- |
-| `COD2_SENTRY_DSN` | the project address for crash reports |
-| `COD2_POSTHOG_KEY` | the public key for usage data |
-| `COD2_USAGE_URL` | a stand-in on 127.0.0.1 in place of the usage service, for tests |
+| Variable           | What it is                                                       |
+| ------------------ | ---------------------------------------------------------------- |
+| `COD2_SENTRY_DSN`  | the project address for crash reports                            |
+| `COD2_POSTHOG_KEY` | the public key for usage data                                    |
+| `COD2_USAGE_URL`   | a stand-in on 127.0.0.1 in place of the usage service, for tests |
 
 Without them setup asks nothing, the switches in Settings › Privacy are off and
 say why, and nothing is sent. With them, nothing is sent before a yes. A no
@@ -329,10 +329,10 @@ compares their checksums with the ones the website has. After a change, copy
 the four files and `tests/browser/player_report_cases.json` to
 `src/lib/report/launcher/` in the website, and write the new checksums in both.
 
-| Address | When |
-| --- | --- |
-| `https://cod2unbound.com/api/reports` | GET when the form opens (does it take reports?), POST on **Send Report** |
-| `https://api.github.com/search/issues` | **Look on GitHub**, with up to five words of the text |
+| Address                                | When                                                                     |
+| -------------------------------------- | ------------------------------------------------------------------------ |
+| `https://cod2unbound.com/api/reports`  | GET when the form opens (does it take reports?), POST on **Send Report** |
+| `https://api.github.com/search/issues` | **Look on GitHub**, with up to five words of the text                    |
 
 When the form is switched off or can't load, the page offers GitHub's own form
 (`.github/ISSUE_TEMPLATE/browser_bug_report.yml`) instead. The address has to

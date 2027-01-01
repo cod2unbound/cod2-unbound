@@ -9,7 +9,11 @@ interface KeyboardApi {
 }
 export interface KeyboardEnvironment {
   readonly localStorage: Pick<Storage, "getItem" | "setItem">
-  readonly navigator: { readonly language: string; readonly userAgent: string; readonly keyboard?: KeyboardApi }
+  readonly navigator: {
+    readonly language: string
+    readonly userAgent: string
+    readonly keyboard?: KeyboardApi
+  }
   readonly GameLaunch: { readonly scope: string }
 }
 
@@ -36,7 +40,9 @@ export class KeyboardStore {
   /** Asks the browser for the layout, which only some tell. What the player chose stays. */
   async ask(): Promise<void> {
     const map = await this.#env.navigator.keyboard?.getLayoutMap().catch(() => null)
-    if (map && !this.#kept) this.#show(guessKeyboard(map, this.#env.navigator.language, this.state.mac))
+    if (map && !this.#kept) {
+      this.#show(guessKeyboard(map, this.#env.navigator.language, this.state.mac))
+    }
   }
 
   set(keyboard: Keyboard): void {
@@ -63,6 +69,8 @@ export class KeyboardStore {
 
   #show(keyboard: Keyboard): void {
     this.state = keyboard
-    for (const listener of this.#listeners) listener()
+    for (const listener of this.#listeners) {
+      listener()
+    }
   }
 }

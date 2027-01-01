@@ -8,7 +8,8 @@
 export const dialogPanel = "gap-0 p-0 text-interface ring-0 sm:max-w-none"
 export const dialogTitle = "m-0 leading-parent text-heading"
 export const dialogText = "m-0 text-control leading-copy text-pretty"
-export const dialogFooter = "m-0 flex-row items-center justify-end rounded-none border-0 bg-transparent p-0 pbs-0.5 sm:justify-end"
+export const dialogFooter =
+  "m-0 flex-row items-center justify-end rounded-none border-0 bg-transparent p-0 pbs-0.5 sm:justify-end"
 
 /* A text field: 28 px with the field radius, or a 36 px capsule where it stands next to capsule buttons. */
 const inputBase =
@@ -25,7 +26,8 @@ export const checkLook =
   "flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-key border border-input bg-field text-white outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring/75 data-checked:border-transparent data-checked:bg-primary [&_svg]:size-3"
 
 /* A segmented control: one choice of a few. The chosen segment is neutral, never gold. */
-export const segmentGroup = "inline-flex h-7 shrink-0 items-stretch gap-0 rounded-full border border-input bg-muted p-0.5"
+export const segmentGroup =
+  "inline-flex h-7 shrink-0 items-stretch gap-0 rounded-full border border-input bg-muted p-0.5"
 export const segmentItem =
   "h-auto min-w-0 cursor-pointer rounded-full px-3.5 text-xs font-semibold text-muted-foreground hover:bg-transparent hover:text-muted-foreground aria-pressed:bg-button-hover aria-pressed:text-heading aria-pressed:shadow-highlight"
 
@@ -47,7 +49,8 @@ export const sheetPanel =
 /* Near the top of the page, and scrolled when the window is too short for it. */
 export const sheetTop = "sheet-lower translate-y-0 overflow-y-auto"
 export const sheetHead = "flex items-start gap-3.5"
-export const sheetSymbol = "flex size-11 shrink-0 items-center justify-center rounded-well bg-selection text-brand [&_svg]:size-5.5"
+export const sheetSymbol =
+  "flex size-11 shrink-0 items-center justify-center rounded-well bg-selection text-brand [&_svg]:size-5.5"
 /* Buttons on a sheet are flat: no glow, the gold one a plain mix of its two golds. */
 export const sheetButton = "shadow-none"
 export const sheetProminent = "bg-none bg-sheet-action shadow-none"

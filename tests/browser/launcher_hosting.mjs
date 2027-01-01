@@ -247,7 +247,7 @@ test('a server starts as the game it is set to, and is counted as that game', as
   // The page passes all of it on: the game to open, the name for a hosted server, and the game that was started.
   const page = readFileSync(new URL('src/web/launcher/src/app-state.ts', root), 'utf8');
   const play = /play: \(handed, game\) => \{([\s\S]*?)\n {4}\},/.exec(page)[1];
-  assert.match(play, /launch\(null, settings\.preferences, paired \? game\.edition : "", .*, handed\)/);
+  assert.match(play.replace(/\s+/g, ''), /GameLaunch\.launch\(null,settings\.preferences,paired\?game\.edition:"",null,undefined,undefined,handed,?\)/);
   assert.match(play, /record\("hosting started", \{ reach, game: game\.name \}\)/);
   assert.match(play, /recordStart\(usage, \{ extended: game\.extended,/);
   // A site with one game starts no server of the other, and makes new ones for its own.

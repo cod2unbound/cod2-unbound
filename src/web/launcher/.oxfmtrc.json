@@ -1,0 +1,14 @@
+{
+  "semi": false,
+  "singleQuote": false,
+  "trailingComma": "es5",
+  "printWidth": 110,
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/.astro/**",
+    "**/.vercel/**",
+    "pnpm-lock.yaml",
+    "design-tokens.json",
+    "src/styles/tokens.css"
+  ]
+}

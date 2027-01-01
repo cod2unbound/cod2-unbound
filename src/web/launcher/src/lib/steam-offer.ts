@@ -30,12 +30,23 @@ export class SteamDownloadError extends Error {
 }
 
 /** Whether the site offers the download at all, and has a place now. Null when it doesn't offer it. */
-export async function steamPlace(env: { readonly fetch: typeof fetch; readonly site: string }): Promise<"free" | "full" | null> {
+export async function steamPlace(env: {
+  readonly fetch: typeof fetch
+  readonly site: string
+}): Promise<"free" | "full" | null> {
   try {
-    const reply = await env.fetch(`${env.site}ready`, { cache: "no-store", credentials: "same-origin", redirect: "error" })
-    if (!reply.ok) return null
+    const reply = await env.fetch(`${env.site}ready`, {
+      cache: "no-store",
+      credentials: "same-origin",
+      redirect: "error",
+    })
+    if (!reply.ok) {
+      return null
+    }
     const answer: unknown = await reply.json()
-    if (typeof answer !== "object" || answer === null || !("free" in answer)) return null
+    if (typeof answer !== "object" || answer === null || !("free" in answer)) {
+      return null
+    }
     return answer.free === true ? "free" : "full"
   } catch {
     return null

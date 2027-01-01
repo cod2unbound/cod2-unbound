@@ -25,8 +25,17 @@ export interface ConfigsViewState {
 export class ConfigsView {
   readonly #listeners = new Set<() => void>()
   state: ConfigsViewState = {
-    level: "guided", group: "aim", filter: null, text: false, rules: { stock: "stock-1.3", cod2x: "public-cod2x" }, compare: null, found: null,
-    binds: "list", chain: null, pointer: "mouse", chosen: { key: 119, code: "KeyW" },
+    level: "guided",
+    group: "aim",
+    filter: null,
+    text: false,
+    rules: { stock: "stock-1.3", cod2x: "public-cod2x" },
+    compare: null,
+    found: null,
+    binds: "list",
+    chain: null,
+    pointer: "mouse",
+    chosen: { key: 119, code: "KeyW" },
   }
 
   subscribe(listener: () => void): () => void {
@@ -36,6 +45,8 @@ export class ConfigsView {
 
   set(patch: Partial<ConfigsViewState>): void {
     this.state = { ...this.state, ...patch }
-    for (const listener of this.#listeners) listener()
+    for (const listener of this.#listeners) {
+      listener()
+    }
   }
 }

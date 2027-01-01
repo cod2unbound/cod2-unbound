@@ -4,6 +4,8 @@ const wasRetried = (): boolean =>
   [...document.scripts].some(({ src }) => src !== "" && new URL(src).searchParams.has("retry"))
 
 export async function loadPart<Part>(load: () => Promise<Part>): Promise<Part> {
-  if (wasRetried()) throw Error("The page's own script was loaded a second time.")
+  if (wasRetried()) {
+    throw Error("The page's own script was loaded a second time.")
+  }
   return load()
 }

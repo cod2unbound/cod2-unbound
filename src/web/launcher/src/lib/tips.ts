@@ -4,7 +4,8 @@
 const address: string = ""
 
 /** The address if it is one of Ko-fi's pages, null for anything else. */
-export const tipPage = (value: string): string | null => /^https:\/\/ko-fi\.com\/[A-Za-z0-9_]+$/.test(value) ? value : null
+export const tipPage = (value: string): string | null =>
+  /^https:\/\/ko-fi\.com\/[A-Za-z0-9_]+$/.test(value) ? value : null
 
 export const tips = {
   page: tipPage(address),
@@ -14,5 +15,8 @@ export const tips = {
   after: ".",
   opens: "Opens Ko-fi in a new tab.",
   action: "Leave a Tip",
-  contact: { who: "Ko-fi", when: "Only when you click to leave a tip, in Settings › About or What’s New. Your browser opens our tip page there. This page itself sends nothing." },
+  contact: {
+    who: "Ko-fi",
+    when: "Only when you click to leave a tip, in Settings › About or What’s New. Your browser opens our tip page there. This page itself sends nothing.",
+  },
 } as const

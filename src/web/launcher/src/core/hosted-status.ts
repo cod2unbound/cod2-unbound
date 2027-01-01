@@ -20,30 +20,38 @@ export interface HostedStatus {
   readonly map: string
   readonly gameType: string
   readonly maxPlayers: number
-  readonly players: readonly HostedPlayer[]
+  readonly players: ReadonlyArray<HostedPlayer>
   /** zPAM's line about the match, such as “Round 3 | MR15”. */
   readonly matchInfo: string | null
 }
 
 function whole(text: string | undefined): number | null {
   const value = /^[+-]?\d+$/.test(text ?? "") ? Number(text) : Number.NaN
-  return value >= -2147483648 && value <= 2147483647 ? value : null
+  return value >= -2_147_483_648 && value <= 2_147_483_647 ? value : null
 }
 
 export function parseHostedStatus(response: string): HostedStatus | null {
   const [first = "", second, ...rows] = response.split("\n")
-  if (second === undefined || !first.endsWith("statusResponse")) return null
+  if (second === undefined || !first.endsWith("statusResponse")) {
+    return null
+  }
   const fields = new Map<string, string>()
   const pairs = second.split("\\")
-  for (let index = 1; index + 1 < pairs.length; index += 2) fields.set(pairs[index]!.toLowerCase(), pairs[index + 1]!)
-  const players: HostedPlayer[] = []
+  for (let index = 1; index + 1 < pairs.length; index += 2) {
+    fields.set(pairs[index].toLowerCase(), pairs[index + 1])
+  }
+  const players: Array<HostedPlayer> = []
   for (const [id, row] of rows.entries()) {
     const [, scoreText, pingText, name] = /^ *([^ ]+) +([^ ]+) +(.+)$/.exec(row) ?? []
     const [score, ping] = [whole(scoreText), whole(pingText)]
     // Only the quotes that the server puts around it: a name may have some of its own.
-    if (name !== undefined && score !== null && ping !== null) players.push({ id, name: name.replace(/^"/, "").replace(/"$/, ""), score, ping })
+    if (name !== undefined && score !== null && ping !== null) {
+      players.push({ id, name: name.replace(/^"/, "").replace(/"$/, ""), score, ping })
+    }
   }
-  const match = withoutColors(fields.get("_match_info") ?? fields.get("_match_round") ?? "").replaceAll(/[\u0000-\u001f\u007f]/g, "").trim()
+  const match = withoutColors(fields.get("_match_info") ?? fields.get("_match_round") ?? "")
+    .replaceAll(/[\u0000-\u001f\u007f]/g, "")
+    .trim()
   return {
     map: fields.get("mapname") ?? "",
     gameType: fields.get("g_gametype") ?? "",
@@ -57,7 +65,9 @@ export function parseHostedStatus(response: string): HostedStatus | null {
 export function playerName(player: HostedPlayer): string {
   const bytes = latin1Bytes(player.name)
   try {
-    return withoutColors(bytes === null ? player.name : new TextDecoder("utf-8", { fatal: true }).decode(bytes))
+    return withoutColors(
+      bytes === null ? player.name : new TextDecoder("utf-8", { fatal: true }).decode(bytes)
+    )
   } catch {
     return withoutColors(player.name)
   }

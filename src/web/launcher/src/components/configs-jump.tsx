@@ -16,7 +16,13 @@ import { settingState } from "@/lib/configs-settings"
 
 /* Jump to any setting: type a part of its name, choose with the arrow keys, and Expert opens at it. */
 
-export function Jump({ list, catalog, current, onPick, onClose }: {
+export function Jump({
+  list,
+  catalog,
+  current,
+  onPick,
+  onClose,
+}: {
   list: ConfigSettingsList
   catalog: ConfigCatalog
   current: ConfigProfileRead
@@ -29,11 +35,26 @@ export function Jump({ list, catalog, current, onPick, onClose }: {
   const chosen = useRef<HTMLDivElement>(null)
   const results = list.search(query)
   const option = (index: number) => `${id}-${index}`
-  useEffect(() => { void chosen.current?.scrollIntoView({ block: "nearest" }) }, [at])
+  useEffect(() => {
+    void chosen.current?.scrollIntoView({ block: "nearest" })
+  }, [at])
 
   return (
-    <Dialog open onOpenChange={open => { if (!open) onClose() }}>
-      <DialogContent showCloseButton={false} className={cn(dialogPanel, "glass top-30 flex max-h-3/4 w-160 translate-y-0 flex-col gap-0 rounded-panel bg-glass-solid p-2 short-window:top-4")}>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) {
+          onClose()
+        }
+      }}
+    >
+      <DialogContent
+        showCloseButton={false}
+        className={cn(
+          dialogPanel,
+          "glass top-30 flex max-h-3/4 w-160 translate-y-0 flex-col gap-0 rounded-panel bg-glass-solid p-2 short-window:top-4"
+        )}
+      >
         <DialogTitle className="sr-only">Jump to any setting</DialogTitle>
         <div className="flex h-12 shrink-0 items-center gap-3 border-be border-separator px-3 pbe-1">
           <SearchIcon aria-hidden className="size-4.5 text-muted-foreground" />
@@ -48,27 +69,34 @@ export function Jump({ list, catalog, current, onPick, onClose }: {
             autoComplete="off"
             spellCheck={false}
             value={query}
-            onChange={event => {
+            onChange={(event) => {
               setQuery(event.target.value)
               setAt(0)
             }}
-            onKeyDown={event => {
+            onKeyDown={(event) => {
               const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0
               if (step !== 0 && results.length > 0) {
                 event.preventDefault()
                 setAt((at + step + results.length) % results.length)
               }
               const spec = results[at]
-              if (event.key === "Enter" && spec) onPick(spec)
+              if (event.key === "Enter" && spec) {
+                onPick(spec)
+              }
             }}
             className="min-w-0 flex-1 border-0 bg-transparent p-0 text-subhead text-foreground outline-none placeholder:text-tertiary"
           />
           <KeyCap>esc</KeyCap>
         </div>
-        <div id={`${id}-list`} role="listbox" aria-label="Matching settings" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto py-1.5">
+        <div
+          id={`${id}-list`}
+          role="listbox"
+          aria-label="Matching settings"
+          className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto py-1.5"
+        >
           {results.map((spec, index) => {
             const Icon = groupIcon(spec.setting.group)
-            const group = catalog.data.groups.find(known => known.id === spec.setting.group)?.title
+            const group = catalog.data.groups.find((known) => known.id === spec.setting.group)?.title
             return (
               <div
                 key={spec.setting.name}
@@ -89,11 +117,20 @@ export function Jump({ list, catalog, current, onPick, onClose }: {
               </div>
             )
           })}
-          {results.length === 0 && <p role="status" className="t-sub m-0 p-3">No setting matches. Try a word like “jump”, “turn” or “sound”.</p>}
+          {results.length === 0 && (
+            <p role="status" className="t-sub m-0 p-3">
+              No setting matches. Try a word like “jump”, “turn” or “sound”.
+            </p>
+          )}
         </div>
         <div className="t-help flex shrink-0 items-center gap-3 border-bs border-separator ps-3 pe-1.5 pbs-2.5 pbe-1">
-          <span className="flex items-center gap-1"><KeyCap>↑</KeyCap><KeyCap>↓</KeyCap>to move</span>
-          <span className="flex items-center gap-1"><KeyCap>↩</KeyCap>to jump</span>
+          <span className="flex items-center gap-1">
+            <KeyCap>↑</KeyCap>
+            <KeyCap>↓</KeyCap>to move
+          </span>
+          <span className="flex items-center gap-1">
+            <KeyCap>↩</KeyCap>to jump
+          </span>
           <span className="flex-1" />
           <DialogClose render={<Button />}>Close</DialogClose>
         </div>

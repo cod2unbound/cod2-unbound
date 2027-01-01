@@ -1,5 +1,12 @@
 import {
-  ChartNoAxesColumnIncreasingIcon, CircleEllipsisIcon, CrosshairIcon, EyeIcon, GaugeIcon, ImageIcon, ScanIcon, Volume2Icon,
+  ChartNoAxesColumnIncreasingIcon,
+  CircleEllipsisIcon,
+  CrosshairIcon,
+  EyeIcon,
+  GaugeIcon,
+  ImageIcon,
+  ScanIcon,
+  Volume2Icon,
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 
@@ -16,4 +23,5 @@ const groups: Readonly<Record<string, { readonly icon: LucideIcon; readonly blur
 }
 
 export const groupIcon = (id: string): LucideIcon => groups[id]?.icon ?? CircleEllipsisIcon
-export const groupBlurb = (id: string): string => groups[id]?.blurb ?? "Your name, and what the game may download."
+export const groupBlurb = (id: string): string =>
+  groups[id]?.blurb ?? "Your name, and what the game may download."

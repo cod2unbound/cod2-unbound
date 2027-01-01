@@ -15,7 +15,7 @@ export interface ZpamRelease {
 export const zpamProjectUrl = "https://github.com/eyza-cod2/zpam3"
 export const zpamReleasesUrl = "https://api.github.com/repos/eyza-cod2/zpam3/releases?per_page=30"
 
-const items = (value: JsonValue | undefined): readonly JsonValue[] => (Array.isArray(value) ? value : [])
+const items = (value: JsonValue | undefined): ReadonlyArray<JsonValue> => (Array.isArray(value) ? value : [])
 
 /** The newest finished release of a line whose archive has the expected name, place, size and checksum. */
 export function newestZpam(line: 3 | 4, listing: Uint8Array): ZpamRelease | null {
@@ -26,15 +26,37 @@ export function newestZpam(line: 3 | 4, listing: Uint8Array): ZpamRelease | null
     return null
   }
   for (const release of items(releases)) {
-    if (member(release, "draft") === true || member(release, "prerelease") === true) continue
+    if (member(release, "draft") === true || member(release, "prerelease") === true) {
+      continue
+    }
     for (const file of items(member(release, "assets"))) {
-      const [asset, url, digest] = [member(file, "name"), member(file, "browser_download_url"), member(file, "digest")]
+      const [asset, url, digest] = [
+        member(file, "name"),
+        member(file, "browser_download_url"),
+        member(file, "digest"),
+      ]
       const bytes = member(file, "size")
-      if (typeof asset !== "string" || typeof url !== "string" || typeof digest !== "string" || !Number.isInteger(bytes)) continue
+      if (
+        typeof asset !== "string" ||
+        typeof url !== "string" ||
+        typeof digest !== "string" ||
+        !Number.isInteger(bytes)
+      ) {
+        continue
+      }
       const [, major, minor] = /^zpam([34])(\d\d)\.zip$/.exec(asset) ?? []
       const size = bytes as number
-      if (major !== String(line) || size < 1 || size > 1_073_741_824 || !/^sha256:[0-9a-f]{64}$/i.test(digest)) continue
-      if (!url.startsWith(`${zpamProjectUrl}/releases/download/`) || !isPermittedUrl(url)) continue
+      if (
+        major !== String(line) ||
+        size < 1 ||
+        size > 1_073_741_824 ||
+        !/^sha256:[0-9a-f]{64}$/i.test(digest)
+      ) {
+        continue
+      }
+      if (!url.startsWith(`${zpamProjectUrl}/releases/download/`) || !isPermittedUrl(url)) {
+        continue
+      }
       return { version: `${major}.${minor}`, asset, url, bytes: size, sha256: digest.slice(7).toLowerCase() }
     }
   }
