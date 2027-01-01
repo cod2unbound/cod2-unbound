@@ -971,6 +971,9 @@ void SV_SendClientGameState(client_t *client)
 
     svs = (serverStatic_t *)imp_svs;
     clientNum = client - svs->clients;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    SV_Cod2xNewGamestate(clientNum);
+#endif
     MSG_WriteLong(&msg, clientNum);
     MSG_WriteLong(&msg, sv.checksumFeed);
     MSG_WriteByte(&msg, 7);

@@ -25,6 +25,7 @@ int SV_Cod2xPlayerPing(int slot);
 void SV_Cod2xSetPlayerColor(int slot, const float *rgb);
 int SV_Cod2xGetPlayerColor(int slot, float *rgb);
 void SV_Cod2xForgetColors(int slot);
+void SV_Cod2xNewGamestate(int slot);
 void SV_Cod2xShutdownColors(int complete);
 void SV_Cod2xColorFrame(void);
 void SV_Cod2xRelations(int slot, unsigned long long mates, int all);

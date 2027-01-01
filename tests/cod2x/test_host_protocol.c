@@ -439,7 +439,11 @@ static void script_147(void)
     SV_Cod2xShutdownColors(0);
     SV_Cod2xColorFrame();
     Verify(scriptDrops == 4 && strstr(scriptResult, "1.ff0080"), "fast restart keeps colours");
+    SV_Cod2xShutdownColors(0);
+    SV_Cod2xShutdownColors(0);
     SV_Cod2xForgetColors(1);
+    SV_Cod2xColorFrame();
+    Verify(scriptDrops == 5 && strstr(scriptResult, "S 7 0 "), "clear the pre-restart colour with a full value");
     SV_Cod2xColorFrame();
     Verify(scriptDrops == 5 && !strstr(scriptResult, "1.ff0080"), "leave clears colour");
     int errors = scriptErrors;

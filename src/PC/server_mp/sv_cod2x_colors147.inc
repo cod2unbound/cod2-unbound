@@ -39,7 +39,7 @@ int SV_Cod2xGetPlayerColor(int slot, float *rgb)
 void SV_Cod2xForgetColors(int slot)
 {
     if ((unsigned)slot < COD2X_SCRIPT_CLIENTS) {
-        SV_ClearData(slot);
+        SV_Cod2xNewGamestate(slot);
         memset(&playerColors[slot], 0, sizeof(playerColors[slot]));
     }
 }
@@ -90,7 +90,10 @@ void SV_Cod2xColorFrame(void)
         client_t *recipient = svs.clients + i;
         const gclient_t *self = SV_Cod2xColorClient(i);
         if (!self || recipient->state != 4 || recipient->bIsTestClient) {
-            SV_ClearData(i);
+            if (recipient->state < 4 || recipient->bIsTestClient)
+                SV_Cod2xNewGamestate(i);
+            else
+                SV_ClearData(i);
             continue;
         }
         int viewer = SV_Cod2xColorViewer(i, self);
