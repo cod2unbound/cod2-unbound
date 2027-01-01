@@ -204,11 +204,8 @@ export async function chooseFolder(page: FolderPage) {
   }
   function failed(reason: unknown) {
     disable(false)
-    if (reason instanceof DOMException && reason.name === "AbortError") {
-      return
-    }
     page.showLoading({ showProgress: false, file: "" })
-    page.setMsg(reason instanceof Error ? reason.message : String(reason), true)
+    page.setMsg(reason instanceof Error && reason.message ? reason.message : String(reason), true)
   }
   function run(action: () => Promise<void>) {
     if (!busy) {
@@ -231,8 +228,20 @@ export async function chooseFolder(page: FolderPage) {
       controls.input.click()
       return
     }
-    disable(true)
-    const handle = await Cod2Fs.pickDirectory()
+    // Keep the initiating button focused and the folder choices visible until
+    // the picker returns. Only an abort from the picker means Cancel.
+    busy = true
+    let handle: FileSystemDirectoryHandle
+    try {
+      handle = await Cod2Fs.pickDirectory()
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") {
+        return
+      }
+      throw error
+    } finally {
+      busy = false
+    }
     await open(handle)
   }
   // The button component can replace its onclick property as it enables a

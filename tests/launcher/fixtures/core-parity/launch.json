@@ -68,6 +68,7 @@
       "state" : "unavailable"
     },
     {
+      "homeTitle" : "New Game",
       "input" : {
         "checkpoint" : false,
         "missions" : [
@@ -240,12 +241,14 @@
         "state" : "ready",
         "version" : 1
       },
+      "missionSelectLabel" : "Mission Select",
       "new" : [
         "--campaign",
         "new",
         "--skill",
         "0"
       ],
+      "newGameLabel" : "New Game",
       "select" : [
         "--campaign",
         "select",
@@ -258,6 +261,7 @@
       "warning" : false
     },
     {
+      "homeTitle" : "Continue your campaign",
       "input" : {
         "checkpoint" : false,
         "missions" : [
@@ -430,12 +434,14 @@
         "state" : "ready",
         "version" : 1
       },
+      "missionSelectLabel" : "Mission Select",
       "new" : [
         "--campaign",
         "new",
         "--skill",
         "0"
       ],
+      "newGameLabel" : "New Game",
       "resume" : [
         "--campaign",
         "continue"
@@ -803,6 +809,7 @@
       "state" : "unavailable"
     },
     {
+      "homeTitle" : "Continue your campaign",
       "input" : {
         "checkpoint" : true,
         "missions" : [
@@ -976,6 +983,7 @@
         "state" : "ready",
         "version" : 1
       },
+      "missionSelectLabel" : "Mission Select",
       "new" : [
         "--campaign",
         "new",
@@ -984,6 +992,7 @@
         "--replace",
         "123456789987654321"
       ],
+      "newGameLabel" : "New Game",
       "resume" : [
         "--campaign",
         "continue"
@@ -1354,6 +1363,7 @@
       "state" : "unavailable"
     },
     {
+      "homeTitle" : "Continue your campaign",
       "input" : {
         "checkpoint" : false,
         "missions" : [
@@ -1527,12 +1537,14 @@
         "state" : "ready",
         "version" : 1
       },
+      "missionSelectLabel" : "Mission Select",
       "new" : [
         "--campaign",
         "new",
         "--skill",
         "0"
       ],
+      "newGameLabel" : "New Game",
       "resume" : [
         "--campaign",
         "continue"
@@ -3637,5 +3649,5 @@
       "problem" : "This start’s command line is 3,901 characters and Original 1.3 takes 3,899. Shorten or remove lines in Extra launch options in Settings › Advanced."
     }
   ],
-  "swiftRevision" : "960e3f82a64da5c68a174e811432feabda4daf05"
+  "swiftRevision" : "82f0afda148d58eca50e8f76081448b2a1c38cbc"
 }

@@ -79,7 +79,7 @@ struct CampaignSheet: View {
             case .missing:
                 SheetScaffold(icon: .symbol("folder"), title: "Choose your game folder",
                               message: "We couldn’t find the campaign files. Choose the folder that contains your original game’s main folder. Your saved progress stays on this Mac.",
-                              actions: [.cancel { model.dismissSheet() }, .primary("Choose folder", chooseFolder)]) {
+                              actions: [.cancel { model.dismissSheet() }, .primary("Choose Folder", chooseFolder)]) {
                     if !folderError.isEmpty { Text(folderError).foregroundStyle(palette.negative) }
                 }
             case .unavailable:
@@ -95,7 +95,7 @@ struct CampaignSheet: View {
                 SheetScaffold(icon: .symbol("exclamationmark.triangle"), title: "Checkpoint unavailable",
                               message: reason + " Load a saved game or start a new one. We’ll keep a copy of the old checkpoint.",
                               actions: [.cancel("Close") { model.dismissSheet() },
-                                        .primary("Open game menu") { play(["--menu"]) }]) { EmptyView() }
+                                        .primary("Open Game Menu") { play(["--menu"]) }]) { EmptyView() }
             case .ready(let progress):
                 pages(progress)
             }
@@ -123,7 +123,7 @@ struct CampaignSheet: View {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.treatsFilePackagesAsDirectories = true
-        panel.prompt = "Choose folder"
+        panel.prompt = "Choose Folder"
         panel.beginSheetModal(for: window) { response in
             guard response == .OK, let url = panel.url else { return }
             let previous = model.dataPath
@@ -170,7 +170,7 @@ struct CampaignSheet: View {
     @ViewBuilder private func pages(_ progress: CampaignProgress) -> some View {
         switch page {
         case .home:
-            SheetScaffold(icon: .symbol("person.fill"), title: progress.resume == nil ? "New game" : "Continue your campaign",
+            SheetScaffold(icon: .symbol("person.fill"), title: progress.homeTitle,
                           message: progress.resume == nil
                               ? "Start with the Soviet campaign. The game saves your progress at checkpoints."
                               : "Resume your campaign on this Mac.", actions: homeActions(progress)) {
@@ -187,7 +187,7 @@ struct CampaignSheet: View {
             SheetScaffold(icon: .symbol("list.bullet"), title: "Choose a mission",
                           message: "Finish missions to unlock the next chapter.", scrollHeight: SheetSpace.height(440),
                           actions: [.cancel("Back") { page = .home },
-                                    .primary("Choose difficulty", enabled: mission != nil) { page = .difficulty }]) {
+                                    .primary("Choose Difficulty", enabled: mission != nil) { page = .difficulty }]) {
                 VStack(spacing: 0) {
                     ForEach(progress.missions.indices, id: \.self) { index in
                         let item = progress.missions[index]
@@ -225,7 +225,7 @@ struct CampaignSheet: View {
                           title: mission == nil ? "Start a new game?" : "Start this mission again?",
                           message: "Starting over replaces your last checkpoint. The missions you’ve unlocked stay available.",
                           actions: [.cancel { page = .difficulty },
-                                    SheetAction(title: "Start over", role: .destructive) { start(progress, choice) }]) {
+                                    SheetAction(title: "Start Over", role: .destructive) { start(progress, choice) }]) {
                 let skills = CampaignProgress.difficulties
                 summary(progress, mission ?? 0, progress.skill == difficulty ? skills[difficulty]
                         : "Change from " + skills[progress.skill] + " to " + skills[difficulty])
@@ -236,7 +236,7 @@ struct CampaignSheet: View {
     private func homeActions(_ progress: CampaignProgress) -> [SheetAction] {
         var actions: [SheetAction] = [.cancel { model.dismissSheet() }]
         if progress.resume != nil || progress.missions.dropFirst().contains(where: { $0.unlocked }) {
-            actions.append(SheetAction(title: "Mission select") {
+            actions.append(SheetAction(title: CampaignProgress.missionSelectLabel) {
                 mission = progress.resume.flatMap { index in
                     progress.missions.indices.contains(index) && progress.missions[index].unlocked ? index : nil
                 } ?? 0
@@ -244,10 +244,10 @@ struct CampaignSheet: View {
             })
         }
         if progress.resume != nil {
-            actions.append(SheetAction(title: "New game") { mission = nil; page = .difficulty })
+            actions.append(SheetAction(title: CampaignProgress.newGameLabel) { mission = nil; page = .difficulty })
             actions.append(.primary("Continue") { start(progress, .resume) })
         } else {
-            actions.append(.primary("Choose difficulty") { mission = nil; page = .difficulty })
+            actions.append(.primary("Choose Difficulty") { mission = nil; page = .difficulty })
         }
         return actions
     }

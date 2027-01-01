@@ -2294,6 +2294,10 @@ struct CampaignProgress: Decodable, Sendable {
     let checkpoint: Bool
     let revision: Int64?
 
+    static let newGameLabel = "New Game"
+    static let missionSelectLabel = "Mission Select"
+    var homeTitle: String { resume == nil ? Self.newGameLabel : "Continue your campaign" }
+
     static let difficulties = ["Recruit", "Regular", "Hardened", "Veteran"]
     static let descriptions = ["For your first campaign.", "For a steady challenge.",
                                "For experienced players.", "The toughest fights."]

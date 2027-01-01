@@ -14,6 +14,9 @@ internal sealed record LinuxHistoryPreview(LinuxHistoryRow Row, ConfigSnapshotRe
 // bindings and unknown command text are user input, not display strings.
 internal sealed class LinuxHistoryReview
 {
+    internal const string EffectsOn = "Turned on picture effects";
+    internal const string EffectsOff = "Turned off picture effects";
+
     private readonly ConfigStudioSession studio;
     private readonly ConfigProfileRead profile;
     private readonly ImmutableArray<ConfigHistoryEntry> history;
@@ -101,6 +104,8 @@ internal sealed class LinuxHistoryReview
 
     private static string Title(ConfigHistoryEntry entry) => entry.Source switch
     {
+        ConfigHistorySource.You when entry.Summary == EffectsOn => EffectsOn,
+        ConfigHistorySource.You when entry.Summary == EffectsOff => EffectsOff,
         ConfigHistorySource.GameSession => entry.Before.Matches(entry.After) ? "Game session" : "Changed while you played",
         ConfigHistorySource.Import => "Imported settings",
         ConfigHistorySource.Checkup => "Applied Check-up changes",

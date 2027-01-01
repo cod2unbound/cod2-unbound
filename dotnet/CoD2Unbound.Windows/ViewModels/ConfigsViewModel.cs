@@ -175,6 +175,16 @@ internal sealed partial class ConfigsViewModel : IConfigImportStore
         SaveSetting(spec.Name == "sensitivity" ? "Mouse speed" : spec.Title, $"Changed {spec.Title}");
     }
 
+    internal void SetPictureEffects(ConfigProfileRead shown, bool on)
+    {
+        if (SettingSaveProblem is not null || State.Draft is not null) return;
+        if (State.Current is not { } current || current.Profile.Id != shown.Profile.Id || !current.Version.Matches(shown.Version))
+            throw new ConfigProfileException(ConfigProfileFailure.Conflict);
+        if (PictureEffects.Set(current, on) is not { } document) return;
+        Studio.SetDraft(document);
+        SaveSetting(PictureEffects.Title, on ? "Turned on picture effects" : "Turned off picture effects");
+    }
+
     internal void RetrySetting()
     {
         if (SettingSaveProblem is { } failure)

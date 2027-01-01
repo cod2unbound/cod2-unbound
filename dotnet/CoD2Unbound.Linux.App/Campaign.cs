@@ -34,7 +34,7 @@ internal sealed partial class Window
         {
             if (await AskAsync("Choose your game folder",
                 "We couldn’t find the campaign files. Choose the folder that contains your original game’s main folder. Your saved progress stays on this computer.",
-                "Choose folder"))
+                "Choose Folder"))
             {
                 await StartRepairAsync();
                 if (repairOpen) await RepairPickAsync();
@@ -51,7 +51,7 @@ internal sealed partial class Window
             gtk_label_set_max_width_chars(label, 55);
             gtk_container_add(gtk_dialog_get_content_area(dialog), Card(label));
             DialogAction(dialog, "Close", -6);
-            if (reason is not null) DialogAction(dialog, "Open game menu", 1);
+            if (reason is not null) DialogAction(dialog, "Open Game Menu", 1);
             gtk_widget_show_all(dialog);
             int answer = gtk_dialog_run(dialog);
             gtk_widget_destroy(dialog);
@@ -105,12 +105,12 @@ internal sealed partial class Window
         if (menu.Page is CampaignPage.Home or CampaignPage.Warning)
         {
             content.Add(Card(Text(menu.Summary)));
-            primary = menu.Page == CampaignPage.Warning ? "Start over" : menu.Returning ? "Continue" : "Choose difficulty";
+            primary = menu.Page == CampaignPage.Warning ? "Start Over" : menu.Returning ? "Continue" : "Choose Difficulty";
         }
         else
         {
             bool missions = menu.Page == CampaignPage.Missions;
-            primary = missions ? "Choose difficulty" : "Start";
+            primary = missions ? "Choose Difficulty" : "Start";
             int count = missions ? progress.Missions.Length : CampaignProgress.Difficulties.Length;
             for (int i = 0; i < count; ++i)
             {
@@ -132,8 +132,8 @@ internal sealed partial class Window
         DialogAction(dialog, menu.Page is CampaignPage.Home or CampaignPage.Warning ? "Cancel" : "Back", -6);
         if (menu.Page == CampaignPage.Home)
         {
-            if (menu.Returning) DialogAction(dialog, "New game", 2);
-            if (menu.CanSelect) DialogAction(dialog, "Mission select", 3);
+            if (menu.Returning) DialogAction(dialog, CampaignMenu.NewGameLabel, 2);
+            if (menu.CanSelect) DialogAction(dialog, CampaignMenu.MissionSelectLabel, 3);
         }
         Widget(DialogAction(dialog, primary, 1), menu.Page == CampaignPage.Warning ? "danger" : "primary");
         gtk_dialog_set_default_response(dialog, menu.Page == CampaignPage.Warning ? -6 : 1);

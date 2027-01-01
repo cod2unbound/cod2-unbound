@@ -40,7 +40,8 @@ function reasonText(reason: unknown) {
     typeof reason === "object" &&
     reason !== null &&
     "message" in reason &&
-    typeof reason.message === "string"
+    typeof reason.message === "string" &&
+    reason.message.length > 0
   ) {
     return reason.message
   }

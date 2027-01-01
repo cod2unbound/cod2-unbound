@@ -41,6 +41,8 @@ clang $flags -DCOD2_CODX_147=1 tests/cod2x/test_strings147.c -o "$work/strings14
 "$work/strings147"
 clang $flags tests/cod2x/test_hud147.c -o "$work/hud147"
 "$work/hud147"
+clang $flags -DCOD2_CODX_147=1 -Wl,-dead_strip tests/cod2x/test_radar_engine.c -o "$work/radar-engine147"
+"$work/radar-engine147"
 # export-end
 clang $flags -Wno-deprecated-declarations tests/cod2x/test_cod2x.c tests/cod2x/test_identity_sdk.c \
     src/PC/qcommon/cod2x_identity.c src/PC/qcommon/cod2x_protocol.c \

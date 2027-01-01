@@ -51,6 +51,11 @@ src/platform/cod2x_native_shaders.*
 src/platform/macos_shader_choice.h
 src/PC/gfx_d3d/rb_fxlayer.c
 src/PC/gfx_d3d/rb_prepare.c
+src/web/seams/cod2x_features/03.inc
+src/web/seams/linux_common/02.inc
+src/web/seams/ui_cod2x_demos147/01.inc
+src/web/seams/ui_cod2x_news147/01.inc
+src/web/seams/ui_cod2x_picture147/01.inc
 src/PC/ui_mp/ui_cod2x_menu.*
 src/PC/ui_mp/ui_cod2x_controls147.inc
 src/PC/ui_mp/ui_cod2x_board147.inc
@@ -133,6 +138,8 @@ tools/macos/
 tools/dmg/
 tools/catalog/
 tools/brand/
+tools/campaign/window_icon.py
+tools/tests/test_campaign_icon.py
 tools/ci/
 tools/wine/
 tools/cod2x/icon-source/

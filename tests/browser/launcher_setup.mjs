@@ -727,6 +727,51 @@ test('Use This Folder asks during the click and falls back only to a saved copy'
   }
 });
 
+test('aborted file operations clear progress and tell the player what failed', async () => {
+  for (const operation of ['import','permission','cache','clear']) {
+    const {controls,files,fs,view}=await gamePicker({permission:operation==='permission'?'prompt':'denied'});
+    async function abort() {
+      Object.assign(view,{showProgress:true,file:'Copying 1/1'});
+      throw new DOMException('Storage operation stopped','AbortError');
+    }
+    files.fromInput=fs.requestHandlePermission=files.fromCache=fs.clearCache=abort;
+    if (operation==='import') {
+      controls.input.files=[{name:'file.iwd'}];
+      controls.input.dispatchEvent(new Event('change'));
+    } else {
+      controls[operation==='clear'?'clear':'resume'].dispatchEvent(new Event('click'));
+    }
+    await folderTick();
+    assert.equal(view.disabled,false,operation);
+    assert.equal(view.showProgress,false,operation);
+    assert.equal(view.file,'',operation);
+    assert.equal(view.message,'Storage operation stopped',operation);
+  }
+});
+
+test('cancelling the directory picker keeps the active controls and allows another choice', async () => {
+  for (const control of ['pick','change']) {
+    const {controls,fs,view}=await gamePicker();
+    const before={...view};
+    let cancel, calls=0;
+    fs.pickDirectory=()=>new Promise((resolve,reject)=>{++calls;cancel=reject;});
+    for (let attempt=1; attempt<=2; ++attempt) {
+      controls[control].dispatchEvent(new Event('click'));
+      controls[control].dispatchEvent(new Event('click'));
+      assert.equal(calls,attempt);
+      assert.deepEqual(view,before);
+      cancel(new DOMException('Closed','AbortError'));
+      await folderTick();
+      assert.deepEqual(view,before);
+    }
+    fs.pickDirectory=async()=>{throw new DOMException('Permission refused','NotAllowedError');};
+    controls[control].dispatchEvent(new Event('click'));
+    await folderTick();
+    assert.equal(view.message,'Permission refused');
+    assert.equal(view.disabled,false);
+  }
+});
+
 test('the same repaired folder can be picked after an incomplete read', async () => {
   const {controls,calls,view}=await gamePicker({remember:false,cache:false});
   assert.equal(view.disabled,false);

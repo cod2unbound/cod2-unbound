@@ -770,9 +770,12 @@ The grenade name, icon and count use the alpha returned by the HUD fade function
 
 ## Browser console toggle and menu keyboard input
 
-The 1 January review at `254ceef93` covers the optional CoD2x 1.4.7 client. It adds UTF-8 input from SDL and the phone keyboard, menu selection for recordings, binds and profiles, a check of the private menu archives, and a link back to the launcher. The link carries only the tab name. The new spectator controls also depend on this switch. With it off, both browser editions retain the input, spectator and host code reviewed earlier. The release gate's projections matched for both patch settings across the changed sources and their C dependencies. The release HTML, JavaScript and Wasm matched main byte for byte in the merge comparison.
+The review at `67ef65331` also covers the input file as it stood at
+`4e9a3b95d`. Its three browser changes handle legacy names, SDL text and
+phone keyboard input. All three require `COD2_CODX_147`. With it off,
+the input code matches that base for both editions and both patch settings.
 
-The review at `7cb474ebf` combines the input changes with the new startup card. The game page still owns the launcher link and canvas. The resize observer keeps the input lifetime signal, and the retry button takes focus only after the startup card gives it up. The merge changed neither the input files nor the browser keyboard handlers.
+The 1 January review at `254ceef93` covers the optional CoD2x 1.4.7 client. It adds UTF-8 input from SDL and the phone keyboard, menu selection for recordings, binds and profiles, a check of the private menu archives, and a link back to the launcher. The link carries only the tab name. The new spectator controls also depend on this switch. With it off, both browser editions retain the input, spectator and host code reviewed earlier. The release gate's projections matched for both patch settings across the changed sources and their C dependencies. The release HTML, JavaScript and Wasm matched main byte for byte in the merge comparison.
 
 The typed page entry owns pointer capture, full screen and recording controls. They still run on the original input event. A late full screen grant after Quit can end while the browser is already leaving the page. A refusal to exit at that point no longer leaves an unhandled error. The page also tolerates a blocked background timer and shows a notice if sharing a match fails.
 
@@ -1254,12 +1257,12 @@ and their reviewed commit.
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
   "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
-  "wasm_reviewed": "34db0da4e7a9674af33a3a3344d1306a9e9f23a1",
+  "wasm_reviewed": "67ef65331d319f35053661c7f1668de7d77db5b3",
   "wasm_source_reviews": [
     {
       "label": "Browser CoD2x wall materials",
       "base": "1e7947bd97f80a0eb2b2e76250a9241d8e17f212",
-      "reviewed": "34db0da4e7a9674af33a3a3344d1306a9e9f23a1",
+      "reviewed": "980c2ebcc91c1ce6232d9c22c98d573b79dc0d5b",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/game_mp/g_weapon_mp.c",
@@ -1272,7 +1275,7 @@ and their reviewed commit.
     {
       "label": "Browser download text and HUD messages",
       "base": "1e7947bd97f80a0eb2b2e76250a9241d8e17f212",
-      "reviewed": "34db0da4e7a9674af33a3a3344d1306a9e9f23a1",
+      "reviewed": "9c45e0470c14e64f41235f1af2e383bb8b41e77f",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/client_mp/cl_box.c",
@@ -1487,7 +1490,7 @@ and their reviewed commit.
     {
       "label": "Browser game links and startup arguments",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "34db0da4e7a9674af33a3a3344d1306a9e9f23a1",
+      "reviewed": "67ef65331d319f35053661c7f1668de7d77db5b3",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1511,7 +1514,7 @@ and their reviewed commit.
     {
       "label": "Browser retail menu controls",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "c57042e4635cb80c2f8f2947db1a6ef8ceb65a73",
+      "reviewed": "9c45e0470c14e64f41235f1af2e383bb8b41e77f",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1638,7 +1641,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer loading stages",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "c57042e4635cb80c2f8f2947db1a6ef8ceb65a73",
+      "reviewed": "bfb0ca0c7fab4b83f4dee39201aa38e760c37531",
       "dependencies": [
         "src/PC/cgame_mp/cg_main_mp.c",
         "src/PC/cgame_mp/cg_registergraphics_new.c",
@@ -1676,7 +1679,7 @@ and their reviewed commit.
     {
       "label": "Browser display modes and archived graphics settings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "7c4e91e75b15eb1aab5e5094795fe0a6eb50f806",
+      "reviewed": "bfb0ca0c7fab4b83f4dee39201aa38e760c37531",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
@@ -1702,7 +1705,7 @@ and their reviewed commit.
     {
       "label": "Browser arena game modes",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "c57042e4635cb80c2f8f2947db1a6ef8ceb65a73",
+      "reviewed": "9c45e0470c14e64f41235f1af2e383bb8b41e77f",
       "dependencies": [
         "src/PC/ui_mp/ui_main_mp.c",
         "src/headers/cod2_platform.h",
@@ -2132,9 +2135,40 @@ and their reviewed commit.
       ]
     },
     {
+      "label": "Browser revision 7 input from the stable game page",
+      "base": "4e9a3b95db6067acfa3ae210f628def2aacda319",
+      "reviewed": "67ef65331d319f35053661c7f1668de7d77db5b3",
+      "dependencies": [
+        "src/platform/macos_input_policy.h",
+        "src/platform/macos_system.c",
+        "src/PC/client_mp/cl_console_mp.c",
+        "src/web/shell.html",
+        "src/web/game_start.js",
+        "src/web/game_page.js",
+        "src/web/launcher.css",
+        "src/web/touch_controls.js",
+        "src/headers/cod2_platform.h",
+        "src/headers/dvar_register.h",
+        "src/web/dvar_register.h",
+        "src/web/seams/linux_input/01.inc",
+        "src/web/seams/linux_input/02.inc",
+        "src/web/seams/linux_input/03.inc",
+        "src/web/seams/linux_input/04.inc",
+        "src/web/seams/linux_input/05.inc",
+        "src/web/seams/linux_input/06.inc",
+        "src/web/seams/linux_input/07.inc",
+        "src/web/seams/cl_console_mp/01.inc",
+        "src/PC/qcommon/cod2x_text147.h",
+        "src/PC/ui_mp/ui_cod2x_menu.h"
+      ],
+      "sources": [
+        "src/unix/linux_input.c"
+      ]
+    },
+    {
       "label": "Browser console toggle and menu keyboard input",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "34db0da4e7a9674af33a3a3344d1306a9e9f23a1",
+      "reviewed": "67ef65331d319f35053661c7f1668de7d77db5b3",
       "dependencies": [
         "src/platform/macos_input_policy.h",
         "src/platform/macos_system.c",
@@ -2395,7 +2429,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x client controls, identity and match host",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "34db0da4e7a9674af33a3a3344d1306a9e9f23a1",
+      "reviewed": "67ef65331d319f35053661c7f1668de7d77db5b3",
       "dependencies": [
         "src/web/seams/cod2x_runtime/01.inc",
         "src/PC/cgame_mp/cg_cod2x_spectator.c",
@@ -2934,7 +2968,7 @@ percentage. The byte counts, units and rounding rules are unchanged.
 
 The download screen keeps the copied byte count visible when the server
 pauses. After five seconds without progress it shows “Waiting for the
-server…” and hides the old speed. Receiving more bytes restores the
+server…” in place of both estimate labels and the old speed. More bytes restore the
 estimate. This display does not control the connection. Native HTTP
 downloads already retry after 30 seconds without data and ask for the
 remaining bytes when the server identifies the file version. A second
@@ -2956,11 +2990,23 @@ Known materials and the Original edition keep their behaviour.
 
 ## Browser review of download text, messages and wall materials
 
-At `c57042e46` the download card uses the same arithmetic and progress
+At `550d49d88` the waiting line replaces both estimate labels in each
+edition. The download card uses the same arithmetic and progress
 clock in both editions. The older Linux-only menu initialization guard
 does not apply in the browser. The HUD correction is after translation
 and before key-name substitution. Neither edit changes the loading
 sequence, menu input, server list or available game modes. The CoD2x
 host checks the material at the shared lookup, before the entry, further
 surfaces and exit use it. Its record is separate from changes to voting
-and identity. The inactive i386 paths retain their earlier code.
+and identity. The inactive i386 paths retain their earlier code. At `1c7e9a756` the braces around the two
+labels are guarded too. Both browser editions keep the same preprocessed
+code, and the eight i386 checks see the original statements again.
+
+## Browser review of cancelled folder choices
+
+At `bfb0ca0c7` the chooser keeps focus and treats only its own cancellation
+as a dismissal. An aborted import, permission request or cache operation
+restores the controls and shows the error. Startup uses the exception
+name when its message is empty. The download card distinguishes the
+game server from the file host. These edits to the startup script keep
+the order of engine startup, input, server selection and mode checks.

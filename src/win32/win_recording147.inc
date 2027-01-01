@@ -90,7 +90,7 @@ int Sys_TrashRecording(const char *path)
             progress->iface.lpVtbl = &recordingBin;
             progress->refs = 1;
             DWORD flags = FOF_ALLOWUNDO | FOF_SILENT | FOF_NOERRORUI | FOF_WANTNUKEWARNING |
-                FOF_NOCONFIRMATION | FOF_NOCONNECTEDELEMENTS | FOFX_EARLYFAILURE | FOFX_RECYCLEONDELETE;
+                FOF_NOCONFIRMATION | FOF_NO_CONNECTED_ELEMENTS | FOFX_EARLYFAILURE | FOFX_RECYCLEONDELETE;
             if (SUCCEEDED(SHCreateItemFromParsingName(file, NULL, &IID_IShellItem, (void **)&item)) &&
                 SUCCEEDED(CoCreateInstance(&CLSID_FileOperation, NULL, CLSCTX_INPROC_SERVER,
                                            &IID_IFileOperation, (void **)&operation)) &&
