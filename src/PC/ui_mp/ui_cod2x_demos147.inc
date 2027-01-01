@@ -12,9 +12,9 @@ extern const dvar_t *fs_basepath;
 extern int CL_RecordingBusy147(void);
 extern void CL_PlayRecording147(const char *path, const char *relative);
 extern void Menu_SetFeederSelection(displayContextDef_t *, menuDef_t *, int, int, const char *);
-enum { RECORDING_LIMIT = 4096, RECORDING_DIRS = 2048 };
+enum { RECORDING_LIMIT = 20000, RECORDING_DIRS = 5000 };
 typedef struct {
-    char path[COD2_OSPATH], relative[256], game[64], title[256], map[64], player[64], server[256];
+    char path[COD2_OSPATH], relative[256], game[256], title[256], map[64], player[64], server[256];
     char date[32], duration[24], mode[32], version[32];
     size_t rootLen; /* start of the first component below the trusted root */
     int installed;
@@ -26,7 +26,7 @@ typedef struct {
 
 static struct {
     MenuRecording *files;
-    int rows[RECORDING_LIMIT], count, shown, selected, next, folders, sort, ascending;
+    int rows[RECORDING_LIMIT], count, capacity, shown, selected, next, folders, sort, ascending;
     char query[256], notice[1024], info[2048];
     FILE *stream;
     demoFacts_t *facts;
@@ -85,7 +85,7 @@ static int RecordingStat(const char *path, struct stat *info, int folder)
 static void RecordingScan(const char *game, const char *dir, const char *prefix, int depth,
                           size_t rootLen, int installed)
 {
-    if (depth > 12 || library147.count >= RECORDING_LIMIT || library147.folders >= RECORDING_DIRS)
+    if (depth > 4 || library147.count >= RECORDING_LIMIT || library147.folders >= RECORDING_DIRS)
         return;
     struct stat status;
     if (!RecordingStat(dir, &status, 1))
@@ -107,7 +107,20 @@ static void RecordingScan(const char *game, const char *dir, const char *prefix,
             int len = (int)strlen(rel);
             if (len <= 5 || I_stricmp(rel+len-5, ".dm_1") || !RecordingStat(path, &status, 0))
                 continue;
+            if (library147.capacity == library147.count) {
+                int next = library147.capacity ? 2*library147.capacity : 64;
+                if (next > RECORDING_LIMIT)
+                    next = RECORDING_LIMIT;
+                MenuRecording *more = realloc(library147.files, next * sizeof(*more));
+                if (!more) {
+                    library147.folders = RECORDING_DIRS;
+                    break;
+                }
+                library147.files = more;
+                library147.capacity = next;
+            }
             MenuRecording *entry = library147.files+library147.count++;
+            memset(entry, 0, sizeof(*entry));
             I_strncpyz(entry->path, path, sizeof(entry->path));
             I_strncpyz(entry->game, game, sizeof(entry->game));
             I_strncpyz(entry->relative, rel, sizeof(entry->relative));
@@ -183,32 +196,45 @@ static void RecordingRows(displayContextDef_t *dc)
         UI_SafeTranslateString(library147.count ? "COD2X_DEMOS_NOT_FOUND" : "COD2X_DEMOS_NONE"));
 }
 
+static void RecordingMods(const char *dir, size_t rootLen, int installed, int depth)
+{
+    if (library147.folders >= RECORDING_DIRS || library147.count >= RECORDING_LIMIT)
+        return;
+    ++library147.folders;
+    int count = 0;
+    char **names = Sys_ListFiles(dir, "/", NULL, &count, 1);
+    for (int i = 0; i < count && library147.folders < RECORDING_DIRS; ++i) {
+        char path[COD2_OSPATH];
+        struct stat st;
+        if (!RecordingComponent(names[i]) ||
+            snprintf(path, sizeof(path), "%s/%s", dir, names[i]) >= (int)sizeof(path) ||
+            !RecordingStat(path, &st, 1))
+            continue;
+        if (!I_stricmp(names[i], "demos")) {
+            if (depth && I_stricmp(dir+rootLen, "movie"))
+                RecordingScan(dir+rootLen, path, "", 0, rootLen, installed);
+        } else if (depth < 3 && strlen(path+rootLen) < sizeof(library147.files->game)) {
+            if (!installed && fs_basepath && fs_basepath->current.string &&
+                !I_stricmp(path, fs_basepath->current.string))
+                continue;
+            RecordingMods(path, rootLen, installed, depth+1);
+        }
+    }
+    if (names)
+        Sys_FreeFileList(names);
+}
+
 static void RecordingRefresh(displayContextDef_t *dc)
 {
     RecordingClose();
     library147.opened = 1;
-    library147.files = calloc(RECORDING_LIMIT, sizeof(MenuRecording));
     library147.sort = 4;
     Dvar_SetFromStringByName("ui_demoBrowserSort", "4");
-    if (!library147.files)
-        return;
     const char *roots[2] = {fs_homepath ? fs_homepath->current.string : NULL, fs_basepath ? fs_basepath->current.string : NULL};
     for (int root = 0; root < 2; ++root) {
         if (!roots[root] || !roots[root][0] || (root && roots[0] && !strcmp(roots[0], roots[1])))
             continue;
-        int n = 0;
-        char **games = Sys_ListFiles(roots[root], "/", NULL, &n, 1);
-        for (int i = 0; i < n; ++i) {
-            char path[COD2_OSPATH], folder[COD2_OSPATH];
-            struct stat st;
-            if (strlen(games[i]) < 64 && RecordingComponent(games[i]) &&
-                snprintf(path, sizeof(path), "%s/%s", roots[root], games[i]) < (int)sizeof(path) &&
-                RecordingStat(path, &st, 1) &&
-                snprintf(folder, sizeof(folder), "%s/demos", path) < (int)sizeof(folder))
-                RecordingScan(games[i], folder, "", 0, strlen(roots[root])+1, root);
-        }
-        if (games)
-            Sys_FreeFileList(games);
+        RecordingMods(roots[root], strlen(roots[root])+1, root, 0);
     }
     I_strncpyz(library147.query, Dvar_GetVariantString("ui_demoBrowserFilterText"), sizeof(library147.query));
     RecordingRows(dc);
