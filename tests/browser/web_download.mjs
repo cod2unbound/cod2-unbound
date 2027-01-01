@@ -449,7 +449,7 @@ test('download failures remain visible after joining from inside the game', asyn
     };
     Module`, {
     document:{getElementById:id=>id==='downloadError' ? notice : null},
-    overlay, fileLine:{}, canvas:{focus() {}}, failed:false, gameLaunch:null, joinedServer:null,
+    overlay, showLoading() {}, canvas:{focus() {}}, failed:false, gameLaunch:null, joinedServer:null,
     transport:{workerRoute:{}}, voiceInput:{reset() {}}, enableBackgroundHost() {},
     setMsg:text=>messages.push(text), showBar() {}, setProgress() {},
     setTimeout(fn, ms) { timers.set(fn, ms); return fn; }, clearTimeout(fn) { timers.delete(fn); },

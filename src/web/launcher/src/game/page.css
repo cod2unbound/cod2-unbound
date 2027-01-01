@@ -1,0 +1,7 @@
+@import "../styles/global.css";
+@source "./loading.tsx";
+@source "../components/start-frame.tsx";
+@source "../components/parts.tsx";
+@source "../components/ui/button.tsx";
+@source "../components/ui/progress.tsx";
+@source "../../../shell.html";

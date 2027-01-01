@@ -3,6 +3,7 @@
 # longer forms come first.
 
 [rewrite]
+--key-unbound => --key-unassigned
 Projects/cod2-native-refs/ => cod2-refs/
 Projects/cod2-native-wt/_agents/bench.lock => cod2-refs/bench.lock
 Application Support/CoD2-native-ws42 => Application Support/cod2-input-evidence
