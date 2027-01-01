@@ -171,6 +171,13 @@ Normal health protection still applies. Pedestrians do not cancel a
 route order. World obstacles, disabled tracks, stops and mission scripts
 still control travel.
 
+In El Daba the script releases the player at the truck's seat tag.
+If the tag lies inside the truck, the first free step traces down to
+the deck above that tag. A different obstruction cannot serve as the
+deck. The player's existing support handle records the seat during
+the ride. Earlier test checkpoints that depended on walking through
+vehicles can fail replay verification. Restart that mission in this case.
+
 Incoming rounds also test a mounted player's vehicle against its own
 inline collision model. Some of these brushes have no world bullet
 contents, so this check uses the complete vehicle model. It leaves gaps
