@@ -109,9 +109,9 @@ static void save(void)
     FILE *stream = fopen(temporary, "w");
     if (!stream)
         return;
-    fprintf(stream, "interval_ms,swap_ms,poll_ms,blit_ms,clear_ms,fence_ms,engine_ms,poll_calls,cpu_ms,upload_ms,program_ms,buffer_ms,upload_calls,program_calls,buffer_calls,cap_wait_ms,wait_overshoot_ms,sync_timeouts,sleep_ms,pump_ms,peep_ms,scene_clear_ms,present_clear_ms,sleep_overshoot_ms,flush_ms,sync_issue_ms\n");
+    fprintf(stream, "interval_ms,swap_ms,poll_ms,blit_ms,clear_ms,fence_ms,engine_ms,poll_calls,cpu_ms,upload_ms,program_ms,buffer_ms,upload_calls,program_calls,buffer_calls,cap_wait_ms,wait_overshoot_ms,sync_timeouts,sleep_ms,pump_ms,peep_ms,scene_clear_ms,present_clear_ms,sleep_overshoot_ms,flush_ms,sync_issue_ms,stamp_ns\n");
     for (unsigned int i = 1; i < count; ++i) {
-        fprintf(stream, "%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%u,%u,%.6f,%.6f,%.6f,%.6f,%u,%u,%u,%.6f,%.6f,%u,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f\n",
+        fprintf(stream, "%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%u,%u,%.6f,%.6f,%.6f,%.6f,%u,%u,%u,%.6f,%.6f,%u,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%llu\n",
                 (frames[i].stamp - frames[i - 1].stamp) / 1e6,
                 frames[i].swap / 1e6, frames[i].poll / 1e6,
                 frames[i].blit / 1e6, frames[i].clear / 1e6, frames[i].fence / 1e6,
@@ -121,7 +121,8 @@ static void save(void)
                 frames[i].uploads, frames[i].programs, frames[i].buffers,
                 frames[i].wait / 1e6, frames[i].overshoot / 1e6, frames[i].syncTimeouts, frames[i].sleep / 1e6,
                 frames[i].pump / 1e6, frames[i].peep / 1e6,
-                frames[i].sceneClear / 1e6, frames[i].presentClear / 1e6, frames[i].sleepOvershoot / 1e6, frames[i].flush / 1e6, frames[i].syncIssue / 1e6);
+                frames[i].sceneClear / 1e6, frames[i].presentClear / 1e6, frames[i].sleepOvershoot / 1e6, frames[i].flush / 1e6, frames[i].syncIssue / 1e6,
+                (unsigned long long)frames[i].stamp);
     }
     fclose(stream);
     rename(temporary, filename);
@@ -215,6 +216,13 @@ void MacFrameProbe_Frame(int engineTime)
     if (!recording)
         return;
     uint64_t stamp = nanos(), cpu = cpuNanos();
+#if defined(COD2_METAL_PROBE)
+    extern void MacProbe_MetalGeometry(void);
+    if (!geometryCheck || stamp - geometryCheck >= 1000000000ull) {
+        MacProbe_MetalGeometry();
+        geometryCheck = stamp;
+    }
+#endif
     if (!start) {
         start = stamp;
         MacProbe_BeginCPU();
