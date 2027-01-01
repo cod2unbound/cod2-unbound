@@ -234,7 +234,13 @@ void UI_DrawHandlePic(float x, float y, float w, float h, int ha, int va, const 
         pictureX[pictures++] = x;
 }
 void UI_DrawRect(float x, float y, float w, float h, int ha, int va, float s, const vec_t *c) { (void)x; (void)y; (void)w; (void)h; (void)ha; (void)va; (void)s; (void)c; }
-void UI_FillRect(float x, float y, float w, float h, int ha, int va, const vec_t *c) { (void)x; (void)y; (void)w; (void)h; (void)ha; (void)va; (void)c; }
+static int ownTeamFill;
+void UI_FillRect(float x, float y, float w, float h, int ha, int va, const vec_t *c)
+{
+    (void)x; (void)y; (void)w; (void)h; (void)ha; (void)va;
+    if (c && c[0] == .25f && c[1] == .5f && c[2] == .75f)
+        ++ownTeamFill;
+}
 void UI_DrawSides(float x, float y, float w, float h, int ha, int va, float s, const vec_t *c) { (void)x; (void)y; (void)w; (void)h; (void)ha; (void)va; (void)s; (void)c; }
 void UI_DrawTopBottom(float x, float y, float w, float h, int ha, int va, float s, const vec_t *c) { (void)x; (void)y; (void)w; (void)h; (void)ha; (void)va; (void)s; (void)c; }
 void UI_DrawLoadBar(float x, float y, float w, float h, int ha, int va, const vec_t *c, MaterialHandle m) { (void)x; (void)y; (void)w; (void)h; (void)ha; (void)va; (void)c; (void)m; }
@@ -1305,7 +1311,7 @@ static void testScoreboard(void)
     testChannels[COD2X_DATA_ACTIONS] = "1|m,player|i,pick,Pick+{name},,t,h|i,bad~3bquit,Unsafe,,a,e";
     testChannels[COD2X_DATA_ACTION_STATES] = "0.e.0";
     testChannels[COD2X_DATA_HISTORY] = "18,Map+one";
-    testChannels[COD2X_DATA_FIRST_SNAPSHOT] = "18;1|c,name,t,0,l,Name,1,210,220,m,;;;-1.1,,allies,,Past;1|t,allies,Archived,,,3,0,s";
+    testChannels[COD2X_DATA_FIRST_SNAPSHOT] = "18;1|c,name,t,0,l,Name,1,210,220,m,;;;-1.1,,allies,,Past;1|t,allies,Archived,hudicon_test,992211,3,0,s,g";
     assert(UI_Cod2xDrawBoard(1,0,0,0) && findDraw("Blue team") && findDraw("Jo+,") && findDraw("32"));
     const char *table = testChannels[COD2X_DATA_TABLE];
     testChannels[COD2X_DATA_TABLE] = "0.5,t,,abcdef.250,Jo~2b~2c:24::abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz12";
@@ -1327,9 +1333,13 @@ static void testScoreboard(void)
     clickAt(56,y+3);
     assert(strstr(lastCommand,"contextmenu:player:pick:0.5") && !strstr(lastCommand,"quit"));
     hacks.ui_scriptMenuAllowResponse = 0;
+    Dvar_SetFromStringByName("cg_teamColorCustom", "1");
+    Dvar_SetFromStringByName("cg_teamColorAllies", "0.25 0.5 0.75");
+    ownTeamFill = 0;
     clickAt(355,23);
     paint();
-    assert(findDraw("Past") && !findDraw("Jo+,"));
+    assert(findDraw("Past") && !findDraw("Jo+,") && ownTeamFill);
+    Dvar_SetFromStringByName("cg_teamColorCustom", "0");
     clickAt(44,23);
     paint();
     assert(findDraw("Jo+,") && !findDraw("Past"));

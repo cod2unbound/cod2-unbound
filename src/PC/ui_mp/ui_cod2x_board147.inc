@@ -64,6 +64,29 @@ static int ViewRGB(const char *s, float *color)
     return 1;
 }
 
+static int ViewTeamColor(const ViewTeam *team, float *color)
+{
+    int saved = ViewRGB(team->rgb,color);
+    if (saved && !team->gameColor)
+        return 1;
+    int allies = !strcmp(team->name,"allies");
+    if (!allies && strcmp(team->name,"axis"))
+        return saved;
+    const char *custom = allies ? "cg_teamColorAllies" : "cg_teamColorAxis";
+    const char *source = NULL;
+    if (atoi(Dvar_GetVariantString("cg_teamColorCustom")) && *Dvar_GetVariantString(custom))
+        source = custom;
+    else if (!saved)
+        source = allies ? "g_TeamColor_Allies" : "g_TeamColor_Axis";
+    if (source && *Dvar_GetVariantString(source)) {
+        float tint[4];
+        PreviewVector(source,tint,color);
+        memcpy(color,tint,3*sizeof(float));
+        return 1;
+    }
+    return saved;
+}
+
 static void ViewIcon(const BoardCanvas *c, const char *s, float x, float y, float w, float h, int encoded)
 {
     if (!s || !*s || w <= 0 || h <= 0 || strlen(s) >= 512)
@@ -169,7 +192,7 @@ static void ViewRounds(const BoardCanvas *c, float y)
         float color[] = {.48f,.5f,.54f,.8f};
         if (*event != '0') {
             int team = ViewFindTeam(view.side[*event-'1']);
-            if (team < 0 || !ViewRGB(view.team[team].rgb,color))
+            if (team < 0 || !ViewTeamColor(&view.team[team],color))
                 color[*event == '1' ? 2 : 0] = .94f;
         }
         ViewFill(c,x,y+1,w-1,c->line-2,color);
@@ -263,7 +286,7 @@ static void ViewPaint(BoardCanvas *c, MenuControl *control)
             continue;
         if (index++ >= c->offset) {
             float color[] = {.36f,.42f,.48f,.63f};
-            ViewRGB(team->rgb,color);
+            ViewTeamColor(team,color);
             ViewFill(c,c->r.x,y,c->r.w,c->line,color);
             const char *label = *team->heading ? team->heading : team->name;
             if (!*team->heading && i < 2) {

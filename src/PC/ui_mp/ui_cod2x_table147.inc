@@ -7,7 +7,7 @@ static void PanelFormat(char *, int, const char *);
 
 typedef struct {
     char *name, *heading, *icon, *rgb, *score;
-    int order, show, count;
+    int order, show, count, gameColor;
 } ViewTeam;
 typedef struct {
     char *name, *heading;
@@ -99,7 +99,7 @@ static int ViewTeams(char *s)
     while (s) {
         char *fields[65];
         int n = ViewSplit(ViewPart(&s,'|'),fields,65,',');
-        if (n == 8 && !strcmp(fields[0],"t")) {
+        if ((n == 8 || n == 9) && !strcmp(fields[0],"t")) {
             if (view.teams == 68 || !*fields[1] || ViewFindTeam(fields[1]) >= 0)
                 return 0;
             ViewTeam *team = view.team+view.teams++;
@@ -110,6 +110,7 @@ static int ViewTeams(char *s)
             team->score = fields[5];
             team->order = ViewNumber(fields[6],-1000000000,1000000000,0);
             team->show = *fields[7];
+            team->gameColor = n == 9 && !strcmp(fields[8],"g");
         } else if (n > 1 && !strcmp(fields[0],"p")) {
             for (int i = 1; i < n; ++i) {
                 int slot, team;

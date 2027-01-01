@@ -198,6 +198,10 @@ static void ScoreSave(void)
         return;
     }
     BoardTeamsFrame();
+    FieldsClear(&teamsText);
+    FieldsPrint(&teamsText,"1");
+    for (int i = 0; i < boardTeamCount; ++i)
+        BoardTeamRecord(i,1);
     ScoreDefinition();
     ScorePrepare();
     if (teamsText.failed || definition.failed || progress.failed || footerText.failed)
@@ -205,8 +209,6 @@ static void ScoreSave(void)
     if (++sequence == 0)
         ++sequence;
     h.id = sequence;
-    const char *members = strstr(teamsText.text,"|p,");
-    int teamLength = members ? (int)(members-teamsText.text) : teamsText.length;
     for (int i = 0; i <= 64; ++i) {
         if (i < 64) {
             if (!BoardPlayer(i))
@@ -218,8 +220,8 @@ static void ScoreSave(void)
         }
         ScoreTable(i == 64 ? -1 : i,1);
         FieldsClear(&text);
-        FieldsPrint(&text,"%u;%s;%s;%s;%s;%.*s",h.id,definition.text,progress.text,footerText.text,
-                    rowText.text,teamLength,teamsText.text);
+        FieldsPrint(&text,"%u;%s;%s;%s;%s;%s",h.id,definition.text,progress.text,footerText.text,
+                    rowText.text,teamsText.text);
         if (rowText.failed || text.failed || !(h.text[i] = malloc(text.length+1))) {
             ScoreFree(&h);
             return;
