@@ -166,9 +166,18 @@ static int Pass(const Nav *g, unsigned from, const NavLink *e, NavAgent a)
     int player = g->playerPaths && (a.stances & NAV_PLAYER);
     int collision = player ? e->playerCollision : e->collision;
     int stances = player ? e->playerStances : e->stances;
-    return !e->blocked && !collision && (!stances || (stances & a.stances)) &&
-           NavAllowed(g, e->to, a) &&
-           NavSafeSegment(g, g->nodes[from].pos, g->nodes[e->to].pos, a.team);
+    if (e->blocked || collision || (stances && !(stances & a.stances)) ||
+        !NavAllowed(g,e->to,a) || !NavSafeSegment(g,g->nodes[from].pos,g->nodes[e->to].pos,a.team))
+        return 0;
+    /* Only the detour search requests live sweeps. Several consecutive
+       nodes can be inside one car, even when the first detour is clear. */
+    if ((a.stances & NAV_WALK) && g->trace && !e->ladder && !e->clearance) {
+        const NavNode *dest = g->nodes+e->to;
+        int stance = NavStance((stances ? stances : dest->stance) & a.stances);
+        if (g->trace(g->context,g->nodes[from].pos,dest->pos,stance | NAV_WALK) == NAV_HIT_VEHICLE)
+            return 0;
+    }
+    return 1;
 }
 
 const NavLink *NavEdge(const Nav *g, unsigned from, unsigned to)

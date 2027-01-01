@@ -75,7 +75,7 @@ static int Feet(Obstacles *list, const float *mark, float *feet, int mask)
     return 1;
 }
 
-/* Return 1 for the world and 2 for a live solid brush. Sight positions
+/* Return 1 for the world, 2 for a brush or NAV_HIT_VEHICLE. Sight positions
    are already at eye level. The graph audit tests raw authored links. */
 static int Trace(void *context, const float *from, const float *to, int stance)
 {
@@ -117,7 +117,7 @@ static int Trace(void *context, const float *from, const float *to, int stance)
         for (unsigned j = 0; j < w->traceCount; ++j) {
             SpBody *b = w->bodies+w->traceSlots[j];
             if (b->solid && !b->brush && VehicleClip(w,b->id,(SpId){0},&hit,
-                    from,to,mins,maxs,mask)) return 2;
+                    from,to,mins,maxs,mask)) return NAV_HIT_VEHICLE;
         }
     }
     if (!Brushes(list,&hit,from,to,mins,maxs,mask,stance,1)) return 0;

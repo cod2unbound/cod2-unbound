@@ -63,6 +63,7 @@ typedef struct {
     int team, stances;
     int avoid; /* temporary occupied destination, or -1 */
 } NavAgent;
+enum { NAV_HIT_VEHICLE = 3 };
 typedef int (*NavTrace)(void *, const float *, const float *, int stance);
 typedef struct {
     SpWorld *world;

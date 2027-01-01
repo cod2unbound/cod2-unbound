@@ -1,6 +1,7 @@
 #include "actor.h"
 #undef NDEBUG
 #include <assert.h>
+#include <math.h>
 #include <string.h>
 
 static int Trace(void *ctx, const float *from, const float *to, int stance)
@@ -274,6 +275,58 @@ static void OrderedPace(void)
     squad.walkStep = 0;
     assert(ActorTick(&squad) && p[0] == 25.5f);
     assert(!a->arrived);
+    SpEnd(&h);
+}
+
+/* An armoured car parks over the short approach to a boarding mark.
+   It can move off again without rebuilding the authored links. */
+static int Parked(void *context, const float *from, const float *to, int stance)
+{
+    if (!*(int *)context || !(stance & NAV_WALK)) return 0;
+    return fminf(from[0],to[0]) <= 148 && fmaxf(from[0],to[0]) >= 92 &&
+           fminf(from[1],to[1]) <= 32 && fmaxf(from[1],to[1]) >= -32 ? NAV_HIT_VEHICLE : 0;
+}
+
+static void BoardingMark(void)
+{
+    SpHost h = {0};
+    SpRecord records[9] = {0};
+    SpWorld w;
+    assert(SpBegin(&h,9,1));
+    for (int i = 0; i < 9; ++i) assert(SpSpawn(&h));
+    assert(SpPrepare(&w,&h,records,""));
+    NavNode nodes[] = {{.count=4}, {.pos={120,0,0},.first=4,.count=1},
+                       {.pos={0,90,0},.first=5,.count=1}, {.pos={240,90,0},.first=6,.count=1},
+                       {.pos={240,0,0}}, {.pos={0,-60,0},.first=7,.count=1},
+                       {.pos={125,20,0},.first=8,.count=1}};
+    for (int i = 0; i < 7; ++i) {
+        nodes[i].id = h.entities[i+2].pose.id;
+        nodes[i].teams = NAV_BOTH;
+        nodes[i].stance = NAV_ANY;
+    }
+    NavLink links[] = {{1,120},{2,90},{5,60},{6,128},{4,120},{3,240},{4,90},{4,250},{4,119}};
+    int parked = 1;
+    Nav g = {.world=&w,.count=7,.nodes=nodes,.links=links,.trace=Parked,.context=&parked};
+    SpSquad squad;
+    assert(ActorInit(&squad,&g,2,1,NULL));
+    squad.scripted = 1;
+    SpSoldier *a = ActorAdd(&squad,h.entities[1].pose.id,NAV_ALLY,0);
+    float *p = h.entities[1].pose.origin;
+    assert(a && ActorOrder(&squad,a,ACT_POSITION,-1,nodes[4].pos,(SpId){0}));
+    /* A squadmate already waits at the other door. */
+    memcpy(h.entities[0].pose.origin,nodes[5].pos,sizeof(nodes[5].pos));
+    assert(ActorAdd(&squad,h.entities[0].pose.id,NAV_ALLY,1));
+    a->radius = 0;
+    for (int i = 0; i < 96 && !a->arrived; ++i) {
+        assert(ActorTick(&squad));
+        assert(!Parked(&parked,p,p,NAV_WALK));
+    }
+    assert(a->arrived && NavDistance2(p,nodes[4].pos) < .01f);
+    parked = 0;
+    a->anchor = -1;
+    memset(p,0,sizeof(nodes[0].pos));
+    assert(ActorOrder(&squad,a,ACT_POSITION,-1,nodes[4].pos,(SpId){0}));
+    assert(ActorTick(&squad) && p[0] > 0 && p[1] == 0);
     SpEnd(&h);
 }
 
@@ -1042,6 +1095,7 @@ static void TeamContacts(void)
 int main(void)
 {
     OrderedPace();
+    BoardingMark();
     FollowAcrossGap();
     FollowingInTraffic();
     IdleArrival();

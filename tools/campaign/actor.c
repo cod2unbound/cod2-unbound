@@ -666,7 +666,18 @@ static int NextLink(SpSquad *s, SpSoldier *a, int goal)
         !mark->count && (mark->flags & 1))
         return NavNextToMark(g,a->anchor,goal,a->agent,a->stance);
     int next = NavNextWithin(g,a->anchor,goal,a->agent,radius,NULL);
-    return RegroupRoute(s,a,goal,next);
+    next = RegroupRoute(s,a,goal,next);
+    /* A parked vehicle can cover a walking link to a boarding mark.
+       Try the other exit at this junction, without closing the link
+       for later orders or changing the requested destination. */
+    if (!s->scripted || !g->trace || next < 0 || a->noclip) return next;
+    NavAgent route = a->agent;
+    route.stances |= NAV_WALK;
+    if (NavOpen(g,a->anchor,next,route)) return next;
+    int other = NavNextWithin(g,a->anchor,goal,route,radius,NULL);
+    if (other >= 0 && other != goal && Occupied(s,a,other))
+        other = NavDetour(g,a->anchor,goal,route,other);
+    return other >= 0 ? other : next;
 }
 
 /* An isolated mark or a crowd can cut off the start of the route.
