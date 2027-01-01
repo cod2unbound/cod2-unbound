@@ -5,6 +5,7 @@
 typedef struct {
     char *queued, *sent;
     unsigned version;
+    int lost;
 } ServerDataValue;
 
 typedef struct {
@@ -20,12 +21,27 @@ static unsigned dataVersion;
 static void SV_ClearData(int slot)
 {
     ServerDataPeer *p = dataPeer+slot;
+    /* A fast restart drops our baseline. The client can still display it until
+       the next complete value, including an explicit empty one. */
+    unsigned lost = 0;
     for (int i = 0; i < COD2X_DATA_COUNT; ++i) {
+        if (p->value[i].lost || p->value[i].version)
+            lost |= 1u << i;
         free(p->value[i].queued);
         free(p->value[i].sent);
     }
     free(p->wire);
     memset(p, 0, sizeof(*p));
+    for (int i = 0; i < COD2X_DATA_COUNT; ++i)
+        p->value[i].lost = (lost >> i) & 1;
+}
+
+void SV_Cod2xNewGamestate(int slot)
+{
+    if ((unsigned)slot >= COD2X_SCRIPT_CLIENTS)
+        return;
+    SV_ClearData(slot);
+    memset(dataPeer[slot].value, 0, sizeof(dataPeer[slot].value));
 }
 
 int SV_Cod2xPublish(int slot, int channel, const char *text)
@@ -33,7 +49,7 @@ int SV_Cod2xPublish(int slot, int channel, const char *text)
     if ((unsigned)slot >= COD2X_SCRIPT_CLIENTS || (unsigned)channel >= COD2X_DATA_COUNT || !text)
         return 0;
     ServerDataValue *v = dataPeer[slot].value+channel;
-    if (!strcmp(v->sent ? v->sent : "", text)) {
+    if (!v->lost && !strcmp(v->sent ? v->sent : "", text)) {
         free(v->queued);
         v->queued = NULL;
         return 1;
@@ -121,6 +137,7 @@ static int SV_DataBegin(ServerDataPeer *p)
         free(v->sent);
         v->sent = v->queued;
         v->queued = NULL;
+        v->lost = 0;
         v->version = p->version = dataVersion;
         p->channel = i;
         p->part = 0;

@@ -71,12 +71,20 @@ static void roundTrip(void)
         assert(client.reliableSequence == i+46);
         assert(!strcmp(CL_Cod2xDataText(3, NULL), text));
     }
+    /* The receiver keeps the last value on a fast restart, but not a fresh gamestate. */
+    SV_ClearData(0);
+    SV_ClearData(0);
     assert(SV_Cod2xPublish(0, 3, ""));
     client.reliableAcknowledge = client.reliableSequence;
     SV_DataFlush(0, &client);
     assert(!*CL_Cod2xDataText(3, NULL));
-    SV_ClearData(0);
+    int sent = client.reliableSequence;
+    SV_Cod2xNewGamestate(0);
     CL_Cod2xDataReset();
+    assert(SV_Cod2xPublish(0, 3, ""));
+    client.reliableAcknowledge = sent;
+    SV_DataFlush(0, &client);
+    assert(client.reliableSequence == sent);
 }
 
 int main(void)
