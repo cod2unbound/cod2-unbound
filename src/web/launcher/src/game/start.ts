@@ -1,3 +1,4 @@
+export { gameQuit, matchHost, multiplayer } from "./play.ts"
 export { startGame, enterGame, passwordAnswer } from "./launch.ts"
 export { gameFailure, serverFailure } from "./failure.ts"
 export { playerProfile } from "./profile.ts"

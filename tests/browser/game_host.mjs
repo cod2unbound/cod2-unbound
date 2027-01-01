@@ -576,8 +576,7 @@ test('the panel has a line for every way a page can end its match, and none duri
 const shell = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
 function gamePage({origin = 'https://game.example/', home = 'https://game.example/index.html?old=1#home', relay = null, cod2x = false,
                    reloaded, shared = false, saved} = {}) {
-  const block = readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8') +
-    '\n' + shell.slice(shell.indexOf('const hosting = GameStart.installHosting'), shell.indexOf('let connectionState = 0;'));
+  const block = readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8');
   const made = [], running = [], lines = [], left = [], notes = new Map(shared ? [['app:shared', '1']] : []);
   const place = new URL(origin);
   place.replace = url => left.push(url);
@@ -591,8 +590,7 @@ function gamePage({origin = 'https://game.example/', home = 'https://game.exampl
     enableBackgroundHost() {}, connectionState:8, input:{wantsMouse:false}, acceptsGameInput:() => true, leavingPage:false, leavingFor:undefined,
     CoD2GameHost:class { constructor(options) { made.push(options); } serverRunning(value) { running.push(value); } },
     CoD2HostPanel:class { constructor(options) { Object.assign(this, options); } show() {} }};
-  const start = runInNewContext('const connection={get leaving(){return leavingPage;}};' + block +
-    '\n({prepareHosting, localServerState})', context);
+  const start = runInNewContext(block + '\nGameStart.matchHost(globalThis, () => leavingPage, enableBackgroundHost)', context);
   start.prepareHosting();
   return {made, running, lines, left, notes, told, context, start};
 }
@@ -1010,9 +1008,14 @@ test('the game page tells the panel about every change of the mouse, the connect
   page.failed = true;
   report(0);
   assert.deepEqual(shown, ['grid','none','none']);
-  assert.match(shell, /lostHost\(\) \{ hosting\.control\?\.disconnected\(\); \}/);
-  assert.match(shell.slice(shell.indexOf('gameQuit() {'), shell.indexOf('shaderResult: shaderResult')),
-    /cod2HostPanel\?\.remove\(\)[^]*transport\.close\(\)/);
+  const calls = [];
+  runInNewContext(readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8') +
+    '\nGameStart.gameQuit(globalThis)', {
+    Module:{}, inputEvents:{abort() {}}, voiceInput:{reset() {}}, connection:{stopBackgroundClock() {}},
+    hosting:{quit() {}}, cod2HostPanel:{remove() { calls.push('remove'); }}, transport:{close() { calls.push('close'); }},
+    document:{getElementById:()=>({})}, canvas:{style:{}}, overlay:{style:{}}, showBar() {}, setMsg() {}
+  });
+  assert.deepEqual(calls, ['remove','close']);
   // A game that stopped by itself leaves no open match either.
   let removed = 0;
   runInNewContext(readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8') +

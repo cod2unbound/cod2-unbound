@@ -1,6 +1,472 @@
 // Generated from launcher/src/game by launcher/scripts/build.mjs.
 var GameStart = (function(exports) {
 	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
+	// src/game/hosting.ts
+	function hostNotice(message = "") {
+		const notice = document.getElementById("hostError");
+		if (notice) {
+			notice.hidden = !message;
+			notice.textContent = message;
+		}
+	}
+	function installHosting(page) {
+		const { transport } = page;
+		let localServerRunning = false;
+		let hostGeneration = 0;
+		let gameHost;
+		function serverLink(address) {
+			const url = new URL(page.launch?.home ?? location.href);
+			url.search = "";
+			url.hash = "join=" + address;
+			return url.href;
+		}
+		function gameCommand(line) {
+			if (!page.engine._cod2_web_command) return false;
+			page.engine.ccall("cod2_web_command", null, ["string"], [line]);
+			return true;
+		}
+		function prepareHosting() {
+			const gameLaunch = page.launch;
+			if (!gameLaunch?.home || page.relay || location.protocol !== "https:") return;
+			const note = gameLaunch.scope + "shared";
+			let shared = false;
+			try {
+				shared = !!sessionStorage.getItem(note);
+				sessionStorage.removeItem(note);
+			} catch {}
+			const reloaded = shared && gameLaunch.reloaded;
+			if (reloaded) CoD2HostedServer.told(gameLaunch.scope);
+			const savedServer = page.savedServer;
+			gameHost = new CoD2GameHost({
+				transport,
+				command: gameCommand,
+				kickPlayer: (id, session) => page.engine._cod2_web_kick?.(id, session),
+				matchAddress: (...ip) => page.engine._cod2_web_match_address?.(...ip),
+				matchFiles: (address, names) => page.engine._cod2_web_match_files && page.engine.ccall("cod2_web_match_files", null, ["string", "string"], [address, names]),
+				archives: savedServer && (() => savedServer.archives()),
+				edition: page.edition,
+				link: serverLink,
+				notice: reloaded ? "reloaded" : "",
+				start: savedServer ? { listed: !!savedServer.server.listed } : null,
+				names: savedServer?.server.names,
+				changed({ phase }) {
+					if (phase === "open") hostNotice();
+					if (!page.leaving) try {
+						if (phase === "open") sessionStorage.setItem(note, "1");
+						else sessionStorage.removeItem(note);
+					} catch {}
+					page.enableBackgroundHost();
+					panel.show();
+				}
+			});
+			const panel = page.showPanel({
+				home: gameLaunch.home,
+				control: gameHost,
+				closed: () => page.focus(),
+				free: () => page.connectionState === 8 && !page.wantsMouse && page.acceptsGameInput(),
+				menu: () => page.connectionState < 3 && !page.wantsMouse && page.acceptsGameInput(),
+				leave(url) {
+					page.leaveFor(url);
+					if (!gameCommand("quit")) location.replace(url || gameLaunch.home);
+				}
+			});
+		}
+		function hostRelayState(generation, state) {
+			const host = transport.workerHost;
+			if (!host || generation !== hostGeneration) return;
+			host.ready = state === 1;
+			host.failed = state < 0;
+			if (host.ready) {
+				page.enableBackgroundHost();
+				return;
+			}
+			transport.onDisconnect();
+			hostNotice(state === 0 ? "The hosting relay disconnected." : "Could not open the multiplayer port. Check that the local hosting relay is running.");
+		}
+		async function localServerState(running, startWorker) {
+			localServerRunning = running;
+			const generation = ++hostGeneration;
+			hostNotice();
+			if (!page.relay) {
+				const saved = page.savedServer;
+				if (!page.leaving) {
+					if (!running && saved?.ran && !saved.over && saved.broken?.map) page.serverStuck();
+					else saved?.running(running);
+				}
+				try {
+					await gameHost?.serverRunning(running);
+				} catch {
+					if (running && generation === hostGeneration && !page.leaving) hostNotice("Could not share this match. Try again from the game menu.");
+				}
+				return;
+			}
+			if (!running) {
+				transport.close();
+				return;
+			}
+			try {
+				const address = new URL(page.relay, location.href);
+				if (startWorker && !transport.suspended && location.hostname === "127.0.0.1" && address.hostname === "127.0.0.1" && /^wss?:$/.test(address.protocol)) {
+					const workerURL = new URL(address);
+					const match = address.pathname === "/host" && crypto.randomUUID?.();
+					if (match) workerURL.searchParams.set("match", match);
+					if (startWorker(workerURL.href, generation)) {
+						transport.close();
+						transport.workerHost = {
+							ready: false,
+							stop: () => page.engine._cod2_web_stop_host(generation),
+							leave() {
+								if (!match) return;
+								const endpoint = new URL("/host", address);
+								endpoint.protocol = address.protocol === "wss:" ? "https:" : "http:";
+								endpoint.searchParams.set("match", match);
+								fetch(endpoint, {
+									method: "POST",
+									keepalive: true,
+									credentials: "omit",
+									redirect: "error"
+								}).catch(() => {});
+							}
+						};
+						return;
+					}
+				}
+				await transport.host(address);
+				if (generation !== hostGeneration) return;
+				page.enableBackgroundHost();
+				transport.socket.addEventListener("close", () => {
+					if (generation !== hostGeneration) return;
+					hostNotice("The hosting relay disconnected.");
+				}, { once: true });
+			} catch (error) {
+				if (generation !== hostGeneration) return;
+				hostNotice("Could not open the multiplayer port. " + (error instanceof Error ? error.message : String(error)));
+			}
+		}
+		return {
+			get running() {
+				return localServerRunning;
+			},
+			get control() {
+				return gameHost;
+			},
+			quit() {
+				hostGeneration++;
+				hostNotice();
+			},
+			serverLink,
+			gameCommand,
+			prepareHosting,
+			hostRelayState,
+			localServerState
+		};
+	}
+	// src/game/connection.ts
+	function installConnection(page) {
+		const { transport } = page;
+		let clock = null;
+		function stopBackgroundClock() {
+			clock?.terminate();
+			clock = null;
+		}
+		function needsClock() {
+			return document.hidden && !page.failed && !transport.suspended && transport.connected && (transport.hosting || page.connectionState >= 3);
+		}
+		function enableBackgroundHost() {
+			if (!needsClock()) {
+				stopBackgroundClock();
+				return;
+			}
+			if (clock) return;
+			try {
+				const worker = new Worker("host_clock.js");
+				clock = worker;
+				worker.onmessage = () => {
+					if (worker !== clock) return;
+					if (!needsClock()) {
+						stopBackgroundClock();
+						return;
+					}
+					page.engine._Sys_WebFrame();
+				};
+				worker.onerror = () => {
+					if (worker === clock) stopBackgroundClock();
+				};
+				worker.postMessage(null);
+			} catch {
+				stopBackgroundClock();
+			}
+		}
+		let leaving = false;
+		let pending = false;
+		let retryFrame = false;
+		let timer;
+		function requestDisconnect(exiting) {
+			transport.suspended = true;
+			pending = true;
+			retryFrame = true;
+			timer = setTimeout(() => transport.close(), 2e3);
+			page.engine._cod2_web_connection_event(exiting ? 1 : 0);
+			page.engine._Sys_WebFrame();
+		}
+		function finishDisconnect() {
+			if (!pending) return;
+			clearTimeout(timer);
+			pending = false;
+			retryFrame = false;
+			transport.close();
+			transport.suspended = leaving || page.failed;
+		}
+		function backgroundFrameComplete() {
+			page.engine.serverFrame?.();
+			if (retryFrame) {
+				retryFrame = false;
+				page.engine._Sys_WebFrame();
+			} else clock?.postMessage(null);
+		}
+		window.addEventListener("pageshow", () => {
+			leaving = false;
+			transport.suspended = pending || page.failed;
+			if (pending && !page.failed) page.engine._Sys_WebFrame();
+			enableBackgroundHost();
+		});
+		window.addEventListener("pagehide", (event) => {
+			if (leaving) return;
+			leaving = true;
+			page.leaveHosted();
+			if (event?.persisted) transport.workerHost?.leave();
+			page.resetVoice();
+			stopBackgroundClock();
+			transport.leavePlace(page.routePlace());
+			transport.suspended = true;
+			if (!pending) {
+				if (!page.failed && page.connectionState >= 3 && transport.connected) requestDisconnect(true);
+				else transport.close();
+			}
+			page.leaveHost();
+		});
+		transport.onDisconnect = () => {
+			page.resetVoice();
+			stopBackgroundClock();
+			if (page.localServerRunning) page.lostHost();
+			if (!page.failed && !transport.suspended && !page.localServerRunning) {
+				if (page.connectionState >= 3) {
+					requestDisconnect(false);
+					if (page.joinedServer) page.serverEnded(transport.ending, page.joinedServer);
+				} else if (page.endedServer && transport.ending !== "offline" && performance.now() - page.endedServer.time < 5e3) page.serverEnded(transport.ending, page.endedServer.address);
+			}
+			page.endedServer = void 0;
+		};
+		return {
+			get leaving() {
+				return leaving;
+			},
+			get pending() {
+				return pending;
+			},
+			stopBackgroundClock,
+			enableBackgroundHost,
+			finishDisconnect,
+			backgroundFrameComplete
+		};
+	}
+	// src/game/client.ts
+	function waitingFor(state, key) {
+		switch (state) {
+			case 3: return key ? "Waiting for CD key authorization…" : "Waiting for the server to respond…";
+			case 4: return "Requesting a server slot…";
+			case 5: return "Receiving game state…";
+			case 6: return "Loading the map…";
+			case 7: return "Waiting for the first game update…";
+			default: return;
+		}
+	}
+	function clientState(page) {
+		return (state, address, downloading, receivingFromServer, map, mode, awaitingKey, refusedPassword, needsPunkBuster) => {
+			const { Module: engine, gameLaunch, transport, overlay } = page;
+			page.connectionState = state;
+			gameLaunch?.answered?.(state, refusedPassword);
+			if (receivingFromServer || state === 3 || state === 8) engine.dismissDownloadError?.();
+			if (state === 8 && address && gameLaunch) {
+				if (!page.failed) GameLaunch.remember(address, map, mode);
+				page.joinedServer = address;
+				page.cod2HostPanel?.prepare();
+				page.endedServer = null;
+			} else if (state < 5) {
+				if (page.joinedServer) page.endedServer = {
+					address: page.joinedServer,
+					time: performance.now()
+				};
+				page.joinedServer = null;
+			}
+			if (state !== 8) page.voiceInput.reset();
+			page.enableBackgroundHost();
+			page.cod2HostPanel?.show();
+			if (page.failed) return;
+			const restore = engine.restoreLoadingPanel;
+			engine.restoreLoadingPanel = !!downloading && (!!restore || overlay.style.display !== "none");
+			const detail = waitingFor(state, awaitingKey);
+			if (!downloading && (transport.socket || transport.workerRoute) && detail) {
+				if (restore) overlay.style.display = "grid";
+				page.setMsg(detail);
+				if (page.cod2StartCard?.active) {
+					const server = state === 3 && !awaitingKey && gameLaunch?.address;
+					page.cod2StartCard.waiting(detail, state === 3 && !!awaitingKey, server ? () => transport.keyServer(server) : null);
+				}
+				return;
+			}
+			if (needsPunkBuster && gameLaunch?.address && page.cod2StartCard?.active) {
+				page.refusedForPunkBuster();
+				return;
+			}
+			if (state < 3 && page.cod2HostedServer?.idle && !page.hostedHostRelay) {
+				page.awaitServer();
+				return;
+			}
+			const revealing = overlay.style.display !== "none";
+			overlay.style.display = "none";
+			page.cod2StartCard?.close();
+			page.cod2HostPanel?.show();
+			page.canvas.focus();
+			engine.showRecording?.(state);
+			if (revealing) page.input.refreshHiddenCursor();
+		};
+	}
+	// src/game/play.ts
+	function matchHost(page, leaving, enableBackgroundHost) {
+		return installHosting({
+			transport: page.transport,
+			get engine() {
+				return page.Module;
+			},
+			get launch() {
+				return page.gameLaunch;
+			},
+			get relay() {
+				return page.hostedHostRelay ?? void 0;
+			},
+			get savedServer() {
+				return page.cod2HostedServer;
+			},
+			get edition() {
+				return page.GameEdition?.nameForEngine(page.Module);
+			},
+			get leaving() {
+				return leaving();
+			},
+			get connectionState() {
+				return page.connectionState;
+			},
+			get wantsMouse() {
+				return page.input.wantsMouse;
+			},
+			acceptsGameInput: () => page.acceptsGameInput(),
+			enableBackgroundHost,
+			focus() {
+				page.canvas.focus();
+			},
+			leaveFor(url) {
+				page.leavingFor = url;
+			},
+			serverStuck: () => page.serverStuck(),
+			showPanel(options) {
+				const panel = new CoD2HostPanel(options);
+				page.cod2HostPanel = panel;
+				return panel;
+			}
+		});
+	}
+	function multiplayer(page) {
+		const hosting = matchHost(page, () => connection.leaving, () => connection.enableBackgroundHost());
+		const connection = installConnection({
+			transport: page.transport,
+			get engine() {
+				return page.Module;
+			},
+			get connectionState() {
+				return page.connectionState;
+			},
+			get failed() {
+				return page.failed;
+			},
+			get localServerRunning() {
+				return hosting.running;
+			},
+			get joinedServer() {
+				return page.joinedServer ?? void 0;
+			},
+			get endedServer() {
+				return page.endedServer ?? void 0;
+			},
+			set endedServer(server) {
+				page.endedServer = server;
+			},
+			leaveHosted() {
+				page.cod2HostedServer?.leave();
+			},
+			resetVoice() {
+				page.voiceInput.reset();
+			},
+			routePlace() {
+				const place = page.Module._cod2_web_route_place?.();
+				return place ? UTF8ToString(place) || void 0 : void 0;
+			},
+			leaveHost() {
+				hosting.control?.leave();
+			},
+			lostHost() {
+				hosting.control?.disconnected();
+			},
+			serverEnded(reason, address) {
+				page.cod2HostPanel?.serverEnded(reason, hosting.serverLink(address));
+			}
+		});
+		const { enableBackgroundHost, finishDisconnect, backgroundFrameComplete } = connection;
+		const { prepareHosting, localServerState, hostRelayState } = hosting;
+		return {
+			hosting,
+			connection,
+			callbacks: {
+				clientState: clientState(Object.assign(page, { enableBackgroundHost })),
+				enableBackgroundHost,
+				connectionEventComplete: finishDisconnect,
+				backgroundFrameComplete,
+				prepareHosting,
+				localServerState,
+				hostRelayState,
+				serverReport(rotation, roster) {
+					hosting.control?.reported(rotation, roster);
+				}
+			}
+		};
+	}
+	function gameQuit(page) {
+		const preserveError = page.failed;
+		page.Module.dismissDownloadError?.();
+		page.inputEvents.abort();
+		page.voiceInput.reset();
+		page.failed = true;
+		page.connection.stopBackgroundClock();
+		page.cod2HostedServer?.running(false);
+		page.hosting.quit();
+		page.cod2HostPanel?.remove();
+		const meter = document.getElementById("frameMeter");
+		if (meter) meter.hidden = true;
+		page.transport.suspended = true;
+		if (page.connection.pending) page.connection.finishDisconnect();
+		else page.transport.close();
+		page.canvas.style.display = "none";
+		page.overlay.style.display = "grid";
+		page.showBar(false);
+		if (preserveError) return;
+		if (page.gameLaunch) {
+			page.setMsg("Saving your profile…");
+			return page.returnHome();
+		}
+		page.setMsg("Game closed.");
+		const retry = document.getElementById("retry");
+		if (retry) retry.hidden = false;
+	}
 	// src/game/launch.ts
 	function passwordAnswer(launch, join, output) {
 		let asked = false;
@@ -405,68 +871,6 @@ var GameStart = (function(exports) {
 			hearRefusal,
 			refusedForPunkBuster,
 			serverStuck
-		};
-	}
-	// src/game/client.ts
-	function waitingFor(state, key) {
-		switch (state) {
-			case 3: return key ? "Waiting for CD key authorization…" : "Waiting for the server to respond…";
-			case 4: return "Requesting a server slot…";
-			case 5: return "Receiving game state…";
-			case 6: return "Loading the map…";
-			case 7: return "Waiting for the first game update…";
-			default: return;
-		}
-	}
-	function clientState(page) {
-		return (state, address, downloading, receivingFromServer, map, mode, awaitingKey, refusedPassword, needsPunkBuster) => {
-			const { Module: engine, gameLaunch, transport, overlay } = page;
-			page.connectionState = state;
-			gameLaunch?.answered?.(state, refusedPassword);
-			if (receivingFromServer || state === 3 || state === 8) engine.dismissDownloadError?.();
-			if (state === 8 && address && gameLaunch) {
-				if (!page.failed) GameLaunch.remember(address, map, mode);
-				page.joinedServer = address;
-				page.cod2HostPanel?.prepare();
-				page.endedServer = null;
-			} else if (state < 5) {
-				if (page.joinedServer) page.endedServer = {
-					address: page.joinedServer,
-					time: performance.now()
-				};
-				page.joinedServer = null;
-			}
-			if (state !== 8) page.voiceInput.reset();
-			page.enableBackgroundHost();
-			page.cod2HostPanel?.show();
-			if (page.failed) return;
-			const restore = engine.restoreLoadingPanel;
-			engine.restoreLoadingPanel = !!downloading && (!!restore || overlay.style.display !== "none");
-			const detail = waitingFor(state, awaitingKey);
-			if (!downloading && (transport.socket || transport.workerRoute) && detail) {
-				if (restore) overlay.style.display = "grid";
-				page.setMsg(detail);
-				if (page.cod2StartCard?.active) {
-					const server = state === 3 && !awaitingKey && gameLaunch?.address;
-					page.cod2StartCard.waiting(detail, state === 3 && !!awaitingKey, server ? () => transport.keyServer(server) : null);
-				}
-				return;
-			}
-			if (needsPunkBuster && gameLaunch?.address && page.cod2StartCard?.active) {
-				page.refusedForPunkBuster();
-				return;
-			}
-			if (state < 3 && page.cod2HostedServer?.idle && !page.hostedHostRelay) {
-				page.awaitServer();
-				return;
-			}
-			const revealing = overlay.style.display !== "none";
-			overlay.style.display = "none";
-			page.cod2StartCard?.close();
-			page.cod2HostPanel?.show();
-			page.canvas.focus();
-			engine.showRecording?.(state);
-			if (revealing) page.input.refreshHiddenCursor();
 		};
 	}
 	// src/game/link.ts
@@ -1211,275 +1615,6 @@ var GameStart = (function(exports) {
 			document.documentElement.classList.remove("starting");
 		}
 	};
-	// src/game/hosting.ts
-	function hostNotice(message = "") {
-		const notice = document.getElementById("hostError");
-		if (notice) {
-			notice.hidden = !message;
-			notice.textContent = message;
-		}
-	}
-	function installHosting(page) {
-		const { transport } = page;
-		let localServerRunning = false;
-		let hostGeneration = 0;
-		let gameHost;
-		function serverLink(address) {
-			const url = new URL(page.launch?.home ?? location.href);
-			url.search = "";
-			url.hash = "join=" + address;
-			return url.href;
-		}
-		function gameCommand(line) {
-			if (!page.engine._cod2_web_command) return false;
-			page.engine.ccall("cod2_web_command", null, ["string"], [line]);
-			return true;
-		}
-		function prepareHosting() {
-			const gameLaunch = page.launch;
-			if (!gameLaunch?.home || page.relay || location.protocol !== "https:") return;
-			const note = gameLaunch.scope + "shared";
-			let shared = false;
-			try {
-				shared = !!sessionStorage.getItem(note);
-				sessionStorage.removeItem(note);
-			} catch {}
-			const reloaded = shared && gameLaunch.reloaded;
-			if (reloaded) CoD2HostedServer.told(gameLaunch.scope);
-			const savedServer = page.savedServer;
-			gameHost = new CoD2GameHost({
-				transport,
-				command: gameCommand,
-				kickPlayer: (id, session) => page.engine._cod2_web_kick?.(id, session),
-				matchAddress: (...ip) => page.engine._cod2_web_match_address?.(...ip),
-				matchFiles: (address, names) => page.engine._cod2_web_match_files && page.engine.ccall("cod2_web_match_files", null, ["string", "string"], [address, names]),
-				archives: savedServer && (() => savedServer.archives()),
-				edition: page.edition,
-				link: serverLink,
-				notice: reloaded ? "reloaded" : "",
-				start: savedServer ? { listed: !!savedServer.server.listed } : null,
-				names: savedServer?.server.names,
-				changed({ phase }) {
-					if (phase === "open") hostNotice();
-					if (!page.leaving) try {
-						if (phase === "open") sessionStorage.setItem(note, "1");
-						else sessionStorage.removeItem(note);
-					} catch {}
-					page.enableBackgroundHost();
-					panel.show();
-				}
-			});
-			const panel = page.showPanel({
-				home: gameLaunch.home,
-				control: gameHost,
-				closed: () => page.focus(),
-				free: () => page.connectionState === 8 && !page.wantsMouse && page.acceptsGameInput(),
-				menu: () => page.connectionState < 3 && !page.wantsMouse && page.acceptsGameInput(),
-				leave(url) {
-					page.leaveFor(url);
-					if (!gameCommand("quit")) location.replace(url || gameLaunch.home);
-				}
-			});
-		}
-		function hostRelayState(generation, state) {
-			const host = transport.workerHost;
-			if (!host || generation !== hostGeneration) return;
-			host.ready = state === 1;
-			host.failed = state < 0;
-			if (host.ready) {
-				page.enableBackgroundHost();
-				return;
-			}
-			transport.onDisconnect();
-			hostNotice(state === 0 ? "The hosting relay disconnected." : "Could not open the multiplayer port. Check that the local hosting relay is running.");
-		}
-		async function localServerState(running, startWorker) {
-			localServerRunning = running;
-			const generation = ++hostGeneration;
-			hostNotice();
-			if (!page.relay) {
-				const saved = page.savedServer;
-				if (!page.leaving) {
-					if (!running && saved?.ran && !saved.over && saved.broken?.map) page.serverStuck();
-					else saved?.running(running);
-				}
-				try {
-					await gameHost?.serverRunning(running);
-				} catch {
-					if (running && generation === hostGeneration && !page.leaving) hostNotice("Could not share this match. Try again from the game menu.");
-				}
-				return;
-			}
-			if (!running) {
-				transport.close();
-				return;
-			}
-			try {
-				const address = new URL(page.relay, location.href);
-				if (startWorker && !transport.suspended && location.hostname === "127.0.0.1" && address.hostname === "127.0.0.1" && /^wss?:$/.test(address.protocol)) {
-					const workerURL = new URL(address);
-					const match = address.pathname === "/host" && crypto.randomUUID?.();
-					if (match) workerURL.searchParams.set("match", match);
-					if (startWorker(workerURL.href, generation)) {
-						transport.close();
-						transport.workerHost = {
-							ready: false,
-							stop: () => page.engine._cod2_web_stop_host(generation),
-							leave() {
-								if (!match) return;
-								const endpoint = new URL("/host", address);
-								endpoint.protocol = address.protocol === "wss:" ? "https:" : "http:";
-								endpoint.searchParams.set("match", match);
-								fetch(endpoint, {
-									method: "POST",
-									keepalive: true,
-									credentials: "omit",
-									redirect: "error"
-								}).catch(() => {});
-							}
-						};
-						return;
-					}
-				}
-				await transport.host(address);
-				if (generation !== hostGeneration) return;
-				page.enableBackgroundHost();
-				transport.socket.addEventListener("close", () => {
-					if (generation !== hostGeneration) return;
-					hostNotice("The hosting relay disconnected.");
-				}, { once: true });
-			} catch (error) {
-				if (generation !== hostGeneration) return;
-				hostNotice("Could not open the multiplayer port. " + (error instanceof Error ? error.message : String(error)));
-			}
-		}
-		return {
-			get running() {
-				return localServerRunning;
-			},
-			get control() {
-				return gameHost;
-			},
-			quit() {
-				hostGeneration++;
-				hostNotice();
-			},
-			serverLink,
-			gameCommand,
-			prepareHosting,
-			hostRelayState,
-			localServerState
-		};
-	}
-	// src/game/connection.ts
-	function installConnection(page) {
-		const { transport } = page;
-		let clock = null;
-		function stopBackgroundClock() {
-			clock?.terminate();
-			clock = null;
-		}
-		function needsClock() {
-			return document.hidden && !page.failed && !transport.suspended && transport.connected && (transport.hosting || page.connectionState >= 3);
-		}
-		function enableBackgroundHost() {
-			if (!needsClock()) {
-				stopBackgroundClock();
-				return;
-			}
-			if (clock) return;
-			try {
-				const worker = new Worker("host_clock.js");
-				clock = worker;
-				worker.onmessage = () => {
-					if (worker !== clock) return;
-					if (!needsClock()) {
-						stopBackgroundClock();
-						return;
-					}
-					page.engine._Sys_WebFrame();
-				};
-				worker.onerror = () => {
-					if (worker === clock) stopBackgroundClock();
-				};
-				worker.postMessage(null);
-			} catch {
-				stopBackgroundClock();
-			}
-		}
-		let leaving = false;
-		let pending = false;
-		let retryFrame = false;
-		let timer;
-		function requestDisconnect(exiting) {
-			transport.suspended = true;
-			pending = true;
-			retryFrame = true;
-			timer = setTimeout(() => transport.close(), 2e3);
-			page.engine._cod2_web_connection_event(exiting ? 1 : 0);
-			page.engine._Sys_WebFrame();
-		}
-		function finishDisconnect() {
-			if (!pending) return;
-			clearTimeout(timer);
-			pending = false;
-			retryFrame = false;
-			transport.close();
-			transport.suspended = leaving || page.failed;
-		}
-		function backgroundFrameComplete() {
-			page.engine.serverFrame?.();
-			if (retryFrame) {
-				retryFrame = false;
-				page.engine._Sys_WebFrame();
-			} else clock?.postMessage(null);
-		}
-		window.addEventListener("pageshow", () => {
-			leaving = false;
-			transport.suspended = pending || page.failed;
-			if (pending && !page.failed) page.engine._Sys_WebFrame();
-			enableBackgroundHost();
-		});
-		window.addEventListener("pagehide", (event) => {
-			if (leaving) return;
-			leaving = true;
-			page.leaveHosted();
-			if (event?.persisted) transport.workerHost?.leave();
-			page.resetVoice();
-			stopBackgroundClock();
-			transport.leavePlace(page.routePlace());
-			transport.suspended = true;
-			if (!pending) {
-				if (!page.failed && page.connectionState >= 3 && transport.connected) requestDisconnect(true);
-				else transport.close();
-			}
-			page.leaveHost();
-		});
-		transport.onDisconnect = () => {
-			page.resetVoice();
-			stopBackgroundClock();
-			if (page.localServerRunning) page.lostHost();
-			if (!page.failed && !transport.suspended && !page.localServerRunning) {
-				if (page.connectionState >= 3) {
-					requestDisconnect(false);
-					if (page.joinedServer) page.serverEnded(transport.ending, page.joinedServer);
-				} else if (page.endedServer && transport.ending !== "offline" && performance.now() - page.endedServer.time < 5e3) page.serverEnded(transport.ending, page.endedServer.address);
-			}
-			page.endedServer = void 0;
-		};
-		return {
-			get leaving() {
-				return leaving;
-			},
-			get pending() {
-				return pending;
-			},
-			stopBackgroundClock,
-			enableBackgroundHost,
-			finishDisconnect,
-			backgroundFrameComplete
-		};
-	}
 	// src/game/input.ts
 	function control(id) {
 		const element = document.getElementById(id);
@@ -2050,13 +2185,16 @@ var GameStart = (function(exports) {
 	exports.frameMeter = frameMeter;
 	exports.gameFailure = gameFailure;
 	exports.gameFiles = gameFiles;
+	exports.gameQuit = gameQuit;
 	exports.graphicsProgress = graphicsProgress;
 	exports.installConnection = installConnection;
 	exports.installHosting = installHosting;
 	exports.installInput = installInput;
 	exports.installStatus = installStatus;
 	exports.loadEngine = loadEngine;
+	exports.matchHost = matchHost;
 	exports.mountHome = mountHome;
+	exports.multiplayer = multiplayer;
 	exports.openGameURL = openGameURL;
 	exports.panelUpdates = panelUpdates;
 	exports.passwordAnswer = passwordAnswer;
@@ -2161,8 +2299,12 @@ var GameEdition = (function(exports) {
 	function extended(engine) {
 		return typeof engine === "object" && engine !== null && "_cod2_set_local_identity" in engine && !!engine._cod2_set_local_identity;
 	}
+	function nameForEngine(engine) {
+		return extended(engine) ? "cod2x" : "stock";
+	}
 	exports.extended = extended;
 	exports.localRoute = localRoute;
+	exports.nameForEngine = nameForEngine;
 	exports.ownMenus = ownMenus;
 	exports.place = place;
 	exports.rawMouse = rawMouse;

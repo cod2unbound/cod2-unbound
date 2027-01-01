@@ -78,4 +78,9 @@ export interface Edition {
   ownMenus: typeof ownMenus
   localRoute: typeof localRoute
   extended: typeof extended
+  nameForEngine: typeof nameForEngine
+}
+
+export function nameForEngine(engine: unknown) {
+  return extended(engine) ? "cod2x" : "stock"
 }

@@ -5,11 +5,6 @@ import {test} from 'node:test';
 import {runInNewContext} from 'node:vm';
 
 const html = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
-function section(start, end) {
-  const a = html.indexOf(start), b = html.indexOf(end, a);
-  assert(a >= 0 && b > a, 'Missing shell section '+start);
-  return html.slice(a,b);
-}
 const input = readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8') + `
   const inputEvents = new AbortController();
   const controls = GameStart.installInput({
@@ -20,7 +15,7 @@ const input = readFileSync(new URL('../../src/web/game_start.js', import.meta.ur
     showHost() {++hostUpdates;}
   });
 `;
-const quit = section('gameQuit() {', 'shaderResult: shaderResult');
+const quit = 'gameQuit() { return GameStart.gameQuit(globalThis); }';
 const failure = 'globalThis.inputEvents=inputEvents; const {startupError}=GameStart.gameFailure(globalThis);';
 
 function shell(keyboard, userActivation, brave) {
@@ -72,7 +67,7 @@ function shell(keyboard, userActivation, brave) {
     localServerRunning:false, gameCommand(line) { calls.push(line); },
     hostUpdates:0, startCard:{press() {}},
     overlay:{style:{display:'none'}}, started:true, failed:false,
-    connectionState:8, hosting:{quit() {}}, connection:{pending:false}, stopBackgroundClock() {}, transport:{close() {}}, showBar() {}, setMsg() {},
+    connectionState:8, hosting:{quit() {}}, connection:{pending:false, stopBackgroundClock() {}}, transport:{close() {}}, showBar() {}, setMsg() {},
   };
   const keyListeners = [];
   scope.window.addEventListener = (name, fn, options) => {

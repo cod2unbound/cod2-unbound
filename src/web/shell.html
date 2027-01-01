@@ -276,49 +276,29 @@
       });
     }
 
-    const hosting = GameStart.installHosting({
-      transport,
-      get engine() { return Module; },
-      get launch() { return gameLaunch; },
-      get relay() { return hostedHostRelay; },
-      get savedServer() { return globalThis.cod2HostedServer; },
-      // export-begin: codx
-      get edition() { return Module._cod2_set_local_identity ? 'cod2x' : 'stock'; },
-      // export-end
-      get leaving() { return connection.leaving; },
-      get connectionState() { return connectionState; },
-      get wantsMouse() { return input.wantsMouse; },
-      acceptsGameInput,
-      enableBackgroundHost() { enableBackgroundHost(); },
-      focus() { canvas.focus(); },
-      leaveFor(url) { leavingFor = url; },
-      serverStuck,
-      showPanel(options) { return globalThis.cod2HostPanel = new CoD2HostPanel(options); }
-    });
-    const {serverLink, gameCommand, prepareHosting, hostRelayState, localServerState} = hosting;
     let connectionState = 0;
-    // The server this player is on, until the game joins another or leaves.
-    let joinedServer;
-    // The one that just ended for this player. The game often hears of the end
-    // before the relay says why.
-    let endedServer;
-    const connection = GameStart.installConnection({
-      transport,
-      get engine() { return Module; },
-      get connectionState() { return connectionState; },
+    const play = {
+      transport, canvas, overlay, inputEvents, voiceInput, acceptsGameInput, serverStuck,
+      setMsg, showBar, returnHome, awaitServer, refusedForPunkBuster,
+      get input() { return input; },
+      get GameEdition() { return globalThis.GameEdition; },
+      get Module() { return Module; },
+      get gameLaunch() { return gameLaunch; },
       get failed() { return failed; },
-      get localServerRunning() { return hosting.running; },
-      get joinedServer() { return joinedServer; },
-      get endedServer() { return endedServer; },
-      set endedServer(server) { endedServer = server; },
-      leaveHosted() { globalThis.cod2HostedServer?.leave(); },
-      resetVoice() { voiceInput.reset(); },
-      routePlace() { return Module._cod2_web_route_place && UTF8ToString(Module._cod2_web_route_place()) || undefined; },
-      leaveHost() { hosting.control?.leave(); },
-      lostHost() { hosting.control?.disconnected(); },
-      serverEnded(reason, address) { globalThis.cod2HostPanel?.serverEnded(reason, serverLink(address)); }
-    });
-    const {stopBackgroundClock, enableBackgroundHost, finishDisconnect, backgroundFrameComplete} = connection;
+      set failed(value) { failed = value; },
+      get connectionState() { return connectionState; },
+      set connectionState(n) { connectionState = n; },
+      get hostedHostRelay() { return hostedHostRelay; },
+      get cod2StartCard() { return globalThis.cod2StartCard; },
+      get cod2HostPanel() { return globalThis.cod2HostPanel; },
+      set cod2HostPanel(panel) { globalThis.cod2HostPanel = panel; },
+      get cod2HostedServer() { return globalThis.cod2HostedServer; },
+      set leavingFor(url) { leavingFor = url; }
+    };
+    const {hosting, connection, callbacks} = GameStart.multiplayer(play);
+    Object.assign(play, {hosting, connection});
+    const {gameCommand} = hosting;
+    const {enableBackgroundHost} = connection;
 
     let touchCapture;
     function acceptsGameInput() { return started && !failed && overlay.style.display === 'none'; }
@@ -336,13 +316,7 @@
       voiceInput,
       gameLifetime: inputEvents.signal,
       noInitialRun: true,
-      enableBackgroundHost,
-      connectionEventComplete: finishDisconnect,
-      backgroundFrameComplete,
-      prepareHosting,
-      localServerState,
-      hostRelayState,
-      serverReport: (rotation, roster) => hosting.control?.reported(rotation, roster),
+      ...callbacks,
       renderFrame: GameStart.frameMeter(overlay),
       ...input.callbacks,
       fitCanvas,
@@ -364,32 +338,7 @@
       openGameURL(text) {
         GameStart.openGameURL(document.getElementById('openGameLink'),text,globalThis.GameBrand?.releasePage);
       },
-      gameQuit() {
-        const preserveError = failed;
-        Module.dismissDownloadError?.();
-        inputEvents.abort();
-        voiceInput.reset();
-        failed = true;
-        stopBackgroundClock();
-        // Quit from the menu ends the server without another frame.
-        globalThis.cod2HostedServer?.running(false);
-        hosting.quit();
-        globalThis.cod2HostPanel?.remove();
-        document.getElementById('frameMeter').hidden = true;
-        transport.suspended = true;
-        if (connection.pending) finishDisconnect();
-        else transport.close();
-        canvas.style.display = 'none';
-        overlay.style.display = 'grid';
-        showBar(false);
-        if (preserveError) return;
-        if (gameLaunch) {
-          setMsg('Saving your profile…');
-          return returnHome();
-        }
-        setMsg('Game closed.');
-        document.getElementById('retry').hidden = false;
-      },
+      gameQuit() { return GameStart.gameQuit(play); },
       shaderResult: shaderResult,
       gpuProgramResult,
       serverError:(reason, map) => globalThis.cod2HostedServer?.broke(reason, map),
@@ -418,19 +367,6 @@
       }
     };
 
-    Module.clientState = GameStart.clientState({
-      Module, transport, voiceInput, canvas, overlay, input, enableBackgroundHost, setMsg, refusedForPunkBuster, awaitServer,
-      get gameLaunch() { return gameLaunch; },
-      get failed() { return failed; },
-      get hostedHostRelay() { return hostedHostRelay; },
-      get cod2StartCard() { return globalThis.cod2StartCard; },
-      get cod2HostPanel() { return globalThis.cod2HostPanel; },
-      get cod2HostedServer() { return globalThis.cod2HostedServer; },
-      set connectionState(n) { connectionState = n; },
-      get joinedServer() { return joinedServer; },
-      set joinedServer(s) { joinedServer = s; },
-      set endedServer(s) { endedServer = s; }
-    });
     Module.archiveProgress = GameStart.downloadProgress({
       get failed() { return failed; },
       engine:Module, overlay, notice:document.getElementById('downloadError'),

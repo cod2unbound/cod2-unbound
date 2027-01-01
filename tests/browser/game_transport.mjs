@@ -462,27 +462,19 @@ test('recent directory replies preserve the original bytes and leave cold addres
 function lifecycle(hidden = false, schedule = setTimeout, overrides = {}) {
   const {transport, sent} = fixture();
   const events = {}, requests = [], frames = [];
-  const shell = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
   const notice = {hidden:true};
   const stopped = [];
-  const handlers = readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8') + '\n' + shell.slice(shell.indexOf('const hosting = GameStart.installHosting'), shell.indexOf('let touchCapture;'));
-  const complete = shell.slice(shell.indexOf('connectionEventComplete:'), shell.indexOf('      renderFrame: GameStart.frameMeter(overlay)'));
+  const handlers = readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8');
   const Module = runInNewContext(handlers + `
-    if (openMatch) Object.defineProperty(hosting,'control',{value:openMatch});
-    const Module = {
+    globalThis.Module = {
       _cod2_web_connection_event(n) { requests.push(n); },
       _cod2_web_stop_host(id) { stopped.push(id); },
       _Sys_WebFrame() { frames.push(1); },
-      ${complete}
     };
-    Module.clientState = GameStart.clientState({
-      ...globalThis, Module, enableBackgroundHost,
-      set connectionState(n) { connectionState = n; },
-      get joinedServer() { return joinedServer; },
-      set joinedServer(s) { joinedServer = s; },
-      set endedServer(s) { endedServer = s; },
-    });
-    Module`, {
+    const {hosting, callbacks} = GameStart.multiplayer(globalThis);
+    if (openMatch) Object.defineProperty(hosting,'control',{value:openMatch});
+    Object.assign(Module, callbacks)`, {
+    connectionState:0,
     window:{addEventListener(key, fn) { events[key] = fn; }},
     document:{hidden, getElementById(id) { assert.equal(id,'hostError'); return notice; }},
     location:new URL('http://127.0.0.1/'), URL, hostedHostRelay:'ws://127.0.0.1/host', crypto:{randomUUID},
