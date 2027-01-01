@@ -119,6 +119,12 @@ internal sealed class LinuxGameFiles : IGameFiles, IGameFileSource
         return Path.Join(path, GameName(main, "players"));
     }
 
+    internal static FileStream OpenDll(string root)
+    {
+        using var folder = OpenDirectory(root);
+        return Open(folder, GameName(folder, "mss32.dll"));
+    }
+
     private static FileStream OpenGameFile(string root, string relative)
     {
         string[] names = RelativeNames(relative);
