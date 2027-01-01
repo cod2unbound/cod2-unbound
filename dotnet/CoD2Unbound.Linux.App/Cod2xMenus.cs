@@ -41,7 +41,7 @@ internal sealed partial class Window
             actions = Row(title, Space(),
                 Button(Cod2xMenuSession.Copy, () => StartAsync(Cod2xMenuAction.Copy), enabled: enabled),
                 Button("Download", () => StartAsync(Cod2xMenuAction.Download), enabled: enabled && !launcher.Hosting.LoopbackOnly));
-        return Card(actions, Text(state.Detail, "muted"));
+        return Box(true, 6, actions, Text(state.Detail, "muted"));
 
         async Task StartAsync(Cod2xMenuAction action)
         {

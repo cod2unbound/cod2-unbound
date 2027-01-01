@@ -492,7 +492,7 @@ def main():
         if set(paths) != {"@executable_path/campaign", "@executable_path/../../Helpers/CoD2 Game.app/Contents/Frameworks"}:
             parser.error("Build the test campaign with CMAKE_BUILD_WITH_INSTALL_RPATH=ON.")
         for path in [executable, folder / "campaign/libcampaign_vm.dylib",
-                     folder / "campaign/campaign_menu", folder / "campaign/campaign_progress"]:
+                     folder / "campaign/campaign"]:
             codesign(path)
     with (contents / "Info.plist").open("wb") as file:
         plistlib.dump(info, file)

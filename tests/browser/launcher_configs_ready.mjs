@@ -188,9 +188,14 @@ test('the game runs the file with the advanced binds of the loadout in use', asy
   assert.equal(await Cod2Fs.advancedBinds(home), null);
   await files.write('main/' + chainFileName('Main'), text('set x "say hi"\n'));
   assert.equal(await Cod2Fs.advancedBinds(home), chainFileName('Main'));
-  const shell = web('shell.html');
-  assert.match(shell, /if \(binds\) GAME_ARGS\.push\('\+exec', binds\);/);
-  assert(shell.indexOf('Cod2Fs.settleConnection(') < shell.indexOf('Cod2Fs.advancedBinds('));
+  const calls = [];
+  await runInNewContext(web('game_start.js') + '\nGameStart.startGame(globalThis)', {
+    Cod2Fs, profile:{home}, installFiles:[], hasActiveProfile:async()=>true, playerKeys:{load:async()=>null},
+    document:{getElementById:()=>({})}, canvas:{style:{}}, showBar(){}, showLoading(){}, setMsg(){}, requestAnimationFrame:cb=>cb(),
+    transport:{}, watchDisplayRate(){}, watchCanvasSize(){}, FS:{chdir(){}}, GAME_ARGS:[],
+    Module:{callMain:args=>calls.push([...args])}, startupError:error=>{throw error;},
+  });
+  assert.deepEqual(calls, [['+set','com_introPlayed','1','+exec',chainFileName('Main')]]);
 });
 
 test('a start waits for its choice, drops extra options it decides and says why it failed', async () => {

@@ -492,37 +492,34 @@ different mission offers all four difficulties. With an active checkpoint,
 cancel the warning and check Continue again before trying Start over.
 A changed save time must stop the launch, even within the same second.
 Display `saved` in seconds. Pass the checkpoint's integer `revision`
-unchanged to `--replace` so the worker can compare the full file timestamp.
-The worker checks the mission
+unchanged to `--replace` so the controller can compare the full file timestamp.
+The controller checks the mission
 number and unlock state again. Keep the saved game when changing folders.
 
 Build the plain native campaign following the [campaign instructions](../tools/campaign/README.md). The staging tool copies a fixed
 list of programs and controller files into a new Campaign folder. Never
-point it at an installed app. Test builds use Python 3.9 or newer in
-isolated mode. The controller does not need third-party packages.
+point it at an installed app. Each launcher uses only the native
+controller in its own package. The player needs no Python installation.
+Python is used for building packages and running the developer checks.
 
 - On Mac use `-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON` for the plain test
   build. Build both the stock client and campaign client there. Pass
   that stock client to the app builder with a private bundle ID and
   the usual SDL frameworks. The builder checks the library paths and
-  applies the local ad hoc seal. The launcher checks its own runtime
-  and the developer tools for Python.
+  applies the local ad hoc seal.
 - In the offline Windows package container run
   `python3 -B /src/tools/windows/package/stage_campaign.py` with the usual
   release build values, a fresh output mount, the x64 fixture launcher,
   prepared dependencies and cached Inno Setup compiler. The test
-  installer uses the separate Test identity. It is unsigned. The
-  launcher checks Campaign/runtime and machine-wide Python folders
-  under Program Files. A machine without Python shows the unavailable
-  message. Do not distribute this installer. In a disposable Windows
+  installer uses the separate Test identity. It is unsigned.
+  Do not distribute this installer. In a disposable Windows
   account, set the fixture launcher's `COD2_UNBOUND_TEST_HOME` to a
-  short, new folder under `%LOCALAPPDATA%\CoD2 Unbound`. The client
-  checks the full path, including the generated run name, against a
-  159-byte limit. Verify Continue in the client after checking status.
+  new folder under `%LOCALAPPDATA%\CoD2 Unbound`. The client
+  checks the Windows home location. Try a mapped drive root and an
+  accented home folder. Verify Continue in the client after checking status.
 - On Linux use `-DCMAKE_SKIP_RPATH=ON` and build the campaign in the
   plain client build. The archive script stages the program beside
-  the launcher. Pass the same tree to the AppImage script. Both look
-  for a private runtime first, then `/usr/bin/python3`.
+  the launcher. Pass the same tree to the AppImage script.
 
 Progress, options and slots live inside `campaign/window-profile`
 under the player's data folder. Test an update by replacing the test

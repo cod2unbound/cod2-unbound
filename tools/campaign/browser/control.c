@@ -59,26 +59,6 @@ static int Manifest(FILE *in, FILE *out)
     return 1;
 }
 
-/* Same page order and rank representation as progress.settings. */
-static void Settings(FILE *out)
-{
-    unsigned char chapters[10] = {0}, levels[50], best[10];
-    memset(levels,'0',sizeof(levels));
-    memset(best,5,sizeof(best));
-    for (unsigned i = 0; i < SP_VICTORY; ++i) {
-        unsigned level = order.stages[i].level, page = pages[i]-1;
-        if (!level) continue;
-        levels[5*page+level-1] += progress.best[i];
-        if (SpUnlocked(&order,&progress,i)) chapters[page] = level;
-        if (best[page] > progress.best[i]) best[page] = progress.best[i];
-    }
-    for (int i = 0; i < 10; ++i)
-        if (best[i] && best[i] <= 4) chapters[i] = best[i]+9;
-    fwrite(chapters,1,sizeof(chapters),out);
-    fwrite(levels,1,sizeof(levels),out);
-    fwrite(prompts,1,sizeof(prompts),out);
-}
-
 static int Payload(FILE *in, FILE *out, unsigned stage)
 {
     char line[48], block[65536];
@@ -146,7 +126,11 @@ static int Prepare(const char *request, int check)
         if (direct && fseek(out,0,SEEK_SET)) return 0;
         if (strncmp(map,"movie_",6) && strncmp(map,"slideshow_",10)) {
             fwrite(identity,1,sizeof(identity),out);
-            if (!credits && !direct) Settings(out);
+            if (!credits && !direct) {
+                unsigned char settings[SP_SETTINGS];
+                SpSettings(settings,&order,&progress,pages,prompts);
+                fwrite(settings,1,sizeof(settings),out);
+            }
         }
         if (!Payload(in,out,stage)) return 0;
     }
@@ -183,11 +167,7 @@ static const char *Next(int code)
         if (credits) return "menu";
         if (!ReadLine("next-stage",line) || sscanf(line,"%47[a-z0-9_-] %u%c",target,&skill,&extra) != 2 ||
             skill > 3) return NULL;
-        progress.skill = skill;
-        if (!SpNext(&order,&progress,getenv("COD2_CAMPAIGN_MAP"))) return NULL;
-        if (strcmp(target,"-") && strcmp(target,order.stages[progress.stage].name) &&
-            !(progress.stage == SP_VICTORY && !strcmp(target,"credits")) &&
-            !(progress.finished && !strcmp(target,"training"))) return NULL;
+        if (!SpAdvanceProgress(&order,&progress,getenv("COD2_CAMPAIGN_MAP"),target,skill)) return NULL;
         break;
     case SP_MENU_RESTART:
         if (credits) return "credits";

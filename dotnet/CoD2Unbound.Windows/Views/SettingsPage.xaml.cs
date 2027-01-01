@@ -279,7 +279,7 @@ public sealed partial class SettingsPage : Page
             var check = session.CheckThisPC(data.Path);
             ShowFeedback(check.Detail, check.Problem is null ? InfoBarSeverity.Success : InfoBarSeverity.Error);
             return Task.CompletedTask;
-        }));
+        }), Fluent("ShieldCheckmark", 14));
         Row("Loadouts, demos and screenshots", session.HomePath,
             Action("Show Data Folder", () => OpenAsync(session.HomePath)), Fluent("Document", 14));
         ServerDownloadsRow();

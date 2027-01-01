@@ -4,15 +4,13 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {runInNewContext} from 'node:vm';
 
-const html = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
-const handler = html.slice(html.indexOf('openGameURL('), html.indexOf('gameQuit() {'));
+const code = readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8');
 
 function page(isActive) {
   const opened = [];
   const link = {hidden:true, click() { this.onclick(); opened.push(this.href); }};
-  const document = {getElementById(id) { assert.equal(id, 'openGameLink'); return link; }};
   const navigator = {userActivation:{isActive}};
-  const {openGameURL} = runInNewContext('({'+handler+'})', {document, navigator, URL});
+  const openGameURL = runInNewContext(code+'\ntext=>GameStart.openGameURL(link,text,globalThis.GameBrand?.releasePage)', {link, navigator, URL});
   return {link, opened, openGameURL};
 }
 

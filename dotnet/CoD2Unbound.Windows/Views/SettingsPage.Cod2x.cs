@@ -45,7 +45,7 @@ public sealed partial class SettingsPage
             download.IsEnabled = copy.IsEnabled && !session.Hosting.LoopbackOnly;
             actions = Buttons(copy, download);
         }
-        Row(Cod2xMenuSession.Title, state.Detail, actions);
+        Row(Cod2xMenuSession.Title, state.Detail, actions, SystemIcon("SystemGridView", 14));
 
         async Task StartAsync(Cod2xMenuAction action)
         {

@@ -4,14 +4,17 @@ using System.Diagnostics;
 namespace CoD2Unbound.Core;
 
 /// A local controller in the installed app. Never search the game folder, user
-/// PATH or current directory for an interpreter or helper program.
-internal sealed class CampaignProcess(string root, string python, string client, string data, string home)
+/// PATH or current directory for a helper program.
+internal sealed class CampaignProcess(string root, string data, string home)
 {
     internal static bool Enabled => CampaignAccess.Enabled(Environment.GetEnvironmentVariable(CampaignAccess.Switch));
 
+    private static string ProgramName(string name) => OperatingSystem.IsWindows() ? name + ".exe" : name;
+    private string Controller => Path.Join(root, "campaign", ProgramName("campaign"));
+
     private ProcessStartInfo StartInfo(string[] arguments)
     {
-        var start = new ProcessStartInfo(python)
+        var start = new ProcessStartInfo(Controller)
         {
             UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = root,
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true
@@ -23,8 +26,8 @@ internal sealed class CampaignProcess(string root, string python, string client,
             start.Environment.TryGetValue("LD_LIBRARY_PATH", out var libraries);
             start.Environment["LD_LIBRARY_PATH"] = string.IsNullOrEmpty(libraries) ? vm : vm + ":" + libraries;
         }
-        foreach (string item in new[] { "-I", "-B", "-S", Path.Join(root, "tools", "campaign", "play.py"),
-            "--client", Path.Join(root, client), "--data", data, "--output", Path.Join(home, "campaign") })
+        foreach (string item in new[] { "--client", Path.Join(root, ProgramName("campaign_client")),
+            "--data", data, "--output", Path.Join(home, "campaign") })
             start.ArgumentList.Add(item);
         foreach (string item in arguments) start.ArgumentList.Add(item);
         return start;
@@ -32,7 +35,7 @@ internal sealed class CampaignProcess(string root, string python, string client,
 
     private async Task<(int ExitCode, byte[]? Reply)> RunAsync(string[] arguments, bool status)
     {
-        if (!Enabled || !File.Exists(python) || !File.Exists(Path.Join(root, "tools", "campaign", "play.py")))
+        if (!Enabled || !File.Exists(Controller))
             return (-1, null);
         try
         {

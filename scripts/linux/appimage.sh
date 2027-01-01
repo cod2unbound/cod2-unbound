@@ -17,8 +17,9 @@ id=com.cod2unbound.App
 campaign=$stage/lib/cod2-unbound/Campaign
 name=CoD2-Unbound-$2-x86_64
 if [[ ${COD2_UNBOUND_CAMPAIGN:-0} == 1 ]]; then
-    [[ -d $campaign && ! -L $campaign && -x $campaign/campaign_client ]] ||
-        fail "Missing the staged campaign client."
+    [[ -d $campaign && ! -L $campaign && -x $campaign/campaign_client &&
+       -x $campaign/campaign/campaign && -f $campaign/campaign/fight.gsc ]] ||
+        fail "Missing the staged campaign client or controller."
     name+=-campaign-test
 elif [[ -e $campaign || -L $campaign ]]; then
     fail "A public AppImage cannot include the campaign."
