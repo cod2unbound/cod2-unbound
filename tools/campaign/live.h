@@ -72,6 +72,8 @@ typedef struct {
 SP_API float SpVisibility(const float *, const float *);
 SP_API unsigned SpEffectCount(void);
 SP_API const char *SpNextEffect(unsigned *,float *,float *);
+typedef void (*SpPlayLoop)(const char *,const float *,const float *,const float *);
+SP_API void SpLoopEffects(unsigned previousMs, unsigned nowMs, const float *eye, SpPlayLoop play);
 SP_API int SpTracerSegment(const SpTracer *,unsigned,float *,float *);
 SP_API float SpShockView(const SpPresentation *,unsigned,float *);
 SP_API float SpShockSensitivity(const SpPresentation *);

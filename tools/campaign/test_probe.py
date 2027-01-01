@@ -1359,6 +1359,22 @@ seta sensitivity "3"; quit
         self.assertIn(b'failed random-limit', result.stdout)
         self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
 
+    def test_live_loop_effects(self):
+        payload = sweep.script_input({'maps/demo.gsc': b"""
+            main()
+            {
+                fire = loadfx("fx/fire.efx");
+                smoke = loadfx("fx/smoke.efx");
+                a = playloopedfx(fire, .125, (3,4,0), 5, (0,-3,0), (0,1,2));
+                playloopedfx(smoke, .2, (40,0,0));
+                wait .3;
+                a delete();
+                spawn("script_origin", (3,4,0));
+                wait 1;
+            }
+        """})
+        subprocess.run([BUILD/'campaign_live_test', 'loops'], input=payload, check=True, timeout=10)
+
     def test_live_grenade_squad(self):
         blob = (b'classname\0info_player_start\0origin\0000 600 0\0\0'
                 b'classname\0actor_axis_test\0weapon\0dummy\0targetname\0thrower\0\0'
