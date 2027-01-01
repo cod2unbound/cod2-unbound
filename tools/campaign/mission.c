@@ -32,6 +32,13 @@ extern int SpCorpseUnreferenced(unsigned);
 typedef struct { const char *key, *value; int saved; } Setting;
 typedef SpPair Pair;
 typedef SpRecord Record;
+typedef struct LoopFx {
+    struct LoopFx *next;
+    SpId id;
+    const char *name;
+    unsigned interval, started;
+    float radius, forward[3], up[3];
+} LoopFx;
 static SpWorld levelWorld;
 typedef struct {
     Setting settings[512];
@@ -41,7 +48,7 @@ typedef struct {
     unsigned variables, resources;
     SpMission live;
     const char *viewModel, *ambient, *difficulty;
-
+    LoopFx *loops;
 } Mission;
 const SpField spMissionFields[] = {
     SP_FIELD(Mission, live.checkpoint, "string"), SP_FIELD(Mission, live.checkpointTick, "u32"),
@@ -199,6 +206,7 @@ void MissionInit(const char *map)
 {
     if (!SpBegin(&host, 32768, 1))
         Failure("host", 0);
+    mission.loops = NULL;
     mission.live.actors = Allocate(host.capacity * sizeof(SpCastMember *));
     records = Allocate(host.capacity * sizeof(*records));
     MissionWeapons(&mission.live.inventory);
@@ -1909,28 +1917,80 @@ static void DropPitch(scr_entref_t ref)
     Flag(ref,"defaultdroppitch",Copy(pitch));
 }
 
+/* Rebuilt by the same script calls on resume. The renderer owns the
+   clock, so drawing (or skipping a frame) never changes VM sight history.
+   Like CG_PlayLoopedFx, advance across missed periods even when culled. */
+void SpLoopEffects(unsigned previousMs, unsigned nowMs, const float *eye, SpPlayLoop play)
+{
+    if (nowMs <= previousMs) return;
+    for (const LoopFx *fx = mission.loops; fx; fx = fx->next) {
+        SpEntity *e = SpResolve(&host,fx->id);
+        if (!e || nowMs < fx->started) continue;
+        unsigned last = previousMs < fx->started ? 0 : previousMs;
+        if (nowMs/fx->interval == last/fx->interval) continue;
+        const float *p = e->pose.origin;
+        if (fx->radius) {
+            float x = p[0]-eye[0], y = p[1]-eye[1], z = p[2]-eye[2];
+            if (x*x+y*y+z*z >= fx->radius*fx->radius) continue;
+        }
+        const float *f = fx->forward, *u = fx->up;
+        play(fx->name,p,f[0] || f[1] || f[2] ? f : NULL,u[0] || u[1] || u[2] ? u : NULL);
+    }
+}
+
+static void LoopAxis(float *v, const float *forward)
+{
+    if (forward) {
+        float dot = v[0]*forward[0]+v[1]*forward[1]+v[2]*forward[2];
+        for (int i = 0; i < 3; ++i) v[i] -= dot*forward[i];
+    }
+    float length = sqrtf(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]);
+    if (!(length > 0)) Failure("loop-effect-axis",0);
+    for (int i = 0; i < 3; ++i) v[i] /= length;
+}
+
 static void LoopEffect(void)
 {
     int id = Scr_GetInt(0);
     if (id < 1 || (unsigned)id > mission.resources || strcmp(mission.assets[id-1].kind,"fx"))
         Failure("effect-id",id);
+    float seconds = Scr_GetFloat(1);
+    float interval = floorf(seconds*1000+.5f);
+    if (!(interval >= 1 && interval < 4294967296.f)) Failure("loop-effect-delay",id);
     SpEntity *e = Create();
     unsigned n = e->pose.id.slot;
+    /* A deleted loop's slot may now belong to an unrelated entity.
+       Keep one entry per slot and resolve the full generation on draw. */
+    LoopFx **link = &mission.loops;
+    while (*link && (*link)->id.slot < n) link = &(*link)->next;
+    LoopFx *fx = *link;
+    if (!fx || fx->id.slot != n) {
+        fx = Allocate(sizeof(*fx));
+        fx->next = *link;
+        *link = fx;
+    }
+    *fx = (LoopFx){.next=fx->next,.id=e->pose.id,.name=mission.assets[id-1].name,
+                   .interval=(unsigned)interval,.started=host.state.tick*SP_TICK_MS};
     records[n] = (Record){0};
     Write(n,"classname","loopfx");
-    Write(n,"effect",mission.assets[id-1].name);
+    Write(n,"effect",fx->name);
     char number[32];
-    snprintf(number,sizeof(number),"%.9g",Scr_GetFloat(1));
+    snprintf(number,sizeof(number),"%.9g",seconds);
     Write(n,"delay",Copy(number));
     Scr_GetVector(2,e->pose.origin);
     if (Scr_GetNumParam() > 3 && Scr_GetType(3)) {
-        snprintf(number,sizeof(number),"%.9g",Scr_GetFloat(3));
+        fx->radius = Scr_GetFloat(3);
+        snprintf(number,sizeof(number),"%.9g",fx->radius);
         Write(n,"radius",Copy(number));
     }
     if (Scr_GetNumParam() > 4) {
-        vec3_t direction;
-        Scr_GetVector(4,direction);
-        vectoangles(direction,e->pose.angles);
+        Scr_GetVector(4,fx->forward);
+        vectoangles(fx->forward,e->pose.angles);
+        LoopAxis(fx->forward,NULL);
+        if (Scr_GetNumParam() > 5) {
+            Scr_GetVector(5,fx->up);
+            LoopAxis(fx->up,fx->forward);
+        }
     }
     Scr_AddEntityNum(n,0);
 }
