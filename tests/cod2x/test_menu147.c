@@ -901,6 +901,29 @@ static void testRecordings(void)
     assert(!strncmp(playback, alias, strlen(alias)));
     testRoot.current.string = realHome;
     assert(!unlink(alias));
+    snprintf(dir, sizeof(dir), "%s/custom", realHome);
+    assert(!mkdir(dir, 0700));
+    strcat(dir, "/mods");
+    assert(!mkdir(dir, 0700));
+    strcat(dir, "/cup");
+    assert(!mkdir(dir, 0700));
+    strcat(dir, "/demos");
+    assert(!mkdir(dir, 0700));
+    for (int i = 0; i <= 5; ++i) {
+        snprintf(moved, sizeof(moved), "%s/nested.dm_1", dir);
+        assert(!link(first, moved));
+        strcat(dir, "/season");
+        assert(!mkdir(dir, 0700));
+    }
+    snprintf(dir, sizeof(dir), "%s/movie", realHome);
+    assert(!mkdir(dir, 0700));
+    strcat(dir, "/demos");
+    assert(!mkdir(dir, 0700));
+    snprintf(moved, sizeof(moved), "%s/nested.dm_1", dir);
+    assert(!link(first, moved));
+    Dvar_SetFromStringByName("ui_demoBrowserFilterText", "nested");
+    UI_Cod2xRecordingCommand(dc, "refresh", "");
+    assert(UI_Cod2xRecordingCount() == 5);
     Menus_Close(dc, base);
     puts("PASS recordings, filter, selection, play, links, rename, stale confirmation and delete");
 }
