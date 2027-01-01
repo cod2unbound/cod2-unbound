@@ -386,6 +386,7 @@ export function Servers({
         <button
           type="button"
           className={cn(glassButton, "ps-3 max-md:px-3")}
+          aria-label="Connect to Address…"
           aria-haspopup="dialog"
           onClick={() => browser.openConnect()}
         >
