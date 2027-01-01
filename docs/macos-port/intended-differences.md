@@ -770,6 +770,11 @@ The grenade name, icon and count use the alpha returned by the HUD fade function
 
 ## Browser console toggle and menu keyboard input
 
+The review at `67ef65331` also covers the input file as it stood at
+`4e9a3b95d`. Its three browser changes handle legacy names, SDL text and
+phone keyboard input. All three require `COD2_CODX_147`. With it off,
+the input code matches that base for both editions and both patch settings.
+
 The 1 January review at `254ceef93` covers the optional CoD2x 1.4.7 client. It adds UTF-8 input from SDL and the phone keyboard, menu selection for recordings, binds and profiles, a check of the private menu archives, and a link back to the launcher. The link carries only the tab name. The new spectator controls also depend on this switch. With it off, both browser editions retain the input, spectator and host code reviewed earlier. The release gate's projections matched for both patch settings across the changed sources and their C dependencies. The release HTML, JavaScript and Wasm matched main byte for byte in the merge comparison.
 
 The typed page entry owns pointer capture, full screen and recording controls. They still run on the original input event. A late full screen grant after Quit can end while the browser is already leaving the page. A refusal to exit at that point no longer leaves an unhandled error. The page also tolerates a blocked background timer and shows a notice if sharing a match fails.
@@ -2127,6 +2132,37 @@ and their reviewed commit.
         "src/PC/bgame/bg_pmove.c",
         "src/PC/bgame/bg_weapons.c",
         "src/PC/bgame/bg_slidemove.c"
+      ]
+    },
+    {
+      "label": "Browser revision 7 input from the stable game page",
+      "base": "4e9a3b95db6067acfa3ae210f628def2aacda319",
+      "reviewed": "67ef65331d319f35053661c7f1668de7d77db5b3",
+      "dependencies": [
+        "src/platform/macos_input_policy.h",
+        "src/platform/macos_system.c",
+        "src/PC/client_mp/cl_console_mp.c",
+        "src/web/shell.html",
+        "src/web/game_start.js",
+        "src/web/game_page.js",
+        "src/web/launcher.css",
+        "src/web/touch_controls.js",
+        "src/headers/cod2_platform.h",
+        "src/headers/dvar_register.h",
+        "src/web/dvar_register.h",
+        "src/web/seams/linux_input/01.inc",
+        "src/web/seams/linux_input/02.inc",
+        "src/web/seams/linux_input/03.inc",
+        "src/web/seams/linux_input/04.inc",
+        "src/web/seams/linux_input/05.inc",
+        "src/web/seams/linux_input/06.inc",
+        "src/web/seams/linux_input/07.inc",
+        "src/web/seams/cl_console_mp/01.inc",
+        "src/PC/qcommon/cod2x_text147.h",
+        "src/PC/ui_mp/ui_cod2x_menu.h"
+      ],
+      "sources": [
+        "src/unix/linux_input.c"
       ]
     },
     {
