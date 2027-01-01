@@ -682,7 +682,7 @@ test('launcher reuses cached files while a direct visit still checks the install
     const start = runInNewContext(block + '\nafterRuntime', {
       transport: {configureRuntime() {}}, Module: {}, configureFsBackend() {},
       HostedAssets: {manifest: async () => null}, GameLaunch: {siteRelay: async () => null}, gameRelay: null, gameLaunch: launch,
-      setup: {}, pickBtn: {}, changeBtn: {style: {}}, clearBtn: {style: {}}, setBusy() {},
+      showLoading() {}, setBusy() {},
       Cod2Fs: {hasFsAccess: () => true, hasOpfs: () => true,
         getCacheMeta: async () => { assert(!direct); return meta; },
         getSavedHandle: async () => { calls.push('handle'); return {}; }, queryHandlePermission: async () => 'granted'},
@@ -698,13 +698,13 @@ test('Play from Cache starts once without also asking for an old folder', async 
   const shell = load('shell.html');
   const block = shell.slice(shell.indexOf('pickBtn.addEventListener'), shell.indexOf('function frameMeter()'));
   const calls = [], handlers = [];
-  const resumeBtn = {style:{}, addEventListener(name, fn) {assert.equal(name, 'click'); handlers.push(fn);}};
-  const other = {style:{}, addEventListener() {}}, meta = {files:[{path:'main/iw_00.iwd'}]};
+  const resumeBtn = {addEventListener(name, fn) {assert.equal(name, 'click'); handlers.push(fn);}};
+  const other = {addEventListener() {}}, meta = {files:[{path:'main/iw_00.iwd'}]};
   const start = runInNewContext(block + '\nafterRuntime', {
     pickBtn: other, changeBtn: other, folderIn: other, clearBtn: other, resumeBtn, busy:false,
     transport:{configureRuntime() {}}, Module:{}, configureFsBackend() {},
     HostedAssets:{manifest:async () => null}, GameLaunch:{siteRelay:async () => null}, gameRelay:null, gameLaunch:null,
-    setup:{}, setBusy() {}, setMsg() {}, showLoading() {},
+    showLoading() {}, setBusy() {}, setMsg() {},
     Cod2Fs:{hasFsAccess:()=>true, hasOpfs:()=>true, getCacheMeta:async()=>meta,
       getSavedHandle:async()=>({}), queryHandlePermission:async()=>'denied',
       requestHandlePermission:async()=>{calls.push('permission'); return 'granted';}},

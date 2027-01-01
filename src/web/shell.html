@@ -36,42 +36,19 @@
   <output id="freesMouse" hidden><kbd>Esc</kbd> frees the mouse</output>
   <div id="overlay">
     <div id="panel">
-      <div id="setup" hidden>
-      <div class="edition">Multiplayer</div>
-      <h1>CoD2 <span>Unbound</span></h1>
-      <p class="sub">Install Call of Duty 2 with Steam on a PC, then choose the game folder. <a id="installGuide" hidden target="_blank" rel="noopener noreferrer">Game files guide</a></p>
-
-      <div class="row" id="actions">
-        <button id="pickBtn" type="button" disabled>Select your Call of Duty 2 folder</button>
-        <button id="resumeBtn" type="button" class="secondary" style="display:none"></button>
-        <button id="changeBtn" type="button" class="secondary" style="display:none">Change folder</button>
-        <button id="clearBtn"  type="button" class="secondary" style="display:none">Clear cache</button>
-      </div>
-
-      <!-- Fallback for non-Chromium browsers (no File System Access API). -->
-      <div id="pickFallback">
-        <input id="folderInput" type="file" webkitdirectory multiple>
-      </div>
-
-
-      </div>
-      <section class="status" aria-label="Startup progress">
-        <div id="msg" role="status">Loading runtime&hellip;</div>
-        <div id="bar" role="progressbar" aria-label="Game files" aria-valuemin="0" aria-valuemax="100"><div id="barFill"></div></div>
-        <div id="fileLine"></div>
-        <div id="shaders" hidden></div>
-        <div id="gpuPrograms" hidden>
-          <label for="gpuProgress">Graphics programs</label>
-          <progress id="gpuProgress"></progress>
-          <span id="gpuStatus"></span>
+      <section class="flex w-130 flex-col gap-4 rounded-window glass p-5.5 max-w-dialog" aria-label="Startup progress">
+        <div id="runtimeStatus" class="t-panel" role="status">Loading the game…</div>
+        <noscript>Allow JavaScript for this site and reload to play.</noscript>
+        <div class="flex flex-wrap justify-end gap-2">
+          <a id="launcherPage" hidden>Back to Launcher</a>
+          <a id="reloadPage" href="">Reload</a>
         </div>
-        <button id="retry" type="button" class="secondary" hidden>Restart client</button>
-        <button id="saveLog" type="button" class="secondary" hidden>Save Log</button>
       </section>
     </div>
   </div>
 
   <!-- Asset loader library (picker + OPFS cache + IndexedDB handle memory). -->
+  <script src="game_page.js"></script>
   <script src="hosted_assets.js"></script>
   <script src="player_key.js"></script>
   <script src="game_launch.js"></script>
@@ -88,12 +65,18 @@
 
     let gameLaunch;
     const launchParams = new URLSearchParams(location.search);
-    const setup = document.getElementById('setup');
+    let launcher;
     // export-begin: app
-    const guide = document.getElementById('installGuide');
-    guide.href = 'https://cod2unbound.com/guides';
-    guide.hidden = false;
+    const back = document.getElementById('launcherPage');
+    back.href = /\/(?:stock|cod2x)\/cod2\.html$/.test(location.pathname) ? '../index.html' : 'index.html';
+    back.hidden = false;
+    launcher = {home:back.href, guide:'https://cod2unbound.com/guides'};
     // export-end
+    if (typeof GamePage === 'undefined' || typeof GameStart === 'undefined') {
+      document.getElementById('runtimeStatus').textContent = 'Could not load the game page. Check your connection and reload.';
+      return;
+    }
+    const showLoading = GamePage.mount(document.getElementById('panel'), launcher);
     var canvas    = document.getElementById('canvas');
     canvas.addEventListener('contextmenu', event => event.preventDefault());
     let publishCanvasSize;
@@ -129,12 +112,6 @@
     var changeBtn = document.getElementById('changeBtn');
     var clearBtn  = document.getElementById('clearBtn');
     var folderIn  = document.getElementById('folderInput');
-    var pickFallback = document.getElementById('pickFallback');
-    var msgEl     = document.getElementById('msg');
-    var barEl     = document.getElementById('bar');
-    var barFill   = document.getElementById('barFill');
-    var fileLine  = document.getElementById('fileLine');
-
     var runtimeReady = false;
     var busy = false;
     var started = false;
@@ -289,30 +266,22 @@
     function setMsg(t, isErr) {
       if (globalThis.cod2StartCard?.active && t) (isErr ? console.warn : console.info)('[startup]', t);
       recordStatus(t, isErr);
-      saveLog.hidden = !isErr;
-      msgEl.textContent = t || '';
-      msgEl.className = isErr ? 'error' : '';
+      showLoading({message:t || '', error:!!isErr});
     }
-    function showBar(show) { barEl.style.display = show ? 'block' : 'none'; }
+    function showBar(show) { showLoading({showProgress:show}); }
     function setProgress(done, total, name) {
       if (total > 0) {
-        const pct = Math.min(100, 100 * done / total);
-        barFill.style.width = pct + '%';
-        barEl.setAttribute('aria-valuenow', String(Math.round(pct)));
         // Reading the game files is the first stretch of the card's one bar.
         if (globalThis.cod2StartCard?.active && !started) globalThis.cod2StartCard.progress(0.05 + 0.4 * Math.min(1, done / total));
       }
       if (globalThis.cod2StartCard?.active && name && !started) console.debug('[startup]', name);
-      fileLine.textContent = name || '';
+      showLoading({file:name || '', percent:total > 0 ? Math.min(100, 100 * done / total) : undefined});
     }
     function fmtMB(n) { return (n / (1024 * 1024)).toFixed(1) + ' MB'; }
 
     function setBusy(b) {
       busy = b;
-      pickBtn.disabled = b || !runtimeReady;
-      resumeBtn.disabled = b || !runtimeReady;
-      changeBtn.disabled = b || !runtimeReady;
-      clearBtn.disabled = b || !runtimeReady;
+      showLoading({disabled:b || !runtimeReady});
     }
 
     // ---- emscripten FS helpers (legacy MEMFS path) ----------------------
@@ -673,7 +642,7 @@
     }
     document.getElementById('retry').onclick = () => location.reload();
     const loadError = 'Could not load the game files. Check your connection and restart the client.';
-    if (typeof GameStart === 'undefined' || typeof GameLaunch === 'undefined' || typeof HostedAssets === 'undefined' ||
+    if (typeof GameLaunch === 'undefined' || typeof HostedAssets === 'undefined' ||
         typeof HostedAssets.download !== 'function' || typeof PlayerKeyStore === 'undefined' ||
         typeof CoD2GameTransport === 'undefined' || !voiceInput || typeof Cod2Fs === 'undefined') {
       window.Module = {noInitialRun: true};
@@ -788,11 +757,10 @@
       if (started) return;
       started = true;
       globalThis.cod2StartCard?.progress(0.5);
-      document.getElementById('actions').hidden = true;
       canvas.style.display = 'block';
       watchCanvasSize();
       showBar(false);
-      fileLine.textContent = '';
+      showLoading({file:'',setup:false});
       try {
         // A redirected download can restore this panel after the launch card closes.
         // Only the standalone page shows renderer diagnostics.
@@ -893,7 +861,7 @@
     pickBtn.addEventListener('click', function () {
       if (busy || !runtimeReady) return;
       (async function () {
-        if (!Cod2Fs.hasFsAccess()) { pickFallback.style.display = 'block'; folderIn.click(); return; }
+        if (!Cod2Fs.hasFsAccess()) { showLoading({picking:true}); folderIn.click(); return; }
         var handle;
         try { handle = await Cod2Fs.pickDirectory(); }
         catch (e) { if (e && e.name === 'AbortError') return; throw e; }
@@ -924,7 +892,7 @@
     changeBtn.addEventListener('click', function () {
       if (busy || !runtimeReady) return;
       (async function () {
-        if (!Cod2Fs.hasFsAccess()) { pickFallback.style.display = 'block'; folderIn.click(); return; }
+        if (!Cod2Fs.hasFsAccess()) { showLoading({picking:true}); folderIn.click(); return; }
         var handle = await Cod2Fs.pickDirectory();
         await ingestAndBoot(handle);
       })().catch(function (err) { if (err && err.name === 'AbortError') return; setMsg((err && err.message) || String(err), true); });
@@ -935,10 +903,8 @@
       (async function () {
         await Cod2Fs.clearCache();
         await Cod2Fs.forgetHandle();
-        setMsg('Cache cleared. Select your CoD2 folder.');
-        resumeBtn.style.display = 'none';
-        changeBtn.style.display = 'none';
-        clearBtn.style.display = 'none';
+        setMsg('Cache cleared. Choose your game folder.');
+        showLoading({resume:'', change:false, clear:false});
       })().catch(function (err) { setMsg((err && err.message) || String(err), true); });
     });
 
@@ -992,7 +958,6 @@
       if (gameLaunch?.address) await transport.checkJoin(gameLaunch.address);
       if (hosted) {
         hostedHostRelay ||= hosted.hostRelay;
-        pickBtn.hidden = true;
         setBusy(true);
         try {
           setMsg('Preparing multiplayer archives…');
@@ -1019,9 +984,8 @@
         }
         return;
       }
-      setup.hidden = false;
+      showLoading({setup:true});
       setBusy(false);
-      pickBtn.disabled = false;
 
       var fsa = Cod2Fs.hasFsAccess();
       var opfs = Cod2Fs.hasOpfs();
@@ -1048,19 +1012,15 @@
         var perm = await Cod2Fs.queryHandlePermission(handle);
         if (perm === 'granted') {
           // Silent resume from disk (re-validates freshness, cheap if unchanged).
-          changeBtn.style.display = 'inline-block';
-          clearBtn.style.display = 'inline-block';
+          showLoading({change:true, clear:true});
           setBusy(true);
           await ingestAndBoot(handle);
           return;
         }
         if (perm === 'prompt') {
-          resumeBtn.textContent = 'Resume from "' + (handle.name || 'folder') + '"';
-          resumeBtn.style.display = 'inline-block';
-          changeBtn.style.display = 'inline-block';
-          clearBtn.style.display = 'inline-block';
-          setMsg('Welcome back. Resume to re-authorize your folder' +
-                 (meta ? ', or it will boot from the on-device cache.' : '.'));
+          showLoading({resume:'Use This Folder', change:true, clear:true});
+          setMsg('Allow access to “' + (handle.name || 'your game folder') + '” again.' +
+                 (meta ? ' Without access, the game uses the copy in this browser.' : ''));
           // The browser asks again for the folder only after a click on this page.
           globalThis.cod2StartCard?.close();
           return;
@@ -1069,12 +1029,8 @@
 
       if (meta) {
         // Disk handle gone but OPFS cache present -> offer straight boot.
-        resumeBtn.textContent = 'Play from cached assets';
-        resumeBtn.style.display = 'inline-block';
-        if (fsa) changeBtn.style.display = 'inline-block';
-        clearBtn.style.display = 'inline-block';
-        setMsg('Cached install found (' + meta.files.length + ' files). ' +
-               'Play from cache, or pick a folder to refresh.');
+        showLoading({resume:'Play from Cache', change:fsa, clear:true});
+        setMsg('Play from the copy in this browser or choose a folder to update it.');
         // Rewire resume to boot from cache directly.
         resumeBtn.onclick = function () {
           if (busy) return;
@@ -1087,7 +1043,7 @@
         return;
       }
 
-      setMsg('Select your Call of Duty 2 folder to begin.');
+      setMsg('Install Call of Duty 2 with Steam on a PC, then choose the folder you installed it in.');
       globalThis.cod2StartCard?.fail('Your game files aren’t in this browser. Set up again to add them.', true);
     }
 
@@ -1247,7 +1203,7 @@
         Module.dismissDownloadError?.();
         showBar(!!path && percent >= 0);
         if (percent < 0) {
-          fileLine.textContent = '';
+          showLoading({file:''});
           const file = path.split('/').pop().replace(/\.tmp$/, '');
           // The game leaves the server and says the same in its own message box.
           if (percent === -2 || percent === -9) {
@@ -1289,7 +1245,7 @@
           }
           return;
         }
-        if (!path) { fileLine.textContent = ''; return; }
+        if (!path) { showLoading({file:''}); return; }
         const name = path.split('/').pop().replace(/\.tmp$/, '');
         if (percent > 100) {
           // The game reads the whole file once before it keeps it, and draws nothing meanwhile.

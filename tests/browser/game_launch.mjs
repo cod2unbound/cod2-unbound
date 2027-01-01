@@ -416,7 +416,7 @@ test('the actual shell passes Join to callMain once, after startup settings', as
     const calls = [];
     const start = runInNewContext(block + '\nstartGame', {
       started:false, transport:{}, GameConfig:{pending:() => null}, gameLaunch:page().prepare(), document:{getElementById:() => ({})},
-      canvas:{style:{}}, fileLine:{}, showBar() {}, setMsg() {}, requestAnimationFrame:cb => cb(),
+      canvas:{style:{}}, showLoading() {}, showBar() {}, setMsg() {}, requestAnimationFrame:cb => cb(),
       opfsHome:null, hasActiveProfile:async () => true, placeCod2xFiles:async () => {}, watchDisplayRate() {}, watchCanvasSize() {}, playerKeys:{load:async () => null},
       GAME_ARGS:[], FS:{chdir() {}}, FS_BASEPATH:'/cod2', Module:{callMain:args => { assert.equal(page().prepare(),null); calls.push([...args]); }},
     });
@@ -435,7 +435,7 @@ test('the game puts an old choice back first, runs the advanced binds and stops 
     const order = [], errors = [];
     const start = runInNewContext(block + '\nstartGame', {
       started:false, transport:{}, GameConfig:{pending:() => null}, gameLaunch:page().prepare(), document:{getElementById:() => ({})},
-      canvas:{style:{}}, fileLine:{}, showBar() {}, setMsg() {}, requestAnimationFrame:cb => cb(), console:{error() {}},
+      canvas:{style:{}}, showLoading() {}, showBar() {}, setMsg() {}, requestAnimationFrame:cb => cb(), console:{error() {}},
       Cod2Fs:{settleConnection:async (_, keep) => { order.push(['settle',keep]); return stands; }, settleWatched:async (_, keep) => !!keep, advancedBinds:async () => { order.push('binds'); return 'cs_ab.cfg'; }},
       opfsHome:{}, hasActiveProfile:async () => { order.push('profile'); return true; }, placeCod2xFiles:async () => {}, watchDisplayRate() {}, watchCanvasSize() {}, playerKeys:{load:async () => null},
       startupError:error => errors.push(error.message),
@@ -1391,7 +1391,7 @@ test('Save Log keeps only bounded, fixed startup events and waits for a click', 
   const link = {click() { ++clicks; }};
   const setMsg = runInNewContext(code + '\nsetMsg', {
     document:{querySelector:() => ({content:'test'}), getElementById:() => button, createElement:() => link},
-    msgEl:{}, runtimeReady:true, started:false, performance:{now:() => 23}, Blob,
+    showLoading({error}) {button.hidden=!error;}, runtimeReady:true, started:false, performance:{now:() => 23}, Blob,
     URL:{createObjectURL(blob) { saved = blob; return 'blob:test'; }, revokeObjectURL(url) { revoked = url; }},
     setTimeout:callback => callback()
   });

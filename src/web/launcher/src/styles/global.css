@@ -2,11 +2,6 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "./tokens.css";
-/* Only the app supplies utilities. Documentation and previous bundles must not seed the next build. */
-@source "../**/*.{ts,tsx}";
-@source not "../core";
-@source "../../index.html";
-
 /*
   The launcher's theme: the design system's tokens (tokens.css, generated) under shadcn's names, as the website maps
   them: background = ground, card = panel, foreground = text, muted-foreground = secondary, primary = control,

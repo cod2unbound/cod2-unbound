@@ -78,15 +78,38 @@ const [chunk] = (Array.isArray(game) ? game[0] : game).output
 if (chunk.type !== "chunk") {
   throw new Error("Missing game entry")
 }
-const target = join(root, "../game_start.js")
-const script = "// Generated from launcher/src/game/start.ts by launcher/scripts/build.mjs.\n" + chunk.code
-if (check) {
-  if (readFileSync(target, "utf8") !== script) {
-    throw new Error("game_start.js is stale. Run: node scripts/build.mjs")
+function generated(name, content) {
+  const target = join(root, "..", name)
+  if (check) {
+    if (readFileSync(target, "utf8") !== content) {
+      throw new Error(name + " is stale. Run: node scripts/build.mjs")
+    }
+  } else {
+    writeFileSync(target, content)
   }
-} else {
-  writeFileSync(target, script)
 }
+generated(
+  "game_start.js",
+  "// Generated from launcher/src/game/start.ts by launcher/scripts/build.mjs.\n" + chunk.code
+)
+const page = await build({
+  root,
+  mode: "game",
+  logLevel: "error",
+  define: { "process.env.NODE_ENV": JSON.stringify("production") },
+})
+const output = (Array.isArray(page) ? page[0] : page).output
+const script = output.find((item) => item.type === "chunk")
+const sheet = output.find((item) => item.type === "asset" && item.fileName === "game_page.css")
+if (!script || !sheet || output.length !== 2) {
+  throw Error("The game page must ship as one script and one stylesheet.")
+}
+generated(
+  "game_page.js",
+  "// Generated from launcher/src/game/loading.tsx by launcher/scripts/build.mjs.\n" + script.code
+)
+// One stylesheet request before the first paint. Leave the input geometry readable.
+generated("launcher.css", sheet.source + "\n" + readFileSync(join(root, "src/game/controls.css"), "utf8"))
 
 const out = check ? mkdtempSync(join(tmpdir(), "cod2-launcher-")) : join(root, "dist")
 try {

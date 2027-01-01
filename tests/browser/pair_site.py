@@ -33,7 +33,8 @@ class PairedSite(unittest.TestCase):
         (self.cod2x / 'cod2.worker.js').write_text('worker')
         self.pair()
         for edition in ('stock', 'cod2x'):
-            self.assertEqual((self.output / edition / 'game_start.js').read_text(), 'game_start.js')
+            for name in ('game_start.js', 'game_page.js', 'mark.svg', 'wordmark.svg', 'wordmark-ink.svg'):
+                self.assertEqual((self.output / edition / name).read_text(), name)
         page = (self.output / 'index.html').read_text()
         self.assertIn('data-layout="paired"', page)
         self.assertIn('data-edition=""', page)

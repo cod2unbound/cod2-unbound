@@ -12,7 +12,7 @@ import { defineConfig } from "vite"
 const page = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 const tables = "node_modules/.cache/launcher-tables.mjs"
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: "./",
   plugins: [react(), tailwindcss(), cn({ content: ["src/**/*.{ts,tsx}"], out: tables })],
   resolve: {
@@ -27,21 +27,34 @@ export default defineConfig({
     format: "iife",
     rolldownOptions: { output: { entryFileNames: "home-[name].js" } },
   },
-  build: {
-    outDir: process.env.LAUNCHER_OUT_DIR || "dist",
-    emptyOutDir: true,
-    assetsDir: "",
-    cssCodeSplit: false,
-    modulePreload: false,
-    reportCompressedSize: false,
-    rolldownOptions: {
-      // The page, and what the game page loads from beside it to keep the last game's log.
-      input: { home: page("index.html"), "game-record": page("src/game-record.ts") },
-      output: {
-        entryFileNames: ({ name }) => (name === "home" ? "home.js" : `home-${name}.js`),
-        chunkFileNames: "home-[name].js",
-        assetFileNames: "home[extname]",
-      },
-    },
-  },
-})
+  build:
+    mode === "game"
+      ? {
+          target: "es2022",
+          write: false,
+          lib: {
+            entry: page("src/game/loading.tsx"),
+            formats: ["iife"],
+            name: "GamePage",
+            cssFileName: "game_page",
+          },
+          cssCodeSplit: false,
+        }
+      : {
+          outDir: process.env.LAUNCHER_OUT_DIR || "dist",
+          emptyOutDir: true,
+          assetsDir: "",
+          cssCodeSplit: false,
+          modulePreload: false,
+          reportCompressedSize: false,
+          rolldownOptions: {
+            // The page, and what the game page loads from beside it to keep the last game's log.
+            input: { home: page("index.html"), "game-record": page("src/game-record.ts") },
+            output: {
+              entryFileNames: ({ name }) => (name === "home" ? "home.js" : `home-${name}.js`),
+              chunkFileNames: "home-[name].js",
+              assetFileNames: "home[extname]",
+            },
+          },
+        },
+}))
