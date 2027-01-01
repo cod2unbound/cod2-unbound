@@ -20,7 +20,7 @@ internal sealed partial class Window
             _ = FinishMenusAsync(menus, Cod2xMenuAction.Check);
         }
         var state = menus;
-        var title = Row(Icon("layout-grid"), Text(Cod2xMenuSession.Title));
+        var title = Text(Cod2xMenuSession.Title);
         bool enabled = !launcher.Game.Running;
         nint actions;
         if (state.Busy)
@@ -41,7 +41,7 @@ internal sealed partial class Window
             actions = Row(title, Space(),
                 Button(Cod2xMenuSession.Copy, () => StartAsync(Cod2xMenuAction.Copy), enabled: enabled),
                 Button("Download", () => StartAsync(Cod2xMenuAction.Download), enabled: enabled && !launcher.Hosting.LoopbackOnly));
-        return Card(actions, Text(state.Detail, "muted"));
+        return Box(true, 6, actions, Text(state.Detail, "muted"));
 
         async Task StartAsync(Cod2xMenuAction action)
         {
