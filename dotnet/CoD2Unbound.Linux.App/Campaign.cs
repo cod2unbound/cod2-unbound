@@ -27,9 +27,7 @@ internal sealed partial class Window
     {
         if (!CampaignProcess.Enabled || launcher.Game.Running || campaignRunning) return;
         string root = Path.Join(AppContext.BaseDirectory, "Campaign");
-        string runtime = Path.Join(root, "runtime", "bin", "python3");
-        var process = new CampaignProcess(root, File.Exists(runtime) ? runtime : "/usr/bin/python3",
-            "campaign_client", app.Setup.DataPath, app.Folders.Data.Root);
+        var process = new CampaignProcess(root, app.Setup.DataPath, app.Folders.Data.Root);
         var access = await process.ReadAsync();
         if (closed || quitting || launcher.Game.Running) return;
         if (access.State == "missing")
