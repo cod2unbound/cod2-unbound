@@ -16,5 +16,7 @@ if(NOT EMSCRIPTEN)
     endfunction()
     campaign_conversion_test(archive)
     campaign_conversion_test(stages controller/stages.c progress.c save.c)
+    campaign_conversion_test(records controller/records.c controller/equipment.c
+      controller/events.c controller/sounds.c controller/sight.c save.c)
   endif()
 endif()
