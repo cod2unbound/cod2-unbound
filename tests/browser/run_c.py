@@ -166,7 +166,7 @@ BUILT_BY = {
     'script_log.py': 'script_log',
     'server_commands.py': 'server_commands',
     'server_downloads.py': 'file_request message_codes',
-    'server_list.py': 'connect_screen download_screen host_commands language listbox_scroll menu_pointer '
+    'server_list.py': 'connect_screen download_screen host_commands hud_messages language listbox_scroll menu_pointer '
                       'menu_refresh menu_text profile_settings server_list',
     # export-begin: app
     'server_passwords.mjs': 'server_password',

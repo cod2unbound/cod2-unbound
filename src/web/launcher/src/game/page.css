@@ -1,0 +1,9 @@
+@import "../styles/global.css";
+@import "../styles/game-theme.css";
+@import "./controls.css";
+@source "./loading.tsx";
+@source "../components/start-frame.tsx";
+@source "../components/parts.tsx";
+@source "../components/ui/button.tsx";
+@source "../components/ui/progress.tsx";
+@source "../../../shell.html";

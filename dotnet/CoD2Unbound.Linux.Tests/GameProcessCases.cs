@@ -66,9 +66,13 @@ internal static class GameProcessCases
         await ExpectAsync<IOException>(() => session.ReserveAsync(request with { Edition = original.Edition }, default).AsTask());
         await ExpectAsync<LaunchPlanException>(() => session.ReserveAsync(request with { Demo = "test.dm_1", Link = link }, default).AsTask());
 
+        string stored = Path.Join(home, Cod2xFiles.StoredPath), placed = Path.Join(home, Cod2xFiles.PlacedPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(stored)!);
+        File.WriteAllText(stored, "private menu");
         await using (var intro = await session.ReserveAsync(request, default))
         {
             Check(intro.Plan.PlaysIntroFilms, "First launch");
+            Check(File.ReadAllText(placed) == "private menu", "CoD2x launch places menus before starting the process");
             using var timeout = new CancellationTokenSource();
             var competing = LinuxGameSession.OpenLeaseAsync(home, ".launcher-start.lock", timeout.Token);
             timeout.Cancel();
@@ -92,6 +96,9 @@ internal static class GameProcessCases
             child.Finish(1);
             Check(await owned.Exited == 1 && child.Disposed && !child.Killed, "Normal exit and disposal");
         }
+        var plain = new LinuxGameSession(new LinuxProcessSupervisor([original], logs), home, () => ValueTask.CompletedTask);
+        await using (var launch = await plain.ReserveAsync(request with { Edition = original.Edition }, default))
+            Check(!File.Exists(placed) && File.Exists(stored), "Original launch removes only the private mounted copy");
         var (logPath, _) = session.FindExitFiles(DateTimeOffset.MinValue);
         CheckPrivate(logPath!);
         string log = File.ReadAllText(logPath!);

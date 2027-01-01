@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def functions(flags, source, names):
     text = subprocess.check_output([*flags, '-E', '-P', source], cwd=ROOT, text=True)
     for name in names.split():
-        signature = re.search(r'^[\w *]+\b' + name + r'\([^;{]*\)\s*\{', text, re.M)
+        signature = re.search(r'^[\w *]+(?:__attribute__\(\(always_inline\)\)[\w *]+)?\b' + name + r'\([^;{]*\)\s*\{', text, re.M)
         if not signature:
             raise ValueError(f'{source}: missing {name}')
         # Labelled blocks also close at column zero. Ignore braces in literals.
@@ -110,6 +110,13 @@ def main():
     strings = 'src/PC/stringed/stringed_hooks.c'
     source = subprocess.check_output([*flags, '-E', '-P', strings], cwd=ROOT, text=True)
     table, = re.findall(r'^languageInfo_t g_languages\[\] = \{.*?^\};', source, re.M | re.S)
+    with (out / 'hud_messages_source.h').open('w') as header:
+        header.writelines(functions(flags, strings, 'SEH_IsJapaneseDoubleByte SEH_IsKoreanDoubleByte '
+                                    'SEH_IsChineseDoubleByte SEH_IsThaiDoubleByte SEH_ReadCharFromString'))
+        header.writelines(functions(flags, 'src/PC/cgame_mp/cg_main_mp.c',
+                                    'CG_ReplaceDirective CG_LocalizeHudElemString CG_TranslateHudElemMessage '
+                                    'CG_SafeTranslateHudElemString'))
+        header.writelines(functions(flags, 'src/PC/cgame_mp/cg_servercmds_mp.c', 'CG_ServerCommandMessage'))
     with (out / 'language_source.h').open('w') as header:
         header.write(table + '\n')
         header.writelines(functions(flags, strings, 'SEH_GetLanguageName SEH_GetLanguageIndexForName '
@@ -127,7 +134,7 @@ def main():
     else:
         flags += ['-fsanitize=address,undefined']
     for test in ('browser/profile_settings', 'browser/server_list', 'browser/host_commands', 'browser/connect_screen',
-                 'browser/download_screen', 'lp64/ui/listbox_test',
+                 'browser/download_screen', 'browser/hud_messages', 'lp64/ui/listbox_test',
                  'browser/listbox_scroll', 'browser/menu_pointer', 'browser/menu_text',
                  'browser/menu_refresh', 'fixes13/locale_fonts', 'browser/language',
                  # export-begin: codx

@@ -573,11 +573,9 @@ test('the panel has a line for every way a page can end its match, and none duri
 });
 // export-end
 
-const shell = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
 function gamePage({origin = 'https://game.example/', home = 'https://game.example/index.html?old=1#home', relay = null, cod2x = false,
                    reloaded, shared = false, saved} = {}) {
-  const block = readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8') +
-    '\n' + shell.slice(shell.indexOf('const hosting = GameStart.installHosting'), shell.indexOf('let connectionState = 0;'));
+  const block = readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8');
   const made = [], running = [], lines = [], left = [], notes = new Map(shared ? [['app:shared', '1']] : []);
   const place = new URL(origin);
   place.replace = url => left.push(url);
@@ -591,8 +589,7 @@ function gamePage({origin = 'https://game.example/', home = 'https://game.exampl
     enableBackgroundHost() {}, connectionState:8, input:{wantsMouse:false}, acceptsGameInput:() => true, leavingPage:false, leavingFor:undefined,
     CoD2GameHost:class { constructor(options) { made.push(options); } serverRunning(value) { running.push(value); } },
     CoD2HostPanel:class { constructor(options) { Object.assign(this, options); } show() {} }};
-  const start = runInNewContext('const connection={get leaving(){return leavingPage;}};' + block +
-    '\n({prepareHosting, localServerState})', context);
+  const start = runInNewContext(block + '\nGameStart.matchHost(globalThis, () => leavingPage, enableBackgroundHost)', context);
   start.prepareHosting();
   return {made, running, lines, left, notes, told, context, start};
 }
@@ -620,8 +617,8 @@ test('the game page hands its server lines to the game and links to the address'
   assert.deepEqual([free(), menu()], [false, true]);
 });
 
-test('a failure opening the match reaches the host and a later start clears it', async () => {
-  const {context,start}=gamePage();
+test('only opening a match shows a sharing error and a successful retry clears it', async () => {
+  const {context,start,made}=gamePage();
   const notice={hidden:true};
   context.document={getElementById:id=>{assert.equal(id,'hostError');return notice;}};
   const failed=Promise.reject(Error('storage denied'));
@@ -630,7 +627,9 @@ test('a failure opening the match reaches the host and a later start clears it',
   await start.localServerState(true);
   assert.equal(notice.hidden,false);
   assert.match(notice.textContent,/Could not share/);
-  context.cod2HostPanel.control.serverRunning=async()=>{};
+  made[0].changed({phase:'open'});
+  assert.equal(notice.hidden,true,'open');
+
   await start.localServerState(false);
   assert.equal(notice.hidden,true);
 });
@@ -956,12 +955,17 @@ test('the log gives way to another page and goes on afterwards', async () => {
   assert.equal(database.opened(), 3);
 });
 
-test('leaving from a card closes the game first, so that the profile is saved', () => {
+test('leaving from a card closes the game first, so that the profile is saved', async () => {
   const link = 'https://game.example/index.html#join=198.51.100.1:28961';
   const {context, lines, left} = gamePage();
   context.cod2HostPanel.leave(link);
   assert.deepEqual([lines, left, context.leavingFor], [[['cod2_web_command', 'quit']], [], link]);
-  assert.match(shell, /location\.replace\(leavingFor \|\| gameLaunch\.home\)/);
+  const moved = [];
+  await runInNewContext(readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8') +
+    '\nGameStart.playerProfile(globalThis).returnHome()', {
+    ...context, isWasmfsBuild:() => true, location:{replace:target => moved.push(target)}
+  });
+  assert.deepEqual(moved, [link]);
   delete context.Module._cod2_web_command;
   context.cod2HostPanel.leave(undefined);
   assert.deepEqual(left, [context.gameLaunch.home]);
@@ -971,32 +975,51 @@ test('a lost server shows its reason only to a player who was on it', () => {
   const block = readFileSync(new URL('../../src/web/game_start.js',import.meta.url),'utf8') + '\nGameStart';
   const run = overrides => {
     const cards = [], calls = [];
+    let losses = 0;
     const context = {voiceInput:{reset() {}}, stopBackgroundClock() {}, localServerRunning:false, failed:false, connectionState:8,
       joinedServer:'198.51.100.1:28961', endedServer:null, transport:{suspended:false, ending:'match'}, gameHost:undefined,
       requestDisconnect:leaving => calls.push(leaving), serverLink:address => 'link:' + address,
       cod2HostPanel:{serverEnded:(...card) => cards.push(card)}, ...overrides};
     const {installConnection} = runInNewContext(block,{window:{addEventListener() {}},setTimeout:()=>0});
-    installConnection({...context,resetVoice(){},lostHost(){},serverEnded:(reason,address)=>cards.push([reason,'link:'+address]),
+    installConnection({...context,resetVoice(){},lostHost(){++losses;},serverEnded:(reason,address)=>cards.push([reason,'link:'+address]),
       engine:{_cod2_web_connection_event:leaving=>calls.push(leaving),_Sys_WebFrame(){}}});
     context.transport.onDisconnect();
-    return [calls.length, cards];
+    return [calls.length, cards, losses];
   };
-  assert.deepEqual(run(), [1, [['match', 'link:198.51.100.1:28961']]]);
-  assert.deepEqual(run({joinedServer:null}), [1, []]);
-  assert.deepEqual(run({connectionState:0}), [0, []]);
-  assert.deepEqual(run({localServerRunning:true}), [0, []]);
-  assert.deepEqual(run({transport:{suspended:true}}), [0, []]);
+  assert.deepEqual(run(), [1, [['match', 'link:198.51.100.1:28961']], 0]);
+  assert.deepEqual(run({joinedServer:null}), [1, [], 0]);
+  assert.deepEqual(run({connectionState:0}), [0, [], 0]);
+  assert.deepEqual(run({localServerRunning:true}), [0, [], 1]);
+  assert.deepEqual(run({transport:{suspended:true}}), [0, [], 0]);
 });
 
 test('the game page tells the panel about every change of the mouse, the connection and the server', () => {
-  assert.match(shell, /showHost\(\) \{ globalThis\.cod2HostPanel\?\.show\(\); \}/);
-  for (const [from, to] of [['clientState: function', 'if (failed) return;'],
-                            ["const revealingGame = overlay", 'canvas.focus()']])
-    assert.match(shell.slice(shell.indexOf(from), shell.indexOf(to, shell.indexOf(from))), /cod2HostPanel\?\.show\(\)/);
-  assert.match(shell, /lostHost\(\) \{ hosting\.control\?\.disconnected\(\); \}/);
-  assert.match(shell.slice(shell.indexOf('gameQuit() {'), shell.indexOf('archiveProgress:')),
-    /cod2HostPanel\?\.remove\(\)[^]*transport\.close\(\)/);
+  const shown = [];
+  const page = {
+    Module:{}, voiceInput:{reset() {}}, enableBackgroundHost() {}, transport:{},
+    canvas:{focus() {}}, overlay:{style:{display:'grid'}}, input:{refreshHiddenCursor() {}},
+    cod2HostPanel:{show() { shown.push(page.overlay.style.display); }},
+  };
+  const report = runInNewContext(readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8') + '\nGameStart.clientState(page)', {page});
+  report(8);
+  assert.deepEqual(shown, ['grid','none']);
+  page.failed = true;
+  report(0);
+  assert.deepEqual(shown, ['grid','none','none']);
+  const calls = [];
+  runInNewContext(readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8') +
+    '\nGameStart.gameQuit(globalThis)', {
+    Module:{}, inputEvents:{abort() {}}, voiceInput:{reset() {}}, connection:{stopBackgroundClock() {}},
+    hosting:{quit() {}}, cod2HostPanel:{remove() { calls.push('remove'); }}, transport:{close() { calls.push('close'); }},
+    document:{getElementById:()=>({})}, canvas:{style:{}}, overlay:{style:{}}, showBar() {}, setMsg() {}
+  });
+  assert.deepEqual(calls, ['remove','close']);
   // A game that stopped by itself leaves no open match either.
-  assert.match(shell.slice(shell.indexOf('function startupError'), shell.indexOf('const needsKey')), /cod2HostPanel\?\.remove\(\)/);
-  assert.match(shell, /Module\.prepareHosting\?\.\(\);[^]*Module\.callMain\(GAME_ARGS\)/);
+  let removed = 0;
+  runInNewContext(readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8') +
+    '\nGameStart.gameFailure(globalThis).startupError("stopped")', {
+    cod2HostPanel:{remove() { removed++; }}, inputEvents:{abort() {}}, overlay:{style:{}}, document:{getElementById:()=>({})},
+    Module:{}, showBar() {}, setMsg() {}
+  });
+  assert.equal(removed, 1);
 });

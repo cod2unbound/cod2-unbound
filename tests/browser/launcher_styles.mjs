@@ -11,6 +11,18 @@ test('launcher screens use the scale and theme, including under variants', () =>
   assert.throws(() => checkSource('src/styles/tokens.css', '--radius: 0.5px'), /pixel length/);
 });
 
+test('game and touch controls use the theme and the spacing scale', () => {
+  const panel = 'src/game/controls.css';
+  for (const value of ['#101510dc', '#faf2ce', 'white', 'rebeccapurple', 'rgb(0 0 0 / 0.45)']) {
+    assert.throws(() => checkSource(panel, 'background: ' + value + ';'), /colour/, value);
+  }
+  for (const value of ['0.0625rem', '1em', '0.82rem', '1px']) {
+    assert.throws(() => checkSource(panel, 'padding: ' + value + ';'), /length/, value);
+  }
+  checkSource(panel, 'padding: --spacing(2); color: var(--color-game-notice-text); background: transparent;');
+  checkSource('src/styles/game-theme.css', '--color-game-notice-surface: #101510dc;');
+});
+
 test('launcher rejects lint and type suppressions even in upstream components and tools', () => {
   for (const [path, directive] of [
     ['src/components/ui/button.tsx', '// @ts-ignore'],

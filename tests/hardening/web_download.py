@@ -278,10 +278,122 @@ def cases(size):
     }
 
 
+def large_downloads(programs, out):
+    """Repeat the 169.84 MiB transfer without a public server or a copy of the map."""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    import tempfile
+    import threading
+
+    size, stop = 178090148, 142826537  # 169.84 and 136.21 MiB on the download screen
+    tag = '"large-test-1"'
+
+    def digest(path):
+        result = hashlib.sha256()
+        with path.open('rb') as data:
+            for chunk in iter(lambda: data.read(256 * 1024), b''):
+                result.update(chunk)
+        return result.hexdigest()
+
+    def one(exe, mode, root, source, expected):
+        requests = []
+        resumed = threading.Event()
+        finished = threading.Event()
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                offset = self.headers.get('Range')
+                requests.append((offset, self.headers.get('If-Range')))
+                begin = stop if offset else 0
+                end = size if offset or mode == 'whole' else stop
+                self.send_response(206 if offset else 200)
+                self.send_header('Content-Length', str(size - begin))
+                self.send_header('Content-Type', 'application/octet-stream')
+                self.send_header('ETag', tag)
+                if offset:
+                    resumed.set()
+                    self.send_header('Content-Range', f'bytes {stop}-{size - 1}/{size}')
+                self.end_headers()
+                if offset and mode == 'abandoned':
+                    finished.wait(45)
+                    return
+                with source.open('rb') as data:
+                    data.seek(begin)
+                    while data.tell() < end:
+                        self.wfile.write(data.read(min(end - data.tell(), 256 * 1024)))
+                    if end == stop and mode == 'pause':
+                        resumed.wait(16)
+                        for chunk in iter(lambda: data.read(256 * 1024), b''):
+                            self.wfile.write(chunk)
+                    if end == stop and mode in ('timeout', 'abandoned'):
+                        resumed.wait(45)
+                    # In the cut case the connection closes here, short of Content-Length.
+
+        output = root / 'large.iwd.tmp'
+        with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
+            thread = threading.Thread(target=server.serve_forever)
+            thread.start()
+            try:
+                url = f'http://127.0.0.1:{server.server_port}/large.iwd'
+                env = {k: v for k, v in os.environ.items() if not k.startswith('WEB_DL_')}
+                env.update(WEB_DL_WATCH=str(stop), no_proxy='127.0.0.1', NO_PROXY='127.0.0.1')
+                env.setdefault('ASAN_OPTIONS', 'detect_leaks=0')
+                result = subprocess.run([exe, url, output, str(size), '90'], text=True, capture_output=True,
+                                        env=env, timeout=100, check=True)
+            finally:
+                resumed.set()
+                finished.set()
+                server.shutdown()
+                thread.join()
+        print(f'{exe.name} {mode} {requests}', result.stdout, sep='\n', flush=True)
+        assert not result.stderr, result.stderr
+        wanted = [(None, None)]
+        if mode in ('cut', 'timeout', 'abandoned'):
+            wanted.append((f'bytes={stop}-', tag))
+        assert requests == wanted, requests
+        if mode in ('pause', 'timeout', 'abandoned'):
+            calls, ms = map(int, re.search(r'WATCH calls=(\d+) ms=(\d+)', result.stdout).groups())
+            assert calls > 100 and ms >= (15000 if mode == 'pause' else 29000), (calls, ms)
+        if mode == 'abandoned':
+            assert 'status=failed ' in result.stdout and 'reason=no data for 30 seconds' in result.stdout
+            assert 'in_progress=0 ' in result.stdout and not output.exists()
+            assert 60000 <= ms < 75000, ms
+            print(f'PASS {exe.name} returned failure to client after {ms} ms', flush=True)
+            return
+        assert 'status=done ' in result.stdout and f'count={size} ' in result.stdout
+        assert output.stat().st_size == size and digest(output) == expected
+        output.unlink()
+        print(f'PASS {exe.name} {mode}: {size} bytes, sha256 {expected}', flush=True)
+
+    with tempfile.TemporaryDirectory(dir=out) as folder:
+        root = Path(folder)
+        source = root / 'source.iwd'
+        # One stored entry. Measure the ZIP headers first, then stream the payload.
+        name = 'large/data.bin'
+        with zipfile.ZipFile(source, 'w') as archive:
+            archive.writestr(name, b'')
+        remaining = size - source.stat().st_size
+        chunk = bytes(range(256)) * 1024
+        with zipfile.ZipFile(source, 'w') as archive, archive.open(zipfile.ZipInfo(name), 'w') as data:
+            while remaining:
+                n = min(len(chunk), remaining)
+                data.write(chunk[:n])
+                remaining -= n
+        assert source.stat().st_size == size
+        expected = digest(source)
+        for exe in programs.values():
+            for mode in ('whole', 'pause', 'cut', 'timeout', 'abandoned'):
+                one(exe, mode, root, source, expected)
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--build', type=Path, required=True, help='a configured COD2_X64 build directory')
     parser.add_argument('--baseline', help='compile dl_main.c from this local git commit')
+    parser.add_argument('--large', action='store_true', help='169.84 MiB whole, paused, cut and timed out')
     parser.add_argument('--case', action='append', help='run only these cases')
     parser.add_argument('--projection', action='append', choices=PROJECTIONS)
     parser.add_argument('--output', type=Path, help='folder for objects, files and the result (default: in the build)')
@@ -342,6 +454,8 @@ def main():
                        check=True)
         programs[projection] = exe
 
+    if args.large:
+        return large_downloads(programs, out)
     cert, key = certificate(out)
     victim_bytes = b'a file of the player\'s own, outside the download\n'
     outside = out / 'elsewhere'

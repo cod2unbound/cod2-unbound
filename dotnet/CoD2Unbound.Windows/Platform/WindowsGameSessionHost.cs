@@ -50,6 +50,8 @@ internal sealed class WindowsGameSessionHost(WindowsEngineInventory inventory, I
             int? monitor = display?.Monitor.ToString(System.Globalization.CultureInfo.InvariantCulture) == requestedMonitor ? null : display?.Monitor;
             if (request.Studio is { } loadout && (adjusted.HasValue || monitor.HasValue))
                 studio.ProtectLaunchDisplay(loadout.ProfileId, adjusted, monitor);
+            // The start lease is held. Prepare only the private client home, never a server or the game data.
+            Cod2xFiles.Prepare(new WindowsCod2xStorage(home, request.DataPath), request.Edition, request.DataPath);
             reserving = true;
             return new Reservation(this, plan, lease, profileLease, studio, saveIntro);
         }

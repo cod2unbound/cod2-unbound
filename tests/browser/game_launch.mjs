@@ -5,7 +5,7 @@ import {runInNewContext} from 'node:vm';
 import assert from 'node:assert/strict';
 
 const load = name => readFileSync(new URL('../../src/web/' + name, import.meta.url), 'utf8');
-const shell = load('shell.html');
+const reportClient = load('game_start.js') + '\n({clientState:GameStart.clientState(globalThis)})';
 const storage = () => {
   const values = new Map();
   return {getItem:k => values.get(k) ?? null, setItem:(k,v) => values.set(k,v), removeItem:k => values.delete(k)};
@@ -183,11 +183,10 @@ test('rejects command separators and malformed destinations before navigating', 
 });
 
 test('Join shows the connection stage on the starting card until play begins', () => {
-  const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
   const details = [], messages = [];
   const asked = [];
   const card = {active:true, waiting(detail, forKey) { details.push(detail); if (forKey) asked.push(detail); }, close() { this.active = false; }};
-  const client = runInNewContext('({' + state + '})', {Module:{}, gameLaunch:null, joinedServer:null, failed:false,
+  const client = runInNewContext(reportClient, {Module:{}, gameLaunch:null, joinedServer:null, failed:false,
     cod2StartCard:card, setMsg:text => messages.push(text), enableBackgroundHost() {}, transport:{workerRoute:{}},
     voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{display:'none'}}});
   // The server can request authorization without advancing past CA_CONNECTING.
@@ -206,13 +205,12 @@ test('Join shows the connection stage on the starting card until play begins', (
 });
 
 test('a server that needs PunkBuster is named on the starting card, with its own words, and the game is closed', () => {
-  const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
-  const refusal = shell.slice(shell.indexOf("    let refusalWords = ''"), shell.indexOf('    function startupError('));
+  const refusal = load('game_start.js') + '\nObject.assign(globalThis,GameStart.serverFailure(globalThis,startupError));';
   const words = 'PunkBuster must be Enabled before joining this server. PunkBuster can be Enabled/Disabled in the Multiplayer Options menu.';
   const run = ({link = {address: '192.0.2.1:28960'}, active = true, needs = true, late = false} = {}) => {
     const shown = {}, commands = [], failures = [];
     const card = {active, send: patch => Object.assign(shown, patch), close() { this.active = false; }};
-    const page = runInNewContext(refusal + ';({hearRefusal, ' + state + '})', {Module:{}, gameLaunch:link, joinedServer:null, failed:false,
+    const page = runInNewContext(refusal + '({hearRefusal, clientState:GameStart.clientState(globalThis)})', {Module:{}, gameLaunch:link, joinedServer:null, failed:false,
       cod2StartCard:card, startCard:card, startupError:(...args) => failures.push(args), gameCommand:line => commands.push(line),
       enableBackgroundHost() {}, transport:{workerRoute:{}}, voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{display:'grid'}},
       input:{refreshHiddenCursor() {}}});
@@ -238,7 +236,7 @@ test('a server that needs PunkBuster is named on the starting card, with its own
 
 test('a server that goes on asking for the CD key leads to another key after 20 seconds, and to nothing once it goes on', t => {
   t.mock.timers.enable({apis:['setTimeout']});
-  const source = shell.slice(shell.indexOf('const startCard = globalThis.cod2StartCard'), shell.indexOf('    function setMsg('));
+  const source = load('game_start.js') + '\nconst startCard = new GameStart.LaunchCard();';
   const open = () => {
     const shown = {};
     const card = runInNewContext(source + '\nstartCard', {setTimeout, clearTimeout, console:{error() {}},
@@ -270,7 +268,7 @@ test('a server that goes on asking for the CD key leads to another key after 20 
 
 test('a guest learns that the game\u2019s key server is silent, only from the relay and only while it is', async t => {
   t.mock.timers.enable({apis:['setTimeout']});
-  const source = shell.slice(shell.indexOf('const startCard = globalThis.cod2StartCard'), shell.indexOf('    function setMsg('));
+  const source = load('game_start.js') + '\nconst startCard = new GameStart.LaunchCard();';
   const tick = async ms => { t.mock.timers.tick(ms); for (let i=0; i<9; ++i) await Promise.resolve(); };
   const open = () => {
     const shown = {};
@@ -322,13 +320,12 @@ test('a guest learns that the game\u2019s key server is silent, only from the re
 });
 
 test('only a guest whose server has said nothing yet asks about the key server, with the server\u2019s address', async () => {
-  const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
   const given = [], asked = [];
   const context = {Module:{}, gameLaunch:{address:'192.0.2.1:28961'}, joinedServer:null, failed:false, setMsg() {}, enableBackgroundHost() {},
     cod2StartCard:{active:true, waiting:(_detail, forKey, askKeys) => given.push([forKey, askKeys]), close() {}},
     transport:{workerRoute:{}, keyServer:async address => { asked.push(address); return 'silent'; }},
     voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{display:'none'}}};
-  const client = runInNewContext('({' + state + '})', context);
+  const client = runInNewContext(reportClient, context);
   client.clientState(3, null, false);
   client.clientState(3, null, false, false, null, null, true);
   client.clientState(4, null, false);
@@ -339,8 +336,72 @@ test('only a guest whose server has said nothing yet asks about the key server, 
   assert.deepEqual(asked, ['192.0.2.1:28961']);
 });
 
+test('a hidden panel remembers its newest state without rendering under the game or Home', () => {
+  const renders = [], frames = [];
+  let covered = true, observe;
+  const overlay = {style:{}};
+  const source = load('game_start.js') + '\nGameStart';
+  const {panelUpdates, LaunchCard} = runInNewContext(source, {
+    document:{documentElement:{classList:{contains:()=>covered}}},
+    requestAnimationFrame() { /* No paint until the next input. */ },
+    setTimeout(fn,delay) {assert.equal(delay,16);frames.push(fn);},
+    MutationObserver:class {constructor(fn){observe=fn;} observe(){}},
+  });
+  const update = panelUpdates(overlay, patch=>renders.push({...patch}));
+  const card = new LaunchCard(), percentages = [];
+  Object.assign(card, {frame:{}, target:{update:({progress})=>percentages.push(Math.round(progress*100))}});
+  for(let i=1;i<=10000;i++){
+    update({percent:i/100, file:'file '+i});
+    card.progress(i/10000);
+  }
+  assert.deepEqual(percentages,Array.from({length:97},(_,i)=>i+1));
+  assert.deepEqual([frames,renders],[[],[]]);
+  overlay.style.display='none';
+  covered=false;
+  observe();
+  assert.equal(renders.length,0);
+  overlay.style.display='grid';
+  observe();
+  assert.deepEqual(renders,[{percent:100,file:'file 10000'}]);
+  update({percent:1});
+  update({percent:2});
+  assert.equal(frames.length,1);
+  frames.shift()();
+  assert.deepEqual(renders.at(-1),{percent:2});
+  update({error:true,message:'Failed'});
+  assert.deepEqual(renders.at(-1),{error:true,message:'Failed'});
+});
+
+test('a late response from the previous start cannot close the next card or give it an old failure', () => {
+  const frames = [];
+  const {LaunchCard} = runInNewContext(load('game_start.js')+'\nGameStart', {
+    clearTimeout, URL, console:{error() {}},
+    document:{
+      documentElement:{classList:{add(){},remove(){}}},
+      body:{append:frame=>frames.push(frame)},
+      createElement:()=>({addEventListener(_,listener){this.load=listener;},remove(){}}),
+    },
+  });
+  const card = new LaunchCard();
+  card.open(home);
+  card.fail('Old error');
+  card.close();
+  card.open(home);
+  frames[0].load();
+  assert(card.active);
+  const updates = [];
+  frames[1].contentWindow = {cod2Start:{update:patch=>updates.push({...patch})}};
+  frames[1].load();
+  assert.deepEqual(updates,[{}]);
+  card.close();
+  card.open(home);
+  Object.defineProperty(frames[2],'contentWindow',{get(){throw Error('Unavailable');}});
+  frames[2].load();
+  assert(!card.active);
+});
+
 test('a key pressed in the game page reaches the starting card, and the game only gets what the card leaves', () => {
-  const source = shell.slice(shell.indexOf('const startCard = globalThis.cod2StartCard'), shell.indexOf('    function setMsg('));
+  const source = load('game_start.js') + '\nconst startCard = new GameStart.LaunchCard();';
   const card = runInNewContext(source + '\nstartCard', {setTimeout, clearTimeout, console,
     document:{documentElement:{classList:{remove() {}}}}});
   const press = key => {
@@ -366,8 +427,7 @@ test('a key pressed in the game page reaches the starting card, and the game onl
 test('only active matches contribute to a bounded, per-edition recent list', () => {
   const {page} = tab();
   const GameLaunch = page();
-  const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
-  const client = runInNewContext('({' + state + '})', {GameLaunch, Module:{}, gameLaunch:{}, joinedServer:null, failed:false,
+  const client = runInNewContext(reportClient, {GameLaunch, Module:{}, gameLaunch:{}, joinedServer:null, failed:false,
     enableBackgroundHost() {}, transport:{}, voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{display:'none'}}});
   client.clientState(3, '192.0.2.1:1234');
   client.clientState(8, null);
@@ -382,14 +442,14 @@ test('only active matches contribute to a bounded, per-edition recent list', () 
 });
 
 test('Quit awaits the last profile write and offers a retry on storage failure', async () => {
-  const block = shell.slice(shell.indexOf('function finishConfigImport'), shell.indexOf('var homeReady'));
+  const block = load('game_start.js') + '\nGameStart.playerProfile(globalThis).returnHome';
   for (const wasmfs of [false,true]) {
     const retry = {};
-    let moved, finish;
+    let moved, finish, writes = 0;
     const ctx = {gameLaunch:{home}, Module:{}, isWasmfsBuild:() => wasmfs,
-      FS:{syncfs(read,cb) { assert(!read); finish = cb; }},
-      setMsg() {}, document:{getElementById:() => retry}, location:{replace(url) { moved = url; }}};
-    const quit = runInNewContext(block + '\nreturnHome', ctx);
+      FS:{syncfs(read,cb) { assert(!read); ++writes; finish = cb; }},
+      setMsg() {}, document:{querySelector:() => retry}, location:{replace(url) { moved = url; }}};
+    const quit = runInNewContext(block, ctx);
     const pending = quit();
     if (wasmfs) {
       // Both WasmFS builds write directly to OPFS.
@@ -400,24 +460,46 @@ test('Quit awaits the last profile write and offers a retry on storage failure',
       finish(Error('storage full'));
       await pending;
       assert(!moved && retry.hidden === false);
-      const next = retry.onclick();
-      finish();
+      retry.onclick();
+      const next = quit();
+      retry.onclick();
+      assert.equal(writes, 2, 'two clicks must not start overlapping profile writes');
+      finish(Error('still full'));
       await next;
+      assert(!moved && retry.hidden === false);
+      retry.onclick();
+      assert.equal(writes, 3);
+      finish();
+      await quit();
     }
     assert.equal(moved, home);
   }
 });
 
+test('a session report failure does not send a saved profile back to Retry Save', async () => {
+  const block = load('game_start.js') + '\nGameStart.playerProfile(globalThis).returnHome';
+  const messages = [], warnings = [], moved = [];
+  const quit = runInNewContext(block, {
+    gameLaunch:{home}, Module:{async gameClosed() { throw Error('diagnostics unavailable'); }},
+    isWasmfsBuild:() => true, setMsg:text => messages.push(text), document:{querySelector:() => ({})},
+    console:{warn:message => warnings.push(message)}, location:{replace:url => moved.push(url)},
+  });
+  await quit();
+  assert.deepEqual(moved, [home]);
+  assert.deepEqual(messages, []);
+  assert.equal(warnings.length, 1);
+});
+
 test('the actual shell passes Join to callMain once, after startup settings', async () => {
-  const block = shell.slice(shell.indexOf('async function startGame()'), shell.indexOf('// ---- Buttons'));
+  const block = load('game_start.js');
   for (const address of [null, '192.0.2.1:28960']) {
     const {page} = tab();
     page().launch(address);
     const calls = [];
-    const start = runInNewContext(block + '\nstartGame', {
+    const start = runInNewContext(block + '\n() => GameStart.startGame(globalThis)', {
       started:false, transport:{}, GameConfig:{pending:() => null}, gameLaunch:page().prepare(), document:{getElementById:() => ({})},
-      canvas:{style:{}}, fileLine:{}, showBar() {}, setMsg() {}, requestAnimationFrame:cb => cb(),
-      opfsHome:null, hasActiveProfile:async () => true, placeCod2xFiles:async () => {}, watchDisplayRate() {}, watchCanvasSize() {}, playerKeys:{load:async () => null},
+      canvas:{style:{}}, showLoading() {}, showBar() {}, setMsg() {}, requestAnimationFrame:cb => cb(),
+      profile:{home:null}, hasActiveProfile:async () => true, watchDisplayRate() {}, watchCanvasSize() {}, playerKeys:{load:async () => null},
       GAME_ARGS:[], FS:{chdir() {}}, FS_BASEPATH:'/cod2', Module:{callMain:args => { assert.equal(page().prepare(),null); calls.push([...args]); }},
     });
     await start();
@@ -427,24 +509,24 @@ test('the actual shell passes Join to callMain once, after startup settings', as
 });
 
 test('the game puts an old choice back first, runs the advanced binds and stops when its own choice is gone', async () => {
-  const block = shell.slice(shell.indexOf('async function startGame()'), shell.indexOf('// ---- Buttons'));
+  const block = load('game_start.js');
   const loadout = 'b4b84cc0-3b2a-489e-a80c-36ffef482b56';
   for (const [chosen, stands] of [[undefined, false], [loadout, true], [loadout, false]]) {
     const {page} = tab();
     page().launch('192.0.2.1:28960', {}, '', undefined, undefined, undefined, undefined, chosen);
     const order = [], errors = [];
-    const start = runInNewContext(block + '\nstartGame', {
+    const start = runInNewContext(block + '\n() => GameStart.startGame(globalThis)', {
       started:false, transport:{}, GameConfig:{pending:() => null}, gameLaunch:page().prepare(), document:{getElementById:() => ({})},
-      canvas:{style:{}}, fileLine:{}, showBar() {}, setMsg() {}, requestAnimationFrame:cb => cb(), console:{error() {}},
-      Cod2Fs:{settleConnection:async (_, keep) => { order.push(['settle',keep]); return stands; }, settleWatched:async (_, keep) => !!keep, advancedBinds:async () => { order.push('binds'); return 'cs_ab.cfg'; }},
-      opfsHome:{}, hasActiveProfile:async () => { order.push('profile'); return true; }, placeCod2xFiles:async () => {}, watchDisplayRate() {}, watchCanvasSize() {}, playerKeys:{load:async () => null},
+      canvas:{style:{}}, showLoading() {}, showBar() {}, setMsg() {}, requestAnimationFrame:cb => cb(), console:{error() {}},
+      installFiles:[], Cod2Fs:{cod2xFiles:{async place() {}},settleConnection:async (_, keep) => { order.push(['settle',keep]); return stands; }, settleWatched:async (_, keep) => !!keep, advancedBinds:async () => { order.push('binds'); return 'cs_ab.cfg'; }},
+      profile:{home:{}}, hasActiveProfile:async () => { order.push('profile'); return true; }, watchDisplayRate() {}, watchCanvasSize() {}, playerKeys:{load:async () => null},
       startupError:error => errors.push(error.message),
-      GAME_ARGS:[], FS:{chdir() {}}, FS_BASEPATH:'/cod2', Module:{callMain:args => order.push([...args])},
+      GAME_ARGS:[], FS:{chdir() {}}, FS_BASEPATH:'/cod2', Module:{prepareHosting:() => order.push('host'), callMain:args => order.push([...args])},
     });
     await start();
     const gone = chosen && !stands;
     assert.deepEqual(order, gone ? [['settle',chosen]] :
-      [['settle',chosen], 'profile', 'binds', ['+set','com_introPlayed','1','+exec','cs_ab.cfg','+connect','192.0.2.1:28960']]);
+      [['settle',chosen], 'profile', 'binds', 'host', ['+set','com_introPlayed','1','+exec','cs_ab.cfg','+connect','192.0.2.1:28960']]);
     assert.deepEqual(errors, gone ? ['The loadout chosen for this server is gone. Join again from the launcher.'] : []);
   }
 });
@@ -491,8 +573,7 @@ test('Jump back in follows the last active map and mode on the same server after
     launcher.launch(address,{},edition);
     const GameLaunch = page();
     const gameLaunch = GameLaunch.consume();
-    const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
-    const client = runInNewContext('({' + state + '})', {GameLaunch, Module:{}, gameLaunch, failed:false,
+    const client = runInNewContext(reportClient, {GameLaunch, Module:{}, gameLaunch, failed:false,
       enableBackgroundHost() {}, transport:{}, voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{display:'none'}}});
     const report = (state,map,mode) => client.clientState(state,address,false,false,map,mode);
     report(8,'mp_brecourt','tdm');
@@ -509,7 +590,6 @@ test('Jump back in follows the last active map and mode on the same server after
 
 test('after a second admission Recent uses the active peer without borrowing the selected listing', () => {
   const first = '127.0.0.1:28960', second = '127.0.0.1:28961';
-  const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
   for (const edition of ['stock','cod2x']) for (const cached of [false,true]) {
     const {page,localStorage,location} = tab();
     const launcher = page(), key = launcher.scope + 'recentInfo';
@@ -519,7 +599,7 @@ test('after a second admission Recent uses the active peer without borrowing the
     launcher.launch(first,{},edition);
     const GameLaunch = page(), gameLaunch = GameLaunch.consume();
     assert.equal(gameLaunch.args.at(-1),first);
-    const client = runInNewContext('({' + state + '})', {GameLaunch, gameLaunch, Module:{}, failed:false,
+    const client = runInNewContext(reportClient, {GameLaunch, gameLaunch, Module:{}, failed:false,
       joinedServer:null, performance, enableBackgroundHost() {}, transport:{}, voiceInput:{reset() {}},
       canvas:{focus() {}}, overlay:{style:{display:'none'}}});
     client.clientState(8,first,false,false,original.map,original.mode);
@@ -1124,7 +1204,7 @@ test('startup checks thread isolation and WebGL before fetching the engine or co
 });
 
 test('only the verified engine can report a runtime exception before startup', () => {
-  const code = shell.slice(shell.indexOf("window.addEventListener('error'"), shell.indexOf('    const shaderResults'));
+  const code = load('game_start.js') + '\nGameStart.watchErrors(globalThis,startupError)';
   let handler;
   const messages = [];
   const window = {Module:{mainScriptUrlOrBlob:'blob:game'}, addEventListener(type, cb) {
@@ -1138,10 +1218,14 @@ test('only the verified engine can report a runtime exception before startup', (
   assert.deepEqual(messages,[]);
   handler({target:window, filename:'blob:game', error});
   assert.deepEqual(messages,[error]);
+  handler({target:{nodeType:1, namespaceURI:'http://www.w3.org/1999/xhtml', localName:'script'}});
+  assert.match(messages[1], /Could not load the game files/);
 });
 
+const failureCode = load('game_start.js') + '\nconst {startupError, startupMessage, folderMessage} = GameStart.gameFailure(globalThis);\n';
+
 test('fatal startup offers a reload and distinguishes memory from permanent storage', () => {
-  const code = shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    const loadError'));
+  const code = failureCode;
   for (const [failure, expected] of [[new DOMException('Full','QuotaExceededError'),/storage is full/],
       [new Error("Failed to execute 'write' on 'FileSystemSyncAccessHandle': No space available for this operation"),/storage is full/],
       ["Error during initialization:\nCan't create dvar 'example': 1280 dvars already exist\n",/too many settings for Original 1\.3.*smaller config/],
@@ -1171,11 +1255,10 @@ test('fatal startup offers a reload and distinguishes memory from permanent stor
   }
 });
 
-const startupMessageCode = shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    // The browser made no file.'));
 // export-begin: app
 test('a large shared profile offers the other edition without exposing a setting name', () => {
   const error = "Error during initialization:\nCan't create dvar 'example': 1280 dvars already exist\n";
-  const show = scope => runInNewContext(startupMessageCode + '\nstartupMessage(error)', {
+  const show = scope => runInNewContext(failureCode + '\nstartupMessage(error)', {
     error,gameLaunch:{home,scope},GameLaunch:{scope:'cod2:/stock/:'}
   });
   assert.doesNotMatch(show('cod2:/stock/:'),/CoD2x/);
@@ -1184,8 +1267,16 @@ test('a large shared profile offers the other edition without exposing a setting
 });
 // export-end
 
+test('an exception without a message still replaces startup progress with an error', () => {
+  for (const error of [new Error(),new DOMException('', 'NotReadableError')]) {
+    const message = runInNewContext(failureCode + '\nstartupMessage(error)', {error});
+    assert.equal(message, String(error));
+    assert.ok(message);
+  }
+});
+
 test('a start that can keep no file says whether the disk is full, never the browser\u2019s own words', async () => {
-  const code = shell.slice(shell.indexOf('    // The browser made no file.'), shell.indexOf('    const loadError'));
+  const code = failureCode;
   const full = 'This browser has no room left for CoD2 Unbound. Free some space on this computer, then launch again.';
   const other = 'This browser didn\u2019t let CoD2 Unbound save files. Close other tabs with it, or restart the browser, then launch again.';
   for (const [name, left, expected] of [['NotAllowedError', 'room', full], ['UnknownError', 'room', full],
@@ -1194,7 +1285,7 @@ test('a start that can keep no file says whether the disk is full, never the bro
     const said = [], cards = [], record = [], retry = {hidden:true};
     let due;
     const reason = new DOMException('Permission denied', name);
-    runInNewContext(startupMessageCode + code + '\nstartupError(reason)', {
+    runInNewContext(code + '\nstartupError(reason)', {
       reason, inputEvents:{abort() {}}, voiceInput:null, failed:false, overlay:{style:{}}, console:{error() {}},
       cod2StartCard:{fail(text, setup, server) { cards.push([text, setup]); assert.equal(server, undefined); }}, Module:{gameWrote:line => record.push(line)},
       Cod2Fs:{refusedStorage:() => true, tryStorage:() => left === 'never' ? new Promise(() => {}) : Promise.resolve(left)},
@@ -1212,7 +1303,7 @@ test('a start that can keep no file says whether the disk is full, never the bro
 
 // export-begin: app
 test('a chosen folder that is gone says so and where to choose it again, and a full disk is not blamed on it', async () => {
-  const code = shell.slice(shell.indexOf('    // The browser made no file.'), shell.indexOf('    function startupError('));
+  const code = failureCode;
   const gone = 'CoD2 Unbound can\u2019t open your Call of Duty 2 folder any more. Choose it again in Settings \u203a Game Data \u203a Set Up Again, then launch again.';
   const files = 'Your game files could not be read. ';
   for (const [reason, opens, left, expected, setup] of [
@@ -1224,7 +1315,7 @@ test('a chosen folder that is gone says so and where to choose it again, and a f
     [new Error('That folder does not look like a CoD2 install.'), true, 'fine', files + 'That folder does not look like a CoD2 install.', false],
   ]) {
     const record = [];
-    const told = await runInNewContext(startupMessageCode + code + '\nfolderMessage(reason, {})', {
+    const told = await runInNewContext(code + '\nfolderMessage(reason, {})', {
       reason, DOMException, console:{error() {}}, setTimeout, Module:{gameWrote:line => record.push(line)}, crossOriginIsolated:true,
       Cod2Fs:{refusedStorage:({name}) => name === 'NotAllowedError', tryStorage:async () => left, folderOpens:async () => opens},
     });
@@ -1239,7 +1330,7 @@ test('a chosen folder that is gone says so and where to choose it again, and a f
 // export-end
 
 test('a game that stops after it started leaves the flag Home reads, once, and a failed start does not', () => {
-  const code = shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    const loadError'));
+  const code = failureCode;
   for (const started of [true, false]) {
     const stored = new Map();
     runInNewContext(code + '\nstartupError(new Error("Checksum mismatch"))', {
@@ -1254,7 +1345,7 @@ test('a game that stops after it started leaves the flag Home reads, once, and a
 });
 
 test('a game that only lacks a CD key says so to Home, and is no crash', () => {
-  const code = shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    const loadError'));
+  const code = failureCode;
   // The engine hands over its sentence in the player's language, and says apart from it that the key is missing.
   for (const [reason, noKey, mark, end] of [['EXE_ERR_INVALID_CD_KEY', false, 'key', 'closed'],
       ['Error during initialization:\nA sentence in any language\n', true, 'key', 'closed'], ['Checksum mismatch', false, '1', 'stopped']]) {
@@ -1271,15 +1362,14 @@ test('a game that only lacks a CD key says so to Home, and is no crash', () => {
 });
 
 test('a saved server that the game came up without says so on the starting card, and the player who ended one hears nothing', () => {
-  const failure = shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    const loadError'));
-  const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
-  const frame = load('game_start.js') + '\nconst {backgroundFrameComplete}=GameStart.installConnection({engine:Module,transport});';
+  const failure = failureCode + 'Object.assign(globalThis,GameStart.serverFailure(globalThis,startupError));';
+  const frame = 'const {backgroundFrameComplete}=GameStart.installConnection({engine:Module,transport});';
   const start = ({server = {start:true}, idle = true} = {}) => {
     const cards = [], ends = [], lines = [], stored = new Map(), overlay = {style:{display:'grid'}}, timers = [], leaving = [];
     const saved = {idle, missing:server.map, server:{name:'LAN night'}, log:['one', 'two'], failed() { this.idle = false; return server; }};
     let asked = 0;
     const module = {gameClosed() { ends.push('closed'); }, gameStopped() { ends.push('stopped'); }, _Sys_WebFrame() { ++asked; }};
-    const page = runInNewContext(failure + '\n' + frame + '\n({startupError, serverStuck, ...{backgroundFrameComplete,' + state + '}})', {
+    const page = runInNewContext(failure + '\n' + frame + '\n({startupError, serverStuck, backgroundFrameComplete, clientState:GameStart.clientState(globalThis)})', {
       inputEvents:{abort() {}}, voiceInput:{reset() {}}, overlay, hostedHostRelay:'', enableBackgroundHost() {}, transport:{}, canvas:{focus() {}},
       failed:false, connectionState:0, joinedServer:null, document:{getElementById:() => ({})}, showBar() {}, setMsg() {}, console:{error() {}},
       Module:module, GameLaunch:{},
@@ -1296,7 +1386,7 @@ test('a saved server that the game came up without says so on the starting card,
       timers.splice(0).forEach(fn => fn());
       if (answers && asked > before) page.backgroundFrameComplete();
     };
-    return {page, cards, ends, lines, stored, overlay, saved, report, tick, leave:() => leaving.forEach(fn => fn())};
+    return {page, cards, ends, lines, stored, overlay, saved, report, tick, asked:() => asked, leave:() => leaving.forEach(fn => fn())};
   };
   const told = {called:'LAN night', log:'one\ntwo\n'};
 
@@ -1348,11 +1438,13 @@ test('a saved server that the game came up without says so on the starting card,
   canceled.leave();
   for (let half = 0; half < 3; half++) canceled.tick();
   assert.deepEqual([canceled.cards, canceled.lines, canceled.saved.idle], [[], [], true]);
+  assert.equal(canceled.asked(),9,'a canceled server start must not schedule another engine frame');
   const broken = start();
   broken.report(0);
   broken.page.startupError('Aborted(Cannot enlarge memory arrays)');
   for (let half = 0; half < 12; half++) broken.tick();
   assert.deepEqual([broken.cards.length, broken.lines], [1, []]);
+  assert.equal(broken.asked(), 0, 'a fatal error cancels the pending frame request');
 
   // The map is damaged: the engine ends the start with an error of its own.
   const damaged = start();
@@ -1385,13 +1477,16 @@ test('a saved server that the game came up without says so on the starting card,
 });
 
 test('Save Log keeps only bounded, fixed startup events and waits for a click', async () => {
-  const code = shell.slice(shell.indexOf('    const engineRecord ='), shell.indexOf('    function showBar('));
+  const code = load('game_start.js') + `
+    const {setMsg} = GameStart.installStatus({
+      engineRecord:'test',card:{active:false},showLoading,runtimeReady,started
+    });`;
   const button = {hidden:true};
-  let saved, clicks = 0, revoked;
+  let saved, clicks = 0, revoked, words;
   const link = {click() { ++clicks; }};
   const setMsg = runInNewContext(code + '\nsetMsg', {
     document:{querySelector:() => ({content:'test'}), getElementById:() => button, createElement:() => link},
-    msgEl:{}, runtimeReady:true, started:false, performance:{now:() => 23}, Blob,
+    showLoading({error, message}) {button.hidden=!error; words=message;}, runtimeReady:true, started:false, performance:{now:() => 23}, Blob,
     URL:{createObjectURL(blob) { saved = blob; return 'blob:test'; }, revokeObjectURL(url) { revoked = url; }},
     setTimeout:callback => callback()
   });
@@ -1401,6 +1496,10 @@ test('Save Log keeps only bounded, fixed startup events and waits for a click', 
     setMsg('Could not download private file', true);
   }
   setMsg('Unknown error with private values', true);
+  setMsg('Download failed for /private/game.iwd (HTTP 503).', true);
+  assert.equal(words, 'We couldn’t download a game file. Check your connection and reload.');
+  setMsg('Could not check the game build. Reload to try again.', true);
+  assert.equal(words, 'We couldn’t check the game’s version. Reload to try again.');
   assert.equal(button.hidden, false);
   assert.equal(saved, undefined);
   button.onclick();
@@ -1410,8 +1509,10 @@ test('Save Log keeps only bounded, fixed startup events and waits for a click', 
   const lines = (await saved.text()).trim().split('\n');
   assert.equal(lines.length, 36);
   assert.ok(lines.every(line => !line.includes('private')));
-  assert.equal(lines.at(-2), '23 ms  error - download');
-  assert.equal(lines.at(-1), '23 ms  error - other');
+  assert.equal(lines.at(-4), '23 ms  error - download');
+  assert.equal(lines.at(-3), '23 ms  error - other');
+  assert.equal(lines.at(-2), '23 ms  error - Game archive HTTP 503');
+  assert.equal(lines.at(-1), '23 ms  error - Game version check failed');
 });
 
 test('invites accept one game server and an optional validated player name', () => {
@@ -1555,8 +1656,7 @@ test('a loadout chosen for one server travels with a join and never with a plain
 });
 
 test('the game page keeps the words from before the record was there, and plays on without a record', async () => {
-  const code = shell.slice(shell.indexOf('    function keepRecord('), shell.indexOf('    // export-end', shell.indexOf('    function keepRecord(')))
-    .replace('import(new URL(', 'load(new URL(');
+  const code = load('game_start.js');
   const run = async load => {
     const calls = [], Module = {};
     class CoD2GameRecord {
@@ -1566,7 +1666,7 @@ test('the game page keeps the words from before the record was there, and plays 
       stopped(reason, extended) { calls.push([reason, extended]); }
       async closed() { calls.push('closed'); }
     }
-    runInNewContext(code + '\nkeepRecord()', {Module, URL, CoD2GameRecord, load, gameLaunch:{home:'http://127.0.0.1/', scope:'cod2:/:'}});
+    runInNewContext(code + '\nGameBrand.keepRecord(Module,gameLaunch,load)', {Module, URL, CoD2GameRecord, load, gameLaunch:{home:'http://127.0.0.1/', scope:'cod2:/:'}});
     Module.gameWrote('early');
     await new Promise(done => setTimeout(done));
     return {calls, Module};

@@ -6,8 +6,6 @@ import shutil
 import stat
 
 HERE = Path(__file__).resolve().parent
-CONTROLLER = ('play.py', 'window.py', 'progress.py', 'sweep.py', 'calls_data.py',
-              'vehicle_data.py', 'vehicle_window.py', 'fight.gsc')
 LIBRARY = {'macos': 'campaign/libcampaign_vm.dylib', 'windows': 'libcampaign_vm.dll',
            'linux': 'campaign/libcampaign_vm.so'}
 
@@ -17,11 +15,9 @@ def install(build, output, system):
     if output.name != 'Campaign':
         raise ValueError('Choose a new Campaign folder in the test package.')
     suffix = '.exe' if system == 'windows' else ''
-    programs = [name+suffix for name in ('campaign_client', 'campaign/campaign_menu',
-                                         'campaign/campaign_progress')]
+    programs = ['campaign_client'+suffix, 'campaign/campaign'+suffix]
     files = [(build/name, name, 0o755) for name in programs + [LIBRARY[system]]]
-    files += [(HERE/name, 'tools/campaign/'+name, 0o644) for name in CONTROLLER]
-    files.append((HERE.parent/'game_data.py', 'tools/game_data.py', 0o644))
+    files.append((HERE/'fight.gsc', 'campaign/fight.gsc', 0o644))
     for source, _, _ in files:
         info = source.lstat()
         if not stat.S_ISREG(info.st_mode) or not info.st_size:

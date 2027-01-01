@@ -1955,12 +1955,16 @@ qboolean UI_IsFullscreen(void)
 
 static int UI_ReadableSizeFraction(int value, unsigned int mask, int shift)
 {
+#if COD2_RECONCILED
+    return (int)(((value & mask) * 100ULL) >> shift);
+#else
     int product = (int)((unsigned int)(value & (int)mask) * 100u);
 
     if (product < 0)
         product += (int)mask;
 
     return product >> shift;
+#endif
 }
 
 static void __attribute_regparm__(3) UI_ReadableSize(char *buf, int bufsize, int value)
@@ -5117,6 +5121,17 @@ static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, 
     int downloadTime = legacyBase->cl_downloadTime;
 #if COD2_RECONCILED
     int transferStarted = downloadCount > 0xfff && downloadTime != 0;
+    /* The transfer can still recover. Keep the byte count but do not
+       predict a finish time from a rate that has stopped. */
+    static int lastStart, lastCount;
+    static unsigned int lastChange;
+    unsigned int now = (unsigned int)uiInfo->uiDC.realTime;
+    if (downloadTime != lastStart || downloadCount != lastCount) {
+        lastStart = downloadTime;
+        lastCount = downloadCount;
+        lastChange = now;
+    }
+    int waiting = downloadTime && (!downloadSize || downloadCount < downloadSize) && now - lastChange >= 5000;
 #endif
     vec_t color[4];
     float y1, y2, y3;
@@ -5173,7 +5188,7 @@ static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, 
         UI_DrawText(UI_SafeTranslateString(xferText), 64, font, 24.0f, yXfer, 0, 0, scale, ltGrey, 3);
 
         if (downloadSize > 0)
-#if COD2_HOSTED
+#if COD2_RECONCILED
             text = va("%s (%lld%%)", downloadName, (long long)downloadCount * 100 / downloadSize);
 #else
             text = va("%s (%d%%)", downloadName, downloadCount * 100 / downloadSize);
@@ -5186,6 +5201,10 @@ static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, 
         UI_ReadableSize_wrap(dlSizeBuf, 64, downloadCount);
         UI_ReadableSize_wrap(totalSizeBuf, 64, downloadSize);
 
+#if COD2_RECONCILED
+        if (waiting)
+            goto estimating;
+#endif
         if (downloadCount > 0xfff && downloadTime != 0) {
 
             int elapsedMs = uiInfo->uiDC.realTime - downloadTime;
@@ -5212,7 +5231,11 @@ static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, 
                 int dlCountK = downloadCount >> 10;
                 int dlSizeK;
                 int timeleft;
+#if COD2_RECONCILED
+                long long sum;
+#else
                 int sum;
+#endif
                 int ti;
                 int curTle = tleIndex;
 
@@ -5221,7 +5244,11 @@ static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, 
                 else
                     dlSizeK = downloadSize >> 10;
 
+#if COD2_RECONCILED
+                tleEstimates[curTle] = totalSec - (int)((long long)dlCountK * totalSec / dlSizeK);
+#else
                 tleEstimates[curTle] = totalSec - (dlCountK * totalSec / dlSizeK);
+#endif
 
                 {
                     int nextIdx = curTle + 1;
@@ -5279,10 +5306,11 @@ static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, 
         } else {
 
         estimating:
-            text = UI_SafeTranslateString("EXE_ESTIMATING");
 #if COD2_RECONCILED
+            text = waiting ? va("Waiting for the server%s", CL_BoxEllipsis()) : UI_SafeTranslateString("EXE_ESTIMATING");
             UI_DrawCenteredTextAt(text, font, scale, centerPoint, yEta, ltGrey, 6);
 #else
+            text = UI_SafeTranslateString("EXE_ESTIMATING");
             UI_DrawCenteredText(text, font, scale, yEta, ltGrey, 6);
 #endif
 

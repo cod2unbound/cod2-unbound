@@ -462,22 +462,19 @@ test('recent directory replies preserve the original bytes and leave cold addres
 function lifecycle(hidden = false, schedule = setTimeout, overrides = {}) {
   const {transport, sent} = fixture();
   const events = {}, requests = [], frames = [];
-  const shell = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
   const notice = {hidden:true};
   const stopped = [];
-  const handlers = readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8') + '\n' + shell.slice(shell.indexOf('const hosting = GameStart.installHosting'), shell.indexOf('let touchCapture;'));
-  const complete = shell.slice(shell.indexOf('connectionEventComplete:'), shell.indexOf('      renderFrame: frameMeter()'));
-  const client = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
+  const handlers = readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8');
   const Module = runInNewContext(handlers + `
-    if (openMatch) Object.defineProperty(hosting,'control',{value:openMatch});
-    const Module = {
+    globalThis.Module = {
       _cod2_web_connection_event(n) { requests.push(n); },
       _cod2_web_stop_host(id) { stopped.push(id); },
       _Sys_WebFrame() { frames.push(1); },
-      ${complete}
-      ${client}
     };
-    Module`, {
+    const {hosting, callbacks} = GameStart.multiplayer(globalThis);
+    if (openMatch) Object.defineProperty(hosting,'control',{value:openMatch});
+    Object.assign(Module, callbacks)`, {
+    connectionState:0,
     window:{addEventListener(key, fn) { events[key] = fn; }},
     document:{hidden, getElementById(id) { assert.equal(id,'hostError'); return notice; }},
     location:new URL('http://127.0.0.1/'), URL, hostedHostRelay:'ws://127.0.0.1/host', crypto:{randomUUID},
@@ -884,11 +881,7 @@ test('one worker route owns the match through page exit and ignores stale notifi
 
 // export-begin: codx
 test('the local CoD2x identity is ready before startup and the worker can take the route', async () => {
-  const shell = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
-  const start = shell.indexOf('if (transport.acceptIdentity');
-  const end = shell.indexOf('Module.callMain(GAME_ARGS);');
-  assert(start > 0 && start < end);
-  const boot = shell.slice(start, end + 'Module.callMain(GAME_ARGS);'.length);
+  const program = readFileSync(new URL('../../src/web/game_start.js', import.meta.url),'utf8');
   for (const localIdentity of [false, true]) {
     const {transport,drops} = fixture();
     const events = [];
@@ -898,7 +891,7 @@ test('the local CoD2x identity is ready before startup and the worker can take t
       Module.ccall = name => { events.push(name); return 1; };
     }
     transport.configureRuntime('/route', Module);
-    const ready = runInNewContext('(async () => {' + boot + '})()', {
+    const ready = runInNewContext(program + '\nGameStart.enterGame(globalThis)', {
       transport, Module, GAME_ARGS:[], gameLaunch:null, watchDisplayRate() {},
     });
     if (localIdentity) {

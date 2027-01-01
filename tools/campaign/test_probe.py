@@ -43,7 +43,7 @@ class ScriptTests(unittest.TestCase):
                 (build/'campaign').mkdir(parents=True)
                 output = root/'test install/Campaign'
                 suffix = '.exe' if system == 'windows' else ''
-                for name in ('campaign_client', 'campaign/campaign_menu', 'campaign/campaign_progress'):
+                for name in ('campaign_client', 'campaign/campaign'):
                     (build/(name+suffix)).write_bytes(b'local stub')
                 (build/'campaign/private.sp').write_bytes(b'do not ship')
                 (build/'campaign/campaign_map').write_bytes(b'probe')
@@ -62,13 +62,11 @@ class ScriptTests(unittest.TestCase):
                 self.assertFalse((output/'campaign/campaign_map').exists())
                 self.assertFalse(list(output.rglob('*.sp')))
                 self.assertFalse(list(output.rglob('*.iwd')))
-                entry = output/'tools/campaign/play.py'
-                self.assertTrue(entry.is_file())
-                self.assertTrue(entry.with_name('fight.gsc').is_file())
-                result = subprocess.run([sys.executable, '-I', '-B', '-S', entry, '--help'],
-                                        cwd=root, capture_output=True, timeout=10)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertIn(b'--campaign', result.stdout)
+                self.assertEqual(set(manifest), {'campaign_client'+suffix, 'campaign/campaign'+suffix,
+                                                 'campaign/fight.gsc', library})
+                self.assertTrue((output/('campaign/campaign'+suffix)).stat().st_mode & 0o100)
+                self.assertEqual((output/'campaign/fight.gsc').read_bytes(),
+                                 Path(__file__).with_name('fight.gsc').read_bytes())
                 marker = output/'keep'
                 marker.write_bytes(b'other installation')
                 with self.assertRaises(FileExistsError):

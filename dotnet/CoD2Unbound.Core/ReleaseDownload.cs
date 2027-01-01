@@ -56,6 +56,13 @@ public sealed class ReleaseDownload(HttpClient client, Uri? loopbackOrigin = nul
         return status == HttpStatusCode.OK ? bytes : throw Unavailable();
     }
 
+    public async Task CopyCod2xAsync(Stream output, CancellationToken cancellationToken)
+    {
+        if (await CopyResponseAsync(Cod2xFiles.ReleaseUrl, output, Cod2xFiles.ReleaseSize, Cod2xFiles.ReleaseSize,
+                null, cancellationToken, feed: false, cod2x: true).ConfigureAwait(false) != HttpStatusCode.OK)
+            throw Unavailable();
+    }
+
     public async Task CopyZpamAsync(ZpamRelease release, Stream output, Action<long> progress, CancellationToken cancellationToken)
     {
         if (!release.HasVersionedAsset() || !ZpamRelease.IsDownloadAddress(release.Url) || release.Bytes is < 1 or > 1_073_741_824)
@@ -96,9 +103,9 @@ public sealed class ReleaseDownload(HttpClient client, Uri? loopbackOrigin = nul
     internal static LauncherUpdateException Unavailable() => new("The update server did not send the requested file.");
 
     private async Task<HttpStatusCode> CopyResponseAsync(Uri uri, Stream output, long limit, long? exactBytes, Action<long>? progress,
-        CancellationToken cancellationToken, bool feed)
+        CancellationToken cancellationToken, bool feed, bool cod2x = false)
     {
-        if (!AllowedStart(uri, feed))
+        if (cod2x ? loopbackOrigin is not null || uri != Cod2xFiles.ReleaseUrl : !AllowedStart(uri, feed))
             throw new LauncherUpdateException("The update server tried to send the download to an unexpected address.");
         bool zpam = ZpamRelease.IsDownloadAddress(uri);
 
@@ -116,6 +123,7 @@ public sealed class ReleaseDownload(HttpClient client, Uri? loopbackOrigin = nul
             {
                 if (!feed && redirectsLeft > 0 && response.Headers.Location is { } location && Uri.TryCreate(uri, location, out var next)
                     && next is { Scheme: "https", UserInfo.Length: 0, Fragment.Length: 0 } &&
+                    (!cod2x || next.Port == 443 && (next == Cod2xFiles.ReleaseUrl || next.Host == "release-assets.githubusercontent.com")) &&
                     (!zpam || next.Port == 443 && (ZpamRelease.IsDownloadAddress(next) || next.Host == "release-assets.githubusercontent.com")) &&
                     (loopbackOrigin is null || IsOnLoopback(next)))
                 {
@@ -127,9 +135,9 @@ public sealed class ReleaseDownload(HttpClient client, Uri? loopbackOrigin = nul
                 return response.StatusCode;
             var length = response.Content.Headers.ContentLength;
             if (length > limit || (length is not null && exactBytes is { } expected && length != expected))
-                throw SizeError();
+                throw SizeError(cod2x);
             await using var input = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
-            await CopyBoundedAsync(input, output, limit, exactBytes, progress, token, cancellationToken).ConfigureAwait(false);
+            await CopyBoundedAsync(input, output, limit, exactBytes, progress, token, cancellationToken, cod2x).ConfigureAwait(false);
             return response.StatusCode;
         }
     }
@@ -148,7 +156,7 @@ public sealed class ReleaseDownload(HttpClient client, Uri? loopbackOrigin = nul
         uri.Scheme == loopbackOrigin!.Scheme && uri.Host == loopbackOrigin.Host && uri.Port == loopbackOrigin.Port;
 
     private static async Task CopyBoundedAsync(Stream input, Stream output, long limit, long? exactBytes,
-        Action<long>? progress, CancellationToken readToken, CancellationToken cancellationToken)
+        Action<long>? progress, CancellationToken readToken, CancellationToken cancellationToken, bool cod2x)
     {
         long maximum = Math.Min(exactBytes ?? limit, limit);
         long total = 0;
@@ -161,15 +169,16 @@ public sealed class ReleaseDownload(HttpClient client, Uri? loopbackOrigin = nul
             {
                 total += count;
                 if (total > maximum)
-                    throw SizeError();
+                    throw SizeError(cod2x);
                 await output.WriteAsync(buffer.AsMemory(0, count), cancellationToken).ConfigureAwait(false);
                 progress?.Invoke(total);
             }
             if (exactBytes is { } expected && total != expected)
-                throw SizeError();
+                throw SizeError(cod2x);
         }
         finally { ArrayPool<byte>.Shared.Return(buffer); }
     }
 
-    private static LauncherUpdateException SizeError() => new("The download size did not match the release.");
+    private static Exception SizeError(bool cod2x) => cod2x ? new InvalidDataException()
+        : new LauncherUpdateException("The download size did not match the release.");
 }

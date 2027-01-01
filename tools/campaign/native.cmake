@@ -58,7 +58,7 @@ function(campaign_native_client)
   target_sources(campaign_client PRIVATE "${dir}/save.c" "${dir}/save_fields.c" "${dir}/save_world.c"
     "${dir}/save_input.c" "${dir}/save_native.c")
   if(NOT EMSCRIPTEN)
-    add_dependencies(campaign_client cod2_datagen campaign_menu campaign_progress)
+    add_dependencies(campaign_client cod2_datagen campaign_controller campaign_menu campaign_progress)
   endif()
   foreach(prop INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS COMPILE_FEATURES
                LINK_OPTIONS LINK_LIBRARIES LINK_DIRECTORIES BUILD_RPATH)

@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useState } from "react"
 
-import { Mark } from "@/components/parts"
+import { StartHeading, startFrame } from "@/components/start-frame"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { exportName } from "@/core/hosting-config"
@@ -59,39 +59,34 @@ export function StartCard({
         aria-modal="true"
         aria-labelledby="start-title"
         aria-describedby="start-detail"
-        className="flex w-130 flex-col gap-4 rounded-window glass p-5.5 max-w-dialog"
+        className={startFrame}
       >
-        <div className="flex items-center gap-3.5">
-          <Mark size={44} />
-          <div className="flex min-w-0 flex-1 flex-col gap-0.75">
-            <span id="start-title" className="t-panel">
-              {!failed
-                ? "Starting Call of Duty 2"
-                : refused
-                  ? refusedTitle
-                  : server
-                    ? server.start
-                      ? serverStartTitle
-                      : serverEndTitle
-                    : "Call of Duty 2 couldn’t start"}
-            </span>
-            <span
-              id="start-detail"
-              className="t-sub"
-              role={failed ? "alert" : state.keysSilent ? "status" : undefined}
-            >
-              {failed
-                ? refused
-                  ? refusedWords
-                  : server
-                    ? serverStartWords(server)
-                    : state.failed
-                : state.keysSilent
-                  ? keysSilentWords
-                  : (state.detail ?? "Opening your game files from this browser.")}
-            </span>
-          </div>
-        </div>
+        <StartHeading
+          title={
+            !failed
+              ? "Starting Call of Duty 2"
+              : refused
+                ? refusedTitle
+                : server
+                  ? server.start
+                    ? serverStartTitle
+                    : serverEndTitle
+                  : "Call of Duty 2 couldn’t start"
+          }
+          alert={failed}
+          status={state.keysSilent}
+          detail={
+            failed
+              ? refused
+                ? refusedWords
+                : server
+                  ? serverStartWords(server)
+                  : state.failed
+              : state.keysSilent
+                ? keysSilentWords
+                : (state.detail ?? "Opening your game files from this browser.")
+          }
+        />
         {refused && details && (
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-semibold text-muted-foreground">The server’s own words</span>

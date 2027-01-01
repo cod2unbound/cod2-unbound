@@ -62,31 +62,73 @@ execFileSync(process.execPath, [join(root, "node_modules", "typescript", "bin", 
 })
 
 // A standalone game also ships without Home. Keep this bundle self-contained.
-const game = await build({
-  root,
-  configFile: false,
-  publicDir: false,
-  logLevel: "error",
-  build: {
-    target: "es2022",
-    minify: false,
-    write: false,
-    lib: { entry: join(root, "src/game/start.ts"), formats: ["iife"], name: "GameStart" },
-  },
-})
-const [chunk] = (Array.isArray(game) ? game[0] : game).output
-if (chunk.type !== "chunk") {
-  throw new Error("Missing game entry")
-}
-const target = join(root, "../game_start.js")
-const script = "// Generated from launcher/src/game/start.ts by launcher/scripts/build.mjs.\n" + chunk.code
-if (check) {
-  if (readFileSync(target, "utf8") !== script) {
-    throw new Error("game_start.js is stale. Run: node scripts/build.mjs")
+// Vite makes the source comments in the unminified script relative to the
+// caller’s working directory, even with an explicit project root.
+process.chdir(root)
+async function gameScript(entry, name) {
+  const game = await build({
+    root,
+    configFile: false,
+    publicDir: false,
+    logLevel: "error",
+    build: {
+      target: "es2022",
+      minify: false,
+      write: false,
+      lib: { entry: join(root, "src/game", entry + ".ts"), formats: ["iife"], name },
+    },
+  })
+  const [chunk] = (Array.isArray(game) ? game[0] : game).output
+  if (chunk.type !== "chunk") {
+    throw new Error("Missing game entry")
   }
-} else {
-  writeFileSync(target, script)
+  return chunk.code
 }
+// Give the exporter complete blocks. The game still loads one classic script
+// and plain sources need neither the branded launcher nor the other edition.
+const shared = await gameScript("start", "GameStart")
+const brand = await gameScript("brand", "GameBrand")
+const edition = await gameScript("edition", "GameEdition")
+
+function generated(name, content) {
+  const target = join(root, "..", name)
+  if (check) {
+    if (readFileSync(target, "utf8") !== content) {
+      throw new Error(name + " is stale. Run: node scripts/build.mjs")
+    }
+  } else {
+    writeFileSync(target, content)
+  }
+}
+generated(
+  "game_start.js",
+  "// Generated from launcher/src/game by launcher/scripts/build.mjs.\n" +
+    shared +
+    "// export-begin: app\n" +
+    brand +
+    "// export-end\n" +
+    "// export-begin: codx\n" +
+    edition +
+    "// export-end\n"
+)
+const page = await build({
+  root,
+  mode: "game",
+  logLevel: "error",
+  define: { "process.env.NODE_ENV": JSON.stringify("production") },
+})
+const output = (Array.isArray(page) ? page[0] : page).output
+const script = output.find((item) => item.type === "chunk")
+const sheet = output.find((item) => item.type === "asset" && item.fileName === "game_page.css")
+if (!script || !sheet || output.length !== 2) {
+  throw Error("The game page must ship as one script and one stylesheet.")
+}
+generated(
+  "game_page.js",
+  "// Generated from launcher/src/game/loading.tsx by launcher/scripts/build.mjs.\n" + script.code
+)
+// The controls use the same Tailwind scale and theme as the loading card.
+generated("launcher.css", sheet.source)
 
 const out = check ? mkdtempSync(join(tmpdir(), "cod2-launcher-")) : join(root, "dist")
 try {

@@ -42,7 +42,11 @@ const dvar_t *Dvar_RegisterFloat(const char *name, float value, float min, float
     return var;
 }
 void Com_DPrintf(const char *format, ...) {}
-gentity_t *G_TempEntity(const vec_t *origin, int event) { return &entities[2]; }
+gentity_t *G_TempEntity(const vec_t *origin, int event)
+{
+    /* The wall exit is a separate effect from the entry and the hit beyond it. */
+    return origin[0] > 109 && origin[0] < 111 ? &entities[2] : &entities[3];
+}
 const byte DirToByte(const vec_t *dir) { return 0; }
 void G_CheckHitTriggerDamage(gentity_t *attacker, vec_t *start, vec_t *end, int amount, int mod) {}
 void G_Damage(gentity_t *target, gentity_t *inflictor, gentity_t *attacker, const vec_t *dir, const vec_t *point,
@@ -115,6 +119,22 @@ int main(void)
     assert(!hits);
     fire(1, WOOD, 0);
     assert(!hits);
+
+    /* Five bits in the map, but the material list ends at asphalt. */
+    assert(WB_SurfaceType(22 << 20) == 22);
+    assert(WB_SurfaceType(23 << 20) == 0);
+    assert(WB_SurfaceType(31 << 20) == 0);
+    fire(1, 22, 1);
+    assert(!hits);
+    fire(1, 0, 1);
+    assert(hits == 1 && damage > 0 && entities[2].s.surfType == 0);
+    const int defaultDamage = damage, defaultFlags = flags;
+    for (int unknown = 23; unknown <= 31; ++unknown) {
+        entities[2].s.surfType = 22;
+        fire(1, unknown, 1);
+        assert(hits == 1 && damage == defaultDamage && flags == defaultFlags);
+        assert(entities[2].s.surfType == 0);
+    }
 
     printf("CoD2x wall penetration on a browser host: pass\n");
     return 0;

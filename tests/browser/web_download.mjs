@@ -403,11 +403,9 @@ test('a reopened map retries from zero when the host cannot validate the partial
 });
 
 test('a direct join shows the game once its download screen is ready', () => {
-  const shell = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
   const overlay = {style:{display:'grid'}};
   let focused = false, refreshes = 0;
-  const state = shell.slice(shell.indexOf('clientState: function'),shell.indexOf('onAbort: startupError'));
-  const client = runInNewContext('({' + state + '})', {
+  const client = runInNewContext(readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8') + '\n({clientState:GameStart.clientState(globalThis)})', {
     input:{refreshHiddenCursor() {
       assert.equal(overlay.style.display,'none');
       assert.equal(focused,true);
@@ -439,17 +437,16 @@ test('a direct join shows the game once its download screen is ready', () => {
 });
 
 test('download failures remain visible after joining from inside the game', async () => {
-  const shell = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
   const notice = {hidden:true}, overlay = {style:{display:'none'}}, timers = new Map();
   const messages = [];
-  const Module = runInNewContext(`
-    const Module = {
-      ${shell.slice(shell.indexOf('archiveProgress: function'),shell.indexOf('shaderResult: shaderResult'))}
-      ${shell.slice(shell.indexOf('clientState: function'),shell.indexOf('onAbort: startupError'))}
-    };
+  const Module = runInNewContext(readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8') + `
+    const Module = globalThis.Module = {};
+    Module.clientState = GameStart.clientState(globalThis);
+    Module.archiveProgress=GameStart.downloadProgress({engine:Module,notice,overlay,failed,showLoading,setMsg,showBar,setProgress});
     Module`, {
+    notice,
     document:{getElementById:id=>id==='downloadError' ? notice : null},
-    overlay, fileLine:{}, canvas:{focus() {}}, failed:false, gameLaunch:null, joinedServer:null,
+    overlay, showLoading() {}, canvas:{focus() {}}, failed:false, gameLaunch:null, joinedServer:null,
     transport:{workerRoute:{}}, voiceInput:{reset() {}}, enableBackgroundHost() {},
     setMsg:text=>messages.push(text), showBar() {}, setProgress() {},
     setTimeout(fn, ms) { timers.set(fn, ms); return fn; }, clearTimeout(fn) { timers.delete(fn); },
@@ -517,7 +514,10 @@ test('download failures remain visible after joining from inside the game', asyn
   assert.equal(limited.calls.length,1);
   report(limited.result);
   elapse(1000);
-  assert.match(notice.textContent,/map-test[.]iwd.*too many requests/);
+  assert.match(notice.textContent,/map-test[.]iwd.*file host.*too many requests/);
+  report(-6);
+  elapse(1000);
+  assert.match(notice.textContent,/map-test[.]iwd.*version.*game server/);
   report(-503);
   Module.clientState(5,null,true,false);
   elapse(1000);
