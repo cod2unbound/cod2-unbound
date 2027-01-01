@@ -1821,6 +1821,15 @@ int main(int argc, char **argv)
         assert(x == 321 && y == 239);
         UI_Cod2xCursorStep(&x, &y, 10000, -10000);
         assert(x == 640 && y == 0);
+        int outX, outY;
+        assert(UI_Cod2xTakeExit(&outX,&outY) && outX > 640 && outY < 0);
+        assert(!UI_Cod2xTakeExit(&outX,&outY));
+        UI_Cod2xSetOutside(1);
+        assert(UI_Cod2xOutside());
+        UI_Cod2xCursorReset();
+        assert(!UI_Cod2xOutside());
+        UI_Cod2xCursorStep(&x,&y,-1,1);
+        assert(!UI_Cod2xTakeExit(&outX,&outY));
         Dvar_SetFromStringByName("m_useDesktopCursor", "1");
         assert(UI_Cod2xDesktopCursor(0) && !UI_Cod2xDesktopCursor(1));
         Dvar_RegisterFloat("ui_bigFont", 0, 0, 1, 0x1001);

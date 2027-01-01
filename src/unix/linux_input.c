@@ -146,6 +146,29 @@ static const dvar_t *m_rinput, *m_rinput_hz, *m_rinput_hz_max, *m_enable, *m_deb
 static Cod2xMouseStats mouseStats;
 static int mouseStatsActive, mouseStatsMode = -1, menuCursorX = -1, menuCursorY = -1;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+/* A virtual menu cursor can cross the window border without moving
+   the OS pointer, which is held at the center during relative input. */
+static int MacInput_ExitMenu(int *outX, int *outY)
+{
+    int x, y, w, h, left, top;
+    if (!UI_Cod2xTakeExit(&x,&y) || !sdl_gl_window || SDL_GetMouseState(NULL,NULL))
+        return 0;
+    SDL_GetWindowPosition(sdl_gl_window,&left,&top);
+    SDL_GetWindowSize(sdl_gl_window,&w,&h);
+    if (w < 1 || h < 1) return 0;
+    *outX = left + (x < 0 ? -1 : x > 640 ? w : x*(w-1)/640);
+    *outY = top + (y < 0 ? -1 : y > 480 ? h : y*(h-1)/480);
+    for (int i = 0; i < SDL_GetNumVideoDisplays(); ++i) {
+        SDL_Rect r;
+        if (!SDL_GetDisplayBounds(i,&r) && *outX >= r.x && *outY >= r.y &&
+            *outX-r.x < r.w && *outY-r.y < r.h)
+            return 1;
+    }
+    return 0;
+}
+
+#endif
 static int MacInput_RawMode(void)
 {
 #if !COD2_LINUX_D3D9
@@ -643,6 +666,17 @@ int SDL_PumpInputEvents(void)
                 MacPlatform_GetRenderSize(&width, &height);
                 MacInput_RenderToUI(x, y, width, height, &x, &y);
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if defined(COD2_CODX_147) && COD2_CODX_147
+                /* Discard the synthetic center motion produced on release. */
+                if (UI_Cod2xOutside()) {
+                    int gx, gy, wx, wy, w, h;
+                    SDL_GetGlobalMouseState(&gx,&gy);
+                    SDL_GetWindowPosition(sdl_gl_window,&wx,&wy);
+                    SDL_GetWindowSize(sdl_gl_window,&w,&h);
+                    if (gx < wx || gy < wy || gx-wx >= w || gy-wy >= h) break;
+                    UI_Cod2xSetOutside(0);
+                }
+#endif
                 MacInput_MenuCursor(x, y);
 #else
                 CL_MouseEventAbsolute(x, y, 0, 0);
@@ -955,8 +989,14 @@ void IN_Frame(void)
         );
 #if defined(COD2_CODX_147) && COD2_CODX_147
     int desktopCursor = UI_Cod2xDesktopCursor(fullscreen);
+    int windowMenu = !desktopCursor && !fullscreen && !(mouseCatchers & 1) &&
+                     (mouseCatchers & 8 || !client || !client->active);
+    int targetX = 0, targetY = 0;
+    int crossed = MacInput_ExitMenu(&targetX,&targetY) && focused && windowMenu;
+    if (!windowMenu || !focused) UI_Cod2xSetOutside(0);
     if (!desktopCursor && !(mouseCatchers & 1) && (mouseCatchers & 8 || !client || !client->active))
         wantRelative = focused && in_mouse && in_mouse->current.enabled && SDL_GetMouseFocus() == sdl_gl_window;
+    if (crossed || UI_Cod2xOutside()) wantRelative = 0;
 #endif
 #if COD2_LINUX_CLIENT
     int noGrab = in_nograb && in_nograb->current.enabled;
@@ -974,7 +1014,7 @@ void IN_Frame(void)
         (!menu && (win_cursor_mode || SDL_GetMouseFocus() == sdl_gl_window)));
 #if defined(COD2_CODX_147) && COD2_CODX_147
     if (menu && !desktopCursor && !fullscreen)
-        wantRelative = focused && in_mouse && in_mouse->current.enabled &&
+        wantRelative = !crossed && !UI_Cod2xOutside() && focused && in_mouse && in_mouse->current.enabled &&
                        (win_cursor_mode || SDL_GetMouseFocus() == sdl_gl_window);
 #endif
     int wantCursor = wantRelative;
@@ -1005,6 +1045,10 @@ void IN_Frame(void)
 #if COD2_WINDOWS_NATIVE
     win_cursor_mode = Win_InputCaptureCursor(wantCursor);
 #endif
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (crossed && SDL_WarpMouseGlobal(targetX,targetY) == 0)
+        UI_Cod2xSetOutside(1);
+#endif
     {
         /* The game draws its own cursor in menus, so the system pointer stays
          * hidden while the window has focus and returns when it loses focus. */
@@ -1022,6 +1066,9 @@ void IN_Frame(void)
 #if COD2_CODX
         hideCursor |= focused && menu && SDL_GetMouseFocus() == sdl_gl_window;
 #endif
+#endif
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (UI_Cod2xOutside()) hideCursor = 0;
 #endif
         if (hideCursor != cursorHidden) {
             SDL_ShowCursor(hideCursor ? SDL_DISABLE : SDL_ENABLE);

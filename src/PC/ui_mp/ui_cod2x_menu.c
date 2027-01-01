@@ -23,10 +23,12 @@ extern void Dvar_SetFloat(const dvar_t *, float);
 
 static const dvar_t *menuSpeed, *useDesktop, *desktopActive;
 static float cursorRemainder[2];
+static int exitX, exitY, pendingExit, outsideWindow;
 
 void UI_Cod2xCursorReset(void)
 {
     cursorRemainder[0] = cursorRemainder[1] = 0;
+    pendingExit = outsideWindow = 0;
 }
 
 void UI_Cod2xCursorInit(void)
@@ -61,8 +63,33 @@ static int CursorAxis(int position, int delta, int limit, float *fraction)
 
 void UI_Cod2xCursorStep(int *x, int *y, int dx, int dy)
 {
+    float scale = menuSpeed ? menuSpeed->current.value : 1;
+    float nextX = *x + cursorRemainder[0] + dx*scale;
+    float nextY = *y + cursorRemainder[1] + dy*scale;
+    pendingExit = nextX < 0 || nextX > 640 || nextY < 0 || nextY > 480;
     *x = CursorAxis(*x, dx, 640, &cursorRemainder[0]);
     *y = CursorAxis(*y, dy, 480, &cursorRemainder[1]);
+    exitX = nextX < 0 ? -1 : nextX > 640 ? 641 : *x;
+    exitY = nextY < 0 ? -1 : nextY > 480 ? 481 : *y;
+}
+
+int UI_Cod2xTakeExit(int *x, int *y)
+{
+    if (!pendingExit) return 0;
+    pendingExit = 0;
+    *x = exitX;
+    *y = exitY;
+    return 1;
+}
+
+void UI_Cod2xSetOutside(int outside)
+{
+    outsideWindow = outside;
+}
+
+int UI_Cod2xOutside(void)
+{
+    return outsideWindow;
 }
 
 const dvar_t *UI_Cod2xFontLimit(const char *name, float value)

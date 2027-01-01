@@ -34,6 +34,9 @@ void UI_Cod2xCursorInit(void);
 int UI_Cod2xDesktopCursor(int fullscreen);
 void UI_Cod2xCursorStep(int *x, int *y, int dx, int dy);
 void UI_Cod2xCursorReset(void);
+int UI_Cod2xTakeExit(int *x, int *y);
+void UI_Cod2xSetOutside(int outside);
+int UI_Cod2xOutside(void);
 const dvar_t *UI_Cod2xFontLimit(const char *name, float value);
 
 /* ---- The dvar of a slider or a value field --------------------------------

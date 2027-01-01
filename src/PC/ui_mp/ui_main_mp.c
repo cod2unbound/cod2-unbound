@@ -4004,6 +4004,9 @@ after_browser:
         return;
 #endif
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (UI_Cod2xOutside()) return;
+#endif
     UI_DrawHandlePic((float)(uiInfo->uiDC.cursorx - 16),
                      (float)(uiInfo->uiDC.cursory - 16),
                      32.0f, 32.0f, 4, 4, 0,
