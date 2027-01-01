@@ -287,9 +287,10 @@ void Com_DuplicateSoundAlias(snd_alias_list_t *alias, const char *name) { (void)
 static int overstrike, catcher = 8;
 int Key_GetOverstrikeMode(void) { return overstrike; }
 void Key_SetOverstrikeMode(qboolean state) { overstrike = state; }
-void Key_GetBindingBuf(int key, char *buffer, int size) { (void)key; if (size) *buffer = 0; }
+static char bindings[256][1024];
+void Key_GetBindingBuf(int key, char *buffer, int size) { assert(key >= 0 && key < 256); snprintf(buffer, size, "%s", bindings[key]); }
 void Key_KeynumToStringBuf(int key, char *buffer, int size) { snprintf(buffer, (size_t)size, "KEY%d", key); }
-void Key_SetBinding(int key, const char *binding) { (void)key; (void)binding; }
+void Key_SetBinding(int key, const char *binding) { assert(key >= 0 && key < 256); snprintf(bindings[key], 1024, "%s", binding); }
 int Key_GetCatcher(void) { return catcher; }
 void Key_SetCatcher(int value) { catcher = value; }
 void Cbuf_ExecuteText(int when, const char *text) { (void)when; (void)text; }
@@ -614,6 +615,61 @@ static float thumb(void) { return pictureX[1] + 5.0f; }
 static int isThumb(float part) { return fabsf(thumb() - (106.0f + 84.0f * part)) < 0.01f; }
 
 #if ON
+static void testCustomBinds(void)
+{
+    extern void Menus_Close(displayContextDef_t *, menuDef_t *);
+    reset();
+    UI_Cod2xBindInit();
+    char echo[256];
+    UI_Cod2xEchoText("$(ui_customBindType)\xcd\xbe $(missing147) $(password)", echo, sizeof(echo));
+    assert(!strcmp(echo, "0; ? ****"));
+    memset(bindings, 0, sizeof(bindings));
+    assert(load(
+        "menudef { name options_controls_custom fullscreen 1 rect 0 0 640 480 0 0 } "
+        "menudef { name cod2x_binds_edit rect 0 0 640 480 0 0 popup "
+        "itemdef { name hint rect 10 10 400 72 0 0 visible 1 textscale 1 decoration ownerdraw 411 } } "
+        "menudef { name cod2x_binds_confirm rect 0 0 640 480 0 0 popup "
+        "itemdef { name question rect 10 10 400 72 0 0 visible 1 textscale 1 decoration ownerdraw 412 } }"));
+    assert(Menus_OpenByName(dc, "options_controls_custom"));
+    menuDef_t *base = Menu_GetFocused(dc);
+    UI_Cod2xBindCommand(dc, "add", "");
+    assert(Menu_GetFocused(dc) != base);
+    press('x');
+    assert(!number("ui_customBindCapture"));
+    Dvar_SetFromStringByName("ui_customBindText", "hi; there");
+    UI_Cod2xBindCommand(dc, "ok", "");
+    assert(!strcmp(bindings['x'], "say \"hi\xcd\xbe there\""));
+    assert(UI_Cod2xBindCount() == 1 && !strcmp(UI_Cod2xBindCell(0, 2), "hi; there"));
+    UI_Cod2xBindCommand(dc, "edit", "");
+    UI_Cod2xBindCommand(dc, "capture", "");
+    Key_SetBinding('y', "vstr next");
+    press('y');
+    paint();
+    assert(findDraw("vstr next"));
+    UI_Cod2xBindCommand(dc, "type", "4");
+    Dvar_SetFromStringByName("ui_customBindCvar", "bad;name");
+    UI_Cod2xBindCommand(dc, "ok", "");
+    assert(*bindings['x'] && !strcmp(bindings['y'], "vstr next"));
+    Dvar_SetFromStringByName("ui_customBindCvar", "cg_drawFPS");
+    Dvar_SetFromStringByName("ui_customBindValue", "4");
+    UI_Cod2xBindCommand(dc, "ok", "");
+    assert(!*bindings['x'] && !strcmp(bindings['y'], "set cg_drawFPS 4"));
+    UI_Cod2xBindSelect(0);
+    UI_Cod2xBindCommand(dc, "delete", "");
+    paint();
+    assert(findDraw("set cg_drawFPS 4"));
+    Menus_Close(dc, Menu_GetFocused(dc));
+    UI_Cod2xBindCommand(dc, "yes", "");
+    assert(*bindings['y']);
+    UI_Cod2xBindCommand(dc, "delete", "");
+    UI_Cod2xBindCommand(dc, "yes", "");
+    assert(!UI_Cod2xBindCount() && !*bindings['y']);
+    UI_Cod2xBindCommand(dc, "add", "");
+    press(27);
+    assert(!number("ui_customBindCapture") && !UI_Cod2xBindCount());
+    puts("PASS custom bind list, capture, punctuation, conflict, validation, cancel and delete");
+}
+
 static void testControls(void)
 {
     extern void Menus_Close(displayContextDef_t *, menuDef_t *);
@@ -1211,6 +1267,7 @@ int main(int argc, char **argv)
 #if ON
     testEdit();
     testControls();
+    testCustomBinds();
     {
         int x = 320, y = 240;
         UI_Cod2xCursorInit();

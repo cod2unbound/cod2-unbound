@@ -531,6 +531,17 @@ const char *CL_GetUsernameForLocalClient(int controllerIndex)
 
 extern void Cod2x_LegacyName(const char *text, char *out, int size);
 
+static void CL_Echo147_f(void)
+{
+    extern void UI_Cod2xEchoText(const char *, char *, int);
+    extern void CG_GameMessage(const char *);
+    char text[1024];
+    UI_Cod2xEchoText(Cmd_Args(1), text, sizeof(text));
+    Com_Printf("%s\n", text);
+    if (clientConnections[0].state == CA_ACTIVE)
+        CG_GameMessage(text);
+}
+
 static int CL_ChatPrefix(const char *cmd)
 {
     if (!I_strnicmp(cmd, "say ", 4))
@@ -542,6 +553,12 @@ static void CL_WriteReliableText(const char *cmd, char *out, int size)
 {
     char wire[1024], legacy[1024];
     int prefix = CL_ChatPrefix(cmd), modern = Cod2x_GameVersion() >= 7;
+    char message[1024];
+    if (prefix && strstr(cmd, "\xcd\xbe") && strlen(cmd) < sizeof(message)) {
+        I_strncpyz(message, cmd, sizeof(message));
+        Cod2x_BindPunctuation(message + prefix);
+        cmd = message;
+    }
     /* Commands can arrive from a UTF-8 console or binding, even while the
        chat field itself is already using the connected host's code page. */
     if (prefix && !modern && Cod2x_IsUtf8(cmd)) {
@@ -1620,6 +1637,9 @@ void CL_InitOnceForAllClients(void)
     Cmd_AddCommand("cubemapShot", CL_CubemapShot_f);
     Cmd_AddCommand("openScriptMenu", CL_OpenScriptMenu_f);
     Cmd_AddCommand("localizeSoundAliasFiles", Com_WriteLocalizedSoundAliasFiles);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    Cmd_AddCommand("echo", CL_Echo147_f);
+#endif
     Cmd_AddCommand("openmenu", UI_OpenMenu_f);
     Cmd_AddCommand("closemenu", UI_CloseMenu_f);
 
@@ -3531,6 +3551,9 @@ void CL_Shutdown(void)
         "fs_openedList", "fs_referencedList", "updatehunkusage", "updatescreen",
         "SaveTranslations", "SaveNewTranslations", "LoadTranslations", "startSingleplayer",
         "buyNow", "singlePlayLink", "setRecommended", "cubemapShot",
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        "echo",
+#endif
         "openScriptMenu", "openmenu", "closemenu"
     };
     unsigned int i;

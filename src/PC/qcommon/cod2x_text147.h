@@ -110,6 +110,22 @@ static inline void Cod2x_StripCodes(const char *src, char *out, size_t size)
     out[used] = 0;
 }
 
+/* This punctuation lets a chat binding survive writing and reparsing a
+   config. Convert only after command splitting, never in the command buffer. */
+static inline void Cod2x_BindPunctuation(char *text)
+{
+    char *dst = text;
+    while (*text) {
+        if ((unsigned char)text[0] == 0xcd && (unsigned char)text[1] == 0xbe) {
+            *dst++ = ';';
+            text += 2;
+        } else {
+            *dst++ = *text++;
+        }
+    }
+    *dst = 0;
+}
+
 #define COD2X_PERCENT "\xef\xbc\x85"
 
 /* Expand a whole client command or leave it to the old writer. A quoted

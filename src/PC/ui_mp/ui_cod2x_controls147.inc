@@ -1,6 +1,7 @@
 /* Decorations in the options menu can still be clicked. Remember only the
    controls painted by the focused menu, and expire them when it closes. */
 #include <stdio.h>
+#include "ui_cod2x_binds147.inc"
 extern void UI_FillRect(float, float, float, float, int, int, const vec_t *);
 extern void UI_DrawRect(float, float, float, float, int, int, float, const vec_t *);
 extern int UI_TextWidth(const char *, int, FontHandle, float);
@@ -17,6 +18,7 @@ typedef struct {
     menuDef_t *menu;
     unsigned stamp;
     int scroll, maximum, page;
+    unsigned content;
 } MenuControl;
 
 static MenuControl controls[64];
@@ -32,6 +34,10 @@ void UI_Cod2xForgetMenu(menuDef_t *menu)
     for (unsigned i = 0; i < 64; ++i)
         if (!menu || controls[i].menu == menu)
             memset(&controls[i], 0, sizeof(controls[i]));
+    if (!menu || menu == binds.dialog) {
+        binds.dialog = NULL;
+        binds.capture = 0;
+    }
     if (!menu || menu == picker.popup)
         memset(&picker, 0, sizeof(picker));
 }
@@ -56,7 +62,7 @@ static MenuControl *RememberControl(displayContextDef_t *dc, itemDef_t *item)
         if (!c->item || (oldest->item && now - c->stamp > now - oldest->stamp))
             oldest = c;
     }
-    *oldest = (MenuControl){item, item->parent, now, 0, 0, 0};
+    *oldest = (MenuControl){item, item->parent, now, 0, 0, 0, 0};
     return oldest;
 }
 
@@ -221,6 +227,8 @@ static int ControlReset(const char *name, int commit)
 
 qboolean UI_Cod2xControlKey(displayContextDef_t *dc, menuDef_t *menu, int key, qboolean down)
 {
+    if (menu && menu == Menu_GetFocused(dc) && BindKey(menu, key, down))
+        return 1;
     if (!down) {
         if (key == 0xc8)
             picker.dragging = 0;
@@ -239,6 +247,14 @@ qboolean UI_Cod2xControlKey(displayContextDef_t *dc, menuDef_t *menu, int key, q
         float u, v;
         if (!ControlCursor(dc, r, &u, &v) || !ControlEnabled(item))
             continue;
+        if (c->maximum && (key == 0xcd || key == 0xce || (key == 0xc8 && u >= 1 - 8/r->w))) {
+            int delta = key == 0xcd ? 3 : key == 0xce ? -3 :
+                v * (c->maximum + c->page) < c->scroll + c->page * .5f ? -c->page : c->page;
+            c->scroll += delta;
+            if (c->scroll < 0) c->scroll = 0;
+            if (c->scroll > c->maximum) c->scroll = c->maximum;
+            return 1;
+        }
         if (key != 0xc8)
             continue;
         switch (item->window.ownerDraw) {
@@ -257,10 +273,71 @@ qboolean UI_Cod2xControlKey(displayContextDef_t *dc, menuDef_t *menu, int key, q
     return 0;
 }
 
+/* Wrap at a word boundary or at a whole character in an oversized word.
+   Limit the work for narrow or malformed rectangles supplied by mods. */
+static void PanelDraw(MenuControl *state, itemDef_t *item, FontHandle font, const float *color, const char *text)
+{
+    const rectDef_t *r = item->window.rect;
+    float scale = item->textscale;
+    if (!font || !(scale > 0 && scale <= 10 && r->h < 10000 && r->w < 10000))
+        return;
+    float height = fmaxf(1, UI_TextHeight(font, scale)), dy = height + 2;
+    float pad = fmaxf(0, item->textalignx), width = r->w - 2*pad - 8;
+    if (!(width > 0))
+        return;
+    int page = (int)fmaxf(1, (r->h + 2) / dy);
+    unsigned hash = 0;
+    for (const unsigned char *p = (const unsigned char *)text; *p; ++p)
+        hash = hash * 33 + *p;
+    if (state && hash != state->content) {
+        state->scroll = 0;
+        state->content = hash;
+    }
+    int first = state ? state->scroll : 0, row = 0;
+    char line[512];
+    while (*text && row < 2048) {
+        int n = 0, space = -1;
+        while (text[n] && text[n] != '\n') {
+            int bytes = Cod2x_CharBytes(text+n);
+            if (n + bytes >= (int)sizeof(line))
+                break;
+            if (text[n] == ' ')
+                space = n;
+            memcpy(line+n, text+n, bytes);
+            line[n+bytes] = 0;
+            if (n && UI_TextWidth(line, 0, font, scale) > width) {
+                if (space > 0)
+                    n = space;
+                break;
+            }
+            n += bytes;
+        }
+        line[n] = 0;
+        if (row >= first && row < first + page && n)
+            UI_DrawText(line, INT_MAX, font, r->x + pad, r->y + height + (row-first)*dy,
+                        r->horzAlign, r->vertAlign, scale, color, item->textStyle);
+        text += n;
+        while (*text == ' ' || *text == '\r')
+            ++text;
+        if (*text == '\n')
+            ++text;
+        ++row;
+    }
+    if (state) {
+        state->page = page;
+        state->maximum = row > page ? row - page : 0;
+        if (state->scroll > state->maximum)
+            state->scroll = state->maximum;
+        if (row > page)
+            UI_FillRect(r->x+r->w-5, r->y+r->h*state->scroll/row, 3, r->h*page/row,
+                        r->horzAlign, r->vertAlign, color);
+    }
+}
+
 qboolean UI_Cod2xControlPaint(displayContextDef_t *dc, itemDef_t *item, FontHandle font, const float *color)
 {
     int id = item->window.ownerDraw;
-    if (id < 503 || id > 505)
+    if (id != 411 && id != 412 && (id < 503 || id > 505))
         return 0;
     const rectDef_t *r = item->window.rect;
     if (!(r->w > 0 && r->h > 0) || !item->parent)
@@ -272,8 +349,13 @@ qboolean UI_Cod2xControlPaint(displayContextDef_t *dc, itemDef_t *item, FontHand
     int ha = r->horzAlign, va = r->vertAlign;
     float u, v;
     int focused = Menu_GetFocused(dc) == item->parent;
-    if (focused)
-        RememberControl(dc, item);
+    MenuControl *state = focused ? RememberControl(dc, item) : NULL;
+    if (id == 411 || id == 412) {
+        char info[2048];
+        BindInfo(id == 412, info, sizeof(info));
+        PanelDraw(state, item, font, color, info);
+        return 1;
+    }
     int hover = focused && ControlEnabled(item) && ControlCursor(dc, r, &u, &v);
     const float *border = hover ? item->parent->focusColor : color;
     if (id == 504) {

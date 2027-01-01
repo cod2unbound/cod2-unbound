@@ -53,6 +53,7 @@ src/PC/gfx_d3d/rb_fxlayer.c
 src/PC/gfx_d3d/rb_prepare.c
 src/PC/ui_mp/ui_cod2x_menu.*
 src/PC/ui_mp/ui_cod2x_controls147.inc
+src/PC/ui_mp/ui_cod2x_binds147.inc
 src/PC/qcommon/cod2x_text147.h
 src/PC/qcommon/cod2x_data147.h
 src/PC/qcommon/cod2x_hud147.h

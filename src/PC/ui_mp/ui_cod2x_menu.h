@@ -8,6 +8,12 @@
 /* The menu engine of CoD2x 1.4.7. ui_shared_obj.c and ui_shared_mp.c call these
    where the game's own behaviour ends; nothing here runs with the switch off. */
 
+void UI_Cod2xEchoText(const char *input, char *out, int size);
+void UI_Cod2xBindInit(void);
+int UI_Cod2xBindCount(void);
+void UI_Cod2xBindSelect(int row);
+const char *UI_Cod2xBindCell(int row, int column);
+void UI_Cod2xBindCommand(displayContextDef_t *, const char *, const char *);
 void UI_Cod2xForgetMenu(menuDef_t *menu);
 void UI_Cod2xCancelColor(void);
 qboolean UI_Cod2xControlKey(displayContextDef_t *dc, menuDef_t *menu, int key, qboolean down);

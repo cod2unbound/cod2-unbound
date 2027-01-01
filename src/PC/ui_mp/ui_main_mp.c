@@ -499,11 +499,20 @@ void UI_UpdateTime(int realtime)
     uiInfo->uiDC.FPS = (float)(sum == 0 ? 4000 : 4000 / sum);
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+static void UI_CustomBinds_f(void)
+{
+    extern char *Cmd_Argv(int);
+    UI_Cod2xBindCommand(&uiInfo->uiDC, Cmd_Argv(1), Cmd_Argv(2));
+}
+
+#endif
 void UI_Shutdown(void)
 {
 #if defined(COD2_CODX_147) && COD2_CODX_147
     extern void Cmd_RemoveCommand(const char *);
     Cmd_RemoveCommand("colorpicker_cancel");
+    Cmd_RemoveCommand("custom_binds");
     UI_Cod2xForgetMenu(NULL);
 #endif
     Menus_CloseAll(&uiInfo->uiDC);
@@ -1137,6 +1146,10 @@ static int __attribute_regparm__(2) UI_GetServerStatusInfo(const char *serverAdd
 #if !COD2_HOSTED
 void UI_FeederSelection(float feederID, int index)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (feederID == 51.0f)
+        { UI_Cod2xBindSelect(index); return; }
+#endif
     if (feederID == 4.0f) {
 
         int mapVal = (ui_currentNetMap)->current.integer;
@@ -1424,6 +1437,9 @@ void UI_Init(void)
     Cmd_AddCommand("colorpicker_cancel", UI_Cod2xCancelColor);
     UI_Cod2xForgetMenu(NULL);
     UI_Cod2xCursorInit();
+    UI_Cod2xBindInit();
+    Cmd_RemoveCommand("custom_binds");
+    Cmd_AddCommand("custom_binds", UI_CustomBinds_f);
     ui_smallFont = UI_Cod2xFontLimit("ui_smallFont", .25f);
     ui_bigFont = UI_Cod2xFontLimit("ui_bigFont", .4f);
     ui_extraBigFont = UI_Cod2xFontLimit("ui_extraBigFont", .55f);
@@ -2709,6 +2725,10 @@ qboolean UI_OwnerDrawHandleKey(int ownerDraw, int flags, float *special, int key
 const char *UI_FeederItemText(float feederID, int index, int column, MaterialHandle *handle)
 {
     *handle = 0;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (feederID == 51.0f)
+        return UI_Cod2xBindCell(index, column);
+#endif
 
     if (feederID == 4.0f) {
 
@@ -4817,6 +4837,10 @@ void UI_RunMenuScript(const char **args)
 
 int UI_FeederCount(float feederID)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (feederID == 51.0f)
+        return UI_Cod2xBindCount();
+#endif
     if (feederID == 4.0f) {
 
         int gameType = (ui_netGameType)->current.integer;
