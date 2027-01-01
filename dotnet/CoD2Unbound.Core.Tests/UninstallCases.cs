@@ -128,6 +128,21 @@ internal static partial class Program
             finally { Directory.Delete(root, recursive: true); }
         });
 
+        Case("keeps the active campaign and slots unless player files are chosen", (root, folder, platform) =>
+        {
+            const string active = "campaign/window-profile/campaign-local/current.sp";
+            const string slot = "campaign/window-profile/slot-4/campaign-local/current.sp";
+            Put(folder, active, "checkpoint");
+            Put(folder, slot, "earlier");
+            Equal(0, Uninstall.Remove(folder, files: false, cdKey: false, platform).Count);
+            Equal("checkpoint", File.ReadAllText(Path.Join(folder, active)));
+            Equal("earlier", File.ReadAllText(Path.Join(folder, slot)));
+            Equal(0, Uninstall.Remove(folder, files: true, cdKey: false, platform).Count);
+            Equal(false, Directory.Exists(folder));
+            string moved = Path.Join(root, "bin", "0 " + Path.GetFileName(folder));
+            Equal("checkpoint", File.ReadAllText(Path.Join(moved, active)));
+            Equal("earlier", File.ReadAllText(Path.Join(moved, slot)));
+        });
         Case("keeps what isn't chosen", (_, folder, platform) =>
         {
             Equal(0, Uninstall.Remove(folder, files: false, cdKey: false, platform).Count);

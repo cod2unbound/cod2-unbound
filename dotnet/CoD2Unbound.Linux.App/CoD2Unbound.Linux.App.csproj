@@ -5,6 +5,7 @@
     <LinuxNotices Condition="'$(LinuxNotices)' == ''">Credits</LinuxNotices>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../CampaignProcess.cs" Link="CampaignProcess.cs" />
     <ProjectReference Include="../CoD2Unbound.Linux/CoD2Unbound.Linux.csproj" />
     <Content Include="../../launcher/Resources/Fonts/CourierPrime-*.ttf" Link="Assets/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../CoD2Unbound.Windows/Assets/*" Exclude="../CoD2Unbound.Windows/Assets/*Fluent*" Link="Assets/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

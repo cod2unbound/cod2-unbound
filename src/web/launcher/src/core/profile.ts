@@ -7,7 +7,8 @@ import type { JsonObject, JsonValue } from "./json.ts"
 // beside it, the helper file the game runs, and one history file for every change.
 
 const profileMessages = {
-  invalidIdentifier: "Loadout identifiers need 1–41 ASCII letters, numbers, dots, underscores or hyphens, starting with a letter or number.",
+  invalidIdentifier:
+    "Loadout identifiers need 1–41 ASCII letters, numbers, dots, underscores or hyphens, starting with a letter or number.",
   alreadyExists: "A loadout with this identifier already exists.",
   missingProfile: "This loadout no longer exists.",
   conflict: "The config, metadata or selection changed on disk. Refresh before saving.",
@@ -38,7 +39,7 @@ export interface ConfigOrigin {
 
 export interface ConfigMetadata {
   readonly displayName: string
-  readonly locks: readonly string[]
+  readonly locks: ReadonlyArray<string>
   readonly notes: ReadonlyMap<string, string>
   readonly origin: ConfigOrigin
   readonly dpi: number | null
@@ -110,17 +111,30 @@ export const newMetadata = (displayName: string, values: Partial<ConfigMetadata>
 })
 
 export const isLocked = (metadata: ConfigMetadata, name: string): boolean =>
-  metadata.locks.some(lock => lock.toLowerCase() === name.toLowerCase())
+  metadata.locks.some((lock) => lock.toLowerCase() === name.toLowerCase())
 
 export const sameVersion = (left: ConfigProfileVersion, right: ConfigProfileVersion): boolean =>
-  sameBytes(left.config, right.config) && sameBytes(left.metadata, right.metadata) && sameBytes(left.chain, right.chain)
+  sameBytes(left.config, right.config) &&
+  sameBytes(left.metadata, right.metadata) &&
+  sameBytes(left.chain, right.chain)
 
 export const sameHistory = (left: ConfigHistoryEntry, right: ConfigHistoryEntry): boolean =>
-  left.id === right.id && left.date === right.date && left.source === right.source && left.summary === right.summary &&
-  sameVersion(left.before, right.before) && sameVersion(left.after, right.after)
+  left.id === right.id &&
+  left.date === right.date &&
+  left.source === right.source &&
+  left.summary === right.summary &&
+  sameVersion(left.before, right.before) &&
+  sameVersion(left.after, right.after)
 
-const originKinds: readonly ConfigOriginKind[] = ["created", "copied", "imported", "migration"]
-const historySources: readonly ConfigHistorySource[] = ["you", "import", "checkup", "gameSession", "restore", "migration"]
+const originKinds: ReadonlyArray<ConfigOriginKind> = ["created", "copied", "imported", "migration"]
+const historySources: ReadonlyArray<ConfigHistorySource> = [
+  "you",
+  "import",
+  "checkup",
+  "gameSession",
+  "restore",
+  "migration",
+]
 
 // The reader of one file. Everything that is not as written ends in the same failure.
 class Reader {
@@ -167,11 +181,11 @@ class Reader {
     return value === undefined || value === null ? null : this.bytes(value)
   }
 
-  oneOf<Value extends string>(value: JsonValue | undefined, known: readonly Value[]): Value {
-    return known.find(item => item === value) ?? this.fail()
+  oneOf<Value extends string>(value: JsonValue | undefined, known: ReadonlyArray<Value>): Value {
+    return known.find((item) => item === value) ?? this.fail()
   }
 
-  texts(value: JsonValue | undefined): string[] {
+  texts(value: JsonValue | undefined): Array<string> {
     return Array.isArray(value) ? value.map((item: JsonValue) => this.text(item)) : this.fail()
   }
 
@@ -191,7 +205,9 @@ class Reader {
   history(value: JsonValue | undefined): ConfigHistoryEntry {
     const file = this.object(value)
     const id = this.text(member(file, "id"))
-    if (!isHistoryId(id)) this.fail()
+    if (!isHistoryId(id)) {
+      this.fail()
+    }
     return {
       id,
       date: this.number(member(file, "date")),
@@ -215,20 +231,27 @@ const encode = (value: JsonObject): Uint8Array => utf8Bytes(JSON.stringify(value
 // JSON.stringify drops members that are undefined, as the desktop launchers leave out empty ones.
 const present = (values: Record<string, JsonValue | undefined>): JsonObject =>
   Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined)) as JsonObject
-const encoded = (bytes: Uint8Array | null): string | undefined => bytes ? base64(bytes) : undefined
+const encoded = (bytes: Uint8Array | null): string | undefined => (bytes ? base64(bytes) : undefined)
 const sortedObject = (values: ReadonlyMap<string, string>): JsonObject =>
   Object.fromEntries([...values].sort(([left], [right]) => compareText(left, right)))
 
 function validMetadata(metadata: ConfigMetadata): boolean {
-  return metadata.displayName.trim() !== "" && (metadata.dpi === null || (Number.isFinite(metadata.dpi) && metadata.dpi > 0))
+  return (
+    metadata.displayName.trim() !== "" &&
+    (metadata.dpi === null || (Number.isFinite(metadata.dpi) && metadata.dpi > 0))
+  )
 }
 
 /** Reads studio.json. A loadout the game made has none and carries its folder's name. */
 export function decodeMetadata(bytes: Uint8Array | null, id: string): ConfigMetadata {
-  if (!bytes) return newMetadata(id)
+  if (!bytes) {
+    return newMetadata(id)
+  }
   const read = new Reader("invalidMetadata")
   const file = read.root(bytes)
-  if (member(file, "schemaVersion") !== 1) read.fail()
+  if (member(file, "schemaVersion") !== 1) {
+    read.fail()
+  }
   const origin = read.object(member(file, "origin"))
   const source = read.optionalText(member(origin, "source"))
   const credit = read.optionalText(member(origin, "credit"))
@@ -250,37 +273,47 @@ export function decodeMetadata(bytes: Uint8Array | null, id: string): ConfigMeta
 }
 
 export function encodeMetadata(metadata: ConfigMetadata): Uint8Array {
-  if (!validMetadata(metadata)) throw new ConfigProfileError("invalidMetadata")
-  return encode(present({
-    schemaVersion: 1,
-    displayName: metadata.displayName,
-    locks: [...new Set(metadata.locks)].sort(compareText),
-    notes: sortedObject(metadata.notes),
-    origin: present({ kind: metadata.origin.kind, source: metadata.origin.source, credit: metadata.origin.credit }),
-    dpi: metadata.dpi ?? undefined,
-    lastImportedValues: sortedObject(metadata.lastImportedValues),
-    chainDefinitions: encoded(metadata.chainDefinitions),
-  }))
+  if (!validMetadata(metadata)) {
+    throw new ConfigProfileError("invalidMetadata")
+  }
+  return encode(
+    present({
+      schemaVersion: 1,
+      displayName: metadata.displayName,
+      locks: [...new Set(metadata.locks)].sort(compareText),
+      notes: sortedObject(metadata.notes),
+      origin: present({
+        kind: metadata.origin.kind,
+        source: metadata.origin.source,
+        credit: metadata.origin.credit,
+      }),
+      dpi: metadata.dpi ?? undefined,
+      lastImportedValues: sortedObject(metadata.lastImportedValues),
+      chainDefinitions: encoded(metadata.chainDefinitions),
+    })
+  )
 }
 
-const historyFile = (entry: ConfigHistoryEntry): JsonObject => present({
-  id: entry.id,
-  date: entry.date,
-  source: entry.source,
-  summary: entry.summary,
-  beforeData: base64(entry.before.config),
-  data: base64(entry.after.config),
-  beforeMetadata: encoded(entry.before.metadata),
-  metadata: encoded(entry.after.metadata),
-  beforeChain: encoded(entry.before.chain),
-  chain: encoded(entry.after.chain),
-})
+const historyFile = (entry: ConfigHistoryEntry): JsonObject =>
+  present({
+    id: entry.id,
+    date: entry.date,
+    source: entry.source,
+    summary: entry.summary,
+    beforeData: base64(entry.before.config),
+    data: base64(entry.after.config),
+    beforeMetadata: encoded(entry.before.metadata),
+    metadata: encoded(entry.after.metadata),
+    beforeChain: encoded(entry.before.chain),
+    chain: encoded(entry.after.chain),
+  })
 
-const versionFile = (version: ConfigProfileVersion): JsonObject => present({
-  config: base64(version.config),
-  metadata: encoded(version.metadata),
-  chain: encoded(version.chain),
-})
+const versionFile = (version: ConfigProfileVersion): JsonObject =>
+  present({
+    config: base64(version.config),
+    metadata: encoded(version.metadata),
+    chain: encoded(version.chain),
+  })
 
 export function decodeHistory(bytes: Uint8Array): ConfigHistoryEntry {
   const read = new Reader("invalidHistory")
@@ -292,23 +325,36 @@ export const encodeHistory = (entry: ConfigHistoryEntry): Uint8Array => encode(h
 export function decodeTransaction(bytes: Uint8Array): ConfigTransaction {
   const read = new Reader("invalidHistory")
   const file = read.root(bytes)
-  if (member(file, "schemaVersion") !== 1) read.fail()
+  if (member(file, "schemaVersion") !== 1) {
+    read.fail()
+  }
   const before = read.version(member(file, "before"))
   const after = read.version(member(file, "after"))
   const entry = read.history(member(file, "entry"))
-  return sameVersion(entry.before, before) && sameVersion(entry.after, after) ? { before, after, entry } : read.fail()
+  return sameVersion(entry.before, before) && sameVersion(entry.after, after)
+    ? { before, after, entry }
+    : read.fail()
 }
 
 export const encodeTransaction = ({ before, after, entry }: ConfigTransaction): Uint8Array =>
-  encode({ schemaVersion: 1, before: versionFile(before), after: versionFile(after), entry: historyFile(entry) })
+  encode({
+    schemaVersion: 1,
+    before: versionFile(before),
+    after: versionFile(after),
+    entry: historyFile(entry),
+  })
 
 export function decodeCompanion(bytes: Uint8Array): ConfigCompanion {
   const read = new Reader("invalidHistory")
   const file = read.root(bytes)
-  if (member(file, "schemaVersion") !== 1) read.fail()
+  if (member(file, "schemaVersion") !== 1) {
+    read.fail()
+  }
   const version = read.version(member(file, "version"))
   const entry = read.history(member(file, "entry"))
-  if (!version.chain || !sameVersion(entry.before, version) || !sameVersion(entry.after, version)) read.fail()
+  if (!version.chain || !sameVersion(entry.before, version) || !sameVersion(entry.after, version)) {
+    read.fail()
+  }
   return { profileId: read.text(member(file, "profileID")), version, entry }
 }
 

@@ -5,7 +5,15 @@ import type * as React from "react"
 
 import { PopUp } from "@/components/configs-parts"
 import {
-  capsuleInput, dialogPanel, dialogText, dialogTitle, sheetButton, sheetHead, sheetPanel, sheetProminent, sheetSymbol,
+  capsuleInput,
+  dialogPanel,
+  dialogText,
+  dialogTitle,
+  sheetButton,
+  sheetHead,
+  sheetPanel,
+  sheetProminent,
+  sheetSymbol,
 } from "@/components/controls"
 import { Group, Row } from "@/components/parts"
 import { Button } from "@/components/ui/button"
@@ -18,13 +26,23 @@ import type { ConfigProfileListing } from "@/core/profile-store"
 
 const defaults = "default"
 
-function NameSheet({ title, detail, icon, action, start, taken, children, onDone, onClose }: {
+function NameSheet({
+  title,
+  detail,
+  icon,
+  action,
+  start,
+  taken,
+  children,
+  onDone,
+  onClose,
+}: {
   title: string
   detail: string
   icon: React.ReactNode
   action: string
   start: string
-  taken: readonly string[]
+  taken: ReadonlyArray<string>
   children?: React.ReactNode
   onDone: (name: string) => void
   onClose: () => void
@@ -33,19 +51,35 @@ function NameSheet({ title, detail, icon, action, start, taken, children, onDone
   const problem = profileNameProblem(name, taken)
   const wrong = problem !== null && name.trim() !== ""
   return (
-    <Dialog open onOpenChange={open => { if (!open) onClose() }}>
-      <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, "top-19 w-115 translate-y-0 short-window:top-4")}>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) {
+          onClose()
+        }
+      }}
+    >
+      <DialogContent
+        showCloseButton={false}
+        className={cn(dialogPanel, sheetPanel, "top-19 w-115 translate-y-0 short-window:top-4")}
+      >
         <form
           className="flex flex-col gap-4"
-          onSubmit={event => {
+          onSubmit={(event) => {
             event.preventDefault()
-            if (problem === null) onDone(name)
+            if (problem === null) {
+              onDone(name)
+            }
           }}
         >
           <div className={sheetHead}>
-            <span aria-hidden className={sheetSymbol}>{icon}</span>
+            <span aria-hidden className={sheetSymbol}>
+              {icon}
+            </span>
             <div className="flex min-w-0 flex-col gap-1">
-              <DialogTitle className={cn(dialogTitle, "text-subhead font-panel wrap-anywhere")}>{title}</DialogTitle>
+              <DialogTitle className={cn(dialogTitle, "text-subhead font-panel wrap-anywhere")}>
+                {title}
+              </DialogTitle>
               <DialogDescription className={dialogText}>{detail}</DialogDescription>
             </div>
           </div>
@@ -59,14 +93,28 @@ function NameSheet({ title, detail, icon, action, start, taken, children, onDone
             aria-describedby="loadout-name-note"
             placeholder="Name, for example Scrim"
             value={name}
-            onFocus={event => event.target.select()}
-            onChange={event => setName(event.target.value)}
+            onFocus={(event) => event.target.select()}
+            onChange={(event) => setName(event.target.value)}
           />
           {children}
           <div className="flex items-center justify-end gap-2 pbs-0.5">
-            <span id="loadout-name-note" role="status" className={cn("t-help me-auto wrap-anywhere", wrong && "text-negative")}>{problem}</span>
+            <span
+              id="loadout-name-note"
+              role="status"
+              className={cn("t-help me-auto wrap-anywhere", wrong && "text-negative")}
+            >
+              {problem}
+            </span>
             <DialogClose render={<Button size="md" className={sheetButton} />}>Cancel</DialogClose>
-            <Button size="md" type="submit" variant="prominent" className={sheetProminent} disabled={problem !== null || name === start}>{action}</Button>
+            <Button
+              size="md"
+              type="submit"
+              variant="prominent"
+              className={sheetProminent}
+              disabled={problem !== null || name === start}
+            >
+              {action}
+            </Button>
           </div>
         </form>
       </DialogContent>
@@ -74,38 +122,56 @@ function NameSheet({ title, detail, icon, action, start, taken, children, onDone
   )
 }
 
-export function NewLoadoutSheet({ loadouts, onCreate, onClose }: {
-  loadouts: readonly ConfigProfileListing[]
+export function NewLoadoutSheet({
+  loadouts,
+  onCreate,
+  onClose,
+}: {
+  loadouts: ReadonlyArray<ConfigProfileListing>
   onCreate: (name: string, from: string | null) => void
   onClose: () => void
 }) {
   const [from, setFrom] = useState(defaults)
-  const copies = loadouts.filter(({ problem }) => problem === null).map(({ id, displayName }) => ({ value: `copy:${id}`, label: displayName }))
+  const copies = loadouts
+    .filter(({ problem }) => problem === null)
+    .map(({ id, displayName }) => ({ value: `copy:${id}`, label: displayName }))
   return (
     <NameSheet
       title="New loadout"
-      detail={`A loadout is its own Call of Duty 2 player profile. ${loadouts.length === 0
-        ? "Your first one is used for your next game right away."
-        : "It isn’t used for your next game until you choose it."}`}
+      detail={`A loadout is its own Call of Duty 2 player profile. ${
+        loadouts.length === 0
+          ? "Your first one is used for your next game right away."
+          : "It isn’t used for your next game until you choose it."
+      }`}
       icon={<PlusIcon />}
       action="Create Loadout"
       start=""
       taken={loadouts.map(({ displayName }) => displayName)}
-      onDone={name => onCreate(name, from === defaults ? null : from.slice("copy:".length))}
+      onDone={(name) => onCreate(name, from === defaults ? null : from.slice("copy:".length))}
       onClose={onClose}
     >
       <Group inGlass>
         <Row tight className="min-h-11" title="Start from">
-          <PopUp label="Start from" value={from} options={[{ value: defaults, label: "The game’s defaults" }, ...copies]} onPick={setFrom} />
+          <PopUp
+            label="Start from"
+            value={from}
+            options={[{ value: defaults, label: "The game’s defaults" }, ...copies]}
+            onPick={setFrom}
+          />
         </Row>
       </Group>
     </NameSheet>
   )
 }
 
-export function RenameLoadoutSheet({ loadout, loadouts, onRename, onClose }: {
+export function RenameLoadoutSheet({
+  loadout,
+  loadouts,
+  onRename,
+  onClose,
+}: {
   loadout: { readonly id: string; readonly displayName: string }
-  loadouts: readonly ConfigProfileListing[]
+  loadouts: ReadonlyArray<ConfigProfileListing>
   onRename: (name: string) => void
   onClose: () => void
 }) {

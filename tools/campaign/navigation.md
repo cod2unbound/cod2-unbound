@@ -71,12 +71,17 @@ mission's actual waves.
   During scripted play the walking hull starts on nearby walkable ground,
   including solid brush models up to 90 units below an elevated mark.
   The same step height applies on world geometry and brush models.
-  When a straight sweep on a sloping walk link fails, the planner
-  retries with the soldier’s estimated six-unit steps. Each sweep starts
-  and ends on the local surface. The search stops after 256 steps per
-  link to bound work on malformed data.
-  At either end of a climb, a walking exit also checks the individual
-  steps when the long sweep clears. Even a small rise between markers
+  When a straight sweep fails on a walk link longer than one stride,
+  the planner retries with the soldier’s estimated six-unit steps.
+  Each sweep starts and ends on the local surface. Even marks at the
+  same height can span uneven ground, as on the mortar crew’s route
+  into Silotown. The search stops after 256 steps per link to bound
+  work on malformed data.
+  At either end of a climb, a walking exit checks individual steps
+  even when the long sweep clears. A walking approach that rises more
+  than 18 units to the end of a climb uses the same check. In El Alamein
+  the long sweep clears a ledge on the way to the radio, but a soldier
+  walking uphill runs into it. Even a small rise between exit markers
   can hide a ledge that blocks a soldier on the ground. These steps
   use the walking hull. Descents over 18 units also require floor
   support at each step. The extra floor test can miss the ground
@@ -144,6 +149,9 @@ mission's actual waves.
 
 ## Provisional choices
 
+See [combat evidence](combat-evidence.md) for the installed script and
+data checks and the observations still needed from the original game.
+
 For a blocked walking link with a change in elevation, retry the sweep
 in steps of up to six units, including the final partial step. The limit
 of 256 steps bounds work on malformed links. Each step needs
@@ -188,6 +196,10 @@ choices. These are test inputs, pending measurements against gameplay.
   `surfaceflags.c`. In Silotown, the barrier behind the player uses
   playerclip. The squad can still follow. The input driver caches
   its own hull results and shares script closures and danger zones.
+  Moving brushes invalidate the affected player links. The driver
+  checks them before its next command using the presentation trace
+  stamps. Simulation checks only soldier hulls, so replaying recorded
+  commands uses the same collision query numbers as live movement.
   Soldiers check visibility with the local `SightTracePassed` mask
   0x02801803. This keeps closed `clip_nosight_metal` bunker doors
   opaque. After a clear trace, acquisition and tracking require at
@@ -383,9 +395,11 @@ choices. These are test inputs, pending measurements against gameplay.
   throws use the 300-unit distance test, 75-unit height exception
   and random offset from `exposedcombat` 204–224. The cover roll
   comes from `cover_stand` 205–258. Applying it to all cover, the
-  timing of the attempt, other soldiers' suppression positions and
-  checking all teammates within the larger of 200 or the blast
-  radius are estimates.
+  timing of the attempt and other soldiers' suppression positions
+  are estimates. Explosive throws check living members of the
+  current script squad strictly within 200 units of the destination.
+  See [combat evidence](combat-evidence.md) for squad changes, the
+  fallback before assignment and the extra check at release.
 
   The standing and crouched arm offsets are 80 and 65. In the local
   clips, the fire notes are at frame 78 of 125 intervals and 46 of
@@ -447,7 +461,7 @@ These are the behaviors in the map-backed worker.
 | Soldier | `traversemode` | Switch between gravity and an authored crossing without collision. Both transitions clear the old path. |
 | Soldier | `nearnode`, `isingoal`, `maymovetopoint` | Test node proximity, a point against the goal radius, or a straight trace at the current stance. |
 | Soldier | `allowedstances`, `isstanceallowed`, `getstance` | Replace the stance mask, test a stance or read the current one. |
-| Soldier | `cansee`, `canshoot` | Trace sight to another participant or test a target point from a supplied offset, including friendly bodies. |
+| Soldier | `cansee`, `canshoot` | Trace sight to another participant or test a target point from the muzzle plus the supplied offset, including friendly bodies. |
 | Soldier | `clearenemy`, `getclosestenemysqdist` | Drop the current target until reacquisition or report squared distance to the closest living, non-ignored enemy. With no candidate the distance is undefined. |
 | Entity or participant | `getorigin`, `geteye`, `dodamage` | Return entity position, return a participant's eye point or apply damage with a position argument. Hit location does not modify damage yet. |
 | Node fields | `type`, `animscript`, `radius`, `height` | Read the node kind and optional traversal name. Read or change dimensions. Position, angles, flags, target and script-defined keys use the existing entity services. |

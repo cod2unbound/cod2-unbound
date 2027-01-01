@@ -113,6 +113,7 @@ tools/tests/test_browser_source_review.py
 tools/tests/test_config_directory_sign.py
 tools/tests/test_export_review.py
 tools/tests/test_frame_wait.py
+tools/tests/test_linux_package.py
 tools/tests/test_verification.py
 tools/tests/test_recording_reader_in_app.py
 tools/tests/test_release_content.py

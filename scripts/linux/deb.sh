@@ -10,6 +10,8 @@ fail() { printf '%s\n' "$1" >&2; exit 1; }
 [[ ${DEB_MAINTAINER:-} =~ ^[[:print:]]+\ \<[^[:space:]\<\>]+@[^[:space:]\<\>]+\>$ ]] ||
     fail "Set DEB_MAINTAINER to the package maintainer's Name <email>."
 stage=$(realpath -e -- "$1")
+[[ ! -e $stage/lib/cod2-unbound/Campaign && ! -L $stage/lib/cod2-unbound/Campaign ]] ||
+    fail "Use a public archive without the campaign."
 out=$(realpath -m -- "$3")
 name=cod2-unbound_${2}_amd64.deb
 [[ $stage != / && $out != "$stage" && $out != "$stage/"* ]] || fail "Use separate staging and output directories."

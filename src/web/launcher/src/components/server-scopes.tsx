@@ -2,7 +2,7 @@ import type { Ref } from "react"
 
 export type ServerScope = "servers" | "favorites" | "recent" | "hosting"
 
-const scopes: readonly { id: ServerScope; label: string }[] = [
+const scopes: ReadonlyArray<{ id: ServerScope; label: string }> = [
   { id: "servers", label: "All" },
   { id: "favorites", label: "Favorites" },
   { id: "recent", label: "Recent" },
@@ -10,10 +10,16 @@ const scopes: readonly { id: ServerScope; label: string }[] = [
 ]
 
 /* The switch at the start of every Servers page: the lists, and the servers the player hosts. */
-export function ServerScopes({ current, currentRef }: { current: ServerScope | null; currentRef?: Ref<HTMLAnchorElement> }) {
+export function ServerScopes({
+  current,
+  currentRef,
+}: {
+  current: ServerScope | null
+  currentRef?: Ref<HTMLAnchorElement>
+}) {
   return (
     <nav aria-label="Which servers" className="glass flex h-11 items-center gap-0.5 rounded-capsule px-1">
-      {scopes.map(scope => (
+      {scopes.map((scope) => (
         <a
           key={scope.id}
           ref={current === scope.id ? currentRef : undefined}

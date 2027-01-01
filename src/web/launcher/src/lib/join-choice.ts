@@ -18,7 +18,7 @@ export interface StartChoice {
   /** The name the game page knows the choice by. */
   readonly id: string
   /** Settings the choice decides. The launcher's extra options for them wait this time. */
-  readonly settings: readonly string[]
+  readonly settings: ReadonlyArray<string>
 }
 
 interface HomeEnvironment {
@@ -47,12 +47,21 @@ export class JoinChoices {
 
   set(choice: JoinChoice | null): void {
     this.state = { choice }
-    for (const listener of this.#listeners) listener()
+    for (const listener of this.#listeners) {
+      listener()
+    }
   }
 
   /** Starts the game. A choice for this server is made to stand first. */
-  launch(address: string | null, options: LaunchPreferences, folder: string, relay: string | null, password: string | undefined,
-    recording: WatchedRecording | undefined, told: { started: () => void; failed: (reason: string) => void }): void {
+  launch(
+    address: string | null,
+    options: LaunchPreferences,
+    folder: string,
+    relay: string | null,
+    password: string | undefined,
+    recording: WatchedRecording | undefined,
+    told: { started: () => void; failed: (reason: string) => void }
+  ): void {
     const { choice } = this.state
     const begin = choice?.address === address ? choice?.begin : null
     if (!begin) {
@@ -61,19 +70,33 @@ export class JoinChoices {
     }
     this.starting = true
     // A game whose tab was closed can have left the choice of another join behind.
-    settleJoin(this.#env).then(begin).then(({ id, settings }) => {
-      this.#env.GameLaunch.launch(address, this.#without(options, settings), folder, relay, password, recording, undefined, id)
-      told.started()
-    }).catch((error: unknown) => {
-      this.starting = false
-      told.failed(wordsOf(error, "Couldn’t start the game with this choice. Try again."))
-    })
+    settleJoin(this.#env)
+      .then(begin)
+      .then(({ id, settings }) => {
+        this.#env.GameLaunch.launch(
+          address,
+          this.#without(options, settings),
+          folder,
+          relay,
+          password,
+          recording,
+          undefined,
+          id
+        )
+        told.started()
+      })
+      .catch((error: unknown) => {
+        this.starting = false
+        told.failed(wordsOf(error, "Couldn’t start the game with this choice. Try again."))
+      })
   }
 
-  #without(options: LaunchPreferences, settings: readonly string[]): LaunchPreferences {
-    const decided = new Set(settings.map(name => name.toLowerCase()))
-    const extra = this.#env.GameLaunch.launchOptions(options.extraOptions).filter(([name = ""]) => !decided.has(name.toLowerCase()))
-    return { ...options, extraOptions: extra.map(option => option.join(" ")).join("\n") }
+  #without(options: LaunchPreferences, settings: ReadonlyArray<string>): LaunchPreferences {
+    const decided = new Set(settings.map((name) => name.toLowerCase()))
+    const extra = this.#env.GameLaunch.launchOptions(options.extraOptions).filter(
+      ([name = ""]) => !decided.has(name.toLowerCase())
+    )
+    return { ...options, extraOptions: extra.map((option) => option.join(" ")).join("\n") }
   }
 }
 
@@ -91,6 +114,10 @@ export async function settleJoin(env: HomeEnvironment = pageEnv): Promise<void> 
     })
   } catch (error) {
     // The game runs, or none has run here yet.
-    if (!(error instanceof DOMException && ["AbortError", "TimeoutError", "NotFoundError"].includes(error.name))) throw error
+    if (
+      !(error instanceof DOMException && ["AbortError", "TimeoutError", "NotFoundError"].includes(error.name))
+    ) {
+      throw error
+    }
   }
 }

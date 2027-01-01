@@ -13,7 +13,13 @@ export interface SettingsProps {
 }
 
 /* A row with its control beside the title and its help under both. */
-export function WideRow({ title, detail, detailId, children, dimmed = false }: {
+export function WideRow({
+  title,
+  detail,
+  detailId,
+  children,
+  dimmed = false,
+}: {
   title: string
   detail?: React.ReactNode
   detailId?: string
@@ -26,7 +32,11 @@ export function WideRow({ title, detail, detailId, children, dimmed = false }: {
         <span className="text-sm whitespace-nowrap text-foreground">{title}</span>
         {children}
       </div>
-      {detail && <span id={detailId} className="t-help">{detail}</span>}
+      {detail && (
+        <span id={detailId} className="t-help">
+          {detail}
+        </span>
+      )}
     </div>
   )
 }

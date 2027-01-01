@@ -4,7 +4,7 @@
 #include "overlay.h"
 #include "vehicle.h"
 #include "window_menu.h"
-#include "controls.h"
+#include "window_controls.h"
 #include "actor_vm.h"
 #include "collision.h"
 extern void AngleVectors(const float *, float *, float *, float *);
@@ -26,8 +26,19 @@ static FontHandle font;
 static MaterialHandle white;
 static float sx, sy;
 static const float gold[] = {1,.86f,.52f,1}, light[] = {1,1,1,1};
+static unsigned warningUntil;
+static int recordingSuspended;
+
+void SpSaveWarning(unsigned tick, int suspended)
+{
+    warningUntil = tick + 6000 / SP_TICK_MS;
+    recordingSuspended = suspended;
+}
+
 void SpOverlayInit(void)
 {
+    warningUntil = 0;
+    recordingSuspended = 0;
     font = re.RegisterFont("fonts/normalFont", 3);
     white = CL_RegisterMaterial("white", 7);
     sx = cls.vidConfig.width / 640.f;
@@ -90,7 +101,7 @@ int SpMenuRight(const char *preview)
     return preview && *preview && *preview != '-' ? 378 : 560;
 }
 
-void SpMenuDraw(const char *title, const char *const *labels, const int *enabled, int count, int cursor,
+void SpMenuDraw(const char *title, const char *const *labels, const char *const *values, const int *enabled, int count, int cursor,
                 const char *top, const char *bottom, const char *preview)
 {
     const float muted[] = {.7f,.71f,.67f,1}, selected[] = {.26f,.28f,.22f,.95f};
@@ -120,10 +131,16 @@ void SpMenuDraw(const char *title, const char *const *labels, const int *enabled
         const char *label = Local(labels[i]);
         float scale = .8f;
         float width = font ? re.TextWidth(label,4096,font)*scale*sy : 0;
-        float limit = (right-112-(enabled[i] ? 0 : 75))*sx;
+        const char *value = values[i] ? Local(values[i]) : !enabled[i] ? Local("MENU_LOCKED") : NULL;
+        float limit = (right-112-(value ? 130 : 0))*sx;
         if (width > limit) scale *= limit/width;
-        Text(label,98,y+20,scale,!enabled[i] ? muted : i == cursor ? gold : light,0);
-        if (!enabled[i]) Text(Local("MENU_LOCKED"),right-42,y+20,.59f,muted,1);
+        Text(label,98,y+20,scale,enabled[i] <= 0 ? muted : i == cursor ? gold : light,0);
+        if (value) {
+            float size = .64f;
+            float w = font ? re.TextWidth(value,4096,font)*size*sy : 0;
+            if (w > 119*sx) size *= 119*sx/w;
+            Text(value,right-70,y+20,size,i == cursor ? gold : muted,1);
+        }
     }
 }
 
@@ -138,7 +155,11 @@ static void DrawElement(const SpHud *e, unsigned tick)
     int center = !strcasecmp(e->alignX, "center");
     if (*e->text || *e->label) {
         const char *label = Local(e->label), *value = Local(e->text);
-        char line[1024];
+        char line[1024], key[64];
+        if (e->boundKey && *label) {
+            const unsigned char keys[4] = {e->boundKey};
+            value = SpHintText(key,sizeof(key),"&&1",keys);
+        }
         const char *replace = strstr(label,"&&1");
         if (replace)
             snprintf(line,sizeof(line),"%.*s%s%s",(int)(replace-label),label,value,replace+3);
@@ -373,15 +394,15 @@ static void LookAt(SpWorld *w, const SpClock *s)
 static const char *subtitle;
 static unsigned subtitleEnd;
 
-static void Subtitle(unsigned tick)
+static void Subtitle(unsigned tick, int presentation)
 {
     if (!font || !subtitle || tick >= subtitleEnd) return;
-    const char *enabled = getenv("COD2_CAMPAIGN_CG_SUBTITLES");
-    if (enabled && !strcmp(enabled,"0")) return;
+    if (!SpShowSubtitles()) return;
     char copy[2048], *lines[8];
     snprintf(copy,sizeof(copy),"%s",Local(subtitle));
     int count = 0;
-    float scale = .72f;
+    float width = presentation ? 530 : 400;
+    float scale = presentation ? .72f : .8f;
     for (char *p = copy; *p && count < 8; ) {
         lines[count++] = p;
         char *end = p, *space = NULL;
@@ -389,7 +410,7 @@ static void Subtitle(unsigned tick)
             end += strcspn(end," \n");
             char save = *end;
             *end = 0;
-            int wide = re.TextWidth(p,4096,font)*scale*sy > 530*sx;
+            int wide = re.TextWidth(p,4096,font)*scale*sy > width*sx;
             *end = save;
             if (wide && space) {
                 end = space;
@@ -402,8 +423,15 @@ static void Subtitle(unsigned tick)
         *end = 0;
         p = end+1;
     }
-    for (int i = 0; i < count; ++i)
-        Text(lines[i],320,453-20*(count-1-i),scale,light,1);
+    for (int i = 0; i < count; ++i) {
+        float y = 453-20*(count-1-i);
+        if (!presentation && *lines[i]) {
+            /* Keep dialogue readable against bright sky and snow. */
+            float w = fminf(600,re.TextWidth(lines[i],4096,font)*scale*sy/sx);
+            Rect(320-w*.5f-5,y-14,w+10,20,(float[]){0,0,0,.62f},white);
+        }
+        Text(lines[i],320,y,scale,light,1);
+    }
 }
 
 void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentation)
@@ -423,11 +451,18 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
     }
     for (int i = 0; i < count; ++i)
         DrawElement(ordered[i], f->state.tick);
+    char hintText[1024];
     if (ui->hintUntil > f->state.tick)
-        Text(Local(ui->hint), 320, 365, .65f, light, 1);
+        Text(SpHintText(hintText,sizeof(hintText),Local(ui->hint),ui->hintKeys),320,365,.65f,light,1);
     if (presentation) {
-        Subtitle(f->state.tick);
+        Subtitle(f->state.tick,1);
         return;
+    }
+    if (f->state.tick < warningUntil) {
+        const float shade[] = {0,0,0,.8f};
+        Rect(90,63,460,26,shade,white);
+        Text(recordingSuspended ? "Saving stopped. Restart the mission to save again." :
+             "Couldn't save this checkpoint.",320,81,.65f,gold,1);
     }
     if (mission->world->bodies[0].dead) {
         const float red[] = {.35f,0,0,.7f};
@@ -441,7 +476,9 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
     if (!list) {
         LookAt(mission->world,&f->state);
         const char *hint = SpUseHint(mission->world);
-        if (hint) Text(Local(hint),320,325,.65f,light,1);
+        if (hint) Text(SpHintText(hintText,sizeof(hintText),Local(hint),NULL),320,325,.65f,light,1);
+        /* Leave the lower corners free for the compass and ammunition. */
+        Subtitle(f->state.tick,0);
     }
     VehicleCompass(mission->world, f);
     Objectives(ui, f, list);
@@ -526,8 +563,7 @@ int SpPlaySounds(SpMission *mission, uint16_t *delays, int replay)
             SND_PlaySoundAliasAsMaster(alias,sound->source.slot,origin,0,SASYS_CGAME) :
             SND_PlaySoundAlias(alias,sound->source.slot,origin,0,SASYS_CGAME);
         fprintf(stderr, "Sound %s tick %u duration %d ms\n", sound->alias, h->state.tick, ms);
-        if (ms > 0 && alias && alias->pszSubtitle && *alias->pszSubtitle &&
-            !strncmp(sound->alias,"slideshow_",10)) {
+        if (ms > 0 && alias && alias->pszSubtitle && *alias->pszSubtitle) {
             subtitle = alias->pszSubtitle;
             subtitleEnd = h->state.tick + (ms+SP_TICK_MS-1)/SP_TICK_MS;
             fprintf(stderr,"Subtitle tick %u until %u localized %d\n",h->state.tick,

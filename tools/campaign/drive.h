@@ -10,12 +10,14 @@ typedef struct {
     unsigned ticks, node;
     char keys[12];
     unsigned sight;
+    int facing, sustain, face;
+    float yaw, pitch;
 } SpLeg;
 typedef struct {
     unsigned tick;
     float pitch, yaw;
     int warning, plant, use, clip, reserve, reloading, canTopUp, armed;
-    int seen, driving, mounted, swap, prone;
+    int seen, driving, mounted, swap, prone, automatic;
     float armorRange, barrelPitch, barrelYaw;
     float aimPitch, aimYaw;
     char reply;
@@ -45,6 +47,8 @@ typedef struct { float start[3]; unsigned steps; } SpWalkProgress;
 int SpDriveLoop(SpWalkProgress *, const float *, int);
 int SpDriveTurn(const float *, const float *, const float *);
 int SpDriveCoast(const float *, const float *, const float *);
+void SpDriveWalk(const SpLeg *, float, int, SpControls *);
+void SpDrivePathView(const SpLeg *, unsigned, SpControls *);
 void SpDriveFacing(SpObservation *, const float *);
 int SpDriveMove(SpLeg *, unsigned, unsigned *, const SpObservation *, SpControls *);
 void SpDriveTank(SpDetour *, unsigned, unsigned, float, SpControls *);

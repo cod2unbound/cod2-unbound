@@ -60,6 +60,23 @@ static int OpenSave(SaveDir *dir, const char *name)
     return open(path, O_RDONLY);
 }
 
+static int Archive(SaveDir *dir, const char *name)
+{
+    char current[PATH_MAX], archive[PATH_MAX];
+    Leaf(dir, CURRENT, current);
+    Leaf(dir, name, archive);
+    if (!link(current, archive)) return 1;
+    if (errno == EEXIST) return 0;
+    int copy = open(archive, O_RDWR | O_CREAT | O_EXCL, 0600);
+    if (copy < 0) return 0;
+    int source = OpenSave(dir, CURRENT);
+    int ok = CopyVerified(source, copy);
+    if (source >= 0) close(source);
+    if (close(copy)) ok = 0;
+    if (!ok) unlink(archive);
+    return ok;
+}
+
 #if SP_BROWSER_WINDOW
 #include "browser/store.inc"
 #else
@@ -79,7 +96,13 @@ EM_JS(int, NodeStore, (const char *folder, const unsigned char *data, size_t siz
         } finally { fs.closeSync(fd); }
         if (rotate) {
             remove(backup);
-            fs.linkSync(current, backup);
+            try { fs.linkSync(current, backup); }
+            catch (e) {
+                fs.copyFileSync(current, backup, fs.constants.COPYFILE_EXCL);
+                const fd = fs.openSync(backup, 'r+');
+                try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+                if (!fs.readFileSync(current).equals(fs.readFileSync(backup))) throw e;
+            }
             fs.renameSync(backup, base + 'previous.sp');
         }
         fs.renameSync(temp, current);

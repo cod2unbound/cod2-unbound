@@ -84,9 +84,11 @@ int main(void)
     world.blockedButtons = SP_BLOCK_STAND | 0x40;
     for (int i = 0; i < 16; ++i) assert(SpAdvance(&h, SP_TICK_MS, Step, NULL, NULL));
     assert(!player.ps.leanf && world.playerStance == 2 && h.state.grounded);
+    assert(!SpPlayerProne(&player));
     world.blockedButtons = SP_BLOCK_STAND | 0x200;
     for (int i = 0; i < 16; ++i) assert(SpAdvance(&h, SP_TICK_MS, Step, NULL, NULL));
     assert(player.ps.leanf < 0 && world.playerStance == 1);
+    assert(SpPlayerProne(&player));
     player.input.buttons = 0x80;
     world.blockedButtons = SP_CAMERA_CUT | 0x80;
     assert(SpAdvance(&h, SP_TICK_MS, Step, NULL, NULL));
@@ -94,6 +96,7 @@ int main(void)
     world.blockedButtons = 0;
     for (int i = 0; i < 16; ++i) assert(SpAdvance(&h, SP_TICK_MS, Step, NULL, NULL));
     assert(player.ps.leanf > 0 && world.playerStance == 0);
+    assert(!SpPlayerProne(&player));
     /* A dismount path starts higher than the passenger's feet. Its full
        vertical travel would otherwise leave the player below the road. */
     SpEntity *rider = h.entities, *path = h.entities+4;

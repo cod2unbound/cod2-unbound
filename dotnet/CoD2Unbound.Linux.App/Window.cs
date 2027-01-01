@@ -89,6 +89,11 @@ internal sealed partial class Window
 
     Task CloseAsync()
     {
+        if (campaignRunning)
+        {
+            Notice("Close single-player before quitting CoD2 Unbound.");
+            return Task.CompletedTask;
+        }
         quitting=true;
         return Task.CompletedTask;
     }

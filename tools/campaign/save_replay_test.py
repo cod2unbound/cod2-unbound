@@ -80,6 +80,56 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(old, self.file.read_bytes())
         self.assertFalse((self.file.parent/'previous.sp').exists())
 
+    def test_first_autosave_can_start_without_an_opening_save(self):
+        self.payload = sweep.script_input({'maps/demo.gsc': b"""
+            main() {
+                if (!issavesuccessful()) return;
+                id = savegamenocommit("first");
+                if (issavesuccessful()) premature_stage();
+                wait .05;
+                if (!issaverecentlyloaded()) {
+                    if (!issavesuccessful()) missing_stage();
+                    commitsave(id);
+                    if (issavesuccessful()) premature_commit();
+                }
+                wait .05;
+                if (!issavesuccessful()) missing_commit();
+                changelevel("next", false);
+            }
+        """})
+        before = replay.lines(self.call('save', '..'))
+        self.assertIn('transition 2 next', before)
+        after = replay.lines(self.call('load', '..'))
+        self.assertIn('restored 0', after)
+        self.assertIn('transition 2 next', after)
+        self.assertFalse((self.file.parent/'previous.sp').exists())
+
+    def test_failed_autosave_allows_a_later_attempt(self):
+        for command in ('savegame', 'savegamenocommit'):
+            with self.subTest(command=command):
+                self.payload = sweep.script_input({'maps/demo.gsc': b"""
+                    main() {
+                        REQUEST("failed");
+                        if (issavesuccessful()) premature();
+                        wait .05;
+                        if (issavesuccessful() || issavesuccessful()) missed_failure();
+                        wait .15;
+                        if (!issavesuccessful()) return;
+                        savegame("second");
+                        wait .05;
+                        if (!issavesuccessful()) missing_commit();
+                        changelevel("next", false);
+                    }
+                """.replace(b'REQUEST', command.encode())})
+                # Suppress the opening write. The later request must still be
+                # made by the script, and replay must see the same failure.
+                before = replay.lines(self.call('save', '.....', at=4))
+                self.assertIn('checkpoint requested 4 second', before)
+                self.assertIn('transition 5 next', before)
+                after = replay.lines(self.call('load', '.'))
+                self.assertIn('restored 4', after)
+                self.assertIn('transition 5 next', after)
+
     def test_confirmation_is_post_commit_and_replayed(self):
         self.payload = sweep.script_input({'maps/demo.gsc': b"""
             main() {

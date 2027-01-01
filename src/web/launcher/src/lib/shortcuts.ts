@@ -4,12 +4,29 @@ import type { PageName } from "./pages.ts"
 // The keys of the launcher. Most are single keys, because a browser keeps the ones with Command or Control for itself.
 // None works while the player types in a field, in a sheet or menu, or while the game has the page.
 
-export type Action = PageName | "settings" | "jump" | "find" | "refresh" | "connect" | "favorite" | "join" | "launch" | "shortcuts"
+export type Action =
+  | PageName
+  | "settings"
+  | "jump"
+  | "find"
+  | "refresh"
+  | "connect"
+  | "favorite"
+  | "join"
+  | "launch"
+  | "shortcuts"
 
 const pageKeys: Readonly<Record<string, PageName>> = { 1: "home", 2: "servers", 3: "library", 4: "configs" }
-export const pageKey = (page: PageName): string => Object.keys(pageKeys).find(key => pageKeys[key] === page) ?? ""
+export const pageKey = (page: PageName): string =>
+  Object.keys(pageKeys).find((key) => pageKeys[key] === page) ?? ""
 const single: Readonly<Record<string, Action>> = {
-  ",": "settings", "/": "find", r: "refresh", l: "connect", f: "favorite", enter: "join", "?": "shortcuts",
+  ",": "settings",
+  "/": "find",
+  r: "refresh",
+  l: "connect",
+  f: "favorite",
+  enter: "join",
+  "?": "shortcuts",
 }
 
 export interface PressedKey {
@@ -24,16 +41,24 @@ export interface PressedKey {
 
 /** What a pressed key asks for, or null when the launcher has nothing for it. */
 export function actionFor(event: PressedKey, mac: boolean): Action | null {
-  if (event.repeat || event.isComposing || event.altKey) return null
+  if (event.repeat || event.isComposing || event.altKey) {
+    return null
+  }
   const command = mac ? event.metaKey : event.ctrlKey
   const other = mac ? event.ctrlKey : event.metaKey
-  if (other) return null
+  if (other) {
+    return null
+  }
   const key = event.key.toLowerCase()
-  if (command) return event.shiftKey ? null : key === "k" ? "jump" : key === "enter" ? "launch" : null
+  if (command) {
+    return event.shiftKey ? null : key === "k" ? "jump" : key === "enter" ? "launch" : null
+  }
   const page = pageKeys[key]
-  if (page) return !event.shiftKey && hasPage(page) ? page : null
+  if (page) {
+    return !event.shiftKey && hasPage(page) ? page : null
+  }
   // Some keyboards need Shift for the slash or the question mark, so only letters insist on none.
-  return event.shiftKey && /^[a-z]+$/.test(key) ? null : single[key] ?? null
+  return event.shiftKey && /^[a-z]+$/.test(key) ? null : (single[key] ?? null)
 }
 
 const typed = "input, textarea, select, [contenteditable]:not([contenteditable=false]), [role=textbox]"
@@ -41,27 +66,31 @@ const covering = ":is([role=dialog], [role=alertdialog], [role=menu]):not([data-
 
 /** Whether the key belongs to something else: a field, or a sheet or menu that is open. */
 export const keyIsTaken = (target: EventTarget | null, page: Document): boolean =>
-  (target instanceof Element && target.closest(typed) !== null) || page.querySelector(covering) !== null || page.body.inert
+  (target instanceof Element && target.closest(typed) !== null) ||
+  page.querySelector(covering) !== null ||
+  page.body.inert
 
 /** Return joins the selected server, except on a button or link that has a use for it. */
 export const returnIsTaken = (target: EventTarget | null): boolean =>
-  target instanceof Element && target.closest("a, button, [tabindex]") !== null && target.closest("[data-server-row]") === null
+  target instanceof Element &&
+  target.closest("a, button, [tabindex]") !== null &&
+  target.closest("[data-server-row]") === null
 
 export const isMac = (platform: string): boolean => /mac/i.test(platform)
 
 /** The keys as the page writes them: ⌘ on a Mac, Ctrl elsewhere. */
-export const commandKey = (mac: boolean): string => mac ? "⌘" : "Ctrl"
-export const launchKeys = (mac: boolean): string => mac ? "⌘↩" : "Ctrl ↩"
+export const commandKey = (mac: boolean): string => (mac ? "⌘" : "Ctrl")
+export const launchKeys = (mac: boolean): string => (mac ? "⌘↩" : "Ctrl ↩")
 
 export interface ShortcutRow {
   readonly title: string
-  readonly keys: readonly string[]
+  readonly keys: ReadonlyArray<string>
 }
 
-export function shortcutRows(mac: boolean): ShortcutRow[] {
+export function shortcutRows(mac: boolean): Array<ShortcutRow> {
   const command = commandKey(mac)
   return [
-    ...pages.map(page => ({ title: pageLabels[page], keys: [pageKey(page)] })),
+    ...pages.map((page) => ({ title: pageLabels[page], keys: [pageKey(page)] })),
     { title: "Settings", keys: [","] },
     { title: "Jump to…", keys: [command, "K"] },
     { title: "Launch", keys: [command, "↩"] },

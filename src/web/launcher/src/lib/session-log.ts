@@ -27,10 +27,19 @@ export class SessionLog {
 
   add(output: string): void {
     for (const line of output.split("\n")) {
-      if (this.#written >= logLimit) return
+      if (this.#written >= logLimit) {
+        return
+      }
       // More than any player types; only a server's chat could ask for more.
-      if (this.#passwords.size < 200) for (const password of passwordsIn(line)) if (password.length > 2) this.#passwords.add(password)
-      const kept = line.length > longestLine ? "[Long output line omitted]" : filterLogLine(line, [...this.#passwords])
+      if (this.#passwords.size < 200) {
+        for (const password of passwordsIn(line)) {
+          if (password.length > 2) {
+            this.#passwords.add(password)
+          }
+        }
+      }
+      const kept =
+        line.length > longestLine ? "[Long output line omitted]" : filterLogLine(line, [...this.#passwords])
       const bytes = utf8Bytes(`${kept}\n`)
       const full = this.#written + bytes.length > logLimit - 64
       this.#write(full ? utf8Bytes(fullMark) : bytes)

@@ -86,6 +86,7 @@
            Text="UpdatePublisherRules must contain | separated SHA-256=publisher OID pairs." />
   </Target>
   <ItemGroup>
+    <Compile Include="../CampaignProcess.cs" Link="Platform/CampaignProcess.cs" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="[2.7.0]" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="[10.0.26100.7175]" PrivateAssets="all" />
     <ProjectReference Include="../CoD2Unbound.Core/CoD2Unbound.Core.csproj" />

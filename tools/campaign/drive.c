@@ -70,6 +70,30 @@ int SpDriveCoast(const float *previous, const float *p, const float *to)
     return distance2 < 64*64 && speed2 > 3*3 && (dot < 0 || 4*dot*dot < speed2*distance2);
 }
 
+/* The eight keyboard directions let us keep an exact walking bearing
+   and look within half a sector of the requested view. Positive yaw
+   looks left, so the matching step is to the right. */
+void SpDriveWalk(const SpLeg *leg, float bearing, int coast, SpControls *out)
+{
+    static const char *const steps[] = {"w","wd","d","sd","s","sa","a","wa"};
+    int turn = leg->facing ? (int)lroundf(remainderf(leg->yaw-bearing,360)/45) : 0;
+    *out = (SpControls){leg->facing ? leg->pitch : 0,bearing+45*turn,""};
+    if (!coast) strcpy(out->keys,steps[(turn+8)%8]);
+    if (strcmp(leg->keys,".")) strcat(out->keys,leg->keys);
+}
+
+/* The route chooses the view, but the graph chooses the stance. A
+   ladder, vault or detour still needs the ordinary forward approach. */
+void SpDrivePathView(const SpLeg *leg, unsigned stuck, SpControls *out)
+{
+    if (!leg->facing || stuck >= 8 || out->pitch || strchr(out->keys,'x')) return;
+    SpLeg walk = *leg;
+    const char *stance = strpbrk(out->keys,"cz");
+    walk.keys[0] = stance ? *stance : '.';
+    walk.keys[1] = 0;
+    SpDriveWalk(&walk,out->yaw,0,out);
+}
+
 /* A path mark above open ground need not be at the player's feet.
    Keep the ordinary height test on authored climbs and vaults. */
 int SpDriveAtNode(const Nav *g, const float *p, const float *q, float r, const NavLink *edge)
@@ -308,12 +332,12 @@ void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)
         *out = (SpControls){0,o->yaw,"z"};
         if (now < t->walk) strcpy(out->keys,"sc");
         else if (!o->seen) {
-            /* A wall can stop a prone turn, or limit it to a few degrees
-               per tick. Briefly crouch when the view has covered less
-               than half the requested arc over five ticks. */
+            /* Don't rise into fire just to scan faster. While the
+               warning is up, only crouch to free a blocked turn. */
             const float turn = 8;
             if (!t->scan || now-t->scan >= 5) {
-                if (t->scan && fabsf(remainderf(o->yaw-t->scanYaw,360)) < 5*turn*.5f)
+                float minimum = o->warning ? 1 : 5*turn*.5f;
+                if (t->scan && fabsf(remainderf(o->yaw-t->scanYaw,360)) < minimum)
                     t->crouchUntil = now+8;
                 t->scan = now;
                 t->scanYaw = o->yaw;
@@ -368,8 +392,9 @@ void SpReact(SpTactics *t, const SpObservation *o, SpControls *out)
             t->fire = 0;
             return;
         }
-        /* Release regularly so a semi-automatic weapon can fire again. */
-        strcat(out->keys,t->fire++ % 3 == 2 ? "h" : "hf");
+        /* Count sighted ticks even while holding an automatic trigger. */
+        ++t->fire;
+        strcat(out->keys,!o->automatic && t->fire % 3 == 0 ? "h" : "hf");
     } else {
         t->fire = 0;
         /* Weapon selection can accompany the move into cover. */

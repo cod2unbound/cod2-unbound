@@ -105,6 +105,50 @@ class Vehicles(unittest.TestCase):
             self.assertNotEqual(run(records, body, vehicle+bad)[0], 0)
         self.assertNotEqual(run(records, body, flags)[0], 0)
 
+    def test_directed_fire_reads_current_ai_spread(self):
+        rows = [dict(classname='info_player_start', origin='0 300 0'),
+                dict(classname='node_pathnode', origin='0 0 0'),
+                dict(classname='node_cover_crouch', origin='60 0 0'),
+                dict(classname='misc_turret', targetname='gun', origin='80 0 0'),
+                dict(classname='script_vehicle', targetname='board', origin='2000 0 0',
+                     model='demo', vehicletype='dummy')]
+        vehicle = b'vehicle dummy tank 20 15 90 90 90 15 15 30 -\n'
+        result = run(rows, b'''
+        main() {
+            g = getent("gun","targetname");
+            t = getent("board","targetname");
+            t.health = 100;
+            g setturrettargetvec((2200, 0, 12));
+            g.playerSpread = 0;
+            g.aiSpread = 45;
+            g shootturret();
+            g waittill("turret_fire");
+            if (t.health != 100) ignored_spread();
+            wait .15;
+            g.aiSpread = 0;
+            g.playerSpread = 45;
+            g shootturret();
+            g waittill("turret_fire");
+            if (t.health != 80) ignored_zero();
+            complete();
+        }
+        ''', vehicle, actors=True)
+        self.assertIn(b'stopped function complete', result[1], result)
+
+    def test_mount_player_spread_override(self):
+        rows = [dict(classname='misc_turret', targetname='gun', playerspread=.5)]
+        result = run(rows, b'''
+        main() {
+            g = getent("gun","targetname");
+            if (!isdefined(g.playerSpread) || g.playerSpread != .5) missing_map_value();
+            g.playerSpread = 0;
+            wait .05;
+            if (g.playerSpread != 0) ignored_zero();
+            complete();
+        }
+        ''')
+        self.assertIn(b'stopped function complete', result[1], result)
+
     def test_live_mount_limits(self):
         rows = [dict(classname='misc_turret', targetname='gun', leftarc=45)]
         result = run(rows, b'''

@@ -14,6 +14,43 @@ int main(void)
     unsigned leg = 0;
     SpObservation exposed = {.tick=29,.warning=1,.seen=1,.pitch=3};
     SpControls step;
+    /* Climb east while looking up the stairs to the north. */
+    SpLeg stairs = {.keys="c",.facing=1,.yaw=95,.pitch=-8};
+    SpDriveWalk(&stairs,0,0,&step);
+    CHECK(step.yaw == 90 && step.pitch == -8 && !strcmp(step.keys,"dc"));
+    stairs.yaw = -50;
+    SpDriveWalk(&stairs,5,0,&step);
+    CHECK(step.yaw == -40 && !strcmp(step.keys,"wac"));
+    stairs.yaw = 180;
+    SpDriveWalk(&stairs,0,0,&step);
+    CHECK(step.yaw == 180 && !strcmp(step.keys,"sc"));
+    stairs.yaw = -179;
+    SpDriveWalk(&stairs,179,0,&step);
+    CHECK(step.yaw == 179 && !strcmp(step.keys,"wc"));
+    SpDriveWalk(&stairs,179,1,&step);
+    CHECK(!strcmp(step.keys,"c"));
+    SpLeg street = {.keys=".",.ticks=1570,.facing=1,.yaw=95,.pitch=-4};
+    step = (SpControls){0,0,"wc"};
+    SpDrivePathView(&street,0,&step);
+    CHECK(step.yaw == 90 && step.pitch == -4 && !strcmp(step.keys,"dc"));
+    step = (SpControls){0,0,"wz"};
+    SpDrivePathView(&street,0,&step);
+    CHECK(step.yaw == 90 && !strcmp(step.keys,"dz"));
+    /* Face the ladder, vault or obstacle until the approach is clear. */
+    step = (SpControls){-55,0,"w"};
+    SpDrivePathView(&street,0,&step);
+    CHECK(step.yaw == 0 && step.pitch == -55 && !strcmp(step.keys,"w"));
+    step = (SpControls){0,0,"wx"};
+    SpDrivePathView(&street,0,&step);
+    CHECK(step.yaw == 0 && !strcmp(step.keys,"wx"));
+    step = (SpControls){0,0,"w"};
+    SpDrivePathView(&street,8,&step);
+    CHECK(step.yaw == 0 && !strcmp(step.keys,"w"));
+    SpDrivePathView(&street,7,&step);
+    CHECK(step.yaw == 90 && !strcmp(step.keys,"d"));
+    stairs.facing = 0;
+    SpDriveWalk(&stairs,0,0,&step);
+    CHECK(step.yaw == 0 && step.pitch == 0 && !strcmp(step.keys,"wc"));
     CHECK(!SpDriveMove(route,3,&leg,&exposed,&step) && !leg);
     exposed.tick++;
     CHECK(SpDriveMove(route,3,&leg,&exposed,&step) && leg == 1 && route[1].ticks == 1);
@@ -127,6 +164,24 @@ int main(void)
     SpControls c = {0,12,"w"};
     SpReact(&t,&o,&c);
     CHECK(!strcmp(c.keys,"hf") && c.yaw == 63 && c.pitch == 5);
+    /* A held trigger must still count toward the long-burst sidestep.
+       Release between shots only for guns that require a fresh press. */
+    for (int automatic = 0; automatic <= 1; ++automatic) {
+        SpTactics burst = {0};
+        SpObservation target = o;
+        target.automatic = automatic;
+        for (int i = 0; i < 32; ++i) {
+            SpControls shot = {0};
+            ++target.tick;
+            SpReact(&burst,&target,&shot);
+            CHECK(!!strchr(shot.keys,'f') == (automatic || i%3 != 2));
+        }
+        CHECK(SpReposition(&burst,&target));
+        target.seen = 0;
+        SpControls stop = {0};
+        SpReact(&burst,&target,&stop);
+        CHECK(!strchr(stop.keys,'f') && !burst.fire);
+    }
     /* A soldier still visible at the same bearing after three rounds
        can be behind low cover. Move the firing position before retrying. */
     SpTactics firing = t;
@@ -377,16 +432,19 @@ int main(void)
         SpReact(&t,&o,&c);
     }
     CHECK(!strcmp(c.keys,"z"));
-    /* A prone player can turn a little every tick yet take several
-       seconds to look behind. Compare actual and requested motion. */
-    t = (SpTactics){0};
-    o = (SpObservation){.tick=40,.warning=1,.prone=1,.yaw=165};
-    for (; o.tick <= 55; ++o.tick) {
-        SpReact(&t,&o,&c);
-        o.yaw += 2.75f;
-        if (o.yaw >= 180) o.yaw -= 360;
+    /* A slow prone turn still makes progress. Stay below the lip
+       until the damage warning clears, even across the yaw wrap. */
+    for (int warning = 0; warning <= 1; ++warning) {
+        t = (SpTactics){0};
+        o = (SpObservation){.tick=40,.warning=1,.prone=1,.yaw=165};
+        for (; o.tick <= 55; ++o.tick) {
+            if (o.tick == 50) o.warning = warning;
+            SpReact(&t,&o,&c);
+            o.yaw += 2.75f;
+            if (o.yaw >= 180) o.yaw -= 360;
+        }
+        CHECK(!strcmp(c.keys,warning ? "z" : "c"));
     }
-    CHECK(!strcmp(c.keys,"c"));
     t = (SpTactics){0};
     o.tick = 40;
     o.yaw = 135;

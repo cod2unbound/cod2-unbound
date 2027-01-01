@@ -7,6 +7,36 @@ namespace CoD2Unbound.Windows;
 
 public sealed partial class MainWindow
 {
+    internal bool CampaignRunning { get; private set; }
+    private const string CampaignBusy = "Close single-player before starting another game.";
+
+    internal void StartCampaign(CampaignProcess process, string[] arguments)
+    {
+        if (CampaignRunning || session.ClientIsRunning || IsClosing) return;
+        // The shell owns the session even when Home is unloaded. Release the
+        // command gate as soon as the choice has been made.
+        _ = ShowProblemAsync(async () =>
+        {
+            CampaignRunning = true;
+            try
+            {
+                if (ContentFrame.Content is HomePage home) home.RenderGameControls(session.Game.State);
+                RefreshInstallAction();
+                if (await process.PlayAsync(arguments) is { } problem)
+                    throw new IOException(problem);
+            }
+            finally
+            {
+                CampaignRunning = false;
+                if (!IsClosing)
+                {
+                    if (ContentFrame.Content is HomePage current) current.RenderGameControls(session.Game.State);
+                    RefreshInstallAction();
+                }
+            }
+        });
+    }
+
     private const string ClosingGameNotice = "Closing Call of Duty 2…";
     private const string GameRunningNotice = "Call of Duty 2 is already running.";
     /// The last notice about the game that runs. It goes when that game has closed.

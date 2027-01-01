@@ -39,6 +39,11 @@ import UserNotifications
         let model = LauncherState.model
         // A removal takes seconds and ends with Quit of its own.
         if model.uninstallWorking { return .terminateCancel }
+        if model.campaignRunning {
+            LauncherState.showWindow()
+            model.confirmQuitAfterCampaign()
+            return .terminateCancel
+        }
         if model.gameRunning && !model.quitConfirmed {
             LauncherState.showWindow()
             model.confirmQuitWithGame()

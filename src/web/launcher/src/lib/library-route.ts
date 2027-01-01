@@ -14,7 +14,7 @@ export interface LibraryRoute {
 
 export function libraryRoute(hash: string): LibraryRoute {
   const [place, name] = hash.slice(libraryHash.length + 1).split("/")
-  const tab = libraryTabs.find(known => known === place) ?? "demos"
+  const tab = libraryTabs.find((known) => known === place) ?? "demos"
   return { tab, recording: tab === "demos" && name !== undefined ? recordingName(name) : null }
 }
 

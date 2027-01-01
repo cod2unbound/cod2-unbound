@@ -39,6 +39,11 @@ public sealed partial class MainWindow
             return;
         }
 
+        if (CampaignRunning)
+        {
+            ExplainCloseRefusal("Close single-player before quitting CoD2 Unbound.");
+            return;
+        }
         bool queued = busy;
         closeRequested = queued;
         if ((settingsSheet ?? mainSheet) is { } report && CanDismiss(report))

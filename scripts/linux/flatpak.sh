@@ -12,6 +12,8 @@ if [[ ! ${SOURCE_DATE_EPOCH:-} =~ ^(0|[1-9][0-9]{0,9})$ ]] || (( SOURCE_DATE_EPO
     fail "Set SOURCE_DATE_EPOCH to a Unix timestamp that fits in 32 bits."
 fi
 stage=$(realpath -e -- "$1")
+[[ ! -e $stage/lib/cod2-unbound/Campaign && ! -L $stage/lib/cod2-unbound/Campaign ]] ||
+    fail "Use a public archive without the campaign."
 out=$(realpath -m -- "$3")
 id=com.cod2unbound.App
 name=CoD2-Unbound-$2-x86_64.flatpak

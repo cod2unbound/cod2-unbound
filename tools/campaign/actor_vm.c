@@ -802,14 +802,26 @@ static void ShotOrigin(SpSoldier *a, float *from)
 }
 
 /* A dropped gun or an incomplete attachment can lack tag_flash.
-   In that case the suppression trace starts at the bullet origin. */
+   Keep the same fallback for suppression and script shot tests. */
+static void MuzzleOrigin(scr_entref_t ref, vec3_t from)
+{
+    SpMission *m = MissionLive();
+    SpCastMember *actor = m->actors[ref.entnum];
+    /* As in gettagorigin, the model can supply a joint before the
+       animation system has created a cast member. */
+    const char *model = SpRead(m->world->records+ref.entnum,"model");
+    vec3_t pose[4];
+    if (CallsTag(Entity(ref),actor,model,"tag_flash",pose))
+        memcpy(from,pose[3],sizeof(vec3_t));
+    else
+        ShotOrigin(Soldier(ref),from);
+}
+
 static void CampaignMuzzle(scr_entref_t ref)
 {
-    SpCastMember *actor = MissionLive()->actors[ref.entnum];
-    vec3_t pose[4];
-    if (!actor || !CallsTag(Entity(ref),actor,actor->body,"tag_flash",pose))
-        ShotOrigin(Soldier(ref),pose[3]);
-    Scr_AddVector(pose[3]);
+    vec3_t from;
+    MuzzleOrigin(ref,from);
+    Scr_AddVector(from);
 }
 
 static int FiringLine(SpSoldier *a, float *from, float *to)
@@ -874,6 +886,75 @@ static void CampaignShot(scr_entref_t ref)
     Scr_AddBool(1);
 }
 
+static unsigned ObjectField(unsigned owner, const char *name, int type)
+{
+    extern int GetVarType(unsigned);
+    extern unsigned FindObject(unsigned);
+    unsigned field = MissionScriptVariable(owner,name);
+    if (!field || GetVarType(field) != 1) return 0;
+    unsigned object = FindObject(field);
+    return GetVarType(object) == type ? object : 0;
+}
+
+/* combat_utility::TryGrenadePosProc checks the current squad array.
+   Flankers and group moves can change it after the initial assignment. */
+static int ThrowClear(SpMission *m, SpSoldier *a, const float *point, float blast)
+{
+    extern unsigned FindEntityId(int,int), GetArraySize(unsigned), FindArrayVariable(unsigned,int);
+    extern unsigned FindObject(unsigned), Scr_GetEntityIdRef(unsigned);
+    extern int GetVarType(unsigned);
+    unsigned squad = ObjectField(FindEntityId(a->agent.who.slot,0),"squad",19);
+    unsigned members = ObjectField(squad,"members",22);
+    if (members) {
+        unsigned count = GetArraySize(members);
+        for (unsigned i = 0; i < count; ++i) {
+            unsigned entry = FindArrayVariable(members,i);
+            if (!entry || GetVarType(entry) != 1) continue;
+            unsigned object = FindObject(entry);
+            if (GetVarType(object) != 21) continue;
+            unsigned slot = Scr_GetEntityIdRef(object);
+            if (slot >= Host()->count) continue;
+            SpPose *pose = &Host()->entities[slot].pose;
+            SpBody *body = SpBodyFor(m->world,pose->id);
+            if (body && !body->dead && body->health > 0 &&
+                NavDistance2(point,pose->origin) < 200*200) return 0;
+        }
+        return 1;
+    }
+
+    /* Keep the conservative team check until a squad has been assigned. */
+    float radius = fmaxf(200,blast);
+    for (unsigned i = 0; i < vm.squad.count; ++i) {
+        SpSoldier *b = vm.squad.soldiers+i;
+        SpBody *body = SpBodyFor(m->world,b->agent.who);
+        if (!body || body->dead || b->agent.team != a->agent.team) continue;
+        vec3_t feet;
+        ActorShotOrigin(&vm.squad,b,feet);
+        if (NavDistance2(point,feet) <= radius*radius) return 0;
+    }
+    return 1;
+}
+
+/* The minimum-energy search already visits every permitted arrival
+   tick. After it fails, combat_utility::TryGrenadeThrow traces toward
+   the target and down from the contact point before trying again. */
+static int PlanCombatThrow(SpMission *m, SpSoldier *a, SpCastMember *shot,
+                           int index, float blast, const float *from, const float *point)
+{
+    if (!ThrowClear(m,a,point,blast)) return 0;
+    if (CallsPlanThrow(m,shot,m->line,index,from,point,"min energy")) return 1;
+    SpRayHit wall = m->line(m->world,from,point,(SpId){0});
+    vec3_t top, bottom;
+    for (int j = 0; j < 3; ++j)
+        top[j] = bottom[j] = from[j]+wall.fraction*(point[j]-from[j]);
+    top[2] += 15;
+    bottom[2] -= 500;
+    SpRayHit floor = m->line(m->world,top,bottom,(SpId){0});
+    bottom[2] = top[2]+floor.fraction*(bottom[2]-top[2]);
+    return ThrowClear(m,a,bottom,blast) &&
+           CallsPlanThrow(m,shot,m->line,index,from,bottom,"min energy");
+}
+
 /* Keep the planned destination in the VM across the animation. Check
    the arc again from the hand at release, without borrowing storage
    from a throw that a mission script may have queued in the meantime. */
@@ -892,17 +973,8 @@ static int CombatGrenade(scr_entref_t ref)
     Scr_GetVector(0,point);
     ActorShotOrigin(&vm.squad,a,from);
     from[2] += Scr_GetFloat(1);
-    float radius = fmaxf(200,gun->iExplosionRadius);
-    for (unsigned i = 0; i < vm.squad.count; ++i) {
-        SpSoldier *b = vm.squad.soldiers+i;
-        SpBody *body = SpBodyFor(m->world,b->agent.who);
-        if (!body || body->dead || b->agent.team != a->agent.team) continue;
-        vec3_t feet;
-        ActorShotOrigin(&vm.squad,b,feet);
-        if (NavDistance2(point,feet) <= radius*radius) return 0;
-    }
     SpCastMember shot = {.id=a->agent.who};
-    if (!CallsPlanThrow(m,&shot,m->line,index,from,point,"min energy")) return 0;
+    if (!PlanCombatThrow(m,a,&shot,index,gun->iExplosionRadius,from,point)) return 0;
     if (release) {
         if (!CallsRelease(m,&shot)) return 0;
         g->owner = a->agent.who;
@@ -1074,12 +1146,14 @@ static void See(scr_entref_t ref)
 }
 static void Shoot(scr_entref_t ref)
 {
-    float point[3], origin[3];
-    Scr_GetVector(0, point);
+    vec3_t point, origin, offset;
     if (Scr_GetNumParam() != 2) Stop("method canshoot");
-    Scr_GetVector(1, origin);
+    Scr_GetVector(0, point);
+    Scr_GetVector(1, offset);
+    /* utility.gsc passes eye minus muzzle for the eye-height probe. */
+    MuzzleOrigin(ref,origin);
     for (int i = 0; i < 3; i++)
-        origin[i] += Entity(ref)->pose.origin[i];
+        origin[i] += offset[i];
     Scr_AddBool(ActorSafe(&vm.squad, Soldier(ref), origin, point));
 }
 static void ClearEnemy(scr_entref_t ref) { Soldier(ref)->target = (SpId){0}; }

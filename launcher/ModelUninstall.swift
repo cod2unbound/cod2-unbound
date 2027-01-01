@@ -32,7 +32,7 @@ struct UninstallSheetState: Equatable {
     var uninstallWorking: Bool { if case .working? = uninstall?.phase { true } else { false } }
     /// The app is about to be replaced or removed.
     var appIsLeaving: Bool { installingUpdate || uninstalling }
-    var canUninstall: Bool { !installingUpdate && !checkingUpdates && !shaderBusy && !onboard }
+    var canUninstall: Bool { !campaignRunning && !installingUpdate && !checkingUpdates && !shaderBusy && !onboard }
 
     private var uninstallPlaces: UninstallPlaces {
         .init(user: URL(fileURLWithPath: NSHomeDirectory()), app: Bundle.main.bundleURL,

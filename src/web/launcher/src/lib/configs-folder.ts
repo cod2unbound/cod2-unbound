@@ -23,7 +23,7 @@ export interface FoundProfile {
 
 export interface FolderLook {
   readonly folder: string
-  readonly profiles: readonly FoundProfile[]
+  readonly profiles: ReadonlyArray<FoundProfile>
   /** The folder is so full that the search ended early. */
   readonly cut: boolean
 }
@@ -35,7 +35,11 @@ export interface ChosenFolder {
   /** Null when there is no such file. */
   file(name: string): Promise<File | null>
   /** The names in it, at most this many. */
-  names(limit: number): Promise<{ readonly folders: readonly string[]; readonly files: readonly string[]; readonly cut: boolean }>
+  names(limit: number): Promise<{
+    readonly folders: ReadonlyArray<string>
+    readonly files: ReadonlyArray<string>
+    readonly cut: boolean
+  }>
 }
 
 const maximumEntries = 256
@@ -45,7 +49,12 @@ async function orNull<Value>(value: Promise<Value>): Promise<Value | null> {
   try {
     return await value
   } catch (error) {
-    if (error instanceof DOMException && (error.name === "NotFoundError" || error.name === "TypeMismatchError")) return null
+    if (
+      error instanceof DOMException &&
+      (error.name === "NotFoundError" || error.name === "TypeMismatchError")
+    ) {
+      return null
+    }
     throw error
   }
 }
@@ -62,10 +71,12 @@ export function handleFolder(handle: FileSystemDirectoryHandle): ChosenFolder {
       return found && found.getFile()
     },
     async names(limit) {
-      const folders: string[] = []
-      const files: string[] = []
+      const folders: Array<string> = []
+      const files: Array<string> = []
       for await (const [name, entry] of handle.entries()) {
-        if (folders.length + files.length >= limit) return { folders, files, cut: true }
+        if (folders.length + files.length >= limit) {
+          return { folders, files, cut: true }
+        }
         ;(entry.kind === "directory" ? folders : files).push(name)
       }
       return { folders, files, cut: false }
@@ -75,35 +86,57 @@ export function handleFolder(handle: FileSystemDirectoryHandle): ChosenFolder {
 
 /** The same from a file field, which hands over every file with its path. */
 export function listedFolder(files: Iterable<File>): ChosenFolder | null {
-  const all = [...files].map(file => ({ file, path: file.webkitRelativePath.split("/") }))
+  const all = [...files].map((file) => ({ file, path: file.webkitRelativePath.split("/") }))
   const name = all[0]?.path[0]
-  if (name === undefined) return null
-  const level = (title: string, inside: readonly { file: File; path: readonly string[] }[]): ChosenFolder => ({
+  if (name === undefined) {
+    return null
+  }
+  const level = (
+    title: string,
+    inside: ReadonlyArray<{ file: File; path: ReadonlyArray<string> }>
+  ): ChosenFolder => ({
     name: title,
     async folder(wanted) {
-      const below = inside.filter(({ path }) => path.length > 1 && path[0] === wanted).map(({ file, path }) => ({ file, path: path.slice(1) }))
+      const below = inside
+        .filter(({ path }) => path.length > 1 && path[0] === wanted)
+        .map(({ file, path }) => ({ file, path: path.slice(1) }))
       return below.length > 0 ? level(wanted, below) : null
     },
-    file: async wanted => inside.find(({ path }) => path.length === 1 && path[0] === wanted)?.file ?? null,
+    file: async (wanted) => inside.find(({ path }) => path.length === 1 && path[0] === wanted)?.file ?? null,
     async names(limit) {
-      const folders = [...new Set(inside.flatMap(({ path }) => path.length > 1 ? path[0]! : []))]
-      const own = inside.flatMap(({ path }) => path.length === 1 ? path[0]! : [])
-      return { folders: folders.slice(0, limit), files: own.slice(0, Math.max(0, limit - folders.length)), cut: folders.length + own.length > limit }
+      const folders = [...new Set(inside.flatMap(({ path }) => (path.length > 1 ? path[0] : [])))]
+      const own = inside.flatMap(({ path }) => (path.length === 1 ? path[0] : []))
+      return {
+        folders: folders.slice(0, limit),
+        files: own.slice(0, Math.max(0, limit - folders.length)),
+        cut: folders.length + own.length > limit,
+      }
     },
   })
-  return level(name, all.map(({ file, path }) => ({ file, path: path.slice(1) })))
+  return level(
+    name,
+    all.map(({ file, path }) => ({ file, path: path.slice(1) }))
+  )
 }
 
 /** Reads the files a config runs, from the folder the config is in. */
-const readerOf = (folder: ChosenFolder): ConfigFolderReader => async (path, maximumBytes) => {
-  const parts = path.split("/")
-  let inside: ChosenFolder | null = folder
-  for (const part of parts.slice(0, -1)) inside = inside && await inside.folder(part)
-  const file = await inside?.file(parts.at(-1)!) ?? null
-  if (!file) throw new ConfigImportError("missingEntry")
-  if (file.size > maximumBytes) throw new ConfigImportError("tooLarge")
-  return new Uint8Array(await file.arrayBuffer())
-}
+const readerOf =
+  (folder: ChosenFolder): ConfigFolderReader =>
+  async (path, maximumBytes) => {
+    const parts = path.split("/")
+    let inside: ChosenFolder | null = folder
+    for (const part of parts.slice(0, -1)) {
+      inside = inside && (await inside.folder(part))
+    }
+    const file = (await inside?.file(parts.at(-1)!)) ?? null
+    if (!file) {
+      throw new ConfigImportError("missingEntry")
+    }
+    if (file.size > maximumBytes) {
+      throw new ConfigImportError("tooLarge")
+    }
+    return new Uint8Array(await file.arrayBuffer())
+  }
 
 export async function findProfiles(root: ChosenFolder): Promise<FolderLook> {
   const found = new Map<string, FoundProfile>()
@@ -116,17 +149,42 @@ export async function findProfiles(root: ChosenFolder): Promise<FolderLook> {
     return listed
   }
 
-  const configs = async (folder: ChosenFolder, path: string, profile: string, inUse: boolean, aside: boolean) => {
+  const configs = async (
+    folder: ChosenFolder,
+    path: string,
+    profile: string,
+    inUse: boolean,
+    aside: boolean
+  ) => {
     for (const name of (await names(folder)).files) {
       const id = `${path}/${name}`
-      if (!/^config_mp.*\.cfg(\.bak)?$/i.test(name) || isCredentialFile(name) || found.has(id)) continue
+      if (!/^config_mp.*\.cfg(\.bak)?$/i.test(name) || isCredentialFile(name) || found.has(id)) {
+        continue
+      }
       const file = await folder.file(name)
-      if (!file) continue
-      const commands = file.size > maxConfigBytes ? [] : new ConfigDocument(new Uint8Array(await file.arrayBuffer()), "stock").commands
-      const count = (kind: "setting" | "bind") => new Set(commands.filter(command => command.kind === kind).map(({ tokens }) => tokens[1]?.text.toLowerCase())).size
+      if (!file) {
+        continue
+      }
+      const commands =
+        file.size > maxConfigBytes
+          ? []
+          : new ConfigDocument(new Uint8Array(await file.arrayBuffer()), "stock").commands
+      const count = (kind: "setting" | "bind") =>
+        new Set(
+          commands
+            .filter((command) => command.kind === kind)
+            .map(({ tokens }) => tokens[1]?.text.toLowerCase())
+        ).size
       found.set(id, {
-        id, name: profile, file: name, inUse, saved: new Date(file.lastModified), settings: count("setting"), binds: count("bind"),
-        backup: aside || name.toLowerCase() !== "config_mp.cfg", read: readerOf(folder),
+        id,
+        name: profile,
+        file: name,
+        inUse,
+        saved: new Date(file.lastModified),
+        settings: count("setting"),
+        binds: count("bind"),
+        backup: aside || name.toLowerCase() !== "config_mp.cfg",
+        read: readerOf(folder),
       })
     }
   }
@@ -134,30 +192,50 @@ export async function findProfiles(root: ChosenFolder): Promise<FolderLook> {
     await configs(folder, path, name, inUse, false)
     for (const aside of backupFolders) {
       const inside = await folder.folder(aside)
-      if (inside) await configs(inside, `${path}/${aside}`, name, inUse, true)
+      if (inside) {
+        await configs(inside, `${path}/${aside}`, name, inUse, true)
+      }
     }
   }
   const players = async (folder: ChosenFolder, path: string) => {
     const selection = await folder.file("active.txt")
-    const active = selection && selection.size <= 256 ? latin1(new Uint8Array(await selection.arrayBuffer())).trim() : ""
+    const active =
+      selection && selection.size <= 256 ? latin1(new Uint8Array(await selection.arrayBuffer())).trim() : ""
     for (const name of (await names(folder)).folders) {
       const inside = await folder.folder(name)
-      if (inside) await profile(inside, `${path}/${name}`, name, active !== "" && name.toLowerCase() === active.toLowerCase())
+      if (inside) {
+        await profile(
+          inside,
+          `${path}/${name}`,
+          name,
+          active !== "" && name.toLowerCase() === active.toLowerCase()
+        )
+      }
     }
   }
 
   const main = await root.folder("main")
-  const [inMain, own] = [await main?.folder("players") ?? null, await root.folder("players")]
-  if (inMain) await players(inMain, "main/players")
-  if (own) await players(own, "players")
+  const [inMain, own] = [(await main?.folder("players")) ?? null, await root.folder("players")]
+  if (inMain) {
+    await players(inMain, "main/players")
+  }
+  if (own) {
+    await players(own, "players")
+  }
   // Not an install: the chosen folder may be the players folder or a profile.
   if (!inMain && !own) {
     await profile(root, ".", root.name, false)
-    if (found.size === 0) await players(root, ".")
+    if (found.size === 0) {
+      await players(root, ".")
+    }
   }
   const byName = new Intl.Collator("en", { sensitivity: "base", numeric: true })
-  const profiles = [...found.values()].sort((left, right) =>
-    Number(left.backup) - Number(right.backup) || Number(right.inUse) - Number(left.inUse) || byName.compare(left.name, right.name) ||
-    right.saved.getTime() - left.saved.getTime())
+  const profiles = [...found.values()].sort(
+    (left, right) =>
+      Number(left.backup) - Number(right.backup) ||
+      Number(right.inUse) - Number(left.inUse) ||
+      byName.compare(left.name, right.name) ||
+      right.saved.getTime() - left.saved.getTime()
+  )
   return { folder: root.name, profiles, cut }
 }

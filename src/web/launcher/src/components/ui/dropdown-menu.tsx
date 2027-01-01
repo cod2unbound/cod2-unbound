@@ -71,7 +71,11 @@ function DropdownMenuRadioGroup({ ...props }: MenuPrimitive.RadioGroup.Props) {
 
 function DropdownMenuRadioItem({ className, children, ...props }: MenuPrimitive.RadioItem.Props) {
   return (
-    <MenuPrimitive.RadioItem data-slot="dropdown-menu-radio-item" className={cn(itemClass, "pl-2.5", className)} {...props}>
+    <MenuPrimitive.RadioItem
+      data-slot="dropdown-menu-radio-item"
+      className={cn(itemClass, "pl-2.5", className)}
+      {...props}
+    >
       <span className="flex w-3 justify-center" data-slot="dropdown-menu-radio-item-indicator">
         <MenuPrimitive.RadioItemIndicator>
           <CheckIcon className="size-3" strokeWidth={2.4} />
@@ -84,7 +88,11 @@ function DropdownMenuRadioItem({ className, children, ...props }: MenuPrimitive.
 
 function DropdownMenuCheckboxItem({ className, children, ...props }: MenuPrimitive.CheckboxItem.Props) {
   return (
-    <MenuPrimitive.CheckboxItem data-slot="dropdown-menu-checkbox-item" className={cn(itemClass, "pl-2.5", className)} {...props}>
+    <MenuPrimitive.CheckboxItem
+      data-slot="dropdown-menu-checkbox-item"
+      className={cn(itemClass, "pl-2.5", className)}
+      {...props}
+    >
       <span className="flex w-3 justify-center" data-slot="dropdown-menu-checkbox-item-indicator">
         <MenuPrimitive.CheckboxItemIndicator>
           <CheckIcon className="size-3" strokeWidth={2.4} />
@@ -96,7 +104,13 @@ function DropdownMenuCheckboxItem({ className, children, ...props }: MenuPrimiti
 }
 
 function DropdownMenuSeparator({ className, ...props }: MenuPrimitive.Separator.Props) {
-  return <MenuPrimitive.Separator data-slot="dropdown-menu-separator" className={cn("mx-2.5 my-[5px] h-px bg-separator", className)} {...props} />
+  return (
+    <MenuPrimitive.Separator
+      data-slot="dropdown-menu-separator"
+      className={cn("mx-2.5 my-[5px] h-px bg-separator", className)}
+      {...props}
+    />
+  )
 }
 
 /* The quiet text at the end of an item, such as what an edition is. */

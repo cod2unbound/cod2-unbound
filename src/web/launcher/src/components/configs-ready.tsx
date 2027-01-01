@@ -19,7 +19,9 @@ export function readyPart(data: ConfigsData): (props: ReadyProps) => React.React
   let check: ReadyCheck | null = null
   return function Ready(props) {
     const { choices, target } = props
-    const [mine] = useState(() => check ??= new ReadyCheck(new ProfileFiles(), data, choice => choices.set(choice)))
+    const [mine] = useState(
+      () => (check ??= new ReadyCheck(new ProfileFiles(), data, (choice) => choices.set(choice)))
+    )
     const { address, name, dialect, claims } = target
     useEffect(() => {
       const look = () => void mine.look({ address, name, dialect, claims })
@@ -36,9 +38,19 @@ export function readyPart(data: ConfigsData): (props: ReadyProps) => React.React
 function ReadyCard({ target, onAgain, check }: ReadyProps & { check: ReadyCheck }) {
   const { address, own, using, fixed, finding, fitting, running, problem } = useStore(check)
   const confirm = useConfirm()
-  if (address !== target.address) return null
-  if (problem !== null) return <Status tone="none" icon={<MinusCircleIcon aria-hidden />} className="px-1.5 whitespace-normal">{problem}</Status>
-  if (!own || !finding) return null
+  if (address !== target.address) {
+    return null
+  }
+  if (problem !== null) {
+    return (
+      <Status tone="none" icon={<MinusCircleIcon aria-hidden />} className="px-1.5 whitespace-normal">
+        {problem}
+      </Status>
+    )
+  }
+  if (!own || !finding) {
+    return null
+  }
   const played = using ?? own
 
   const fix = async (fixes: string) => {
@@ -48,10 +60,17 @@ function ReadyCard({ target, onAgain, check }: ReadyProps & { check: ReadyCheck 
       action: "Fix for This Server Only",
       stacked: true,
     })
-    if (sure) await check.fix()
+    if (sure) {
+      await check.fix()
+    }
   }
   const done = (title: string, text: string) => (
-    <Banner role="group" aria-label="Ready check" className="shrink-0" icon={<CircleCheckIcon aria-hidden className="text-positive" />}>
+    <Banner
+      role="group"
+      aria-label="Ready check"
+      className="shrink-0"
+      icon={<CircleCheckIcon aria-hidden className="text-positive" />}
+    >
       <div className="flex items-start gap-2">
         <div className="flex min-w-0 flex-1 flex-col gap-0.75">
           <span className="font-semibold text-heading">{title}</span>
@@ -62,7 +81,12 @@ function ReadyCard({ target, onAgain, check }: ReadyProps & { check: ReadyCheck 
     </Banner>
   )
 
-  if (fixed !== null) return done("Fixed for this server only", `${fixed} while you play here. Your ${played.name} loadout is unchanged. ${discarded}`)
+  if (fixed !== null) {
+    return done(
+      "Fixed for this server only",
+      `${fixed} while you play here. Your ${played.name} loadout is unchanged. ${discarded}`
+    )
+  }
   return (
     <>
       {using && done(`Using your ${using.name} loadout`, `For this game only. ${own.name} stays as it is.`)}
@@ -73,20 +97,48 @@ function ReadyCard({ target, onAgain, check }: ReadyProps & { check: ReadyCheck 
         </div>
       )}
       {finding.kind === "needs" && (
-        <div role="group" aria-label="Ready check" className="flex shrink-0 flex-col gap-2 rounded-crate border border-selection-stroke bg-selection px-3.5 py-3">
-          <Status tone="warn" icon={<TriangleAlertIcon aria-hidden />} className="text-control whitespace-normal">{finding.title}</Status>
-          {finding.lines.map(line => <span key={line} className="text-xs leading-help text-foreground">{line}</span>)}
+        <div
+          role="group"
+          aria-label="Ready check"
+          className="flex shrink-0 flex-col gap-2 rounded-crate border border-selection-stroke bg-selection px-3.5 py-3"
+        >
+          <Status
+            tone="warn"
+            icon={<TriangleAlertIcon aria-hidden />}
+            className="text-control whitespace-normal"
+          >
+            {finding.title}
+          </Status>
+          {finding.lines.map((line) => (
+            <span key={line} className="text-xs leading-help text-foreground">
+              {line}
+            </span>
+          ))}
           <div className="flex flex-wrap gap-1.5 empty:hidden">
-            {finding.canFix && <Button disabled={running} onClick={() => void fix(finding.fixes)}>Fix for This Server Only</Button>}
-            {fitting && <Button variant="quiet" disabled={running} onClick={() => void check.use(fitting.id)}>Use “{fitting.name}”</Button>}
+            {finding.canFix && (
+              <Button disabled={running} onClick={() => void fix(finding.fixes)}>
+                Fix for This Server Only
+              </Button>
+            )}
+            {fitting && (
+              <Button variant="quiet" disabled={running} onClick={() => void check.use(fitting.id)}>
+                Use “{fitting.name}”
+              </Button>
+            )}
           </div>
         </div>
       )}
       {finding.kind === "unknown" && (
         <div className="flex flex-col gap-1.5 px-1.5">
           <div className="flex items-center justify-between gap-2">
-            <Status tone="none" icon={<MinusCircleIcon aria-hidden />}>{finding.title}</Status>
-            {finding.again && <Button variant="quiet" className="-my-1" onClick={onAgain}>Check Again</Button>}
+            <Status tone="none" icon={<MinusCircleIcon aria-hidden />}>
+              {finding.title}
+            </Status>
+            {finding.again && (
+              <Button variant="quiet" className="-my-1" onClick={onAgain}>
+                Check Again
+              </Button>
+            )}
           </div>
           <span className="t-help short-window:hidden">{finding.text}</span>
         </div>

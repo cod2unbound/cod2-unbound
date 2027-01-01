@@ -2,7 +2,11 @@ import type { ConfigCatalog } from "../core/config-catalog.ts"
 import { ConfigDocument } from "../core/config-document.ts"
 import { catalogNames } from "../core/config-script.ts"
 import { dayWords } from "../core/day.ts"
-import type { ConfigDirectoryEntry, ConfigDirectoryPopularity, ConfigSetupOrder } from "../core/directory-index.ts"
+import type {
+  ConfigDirectoryEntry,
+  ConfigDirectoryPopularity,
+  ConfigSetupOrder,
+} from "../core/directory-index.ts"
 import { ConfigDirectory, ConfigDirectoryError, productionDirectory } from "../core/directory.ts"
 import type { ConfigDirectorySnapshot, ConfigDirectoryTrust } from "../core/directory.ts"
 import type { ConfigImportBundle } from "../core/import-review.ts"
@@ -39,25 +43,36 @@ export interface SetupsState {
   readonly stale: boolean
   readonly fetched: Date | null
   readonly problem: { readonly title: string; readonly text: string } | null
-  readonly saved: readonly { readonly id: string; readonly entry: ConfigDirectoryEntry | null }[]
+  readonly saved: ReadonlyArray<{ readonly id: string; readonly entry: ConfigDirectoryEntry | null }>
   readonly popularity: ConfigDirectoryPopularity | null
   readonly query: string
   readonly order: ConfigSetupOrder
   readonly detail: SetupDetail | null
 }
 
-export const filterWords: Readonly<Record<ConfigSetupFilter, { readonly label: string; readonly title: string; readonly note: string }>> = {
+export const filterWords: Readonly<
+  Record<ConfigSetupFilter, { readonly label: string; readonly title: string; readonly note: string }>
+> = {
   featured: { label: "Featured", title: "Featured setups", note: "Picked in the catalogue." },
-  classic: { label: "Classic era", title: "Classic era", note: "From the game’s first years, around 2005 to 2008." },
+  classic: {
+    label: "Classic era",
+    title: "Classic era",
+    note: "From the game’s first years, around 2005 to 2008.",
+  },
   cod2x: { label: "CoD2x era", title: "CoD2x era", note: "Made for CoD2x." },
   modern: { label: "Modern", title: "Modern", note: "From the game’s later years." },
   all: { label: "All", title: "All setups", note: "Every setup in the catalogue." },
 }
-export const orderWords: Readonly<Record<ConfigSetupOrder, string>> = { featuredFirst: "Featured First", mostImported: "Most Imported", mostViewed: "Most Viewed" }
+export const orderWords: Readonly<Record<ConfigSetupOrder, string>> = {
+  featuredFirst: "Featured First",
+  mostImported: "Most Imported",
+  mostViewed: "Most Viewed",
+}
 
 const setupsWord = (count: number): string => `${count} ${count === 1 ? "setup" : "setups"}`
-const day = (date: Date, month: "short" | "long"): string => date.toLocaleDateString("en-GB", { day: "numeric", month })
-const period = (days: number): string => days === 1 ? "day" : `${days} days`
+const day = (date: Date, month: "short" | "long"): string =>
+  date.toLocaleDateString("en-GB", { day: "numeric", month })
+const period = (days: number): string => (days === 1 ? "day" : `${days} days`)
 
 export class Setups {
   readonly #directory: ConfigDirectory
@@ -68,14 +83,31 @@ export class Setups {
   readonly #listeners = new Set<() => void>()
   #loading: Promise<void> | null = null
   /** The setup on the page, downloaded and compared with its digest. */
-  #bundle: { readonly id: string; readonly dialect: string; readonly bundle: ConfigImportBundle } | null = null
+  #bundle: { readonly id: string; readonly dialect: string; readonly bundle: ConfigImportBundle } | null =
+    null
   #turn = 0
   #viewed: string | null = null
   state: SetupsState = {
-    phase: "idle", snapshot: null, stale: false, fetched: null, problem: null, saved: [], popularity: null, query: "", order: "featuredFirst", detail: null,
+    phase: "idle",
+    snapshot: null,
+    stale: false,
+    fetched: null,
+    problem: null,
+    saved: [],
+    popularity: null,
+    query: "",
+    order: "featuredFirst",
+    detail: null,
   }
 
-  constructor(configs: Configs, catalog: ConfigCatalog, records: RecordFiles, fetcher: ConfigTextFetcher, mac: boolean, trust: ConfigDirectoryTrust = productionDirectory) {
+  constructor(
+    configs: Configs,
+    catalog: ConfigCatalog,
+    records: RecordFiles,
+    fetcher: ConfigTextFetcher,
+    mac: boolean,
+    trust: ConfigDirectoryTrust = productionDirectory
+  ) {
     this.#directory = new ConfigDirectory(trust, records, fetcher)
     this.#records = records
     this.#configs = configs
@@ -88,24 +120,28 @@ export class Setups {
     return () => this.#listeners.delete(listener)
   }
 
-  get entries(): readonly ConfigDirectoryEntry[] {
+  get entries(): ReadonlyArray<ConfigDirectoryEntry> {
     return this.state.snapshot?.index.entries ?? []
   }
 
   entry(id: string): ConfigDirectoryEntry | null {
-    return this.entries.find(entry => entry.id === id) ?? null
+    return this.entries.find((entry) => entry.id === id) ?? null
   }
 
   isSaved(id: string): boolean {
-    return this.state.saved.some(saved => saved.id === id)
+    return this.state.saved.some((saved) => saved.id === id)
   }
 
   /** Reads the copy of last time and asks nobody. */
   async remember(): Promise<void> {
-    if (this.state.phase !== "idle") return
+    if (this.state.phase !== "idle") {
+      return
+    }
     try {
       const snapshot = await this.#directory.cachedSnapshot()
-      if (!snapshot || this.state.phase !== "idle") return
+      if (!snapshot || this.state.phase !== "idle") {
+        return
+      }
       this.#set({ snapshot, saved: await this.#directory.saved(snapshot), fetched: await this.#written() })
     } catch {
       // The pages of Player Setups load it properly and say what is wrong.
@@ -118,7 +154,9 @@ export class Setups {
   }
 
   reload(): Promise<void> {
-    this.#loading ??= this.#load().finally(() => { this.#loading = null })
+    this.#loading ??= this.#load().finally(() => {
+      this.#loading = null
+    })
     return this.#loading
   }
 
@@ -132,7 +170,9 @@ export class Setups {
 
   async save(id: string, saved: boolean): Promise<void> {
     const { snapshot } = this.state
-    if (!snapshot) return
+    if (!snapshot) {
+      return
+    }
     try {
       await this.#directory.setSaved(id, saved, snapshot)
       this.#set({ saved: await this.#directory.saved(snapshot) })
@@ -145,16 +185,24 @@ export class Setups {
   async look(id: string): Promise<void> {
     const turn = ++this.#turn
     const show = (detail: Partial<SetupDetail> & Pick<SetupDetail, "phase">) => {
-      if (turn === this.#turn) this.#set({ detail: { id, problem: null, summary: null, ...detail } })
+      if (turn === this.#turn) {
+        this.#set({ detail: { id, problem: null, summary: null, ...detail } })
+      }
     }
-    if (!this.entry(id)) return this.#set({ detail: null })
-    if (this.#viewed !== id) this.#configs.count("player setup viewed", { setup_id: id })
+    if (!this.entry(id)) {
+      return this.#set({ detail: null })
+    }
+    if (this.#viewed !== id) {
+      this.#configs.count("player setup viewed", { setup_id: id })
+    }
     this.#viewed = id
     show({ phase: "loading" })
     try {
       const session = await this.#session(id)
       const inUse = this.#configs.state.loadouts.find(({ isActive, problem }) => isActive && problem === null)
-      if (inUse) session.setTarget({ kind: "existing", read: await this.#configs.peek(inUse.id) })
+      if (inUse) {
+        session.setTarget({ kind: "existing", read: await this.#configs.peek(inUse.id) })
+      }
       show({ phase: "ready", summary: setupSummary(session, this.#catalog, this.#mac) })
     } catch (error) {
       show({ phase: "failed", problem: importProblem(error) })
@@ -164,11 +212,22 @@ export class Setups {
   /** Opens the review with a setup of the list. */
   try(id: string, importer: Importer): void {
     const entry = this.entry(id)
-    if (!entry) return
+    if (!entry) {
+      return
+    }
     const { credit, provenance, player, sourceUrl, platform } = entry
     void importer.begin({
-      name: player, platform, setup: id,
-      from: { kind: "setup", source: "Player Setups", signed: true, credit, publishedBy: provenance.publishedBy, windows: platform === "windows" },
+      name: player,
+      platform,
+      setup: id,
+      from: {
+        kind: "setup",
+        source: "Player Setups",
+        signed: true,
+        credit,
+        publishedBy: provenance.publishedBy,
+        windows: platform === "windows",
+      },
       origin: { kind: "imported", source: sourceUrl, credit },
       load: () => this.#download(id),
     })
@@ -178,7 +237,9 @@ export class Setups {
   comparison(id: string): Comparison | null {
     const { detail } = this.state
     const entry = this.entry(id)
-    if (!entry || detail?.id !== id || !detail.summary) return null
+    if (!entry || detail?.id !== id || !detail.summary) {
+      return null
+    }
     let document = new ConfigDocument(new Uint8Array(), this.#configs.dialect)
     for (const [name, value] of detail.summary.values) {
       try {
@@ -192,13 +253,29 @@ export class Setups {
 
   async #session(id: string): Promise<ConfigImportSession> {
     const entry = this.entry(id) ?? fail()
-    return new ConfigImportSession(await this.#download(id), this.#configs.dialect, catalogNames(this.#catalog), entry.player, { sourcePlatform: entry.platform })
+    return new ConfigImportSession(
+      await this.#download(id),
+      this.#configs.dialect,
+      catalogNames(this.#catalog),
+      entry.player,
+      { sourcePlatform: entry.platform }
+    )
   }
 
   async #download(id: string): Promise<ConfigImportBundle> {
     const { dialect } = this.#configs
-    if (this.#bundle?.id !== id || this.#bundle.dialect !== dialect)
-      this.#bundle = { id, dialect, bundle: await this.#directory.loadProfile(id, this.state.snapshot ?? fail(), dialect, catalogNames(this.#catalog)) }
+    if (this.#bundle?.id !== id || this.#bundle.dialect !== dialect) {
+      this.#bundle = {
+        id,
+        dialect,
+        bundle: await this.#directory.loadProfile(
+          id,
+          this.state.snapshot ?? fail(),
+          dialect,
+          catalogNames(this.#catalog)
+        ),
+      }
+    }
     return this.#bundle.bundle
   }
 
@@ -212,17 +289,31 @@ export class Setups {
     const popularity = this.#directory.popularity().catch(() => null)
     try {
       const { snapshot, refreshError } = await this.#directory.load()
-      if (refreshError !== null) this.#unread()
-      if (!snapshot) return this.#set({ phase: "failed", snapshot: null, saved: [], problem: unreachable })
+      if (refreshError !== null) {
+        this.#unread()
+      }
+      if (!snapshot) {
+        return this.#set({ phase: "failed", snapshot: null, saved: [], problem: unreachable })
+      }
       const stale = refreshError !== null
       this.#set({
-        phase: "ready", snapshot, stale, saved: await this.#directory.saved(snapshot), fetched: stale ? await this.#written() : new Date(),
+        phase: "ready",
+        snapshot,
+        stale,
+        saved: await this.#directory.saved(snapshot),
+        fetched: stale ? await this.#written() : new Date(),
       })
       this.#set({ popularity: await popularity })
     } catch (error) {
       this.#unread()
-      const text = error instanceof ConfigDirectoryError && !isSilence(error) ? error.message : importProblem(error)
-      this.#set({ phase: "failed", snapshot: null, saved: [], problem: { title: "Player Setups couldn’t be checked", text } })
+      const text =
+        error instanceof ConfigDirectoryError && !isSilence(error) ? error.message : importProblem(error)
+      this.#set({
+        phase: "failed",
+        snapshot: null,
+        saved: [],
+        problem: { title: "Player Setups couldn’t be checked", text },
+      })
     }
   }
 
@@ -232,12 +323,15 @@ export class Setups {
 
   #set(patch: Partial<SetupsState>): void {
     this.state = { ...this.state, ...patch }
-    for (const listener of this.#listeners) listener()
+    for (const listener of this.#listeners) {
+      listener()
+    }
   }
 }
 
 const unreachable = {
-  title: "The catalogue couldn’t be reached", text: "Player setups come from the catalogue on GitHub. Check your connection and try again.",
+  title: "The catalogue couldn’t be reached",
+  text: "Player setups come from the catalogue on GitHub. Check your connection and try again.",
 }
 
 function fail(): never {
@@ -248,11 +342,19 @@ function fail(): never {
 
 /** "59 setups · updated today", in the bar over the page. */
 export function setupsStatus({ phase, snapshot, stale, fetched }: SetupsState, today = new Date()): string {
-  if (phase === "failed") return "Catalogue not loaded"
-  if (phase !== "ready" || !snapshot) return "Getting the catalogue…"
+  if (phase === "failed") {
+    return "Catalogue not loaded"
+  }
+  if (phase !== "ready" || !snapshot) {
+    return "Getting the catalogue…"
+  }
   const count = setupsWord(snapshot.index.entries.length)
-  if (!fetched) return count
-  return !stale && fetched.toDateString() === today.toDateString() ? `${count} · updated today` : `${count} · saved ${day(fetched, "short")}`
+  if (!fetched) {
+    return count
+  }
+  return !stale && fetched.toDateString() === today.toDateString()
+    ? `${count} · updated today`
+    : `${count} · saved ${day(fetched, "short")}`
 }
 
 export const staleWords = ({ fetched }: SetupsState): string =>
@@ -261,11 +363,12 @@ export const staleWords = ({ fetched }: SetupsState): string =>
 export interface SetupsList {
   readonly title: string
   readonly detail: string
-  readonly entries: readonly ConfigDirectoryEntry[]
+  readonly entries: ReadonlyArray<ConfigDirectoryEntry>
 }
 
 /** The order that counts: the chosen one while there are figures for it. */
-export const orderIn = ({ order, popularity }: SetupsState): ConfigSetupOrder => setupOrders(popularity).includes(order) ? order : "featuredFirst"
+export const orderIn = ({ order, popularity }: SetupsState): ConfigSetupOrder =>
+  setupOrders(popularity).includes(order) ? order : "featuredFirst"
 
 /** A group, or what the search finds in the whole list. */
 export function setupsList(state: SetupsState, filter: ConfigSetupFilter): SetupsList {
@@ -274,31 +377,53 @@ export function setupsList(state: SetupsState, filter: ConfigSetupFilter): Setup
   const order = orderIn(state)
   const entries = orderSetups(findSetups(all, filter, query), order, state.popularity)
   const total = setupsWord(all.length)
-  if (query !== "")
-    return { title: "Results", entries, detail: entries.length === 0 ? `None of ${total}` : `${entries.length} of ${total} ${entries.length === 1 ? "matches" : "match"} “${query}”` }
+  if (query !== "") {
+    return {
+      title: "Results",
+      entries,
+      detail:
+        entries.length === 0
+          ? `None of ${total}`
+          : `${entries.length} of ${total} ${entries.length === 1 ? "matches" : "match"} “${query}”`,
+    }
+  }
   const some = filter === "all" ? total : `${entries.length} of ${total}`
-  const detail = order === "featuredFirst" || !state.popularity ? filter === "all" ? `All ${total}` : some
-    : `${some}, the most ${order === "mostImported" ? "imported" : "viewed"} in the last ${period(state.popularity.periodDays)} first`
+  const detail =
+    order === "featuredFirst" || !state.popularity
+      ? filter === "all"
+        ? `All ${total}`
+        : some
+      : `${some}, the most ${order === "mostImported" ? "imported" : "viewed"} in the last ${period(state.popularity.periodDays)} first`
   return { title: filterWords[filter].title, entries, detail }
 }
 
 /** The last line of a card: how often it is used when the list is in that order, or where it was published. */
-export function cardNote({ popularity, ...state }: SetupsState, { id, provenance }: ConfigDirectoryEntry): string {
+export function cardNote(
+  { popularity, ...state }: SetupsState,
+  { id, provenance }: ConfigDirectoryEntry
+): string {
   const order = orderIn({ popularity, ...state })
   const figures = popularity?.setups.get(id)
   const count = order === "mostImported" ? figures?.imports : order === "mostViewed" ? figures?.views : null
   return popularity && typeof count === "number"
-    ? `${order === "mostImported" ? "Imported" : "Viewed"} ${count} ${count === 1 ? "time" : "times"} in the last ${period(popularity.periodDays)}` : `As published by ${provenance.publishedBy}`
+    ? `${order === "mostImported" ? "Imported" : "Viewed"} ${count} ${count === 1 ? "time" : "times"} in the last ${period(popularity.periodDays)}`
+    : `As published by ${provenance.publishedBy}`
 }
 
 /** Two letters or a digit for the round badge: "Iron Larks 2" is IL. */
 export function initials(name: string): string {
   const words = name.match(/[\p{L}\p{N}]+/gu)?.slice(0, 2) ?? []
-  return words.map(word => /^\d+$/.test(word) ? word : [...word][0]).join("").toUpperCase() || "?"
+  return (
+    words
+      .map((word) => (/^\d+$/.test(word) ? word : [...word][0]))
+      .join("")
+      .toUpperCase() || "?"
+  )
 }
 
 /** Which drawn map stands behind a setup: its favourite one, or always the same for the same setup. It is only a picture. */
-export const setupMap = ({ favoriteMap, id }: ConfigDirectoryEntry): string => favoriteMap ?? id.replaceAll("-", "_")
+export const setupMap = ({ favoriteMap, id }: ConfigDirectoryEntry): string =>
+  favoriteMap ?? id.replaceAll("-", "_")
 
 const attributions = {
   "self-published": "The player published it there.",
@@ -310,14 +435,22 @@ export function provenanceWords(entry: ConfigDirectoryEntry): string {
   const { attribution, retrievedAt, changes } = entry.provenance
   const shared = shareCredit(entry)
   return [
-    ...shared ? [`${shared}.`] : [`Copied on ${dayWords(retrievedAt, "long")}.`, attributions[attribution]],
-    changes, "The signature shows this entry came from the catalogue unchanged; it doesn’t make a config safe, so you still review every line.",
+    ...(shared ? [`${shared}.`] : [`Copied on ${dayWords(retrievedAt, "long")}.`, attributions[attribution]]),
+    changes,
+    "The signature shows this entry came from the catalogue unchanged; it doesn’t make a config safe, so you still review every line.",
   ].join(" ")
 }
 
-export function setupFacts({ era, team, role, favoriteMap }: ConfigDirectoryEntry): { label: string; value: string }[] {
+export function setupFacts({
+  era,
+  team,
+  role,
+  favoriteMap,
+}: ConfigDirectoryEntry): Array<{ label: string; value: string }> {
   return [
-    { label: "Era", value: era }, { label: "Team", value: team ?? "None listed" },
-    ...role ? [{ label: "Role", value: role }] : [], ...favoriteMap ? [{ label: "Favorite map", value: mapName(favoriteMap) }] : [],
+    { label: "Era", value: era },
+    { label: "Team", value: team ?? "None listed" },
+    ...(role ? [{ label: "Role", value: role }] : []),
+    ...(favoriteMap ? [{ label: "Favorite map", value: mapName(favoriteMap) }] : []),
   ]
 }

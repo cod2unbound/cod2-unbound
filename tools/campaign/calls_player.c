@@ -56,6 +56,84 @@ BuiltinMethod CallsPlayerMethod(const char *name, SpWorld *scene)
 }
 
 #include "controls.h"
+#include <stdio.h>
+#include <strings.h>
+#include <string.h>
+
+/* The window and the VM share labels. Headless workers retain defaults. */
+static char controlNames[SP_KEY_CONTROLS][64];
+void SpControlLabel(SpControl control, const char *name)
+{
+    if ((unsigned)control < SP_KEY_CONTROLS)
+        snprintf(controlNames[control],sizeof(controlNames[control]),"%s",name ? name : "");
+}
+
+static const char *const defaults[] = {
+    "W","S","A","D","SPACE","C","Z","V","F","MOUSE1","MOUSE2","R","G","Q","B","L","E","TAB","1","2",
+    [SP_KEY_CONTROLS] = "MWHEELDOWN","MWHEELUP","KEY_UNBOUND"
+};
+
+static const char *PhysicalKey(SpControl control)
+{
+    return control < SP_KEY_CONTROLS && *controlNames[control] ? controlNames[control] : defaults[control];
+}
+
+unsigned char SpScriptKey(const char *label)
+{
+    for (unsigned i = 0; i < sizeof(defaults)/sizeof(*defaults); ++i)
+        if (!strcmp(defaults[i],label)) return i+1;
+    return 0;
+}
+
+const char *SpHintText(char *out, size_t size, const char *text, const unsigned char keys[4])
+{
+    /* A use trigger normally supplies only a string reference. Its first
+       placeholder is the Use button. Printed messages pass explicit keys. */
+    static const unsigned char use[] = {SP_KEY_USE+1,0,0,0};
+    if (!keys) keys = use;
+    if (!size || !strstr(text,"&&")) return text;
+    size_t written = 0;
+    for (const char *p = text; *p; ) {
+        unsigned key = p[0] == '&' && p[1] == '&' && p[2] >= '1' && p[2] <= '4' ? keys[p[2]-'1'] : 0;
+        int replace = key && key <= sizeof(defaults)/sizeof(*defaults);
+        const char *part = replace ? PhysicalKey(key-1) : p;
+        size_t length = replace ? strlen(part) : 1;
+        if (length >= size-written) return text;
+        memcpy(out+written,part,length);
+        written += length;
+        p += replace ? 3 : 1;
+    }
+    out[written] = 0;
+    return out;
+}
+
+static const char *Binding(const char *action, int physical)
+{
+    static const struct { const char *name; SpControl control; } bindings[] = {
+        {"+moveup",SP_KEY_JUMP}, {"+gostand",SP_KEY_JUMP}, {"+prone",SP_KEY_PRONE}, {"+movedown",SP_KEY_CROUCH},
+        {"+melee",SP_KEY_MELEE}, {"+attack",SP_KEY_ATTACK}, {"+speed_throw",SP_KEY_AIM}, {"+reload",SP_KEY_RELOAD},
+        {"+activate",SP_KEY_USE}, {"+use",SP_KEY_USE}, {"+frag",SP_KEY_FRAG}, {"+smoke",SP_KEY_SMOKE},
+        {"+speed",SP_KEY_AIM}, {"+forward",SP_KEY_FORWARD}, {"+back",SP_KEY_BACK},
+        {"+moveleft",SP_KEY_LEFT}, {"+moveright",SP_KEY_RIGHT}, {"+leanleft",SP_KEY_LEAN_LEFT},
+        {"+leanright",SP_KEY_LEAN_RIGHT}, {"+scores",SP_KEY_OBJECTIVES}, {"+smokegrenade",SP_KEY_SMOKE},
+        {"+fraggrenade",SP_KEY_FRAG}, {"gocrouch",SP_KEY_CROUCH}, {"goprone",SP_KEY_PRONE},
+        {"+binoculars",SP_KEY_BINOCULARS}, {"weaponslot primary",SP_KEY_PRIMARY}, {"weaponslot primaryb",SP_KEY_SECONDARY}
+    };
+    if (!strcasecmp(action,"weapnext")) return "MWHEELDOWN";
+    if (!strcasecmp(action,"weapprev")) return "MWHEELUP";
+    for (unsigned i = 0; i < sizeof(bindings)/sizeof(*bindings); ++i) {
+        if (strcasecmp(action,bindings[i].name)) continue;
+        SpControl c = bindings[i].control;
+        return physical ? PhysicalKey(c) : defaults[c];
+    }
+    return NULL;
+}
+
+const char *SpBinding(const char *action)
+{
+    return Binding(action,1);
+}
+
 extern scrVmPub_t scrVmPub;
 extern const char *Scr_GetString(unsigned);
 extern unsigned SL_GetString_(const char *, unsigned, int);
@@ -75,7 +153,9 @@ static void KeyField(const char *name, const char *label)
 
 void CallsBinding(void)
 {
-    const char *label = SpBinding(Scr_GetString(0));
+    /* Interning a physical key here would change suspended locals and
+       the VM string table when replaying after a control change. */
+    const char *label = Binding(Scr_GetString(0),0);
     Scr_MakeArray();
     if (label) {
         Scr_AddString(label);

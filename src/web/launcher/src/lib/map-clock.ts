@@ -54,22 +54,31 @@ export class MapClock {
   }
 
   play(): void {
-    if (this.state.isPlaying) return
-    if (this.#time >= this.end) this.#time = this.start
+    if (this.state.isPlaying) {
+      return
+    }
+    if (this.#time >= this.end) {
+      this.#time = this.start
+    }
     this.#last = null
     this.#set({ isPlaying: true })
     this.#frame = this.#env.requestAnimationFrame(this.#tick)
   }
 
   pause(): void {
-    if (!this.state.isPlaying) return
+    if (!this.state.isPlaying) {
+      return
+    }
     this.#env.cancelAnimationFrame(this.#frame)
     this.#set({ isPlaying: false })
   }
 
   toggle(): void {
-    if (this.state.isPlaying) this.pause()
-    else this.play()
+    if (this.state.isPlaying) {
+      this.pause()
+    } else {
+      this.play()
+    }
   }
 
   seek(time: number): void {
@@ -93,7 +102,11 @@ export class MapClock {
     if (now - this.#told >= listStep) {
       this.#told = now
       this.#set({})
-    } else for (const draw of this.#frames) draw(this.#time)
+    } else {
+      for (const draw of this.#frames) {
+        draw(this.#time)
+      }
+    }
   }
 
   #within(time: number): number {
@@ -102,7 +115,11 @@ export class MapClock {
 
   #set(change: Partial<ClockState>): void {
     this.state = { ...this.state, ...change, time: Math.floor(this.#time) }
-    for (const draw of this.#frames) draw(this.#time)
-    for (const listener of this.#listeners) listener()
+    for (const draw of this.#frames) {
+      draw(this.#time)
+    }
+    for (const listener of this.#listeners) {
+      listener()
+    }
   }
 }

@@ -67,7 +67,7 @@ typedef int (*NavTrace)(void *, const float *, const float *, int stance);
 typedef struct {
     SpWorld *world;
     int groundMarks; /* Scripted combatants stand below elevated path markers. */
-    int playerPaths; /* Also check each link for the input driver. */
+    int playerPaths, playerDirty; /* Optional test driver cache. */
     NavTrace trace; /* stance zero is a point sight test */
     void *context;
     int (*changed)(void *);
@@ -114,5 +114,6 @@ void NavClimbPoint(const float *, const float *, int, float *);
 int NavClimbSteps(const float *, const float *);
 void NavHopPoint(const float *, const float *, int, int, int, int, float *);
 void NavCheckLinks(Nav *);
+void NavCheckPlayerLinks(Nav *);
 void NavCheckNear(Nav *, const NavBounds *, unsigned);
 #endif

@@ -32,6 +32,8 @@ struct Home {
         user = base.appendingPathComponent("home"); app = base.appendingPathComponent("Applications/CoD2 Unbound.app")
         bin = StandIns(base.appendingPathComponent("trash"))
         for (path, text) in [("main/players/loadout.cfg", "bind w +forward"), ("main/demos/one.dm_1", "demo"), ("mod/screenshots/a.jpg", "picture"),
+                             ("campaign/window-profile/campaign-local/current.sp", "checkpoint"),
+                             ("campaign/window-profile/slot-1/campaign-local/current.sp", "kept checkpoint"),
                              ("hosting/servers/one/main/server.cfg", "server"), ("shaders/manifest.json", "{}"), ("launcher-settings.json", "{}")] {
             try write(text, UninstallPlaces.supportFolder + "/" + path)
         }
@@ -91,6 +93,8 @@ struct Home {
         check(home.run() == .done, "keeping the files finishes")
         check(!home.appThere && !home.has("Library/Caches/cod2-d3d9metal") && !home.has("Library/Caches/\(Home.id)") && !home.has("Library/HTTPStorages/\(Home.id)"), "the app and its caches go")
         check(home.has(support + "/main/players/loadout.cfg") && home.has(".cod2/preferences"), "the files and the key stay")
+        check(home.has(support + "/campaign/window-profile/campaign-local/current.sp") &&
+              home.has(support + "/campaign/window-profile/slot-1/campaign-local/current.sp"), "campaign saves stay by default")
         check(home.bin.passwords.count == 3 && home.othersThere, "the passwords and everything else stay")
         check(home.bin.moved.last == UninstallPath.real(home.app.deletingLastPathComponent().path)! + "/CoD2 Unbound.app", "the app goes last")
         // The key by itself.
@@ -112,6 +116,9 @@ struct Home {
         }
         check(home.bin.passwords == ["someone.else": 1] && home.othersThere && !home.appThere, "the passwords go and nothing of anyone else's")
         check(FileManager.default.fileExists(atPath: home.bin.folder.appendingPathComponent("0 CoD2 Unbound/main/players/loadout.cfg").path), "the folder is whole in the Trash")
+        let saved = home.bin.folder.appendingPathComponent("0 CoD2 Unbound/campaign/window-profile/slot-1/campaign-local/current.sp")
+        let contents = try Data(contentsOf: saved)
+        check(contents == Data("kept checkpoint".utf8), "saved games move intact with the player's files")
         // Once more, with nothing left.
         let moved = home.bin.moved.count
         check(home.run(files: true, key: true) == .done && home.bin.moved.count == moved, "a second run finds nothing to do")

@@ -30,7 +30,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   const answer = useRef<(value: boolean) => void>(() => {})
   const confirm = useCallback((next: Ask) => {
     setAsk(next)
-    return new Promise<boolean>(resolve => {
+    return new Promise<boolean>((resolve) => {
       answer.current = resolve
     })
   }, [])
@@ -49,7 +49,14 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
 
 export function ConfirmDialog({ ask, close }: { ask: Ask | null; close: (accepted: boolean) => void }) {
   return (
-    <Dialog open={!!ask} onOpenChange={open => { if (!open) close(false) }}>
+    <Dialog
+      open={!!ask}
+      onOpenChange={(open) => {
+        if (!open) {
+          close(false)
+        }
+      }}
+    >
       <DialogContent
         showCloseButton={false}
         role="alertdialog"
@@ -59,12 +66,33 @@ export function ConfirmDialog({ ask, close }: { ask: Ask | null; close: (accepte
         )}
       >
         <Mark size={56} />
-        <DialogTitle className={cn(dialogTitle, "pbs-1.5 text-sm font-bold wrap-anywhere")}>{ask?.title}</DialogTitle>
-        <DialogDescription className={cn(dialogText, "pbe-2 wrap-anywhere text-xs leading-help")}>{ask?.body}</DialogDescription>
-        <div className={cn("flex w-full gap-2", (ask?.first || ask?.stacked) && "flex-col-reverse *:flex-none")}>
-          {!ask?.single && <DialogClose render={<Button className="h-8 flex-1" autoFocus={ask?.danger || ask?.focusCancel} />}>{ask?.keep ?? "Cancel"}</DialogClose>}
-          {ask?.first && <Button className="h-8" onClick={ask.first.run}>{ask.first.label}</Button>}
-          <Button className="h-8 flex-1" variant={ask?.danger ? "danger" : "prominent"} onClick={() => close(true)} autoFocus={!ask?.danger && !ask?.focusCancel}>
+        <DialogTitle className={cn(dialogTitle, "pbs-1.5 text-sm font-bold wrap-anywhere")}>
+          {ask?.title}
+        </DialogTitle>
+        <DialogDescription className={cn(dialogText, "pbe-2 wrap-anywhere text-xs leading-help")}>
+          {ask?.body}
+        </DialogDescription>
+        <div
+          className={cn("flex w-full gap-2", (ask?.first || ask?.stacked) && "flex-col-reverse *:flex-none")}
+        >
+          {!ask?.single && (
+            <DialogClose
+              render={<Button className="h-8 flex-1" autoFocus={ask?.danger || ask?.focusCancel} />}
+            >
+              {ask?.keep ?? "Cancel"}
+            </DialogClose>
+          )}
+          {ask?.first && (
+            <Button className="h-8" onClick={ask.first.run}>
+              {ask.first.label}
+            </Button>
+          )}
+          <Button
+            className="h-8 flex-1"
+            variant={ask?.danger ? "danger" : "prominent"}
+            onClick={() => close(true)}
+            autoFocus={!ask?.danger && !ask?.focusCancel}
+          >
             {ask?.action}
           </Button>
         </div>

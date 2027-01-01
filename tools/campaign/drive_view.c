@@ -27,15 +27,20 @@ static struct {
 int SpDriveStart(Nav *g)
 {
     driver.graph = g;
-    g->playerPaths = 1;
-    NavCheckLinks(g);
     driver.node = driver.from = driver.goal = driver.avoid = -1;
     const char *p = getenv("COD2_CAMPAIGN_ROUTE");
     while (p && *p) {
         if (driver.count == sizeof(driver.legs)/sizeof(driver.legs[0])) return 0;
         SpLeg *leg = driver.legs+driver.count++;
         int bytes = 0;
-        if (*p == '@') {
+        if (*p == '!') {
+            leg->sustain = 1;
+            ++p;
+        }
+        if (!strncmp(p,"@face ",6)) {
+            leg->face = 1;
+            p += 6;
+        } else if (*p == '@') {
             if (sscanf(p,"@%2u%n",&leg->sight,&bytes) != 1 || p[bytes] != ' ' ||
                 !leg->sight || leg->sight > 72) return 0;
             p += bytes+1;
@@ -43,11 +48,19 @@ int SpDriveStart(Nav *g)
             if (driver.count == 1 || leg[-1].sight != leg->sight)
                 fprintf(stderr,"Drive sight %u from leg %u\n",leg->sight,driver.count-1);
         }
+        if (*p == '^') {
+            if (sscanf(p,"^%f %f%n",&leg->yaw,&leg->pitch,&bytes) != 2 || p[bytes] != ' ' ||
+                !(fabsf(leg->yaw) <= 360 && fabsf(leg->pitch) <= 85)) return 0;
+            leg->facing = 1;
+            p += bytes+1;
+            bytes = 0;
+        }
         unsigned slot = 0;
         if (sscanf(p,"%u %u %f %f %f %f %11[.a-z1-4];%n",&slot,&leg->ticks,
                    leg->point,leg->point+1,leg->point+2,&leg->radius,leg->keys,&bytes) != 7 ||
             !bytes || !isfinite(leg->point[0]+leg->point[1]+leg->point[2]+leg->radius)) return 0;
         p += bytes;
+        if (leg->facing && ((leg->ticks && leg->radius) || strpbrk(leg->keys,"wasd"))) return 0;
         if (slot) {
             unsigned i = 0;
             while (i < g->count && g->nodes[i].id.slot != slot) ++i;
@@ -90,6 +103,18 @@ static int Screened(SpWorld *w, SpId target, const float *eye, const float *to)
         if (SpDriveScreened(eye,to,hull)) return 1;
     }
     return 0;
+}
+
+static int VisiblePart(SpWorld *w, SpId me, SpId target, const float *point)
+{
+    const refdef_t *c = &driver.camera;
+    if (!SpInFrame(c->vieworg,c->viewaxis[0],point,c->fov_x,c->fov_y,driver.lens) ||
+        !SpDriveSight(w,c->vieworg,point,me) || SpVisibility(c->vieworg,point) < .2f)
+        return 0;
+    /* A prop can pass the visibility trace and still stop the bullet. */
+    SpRayHit hit = SpLine(w,c->vieworg,point,me);
+    int part = SpWeaponTrace(&hit,c->vieworg,point,me,0);
+    return hit.surface.generation == target.generation ? part : 0;
 }
 
 /* Only return a screen direction after the ray actually intersects the
@@ -148,13 +173,23 @@ static void Observe(SpMission *m, SpObservation *o)
         unsigned sight = leg && !o->mounted ? leg->sight : 0;
         for (unsigned k = 0; SpDriveSample(p,c->viewaxis[1],k,o->warning,sight,q); ++k) {
             float d = NavDistance2(c->vieworg,q);
-            if (d >= best || !SpInFrame(c->vieworg,c->viewaxis[0],q,c->fov_x,c->fov_y,driver.lens)) continue;
-            if (!SpDriveSight(w,c->vieworg,q,me) ||
-                SpVisibility(c->vieworg,q) < .2f) continue;
-            /* Sight can pass through a prop that catches the shot.
-               Clip the ray first, keeping a nearer body eligible. */
-            SpRayHit hit = SpLine(w,c->vieworg,q,me);
-            if (!SpWeaponTrace(&hit,c->vieworg,q,me,0) || hit.surface.generation != a->id.generation) continue;
+            if (d >= best) continue;
+            int part = VisiblePart(w,me,a->id,q);
+            if (!part) continue;
+            if (leg && leg->face && !o->mounted && part == HITLOC_HELMET) {
+                /* Keep the original point if only the helmet is visible. */
+                for (int drop = 3; drop <= 12; drop += 3) {
+                    vec3_t lower = {q[0],q[1],q[2]-drop};
+                    int region = VisiblePart(w,me,a->id,lower);
+                    if (region != HITLOC_HEAD && region != HITLOC_NECK) continue;
+                    float range2 = NavDistance2(c->vieworg,lower);
+                    if (range2 < best) {
+                        q[2] = lower[2];
+                        d = range2;
+                    }
+                    break;
+                }
+            }
             best = d;
             o->seen = 1;
             o->aimYaw = Bearing(c->vieworg,q);
@@ -338,9 +373,9 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
                 break;
             }
             int coast = !tank && !strcmp(leg->keys,".") && SpDriveCoast(driver.previous,p,leg->point);
-            strcpy(out->keys,coast ? "" : "w");
-            if (strcmp(leg->keys,".")) strcat(out->keys,leg->keys);
-            out->yaw = Bearing(p,leg->point);
+            SpLeg walk = *leg;
+            if (tank || driver.stuck >= 8) walk.facing = 0;
+            SpDriveWalk(&walk,Bearing(p,leg->point),coast,out);
             break;
         }
         if (leg->radius < 0) driver.lastPlan = 0;
@@ -360,6 +395,8 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
         SpDriveTank(&driver.detour,now,driver.stuck,tank->pose.angles[1],out);
         return;
     }
+    if (driver.current < driver.count && driver.legs[driver.current].radius <= 0)
+        SpDrivePathView(driver.legs+driver.current,driver.stuck,out);
     if (driver.stuck >= 8) {
         strcat(out->keys,(now/16)%2 ? "a" : "d");
         if (!(driver.stuck%12)) strcat(out->keys,"x");
@@ -369,12 +406,13 @@ static void Travel(SpMission *m, const float *p, unsigned now, SpControls *out)
 
 void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
 {
+    NavCheckPlayerLinks(driver.graph);
     SpHost *h = m->world->host;
     const float *p = h->entities[0].pose.origin;
     unsigned now = h->state.tick;
     const SpInventory *inv = &m->inventory;
     SpObservation o = {.tick=now,.pitch=player->input.pitch,.yaw=player->input.yaw};
-    o.prone = m->world->playerStance == 2;
+    o.prone = SpPlayerProne(player);
     if (*m->display.menu)
         o.reply = !strcmp(m->display.menu,"moscow_difficulty") ? '1'+m->display.skill : 'n';
     const char *hint = SpUseHint(m->world);
@@ -399,6 +437,10 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
         o.reserve = inv->items[inv->current].reserve;
         o.reloading = inv->reloading;
         o.canTopUp = SpArmsCanTopUp(inv->current);
+        if (driver.current < driver.count && driver.legs[driver.current].sustain && m->definition) {
+            const WeaponDef *gun = m->definition(inv->current);
+            o.automatic = gun && gun->weapType == WEAPTYPE_BULLET && !gun->bSemiAuto && !gun->bBoltAction;
+        }
     }
     if (now) SpDriveFacing(&o,h->state.viewAngles);
     SpControls out = {0,o.yaw,""};
@@ -437,8 +479,8 @@ void SpDriveInput(SpMission *m, const SpPlayer *player, char *line, size_t size)
         }
     }
     driver.detour.turning = o.driving && strpbrk(out.keys,"ad") && !strpbrk(out.keys,"ws");
-    driver.walking = strchr(out.keys,'w') != NULL;
     const SpLeg *active = driver.current < driver.count ? driver.legs+driver.current : NULL;
+    driver.walking = strchr(out.keys,'w') || (active && active->facing && strpbrk(out.keys,"asd"));
     if (!driver.walking || o.driving || (active && active->radius && !FollowingPath(active)))
         driver.progress.steps = 0;
     float scale = fmaxf(.01f,.1f*SpShockSensitivity(&m->display));

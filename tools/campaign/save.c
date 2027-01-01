@@ -5,8 +5,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #ifndef _WIN32
 #include <sys/file.h>
+#else
+#include <io.h>
 #endif
 #include <sys/stat.h>
 #include <unistd.h>
@@ -92,7 +95,7 @@ const char *SpMessage(SpResult r)
 #define TEMP "pending.sp"
 #define BACKUP "backup.sp"
 enum {
-    VERSION = 34, MAP = 12, CONTENT = MAP + SP_MAP_BYTES,
+    VERSION = 35, MAP = 12, CONTENT = MAP + SP_MAP_BYTES,
     LENGTHS = CONTENT + SP_CONTENT_BYTES, HEADER = LENGTHS + 12
 };
 static const unsigned char magic[8] = {'S','P','L','O','C','A','L',0};
@@ -106,6 +109,33 @@ static int ValidMap(const char *s)
         if (s[i])
             return 0;
     return 1;
+}
+
+/* Some player folders do not support hard links. Keep both descriptors
+   open until the exclusive copy has been synced and read back in full. */
+static int CopyVerified(int source, int copy)
+{
+    struct stat st;
+    if (source < 0 || fstat(source, &st) || !S_ISREG(st.st_mode)) return 0;
+    unsigned char data[16384], check[sizeof(data)];
+    int count;
+    while ((count = read(source, data, sizeof(data))) > 0) {
+        for (int n = 0; n < count;) {
+            int sent = write(copy, data+n, count-n);
+            if (sent <= 0) return 0;
+            n += sent;
+        }
+    }
+    if (count < 0) return 0;
+#ifdef _WIN32
+    if (_commit(copy)) return 0;
+#else
+    if (fsync(copy)) return 0;
+#endif
+    if (lseek(source, 0, SEEK_SET) || lseek(copy, 0, SEEK_SET)) return 0;
+    while ((count = read(source, data, sizeof(data))) > 0)
+        if (read(copy, check, count) != count || memcmp(data, check, count)) return 0;
+    return !count && !read(copy, check, 1);
 }
 
 #if defined(_WIN32)
@@ -201,6 +231,32 @@ SpResult SpReadSave(const char *home, int previous, const char *map,
     return result;
 }
 
+/* A new game or a verified slot may replace an incompatible checkpoint.
+   Keep the original under a unique name before allowing either operation.
+   Linking leaves Continue intact even if loading or the next write fails. */
+SpResult SpArchiveCurrent(const char *home)
+{
+    SaveDir dir;
+    if (!Directory(&dir, home, 1)) return SP_IO;
+    int fd = OpenSave(&dir, CURRENT);
+    struct stat st;
+    int plain = fd >= 0 && !fstat(fd, &st) && S_ISREG(st.st_mode);
+    if (fd >= 0) close(fd);
+    time_t now = time(NULL);
+    struct tm *when = gmtime(&now);
+    char date[16], name[28];
+    int ok = 0;
+    if (plain && when && strftime(date, sizeof(date), "%Y%m%d-%H%M%S", when) == 15) {
+        for (int i = 0; i < 100; ++i) {
+            snprintf(name, sizeof(name), "saved-%s-%02d.sp", date, i);
+            ok = Archive(&dir, name);
+            if (ok || errno != EEXIST) break;
+        }
+    }
+    CloseDir(&dir);
+    return ok ? SP_OK : SP_IO;
+}
+
 static int Replace(SaveDir *dir, const SpBuffer *file, int recover)
 {
     SpResult prior = ReadAt(dir, CURRENT, NULL, NULL, NULL, NULL);
@@ -242,6 +298,27 @@ static SpResult Publish(const char *home, const SpSave *save, int recover)
 SpResult SpPublish(const char *home, const SpSave *save)
 {
     return Publish(home, save, 0);
+}
+
+/* Bookmark only a published checkpoint. The live state and its input
+   tail can be ahead of it, particularly during a deferred save. */
+SpResult SpKeepCheckpoint(const char *home, unsigned slot, const SpSave *running)
+{
+    if (!home || !slot || slot > SP_SLOTS || !running || !running->state.size)
+        return SP_CHOICE;
+    char folder[4096];
+    int n = snprintf(folder,sizeof(folder),"%s/slot-%u",home,slot);
+    if (n < 0 || (size_t)n >= sizeof(folder)) return SP_IO;
+    SpSave saved = {0};
+    SpResult r = SpReadSave(home,0,running->map,running->content,&saved);
+    if (r == SP_OK && (!saved.state.size || saved.progress.size != running->progress.size ||
+        memcmp(saved.progress.data,running->progress.data,saved.progress.size) ||
+        saved.inputs.size > running->inputs.size ||
+        (saved.inputs.size && memcmp(saved.inputs.data,running->inputs.data,saved.inputs.size))))
+        r = SP_DIVERGED;
+    if (r == SP_OK) r = SpPublish(folder,&saved);
+    SpDiscard(&saved);
+    return r;
 }
 
 SpResult SpRecover(const char *home, const SpSave *save)
