@@ -33,7 +33,7 @@ static const char *const fieldNames[] = {
     "heading", "icon", "color", "score", "order", "showempty", "group", "solo", "seesall",
     "text", "who", "state", "width", "align", "headingrow", "headingsize", "size", "cell",
     "margin", "showtab", "showmenu", "showintermission", "line", "auto", "style", "length",
-    "alpha", "value", "sort", "visible", "show", "hideempty", "underline"
+    "alpha", "visibility", "autohide", "headingfontsize", "fontsize", "team"
 };
 static unsigned short fieldNumbers[sizeof(fieldNames)/sizeof(*fieldNames)];
 
@@ -158,11 +158,14 @@ static int BoardArgType(unsigned index)
 
 #include "g_cod2x_teams147.inc"
 #include "g_cod2x_context147.inc"
+#include "g_cod2x_score147.inc"
+#include "g_cod2x_rows147.inc"
 
 void G_Cod2xBoardFrame(void)
 {
     BoardTeamsFrame();
     ActionFrame();
+    ScoreFrame();
 }
 
 void G_Cod2xBoardLeave(int slot)
@@ -170,6 +173,9 @@ void G_Cod2xBoardLeave(int slot)
     if ((unsigned)slot >= 64)
         return;
     ActionLeave(slot);
+    memset(scores.row+slot,0,sizeof(ScoreRow));
+    boardRelations[slot] = 0;
+    scores.nextUpdate = 0;
     boardPlayerTeam[slot] = 0;
 }
 
@@ -177,15 +183,40 @@ void G_Cod2xBoardShutdown(int complete)
 {
     ActionClear(NULL);
     TeamsReset();
-    (void)complete;
+    ScoreReset();
+    if (complete)
+        memset(&rounds,0,sizeof(rounds));
 }
 
 BuiltinFunction G_Cod2xBoardFunction(const char **name, int *type)
 {
     static const struct { const char *name; void (*call)(void); } registry[] = {
+        {"scoreboardReset", ScoreReset},
+        {"scoreboardAddColumnText", ScoreText},
+        {"scoreboardAddColumnIcon", ScoreIcon},
+        {"scoreboardAddColumnNick", ScoreNick},
+        {"scoreboardAddColumnPing", ScorePing},
+        {"scoreboardAddBackground", ScoreLayer},
+        {"scoreboardSetSort", ScoreSort},
+        {"scoreboardSetTeamOrder", ScoreOrder},
+        {"scoreboardSetWidth", ScoreWidth},
+        {"scoreboardSetFontSize", ScoreFont},
+        {"scoreboardSetFooter", ScoreSetFooter},
+        {"scoreboardSetContextMenu", ScoreMenu},
+        {"scoreboardAddRow", ScoreAddRow},
+        {"scoreboardSetRowValue", ScoreRowValue},
+        {"scoreboardSetRowBackground", ScoreRowColor},
+        {"scoreboardRemoveRow", ScoreRemoveRow},
+        {"scoreboardShowProgress", ScoreShowProgress},
+        {"scoreboardAddProgress", ScoreProgress},
+        {"scoreboardClearProgress", ScoreClearProgress},
+        {"scoreboardSaveSnapshot", ScoreSave},
+        {"scoreboardRemoveSnapshots", G_Cod2xScoreHistoryClear},
         {"contextMenuReset", ContextReset}, {"contextMenuAddItem", ContextAdd},
         {"teamsReset", TeamsReset}, {"teamsAdd", TeamsAdd}, {"teamsGet", TeamsGet}, {"teamsRemove", TeamsRemove}
     };
+    if (!scores.tab)
+        ScoreReset();
     for (unsigned i = 0; i < sizeof(registry)/sizeof(*registry); ++i)
         if (!I_stricmp(*name, registry[i].name)) {
             *name = registry[i].name;

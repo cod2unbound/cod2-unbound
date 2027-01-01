@@ -64,6 +64,9 @@ extern void Dvar_ResetScriptInfo(void);
 extern void Dvar_ClearModified(const dvar_t *);
 extern const char *Dvar_GetString(const char *);
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+void G_Cod2xScoreHistoryClear(void) {}
+#endif
 void Cod2x_ResetAnimation(void) { ++allResets; }
 void Cod2x_ResetClientAnimation(void) { ++clientResets; }
 int Cod2x_ReadMachineHwid(char id[33]) { ++identityReads; memset(id, 'a', 32); id[32] = 0; return 1; }

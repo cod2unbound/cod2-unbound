@@ -8,6 +8,8 @@ typedef struct {
 static BoardTeam boardTeams[68];
 static int boardTeamCount, boardPlayerTeam[64], boardMembership[64];
 static Cod2xFields teamsText;
+static unsigned long long boardRelations[64];
+static unsigned relationChanges;
 
 static void TeamsReset(void)
 {
@@ -128,7 +130,10 @@ static void BoardTeamRecord(int i)
         strcpy(team->group, team->name);
     BoardLower(team->group);
     team->solo = BoardFlag(object, "solo", i == 2);
-    team->all = BoardFlag(object, "seesall", i == 3);
+    int all = BoardFlag(object, "seesall", i == 3);
+    if (team->all != all)
+        ++relationChanges;
+    team->all = all;
     FieldsPrint(&teamsText, "|t,%s,", team->name);
     FieldsText(&teamsText, heading);
     FieldsPrint(&teamsText, ",");
@@ -165,6 +170,8 @@ static void BoardTeamsFrame(void)
     for (int i = 0; i < 64; ++i) {
         if (!BoardPlayer(i))
             continue;
+        if (boardMembership[i] != BoardTeamOf(i))
+            ++relationChanges;
         boardMembership[i] = BoardTeamOf(i);
         FieldsPrint(&teamsText, "%s,%d.%d", first ? "|p" : "", i, boardMembership[i]);
         first = 0;
@@ -176,6 +183,9 @@ static void BoardTeamsFrame(void)
         for (int j = 0; j < 64; ++j)
             if (BoardPlayer(j) && BoardMates(i, j))
                 mates |= 1ULL << j;
+        if (boardRelations[i] != mates)
+            ++relationChanges;
+        boardRelations[i] = mates;
         SV_Cod2xRelations(i, mates, boardTeams[boardMembership[i]].all);
         if (!teamsText.failed)
             SV_Cod2xPublish(i, COD2X_DATA_TEAMS, teamsText.text);

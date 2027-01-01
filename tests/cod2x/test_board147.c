@@ -41,9 +41,23 @@ int GetVarType(unsigned id) { return fields[id/64][id%64].type; }
 VariableUnion *GetVariableValueAddress(unsigned id) { return &fields[id/64][id%64].u; }
 const char *SL_ConvertToString(unsigned id) { return testStrings[id]; }
 unsigned int Scr_GetNumParam(void) { unsigned i = 0; while (args[i]) ++i; return i; }
+const char *SV_Cod2xClientHwid(int i) { (void)i; return ""; }
+int SV_Cod2xPlayerPing(int i) { return 50+i; }
+void SV_Cod2xStripTextCodes(const char *text, char *out, size_t cap) { snprintf(out,cap,"%s",text); }
+const char *Scr_GetIString(unsigned i) { return args[i]; }
+float Scr_GetFloat(unsigned i) { return (float)atof(args[i]); }
+void Scr_GetVector(unsigned i, float *rgb) { (void)i; rgb[0] = 1; rgb[1] = 0; rgb[2] = .5f; }
+unsigned Scr_GetObject(unsigned i) { return (unsigned)atoi(args[i]+1); }
 int Scr_GetInt(unsigned i) { return atoi(args[i]); }
 gentity_t *Scr_GetEntity(unsigned i) { (void)i; return NULL; }
-int Scr_GetType(unsigned i) { if (i == 3 && args[i] && *args[i] == '1') return 6; return args[i] && *args[i] ? 2 : 0; }
+int Scr_GetType(unsigned i)
+{
+    if (!args[i] || !*args[i]) return 0;
+    if (*args[i] == '#') return 1;
+    if (*args[i] == '(') return 4;
+    if (i == 3 && *args[i] == '1') return 6;
+    return 2;
+}
 const char *Scr_GetString(unsigned i) { assert(args[i]); return args[i]; }
 void Scr_ParamError(unsigned i, const char *s) { (void)i; assert(s); ++errors; }
 void Scr_Error(const char *s) { Scr_ParamError(0,s); }
@@ -146,6 +160,136 @@ static void testActions(void)
     assert(releases == objects && !actionCount);
 }
 
+static void testScores(void)
+{
+    char kills[16], flag[16], alert[16], fill[16], extra[16];
+    ScoreNick();
+    field("heading","Name");
+    ScorePing();
+    args[0] = "kills";
+    ScoreText();
+    snprintf(kills,sizeof(kills),"#%u",last);
+    field("visibility","team");
+    field("line","1");
+    args[0] = "flag";
+    ScoreIcon();
+    snprintf(flag,sizeof(flag),"#%u",last);
+    args[0] = "alert";
+    ScoreText();
+    snprintf(alert,sizeof(alert),"#%u",last);
+    args[0] = "fill";
+    ScoreLayer();
+    field("style","gradient");
+    snprintf(fill,sizeof(fill),"#%u",last);
+    args[0] = "kills desc, name asc";
+    ScoreSort();
+    args[0] = "500";
+    ScoreWidth();
+    args[0] = "headings";
+    args[1] = "0.3";
+    ScoreFont();
+    args[0] = "notice";
+    args[1] = "First | second";
+    ScoreSetFooter();
+    field("showtab","0");
+    args[0] = "player";
+    ScoreMenu();
+    args[0] = "own";
+    ScoreOrder();
+    args[0] = "12";
+    args[1] = NULL;
+    ScoreShowProgress();
+    args[0] = "win";
+    args[1] = "allies";
+    args[2] = "bomb";
+    ScoreProgress();
+    args[0] = "halftime";
+    ScoreProgress();
+    args[0] = "timeout";
+    ScoreProgress();
+    strcpy(clients[0].sess.cs.name,"One");
+    strcpy(clients[1].sess.cs.name,"Two");
+    args[0] = kills;
+    args[1] = "2";
+    args[2] = NULL;
+    G_Cod2xScoreValue(0);
+    args[1] = "12";
+    G_Cod2xScoreValue(1);
+    args[0] = flag;
+    args[1] = "flag1";
+    args[2] = "()";
+    args[3] = "all";
+    args[4] = "0.5";
+    G_Cod2xScoreValue(0);
+    args[0] = alert;
+    args[1] = "only mates";
+    args[2] = "";
+    args[3] = "team";
+    G_Cod2xScoreValue(0);
+    args[0] = fill;
+    args[1] = "()";
+    args[2] = "enemy";
+    args[3] = "0.75";
+    G_Cod2xScoreColor(0);
+    args[0] = "allies";
+    ScoreAddRow();
+    snprintf(extra,sizeof(extra),"#%u",last);
+    args[0] = extra;
+    args[1] = kills;
+    args[2] = "0";
+    args[3] = NULL;
+    ScoreRowValue();
+    G_Cod2xBoardFrame();
+    assert(strstr(sent[0][COD2X_DATA_BOARD],"1|w,500,500|o,own|f,310,200|m,player|c,name,t,0,l,Name,1,300,220,tmi,"));
+    assert(strstr(sent[0][COD2X_DATA_BOARD],"|b,fill,g,500,300,tmi"));
+    assert(!strcmp(sent[0][COD2X_DATA_FOOTER],"notice,mi,First+~7c+second"));
+    assert(!strcmp(sent[0][COD2X_DATA_PROGRESS],"12,axis,allies|bomb|1a,H,T2a"));
+    const char *one = sent[0][COD2X_DATA_TABLE], *two = sent[1][COD2X_DATA_TABLE], *observer = sent[2][COD2X_DATA_TABLE];
+    assert(strstr(one,"1.2,e,,,Two:51:-::|0.1,t,,,One:50:2:flag1/500/ff0080:only+mates|-1.0,,allies,,::0::"));
+    assert(strstr(two,"0.1,e,,ff0080.750,One:50:-:flag1/500/ff0080:") && !strstr(two,"only+mates"));
+    assert(strstr(observer,"One:50:2:") && !strstr(observer,"only+mates"));
+    clients[2].ps.clientNum = 0;
+    G_Cod2xBoardFrame();
+    assert(strstr(observer,"only+mates"));
+    clients[2].ps.clientNum = 1;
+    G_Cod2xBoardFrame();
+    assert(!strstr(observer,"only+mates") && strstr(observer,"ff0080.750"));
+    clients[1].sess.sessionState = SESS_STATE_INTERMISSION;
+    G_Cod2xBoardFrame();
+    assert(strstr(two,"One:50:2:") && !strstr(two,"only+mates"));
+    ScoreRemoveRow();
+    args[0] = "match";
+    args[1] = "First";
+    ScoreSave();
+    G_Cod2xBoardFrame();
+    assert(!strcmp(sent[0][COD2X_DATA_HISTORY],"1,First"));
+    assert(strstr(sent[0][COD2X_DATA_FIRST_SNAPSHOT],"-1.1,,allies,,One:50:2:"));
+    assert(strstr(sent[0][COD2X_DATA_FIRST_SNAPSHOT],"only+mates"));
+    assert(!strstr(sent[1][COD2X_DATA_FIRST_SNAPSHOT],"only+mates"));
+    args[1] = "Replacement";
+    ScoreSave();
+    G_Cod2xBoardLeave(0);
+    G_Cod2xBoardShutdown(1);
+    G_Cod2xBoardFrame();
+    assert(!*one && !*sent[0][COD2X_DATA_BOARD]);
+    assert(!strcmp(sent[0][COD2X_DATA_HISTORY],"2,Replacement"));
+    assert(!strstr(sent[0][COD2X_DATA_FIRST_SNAPSHOT],"only+mates"));
+    args[0] = args[1] = NULL;
+    ScoreNick();
+    for (int i = 0; i < 10; ++i) {
+        char label[32];
+        snprintf(label,sizeof(label),"game%d",i);
+        args[0] = args[1] = label;
+        ScoreSave();
+    }
+    G_Cod2xBoardFrame();
+    assert(historyCount == 10 && !strstr(sent[2][COD2X_DATA_HISTORY],"Replacement"));
+    assert(strstr(sent[2][COD2X_DATA_HISTORY],"12,game9"));
+    G_Cod2xScoreHistoryClear();
+    G_Cod2xBoardFrame();
+    assert(!*sent[0][COD2X_DATA_HISTORY] && !*sent[0][COD2X_DATA_FIRST_SNAPSHOT]);
+}
+
 int main(void)
 {
     unsigned short table[64];
@@ -160,6 +304,7 @@ int main(void)
     }
     testTeams();
     testActions();
+    testScores();
     G_Cod2xBoardShutdown(1);
     assert(releases == objects);
     puts("CoD2x scoreboard scripts pass");
