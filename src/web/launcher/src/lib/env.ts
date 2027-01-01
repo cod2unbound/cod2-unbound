@@ -1,3 +1,4 @@
+import type { GameTransport } from "../game/runtime.ts"
 import type { SteamNote } from "./setup-steam.ts"
 import type { JsonValue } from "../core/json.ts"
 import type { FileEntry } from "./game-files.ts"
@@ -17,13 +18,14 @@ export interface WatchedRecording {
   readonly copied: boolean
 }
 /** `from` is only there for a copy that came from Steam, not from a folder. */
-type Install = { files: Array<FileEntry>; from?: "steam" }
-type Manifest = { files: Array<FileEntry & { sha256: string }>; relay?: string }
+type Install = { files: Array<FileEntry & { storagePath?: string }>; from?: "steam" }
+type Manifest = { files: Array<FileEntry & { sha256: string }>; relay?: string; hostRelay?: string }
 
 // The launcher and game share these classic scripts. Top-level const and class
 // bindings can be read by name even when window has no matching property.
 declare global {
   const GameLaunch: {
+    remember(address: string, map?: string | null, mode?: string | null): void
     prepare(): {
       args: Array<string>
       home: string
@@ -54,21 +56,31 @@ declare global {
     cancelStart(gameURL: string): string
     readList(name: "favorites" | "recent"): Array<string>
     invitation(hash: string): ServerState["invite"]
-    siteRelay(preferred: string | null, signal: AbortSignal): Promise<string | null>
+    siteRelay(preferred: string | null, signal?: AbortSignal): Promise<string | null>
   }
   const GameConfig: {
     /** The settings a new profile starts with, by console name. */
     readonly firstRun: Readonly<Record<string, string>>
     read(file: File): Promise<PlayerConfig>
     summary(config: PlayerConfig): string
-    pending(scope: string): PlayerConfig | null
+    pending(scope: string): (PlayerConfig & { read?: boolean; saved?: boolean; applied(): void }) | null
   }
   const HostedAssets: {
     download(name: string, options: RequestInit): Promise<Response>
+    load(
+      files: Manifest["files"],
+      mount: (file: Manifest["files"][number], bytes?: Uint8Array) => void,
+      progress: (done: number, total: number, name: string) => void,
+      diskBacked: boolean
+    ): Promise<void>
     diskDirectory: string
     manifest(directory?: URL): Promise<Manifest | null>
   }
   const Cod2Fs: {
+    readonly OPFS_ROOT: string
+    forgetHandle(): Promise<void>
+    requestHandlePermission(handle: FileSystemDirectoryHandle): Promise<PermissionState>
+    folderOpens(handle: FileSystemDirectoryHandle): Promise<boolean>
     discardAbandonedProfileWrites(home: FileSystemDirectoryHandle): Promise<void>
     hasFsAccess(): boolean
     hasOpfs(): boolean
@@ -82,6 +94,7 @@ declare global {
     settleConnection(home: FileSystemDirectoryHandle, keep?: string): Promise<boolean>
     /** Removes the copy a recording was watched from, unless the game that starts now needs it. Only with the game's lock. */
     settleWatched(home: FileSystemDirectoryHandle, keep?: boolean): Promise<boolean>
+    advancedBinds(home: FileSystemDirectoryHandle): Promise<string | null>
     getSavedHandle(): Promise<FileSystemDirectoryHandle | undefined>
     queryHandlePermission(handle: FileSystemDirectoryHandle): Promise<PermissionState>
     inspectInstall(handle: FileSystemDirectoryHandle): Promise<{ files: Array<FileEntry & { file: File }> }>
@@ -91,7 +104,7 @@ declare global {
     enumerateInstall(
       handle: FileSystemDirectoryHandle,
       options?: Pick<CopyOptions, "check">
-    ): Promise<Install>
+    ): Promise<{ files: Array<FileEntry & { file: File }> }>
     ingestHandle(handle: FileSystemDirectoryHandle, progress: OnCopy, options?: CopyOptions): Promise<Install>
     folderFiles(files: ArrayLike<File>): Array<ImportFile>
     cacheFolderFiles(entries: Array<ImportFile>, progress: OnCopy, options?: CopyOptions): Promise<Install>
@@ -125,7 +138,12 @@ declare global {
       log(id: string): Promise<string | undefined>
     }
     /** CoD2x's own menus and icons. The game page puts them in place. */
+    rawMouse(home: FileSystemDirectoryHandle | null | undefined, script?: string): Promise<string | null>
+    putRawMouseRight(home: FileSystemDirectoryHandle): Promise<void>
     cod2xFiles: {
+      place(home: FileSystemDirectoryHandle, wanted: boolean): Promise<void>
+      placed(home: FileSystemDirectoryHandle): Promise<string | null>
+      isIn(files: ReadonlyArray<{ path: string }>): boolean
       read(): Promise<File | null>
       keep(file: Blob): Promise<void>
       /** False while the game runs, with nothing removed. */
@@ -138,6 +156,9 @@ declare global {
     forget(): Promise<void>
   }
   class ServerPasswords {
+    take(id: string): Promise<string>
+    takeJoin(id: string): Promise<{ password: string; keep: boolean }>
+    answered(address: string, join: { password: string; keep: boolean }, right: boolean): Promise<void>
     load(address: string): Promise<string>
     save(address: string, password: string): Promise<void>
     forget(address: string): Promise<void>
@@ -150,7 +171,7 @@ declare global {
     save(id: string, passwords: { join: string; admin: string }): Promise<void>
     forget(id: string): Promise<void>
   }
-  const CoD2GameTransport: new () => object
+  const CoD2GameTransport: new () => GameTransport
   const LauncherServers: new (
     transport: InstanceType<typeof CoD2GameTransport>,
     extended: boolean,
