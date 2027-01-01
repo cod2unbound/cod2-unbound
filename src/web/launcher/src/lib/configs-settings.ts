@@ -1,3 +1,4 @@
+import { sameDocument } from "./configs-text.ts"
 import { lookup } from "../core/lookup.ts"
 import { checkConfig } from "../core/checker.ts"
 import type { ConfigCatalog } from "../core/config-catalog.ts"
@@ -14,7 +15,7 @@ import {
 } from "../core/config-values.ts"
 import type { ConfigSettingSpec } from "../core/config-values.ts"
 import { isCredentialName } from "../core/credentials.ts"
-import { isLocked } from "../core/profile.ts"
+import { ConfigProfileError, isLocked } from "../core/profile.ts"
 import type { ConfigMetadata, ConfigProfileRead } from "../core/profile.ts"
 import { isChanged } from "../core/settings-list.ts"
 import type { ConfigEditor } from "./configs.ts"
@@ -205,9 +206,16 @@ export const setDpi = (dpi: number | null): Change => ({
   editor: ({ metadata }) => (metadata.dpi === dpi ? null : { metadata: { ...metadata, dpi } }),
 })
 
-export const setText = (document: ConfigDocument): Change => ({
+// This edit replaces the entire file. Check again in the queue, where a refresh
+// or a profile switch can have run since the editor last rendered.
+export const setText = (document: ConfigDocument, base: ConfigDocument, id: string): Change => ({
   summary: "Edited as text",
-  editor: () => ({ document }),
+  editor: (saved) => {
+    if (saved.profile.id !== id || !sameDocument(base, saved.document)) {
+      throw new ConfigProfileError("conflict")
+    }
+    return sameDocument(saved.document, document) ? null : { document }
+  },
 })
 
 // Rules

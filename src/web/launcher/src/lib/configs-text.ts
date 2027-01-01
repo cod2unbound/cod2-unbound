@@ -1,3 +1,4 @@
+import { sameBytes } from "../core/bytes.ts"
 import type { ConfigDocument } from "../core/config-document.ts"
 import type { ConfigTextReview } from "../core/text-check.ts"
 
@@ -67,24 +68,46 @@ export function configLines(
   })
 }
 
-/** One revision, shared by the idle timer, blur and the cleanup on leaving the page.
- * Configs reports failed writes with null. A failed revision can be tried again. */
+export function sameDocument(left: ConfigDocument, right: ConfigDocument) {
+  return left === right || (left.dialect === right.dialect && sameBytes(left.bytes, right.bytes))
+}
+
+// Revisions typed during a write share the original base. Only a successful
+// write from this editor advances it. A refresh in another tab never does.
+interface TextSession {
+  base: ConfigDocument
+  pending?: Promise<boolean>
+}
+
 export class TextDraft {
   readonly text: string
+  readonly #session: TextSession
   #saving: Promise<boolean> | null = null
 
-  constructor(text: string) {
+  constructor(text: string, from: ConfigDocument | TextDraft) {
     this.text = text
+    this.#session = #session in from ? from.#session : { base: from }
   }
 
-  save(write: () => Promise<void | null>): Promise<boolean> {
-    this.#saving ??= write().then((result) => {
-      if (result === null) {
+  matches(document: ConfigDocument) {
+    return sameDocument(this.#session.base, document)
+  }
+
+  /** Share one save between the idle timer, blur and cleanup on leaving. */
+  save(document: ConfigDocument, write: (base: ConfigDocument) => Promise<void | null>): Promise<boolean> {
+    const session = this.#session
+    const apply = async () => {
+      if ((await write(session.base)) === null) {
         this.#saving = null
         return false
       }
+      session.base = document
       return true
-    })
+    }
+    if (!this.#saving) {
+      this.#saving = session.pending ? session.pending.then(apply) : apply()
+      session.pending = this.#saving
+    }
     return this.#saving
   }
 }

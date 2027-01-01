@@ -2,6 +2,7 @@ import { cn } from "cn"
 import { CircleAlertIcon, RefreshCwIcon } from "lucide-react"
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
 
+import { Button } from "@/components/ui/button"
 import { latin1 } from "@/core/bytes"
 import type { ConfigCatalog } from "@/core/config-catalog"
 import type { ConfigDocument } from "@/core/config-document"
@@ -15,6 +16,8 @@ import { configLines, TextDraft } from "@/lib/configs-text"
 const pause = 1200
 
 export function TextEditor({
+  profileId,
+  saving,
   document,
   catalog,
   disabled,
@@ -22,6 +25,8 @@ export function TextEditor({
   broken,
   onChange,
 }: {
+  profileId: string
+  saving: boolean
   document: ConfigDocument
   catalog: ConfigCatalog
   disabled: boolean
@@ -31,8 +36,11 @@ export function TextEditor({
   onChange: (change: Change) => Promise<void | null>
 }) {
   const saved = useMemo(() => plain(document), [document])
-  const [draft, setDraft] = useState<TextDraft | null>(null)
-  const [failed, setFailed] = useState<TextDraft | null>(null)
+  const [{ draft, failed }, setEdit] = useState<{ draft: TextDraft | null; failed: boolean }>({
+    draft: null,
+    failed: false,
+  })
+  const setDraft = (next: TextDraft | null) => setEdit({ draft: next, failed: false })
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const text = draft?.text ?? saved
   const review = useMemo(
@@ -42,17 +50,19 @@ export function TextEditor({
   const lines = useMemo(() => configLines(text, review, changed, broken), [text, review, changed, broken])
   const problem = review.issues.find((issue) => issue.blocking) ?? null
 
-  const save = async () => {
+  const conflict = draft !== null && !saving && !draft.matches(document)
+  const save = async (revision = draft) => {
     clearTimeout(timer.current)
-    if (draft === null || disabled || !review.canApply || !review.document) {
+    if (!revision || disabled || !review.canApply || !review.document || (revision === draft && conflict)) {
       return
     }
-    const change = setText(review.document)
-    if (await draft.save(() => onChange(change))) {
-      setDraft((now) => (now === draft ? null : now))
-    } else {
-      setFailed(draft)
-    }
+    const next = review.document
+    const written = await revision.save(next, (base) => onChange(setText(next, base, profileId)))
+    // A newer revision may be on screen already. Check its base again
+    // after the controller publishes the result of this write.
+    setEdit((now) =>
+      now.draft === revision ? { draft: written ? null : revision, failed: !written } : { ...now }
+    )
   }
   const saveLatest = useEffectEvent(save)
   useEffect(() => {
@@ -112,14 +122,36 @@ export function TextEditor({
             spellCheck={false}
             readOnly={disabled}
             value={text}
-            onChange={(event) => setDraft(new TextDraft(event.target.value))}
+            onChange={(event) => setDraft(new TextDraft(event.target.value, draft ?? document))}
             onBlur={() => void save()}
             className="absolute inset-0 size-full resize-none overflow-hidden border-0 bg-transparent py-0 ps-1 pe-4 font-mono text-control leading-6 whitespace-pre text-transparent caret-foreground outline-none selection:bg-selection-stroke"
           />
         </div>
       </div>
-      <p id="config-text-state" role="status" className="m-0 flex shrink-0 items-start gap-2 px-1.5 t-help">
-        {problem ? (
+      <div id="config-text-state" role="status" className="m-0 flex shrink-0 items-start gap-2 px-1.5 t-help">
+        {conflict ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-negative">
+              This loadout changed elsewhere. Your text hasn’t been saved.
+            </span>
+            <Button onClick={() => setDraft(null)}>Use saved version</Button>
+            <Button
+              disabled={disabled || !review.canApply}
+              onClick={() => {
+                const replacement = new TextDraft(text, document)
+                setDraft(replacement)
+                void save(replacement)
+              }}
+            >
+              Replace saved version
+            </Button>
+            {problem && (
+              <span className="text-negative">
+                Line {problem.line}: {problem.message}
+              </span>
+            )}
+          </div>
+        ) : problem ? (
           <>
             <CircleAlertIcon aria-hidden className="size-3.5 shrink-0 text-negative" />
             <span>
@@ -129,7 +161,7 @@ export function TextEditor({
               Correct it, and the rest is saved with it.
             </span>
           </>
-        ) : draft && failed === draft ? (
+        ) : draft && failed ? (
           <span className="text-negative">Not saved. Leave the text field to try again.</span>
         ) : (
           <>
@@ -137,7 +169,7 @@ export function TextEditor({
             In sync with the controls as you type. Lines the game won’t accept are underlined.
           </>
         )}
-      </p>
+      </div>
     </>
   )
 }
