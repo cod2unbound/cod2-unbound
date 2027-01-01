@@ -492,12 +492,12 @@ test('a session report failure does not send a saved profile back to Retry Save'
 });
 
 test('the actual shell passes Join to callMain once, after startup settings', async () => {
-  const block = shell.slice(shell.indexOf('async function startGame()'), shell.indexOf('async function afterRuntime()'));
+  const block = load('game_start.js');
   for (const address of [null, '192.0.2.1:28960']) {
     const {page} = tab();
     page().launch(address);
     const calls = [];
-    const start = runInNewContext(block + '\nstartGame', {
+    const start = runInNewContext(block + '\n() => GameStart.startGame(globalThis)', {
       started:false, transport:{}, GameConfig:{pending:() => null}, gameLaunch:page().prepare(), document:{getElementById:() => ({})},
       canvas:{style:{}}, showLoading() {}, showBar() {}, setMsg() {}, requestAnimationFrame:cb => cb(),
       profile:{home:null}, hasActiveProfile:async () => true, watchDisplayRate() {}, watchCanvasSize() {}, playerKeys:{load:async () => null},
@@ -510,24 +510,24 @@ test('the actual shell passes Join to callMain once, after startup settings', as
 });
 
 test('the game puts an old choice back first, runs the advanced binds and stops when its own choice is gone', async () => {
-  const block = shell.slice(shell.indexOf('async function startGame()'), shell.indexOf('async function afterRuntime()'));
+  const block = load('game_start.js');
   const loadout = 'b4b84cc0-3b2a-489e-a80c-36ffef482b56';
   for (const [chosen, stands] of [[undefined, false], [loadout, true], [loadout, false]]) {
     const {page} = tab();
     page().launch('192.0.2.1:28960', {}, '', undefined, undefined, undefined, undefined, chosen);
     const order = [], errors = [];
-    const start = runInNewContext(block + '\nstartGame', {
+    const start = runInNewContext(block + '\n() => GameStart.startGame(globalThis)', {
       started:false, transport:{}, GameConfig:{pending:() => null}, gameLaunch:page().prepare(), document:{getElementById:() => ({})},
       canvas:{style:{}}, showLoading() {}, showBar() {}, setMsg() {}, requestAnimationFrame:cb => cb(), console:{error() {}},
-      Cod2Fs:{settleConnection:async (_, keep) => { order.push(['settle',keep]); return stands; }, settleWatched:async (_, keep) => !!keep, advancedBinds:async () => { order.push('binds'); return 'cs_ab.cfg'; }},
+      installFiles:[], Cod2Fs:{cod2xFiles:{async place() {}},settleConnection:async (_, keep) => { order.push(['settle',keep]); return stands; }, settleWatched:async (_, keep) => !!keep, advancedBinds:async () => { order.push('binds'); return 'cs_ab.cfg'; }},
       profile:{home:{}}, hasActiveProfile:async () => { order.push('profile'); return true; }, watchDisplayRate() {}, watchCanvasSize() {}, playerKeys:{load:async () => null},
       startupError:error => errors.push(error.message),
-      GAME_ARGS:[], FS:{chdir() {}}, FS_BASEPATH:'/cod2', Module:{callMain:args => order.push([...args])},
+      GAME_ARGS:[], FS:{chdir() {}}, FS_BASEPATH:'/cod2', Module:{prepareHosting:() => order.push('host'), callMain:args => order.push([...args])},
     });
     await start();
     const gone = chosen && !stands;
     assert.deepEqual(order, gone ? [['settle',chosen]] :
-      [['settle',chosen], 'profile', 'binds', ['+set','com_introPlayed','1','+exec','cs_ab.cfg','+connect','192.0.2.1:28960']]);
+      [['settle',chosen], 'profile', 'binds', 'host', ['+set','com_introPlayed','1','+exec','cs_ab.cfg','+connect','192.0.2.1:28960']]);
     assert.deepEqual(errors, gone ? ['The loadout chosen for this server is gone. Join again from the launcher.'] : []);
   }
 });

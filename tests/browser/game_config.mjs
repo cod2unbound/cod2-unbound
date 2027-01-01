@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 
 const load = name => readFileSync(new URL('../../src/web/' + name, import.meta.url), 'utf8');
 const source = load('game_config.js');
-const shell = load('shell.html');
 const scope = 'cod2:/site/:';
 const key = scope + 'preferences';
 
@@ -123,8 +122,8 @@ test('first launch preserves imported graphics settings and hands the game clean
   values.set(key,JSON.stringify({pending}));
   const calls = [];
   const Module = {callMain:args => calls.push([...args])};
-  const block = shell.slice(shell.indexOf('async function startGame()'),shell.indexOf('async function afterRuntime()'));
-  const start = runInNewContext(block + '\nstartGame', {
+  const block = load('game_start.js');
+  const start = runInNewContext(block + '\n() => GameStart.startGame(globalThis)', {
     started:false, transport:{}, GameConfig:api, gameLaunch:{scope,commit() {},args:['+set','r_rendererPreference','dx9']},
     document:{getElementById:() => ({})}, canvas:{style:{}}, showLoading() {}, showBar() {}, setMsg() {},
     requestAnimationFrame:cb => cb(), profile:{home:null}, hasActiveProfile:async () => false, watchDisplayRate() {}, watchCanvasSize() {},

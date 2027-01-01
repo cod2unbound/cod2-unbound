@@ -62,3 +62,20 @@ export async function localRoute(transport: LocalRoute, warn: Warn) {
     transport.close()
   }
 }
+
+export function extended(engine: unknown) {
+  return (
+    typeof engine === "object" &&
+    engine !== null &&
+    "_cod2_set_local_identity" in engine &&
+    !!engine._cod2_set_local_identity
+  )
+}
+
+export interface Edition {
+  place: typeof place
+  rawMouse: typeof rawMouse
+  ownMenus: typeof ownMenus
+  localRoute: typeof localRoute
+  extended: typeof extended
+}

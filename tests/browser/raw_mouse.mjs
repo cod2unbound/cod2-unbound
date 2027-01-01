@@ -6,7 +6,6 @@ import {test} from 'node:test';
 import {runInNewContext} from 'node:vm';
 
 const load = name => readFileSync(new URL('../../src/web/' + name, import.meta.url), 'utf8');
-const shell = load('shell.html');
 const missing = () => Object.assign(Error('Not there.'), {name:'NotFoundError'});
 
 function folder(name = '') {
@@ -50,12 +49,11 @@ async function home(profiles = {}, {active = Object.keys(profiles)[0], seen = tr
   return {root, configs};
 }
 
-const block = load('game_start.js') + '\n' +
-  shell.slice(shell.indexOf('async function startGame()'), shell.indexOf('async function afterRuntime()'));
+const block = load('game_start.js');
 async function start(opfsHome, {cod2x = true, imported = '', args = []} = {}) {
   const calls = [], warned = [];
   const Cod2Fs = runInNewContext(load('cod2_fs.js') + '\nCod2Fs', {navigator:{}, crypto, atob, TextEncoder, TextDecoder, Uint8Array, Blob});
-  await runInNewContext(block + '\nstartGame()', {
+  await runInNewContext(block + '\nGameStart.startGame(globalThis)', {
     started:false, transport:{}, Cod2Fs, profile:{home:opfsHome}, installFiles:[], gameLaunch:{args, commit() {}},
     GameConfig:{pending:() => imported ? {script:imported} : null, firstRun:{}}, document:{getElementById:() => ({})},
     canvas:{style:{}}, showLoading() {}, showBar() {}, setMsg() {}, requestAnimationFrame:run => run(), console:{warn:text => warned.push(text)},

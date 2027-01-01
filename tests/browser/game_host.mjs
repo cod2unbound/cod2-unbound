@@ -1021,5 +1021,4 @@ test('the game page tells the panel about every change of the mouse, the connect
     Module:{}, showBar() {}, setMsg() {}
   });
   assert.equal(removed, 1);
-  assert.match(shell, /Module\.prepareHosting\?\.\(\);[^]*Module\.callMain\(GAME_ARGS\)/);
 });

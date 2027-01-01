@@ -93,6 +93,7 @@ declare global {
     settleConnection(home: FileSystemDirectoryHandle, keep?: string): Promise<boolean>
     /** Removes the copy a recording was watched from, unless the game that starts now needs it. Only with the game's lock. */
     settleWatched(home: FileSystemDirectoryHandle, keep?: boolean): Promise<boolean>
+    advancedBinds(home: FileSystemDirectoryHandle): Promise<string | null>
     getSavedHandle(): Promise<FileSystemDirectoryHandle | undefined>
     queryHandlePermission(handle: FileSystemDirectoryHandle): Promise<PermissionState>
     inspectInstall(handle: FileSystemDirectoryHandle): Promise<{ files: Array<FileEntry & { file: File }> }>
@@ -154,6 +155,9 @@ declare global {
     forget(): Promise<void>
   }
   class ServerPasswords {
+    take(id: string): Promise<string>
+    takeJoin(id: string): Promise<{ password: string; keep: boolean }>
+    answered(address: string, join: { password: string; keep: boolean }, right: boolean): Promise<void>
     load(address: string): Promise<string>
     save(address: string, password: string): Promise<void>
     forget(address: string): Promise<void>
