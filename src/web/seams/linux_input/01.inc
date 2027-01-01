@@ -212,3 +212,16 @@ EMSCRIPTEN_KEEPALIVE void cod2_web_touch_chat(int character)
     if (character == 13 || (character >= 32 && character != 127 && character <= 0x10ffff))
         WebInput_Queue(-character);
 }
+
+#if defined(COD2_CODX_147) && COD2_CODX_147
+void Cod2x_LegacyName(const char *text, char *out, int size)
+{
+    int used = 0;
+    while (*text && used + 1 < size) {
+        unsigned int c;
+        text += Cod2x_ReadScalar(text, &c);
+        out[used++] = (char)Input_EncodeTextByte(c);
+    }
+    out[used] = 0;
+}
+#endif

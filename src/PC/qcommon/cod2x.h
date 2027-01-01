@@ -12,11 +12,15 @@
    source has beyond it (revision 7: coloured text codes, spectator x-ray, killfeed icons) is
    in this layer behind tests on the revision a server reports and, where a demo, sv_cheats or
    the menus would turn it on without a server (x-ray, text codes), on this revision too. It
-   stays off in shipped builds until a CoD2x release carries it. Development
-   hosts can opt in separately without changing the shipped client revision. */
+   stays off in shipped builds until a CoD2x release carries it. Development builds must opt in
+   on both sides of the connection. Keep the stable pin first for launcher checks. */
+#if !defined(COD2_CODX_147) || !COD2_CODX_147
 #define COD2X_REVISION 6
-/* The CoD2x release this layer runs as, as CoD2x prints it to players and admins. */
 #define COD2X_RELEASE "1.4.6.8"
+#else
+#define COD2X_REVISION 7
+#define COD2X_RELEASE "1.4.7.1-test.3"
+#endif
 #if defined(COD2_X64) && COD2_X64
 #define COD2X_VERSION "opencod2-native-CoD2x-" COD2X_RELEASE
 #else
@@ -105,6 +109,11 @@ int Cod2x_InLayer(const void *address);
 void Cod2x_Log(const char *format, ...);
 size_t Cod2x_LoggerRecent(char *out, size_t size);
 void Cod2x_ReportInit(void);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#define COD2X_LANGUAGE_CONSENT_ENV "COD2_UNBOUND_COD2X_LANGUAGES"
+void Cod2x_LanguageCapture(void);
+void Cod2x_LanguageFrame(void);
+#endif
 /* Name of an environment variable that must be "1" for reports to be sent; undefined means always send, as CoD2x does.
    This build asks first: the launcher sets the variable only after the player has
    agreed to send CoD2x-layer crash and error reports to CoD2x. */

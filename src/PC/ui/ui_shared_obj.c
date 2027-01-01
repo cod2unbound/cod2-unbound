@@ -1,5 +1,8 @@
 #include "common_types.h"
 #include "imports.h"
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/ui_mp/ui_cod2x_menu.h"
+#endif
 #include <stdint.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -181,8 +184,10 @@ MenuList *UI_LoadMenu(const char *menuFile, int imageTrack);
 static loadAssets_t s_ui_loadAssets;
 static MenuList     s_ui_menuList;
 static itemDef_t   *s_ui_itemStorage[256];   /* itemCount capped at 0xff */
+#if !defined(COD2_CODX_147) || !COD2_CODX_147
 #define UI_MAX_MENUS 128
-static menuDef_t   *s_ui_menuStorage[UI_MAX_MENUS];   /* menuCount capped at 0x7f */
+#endif
+static menuDef_t   *s_ui_menuStorage[UI_MAX_MENUS];
 void UI_TooManyMenus(void);
 static inline loadAssets_t *UI_LoadAssets(void)      { return &s_ui_loadAssets; }
 static inline MenuList     *UI_MenuList(void)         { return &s_ui_menuList; }
@@ -473,6 +478,10 @@ qboolean MenuParse_soundLoop(const char (*item)[4], int handle)
 
     if (!PC_ReadTokenHandle(handle, &token))
         return 0;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (token.string[0])
+        ((menuDef_t *)item)->soundLoopDvar = NULL;
+#endif
     if (token.string[0])
         ((menuDef_t *)item)->soundName = String_Alloc(token.string);
     return 1;
@@ -972,7 +981,11 @@ static Bool __attribute_regparm__(2) Menu_New(int handle, int imageTrack)
 
     Menu_PostParse(menu);
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (menuList->menuCount >= UI_MAX_MENUS) {
+#else
     if (menuList->menuCount > 0x7f) {
+#endif
         /* The error leaves this function, and only 64 files can be open at a time. */
         PC_FreeSourceHandle(handle);
 #if COD2_RECONCILED
@@ -1603,6 +1616,13 @@ qboolean ItemParse_type(const char (*item)[4], int handle)
     if (!UI_ParseIntToken(handle, &itemDef->type))
         return 0;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (itemDef->type < 0 || itemDef->type > 0x12) {
+        PC_SourceError(handle, "unknown item type %d", itemDef->type);
+        itemDef->type = 0;
+        return 0;
+    }
+#endif
     Item_ValidateTypeData(itemDef, handle);
 #if !COD2_RECONCILED
     Item_InitDvarEditField(itemDef);
@@ -2216,7 +2236,11 @@ keywordHash_t menuParseKeywords[35] = {
     { (char *)&str_002b3f54, (qboolean(*)())&MenuParse_execKeyInt, 0x0 },
     { (char *)&str_002b4010, (qboolean(*)())&MenuParse_blurWorld, 0x0 },
     { (char *)&str_002b401c, (qboolean(*)())&MenuParse_legacySplitScreenScale, 0x0 },
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    { (char *)"soundLoopDvar", (qboolean(*)())&MenuParse_soundLoopDvar, 0x0 },
+#else
     { 0, 0, 0x0 },
+#endif
     { 0, 0, 0x0 },
     { 0 }
 };

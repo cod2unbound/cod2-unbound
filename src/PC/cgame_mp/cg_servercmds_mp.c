@@ -1,4 +1,7 @@
 #include "PC/qcommon/port_debug.h"
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_data147.h"
+#endif
 #include "common_types.h"
 #include "PC/client_mp/cl_demo_seek.h"
 #if COD2_RECONCILED
@@ -231,13 +234,20 @@ static void CG_Cod2xChatState(Cod2xChatState *state, char code)
     }
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_text147.h"
+#endif
 static int CG_Cod2xColorText(char code, char *out)
 {
     if (code >= 'a' && code <= 'j') {
         out[0] = '$';
         out[1] = (char)('0' + code - 'a');
     } else if (code >= 'k' && code <= 't') {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        out[0] = '&';
+#else
         out[0] = '#';
+#endif
         out[1] = (char)('0' + code - 'k');
     } else if (code >= 'A' && code <= 'J') {
         out[0] = '@';
@@ -256,7 +266,11 @@ static int CG_Cod2xChatPrefix(const Cod2xChatState *state, char *out)
     char *p = out;
     if (state->bar) {
         p += CG_Cod2xColorText(state->bar, p);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        *p++ = '&';
+#else
         *p++ = '#';
+#endif
         *p++ = '_';
     }
     if (!state->bar || state->color != '7')
@@ -322,7 +336,14 @@ static void __attribute_regparm__(1) CG_AddToTeamChat(const char *str)
             lastSpace = dst;
             spaceCodes = codes;
         }
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        length = Cod2x_CharBytes(str);
+        memcpy(dst, str, (size_t)length);
+        dst += length;
+        str += length;
+#else
         *dst++ = *str++;
+#endif
         len++;
     }
 
@@ -820,10 +841,18 @@ void CG_SetConfigValues(void)
     }
 
     for (i = 0x17; i < 0x1f; i++) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (!CL_Cod2xAllowIcon(CL_GetConfigString(i)))
+            continue;
+#endif
         CL_RegisterMaterialNoMip(CL_GetConfigString(i), 7);
     }
 
     for (i = 0x1f; i < 0x2e; i++) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (!CL_Cod2xAllowIcon(CL_GetConfigString(i)))
+            continue;
+#endif
         CL_RegisterMaterial(CL_GetConfigString(i), 7);
     }
 
@@ -832,6 +861,10 @@ void CG_SetConfigValues(void)
         if (*str == '\0') {
             continue;
         }
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (!CL_Cod2xAllowIcon(str))
+            continue;
+#endif
         CL_RegisterMaterialNoMip(str, 7);
     }
 }
@@ -941,16 +974,30 @@ static void CG_CopyCleanChatString(char *dest, int destSize, const char *src)
         if ((unsigned char)src[in] == 0x19) {
             continue;
         }
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        int bytes = Cod2x_CharBytes(src + in);
+        if (bytes > destSize - 1 - out)
+            break;
+        memmove(dest + out, src + in, bytes);
+        in += bytes - 1;
+        out += bytes;
+#else
         dest[out++] = src[in];
+#endif
     }
     dest[out] = '\0';
 }
 
 static void CG_ServerCommandMessage(const char *context, qboolean bold)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    char message[1024];
+    CG_TranslateHudElemMessage(CG_Argv(1), context, message);
+#else
     char message[256];
 
     CG_TranslateHudElemMessage(CG_Argv(1), context, message);
+#endif
     if (bold) {
         CG_BoldGameMessage(message);
     } else {
@@ -974,16 +1021,25 @@ static void CG_ServerCommandChat(const char *context, qboolean addToTeamChat)
 #else
     localized = SEH_LocalizeTextMessage(CG_Argv(1), context, 0);
 #endif
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    CG_CopyCleanChatString(message, sizeof(message), localized);
+#else
     I_strncpyz(message, localized, sizeof(message));
     CG_CopyCleanChatString(message, sizeof(message), message);
+#endif
 
     if (addToTeamChat) {
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        /* The host strips player names. A mod may choose its own chat layout. */
+        CG_AddToTeamChat(message);
+#else
         /* CoD2x text.cpp: the name in the chat shows in its team colour, without its own codes. */
         char line[sizeof(message)];
         I_strncpyz(line, message, sizeof(line));
         Cod2x_StripChatName(line);
         CG_AddToTeamChat(line);
+#endif
 #else
         CG_AddToTeamChat(message);
 #endif
@@ -1047,7 +1103,12 @@ static void CG_ParseScores(void)
         iconIndex = atoi(CG_Argv(argBase + 4));
 
         if ((unsigned int)(iconIndex - 1) <= 7) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+            const char *name = CL_GetConfigString(iconIndex + 0x16);
+            score->hStatusIcon = CL_Cod2xAllowIcon(name) ? CL_RegisterMaterialNoMip(name, 7) : NULL;
+#else
             score->hStatusIcon = CL_RegisterMaterialNoMip(CL_GetConfigString(iconIndex + 0x16), 7);
+#endif
         }
 
 #if COD2_RECONCILED
@@ -1210,6 +1271,11 @@ static void CG_ConfigStringModified(int index)
         return;
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (((unsigned int)(index - 0x17) <= 0x16 || (unsigned int)(index - 0x61e) <= 0x7f) &&
+        !CL_Cod2xAllowIcon(configString))
+        return;
+#endif
     if ((unsigned int)(index - 0x17) <= 7) {
         CL_RegisterMaterialNoMip(configString, 7);
         return;

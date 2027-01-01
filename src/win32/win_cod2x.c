@@ -26,7 +26,7 @@
 #include "win32/win_freeze_watch.h"
 #include "win32/win_paths.h"
 
-#define COD2X_APP_VERSION "1.4.6.8"
+#define COD2X_APP_VERSION COD2X_RELEASE
 #define COD2X_STATE_KEY "Software\\CoD2 Unbound\\CoD2x"
 
 extern const void *Dvar_RegisterBool(const char *name, unsigned char value, unsigned short flags);
@@ -691,11 +691,20 @@ void Cod2xNative_EndUserWait(void)
     InterlockedDecrement(&userWait);
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include <mmsystem.h>
+#include "win_cod2x_timer147.inc"
+#include "win_cod2x_cpu147.inc"
+#endif
 void Cod2xNative_Init(void)
 {
     if (watchThread)
         return;
     Win_Cod2xNameThread(GetCurrentThread(), L"CoD2 MainThread");
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    Win_Cod2xTimerInit();
+    Win_Cod2xCpuInit();
+#endif
     Win_Cod2xDiagnosticCleanup();
     Win_Cod2xModulesInit();
     freezeWatch = Dvar_RegisterBool("com_freezeWatch", 1, 0x1000);
@@ -711,6 +720,12 @@ void Cod2xNative_Init(void)
 
 void Cod2xNative_Frame(void)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    extern void Cod2x_TuneFrame(void);
+    Cod2x_TuneFrame();
+    Win_Cod2xTimerFrame();
+    Win_Cod2xCpuFrame();
+#endif
     Win_Cod2xFrameBegin();
     Cod2xNative_Heartbeat();
     if (freezeWatch)
@@ -728,6 +743,10 @@ void Cod2xNative_FrameDone(void)
 
 void Cod2xNative_Shutdown(void)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    Win_Cod2xCpuStop();
+    Win_Cod2xTimerApply(0);
+#endif
     if (watchThread) {
         InterlockedExchange(&stopping, 1);
         WaitForSingleObject(watchThread, INFINITE);

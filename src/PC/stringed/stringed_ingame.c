@@ -5,6 +5,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+extern const char *SEH_TextLanguage(void);
+#endif
 enum { STRINGED_LINE_SIZE = 0x4000 };
 
 static qboolean SE_CopyLine(const char **position, char *dest)
@@ -257,7 +260,11 @@ static const char *SE_FormatError(const char *text)
         unsigned int index = (unsigned char)scan[2] - '1';
         /* Mac accepts digit zero before indexing one byte before used[].
          * Preserve native's deterministic rejection of that invalid format. */
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (index >= 9)
+#else
         if (index >= 9 || used[index])
+#endif
             return va("Illegal string format \"%s\"\n", text);
         used[index] = 1;
         scan = strstr(scan + 3, "&&");
@@ -312,7 +319,11 @@ const char *CStringEdPackage_ParseLine(const CStringEdPackage *_this, const char
     __ZNSsD1Ev(&text);
     error = SE_FormatError(sentence.data);
     english = !stricmp(token, "english");
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (!error && (english || (!forceEnglish && !stricmp(token, SEH_TextLanguage()))))
+#else
     if (!error && (english || !(unsigned char)forceEnglish))
+#endif
         CStringEdPackage_SetString(_this, package->reference.data, sentence.data, english);
     __ZNSsD1Ev(&sentence);
     return error;
@@ -684,9 +695,13 @@ static const char *WebSE_ValidateFormatArgs(const char *text)
         }
 
         argIndex = scan[2] - '1';
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        /* Each reference expands independently, including repeated numbers. */
+#else
         if (usedArgs[argIndex]) {
             return WebSE_Error1("Illegal string format \"%s\"\n", text);
         }
+#endif
 
         usedArgs[argIndex] = 1;
         scan = strstr(scan + 3, "&&");
@@ -885,8 +900,12 @@ const char *CStringEdPackage_ParseLine(const CStringEdPackage *_this, const char
 
     error = WebSE_ValidateFormatArgs(sentence);
     isEnglish = (WebSE_Stricmp(token, "english") == 0);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (!error && (isEnglish || (!forceEnglish && !WebSE_Stricmp(token, SEH_TextLanguage())))) {
+#else
     /* Every language counts, whatever the player's own: the last line wins. */
     if (!error && (isEnglish || !forceEnglish)) {
+#endif
         CStringEdPackage_SetString(_this, webStringLocalReference, sentence, isEnglish);
     }
 

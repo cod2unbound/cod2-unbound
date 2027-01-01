@@ -79,7 +79,11 @@ int main(void)
         "cg_headNameScale", "cg_headWeaponIconScale", "cg_headIconScale", "cg_headOffset", "cg_headMaxDistance"
     };
     CG_Cod2xSpectatorInit();
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    assert(dvarCount == 50);
+#else
     assert(dvarCount == 33);
+#endif
     for (i = 0; i < 33; ++i) {
         const dvar_t *var = Dvar_FindVar(spectatorNames[i]);
         printf("spectator retained registration %s: %s\n", spectatorNames[i], var ? "found" : "missing");
@@ -87,7 +91,11 @@ int main(void)
         assert(var && !strcmp(var->name, spectatorNames[i]));
     }
     CG_Cod2xSpectatorInit();
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    assert(dvarCount == 50);
+#else
     assert(dvarCount == 33);
+#endif
     Dvar_Shutdown();
 #endif
     Dvar_Init();

@@ -17,6 +17,9 @@
 #if defined(COD2_X64) && COD2_X64
 #include "../server_mp/cod2x_server.h"
 #endif
+#if defined(COD2_CODX_147) && COD2_CODX_147
+extern int Cod2x_Sha256File(const char *path, char hex[65]);
+#endif
 extern int Dvar_GetInt(const char *dvarName);
 #ifndef DEDICATED
 #include "../qcommon/cod2x_features.h"
@@ -472,6 +475,9 @@ Bool FS_RegisterDvars(void)
     if (fs_debug)
         return 0;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    Dvar_RegisterInt("fs_cod2xInstallPath", 0, 0, 2, 0x1000);
+#endif
     fs_debug = Dvar_RegisterInt("fs_debug", 0, 0, 2, 0x1000);
 #if COD2_WINDOWS_NATIVE
     /* These roots were bound before engine initialization. Configs and mods
@@ -1393,7 +1399,11 @@ const char **FS_ListFilteredFiles(searchpath_t *searchPath, const char *path, co
             fileInPack_t *buildBuffer;
 
             pack = search->pack;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+            if (search->language != COD2X_ASSET_LANGUAGE && !search->bLocalized && fs_numServerIwds > 0) {
+#else
             if (!search->bLocalized && fs_numServerIwds > 0) {
+#endif
                 qboolean pure;
 
                 pure = 0;
@@ -1726,6 +1736,10 @@ static pack_t *FS_LoadIwd(const char *iwdfile, const char *basename, const char 
     }
 
     fs_packFiles += gi.number_entry;
+#if defined(COD2_CODX_147) && COD2_CODX_147 && !COD2_HOSTED
+    extern void unzStartDirectory147(unzFile);
+    unzStartDirectory147(uf);
+#endif
     unzGoToFirstFile(uf);
 
     len = 0;
@@ -1800,6 +1814,10 @@ static pack_t *FS_LoadIwd(const char *iwdfile, const char *basename, const char 
     /* The list can break off early; the rest of the names were never read. */
     iwd->numfiles = i;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147 && !COD2_HOSTED
+    extern void unzFinishDirectory147(unzFile);
+    unzFinishDirectory147(uf);
+#endif
 #ifdef WEB_WASMFS
     unzWebFinishIndex(uf);
 #endif
@@ -2011,6 +2029,13 @@ static void FS_AddIwdFilesForGameDirectory(const char *path, const char *pszGame
         searchpath_t *search;
 
         pszIwdFileName = sorted[i];
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        /* The shared language archive contains all translations. Restore
+           its name before the ordinary language-specific path is chosen. */
+        if (!I_strncmp(pszIwdFileName, "          ", 10) &&
+            !I_stricmp(pszIwdFileName + 10, "CoD2x_01.iwd") && !I_stricmp(pszGameFolder, "main"))
+            memcpy(pszIwdFileName, "localized_", 10);
+#endif
         if (!I_strncmp(pszIwdFileName, "          ", 10)) {
             char *languageName;
 
@@ -2034,6 +2059,16 @@ static void FS_AddIwdFilesForGameDirectory(const char *path, const char *pszGame
         }
 
         FS_BuildOSPath_Internal(path, pszGameFolder, pszIwdFileName, iwdfile, sizeof(iwdfile), 0);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (!I_stricmp(pszGameFolder, "main") && Cod2x_AssetDigest(pszIwdFileName)) {
+            char digest[65];
+            if (FS_FilenameCompare(path, fs_homepath->current.string) ||
+                !Cod2x_Sha256File(iwdfile, digest) ||
+                !Cod2x_AssetMatches(pszGameFolder, pszIwdFileName, digest))
+                continue;
+            iIwdLanguage = COD2X_ASSET_LANGUAGE;
+        }
+#endif
         basename = pszIwdFileName;
         iwd = FS_LoadIwd(iwdfile, basename, pszGameFolder);
         if (!iwd) {
@@ -2242,7 +2277,11 @@ static __attribute_regparm__(3) int FS_FOpenFileRead_Internal(const char *filena
                     continue;
                 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+                if (search->language != COD2X_ASSET_LANGUAGE && !search->bLocalized && fs_numServerIwds) {
+#else
                 if (!search->bLocalized && fs_numServerIwds) {
+#endif
                     int i;
                     qboolean pureMatch = 0;
 
@@ -2259,7 +2298,11 @@ static __attribute_regparm__(3) int FS_FOpenFileRead_Internal(const char *filena
                     }
                 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+                if (search->language != COD2X_ASSET_LANGUAGE && !iwd->referenced) {
+#else
                 if (!iwd->referenced) {
+#endif
                     static const char *const ignoredReferenceExts[] = {
                         ".hlsl", ".txt", ".cfg", ".levelshots", ".menu", ".arena", ".str", ""
                     };
@@ -2518,6 +2561,28 @@ fileHandle_t FS_FOpenFileWrite(const char *filename)
 #include "com_files/03.inc"
 #endif
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+/* Only the local recordings list supplies this path. A virtual path can
+   select another file when two mods have recordings with the same name. */
+fileHandle_t FS_OpenMenuRecording(const char *path)
+{
+    size_t len = strlen(path);
+    if (len <= 5 || I_stricmp(path+len-5, ".dm_1"))
+        return 0;
+    FILE *stream = FS_FileOpen(path, "rb");
+    if (!stream)
+        return 0;
+    fileHandle_t file = FS_HandleForFile(0);
+    fileHandleData_t *entry = &fsh[file];
+    entry->zipFile = NULL;
+    entry->handleFiles.file.o = stream;
+    entry->handleFiles.unique = 1;
+    entry->handleSync = 0;
+    I_strncpyz(entry->name, path, sizeof(entry->name));
+    return file;
+}
+
+#endif
 qboolean FS_WriteFile(const char *qpath, const void *buffer, int size)
 {
     fileHandle_t h;
@@ -2764,6 +2829,14 @@ void FS_Startup(const char *gameName)
     Com_Printf("----- FS_Startup -----\n");
     FS_RegisterDvars();
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    /* Preserve shared configs while keeping the original game data read-only. */
+    static int explainedHome;
+    if (!explainedHome && Dvar_GetInt("fs_cod2xInstallPath") == 1) {
+        explainedHome = 1;
+        Com_Printf("fs_cod2xInstallPath 1: CoD2x files go in your user folder. The game folder stays read-only.\n");
+    }
+#endif
     if (fs_useOldAssets->current.enabled) {
         path = fs_basepath->current.string;
         if (*path) {

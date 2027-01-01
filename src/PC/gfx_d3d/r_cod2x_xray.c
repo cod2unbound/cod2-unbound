@@ -1,7 +1,9 @@
 #include "common_types.h"
 #include "r_cod2x_xray.h"
 #if COD2X_XRAY_RENDER
-#if COD2_MAC_D3D9
+#if COD2X_XRAY_D3D9
+#define XRAY_OPENGL 0
+#elif COD2_MAC_D3D9
 /* The Direct3D 9 on Metal path has no OpenGL context, and this pass is drawn with
  * OpenGL. Until it has a Direct3D 9 pass of its own it is off there. */
 #define XRAY_OPENGL 0
@@ -12,14 +14,21 @@
 extern r_backEndGlobals_t backEnd;
 static Cod2xXraySettings xray;
 static int drawing;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#if COD2X_XRAY_D3D9
+#include "r_cod2x_xray_d3d9.inc"
+#endif
+#endif
 static GfxDrawSurf playerSurfaces[4096];
 static int playerNumbers[4096];
 void R_Cod2xXraySettings(const Cod2xXraySettings *settings) { xray = *settings; }
 void R_Cod2xXrayBegin(GfxDrawSurf *surfaces, int count, int technique, int order)
 {
     drawing = 0;
+#if !COD2X_XRAY_D3D9
     if (!XRAY_OPENGL) return;
     Cod2xXray_GLHead(0, 0);
+#endif
     drawing = technique == 6 && xray.mode >= 2;
     if (!drawing) return;
     /* Keep material order inside each player, and prevent another player's
@@ -39,8 +48,11 @@ void R_Cod2xXrayBegin(GfxDrawSurf *surfaces, int count, int technique, int order
         }
         memcpy(surfaces + kept, playerSurfaces, players * sizeof(*surfaces));
     }
+#if !COD2X_XRAY_D3D9
     Cod2xXray_GLBegin(&xray);
+#endif
 }
+#if !COD2X_XRAY_D3D9
 void R_Cod2xXrayDraw(unsigned first, unsigned last, unsigned count, const void *indices,
                     const void *renderTarget)
 {
@@ -56,17 +68,31 @@ void R_Cod2xXrayDraw(unsigned first, unsigned last, unsigned count, const void *
                       (const float *)&backEnd.viewParms->projectionMatrix,
                       target.Width, target.Height, first, last, count, indices);
 }
+#endif
 void R_Cod2xXrayEnd(void)
 {
+#if COD2X_XRAY_D3D9
+    if (drawing) XR_Composite();
+#else
     if (drawing) Cod2xXray_GLEnd();
+#endif
     drawing = 0;
 }
 int R_Cod2xHeadAvailable(void)
 {
+#if COD2X_XRAY_D3D9
+    /* The game traces head labels when per-pixel clipping is unavailable. */
+    return 0;
+#else
     return XRAY_OPENGL && Cod2xXray_GLHeadAvailable();
+#endif
 }
 void R_Cod2xHeadCommand(int operation, const float *point)
 {
+#if COD2X_XRAY_D3D9
+    (void)operation;
+    (void)point;
+#else
     if (!XRAY_OPENGL) return;
     float depth = 0;
     if (operation && backEnd.viewParms) {
@@ -78,10 +104,15 @@ void R_Cod2xHeadCommand(int operation, const float *point)
         if (depth < 0) depth = 0; if (depth > 1) depth = 1;
     }
     Cod2xXray_GLHead(operation, depth);
+#endif
 }
 void R_Cod2xXrayRelease(void)
 {
     drawing = 0;
+#if COD2X_XRAY_D3D9
+    XR_Release();
+#else
     if (XRAY_OPENGL) Cod2xXray_GLRelease();
+#endif
 }
 #endif

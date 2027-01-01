@@ -22,6 +22,18 @@
                     }
                     code = -code;
                 }
+#if defined(COD2_CODX_147) && COD2_CODX_147
+                if (Cod2x_TextEnabled() && code >= 128 && code <= 0x10ffff &&
+                    !(code >= 0xd800 && code <= 0xdfff)) {
+                    int n = code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+                    int first = n == 2 ? 0xc0 : n == 3 ? 0xe0 : 0xf0;
+                    Sys_QueEvent(0, SE_CHAR, first | (code >> (6 * (n - 1))), 0, 0, NULL);
+                    for (int i = n - 2; i >= 0; --i)
+                        Sys_QueEvent(0, SE_CHAR, 0x80 | ((code >> (6 * i)) & 63), 0, 0, NULL);
+                    inputEventCount += n;
+                    break;
+                }
+#endif
                 int character = Input_EncodeTextByte(code);
                 if (character >= 32 && character != 127) {
                     Sys_QueEvent(0, SE_CHAR, character, 0, 0, NULL);

@@ -36,6 +36,9 @@
 #define COD2X_ERROR_REPEAT_MS (24ULL * 60 * 60 * 1000)
 #define COD2X_FATAL_WAIT_MS 3000
 #define COD2X_PENDING_SUFFIX ".pending.json"
+#if defined(COD2_CODX_147) && COD2_CODX_147 && defined(__linux__)
+#include "cod2x_history147.h"
+#endif
 #define COD2X_PENDING_MAX_AGE_DAYS 14
 #define COD2X_PENDING_MAX_SIZE (8 * 1024 * 1024)
 #define COD2X_RESEND_MAX_REPORTS 10
@@ -1201,6 +1204,9 @@ void Cod2x_ReportInit(void)
 #if defined(__APPLE__) && !defined(DEDICATED)
     Cod2x_CleanupReports("cod2x_crash.");
     Cod2x_CleanupReports("cod2x_freeze.");
+#elif defined(COD2_CODX_147) && COD2_CODX_147 && defined(__linux__)
+    CrashTrim147(Sys_CrashDirectory(),".log");
+    CrashTrim147(Sys_CrashDirectory(),".log" COD2X_PENDING_SUFFIX);
 #endif
     /* Read now, not from a signal handler. */
     Cod2x_ReportConsent();

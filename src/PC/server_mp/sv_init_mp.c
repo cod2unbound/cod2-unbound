@@ -785,6 +785,10 @@ void SV_Shutdown(char *finalmsg)
     NET_SetHosting(0);
 #endif
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    extern void G_Cod2xScoreHistoryClear(void);
+    G_Cod2xScoreHistoryClear();
+#endif
     Cod2x_ServerShutdown();
 #endif
     Com_Printf("---------------------------\n");

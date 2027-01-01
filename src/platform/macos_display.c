@@ -259,6 +259,36 @@ int MacDisplay_Initialize(void)
 }
 
 #if defined(COD2_X64)
+#if defined(COD2_CODX_147) && COD2_CODX_147
+/* SDL may choose by the window center. Use the same covered area for
+   resolution enumeration and for the Windows rendering adapter. */
+int MacPlatform_WindowMonitor(void)
+{
+    int x, y, w = sdl_gl_width, h = sdl_gl_height;
+    if (sdl_gl_window) {
+        SDL_GetWindowPosition(sdl_gl_window,&x,&y);
+        SDL_GetWindowSize(sdl_gl_window,&w,&h);
+    } else {
+        x = Dvar_GetInt("vid_xpos");
+        y = Dvar_GetInt("vid_ypos");
+    }
+    int best = 0;
+    int64_t largest = 0;
+    for (int i = 0; i < SDL_GetNumVideoDisplays(); ++i) {
+        SDL_Rect r;
+        if (SDL_GetDisplayBounds(i,&r) != 0) continue;
+        int64_t dx = (int64_t)x-r.x, dy = (int64_t)y-r.y;
+        int64_t width = (dx+w < r.w ? dx+w : r.w) - (dx > 0 ? dx : 0);
+        int64_t height = (dy+h < r.h ? dy+h : r.h) - (dy > 0 ? dy : 0);
+        if (width > 0 && height > 0 && width*height > largest) {
+            largest = width*height;
+            best = i;
+        }
+    }
+    return best;
+}
+
+#endif
 void MacPlatform_SelectMonitor(int monitor)
 {
     requestedMonitor = monitor;
@@ -268,7 +298,11 @@ void MacPlatform_SelectMonitor(int monitor)
     }
     /* Windows: 0 follows the window/default monitor; 1 is the first monitor,
      * 2 the second. Out-of-range selections fall back to the primary display. */
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    int display = monitor > 0 ? monitor - 1 : MacPlatform_WindowMonitor();
+#else
     int display = monitor > 0 ? monitor - 1 : sdl_gl_window ? SDL_GetWindowDisplayIndex(sdl_gl_window) : 0;
+#endif
     selectedDisplay = display >= 0 && display < SDL_GetNumVideoDisplays() ? display : 0;
     sDisplayIndex = (size_t)selectedDisplay;
     free(modes);

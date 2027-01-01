@@ -1,4 +1,8 @@
 #include <SDL2/SDL.h>
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_text147.h"
+extern int Cod2x_TextEnabled(void);
+#endif
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -128,6 +132,10 @@ static int win_cursor_mode;
 
 
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/ui_mp/ui_cod2x_menu.h"
+extern SDL_Window *sdl_gl_window;
+#endif
 #include "platform/cod2x_native_mouse.h"
 #include "platform/macos_system.h"
 extern const dvar_t *Dvar_RegisterInt(const char *, int, int, int, unsigned short);
@@ -139,6 +147,29 @@ static const dvar_t *m_rinput, *m_rinput_hz, *m_rinput_hz_max, *m_enable, *m_deb
 static Cod2xMouseStats mouseStats;
 static int mouseStatsActive, mouseStatsMode = -1, menuCursorX = -1, menuCursorY = -1;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+/* A virtual menu cursor can cross the window border without moving
+   the OS pointer, which is held at the center during relative input. */
+static int MacInput_ExitMenu(int *outX, int *outY)
+{
+    int x, y, w, h, left, top;
+    if (!UI_Cod2xTakeExit(&x,&y) || !sdl_gl_window || SDL_GetMouseState(NULL,NULL))
+        return 0;
+    SDL_GetWindowPosition(sdl_gl_window,&left,&top);
+    SDL_GetWindowSize(sdl_gl_window,&w,&h);
+    if (w < 1 || h < 1) return 0;
+    *outX = left + (x < 0 ? -1 : x > 640 ? w : x*(w-1)/640);
+    *outY = top + (y < 0 ? -1 : y > 480 ? h : y*(h-1)/480);
+    for (int i = 0; i < SDL_GetNumVideoDisplays(); ++i) {
+        SDL_Rect r;
+        if (!SDL_GetDisplayBounds(i,&r) && *outX >= r.x && *outY >= r.y &&
+            *outX-r.x < r.w && *outY-r.y < r.h)
+            return 1;
+    }
+    return 0;
+}
+
+#endif
 static int MacInput_RawMode(void)
 {
 #if !COD2_LINUX_D3D9
@@ -229,6 +260,24 @@ static void MacInput_MeasureRaw(int registered)
  * four-byte characters, then continue with the rest of the commit. */
 static int LinuxInput_Encode(const char *text, size_t left, char *bytes, size_t room)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (Cod2x_TextEnabled()) {
+        int count = 0;
+        while (left && *text) {
+            int n = Cod2x_CharBytes(text);
+            if ((size_t)n > left || (size_t)n > room)
+                break;
+            if ((unsigned char)*text >= 32 && *text != 127) {
+                memcpy(bytes + count, text, n);
+                count += n;
+                room -= n;
+            }
+            left -= n;
+            text += n;
+        }
+        return count;
+    }
+#endif
     const char *encoding = "CP1252";
     switch (loc_language ? loc_language->current.integer : 0) {
     case 6: encoding = "CP1251"; break;
@@ -278,6 +327,13 @@ static int LinuxInput_Text(const char *text, int eventTime)
     return count;
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+void Cod2x_LegacyName(const char *text, char *out, int size)
+{
+    int n = LinuxInput_Encode(text, strlen(text), out, size - 1);
+    out[n] = 0;
+}
+#endif
 char *Sys_GetClipboardData(void)
 {
     extern void *Z_MallocInternal(int size);
@@ -296,15 +352,43 @@ char *Sys_GetClipboardData(void)
     return result;
 }
 #else
+#if defined(COD2_CODX_147) && COD2_CODX_147
+static char *Cod2x_InputBytes(const char *text, int utf8)
+{
+    if (utf8) {
+        size_t n = strlen(text) + 1;
+        char *bytes = malloc(n);
+        if (bytes)
+            memcpy(bytes, text, n);
+        return bytes;
+    }
+#if COD2_WINDOWS_NATIVE && COD2_X64
+    return Win_InputTextToAnsi(text);
+#else
+    return MacText_EncodeUTF8(text, loc_language ? loc_language->current.integer : 0);
+#endif
+}
+
+void Cod2x_LegacyName(const char *text, char *out, int size)
+{
+    char *bytes = Cod2x_InputBytes(text, 0);
+    snprintf(out, size, "%s", bytes ? bytes : text);
+    free(bytes);
+}
+#endif
 char *Sys_GetClipboardData(void)
 {
     extern void *Z_MallocInternal(int size);
     char *utf8 = SDL_GetClipboardText();
     if (!utf8) return NULL;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    char *bytes = Cod2x_InputBytes(utf8, Cod2x_TextEnabled());
+#else
 #if COD2_WINDOWS_NATIVE && COD2_X64
     char *bytes = Win_InputTextToAnsi(utf8);
 #else
     char *bytes = MacText_EncodeUTF8(utf8, loc_language ? loc_language->current.integer : 0);
+#endif
 #endif
     SDL_free(utf8);
     if (!bytes) return NULL;
@@ -583,6 +667,17 @@ int SDL_PumpInputEvents(void)
                 MacPlatform_GetRenderSize(&width, &height);
                 MacInput_RenderToUI(x, y, width, height, &x, &y);
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if defined(COD2_CODX_147) && COD2_CODX_147
+                /* Discard the synthetic center motion produced on release. */
+                if (UI_Cod2xOutside()) {
+                    int gx, gy, wx, wy, w, h;
+                    SDL_GetGlobalMouseState(&gx,&gy);
+                    SDL_GetWindowPosition(sdl_gl_window,&wx,&wy);
+                    SDL_GetWindowSize(sdl_gl_window,&w,&h);
+                    if (gx < wx || gy < wy || gx-wx >= w || gy-wy >= h) break;
+                    UI_Cod2xSetOutside(0);
+                }
+#endif
                 MacInput_MenuCursor(x, y);
 #else
                 CL_MouseEventAbsolute(x, y, 0, 0);
@@ -755,7 +850,11 @@ int SDL_PumpInputEvents(void)
             inputEventCount += LinuxInput_Text(ev.text.text, eventTime);
 #elif defined(__APPLE__) && defined(COD2_X64)
             {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+                char *bytes = Cod2x_InputBytes(ev.text.text, Cod2x_TextEnabled());
+#else
                 char *bytes = MacText_EncodeUTF8(ev.text.text, loc_language ? loc_language->current.integer : 0);
+#endif
                 if (bytes) {
                     for (const unsigned char *p = (const unsigned char *)bytes; *p; ++p) {
                         if (*p >= 0x20 && *p != 0x7f) {
@@ -768,7 +867,11 @@ int SDL_PumpInputEvents(void)
             }
 #elif COD2_WINDOWS_NATIVE && defined(COD2_X64)
             {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+                char *bytes = Cod2x_InputBytes(ev.text.text, Cod2x_TextEnabled());
+#else
                 char *bytes = Win_InputTextToAnsi(ev.text.text);
+#endif
                 if (bytes)
                     for (const unsigned char *p = (const unsigned char *)bytes; *p; ++p)
                         if (*p >= 32 && *p != 127) {
@@ -885,6 +988,17 @@ void IN_Frame(void)
             0
 #endif
         );
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    int desktopCursor = UI_Cod2xDesktopCursor(fullscreen);
+    int windowMenu = !desktopCursor && !fullscreen && !(mouseCatchers & 1) &&
+                     (mouseCatchers & 8 || !client || !client->active);
+    int targetX = 0, targetY = 0;
+    int crossed = MacInput_ExitMenu(&targetX,&targetY) && focused && windowMenu;
+    if (!windowMenu || !focused) UI_Cod2xSetOutside(0);
+    if (!desktopCursor && !(mouseCatchers & 1) && (mouseCatchers & 8 || !client || !client->active))
+        wantRelative = focused && in_mouse && in_mouse->current.enabled && SDL_GetMouseFocus() == sdl_gl_window;
+    if (crossed || UI_Cod2xOutside()) wantRelative = 0;
+#endif
 #if COD2_LINUX_CLIENT
     int noGrab = in_nograb && in_nograb->current.enabled;
     if (noGrab)
@@ -899,6 +1013,11 @@ void IN_Frame(void)
          (!m_enable || m_enable->current.enabled));
     wantRelative = focused && in_mouse && in_mouse->current.enabled && (fullscreen ||
         (!menu && (win_cursor_mode || SDL_GetMouseFocus() == sdl_gl_window)));
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (menu && !desktopCursor && !fullscreen)
+        wantRelative = !crossed && !UI_Cod2xOutside() && focused && in_mouse && in_mouse->current.enabled &&
+                       (win_cursor_mode || SDL_GetMouseFocus() == sdl_gl_window);
+#endif
     int wantCursor = wantRelative;
 #else
     int wantCursor = wantRelative && !(in_rawmouse && in_rawmouse->current.enabled);
@@ -927,6 +1046,10 @@ void IN_Frame(void)
 #if COD2_WINDOWS_NATIVE
     win_cursor_mode = Win_InputCaptureCursor(wantCursor);
 #endif
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (crossed && SDL_WarpMouseGlobal(targetX,targetY) == 0)
+        UI_Cod2xSetOutside(1);
+#endif
     {
         /* The game draws its own cursor in menus, so the system pointer stays
          * hidden while the window has focus and returns when it loses focus. */
@@ -944,6 +1067,9 @@ void IN_Frame(void)
 #if COD2_CODX
         hideCursor |= focused && menu && SDL_GetMouseFocus() == sdl_gl_window;
 #endif
+#endif
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (UI_Cod2xOutside()) hideCursor = 0;
 #endif
         if (hideCursor != cursorHidden) {
             SDL_ShowCursor(hideCursor ? SDL_DISABLE : SDL_ENABLE);

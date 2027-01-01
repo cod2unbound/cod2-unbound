@@ -400,7 +400,15 @@ void G_Cod2xWallbangPenetrate(G_Cod2xBulletFire fire, const gentity_t *source, g
     WB_Normalize(dir);
     baseDepth = sv_wallbang_depth->current.value;
     cosAngle = -WB_Dot(dir, tr->normal);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    /* An unknown entry face stops the shot. WB_SurfaceType maps it to
+       the default, which is correct only after entering the wall. */
+    surfType = (tr->surfaceFlags >> 20) & 0x1f;
+    if (surfType >= WALLBANG_SURFACES)
+        return;
+#else
     surfType = WB_SurfaceType(tr->surfaceFlags);
+#endif
     power = wallbangBullet.power;
     entry[0] = hitPos[0];
     entry[1] = hitPos[1];

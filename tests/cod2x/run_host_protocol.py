@@ -71,13 +71,19 @@ def main():
         if script147:
             generated += re.search(r'^enum \{ COD2X_SCRIPT_CLIENTS[^\n]*\nstatic char scriptKickReasons[^\n]*\n',
                                    client, re.M)[0]
+            generated += '#include "PC/server_mp/sv_cod2x_colors147.inc"\n'
             for name in ('SV_Cod2xClientLanguage', 'SV_Cod2xQueueScriptKick', 'SV_Cod2xRunScriptKicks'):
                 generated += function(client, name)
             frame = function(main, 'SV_Frame')
             assert frame.index('SV_Cod2xRunScriptKicks();') < frame.index('G_RunFrame(')
-            for name in ('PlayerCmd_Cod2xPlayer', 'PlayerCmd_Cod2xGetLanguage'):
+            for name in ('PlayerCmd_Cod2xPlayer', 'PlayerCmd_Cod2xLivePlayer', 'PlayerCmd_Cod2xGetLanguage',
+                         'PlayerCmd_Cod2xGetPing', 'PlayerCmd_Cod2xSetPlayerColor', 'PlayerCmd_Cod2xGetPlayerColor'):
                 generated += function(player, name)
-            generated += function(active('src/PC/game_mp/g_scr_main_mp.c'), 'GScr_KickPlayer')
+            script = active('src/PC/game_mp/g_scr_main_mp.c')
+            generated += '#include "PC/game_mp/g_cod2x_local147.inc"\n'
+            generated += function(script, 'Scr_ConstructMessageString')
+            generated += function(script, 'GScr_KickPlayer')
+            generated += function(script, 'GScr_Cod2xObituaryIcons')
             zpam = active('src/PC/server_mp/cod2x_zpam.c')
             source = re.search(r'^typedef struct \{\n    char zpam\[.*?\} ZpamState;', zpam, re.M | re.S)[0] + '\n'
             source += ''.join(function(zpam, name) for name in ('ZPAM_Path', 'ZPAM_ReadState', 'SV_Cod2xZpamFrame'))

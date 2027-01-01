@@ -126,8 +126,56 @@ void SCR_DrawConsoleString(int x, int y, const short int *string, int maxChars, 
         1.0f, 1.0f, setColor, 0);
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_hud147.h"
+#include <time.h>
+extern const char *cg_drawFpsNames[];
+extern const dvar_t *Dvar_RegisterEnum(const char *, const char **, int, unsigned short);
+extern const dvar_t *Dvar_RegisterFloat(const char *, float, float, float, unsigned short);
+extern const dvar_t *Dvar_RegisterString(const char *, const char *, unsigned short);
+extern const dvar_t *Dvar_RegisterBool(const char *, unsigned char, unsigned short);
+extern FontHandle CL_RegisterFont(const char *, int);
+extern int CL_TextWidth(const char *, int, FontHandle);
+extern int CL_TextHeight(FontHandle);
+extern void CL_DrawText(const char *, int, FontHandle, float, float, int, int, float, float, const float *, int);
+static const dvar_t *fpsMode, *fpsX, *fpsY, *fpsScale;
+
+static void SCR_Cod2xFrameCounter(void)
+{
+    static Cod2xFrameHistory history;
+    struct timespec now;
+    char text[64];
+    if (!fpsMode || clock_gettime(CLOCK_MONOTONIC, &now))
+        return;
+    uint64_t usec = (uint64_t)now.tv_sec * 1000000 + now.tv_nsec / 1000;
+    if (!Cod2x_FrameLabel(&history, usec, fpsMode->current.integer, text))
+        return;
+    int state = (*(clientConnection_t **)clc_ptr_195ee8c)->state;
+    if (state != CA_ACTIVE && state != CA_DISCONNECTED)
+        return;
+    FontHandle font = CL_RegisterFont("fonts/bigDevFont", 1);
+    if (!font)
+        return;
+    static const float white[] = {1, 1, 1, .75f};
+    float scale = fpsScale->current.value;
+    float x = fpsX->current.value - 640 - scale * CL_TextWidth(text, 0, font);
+    float y = fpsY->current.value + scale * CL_TextHeight(font);
+    CL_DrawText(text, 0x7fffffff, font, x, y, 3, 1, scale, scale, white, 0);
+}
+
+#endif
 void SCR_Init(void)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    fpsMode = Dvar_RegisterEnum("cg_drawFPS", cg_drawFpsNames, 0, 0x1001);
+    fpsX = Dvar_RegisterFloat("cg_drawFPSPositionX", 640, 0, 640, 0x1001);
+    fpsY = Dvar_RegisterFloat("cg_drawFPSPositionY", 0, 0, 480, 0x1001);
+    fpsScale = Dvar_RegisterFloat("cg_drawFPSScale", 1, .25f, 4, 0x1001);
+    Dvar_RegisterString("cg_crosshairColor", "1 1 1", 0x1001);
+    Dvar_RegisterFloat("sensitivity_scope", 1, .01f, 100, 0x1001);
+    Dvar_RegisterBool("cg_drawLagometer", 0, 0x1001);
+    Dvar_RegisterBool("cg_drawLagometerInfo", 1, 0x1001);
+#endif
     scr_initialized = 1;
 }
 
@@ -534,6 +582,9 @@ end_frame_draw:
     Cod2x_DemoClientDraw();
 #endif
     Con_DrawConsole();
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    SCR_Cod2xFrameCounter();
+#endif
     {
         re_void_func fn = re->EndFrame;
         if (fn)

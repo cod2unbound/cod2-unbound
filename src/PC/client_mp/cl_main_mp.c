@@ -120,6 +120,10 @@ int CL_ClearStaticDownload(void)
     cls.wwwDlDisconnected = 0;
     cls.downloadFlags = 0;
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+#if defined(COD2_CODX_147) && COD2_CODX_147 && COD2_FEATURE_WWW_DOWNLOAD && !defined(DEDICATED)
+    extern void CL_ForgetDownload147(void);
+    CL_ForgetDownload147();
+#endif
     Cod2x_ZpamDirectEnd(1);
 #endif
     DL_CancelDownload();
@@ -525,6 +529,55 @@ const char *CL_GetUsernameForLocalClient(int controllerIndex)
     return name->current.string;
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_text147.h"
+#include "PC/qcommon/cod2x_data147.h"
+
+extern void Cod2x_LegacyName(const char *text, char *out, int size);
+
+static void CL_Echo147_f(void)
+{
+    extern void UI_Cod2xEchoText(const char *, char *, int);
+    extern void CG_GameMessage(const char *);
+    char text[1024];
+    UI_Cod2xEchoText(Cmd_Args(1), text, sizeof(text));
+    Com_Printf("%s\n", text);
+    if (clientConnections[0].state == CA_ACTIVE)
+        CG_GameMessage(text);
+}
+
+static int CL_ChatPrefix(const char *cmd)
+{
+    if (!I_strnicmp(cmd, "say ", 4))
+        return 4;
+    return !I_strnicmp(cmd, "say_team ", 9) ? 9 : 0;
+}
+
+static void CL_WriteReliableText(const char *cmd, char *out, int size)
+{
+    char wire[1024], legacy[1024];
+    int prefix = CL_ChatPrefix(cmd), modern = Cod2x_GameVersion() >= 7;
+    char message[1024];
+    if (prefix && strstr(cmd, "\xcd\xbe") && strlen(cmd) < sizeof(message)) {
+        memcpy(message, cmd, strlen(cmd)+1);
+        Cod2x_BindPunctuation(message + prefix);
+        cmd = message;
+    }
+    /* Commands can arrive from a UTF-8 console or binding, even while the
+       chat field itself is already using the connected host's code page. */
+    if (prefix && !modern && Cod2x_IsUtf8(cmd)) {
+        Cod2x_LegacyName(cmd, legacy, sizeof(legacy));
+        cmd = legacy;
+    }
+    if (prefix || !I_strnicmp(cmd, "userinfo ", 9))
+        cmd = Cod2x_ChatWire(cmd, prefix, modern, wire, sizeof(wire));
+    MSG_WriteReliableCommandToBuffer(cmd, out, size);
+    if (!modern)
+        for (; *out; ++out)
+            if ((unsigned char)*out == 0x92)
+                *out = '\'';
+}
+#endif
 static inline __attribute__((always_inline)) void CL_AddReliableCommand_core(const char *cmd)
 {
     clientConnection_t *conn;
@@ -535,7 +588,11 @@ static inline __attribute__((always_inline)) void CL_AddReliableCommand_core(con
     conn = (clientConnection_t *)clc;
     conn->reliableSequence += 1;
     index = conn->reliableSequence & 0x7f;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    CL_WriteReliableText(cmd, (char *)conn->reliableCommands[index], 0x400);
+#else
     MSG_WriteReliableCommandToBuffer(cmd, (char *)conn->reliableCommands[index], 0x400);
+#endif
 }
 
 void CL_AddReliableCommand(const char *cmd)
@@ -626,6 +683,11 @@ void CL_ClearState(void)
     Bool cgameInitialized, cgameInitCalled, displayHUD, active;
     int keyCatchers;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    extern void CG_Cod2xLagReset(void);
+    CG_Cod2xLagReset();
+    CL_Cod2xDataReset();
+#endif
     cgameInitialized = clients[0].cgameInitialized;
     cgameInitCalled = clients[0].cgameInitCalled;
     keyCatchers = clients[0].keyCatchers;
@@ -740,6 +802,24 @@ void CL_Configstrings_f(void)
 }
 
 extern const char *Dvar_InfoString(int bit);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+static const char *CL_WireUserInfo(void)
+{
+    static char info[1024];
+    const char *original = Dvar_InfoString(2);
+    const char *value = CL_GetUsernameForLocalClient(0);
+    if (Cod2x_GameVersion() < 7 && value && Cod2x_IsUtf8(value)) {
+        char legacy[1024];
+        Cod2x_LegacyName(value, legacy, sizeof(legacy));
+        if (strcmp(value, legacy)) {
+            I_strncpyz(info, original, sizeof(info));
+            Info_SetValueForKey(info, "name", legacy);
+            return info;
+        }
+    }
+    return original;
+}
+#endif
 extern void Info_Print(const char *s);
 void CL_Clientinfo_f(void)
 {
@@ -1524,6 +1604,10 @@ void CL_InitOnceForAllClients(void)
     Cmd_AddCommand("vid_restart", CL_Vid_Restart_f);
     Cmd_AddCommand("snd_restart", CL_Snd_Restart_f);
     Cmd_AddCommand("disconnect", CL_Disconnect_f);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    extern void CG_Cod2xLagRecord(void);
+    Cmd_AddCommand("lagometer", CG_Cod2xLagRecord);
+#endif
     Cmd_AddCommand("record", CL_Record_f);
     Cmd_AddCommand("stoprecord", CL_StopRecord_f);
     Cmd_AddCommand("demo", CL_PlayDemo_f);
@@ -1557,6 +1641,9 @@ void CL_InitOnceForAllClients(void)
     Cmd_AddCommand("cubemapShot", CL_CubemapShot_f);
     Cmd_AddCommand("openScriptMenu", CL_OpenScriptMenu_f);
     Cmd_AddCommand("localizeSoundAliasFiles", Com_WriteLocalizedSoundAliasFiles);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    Cmd_AddCommand("echo", CL_Echo147_f);
+#endif
     Cmd_AddCommand("openmenu", UI_OpenMenu_f);
     Cmd_AddCommand("closemenu", UI_CloseMenu_f);
 
@@ -1782,6 +1869,25 @@ FontHandle CL_RegisterFont(const char *fontName, int imageTrack)
     return re.RegisterFont(fontName, imageTrack);
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+static int demoNeedsScriptData;
+
+static void CL_WriteDemoDataPart(const char *command, void *ack)
+{
+    byte raw[1032] = {4, 0, 0, 0, 0}; /* svc_serverCommand, sequence zero */
+    byte packed[4 + sizeof(raw) * 8];
+    int length = (int)strlen(command) + 1;
+    memcpy(raw + 5, command, length);
+    raw[5 + length] = 7; /* svc_EOF */
+    memcpy(packed, ack, 4);
+    int size = 4 + MSG_WriteBitsCompress(raw, packed + 4, length + 6);
+    clientConnection_t *conn = &clientConnections[0];
+    FS_Write(&conn->serverMessageSequence, 4, conn->demofile);
+    FS_Write(&size, 4, conn->demofile);
+    FS_Write(packed, size, conn->demofile);
+}
+
+#endif
 void CL_WriteDemoMessage(msg_t *msg, int headerBytes)
 {
     clientConnection_t *cc = &clientConnections[0];
@@ -1789,6 +1895,12 @@ void CL_WriteDemoMessage(msg_t *msg, int headerBytes)
     int swlen;
     int len;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (demoNeedsScriptData && msg->cursize - headerBytes >= 4) {
+        demoNeedsScriptData = 0;
+        CL_Cod2xDataEmit(CL_WriteDemoDataPart, msg->data + headerBytes);
+    }
+#endif
     swlen = cc->serverMessageSequence;
     FS_Write(&swlen, 4, cc->demofile);
 
@@ -1852,6 +1964,9 @@ void CL_Record_f(void)
         return;
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    demoNeedsScriptData = Cod2x_GameVersion() >= 7;
+#endif
     conn->demorecording = 1;
     I_strncpyz(conn->demoName, demoName, sizeof(conn->demoName));
     conn->demowaiting = 1;
@@ -2260,7 +2375,11 @@ void CL_CheckForResend(void)
 #if defined(COD2_CODX) && COD2_CODX
     Cod2x_PrepareConnect();
 #endif
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    I_strncpyz(info, CL_WireUserInfo(), sizeof(info));
+#else
     I_strncpyz(info, Dvar_InfoString(2), sizeof(info));
+#endif
     Info_SetValueForKey(info, (const char *)"protocol", va((const char *)"%i", 0x76));
     Info_SetValueForKey(info, (const char *)"challenge", va((const char *)"%i", conn->challenge));
     Info_SetValueForKey(info, (const char *)"qport", va((const char *)"%i", conn->qport));
@@ -2999,12 +3118,19 @@ void CL_Frame(int msec)
     if (legacyHacks->cl_running == 0)
         return;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147 && COD2_X64 && !defined(DEDICATED)
+    Cod2x_LanguageFrame();
+#endif
 #if defined(COD2_CODX) && COD2_CODX && !defined(COD2_X64)
     Cod2x_Frame(clc_p->state >= CA_PRIMED, clc_p->demoplaying);
 #if COD2_HOSTED
     Cod2x_FeaturesClientState(clc_p->state);
     Cod2x_HideServerIpFrame(clc_p->state >= CA_CONNECTED ? CL_GetConfigString(0) : NULL);
     Cod2x_IwdFrame(clc_p->state);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    extern void CG_Cod2xSpectatorFrame(void);
+    CG_Cod2xSpectatorFrame();
+#endif
     CG_Cod2xRadarFrame();
     Cod2x_DemoClientFrame();
 #endif
@@ -3125,13 +3251,22 @@ L183:
 
 Luserinfo:
     *(int *)imp_dvar_modifiedFlags &= ~2;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    info = CL_WireUserInfo();
+#else
     info = Dvar_InfoString(2);
+#endif
     info = va("userinfo \"%s\"", info);
     if (clc_p->reliableSequence - clc_p->reliableAcknowledge - 0x80 > 0)
         Com_Error(1, "EXE_ERR_CLIENT_CMD_OVERFLOW");
     clc_p->reliableSequence += 1;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    CL_WriteReliableText(info,
+                                     (char *)clc_p->reliableCommands[clc_p->reliableSequence & 0x7f], 0x400);
+#else
     MSG_WriteReliableCommandToBuffer(info,
                                      (char *)clc_p->reliableCommands[clc_p->reliableSequence & 0x7f], 0x400);
+#endif
     goto Lc6;
 
 Ltail:
@@ -3423,6 +3558,9 @@ void CL_Shutdown(void)
         "fs_openedList", "fs_referencedList", "updatehunkusage", "updatescreen",
         "SaveTranslations", "SaveNewTranslations", "LoadTranslations", "startSingleplayer",
         "buyNow", "singlePlayLink", "setRecommended", "cubemapShot",
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        "echo",
+#endif
         "openScriptMenu", "openmenu", "closemenu"
     };
     unsigned int i;
@@ -3636,8 +3774,13 @@ void CL_ReadDemoMessage(void)
     CL_DemoMessageRead();
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+static void CL_PlayDemoInternal(const char *path, const char *selected)
+{
+#else
 void CL_PlayDemo_f(void)
 {
+#endif
     clientConnection_t *conn;
     const char *arg;
     char extension[32];
@@ -3646,9 +3789,15 @@ void CL_PlayDemo_f(void)
     int extLen;
     /* `demo <name> [milliseconds]`: where to start on the recording's own time line */
     char startTime[16];
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    const int withTime = !path && Cmd_Argc() == 3 && !I_stricmp(Cmd_Argv(0), "demo");
+
+    if (!path && Cmd_Argc() != 2 && !withTime) {
+#else
     const int withTime = Cmd_Argc() == 3 && I_stricmp(Cmd_Argv(0), "demo") == 0;
 
     if (Cmd_Argc() != 2 && !withTime) {
+#endif
         Com_Printf((const char *)"%s <demoname>\n", Cmd_Argv(0));
         return;
     }
@@ -3661,8 +3810,13 @@ void CL_PlayDemo_f(void)
     I_strncpyz(startTime, withTime ? Cmd_Argv(2) : "", sizeof(startTime));
     CL_Disconnect();
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    arg = path ? selected : Cmd_Argv(1);
+    Com_sprintf(extension, sizeof(extension), (const char *)".dm_%d", 1);
+#else
     arg = Cmd_Argv(1);
     Com_sprintf(extension, sizeof(extension), (const char *)".dm_%d", 1);
+#endif
     argLen = strlen(arg);
     extLen = strlen(extension);
 
@@ -3672,12 +3826,24 @@ void CL_PlayDemo_f(void)
         Com_sprintf(name, sizeof(name), (const char *)"demos/%s.dm_%d", arg, 1);
 
     conn = (clientConnection_t *)clc;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (path)
+        conn->demofile = FS_OpenMenuRecording(path);
+    else
+#endif
     FS_FOpenFileRead(name, &conn->demofile, 1);
     if (!conn->demofile)
         Com_Error(1, (const char *)"EXE_ERR_NOT_FOUND\x15%s", name);
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    I_strncpyz(conn->demoName, arg, sizeof(conn->demoName));
+    CL_DemoOpened(name);
+    if (path)
+        CL_DemoMenuPath(path);
+#else
     I_strncpyz(conn->demoName, Cmd_Argv(1), sizeof(conn->demoName));
     CL_DemoOpened(name);
+#endif
 #if COD2_RECONCILED
     CL_DemoStarted(com_runningStartCommands);
 #endif
@@ -3688,8 +3854,13 @@ void CL_PlayDemo_f(void)
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     Cod2x_DemoPlayback(1);
 #endif
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    conn->isTimeDemo = !path && !I_stricmp(Cmd_Argv(0), "timedemo");
+    I_strncpyz(cls.servername, arg, sizeof(cls.servername));
+#else
     conn->isTimeDemo = I_stricmp(Cmd_Argv(0), (const char *)"timedemo") == 0;
     I_strncpyz(cls.servername, Cmd_Argv(1), sizeof(cls.servername));
+#endif
 #if COD2_HOSTED
     Host_RecordingStarted(com_runningStartCommands);
 #endif
@@ -3702,6 +3873,27 @@ void CL_PlayDemo_f(void)
         CL_DemoStartAt(startTime);
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+void CL_PlayDemo_f(void)
+{
+    CL_PlayDemoInternal(NULL, NULL);
+}
+
+int CL_RecordingBusy147(void)
+{
+    return clc->demorecording || clc->demoplaying;
+}
+
+void CL_PlayRecording147(const char *path, const char *relative)
+{
+    /* Disconnect closes the menu and frees its rows. */
+    char file[COD2_OSPATH], name[256];
+    I_strncpyz(file, path, sizeof(file));
+    I_strncpyz(name, relative, sizeof(name));
+    CL_PlayDemoInternal(file, name);
+}
+
+#endif
 void CL_ForwardCommandToServer(const char *string)
 {
     const char *cmd = Cmd_Argv(0);
@@ -3722,17 +3914,28 @@ void CL_ForwardCommandToServer(const char *string)
         return;
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    reliableCommand = (Cmd_Argc() > 1 || CL_ChatPrefix(string)) ? string : cmd;
+#else
     reliableCommand = (Cmd_Argc() > 1) ? string : cmd;
+#endif
     seq = conn->reliableSequence;
     if (seq - conn->reliableAcknowledge - 128 > 0) {
         Com_Error(1, (const char *)"EXE_ERR_CLIENT_CMD_OVERFLOW");
     }
 
     conn->reliableSequence = seq + 1;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    CL_WriteReliableText(
+        reliableCommand,
+        conn->reliableCommands[conn->reliableSequence & 0x7f],
+        0x400);
+#else
     MSG_WriteReliableCommandToBuffer(
         reliableCommand,
         conn->reliableCommands[conn->reliableSequence & 0x7f],
         0x400);
+#endif
 }
 
 void CL_ForwardToServer_f(void)
@@ -3758,7 +3961,11 @@ void CL_ForwardToServer_f(void)
     }
     conn->reliableSequence = seq + 1;
     slot = conn->reliableSequence & 0x7f;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    CL_WriteReliableText(cmd, (char *)conn->reliableCommands[slot], 0x400);
+#else
     MSG_WriteReliableCommandToBuffer(cmd, (char *)conn->reliableCommands[slot], 0x400);
+#endif
 }
 
 static void CL_SendPureChecksums(void)
@@ -3915,6 +4122,10 @@ static int CL_Cod2xDirectDownload(const char *localName, const char *remoteName)
     cls.wwwDlInProgress = 1;
     return 1;
 }
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/net_hardening.h"
+#include "cl_cod2x_zpam147.inc"
+#endif
 #endif
 
 void CL_BeginDownload(const char *localName, const char *remoteName)
@@ -3925,8 +4136,12 @@ void CL_BeginDownload(const char *localName, const char *remoteName)
 
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED) && \
     COD2_FEATURE_WWW_DOWNLOAD
+#if defined(COD2_CODX_147) && COD2_CODX_147 && COD2_FEATURE_WWW_DOWNLOAD && !defined(DEDICATED)
+    CL_RememberDownload(localName,remoteName);
+#else
     if (CL_Cod2xDirectDownload(localName, remoteName))
         return;
+#endif
 #endif
     Com_DPrintf((const char *)"***** CL_BeginDownload *****\nLocalname: %s\nRemotename: %s\n****************************\n", localName, remoteName);
     conn = (clientConnection_t *)clc;
@@ -3953,7 +4168,11 @@ void CL_BeginDownload(const char *localName, const char *remoteName)
         Com_Error(1, (const char *)"EXE_ERR_CLIENT_CMD_OVERFLOW");
 
     conn->reliableSequence = sequence + 1;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    CL_WriteReliableText(cmd, conn->reliableCommands[conn->reliableSequence & 0x7f], 0x400);
+#else
     MSG_WriteReliableCommandToBuffer(cmd, conn->reliableCommands[conn->reliableSequence & 0x7f], 0x400);
+#endif
 #if COD2_HOSTED && COD2_IS_PATCH_13
     fileRequest = conn->reliableSequence;
 #endif

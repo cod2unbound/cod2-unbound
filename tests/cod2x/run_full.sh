@@ -15,6 +15,35 @@ if [ "${COD2X_SANITIZERS:-0}" = 1 ]; then
     flags="$flags -fsanitize=address,undefined -fno-omit-frame-pointer"
 fi
 sh tests/cod2x/run.sh
+# export-begin: app
+sh tests/cod2x/run_menu147.sh
+clang $flags -DCOD2_CODX_147=1 -DCOD2_WIN32_D3D9=1 -Wl,-dead_strip tests/cod2x/test_xray147.c -o "$work/xray147"
+"$work/xray147"
+clang $flags -DCOD2_CODX_147=1 tests/cod2x/test_board147.c -o "$work/board147"
+"$work/board147"
+clang $flags -DCOD2_CODX_147=1 tests/cod2x/test_data147.c src/PC/client_mp/cl_cod2x_data147.c -o "$work/data147"
+"$work/data147"
+clang $flags -DCOD2_CODX_147=1 tests/cod2x/test_tune147.c -o "$work/tune147"
+"$work/tune147"
+clang $flags -DCOD2_CODX_147=1 -Wl,-dead_strip tests/cod2x/test_language147.c src/PC/qcommon/cod2x_http.c src/PC/qcommon/cod2x_http_parse.c src/PC/qcommon/cod2x_json.c -lcurl -lz -o "$work/language147"
+python3 -B tests/cod2x/test_language147.py "$work/language147"
+clang $flags tests/cod2x/test_history147.c -o "$work/history147"
+(cd "$work" && ./history147)
+clang $flags tests/cod2x/test_timer147.c -o "$work/timer147"
+"$work/timer147"
+clang $flags -DCOD2_CODX_147=1 tests/cod2x/test_join147.c -o "$work/join147"
+"$work/join147"
+clang $flags -DCOD2_CODX_147=1 tests/cod2x/test_hudstrings147.c -o "$work/hudstrings147"
+"$work/hudstrings147"
+clang $flags -DCOD2_CODX_147=1 -Wl,-dead_strip tests/cod2x/test_messages147.c src/PC/cgame_mp/cg_main_mp.c -o "$work/messages147"
+"$work/messages147"
+clang $flags -DCOD2_CODX_147=1 tests/cod2x/test_strings147.c -o "$work/strings147"
+"$work/strings147"
+clang $flags tests/cod2x/test_hud147.c -o "$work/hud147"
+"$work/hud147"
+clang $flags -DCOD2_CODX_147=1 -Wl,-dead_strip tests/cod2x/test_radar_engine.c -o "$work/radar-engine147"
+"$work/radar-engine147"
+# export-end
 clang $flags -Wno-deprecated-declarations tests/cod2x/test_cod2x.c tests/cod2x/test_identity_sdk.c \
     src/PC/qcommon/cod2x_identity.c src/PC/qcommon/cod2x_protocol.c \
     src/stubs/iokit_stubs.c src/stubs/carbon_stubs.c -framework IOKit \
@@ -35,6 +64,9 @@ done
 clang $flags tests/cod2x/test_features_engine.c src/PC/qcommon/cod2x_features.c src/PC/qcommon/cod2x_text.c src/PC/qcommon/cod2x_protocol.c \
     src/PC/qcommon/cod2x_policy.c src/PC/qcommon/cod2x_json.c -o "$work/features-engine"
 "$work/features-engine"
+clang $flags -DCOD2_CODX_147=1 tests/cod2x/test_features_engine.c src/PC/qcommon/cod2x_features.c src/PC/qcommon/cod2x_text.c src/PC/qcommon/cod2x_protocol.c \
+    src/PC/qcommon/cod2x_policy.c src/PC/qcommon/cod2x_json.c -o "$work/features-engine147"
+"$work/features-engine147"
 clang $flags -Wl,-dead_strip tests/cod2x/test_radar_engine.c -o "$work/radar-engine"
 "$work/radar-engine"
 clang $flags tests/cod2x/test_pose.c -o "$work/pose"

@@ -32,7 +32,12 @@ int Sys_Milliseconds(void)
 {
 #if COD2_APPLE_SDK
     pthread_once(&clockOnce, Sys_InitClock);
+#if defined(COD2_CODX_147) && COD2_CODX_147 && COD2_WINDOWS_NATIVE && !defined(DEDICATED)
+    extern unsigned int Win_Cod2xClock(unsigned int);
+    return (int)(Win_Cod2xClock((uint32_t)timeGetTime()) - sys_timeBase);
+#else
     return (int)((uint32_t)timeGetTime() - sys_timeBase);
+#endif
 #else
     if (!initialized) {
         sys_timeBase = timeGetTime();
@@ -45,7 +50,12 @@ int Sys_Milliseconds(void)
 int Sys_MillisecondsRaw(void)
 {
 #if COD2_APPLE_SDK
+#if defined(COD2_CODX_147) && COD2_CODX_147 && COD2_WINDOWS_NATIVE && !defined(DEDICATED)
+    extern unsigned int Win_Cod2xClock(unsigned int);
+    return (int)Win_Cod2xClock((uint32_t)timeGetTime());
+#else
     return (int)(uint32_t)timeGetTime();
+#endif
 #else
     return timeGetTime();
 #endif

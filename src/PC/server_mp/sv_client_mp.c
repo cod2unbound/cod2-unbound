@@ -242,7 +242,8 @@ gentity_t *SV_AddTestClient(void);
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #if defined(COD2_CODX_147) && COD2_CODX_147
 enum { COD2X_SCRIPT_CLIENTS = 64 };
-static char scriptKickReasons[COD2X_SCRIPT_CLIENTS][256];
+static char scriptKickReasons[COD2X_SCRIPT_CLIENTS][512];
+#include "sv_cod2x_colors147.inc"
 
 const char *SV_Cod2xClientLanguage(int clientNum)
 {
@@ -970,6 +971,9 @@ void SV_SendClientGameState(client_t *client)
 
     svs = (serverStatic_t *)imp_svs;
     clientNum = client - svs->clients;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    SV_Cod2xNewGamestate(clientNum);
+#endif
     MSG_WriteLong(&msg, clientNum);
     MSG_WriteLong(&msg, sv.checksumFeed);
     MSG_WriteByte(&msg, 7);
@@ -1707,6 +1711,10 @@ void SV_DropClient(client_t *drop, const char *reason)
 
     Com_Printf("%i:%s %s\n", clientNum, playerName, reason);
     SV_SendServerCommand(NULL, SV_CMD_RELIABLE, "%c %d", 0x4a, clientNum);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (reason[0] == 0x17)
+        localized = 1;
+#endif
     if (localized)
         SV_SendServerCommand(drop, SV_CMD_RELIABLE, "%c \"%s\"", 0x77, reason);
     else

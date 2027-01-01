@@ -7,6 +7,30 @@
 #include "macos_console.h"
 #endif
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+int Sys_RenameRecording(const char *from, const char *to)
+{
+    return !renamex_np(from, to, RENAME_EXCL);
+}
+
+int Sys_TrashRecording(const char *path)
+{
+    @autoreleasepool {
+        NSFileManager *manager = NSFileManager.defaultManager;
+        NSString *name = [manager stringWithFileSystemRepresentation:path length:strlen(path)];
+        return name && [manager trashItemAtURL:[NSURL fileURLWithPath:name] resultingItemURL:nil error:nil];
+    }
+}
+
+void Sys_RevealLocalFile(const char *path, int recording)
+{
+    (void)recording;
+    NSString *name = [NSFileManager.defaultManager stringWithFileSystemRepresentation:path length:strlen(path)];
+    if (name)
+        [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[[NSURL fileURLWithPath:name]]];
+}
+
+#endif
 /* Leaving exclusive fullscreen puts the window, now as large as the desktop, on top
  * of the app the player went to. That app stays in front; the game waits behind it. */
 void MacWindow_StepBehind(SDL_Window *window)

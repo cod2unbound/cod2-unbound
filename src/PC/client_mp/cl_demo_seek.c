@@ -7,6 +7,9 @@
 #include "PC/qcommon/demo_facts.h"
 #include "cl_demo_control.h"
 #include "cl_demo_places.h"
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_data147.h"
+#endif
 #include "cl_demo_seek.h"
 #include "PC/cgame_mp/cg_demo_bar.h"
 
@@ -109,6 +112,9 @@ typedef struct {
     char music[64];
     sndLevels_t levels;
     viewWeapon_t weapons[VIEW_WEAPONS];
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    Cod2xDataState scriptData;
+#endif
     int serverMessageSequence, serverCommandSequence, lastExecutedServerCommand;
     char serverCommands[128][1024];
     struct clSnapshot_t snap;
@@ -144,6 +150,9 @@ typedef struct {
 } demoIdle_t;
 
 static struct {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    char menuPath[COD2_OSPATH];
+#endif
     char name[256]; /* the file; the connection keeps a shorter one */
     demoFacts_t *facts;
     fileHandle_t factsFile;
@@ -187,8 +196,18 @@ static int CL_DemoFactsRead(void *context, void *buffer, int length)
     return FS_Read(buffer, length, seek.factsFile);
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+void CL_DemoMenuPath(const char *path)
+{
+    I_strncpyz(seek.menuPath, path, sizeof(seek.menuPath));
+}
+
+#endif
 void CL_DemoOpened(const char *name)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    seek.menuPath[0] = 0;
+#endif
     I_strncpyz(seek.name, name, sizeof(seek.name));
 }
 
@@ -203,6 +222,11 @@ static const demoFacts_t *CL_DemoReadFacts(int msec)
         return NULL;
 
     if (!seek.facts) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (seek.menuPath[0])
+            seek.factsFile = FS_OpenMenuRecording(seek.menuPath);
+        else
+#endif
         FS_FOpenFileRead(seek.name, &seek.factsFile, 1);
         if (seek.factsFile)
             seek.facts = DemoFacts_Open(CL_DemoFactsRead, NULL);
@@ -575,6 +599,9 @@ static void CL_DemoKeepPlace(demoPlace_t *place)
     SND_KeepLevels(&place->levels);
     CG_KeepViewWeapons(place->weapons);
     place->serverMessageSequence = conn->serverMessageSequence;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    CL_Cod2xDataSave(&place->scriptData);
+#endif
     place->serverCommandSequence = conn->serverCommandSequence;
     place->lastExecutedServerCommand = conn->lastExecutedServerCommand;
     memcpy(place->serverCommands, conn->serverCommands, sizeof(place->serverCommands));
@@ -612,6 +639,9 @@ static void CL_DemoReturnToPlace(const demoPlace_t *place)
 
     FS_Seek(conn->demofile, place->file, 2);
     conn->serverMessageSequence = place->serverMessageSequence;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    CL_Cod2xDataRestore(&place->scriptData);
+#endif
     conn->serverCommandSequence = place->serverCommandSequence;
     conn->lastExecutedServerCommand = place->lastExecutedServerCommand;
     memcpy(conn->serverCommands, place->serverCommands, sizeof(place->serverCommands));

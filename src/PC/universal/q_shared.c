@@ -317,8 +317,10 @@ char *I_CleanStr(char *string)
 
 int I_CleanChar(char character)
 {
+#if !defined(COD2_CODX_147) || !COD2_CODX_147
     if ((unsigned char)character == 0x92)
         return '\'';
+#endif
     return character;
 }
 
