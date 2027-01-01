@@ -11,13 +11,19 @@ float SpUseScore(SpWorld *w, const SpBody *b, const SpPose *pose) { abort(); }
 int SpContactBrush(const SpBody *b, const SpPose *pose, const float *point) { abort(); }
 void Com_Printf(const char *fmt, ...) {}
 
-static int ceiling;
+static int ceiling, deck;
 SpId SpTrace(SpWorld *world, trace_t *tr, const float *a, const float *b,
              const float *mins, const float *maxs, int mask)
 {
     SpEntity *lift = world->host->entities + 2;
     float floor = lift->pose.origin[2];
     *tr = (trace_t){.fraction = 1};
+    if (deck && !world->host->entities[0].parent.generation && b[2] < deck) {
+        tr->startsolid = tr->allsolid = a[2] < deck;
+        tr->fraction = tr->allsolid ? 0 : (a[2]-deck)/(a[2]-b[2]);
+        tr->normal[2] = 1;
+        return world->host->entities[4].pose.id;
+    }
     if (ceiling && a[2] + maxs[2] > floor + 55) {
         tr->startsolid = tr->allsolid = 1;
         tr->fraction = 0;
@@ -128,6 +134,16 @@ int main(void)
     assert(SpLink(&h,rider->pose.id,(SpId){0}));
     assert(SpAdvance(&h,SP_TICK_MS,Step,NULL,NULL));
     assert(h.state.grounded && rider->pose.origin[2] == 15);
+    /* A truck seat can be inside its collision brush. An in-place
+       unlink at the end of the route must put feet on the deck. */
+    deck = 42;
+    world.bodies[4].contents = 0x00800000;
+    assert(SpLink(&h,rider->pose.id,path->pose.id));
+    assert(SpAdvance(&h,SP_TICK_MS,RideStep,NULL,NULL));
+    assert(rider->pose.origin[2] == 15);
+    assert(SpLink(&h,rider->pose.id,(SpId){0}));
+    assert(SpAdvance(&h,SP_TICK_MS,Step,NULL,NULL));
+    assert(h.state.grounded && fabsf(rider->pose.origin[2]-deck) < .125f);
     SpEnd(&h);
 }
 

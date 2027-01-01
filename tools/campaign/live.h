@@ -11,6 +11,7 @@ typedef struct {
     unsigned surfaceType;
 } SpRayHit;
 typedef SpRayHit (*SpLineTrace)(SpWorld *,const float *,const float *,SpId);
+typedef int (*SpVehiclePush)(SpWorld *, unsigned, const SpPose *, const SpPose *, SpPose *, int);
 struct WeaponDef;
 enum { SP_PROJECTILES = 16 };
 typedef struct {
