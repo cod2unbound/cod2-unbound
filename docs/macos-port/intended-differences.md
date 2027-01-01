@@ -1262,7 +1262,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x wall materials",
       "base": "1e7947bd97f80a0eb2b2e76250a9241d8e17f212",
-      "reviewed": "67ef65331d319f35053661c7f1668de7d77db5b3",
+      "reviewed": "980c2ebcc91c1ce6232d9c22c98d573b79dc0d5b",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/game_mp/g_weapon_mp.c",
