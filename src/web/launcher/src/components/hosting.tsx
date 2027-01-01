@@ -101,7 +101,12 @@ export function HostingPage({ hosting }: { hosting: Hosting }) {
         />
       ) : (
         <div className="flex min-h-0 flex-1 gap-5 ps-8 pe-6 pbe-6 max-lg:gap-4 max-lg:px-4">
-          <ServerList hosting={hosting} onDelete={remove} onExport={exportIt} onDownload={download} />
+          <ServerList
+            hosting={hosting}
+            onDelete={(server) => void remove(server)}
+            onExport={exportIt}
+            onDownload={(server) => void download(server)}
+          />
           {current &&
             (phase?.at === "elsewhere" ? (
               <Empty title="Running in another tab" className="flex-1 pbs-37.5">

@@ -1,3 +1,4 @@
+import { copyText } from "@/lib/copy"
 import { Checkbox } from "@base-ui/react/checkbox"
 import { ContextMenu } from "@base-ui/react/context-menu"
 import { cn } from "cn"
@@ -120,7 +121,7 @@ export function Servers({
     if (state.page === "favorites" && browser.favorites.has(address)) {
       removedFavorite.current = address
     }
-    browser.toggleFavorite(address)
+    void browser.toggleFavorite(address)
   }
 
   // Removing a favorite can unmount the focused star or give it a new target.
@@ -377,7 +378,7 @@ export function Servers({
               variant="icon"
               size="icon"
               aria-label="Refresh the list"
-              onClick={() => browser.refresh()}
+              onClick={() => void browser.refresh()}
             >
               <RefreshCwIcon aria-hidden className="size-4.25" />
             </Button>
@@ -440,7 +441,7 @@ export function Servers({
                 <span className="min-w-0 flex-1">
                   The relay didn’t answer. You’re seeing the list from {clock(state.updated)}.
                 </span>
-                <Button onClick={() => browser.refresh()}>Try Again</Button>
+                <Button onClick={() => void browser.refresh()}>Try Again</Button>
               </div>
             </Banner>
           )}
@@ -482,10 +483,10 @@ export function Servers({
                 )}
               </p>
               <div className="mbs-1.5 flex justify-center gap-2.5">
-                <Button size="md" onClick={() => browser.showAll()}>
+                <Button size="md" onClick={() => void browser.showAll()}>
                   Show All Servers
                 </Button>
-                <Button variant="prominent" size="md" onClick={() => browser.retry()}>
+                <Button variant="prominent" size="md" onClick={() => void browser.retry()}>
                   Retry Join
                 </Button>
               </div>
@@ -496,7 +497,7 @@ export function Servers({
                 Ask the public master servers who’s online. CoD2 Unbound contacts them only when you refresh,
                 through its relay.
               </p>
-              <Button variant="prominent" size="md" className="mbs-1.5" onClick={() => browser.retry()}>
+              <Button variant="prominent" size="md" className="mbs-1.5" onClick={() => void browser.retry()}>
                 Refresh Server List
               </Button>
             </Empty>
@@ -584,7 +585,7 @@ export function Servers({
                   {state.empty && (
                     <Empty title={state.emptyTitle}>
                       {state.showFirst && (
-                        <Button variant="prominent" size="md" onClick={() => browser.retry()}>
+                        <Button variant="prominent" size="md" onClick={() => void browser.retry()}>
                           {state.firstLabel}
                         </Button>
                       )}
@@ -827,8 +828,7 @@ function Details({
   const state = useStore(browser)
   const { choice } = useStore(choices)
   const details = state.details
-  const [copied, setCopied] = useState(false)
-  useEffect(() => setCopied(false), [details?.address])
+  const [copied, setCopied] = useState("")
   return (
     <aside
       aria-label="Server details"
@@ -874,13 +874,15 @@ function Details({
                 <Button
                   variant="icon"
                   className="size-6 rounded-full p-0"
-                  aria-label={copied ? "Address copied" : "Copy address"}
-                  onClick={() =>
-                    navigator.clipboard?.writeText(details.address).then(
-                      () => setCopied(true),
-                      () => {}
-                    )
-                  }
+                  aria-label={copied === details.address ? "Address copied" : "Copy address"}
+                  onClick={() => {
+                    void copyText(details.address).then((ok) => {
+                      setCopied(ok ? details.address : "")
+                      if (!ok) {
+                        browser.notify("This browser didn’t let the page copy.")
+                      }
+                    })
+                  }}
                 >
                   <CopyIcon aria-hidden className="size-3.25" />
                 </Button>
@@ -1021,11 +1023,7 @@ function ServerMenu({
   const state = useStore(browser)
   const server = browser.list.servers.get(address)
   const copy = (text: string, done: string) => {
-    const failed = () => browser.notify("This browser didn’t let the page copy.")
-    if (!navigator.clipboard) {
-      return failed()
-    }
-    navigator.clipboard.writeText(text).then(() => browser.notify(done), failed)
+    void copyText(text).then((ok) => browser.notify(ok ? done : "This browser didn’t let the page copy."))
   }
   return (
     <DropdownMenuContent className="min-w-59" aria-label={server?.name.replaceAll(/\^\d/g, "") || address}>
@@ -1044,7 +1042,10 @@ function ServerMenu({
         Copy Join Link
       </DropdownMenuItem>
       <DropdownMenuSeparator />
-      <DropdownMenuItem disabled={state.asking === address} onClick={() => browser.refreshServer(address)}>
+      <DropdownMenuItem
+        disabled={state.asking === address}
+        onClick={() => void browser.refreshServer(address)}
+      >
         Refresh This Server
       </DropdownMenuItem>
     </DropdownMenuContent>

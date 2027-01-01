@@ -224,7 +224,7 @@ function Chips({ launcher }: { launcher: Launcher }) {
           <DropdownMenuContent className="min-w-58" aria-label="Loadout for your next game">
             <DropdownMenuRadioGroup
               value={inUse?.id ?? ""}
-              onValueChange={(id) => launcher.useLoadout(String(id))}
+              onValueChange={(id) => void launcher.useLoadout(String(id))}
             >
               <DropdownMenuLabel>Use for your next game</DropdownMenuLabel>
               {page.loadouts.map((loadout) => (
@@ -427,7 +427,7 @@ function SavedRow({ launcher, row, blocked }: { launcher: Launcher; row: SavedSe
       {row.when && (
         <span className="t-help font-mono whitespace-nowrap uppercase max-lg:hidden">{row.when}</span>
       )}
-      <Button aria-label={`Join ${name}`} disabled={blocked} onClick={() => launcher.join(row.address)}>
+      <Button aria-label={`Join ${name}`} disabled={blocked} onClick={() => void launcher.join(row.address)}>
         <PlayIcon aria-hidden fill="currentColor" className="size-2.75" />
         Join
       </Button>
@@ -476,7 +476,7 @@ function SavedMenu({
         <EllipsisIcon aria-hidden className="size-4.25" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" aria-label={name}>
-        <DropdownMenuItem disabled={blocked} onClick={() => launcher.join(address)}>
+        <DropdownMenuItem disabled={blocked} onClick={() => void launcher.join(address)}>
           Join
         </DropdownMenuItem>
         <Menu.SubmenuRoot>
@@ -486,7 +486,7 @@ function SavedMenu({
           </Menu.SubmenuTrigger>
           <DropdownMenuContent side="inline-end" sideOffset={2}>
             {loadouts.map((loadout) => (
-              <DropdownMenuItem key={loadout.id} onClick={() => launcher.join(address, loadout.id)}>
+              <DropdownMenuItem key={loadout.id} onClick={() => void launcher.join(address, loadout.id)}>
                 {loadout.inUse ? `${loadout.name} (in use)` : loadout.name}
               </DropdownMenuItem>
             ))}
@@ -494,12 +494,14 @@ function SavedMenu({
         </Menu.SubmenuRoot>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => servers.find(address)}>Show in Servers</DropdownMenuItem>
-        <DropdownMenuItem onClick={setFavorite}>
+        <DropdownMenuItem onClick={() => void setFavorite()}>
           {favorite ? "Remove from Favorites" : "Add to Favorites"}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => copy(address, "Address copied.")}>Copy Address</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => copy(joinLink(address) ?? address, "Join link copied.")}>
+        <DropdownMenuItem onClick={() => void copy(address, "Address copied.")}>
+          Copy Address
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => void copy(joinLink(address) ?? address, "Join link copied.")}>
           Copy Join Link
         </DropdownMenuItem>
       </DropdownMenuContent>

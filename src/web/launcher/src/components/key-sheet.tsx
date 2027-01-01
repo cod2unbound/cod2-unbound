@@ -72,7 +72,7 @@ export function KeySheet({
         <>
           <span className="t-help me-auto">Kept encrypted, in this browser only.</span>
           <SheetButton onClick={onClose}>Cancel</SheetButton>
-          <SheetButton variant="prominent" disabled={!good || saving} onClick={save}>
+          <SheetButton variant="prominent" disabled={!good || saving} onClick={() => void save()}>
             {joining !== undefined ? (
               <>
                 <PlayIcon aria-hidden fill="currentColor" className="size-3.25" />
@@ -91,7 +91,7 @@ export function KeySheet({
         className="flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault()
-          save()
+          void save()
         }}
       >
         <input

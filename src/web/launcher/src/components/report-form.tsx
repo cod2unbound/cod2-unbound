@@ -176,7 +176,11 @@ export function ReportForm({
       text="It becomes a public issue on GitHub, where the project works on it. You need no account, and it doesn’t say who you are."
       footer={
         <>
-          <SheetButton className="me-auto" disabled={sending} onClick={handleSubmit(setShown)}>
+          <SheetButton
+            className="me-auto"
+            disabled={sending}
+            onClick={(event) => void handleSubmit(setShown)(event)}
+          >
             See What’s Public
           </SheetButton>
           <SheetButton disabled={sending} onClick={close}>
@@ -197,7 +201,7 @@ export function ReportForm({
         </>
       }
     >
-      <form id={id} noValidate className="contents" onSubmit={handleSubmit(send)}>
+      <form id={id} noValidate className="contents" onSubmit={(event) => void handleSubmit(send)(event)}>
         <FieldGroup className="gap-4">
           <Words control={control} name="what" title="What happened?" rows={3} />
           <Words control={control} name="before" title="What did you do just before?" rows={2} />
@@ -424,7 +428,7 @@ function Refused({ why, report }: { why: Refusal; report: PlayerReport }) {
             Your text is too long to be filled in on GitHub. Copy it first.
             <Button
               size="sm"
-              onClick={async () => setCopied((await copyText(written)) ? "Copied" : "Couldn’t Copy")}
+              onClick={() => void copyText(written).then((ok) => setCopied(ok ? "Copied" : "Couldn’t Copy"))}
             >
               {copied || "Copy Text"}
             </Button>
@@ -480,7 +484,7 @@ function SentSheet({
           <>
             <SheetButton
               className="me-auto"
-              onClick={async () => setCopied((await copyText(address)) ? "Copied" : "Couldn’t Copy")}
+              onClick={() => void copyText(address).then((ok) => setCopied(ok ? "Copied" : "Couldn’t Copy"))}
             >
               {copied || "Copy Link"}
             </SheetButton>

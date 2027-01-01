@@ -71,9 +71,11 @@ export function AcknowledgementsSheet({ onClose, overDialog }: { onClose: () => 
           <span className="t-help me-auto">Made when this page was built.</span>
           <SheetButton
             disabled={list === null}
-            onClick={async () =>
-              setCopied(list && (await copyText(list.text())) ? "Copied" : "Couldn’t Copy")
-            }
+            onClick={() => {
+              if (list) {
+                void copyText(list.text()).then((ok) => setCopied(ok ? "Copied" : "Couldn’t Copy"))
+              }
+            }}
           >
             {copied || "Copy All"}
           </SheetButton>

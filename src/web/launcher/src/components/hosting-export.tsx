@@ -70,6 +70,20 @@ function Export({
 }) {
   const [passwords, setPasswords] = useState(false)
   const [matchSettings, setMatchSettings] = useState(true)
+  const [writing, setWriting] = useState(false)
+  const [problem, setProblem] = useState("")
+  const download = async () => {
+    setWriting(true)
+    setProblem("")
+    try {
+      saveFile(await hosting.export(server, { passwords, matchSettings }))
+      onClose()
+    } catch {
+      setProblem("Couldn’t save the server files. Try again.")
+    } finally {
+      setWriting(false)
+    }
+  }
   const included = <Status>Included</Status>
   return (
     <>
@@ -132,6 +146,11 @@ function Export({
           />
         </Row>
       </Group>
+      {problem && (
+        <p role="alert" className="t-help text-negative">
+          {problem}
+        </p>
+      )}
       <DialogFooter className={dialogFooter}>
         <span className="me-auto text-xs text-tertiary">Game files are never included.</span>
         <DialogClose render={<Button size="md" className={sheetButton} />}>Cancel</DialogClose>
@@ -139,10 +158,8 @@ function Export({
           variant="prominent"
           size="md"
           className={sheetProminent}
-          onClick={async () => {
-            saveFile(await hosting.export(server, { passwords, matchSettings }))
-            onClose()
-          }}
+          disabled={writing}
+          onClick={() => void download()}
         >
           Download
         </Button>

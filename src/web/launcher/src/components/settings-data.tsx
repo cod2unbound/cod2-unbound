@@ -61,7 +61,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
     }
   }
   const measure = () => {
-    room().then(setSpace)
+    void room().then(setSpace)
     storedItems().then(
       ({ loadouts, media }) => setOwn(loadouts + media),
       () => setOwn(null)
@@ -82,10 +82,10 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
     }
   }
   useEffect(() => {
-    run(false)
-    review()
+    void run(false)
+    void review()
     measure()
-    persistence().then(setKept)
+    void persistence().then(setKept)
     return () => {
       checking.current = reviewing.current = null
     }
@@ -101,7 +101,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
         danger: true,
       })
     ) {
-      review(entry)
+      await review(entry)
     }
   }
   const removeAll = async () => {
@@ -147,7 +147,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
     if (notice) {
       launcher.page.set({ notice })
     }
-    review()
+    await review()
   }
   const removeTitle =
     files && files.bytes > files.folderBytes ? "Remove imported game files" : "Remove the game files"
@@ -172,7 +172,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
     }
     try {
       await Cod2Fs.clearCache()
-      run(false)
+      await run(false)
       measure()
     } catch {
       setFiles({
@@ -223,7 +223,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
           >
             {files?.state === "ok" && <Status>Complete</Status>}
             {files?.state === "bad" && <Status tone="bad">Check</Status>}
-            <Button disabled={files?.busy} onClick={() => run(true)}>
+            <Button disabled={files?.busy} onClick={() => void run(true)}>
               Check Files
             </Button>
           </Row>
@@ -241,7 +241,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
               {kept === "kept" && <Status>Kept</Status>}
               {kept === "not-kept" && <Status tone="warn">Not kept</Status>}
               {kept === "not-kept" && (
-                <Button onClick={() => persistence(true).then(setKept)}>Ask to Keep</Button>
+                <Button onClick={() => void persistence(true).then(setKept)}>Ask to Keep</Button>
               )}
             </Row>
           )}
@@ -265,7 +265,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
           )}
           {!direct && files && files.folderBytes > 0 && (
             <Row title={removeTitle} detail={removeDetail}>
-              <Button variant="danger" onClick={removeFiles}>
+              <Button variant="danger" onClick={() => void removeFiles()}>
                 Remove…
               </Button>
             </Row>
@@ -296,7 +296,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
                 Open Library
               </Button>
             )}
-            <Button disabled={!own || saving} onClick={saveOwn}>
+            <Button disabled={!own || saving} onClick={() => void saveOwn()}>
               {saving ? "Saving…" : "Save All to Computer…"}
             </Button>
           </Row>
@@ -310,7 +310,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
               disabled={busy}
               onClick={() => {
                 setReviewOpen(true)
-                review()
+                void review()
               }}
             >
               Review…
@@ -331,7 +331,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
               <DropdownMenuContent align="end">
                 <DropdownMenuRadioGroup
                   value={String(limit)}
-                  onValueChange={(value) => chooseLimit(Number(value))}
+                  onValueChange={(value) => void chooseLimit(Number(value))}
                 >
                   <DropdownMenuRadioItem value="0" closeOnClick>
                     Keep All
@@ -369,7 +369,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
             title="Set up again"
             detail="Walks through setup once more. Your game files, loadouts, recordings and screenshots stay. You can cancel at any step."
           >
-            <Button onClick={setUpAgain}>Set Up Again…</Button>
+            <Button onClick={() => void setUpAgain()}>Set Up Again…</Button>
           </Row>
         </Group>
       </Section>
@@ -387,7 +387,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
               variant="danger"
               className="me-auto"
               disabled={!entries.length || busy}
-              onClick={removeAll}
+              onClick={() => void removeAll()}
             >
               Remove All…
             </SheetButton>
@@ -443,7 +443,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
                       aria-haspopup="dialog"
                       aria-label={`Remove ${entry.path}`}
                       disabled={busy}
-                      onClick={() => removeOne(entry)}
+                      onClick={() => void removeOne(entry)}
                     >
                       Remove…
                     </SheetButton>

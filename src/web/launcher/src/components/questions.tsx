@@ -126,7 +126,7 @@ function SentSheet({
       }
       footer={
         <>
-          <SheetButton className="me-auto" onClick={copy}>
+          <SheetButton className="me-auto" onClick={() => void copy()}>
             {copied || "Copy"}
           </SheetButton>
           <SheetButton variant="prominent" onClick={onClose}>

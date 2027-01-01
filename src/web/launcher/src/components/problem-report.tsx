@@ -139,7 +139,7 @@ export function ProblemReportSheet({
         footer={
           <>
             <SheetButton onClick={onClose}>Cancel</SheetButton>
-            <SheetButton variant="prominent" onClick={save}>
+            <SheetButton variant="prominent" onClick={() => void save()}>
               Try Again
             </SheetButton>
           </>
@@ -156,7 +156,7 @@ export function ProblemReportSheet({
       footer={
         <>
           <SheetButton onClick={onClose}>Cancel</SheetButton>
-          <SheetButton variant="prominent" onClick={save}>
+          <SheetButton variant="prominent" onClick={() => void save()}>
             {reportWords.save}
           </SheetButton>
         </>
@@ -226,7 +226,9 @@ export function LogSheet({
           {file && (
             <>
               <SheetButton
-                onClick={async () => setCopied((await copyText(log.text)) ? "Copied" : "Couldn’t Copy")}
+                onClick={() =>
+                  void copyText(log.text).then((ok) => setCopied(ok ? "Copied" : "Couldn’t Copy"))
+                }
               >
                 {copied || "Copy"}
               </SheetButton>

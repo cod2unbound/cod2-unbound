@@ -45,7 +45,7 @@ export function Advanced({ launcher, onClose }: { launcher: Launcher; onClose: (
             title="Settings of this page"
             detail="Returns everything in this window to how it started. Loadouts, recordings, screenshots and your CD key stay."
           >
-            <Button variant="danger" onClick={reset}>
+            <Button variant="danger" onClick={() => void reset()}>
               Reset Settings…
             </Button>
           </Row>
@@ -95,12 +95,12 @@ function Logs({ onProblem }: { onProblem: (problem: string) => void }) {
       title="Logs"
       detail="What the game wrote the last time it ran, without passwords, keys and addresses."
     >
-      <Button onClick={() => withLog((log) => saveToComputer(log, "CoD2 Unbound game log.txt"))}>
+      <Button onClick={() => void withLog((log) => saveToComputer(log, "CoD2 Unbound game log.txt"))}>
         Save to Computer…
       </Button>
       <Button
         onClick={() =>
-          withLog(async (log) =>
+          void withLog(async (log) =>
             setCopied((await copyText(withoutColors(await logEnd(log)))) ? "Copied" : "Couldn’t Copy")
           )
         }

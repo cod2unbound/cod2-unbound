@@ -214,7 +214,9 @@ export function GitHubReportSheet({ launcher, overDialog, onClose }: ReportProps
         <>
           <SheetButton
             className="me-auto"
-            onClick={async () => setCopied((await copyText(lines.join("\n"))) ? "Copied" : "Couldn’t Copy")}
+            onClick={() =>
+              void copyText(lines.join("\n")).then((ok) => setCopied(ok ? "Copied" : "Couldn’t Copy"))
+            }
           >
             {copied || "Copy Details"}
           </SheetButton>

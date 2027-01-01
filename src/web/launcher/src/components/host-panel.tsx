@@ -1,3 +1,4 @@
+import { copyText } from "@/lib/copy"
 import { cn } from "cn"
 import { RadioTowerIcon, LinkIcon, TriangleAlertIcon } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
@@ -331,25 +332,17 @@ function Ended({ ended, actions }: { ended: NonNullable<HostState["ended"]>; act
 }
 
 export function CopyButton({ text, label, size }: { text: string; label: string; size?: "md" }) {
-  const [copied, setCopied] = useState("")
+  const [copied, setCopied] = useState<{ text: string; ok: boolean } | null>(null)
   useEffect(() => {
     if (!copied) {
       return
     }
-    const timer = setTimeout(() => setCopied(""), 2000)
+    const timer = setTimeout(() => setCopied(null), 2000)
     return () => clearTimeout(timer)
   }, [copied])
   return (
-    <Button
-      size={size}
-      onClick={() =>
-        navigator.clipboard?.writeText(text).then(
-          () => setCopied(text),
-          () => {}
-        )
-      }
-    >
-      <span role="status">{copied === text ? "Copied" : label}</span>
+    <Button size={size} onClick={() => void copyText(text).then((ok) => setCopied({ text, ok }))}>
+      <span role="status">{copied?.text === text ? (copied.ok ? "Copied" : "Couldn’t Copy") : label}</span>
     </Button>
   )
 }

@@ -534,7 +534,7 @@ function Updates({ launcher }: { launcher: Launcher }) {
           <Button
             size="md"
             disabled={page.revision === "checking"}
-            onClick={() => launcher.checkUpdate(true)}
+            onClick={() => void launcher.checkUpdate(true)}
           >
             Check Now
           </Button>
@@ -636,7 +636,7 @@ function About({ launcher }: { launcher: Launcher }) {
           <span className="stencil text-splash text-heading">CoD2 Unbound</span>
           <span className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-muted-foreground">Version {details.version}, in your browser</span>
-            <Button size="sm" onClick={copy}>
+            <Button size="sm" onClick={() => void copy()}>
               <CopyIcon aria-hidden />
               {copied || "Copy Version Info"}
             </Button>

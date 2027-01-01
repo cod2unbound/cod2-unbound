@@ -212,11 +212,15 @@ export function HostingForm({
             )}
             {phase.why === "error" || phase.why === "start" || phase.why === "map" ? (
               <Button
-                onClick={async () => {
-                  const log = await hosting.log(server)
-                  if (log) {
-                    saveFile(log)
-                  }
+                onClick={() => {
+                  void hosting
+                    .log(server)
+                    .then((log) => {
+                      if (log) {
+                        saveFile(log)
+                      }
+                    })
+                    .catch(() => hosting.notify("Couldn’t save the server log. Try again."))
                 }}
               >
                 Download Log

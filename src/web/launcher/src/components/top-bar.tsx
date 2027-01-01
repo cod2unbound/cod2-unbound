@@ -102,10 +102,16 @@ export function TopBar({
           <span className="text-control max-news:sr-only">A new version is ready</span>
           <Button
             size="md"
-            onClick={async () => {
-              if (!reloadAsk || (await confirm(reloadAsk))) {
+            onClick={() => {
+              if (!reloadAsk) {
                 onReload()
+                return
               }
+              void confirm(reloadAsk).then((accepted) => {
+                if (accepted) {
+                  onReload()
+                }
+              })
             }}
           >
             Reload

@@ -69,7 +69,12 @@ export function PhoneNotice({ light }: { light: boolean }) {
         <span role="status" className="t-help min-h-4">
           {shared}
         </span>
-        <Button variant="prominent" size="md" className={cn("h-12 text-base", column)} onClick={share}>
+        <Button
+          variant="prominent"
+          size="md"
+          className={cn("h-12 text-base", column)}
+          onClick={() => void share()}
+        >
           <ShareIcon aria-hidden className="size-4.25" />
           Share This Page
         </Button>

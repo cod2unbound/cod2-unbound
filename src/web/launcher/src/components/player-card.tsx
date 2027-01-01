@@ -101,7 +101,7 @@ function CardBody({ launcher }: { launcher: Launcher }) {
               <DropdownMenuContent align="end">
                 <DropdownMenuRadioGroup
                   value={inUse?.id ?? ""}
-                  onValueChange={(id) => launcher.useLoadout(String(id))}
+                  onValueChange={(id) => void launcher.useLoadout(String(id))}
                 >
                   {loadouts.map(({ id, name }) => (
                     <DropdownMenuRadioItem key={id} value={id} closeOnClick>

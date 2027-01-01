@@ -261,7 +261,7 @@ export class ServerBrowser {
     }
     if (server.pending || server.relayed) {
       if (this.joinable(server)) {
-        this.startKept(address, options, id)
+        void this.startKept(address, options, id)
       } else {
         this.notify("Waiting for a fresh reply from this server.")
       }
@@ -280,9 +280,9 @@ export class ServerBrowser {
     }
     const key = this.hasKey()
     if (key === true) {
-      this.startWithKey(request, server, id)
+      void this.startWithKey(request, server, id)
     } else {
-      this.checkKey(key, request, server, id)
+      void this.checkKey(key, request, server, id)
     }
   }
   private async checkKey(
@@ -315,7 +315,7 @@ export class ServerBrowser {
     const folder = this.paired ? this.folder(options.preferExtended || needsSwitch) : ""
     this.rememberJoin(server)
     if (answers.password) {
-      this.launchLocked(address, options, folder, answers.password, !!answers.keep, id)
+      return this.launchLocked(address, options, folder, answers.password, !!answers.keep, id)
     } else {
       this.launch(address, options, folder)
     }
@@ -980,9 +980,9 @@ export class ServerBrowser {
       }
       this.emit()
     } else if (invite) {
-      this.refresh(invite)
+      void this.refresh(invite)
     } else if (find || (entering && this.autoRefresh() && this.stale())) {
-      this.refresh()
+      void this.refresh()
     } else {
       if (this.state.refreshing) {
         this.list.preferList(this.priorityAddresses())
@@ -1012,7 +1012,7 @@ export class ServerBrowser {
     }
     this.waitingForSetup = null
     if (finished && this.env.location.hash === "#servers") {
-      this.refresh(invite)
+      void this.refresh(invite)
     } else {
       this.cancelLink()
     }
@@ -1280,7 +1280,7 @@ export class ServerBrowser {
       const id = this.connectId
       this.typing = this.env.setTimeout(() => {
         this.typing = null
-        this.askTarget(input.address, id)
+        void this.askTarget(input.address, id)
       }, typingPause)
     }
     this.emit()
