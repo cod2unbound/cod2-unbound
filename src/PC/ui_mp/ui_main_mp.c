@@ -4952,12 +4952,13 @@ static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, 
 
         UI_DrawText(UI_SafeTranslateString(dlText), 64, font, 24.0f, yDl, 0, 0, scale, ltGrey, 3);
 #if COD2_RECONCILED
-        if (!waiting)
+        if (!waiting) {
 #endif
-        {
             UI_DrawText(UI_SafeTranslateString(etaText), 64, font, 24.0f, yEta, 0, 0, scale, ltGrey, 3);
             UI_DrawText(UI_SafeTranslateString(xferText), 64, font, 24.0f, yXfer, 0, 0, scale, ltGrey, 3);
+#if COD2_RECONCILED
         }
+#endif
 
         if (downloadSize > 0)
 #if COD2_RECONCILED
