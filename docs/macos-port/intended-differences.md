@@ -70,6 +70,7 @@ inspection. The compiler controls establish which objects change.
 | First player on a direct start (issue 1261) | [com_playerprofile.c](../../src/PC/qcommon/com_playerprofile.c), `Com_InitPlayerProfiles` | With no active player the client could try to read a profile before one was selected. | When the players folder has no visible profiles, create and select default. Explain a write failure and leave existing players to the selection menu. | The profiles fixture covers missing and stale selections, hidden folders, existing players and a read-only folder. |
 | Test clients and votes (issue 881) | [g_main_mp.c](../../src/PC/game_mp/g_main_mp.c), `CalculateRanks` | A test client counted as a player who never votes. | Count only connected players who can vote, keeping test clients on the scoreboard. | The votes fixture runs a restart with one player and one test client, then repeats the vote with a player in that slot. |
 | Custom map lists (issue 1203) | [q_shared.c](../../src/PC/universal/q_shared.c), `Info_SetValueForKey_Big` | Original dropped fields past 1,024 bytes when building system info. | Use the existing big game-state string capacity of 8,191 bytes plus its terminator. Ordinary info and the wire format stay the same. | In the online infostring fixture six sample maps fit at 947 bytes. Seven lost a field before the fix. Ten now round-trip all fields at 1,283 bytes. On a local Original server with ten test archives, the previous limit produced an iwd sum/name mismatch before the first download. The Mac Original client now downloads all ten byte for byte and joins Toujane. The archives contain inert map entries to exercise the list and transfer. An unmodified 1.3 client remains to be checked. |
+| Campaign squad movement | [actor.c](../../tools/campaign/actor.c), `Occupied`, `ClearPassage` | Two allies could turn back indefinitely on opposite walking routes. A follower could also block a precise animation mark. | A soldier whose node arrival the script awaits can approach a follower. A waiting follower may step aside within the assigned area. This is an estimate of the original movement rules. | [Actor tests](../../tools/campaign/actor_test.c) cover a contested landing, protected routes and a precise mark. In Bergstein the ranger reaches the upstairs position and opens the back door. |
 | Campaign at a Windows drive root (issue 1273) | [entry.c](../../tools/campaign/entry.c), [win_paths.c](../../src/win32/win_paths.c), `Win_ConfigureFolders` | Rebuilding command text from a drive root made its trailing backslash escape a quote. | The campaign passes the two UTF-8 folders directly to the existing archive and home checks. The multiplayer command line is unchanged. | In the offline Windows guest, map the game folder to a drive letter and start the campaign with the drive root and a separate accented home. |
 | Long game folders (issue 848) | [com_files.c](../../src/PC/universal/com_files.c), [files.c](../../src/PC/qcommon/files.c), [mac_common.c](../../src/Mac/Main/mac_common.c) | A complete file path could contain only 255 bytes. A folder could open successfully and later fail on a longer map or settings name. | Store up to 1,023 bytes plus the terminator for a complete path. Check each destination before writing and explain how to shorten an overlong path. Relative game names and network fields keep their existing limits. | [Native files](../../tests/platform/run_files.py) reads and writes files and reopens archives at five root lengths from 160 through 900 bytes. [Profiles](../../tests/fidelity/profiles.c) checks short buffers and both sides of the limit. |
 | Saving preferences in a long home folder (issue 848) | [MacPreferences.c](../../src/Mac/Tools/MacPreferences.c), `MacPreferences_PutString` | With a longer path limit the old temporary name could lose its suffix and overwrite the preferences before copying them. | On Mac, Windows and Linux, reserve room for the whole suffix. Skip the write if the preferences path does not fit. | The file fixture updates one setting at 519, 520 and 900 bytes, checks another setting and a neighboring file, and checks that a 1,024-byte path leaves the working folder alone. |
@@ -1248,6 +1249,34 @@ and their reviewed commit.
   "wasm_reviewed": "254ceef93e10f018216ef25866503ed20a851c2b",
   "wasm_source_reviews": [
     {
+      "label": "Browser CoD2x wall materials",
+      "base": "1e7947bd97f80a0eb2b2e76250a9241d8e17f212",
+      "reviewed": "c57042e4635cb80c2f8f2947db1a6ef8ceb65a73",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/PC/game_mp/g_weapon_mp.c",
+        "src/PC/game_mp/g_cod2x_wallbang.h"
+      ],
+      "sources": [
+        "src/PC/game_mp/g_cod2x_wallbang.c"
+      ]
+    },
+    {
+      "label": "Browser download text and HUD messages",
+      "base": "1e7947bd97f80a0eb2b2e76250a9241d8e17f212",
+      "reviewed": "c57042e4635cb80c2f8f2947db1a6ef8ceb65a73",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/PC/client_mp/cl_box.c",
+        "src/PC/cgame_mp/cg_servercmds_mp.c",
+        "src/PC/stringed/stringed_hooks.c"
+      ],
+      "sources": [
+        "src/PC/ui_mp/ui_main_mp.c",
+        "src/PC/cgame_mp/cg_main_mp.c"
+      ]
+    },
+    {
       "label": "Browser whole view at odd display sizes",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
       "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
@@ -1474,7 +1503,7 @@ and their reviewed commit.
     {
       "label": "Browser retail menu controls",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "3ee503e041099adea0d1aeefab09edefa2c117b7",
+      "reviewed": "c57042e4635cb80c2f8f2947db1a6ef8ceb65a73",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1601,7 +1630,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer loading stages",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "7c4e91e75b15eb1aab5e5094795fe0a6eb50f806",
+      "reviewed": "c57042e4635cb80c2f8f2947db1a6ef8ceb65a73",
       "dependencies": [
         "src/PC/cgame_mp/cg_main_mp.c",
         "src/PC/cgame_mp/cg_registergraphics_new.c",
@@ -1665,7 +1694,7 @@ and their reviewed commit.
     {
       "label": "Browser arena game modes",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "edbdd1cf303d6e6e5554c84c2a91526b8d8f0f0a",
+      "reviewed": "c57042e4635cb80c2f8f2947db1a6ef8ceb65a73",
       "dependencies": [
         "src/PC/ui_mp/ui_main_mp.c",
         "src/headers/cod2_platform.h",
@@ -2378,7 +2407,6 @@ and their reviewed commit.
         "src/PC/cgame_mp/cg_weapons.c",
         "src/PC/client_mp/cl_main_mp.c",
         "src/PC/game_mp/g_client_script_cmd_mp.c",
-        "src/PC/game_mp/g_cod2x_wallbang.c",
         "src/PC/game_mp/g_cod2x_wallbang.h",
         "src/PC/game_mp/g_main_mp.c",
         "src/PC/game_mp/g_scr_main_mp.c",
@@ -2887,3 +2915,44 @@ outstanding reliable messages and writes the packet before painting. This
 keeps slow drawing out of the server's reply deadline. Other console
 commands, waits, close scripts and responses that need console parsing
 keep their normal order and timing. Demo playback sends no early reply.
+
+## Large downloads
+
+The multiplayer download screen uses wide products for the percentage,
+the fraction of a gigabyte and the estimated time left on every platform.
+The stock percentage wrapped at just over 20 MiB. At 136.21 of 169.84 MiB
+a native client showed 7% instead of 80%. The browser already used a wide
+percentage. The byte counts, units and rounding rules are unchanged.
+
+The download screen keeps the copied byte count visible when the server
+pauses. After five seconds without progress it shows “Waiting for the
+server…” and hides the old speed. Receiving more bytes restores the
+estimate. This display does not control the connection. Native HTTP
+downloads already retry after 30 seconds without data and ask for the
+remaining bytes when the server identifies the file version. A second
+timeout returns control to the game for the server download.
+
+## Long translated messages
+
+Every multiplayer client keeps the longest prefix of a translated HUD
+or server message that fits in 255 bytes and ends on a character boundary.
+Previously, a message of 256 bytes or more left the caller's buffer unset.
+Directives in the retained text still use the player's bindings.
+
+## Unknown surfaces in CoD2x
+
+The map encodes a material in five bits. The CoD2x penetration tables
+have entries 0 through 22. All CoD2x servers use the default material
+for numbers 23 through 31 when tracing a shot, including its exit.
+Known materials and the Original edition keep their behaviour.
+
+## Browser review of download text, messages and wall materials
+
+At `c57042e46` the download card uses the same arithmetic and progress
+clock in both editions. The older Linux-only menu initialization guard
+does not apply in the browser. The HUD correction is after translation
+and before key-name substitution. Neither edit changes the loading
+sequence, menu input, server list or available game modes. The CoD2x
+host checks the material at the shared lookup, before the entry, further
+surfaces and exit use it. Its record is separate from changes to voting
+and identity. The inactive i386 paths retain their earlier code.
