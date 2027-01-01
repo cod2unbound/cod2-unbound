@@ -18,5 +18,6 @@ if(NOT EMSCRIPTEN)
     campaign_conversion_test(stages controller/stages.c progress.c save.c)
     campaign_conversion_test(records controller/records.c controller/equipment.c
       controller/events.c controller/sounds.c controller/sight.c save.c)
+    campaign_conversion_test(models controller/records.c controller/models.c save.c)
   endif()
 endif()

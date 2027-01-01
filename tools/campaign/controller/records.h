@@ -10,5 +10,6 @@ int SpEquipment(SpBuffer *, const SpStock *);
 int SpSounds(SpBuffer *, const SpStock *);
 int SpShock(SpBuffer *, const SpStock *);
 int SpRumble(SpBuffer *, const SpStock *);
+int SpModels(SpBuffer *, const SpStock *);
 int SpSight(SpBuffer *, const SpStock *);
 #endif
