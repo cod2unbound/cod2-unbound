@@ -80,7 +80,8 @@ static int Vehicle(SpBuffer *out, const char *name, Fields *f)
         if (strcmp(bit, "1") && strcmp(bit, "0")) return 0;
         SpFormat(out, " %s", bit);
     }
-    SpBytes(out, "\n", 1);
+    SpFormat(out, "\nimpact %s %.9g %.9g\n", name, Value(f, "collisionDamage", 0, 1000000),
+             Value(f, "collisionSpeed", 0, 10000));
     return !f->bad;
 }
 

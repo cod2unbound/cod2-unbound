@@ -48,7 +48,12 @@ def definitions(members):
                 if any(value not in ('0', '1') for value in allowed):
                     raise ValueError('invalid vehicle damage flag')
                 protection = ' '.join(['protection', name, *allowed])
-                latest[name] = '\n'.join((row, motor, protection))
+                damage = float(data.get('collisionDamage') or 0)
+                speed = float(data.get('collisionSpeed') or 0)
+                if not 0 <= damage <= 1000000 or not 0 <= speed <= 10000:
+                    raise ValueError('invalid vehicle impact')
+                impact = f'impact {name} {damage:.9g} {speed:.9g}'
+                latest[name] = '\n'.join((row, motor, protection, impact))
     return ''.join(line + '\n' for line in latest.values()).encode('ascii') + mounts(members)
 
 
