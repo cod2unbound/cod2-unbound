@@ -18,7 +18,7 @@ export const readerFolder = "/files"
 export type NoReader = "missing" | "notLoaded"
 export type ReaderReply = RecordingAnswer | NoReader
 
-export class ReaderUnavailable extends Error {
+export class ReaderUnavailableError extends Error {
   readonly reason: NoReader
 
   constructor(reason: NoReader) {
@@ -73,7 +73,7 @@ export class RecordingReader {
 
   #ask(request: ReaderRequest): Promise<RecordingAnswer | null> {
     if (this.#unavailable) {
-      return Promise.reject(new ReaderUnavailable(this.#unavailable))
+      return Promise.reject(new ReaderUnavailableError(this.#unavailable))
     }
     this.close()
     const worker = (this.#worker ??= this.#start())
@@ -100,7 +100,7 @@ export class RecordingReader {
             this.#unavailable = data
             this.#worker = null
             worker.terminate()
-            reject(new ReaderUnavailable(data))
+            reject(new ReaderUnavailableError(data))
           } else {
             resolve(data.output.length <= recordingAnswerLimits.bytes ? data : null)
           }
@@ -125,3 +125,5 @@ export class RecordingReader {
     this.#stop?.()
   }
 }
+
+export { ReaderUnavailableError as ReaderUnavailable }

@@ -1,3 +1,4 @@
+import { isHtmlElement } from "@/lib/targets.ts"
 import { useEffect, useRef, useState } from "react"
 import type { ComponentProps } from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
@@ -44,7 +45,7 @@ function stillThere(opener: Element | null | undefined): HTMLElement | null {
     const panel = opener.closest(panels)
     opener = panel && openers.get(panel)
   }
-  return opener instanceof HTMLElement && opener !== document.body ? opener : null
+  return isHtmlElement(opener) && opener !== document.body ? opener : null
 }
 
 /* A field with autoFocus takes the focus before the dialog has noted where it was. This part exists only while the

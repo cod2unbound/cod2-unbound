@@ -1,3 +1,5 @@
+import { lookup } from "@/core/lookup.ts"
+import { isNode } from "@/lib/targets.ts"
 import { cn } from "cn"
 import {
   BugIcon,
@@ -53,7 +55,7 @@ import { useStore } from "@/lib/use-store"
 
 type SetupHeadings = Record<string, [string, string]>
 
-const heads: SetupHeadings = {
+const heads = {
   checking: ["Your game files", "Looking for files that this browser already has."],
   add: [
     "Add your game files",
@@ -89,7 +91,7 @@ const heads: SetupHeadings = {
     "This browser can’t run the game",
     "CoD2 Unbound in the browser needs a current desktop browser, with a keyboard and a mouse.",
   ],
-}
+} satisfies SetupHeadings
 
 /* The full-page backdrop setup and the browser notice share: the hero picture under a soft vignette. */
 export function SetupBackdrop({ light }: { light: boolean }) {
@@ -128,7 +130,7 @@ function Head({
       ]
     : ready
       ? [ready.title, ready.detail]
-      : heads[view]
+      : (lookup(heads, view) ?? heads.cant)
   return (
     <>
       <span className="eyebrow">{eyebrow}</span>
@@ -255,7 +257,7 @@ export function SetupPage({
         if (
           event.key === "Escape" &&
           !state.busy &&
-          event.target instanceof Node &&
+          isNode(event.target) &&
           event.currentTarget.contains(event.target)
         ) {
           setup.cancel()
@@ -1045,7 +1047,7 @@ function Own({ own, setup, onChoose }: { own: OwnConfig; setup: Setup; onChoose:
       loadPart(() => import("@/components/setup-import")),
       setup.openConfigs(),
     ])
-    if (configs instanceof SetupImport) {
+    if (SetupImport.is(configs)) {
       setReview(<SetupReview own={configs} onClose={() => setReview(null)} />)
     }
   }

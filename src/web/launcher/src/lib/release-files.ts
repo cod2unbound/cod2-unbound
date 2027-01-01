@@ -18,7 +18,7 @@ export interface ReleaseRequest {
 }
 
 /** The site offers another version by now. */
-export class ReleaseReplaced extends Error {}
+export class ReleaseReplacedError extends Error {}
 
 export function askSite(
   path: string,
@@ -38,7 +38,7 @@ function refusal(status: number, { title, version }: ReleaseFile): Error {
     case 404:
       return Error(`This site can’t pass on ${title}’s download.`)
     case 410:
-      return new ReleaseReplaced(
+      return new ReleaseReplacedError(
         `${title} ${version} isn’t offered any more. Try again to get the newest version.`
       )
     case 429:
@@ -96,3 +96,5 @@ export async function getReleaseFile(
   }
   return file
 }
+
+export { ReleaseReplacedError as ReleaseReplaced }

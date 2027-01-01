@@ -36,7 +36,7 @@ import { HostedFiles, inspectSource } from "./hosting-files.ts"
 import type { HostingSource, StoredFiles } from "./hosting-files.ts"
 import type { HostActions, HostState } from "../components/host-panel.tsx"
 import { findZpam, getZpam } from "./hosting-zpam.ts"
-import { ReleaseReplaced } from "./release-files.ts"
+import { ReleaseReplacedError } from "./release-files.ts"
 import { StorageError, saving, wordsOf } from "./storage-words.ts"
 
 /** The games a browser can host for others. The game page and the relay keep the same list. */
@@ -913,7 +913,7 @@ export class Hosting {
       )
     } catch (error) {
       // The next click asks which version there is.
-      if (error instanceof ReleaseReplaced) {
+      if (error instanceof ReleaseReplacedError) {
         this.releases.delete(line)
         this.asked.delete(line)
       }

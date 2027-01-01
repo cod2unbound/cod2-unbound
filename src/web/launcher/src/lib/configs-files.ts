@@ -52,7 +52,7 @@ async function writeFile(
   // The browser writes a copy and puts it in place on close, so a page that goes away leaves the old contents.
   const stream = await (await folder.getFileHandle(name, { create: true })).createWritable()
   try {
-    await stream.write(data instanceof Blob ? data : data.slice())
+    await stream.write(ArrayBuffer.isView(data) ? data.slice() : data)
     await stream.close()
   } catch (error) {
     await stream.abort().catch(() => undefined)

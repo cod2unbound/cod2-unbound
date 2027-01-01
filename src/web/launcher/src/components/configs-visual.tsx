@@ -1,3 +1,4 @@
+import { isHtmlElement } from "@/lib/targets.ts"
 import { lookup } from "../core/lookup.ts"
 import { Popover } from "@base-ui/react/popover"
 import { cn } from "cn"
@@ -219,7 +220,7 @@ const middle = (element: Element) => {
 /** Arrow keys go to the nearest key in their direction. */
 function moveFocus(event: ReactKeyboardEvent, board: HTMLElement | null) {
   const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key]
-  const from = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>("[data-key]") : null
+  const from = isHtmlElement(event.target) ? event.target.closest<HTMLElement>("[data-key]") : null
   if (!step || !from || !board) {
     return
   }

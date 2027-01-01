@@ -380,3 +380,14 @@ test('files are saved to the computer as one ZIP that others can open', async t 
   assert.deepEqual(JSON.parse(execFileSync('python3', ['-c', script, path])),
     {'main/demos/caf\u00e9.dm_1': 'recording', 'main/players/Main/config_mp.cfg': 'seta name "x"'});
 });
+
+test('launcher shortcuts respect controls from a different document', async () => {
+  const {keyIsTaken, returnIsTaken} = await lib('shortcuts');
+  const field = runInNewContext('({nodeType: 1, closest(selector) { return selector.includes("input") ? this : null; }})');
+  const button = runInNewContext('({nodeType: 1, closest(selector) { return selector.includes("button") ? this : null; }})');
+  const page = {querySelector: () => null, body: {inert: false}};
+  assert.equal(keyIsTaken(field, page), true);
+  assert.equal(returnIsTaken(button), true);
+  assert.equal(keyIsTaken(null, page), false);
+  assert.equal(returnIsTaken({nodeType: 3}), false);
+});

@@ -1,3 +1,4 @@
+import { isNode } from "@/lib/targets.ts"
 import { cn } from "cn"
 import { KeyboardIcon, MouseIcon } from "lucide-react"
 import { useEffect, useEffectEvent, useRef, useState } from "react"
@@ -64,9 +65,7 @@ export function TryKeys({
         },
         () => close(),
         (event) =>
-          event.target instanceof Node &&
-          buttons.current?.contains(event.target) === true &&
-          !(event instanceof KeyboardEvent)
+          isNode(event.target) && buttons.current?.contains(event.target) === true && !("key" in event)
       ),
     []
   )

@@ -30,7 +30,8 @@ export function catalogNames(catalog: ConfigCatalog): ConfigNames {
       }
       let flags = variant.flags
       for (const site of variant.sites) {
-        flags |= conservativeFlags(site)
+        const siteFlags = conservativeFlags(site)
+        flags |= siteFlags
       }
       return {
         archived:

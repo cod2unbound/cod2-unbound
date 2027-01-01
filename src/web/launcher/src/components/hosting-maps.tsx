@@ -1,3 +1,4 @@
+import { isHtmlElement } from "@/lib/targets.ts"
 import { Popover } from "@base-ui/react/popover"
 import { cn } from "cn"
 import { PlusIcon, XIcon } from "lucide-react"
@@ -253,7 +254,7 @@ function Picks({
             // The tile goes away: its neighbour takes the focus, so that several can be added in a row.
             const tiles = event.currentTarget.parentElement?.children
             const next = tiles?.[index + 1] ?? tiles?.[index - 1]
-            if (next instanceof HTMLElement) {
+            if (isHtmlElement(next)) {
               next.focus({ preventScroll: true })
             }
             add(map)

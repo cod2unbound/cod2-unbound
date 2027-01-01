@@ -20,7 +20,7 @@ import { RecordingRows } from "../core/recording-rows.ts"
 import type { RecordingFile } from "../core/recording-rows.ts"
 import type { SavedFiles } from "../core/saved-files.ts"
 import { ConfigProfileError } from "../core/profile.ts"
-import { ReaderUnavailable } from "./recording-reader.ts"
+import { ReaderUnavailableError } from "./recording-reader.ts"
 import type { NoReader } from "./recording-reader.ts"
 import type { WatchedRecording } from "./env.ts"
 import { siteEstimate } from "./storage-estimate.ts"
@@ -292,7 +292,7 @@ export class Library {
     try {
       answer = await this.#pageReader.read(file)
     } catch (error) {
-      if (!(error instanceof ReaderUnavailable)) {
+      if (!(error instanceof ReaderUnavailableError)) {
         throw error
       }
       return { reading: { state: error.reason, version: "" }, ...nothing }

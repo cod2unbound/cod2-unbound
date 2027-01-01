@@ -1,3 +1,4 @@
+import { isNode, isHtmlElement } from "@/lib/targets.ts"
 import { cn } from "cn"
 import {
   CheckIcon,
@@ -157,7 +158,7 @@ function Drop({ checker, configs, problem }: { checker: Checker; configs: Config
 
   useEffect(() => {
     const paste = (event: ClipboardEvent) => {
-      if (event.target instanceof HTMLElement && event.target.matches("input, textarea")) {
+      if (isHtmlElement(event.target) && event.target.matches("input, textarea")) {
         return
       }
       const text = event.clipboardData?.getData("text/plain")
@@ -195,7 +196,7 @@ function Drop({ checker, configs, problem }: { checker: Checker; configs: Config
           setOver(true)
         }}
         onDragLeave={(event) => {
-          if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) {
+          if (!(isNode(event.relatedTarget) && event.currentTarget.contains(event.relatedTarget))) {
             setOver(false)
           }
         }}

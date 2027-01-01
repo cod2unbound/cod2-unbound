@@ -1,3 +1,4 @@
+import { isElement } from "@/lib/targets.ts"
 import { lookup } from "../core/lookup.ts"
 import { Popover } from "@base-ui/react/popover"
 import { cn } from "cn"
@@ -134,10 +135,10 @@ interface HeatChoice {
 }
 
 const isTyping = (target: EventTarget | null): boolean =>
-  target instanceof Element &&
+  isElement(target) &&
   target.closest("input:not([type=range]), textarea, select, [role=menu], [role=dialog]") !== null
 const isControl = (target: EventTarget | null): boolean =>
-  target instanceof Element && target.closest("button, a") !== null
+  isElement(target) && target.closest("button, a") !== null
 
 function ReadyMap({
   facts,

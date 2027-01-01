@@ -1,3 +1,4 @@
+import { isHtmlElement } from "@/lib/targets.ts"
 import { cn } from "cn"
 import { InfoIcon, SearchIcon, TriangleAlertIcon, XIcon } from "lucide-react"
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
@@ -336,7 +337,7 @@ function List({
       ) {
         return
       }
-      if (event.target instanceof HTMLElement && event.target.matches("input, textarea")) {
+      if (isHtmlElement(event.target) && event.target.matches("input, textarea")) {
         return
       }
       event.preventDefault()

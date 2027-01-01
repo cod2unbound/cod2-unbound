@@ -1,6 +1,6 @@
 import type { JsonValue } from "./json.ts"
 import { isJsonArray, parseJson } from "./json.ts"
-import { answered, reader, Unexpected } from "./recording-facts.ts"
+import { answered, reader, UnexpectedError } from "./recording-facts.ts"
 import type { RecordedPart, RecordingAnswer } from "./recording-facts.ts"
 
 // Where everyone was in a recording, for the map from above. The program that reads recordings answers with places four
@@ -91,7 +91,7 @@ for (const [value, digit] of Array.from(
 /** Base64 as our programs write it. */
 export function unpacked(text: string): Uint8Array {
   if (text.length % 4 !== 0) {
-    throw new Unexpected()
+    throw new UnexpectedError()
   }
   const missing = text.endsWith("==") ? 2 : text.endsWith("=") ? 1 : 0
   const bytes = new Uint8Array((text.length / 4) * 3 - missing)
@@ -101,7 +101,7 @@ export function unpacked(text: string): Uint8Array {
   for (let index = 0; index < text.length - missing; index++) {
     const value = digits[text.charCodeAt(index)] ?? 64
     if (value === 64) {
-      throw new Unexpected()
+      throw new UnexpectedError()
     }
     bits = ((bits << 6) | value) & 0xff_ff_ff
     count += 6
@@ -135,26 +135,26 @@ function track(text: string, start: number, end: number, side: Side): Path {
         return value % 2 === 1 ? -(value + 1) / 2 : value / 2
       }
     }
-    throw new Unexpected()
+    throw new UnexpectedError()
   }
   while (at < bytes.length) {
     const step = number()
     time += step
     if (step < 0 || time > end) {
-      throw new Unexpected()
+      throw new UnexpectedError()
     }
     times.push(time)
     for (const [axis, list] of places.entries()) {
       const value = (from[axis] ?? 0) + number()
       if (Math.abs(value) > 32_000) {
-        throw new Unexpected()
+        throw new UnexpectedError()
       }
       from[axis] = value
       list.push(value)
     }
     const look = bytes[at++]
     if (look === undefined) {
-      throw new Unexpected()
+      throw new UnexpectedError()
     }
     looks.push(look)
   }
@@ -181,7 +181,7 @@ const both = <List extends Int32Array | Int16Array | Uint8Array>(
 /** The places of a player who was on both sides, one after the other. */
 function joined(first: Path, second: Path): Path {
   if ((first.times.at(-1) ?? 0) > (second.times[0] ?? 0)) {
-    throw new Unexpected()
+    throw new UnexpectedError()
   }
 
   const count = first.times.length + second.times.length
@@ -202,7 +202,7 @@ const markKinds: ReadonlyArray<MarkKind> = ["siteA", "siteB", "bomb", "mark"]
 function partPlaces(value: JsonValue, part: RecordedPart): PartPlaces {
   const found = reader(value)
   if (found.time("start") !== part.start) {
-    throw new Unexpected()
+    throw new UnexpectedError()
   }
   const players = new Map<number, Path>()
   for (const item of found.list("tracks")) {
@@ -214,7 +214,7 @@ function partPlaces(value: JsonValue, part: RecordedPart): PartPlaces {
   }
   const kills = found.list("kills")
   if (kills.length !== part.kills.length) {
-    throw new Unexpected()
+    throw new UnexpectedError()
   }
   return {
     start: part.start,
@@ -234,7 +234,7 @@ function partPlaces(value: JsonValue, part: RecordedPart): PartPlaces {
     }),
     flights: found.list("flights").map((item) => {
       if (typeof item !== "string") {
-        throw new Unexpected()
+        throw new UnexpectedError()
       }
       return track(item, part.start, part.end, "none")
     }),
@@ -248,19 +248,19 @@ function partPlaces(value: JsonValue, part: RecordedPart): PartPlaces {
         what = markKinds.find((name) => name === kind),
         at = mark.point("at")
       if (what === undefined || at === null) {
-        throw new Unexpected()
+        throw new UnexpectedError()
       }
       return { start: mark.time("start"), end: mark.time("end"), what, at }
     }),
     planted: found.list("planted").map((time) => {
       if (typeof time !== "number" || !Number.isSafeInteger(time) || time < 0) {
-        throw new Unexpected()
+        throw new UnexpectedError()
       }
       return time
     }),
     killCams: found.list("killCams").map((item) => {
       if (!isJsonArray(item) || item.length !== 2) {
-        throw new Unexpected()
+        throw new UnexpectedError()
       }
       const [start, end] = item
       if (
@@ -269,7 +269,7 @@ function partPlaces(value: JsonValue, part: RecordedPart): PartPlaces {
         !Number.isSafeInteger(start) ||
         !Number.isSafeInteger(end)
       ) {
-        throw new Unexpected()
+        throw new UnexpectedError()
       }
       return { start, end }
     }),
@@ -289,7 +289,7 @@ export const readPlaces = (
     return found.map((item, index) => {
       const part = parts[index]
       if (!part) {
-        throw new Unexpected()
+        throw new UnexpectedError()
       }
       return partPlaces(item, part)
     })
@@ -732,13 +732,13 @@ function cells(text: string, count: number): Uint8Array {
     const length = (pairs[index] ?? 0) + 1,
       value = pairs[index + 1] ?? 0
     if (at + length > count || value >= 2 + groundKinds.length * planLevels) {
-      throw new Unexpected()
+      throw new UnexpectedError()
     }
     result.fill(value, at, at + length)
     at += length
   }
   if (at !== count || pairs.length % 2 !== 0) {
-    throw new Unexpected()
+    throw new UnexpectedError()
   }
   return result
 }
@@ -792,7 +792,7 @@ export function readPlan(answer: RecordingAnswer | null): MapPlan | null {
       upstairs: upstairs === null ? null : cells(upstairs, width * height),
     }
   } catch (error) {
-    if (error instanceof Unexpected || error instanceof SyntaxError) {
+    if (error instanceof UnexpectedError || error instanceof SyntaxError) {
       return null
     }
     throw error

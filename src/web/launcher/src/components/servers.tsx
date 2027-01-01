@@ -1,3 +1,4 @@
+import { isElement } from "@/lib/targets.ts"
 import { copyText } from "@/lib/copy"
 import { Checkbox } from "@base-ui/react/checkbox"
 import { ContextMenu } from "@base-ui/react/context-menu"
@@ -564,10 +565,9 @@ export function Servers({
                 <ContextMenu.Trigger
                   ref={listRef}
                   onContextMenu={(event) => {
-                    const row =
-                      event.target instanceof Element
-                        ? event.target.closest<HTMLElement>("[data-server]")
-                        : null
+                    const row = isElement(event.target)
+                      ? event.target.closest<HTMLElement>("[data-server]")
+                      : null
                     const address = row?.dataset["server"]
                     // Beside the rows the page's own menu opens.
                     if (!address) {

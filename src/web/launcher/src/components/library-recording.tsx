@@ -1,3 +1,4 @@
+import { isHtmlElement } from "@/lib/targets.ts"
 import { cn } from "cn"
 import {
   ChevronLeftIcon,
@@ -288,7 +289,7 @@ function moveFocus(event: ReactKeyboardEvent<HTMLElement>): void {
     event.altKey ||
     event.ctrlKey ||
     event.metaKey ||
-    !(event.target instanceof HTMLElement) ||
+    !isHtmlElement(event.target) ||
     !event.target.matches("[data-choice]")
   ) {
     return

@@ -599,6 +599,9 @@ export class Setup {
       this.skipped?.(this.at)
     }
     switch (this.at) {
+      case "welcome":
+      case "data":
+        return undefined
       case "key":
         return this.forward()
       case "yours":
@@ -809,35 +812,38 @@ export class Setup {
       if (this.state.steam?.unfinished) {
         await this.steam?.discard()
       }
-    } catch (cause) {
-      const error = cause instanceof Error || cause instanceof DOMException ? cause : Error(String(cause))
-      if (error.name === "AbortError") {
+    } catch (error) {
+      const failure = error instanceof Error || error instanceof DOMException ? error : Error(String(error))
+      if (failure.name === "AbortError") {
         this.set({ status: "" })
       } else if (
-        error.name === "InstallSpaceError" &&
-        "need" in error &&
-        typeof error.need === "number" &&
-        "room" in error &&
-        typeof error.room === "number"
+        failure.name === "InstallSpaceError" &&
+        "need" in failure &&
+        typeof failure.need === "number" &&
+        "room" in failure &&
+        typeof failure.room === "number"
       ) {
-        this.set({ status: "", short: { need: error.need, room: error.room } })
+        this.set({ status: "", short: { need: failure.need, room: failure.room } })
       } else if (
-        error.name === "QuotaExceededError" ||
-        (env.Cod2Fs.refusedStorage(error) && (await env.Cod2Fs.tryStorage()) === "room")
+        failure.name === "QuotaExceededError" ||
+        (env.Cod2Fs.refusedStorage(failure) && (await env.Cod2Fs.tryStorage()) === "room")
       ) {
         // The disk was full before the browser's own limit was reached, so that limit is no answer here.
         this.set({ status: "", short: { need: this.state.progress?.total || 0, room: 0 } })
-      } else if (error instanceof FolderFaultsError) {
+      } else if (failure instanceof FolderFaultsError) {
         this.set({
           status: "",
-          missing: { folder: folder || "That folder", missing: error.missing, damaged: error.damaged },
+          missing: { folder: folder || "That folder", missing: failure.missing, damaged: failure.damaged },
         })
-      } else if (/does not look like|No game archives|No nonempty/.test(error.message)) {
+      } else if (/does not look like|No game archives|No nonempty/.test(failure.message)) {
         this.set({ status: "", missing: { folder: folder || "That folder", missing: [], damaged: [] } })
       } else {
         this.set({
           status: "",
-          problem: wordsOf(error, "This browser didn’t let CoD2 Unbound read that folder. Choose it again."),
+          problem: wordsOf(
+            failure,
+            "This browser didn’t let CoD2 Unbound read that folder. Choose it again."
+          ),
         })
       }
     } finally {
@@ -899,9 +905,8 @@ export class Setup {
     try {
       await this.keys.save(key)
       this.set({ key: "", keyStored: key.slice(-4), replacing: false })
-      return this.forward()
     } catch (error) {
-      this.set({
+      return this.set({
         keyProblem: await savingWords(
           error,
           "This browser could not store the key. Enter it in the game instead.",
@@ -912,6 +917,7 @@ export class Setup {
     } finally {
       this.set({ busy: false })
     }
+    return this.forward()
   }
   replaceKey() {
     this.set({ replacing: true, key: "" })
@@ -1007,10 +1013,12 @@ export class Setup {
         { ...this.settings.preferences, name: name.trim(), display },
         this.takesOwn() ? null : undefined
       )
-      return this.forward()
     } catch (error) {
-      this.set({ problem: await savingWords(error, "Couldn’t save your name and settings.", this.env) })
+      return this.set({
+        problem: await savingWords(error, "Couldn’t save your name and settings.", this.env),
+      })
     }
+    return this.forward()
   }
   /* The name of the next game, and what it starts with. A name left out here can still be in the loadout. One read from
      the player's own config never is: that name goes into the field above, where the player left it out. */

@@ -18,6 +18,9 @@ export class SetupImport implements SetupConfigs {
   readonly catalog: ConfigCatalog
   readonly importer: Importer
   #found: ReadonlyArray<FoundProfile> = []
+  static is(configs: SetupConfigs): configs is SetupImport {
+    return #found in configs
+  }
   #source = ""
   #name = ""
 

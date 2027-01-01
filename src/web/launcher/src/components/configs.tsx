@@ -1,3 +1,4 @@
+import { isHtmlElement } from "@/lib/targets.ts"
 import { cn } from "cn"
 import {
   EllipsisIcon,
@@ -177,7 +178,7 @@ function originWords({ source, credit }: ConfigOrigin): string | null {
 
 const onMac = /Mac/.test(navigator.userAgent)
 const typing = (target: EventTarget | null): boolean =>
-  target instanceof HTMLElement &&
+  isHtmlElement(target) &&
   (target.isContentEditable || target.matches("input:not([type=range]), textarea, select"))
 
 function Pages({

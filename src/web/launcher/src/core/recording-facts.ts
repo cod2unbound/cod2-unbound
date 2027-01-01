@@ -99,18 +99,18 @@ export interface RecordingReading {
 }
 
 /** A field that is missing or of another kind makes the whole answer none. */
-export class Unexpected extends Error {}
+export class UnexpectedError extends Error {}
 
 function fields(value: JsonValue | undefined): JsonObject {
   if (!isObject(value)) {
-    throw new Unexpected()
+    throw new UnexpectedError()
   }
   return value
 }
 
 const needed = <Value>(found: Value | null): Value => {
   if (found === null) {
-    throw new Unexpected()
+    throw new UnexpectedError()
   }
   return found
 }
@@ -121,14 +121,14 @@ export function reader(value: JsonValue | undefined) {
   const text = (name: string): string | null => {
     const found = member(object, name) ?? null
     if (found !== null && typeof found !== "string") {
-      throw new Unexpected()
+      throw new UnexpectedError()
     }
     return found
   }
   const whole = (name: string): number | null => {
     const found = member(object, name) ?? null
     if (found !== null && (typeof found !== "number" || !Number.isSafeInteger(found))) {
-      throw new Unexpected()
+      throw new UnexpectedError()
     }
     return found
   }
@@ -142,14 +142,14 @@ export function reader(value: JsonValue | undefined) {
     time: (name: string): number => {
       const time = needed(whole(name))
       if (time < 0 || time > 1_209_600_000) {
-        throw new Unexpected()
+        throw new UnexpectedError()
       }
       return time
     },
     flag: (name: string): boolean => {
       const found = member(object, name)
       if (typeof found !== "boolean") {
-        throw new Unexpected()
+        throw new UnexpectedError()
       }
       return found
     },
@@ -157,21 +157,21 @@ export function reader(value: JsonValue | undefined) {
     optionalFlag: (name: string): boolean | null => {
       const found = member(object, name) ?? null
       if (found !== null && typeof found !== "boolean") {
-        throw new Unexpected()
+        throw new UnexpectedError()
       }
       return found
     },
     optionalList: (name: string): ReadonlyArray<JsonValue> | null => {
       const found = member(object, name) ?? null
       if (found !== null && !isJsonArray(found)) {
-        throw new Unexpected()
+        throw new UnexpectedError()
       }
       return found
     },
     list: (name: string): ReadonlyArray<JsonValue> => {
       const found = member(object, name)
       if (!isJsonArray(found)) {
-        throw new Unexpected()
+        throw new UnexpectedError()
       }
       return found
     },
@@ -182,14 +182,14 @@ export function reader(value: JsonValue | undefined) {
         return null
       }
       if (!isJsonArray(found) || found.length !== 3) {
-        throw new Unexpected()
+        throw new UnexpectedError()
       }
       const [x, y, z] = found
       if (typeof x !== "number" || typeof y !== "number" || typeof z !== "number") {
-        throw new Unexpected()
+        throw new UnexpectedError()
       }
       if (![x, y, z].every((value) => Number.isInteger(value) && Math.abs(value) <= 32_000)) {
-        throw new Unexpected()
+        throw new UnexpectedError()
       }
       return [x, y, z]
     },
@@ -201,7 +201,7 @@ function partFrom(value: JsonValue): RecordedPart {
   const part = reader(value)
   const [start, end] = [part.time("start"), part.time("end")]
   if (start > end) {
-    throw new Unexpected()
+    throw new UnexpectedError()
   }
   return {
     map: part.neededText("map"),
@@ -224,7 +224,7 @@ function partFrom(value: JsonValue): RecordedPart {
         startSeen: round.optionalFlag("startSeen") ?? true,
         played: (round.optionalList("played") ?? []).map((id) => {
           if (typeof id !== "number") {
-            throw new Unexpected()
+            throw new UnexpectedError()
           }
           return id
         }),
@@ -275,7 +275,7 @@ function factsFrom(value: JsonValue): RecordingFacts {
   const facts = reader(value)
   const parts = facts.list("parts").map(partFrom)
   if (parts.length === 0) {
-    throw new Unexpected()
+    throw new UnexpectedError()
   }
   return {
     edition: facts.neededText("edition"),
@@ -310,7 +310,7 @@ export function answered<Result>(
     }
     return read(value, envelope.neededText("stopped"), readable)
   } catch (error) {
-    if (error instanceof Unexpected || error instanceof SyntaxError) {
+    if (error instanceof UnexpectedError || error instanceof SyntaxError) {
       return null
     }
     throw error
@@ -353,3 +353,5 @@ export const readRecordingHeader = (answer: RecordingAnswer | null): RecordingHe
       server: cleanName(header.text("server") ?? ""),
     }
   })
+
+export { UnexpectedError as Unexpected }

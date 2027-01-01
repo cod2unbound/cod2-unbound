@@ -1,3 +1,4 @@
+import { isElement } from "./targets.ts"
 import { lookup } from "../core/lookup.ts"
 import { hasPage, pageLabels, pages } from "./pages.ts"
 import type { PageName } from "./pages.ts"
@@ -69,13 +70,13 @@ const covering = ":is([role=dialog], [role=alertdialog], [role=menu]):not([data-
 
 /** Whether the key belongs to something else: a field, or a sheet or menu that is open. */
 export const keyIsTaken = (target: EventTarget | null, page: Document): boolean =>
-  (target instanceof Element && target.closest(typed) !== null) ||
+  (isElement(target) && target.closest(typed) !== null) ||
   page.querySelector(covering) !== null ||
   page.body.inert
 
 /** Return joins the selected server, except on a button or link that has a use for it. */
 export const returnIsTaken = (target: EventTarget | null): boolean =>
-  target instanceof Element &&
+  isElement(target) &&
   target.closest("a, button, [tabindex]") !== null &&
   target.closest("[data-server-row]") === null
 

@@ -13,7 +13,7 @@ import { newestLists, readList } from "../core/steam-content.ts"
 import { steamApp, steamParts, wantedFiles } from "../core/steam-game.ts"
 import { SteamDownloadError } from "./steam-offer.ts"
 import type { SteamTrouble } from "./steam-offer.ts"
-import { SteamConnectionError, SteamRefusal, SteamResult, SteamSession } from "../core/steam-session.ts"
+import { SteamConnectionError, SteamRefusalError, SteamResult, SteamSession } from "../core/steam-session.ts"
 
 export interface SteamProgress {
   /** Bytes of the game that are here and checked, of all. */
@@ -121,11 +121,11 @@ async function askSteam(
     try {
       await session.signInByCode("CoD2 Unbound", events.code, signal)
     } catch (error) {
-      if (error instanceof SteamRefusal && error.result === SteamResult.expired) {
+      if (error instanceof SteamRefusalError && error.result === SteamResult.expired) {
         throw new SteamDownloadError("expired", error)
       }
       if (
-        error instanceof SteamRefusal &&
+        error instanceof SteamRefusalError &&
         (error.result === SteamResult.fileNotFound || error.result === SteamResult.accessDenied)
       ) {
         throw new SteamDownloadError("cancelled", error)
@@ -139,7 +139,7 @@ async function askSteam(
       try {
         keys.set(part, await session.depotKey(steamApp, part))
       } catch (error) {
-        throw error instanceof SteamRefusal ? new SteamDownloadError("notOwned", error) : error
+        throw error instanceof SteamRefusalError ? new SteamDownloadError("notOwned", error) : error
       }
       signal.throwIfAborted()
     }
@@ -265,7 +265,7 @@ export function downloadFromSteam(
       }
       if (
         error instanceof SteamConnectionError ||
-        error instanceof SteamRefusal ||
+        error instanceof SteamRefusalError ||
         error instanceof TypeError
       ) {
         throw new SteamDownloadError("stopped", error)
