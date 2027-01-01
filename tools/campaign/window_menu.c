@@ -1,6 +1,7 @@
 /* Localized labels and availability come from the stock archive parser
    and validated profile. No command strings enter this event loop. */
 #include "probe.h"
+#include "location.h"
 #include "window_menu.h"
 #include "progress.h"
 #include "window_controls.h"
@@ -173,7 +174,7 @@ static void Open(Panel *p, int screen)
             Row(p,Label(LIST),LIST,1);
             if (menu.slots) {
                 if (screen == PAUSE && menu.current >= 0 && menu.checkpoint &&
-                    getenv("COD2_CAMPAIGN_PROFILE"))
+                    SpPathEnv("COD2_CAMPAIGN_PROFILE"))
                     Row(p,"MENU_SAVE",PICK_SAVE,1);
                 Row(p,"MENU_LOADGAME",PICK_LOAD,1);
             }
@@ -305,7 +306,7 @@ static void Open(Panel *p, int screen)
 enum { MORE = -3 };
 static void Keep(Panel *p)
 {
-    const char *home = getenv("COD2_CAMPAIGN_PROFILE");
+    const char *home = SpPathEnv("COD2_CAMPAIGN_PROFILE");
     p->saved = menu.running && menu.running->progress.size == SP_PROGRESS_BYTES &&
                menu.running->progress.data[SP_CURRENT_SKILL] < 4 &&
                SpKeepCheckpoint(home,p->slot,menu.running) == SP_OK;
@@ -609,7 +610,7 @@ static int CheckPause(Panel *p, unsigned frame)
 {
     if (!cl_paused->current.integer) return SP_MENU_ERROR;
     if (menu.slots && menu.checkpoint) {
-        if (getenv("COD2_CAMPAIGN_READ_SLOT")) {
+        if (SpPathEnv("COD2_CAMPAIGN_READ_SLOT")) {
             if (frame == 5) {
                 Uint8 held[SP_KEY_STATE] = {[SDL_SCANCODE_UP]=1};
                 if (!SpControlDown(held,SP_KEY_FORWARD) || strcmp(SpBinding("+forward"),"UP") ||

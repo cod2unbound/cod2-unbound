@@ -19,7 +19,7 @@ static int Catalogue(SpOrder *order)
 
 int main(int argc, char **argv)
 {
-    const char *home = getenv("COD2_CAMPAIGN_HOME");
+    const char *home = SpPathEnv("COD2_CAMPAIGN_HOME");
     SpOrder order = {0};
     unsigned char content[SP_CONTENT_BYTES];
     if (argc != 5 || !SpAbsolute(home) || !Catalogue(&order) ||

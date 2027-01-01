@@ -247,7 +247,7 @@ int SpCheckpointWorker(const void *bsp, size_t length)
     int collision = bsp != NULL;
     if (bsp && !SpCampaignActors(bsp, length, NavCollision))
         return 2;
-    const char *home = getenv("COD2_CAMPAIGN_HOME");
+    const char *home = SpPathEnv("COD2_CAMPAIGN_HOME");
     char line[MAX_TICKS+128], route[MAX_TICKS+1], mode[16], script[64];
     SpSave save = {0};
     unsigned skill, checkpoint;

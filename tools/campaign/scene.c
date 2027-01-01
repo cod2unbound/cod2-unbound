@@ -1,5 +1,6 @@
 /* One local scene. Only a published frame crosses into presentation. */
 #include "probe.h"
+#include "location.h"
 #include "actor_vm.h"
 #include "vehicle_view.h"
 #include "calls_sound.h"
@@ -395,10 +396,10 @@ typedef struct {
 
 static int JournalStart(Journal *j, const char *map)
 {
-    const char *profile = getenv("COD2_CAMPAIGN_PROFILE");
-    j->home = profile ? profile : getenv("COD2_CAMPAIGN_HOME");
-    const char *slot = profile ? getenv("COD2_CAMPAIGN_READ_SLOT") : NULL;
-    const char *resume = slot ? slot : profile ? profile : getenv("COD2_CAMPAIGN_RESUME");
+    const char *profile = SpPathEnv("COD2_CAMPAIGN_PROFILE");
+    j->home = profile ? profile : SpPathEnv("COD2_CAMPAIGN_HOME");
+    const char *slot = profile ? SpPathEnv("COD2_CAMPAIGN_READ_SLOT") : NULL;
+    const char *resume = slot ? slot : profile ? profile : SpPathEnv("COD2_CAMPAIGN_RESUME");
     SpSave *s = &j->save;
     const char *selected = getenv("COD2_CAMPAIGN_SKILL");
     if (selected && (strlen(selected) != 1 || *selected < '0' || *selected > '3')) return 0;
@@ -607,7 +608,7 @@ int SpScene(int check, int headless)
        keep the default bindings for their recorded input. */
     SpControlsInit(check && !getenv("COD2_CAMPAIGN_SLOTS"));
     int menu = getenv("COD2_CAMPAIGN_MENU") != NULL;
-    int managed = getenv("COD2_CAMPAIGN_PROFILE") != NULL;
+    int managed = SpPathEnv("COD2_CAMPAIGN_PROFILE") != NULL;
     int session = check && managed && getenv("COD2_CAMPAIGN_SESSION");
     int credits = getenv("COD2_CAMPAIGN_CREDITS") != NULL;
     if ((menu || managed || credits) && !SpWindowRead()) return 1;
@@ -681,7 +682,7 @@ int SpScene(int check, int headless)
     int briefing = !strncmp(map, "movie_", 6) || !strncmp(map, "slideshow_", 10);
     if (headless && briefing) return 2;
     Journal journal = {.disabled = briefing || view.fixture};
-    int loading = managed && getenv("COD2_CAMPAIGN_READ_SLOT");
+    int loading = managed && SpPathEnv("COD2_CAMPAIGN_READ_SLOT");
     if (!journal.disabled && !JournalStart(&journal,map)) return managed ? SP_MENU_LOAD_ERROR : 1;
     if (credits) journal.disabled = 1;
     SpSetLineTrace(SpLine);

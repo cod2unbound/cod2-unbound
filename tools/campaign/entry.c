@@ -3,6 +3,7 @@
 #ifdef _WIN32
 #include <stdio.h>
 #include <string.h>
+#include <direct.h>
 #include "win32/win_paths.h"
 #else
 #define main MultiplayerEntry
@@ -15,22 +16,41 @@
 #include "PC/qcommon/crash_handler.h"
 extern int SpClient(const char *data, const char *home, int check);
 
+#ifdef _WIN32
+int wmain(int argc, wchar_t **argv)
+{
+    const char *home = SpPathEnv("COD2_CAMPAIGN_HOME");
+    if (argc < 2 || argc > 3 || (argc == 3 && wcscmp(argv[2], L"--check")) ||
+        !SpAbsolute(home) || strpbrk(home, "\"\r\n")) return 2;
+    char *data = Win_UTF8(argv[1]);
+    if (!SpAbsolute(data) || strpbrk(data, "\"\r\n") || !strcmp(data, home)) {
+        free(data);
+        return 2;
+    }
+    size_t size = strlen(data) + strlen(home) + 64;
+    char *options = malloc(size);
+    if (!options) { free(data); return 2; }
+    snprintf(options, size, "+set fs_basepath \"%s\" +set fs_homepath \"%s\"", data, home);
+    free(data);
+    int ok = Win_ConfigurePaths(options);
+    free(options);
+    wchar_t *directory = Win_UTF16(home);
+    if (!ok || !directory || _wputenv_s(L"HOME", directory) ||
+        _wputenv_s(L"CFFIXED_USER_HOME", directory) || _wchdir(directory)) {
+        free(directory);
+        return 2;
+    }
+    free(directory);
+#else
 int main(int argc, char **argv)
 {
-    const char *home = getenv("COD2_CAMPAIGN_HOME");
+    const char *home = SpPathEnv("COD2_CAMPAIGN_HOME");
     if (argc < 2 || argc > 3 || (argc == 3 && strcmp(argv[2], "--check")) ||
         !SpAbsolute(argv[1]) || !SpAbsolute(home) || strlen(home) >= 160 ||
         strlen(argv[1]) >= 160 || !strcmp(argv[1], home)) {
         fprintf(stderr, "Set COD2_CAMPAIGN_HOME to a private folder and run campaign_client /path/to/game [--check]\n");
         return 2;
     }
-#ifdef _WIN32
-    char options[400];
-    if (strpbrk(home, "\"\r\n") || strpbrk(argv[1], "\"\r\n")) return 2;
-    snprintf(options, sizeof(options), "+set fs_basepath \"%s\" +set fs_homepath \"%s\"", argv[1], home);
-    if (!Win_ConfigurePaths(options) || _putenv_s("HOME", home) ||
-        _putenv_s("CFFIXED_USER_HOME", home) || chdir(home)) return 2;
-#else
     if (setenv("HOME", home, 1) || setenv("CFFIXED_USER_HOME", home, 1) || chdir(home))
         return 2;
 #endif

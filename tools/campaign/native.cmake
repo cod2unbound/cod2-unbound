@@ -83,7 +83,7 @@ function(campaign_native_client)
   endif()
   if(MINGW)
     target_sources(campaign_client PRIVATE "${dir}/windows_io.c")
-    target_link_options(campaign_client PRIVATE -Wl,--stack,16777216)
+    target_link_options(campaign_client PRIVATE -municode -Wl,--stack,16777216)
     add_custom_command(TARGET campaign_client POST_BUILD
       COMMAND "${CMAKE_COMMAND}" -E copy_if_different "$<TARGET_FILE:campaign_vm>"
               "$<TARGET_FILE_DIR:campaign_client>" VERBATIM)

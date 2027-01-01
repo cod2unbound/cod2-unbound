@@ -49,6 +49,15 @@ class ProgressTests(unittest.TestCase):
     def call(self, *args, **kwargs):
         return progress.profile(BUILD, self.home, self.stages, IDENTITY, *args, **kwargs)
 
+    def test_progress_worker_uses_the_selected_unicode_folder(self):
+        home = self.home/'José 日本語'
+        home.mkdir()
+        progress.profile(BUILD, home, self.stages, IDENTITY, 'new', skill=2)
+        self.assertTrue((home/'campaign-local/current.sp').is_file())
+        status = progress.profile(BUILD, home, self.stages, IDENTITY)
+        self.assertEqual(status[0], 'profile intro0 2 0 0')
+        self.assertFalse(self.file.exists())
+
     def test_window_artwork_from_installed_materials(self):
         with patch.object(sweep, 'read_member', return_value=(
                 b'#define MISSION_01_IMAGE "winter"\r\n'

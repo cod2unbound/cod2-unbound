@@ -1,6 +1,13 @@
 #ifndef CAMPAIGN_LOCATION_H
 #define CAMPAIGN_LOCATION_H
 
+#include <stdlib.h>
+#ifdef _WIN32
+const char *SpPathEnv(const char *name);
+#else
+#define SpPathEnv(name) getenv(name)
+#endif
+
 static inline int SpAbsolute(const char *s)
 {
     if (!s || !*s) return 0;
