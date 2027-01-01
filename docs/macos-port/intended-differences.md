@@ -760,6 +760,8 @@ The grenade name, icon and count use the alpha returned by the HUD fade function
 
 ## Browser console toggle and menu keyboard input
 
+The 1 January review at `254ceef93` covers the optional CoD2x 1.4.7 client. It adds UTF-8 input from SDL and the phone keyboard, menu selection for recordings, binds and profiles, a check of the private menu archives, and a link back to the launcher. The link carries only the tab name. The new spectator controls also depend on this switch. With it off, both browser editions retain the input, spectator and host code reviewed earlier. The release gate's projections matched for both patch settings across the changed sources and their C dependencies. The release HTML, JavaScript and Wasm matched main byte for byte in the merge comparison.
+
 The typed page entry owns pointer capture, full screen and recording controls. They still run on the original input event. A late full screen grant after Quit can end while the browser is already leaving the page. A refusal to exit at that point no longer leaves an unhandled error. The page also tolerates a blocked background timer and shows a notice if sharing a match fails.
 
 On a private loopback server, both editions downloaded ten archives, disconnected, rejoined, received a kick, played a new recording and returned to Home. The browser tests exercise the shipped listeners, including raw mouse fallback, the keyboard and touch, and verify that the final disconnect packets use the existing route.
@@ -1232,7 +1234,7 @@ and their reviewed commit.
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
   "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
-  "wasm_reviewed": "3ee503e041099adea0d1aeefab09edefa2c117b7",
+  "wasm_reviewed": "254ceef93e10f018216ef25866503ed20a851c2b",
   "wasm_source_reviews": [
     {
       "label": "Browser whole view at odd display sizes",
@@ -2079,7 +2081,7 @@ and their reviewed commit.
     {
       "label": "Browser console toggle and menu keyboard input",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "64b85ee23e52df57470c76477960f6b478a08c31",
+      "reviewed": "254ceef93e10f018216ef25866503ed20a851c2b",
       "dependencies": [
         "src/platform/macos_input_policy.h",
         "src/platform/macos_system.c",
@@ -2338,7 +2340,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x client controls, identity and match host",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "abf03658cdc9264ced3c9f897adb4fcf31a16a92",
+      "reviewed": "254ceef93e10f018216ef25866503ed20a851c2b",
       "dependencies": [
         "src/web/seams/cod2x_runtime/01.inc",
         "src/PC/cgame_mp/cg_cod2x_spectator.c",
