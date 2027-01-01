@@ -1,6 +1,7 @@
 #include "probe.h"
 #include "mission.h"
 #include "presentation.h"
+#include "controls.h"
 #include "calls_sound.h"
 #include <strings.h>
 
@@ -183,6 +184,7 @@ static void SetText(scr_entref_t ref)
     SpHud *e = Hud(ref);
     e->clockPeriod = 0;
     STORE(e->text, Text(0));
+    e->boundKey = Scr_GetType(0) == 3 ? SpScriptKey(e->text) : 0;
     e->shader[0] = 0;
 }
 static void SetShader(scr_entref_t ref)
@@ -190,6 +192,7 @@ static void SetShader(scr_entref_t ref)
     SpHud *e = Hud(ref);
     e->scaleTicks = e->clockPeriod = 0;
     STORE(e->shader, Scr_GetString(0));
+    e->boundKey = 0;
     e->text[0] = 0;
     if (Scr_GetNumParam() >= 3) {
         e->width = Scr_GetFloat(1);
@@ -226,6 +229,7 @@ static void Timer(scr_entref_t ref)
     if (!ticks) Failure("timer-duration",ref.entnum);
     e->clockEnd = host->state.tick+ticks;
     e->clockPeriod = 1000/SP_TICK_MS;
+    e->boundKey = 0;
     e->text[0] = e->shader[0] = 0;
     TimerText(e);
 }
@@ -236,6 +240,7 @@ static void Clock(scr_entref_t ref)
     e->clockPeriod = Ticks(1);
     if (!e->clockPeriod) Failure("clock-period",ref.entnum);
     STORE(e->shader,Scr_GetString(2));
+    e->boundKey = 0;
     e->text[0] = 0;
     e->width = Scr_GetFloat(3);
     e->height = Scr_GetFloat(4);
@@ -351,6 +356,9 @@ void MissionFades(void)
 static void Hint(void)
 {
     STORE(ui->hint, Text(0));
+    for (unsigned i = 0; i < 4; ++i)
+        ui->hintKeys[i] = i+1 < Scr_GetNumParam() && Scr_GetType(i+1) == 3 ?
+                          SpScriptKey(Scr_GetIString(i+1)) : 0;
     ui->hintUntil = host->state.tick + 60;
 }
 static void HintPlayer(scr_entref_t ref)

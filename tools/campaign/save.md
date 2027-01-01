@@ -60,10 +60,36 @@ Keep them private, since they contain strings and state from local game
 files. Each update writes and syncs a complete temporary file in the same
 directory, preserves the old generation, then renames the new file into
 place. The profile, checkpoint and input history change together.
-If Continue refuses a damaged save, use `recover` to replace it with the
+The game menu can still open the four slots when the active save is
+damaged, uses a different format or belongs to different game files.
+Before a new game or slot can replace that save, the worker preserves it
+as `saved-YYYYMMDD-HHMMSS-NN.sp` in the same folder (UTC). If that
+fails, the active save stays in place and the action stops.
+
+In the development tools, use `recover` to replace the active save with the
 previous generation. This rolls back the private profile together with
 its checkpoint. The tool verifies that generation in a fresh worker
 before writing anything and keeps the backup intact.
+
+The native window can keep four additional copies under `slot-1` through
+`slot-4` in the same profile. Each uses the atomic writer and the same
+content, version and integrity checks as Continue. Save uses the published
+input prefix, excluding later play and unconfirmed requests. Load uses
+the selected copy's original progress to reconstruct the mission. After
+verification it publishes that snapshot to the active profile, including
+the ranks at the time of saving. The selected copy stays intact. Campaign
+options are stored separately and survive a load.
+
+Collision queries use a counter and a stamp on each partition, edge and
+vertex. The campaign clears them together at map load, before the first
+input and at script checkpoints, including during replay. Camera and
+test player queries use separate stamps because replay skips those
+queries. A checkpoint made before this change can fail verification if
+the old query order affected a move. Start that mission again in this case.
+
+Version 35 leaves the number of rendered bullet marks out of the replay
+check. The same shots can leave different numbers of marks with and without
+a window. Shots and projectiles are still checked. Start fresh after version 34.
 
 Version 34 stores the mission switch for player protection from blast damage
 and whether an actor reached a node before a listener was waiting. A new
@@ -108,8 +134,10 @@ chain and volume references, traversal state, HUD timing, room effects,
 music requests, master voice priority, deferred save IDs and damage event fields.
 A script can stage one finished tick with `savegamenocommit`. Only a matching
 `commitsave` publishes that snapshot and its input prefix. A newer request
-supersedes the previous candidate. Reloading a confirmed candidate suppresses
-the delayed second write. The native journal also stores the mixer delay
+supersedes the previous candidate. Before the first request, a save-capable
+session reports no prior failure to the autosave script. Once a request
+exists, only a successful stage or write confirms it. Reloading a confirmed
+candidate suppresses the delayed second write. The native journal also stores the mixer delay
 in ticks for each new sound with a completion event. Replay checks that
 the same slots are waiting, then applies their delays silently.
 The window uses the same

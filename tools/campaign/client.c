@@ -20,7 +20,8 @@ extern int FX_InitSystem(int);
 extern void BG_RegisterDvars(void), CL_Init(void);
 extern int Sys_SystemMemoryMB(void);
 extern int SpScene(int check, int headless);
-extern void SpCheckAudio(int enable);
+extern int SpControlsWrite(void);
+extern void SpCheckAudio(int measure, int mixDrive);
 
 static void Settings(const char *data, const char *home, int check, int mixDrive)
 {
@@ -40,7 +41,7 @@ static void Settings(const char *data, const char *home, int check, int mixDrive
     const char *map = getenv("COD2_CAMPAIGN_MAP");
     int measure = check && map && !getenv("COD2_CAMPAIGN_MENU") &&
                   (!strncmp(map,"movie_",6) || !strncmp(map,"slideshow_",10));
-    SpCheckAudio(measure || mixDrive);
+    SpCheckAudio(measure,mixDrive);
     const char *volume = getenv("COD2_CAMPAIGN_SND_VOLUME");
     Dvar_SetFromStringByName("snd_volume", check && !measure ? "0" : volume ? volume : "0.5");
     Dvar_RegisterInt("sys_sysMB", Sys_SystemMemoryMB(), 0, 65536, 0);
@@ -125,5 +126,7 @@ int SpClient(const char *data, const char *home, int check)
     cg_marksLimit = Dvar_RegisterInt("cg_marksLimit", 1024, 1, 1024, 0x1001);
     CG_InitMarkPolys();
     if (!headless) FX_InitSystem(1);
-    return SpScene(check,headless);
+    int result = SpScene(check,headless);
+    if (!SpControlsWrite()) fprintf(stderr,"Could not save campaign options.\n");
+    return result;
 }

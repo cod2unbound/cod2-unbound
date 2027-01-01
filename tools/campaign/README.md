@@ -200,9 +200,16 @@ use the x64 MinGW client configuration with `COD2_WIN32_CLIENT=ON`,
 `COD2_WIN32_D3D9=ON` and the prepared SDL2 and curl directories. Add
 the campaign and project include switches shown above in both cases.
 Build `campaign_client`. Keep the VM DLL beside the Windows
-executable. Use a private subdirectory of
-`%LOCALAPPDATA%\CoD2 Unbound` for `--output` on Windows. The graphics
-path uses the game installation's Direct3D 9 shaders on those platforms.
+executable. On Windows, put `--output` in a new private subdirectory
+of the client's game folder under `%LOCALAPPDATA%`. Check the folder
+name in [win_paths.c](../../src/win32/win_paths.c) for your build.
+Windows uses wide paths and short virtual roots. Keep mapped drives
+in drive-letter form. The controller checks path lengths before
+replacing progress. The client also checks the Windows home location.
+On macOS and Linux, allow for the generated run name within the
+client's 159-byte limit for each path.
+The graphics path uses
+the game installation's Direct3D 9 shaders on those platforms.
 
 Set `GAME` to the game folder. The first two commands below apply to
 macOS only. Set `COD2_SHADER_HOME` to a private folder
@@ -222,8 +229,16 @@ mouse or arrow keys and Enter. Esc goes back or pauses a running mission.
 New Game and Mission Select offer the four difficulty choices. The first
 mission in a chapter can include its briefing. Resume Game continues
 from the confirmed checkpoint in `--output/window-profile`. Restart Level
-drops that checkpoint and keeps previous ranks. Watching Credits from the
-main menu leaves the current campaign intact. Use `--workers DIR` to select
+drops that checkpoint and keeps previous ranks. From the pause menu,
+choose another unlocked mission or change difficulty. Changing difficulty
+restarts the current mission and keeps ranks earned on earlier missions.
+Watching Credits from the main menu leaves the current campaign intact.
+
+After a checkpoint, pause and choose Save to keep a copy in one of four
+slots. This saves the last confirmed checkpoint, even if you have moved
+on. Load Game shows the current checkpoint and the dated copies. Loading
+a copy restores that campaign's progress and ranks. The current save
+changes only after the selected checkpoint replays successfully. Use `--workers DIR` to select
 a separate directory for the menu and progress programs.
 
 Use `--map moscow` for a direct stage outside the menu profile. Use
@@ -239,7 +254,17 @@ Use Y or N for the mouse direction prompts.
 The prompts read the installed menu labels and recognized responses.
 Click a reply or use 1 to 4 for difficulty.
 
+Open Options from the main menu or while paused. Use Left and Right
+to adjust sensitivity and volume. You can invert the mouse, switch
+subtitles on or off, and assign keys or mouse buttons under Controls.
+Choose a control and press the new key. Esc cancels. Assigning a key
+already in use asks whether to swap the two controls. The wheel still
+switches weapons. Controllers are off. When the window closes normally
+or changes missions the controller saves these settings to
+`window-profile/options`. They are separate from checkpoints.
+
 Use `--config PATH` to read settings from a local configuration file.
+Its supported values take precedence at launch.
 The client accepts numeric `sensitivity`, `m_pitch`, `m_yaw`, `snd_volume`,
 `cg_subtitles` and `r_fullscreen` values and a resolution such as
 `r_mode "1280x720"`. It ignores other commands and leaves the file alone.
@@ -254,8 +279,9 @@ difficulty you chose. Leave out `--skill` when you resume.
 
 Stay clear of the recruits when shooting at the range. The mission
 checks friendly fire. In the street, use cover while your health
-recovers. When you die, the game restarts at the last confirmed
-checkpoint, or at the start of the stage if you have none.
+recovers. In a menu campaign, a failed mission offers the last confirmed
+checkpoint when available, a restart, or a return to the menu. A direct
+stage and automated runs still retry the last checkpoint or the opening.
 
 For a presentation, add `--map slideshow_earlygrad` or `--map movie_eastern`.
 Press Space, Return, Esc or a mouse button to skip. Presentation checks
@@ -269,6 +295,8 @@ For example, add `--resume campaign-abc12345` using your run's name.
 The new process checks the local archives, replays recorded controls,
 compares the restored state and resumes only on an exact match.
 Later checkpoints go into the new run directory. Keep both runs private.
+For a launcher save, use Continue with the same player folder instead.
+A launcher save includes campaign progress that a direct run cannot load.
 See [Campaign checkpoints](save.md) for the format and the separate
 headless progression tool.
 
@@ -277,8 +305,10 @@ Use `--menu --check` for a silent tour of the campaign, chapter, level,
 difficulty, pause and restart panels. It exercises mouse and keyboard
 selection without starting or restarting a mission. Use `--check-profile`
 for a separate disposable profile. It waits for the opening film to finish,
-plays the Moscow check, verifies pause and checkpoint replay, opens
-credits and checks that restart clears the checkpoint. Use `--check` alone
+plays the Moscow check and verifies pause and checkpoint replay. It saves
+a copy through Pause, changes the forward key and subtitles, switches
+difficulty, then restores the copy with those settings in a fresh process.
+It opens credits and checks that restart clears the checkpoint. Use `--check` alone
 for a silent Moscow route. On macOS check the shader log with
 `tools/macos/game_window.py check --output output/campaign-run LOG`.
 
@@ -314,7 +344,9 @@ for a silent Moscow route. On macOS check the shader log with
   released. A skip stops the channel immediately. Compare played
   milliseconds with the file's audio sample count, since some films
   have silent pictures after the last audio packet.
-  Slideshow captions follow the selected sound alias and its duration.
+  Dialogue and slideshow captions follow the selected sound alias and
+  its duration. A new line replaces the previous one. Opening objectives
+  or a training prompt temporarily hides the dialogue.
 
 The driver streams a catalogue of local scripts and entity fields to the
 client. The VM library owns the level and isolates its private compiler
@@ -379,7 +411,9 @@ to exercise normal recovery, including in a session.
 Use `--drive-seed 1` with `--check --drive` to repeat the client's random
 sequence on the same build. Pitch variation and busy channels can change
 when the script receives a sound completion. Seeded drives advance the
-offline mixer by one simulation interval each tick. The seed is an
+offline mixer and its channel clock by one simulation interval each
+tick. They wait for streamed audio to decode before mixing that interval.
+Live play still uses the system clock. The seed is an
 unsigned 32-bit integer. Without it the client seeds from the clock.
 The mission and soldier simulations keep their own seeds. Repeating a
 seed does not restore a saved position or guarantee identical play
@@ -430,8 +464,10 @@ horizontally and 36 vertically. From 1,200 units out it aims 36 units
 high to account for the difference between the sight and muzzle.
 
 When the damage warning is visible and the target has disappeared,
-the driver briefly crouches if a five-tick scan turns less than half
-as far as requested. This is a test control estimate. To inspect shot
+the driver stays prone unless the view turns less than one degree in
+five ticks. After the warning clears it can briefly crouch to speed up
+a turn that covered less than half the requested angle in five ticks.
+These thresholds are test control estimates. To inspect shot
 timing, set `COD2_CAMPAIGN_COMBAT=1`. The client logs the requested
 recovery and next eligible tick, weapon curve at the target's range,
 script multiplier, miss decision and successful grenade releases.
@@ -448,6 +484,16 @@ For a known route, give `--route FILE` a private text file. Use up to
   At a plain `go` or `via` turn, the driver releases forward if momentum
   carries it around the mark. The estimated thresholds are 64 units of
   range, three units per step and a turn over 60 degrees.
+  On foot, append `YAW PITCH` to `go`, `via`, `path` or `compass` to watch
+  a direction while walking. For example, `go 982 1212 294 18 c 95 -8`
+  watches the upper landing during a crouched approach. Leave out
+  W, A, S and D in this form. The driver picks the keyboard direction
+  that keeps the view within 22.5 degrees of the requested yaw while
+  moving toward the mark. A blocked walk returns to forward steering
+  for the usual detour. The view applies only to that instruction.
+  For example, `compass 1570 170 -4` watches the street while following
+  the compass until tick 1570. Automatic paths still face ladders and
+  vaults and keep any crouch or prone stance required by the link.
 * `path X Y Z RADIUS` walks toward a fixed point on foot, using the
   same path graph as compass steering to go around obstacles. The
   arrival check is the same as for `go`. The point stays fixed during
@@ -477,12 +523,22 @@ For a known route, give `--route FILE` a private text file. Use up to
 * `compass plant` follows the compass until the driver presses Use at
   a Plant prompt. Use this to plan an escape from a moving tank.
   The input alone does not confirm that the charge went off.
+* `fire auto` lets the driver hold the trigger on automatic bullet
+  weapons while engaging a visible soldier on foot. Semi-automatic
+  and bolt-action weapons still get a fresh press every three ticks.
+  Use `fire tap` to restore that default for all weapons. Both settings
+  apply to the following instructions until changed.
 * `sight HEIGHT` asks the driver on foot to try a particular height
   first when aiming at a visible soldier. It applies to subsequent legs
   and takes no time. Use 1 to 72 units above the model origin, or
   `sight 0` to restore the usual scan. The origin can be above ground.
   The point must pass the usual view, visibility and weapon traces.
   If it is hidden the driver tries the usual points.
+* `sight face` asks the driver on foot to aim below a visible helmet.
+  It tries three-unit steps down to 12 units, estimated for this test.
+  It only moves the sight to a visible head or neck on the same soldier.
+  A helmet above cover remains a target if nothing below it is visible.
+  Use `sight 0` or a numeric height to leave this mode.
 
 Use `.` for no extra keys, `c` for crouch, `z` for prone and `x` to jump.
 Use `l` for binoculars and `f` to mark a target through them.
@@ -529,6 +585,15 @@ the difficulty screen for every mission in all ten chapters. It backs
 out without starting another mission. Use `--sparse` to draw fewer
 mission frames. A drive logs each scripted camera cut and requests the
 first view after the cut if the previous capture has finished.
+
+On death the windowed session draws the failure panel and chooses Retry,
+or Restart before the first checkpoint. To test a different row, set
+`COD2_CAMPAIGN_FAILURE_CHOICE` to `retry`, `restart`, `difficulty` (Hardened),
+`mission` (the first mission on Regular), `load` (last checkpoint), `menu`
+or `quit`. Use a disposable session for these checks. Confirmed changes
+replace progress, and returning early or choosing a missing row stops the
+check. The three-retry limit includes restarts and selections from this
+panel.
 
 Use `--sparse` to draw only requested frames while exploring routes.
 Movement, scripts, weapon traces and sound scheduling still run every

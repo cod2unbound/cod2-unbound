@@ -233,7 +233,7 @@ static int Obstacle(void *context, const float *from, const float *to, int stanc
     int ceiling = *(int *)context;
     if (ceiling == 4) return from[0] <= 68 && to[0] >= 2 && (from[2] < 8 || to[2] < 8);
     if (ceiling == 3) return !(stance & NAV_DROP);
-    if (ceiling == 2) return stance == NAV_STAND;
+    if (ceiling == 2) return (stance & NAV_ANY) == NAV_STAND;
     if ((stance & NAV_AIR) && ceiling) return 1;
     return from[0] <= 40 && to[0] >= 30 && (from[2] < 24 || to[2] < 24);
 }
@@ -526,6 +526,7 @@ static void CrowdedStart(void)
     g.groundMarks = g.playerPaths = 1;
     wall = 11;
     NavCheckLink(&g,nodes,&edge);
+    NavCheckPlayerLinks(&g);
     assert(!edge.collision && edge.playerCollision == 2);
     memcpy(p,nodes[0].pos,sizeof(nodes[0].pos));
     a->anchor = 0;
@@ -540,6 +541,7 @@ static void CrowdedStart(void)
     assert(a->arrived && NavDistance2(p,nodes[1].pos) <= .01f);
     wall = 12;
     NavCheckLink(&g,nodes,&edge);
+    NavCheckPlayerLinks(&g);
     assert(edge.collision == 2 && edge.playerCollision == 2);
     SpEnd(&h);
 }

@@ -21,7 +21,8 @@ public sealed partial class MainWindow
     }
 
     private (LauncherActivity Activity, ImmutableArray<UpdateHostedServer> Servers) ObserveInstall() =>
-        UpdateFixture.Observe(session.UpdateInstaller.Observe(), session.Hosting.UpdateServers);
+        UpdateFixture.Observe(CampaignRunning ? session.UpdateInstaller.Observe() with { GameRunning = true }
+            : session.UpdateInstaller.Observe(), session.Hosting.UpdateServers);
 
     /// On an install click: a fresh action, and its question when servers run. Null when the player chose Cancel
     /// or nothing can be installed now. The positive answer keeps the action taken before the question.

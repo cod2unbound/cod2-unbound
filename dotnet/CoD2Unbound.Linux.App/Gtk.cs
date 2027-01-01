@@ -29,6 +29,7 @@ internal static class Gtk {
     [DllImport("libgtk-3.so.0")] internal static extern void gtk_entry_set_visibility(nint x0, bool x1);
     [DllImport("libgtk-3.so.0")] internal static extern void gtk_entry_set_text(nint x0, string x1);
     [DllImport("libgtk-3.so.0")] internal static extern nint gtk_entry_get_text(nint x0);
+    [DllImport("libgtk-3.so.0")] internal static extern nint gtk_radio_button_new_with_label_from_widget(nint group, string label);
     [DllImport("libgtk-3.so.0")] internal static extern nint gtk_check_button_new_with_label(string x0);
     [DllImport("libgtk-3.so.0")] internal static extern void gtk_toggle_button_set_active(nint x0, bool x1);
     [DllImport("libgtk-3.so.0")] internal static extern int gtk_toggle_button_get_active(nint x0);

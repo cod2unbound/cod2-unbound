@@ -2,6 +2,8 @@
    receives the same trigger and shot events as a scripted gunner. */
 #include "turret.h"
 #include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 
@@ -119,6 +121,8 @@ static SpId Intersect(Fleet *f, Gun *g, const float *from, const float *dir, flo
     return target;
 }
 
+static int FireRay(Fleet *, Gun *, const float *, const float *, int);
+
 int PlayerGun(Fleet *f, Gun *g)
 {
     SpHost *h = f->world->host;
@@ -141,14 +145,29 @@ int PlayerGun(Fleet *f, Gun *g)
     if (v) h->state.eye[2] += 18;
     g->firing = 0;
     if (!f->input.attack || h->state.tick < g->next) return 1;
-    return GunForward(f,g,muzzle);
+    float spread = GunPlayerSpread(f,g);
+    if (spread) {
+        /* Sample a disk normal to the barrel. Keep the two draws local
+           so replay needs no extra state and script randomness is intact. */
+        unsigned seed = h->state.tick*2654435761u ^ g->id.generation;
+        seed = 1664525u*seed+1013904223u;
+        float angle = (seed>>16)*(float)(2*M_PI/65536);
+        seed = 1664525u*seed+1013904223u;
+        float radius = (seed>>16)/65536.f*tanf(spread*(float)(M_PI/180));
+        float right[3], up[3], x = radius*cosf(angle), y = radius*sinf(angle);
+        AngleVectors(g->angles,dir,right,up);
+        float length = sqrtf(1+radius*radius);
+        for (int j = 0; j < 3; ++j) dir[j] = (dir[j]+x*right[j]+y*up[j])/length;
+    } else AngleVectors(g->angles,dir,NULL,NULL);
+    if (getenv("COD2_CAMPAIGN_COMBAT"))
+        fprintf(stderr,"Mount shot %u %s spread %.4g angles %.4f %.4f ray %.7f %.7f %.7f\n",
+                h->state.tick,g->def.name,spread,g->angles[0],g->angles[1],dir[0],dir[1],dir[2]);
+    return FireRay(f,g,muzzle,dir,0);
 }
 
-/* Untargeted scripted shots follow the barrel, just like local fire. */
-static int FireRay(Fleet *f, Gun *g, const float *muzzle, const float *angles, int directed)
+static int FireRay(Fleet *f, Gun *g, const float *muzzle, const float *dir, int directed)
 {
-    float dir[3], aim[3];
-    AngleVectors(angles,dir,NULL,NULL);
+    float aim[3];
     float range = g->def.range;
     g->target = Intersect(f,g,muzzle,dir,&range,directed);
     /* A manual crew firing at a mark can be part of a scripted scene.
@@ -177,7 +196,9 @@ static int FireRay(Fleet *f, Gun *g, const float *muzzle, const float *angles, i
 
 int GunForward(Fleet *f, Gun *g, const float *muzzle)
 {
-    return FireRay(f,g,muzzle,g->angles,0);
+    float dir[3];
+    AngleVectors(g->angles,dir,NULL,NULL);
+    return FireRay(f,g,muzzle,dir,0);
 }
 
 int GunDirected(Fleet *f, Gun *g, const float *muzzle, float spread)
@@ -190,7 +211,9 @@ int GunDirected(Fleet *f, Gun *g, const float *muzzle, float spread)
         angles[i] += (((seed>>16)/32768.f)-1)*spread;
     }
     SpId target = g->target;
-    int ok = FireRay(f,g,muzzle,angles,1);
+    float dir[3];
+    AngleVectors(angles,dir,NULL,NULL);
+    int ok = FireRay(f,g,muzzle,dir,1);
     g->target = target;
     return ok;
 }

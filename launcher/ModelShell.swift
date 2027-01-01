@@ -151,6 +151,17 @@ enum PlayerNameRules {
             completion?()
         }
     }
+    /// The controller owns the campaign through every mission handoff.
+    func confirmQuitAfterCampaign() {
+        confirm(ConfirmationRequest(title: "Single-player is still running",
+                                    message: "Quit CoD2 Unbound when you close the game?",
+                                    actionTitle: "Quit after game", destructive: false) { [weak self] in
+            guard let self else { return }
+            if self.campaignRunning { self.quitAfterCampaign = true }
+            else { NSApp.terminate(nil) }
+        })
+    }
+
     /// Quitting with the game open asks first (AllSheets › Quit while the game runs).
     func confirmQuitWithGame() {
         confirm(ConfirmationRequest(title: "Call of Duty 2 is still running",

@@ -451,14 +451,16 @@ static void CheckHull(Nav *g, const NavNode *from, NavLink *e, int hull)
     if (!g->groundMarks) return;
     int ledge = !hull && e->ledge;
     if (!e->collision && !e->window && !e->drop && !ledge) {
-        /* Leaving a climb, a long sweep can float above the lip while
-           the soldier's first steps run straight into it. Use the same
-           sweeps as walking. Only a steep descent needs the additional
-           floor test, which can miss beneath elevated path marks. */
+        /* Leaving a climb or walking up to its upper landing, a long
+           sweep can float above the lip while grounded steps hit it.
+           Only a steep descent needs the additional floor test, which
+           can miss beneath elevated path marks. */
         int support = from->pos[2] - to->pos[2] > 18 ? NAV_STEP : 0;
-        if (!hull && !e->wallHop &&
-            from->type && (!strcmp(from->type,"Negotiation End") ||
-                           !strcmp(from->type,"Negotiation Begin")) &&
+        int leaving = from->type && (!strcmp(from->type,"Negotiation End") ||
+                                     !strcmp(from->type,"Negotiation Begin"));
+        int uphill = to->pos[2] - from->pos[2] > 18 && to->type &&
+                     !strcmp(to->type,"Negotiation End");
+        if (!hull && !e->wallHop && (leaving || uphill) &&
             !SweepSteps(g,from->pos,to->pos,support|NavStance(to->stance)))
             e->collision = 1;
         return;
@@ -485,7 +487,9 @@ static void CheckHull(Nav *g, const NavNode *from, NavLink *e, int hull)
         }
         return;
     }
-    if (from->pos[2] != to->pos[2] &&
+    /* Equal-height marks can span uneven ground. A shorter sweep can
+       follow that ground, but only if the link takes more than one step. */
+    if (NavDistance2(from->pos,to->pos) > NAV_WALK_UNITS*NAV_WALK_UNITS &&
         NavWalkClear(g,from->pos,to->pos,hull|NavStance(to->stance))) {
         e->collision = 0;
         return;
@@ -499,15 +503,36 @@ static void CheckHull(Nav *g, const NavNode *from, NavLink *e, int hull)
         e->collision = 0;
 }
 
+enum { PLAYER_UNCHECKED = 255 };
+
 void NavCheckLink(Nav *g, const NavNode *from, NavLink *e)
 {
     CheckHull(g,from,e,0);
     if (g->playerPaths) {
-        NavLink player = *e;
-        CheckHull(g,from,&player,NAV_PLAYER);
-        e->playerCollision = player.collision;
-        e->playerStances = player.stances;
+        e->playerCollision = PLAYER_UNCHECKED;
+        g->playerDirty = 1;
     }
+}
+
+/* Moving brushes invalidate both hulls during simulation. Recheck the
+   driver's hull only during input, with the presentation trace stamps.
+   Replay consumes recorded commands and never runs the driver. */
+void NavCheckPlayerLinks(Nav *g)
+{
+    if (g->playerPaths && !g->playerDirty) return;
+    for (unsigned i = 0; i < g->count; ++i) {
+        const NavNode *from = g->nodes+i;
+        for (unsigned j = 0; j < from->count; ++j) {
+            NavLink *e = g->links+from->first+j;
+            if (g->playerPaths && e->playerCollision != PLAYER_UNCHECKED) continue;
+            NavLink player = *e;
+            CheckHull(g,from,&player,NAV_PLAYER);
+            e->playerCollision = player.collision;
+            e->playerStances = player.stances;
+        }
+    }
+    g->playerPaths = 1;
+    g->playerDirty = 0;
 }
 
 /* Retest each affected link once. A single enclosing box would also

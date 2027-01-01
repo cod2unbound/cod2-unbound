@@ -1,6 +1,8 @@
 /* Exercise the same entry points as the native window, including contact
    against a moving brush and two distinct presses of the use button. */
-#include "live.h"
+#include "probe.h"
+#include "actor_vm.h"
+#include "controls.h"
 #undef NDEBUG
 #include <assert.h>
 #include <string.h>
@@ -33,6 +35,65 @@ static int Profile(int index, float *speed, float *fuse, int *gravity)
     *gravity = 800;
     return 1;
 }
+static const WeaponDef *Explosive(int index)
+{
+    static const WeaponDef gun = {.iExplosionRadius=256};
+    assert(index == 1);
+    return &gun;
+}
+
+static int NoWall(void *context, const float *from, const float *to, int stance)
+{
+    return 0;
+}
+
+static int ThrowMap(Nav *graph)
+{
+    graph->trace = NoWall;
+    return 1;
+}
+
+static SpRayHit ThrowLine(SpWorld *world, const float *from, const float *to, SpId ignore)
+{
+    /* A distant wall, a nearby wall and level ground below them. */
+    if (from[0] < 700 && to[0] > 700)
+        return (SpRayHit){.fraction=(700-from[0])/(to[0]-from[0])};
+    if (from[1] > -140 && to[1] < -140)
+        return (SpRayHit){.fraction=(-140-from[1])/(to[1]-from[1])};
+    if (from[2] >= 0 && to[2] < 0)
+        return (SpRayHit){.fraction=from[2]/(from[2]-to[2])};
+    return (SpRayHit){.fraction=1};
+}
+
+static int CheckThrow(void)
+{
+    dheader_t map = {.version=4};
+    memcpy(&map.ident,"IBSP",4);
+    static SpProjectile pool[SP_PROJECTILES];
+    assert(SpCampaignActors(&map,sizeof(map),ThrowMap));
+    SpSetLineTrace(ThrowLine);
+    mission = SpMissionStart("maps/demo",NULL);
+    assert(mission && !mission->stop);
+    mission->projectiles = pool;
+    mission->definition = Explosive;
+    mission->throwProfile = Profile;
+    mission->line = ThrowLine;
+    int ok = SpAdvance(mission->world->host,SP_TICK_MS,SpMissionTick,NULL,NULL);
+    /* The last accepted throw must reach the floor at the wall. */
+    const SpProjectile *shot = &pool[4];
+    assert(shot->index && !pool[5].index && shot->velocity[1] == 0);
+    float x = shot->origin[0], z = shot->origin[2], vz = shot->velocity[2];
+    const float dt = SP_TICK_MS*.001f;
+    for (unsigned i = mission->world->host->state.tick; i < shot->until && x < 699.99f; ++i) {
+        vz -= 800*dt;
+        x += shot->velocity[0]*dt;
+        z += vz*dt;
+    }
+    assert(fabsf(x-700) < .01f && fabsf(z) < .01f);
+    SpMissionFinish();
+    return !ok;
+}
+
 static int HasAlias(const char *name) { return !strcmp(name,"test_voice"); }
 static SpRayHit Cast(SpWorld *world, const float *from, const float *to, SpId ignore)
 {
@@ -107,6 +168,7 @@ static int Step(SpHost *h)
 
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1],"throw")) return CheckThrow();
     SpSetMaskedLine(Masked);
     SpSetLineTrace(Cast);
     SpSetAliasLookup(HasAlias);
@@ -220,7 +282,22 @@ int main(int argc, char **argv)
     assert(gun->move.gravity == 800 && gun->move.duration > 1);
     assert(gun->move.to[2] > .99f && gun->move.to[2] < 1.01f && gun->move.to[0] > 0 && gun->move.to[1] < 0);
     assert(mission->display.inverted && !*mission->display.menu && mission->display.blur == 2.5f);
+    SpControlLabel(SP_KEY_FORWARD,"R");
+    SpControlLabel(SP_KEY_RELOAD,"W");
     assert(SpAdvance(h,SP_TICK_MS,Step,NULL,NULL));
+    assert(!strcmp(mission->display.hint,"TEST_HINT"));
+    const SpHud *prompt = mission->display.hud;
+    assert(!strcmp(prompt->label,"TEST_LABEL") && !strcmp(prompt->text,"W"));
+    assert(prompt->boundKey == SP_KEY_FORWARD+1);
+    char line[64];
+    const unsigned char *keys = mission->display.hintKeys;
+    assert(!strcmp(SpHintText(line,sizeof(line),"&&2 + &&1 + &&2",keys),"W + R + W"));
+    SpControlLabel(SP_KEY_FORWARD,"UP");
+    assert(!strcmp(SpHintText(line,sizeof(line),"&&1 &&3 &&4",keys),"UP MWHEELDOWN &&4"));
+    assert(!strcmp(SpHintText(line,2,"&&1",keys),"&&1"));
+    assert(!strcmp(SpHintText(line,sizeof(line),"Use &&1",NULL),"Use E"));
+    SpControlLabel(SP_KEY_USE,"MOUSE4");
+    assert(!strcmp(SpHintText(line,sizeof(line),"Use &&1",NULL),"Use MOUSE4"));
     assert(mission->stop && !strcmp(mission->stop, "function reached"));
     SpMissionFinish();
 }

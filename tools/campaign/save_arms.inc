@@ -14,7 +14,7 @@ void SpCaptureArms(SpBuffer *out)
     for (unsigned i = 0; i < arms.pending; ++i)
         SpFields(out, arms.burstsThisTick+i, spProjectileFields, NULL);
     SpNumber(out, arms.shots);
-    SpNumber(out, arms.marks);
+    /* Only a renderer counts bullet marks. The same shots must replay headless. */
     SpNumber(out, arms.throws);
     SpNumber(out, arms.bursts);
     SpNumber(out, arms.aimed);

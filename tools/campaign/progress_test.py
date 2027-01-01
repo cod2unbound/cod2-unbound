@@ -1,11 +1,13 @@
 """Campaign state machine tests use synthetic map names and a private profile."""
 from pathlib import Path
+import os
 import struct
 import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 import window
+import zipfile
 import zlib
 
 import progress
@@ -47,6 +49,15 @@ class ProgressTests(unittest.TestCase):
     def call(self, *args, **kwargs):
         return progress.profile(BUILD, self.home, self.stages, IDENTITY, *args, **kwargs)
 
+    def test_progress_worker_uses_the_selected_unicode_folder(self):
+        home = self.home/'José 日本語'
+        home.mkdir()
+        progress.profile(BUILD, home, self.stages, IDENTITY, 'new', skill=2)
+        self.assertTrue((home/'campaign-local/current.sp').is_file())
+        status = progress.profile(BUILD, home, self.stages, IDENTITY)
+        self.assertEqual(status[0], 'profile intro0 2 0 0')
+        self.assertFalse(self.file.exists())
+
     def test_window_artwork_from_installed_materials(self):
         with patch.object(sweep, 'read_member', return_value=(
                 b'#define MISSION_01_IMAGE "winter"\r\n'
@@ -56,6 +67,194 @@ class ProgressTests(unittest.TestCase):
             art = window.artwork({'materials/winter', 'materials/valid'},
                                  {'ui/mission_select/missiondefs.menu': object()})
         self.assertEqual(art, {'MISSION_01_IMAGE': 'winter', 'MISSION_01_LEVEL_02_IMAGE': 'valid'})
+
+    def test_launcher_titles_with_quotes(self):
+        main = self.home/'main'
+        main.mkdir(exist_ok=True)
+        for number in (1, 2):
+            with zipfile.ZipFile(main/f'localized_english_iw{number:02}.iwd', 'w') as archive:
+                archive.writestr('localizedstrings/menu.str',
+                                 'REFERENCE TITLE\r\nLANG_ENGLISH ""Test""\r\n'
+                                 f'REFERENCE LABEL\r\nLANG_ENGLISH "Part {number}"\r\n')
+        self.assertEqual(window.menu_words(self.home), {'@MENU_TITLE': '"Test"', '@MENU_LABEL': 'Part 2'})
+
+    def test_launcher_status_and_choices(self):
+        buttons = {s.name: '@TITLE' for s in self.stages if s.page and s.level != 1}
+        buttons['map9_0'] = buttons.pop('intro9')
+        stock = (None, {}, {}, self.stages, IDENTITY)
+        with patch.object(window, 'labels', return_value=(['@CHAPTER']*23, buttons)), \
+             patch.object(progress, 'replies', return_value={}):
+            menu = window.Campaign(BUILD, self.home, stock)
+        words = {'@TITLE': 'Sample mission', '@CHAPTER': 'Sample chapter'}
+        summary = menu.launcher_status(words)
+        self.assertEqual((summary['resume'], summary['skill'], summary['saved']), (None, 1, 0))
+        self.assertFalse(summary['checkpoint'])
+        self.assertEqual(len(summary['missions']), 27)
+        self.assertEqual(summary['missions'][0], dict(title='Sample mission', chapter='Sample chapter',
+                                                      unlocked=True, rank=0))
+        self.assertFalse(summary['missions'][1]['unlocked'])
+        self.assertFalse(self.file.exists())
+        for call in (('new', None, None), ('continue', 1, None), ('select', 1, -1),
+                     ('select', 0, 1), ('select', 3, 27), ('new', 4, None), ('credits', None, None)):
+            with self.assertRaises(ValueError):
+                menu.launcher_choice(*call)
+            self.assertFalse(self.file.exists())
+        self.assertEqual(menu.launcher_choice('new', 3, None), ('intro0', '3'))
+        self.assertEqual(menu.launcher_status(words)['resume'], 0)
+        self.call('complete', 'intro0')
+        self.call('complete', 'map0_0')
+        before = self.file.read_bytes()
+        summary = menu.launcher_status(words)
+        self.assertEqual(summary['resume'], 1)
+        self.assertEqual(summary['missions'][0]['rank'], 4)
+        self.assertTrue(summary['missions'][1]['unlocked'])
+        self.assertGreater(summary['saved'], 0)
+        self.assertEqual(menu.launcher_choice('continue', None, None), ('map0_1', '3'))
+        self.assertEqual(self.file.read_bytes(), before)
+        self.assertEqual(menu.launcher_choice('select', 0, 1), ('map0_1', '0'))
+        self.assertEqual(menu.launcher_status(words)['missions'][0]['rank'], 4)
+        self.assertEqual(self.marker.read_bytes(), b'untouched')
+
+    def test_unreadable_current_keeps_slots_and_new_game_available(self):
+        buttons = {s.name: '@LABEL' for s in self.stages if s.page and s.level != 1}
+        stock = (None, {}, {}, self.stages, IDENTITY)
+        with patch.object(window, 'labels', return_value=(['@LABEL']*23, buttons)), \
+             patch.object(progress, 'replies', return_value={}):
+            menu = window.Campaign(BUILD, self.home, stock)
+        menu.choose('new 1')
+        menu.advance('intro0', 'map0_0', '1')
+        script = sweep.script_input({'maps/map0_0.gsc': b'main() { wait .05; savegame("here"); wait .1; }'})
+        payload = progress.settings(self.stages, self.call()) + script
+        result = save_sweep.worker(BUILD, self.home, 'map0_0', payload, 'profile', '.', identity=IDENTITY)
+        self.assertIn('saved 1 1', save_sweep.lines(result))
+        valid = self.file.read_bytes()
+        menu.manifest(slots=True)
+        for i in range(1, 5):
+            slot = self.home/f'slot-{i}'/'campaign-local'
+            slot.mkdir()
+            (slot/'current.sp').write_bytes(valid)
+        foreign = bytearray(valid[:-4])
+        foreign[60] ^= 1
+        old = bytearray(valid)
+        old[8] ^= 1
+        for reason, data in [('damaged', valid[:-1]), ('version', bytes(old)),
+                             ('content', foreign + struct.pack('<I', zlib.crc32(foreign)))]:
+            with self.subTest(reason=reason):
+                self.file.write_bytes(data)
+                before = set(self.file.parent.iterdir())
+                with self.assertRaises(ValueError):
+                    menu.choose('continue')
+                self.assertEqual(menu.launcher_status({}), dict(version=1, state=reason))
+                rows = menu.manifest(slots=True).splitlines()
+                self.assertEqual(rows[0], b'0 1 27')
+                self.assertTrue(all(row.startswith(b'saved 0 1 ') for row in rows[-4:]))
+                self.assertEqual(set(self.file.parent.iterdir()), before)
+                self.assertEqual(menu.choose('load 4'), ('map0_0', '1'))
+                self.assertEqual(self.file.read_bytes(), data)
+                self.assertEqual(menu.launcher_choice('new', 2, None), ('intro0', '2'))
+                copies = list(self.file.parent.glob('saved-*.sp'))
+                self.assertIn(data, [f.read_bytes() for f in copies])
+                self.assertEqual((self.home/'slot-4/campaign-local/current.sp').read_bytes(), valid)
+        self.assertEqual(self.marker.read_bytes(), b'untouched')
+
+    def test_window_save_list_preserves_continue(self):
+        buttons = {s.name: '@LABEL' for s in self.stages if s.page and s.level != 1}
+        stock = (None, {}, {}, self.stages, IDENTITY)
+        with patch.object(window, 'labels', return_value=(['@LABEL']*23, buttons)), \
+             patch.object(progress, 'replies', return_value={}):
+            menu = window.Campaign(BUILD, self.home, stock)
+        menu.choose('new 1')
+        menu.advance('intro0', 'map0_0', '1')
+        active = self.file.read_bytes()
+        # The last chapter can link directly to the level instead of its film.
+        buttons['map9_0'] = buttons.pop('intro9')
+        self.assertEqual(menu.level_index('map9_0'), list(buttons).index('map9_0'))
+        self.assertEqual(len(menu.manifest().splitlines()), 61)
+        self.assertEqual(menu.manifest(slots=True).splitlines()[-4:], [b'empty']*4)
+        one = self.home/'slot-1'
+        progress.profile(BUILD, one, self.stages, IDENTITY, 'new', skill=3)
+        progress.profile(BUILD, one, self.stages, IDENTITY, 'complete', 'intro0')
+        with self.assertRaises(ValueError):
+            menu.choose('load 1')  # No checkpoint yet.
+        script = sweep.script_input({'maps/map0_0.gsc': b'main() { wait .05; savegame("here"); wait .1; }'})
+        status = progress.profile(BUILD, one, self.stages, IDENTITY)
+        payload = progress.settings(self.stages, status) + script
+        result = save_sweep.worker(BUILD, one, 'map0_0', payload, 'profile', '.', identity=IDENTITY)
+        self.assertIn('saved 1 1', save_sweep.lines(result))
+        with patch.object(window, 'labels', return_value=(['@LABEL']*23, buttons)), \
+             patch.object(progress, 'replies', return_value={}):
+            saved = window.Campaign(BUILD, one, stock)
+        slot = one/'campaign-local/current.sp'
+        first = 1750000000123456000
+        os.utime(slot, ns=(first, first))
+        info = saved.launcher_status({})
+        self.assertTrue(info['checkpoint'])
+        for action, index in (('new', None), ('select', 0)):
+            with self.assertRaises(ValueError):
+                saved.launcher_choice(action, 0, index)
+            with self.assertRaises(ValueError):
+                saved.launcher_choice(action, 0, index, info['revision']-1)
+            self.assertEqual(saved.launcher_status({}), info)
+        self.assertRegex(menu.manifest(slots=True).splitlines()[-4], rb'^saved 0 3 [0-9]+$')
+        self.assertEqual(menu.choose('load 1'), ('map0_0', '3'))
+        self.assertEqual(menu.loading, one)
+        self.assertEqual(self.file.read_bytes(), active)
+        self.assertEqual(menu.choose('continue'), ('map0_0', '1'))
+        self.assertIsNone(menu.loading)
+        for choice in ('load 0', 'load 5', 'load ../1', 'load 2', 'load 1;quit'):
+            with self.assertRaises(ValueError):
+                menu.choose(choice)
+        # Two different checkpoints can share the time displayed by the launcher.
+        later = first + 500000000
+        os.utime(slot, ns=(later, later))
+        updated = saved.launcher_status({})
+        self.assertEqual(updated['saved'], info['saved'])
+        before = slot.read_bytes()
+        with self.assertRaisesRegex(ValueError, 'checkpoint changed'):
+            saved.launcher_choice('new', 0, None, info['revision'])
+        self.assertEqual(slot.read_bytes(), before)
+        self.assertEqual(saved.launcher_choice('new', 0, None, updated['revision']), ('intro0', '0'))
+        self.assertFalse(saved.launcher_status({})['checkpoint'])
+        slot.write_bytes(slot.read_bytes()[:-1])
+        self.assertEqual(menu.manifest(slots=True).splitlines()[-4], b'damaged')
+        with self.assertRaises(ValueError):
+            menu.choose('load 1')
+        self.assertIsNone(menu.loading)
+        self.assertEqual(self.file.read_bytes(), active)
+        linked = self.home/'slot-2'
+        linked.rmdir()
+        linked.symlink_to(one, target_is_directory=True)
+        self.assertEqual(menu.manifest(slots=True).splitlines()[-3], b'damaged')
+        with self.assertRaises(ValueError):
+            menu.choose('load 2')
+        self.assertEqual(self.file.read_bytes(), active)
+
+    def test_window_difficulty_restarts_the_current_level(self):
+        stock = (None, {}, {}, self.stages, IDENTITY)
+        with patch.object(window, 'labels', return_value=([], {})), \
+             patch.object(progress, 'replies', return_value={}):
+            menu = window.Campaign(BUILD, self.home, stock)
+        with self.assertRaises(ValueError):
+            menu.choose('difficulty 1')
+        self.assertFalse(self.file.exists())
+        self.assertEqual(menu.choose('new 3'), ('intro0', '3'))
+        before = self.file.read_bytes()
+        with self.assertRaises(ValueError):
+            menu.choose('difficulty 1')
+        self.assertEqual(self.file.read_bytes(), before)
+        self.call('complete', 'intro0')
+        # The first level has no separate button. Do not replay its briefing.
+        self.assertEqual(menu.choose('difficulty 2'), ('map0_0', '2'))
+        self.call('complete', 'map0_0')
+        for skill in (1, 0, 3, 2):
+            self.assertEqual(menu.choose(f'difficulty {skill}'), ('map0_1', str(skill)))
+            self.assertIn('stage map0_0 1 3', self.call())
+        before = self.file.read_bytes()
+        for bad in ('difficulty -1', 'difficulty 4', 'difficulty 1 map0_0', 'difficulty 2;quit'):
+            with self.assertRaises(ValueError):
+                menu.choose(bad)
+            self.assertEqual(self.file.read_bytes(), before)
+        self.assertEqual(self.marker.read_bytes(), b'untouched')
 
     def test_window_choices_and_checkpoint_ownership(self):
         # The first button of a chapter selects its introduction.
@@ -175,23 +374,36 @@ class ProgressTests(unittest.TestCase):
         self.assertIn('stage map0_0 1 3', self.call())
 
     def test_training_choice_during_a_checkpoint(self):
-        self.call('select', 'map0_0', 0)
+        # Some missions branch on the name, others on the numeric setting.
+        # Exercise each value on entry and as a change from a different one.
+        for skill in range(4):
+            with self.subTest(skill=skill):
+                self.check_training_choice((skill + 1) % 4, skill)
+
+    def check_training_choice(self, initial, skill):
+        names = (b'easy', b'medium', b'hard', b'fu')
+        self.call('select', 'map0_0', initial)
         script = sweep.script_input({'maps/map0_0.gsc': b"""
+            check_skill(number, name) {
+                if (getcvarint("g_gameskill") != number) wrong_dvar();
+                if (getdifficulty() != name) wrong_skill();
+            }
             main() {
-                if (getdifficulty() != "easy") wrong_initial();
+                check_skill(%d, "%s");
                 level.player openmenu("invert_axis1");
                 level.player waittill("menuresponse", menu, reply);
                 if (reply != "try_invert") bad_choice();
                 level.player openmenu("moscow_difficulty");
                 savegame("prompt");
                 level.player waittill("menuresponse", menu, reply);
-                if (reply != "choose_skill" || getdifficulty() != "fu") wrong_skill();
+                if (reply != "choose_skill") bad_choice();
+                check_skill(%d, "%s");
                 savegame("new_skill");
                 wait .1;
-                if (getcvarint("g_gameskill") != 3) wrong_dvar();
+                check_skill(%d, "%s");
                 missionsuccess("map0_1", false);
             }
-        """})
+        """ % (initial, names[initial], skill, names[skill], skill, names[skill])})
         def run(route):
             settings = progress.settings(self.stages, self.call('restart'))
             choices = bytes([1, 2, 2, 1, 3, 4, 5, 6, 7, 8])
@@ -201,18 +413,18 @@ class ProgressTests(unittest.TestCase):
         before = save_sweep.lines(run('y'))
         self.assertIn('prompt moscow_difficulty', before)
         self.assertIn('saved 1 1', before)
-        self.assertIn('profile map0_0 0 0 1', self.call('continue'))
-        after = save_sweep.lines(run('4..'))
+        self.assertIn(f'profile map0_0 {initial} 0 1', self.call('continue'))
+        after = save_sweep.lines(run(f'{skill + 1}..'))
         self.assertIn('restored 1', after)
         self.assertIn('saved 2 1', after)
-        self.assertIn('profile map0_0 3 0 2', self.call('continue'))
+        self.assertIn(f'profile map0_0 {skill} 0 2', self.call('continue'))
         final = save_sweep.lines(run('..'))
         self.assertIn('restored 2', final)
-        self.assertIn('difficulty 3', final)
+        self.assertIn(f'difficulty {skill}', final)
         self.assertIn('outcome success map0_1', final)
         self.assertEqual(save_sweep.frames(after)[1:], save_sweep.frames(final))
-        self.assertIn('selected map0_1 3 0', self.call('complete', 'map0_0'))
-        self.assertIn('stage map0_0 1 4', self.call())
+        self.assertIn(f'selected map0_1 {skill} 0', self.call('complete', 'map0_0'))
+        self.assertIn(f'stage map0_0 1 {skill + 1}', self.call())
 
     def test_direct_session_has_unplayed_levels(self):
         script = sweep.script_input({'maps/demo.gsc': b"""

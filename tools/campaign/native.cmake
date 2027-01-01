@@ -26,6 +26,8 @@ function(campaign_native_client)
   list(APPEND sources "${dir}/briefing_audio.c")
   list(FILTER sources EXCLUDE REGEX "/PC/win32/snd_driver[.]c$")
   list(APPEND sources "${dir}/briefing_driver.c")
+  list(FILTER sources EXCLUDE REGEX "/PC/snd[.]c$")
+  list(APPEND sources "${dir}/sound_clock.c")
   # Count elapsed time, not the driver's submitted buffers. The latter
   # include queued sound and stop advancing during a silent film tail.
   list(FILTER sources EXCLUDE REGEX "/PC/win32/cinematics[.]c$")
@@ -50,7 +52,7 @@ function(campaign_native_client)
     "${dir}/drive.c" "${dir}/drive_view.c" "${dir}/drive_events.c"
     "${dir}/entry.c" "${dir}/client.c" "${dir}/scene.c" "${dir}/host.c"
     "${dir}/player.c" "${dir}/world.c" "${dir}/collision.c" "${dir}/unarmed.c"
-    "${dir}/rig.c" "${dir}/arms.c" "${dir}/overlay.c" "${dir}/window_menu.c" "${dir}/briefing.c" "${dir}/inventory.c" "${dir}/nav_collision.c" "${dir}/nav.c" "${dir}/nav_route.c")
+    "${dir}/rig.c" "${dir}/arms.c" "${dir}/overlay.c" "${dir}/window_menu.c" "${dir}/window_controls.c" "${dir}/briefing.c" "${dir}/inventory.c" "${dir}/nav_collision.c" "${dir}/nav.c" "${dir}/nav_route.c")
   target_sources(campaign_client PRIVATE "${dir}/calls_vehicle.c" "${dir}/vehicle_collision.c" "${dir}/vehicle_view.c" "${dir}/calls_mix.c" "${dir}/calls_streak.c" "${dir}/vehicle_terrain.c")
   set_property(SOURCE "${dir}/host.c" APPEND PROPERTY COMPILE_OPTIONS -std=gnu11)
   target_sources(campaign_client PRIVATE "${dir}/save.c" "${dir}/save_fields.c" "${dir}/save_world.c"
@@ -69,13 +71,19 @@ function(campaign_native_client)
     set_property(SOURCE src/platform/macos_threads.c src/Mac/DirectX_9/COpenGLVAO.c
       APPEND PROPERTY COMPILE_OPTIONS "$<$<STREQUAL:$<TARGET_PROPERTY:NAME>,campaign_client>:-fexceptions>")
   endif()
+  if(APPLE)
+    # Test bundles link with CMAKE_BUILD_WITH_INSTALL_RPATH=ON so the
+    # executable never searches the build machine for its VM or SDL.
+    set_target_properties(campaign_client PROPERTIES INSTALL_RPATH
+      "@executable_path/campaign;@executable_path/../../Helpers/CoD2 Game.app/Contents/Frameworks")
+  endif()
   if(NOT APPLE)
     file(STRINGS "${CMAKE_SOURCE_DIR}/RELEASE_VERSION" version LIMIT_COUNT 1)
     set_property(SOURCE "${dir}/entry.c" APPEND PROPERTY COMPILE_DEFINITIONS COD2_RELEASE_VERSION="${version}")
   endif()
   if(MINGW)
     target_sources(campaign_client PRIVATE "${dir}/windows_io.c")
-    target_link_options(campaign_client PRIVATE -Wl,--stack,16777216)
+    target_link_options(campaign_client PRIVATE -municode -Wl,--stack,16777216)
     add_custom_command(TARGET campaign_client POST_BUILD
       COMMAND "${CMAKE_COMMAND}" -E copy_if_different "$<TARGET_FILE:campaign_vm>"
               "$<TARGET_FILE_DIR:campaign_client>" VERBATIM)

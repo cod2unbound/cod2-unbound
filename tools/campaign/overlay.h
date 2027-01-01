@@ -2,6 +2,7 @@
 #define CAMPAIGN_OVERLAY_H
 #include "live.h"
 void SpOverlayInit(void);
+void SpSaveWarning(unsigned tick, int suspended);
 int SpPromptHit(SpPresentation *, int x, int y);
 int SpMenuInput(SpPresentation *, int);
 int SpPlaySounds(SpMission *, uint16_t *delays, int replay);
