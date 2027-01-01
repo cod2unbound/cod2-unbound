@@ -76,10 +76,20 @@ active = subprocess.run([*compile_entry(adapter_path), '-E', '-P', str(ROOT / ad
 
 # CG_DrawFollow uses the production CoD2x name sanitizer. Keep its real
 # implementation in the fixture instead of replacing it with a test stub.
-text_codes = (ROOT / 'src/PC/server_mp/cod2x_server.c').read_text()
+# The file holds one filter for each CoD2x release; take the one this build uses.
+# The Original edition has no such filter.
 text_codes_path = output / 'text_codes.c'
-text_codes_path.write_text('#include <stddef.h>\n' + ''.join(
-    function(text_codes, name) for name in ('SV_Cod2xIsStyleCode', 'SV_Cod2xStripTextCodes')))
+text_codes = '#include <stddef.h>\n'
+if '-DCOD2_CODX=1' in flags:
+    server_path = 'src/PC/server_mp/cod2x_server.c'
+    active = subprocess.run([*compile_entry(server_path), '-E', '-P', str(ROOT / server_path)],
+                            cwd=ROOT, check=True, capture_output=True, text=True).stdout
+    if '-DCOD2_CODX_147=1' in flags:
+        text_codes += '#include "PC/qcommon/cod2x_text147.h"\n'
+    else:
+        text_codes += function(active, 'SV_Cod2xIsStyleCode')
+    text_codes += function(active, 'SV_Cod2xStripTextCodes')
+text_codes_path.write_text(text_codes)
 
 sanitize = ['-UNDEBUG', '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
             '-fno-omit-frame-pointer', '-ffunction-sections', '-fdata-sections']

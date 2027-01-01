@@ -49,9 +49,15 @@ if cod2x:
     # The real text-code filter, so that a name in the kill line is checked as a player reads it.
     sys.path.insert(0, str(ROOT / 'tools/fidelity'))
     from spotcheck_reverb import extract_function
-    text = (ROOT / 'src/PC/server_mp/cod2x_server.c').read_text()
-    (output / 'events_text.h').write_text('\n'.join(
-        extract_function(text, name) for name in ('SV_Cod2xIsStyleCode', 'SV_Cod2xStripTextCodes')))
+    # The file holds one filter for each CoD2x release; take the one this build uses.
+    server_path = 'src/PC/server_mp/cod2x_server.c'
+    text = subprocess.run([*compile_entry(server_path), '-E', '-P', str(ROOT / server_path)],
+                          cwd=ROOT, check=True, capture_output=True, text=True).stdout
+    if '-DCOD2_CODX_147=1' in events_flags:
+        code = '#include "PC/qcommon/cod2x_text147.h"\n'
+    else:
+        code = extract_function(text, 'SV_Cod2xIsStyleCode') + '\n'
+    (output / 'events_text.h').write_text(code + extract_function(text, 'SV_Cod2xStripTextCodes'))
 # Compile the unchanged real translation-unit command before assertion-enabled
 # source inclusion; no flags or outputs in the caller's build are modified.
 subprocess.run([*events_flags, '-c', str(ROOT / events_path), '-o', str(output / 'events-production.o')],
