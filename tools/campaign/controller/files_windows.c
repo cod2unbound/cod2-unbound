@@ -40,7 +40,7 @@ static int Resolve(wchar_t *path, wchar_t *out, int parent)
         if (!parent || (reason != ERROR_PATH_NOT_FOUND && reason != ERROR_FILE_NOT_FOUND)) return 0;
         wchar_t *p = wcsrchr(path, L'\\');
         if (!p || !p[1]) return 0;
-        if (p == path+6) ++p; /* Keep the extended drive root intact. */
+        if (p == path+(path[1] == L':' ? 2 : 6)) ++p; /* Keep the drive root intact. */
         *p = 0;
     }
 }
@@ -48,8 +48,8 @@ static int Resolve(wchar_t *path, wchar_t *out, int parent)
 int SpRoots(const char *game, const char *output)
 {
     wchar_t a[SP_PATH], b[SP_PATH], x[SP_PATH], y[SP_PATH];
-    if (!SpAbsolute(game) || !SpAbsolute(output) || !SpDiskPath(a, SP_PATH, game) ||
-        !SpDiskPath(b, SP_PATH, output) ||
+    if (!SpAbsolute(game) || !SpAbsolute(output) || !SpFolderPath(a, SP_PATH, game) ||
+        !SpFolderPath(b, SP_PATH, output) ||
         wcslen(b)+23 > 980) return 0;
     if (!Resolve(a, x, 0) || !Resolve(b, y, 1)) return 0;
     size_t n = wcslen(x);
@@ -59,8 +59,8 @@ int SpRoots(const char *game, const char *output)
 int SpEnsureDirectory(const char *path)
 {
     wchar_t wide[SP_PATH];
-    if (!SpAbsolute(path) || !SpDiskPath(wide, SP_PATH, path)) return 0;
-    for (wchar_t *p = wide+7;; ++p) {
+    if (!SpAbsolute(path) || !SpFolderPath(wide, SP_PATH, path)) return 0;
+    for (wchar_t *p = wide+(wide[1] == L':' ? 3 : 7);; ++p) {
         if (*p != L'\\' && *p) continue;
         wchar_t next = *p;
         *p = 0;
@@ -154,6 +154,7 @@ int SpWriteLocal(const char *path, const void *bytes, size_t size)
     if (!SpDiskPath(wide, SP_PATH, path) || wcslen(wide)+32 >= SP_PATH || size > UINT32_MAX) return 0;
     for (unsigned i = 0; i < 128; ++i) {
         swprintf(tmp, SP_PATH, L"%ls.%lu.%u.tmp", wide, GetCurrentProcessId(), i);
+        if (!SpExtendPath(tmp, SP_PATH, 0)) return 0;
         HANDLE h = CreateFileW(tmp, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
         if (h == INVALID_HANDLE_VALUE) {
             if (GetLastError() == ERROR_FILE_EXISTS) continue;
@@ -175,7 +176,7 @@ int SpNewRun(SpPath run, const char *output)
     for (unsigned i = 0; i < 128; ++i) {
         char name[64];
         snprintf(name, sizeof(name), "campaign-%lu-%lu-%u", GetCurrentProcessId(), GetTickCount(), i);
-        if (!SpJoin(run, output, name) || !SpDiskPath(wide, SP_PATH, run)) return 0;
+        if (!SpJoin(run, output, name) || !SpFolderPath(wide, SP_PATH, run)) return 0;
         if (CreateDirectoryW(wide, NULL)) return 1;
         if (GetLastError() != ERROR_ALREADY_EXISTS) return 0;
     }
@@ -198,7 +199,7 @@ void SpCollectRuns(const char *output)
     FindClose(list);
 }
 
-static void Retire(wchar_t *path, unsigned depth)
+static void Retire(const wchar_t *path, unsigned depth)
 {
     size_t n = wcslen(path);
     if (depth > 32 || n+MAX_PATH+2 >= SP_PATH) return;
@@ -206,20 +207,25 @@ static void Retire(wchar_t *path, unsigned depth)
                            OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, NULL);
     if (h == INVALID_HANDLE_VALUE) return;
     if (!Plain(h, 1)) { CloseHandle(h); return; }
-    wcscpy(path+n, L"\\*");
+    wchar_t child[SP_PATH];
+    wcscpy(child, path);
+    wcscpy(child+n, L"\\*");
     WIN32_FIND_DATAW entry;
-    HANDLE list = FindFirstFileW(path, &entry);
+    HANDLE list = FindFirstFileW(child, &entry);
     if (list != INVALID_HANDLE_VALUE) {
         do {
             if (!wcscmp(entry.cFileName, L".") || !wcscmp(entry.cFileName, L"..")) continue;
-            wcscpy(path+n+1, entry.cFileName);
-            if (!(entry.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) DeleteFileW(path);
-            else if (entry.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) RemoveDirectoryW(path);
-            else Retire(path, depth+1);
+            int folder = !!(entry.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY);
+            wcscpy(child, path);
+            child[n] = L'\\';
+            wcscpy(child+n+1, entry.cFileName);
+            if (!SpExtendPath(child, SP_PATH, folder)) continue;
+            if (!folder) DeleteFileW(child);
+            else if (entry.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) RemoveDirectoryW(child);
+            else Retire(child, depth+1);
         } while (FindNextFileW(list, &entry));
         FindClose(list);
     }
-    path[n] = 0;
     CloseHandle(h);
     RemoveDirectoryW(path);
 }
@@ -228,5 +234,5 @@ void SpRetireRun(const char *run)
 {
     const char *leaf = strrchr(run, '/');
     wchar_t wide[SP_PATH];
-    if (leaf && !strncmp(leaf, "/campaign-", 10) && SpDiskPath(wide, SP_PATH, run)) Retire(wide, 0);
+    if (leaf && !strncmp(leaf, "/campaign-", 10) && SpFolderPath(wide, SP_PATH, run)) Retire(wide, 0);
 }

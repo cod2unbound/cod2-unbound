@@ -52,7 +52,7 @@ int SpListPacks(const char *main, SpPackName *names, unsigned *numbered, int *en
 {
 #ifdef _WIN32
     wchar_t wide[4096];
-    if (!SpDiskPath(wide, 4096, main)) return 0;
+    if (!SpFolderPath(wide, 4096, main)) return 0;
     _WDIR *dir = _wopendir(wide);
 #else
     DIR *dir = opendir(main);

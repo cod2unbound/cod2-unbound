@@ -29,7 +29,7 @@ int SpRun(const char *client, const char *game, const char *home, const SpBuffer
 {
     wchar_t exe[SP_PATH], data[SP_PATH], dir[SP_PATH], command[4*SP_PATH + 8];
     if (input->failed || !SpDiskPath(exe, SP_PATH, client) || !SpWide(data, game) ||
-        !SpDiskPath(dir, SP_PATH, home) ||
+        !SpFolderPath(dir, SP_PATH, home) ||
         wcschr(exe, L'"') || wcschr(data, L'"')) return 2;
     /* A trailing backslash inside quotes needs a second backslash,
        including for a drive root such as D:\. */

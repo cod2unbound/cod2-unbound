@@ -41,9 +41,29 @@ int main(int argc, char **argv)
 #ifdef _WIN32
     _setmode(_fileno(stdin), _O_BINARY);
     _setmode(_fileno(stdout), _O_BINARY);
+    wchar_t module[4096], working[4096];
+    char boundary[261] = "C:\\";
+    for (int n = 247; n <= 260; n++) {
+        memset(boundary+3, 'a', n-3);
+        boundary[n] = 0;
+        if (!SpDiskPath(module, 4096, boundary) || !SpFolderPath(working, 4096, boundary) ||
+            (module[0] == L'\\') != (n >= 260) || (working[0] == L'\\') != (n >= 248))
+            return 114;
+    }
+    if (!GetModuleFileNameW(NULL, module, 4096) ||
+        (wcslen(module) < MAX_PATH && !wcsncmp(module, L"\\\\?\\", 4)) ||
+        (strlen(argv[0]) < MAX_PATH && !strncmp(argv[0], "\\\\?\\", 4))) {
+        fputs("Unexpected extended executable name\n", stderr);
+        return 112;
+    }
     if (!SpEnterRun(SpPathEnv("COD2_CAMPAIGN_HOME"))) {
         fprintf(stderr, "Working directory error %lu\n", GetLastError());
         return 111;
+    }
+    if (!GetCurrentDirectoryW(4096, working) ||
+        (wcslen(working) < 248 && !wcsncmp(working, L"\\\\?\\", 4))) {
+        fputs("Unexpected extended working directory\n", stderr);
+        return 113;
     }
 #else
     struct sigaction action;

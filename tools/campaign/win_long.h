@@ -6,17 +6,25 @@
 #include <windows.h>
 #include <wchar.h>
 
-static inline int SpDiskPath(wchar_t *out, int capacity, const char *path)
+/* Keep ordinary paths in argv, the current directory and module names.
+   Recheck after appending a leaf, which can itself cross the limit. */
+static inline int SpExtendPath(wchar_t *path, size_t capacity, int folder)
 {
-    int absolute = SpAbsolute(path);
-    int prefix = absolute ? 4 : 0;
-    if (capacity <= prefix || !MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1,
-                                                   out+prefix, capacity-prefix)) return 0;
-    if (absolute) {
-        wmemcpy(out, L"\\\\?\\", 4);
-        for (wchar_t *p = out+4; *p; ++p) if (*p == L'/') *p = L'\\';
+    size_t n = wcslen(path);
+    if (n < (folder ? MAX_PATH-12 : MAX_PATH) || path[1] != L':') return 1;
+    if (n+4 >= capacity) return 0;
+    wmemmove(path+4, path, n+1);
+    wmemcpy(path, L"\\\\?\\", 4);
+    return 1;
+}
+
+static inline int SpDiskName(wchar_t *out, int capacity, const char *path, int folder)
+{
+    if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, out, capacity)) return 0;
+    if (SpAbsolute(path)) {
+        for (wchar_t *p = out; *p; ++p) if (*p == L'/') *p = L'\\';
         /* Extended names bypass the normal resolution of dot components. */
-        const wchar_t *part = out+7;
+        const wchar_t *part = out+3;
         for (;;) {
             const wchar_t *end = wcschr(part, L'\\');
             size_t length = end ? (size_t)(end-part) : wcslen(part);
@@ -24,14 +32,25 @@ static inline int SpDiskPath(wchar_t *out, int capacity, const char *path)
             if (!end) break;
             part = end+1;
         }
+        return SpExtendPath(out, capacity, folder);
     }
     return 1;
+}
+
+static inline int SpDiskPath(wchar_t *out, int capacity, const char *path)
+{
+    return SpDiskName(out, capacity, path, 0);
+}
+
+static inline int SpFolderPath(wchar_t *out, int capacity, const char *path)
+{
+    return SpDiskName(out, capacity, path, 1);
 }
 
 static inline int SpEnterRun(const char *home)
 {
     wchar_t path[4096];
-    if (!SpAbsolute(home) || !SpDiskPath(path, 4096, home)) return 0;
+    if (!SpAbsolute(home) || !SpFolderPath(path, 4096, home)) return 0;
     if (SetCurrentDirectoryW(path)) return 1;
     if (GetLastError() != ERROR_FILENAME_EXCED_RANGE) return 0;
     /* A longPathAware process still needs system policy to allow a

@@ -39,6 +39,8 @@ static void Leaf(const SaveDir *dir, const char *name, wchar_t *path)
     *p++ = L'\\';
     while (*name) *p++ = *name++;
     *p = 0;
+    /* Directory caps the base at 980, leaving space for the prefix. */
+    SpExtendPath(path, 1024, 0);
 }
 
 static int Directory(SaveDir *dir, const char *home, int create)
@@ -46,7 +48,7 @@ static int Directory(SaveDir *dir, const char *home, int create)
     *dir = (SaveDir){INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE, {0}};
     errno = EIO;
     wchar_t root[1024];
-    if (!SpDiskPath(root, 1024, home)) return 0;
+    if (!SpFolderPath(root, 1024, home)) return 0;
     DWORD length;
     if (SpAbsolute(home)) {
         length = (DWORD)wcslen(root);
@@ -56,6 +58,7 @@ static int Directory(SaveDir *dir, const char *home, int create)
     dir->root = Pin(dir->path);
     if (!Plain(dir->root, 1)) goto fail;
     wcscat(dir->path, L"\\campaign-local");
+    if (!SpExtendPath(dir->path, 1024, 1)) goto fail;
     if (create && !CreateDirectoryW(dir->path, NULL) && GetLastError() != ERROR_ALREADY_EXISTS)
         goto fail;
     dir->folder = Pin(dir->path);
