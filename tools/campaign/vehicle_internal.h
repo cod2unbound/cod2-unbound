@@ -10,6 +10,7 @@ typedef struct {
     char name[64], kind[32], weapon[64];
     float left, right, up, down, traverse;
     float maximum, acceleration, turn, scroll, shift;
+    float collisionDamage, collisionSpeed;
     char sound[6][64];
     unsigned protection;
 } VehicleDef;
@@ -70,6 +71,7 @@ float VehicleScriptSpeed(const Vehicle *);
 int Drive(Fleet *, Vehicle *);
 void VehicleRouteSlope(Fleet *, Vehicle *, SpPose *);
 int DamageStep(Fleet *, Vehicle *);
+int VehicleTouch(Fleet *, Vehicle *, const SpPose *, SpVehiclePush);
 int VehicleHealth(Fleet *, Vehicle *);
 const float *VehicleTag(Fleet *, SpId, const char *);
 void LocalPoint(const SpPose *, const float *, float *);

@@ -236,6 +236,7 @@ static int RunMap(char **argv)
 
     SpVehicleGroundProvider(VehicleTerrain);
     SpVehicleContactProvider(CallsVehicleContacts);
+    SpVehiclePushProvider(VehiclePush);
 #ifdef SP_BROWSER
     extern int SpBrowserOpen(const dheader_t *, int);
     return SpBrowserOpen(map, length);

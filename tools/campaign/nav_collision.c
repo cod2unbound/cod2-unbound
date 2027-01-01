@@ -1,5 +1,6 @@
 #include "probe.h"
 #include "nav.h"
+#include "vehicle.h"
 
 extern clipMap_t cm;
 extern int CM_BoxTrace(trace_t *, const float *, const float *, const float *, const float *,
@@ -74,7 +75,7 @@ static int Feet(Obstacles *list, const float *mark, float *feet, int mask)
     return 1;
 }
 
-/* Return 1 for the world and 2 for a live solid brush. Sight positions
+/* Return 1 for the world, 2 for a brush or NAV_HIT_VEHICLE. Sight positions
    are already at eye level. The graph audit tests raw authored links. */
 static int Trace(void *context, const float *from, const float *to, int stance)
 {
@@ -83,6 +84,7 @@ static int Trace(void *context, const float *from, const float *to, int stance)
     int airborne = stance & NAV_AIR;
     int climb = stance & NAV_CLIMB;
     int step = stance & NAV_STEP;
+    int walking = stance & NAV_WALK;
     int mask = (stance & NAV_PLAYER) || !list->graph->groundMarks ? NAV_PLAYER_MASK : NAV_SOLDIER_MASK;
     if (!(stance & NAV_ANY)) mask = NavRayMask(stance);
     stance &= NAV_ANY;
@@ -108,6 +110,16 @@ static int Trace(void *context, const float *from, const float *to, int stance)
     }
     if (Hit(&hit))
         return 1;
+    /* A vehicle can cross a link and leave between two steps. Keep
+       its current position out of the graph's cached clearance. */
+    if (walking && stance && mask == NAV_SOLDIER_MASK) {
+        SpWorld *w = list->world;
+        for (unsigned j = 0; j < w->traceCount; ++j) {
+            SpBody *b = w->bodies+w->traceSlots[j];
+            if (b->solid && !b->brush && VehicleClip(w,b->id,(SpId){0},&hit,
+                    from,to,mins,maxs,mask)) return NAV_HIT_VEHICLE;
+        }
+    }
     if (!Brushes(list,&hit,from,to,mins,maxs,mask,stance,1)) return 0;
     /* A low step can belong to a solid script brush just as it can to
        the world. Check the same raised hull against all brushes. */

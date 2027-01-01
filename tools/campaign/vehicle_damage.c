@@ -36,7 +36,50 @@ int VehicleHealth(Fleet *f, Vehicle *v)
         unsigned long num = strtoul(brush+1,&end,10);
         if (!num || num > 65535 || *end) continue;
         v->hull = (unsigned)num;
+        b->contents = 0x00800000;
+        b->solid = 1;
+        SpIndexCollider(w,v->id.slot);
         break;
+    }
+    return 1;
+}
+
+/* Test the actual move, including a final partial step at a stop.
+   Neither a linked passenger nor a non-clipping actor is a pedestrian. */
+int VehicleTouch(Fleet *f, Vehicle *v, const SpPose *old, SpVehiclePush push)
+{
+    SpWorld *w = f->world;
+    SpHost *h = w->host;
+    SpPose next = VehicleBody(f,v->id);
+    float dx = next.origin[0]-old->origin[0], dy = next.origin[1]-old->origin[1];
+    if (!dx && !dy && next.origin[2] == old->origin[2] && next.angles[1] == old->angles[1]) return 1;
+    float distance = hypotf(dx,dy);
+    float full = v->def->collisionSpeed*INCHES_PER_MPH*STEP_SECONDS;
+    float damage = full > 0 ? v->def->collisionDamage*fminf(1,distance/full) : 0;
+    unsigned count = f->squad ? f->squad->count : 0;
+    for (unsigned i = 0; i <= count; ++i) {
+        SpSoldier *a = i ? f->squad->soldiers+i-1 : NULL;
+        SpId id = a ? a->agent.who : h->entities[0].pose.id;
+        SpBody *b = SpBodyFor(w,id);
+        if (!b || b->dead || (a && (!id.slot || a->noclip || !(b->contents & 0x02000000)))) continue;
+        SpEntity *e = h->entities+id.slot;
+        if (SpResolve(h,e->parent)) continue;
+        int stance = a ? a->stance : w->playerStance == 1 ? NAV_PRONE :
+                     w->playerStance == 2 ? NAV_CROUCH : NAV_STAND;
+        int height = stance == NAV_PRONE ? 30 : stance == NAV_CROUCH ? 50 : a ? 72 : 70;
+        float x = e->pose.origin[0]-old->origin[0], y = e->pose.origin[1]-old->origin[1];
+        int touched = push(w,v->hull,old,&next,&e->pose,height);
+        if (!touched || b->damageable < 0 || (a && ActorProtected(f->squad,a))) continue;
+        /* Side contact still moves the body. Frontal hits scale with
+           closing speed and the angle from the vehicle's path. */
+        float length = distance*hypotf(x,y);
+        float dot = length > 0 ? (dx*x+dy*y)/length : 0;
+        int amount = 0;
+        if (touched < 0) amount = b->health;
+        else if (dot > .8f && damage > 0)
+            amount = stance == NAV_PRONE ? b->health : (int)(damage*(5*fminf(dot,1)-4));
+        if (amount <= 0) continue;
+        if (a ? !ActorDamageBy(f->squad,a,amount,v->id) : !SpHurtBy(w,id,amount,v->id)) return 0;
     }
     return 1;
 }

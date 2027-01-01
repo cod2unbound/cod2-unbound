@@ -24,6 +24,31 @@ def run(records, body, extra=b'', actors=False):
 
 
 class Vehicles(unittest.TestCase):
+    def test_moving_vehicle_contacts(self):
+        data = (b'classname\0script_vehicle\0model\0truck\0vehicletype\0demo\0targetname\0moving\0\0'
+                b'classname\0script_vehicle_collmap\0targetname\0truck\0model\0*3\0\0'
+                b'classname\0info_vehicle_node\0targetname\0end\0origin\x00100 0 0\0\0')
+        base = f'entities {len(data)}\n'.encode() + data + b'vehicle demo 4_wheel 10 0 90 0 0 0 0 0 -\n'
+        script = sweep.script_input({'maps/demo.gsc': b"""
+            main() {
+                v = getent("moving","targetname");
+                v setmodel("truck_damaged");
+                v attachpath(getvehiclenode("end","targetname"));
+                v startpath();
+                wait 1;
+            }
+        """})
+        impact = b'impact demo 80 20\n'
+        for case in ('miss','side','front','wall','prone','hidden','ghost','passenger'):
+            with self.subTest(case=case):
+                result = subprocess.run([BUILD/'campaign_vehicle_clip_test',case],
+                                        input=base+impact+script,capture_output=True,timeout=10)
+                self.assertEqual(result.returncode,0,(result.stdout,result.stderr))
+        for bad in (b'impact demo -1 20\n',b'impact demo 80 nan\n',b'impact other 80 20\n'):
+            result = subprocess.run([BUILD/'campaign_script','maps/demo'],input=base+bad+script,
+                                    capture_output=True,timeout=10)
+            self.assertNotEqual(result.returncode,0)
+
     def test_scripted_flyover_fires_along_limited_barrel(self):
         rows = [dict(classname='info_player_start', origin='0 300 0'),
                 dict(classname='node_pathnode', origin='0 0 0'),
