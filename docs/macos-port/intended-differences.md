@@ -2858,3 +2858,11 @@ outstanding reliable messages and writes the packet before painting. This
 keeps slow drawing out of the server's reply deadline. Other console
 commands, waits, close scripts and responses that need console parsing
 keep their normal order and timing. Demo playback sends no early reply.
+
+## Large downloads
+
+The multiplayer download screen uses wide products for the percentage,
+the fraction of a gigabyte and the estimated time left on every platform.
+The stock percentage wrapped at just over 20 MiB. At 136.21 of 169.84 MiB
+a native client showed 7% instead of 80%. The browser already used a wide
+percentage. The byte counts, units and rounding rules are unchanged.

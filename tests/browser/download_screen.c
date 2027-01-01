@@ -67,6 +67,16 @@ static void checkTransfer(int total, int count, const char *name, const char *co
     }
 }
 
+static void checkPercent(int total, int count, const char *name)
+{
+    legacy.cl_downloadSize = total;
+    legacy.cl_downloadCount = count;
+    legacy.cl_downloadTime = 0;
+    draws = 0;
+    UI_DisplayDownloadInfo("test.iwd", 320, 89, NULL, 0.5f);
+    assert(draws == 6 && !strcmp(rows[3].text, name));
+}
+
 int main(void)
 {
     checkTransfer(11886, 2048, "test.iwd (17%)",
@@ -75,6 +85,21 @@ int main(void)
                   "(8 EXE_KILOBYTE EXE_OF 11 EXE_KILOBYTE EXE_COPIED)", "2 EXE_KILOBYTE/EXE_SECONDS");
     checkTransfer(0, 4095, "test.iwd", "(3 EXE_KILOBYTE EXE_OF 0 EXE_BYTES EXE_COPIED)", NULL);
     checkTransfer(0, 4096, "test.iwd", "(4 EXE_KILOBYTE EXE_COPIED)", "1 EXE_KILOBYTE/EXE_SECONDS");
+    /* The displayed percentage used to wrap just above 20 MiB on native clients. */
+    const int mb = 1024 * 1024;
+    checkPercent(100 * mb, 20 * mb, "test.iwd (20%)");
+    checkPercent(100 * mb, 22 * mb, "test.iwd (22%)");
+    checkPercent(170 * mb, 136 * mb, "test.iwd (80%)");
+    checkPercent(178090148, 142826537, "test.iwd (80%)"); /* 136.21 of 169.84 MiB */
+    checkPercent(2000 * mb, 1900 * mb, "test.iwd (95%)");
+    assert(!strcmp(rows[5].text, "(1.85 EXE_GIGABYTE EXE_OF 1.95 EXE_GIGABYTE EXE_COPIED)"));
+
+    /* A large transfer after a long wait also overflows a 32-bit ETA product. */
+    legacy.cl_downloadTime = 100;
+    clockState.uiDC.realTime = 1800100;
+    draws = tleIndex = 0;
+    UI_DisplayDownloadInfo("test.iwd", 320, 89, NULL, 0.5f);
+    assert(draws == 7 && tleEstimates[0] == 95);
     printf("PASS download labels, counts and rate at scale %.2f and row spacing %.0f\n",
            expectedScale, spacing);
 }
