@@ -108,6 +108,8 @@ internal sealed class LinuxGameSession(LinuxProcessSupervisor processes, string 
                 request = studio.PrepareClientLaunch(request);
             }
             var plan = ClientPlan(request, binary);
+            // The start lease is held. Prepare only the private client home, never a server or the game data.
+            Cod2xFiles.Prepare(new LinuxCod2xStorage(home, request.DataPath), request.Edition, request.DataPath);
             reserving = true;
             return new Reservation(this, plan, lease, profile, studio, saveIntro,
                 request.Link is { Password.Length: > 0 } link ? link : null);
