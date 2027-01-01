@@ -222,7 +222,7 @@ def expand_project_includes(root, path, cache, stack=(), expanded_cache=None, cy
     return expanded
 
 
-def preprocess(root, path, mode, expanded=None, cache=None):
+def preprocess(root, path, mode, expanded=None, cache=None, *, windows=False):
     cache = {} if cache is None else cache
     source = expanded if expanded is not None else expand_project_includes(root, path, cache)
     prelude = '#include <float.h>\n#include <limits.h>\n'
@@ -233,8 +233,9 @@ def preprocess(root, path, mode, expanded=None, cache=None):
     rel = path.relative_to(root).as_posix()
     source = prelude + '\n' + source
     language = {'.m': 'objective-c', '.cpp': 'c++'}.get(path.suffix, 'c')
-    result = subprocess.run(['clang', '-E', '-x', language, '-DCOD2_X64=1', '-DCOD2_APPLE_SDK=1',
-                             '-D__APPLE__=1', '-D__aarch64__=1', '-D__arm64__=1',
+    platform = (['-U__APPLE__', '-D_WIN32=1', '-DCOD2_WINDOWS_NATIVE=1'] if windows else
+                ['-DCOD2_APPLE_SDK=1', '-D__APPLE__=1', '-D__aarch64__=1', '-D__arm64__=1'])
+    result = subprocess.run(['clang', '-E', '-x', language, '-DCOD2_X64=1', *platform,
                              *(['-DCOD2_CODX=1'] if mode == 'cod2x' else []),
                              *(['-DCOD2_CODX_147=1'] if mode == 'cod2x' and os.environ.get('COD2_CODX_147') == '1' else []),
                              '-'],
@@ -391,20 +392,21 @@ FACTORIES = {
 }
 
 
-def extract_source(root, mode):
+def extract_source(root, mode, *, windows_features=False):
     root = Path(root).resolve()
     settings, commands, dispatch = (collections.defaultdict(list) for _ in range(3))
     dynamic, unresolved = [], []
     font_calls, font_limits = [], set()
     include_cache = {}
     expanded_cache = {}
-    for path in native_sources(root, mode):
+    sources = ([root / 'src/PC/qcommon/cod2x_features.c'] if windows_features else native_sources(root, mode))
+    for path in sources:
         if not path.exists():
             continue
         expanded = expand_project_includes(root, path, include_cache, expanded_cache=expanded_cache)
         if not (CALL.search(expanded) or ANY_REGISTER.search(expanded) or path.name in ('g_cmds_mp.c', 'g_svcmds_mp.c')):
             continue
-        text, numbers = preprocess(root, path, mode, expanded, include_cache)
+        text, numbers = preprocess(root, path, mode, expanded, include_cache, windows=windows_features)
         text = strip_comments(text)
         rel = path.relative_to(root).as_posix()
         for m in ANY_REGISTER.finditer(text):
@@ -649,7 +651,32 @@ def generic_title(name):
 
 def build_catalog(root, revision, copy_path):
     facts = {mode: extract_source(root, mode) for mode in MODES}
-    authored = json.loads(Path(copy_path).read_text())
+    document = catalog_entries(facts, revision, json.loads(Path(copy_path).read_text()))
+    if os.environ.get('COD2_CODX_147') == '1':
+        document['windowsTiming'] = windows_timing(root)
+    return document
+
+
+def windows_timing(root):
+    # This one menu replaces two legacy Windows controls. Its affinity
+    # options also differ from the compatibility setting on the Mac.
+    facts = extract_source(root, 'cod2x', windows_features=True)
+    names = {'com_timerresolution', 'com_timerresolutionvalue', 'com_affinity', 'com_priority',
+             'com_framesleeptype', 'ui_fpstune'}
+    if names - facts['settings'].keys() or 'fpstune' not in facts['commands']:
+        raise CatalogError('missing Windows timing controls')
+    if {'com_autoaffinity', 'r_autopriority'} & facts['settings'].keys():
+        raise CatalogError('legacy Windows timing controls still registered')
+    empty = dict(settings={}, commands={}, dispatchCommands={}, dynamicRegistrations=[])
+    controls = dict(empty, settings={name: facts['settings'][name] for name in names},
+                    commands={'fpstune': facts['commands']['fpstune']})
+    fragment = catalog_entries({'stock': empty, 'cod2x': controls}, '', {})
+    for row in fragment['settings'] + fragment['commands']:
+        row['group'] = 'frame'
+    return {key: fragment[key] for key in ('settings', 'commands')}
+
+
+def catalog_entries(facts, revision, authored):
     allowed_copy = {'title', 'summary', 'details', 'group', 'guided', 'control', 'bindable', 'menuLabel', 'menuExposed', 'effectSources', 'runtimeNotes'}
     for plural in ('settings', 'commands'):
         actual_names = set().union(*(set(facts[m][plural]) | (set(facts[m]['dispatchCommands']) if plural == 'commands' else set()) for m in MODES))
@@ -731,6 +758,9 @@ def main():
             doc = json.loads(args.catalog.read_text())
             facts = extract_source(args.source_root, args.mode)
             errors = coverage_errors(doc, facts, args.mode)
+            if args.mode == 'cod2x' and os.environ.get('COD2_CODX_147') == '1':
+                if doc.get('windowsTiming') != windows_timing(args.source_root):
+                    errors.append('Windows timing controls differ')
             dispatch_only = facts['dispatchCommands'].keys() - facts['commands'].keys()
             print(f'{args.mode}: {len(facts["settings"])} settings, {len(facts["commands"])} registered commands + {len(dispatch_only)} dispatch-only, {len(errors)} differences')
             for error in errors: print(error)

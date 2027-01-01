@@ -8,6 +8,38 @@ from pathlib import Path
 import catalog
 
 
+class WindowsTimingTests(unittest.TestCase):
+    def test_timing_uses_windows_branch(self):
+        with tempfile.TemporaryDirectory() as folder, patch.dict('os.environ', COD2_CODX_147='1'):
+            root = Path(folder)
+            source = root / 'src/PC/qcommon/cod2x_features.c'
+            source.parent.mkdir(parents=True)
+            source.write_text("""
+void Init(void) {
+#if COD2_WINDOWS_NATIVE && COD2_CODX_147 && !defined(__APPLE__)
+    Dvar_RegisterBool("com_timerResolution", 1, 0x1001);
+    Dvar_RegisterFloat("com_timerResolutionValue", .75f, .5f, 16, 0x1001);
+    Dvar_RegisterInt("com_affinity", 0, 0, 3, 0x1001);
+    Dvar_RegisterInt("com_priority", 0, 0, 2, 0x1001);
+    Dvar_RegisterInt("com_frameSleepType", 0, 0, 2, 0x1001);
+    Dvar_RegisterInt("ui_fpstune", 0, 0, 3, 0);
+    Cmd_AddCommand("fpstune", Tune);
+#else
+    Dvar_RegisterBool("com_autoaffinity", 1, 0x1001);
+#endif
+}
+""")
+            result = catalog.windows_timing(root)
+            values = {s['name']: s['variants']['cod2x']['sites'][0]['default']['value']
+                      for s in result['settings']}
+            self.assertEqual(values['com_timerResolutionValue'], .75)
+            self.assertNotIn('com_autoaffinity', values)
+            self.assertEqual([cmd['name'] for cmd in result['commands']], ['fpstune'])
+            source.write_text(source.read_text().replace('com_priority', 'old_priority'))
+            with self.assertRaises(catalog.CatalogError):
+                catalog.windows_timing(root)
+
+
 class CoverageTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
