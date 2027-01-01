@@ -11,8 +11,10 @@
 
 char *Win_CommandLine(void);
 int Win_ConfigurePaths(char *arguments);
+#if COD2_WINDOWS_NATIVE
 /* Already separated UTF-8 paths, subject to the same location checks. */
 int Win_ConfigureFolders(const char *data, const char *home);
+#endif
 wchar_t *Win_OSPath(const char *path, int writing);
 wchar_t *Win_ExtendedPath(const wchar_t *path);
 char *Win_UTF8(const wchar_t *path);
