@@ -1,6 +1,154 @@
 // Generated from launcher/src/game by launcher/scripts/build.mjs.
 var GameStart = (function(exports) {
 	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
+	// src/game/home.ts
+	function acquireHome(mount, waiting, mounted) {
+		if (!navigator.locks) return Promise.reject(/* @__PURE__ */ new Error("This browser needs Web Locks to protect saved player profiles."));
+		return new Promise((resolve, reject) => {
+			let waited = false;
+			const notice = setTimeout(() => {
+				waited = true;
+				waiting("The game is running in another tab. It starts here when you quit it there.");
+			}, 500);
+			async function hold() {
+				await navigator.locks.request("cod2-player-home", async () => {
+					clearTimeout(notice);
+					if (waited) waiting();
+					await mount();
+					resolve();
+					mounted();
+					await new Promise(() => {});
+				});
+			}
+			hold().catch((error) => {
+				clearTimeout(notice);
+				reject(error);
+			});
+		});
+	}
+	async function mountHome(engine, legacy, path) {
+		if (legacy) {
+			legacy.mkdirTree(path);
+			legacy.mount(legacy.filesystems.IDBFS, { autoPersist: true }, path);
+			try {
+				await new Promise((resolve, reject) => {
+					legacy.syncfs(true, (error) => {
+						if (error) reject(error);
+						else resolve();
+					});
+				});
+			} catch (error) {
+				legacy.unmount(path);
+				throw error;
+			}
+			return;
+		}
+		let root;
+		try {
+			root = await navigator.storage.getDirectory();
+		} catch (error) {
+			if (error instanceof DOMException && error.name === "QuotaExceededError") throw error;
+			throw new Error("Could not open browser storage for game files and profiles. Allow site storage in this browser, then reload.", { cause: error });
+		}
+		const mount = engine._cod2_mount_opfs?.bind(engine);
+		if (!mount) throw new Error("Could not mount browser storage.");
+		let status;
+		try {
+			status = await new Promise((resolve) => {
+				engine.opfsMounted = resolve;
+				const result = mount();
+				if (result) resolve(result);
+			});
+		} finally {
+			delete engine.opfsMounted;
+		}
+		if (status !== 0) throw new DOMException("Could not mount browser storage (" + status + ").", "UnknownError");
+		const home = await root.getDirectoryHandle("home", { create: true });
+		await Cod2Fs.discardAbandonedProfileWrites(home);
+		return home;
+	}
+	// src/game/profile.ts
+	function playerProfile(page) {
+		let ready;
+		let home;
+		let saving;
+		async function hasActiveProfile() {
+			if (!home) return page.FS.analyzePath(page.FS_HOMEPATH + "/main/players/active.txt").exists;
+			try {
+				await (await (await home.getDirectoryHandle("main")).getDirectoryHandle("players")).getFileHandle("active.txt");
+				return true;
+			} catch (error) {
+				if (error instanceof DOMException && error.name === "NotFoundError") return false;
+				throw error;
+			}
+		}
+		function setupHome() {
+			ready ??= acquireHome(async () => {
+				home = await mountHome(page.Module, page.isWasmfsBuild() ? void 0 : page.FS, page.FS_HOMEPATH);
+			}, (detail) => {
+				if (detail) page.setMsg("Waiting for the other game tab to close…");
+				page.cod2StartCard?.send({ detail });
+			}, () => page.Module.homeMounted?.()).catch((error) => {
+				ready = void 0;
+				throw error;
+			});
+			return ready;
+		}
+		function finishConfigImport() {
+			if (page.Module.importedConfig?.saved) {
+				page.Module.importedConfig.applied();
+				page.Module.importedConfig = null;
+			}
+		}
+		function configSaved() {
+			const pending = page.Module.importedConfig;
+			if (!pending?.read) return;
+			pending.saved = true;
+			if (page.isWasmfsBuild()) try {
+				finishConfigImport();
+			} catch {
+				page.setMsg("Could not clear the pending config import.", true);
+			}
+		}
+		async function save() {
+			if (!page.isWasmfsBuild()) await new Promise((resolve, reject) => {
+				page.FS.syncfs(false, (error) => {
+					if (error) reject(error);
+					else resolve();
+				});
+			});
+			finishConfigImport();
+			await page.Module.gameClosed?.();
+			page.cod2HostedServer?.running(false);
+			const destination = page.leavingFor || page.gameLaunch?.home;
+			if (destination) location.replace(destination);
+		}
+		function retrySave() {
+			returnHome();
+		}
+		function returnHome() {
+			saving ??= save().catch(() => {
+				saving = void 0;
+				page.setMsg("Could not save your profile. Keep this tab open and try again.", true);
+				const retry = document.querySelector("#retry");
+				if (retry) {
+					retry.textContent = "Retry Save";
+					retry.onclick = retrySave;
+					retry.hidden = false;
+				}
+			});
+			return saving;
+		}
+		return {
+			get home() {
+				return home;
+			},
+			setupHome,
+			hasActiveProfile,
+			configSaved,
+			returnHome
+		};
+	}
 	// src/game/client.ts
 	function waitingFor(state, key) {
 		switch (state) {
@@ -1558,72 +1706,6 @@ var GameStart = (function(exports) {
 			}
 		};
 	}
-	// src/game/home.ts
-	function acquireHome(mount, waiting, mounted) {
-		if (!navigator.locks) return Promise.reject(/* @__PURE__ */ new Error("This browser needs Web Locks to protect saved player profiles."));
-		return new Promise((resolve, reject) => {
-			let waited = false;
-			const notice = setTimeout(() => {
-				waited = true;
-				waiting("The game is running in another tab. It starts here when you quit it there.");
-			}, 500);
-			async function hold() {
-				await navigator.locks.request("cod2-player-home", async () => {
-					clearTimeout(notice);
-					if (waited) waiting();
-					await mount();
-					resolve();
-					mounted();
-					await new Promise(() => {});
-				});
-			}
-			hold().catch((error) => {
-				clearTimeout(notice);
-				reject(error);
-			});
-		});
-	}
-	async function mountHome(engine, legacy, path) {
-		if (legacy) {
-			legacy.mkdirTree(path);
-			legacy.mount(legacy.filesystems.IDBFS, { autoPersist: true }, path);
-			try {
-				await new Promise((resolve, reject) => {
-					legacy.syncfs(true, (error) => {
-						if (error) reject(error);
-						else resolve();
-					});
-				});
-			} catch (error) {
-				legacy.unmount(path);
-				throw error;
-			}
-			return;
-		}
-		let root;
-		try {
-			root = await navigator.storage.getDirectory();
-		} catch (error) {
-			if (error instanceof DOMException && error.name === "QuotaExceededError") throw error;
-			throw new Error("Could not open browser storage for game files and profiles. Allow site storage in this browser, then reload.", { cause: error });
-		}
-		const mount = engine._cod2_mount_opfs?.bind(engine);
-		if (!mount) throw new Error("Could not mount browser storage.");
-		let status;
-		try {
-			status = await new Promise((resolve) => {
-				engine.opfsMounted = resolve;
-				const result = mount();
-				if (result) resolve(result);
-			});
-		} finally {
-			delete engine.opfsMounted;
-		}
-		if (status !== 0) throw new DOMException("Could not mount browser storage (" + status + ").", "UnknownError");
-		const home = await root.getDirectoryHandle("home", { create: true });
-		await Cod2Fs.discardAbandonedProfileWrites(home);
-		return home;
-	}
 	// src/game/start.ts
 	async function currentBuild(engineRecord) {
 		const response = await HostedAssets.download("cod2-build.txt", {
@@ -1717,6 +1799,7 @@ var GameStart = (function(exports) {
 	exports.mountHome = mountHome;
 	exports.openGameURL = openGameURL;
 	exports.panelUpdates = panelUpdates;
+	exports.playerProfile = playerProfile;
 	exports.verifiedFile = verifiedFile;
 	exports.watchDisplayRate = watchDisplayRate;
 	return exports;

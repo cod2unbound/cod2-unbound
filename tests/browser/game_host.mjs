@@ -958,12 +958,17 @@ test('the log gives way to another page and goes on afterwards', async () => {
   assert.equal(database.opened(), 3);
 });
 
-test('leaving from a card closes the game first, so that the profile is saved', () => {
+test('leaving from a card closes the game first, so that the profile is saved', async () => {
   const link = 'https://game.example/index.html#join=198.51.100.1:28961';
   const {context, lines, left} = gamePage();
   context.cod2HostPanel.leave(link);
   assert.deepEqual([lines, left, context.leavingFor], [[['cod2_web_command', 'quit']], [], link]);
-  assert.match(shell, /location\.replace\(leavingFor \|\| gameLaunch\.home\)/);
+  const moved = [];
+  await runInNewContext(readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8') +
+    '\nGameStart.playerProfile(globalThis).returnHome()', {
+    ...context, isWasmfsBuild:() => true, location:{replace:target => moved.push(target)}
+  });
+  assert.deepEqual(moved, [link]);
   delete context.Module._cod2_web_command;
   context.cod2HostPanel.leave(undefined);
   assert.deepEqual(left, [context.gameLaunch.home]);

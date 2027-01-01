@@ -443,14 +443,14 @@ test('only active matches contribute to a bounded, per-edition recent list', () 
 });
 
 test('Quit awaits the last profile write and offers a retry on storage failure', async () => {
-  const block = shell.slice(shell.indexOf('function finishConfigImport'), shell.indexOf('var homeReady'));
+  const block = load('game_start.js') + '\nGameStart.playerProfile(globalThis).returnHome';
   for (const wasmfs of [false,true]) {
     const retry = {};
-    let moved, finish;
+    let moved, finish, writes = 0;
     const ctx = {gameLaunch:{home}, Module:{}, isWasmfsBuild:() => wasmfs,
-      FS:{syncfs(read,cb) { assert(!read); finish = cb; }},
-      setMsg() {}, document:{getElementById:() => retry}, location:{replace(url) { moved = url; }}};
-    const quit = runInNewContext(block + '\nreturnHome', ctx);
+      FS:{syncfs(read,cb) { assert(!read); ++writes; finish = cb; }},
+      setMsg() {}, document:{querySelector:() => retry}, location:{replace(url) { moved = url; }}};
+    const quit = runInNewContext(block, ctx);
     const pending = quit();
     if (wasmfs) {
       // Both WasmFS builds write directly to OPFS.
@@ -461,9 +461,17 @@ test('Quit awaits the last profile write and offers a retry on storage failure',
       finish(Error('storage full'));
       await pending;
       assert(!moved && retry.hidden === false);
-      const next = retry.onclick();
-      finish();
+      retry.onclick();
+      const next = quit();
+      retry.onclick();
+      assert.equal(writes, 2, 'two clicks must not start overlapping profile writes');
+      finish(Error('still full'));
       await next;
+      assert(!moved && retry.hidden === false);
+      retry.onclick();
+      assert.equal(writes, 3);
+      finish();
+      await quit();
     }
     assert.equal(moved, home);
   }
@@ -478,7 +486,7 @@ test('the actual shell passes Join to callMain once, after startup settings', as
     const start = runInNewContext(block + '\nstartGame', {
       started:false, transport:{}, GameConfig:{pending:() => null}, gameLaunch:page().prepare(), document:{getElementById:() => ({})},
       canvas:{style:{}}, showLoading() {}, showBar() {}, setMsg() {}, requestAnimationFrame:cb => cb(),
-      opfsHome:null, hasActiveProfile:async () => true, placeCod2xFiles:async () => {}, watchDisplayRate() {}, watchCanvasSize() {}, playerKeys:{load:async () => null},
+      profile:{home:null}, hasActiveProfile:async () => true, watchDisplayRate() {}, watchCanvasSize() {}, playerKeys:{load:async () => null},
       GAME_ARGS:[], FS:{chdir() {}}, FS_BASEPATH:'/cod2', Module:{callMain:args => { assert.equal(page().prepare(),null); calls.push([...args]); }},
     });
     await start();
@@ -498,7 +506,7 @@ test('the game puts an old choice back first, runs the advanced binds and stops 
       started:false, transport:{}, GameConfig:{pending:() => null}, gameLaunch:page().prepare(), document:{getElementById:() => ({})},
       canvas:{style:{}}, showLoading() {}, showBar() {}, setMsg() {}, requestAnimationFrame:cb => cb(), console:{error() {}},
       Cod2Fs:{settleConnection:async (_, keep) => { order.push(['settle',keep]); return stands; }, settleWatched:async (_, keep) => !!keep, advancedBinds:async () => { order.push('binds'); return 'cs_ab.cfg'; }},
-      opfsHome:{}, hasActiveProfile:async () => { order.push('profile'); return true; }, placeCod2xFiles:async () => {}, watchDisplayRate() {}, watchCanvasSize() {}, playerKeys:{load:async () => null},
+      profile:{home:{}}, hasActiveProfile:async () => { order.push('profile'); return true; }, watchDisplayRate() {}, watchCanvasSize() {}, playerKeys:{load:async () => null},
       startupError:error => errors.push(error.message),
       GAME_ARGS:[], FS:{chdir() {}}, FS_BASEPATH:'/cod2', Module:{callMain:args => order.push([...args])},
     });

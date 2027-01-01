@@ -127,7 +127,7 @@ test('first launch preserves imported graphics settings and hands the game clean
   const start = runInNewContext(block + '\nstartGame', {
     started:false, transport:{}, GameConfig:api, gameLaunch:{scope,commit() {},args:['+set','r_rendererPreference','dx9']},
     document:{getElementById:() => ({})}, canvas:{style:{}}, showLoading() {}, showBar() {}, setMsg() {},
-    requestAnimationFrame:cb => cb(), opfsHome:null, hasActiveProfile:async () => false, placeCod2xFiles:async () => {}, watchDisplayRate() {}, watchCanvasSize() {},
+    requestAnimationFrame:cb => cb(), profile:{home:null}, hasActiveProfile:async () => false, watchDisplayRate() {}, watchCanvasSize() {},
     playerKeys:{load:async () => null}, GAME_ARGS:[], FS:{chdir() {}}, FS_BASEPATH:'/install', Module,
   });
   await start();
@@ -144,9 +144,8 @@ test('first launch preserves imported graphics settings and hands the game clean
   assert.equal(new TextDecoder().decode(heap.slice(0,heap.indexOf(0))),pending);
   assert.equal(transfer(),0);
   assert(api.pending(scope));
-  const finish = shell.slice(shell.indexOf('function finishConfigImport()'),shell.indexOf('async function returnHome()'));
-  const saved = shell.slice(shell.indexOf('configSaved() {'),shell.indexOf('onAbort: startupError'));
-  const ack = runInNewContext(finish+'\n({'+saved+'}).configSaved',{Module,isWasmfsBuild:() => true});
+  const ack = runInNewContext(load('game_start.js') + '\nGameStart.playerProfile(globalThis).configSaved',
+    {Module,isWasmfsBuild:() => true});
   ack();
   assert.equal(api.pending(scope),null);
 });

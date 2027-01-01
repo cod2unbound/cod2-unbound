@@ -1,3 +1,4 @@
+export { playerProfile } from "./profile.ts"
 export { clientState } from "./client.ts"
 export { openGameURL } from "./link.ts"
 export { downloadProgress } from "./downloads.ts"

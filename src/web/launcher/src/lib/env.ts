@@ -62,7 +62,7 @@ declare global {
     readonly firstRun: Readonly<Record<string, string>>
     read(file: File): Promise<PlayerConfig>
     summary(config: PlayerConfig): string
-    pending(scope: string): PlayerConfig | null
+    pending(scope: string): (PlayerConfig & { read?: boolean; saved?: boolean; applied(): void }) | null
   }
   const HostedAssets: {
     download(name: string, options: RequestInit): Promise<Response>

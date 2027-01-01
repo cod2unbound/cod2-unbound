@@ -152,64 +152,19 @@
       buildArgs();
     }
 
-    function finishConfigImport() {
-      if (!Module.importedConfig?.saved) return;
-      Module.importedConfig.applied();
-      Module.importedConfig = null;
-    }
-
     let leavingFor;
-    async function returnHome() {
-      try {
-        if (!isWasmfsBuild()) {
-          await new Promise((resolve, reject) =>
-            FS.syncfs(false, error => error ? reject(error) : resolve()));
-        }
-        finishConfigImport();
-        await Module.gameClosed?.();
-        globalThis.cod2HostedServer?.running(false);
-        location.replace(leavingFor || gameLaunch.home);
-      } catch {
-        setMsg('Could not save your profile. Keep this tab open and try again.', true);
-        const retry = document.getElementById('retry');
-        retry.textContent = 'Retry Save';
-        retry.onclick = returnHome;
-        retry.hidden = false;
-      }
-    }
-
-    var homeReady;
-    let opfsHome;
-    // What the mounted installation holds, by path.
     let installFiles = [];
-
-    async function hasActiveProfile() {
-      if (!opfsHome) {
-        return FS.analyzePath(FS_HOMEPATH + '/main/players/active.txt').exists;
-      }
-      try {
-        const main = await opfsHome.getDirectoryHandle('main');
-        const players = await main.getDirectoryHandle('players');
-        await players.getFileHandle('active.txt');
-        return true;
-      } catch (error) {
-        if (error.name === 'NotFoundError') return false;
-        throw error;
-      }
-    }
-
-    function setupHome() {
-      if (!homeReady) homeReady = GameStart.acquireHome(async () => {
-        opfsHome = await GameStart.mountHome(Module, isWasmfsBuild() ? undefined : FS, FS_HOMEPATH);
-      }, detail => {
-        if (detail) setMsg('Waiting for the other game tab to close…');
-        globalThis.cod2StartCard?.send({detail});
-      }, () => Module.homeMounted?.()).catch(error => {
-        homeReady = null;
-        throw error;
-      });
-      return homeReady;
-    }
+    const profile = GameStart.playerProfile({
+      get Module() { return Module; },
+      get FS() { return FS; },
+      get FS_HOMEPATH() { return FS_HOMEPATH; },
+      get gameLaunch() { return gameLaunch; },
+      get leavingFor() { return leavingFor; },
+      get cod2StartCard() { return globalThis.cod2StartCard; },
+      get cod2HostedServer() { return globalThis.cod2HostedServer; },
+      isWasmfsBuild, setMsg
+    });
+    const {hasActiveProfile, setupHome, returnHome, configSaved} = profile;
 
     let failed = false;
     const inputEvents = new AbortController();
@@ -384,6 +339,7 @@
     async function startGame() {
       if (started) return;
       started = true;
+      const opfsHome = profile.home;
       globalThis.cod2StartCard?.progress(0.5);
       canvas.style.display = 'block';
       watchCanvasSize();
@@ -461,6 +417,7 @@
 
     // A server the player saved in the launcher and started. It can be read once.
     async function prepareSavedServer() {
+      const opfsHome = profile.home;
       const text = await new ServerPasswords().take(gameLaunch.hosted).catch(() => '');
       const hosted = isWasmfsBuild() ? CoD2HostedServer.read(text, {scope:gameLaunch.scope, storage:Cod2Fs.hosted}) : null;
       if (!hosted) throw Error('The server could not be read. Start it again in Servers › Hosting.');
@@ -633,15 +590,7 @@
         setMsg('Loading ' + stage.replace(/^\s*-\s*/, '') + '…');
         globalThis.cod2StartCard?.step();
       },
-      configSaved() {
-        if (!Module.importedConfig?.read) return;
-        Module.importedConfig.saved = true;
-        // The memory-backed variants still need their final asynchronous sync.
-        if (isWasmfsBuild()) {
-          try { finishConfigImport(); }
-          catch { setMsg('Could not clear the pending config import.', true); }
-        }
-      },
+      configSaved,
       onAbort: startupError,
       canvas: canvas,
       arguments: GAME_ARGS,
