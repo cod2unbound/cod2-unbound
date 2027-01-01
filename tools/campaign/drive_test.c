@@ -77,6 +77,14 @@ int main(void)
     SpDriveFacing(&atGun,view);
     CHECK(onFoot.yaw == view[1] && onFoot.pitch == view[0]);
     CHECK(atGun.yaw == 118 && atGun.pitch == 5);
+    /* A turret can start just below a full turn and slew past it.
+       A horizontal mouse movement must leave the elevation alone. */
+    atGun.pitch = 359.912109375f;
+    SpDriveFacing(&atGun,view);
+    CHECK(atGun.pitch == -.087890625f && atGun.yaw == 118);
+    atGun.pitch = 362.912109375f;
+    SpDriveFacing(&atGun,view);
+    CHECK(atGun.pitch == 2.912109375f && atGun.yaw == 118);
     SpDriveFacing(&onFoot,(float[]){355,365,0});
     CHECK(onFoot.pitch == -5 && onFoot.yaw == 5);
     SpInventory inv = {.selected=1,.current=1,.slots={1,2}};
