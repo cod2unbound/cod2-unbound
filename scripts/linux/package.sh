@@ -11,7 +11,12 @@ fi
 here=$(cd "$(dirname "$0")" && pwd -P)
 root=$(cd "$here/../.." && pwd -P)
 name="CoD2-Unbound-$1-linux-x86_64"
+if [[ ${COD2_UNBOUND_CAMPAIGN:-0} == 1 ]]; then name+=-campaign-test; fi
 launcher=$(realpath -e "$2")
+if [[ ${COD2_UNBOUND_CAMPAIGN:-0} != 1 && ( -e $launcher/Campaign || -L $launcher/Campaign ) ]]; then
+    echo "Use a launcher without the campaign for a public archive." >&2
+    exit 1
+fi
 sdk=$(realpath -e "$3")
 plain=$(realpath -e "$4")
 codx=$(realpath -e "$5")
@@ -76,6 +81,9 @@ if [[ ${COD2_UNBOUND_CAMPAIGN:-0} == 1 ]]; then
             exit 1
         fi
     done
+elif [[ -e $app/Campaign || -L $app/Campaign ]]; then
+    echo "A public archive cannot include the campaign." >&2
+    exit 1
 fi
 touch "$app/archive"
 cd "$out"

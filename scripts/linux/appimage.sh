@@ -14,7 +14,16 @@ here=$(cd -P -- "$(dirname -- "$0")" && pwd -P)
 stage=$(realpath -e -- "$1")
 out=$(realpath -m -- "$3")
 id=com.cod2unbound.App
-name=CoD2-Unbound-$2-x86_64.AppImage
+campaign=$stage/lib/cod2-unbound/Campaign
+name=CoD2-Unbound-$2-x86_64
+if [[ ${COD2_UNBOUND_CAMPAIGN:-0} == 1 ]]; then
+    [[ -d $campaign && ! -L $campaign && -x $campaign/campaign_client ]] ||
+        fail "Missing the staged campaign client."
+    name+=-campaign-test
+elif [[ -e $campaign || -L $campaign ]]; then
+    fail "A public AppImage cannot include the campaign."
+fi
+name+=.AppImage
 [[ $stage != / && $out != "$stage" && $out != "$stage/"* ]] || fail "Use separate staging and output directories."
 [[ ! -e $out/$name && ! -L $out/$name && ! -e $out/$name.sha256 && ! -L $out/$name.sha256 ]] ||
     fail "Output already exists."
