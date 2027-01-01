@@ -177,7 +177,7 @@ interface LineReview {
 function reviewLine(given: string): LineReview {
   const line = given.replace(/\r$/, "")
   const refuse = (tokens: ReadonlyArray<string> = []): LineReview => ({ refusal: "notAccepted", tokens })
-  if (line.length > maximumLineBytes || /[^\t\x20-\x7e]/.test(line)) {
+  if (line.length > maximumLineBytes || /[^\t\u0020-\u007e]/.test(line)) {
     return refuse()
   }
   if (line.trim() === "") {

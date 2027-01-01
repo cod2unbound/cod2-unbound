@@ -50,7 +50,7 @@ export function parseHostedStatus(response: string): HostedStatus | null {
     }
   }
   const match = withoutColors(fields.get("_match_info") ?? fields.get("_match_round") ?? "")
-    .replaceAll(/[\u0000-\u001f\u007f]/g, "")
+    .replaceAll(/[^\u0020-\u007e\u0080-\uffff]/g, "")
     .trim()
   return {
     map: fields.get("mapname") ?? "",

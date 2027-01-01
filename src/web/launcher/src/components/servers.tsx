@@ -24,7 +24,7 @@ import {
   UsersIcon,
   XIcon,
 } from "lucide-react"
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react"
+import { useId, useLayoutEffect, useRef, useState } from "react"
 
 import { ConfirmDialog } from "@/components/confirm"
 import { Banner, Empty, GameName, Group, Row, Scene, Status } from "@/components/parts"

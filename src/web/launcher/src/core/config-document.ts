@@ -327,7 +327,7 @@ export class ConfigDocument {
       diagnostics.push({ kind: "commandBufferOverflow" })
     }
 
-    for (let start = 0, after = 0; start < end; start = after) {
+    for (let start = 0, after: number; start < end; start = after) {
       let scan = start
       let quoted = false
       for (; scan < end; scan++) {
@@ -659,7 +659,7 @@ export class ConfigDocument {
     const { bytes, commands } = this
     const rows: Array<CanonicalLine> = []
     let index = 0
-    for (let start = 0, end = 0; start < bytes.length; start = end) {
+    for (let start = 0, end: number; start < bytes.length; start = end) {
       const lineBreak = lineBreakIn(bytes, start)
       const contentEnd = lineBreak < 0 ? bytes.length : lineBreak
       const span = commands[index]?.span

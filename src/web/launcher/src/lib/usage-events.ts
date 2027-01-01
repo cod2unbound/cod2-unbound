@@ -123,7 +123,6 @@ type ValueOf<Rule> =
           ? UsageSetting
           : UsageValue
 /** A server's game version and a setting's value can be unknown. */
-type Optional = "value" | (string & {})
 export type UsageFields<Name extends UsageName> = Name extends "server joined" | "setting changed"
   ? { readonly [Field in keyof Vocabulary[Name]]?: ValueOf<Vocabulary[Name][Field]> }
   : { readonly [Field in keyof Vocabulary[Name]]: ValueOf<Vocabulary[Name][Field]> }

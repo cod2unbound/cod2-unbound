@@ -164,7 +164,9 @@ export function saveToComputer(file: Blob, name: string): void {
 export async function saveEach(files: ReadonlyArray<File>): Promise<void> {
   for (const [index, file] of files.entries()) {
     if (index > 0) {
-      await new Promise((resolve) => setTimeout(resolve, 300))
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 300)
+      })
     }
     saveToComputer(file, file.name)
   }

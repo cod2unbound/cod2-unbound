@@ -133,7 +133,9 @@ export async function problemReport(
 ): Promise<ProblemReport> {
   // A breath lets the page draw the step and hear Cancel.
   const breathe = async (): Promise<void> => {
-    await new Promise((resolve) => setTimeout(resolve))
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve)
+    })
     signal?.throwIfAborted()
   }
   const step = (place: number): Promise<void> => {

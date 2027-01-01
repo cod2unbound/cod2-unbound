@@ -291,7 +291,7 @@ export class SteamSession {
           then(value)
         }
       const failed = settled(reject)
-      this.#waiting.set(job, { type: answer, done: settled(resolve), failed, ...(more ? { more } : {}) })
+      this.#waiting.set(job, { type: answer, done: settled(resolve), failed, ...(more && { more }) })
       this.#send(type, body, job, method).catch(failed)
     })
   }

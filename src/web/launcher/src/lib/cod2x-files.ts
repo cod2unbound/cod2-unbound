@@ -88,7 +88,7 @@ async function keep(archive: Uint8Array<ArrayBuffer>, env: Environment) {
 }
 
 export async function removeCod2xFiles({ Cod2Fs }: Environment = pageEnv) {
-  let removed = false
+  let removed: boolean
   try {
     removed = await Cod2Fs.cod2xFiles.remove()
   } catch {

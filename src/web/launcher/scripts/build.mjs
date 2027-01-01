@@ -67,15 +67,15 @@ try {
         !readFileSync(join(out, name)).equals(readFileSync(join(root, "dist", name)))
     )
     if (differ.length) {
-      console.error(
-        "dist/ is not the build of these sources: " + differ.join(", ") + ". Run: node scripts/build.mjs"
+      process.stderr.write(
+        "dist/ is not the build of these sources: " + differ.join(", ") + ". Run: node scripts/build.mjs\n"
       )
       process.exitCode = 1
     } else {
-      console.log("dist/ matches a fresh build (" + want.join(", ") + ")")
+      process.stdout.write("dist/ matches a fresh build (" + want.join(", ") + ")" + "\n")
     }
   } else {
-    console.log("built dist/: " + files(out).join(", "))
+    process.stdout.write("built dist/: " + files(out).join(", ") + "\n")
   }
 } finally {
   if (check) {

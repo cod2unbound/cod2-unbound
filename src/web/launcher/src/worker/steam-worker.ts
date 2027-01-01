@@ -46,7 +46,10 @@ class JobError extends Error {
 
 const atOnce = 2
 const tries = 5
-const pause = (time: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, time))
+const pause = (time: number): Promise<void> =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, time)
+  })
 
 async function fetchPiece(
   pieces: string,

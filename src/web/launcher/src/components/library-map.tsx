@@ -265,7 +265,7 @@ function ReadyMap({
             index={index}
             names={plain}
             plan={plan}
-            isUpper={isUpper && plan?.upstairs != null}
+            isUpper={isUpper && plan?.upstairs !== undefined && plan.upstairs !== null}
             hidden={hidden}
             followed={heat ? null : followed}
             heat={heat}

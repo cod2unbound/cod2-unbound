@@ -427,6 +427,10 @@ test('a folder dropped where the browser only lists it is read like one from the
   assert.deepEqual((await dropped('Downloads', {'notes.txt': 'n', get other() { return {get deep() { throw Error('walked'); }}; }})).files, []);
   await assert.rejects(droppedFolder({webkitGetAsEntry: () => ({name: 'x', isDirectory: true, createReader: () => ({
     readEntries: (_, failed) => failed(new DOMException('gone', 'NotFoundError'))})})}), {name: 'NotFoundError'});
+  // Never import a partial list from a browser that can't open one of its entries.
+  const chunks = [[{name: 'iw_00.iwd', isDirectory: false}], []];
+  await assert.rejects(droppedFolder({webkitGetAsEntry: () => ({name: 'main', isDirectory: true,
+    createReader: () => ({readEntries: done => done(chunks.shift())})})}), {name: 'NotReadableError'});
   const folder = {kind: 'directory'};
   assert.deepEqual(await droppedFolder({getAsFileSystemHandle: async () => folder, webkitGetAsEntry() { throw Error('asked'); }}), {handle: folder});
   for (const item of [undefined, {webkitGetAsEntry: () => null}, {webkitGetAsEntry: () => entry('a.zip', 'z')}])

@@ -1019,7 +1019,6 @@ export class ServerBrowser {
   }
 
   async refresh(invite: Invite | null = null) {
-    const { env } = this
     if (invite && this.setupOpen()) {
       return this.waitForSetup(invite)
     }

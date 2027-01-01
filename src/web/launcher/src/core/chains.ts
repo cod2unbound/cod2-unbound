@@ -678,7 +678,7 @@ function decodeChains(bytes: Uint8Array): ReadonlyArray<ConfigChain> {
       id: text(member(item, "id")),
       key: text(member(item, "key")),
       behavior,
-      ...(name === undefined || name === null ? {} : { name: text(name) }),
+      ...(name !== undefined && name !== null && { name: text(name) }),
     }
   })
 }

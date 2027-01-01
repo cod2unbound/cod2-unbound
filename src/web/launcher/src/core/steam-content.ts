@@ -150,7 +150,8 @@ async function openName(text: string, key: CryptoKey): Promise<string> {
 const safePath = (path: string): boolean =>
   path.length > 0 &&
   path.length < 260 &&
-  !/[:\u0000-\u001f]/.test(path) &&
+  !path.includes(":") &&
+  !/[^\u0020-\uffff]/.test(path) &&
   path.split("/").every((part) => part !== "" && !/^\.+$/.test(part))
 
 /** Decrypts, unpacks and checks one piece. */

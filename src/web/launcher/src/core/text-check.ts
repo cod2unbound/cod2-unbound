@@ -59,7 +59,7 @@ export function checkConfigText(
       excerpt: text.slice(range.start, end).trim(),
     })
   }
-  const wide = /[^\0-\xff]/u.exec(text)
+  const wide = /[^\0-\u00ff]/u.exec(text)
   if (wide) {
     add(
       { start: wide.index, end: wide.index + wide[0].length },

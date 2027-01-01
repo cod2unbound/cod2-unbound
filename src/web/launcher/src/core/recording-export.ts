@@ -167,15 +167,13 @@ function json(
       complete: state === "facts",
       killsMayBeMissing: page.hasKillCams,
       maps,
-      ...(includeChat
-        ? {
-            chat: (facts.chat ?? []).map(({ time, team, text }) => ({
-              time,
-              team,
-              text: cleanName(text, 1024),
-            })),
-          }
-        : {}),
+      ...(includeChat && {
+        chat: (facts.chat ?? []).map(({ time, team, text }) => ({
+          time,
+          team,
+          text: cleanName(text, 1024),
+        })),
+      }),
     },
     null,
     2

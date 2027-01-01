@@ -262,8 +262,8 @@ export function decodeMetadata(bytes: Uint8Array | null, id: string): ConfigMeta
     notes: read.textMap(member(file, "notes")),
     origin: {
       kind: read.oneOf(member(origin, "kind"), originKinds),
-      ...(source === undefined ? {} : { source }),
-      ...(credit === undefined ? {} : { credit }),
+      ...(source !== undefined && { source }),
+      ...(credit !== undefined && { credit }),
     },
     dpi: dpi === undefined || dpi === null ? null : read.number(dpi),
     lastImportedValues: read.textMap(member(file, "lastImportedValues")),

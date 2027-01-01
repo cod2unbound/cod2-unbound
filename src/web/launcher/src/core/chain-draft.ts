@@ -126,5 +126,5 @@ export function buildChain({
     }
     behavior = { kind: "settingCycle", setting, values: values.map((value) => value.trim()) }
   }
-  return { id, key: keySpelling(key), behavior, ...(name.trim() === "" ? {} : { name: name.trim() }) }
+  return { id, key: keySpelling(key), behavior, ...(name.trim() !== "" && { name: name.trim() }) }
 }

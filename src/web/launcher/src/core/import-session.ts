@@ -551,7 +551,7 @@ export class ConfigImportSession {
         }
       }
     }
-    for (const name of [...touched]) {
+    for (const name of touched) {
       if (name.startsWith("-")) {
         touched.add(`+${name.slice(1)}`)
       }

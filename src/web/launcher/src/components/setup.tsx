@@ -2,7 +2,6 @@ import { cn } from "cn"
 import {
   BugIcon,
   CalendarClockIcon,
-  CheckIcon,
   CircleCheckIcon,
   FileTextIcon,
   FolderIcon,
@@ -66,7 +65,7 @@ const heads: Record<string, [string, string]> = {
     "Not enough room for the game",
     "The files are copied into this browser’s storage on this computer.",
   ],
-  ...(features.steamDownload ? steamHeads : {}),
+  ...(features.steamDownload && steamHeads),
   key: [
     "Enter your CD key",
     "The 20-character key that came with your game. It unlocks multiplayer on official and CoD2x servers.",

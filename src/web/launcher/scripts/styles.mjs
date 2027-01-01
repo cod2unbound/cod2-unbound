@@ -3,7 +3,7 @@
 const checks = [
   [/\dpx\b/i, "pixel length"],
   [/\bstyle\s*=/, "inline style"],
-  [/[\w-]+-\[[^\]\n]+\](?![:/])|(?:^|[\s"'\x60:])\[(?:--)?[a-z][\w-]*:[^\]]+\](?!:)/, "arbitrary value"],
+  [/[\w-]+-\[[^\]\n]+\](?![:/])|(?:^|[\s"'\u0060:])\[(?:--)?[a-z][\w-]*:[^\]]+\](?!:)/, "arbitrary value"],
 ]
 
 const suppression =
@@ -37,7 +37,7 @@ export function checkSource(path, text) {
       throw Error(`${path}:${index + 1} needs a logical CSS property.`)
     }
     if (
-      /(?:^|[\s"'\x60:])-?(?:(?:pl|pr|ml|mr|scroll-pl|scroll-pr|scroll-ml|scroll-mr|left|right)-(?:\d|auto|full|px)|text-(?:left|right)\b)/.test(
+      /(?:^|[\s"'\u0060:])-?(?:(?:pl|pr|ml|mr|scroll-pl|scroll-pr|scroll-ml|scroll-mr|left|right)-(?:\d|auto|full|px)|text-(?:left|right)\b)/.test(
         line
       )
     ) {

@@ -26,7 +26,7 @@ import {
   DialogFooter,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { activeMod, hostedMapName, runningLine, serverGameTypes } from "@/core/hosted-content"
+import { hostedMapName, runningLine, serverGameTypes } from "@/core/hosted-content"
 import type { HostedServer } from "@/core/hosted-server"
 import { gameTypeTitle } from "@/core/hosted-server"
 import { serverGameType, serverMaps } from "@/core/hosting-config"

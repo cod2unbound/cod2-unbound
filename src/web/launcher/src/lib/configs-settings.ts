@@ -303,9 +303,10 @@ export class RuleBook {
   }
 
   broken(specs: ReadonlyArray<ConfigSettingSpec>, document: ConfigDocument): Array<ConfigSettingSpec> {
-    return specs.filter(
-      (spec) => this.view(spec, document.effectiveSetting(spec.setting.name))?.issue != null
-    )
+    return specs.filter((spec) => {
+      const issue = this.view(spec, document.effectiveSetting(spec.setting.name))?.issue
+      return issue !== undefined && issue !== null
+    })
   }
 }
 
@@ -387,4 +388,4 @@ export function vectorText({ type }: ConfigSettingSpec, typed: string): string |
 
 /** Text the game can hold: single bytes, no quote and no line break. */
 export const wordText = (typed: string): string | null =>
-  /^[^"\r\n\0]*$/.test(typed) && !/[^\0-\xff]/.test(typed) ? typed : null
+  /^[^"\r\n\0]*$/.test(typed) && !/[^\0-\u00ff]/.test(typed) ? typed : null

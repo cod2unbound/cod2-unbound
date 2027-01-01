@@ -55,6 +55,13 @@ test('a refused file becomes one of two sentences, and the console keeps the bro
   assert.equal(await storageError(told, env('fine')), told, 'a sentence is not looked at twice');
 });
 
+test('a private storage diagnostic gets the name alone, without a second copy on the console', async t => {
+  const logged = listen(t), sent = [];
+  await storageError(denied(), {...env('fine'), diagnostics: {error: (...words) => sent.push(words)}}, true);
+  assert.deepEqual(sent, [['[storage]', 'NotAllowedError']]);
+  assert.deepEqual(logged, []);
+});
+
 test('a browser that never answers about room does not keep the player waiting', async t => {
   listen(t);
   t.mock.timers.enable({apis: ['setTimeout']});

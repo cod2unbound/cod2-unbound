@@ -750,7 +750,7 @@ export class Setup {
     this.set({ busy: true, problem: "", missing: null, short: null })
     this.copyStart = 0
     let folder = ""
-    let chosen: GameFolder | null = null
+    let chosen: GameFolder | null
     try {
       const selection = await getSelection()
       const fs = env.Cod2Fs

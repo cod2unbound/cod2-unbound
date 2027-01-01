@@ -18,7 +18,6 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
 import {
-  factNames,
   reportFactKeys,
   oftenNames,
   placeNames,

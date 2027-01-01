@@ -118,7 +118,7 @@ export function ExpertRow({
             onSet={(value) => onChange(setSetting(spec, value))}
             theirs={other}
             theirName={compare?.name ?? ""}
-            bad={rule?.issue != null}
+            bad={rule?.issue !== undefined && rule.issue !== null}
             forbidden={(value) => (rules?.view(spec, value)?.issue ? `not allowed by ${rules.title}` : null)}
           />
         )}

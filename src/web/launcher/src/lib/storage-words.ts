@@ -11,6 +11,7 @@ const refused =
 const patience = 3000
 
 export interface StorageEnvironment {
+  readonly diagnostics?: Pick<Console, "error">
   readonly Cod2Fs: Pick<typeof Cod2Fs, "refusedStorage" | "tryStorage">
 }
 
@@ -45,7 +46,8 @@ export async function storageError(
   if (!full && error.name !== "SecurityError" && !env.Cod2Fs.refusedStorage(error)) {
     return error
   }
-  console.error("[storage]", secret ? error.name : `${error.name}: ${error.message}`)
+  const diagnostics = env.diagnostics ?? console
+  diagnostics.error("[storage]", secret ? error.name : `${error.name}: ${error.message}`)
   return new StorageError(full || (await isFull(env)) ? noRoom : refused)
 }
 

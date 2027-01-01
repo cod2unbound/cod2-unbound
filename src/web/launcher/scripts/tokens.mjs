@@ -62,12 +62,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       /* Reported below. */
     }
     if (current !== css) {
-      console.error("src/styles/tokens.css differs from design-tokens.json. Run: node scripts/tokens.mjs")
+      process.stderr.write(
+        "src/styles/tokens.css differs from design-tokens.json. Run: node scripts/tokens.mjs" + "\n"
+      )
       process.exit(1)
     }
-    console.log("tokens.css matches design-tokens.json")
+    process.stdout.write("tokens.css matches design-tokens.json" + "\n")
   } else {
     writeFileSync(target, css)
-    console.log("wrote src/styles/tokens.css")
+    process.stdout.write("wrote src/styles/tokens.css" + "\n")
   }
 }
