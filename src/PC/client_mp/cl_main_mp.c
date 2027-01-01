@@ -663,6 +663,8 @@ void CL_ClearState(void)
     int keyCatchers;
 
 #if defined(COD2_CODX_147) && COD2_CODX_147
+    extern void CG_Cod2xLagReset(void);
+    CG_Cod2xLagReset();
     CL_Cod2xDataReset();
 #endif
     cgameInitialized = clients[0].cgameInitialized;
@@ -1581,6 +1583,10 @@ void CL_InitOnceForAllClients(void)
     Cmd_AddCommand("vid_restart", CL_Vid_Restart_f);
     Cmd_AddCommand("snd_restart", CL_Snd_Restart_f);
     Cmd_AddCommand("disconnect", CL_Disconnect_f);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    extern void CG_Cod2xLagRecord(void);
+    Cmd_AddCommand("lagometer", CG_Cod2xLagRecord);
+#endif
     Cmd_AddCommand("record", CL_Record_f);
     Cmd_AddCommand("stoprecord", CL_StopRecord_f);
     Cmd_AddCommand("demo", CL_PlayDemo_f);

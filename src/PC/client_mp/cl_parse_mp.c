@@ -1554,6 +1554,13 @@ void CL_ParseSnapshot(msg_t *msg)
                    cla->snap.messageNum, cla->snap.deltaNum, cla->snap.ping);
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    clientConnection_t *connection147 = (clientConnection_t *)*clc_ptr;
+    if (connection147->state == CA_ACTIVE && !connection147->demoplaying) {
+        extern void CG_Cod2xLagPacket(const clSnapshot_t *, int);
+        CG_Cod2xLagPacket(&cla->snap, cla->snap.ps.clientNum == connection147->clientNum);
+    }
+#endif
     cla->newSnapshots = 1;
 
 #if COD2_RECONCILED

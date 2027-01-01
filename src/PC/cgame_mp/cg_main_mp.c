@@ -343,14 +343,22 @@ const char *cg_soundRoomTypes[27] = {
 const char *cg_drawSoundOverlayStrings[5] = {
     "None", "3D",
     "Stream", "2D",
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    "Number", "NumberMin", NULL
+#else
     /* [4] = NULL */
+#endif
 };
 
 /* cg_drawFpsNames: migrated from the ILP32 data blob to typed C (re-lays-out per
  * target). 4 live entries + [4]=NULL; blob's extra trailing bytes were
  * inter-symbol padding (next symbol cl_shownet distinct). Targets are the
  * reconstructed literals in common.c. (x64 port Stage 2.) */
+#if defined(COD2_CODX_147) && COD2_CODX_147
+const char *cg_drawFpsNames[7] = {
+#else
 const char *cg_drawFpsNames[5] = {
+#endif
     "Off",  /* "Off"     */
     "Simple",  /* "Simple"  */
     "Verbose",

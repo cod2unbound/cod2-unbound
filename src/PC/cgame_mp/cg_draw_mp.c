@@ -1,6 +1,9 @@
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
 #include "PC/client_mp/cl_demo_control.h"
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_hud147.h"
+#endif
 #include "cg_cod2x_spectator.h"
 #include "cg_demo_bar.h"
 #include "cg_demo_camera.h"
@@ -334,10 +337,17 @@ void CG_CalculateFPS(void)
     fps_index = index + 1;
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "cg_cod2x_lag147.inc"
+
+#endif
 void CG_AddLagometerFrameInfo(void)
 {
     int index = lagometer.frameCount;
     lagometer.frameSamples[index & 0x7f] = cg->time - cg->latestSnapshotTime;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    CG_Cod2xLagFrame(lagometer.frameSamples[index & 0x7f]);
+#endif
     lagometer.frameCount = index + 1;
 }
 
@@ -1803,9 +1813,13 @@ unsigned int CG_DrawCrosshair(void)
 
 #endif
     } else {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        Cod2x_CrosshairRGB(Dvar_GetString("cg_crosshairColor"), color);
+#else
         color[0] = 1.0f;
         color[1] = 1.0f;
         color[2] = 1.0f;
+#endif
     }
 
 #if COD2_RECONCILED
@@ -2325,7 +2339,10 @@ unsigned int CG_Draw2D(void)
 
 #endif
 
-#if COD2_RECONCILED
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (cg_drawLagometer->current.enabled && !cgs->localServer)
+        CG_Cod2xLagDraw();
+#elif COD2_RECONCILED
     if (cg_drawLagometer->current.enabled && !cgs->localServer) {
         float prev;
         int i;
@@ -2519,8 +2536,13 @@ unsigned int CG_Draw2D(void)
                                     cgs->serverCommandSequence),
                                  colorWhite, 6);
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (cg_drawFPS->current.integer == 2 || cg_drawFPS->current.integer == 3)
+        debugY = CG_DrawFPS(debugY);
+#else
     if (cg_drawFPS->current.integer)
         debugY = CG_DrawFPS(debugY);
+#endif
     (void)debugY;
 
     if (drewScoreboard)
