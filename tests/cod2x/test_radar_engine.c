@@ -15,8 +15,8 @@ clientStatic_t cls;
 sharedUiInfo_t sharedUiInfo;
 clientConnection_t clientConnections;
 scr_const_t scr_const;
-static dvar_t spectatorDvars[40];
-static char spectatorNames[40][64];
+static dvar_t spectatorDvars[64];
+static char spectatorNames[64][64];
 static int spectatorDvarCount, demoPlaying, headDepthAvailable, headCommands, headTraces, textDraws;
 static float headTraceFraction = 1;
 static FontHandle drawnFont;
@@ -49,7 +49,7 @@ const dvar_t *Dvar_FindVar(const char *name)
 }
 static dvar_t *register_head_dvar(const char *name, int type, int flags)
 {
-    assert(spectatorDvarCount < 40);
+    assert(spectatorDvarCount < 64);
     int index = spectatorDvarCount++;
     snprintf(spectatorNames[index], sizeof(spectatorNames[index]), "%s", name);
     /* Internal engine dvars retain the supplied name pointer. */
@@ -101,6 +101,16 @@ void Dvar_GetUnpackedColor(const dvar_t *var, vec_t *out) {
     if (var == &radarAllies) { out[0]=.2f; out[1]=.3f; out[2]=.4f; out[3]=.5f; }
     if (var == &radarAxis) { out[0]=.6f; out[1]=.7f; out[2]=.8f; out[3]=.9f; }
 }
+#if defined(COD2_CODX_147) && COD2_CODX_147
+int CL_Cod2xPlayerColor(int slot, float *rgb) { (void)slot; (void)rgb; return 0; }
+static int inMatch;
+char *Info_ValueForKey(const char *info, const char *key)
+{
+    (void)info;
+    return inMatch && !strcmp(key, "sv_matchActive") ? "1" : "";
+}
+void Dvar_SetBool(const dvar_t *dvar, unsigned char value) { ((dvar_t *)dvar)->current.enabled = value; }
+#endif
 const char *CL_GetConfigString(int index) { (void)index; return ""; }
 const char *UI_Cod2xRadarMapName(void) { return uiMap; }
 MaterialHandle CL_RegisterMaterial(const char *name, int flags)
@@ -319,10 +329,24 @@ static void spectator_controls(void)
         {"cg_headOffset",0,-64,128}, {"cg_headMaxDistance",0,0,10000}
     };
     CG_Cod2xSpectatorInit();
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    assert(spectatorDvarCount == 50);
+#else
     assert(spectatorDvarCount == 33);
+#endif
     for (int i = 0; i < spectatorDvarCount; ++i) {
         const dvar_t *d = &spectatorDvars[i];
         assert(Dvar_FindVar(spectatorNames[i]) == d);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (d == matchActive) { assert(d->flags == 0); continue; }
+        if (d == nameScale || d == weaponScale || d == iconScale || d == teamColor[0] || d == teamColor[1] ||
+            !strncmp(d->name, "cg_xrayVisible", 14) || d == stateStyle[0] || d == stateStyle[1] ||
+            d == stateStyle[3] || d == stateStyle[5] ||
+            (!strncmp(d->name, "cg_head", 7) && d != headOffset && d != maxDistance)) {
+            assert(d->flags == 0x1001);
+            continue;
+        }
+#endif
         assert(d->flags == (!strcmp(spectatorNames[i], "cg_xray") ?
 #if DEBUG
                            0x1000 :
@@ -336,18 +360,31 @@ static void spectator_controls(void)
         assert(d && d->type == 1 && d->current.value == floats[i].value);
         assert(d->domain.value.min == floats[i].min && d->domain.value.max == floats[i].max);
     }
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    const int defaults[6][4] = {{0,2,2,0},{1,0,0,0},{1,0,0,0},{0,2,2,0},{0,2,2,0},{0,2,2,0}};
+    for (int s = 0; s < 6; ++s) for (int e = 0; e < 4; ++e) {
+#else
     const int defaults[3][4] = {{0,2,2,0},{1,2,2,0},{1,0,0,0}};
     for (int s = 0; s < 3; ++s) for (int e = 0; e < 4; ++e) {
+#endif
         assert(head[s][e]->current.integer == defaults[s][e]);
         assert(head[s][e]->type == 5 && head[s][e]->domain.integer.min == 0 && head[s][e]->domain.integer.max == 2);
     }
     assert(style->current.integer == 0 && style->domain.integer.min == 0 && style->domain.integer.max == 4);
     for (int i = 0; i < 2; ++i) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        assert(stateStyle[i]->current.integer == (i ? 0 : 2) && stateStyle[i]->domain.integer.min == 0 && stateStyle[i]->domain.integer.max == 2);
+#else
         assert(stateStyle[i]->current.integer == 2 && stateStyle[i]->domain.integer.min == 0 && stateStyle[i]->domain.integer.max == 2);
+#endif
         assert(!visible[i]->current.enabled && teamColor[i]->current.string[0] == 0);
     }
     assert(health->current.enabled && healthColor->current.string[0] == 0);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    puts("CoD2x spectator: 50 controls including match and demo profiles pass");
+#else
     puts("CoD2x spectator: 33 control names, defaults, domains and flags pass");
+#endif
 }
 
 static void spectator_states(void)
@@ -370,11 +407,27 @@ static void spectator_states(void)
 #if DEBUG
                         allowed = 1;
 #endif
+#if defined(COD2_CODX_147) && COD2_CODX_147
+                        int expected = !allowed ? -1 : demo ? VIEW_DEMO : team == 3 && following ? VIEW_SPEC :
+                            following ? VIEW_DEAD : VIEW_ALIVE;
+                        assert(viewer == expected);
+                        int everyone = expected == VIEW_DEMO || expected == VIEW_SPEC;
+                        assert(settings.mode == (everyone ? 4 : 0));
+                        if (expected >= 0) for (int target = 0; target < 4; ++target)
+                            assert(teams[target] == (target != 3 && (everyone || (target && target == team))));
+                        inMatch = 1;
+                        CG_Cod2xSpectatorFrame();
+                        assert(matchActive->current.enabled);
+                        assert(viewer == (expected == VIEW_DEAD || expected == VIEW_ALIVE ? expected + 2 : expected));
+                        assert(settings.mode == (everyone || expected == VIEW_DEAD ? 4 : 0));
+                        inMatch = 0;
+#else
                         int expected = !allowed ? -1 : demo || (team == 3 && following) ? 0 : following ? 1 : 2;
                         assert(viewer == expected);
                         assert(settings.mode == (expected == 0 || expected == 1 ? 4 : 0));
                         if (expected >= 0) for (int target = 0; target < 4; ++target)
                             assert(teams[target] == (target != 3 && (expected == 0 || (target && target == team))));
+#endif
                     }
     demoPlaying = 0; cheatsEnabled.current.enabled = 0; gameRevision.current.integer = 7;
     cg->bgs.clientinfo[0].team = 1; snap.ps.clientNum = 0; snap.ps.pm_flags = 0;
@@ -414,6 +467,10 @@ static void spectator_states(void)
     clientConnections.state = CA_ACTIVE; CG_Cod2xSpectatorFrame(); assert(!settings.health);
     puts("CoD2x spectator: 144 viewer combinations, 64 decoded slots, signature and demo reset pass");
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    demoPlaying = 0; gameRevision.current.integer = 7; CG_Cod2xSpectatorFrame();
+    assert(viewer == VIEW_SPEC && !matchActive->current.enabled);
+#endif
     cg->refdef.width = 640; cg->refdef.height = 480; cg->refdef.fov_x = 90; cg->refdef.fov_y = 60;
     cg->refdef.viewaxis[0][0] = cg->refdef.viewaxis[1][1] = cg->refdef.viewaxis[2][2] = 1;
     centity_t *c = &entities[2];
@@ -431,16 +488,24 @@ static void spectator_states(void)
     demoPlaying = 0; gameRevision.current.integer = 7; cg->bgs.clientinfo[0].team = 2; CG_Cod2xSpectatorFrame();
     assert(!CG_Cod2xHeadHidesName(2) && !CG_Cod2xHeadHidesNation(c));
     cg->bgs.clientinfo[0].team = 1; CG_Cod2xSpectatorFrame();
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    assert(viewer == VIEW_DEAD && !CG_Cod2xHeadHidesName(2));
+    ((dvar_t *)head[VIEW_DEAD][1])->current.integer = 2;
+#endif
     assert(CG_Cod2xHeadHidesName(2));
     cg->bgs.clientinfo[0].team = 0; CG_Cod2xSpectatorFrame();
     assert(!CG_Cod2xHeadHidesName(2));
     demoPlaying = 1; CG_Cod2xSpectatorFrame();
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    assert(viewer == VIEW_DEMO);
+    ((dvar_t *)head[viewer][2])->current.integer = 0;
+#endif
     assert(fabsf(FadeBox(0, 0, 10, 10) - .15f) < .000001f);
     assert(fabsf(FadeBox(60, 0, 40, 10) - .575f) < .000001f);
     assert(FadeBox(100, 0, 40, 10) == 1);
     ((dvar_t *)maxDistance)->current.value = 99; spectator_draw(); assert(!textDraws && !CG_Cod2xHeadHidesName(2));
     ((dvar_t *)maxDistance)->current.value = 100;
-    ((dvar_t *)head[0][1])->current.integer = 1;
+    ((dvar_t *)head[viewer][1])->current.integer = 1;
     spectator_draw(); assert(textDraws == 1 && headTraces == 0 && headCommands == 2);
     headDepthAvailable = 0;
     spectator_draw(); assert(textDraws == 0 && headTraces == 1 && headCommands == 0);
@@ -449,10 +514,10 @@ static void spectator_states(void)
     c->currentState.eFlags = 0; cg->bgs.clientinfo[2].infoValid = 0; spectator_draw(); assert(!textDraws);
     cg->bgs.clientinfo[2].infoValid = 1; cg->bgs.clientinfo[2].team = 3; spectator_draw(); assert(!textDraws);
     cg->bgs.clientinfo[2].team = 1;
-    ((dvar_t *)head[0][1])->current.integer = 0; ((dvar_t *)head[0][0])->current.integer = 1;
+    ((dvar_t *)head[viewer][1])->current.integer = 0; ((dvar_t *)head[viewer][0])->current.integer = 1;
     assert(!CG_Cod2xHeadHidesNation(c));
-    ((dvar_t *)head[0][0])->current.integer = 0;
-    ((dvar_t *)head[0][3])->current.integer = 2;
+    ((dvar_t *)head[viewer][0])->current.integer = 0;
+    ((dvar_t *)head[viewer][3])->current.integer = 2;
     heldWeapons[1].szDisplayName = "rifle"; heldWeapons[2].szDisplayName = "grenade";
     c->currentState.weapon = 1; cg->time = 100;
     spectator_draw(); assert(textDraws == 1 && !strcmp(drawnText, "rifle"));

@@ -1,3 +1,6 @@
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_data147.h"
+#endif
 #include "common_types.h"
 #include "imports.h"
 #include "headers/PC/cgame_mp/cg_local.h"
@@ -443,6 +446,10 @@ draw_friendlies:
             actorColor[0] = color[0];
             actorColor[1] = color[1];
             actorColor[2] = color[2];
+#if defined(COD2_CODX_147) && COD2_CODX_147
+            CL_Cod2xPlayerColor(i, actorColor);
+            memcpy(fadedColor, actorColor, 3 * sizeof(float));
+#endif
 
 #if COD2_RECONCILED
             actorColor[3] = compassFadeOutAlpha < color[3] ? compassFadeOutAlpha : color[3];
@@ -577,6 +584,10 @@ draw_friendlies:
         actorColor2[0] = color[0];
         actorColor2[1] = color[1];
         actorColor2[2] = color[2];
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        CL_Cod2xPlayerColor(i, actorColor2);
+        memcpy(fadedColor, actorColor2, 3 * sizeof(float));
+#endif
 #if COD2_RECONCILED
         actorColor2[3] = compassFadeOutAlpha < color[3] ? compassFadeOutAlpha : color[3];
 #else
@@ -607,6 +618,9 @@ draw_friendlies:
 
 #if COD2_RECONCILED
 draw_enemies:
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    memcpy(fadedColor, color, 3 * sizeof(float));
+#endif
     {
         for (i = 0; i < COMPASS_ACTOR_COUNT; i++) {
 #else

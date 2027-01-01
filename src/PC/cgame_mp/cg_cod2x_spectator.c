@@ -3,6 +3,9 @@
 #include "cg_cod2x_spectator.h"
 #if COD2X_HEAD_ICONS
 #include "headers/PC/cgame_mp/cg_local.h"
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_data147.h"
+#endif
 #include "PC/qcommon/cod2x.h"
 #include "PC/qcommon/cod2x_features.h"
 #include "PC/gfx_d3d/r_cod2x_xray.h"
@@ -36,10 +39,22 @@ extern void CG_DrawRotatedPic(float, float, float, float, int, int, float, const
 
 
 #if COD2X_SPECTATOR
+#if defined(COD2_CODX_147) && COD2_CODX_147
+enum { VIEW_SPEC, VIEW_DEAD, VIEW_ALIVE, VIEW_MATCH_DEAD, VIEW_MATCH_ALIVE, VIEW_DEMO, VIEW_COUNT };
+static const dvar_t *style, *stateStyle[VIEW_COUNT], *visible[VIEW_COUNT], *fadeRadius, *fadeAlpha;
+static const dvar_t *matchActive;
+extern char *Info_ValueForKey(const char *, const char *);
+extern void Dvar_SetBool(const dvar_t *, unsigned char);
+#else
 static const dvar_t *style, *stateStyle[2], *visible[2], *fadeRadius, *fadeAlpha;
+#endif
 static const dvar_t *threshold, *outline, *glow, *core, *teamColor[2], *health, *healthColor, *healthAlpha;
 #endif
+#if defined(COD2_CODX_147) && COD2_CODX_147
+static const dvar_t *head[6][4], *nameScale, *weaponScale, *iconScale, *headOffset, *maxDistance;
+#else
 static const dvar_t *head[3][4], *nameScale, *weaponScale, *iconScale, *headOffset, *maxDistance;
+#endif
 static struct { int weapon, time; } offhand[64];
 
 void CG_Cod2xHeadEvent(const centity_t *c, int event)
@@ -89,23 +104,72 @@ void CG_Cod2xSpectatorInit(void)
 #else
     style = Dvar_RegisterInt("cg_xray", 0, 0, 4, 0x1080);
 #endif
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    matchActive = Dvar_RegisterBool("ui_matchActive", 0, 0);
+    stateStyle[0] = Dvar_RegisterInt("cg_xraySpectator", 2, 0, 2, 0x1001);
+    visible[0] = Dvar_RegisterBool("cg_xrayVisibleSpectator", 0, 0x1001);
+    stateStyle[1] = Dvar_RegisterInt("cg_xrayDead", 0, 0, 2, 0x1001);
+    visible[1] = Dvar_RegisterBool("cg_xrayVisibleDead", 0, 0x1001);
+    stateStyle[3] = Dvar_RegisterInt("cg_xrayDeadMatch", 2, 0, 2, 0x1001);
+    visible[3] = Dvar_RegisterBool("cg_xrayVisibleDeadMatch", 0, 0x1001);
+    stateStyle[5] = Dvar_RegisterInt("cg_xrayDemo", 2, 0, 2, 0x1001);
+    visible[5] = Dvar_RegisterBool("cg_xrayVisibleDemo", 0, 0x1001);
+#else
     stateStyle[0] = Dvar_RegisterInt("cg_xraySpectator", 2, 0, 2, 0x1000);
     stateStyle[1] = Dvar_RegisterInt("cg_xrayDead", 2, 0, 2, 0x1000);
     visible[0] = Dvar_RegisterBool("cg_xrayVisibleSpectator", 0, 0x1000);
     visible[1] = Dvar_RegisterBool("cg_xrayVisibleDead", 0, 0x1000);
+#endif
     fadeRadius = Dvar_RegisterFloat("cg_xrayCenterFadeRadius", 80, 0, 320, 0x1000);
     fadeAlpha = Dvar_RegisterFloat("cg_xrayCenterFadeAlpha", .15f, 0, 1, 0x1000);
     threshold = Dvar_RegisterFloat("cg_xrayHiddenThreshold", 24, 0, 256, 0x1000);
     outline = Dvar_RegisterFloat("cg_xrayOutlineWidth", 1.5f, .5f, 4, 0x1000);
     glow = Dvar_RegisterFloat("cg_xrayGlowIntensity", 1, 0, 4, 0x1000);
     core = Dvar_RegisterFloat("cg_xrayGlowCoreIntensity", .5f, 0, 2, 0x1000);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    teamColor[0] = Dvar_RegisterString("cg_xrayColorAxis", "", 0x1001);
+#else
     teamColor[0] = Dvar_RegisterString("cg_xrayColorAxis", "", 0x1000);
+#endif
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    teamColor[1] = Dvar_RegisterString("cg_xrayColorAllies", "", 0x1001);
+#else
     teamColor[1] = Dvar_RegisterString("cg_xrayColorAllies", "", 0x1000);
+#endif
     health = Dvar_RegisterBool("cg_xrayHealth", 1, 0x1000);
     healthColor = Dvar_RegisterString("cg_xrayHealthColor", "", 0x1000);
     healthAlpha = Dvar_RegisterFloat("cg_xrayHealthAlpha", .8f, 0, 1, 0x1000);
 #endif
     /* One line each, in the original order, so the launcher's settings catalogue reads them. */
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    head[0][0] = Dvar_RegisterInt("cg_headNationIconSpectator", 0, 0, 2, 0x1001);
+    head[0][1] = Dvar_RegisterInt("cg_headNameSpectator", 2, 0, 2, 0x1001);
+    head[0][2] = Dvar_RegisterInt("cg_headWeaponIconSpectator", 2, 0, 2, 0x1001);
+    head[0][3] = Dvar_RegisterInt("cg_headWeaponNameSpectator", 0, 0, 2, 0x1001);
+    head[1][0] = Dvar_RegisterInt("cg_headNationIconDead", 1, 0, 2, 0x1001);
+    head[1][1] = Dvar_RegisterInt("cg_headNameDead", 0, 0, 2, 0x1001);
+    head[1][2] = Dvar_RegisterInt("cg_headWeaponIconDead", 0, 0, 2, 0x1001);
+    head[1][3] = Dvar_RegisterInt("cg_headWeaponNameDead", 0, 0, 2, 0x1001);
+    head[2][0] = Dvar_RegisterInt("cg_headNationIconAlive", 1, 0, 2, 0x1001);
+    head[2][1] = Dvar_RegisterInt("cg_headNameAlive", 0, 0, 2, 0x1001);
+    head[2][2] = Dvar_RegisterInt("cg_headWeaponIconAlive", 0, 0, 2, 0x1001);
+    head[2][3] = Dvar_RegisterInt("cg_headWeaponNameAlive", 0, 0, 2, 0x1001);
+    head[3][0] = Dvar_RegisterInt("cg_headNationIconDeadMatch", 0, 0, 2, 0x1001);
+    head[3][1] = Dvar_RegisterInt("cg_headNameDeadMatch", 2, 0, 2, 0x1001);
+    head[3][2] = Dvar_RegisterInt("cg_headWeaponIconDeadMatch", 2, 0, 2, 0x1001);
+    head[3][3] = Dvar_RegisterInt("cg_headWeaponNameDeadMatch", 0, 0, 2, 0x1001);
+    head[4][0] = Dvar_RegisterInt("cg_headNationIconAliveMatch", 0, 0, 2, 0x1001);
+    head[4][1] = Dvar_RegisterInt("cg_headNameAliveMatch", 2, 0, 2, 0x1001);
+    head[4][2] = Dvar_RegisterInt("cg_headWeaponIconAliveMatch", 2, 0, 2, 0x1001);
+    head[4][3] = Dvar_RegisterInt("cg_headWeaponNameAliveMatch", 0, 0, 2, 0x1001);
+    head[5][0] = Dvar_RegisterInt("cg_headNationIconDemo", 0, 0, 2, 0x1001);
+    head[5][1] = Dvar_RegisterInt("cg_headNameDemo", 2, 0, 2, 0x1001);
+    head[5][2] = Dvar_RegisterInt("cg_headWeaponIconDemo", 2, 0, 2, 0x1001);
+    head[5][3] = Dvar_RegisterInt("cg_headWeaponNameDemo", 0, 0, 2, 0x1001);
+    nameScale = Dvar_RegisterFloat("cg_headNameScale", 1, .3f, 3, 0x1001);
+    weaponScale = Dvar_RegisterFloat("cg_headWeaponIconScale", 1, 0, 3, 0x1001);
+    iconScale = Dvar_RegisterFloat("cg_headIconScale", 1, 0, 10, 0x1001);
+#else
     head[0][0] = Dvar_RegisterInt("cg_headNationIconSpectator", 0, 0, 2, 0x1000);
     head[0][1] = Dvar_RegisterInt("cg_headNameSpectator", 2, 0, 2, 0x1000);
     head[0][2] = Dvar_RegisterInt("cg_headWeaponIconSpectator", 2, 0, 2, 0x1000);
@@ -121,6 +185,7 @@ void CG_Cod2xSpectatorInit(void)
     nameScale = Dvar_RegisterFloat("cg_headNameScale", 1, .3f, 3, 0x1000);
     weaponScale = Dvar_RegisterFloat("cg_headWeaponIconScale", 1, 0, 3, 0x1000);
     iconScale = Dvar_RegisterFloat("cg_headIconScale", 1, 0, 10, 0x1000);
+#endif
     headOffset = Dvar_RegisterFloat("cg_headOffset", 0, -64, 128, 0x1000);
     maxDistance = Dvar_RegisterFloat("cg_headMaxDistance", 0, 0, 10000, 0x1000);
 }
@@ -139,11 +204,24 @@ int CG_Cod2xPlayerInfo(int client, Cod2xPlayerInfo *out)
 }
 void CG_Cod2xSpectatorReset(void)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (matchActive && matchActive->current.enabled)
+        Dvar_SetBool(matchActive, 0);
+    memset(offhand, 0, sizeof(offhand));
+    memset(&settings, 0, sizeof(settings));
+#endif
     viewer = -1; infoSeen = 0; settings.mode = 0;
 }
 void CG_Cod2xSpectatorFrame(void)
 {
     if (!style) return;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    int active = clientConnections.state == CA_ACTIVE && cg->snap;
+    int match = active && Info_ValueForKey(CL_GetConfigString(0), "sv_matchActive")[0] == '1';
+    if (matchActive->current.enabled != match)
+        Dvar_SetBool(matchActive, match);
+    settings.health = 0;
+#endif
     viewer = -1; settings.mode = 0; settings.visible = 0;
     /* X-ray, health and head labels came after CoD2x 1.4.6.8. A demo or sv_cheats turns them on
        without asking a server's revision, so a build running as the release leaves here. */
@@ -157,6 +235,25 @@ void CG_Cod2xSpectatorFrame(void)
     if (cheats || (revision && revision->current.integer >= 7)) {
         int team = cg->bgs.clientinfo[cg->clientNum].team;
         int following = cg->snap->ps.clientNum != cg->clientNum || (cg->snap->ps.pm_flags & 0x1000000);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (Cod2x_FeaturesDemo())
+            viewer = VIEW_DEMO;
+        else if (team == 3 && following)
+            viewer = VIEW_SPEC;
+        else if (following)
+            viewer = match ? VIEW_MATCH_DEAD : VIEW_DEAD;
+        else
+            viewer = match ? VIEW_MATCH_ALIVE : VIEW_ALIVE;
+        int all = viewer == VIEW_SPEC || viewer == VIEW_DEMO;
+        if (cheats && style->current.integer) {
+            settings.mode = style->current.integer;
+            all = 1;
+        } else if (stateStyle[viewer]) {
+            int v = stateStyle[viewer]->current.integer;
+            settings.mode = v ? v + 2 : 0;
+        }
+        settings.visible = visible[viewer] && visible[viewer]->current.enabled;
+#else
         viewer = Cod2x_FeaturesDemo() || (team == 3 && following) ? 0 : following ? 1 : 2;
         int all = viewer == 0;
         if (cheats && style->current.integer) {
@@ -166,6 +263,7 @@ void CG_Cod2xSpectatorFrame(void)
             settings.mode = v ? v + 2 : 0;
         }
         settings.visible = viewer < 2 && visible[viewer]->current.enabled;
+#endif
         for (int i = 0; i < 4; ++i) teams[i] = i != 3 && (all || (i && i == team));
     }
     Cod2xPlayerInfo info;
@@ -190,6 +288,9 @@ void CG_Cod2xSpectatorSettings(Cod2xXraySettings *out)
 }
 void CG_Cod2xTagPlayer(GfxEntity *ent, const struct DObj_s *obj, const centity_t *cent)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if ((unsigned)cent->nextState.clientNum >= 64) return;
+#endif
     int team = cg->bgs.clientinfo[cent->nextState.clientNum].team & 3;
     if (!settings.mode || !teams[team]) return;
     ent->renderFxFlags |= COD2X_XRAY_TAG | (team << COD2X_XRAY_TEAM_SHIFT);
@@ -222,7 +323,11 @@ static int HeadInfo(const centity_t *c, int values[4])
     const clientInfo_t *ci = &cg->bgs.clientinfo[n];
     if (ci->infoValid != 1 || ci->team == 3 || n == cg->clientNum || n == cg->snap->ps.clientNum) return 0;
     int team = cg->bgs.clientinfo[cg->clientNum].team;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (viewer != VIEW_SPEC && viewer != VIEW_DEMO && (!team || ci->team != team)) return 0;
+#else
     if (viewer != 0 && (!team || ci->team != team)) return 0;
+#endif
     float delta[3];
     if (maxDistance->current.value && Delta(c->lerpOrigin, delta) > maxDistance->current.value * maxDistance->current.value) return 1;
     for (int e = 0; e < 4; ++e) values[e] = head[viewer][e]->current.integer;
@@ -321,6 +426,9 @@ void CG_Cod2xHeadDraw(void)
             } else if (e == 1) {
                 SV_Cod2xStripTextCodes(ci->name, text, sizeof(text));
                 memcpy(color, settings.color[ci->team & 3], sizeof(color));
+#if defined(COD2_CODX_147) && COD2_CODX_147
+                CL_Cod2xPlayerColor(c->currentState.clientNum, color);
+#endif
             } else if (e == 2) {
                 if (!def) continue;
                 material = def->killIcon; h = weaponHeight; w = h * (def->wideKillIcon ? 2 : 1);

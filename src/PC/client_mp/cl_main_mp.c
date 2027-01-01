@@ -3060,6 +3060,10 @@ void CL_Frame(int msec)
     Cod2x_FeaturesClientState(clc_p->state);
     Cod2x_HideServerIpFrame(clc_p->state >= CA_CONNECTED ? CL_GetConfigString(0) : NULL);
     Cod2x_IwdFrame(clc_p->state);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    extern void CG_Cod2xSpectatorFrame(void);
+    CG_Cod2xSpectatorFrame();
+#endif
     CG_Cod2xRadarFrame();
     Cod2x_DemoClientFrame();
 #endif
