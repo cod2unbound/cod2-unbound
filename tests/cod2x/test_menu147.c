@@ -105,7 +105,7 @@ void *Z_MallocInternal(int size) { return calloc(1, (size_t)size); }
 void Z_FreeInternal(void *memory) { free(memory); }
 char *CopyStringInternal(const char *text) { return strdup(text); }
 
-typedef struct { const char *name; const char *text; int position; } file_t;
+typedef struct { const char *name; const char *text; int position, bytes; } file_t;
 static file_t files[8];
 static int openHandles;
 static void put(int slot, const char *name, const char *text) { files[slot] = (file_t){name, text, 0}; }
@@ -116,7 +116,7 @@ static int openFile(const char *name, fileHandle_t *handle)
             files[i].position = 0;
             *handle = (fileHandle_t)(i + 1);
             openHandles++;
-            return (int)strlen(files[i].text);
+            return files[i].bytes ? files[i].bytes : (int)strlen(files[i].text);
         }
     *handle = 0;
     return -1;
@@ -126,7 +126,7 @@ int FS_FOpenFileByMode(const char *name, fileHandle_t *file, fsMode_t mode) { (v
 int FS_Read(void *buffer, int length, fileHandle_t handle)
 {
     file_t *file = &files[handle - 1];
-    int left = (int)strlen(file->text) - file->position;
+    int left = (file->bytes ? file->bytes : (int)strlen(file->text)) - file->position;
     if (length > left)
         length = left;
     memcpy(buffer, file->text + file->position, (size_t)length);
@@ -727,6 +727,68 @@ static void testConfigEditor(void)
 static int extendedPreview = 1;
 int Cod2x_TextEnabled(void) { return extendedPreview; }
 
+static int uploads[2];
+static byte sample[2][4];
+MaterialHandle R_Cod2xPreviewImage(int team, byte *pixels, int changed)
+{
+    static Material result;
+    assert(team == 0 || team == 1);
+    uploads[team] += !!changed;
+    memcpy(sample[team], pixels + (team ? 4*(87*320+125) : 0), 4);
+    return &result;
+}
+
+static byte *pictureFixture(int slot, int team)
+{
+    int height = team ? 885 : 240;
+    int bytes = height*320*4 + 54;
+    byte *data = block(bytes);
+    put(slot, team ? "ui_mp/cod2x_teammates_preview.bmp" : "ui_mp/cod2x_hud_preview.bmp", (const char *)data);
+    files[slot].bytes = bytes;
+    memcpy(data, "BM", 2);
+    data[10] = 54;
+    data[14] = 40;
+    data[18] = 64;
+    data[19] = 1;
+    int top = -height;
+    memcpy(data+22, &top, 4);
+    data[26] = 1;
+    data[28] = 32;
+    return data+54;
+}
+
+static void testPreviews(void)
+{
+    static const char *menu =
+        "menudef { name main fullscreen 1 rect 0 0 640 480 0 0 "
+        "itemdef { rect 0 0 320 240 0 0 visible 1 decoration ownerdraw 404 } "
+        "itemdef { rect 0 240 320 240 0 0 visible 1 decoration ownerdraw 405 } "
+        "itemdef { rect 320 0 320 240 0 0 visible 1 decoration ownerdraw 407 } }";
+    reset();
+    byte *scene = pictureFixture(1, 0), *team = pictureFixture(2, 1);
+    scene[2] = scene[3] = 255;
+    team[4*((240+4*129)*320+130)+2] = 176;
+    Dvar_SetFromStringByName("ui_options_section", "options_interface_teammates_settings");
+    Dvar_SetFromStringByName("cg_xrayColorAxis", "1 0 0");
+    assert(load(menu) && Menus_OpenByName(dc, "main"));
+    paint();
+    assert(uploads[0] == 1 && uploads[1] == 1 && !openHandles);
+    assert(sample[0][2] == 255 && sample[1][2] == 176);
+    assert(findDraw("cg_drawLagometer") && findDraw("^2Fox"));
+    paint();
+    assert(uploads[0] == 1 && uploads[1] == 1);
+    Dvar_SetFromStringByName("r_filmTweakSkySaturation", "0");
+    paint();
+    assert(uploads[0] == 2 && sample[0][0] == sample[0][2] && sample[0][0] == 76);
+    reset();
+    pictureFixture(1, 0);
+    files[1].bytes--;
+    assert(load(menu) && Menus_OpenByName(dc, "main"));
+    paint();
+    assert(uploads[0] == 2 && uploads[1] == 1 && !openHandles);
+    puts("PASS HUD, console and team previews, sky, patch sampling, cache and truncated picture");
+}
+
 static void testPanels(void)
 {
     reset();
@@ -742,7 +804,7 @@ static void testPanels(void)
     assert(Menus_OpenByName(dc, "main"));
     paint();
     assert(findDraw("one") && findDraw("two") && !findDraw("three"));
-    assert(findDraw("Choose MENU_CHAT") && findDraw("$*Chat$-") && findDraw("m_pitch"));
+    assert(findDraw("Choose MENU_CHAT") && findDraw("@+Chat@-") && findDraw("m_pitch"));
     assert(findDraw("@1François％"));
     point(30, 30);
     press(0xcd);
@@ -1410,6 +1472,7 @@ int main(int argc, char **argv)
     testControls();
     testCustomBinds();
     testPanels();
+    testPreviews();
     testConfigEditor();
     {
         int x = 320, y = 240;

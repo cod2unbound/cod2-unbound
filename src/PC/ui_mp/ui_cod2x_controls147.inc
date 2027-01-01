@@ -30,8 +30,12 @@ static struct {
     int alpha, dragging;
 } picker;
 
+static void PreviewClear(void);
+
 void UI_Cod2xForgetMenu(menuDef_t *menu)
 {
+    if (!menu)
+        PreviewClear();
     for (unsigned i = 0; i < 64; ++i)
         if (!menu || controls[i].menu == menu)
             memset(&controls[i], 0, sizeof(controls[i]));
@@ -94,6 +98,8 @@ static float Unit(float value)
 {
     return fminf(1, fmaxf(0, value));
 }
+
+#include "ui_cod2x_preview147.inc"
 
 static int BoxColor(itemDef_t *item, float color[4])
 {
@@ -361,7 +367,7 @@ static void PanelFormat(char *dst, int size, const char *input)
             n = Cod2x_WholeBytes(part, size-1-pos);
             p = end+1;
         } else if (*p == '*' && p[1] == '*') {
-            part = emphasis & 1 ? "$-" : "$*";
+            part = emphasis & 1 ? "@-" : "@+";
             emphasis ^= 1;
             p += 2;
             n = 2;
@@ -371,7 +377,7 @@ static void PanelFormat(char *dst, int size, const char *input)
             ++p;
             n = 2;
         } else if (*p == 96 && (emphasis & 4 || strchr(p+1, 96))) {
-            part = emphasis & 4 ? "^7" : "^3";
+            part = emphasis & 4 ? "@-" : "@=";
             emphasis ^= 4;
             ++p;
             n = 2;
@@ -458,11 +464,23 @@ static void NamePreview(itemDef_t *item, FontHandle font, const float *color)
 qboolean UI_Cod2xControlPaint(displayContextDef_t *dc, itemDef_t *item, FontHandle font, const float *color)
 {
     int id = item->window.ownerDraw;
-    if (id != 406 && id != 408 && (id < 411 || id > 414) && id != 501 && (id < 503 || id > 505))
+    if ((id < 404 || id > 408) && (id < 411 || id > 414) && id != 501 && (id < 503 || id > 505))
         return 0;
     const rectDef_t *r = item->window.rect;
     if (!(r->w > 0 && r->h > 0) || !item->parent)
         return 1;
+    if (id == 404 || id == 405 || id == 407) {
+        if (r->w > 4096 || r->h > 4096)
+            return 1;
+        PreviewCanvas canvas = {r, font, r->w/640, r->h/480};
+        if (id == 404)
+            PreviewHud(&canvas, dc->realTime);
+        else if (id == 405)
+            PreviewConsole(&canvas);
+        else
+            PreviewTeam(&canvas);
+        return 1;
+    }
     if (id == 505 && !ControlReset(item->dvar, 0))
         return 1;
     if (id == 504 && item->parent != picker.popup)

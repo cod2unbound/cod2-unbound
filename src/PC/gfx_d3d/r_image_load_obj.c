@@ -1084,6 +1084,39 @@ static GfxImage *Image_CreateSolidColor(const char *name, int semantic, int imag
 #define IMAGE_NAME_IS(name, lit, len) !memcmp(name, lit, len)
 #endif
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+/* Let the ordinary image table own these textures across renderer restarts.
+   The UI uploads only after the picture or an adjustment changes. */
+static const char *const previewImages[] = {"$cod2xHudPreview", "$cod2xTeamPreview"};
+
+MaterialHandle R_Cod2xPreviewImage(int team, byte *pixels, int changed)
+{
+    extern MaterialHandle Material_RegisterHandle(const char *, int, int);
+    extern GfxImage *Image_Register(const char *, int, int);
+    extern void R_SyncRenderThread(void);
+    static Material material[2];
+    static MaterialTextureDef texture[2];
+    if ((unsigned)team >= 2)
+        return NULL;
+    MaterialHandle white = Material_RegisterHandle("white", 3, 3);
+    if (!white || white->textureCount != 1 || !white->textures)
+        return NULL;
+    GfxImage *image = Image_Register(previewImages[team], white->textures[0].semantic, 3);
+    if (!image || image->width != 320 || image->height != 240)
+        return NULL;
+    if (changed || texture[team].u.image != image || material[team].techniqueSet != white->techniqueSet) {
+        R_SyncRenderThread();
+        Image_UploadData(image, 0x15, Image_CubemapFace(0), 0, pixels);
+        material[team] = *white;
+        texture[team] = white->textures[0];
+        texture[team].u.image = image;
+        material[team].textures = &texture[team];
+        material[team].info.name = previewImages[team];
+    }
+    return &material[team];
+}
+
+#endif
 GfxImage *Image_Load(const char *name, int semantic, int imageTrack)
 {
     GfxImage *image;
@@ -1095,6 +1128,13 @@ GfxImage *Image_Load(const char *name, int semantic, int imageTrack)
         return image;
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (!strcmp(name, previewImages[0]) || !strcmp(name, previewImages[1])) {
+        image = Image_Alloc(name, 1, semantic, imageTrack);
+        Image_Setup(image, 320, 240, 1, 3, 0, 0x15);
+        return image;
+    }
+#endif
     if (IMAGE_NAME_IS(name, "$white", 7)) {
         return Image_CreateSolidColor(name, (byte)semantic, imageTrack, 0xFF, 0xFF, 0xFF, 0xFF);
     }
