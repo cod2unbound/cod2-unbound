@@ -228,7 +228,7 @@ function readLiterals(
   let at = left
   for (let index = 0; index < target.length; index++) {
     const code = bitsAt(bytes, first, at - table.bits, table.bits)
-    target[index] = table.symbols[code]!
+    target[index] = table.symbols[code]
     at -= table.counts[code]
   }
   if (at !== 0) {
@@ -615,7 +615,7 @@ class Unpacker {
         result.copyWithin(to, to - offset, to - offset + matchLength)
       } else {
         for (const stop = to + matchLength; to < stop; to++) {
-          result[to] = result[to - offset]!
+          result[to] = result[to - offset]
         }
       }
       this.#written += matchLength

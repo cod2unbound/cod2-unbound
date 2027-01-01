@@ -36,7 +36,7 @@ export function archiveRoom(server: HostedServer, content: HostedContent, zpam: 
   }
   const sizes = [
     ...mapArchivesOf(content).flatMap((file) => file.archives.map((name) => size(name, "main"))),
-    ...(mod?.archives ?? []).map((name) => size(name, mod!.name)),
+    ...(mod ? mod.archives.map((name) => size(name, mod.name)) : []),
   ]
   const fit = sizes.findIndex((size) => (left -= size) < 0)
   return { files: sizes.length, fit: fit < 0 ? sizes.length : fit }

@@ -165,7 +165,8 @@ const none = (...values: ReadonlyArray<number | null>): boolean => values.every(
 function isPlausible(match: MatchSummary): boolean {
   const rising = (...values: ReadonlyArray<number | null>): boolean =>
     values.every(
-      (value, index) => value !== null && value <= longest && (index === 0 || values[index - 1]! <= value)
+      (value, index) =>
+        value !== null && value <= longest && (index === 0 || (values[index - 1] ?? Infinity) <= value)
     )
   const {
     frameCount,

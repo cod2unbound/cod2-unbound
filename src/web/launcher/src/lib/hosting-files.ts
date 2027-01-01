@@ -97,7 +97,13 @@ export async function inspectSource(source: HostingSource): Promise<Chosen> {
     )
     return {
       file,
-      parts: file.copied.map((path) => ({ path: `${source.name}/${path}`, file: seen.get(path)! })),
+      parts: file.copied.map((path) => {
+        const part = seen.get(path)
+        if (!part) {
+          throw new HostingFileError("changed", source.name)
+        }
+        return { path: `${source.name}/${path}`, file: part }
+      }),
     }
   } catch (error) {
     throw changedMeanwhile(error) ? new HostingFileError("changed", source.name) : error

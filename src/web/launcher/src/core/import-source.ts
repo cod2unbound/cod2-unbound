@@ -72,7 +72,7 @@ export const isCredentialFile = (path: string): boolean =>
 
 /** The name a file gives a new loadout. */
 export function suggestedName(fileName: string): string {
-  const base = fileName.split(/[/\\]/).at(-1)!
+  const base = fileName.split(/[/\\]/).at(-1) ?? ""
   const name = base.replace(/\.[^.]*$/, "").replace(/\.cfg$/i, "")
   return name.trim() === "" || name === "raw" ? "Imported config" : Array.from(name).slice(0, 80).join("")
 }

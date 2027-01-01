@@ -34,7 +34,11 @@ function mount() {
   if (launcher.touch) {
     document.documentElement.classList.add("touch-launcher")
   }
-  const root = createRoot(document.getElementById("launcher")!)
+  const container = document.getElementById("launcher")
+  if (!container) {
+    throw new Error("Missing launcher container.")
+  }
+  const root = createRoot(container)
 
   /* `?host` is the panel over a running game: who can join the match in this tab, and why a server is gone. The page is transparent, and the
      game page reports the match through `cod2Host.update`.

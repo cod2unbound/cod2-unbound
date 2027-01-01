@@ -18,12 +18,16 @@ const archiveLimit = 64 * 1024 * 1024
 /** The mss32.dll of a release that was checked against its size and SHA-256. Null when it holds none, or two. */
 export async function dllFromRelease(release: Blob): Promise<Uint8Array | null> {
   const directory = await IwdDirectory.open(release)
-  const [name, ...more] =
-    directory?.names.filter((path) => path.split(/[/\\]/).at(-1)!.toLowerCase() === "mss32.dll") ?? []
+  if (!directory) {
+    return null
+  }
+  const [name, ...more] = directory.names.filter(
+    (path) => path.split(/[/\\]/).at(-1)?.toLowerCase() === "mss32.dll"
+  )
   if (name === undefined || more.length > 0) {
     return null
   }
-  const dll = await directory!.file(name, dllLimit)
+  const dll = await directory.file(name, dllLimit)
   return dll && new Uint8Array(await dll.arrayBuffer())
 }
 

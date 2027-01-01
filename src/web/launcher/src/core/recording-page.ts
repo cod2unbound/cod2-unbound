@@ -293,7 +293,7 @@ function teamsOf(
   }
   const scores = new Map((part.scoreboard ?? []).toReversed().map((row) => [row.player, row]))
   for (const { player } of part.scoreboard ?? []) {
-    add(player, scores.get(player)!.team)
+    add(player, scores.get(player)?.team ?? null)
   }
   for (const kill of part.kills.toReversed()) {
     add(kill.victim, kill.victimTeam)
@@ -313,16 +313,24 @@ function teamsOf(
   const numbers = countPlayers(part, order, hasTeams, (kill) => weaponOf(kill, weapons))
   const group = (name: string | null, team: (side: string) => boolean): PageTeam => ({
     name,
-    players: order
-      .filter((id) => team(sides.get(id)!))
-      .map((id) => ({
-        id,
-        name: nameOf(id)!,
-        madeRecording: id === part.recorder,
-        team: name,
-        score: scores.get(id)?.score ?? null,
-        numbers: numbers.get(id)!,
-      })),
+    players: order.flatMap((id) => {
+      const side = sides.get(id)
+      const player = nameOf(id)
+      const stats = numbers.get(id)
+      if (side === undefined || !team(side) || player === null || !stats) {
+        return []
+      }
+      return [
+        {
+          id,
+          name: player,
+          madeRecording: id === part.recorder,
+          team: name,
+          score: scores.get(id)?.score ?? null,
+          numbers: stats,
+        },
+      ]
+    }),
   })
   const teams = [
     group("Allies", (side) => side === "allies"),

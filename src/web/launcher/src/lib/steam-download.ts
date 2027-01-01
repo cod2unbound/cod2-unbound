@@ -105,6 +105,14 @@ interface Plan {
   readonly keys: ReadonlyMap<number, Uint8Array<ArrayBuffer>>
 }
 
+function partKey(keys: Plan["keys"], part: number) {
+  const key = keys.get(part)
+  if (!key) {
+    throw new SteamDownloadError("unreachable")
+  }
+  return key
+}
+
 /** Signs in, asks for what the files need, and signs out again whatever happened in between. */
 async function askSteam(
   language: SteamLanguage,
@@ -161,7 +169,7 @@ async function askSteam(
       if (!reply.ok) {
         throw new SteamDownloadError("unreachable")
       }
-      lists.set(part, await readList(await reply.blob(), part, list, await aesKey(keys.get(part)!)))
+      lists.set(part, await readList(await reply.blob(), part, list, await aesKey(partKey(keys, part))))
     }
     return { files: wantedFiles(lists, env.store.wanted), keys }
   } finally {
@@ -213,7 +221,7 @@ async function fetchFiles(
       }
       const job: FileJob = {
         file,
-        key: keys.get(part)!,
+        key: partKey(keys, part),
         pieces: `${env.site}piece/${part}/`,
         folder: env.store.directory,
       }

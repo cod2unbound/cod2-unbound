@@ -52,7 +52,7 @@ export function serverDownloads(
   const found: Array<{ file: StoredFile; folder: string; name: string }> = []
   for (const file of files) {
     const parts = file.path.split("/")
-    const name = parts.at(-1)!
+    const name = parts.at(-1) ?? ""
     if (noted.get(file.path.toLowerCase()) !== file.bytes || parts.length < 2 || parts.length > 4) {
       continue
     }

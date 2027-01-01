@@ -255,7 +255,7 @@ export async function inspectMod(
   let [bytes, archiveBytes, title] = [0, 0, ""]
   for await (const { path, file } of files) {
     const parts = path.split("/")
-    const leaf = parts.at(-1)!
+    const leaf = parts.at(-1) ?? ""
     if (parts.some((part) => part.startsWith("."))) {
       continue
     }

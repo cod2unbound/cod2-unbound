@@ -273,7 +273,7 @@ export function appVersion(version: string): string {
     .split(".")
     .filter(Boolean)
     .slice(0, 3)
-    .map((part) => /^\d*/.exec(part)![0])
+    .map((part) => /^\d+/.exec(part)?.[0] ?? "")
   return parts.length === 3 && parts.every((part) => part.length >= 1 && part.length <= 4)
     ? parts.join(".")
     : "0.0.0"

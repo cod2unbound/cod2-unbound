@@ -65,18 +65,21 @@ export async function getZpam(
   const archive = await getReleaseFile(`zpam${version[0]}/${version}`, { title: "zPAM", ...release }, request)
   // Only plain files with the expected names leave the archive.
   const directory = await IwdDirectory.open(archive)
+  if (!directory) {
+    throw Error("The zPAM download doesn’t hold the files a server needs.")
+  }
   const parts: Chosen["parts"] = []
-  for (const name of directory?.names ?? []) {
+  for (const name of directory.names) {
     if (!/^main\/zpam[A-Za-z0-9_.]*\.iwd$/i.test(name)) {
       continue
     }
-    const file = await directory!.file(name, 1024 ** 3)
+    const file = await directory.file(name, 1024 ** 3)
     if (!file) {
       throw Error("The zPAM download couldn’t be unpacked.")
     }
     parts.push({ path: "main/" + name.slice(5), file })
   }
-  const config = await directory?.file("main/server.cfg", 1024 ** 2)
+  const config = await directory.file("main/server.cfg", 1024 ** 2)
   if (!config || !parts.length) {
     throw Error("The zPAM download doesn’t hold the files a server needs.")
   }

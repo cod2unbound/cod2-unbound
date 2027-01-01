@@ -164,8 +164,8 @@ export async function storedZip(entries: ReadonlyArray<StoredEntry>): Promise<Bl
   for (const { name, file, modified } of entries) {
     let sum = 0xff_ff_ff_ff
     const reader = file.stream().getReader()
-    for (let { done, value } = await reader.read(); !done; { done, value } = await reader.read()) {
-      sum = added(sum, value!)
+    for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+      sum = added(sum, chunk.value)
     }
     parts.push(...directory.add(name, modified, 0, finished(sum), file.size, file.size).map(bytes), file)
   }

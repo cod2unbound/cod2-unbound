@@ -128,7 +128,7 @@ const readerOf =
     for (const part of parts.slice(0, -1)) {
       inside = inside && (await inside.folder(part))
     }
-    const file = (await inside?.file(parts.at(-1)!)) ?? null
+    const file = (await inside?.file(parts.at(-1) ?? "")) ?? null
     if (!file) {
       throw new ConfigImportError("missingEntry")
     }
