@@ -615,6 +615,38 @@ static float thumb(void) { return pictureX[1] + 5.0f; }
 static int isThumb(float part) { return fabsf(thumb() - (106.0f + 84.0f * part)) < 0.01f; }
 
 #if ON
+static int extendedPreview = 1;
+int Cod2x_TextEnabled(void) { return extendedPreview; }
+
+static void testPanels(void)
+{
+    reset();
+    Dvar_SetFromStringByName("ui_options_description", "Choose {MENU_CHAT}\\n**Chat**");
+    Dvar_SetFromStringByName("ui_options_cvar", "ui_mousePitch");
+    Dvar_SetFromStringByName("testPreview", "  @1Fran;çois%");
+    Dvar_SetFromStringByName("testDoc", "one two three four five six seven eight");
+    assert(load(
+        "menudef { name main fullscreen 1 rect 0 0 640 480 0 0 "
+        "itemdef { name doc rect 20 20 68 23 0 0 visible 1 textscale 1 decoration ownerdraw 501 dvar testDoc } "
+        "itemdef { name help rect 100 20 300 90 0 0 visible 1 textscale 1 decoration ownerdraw 406 } "
+        "itemdef { name player rect 100 150 300 30 0 0 visible 1 textscale 1 decoration ownerdraw 408 dvar testPreview } }"));
+    assert(Menus_OpenByName(dc, "main"));
+    paint();
+    assert(findDraw("one") && findDraw("two") && !findDraw("three"));
+    assert(findDraw("Choose MENU_CHAT") && findDraw("$*Chat$-") && findDraw("m_pitch"));
+    assert(findDraw("@1François％"));
+    point(30, 30);
+    press(0xcd);
+    extendedPreview = 0;
+    paint();
+    assert(findDraw("four") && !findDraw("one") && findDraw("@1François."));
+    Dvar_SetFromStringByName("testDoc", "new");
+    paint();
+    assert(findDraw("new"));
+    extendedPreview = 1;
+    puts("PASS name preview, localized help, text wrapping and scrolling");
+}
+
 static void testCustomBinds(void)
 {
     extern void Menus_Close(displayContextDef_t *, menuDef_t *);
@@ -1268,6 +1300,7 @@ int main(int argc, char **argv)
     testEdit();
     testControls();
     testCustomBinds();
+    testPanels();
     {
         int x = 320, y = 240;
         UI_Cod2xCursorInit();

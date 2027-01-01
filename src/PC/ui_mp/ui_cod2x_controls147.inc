@@ -334,10 +334,127 @@ static void PanelDraw(MenuControl *state, itemDef_t *item, FontHandle font, cons
     }
 }
 
+/* Translate a setting description and its inline references separately.
+   A translation may contain braces itself. Never expand them recursively. */
+static void PanelFormat(char *dst, int size, const char *input)
+{
+    char source[4096];
+    I_strncpyz(source, *input == '@' && input[1] ? UI_SafeTranslateString(input+1) : input, sizeof(source));
+    int pos = 0, emphasis = 0;
+    for (const char *p = source; *p && pos < size-1;) {
+        const char *part = p;
+        int n = Cod2x_CharBytes(p);
+        if (p[0] == '\\' && p[1] == 'n') {
+            p += 2;
+            part = "\n";
+        } else if (*p == '{' && strchr(p+1, '}') && strchr(p+1, '}') - p < 128) {
+            char ref[128];
+            const char *end = strchr(p+1, '}');
+            int length = (int)(end-p-1);
+            memcpy(ref, p+1, length);
+            ref[length] = 0;
+            part = *ref ? UI_SafeTranslateString(ref) : "{}";
+            n = Cod2x_WholeBytes(part, size-1-pos);
+            p = end+1;
+        } else if (*p == '*' && p[1] == '*') {
+            part = emphasis & 1 ? "$-" : "$*";
+            emphasis ^= 1;
+            p += 2;
+            n = 2;
+        } else if (*p == '*' && (emphasis & 2 || strchr(p+1, '*'))) {
+            part = emphasis & 2 ? "@-" : "@+";
+            emphasis ^= 2;
+            ++p;
+            n = 2;
+        } else if (*p == 96 && (emphasis & 4 || strchr(p+1, 96))) {
+            part = emphasis & 4 ? "^7" : "^3";
+            emphasis ^= 4;
+            ++p;
+            n = 2;
+        } else
+            p += n;
+        if (pos+n >= size)
+            break;
+        memcpy(dst+pos, part, n);
+        pos += n;
+    }
+    dst[pos] = 0;
+}
+
+static void OptionHelp(char *out, int size)
+{
+    char description[4096], reason[1024], variable[256], apply[512] = "", timing[512] = "";
+    PanelFormat(description, sizeof(description), Dvar_GetVariantString("ui_options_description"));
+    PanelFormat(reason, sizeof(reason), Dvar_GetVariantString("ui_options_reason"));
+    I_strncpyz(variable, Dvar_GetVariantString("ui_options_cvar"), sizeof(variable));
+    const char *shown = variable, *hint = NULL;
+    if (!strcmp(variable, "ui_mousePitch"))
+        shown = "m_pitch";
+    else if (!strcmp(variable, "ui_language") || !strcmp(variable, "ui_fontStyle") || !strcmp(variable, "ui_textLanguage")) {
+        shown = !strcmp(variable, "ui_language") ? "loc_language" :
+                !strcmp(variable, "ui_textLanguage") ? "loc_textLanguage" : "cl_fontStyle";
+        hint = "COD2X_OPTIONS_APPLY_LANGUAGE";
+    } else if (!strcmp(variable, "ui_zfeather") || !strcmp(variable, "ui_name")) {
+        shown = !strcmp(variable, "ui_name") ? "name" : "r_zFeather, r_depthPrepassModels";
+        hint = "COD2X_OPTIONS_APPLY_PAGE_CLOSE";
+    } else if (!strncmp(variable, "ui_", 3) && Dvar_FindVar(variable+3)) {
+        shown = variable+3;
+        hint = !strncmp(shown, "snd_", 4) || !strncmp(shown, "mss_", 4) ?
+                "COD2X_OPTIONS_APPLY_SOUND" : "COD2X_OPTIONS_APPLY_RENDERER";
+    } else if (*variable) {
+        int component;
+        const dvar_t *d = UI_Cod2xItemDvar(variable, &component);
+        if (d && component >= 0)
+            Com_sprintf(variable, sizeof(variable), "%s[%d]", d->name, component);
+        else if (d)
+            shown = d->name;
+    }
+    if (hint)
+        Com_sprintf(apply, sizeof(apply), "\n%s", UI_SafeTranslateString(hint));
+#if COD2_WINDOWS_NATIVE && !defined(DEDICATED)
+    if (!strncmp(shown, "com_timerResolution", 19)) {
+        extern int Win_Cod2xTimerRead(float *, float *);
+        float requested, actual;
+        if (Win_Cod2xTimerRead(&requested, &actual)) {
+            Com_sprintf(timing, sizeof(timing), "\n%s %.4g ms", UI_SafeTranslateString("COD2X_TIMER_USED"), actual);
+            if (requested && fabsf(requested-actual) > .0001f) {
+                int n = (int)strlen(timing);
+                Com_sprintf(timing+n, sizeof(timing)-n, "\n^3%s %.4g ms^7", UI_SafeTranslateString("COD2X_TIMER_REQUESTED"), requested);
+            }
+        }
+    }
+#endif
+    Com_sprintf(out, size, "%s%s%s%s%s%s%s%s", description, *reason ? "\n^3" : "", reason,
+                *reason ? "^7" : "", timing, apply, *shown ? "\n" : "", shown);
+}
+
+static void NamePreview(itemDef_t *item, FontHandle font, const float *color)
+{
+    extern int Cod2x_TextEnabled(void);
+    char filtered[256], cleaned[32];
+    int used = 0, extended = Cod2x_TextEnabled();
+    const rectDef_t *r = item->window.rect;
+    if (!font || !item->dvar)
+        return;
+    const char *s = Dvar_GetVariantString(item->dvar);
+    for (; *s && used < 255; ++s)
+        if (!strchr("\\;\"", *s))
+            filtered[used++] = *s == '%' && !extended ? '.' : *s;
+    filtered[used] = 0;
+    if (extended)
+        Cod2x_CleanName(filtered, cleaned);
+    else {
+        const char *start = filtered + strspn(filtered, " ");
+        I_strncpyz(cleaned, *start ? start : "UnnamedPlayer", sizeof(cleaned));
+    }
+    UI_DrawText(cleaned, INT_MAX, font, r->x + item->textalignx, r->y + item->textaligny,
+                r->horzAlign, r->vertAlign, item->textscale, color, item->textStyle);
+}
+
 qboolean UI_Cod2xControlPaint(displayContextDef_t *dc, itemDef_t *item, FontHandle font, const float *color)
 {
     int id = item->window.ownerDraw;
-    if (id != 411 && id != 412 && (id < 503 || id > 505))
+    if (id != 406 && id != 408 && id != 411 && id != 412 && id != 501 && (id < 503 || id > 505))
         return 0;
     const rectDef_t *r = item->window.rect;
     if (!(r->w > 0 && r->h > 0) || !item->parent)
@@ -350,6 +467,19 @@ qboolean UI_Cod2xControlPaint(displayContextDef_t *dc, itemDef_t *item, FontHand
     float u, v;
     int focused = Menu_GetFocused(dc) == item->parent;
     MenuControl *state = focused ? RememberControl(dc, item) : NULL;
+    if (id == 408) {
+        NamePreview(item, font, color);
+        return 1;
+    }
+    if (id == 406 || id == 501) {
+        char info[8192];
+        if (id == 406)
+            OptionHelp(info, sizeof(info));
+        else
+            PanelFormat(info, sizeof(info), item->dvar ? Dvar_GetVariantString(item->dvar) : item->text ? item->text : "");
+        PanelDraw(state, item, font, color, info);
+        return 1;
+    }
     if (id == 411 || id == 412) {
         char info[2048];
         BindInfo(id == 412, info, sizeof(info));
