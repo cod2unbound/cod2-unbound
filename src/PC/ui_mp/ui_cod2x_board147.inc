@@ -336,6 +336,9 @@ static int ViewName(const char *s)
 
 static void ViewSubstitute(const ViewRow *row, const char *label, char out[512])
 {
+    char saved[1024];
+    I_strncpyz(saved,label,sizeof(saved));
+    label = saved;
     int used = 0;
     while (*label && used < 511) {
         const char *end = *label == '{' ? strchr(label+1,'}') : NULL;

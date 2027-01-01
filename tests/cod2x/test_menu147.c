@@ -308,7 +308,11 @@ void CIN_DrawCinematic(int handle) { (void)handle; }
 void CIN_SetExtents(int handle, int x, int y, int w, int h) { (void)handle; (void)x; (void)y; (void)w; (void)h; }
 const char *CL_GetConfigString(int index) { (void)index; return ""; }
 int SEH_GetCurrentLanguage(void) { return 0; }
-const char *SEH_StringEd_GetString(const char *key) { return key; }
+const char *SEH_StringEd_GetString(const char *key)
+{
+    if (!strcmp(key,"TEST_TALLY")) return "&&2 of &&1";
+    return key;
+}
 const char *SEH_LocalizeTextMessage(const char *text, const char *type, msgLocErrType_t err) { return text; }
 const char *UI_SafeTranslateString(const char *key) { return key; }
 void AngleVectors(const vec_t *a, vec_t *f, vec_t *r, vec_t *u) { (void)a; (void)f; (void)r; (void)u; }
@@ -1343,6 +1347,9 @@ static void testScoreboard(void)
     clickAt(44,23);
     paint();
     assert(findDraw("Jo+,") && !findDraw("Past"));
+    testChannels[COD2X_DATA_FOOTER] = "rule,tmi,~14TEST_TALLY~1512~153";
+    drawCount = 0;
+    assert(UI_Cod2xDrawBoard(1,0,0,0) && findDraw("3 of 12"));
     testChannels[COD2X_DATA_TEAMS] = "1|t,x,,,,0,0,p|p,-1.0";
     assert(!UI_Cod2xDrawBoard(1,0,0,0));
     testChannels[COD2X_DATA_TEAMS] = teamData;

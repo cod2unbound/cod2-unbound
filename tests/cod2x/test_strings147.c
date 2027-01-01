@@ -39,7 +39,13 @@ int main(void)
     check("HINT", "Use []");
     char output[1024], input[1024] = "TWICE\x15";
     assert(StringRender147(output, "HINT", lookup, 1) && !strcmp(output, "Use [&&1]"));
-    assert(!StringRender147(output, "BAD", lookup, 0));
+    check("BAD", "BAD");
+    check("NEST\x17" "BAD\x18", "(BAD)");
+    char many[256] = "TWICE";
+    for (int i = 0; i < 32; ++i)
+        strcat(many, "\x15x");
+    strcat(many, "\x17NEST\x15unwanted\x18");
+    check(many, "x xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx");
     assert(!StringRender147(output, "NEST\x17TWICE", lookup, 0));
     assert(!StringRender147(output, "NEST\x16x", lookup, 0));
     for (int i = 0; i < 320; ++i)
