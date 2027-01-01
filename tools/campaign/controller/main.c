@@ -60,10 +60,15 @@ static const char *Inspect(SpInstall *game, const Request *r)
 {
     SpPath main, file;
     if (!SpJoin(main, r->data, "main")) return "unavailable";
+    SpPackName names[SP_PACKS];
+    unsigned numbered;
+    int english;
+    if (!SpListPacks(main, names, &numbered, &english) || numbered < 16) return "missing";
     for (unsigned i = 0; i < 16; ++i) {
         char name[16];
         snprintf(name, sizeof(name), "iw_%02u.iwd", i);
-        if (!SpJoin(file, main, name) || !SpRegular(file)) return "missing";
+        if (strcmp(names[i].key, name) || !SpJoin(file, main, names[i].file) || !SpRegular(file))
+            return "missing";
     }
     if (!SpRoots(r->data, r->output) || !SpExecutable(r->client) || !SpRegular(r->script) ||
         !SpInspect(game, main)) return "unavailable";

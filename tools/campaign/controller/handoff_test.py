@@ -50,6 +50,9 @@ def exercise(client, root):
         with zipfile.ZipFile(main / f'iw_{i:02}.iwd', 'w') as archive:
             archive.writestr('empty', b'')
     assert status()['state'] == 'ready'
+    (main / 'iw_00.iwd').rename(main / 'IW_00.IWD')
+    assert json.loads(run('--campaign', 'status'))['state'] == 'ready'
+    (main / 'IW_00.IWD').rename(main / 'iw_00.iwd')
     stock = progress.stock(game)
     ref = window.Campaign(build, root / 'reference', stock)
 

@@ -119,15 +119,15 @@ void SpCloseStock(SpStock *s)
 
 int SpOpenStock(SpStock *s, const char *main)
 {
-    char names[SP_PACKS][SP_PACK_NAME];
+    SpPackName names[SP_PACKS];
     s->packs = SpListPacks(main, names, &s->numbered, &s->english);
     if (!s->packs) return 0;
     Sha256 digest;
     Sha256_Init(&digest);
     for (unsigned i = 0; i < s->packs; ++i) {
         char path[4096];
-        int n = snprintf(path, sizeof(path), "%s/%s", main, names[i]);
-        if (i < s->numbered) Sha256_Update(&digest, names[i], strlen(names[i]));
+        int n = snprintf(path, sizeof(path), "%s/%s", main, names[i].file);
+        if (i < s->numbered) Sha256_Update(&digest, names[i].key, strlen(names[i].key));
         if (n < 0 || (size_t)n >= sizeof(path) ||
             !(s->archives[i] = unzOpen(path)) || !IndexPack(s, i, &digest)) {
             SpCloseStock(s);

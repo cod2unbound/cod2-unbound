@@ -35,14 +35,19 @@ int FS_FileSeek(FILE *file, long offset, int origin) { return fseek(file, offset
 int FS_FileClose(FILE *file) { return fclose(file); }
 uint32_t SpMemberCRC(const unsigned char *p, size_t size) { return SpChecksum(p, size); }
 
-static int Compare(const void *a, const void *b) { return strcmp(a, b); }
+static int Compare(const void *a, const void *b)
+{
+    const SpPackName *x = a, *y = b;
+    int order = strcmp(x->key, y->key);
+    return order ? order : strcmp(x->file, y->file);
+}
 
 static int Number(const char *s)
 {
     return strlen(s) == 6 && strspn(s, "0123456789") == 2 && !strcmp(s + 2, ".iwd");
 }
 
-int SpListPacks(const char *main, char names[][SP_PACK_NAME], unsigned *numbered, int *english)
+int SpListPacks(const char *main, SpPackName *names, unsigned *numbered, int *english)
 {
 #ifdef _WIN32
     wchar_t wide[4096];
@@ -60,18 +65,25 @@ int SpListPacks(const char *main, char names[][SP_PACK_NAME], unsigned *numbered
 #ifdef _WIN32
         struct _wdirent *entry = _wreaddir(dir);
         if (!entry) { ok = !errno; break; }
-        char name[SP_PACK_NAME];
+        char file[SP_PACK_NAME];
         if (!WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, entry->d_name, -1,
-                                 name, sizeof(name), NULL, NULL)) continue;
+                                 file, sizeof(file), NULL, NULL)) continue;
 #else
         struct dirent *entry = readdir(dir);
         if (!entry) { ok = !errno; break; }
-        const char *name = entry->d_name;
+        const char *file = entry->d_name;
 #endif
-        if (strlen(name) >= SP_PACK_NAME) continue;
+        if (strlen(file) >= SP_PACK_NAME) continue;
+        /* Preserve the directory entry for case-sensitive filesystems.
+           Match, order and identify the same archives on every host. */
+        SpPackName pack;
+        strcpy(pack.file, file);
+        char *name = strcpy(pack.key, file);
+        for (char *p = name; *p; ++p)
+            if (*p >= 'A' && *p <= 'Z') *p += 'a' - 'A';
         if (!strncmp(name, "iw_", 3) && Number(name + 3)) {
             if (stock == 100) break;
-            strcpy(names[stock++], name);
+            names[stock++] = pack;
         } else if (!strncmp(name, "localized_", 10)) {
             const char *p = name + 10;
             size_t n = strspn(p, "abcdefghijklmnopqrstuvwxyz");
@@ -86,7 +98,7 @@ int SpListPacks(const char *main, char names[][SP_PACK_NAME], unsigned *numbered
                 voices = 0;
             }
             if (voices == 100) break;
-            strcpy(names[100 + voices++], name);
+            names[100 + voices++] = pack;
         }
     }
 #ifdef _WIN32
@@ -97,8 +109,8 @@ int SpListPacks(const char *main, char names[][SP_PACK_NAME], unsigned *numbered
     if (!ok || !stock) return 0;
     *numbered = stock;
     *english = !strcmp(language, "english");
-    memmove(names + stock, names + 100, voices * SP_PACK_NAME);
-    qsort(names, stock, SP_PACK_NAME, Compare);
-    qsort(names + stock, voices, SP_PACK_NAME, Compare);
+    memmove(names + stock, names + 100, voices * sizeof(*names));
+    qsort(names, stock, sizeof(*names), Compare);
+    qsort(names + stock, voices, sizeof(*names), Compare);
     return stock + voices;
 }

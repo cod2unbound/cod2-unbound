@@ -46,6 +46,11 @@ def check(exe):
             (main / other).write_bytes(b'ignored')
         keys = ['maps/test.gsc', 'maps/empty.gsc', 'maps/plain.gsc', 'maps/test.gsc']
         compare(exe, main, keys)
+        original = subprocess.check_output([exe, main, *keys])
+        upper = main / 'IW_00.IWD'
+        (main / 'iw_00.iwd').rename(upper)
+        assert subprocess.check_output([exe, main, *keys]) == original
+        upper.rename(main / 'iw_00.iwd')
         reject(exe, main, 'maps/missing.gsc')
         raw = bytearray((main / 'iw_00.iwd').read_bytes())
         raw[raw.index(b'abcabc')] ^= 1

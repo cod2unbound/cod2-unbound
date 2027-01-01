@@ -51,5 +51,8 @@ if __name__ == '__main__':
                 rows += f'REFERENCE movie_9\r\nLANG_ENGLISH ""Test" café ’ {i}"\r\n'
                 archive.writestr('localizedstrings/menu.str', rows.encode('cp1252'))
         compare(sys.argv[1], game, game / 'fixture')
+        original = subprocess.check_output([sys.argv[1], main])
+        (main / 'localized_english_iw01.iwd').rename(main / 'Localized_ENGLISH_IW01.IWD')
+        assert subprocess.check_output([sys.argv[1], main]) == original
         if len(sys.argv) > 2:
             compare(sys.argv[1], Path(sys.argv[2]), game / 'installed')

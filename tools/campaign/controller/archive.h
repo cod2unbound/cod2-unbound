@@ -27,7 +27,8 @@ typedef struct {
     unsigned count, capacity, *index;
 } SpStock;
 
-int SpListPacks(const char *main, char names[][SP_PACK_NAME], unsigned *numbered, int *english);
+typedef struct { char file[SP_PACK_NAME], key[SP_PACK_NAME]; } SpPackName;
+int SpListPacks(const char *main, SpPackName *names, unsigned *numbered, int *english);
 int SpOpenStock(SpStock *, const char *main);
 void SpCloseStock(SpStock *);
 const SpMember *SpFindMember(const SpStock *, const char *key);
