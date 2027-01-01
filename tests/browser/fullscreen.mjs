@@ -10,7 +10,16 @@ function section(start, end) {
   assert(a >= 0 && b > a, 'Missing shell section '+start);
   return html.slice(a,b);
 }
-const input = section('const inputEvents =', 'const voiceInput =') + section('let gameWantsMouse', '// ---- emscripten Module');
+const input = readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8') + `
+  const inputEvents = new AbortController();
+  const controls = GameStart.installInput({
+    canvas, signal:inputEvents.signal, voiceInput, startCard, engine:Module,
+    get connectionState() { return connectionState; },
+    get failed() { return failed; },
+    acceptsGameInput:() => started && !failed && overlay.style.display === 'none',
+    showHost() {++hostUpdates;}
+  });
+`;
 const quit = section('gameQuit() {', 'archiveProgress:');
 const failure = section('function startupMessage(', 'const loadError');
 
@@ -61,14 +70,31 @@ function shell(keyboard, userActivation, brave) {
     clearTimeout(fn) { timers.delete(fn); },
     AbortController, gameLaunch:null, canvas, document, Module, voiceInput, navigator:{keyboard, userActivation, brave}, window:new EventTarget(),
     localServerRunning:false, gameCommand(line) { calls.push(line); },
-    startCard:{press() {}},
+    hostUpdates:0, startCard:{press() {}},
     overlay:{style:{display:'none'}}, started:true, failed:false,
-    connectionState:8, hostGeneration:0, disconnectPending:false, stopBackgroundClock() {}, transport:{close() {}}, showBar() {}, setMsg() {},
+    connectionState:8, hosting:{quit() {}}, connection:{pending:false}, stopBackgroundClock() {}, transport:{close() {}}, showBar() {}, setMsg() {},
   };
-  runInNewContext(input+failure+'\nObject.assign(Module, {configureFullscreen, setGameMouseCapture, recordingCamera(on) { recordingCamera = on; }, onAbort:startupError, '+quit+'});', scope);
+  runInNewContext(input+failure+'\nObject.assign(Module, {...controls.callbacks, onAbort:startupError, '+quit+'});', scope);
   Module.configureFullscreen(true);
   return {button, document, calls, Module, voiceInput, window:scope.window, canvas, timers, click, release, keydown, keyup, frames, scope, elements};
 }
+
+test('the start card hears keys before they reach the game', () => {
+  const {window,scope}=shell();
+  const heard=[];
+  scope.startCard.press=event=>{heard.push(event.type);event.stopImmediatePropagation();};
+  window.addEventListener('keydown',()=>heard.push('game'));
+  window.dispatchEvent(new Event('keydown'));
+  assert.deepEqual(heard,['keydown']);
+});
+
+test('the match panel follows every change of mouse capture', () => {
+  const {scope,Module} = shell();
+  assert.equal(scope.hostUpdates,0);
+  Module.setGameMouseCapture(true,false);
+  Module.setGameMouseCapture(false,false);
+  assert.equal(scope.hostUpdates,2);
+});
 
 test('raw mouse requests unadjusted movement and falls back on refusal', async () => {
   for (const kind of ['supported','throw','promise','event']) {
@@ -1127,6 +1153,24 @@ test('a late fullscreen grant after Quit cannot lock the keyboard', async () => 
   assert.deepEqual(calls, []);
 });
 
+test('a late fullscreen grant after Quit tolerates a browser already leaving full screen', async () => {
+  const {button, document, Module} = shell();
+  let grant;
+  document.documentElement.requestFullscreen = () => new Promise(resolve => {
+    grant = () => { document.fullscreenElement = document.documentElement; resolve(); };
+  });
+  document.exitFullscreen = async () => {
+    document.fullscreenElement = null;
+    throw new TypeError('Document not active');
+  };
+  const pending = button.onclick();
+  Module.gameQuit();
+  grant();
+  await pending;
+  assert.equal(document.fullscreenElement, null);
+  assert(button.hidden);
+});
+
 test('the game keeps focus when the browser declines Keyboard Lock', async () => {
   const {button, document} = shell({async lock() { throw Error('Unavailable'); }});
   const canvas = document.activeElement;
@@ -1226,19 +1270,19 @@ test('publish canvas layout in CSS pixels through resizing and stop on exit', ()
 
 test('a recording waits for the click a page needs for sound and the mouse', () => {
   for (const activation of [undefined, {hasBeenActive:false}]) {
-    const {document,canvas,calls,scope,elements}=shell(undefined,activation);
+    const {document,canvas,calls,Module,elements}=shell(undefined,activation);
     const {watchRecording,watchButton}=elements;
-    assert.equal(scope.recordingStarted(), true);
-    scope.showRecording(6);
+    assert.equal(Module.recordingStarted(), true);
+    Module.showRecording(6);
     assert(watchRecording.hidden, 'the starting card is still there');
-    scope.showRecording(8);
+    Module.showRecording(8);
     assert(!watchRecording.hidden);
     assert.equal(document.activeElement,watchButton);
     assert.deepEqual(calls,[]);
     watchButton.onclick();
     assert(watchRecording.hidden);
     assert.equal(document.activeElement,canvas);
-    scope.showRecording(8);
+    Module.showRecording(8);
     assert(watchRecording.hidden, 'the next map asks for nothing');
     assert.deepEqual(calls,['watch']);
   }
@@ -1246,24 +1290,24 @@ test('a recording waits for the click a page needs for sound and the mouse', () 
 
 test('a click while the recording was loading is enough', () => {
   const activation={hasBeenActive:false};
-  const {calls,scope,elements}=shell(undefined,activation);
-  assert.equal(scope.recordingStarted(), true);
+  const {calls,Module,elements}=shell(undefined,activation);
+  assert.equal(Module.recordingStarted(), true);
   activation.hasBeenActive=true;
-  scope.showRecording(8);
+  Module.showRecording(8);
   assert(elements.watchRecording.hidden);
   assert.deepEqual(calls,['watch']);
 
   const later=shell(undefined,activation);
-  assert.equal(later.scope.recordingStarted(), false);
-  later.scope.showRecording(8);
+  assert.equal(later.Module.recordingStarted(), false);
+  later.Module.showRecording(8);
   assert(later.elements.watchRecording.hidden);
   assert.deepEqual(later.calls,[]);
 });
 
 test('a game that stops takes the click it waited for with it', () => {
-  const {Module,scope,elements}=shell(undefined,{hasBeenActive:false});
-  scope.recordingStarted();
-  scope.showRecording(8);
+  const {Module,elements}=shell(undefined,{hasBeenActive:false});
+  Module.recordingStarted();
+  Module.showRecording(8);
   elements.freesMouse.hidden=false;
   Module.gameQuit();
   assert(elements.watchRecording.hidden && elements.freesMouse.hidden);

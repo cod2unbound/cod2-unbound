@@ -6,6 +6,17 @@ in the same versions as the website. `dist/` holds the built page
 (`index.html`, `home.css`, `home.js` and a few `home-….js`) and is committed, so building the game
 needs neither Node nor these packages: CMake copies `dist/` beside the game.
 
+The standalone game uses the same Vite project. Its entry in `src/game/start.ts`
+builds to `../game_start.js`, beside the shared scripts that both source exports
+carry. Keep the generated file in the commit. The build compares it on every
+`pnpm check`. CMake copies it into each edition and `tools/web/pair_site.py`
+includes it in each game directory. Check both exports after a change.
+
+Keep the canvas and engine event listeners outside React. Pointer lock and
+fullscreen must start on the player's gesture. A local host must give its
+worker the relay address and generation before the callback returns. During a
+disconnect the old route stays available for the game thread's final packets.
+
 Configs loads when it is opened: its own script, then `ConfigCatalog.json`,
 `ConfigRulesets.json` and `ConfigOptimizer.json` from `launcher/Resources`, the lists every launcher uses.
 The Library loads the same way. A worker, `home-recording-worker.js`, runs the

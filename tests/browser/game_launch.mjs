@@ -215,7 +215,7 @@ test('a server that needs PunkBuster is named on the starting card, with its own
     const page = runInNewContext(refusal + ';({hearRefusal, ' + state + '})', {Module:{}, gameLaunch:link, joinedServer:null, failed:false,
       cod2StartCard:card, startCard:card, startupError:(...args) => failures.push(args), gameCommand:line => commands.push(line),
       enableBackgroundHost() {}, transport:{workerRoute:{}}, voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{display:'grid'}},
-      refreshHiddenCursor() {}});
+      input:{refreshHiddenCursor() {}}});
     page.hearRefusal('Resolving 192.0.2.1');
     if (!late) page.hearRefusal(words);
     page.clientState(0, null, false, false, null, null, false, false, needs);
@@ -343,7 +343,6 @@ test('a key pressed in the game page reaches the starting card, and the game onl
   const source = shell.slice(shell.indexOf('const startCard = globalThis.cod2StartCard'), shell.indexOf('    function setMsg('));
   const card = runInNewContext(source + '\nstartCard', {setTimeout, clearTimeout, console,
     document:{documentElement:{classList:{remove() {}}}}});
-  assert.match(shell, /window\.addEventListener\('keydown', event => startCard\.press\(event\), \{capture:true/);
   const press = key => {
     const done = [];
     card.press({key, preventDefault() { done.push('prevented'); }, stopImmediatePropagation() { done.push('stopped'); }});
@@ -1274,19 +1273,19 @@ test('a game that only lacks a CD key says so to Home, and is no crash', () => {
 test('a saved server that the game came up without says so on the starting card, and the player who ended one hears nothing', () => {
   const failure = shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    const loadError'));
   const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
-  const frame = shell.slice(shell.indexOf('      backgroundFrameComplete() {'), shell.indexOf('      prepareHosting,\n'));
+  const frame = load('game_start.js') + '\nconst {backgroundFrameComplete}=GameStart.installConnection({engine:Module,transport});';
   const start = ({server = {start:true}, idle = true} = {}) => {
     const cards = [], ends = [], lines = [], stored = new Map(), overlay = {style:{display:'grid'}}, timers = [], leaving = [];
     const saved = {idle, missing:server.map, server:{name:'LAN night'}, log:['one', 'two'], failed() { this.idle = false; return server; }};
     let asked = 0;
     const module = {gameClosed() { ends.push('closed'); }, gameStopped() { ends.push('stopped'); }, _Sys_WebFrame() { ++asked; }};
-    const page = runInNewContext(failure + '\n({startupError, serverStuck, ...{' + frame + state + '}})', {
+    const page = runInNewContext(failure + '\n' + frame + '\n({startupError, serverStuck, ...{backgroundFrameComplete,' + state + '}})', {
       inputEvents:{abort() {}}, voiceInput:{reset() {}}, overlay, hostedHostRelay:'', enableBackgroundHost() {}, transport:{}, canvas:{focus() {}},
       failed:false, connectionState:0, joinedServer:null, document:{getElementById:() => ({})}, showBar() {}, setMsg() {}, console:{error() {}},
       Module:module, GameLaunch:{},
-      setTimeout(fn, ms) { assert.equal(ms, 500); timers.push(fn); }, window:{addEventListener(type, fn) { assert.equal(type, 'beforeunload'); leaving.push(fn); }},
+      setTimeout(fn, ms) { assert.equal(ms, 500); timers.push(fn); }, window:{addEventListener(type, fn) { if (type === 'beforeunload') leaving.push(fn); else assert(['pagehide','pageshow'].includes(type)); }},
       retryDisconnectFrame:false, backgroundClock:null, started:true, gameLaunch:{home:'https://play.invalid/', scope:'app:'}, sessionStorage:{setItem:(k, v) => stored.set(k, v)},
-      gameCommand:line => lines.push(line), location:{}, refreshHiddenCursor() {},
+      gameCommand:line => lines.push(line), location:{}, input:{refreshHiddenCursor() {}},
       cod2StartCard:{fail(...card) { cards.push(JSON.parse(JSON.stringify(card))); }, close() { cards.push('closed'); }, open(home) { cards.push('open ' + home); }},
       cod2HostedServer:saved,
     });
