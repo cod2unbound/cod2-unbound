@@ -6,6 +6,10 @@
 #define COD2_IMAGE_CONSTANT_4096 (int)&__mh_execute_header
 #endif
 #include "imports.h"
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/ui_mp/ui_cod2x_menu.h"
+#include "PC/client_mp/cl_cod2x_join147.h"
+#endif
 #include "bytematch.h"
 #include "cod2_feature_config.h"
 #include "pb_public.h"
@@ -496,8 +500,103 @@ void UI_UpdateTime(int realtime)
     uiInfo->uiDC.FPS = (float)(sum == 0 ? 4000 : 4000 / sum);
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#if defined(COD2_CODX_147) && COD2_CODX_147
+static int UI_JoinMatch(const char *infoString)
+{
+    const char *filter = Dvar_GetString("ui_browserFilterText");
+    if (!filter[0] || JoinMatches(Info_ValueForKey(infoString, "hostname"), filter))
+        return 1;
+    const char *map = Info_ValueForKey(infoString, "mapname");
+    return JoinMatches(map, filter) || JoinMatches(UI_GetMapDisplayName(map), filter);
+}
+
+static void UI_JoinFrame(void)
+{
+    static int source = -1;
+    static char previous[1024];
+    menuDef_t *menu = Menu_GetFocused(&uiInfo->uiDC);
+    int active = menu && menu->window.name && !I_stricmp(menu->window.name, "joinserver");
+    int changed = CL_BrowserFrame(active);
+    if (!active)
+        return;
+    const char *filter = Dvar_GetString("ui_browserFilterText");
+    if (source != ui_netSource->current.integer || strcmp(previous, filter)) {
+        source = ui_netSource->current.integer;
+        I_strncpyz(previous, filter, sizeof(previous));
+        UI_BuildServerDisplayList(1);
+    } else if (changed) {
+        serverStatus_t *status = &sharedUiInfo.serverStatus;
+        int selected = status->currentServer;
+        if (selected >= 0 && selected < status->numDisplayServers)
+            selected = status->displayServers[selected];
+        else
+            selected = -1;
+        qsort(status->displayServers, status->numDisplayServers, sizeof(status->displayServers[0]), UI_ServersQsortCompare);
+        for (int i = 0; i < status->numDisplayServers; ++i)
+            if (status->displayServers[i] == selected) {
+                status->currentServer = i;
+                Menu_SetFeederSelection(&uiInfo->uiDC, 0, 2, i, 0);
+                break;
+            }
+    }
+}
+
+#endif
+static void UI_Recording_f(void)
+{
+    extern char *Cmd_Argv(int);
+    char action[32], arg[16];
+    I_strncpyz(action, Cmd_Argv(1), sizeof(action));
+    I_strncpyz(arg, Cmd_Argv(2), sizeof(arg));
+    UI_Cod2xRecordingCommand(&uiInfo->uiDC, action, arg);
+}
+
+static void UI_ProfileEditor_f(void)
+{
+    extern char *Cmd_Argv(int);
+    UI_Cod2xProfileCommand(&uiInfo->uiDC, Cmd_Argv(1), Cmd_Argv(2));
+}
+
+static void UI_CustomBinds_f(void)
+{
+    extern char *Cmd_Argv(int);
+    UI_Cod2xBindCommand(&uiInfo->uiDC, Cmd_Argv(1), Cmd_Argv(2));
+}
+
+static void UI_InitOptions147(void)
+{
+    extern void Cmd_AddCommand(const char *, void (*)(void));
+    extern void Cmd_RemoveCommand(const char *);
+    Cmd_RemoveCommand("colorpicker_cancel");
+    Cmd_AddCommand("colorpicker_cancel", UI_Cod2xCancelColor);
+    UI_Cod2xForgetMenu(NULL);
+    UI_Cod2xCursorInit();
+    UI_Cod2xBindInit();
+    UI_Cod2xProfileInit();
+    UI_Cod2xRecordingsInit();
+    Cmd_RemoveCommand("demo_browser");
+    Cmd_AddCommand("demo_browser", UI_Recording_f);
+    Dvar_RegisterString_mac("ui_browserFilterText", "", 0);
+    Cmd_RemoveCommand("config_editor");
+    Cmd_AddCommand("config_editor", UI_ProfileEditor_f);
+    Cmd_RemoveCommand("custom_binds");
+    Cmd_AddCommand("custom_binds", UI_CustomBinds_f);
+    ui_smallFont = UI_Cod2xFontLimit("ui_smallFont", .25f);
+    ui_bigFont = UI_Cod2xFontLimit("ui_bigFont", .4f);
+    ui_extraBigFont = UI_Cod2xFontLimit("ui_extraBigFont", .55f);
+}
+#endif
 void UI_Shutdown(void)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    extern void Cmd_RemoveCommand(const char *);
+    Cmd_RemoveCommand("colorpicker_cancel");
+    Cmd_RemoveCommand("custom_binds");
+    Cmd_RemoveCommand("config_editor");
+    Cmd_RemoveCommand("demo_browser");
+    UI_Cod2xForgetMenu(NULL);
+#endif
     Menus_CloseAll(&uiInfo->uiDC);
     sharedUiInfo.assets.whiteMaterial = 0;
     LAN_SaveServersToCache();
@@ -816,9 +915,55 @@ qboolean UI_CheckExecKey(int key)
     return 0;
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+static void UI_CheckTextLanguage(void)
+{
+    extern int FS_LanguageHasAssets(int language);
+    extern int FS_FOpenFileRead(const char *, int *, int);
+    int first = 0, count = 0;
+    for (int i = 0; i < 15; ++i) {
+        if (FS_LanguageHasAssets(i)) {
+            if (!count)
+                first = i;
+            ++count;
+        }
+    }
+    int text = Dvar_GetInt("ui_textLanguage");
+    if ((unsigned)text >= 16) {
+        text = 0;
+        Dvar_SetIntByName("ui_textLanguage", text);
+    }
+    int selectable = !text && count > 1;
+    Dvar_SetIntByName("ui_languageInstalled", first);
+    Dvar_SetIntByName("ui_languageSelectable", selectable);
+    int selected = Dvar_GetInt("ui_language");
+    if (!selectable || (unsigned)selected >= 15)
+        selected = 0;
+    if (selected)
+        selected = SEH_VerifyLanguageSelection(selected);
+    Dvar_SetIntByName("ui_language", selected);
+    int game = selected ? selected : first;
+    int unified = text > 1 || game < 8 || game > 12;
+    int alternate = unified && FS_FOpenFileRead("fonts/cod4/normalFont", NULL, 0) > 0;
+    int arial = unified && FS_FOpenFileRead("fonts/arial/normalFont", NULL, 0) > 0;
+    Dvar_SetIntByName("ui_fontStyleAvailable", alternate ? 1 : arial ? 2 : 0);
+    int style = Dvar_GetInt("ui_fontStyle");
+    if ((unsigned)style >= 3 || (style == 1 && !alternate) || (style == 2 && !arial)) {
+        style = 0;
+        Dvar_SetIntByName("ui_fontStyle", style);
+    }
+    int current = Dvar_GetInt("loc_language");
+    Dvar_SetBoolByName("ui_languagechanged", (selected != current && (selected || first != current)) ||
+                        text != Dvar_GetInt("loc_textLanguage") || style != Dvar_GetInt("cl_fontStyle"));
+}
+
+#endif
 #if !COD2_HOSTED
 static void UI_VerifyLanguage(void)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    UI_CheckTextLanguage();
+#else
     int oldLanguage = Dvar_GetInt("loc_language");
     int newLanguage = Dvar_GetInt("ui_language");
     int verified = SEH_VerifyLanguageSelection(newLanguage);
@@ -830,6 +975,7 @@ static void UI_VerifyLanguage(void)
         Dvar_SetBoolByName("ui_languagechanged", 1);
     else
         Dvar_SetBoolByName("ui_languagechanged", 0);
+#endif
 }
 #endif
 
@@ -1129,6 +1275,20 @@ static int __attribute_regparm__(2) UI_GetServerStatusInfo(const char *serverAdd
 #if !COD2_HOSTED
 void UI_FeederSelection(float feederID, int index)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (feederID == 50.0f) {
+        UI_Cod2xRecordingSelect(index);
+        return;
+    }
+    if (feederID == 51.0f) {
+        UI_Cod2xBindSelect(index);
+        return;
+    }
+    if (feederID == 52.0f) {
+        UI_Cod2xProfileSelect(index);
+        return;
+    }
+#endif
     if (feederID == 4.0f) {
 
         int mapVal = (ui_currentNetMap)->current.integer;
@@ -1409,9 +1569,13 @@ void UI_Init(void)
     Dvar_RegisterString_mac("server16", "", 0x1001);
 
     ui_netSource = (const dvar_t *)(Dvar_RegisterInt("ui_netSource", 0, 0, 2, 0x1001));
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    UI_InitOptions147();
+#else
     ui_smallFont = (const dvar_t *)(Dvar_RegisterFloat("ui_smallFont", 0.25f, 0.0f, 1.0f, 0x1001));
     ui_bigFont = (const dvar_t *)(Dvar_RegisterFloat("ui_bigFont", 0.4f, 0.0f, 1.0f, 0x1001));
     ui_extraBigFont = (const dvar_t *)(Dvar_RegisterFloat("ui_extraBigFont", 0.55f, 0.0f, 1.0f, 0x1001));
+#endif
     ui_currentMap = (const dvar_t *)(Dvar_RegisterInt("ui_currentMap", 0, 0, 0x7fffffff, 0x1001));
     ui_gametype = (const dvar_t *)(Dvar_RegisterInt("ui_gametype", 3, 0, 0x7fffffff, 0x1001));
     ui_joinGameType = (const dvar_t *)(Dvar_RegisterInt("ui_joinGametype", 0, 0, 0x7fffffff, 0x1001));
@@ -1588,6 +1752,9 @@ void UI_MouseEvent(int dx, int dy)
     int *cursorX = &uiInfo->uiDC.cursorx;
     int *cursorY = &uiInfo->uiDC.cursory;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    UI_Cod2xCursorStep(cursorX, cursorY, dx, dy);
+#else
     *cursorX += dx;
     if (*cursorX < 0)
         *cursorX = 0;
@@ -1599,6 +1766,7 @@ void UI_MouseEvent(int dx, int dy)
         *cursorY = 0;
     else if (*cursorY > 480)
         *cursorY = 480;
+#endif
 
     CL_WebQuestionPointer(*cursorX, *cursorY);
     if (Menu_Count(&uiInfo->uiDC) > 0 && !CL_BoxActive()) {
@@ -1623,6 +1791,9 @@ void UI_MouseEventAbsolute(int x, int y)
     else if (y > 480)
         y = 480;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    UI_Cod2xCursorReset();
+#endif
     *cursorX = x;
     *cursorY = y;
 
@@ -2393,6 +2564,10 @@ static void __attribute_regparm__(0) UI_BuildServerDisplayList(qboolean force)
             goto reject;
 #endif
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (!UI_JoinMatch(info_buf))
+            goto reject;
+#endif
         {
             int joinGTIdx = (ui_joinGameType)->current.integer;
             const char *joinGTName;
@@ -2686,6 +2861,14 @@ qboolean UI_OwnerDrawHandleKey(int ownerDraw, int flags, float *special, int key
 const char *UI_FeederItemText(float feederID, int index, int column, MaterialHandle *handle)
 {
     *handle = 0;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (feederID == 50.0f)
+        return UI_Cod2xRecordingCell(index, column);
+    if (feederID == 51.0f)
+        return UI_Cod2xBindCell(index, column);
+    if (feederID == 52.0f)
+        return UI_Cod2xProfileCell(index, column);
+#endif
 
     if (feederID == 4.0f) {
 
@@ -2744,8 +2927,12 @@ const char *UI_FeederItemText(float feederID, int index, int column, MaterialHan
             return column == (COD2_IS_PATCH_13 ? 10 : 9) ? "..." : "";
         }
 #endif
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        {
+#else
         if (column != lastColumn ||
             uiInfo->uiDC.realTime + 5000 < lastTime) {
+#endif
             LAN_GetServerInfo((ui_netSource)->current.integer,
                               sharedUiInfo.serverStatus.displayServers[index],
                               info, 0x400);
@@ -2775,8 +2962,12 @@ const char *UI_FeederItemText(float feederID, int index, int column, MaterialHan
             case 2:
                 if (pingVal <= 0)
                     return Info_ValueForKey(info, "addr");
+#if defined(COD2_CODX_147) && COD2_CODX_147
+                return Info_ValueForKey(info, "hostname");
+#else
                 I_strncpyz(clientBuff, Info_ValueForKey(info, "hostname"), 0x14);
                 return clientBuff;
+#endif
             case 3: {
                 const char *mapName = Info_ValueForKey(info, "mapname");
                 int numM = sharedUiInfo.mapCount;
@@ -2797,9 +2988,19 @@ const char *UI_FeederItemText(float feederID, int index, int column, MaterialHan
                 return mapName;
             }
             case 4: {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+                int maxClients = atoi(Info_ValueForKey(info, "sv_maxclients"));
+                int humans = atoi(Info_ValueForKey(info, "humans"));
+                int bots = atoi(Info_ValueForKey(info, "bots"));
+                if (bots > 0)
+                    Com_sprintf(clientBuff, sizeof(clientBuff), "%d (%d) / %d", humans, bots, maxClients);
+                else
+                    Com_sprintf(clientBuff, sizeof(clientBuff), "%d / %d", humans, maxClients);
+#else
                 const char *maxClients = Info_ValueForKey(info, "sv_maxclients");
                 const char *clients = Info_ValueForKey(info, "clients");
                 Com_sprintf(clientBuff, 0x20, "%s (%s)", clients, maxClients);
+#endif
                 return clientBuff;
             }
             case 5: {
@@ -3665,6 +3866,9 @@ static void UI_REGPARM1 UI_BuildServerStatus(int force)
 #if COD2_HOSTED
 #include "ui_main_mp/01.inc"
 #endif
+#if defined(COD2_CODX_147) && COD2_CODX_147 && COD2_WINDOWS_NATIVE
+#include "ui_cod2x_tune147.inc"
+#endif
 void UI_Refresh(void)
 {
     int netSource;
@@ -3727,6 +3931,13 @@ void UI_Refresh(void)
         ++refreshTraceCount;
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    UI_JoinFrame();
+    UI_Cod2xRecordingsFrame(&uiInfo->uiDC);
+#if COD2_WINDOWS_NATIVE
+    UI_Cod2xTuneDraw();
+#endif
+#endif
     Menu_PaintAll(&uiInfo->uiDC);
 
     if (sharedUiInfo.serverStatus.refreshActive) {
@@ -3797,6 +4008,9 @@ after_browser:
         return;
 #endif
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (UI_Cod2xOutside()) return;
+#endif
     UI_DrawHandlePic((float)(uiInfo->uiDC.cursorx - 16),
                      (float)(uiInfo->uiDC.cursory - 16),
                      32.0f, 32.0f, 4, 4, 0,
@@ -4512,7 +4726,9 @@ void UI_RunMenuScript(const char **args)
                 return;
 #endif
 
-#if COD2_RECONCILED && COD2_IS_PATCH_13
+            /* On revision 7 a stale listing is not a refusal. Let the server
+               decide on connect and show its response if it requires PB. */
+#if COD2_RECONCILED && COD2_IS_PATCH_13 && !(defined(COD2_CODX_147) && COD2_CODX_147)
             if (LAN_GetServerPunkBuster(ui_netSource->current.integer,
                                        sharedUiInfo.serverStatus.displayServers[selectedServer]) == 1 &&
                 !Dvar_GetBool("cl_punkbuster")) {
@@ -4724,6 +4940,10 @@ void UI_RunMenuScript(const char **args)
     }
 
     if (I_stricmp(name, "getLanguage") == 0) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        Dvar_SetIntByName("ui_textLanguage", Dvar_GetInt("loc_textLanguage"));
+        Dvar_SetIntByName("ui_fontStyle", Dvar_GetInt("cl_fontStyle"));
+#endif
         Dvar_SetIntByName("ui_language", Dvar_GetInt("loc_language"));
         UI_VerifyLanguage();
         return;
@@ -4735,6 +4955,11 @@ void UI_RunMenuScript(const char **args)
     }
 
     if (I_stricmp(name, "updateLanguage") == 0) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        UI_VerifyLanguage();
+        Dvar_SetIntByName("loc_textLanguage", Dvar_GetInt("ui_textLanguage"));
+        Dvar_SetIntByName("cl_fontStyle", Dvar_GetInt("ui_fontStyle"));
+#endif
         Dvar_SetIntByName("loc_language", Dvar_GetInt("ui_language"));
         UI_VerifyLanguage();
         Cbuf_ExecuteText(2, "vid_restart\n");
@@ -4794,6 +5019,14 @@ void UI_RunMenuScript(const char **args)
 
 int UI_FeederCount(float feederID)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (feederID == 50.0f)
+        return UI_Cod2xRecordingCount();
+    if (feederID == 51.0f)
+        return UI_Cod2xBindCount();
+    if (feederID == 52.0f)
+        return UI_Cod2xProfileCount(&uiInfo->uiDC);
+#endif
     if (feederID == 4.0f) {
 
         int gameType = (ui_netGameType)->current.integer;

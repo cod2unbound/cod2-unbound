@@ -4,6 +4,9 @@
 #include <stdint.h>
 const char **MacPlatform_ModeNames(void);
 #if defined(COD2_X64)
+#if defined(COD2_CODX_147) && COD2_CODX_147
+int MacPlatform_WindowMonitor(void);
+#endif
 void MacPlatform_SelectMonitor(int monitor);
 #endif
 

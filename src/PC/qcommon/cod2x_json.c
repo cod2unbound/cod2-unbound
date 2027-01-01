@@ -1,4 +1,4 @@
-#if (COD2_X64 || COD2_FEATURE_SCRIPT_NET) && defined(COD2_CODX) && COD2_CODX
+#if (COD2_X64 || COD2_FEATURE_SCRIPT_NET || (defined(COD2_CODX_147) && COD2_CODX_147)) && defined(COD2_CODX) && COD2_CODX
 #include "cod2x_json.h"
 #include <stdarg.h>
 #include <stdio.h>
@@ -85,8 +85,15 @@ static const char *Json_String(const char *p, char *out, size_t size, size_t *wr
 }
 
 /* The text after the value at p, NULL when it is broken. */
+#if defined(COD2_CODX_147) && COD2_CODX_147
+static const char *Json_SkipDepth(const char *p, unsigned depth)
+{
+    if (depth >= 64)
+        return NULL;
+#else
 static const char *Json_Skip(const char *p)
 {
+#endif
     p = Json_Space(p);
     if (*p == '"')
         return Json_String(p, NULL, 0, NULL);
@@ -104,7 +111,11 @@ static const char *Json_Skip(const char *p)
                 if (*p++ != ':')
                     return NULL;
             }
+#if defined(COD2_CODX_147) && COD2_CODX_147
+            p = Json_SkipDepth(p, depth+1);
+#else
             p = Json_Skip(p);
+#endif
             if (!p)
                 return NULL;
             p = Json_Space(p);
@@ -128,6 +139,13 @@ static const char *Json_Skip(const char *p)
     return NULL;
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+static const char *Json_Skip(const char *p)
+{
+    return Json_SkipDepth(p, 0);
+}
+
+#endif
 /* The member key of the object at p, or NULL. */
 static const char *Json_Member(const char *p, const char *path, size_t *matched)
 {

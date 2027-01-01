@@ -102,6 +102,27 @@ int MacRawMouse_Available(void) { return 0; }
 int MacRawMouse_Read(int *dx, int *dy) { (void)dx; (void)dy; return 0; }
 #endif
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "win_recording147.inc"
+
+void Sys_RevealLocalFile(const char *path, int recording)
+{
+    (void)recording;
+    wchar_t *file = Win_OSPath(path, 0);
+    if (!file)
+        return;
+    wchar_t *last = wcsrchr(file, L'\\');
+    if (last) {
+        *last = 0;
+        DWORD attrs = GetFileAttributesW(file);
+        if (attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY) &&
+            !(attrs & FILE_ATTRIBUTE_REPARSE_POINT))
+            ShellExecuteW(NULL, L"explore", file, NULL, NULL, SW_SHOWNORMAL);
+    }
+    free(file);
+}
+
+#endif
 void Sys_OpenURL(const char *url, int activate)
 {
     (void)activate;

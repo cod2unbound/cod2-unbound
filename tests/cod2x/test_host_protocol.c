@@ -104,11 +104,40 @@ void I_strncat(char *b, int n, const char *s);
 
 static int scriptParams, scriptType, scriptClient, scriptErrors, scriptUndefined, scriptDrops;
 static const char *scriptReason;
-static char scriptResult[512], scriptBroadcast[512], scriptCommand[64];
+static char scriptResult[1024], scriptBroadcast[512], scriptCommand[64];
 
 unsigned int Scr_GetNumParam(void) { return scriptParams; }
-int Scr_GetType(unsigned int n) { assert(n == 1); return scriptType; }
-const char *Scr_GetString(unsigned int n) { assert(n == 1); return scriptReason; }
+static int scriptInt;
+static float scriptVector[3];
+static gclient_t scriptPlayers[2];
+static int messageTypes[10], messageMode;
+static const char *args147[10];
+int G_ShaderIndex(const char *name) { return atoi(name); }
+int G_GetWeaponIndexForName(const char *name) { assert(!strcmp(name, "rifle")); return 18; }
+#define g_entities entities
+static level_locals_t level;
+unsigned char scrMemTreeGlob[16];
+void * const imp_scrVarPub = NULL;
+int Scr_GetType(unsigned int n) { assert(n < 10); return messageMode ? messageTypes[n] : scriptType; }
+int Scr_GetPointerType(unsigned int i) { return i == 2 ? 0x16 : 0x15; }
+gentity_t *Scr_GetEntity(unsigned int i) { (void)i; return entities; }
+const char *Scr_GetIString(unsigned int i) { return args147[i]; }
+unsigned int Scr_GetObject(unsigned int i) { assert(i == 2); return 42; }
+unsigned int GetArraySize(unsigned int id) { assert(id == 42); return 3; }
+unsigned int FindArrayVariable(unsigned int id, int i) { assert(id == 42); return i+1; }
+int GetVarType(unsigned int id) { return id == 1 ? 2 : id == 2 ? 6 : 0; }
+VariableUnion *GetVariableValueAddress(unsigned int id)
+{
+    static VariableUnion data[3] = {{0}, {.stringValue=1}, {.intValue=17}};
+    return &data[id];
+}
+const char *SL_ConvertToString(unsigned int value) { assert(value == 1); return "side"; }
+unsigned int Scr_GetEntityIdRef(unsigned int id) { (void)id; return 0; }
+void Scr_GetVector(unsigned int n, float *v) { assert(!n); memcpy(v, scriptVector, sizeof(scriptVector)); }
+void Scr_AddVector(const float *v) { memcpy(scriptVector, v, sizeof(scriptVector)); }
+void Scr_AddInt(int value) { scriptInt = value; }
+void Scr_ParamError(unsigned int n, const char *why) { (void)n; (void)why; ++scriptErrors; }
+const char *Scr_GetString(unsigned int n) { if (messageMode) return args147[n]; assert(n == 1); return scriptReason; }
 int Scr_GetInt(unsigned int n) { assert(n == 0); return scriptClient; }
 void Scr_Error(const char *text) { (void)text; ++scriptErrors; }
 void Scr_AddUndefined(void) { ++scriptUndefined; }
@@ -256,6 +285,8 @@ static void script_147(void)
     clients[0].state = 4;
     clients[0].netchan.remoteAddress = remote;
     strcpy(clients[0].name, "fixture player");
+    entities[0].client = scriptPlayers;
+    entities[0].r.inuse = 1;
     const char *languages[] = {"german", "abcdefghijklmno", "", "German", "de2", "abcdefghijklmnop"};
     for (unsigned int i = 0; i < sizeof(languages) / sizeof(languages[0]); ++i) {
         scriptUndefined = 0;
@@ -312,6 +343,138 @@ static void script_147(void)
     SV_Cod2xClearClientIdentity(&clients[0]);
     SV_Cod2xRunScriptKicks();
     Verify(scriptDrops == 1, "slot cleanup cancels a reason queued for its previous client");
+
+    messageMode = 1;
+    messageTypes[0] = 3;
+    messageTypes[1] = 2;
+    messageTypes[2] = 1;
+    messageTypes[3] = 0;
+    messageTypes[4] = 2;
+    args147[0] = "SCORE";
+    args147[1] = "";
+    args147[4] = "\x17" "ROUND\x15" "4\x18";
+    scriptParams = 5;
+    GScr_LocalizedMessage();
+    Verify(!strcmp(scriptResult, "\x17SCORE\x15\x15side\x15" "17\x17ROUND\x15" "4\x18\x18"),
+           "nested messages preserve empty values, array order and missing arguments");
+    char tiny[6] = "unch";
+    int beforeErrors = scriptErrors;
+    Scr_ConstructMessageString(0, 1, "test", tiny, sizeof(tiny));
+    Verify(!tiny[0] && scriptErrors == beforeErrors+1, "a marker cannot displace the terminator");
+    args147[1] = "\x17\x17\x17\x17X\x18\x18\x18\x18";
+    GScr_LocalizedMessage();
+    Verify(scriptErrors == beforeErrors+2, "excessive nesting rejected");
+    clients[0].state = 4;
+    messageTypes[1] = 3;
+    messageTypes[2] = 2;
+    args147[1] = "AFK";
+    args147[2] = "60";
+    scriptParams = 3;
+    GScr_KickPlayer();
+    SV_Cod2xRunScriptKicks();
+    Verify(scriptDrops == 2 && !strcmp(scriptResult, "w \"\x17" "AFK\x15" "60\x18\""),
+           "localized kick dialog receives separate translation arguments");
+    Verify(!strcmp(scriptBroadcast, "e \"\x15" "fixture player^7 \x17" "AFK\x15" "60\x18\""),
+           "the other players receive a name and a nested translation");
+    scriptParams = 10;
+    args147[2] = "rifle";
+    for (int i = 4; i < 10; ++i)
+        messageTypes[i] = 2;
+    args147[4] = "5";
+    args147[5] = "";
+    args147[6] = "21";
+    args147[7] = "79";
+    args147[8] = "255";
+    args147[9] = "1";
+    GScr_Cod2xObituaryIcons(entities);
+    Verify((unsigned)entities[0].s.dmgFlags == 0xff4f1505u && entities[0].s.weapon == 18,
+           "kill feed preserves four icons including shader 255, skips empty slots and caps extras");
+    messageMode = 0;
+
+    reset();
+    for (int i = 0; i < 2; ++i) {
+        entities[i].client = &scriptPlayers[i];
+        entities[i].r.inuse = 1;
+        scriptPlayers[i].ps.clientNum = i;
+        scriptPlayers[i].sess.cs.team = 1;
+        clients[i].state = 4;
+    }
+    player.entnum = 1;
+    clients[1].ping = 89;
+    PlayerCmd_Cod2xGetPing(player);
+    Verify(scriptInt == 89, "active ping");
+    clients[1].state = 3;
+    PlayerCmd_Cod2xGetPing(player);
+    Verify(scriptInt == -1, "connecting ping");
+    clients[1].state = 4;
+    clients[1].ping = 999;
+    clients[1].bIsTestClient = 1;
+    PlayerCmd_Cod2xGetPing(player);
+    Verify(scriptInt == 999, "bot ping");
+    scriptParams = 1;
+    scriptType = 4;
+    scriptVector[0] = 2;
+    scriptVector[1] = -1;
+    scriptVector[2] = .5f;
+    PlayerCmd_Cod2xSetPlayerColor(player);
+    PlayerCmd_Cod2xGetPlayerColor(player);
+    Verify(scriptVector[0] == 1 && !scriptVector[1] && scriptVector[2] == .5f, "script RGB clamp");
+    scriptDrops = 0;
+    clients[0].reliableSequence = 65;
+    SV_Cod2xColorFrame();
+    Verify(!scriptDrops, "wait for reliable queue space");
+    clients[0].reliableAcknowledge = 1;
+    SV_Cod2xColorFrame();
+    Verify(scriptDrops == 1 && !strcmp(scriptResult, "S 7 0 1 0 1 1.ff0080"), "teammate colour");
+    clients[0].reliableAcknowledge = 65;
+    SV_Cod2xColorFrame();
+    Verify(scriptDrops == 1, "unchanged colours stay quiet");
+    scriptPlayers[0].sess.cs.team = 2;
+    scriptPlayers[0].ps.clientNum = 1;
+    SV_Cod2xColorFrame();
+    Verify(scriptDrops == 2 && !strcmp(scriptResult, "S 7 0 2 0 1 "), "no enemy colour for a dead player");
+    scriptPlayers[0].sess.cs.team = 3;
+    SV_Cod2xColorFrame();
+    Verify(scriptDrops == 3 && strstr(scriptResult, "1.ff0080"), "spectator follows target");
+    SV_Cod2xShutdownColors(0);
+    SV_Cod2xColorFrame();
+    Verify(scriptDrops == 4 && strstr(scriptResult, "1.ff0080"), "fast restart keeps colours");
+    SV_Cod2xShutdownColors(0);
+    SV_Cod2xShutdownColors(0);
+    SV_Cod2xForgetColors(1);
+    SV_Cod2xColorFrame();
+    Verify(scriptDrops == 5 && strstr(scriptResult, "S 7 0 "), "clear the pre-restart colour with a full value");
+    SV_Cod2xColorFrame();
+    Verify(scriptDrops == 5 && !strstr(scriptResult, "1.ff0080"), "leave clears colour");
+    int errors = scriptErrors;
+    entities[1].r.inuse = 0;
+    PlayerCmd_Cod2xSetPlayerColor(player);
+    Verify(scriptErrors == errors + 1 && !SV_Cod2xGetPlayerColor(1, scriptVector), "no writes after disconnect");
+    entities[1].r.inuse = 1;
+    PlayerCmd_Cod2xSetPlayerColor(player);
+    scriptType = 0;
+    PlayerCmd_Cod2xSetPlayerColor(player);
+    Verify(!SV_Cod2xGetPlayerColor(1, scriptVector), "undefined clears colour");
+    scriptType = 4;
+    PlayerCmd_Cod2xSetPlayerColor(player);
+    SV_Cod2xShutdownColors(1);
+    Verify(!SV_Cod2xGetPlayerColor(1, scriptVector), "map change clears colours");
+    char payload[4300];
+    memset(payload, 'z', sizeof(payload)-1);
+    payload[sizeof(payload)-1] = 0;
+    scriptDrops = 0;
+    Verify(SV_Cod2xPublish(0, COD2X_DATA_TABLE, payload), "queue a long table");
+    SV_Cod2xColorFrame();
+    Verify(scriptDrops == 4 && strstr(scriptResult, " 3 5 zzz"), "only four parts at a time");
+    payload[4] = 'a';
+    Verify(SV_Cod2xPublish(0, COD2X_DATA_TABLE, payload), "queue changed table before last part");
+    SV_Cod2xColorFrame();
+    Verify(scriptDrops == 6 && strstr(scriptResult, " 0 1 zzzza$"), "publish previous end then a short delta");
+    Verify(!SV_Cod2xPublish(0, 0, "bad\nline") && !SV_Cod2xPublish(0, 19, "bad"), "reject invalid data");
+    SV_Cod2xColorFrame();
+    Verify(scriptDrops == 6, "unchanged table sends nothing");
+    SV_Cod2xShutdownColors(1);
+    memset(entities, 0, sizeof(entities));
 }
 
 static void wallbang_147(void)
@@ -330,6 +493,20 @@ static void wallbang_147(void)
                                  &entry, 1, 0, &wp, &entities[0], 0);
         Verify(wallTraceCount == (sky ? 2 : 4) && wallContinues == !sky,
                sky ? "a sky face behind a wall stops a rifle bullet" : "a second ordinary solid can be penetrated");
+    }
+    for (int material = 23; material <= 31; ++material) {
+        wallTraceCount = wallContinues = 0;
+        entry.surfaceFlags = material << 20;
+        G_Cod2xWallbangStart(start);
+        G_Cod2xWallbangPenetrate(fixture_wall_fire, &entities[0], &entities[0], start, end, hit,
+                                 &entry, 1, 0, &wp, &entities[0], 0);
+        Verify(!wallTraceCount && !wallContinues, "unknown entry material stops a rifle bullet");
+        wallSecondFace = entry.surfaceFlags;
+        entry.surfaceFlags = 0;
+        G_Cod2xWallbangStart(start);
+        G_Cod2xWallbangPenetrate(fixture_wall_fire, &entities[0], &entities[0], start, end, hit,
+                                 &entry, 1, 0, &wp, &entities[0], 0);
+        Verify(wallTraceCount == 4 && wallContinues, "unknown internal material keeps the entry material");
     }
 }
 
@@ -649,6 +826,7 @@ int main(void)
     local.type = NA_BOT;
     connect_case(COD2X_REVISION,118,0,"",local,1,0);
     reject_case(115,COD2X_REVISION,hwid,"error\nEXE_SERVER_IS_DIFFERENT_VER\x15" COD2X_RELEASE "\n\nYour version is 1.0\nYou need version 1.3 and CoD2x\n");
+    reject_case(116,COD2X_REVISION,hwid,"error\nEXE_SERVER_IS_DIFFERENT_VER\x15" COD2X_RELEASE "\n\nYour version is 1.1\nYou need version 1.3 and CoD2x\n");
     reject_case(117,COD2X_REVISION,hwid,"error\nEXE_SERVER_IS_DIFFERENT_VER\x15" COD2X_RELEASE "\n\nYour version is 1.2\nYou need version 1.3 and CoD2x\n");
     reject_case(120,COD2X_REVISION,hwid,"error\nEXE_SERVER_IS_DIFFERENT_VER\x15" COD2X_RELEASE "\n\nYour CoD2 version is unknown\n");
     reject_case(118,0,hwid,"error\nEXE_SERVER_IS_DIFFERENT_VER\x15" COD2X_RELEASE "\n\nDownload CoD2x at:\nhttp://cod2x.me/\n");
@@ -665,9 +843,11 @@ int main(void)
     reject_host_case(6,115,6,hwid,"error\nEXE_SERVER_IS_DIFFERENT_VER\x15" "1.4.6.8\n\nYour version is 1.0\nYou need version 1.3 and CoD2x\n");
 #if defined(COD2_CODX_147) && COD2_CODX_147
     Verify(ConfiguredCod2x_HostRevision() == 7, "opt-in host revision is seven");
-    Verify(COD2X_REVISION == 6, "client revision remains six");
+    Verify(COD2X_REVISION == 7, "opt-in client revision is seven");
+    Verify(!strcmp(ConfiguredCod2x_HostRelease(), COD2X_RELEASE), "client and host pins agree");
+    connect_case(0,118,7,hwid,remote,1,123);
     reject_host_case(7,118,6,hwid,"error\nEXE_SERVER_IS_DIFFERENT_VER\x15"
-                     "1.4.7.1-test.1\n\nUpdate CoD2x to version 1.4.7.1-test.1 or above\n");
+                     "1.4.7.1-test.3\n\nUpdate CoD2x to version 1.4.7.1-test.3 or above\n");
     connect_case(7,118,7,hwid,remote,1,-2033168971);
     connect_case(7,118,8,hwid,remote,1,-2033168971);
     script_147();

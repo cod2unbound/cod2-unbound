@@ -1084,6 +1084,50 @@ static GfxImage *Image_CreateSolidColor(const char *name, int semantic, int imag
 #define IMAGE_NAME_IS(name, lit, len) !memcmp(name, lit, len)
 #endif
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+/* Let the ordinary image table own these textures across renderer restarts.
+   The UI uploads only after the picture or an adjustment changes. */
+enum { PREVIEW_IMAGES = 34 };
+static const char *const previewImages[PREVIEW_IMAGES] = {
+    "$cod2xHudPreview", "$cod2xTeamPreview",
+    "$cod2xPicture00", "$cod2xPicture01", "$cod2xPicture02", "$cod2xPicture03",
+    "$cod2xPicture04", "$cod2xPicture05", "$cod2xPicture06", "$cod2xPicture07",
+    "$cod2xPicture08", "$cod2xPicture09", "$cod2xPicture10", "$cod2xPicture11",
+    "$cod2xPicture12", "$cod2xPicture13", "$cod2xPicture14", "$cod2xPicture15",
+    "$cod2xPicture16", "$cod2xPicture17", "$cod2xPicture18", "$cod2xPicture19",
+    "$cod2xPicture20", "$cod2xPicture21", "$cod2xPicture22", "$cod2xPicture23",
+    "$cod2xPicture24", "$cod2xPicture25", "$cod2xPicture26", "$cod2xPicture27",
+    "$cod2xPicture28", "$cod2xPicture29", "$cod2xPicture30", "$cod2xPicture31",
+};
+
+MaterialHandle R_Cod2xPreviewImage(int team, byte *pixels, int changed)
+{
+    extern MaterialHandle Material_RegisterHandle(const char *, int, int);
+    extern GfxImage *Image_Register(const char *, int, int);
+    extern void R_SyncRenderThread(void);
+    static Material material[PREVIEW_IMAGES];
+    static MaterialTextureDef texture[PREVIEW_IMAGES];
+    if ((unsigned)team >= PREVIEW_IMAGES)
+        return NULL;
+    MaterialHandle white = Material_RegisterHandle("white", 3, 3);
+    if (!white || white->textureCount != 1 || !white->textures)
+        return NULL;
+    GfxImage *image = Image_Register(previewImages[team], white->textures[0].semantic, 3);
+    if (!image || image->width != 320 || image->height != 240)
+        return NULL;
+    if (changed || texture[team].u.image != image || material[team].techniqueSet != white->techniqueSet) {
+        R_SyncRenderThread();
+        Image_UploadData(image, 0x15, Image_CubemapFace(0), 0, pixels);
+        material[team] = *white;
+        texture[team] = white->textures[0];
+        texture[team].u.image = image;
+        material[team].textures = &texture[team];
+        material[team].info.name = previewImages[team];
+    }
+    return &material[team];
+}
+
+#endif
 GfxImage *Image_Load(const char *name, int semantic, int imageTrack)
 {
     GfxImage *image;
@@ -1095,6 +1139,15 @@ GfxImage *Image_Load(const char *name, int semantic, int imageTrack)
         return image;
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    for (int i = 0; i < PREVIEW_IMAGES; ++i) {
+        if (strcmp(name, previewImages[i]))
+            continue;
+        image = Image_Alloc(name, 1, semantic, imageTrack);
+        Image_Setup(image, 320, 240, 1, 3, 0, 0x15);
+        return image;
+    }
+#endif
     if (IMAGE_NAME_IS(name, "$white", 7)) {
         return Image_CreateSolidColor(name, (byte)semantic, imageTrack, 0xFF, 0xFF, 0xFF, 0xFF);
     }

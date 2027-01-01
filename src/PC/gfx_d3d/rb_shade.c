@@ -3,6 +3,9 @@
 #if defined(COD2_X64)
 #include "PC/gfx_d3d/r_log.h"
 #endif
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "r_cod2x_xray.h"
+#endif
 extern struct DxGlobals dx;
 /* File-scope alias: bound where no local can shadow `dx`, so uses below
    always reach the global even inside functions that declare their own `dx`. */
@@ -506,6 +509,11 @@ void RB_DrawIndexedPrim(const GfxDrawPrimArgs *args, int primCount)
                                 (UINT)args->u.buf.baseIndex,
                                 (UINT)primCount);
     } while (*(int *)&alwaysfails);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#if COD2X_XRAY_D3D9
+    R_Cod2xXrayIndexed(device, args, (unsigned)primCount);
+#endif
+#endif
 }
 
 static void RB_GetTextureFromCode_impl(int codeTexture, void **image, byte *samplerState)

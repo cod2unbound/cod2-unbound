@@ -40,9 +40,13 @@ def function(source, name):
     raise ValueError(name)
 
 
-keys = function(active('src/PC/client_mp/cl_keys_mp.c'), 'CL_KeyEvent')
+key_source = active('src/PC/client_mp/cl_keys_mp.c')
+key_names = re.search(r'^enum \{[^}]*\bK_UPARROW\b[^}]*\};', key_source, re.M)[0]
+keys = function(key_source, 'CL_KeyEvent')
 start = keys.index('bypassUi = 0;')
 route = keys[start:keys.index('if (keyCatchers & 0x10)', start)]
+start = keys.index('if (repeated) {\n')
+repeats = keys[start:keys.index('if (key ==', keys.index('return;', keys.index('key ==', start)))]
 menu_keys = function(active('src/PC/ui_mp/ui_shared_mp.c'), 'Menu_HandleKey')
 focus_start = menu_keys.index('if (key == 9 ||')
 focus_fallback = menu_keys[focus_start:menu_keys.index('if (key >= 0xc8', focus_start)]
@@ -51,7 +55,9 @@ cleanup = oob[oob.index('int menuCount ='):oob.rfind('}')]
 if 'Menu_ScriptItem(' in oob:
     oob = function(active('src/PC/ui_mp/ui_shared_mp.c'), 'Menu_ScriptItem') + oob
 source = out / 'routes.c'
-source.write_text(f'#define CASE_KEY {int(args.case != "oob")}\n#define CASE_OOB {int(args.case != "key")}\n' + '''#include "common_types.h"
+source.write_text(f'#define CASE_KEY {int(args.case != "oob")}\n#define CASE_OOB {int(args.case != "key")}\n'
+                  # Whether left, right and Delete repeat in a menu too.
+                  f'#define LIST_KEYS {int("K_LEFTARROW" in repeats)}\n' + '''#include "common_types.h"
 #include <assert.h>
 #include <stdio.h>
 static int bypass, wants, queries, uiKeys, gameplay, pauses, stops;
@@ -78,6 +84,13 @@ static void Menu_HandleKey(displayContextDef_t *dc,menuDef_t *m,int key,int down
 { (void)dc; assert(m == expectedMenu && key == 0xc8 && down); handled++; }
 static void route(int key) { int down = 1, keyCatchers = 8, bypassUi;
 ''' + route + '''gameplay++; }
+''' + key_names + '''
+static void again(int key, int repeated, clientActive_t *cl, int *passed) { int keyCatchers;
+''' + repeats + '''
+  *passed = 1; }
+/* Whether a held key goes on in a menu (8), and in the console (1). */
+static int holds(int key, int catchers) { int repeated = 1, passed = 0, keyCatchers; clientActive_t state = {0}, *cl = &state;
+  cl->keyCatchers = catchers; again(key, repeated, cl, &passed); (void)keyCatchers; return passed; }
 static void cleanup(displayContextDef_t *dc) { byte *d = (byte *)dc; int i,j,k,openCount;
 ''' + cleanup + '}\n' + oob + '''
 static int nextFocus, previousFocus;
@@ -96,6 +109,8 @@ int main(void) {
   focus_after_list_declines(0xb7); focus_after_list_declines(0xbd);
   assert(previousFocus == 2 && nextFocus == 2);
   if (CASE_KEY) {
+  assert(holds(0x9a, 8) && holds(0x9b, 8) && !holds(0xa1, 8) && !holds('a', 8) && holds('a', 1) && !holds(0x9a, 0));
+  assert(holds(0x9c, 8) == LIST_KEYS && holds(0x9d, 8) == LIST_KEYS && holds(0xa2, 8) == LIST_KEYS);
   cls.uiStarted = 1;
   bypass = 0; wants = 0; route(0xae); /* F8 while binding. */
   assert(uiKeys == 1 && gameplay == 0 && queries == 0);

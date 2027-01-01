@@ -224,6 +224,9 @@ int Win_InputCursorDelta(int *dx, int *dy)
 void Win_WindowActivity(int focused, int autoPriority)
 {
     static int displayRequired, background;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    autoPriority = 0;
+#endif
     int wantBackground = autoPriority && !focused;
     if (focused != displayRequired &&
         SetThreadExecutionState(ES_CONTINUOUS | (focused ? ES_DISPLAY_REQUIRED : 0)))

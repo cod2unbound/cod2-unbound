@@ -1,6 +1,11 @@
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
 #include "imports.h"
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_data147.h"
+#include "PC/qcommon/cod2x.h"
+extern const dvar_t *Dvar_FindVar(const char *);
+#endif
 #include "cl_demo_control.h"
 #include "cl_demo_seek.h"
 #include "../qcommon/last_minute.h"
@@ -237,6 +242,12 @@ static inline __attribute__((always_inline)) void CL_FirstSnapshot(void)
     clientActive_t *cl = CL_LOCAL;
     clientConnection_t *clui = CLUI_STATE;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147 && COD2_FEATURE_WWW_DOWNLOAD && !defined(DEDICATED)
+    extern void Cod2x_ZpamJoined(void);
+    extern void CL_ForgetDownload147(void);
+    CL_ForgetDownload147();
+    Cod2x_ZpamJoined();
+#endif
     clui->state = (connstate_t)(8);
     int serverTime = cl->snap.serverTime;
     clientStatic_t *cls = CLS;
@@ -566,6 +577,11 @@ qboolean CL_GetServerCommand(int serverCommandNumber)
         Com_DPrintf("serverCommand: %i : %s\n", serverCommandNumber, s);
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (s[0] == 'S' && s[1] == ' ' && Cod2x_GameVersion() >= 7)
+        return 0; /* The packet reader already applied this update. */
+
+#endif
 restart:
     Cmd_TokenizeString(s);
     cmd = Cmd_Argv(0);
@@ -602,6 +618,17 @@ restart:
         }
 #endif
 #if COD2_RECONCILED
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (Cod2x_GameVersion() >= 7 && Cmd_Argv(1)[0] == 0x17) {
+            extern const char *SEH_LocalizeTextMessage(const char *, const char *, msgLocErrType_t);
+            const char *reason = SEH_LocalizeTextMessage(Cmd_Argv(1), "Disconnect", 0);
+            if (reason) {
+                const char *base = SEH_SafeTranslateString("EXE_SERVERDISCONNECTREASON");
+                Com_Error(ERR_SERVERDISCONNECT, "\x15%s", UI_ReplaceConversionString(base, reason));
+                return 0;
+            }
+        }
+#endif
         LastMinute_ServerReason(Cmd_Argv(1));
 #endif
         {
@@ -1474,6 +1501,14 @@ void CL_UpdateColor(void)
     Dvar_GetUnpackedColorByName("g_TeamColor_Axis", axisColor);
     axisColor[3] = 1.0f;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    const dvar_t *custom = Dvar_FindVar("cg_teamColorCustom");
+    if (custom && custom->current.enabled) {
+        Dvar_GetUnpackedColorByName("cg_teamColorAllies", alliesColor);
+        Dvar_GetUnpackedColorByName("cg_teamColorAxis", axisColor);
+        alliesColor[3] = axisColor[3] = 1;
+    }
+#endif
     RE->UpdateColor(alliesColor, axisColor);
 }
 

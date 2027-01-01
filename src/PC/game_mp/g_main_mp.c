@@ -676,6 +676,10 @@ void G_InitGame(int levelTime, int randomSeed, qboolean restart, qboolean savepe
     memset(&level, 0, sizeof(level));
     level.initializing = 1;
     level.time = levelTime;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    extern void G_ResetHudStrings147(int);
+    G_ResetHudStrings147(restart);
+#endif
     level.startTime = levelTime;
     level.currentEntityThink = -1;
 
@@ -1338,6 +1342,12 @@ void G_ShutdownGame(qboolean freeScripts)
     Com_Printf("==== ShutdownGame ====\n");
 #endif
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    extern void SV_Cod2xShutdownColors(int complete);
+    extern void G_Cod2xBoardShutdown(int complete);
+    G_Cod2xBoardShutdown(level.savepersist == 0);
+    SV_Cod2xShutdownColors(level.savepersist == 0);
+#endif
     if (level.logFile) {
         G_LogPrintf("ShutdownGame:\n");
         G_LogPrintf("------------------------------------------------------------\n");
@@ -1554,6 +1564,10 @@ int G_RunFrame(int levelTime)
     level.time = levelTime;
     level.frametime = levelTime - level.previousTime;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    extern void G_FlushHudStrings147(void);
+    G_FlushHudStrings147();
+#endif
     level_bgs.time = levelTime;
     level_bgs.latestSnapshotTime = levelTime;
     level_bgs.frametime = level.frametime;
@@ -1817,6 +1831,15 @@ int G_RunFrame(int levelTime)
     *(void **)imp_bgs = NULL;
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     extern void SV_Cod2xMapChangeFrameDone(void);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    extern int Cod2x_ServerGameVersion(void);
+    extern void SV_Cod2xColorFrame(void);
+    extern void G_Cod2xBoardFrame(void);
+    if (Cod2x_ServerGameVersion() >= 7) {
+        G_Cod2xBoardFrame();
+        SV_Cod2xColorFrame();
+    }
+#endif
     SV_Cod2xMapChangeFrameDone();
 #endif
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX

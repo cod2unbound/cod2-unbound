@@ -1,3 +1,6 @@
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_data147.h"
+#endif
 #include "PC/qcommon/port_debug.h"
 #if defined(COD2_CODX) && COD2_CODX
 #include "../qcommon/cod2x.h"
@@ -166,6 +169,23 @@ void CL_SystemInfoChanged(void)
 #if defined(COD2_CODX) && COD2_CODX
     /* Clear previous server policy before applying a new systeminfo, including demos. */
 #if COD2_RECONCILED
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (!clc->demoplaying && Cod2x_GameVersion() < 7 && atoi(Info_ValueForKey(systemInfo, "g_cod2x")) >= 7) {
+        const unsigned char *p = (const unsigned char *)Dvar_GetString("name");
+        for (; p && *p; ++p) {
+            if (*p == '%' || *p >= 128) {
+                *(int *)imp_dvar_modifiedFlags |= 2;
+                break;
+            }
+        }
+    }
+    /* Demos have no handshake. Read their first gamestate before the demo
+       early return, including when a newer recorder wrote the file. */
+    if (clc->demoplaying) {
+        const char *revision = Info_ValueForKey(systemInfo, "g_cod2x");
+        Cod2x_SetClientDvar("g_cod2x", atoi(revision) > COD2X_REVISION ? "7" : revision);
+    } else
+#endif
     Cod2x_SetClientDvar("g_cod2x", Info_ValueForKey(systemInfo, "g_cod2x"));
     Cod2x_SetClientDvar("g_competitive", Info_ValueForKey(systemInfo, "g_competitive"));
 #else
@@ -463,6 +483,11 @@ static void CL_RefuseDownload(clientConnection_t *clc, LargeLocal *data, const c
     Com_Error(1, "Download failure while getting '%s': %s\n", name, reason);
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147 && COD2_FEATURE_WWW_DOWNLOAD && !defined(DEDICATED)
+extern int CL_ZpamAlternative147(clientConnection_t *conn, int redirect, int refused);
+extern int CL_ZpamRedirect147(void);
+extern int CL_SkippingDownload147(const clientConnection_t *conn);
+#endif
 void CL_ParseDownload(msg_t *msg)
 {
     LargeLocal data_large_local;
@@ -514,6 +539,13 @@ void CL_ParseDownload(msg_t *msg)
         size = clc->downloadSize;
         if (size < 0) {
 
+#if defined(COD2_CODX_147) && COD2_CODX_147 && COD2_FEATURE_WWW_DOWNLOAD && !defined(DEDICATED)
+            if (CL_SkippingDownload147(clc) || (!msg->overflowed && CL_ZpamAlternative147(clc,0,1))) {
+                MSG_ReadString(msg);
+                ZN10LargeLocalD1Ev(&data_large_local);
+                return;
+            }
+#endif
             Com_Error(1, "%s", va("%s", MSG_ReadString(msg)));
             ZN10LargeLocalD1Ev(&data_large_local);
             return;
@@ -539,6 +571,12 @@ void CL_ParseDownload(msg_t *msg)
     }
 
     clc = (clientConnection_t *)*clc_ptr;
+#if defined(COD2_CODX_147) && COD2_CODX_147 && COD2_FEATURE_WWW_DOWNLOAD && !defined(DEDICATED)
+    if (CL_SkippingDownload147(clc) || (!block && !msg->overflowed && CL_ZpamAlternative147(clc,0,0))) {
+        ZN10LargeLocalD1Ev(&data_large_local);
+        return;
+    }
+#endif
     if (clc->downloadBlock != block) {
 
         Com_DPrintf("CL_ParseDownload: Expected block %d, got %d\n",
@@ -824,6 +862,11 @@ void CL_ParseWWWDownload(msg_t *msg)
            cannot start; "fail" alone makes it drop the player. */
         CL_AddReliableCommand("wwwdl ack");
 #endif
+#if defined(COD2_CODX_147) && COD2_CODX_147 && COD2_FEATURE_WWW_DOWNLOAD && !defined(DEDICATED)
+        if (NetHardening_ValidDownloadName(cls.originalDownloadName,1) &&
+            CL_ZpamAlternative147((clientConnection_t *)*clc_ptr,1,0))
+            return;
+#endif
         CL_AddReliableCommand("wwwdl fail");
         DL_CancelDownload();
         cls.wwwDlInProgress = 0;
@@ -887,6 +930,10 @@ void CL_ParseWWWDownload(msg_t *msg)
         CL_CannotKeepFile(cls.originalDownloadName, DL_FailureIsLocal() == DL_NO_ROOM);
         return;
     }
+#endif
+#if defined(COD2_CODX_147) && COD2_CODX_147 && COD2_FEATURE_WWW_DOWNLOAD && !defined(DEDICATED)
+    if (CL_ZpamAlternative147((clientConnection_t *)*clc_ptr,1,0))
+        return;
 #endif
     CL_AddReliableCommand("wwwdl fail");
 #if defined(COD2_X64)
@@ -1021,7 +1068,11 @@ void CL_WWWDownload(void)
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
         /* CoD2x: the server did not redirect a zPAM download from CoD2x's site, so it gets
            no "wwwdl done"; the client's next "donedl" is enough. */
+#if defined(COD2_CODX_147) && COD2_CODX_147 && COD2_FEATURE_WWW_DOWNLOAD && !defined(DEDICATED)
+        else if (!Cod2x_ZpamDirectActive() || CL_ZpamRedirect147())
+#else
         else if (!Cod2x_ZpamDirectActive())
+#endif
             CL_AddReliableCommand("wwwdl done");
         Cod2x_ZpamDirectEnd(0);
 #else
@@ -1044,6 +1095,21 @@ void CL_WWWDownload(void)
         }
 #endif
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+#if defined(COD2_CODX_147) && COD2_CODX_147 && COD2_FEATURE_WWW_DOWNLOAD && !defined(DEDICATED)
+        if (!notSaved && !Cod2x_ZpamDirectActive() &&
+            CL_ZpamAlternative147((clientConnection_t *)*clc_ptr,1,0))
+            return;
+        if (!notSaved && Cod2x_ZpamDirectActive() && CL_ZpamRedirect147()) {
+            /* The server is still waiting for a reply to its redirect. */
+            Cod2x_ZpamDirectEnd(0);
+            remove(cls.downloadTempName);
+            if (!cls.wwwDlDisconnected) {
+                CL_AddReliableCommand("wwwdl fail");
+                cls.wwwDlInProgress = 0;
+                return;
+            }
+        }
+#endif
         if (!notSaved && Cod2x_ZpamDirectActive()) {
             /* CoD2x: the download from CoD2x's site failed, so the game server is asked. */
             char localName[64], remoteName[64];
@@ -1534,6 +1600,13 @@ void CL_ParseSnapshot(msg_t *msg)
                    cla->snap.messageNum, cla->snap.deltaNum, cla->snap.ping);
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    clientConnection_t *connection147 = (clientConnection_t *)*clc_ptr;
+    if (connection147->state == CA_ACTIVE && !connection147->demoplaying) {
+        extern void CG_Cod2xLagPacket(const clSnapshot_t *, int);
+        CG_Cod2xLagPacket(&cla->snap, cla->snap.ps.clientNum == connection147->clientNum);
+    }
+#endif
     cla->newSnapshots = 1;
 
 #if COD2_RECONCILED
@@ -1677,6 +1750,12 @@ void CL_ParseServerMessage(msg_t *msg)
             int seq = MSG_ReadLong(&msgCompressed);
             char *str = MSG_ReadString(&msgCompressed);
             clientConnection_t *clc = (clientConnection_t *)*clc_ptr;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+            /* Sequence zero carries the channel baseline only in demos. */
+            if (str[0] == 'S' && str[1] == ' ' && Cod2x_GameVersion() >= 7 &&
+                ((seq == 0 && clc->demoplaying) || seq > clc->serverCommandSequence))
+                CL_Cod2xDataReceive(str);
+#endif
             if (seq <= clc->serverCommandSequence)
                 break;
 

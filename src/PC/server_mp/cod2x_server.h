@@ -21,6 +21,15 @@ void SV_Cod2xStripTextCodes(const char *text, char *out, size_t size);
    size the whole packet. */
 void SV_Cod2xShowPacket(int sent, netadr_t address, const void *text, int length, int size);
 #if defined(COD2_CODX_147) && COD2_CODX_147
+int SV_Cod2xPlayerPing(int slot);
+void SV_Cod2xSetPlayerColor(int slot, const float *rgb);
+int SV_Cod2xGetPlayerColor(int slot, float *rgb);
+void SV_Cod2xForgetColors(int slot);
+void SV_Cod2xNewGamestate(int slot);
+void SV_Cod2xShutdownColors(int complete);
+void SV_Cod2xColorFrame(void);
+void SV_Cod2xRelations(int slot, unsigned long long mates, int all);
+int SV_Cod2xPublish(int slot, int channel, const char *text);
 /* Empty when the client has no valid language in its userinfo. */
 const char *SV_Cod2xClientLanguage(int clientNum);
 /* Returns 0 for an invalid slot. The frame applies kicks outside the script VM. */

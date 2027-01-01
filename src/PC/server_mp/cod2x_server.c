@@ -194,6 +194,14 @@ int SV_Cod2xIsMasterAddress(netadr_t from)
 }
 #endif
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_text147.h"
+
+void SV_Cod2xStripTextCodes(const char *text, char *out, size_t size)
+{
+    Cod2x_StripCodes(text, out, size);
+}
+#else
 static int SV_Cod2xIsStyleCode(char prefix, char c)
 {
     return (prefix == '$' && (c == '*' || c == '-')) ||
@@ -233,6 +241,7 @@ void SV_Cod2xStripTextCodes(const char *text, char *out, size_t size)
     }
     out[used] = '\0';
 }
+#endif
 
 /* showPacketStrings: connectionless packets in both directions, escaped. */
 static const char *SV_Cod2xAddressType(int type)

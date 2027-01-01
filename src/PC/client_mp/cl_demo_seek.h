@@ -69,6 +69,10 @@ const char *CL_DemoWaitingLine(void);        /* while a jump waits whose place i
 #endif
 
 /* Called by the client and the game module */
+#if defined(COD2_CODX_147) && COD2_CODX_147
+fileHandle_t FS_OpenMenuRecording(const char *path);
+void CL_DemoMenuPath(const char *path);
+#endif
 void CL_DemoOpened(const char *name);
 void CL_DemoStartAt(const char *time);
 void CL_DemoSeekFrame(void);

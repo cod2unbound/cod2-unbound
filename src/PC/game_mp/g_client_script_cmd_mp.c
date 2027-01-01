@@ -759,7 +759,14 @@ void PlayerCmd_SetClientDvar(scr_entref_t entref)
 
     pszDvar = Scr_GetString(0);
     if (Scr_GetType(1) == 3) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        /* A lone key otherwise looks like a literal dvar value. */
+        int prefix = Scr_GetNumParam() == 2;
+        szString[0] = 0x14;
+        Scr_ConstructMessageString(1, Scr_GetNumParam()-1, "Client Dvar Value", szString+prefix, sizeof(szString)-prefix);
+#else
         Scr_ConstructMessageString(1, Scr_GetNumParam() - 1, "Client Dvar Value", szString, sizeof(szString));
+#endif
         pszText = szString;
     } else {
         pszText = Scr_GetString(1);
@@ -1618,10 +1625,84 @@ static void PlayerCmd_Cod2xGetAuthorization(scr_entref_t entref)
 }
 
 #if defined(COD2_CODX_147) && COD2_CODX_147
+static int PlayerCmd_Cod2xLivePlayer(scr_entref_t entref)
+{
+    if (!PlayerCmd_Cod2xPlayer(entref))
+        return 0;
+    const gentity_t *entity = (const gentity_t *)imp_g_entities + entref.entnum;
+    if (entref.classnum || !entity->client || !entity->r.inuse) {
+        Scr_Error(va("entity %i is not a player", (int)entref.entnum));
+        Scr_AddUndefined();
+        return 0;
+    }
+    return 1;
+}
+
+static void PlayerCmd_Cod2xScoreValue(scr_entref_t entref)
+{
+    extern void G_Cod2xScoreValue(int slot);
+    if (PlayerCmd_Cod2xLivePlayer(entref))
+        G_Cod2xScoreValue(entref.entnum);
+}
+
+static void PlayerCmd_Cod2xScoreColor(scr_entref_t entref)
+{
+    extern void G_Cod2xScoreColor(int slot);
+    if (PlayerCmd_Cod2xLivePlayer(entref))
+        G_Cod2xScoreColor(entref.entnum);
+}
+
+static void PlayerCmd_Cod2xActionState(scr_entref_t entref)
+{
+    extern void G_Cod2xActionState(int slot);
+    if (PlayerCmd_Cod2xLivePlayer(entref))
+        G_Cod2xActionState(entref.entnum);
+}
+
+static void PlayerCmd_Cod2xAssignTeam(scr_entref_t entref)
+{
+    extern void G_Cod2xAssignTeam(int slot);
+    if (PlayerCmd_Cod2xLivePlayer(entref))
+        G_Cod2xAssignTeam(entref.entnum);
+}
+
+static void PlayerCmd_Cod2xGetPing(scr_entref_t entref)
+{
+    if (PlayerCmd_Cod2xLivePlayer(entref))
+        Scr_AddInt(SV_Cod2xPlayerPing(entref.entnum));
+}
+
+static void PlayerCmd_Cod2xSetPlayerColor(scr_entref_t entref)
+{
+    if (!PlayerCmd_Cod2xLivePlayer(entref))
+        return;
+    int type = Scr_GetNumParam() ? Scr_GetType(0) : 0;
+    if (!type) {
+        SV_Cod2xSetPlayerColor(entref.entnum, NULL);
+    } else if (type == 4) {
+        vec3_t rgb;
+        Scr_GetVector(0, rgb);
+        SV_Cod2xSetPlayerColor(entref.entnum, rgb);
+    } else {
+        Scr_ParamError(0, "Expected a colour vector or undefined");
+    }
+}
+
+static void PlayerCmd_Cod2xGetPlayerColor(scr_entref_t entref)
+{
+    vec3_t rgb;
+    if (!PlayerCmd_Cod2xLivePlayer(entref))
+        return;
+    if (SV_Cod2xGetPlayerColor(entref.entnum, rgb))
+        Scr_AddVector(rgb);
+    else
+        Scr_AddUndefined();
+}
+
 static void PlayerCmd_Cod2xGetLanguage(scr_entref_t entref)
 {
     const char *language;
-    if (!PlayerCmd_Cod2xPlayer(entref))
+    if (!PlayerCmd_Cod2xLivePlayer(entref))
         return;
     language = SV_Cod2xClientLanguage(entref.entnum);
     if (*language)
@@ -1693,6 +1774,13 @@ BuiltinMethod Player_Cod2xGetMethod(const char **pName, int *type)
         { "getAuthorizationStatus", (BuiltinMethod)PlayerCmd_Cod2xGetAuthorization, 0 },
 #if defined(COD2_CODX_147) && COD2_CODX_147
         { "getLanguage", (BuiltinMethod)PlayerCmd_Cod2xGetLanguage, 0 },
+        { "scoreboardSetColumnValue", (BuiltinMethod)PlayerCmd_Cod2xScoreValue, 0 },
+        { "scoreboardSetBackground", (BuiltinMethod)PlayerCmd_Cod2xScoreColor, 0 },
+        { "contextMenuSetState", (BuiltinMethod)PlayerCmd_Cod2xActionState, 0 },
+        { "teamsSetTeam", (BuiltinMethod)PlayerCmd_Cod2xAssignTeam, 0 },
+        { "getPing", (BuiltinMethod)PlayerCmd_Cod2xGetPing, 0 },
+        { "setPlayerColor", (BuiltinMethod)PlayerCmd_Cod2xSetPlayerColor, 0 },
+        { "getPlayerColor", (BuiltinMethod)PlayerCmd_Cod2xGetPlayerColor, 0 },
 #endif
         { "getViewOrigin", (BuiltinMethod)PlayerCmd_Cod2xGetViewOrigin, 0 },
         { "getStance", (BuiltinMethod)PlayerCmd_Cod2xGetStance, 0 },

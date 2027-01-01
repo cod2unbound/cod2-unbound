@@ -4,7 +4,7 @@
  * though it does not draw the later spectator overlays. */
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
 #define COD2X_HEAD_ICONS 1
-#if defined(COD2_X64) && COD2_X64
+#if (defined(COD2_X64) && COD2_X64) || (defined(COD2_CODX_147) && COD2_CODX_147)
 #define COD2X_SPECTATOR 1
 #include "platform/cod2x_xray_gl.h"
 enum { COD2X_XRAY_TAG = 0x01000000, COD2X_XRAY_TEAM_SHIFT = 25, COD2X_XRAY_HEALTH_SHIFT = 27 };

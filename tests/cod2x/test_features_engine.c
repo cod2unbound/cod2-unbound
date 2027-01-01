@@ -7,6 +7,67 @@
 #include <string.h>
 #include <stdarg.h>
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+static clientStatic_t cls;
+static clientConnection_t downloadPeer;
+static int stopSent, startResult;
+static int NetHardening_ValidDownloadName(const char *s, int iwd)
+{
+    return iwd && !strncmp(s,"main/",5) && !strstr(s,"..");
+}
+static void CL_AddReliableCommand(const char *s)
+{
+    assert(!strcmp(s,"stopdl"));
+    ++downloadPeer.reliableSequence;
+    ++stopSent;
+}
+static int CL_Cod2xDirectDownload(const char *file, const char *remote)
+{
+    char url[256];
+    assert(!strcmp(file,"main/zpam411.0001.iwd") && !strcmp(remote,"main/zpam411.iwd"));
+    if (!Cod2x_ZpamDirectURL(remote,1,url,sizeof(url)))
+        return 0;
+    strcpy(cls.downloadName,url);
+    cls.wwwDlInProgress = startResult;
+    cls.wwwDlDisconnected = 0;
+    if (!startResult) Cod2x_ZpamDirectEnd(0);
+    return startResult;
+}
+#include "PC/client_mp/cl_cod2x_zpam147.inc"
+
+static void testDownloadOrder(void)
+{
+    clientConnection_t *peer = &downloadPeer;
+    strcpy(peer->downloadTempName,"main/zpam411.0001.iwd.tmp");
+    CL_RememberDownload("main/zpam411.0001.iwd","main/zpam411.iwd");
+    assert(!Cod2x_ZpamDirectActive() && !stopSent);
+    startResult = 1;
+    peer->demoplaying = 1;
+    assert(!CL_ZpamAlternative147(peer,0,0));
+    peer->demoplaying = 0;
+    assert(CL_ZpamAlternative147(peer,0,0) && !CL_ZpamRedirect147() && stopSent == 1);
+    assert(CL_SkippingDownload147(peer));
+    peer->reliableAcknowledge = peer->reliableSequence;
+    assert(!CL_SkippingDownload147(peer));
+    Cod2x_ZpamDirectEnd(0);
+    cls.wwwDlInProgress = 0;
+    assert(!CL_ZpamAlternative147(peer,0,0));
+    Cod2x_ZpamJoined();
+    assert(CL_ZpamAlternative147(peer,0,1) && stopSent == 1);
+    Cod2x_ZpamJoined();
+    cls.wwwDlDisconnected = 1;
+    strcpy(cls.downloadName,"server");
+    startResult = 0;
+    assert(!CL_ZpamAlternative147(peer,1,0) && !strcmp(cls.downloadName,"server") && cls.wwwDlDisconnected);
+    Cod2x_ZpamJoined();
+    startResult = 1;
+    assert(CL_ZpamAlternative147(peer,1,0) && CL_ZpamRedirect147() && cls.wwwDlDisconnected && stopSent == 1);
+    Cod2x_ZpamJoined();
+    CL_ForgetDownload147();
+    assert(!CL_ZpamAlternative147(peer,1,0));
+}
+
+#endif
 static dvar_t variables[32];
 static char stringValues[32][2048];
 static uint64_t serviceTicks;
@@ -140,6 +201,10 @@ char *Info_ValueForKey(const char *s, const char *key)
 {
     return !strcmp(key, "sv_hideServerIp") && !strcmp(s, "\\sv_hideServerIp\\1") ? (char *)"1" : (char *)"";
 }
+#if defined(COD2_CODX_147) && COD2_CODX_147
+static int listenRevision;
+int Cod2x_ServerGameVersion(void) { return listenRevision; }
+#endif
 static int serverRevision = 6;
 int Cod2x_GameVersion(void) { return serverRevision; }
 /* The revision this build runs as. The text codes are tested as the build that has them (7);
@@ -175,6 +240,10 @@ const char *NET_AdrToString(netadr_t a) { (void)a; return ""; }
 qboolean NET_StringToAdr(const char *s, netadr_t *a) { (void)s; memset(a, 0, sizeof(*a)); a->type = NA_IP; return resolveUpdate; }
 qboolean NET_CompareBaseAdr(netadr_t a, netadr_t b) { (void)a, (void)b; return 0; }
 Bool NET_OutOfBandPrint(netsrc_t sock, netadr_t adr, const char *data) { (void)sock, (void)adr, (void)data; ++udpSends; return 1; }
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_news147.h"
+#include "PC/qcommon/cod2x_json.h"
+#endif
 static Cod2xHttpDone updateDone;
 static void *updateContext;
 int Cod2x_HttpStart(const Cod2xHttpRequest *request, Cod2xHttpDone done, void *context)
@@ -199,8 +268,43 @@ static void execute(const char *cmd, const char *a, const char *b)
     assert(0);
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_text147.h"
+
+static void testNames(void)
+{
+    short feed[] = {0x0aff,0x0bb0,0x0c00,0x07c3,0x07a9,0x132d,0x112d,0x12ff,0x0741};
+    assert(Cod2x_KillfeedWidth(feed, 9) == 5);
+    assert(Cod2x_KillfeedWidth(feed, 4) == 1);
+    char name[32], line[] = "^$19&1@+Tom@- #1";
+    unsigned int c;
+    char wire[64];
+    const char *chat = "say René 50%";
+    assert(!strcmp(Cod2x_ChatWire(chat, 4, 1, wire, sizeof(wire)), "say \"René 50" COD2X_PERCENT "\""));
+    assert(!strcmp(Cod2x_ChatWire(chat, 4, 0, wire, sizeof(wire)), "say \"René 50%\""));
+    assert(Cod2x_ChatWire(chat, 4, 1, wire, 8) == chat);
+    assert(!strcmp(Cod2x_ChatWire("userinfo \"20%\"", 0, 1, wire, sizeof(wire)), "userinfo \"20" COD2X_PERCENT "\""));
+    Cod2x_StripCodes(line, line, sizeof(line));
+    assert(!strcmp(line, "Tom #1"));
+    Cod2x_CleanName("  ^0René    10%&&1\x14", name);
+    assert(!strcmp(name, "^0René   10" COD2X_PERCENT "&1."));
+    Cod2x_CleanName("$1@+&_&-^2", name);
+    assert(!strcmp(name, "UnnamedPlayer"));
+    Cod2x_CleanName("123456789012345678901234567890é", name);
+    assert(strlen(name) == 30);
+    Cod2x_CleanName("a\x92%", name);
+    assert(!strcmp(name, "a\x92."));
+    assert(Cod2x_ReadScalar("\xf0\x9f\x90\x92", &c) == 4 && c == 0x1f412);
+    assert(!Cod2x_IsUtf8("\xc0\x80") && !Cod2x_IsUtf8("\xed\xa0\x80"));
+    assert(!Cod2x_IsUtf8("\xf4\x90\x80\x80") && !Cod2x_IsUtf8("\xf0\x9f\x90"));
+}
+#endif
+
 int main(void)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    testNames();
+#endif
     const dvar_t *integer = Dvar_RegisterInt("test_int", 7, -100, 100, 0);
     const dvar_t *number = Dvar_RegisterFloat("test_float", .25f, -100, 100, 0);
     dvar_t *cheats = (dvar_t *)Dvar_RegisterBool("sv_cheats", 0, 0);
@@ -263,6 +367,15 @@ int main(void)
             Cod2x_FeaturesClientState(state);
             assert(game->current.integer == 0 && !game->modified);
         }
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        listenRevision = game->current.integer = 7;
+        Cod2x_FeaturesClientState(CA_CONNECTING);
+        Cod2x_FeaturesClientState(CA_CONNECTED);
+        assert(game->current.integer == 7);
+        listenRevision = 0;
+        Cod2x_FeaturesClientState(CA_DISCONNECTED);
+        assert(!game->current.integer);
+#endif
         dvar_t *join = (dvar_t *)Dvar_RegisterInt("ui_joinGametype", 3, 0, 10, 0);
         int priorSets = setterCalls;
         Cod2x_IwdFrame(CA_DISCONNECTED); /* First observed disconnected frame counts. */
@@ -288,7 +401,14 @@ int main(void)
         for (revision = 0; revision <= 7; revision += revision ? 1 : 6) {
             Cod2x_FeaturesClientState(CA_ACTIVE);
             serverRevision = revision;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+            assert(!Cod2x_TextCode("#1", &code));
+            assert(Cod2x_TextCode("&1", &code) == (revision >= 7 ? 2 : 0));
+            assert(Cod2x_TextCode("&_", &code) == (revision >= 7 ? 2 : 0));
+            assert(!Cod2x_TextCode("$$11", &code) && !Cod2x_TextCode("@@++", &code));
+#else
             assert(Cod2x_TextCode("#1", &code) == (revision >= 7 ? 2 : 0));
+#endif
             assert(Cod2x_TextCode("$5", &code) == (revision >= 7 ? 2 : 0));
             assert(Cod2x_TextCode("^1", &code) == 2);
             strcpy(line, "^2^1Alice^7: Rank #1");
@@ -299,7 +419,11 @@ int main(void)
         }
         serverRevision = 0;
         Cod2x_FeaturesClientState(CA_DISCONNECTED);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        assert(Cod2x_TextCode("&1", &code) == 2);
+#else
         assert(Cod2x_TextCode("#1", &code) == 2);
+#endif
         /* Running as 1.4.6.8, which has no text codes of its own: none in the menus, none in a game. */
         buildRevision = 6;
         assert(!Cod2x_TextEnabled() && Cod2x_TextCode("#1", &code) == 0 && Cod2x_TextCode("^1", &code) == 2);
@@ -370,14 +494,51 @@ int main(void)
         assert(Cod2x_ZpamDirectURL("main/zpam_maps_v999.iwd", 1, url, sizeof(url)));
         Cod2x_ZpamDirectEnd(0);
         assert(!Cod2x_ZpamDirectURL("main/zpam_maps_v999.iwd", 1, url, sizeof(url)));
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        Cod2x_ZpamJoined();
+        assert(Cod2x_ZpamDirectURL("main/zpam_maps_v999.iwd", 1, url, sizeof(url)));
+        Cod2x_ZpamJoined();
+        testDownloadOrder();
+#endif
     }
     {
         Cod2xHttpResponse response = {0};
         response.status = 200;
         response.body = "{\"update\":{\"available\":2,\"url\":\"https://example.invalid/upstream.dll\",\"version\":\"9.0\"}}";
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        response.body = "{\"update\":{\"available\":2,\"url\":\"https://example.invalid/release\",\"version\":\"9.0\","
+                        "\"changeList\":[\"Fix one\",\"Fix two\"]},\"announcements\":[{},"
+                        "{\"title\":\"Today\",\"url\":\"https://example.invalid/news\"}],"
+                        "\"events\":[{\"body\":\"Cup\",\"startsAt\":\"2027-01-02T00:00:00Z\"}]}";
+#endif
         Cod2x_FeaturesUpdateFrame();
         assert(updateDone);
         updateDone(updateContext, &response);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        char nested[4097];
+        memset(nested, '[', 2048);
+        memset(nested+2048, ']', 2048);
+        nested[4096] = 0;
+        assert(!Cod2x_JsonFind(nested, "$", NULL));
+        const Cod2xNews *news = Cod2x_MenuNews(401);
+        assert(news->events == 1 && news->posts == 1 && !strcmp(news->post[0].title, "Today"));
+        assert(!strcmp(news->event[0].body, "Cup") && !strcmp(news->changes, "Fix one\nFix two\n"));
+        Cod2xHttpDone savedDone = updateDone;
+        void *savedContext = updateContext;
+        int requests = httpStarts;
+        Cod2x_MenuNews(403);
+        Cod2x_MenuNews(403);
+        assert(httpStarts == requests+1);
+        response.body = "{\"versions\":[{\"version\":\"9.0\",\"notes\":\"New\"},"
+                        "{\"version\":\"" COD2X_RELEASE "\",\"notes\":\"Current\"}]}";
+        updateDone(updateContext, &response);
+        assert(strstr(news->versions, "Current") && strstr(news->versions, "New") &&
+               strstr(news->versions, "Current") < strstr(news->versions, "New"));
+        Cod2x_MenuNews(403);
+        assert(httpStarts == requests+1);
+        updateDone = savedDone;
+        updateContext = savedContext;
+#endif
         errorCount = 0;
         Cod2x_FeaturesClientState(CA_CONNECTING);
         assert(errorCount == 0);
