@@ -28,10 +28,11 @@ int SpRoots(const char *game, const char *output)
     return n > 1 && (strncmp(data, resolved, n) || (resolved[n] && resolved[n] != '/'));
 }
 
-int SpDirectory(const char *path)
+int SpEnsureDirectory(const char *path)
 {
     struct stat s;
-    if (!lstat(path, &s)) return S_ISDIR(s.st_mode);
+    if (!lstat(path, &s)) return S_ISDIR(s.st_mode) ? 1 : -1;
+    if (errno == ENOTDIR) return -1;
     if (errno != ENOENT || !*path || strlen(path) >= SP_PATH) return 0;
     char parent[SP_PATH];
     strcpy(parent, path);
@@ -39,10 +40,14 @@ int SpDirectory(const char *path)
     if (!p) return 0;
     if (p != parent) {
         *p = 0;
-        if (stat(parent, &s) && !SpDirectory(parent)) return 0;
+        if (stat(parent, &s)) {
+            int result = SpEnsureDirectory(parent);
+            if (result != 1) return result;
+        }
     }
     if (mkdir(path, 0700) && errno != EEXIST) return 0;
-    return !lstat(path, &s) && S_ISDIR(s.st_mode);
+    if (lstat(path, &s)) return 0;
+    return S_ISDIR(s.st_mode) ? 1 : -1;
 }
 
 int SpRegular(const char *path)

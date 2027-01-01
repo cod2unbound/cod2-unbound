@@ -8,7 +8,9 @@ typedef struct { intptr_t handle; } SpLock;
 
 int SpJoin(SpPath path, const char *root, const char *name);
 int SpRoots(const char *game, const char *output);
-int SpDirectory(const char *path);
+/* 1 for a directory, -1 for a conflicting entry, 0 for an I/O failure. */
+int SpEnsureDirectory(const char *path);
+static inline int SpDirectory(const char *path) { return SpEnsureDirectory(path) == 1; }
 int SpExecutable(const char *path);
 int SpRegular(const char *path);
 int SpStamp(const char *home, int64_t *stamp);

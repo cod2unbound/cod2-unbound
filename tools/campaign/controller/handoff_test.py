@@ -53,6 +53,26 @@ def exercise(client, root):
     (main / 'iw_00.iwd').rename(main / 'IW_00.IWD')
     assert json.loads(run('--campaign', 'status'))['state'] == 'ready'
     (main / 'IW_00.IWD').rename(main / 'iw_00.iwd')
+    # A blocked profile and a profile we cannot create are different.
+    blocked = root / 'blocked'
+    blocked.mkdir()
+    conflict = blocked / 'window-profile'
+    conflict.write_bytes(b'leave alone')
+    def inspect_output(path):
+        trial = subprocess.run([*args[:-1], path, '--campaign', 'status'], check=True, env=env,
+                               capture_output=True, timeout=15)
+        return json.loads(trial.stdout)['state'], trial.stderr
+
+    assert inspect_output(blocked)[0] == 'damaged'
+    assert conflict.read_bytes() == b'leave alone'
+    if os.name == 'posix' and os.geteuid():
+        denied = root / 'read only'
+        denied.mkdir(mode=0o500)
+        try:
+            state, message = inspect_output(denied)
+            assert state == 'unavailable' and b'profile folder' in message, (state, message)
+        finally:
+            denied.chmod(0o700)
     stock = progress.stock(game)
     ref = window.Campaign(build, root / 'reference', stock)
 

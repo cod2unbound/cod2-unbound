@@ -72,7 +72,11 @@ static const char *Inspect(SpInstall *game, const Request *r)
     }
     if (!SpRoots(r->data, r->output) || !SpExecutable(r->client) || !SpRegular(r->script) ||
         !SpInspect(game, main)) return "unavailable";
-    return SpDirectory(r->home) ? NULL : "damaged";
+    int folder = SpEnsureDirectory(r->home);
+    if (folder == 1) return NULL;
+    if (folder < 0) return "damaged";
+    fputs("Could not create or open the campaign profile folder.\n", stderr);
+    return "unavailable";
 }
 
 static int Status(const SpInstall *game, const Request *r, const char *error)

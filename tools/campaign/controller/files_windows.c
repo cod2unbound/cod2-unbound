@@ -57,7 +57,7 @@ int SpRoots(const char *game, const char *output)
     return _wcsnicmp(x, y, n) || (y[n] && y[n] != L'\\');
 }
 
-int SpDirectory(const char *path)
+int SpEnsureDirectory(const char *path)
 {
     wchar_t wide[SP_PATH];
     if (!SpAbsolute(path) || !SpWide(wide, path)) return 0;
@@ -71,8 +71,9 @@ int SpDirectory(const char *path)
             if (!CreateDirectoryW(wide, NULL) && GetLastError() != ERROR_ALREADY_EXISTS) return 0;
             attr = GetFileAttributesW(wide);
         }
-        if (attr == INVALID_FILE_ATTRIBUTES || !(attr & FILE_ATTRIBUTE_DIRECTORY)) return 0;
-        if (!next) return !(attr & FILE_ATTRIBUTE_REPARSE_POINT);
+        if (attr == INVALID_FILE_ATTRIBUTES) return 0;
+        if (!(attr & FILE_ATTRIBUTE_DIRECTORY)) return -1;
+        if (!next) return (attr & FILE_ATTRIBUTE_REPARSE_POINT) ? -1 : 1;
         *p = next;
     }
 }
