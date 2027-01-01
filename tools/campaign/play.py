@@ -478,6 +478,8 @@ def play(stack):
                 payload = stock[4] + payload
             elif args.resume:
                 parser.error('only gameplay stages have a local checkpoint')
+    except window.CheckpointChanged:
+        return 27
     except (OSError, KeyError, ValueError, subprocess.TimeoutExpired) as exc:
         parser.error(str(exc))
     args.output.mkdir(parents=True, exist_ok=True)

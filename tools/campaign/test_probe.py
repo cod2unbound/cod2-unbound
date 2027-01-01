@@ -165,6 +165,18 @@ class ScriptTests(unittest.TestCase):
                 self.assertEqual(play.main(), 0)
             self.assertEqual(menu.launcher_choice.call_count, 2)
 
+    def test_changed_checkpoint_has_a_separate_launcher_exit(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(play, 'run_client') as run, \
+             patch.object(play.progress, 'stock'), patch.object(play.window, 'Campaign') as factory, \
+             patch.dict(play.os.environ, {'COD2_MAC_SHADER_CACHE': folder}):
+            root = Path(folder)
+            args = self.launcher(root, '--campaign', 'new', '--skill', '1', '--replace', '999')
+            menu = factory.return_value
+            menu.launcher_choice.side_effect = play.window.CheckpointChanged('The checkpoint changed.')
+            with patch.object(sys, 'argv', args):
+                self.assertEqual(play.main(), 27)
+            run.assert_not_called()
+
     def test_failed_continue_returns_to_the_menu_with_slots(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(play, 'run_client') as run, \
              patch.object(play.progress, 'stock'), patch.object(play.window, 'Campaign') as factory, \

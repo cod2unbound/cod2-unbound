@@ -57,6 +57,10 @@ def menu_words(game):
     return words
 
 
+class CheckpointChanged(ValueError):
+    """The launcher confirmed an earlier revision of this checkpoint."""
+
+
 class Campaign:
     def __init__(self, build, home, stock):
         self.build, self.home = build, home
@@ -123,7 +127,7 @@ class Campaign:
         if skill in range(4):
             status = self.launcher_status({})
             if replace != status['revision']:
-                raise ValueError('The checkpoint changed. Check your campaign before starting over.')
+                raise CheckpointChanged('The checkpoint changed. Check your campaign before starting over.')
             if action == 'new' and index is None:
                 return self.choose(f'new {skill}')
             if action == 'select' and index in range(len(self.choices)):
