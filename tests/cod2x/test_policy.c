@@ -36,7 +36,23 @@ int main(void)
     assert(!Cod2x_IwdStock("main\\iw_CoD2x_01", "main", 5));
     assert(Cod2x_IwdStock("base\\main/localized_english_iw00", "base/main", 0));
     s.connecting = 1; s.version = 0; s.names = "zpam_maps_v4 zpam334";
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    assert(Cod2x_IwdAllowed("main", list[1], list, 7, &s) == COD2X_IWD_STOCK);
+    assert(Cod2x_IwdAllowed("main", "iw_CoD2x_02.iwd", list, 7, &s) == COD2X_IWD_STOCK);
+    assert(Cod2x_IwdAllowed("main", "localized_CoD2x_01.iwd", list, 7, &s) == COD2X_IWD_STOCK);
+    assert(!Cod2x_IwdAllowed("mod", list[1], list, 7, &s));
+    assert(!Cod2x_IwdStock("main/iw_CoD2x_01extra", "main", 7));
+    assert(!Cod2x_AssetDigest("iw_CoD2x_01.iwd.bak"));
+    assert(!Cod2x_AssetDigest("iw_CoD2x_03.iwd"));
+    assert(Cod2x_AssetMatches("main", list[1], Cod2x_AssetDigest(list[1])));
+    assert(!Cod2x_AssetMatches("mods", list[1], Cod2x_AssetDigest(list[1])));
+    assert(!Cod2x_AssetMatches("main", list[1], Cod2x_AssetDigest("iw_CoD2x_02.iwd")));
+    s.game = "main";
+    assert(!Cod2x_IwdAllowed("main", "random.iwd", list, 7, &s));
+    s.game = "";
+#else
     assert(!Cod2x_IwdAllowed("main", list[1], list, 7, &s));
+#endif
     assert(Cod2x_IwdAllowed("main", list[2], list, 7, &s));
     assert(!Cod2x_IwdAllowed("main", list[3], list, 7, &s));
     assert(Cod2x_IwdAllowed("main", list[4], list, 7, &s));

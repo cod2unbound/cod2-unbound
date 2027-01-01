@@ -61,6 +61,26 @@ static int filenameEqualn(const char *a, const char *b, size_t n)
     return 1;
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+const char *Cod2x_AssetDigest(const char *file)
+{
+    static const struct { const char *name, *digest; } assets[] = {
+        {"iw_CoD2x_01.iwd", "fcb20f972cea3ed57eb2479976626fbe34bc1a58cea2d626135e379b51c2fa16"},
+        {"iw_CoD2x_02.iwd", "6744682e5e2a03c9dc2c290c9650f4d03fe23966b6fc0c72acc39ba2ac19210c"},
+        {"localized_CoD2x_01.iwd", "df720c0d8c64cd0ecfd291703a8d332e3ef347c61b49c5b4bd5de387241400ff"}
+    };
+    for (size_t i = 0; i < sizeof(assets) / sizeof(assets[0]); ++i)
+        if (equal(file, assets[i].name))
+            return assets[i].digest;
+    return NULL;
+}
+
+int Cod2x_AssetMatches(const char *folder, const char *file, const char *digest)
+{
+    const char *expected = Cod2x_AssetDigest(file);
+    return expected && digest && equal(folder, "main") && !strcmp(expected, digest);
+}
+#endif
 int Cod2x_IwdStock(const char *name, const char *base, int version)
 {
     char expected[256];
@@ -73,7 +93,11 @@ int Cod2x_IwdStock(const char *name, const char *base, int version)
     }
     if (version >= 5) {
         snprintf(expected, sizeof(expected), "%s/iw_CoD2x_01", base);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (equal(name, expected))
+#else
         if (equaln(name, expected, strlen(expected)))
+#endif
             return 1;
     }
     snprintf(expected, sizeof(expected), "%s/localized_", base);
@@ -115,6 +139,10 @@ const char *Cod2x_IwdRequiredName(void)
 static int gameFolder(const char *folder, const char *game)
 {
     size_t folderLength = strlen(folder), gameLength = game ? strlen(game) : 0;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (game && equal(game, "main"))
+        return 0;
+#endif
     if (!gameLength || folderLength < gameLength)
         return 0;
     const char *suffix = folder + folderLength - gameLength;
@@ -135,6 +163,10 @@ int Cod2x_IwdAllowed(const char *folder, const char *file, const char *const *fi
 {
     char name[256];
     size_t n = strlen(file);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (equal(folder, "main") && Cod2x_AssetDigest(file))
+        return s->dedicated ? COD2X_IWD_FILTERED : COD2X_IWD_STOCK;
+#endif
     if (s->dedicated)
         return COD2X_IWD_ALLOWED;
     if (n >= sizeof(name) - 1)
@@ -142,7 +174,11 @@ int Cod2x_IwdAllowed(const char *folder, const char *file, const char *const *fi
     snprintf(name, sizeof(name), "/%s", file);
     if (n > 4 && equal(file + n - 4, ".iwd"))
         name[n - 3] = '\0';
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (Cod2x_IwdStock(name, "", 0))
+#else
     if (Cod2x_IwdStock(name, "", s->connecting && !s->listen ? s->version : 6))
+#endif
         return COD2X_IWD_STOCK;
     if (s->connecting && !s->listen) {
         if (s->demo && equal(folder, "movie"))
