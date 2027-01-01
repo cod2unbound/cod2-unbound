@@ -52,30 +52,14 @@ static const char *Local(const char *text)
     return translated && *translated ? translated : text;
 }
 
+#include "hud_text.inc"
+
 static void Text(const char *text, float x, float y, float scale, const float *color, int centered)
 {
     if (!font || !*text)
         return;
     char line[1024];
-    if (strstr(text, "[{")) {
-        snprintf(line,sizeof(line),"%s",text);
-        for (char *p = line; (p = strstr(p,"[{")) != NULL; ) {
-            char *end = strstr(p+2,"}]");
-            if (!end) break;
-            *end = 0;
-            const char *key = SpBinding(p+2);
-            if (!key) key = Local("KEY_UNBOUND");
-            size_t n = strlen(key);
-            if ((size_t)(p-line)+n+strlen(end+2) >= sizeof(line)) {
-                *end = '}';
-                break;
-            }
-            memmove(p+n,end+2,strlen(end+2)+1);
-            memcpy(p,key,n);
-            p += n;
-        }
-        text = line;
-    }
+    text = BoundText(line,sizeof(line),text);
     float w = re.TextWidth(text, 4096, font)*scale*sy;
     if (w > 600*sx) {
         scale *= 600*sx/w;
@@ -146,7 +130,8 @@ void SpMenuDraw(const char *title, const char *const *labels, const char *const 
 
 static void DrawElement(const SpHud *e, unsigned tick)
 {
-    float rgba[] = {e->color[0], e->color[1], e->color[2], e->alpha};
+    float rgba[] = {0,0,0,e->alpha};
+    SpHudColor(e,tick,rgba);
     float x=e->x, y=e->y, w=e->width, h=e->height;
     if (!strcasecmp(e->horizontal,"center")) x += 320;
     if (!strcasecmp(e->horizontal,"right")) x += 640;
@@ -158,17 +143,14 @@ static void DrawElement(const SpHud *e, unsigned tick)
         char line[1024], key[64];
         if (e->boundKey && *label) {
             const unsigned char keys[4] = {e->boundKey};
-            value = SpHintText(key,sizeof(key),"&&1",keys);
+            value = KeyName(SpHintText(key,sizeof(key),"&&1",keys));
         }
         const char *replace = strstr(label,"&&1");
         if (replace)
             snprintf(line,sizeof(line),"%.*s%s%s",(int)(replace-label),label,value,replace+3);
         else
             snprintf(line,sizeof(line),"%s%s%s",label,*label && *value ? " " : "",value);
-        float scale = e->scale*.48f;
-        if (!strcasecmp(e->alignY,"middle") || !strcasecmp(e->alignY,"center")) y += 7*scale;
-        if (!strcasecmp(e->alignX,"right")) x -= re.TextWidth(line,4096,font)*scale*sy/sx;
-        Text(line, x, y, scale, rgba, center);
+        ElementText(e,line,rgba);
         return;
     }
     if (!*e->shader || w <= 0 || h <= 0)
@@ -197,6 +179,7 @@ static void DrawElement(const SpHud *e, unsigned tick)
     }
 }
 
+#include "hud_messages.inc"
 #include "hud_menu.inc"
 
 /* Parse through the engine's menu reader. Only recognized training
@@ -334,15 +317,15 @@ static void LookAt(SpWorld *w, const SpClock *s)
 static const char *subtitle;
 static unsigned subtitleEnd;
 
-static void Subtitle(unsigned tick, int presentation)
+static void BriefingSubtitle(unsigned tick)
 {
     if (!font || !subtitle || tick >= subtitleEnd) return;
     if (!SpShowSubtitles()) return;
     char copy[2048], *lines[8];
     snprintf(copy,sizeof(copy),"%s",Local(subtitle));
     int count = 0;
-    float width = presentation ? 530 : 400;
-    float scale = presentation ? .72f : .8f;
+    float width = 530;
+    float scale = .72f;
     for (char *p = copy; *p && count < 8; ) {
         lines[count++] = p;
         char *end = p, *space = NULL;
@@ -365,11 +348,6 @@ static void Subtitle(unsigned tick, int presentation)
     }
     for (int i = 0; i < count; ++i) {
         float y = 453-20*(count-1-i);
-        if (!presentation && *lines[i]) {
-            /* Keep dialogue readable against bright sky and snow. */
-            float w = fminf(600,re.TextWidth(lines[i],4096,font)*scale*sy/sx);
-            Rect(320-w*.5f-5,y-14,w+10,20,(float[]){0,0,0,.62f},white);
-        }
         Text(lines[i],320,y,scale,light,1);
     }
 }
@@ -396,12 +374,14 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
     for (int i = 0; i < count; ++i)
         if (ordered[i]->foreground) DrawElement(ordered[i], f->state.tick);
     char hintText[1024];
-    if (ui->hintUntil > f->state.tick)
+    if (!ui->hintStyle && ui->hintUntil > f->state.tick)
         Text(SpHintText(hintText,sizeof(hintText),Local(ui->hint),ui->hintKeys),320,365,.65f,light,1);
     if (presentation) {
-        Subtitle(f->state.tick,1);
+        BriefingSubtitle(f->state.tick);
         return;
     }
+    MessageLines(&notices,f->state.tick,6,100,0);
+    MessageLines(&bold,f->state.tick,0,180,1);
     if (f->state.tick < warningUntil) {
         const float shade[] = {0,0,0,.8f};
         Rect(90,63,460,26,shade,white);
@@ -421,8 +401,7 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
         LookAt(mission->world,&f->state);
         const char *hint = SpUseHint(mission->world);
         if (hint) Text(SpHintText(hintText,sizeof(hintText),Local(hint),NULL),320,325,.65f,light,1);
-        /* Leave the lower corners free for the compass and ammunition. */
-        Subtitle(f->state.tick,0);
+        if (SpShowSubtitles()) MessageLines(&dialogue,f->state.tick,120,400,0);
     }
 }
 
@@ -493,6 +472,7 @@ int SpPlaySounds(SpMission *mission, uint16_t *delays, int replay)
         fprintf(stderr, "Sound %s tick %u duration %d ms\n", sound->alias, h->state.tick, ms);
         if (ms > 0 && alias && alias->pszSubtitle && *alias->pszSubtitle) {
             subtitle = alias->pszSubtitle;
+            if (font) WrapMessage(&dialogue,h->state.tick,HudSubtitleDuration(ms),Local(subtitle),78,0);
             subtitleEnd = h->state.tick + (ms+SP_TICK_MS-1)/SP_TICK_MS;
             fprintf(stderr,"Subtitle tick %u until %u localized %d\n",h->state.tick,
                     subtitleEnd,strcmp(Local(subtitle),subtitle) != 0);

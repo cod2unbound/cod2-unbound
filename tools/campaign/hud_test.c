@@ -1,6 +1,7 @@
 #undef NDEBUG
 #include <assert.h>
 #include "hud.h"
+#include "hud_messages.h"
 
 int main(void)
 {
@@ -54,5 +55,29 @@ int main(void)
     HudGearTick(&gear,&inv,205,1);
     HudGearTick(&gear,&inv,206,0);
     assert(gear.ammo == 205 && gear.grenades == 205);
+    SpHud pulse = {.color={1,1,1}, .colorFrom={.96f,.96f,.5f}, .start=12, .colorTicks=10};
+    float tint[3];
+    SpHudColor(&pulse,12,tint);
+    assert(tint[2] == .5f);
+    SpHudColor(&pulse,17,tint);
+    assert(tint[2] == .75f && pulse.color[2] == 1);
+    SpHudColor(&pulse,22,tint);
+    assert(tint[2] == 1);
+    HudLines lines = {0};
+    HudPush(&lines,250,HudSubtitleDuration(1384),"First",0);
+    HudPush(&lines,278,HudSubtitleDuration(1417),"Second",0);
+    assert(HudLineAlpha(lines.lines,249) == 0);
+    assert(HudLineAlpha(lines.lines,251) == .2f);
+    assert(HudLineAlpha(lines.lines,296) == 1 && HudLineAlpha(lines.lines+1,296) == 1);
+    assert(HudLineAlpha(lines.lines,305) == .5f && HudLineAlpha(lines.lines,310) == 0);
+    assert(HudLineAlpha(lines.lines+1,310) == 1 && HudLineAlpha(lines.lines+1,338) == 0);
+    assert(HudSubtitleDuration(10678) == 10678);
+    for (int i = 0; i < 7; ++i) HudPush(&lines,400+i,4000,"Goal",1);
+    assert(lines.next == 1 && lines.lines[0].start == 406 && lines.lines[1].start == 278);
+    assert(lines.lines[0].green && !lines.lines[1].green);
+    HudPush(&lines,81,HUD_NOTICE_MS,"Saved",0);
+    HudPush(&lines,81,HUD_BOLD_MS,"Hint",0);
+    assert(HudLineAlpha(lines.lines+1,181) == 0 && HudLineAlpha(lines.lines+2,181) == 1);
+    assert(HudLineAlpha(lines.lines+2,241) == 0);
     return 0;
 }
