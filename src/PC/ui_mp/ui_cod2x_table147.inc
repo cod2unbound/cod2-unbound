@@ -1,6 +1,8 @@
 /* Each rendering reads one immutable channel set. Split the wire fields
    before unescaping any labels, including values from a previous map. */
 #include "PC/qcommon/cod2x_fields147.h"
+#include "PC/stringed/strings147.h"
+extern const char *SEH_StringEd_GetString(const char *);
 extern void GetClientState(uiClientState_t *);
 extern MaterialHandle CL_RegisterMaterialNoMip(const char *, int);
 static void PanelFormat(char *, int, const char *);
@@ -79,7 +81,14 @@ static char *ViewDecode(char *s)
 
 static const char *ViewLabel(const char *s)
 {
-    return s && *s == '\x14' ? UI_SafeTranslateString(s+1) : s ? s : "";
+    if (!s || !strchr("\x14\x15\x17", *s) || !*s)
+        return s ? s : "";
+    /* A context action can translate a label and several inline cell values.
+       The text remains ours while each subsequent key is looked up. */
+    static char labels[4][1024];
+    static unsigned cursor;
+    char *text = labels[cursor++ % 4];
+    return StringRender147(text,s,SEH_StringEd_GetString,0) ? text : s+1;
 }
 
 static int ViewFindTeam(const char *name)

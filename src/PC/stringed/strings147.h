@@ -104,8 +104,23 @@ static int StringRead147(StringContext147 *ctx, StringOutput147 *out, const char
     int used = 0, index = 0;
     const char *p = *input;
     do {
-        if (index >= 33)
-            return 0;
+        if (index >= 33) {
+            /* Ignore surplus parameters but respect the enclosing message boundary. */
+            int children = 0;
+            while (*p && *p != 0x16) {
+                if (*p == 0x17)
+                    ++children;
+                if (*p == 0x18) {
+                    if (!children)
+                        break;
+                    --children;
+                }
+                ++p;
+            }
+            if (children)
+                return 0;
+            break;
+        }
         int marker = (unsigned char)*p;
         if (marker == 0x14 || marker == 0x15 || marker == 0x17)
             ++p;
@@ -129,7 +144,7 @@ static int StringRead147(StringContext147 *ctx, StringOutput147 *out, const char
             if (!parts.plain[index] && n >= 2 && n < 256) {
                 value = ctx->translate(token);
                 if (!value)
-                    return 0;
+                    value = token;
             }
         }
         int n = Cod2x_WholeBytes(value, 1023);
