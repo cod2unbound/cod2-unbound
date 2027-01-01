@@ -51,7 +51,7 @@ CoD2x.
 The first script on each line starts or loads the others.
 
 - `browser/`: `run_c.py`, `archive_check.py`, `archive_reads.py`, `archive_resume.py`, `download_blocks.py`, `download_no_room.py`, `entity_events.py`, `fx_attachment.py`, `host_rules.py`, `key_wait.py`, `map_files.py`, `model_files.py`, `netchan.py`, `outside_text.py`, `script_errors.py`, `script_log.py`, `server_commands.py`, `server_downloads.py`, `server_list.py`, `spectator.py`, `usercmds.py`, `voice_playback.py`
-- `cod2x/`: `run_full.sh`, `run.sh`, `test_demo_https.py`, `test_extract_iwd.py`
+- `cod2x/`: `run_full.sh`, `run.sh`, `run_menu147.sh`, `test_language147.py`, `test_demo_https.py`, `test_extract_iwd.py`
 - `collision/`: `run.py`, `kernel.py`, `load.py`
 - `fidelity/`: `test_math_reference.py`, `math_reference.py`
 - `fuzz/`: `run.sh`, `build.py`, `make_seeds.py`

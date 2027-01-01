@@ -667,6 +667,10 @@ const char *FS_LoadedIwdChecksums(void)
     search = *(void **)imp_fs_searchpaths;
     while (search != NULL) {
         void *iwd = ((searchpath_t *)search)->pack;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (((searchpath_t *)search)->language == COD2X_ASSET_LANGUAGE)
+            iwd = NULL;
+#endif
         if (iwd != NULL) {
             void *localized = (void *)(intptr_t)((searchpath_t *)search)->bLocalized;
             if (localized == NULL) {
@@ -689,6 +693,10 @@ const char *FS_LoadedIwdNames(void)
     search = *(void **)imp_fs_searchpaths;
     while (search != NULL) {
         void *iwd = ((searchpath_t *)search)->pack;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (((searchpath_t *)search)->language == COD2X_ASSET_LANGUAGE)
+            iwd = NULL;
+#endif
         if (iwd != NULL) {
             void *localized = (void *)(intptr_t)((searchpath_t *)search)->bLocalized;
             if (localized == NULL) {
@@ -715,6 +723,10 @@ const char *FS_LoadedIwdPureChecksums(void)
     search = *(void **)imp_fs_searchpaths;
     while (search != NULL) {
         void *iwd = ((searchpath_t *)search)->pack;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (((searchpath_t *)search)->language == COD2X_ASSET_LANGUAGE)
+            iwd = NULL;
+#endif
         if (iwd != NULL) {
             void *localized = (void *)(intptr_t)((searchpath_t *)search)->bLocalized;
             if (localized == NULL) {
@@ -737,6 +749,10 @@ const char *FS_ReferencedIwdChecksums(void)
     search = *(void **)imp_fs_searchpaths;
     while (search != NULL) {
         void *iwd = ((searchpath_t *)search)->pack;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (((searchpath_t *)search)->language == COD2X_ASSET_LANGUAGE)
+            iwd = NULL;
+#endif
         if (iwd != NULL) {
 
             int referenced = ((pack_t *)iwd)->referenced;
@@ -771,6 +787,10 @@ const char *FS_ReferencedIwdNames(void)
     search = *(void **)imp_fs_searchpaths;
     while (search != NULL) {
         void *iwd = ((searchpath_t *)search)->pack;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (((searchpath_t *)search)->language == COD2X_ASSET_LANGUAGE)
+            iwd = NULL;
+#endif
         if (iwd != NULL) {
             int referenced = ((pack_t *)iwd)->referenced;
             if (!referenced) {
@@ -816,6 +836,10 @@ const char *FS_ReferencedIwdPureChecksums(void)
     search = *(void **)imp_fs_searchpaths;
     while (search != NULL) {
         void *iwd = ((searchpath_t *)search)->pack;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (((searchpath_t *)search)->language == COD2X_ASSET_LANGUAGE)
+            iwd = NULL;
+#endif
         if (iwd != NULL &&
             ((searchpath_t *)search)->bLocalized == 0 &&
             ((pack_t *)iwd)->referenced != 0) {

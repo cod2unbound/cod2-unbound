@@ -436,6 +436,10 @@ static void SV_InitGameVM(int restart, int savepersist)
 
     Sys_LoadingKeepAlive();
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    /* Startup scripts can trace through animated models before frame one. */
+    SV_ResetSkeletonCache();
+#endif
     G_InitGame(svs.time, Sys_MillisecondsRaw(),
                restart, savepersist);
 

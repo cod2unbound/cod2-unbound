@@ -1051,7 +1051,11 @@ BSSINT ui_extraBigFont;
 BSSINT ui_bigFont;
 BSSINT ui_smallFont;
 unsigned char ui_gametype[32];
+#if defined(COD2_CODX_147) && COD2_CODX_147
+uiInfo_t uiInfoArray[1];
+#else
 unsigned char uiInfoArray[4288];
+#endif
 unsigned char sharedUiInfo[115392];
 BSSINT net_lanauthorize;
 BSSINT net_showprofile;

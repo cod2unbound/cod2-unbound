@@ -8,6 +8,9 @@
 #if COD2_RECONCILED
 #include "pb_public.h"
 #endif
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "cl_cod2x_join147.h"
+#endif
 extern clientStatic_t cls;
 
 extern int I_stricmp(const char *s1, const char *s2);
@@ -158,7 +161,15 @@ void LAN_GetServerInfo(int source, int n, char *buf, int buflen)
         return;
 
     *buf = '\0';
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    int bots;
+    int humans = CL_BrowserCounts(server, &bots);
+    Info_SetValueForKey(info, "hostname", CL_BrowserName(server));
+    Info_SetValueForKey(info, "humans", va("%d", humans));
+    Info_SetValueForKey(info, "bots", va("%d", bots));
+#else
     Info_SetValueForKey(info, "hostname", server->hostName);
+#endif
     Info_SetValueForKey(info, "mapname", server->mapName);
     Info_SetValueForKey(info, "clients", va("%i", (int)server->clients));
     Info_SetValueForKey(info, "sv_maxclients", va("%i", (int)server->maxClients));
@@ -542,6 +553,16 @@ int LAN_CompareHostname(const char *hostName1, const char *hostName2)
     return I_stricmp(hostName1, hostName2);
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+static int LAN_CompareFullNames(const serverInfo_t *one, const serverInfo_t *two)
+{
+    char a[256], b[256];
+    Cod2x_StripCodes(CL_BrowserName(one), a, sizeof(a));
+    Cod2x_StripCodes(CL_BrowserName(two), b, sizeof(b));
+    return I_stricmp(a, b);
+}
+
+#endif
 int LAN_CompareServers(int source, int sortKey, int sortDir, int s1, int s2)
 {
 
@@ -608,7 +629,11 @@ int LAN_CompareServers(int source, int sortKey, int sortDir, int s1, int s2)
         }
     } break;
     case 2:
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        diff = LAN_CompareFullNames(server1, server2);
+#else
         diff = LAN_CompareHostname(server1->hostName, server2->hostName);
+#endif
         if (diff == 0)
             goto compare_ping_nosortdir;
         break;
@@ -626,7 +651,16 @@ int LAN_CompareServers(int source, int sortKey, int sortDir, int s1, int s2)
             goto compare_ping_nosortdir;
         break;
     case 4:
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    {
+        int left, right;
+        diff = CL_BrowserCounts(server1, &left) - CL_BrowserCounts(server2, &right);
+        if (!diff)
+            diff = left-right;
+    }
+#else
         diff = (int)(unsigned char)server1->clients - (int)(unsigned char)server2->clients;
+#endif
         if (diff == 0)
             goto compare_ping_nosortdir;
         break;
@@ -677,7 +711,11 @@ compare_ping:
 
         diff = I_stricmp(server1->gameType, server2->gameType);
         if (diff == 0)
+#if defined(COD2_CODX_147) && COD2_CODX_147
+            diff = LAN_CompareFullNames(server1, server2);
+#else
             diff = LAN_CompareHostname(server1->hostName, server2->hostName);
+#endif
     }
 
 apply_sortdir:

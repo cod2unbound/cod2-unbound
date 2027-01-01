@@ -323,6 +323,10 @@ void Scr_PostCompileScripts(void)
 void Scr_EndLoadScripts(void)
 {
     struct scrCompilePub_t *scrCompPub = (struct scrCompilePub_t *)imp_scrCompilePub;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    extern void G_Cod2xBoardFields(const unsigned short *table);
+    G_Cod2xBoardFields(scrCompPub->canonicalStrings);
+#endif
     scrCompPub->canonicalStrings = NULL;
     {
         struct scrVarPub_t *scrVarPub = (struct scrVarPub_t *)imp_scrVarPub;

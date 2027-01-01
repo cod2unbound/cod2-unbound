@@ -216,6 +216,9 @@ unsigned Win_D3D9_SelectAdapter(void *d3dInterface, int monitorNumber)
     HMONITOR monitor = NULL;
     if (MacDisplay_Initialize() != 0)
         return D3DADAPTER_DEFAULT;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (monitorNumber <= 0) monitorNumber = MacPlatform_WindowMonitor()+1;
+#endif
     if (monitorNumber > 0) {
         SDL_Rect bounds;
         if (SDL_GetDisplayBounds(monitorNumber - 1, &bounds) == 0) {

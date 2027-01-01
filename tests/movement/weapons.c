@@ -162,12 +162,57 @@ static void grenade_events(void)
 }
 #endif
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+static void bolt_reload(void)
+{
+    WeaponDef bolt = {0};
+    bolt.bBoltAction = 1;
+    bolt.iClipIndex = bolt.iAmmoIndex = 5;
+    bolt.iClipSize = 5;
+    bolt.iReloadTime = 1800;
+    bolt.iReloadEmptyTime = 2100;
+    bolt.iReloadAddTime = 1200;
+    bolt.iRechamberBoltTime = 300;
+    bolt.iRechamberTime = 950;
+    bg_weaponDefs[5] = bg_weapClips[5] = &bolt;
+    for (int rounds = 0; rounds <= 2; rounds += 2) {
+        playerState_t p = {0};
+        p.weapon = 5;
+        p.ammoclip[5] = rounds;
+        p.ammo[5] = 9;
+        PM_SetWeaponRechamberBit(&p,5);
+        p.weaponstate = WEAPON_RELOADING;
+        p.weaponTime = (rounds ? 1800 : 2100)-300;
+        PM_Weapon_ReloadDelayedAction(&p);
+        assert(p.weaponDelay == 900 && p.ammoclip[5] == rounds);
+        assert(PM_HasWeaponRechamberBit(&p,5) == (Cod2x_GameVersion() >= 7));
+        if (rounds) {
+            playerState_t interrupted = p;
+            interrupted.weapon = 1;
+            interrupted.weaponDelay = interrupted.weaponTime = 0;
+            interrupted.weapon = 5;
+            PM_FinishFire(&interrupted);
+            assert((interrupted.weaponstate == WEAPON_RECHAMBERING) == (Cod2x_GameVersion() >= 7));
+        }
+        p.weaponTime -= p.weaponDelay;
+        p.weaponDelay = 0;
+        PM_Weapon_ReloadDelayedAction(&p);
+        assert(p.ammoclip[5] == 5 && !PM_HasWeaponRechamberBit(&p,5));
+        assert(p.eventSequence == 1);
+    }
+    bg_weaponDefs[5] = bg_weapClips[5] = NULL;
+}
+
+#endif
 int main(int argc, char **argv)
 {
 #ifdef GAMEPLAY_MATRIX
     Fixture_SetRevision(argc == 2 ? atoi(argv[1]) : 0);
 #else
     (void)argc; (void)argv;
+#endif
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    bolt_reload();
 #endif
     FixtureMantleEnabled(1);
     rifle.iDropTime = 20;

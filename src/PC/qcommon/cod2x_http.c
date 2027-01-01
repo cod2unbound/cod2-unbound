@@ -10,6 +10,10 @@
 #include <string.h>
 
 #ifdef _WIN32
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#endif
 #include <windows.h>
 #include <process.h>
 #include <bcrypt.h>
@@ -23,6 +27,9 @@
 #include <pthread.h>
 #include <sys/file.h>
 #include <sys/select.h>
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include <netinet/in.h>
+#endif
 #include <sys/socket.h>
 #include <unistd.h>
 #endif
@@ -417,6 +424,33 @@ static struct curl_slist *Http_HeaderList(const char *headers, int body)
     return list;
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "cod2x_image_address147.h"
+static curl_socket_t Http_PictureSocket(void *unused, curlsocktype purpose, struct curl_sockaddr *target)
+{
+    (void)unused;
+    if (purpose != CURLSOCKTYPE_IPCXN || target->socktype != SOCK_STREAM)
+        return CURL_SOCKET_BAD;
+    /* The address is in network order. Read the two port bytes directly. */
+    const unsigned char *address = NULL, *port = NULL;
+    int size = 0;
+    if (target->family == AF_INET && target->addrlen >= sizeof(struct sockaddr_in)) {
+        const struct sockaddr_in *v4 = (const struct sockaddr_in *)&target->addr;
+        address = (const unsigned char *)&v4->sin_addr;
+        port = (const unsigned char *)&v4->sin_port;
+        size = 4;
+    } else if (target->family == AF_INET6 && target->addrlen >= sizeof(struct sockaddr_in6)) {
+        const struct sockaddr_in6 *v6 = (const struct sockaddr_in6 *)&target->addr;
+        address = (const unsigned char *)&v6->sin6_addr;
+        port = (const unsigned char *)&v6->sin6_port;
+        size = 16;
+    }
+    if (!port || !Cod2x_PublicPictureAddress(address, size, port[0]*256+port[1]))
+        return CURL_SOCKET_BAD;
+    return socket(target->family, target->socktype, target->protocol);
+}
+
+#endif
 static void Http_Common(CURL *curl)
 {
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
@@ -558,6 +592,18 @@ static int Http_Perform(const Cod2xHttpRequest *request, Cod2xHttpResponse *resp
         list = curl_slist_append(list, length);
     }
     Http_Common(curl);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (request->publicPicture) {
+        /* Do not inherit a proxy, ambient credentials or a non-web
+           protocol for a URL supplied by a menu. */
+        curl_easy_setopt(curl, CURLOPT_PROXY, "");
+        curl_easy_setopt(curl, CURLOPT_NETRC, (long)CURL_NETRC_IGNORED);
+        curl_easy_setopt(curl, CURLOPT_DISALLOW_USERNAME_IN_URL, 1L);
+        curl_easy_setopt(curl, CURLOPT_OPENSOCKETFUNCTION, Http_PictureSocket);
+        curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+        curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 5L);
+    }
+#endif
     curl_easy_setopt(curl, CURLOPT_URL, request->url);
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, list);
     if (post) {

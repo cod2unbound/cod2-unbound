@@ -1,3 +1,6 @@
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_data147.h"
+#endif
 #include "common_types.h"
 #include "PC/qcommon/cod2x_features.h"
 #include "imports.h"
@@ -303,6 +306,10 @@ qboolean CG_ServerMaterialName(int index, char *materialName, int maxLen)
         return 0;
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (!CL_Cod2xAllowIcon(configString))
+        return 0;
+#endif
     strcpy(materialName, configString);
     return 1;
 }

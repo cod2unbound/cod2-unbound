@@ -8,6 +8,13 @@ typedef struct {
     const char *game, *names;
 } Cod2xIwdSelection;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+/* A client asset is marked only after its complete file matches a release
+   pin. The marker is unused by ordinary (non-localized) search paths. */
+#define COD2X_ASSET_LANGUAGE (-1)
+const char *Cod2x_AssetDigest(const char *file);
+int Cod2x_AssetMatches(const char *folder, const char *file, const char *digest);
+#endif
 int Cod2x_IwdStock(const char *name, const char *base, int version);
 /* Why an IWD may load; 0 filters it out. Each reason has its own line in CoD2x's fs_processedList log. */
 enum {

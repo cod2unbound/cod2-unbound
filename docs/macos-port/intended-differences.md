@@ -772,6 +772,13 @@ The grenade name, icon and count use the alpha returned by the HUD fade function
 
 ## Browser console toggle and menu keyboard input
 
+The review at `67ef65331` also covers the input file as it stood at
+`4e9a3b95d`. Its three browser changes handle legacy names, SDL text and
+phone keyboard input. All three require `COD2_CODX_147`. With it off,
+the input code matches that base for both editions and both patch settings.
+
+The 1 January review at `254ceef93` covers the optional CoD2x 1.4.7 client. It adds UTF-8 input from SDL and the phone keyboard, menu selection for recordings, binds and profiles, a check of the private menu archives, and a link back to the launcher. The link carries only the tab name. The new spectator controls also depend on this switch. With it off, both browser editions retain the input, spectator and host code reviewed earlier. The release gate's projections matched for both patch settings across the changed sources and their C dependencies. The release HTML, JavaScript and Wasm matched main byte for byte in the merge comparison.
+
 The typed page entry owns pointer capture, full screen and recording controls. They still run on the original input event. A late full screen grant after Quit can end while the browser is already leaving the page. A refusal to exit at that point no longer leaves an unhandled error. The page also tolerates a blocked background timer and shows a notice if sharing a match fails.
 
 On a private loopback server, both editions downloaded ten archives, disconnected, rejoined, received a kick, played a new recording and returned to Home. The browser tests exercise the shipped listeners, including raw mouse fallback, the keyboard and touch, and verify that the final disconnect packets use the existing route.
@@ -1045,6 +1052,39 @@ The game works the value out at each connection, so a new key counts from the ne
 
 `tests/browser/cod2x_player_identity.c` checks the value, the refused keys and each connection against `tests/browser/cod2x_player_identity.json`, which was computed separately and which the relay's check shares. No server has accepted a browser player with this value yet.
 
+## CoD2x installation folders
+
+With `COD2_CODX_147` enabled, the launcher installs the verified client
+archives in the player's home. A dedicated server also needs its own
+writable home for zPAM updates. All three values of `fs_cod2xInstallPath`
+use that home. Value 1 prints a reminder once at startup so a shared
+configuration can still be used without writing into the game data.
+
+## CoD2x revision 7 host
+
+With `COD2_CODX_147` enabled, a rifle shot stops at the sky or an unknown
+entry material. An unknown face inside a wall keeps the last known
+material. All hosts use the same material limits. The trace cases in
+`tests/cod2x/test_host_protocol.c` cover the sky and material numbers 23–31.
+
+When both sides use revision 7, interrupting a bolt-action reload before
+the ammunition enters the clip still requires cycling the bolt. The
+server and client prediction use the same test. Older hosts and their
+recordings retain the earlier timing. The weapon matrix in
+`tests/movement/weapons.c` checks both delays and interruptions.
+
+Initialize the server skeleton cache before running the first game script
+on each map and restart. A trace against an animated model can request
+bone storage during startup, before the first normal server frame.
+
+## Playing a recording from the CoD2x menu
+
+With `COD2_CODX_147` enabled, Play opens the selected recording in the
+game's own player. It uses the same playback code as a recording opened
+from the launcher's Library. The game passes the exact file path to
+`CL_PlayRecording147` so two mods can have recordings with the same name.
+The file stays on the player's device. No separate web player opens.
+
 ## Browser CoD2x match host
 
 A CoD2x match hosted in a page makes the desktop host's join checks in the same order: game version, CoD2x version, a 32-character `cl_hwid2`, the challenge, then bans. A player older than the host is refused and a newer one is let in. Bans follow a number made from `cl_hwid2`, not the key server's number. The host's own player may join without a key, which the desktop never needs because it always has an identity. When the key server is silent, a player gets in after five seconds. `sv_cracked`, `unbanAll` and `showPacketStrings` work, and `getstatus` reports protocol 120.
@@ -1219,12 +1259,12 @@ and their reviewed commit.
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
   "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
-  "wasm_reviewed": "3ee503e041099adea0d1aeefab09edefa2c117b7",
+  "wasm_reviewed": "67ef65331d319f35053661c7f1668de7d77db5b3",
   "wasm_source_reviews": [
     {
       "label": "Browser CoD2x wall materials",
       "base": "1e7947bd97f80a0eb2b2e76250a9241d8e17f212",
-      "reviewed": "c57042e4635cb80c2f8f2947db1a6ef8ceb65a73",
+      "reviewed": "980c2ebcc91c1ce6232d9c22c98d573b79dc0d5b",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/game_mp/g_weapon_mp.c",
@@ -1237,7 +1277,7 @@ and their reviewed commit.
     {
       "label": "Browser download text and HUD messages",
       "base": "1e7947bd97f80a0eb2b2e76250a9241d8e17f212",
-      "reviewed": "1c7e9a7565b7d8546d429d069acf244d0aeafbf8",
+      "reviewed": "9c45e0470c14e64f41235f1af2e383bb8b41e77f",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/client_mp/cl_box.c",
@@ -1452,7 +1492,7 @@ and their reviewed commit.
     {
       "label": "Browser game links and startup arguments",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "bfb0ca0c7fab4b83f4dee39201aa38e760c37531",
+      "reviewed": "67ef65331d319f35053661c7f1668de7d77db5b3",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1476,7 +1516,7 @@ and their reviewed commit.
     {
       "label": "Browser retail menu controls",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "1c7e9a7565b7d8546d429d069acf244d0aeafbf8",
+      "reviewed": "9c45e0470c14e64f41235f1af2e383bb8b41e77f",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1667,7 +1707,7 @@ and their reviewed commit.
     {
       "label": "Browser arena game modes",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "1c7e9a7565b7d8546d429d069acf244d0aeafbf8",
+      "reviewed": "9c45e0470c14e64f41235f1af2e383bb8b41e77f",
       "dependencies": [
         "src/PC/ui_mp/ui_main_mp.c",
         "src/headers/cod2_platform.h",
@@ -2097,9 +2137,40 @@ and their reviewed commit.
       ]
     },
     {
+      "label": "Browser revision 7 input from the stable game page",
+      "base": "4e9a3b95db6067acfa3ae210f628def2aacda319",
+      "reviewed": "67ef65331d319f35053661c7f1668de7d77db5b3",
+      "dependencies": [
+        "src/platform/macos_input_policy.h",
+        "src/platform/macos_system.c",
+        "src/PC/client_mp/cl_console_mp.c",
+        "src/web/shell.html",
+        "src/web/game_start.js",
+        "src/web/game_page.js",
+        "src/web/launcher.css",
+        "src/web/touch_controls.js",
+        "src/headers/cod2_platform.h",
+        "src/headers/dvar_register.h",
+        "src/web/dvar_register.h",
+        "src/web/seams/linux_input/01.inc",
+        "src/web/seams/linux_input/02.inc",
+        "src/web/seams/linux_input/03.inc",
+        "src/web/seams/linux_input/04.inc",
+        "src/web/seams/linux_input/05.inc",
+        "src/web/seams/linux_input/06.inc",
+        "src/web/seams/linux_input/07.inc",
+        "src/web/seams/cl_console_mp/01.inc",
+        "src/PC/qcommon/cod2x_text147.h",
+        "src/PC/ui_mp/ui_cod2x_menu.h"
+      ],
+      "sources": [
+        "src/unix/linux_input.c"
+      ]
+    },
+    {
       "label": "Browser console toggle and menu keyboard input",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "bfb0ca0c7fab4b83f4dee39201aa38e760c37531",
+      "reviewed": "67ef65331d319f35053661c7f1668de7d77db5b3",
       "dependencies": [
         "src/platform/macos_input_policy.h",
         "src/platform/macos_system.c",
@@ -2360,7 +2431,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x client controls, identity and match host",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "abf03658cdc9264ced3c9f897adb4fcf31a16a92",
+      "reviewed": "67ef65331d319f35053661c7f1668de7d77db5b3",
       "dependencies": [
         "src/web/seams/cod2x_runtime/01.inc",
         "src/PC/cgame_mp/cg_cod2x_spectator.c",

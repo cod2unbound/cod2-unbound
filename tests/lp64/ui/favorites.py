@@ -100,6 +100,7 @@ static const char *Info_ValueForKey(const char *s, const char *key) {
 }
 static const char *Dvar_GetString(const char *name) { (void)name; return "Welcome"; }
 static void I_strncpyz(char *d, const char *s, int n) { snprintf(d, n, "%s", s); }
+static int UI_JoinMatch(const char *info) { (void)info; return 1; } /* Empty search. */
 static int I_strnicmp(const char *a, const char *b, int n) { return strncasecmp(a, b, n); }
 static int I_stricmp(const char *a, const char *b) { return strcasecmp(a, b); }
 static const char *UI_SafeTranslateString(const char *reference) { return reference; }

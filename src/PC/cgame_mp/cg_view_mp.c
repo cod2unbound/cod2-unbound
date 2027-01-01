@@ -3,6 +3,11 @@
 #include "PC/client_mp/cl_demo_seek.h"
 #include "imports.h"
 #include "headers/PC/cgame_mp/cg_local.h"
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_hud147.h"
+extern float Dvar_GetFloat(const char *name);
+static float scopeSensitivity;
+#endif
 #include "cg_demo_camera.h"
 #include <math.h>
 #include "PC/qcommon/port_debug.h"
@@ -157,6 +162,9 @@ void CG_FxTest(void)
 
 float CG_GetViewFov(void)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    float scopeFraction = 0;
+#endif
     int weapIndex;
     char *weapDef;
     float fov_x;
@@ -176,6 +184,9 @@ float CG_GetViewFov(void)
                 int *peBase = (int *)&((cg_t *)cg)->playerEntity.fLastWeaponPosFrac;
 
                 if (fPosLerp == 1.0f) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+                    scopeFraction = 1;
+#endif
                     fov_x = adsFov;
                 } else if (fPosLerp != 0.0f) {
                     float transTime;
@@ -191,6 +202,9 @@ float CG_GetViewFov(void)
                     if (normalizedLerp > 0.0f) {
                         normalizedLerp /= transTime;
                         if (normalizedLerp > 0.0f) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+                            scopeFraction = normalizedLerp;
+#endif
                             fov_x -= (fov_x - adsFov) * normalizedLerp;
                         }
                     }
@@ -203,6 +217,11 @@ float CG_GetViewFov(void)
         fov_x = 55.0f;
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    scopeSensitivity = Cod2x_ScopeScale(scopeFraction, Dvar_GetFloat("sensitivity_scope"),
+                                       weapDef ? ((WeaponDef *)weapDef)->szOverlayMaterial : NULL,
+                                       cg->predictedPlayerState.eFlags);
+#endif
     fov_x *= cg_fovScale->current.value;
 
     {
@@ -242,6 +261,9 @@ static void CG_CalcFovFor(float fov)
 static void CG_CalcFov(void)
 {
     CG_CalcFovFor(CG_GetViewFov());
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    cg->zoomSensitivity *= scopeSensitivity;
+#endif
 }
 
 void CG_FxSetTestPosition(void)

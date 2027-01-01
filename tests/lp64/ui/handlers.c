@@ -99,7 +99,7 @@ int main(void)
 
     item.window.dynamicFlags[0] = 6;
     item.dvar = "choice";
-    item.type = 0xc;
+    item.type = item.dataType = 0xc;
     item.typeData.multi = &multi;
     multi.count = 3;
     multi.strDef = 1;
@@ -117,7 +117,7 @@ int main(void)
     assert(choice_key(&dc, &item, 0xd));
     assert(!strcmp(selected, "30"));
 
-    item.type = 0xd;
+    item.type = item.dataType = 0xd;
     item.typeData.enumDvarName = "enumeration";
     enumDvar.type = 6;
     enumDvar.domain.enumeration.stringCount = 3;

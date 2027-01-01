@@ -27,6 +27,9 @@ extern const dvar_t *loc_forceEnglish;
 extern const dvar_t *loc_translate;
 extern const dvar_t *loc_warnings;
 extern const dvar_t *loc_warningsAsErrors;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "strings147.h"
+#endif
 static char szErrorString[1024];
 static int iCurrString;
 static char szStrings[2][1024];
@@ -106,6 +109,10 @@ int SEH_VerifyLanguageSelection(int iLanguageSelection)
 {
     int i;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if ((unsigned)iLanguageSelection >= SEH_LANGUAGE_COUNT)
+        return 0;
+#endif
     if (g_languages[iLanguageSelection].bPresent) {
         return iLanguageSelection;
     }
@@ -187,14 +194,68 @@ qboolean SEH_GetLanguageIndexForName(const char *pszLanguageName, int *piLanguag
     return 0;
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+extern const dvar_t *Dvar_RegisterEnum(const char *, const char **, int, unsigned short);
+extern const dvar_t *Dvar_RegisterString(const char *, const char *, unsigned short);
+extern const dvar_t *Dvar_FindVar(const char *);
+extern Bool Dvar_GetBool(const char *);
+extern void Dvar_SetString(const dvar_t *, const char *);
+static const char *textLanguages[] = {"game", "english", "french", "german", "italian", "spanish", "russian",
+    "polish", "czech", "hungarian", "portuguese", "croatian", "turkish", "dutch", "slovenian", "danish", NULL};
+static const char *textCodes[] = {"", "EN", "FR", "DE", "IT", "ES", "RU", "PL", "CZ", "HU", "PT", "HR", "TR", "NL", "SL", "DA"};
+static const char *installCodes[] = {"EN", "FR", "DE", "IT", "ES", "EN", "RU", "PL", "KO", "ZH", "JA", "ZH", "TH", "EN", "CZ"};
+static const dvar_t *textLanguage, *languageInfo, *languageCode;
+
+const char *SEH_TextLanguage(void)
+{
+    if (textLanguage && (unsigned)textLanguage->current.integer < 16 && textLanguage->current.integer)
+        return textLanguages[textLanguage->current.integer];
+    return loc_language ? SEH_GetLanguageName(loc_language->current.integer) : "english";
+}
+
+static void SEH_RegisterLanguages(void)
+{
+    static const char *languageNames[SEH_LANGUAGE_COUNT+1];
+    static const char *styles[] = {"original", "cod4", "arial", NULL};
+    languageNames[0] = "auto";
+    for (int i = 1; i < SEH_LANGUAGE_COUNT; ++i)
+        languageNames[i] = g_languages[i].pszName;
+    loc_language = Dvar_RegisterEnum("loc_language", languageNames, 0, 0x1021);
+    const dvar_t *old = Dvar_FindVar("loc_forceEnglish");
+    /* Startup registers the enum before the profile runs. Consume the old
+       archived flag once, after any explicit text choice has been latched. */
+    int migrate = old && (old->flags & 1) && Dvar_GetBool("loc_forceEnglish");
+    if (old)
+        ((dvar_t *)old)->flags &= ~1;
+    loc_forceEnglish = NULL;
+    textLanguage = Dvar_RegisterEnum("loc_textLanguage", textLanguages, 0, 0x21);
+    if (migrate && !textLanguage->current.integer)
+        Dvar_SetInt(textLanguage, 1);
+    Dvar_RegisterEnum("cl_fontStyle", styles, 0, 1);
+    languageInfo = Dvar_RegisterString("cl_language", SEH_TextLanguage(), 0x42);
+    languageCode = Dvar_RegisterString("ui_textLanguageCode", "", 0x40);
+}
+
+static void SEH_PublishLanguage(int language)
+{
+    int text = textLanguage->current.integer;
+    Dvar_SetString(languageInfo, SEH_TextLanguage());
+    Dvar_SetString(languageCode, text > 0 && text < 16 ? textCodes[text] : installCodes[language]);
+}
+
+#endif
 void SEH_InitLanguage(void)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    SEH_RegisterLanguages();
+#else
 #if COD2_RECONCILED
     loc_language = Dvar_RegisterInt("loc_language", 0, 0, SEH_LANGUAGE_MAX, 0x1021);
 #else
     loc_language = Dvar_RegisterInt("loc_language", 0, 0, 13, 0x1021);
 #endif
     loc_forceEnglish = Dvar_RegisterBool("loc_forceEnglish", 0, 0x1021);
+#endif
     loc_translate = Dvar_RegisterBool("loc_translate", 1, 0x1020);
     loc_warnings = Dvar_RegisterBool("loc_warnings", 0, COD2_IMAGE_CONSTANT_4096);
     loc_warningsAsErrors = Dvar_RegisterBool("loc_warningsAsErrors", 0, COD2_IMAGE_CONSTANT_4096);
@@ -215,7 +276,12 @@ static qboolean SEH_StringEd_SetLanguageStrings(int iLanguage)
         return 0;
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    SEH_PublishLanguage(iLanguage);
+    pszError = SE_LoadLanguage(textLanguage->current.integer == 1);
+#else
     pszError = SE_LoadLanguage(loc_forceEnglish ? loc_forceEnglish->current.enabled : 0);
+#endif
     if (!pszError) {
         return 1;
     }
@@ -261,12 +327,16 @@ void SEH_UpdateLanguageInfo(void)
         SEH_InitLanguage();
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    SEH_RegisterLanguages();
+#else
 #if COD2_RECONCILED
     Dvar_RegisterInt(loc_language->name, 0, 0, SEH_LANGUAGE_MAX, 0x1021);
 #else
     Dvar_RegisterInt(loc_language->name, 0, 0, 13, 0x1021);
 #endif
     Dvar_RegisterBool(loc_forceEnglish->name, 0, 0x1021);
+#endif
 
     g_currentAsian = ((unsigned int)(loc_language->current.integer - 8) <= 4);
 
@@ -374,6 +444,9 @@ static int SEH_IsThaiDoubleByte(unsigned char hi, unsigned char lo)
     return 1;
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_text147.h"
+#endif
 unsigned int SEH_ReadCharFromString(const char **ppsText, qboolean *pbIsTrailingPunctuation)
 {
     const char *p = *ppsText;
@@ -381,6 +454,17 @@ unsigned int SEH_ReadCharFromString(const char **ppsText, qboolean *pbIsTrailing
     unsigned char lead, follow;
     int language;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if ((unsigned char)*p >= 0xc2) {
+        int n = Cod2x_ReadScalar(p, &uiLetter);
+        if (n > 1) {
+            *ppsText += n;
+            if (pbIsTrailingPunctuation)
+                *pbIsTrailingPunctuation = 0;
+            return uiLetter == 0xff05 ? '%' : uiLetter;
+        }
+    }
+#endif
     if (g_currentAsian) {
         language = loc_language->current.integer;
 
@@ -526,6 +610,19 @@ static int SEH_IsDigit(int c)
 
 const char *SEH_LocalizeTextMessage(const char *pszInputBuffer, const char *pszMessageType, msgLocErrType_t errType)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#if !defined(DEDICATED)
+    extern int Cod2x_TextEnabled(void);
+    if (pszInputBuffer && Cod2x_TextEnabled() && !strchr(pszInputBuffer, 0x16)) {
+        static char results[4][1024];
+        static unsigned slot;
+        char *out = results[slot++ % 4];
+        if (StringRender147(out, pszInputBuffer, SEH_StringEd_GetString_core,
+                            pszMessageType && !I_stricmp(pszMessageType, "Hint String")))
+            return out;
+    }
+#endif
+#endif
     char szTokenBuf[1024];
     char szInsertBuf[1024];
     char *pszString;

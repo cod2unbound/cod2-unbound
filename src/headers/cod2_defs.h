@@ -7555,6 +7555,10 @@ struct directive_s {
     int (*func)();
 };
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#define UI_MAX_MENUS 512   /* CoD2x 1.4.7; the game holds 128 */
+#endif
+
 struct displayContextDef_s {
     float bias;
     int realTime;
@@ -7567,7 +7571,11 @@ struct displayContextDef_s {
     float screenAspect;
     float FPS;
     float blurRadiusOut;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    menuDef_t * Menus[UI_MAX_MENUS];
+#else
     menuDef_t * Menus[128];
+#endif
     int menuCount;
     menuDef_t * menuStack[16];
     int openMenuCount;
@@ -9234,6 +9242,9 @@ struct menuDef_t {
     vec4_t focusColor;
     vec4_t disableColor;
     itemDef_t * *items;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    const char *soundLoopDvar;   /* the volume of soundName; NULL for a plain soundLoop */
+#endif
 };
 
 struct refdef_s {

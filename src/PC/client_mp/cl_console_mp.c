@@ -9,6 +9,9 @@
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "PC/qcommon/cod2x.h"
 #include "PC/qcommon/cod2x_features.h"
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_text147.h"
+#endif
 #define CON_MATCH_NAME_CHARS 40
 #define CON_MATCH_VALUE_OFFSET 340.0f
 #define CON_MATCH_LIMIT 60
@@ -225,6 +228,10 @@ static inline __attribute__((always_inline)) void CL_RegisterHudMsgIconMaterial_
             return;
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if ((unsigned)count >= sizeof(hudMsgIconMaterials)/sizeof(hudMsgIconMaterials[0]))
+        return;
+#endif
     hudMsgIconMaterials[count] = CopyStringInternal(name);
     registeredIconMaterialCount++;
 }
@@ -2479,6 +2486,22 @@ static void CL_WriteDeathMessageText(const char *text, int color)
         text = clean;
     }
 #endif
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (color >= 0 && Cod2x_TextEnabled()) {
+        int limit = con.linewidth < 78 ? con.linewidth : 78;
+        while (*text) {
+            int n = Cod2x_CharBytes(text);
+            if (n > limit-con.lineOffset)
+                break;
+            for (int i = 0; i < n; ++i) {
+                unsigned char value = *text++;
+                if (value != '\r' && value != '\n')
+                    CL_WriteConsoleEncodedByte(currentColor, value);
+            }
+        }
+        return;
+    }
+#endif
     while (con.lineOffset < con.linewidth &&
            (ch = Cod2x_NextConsoleChar(&text, color, Cod2x_PrintDoubleColors(), &currentColor)) >= 0)
         CL_WriteConsoleEncodedByte(currentColor, ch);
@@ -2569,6 +2592,15 @@ static void CL_Cod2xKillfeedIcon(const char *shader, float width, float height, 
    (a character is about half the font height, icon widths are in 1/32 of it). */
 static int CL_Cod2xKillfeedLineWidth(void)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (Cod2x_TextEnabled() && con.totallines > 0) {
+        int first = (con.currentLine % con.totallines) * con.linewidth;
+        int available = sizeof(con.textBuffer)/sizeof(con.textBuffer[0]);
+        if ((unsigned)first < (unsigned)available)
+            return Cod2x_KillfeedWidth(con.textBuffer+first,
+                con.lineOffset < available-first ? con.lineOffset : available-first);
+    }
+#endif
     int row = con.currentLine % con.totallines, i, width = 0;
     for (i = 0; i < con.lineOffset; ++i) {
         int index = row * con.linewidth + i, type, value;
@@ -2649,7 +2681,12 @@ void CL_DeathMessagePrint(const char *attackerName, const vec_t *attackerColor, 
             I_strncpyz(cleanVictim, victimName ? victimName : "", sizeof(cleanVictim));
         if ((int)strlen(cleanVictim) + con.lineOffset + 3 >= limit ||
             (cg_gameMessageWidth &&
+#if defined(COD2_CODX_147) && COD2_CODX_147
+             CL_Cod2xKillfeedLineWidth() + (Cod2x_TextEnabled() ?
+                Cod2x_CharCount(cleanVictim, strlen(cleanVictim)) : (int)strlen(cleanVictim)) > cg_gameMessageWidth->current.integer)) {
+#else
              CL_Cod2xKillfeedLineWidth() + (int)strlen(cleanVictim) > cg_gameMessageWidth->current.integer)) {
+#endif
             Con_Linefeed(PMSG_GAME, duration);
             CL_AddConsoleInfoColor(0x0a, victimColor);
         }

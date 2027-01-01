@@ -23,6 +23,9 @@ typedef struct {
 #if COD2_FEATURE_SCRIPT_NET
     int matchService;            /* separate permission for league requests */
 #endif
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    int publicPicture; /* anonymous web GET, public destinations only */
+#endif
 } Cod2xHttpRequest;
 
 typedef struct {

@@ -805,7 +805,11 @@ static void __attribute_regparm__(1) PM_Weapon_ReloadDelayedAction(playerState_t
 {
     int iWeapon = ps->weapon;
     WeaponDef *weapDef = bg_weaponDefs[iWeapon];
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    unsigned weaponBit = 1u << (iWeapon & 0x1f);
+#else
     int weaponBit = 1 << (iWeapon & 0x1f);
+#endif
     int weaponWord = iWeapon >> 5;
     int reloadState;
     int reloadTime;
@@ -816,14 +820,30 @@ static void __attribute_regparm__(1) PM_Weapon_ReloadDelayedAction(playerState_t
         return;
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    reloadState = ps->weaponstate - 7;
+    int requireAmmo = iWeapon && Cod2x_GameVersion() >= 7;
+    if (!requireAmmo)
+        ps->weaponrechamber[weaponWord] &= ~weaponBit;
+    if ((unsigned int)reloadState <= 1 && !weapDef->iReloadStartAddTime) {
+        PM_AddEvent(ps, 0xa2);
+        return;
+    }
+    if (!requireAmmo)
+        PM_AddEvent(ps, 0xa2);
+#else
     ps->weaponrechamber[weaponWord] &= ~weaponBit;
     PM_AddEvent(ps, 0xa2);
 
     reloadState = ps->weaponstate - 7;
     if ((unsigned int)reloadState <= 1 && !weapDef->iReloadStartAddTime)
         return;
+#endif
 
     if (!ps->weaponTime) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        ps->weaponrechamber[weaponWord] &= ~weaponBit;
+#endif
         PM_ReloadClip(ps);
         return;
     }
@@ -846,6 +866,26 @@ static void __attribute_regparm__(1) PM_Weapon_ReloadDelayedAction(playerState_t
     if (reloadTime <= boltTime)
         boltTime = 1;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (requireAmmo) {
+        /* The first delay cycles the bolt. On the second delay the clip
+           changes. Keep the bit between them even if the player switches
+           weapons, without storing extra state in predicted snapshots. */
+        int duration = (unsigned int)reloadState <= 1 ? weapDef->iReloadStartTime :
+            (ps->ammoclip[weapDef->iClipIndex] || weapDef->weapType) ?
+                weapDef->iReloadTime : weapDef->iReloadEmptyTime;
+        int first = weapDef->iRechamberBoltTime < reloadTime ? weapDef->iRechamberBoltTime : reloadTime;
+        int pending = reloadTime - boltTime;
+        if (pending > 0 && duration - ps->weaponTime < first + pending) {
+            PM_AddEvent(ps, 0xa2);
+            ps->weaponDelay = pending;
+            return;
+        }
+        ps->weaponrechamber[weaponWord] &= ~weaponBit;
+        PM_ReloadClip(ps);
+        return;
+    }
+#endif
     reloadTime -= boltTime;
     if (reloadTime <= 0) {
         PM_ReloadClip(ps);

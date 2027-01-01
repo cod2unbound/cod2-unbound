@@ -54,6 +54,9 @@ const short *Cod2x_HideIpCells(const short *cells, int count, short *buffer, int
 int Cod2x_ZpamDirectURL(const char *remoteName, int wwwDownload, char *url, size_t size);
 int Cod2x_ZpamDirectActive(void);
 const char *Cod2x_ZpamDirectRemote(void);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+void Cod2x_ZpamJoined(void);
+#endif
 void Cod2x_ZpamDirectEnd(int cancelled);
 /* The update prompt's "getautoupdate" menu command. */
 void Cod2x_UpdateConfirmed(void);

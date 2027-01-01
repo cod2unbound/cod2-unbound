@@ -17,6 +17,12 @@ static int ipHidden;
 
 void Cod2x_InitCompassControls(void)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    extern const dvar_t *Dvar_RegisterString(const char *, const char *, unsigned short);
+    Dvar_RegisterBool("cg_teamColorCustom", 0, 0x1001);
+    Dvar_RegisterString("cg_teamColorAllies", "0.5 0.5 1", 0x1001);
+    Dvar_RegisterString("cg_teamColorAxis", "1 0.5 0.5", 0x1001);
+#endif
     drawSpectatedName = Dvar_RegisterBool("cg_drawSpectatedPlayerName", 1, 0x1000);
     drawCompass = Dvar_RegisterBool("cg_drawCompass", 1, 0x1000);
     compassOffsetX = Dvar_RegisterFloat("cg_hudCompassOffsetX", 0, -640, 640, 0x1000);
@@ -119,6 +125,12 @@ extern char *Cmd_Argv(int);
 extern void Com_Printf(const char *, ...);
 extern void Com_Error(int, const char *, ...);
 
+#if defined(COD2_CODX_147) && COD2_CODX_147 && !defined(DEDICATED)
+#include "cod2x_news147.inc"
+#if COD2_WINDOWS_NATIVE
+#include "cod2x_tune147.inc"
+#endif
+#endif
 static const dvar_t *thirdPersonMode, *debugBullets;
 /* The CoD2x release whose client behaviour this implements. */
 #define COD2X_APP_VERSION COD2X_RELEASE
@@ -344,6 +356,17 @@ void Cod2x_FeaturesInit(void)
 {
 #ifndef DEDICATED
     extern void CG_Cod2xSpectatorInit(void);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#if COD2_WINDOWS_NATIVE
+    Dvar_RegisterBool("com_timerResolution", 1, 0x1001);
+    Dvar_RegisterFloat("com_timerResolutionValue", .5f, .5f, 16, 0x1001);
+    Dvar_RegisterInt("com_affinity", 0, 0, 3, 0x1001);
+    Dvar_RegisterInt("com_priority", 0, 0, 2, 0x1001);
+    Dvar_RegisterInt("com_frameSleepType", 0, 0, 2, 0x1001);
+    Dvar_RegisterInt("ui_fpstune", 0, 0, 3, 0);
+    Cmd_AddCommand("fpstune", TuneCommand147);
+#endif
+#endif
     CG_Cod2xSpectatorInit();
 #endif
     CG_Cod2xRadarInit();
@@ -361,12 +384,16 @@ void Cod2x_FeaturesInit(void)
     Cmd_AddCommand("increase", Cod2x_IncreaseDecrease_f);
     Cmd_AddCommand("decrease", Cod2x_IncreaseDecrease_f);
     Cod2x_RegisterProcessedList();
+#if !defined(COD2_CODX_147) || !COD2_CODX_147 || !COD2_WINDOWS_NATIVE || defined(DEDICATED)
     Dvar_RegisterBool("com_autoaffinity", 1, 0x1001);
     Cod2x_AutoAffinity();
+#endif
     /* CoD2x 1.4.6.8 drawing.cpp. */
     printDoubleColors = Dvar_RegisterBool("con_printDoubleColors", 1, 0x1000);
     /* Windows 1.3's window code, registered again by CoD2x 1.4.6.8 window.cpp: archived, off. */
+#if !defined(COD2_CODX_147) || !COD2_CODX_147 || !COD2_WINDOWS_NATIVE || defined(DEDICATED)
     autoPriority = Dvar_RegisterBool("r_autopriority", 0, 0x1001);
+#endif
 #if defined(__APPLE__)
     /* CoD2x 1.4.6.8 affinity.cpp's name for com_autoaffinity: -1 every core, 0 off, or a count
        of cores. macOS has no process CPU affinity, so a config that sets it is accepted and
@@ -434,7 +461,11 @@ void Cod2x_FeaturesClientState(int state)
     }
     if (!game)
         return;
-    if (game->current.integer > 0 && changed && state <= CA_CONNECTED) {
+    if (game->current.integer > 0 && changed && state <= CA_CONNECTED
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        && !Cod2x_ServerGameVersion()
+#endif
+    ) {
         Dvar_SetInt(game, 0);
         game->modified = 1;
     }
@@ -771,6 +802,9 @@ static void Cod2x_UpdateCheck(void)
     request.timeoutMs = 5000;
     request.connectTimeoutMs = 5000;
     Com_Printf("Auto-Updater: Checking for updates...\n");
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    request.maxBody = 1024*1024;
+#endif
     updateRunning = Cod2x_HttpStart(&request, Cod2x_UpdateDone, NULL);
     Cod2x_TextFree(&body);
     if (!updateRunning)
@@ -919,6 +953,9 @@ static void Cod2x_UpdateDone(void *context, const Cod2xHttpResponse *response)
             Cod2x_Log("[UPDATER-HTTPS] Failed to parse response: %s", response->body);
         } else {
             Cod2x_Log("[UPDATER-HTTPS] available=%d version='%s' url='%s'", available[0] - '0', version, url);
+#if defined(COD2_CODX_147) && COD2_CODX_147 && !defined(DEDICATED)
+            NewsUpdate(response->body, available[0] != '0');
+#endif
             Cod2x_UpdateAnswer(available[0] - '0', url, version);
             return;
         }
@@ -1005,6 +1042,18 @@ static const char *zpamRemote = "";
 static size_t zpamTriedCount;
 static int zpamActive;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+void Cod2x_ZpamJoined(void)
+{
+    while (zpamTriedCount)
+        free(zpamTried[--zpamTriedCount]);
+    free(zpamTried);
+    zpamTried = NULL;
+    zpamRemote = "";
+    zpamActive = 0;
+}
+
+#endif
 static int Cod2x_ZpamVersion(const char *name, const char *prefix)
 {
     size_t length = strlen(prefix);
