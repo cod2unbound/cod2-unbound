@@ -3015,3 +3015,12 @@ restores the controls and shows the error. Startup uses the exception
 name when its message is empty. The download card distinguishes the
 game server from the file host. These edits to the startup script keep
 the order of engine startup, input, server selection and mode checks.
+
+## Material names in the renderer cache
+
+The renderer now remembers the name it used to look up each material.
+A script can ask for `objectiveA` while the file calls itself `objectivea`.
+The next frame used to load a second copy. In Newvillers five compass
+icons filled the table in 142 ticks. All platforms keep the same limit
+of 1,024 entries and the same exact-name comparisons. The
+`material_alias` test also checks a caller that reuses its name buffer.
