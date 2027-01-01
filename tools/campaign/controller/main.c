@@ -59,7 +59,7 @@ static int Parse(Request *r, int argc, char **argv)
     return base != argv[0] && len > 0 && len < SP_PATH;
 }
 
-static const char *Inspect(SpInstall *game, const Request *r)
+static const char *Inspect(SpInstall *game, const Request *r, const char **reason)
 {
     SpPath main, file;
     if (!SpJoin(main, r->data, "main")) return "unavailable";
@@ -67,6 +67,12 @@ static const char *Inspect(SpInstall *game, const Request *r)
     unsigned numbered;
     int english;
     if (!SpListPacks(main, names, &numbered, &english) || numbered < 16) return "missing";
+    for (unsigned i = 1; i < numbered; ++i) {
+        if (!strcmp(names[i-1].key, names[i].key)) {
+            *reason = "Two campaign archives have the same name apart from capitalization.";
+            return "unavailable";
+        }
+    }
     for (unsigned i = 0; i < 16; ++i) {
         char name[16];
         snprintf(name, sizeof(name), "iw_%02u.iwd", i);
@@ -78,7 +84,7 @@ static const char *Inspect(SpInstall *game, const Request *r)
     int folder = SpEnsureDirectory(r->home);
     if (folder == 1) return NULL;
     if (folder < 0) return "damaged";
-    fputs("Could not create or open the campaign profile folder.\n", stderr);
+    *reason = "Could not create or open the campaign profile folder.";
     return "unavailable";
 }
 
@@ -180,7 +186,7 @@ static int Client(SpInstall *game, const Request *r, const Launch *launch, SpPat
     int rc = 2;
     if ((launch->stage < 0 || game->scripts.size || Catalogue(game, r)) &&
         SpPacket(&packet, game, &p, slots, launch->stage, launch->credits) &&
-        SpNewRun(run, r->output) && StageHome(r, game, &p, launch, run)) {
+        SpNewRun(run, r->output) && SpMarkRun(run) && StageHome(r, game, &p, launch, run)) {
         fprintf(stderr, "Campaign output %s\n", run);
         rc = SpRun(r->client, r->data, run, &packet);
     }
@@ -271,6 +277,7 @@ static int Handoff(const SpInstall *game, const Request *r, Launch *launch, int 
 static int Play(SpInstall *game, const Request *r)
 {
     if (!Prepare()) return 2;
+    SpCollectRuns(r->output);
     if (!SpOptions(r->home, NULL)) fputs("Ignoring invalid campaign options.\n", stderr);
     Launch launch = {.stage = -1};
     if (r->skill >= 0) {
@@ -300,14 +307,19 @@ static int Play(SpInstall *game, const Request *r)
 static int Controller(int argc, char **argv)
 {
     Request r = {0};
-    if (!Parse(&r, argc, argv)) return 2;
+    if (!Parse(&r, argc, argv)) {
+        fputs("Invalid campaign launch arguments.\n", stderr);
+        return 2;
+    }
     SpInstall game = {0};
-    const char *error = Inspect(&game, &r);
+    const char *reason = NULL;
+    const char *error = Inspect(&game, &r, &reason);
     int rc = 2;
     if (!strcmp(r.action, "status")) rc = Status(&game, &r, error);
     else if (!error) {
         SpLock lock;
         int held = SpLockProfile(&lock, r.home);
+        if (held < 0) reason = "Could not open the campaign profile lock.";
         if (!held) rc = 28;
         if (held > 0) {
             char handle[32];
@@ -317,6 +329,11 @@ static int Controller(int argc, char **argv)
         }
     }
     SpCloseInstall(&game);
+    if (reason) fprintf(stderr, "%s\n", reason);
+    else if (rc == 28) fputs("The campaign is already running.\n", stderr);
+    else if (rc == 27) fputs("The campaign checkpoint has changed.\n", stderr);
+    else if (rc && error) fprintf(stderr, "Campaign setup failed (%s).\n", error);
+    else if (rc) fprintf(stderr, "Campaign failed during %s (exit %d).\n", r.action, rc);
     return rc;
 }
 

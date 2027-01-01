@@ -153,6 +153,20 @@ int SpNewRun(SpPath run, const char *output)
     return SpJoin(run, output, "campaign-XXXXXX") && mkdtemp(run);
 }
 
+void SpCollectRuns(const char *output)
+{
+    DIR *dir = opendir(output);
+    if (!dir) return;
+    struct dirent *entry;
+    while ((entry = readdir(dir))) {
+        struct stat st;
+        if (!strncmp(entry->d_name, "campaign-", 9) &&
+            !fstatat(dirfd(dir), entry->d_name, &st, AT_SYMLINK_NOFOLLOW) && S_ISDIR(st.st_mode))
+            SpCollectEntry(output, entry->d_name);
+    }
+    closedir(dir);
+}
+
 static void Retire(int parent, const char *name, unsigned depth)
 {
     if (depth > 32) return;

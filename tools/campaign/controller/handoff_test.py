@@ -37,6 +37,9 @@ def exercise(client, root):
         child = subprocess.run([*args, *map(str, action)], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                timeout=15, env=env if settings is None else dict(env, SP_FIRST_OPTIONS=settings))
         assert child.returncode == code, (action, steps, child.returncode, child.stderr[-512:])
+        if code:
+            failures = [line for line in child.stderr.splitlines() if not line.startswith(b'Campaign output ')]
+            assert len(failures) == 1, (action, code, failures)
         return child.stdout
 
     def status():
@@ -45,6 +48,7 @@ def exercise(client, root):
         assert reply == (json.dumps(expected) + '\n').encode(), (reply[:100], str(expected)[:100])
         return expected
 
+    run('--campaign', 'invalid', code=2)
     assert status()['state'] == 'missing'
     for i in range(2, 16):
         with zipfile.ZipFile(main / f'iw_{i:02}.iwd', 'w') as archive:
@@ -53,6 +57,14 @@ def exercise(client, root):
     (main / 'iw_00.iwd').rename(main / 'IW_00.IWD')
     assert json.loads(run('--campaign', 'status'))['state'] == 'ready'
     (main / 'IW_00.IWD').rename(main / 'iw_00.iwd')
+    duplicate = main / 'IW_00.IWD'
+    if not duplicate.exists():
+        shutil.copyfile(main / 'iw_00.iwd', duplicate)
+        trial = subprocess.run([*args, '--campaign', 'status'], check=True, env=env,
+                               capture_output=True, timeout=15)
+        assert json.loads(trial.stdout)['state'] == 'unavailable'
+        assert b'capitalization' in trial.stderr
+        duplicate.unlink()
     # A blocked profile and a profile we cannot create are different.
     blocked = root / 'blocked'
     blocked.mkdir()
@@ -81,6 +93,14 @@ def exercise(client, root):
         return header.encode() + ref.manifest(slots=True) + (ref.payload(name) if name else b'')
 
     assert run('--menu') == packet()
+    previous, = output.glob('campaign-*')
+    unrelated = output / 'campaign-keepme'
+    unrelated.mkdir()
+    (unrelated / 'notes').write_bytes(b'keep')
+    status()
+    assert previous.is_dir()
+    assert run('--menu') == packet()
+    assert not previous.exists() and (unrelated / 'notes').read_bytes() == b'keep'
     if os.name == 'nt':
         # Include the private client directory and its relative files.
         deep = root.joinpath(*(['campaign-' + 'd'*39] * 6))
@@ -135,11 +155,14 @@ def exercise(client, root):
             assert (output / 'alive').exists()
             parent.kill()
             parent.wait(timeout=5)
+            active, = [p for p in output.glob('campaign-*') if p != unrelated]
             run('--menu', code=28)
+            assert active.is_dir()
         finally:
             (output / 'release').touch()
             parent.communicate(timeout=12)
     assert run('--menu') == packet()
+    assert not active.exists()
     for bad in (['select', '--skill', 1], ['new'], ['continue', '--replace', 1],
                 ['new', '--skill', 4], ['status', '--mission', 1]):
         run('--campaign', *bad, code=2)

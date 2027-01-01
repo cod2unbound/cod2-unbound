@@ -182,6 +182,22 @@ int SpNewRun(SpPath run, const char *output)
     return 0;
 }
 
+void SpCollectRuns(const char *output)
+{
+    SpPath pattern, name;
+    wchar_t wide[SP_PATH];
+    if (!SpJoin(pattern, output, "campaign-*") || !SpDiskPath(wide, SP_PATH, pattern)) return;
+    WIN32_FIND_DATAW entry;
+    HANDLE list = FindFirstFileW(wide, &entry);
+    if (list == INVALID_HANDLE_VALUE) return;
+    do {
+        if ((entry.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+            !(entry.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && SpUtf8(name, entry.cFileName))
+            SpCollectEntry(output, name);
+    } while (FindNextFileW(list, &entry));
+    FindClose(list);
+}
+
 static void Retire(wchar_t *path, unsigned depth)
 {
     size_t n = wcslen(path);
