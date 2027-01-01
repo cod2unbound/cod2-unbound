@@ -75,10 +75,10 @@ public sealed partial class HomePage
                 else
                 {
                     dialog.PrimaryButtonText = menu.Returning ? "Continue" : "Choose difficulty";
-                    if (menu.Returning) dialog.SecondaryButtonText = "New game";
+                    if (menu.Returning) dialog.SecondaryButtonText = CampaignMenu.NewGameLabel;
                     if (menu.CanSelect)
                     {
-                        var select = new Button { Content = "Mission select" };
+                        var select = new Button { Content = CampaignMenu.MissionSelectLabel };
                         select.Click += (_, _) => { chooseMission = true; dialog.Hide(); };
                         body.Children.Add(select);
                     }

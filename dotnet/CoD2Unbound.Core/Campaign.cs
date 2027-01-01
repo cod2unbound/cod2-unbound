@@ -114,6 +114,8 @@ public enum CampaignPage { Home, Missions, Difficulty, Warning }
 /// Both desktops use the installed order. Only the button number goes back to the controller.
 public sealed class CampaignMenu(CampaignProgress progress)
 {
+    public const string NewGameLabel = "New Game";
+    public const string MissionSelectLabel = "Mission Select";
     public CampaignPage Page { get; private set; }
     public int? Mission { get; private set; }
     public int Difficulty { get; private set; } = progress.Skill;
@@ -125,7 +127,7 @@ public sealed class CampaignMenu(CampaignProgress progress)
         CampaignPage.Missions => "Choose a mission",
         CampaignPage.Difficulty => "Choose a difficulty",
         CampaignPage.Warning => Mission is null ? "Start a new game?" : "Start this mission again?",
-        _ => Returning ? "Continue your campaign" : "New game"
+        _ => Returning ? "Continue your campaign" : NewGameLabel
     };
     public string Message => Page switch
     {
