@@ -7,9 +7,10 @@ internal sealed partial class Window
 {
     // Do not refresh between a failed write and the user's decision. A read
     // can finish a staged journal, taking away the option to discard it.
-    string? failedSetting;
+    (string Title, string Summary)? failedSetting;
 
-    void SaveSetting(ConfigStudioSession studio, ConfigProfileRead source, ConfigDocument document, string title)
+    void SaveSetting(ConfigStudioSession studio, ConfigProfileRead source, ConfigDocument document, string title,
+        string? summary = null)
     {
         if (studio.State.Current is not { } current || current.Profile.Id != source.Profile.Id ||
             !source.Version.Matches(current.Version) || studio.State.Draft != null)
@@ -18,18 +19,19 @@ internal sealed partial class Window
             return;
         }
         studio.SetDraft(document);
-        failedSetting = title;
+        failedSetting = (title, summary ?? $"Changed {title}");
         ResolveSetting(studio);
     }
 
     void ResolveSetting(ConfigStudioSession studio, bool discard = false)
     {
-        while (failedSetting is { } title)
+        while (failedSetting is { } pending)
         {
+            var (title, summary) = pending;
             try
             {
                 if (discard) studio.DiscardSettingDraft();
-                else studio.SaveSettingDraft($"Changed {title}");
+                else studio.SaveSettingDraft(summary);
                 failedSetting = null;
                 Notice(discard ? "Change discarded." : $"Saved {title}.");
                 return;
