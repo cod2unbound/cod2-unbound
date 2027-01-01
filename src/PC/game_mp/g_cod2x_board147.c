@@ -25,6 +25,7 @@ extern float Scr_GetFloat(unsigned int index);
 extern void Scr_GetVector(unsigned int index, float *out);
 extern void Scr_ParamError(unsigned int index, const char *message);
 extern void Scr_Error(const char *message);
+extern void Com_Printf(const char *fmt, ...);
 extern int I_stricmp(const char *, const char *);
 
 /* Only canonical field numbers survive compilation. Keep just the names
