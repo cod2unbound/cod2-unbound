@@ -62,6 +62,10 @@ static void TestCores(void)
     assert(!mask[1] && mask[2] == 5 && !mask[3]);
     Win_Cod2xMasks(cores,4,21,mask);
     assert(mask[1] == 5 && !mask[2] && !mask[3]);
+    Win_Cod2xMasks(cores,4,3,mask);
+    assert(mask[0] == 3 && !mask[1] && !mask[2] && !mask[3]);
+    Win_Cod2xMasks(cores,4,19,mask);
+    assert(mask[0] == 19 && !mask[1] && mask[2] == 17 && !mask[3]);
     Win_Cod2xMasks(cores,2,31,mask);
     assert(mask[0] == 31 && !mask[1] && !mask[2] && !mask[3]);
     assert(Win_Cod2xElapsedUs(UINT64_C(500000000000123),10000000) == UINT64_C(50000000000012));
