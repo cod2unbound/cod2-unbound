@@ -18,6 +18,7 @@ extern int atoi(const char *nptr);
 extern int sprintf(char *str, const char *format, ...);
 #endif
 extern char *Info_ValueForKey(const char *s, const char *key);
+extern unsigned int SEH_ReadCharFromString(const char **text, qboolean *trailingPunctuation);
 extern const char *SEH_LocalizeTextMessage(const char *msg, const char *context, int errType);
 extern void SND_PlayAmbientAlias(const snd_alias_t *pAlias, int fadetime, snd_alias_system_t system);
 extern int SND_PlaySoundAliasAsMaster(const snd_alias_t *pAlias, int entnum, const vec_t *org, int timeshift, snd_alias_system_t system);
@@ -533,8 +534,13 @@ static inline __attribute__((always_inline)) void CG_LocalizeHudElemString(const
     localizedString = SEH_LocalizeTextMessage(message, messageType, 0);
     stringLen = (int)strlen(localizedString);
 
-    if (stringLen + 1 > 0x100) {
-        return;
+    if (stringLen >= 0x100) {
+        /* Use the same character boundaries as the HUD and leave room for the terminator. */
+        const char *next = localizedString;
+        do {
+            stringLen = (int)(next - localizedString);
+            SEH_ReadCharFromString(&next, NULL);
+        } while (next - localizedString < 0x100);
     }
 
     memcpy(hudElemString, localizedString, stringLen);

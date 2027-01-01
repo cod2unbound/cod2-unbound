@@ -2866,3 +2866,10 @@ the fraction of a gigabyte and the estimated time left on every platform.
 The stock percentage wrapped at just over 20 MiB. At 136.21 of 169.84 MiB
 a native client showed 7% instead of 80%. The browser already used a wide
 percentage. The byte counts, units and rounding rules are unchanged.
+
+## Long translated messages
+
+Every multiplayer client keeps the longest prefix of a translated HUD
+or server message that fits in 255 bytes and ends on a character boundary.
+Previously, a message of 256 bytes or more left the caller's buffer unset.
+Directives in the retained text still use the player's bindings.
