@@ -16,6 +16,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.game_data import require_archives
 from tools.macos import game_window
+from tools.macos.frame_intervals import long_frames, record_metal
 
 # A CoD2x engine asks CoD2x's own services at every start; a test points it at a local stand-in.
 os.environ.setdefault('COD2X_TEST_SERVICE_URL', 'http://127.0.0.1:9')
@@ -40,6 +41,7 @@ parser.add_argument('--record', help='record a demo basename during the measurem
 parser.add_argument('--combat', action='store_true', help='fire, reload, move and throw grenades throughout capture')
 parser.add_argument('--profile', choices=['sample', 'xctrace'])
 parser.add_argument('--cpu-profile', action='store_true', help='in-process main-thread sampler; FPS is perturbed')
+parser.add_argument('--metal', action='store_true', help='measure the Metal layer and individual Present calls')
 parser.add_argument('--cocoa-probe', action='store_true', help='time slow AppKit methods; FPS is perturbed')
 parser.add_argument('--approximate-shaders', action='store_true',
                     help='draw with approximate shaders, chosen by name; the output folder must say "approximate"')
@@ -66,13 +68,18 @@ out = args.output.resolve()
 out.mkdir(parents=True, exist_ok=False)
 from bench_state import snapshot
 state = snapshot(out, 'before')
-profile = out / 'home/raw/players/default'
+# A fresh home needs a selected profile before devmap can start.
+profile = out / 'home/main/players/Bench'
 profile.mkdir(parents=True)
+(profile.parent / 'active.txt').write_text(profile.name)
 full = int(args.window_mode != 'windowed')
 borderless = int(args.window_mode == 'borderless')
 (profile / 'config_mp.cfg').write_text(f'seta r_mode "{args.resolution}"\nseta r_fullscreen "{full}"\nseta r_borderless "{borderless}"\n')
 probe = out / 'frame-probe.dylib'
 flags = subprocess.check_output(['sdl2-config', '--cflags', '--libs'], text=True).split()
+if args.metal:
+    flags += ['-DCOD2_METAL_PROBE=1', str(ROOT / 'tools/macos/metal-probe.m'),
+              '-framework', 'Cocoa', '-framework', 'QuartzCore']
 if args.cocoa_probe:
     flags += [str(ROOT / 'tools/macos/cocoa-probe.m'), '-framework', 'Cocoa']
 subprocess.run(['clang', '-dynamiclib', '-O2', '-Wno-deprecated-declarations', *flags,
@@ -80,6 +87,8 @@ subprocess.run(['clang', '-dynamiclib', '-O2', '-Wno-deprecated-declarations', *
                 '-framework', 'OpenGL', '-framework', 'CoreGraphics', '-o', str(probe)], check=True)
 env = dict(os.environ, DYLD_INSERT_LIBRARIES=str(probe), COD2_FRAME_CSV=str(out / 'frames.csv'), COD2_FRAME_SECONDS=str(args.seconds))
 env['COD2_FRAME_PID'] = str(out / 'observer.pid')
+if args.metal:
+    env['COD2_FRAME_TRACE_FILE'] = str(out / 'present.log')
 # The original shaders unless approximate ones are chosen by name; shaders.txt records which.
 try:
     shaders = game_window.prepare(out, data=args.data, binary=args.binary, approximate=args.approximate_shaders)
@@ -112,7 +121,7 @@ with (out / 'console.log').open('w') as stream:
         writer = os.fdopen(os.open(fifo, os.O_RDWR | os.O_NONBLOCK), 'w', buffering=1)
         launch = ['open', '-n', '-a', str(args.app.resolve()), '--stdin', str(fifo),
                   '--stdout', str(out / 'console.log'), '--stderr', str(out / 'console.log')]
-        for name in ['DYLD_INSERT_LIBRARIES', 'COD2_FRAME_CSV', 'COD2_FRAME_SECONDS', 'COD2_FRAME_PID', 'COD2_CPU_PROFILE', 'COD2_COCOA_TRACE', 'SDL_VIDEO_MAC_FULLSCREEN_SPACES', 'MTL_HUD_ENABLED', 'COD2_MAC_SHADER_CACHE', 'COD2_MAC_APPROXIMATE_SHADERS', 'D3D_PROG', 'COD2_MAC_SHADER_DIAGNOSTICS']:
+        for name in ['DYLD_INSERT_LIBRARIES', 'COD2_FRAME_CSV', 'COD2_FRAME_SECONDS', 'COD2_FRAME_PID', 'COD2_FRAME_TRACE_FILE', 'COD2_CPU_PROFILE', 'COD2_COCOA_TRACE', 'SDL_VIDEO_MAC_FULLSCREEN_SPACES', 'MTL_HUD_ENABLED', 'COD2_MAC_SHADER_CACHE', 'COD2_MAC_APPROXIMATE_SHADERS', 'D3D_PROG', 'COD2_MAC_SHADER_DIAGNOSTICS']:
             if name in env:
                 launch += ['--env', name + '=' + env[name]]
         subprocess.run([*launch, '--args', *command[1:]], check=True, timeout=15)
@@ -195,7 +204,8 @@ with (out / 'console.log').open('w') as stream:
             send('record ' + args.record)
             time.sleep(1)
         os.kill(client_pid, signal.SIGUSR1)
-        wait_for('[frame-probe]')
+        # Metal never swaps an SDL OpenGL window.
+        wait_for('[frame-probe-clock] boundary=client' if args.metal else '[frame-probe]')
         deadline = time.monotonic() + args.seconds + 10
         started = time.monotonic()
         actions = [(0, 'weaponslot primary'), (.1, '+attack'), (1.1, '-attack'),
@@ -247,6 +257,8 @@ with (out / 'frames.csv').open() as stream:
 values = [float(row['interval_ms']) for row in rows]
 if not values:
     raise RuntimeError('no frame samples')
+if args.metal:
+    record_metal(out, rows)
 ordered = sorted(values)
 slow = ordered[-max(1, math.ceil(len(values) * .01)):]
 result = dict(samples=len(values), fps=1000 / statistics.mean(values),
@@ -255,7 +267,7 @@ result = dict(samples=len(values), fps=1000 / statistics.mean(values),
               milliseconds_histogram={str(value): sum(int(row['engine_ms']) == value for row in rows)
                                       for value in sorted({int(row['engine_ms']) for row in rows})},
               phases_ms={name: statistics.mean(float(row[name]) for row in rows)
-                         for name in ['swap_ms', 'poll_ms', 'blit_ms', 'clear_ms', 'fence_ms', 'cap_wait_ms', 'wait_overshoot_ms', 'sleep_ms', 'pump_ms', 'peep_ms', 'scene_clear_ms', 'present_clear_ms', 'sleep_overshoot_ms', 'flush_ms', 'sync_issue_ms'] if name in rows[0]},
+                         for name in ['present_ms', 'swap_ms', 'poll_ms', 'blit_ms', 'clear_ms', 'fence_ms', 'cap_wait_ms', 'wait_overshoot_ms', 'sleep_ms', 'pump_ms', 'peep_ms', 'scene_clear_ms', 'present_clear_ms', 'sleep_overshoot_ms', 'flush_ms', 'sync_issue_ms'] if name in rows[0]},
               main_thread_cpu_ms=statistics.mean(float(row['cpu_ms']) for row in rows),
               sync_timeouts=sum(int(row.get('sync_timeouts', 0)) for row in rows),
               upload_calls=sum(int(row['upload_calls']) for row in rows),
@@ -269,6 +281,7 @@ result = dict(samples=len(values), fps=1000 / statistics.mean(values),
               combat=args.combat, measured_seconds=sum(values) / 1000,
               app=str(args.app.resolve()) if args.app else None,
               shutdown=shutdown)
+result['long_frames'] = long_frames(rows)
 result['machine_state'] = dict(before=state, after=snapshot(out, 'after'))
 result['phase_max_ms'] = {name: max(float(row[name]) for row in rows) for name in result['phases_ms']}
 result['dvars'] = dict(args.set)
@@ -281,10 +294,13 @@ if presented.exists():
         intervals = [float(row['interval_ms']) for row in csv.DictReader(stream)]
     if intervals:
         ordered_presented = sorted(intervals)
-        result['presented'] = dict(samples=len(intervals), fps=1000 / statistics.mean(intervals),
+        result['presented'] = dict(boundary='Present return' if args.metal else 'SDL swap return',
+            samples=len(intervals), fps=1000 / statistics.mean(intervals),
             frame_ms_p99=ordered_presented[math.ceil(len(intervals)*.99)-1], frame_ms_max=max(intervals))
 match = re.search(r'\[frame-probe\] ([^\n]+)', log)
 result['actual_presentation'] = match.group(1) if match else None
+if args.metal and 'renderer=Metal' not in (result['actual_presentation'] or ''):
+    raise RuntimeError('Metal layer could not be verified in the focused game window')
 match = re.search(r'\[frame-probe-display\] ([^\n]+)', log)
 result['actual_display'] = match.group(1) if match else None
 match = re.search(r'^\(([^)]+)\) : ([^\n]+)', log, re.M)
