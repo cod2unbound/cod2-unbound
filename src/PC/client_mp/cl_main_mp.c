@@ -555,7 +555,7 @@ static void CL_WriteReliableText(const char *cmd, char *out, int size)
     int prefix = CL_ChatPrefix(cmd), modern = Cod2x_GameVersion() >= 7;
     char message[1024];
     if (prefix && strstr(cmd, "\xcd\xbe") && strlen(cmd) < sizeof(message)) {
-        I_strncpyz(message, cmd, sizeof(message));
+        memcpy(message, cmd, strlen(cmd)+1);
         Cod2x_BindPunctuation(message + prefix);
         cmd = message;
     }

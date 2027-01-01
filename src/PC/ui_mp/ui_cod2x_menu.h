@@ -9,6 +9,11 @@
    where the game's own behaviour ends; nothing here runs with the switch off. */
 
 void UI_Cod2xEchoText(const char *input, char *out, int size);
+void UI_Cod2xProfileInit(void);
+int UI_Cod2xProfileCount(displayContextDef_t *dc);
+void UI_Cod2xProfileSelect(int row);
+const char *UI_Cod2xProfileCell(int row, int column);
+void UI_Cod2xProfileCommand(displayContextDef_t *, const char *, const char *);
 void UI_Cod2xBindInit(void);
 int UI_Cod2xBindCount(void);
 void UI_Cod2xBindSelect(int row);

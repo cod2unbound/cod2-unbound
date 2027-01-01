@@ -615,6 +615,114 @@ static float thumb(void) { return pictureX[1] + 5.0f; }
 static int isThumb(float part) { return fabsf(thumb() - (106.0f + 84.0f * part)) < 0.01f; }
 
 #if ON
+static dvar_t testRoot;
+const dvar_t *fs_homepath = &testRoot;
+char fs_gamedir[256] = "main";
+static int denyWrite, denyRename;
+static char backupPath[1024];
+
+Bool Com_HasPlayerProfile(void) { return 1; }
+int Com_BuildPlayerProfilePath(char *out, int size, const char *fmt, ...)
+{
+    return snprintf(out, size, "players/test/%s", fmt);
+}
+char *Key_KeynumToString(int key, qboolean translate)
+{
+    static char name[16];
+    Key_KeynumToStringBuf(key, name, sizeof(name));
+    return name;
+}
+void FS_BuildOSPath(const char *base, const char *game, const char *path, char *out, size_t size)
+{
+    assert(!strcmp(game, "main") && !strcmp(path, "players/test/config_mp.cfg"));
+    snprintf(out, size, "%s/config_mp.cfg", base);
+}
+FILE *FS_FileOpen(const char *path, const char *mode)
+{
+    if (denyWrite && strcmp(mode, "rb"))
+        return NULL;
+    if (!strcmp(mode, "wbx") && strstr(path, "/config_mp_")) {
+        assert(!backupPath[0]);
+        snprintf(backupPath, sizeof(backupPath), "%s", path);
+    }
+    return fopen(path, mode);
+}
+int FS_RenameOSPath(const char *from, const char *to) { return denyRename ? -1 : rename(from, to); }
+
+static void checkProfileFile(const char *path, const char *expected)
+{
+    char buffer[2048];
+    FILE *f = fopen(path, "rb");
+    assert(f && fread(buffer, 1, sizeof(buffer), f) == strlen(expected));
+    assert(!memcmp(buffer, expected, strlen(expected)) && !fclose(f));
+}
+
+static void testConfigEditor(void)
+{
+    extern void Menus_Close(displayContextDef_t *, menuDef_t *);
+    reset();
+    UI_Cod2xProfileInit();
+    char path[1024];
+    testRoot.current.string = getenv("MENU_PROFILE");
+    assert(testRoot.current.string && *testRoot.current.string);
+    FS_BuildOSPath(testRoot.current.string, "main", "players/test/config_mp.cfg", path, sizeof(path));
+    const char *kept = "// custom\r\nbind KEY110 \"vstr first\"\r\nseta second \"vstr first\"\r\n"
+                       "seta first \"echo hi; vstr SECOND\"\r\nalias mod text\nseta j4lChallenge_9 \"3\"\n";
+    const char *extra = "seta old_unused \"0\"";
+    char original[2048];
+    snprintf(original, sizeof(original), "%s%s", kept, extra);
+    FILE *f = fopen(path, "wb");
+    assert(f && fputs(original, f) >= 0 && !fclose(f));
+    assert(load(
+        "menudef { name options_game_config fullscreen 1 rect 0 0 640 480 0 0 "
+        "itemdef { name info rect 10 10 400 72 0 0 visible 1 textscale 1 decoration ownerdraw 413 } } "
+        "menudef { name cod2x_config_edit rect 0 0 640 480 0 0 popup } "
+        "menudef { name cod2x_config_message rect 0 0 640 480 0 0 popup } "
+        "menudef { name cod2x_config_confirm rect 0 0 640 480 0 0 popup "
+        "itemdef { name question rect 10 10 400 72 0 0 visible 1 textscale 1 decoration ownerdraw 414 } }"));
+    assert(Menus_OpenByName(dc, "options_game_config"));
+    assert(UI_Cod2xProfileCount(dc) == 7);
+    UI_Cod2xProfileSelect(2);
+    paint();
+    assert(findDraw("COD2X_CONFIG_INFO_SCRIPT"));
+    UI_Cod2xProfileCommand(dc, "view", "1");
+    assert(UI_Cod2xProfileCount(dc) == 1 && !strcmp(UI_Cod2xProfileCell(0, 2), extra));
+    UI_Cod2xProfileCommand(dc, "toggle", "");
+    assert(!UI_Cod2xProfileCount(dc));
+    UI_Cod2xProfileCommand(dc, "view", "0");
+    Dvar_SetFromStringByName("ui_configFilterText", "OLD_UNUSED");
+    assert(UI_Cod2xProfileCount(dc) == 1);
+    UI_Cod2xProfileCommand(dc, "toggle", "");
+    Dvar_SetFromStringByName("ui_configFilterText", "");
+    for (int i = 0; i < 3; ++i) {
+        denyWrite = i == 0;
+        denyRename = i == 1;
+        UI_Cod2xProfileCommand(dc, "clean", "");
+        paint();
+        assert(findDraw("1 / 7"));
+        UI_Cod2xProfileCommand(dc, "yes", "");
+        checkProfileFile(path, i < 2 ? original : kept);
+        if (i) {
+            checkProfileFile(backupPath, original);
+            assert(!remove(backupPath));
+            *backupPath = 0;
+        }
+        Menus_Close(dc, Menu_GetFocused(dc));
+    }
+    assert(UI_Cod2xProfileCount(dc) == 6);
+    UI_Cod2xProfileSelect(5);
+    UI_Cod2xProfileCommand(dc, "edit", "");
+    Dvar_SetFromStringByName("ui_configLine", "seta j4lChallenge_9 \"4\"");
+    f = fopen(path, "ab");
+    assert(f && fputs("// later\n", f) >= 0 && !fclose(f));
+    UI_Cod2xProfileCommand(dc, "ok", "");
+    snprintf(original, sizeof(original), "%s// later\n", kept);
+    checkProfileFile(path, original);
+    assert(!backupPath[0] && !remove(path));
+    reset();
+    puts("PASS config filters, transitive scripts, mod progress, backup, read-only, rename failure and concurrent save");
+}
+
 static int extendedPreview = 1;
 int Cod2x_TextEnabled(void) { return extendedPreview; }
 
@@ -1301,6 +1409,7 @@ int main(int argc, char **argv)
     testControls();
     testCustomBinds();
     testPanels();
+    testConfigEditor();
     {
         int x = 320, y = 240;
         UI_Cod2xCursorInit();

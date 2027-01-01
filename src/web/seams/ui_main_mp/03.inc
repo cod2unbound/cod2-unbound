@@ -143,6 +143,16 @@ static void UI_UpdateServerCount(void)
 
 void UI_FeederSelection(float feederID, int index)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (feederID == 51.0f) {
+        UI_Cod2xBindSelect(index);
+        return;
+    }
+    if (feederID == 52.0f) {
+        UI_Cod2xProfileSelect(index);
+        return;
+    }
+#endif
     if (feederID == 4.0f) {
         int mapVal = (ui_currentNetMap)->current.integer;
         int numMaps = sharedUiInfo.mapCount;
@@ -333,9 +343,13 @@ void UI_Init(void)
     Dvar_RegisterString_mac("server16", "", 0x1001);
 
     ui_netSource = Dvar_RegisterInt("ui_netSource", 0, 0, 2, 0x1001);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    UI_InitOptions147();
+#else
     ui_smallFont = Dvar_RegisterFloat("ui_smallFont", 0.25f, 0.0f, 1.0f, 0x1001);
     ui_bigFont = Dvar_RegisterFloat("ui_bigFont", 0.4f, 0.0f, 1.0f, 0x1001);
     ui_extraBigFont = Dvar_RegisterFloat("ui_extraBigFont", 0.55f, 0.0f, 1.0f, 0x1001);
+#endif
     ui_currentMap = Dvar_RegisterInt("ui_currentMap", 0, 0, 0x7fffffff, 0x1001);
     ui_gametype = Dvar_RegisterInt("ui_gametype", 3, 0, 0x7fffffff, 0x1001);
     ui_joinGameType = Dvar_RegisterInt("ui_joinGametype", 0, 0, 0x7fffffff, 0x1001);
@@ -710,6 +724,12 @@ static void UI_BuildServerDisplayList(qboolean force)
 
 int UI_FeederCount(float feederID)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (feederID == 51.0f)
+        return UI_Cod2xBindCount();
+    if (feederID == 52.0f)
+        return UI_Cod2xProfileCount(&uiInfo->uiDC);
+#endif
     if (feederID == 4.0f) {
         int gameType = (ui_netGameType)->current.integer;
         int numMaps = sharedUiInfo.mapCount;

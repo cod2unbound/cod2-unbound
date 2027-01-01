@@ -500,12 +500,36 @@ void UI_UpdateTime(int realtime)
 }
 
 #if defined(COD2_CODX_147) && COD2_CODX_147
+static void UI_ProfileEditor_f(void)
+{
+    extern char *Cmd_Argv(int);
+    UI_Cod2xProfileCommand(&uiInfo->uiDC, Cmd_Argv(1), Cmd_Argv(2));
+}
+
 static void UI_CustomBinds_f(void)
 {
     extern char *Cmd_Argv(int);
     UI_Cod2xBindCommand(&uiInfo->uiDC, Cmd_Argv(1), Cmd_Argv(2));
 }
 
+static void UI_InitOptions147(void)
+{
+    extern void Cmd_AddCommand(const char *, void (*)(void));
+    extern void Cmd_RemoveCommand(const char *);
+    Cmd_RemoveCommand("colorpicker_cancel");
+    Cmd_AddCommand("colorpicker_cancel", UI_Cod2xCancelColor);
+    UI_Cod2xForgetMenu(NULL);
+    UI_Cod2xCursorInit();
+    UI_Cod2xBindInit();
+    UI_Cod2xProfileInit();
+    Cmd_RemoveCommand("config_editor");
+    Cmd_AddCommand("config_editor", UI_ProfileEditor_f);
+    Cmd_RemoveCommand("custom_binds");
+    Cmd_AddCommand("custom_binds", UI_CustomBinds_f);
+    ui_smallFont = UI_Cod2xFontLimit("ui_smallFont", .25f);
+    ui_bigFont = UI_Cod2xFontLimit("ui_bigFont", .4f);
+    ui_extraBigFont = UI_Cod2xFontLimit("ui_extraBigFont", .55f);
+}
 #endif
 void UI_Shutdown(void)
 {
@@ -513,6 +537,7 @@ void UI_Shutdown(void)
     extern void Cmd_RemoveCommand(const char *);
     Cmd_RemoveCommand("colorpicker_cancel");
     Cmd_RemoveCommand("custom_binds");
+    Cmd_RemoveCommand("config_editor");
     UI_Cod2xForgetMenu(NULL);
 #endif
     Menus_CloseAll(&uiInfo->uiDC);
@@ -1147,8 +1172,14 @@ static int __attribute_regparm__(2) UI_GetServerStatusInfo(const char *serverAdd
 void UI_FeederSelection(float feederID, int index)
 {
 #if defined(COD2_CODX_147) && COD2_CODX_147
-    if (feederID == 51.0f)
-        { UI_Cod2xBindSelect(index); return; }
+    if (feederID == 51.0f) {
+        UI_Cod2xBindSelect(index);
+        return;
+    }
+    if (feederID == 52.0f) {
+        UI_Cod2xProfileSelect(index);
+        return;
+    }
 #endif
     if (feederID == 4.0f) {
 
@@ -1431,18 +1462,7 @@ void UI_Init(void)
 
     ui_netSource = (const dvar_t *)(Dvar_RegisterInt("ui_netSource", 0, 0, 2, 0x1001));
 #if defined(COD2_CODX_147) && COD2_CODX_147
-    extern void Cmd_AddCommand(const char *, void (*)(void));
-    extern void Cmd_RemoveCommand(const char *);
-    Cmd_RemoveCommand("colorpicker_cancel");
-    Cmd_AddCommand("colorpicker_cancel", UI_Cod2xCancelColor);
-    UI_Cod2xForgetMenu(NULL);
-    UI_Cod2xCursorInit();
-    UI_Cod2xBindInit();
-    Cmd_RemoveCommand("custom_binds");
-    Cmd_AddCommand("custom_binds", UI_CustomBinds_f);
-    ui_smallFont = UI_Cod2xFontLimit("ui_smallFont", .25f);
-    ui_bigFont = UI_Cod2xFontLimit("ui_bigFont", .4f);
-    ui_extraBigFont = UI_Cod2xFontLimit("ui_extraBigFont", .55f);
+    UI_InitOptions147();
 #else
     ui_smallFont = (const dvar_t *)(Dvar_RegisterFloat("ui_smallFont", 0.25f, 0.0f, 1.0f, 0x1001));
     ui_bigFont = (const dvar_t *)(Dvar_RegisterFloat("ui_bigFont", 0.4f, 0.0f, 1.0f, 0x1001));
@@ -2728,6 +2748,8 @@ const char *UI_FeederItemText(float feederID, int index, int column, MaterialHan
 #if defined(COD2_CODX_147) && COD2_CODX_147
     if (feederID == 51.0f)
         return UI_Cod2xBindCell(index, column);
+    if (feederID == 52.0f)
+        return UI_Cod2xProfileCell(index, column);
 #endif
 
     if (feederID == 4.0f) {
@@ -4840,6 +4862,8 @@ int UI_FeederCount(float feederID)
 #if defined(COD2_CODX_147) && COD2_CODX_147
     if (feederID == 51.0f)
         return UI_Cod2xBindCount();
+    if (feederID == 52.0f)
+        return UI_Cod2xProfileCount(&uiInfo->uiDC);
 #endif
     if (feederID == 4.0f) {
 

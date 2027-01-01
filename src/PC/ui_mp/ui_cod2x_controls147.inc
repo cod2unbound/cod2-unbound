@@ -2,6 +2,7 @@
    controls painted by the focused menu, and expire them when it closes. */
 #include <stdio.h>
 #include "ui_cod2x_binds147.inc"
+#include "ui_cod2x_config147.inc"
 extern void UI_FillRect(float, float, float, float, int, int, const vec_t *);
 extern void UI_DrawRect(float, float, float, float, int, int, float, const vec_t *);
 extern int UI_TextWidth(const char *, int, FontHandle, float);
@@ -34,6 +35,10 @@ void UI_Cod2xForgetMenu(menuDef_t *menu)
     for (unsigned i = 0; i < 64; ++i)
         if (!menu || controls[i].menu == menu)
             memset(&controls[i], 0, sizeof(controls[i]));
+    if (!menu || InMenu(menu, "options_game_config"))
+        ProfileClose();
+    else if (menu == profile.dialog)
+        profile.dialog = NULL;
     if (!menu || menu == binds.dialog) {
         binds.dialog = NULL;
         binds.capture = 0;
@@ -338,7 +343,7 @@ static void PanelDraw(MenuControl *state, itemDef_t *item, FontHandle font, cons
    A translation may contain braces itself. Never expand them recursively. */
 static void PanelFormat(char *dst, int size, const char *input)
 {
-    char source[4096];
+    char source[4096], ref[128];
     I_strncpyz(source, *input == '@' && input[1] ? UI_SafeTranslateString(input+1) : input, sizeof(source));
     int pos = 0, emphasis = 0;
     for (const char *p = source; *p && pos < size-1;) {
@@ -348,7 +353,6 @@ static void PanelFormat(char *dst, int size, const char *input)
             p += 2;
             part = "\n";
         } else if (*p == '{' && strchr(p+1, '}') && strchr(p+1, '}') - p < 128) {
-            char ref[128];
             const char *end = strchr(p+1, '}');
             int length = (int)(end-p-1);
             memcpy(ref, p+1, length);
@@ -454,7 +458,7 @@ static void NamePreview(itemDef_t *item, FontHandle font, const float *color)
 qboolean UI_Cod2xControlPaint(displayContextDef_t *dc, itemDef_t *item, FontHandle font, const float *color)
 {
     int id = item->window.ownerDraw;
-    if (id != 406 && id != 408 && id != 411 && id != 412 && id != 501 && (id < 503 || id > 505))
+    if (id != 406 && id != 408 && (id < 411 || id > 414) && id != 501 && (id < 503 || id > 505))
         return 0;
     const rectDef_t *r = item->window.rect;
     if (!(r->w > 0 && r->h > 0) || !item->parent)
@@ -478,6 +482,10 @@ qboolean UI_Cod2xControlPaint(displayContextDef_t *dc, itemDef_t *item, FontHand
         else
             PanelFormat(info, sizeof(info), item->dvar ? Dvar_GetVariantString(item->dvar) : item->text ? item->text : "");
         PanelDraw(state, item, font, color, info);
+        return 1;
+    }
+    if (id == 413 || id == 414) {
+        PanelDraw(state, item, font, color, ProfileInfo(id == 414));
         return 1;
     }
     if (id == 411 || id == 412) {
