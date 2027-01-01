@@ -995,6 +995,19 @@ static void testConfigEditor(void)
     assert(*backupPath && !remove(backupPath));
     *backupPath = 0;
     checkProfileFile(path, kept);
+    f = fopen(path, "ab");
+    assert(f && fputs("seta ui_my_action \"vstr player_action\"\n"
+                      "seta player_action \"vstr player_next\"\n"
+                      "seta player_next \"echo hi\"\n"
+                      "seta winvoice_test \"1\"\n", f) >= 0 && !fclose(f));
+    dc->realTime += 501;
+    UI_Cod2xProfileCommand(dc, "view", "1");
+    assert(!UI_Cod2xProfileCount(dc));
+    UI_Cod2xProfileCommand(dc, "view", "0");
+    f = fopen(path, "wb");
+    assert(f && fputs(kept, f) >= 0 && !fclose(f));
+    dc->realTime += 501;
+    assert(UI_Cod2xProfileCount(dc) == 6);
     UI_Cod2xProfileSelect(5);
     UI_Cod2xProfileCommand(dc, "edit", "");
     Dvar_SetFromStringByName("ui_configLine", "seta j4lChallenge_9 \"4\"");
