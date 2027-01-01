@@ -19,6 +19,9 @@ typedef struct {
     void *archives[SP_PACKS];
     unsigned packs, numbered;
     int english;
+    /* Menu language patches overlay individual labels, not the whole file. */
+    unsigned languages;
+    SpMember strings[100];
     unsigned char identity[32];
     SpMember *members;
     unsigned count, capacity, *index;

@@ -99,6 +99,10 @@ static int IndexPack(SpStock *s, unsigned pack, Sha256 *digest)
         m->pack = pack;
         m->size = info.uncompressed_size;
         m->crc = info.crc;
+        if (pack >= s->numbered && s->english && !strcmp(key, "localizedstrings/menu.str")) {
+            if (s->languages == 100) return 0;
+            s->strings[s->languages++] = *m;
+        }
     }
     return 1;
 }
