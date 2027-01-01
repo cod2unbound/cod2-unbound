@@ -328,3 +328,65 @@ test('a saved file has a name every system takes', () => {
   assert.equal(fileName('../a:b/c', '.cfg'), '_a_b_c.cfg');
   assert.equal(fileName('..', '.cfg'), 'config.cfg');
 });
+
+async function twoTabs() {
+  const page = browser();
+  const tabs = [0,1].map(() => new Configs(new ProfileFiles(page.env), 'cod2x'));
+  await tabs[0].open(null);
+  await tabs[0].create('Main');
+  await save(tabs[0], settings.setSetting(spec('sensitivity'), '2'));
+  await tabs[1].open('Main');
+  return tabs;
+}
+
+for (const first of [0,1]) {
+  test('a refused text draft cannot overwrite a refreshed loadout, first writer tab ' + first, async () => {
+    const tabs = await twoTabs();
+    const writer = tabs[first], stale = tabs[1-first];
+    const base = stale.state.current.document;
+    const draft = base.setSetting('sensitivity','4');
+    const change = settings.setText(draft,base,'Main');
+    await save(writer,settings.setSetting(spec('m_pitch'),'0.03'));
+    assert.equal(await save(stale,change),null,'first attempt refused on disk');
+    const refresh = stale.refresh();
+    const retry = save(stale,change);
+    await refresh;
+    assert.equal(await retry,null,'refresh ahead of a queued retry');
+    assert.equal(await save(stale,change),null,'blur or unmount after refresh');
+    await writer.refresh();
+    assert.equal(content(writer),content(stale));
+    assert.match(content(writer),/m_pitch "0.03"/);
+    const replace = settings.setText(draft,stale.state.current.document,'Main');
+    await save(writer,settings.setSetting(spec('m_pitch'),'0.04'));
+    assert.equal(await save(stale,replace),null,'replace is only for the version shown');
+    await stale.refresh();
+    assert.equal(await save(stale,settings.setText(draft,stale.state.current.document,'Main')),undefined);
+    await writer.refresh();
+    assert.equal(content(writer),words(draft.bytes));
+  });
+}
+
+test('retries of individual settings, notes and binds keep the other tab’s changes', async () => {
+  for (const kind of ['setting','note','binding']) {
+    const [left,right] = await twoTabs();
+    const speed = spec('sensitivity'), pitch = spec('m_pitch');
+    const change = {
+      setting:settings.setSetting(speed,'3'),
+      note:settings.setNote(speed,'my note'),
+      binding:binds.changeKey(left.state.current,bindRules,slot('+forward'),119),
+    }[kind];
+    await save(right,settings.setSetting(pitch,'0.04'));
+    await save(right,settings.setNote(pitch,'other note'));
+    await save(right,binds.changeKey(right.state.current,bindRules,slot('+back'),115));
+    assert.equal(await save(left,change),null);
+    await left.refresh();
+    assert.equal(await save(left,change),undefined);
+    await right.refresh();
+    assert.match(content(right),/m_pitch "0.04"/);
+    assert.match(content(right),/bind s "\+back"/);
+    assert.equal(settings.settingState(pitch,right.state.current).note,'other note');
+    if (kind==='binding') assert.match(content(right),/bind w "\+forward"/);
+    if (kind==='note') assert.equal(settings.settingState(speed,right.state.current).note,'my note');
+    if (kind==='setting') assert.match(content(right),/sensitivity "3"/);
+  }
+});

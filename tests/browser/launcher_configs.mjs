@@ -244,19 +244,44 @@ test('an address names a place in Configs and nothing else', () => {
 
 test('the text editor keeps a refused draft and shares a save between blur and its timer', async () => {
   const {TextDraft} = await lib('configs-text');
-  const draft = new TextDraft('seta sensitivity "4"');
+  const base = ConfigDocument.fromText('seta sensitivity "2"','cod2x');
+  const next = base.setSetting('sensitivity','4');
+  const draft = new TextDraft('seta sensitivity "4"',base);
   let finish, calls = 0;
   const slow = () => { calls++; return new Promise(resolve => {finish = resolve;}); };
-  const blur = draft.save(slow);
-  const timer = draft.save(slow);
+  const blur = draft.save(next,slow);
+  const timer = draft.save(next,slow);
   assert.equal(calls, 1);
   finish(null);
   assert.deepEqual(await Promise.all([blur, timer]), [false, false]);
   assert.equal(draft.text, 'seta sensitivity "4"');
-  const retry = draft.save(slow);
+  const retry = draft.save(next,slow);
+  await Promise.resolve();
   assert.equal(calls, 2);
   finish();
   assert.equal(await retry, true);
-  assert.equal(await draft.save(slow), true);
+  assert.equal(await draft.save(next,slow), true);
   assert.equal(calls, 2);
+});
+
+test('typing during a save follows only successful writes from the same draft', async () => {
+  const {TextDraft} = await lib('configs-text');
+  for (const result of [null,undefined]) {
+    const base = ConfigDocument.fromText('seta sensitivity "2"','cod2x');
+    const first = base.setSetting('sensitivity','4');
+    const last = first.setSetting('sensitivity','5');
+    const before = new TextDraft(words(first.bytes),base);
+    let finish;
+    const pending = before.save(first,()=>new Promise(resolve=>{finish=resolve;}));
+    const after = new TextDraft(words(last.bytes),before);
+    const bases = [];
+    const queued = after.save(last,async from=>{bases.push(from);});
+    assert.equal(bases.length,0);
+    finish(result);
+    await pending;
+    await queued;
+    assert.equal(bases[0],result===null?base:first);
+    assert(after.matches(last));
+    assert(!after.matches(base));
+  }
 });

@@ -265,7 +265,7 @@ function Expert({
   onChange: (change: Change) => Promise<void | null>
 }) {
   const { group, filter, text, compare, rules: chosen, found } = useStore(view)
-  const { loadouts } = useStore(configs)
+  const { loadouts, saving } = useStore(configs)
   const { document, metadata, profile } = current
   const { dialect } = document
   const sections = useMemo(
@@ -383,12 +383,20 @@ function Expert({
       {text ? (
         <TextEditor
           key={profile.id}
+          profileId={profile.id}
+          saving={saving}
           document={document}
           catalog={data.catalog}
           disabled={running}
           changed={names(changed)}
           broken={names(broken)}
-          onChange={onChange}
+          onChange={async (change) => {
+            const result = await onChange(change)
+            if (result === null) {
+              await configs.refresh()
+            }
+            return result
+          }}
         />
       ) : (
         <Rows grouped={filter !== null}>
