@@ -500,8 +500,16 @@ on a walking link with a tighter order. This is an estimate. If the
 next step would meet the waiting soldier and both sidesteps are blocked,
 the waiting soldier tries a step sideways or ahead within the area.
 If a follower has reached his leader's area and is standing on the
-last node of a teammate's walk, he can also move aside there. The
-walker cannot go around the follower to reach an occupied destination.
+last node or precise position of a teammate's walk, he can also move
+aside there. The walker cannot go around him to reach that mark.
+When a script waits for a node arrival, the walker can approach a
+mobile follower on an intermediate walking link. Otherwise two
+soldiers on opposite routes can turn back at the same time, long
+before either can step aside. A waiting follower can yield on that
+link too. Ordinary hull checks still apply to every step. This
+priority is an estimate. For example, the installed Bergstein script
+waits for the first ranger's goal before ordering the return to the
+door. It does not specify how the two walkers resolve a conflict.
 The step needs a clear hull and floor. Cover, exact marks and volume
 orders keep their positions. The original order and arrival stay valid.
 Ladders and jumps require their starting point.

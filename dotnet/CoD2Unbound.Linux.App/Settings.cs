@@ -209,25 +209,32 @@ internal sealed partial class Window
         var check = app.Check;
         var editions = app.Preferences.Editions;
         var data = app.Setup.DataPath;
+        nint DataRow(string icon, params nint[] content) => Row(Icon(icon, 18), Grow(Box(true, 6, content)));
+
         return Stack(Text("Game data", "heading"),
-            Card(Text(data, "code"),
-                Row(Button("Show in Files", () => dialogs.ShowFolderAsync(data)),
-                    Button("Change Folder…", StartRepairAsync, enabled: !launcher.Game.Running),
-                    Button("Set Up Again…", () => app.ReviewAsync(), enabled: !launcher.Game.Running && !check.IsChecking)),
-                Text(launcher.Game.Running ? "Close the game to change its folder." :
-                    "Change the game folder without repeating setup. Your loadouts, demos and screenshots stay in place.", "muted"),
+            Card(DataRow("folder", Text(data, "code"),
+                    Row(Button("Show in Files", () => dialogs.ShowFolderAsync(data)),
+                        Button("Change Folder…", StartRepairAsync, enabled: !launcher.Game.Running),
+                        Button("Set Up Again…", () => app.ReviewAsync(), enabled: !launcher.Game.Running && !check.IsChecking)),
+                    Text(launcher.Game.Running ? "Close the game to change its folder." :
+                        "Change the game folder without repeating setup. Your loadouts, demos and screenshots stay in place.", "muted")),
                 Separator(),
-                GameFilesRow()),
-            KeyActions(),
+                DataRow("shield-check", GameFilesRow()),
+                Separator(),
+                DataRow("layout-grid", Cod2xMenus()),
+                Separator(),
+                DataRow("key-round", KeyActions())),
             Text("Your files", "heading"),
-            Card(Row(Text("Loadouts, demos and screenshots"), Space(),
-                    Button("Show in Files", () => dialogs.ShowFolderAsync(app.Home))),
-                Text(app.Home, "code"), Separator(),
-                Row(Text("Maps and mods downloaded by the game"), Space(),
-                    Button("Server Downloads…", () => { showTrash = false; downloadPage = 0; return ReadDownloadsAsync(); })),
+            Card(DataRow("file",
+                    Row(Text("Loadouts, demos and screenshots"), Space(),
+                        Button("Show in Files", () => dialogs.ShowFolderAsync(app.Home))),
+                    Text(app.Home, "code")),
                 Separator(),
-                Text("Game versions installed"),
-                Text(editions.IsEmpty ? "No games installed." : string.Join("   ·   ", editions.Select(SettingsEdition)), "muted")));
+                DataRow("download", Row(Text("Maps and mods downloaded by the game"), Space(),
+                    Button("Server Downloads…", () => { showTrash = false; downloadPage = 0; return ReadDownloadsAsync(); }))),
+                Separator(),
+                DataRow("cpu", Text("Game versions installed"),
+                    Text(editions.IsEmpty ? "No games installed." : string.Join("   ·   ", editions.Select(SettingsEdition)), "muted"))));
     }
 
     LinuxMatchHistory? matchHistory;

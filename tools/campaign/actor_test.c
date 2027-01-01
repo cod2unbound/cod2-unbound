@@ -546,6 +546,11 @@ static void CrowdedStart(void)
     SpEnd(&h);
 }
 
+static int WaitingForGoal(SpId id)
+{
+    return id.slot == 0;
+}
+
 static void CrowdedCorner(void)
 {
     SpHost h = {0};
@@ -701,6 +706,46 @@ static void CrowdedCorner(void)
         assert(NavDistance2(walker,waiting) >= 30*30);
     }
     assert(a->arrived && NavDistance2(walker,nodes[1].pos) < .01f);
+    /* A follower occupies the only landing. The actor with a script
+       waiting for his goal must get close enough for local avoidance.
+       The passage has no space for a sidestep until the landing. */
+    wall = 16;
+    nodes[1].pos[0] = 60;
+    nodes[3].pos[0] = 320;
+    memcpy(waiting,nodes[1].pos,sizeof(nodes[1].pos));
+    memset(walker,0,sizeof(nodes[0].pos));
+    a->anchor = 0;
+    assert(ActorOrder(&squad,a,ACT_NODE,3,NULL,(SpId){0}));
+    for (int i = 0; i < 10; ++i) assert(ActorTick(&squad));
+    assert(walker[0] == 0 && waiting[0] == 60);
+    squad.goalListener = WaitingForGoal;
+    b->passive = 1;
+    for (int i = 0; i < 4; ++i) assert(ActorTick(&squad) && walker[0] == 0);
+    b->passive = 0;
+    links[0].ladder = 1;
+    for (int i = 0; i < 4; ++i) assert(ActorTick(&squad) && walker[0] == 0);
+    links[0].ladder = 0;
+    for (int i = 0; i < 90 && !a->arrived; ++i) {
+        float before[] = {waiting[0],waiting[1],waiting[2]};
+        assert(ActorTick(&squad) && b->arrived && b->order == ACT_FOLLOW);
+        assert(NavDistance2(waiting,before) <= 36.01f);
+        assert(NavDistance2(walker,waiting) >= 30*30);
+    }
+    assert(a->arrived && NavDistance2(walker,nodes[3].pos) < .01f);
+    /* A precise position order may end on a follower whose own
+       anchor is elsewhere. Only the last few steps remain. */
+    wall = 0;
+    memcpy(waiting,nodes[1].pos,sizeof(nodes[1].pos));
+    memcpy(walker,(float[3]){28,0,0},sizeof(nodes[0].pos));
+    b->anchor = 4;
+    a->anchor = 0;
+    assert(ActorOrder(&squad,a,ACT_POSITION,-1,nodes[1].pos,(SpId){0}));
+    a->next = 1;
+    for (int i = 0; i < 50 && !a->arrived; ++i) {
+        assert(ActorTick(&squad) && b->arrived && b->anchor == 4);
+        assert(NavDistance2(walker,waiting) >= 30*30);
+    }
+    assert(a->arrived && NavDistance2(walker,nodes[1].pos) <= a->radius*a->radius);
     SpEnd(&h);
 }
 
