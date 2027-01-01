@@ -1,0 +1,78 @@
+# The launcher controller reads only local game archives. Its data
+# converters are checked against the developer tools independently.
+if(NOT EMSCRIPTEN)
+  add_library(campaign_catalogue OBJECT controller/archive.c controller/pack_files.c
+    ${pc}/zlib/unzip.c ${root}/tools/shadergen/sha256.c)
+  campaign_settings(campaign_catalogue)
+  target_link_libraries(campaign_catalogue PUBLIC ${campaign_zlib})
+  set(campaign_records controller/scripts.c controller/records.c controller/models.c
+    controller/equipment.c controller/events.c controller/sounds.c controller/sight.c)
+  set(campaign_files controller/files.c)
+  if(WIN32)
+    list(APPEND campaign_files controller/files_windows.c)
+    set(campaign_process controller/process_windows.c)
+  else()
+    list(APPEND campaign_files controller/files_posix.c)
+    set(campaign_process controller/process_posix.c)
+  endif()
+  if(TARGET campaign_menu)
+    add_library(campaign_parser OBJECT ${campaign_ui} controller/menu_read.c)
+    campaign_settings(campaign_parser)
+    target_compile_definitions(campaign_parser PRIVATE SP_MENU_EMBEDDED=1)
+    campaign_target(campaign_controller controller/main.c controller/options.c
+      controller/status.c controller/session.c controller/choices.c controller/stages.c
+      ${campaign_records} ${campaign_files} ${campaign_process} progress.c save.c)
+    target_link_libraries(campaign_controller PRIVATE campaign_catalogue campaign_parser)
+    set_target_properties(campaign_controller PROPERTIES OUTPUT_NAME campaign)
+    if(MINGW)
+      target_link_options(campaign_controller PRIVATE -municode)
+    endif()
+    configure_file(fight.gsc fight.gsc COPYONLY)
+  endif()
+  if(BUILD_TESTING AND CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    function(campaign_conversion_test section)
+      campaign_target(campaign_${section}_test controller/${section}_test.c ${ARGN})
+      target_link_libraries(campaign_${section}_test PRIVATE campaign_catalogue)
+      if(NOT CMAKE_CROSSCOMPILING)
+        add_test(NAME ${section} COMMAND "${Python3_EXECUTABLE}" -B
+          "${CMAKE_CURRENT_SOURCE_DIR}/controller/${section}_test.py" "$<TARGET_FILE:campaign_${section}_test>")
+      endif()
+    endfunction()
+    campaign_conversion_test(archive)
+    campaign_conversion_test(process ${campaign_process} ${campaign_files} save.c)
+    campaign_conversion_test(files ${campaign_files} save.c)
+    campaign_conversion_test(stages controller/stages.c progress.c save.c)
+    campaign_conversion_test(records controller/records.c controller/equipment.c
+      controller/events.c controller/sounds.c controller/sight.c save.c)
+    campaign_conversion_test(models controller/records.c controller/models.c save.c)
+    campaign_conversion_test(scripts ${campaign_records} save.c)
+    if(TARGET campaign_parser)
+      campaign_conversion_test(handoff)
+      # export-begin: app
+      if(MINGW)
+        # Match the real client's longPathAware working-directory behavior.
+        enable_language(RC)
+        target_sources(campaign_handoff_test PRIVATE "${root}/src/win32/unbound.rc")
+        set_source_files_properties("${root}/src/win32/unbound.rc" PROPERTIES
+          COMPILE_OPTIONS "-I${root}/src/win32"
+          OBJECT_DEPENDS "${root}/src/win32/unbound.manifest")
+      endif()
+      # export-end
+      add_dependencies(campaign_handoff_test campaign_controller campaign_menu campaign_progress campaign_map)
+      campaign_conversion_test(menu_read controller/records.c save.c)
+      target_link_libraries(campaign_menu_read_test PRIVATE campaign_parser)
+      add_dependencies(campaign_menu_read_test campaign_menu)
+      set(campaign_choices controller/choices.c controller/stages.c controller/records.c progress.c save.c)
+      campaign_conversion_test(choices ${campaign_choices})
+      target_link_libraries(campaign_choices_test PRIVATE campaign_parser)
+      add_dependencies(campaign_choices_test campaign_menu campaign_progress)
+      campaign_conversion_test(session controller/session.c controller/choices.c controller/stages.c ${campaign_records} progress.c save.c)
+      target_link_libraries(campaign_session_test PRIVATE campaign_parser)
+      add_dependencies(campaign_session_test campaign_menu campaign_progress)
+      campaign_conversion_test(status controller/status.c controller/session.c controller/choices.c
+        controller/stages.c controller/records.c progress.c save.c)
+      target_link_libraries(campaign_status_test PRIVATE campaign_parser)
+      add_dependencies(campaign_status_test campaign_menu campaign_progress)
+    endif()
+  endif()
+endif()
