@@ -63,7 +63,7 @@ internal sealed partial class Window
     }
 
     private static string SettingsEdition(GameEdition edition) =>
-        edition == GameEdition.Cod2x ? "CoD2x 1.4.6.8" : "Original 1.3";
+        edition == GameEdition.Cod2x ? "CoD2x " + Cod2xFiles.Version : "Original 1.3";
 
     private nint SettingsConfigs(string description) => Card(Text(description, "muted"),
         Row(Button("Open Configs", () => { Navigate(LinuxPage.Configs); return Task.CompletedTask; })));

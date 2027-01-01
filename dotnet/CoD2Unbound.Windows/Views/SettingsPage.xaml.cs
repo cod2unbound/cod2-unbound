@@ -134,7 +134,7 @@ public sealed partial class SettingsPage : Page
         Choice("Game version", session.AlwaysUseServerVersion
                 ? "Used for the game’s own menu and for Original 1.3 servers. CoD2x servers always start CoD2x; to be asked first again, use Reset Warnings in Advanced."
                 : "Used for the game’s own menu and for Original 1.3 servers. CoD2x servers need CoD2x: if you play Original 1.3, the launcher asks before it switches for that match.",
-            ["CoD2x 1.4.6.8", "Original 1.3"], (int)Current.Engine,
+            ["CoD2x " + Cod2xFiles.Version, "Original 1.3"], (int)Current.Engine,
             async value => await ChangeAsync(Current with { Engine = (GameEdition)value }));
         Switch("Minimize CoD2 Unbound while the game is running", "It comes back when you close the game.",
             Current.HideWhilePlaying, value => ChangeAsync(Current with { HideWhilePlaying = value }));
@@ -284,7 +284,7 @@ public sealed partial class SettingsPage : Page
             Action("Show Data Folder", () => OpenAsync(session.HomePath)), Fluent("Document", 14));
         ServerDownloadsRow();
         var versions = new StackPanel { Spacing = 4 };
-        AddEdition(GameEdition.Cod2x, "CoD2x 1.4.6.8");
+        AddEdition(GameEdition.Cod2x, "CoD2x " + Cod2xFiles.Version);
         AddEdition(GameEdition.Original, "Original 1.3");
         if (versions.Children.Count > 0)
             Row("Game versions installed", null, versions, Fluent("Desktop", 14));

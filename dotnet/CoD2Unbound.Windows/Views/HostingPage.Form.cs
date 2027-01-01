@@ -254,7 +254,7 @@ public sealed partial class HostingPage
         private async Task RuleChangedAsync()
         {
             editionHelp.Text = SelectedIndex(edition) == (int)GameEdition.Cod2x
-                ? "Anyone with CoD2x 1.4.6.8 or newer can join, on Mac, Windows or Linux. A running CoD2x server asks CoD2x’s update service about new versions."
+                ? "Anyone with CoD2x " + Cod2xFiles.Version + " or newer can join, on Mac, Windows or Linux. A running CoD2x server asks CoD2x’s update service about new versions."
                 : "Anyone with the original 1.3 can join, on Mac or Windows.";
             rulesHelp.Text = Competitive ? "Match rules, ready-up and strict settings for every player."
                 : "The game’s own rules, for casual play.";

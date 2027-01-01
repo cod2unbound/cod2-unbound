@@ -160,7 +160,7 @@ internal static partial class Program
             string details = WindowsGraphicsMessages.Details(
                 WindowsGraphicsMessages.SummaryVersions("0.5.2", GameEdition.Cod2x, "Windows 11 24H2"),
                 WindowsGraphicsMessages.SummaryExit(TimeSpan.FromMilliseconds(2400), 3), record.Text);
-            Equal("CoD2 Unbound 0.5.2 · CoD2x 1.4.6.8 · Windows 11 24H2\nStopped 2 seconds after Launch, exit code 3\n\n" +
+            Equal("CoD2 Unbound 0.5.2 · CoD2x " + Cod2xFiles.Version + " · Windows 11 24H2\nStopped 2 seconds after Launch, exit code 3\n\n" +
                 text.TrimEnd('\n'), details);
             Equal(true, details.Contains("description=Intel(R) UHD Graphics 620"));
             Equal("CoD2 Unbound 0.5.2 · Original 1.3 · Windows 10 22H2",
