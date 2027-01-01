@@ -760,6 +760,11 @@ The grenade name, icon and count use the alpha returned by the HUD fade function
 
 ## Browser console toggle and menu keyboard input
 
+The typed page entry owns pointer capture, full screen and recording controls. They still run on the original input event. A late full screen grant after Quit can end while the browser is already leaving the page. A refusal to exit at that point no longer leaves an unhandled error. The page also tolerates a blocked background timer and shows a notice if sharing a match fails.
+
+On a private loopback server, both editions downloaded ten archives, disconnected, rejoined, received a kick, played a new recording and returned to Home. The browser tests exercise the shipped listeners, including raw mouse fallback, the keyboard and touch, and verify that the final disconnect packets use the existing route.
+
+
 The browser reads the physical Shift key when handling backtick. Shift with an open console toggles expanded output and keeps the prompt active. Stock and CoD2x each passed all eight combinations of Shift, a backtick binding and an open or closed console. In both renderer modes the retail output window and its scrollbar appeared and disappeared on successive Shift–backtick presses. The release compiler also selects the retail keyboard handler for menu input in both editions. After a failed runtime request and a restart in Chrome, both editions accepted commands in the expanded and compact consoles and restored the original menu binding after an edit.
 
 The browser uses the Mac wheel policy. Each SDL wheel event with vertical motion sends one key press and release, regardless of magnitude. In Chrome, both editions accepted fractional and large wheel movements in the controls menu and during play. Horizontal and zero-motion events triggered no action.
@@ -1407,7 +1412,7 @@ and their reviewed commit.
     {
       "label": "Browser game links and startup arguments",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "866b3cc8c94be4916cdc847e0cd75bef1fd9bf5e",
+      "reviewed": "64b85ee23e52df57470c76477960f6b478a08c31",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1557,7 +1562,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer loading stages",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "866b3cc8c94be4916cdc847e0cd75bef1fd9bf5e",
+      "reviewed": "64b85ee23e52df57470c76477960f6b478a08c31",
       "dependencies": [
         "src/PC/cgame_mp/cg_main_mp.c",
         "src/PC/cgame_mp/cg_registergraphics_new.c",
@@ -1593,7 +1598,7 @@ and their reviewed commit.
     {
       "label": "Browser display modes and archived graphics settings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "866b3cc8c94be4916cdc847e0cd75bef1fd9bf5e",
+      "reviewed": "64b85ee23e52df57470c76477960f6b478a08c31",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
@@ -2049,7 +2054,7 @@ and their reviewed commit.
     {
       "label": "Browser console toggle and menu keyboard input",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "866b3cc8c94be4916cdc847e0cd75bef1fd9bf5e",
+      "reviewed": "64b85ee23e52df57470c76477960f6b478a08c31",
       "dependencies": [
         "src/platform/macos_input_policy.h",
         "src/platform/macos_system.c",
