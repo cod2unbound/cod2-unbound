@@ -73,7 +73,7 @@ function Loading({ store, guide }: { store: ReturnType<typeof loadingStore>; gui
           <img src="wordmark-ink.svg" alt="" className="hidden h-4.25 in-data-[theme=light]:block" />
         </div>
       )}
-      <section className={startFrame} aria-labelledby="start-title">
+      <section className={startFrame} aria-labelledby="start-title" aria-describedby="start-detail">
         <StartHeading
           title={title}
           branded={!!guide}

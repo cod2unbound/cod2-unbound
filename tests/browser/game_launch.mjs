@@ -346,7 +346,8 @@ test('a hidden panel remembers its newest state without rendering under the game
   const source = load('game_start.js') + '\nGameStart';
   const {panelUpdates, LaunchCard} = runInNewContext(source, {
     document:{documentElement:{classList:{contains:()=>covered}}},
-    requestAnimationFrame(fn) {frames.push(fn);},
+    requestAnimationFrame() { /* No paint until the next input. */ },
+    setTimeout(fn,delay) {assert.equal(delay,16);frames.push(fn);},
     MutationObserver:class {constructor(fn){observe=fn;} observe(){}},
   });
   const update = panelUpdates(overlay, patch=>renders.push({...patch}));
@@ -1453,11 +1454,11 @@ test('Save Log keeps only bounded, fixed startup events and waits for a click', 
       engineRecord:'test',card:{active:false},showLoading,runtimeReady,started
     });`;
   const button = {hidden:true};
-  let saved, clicks = 0, revoked;
+  let saved, clicks = 0, revoked, words;
   const link = {click() { ++clicks; }};
   const setMsg = runInNewContext(code + '\nsetMsg', {
     document:{querySelector:() => ({content:'test'}), getElementById:() => button, createElement:() => link},
-    showLoading({error}) {button.hidden=!error;}, runtimeReady:true, started:false, performance:{now:() => 23}, Blob,
+    showLoading({error, message}) {button.hidden=!error; words=message;}, runtimeReady:true, started:false, performance:{now:() => 23}, Blob,
     URL:{createObjectURL(blob) { saved = blob; return 'blob:test'; }, revokeObjectURL(url) { revoked = url; }},
     setTimeout:callback => callback()
   });
@@ -1467,6 +1468,10 @@ test('Save Log keeps only bounded, fixed startup events and waits for a click', 
     setMsg('Could not download private file', true);
   }
   setMsg('Unknown error with private values', true);
+  setMsg('Download failed for /private/game.iwd (HTTP 503).', true);
+  assert.equal(words, 'We couldn’t download a game file. Check your connection and reload.');
+  setMsg('Could not check the game build. Reload to try again.', true);
+  assert.equal(words, 'We couldn’t check the game’s version. Reload to try again.');
   assert.equal(button.hidden, false);
   assert.equal(saved, undefined);
   button.onclick();
@@ -1476,8 +1481,10 @@ test('Save Log keeps only bounded, fixed startup events and waits for a click', 
   const lines = (await saved.text()).trim().split('\n');
   assert.equal(lines.length, 36);
   assert.ok(lines.every(line => !line.includes('private')));
-  assert.equal(lines.at(-2), '23 ms  error - download');
-  assert.equal(lines.at(-1), '23 ms  error - other');
+  assert.equal(lines.at(-4), '23 ms  error - download');
+  assert.equal(lines.at(-3), '23 ms  error - other');
+  assert.equal(lines.at(-2), '23 ms  error - Game archive HTTP 503');
+  assert.equal(lines.at(-1), '23 ms  error - Game version check failed');
 });
 
 test('invites accept one game server and an optional validated player name', () => {

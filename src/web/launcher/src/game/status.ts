@@ -1,3 +1,4 @@
+import { startProblem } from "./words.ts"
 import type { LoadingState } from "./loading.tsx"
 import type { LaunchCard } from "./card.ts"
 
@@ -16,7 +17,7 @@ export function installStatus(page: StatusPage) {
   // fixed event names and elapsed times, even for an unrecognized error.
   const events: Array<{ ms: number; label: string }> = []
   const stages: Patterns = [
-    [/^(Scanning|Reading|Mounting|Preparing|Copying|Cached) /, "game files"],
+    [/^(Checking your|Scanning|Reading|Opening|Mounting|Preparing|Copying|Cached) /, "game files"],
     [/^Starting/, "starting game"],
     [/^(Waiting for server|Requesting a server|Receiving game|Waiting for the first)/, "connecting"],
     [/^Downloading /, "downloading"],
@@ -33,8 +34,8 @@ export function installStatus(page: StatusPage) {
     [/could not save/i, "save failed"],
   ]
 
-  function recordStatus(text: string, error: boolean) {
-    const event = (error ? failures : stages).find(([pattern]) => pattern.test(text))?.[1]
+  function recordStatus(text: string, error: boolean, cause?: string) {
+    const event = cause ?? (error ? failures : stages).find(([pattern]) => pattern.test(text))?.[1]
     const label = error ? "error - " + (event ?? "other") : event
     if (!label || events.at(-1)?.label === label) {
       return
@@ -68,8 +69,9 @@ export function installStatus(page: StatusPage) {
     if (page.card.active && message) {
       page.log(error ? "warn" : "info", message)
     }
-    recordStatus(message, error)
-    page.showLoading({ message, error })
+    const problem = error ? startProblem(message) : undefined
+    recordStatus(message, error, problem?.cause)
+    page.showLoading({ message: problem?.words ?? message, error })
   }
   function showBar(showProgress: boolean) {
     page.showLoading({ showProgress })
@@ -124,10 +126,12 @@ export function panelUpdates(overlay: HTMLElement, render: (patch: Partial<Loadi
       flush()
     } else if (!scheduled) {
       scheduled = true
-      requestAnimationFrame(() => {
+      // Browsers can suspend animation frames while the picker waits. Keep
+      // the accessible status current even when the page hasn’t painted.
+      setTimeout(() => {
         scheduled = false
         flush()
-      })
+      }, 16)
     }
   }
 }

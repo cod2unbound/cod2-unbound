@@ -1,3 +1,4 @@
+import { startProblem } from "./words.ts"
 import type { StartState } from "@/lib/start-card.ts"
 
 type CheckKeys = () => Promise<"silent" | "answers" | null | undefined>
@@ -140,7 +141,7 @@ export class LaunchCard {
       return
     }
     this.cancelWait()
-    this.send({ failed: message, offerSetup, server })
+    this.send({ failed: startProblem(message).words, offerSetup, server })
   }
 
   press(event: KeyboardEvent) {

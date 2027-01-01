@@ -36,8 +36,14 @@
   <output id="freesMouse" hidden><kbd>Esc</kbd> frees the mouse</output>
   <div id="overlay">
     <div id="panel">
-      <section class="flex w-130 flex-col gap-4 rounded-window glass p-5.5 max-w-dialog" aria-label="Startup progress">
-        <div id="runtimeStatus" class="t-panel" role="status">Loading the game…</div>
+      <section class="flex w-130 flex-col gap-4 rounded-window glass p-5.5 max-w-dialog" aria-labelledby="runtimeHeading" aria-describedby="runtimeStatus">
+        <div class="flex items-center gap-3.5">
+          <img id="runtimeMark" hidden width="44" height="44" alt="" class="shrink-0 drop-shadow-start">
+          <div class="flex min-w-0 flex-1 flex-col gap-0.75">
+            <span id="runtimeHeading" class="t-panel">Starting Call of Duty 2</span>
+            <span id="runtimeStatus" class="t-sub" role="status">Loading the game…</span>
+          </div>
+        </div>
         <noscript>Allow JavaScript for this site and reload to play.</noscript>
         <div class="flex flex-wrap justify-end gap-2">
           <a id="launcherPage" hidden>Back to Launcher</a>
@@ -67,13 +73,18 @@
     const launchParams = new URLSearchParams(location.search);
     let launcher;
     // export-begin: app
+    const mark = document.getElementById('runtimeMark');
+    mark.src = 'mark.svg';
+    mark.hidden = false;
     const back = document.getElementById('launcherPage');
     back.href = /\/(?:stock|cod2x)\/cod2\.html$/.test(location.pathname) ? '../index.html' : 'index.html';
     back.hidden = false;
     launcher = {home:back.href, guide:'https://cod2unbound.com/guides'};
     // export-end
     if (typeof GamePage === 'undefined' || typeof GameStart === 'undefined') {
-      document.getElementById('runtimeStatus').textContent = 'Could not load the game page. Check your connection and reload.';
+      document.getElementById('runtimeHeading').textContent = 'Call of Duty 2 couldn’t start';
+      document.getElementById('runtimeStatus').textContent = 'We couldn’t load the game page. Check your connection and reload.';
+      document.getElementById('reloadPage').focus();
       return;
     }
     const overlay = document.getElementById('overlay');
@@ -265,7 +276,7 @@
       installFiles = files;
       FS_BASEPATH = '/install';
       buildArgs();
-      setMsg('Mounting ' + files.length + ' files (read-only, no copy)…');
+      setMsg('Opening ' + files.length + ' game files…');
       Module.mountPickedFiles(FS_BASEPATH, files);
     }
 
@@ -300,7 +311,7 @@
         var buf = new Uint8Array(await f.arrayBuffer());
         FS.writeFile(dst, buf, { canOwn: true });
         done += rec.size;
-        setMsg('Mounting ' + (i + 1) + '/' + files.length + ' (' + fmtMB(done) + ')');
+        setMsg('Opening ' + (i + 1) + '/' + files.length + ' (' + fmtMB(done) + ')');
         setProgress(done, total, rec.path);
         if ((i & 7) === 0) await new Promise(function (r) { setTimeout(r, 0); });
       }
@@ -309,7 +320,7 @@
 
     // ---- Flow -----------------------------------------------------------
     function onProgress(p) {
-      if (p.phase === 'scan')  { setMsg('Scanning install…'); showBar(false); return; }
+      if (p.phase === 'scan')  { setMsg('Checking your game folder…'); showBar(false); return; }
       if (p.phase === 'done')  { showBar(false); return; }
       if (p.phase === 'copy' || p.phase === 'skip' || p.phase === 'progress') {
         showBar(true);
@@ -327,7 +338,7 @@
           // Enumerate the picked folder's File objects and mount
           // them directly. The handle is remembered (inside enumerateInstall)
           // so reloads re-mount with no re-pick and no copy.
-          setMsg('Reading your install…'); showBar(false);
+          setMsg('Reading your game files…'); showBar(false);
           var install = await Cod2Fs.enumerateInstall(handle);
           await mountDirect(install.files);
           setMsg('Starting…');
@@ -347,7 +358,7 @@
     async function bootFromCache(meta) {
       if (!meta) meta = await Cod2Fs.getCacheMeta();
       if (!meta) {
-        setMsg('No cached assets. Select your CoD2 folder.', true); setBusy(false);
+        setMsg('Your game files aren’t in this browser. Choose your game folder.', true); setBusy(false);
         globalThis.cod2StartCard?.fail('Your game files aren’t in this browser. Set up again to add them.', true);
         return;
       }
@@ -478,6 +489,7 @@
         const retry = document.getElementById('retry');
         retry.textContent = 'Reload';
         retry.hidden = false;
+        if (!globalThis.cod2StartCard?.active) retry.focus?.();
       };
       if (!needsKey && message === String(reason?.message) && globalThis.Cod2Fs?.refusedStorage(reason)) storageMessage(reason).then(tell);
       else tell(message);
@@ -537,7 +549,7 @@
         // A redirected download can restore this panel after the launch card closes.
         // Only the standalone page shows renderer diagnostics.
         document.getElementById('gpuPrograms').hidden = !!gameLaunch;
-        setMsg('Starting renderer and loading shaders…');
+        setMsg('Preparing graphics…');
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         if (gameLaunch) {
           try { Module.importedConfig = GameConfig.pending(gameLaunch.scope); }
@@ -654,7 +666,7 @@
             var meta = await Cod2Fs.getCacheMeta();
             if (meta) { setBusy(true); await bootFromCache(meta); return; }
           }
-          setMsg('Permission denied. Re-authorize your CoD2 folder to play.', true);
+          setMsg('Allow access to your game folder to play.', true);
           return;
         }
         await ingestAndBoot(handle);
@@ -686,7 +698,7 @@
       (async function () {
         setBusy(true);
         var wanted = Cod2Fs.folderFiles(files);
-        if (!wanted.length) { setMsg('No game assets found in that folder.', true); setBusy(false); return; }
+        if (!wanted.length) { setMsg('We couldn’t find the game files in that folder. Choose your Call of Duty 2 folder.', true); setBusy(false); return; }
         if (isWorkerfsBuild()) {
           await mountDirect(wanted);
           setMsg('Starting…');
@@ -732,7 +744,7 @@
         hostedHostRelay ||= hosted.hostRelay;
         setBusy(true);
         try {
-          setMsg('Preparing multiplayer archives…');
+          setMsg('Preparing game files…');
           showBar(true);
           await setupHome();
           installFiles = hosted.files;
@@ -763,8 +775,7 @@
       var opfs = Cod2Fs.hasOpfs();
       var workerfs = isWorkerfsBuild();
       if (!fsa) {
-        setMsg('Folder memory needs a Chromium browser. You can still load a ' +
-               'folder each session below.', true);
+        setMsg('This browser can’t remember your folder. Choose it each time you play.', true);
       }
       // The direct-file build persists only the directory handle (in
       // IndexedDB), not an OPFS asset cache -- so it resumes from the handle
