@@ -528,6 +528,8 @@ const char *CL_GetUsernameForLocalClient(int controllerIndex)
 #if defined(COD2_CODX_147) && COD2_CODX_147
 #include "PC/qcommon/cod2x_text147.h"
 
+extern void Cod2x_LegacyName(const char *text, char *out, int size);
+
 static int CL_ChatPrefix(const char *cmd)
 {
     if (!I_strnicmp(cmd, "say ", 4))
@@ -537,8 +539,14 @@ static int CL_ChatPrefix(const char *cmd)
 
 static void CL_WriteReliableText(const char *cmd, char *out, int size)
 {
-    char wire[1024];
+    char wire[1024], legacy[1024];
     int prefix = CL_ChatPrefix(cmd), modern = Cod2x_GameVersion() >= 7;
+    /* Commands can arrive from a UTF-8 console or binding, even while the
+       chat field itself is already using the connected host's code page. */
+    if (prefix && !modern && Cod2x_IsUtf8(cmd)) {
+        Cod2x_LegacyName(cmd, legacy, sizeof(legacy));
+        cmd = legacy;
+    }
     if (prefix || !I_strnicmp(cmd, "userinfo ", 9))
         cmd = Cod2x_ChatWire(cmd, prefix, modern, wire, sizeof(wire));
     MSG_WriteReliableCommandToBuffer(cmd, out, size);
@@ -772,8 +780,6 @@ void CL_Configstrings_f(void)
 
 extern const char *Dvar_InfoString(int bit);
 #if defined(COD2_CODX_147) && COD2_CODX_147
-extern void Cod2x_LegacyName(const char *text, char *out, int size);
-
 static const char *CL_WireUserInfo(void)
 {
     static char info[1024];
