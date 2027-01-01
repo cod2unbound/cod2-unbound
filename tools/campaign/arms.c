@@ -41,7 +41,7 @@ static struct {
     WeaponDef *definitions[SP_WEAPONS];
     struct XModel *models[SP_WEAPONS];
     Projectile grenades[SP_PROJECTILES], burstsThisTick[SP_PROJECTILES];
-    unsigned pending, effects, fxCursor;
+    unsigned pending, effects, fxCursor, loopTime;
     int effectEnd;
     FxImpactTable *impacts;
     MaterialHandle hole;
@@ -145,6 +145,7 @@ static int ThrowProfile(int index, float *speed, float *fuse, int *gravity)
 int SpArmsInit(SpMission *mission)
 {
     arms.mission = mission;
+    arms.loopTime = 0;
     SpRigCollision(mission);
     mission->definition = Definition;
     mission->line = SpLine;
@@ -526,15 +527,33 @@ int SpArmsCheck(int fixture)
     return arms.shots && arms.marks && arms.aimed && arms.reloaded;
 }
 
+extern EffectTemplate *FX_RegisterEffect(const char *);
+extern float FX_GetEffectLength(EffectTemplate *);
+extern void FX_PlayEffect(EffectTemplate *, const float *, const float *);
+
+static void WorldEffect(const char *name, const float *origin, const float *forward, const float *up)
+{
+    extern void FX_PlaySimpleEffect(EffectTemplate *, const float *);
+    extern void FX_PlayOrientedEffect(EffectTemplate *, const float *, const float *, const float *);
+    EffectTemplate *effect = FX_RegisterEffect(name);
+    if (!effect) return;
+    if (up) FX_PlayOrientedEffect(effect,origin,forward,up);
+    else if (forward) FX_PlayEffect(effect,origin,forward);
+    else FX_PlaySimpleEffect(effect,origin);
+    float life = FX_GetEffectLength(effect);
+    if (life > 0 && life < 3600000 && cg->time+life > arms.effectEnd)
+        arms.effectEnd = cg->time+(int)ceilf(life);
+    if (getenv("COD2_CAMPAIGN_TRACE"))
+        fprintf(stderr,"Effect %s tick %d at %.1f %.1f %.1f\n",name,cg->time/SP_TICK_MS,
+                origin[0],origin[1],origin[2]);
+}
+
 static void Effects(refdef_t *camera)
 {
     /* RenderScene always consumes the scheduled effect lists. Refresh
        both counts even on a quiet frame: the previous draw may have
        retired effects, and the FX clock can lag behind sparse views. */
     extern FxImpactTable *CG_RegisterImpactEffects(const char *);
-    extern EffectTemplate *FX_RegisterEffect(const char *);
-    extern float FX_GetEffectLength(EffectTemplate *);
-    extern void FX_PlayEffect(EffectTemplate *, const float *, const float *);
     extern void FX_AdjustTime(int), CL_FX_AdjustCamera(refdef_t *);
     extern void R_UpdateEffectsNonBolt(void), R_UpdateEffectsBolt(void);
     FX_AdjustTime(camera->time);
@@ -542,17 +561,10 @@ static void Effects(refdef_t *camera)
     SpVehicleStartFx();
     vec3_t origin, direction;
     const char *name;
-    while ((name = SpNextEffect(&arms.fxCursor,origin,direction))) {
-        EffectTemplate *effect = FX_RegisterEffect(name);
-        if (!effect) continue;
-        FX_PlayEffect(effect,origin,direction);
-        float life = FX_GetEffectLength(effect);
-        if (life > 0 && life < 3600000 && camera->time+life > arms.effectEnd)
-            arms.effectEnd = camera->time+(int)ceilf(life);
-        if (getenv("COD2_CAMPAIGN_TRACE"))
-            fprintf(stderr,"Effect %s tick %d at %.1f %.1f %.1f\n",name,camera->time/SP_TICK_MS,
-                    origin[0],origin[1],origin[2]);
-    }
+    while ((name = SpNextEffect(&arms.fxCursor,origin,direction)))
+        WorldEffect(name,origin,direction,NULL);
+    SpLoopEffects(arms.loopTime,camera->time,camera->vieworg,WorldEffect);
+    arms.loopTime = camera->time;
     for (unsigned i = 0; i < arms.pending; ++i) {
         Projectile *g = arms.burstsThisTick+i;
         WeaponDef *def = BG_GetWeaponDef(arms.engine[g->index]);

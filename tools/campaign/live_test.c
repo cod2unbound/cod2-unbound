@@ -166,6 +166,42 @@ static int Step(SpHost *h)
     return SpWorldTick(mission->world, h->state.tick != 3, Contact) && SpMissionTick(h);
 }
 
+static int fires, clouds;
+
+static void ObserveLoop(const char *name, const float *at, const float *forward, const float *up)
+{
+    if (!strcmp(name,"fx/fire.efx")) {
+        assert(at[0] == 3 && at[1] == 4 && at[2] == 0);
+        assert(forward && forward[1] == -1 && up && up[1] == 0 && up[2] == 1);
+        ++fires;
+    } else {
+        assert(!strcmp(name,"fx/smoke.efx") && at[0] == 40 && !forward && !up);
+        ++clouds;
+    }
+}
+
+static int CheckLoops(void)
+{
+    const float nearPoint[] = {1,1,0}, edge[] = {0,0,0};
+    SpLoopEffects(0,124,nearPoint,ObserveLoop);
+    SpLoopEffects(124,125,edge,ObserveLoop);
+    assert(!fires && !clouds);
+    SpLoopEffects(125,200,nearPoint,ObserveLoop);
+    assert(!fires && clouds == 1);
+    SpLoopEffects(200,250,nearPoint,ObserveLoop);
+    assert(fires == 1 && clouds == 1);
+    /* A sparse frame or first draw after restoring a checkpoint catches
+       up once. Repeating that frame must not emit anything else. */
+    SpLoopEffects(0,1100,nearPoint,ObserveLoop);
+    SpLoopEffects(1100,1100,nearPoint,ObserveLoop);
+    assert(fires == 2 && clouds == 2 && !SpEffectCount());
+    assert(SpAdvance(mission->world->host,8*SP_TICK_MS,SpMissionTick,NULL,NULL));
+    SpLoopEffects(1100,1250,nearPoint,ObserveLoop);
+    assert(fires == 2 && clouds == 3);
+    SpMissionFinish();
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 2 && !strcmp(argv[1],"throw")) return CheckThrow();
@@ -174,6 +210,7 @@ int main(int argc, char **argv)
     SpSetAliasLookup(HasAlias);
     mission = SpMissionStart("maps/demo",Contact);
     assert(mission && !mission->stop);
+    if (argc == 2 && !strcmp(argv[1],"loops")) return CheckLoops();
     if (argc == 2 && !strcmp(argv[1],"failure")) {
         SpHost *host = mission->world->host;
         if (SpAdvance(host,SP_TICK_MS,SpMissionTick,NULL,NULL) || !mission->stop ||
