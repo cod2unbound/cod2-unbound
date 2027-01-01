@@ -102,6 +102,7 @@ void Dvar_GetUnpackedColor(const dvar_t *var, vec_t *out) {
     if (var == &radarAxis) { out[0]=.6f; out[1]=.7f; out[2]=.8f; out[3]=.9f; }
 }
 #if defined(COD2_CODX_147) && COD2_CODX_147
+int CL_Cod2xAllowIcon(const char *name) { return name && *name; }
 int CL_Cod2xPlayerColor(int slot, float *rgb) { (void)slot; (void)rgb; return 0; }
 static int inMatch;
 char *Info_ValueForKey(const char *info, const char *key)

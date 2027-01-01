@@ -1242,6 +1242,7 @@ static void testNews(void)
     paint();
     byte file[58] = {'B','M', [10]=54, [14]=40, [18]=1, [22]=1, [26]=1, [28]=24, [54]=1, 2, 3};
     Cod2xHttpResponse reply = {.body=(char *)file, .length=58, .status=200};
+    assert(webRequests == 1 && webDone);
     webDone(webContext, &reply);
     paint();
     const draw_t *read = findDraw("Go Read more here"), *join = findDraw("Play now"), *refuse = findDraw("No");
@@ -2046,6 +2047,9 @@ int main(int argc, char **argv)
     testControls();
     testCustomBinds();
     testPanels();
+    /* The picture tests deliver bytes through the fake Cod2x_HttpStart
+       above. The real game suppresses even that call with a test service. */
+    if (unsetenv("COD2X_TEST_SERVICE_URL")) return 1;
     testNews();
     testPreviews();
     testPictures();
