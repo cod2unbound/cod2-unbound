@@ -2929,7 +2929,7 @@ and identity. The inactive i386 paths retain their earlier code.
 
 ## Browser review of cancelled folder choices
 
-At  the chooser keeps focus and treats only its own cancellation
+At `bfb0ca0c7` the chooser keeps focus and treats only its own cancellation
 as a dismissal. An aborted import, permission request or cache operation
 restores the controls and shows the error. Startup uses the exception
 name when its message is empty. The download card distinguishes the
