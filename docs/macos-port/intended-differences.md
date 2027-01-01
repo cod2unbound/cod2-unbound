@@ -1070,6 +1070,14 @@ Initialize the server skeleton cache before running the first game script
 on each map and restart. A trace against an animated model can request
 bone storage during startup, before the first normal server frame.
 
+## Playing a recording from the CoD2x menu
+
+With `COD2_CODX_147` enabled, Play opens the selected recording in the
+game's own player. It uses the same playback code as a recording opened
+from the launcher's Library. The game passes the exact file path to
+`CL_PlayRecording147` so two mods can have recordings with the same name.
+The file stays on the player's device. No separate web player opens.
+
 ## Browser CoD2x match host
 
 A CoD2x match hosted in a page makes the desktop host's join checks in the same order: game version, CoD2x version, a 32-character `cl_hwid2`, the challenge, then bans. A player older than the host is refused and a newer one is let in. Bans follow a number made from `cl_hwid2`, not the key server's number. The host's own player may join without a key, which the desktop never needs because it always has an identity. When the key server is silent, a player gets in after five seconds. `sv_cracked`, `unbanAll` and `showPacketStrings` work, and `getstatus` reports protocol 120.
