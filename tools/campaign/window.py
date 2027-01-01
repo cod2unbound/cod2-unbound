@@ -86,7 +86,9 @@ class Campaign:
 
     def launcher_status(self, words):
         """Describe progress in installed button order without changing Continue."""
-        status = self.profile()
+        status = self.profile('menu')
+        if status[0].startswith('unreadable '):
+            return dict(version=1, state=status[0].split()[1])
         _, name, skill, finished, tick = status[0].split()
         ranks = {stage: (opened == '1', int(rank))
                  for _, stage, opened, rank in (row.split() for row in status[1:])}
@@ -126,7 +128,7 @@ class Campaign:
             return self.choose('continue')
         if skill in range(4):
             status = self.launcher_status({})
-            if replace != status['revision']:
+            if replace != status.get('revision'):
                 raise CheckpointChanged('The checkpoint changed. Check your campaign before starting over.')
             if action == 'new' and index is None:
                 return self.choose(f'new {skill}')
