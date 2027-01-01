@@ -104,7 +104,7 @@ static const char *ProfileWord(const char *line, char *out, int room)
 static const char *ProfileParse(ProfileLine *line)
 {
     static const char *const builtins[] = {"cg_", "cl_", "com_", "con_", "fs_", "g_", "hud_", "in_",
-        "loc_", "m_", "net_", "r_", "scr_", "snd_", "sv_", "ui_", "vid_", "voice_", "win_"};
+        "loc_", "m_", "net_", "r_", "scr_", "snd_", "sv_", "ui_", "vid_", "voice_", "win_", "winvoice_"};
     char verb[16];
     const char *p = ProfileWord(line->text, verb, sizeof(verb));
     line->kind = CFG_OTHER;
@@ -150,16 +150,16 @@ static int ProfileIndex(const char *name)
     return -1;
 }
 
-/* Index every assignment before walking the bind graph. Each reachable
+/* Index every assignment before walking references from known commands. Each reachable
    assignment enters the queue once, even with forward references or cycles. */
 static void ProfileScripts(void)
 {
     int queue[CFG_ROWS], count = 0;
     for (int i = 0; i < profile.saved; ++i) {
         ProfileLine *line = profile.lines+i;
-        if (line->kind == CFG_BIND)
+        if (line->kind == CFG_BIND || line->kind == CFG_GAME || line->kind == CFG_MOD)
             queue[count++] = i;
-        else if (line->kind != CFG_OTHER) {
+        if (line->kind != CFG_BIND && line->kind != CFG_OTHER) {
             unsigned bucket = ProfileBucket(line->name);
             line->next = profile.lookup[bucket];
             profile.lookup[bucket] = i+1;
@@ -181,8 +181,9 @@ static void ProfileScripts(void)
                     for (int i = ProfileIndex(name); i >= 0; i = profile.lines[i].next-1) {
                         ProfileLine *line = profile.lines+i;
                         if (!I_stricmp(line->name, name) && (line->kind == CFG_UNKNOWN || line->kind == CFG_MOD)) {
+                            if (line->kind != CFG_MOD)
+                                queue[count++] = i;
                             line->kind = CFG_SCRIPT;
-                            queue[count++] = i;
                         }
                     }
                 }
