@@ -152,7 +152,7 @@ enum LaunchParity {
             }
             rows.append(row)
         }
-        for state in ["missing", "damaged", "unavailable"] {
+        for state in ["missing", "damaged", "version", "content", "unavailable"] {
             try check(["version": 1, "state": state], state)
         }
         let missions: [[String: Any]] = (0..<27).map {
