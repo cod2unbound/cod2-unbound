@@ -1273,8 +1273,8 @@ and their reviewed commit.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
-  "wasm_reviewed": "67ef65331d319f35053661c7f1668de7d77db5b3",
+  "reviewed": "25e564f03e88acbd7783bd5252fc3c0e16a66e78",
+  "wasm_reviewed": "25e564f03e88acbd7783bd5252fc3c0e16a66e78",
   "wasm_source_reviews": [
     {
       "label": "Browser CoD2x wall materials",
@@ -1696,7 +1696,7 @@ and their reviewed commit.
     {
       "label": "Browser display modes and archived graphics settings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "bfb0ca0c7fab4b83f4dee39201aa38e760c37531",
+      "reviewed": "25e564f03e88acbd7783bd5252fc3c0e16a66e78",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
@@ -2670,6 +2670,7 @@ and their reviewed commit.
   "entries": [
     {"id": "Voice monitoring (issue 5)", "source": "src/PC/win32/win_voice.c"},
     {"id": "Touch look and chat entry", "source": "src/web/seams/linux_input/01.inc"},
+    {"id": "Browser brightness table", "source": "src/web/seams/r_init/04.inc"},
     {"id": "Chat input while the phone keyboard is open", "source": "src/web/seams/linux_input/07.inc"},
     {"id": "Complete paths when visiting directory entries", "source": "src/Mac/Tools/MacFiles.c"},
     {"id": "Room for a folder separator and item", "source": "src/Mac/Tools/MacFolders.c"},
