@@ -195,6 +195,30 @@ class ScriptTests(unittest.TestCase):
             menu.advance.assert_not_called()
             menu.choose.assert_not_called()
 
+    def test_clean_handoff_removes_only_the_finished_run(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(play, 'run_client') as run, \
+             patch.object(play.progress, 'stock'), patch.object(play.window, 'Campaign') as factory, \
+             patch.dict(play.os.environ, {'COD2_MAC_SHADER_CACHE': folder}):
+            root = Path(folder)
+            args = self.launcher(root, '--campaign', 'continue')
+            menu = factory.return_value
+            menu.home = root/'local/window-profile'
+            menu.launcher_choice.return_value = ('custom', '1')
+            old = root/'local/campaign-unrelated'
+            old.mkdir(parents=True)
+            homes = []
+            def client(cmd, home, payload, env):
+                homes.append(home)
+                (home/'diagnostic').write_text('session')
+                return subprocess.CompletedProcess(cmd, 22 if len(homes) == 1 else 1)
+            run.side_effect = client
+            with patch.object(sys, 'argv', args):
+                self.assertEqual(play.main(), 1)
+            self.assertFalse(homes[0].exists())
+            self.assertTrue((homes[1]/'diagnostic').is_file())
+            self.assertTrue(menu.home.is_dir())
+            self.assertTrue(old.is_dir())
+
     @unittest.skipIf(sys.platform == 'win32', 'The Windows client uses virtual roots')
     def test_path_limits_before_replacing_a_checkpoint(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(play.progress, 'stock') as stock, \

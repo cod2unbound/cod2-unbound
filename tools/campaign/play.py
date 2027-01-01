@@ -8,6 +8,7 @@ import re
 import os
 from pathlib import Path
 import stat
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -588,10 +589,12 @@ def play(stack):
     deaths = 0
     while True:
         rc = run_client(cmd, home, payload, env).returncode
+        clean_handoff = campaign and not args.check and rc in (20, 21, 22, 23, 24)
         if campaign and not args.check and rc in (0, 20, 21, 22, 23, 24):
             try:
                 env.update(window_options(campaign.home, home))
             except (OSError, ValueError) as exc:
+                clean_handoff = False
                 print(f'Could not save campaign options. {exc}', file=sys.stderr)
         if args.session and env.get('COD2_CAMPAIGN_SESSION') == 'finished':
             if rc != 25:
@@ -676,7 +679,16 @@ def play(stack):
             payload = catalogue(game, stage)
             if not stage.startswith(('movie_', 'slideshow_')):
                 payload = stock[4] + payload
+        previous = home
         home = Path(tempfile.mkdtemp(prefix='campaign-', dir=output))
+        # Only retire a folder we just created and consumed. Checks and
+        # direct runs keep their captures and replay inputs. A failure keeps
+        # its diagnostics, as does the last run before exiting.
+        if clean_handoff:
+            try:
+                shutil.rmtree(previous)
+            except OSError as exc:
+                print(f'Could not remove the last campaign run. {exc}', file=sys.stderr)
         env.update(HOME=str(home), CFFIXED_USER_HOME=str(home), COD2_CAMPAIGN_HOME=str(home))
     if args.check and not rc and not args.drive and not args.map.startswith(('movie_', 'slideshow_')):
         shots = sorted((home/'main/screenshots').glob('shot*.jpg'))
