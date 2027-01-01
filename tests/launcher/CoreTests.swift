@@ -2,6 +2,14 @@ import Foundation
 
 @main struct CoreTests {
     static func main() async throws {
+        if CommandLine.arguments.dropFirst().first == "--cod2x-files" {
+            let scratch = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: scratch) }
+            try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: false)
+            try cod2xFiles(scratch: scratch)
+            print("PASS CoD2x file installation and removal")
+            return
+        }
         if CommandLine.arguments.dropFirst().first == "--session-logs" {
             let scratch = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: scratch) }
@@ -162,11 +170,19 @@ import Foundation
         try presentation(fixtures)
         // The launcher names the CoD2x its engine really is: the engine header's own release string.
         let header = try String(contentsOf: fixtures.appendingPathComponent("../../../src/PC/qcommon/cod2x.h").standardizedFileURL, encoding: .utf8)
+#if COD2_CODX_147
+        let define = header.components(separatedBy: "\n").last { $0.hasPrefix("#define COD2X_RELEASE ") } ?? ""
+#else
         let define = header.components(separatedBy: "\n").first { $0.hasPrefix("#define COD2X_RELEASE ") } ?? ""
+#endif
         precondition(define == "#define COD2X_RELEASE \"\(CoD2xFiles.engineRelease)\"", "CoD2xFiles.engineRelease must be the engine's COD2X_RELEASE: \(define)")
         precondition(CoD2xFiles.engineTitle == "CoD2x " + CoD2xFiles.engineRelease && CoD2xFiles.engineRelease == CoD2xFiles.version, "the engine runs as the release whose files are downloaded")
         print("PASS: crash reports: CoD2x's own (log with its pending report) never opened or sent, ours shortened, command lines dropped, a CD key refuses, one envelope to a stand-in Sentry on 127.0.0.1, nothing when off or without a receiver, never twice; CoD2x's switch reaches only a CoD2x game")
+#if COD2_CODX_147
+        print("PASS: three private CoD2x archives, bad or missing members, rollback, migration and removal")
+#else
         print("PASS: CoD2x files: the archive taken from a CoD2x mss32.dll by the engine's rule (none or two refused, a stock DLL named), the release refused at any other size or hash with only the archive kept, present for CoD2x and absent for Original 1.3, the game data folder never written")
+#endif
         print("PASS: game version: CoD2x by default and kept across saves, both engines found by executable, Original 1.3 asks for CoD2x only on CoD2x servers, links and passwords never in argv, crash and freeze reports from either engine")
         print("PASS: real master/status fixtures, malformed packets, colours, native key CRC/private storage, config and URL injection, frame cap 0–1000 (250 by default)")
         print("PASS: cm/360, advanced dvar forms, settings migration, release notes, maps, server facts, media, key tag, player name and scrims")
@@ -737,6 +753,53 @@ import Foundation
     /// engine's rule, the release pinned by size and hash, and the app home's copy kept for CoD2x only.
     static func cod2xFiles(scratch: URL) throws {
         let fm = FileManager.default
+#if COD2_CODX_147
+        let files = (1...3).map { zip([("test.txt", Data(repeating: UInt8($0), count: 15), false)]) }
+        let pins = files.enumerated().map { index, bytes in
+            CoD2xFiles.Pin(name: CoD2xFiles.menus.pins[index].name, size: bytes.count, hash: CoD2xFiles.sha256(bytes))
+        }
+        let menus = CoD2xFiles.MenuSet(pins: pins)
+        let home = scratch.appendingPathComponent("private-147")
+        let data = scratch.appendingPathComponent("game-147")
+        try fm.createDirectory(at: data.appendingPathComponent("main"), withIntermediateDirectories: true)
+        let game = tree(data)
+        let program = dll([files[1], files[2], files[0]])
+        precondition((try? menus.extract(program)) == files)
+        let release = zip([("mss32.dll", program, true)])
+        let hash = CoD2xFiles.sha256(release)
+        precondition((try? CoD2xFiles.dll(fromRelease: release, size: release.count, sha256: hash)) == program)
+        precondition((try? CoD2xFiles.dll(fromRelease: release)) == nil)
+        precondition((try? CoD2xFiles.menus.extract(program)) == nil)
+        precondition(CoD2xFiles.releaseSize == 6_732_605 && CoD2xFiles.releaseURL.lastPathComponent == "CoD2x_1.4.7.1-test.3_windows.zip")
+        var changed = files
+        changed[2][34] ^= 1
+        for bad in [dll([files[0]]), dll(files + [files[0]]), dll(changed), Data(program.prefix(60))] {
+            precondition((try? menus.install(bad, home: home)) == nil)
+            precondition(!fm.fileExists(atPath: home.path))
+        }
+        let kept = home.appendingPathComponent("cod2x"), main = home.appendingPathComponent("main")
+        try fm.createDirectory(at: kept, withIntermediateDirectories: true)
+        try files[0].write(to: kept.appendingPathComponent(pins[0].name))
+        precondition(!menus.installed(home))
+        try menus.install(program, home: home)
+        precondition(menus.installed(home))
+        try fm.createDirectory(at: main, withIntermediateDirectories: true)
+        let conflict = main.appendingPathComponent(pins[2].name)
+        try Data([1]).write(to: conflict)
+        precondition(menus.prepare(.cod2x, home: home, dataPath: data.path) == .failed)
+        precondition((try? fm.contentsOfDirectory(atPath: main.path)) == [pins[2].name])
+        try fm.removeItem(at: conflict)
+        precondition(menus.prepare(.cod2x, home: home, dataPath: data.path) == .placed)
+        precondition(menus.prepare(.cod2x, home: home, dataPath: data.path) == .inPlace)
+        precondition(menus.prepare(.original, home: home, dataPath: data.path) == .removed)
+        precondition((try? fm.contentsOfDirectory(atPath: main.path)) == [])
+        try fm.removeItem(at: main)
+        try fm.createSymbolicLink(at: main, withDestinationURL: data.appendingPathComponent("main"))
+        precondition(menus.prepare(.cod2x, home: home, dataPath: data.path) == .failed && tree(data) == game)
+        try fm.removeItem(at: main)
+        try menus.remove(home)
+        precondition(!menus.installed(home) && tree(data) == game)
+#else
         let iwd = zip([("ui_mp/main.menu", Data("{ menuDef }".utf8), true), ("materials/radar_player_arrow", Data(repeating: 7, count: 130), false),
                        ("images/radar_player_arrow.iwi", Data(repeating: 1, count: 4096), true)])
         let other = zip([("readme.txt", Data("not CoD2x".utf8), false)])
@@ -818,6 +881,7 @@ import Foundation
         try CoD2xFiles.remove(home: home)
         precondition(!fm.fileExists(atPath: CoD2xFiles.stored(home: home).path) && !fm.fileExists(atPath: placed.path))
         precondition(CoD2xFiles.status(home: home, dataPath: data.path) == (false, "Not installed") && tree(data) == gameAgain)
+#endif
     }
     /// A small ZIP, each entry stored or raw-deflated (CRCs are left 0; neither reader checks them).
     static func zip(_ entries: [(name: String, data: Data, deflate: Bool)]) -> Data {

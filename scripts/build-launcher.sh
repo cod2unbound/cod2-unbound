@@ -10,6 +10,9 @@ if [[ ${sdk_version%%.*} -lt 26 ]]; then
     exit 1
 fi
 swift_flags=(-DCOD2_LIQUID_GLASS)
+if [[ ${COD2_CODX_147:-0} == 1 ]]; then
+    swift_flags+=(-DCOD2_CODX_147)
+fi
 clang=(/usr/bin/xcrun clang -target arm64-apple-macos26 -isysroot "$sdk" -fobjc-arc -DCOD2_X64=1 -DCOD2_CODX=1)
 "${clang[@]}" -c "$root/launcher/NativeSetup.m" -o "$out/NativeSetup.o"
 "${clang[@]}" -c "$root/src/platform/cod2x_native_shaders.m" -o "$out/NativeShaders.o"

@@ -1265,15 +1265,25 @@ enum CrashReporting {
 /// is only ever read.
 enum CoD2xFiles {
     /// The one release this build uses, pinned by size and SHA-256 next to its version. Never "latest".
+#if COD2_CODX_147
+    static let version = "1.4.7.1-test.3"
+#else
     static let version = "1.4.6.8"
+#endif
     /// The CoD2x version the bundled engine runs as and announces to servers: `COD2X_RELEASE` in
     /// src/PC/qcommon/cod2x.h, which CoreTests reads and compares. It is CoD2x's latest stable
     /// release, the same one whose menus and icons are downloaded.
     static let engineRelease = version
     static let engineTitle = "CoD2x \(engineRelease)"
+#if COD2_CODX_147
+    static let releaseURL = URL(string: "https://github.com/callofduty2x/CoD2x/releases/download/v\(version)/CoD2x_\(version)_windows.zip")!
+    static let releaseSize = 6_732_605
+    static let releaseSHA256 = "25669c06b3eba20a8abdff6aa0967fc3aafdd656d0b730e2460b3baad1e600a6"
+#else
     static let releaseURL = URL(string: "https://github.com/callofduty2x/CoD2x/releases/download/v1.4.6.8/CoD2x_1.4.6.8_windows.zip")!
     static let releaseSize = 2_577_745
     static let releaseSHA256 = "c33f52037e67eaa948746a93967d27d8c70ab58623abab48d07803600a6a8555"
+#endif
     /// The archive inside that release's mss32.dll, which tells it apart from a copy of another version.
     static let archiveSHA256 = "fcb20f972cea3ed57eb2479976626fbe34bc1a58cea2d626135e379b51c2fa16"
     static let archiveName = "iw_CoD2x_01.iwd"
@@ -1304,6 +1314,138 @@ enum CoD2xFiles {
     }
     static func message(_ error: Error) -> String { ((error as? Failure) ?? .save).errorDescription ?? "" }
 
+#if COD2_CODX_147
+    enum Placement: Equatable { case gameFolder, placed, inPlace, removed, none, failed }
+    struct Pin: Sendable {
+        let name: String
+        let size: Int
+        let hash: String
+        func matches(_ data: Data?) -> Bool {
+            guard let data, data.count == size else { return false }
+            return sha256(data) == hash
+        }
+    }
+    static let menus = MenuSet(pins: [
+        Pin(name: archiveName, size: 11907, hash: archiveSHA256),
+        Pin(name: "iw_CoD2x_02.iwd", size: 576953, hash: "6744682e5e2a03c9dc2c290c9650f4d03fe23966b6fc0c72acc39ba2ac19210c"),
+        Pin(name: "localized_CoD2x_01.iwd", size: 2118222, hash: "df720c0d8c64cd0ecfd291703a8d332e3ef347c61b49c5b4bd5de387241400ff")
+    ])
+    struct MenuSet: Sendable {
+        let pins: [Pin]
+        private static let lock = NSLock()
+
+        /// Locate each exact ZIP independently of DLL section order. Never use a path from the archive.
+        func extract(_ dll: Data) throws -> [Data] {
+            guard (64...dllLimit).contains(dll.count) else { throw Failure.noCoD2x }
+            let b = [UInt8](dll)
+            let pe = le32(b, 60)
+            guard le16(b, 0) == 0x5a4d, pe <= b.count - 4, le32(b, pe) == 0x4550 else { throw Failure.noCoD2x }
+            var result = [Data?](repeating: nil, count: pins.count)
+            var budget = archiveLimit
+            for i in 0...(b.count - 22) where b[i] == 0x50 && le32(b, i) == 0x06054b50 {
+                let start = i - le32(b, i + 12) - le32(b, i + 16)
+                let end = i + 22 + le16(b, i + 20)
+                guard start >= 0, end <= b.count, le32(b, start) == 0x04034b50,
+                      pins.contains(where: { $0.size == end - start }) else { continue }
+                budget -= end - start
+                guard budget >= 0 else { throw Failure.noCoD2x }
+                let candidate = Data(b[start..<end])
+                guard let index = pins.firstIndex(where: { $0.matches(candidate) }) else { continue }
+                guard result[index] == nil else { throw Failure.noCoD2x }
+                result[index] = candidate
+            }
+            return try result.map { guard let data = $0 else { throw Failure.noCoD2x }; return data }
+        }
+
+        private func folder(_ name: String, home: URL) throws -> URL {
+            let parent = home.resolvingSymlinksInPath().standardizedFileURL
+            let child = parent.appendingPathComponent(name)
+            guard (try? FileManager.default.destinationOfSymbolicLink(atPath: child.path)) == nil,
+                  child.resolvingSymlinksInPath().standardizedFileURL.path == child.path else { throw Failure.save }
+            return child
+        }
+
+        private func load(_ directory: URL) -> [Data]? {
+            let bytes = pins.compactMap { regularFile(directory.appendingPathComponent($0.name)) }
+            guard bytes.count == pins.count, zip(pins, bytes).allSatisfy({ $0.matches($1) }) else { return nil }
+            return bytes
+        }
+
+        /// Stage missing files first. Publish without replacing a preexisting file, even if it appeared
+        /// after validation. On failure roll back only links that this call created.
+        private func publish(_ bytes: [Data], to directory: URL) throws -> Placement {
+            var staged: [(URL, URL)] = [], linked: [(URL, URL)] = []
+            defer { for (temporary, _) in staged { unlink(temporary.path) } }
+            do {
+                for (pin, data) in zip(pins, bytes) {
+                    let target = directory.appendingPathComponent(pin.name)
+                    if pin.matches(regularFile(target)) { continue }
+                    let temporary = directory.appendingPathComponent("." + UUID().uuidString)
+                    try PrivateFile.write(data, to: temporary)
+                    staged.append((temporary, target))
+                }
+                for (temporary, target) in staged {
+                    guard link(temporary.path, target.path) == 0 else { throw Failure.save }
+                    linked.append((temporary, target))
+                }
+                guard load(directory) != nil else { throw Failure.save }
+                return staged.isEmpty ? .inPlace : .placed
+            } catch {
+                for (temporary, target) in linked {
+                    var a = stat(), b = stat()
+                    if lstat(temporary.path, &a) == 0, lstat(target.path, &b) == 0,
+                       a.st_dev == b.st_dev, a.st_ino == b.st_ino { unlink(target.path) }
+                }
+                throw Failure.save
+            }
+        }
+
+        func install(_ dll: Data, home: URL) throws {
+            let bytes = try extract(dll)
+            try Self.lock.withLock { _ = try publish(bytes, to: folder("cod2x", home: home)) }
+        }
+
+        func installed(_ home: URL) -> Bool {
+            Self.lock.withLock { (try? load(folder("cod2x", home: home))) != nil }
+        }
+
+        private func clear(_ directory: URL) throws -> Placement {
+            var removed = false
+            for pin in pins {
+                let target = directory.appendingPathComponent(pin.name)
+                guard pin.matches(regularFile(target)) else { continue }
+                guard unlink(target.path) == 0 else { throw Failure.remove }
+                removed = true
+            }
+            return removed ? .removed : .none
+        }
+
+        func remove(_ home: URL) throws {
+            try Self.lock.withLock {
+                _ = try clear(folder("main", home: home))
+                _ = try clear(folder("cod2x", home: home))
+            }
+        }
+
+        func prepare(_ engine: GameEngine, home: URL, dataPath: String) -> Placement {
+            guard !dataPath.isEmpty else { return .none }
+            do {
+                return try Self.lock.withLock {
+                    let main = try folder("main", home: home)
+                    let data = URL(fileURLWithPath: dataPath).appendingPathComponent("main").resolvingSymlinksInPath()
+                    guard main.path != data.standardizedFileURL.path else { return .none }
+                    if engine == .original { return try clear(main) }
+                    guard let bytes = load(try folder("cod2x", home: home)) else { return try clear(main) }
+                    return try publish(bytes, to: main)
+                }
+            } catch { return .failed }
+        }
+    }
+    static func status(home: URL, dataPath: String) -> (installed: Bool, message: String) {
+        menus.installed(home) ? (true, Message.installed) : (false, Message.notInstalled)
+    }
+
+#else
     static func stored(home: URL) -> URL { home.appendingPathComponent("cod2x").appendingPathComponent(archiveName) }
     static func placed(home: URL) -> URL { home.appendingPathComponent("main").appendingPathComponent(archiveName) }
     /// A Windows install with CoD2x already has the archive in the game data folder's main.
@@ -1316,6 +1458,7 @@ enum CoD2xFiles {
         return (false, inGameFolder(dataPath: dataPath) ? Message.gameFolder : Message.notInstalled)
     }
 
+#endif
     /// The release, fetched only when the player asks: a plain request in a private session (no cookies,
     /// cache or headers of ours), its size checked before it is read. The temporary file is deleted.
     static func download() async throws -> Data {
@@ -1328,6 +1471,24 @@ enum CoD2xFiles {
         guard (try? result.0.resourceValues(forKeys: [.fileSizeKey]).fileSize) == releaseSize else { throw Failure.mismatch }
         do { return try Data(contentsOf: result.0) } catch { throw Failure.download }
     }
+#if COD2_CODX_147
+    static func install(release zip: Data, home: URL) throws {
+        do { try menus.install(dll(fromRelease: zip), home: home) }
+        catch Failure.noCoD2x { throw Failure.mismatch }
+    }
+    static func install(folder: URL, home: URL) throws {
+        let file = folder.appendingPathComponent("mss32.dll")
+        guard let info = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]),
+              info.isRegularFile == true, info.isSymbolicLink != true, let size = info.fileSize, size <= dllLimit else { throw Failure.noCoD2x }
+        guard let data = try? Data(contentsOf: file) else { throw Failure.unreadable }
+        try menus.install(data, home: home)
+    }
+    static func remove(home: URL) throws { try menus.remove(home) }
+    static func prepare(for engine: GameEngine, home: URL, dataPath: String) -> Placement {
+        menus.prepare(engine, home: home, dataPath: dataPath)
+    }
+
+#else
     /// Keeps the archive from the release. The release and its mss32.dll stay in memory only.
     static func install(release zip: Data, home: URL, size: Int = releaseSize, sha256 expected: String = releaseSHA256) throws {
         let archive: Data
@@ -1383,6 +1544,7 @@ enum CoD2xFiles {
         }
     }
 
+#endif
     /// The release's mss32.dll, once the release matches its pinned size and SHA-256.
     static func dll(fromRelease zip: Data, size: Int = releaseSize, sha256 expected: String = releaseSHA256) throws -> Data {
         guard zip.count == size, sha256(zip) == expected else { throw Failure.mismatch }
@@ -1422,6 +1584,7 @@ enum CoD2xFiles {
         return dll
     }
 
+#if !COD2_CODX_147
     /// The engine's rule (Cod2x_IwdFromDll in cod2x_features.c): a Windows executable holding exactly one
     /// ZIP, found from its end-of-central-directory record, whose directory names CoD2x's main menu and
     /// radar arrow and expands to 64 MB at most. A stock Miles mss32.dll holds none.
@@ -1465,6 +1628,7 @@ enum CoD2xFiles {
         }
         return menu && arrow && expanded <= archiveLimit
     }
+#endif
     private static func le16(_ b: [UInt8], _ i: Int) -> Int { Int(b[i]) | Int(b[i + 1]) << 8 }
     private static func le32(_ b: [UInt8], _ i: Int) -> Int { le16(b, i) | le16(b, i + 2) << 16 }
     static func sha256(_ data: Data) -> String { SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() }
