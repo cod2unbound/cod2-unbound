@@ -8,6 +8,8 @@
 #include <time.h>
 #ifndef _WIN32
 #include <sys/file.h>
+#else
+#include <io.h>
 #endif
 #include <sys/stat.h>
 #include <unistd.h>
@@ -107,6 +109,33 @@ static int ValidMap(const char *s)
         if (s[i])
             return 0;
     return 1;
+}
+
+/* Some player folders do not support hard links. Keep both descriptors
+   open until the exclusive copy has been synced and read back in full. */
+static int CopyVerified(int source, int copy)
+{
+    struct stat st;
+    if (source < 0 || fstat(source, &st) || !S_ISREG(st.st_mode)) return 0;
+    unsigned char data[16384], check[sizeof(data)];
+    int count;
+    while ((count = read(source, data, sizeof(data))) > 0) {
+        for (int n = 0; n < count;) {
+            int sent = write(copy, data+n, count-n);
+            if (sent <= 0) return 0;
+            n += sent;
+        }
+    }
+    if (count < 0) return 0;
+#ifdef _WIN32
+    if (_commit(copy)) return 0;
+#else
+    if (fsync(copy)) return 0;
+#endif
+    if (lseek(source, 0, SEEK_SET) || lseek(copy, 0, SEEK_SET)) return 0;
+    while ((count = read(source, data, sizeof(data))) > 0)
+        if (read(copy, check, count) != count || memcmp(data, check, count)) return 0;
+    return !count && !read(copy, check, 1);
 }
 
 #if defined(_WIN32)
