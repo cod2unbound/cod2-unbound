@@ -1,6 +1,11 @@
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
 #include "imports.h"
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_data147.h"
+#include "PC/qcommon/cod2x.h"
+extern const dvar_t *Dvar_FindVar(const char *);
+#endif
 #include "cl_demo_control.h"
 #include "cl_demo_seek.h"
 #include "../qcommon/last_minute.h"
@@ -566,6 +571,13 @@ qboolean CL_GetServerCommand(int serverCommandNumber)
         Com_DPrintf("serverCommand: %i : %s\n", serverCommandNumber, s);
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (s[0] == 'S' && s[1] == ' ' && Cod2x_GameVersion() >= 7) {
+        CL_Cod2xDataReceive(s);
+        return 0;
+    }
+
+#endif
 restart:
     Cmd_TokenizeString(s);
     cmd = Cmd_Argv(0);
@@ -1474,6 +1486,14 @@ void CL_UpdateColor(void)
     Dvar_GetUnpackedColorByName("g_TeamColor_Axis", axisColor);
     axisColor[3] = 1.0f;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    const dvar_t *custom = Dvar_FindVar("cg_teamColorCustom");
+    if (custom && custom->current.enabled) {
+        Dvar_GetUnpackedColorByName("cg_teamColorAllies", alliesColor);
+        Dvar_GetUnpackedColorByName("cg_teamColorAxis", axisColor);
+        alliesColor[3] = axisColor[3] = 1;
+    }
+#endif
     RE->UpdateColor(alliesColor, axisColor);
 }
 

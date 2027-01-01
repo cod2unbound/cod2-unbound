@@ -653,6 +653,10 @@ void CL_ClearState(void)
     Bool cgameInitialized, cgameInitCalled, displayHUD, active;
     int keyCatchers;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    extern void CL_Cod2xDataReset(void);
+    CL_Cod2xDataReset();
+#endif
     cgameInitialized = clients[0].cgameInitialized;
     cgameInitCalled = clients[0].cgameInitCalled;
     keyCatchers = clients[0].keyCatchers;

@@ -17,6 +17,12 @@ static int ipHidden;
 
 void Cod2x_InitCompassControls(void)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    extern const dvar_t *Dvar_RegisterString(const char *, const char *, unsigned short);
+    Dvar_RegisterBool("cg_teamColorCustom", 0, 0x1001);
+    Dvar_RegisterString("cg_teamColorAllies", "0.5 0.5 1", 0x1001);
+    Dvar_RegisterString("cg_teamColorAxis", "1 0.5 0.5", 0x1001);
+#endif
     drawSpectatedName = Dvar_RegisterBool("cg_drawSpectatedPlayerName", 1, 0x1000);
     drawCompass = Dvar_RegisterBool("cg_drawCompass", 1, 0x1000);
     compassOffsetX = Dvar_RegisterFloat("cg_hudCompassOffsetX", 0, -640, 640, 0x1000);

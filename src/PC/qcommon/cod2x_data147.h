@@ -1,0 +1,17 @@
+#ifndef COD2X_DATA147_H
+#define COD2X_DATA147_H
+
+enum {
+    COD2X_DATA_BOARD, COD2X_DATA_PROGRESS, COD2X_DATA_FOOTER, COD2X_DATA_TABLE,
+    COD2X_DATA_ACTIONS, COD2X_DATA_ACTION_STATES, COD2X_DATA_TEAMS, COD2X_DATA_COLORS,
+    COD2X_DATA_HISTORY, COD2X_DATA_FIRST_SNAPSHOT, COD2X_DATA_COUNT = 19,
+    COD2X_DATA_LIMIT = 40000, COD2X_DATA_PART = 900,
+    COD2X_DATA_PARTS = (COD2X_DATA_LIMIT + COD2X_DATA_PART - 1) / COD2X_DATA_PART
+};
+
+void CL_Cod2xDataReset(void);
+int CL_Cod2xDataReceive(const char *command);
+const char *CL_Cod2xDataText(int channel, int *version);
+int CL_Cod2xPlayerColor(int slot, float *rgb);
+
+#endif
