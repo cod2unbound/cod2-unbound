@@ -1346,7 +1346,7 @@ void G_ShutdownGame(qboolean freeScripts)
     extern void SV_Cod2xShutdownColors(int complete);
     extern void G_Cod2xBoardShutdown(int complete);
     G_Cod2xBoardShutdown(level.savepersist == 0);
-    SV_Cod2xShutdownColors(freeScripts);
+    SV_Cod2xShutdownColors(level.savepersist == 0);
 #endif
     if (level.logFile) {
         G_LogPrintf("ShutdownGame:\n");
