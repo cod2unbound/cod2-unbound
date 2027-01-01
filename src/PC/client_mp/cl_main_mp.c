@@ -527,6 +527,7 @@ const char *CL_GetUsernameForLocalClient(int controllerIndex)
 
 #if defined(COD2_CODX_147) && COD2_CODX_147
 #include "PC/qcommon/cod2x_text147.h"
+#include "PC/qcommon/cod2x_data147.h"
 
 extern void Cod2x_LegacyName(const char *text, char *out, int size);
 
@@ -662,7 +663,6 @@ void CL_ClearState(void)
     int keyCatchers;
 
 #if defined(COD2_CODX_147) && COD2_CODX_147
-    extern void CL_Cod2xDataReset(void);
     CL_Cod2xDataReset();
 #endif
     cgameInitialized = clients[0].cgameInitialized;
@@ -1839,6 +1839,25 @@ FontHandle CL_RegisterFont(const char *fontName, int imageTrack)
     return re.RegisterFont(fontName, imageTrack);
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+static int demoNeedsScriptData;
+
+static void CL_WriteDemoDataPart(const char *command, void *ack)
+{
+    byte raw[1032] = {4, 0, 0, 0, 0}; /* svc_serverCommand, sequence zero */
+    byte packed[4 + sizeof(raw) * 8];
+    int length = (int)strlen(command) + 1;
+    memcpy(raw + 5, command, length);
+    raw[5 + length] = 7; /* svc_EOF */
+    memcpy(packed, ack, 4);
+    int size = 4 + MSG_WriteBitsCompress(raw, packed + 4, length + 6);
+    clientConnection_t *conn = &clientConnections[0];
+    FS_Write(&conn->serverMessageSequence, 4, conn->demofile);
+    FS_Write(&size, 4, conn->demofile);
+    FS_Write(packed, size, conn->demofile);
+}
+
+#endif
 void CL_WriteDemoMessage(msg_t *msg, int headerBytes)
 {
     clientConnection_t *cc = &clientConnections[0];
@@ -1846,6 +1865,12 @@ void CL_WriteDemoMessage(msg_t *msg, int headerBytes)
     int swlen;
     int len;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (demoNeedsScriptData && msg->cursize - headerBytes >= 4) {
+        demoNeedsScriptData = 0;
+        CL_Cod2xDataEmit(CL_WriteDemoDataPart, msg->data + headerBytes);
+    }
+#endif
     swlen = cc->serverMessageSequence;
     FS_Write(&swlen, 4, cc->demofile);
 
@@ -1909,6 +1934,9 @@ void CL_Record_f(void)
         return;
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    demoNeedsScriptData = Cod2x_GameVersion() >= 7;
+#endif
     conn->demorecording = 1;
     I_strncpyz(conn->demoName, demoName, sizeof(conn->demoName));
     conn->demowaiting = 1;

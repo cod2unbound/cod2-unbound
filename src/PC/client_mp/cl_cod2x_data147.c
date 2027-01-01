@@ -5,11 +5,8 @@
 
 /* Reliable S messages can interleave between channels. Keep a working copy
    separate from the published value until the last part has been checked. */
-typedef struct {
-    int version, base, pending, next, parts;
-    size_t size;
-    char text[COD2X_DATA_LIMIT + 1], delta[COD2X_DATA_LIMIT + 1];
-} DataChannel;
+#include <stdio.h>
+typedef Cod2xDataChannel DataChannel;
 
 static DataChannel channels[COD2X_DATA_COUNT];
 static char assembled[COD2X_DATA_LIMIT + 1];
@@ -165,7 +162,8 @@ int CL_Cod2xDataReceive(const char *s)
         return 0;
     }
     memcpy(data->delta + data->size, s, length + 1);
-    data->size += length;
+    data->length[part] = (unsigned short)length;
+    data->size += (int)length;
     if (++data->next != parts)
         return 0;
     data->parts = 0;
@@ -174,5 +172,43 @@ int CL_Cod2xDataReceive(const char *s)
     if (channel == COD2X_DATA_COLORS)
         ReadColors(data->text);
     return 1;
+}
+
+void CL_Cod2xDataSave(Cod2xDataState *state)
+{
+    memcpy(state->channel, channels, sizeof(channels));
+}
+
+void CL_Cod2xDataRestore(const Cod2xDataState *state)
+{
+    memcpy(channels, state->channel, sizeof(channels));
+    ReadColors(channels[COD2X_DATA_COLORS].text);
+}
+
+/* Full data is already escaped by the script format. Literal packets can
+   therefore establish a new base without a separate delta encoder. Replay
+   each unfinished piece with its original boundary for the next update. */
+void CL_Cod2xDataEmit(void (*emit)(const char *, void *), void *context)
+{
+    char packet[1024];
+    for (int i = 0; i < COD2X_DATA_COUNT; ++i) {
+        const DataChannel *data = channels + i;
+        if (data->version) {
+            int length = (int)strlen(data->text);
+            int count = length ? (length + COD2X_DATA_PART - 1) / COD2X_DATA_PART : 1;
+            for (int part = 0; part < count; ++part) {
+                snprintf(packet, sizeof(packet), "S %d 0 %d %d %d %.*s", i, data->version,
+                         part, count, COD2X_DATA_PART, data->text + part * COD2X_DATA_PART);
+                emit(packet, context);
+            }
+        }
+        int offset = 0;
+        for (int part = 0; data->parts && part < data->next; ++part) {
+            snprintf(packet, sizeof(packet), "S %d %d %d %d %d %.*s", i, data->base, data->pending,
+                     part, data->parts, (int)data->length[part], data->delta + offset);
+            emit(packet, context);
+            offset += data->length[part];
+        }
+    }
 }
 #endif

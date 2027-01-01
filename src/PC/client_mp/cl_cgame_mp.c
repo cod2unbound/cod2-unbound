@@ -572,10 +572,8 @@ qboolean CL_GetServerCommand(int serverCommandNumber)
     }
 
 #if defined(COD2_CODX_147) && COD2_CODX_147
-    if (s[0] == 'S' && s[1] == ' ' && Cod2x_GameVersion() >= 7) {
-        CL_Cod2xDataReceive(s);
-        return 0;
-    }
+    if (s[0] == 'S' && s[1] == ' ' && Cod2x_GameVersion() >= 7)
+        return 0; /* The packet reader already applied this update. */
 
 #endif
 restart:

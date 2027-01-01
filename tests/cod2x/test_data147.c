@@ -10,6 +10,17 @@ static void check(int channel, int expected, const char *text)
     assert(version == expected);
 }
 
+static Cod2xDataState checkpoint;
+static char baseline[12][1024];
+static int commands;
+
+static void keep(const char *command, void *unused)
+{
+    (void)unused;
+    assert(commands < 12 && strlen(command) < sizeof(*baseline));
+    strcpy(baseline[commands++], command);
+}
+
 int main(void)
 {
     float rgb[3];
@@ -47,8 +58,25 @@ int main(void)
     assert(CL_Cod2xPlayerColor(5, rgb) && rgb[0] == 1 && !rgb[1] && !rgb[2]);
     assert(!CL_Cod2xPlayerColor(7, rgb) && !CL_Cod2xPlayerColor(8, rgb));
     assert(!CL_Cod2xPlayerColor(64, rgb) && !CL_Cod2xPlayerColor(-1, rgb));
+    assert(!CL_Cod2xDataReceive("S 0 2 3 0 3 $"));
+    assert(!CL_Cod2xDataReceive("S 0 2 3 1 3 AE"));
+    CL_Cod2xDataSave(&checkpoint);
+    CL_Cod2xDataEmit(keep, NULL);
+    assert(commands == 5);
+    CL_Cod2xDataReset();
+    for (int i = 0; i < commands; ++i)
+        CL_Cod2xDataReceive(baseline[i]);
+    check(0, 2, "ABCx");
+    assert(CL_Cod2xDataReceive("S 0 2 3 2 3 y"));
+    check(0, 3, "ABCxy");
+    assert(CL_Cod2xPlayerColor(2, rgb));
     assert(CL_Cod2xDataReceive("S 7 0 2 0 1 "));
     assert(!CL_Cod2xPlayerColor(5, rgb));
+    CL_Cod2xDataRestore(&checkpoint);
+    assert(CL_Cod2xPlayerColor(5, rgb));
+    check(0, 2, "ABCx");
+    assert(CL_Cod2xDataReceive("S 0 2 3 2 3 z"));
+    check(0, 3, "ABCxz");
     CL_Cod2xDataReset();
     check(0, 0, "");
     puts("Revision 7 channel assembly, delta, bounds and player colours passed");

@@ -1,3 +1,6 @@
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_data147.h"
+#endif
 #include "PC/qcommon/port_debug.h"
 #if defined(COD2_CODX) && COD2_CODX
 #include "../qcommon/cod2x.h"
@@ -1694,6 +1697,12 @@ void CL_ParseServerMessage(msg_t *msg)
             int seq = MSG_ReadLong(&msgCompressed);
             char *str = MSG_ReadString(&msgCompressed);
             clientConnection_t *clc = (clientConnection_t *)*clc_ptr;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+            /* Sequence zero carries the channel baseline only in demos. */
+            if (str[0] == 'S' && str[1] == ' ' && Cod2x_GameVersion() >= 7 &&
+                ((seq == 0 && clc->demoplaying) || seq > clc->serverCommandSequence))
+                CL_Cod2xDataReceive(str);
+#endif
             if (seq <= clc->serverCommandSequence)
                 break;
 

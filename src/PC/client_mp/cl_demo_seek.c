@@ -7,6 +7,9 @@
 #include "PC/qcommon/demo_facts.h"
 #include "cl_demo_control.h"
 #include "cl_demo_places.h"
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_data147.h"
+#endif
 #include "cl_demo_seek.h"
 #include "PC/cgame_mp/cg_demo_bar.h"
 
@@ -109,6 +112,9 @@ typedef struct {
     char music[64];
     sndLevels_t levels;
     viewWeapon_t weapons[VIEW_WEAPONS];
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    Cod2xDataState scriptData;
+#endif
     int serverMessageSequence, serverCommandSequence, lastExecutedServerCommand;
     char serverCommands[128][1024];
     struct clSnapshot_t snap;
@@ -575,6 +581,9 @@ static void CL_DemoKeepPlace(demoPlace_t *place)
     SND_KeepLevels(&place->levels);
     CG_KeepViewWeapons(place->weapons);
     place->serverMessageSequence = conn->serverMessageSequence;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    CL_Cod2xDataSave(&place->scriptData);
+#endif
     place->serverCommandSequence = conn->serverCommandSequence;
     place->lastExecutedServerCommand = conn->lastExecutedServerCommand;
     memcpy(place->serverCommands, conn->serverCommands, sizeof(place->serverCommands));
@@ -612,6 +621,9 @@ static void CL_DemoReturnToPlace(const demoPlace_t *place)
 
     FS_Seek(conn->demofile, place->file, 2);
     conn->serverMessageSequence = place->serverMessageSequence;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    CL_Cod2xDataRestore(&place->scriptData);
+#endif
     conn->serverCommandSequence = place->serverCommandSequence;
     conn->lastExecutedServerCommand = place->lastExecutedServerCommand;
     memcpy(conn->serverCommands, place->serverCommands, sizeof(place->serverCommands));

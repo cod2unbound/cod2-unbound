@@ -9,6 +9,19 @@ enum {
     COD2X_DATA_PARTS = (COD2X_DATA_LIMIT + COD2X_DATA_PART - 1) / COD2X_DATA_PART
 };
 
+typedef struct {
+    int version, base, pending, next, parts, size;
+    unsigned short length[COD2X_DATA_PARTS];
+    char text[COD2X_DATA_LIMIT + 1], delta[COD2X_DATA_LIMIT + 1];
+} Cod2xDataChannel;
+
+typedef struct {
+    Cod2xDataChannel channel[COD2X_DATA_COUNT];
+} Cod2xDataState;
+
+void CL_Cod2xDataSave(Cod2xDataState *state);
+void CL_Cod2xDataRestore(const Cod2xDataState *state);
+void CL_Cod2xDataEmit(void (*emit)(const char *, void *), void *context);
 void CL_Cod2xDataReset(void);
 int CL_Cod2xDataReceive(const char *command);
 const char *CL_Cod2xDataText(int channel, int *version);
