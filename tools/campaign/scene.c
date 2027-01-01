@@ -166,6 +166,7 @@ static void DrawScene(const SpFrame *frame, void *ctx)
     SND_Update();
     if (view->mix && !view->restoring && s->tick && !SpMixInterval(s->tick,SP_TICK_MS))
         view->failed = 1;
+    if (!view->headless) SpOverlayTick(view->mission,s,view->list);
     if (view->restoring) {
         SpArmsDiscardBursts();
         return;

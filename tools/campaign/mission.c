@@ -549,6 +549,13 @@ static const char *Value(void)
         return "0000000000" "0000000000" "0000000000" "0000000000" "0000000000";
     return v ? v->value : "";
 }
+float SpCompassRange(void)
+{
+    const Setting *setting = FindSetting("cg_hudCompassMaxRange",0);
+    float range = setting && setting->value ? strtof(setting->value,NULL) : 0;
+    return isfinite(range) && range > 0 ? range : 1500;
+}
+
 static void GetCvar(void) { Scr_AddString(Value()); }
 static void GetCvarInt(void) { Scr_AddInt(atoi(Value())); }
 static void GetCvarFloat(void) { Scr_AddFloat(strtof(Value(), NULL)); }

@@ -314,6 +314,20 @@ int ActorVMTick(void)
     return 1;
 }
 
+int SpCompassAlly(SpId id)
+{
+    if (!vm.squad.nav) return 0;
+    SpSoldier *a = ActorFor(&vm.squad,id);
+    if (!a || a->agent.team != NAV_ALLY || vm.graph.world->bodies[id.slot].dead) return 0;
+    extern unsigned FindEntityId(int,int);
+    extern VariableUnion *GetVariableValueAddress(unsigned);
+    extern int GetVarType(unsigned);
+    unsigned field = MissionScriptVariable(FindEntityId(id.slot,0),"drawoncompass");
+    if (field && GetVarType(field) == 6) return GetVariableValueAddress(field)->intValue != 0;
+    const char *draw = SpRead(vm.graph.world->records+id.slot,"drawoncompass");
+    return !draw || atoi(draw) != 0;
+}
+
 int SpActorAiming(SpId id)
 {
     SpSoldier *a = ActorFor(&vm.squad,id);
