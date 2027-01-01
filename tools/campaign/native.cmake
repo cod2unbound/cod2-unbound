@@ -59,6 +59,26 @@ function(campaign_native_client)
     "${dir}/save_input.c" "${dir}/save_native.c")
   if(NOT EMSCRIPTEN)
     add_dependencies(campaign_client cod2_datagen campaign_controller campaign_menu campaign_progress)
+    # export-begin: app
+    set(assets "${CMAKE_SOURCE_DIR}/dotnet/CoD2Unbound.Windows/Assets")
+    set(mark "${assets}/mark-48.png")
+    if(APPLE)
+      set(mark "${assets}/mark-372.png")
+    endif()
+    set(icon "${CMAKE_BINARY_DIR}/campaign_icon.h")
+    add_custom_command(OUTPUT "${icon}"
+      COMMAND "${Python3_EXECUTABLE}" -B "${dir}/window_icon.py" "${mark}" "${icon}"
+      DEPENDS "${dir}/window_icon.py" "${mark}" VERBATIM)
+    target_sources(campaign_client PRIVATE "${icon}")
+    set_property(SOURCE "${dir}/scene.c" APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_BINARY_DIR}")
+    set_property(SOURCE "${dir}/scene.c" APPEND PROPERTY COMPILE_DEFINITIONS SP_WINDOW_ICON=1)
+    if(MINGW)
+      set(resource "${CMAKE_BINARY_DIR}/campaign_icon.rc")
+      file(GENERATE OUTPUT "${resource}" CONTENT "1 ICON \"${assets}/mark.ico\"\n")
+      set_property(SOURCE "${resource}" PROPERTY OBJECT_DEPENDS "${assets}/mark.ico")
+      target_sources(campaign_client PRIVATE "${resource}")
+    endif()
+    # export-end
   endif()
   foreach(prop INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS COMPILE_FEATURES
                LINK_OPTIONS LINK_LIBRARIES LINK_DIRECTORIES BUILD_RPATH)
