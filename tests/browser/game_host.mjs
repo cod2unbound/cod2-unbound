@@ -591,7 +591,7 @@ function gamePage({origin = 'https://game.example/', home = 'https://game.exampl
     CoD2GameHost:class { constructor(options) { made.push(options); } serverRunning(value) { running.push(value); } },
     CoD2HostPanel:class { constructor(options) { Object.assign(this, options); } show() {} }};
   const state = shell.slice(shell.indexOf('async function localServerState'), shell.indexOf('let connectionState = 0;'));
-  const start = runInNewContext('let localServerRunning = false, hostGeneration = 0;' + block + state +
+  const start = runInNewContext('const connection={get leaving(){return leavingPage;}}; let localServerRunning = false, hostGeneration = 0;' + block + state +
     '\n({prepareHosting, localServerState})', context);
   start.prepareHosting();
   return {made, running, lines, left, notes, told, context, start};
@@ -953,14 +953,16 @@ test('leaving from a card closes the game first, so that the profile is saved', 
 });
 
 test('a lost server shows its reason only to a player who was on it', () => {
-  const block = shell.slice(shell.indexOf('transport.onDisconnect ='), shell.indexOf('let touchCapture;'));
+  const block = readFileSync(new URL('../../src/web/game_start.js',import.meta.url),'utf8') + '\nGameStart';
   const run = overrides => {
     const cards = [], calls = [];
     const context = {voiceInput:{reset() {}}, stopBackgroundClock() {}, localServerRunning:false, failed:false, connectionState:8,
       joinedServer:'198.51.100.1:28961', endedServer:null, transport:{suspended:false, ending:'match'}, gameHost:undefined,
       requestDisconnect:leaving => calls.push(leaving), serverLink:address => 'link:' + address,
       cod2HostPanel:{serverEnded:(...card) => cards.push(card)}, ...overrides};
-    runInNewContext(block, context);
+    const {installConnection} = runInNewContext(block,{window:{addEventListener() {}},setTimeout:()=>0});
+    installConnection({...context,resetVoice(){},lostHost(){},serverEnded:(reason,address)=>cards.push([reason,'link:'+address]),
+      engine:{_cod2_web_connection_event:leaving=>calls.push(leaving),_Sys_WebFrame(){}}});
     context.transport.onDisconnect();
     return [calls.length, cards];
   };
@@ -976,8 +978,7 @@ test('the game page tells the panel about every change of the mouse, the connect
   for (const [from, to] of [['clientState: function', 'if (failed) return;'],
                             ["const revealingGame = overlay", 'canvas.focus()']])
     assert.match(shell.slice(shell.indexOf(from), shell.indexOf(to, shell.indexOf(from))), /cod2HostPanel\?\.show\(\)/);
-  assert.match(shell.slice(shell.indexOf('transport.onDisconnect ='), shell.indexOf('let touchCapture;')),
-    /if \(localServerRunning\) gameHost\?\.disconnected\(\)/);
+  assert.match(shell, /lostHost\(\) \{ gameHost\?\.disconnected\(\); \}/);
   assert.match(shell.slice(shell.indexOf('gameQuit() {'), shell.indexOf('archiveProgress:')),
     /cod2HostPanel\?\.remove\(\)[^]*transport\.close\(\)/);
   // A game that stopped by itself leaves no open match either.

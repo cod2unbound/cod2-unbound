@@ -465,7 +465,7 @@ function lifecycle(hidden = false, schedule = setTimeout, overrides = {}) {
   const shell = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
   const notice = {hidden:true};
   const stopped = [];
-  const handlers = shell.slice(shell.indexOf('let localServerRunning ='), shell.indexOf('let touchCapture;'));
+  const handlers = readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8') + '\n' + shell.slice(shell.indexOf('let localServerRunning ='), shell.indexOf('let touchCapture;'));
   const complete = shell.slice(shell.indexOf('connectionEventComplete:'), shell.indexOf('      renderFrame: frameMeter()'));
   const client = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
   const Module = runInNewContext(handlers + `
@@ -1212,4 +1212,23 @@ test('a player whose line broke comes back to the same place, and the game only 
   const tries = sockets.length;
   await pass(5000);
   assert.deepEqual([left.drops, sockets.length], [[], tries]);
+});
+
+test('a refused clock worker leaves a background match connected and can be tried again', async () => {
+  let tries=0;
+  const {transport,Module,events,frames} = lifecycle(true,setTimeout,{Worker:class {
+    constructor() { if (++tries === 1) throw Error('worker blocked'); }
+    postMessage() {}
+    terminate() {}
+  }});
+  const opened=transport.ensureRoute();
+  transport.socket.open();
+  await opened;
+  Module.clientState(8);
+  assert(transport.connected);
+  assert.equal(tries,1);
+  events.pageshow();
+  assert.equal(tries,2);
+  assert.deepEqual(frames,[]);
+  transport.close();
 });

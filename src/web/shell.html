@@ -1148,7 +1148,7 @@
         link:serverLink, notice:reloaded ? 'reloaded' : '', start:savedServer ? {listed:!!savedServer.server.listed} : null,
         names:savedServer?.server.names,
         changed({phase}) {
-          if (!leavingPage) {
+          if (!connection.leaving) {
             try { phase === 'open' ? sessionStorage.setItem(note, '1') : sessionStorage.removeItem(note); }
             catch { /* As above. */ }
           }
@@ -1188,7 +1188,7 @@
       if (!hostedHostRelay) {
         // A page that is being left ends its server too, and the launcher tells about that.
         const saved = globalThis.cod2HostedServer;
-        if (!leavingPage) {
+        if (!connection.leaving) {
           if (!running && saved?.ran && !saved.over && saved.broken?.map) serverStuck();
           else saved?.running(running);
         }
@@ -1246,86 +1246,23 @@
     // The one that just ended for this player. The game often hears of the end
     // before the relay says why.
     let endedServer;
-    let backgroundClock;
-    function stopBackgroundClock() {
-      backgroundClock?.terminate();
-      backgroundClock = null;
-    }
-    function needsBackgroundClock() {
-      return document.hidden && !failed && !transport.suspended && transport.connected &&
-        (transport.hosting || connectionState >= 3);
-    }
-    function enableBackgroundHost() {
-      if (!needsBackgroundClock()) { stopBackgroundClock(); return; }
-      if (backgroundClock) return;
-      backgroundClock = new Worker('host_clock.js');
-      backgroundClock.onmessage = event => {
-        if (event.target !== backgroundClock) return;
-        if (!needsBackgroundClock()) { stopBackgroundClock(); return; }
-        Module._Sys_WebFrame();
-      };
-      backgroundClock.postMessage(null);
-    }
-    let leavingPage = false;
-    let disconnectPending = false;
-    let retryDisconnectFrame = false;
-    let disconnectTimeout;
-    function requestDisconnect(leaving) {
-      // The pthread build queues a frame. Keep the existing socket usable
-      // until the engine has written its own final packets on that frame.
-      transport.suspended = true;
-      disconnectPending = retryDisconnectFrame = true;
-      // Release a stalled socket, but only the game thread can allow a new
-      // route. Otherwise a late disconnect could go to a different peer.
-      disconnectTimeout = setTimeout(() => transport.close(), 2000);
-      Module._cod2_web_connection_event(leaving ? 1 : 0);
-      Module._Sys_WebFrame();
-    }
-    function finishDisconnect() {
-      if (!disconnectPending) return;
-      clearTimeout(disconnectTimeout);
-      disconnectPending = retryDisconnectFrame = false;
-      transport.close();
-      transport.suspended = leavingPage || failed;
-    }
-    window.addEventListener('pageshow', () => {
-      leavingPage = false;
-      transport.suspended = disconnectPending || failed;
-      if (disconnectPending && !failed) Module._Sys_WebFrame();
-      enableBackgroundHost();
+    const connection = GameStart.installConnection({
+      transport,
+      get engine() { return Module; },
+      get connectionState() { return connectionState; },
+      get failed() { return failed; },
+      get localServerRunning() { return localServerRunning; },
+      get joinedServer() { return joinedServer; },
+      get endedServer() { return endedServer; },
+      set endedServer(server) { endedServer = server; },
+      leaveHosted() { globalThis.cod2HostedServer?.leave(); },
+      resetVoice() { voiceInput.reset(); },
+      routePlace() { return Module._cod2_web_route_place && UTF8ToString(Module._cod2_web_route_place()) || undefined; },
+      leaveHost() { gameHost?.leave(); },
+      lostHost() { gameHost?.disconnected(); },
+      serverEnded(reason, address) { globalThis.cod2HostPanel?.serverEnded(reason, serverLink(address)); }
     });
-    window.addEventListener('pagehide', event => {
-      if (leavingPage) return;
-      leavingPage = true;
-      // First, because Firefox can stop this function before its end.
-      globalThis.cod2HostedServer?.leave();
-      // Safari can freeze both the worker and our timeout in its back/forward
-      // cache. Give the local relay its own deadline for this match only.
-      if (event?.persisted) transport.workerHost?.leave();
-      voiceInput.reset();
-      stopBackgroundClock();
-      transport.leavePlace(Module._cod2_web_route_place && UTF8ToString(Module._cod2_web_route_place()) || undefined);
-      transport.suspended = true;
-      if (disconnectPending) { /* Its last packets are on their way. */ }
-      else if (!failed && connectionState >= 3 && transport.connected)
-        requestDisconnect(true);
-      else
-        transport.close();
-      gameHost?.leave();
-    });
-    transport.onDisconnect = () => {
-      voiceInput.reset();
-      stopBackgroundClock();
-      if (localServerRunning) gameHost?.disconnected();
-      // A listen server and its local player communicate through engine loopback.
-      if (!failed && !transport.suspended && connectionState >= 3 && !localServerRunning) {
-        requestDisconnect(false);
-        if (joinedServer) globalThis.cod2HostPanel?.serverEnded(transport.ending, serverLink(joinedServer));
-      } else if (!failed && !transport.suspended && !localServerRunning && connectionState < 3 && endedServer &&
-                 transport.ending !== 'offline' && performance.now() - endedServer.time < 5000)
-        globalThis.cod2HostPanel?.serverEnded(transport.ending, serverLink(endedServer.address));
-      endedServer = null;
-    };
+    const {stopBackgroundClock, enableBackgroundHost, finishDisconnect, backgroundFrameComplete} = connection;
 
     let touchCapture;
     function acceptsGameInput() { return started && !failed && overlay.style.display === 'none'; }
@@ -1345,14 +1282,7 @@
       noInitialRun: true,
       enableBackgroundHost,
       connectionEventComplete: finishDisconnect,
-      backgroundFrameComplete() {
-        Module.serverFrame?.();
-        // An older frame already past the event check can coalesce our wakeup.
-        if (retryDisconnectFrame) {
-          retryDisconnectFrame = false;
-          Module._Sys_WebFrame();
-        } else backgroundClock?.postMessage(null);
-      },
+      backgroundFrameComplete,
       prepareHosting,
       localServerState,
       hostRelayState,
@@ -1409,7 +1339,7 @@
         document.getElementById('hostError').hidden = true;
         document.getElementById('frameMeter').hidden = true;
         transport.suspended = true;
-        if (disconnectPending) finishDisconnect();
+        if (connection.pending) finishDisconnect();
         else transport.close();
         canvas.style.display = 'none';
         overlay.style.display = 'grid';

@@ -1,6 +1,115 @@
 // Generated from launcher/src/game/start.ts by launcher/scripts/build.mjs.
 var GameStart = (function(exports) {
 	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
+	// src/game/connection.ts
+	function installConnection(page) {
+		const { transport } = page;
+		let clock = null;
+		function stopBackgroundClock() {
+			clock?.terminate();
+			clock = null;
+		}
+		function needsClock() {
+			return document.hidden && !page.failed && !transport.suspended && transport.connected && (transport.hosting || page.connectionState >= 3);
+		}
+		function enableBackgroundHost() {
+			if (!needsClock()) {
+				stopBackgroundClock();
+				return;
+			}
+			if (clock) return;
+			try {
+				const worker = new Worker("host_clock.js");
+				clock = worker;
+				worker.onmessage = () => {
+					if (worker !== clock) return;
+					if (!needsClock()) {
+						stopBackgroundClock();
+						return;
+					}
+					page.engine._Sys_WebFrame();
+				};
+				worker.onerror = () => {
+					if (worker === clock) stopBackgroundClock();
+				};
+				worker.postMessage(null);
+			} catch {
+				stopBackgroundClock();
+			}
+		}
+		let leaving = false;
+		let pending = false;
+		let retryFrame = false;
+		let timer;
+		function requestDisconnect(exiting) {
+			transport.suspended = true;
+			pending = true;
+			retryFrame = true;
+			timer = setTimeout(() => transport.close(), 2e3);
+			page.engine._cod2_web_connection_event(exiting ? 1 : 0);
+			page.engine._Sys_WebFrame();
+		}
+		function finishDisconnect() {
+			if (!pending) return;
+			clearTimeout(timer);
+			pending = false;
+			retryFrame = false;
+			transport.close();
+			transport.suspended = leaving || page.failed;
+		}
+		function backgroundFrameComplete() {
+			page.engine.serverFrame?.();
+			if (retryFrame) {
+				retryFrame = false;
+				page.engine._Sys_WebFrame();
+			} else clock?.postMessage(null);
+		}
+		window.addEventListener("pageshow", () => {
+			leaving = false;
+			transport.suspended = pending || page.failed;
+			if (pending && !page.failed) page.engine._Sys_WebFrame();
+			enableBackgroundHost();
+		});
+		window.addEventListener("pagehide", (event) => {
+			if (leaving) return;
+			leaving = true;
+			page.leaveHosted();
+			if (event?.persisted) transport.workerHost?.leave();
+			page.resetVoice();
+			stopBackgroundClock();
+			transport.leavePlace(page.routePlace());
+			transport.suspended = true;
+			if (!pending) {
+				if (!page.failed && page.connectionState >= 3 && transport.connected) requestDisconnect(true);
+				else transport.close();
+			}
+			page.leaveHost();
+		});
+		transport.onDisconnect = () => {
+			page.resetVoice();
+			stopBackgroundClock();
+			if (page.localServerRunning) page.lostHost();
+			if (!page.failed && !transport.suspended && !page.localServerRunning) {
+				if (page.connectionState >= 3) {
+					requestDisconnect(false);
+					if (page.joinedServer) page.serverEnded(transport.ending, page.joinedServer);
+				} else if (page.endedServer && transport.ending !== "offline" && performance.now() - page.endedServer.time < 5e3) page.serverEnded(transport.ending, page.endedServer.address);
+			}
+			page.endedServer = void 0;
+		};
+		return {
+			get leaving() {
+				return leaving;
+			},
+			get pending() {
+				return pending;
+			},
+			stopBackgroundClock,
+			enableBackgroundHost,
+			finishDisconnect,
+			backgroundFrameComplete
+		};
+	}
 	// src/game/input.ts
 	function control(id) {
 		const element = document.getElementById(id);
@@ -627,6 +736,7 @@ var GameStart = (function(exports) {
 	}
 	exports.acquireHome = acquireHome;
 	exports.currentBuild = currentBuild;
+	exports.installConnection = installConnection;
 	exports.installInput = installInput;
 	exports.loadEngine = loadEngine;
 	exports.mountHome = mountHome;
