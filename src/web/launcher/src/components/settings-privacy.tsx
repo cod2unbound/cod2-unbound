@@ -1,3 +1,4 @@
+import { sharesTranslations, shareTranslations } from "@/lib/translations"
 import { LockIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 
@@ -20,6 +21,42 @@ import { reportsKept } from "@/lib/session-log.ts"
 import { privacyAddress } from "@/lib/sites.ts"
 import { useStore } from "@/lib/use-store"
 import { savingWords } from "@/lib/storage-words.ts"
+
+function TranslationChoice({ privacyProblem }: { privacyProblem: string }) {
+  const [yes, setYes] = useState(() => sharesTranslations())
+  const [problem, setProblem] = useState("")
+  const change = (on: boolean) => {
+    try {
+      shareTranslations(on)
+      setProblem("")
+    } catch {
+      setProblem("Couldn’t save your choice. Check your browser storage and try again.")
+    }
+    setYes(sharesTranslations())
+  }
+  return (
+    <Section title="CoD2x">
+      <Group>
+        <Row
+          title="Share game translations with CoD2x"
+          detail="CoD2x receives your game and browser languages, the CoD2x version, an ID for this installation and an ID for this browser. It also receives the names of your language archives and files. If CoD2x requests missing translations or fonts, this browser sends those files to help support your language. You can turn sharing off at any time. This choice is separate from crash reports."
+        >
+          <Switch
+            className={switchLook}
+            aria-label="Share game translations with CoD2x"
+            checked={yes}
+            onCheckedChange={change}
+          />
+        </Row>
+      </Group>
+      {(problem || privacyProblem) && (
+        <p role="alert" className="m-0 px-1.5 t-help text-negative">
+          {problem || privacyProblem}
+        </p>
+      )}
+    </Section>
+  )
+}
 
 export function Privacy({ launcher }: { launcher: Launcher }) {
   const { settings, playerKey, usage, crashes } = launcher
@@ -189,10 +226,14 @@ export function Privacy({ launcher }: { launcher: Launcher }) {
           )}
         </Group>
       </Section>
-      {problem && (
-        <p role="alert" className="m-0 px-1.5 t-help text-negative">
-          {problem}
-        </p>
+      {COD2_CODX_147 ? (
+        <TranslationChoice privacyProblem={problem} />
+      ) : (
+        problem && (
+          <p role="alert" className="m-0 px-1.5 t-help text-negative">
+            {problem}
+          </p>
+        )
       )}
       <Section
         title="In this browser"
