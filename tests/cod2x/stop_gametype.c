@@ -31,6 +31,11 @@ static client_t hostClients[64];
 static gclient_t gameClients[64];
 static int destroyedEntities, destroyedScripts, stopped, clearedReturns, matchEnds, persisted, gameplayStarts;
 static int freedPersistentClients, scriptShutdownComplete;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+void G_Cod2xScoreHistoryClear(void) {}
+void G_Cod2xBoardShutdown(int complete) { assert(complete == !level.savepersist); }
+void SV_Cod2xShutdownColors(int complete) { assert(complete == !level.savepersist); }
+#endif
 static int scriptActive = 1, optionalCallback = 1, optionalLookups;
 static char cmdName[32] = "map", cmdMap[64] = "fixture", cmdMarker[64], spawnedMap[64];
 int cmd_wait;
