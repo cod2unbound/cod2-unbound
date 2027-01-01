@@ -694,7 +694,7 @@ void Cod2xNative_EndUserWait(void)
 #if defined(COD2_CODX_147) && COD2_CODX_147
 #include <mmsystem.h>
 #include "win_cod2x_timer147.inc"
-
+#include "win_cod2x_cpu147.inc"
 #endif
 void Cod2xNative_Init(void)
 {
@@ -703,6 +703,7 @@ void Cod2xNative_Init(void)
     Win_Cod2xNameThread(GetCurrentThread(), L"CoD2 MainThread");
 #if defined(COD2_CODX_147) && COD2_CODX_147
     Win_Cod2xTimerInit();
+    Win_Cod2xCpuInit();
 #endif
     Win_Cod2xDiagnosticCleanup();
     Win_Cod2xModulesInit();
@@ -721,6 +722,7 @@ void Cod2xNative_Frame(void)
 {
 #if defined(COD2_CODX_147) && COD2_CODX_147
     Win_Cod2xTimerFrame();
+    Win_Cod2xCpuFrame();
 #endif
     Win_Cod2xFrameBegin();
     Cod2xNative_Heartbeat();
@@ -740,6 +742,7 @@ void Cod2xNative_FrameDone(void)
 void Cod2xNative_Shutdown(void)
 {
 #if defined(COD2_CODX_147) && COD2_CODX_147
+    Win_Cod2xCpuStop();
     Win_Cod2xTimerApply(0);
 #endif
     if (watchThread) {

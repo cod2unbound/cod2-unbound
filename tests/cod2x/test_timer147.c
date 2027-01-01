@@ -51,8 +51,28 @@ static void *GetProcAddress(HMODULE module, const char *name)
 }
 #include "win32/win_cod2x_timer147.inc"
 
+#include "win32/win_cod2x_cores147.h"
+static void TestCores(void)
+{
+    uint64_t top = UINT64_C(1)<<63, mask[4];
+    ProcessorCore147 cores[] = {{3,2},{12,2},{16,0},{top,0}};
+    Win_Cod2xMasks(cores,4,top|31,mask);
+    assert(mask[0] == (top|31) && mask[1] == 15 && mask[2] == (top|21) && mask[3] == 5);
+    Win_Cod2xMasks(cores,4,15,mask);
+    assert(!mask[1] && mask[2] == 5 && !mask[3]);
+    Win_Cod2xMasks(cores,4,21,mask);
+    assert(mask[1] == 5 && !mask[2] && !mask[3]);
+    Win_Cod2xMasks(cores,2,31,mask);
+    assert(mask[0] == 31 && !mask[1] && !mask[2] && !mask[3]);
+    assert(Win_Cod2xElapsedUs(UINT64_C(500000000000123),10000000) == UINT64_C(50000000000012));
+    assert(!Win_Cod2xElapsedUs(1,0));
+    assert(Win_Cod2xBehind(100,101) && !Win_Cod2xBehind(1,UINT32_MAX));
+    assert(!Win_Cod2xBehind(UINT32_MAX,0));
+}
+
 int main(void)
 {
+    TestCores();
     float requested, actual;
     enabled = 1; value = .5f;
     Win_Cod2xTimerInit();

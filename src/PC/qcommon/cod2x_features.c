@@ -357,6 +357,10 @@ void Cod2x_FeaturesInit(void)
 #if COD2_WINDOWS_NATIVE
     Dvar_RegisterBool("com_timerResolution", 1, 0x1001);
     Dvar_RegisterFloat("com_timerResolutionValue", .5f, .5f, 16, 0x1001);
+    Dvar_RegisterInt("com_affinity", 0, 0, 3, 0x1001);
+    Dvar_RegisterInt("com_priority", 0, 0, 2, 0x1001);
+    Dvar_RegisterInt("com_frameSleepType", 0, 0, 2, 0x1001);
+    Dvar_RegisterInt("ui_fpstune", 0, 0, 3, 0);
 #endif
 #endif
     CG_Cod2xSpectatorInit();
@@ -376,12 +380,16 @@ void Cod2x_FeaturesInit(void)
     Cmd_AddCommand("increase", Cod2x_IncreaseDecrease_f);
     Cmd_AddCommand("decrease", Cod2x_IncreaseDecrease_f);
     Cod2x_RegisterProcessedList();
+#if !defined(COD2_CODX_147) || !COD2_CODX_147 || !COD2_WINDOWS_NATIVE || defined(DEDICATED)
     Dvar_RegisterBool("com_autoaffinity", 1, 0x1001);
     Cod2x_AutoAffinity();
+#endif
     /* CoD2x 1.4.6.8 drawing.cpp. */
     printDoubleColors = Dvar_RegisterBool("con_printDoubleColors", 1, 0x1000);
     /* Windows 1.3's window code, registered again by CoD2x 1.4.6.8 window.cpp: archived, off. */
+#if !defined(COD2_CODX_147) || !COD2_CODX_147 || !COD2_WINDOWS_NATIVE || defined(DEDICATED)
     autoPriority = Dvar_RegisterBool("r_autopriority", 0, 0x1001);
+#endif
 #if defined(__APPLE__)
     /* CoD2x 1.4.6.8 affinity.cpp's name for com_autoaffinity: -1 every core, 0 off, or a count
        of cores. macOS has no process CPU affinity, so a config that sets it is accepted and

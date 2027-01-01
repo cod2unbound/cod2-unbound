@@ -2361,7 +2361,15 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
         rawMsec = com_frameTime - com_lastFrameTime;
         if (rawMsec < minMsec)
 #if COD2_WINDOWS_NATIVE
+#if defined(COD2_CODX_147) && COD2_CODX_147 && !defined(DEDICATED)
+        {
+            extern int Win_Cod2xWaitTick(void);
+            if (!Win_Cod2xWaitTick())
+                NET_Sleep(0);
+        }
+#else
             NET_Sleep(0);
+#endif
 #elif COD2_APPLE_SDK && defined(DEDICATED)
             NET_Sleep(minMsec - rawMsec);
 #elif COD2_APPLE_SDK
