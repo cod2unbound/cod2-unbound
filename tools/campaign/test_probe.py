@@ -99,9 +99,17 @@ class ScriptTests(unittest.TestCase):
                 binary.touch(mode=0o700)
             if sys.platform == 'win32':
                 args[args.index('--client')+1] += '.exe'
-            self.assertEqual(read()['state'], 'missing')
+            # All archives are present. An invalid archive, a failed worker
+            # or a read-only profile cannot be fixed by browsing for them.
+            self.assertEqual(read()['state'], 'unavailable')
             with patch.object(play.progress, 'stock'), patch.object(play.window, 'Campaign') as factory:
+                for error in (PermissionError('read only'), FileNotFoundError('worker')):
+                    factory.side_effect = error
+                    self.assertEqual(read()['state'], 'unavailable')
+                factory.side_effect = None
                 menu = factory.return_value
+                menu.launcher_status.side_effect = PermissionError('worker')
+                self.assertEqual(read()['state'], 'unavailable')
                 menu.launcher_status.side_effect = ValueError('invalid version')
                 self.assertEqual(read()['state'], 'damaged')
                 menu.launcher_status.side_effect = None

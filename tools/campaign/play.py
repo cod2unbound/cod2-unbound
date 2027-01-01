@@ -279,7 +279,11 @@ def run_client(cmd, home, payload, env, **options):
 def launcher_status(game, client, workers, profile):
     """Report one bounded object. Never send paths or diagnostics to the UI."""
     try:
-        if not all((game/'main'/f'iw_{number:02}.iwd').is_file() for number in range(16)):
+        try:
+            if not all(stat.S_ISREG((game/'main'/f'iw_{number:02}.iwd').stat().st_mode)
+                       for number in range(16)):
+                return dict(version=1, state='missing')
+        except (FileNotFoundError, NotADirectoryError):
             return dict(version=1, state='missing')
         suffix = '.exe' if sys.platform == 'win32' else ''
         binaries = [client, workers/('campaign_menu'+suffix), workers/('campaign_progress'+suffix)]
@@ -293,13 +297,13 @@ def launcher_status(game, client, workers, profile):
     except (FileExistsError, NotADirectoryError):
         # A file may occupy the profile path or one of its parents.
         return dict(version=1, state='damaged')
-    except (OSError, KeyError, ValueError, zipfile.BadZipFile, StopIteration):
-        return dict(version=1, state='missing')
-    except subprocess.TimeoutExpired:
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile, StopIteration, subprocess.TimeoutExpired):
         return dict(version=1, state='unavailable')
     try:
         return campaign.launcher_status(words)
-    except (OSError, KeyError, ValueError, subprocess.TimeoutExpired):
+    except (OSError, subprocess.TimeoutExpired):
+        return dict(version=1, state='unavailable')
+    except (KeyError, ValueError):
         return dict(version=1, state='damaged')
 
 
