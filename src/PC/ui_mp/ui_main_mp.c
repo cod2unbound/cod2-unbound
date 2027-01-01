@@ -1784,7 +1784,16 @@ qboolean UI_IsFullscreen(void)
 
 static int UI_ReadableSizeFraction(int value, unsigned int mask, int shift)
 {
+#if COD2_RECONCILED
     return (int)(((value & mask) * 100ULL) >> shift);
+#else
+    int product = (int)((unsigned int)(value & (int)mask) * 100u);
+
+    if (product < 0)
+        product += (int)mask;
+
+    return product >> shift;
+#endif
 }
 
 static void __attribute_regparm__(3) UI_ReadableSize(char *buf, int bufsize, int value)
@@ -4946,7 +4955,11 @@ static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, 
         UI_DrawText(UI_SafeTranslateString(xferText), 64, font, 24.0f, yXfer, 0, 0, scale, ltGrey, 3);
 
         if (downloadSize > 0)
+#if COD2_RECONCILED
             text = va("%s (%lld%%)", downloadName, (long long)downloadCount * 100 / downloadSize);
+#else
+            text = va("%s (%d%%)", downloadName, downloadCount * 100 / downloadSize);
+#endif
         else
             text = downloadName;
 
@@ -4985,7 +4998,11 @@ static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, 
                 int dlCountK = downloadCount >> 10;
                 int dlSizeK;
                 int timeleft;
+#if COD2_RECONCILED
                 long long sum;
+#else
+                int sum;
+#endif
                 int ti;
                 int curTle = tleIndex;
 
@@ -4994,7 +5011,11 @@ static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, 
                 else
                     dlSizeK = downloadSize >> 10;
 
+#if COD2_RECONCILED
                 tleEstimates[curTle] = totalSec - (int)((long long)dlCountK * totalSec / dlSizeK);
+#else
+                tleEstimates[curTle] = totalSec - (dlCountK * totalSec / dlSizeK);
+#endif
 
                 {
                     int nextIdx = curTle + 1;
@@ -5004,7 +5025,7 @@ static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, 
                 sum = 0;
                 for (ti = 0; ti < 80; ti++)
                     sum += tleEstimates[ti];
-                timeleft = (int)(sum / 80);
+                timeleft = sum / 80;
 
                 if (timeleft > 3600) {
 
