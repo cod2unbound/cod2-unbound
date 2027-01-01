@@ -2,6 +2,7 @@
    including line endings, for every row the player has not changed. */
 #include <time.h>
 #include "PC/qcommon/com_fileaccess.h"
+extern void Sys_RevealLocalFile(const char *path, int recording);
 extern Bool Com_HasPlayerProfile(void);
 extern int Com_BuildPlayerProfilePath(char *, int, const char *, ...);
 extern const dvar_t *fs_homepath;
@@ -528,7 +529,9 @@ void UI_Cod2xProfileCommand(displayContextDef_t *dc, const char *action, const c
         if (!profile.lines)
             return;
         ProfileLine *line = profile.selected >= 0 ? profile.lines+profile.selected : NULL;
-        if (!strcmp(action, "view") && *arg >= '0' && *arg <= '2' && !arg[1]) {
+        if (!strcmp(action, "folder")) {
+            Sys_RevealLocalFile(profile.path, 0);
+        } else if (!strcmp(action, "view") && *arg >= '0' && *arg <= '2' && !arg[1]) {
             Dvar_SetFromStringByName("ui_configView", arg);
             ProfileFilter();
         } else if (!strcmp(action, "toggle") && line &&

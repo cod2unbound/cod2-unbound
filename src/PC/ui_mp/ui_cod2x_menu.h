@@ -9,6 +9,12 @@
    where the game's own behaviour ends; nothing here runs with the switch off. */
 
 void UI_Cod2xEchoText(const char *input, char *out, int size);
+void UI_Cod2xRecordingsInit(void);
+void UI_Cod2xRecordingsFrame(displayContextDef_t *dc);
+int UI_Cod2xRecordingCount(void);
+const char *UI_Cod2xRecordingCell(int row, int column);
+void UI_Cod2xRecordingSelect(int row);
+void UI_Cod2xRecordingCommand(displayContextDef_t *dc, const char *action, const char *arg);
 void UI_Cod2xProfileInit(void);
 int UI_Cod2xProfileCount(displayContextDef_t *dc);
 void UI_Cod2xProfileSelect(int row);

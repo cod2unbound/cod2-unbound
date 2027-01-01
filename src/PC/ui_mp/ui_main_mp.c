@@ -543,6 +543,15 @@ static void UI_JoinFrame(void)
 }
 
 #endif
+static void UI_Recording_f(void)
+{
+    extern char *Cmd_Argv(int);
+    char action[32], arg[16];
+    I_strncpyz(action, Cmd_Argv(1), sizeof(action));
+    I_strncpyz(arg, Cmd_Argv(2), sizeof(arg));
+    UI_Cod2xRecordingCommand(&uiInfo->uiDC, action, arg);
+}
+
 static void UI_ProfileEditor_f(void)
 {
     extern char *Cmd_Argv(int);
@@ -565,6 +574,9 @@ static void UI_InitOptions147(void)
     UI_Cod2xCursorInit();
     UI_Cod2xBindInit();
     UI_Cod2xProfileInit();
+    UI_Cod2xRecordingsInit();
+    Cmd_RemoveCommand("demo_browser");
+    Cmd_AddCommand("demo_browser", UI_Recording_f);
     Dvar_RegisterString_mac("ui_browserFilterText", "", 0);
     Cmd_RemoveCommand("config_editor");
     Cmd_AddCommand("config_editor", UI_ProfileEditor_f);
@@ -582,6 +594,7 @@ void UI_Shutdown(void)
     Cmd_RemoveCommand("colorpicker_cancel");
     Cmd_RemoveCommand("custom_binds");
     Cmd_RemoveCommand("config_editor");
+    Cmd_RemoveCommand("demo_browser");
     UI_Cod2xForgetMenu(NULL);
 #endif
     Menus_CloseAll(&uiInfo->uiDC);
@@ -1263,6 +1276,10 @@ static int __attribute_regparm__(2) UI_GetServerStatusInfo(const char *serverAdd
 void UI_FeederSelection(float feederID, int index)
 {
 #if defined(COD2_CODX_147) && COD2_CODX_147
+    if (feederID == 50.0f) {
+        UI_Cod2xRecordingSelect(index);
+        return;
+    }
     if (feederID == 51.0f) {
         UI_Cod2xBindSelect(index);
         return;
@@ -2841,6 +2858,8 @@ const char *UI_FeederItemText(float feederID, int index, int column, MaterialHan
 {
     *handle = 0;
 #if defined(COD2_CODX_147) && COD2_CODX_147
+    if (feederID == 50.0f)
+        return UI_Cod2xRecordingCell(index, column);
     if (feederID == 51.0f)
         return UI_Cod2xBindCell(index, column);
     if (feederID == 52.0f)
@@ -3907,6 +3926,7 @@ void UI_Refresh(void)
 
 #if defined(COD2_CODX_147) && COD2_CODX_147
     UI_JoinFrame();
+    UI_Cod2xRecordingsFrame(&uiInfo->uiDC);
 #endif
     Menu_PaintAll(&uiInfo->uiDC);
 
@@ -4985,6 +5005,8 @@ void UI_RunMenuScript(const char **args)
 int UI_FeederCount(float feederID)
 {
 #if defined(COD2_CODX_147) && COD2_CODX_147
+    if (feederID == 50.0f)
+        return UI_Cod2xRecordingCount();
     if (feederID == 51.0f)
         return UI_Cod2xBindCount();
     if (feederID == 52.0f)

@@ -7,6 +7,16 @@
 #include "macos_console.h"
 #endif
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+void Sys_RevealLocalFile(const char *path, int recording)
+{
+    (void)recording;
+    NSString *name = [NSFileManager.defaultManager stringWithFileSystemRepresentation:path length:strlen(path)];
+    if (name)
+        [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[[NSURL fileURLWithPath:name]]];
+}
+
+#endif
 /* Leaving exclusive fullscreen puts the window, now as large as the desktop, on top
  * of the app the player went to. That app stays in front; the game waits behind it. */
 void MacWindow_StepBehind(SDL_Window *window)

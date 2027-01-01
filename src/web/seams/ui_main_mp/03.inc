@@ -148,6 +148,10 @@ static void UI_UpdateServerCount(void)
 void UI_FeederSelection(float feederID, int index)
 {
 #if defined(COD2_CODX_147) && COD2_CODX_147
+    if (feederID == 50.0f) {
+        UI_Cod2xRecordingSelect(index);
+        return;
+    }
     if (feederID == 51.0f) {
         UI_Cod2xBindSelect(index);
         return;
@@ -733,6 +737,8 @@ static void UI_BuildServerDisplayList(qboolean force)
 int UI_FeederCount(float feederID)
 {
 #if defined(COD2_CODX_147) && COD2_CODX_147
+    if (feederID == 50.0f)
+        return UI_Cod2xRecordingCount();
     if (feederID == 51.0f)
         return UI_Cod2xBindCount();
     if (feederID == 52.0f)

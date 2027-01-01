@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include "ui_cod2x_binds147.inc"
 #include "ui_cod2x_config147.inc"
+#include "ui_cod2x_demos147.inc"
 extern void UI_FillRect(float, float, float, float, int, int, const vec_t *);
 extern void UI_DrawRect(float, float, float, float, int, int, float, const vec_t *);
 extern int UI_TextWidth(const char *, int, FontHandle, float);
@@ -43,6 +44,12 @@ void UI_Cod2xForgetMenu(menuDef_t *menu)
         ProfileClose();
     else if (menu == profile.dialog)
         profile.dialog = NULL;
+    if (!menu || InMenu(menu, "cod2x_demos"))
+        RecordingClose();
+    else if (menu == library147.dialog) {
+        library147.dialog = NULL;
+        library147.pending = -1;
+    }
     if (!menu || menu == binds.dialog) {
         binds.dialog = NULL;
         binds.capture = 0;
@@ -247,6 +254,10 @@ qboolean UI_Cod2xControlKey(displayContextDef_t *dc, menuDef_t *menu, int key, q
     }
     if (!menu || menu != Menu_GetFocused(dc))
         return 0;
+    if (!g_editingField && InMenu(menu, "cod2x_demos") && (key == KEY_ENTER || key == KEY_DEL)) {
+        UI_Cod2xRecordingCommand(dc, key == KEY_ENTER ? "play" : "delete", "");
+        return 1;
+    }
     if (key == KEY_ESCAPE && menu == picker.popup)
         UI_Cod2xCancelColor();
     for (unsigned i = 0; i < 64; ++i) {
@@ -464,7 +475,7 @@ static void NamePreview(itemDef_t *item, FontHandle font, const float *color)
 qboolean UI_Cod2xControlPaint(displayContextDef_t *dc, itemDef_t *item, FontHandle font, const float *color)
 {
     int id = item->window.ownerDraw;
-    if ((id < 404 || id > 408) && (id < 411 || id > 414) && id != 501 && (id < 503 || id > 505))
+    if ((id < 404 || id > 414) && id != 501 && (id < 503 || id > 505))
         return 0;
     const rectDef_t *r = item->window.rect;
     if (!(r->w > 0 && r->h > 0) || !item->parent)
@@ -500,6 +511,10 @@ qboolean UI_Cod2xControlPaint(displayContextDef_t *dc, itemDef_t *item, FontHand
         else
             PanelFormat(info, sizeof(info), item->dvar ? Dvar_GetVariantString(item->dvar) : item->text ? item->text : "");
         PanelDraw(state, item, font, color, info);
+        return 1;
+    }
+    if (id == 409 || id == 410) {
+        PanelDraw(state, item, font, color, RecordingDetails(id == 410));
         return 1;
     }
     if (id == 413 || id == 414) {

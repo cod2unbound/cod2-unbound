@@ -658,6 +658,167 @@ static void checkProfileFile(const char *path, const char *expected)
     assert(!memcmp(buffer, expected, strlen(expected)) && !fclose(f));
 }
 
+#include "PC/qcommon/demo_facts.h"
+#include <dirent.h>
+#include <sys/stat.h>
+#include <unistd.h>
+const dvar_t *fs_basepath = &testRoot;
+static char playback[1024], revealed[1024];
+static int recordingBusy;
+int CL_RecordingBusy147(void) { return recordingBusy; }
+void Sys_RevealLocalFile(const char *path, int recording)
+{
+    assert(recording == (strstr(path, ".dm_1") != NULL));
+    snprintf(revealed, sizeof(revealed), "%s", path);
+}
+
+void CL_PlayRecording147(const char *path, const char *relative)
+{
+    assert(!strcmp(relative, "a; quit.dm_1"));
+    snprintf(playback, sizeof(playback), "%s", path);
+}
+char **Sys_ListFiles(const char *path, const char *ext, const char *filter, int *n, qboolean sub)
+{
+    DIR *dir = opendir(path);
+    *n = 0;
+    if (!dir)
+        return NULL;
+    char **list = calloc(32, sizeof(char *));
+    struct dirent *entry;
+    while ((entry = readdir(dir))) {
+        if ((entry->d_type == DT_DIR) != sub)
+            continue;
+        assert(*n < 31);
+        list[(*n)++] = strdup(entry->d_name);
+    }
+    closedir(dir);
+    return list;
+}
+void Sys_FreeFileList(char **list)
+{
+    for (int i = 0; list[i]; ++i)
+        free(list[i]);
+    free(list);
+}
+demoFacts_t *DemoFacts_Open(demoRead_t read, void *ctx)
+{
+    static demoPart_t part = {.map = "mp_test", .recorder = -1};
+    demoFacts_t *f = calloc(1, sizeof(*f));
+    char c;
+    if (read(ctx, &c, 1) == 1 && c == 'a') {
+        f->partCount = 1;
+        f->parts = &part;
+        f->length = 62000;
+    }
+    return f;
+}
+int DemoFacts_Read(demoFacts_t *f, int n) { assert(n == 64); return 0; }
+void DemoFacts_Finish(demoFacts_t *f) { }
+void DemoFacts_Close(demoFacts_t *f) { free(f); }
+
+static void testRecordings(void)
+{
+    extern void Menus_Close(displayContextDef_t *, menuDef_t *);
+    reset();
+    UI_Cod2xRecordingsInit();
+    char dir[1024], first[1024], other[1024], moved[1024], deleted[1024], alias[1024];
+    snprintf(dir, sizeof(dir), "%s/main", testRoot.current.string);
+    assert(!mkdir(dir, 0700));
+    strcat(dir, "/demos");
+    assert(!mkdir(dir, 0700));
+    snprintf(first, sizeof(first), "%s/a; quit.dm_1", dir);
+    snprintf(other, sizeof(other), "%s/b.dm_1", dir);
+    snprintf(alias, sizeof(alias), "%s/alias.dm_1", dir);
+    snprintf(moved, sizeof(moved), "%s/new.dm_1", dir);
+    snprintf(deleted, sizeof(deleted), "%s.deleted", moved);
+    FILE *f = fopen(first, "wb");
+    assert(f && fputs("a", f) >= 0 && !fclose(f));
+    f = fopen(other, "wb");
+    assert(f && fputs("b", f) >= 0 && !fclose(f));
+    assert(!symlink(other, alias));
+    assert(load(
+        "menudef { name cod2x_demos fullscreen 1 rect 0 0 640 480 0 0 "
+        "itemdef { name info rect 10 10 400 180 0 0 visible 1 textscale 1 decoration ownerdraw 409 } } "
+        "menudef { name cod2x_demos_rename rect 0 0 640 480 0 0 popup } "
+        "menudef { name cod2x_demos_message rect 0 0 640 480 0 0 popup } "
+        "menudef { name cod2x_demos_confirm rect 0 0 640 480 0 0 popup "
+        "itemdef { name question rect 10 10 400 72 0 0 visible 1 textscale 1 decoration ownerdraw 410 } }"));
+    assert(Menus_OpenByName(dc, "cod2x_demos"));
+    menuDef_t *base = Menu_GetFocused(dc);
+    UI_Cod2xRecordingsFrame(dc);
+    UI_Cod2xRecordingsFrame(dc);
+    UI_Cod2xRecordingCommand(dc, "sort", "0");
+    assert(UI_Cod2xRecordingCount() == 2 && !strcmp(UI_Cod2xRecordingCell(0, 0), "a; quit"));
+    assert(!strcmp(UI_Cod2xRecordingCell(0, 5), "1:02"));
+    UI_Cod2xRecordingSelect(0);
+    UI_Cod2xRecordingCommand(dc, "sort", "0");
+    assert(!strcmp(UI_Cod2xRecordingCell(1, 0), "a; quit"));
+    UI_Cod2xRecordingCommand(dc, "play", "");
+    assert(!strcmp(playback, first));
+    UI_Cod2xRecordingCommand(dc, "folder", "");
+    assert(!strcmp(revealed, first));
+    Dvar_SetFromStringByName("ui_demoBrowserFilterText", "MP_TEST");
+    UI_Cod2xRecordingsFrame(dc);
+    assert(UI_Cod2xRecordingCount() == 1);
+    paint();
+    assert(findDraw("COD2X_DEMOS_MAP  mp_test"));
+    Dvar_SetFromStringByName("ui_demoBrowserFilterText", "");
+    UI_Cod2xRecordingsFrame(dc);
+    const char *names[] = {"../out", "b", "new"};
+    for (int i = 0; i < 3; ++i) {
+        UI_Cod2xRecordingCommand(dc, "rename", "");
+        Dvar_SetFromStringByName("ui_demoBrowserName", names[i]);
+        UI_Cod2xRecordingCommand(dc, "rename_ok", "");
+        checkProfileFile(other, "b");
+        if (i < 2) {
+            assert(Menu_GetFocused(dc) != base);
+            Menus_Close(dc, Menu_GetFocused(dc));
+            checkProfileFile(first, "a");
+        }
+    }
+    assert(access(first, F_OK) != 0);
+    checkProfileFile(moved, "a");
+    Dvar_SetFromStringByName("ui_demoBrowserFilterText", "new");
+    UI_Cod2xRecordingsFrame(dc);
+    UI_Cod2xRecordingCommand(dc, "delete", "");
+    Menus_Close(dc, Menu_GetFocused(dc));
+    UI_Cod2xRecordingCommand(dc, "yes", "");
+    checkProfileFile(moved, "a");
+    UI_Cod2xRecordingCommand(dc, "delete", "");
+    paint();
+    assert(findDraw("new.dm_1"));
+    f = fopen(moved, "ab");
+    assert(f && fputs("2", f) >= 0 && !fclose(f));
+    UI_Cod2xRecordingCommand(dc, "yes", "");
+    checkProfileFile(moved, "a2");
+    Menus_Close(dc, Menu_GetFocused(dc));
+    UI_Cod2xRecordingCommand(dc, "refresh", "");
+    recordingBusy = 1;
+    UI_Cod2xRecordingCommand(dc, "delete", "");
+    UI_Cod2xRecordingCommand(dc, "yes", "");
+    checkProfileFile(moved, "a2");
+    Menus_Close(dc, Menu_GetFocused(dc));
+    recordingBusy = 0;
+    UI_Cod2xRecordingCommand(dc, "delete", "");
+    UI_Cod2xRecordingCommand(dc, "yes", "");
+    checkProfileFile(deleted, "a2");
+    assert(access(moved, F_OK) != 0 && !UI_Cod2xRecordingCount());
+    snprintf(dir, sizeof(dir), "%s/mod", testRoot.current.string);
+    assert(!mkdir(dir, 0700));
+    strcat(dir, "/demos");
+    assert(!mkdir(dir, 0700));
+    snprintf(moved, sizeof(moved), "%s/a; quit.dm_1", dir);
+    assert(!rename(deleted, first) && !link(first, moved));
+    Dvar_SetFromStringByName("ui_demoBrowserFilterText", "a; quit");
+    UI_Cod2xRecordingCommand(dc, "refresh", "");
+    assert(UI_Cod2xRecordingCount() == 2);
+    UI_Cod2xRecordingSelect(1);
+    UI_Cod2xRecordingCommand(dc, "play", "");
+    assert(!strcmp(playback, moved));
+    Menus_Close(dc, base);
+    puts("PASS recordings, filter, selection, play, links, rename, stale confirmation and delete");
+}
+
 static void testConfigEditor(void)
 {
     extern void Menus_Close(displayContextDef_t *, menuDef_t *);
@@ -683,6 +844,8 @@ static void testConfigEditor(void)
         "itemdef { name question rect 10 10 400 72 0 0 visible 1 textscale 1 decoration ownerdraw 414 } }"));
     assert(Menus_OpenByName(dc, "options_game_config"));
     assert(UI_Cod2xProfileCount(dc) == 7);
+    UI_Cod2xProfileCommand(dc, "folder", "");
+    assert(!strcmp(revealed, path));
     UI_Cod2xProfileSelect(2);
     paint();
     assert(findDraw("COD2X_CONFIG_INFO_SCRIPT"));
@@ -1474,6 +1637,7 @@ int main(int argc, char **argv)
     testPanels();
     testPreviews();
     testConfigEditor();
+    testRecordings();
     {
         int x = 320, y = 240;
         UI_Cod2xCursorInit();

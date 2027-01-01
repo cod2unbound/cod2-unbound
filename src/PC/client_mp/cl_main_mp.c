@@ -3767,8 +3767,13 @@ void CL_ReadDemoMessage(void)
     CL_DemoMessageRead();
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+static void CL_PlayDemoInternal(const char *path, const char *selected)
+{
+#else
 void CL_PlayDemo_f(void)
 {
+#endif
     clientConnection_t *conn;
     const char *arg;
     char extension[32];
@@ -3777,9 +3782,15 @@ void CL_PlayDemo_f(void)
     int extLen;
     /* `demo <name> [milliseconds]`: where to start on the recording's own time line */
     char startTime[16];
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    const int withTime = !path && Cmd_Argc() == 3 && !I_stricmp(Cmd_Argv(0), "demo");
+
+    if (!path && Cmd_Argc() != 2 && !withTime) {
+#else
     const int withTime = Cmd_Argc() == 3 && I_stricmp(Cmd_Argv(0), "demo") == 0;
 
     if (Cmd_Argc() != 2 && !withTime) {
+#endif
         Com_Printf((const char *)"%s <demoname>\n", Cmd_Argv(0));
         return;
     }
@@ -3792,8 +3803,13 @@ void CL_PlayDemo_f(void)
     I_strncpyz(startTime, withTime ? Cmd_Argv(2) : "", sizeof(startTime));
     CL_Disconnect();
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    arg = path ? selected : Cmd_Argv(1);
+    Com_sprintf(extension, sizeof(extension), (const char *)".dm_%d", 1);
+#else
     arg = Cmd_Argv(1);
     Com_sprintf(extension, sizeof(extension), (const char *)".dm_%d", 1);
+#endif
     argLen = strlen(arg);
     extLen = strlen(extension);
 
@@ -3803,12 +3819,24 @@ void CL_PlayDemo_f(void)
         Com_sprintf(name, sizeof(name), (const char *)"demos/%s.dm_%d", arg, 1);
 
     conn = (clientConnection_t *)clc;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (path)
+        conn->demofile = FS_OpenMenuRecording(path);
+    else
+#endif
     FS_FOpenFileRead(name, &conn->demofile, 1);
     if (!conn->demofile)
         Com_Error(1, (const char *)"EXE_ERR_NOT_FOUND\x15%s", name);
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    I_strncpyz(conn->demoName, arg, sizeof(conn->demoName));
+    CL_DemoOpened(name);
+    if (path)
+        CL_DemoMenuPath(path);
+#else
     I_strncpyz(conn->demoName, Cmd_Argv(1), sizeof(conn->demoName));
     CL_DemoOpened(name);
+#endif
 #if COD2_RECONCILED
     CL_DemoStarted(com_runningStartCommands);
 #endif
@@ -3819,8 +3847,13 @@ void CL_PlayDemo_f(void)
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     Cod2x_DemoPlayback(1);
 #endif
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    conn->isTimeDemo = !path && !I_stricmp(Cmd_Argv(0), "timedemo");
+    I_strncpyz(cls.servername, arg, sizeof(cls.servername));
+#else
     conn->isTimeDemo = I_stricmp(Cmd_Argv(0), (const char *)"timedemo") == 0;
     I_strncpyz(cls.servername, Cmd_Argv(1), sizeof(cls.servername));
+#endif
 #if COD2_HOSTED
     Host_RecordingStarted(com_runningStartCommands);
 #endif
@@ -3833,6 +3866,27 @@ void CL_PlayDemo_f(void)
         CL_DemoStartAt(startTime);
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+void CL_PlayDemo_f(void)
+{
+    CL_PlayDemoInternal(NULL, NULL);
+}
+
+int CL_RecordingBusy147(void)
+{
+    return clc->demorecording || clc->demoplaying;
+}
+
+void CL_PlayRecording147(const char *path, const char *relative)
+{
+    /* Disconnect closes the menu and frees its rows. */
+    char file[COD2_OSPATH], name[256];
+    I_strncpyz(file, path, sizeof(file));
+    I_strncpyz(name, relative, sizeof(name));
+    CL_PlayDemoInternal(file, name);
+}
+
+#endif
 void CL_ForwardCommandToServer(const char *string)
 {
     const char *cmd = Cmd_Argv(0);

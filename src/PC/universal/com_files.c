@@ -2550,6 +2550,28 @@ fileHandle_t FS_FOpenFileWrite(const char *filename)
 #include "com_files/03.inc"
 #endif
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+/* Only the local recordings list supplies this path. A virtual path can
+   select another file when two mods have recordings with the same name. */
+fileHandle_t FS_OpenMenuRecording(const char *path)
+{
+    size_t len = strlen(path);
+    if (len <= 5 || I_stricmp(path+len-5, ".dm_1"))
+        return 0;
+    FILE *stream = FS_FileOpen(path, "rb");
+    if (!stream)
+        return 0;
+    fileHandle_t file = FS_HandleForFile(0);
+    fileHandleData_t *entry = &fsh[file];
+    entry->zipFile = NULL;
+    entry->handleFiles.file.o = stream;
+    entry->handleFiles.unique = 1;
+    entry->handleSync = 0;
+    I_strncpyz(entry->name, path, sizeof(entry->name));
+    return file;
+}
+
+#endif
 qboolean FS_WriteFile(const char *qpath, const void *buffer, int size)
 {
     fileHandle_t h;

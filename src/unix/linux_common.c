@@ -230,6 +230,26 @@ static int Linux_OpenAddress(const char *address)
 }
 #endif
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#if COD2_HOSTED
+#include "linux_common/02.inc"
+#elif !defined(__APPLE__)
+void Sys_RevealLocalFile(const char *path, int recording)
+{
+    (void)recording;
+    char *file = realpath(path, NULL);
+    if (!file)
+        return;
+    char *last = strrchr(file, '/');
+    if (last && last != file) {
+        *last = 0;
+        Linux_OpenAddress(file);
+    }
+    free(file);
+}
+#endif
+
+#endif
 /* An http or https address, checked by the caller. Opens it in the player's browser
    and leaves the game running. 1 when the system took it. */
 int Sys_OpenWebPage(const char *address)
