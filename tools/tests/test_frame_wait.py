@@ -1,6 +1,7 @@
 """Regression cases for the laptop kit's independent frame-wait gate."""
 import contextlib
 import io
+import csv
 from pathlib import Path
 import runpy
 import unittest
@@ -25,6 +26,22 @@ class FrameWaitTests(unittest.TestCase):
     def check_trace(self, rows):
         with contextlib.redirect_stdout(io.StringIO()):
             return compare(rows, 10_000_000)
+
+    def test_single_file_identifies_candidate_and_checks_all_blocks(self):
+        check = runpy.run_path(str(kit / "frame_wait.py"))["read_check"]
+        stream = io.StringIO()
+        print("Windows build 19045", file=stream)
+        print(f"A=v0.6.3 B={'a' * 40}+qpc QPC_Hz=10000000", file=stream)
+        for cap in (60, 125, 250, 333):
+            for block, variant in enumerate("ABBA", 1):
+                print(f"CAP {cap} {block} {variant} thread_pct=20.000", file=stream)
+        csv.writer(stream).writerows(trace())
+        text = stream.getvalue()
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(check(io.StringIO(text)), [])
+            for invalid in [text.replace("+qpc", ""), text.replace("125 2 B", "125 2 A"), text[:-28]]:
+                with self.assertRaises(ValueError):
+                    check(io.StringIO(invalid))
 
     def test_even(self):
         self.assertEqual(self.check_trace(trace()), [])

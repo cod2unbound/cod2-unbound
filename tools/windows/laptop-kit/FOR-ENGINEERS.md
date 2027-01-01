@@ -367,3 +367,23 @@ The kit writes the private launch record after installing Test. Start, Explorer,
 the browser and Windows notifications use that record when Windows starts Test.
 Keep the kit's cleanup receipt. Cleanup removes the record with the Test
 installation, test key slot and profile.
+
+## Experimental Windows frame wait
+
+The shipping build keeps the original wait. For a separate native client
+comparison configure with `-DCOD2_WIN_QPC_WAIT=ON`. For the isolated test
+above, add `--qpc` when staging the sources and use the same compiler command.
+From the checkout, make a standalone folder with
+
+```sh
+python3 -B tools/windows/laptop-kit/qpc/package.py "$work/wait/frame-wait.exe" "$work/FrameWait"
+```
+
+On a physical Windows PC, plug in power, use the local console and run
+`.\Run.ps1` from that folder. No game installation, network, audio, admin
+rights or settings changes are needed. It runs in a private temporary folder
+and writes one Wait-Result.txt beside the script. It stops after 230 seconds.
+Run `python3 -B tools/windows/laptop-kit/frame_wait.py Wait-Result.txt` to
+check all intervals. Compare thread time in both B blocks against both A
+blocks. An unavailable high resolution timer invalidates the run. Even a
+clean result needs separate checks of rendering, input and packet timing.

@@ -1,6 +1,7 @@
 """Check the Windows kit's raw performance-counter intervals, in ABBA order."""
 import argparse
 import csv
+import re
 from pathlib import Path
 import sys
 
@@ -38,14 +39,35 @@ def compare(rows, frequency):
     return failures
 
 
+def read_check(stream):
+    """Read the single text file from the experimental PowerShell check."""
+    if not re.fullmatch(r"Windows build [0-9]+", stream.readline().strip()):
+        raise ValueError("Missing Windows build")
+    header = stream.readline().strip()
+    match = re.fullmatch(r"A=v0\.6\.3 B=[a-f0-9]{40}\+qpc QPC_Hz=([1-9][0-9]*)", header)
+    if not match:
+        raise ValueError("Expected the QPC candidate and counter frequency")
+    print(header)
+    for cap in CAPS:
+        cpu = {"A": [], "B": []}
+        for block, variant in enumerate("ABBA", 1):
+            line = stream.readline().strip()
+            sample = re.fullmatch(rf"CAP {cap} {block} {variant} thread_pct=([0-9]+\.[0-9]+)", line)
+            if not sample:
+                raise ValueError("Missing or out-of-order thread time")
+            cpu[variant].append(float(sample[1]))
+        print(f"{cap} thread %: A={cpu['A']} B={cpu['B']}")
+    return compare(csv.reader(stream), int(match[1]))
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("trace", type=Path)
-    parser.add_argument("frequency", type=int, help="QPC_Hz from this run")
+    parser.add_argument("frequency", type=int, nargs="?", help="QPC_Hz for a raw intervals.csv")
     args = parser.parse_args()
     with args.trace.open(encoding="ascii", newline="") as stream:
         try:
-            errors = compare(csv.reader(stream), args.frequency)
+            errors = read_check(stream) if args.frequency is None else compare(csv.reader(stream), args.frequency)
         except (ValueError, csv.Error) as error:
             print(f"Invalid frame wait trace: {error}")
             sys.exit(1)

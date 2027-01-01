@@ -17,7 +17,7 @@ def between(text, start, end):
     return text[pos:text.index(end, pos)]
 
 
-def stage(out, rev, name):
+def stage(out, rev, name, qpc=False):
     def source(path):
         return git("show", f"{rev}:src/{path}")
 
@@ -42,6 +42,13 @@ def stage(out, rev, name):
         for header in ("platform/macos_system.h", "platform/frame_wait.h"):
             (out / header).write_text(source(header))
         helpers = '#include "platform/frame_wait.h"\n' + helpers
+        if '#include "win_frame_wait.h"' in helpers:
+            (out / "win_frame_wait.h").write_text(source("win32/win_frame_wait.h"))
+        if qpc:
+            if "Win_FrameWait(" not in loop or "int Win_FrameWait(" not in helpers:
+                raise ValueError("This engine does not have the experimental QPC wait")
+            helpers = "#define COD2_WIN_QPC_WAIT 1\n" + helpers
+            helpers += "\nint candidate_failed(void) { return frameTimerFailed || !frameClock.cap; }\n"
     sleep = between(net, "void NET_Sleep(int msec)\n{", "\n}") + "\n}\n"
     prefix = "".join(f"#define {symbol} old_{symbol}\n" for symbol in
                      ("Win_SleepMs", "Sys_Milliseconds", "NET_Sleep")) if name == "old" else ""
@@ -54,11 +61,15 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("engine", help="engine commit used for the kit")
     parser.add_argument("output", type=Path, help="new directory for the MinGW inputs")
+    parser.add_argument("--qpc", action="store_true", help="compare the experimental QPC client with 0.6.3")
     args = parser.parse_args()
     revision = git("rev-parse", "--verify", "--end-of-options", args.engine + "^{commit}").strip()
     (args.output / "platform").mkdir(parents=True)
     stage(args.output, BASE, "old")
-    stage(args.output, revision, "candidate")
+    stage(args.output, revision, "candidate", args.qpc)
     harness = (HERE / "FrameWait.c").read_text().replace("ENGINE_REVISION", revision)
+    if args.qpc:
+        harness = "#define COD2_WIN_QPC_WAIT 1\n" + harness
+        harness = harness.replace(f"B={revision} ", f"B={revision}+qpc ")
     (args.output / "measure.c").write_text(harness)
     print(f"A={BASE} B={revision}")
