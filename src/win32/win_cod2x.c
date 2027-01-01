@@ -691,11 +691,19 @@ void Cod2xNative_EndUserWait(void)
     InterlockedDecrement(&userWait);
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include <mmsystem.h>
+#include "win_cod2x_timer147.inc"
+
+#endif
 void Cod2xNative_Init(void)
 {
     if (watchThread)
         return;
     Win_Cod2xNameThread(GetCurrentThread(), L"CoD2 MainThread");
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    Win_Cod2xTimerInit();
+#endif
     Win_Cod2xDiagnosticCleanup();
     Win_Cod2xModulesInit();
     freezeWatch = Dvar_RegisterBool("com_freezeWatch", 1, 0x1000);
@@ -711,6 +719,9 @@ void Cod2xNative_Init(void)
 
 void Cod2xNative_Frame(void)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    Win_Cod2xTimerFrame();
+#endif
     Win_Cod2xFrameBegin();
     Cod2xNative_Heartbeat();
     if (freezeWatch)
@@ -728,6 +739,9 @@ void Cod2xNative_FrameDone(void)
 
 void Cod2xNative_Shutdown(void)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    Win_Cod2xTimerApply(0);
+#endif
     if (watchThread) {
         InterlockedExchange(&stopping, 1);
         WaitForSingleObject(watchThread, INFINITE);

@@ -21,6 +21,8 @@ clang $flags -DCOD2_CODX_147=1 -DCOD2_WIN32_D3D9=1 -Wl,-dead_strip tests/cod2x/t
 "$work/xray147"
 clang $flags -DCOD2_CODX_147=1 tests/cod2x/test_data147.c src/PC/client_mp/cl_cod2x_data147.c -o "$work/data147"
 "$work/data147"
+clang $flags tests/cod2x/test_timer147.c -o "$work/timer147"
+"$work/timer147"
 # export-end
 clang $flags -Wno-deprecated-declarations tests/cod2x/test_cod2x.c tests/cod2x/test_identity_sdk.c \
     src/PC/qcommon/cod2x_identity.c src/PC/qcommon/cod2x_protocol.c \

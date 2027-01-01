@@ -350,6 +350,12 @@ void Cod2x_FeaturesInit(void)
 {
 #ifndef DEDICATED
     extern void CG_Cod2xSpectatorInit(void);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#if COD2_WINDOWS_NATIVE
+    Dvar_RegisterBool("com_timerResolution", 1, 0x1001);
+    Dvar_RegisterFloat("com_timerResolutionValue", .5f, .5f, 16, 0x1001);
+#endif
+#endif
     CG_Cod2xSpectatorInit();
 #endif
     CG_Cod2xRadarInit();

@@ -55,6 +55,8 @@ src/PC/ui_mp/ui_cod2x_menu.*
 src/PC/qcommon/cod2x_text147.h
 src/PC/qcommon/cod2x_data147.h
 src/PC/server_mp/sv_cod2x_colors147.inc
+src/win32/win_cod2x_timer147.inc
+tests/cod2x/test_timer147.c
 src/PC/client_mp/cl_cod2x_data147.c
 tests/cod2x/test_data147.c
 src/PC/gfx_d3d/r_cod2x_xray_d3d9.inc
