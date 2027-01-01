@@ -169,6 +169,7 @@ function SettingsBody({
 
 /** Saves a change of one setting and keeps the reason when this browser refuses it. */
 function useSave({ settings }: Launcher) {
+  const attempt = useRef(0)
   const [problem, setProblem] = useState("")
   return {
     problem: problem && (
@@ -177,11 +178,16 @@ function useSave({ settings }: Launcher) {
       </p>
     ),
     save: (patch: Partial<typeof settings.preferences>, page: Partial<typeof settings.page> = {}) => {
+      const current = ++attempt.current
       try {
         settings.save({ ...settings.preferences, ...patch }, undefined, { ...settings.page, ...page })
         setProblem("")
       } catch (error) {
-        void savingWords(error, "Couldn’t save this setting.").then(setProblem)
+        void savingWords(error, "Couldn’t save this setting.").then((message) => {
+          if (current === attempt.current) {
+            setProblem(message)
+          }
+        })
       }
     },
   }
@@ -500,6 +506,7 @@ function Display({ launcher, onClose }: { launcher: Launcher; onClose: () => voi
 }
 
 function Updates({ launcher }: { launcher: Launcher }) {
+  const { problem, save } = useSave(launcher)
   const page = useStore(launcher.page)
   const pageSettings = useStore(launcher.settings, () => launcher.settings.page)
   const newer = page.revision === "newer"
@@ -566,15 +573,11 @@ function Updates({ launcher }: { launcher: Launcher }) {
               className={switchLook}
               aria-label="Tell me when a newer version is ready"
               checked={pageSettings.newerNotice}
-              onCheckedChange={(value) =>
-                launcher.settings.save(launcher.settings.preferences, undefined, {
-                  ...launcher.settings.page,
-                  newerNotice: value,
-                })
-              }
+              onCheckedChange={(newerNotice) => save({}, { newerNotice })}
             />
           </Row>
         </Group>
+        {problem}
       </Section>
       <Section title="Game versions">
         <Group>

@@ -1,6 +1,6 @@
 import { cn } from "cn"
 import { ChevronDownIcon, CpuIcon, DownloadIcon, FileTextIcon } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 import type { Launcher } from "@/app-state"
 import { useConfirm } from "@/components/confirm"
@@ -36,10 +36,18 @@ const day = (time: number) => new Date(time).toLocaleDateString("en-GB", { day: 
 const count = (n: number) => n + (n === 1 ? " file" : " files")
 const none = "No downloaded maps or mods."
 
+const checkingFiles = {
+  text: "Checking saved files…",
+  state: "none",
+  bytes: 0,
+  folderBytes: 0,
+  busy: true,
+} as const
+
 export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: () => void }) {
   const { settings, paired } = launcher
   const confirm = useConfirm()
-  const [files, setFiles] = useState<(FileStatus & { busy?: boolean }) | null>(null)
+  const [files, setFiles] = useState<FileStatus & { busy?: boolean }>(checkingFiles)
   const [kept, setKept] = useState("unknown")
   const [space, setSpace] = useState<Room | null>(null)
   const [own, setOwn] = useState<number | null>(null)
@@ -47,49 +55,61 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
   const [problem, setProblem] = useState("")
   const [downloads, setDownloads] = useState<DownloadReview>({ info: "Checking downloads…", entries: null })
   const [reviewOpen, setReviewOpen] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState(true)
   const [limit, setLimit] = useState(settings.storedLimit())
   const checking = useRef<object | null>(null)
   const reviewing = useRef<object | null>(null)
   const direct = document.body.dataset.storage === "direct"
-  const run = async (verify: boolean) => {
-    const current = (checking.current = {})
-    setFiles({ text: "Checking saved files…", state: "none", bytes: 0, folderBytes: 0, busy: true })
-    const result = await checkFiles(verify, paired, () => checking.current === current)
-    if (result && checking.current === current) {
-      setFiles(result)
-    }
+  const check = useCallback(
+    async (verify: boolean) => {
+      const current = (checking.current = {})
+      const result = await checkFiles(verify, paired, () => checking.current === current)
+      if (result && checking.current === current) {
+        setFiles(result)
+      }
+    },
+    [paired]
+  )
+  const run = (verify: boolean) => {
+    setFiles(checkingFiles)
+    return check(verify)
   }
-  const measure = () => {
+  const measure = useCallback(() => {
     void room().then(setSpace)
     storedItems().then(
       ({ loadouts, media }) => setOwn(loadouts + media),
       () => setOwn(null)
     )
-  }
+  }, [])
   // The downloads list, read when the pane opens and again after a removal.
-  const review = async (remove?: ServerArchive | Array<ServerArchive>) => {
-    const current = (reviewing.current = {})
+  const readDownloads = useCallback(
+    async (remove?: ServerArchive | Array<ServerArchive>) => {
+      const current = (reviewing.current = {})
+      const result = await reviewDownloads(remove, () => reviewing.current === current)
+      if (reviewing.current !== current) {
+        return
+      }
+      setDownloads(result)
+      setBusy(false)
+      if (remove) {
+        measure()
+      }
+    },
+    [measure]
+  )
+  const review = (remove?: ServerArchive | Array<ServerArchive>) => {
     setBusy(true)
-    const result = await reviewDownloads(remove, () => reviewing.current === current)
-    if (reviewing.current !== current) {
-      return
-    }
-    setDownloads(result)
-    setBusy(false)
-    if (remove) {
-      measure()
-    }
+    return readDownloads(remove)
   }
   useEffect(() => {
-    void run(false)
-    void review()
+    void check(false)
+    void readDownloads()
     measure()
     void persistence().then(setKept)
     return () => {
       checking.current = reviewing.current = null
     }
-  }, [])
+  }, [check, readDownloads, measure])
   const entries = downloads.entries || []
   const total = entries.reduce((sum, entry) => sum + entry.bytes, 0)
   const removeOne = async (entry: ServerArchive) => {
@@ -141,7 +161,13 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
         return
       }
     }
-    settings.save(settings.preferences, undefined, { ...settings.page, downloadLimit: value })
+    try {
+      settings.save(settings.preferences, undefined, { ...settings.page, downloadLimit: value })
+      setProblem("")
+    } catch {
+      setProblem("Couldn’t save the download limit. Your previous choice still applies.")
+      return
+    }
     setLimit(value)
     const notice = await trimDownloads(() => settings.storedLimit())
     if (notice) {
