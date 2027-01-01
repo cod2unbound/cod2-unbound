@@ -18,3 +18,4 @@ exempt tools/wine/play-cod2x.sh           starts the original Windows game under
 exempt tests/launcher/hosted_update_fixture.py puts itself in place of the dedicated server
 exempt tests/launcher/lifecycle.py        starts the launcher with a probe in place of both engines
 exempt tests/browser/voice_transport.py   sends "+exec" to the relay as a text it must refuse; starts no engine
+exempt tools/linux/queue/test_queue.py    checks the final +devmap arguments in a list without running it
