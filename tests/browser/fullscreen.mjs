@@ -21,7 +21,7 @@ const input = readFileSync(new URL('../../src/web/game_start.js', import.meta.ur
   });
 `;
 const quit = section('gameQuit() {', 'shaderResult: shaderResult');
-const failure = section('function startupMessage(', 'const loadError');
+const failure = 'globalThis.inputEvents=inputEvents; const {startupError}=GameStart.gameFailure(globalThis);';
 
 function shell(keyboard, userActivation, brave) {
   const button = {hidden:true}, calls = [], elements = {};

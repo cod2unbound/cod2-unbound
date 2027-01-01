@@ -155,6 +155,7 @@
     let leavingFor;
     let installFiles = [];
     const profile = GameStart.playerProfile({
+      console,
       get Module() { return Module; },
       get FS() { return FS; },
       get FS_HOMEPATH() { return FS_HOMEPATH; },
@@ -171,128 +172,22 @@
     const voiceInput = typeof CoD2VoiceInput === 'undefined' ? null :
       new CoD2VoiceInput(() => acceptsGameInput() && connectionState === 8 &&
         document.hasFocus() && !document.hidden && document.pointerLockElement === canvas);
-    function startupMessage(reason) {
-      const message = String(reason?.message || reason);
-      if (/Can't create dvar '[^\r\n]*': 1280 dvars already exist/.test(message)) {
-        // The two editions can use the same profile, but only one has room for 4,096 settings.
-        // export-begin: app
-        if (gameLaunch?.home && gameLaunch.scope !== GameLaunch.scope)
-          return GameBrand.tooManySettings;
-        // export-end
-        return 'This config has too many settings for Original 1.3. Remove unused settings or use a smaller config.';
-      }
-      if (!globalThis.crossOriginIsolated && /SharedArrayBuffer|crossOriginIsolated/.test(message))
-        return 'The game needs shared memory. Open the game page directly. If this continues, the host must enable cross-origin isolation.';
-      if (reason?.name === 'QuotaExceededError' || /quota exceeded|disk full|no space (?:left|available)/i.test(message))
-        return 'Browser storage is full. Free some space, then reload. Your profile will be kept.';
-      if (/out of memory|allocation failed|cannot enlarge memory|failed to allocate|memory allocation failed/i.test(message))
-        return 'The game ran out of memory. Close other tabs or apps, then reload.';
-      return message;
-    }
-    // The browser made no file. Its own words say nothing to a player, so find out whether the disk is full.
-    async function storageMessage(reason) {
-      keepReason(reason);
-      const left = await Promise.race([Cod2Fs.tryStorage(), new Promise(resolve => setTimeout(resolve, 3000))]).catch(() => null);
-      return left === 'room' ? 'This browser has no room left for CoD2 Unbound. Free some space on this computer, then launch again.' :
-        'This browser didn’t let CoD2 Unbound save files. Close other tabs with it, or restart the browser, then launch again.';
-    }
-    // The browser's own words are only for a problem report.
-    function keepReason(reason) {
-      const words = reason.name + ': ' + reason.message;
-      console.error('[startup]', words);
-      Module.gameWrote?.('The game could not start. ' + words);
-    }
-    // Why the folder that the player chose gave no game, and whether choosing it again puts that right.
-    async function folderMessage(reason, handle) {
-      const files = 'Your game files could not be read. ', message = startupMessage(reason);
-      if (!(reason instanceof DOMException) || message !== reason.message) return [files + message, false];
-      const opens = await Cod2Fs.folderOpens(handle);
-      if (opens && Cod2Fs.refusedStorage(reason)) return [await storageMessage(reason), false];
-      keepReason(reason);
-      return [opens ? files + 'Set up again to add them.' :
-        'CoD2 Unbound can’t open your Call of Duty 2 folder any more. Choose it again in Settings › Game Data › Set Up Again, then launch again.', true];
-    }
-    // A server's own settings can hold "wait", so its map can come some frames later. The starting card stays until the
-    // game says that the map is missing, or has run for five seconds without the server. Only finished frames count:
-    // the game answers nothing while it loads a map, and by the end of that frame the page knows about the server.
-    let serverWait = null;
-    function awaitServer() {
-      if (serverWait) return;
-      const saved = globalThis.cod2HostedServer, wait = serverWait = {frames:0};
-      const look = () => {
-        if (wait.over || !saved.idle) return;
-        if (saved.missing || saved.broken || wait.frames === 10) return serverMissing();
-        setTimeout(() => {
-          Module.serverFrame = () => { Module.serverFrame = null; ++wait.frames; look(); };
-          Module._Sys_WebFrame();
-        }, 500);
-      };
-      // The player canceled. The page can take a moment to go.
-      window.addEventListener('beforeunload', () => { wait.over = true; }, {once:true});
-      look();
-    }
-    // The game runs, and the server it was started for doesn't: the card says so, and the game closes behind it.
-    function serverMissing() {
-      startupError('The server did not start.', false, true);
-      gameCommand('quit');
-    }
-    // The server lets nobody in without PunkBuster. Its own sentence, which the game wrote down, goes along as details.
-    let refusalWords = '', refused = false;
-    function hearRefusal(line) {
-      if (!/^PunkBuster must be Enabled/i.test(line)) return;
-      refusalWords = String(line).trim();
-      if (refused) startCard.send({punkbuster: refusalWords});
-    }
-    function refusedForPunkBuster() {
-      refused = true;
-      startCard.send({punkbuster: refusalWords});
-      startupError('This server needs PunkBuster', false, true);
-      gameCommand('quit');
-    }
-    // It ran, and a later map can't be played: the same card, with the reason.
-    function serverStuck() {
-      startupError('The server stopped with an error.', false, true);
-      gameCommand('quit');
-    }
-    function startupError(reason, noKey = false, running = false) {
-      inputEvents.abort();
-      voiceInput?.reset();
-      if (failed) return;
-      failed = true;
-      globalThis.cod2HostPanel?.remove();
-      const saved = globalThis.cod2HostedServer, server = saved?.failed(String(reason?.message || reason));
-      const needsKey = noKey === true || String(reason?.message || reason).includes('EXE_ERR_INVALID_CD_KEY');
-      // A game that stopped after it had started: Home says so once, the next time this tab shows it (in Home's own scope).
-      // One that only lacks a CD key did not crash, and neither did one whose server has a damaged map.
-      if (running || saved?.broken) Module.gameClosed?.();
-      else if (started && gameLaunch) {
-        try { sessionStorage.setItem(gameLaunch.scope + 'stopped', needsKey ? 'key' : '1'); } catch { /* Only the notice on Home is lost. */ }
-        if (needsKey) Module.gameClosed?.();
-        else Module.gameStopped?.(reason);
-      }
-      overlay.style.display = 'grid';
-      showBar(false);
-      // A launcher start leads to the place that puts it right. Only the standalone panel has Reload.
-      const message = needsKey
-        ? 'A valid CD key is required to join. Reload to open the game menu, enter your key in Multiplayer Options, then open the server link again.'
-        : startupMessage(reason);
-      const tell = message => {
-        setMsg(message, true);
-        // The game was running, and the card is gone.
-        if (server && !server.start) globalThis.cod2StartCard?.open(gameLaunch?.home);
-        globalThis.cod2StartCard?.fail(needsKey
-          ? 'No CD key. The game needs one to join servers.'
-          // The page's own words about memory or storage help more than the server's log.
-          : message, needsKey && 'key', !needsKey && server && message === String(reason?.message || reason)
-            ? {...server, called:saved.server.name, log:saved.log.join('\n') + '\n'} : undefined);
-        const retry = document.getElementById('retry');
-        retry.textContent = 'Reload';
-        retry.hidden = false;
-        if (!globalThis.cod2StartCard?.active) retry.focus?.();
-      };
-      if (!needsKey && message === String(reason?.message) && globalThis.Cod2Fs?.refusedStorage(reason)) storageMessage(reason).then(tell);
-      else tell(message);
-    }
+    const failurePage = {
+      console,
+      inputEvents, voiceInput, overlay, showBar, setMsg,
+      get Module() { return Module; },
+      get GameBrand() { return globalThis.GameBrand; },
+      get gameLaunch() { return gameLaunch; },
+      get started() { return started; },
+      get failed() { return failed; },
+      set failed(value) { failed = value; },
+      get cod2StartCard() { return globalThis.cod2StartCard; },
+      get cod2HostPanel() { return globalThis.cod2HostPanel; },
+      get cod2HostedServer() { return globalThis.cod2HostedServer; },
+      gameCommand(text) { gameCommand(text); }
+    };
+    const {startupError, folderMessage} = GameStart.gameFailure(failurePage);
+    const {awaitServer, hearRefusal, refusedForPunkBuster, serverStuck} = GameStart.serverFailure(failurePage, startupError);
     document.getElementById('retry').onclick = () => location.reload();
     const loadError = 'Could not load the game files. Check your connection and restart the client.';
     if (typeof GameLaunch === 'undefined' || typeof HostedAssets === 'undefined' ||

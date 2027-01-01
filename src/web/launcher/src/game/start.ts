@@ -1,3 +1,4 @@
+export { gameFailure, serverFailure } from "./failure.ts"
 export { playerProfile } from "./profile.ts"
 export { clientState } from "./client.ts"
 export { openGameURL } from "./link.ts"

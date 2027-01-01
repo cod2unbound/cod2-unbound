@@ -68,6 +68,13 @@ var GameStart = (function(exports) {
 		return home;
 	}
 	// src/game/profile.ts
+	async function closeRecord(engine, output) {
+		try {
+			await engine.gameClosed?.();
+		} catch {
+			output.warn("Could not finish the local session report.");
+		}
+	}
 	function playerProfile(page) {
 		let ready;
 		let home;
@@ -118,7 +125,7 @@ var GameStart = (function(exports) {
 				});
 			});
 			finishConfigImport();
-			await page.Module.gameClosed?.();
+			await closeRecord(page.Module, page.console);
 			page.cod2HostedServer?.running(false);
 			const destination = page.leavingFor || page.gameLaunch?.home;
 			if (destination) location.replace(destination);
@@ -147,6 +154,153 @@ var GameStart = (function(exports) {
 			hasActiveProfile,
 			configSaved,
 			returnHome
+		};
+	}
+	// src/game/failure.ts
+	function reasonText(reason) {
+		if (typeof reason === "object" && reason !== null && "message" in reason && typeof reason.message === "string") return reason.message;
+		return String(reason);
+	}
+	function reasonName(reason) {
+		return typeof reason === "object" && reason !== null && "name" in reason && typeof reason.name === "string" ? reason.name : "Error";
+	}
+	function gameFailure(page) {
+		function startupMessage(reason) {
+			const message = reasonText(reason);
+			if (/Can't create dvar '[^\r\n]*': 1280 dvars already exist/.test(message)) {
+				if (page.GameBrand && page.gameLaunch?.home && page.gameLaunch.scope !== GameLaunch.scope) return page.GameBrand.tooManySettings;
+				return "This config has too many settings for Original 1.3. Remove unused settings or use a smaller config.";
+			}
+			if (!globalThis.crossOriginIsolated && /SharedArrayBuffer|crossOriginIsolated/.test(message)) return "The game needs shared memory. Open the game page directly. If this continues, the host must enable cross-origin isolation.";
+			if (reasonName(reason) === "QuotaExceededError" || /quota exceeded|disk full|no space (?:left|available)/i.test(message)) return "Browser storage is full. Free some space, then reload. Your profile will be kept.";
+			if (/out of memory|allocation failed|cannot enlarge memory|failed to allocate|memory allocation failed/i.test(message)) return "The game ran out of memory. Close other tabs or apps, then reload.";
+			return message;
+		}
+		function keepReason(reason) {
+			const words = reasonName(reason) + ": " + reasonText(reason);
+			page.console.error("[startup]", words);
+			page.Module.gameWrote?.("The game could not start. " + words);
+		}
+		async function storageMessage(reason) {
+			keepReason(reason);
+			try {
+				if (await Promise.race([Cod2Fs.tryStorage(), new Promise((resolve) => {
+					setTimeout(resolve, 3e3);
+				})]) === "room") return "This browser has no room left for CoD2 Unbound. Free some space on this computer, then launch again.";
+			} catch {}
+			return "This browser didn’t let CoD2 Unbound save files. Close other tabs with it, or restart the browser, then launch again.";
+		}
+		async function folderMessage(reason, handle) {
+			const files = "Your game files could not be read. ";
+			const message = startupMessage(reason);
+			if (!(reason instanceof DOMException) || message !== reason.message) return [files + message, false];
+			const opens = await Cod2Fs.folderOpens(handle);
+			if (opens && Cod2Fs.refusedStorage(reason)) return [await storageMessage(reason), false];
+			keepReason(reason);
+			return [opens ? files + "Set up again to add them." : "CoD2 Unbound can’t open your Call of Duty 2 folder any more. Choose it again in Settings › Game Data › Set Up Again, then launch again.", true];
+		}
+		function startupError(reason, noKey = false, running = false) {
+			page.inputEvents.abort();
+			page.voiceInput?.reset();
+			if (page.failed) return;
+			page.failed = true;
+			page.cod2HostPanel?.remove();
+			const { Module: engine, gameLaunch, cod2HostedServer: saved } = page;
+			const original = reasonText(reason);
+			const server = saved?.failed(original);
+			const needsKey = noKey === true || original.includes("EXE_ERR_INVALID_CD_KEY");
+			if (running || saved?.broken) closeRecord(engine, page.console);
+			else if (page.started && gameLaunch) {
+				try {
+					sessionStorage.setItem(gameLaunch.scope + "stopped", needsKey ? "key" : "1");
+				} catch {}
+				if (needsKey) closeRecord(engine, page.console);
+				else engine.gameStopped?.(reason);
+			}
+			page.overlay.style.display = "grid";
+			page.showBar(false);
+			const message = needsKey ? "A valid CD key is required to join. Reload to open the game menu, enter your key in Multiplayer Options, then open the server link again." : startupMessage(reason);
+			function tell(text) {
+				page.setMsg(text, true);
+				const card = page.cod2StartCard;
+				if (server && !server.start) card?.open(gameLaunch?.home);
+				card?.fail(needsKey ? "No CD key. The game needs one to join servers." : text, needsKey && "key", !needsKey && server && saved && text === original ? {
+					...server,
+					called: saved.server.name,
+					log: saved.log.join("\n") + "\n"
+				} : void 0);
+				const retry = document.getElementById("retry");
+				if (retry) {
+					retry.textContent = "Reload";
+					retry.onclick = () => location.reload();
+					retry.hidden = false;
+					if (!card?.active) retry.focus?.();
+				}
+			}
+			if (!needsKey && message === original && typeof reason === "object" && reason !== null && typeof Cod2Fs !== "undefined" && Cod2Fs.refusedStorage(reason)) storageMessage(reason).then(tell, () => tell(message));
+			else tell(message);
+		}
+		return {
+			startupMessage,
+			folderMessage,
+			startupError
+		};
+	}
+	function serverFailure(page, report) {
+		function stop(message) {
+			report(message, false, true);
+			page.gameCommand("quit");
+		}
+		let waiting = false;
+		function awaitServer() {
+			const saved = page.cod2HostedServer;
+			if (waiting || !saved) return;
+			waiting = true;
+			let frames = 0;
+			let over = false;
+			window.addEventListener("beforeunload", () => {
+				over = true;
+			}, { once: true });
+			const engine = page.Module;
+			const look = () => {
+				if (over || page.failed || !saved.idle) return;
+				if (saved.missing || saved.broken || frames === 10) {
+					stop("The server did not start.");
+					return;
+				}
+				setTimeout(() => {
+					if (over || page.failed || !saved.idle) return;
+					engine.serverFrame = () => {
+						engine.serverFrame = null;
+						frames++;
+						look();
+					};
+					engine._Sys_WebFrame();
+				}, 500);
+			};
+			look();
+		}
+		let refusalWords = "";
+		let refused = false;
+		function hearRefusal(line) {
+			if (/^PunkBuster must be Enabled/i.test(line)) {
+				refusalWords = line.trim();
+				if (refused) page.cod2StartCard?.send({ punkbuster: refusalWords });
+			}
+		}
+		function refusedForPunkBuster() {
+			refused = true;
+			page.cod2StartCard?.send({ punkbuster: refusalWords });
+			stop("This server needs PunkBuster");
+		}
+		function serverStuck() {
+			stop("The server stopped with an error.");
+		}
+		return {
+			awaitServer,
+			hearRefusal,
+			refusedForPunkBuster,
+			serverStuck
 		};
 	}
 	// src/game/client.ts
@@ -1789,6 +1943,7 @@ var GameStart = (function(exports) {
 	exports.downloadProgress = downloadProgress;
 	exports.fmtMB = fmtMB;
 	exports.frameMeter = frameMeter;
+	exports.gameFailure = gameFailure;
 	exports.gameFiles = gameFiles;
 	exports.graphicsProgress = graphicsProgress;
 	exports.installConnection = installConnection;
@@ -1800,6 +1955,7 @@ var GameStart = (function(exports) {
 	exports.openGameURL = openGameURL;
 	exports.panelUpdates = panelUpdates;
 	exports.playerProfile = playerProfile;
+	exports.serverFailure = serverFailure;
 	exports.verifiedFile = verifiedFile;
 	exports.watchDisplayRate = watchDisplayRate;
 	return exports;

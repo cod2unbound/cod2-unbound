@@ -206,12 +206,12 @@ test('Join shows the connection stage on the starting card until play begins', (
 });
 
 test('a server that needs PunkBuster is named on the starting card, with its own words, and the game is closed', () => {
-  const refusal = shell.slice(shell.indexOf("    let refusalWords = ''"), shell.indexOf('    function startupError('));
+  const refusal = load('game_start.js') + '\nObject.assign(globalThis,GameStart.serverFailure(globalThis,startupError));';
   const words = 'PunkBuster must be Enabled before joining this server. PunkBuster can be Enabled/Disabled in the Multiplayer Options menu.';
   const run = ({link = {address: '192.0.2.1:28960'}, active = true, needs = true, late = false} = {}) => {
     const shown = {}, commands = [], failures = [];
     const card = {active, send: patch => Object.assign(shown, patch), close() { this.active = false; }};
-    const page = runInNewContext(load('game_start.js') + '\n' + refusal + ';({hearRefusal, clientState:GameStart.clientState(globalThis)})', {Module:{}, gameLaunch:link, joinedServer:null, failed:false,
+    const page = runInNewContext(refusal + '({hearRefusal, clientState:GameStart.clientState(globalThis)})', {Module:{}, gameLaunch:link, joinedServer:null, failed:false,
       cod2StartCard:card, startCard:card, startupError:(...args) => failures.push(args), gameCommand:line => commands.push(line),
       enableBackgroundHost() {}, transport:{workerRoute:{}}, voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{display:'grid'}},
       input:{refreshHiddenCursor() {}}});
@@ -475,6 +475,20 @@ test('Quit awaits the last profile write and offers a retry on storage failure',
     }
     assert.equal(moved, home);
   }
+});
+
+test('a session report failure does not send a saved profile back to Retry Save', async () => {
+  const block = load('game_start.js') + '\nGameStart.playerProfile(globalThis).returnHome';
+  const messages = [], warnings = [], moved = [];
+  const quit = runInNewContext(block, {
+    gameLaunch:{home}, Module:{async gameClosed() { throw Error('diagnostics unavailable'); }},
+    isWasmfsBuild:() => true, setMsg:text => messages.push(text), document:{querySelector:() => ({})},
+    console:{warn:message => warnings.push(message)}, location:{replace:url => moved.push(url)},
+  });
+  await quit();
+  assert.deepEqual(moved, [home]);
+  assert.deepEqual(messages, []);
+  assert.equal(warnings.length, 1);
 });
 
 test('the actual shell passes Join to callMain once, after startup settings', async () => {
@@ -1207,8 +1221,10 @@ test('only the verified engine can report a runtime exception before startup', (
   assert.deepEqual(messages,[error]);
 });
 
+const failureCode = load('game_start.js') + '\nconst {startupError, startupMessage, folderMessage} = GameStart.gameFailure(globalThis);\n';
+
 test('fatal startup offers a reload and distinguishes memory from permanent storage', () => {
-  const code = shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    const loadError'));
+  const code = failureCode;
   for (const [failure, expected] of [[new DOMException('Full','QuotaExceededError'),/storage is full/],
       [new Error("Failed to execute 'write' on 'FileSystemSyncAccessHandle': No space available for this operation"),/storage is full/],
       ["Error during initialization:\nCan't create dvar 'example': 1280 dvars already exist\n",/too many settings for Original 1\.3.*smaller config/],
@@ -1238,11 +1254,10 @@ test('fatal startup offers a reload and distinguishes memory from permanent stor
   }
 });
 
-const startupMessageCode = load('game_start.js') + '\n' + shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    // The browser made no file.'));
 // export-begin: app
 test('a large shared profile offers the other edition without exposing a setting name', () => {
   const error = "Error during initialization:\nCan't create dvar 'example': 1280 dvars already exist\n";
-  const show = scope => runInNewContext(startupMessageCode + '\nstartupMessage(error)', {
+  const show = scope => runInNewContext(failureCode + '\nstartupMessage(error)', {
     error,gameLaunch:{home,scope},GameLaunch:{scope:'cod2:/stock/:'}
   });
   assert.doesNotMatch(show('cod2:/stock/:'),/CoD2x/);
@@ -1252,7 +1267,7 @@ test('a large shared profile offers the other edition without exposing a setting
 // export-end
 
 test('a start that can keep no file says whether the disk is full, never the browser\u2019s own words', async () => {
-  const code = shell.slice(shell.indexOf('    // The browser made no file.'), shell.indexOf('    const loadError'));
+  const code = failureCode;
   const full = 'This browser has no room left for CoD2 Unbound. Free some space on this computer, then launch again.';
   const other = 'This browser didn\u2019t let CoD2 Unbound save files. Close other tabs with it, or restart the browser, then launch again.';
   for (const [name, left, expected] of [['NotAllowedError', 'room', full], ['UnknownError', 'room', full],
@@ -1261,7 +1276,7 @@ test('a start that can keep no file says whether the disk is full, never the bro
     const said = [], cards = [], record = [], retry = {hidden:true};
     let due;
     const reason = new DOMException('Permission denied', name);
-    runInNewContext(startupMessageCode + code + '\nstartupError(reason)', {
+    runInNewContext(code + '\nstartupError(reason)', {
       reason, inputEvents:{abort() {}}, voiceInput:null, failed:false, overlay:{style:{}}, console:{error() {}},
       cod2StartCard:{fail(text, setup, server) { cards.push([text, setup]); assert.equal(server, undefined); }}, Module:{gameWrote:line => record.push(line)},
       Cod2Fs:{refusedStorage:() => true, tryStorage:() => left === 'never' ? new Promise(() => {}) : Promise.resolve(left)},
@@ -1279,7 +1294,7 @@ test('a start that can keep no file says whether the disk is full, never the bro
 
 // export-begin: app
 test('a chosen folder that is gone says so and where to choose it again, and a full disk is not blamed on it', async () => {
-  const code = shell.slice(shell.indexOf('    // The browser made no file.'), shell.indexOf('    function startupError('));
+  const code = failureCode;
   const gone = 'CoD2 Unbound can\u2019t open your Call of Duty 2 folder any more. Choose it again in Settings \u203a Game Data \u203a Set Up Again, then launch again.';
   const files = 'Your game files could not be read. ';
   for (const [reason, opens, left, expected, setup] of [
@@ -1291,7 +1306,7 @@ test('a chosen folder that is gone says so and where to choose it again, and a f
     [new Error('That folder does not look like a CoD2 install.'), true, 'fine', files + 'That folder does not look like a CoD2 install.', false],
   ]) {
     const record = [];
-    const told = await runInNewContext(startupMessageCode + code + '\nfolderMessage(reason, {})', {
+    const told = await runInNewContext(code + '\nfolderMessage(reason, {})', {
       reason, DOMException, console:{error() {}}, setTimeout, Module:{gameWrote:line => record.push(line)}, crossOriginIsolated:true,
       Cod2Fs:{refusedStorage:({name}) => name === 'NotAllowedError', tryStorage:async () => left, folderOpens:async () => opens},
     });
@@ -1306,7 +1321,7 @@ test('a chosen folder that is gone says so and where to choose it again, and a f
 // export-end
 
 test('a game that stops after it started leaves the flag Home reads, once, and a failed start does not', () => {
-  const code = shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    const loadError'));
+  const code = failureCode;
   for (const started of [true, false]) {
     const stored = new Map();
     runInNewContext(code + '\nstartupError(new Error("Checksum mismatch"))', {
@@ -1321,7 +1336,7 @@ test('a game that stops after it started leaves the flag Home reads, once, and a
 });
 
 test('a game that only lacks a CD key says so to Home, and is no crash', () => {
-  const code = shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    const loadError'));
+  const code = failureCode;
   // The engine hands over its sentence in the player's language, and says apart from it that the key is missing.
   for (const [reason, noKey, mark, end] of [['EXE_ERR_INVALID_CD_KEY', false, 'key', 'closed'],
       ['Error during initialization:\nA sentence in any language\n', true, 'key', 'closed'], ['Checksum mismatch', false, '1', 'stopped']]) {
@@ -1338,8 +1353,8 @@ test('a game that only lacks a CD key says so to Home, and is no crash', () => {
 });
 
 test('a saved server that the game came up without says so on the starting card, and the player who ended one hears nothing', () => {
-  const failure = shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    const loadError'));
-  const frame = load('game_start.js') + '\nconst {backgroundFrameComplete}=GameStart.installConnection({engine:Module,transport});';
+  const failure = failureCode + 'Object.assign(globalThis,GameStart.serverFailure(globalThis,startupError));';
+  const frame = 'const {backgroundFrameComplete}=GameStart.installConnection({engine:Module,transport});';
   const start = ({server = {start:true}, idle = true} = {}) => {
     const cards = [], ends = [], lines = [], stored = new Map(), overlay = {style:{display:'grid'}}, timers = [], leaving = [];
     const saved = {idle, missing:server.map, server:{name:'LAN night'}, log:['one', 'two'], failed() { this.idle = false; return server; }};
@@ -1362,7 +1377,7 @@ test('a saved server that the game came up without says so on the starting card,
       timers.splice(0).forEach(fn => fn());
       if (answers && asked > before) page.backgroundFrameComplete();
     };
-    return {page, cards, ends, lines, stored, overlay, saved, report, tick, leave:() => leaving.forEach(fn => fn())};
+    return {page, cards, ends, lines, stored, overlay, saved, report, tick, asked:() => asked, leave:() => leaving.forEach(fn => fn())};
   };
   const told = {called:'LAN night', log:'one\ntwo\n'};
 
@@ -1414,11 +1429,13 @@ test('a saved server that the game came up without says so on the starting card,
   canceled.leave();
   for (let half = 0; half < 3; half++) canceled.tick();
   assert.deepEqual([canceled.cards, canceled.lines, canceled.saved.idle], [[], [], true]);
+  assert.equal(canceled.asked(),9,'a canceled server start must not schedule another engine frame');
   const broken = start();
   broken.report(0);
   broken.page.startupError('Aborted(Cannot enlarge memory arrays)');
   for (let half = 0; half < 12; half++) broken.tick();
   assert.deepEqual([broken.cards.length, broken.lines], [1, []]);
+  assert.equal(broken.asked(), 0, 'a fatal error cancels the pending frame request');
 
   // The map is damaged: the engine ends the start with an error of its own.
   const damaged = start();

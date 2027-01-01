@@ -10,6 +10,7 @@ type Engine = Parameters<typeof mountHome>[0] & {
   gameClosed?(): Promise<void>
 }
 interface Page {
+  readonly console: Pick<Console, "warn">
   readonly Module: Engine
   readonly FS: Filesystem
   readonly FS_HOMEPATH: string
@@ -19,6 +20,16 @@ interface Page {
   readonly cod2StartCard?: Pick<LaunchCard, "send">
   isWasmfsBuild(): boolean
   setMsg(text: string, error?: boolean): void
+}
+
+// Diagnostics can finish independently of the profile. A failed report
+// must not keep the player on Retry Save after the filesystem has synced.
+export async function closeRecord(engine: Pick<Engine, "gameClosed">, output: Pick<Console, "warn">) {
+  try {
+    await engine.gameClosed?.()
+  } catch {
+    output.warn("Could not finish the local session report.")
+  }
 }
 
 export function playerProfile(page: Page) {
@@ -97,7 +108,7 @@ export function playerProfile(page: Page) {
       })
     }
     finishConfigImport()
-    await page.Module.gameClosed?.()
+    await closeRecord(page.Module, page.console)
     page.cod2HostedServer?.running(false)
     const destination = page.leavingFor || page.gameLaunch?.home
     if (destination) {

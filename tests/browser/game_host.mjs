@@ -1014,6 +1014,12 @@ test('the game page tells the panel about every change of the mouse, the connect
   assert.match(shell.slice(shell.indexOf('gameQuit() {'), shell.indexOf('shaderResult: shaderResult')),
     /cod2HostPanel\?\.remove\(\)[^]*transport\.close\(\)/);
   // A game that stopped by itself leaves no open match either.
-  assert.match(shell.slice(shell.indexOf('function startupError'), shell.indexOf('const needsKey')), /cod2HostPanel\?\.remove\(\)/);
+  let removed = 0;
+  runInNewContext(readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8') +
+    '\nGameStart.gameFailure(globalThis).startupError("stopped")', {
+    cod2HostPanel:{remove() { removed++; }}, inputEvents:{abort() {}}, overlay:{style:{}}, document:{getElementById:()=>({})},
+    Module:{}, showBar() {}, setMsg() {}
+  });
+  assert.equal(removed, 1);
   assert.match(shell, /Module\.prepareHosting\?\.\(\);[^]*Module\.callMain\(GAME_ARGS\)/);
 });
