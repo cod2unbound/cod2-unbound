@@ -576,13 +576,14 @@ test('the panel has a line for every way a page can end its match, and none duri
 const shell = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
 function gamePage({origin = 'https://game.example/', home = 'https://game.example/index.html?old=1#home', relay = null, cod2x = false,
                    reloaded, shared = false, saved} = {}) {
-  const block = shell.slice(shell.indexOf('let gameHost;'), shell.indexOf('function hostRelayState'));
+  const block = readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8') +
+    '\n' + shell.slice(shell.indexOf('const hosting = GameStart.installHosting'), shell.indexOf('let connectionState = 0;'));
   const made = [], running = [], lines = [], left = [], notes = new Map(shared ? [['app:shared', '1']] : []);
   const place = new URL(origin);
   place.replace = url => left.push(url);
   const told = [];
   const context = {URL, gameLaunch:home && {home, scope:'app:', reloaded}, hostedHostRelay:relay, location:place,
-    cod2HostedServer:saved, CoD2HostedServer:{told:scope => told.push(scope)},
+    document:{getElementById:()=>({})}, serverStuck() {}, cod2HostedServer:saved, CoD2HostedServer:{told:scope => told.push(scope)},
     Module:{_cod2_web_command() {}, _cod2_web_kick:(...player) => lines.push(['kick', ...player]),
       _cod2_web_match_address:(...ip) => lines.push(['address', ...ip]), ccall:(name, _type, _types, args) => lines.push([name, ...args]),
       ...(cod2x ? {_cod2_set_local_identity() {}} : {})}, transport:{}, canvas:{focus() {}},
@@ -590,8 +591,7 @@ function gamePage({origin = 'https://game.example/', home = 'https://game.exampl
     enableBackgroundHost() {}, connectionState:8, input:{wantsMouse:false}, acceptsGameInput:() => true, leavingPage:false, leavingFor:undefined,
     CoD2GameHost:class { constructor(options) { made.push(options); } serverRunning(value) { running.push(value); } },
     CoD2HostPanel:class { constructor(options) { Object.assign(this, options); } show() {} }};
-  const state = shell.slice(shell.indexOf('async function localServerState'), shell.indexOf('let connectionState = 0;'));
-  const start = runInNewContext('const connection={get leaving(){return leavingPage;}}; let localServerRunning = false, hostGeneration = 0;' + block + state +
+  const start = runInNewContext('const connection={get leaving(){return leavingPage;}};' + block +
     '\n({prepareHosting, localServerState})', context);
   start.prepareHosting();
   return {made, running, lines, left, notes, told, context, start};
@@ -618,6 +618,21 @@ test('the game page hands its server lines to the game and links to the address'
   first.context.input.wantsMouse = false;
   first.context.connectionState = 0;
   assert.deepEqual([free(), menu()], [false, true]);
+});
+
+test('a failure opening the match reaches the host and a later start clears it', async () => {
+  const {context,start}=gamePage();
+  const notice={hidden:true};
+  context.document={getElementById:id=>{assert.equal(id,'hostError');return notice;}};
+  const failed=Promise.reject(Error('storage denied'));
+  failed.catch(()=>{});
+  context.cod2HostPanel.control.serverRunning=()=>failed;
+  await start.localServerState(true);
+  assert.equal(notice.hidden,false);
+  assert.match(notice.textContent,/Could not share/);
+  context.cod2HostPanel.control.serverRunning=async()=>{};
+  await start.localServerState(false);
+  assert.equal(notice.hidden,true);
 });
 
 test('a page that has its own hosting relay, no launcher or no HTTPS hosts nothing for others', () => {
@@ -978,7 +993,7 @@ test('the game page tells the panel about every change of the mouse, the connect
   for (const [from, to] of [['clientState: function', 'if (failed) return;'],
                             ["const revealingGame = overlay", 'canvas.focus()']])
     assert.match(shell.slice(shell.indexOf(from), shell.indexOf(to, shell.indexOf(from))), /cod2HostPanel\?\.show\(\)/);
-  assert.match(shell, /lostHost\(\) \{ gameHost\?\.disconnected\(\); \}/);
+  assert.match(shell, /lostHost\(\) \{ hosting\.control\?\.disconnected\(\); \}/);
   assert.match(shell.slice(shell.indexOf('gameQuit() {'), shell.indexOf('archiveProgress:')),
     /cod2HostPanel\?\.remove\(\)[^]*transport\.close\(\)/);
   // A game that stopped by itself leaves no open match either.

@@ -1,3 +1,4 @@
+export { installHosting } from "./hosting.ts"
 export { installConnection } from "./connection.ts"
 export { installInput } from "./input.ts"
 export { acquireHome, mountHome } from "./home.ts"

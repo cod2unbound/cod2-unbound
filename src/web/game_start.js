@@ -1,6 +1,165 @@
 // Generated from launcher/src/game/start.ts by launcher/scripts/build.mjs.
 var GameStart = (function(exports) {
 	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
+	// src/game/hosting.ts
+	function hostNotice(message = "") {
+		const notice = document.getElementById("hostError");
+		if (notice) {
+			notice.hidden = !message;
+			notice.textContent = message;
+		}
+	}
+	function installHosting(page) {
+		const { transport } = page;
+		let localServerRunning = false;
+		let hostGeneration = 0;
+		let gameHost;
+		function serverLink(address) {
+			const url = new URL(page.launch?.home ?? location.href);
+			url.search = "";
+			url.hash = "join=" + address;
+			return url.href;
+		}
+		function gameCommand(line) {
+			if (!page.engine._cod2_web_command) return false;
+			page.engine.ccall("cod2_web_command", null, ["string"], [line]);
+			return true;
+		}
+		function prepareHosting() {
+			const gameLaunch = page.launch;
+			if (!gameLaunch?.home || page.relay || location.protocol !== "https:") return;
+			const note = gameLaunch.scope + "shared";
+			let shared = false;
+			try {
+				shared = !!sessionStorage.getItem(note);
+				sessionStorage.removeItem(note);
+			} catch {}
+			const reloaded = shared && gameLaunch.reloaded;
+			if (reloaded) CoD2HostedServer.told(gameLaunch.scope);
+			const savedServer = page.savedServer;
+			gameHost = new CoD2GameHost({
+				transport,
+				command: gameCommand,
+				kickPlayer: (id, session) => page.engine._cod2_web_kick?.(id, session),
+				matchAddress: (...ip) => page.engine._cod2_web_match_address?.(...ip),
+				matchFiles: (address, names) => page.engine._cod2_web_match_files && page.engine.ccall("cod2_web_match_files", null, ["string", "string"], [address, names]),
+				archives: savedServer && (() => savedServer.archives()),
+				edition: page.edition,
+				link: serverLink,
+				notice: reloaded ? "reloaded" : "",
+				start: savedServer ? { listed: !!savedServer.server.listed } : null,
+				names: savedServer?.server.names,
+				changed({ phase }) {
+					if (!page.leaving) try {
+						if (phase === "open") sessionStorage.setItem(note, "1");
+						else sessionStorage.removeItem(note);
+					} catch {}
+					page.enableBackgroundHost();
+					panel.show();
+				}
+			});
+			const panel = page.showPanel({
+				home: gameLaunch.home,
+				control: gameHost,
+				closed: () => page.focus(),
+				free: () => page.connectionState === 8 && !page.wantsMouse && page.acceptsGameInput(),
+				menu: () => page.connectionState < 3 && !page.wantsMouse && page.acceptsGameInput(),
+				leave(url) {
+					page.leaveFor(url);
+					if (!gameCommand("quit")) location.replace(url || gameLaunch.home);
+				}
+			});
+		}
+		function hostRelayState(generation, state) {
+			const host = transport.workerHost;
+			if (!host || generation !== hostGeneration) return;
+			host.ready = state === 1;
+			host.failed = state < 0;
+			if (host.ready) {
+				page.enableBackgroundHost();
+				return;
+			}
+			transport.onDisconnect();
+			hostNotice(state === 0 ? "The hosting relay disconnected." : "Could not open the multiplayer port. Check that the local hosting relay is running.");
+		}
+		async function localServerState(running, startWorker) {
+			localServerRunning = running;
+			const generation = ++hostGeneration;
+			hostNotice();
+			if (!page.relay) {
+				const saved = page.savedServer;
+				if (!page.leaving) {
+					if (!running && saved?.ran && !saved.over && saved.broken?.map) page.serverStuck();
+					else saved?.running(running);
+				}
+				try {
+					await gameHost?.serverRunning(running);
+				} catch {
+					if (generation === hostGeneration && !page.leaving) hostNotice("Could not share this match. Try again from the game menu.");
+				}
+				return;
+			}
+			if (!running) {
+				transport.close();
+				return;
+			}
+			try {
+				const address = new URL(page.relay, location.href);
+				if (startWorker && !transport.suspended && location.hostname === "127.0.0.1" && address.hostname === "127.0.0.1" && /^wss?:$/.test(address.protocol)) {
+					const workerURL = new URL(address);
+					const match = address.pathname === "/host" && crypto.randomUUID?.();
+					if (match) workerURL.searchParams.set("match", match);
+					if (startWorker(workerURL.href, generation)) {
+						transport.close();
+						transport.workerHost = {
+							ready: false,
+							stop: () => page.engine._cod2_web_stop_host(generation),
+							leave() {
+								if (!match) return;
+								const endpoint = new URL("/host", address);
+								endpoint.protocol = address.protocol === "wss:" ? "https:" : "http:";
+								endpoint.searchParams.set("match", match);
+								fetch(endpoint, {
+									method: "POST",
+									keepalive: true,
+									credentials: "omit",
+									redirect: "error"
+								}).catch(() => {});
+							}
+						};
+						return;
+					}
+				}
+				await transport.host(address);
+				if (generation !== hostGeneration) return;
+				page.enableBackgroundHost();
+				transport.socket.addEventListener("close", () => {
+					if (generation !== hostGeneration) return;
+					hostNotice("The hosting relay disconnected.");
+				}, { once: true });
+			} catch (error) {
+				if (generation !== hostGeneration) return;
+				hostNotice("Could not open the multiplayer port. " + (error instanceof Error ? error.message : String(error)));
+			}
+		}
+		return {
+			get running() {
+				return localServerRunning;
+			},
+			get control() {
+				return gameHost;
+			},
+			quit() {
+				hostGeneration++;
+				hostNotice();
+			},
+			serverLink,
+			gameCommand,
+			prepareHosting,
+			hostRelayState,
+			localServerState
+		};
+	}
 	// src/game/connection.ts
 	function installConnection(page) {
 		const { transport } = page;
@@ -737,6 +896,7 @@ var GameStart = (function(exports) {
 	exports.acquireHome = acquireHome;
 	exports.currentBuild = currentBuild;
 	exports.installConnection = installConnection;
+	exports.installHosting = installHosting;
 	exports.installInput = installInput;
 	exports.loadEngine = loadEngine;
 	exports.mountHome = mountHome;

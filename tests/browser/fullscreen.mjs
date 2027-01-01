@@ -72,7 +72,7 @@ function shell(keyboard, userActivation, brave) {
     localServerRunning:false, gameCommand(line) { calls.push(line); },
     hostUpdates:0, startCard:{press() {}},
     overlay:{style:{display:'none'}}, started:true, failed:false,
-    connectionState:8, hostGeneration:0, connection:{pending:false}, stopBackgroundClock() {}, transport:{close() {}}, showBar() {}, setMsg() {},
+    connectionState:8, hosting:{quit() {}}, connection:{pending:false}, stopBackgroundClock() {}, transport:{close() {}}, showBar() {}, setMsg() {},
   };
   runInNewContext(input+failure+'\nObject.assign(Module, {...controls.callbacks, onAbort:startupError, '+quit+'});', scope);
   Module.configureFullscreen(true);
