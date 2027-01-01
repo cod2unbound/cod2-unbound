@@ -498,8 +498,15 @@ static int Walk(SpSquad *s, SpSoldier *a, const float *to)
     return 1;
 }
 
-static int OccupiedAt(SpSquad *s, SpSoldier *a, const float *p)
+static int ScriptWalk(SpSquad *s, SpSoldier *a)
 {
+    return s->scripted && a->order == ACT_NODE &&
+           s->goalListener && s->goalListener(a->agent.who);
+}
+
+static int Occupied(SpSquad *s, SpSoldier *a, int node)
+{
+    const float *p = s->nav->nodes[node].pos;
     for (unsigned i = 0; i < s->count; i++) {
         SpSoldier *b = s->soldiers+i;
         if (b == a || !BlocksWalk(s,b))
@@ -507,15 +514,19 @@ static int OccupiedAt(SpSquad *s, SpSoldier *a, const float *p)
         float idle[3];
         const float *q = BodyOrigin(s,b,idle);
         float dx = p[0]-q[0], dy = p[1]-q[1];
-        if (fabsf(p[2]-q[2]) < 72 && dx*dx+dy*dy < 30*30)
-            return 1;
+        if (fabsf(p[2]-q[2]) >= 72 || dx*dx+dy*dy >= 30*30) continue;
+        /* Opposing walkers can both turn back before they meet. Let
+           a scripted walk approach a follower far enough for the
+           ordinary hull tests and local sidesteps to take over. */
+        if (b->order == ACT_FOLLOW && b->agent.team == a->agent.team &&
+            !b->passive && !b->hopStep && !b->volume.generation && b->agent.who.slot &&
+            a->anchor >= 0 && node != a->anchor && ScriptWalk(s,a)) {
+            const NavLink *edge = NavEdge(s->nav,a->anchor,node);
+            if (edge && !edge->ladder && !edge->clearance) continue;
+        }
+        return 1;
     }
     return 0;
-}
-
-static int Occupied(SpSquad *s, SpSoldier *a, int node)
-{
-    return OccupiedAt(s,a,s->nav->nodes[node].pos);
 }
 
 static const char *Traverse(SpSquad *s, SpSoldier *a)
@@ -695,7 +706,7 @@ static int JoinLink(SpSquad *s, SpSoldier *a, int goal)
     if (!s->scripted || a->anchor == goal) return 0;
     const float *p = Pos(s,a), *from = g->nodes[a->anchor].pos;
     float step[3];
-    if (!OccupiedAt(s,a,from) &&
+    if (!Occupied(s,a,a->anchor) &&
         (!NavWalkStep(p,from,step) || ClearHull(s,a,step,a->stance))) return 0;
     int next = NextLink(s,a,goal);
     if (next < 0 || Occupied(s,a,next)) return 0;
@@ -853,12 +864,15 @@ static void ClearPassage(SpSquad *s, SpSoldier *a, const float *to, float radius
     float *p = Pos(s,a);
     for (unsigned i = 0; i < s->count; i++) {
         SpSoldier *b = s->soldiers+i;
-        if (b->order != ACT_NODE || b->arrived || b->passive || b->noclip ||
+        if ((b->order != ACT_NODE && !(follower && b->order == ACT_POSITION)) ||
+            b->arrived || b->passive || b->noclip ||
             b->agent.team != a->agent.team || b->radius >= radius ||
             b->next < 0 || b->anchor < 0 || b->hopStep || !Alive(s,b)) continue;
         if (follower) {
-            if (b->next != b->goal || b->goal != a->anchor ||
-                NavDistance2(p,s->nav->nodes[b->goal].pos) >= 30*30) continue;
+            int onMark = b->next == b->goal && (b->order == ACT_POSITION ?
+                NavDistance2(p,b->position) < 30*30 :
+                b->goal == a->anchor && NavDistance2(p,s->nav->nodes[b->goal].pos) < 30*30);
+            if (!onMark && !ScriptWalk(s,b)) continue;
         } else if (b->goal == a->goal) continue;
         const float *q = Pos(s,b);
         if (fabsf(q[0]-p[0]) > 30+NAV_WALK_UNITS || fabsf(q[1]-p[1]) > 30+NAV_WALK_UNITS)
