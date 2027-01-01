@@ -901,7 +901,8 @@
       })().catch(function (err) { setMsg((err && err.message) || String(err), true); });
     });
 
-    resumeBtn.addEventListener('click', function () {
+    // Cache-only starts replace this action when folder access has been denied.
+    resumeBtn.onclick = function () {
       if (busy || !runtimeReady) return;
       (async function () {
         var handle = await Cod2Fs.getSavedHandle();
@@ -918,7 +919,7 @@
         }
         await ingestAndBoot(handle);
       })().catch(function (err) { setMsg((err && err.message) || String(err), true); });
-    });
+    };
 
     changeBtn.addEventListener('click', function () {
       if (busy || !runtimeReady) return;
