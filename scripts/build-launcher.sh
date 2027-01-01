@@ -78,5 +78,10 @@ fi
 # app bundles use Resources.
 mkdir -p "$out/Fonts"
 cp "$root"/launcher/Resources/Fonts/* "$out/Fonts/"
-cp "$root/launcher/Resources/ConfigCatalog.json" "$root/launcher/Resources/ConfigRulesets.json" "$root/launcher/Resources/ConfigOptimizer.json" \
+catalog=ConfigCatalog.json
+if [[ ${COD2_CODX_147:-0} == 1 ]]; then
+    catalog=ConfigCatalog147.json
+fi
+cp "$root/launcher/Resources/$catalog" "$out/ConfigCatalog.json"
+cp "$root/launcher/Resources/ConfigRulesets.json" "$root/launcher/Resources/ConfigOptimizer.json" \
     "$root/launcher/Resources/WeaponNames.json" "$out/"

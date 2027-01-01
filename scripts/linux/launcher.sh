@@ -33,6 +33,9 @@ cp --parents RELEASE_VERSION dotnet/{Directory.Build.props,NuGet.Config,global.j
     dotnet/CoD2Unbound.Windows/Platform/WindowsUdpTransport.cs \
     launcher/Resources/Fonts/CourierPrime-*.ttf \
     launcher/Resources/{ConfigCatalog,ConfigRulesets,ConfigOptimizer,WeaponNames}.json "$work"
+if [[ ${COD2_CODX_147:-0} == 1 || ${COD2_CODX_147:-0} == true ]]; then
+    cp --parents launcher/Resources/ConfigCatalog147.json "$work"
+fi
 cp -R dotnet/CoD2Unbound.Windows/Assets "$work/dotnet/CoD2Unbound.Windows/"
 for project in CoD2Unbound.Core CoD2Unbound.Linux CoD2Unbound.Linux.App; do
     find "dotnet/$project" -type d \( -name bin -o -name obj \) -prune -o \
