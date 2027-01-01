@@ -203,6 +203,13 @@ int SpPlayerCommand(SpPlayer *p, int passenger)
     return SpCheckTriggers(p->scene, p->input.use, SpContactBrush);
 }
 
+int SpPlayerProne(const SpPlayer *p)
+{
+    /* PM_GetEffectiveStance returns 1 for the prone view height and
+       2 for crouch, including a crouch forced by a low ceiling. */
+    return p->scene->playerStance == 1;
+}
+
 void SpPlayerEye(const SpPlayer *p, float *eye)
 {
     memcpy(eye, p->ps.origin, sizeof(vec3_t));

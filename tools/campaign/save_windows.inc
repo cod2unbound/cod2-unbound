@@ -89,6 +89,27 @@ static int OpenSave(SaveDir *dir, const char *name)
     return fd;
 }
 
+static int Archive(SaveDir *dir, const char *name)
+{
+    wchar_t current[1024], archive[1024];
+    Leaf(dir, CURRENT, current);
+    Leaf(dir, name, archive);
+    if (CreateHardLinkW(archive, current, NULL)) return 1;
+    DWORD error = GetLastError();
+    if (error == ERROR_ALREADY_EXISTS || error == ERROR_FILE_EXISTS) {
+        errno = EEXIST;
+        return 0;
+    }
+    int copy = _wopen(archive, _O_BINARY | _O_RDWR | _O_CREAT | _O_EXCL, _S_IREAD | _S_IWRITE);
+    if (copy < 0) return 0;
+    int source = OpenSave(dir, CURRENT);
+    int ok = CopyVerified(source, copy);
+    if (source >= 0) close(source);
+    if (close(copy)) ok = 0;
+    if (!ok) DeleteFileW(archive);
+    return ok;
+}
+
 static int Store(SaveDir *dir, const SpBuffer *file, int rotate)
 {
     wchar_t temp[1024], current[1024], backup[1024], previous[1024];
@@ -105,7 +126,7 @@ static int Store(SaveDir *dir, const SpBuffer *file, int rotate)
     DWORD flags = MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH;
     if (ok && rotate) {
         DeleteFileW(backup);
-        ok = CreateHardLinkW(backup, current, NULL) && MoveFileExW(backup, previous, flags);
+        ok = Archive(dir, BACKUP) && MoveFileExW(backup, previous, flags);
         DeleteFileW(backup);
     }
     if (ok) ok = MoveFileExW(temp, current, flags);

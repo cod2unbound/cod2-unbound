@@ -306,6 +306,7 @@ static void LookHint(Fleet *f)
     if (!seen) return;
     SpPresentation *ui = &f->mission->display;
     snprintf(ui->hint,sizeof(ui->hint),"%s",seen->label);
+    memset(ui->hintKeys,0,sizeof(ui->hintKeys));
     ui->hintUntil = h->state.tick+1;
 }
 

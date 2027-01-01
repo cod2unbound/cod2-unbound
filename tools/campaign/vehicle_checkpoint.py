@@ -112,6 +112,25 @@ class VehicleCheckpoints(unittest.TestCase):
         }
         ''', 'kkk.e..', 1)
 
+    def test_script_changes_spread_between_player_shots(self):
+        rows = [dict(classname='misc_turret', targetname='gun', origin='36 0 0'),
+                dict(classname='script_vehicle', targetname='target', origin='3000 0 0', model='xmodel/truck')]
+        self.resume(rows, b'''
+        main() {
+            g = getent("gun","targetname");
+            t = getent("target","targetname");
+            t.health = 100;
+            level.player useturret(g);
+            g.playerSpread = 30.0;
+            g waittill("turret_fire");
+            if (t.health != 100) ignored_spread();
+            g.playerSpread = 0;
+            g waittill("turret_fire");
+            if (t.health != 80) missed_on_axis();
+            changelevel("next",false);
+        }
+        ''', 'kkk...', 1)
+
     def test_tank_hull_and_turret(self):
         rows = [dict(classname='script_vehicle', vehicletype='demo', targetname='tank',
                      script_noteworthy='startinside', origin='0 0 0')]

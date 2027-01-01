@@ -7,6 +7,7 @@ int MissionPlayErrors(void);
 void MissionRead(unsigned bytes);
 void MissionTag(const char *, const char *, const float (*)[3]);
 void MissionField(const char *, const char *);
+unsigned MissionScriptVariable(unsigned object, const char *name);
 void MissionBind(void);
 void MissionPaths(scr_entref_t, int);
 typedef struct { char name[128]; int frames, rate, loop; float start[4], finish[4]; } SpClip;

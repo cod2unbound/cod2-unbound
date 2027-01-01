@@ -19,7 +19,7 @@ static int Catalogue(SpOrder *order)
 
 int main(int argc, char **argv)
 {
-    const char *home = getenv("COD2_CAMPAIGN_HOME");
+    const char *home = SpPathEnv("COD2_CAMPAIGN_HOME");
     SpOrder order = {0};
     unsigned char content[SP_CONTENT_BYTES];
     if (argc != 5 || !SpAbsolute(home) || !Catalogue(&order) ||
@@ -33,9 +33,24 @@ int main(int argc, char **argv)
     int missing = r == SP_MISSING;
     if (r == SP_OK)
         r = SpDecodeProgress(&order, &save, &p);
-    if (!missing && r != SP_OK)
+    int choose = !strcmp(action, "new") || !strcmp(action, "select");
+    int menu = !strcmp(action, "menu");
+    int load = !strcmp(action, "prepare_load");
+    int unreadable = r == SP_DAMAGED || r == SP_VERSION || r == SP_CONTENT;
+    if (unreadable && (menu || choose || load)) {
+        /* Do not expose ranks or a resume target from unverified data. */
+        if (menu)
+            printf("unreadable %s\n", r == SP_VERSION ? "version" : r == SP_CONTENT ? "content" : "damaged");
+        SpDiscard(&save);
+        p = (SpProgress){.skill = 1};
+        missing = 1;
+    } else if (!missing && r != SP_OK)
         goto done;
-    if (!strcmp(action, "new") || !strcmp(action, "select")) {
+    if (load) {
+        r = unreadable ? SpArchiveCurrent(home) : SP_OK;
+        goto done;
+    }
+    if (choose) {
         unsigned i = 0;
         if (!strcmp(action, "select"))
             while (i < SP_STAGES && strcmp(order.stages[i].name, name))
@@ -71,8 +86,8 @@ int main(int argc, char **argv)
             r = SP_MAP;
             goto done;
         }
-    } else if (recover || !strcmp(action, "status") || !strcmp(action, "restart") || !strcmp(action, "continue")) {
-        if (strcmp(action, "status") && (missing || p.finished)) {
+    } else if (menu || recover || !strcmp(action, "status") || !strcmp(action, "restart") || !strcmp(action, "continue")) {
+        if (!menu && strcmp(action, "status") && (missing || p.finished)) {
             r = SP_MISSING;
             goto done;
         }
@@ -86,6 +101,8 @@ int main(int argc, char **argv)
         SpDiscard(&save);
         return 2;
     }
+    if (unreadable && (r = SpArchiveCurrent(home)) != SP_OK)
+        goto done;
     r = SpStoreProgress(home, &order, content, &p);
     if (r == SP_OK)
         printf("selected %s %u %u\n", order.stages[p.stage].name, p.skill, p.finished);

@@ -2,6 +2,7 @@
 #include "probe.h"
 #include "save_worker.h"
 #include "collision.h"
+#include "trace_counts.h"
 #include "live.h"
 #include "player.h"
 #include "actor_vm.h"
@@ -231,6 +232,7 @@ static int RunMap(char **argv)
     traces.checkcount.partitions = CM_Hunk_Alloc(cm.partitionCount * sizeof(unsigned short), "partitions", 0);
     traces.checkcount.edges = CM_Hunk_Alloc(cm.edgeCount * sizeof(int), "edges", 0);
     traces.checkcount.verts = CM_Hunk_Alloc(cm.vertCount * sizeof(int), "verts", 0);
+    SpClearTraceCounts(&traces.checkcount,&cm);
 
     SpVehicleGroundProvider(VehicleTerrain);
     SpVehicleContactProvider(CallsVehicleContacts);

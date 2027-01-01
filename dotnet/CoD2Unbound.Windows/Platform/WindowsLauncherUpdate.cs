@@ -55,7 +55,7 @@ internal sealed class WindowsLauncherUpdate(string installRoot, string home, str
     internal LauncherActivity Observe()
     {
         var activity = observe();
-        return new(activity.GameRunning || !inventory.FindRunning(EngineRole.Client, default).IsEmpty,
+        return new(activity.GameRunning || inventory.CampaignRunning() || !inventory.FindRunning(EngineRole.Client, default).IsEmpty,
             activity.ServersRunning || !inventory.FindRunning(EngineRole.Dedicated, default).IsEmpty);
     }
 

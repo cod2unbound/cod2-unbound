@@ -1,4 +1,5 @@
 #include "save.h"
+#include "run_file.h"
 #undef NDEBUG
 #include <assert.h>
 #include <stdio.h>
@@ -38,6 +39,13 @@ int main(void)
     char dir[] = "profile-test-XXXXXX";
     assert(mkdtemp(dir) && !chdir(dir));
 #endif
+    FILE *record = SpRunFile("options");
+    assert(record && fputs("one\n", record) >= 0 && !fclose(record));
+    assert(!SpRunFile("options"));
+    record = fopen("options", "rb");
+    char line[8];
+    assert(record && fgets(line, sizeof(line), record) && !strcmp(line, "one\n"));
+    assert(!fclose(record) && !unlink("options"));
     SpSave save = {.map = "demo", .content = {1}}, live = {0};
     SpNumber(&save.progress, 1);
     SpNumber(&save.state, 7);
@@ -45,9 +53,28 @@ int main(void)
     Write("multiplayer", "unchanged", 9);
     assert(SpReadSave(".", 0, NULL, NULL, &live) == SP_MISSING);
     assert(SpPublish(".", &save) == SP_OK);
+    /* The running journal advances beyond the last published checkpoint. */
+    assert(!mkdir("slot-1",0700));
+    SpBytes(&save.inputs,"d",1);
+    assert(SpKeepCheckpoint(".",0,&save) == SP_CHOICE);
+    assert(SpKeepCheckpoint(".",SP_SLOTS+1,&save) == SP_CHOICE);
+    assert(SpKeepCheckpoint(".",1,&save) == SP_OK);
+    SpSave kept = {0};
+    assert(SpReadSave("slot-1",0,"demo",save.content,&kept) == SP_OK);
+    assert(kept.inputs.size == 3 && !memcmp(kept.inputs.data,"abc",3));
+    save.inputs.data[0] = 'z';
+    assert(SpKeepCheckpoint(".",1,&save) == SP_DIVERGED);
+    save.inputs.data[0] = 'a';
+    --save.inputs.size;
     save.state.data[0] = 9;
     assert(SpPublish(".", &save) == SP_OK);
     assert(SpReadSave(".", 0, "demo", save.content, &live) == SP_OK && SpWord(live.state.data) == 9);
+    assert(SpReadSave("slot-1",0,"demo",save.content,&kept) == SP_OK && SpWord(kept.state.data) == 7);
+    assert(SpKeepCheckpoint(".",1,&save) == SP_OK);
+    assert(SpReadSave("slot-1",0,"demo",save.content,&kept) == SP_OK && SpWord(kept.state.data) == 9);
+    SpDiscard(&kept);
+    assert(!unlink("slot-1/campaign-local/current.sp") && !unlink("slot-1/campaign-local/previous.sp"));
+    assert(!rmdir("slot-1/campaign-local") && !rmdir("slot-1"));
     assert(SpReadSave(".", 1, "demo", save.content, &live) == SP_OK && SpWord(live.state.data) == 7);
     assert(SpReadSave(".", 0, "other", NULL, &live) == SP_MAP);
     save.content[3] = 1;

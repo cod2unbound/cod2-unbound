@@ -156,6 +156,10 @@ def main():
     parser.add_argument("--posthog-key", default="",
                         help="public PostHog project token for the launcher; without one usage data is unavailable")
     args = parser.parse_args()
+    campaign = os.environ.get("COD2_UNBOUND_CAMPAIGN") == "1"
+    if campaign and (args.engine_only or not args.stock_engine or not args.frameworks
+                     or SIGN_IDENTITY != "-" or args.bundle_id == "com.cod2unbound.app"):
+        parser.error("Use a private test bundle ID, ad hoc signing, SDL and the plain build for campaign checks.")
     if args.posthog_key and not re.fullmatch(r"phc_[A-Za-z0-9_-]{1,200}", args.posthog_key):
         parser.error("--posthog-key needs a public PostHog token starting with phc_")
     build_version = subprocess.check_output([sys.executable, "-B", root / "tools/build-version.py"], text=True).strip()
@@ -478,6 +482,18 @@ def main():
         for name in ["LICENSE", "NOTICE.md", "CREDITS.md"]:
             shutil.copy2(root / name, resources / name)
             expect(resources, name)
+    if campaign:
+        from campaign.stage import install
+        folder = resources / "Campaign"
+        expect(folder, *install(args.stock_engine.parent, folder, "macos"))
+        executable = folder / "campaign_client"
+        commands = subprocess.check_output(["otool", "-l", executable], text=True)
+        paths = re.findall(r"cmd LC_RPATH\n.*?path (.*?) \(offset", commands, re.DOTALL)
+        if set(paths) != {"@executable_path/campaign", "@executable_path/../../Helpers/CoD2 Game.app/Contents/Frameworks"}:
+            parser.error("Build the test campaign with CMAKE_BUILD_WITH_INSTALL_RPATH=ON.")
+        for path in [executable, folder / "campaign/libcampaign_vm.dylib",
+                     folder / "campaign/campaign_menu", folder / "campaign/campaign_progress"]:
+            codesign(path)
     with (contents / "Info.plist").open("wb") as file:
         plistlib.dump(info, file)
     codesign(app, entitlements)

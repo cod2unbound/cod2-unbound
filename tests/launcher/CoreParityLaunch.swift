@@ -120,7 +120,71 @@ enum LaunchParity {
                 return ["normal": normal.rawValue, "server": version as Any? ?? NSNull(), "action": action]
             }
         }
-        return ["client": cases, "limits": limits, "dedicated": dedicated, "admission": admission,
+        return ["campaign": try campaign(), "client": cases, "limits": limits, "dedicated": dedicated, "admission": admission,
                 "chain": chain, "connectionConfig": String(decoding: connect.prefix(while: { $0 != 0 }).map { UInt8(bitPattern: $0) }, as: UTF8.self)]
+    }
+
+    private static func campaign() throws -> [[String: Any]] {
+        precondition(!CampaignAccess.enabled([:]))
+        precondition(!CampaignAccess.enabled(["COD2_UNBOUND_CAMPAIGN": "true"]))
+        precondition(CampaignAccess.enabled(["COD2_UNBOUND_CAMPAIGN": "1"]))
+        var rows: [[String: Any]] = []
+        func check(_ input: [String: Any], _ expected: String, _ replacement: Bool = false) throws {
+            let data = try JSONSerialization.data(withJSONObject: input)
+            let access = CampaignAccess.read(data)
+            precondition(access.state == expected)
+            var row: [String: Any] = ["input": input, "state": access.state]
+            if case .ready(let progress) = access {
+                let confirmation = replacement ? ["--replace", "123456789987654321"] : []
+                precondition(progress.arguments(.mission(26, 1)) == nil)
+                precondition(progress.arguments(.mission(-1, 1)) == nil)
+                precondition(progress.arguments(.new(4)) == nil)
+                precondition(progress.arguments(.new(0)) == ["--campaign", "new", "--skill", "0"] + confirmation)
+                precondition(progress.arguments(.mission(0, 3)) == ["--campaign", "select", "--mission", "0", "--skill", "3"] + confirmation)
+                precondition(progress.requiresWarning(.new(1)) == replacement)
+                precondition(progress.requiresWarning(.mission(0, 0)) == replacement)
+                precondition(!progress.requiresWarning(.resume))
+                precondition((progress.arguments(.resume) == nil) == (progress.resume == nil))
+                row["resume"] = progress.arguments(.resume)
+                row["select"] = progress.arguments(.mission(0, 3))
+                row["new"] = progress.arguments(.new(0))
+                row["warning"] = replacement
+            }
+            rows.append(row)
+        }
+        for state in ["missing", "damaged", "version", "content", "unavailable"] {
+            try check(["version": 1, "state": state], state)
+        }
+        let missions: [[String: Any]] = (0..<27).map {
+            ["title": "Mission "+String($0+1), "chapter": "First", "rank": 0, "unlocked": $0 == 0]
+        }
+        var input: [String: Any] = ["version": 1, "state": "ready", "skill": 1, "resume": NSNull(),
+                                    "checkpoint": false, "saved": 0, "missions": missions]
+        try check(input, "ready")
+        input["resume"] = 0
+        input["saved"] = 123456789
+        try check(input, "ready")
+        input["checkpoint"] = true
+        try check(input, "unavailable")
+        input["revision"] = Int64(123456790000000000)
+        try check(input, "unavailable")
+        input["revision"] = Int64(123456789987654321)
+        try check(input, "ready", true)
+        input["resume"] = 28
+        try check(input, "unavailable")
+        input["resume"] = 27
+        input["checkpoint"] = false
+        try check(input, "unavailable")
+        input["revision"] = NSNull()
+        try check(input, "ready")
+        input["skill"] = 4
+        try check(input, "unavailable")
+        input["skill"] = 0
+        input["missions"] = Array(missions.dropLast())
+        try check(input, "unavailable")
+        input["missions"] = missions
+        input["version"] = 2
+        try check(input, "unavailable")
+        return rows
     }
 }

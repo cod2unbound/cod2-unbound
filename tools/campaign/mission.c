@@ -301,6 +301,13 @@ void MissionBind(void)
     ActorVMBind();
     TurretBind();
     MissionField("int", "useable");
+    /* Only maps with an authored value need a native field. Elsewhere
+       the script owns the optional variable, including its lifetime. */
+    for (unsigned i = 1; i < host.count; ++i)
+        if (Read(i,"playerspread")) {
+            MissionField("float","playerspread");
+            break;
+        }
     for (unsigned i = 0; i < fieldCount; ++i)
         Scr_AddClassField(0, fields[i], i);
 }
@@ -505,6 +512,14 @@ static void GiveAchievement(void)
     v->value = "1";
     v->saved = 1;
     printf("Campaign achievement %s at tick %u\n",name,host.state.tick);
+}
+
+const char *SpFailureReason(void)
+{
+    const Setting *setting = FindSetting("ui_deadquote",0);
+    const char *text = setting ? setting->value : NULL;
+    if (text && *text == '@') ++text;
+    return text;
 }
 
 const char *SpMissionAward(unsigned index)
@@ -1264,6 +1279,18 @@ static void MagicGrenade(scr_entref_t ref)
     g->owner = host.entities[ref.entnum].pose.id;
 }
 
+/* Read an existing script field without creating a VM variable, string
+   or class binding. All three can change object numbering in a save. */
+unsigned MissionScriptVariable(unsigned object, const char *name)
+{
+    extern scrCompilePub_t scrCompilePub;
+    extern unsigned SL_FindString(const char *), FindVariable(unsigned,unsigned);
+    if (!object || !scrCompilePub.canonicalStrings) return 0;
+    unsigned text = SL_FindString(name);
+    unsigned key = text ? scrCompilePub.canonicalStrings[text] : 0;
+    return key ? FindVariable(object,key) : 0;
+}
+
 static void ClosestEnt(void)
 {
     extern unsigned Scr_GetObject(unsigned), GetArraySize(unsigned), FindArrayVariable(unsigned,int);
@@ -2002,9 +2029,13 @@ static void Touching(scr_entref_t ref)
     }
 }
 
-/* The host can consume a request. Queueing it alone is never proof a
-   durable save was written. */
-static void Saved(void) { Scr_AddBool(CheckpointSucceeded() || CheckpointPrepared()); }
+/* The autosave script checks for a previous failure before making its
+   first request. Waiting for publication here would also prevent the
+   intro from saving while that script owns the save slot. */
+static void Saved(void)
+{
+    Scr_AddBool(CheckpointReady());
+}
 static void Checkpoint(void)
 {
     ++mission.live.checkpointId;

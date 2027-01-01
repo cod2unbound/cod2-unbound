@@ -126,7 +126,14 @@ private struct HomeHero: View {
             Button { model.navigate(to: .servers) } label: {
                 Label("Find a Server", systemImage: "dot.radiowaves.left.and.right").labelStyle(HeroLabelStyle())
             }.glassAction().actionControlSize().disabled(!canNavigate)
-            hint("⌘↩").accessibilityLabel("Command Return opens the game menu")
+            if model.campaignEnabled {
+                Button { model.present(.campaign) } label: {
+                    Label(model.campaignRunning ? "Playing single-player" : "Single-player",
+                          systemImage: "person.fill").labelStyle(HeroLabelStyle())
+                }.glassAction().actionControlSize().disabled(!canNavigate)
+            } else {
+                hint("⌘↩").accessibilityLabel("Command Return opens the game menu")
+            }
         }
     }
     private func hint(_ text: String) -> some View {

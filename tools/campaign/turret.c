@@ -30,6 +30,26 @@ static float Number(const SpRecord *r, const char *name, float fallback, float l
     return end != text && !*end && value >= 0 && value <= limit ? value : fallback;
 }
 
+static float Spread(Fleet *f, const Gun *g, int player)
+{
+    const SpRecord *r = f->world->records+g->id.slot;
+    const char *field = player ? "playerspread" : "aispread";
+    float spread = f->scriptSpread ? f->scriptSpread(g->id,field) : -1;
+    if (spread < 0) spread = Number(r,field,-1,player ? 90 : 180);
+    if (spread < 0) {
+        SpMission *m = f->mission;
+        int index = m && m->definition ? SpWeaponIndex(&m->inventory,g->def.name) : 0;
+        const WeaponDef *gun = index ? m->definition(index) : NULL;
+        if (gun) spread = player ? gun->playerSpread : gun->aiSpread;
+    }
+    return spread > 0 && (player ? spread < 90 : spread <= 180) ? spread : 0;
+}
+
+float GunPlayerSpread(Fleet *f, const Gun *g)
+{
+    return Spread(f,g,1);
+}
+
 Gun *GunFor(Fleet *f, SpId id)
 {
     if (!SpResolve(f->world->host,id)) return NULL;
@@ -374,7 +394,7 @@ static int Think(Fleet *f, Gun *g)
     const char *mode = SpRead(record,"mode");
     if (g->requested && mode && !strcasecmp(mode,"auto_nonai") && tick >= g->next) {
         g->requested = 0;
-        return GunDirected(f,g,muzzle,Number(record,"aispread",0,180));
+        return GunDirected(f,g,muzzle,Spread(f,g,0));
     }
     if (!aligned || tick < g->next || tick < g->pauseEnd) return 1;
     /* A manual gun can track its mark before the crew gets the signal
@@ -393,7 +413,7 @@ static int Think(Fleet *f, Gun *g)
        the marker for the next burst. */
     const char *kind = enemy ? SpRead(f->world->records+g->target.slot,"classname") : NULL;
     if (g->aimPoint || (kind && !strcmp(kind,"script_origin")))
-        return GunDirected(f,g,muzzle,Number(record,"aispread",0,180));
+        return GunDirected(f,g,muzzle,Spread(f,g,0));
     return GunShot(f,g,muzzle,aim);
 }
 

@@ -10,6 +10,7 @@ internal sealed partial class Window
 
     private async Task RunGameStartAsync(Func<Task<GameStartState>> start, bool recording = false)
     {
+        if (campaignRunning) { Notice(CampaignBusy); return; }
         GameStartState result;
         try { result = await start(); }
         catch (Exception error) when (GameStartFailure(error))

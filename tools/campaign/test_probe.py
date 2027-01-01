@@ -1,4 +1,6 @@
 """Small synthetic cases. The licensed sweep is a separate, explicit check."""
+from io import StringIO
+import json
 from pathlib import Path
 import struct
 import subprocess
@@ -15,13 +17,315 @@ BUILD = Path(sys.argv.pop(1))
 
 
 class ScriptTests(unittest.TestCase):
+    # export-begin: app
+    def test_campaign_setup_only_accepts_a_fixture(self):
+        package = Path(__file__).resolve().parents[1]/'windows/package'
+        with patch.object(sys, 'path', [str(package), *sys.path]):
+            import stage_campaign
+        with patch.dict(stage_campaign.os.environ, {'COD2_UNBOUND_CAMPAIGN': '0'}), \
+             patch.object(stage_campaign.release, 'has_fixture_identity', return_value=False) as fixture, \
+             patch.object(stage_campaign.release, 'stage') as stage:
+            with self.assertRaisesRegex(ValueError, 'Enable the local campaign'):
+                stage_campaign.main()
+            fixture.assert_not_called()
+            stage_campaign.os.environ['COD2_UNBOUND_CAMPAIGN'] = '1'
+            with self.assertRaisesRegex(ValueError, 'fixture launcher'):
+                stage_campaign.main()
+            stage.assert_not_called()
+    # export-end
+
+    def test_stage_campaign_program(self):
+        import stage
+        for system in ('macos', 'windows', 'linux'):
+            with self.subTest(system=system), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                build = root/'build'
+                (build/'campaign').mkdir(parents=True)
+                output = root/'test install/Campaign'
+                suffix = '.exe' if system == 'windows' else ''
+                for name in ('campaign_client', 'campaign/campaign_menu', 'campaign/campaign_progress'):
+                    (build/(name+suffix)).write_bytes(b'local stub')
+                (build/'campaign/private.sp').write_bytes(b'do not ship')
+                (build/'campaign/campaign_map').write_bytes(b'probe')
+                (build/'iw_00.iwd').write_bytes(b'not game data')
+                with self.assertRaises(FileNotFoundError):
+                    stage.install(build, output, system)
+                self.assertFalse(output.exists())
+                library = {'macos': 'campaign/libcampaign_vm.dylib', 'windows': 'libcampaign_vm.dll',
+                           'linux': 'campaign/libcampaign_vm.so'}[system]
+                (build/library).write_bytes(b'local library')
+                manifest = stage.install(build, output, system)
+                self.assertEqual(sorted(manifest), sorted(p.relative_to(output).as_posix()
+                                                         for p in output.rglob('*') if p.is_file()))
+                self.assertTrue((output/library).is_file())
+                self.assertTrue((output/('campaign_client'+suffix)).stat().st_mode & 0o100)
+                self.assertFalse((output/'campaign/campaign_map').exists())
+                self.assertFalse(list(output.rglob('*.sp')))
+                self.assertFalse(list(output.rglob('*.iwd')))
+                entry = output/'tools/campaign/play.py'
+                self.assertTrue(entry.is_file())
+                self.assertTrue(entry.with_name('fight.gsc').is_file())
+                result = subprocess.run([sys.executable, '-I', '-B', '-S', entry, '--help'],
+                                        cwd=root, capture_output=True, timeout=10)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(b'--campaign', result.stdout)
+                marker = output/'keep'
+                marker.write_bytes(b'other installation')
+                with self.assertRaises(FileExistsError):
+                    stage.install(build, output, system)
+                self.assertEqual(marker.read_bytes(), b'other installation')
+
+    def launcher(self, root, *args):
+        return ['play.py', '--data', str(root/'game'), '--output', str(root/'local'),
+                '--client', str(root/'client'), '--workers', str(root/'workers'), *args]
+
+    def test_campaign_launcher_status(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(play, 'run_client') as run:
+            root = Path(folder)
+            args = self.launcher(root, '--campaign', 'status')
+            def read():
+                with patch.object(sys, 'argv', args), patch.object(sys, 'stdout', StringIO()) as out:
+                    self.assertEqual(play.main(), 0)
+                    return json.loads(out.getvalue())
+            self.assertEqual(read(), dict(version=1, state='missing'))
+            main = root/'game/main'
+            main.mkdir(parents=True)
+            for number in range(16):
+                (main/f'iw_{number:02}.iwd').touch()
+            self.assertEqual(read()['state'], 'unavailable')
+            for path in ('client', 'workers/campaign_progress', 'workers/campaign_menu'):
+                binary = root/(path + ('.exe' if sys.platform == 'win32' else ''))
+                binary.parent.mkdir(exist_ok=True)
+                binary.touch(mode=0o700)
+            if sys.platform == 'win32':
+                args[args.index('--client')+1] += '.exe'
+            # All archives are present. An invalid archive, a failed worker
+            # or a read-only profile cannot be fixed by browsing for them.
+            self.assertEqual(read()['state'], 'unavailable')
+            with patch.object(play.progress, 'stock'), patch.object(play.window, 'Campaign') as factory:
+                for error in (PermissionError('read only'), FileNotFoundError('worker')):
+                    factory.side_effect = error
+                    self.assertEqual(read()['state'], 'unavailable')
+                factory.side_effect = None
+                menu = factory.return_value
+                menu.launcher_status.side_effect = PermissionError('worker')
+                self.assertEqual(read()['state'], 'unavailable')
+                menu.launcher_status.side_effect = ValueError('invalid version')
+                self.assertEqual(read()['state'], 'damaged')
+                menu.launcher_status.side_effect = None
+                menu.launcher_status.return_value = dict(version=1, state='ready')
+                self.assertEqual(read(), menu.launcher_status.return_value)
+                menu.launcher_choice.assert_not_called()
+                factory.side_effect = FileExistsError('Profile path is occupied')
+                self.assertEqual(read()['state'], 'damaged')
+            self.assertFalse((root/'local').exists())
+            run.assert_not_called()
+
+    def test_campaign_launcher_start(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(play, 'run_client') as run, \
+             patch.object(play.progress, 'stock'), patch.object(play.window, 'Campaign') as factory, \
+             patch.dict(play.os.environ, {'COD2_MAC_SHADER_CACHE': folder}):
+            root = Path(folder)
+            args = self.launcher(root, '--campaign', 'select', '--mission', '2', '--skill', '3')
+            menu = factory.return_value
+            menu.home = root/'local/window-profile'
+            menu.launcher_choice.return_value = ('custom', '3')
+            menu.manifest.return_value = b'menu'
+            menu.payload.return_value = b'stage'
+            run.return_value.returncode = 0
+            with patch.object(sys, 'argv', args):
+                self.assertEqual(play.main(), 0)
+            menu.launcher_choice.assert_called_once_with('select', 3, 2, None)
+            _, _, payload, env = run.call_args.args
+            self.assertEqual(payload, b'menustage')
+            self.assertEqual(env['COD2_CAMPAIGN_PROFILE'], str(menu.home))
+            self.assertEqual(env['COD2_CAMPAIGN_MAP'], 'custom')
+            self.assertEqual(env['COD2_CAMPAIGN_SKILL'], '3')
+            self.assertNotIn('COD2_CAMPAIGN_MENU', env)
+
+    def test_campaign_excludes_a_second_launcher_until_exit(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(play, 'run_client') as run, \
+             patch.object(play.progress, 'stock'), patch.object(play.window, 'Campaign') as factory, \
+             patch.dict(play.os.environ, {'COD2_MAC_SHADER_CACHE': folder}):
+            root = Path(folder)
+            args = self.launcher(root, '--campaign', 'new', '--skill', '1')
+            menu = factory.return_value
+            menu.home = root/'local/window-profile'
+            menu.launcher_choice.return_value = ('custom', '1')
+            def client(cmd, home, payload, env):
+                # Another launcher must fail before it can replace the checkpoint.
+                run.side_effect = None
+                run.return_value.returncode = 0
+                self.assertEqual(play.main(), 28)
+                self.assertEqual(menu.launcher_choice.call_count, 1)
+                return subprocess.CompletedProcess(cmd, 0)
+            run.side_effect = client
+            with patch.object(sys, 'argv', args):
+                self.assertEqual(play.main(), 0)
+                self.assertEqual(play.main(), 0)
+            self.assertEqual(menu.launcher_choice.call_count, 2)
+
+    def test_changed_checkpoint_has_a_separate_launcher_exit(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(play, 'run_client') as run, \
+             patch.object(play.progress, 'stock'), patch.object(play.window, 'Campaign') as factory, \
+             patch.dict(play.os.environ, {'COD2_MAC_SHADER_CACHE': folder}):
+            root = Path(folder)
+            args = self.launcher(root, '--campaign', 'new', '--skill', '1', '--replace', '999')
+            menu = factory.return_value
+            menu.launcher_choice.side_effect = play.window.CheckpointChanged('The checkpoint changed.')
+            with patch.object(sys, 'argv', args):
+                self.assertEqual(play.main(), 27)
+            run.assert_not_called()
+
+    def test_failed_continue_returns_to_the_menu_with_slots(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(play, 'run_client') as run, \
+             patch.object(play.progress, 'stock'), patch.object(play.window, 'Campaign') as factory, \
+             patch.dict(play.os.environ, {'COD2_MAC_SHADER_CACHE': folder}):
+            root = Path(folder)
+            args = self.launcher(root, '--campaign', 'continue')
+            menu = factory.return_value
+            menu.home = root/'local/window-profile'
+            menu.loading = None
+            menu.launcher_choice.return_value = ('custom', '1')
+            menu.manifest.return_value = b'menu'
+            menu.payload.return_value = b'stage'
+            calls = []
+            def client(cmd, home, payload, env):
+                calls.append((payload, env.copy()))
+                return subprocess.CompletedProcess(cmd, 26 if len(calls) == 1 else 0)
+            run.side_effect = client
+            with patch.object(sys, 'argv', args):
+                self.assertEqual(play.main(), 0)
+            self.assertEqual(len(calls), 2)
+            payload, env = calls[1]
+            self.assertEqual(payload, b'menu')
+            self.assertEqual(env['COD2_CAMPAIGN_MENU'], '1')
+            self.assertEqual(env['COD2_CAMPAIGN_LOAD_ERROR'], '1')
+            self.assertNotIn('COD2_CAMPAIGN_PROFILE', env)
+            self.assertNotIn('COD2_CAMPAIGN_READ_SLOT', env)
+            menu.manifest.assert_called_with(slots=True)
+            menu.advance.assert_not_called()
+            menu.choose.assert_not_called()
+
+    def test_failure_panel_is_limited_even_without_a_checkpoint(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(play, 'run_client') as run, \
+             patch.object(play.progress, 'stock'), patch.object(play.window, 'Campaign') as factory, \
+             patch.dict(play.os.environ, {'COD2_MAC_SHADER_CACHE': folder,
+                                         'COD2_CAMPAIGN_FAILURE_CHOICE': 'load'}):
+            root = Path(folder)
+            args = self.launcher(root, '--check', '--session', folder)
+            (root/'custom.route').touch()
+            menu = factory.return_value
+            menu.home = root/'local/session-profile'
+            menu.credits = False
+            menu.loading = None
+            menu.choose.return_value = ('custom', '1')
+            menu.profile.return_value = ['profile custom 1 0 0']
+            menu.manifest.return_value = b'menu'
+            menu.payload.return_value = b'stage'
+            exits = iter([24, 23, 24, 20, 23, 1])
+            def client(cmd, home, payload, env):
+                (home/'selection').write_text('continue')
+                return subprocess.CompletedProcess(cmd, next(exits))
+            run.side_effect = client
+            with patch.object(sys, 'argv', args), patch.object(sys, 'stderr', StringIO()) as log:
+                with self.assertRaises(SystemExit):
+                    play.main()
+                self.assertIn('Three retries exhausted.', log.getvalue())
+            self.assertEqual(run.call_count, 5)
+            menu.manifest.assert_called_with(slots=True)
+
+    def test_clean_handoff_removes_only_the_finished_run(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(play, 'run_client') as run, \
+             patch.object(play.progress, 'stock'), patch.object(play.window, 'Campaign') as factory, \
+             patch.dict(play.os.environ, {'COD2_MAC_SHADER_CACHE': folder}):
+            root = Path(folder)
+            args = self.launcher(root, '--campaign', 'continue')
+            menu = factory.return_value
+            menu.home = root/'local/window-profile'
+            menu.launcher_choice.return_value = ('custom', '1')
+            old = root/'local/campaign-unrelated'
+            old.mkdir(parents=True)
+            homes = []
+            def client(cmd, home, payload, env):
+                homes.append(home)
+                (home/'diagnostic').write_text('session')
+                return subprocess.CompletedProcess(cmd, 22 if len(homes) == 1 else 1)
+            run.side_effect = client
+            with patch.object(sys, 'argv', args):
+                self.assertEqual(play.main(), 1)
+            self.assertFalse(homes[0].exists())
+            self.assertTrue((homes[1]/'diagnostic').is_file())
+            self.assertTrue(menu.home.is_dir())
+            self.assertTrue(old.is_dir())
+
+    @unittest.skipIf(sys.platform == 'win32', 'The Windows client uses virtual roots')
+    def test_path_limits_before_replacing_a_checkpoint(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(play.progress, 'stock') as stock, \
+             patch.dict(play.os.environ, {'COD2_MAC_SHADER_CACHE': folder}):
+            root = Path(folder)
+            for place in ('--data', '--output'):
+                args = self.launcher(root, '--campaign', 'status')
+                args[args.index(place)+1] = str(root/('é'*80))
+                with patch.object(sys, 'argv', args), patch.object(sys, 'stdout', StringIO()) as out:
+                    self.assertEqual(play.main(), 0)
+                    self.assertEqual(json.loads(out.getvalue())['state'], 'unavailable')
+                args[-1:] = ['new', '--skill', '1']
+                with patch.object(sys, 'argv', args), patch.object(sys, 'stderr', StringIO()):
+                    with self.assertRaises(SystemExit):
+                        play.main()
+            stock.assert_not_called()
+
+    def test_campaign_launcher_invalid(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(play.progress, 'stock') as stock, \
+             patch.object(sys, 'stderr', StringIO()):
+            for bad in ('--campaign select --skill 2', '--campaign new', '--mission 0',
+                        '--campaign continue --skill 1', '--campaign status --check',
+                        '--campaign new --skill 3 --map moscow', '--campaign status --mission 2',
+                        '--campaign continue --replace 42', '--campaign continue --play-errors', '--campaign continue --menu'):
+                args = self.launcher(Path(folder), *bad.split())
+                with patch.object(sys, 'argv', args), self.assertRaises(SystemExit) as caught:
+                    play.main()
+                self.assertEqual(caught.exception.code, 2)
+            stock.assert_not_called()
+
+    def test_drive_waypoint_view(self):
+        self.assertEqual(play.drive_route(['sight 48', 'go 1 2 3 12 c 95 -8', 'via 3 . -90 2',
+                                           'via 4 .']),
+                         '@48 ^95.0 -8.0 0 0 1.0 2.0 3.0 12.0 c;'
+                         '@48 ^-90.0 2.0 3 0 0 0 0 14 .;@48 4 0 0 0 0 14 .;')
+        for bad in ('via 9 . -90', 'via 9 . nan 0', 'via 3 . 361 5', 'go 1 2 3 5 . 5 86',
+                    'go 1 2 3 5 a 0 0', 'via 2 w 0 0', 'path 1 2 3 5 0 86',
+                    'compass plant nan 0', 'compass 100 0 -86'):
+            with self.assertRaises(ValueError):
+                play.drive_route([bad])
+
+    def test_drive_path_view(self):
+        self.assertEqual(play.drive_route(['compass 1570 170 -4', 'path 1 2 3 5 90 8',
+                                           'compass plant -45 0', 'compass 2000']),
+                         '^170.0 -4.0 0 1570 0 0 0 0 .;^90.0 8.0 0 0 1.0 2.0 3.0 -5.0 .;'
+                         '^-45.0 0.0 0 0 0 0 0 0 .;0 2000 0 0 0 0 .;')
+
     def test_drive_sight(self):
+        self.assertEqual(play.drive_route(['fire auto', 'sight face', 'compass 30 25 -4',
+                                           'sight 40', 'compass 40', 'sight 0', 'compass 50']),
+                         '!@face ^25.0 -4.0 0 30 0 0 0 0 .;!@40 0 40 0 0 0 0 .;!0 50 0 0 0 0 .;')
         self.assertEqual(play.drive_route(['compass 30', 'sight 48', 'move 1 0 w',
                                            'compass 50', 'sight 0', 'compass 60']),
                          '0 30 0 0 0 0 .;@48 0 1 0.0 0 -1 14 w;@48 0 50 0 0 0 0 .;0 60 0 0 0 0 .;')
-        for value in ('-1', '73', '23.5', '12 2'):
+        for value in ('-1', '73', '23.5', '12 2', 'face 2', 'faceoff'):
             with self.assertRaises(ValueError):
                 play.drive_route(['sight ' + value, 'compass 500'])
+
+    def test_drive_trigger(self):
+        self.assertEqual(play.drive_route(['compass 30', 'fire auto', 'sight 48',
+                                           'compass 50 90 2', 'sight 0', 'compass 60',
+                                           'fire tap', 'compass 70']),
+                         '0 30 0 0 0 0 .;!@48 ^90.0 2.0 0 50 0 0 0 0 .;'
+                         '!0 60 0 0 0 0 .;0 70 0 0 0 0 .;')
+        for line in ('fire', 'fire 1', 'fire auto 2', 'fire hold'):
+            with self.assertRaises(ValueError):
+                play.drive_route([line, 'compass 50'])
 
     def test_drive_seed(self):
         for value in ('0', '1', '4294967295'):
@@ -53,6 +357,56 @@ seta sensitivity "3"; quit
                 dict(SENSITIVITY='3.25', M_PITCH='-0.022', M_YAW='0.01', R_MODE='1024x768',
                      R_FULLSCREEN='1', SND_VOLUME='0.4', CG_SUBTITLES='0').items()})
             self.assertEqual(play.preferences(None), {})
+
+    def test_window_options_follow_the_profile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            profile = Path(tmp)/'profile'
+            profile.mkdir()
+            stage = Path(tmp)/'stage'
+            stage.mkdir()
+            self.assertEqual(play.window_options(profile), {})
+            self.assertEqual(play.window_options(profile, stage), {})
+            keys = ' '.join(map(str, range(4, 24)))
+            saved = f'1 2.5 -0.022 0.4 0 {keys}\n'
+            (stage/'options').write_text(saved)
+            local = play.window_options(profile, stage)
+            self.assertEqual(local, {
+                'COD2_CAMPAIGN_SENSITIVITY': '2.5', 'COD2_CAMPAIGN_M_PITCH': '-0.022',
+                'COD2_CAMPAIGN_SND_VOLUME': '0.4', 'COD2_CAMPAIGN_CG_SUBTITLES': '0',
+                'COD2_CAMPAIGN_KEYS': keys})
+            self.assertEqual(play.window_options(profile), local)
+            self.assertEqual(play.window_options(stage/'separate'), {})
+            (stage/'options').write_text(saved.replace('2.5', '4.5'))
+            with patch('os.replace', side_effect=OSError('disk full')), self.assertRaises(OSError):
+                play.window_options(profile, stage)
+            self.assertEqual(play.window_options(profile), local)
+            self.assertEqual(list(profile.iterdir()), [profile/'options'])
+
+    def test_window_options_reject_bad_records(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            profile = Path(tmp)/'profile'
+            profile.mkdir()
+            stage = Path(tmp)/'stage'
+            stage.mkdir()
+            keys = '-1 -3 ' + ' '.join(map(str, range(4, 22)))
+            record = f'1 2.5 0.022 0.75 1 {keys}\n'
+            (stage/'options').write_text(record)
+            saved = play.window_options(profile, stage)
+            self.assertEqual(saved['COD2_CAMPAIGN_KEYS'], keys)
+            for bad in (record + 'quit', record.replace('2.5', 'nan'), record.replace('0.75', '2'),
+                        record.replace('0.022', '-3'), record.replace('-1', '-3'),
+                        record.replace('-1', '41'), record.replace('-1', '512'), record[:24], '0'*1024):
+                (stage/'options').write_text(bad)
+                with self.assertRaises(ValueError):
+                    play.window_options(profile, stage)
+                self.assertEqual(play.window_options(profile), saved)
+            (stage/'options').unlink()
+            (stage/'options').symlink_to(profile/'options')
+            with self.assertRaises(ValueError):
+                play.window_options(profile, stage)
+            (profile/'options').write_text('broken')
+            self.assertEqual(play.window_options(profile), {})
+
     def test_weapon_archives_open_once_in_name_order(self):
         with tempfile.TemporaryDirectory(dir=BUILD) as folder:
             paths = [Path(folder)/f'iw_{i:02}.iwd' for i in range(2)]
@@ -1007,6 +1361,45 @@ seta sensitivity "3"; quit
         self.assertIn(b'failed random-limit', result.stdout)
         self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
 
+    def test_live_grenade_squad(self):
+        blob = (b'classname\0info_player_start\0origin\0000 600 0\0\0'
+                b'classname\0actor_axis_test\0weapon\0dummy\0targetname\0thrower\0\0'
+                b'classname\0actor_axis_test\0origin\000301 0 0\0targetname\0guard\0\0')
+        setup = f'entities {len(blob)}\n'.encode() + blob
+        setup += b'weapon dummy 2 4 4 4\ngun dummy xmodel/prop_test\n'
+        payload = sweep.script_input({
+            'campaign/fight.gsc': b'engage() {} react() {} arrive() {}',
+            'maps/demo.gsc': b"""
+            main() {
+                a = getent("thrower","targetname");
+                b = getent("guard","targetname");
+                a.grenadeweapon = "dummy";
+                a.squad = spawnstruct();
+                a.squad.members = [];
+                a.squad.members[0] = a;
+                a.squad.members[1] = b;
+                wait .05;
+                if (!(a campaignthrow((650,0,0),80,true,0))) no_clear_throw();
+                if (a campaignthrow((500,0,0),80,true,0)) endangered_squad();
+                if (!(a campaignthrow((501,0,0),80,true,0))) blocked_boundary();
+                a.squad.members[1] = undefined;
+                if (!(a campaignthrow((300,0,0),80,true,0))) blocked_other_squad();
+                if (a campaignthrow((199,0,0),80,true,0)) endangered_thrower();
+                a.squad.members[1] = b;
+                b.health = 0;
+                if (!(a campaignthrow((300,0,0),80,true,0))) counted_dead_member();
+                if (!(a campaignthrow((2100,0,800),80,true,0))) missed_ground_retry();
+                if (a campaignthrow((0,-2100,800),80,true,0)) unsafe_ground_retry();
+                if (a campaignthrow((0,2100,800),80,true,0)) invented_short_throw();
+                a.squad = undefined;
+                if (a campaignthrow((240,0,0),80,true,0)) missed_fallback();
+                complete();
+            }"""})
+        result = subprocess.run([BUILD/'campaign_live_test', 'throw'], input=setup + payload,
+                                capture_output=True, timeout=10)
+        self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
+        self.assertIn(b'stopped function complete', result.stdout.splitlines(), result.stderr)
+
     def test_live_shared_world(self):
         blob = (b'classname\0trigger_use\0targetname\0button\0radius\00080\0height\00064\0\0'
                 b'classname\0script_brushmodel\0targetname\0lift\0model\0*2\0\0'
@@ -1183,6 +1576,13 @@ seta sensitivity "3"; quit
                 if (pickup.classname != "weapon_dummy" || pickup.model != "xmodel/prop_test") wrong_drop();
                 wait .05;
                 if (!level.player hasweapon("rifle") || level.player hasweapon("launcher")) wrong_return();
+                forward = getkeybinding("+forward");
+                if (forward["key1"] != &"W") physical_key_in_script();
+                prompt = newhudelem();
+                prompt.label = &"TEST_LABEL";
+                prompt settext(forward["key1"]);
+                iprintlnbold(&"TEST_HINT", forward["key1"], getkeybinding("+reload")["key1"],
+                             getkeybinding("weapnext")["key1"]);
                 reached();
             }
             watch_swap() {

@@ -84,6 +84,8 @@ struct MediaEntry: Identifiable {
         didSet { if booted, onboard != oldValue { usageData.holdSending = onboard } }
     }
     @Published var gameRunning = false
+    @Published var campaignRunning = false
+    let campaignEnabled = CampaignAccess.enabled(ProcessInfo.processInfo.environment)
     /// Settings › Game Data › Server downloads, and whether its list is open.
     @Published var serverDownloads: [ServerDownloads.Item] = []
     @Published var showingServerDownloads = false
@@ -268,6 +270,7 @@ struct MediaEntry: Identifiable {
     var pendingJoinAddress: String?
     /// The player chose Quit Launcher Only or Quit Both, so quitting no longer asks.
     var quitConfirmed = false
+    var quitAfterCampaign = false
     var hostingQuitConfirmed = false
     var quitGameTask: Task<Void, Never>?
     /// The game was already running when the launcher started: its window hides when it first appears.
@@ -706,9 +709,9 @@ struct MediaEntry: Identifiable {
     }
 
     // MARK: Navigation
-    var canNavigate: Bool { !onboard && !gameRunning && !appIsLeaving }
+    var canNavigate: Bool { !onboard && !gameRunning && !campaignRunning && !appIsLeaving }
     /// A Join confirmation can hand the address to the game that is already running.
-    var canJoinServer: Bool { !onboard && !appIsLeaving }
+    var canJoinServer: Bool { !onboard && !campaignRunning && !appIsLeaving }
     var canImport: Bool { canNavigate && discover.step == nil }
     func navigate(to destination: LauncherPage) {
         guard canNavigate else { return }
@@ -951,7 +954,7 @@ struct MediaEntry: Identifiable {
             guard mediaFileExists(demo) else { return }
             pendingLink = nil
         }
-        guard !snapshot, !gameRunning, !uninstalling else { return }
+        guard !snapshot, !gameRunning, !campaignRunning, !uninstalling else { return }
         refreshDisplay()
         flushSettings()
         if let refresh = shaderRefresh { Task { await refresh.value; play(demo: demo, at: time, atMenu: atMenu) }; return }

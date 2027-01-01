@@ -32,6 +32,20 @@ static int OpenSave(SaveDir *dir, const char *name)
     return openat(*dir, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
 }
 
+static int Archive(SaveDir *dir, const char *name)
+{
+    if (!linkat(*dir, CURRENT, *dir, name, 0)) return !fsync(*dir);
+    if (errno == EEXIST) return 0;
+    int copy = openat(*dir, name, O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+    if (copy < 0) return 0;
+    int source = OpenSave(dir, CURRENT);
+    int ok = CopyVerified(source, copy);
+    if (source >= 0) close(source);
+    if (close(copy) || fsync(*dir)) ok = 0;
+    if (!ok) unlinkat(*dir, name, 0);
+    return ok;
+}
+
 static int Store(SaveDir *folder, const SpBuffer *file, int rotate)
 {
     int dir = *folder;
@@ -53,7 +67,7 @@ static int Store(SaveDir *folder, const SpBuffer *file, int rotate)
         ok = 0;
     if (ok && rotate) {
         unlinkat(dir, BACKUP, 0);
-        ok = !linkat(dir, CURRENT, dir, BACKUP, 0) && !renameat(dir, BACKUP, dir, PREVIOUS);
+        ok = Archive(folder, BACKUP) && !renameat(dir, BACKUP, dir, PREVIOUS);
         unlinkat(dir, BACKUP, 0);
     }
     if (ok)

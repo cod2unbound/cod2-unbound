@@ -16,10 +16,22 @@ internal sealed class WindowsEngineInventory(string installRoot, IGameFiles file
             where files.IsRegularFile(installRoot, relative)
             select new GameBinary(edition, role, WindowsFiles.Under(installRoot, relative))];
 
+    internal bool CampaignRunning()
+    {
+        const string relative = "launcher/Campaign/campaign_client.exe";
+        return files.IsRegularFile(installRoot, relative) &&
+            !FindImages(new(StringComparer.OrdinalIgnoreCase) { WindowsFiles.Under(installRoot, relative) }, default).IsEmpty;
+    }
+
     internal ImmutableArray<GameProcessIdentity> FindRunning(EngineRole? role, CancellationToken cancellationToken)
     {
         var paths = Installed.Where(binary => role is null || binary.Role == role)
             .Select(binary => binary.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return FindImages(paths, cancellationToken);
+    }
+
+    private static ImmutableArray<GameProcessIdentity> FindImages(HashSet<string> paths, CancellationToken cancellationToken)
+    {
         var identities = ImmutableArray.CreateBuilder<GameProcessIdentity>();
         foreach (string name in paths.Select(path => Path.GetFileNameWithoutExtension(path)).Distinct(StringComparer.OrdinalIgnoreCase))
         {

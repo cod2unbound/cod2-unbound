@@ -11,7 +11,12 @@ fi
 here=$(cd "$(dirname "$0")" && pwd -P)
 root=$(cd "$here/../.." && pwd -P)
 name="CoD2-Unbound-$1-linux-x86_64"
+if [[ ${COD2_UNBOUND_CAMPAIGN:-0} == 1 ]]; then name+=-campaign-test; fi
 launcher=$(realpath -e "$2")
+if [[ ${COD2_UNBOUND_CAMPAIGN:-0} != 1 && ( -e $launcher/Campaign || -L $launcher/Campaign ) ]]; then
+    echo "Use a launcher without the campaign for a public archive." >&2
+    exit 1
+fi
 sdk=$(realpath -e "$3")
 plain=$(realpath -e "$4")
 codx=$(realpath -e "$5")
@@ -67,6 +72,20 @@ done
 for helper in demofacts mapplan; do native "$plain/$helper" "$app/$helper"; done
 python3 -B "$here/check-abi.py" "$stage"
 install -m 644 "$root/LICENSE" "$here/README.md" "$stage/"
+# Opt-in local packages only. The AppImage uses this same staged tree.
+if [[ ${COD2_UNBOUND_CAMPAIGN:-0} == 1 ]]; then
+    python3 -I -B "$root/tools/campaign/stage.py" --platform linux --build "$plain" --output "$app/Campaign"
+    for file in "$app"/Campaign/{campaign_client,campaign/{campaign_menu,campaign_progress,libcampaign_vm.so}}; do
+        info=$(readelf -Whd "$file")
+        if [[ $info != *'Advanced Micro Devices X86-64'* || $info == *'(RPATH)'* || $info == *'(RUNPATH)'* ]]; then
+            echo "Rebuild the campaign with -DCMAKE_SKIP_RPATH=ON" >&2
+            exit 1
+        fi
+    done
+elif [[ -e $app/Campaign || -L $app/Campaign ]]; then
+    echo "A public archive cannot include the campaign." >&2
+    exit 1
+fi
 touch "$app/archive"
 cd "$out"
 # Keep the optional per-user integration scripts out of the sandboxed formats.

@@ -63,9 +63,19 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.19041
 OutputDir={#Artifacts}
+#ifdef CampaignFixture
+  #ifndef FixtureIdentity
+    #error Campaign checks require the separate fixture application
+  #endif
+  #ifndef HasLauncher
+    #error Campaign checks require the fixture launcher
+  #endif
+OutputBaseFilename=CoD2-Unbound-Test-{#ReleaseVersion}-campaign-setup
+#else
 OutputBaseFilename=CoD2-Unbound-{#ReleaseVersion}-windows-x64-setup
 SignedUninstaller=yes
 SignedUninstallerDir={#Uninstallers}
+#endif
 Compression=lzma2
 SolidCompression=yes
 LZMANumBlockThreads=1
@@ -103,7 +113,9 @@ Source: "{#Payload}\README-server.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Payload}\server.cfg"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Payload}\licenses\*.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
 #ifdef HasLauncher
+#ifndef CampaignFixture
 Source: "{#Payload}\payload.cat"; DestDir: "{app}"; Flags: ignoreversion
+#endif
 Source: "{#Payload}\launcher\*"; DestDir: "{app}\launcher"; Flags: ignoreversion recursesubdirs createallsubdirs
 #endif
 
@@ -248,6 +260,7 @@ function InstalledClientsBusy(const Root: String): Boolean;
 begin
   Result := Busy(Root + '\original\cod2_win32.exe') or
     Busy(Root + '\cod2x\cod2_win32.exe') or
+    Busy(Root + '\launcher\Campaign\campaign_client.exe') or
     Busy(Root + '\launcher\{#Launcher}') or
     Busy(Root + '\launcher\CoD2Unbound.exe');
 end;

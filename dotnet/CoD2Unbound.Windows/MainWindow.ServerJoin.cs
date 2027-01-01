@@ -21,6 +21,11 @@ public sealed partial class MainWindow
         GameServer? known = null, ServerReadySession? readyCheck = null,
         string? loadoutId = null, bool alreadyLookedUp = false)
     {
+        if (CampaignRunning)
+        {
+            ShowShellNotice(CampaignBusy, InfoBarSeverity.Informational);
+            return null;
+        }
         ClearProblem();
         if (!alreadyLookedUp)
         {

@@ -565,12 +565,20 @@ static int StartupError(const char *message)
 int Win_ConfigurePaths(char *arguments)
 {
     char *data = NULL, *home = NULL;
-    const char *source = NULL;
     if (!ExtractPaths(arguments, &data, &home)) {
         free(data);
         free(home);
         return StartupError("Invalid path option. Use +set fs_basepath followed by a quoted game folder.");
     }
+    int ok = Win_ConfigureFolders(data, home);
+    free(data);
+    free(home);
+    return ok;
+}
+
+int Win_ConfigureFolders(const char *data, const char *home)
+{
+    const char *source = NULL;
     if (data) {
         wchar_t *path = Win_UTF16(data);
         if (SetData(path)) source = "command line";
@@ -578,16 +586,12 @@ int Win_ConfigurePaths(char *arguments)
     } else {
         source = Discover();
     }
-    int explicitData = data != NULL;
-    free(data);
     if (!source) {
-        free(home);
-        return StartupError(explicitData
+        return StartupError(data
             ? "The selected game folder must contain readable main/iw_00.iwd through main/iw_15.iwd. Check +set fs_basepath."
             : "Call of Duty 2 data was not found in Steam, the retail registry or beside the executable. Select the folder containing main/iw_00.iwd through main/iw_15.iwd with +set fs_basepath.");
     }
     int ok = SetHome(home);
-    free(home);
     if (!ok) return StartupError("Could not open a writable game folder under LocalAppData\\CoD2 Unbound. Check that it is separate from the game data and that it is not a junction.");
     char *base = Win_UTF8(dataRoot), *user = Win_UTF8(userRoot);
     fprintf(stdout, "Game data (%s): %s\nUser data: %s\n", source, base ? base : "", user ? user : "");
