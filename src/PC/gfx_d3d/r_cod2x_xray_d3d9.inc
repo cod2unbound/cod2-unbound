@@ -59,19 +59,31 @@ static const char xrCompose[] =
     "sampler2D image : register(s0);\n"
     "float4 stepSize : register(c0); float4 axisColor : register(c1); float4 alliesColor : register(c2);\n"
     "float4 health : register(c3); float4 fade : register(c4); float4 style : register(c5);\n"
+#if defined(COD2_CODX_147) && COD2_CODX_147
     "float2 mark(float2 uv) { float3 m = tex2D(image, uv).rgb; return saturate(m.rg-m.b*style.w); }\n"
+#else
+    "float2 mark(float2 uv) { float3 m = tex2D(image, uv).rgb; return m.rg * (1-m.b*style.w); }\n"
+#endif
     "float2 ring(float2 uv, float2 d) {\n"
     " return mark(uv+d)+mark(uv-d)+mark(uv+d*float2(1,-1))+mark(uv+d*float2(-1,1))"
     " +mark(uv+float2(d.x,0))+mark(uv-float2(d.x,0))+mark(uv+float2(0,d.y))+mark(uv-float2(0,d.y)); }\n"
     "float4 main(float2 uv:TEXCOORD0):COLOR0 {\n"
+#if defined(COD2_CODX_147) && COD2_CODX_147
     " float4 m=tex2D(image,uv); float2 body=saturate(m.rg-m.b*style.w);\n"
+#else
+    " float4 m=tex2D(image,uv); float2 body=m.rg*(1-m.b*style.w);\n"
+#endif
     " float2 edge=ring(uv,stepSize.xy); float2 halo=ring(uv,stepSize.zw);\n"
     " float2 v=style.x<2.5?body:saturate(edge)*(1-saturate(body));\n"
     " if(style.x>3.5) v=saturate(v*style.z+(edge+halo)*style.y*0.0625);\n"
     " float t=saturate(length((uv-0.5)*fade.xy)*fade.z);\n"
     " float f=lerp(fade.w,1,t*t*(3-2*t));\n"
     " float4 base=float4(axisColor.rgb*v.x+alliesColor.rgb*v.y,saturate(v.x+v.y));\n"
+#if defined(COD2_CODX_147) && COD2_CODX_147
     " float4 fill=health*saturate(m.a-m.b*style.w);\n"
+#else
+    " float4 fill=health*m.a*(1-m.b*style.w);\n"
+#endif
     " return (base*(1-fill.a)+fill)*f; }\n";
 
 static int XR_Prepare(void *device, const D3DSURFACE_DESC *d)
