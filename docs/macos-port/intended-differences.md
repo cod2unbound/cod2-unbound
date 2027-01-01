@@ -767,6 +767,8 @@ The grenade name, icon and count use the alpha returned by the HUD fade function
 
 The 1 January review at `254ceef93` covers the optional CoD2x 1.4.7 client. It adds UTF-8 input from SDL and the phone keyboard, menu selection for recordings, binds and profiles, a check of the private menu archives, and a link back to the launcher. The link carries only the tab name. The new spectator controls also depend on this switch. With it off, both browser editions retain the input, spectator and host code reviewed earlier. The release gate's projections matched for both patch settings across the changed sources and their C dependencies. The release HTML, JavaScript and Wasm matched main byte for byte in the merge comparison.
 
+The review at `7cb474ebf` combines the input changes with the new startup card. The game page still owns the launcher link and canvas. The resize observer keeps the input lifetime signal, and the retry button takes focus only after the startup card gives it up. The merge changed neither the input files nor the browser keyboard handlers.
+
 The typed page entry owns pointer capture, full screen and recording controls. They still run on the original input event. A late full screen grant after Quit can end while the browser is already leaving the page. A refusal to exit at that point no longer leaves an unhandled error. The page also tolerates a blocked background timer and shows a notice if sharing a match fails.
 
 On a private loopback server, both editions downloaded ten archives, disconnected, rejoined, received a kick, played a new recording and returned to Home. The browser tests exercise the shipped listeners, including raw mouse fallback, the keyboard and touch, and verify that the final disconnect packets use the existing route.
@@ -2091,7 +2093,7 @@ and their reviewed commit.
     {
       "label": "Browser console toggle and menu keyboard input",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "34d5a15e1037abde2dea1d96f06391bd1500fd02",
+      "reviewed": "7cb474ebfacd1b8bca16ace6d98520eb7aba867f",
       "dependencies": [
         "src/platform/macos_input_policy.h",
         "src/platform/macos_system.c",
