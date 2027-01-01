@@ -6,6 +6,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef _WIN32
+#include <signal.h>
+#endif
 
 typedef struct {
     const char *client, *data, *output, *action;
@@ -328,5 +331,10 @@ int wmain(int argc, wchar_t **raw)
     return Controller(argc, argv);
 }
 #else
-int main(int argc, char **argv) { return Controller(argc, argv); }
+int main(int argc, char **argv)
+{
+    /* A launcher may close its diagnostics pipe between missions. */
+    if (signal(SIGPIPE, SIG_IGN) == SIG_ERR) return 2;
+    return Controller(argc, argv);
+}
 #endif

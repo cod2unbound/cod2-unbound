@@ -18,6 +18,7 @@ int SpRun(const char *client, const char *game, const char *home, const SpBuffer
     pid_t pid = fork();
     if (!pid) {
         close(ends[1]);
+        if (signal(SIGPIPE, SIG_DFL) == SIG_ERR) _exit(2);
         if (chdir(home) || dup2(ends[0], STDIN_FILENO) < 0) _exit(2);
         if (ends[0] != STDIN_FILENO) close(ends[0]);
         execl(client, client, game, (char *)NULL);
@@ -25,17 +26,12 @@ int SpRun(const char *client, const char *game, const char *home, const SpBuffer
     }
     close(ends[0]);
     if (pid < 0) { close(ends[1]); return 2; }
-    struct sigaction old, ignore = {.sa_handler = SIG_IGN};
-    sigemptyset(&ignore.sa_mask);
     size_t sent = 0;
-    if (!sigaction(SIGPIPE, &ignore, &old)) {
-        while (sent < input->size) {
-            ssize_t n = write(ends[1], input->data+sent, input->size-sent);
-            if (n < 0 && errno == EINTR) continue;
-            if (n <= 0) break;
-            sent += n;
-        }
-        sigaction(SIGPIPE, &old, NULL);
+    while (sent < input->size) {
+        ssize_t n = write(ends[1], input->data+sent, input->size-sent);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) break;
+        sent += n;
     }
     close(ends[1]);
     int status;

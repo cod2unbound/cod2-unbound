@@ -8,6 +8,7 @@
 #include <io.h>
 #include <fcntl.h>
 #else
+#include <signal.h>
 #include <unistd.h>
 #endif
 
@@ -27,6 +28,9 @@ int main(int argc, char **argv)
 #ifdef _WIN32
     _setmode(_fileno(stdin), _O_BINARY);
     _setmode(_fileno(stdout), _O_BINARY);
+#else
+    struct sigaction action;
+    if (sigaction(SIGPIPE, NULL, &action) || action.sa_handler != SIG_DFL) return 104;
 #endif
     if (argc != 2 || !*argv[1] || !getenv("COD2_CAMPAIGN_HOME") ||
         strcmp(Value("HOME"), Value("COD2_CAMPAIGN_HOME")) ||
@@ -64,7 +68,7 @@ int main(int argc, char **argv)
         if (!Put("../alive", "ready")) return 102;
         for (int i = 0; i < 500; ++i) {
             FILE *done = fopen("../release", "rb");
-            if (done) { fclose(done); return 0; }
+            if (done) { fclose(done); return rc; }
 #ifdef _WIN32
             Sleep(20);
 #else

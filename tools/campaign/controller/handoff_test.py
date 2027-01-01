@@ -81,6 +81,20 @@ def exercise(client, root):
         return header.encode() + ref.manifest(slots=True) + (ref.payload(name) if name else b'')
 
     assert run('--menu') == packet()
+    if os.name == 'posix':
+        # A launcher can stop reading diagnostics while the game continues.
+        (output / 'actions').write_text('22\n0\n', encoding='ascii')
+        (output / 'step').unlink()
+        with subprocess.Popen([*args, '--menu'], env=dict(env, SP_WAIT_FOR_RELEASE='1'),
+                              stdout=subprocess.DEVNULL, stderr=subprocess.PIPE) as trial:
+            assert trial.stderr.readline().startswith(b'Campaign output ')
+            trial.stderr.close()
+            (output / 'release').touch()
+            assert trial.wait(timeout=15) == 0, trial.returncode
+        assert (output / 'step').read_text() == '2'
+        (output / 'release').unlink()
+        (output / 'alive').unlink()
+        (output / 'actions').write_text('0\n', encoding='ascii')
     # Losing the launcher helper must leave the live client's profile busy.
     (output / 'step').unlink()
     with subprocess.Popen([*args, '--menu'], env=dict(env, SP_WAIT_FOR_RELEASE='1'),
