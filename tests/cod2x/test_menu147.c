@@ -929,6 +929,14 @@ static void testConfigEditor(void)
     assert(UI_Cod2xProfileCount(dc) == 1 && !strcmp(UI_Cod2xProfileCell(0, 2), extra));
     UI_Cod2xProfileCommand(dc, "toggle", "");
     assert(!UI_Cod2xProfileCount(dc));
+    f = fopen(path, "ab");
+    assert(f && fputs(" ", f) >= 0 && !fclose(f));
+    dc->realTime += 501;
+    assert(!UI_Cod2xProfileCount(dc));
+    f = fopen(path, "wb");
+    assert(f && fputs(original, f) >= 0 && !fclose(f));
+    dc->realTime += 501;
+    assert(!UI_Cod2xProfileCount(dc));
     UI_Cod2xProfileCommand(dc, "view", "0");
     Dvar_SetFromStringByName("ui_configFilterText", "OLD_UNUSED");
     assert(UI_Cod2xProfileCount(dc) == 1);

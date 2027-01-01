@@ -20,7 +20,7 @@ enum { CFG_OTHER, CFG_GAME, CFG_BIND, CFG_SCRIPT, CFG_MOD, CFG_UNKNOWN, CFG_MISS
 enum { CFG_BYTES = 1024*1024, CFG_ROWS = 8192, CFG_BUCKETS = 4096 };
 typedef struct {
     char *text;
-    int offset, length, kind, remove, next;
+    int offset, length, kind, remove, chosen, next;
     char name[96];
 } ProfileLine;
 typedef struct {
@@ -196,6 +196,10 @@ static void ProfileScripts(void)
 
 static int ProfileLoad(char *bytes, int size, const char *path)
 {
+    /* A save or an external rewrite can reorder the file while this menu is open. */
+    ProfileLine *old = profile.lines;
+    int previous = !strcmp(path, profile.path) ? profile.saved : 0;
+    profile.lines = NULL;
     ProfileClose();
     profile.original = bytes;
     profile.size = size;
@@ -221,6 +225,19 @@ static int ProfileLoad(char *bytes, int size, const char *path)
     }
     profile.saved = profile.count;
     ProfileScripts();
+    for (int i = 0; i < previous; ++i) {
+        if (!old[i].chosen)
+            continue;
+        for (int j = ProfileIndex(old[i].name); j >= 0; j = profile.lines[j].next-1) {
+            ProfileLine *line = profile.lines+j;
+            if (!I_stricmp(line->name,old[i].name) &&
+                (line->kind == CFG_UNKNOWN || line->kind == CFG_MOD || line->kind == CFG_SCRIPT)) {
+                line->chosen = 1;
+                line->remove = old[i].remove;
+            }
+        }
+    }
+    free(old);
     for (const dvar_t *d = sortedDvars; d && profile.count < CFG_ROWS; d = (const dvar_t *)d->next) {
         if (!(d->flags & 1) || d->flags & 0x4000 || ProfileIndex(d->name) >= 0 ||
             strlen(d->name) >= sizeof(profile.lines[0].name) || !strcmp(DisplaySetting(d->name), "****"))
@@ -234,6 +251,7 @@ static int ProfileLoad(char *bytes, int size, const char *path)
     Dvar_SetFromStringByName("ui_configPath", path);
     return 1;
 fail:
+    free(old);
     ProfileClose();
     return 0;
 }
@@ -552,6 +570,7 @@ void UI_Cod2xProfileCommand(displayContextDef_t *dc, const char *action, const c
         } else if (!strcmp(action, "toggle") && line &&
                    (line->kind == CFG_UNKNOWN || line->kind == CFG_MOD || line->kind == CFG_SCRIPT)) {
             line->remove ^= 1;
+            line->chosen = 1;
             ProfileFilter();
         } else if (!strcmp(action, "edit") && line) {
             const char *text = ProfileText(line);
