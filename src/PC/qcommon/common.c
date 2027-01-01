@@ -3221,7 +3221,10 @@ void Com_Init_Try_Block_Function(char *commandLine)
         dedicated_val = 2;
 #endif
         if (!dedicated_val) {
-#if defined(COD2_X64)
+#if defined(COD2_CODX_147) && COD2_CODX_147
+            /* The multiplayer menus are ready even on a new profile. */
+            Dvar_SetBool(com_introPlayed, 1);
+#elif defined(COD2_X64)
             Cbuf_AddText("unskippablecinematic legal\n");
             if (!com_introPlayed->current.enabled)
                 Dvar_SetString(nextmap, "cinematic atvi; set nextmap \"cinematic IW_logo; set nextmap cinematic cod_intro\"");

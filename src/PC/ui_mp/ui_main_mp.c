@@ -4713,7 +4713,9 @@ void UI_RunMenuScript(const char **args)
                 return;
 #endif
 
-#if COD2_RECONCILED && COD2_IS_PATCH_13
+            /* On revision 7 a stale listing is not a refusal. Let the server
+               decide on connect and show its response if it requires PB. */
+#if COD2_RECONCILED && COD2_IS_PATCH_13 && !(defined(COD2_CODX_147) && COD2_CODX_147)
             if (LAN_GetServerPunkBuster(ui_netSource->current.integer,
                                        sharedUiInfo.serverStatus.displayServers[selectedServer]) == 1 &&
                 !Dvar_GetBool("cl_punkbuster")) {
