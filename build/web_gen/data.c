@@ -368,7 +368,11 @@ char cl_shownet[32] = {0};
 
 /* wasm duplicate omitted: serverStatusDvars */
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+extern uiInfo_t uiInfoArray[1];
+#else
 extern unsigned char uiInfoArray[4288];
+#endif
 void *uiInfo[3] = {
     uiInfoArray, 0, 0
 };

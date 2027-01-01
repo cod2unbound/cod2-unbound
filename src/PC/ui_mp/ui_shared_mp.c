@@ -31,8 +31,13 @@ qboolean g_editingField = 0x0;
 COD2_ASSERT_FIELD(struct displayContextDef_s, realTime, 0x4);
 COD2_ASSERT_FIELD(struct displayContextDef_s, blurRadiusOut, 0x28);
 COD2_ASSERT_FIELD(struct displayContextDef_s, Menus, 0x2c);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+COD2_ASSERT_FIELD(struct displayContextDef_s, menuCount, 0x2c + 4 * UI_MAX_MENUS);
+COD2_ASSERT_FIELD(struct displayContextDef_s, menuStack, 0x30 + 4 * UI_MAX_MENUS);
+#else
 COD2_ASSERT_FIELD(struct displayContextDef_s, menuCount, 0x22c);
 COD2_ASSERT_FIELD(struct displayContextDef_s, menuStack, 0x230);
+#endif
 COD2_ASSERT_FIELD(struct itemDef_s, type, 0x270);
 COD2_ASSERT_FIELD(struct itemDef_s, text, 0x294);
 COD2_ASSERT_FIELD(struct itemDef_s, parent, 0x29c);
