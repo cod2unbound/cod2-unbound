@@ -597,8 +597,10 @@ qboolean UI_Cod2xControlPaint(displayContextDef_t *dc, itemDef_t *item, FontHand
         return 1;
     }
     const char *label = item->text;
+#if defined(COD2_CODX_147) && COD2_CODX_147
     if (label && label[0] == '@')
         label = UI_SafeTranslateString(label + 1);
+#endif
     float x = r->x;
     if (id == 503) {
         float rgb[4];
@@ -614,6 +616,7 @@ qboolean UI_Cod2xControlPaint(displayContextDef_t *dc, itemDef_t *item, FontHand
         UI_FillRect(x, r->y, r->w, r->h, ha, va, rgb);
         x += r->w + 6;
     } else {
+#if defined(COD2_CODX_147) && COD2_CODX_147
         if (!label || !*label) {
             /* The small reset control has no text scale. Fit a return
                arrow inside its hit area, independent of the menu font. */
@@ -630,6 +633,10 @@ qboolean UI_Cod2xControlPaint(displayContextDef_t *dc, itemDef_t *item, FontHand
             }
             return 1;
         }
+#else
+        if (!label || !*label)
+            label = "R";
+#endif
         if (font)
             x += (r->w - UI_TextWidth(label, 0, font, item->textscale)) * .5f;
     }
