@@ -707,4 +707,6 @@ qboolean UI_Cod2xEditKey(displayContextDef_t *dc, itemDef_t *item, int key)
     return 1;
 }
 
+#include "ui_cod2x_controls147.inc"
+
 #endif

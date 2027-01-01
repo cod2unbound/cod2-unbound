@@ -340,6 +340,9 @@ static displayContextDef_t *dc = &ui.dc;
 
 static void reset(void)
 {
+#if ON
+    UI_Cod2xForgetMenu(NULL);
+#endif
     while (blockCount)
         free(blocks[--blockCount]);
     for (int i = 0; i < 64; i++) {
@@ -609,6 +612,47 @@ static void slider(const char *name, const char *range)
 }
 static float thumb(void) { return pictureX[1] + 5.0f; }
 static int isThumb(float part) { return fabsf(thumb() - (106.0f + 84.0f * part)) < 0.01f; }
+
+#if ON
+static void testControls(void)
+{
+    extern void Menus_Close(displayContextDef_t *, menuDef_t *);
+    reset();
+    const dvar_t *tint = Dvar_RegisterVec4("testTint", 1, 0, 0, 1, 0, 1, 0);
+    assert(load(
+        "menudef { name main fullscreen 1 rect 0 0 640 480 0 0 "
+        "itemdef { name box rect 30 30 50 20 0 0 visible 1 decoration ownerdraw 503 dvar testTint } "
+        "itemdef { name defaults rect 100 30 50 20 0 0 visible 1 decoration ownerdraw 505 dvar \"testTint[1]\" } } "
+        "menudef { name cod2x_color_picker rect 0 0 640 480 0 0 popup "
+        "itemdef { name palette rect 100 100 140 100 0 0 visible 1 decoration ownerdraw 504 } }"));
+    assert(Menus_OpenByName(dc, "main"));
+    paint();
+    menuDef_t *base = Menu_GetFocused(dc);
+    assert(named("box")->window.ownerDraw == 503 && !ownerDraws);
+    clickAt(40, 35);
+    menuDef_t *popup = Menu_GetFocused(dc);
+    assert(popup && popup != base);
+    paint();
+    clickAt(110, 150);
+    assert(tint->current.vector[0] == .5f && tint->current.vector[1] > .4f);
+    clickAt(230, 175);
+    assert(tint->current.vector[3] == .25f);
+    UI_Cod2xCancelColor();
+    assert(tint->current.vector[0] == 1 && tint->current.vector[1] == 0 && tint->current.vector[3] == 1);
+    Menus_Close(dc, popup);
+    paint();
+    clickAt(40, 35);
+    paint();
+    clickAt(110, 150);
+    Menus_Close(dc, popup);
+    UI_Cod2xCancelColor();
+    assert(tint->current.vector[0] == .5f && tint->current.vector[1] > .4f);
+    paint();
+    clickAt(110, 35);
+    assert(tint->current.vector[0] == .5f && tint->current.vector[1] == 0 && tint->current.vector[2] > .4f);
+    puts("PASS colour box, popup, alpha, scoped cancellation and single-component reset");
+}
+#endif
 
 static void testNumbers(void)
 {
@@ -1166,6 +1210,7 @@ int main(int argc, char **argv)
     testNumbers();
 #if ON
     testEdit();
+    testControls();
     {
         int x = 320, y = 240;
         UI_Cod2xCursorInit();

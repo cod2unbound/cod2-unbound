@@ -8,6 +8,10 @@
 /* The menu engine of CoD2x 1.4.7. ui_shared_obj.c and ui_shared_mp.c call these
    where the game's own behaviour ends; nothing here runs with the switch off. */
 
+void UI_Cod2xForgetMenu(menuDef_t *menu);
+void UI_Cod2xCancelColor(void);
+qboolean UI_Cod2xControlKey(displayContextDef_t *dc, menuDef_t *menu, int key, qboolean down);
+qboolean UI_Cod2xControlPaint(displayContextDef_t *dc, itemDef_t *item, FontHandle font, const float *color);
 void UI_Cod2xCursorInit(void);
 int UI_Cod2xDesktopCursor(int fullscreen);
 void UI_Cod2xCursorStep(int *x, int *y, int dx, int dy);

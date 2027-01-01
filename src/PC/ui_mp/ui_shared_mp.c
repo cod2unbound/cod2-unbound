@@ -1275,6 +1275,9 @@ static void Scroll_Slider_ThumbFunc(displayContextDef_t *dc, void *p)
 
 void Menus_Close(displayContextDef_t *dc, menuDef_t *menu)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    UI_Cod2xForgetMenu(menu);
+#endif
     byte *d = (byte *)dc;
     int openCount, i, menuIndex;
     qboolean wasVisible = 0;
@@ -2313,6 +2316,12 @@ void Script_Exec(displayContextDef_t *dc, itemDef_t *item, const char **args)
     (void)item;
     char val[0x400];
     if (String_Parse(args, val, 0x400)) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (!I_stricmp(val, "colorpicker_cancel")) {
+            UI_Cod2xCancelColor();
+            return;
+        }
+#endif
         Cbuf_ExecuteText(2, va("%s\n", val));
     }
 }
@@ -3125,6 +3134,10 @@ void Item_TextField_Paint(displayContextDef_t *dc, itemDef_t *item)
     Item_TextColor(dc, item, &newColor);
 #endif
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (item->parent && (item->dvarFlags & 3) && !Item_EnableShowViaDvar(item, 1))
+        memcpy(newColor, item->parent->disableColor, sizeof(newColor));
+#endif
     textLen = 0;
     while (textLen < (int)sizeof(buff) - 1 && buff[textLen] != '\0') {
         textLen++;
@@ -3335,6 +3348,10 @@ void Item_Slider_Paint(displayContextDef_t *dc, itemDef_t *item)
             newColor[i] = ((itemDef_t *)it)->window.foreColor[i];
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (item->parent && (item->dvarFlags & 3) && !Item_EnableShowViaDvar(item, 1))
+        memcpy(newColor, item->parent->disableColor, sizeof(newColor));
+#endif
     y = (((rectDef_t*)(it))->y);
 
     if (((itemDef_t *)it)->text) {
@@ -3580,6 +3597,10 @@ void Item_OwnerDraw_Paint(displayContextDef_t *dc, itemDef_t *item)
     float special = ((itemDef_t *)it)->special;
     MaterialHandle material = ((itemDef_t *)it)->window.background;
     FontHandle font = UI_GetFontHandle(((itemDef_t *)it)->fontEnum, scale);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (UI_Cod2xControlPaint(dc, item, font, color))
+        return;
+#endif
 
     if (((itemDef_t *)it)->text && ((itemDef_t *)it)->text[0]) {
 
@@ -5547,6 +5568,10 @@ qboolean Item_TextField_HandleKey(displayContextDef_t *dc, itemDef_t *item, int 
 extern int inHandleKey;
 void Menu_HandleKey(displayContextDef_t *dc, menuDef_t *menu, int key, qboolean down)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (!g_waitingForKey && !g_editingField && UI_Cod2xControlKey(dc, menu, key, down))
+        return;
+#endif
     byte *m = (byte *)menu;
     byte *d = (byte *)dc;
     void *focusedItem = NULL;

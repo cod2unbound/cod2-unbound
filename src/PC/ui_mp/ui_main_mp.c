@@ -501,6 +501,11 @@ void UI_UpdateTime(int realtime)
 
 void UI_Shutdown(void)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    extern void Cmd_RemoveCommand(const char *);
+    Cmd_RemoveCommand("colorpicker_cancel");
+    UI_Cod2xForgetMenu(NULL);
+#endif
     Menus_CloseAll(&uiInfo->uiDC);
     sharedUiInfo.assets.whiteMaterial = 0;
     LAN_SaveServersToCache();
@@ -1413,6 +1418,11 @@ void UI_Init(void)
 
     ui_netSource = (const dvar_t *)(Dvar_RegisterInt("ui_netSource", 0, 0, 2, 0x1001));
 #if defined(COD2_CODX_147) && COD2_CODX_147
+    extern void Cmd_AddCommand(const char *, void (*)(void));
+    extern void Cmd_RemoveCommand(const char *);
+    Cmd_RemoveCommand("colorpicker_cancel");
+    Cmd_AddCommand("colorpicker_cancel", UI_Cod2xCancelColor);
+    UI_Cod2xForgetMenu(NULL);
     UI_Cod2xCursorInit();
     ui_smallFont = UI_Cod2xFontLimit("ui_smallFont", .25f);
     ui_bigFont = UI_Cod2xFontLimit("ui_bigFont", .4f);
