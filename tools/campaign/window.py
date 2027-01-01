@@ -153,7 +153,9 @@ class Campaign:
         return self.profile()
 
     def manifest(self, slots=False):
-        status = self.selected_profile()
+        status = self.selected_profile() if self.loading else self.profile('menu')
+        if status[0].startswith('unreadable '):
+            status = status[1:]
         _, name, skill, finished, _ = status[0].split()
         unlocked = {line.split()[1] for line in status[1:] if line.split()[2] == '1'}
         rows = [f'{int(name != "-" and finished == "0")} {skill} {len(self.choices)}']
@@ -183,6 +185,7 @@ class Campaign:
             entry = self.slot(int(match[1]))
             if not entry:
                 raise ValueError('This save is empty.')
+            self.profile('prepare_load')
             self.loading, name, skill, _ = entry
             return name, skill
         if self.credits:

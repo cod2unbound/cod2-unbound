@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #ifndef _WIN32
 #include <sys/file.h>
 #endif
@@ -199,6 +200,32 @@ SpResult SpReadSave(const char *home, int previous, const char *map,
     SpResult result = ReadAt(&dir, previous ? PREVIOUS : CURRENT, map, content, out, NULL);
     CloseDir(&dir);
     return result;
+}
+
+/* A new game or a verified slot may replace an incompatible checkpoint.
+   Keep the original under a unique name before allowing either operation.
+   Linking leaves Continue intact even if loading or the next write fails. */
+SpResult SpArchiveCurrent(const char *home)
+{
+    SaveDir dir;
+    if (!Directory(&dir, home, 1)) return SP_IO;
+    int fd = OpenSave(&dir, CURRENT);
+    struct stat st;
+    int plain = fd >= 0 && !fstat(fd, &st) && S_ISREG(st.st_mode);
+    if (fd >= 0) close(fd);
+    time_t now = time(NULL);
+    struct tm *when = gmtime(&now);
+    char date[16], name[28];
+    int ok = 0;
+    if (plain && when && strftime(date, sizeof(date), "%Y%m%d-%H%M%S", when) == 15) {
+        for (int i = 0; i < 100; ++i) {
+            snprintf(name, sizeof(name), "saved-%s-%02d.sp", date, i);
+            ok = Archive(&dir, name);
+            if (ok || errno != EEXIST) break;
+        }
+    }
+    CloseDir(&dir);
+    return ok ? SP_OK : SP_IO;
 }
 
 static int Replace(SaveDir *dir, const SpBuffer *file, int recover)

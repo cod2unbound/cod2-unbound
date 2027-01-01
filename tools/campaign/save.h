@@ -29,6 +29,7 @@ uint32_t SpWord(const unsigned char *);
 void SpClear(SpBuffer *);
 void SpDiscard(SpSave *);
 const char *SpMessage(SpResult);
+SpResult SpArchiveCurrent(const char *home);
 SpResult SpPublish(const char *home, const SpSave *);
 SpResult SpKeepCheckpoint(const char *home, unsigned slot, const SpSave *running);
 SpResult SpRecover(const char *home, const SpSave *verified);

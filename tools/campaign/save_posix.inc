@@ -32,6 +32,11 @@ static int OpenSave(SaveDir *dir, const char *name)
     return openat(*dir, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
 }
 
+static int Archive(SaveDir *dir, const char *name)
+{
+    return !linkat(*dir, CURRENT, *dir, name, 0) && !fsync(*dir);
+}
+
 static int Store(SaveDir *folder, const SpBuffer *file, int rotate)
 {
     int dir = *folder;

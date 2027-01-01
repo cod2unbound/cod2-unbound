@@ -60,6 +60,14 @@ static int OpenSave(SaveDir *dir, const char *name)
     return open(path, O_RDONLY);
 }
 
+static int Archive(SaveDir *dir, const char *name)
+{
+    char current[PATH_MAX], archive[PATH_MAX];
+    Leaf(dir, CURRENT, current);
+    Leaf(dir, name, archive);
+    return !link(current, archive);
+}
+
 #if SP_BROWSER_WINDOW
 #include "browser/store.inc"
 #else

@@ -89,6 +89,16 @@ static int OpenSave(SaveDir *dir, const char *name)
     return fd;
 }
 
+static int Archive(SaveDir *dir, const char *name)
+{
+    wchar_t current[1024], archive[1024];
+    Leaf(dir, CURRENT, current);
+    Leaf(dir, name, archive);
+    if (CreateHardLinkW(archive, current, NULL)) return 1;
+    errno = GetLastError() == ERROR_ALREADY_EXISTS ? EEXIST : EIO;
+    return 0;
+}
+
 static int Store(SaveDir *dir, const SpBuffer *file, int rotate)
 {
     wchar_t temp[1024], current[1024], backup[1024], previous[1024];

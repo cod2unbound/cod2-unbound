@@ -106,6 +106,47 @@ class ProgressTests(unittest.TestCase):
         self.assertEqual(menu.launcher_status(words)['missions'][0]['rank'], 4)
         self.assertEqual(self.marker.read_bytes(), b'untouched')
 
+    def test_unreadable_current_keeps_slots_and_new_game_available(self):
+        buttons = {s.name: '@LABEL' for s in self.stages if s.page and s.level != 1}
+        stock = (None, {}, {}, self.stages, IDENTITY)
+        with patch.object(window, 'labels', return_value=(['@LABEL']*23, buttons)), \
+             patch.object(progress, 'replies', return_value={}):
+            menu = window.Campaign(BUILD, self.home, stock)
+        menu.choose('new 1')
+        menu.advance('intro0', 'map0_0', '1')
+        script = sweep.script_input({'maps/map0_0.gsc': b'main() { wait .05; savegame("here"); wait .1; }'})
+        payload = progress.settings(self.stages, self.call()) + script
+        result = save_sweep.worker(BUILD, self.home, 'map0_0', payload, 'profile', '.', identity=IDENTITY)
+        self.assertIn('saved 1 1', save_sweep.lines(result))
+        valid = self.file.read_bytes()
+        menu.manifest(slots=True)
+        for i in range(1, 5):
+            slot = self.home/f'slot-{i}'/'campaign-local'
+            slot.mkdir()
+            (slot/'current.sp').write_bytes(valid)
+        foreign = bytearray(valid[:-4])
+        foreign[60] ^= 1
+        old = bytearray(valid)
+        old[8] ^= 1
+        for reason, data in [('damaged', valid[:-1]), ('version', bytes(old)),
+                             ('content', foreign + struct.pack('<I', zlib.crc32(foreign)))]:
+            with self.subTest(reason=reason):
+                self.file.write_bytes(data)
+                before = set(self.file.parent.iterdir())
+                with self.assertRaises(ValueError):
+                    menu.choose('continue')
+                rows = menu.manifest(slots=True).splitlines()
+                self.assertEqual(rows[0], b'0 1 27')
+                self.assertTrue(all(row.startswith(b'saved 0 1 ') for row in rows[-4:]))
+                self.assertEqual(set(self.file.parent.iterdir()), before)
+                self.assertEqual(menu.choose('load 4'), ('map0_0', '1'))
+                self.assertEqual(self.file.read_bytes(), data)
+                self.assertEqual(menu.choose('new 2'), ('intro0', '2'))
+                copies = list(self.file.parent.glob('saved-*.sp'))
+                self.assertIn(data, [f.read_bytes() for f in copies])
+                self.assertEqual((self.home/'slot-4/campaign-local/current.sp').read_bytes(), valid)
+        self.assertEqual(self.marker.read_bytes(), b'untouched')
+
     def test_window_save_list_preserves_continue(self):
         buttons = {s.name: '@LABEL' for s in self.stages if s.page and s.level != 1}
         stock = (None, {}, {}, self.stages, IDENTITY)
