@@ -484,6 +484,9 @@ Browser hosts use the native script field conversions, method lookup, type chang
 
 ## Browser multiplayer loading stages
 
+The game page loads a separate startup script. In both editions it checks the build before it takes the pending launch, starts workers with the verified bytes and installs touch input only on request. The script and page are reviewed together. Both editions kept the same 14 setup and error screens in Brave. Each reached the menu on a cold start, a reload and a second launch after quitting. The profile lock still covers final writes. A denied request now cancels the delayed notice about another tab.
+
+
 The browser forwards each nonempty engine loading string to the page on the main thread. The engine still copies the string into the retail loading screen, prints it and refreshes the screen. The host check in Chrome verifies all 13 notifications and their page messages when a player starts a Beltot server from the retail menu. A keyless Chrome replay in each edition displayed all 13 Farmhouse stages in native Mac order, including inline models before server models. In both runs the shader display reported 150 material stages loaded, zero failed and ten of ten GPU programs linked, including scene depth, soft particles and the debug normal display.
 
 The 25 December review at `af540807` found one changed dependency, the page. Its changes concern full screen, the raw mouse and one more startup argument. The loading messages and what shows them are unchanged.
@@ -1404,7 +1407,7 @@ and their reviewed commit.
     {
       "label": "Browser game links and startup arguments",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "3ee503e041099adea0d1aeefab09edefa2c117b7",
+      "reviewed": "866b3cc8c94be4916cdc847e0cd75bef1fd9bf5e",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1417,6 +1420,7 @@ and their reviewed commit.
         "src/web/seams/linux_common/01.inc",
         "src/PC/ui_mp/ui_shared_mp.c",
         "src/web/shell.html",
+        "src/web/game_start.js",
         "src/web/launcher.css"
       ],
       "sources": [
@@ -1553,11 +1557,12 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer loading stages",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
+      "reviewed": "866b3cc8c94be4916cdc847e0cd75bef1fd9bf5e",
       "dependencies": [
         "src/PC/cgame_mp/cg_main_mp.c",
         "src/PC/cgame_mp/cg_registergraphics_new.c",
         "src/web/shell.html",
+        "src/web/game_start.js",
         "src/headers/cod2_platform.h",
         "src/PC/qcommon/cod2x_features.h"
       ],
@@ -1588,10 +1593,11 @@ and their reviewed commit.
     {
       "label": "Browser display modes and archived graphics settings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "a4bb7b3b49510476d6277d337eb4c51d1e98bac3",
+      "reviewed": "866b3cc8c94be4916cdc847e0cd75bef1fd9bf5e",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
+        "src/web/game_start.js",
         "src/PC/qcommon/dvar_cmds.c",
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
@@ -2043,12 +2049,13 @@ and their reviewed commit.
     {
       "label": "Browser console toggle and menu keyboard input",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "3ee503e041099adea0d1aeefab09edefa2c117b7",
+      "reviewed": "866b3cc8c94be4916cdc847e0cd75bef1fd9bf5e",
       "dependencies": [
         "src/platform/macos_input_policy.h",
         "src/platform/macos_system.c",
         "src/PC/client_mp/cl_console_mp.c",
         "src/web/shell.html",
+        "src/web/game_start.js",
         "src/web/touch_controls.js",
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
