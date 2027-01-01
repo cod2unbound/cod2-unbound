@@ -6,11 +6,16 @@ in the same versions as the website. `dist/` holds the built page
 (`index.html`, `home.css`, `home.js` and a few `home-….js`) and is committed, so building the game
 needs neither Node nor these packages: CMake copies `dist/` beside the game.
 
-The standalone game uses the same Vite project. Its entry in `src/game/start.ts`
-builds to `../game_start.js`, beside the shared scripts that both source exports
-carry. Keep the generated file in the commit. The build compares it on every
-`pnpm check`. CMake copies it into each edition and `tools/web/pair_site.py`
-includes it in each game directory. Check both exports after a change.
+The standalone game uses the same Vite project. Its engine helpers in
+`src/game/start.ts` build to `../game_start.js`. Its React card in
+`src/game/loading.tsx` builds to `../game_page.js`. Home and this card
+share the heading, controls, type and colour tokens. The game stylesheet
+`../launcher.css` combines the card's Tailwind output with the canvas and
+touch rules in `src/game/controls.css`.
+
+Keep the generated files in the commit. The build compares them on every
+`pnpm check`. CMake copies them into each edition and `tools/web/pair_site.py`
+includes them in each game directory. Check both exports after a change.
 
 Keep the canvas and engine event listeners outside React. Pointer lock and
 fullscreen must start on the player's gesture. A local host must give its

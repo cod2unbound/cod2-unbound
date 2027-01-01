@@ -36,42 +36,25 @@
   <output id="freesMouse" hidden><kbd>Esc</kbd> frees the mouse</output>
   <div id="overlay">
     <div id="panel">
-      <div id="setup" hidden>
-      <div class="edition">Multiplayer</div>
-      <h1>CoD2 <span>Unbound</span></h1>
-      <p class="sub">Install Call of Duty 2 with Steam on a PC, then choose the game folder. <a id="installGuide" hidden target="_blank" rel="noopener noreferrer">Game files guide</a></p>
-
-      <div class="row" id="actions">
-        <button id="pickBtn" type="button" disabled>Select your Call of Duty 2 folder</button>
-        <button id="resumeBtn" type="button" class="secondary" style="display:none"></button>
-        <button id="changeBtn" type="button" class="secondary" style="display:none">Change folder</button>
-        <button id="clearBtn"  type="button" class="secondary" style="display:none">Clear cache</button>
-      </div>
-
-      <!-- Fallback for non-Chromium browsers (no File System Access API). -->
-      <div id="pickFallback">
-        <input id="folderInput" type="file" webkitdirectory multiple>
-      </div>
-
-
-      </div>
-      <section class="status" aria-label="Startup progress">
-        <div id="msg" role="status">Loading runtime&hellip;</div>
-        <div id="bar" role="progressbar" aria-label="Game files" aria-valuemin="0" aria-valuemax="100"><div id="barFill"></div></div>
-        <div id="fileLine"></div>
-        <div id="shaders" hidden></div>
-        <div id="gpuPrograms" hidden>
-          <label for="gpuProgress">Graphics programs</label>
-          <progress id="gpuProgress"></progress>
-          <span id="gpuStatus"></span>
+      <section class="flex w-130 flex-col gap-4 rounded-window glass p-5.5 max-w-dialog" aria-labelledby="runtimeHeading" aria-describedby="runtimeStatus">
+        <div class="flex items-center gap-3.5">
+          <img id="runtimeMark" hidden width="44" height="44" alt="" class="shrink-0 drop-shadow-start">
+          <div class="flex min-w-0 flex-1 flex-col gap-0.75">
+            <span id="runtimeHeading" class="t-panel">Starting Call of Duty 2</span>
+            <span id="runtimeStatus" class="t-sub" role="status">Loading the game…</span>
+          </div>
         </div>
-        <button id="retry" type="button" class="secondary" hidden>Restart client</button>
-        <button id="saveLog" type="button" class="secondary" hidden>Save Log</button>
+        <noscript>Allow JavaScript for this site and reload to play.</noscript>
+        <div class="flex flex-wrap justify-end gap-2">
+          <a id="launcherPage" hidden>Back to Launcher</a>
+          <a id="reloadPage" href="">Reload</a>
+        </div>
       </section>
     </div>
   </div>
 
   <!-- Asset loader library (picker + OPFS cache + IndexedDB handle memory). -->
+  <script src="game_page.js"></script>
   <script src="hosted_assets.js"></script>
   <script src="player_key.js"></script>
   <script src="game_launch.js"></script>
@@ -88,53 +71,36 @@
 
     let gameLaunch;
     const launchParams = new URLSearchParams(location.search);
-    const setup = document.getElementById('setup');
+    let launcher;
     // export-begin: app
-    const guide = document.getElementById('installGuide');
-    guide.href = 'https://cod2unbound.com/guides';
-    guide.hidden = false;
+    const mark = document.getElementById('runtimeMark');
+    mark.src = 'mark.svg';
+    mark.hidden = false;
+    const back = document.getElementById('launcherPage');
+    back.href = /\/(?:stock|cod2x)\/cod2\.html$/.test(location.pathname) ? '../index.html' : 'index.html';
+    back.hidden = false;
+    launcher = {home:back.href, guide:'https://cod2unbound.com/guides'};
     // export-end
+    if (typeof GamePage === 'undefined' || typeof GameStart === 'undefined') {
+      document.getElementById('runtimeHeading').textContent = 'Call of Duty 2 couldn’t start';
+      document.getElementById('runtimeStatus').textContent = 'We couldn’t load the game page. Check your connection and reload.';
+      document.getElementById('reloadPage').focus();
+      return;
+    }
+    const overlay = document.getElementById('overlay');
+    const showLoading = GameStart.panelUpdates(overlay, GamePage.mount(document.getElementById('panel'), launcher));
     var canvas    = document.getElementById('canvas');
     canvas.addEventListener('contextmenu', event => event.preventDefault());
-    let publishCanvasSize;
-    function watchCanvasSize() {
-      const publish = Module._cod2_web_canvas_size;
-      if (!publish || typeof ResizeObserver !== 'function') return;
-      const signal = inputEvents.signal;
-      publishCanvasSize = () => {
-        const rect = canvas.getBoundingClientRect();
-        publish(rect.width, rect.height);
-      };
-      const observer = new ResizeObserver(publishCanvasSize);
-      observer.observe(canvas);
-      // Publish before SDL handles resize, even before the next layout callback.
-      window.addEventListener('resize', publishCanvasSize, {capture:true, signal});
-      document.addEventListener('fullscreenchange', publishCanvasSize, {capture:true, signal});
-      signal.addEventListener('abort', () => {
-        observer.disconnect();
-        publishCanvasSize = undefined;
-      }, {once:true});
-      publishCanvasSize();
-    }
-    function fitCanvas(width, height) {
-      const aspect = width / Math.max(1, height);
-      canvas.style.setProperty('--canvas-width', (100 * aspect) + 'vh');
-      canvas.style.setProperty('--canvas-height', (100 / aspect) + 'vw');
-      publishCanvasSize?.();
-    }
+    const {watchCanvasSize,fitCanvas} = GameStart.canvasSize(canvas, {
+      publish:() => Module._cod2_web_canvas_size,
+      signal:() => inputEvents.signal
+    });
     fitCanvas(canvas.width, canvas.height);
-    var overlay   = document.getElementById('overlay');
     var pickBtn   = document.getElementById('pickBtn');
     var resumeBtn = document.getElementById('resumeBtn');
     var changeBtn = document.getElementById('changeBtn');
     var clearBtn  = document.getElementById('clearBtn');
     var folderIn  = document.getElementById('folderInput');
-    var pickFallback = document.getElementById('pickFallback');
-    var msgEl     = document.getElementById('msg');
-    var barEl     = document.getElementById('bar');
-    var barFill   = document.getElementById('barFill');
-    var fileLine  = document.getElementById('fileLine');
-
     var runtimeReady = false;
     var busy = false;
     var started = false;
@@ -157,162 +123,18 @@
     }
 
     const engineRecord = document.querySelector('meta[name="cod2-engine-record"]').content;
-    const saveLog = document.getElementById('saveLog');
-    // Console lines and status details can contain private values. Keep only
-    // fixed event names and elapsed times, even for an unrecognized error.
-    const events = [];
-    const stages = [
-      [/^(Scanning|Reading|Mounting|Preparing|Copying|Cached) /, 'game files'],
-      [/^Starting/, 'starting game'],
-      [/^(Waiting for server|Requesting a server|Receiving game|Waiting for the first)/, 'connecting'],
-      [/^Downloading /, 'downloading'],
-      [/^Loading /, 'loading'],
-      [/^Saving /, 'saving profile']
-    ];
-    const failures = [
-      [/out of memory/i, 'out of memory'],
-      [/storage|quota|free (?:some )?space|save files/i, 'storage'],
-      [/does not match this build|out of date|build record/i, 'build mismatch'],
-      [/too many requests/i, 'host busy'],
-      [/WebGL|graphics/i, 'graphics'],
-      [/could not download/i, 'download'],
-      [/could not save/i, 'save failed']
-    ];
-    function recordStatus(text, error) {
-      const event = (error ? failures : stages).find(([pattern]) => pattern.test(text))?.[1];
-      if (!event && !error) return;
-      const label = error ? 'error - ' + (event || 'other') : event;
-      if (events.length && events[events.length - 1].label === label) return;
-      if (events.length === 32) events.shift();
-      events.push({ms:Math.round(performance.now()), label});
-    }
-    saveLog.onclick = () => {
-      const lines = ['Multiplayer startup log', 'Build ' + engineRecord,
-        'Runtime ready ' + !!runtimeReady, 'Game started ' + !!started,
-        ...events.map(e => e.ms + ' ms  ' + e.label)];
-      const link = document.createElement('a');
-      link.download = 'multiplayer-log.txt';
-      link.href = URL.createObjectURL(new Blob([lines.join('\n') + '\n'], {type:'text/plain'}));
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-    };
-
-    // The starting card. A start from the launcher shows the launcher's own page here, Home dimmed under one card
-    // with one bar and Cancel, until the game draws. This page only reports how far the start is: file names,
-    // counts and graphics programs go to the console, and a failure goes on the card in plain words.
-    // Kept on the page's global object so that the startup code reaches it the same way wherever it runs.
-    const startCard = globalThis.cod2StartCard = {
-      frame: null, target: null, value: 0, pending: {}, keyTimer: 0, wait: null, keysSilent: false,
-      open(home) {
-        if (this.frame || !home) return;
-        const url = new URL(home);
-        url.search = 'start';
-        url.hash = '';
-        const frame = this.frame = document.createElement('iframe');
-        frame.id = 'startCard';
-        frame.title = 'Starting Call of Duty 2';
-        frame.src = url.href;
-        frame.addEventListener('load', () => {
-          this.target = frame.contentWindow?.cod2Start || null;
-          // A launcher that cannot draw the card leaves this page's own panel in view.
-          if (!this.target) return this.close();
-          this.send({});
-        }, {once:true});
-        document.documentElement.classList.add('starting');
-        document.body.append(frame);
-      },
-      get active() { return !!this.frame; },
-      send(patch) {
-        Object.assign(this.pending, patch);
-        if (!this.target) return;
-        try { this.target.update(this.pending); } catch { /* The card is gone. */ }
-        this.pending = {};
-      },
-      progress(value) {
-        if (!this.frame || !(value > this.value)) return;
-        this.value = Math.min(0.97, value);
-        this.send({progress: this.value});
-      },
-      // The engine names its loading stages one by one; each moves the bar a little within the last stretch.
-      step() { this.progress(Math.max(this.value, 0.5) + (0.97 - Math.max(this.value, 0.5)) * 0.15); },
-      // What the connection waits for. A server that doesn't accept the CD key asks for it again without end, as in
-      // the original, so after a while the card says so and offers the way to another key.
-      // `askKeys` is there while the server has not answered at all: it asks the relay whether the key server is why.
-      waiting(detail, forKey = false, askKeys = null) {
-        clearTimeout(this.keyTimer);
-        this.wait = null;
-        this.showSilence(false);
-        this.send({detail, offerSetup: false});
-        if (!forKey && askKeys) this.watchKeys(askKeys, this.wait = {}, 10000);
-        if (forKey) this.keyTimer = setTimeout(() =>
-          this.send({detail: 'The server hasn’t accepted your CD key yet.', offerSetup: 'key'}), 20000);
-      },
-      watchKeys(askKeys, wait, pause) {
-        this.keyTimer = setTimeout(async () => {
-          const answer = await askKeys();
-          if (this.wait !== wait) return;
-          this.showSilence(answer === 'silent');
-          // Null: a server that is no original match of this site. Its silence has other reasons.
-          if (answer !== null) this.watchKeys(askKeys, wait, 2000);
-        }, pause);
-      },
-      showSilence(keysSilent) {
-        if (keysSilent !== this.keysSilent) this.send({keysSilent: this.keysSilent = keysSilent});
-      },
-      // `server` is there for a saved server that didn't start, and the card has its own words for that.
-      fail(message, offerSetup = false, server = undefined) {
-        if (!this.frame) return;
-        clearTimeout(this.keyTimer);
-        this.wait = null;
-        console.error('[startup]', message);
-        this.send({failed: String(message), offerSetup, server});
-      },
-      // The card is a frame of its own and hears only the keys pressed in it. With the focus on this page Escape
-      // has to reach it too, and must not reach the game that is starting behind it.
-      press(event) {
-        let taken = false;
-        try { taken = !!this.target?.press(event); } catch { /* The card is gone. */ }
-        if (!taken) return;
-        event.preventDefault();
-        event.stopImmediatePropagation();
-      },
-      close() {
-        if (!this.frame) return;
-        clearTimeout(this.keyTimer);
-        this.wait = null;
-        this.frame.remove();
-        this.frame = this.target = null;
-        document.documentElement.classList.remove('starting');
-      },
-    };
-
-    function setMsg(t, isErr) {
-      if (globalThis.cod2StartCard?.active && t) (isErr ? console.warn : console.info)('[startup]', t);
-      recordStatus(t, isErr);
-      saveLog.hidden = !isErr;
-      msgEl.textContent = t || '';
-      msgEl.className = isErr ? 'error' : '';
-    }
-    function showBar(show) { barEl.style.display = show ? 'block' : 'none'; }
-    function setProgress(done, total, name) {
-      if (total > 0) {
-        const pct = Math.min(100, 100 * done / total);
-        barFill.style.width = pct + '%';
-        barEl.setAttribute('aria-valuenow', String(Math.round(pct)));
-        // Reading the game files is the first stretch of the card's one bar.
-        if (globalThis.cod2StartCard?.active && !started) globalThis.cod2StartCard.progress(0.05 + 0.4 * Math.min(1, done / total));
-      }
-      if (globalThis.cod2StartCard?.active && name && !started) console.debug('[startup]', name);
-      fileLine.textContent = name || '';
-    }
-    function fmtMB(n) { return (n / (1024 * 1024)).toFixed(1) + ' MB'; }
+    const startCard = globalThis.cod2StartCard = new GameStart.LaunchCard();
+    const {fmtMB} = GameStart;
+    const {setMsg, showBar, setProgress} = GameStart.installStatus({
+      engineRecord, card:startCard, showLoading,
+      log(level, message) { console[level]('[startup]', message); },
+      get runtimeReady() { return runtimeReady; },
+      get started() { return started; }
+    });
 
     function setBusy(b) {
       busy = b;
-      pickBtn.disabled = b || !runtimeReady;
-      resumeBtn.disabled = b || !runtimeReady;
-      changeBtn.disabled = b || !runtimeReady;
-      clearBtn.disabled = b || !runtimeReady;
+      showLoading({disabled:b || !runtimeReady});
     }
 
     // ---- emscripten FS helpers (legacy MEMFS path) ----------------------
@@ -454,7 +276,7 @@
       installFiles = files;
       FS_BASEPATH = '/install';
       buildArgs();
-      setMsg('Mounting ' + files.length + ' files (read-only, no copy)…');
+      setMsg('Opening ' + files.length + ' game files…');
       Module.mountPickedFiles(FS_BASEPATH, files);
     }
 
@@ -489,7 +311,7 @@
         var buf = new Uint8Array(await f.arrayBuffer());
         FS.writeFile(dst, buf, { canOwn: true });
         done += rec.size;
-        setMsg('Mounting ' + (i + 1) + '/' + files.length + ' (' + fmtMB(done) + ')');
+        setMsg('Opening ' + (i + 1) + '/' + files.length + ' (' + fmtMB(done) + ')');
         setProgress(done, total, rec.path);
         if ((i & 7) === 0) await new Promise(function (r) { setTimeout(r, 0); });
       }
@@ -498,7 +320,7 @@
 
     // ---- Flow -----------------------------------------------------------
     function onProgress(p) {
-      if (p.phase === 'scan')  { setMsg('Scanning install…'); showBar(false); return; }
+      if (p.phase === 'scan')  { setMsg('Checking your game folder…'); showBar(false); return; }
       if (p.phase === 'done')  { showBar(false); return; }
       if (p.phase === 'copy' || p.phase === 'skip' || p.phase === 'progress') {
         showBar(true);
@@ -516,7 +338,7 @@
           // Enumerate the picked folder's File objects and mount
           // them directly. The handle is remembered (inside enumerateInstall)
           // so reloads re-mount with no re-pick and no copy.
-          setMsg('Reading your install…'); showBar(false);
+          setMsg('Reading your game files…'); showBar(false);
           var install = await Cod2Fs.enumerateInstall(handle);
           await mountDirect(install.files);
           setMsg('Starting…');
@@ -536,7 +358,7 @@
     async function bootFromCache(meta) {
       if (!meta) meta = await Cod2Fs.getCacheMeta();
       if (!meta) {
-        setMsg('No cached assets. Select your CoD2 folder.', true); setBusy(false);
+        setMsg('Your game files aren’t in this browser. Choose your game folder.', true); setBusy(false);
         globalThis.cod2StartCard?.fail('Your game files aren’t in this browser. Set up again to add them.', true);
         return;
       }
@@ -667,13 +489,14 @@
         const retry = document.getElementById('retry');
         retry.textContent = 'Reload';
         retry.hidden = false;
+        if (!globalThis.cod2StartCard?.active) retry.focus?.();
       };
       if (!needsKey && message === String(reason?.message) && globalThis.Cod2Fs?.refusedStorage(reason)) storageMessage(reason).then(tell);
       else tell(message);
     }
     document.getElementById('retry').onclick = () => location.reload();
     const loadError = 'Could not load the game files. Check your connection and restart the client.';
-    if (typeof GameStart === 'undefined' || typeof GameLaunch === 'undefined' || typeof HostedAssets === 'undefined' ||
+    if (typeof GameLaunch === 'undefined' || typeof HostedAssets === 'undefined' ||
         typeof HostedAssets.download !== 'function' || typeof PlayerKeyStore === 'undefined' ||
         typeof CoD2GameTransport === 'undefined' || !voiceInput || typeof Cod2Fs === 'undefined') {
       window.Module = {noInitialRun: true};
@@ -689,8 +512,13 @@
       else if (started && event.error) startupError(event.error);
     }, true);
 
-    const shaderResults = new Map();
-    const shaderLine = document.getElementById('shaders');
+    const {shaderResult,gpuProgramResult} = GameStart.graphicsProgress({
+      shaderLine:document.getElementById('shaders'),
+      progress:document.getElementById('gpuProgress'),
+      status:document.getElementById('gpuStatus'),
+      fromHome:() => !!gameLaunch,
+      advance:value => startCard.progress(value)
+    });
     const transport = new CoD2GameTransport();
     const playerKeys = new PlayerKeyStore();
     const keyStatus = document.getElementById('keyStorageStatus');
@@ -705,99 +533,23 @@
       canvas.focus();
     };
 
-    let failedStages = 0;
-    let latestStage = '';
-    let shaderFrame = 0;
-    function shaderResult(name, profile, ok) {
-      const key = profile + '/' + name;
-      if (shaderResults.get(key) === false) failedStages--;
-      shaderResults.set(key, ok);
-      if (!ok) failedStages++;
-      latestStage = name;
-      if (shaderFrame) return;
-      shaderFrame = requestAnimationFrame(() => {
-        shaderFrame = 0;
-        shaderLine.hidden = !!gameLaunch;
-        shaderLine.textContent = 'Material stages · ' + (shaderResults.size - failedStages) +
-          ' loaded · ' + failedStages + ' failed · ' + latestStage;
-      });
-    }
-    const gpuResults = new Map();
-    function gpuProgramResult(name, linked, total) {
-      gpuResults.set(name, linked);
-      const linkedPrograms = [...gpuResults.values()].filter(Boolean).length;
-      const progress = document.getElementById('gpuProgress');
-      progress.max = total;
-      progress.value = linkedPrograms;
-      globalThis.cod2StartCard?.progress(0.5 + 0.45 * linkedPrograms / Math.max(1, total));
-      document.getElementById('gpuStatus').textContent = linkedPrograms + '/' + progress.max +
-        ' linked · ' + [...gpuResults].map(([program, ok]) => program + (ok ? '' : ' failed')).join(', ');
-    }
-    // Use the page animation clock. Worker frames can be capped, delayed
-    // by rendering, or driven by a timer when Sync Every Frame is off.
     function watchDisplayRate() {
-      let last, elapsed = 0, candidate = 0, reported = 0, uncertain = 0;
-      const intervals = [];
-      function sample(now) {
-        if (failed) return;
-        requestAnimationFrame(sample);
-        const dt = now - last;
-        last = now;
-        if (document.hidden || !(dt > 0)) {
-          elapsed = intervals.length = candidate = uncertain = 0;
-          return;
-        }
-        intervals.push(dt);
-        elapsed += dt;
-        if (elapsed < 1000) return;
-
-        // Only whole-millisecond clocks need a full millisecond of tolerance.
-        // On precise clocks that would blend nearby rates like 144 and 165 Hz.
-        intervals.sort((a,b) => a-b);
-        const median = intervals[intervals.length >> 1];
-        const coarse = intervals.every(ms => Math.abs(ms - Math.round(ms)) < .001);
-        const tolerance = coarse ? 1.05 : .25;
-        let count = 0, total = 0;
-        for (const ms of intervals) {
-          if (Math.abs(ms-median) <= tolerance) {
-            total += ms;
-            ++count;
-          }
-        }
-        // A long gap spoils this window. Repeated gaps must still advance
-        // the unstable-window count so an old reading can expire.
-        const usable = intervals[intervals.length - 1] < 100 && count >= intervals.length * .95;
-        const hz = usable ? Math.round(1000 * count / total) : 0;
-        elapsed = intervals.length = 0;
-        // A monitor change needs two matching windows. Return to Auto if
-        // the page stops receiving a stable cadence.
-        const stable = hz && hz === candidate;
-        candidate = hz;
-        if (stable) uncertain = 0;
-        else if (++uncertain < 3) return;
-        const rate = stable ? hz : 0;
-        if (rate !== reported) {
-          Module._Sys_WebSetDisplayRate(rate);
-          reported = rate;
-        }
-      }
-      requestAnimationFrame(sample);
+      GameStart.watchDisplayRate(() => failed, rate => Module._Sys_WebSetDisplayRate(rate));
     }
 
     async function startGame() {
       if (started) return;
       started = true;
       globalThis.cod2StartCard?.progress(0.5);
-      document.getElementById('actions').hidden = true;
       canvas.style.display = 'block';
       watchCanvasSize();
       showBar(false);
-      fileLine.textContent = '';
+      showLoading({file:'',setup:false});
       try {
         // A redirected download can restore this panel after the launch card closes.
         // Only the standalone page shows renderer diagnostics.
         document.getElementById('gpuPrograms').hidden = !!gameLaunch;
-        setMsg('Starting renderer and loading shaders…');
+        setMsg('Preparing graphics…');
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         if (gameLaunch) {
           try { Module.importedConfig = GameConfig.pending(gameLaunch.scope); }
@@ -893,7 +645,7 @@
     pickBtn.addEventListener('click', function () {
       if (busy || !runtimeReady) return;
       (async function () {
-        if (!Cod2Fs.hasFsAccess()) { pickFallback.style.display = 'block'; folderIn.click(); return; }
+        if (!Cod2Fs.hasFsAccess()) { showLoading({picking:true}); folderIn.click(); return; }
         var handle;
         try { handle = await Cod2Fs.pickDirectory(); }
         catch (e) { if (e && e.name === 'AbortError') return; throw e; }
@@ -901,7 +653,8 @@
       })().catch(function (err) { setMsg((err && err.message) || String(err), true); });
     });
 
-    resumeBtn.addEventListener('click', function () {
+    // Cache-only starts replace this action when folder access has been denied.
+    resumeBtn.onclick = function () {
       if (busy || !runtimeReady) return;
       (async function () {
         var handle = await Cod2Fs.getSavedHandle();
@@ -913,17 +666,17 @@
             var meta = await Cod2Fs.getCacheMeta();
             if (meta) { setBusy(true); await bootFromCache(meta); return; }
           }
-          setMsg('Permission denied. Re-authorize your CoD2 folder to play.', true);
+          setMsg('Allow access to your game folder to play.', true);
           return;
         }
         await ingestAndBoot(handle);
       })().catch(function (err) { setMsg((err && err.message) || String(err), true); });
-    });
+    };
 
     changeBtn.addEventListener('click', function () {
       if (busy || !runtimeReady) return;
       (async function () {
-        if (!Cod2Fs.hasFsAccess()) { pickFallback.style.display = 'block'; folderIn.click(); return; }
+        if (!Cod2Fs.hasFsAccess()) { showLoading({picking:true}); folderIn.click(); return; }
         var handle = await Cod2Fs.pickDirectory();
         await ingestAndBoot(handle);
       })().catch(function (err) { if (err && err.name === 'AbortError') return; setMsg((err && err.message) || String(err), true); });
@@ -934,10 +687,8 @@
       (async function () {
         await Cod2Fs.clearCache();
         await Cod2Fs.forgetHandle();
-        setMsg('Cache cleared. Select your CoD2 folder.');
-        resumeBtn.style.display = 'none';
-        changeBtn.style.display = 'none';
-        clearBtn.style.display = 'none';
+        setMsg('Cache cleared. Choose your game folder.');
+        showLoading({resume:'', change:false, clear:false});
       })().catch(function (err) { setMsg((err && err.message) || String(err), true); });
     });
 
@@ -947,7 +698,7 @@
       (async function () {
         setBusy(true);
         var wanted = Cod2Fs.folderFiles(files);
-        if (!wanted.length) { setMsg('No game assets found in that folder.', true); setBusy(false); return; }
+        if (!wanted.length) { setMsg('We couldn’t find the game files in that folder. Choose your Call of Duty 2 folder.', true); setBusy(false); return; }
         if (isWorkerfsBuild()) {
           await mountDirect(wanted);
           setMsg('Starting…');
@@ -991,10 +742,9 @@
       if (gameLaunch?.address) await transport.checkJoin(gameLaunch.address);
       if (hosted) {
         hostedHostRelay ||= hosted.hostRelay;
-        pickBtn.hidden = true;
         setBusy(true);
         try {
-          setMsg('Preparing multiplayer archives…');
+          setMsg('Preparing game files…');
           showBar(true);
           await setupHome();
           installFiles = hosted.files;
@@ -1018,16 +768,14 @@
         }
         return;
       }
-      setup.hidden = false;
+      showLoading({setup:true});
       setBusy(false);
-      pickBtn.disabled = false;
 
       var fsa = Cod2Fs.hasFsAccess();
       var opfs = Cod2Fs.hasOpfs();
       var workerfs = isWorkerfsBuild();
       if (!fsa) {
-        setMsg('Folder memory needs a Chromium browser. You can still load a ' +
-               'folder each session below.', true);
+        setMsg('This browser can’t remember your folder. Choose it each time you play.', true);
       }
       // The direct-file build persists only the directory handle (in
       // IndexedDB), not an OPFS asset cache -- so it resumes from the handle
@@ -1047,19 +795,15 @@
         var perm = await Cod2Fs.queryHandlePermission(handle);
         if (perm === 'granted') {
           // Silent resume from disk (re-validates freshness, cheap if unchanged).
-          changeBtn.style.display = 'inline-block';
-          clearBtn.style.display = 'inline-block';
+          showLoading({change:true, clear:true});
           setBusy(true);
           await ingestAndBoot(handle);
           return;
         }
         if (perm === 'prompt') {
-          resumeBtn.textContent = 'Resume from "' + (handle.name || 'folder') + '"';
-          resumeBtn.style.display = 'inline-block';
-          changeBtn.style.display = 'inline-block';
-          clearBtn.style.display = 'inline-block';
-          setMsg('Welcome back. Resume to re-authorize your folder' +
-                 (meta ? ', or it will boot from the on-device cache.' : '.'));
+          showLoading({resume:'Use This Folder', change:true, clear:true});
+          setMsg('Allow access to “' + (handle.name || 'your game folder') + '” again.' +
+                 (meta ? ' Without access, the game uses the copy in this browser.' : ''));
           // The browser asks again for the folder only after a click on this page.
           globalThis.cod2StartCard?.close();
           return;
@@ -1068,12 +812,8 @@
 
       if (meta) {
         // Disk handle gone but OPFS cache present -> offer straight boot.
-        resumeBtn.textContent = 'Play from cached assets';
-        resumeBtn.style.display = 'inline-block';
-        if (fsa) changeBtn.style.display = 'inline-block';
-        clearBtn.style.display = 'inline-block';
-        setMsg('Cached install found (' + meta.files.length + ' files). ' +
-               'Play from cache, or pick a folder to refresh.');
+        showLoading({resume:'Play from Cache', change:fsa, clear:true});
+        setMsg('Play from the copy in this browser or choose a folder to update it.');
         // Rewire resume to boot from cache directly.
         resumeBtn.onclick = function () {
           if (busy) return;
@@ -1086,28 +826,8 @@
         return;
       }
 
-      setMsg('Select your Call of Duty 2 folder to begin.');
+      setMsg('Install Call of Duty 2 with Steam on a PC, then choose the folder you installed it in.');
       globalThis.cod2StartCard?.fail('Your game files aren’t in this browser. Set up again to add them.', true);
-    }
-
-    function frameMeter() {
-      if (!new URLSearchParams(location.search).has('perf')) return;
-      const label = document.getElementById('frameMeter');
-      let last = 0, times = [];
-      return function (now = performance.timeOrigin + performance.now()) {
-        if (document.hidden || overlay.style.display !== 'none') {
-          last = 0; times = []; label.hidden = true; return;
-        }
-        if (last) times.push(now - last);
-        last = now;
-        if (times.length < 60) return;
-        const fps = 1000 * times.length / times.reduce((a, b) => a + b, 0);
-        const sorted = times.sort((a, b) => a - b);
-        const p95 = sorted[Math.ceil(sorted.length * .95) - 1];
-        label.hidden = false;
-        label.textContent = fps.toFixed(1) + ' FPS · p95 ' + p95.toFixed(1) + ' ms';
-        times = [];
-      };
     }
 
     const hosting = GameStart.installHosting({
@@ -1177,7 +897,7 @@
       localServerState,
       hostRelayState,
       serverReport: (rotation, roster) => hosting.control?.reported(rotation, roster),
-      renderFrame: frameMeter(),
+      renderFrame: GameStart.frameMeter(overlay),
       ...input.callbacks,
       fitCanvas,
       gameTransport: transport,
@@ -1246,7 +966,7 @@
         Module.dismissDownloadError?.();
         showBar(!!path && percent >= 0);
         if (percent < 0) {
-          fileLine.textContent = '';
+          showLoading({file:''});
           const file = path.split('/').pop().replace(/\.tmp$/, '');
           // The game leaves the server and says the same in its own message box.
           if (percent === -2 || percent === -9) {
@@ -1288,7 +1008,7 @@
           }
           return;
         }
-        if (!path) { fileLine.textContent = ''; return; }
+        if (!path) { showLoading({file:''}); return; }
         const name = path.split('/').pop().replace(/\.tmp$/, '');
         if (percent > 100) {
           // The game reads the whole file once before it keeps it, and draws nothing meanwhile.

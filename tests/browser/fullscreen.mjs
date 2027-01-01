@@ -74,13 +74,19 @@ function shell(keyboard, userActivation, brave) {
     overlay:{style:{display:'none'}}, started:true, failed:false,
     connectionState:8, hosting:{quit() {}}, connection:{pending:false}, stopBackgroundClock() {}, transport:{close() {}}, showBar() {}, setMsg() {},
   };
+  const keyListeners = [];
+  scope.window.addEventListener = (name, fn, options) => {
+    if (name === 'keydown') keyListeners.push(options);
+    EventTarget.prototype.addEventListener.call(scope.window, name, fn, options);
+  };
   runInNewContext(input+failure+'\nObject.assign(Module, {...controls.callbacks, onAbort:startupError, '+quit+'});', scope);
   Module.configureFullscreen(true);
-  return {button, document, calls, Module, voiceInput, window:scope.window, canvas, timers, click, release, keydown, keyup, frames, scope, elements};
+  return {keyListeners, button, document, calls, Module, voiceInput, window:scope.window, canvas, timers, click, release, keydown, keyup, frames, scope, elements};
 }
 
 test('the start card hears keys before they reach the game', () => {
-  const {window,scope}=shell();
+  const {window,scope,keyListeners}=shell();
+  assert.equal(keyListeners[0].capture, true);
   const heard=[];
   scope.startCard.press=event=>{heard.push(event.type);event.stopImmediatePropagation();};
   window.addEventListener('keydown',()=>heard.push('game'));
@@ -1240,7 +1246,8 @@ test('publish canvas layout in CSS pixels through resizing and stop on exit', ()
   const sizes = [], window = new EventTarget(), document = new EventTarget();
   let rect = {width:845.328125, height:634}, observer, stopped = false;
   const canvas = {style:{setProperty() {}}, getBoundingClientRect:() => rect};
-  const source = section('let publishCanvasSize;', 'fitCanvas(canvas.width, canvas.height);');
+  const source = readFileSync(new URL('../../src/web/game_start.js',import.meta.url),'utf8') +
+    '\nconst {watchCanvasSize, fitCanvas}=GameStart.canvasSize(canvas,{publish:()=>Module._cod2_web_canvas_size,signal:()=>inputEvents.signal});';
   const inputEvents = new AbortController();
   const scope = {
     canvas, window, document, inputEvents,
