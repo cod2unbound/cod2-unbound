@@ -2,6 +2,7 @@
 #define CAMPAIGN_HUD_H
 
 #include "presentation.h"
+#include "inventory.h"
 #include <math.h>
 
 /* Derived display state. The journal recreates it even on frames that
@@ -9,6 +10,35 @@
 typedef struct {
     unsigned compass, selected, markers[SP_OBJECTIVES], rings[SP_OBJECTIVES];
 } HudClock;
+
+typedef struct {
+    unsigned ammo, grenades;
+    int weapon, clip, reserve, index[2], count[2];
+} HudGear;
+
+static inline void HudGearTick(HudGear *g, const SpInventory *inv, unsigned now, int list)
+{
+    int id = inv->current;
+    const SpWeapon *w = inv->items+id;
+    if (list || id != g->weapon || w->clip != g->clip || w->reserve != g->reserve)
+        g->ammo = now;
+    g->weapon = id;
+    g->clip = w->clip;
+    g->reserve = w->reserve;
+    int index[2] = {0}, count[2] = {0};
+    for (int i = 1; i <= inv->count; ++i) {
+        const SpWeapon *item = inv->items+i;
+        if (!item->owned || (item->kind != SP_FRAG && item->kind != SP_SMOKE)) continue;
+        int n = item->kind == SP_SMOKE;
+        if (!index[n] || (!count[n] && item->clip)) index[n] = i;
+        count[n] += item->clip;
+    }
+    for (int n = 0; n < 2; ++n) {
+        if (list || g->index[n] != index[n] || g->count[n] != count[n]) g->grenades = now;
+        g->index[n] = index[n];
+        g->count[n] = count[n];
+    }
+}
 
 static inline float HudFade(unsigned start, unsigned now, unsigned duration)
 {

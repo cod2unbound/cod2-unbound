@@ -22,6 +22,7 @@ static void MenuReader(void)
 
 static struct {
     HudClock clock;
+    HudGear gear;
     unsigned tick, stanceTime;
     int stance, initialized, count;
     float last[3];
@@ -66,6 +67,7 @@ void SpOverlayTick(const SpMission *m, const SpClock *s, int list)
         hud.stanceTime = s->tick;
     }
     HudCompassTick(&hud.clock,ui,s->tick,show);
+    HudGearTick(&hud.gear,&m->inventory,s->tick,list);
     hud.tick = s->tick;
 }
 
@@ -195,6 +197,8 @@ static void HudObjectives(const itemDef_t *item, rectDef_t r, const SpPresentati
     }
 }
 
+#include "hud_weapons.inc"
+
 static void DrawHud(const SpMission *m, const SpFrame *f, int list)
 {
     if (!hud.initialized) ReadHud();
@@ -206,11 +210,17 @@ static void DrawHud(const SpMission *m, const SpFrame *f, int list)
     const float *axis = cg->refdef.viewaxis[0];
     cg->refdefViewAngles[1] = atan2f(axis[1],axis[0])*57.2957795f;
     CG_UpdateCompassOrientation();
+    int mounted = SpPlayerAtGun(world);
+    HudAim(m,mounted);
     for (int i = 0; i < hud.count; ++i) {
         const itemDef_t *item = hud.items[i];
         rectDef_t r = HudRect(item);
         MaterialHandle mat = item->window.background;
         switch (item->window.ownerDraw) {
+        case 5: case 6: case 81:
+        case 100: case 101: case 102: case 103: case 104: case 105:
+            if (!mounted) HudEquipment(item,r,m);
+            break;
         case 96: case 97: if (list) HudObjectives(item,r,&m->display); break;
         case 84: HudPicture(item,r,mat,cg->compassYaw,alpha); break;
         case 85: HudPicture(item,r,mat,0,alpha); break;

@@ -424,20 +424,6 @@ void SpOverlayDraw(SpMission *mission, const SpFrame *f, int list, int presentat
         /* Leave the lower corners free for the compass and ammunition. */
         Subtitle(f->state.tick,0);
     }
-    const SpInventory *inv = &mission->inventory;
-    int mounted = SpPlayerAtGun(mission->world);
-    if (inv->current && !inv->disabled && !mounted) {
-        const SpWeapon *w = &inv->items[inv->current];
-        char ammo[64];
-        snprintf(ammo,sizeof(ammo),"%d  /  %d",w->clip,w->reserve);
-        Text(ammo,584,444,.68f,light,1);
-    }
-    if (mounted || (inv->current && !inv->disabled && !inv->aiming)) {
-        Rect(314,239.5f,4,1,light,white);
-        Rect(322,239.5f,4,1,light,white);
-        Rect(319.5f,232,1,5,light,white);
-        Rect(319.5f,243,1,5,light,white);
-    }
 }
 
 extern void SND_SetEnvironmentEffects(int, const char *, float, float, int);
