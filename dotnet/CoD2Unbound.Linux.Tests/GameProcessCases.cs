@@ -44,6 +44,17 @@ internal static class GameProcessCases
         var loadout = LinuxGameSession.ClientPlan(request with { Loadout = values }, client);
         Check(loadout.Start.EnvironmentChanges["COD2_UNBOUND_CONFIGURE_KEEP"] == "r_mode", "Only explicit graphics settings are protected");
         var original = client with { Edition = GameEdition.Original };
+#if COD2_CODX_147
+        var translations = request.Settings.ShareTranslations(true);
+        var savedChoice = Path.Join(home, "config", GameSettingsStorage.FileName);
+        foreach (var target in new[] { original, client })
+        {
+            var launch = request with { Edition = target.Edition, Settings = translations };
+            var env = LinuxGameSession.ClientPlan(launch, target, savedChoice).Start.EnvironmentChanges;
+            Check(env["COD2_UNBOUND_LANGUAGE_SETTINGS"] == (target == client ? savedChoice : null),
+                "Only CoD2x receives the path for checking translation permission");
+        }
+#endif
         foreach (var edition in new[] { original, client })
         {
             var launch = request with { Edition = edition.Edition, Loadout = values };

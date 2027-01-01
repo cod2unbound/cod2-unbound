@@ -648,7 +648,7 @@ struct PrivacyPane: View {
                             isOn: $model.settings.sendCoD2xReports)
 #if COD2_CODX_147
                     FormRow("Share game translations with CoD2x",
-                            detail: "CoD2x receives your game and system languages, the CoD2x version, an ID for this installation and an ID for this computer. It also receives the names of your language archives and files. If CoD2x requests missing translations or fonts, the game sends those files to help support your language. Changes apply the next time CoD2x starts.",
+                            detail: "CoD2x receives your game and system languages, the CoD2x version, an ID for this installation and an ID for this computer. It also receives the names of your language archives and files. If CoD2x requests missing translations or fonts, the game sends those files to help support your language. Sharing starts the next time CoD2x opens. Turning it off stops new requests.",
                             isOn: $model.settings.shareCoD2xTranslations)
 #endif
                     // Only a build with the sending key offers it; without one nothing is ever sent.

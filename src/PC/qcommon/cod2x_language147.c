@@ -43,10 +43,31 @@ typedef struct {
     int invalid;
 } LangJob;
 
-static int LanguageAllowed(void)
+/* Capture the launcher's grant before a startup command or a mod can
+   change the environment. A later opt-in requires a new process. */
+static struct {
+    char settings[4096], install[37], system[16];
+    int read;
+} grant;
+
+void Cod2x_LanguageCapture(void)
 {
+    if (grant.read)
+        return;
+    grant.read = 1;
     const char *yes = getenv(COD2X_LANGUAGE_CONSENT_ENV);
-    return yes && !strcmp(yes,"1");
+    const char *installation = getenv("COD2_UNBOUND_LANGUAGE_INSTALL_ID");
+    const char *system = getenv("COD2_UNBOUND_SYSTEM_LANGUAGE");
+    const char *file = getenv("COD2_UNBOUND_LANGUAGE_SETTINGS");
+    if (!yes || strcmp(yes,"1") || !installation || strlen(installation) != 36 ||
+        strspn(installation,"0123456789ABCDEFabcdef-") != 36 || !system || !*system ||
+        strlen(system) >= sizeof(grant.system) ||
+        strspn(system,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_") != strlen(system) ||
+        !file || !*file || strlen(file) >= sizeof(grant.settings))
+        return;
+    strcpy(grant.settings,file);
+    strcpy(grant.install,installation);
+    strcpy(grant.system,system);
 }
 
 static FILE *LanguageOpen(const char *path, int create)
@@ -317,10 +338,36 @@ static int LanguageZip(const LangJob *job, unsigned *index, Cod2xText *out)
     return ok && !out->failed && (count || *index == job->count);
 }
 
+/* Re-read the saved choice before each request, including the first one.
+   A missing, incomplete or replaced settings file revokes this session. */
+static int LanguageAllowed(void)
+{
+    FILE *f = LanguageOpen(grant.settings,0);
+    if (!f)
+        return 0;
+    const size_t limit = 1024*1024;
+    char *json = malloc(limit+1);
+    size_t n = json ? fread(json,1,limit,f) : 0;
+    int ok = n && n < limit && !ferror(f) && !memchr(json,0,n);
+    fclose(f);
+    if (ok) {
+        json[n] = 0;
+        int yes = 0;
+        size_t length;
+        char id[48];
+        const char *object = Cod2x_JsonFind(json,"$",&length);
+        ok = object && *object == '{' && !object[length+strspn(object+length," \t\r\n")] &&
+             Cod2x_JsonBool(json,"$.shareCoD2xTranslations",&yes) && yes &&
+             Cod2x_JsonString(json,"$.translationInstallId",id,sizeof(id)) && !strcasecmp(id,grant.install);
+    }
+    free(json);
+    return ok;
+}
+
 static int LanguageWant(void *context, int i, const char *key, const char *s, size_t n)
 {
     LangJob *job = context;
-    if (key || i >= LANG_COUNT || n < 2 || n > 26 || s[0] != '"' || s[n-1] != '"') {
+    if (key || i >= LANG_COUNT || n < 2 || s[0] != '"' || s[n-1] != '"') {
         job->invalid = 1;
         return 0;
     }
@@ -331,9 +378,8 @@ static int LanguageWant(void *context, int i, const char *key, const char *s, si
             return 1;
         }
     }
-    /* A server cannot request an arbitrary file or a key from a previous list. */
-    job->invalid = 1;
-    return 0;
+    /* Ignore an unknown key. Only entries in this inventory can be marked. */
+    return 1;
 }
 
 static int LanguagePost(LangJob *job, const Cod2xText *body, int upload)
@@ -433,13 +479,9 @@ void Cod2x_LanguageFrame(void)
     static int started;
     if (started) return;
     started = 1;
-    if (!LanguageAllowed()) return;
-    const char *installation = getenv("COD2_UNBOUND_LANGUAGE_INSTALL_ID");
-    const char *system = getenv("COD2_UNBOUND_SYSTEM_LANGUAGE");
+    if (!grant.install[0]) return;
     const char *hwid = Cod2x_Hwid();
-    if (!installation || strlen(installation) != 36 || strspn(installation,"0123456789ABCDEFabcdef-") != 36 ||
-        !system || !*system || strlen(system) > 15 || strspn(system,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_") != strlen(system) ||
-        !hwid || strlen(hwid) != 32 || strspn(hwid,"0123456789ABCDEFabcdef") != 32) return;
+    if (!hwid || strlen(hwid) != 32 || strspn(hwid,"0123456789ABCDEFabcdef") != 32) return;
     LangJob *job = calloc(1,sizeof(*job));
     if (!job) return;
     const char *base = Dvar_GetString("fs_basepath");
@@ -451,9 +493,9 @@ void Cod2x_LanguageFrame(void)
         free(job);
         return;
     }
-    strcpy(job->install,installation);
+    strcpy(job->install,grant.install);
     strcpy(job->device,hwid);
-    strcpy(job->system,system);
+    strcpy(job->system,grant.system);
     snprintf(job->game,sizeof(job->game),"%s",SEH_GetLanguageName(SEH_GetCurrentLanguage()));
     Cod2x_HttpInit();
     if (!Cod2x_ThreadStart(LanguageWorker,job)) free(job);

@@ -30,7 +30,10 @@ internal static partial class Program
             Equal(true, saved.ShareCoD2xTranslations);
             Equal(false, saved.SendCoD2xReports);
             var request = new ClientLaunchRequest(GameEdition.Cod2x, saved, WindowsData, WindowsHome);
-            var start = System.Collections.Immutable.ImmutableDictionary<string, string?>.Empty.WithTranslationConsent(request);
+            var start = System.Collections.Immutable.ImmutableDictionary<string, string?>.Empty.WithTranslationConsent(request, "saved.json");
+            Equal("saved.json", start["COD2_UNBOUND_LANGUAGE_SETTINGS"]);
+            var launch = WindowsLaunchPlan.Client(request, new(GameEdition.Cod2x, EngineRole.Client, BinaryPath), WorkingDirectory);
+            Equal("@user/launcher/" + GameSettingsStorage.FileName, launch.Start.EnvironmentChanges["COD2_UNBOUND_LANGUAGE_SETTINGS"]);
             Equal("1", start["COD2_UNBOUND_COD2X_LANGUAGES"]);
             Equal(saved.TranslationInstallId?.ToString("D"), start["COD2_UNBOUND_LANGUAGE_INSTALL_ID"]);
             foreach (var stopped in new[] { start.WithTranslationConsent(), start.WithTranslationConsent(request with { Settings = old }),

@@ -67,7 +67,7 @@ public sealed record WindowsLaunchPlan(EngineProcessStart Start, bool PlaysIntro
         {
             EnvironmentChanges = CrashConsent(request.Edition == GameEdition.Cod2x && request.Settings.SendCoD2xReports)
 #if COD2_CODX_147
-                .WithTranslationConsent(request)
+                .WithTranslationConsent(request, "@user/launcher/" + GameSettingsStorage.FileName)
 #endif
                 .Add(ServerJoinVariable, join)
                 .Add("COD2_PRIVATE_INVITE", plan.Link?.Invitation?.EnvironmentValue)

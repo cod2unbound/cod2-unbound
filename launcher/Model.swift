@@ -1029,7 +1029,7 @@ struct MediaEntry: Identifiable {
             // CoD2x's own reports go to CoD2x only with the player's agreement (Settings › Privacy), and only from CoD2x.
             CrashReporting.applyConsent(to: &environment, engine: gameEngine, cod2xReports: settings.sendCoD2xReports)
 #if COD2_CODX_147
-            settings.applyTranslationConsent(to: &environment, engine: gameEngine)
+            settings.applyTranslationConsent(to: &environment, engine: gameEngine, home: home)
 #endif
             process.environment = environment
             process.standardInput = FileHandle.standardInput

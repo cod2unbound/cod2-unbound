@@ -1690,11 +1690,12 @@ struct GameSettings: Codable, Sendable, Equatable {
         }
     }
 
-    func applyTranslationConsent(to environment: inout [String: String], engine: GameEngine,
+    func applyTranslationConsent(to environment: inout [String: String], engine: GameEngine, home: URL,
                                  language: String? = Locale.current.language.languageCode?.identifier) {
         let id = engine == .cod2x && shareCoD2xTranslations ? translationInstallId : nil
         environment["COD2_UNBOUND_COD2X_LANGUAGES"] = id == nil ? nil : "1"
         environment["COD2_UNBOUND_LANGUAGE_INSTALL_ID"] = id?.uuidString.lowercased()
+        environment["COD2_UNBOUND_LANGUAGE_SETTINGS"] = id == nil ? nil : home.appendingPathComponent("launcher-settings.json").path
         environment["COD2_UNBOUND_SYSTEM_LANGUAGE"] = id == nil ? nil : language
     }
 #endif

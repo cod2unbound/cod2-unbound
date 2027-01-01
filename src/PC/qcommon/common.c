@@ -3298,6 +3298,9 @@ void Com_Init_Try_Block_Function(char *commandLine)
 
 void Com_Init(char *commandLine)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147 && COD2_X64 && !defined(DEDICATED)
+    Cod2x_LanguageCapture();
+#endif
 #if defined(COD2_X64)
     COD2_InitNativeTracing();
 #endif

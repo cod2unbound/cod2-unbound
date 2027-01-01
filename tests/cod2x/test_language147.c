@@ -30,6 +30,9 @@ int main(int argc, char **argv)
     assert(!LanguageEndpoint(&check) || !strncmp(check.endpoint,"http://127.0.0.1:",17));
     assert(!LanguagePath("fonts/../profile.cfg") && !LanguagePath("localizedstrings/a.cfg"));
     assert(LanguagePath("fonts/polish/body") && LanguagePath("materials/fonts/body"));
+    Cod2x_LanguageCapture();
+    setenv(COD2X_LANGUAGE_CONSENT_ENV, "1", 1);
+    Cod2x_LanguageCapture();
     Cod2x_HttpInit();
     Cod2x_LanguageFrame();
     Cod2x_LanguageFrame();

@@ -756,18 +756,19 @@ import Foundation
 #if COD2_CODX_147
         let decoder = JSONDecoder()
         var privacy = try decoder.decode(GameSettings.self, from: Data(#"{"sendCoD2xReports":true}"#.utf8))
-        var environment = ["COD2_UNBOUND_COD2X_LANGUAGES": "1", "COD2_UNBOUND_LANGUAGE_INSTALL_ID": "inherited", "COD2_UNBOUND_SYSTEM_LANGUAGE": "xx"]
-        privacy.applyTranslationConsent(to: &environment, engine: .cod2x)
+        var environment = ["COD2_UNBOUND_COD2X_LANGUAGES": "1", "COD2_UNBOUND_LANGUAGE_INSTALL_ID": "inherited", "COD2_UNBOUND_LANGUAGE_SETTINGS": "inherited", "COD2_UNBOUND_SYSTEM_LANGUAGE": "xx"]
+        privacy.applyTranslationConsent(to: &environment, engine: .cod2x, home: scratch)
         precondition(environment.isEmpty && privacy.translationInstallId == nil && privacy.sendCoD2xReports)
         privacy.sendCoD2xReports = false
         privacy.shareCoD2xTranslations = true
         let saved = try decoder.decode(GameSettings.self, from: JSONEncoder().encode(privacy))
         precondition(saved == privacy && saved.translationInstallId != nil)
-        saved.applyTranslationConsent(to: &environment, engine: .cod2x, language: "pl")
+        saved.applyTranslationConsent(to: &environment, engine: .cod2x, home: scratch, language: "pl")
+        precondition(environment["COD2_UNBOUND_LANGUAGE_SETTINGS"] == scratch.appendingPathComponent("launcher-settings.json").path)
         precondition(environment["COD2_UNBOUND_COD2X_LANGUAGES"] == "1" &&
                      environment["COD2_UNBOUND_LANGUAGE_INSTALL_ID"] == saved.translationInstallId?.uuidString.lowercased() &&
                      environment["COD2_UNBOUND_SYSTEM_LANGUAGE"] == "pl" && !saved.sendCoD2xReports)
-        saved.applyTranslationConsent(to: &environment, engine: .original)
+        saved.applyTranslationConsent(to: &environment, engine: .original, home: scratch)
         precondition(environment.isEmpty)
         privacy.shareCoD2xTranslations = false
         precondition(privacy.translationInstallId == nil)
