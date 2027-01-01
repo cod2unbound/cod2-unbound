@@ -8,6 +8,25 @@ from pathlib import Path
 import catalog
 
 
+class FrameCounterTests(unittest.TestCase):
+    def test_external_choices_follow_the_export(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            client = root / 'src/PC/client_mp/cl_scrn_mp.c'
+            game = root / 'src/PC/cgame_mp/cg_main_mp.c'
+            client.parent.mkdir(parents=True)
+            game.parent.mkdir(parents=True)
+            call = 'void Init(void) { Dvar_RegisterEnum("cg_drawFPS", cg_drawFpsNames, 0, 0x1001); }'
+            client.write_text('extern const char *cg_drawFpsNames[];\n' + call)
+            game.write_text('const char *cg_drawFpsNames[3] = { "Off", "Number", NULL };\n' + call)
+            with patch.object(catalog, 'native_sources', return_value=[client, game]):
+                sites = catalog.extract_source(root, 'cod2x')['settings']['cg_drawfps']
+                self.assertEqual([site['enumValues']['value'] for site in sites], [['Off', 'Number']] * 2)
+                game.write_text('static ' + game.read_text())
+                with self.assertRaises(catalog.CatalogError):
+                    catalog.extract_source(root, 'cod2x')
+
+
 class WindowsTimingTests(unittest.TestCase):
     def test_timing_uses_windows_branch(self):
         with tempfile.TemporaryDirectory() as folder, patch.dict('os.environ', COD2_CODX_147='1'):

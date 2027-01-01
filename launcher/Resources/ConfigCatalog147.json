@@ -3367,9 +3367,15 @@
                 "value": 0
               },
               "enumValues": {
-                "status": "dynamic",
-                "value": null,
-                "expression": "cg_drawFpsNames"
+                "status": "literal",
+                "value": [
+                  "Off",
+                  "Simple",
+                  "Verbose",
+                  "Time",
+                  "Number",
+                  "NumberMin"
+                ]
               },
               "name": "cg_drawFPS"
             }

@@ -397,6 +397,7 @@ def extract_source(root, mode, *, windows_features=False):
     settings, commands, dispatch = (collections.defaultdict(list) for _ in range(3))
     dynamic, unresolved = [], []
     font_calls, font_limits = [], set()
+    fps_imports, fps_tables = [], []
     include_cache = {}
     expanded_cache = {}
     sources = ([root / 'src/PC/qcommon/cod2x_features.c'] if windows_features else native_sources(root, mode))
@@ -552,6 +553,15 @@ def extract_source(root, mode, *, windows_features=False):
             elif typ == 'enum':
                 site['default'] = fact(args[2], 'int')  # Constructor index, not a guessed display-mode string.
                 values = arrays.get(args[1])
+                # The early frame counter and the in-game counter register
+                # the same exported choices before and after a map starts.
+                if names == ['cg_drawFPS'] and args[1] == 'cg_drawFpsNames':
+                    if rel == 'src/PC/cgame_mp/cg_main_mp.c' and values and re.search(
+                            r'(?m)^const char\s*\*cg_drawFpsNames\[\d+\]\s*=', text):
+                        fps_tables.append(values)
+                    elif rel == 'src/PC/client_mp/cl_scrn_mp.c' and not values and re.search(
+                            r'extern const char\s*\*cg_drawFpsNames\[\]\s*;', text):
+                        fps_imports.append(site)
                 site['enumValues'] = {'status': 'literal', 'value': [ast.literal_eval(s) for s in STRING.findall(values)]} if values and STRING.search(values) else {'status': 'dynamic', 'value': None, 'expression': args[1]}
             else:
                 site['default'] = fact(args[1], typ)
@@ -566,6 +576,13 @@ def extract_source(root, mode, *, windows_features=False):
                 if additions:
                     named_site['flagAdditions'] = additions
                 settings[name.lower()].append(named_site)
+    if fps_imports:
+        if len(fps_tables) != 1 or not STRING.search(fps_tables[0]):
+            raise CatalogError('missing or ambiguous frame counter choices')
+        for site in fps_imports:
+            choices = site['enumValues']
+            choices.clear()
+            choices.update(status='literal', value=[ast.literal_eval(s) for s in STRING.findall(fps_tables[0])])
     if font_calls or font_limits:
         if len(font_limits) != 1 or not font_calls:
             raise CatalogError('unresolved font limit registration')
