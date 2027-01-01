@@ -103,7 +103,7 @@
                                 </StackPanel>
                             </Button>
                             <Button x:Name="CampaignButton" Click="OnCampaign" Visibility="Collapsed"
-                                    AccessKey="S" AutomationProperties.Name="Single-player">
+                                    AccessKey="I" AutomationProperties.Name="Single-player">
                                 <StackPanel Orientation="Horizontal" Spacing="10">
                                     <FontIcon FontFamily="{StaticResource FluentRegular}" Glyph="{StaticResource FluentPerson}"
                                               FontSize="16" VerticalAlignment="Center" />
