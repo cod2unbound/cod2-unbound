@@ -1,6 +1,11 @@
 """Synthetic client boundaries and Present calls, in monotonic nanoseconds."""
+from pathlib import Path
+import subprocess
+import tempfile
 import unittest
+from unittest.mock import patch
 
+from tools.macos.bench_state import snapshot
 from tools.macos.frame_intervals import long_frames, match_presents
 
 
@@ -33,3 +38,14 @@ class FrameIntervals(unittest.TestCase):
         rows[1]['stamp_ns'] = '14000001'
         with self.assertRaisesRegex(ValueError, 'discontinuous'):
             match_presents(rows, ['8000000 100', '12000000 500'])
+
+
+class MachineState(unittest.TestCase):
+    def test_denied_or_slow_observers_leave_unknown_state(self):
+        for error in (PermissionError(), subprocess.TimeoutExpired('ioreg', 15)):
+            with self.subTest(error=error), tempfile.TemporaryDirectory() as folder:
+                with patch('tools.macos.bench_state.subprocess.run', side_effect=error):
+                    self.assertIsNone(snapshot(Path(folder), 'before')['screen_locked'])
+                for field in ('session', 'processes', 'display'):
+                    report = Path(folder) / f'before-{field}.txt'
+                    self.assertIn('unavailable', report.read_text())

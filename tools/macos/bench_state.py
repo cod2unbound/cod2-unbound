@@ -9,8 +9,8 @@ def snapshot(out, phase):
             result = subprocess.run(command, text=True, stdout=subprocess.PIPE,
                                     stderr=subprocess.STDOUT, timeout=15)
             text = result.stdout
-        except FileNotFoundError:
-            text = f'{command[0]} unavailable on this system\n'
+        except (OSError, subprocess.TimeoutExpired) as error:
+            text = f'{command[0]} unavailable ({type(error).__name__})\n'
         (out / f'{phase}-{name}.txt').write_text(text)
         return text
     registry = capture('session', ['ioreg', '-n', 'Root', '-d1'])
