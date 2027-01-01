@@ -456,7 +456,16 @@ static int ProfileSave(int cleaning, char backup[COD2_OSPATH])
                 while (n && (arg[n-1] == ' ' || arg[n-1] == '\t')) --n;
                 if (n < 2 || arg[n-1] != '"')
                     return -1;
-                memcpy(value, arg+1, n-2);
+                /* Key_WriteBindings escapes quotes, leaving literal backslashes alone. */
+                if (edited.kind == CFG_BIND) {
+                    int used = 0;
+                    for (int i = 1; i < n-1; ++i) {
+                        if (arg[i] == '\\' && i+1 < n-1 && arg[i+1] == '"')
+                            ++i;
+                        value[used++] = arg[i];
+                    }
+                } else
+                    memcpy(value, arg+1, n-2);
             } else
                 I_strncpyz(value, arg, sizeof(value));
         }

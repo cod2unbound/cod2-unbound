@@ -875,6 +875,28 @@ static void testConfigEditor(void)
         Menus_Close(dc, Menu_GetFocused(dc));
     }
     assert(UI_Cod2xProfileCount(dc) == 6);
+    /* A config contains escaped quotes. The active binding is the command a key should execute. */
+    const char *chat = "bind KEY110 \"say \\\"hello\\\"; echo a\\b\"";
+    for (int pass = 0; pass < 2; ++pass) {
+        UI_Cod2xProfileSelect(1);
+        UI_Cod2xProfileCommand(dc, "edit", "");
+        if (pass)
+            assert(!strcmp(Dvar_GetVariantString("ui_configLine"), chat));
+        else
+            Dvar_SetFromStringByName("ui_configLine", chat);
+        UI_Cod2xProfileCommand(dc, "ok", "");
+        assert(!strcmp(bindings[110], "say \"hello\"; echo a\\b"));
+        assert(*backupPath && !remove(backupPath));
+        *backupPath = 0;
+    }
+    UI_Cod2xProfileSelect(1);
+    UI_Cod2xProfileCommand(dc, "edit", "");
+    Dvar_SetFromStringByName("ui_configLine", "bind KEY110 \"vstr first\"");
+    UI_Cod2xProfileCommand(dc, "ok", "");
+    assert(*backupPath && !remove(backupPath));
+    *backupPath = 0;
+    checkProfileFile(path, kept);
+    Key_SetBinding(110, "");
     UI_Cod2xProfileSelect(5);
     UI_Cod2xProfileCommand(dc, "edit", "");
     Dvar_SetFromStringByName("ui_configLine", "seta j4lChallenge_9 \"4\"");
