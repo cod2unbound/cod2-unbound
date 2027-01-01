@@ -157,6 +157,36 @@ export function turnText(
 
 // Changes
 
+const effects = ["r_glow", "r_distortion", "r_zFeather"]
+
+export function pictureEffects({ document, metadata }: ConfigProfileRead) {
+  const count = effects.filter((name) => document.effectiveSetting(name) !== "0").length
+  return {
+    on: count > 0,
+    mixed: count > 0 && count < effects.length,
+    locked: effects.some((name) => isLocked(metadata, name)),
+  }
+}
+
+// Recheck locks in the editing queue so the group changes in one saved version or not at all.
+export const setPictureEffects = (on: boolean): Change => ({
+  summary: on ? "Turned on picture effects" : "Turned off picture effects",
+  editor: (current) => {
+    const state = pictureEffects(current)
+    if (state.locked || state.on === on) {
+      return null
+    }
+    const value = on ? "1" : "0"
+    let { document } = current
+    for (const name of effects) {
+      if (document.effectiveSetting(name) !== value) {
+        document = document.setSetting(name, value)
+      }
+    }
+    return { document }
+  },
+})
+
 export const setSetting = (
   { setting: { name, title } }: ConfigSettingSpec,
   value: string,

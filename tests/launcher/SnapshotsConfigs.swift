@@ -5,7 +5,8 @@ import SwiftUI
 // --accessibility, --overlays, --navigation). Other units call its shared helpers (open, click, press, seed).
 
 extension Snapshots {
-    static let configScreens = ["configs-guided", "configs-guided-aim", "configs-guided-picture", "configs-expert", "configs-text", "configs-history", "configs-running",
+    static let configScreens = ["configs-picture-off", "configs-picture-mixed", "configs-picture-locked", "configs-picture-history",
+                                "configs-guided", "configs-guided-aim", "configs-guided-picture", "configs-expert", "configs-text", "configs-history", "configs-running",
                                 "discover-unavailable", "discover-players", "discover-saved", "discover-player", "configs-import",
                                 "configs-import-everything", "servers-ready", "servers-ready-fixed",
                                 "configs-binds-list", "configs-binds-advanced", "configs-binds-visual", "configs-checkup",
@@ -128,6 +129,16 @@ extension Snapshots {
         if screen != "configs-catalog-loading" { model.studio.loadCatalogNow() }
         model.studio.checkup.load()
         switch screen {
+        case "configs-picture-off":
+            model.studio.setPictureEffects(false)
+        case "configs-picture-mixed", "configs-picture-locked":
+            if let glow = model.studio.spec(named: "r_glow") {
+                model.studio.set(glow, to: "0")
+                if screen == "configs-picture-locked" { model.studio.setLock(glow, true) }
+            }
+        case "configs-picture-history":
+            model.studio.setPictureEffects(false)
+            model.studio.setPictureEffects(true)
         case "configs-expert": model.studio.compareID = "Scrim"
         case "configs-text":
             model.studio.toggleText()

@@ -7,6 +7,35 @@ namespace CoD2Unbound.Core;
 
 public enum ConfigExpertFilter { Group, Changed, Locked }
 
+public sealed record PictureEffects(bool On, bool Mixed, bool Locked)
+{
+    private static readonly string[] Names = ["r_glow", "r_distortion", "r_zFeather"];
+
+    public const string Title = "Picture effects";
+    public string Detail => Locked ? "Unlock the picture effects in Expert to change them together." :
+        (Mixed ? "Some are on. " : "") + "Glow, heat haze and soft smoke edges. Turn them off if the game feels slow.";
+
+    public static PictureEffects Read(ConfigProfileRead profile)
+    {
+        int count = Names.Count(name => profile.Document.EffectiveSetting(name) != "0");
+        bool locked = Names.Any(name => profile.Metadata.Locks.Contains(name, StringComparer.OrdinalIgnoreCase));
+        return new(count > 0, count > 0 && count < Names.Length, locked);
+    }
+
+    // One edit and one history entry, or no change if any required setting is locked.
+    public static ConfigDocument? Set(ConfigProfileRead profile, bool on)
+    {
+        var choice = Read(profile);
+        if (choice.On == on || choice.Locked) return null;
+        string value = on ? "1" : "0";
+        var document = profile.Document;
+        foreach (string name in Names)
+            if (document.EffectiveSetting(name) != value)
+                document = document.SetSetting(name, value);
+        return document;
+    }
+}
+
 public sealed record ConfigSettingSpec(ConfigCatalogSetting Setting, string Type, double? Minimum, double? Maximum,
     ImmutableArray<string> Choices, string? DefaultText, bool LauncherOwned)
 {
