@@ -1591,12 +1591,12 @@ void CL_KeyEvent(int key, const qboolean down, const unsigned int time)
         keyCatchers = cl->keyCatchers;
         if (!(keyCatchers & 0x11) &&
             (!(keyCatchers & 8) ||
-             (key != K_UPARROW && key != K_DOWNARROW && key != K_PGDN && key != K_PGUP
 #if defined(COD2_CODX_147) && COD2_CODX_147
-              /* CoD2x 1.4.7: held, these go on in an edit field, a slider and a list. */
-              && key != K_LEFTARROW && key != K_RIGHTARROW && key != K_DEL
+             (key != K_UPARROW && key != K_DOWNARROW && key != K_PGDN && key != K_PGUP &&
+              key != K_LEFTARROW && key != K_RIGHTARROW && key != K_DEL)))
+#else
+             (key != K_UPARROW && key != K_DOWNARROW && key != K_PGDN && key != K_PGUP)))
 #endif
-              )))
             return;
         if (key == '`' || key == '~' || key == K_ESCAPE)
             return;

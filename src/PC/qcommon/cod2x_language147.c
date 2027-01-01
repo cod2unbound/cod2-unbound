@@ -6,7 +6,7 @@
 #include "cod2x.h"
 #include "cod2x_http.h"
 #include "cod2x_json.h"
-#include "PC/zlib/zlib.h"
+#include <zlib.h>
 #include <limits.h>
 #include <stdint.h>
 #include <stdio.h>

@@ -134,6 +134,7 @@ static int win_cursor_mode;
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #if defined(COD2_CODX_147) && COD2_CODX_147
 #include "PC/ui_mp/ui_cod2x_menu.h"
+extern SDL_Window *sdl_gl_window;
 #endif
 #include "platform/cod2x_native_mouse.h"
 #include "platform/macos_system.h"
