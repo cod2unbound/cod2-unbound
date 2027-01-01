@@ -86,6 +86,9 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
   const [sheet, setSheet] = useState(false)
   const [ask, setAsk] = useState(false)
   const bar = useRef<HTMLDivElement>(null)
+  // Manage pins the bar on focus and disappears when it folds. Return from the
+  // sheet to the toggle, which stays reachable in both sizes.
+  const toggle = useRef<HTMLButtonElement>(null)
   const open = state.phase === "open"
   const others = state.players.filter(player => !player.host).length
   const wide = sheet || ask
@@ -139,7 +142,7 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
             <div className="flex items-center gap-1">
               {over ? <Button size="md" onClick={actions.dismiss}>OK</Button> : (
                 <>
-                  <Button size="icon" variant="icon" aria-label={expanded ? "Hide match controls" : "Show match controls"}
+                  <Button ref={toggle} size="icon" variant="icon" aria-label={expanded ? "Hide match controls" : "Show match controls"}
                     aria-expanded={expanded} onClick={() => { setPinned(true); setExpanded(!expanded) }}>
                     {alert ? <TriangleAlertIcon aria-hidden className="text-brand" /> : <RadioTowerIcon aria-hidden />}
                   </Button>
@@ -162,7 +165,7 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
           if (state.startFailed) actions.dismiss()
         }}
       >
-        <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, "max-h-dialog overflow-y-auto")}>
+        <DialogContent finalFocus={toggle} showCloseButton={false} className={cn(dialogPanel, sheetPanel, "max-h-dialog overflow-y-auto")}>
           {open
             ? <Manage state={state} actions={actions} onStop={stop} />
             : <LetIn state={state} onOpen={actions.open} />}
