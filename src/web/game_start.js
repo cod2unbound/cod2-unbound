@@ -1,6 +1,381 @@
 // Generated from launcher/src/game/start.ts by launcher/scripts/build.mjs.
 var GameStart = (function(exports) {
 	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
+	// src/game/display.ts
+	function canvasSize(canvas, page) {
+		let publishCanvasSize;
+		function watchCanvasSize() {
+			const publish = page.publish();
+			if (!publish || typeof ResizeObserver !== "function") return;
+			const signal = page.signal();
+			publishCanvasSize = () => {
+				const rect = canvas.getBoundingClientRect();
+				publish(rect.width, rect.height);
+			};
+			const observer = new ResizeObserver(publishCanvasSize);
+			observer.observe(canvas);
+			window.addEventListener("resize", publishCanvasSize, {
+				capture: true,
+				signal
+			});
+			document.addEventListener("fullscreenchange", publishCanvasSize, {
+				capture: true,
+				signal
+			});
+			signal.addEventListener("abort", () => {
+				observer.disconnect();
+				publishCanvasSize = void 0;
+			}, { once: true });
+			publishCanvasSize();
+		}
+		function fitCanvas(width, height) {
+			const aspect = width / Math.max(1, height);
+			canvas.style.setProperty("--canvas-width", String(100 * aspect) + "vh");
+			canvas.style.setProperty("--canvas-height", String(100 / aspect) + "vw");
+			publishCanvasSize?.();
+		}
+		return {
+			watchCanvasSize,
+			fitCanvas
+		};
+	}
+	function watchDisplayRate(failed, report) {
+		let last = NaN, elapsed = 0, candidate = 0, reported = 0, uncertain = 0;
+		const intervals = [];
+		function sample(now) {
+			if (failed()) return;
+			requestAnimationFrame(sample);
+			const dt = now - last;
+			last = now;
+			if (document.hidden || !(dt > 0)) {
+				elapsed = intervals.length = candidate = uncertain = 0;
+				return;
+			}
+			intervals.push(dt);
+			elapsed += dt;
+			if (elapsed < 1e3) return;
+			intervals.sort((a, b) => a - b);
+			const median = intervals[intervals.length >> 1];
+			const tolerance = intervals.every((ms) => Math.abs(ms - Math.round(ms)) < .001) ? 1.05 : .25;
+			let count = 0, total = 0;
+			for (const ms of intervals) if (Math.abs(ms - median) <= tolerance) {
+				total += ms;
+				++count;
+			}
+			const hz = (intervals.at(-1) ?? Infinity) < 100 && count >= intervals.length * .95 ? Math.round(1e3 * count / total) : 0;
+			elapsed = intervals.length = 0;
+			const stable = hz !== 0 && hz === candidate;
+			candidate = hz;
+			if (stable) uncertain = 0;
+			else if (++uncertain < 3) return;
+			const rate = stable ? hz : 0;
+			if (rate !== reported) {
+				report(rate);
+				reported = rate;
+			}
+		}
+		requestAnimationFrame(sample);
+	}
+	function frameMeter(overlay) {
+		if (!new URLSearchParams(location.search).has("perf")) return;
+		const label = document.getElementById("frameMeter");
+		if (!label) return;
+		let last = 0, times = [];
+		return function(now = performance.timeOrigin + performance.now()) {
+			if (document.hidden || overlay.style.display !== "none") {
+				last = 0;
+				times = [];
+				label.hidden = true;
+				return;
+			}
+			if (last) times.push(now - last);
+			last = now;
+			if (times.length < 60) return;
+			const fps = 1e3 * times.length / times.reduce((a, b) => a + b, 0);
+			const sorted = times.toSorted((a, b) => a - b);
+			const p95 = sorted[Math.ceil(sorted.length * .95) - 1];
+			label.hidden = false;
+			label.textContent = fps.toFixed(1) + " FPS · p95 " + p95.toFixed(1) + " ms";
+			times = [];
+		};
+	}
+	function graphicsProgress(page) {
+		const stages = /* @__PURE__ */ new Map();
+		let failedStages = 0;
+		let latestStage = "";
+		let scheduled = false;
+		function shaderResult(name, profile, ok) {
+			const key = profile + "/" + name;
+			if (stages.get(key) === false) failedStages--;
+			stages.set(key, ok);
+			if (!ok) failedStages++;
+			latestStage = name;
+			if (scheduled) return;
+			scheduled = true;
+			requestAnimationFrame(() => {
+				scheduled = false;
+				page.shaderLine.hidden = page.fromHome();
+				page.shaderLine.textContent = `Material stages · ${stages.size - failedStages} loaded · ${failedStages} failed · ${latestStage}`;
+			});
+		}
+		const programs = /* @__PURE__ */ new Map();
+		function gpuProgramResult(name, linked, total) {
+			programs.set(name, linked);
+			const count = [...programs.values()].filter(Boolean).length;
+			page.progress.max = total;
+			page.progress.value = count;
+			page.advance(.5 + .45 * count / Math.max(1, total));
+			const names = [...programs].map(([program, ok]) => ok ? program : program + " failed");
+			page.status.textContent = `${count}/${page.progress.max} linked · ${names.join(", ")}`;
+		}
+		return {
+			shaderResult,
+			gpuProgramResult
+		};
+	}
+	// src/game/card.ts
+	var LaunchCard = class {
+		frame = null;
+		target;
+		value = 0;
+		pending = {};
+		keyTimer;
+		generation = 0;
+		keysSilent = false;
+		open(home) {
+			if (this.frame || !home) return;
+			const url = new URL(home);
+			url.search = "start";
+			url.hash = "";
+			const frame = document.createElement("iframe");
+			this.frame = frame;
+			frame.id = "startCard";
+			frame.title = "Starting Call of Duty 2";
+			frame.src = url.href;
+			frame.addEventListener("load", () => {
+				if (frame !== this.frame) return;
+				try {
+					this.target = frame.contentWindow?.cod2Start;
+				} catch {
+					this.close();
+					return;
+				}
+				if (!this.target) {
+					this.close();
+					return;
+				}
+				this.send({});
+			}, { once: true });
+			document.documentElement.classList.add("starting");
+			document.body.append(frame);
+		}
+		get active() {
+			return !!this.frame;
+		}
+		send(patch) {
+			Object.assign(this.pending, patch);
+			if (!this.target) return;
+			try {
+				this.target.update(this.pending);
+			} catch {
+				this.close();
+				return;
+			}
+			this.pending = {};
+		}
+		progress(value) {
+			if (!this.frame || !(value > this.value)) return;
+			const previous = Math.round(this.value * 100);
+			this.value = Math.min(.97, value);
+			if (Math.round(this.value * 100) !== previous) this.send({ progress: this.value });
+		}
+		step() {
+			const current = Math.max(this.value, .5);
+			this.progress(current + (.97 - current) * .15);
+		}
+		cancelWait() {
+			clearTimeout(this.keyTimer);
+			this.generation++;
+		}
+		waiting(detail, forKey = false, askKeys) {
+			this.cancelWait();
+			this.showSilence(false);
+			this.send({
+				detail,
+				offerSetup: false
+			});
+			if (!forKey && askKeys) this.watchKeys(askKeys, this.generation, 1e4);
+			if (forKey) this.keyTimer = setTimeout(() => {
+				this.send({
+					detail: "The server hasn’t accepted your CD key yet.",
+					offerSetup: "key"
+				});
+			}, 2e4);
+		}
+		watchKeys(ask, generation, pause) {
+			this.keyTimer = setTimeout(() => {
+				this.checkKeys(ask, generation);
+			}, pause);
+		}
+		async checkKeys(ask, generation) {
+			let answer;
+			try {
+				answer = await ask();
+			} catch {}
+			if (generation !== this.generation) return;
+			this.showSilence(answer === "silent");
+			if (answer !== null) this.watchKeys(ask, generation, 2e3);
+		}
+		showSilence(keysSilent) {
+			if (keysSilent !== this.keysSilent) {
+				this.keysSilent = keysSilent;
+				this.send({ keysSilent });
+			}
+		}
+		fail(message, offerSetup = false, server) {
+			if (!this.frame) return;
+			this.cancelWait();
+			this.send({
+				failed: message,
+				offerSetup,
+				server
+			});
+		}
+		press(event) {
+			try {
+				if (!this.target?.press(event)) return;
+			} catch {
+				return;
+			}
+			event.preventDefault();
+			event.stopImmediatePropagation();
+		}
+		close() {
+			if (!this.frame) return;
+			this.cancelWait();
+			this.frame.remove();
+			this.frame = null;
+			this.target = void 0;
+			this.value = 0;
+			this.pending = {};
+			this.keysSilent = false;
+			document.documentElement.classList.remove("starting");
+		}
+	};
+	// src/game/status.ts
+	function installStatus(page) {
+		const events = [];
+		const stages = [
+			[/^(Scanning|Reading|Mounting|Preparing|Copying|Cached) /, "game files"],
+			[/^Starting/, "starting game"],
+			[/^(Waiting for server|Requesting a server|Receiving game|Waiting for the first)/, "connecting"],
+			[/^Downloading /, "downloading"],
+			[/^Loading /, "loading"],
+			[/^Saving /, "saving profile"]
+		];
+		const failures = [
+			[/out of memory/i, "out of memory"],
+			[/storage|quota|free (?:some )?space|save files/i, "storage"],
+			[/does not match this build|out of date|build record/i, "build mismatch"],
+			[/too many requests/i, "host busy"],
+			[/WebGL|graphics/i, "graphics"],
+			[/could not download/i, "download"],
+			[/could not save/i, "save failed"]
+		];
+		function recordStatus(text, error) {
+			const event = (error ? failures : stages).find(([pattern]) => pattern.test(text))?.[1];
+			const label = error ? "error - " + (event ?? "other") : event;
+			if (!label || events.at(-1)?.label === label) return;
+			if (events.length === 32) events.shift();
+			events.push({
+				ms: Math.round(performance.now()),
+				label
+			});
+		}
+		const saveLog = document.getElementById("saveLog");
+		if (saveLog) saveLog.onclick = () => {
+			const lines = [
+				"Multiplayer startup log",
+				"Build " + page.engineRecord,
+				"Runtime ready " + String(page.runtimeReady),
+				"Game started " + String(page.started),
+				...events.map((e) => String(e.ms) + " ms  " + e.label)
+			];
+			const link = document.createElement("a");
+			link.download = "multiplayer-log.txt";
+			link.href = URL.createObjectURL(new Blob([lines.join("\n") + "\n"], { type: "text/plain" }));
+			try {
+				link.click();
+			} finally {
+				setTimeout(() => URL.revokeObjectURL(link.href), 1e3);
+			}
+		};
+		function setMsg(message = "", error = false) {
+			if (page.card.active && message) page.log(error ? "warn" : "info", message);
+			recordStatus(message, error);
+			page.showLoading({
+				message,
+				error
+			});
+		}
+		function showBar(showProgress) {
+			page.showLoading({ showProgress });
+		}
+		function setProgress(done, total, file = "") {
+			const fraction = total > 0 ? Math.max(0, Math.min(1, done / total)) : void 0;
+			if (page.card.active && !page.started) {
+				if (fraction !== void 0) page.card.progress(.05 + .4 * fraction);
+				if (file) page.log("debug", file);
+			}
+			page.showLoading({
+				file,
+				percent: fraction === void 0 ? void 0 : 100 * fraction
+			});
+		}
+		return {
+			setMsg,
+			showBar,
+			setProgress
+		};
+	}
+	function fmtMB(n) {
+		return (n / 1048576).toFixed(1) + " MB";
+	}
+	function panelUpdates(overlay, render) {
+		const root = document.documentElement;
+		let pending;
+		let scheduled = false;
+		function hidden() {
+			return overlay.style.display === "none" || root.classList.contains("starting");
+		}
+		function flush() {
+			if (!pending || hidden()) return;
+			const patch = pending;
+			pending = void 0;
+			render(patch);
+		}
+		const changes = new MutationObserver(flush);
+		changes.observe(root, {
+			attributes: true,
+			attributeFilter: ["class"]
+		});
+		changes.observe(overlay, {
+			attributes: true,
+			attributeFilter: ["style"]
+		});
+		return (patch) => {
+			pending = Object.assign(pending ?? {}, patch);
+			if (hidden()) return;
+			if (patch.error || "disabled" in patch || "setup" in patch || "picking" in patch) flush();
+			else if (!scheduled) {
+				scheduled = true;
+				requestAnimationFrame(() => {
+					scheduled = false;
+					flush();
+				});
+			}
+		};
+	}
 	// src/game/hosting.ts
 	function hostNotice(message = "") {
 		const notice = document.getElementById("hostError");
@@ -894,13 +1269,21 @@ var GameStart = (function(exports) {
 		document.head.append(element);
 		watchBuild(engineRecord);
 	}
+	exports.LaunchCard = LaunchCard;
 	exports.acquireHome = acquireHome;
+	exports.canvasSize = canvasSize;
 	exports.currentBuild = currentBuild;
+	exports.fmtMB = fmtMB;
+	exports.frameMeter = frameMeter;
+	exports.graphicsProgress = graphicsProgress;
 	exports.installConnection = installConnection;
 	exports.installHosting = installHosting;
 	exports.installInput = installInput;
+	exports.installStatus = installStatus;
 	exports.loadEngine = loadEngine;
 	exports.mountHome = mountHome;
+	exports.panelUpdates = panelUpdates;
 	exports.verifiedFile = verifiedFile;
+	exports.watchDisplayRate = watchDisplayRate;
 	return exports;
 })({});

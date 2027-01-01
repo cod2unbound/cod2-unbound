@@ -675,7 +675,7 @@ test('a late manifest response cannot change a newly reopened setup', async () =
 
 test('launcher reuses cached files while a direct visit still checks the installation', async () => {
   const shell = load('shell.html');
-  const block = shell.slice(shell.indexOf('async function afterRuntime()'), shell.indexOf('function frameMeter()'));
+  const block = shell.slice(shell.indexOf('async function afterRuntime()'), shell.indexOf('const hosting = GameStart.installHosting'));
   const meta = {files: [{path: 'main/iw_00.iwd'}]};
   for (const [launch, direct, expected] of [[true, false, 'cache'], [false, false, 'handle'], [true, true, 'handle']]) {
     const calls = [];
@@ -696,7 +696,7 @@ test('launcher reuses cached files while a direct visit still checks the install
 
 test('Play from Cache starts once without also asking for an old folder', async () => {
   const shell = load('shell.html');
-  const block = shell.slice(shell.indexOf('pickBtn.addEventListener'), shell.indexOf('function frameMeter()'));
+  const block = shell.slice(shell.indexOf('pickBtn.addEventListener'), shell.indexOf('const hosting = GameStart.installHosting'));
   const calls = [], handlers = [];
   const resumeBtn = {addEventListener(name, fn) {assert.equal(name, 'click'); handlers.push(fn);}};
   const other = {addEventListener() {}}, meta = {files:[{path:'main/iw_00.iwd'}]};
@@ -721,7 +721,7 @@ test('Play from Cache starts once without also asking for an old folder', async 
 test('the game page shows the starting card only for a launcher start, and fails on it in plain words', () => {
   const shell = load('shell.html');
   assert.match(shell, /cod2StartCard\?\.open\(home\)/);
-  assert.match(shell, /this\.send\(\{failed: String\(message\), offerSetup, server\}\)/);
+  assert.match(shell, /new GameStart\.LaunchCard\(\)/);
   assert.match(shell, /cod2StartCard\?\.fail\('Your game files aren’t in this browser\. Set up again to add them\.', true\)/);
   assert.match(shell, /overlay\.style\.display = 'none';\n\s*globalThis\.cod2StartCard\?\.close\(\);/);
 });

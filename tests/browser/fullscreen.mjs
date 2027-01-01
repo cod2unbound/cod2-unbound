@@ -1246,7 +1246,8 @@ test('publish canvas layout in CSS pixels through resizing and stop on exit', ()
   const sizes = [], window = new EventTarget(), document = new EventTarget();
   let rect = {width:845.328125, height:634}, observer, stopped = false;
   const canvas = {style:{setProperty() {}}, getBoundingClientRect:() => rect};
-  const source = section('let publishCanvasSize;', 'fitCanvas(canvas.width, canvas.height);');
+  const source = readFileSync(new URL('../../src/web/game_start.js',import.meta.url),'utf8') +
+    '\nconst {watchCanvasSize, fitCanvas}=GameStart.canvasSize(canvas,{publish:()=>Module._cod2_web_canvas_size,signal:()=>inputEvents.signal});';
   const inputEvents = new AbortController();
   const scope = {
     canvas, window, document, inputEvents,

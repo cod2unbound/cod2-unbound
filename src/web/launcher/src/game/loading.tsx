@@ -6,7 +6,7 @@ import { useSyncExternalStore } from "react"
 import { flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
 
-interface LoadingState {
+export interface LoadingState {
   message: string
   error: boolean
   showProgress: boolean

@@ -238,7 +238,7 @@ test('a server that needs PunkBuster is named on the starting card, with its own
 
 test('a server that goes on asking for the CD key leads to another key after 20 seconds, and to nothing once it goes on', t => {
   t.mock.timers.enable({apis:['setTimeout']});
-  const source = shell.slice(shell.indexOf('const startCard = globalThis.cod2StartCard'), shell.indexOf('    function setMsg('));
+  const source = load('game_start.js') + '\nconst startCard = new GameStart.LaunchCard();';
   const open = () => {
     const shown = {};
     const card = runInNewContext(source + '\nstartCard', {setTimeout, clearTimeout, console:{error() {}},
@@ -270,7 +270,7 @@ test('a server that goes on asking for the CD key leads to another key after 20 
 
 test('a guest learns that the game\u2019s key server is silent, only from the relay and only while it is', async t => {
   t.mock.timers.enable({apis:['setTimeout']});
-  const source = shell.slice(shell.indexOf('const startCard = globalThis.cod2StartCard'), shell.indexOf('    function setMsg('));
+  const source = load('game_start.js') + '\nconst startCard = new GameStart.LaunchCard();';
   const tick = async ms => { t.mock.timers.tick(ms); for (let i=0; i<9; ++i) await Promise.resolve(); };
   const open = () => {
     const shown = {};
@@ -339,8 +339,71 @@ test('only a guest whose server has said nothing yet asks about the key server, 
   assert.deepEqual(asked, ['192.0.2.1:28961']);
 });
 
+test('a hidden panel remembers its newest state without rendering under the game or Home', () => {
+  const renders = [], frames = [];
+  let covered = true, observe;
+  const overlay = {style:{}};
+  const source = load('game_start.js') + '\nGameStart';
+  const {panelUpdates, LaunchCard} = runInNewContext(source, {
+    document:{documentElement:{classList:{contains:()=>covered}}},
+    requestAnimationFrame(fn) {frames.push(fn);},
+    MutationObserver:class {constructor(fn){observe=fn;} observe(){}},
+  });
+  const update = panelUpdates(overlay, patch=>renders.push({...patch}));
+  const card = new LaunchCard(), percentages = [];
+  Object.assign(card, {frame:{}, target:{update:({progress})=>percentages.push(Math.round(progress*100))}});
+  for(let i=1;i<=10000;i++){
+    update({percent:i/100, file:'file '+i});
+    card.progress(i/10000);
+  }
+  assert.deepEqual(percentages,Array.from({length:97},(_,i)=>i+1));
+  assert.deepEqual([frames,renders],[[],[]]);
+  overlay.style.display='none';
+  covered=false;
+  observe();
+  assert.equal(renders.length,0);
+  overlay.style.display='grid';
+  observe();
+  assert.deepEqual(renders,[{percent:100,file:'file 10000'}]);
+  update({percent:1});
+  update({percent:2});
+  assert.equal(frames.length,1);
+  frames.shift()();
+  assert.deepEqual(renders.at(-1),{percent:2});
+  update({error:true,message:'Failed'});
+  assert.deepEqual(renders.at(-1),{error:true,message:'Failed'});
+});
+
+test('a late response from the previous start cannot close the next card or give it an old failure', () => {
+  const frames = [];
+  const {LaunchCard} = runInNewContext(load('game_start.js')+'\nGameStart', {
+    clearTimeout, URL, console:{error() {}},
+    document:{
+      documentElement:{classList:{add(){},remove(){}}},
+      body:{append:frame=>frames.push(frame)},
+      createElement:()=>({addEventListener(_,listener){this.load=listener;},remove(){}}),
+    },
+  });
+  const card = new LaunchCard();
+  card.open(home);
+  card.fail('Old error');
+  card.close();
+  card.open(home);
+  frames[0].load();
+  assert(card.active);
+  const updates = [];
+  frames[1].contentWindow = {cod2Start:{update:patch=>updates.push({...patch})}};
+  frames[1].load();
+  assert.deepEqual(updates,[{}]);
+  card.close();
+  card.open(home);
+  Object.defineProperty(frames[2],'contentWindow',{get(){throw Error('Unavailable');}});
+  frames[2].load();
+  assert(!card.active);
+});
+
 test('a key pressed in the game page reaches the starting card, and the game only gets what the card leaves', () => {
-  const source = shell.slice(shell.indexOf('const startCard = globalThis.cod2StartCard'), shell.indexOf('    function setMsg('));
+  const source = load('game_start.js') + '\nconst startCard = new GameStart.LaunchCard();';
   const card = runInNewContext(source + '\nstartCard', {setTimeout, clearTimeout, console,
     document:{documentElement:{classList:{remove() {}}}}});
   const press = key => {
@@ -1124,7 +1187,7 @@ test('startup checks thread isolation and WebGL before fetching the engine or co
 });
 
 test('only the verified engine can report a runtime exception before startup', () => {
-  const code = shell.slice(shell.indexOf("window.addEventListener('error'"), shell.indexOf('    const shaderResults'));
+  const code = shell.slice(shell.indexOf("window.addEventListener('error'"), shell.indexOf('    const {shaderResult,gpuProgramResult}'));
   let handler;
   const messages = [];
   const window = {Module:{mainScriptUrlOrBlob:'blob:game'}, addEventListener(type, cb) {
@@ -1385,7 +1448,10 @@ test('a saved server that the game came up without says so on the starting card,
 });
 
 test('Save Log keeps only bounded, fixed startup events and waits for a click', async () => {
-  const code = shell.slice(shell.indexOf('    const engineRecord ='), shell.indexOf('    function showBar('));
+  const code = load('game_start.js') + `
+    const {setMsg} = GameStart.installStatus({
+      engineRecord:'test',card:{active:false},showLoading,runtimeReady,started
+    });`;
   const button = {hidden:true};
   let saved, clicks = 0, revoked;
   const link = {click() { ++clicks; }};

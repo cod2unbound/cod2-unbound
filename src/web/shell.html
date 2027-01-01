@@ -76,37 +76,15 @@
       document.getElementById('runtimeStatus').textContent = 'Could not load the game page. Check your connection and reload.';
       return;
     }
-    const showLoading = GamePage.mount(document.getElementById('panel'), launcher);
+    const overlay = document.getElementById('overlay');
+    const showLoading = GameStart.panelUpdates(overlay, GamePage.mount(document.getElementById('panel'), launcher));
     var canvas    = document.getElementById('canvas');
     canvas.addEventListener('contextmenu', event => event.preventDefault());
-    let publishCanvasSize;
-    function watchCanvasSize() {
-      const publish = Module._cod2_web_canvas_size;
-      if (!publish || typeof ResizeObserver !== 'function') return;
-      const signal = inputEvents.signal;
-      publishCanvasSize = () => {
-        const rect = canvas.getBoundingClientRect();
-        publish(rect.width, rect.height);
-      };
-      const observer = new ResizeObserver(publishCanvasSize);
-      observer.observe(canvas);
-      // Publish before SDL handles resize, even before the next layout callback.
-      window.addEventListener('resize', publishCanvasSize, {capture:true, signal});
-      document.addEventListener('fullscreenchange', publishCanvasSize, {capture:true, signal});
-      signal.addEventListener('abort', () => {
-        observer.disconnect();
-        publishCanvasSize = undefined;
-      }, {once:true});
-      publishCanvasSize();
-    }
-    function fitCanvas(width, height) {
-      const aspect = width / Math.max(1, height);
-      canvas.style.setProperty('--canvas-width', (100 * aspect) + 'vh');
-      canvas.style.setProperty('--canvas-height', (100 / aspect) + 'vw');
-      publishCanvasSize?.();
-    }
+    const {watchCanvasSize,fitCanvas} = GameStart.canvasSize(canvas, {
+      publish:() => Module._cod2_web_canvas_size,
+      signal:() => inputEvents.signal
+    });
     fitCanvas(canvas.width, canvas.height);
-    var overlay   = document.getElementById('overlay');
     var pickBtn   = document.getElementById('pickBtn');
     var resumeBtn = document.getElementById('resumeBtn');
     var changeBtn = document.getElementById('changeBtn');
@@ -134,150 +112,14 @@
     }
 
     const engineRecord = document.querySelector('meta[name="cod2-engine-record"]').content;
-    const saveLog = document.getElementById('saveLog');
-    // Console lines and status details can contain private values. Keep only
-    // fixed event names and elapsed times, even for an unrecognized error.
-    const events = [];
-    const stages = [
-      [/^(Scanning|Reading|Mounting|Preparing|Copying|Cached) /, 'game files'],
-      [/^Starting/, 'starting game'],
-      [/^(Waiting for server|Requesting a server|Receiving game|Waiting for the first)/, 'connecting'],
-      [/^Downloading /, 'downloading'],
-      [/^Loading /, 'loading'],
-      [/^Saving /, 'saving profile']
-    ];
-    const failures = [
-      [/out of memory/i, 'out of memory'],
-      [/storage|quota|free (?:some )?space|save files/i, 'storage'],
-      [/does not match this build|out of date|build record/i, 'build mismatch'],
-      [/too many requests/i, 'host busy'],
-      [/WebGL|graphics/i, 'graphics'],
-      [/could not download/i, 'download'],
-      [/could not save/i, 'save failed']
-    ];
-    function recordStatus(text, error) {
-      const event = (error ? failures : stages).find(([pattern]) => pattern.test(text))?.[1];
-      if (!event && !error) return;
-      const label = error ? 'error - ' + (event || 'other') : event;
-      if (events.length && events[events.length - 1].label === label) return;
-      if (events.length === 32) events.shift();
-      events.push({ms:Math.round(performance.now()), label});
-    }
-    saveLog.onclick = () => {
-      const lines = ['Multiplayer startup log', 'Build ' + engineRecord,
-        'Runtime ready ' + !!runtimeReady, 'Game started ' + !!started,
-        ...events.map(e => e.ms + ' ms  ' + e.label)];
-      const link = document.createElement('a');
-      link.download = 'multiplayer-log.txt';
-      link.href = URL.createObjectURL(new Blob([lines.join('\n') + '\n'], {type:'text/plain'}));
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-    };
-
-    // The starting card. A start from the launcher shows the launcher's own page here, Home dimmed under one card
-    // with one bar and Cancel, until the game draws. This page only reports how far the start is: file names,
-    // counts and graphics programs go to the console, and a failure goes on the card in plain words.
-    // Kept on the page's global object so that the startup code reaches it the same way wherever it runs.
-    const startCard = globalThis.cod2StartCard = {
-      frame: null, target: null, value: 0, pending: {}, keyTimer: 0, wait: null, keysSilent: false,
-      open(home) {
-        if (this.frame || !home) return;
-        const url = new URL(home);
-        url.search = 'start';
-        url.hash = '';
-        const frame = this.frame = document.createElement('iframe');
-        frame.id = 'startCard';
-        frame.title = 'Starting Call of Duty 2';
-        frame.src = url.href;
-        frame.addEventListener('load', () => {
-          this.target = frame.contentWindow?.cod2Start || null;
-          // A launcher that cannot draw the card leaves this page's own panel in view.
-          if (!this.target) return this.close();
-          this.send({});
-        }, {once:true});
-        document.documentElement.classList.add('starting');
-        document.body.append(frame);
-      },
-      get active() { return !!this.frame; },
-      send(patch) {
-        Object.assign(this.pending, patch);
-        if (!this.target) return;
-        try { this.target.update(this.pending); } catch { /* The card is gone. */ }
-        this.pending = {};
-      },
-      progress(value) {
-        if (!this.frame || !(value > this.value)) return;
-        this.value = Math.min(0.97, value);
-        this.send({progress: this.value});
-      },
-      // The engine names its loading stages one by one; each moves the bar a little within the last stretch.
-      step() { this.progress(Math.max(this.value, 0.5) + (0.97 - Math.max(this.value, 0.5)) * 0.15); },
-      // What the connection waits for. A server that doesn't accept the CD key asks for it again without end, as in
-      // the original, so after a while the card says so and offers the way to another key.
-      // `askKeys` is there while the server has not answered at all: it asks the relay whether the key server is why.
-      waiting(detail, forKey = false, askKeys = null) {
-        clearTimeout(this.keyTimer);
-        this.wait = null;
-        this.showSilence(false);
-        this.send({detail, offerSetup: false});
-        if (!forKey && askKeys) this.watchKeys(askKeys, this.wait = {}, 10000);
-        if (forKey) this.keyTimer = setTimeout(() =>
-          this.send({detail: 'The server hasn’t accepted your CD key yet.', offerSetup: 'key'}), 20000);
-      },
-      watchKeys(askKeys, wait, pause) {
-        this.keyTimer = setTimeout(async () => {
-          const answer = await askKeys();
-          if (this.wait !== wait) return;
-          this.showSilence(answer === 'silent');
-          // Null: a server that is no original match of this site. Its silence has other reasons.
-          if (answer !== null) this.watchKeys(askKeys, wait, 2000);
-        }, pause);
-      },
-      showSilence(keysSilent) {
-        if (keysSilent !== this.keysSilent) this.send({keysSilent: this.keysSilent = keysSilent});
-      },
-      // `server` is there for a saved server that didn't start, and the card has its own words for that.
-      fail(message, offerSetup = false, server = undefined) {
-        if (!this.frame) return;
-        clearTimeout(this.keyTimer);
-        this.wait = null;
-        console.error('[startup]', message);
-        this.send({failed: String(message), offerSetup, server});
-      },
-      // The card is a frame of its own and hears only the keys pressed in it. With the focus on this page Escape
-      // has to reach it too, and must not reach the game that is starting behind it.
-      press(event) {
-        let taken = false;
-        try { taken = !!this.target?.press(event); } catch { /* The card is gone. */ }
-        if (!taken) return;
-        event.preventDefault();
-        event.stopImmediatePropagation();
-      },
-      close() {
-        if (!this.frame) return;
-        clearTimeout(this.keyTimer);
-        this.wait = null;
-        this.frame.remove();
-        this.frame = this.target = null;
-        document.documentElement.classList.remove('starting');
-      },
-    };
-
-    function setMsg(t, isErr) {
-      if (globalThis.cod2StartCard?.active && t) (isErr ? console.warn : console.info)('[startup]', t);
-      recordStatus(t, isErr);
-      showLoading({message:t || '', error:!!isErr});
-    }
-    function showBar(show) { showLoading({showProgress:show}); }
-    function setProgress(done, total, name) {
-      if (total > 0) {
-        // Reading the game files is the first stretch of the card's one bar.
-        if (globalThis.cod2StartCard?.active && !started) globalThis.cod2StartCard.progress(0.05 + 0.4 * Math.min(1, done / total));
-      }
-      if (globalThis.cod2StartCard?.active && name && !started) console.debug('[startup]', name);
-      showLoading({file:name || '', percent:total > 0 ? Math.min(100, 100 * done / total) : undefined});
-    }
-    function fmtMB(n) { return (n / (1024 * 1024)).toFixed(1) + ' MB'; }
+    const startCard = globalThis.cod2StartCard = new GameStart.LaunchCard();
+    const {fmtMB} = GameStart;
+    const {setMsg, showBar, setProgress} = GameStart.installStatus({
+      engineRecord, card:startCard, showLoading,
+      log(level, message) { console[level]('[startup]', message); },
+      get runtimeReady() { return runtimeReady; },
+      get started() { return started; }
+    });
 
     function setBusy(b) {
       busy = b;
@@ -658,8 +500,13 @@
       else if (started && event.error) startupError(event.error);
     }, true);
 
-    const shaderResults = new Map();
-    const shaderLine = document.getElementById('shaders');
+    const {shaderResult,gpuProgramResult} = GameStart.graphicsProgress({
+      shaderLine:document.getElementById('shaders'),
+      progress:document.getElementById('gpuProgress'),
+      status:document.getElementById('gpuStatus'),
+      fromHome:() => !!gameLaunch,
+      advance:value => startCard.progress(value)
+    });
     const transport = new CoD2GameTransport();
     const playerKeys = new PlayerKeyStore();
     const keyStatus = document.getElementById('keyStorageStatus');
@@ -674,83 +521,8 @@
       canvas.focus();
     };
 
-    let failedStages = 0;
-    let latestStage = '';
-    let shaderFrame = 0;
-    function shaderResult(name, profile, ok) {
-      const key = profile + '/' + name;
-      if (shaderResults.get(key) === false) failedStages--;
-      shaderResults.set(key, ok);
-      if (!ok) failedStages++;
-      latestStage = name;
-      if (shaderFrame) return;
-      shaderFrame = requestAnimationFrame(() => {
-        shaderFrame = 0;
-        shaderLine.hidden = !!gameLaunch;
-        shaderLine.textContent = 'Material stages · ' + (shaderResults.size - failedStages) +
-          ' loaded · ' + failedStages + ' failed · ' + latestStage;
-      });
-    }
-    const gpuResults = new Map();
-    function gpuProgramResult(name, linked, total) {
-      gpuResults.set(name, linked);
-      const linkedPrograms = [...gpuResults.values()].filter(Boolean).length;
-      const progress = document.getElementById('gpuProgress');
-      progress.max = total;
-      progress.value = linkedPrograms;
-      globalThis.cod2StartCard?.progress(0.5 + 0.45 * linkedPrograms / Math.max(1, total));
-      document.getElementById('gpuStatus').textContent = linkedPrograms + '/' + progress.max +
-        ' linked · ' + [...gpuResults].map(([program, ok]) => program + (ok ? '' : ' failed')).join(', ');
-    }
-    // Use the page animation clock. Worker frames can be capped, delayed
-    // by rendering, or driven by a timer when Sync Every Frame is off.
     function watchDisplayRate() {
-      let last, elapsed = 0, candidate = 0, reported = 0, uncertain = 0;
-      const intervals = [];
-      function sample(now) {
-        if (failed) return;
-        requestAnimationFrame(sample);
-        const dt = now - last;
-        last = now;
-        if (document.hidden || !(dt > 0)) {
-          elapsed = intervals.length = candidate = uncertain = 0;
-          return;
-        }
-        intervals.push(dt);
-        elapsed += dt;
-        if (elapsed < 1000) return;
-
-        // Only whole-millisecond clocks need a full millisecond of tolerance.
-        // On precise clocks that would blend nearby rates like 144 and 165 Hz.
-        intervals.sort((a,b) => a-b);
-        const median = intervals[intervals.length >> 1];
-        const coarse = intervals.every(ms => Math.abs(ms - Math.round(ms)) < .001);
-        const tolerance = coarse ? 1.05 : .25;
-        let count = 0, total = 0;
-        for (const ms of intervals) {
-          if (Math.abs(ms-median) <= tolerance) {
-            total += ms;
-            ++count;
-          }
-        }
-        // A long gap spoils this window. Repeated gaps must still advance
-        // the unstable-window count so an old reading can expire.
-        const usable = intervals[intervals.length - 1] < 100 && count >= intervals.length * .95;
-        const hz = usable ? Math.round(1000 * count / total) : 0;
-        elapsed = intervals.length = 0;
-        // A monitor change needs two matching windows. Return to Auto if
-        // the page stops receiving a stable cadence.
-        const stable = hz && hz === candidate;
-        candidate = hz;
-        if (stable) uncertain = 0;
-        else if (++uncertain < 3) return;
-        const rate = stable ? hz : 0;
-        if (rate !== reported) {
-          Module._Sys_WebSetDisplayRate(rate);
-          reported = rate;
-        }
-      }
-      requestAnimationFrame(sample);
+      GameStart.watchDisplayRate(() => failed, rate => Module._Sys_WebSetDisplayRate(rate));
     }
 
     async function startGame() {
@@ -1047,26 +819,6 @@
       globalThis.cod2StartCard?.fail('Your game files aren’t in this browser. Set up again to add them.', true);
     }
 
-    function frameMeter() {
-      if (!new URLSearchParams(location.search).has('perf')) return;
-      const label = document.getElementById('frameMeter');
-      let last = 0, times = [];
-      return function (now = performance.timeOrigin + performance.now()) {
-        if (document.hidden || overlay.style.display !== 'none') {
-          last = 0; times = []; label.hidden = true; return;
-        }
-        if (last) times.push(now - last);
-        last = now;
-        if (times.length < 60) return;
-        const fps = 1000 * times.length / times.reduce((a, b) => a + b, 0);
-        const sorted = times.sort((a, b) => a - b);
-        const p95 = sorted[Math.ceil(sorted.length * .95) - 1];
-        label.hidden = false;
-        label.textContent = fps.toFixed(1) + ' FPS · p95 ' + p95.toFixed(1) + ' ms';
-        times = [];
-      };
-    }
-
     const hosting = GameStart.installHosting({
       transport,
       get engine() { return Module; },
@@ -1134,7 +886,7 @@
       localServerState,
       hostRelayState,
       serverReport: (rotation, roster) => hosting.control?.reported(rotation, roster),
-      renderFrame: frameMeter(),
+      renderFrame: GameStart.frameMeter(overlay),
       ...input.callbacks,
       fitCanvas,
       gameTransport: transport,

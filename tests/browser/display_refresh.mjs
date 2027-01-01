@@ -4,10 +4,7 @@ import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {runInNewContext} from 'node:vm';
 
-const html = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
-const start = html.indexOf('function watchDisplayRate(');
-const end = html.indexOf('async function startGame(', start);
-assert(start > 0 && end > start, 'The shell must measure the display rate');
+const source = readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8');
 
 function clock() {
   let next, now = 0;
@@ -17,7 +14,7 @@ function clock() {
     requestAnimationFrame(fn) { assert(!next); next = fn; },
     Module:{_Sys_WebSetDisplayRate(hz) { rates.push(hz); }},
   };
-  runInNewContext(html.slice(start, end)+'\nwatchDisplayRate()', page);
+  runInNewContext(source+'\nGameStart.watchDisplayRate(()=>failed,Module._Sys_WebSetDisplayRate)', page);
   function frame(dt, quantize = false) {
     now += dt;
     const fn = next;

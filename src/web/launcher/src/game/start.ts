@@ -1,3 +1,6 @@
+export { canvasSize, frameMeter, watchDisplayRate, graphicsProgress } from "./display.ts"
+export { LaunchCard } from "./card.ts"
+export { installStatus, fmtMB, panelUpdates } from "./status.ts"
 export { installHosting } from "./hosting.ts"
 export { installConnection } from "./connection.ts"
 export { installInput } from "./input.ts"
