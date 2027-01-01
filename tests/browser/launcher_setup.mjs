@@ -675,14 +675,14 @@ test('a late manifest response cannot change a newly reopened setup', async () =
 
 test('launcher reuses cached files while a direct visit still checks the installation', async () => {
   const shell = load('shell.html');
-  const block = shell.slice(shell.indexOf('async function afterRuntime()'), shell.indexOf('function frameMeter()'));
+  const block = shell.slice(shell.indexOf('async function afterRuntime()'), shell.indexOf('const hosting = GameStart.installHosting'));
   const meta = {files: [{path: 'main/iw_00.iwd'}]};
   for (const [launch, direct, expected] of [[true, false, 'cache'], [false, false, 'handle'], [true, true, 'handle']]) {
     const calls = [];
     const start = runInNewContext(block + '\nafterRuntime', {
       transport: {configureRuntime() {}}, Module: {}, configureFsBackend() {},
       HostedAssets: {manifest: async () => null}, GameLaunch: {siteRelay: async () => null}, gameRelay: null, gameLaunch: launch,
-      setup: {}, pickBtn: {}, changeBtn: {style: {}}, clearBtn: {style: {}}, setBusy() {},
+      showLoading() {}, setBusy() {},
       Cod2Fs: {hasFsAccess: () => true, hasOpfs: () => true,
         getCacheMeta: async () => { assert(!direct); return meta; },
         getSavedHandle: async () => { calls.push('handle'); return {}; }, queryHandlePermission: async () => 'granted'},
@@ -694,10 +694,34 @@ test('launcher reuses cached files while a direct visit still checks the install
   }
 });
 
+test('Play from Cache starts once without also asking for an old folder', async () => {
+  const shell = load('shell.html');
+  const block = shell.slice(shell.indexOf('pickBtn.addEventListener'), shell.indexOf('const hosting = GameStart.installHosting'));
+  const calls = [], handlers = [];
+  const resumeBtn = {addEventListener(name, fn) {assert.equal(name, 'click'); handlers.push(fn);}};
+  const other = {addEventListener() {}}, meta = {files:[{path:'main/iw_00.iwd'}]};
+  const start = runInNewContext(block + '\nafterRuntime', {
+    pickBtn: other, changeBtn: other, folderIn: other, clearBtn: other, resumeBtn, busy:false,
+    transport:{configureRuntime() {}}, Module:{}, configureFsBackend() {},
+    HostedAssets:{manifest:async () => null}, GameLaunch:{siteRelay:async () => null}, gameRelay:null, gameLaunch:null,
+    showLoading() {}, setBusy() {}, setMsg() {},
+    Cod2Fs:{hasFsAccess:()=>true, hasOpfs:()=>true, getCacheMeta:async()=>meta,
+      getSavedHandle:async()=>({}), queryHandlePermission:async()=>'denied',
+      requestHandlePermission:async()=>{calls.push('permission'); return 'granted';}},
+    isWorkerfsBuild:()=>false, ingestAndBoot:async()=>calls.push('folder'),
+    bootFromCache:async data=>{assert.equal(data, meta); calls.push('cache');},
+  });
+  await start();
+  for (const fn of handlers) fn();
+  resumeBtn.onclick?.();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(calls, ['cache']);
+});
+
 test('the game page shows the starting card only for a launcher start, and fails on it in plain words', () => {
   const shell = load('shell.html');
   assert.match(shell, /cod2StartCard\?\.open\(home\)/);
-  assert.match(shell, /this\.send\(\{failed: String\(message\), offerSetup, server\}\)/);
+  assert.match(shell, /new GameStart\.LaunchCard\(\)/);
   assert.match(shell, /cod2StartCard\?\.fail\('Your game files aren’t in this browser\. Set up again to add them\.', true\)/);
   assert.match(shell, /overlay\.style\.display = 'none';\n\s*globalThis\.cod2StartCard\?\.close\(\);/);
 });

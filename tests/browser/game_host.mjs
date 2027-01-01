@@ -620,8 +620,8 @@ test('the game page hands its server lines to the game and links to the address'
   assert.deepEqual([free(), menu()], [false, true]);
 });
 
-test('a failure opening the match reaches the host and a later start clears it', async () => {
-  const {context,start}=gamePage();
+test('only opening a match shows a sharing error and a successful retry clears it', async () => {
+  const {context,start,made}=gamePage();
   const notice={hidden:true};
   context.document={getElementById:id=>{assert.equal(id,'hostError');return notice;}};
   const failed=Promise.reject(Error('storage denied'));
@@ -630,7 +630,9 @@ test('a failure opening the match reaches the host and a later start clears it',
   await start.localServerState(true);
   assert.equal(notice.hidden,false);
   assert.match(notice.textContent,/Could not share/);
-  context.cod2HostPanel.control.serverRunning=async()=>{};
+  made[0].changed({phase:'open'});
+  assert.equal(notice.hidden,true,'open');
+
   await start.localServerState(false);
   assert.equal(notice.hidden,true);
 });
@@ -971,21 +973,22 @@ test('a lost server shows its reason only to a player who was on it', () => {
   const block = readFileSync(new URL('../../src/web/game_start.js',import.meta.url),'utf8') + '\nGameStart';
   const run = overrides => {
     const cards = [], calls = [];
+    let losses = 0;
     const context = {voiceInput:{reset() {}}, stopBackgroundClock() {}, localServerRunning:false, failed:false, connectionState:8,
       joinedServer:'198.51.100.1:28961', endedServer:null, transport:{suspended:false, ending:'match'}, gameHost:undefined,
       requestDisconnect:leaving => calls.push(leaving), serverLink:address => 'link:' + address,
       cod2HostPanel:{serverEnded:(...card) => cards.push(card)}, ...overrides};
     const {installConnection} = runInNewContext(block,{window:{addEventListener() {}},setTimeout:()=>0});
-    installConnection({...context,resetVoice(){},lostHost(){},serverEnded:(reason,address)=>cards.push([reason,'link:'+address]),
+    installConnection({...context,resetVoice(){},lostHost(){++losses;},serverEnded:(reason,address)=>cards.push([reason,'link:'+address]),
       engine:{_cod2_web_connection_event:leaving=>calls.push(leaving),_Sys_WebFrame(){}}});
     context.transport.onDisconnect();
-    return [calls.length, cards];
+    return [calls.length, cards, losses];
   };
-  assert.deepEqual(run(), [1, [['match', 'link:198.51.100.1:28961']]]);
-  assert.deepEqual(run({joinedServer:null}), [1, []]);
-  assert.deepEqual(run({connectionState:0}), [0, []]);
-  assert.deepEqual(run({localServerRunning:true}), [0, []]);
-  assert.deepEqual(run({transport:{suspended:true}}), [0, []]);
+  assert.deepEqual(run(), [1, [['match', 'link:198.51.100.1:28961']], 0]);
+  assert.deepEqual(run({joinedServer:null}), [1, [], 0]);
+  assert.deepEqual(run({connectionState:0}), [0, [], 0]);
+  assert.deepEqual(run({localServerRunning:true}), [0, [], 1]);
+  assert.deepEqual(run({transport:{suspended:true}}), [0, [], 0]);
 });
 
 test('the game page tells the panel about every change of the mouse, the connection and the server', () => {

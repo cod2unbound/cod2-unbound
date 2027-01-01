@@ -466,7 +466,7 @@ function lifecycle(hidden = false, schedule = setTimeout, overrides = {}) {
   const notice = {hidden:true};
   const stopped = [];
   const handlers = readFileSync(new URL('../../src/web/game_start.js', import.meta.url), 'utf8') + '\n' + shell.slice(shell.indexOf('const hosting = GameStart.installHosting'), shell.indexOf('let touchCapture;'));
-  const complete = shell.slice(shell.indexOf('connectionEventComplete:'), shell.indexOf('      renderFrame: frameMeter()'));
+  const complete = shell.slice(shell.indexOf('connectionEventComplete:'), shell.indexOf('      renderFrame: GameStart.frameMeter(overlay)'));
   const client = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
   const Module = runInNewContext(handlers + `
     if (openMatch) Object.defineProperty(hosting,'control',{value:openMatch});

@@ -58,7 +58,7 @@ async function start(opfsHome, {cod2x = true, imported = '', args = []} = {}) {
   await runInNewContext(block + '\nstartGame()', {
     started:false, transport:{}, Cod2Fs, opfsHome, gameLaunch:{args, commit() {}},
     GameConfig:{pending:() => imported ? {script:imported} : null, firstRun:{}}, document:{getElementById:() => ({})},
-    canvas:{style:{}}, fileLine:{}, showBar() {}, setMsg() {}, requestAnimationFrame:run => run(), console:{warn:text => warned.push(text)},
+    canvas:{style:{}}, showLoading() {}, showBar() {}, setMsg() {}, requestAnimationFrame:run => run(), console:{warn:text => warned.push(text)},
     hasActiveProfile:async () => true, placeCod2xFiles:async () => {}, watchDisplayRate() {}, watchCanvasSize() {},
     playerKeys:{load:async () => null}, startupError:error => { throw error; }, GAME_ARGS:[], FS:{chdir() {}}, FS_BASEPATH:'/cod2',
     Module:{callMain:words => calls.push([...words]), ...cod2x && {_cod2_set_local_identity() {}}},
