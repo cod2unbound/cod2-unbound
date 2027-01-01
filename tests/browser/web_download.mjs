@@ -514,7 +514,10 @@ test('download failures remain visible after joining from inside the game', asyn
   assert.equal(limited.calls.length,1);
   report(limited.result);
   elapse(1000);
-  assert.match(notice.textContent,/map-test[.]iwd.*too many requests/);
+  assert.match(notice.textContent,/map-test[.]iwd.*file host.*too many requests/);
+  report(-6);
+  elapse(1000);
+  assert.match(notice.textContent,/map-test[.]iwd.*version.*game server/);
   report(-503);
   Module.clientState(5,null,true,false);
   elapse(1000);

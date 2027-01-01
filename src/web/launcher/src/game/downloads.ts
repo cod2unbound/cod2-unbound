@@ -16,10 +16,10 @@ const failures = new Map([
   [-3, "We couldn’t install the file. Check for an existing file or low storage."],
   [-4, "We couldn’t reach the file host."],
   [-5, "No data arrived for 30 seconds."],
-  [-6, "The file doesn’t match the version the server asked for."],
+  [-6, "The file doesn’t match the version the game server asked for."],
   [-7, "The download was interrupted."],
   [-8, "The file arrived damaged. Join again to download it once more."],
-  [-429, "The site has too many requests at the moment. Wait a minute, then try again."],
+  [-429, "The file host has too many requests at the moment. Wait a minute, then try again."],
 ])
 
 export function downloadProgress(page: DownloadPage) {
