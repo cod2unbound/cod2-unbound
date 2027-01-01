@@ -490,6 +490,20 @@ static void wallbang_147(void)
         Verify(wallTraceCount == (sky ? 2 : 4) && wallContinues == !sky,
                sky ? "a sky face behind a wall stops a rifle bullet" : "a second ordinary solid can be penetrated");
     }
+    for (int material = 23; material <= 31; ++material) {
+        wallTraceCount = wallContinues = 0;
+        entry.surfaceFlags = material << 20;
+        G_Cod2xWallbangStart(start);
+        G_Cod2xWallbangPenetrate(fixture_wall_fire, &entities[0], &entities[0], start, end, hit,
+                                 &entry, 1, 0, &wp, &entities[0], 0);
+        Verify(!wallTraceCount && !wallContinues, "unknown entry material stops a rifle bullet");
+        wallSecondFace = entry.surfaceFlags;
+        entry.surfaceFlags = 0;
+        G_Cod2xWallbangStart(start);
+        G_Cod2xWallbangPenetrate(fixture_wall_fire, &entities[0], &entities[0], start, end, hit,
+                                 &entry, 1, 0, &wp, &entities[0], 0);
+        Verify(wallTraceCount == 4 && wallContinues, "unknown internal material keeps the entry material");
+    }
 }
 
 static void zpam_147(void)

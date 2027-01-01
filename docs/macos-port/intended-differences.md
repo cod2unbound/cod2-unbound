@@ -1025,6 +1025,13 @@ The game works the value out at each connection, so a new key counts from the ne
 
 `tests/browser/cod2x_player_identity.c` checks the value, the refused keys and each connection against `tests/browser/cod2x_player_identity.json`, which was computed separately and which the relay's check shares. No server has accepted a browser player with this value yet.
 
+## CoD2x revision 7 host
+
+With `COD2_CODX_147` enabled, a rifle shot stops at the sky or an unknown
+entry material. An unknown face inside a wall keeps the last known
+material. All hosts use the same material limits. The trace cases in
+`tests/cod2x/test_host_protocol.c` cover the sky and material numbers 23–31.
+
 ## Browser CoD2x match host
 
 A CoD2x match hosted in a page makes the desktop host's join checks in the same order: game version, CoD2x version, a 32-character `cl_hwid2`, the challenge, then bans. A player older than the host is refused and a newer one is let in. Bans follow a number made from `cl_hwid2`, not the key server's number. The host's own player may join without a key, which the desktop never needs because it always has an identity. When the key server is silent, a player gets in after five seconds. `sv_cracked`, `unbanAll` and `showPacketStrings` work, and `getstatus` reports protocol 120.
