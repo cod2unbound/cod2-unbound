@@ -1,0 +1,53 @@
+/* Harmless child for the real launcher loop. Observe the actual input pipe,
+   return one action per process, and leave the rest of the profile alone. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int Put(const char *file, const char *line)
+{
+    FILE *f = fopen(file, "wb");
+    return f && fputs(line, f) >= 0 && !fclose(f);
+}
+
+static const char *Value(const char *name)
+{
+    return getenv(name) ? getenv(name) : "-";
+}
+
+int main(int argc, char **argv)
+{
+    if (argc != 2 || !*argv[1] || !getenv("COD2_CAMPAIGN_HOME") ||
+        strcmp(Value("HOME"), Value("COD2_CAMPAIGN_HOME")) ||
+        strcmp(Value("HOME"), Value("CFFIXED_USER_HOME")) ||
+        strcmp(Value("COD2X_TEST_SERVICE_URL"), "http://127.0.0.1:9") ||
+        strcmp(Value("COD2X_TEST_UPDATER_ADDRESS"), "127.0.0.1:9") ||
+        strcmp(Value("COD2X_TEST_UPDATER_URL"), "http://127.0.0.1:9/api/updater/check") ||
+        strcmp(Value("COD2_CAMPAIGN_SLOTS"), "1") || getenv("COD2_CAMPAIGN_DRIVE") ||
+        getenv("COD2_CAMPAIGN_SESSION") || getenv("COD2_CAMPAIGN_PROTECT_SQUAD")) return 93;
+    char step[32], line[256];
+    FILE *counter = fopen("../step", "rb");
+    int n = 0;
+    if (counter) {
+        if (fscanf(counter, "%d", &n) != 1 || n < 0 || n >= 256) return 94;
+        fclose(counter);
+    }
+    snprintf(step, sizeof(step), "%d", n+1);
+    if (!Put("../step", step)) return 95;
+    FILE *script = fopen("../actions", "rb");
+    if (!script) return 96;
+    for (int i = 0; i <= n; ++i) if (!fgets(line, sizeof(line), script)) return 97;
+    fclose(script);
+    int rc = atoi(line);
+    if ((rc == 21 || rc == 24) && !Put(rc == 21 ? "next-stage" : "selection", line+3)) return 98;
+    if (!n && getenv("SP_FIRST_OPTIONS") && !Put("options", getenv("SP_FIRST_OPTIONS"))) return 99;
+    printf("%s %s %d %d %d %d %s %s|", getenv("COD2_CAMPAIGN_MENU") ? "menu" : Value("COD2_CAMPAIGN_MAP"),
+           Value("COD2_CAMPAIGN_SKILL"), !!getenv("COD2_CAMPAIGN_PROFILE"), !!getenv("COD2_CAMPAIGN_CREDITS"),
+           !!getenv("COD2_CAMPAIGN_READ_SLOT"), !!getenv("COD2_CAMPAIGN_LOAD_ERROR"),
+           Value("COD2_CAMPAIGN_SENSITIVITY"), Value("COD2_CAMPAIGN_KEYS"));
+    unsigned char buf[8192];
+    size_t bytes;
+    while ((bytes = fread(buf, 1, sizeof(buf), stdin)))
+        if (fwrite(buf, 1, bytes, stdout) != bytes) return 100;
+    return ferror(stdin) ? 101 : rc;
+}

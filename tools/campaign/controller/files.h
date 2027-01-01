@@ -19,6 +19,7 @@ int SpWriteLocal(const char *path, const void *bytes, size_t size);
 int SpNewRun(SpPath run, const char *output);
 void SpRetireRun(const char *run);
 int SpEnv(const char *name, const char *value);
+int SpOptions(const char *home, const char *run);
 int SpRun(const char *client, const char *game, const char *home, const SpBuffer *);
 #ifdef _WIN32
 #include <wchar.h>
