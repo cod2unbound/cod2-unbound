@@ -83,8 +83,8 @@ static void ViewIcon(const BoardCanvas *c, const char *s, float x, float y, floa
         size *= ViewNumber(ViewPart(&tail,'/'),100,1000,1000)*.001f;
         ViewRGB(tail,color);
     }
-    if (!*name || *name == '/' || strlen(name) >= 64 ||
-        name[strspn(name,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_/-")])
+    if (*name == '/' || name[strspn(name,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_/-")] ||
+        !CL_Cod2xAllowIcon(name))
         return;
     MaterialHandle material = CL_RegisterMaterialNoMip(name,7);
     if (material)

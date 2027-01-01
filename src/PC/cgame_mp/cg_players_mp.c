@@ -1,3 +1,6 @@
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_data147.h"
+#endif
 #include "common_types.h"
 #include "imports.h"
 #include "headers/PC/cgame_mp/cg_local.h"
@@ -296,7 +299,11 @@ void CG_PlayerSprites(centity_t *cent)
             int headiconTeam = cent->nextState.iHeadIconTeam;
             if (!headiconTeam || localTeam == 3 || localTeam == headiconTeam) {
                 const char *str = CL_GetConfigString(headicon + 30);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+                material = CL_Cod2xAllowIcon(str) ? CL_RegisterMaterial(str, 7) : NULL;
+#else
                 material = CL_RegisterMaterial(str, 7);
+#endif
                 if (material) {
                     CG_PlayerFloatSprite(cent, material, ((*(const dvar_t **)(imp_cg_scriptIconSize))->current.value), 0,
                                          (Bool)((*(const dvar_t **)(imp_cg_constantSizeHeadIcons))->current.enabled));

@@ -1174,6 +1174,11 @@ static void testScoreboard(void)
     testChannels[COD2X_DATA_HISTORY] = "18,Map+one";
     testChannels[COD2X_DATA_FIRST_SNAPSHOT] = "18;1|c,name,t,0,l,Name,1,210,220,m,;;;-1.1,,allies,,Past;1|t,allies,Archived,,,3,0,s";
     assert(UI_Cod2xDrawBoard(1,0,0,0) && findDraw("Blue team") && findDraw("Jo+,") && findDraw("32"));
+    const char *table = testChannels[COD2X_DATA_TABLE];
+    testChannels[COD2X_DATA_TABLE] = "0.5,t,,abcdef.250,Jo~2b~2c:24::abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz12";
+    pictures = 0;
+    assert(UI_Cod2xDrawBoard(1,0,0,0) && pictures == 1); /* Only the progress icon fits. */
+    testChannels[COD2X_DATA_TABLE] = table;
     drawCount = 0;
     assert(UI_Cod2xDrawBoard(1,1,0,0) && !findDraw("Ping") && !findDraw("24"));
     paint();

@@ -23,6 +23,7 @@ void CL_Cod2xDataSave(Cod2xDataState *state);
 void CL_Cod2xDataRestore(const Cod2xDataState *state);
 void CL_Cod2xDataEmit(void (*emit)(const char *, void *), void *context);
 void CL_Cod2xDataReset(void);
+int CL_Cod2xAllowIcon(const char *name);
 int CL_Cod2xDataReceive(const char *command);
 const char *CL_Cod2xDataText(int channel, int *version);
 int CL_Cod2xPlayerColor(int slot, float *rgb);

@@ -419,6 +419,9 @@ void CG_Cod2xHeadDraw(void)
             if (e == 0) {
                 if (!c->nextState.iHeadIcon || (c->nextState.iHeadIconTeam && viewTeam != 3 && viewTeam != c->nextState.iHeadIconTeam)) continue;
                 material = CL_GetConfigString(c->nextState.iHeadIcon + 30);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+                if (!CL_Cod2xAllowIcon(material)) continue;
+#endif
                 float r = (GameFloat("cg_scriptIconSize", 0)+10)*factor;
                 const dvar_t *fixed = Dvar_FindVar("cg_constantSizeHeadIcons");
                 h = fixed && fixed->type == 0 && fixed->current.enabled ? r*.0043f*480*2 : fmaxf(r/(2*forward*tanf(cg->refdef.fov_y*(float)M_PI/360.0f)),factor*GameFloat("cg_headIconMinScreenRadius",.02f))*480*2;

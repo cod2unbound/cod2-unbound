@@ -1,3 +1,6 @@
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/qcommon/cod2x_data147.h"
+#endif
 #include "common_types.h"
 #include "imports.h"
 #include "headers/PC/cgame_mp/cg_local.h"
@@ -1107,6 +1110,10 @@ void CG_Draw2dHudElems(qboolean foreground)
                 I_strncat(materialName, 64, "needle");
 #else
                 I_strncat(materialName, 64, "_hand");
+#endif
+#if defined(COD2_CODX_147) && COD2_CODX_147
+                if (!CL_Cod2xAllowIcon(materialName))
+                    continue;
 #endif
                 void *handMaterial = CL_RegisterMaterialNoMip(materialName, 7);
 
