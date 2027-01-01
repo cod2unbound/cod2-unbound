@@ -16,7 +16,8 @@ enum { RECORDING_LIMIT = 4096, RECORDING_DIRS = 2048 };
 typedef struct {
     char path[COD2_OSPATH], relative[256], game[64], title[256], map[64], player[64], server[256];
     char date[32], duration[24], mode[32], version[32];
-    size_t rootLen; /* trusted filesystem root, before the game directory */
+    size_t rootLen; /* start of the first component below the trusted root */
+    int installed;
     unsigned long long inode, device;
     time_t modified;
     long long size, length;
@@ -81,7 +82,8 @@ static int RecordingStat(const char *path, struct stat *info, int folder)
     return (info->st_mode & S_IFMT) == (folder ? S_IFDIR : S_IFREG);
 }
 
-static void RecordingScan(const char *game, const char *dir, const char *prefix, int depth)
+static void RecordingScan(const char *game, const char *dir, const char *prefix, int depth,
+                          size_t rootLen, int installed)
 {
     if (depth > 12 || library147.count >= RECORDING_LIMIT || library147.folders >= RECORDING_DIRS)
         return;
@@ -99,7 +101,7 @@ static void RecordingScan(const char *game, const char *dir, const char *prefix,
                 snprintf(rel, sizeof(rel), "%s%s%s", prefix, names[i], sub ? "/" : "") >= 249)
                 continue;
             if (sub) {
-                RecordingScan(game, path, rel, depth+1);
+                RecordingScan(game, path, rel, depth+1, rootLen, installed);
                 continue;
             }
             int len = (int)strlen(rel);
@@ -110,7 +112,8 @@ static void RecordingScan(const char *game, const char *dir, const char *prefix,
             I_strncpyz(entry->game, game, sizeof(entry->game));
             I_strncpyz(entry->relative, rel, sizeof(entry->relative));
             I_strncpyz(entry->title, rel, len-4);
-            entry->rootLen = strlen(path)-strlen(rel)-strlen(game)-8;
+            entry->rootLen = rootLen;
+            entry->installed = installed;
             entry->device = status.st_dev;
             entry->inode = status.st_ino;
             entry->modified = status.st_mtime;
@@ -202,7 +205,7 @@ static void RecordingRefresh(displayContextDef_t *dc)
                 snprintf(path, sizeof(path), "%s/%s", roots[root], games[i]) < (int)sizeof(path) &&
                 RecordingStat(path, &st, 1) &&
                 snprintf(folder, sizeof(folder), "%s/demos", path) < (int)sizeof(folder))
-                RecordingScan(games[i], folder, "", 0);
+                RecordingScan(games[i], folder, "", 0, strlen(roots[root])+1, root);
         }
         if (games)
             Sys_FreeFileList(games);
@@ -340,6 +343,8 @@ static int RecordingNewName(const char *s)
    the original bytes under an unlisted suffix so it can be undone. */
 static const char *RecordingMove(const MenuRecording *e, int deleting)
 {
+    if (e->installed)
+        return "Recordings in the game folder are read-only.";
     char dest[COD2_OSPATH];
     const char *name = Dvar_GetVariantString("ui_demoBrowserName");
     int dir = (int)(strrchr(e->path, '/')+1-e->path);
@@ -376,7 +381,8 @@ static const char *RecordingMove(const MenuRecording *e, int deleting)
 
 static void RecordingError(displayContextDef_t *dc, const char *key)
 {
-    I_strncpyz(library147.notice, UI_SafeTranslateString(key), sizeof(library147.notice));
+    const char *message = !strncmp(key, "COD2X_", 6) ? UI_SafeTranslateString(key) : key;
+    I_strncpyz(library147.notice, message, sizeof(library147.notice));
     Menus_OpenByName(dc, "cod2x_demos_message");
 }
 
