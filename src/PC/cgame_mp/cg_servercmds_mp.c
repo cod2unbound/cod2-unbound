@@ -974,16 +974,30 @@ static void CG_CopyCleanChatString(char *dest, int destSize, const char *src)
         if ((unsigned char)src[in] == 0x19) {
             continue;
         }
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        int bytes = Cod2x_CharBytes(src + in);
+        if (bytes > destSize - 1 - out)
+            break;
+        memmove(dest + out, src + in, bytes);
+        in += bytes - 1;
+        out += bytes;
+#else
         dest[out++] = src[in];
+#endif
     }
     dest[out] = '\0';
 }
 
 static void CG_ServerCommandMessage(const char *context, qboolean bold)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    char message[1024];
+    CG_TranslateHudElemMessage(CG_Argv(1), context, message);
+#else
     char message[256];
 
     CG_TranslateHudElemMessage(CG_Argv(1), context, message);
+#endif
     if (bold) {
         CG_BoldGameMessage(message);
     } else {
@@ -1007,8 +1021,12 @@ static void CG_ServerCommandChat(const char *context, qboolean addToTeamChat)
 #else
     localized = SEH_LocalizeTextMessage(CG_Argv(1), context, 0);
 #endif
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    CG_CopyCleanChatString(message, sizeof(message), localized);
+#else
     I_strncpyz(message, localized, sizeof(message));
     CG_CopyCleanChatString(message, sizeof(message), message);
+#endif
 
     if (addToTeamChat) {
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX

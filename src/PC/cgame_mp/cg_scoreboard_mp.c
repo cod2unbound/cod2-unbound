@@ -450,7 +450,11 @@ static float CG_Scoreboard_DrawObjective(vec_t *color, float y)
     MaterialHandle material;
     vec_t borderColor[4];
     FontHandle objectiveFont;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    char hudElemString[1024];
+#else
     char hudElemString[256];
+#endif
     const char *text;
     int lineCharacters;
     unsigned int character;

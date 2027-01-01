@@ -473,8 +473,13 @@ Bool CG_PlaySoundOnCurrentLocalClient(int entitynum, const vec_t *origin, const 
 static Bool CG_ReplaceDirective(int *searchPos, int *dstLen, char *dstString)
 {
     char keyBinding[0x100];
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    char directive[1024];
+    char srcString[1024];
+#else
     char directive[0x100];
     char srcString[0x100];
+#endif
     char *pFound;
     char *pEnd;
     int directiveLen;
@@ -512,7 +517,11 @@ static Bool CG_ReplaceDirective(int *searchPos, int *dstLen, char *dstString)
 
     newStringLen = *dstLen - directiveLen + bindingLen - 4;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (newStringLen >= (int)sizeof(srcString))
+#else
     if (newStringLen + 1 > 0x100)
+#endif
         return 0;
 
     beginLen = (int)(pFound - srcString);
@@ -541,9 +550,16 @@ static inline __attribute__((always_inline)) void CG_LocalizeHudElemString(const
     localizedString = SEH_LocalizeTextMessage(message, messageType, 0);
     stringLen = (int)strlen(localizedString);
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (stringLen >= 1024) {
+        hudElemString[0] = '\0';
+        return;
+    }
+#else
     if (stringLen + 1 > 0x100) {
         return;
     }
+#endif
 
     memcpy(hudElemString, localizedString, stringLen);
     hudElemString[stringLen] = '\0';
@@ -901,7 +917,18 @@ void CG_SafeTranslateHudElemString(int index, char *hudElemString)
         return;
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    /* The two engine HUD element fields still hold 256 bytes each. */
+    char translated[1024];
+    CG_LocalizeHudElemString(CL_GetConfigString(index + 0x51e), "hudelem string", translated);
+    size_t length = strlen(translated);
+    if (length < 256)
+        memcpy(hudElemString, translated, length + 1);
+    else
+        hudElemString[0] = '\0';
+#else
     CG_LocalizeHudElemString(CL_GetConfigString(index + 0x51e), "hudelem string", hudElemString);
+#endif
 }
 
 int CG_PlayClientSoundAliasByName(const char *aliasname)
