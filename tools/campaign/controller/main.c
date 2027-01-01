@@ -310,7 +310,9 @@ static int Controller(int argc, char **argv)
         int held = SpLockProfile(&lock, r.home);
         if (!held) rc = 28;
         if (held > 0) {
-            rc = Play(&game, &r);
+            char handle[32];
+            snprintf(handle, sizeof(handle), "%llu", (unsigned long long)(uintptr_t)lock.handle);
+            if (SpEnv("COD2_CAMPAIGN_LOCK", handle)) rc = Play(&game, &r);
             SpUnlockProfile(&lock);
         }
     }

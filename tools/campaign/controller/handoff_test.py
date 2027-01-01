@@ -95,6 +95,24 @@ def exercise(client, root):
         (output / 'release').unlink()
         (output / 'alive').unlink()
         (output / 'actions').write_text('0\n', encoding='ascii')
+        # A browser or crash reporter can stay open after the game quits.
+        (output / 'step').unlink()
+        try:
+            subprocess.run([*args, '--menu'], check=True, env=dict(env, SP_LAUNCH_OBSERVER='1'),
+                           capture_output=True, timeout=15)
+            for _ in range(250):
+                if (output / 'observing').exists():
+                    break
+                time.sleep(.02)
+            assert (output / 'observing').exists()
+            assert run('--menu') == packet()
+        finally:
+            (output / 'done').touch()
+            for _ in range(250):
+                if (output / 'stopped').exists():
+                    break
+                time.sleep(.02)
+            assert (output / 'stopped').exists()
     # Losing the launcher helper must leave the live client's profile busy.
     (output / 'step').unlink()
     with subprocess.Popen([*args, '--menu'], env=dict(env, SP_WAIT_FOR_RELEASE='1'),

@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../client_lock.h"
 #ifdef _WIN32
 #include <windows.h>
 #include <io.h>
@@ -25,6 +26,17 @@ static const char *Value(const char *name)
 
 int main(int argc, char **argv)
 {
+    if (!SpKeepClientLock()) return 110;
+#ifndef _WIN32
+    if (argc == 2 && !strcmp(argv[1], "observer")) {
+        if (!Put("../observing", "ready")) return 105;
+        for (int i = 0; i < 500; ++i) {
+            if (!access("../done", F_OK)) return Put("../stopped", "ok") ? 0 : 106;
+            usleep(20000);
+        }
+        return 107;
+    }
+#endif
 #ifdef _WIN32
     _setmode(_fileno(stdin), _O_BINARY);
     _setmode(_fileno(stdout), _O_BINARY);
@@ -64,6 +76,19 @@ int main(int argc, char **argv)
     size_t bytes;
     while ((bytes = fread(buf, 1, sizeof(buf), stdin)))
         if (fwrite(buf, 1, bytes, stdout) != bytes) return 100;
+#ifndef _WIN32
+    if (getenv("SP_LAUNCH_OBSERVER")) {
+        pid_t child = fork();
+        if (child < 0) return 108;
+        if (!child) {
+            close(STDIN_FILENO);
+            close(STDOUT_FILENO);
+            close(STDERR_FILENO);
+            execl(argv[0], argv[0], "observer", (char *)NULL);
+            _exit(109);
+        }
+    }
+#endif
     if (getenv("SP_WAIT_FOR_RELEASE")) {
         if (!Put("../alive", "ready")) return 102;
         for (int i = 0; i < 500; ++i) {

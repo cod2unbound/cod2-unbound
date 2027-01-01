@@ -11,6 +11,7 @@
 #undef main
 #endif
 #include "location.h"
+#include "client_lock.h"
 #include <stdlib.h>
 #include <unistd.h>
 #include "PC/qcommon/crash_handler.h"
@@ -19,6 +20,7 @@ extern int SpClient(const char *data, const char *home, int check);
 #ifdef _WIN32
 int wmain(int argc, wchar_t **argv)
 {
+    if (!SpKeepClientLock()) return 2;
     const char *home = SpPathEnv("COD2_CAMPAIGN_HOME");
     if (argc < 2 || argc > 3 || (argc == 3 && wcscmp(argv[2], L"--check")) ||
         !SpAbsolute(home) || strpbrk(home, "\"\r\n")) return 2;
@@ -41,6 +43,7 @@ int wmain(int argc, wchar_t **argv)
 #else
 int main(int argc, char **argv)
 {
+    if (!SpKeepClientLock()) return 2;
     const char *home = SpPathEnv("COD2_CAMPAIGN_HOME");
     if (argc < 2 || argc > 3 || (argc == 3 && strcmp(argv[2], "--check")) ||
         !SpAbsolute(argv[1]) || !SpAbsolute(home) || strlen(home) >= 160 ||
