@@ -623,6 +623,7 @@ public sealed partial class ConfigsPage : Page
             if (!expert && group == "gfx")
             {
                 var effects = PictureEffects.Read(profile);
+                var detail = Caption(effects.Detail);
                 var toggle = new ToggleSwitch
                 {
                     IsOn = effects.On, OnContent = "On", OffContent = "Off", MinWidth = 0,
@@ -633,10 +634,14 @@ public sealed partial class ConfigsPage : Page
                 toggle.Toggled += async (_, _) => await shell.RunAsync(() =>
                 {
                     if (model.State.Current is { } current && current.Profile.Id == profile.Profile.Id)
+                    {
                         model.SetPictureEffects(current, toggle.IsOn);
+                        if (model.State.Current is { } saved && saved.Profile.Id == profile.Profile.Id)
+                            detail.Text = PictureEffects.Read(saved).Detail;
+                    }
                     return Task.CompletedTask;
                 });
-                rows.Children.Add(SettingRow(PictureEffects.Title, effects.Detail, toggle, grouped: true));
+                rows.Children.Add(SettingRow(PictureEffects.Title, null, toggle, grouped: true, below: detail));
             }
             foreach (var spec in specs)
             {
