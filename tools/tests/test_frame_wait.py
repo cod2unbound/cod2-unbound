@@ -65,3 +65,29 @@ class FrameWaitTests(unittest.TestCase):
         for bad in (rows[:-1], rows + rows[-1:], rows[:1] + rows[1001:], rows[1:]):
             with self.assertRaises(ValueError):
                 self.check_trace(iter(bad))
+
+    def test_timing_steps_require_both_loads_and_report_drift(self):
+        check = runpy.run_path(str(kit / "frame_wait.py"))["read_check"]
+        stream = io.StringIO()
+        print("Windows build 19045", file=stream)
+        print(f"A=v0.6.3 B={'a' * 40}+qpc C={'b' * 40}+ticks QPC_Hz=10000000", file=stream)
+        rows = []
+        for load in (0, 1):
+            for cap in (60, 125, 250, 333):
+                for block, variant in enumerate("ABCCBA", 1):
+                    print(f"CAP {load} {cap} {block} {variant} thread_pct=20.000 power=AC/AC", file=stream)
+                    step = 1000 // cap
+                    rows.extend([[load, cap, block, variant, step * 10000, step]] * 1000)
+        print("load,cap,block,wait,interval_qpc_ticks,step_ms", file=stream)
+        csv.writer(stream).writerows(rows)
+        text = stream.getvalue()
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(check(io.StringIO(text)), [])
+            for invalid in [text.replace("+ticks", ""), text.replace("1 125 3 C", "1 125 3 B"),
+                            text[:-28], text + "extra", text.replace("0,250,1,A,40000,4", "0,250,1,A,0,4", 1)]:
+                with self.assertRaises(ValueError):
+                    check(io.StringIO(invalid))
+            for step in (2, 4):
+                bad = text.replace("1,333,4,C,30000,3", f"1,333,4,C,30000,{step}", 1)
+                self.assertTrue(check(io.StringIO(bad)))
+            self.assertTrue(check(io.StringIO(text.replace("power=AC/AC", "power=AC/battery", 1))))

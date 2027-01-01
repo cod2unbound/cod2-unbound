@@ -370,20 +370,41 @@ installation, test key slot and profile.
 
 ## Experimental Windows frame wait
 
-The shipping build keeps the original wait. For a separate native client
-comparison configure with `-DCOD2_WIN_QPC_WAIT=ON`. For the isolated test
-above, add `--qpc` when staging the sources and use the same compiler command.
-From the checkout, make a standalone folder with
+The shipping build keeps the original wait. Build an x64 client with
+`-DCOD2_WIN_QPC_WAIT=ON` to try the millisecond-gated timer. To compare it
+with the release and the earlier counter experiment, use the same pinned
+SDK as the client build. Set `sdl` to the x86_64-w64-mingw32 directory
+of SDL 2.30.9. The source checkout needs both historical commits.
 
 ```sh
-python3 -B tools/windows/laptop-kit/qpc/package.py "$work/wait/frame-wait.exe" "$work/FrameWait"
+python3 -B tools/windows/laptop-kit/build-frame-wait.py "$engine" "$work/steps" --qpc
+(
+  cd "$work/steps"
+  x86_64-w64-mingw32-gcc -std=gnu99 -O2 -Wall -Wextra -Wundef -Werror -fwrapv \
+    -static -Wl,--no-insert-timestamp -I"$sdl/include/SDL2" \
+    old.c counter.c candidate.c measure.c "$sdl/lib/libSDL2.a" -lm \
+    -lkernel32 -luser32 -lgdi32 -lwinmm -limm32 -lole32 -loleaut32 -lversion \
+    -luuid -ladvapi32 -lsetupapi -lshell32 -ldinput8 -lwinpthread -o frame-wait.exe
+)
+python3 -B tools/windows/laptop-kit/qpc/package.py "$work/steps/frame-wait.exe" "$work/FrameWait"
 ```
 
-On a physical Windows PC, plug in power, use the local console and run
-`.\Run.ps1` from that folder. No game installation, network, audio, admin
-rights or settings changes are needed. It runs in a private temporary folder
-and writes one Wait-Result.txt beside the script. It stops after 230 seconds.
-Run `python3 -B tools/windows/laptop-kit/frame_wait.py Wait-Result.txt` to
-check all intervals. Compare thread time in both B blocks against both A
-blocks. An unavailable high resolution timer invalidates the run. Even a
-clean result needs separate checks of rendering, input and packet timing.
+On a physical Windows PC, use the local console and run `.\Run.ps1`
+from that folder. Keep the same power source throughout the run.
+No game installation, network, audio, admin rights or settings changes
+are needed. The check runs in a private temporary folder and writes
+one Wait-Result.txt beside the script. It stops after 750 seconds.
+
+The program runs the extracted Original loops in ABCCBA order, first
+alone, then with one busy worker. A is v0.6.3. B measures the deadline
+on the performance counter. C uses the original event time to accept
+each frame and only sleeps with four or more ticks remaining. At 333
+the three-tick budget leaves no room to sleep. SDL pumps and drains
+the real queue with the same cadence and limit as the client. A marker
+checks each warmup. No input is recorded. The trace gives the raw
+millisecond step at normal timescale and the interval in counter ticks.
+
+Run `python3 -B tools/windows/laptop-kit/frame_wait.py Wait-Result.txt`.
+Check each block’s step histogram, intervals and share of a core. Any
+difference between A and C step histograms needs investigation. The
+check cannot establish packet timing, rendering or input latency.

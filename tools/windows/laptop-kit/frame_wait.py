@@ -1,5 +1,6 @@
-"""Check the Windows kit's raw performance-counter intervals, in ABBA order."""
+"""Check the Windows kit's raw performance-counter intervals, including simulation steps."""
 import argparse
+from collections import Counter, defaultdict
 import csv
 import re
 from pathlib import Path
@@ -39,11 +40,69 @@ def compare(rows, frequency):
     return failures
 
 
+def read_steps(stream, header):
+    """Report each block separately. C must preserve the control's steps."""
+    match = re.fullmatch(r"A=v0\.6\.3 B=[a-f0-9]{40}\+qpc C=[a-f0-9]{40}\+ticks QPC_Hz=([1-9][0-9]*)", header)
+    if not match:
+        raise ValueError("Missing timer revisions or counter frequency")
+    print(header)
+    frequency = int(match[1])
+    blocks = {}
+    power = set()
+    for load in (0, 1):
+        for cap in CAPS:
+            for block, variant in enumerate("ABCCBA", 1):
+                line = stream.readline().strip()
+                label = f"{load} {cap} {block} {variant}"
+                sample = re.fullmatch(rf"CAP {label} thread_pct=([0-9]+\.[0-9]+) "
+                                      r"power=(AC|battery|unknown)/(AC|battery|unknown)", line)
+                if not sample:
+                    raise ValueError(f"Missing thread or power reading for {label}")
+                blocks[load, cap, block, variant] = sample[1]
+                power.update(sample.groups()[1:])
+    rows = csv.reader(stream)
+    if next(rows, []) != ["load", "cap", "block", "wait", "interval_qpc_ticks", "step_ms"]:
+        raise ValueError("Missing step trace")
+    print("Power", sorted(power))
+    failures = [] if len(power) == 1 else ["Power changed during the comparison"]
+    histograms = defaultdict(Counter)
+    intervals = defaultdict(list)
+    for (load, cap, block, variant), cpu in blocks.items():
+        key = load, cap, variant
+        prefix = [str(load), str(cap), str(block), variant]
+        times, steps = [], Counter()
+        for _ in range(SAMPLES):
+            row = next(rows, [])
+            if len(row) != 6 or row[:4] != prefix or int(row[4]) <= 0 or int(row[5]) < 0:
+                raise ValueError(f"Missing or invalid step in {prefix}")
+            times.append(1000 * int(row[4]) / frequency)
+            steps[int(row[5])] += 1
+        histograms[key].update(steps)
+        intervals[key].extend(times)
+        times.sort()
+        print(f"load={load} {cap} {block} {variant} thread={cpu}% steps={dict(sorted(steps.items()))} "
+              f"mean={sum(times)/SAMPLES:.4f} p99.9={times[-2]:.4f} max={times[-1]:.4f} ms")
+    if next(rows, None) is not None:
+        raise ValueError("Unexpected intervals after the last block")
+    for load in (0, 1):
+        for cap in CAPS:
+            label = f"load={load} {cap}"
+            if histograms[load, cap, "A"] != histograms[load, cap, "C"]:
+                failures.append(f"{label}: different engine step histograms for A and C")
+            for variant in "AC":
+                samples = sorted(intervals[load, cap, variant])
+                if samples[99] < 1000 // cap - 0.20 or samples[1899] > 1000 // cap + 0.20:
+                    failures.append(f"{label} {variant}: intervals outside the 0.20 ms band")
+    return failures
+
+
 def read_check(stream):
     """Read the single text file from the experimental PowerShell check."""
     if not re.fullmatch(r"Windows build [0-9]+", stream.readline().strip()):
         raise ValueError("Missing Windows build")
     header = stream.readline().strip()
+    if " C=" in header:
+        return read_steps(stream, header)
     match = re.fullmatch(r"A=v0\.6\.3 B=[a-f0-9]{40}\+qpc QPC_Hz=([1-9][0-9]*)", header)
     if not match:
         raise ValueError("Expected the QPC candidate and counter frequency")

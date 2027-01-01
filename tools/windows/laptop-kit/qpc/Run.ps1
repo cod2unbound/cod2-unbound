@@ -1,4 +1,4 @@
-# Windows PowerShell 5.1. Run from a local console on AC power.
+# Windows PowerShell 5.1. Run from a local console on a steady power source.
 $ErrorActionPreference = 'Stop'
 $root = Join-Path ([IO.Path]::GetTempPath()) ('frame-wait-' + [guid]::NewGuid().ToString('N'))
 $program = Join-Path $PSScriptRoot 'frame-wait.exe'
@@ -21,19 +21,19 @@ try {
     foreach ($name in 'HOME','USERPROFILE','APPDATA','LOCALAPPDATA','TMP','TEMP') {
         $info.EnvironmentVariables[$name] = $root
     }
-    Write-Host 'Checking frame spacing. Leave this window open for about two minutes.'
+    Write-Host 'Checking frame spacing. Leave this window open for about seven minutes.'
     if (!$process.Start()) { throw 'Could not start the frame check.' }
     $started = $true
     $stdout = $process.StandardOutput.ReadToEndAsync()
     $stderr = $process.StandardError.ReadToEndAsync()
-    if (!$process.WaitForExit(230000)) { throw 'The frame check took too long.' }
+    if (!$process.WaitForExit(750000)) { throw 'The frame check took too long.' }
     $process.WaitForExit()
     if ($process.ExitCode -ne 0) { throw "Frame check stopped. $($stderr.Result)" }
     $trace = [IO.File]::ReadAllText((Join-Path $root 'intervals.csv'))
     $summary = $stdout.Result
     if ($summary -notmatch 'QPC_Hz=[1-9][0-9]*' -or
-        [regex]::Matches($summary, '(?m)^CAP ').Count -ne 16 -or
-        [regex]::Matches($trace, '(?m)^\d+,').Count -ne 16000) { throw 'Incomplete frame check.' }
+        [regex]::Matches($summary, '(?m)^CAP ').Count -ne 48 -or
+        [regex]::Matches($trace, '(?m)^\d+,').Count -ne 48000) { throw 'Incomplete frame check.' }
     $result = "Windows build $([Environment]::OSVersion.Version.Build)`r`n" + $summary + $trace
     $file = [IO.File]::Open($output, [IO.FileMode]::CreateNew)
     try {

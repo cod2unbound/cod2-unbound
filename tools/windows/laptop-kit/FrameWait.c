@@ -9,9 +9,6 @@ void prepare_old(int cap);
 void prepare_candidate(int cap);
 void frame_old(void);
 void frame_candidate(void);
-#if defined(COD2_WIN_QPC_WAIT)
-int candidate_failed(void);
-#endif
 
 static uint64_t thread_time(void)
 {
@@ -48,12 +45,6 @@ static int measure(void)
                     return 2;
             }
             uint64_t end = thread_time();
-#if defined(COD2_WIN_QPC_WAIT)
-            if (variant == 'B' && candidate_failed()) {
-                fprintf(stderr, "The performance counter or high resolution timer is unavailable.\n");
-                return 2;
-            }
-#endif
             double elapsed = (double)(times[1000].QuadPart - times[0].QuadPart) / hz.QuadPart;
             if (end > start && elapsed > 0)
                 printf("CAP %d %d %c thread_pct=%.3f\n", caps[k], block + 1, variant,

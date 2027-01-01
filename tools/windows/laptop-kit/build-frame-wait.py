@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Stage two isolated Original client loops for the kit's x64 MinGW build."""
+"""Stage isolated Original client loops for the kit's x64 MinGW build."""
 import argparse
 from pathlib import Path
 import subprocess
 
 HERE = Path(__file__).resolve().parent
 BASE = "1e7947bd97f80a0eb2b2e76250a9241d8e17f212"  # v0.6.3
+QPC = "2577781efb4f24f798505c336aecdbc8c156b9fa"  # independent deadline, experiment B
 
 
 def git(*args):
@@ -43,15 +44,24 @@ def stage(out, rev, name, qpc=False):
             (out / header).write_text(source(header))
         helpers = '#include "platform/frame_wait.h"\n' + helpers
         if '#include "win_frame_wait.h"' in helpers:
-            (out / "win_frame_wait.h").write_text(source("win32/win_frame_wait.h"))
+            (out / f"{name}_wait.h").write_text(source("win32/win_frame_wait.h"))
+            helpers = helpers.replace('"win_frame_wait.h"', f'"{name}_wait.h"')
         if qpc:
             if "Win_FrameWait(" not in loop or "int Win_FrameWait(" not in helpers:
                 raise ValueError("This engine does not have the experimental QPC wait")
             helpers = "#define COD2_WIN_QPC_WAIT 1\n" + helpers
-            helpers += "\nint candidate_failed(void) { return frameTimerFailed || !frameClock.cap; }\n"
+            failure = "frameTimerFailed"
+            if name == "counter":
+                failure += " || !frameClock.cap"
+            elif "WinFrame_CanSleep(" not in helpers:
+                raise ValueError("Expected the millisecond-gated candidate")
+            helpers += f"\nint {name}_failed(void) {{ return {failure}; }}\n"
     sleep = between(net, "void NET_Sleep(int msec)\n{", "\n}") + "\n}\n"
-    prefix = "".join(f"#define {symbol} old_{symbol}\n" for symbol in
-                     ("Win_SleepMs", "Sys_Milliseconds", "NET_Sleep")) if name == "old" else ""
+    prefix = "#define PROBE_STEPS 1\n" if qpc else ""
+    if name != "candidate":
+        for symbol in ("Win_SleepMs", "Sys_Milliseconds", "NET_Sleep", "Sys_MillisecondsRaw",
+                       "MacSystem_Nanoseconds", "MacSystem_ObserveFrame", "Win_FrameWait"):
+            prefix += f"#define {symbol} {name}_{symbol}\n"
     template = (HERE / "FrameLoop.c").read_text()
     (out / f"{name}.c").write_text(template.replace("/* HELPERS */", prefix + helpers + clock + sleep)
                                   .replace("/* LOOP */", loop).replace("VARIANT", name))
@@ -61,15 +71,15 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("engine", help="engine commit used for the kit")
     parser.add_argument("output", type=Path, help="new directory for the MinGW inputs")
-    parser.add_argument("--qpc", action="store_true", help="compare the experimental QPC client with 0.6.3")
+    parser.add_argument("--qpc", action="store_true", help="compare original, counter and millisecond waits")
     args = parser.parse_args()
     revision = git("rev-parse", "--verify", "--end-of-options", args.engine + "^{commit}").strip()
     (args.output / "platform").mkdir(parents=True)
-    stage(args.output, BASE, "old")
-    stage(args.output, revision, "candidate", args.qpc)
-    harness = (HERE / "FrameWait.c").read_text().replace("ENGINE_REVISION", revision)
+    stage(args.output, BASE, "old", args.qpc)
     if args.qpc:
-        harness = "#define COD2_WIN_QPC_WAIT 1\n" + harness
-        harness = harness.replace(f"B={revision} ", f"B={revision}+qpc ")
-    (args.output / "measure.c").write_text(harness)
-    print(f"A={BASE} B={revision}")
+        stage(args.output, QPC, "counter", True)
+    stage(args.output, revision, "candidate", args.qpc)
+    harness = HERE / ("qpc/Steps.c" if args.qpc else "FrameWait.c")
+    (args.output / "measure.c").write_text(harness.read_text().replace("ENGINE_REVISION", revision)
+                                          .replace("COUNTER_REVISION", QPC))
+    print(f"A={BASE} B={QPC} C={revision}" if args.qpc else f"A={BASE} B={revision}")
