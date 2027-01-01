@@ -36,12 +36,9 @@ void MacSystem_ObserveFrame(int engineTime)
 #define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
 #endif
 
-/* Only the main thread uses this timer. A failed clock or timer returns
- * the rest of the run to the original event loop, including Sleep(0). */
+/* Main thread only. The timer never supplies an event timestamp. */
 static HANDLE frameTimer;
-static uint64_t frameFrequency;
 static int frameTimerFailed;
-static winFrameClock_t frameClock;
 
 static void Win_CloseFrameTimer(void)
 {
@@ -50,57 +47,25 @@ static void Win_CloseFrameTimer(void)
     frameTimer = NULL;
 }
 
-static int Win_FrameTimerFailure(void)
-{
-    Win_CloseFrameTimer();
-    frameTimerFailed = 1;
-    return -1;
-}
-
 int Win_FrameWait(int cap, int budget, int rawMsec)
 {
-    LARGE_INTEGER counter;
-    if (cap <= 0 || frameTimerFailed) {
-        frameClock = (winFrameClock_t){0};
-        return -1;
-    }
+    LARGE_INTEGER due;
+    if (frameTimerFailed || !WinFrame_CanSleep(cap, budget, rawMsec))
+        return 0;
     if (!frameTimer) {
-        if (!QueryPerformanceFrequency(&counter) || counter.QuadPart < 10000 ||
-            counter.QuadPart > 10000000000LL)
-            return Win_FrameTimerFailure();
-        frameFrequency = (uint64_t)counter.QuadPart;
         frameTimer = CreateWaitableTimerExW(NULL, NULL, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
                                             TIMER_MODIFY_STATE | SYNCHRONIZE);
         if (!frameTimer || atexit(Win_CloseFrameTimer))
-            return Win_FrameTimerFailure();
+            goto failed;
     }
-    if (!QueryPerformanceCounter(&counter) || counter.QuadPart < 0)
-        return Win_FrameTimerFailure();
-    uint64_t now = (uint64_t)counter.QuadPart, ticks;
-    switch (WinFrame_Plan(&frameClock, frameFrequency, now, cap, budget, rawMsec, &ticks)) {
-    case WIN_FRAME_READY:
+    due.QuadPart = -WIN_FRAME_SLICE_100NS;
+    if (SetWaitableTimer(frameTimer, &due, 0, NULL, NULL, FALSE) &&
+        WaitForSingleObject(frameTimer, 50) == WAIT_OBJECT_0)
         return 1;
-    case WIN_FRAME_ORIGINAL:
-        return -1;
-    case WIN_FRAME_POLL:
-        YieldProcessor();
-        return 0;
-    case WIN_FRAME_SLEEP: {
-        LARGE_INTEGER due;
-        due.QuadPart = -(LONGLONG)(ticks * 10000000 / frameFrequency);
-        if (!SetWaitableTimer(frameTimer, &due, 0, NULL, NULL, FALSE) ||
-            WaitForSingleObject(frameTimer, 50) != WAIT_OBJECT_0 ||
-            !QueryPerformanceCounter(&counter) || counter.QuadPart < 0)
-            return Win_FrameTimerFailure();
-        if ((uint64_t)counter.QuadPart < now) {
-            frameClock = (winFrameClock_t){0};
-            return -1;
-        }
-        WinFrame_Observe(&frameClock, frameFrequency, now + ticks, (uint64_t)counter.QuadPart);
-        return 0;
-    }
-    }
-    return -1;
+failed:
+    Win_CloseFrameTimer();
+    frameTimerFailed = 1;
+    return 0;
 }
 #endif
 

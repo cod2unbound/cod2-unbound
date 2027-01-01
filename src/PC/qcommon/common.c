@@ -2357,26 +2357,22 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
         minMsec = 1;
     }
 
-#if COD2_WINDOWS_NATIVE && defined(COD2_WIN_QPC_WAIT) && !defined(DEDICATED)
-    int step;
-#endif
     do {
         com_frameTime = Com_EventLoop();
         if (com_frameTime < com_lastFrameTime)
             com_lastFrameTime = com_frameTime;
         rawMsec = com_frameTime - com_lastFrameTime;
-#if COD2_WINDOWS_NATIVE && defined(COD2_WIN_QPC_WAIT) && !defined(DEDICATED)
-        /* Always pump once more after a sleep. Use the final event time
-         * for simulation, even if the millisecond clock has not advanced. */
-        step = Win_FrameWait(com_dedicated->current.integer ? 0 : matchFrameCap, minMsec, rawMsec);
-        if (step > 0)
-            break;
-        if (step == 0)
-            continue;
-#endif
         if (rawMsec < minMsec)
 #if COD2_WINDOWS_NATIVE
+#if defined(COD2_WIN_QPC_WAIT) && !defined(DEDICATED)
+        {
+            /* Only the last event reading can admit a frame. */
+            if (com_dedicated->current.integer || !Win_FrameWait(matchFrameCap, minMsec, rawMsec))
+                NET_Sleep(0);
+        }
+#else
             NET_Sleep(0);
+#endif
 #elif COD2_APPLE_SDK && defined(DEDICATED)
             NET_Sleep(minMsec - rawMsec);
 #elif COD2_APPLE_SDK
@@ -2390,11 +2386,7 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
 #else
             NET_Sleep(0);
 #endif
-#if COD2_WINDOWS_NATIVE && defined(COD2_WIN_QPC_WAIT) && !defined(DEDICATED)
-    } while (step == 0 || rawMsec < minMsec);
-#else
     } while (rawMsec < minMsec);
-#endif
 #endif
 
 #if COD2_APPLE_SDK && !defined(DEDICATED)

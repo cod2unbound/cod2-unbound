@@ -7,7 +7,7 @@ option(COD2_WIN32_D3D9 "Client: render through the system d3d9.dll instead of Op
 if(COD2_WIN32_D3D9 AND NOT COD2_WIN32_CLIENT)
   message(FATAL_ERROR "COD2_WIN32_D3D9 needs COD2_WIN32_CLIENT")
 endif()
-option(COD2_WIN_QPC_WAIT "Test the performance-counter frame wait in Windows x64 clients" OFF)
+option(COD2_WIN_QPC_WAIT "Test short high-resolution timer waits in Windows x64 clients" OFF)
 enable_language(CXX RC)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
