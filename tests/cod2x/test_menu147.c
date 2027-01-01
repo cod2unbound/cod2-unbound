@@ -1348,8 +1348,10 @@ static void testScoreboard(void)
     testChannels[COD2X_DATA_TEAMS] = teamData;
     testChannels[COD2X_DATA_TABLE] = "64.0,t,,,bad";
     assert(!UI_Cod2xDrawBoard(1,0,0,0));
-    testChannels[COD2X_DATA_TABLE] = "0.0,t,,,bad";
-    assert(!UI_Cod2xDrawBoard(1,0,0,0));
+    testChannels[COD2X_DATA_TABLE] = "2.0,t,,,Gone|0.0,t,,,Short|1.7,e,,,Long:42:::Excess";
+    drawCount = 0;
+    assert(UI_Cod2xDrawBoard(1,0,0,0));
+    assert(findDraw("Short") && findDraw("Long") && !findDraw("Gone") && !findDraw("Excess"));
     memset(testChannels,0,sizeof(testChannels));
     UI_Cod2xForgetMenu(NULL);
 }

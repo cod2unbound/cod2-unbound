@@ -186,17 +186,26 @@ static int ViewRows(char *s)
         char *f[5];
         if (view.rows == 128 || ViewSplit(ViewPart(&s,'|'),f,5,',') != 5)
             return 0;
-        ViewRow *r = view.row+view.rows++;
+        ViewRow *r = view.row+view.rows;
         if (!ViewPair(f[0],&r->slot,&r->tag,999))
             return 0;
         r->relation = *f[1];
         r->team = r->slot < 0 ? ViewFindTeam(f[2]) : view.teamOf[r->slot];
-        if (r->team < 0 || ViewSplit(f[3],r->layer,4,':') < 0 ||
-            ViewSplit(f[4],r->value,32,':') != view.columns)
-            return 0;
+        /* Team membership and the table travel separately. A departed player
+           must not hide everyone else while the next table is in flight. */
+        if (r->team < 0)
+            continue;
+        ++view.rows;
         ++view.team[r->team].count;
+        char *layers = f[3], *values = f[4];
+        for (int j = 0; j < view.layers; ++j)
+            r->layer[j] = ViewPart(&layers,':');
         for (int j = 0; j < view.columns; ++j) {
-            char *v = r->value[j];
+            char *v = r->value[j] = ViewPart(&values,':');
+            if (!v) {
+                r->value[j] = "";
+                continue;
+            }
             if (!view.col[j].icon)
                 ViewDecode(v);
             if (*v && view.col[j].shown) {
