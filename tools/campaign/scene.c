@@ -21,6 +21,24 @@ extern int SpDriveEvents(void);
 #include <SDL_events.h>
 #include <SDL_timer.h>
 
+#ifdef SP_WINDOW_ICON
+#include "campaign_icon.h"
+
+static void WindowIcon(SDL_Window *window, int check)
+{
+    SDL_Surface *mark = SDL_CreateRGBSurfaceWithFormatFrom(spIconPixels, SP_ICON_SIZE,
+        SP_ICON_SIZE, 32, SP_ICON_SIZE * 4, SDL_PIXELFORMAT_RGBA32);
+    if (!mark) {
+        fprintf(stderr, "Campaign icon: %s\n", SDL_GetError());
+        return;
+    }
+    SDL_SetWindowIcon(window, mark);
+    SDL_FreeSurface(mark);
+    if (check)
+        fprintf(stderr, "Campaign window: %s, icon %d\n", SDL_GetWindowTitle(window), SP_ICON_SIZE);
+}
+#endif
+
 extern SDL_Window *sdl_gl_window;
 extern const dvar_t *cl_sensitivity, *m_pitch, *m_yaw;
 extern struct clientStatic_t cls;
@@ -618,9 +636,12 @@ int SpScene(int check, int headless)
     int session = check && managed && getenv("COD2_CAMPAIGN_SESSION");
     int credits = getenv("COD2_CAMPAIGN_CREDITS") != NULL;
     if ((menu || managed || credits) && !SpWindowRead()) return 1;
+#ifdef SP_WINDOW_ICON
+    /* Keep the native client's title, including its shader warning. */
+    if (!headless && sdl_gl_window) WindowIcon(sdl_gl_window, check);
+#endif
     if (menu) {
         if (!sdl_gl_window) return 1;
-        SDL_SetWindowTitle(sdl_gl_window,"Campaign");
         SpOverlayInit();
         re.EndRegistration();
         int result = SpWindowMenu(NULL,check);
@@ -672,10 +693,7 @@ int SpScene(int check, int headless)
         cls.vidConfig.width = 1280;
         cls.vidConfig.height = 720;
         view.headless = 1;
-    } else {
-        if (!sdl_gl_window) return 1;
-        SDL_SetWindowTitle(sdl_gl_window, "Campaign");
-    }
+    } else if (!sdl_gl_window) return 1;
     Com_LoadBsp(path);
     CM_LoadMap(path, &checksum);
     SpClearTraceCounts(SpTraceCounts(),&cm);

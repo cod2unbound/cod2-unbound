@@ -1275,7 +1275,7 @@ and their reviewed commit.
     {
       "label": "Browser download text and HUD messages",
       "base": "1e7947bd97f80a0eb2b2e76250a9241d8e17f212",
-      "reviewed": "67ef65331d319f35053661c7f1668de7d77db5b3",
+      "reviewed": "9c45e0470c14e64f41235f1af2e383bb8b41e77f",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/client_mp/cl_box.c",
@@ -1514,7 +1514,7 @@ and their reviewed commit.
     {
       "label": "Browser retail menu controls",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "c57042e4635cb80c2f8f2947db1a6ef8ceb65a73",
+      "reviewed": "9c45e0470c14e64f41235f1af2e383bb8b41e77f",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1705,7 +1705,7 @@ and their reviewed commit.
     {
       "label": "Browser arena game modes",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "c57042e4635cb80c2f8f2947db1a6ef8ceb65a73",
+      "reviewed": "9c45e0470c14e64f41235f1af2e383bb8b41e77f",
       "dependencies": [
         "src/PC/ui_mp/ui_main_mp.c",
         "src/headers/cod2_platform.h",
@@ -2968,7 +2968,7 @@ percentage. The byte counts, units and rounding rules are unchanged.
 
 The download screen keeps the copied byte count visible when the server
 pauses. After five seconds without progress it shows “Waiting for the
-server…” and hides the old speed. Receiving more bytes restores the
+server…” in place of both estimate labels and the old speed. More bytes restore the
 estimate. This display does not control the connection. Native HTTP
 downloads already retry after 30 seconds without data and ask for the
 remaining bytes when the server identifies the file version. A second
@@ -2990,14 +2990,17 @@ Known materials and the Original edition keep their behaviour.
 
 ## Browser review of download text, messages and wall materials
 
-At `c57042e46` the download card uses the same arithmetic and progress
+At `550d49d88` the waiting line replaces both estimate labels in each
+edition. The download card uses the same arithmetic and progress
 clock in both editions. The older Linux-only menu initialization guard
 does not apply in the browser. The HUD correction is after translation
 and before key-name substitution. Neither edit changes the loading
 sequence, menu input, server list or available game modes. The CoD2x
 host checks the material at the shared lookup, before the entry, further
 surfaces and exit use it. Its record is separate from changes to voting
-and identity. The inactive i386 paths retain their earlier code.
+and identity. The inactive i386 paths retain their earlier code. At `1c7e9a756` the braces around the two
+labels are guarded too. Both browser editions keep the same preprocessed
+code, and the eight i386 checks see the original statements again.
 
 ## Browser review of cancelled folder choices
 

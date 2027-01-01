@@ -45,6 +45,9 @@ internal static partial class Program
                         Equal(true, progress.Arguments(action) is null);
                 }
                 var menu = new CampaignMenu(progress);
+                Equal(row.GetProperty("homeTitle").GetString(), menu.Title);
+                Equal(row.GetProperty("newGameLabel").GetString(), CampaignMenu.NewGameLabel);
+                Equal(row.GetProperty("missionSelectLabel").GetString(), CampaignMenu.MissionSelectLabel);
                 Equal(CampaignPage.Home, menu.Page);
                 menu.Select();
                 menu.Pick(1);

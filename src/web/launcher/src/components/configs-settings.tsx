@@ -1,3 +1,5 @@
+import { switchLook } from "@/components/controls"
+import { Switch } from "@/components/ui/switch"
 import { cn } from "cn"
 import {
   ChevronRightIcon,
@@ -24,7 +26,14 @@ import type { ConfigSettingsList } from "@/core/settings-list"
 import { isChanged } from "@/core/settings-list"
 import type { Configs } from "@/lib/configs"
 import type { ConfigsData } from "@/lib/configs-data"
-import { RuleBook, rulesetTitle, setSetting, settingState } from "@/lib/configs-settings"
+import {
+  pictureEffects,
+  setPictureEffects,
+  RuleBook,
+  rulesetTitle,
+  setSetting,
+  settingState,
+} from "@/lib/configs-settings"
 import type { Change } from "@/lib/configs-settings"
 import type { ConfigsView } from "@/lib/configs-view"
 import { useStore } from "@/lib/use-store"
@@ -153,6 +162,29 @@ export function Settings(props: Props) {
   )
 }
 
+function PictureEffects({
+  current,
+  running,
+  onChange,
+}: Pick<Props, "current" | "running"> & { onChange: (edit: Change) => void }) {
+  const state = pictureEffects(current)
+  const detail = state.locked
+    ? "Unlock the picture effects in Expert to change them together."
+    : (state.mixed ? "Some are on. " : "") +
+      "Glow, heat haze and soft smoke edges. Turn them off if the game feels slow."
+  return (
+    <Row title="Picture effects" detail={detail} wraps>
+      <Switch
+        className={switchLook}
+        aria-label="Picture effects"
+        disabled={running || state.locked}
+        checked={state.on}
+        onCheckedChange={(on) => onChange(setPictureEffects(on))}
+      />
+    </Row>
+  )
+}
+
 function Guided({
   view,
   data,
@@ -178,6 +210,7 @@ function Guided({
         </Button>
       </GroupHeading>
       <Group className="shrink-0">
+        {group === "gfx" && <PictureEffects current={current} running={running} onChange={onChange} />}
         {list.guided(group).map((spec) => {
           const state = settingState(spec, current)
           const words = guidedWords(spec, metadata.dpi)

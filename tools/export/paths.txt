@@ -138,6 +138,8 @@ tools/macos/
 tools/dmg/
 tools/catalog/
 tools/brand/
+tools/campaign/window_icon.py
+tools/tests/test_campaign_icon.py
 tools/ci/
 tools/wine/
 tools/cod2x/icon-source/
