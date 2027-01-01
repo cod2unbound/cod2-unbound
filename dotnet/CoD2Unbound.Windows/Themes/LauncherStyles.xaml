@@ -72,6 +72,7 @@
     <x:String x:Key="SystemWarning">&#xE7BA;</x:String>
     <x:String x:Key="SystemGlobe">&#xE774;</x:String>
     <x:String x:Key="SystemBug">&#xEBE8;</x:String>
+    <x:String x:Key="SystemGridView">&#xE80A;</x:String>
     <x:String x:Key="SystemPermissions">&#xE8D7;</x:String>
     <x:String x:Key="SystemPeople">&#xE716;</x:String>
     <x:String x:Key="SystemShield">&#xEA18;</x:String>

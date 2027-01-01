@@ -74,6 +74,9 @@ internal static partial class Program
         CheckupCases();
         ConfigChecksCases();
         ExtraCases();
+        if (OperatingSystem.IsWindows())
+            Check("Windows CoD2x file placement", () =>
+                Cod2xFileCases.Run((home, game) => new Windows.Platform.WindowsCod2xStorage(home, game)));
         WorkflowCases();
         WindowsUpdateCases();
         ProblemReportCases();

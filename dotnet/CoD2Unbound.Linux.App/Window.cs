@@ -146,6 +146,7 @@ internal sealed partial class Window
                     if(await LeavePlayerAsync() && await LeaveOptionsAsync() && await LeaveAdvancedBindsAsync() &&
                         await LeaveHostingAsync() && await LinuxQuit.RequestAsync(launcher,AskQuitAsync))
                     {
+                        menus?.Cancel();
                         closed=true;
                         LibraryMapClosed();
                         await StopUpdatesAsync();
