@@ -75,6 +75,18 @@ static void ScoreReset(void)
     strcpy(scores.order, "score");
 }
 
+static int ScoreName(char out[64], int footer)
+{
+    const char *s = Scr_GetString(0);
+    if (!*s || strlen(s) >= 64 || (!footer && strpbrk(s," ,{}"))) {
+        Scr_ParamError(0, "Choose a valid scoreboard name.");
+        return 0;
+    }
+    strcpy(out,s);
+    BoardLower(out);
+    return 1;
+}
+
 static void ScoreAdd(char kind, const char *fallback)
 {
     if (!scores.tab)
@@ -82,19 +94,22 @@ static void ScoreAdd(char kind, const char *fallback)
     int layer = kind == 'b', start = layer ? SCORE_BACKGROUND : 0;
     int *count = layer ? &scores.layers : &scores.columns;
     char name[64];
-    if (*count >= (layer ? 4 : 32)) {
-        Scr_Error("The scoreboard has no room for another column or background.");
-        return;
-    }
-    if (fallback && !BoardArgType(0))
+    if (fallback && (!BoardArgType(0) || !*Scr_GetString(0)))
         strcpy(name, fallback);
-    else if (!BoardIdentifier(0, name))
+    else if (!ScoreName(name,0))
         return;
     for (int i = 0; i < *count; ++i)
         if (!strcmp(scores.field[start+i].name, name)) {
             Scr_ParamError(0, "Choose an unused scoreboard name.");
             return;
         }
+    if (*count >= (layer ? 4 : 32)) {
+        if (layer)
+            Com_Printf("WARNING: The scoreboard already has four backgrounds.\n");
+        else
+            Scr_Error("The scoreboard already has 32 columns.");
+        return;
+    }
     ScoreField *field = &scores.field[start+(*count)++];
     strcpy(field->name, name);
     field->source = kind;
@@ -144,7 +159,7 @@ static void ScoreFont(void)
 static void ScoreSetFooter(void)
 {
     char name[64];
-    if (!BoardIdentifier(0, name))
+    if (!ScoreName(name,1))
         return;
     int index = 0;
     while (index < scores.footers && strcmp(name, scores.footer[index].name))
@@ -194,6 +209,7 @@ static int ScoreRowArg(void)
     for (int i = 64; obj && i < 128; ++i)
         if (scores.row[i].object == obj)
             return i;
+    Scr_ParamError(0, "Choose a row from this scoreboard.");
     return -1;
 }
 
@@ -224,12 +240,10 @@ static void ScoreSet(int slot, int layer)
         return;
     unsigned arg = slot >= 64;
     unsigned object = BoardArgType(arg) == 1 ? Scr_GetObject(arg) : 0;
-    if (!object)
-        return;
     int first = layer ? SCORE_BACKGROUND : 0, end = first + (layer ? scores.layers : scores.columns);
     for (int i = first; i < end; ++i) {
         ScoreField *field = scores.field+i;
-        if (field->object != object)
+        if (!object || field->object != object)
             continue;
         ScoreValue value = {0};
         ++arg;
@@ -252,6 +266,10 @@ static void ScoreSet(int slot, int layer)
         scores.row[slot].values[i] = value;
         return;
     }
+    if (layer)
+        Com_Printf("WARNING: Choose a background from this scoreboard.\n");
+    else
+        Scr_ParamError(arg, "Choose a column from this scoreboard.");
 }
 
 void G_Cod2xScoreValue(int slot) { ScoreSet(slot, 0); }
@@ -361,7 +379,9 @@ static void ScoreDefinition(void)
         f->visibility = ScoreVisibility(s);
         if (i >= SCORE_BACKGROUND) {
             BoardText(BoardField(obj,"style"), s, sizeof(s));
-            FieldsPrint(&definition, "|b,%s,%c,%d,%d,%s", f->name, !I_stricmp(s,"gradient") ? 'g' : 'f',
+            FieldsPrint(&definition, "|b,");
+            FieldsText(&definition, f->name);
+            FieldsPrint(&definition, ",%c,%d,%d,%s", !I_stricmp(s,"gradient") ? 'g' : 'f',
                         ScoreSize(obj,"length",500,100,1000), ScoreSize(obj,"alpha",300,0,1000), targets);
             continue;
         }
@@ -371,7 +391,9 @@ static void ScoreDefinition(void)
         int width = !I_stricmp(s,"auto") ? 0 : w.type ? ScoreRange(BoardNumber(w,40),1,620) : icon ? 13 : nick ? 0 : 40;
         BoardText(BoardField(obj,"align"), s, sizeof(s));
         char align = !I_stricmp(s,"right") ? 'r' : !I_stricmp(s,"center") ? 'c' : !I_stricmp(s,"left") || nick ? 'l' : 'c';
-        FieldsPrint(&definition, "|c,%s,%c,%d,%c,", f->name, icon ? 'i' : 't', width, align);
+        FieldsPrint(&definition, "|c,");
+        FieldsText(&definition, f->name);
+        FieldsPrint(&definition, ",%c,%d,%c,", icon ? 'i' : 't', width, align);
         BoardText(BoardField(obj,"heading"), s, sizeof(s));
         FieldsText(&definition, s);
         f->hide = BoardFlag(obj,"autohide",0);
@@ -396,7 +418,10 @@ static void ScoreDefinition(void)
         char targets[4];
         ScoreTargets(f->object, targets);
         if (*f->text && *targets) {
-            FieldsPrint(&footerText,"%s%s,%s,", footerText.length ? "|" : "", f->name, targets);
+            if (footerText.length)
+                FieldsPrint(&footerText,"|");
+            FieldsText(&footerText,f->name);
+            FieldsPrint(&footerText,",%s,",targets);
             FieldsText(&footerText, f->text);
         }
     }

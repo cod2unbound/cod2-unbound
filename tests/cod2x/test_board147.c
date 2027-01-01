@@ -61,6 +61,8 @@ int Scr_GetType(unsigned i)
 const char *Scr_GetString(unsigned i) { assert(args[i]); return args[i]; }
 void Scr_ParamError(unsigned i, const char *s) { (void)i; assert(s); ++errors; }
 void Scr_Error(const char *s) { Scr_ParamError(0,s); }
+static int warnings;
+void Com_Printf(const char *fmt, ...) { assert(fmt); ++warnings; }
 
 static void field(const char *name, const char *text)
 {
@@ -323,6 +325,35 @@ int main(void)
     testTeams();
     testActions();
     testScores();
+    ScoreReset();
+    memset(args,0,sizeof(args));
+    int prior = errors;
+    args[0] = "k:d|ratio";
+    ScoreText();
+    args[0] = "icon+badge";
+    ScoreIcon();
+    args[0] = "match, round";
+    args[1] = "Text";
+    ScoreSetFooter();
+    for (int i = 0; i < 5; ++i) {
+        char label[32];
+        snprintf(label, sizeof(label), "row-%d", i);
+        args[0] = label;
+        ScoreLayer();
+    }
+    assert(scores.columns == 2 && scores.layers == 4 && scores.footers == 1);
+    assert(errors == prior && warnings == 1);
+    ScoreDefinition();
+    assert(strstr(definition.text, "|c,k~3ad~7cratio,t,") && strstr(definition.text, "|c,icon~2bbadge,i,"));
+    assert(strstr(definition.text, "|b,row-3,") && strstr(footerText.text, "match~2c+round,"));
+    args[0] = "bad,column";
+    ScoreText();
+    assert(errors == prior+1 && scores.columns == 2);
+    args[0] = "#999";
+    ScoreRowValue();
+    G_Cod2xScoreValue(0);
+    G_Cod2xScoreColor(0);
+    assert(errors == prior+3 && warnings == 2);
     ScoreReset();
     memset(args,0,sizeof(args));
     ScoreNick();
