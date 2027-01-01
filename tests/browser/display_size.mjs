@@ -53,3 +53,42 @@ test('the largest picture is the least of WebGL’s limits, and the context made
   assert.deepEqual(largest(limits, {offscreen:false}), [0, 0]);
   assert.deepEqual(largest(limits, {offscreen:'none'}), [0, 0]);
 });
+
+test('the browser brightness table gives the same 8-bit levels for engines that truncate or round', () => {
+  const seam = readFileSync(new URL('../../src/web/seams/r_init/04.inc', import.meta.url), 'utf8');
+  const body = seam.match(/MAIN_THREAD_EM_ASM\(\{([\s\S]+?)\}, gammaRamp,/)[1];
+  const heap = new Uint16Array(260), tables = [];
+  const channels = [0, 1, 2].map(i => ({
+    setAttribute(name, text) {
+      assert.equal(name, 'tableValues');
+      tables[i] = text;
+    },
+  }));
+  const style = {removeProperty(name) { delete this[name]; }};
+  const context = {
+    HEAPU16:heap, Module:{canvas:{style}}, $0:8, $1:0,
+    document:{querySelectorAll(selector) {
+      assert.equal(selector, '#displayGamma feComponentTransfer > *');
+      return channels;
+    }},
+  };
+  // Exercise all 16-bit values in batches of one display ramp, including
+  // either side of every half step. Use a nonzero heap offset.
+  for (let lo = 0; lo < 65536; lo += 256) {
+    for (let i = 0; i < 256; i++) heap[i + 4] = lo + i;
+    runInNewContext(`(() => {${body}})()`, context);
+    assert.equal(style.filter, 'url(#displayGamma)');
+    assert.deepEqual(tables, Array(3).fill(tables[0]));
+    const values = tables[0].split(' ').map(Number);
+    assert.equal(values.length, 256);
+    for (const [i, value] of values.entries()) {
+      const expected = Math.floor((lo + i + 128) / 257);
+      const scaled = Math.fround(value) * 255;
+      assert.ok(value >= 0 && value <= 1);
+      assert.equal(Math.floor(scaled), expected);
+      assert.equal(Math.round(scaled), expected);
+    }
+  }
+  runInNewContext(`(() => {${body}})()`, {...context, $1:1});
+  assert.equal(style.filter, undefined);
+});
