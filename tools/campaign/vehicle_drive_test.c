@@ -36,6 +36,7 @@ int SpVehicleDriveProbe(const char *script)
         SpVehicleView view;
         assert(SpVehicleViewFor(w,id,&view));
         assert(SpPlayerAtGun(w));
+        assert(SpMountedWeapon(w) && *SpMountedWeapon(w));
         assert(view.scroll > 0 && *view.sound[0] && *SpGunSound(w,id));
         printf("drive %u %a %a %a %a %a %a\n",i,e->pose.origin[0],e->pose.origin[1],
                e->pose.angles[1],view.speed,h->state.viewAngles[1],h->state.eye[2]);
