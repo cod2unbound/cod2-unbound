@@ -597,6 +597,8 @@ qboolean UI_Cod2xControlPaint(displayContextDef_t *dc, itemDef_t *item, FontHand
         return 1;
     }
     const char *label = item->text;
+    if (label && label[0] == '@')
+        label = UI_SafeTranslateString(label + 1);
     float x = r->x;
     if (id == 503) {
         float rgb[4];
@@ -612,8 +614,22 @@ qboolean UI_Cod2xControlPaint(displayContextDef_t *dc, itemDef_t *item, FontHand
         UI_FillRect(x, r->y, r->w, r->h, ha, va, rgb);
         x += r->w + 6;
     } else {
-        if (!label || !*label)
-            label = "R";
+        if (!label || !*label) {
+            /* The small reset control has no text scale. Fit a return
+               arrow inside its hit area, independent of the menu font. */
+            static const unsigned char strokes[][4] = {
+                {3,0,1,1}, {2,1,2,1}, {1,2,6,2}, {2,4,2,1}, {3,5,1,1},
+                {7,3,1,1}, {7,4,2,3}, {6,7,2,1}, {2,8,5,1}
+            };
+            float unit = (r->w < r->h ? r->w : r->h) * .1f;
+            float left = r->x + r->w * .5f - 5 * unit;
+            float top = r->y + r->h * .5f - 4.5f * unit;
+            for (size_t i = 0; i < sizeof(strokes) / sizeof(strokes[0]); ++i) {
+                const unsigned char *s = strokes[i];
+                UI_FillRect(left + s[0]*unit, top + s[1]*unit, s[2]*unit, s[3]*unit, ha, va, border);
+            }
+            return 1;
+        }
         if (font)
             x += (r->w - UI_TextWidth(label, 0, font, item->textscale)) * .5f;
     }

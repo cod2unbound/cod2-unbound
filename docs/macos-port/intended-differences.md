@@ -1087,6 +1087,11 @@ from the launcher's Library. The game passes the exact file path to
 `CL_PlayRecording147` so two mods can have recordings with the same name.
 The file stays on the player's device. No separate web player opens.
 
+In the revision 7 options menus a row can name its variable before a
+style supplies the button type. Text rows wait until the closing brace
+to claim an edit field. Reset buttons without a label draw a return
+arrow within the button bounds, even at the smallest menu scale.
+
 The initial script data in a revision 7 recording shares a message
 number with the first server packet. The recording reader accepts that
 number again after a packet of sequence-zero `S` commands before the
